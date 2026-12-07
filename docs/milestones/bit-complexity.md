@@ -1,0 +1,15 @@
+# operational costs and uniform parameter schedule
+
+Status: open proof obligation. This work packet states the required result; it is not a theorem or evidence that the milestone is complete.
+
+## Mathematical scope
+
+Fix a reviewed finite-alphabet operational cost contract, relate it to the actual executable definitions and prove parameter-dependent bounds for preparation, advice enumeration, bounded masks, cluster assignments, sparse signed polynomial products, integer bit lengths and indexing/allocation. Then construct a single computable schedule yielding the quantified uniform subexponential bound; fixed-rate arithmetic bounds alone are insufficient. Own GIR/Complexity and the candidate machine contract. Functional proof branches remain independent; final resource theorem must consume the qualified exact algorithm and construction. No assumed cost oracle or external rate-dependent program.
+
+## Acceptance gate
+
+- Review the exact mathematical statement and dependency hypotheses before changing shared interfaces.
+- Implement the named result on the actual executable definitions, preserving full multiplicities and signed arithmetic.
+- All new declarations must pass pinned Lean kernel replay; record exact revision, commands and transitive axiom dependencies. No sorry, admit, unauthorized axioms, or weaker surrogate.
+- Include focused independent regression or differential fixtures where useful; finite fixtures alone cannot close the milestone.
+- Integrate narrower lemma PRs into this branch; merge the milestone only when its mathematical acceptance result and all declared dependencies are qualified.
