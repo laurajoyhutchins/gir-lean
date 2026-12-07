@@ -38,8 +38,17 @@ jobs:
           echo "$RUNNER_TEMP/lean-4.34.1-linux/bin" >> "$GITHUB_PATH"
       - name: Restore pinned Mathlib build cache
         run: lake exe cache get
-      - name: Check polynomial, retrieval and cluster proof targets
+      - name: Check scoped proof targets
         run: |
           set -o pipefail
-          lake build GIR.Foundations.FiniteSearch GIR.Algebra.RepresentedSum GIR.Algebra.PolynomialSupport GIR.Complexity.ProductAccounting GIR.Complexity.RetrievalMagnitude 2>&1 | tee "$RUNNER_TEMP/complexity.log"
+          case "${GITHUB_HEAD_REF:-}" in
+            proof/complexity-enumeration) targets=(GIR.Complexity.EnumerationAccounting) ;;
+            proof/complexity-incidence-partition) targets=(GIR.Complexity.IncidencePartition) ;;
+            proof/complexity-degree) targets=(GIR.Complexity.DegreeAccounting) ;;
+            *) targets=(GIR.Foundations.FiniteSearch GIR.Algebra.RepresentedSum GIR.Algebra.PolynomialSupport GIR.Complexity.ProductAccounting GIR.Complexity.RetrievalMagnitude)
+               for m in GIR/Complexity/{EnumerationAccounting,IncidencePartition,DegreeAccounting}.lean; do
+                 if [[ -f "$m" ]]; then m="${m%.lean}"; targets+=("${m//\//.}"); fi
+               done ;;
+          esac
+          lake build "${targets[@]}" 2>&1 | tee "$RUNNER_TEMP/complexity.log"
           python3 scripts/check_axioms.py "$RUNNER_TEMP/complexity.log"
