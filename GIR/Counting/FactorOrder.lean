@@ -7,7 +7,7 @@ namespace GIR.Counting.MarkedExpansion
 open GIR.RobustRetrieval ClusterEnumeration
 
 /-- Partition by a finite duplicate-free key list, retaining every occurrence. -/
-theorem bucket_perm (key : α → Nat) (ks : List Nat) (xs : List α)
+theorem groupByKey_perm_of_coverage (key : α → Nat) (ks : List Nat) (xs : List α)
     (hn : ks.Nodup) (hc : ∀ x ∈ xs, key x ∈ ks) :
     (ks.flatMap fun k => xs.filter fun x => key x == k).Perm xs := by
   induction ks generalizing xs with
@@ -80,12 +80,6 @@ theorem selectionSum_perm {xs ys : List α} (p : xs.Perm ys)
     omega
   | trans p q ih ih' => exact (ih f hf).trans (ih' f hf)
 
-private theorem fold_congr (ps : List Poly) (a b : Poly) (h : PolyEq a b) :
-    PolyEq (ps.foldl mul a) (ps.foldl mul b) := by
-  induction ps generalizing a b with
-  | nil => exact h
-  | cons p ps ih => exact ih _ _ (polyEq_mul h (polyEq_refl p))
-
 theorem fold_product_perm {ps qs : List Poly} (hp : ps.Perm qs) (a : Poly) :
     PolyEq (ps.foldl mul a) (qs.foldl mul a) := by
   induction hp generalizing a with
@@ -93,7 +87,7 @@ theorem fold_product_perm {ps qs : List Poly} (hp : ps.Perm qs) (a : Poly) :
   | cons p h ih => exact ih (mul a p)
   | swap p q ps =>
     simp only [List.foldl_cons]
-    apply fold_congr
+    apply fold_mul_congr
     exact polyEq_trans (polyEq_mul_assoc a q p)
       (polyEq_trans (polyEq_mul (polyEq_refl a) (polyEq_mul_comm q p)) (polyEq_symm (polyEq_mul_assoc a p q)))
   | trans h h' ih ih' => exact polyEq_trans (ih a) (ih' a)
@@ -104,12 +98,12 @@ private theorem fold_assoc (ps : List Poly) (a b : Poly) :
   | nil => exact polyEq_refl _
   | cons p ps ih =>
     simp only [List.foldl_cons]
-    exact polyEq_trans (fold_congr _ _ _ (polyEq_mul_assoc a b p)) (ih (mul b p))
+    exact polyEq_trans (fold_mul_congr _ _ _ (polyEq_mul_assoc a b p)) (ih (mul b p))
 
 theorem fold_product (u : Nat) (ps : List Poly) (a : Poly) (ha : WidthOK u a) :
     PolyEq (ps.foldl mul a) (mul a (product u ps)) := by
-  have hu := polyEq_trans (polyEq_mul_comm a (scalar u 1)) (scalar_mul_one u a ha)
-  exact polyEq_trans (fold_congr ps _ _ (polyEq_symm hu)) (fold_assoc ps a (scalar u 1))
+  have hu := polyEq_trans (polyEq_mul_comm a (scalar u 1)) (one_mul_equiv_of_width u a ha)
+  exact polyEq_trans (fold_mul_congr ps _ _ (polyEq_symm hu)) (fold_assoc ps a (scalar u 1))
 
 private theorem width_fold_product (u : Nat) (ps : List Poly) (a : Poly) (ha : WidthOK u a)
     (hp : ∀ p ∈ ps, WidthOK u p) : WidthOK u (ps.foldl mul a) := by
@@ -127,10 +121,10 @@ theorem product_flatten (u : Nat) (ps : List (List Poly)) (hp : ∀ p ∈ ps, �
       have htail : ∀ r ∈ ps, ∀ q ∈ r, WidthOK u q := fun r hr q hq => hp r (by simp [hr]) q hq
       have hhead : ∀ q ∈ p, WidthOK u q := hp p (by simp)
       apply polyEq_trans (ih htail _ (width_fold_product u p a ha hhead))
-      exact fold_congr _ _ _ (fold_product u p a ha)
+      exact fold_mul_congr _ _ _ (fold_product u p a ha)
   exact aux _ (width_scalar u 1)
 
-#print axioms bucket_perm
+#print axioms groupByKey_perm_of_coverage
 #print axioms taggedMasks_words
 #print axioms selectionSum_perm
 #print axioms fold_product_perm
@@ -152,7 +146,7 @@ theorem taggedMasks_flatten (groups : List (List α)) :
   | cons g gs ih =>
     simp only [List.flatten_cons,taggedMasks_append,ih,List.map_cons,choiceWords,List.map_flatMap,List.map_map,Function.comp_def]
 
-theorem taggedMasks_fst (xs : List α) (zs : List (α × Bool)) (hz : zs ∈ taggedMasks xs) :
+theorem map_fst_eq_of_mem_taggedMasks (xs : List α) (zs : List (α × Bool)) (hz : zs ∈ taggedMasks xs) :
     zs.map Prod.fst = xs := by
   induction xs generalizing zs with
   | nil => simp [taggedMasks] at hz; simp [hz]
@@ -162,7 +156,7 @@ theorem taggedMasks_fst (xs : List α) (zs : List (α × Bool)) (hz : zs ∈ tag
 
 #print axioms taggedMasks_append
 #print axioms taggedMasks_flatten
-#print axioms taggedMasks_fst
+#print axioms map_fst_eq_of_mem_taggedMasks
 
 def bucketDomains (key : α → Nat) (ks : List Nat) (xs : List α) : List (List (List (α × Bool))) :=
   ks.map fun k => taggedMasks (xs.filter fun x => key x == k)
@@ -171,7 +165,7 @@ private theorem tagged_bucket_key (key : α → Nat) (k : Nat) (xs : List α) (z
     (hz : zs ∈ taggedMasks (xs.filter fun x => key x == k)) : ∀ z ∈ zs, key z.1 = k := by
   intro z hm
   have hh : z.1 ∈ zs.map Prod.fst := List.mem_map.mpr ⟨z,hm,rfl⟩
-  rw [taggedMasks_fst _ _ hz] at hh
+  rw [map_fst_eq_of_mem_taggedMasks _ _ hz] at hh
   exact beq_iff_eq.mp (List.mem_filter.mp hh).2
 
 private theorem flatten_bucket_key (key : α → Nat) (ks : List Nat) (xs : List α) (bs : List (List (α × Bool)))
@@ -201,7 +195,7 @@ private theorem filter_none_eq (xs : List α) (p : α → Bool) (hp : ∀ x ∈ 
   | cons x xs ih => simp [hp x (by simp),ih (fun y hy => hp y (by simp [hy]))]
 
 /-- Recover every row's exact ordered selection from the flattened tuple. -/
-theorem bucketChoices_project (key : α → Nat) (ks : List Nat) (xs : List α) (bs : List (List (α × Bool)))
+theorem filter_flatten_bucketChoices_eq (key : α → Nat) (ks : List Nat) (xs : List α) (bs : List (List (α × Bool)))
     (hn : ks.Nodup) (hb : bs ∈ choiceWords (bucketDomains key ks xs)) :
     ks.map (fun k => bs.flatten.filter fun z => key z.1 == k) = bs := by
   induction ks generalizing bs with
@@ -234,6 +228,12 @@ theorem bucketChoices_project (key : α → Nat) (ks : List Nat) (xs : List α) 
           rw [he,List.nil_append]
         _ = bs := ih bs hn'.2 hh.2
 
-#print axioms bucketChoices_project
+#print axioms filter_flatten_bucketChoices_eq
+
+/-- Compatibility names for concurrently developed milestone branches. -/
+abbrev bucket_perm := @groupByKey_perm_of_coverage
+abbrev taggedMasks_fst := @map_fst_eq_of_mem_taggedMasks
+abbrev bucketChoices_project := @filter_flatten_bucketChoices_eq
+
 
 end GIR.Counting.MarkedExpansion
