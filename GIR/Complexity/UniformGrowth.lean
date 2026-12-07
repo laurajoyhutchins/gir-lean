@@ -39,7 +39,6 @@ theorem polynomial_le_two_pow_eventually (C d : Nat) :
     _ = 2^(b*t) := by rw [← Nat.pow_mul, Nat.mul_comm t b]
     _ ≤ 2^s := Nat.pow_le_pow_of_le (by decide) hbt
 
-
 /-- Same executable expression as `scheduleScale` in UniformParameters.
 Kept as a core-only function so this growth proof has no geography imports. -/
 def growthScale (n : Nat) : Nat := max 3 ((n+2).log2.log2)
