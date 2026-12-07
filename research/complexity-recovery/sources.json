@@ -1,0 +1,20 @@
+{
+  "upstream": {
+    "repo": "https://github.com/openai/math.git",
+    "commit": "4eaee87548250b2682affda7d05d947c05554bae",
+    "license": "Apache-2.0",
+    "mathlib": "d13f23b723b8a846827a245b89c10fc7d3f11612",
+    "roots": {
+      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/CNFNormalize.lean": "ef06070f3066e2c76aa5bbbcc6ad8f2f7e415a97",
+      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseBudget.lean": "3677753d962ad538efca9704f74d1edbf6578be7",
+      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseCountProgram.lean": "f53823cc760fc6241faffb6f7800d76696d5b7e0"
+    }
+  },
+  "historical": {
+    "repo": "https://github.com/laurajoyhutchins/eth-disproof-rust",
+    "commit": "446b4bdc36340eea298111b1ce37e304cf19ae95",
+    "path": "eth/proofs/QueryStreamConstructiveDFS.lean",
+    "blob": "5492b75a9f4ff40b67ad6966f8fef1c3a249656c",
+    "license": "MIT"
+  }
+}
