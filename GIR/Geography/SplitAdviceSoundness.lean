@@ -63,8 +63,8 @@ theorem accepted_advice_canonical (p : Prepared) (axis : Nat)
     (preparedView p).unpack eta = (preparedView p).advice x ∧
     (preparedView p).unpack gamma = partialAdvice p axis x := by
   have hentry (i : Nat) (hi : i < p.blocks.length) :
-      ((preparedView p).unpack eta)[i]! = hintVector p.keys p.blocks[i] x (fun _ => true) ∧
-      ((preparedView p).unpack gamma)[i]! = hintVector p.keys p.blocks[i] x
+      (unpack p.keys.length p.blocks.length eta)[i]! = hintVector p.keys p.blocks[i] x (fun _ => true) ∧
+      (unpack p.keys.length p.blocks.length gamma)[i]! = hintVector p.keys p.blocks[i] x
         (fun t => !t.mask[axis]!) := by
     obtain ⟨s,hs,hl,hr⟩ := hb p.blocks[i] (List.getElem_mem hi)
     have hz : (p.blocks[i],i) ∈ p.blocks.zipIdx := by
