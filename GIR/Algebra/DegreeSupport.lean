@@ -129,6 +129,25 @@ theorem degreeWindow_add {w a hi lo : Nat} (p q : Poly)
     (hp : DegreeWindow w a hi lo p) (hq : DegreeWindow w a hi lo q) :
     DegreeWindow w a hi lo (add p q) := supported_add p q hp hq
 
+theorem degreeWindow_fold_add_if (w a hi lo : Nat) (xs : List α) (f : α → Poly)
+    (ok : α → Bool) (acc : Poly) (ha : DegreeWindow w a hi lo acc)
+    (hf : ∀ x ∈ xs, DegreeWindow w a hi lo (f x)) :
+    DegreeWindow w a hi lo (xs.foldl (fun p x => if ok x then add p (f x) else p) acc) := by
+  induction xs generalizing acc with
+  | nil => exact ha
+  | cons x xs ih =>
+    simp only [List.foldl_cons]
+    apply ih _ _ (fun y hy => hf y (by simp [hy]))
+    split
+    · exact degreeWindow_add _ _ ha (hf x (by simp))
+    · exact ha
+
+/-- Finite sums preserve a shared degree window, including the empty sum. -/
+theorem degreeWindow_sumPolys {w a hi lo : Nat} (ps : List Poly)
+    (hp : ∀ p ∈ ps, DegreeWindow w a hi lo p) :
+    DegreeWindow w a hi lo (sumPolys ps) :=
+  degreeWindow_fold_add_if w a hi lo ps id (fun _ => true) [] (degreeWindow_nil w a hi lo) hp
+
 theorem degreeWindow_neg {w a hi lo : Nat} (p : Poly)
     (hp : DegreeWindow w a hi lo p) : DegreeWindow w a hi lo (neg p) := supported_neg p hp
 
@@ -199,6 +218,8 @@ theorem degreeWindow_filter_empty {w a hi lo cap : Nat} {p : Poly}
   intro t ht
   simp [degreeWindow_owner_excluded hp ha hc t ht]
 
+#print axioms degreeWindow_fold_add_if
+#print axioms degreeWindow_sumPolys
 #print axioms degreeWindow_owner_exists
 #print axioms degreeWindow_filter_empty
 #print axioms supported_insert
