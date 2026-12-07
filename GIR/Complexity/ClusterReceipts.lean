@@ -33,22 +33,23 @@ theorem wordsReceipt_cost (n : Nat) :
     rw [show n+1+1 = (n+1)+1 by rfl,Nat.pow_succ]
     have h : 2^(n+1) = 2*2^n := by rw [Nat.pow_succ,Nat.mul_comm]
     rw [h] at ih ⊢
-    nlinarith
+    have hp : 0 < 2^n := Nat.two_pow_pos n
+    nlinarith only [ih,hp]
 
 /-- The exact factor list produced for one cluster assignment. -/
 def clusterFactors (s : Scheme I H) (eta : H) (axis color : Nat)
     (selected : List (I × Bool)) (x : Nat → Bool) : List Poly :=
   let rows := (List.range s.predicates.length).filter fun i =>
-    s.predicates[i]![axis]! == color
+    (s.predicates[i]!)[axis]! == color
   let remotes := selected.filter fun (i,b) => b &&
-    s.variables[(s.edge i).2]![axis]! == color
+    (s.variables[(s.edge i).2]!)[axis]! == color
   rows.map (fun i => schemeClausePart s eta axis i selected x) ++
     remotes.map (fun (i,_) => schemeLinearPart s eta axis true i x)
 
 def clusterAssignment (s : Scheme I H) (axis color : Nat)
     (bits : Mask) (j : Nat) : Bool :=
   let vars := (List.range s.variables.length).filter fun v =>
-    s.variables[v]![axis]! == color
+    (s.variables[v]!)[axis]! == color
   (vars.zip bits).any (fun (v,b) => v == j && b)
 
 def clusterStepReceipt (s : Scheme I H) (eta gamma : H) (axis color : Nat)
@@ -73,8 +74,8 @@ theorem clusterStepReceipt_value (s : Scheme I H) (eta gamma : H)
         add acc (product s.width
           (clusterFactors s eta axis color selected (clusterAssignment s axis color bits)))
       else acc) := by
-  unfold clusterStepReceipt
-  split <;> simp [physicalProductReceipt_value,addReceipt_value]
+  by_cases h : s.localChecks eta gamma axis color (clusterAssignment s axis color bits) = true <;>
+    simp [clusterStepReceipt,h,physicalProductReceipt_value,addReceipt_value]
 
 theorem clusterPolynomialReceipt_value (s : Scheme I H) (eta gamma : H)
     (axis color : Nat) (selected : List (I × Bool)) :
@@ -143,13 +144,21 @@ theorem clusterPolynomialReceipt_cost (s : Scheme I H) (eta gamma : H)
       exact product_keys_nodup _ _
     have hadd := addReceipt_bounded_cost s.width (F*D) acc
       (physicalProductReceipt s.width fs).1 ha.2 ha.1 hps hpn
-    unfold clusterStepReceipt
-    change (Inv (if s.localChecks eta gamma axis color x then
-      ((addReceipt acc (physicalProductReceipt s.width fs).1).1,
-       (physicalProductReceipt s.width fs).2+(addReceipt acc (physicalProductReceipt s.width fs).1).2+1) else (acc,1)).1) ∧ _
-    split
-    · exact ⟨⟨hadd.1,hadd.2.1⟩,by have h := hadd.2.2; change _ ≤ Q at h; omega⟩
-    · exact ⟨ha,by omega⟩
+    by_cases hc : s.localChecks eta gamma axis color x = true
+    · have hh : clusterStepReceipt s eta gamma axis color selected acc bits =
+          ((addReceipt acc (physicalProductReceipt s.width fs).1).1,
+          (physicalProductReceipt s.width fs).2+(addReceipt acc (physicalProductReceipt s.width fs).1).2+1) := by
+        simp [clusterStepReceipt,← show x = clusterAssignment s axis color bits from rfl,hc,fs]
+      rw [hh]
+      refine ⟨⟨hadd.1,hadd.2.1⟩,?_⟩
+      have h := hadd.2.2
+      change (addReceipt acc (physicalProductReceipt s.width fs).1).2 ≤ Q at h
+      change (physicalProductReceipt s.width fs).2+(addReceipt acc (physicalProductReceipt s.width fs).1).2+1 ≤ P+Q+1
+      omega
+    · have hh : clusterStepReceipt s eta gamma axis color selected acc bits = (acc,1) := by
+        simp [clusterStepReceipt,← show x = clusterAssignment s axis color bits from rfl,hc]
+      rw [hh]
+      exact ⟨ha,by simp⟩
   have ht := foldReceipt_invariant_cost
     (clusterStepReceipt s eta gamma axis color selected) Inv (P+Q+1)
     [] (words B) (by simp [Inv,keys,KeysWithin]) hstep
