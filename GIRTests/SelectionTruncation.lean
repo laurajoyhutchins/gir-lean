@@ -31,7 +31,7 @@ example : boundedWeightMasks 3 0 = (words 3).filter (fun w => weight w ≤ 0) :=
 example : boundedWeightMasks 3 4 = (words 3).filter (fun w => weight w ≤ 4) := by decide
 
 private theorem repeatScheme_valid : SchemeValid repeatScheme 1 1 [[(0,true),(0,true)]] := by
-  function Object() { [native code] }
+  constructor
   · decide
   · decide
   · decide
