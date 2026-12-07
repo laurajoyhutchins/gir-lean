@@ -95,12 +95,10 @@ theorem advice_sums_at_word (s : Scheme I H) (n cap : Nat) (f : Formula)
       by_cases hh : eta = e ∧ gamma = g
       · have hc := (hiff eta heta gamma hgamma).mpr hh
         obtain ⟨rfl,rfl⟩ := hh
-        simp only [hc,ite_true,heq,true_and]
-        rfl
+        simp only [hc,ite_true,heq,true_and] <;> rfl
       · have hc : checksAll s (s.unpack eta) (s.unpack gamma) axis x ≠ true :=
           fun hcheck => hh ((hiff eta heta gamma hgamma).mp hcheck)
-        simp only [hc,hh,ite_false]
-        rfl
+        simp only [hc,hh,ite_false] <;> rfl
     rw [hg']
     by_cases hh : eta = e
     · simp only [hh,true_and,ite_true]
