@@ -1,4 +1,4 @@
-import GirEmbedding
+import GIR.Geography.Embedding
 
 /-! Balance facts for the exact cyclic placement used by place. -/
 namespace GIR.Embedding

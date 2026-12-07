@@ -1,4 +1,4 @@
-import GirSmallInstance
+import GIR.Geography.SmallInstance
 
 /-! Integer-linear advice and exact recovery on the actual prepared scheme. -/
 namespace GIR.Counting

@@ -1,4 +1,4 @@
-import GirOccupiedCodec
+import GIR.Geography.OccupiedCodec
 
 /-! Functional scheme contract on the executable Prepared representation.
     Construction time and coefficient-level counting are separate. -/

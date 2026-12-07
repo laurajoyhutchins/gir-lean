@@ -1,4 +1,4 @@
-import GirRobustRetrieval
+import GIR.RobustRetrieval.RobustRetrieval
 
 /-! Construct the full address set and the paper's ordered advice table.
 The keys are public and determined by the parameters; only values are advice. -/

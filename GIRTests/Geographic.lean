@@ -1,4 +1,4 @@
-import GirReduction
+import GIR.SAT.Reduction
 
 /-! Focused executable differential and refusal checks for geographic counting. -/
 open GIR.Counting GIR.Embedding GIR.Reduction

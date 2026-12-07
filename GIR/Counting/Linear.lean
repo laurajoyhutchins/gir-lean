@@ -1,4 +1,4 @@
-import GirEmbedding
+import GIR.Geography.Embedding
 
 /-! Integer linear operators for the occupied-copy RIR. -/
 namespace GIR.Linear

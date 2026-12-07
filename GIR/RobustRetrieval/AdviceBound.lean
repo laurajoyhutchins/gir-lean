@@ -1,4 +1,4 @@
-import GirBinomial
+import GIR.RobustRetrieval.Binomial
 
 /-! Constructive advice-budget bound for Theorem 8. A discrete binomial
 ratio proof avoids analytic tails and does not enumerate the database. -/

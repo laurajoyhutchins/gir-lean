@@ -1,4 +1,4 @@
-import GirAdviceBound
+import GIR.RobustRetrieval.AdviceBound
 
 /-! Mazor--Pass Section 5.1: deterministic incidence placement. -/
 namespace GIR.Embedding

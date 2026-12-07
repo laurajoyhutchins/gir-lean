@@ -1,4 +1,4 @@
-import GirSchemeCorrespondence
+import GIR.Geography.SchemeCorrespondence
 
 /-! Observational coefficient semantics of the actual sparse polynomial
     representation. Equality means equality of coefficients, not list order. -/

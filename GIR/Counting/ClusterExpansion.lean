@@ -1,4 +1,4 @@
-import GirCoefficientAlgebra
+import GIR.Counting.CoefficientAlgebra
 
 /-! Exact coefficient-level expansion of the actual independent cluster sums.
     Exponentially large expansion lists are proof specifications only. -/

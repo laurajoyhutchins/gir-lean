@@ -1,4 +1,4 @@
-import GirAdviceContract
+import GIR.Geography.AdviceContract
 
 /-! Fixed-width serialization of the actual occupied advice vectors. -/
 namespace GIR.Counting

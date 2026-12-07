@@ -1,4 +1,4 @@
-import GirPlacementBalance
+import GIR.Geography.PlacementBalance
 
 /-! Weighted reader-type loads for the actual cyclic incidence placement. -/
 namespace GIR.Embedding

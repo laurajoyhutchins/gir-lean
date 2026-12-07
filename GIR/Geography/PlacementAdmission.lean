@@ -1,4 +1,4 @@
-import GirIncidenceBalance
+import GIR.Geography.IncidenceBalance
 
 /-! Collision freedom and admission of the existing cyclic allocator. -/
 namespace GIR.Embedding

@@ -1,4 +1,4 @@
-import GirUnifiedScheme
+import GIR.Geography.UnifiedScheme
 
 /-! Input correspondence and run selection for the verified functional scheme. -/
 namespace GIR.Counting

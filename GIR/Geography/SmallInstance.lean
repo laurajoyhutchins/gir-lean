@@ -1,4 +1,4 @@
-import GirPreparedRetrieval
+import GIR.Geography.PreparedRetrieval
 
 /-! Candidate finite-size branch for the same geographic counting engine.
 No RIR data is needed: put all variables and readers in color zero and

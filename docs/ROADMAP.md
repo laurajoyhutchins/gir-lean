@@ -15,4 +15,4 @@ Source-pinned candidate integration through upstream PR #543. Historical kernel 
 
 ## Migration policy
 
-First preserve exact source blobs and replay. Then refactor into semantic namespaces for robust retrieval, geography, counting, SAT and complexity, one dependency-closed PR at a time. The shared sparsification adapter (#532), draft theorem graph (#529), separate frozen acceptance contract (#538), and qualification-only branch (#539) must not be treated as proved core imports. No Rust or compiler dependency belongs in the mathematical core.
+The baseline preserves exact source blobs. The namespace refactor changes import paths only; independent replay is required before admission. Complexity modules will be added as actual obligations are discharged. The shared sparsification adapter (#532), draft theorem graph (#529), separate frozen acceptance contract (#538), and qualification-only branch (#539) must not be treated as proved core imports. No Rust or compiler dependency belongs in the mathematical core.

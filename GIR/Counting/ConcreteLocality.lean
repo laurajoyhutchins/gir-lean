@@ -1,4 +1,4 @@
-import GirLocalAssignments
+import GIR.Counting.LocalAssignments
 
 /-! Concrete coordinate and finite-index receipts for the scheduled scheme. -/
 namespace GIR.Counting

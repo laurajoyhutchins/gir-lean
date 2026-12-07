@@ -1,5 +1,5 @@
-import GirRobustRetrievalTable
-import QueryStreamFixedBlocks
+import GIR.RobustRetrieval.RobustRetrievalTable
+import GIR.Foundations.QueryStreamFixedBlocks
 
 /-! Exact bit advice for binary databases, reusing the existing verified
 fixed-block codec. Budget admission is finite and explicit. -/

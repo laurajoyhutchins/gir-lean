@@ -1,4 +1,4 @@
-import GirRobustRetrievalPacket
+import GIR.RobustRetrieval.RobustRetrievalPacket
 
 /-! Compact exact binomial cardinalities for the existing RIR addresses.
 The specification uses Pascal's recurrence; the runtime uses consecutive

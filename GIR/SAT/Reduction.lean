@@ -1,4 +1,4 @@
-import GirGeographicCount
+import GIR.Counting.GeographicCount
 
 /-! Lemma 10: replace each occurrence by its own variable and impose a
     directed implication cycle for the copies of each original variable.

@@ -1,7 +1,7 @@
-import GirPreparedSupport
-import GirContraction
-import GirOccupiedLookup
-import GirIndexedBlocks
+import GIR.Geography.PreparedSupport
+import GIR.Counting.Contraction
+import GIR.Foundations.OccupiedLookup
+import GIR.Foundations.IndexedBlocks
 
 /-! Candidate integration of the occupied-slot recovery theorem with the
 actual prepared hint and linear term representations. Pending kernel replay. -/

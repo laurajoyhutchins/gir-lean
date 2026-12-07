@@ -1,4 +1,4 @@
-import GirClusterExpansion
+import GIR.Counting.ClusterExpansion
 
 /-! Local assignment coordinates and locality of the actual factors. -/
 namespace GIR.Counting

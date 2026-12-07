@@ -1,0 +1,118 @@
+{
+  "baseline": "72780243192c0cb81d48d7830e95ad92783bebf3",
+  "policy": "only module paths and import directives change; declarations and proof bodies preserved",
+  "map": [
+    {
+      "source": "GIR/QueryStreamFixedBlocks.lean",
+      "destination": "GIR/Foundations/QueryStreamFixedBlocks.lean"
+    },
+    {
+      "source": "GIR/GirIndexedBlocks.lean",
+      "destination": "GIR/Foundations/IndexedBlocks.lean"
+    },
+    {
+      "source": "GIR/GirOccupiedLookup.lean",
+      "destination": "GIR/Foundations/OccupiedLookup.lean"
+    },
+    {
+      "source": "GIR/GirRobustRetrieval.lean",
+      "destination": "GIR/RobustRetrieval/RobustRetrieval.lean"
+    },
+    {
+      "source": "GIR/GirRobustRetrievalTable.lean",
+      "destination": "GIR/RobustRetrieval/RobustRetrievalTable.lean"
+    },
+    {
+      "source": "GIR/GirRobustRetrievalPacket.lean",
+      "destination": "GIR/RobustRetrieval/RobustRetrievalPacket.lean"
+    },
+    {
+      "source": "GIR/GirBinomial.lean",
+      "destination": "GIR/RobustRetrieval/Binomial.lean"
+    },
+    {
+      "source": "GIR/GirAdviceBound.lean",
+      "destination": "GIR/RobustRetrieval/AdviceBound.lean"
+    },
+    {
+      "source": "GIR/GirEmbedding.lean",
+      "destination": "GIR/Geography/Embedding.lean"
+    },
+    {
+      "source": "GIR/GirPlacementBalance.lean",
+      "destination": "GIR/Geography/PlacementBalance.lean"
+    },
+    {
+      "source": "GIR/GirIncidenceBalance.lean",
+      "destination": "GIR/Geography/IncidenceBalance.lean"
+    },
+    {
+      "source": "GIR/GirPlacementAdmission.lean",
+      "destination": "GIR/Geography/PlacementAdmission.lean"
+    },
+    {
+      "source": "GIR/GirPreparedSupport.lean",
+      "destination": "GIR/Geography/PreparedSupport.lean"
+    },
+    {
+      "source": "GIR/GirPreparedRetrieval.lean",
+      "destination": "GIR/Geography/PreparedRetrieval.lean"
+    },
+    {
+      "source": "GIR/GirSmallInstance.lean",
+      "destination": "GIR/Geography/SmallInstance.lean"
+    },
+    {
+      "source": "GIR/GirAdviceContract.lean",
+      "destination": "GIR/Geography/AdviceContract.lean"
+    },
+    {
+      "source": "GIR/GirOccupiedCodec.lean",
+      "destination": "GIR/Geography/OccupiedCodec.lean"
+    },
+    {
+      "source": "GIR/GirUnifiedScheme.lean",
+      "destination": "GIR/Geography/UnifiedScheme.lean"
+    },
+    {
+      "source": "GIR/GirSchemeCorrespondence.lean",
+      "destination": "GIR/Geography/SchemeCorrespondence.lean"
+    },
+    {
+      "source": "GIR/GirLinear.lean",
+      "destination": "GIR/Counting/Linear.lean"
+    },
+    {
+      "source": "GIR/GirGeographicCount.lean",
+      "destination": "GIR/Counting/GeographicCount.lean"
+    },
+    {
+      "source": "GIR/GirContraction.lean",
+      "destination": "GIR/Counting/Contraction.lean"
+    },
+    {
+      "source": "GIR/GirCoefficientAlgebra.lean",
+      "destination": "GIR/Counting/CoefficientAlgebra.lean"
+    },
+    {
+      "source": "GIR/GirClusterExpansion.lean",
+      "destination": "GIR/Counting/ClusterExpansion.lean"
+    },
+    {
+      "source": "GIR/GirLocalAssignments.lean",
+      "destination": "GIR/Counting/LocalAssignments.lean"
+    },
+    {
+      "source": "GIR/GirConcreteLocality.lean",
+      "destination": "GIR/Counting/ConcreteLocality.lean"
+    },
+    {
+      "source": "GIR/GirReduction.lean",
+      "destination": "GIR/SAT/Reduction.lean"
+    },
+    {
+      "source": "GIR/GirGeographicTests.lean",
+      "destination": "GIRTests/Geographic.lean"
+    }
+  ]
+}

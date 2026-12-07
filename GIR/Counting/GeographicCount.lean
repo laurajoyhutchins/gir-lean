@@ -1,4 +1,4 @@
-import GirLinear
+import GIR.Counting.Linear
 
 /-! Section 4 geographic counting. Each axis retains only low-degree
     incidence selections, contracts independent clusters, and owns a
