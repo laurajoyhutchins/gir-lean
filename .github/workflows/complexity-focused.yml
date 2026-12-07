@@ -60,8 +60,9 @@ jobs:
             proof/complexity-product-receipts) targets=(GIR.Complexity.ProductReceipts) ;;
             proof/complexity-concrete-magnitude) targets=(GIR.Complexity.ConcreteMagnitude) ;;
             proof/complexity-cluster-receipts) targets=(GIR.Complexity.ClusterReceipts) ;;
+            proof/complexity-cluster-factor-budgets) targets=(GIR.Complexity.ClusterFactorBudgets) ;;
             *) targets=(GIR.Foundations.FiniteSearch GIR.Algebra.RepresentedSum GIR.Algebra.PolynomialSupport GIR.Complexity.ProductAccounting GIR.Complexity.RetrievalMagnitude)
-               for m in GIR/Complexity/{EnumerationAccounting,IncidencePartition,DegreeAccounting,MaskBound,SignedArithmetic,AdviceBudget,NestedVisits,PolynomialOperations,OuterMagnitude,UniformParameters,ScheduledBudgets,AccumulatorMagnitude,ConstructionVisits,PlacementScans,EnumerationPrefixes,ProductReceipts,ConcreteMagnitude,ClusterReceipts}.lean; do
+               for m in GIR/Complexity/{EnumerationAccounting,IncidencePartition,DegreeAccounting,MaskBound,SignedArithmetic,AdviceBudget,NestedVisits,PolynomialOperations,OuterMagnitude,UniformParameters,ScheduledBudgets,AccumulatorMagnitude,ConstructionVisits,PlacementScans,EnumerationPrefixes,ProductReceipts,ConcreteMagnitude,ClusterReceipts,ClusterFactorBudgets}.lean; do
                  if [[ -f "$m" ]]; then m="${m%.lean}"; targets+=("${m//\//.}"); fi
                done ;;
           esac
