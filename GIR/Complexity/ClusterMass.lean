@@ -124,15 +124,17 @@ private theorem clusterFold_mass (xs : List α) (emit : α → Option Poly)
     simp only [List.foldl_cons,List.length_cons,Nat.add_mul]
     cases he : emit a with
     | none =>
-      rw [he]
       have hr := ih acc ht
-      omega
+      calc
+        _ ≤ coefficientMass acc + xs.length*B := hr
+        _ ≤ _ := by omega
     | some p =>
-      rw [he]
       have hr := ih (add acc p) ht
       have hm := coefficientMass_add acc p
       have hp := h a (by simp) p he
-      omega
+      calc
+        _ ≤ coefficientMass (add acc p) + xs.length*B := hr
+        _ ≤ _ := by omega
 
 /-- Count precisely the local assignment list used by schemeClusterSum.
 The uniform B here bounds the actual per-assignment product, not the
@@ -142,20 +144,20 @@ theorem schemeClusterSum_mass (s : Scheme I H) (eta gamma : H)
     (hB : ∀ x : Nat → Bool,
       coefficientMass (product s.width
         (((List.range s.predicates.length).filter
-          (fun i => s.predicates[i]![axis]! == color)).map
+          (fun i => ((s.predicates[i]! : List Nat)[axis]!) == color)).map
             (fun i => schemeClausePart s eta axis i selected x) ++
           (selected.filter (fun (i,b) => b &&
-            s.variables[(s.edge i).2]![axis]! == color)).map
+            ((s.variables[(s.edge i).2]! : List Nat)[axis]!) == color)).map
             (fun (i,_) => schemeLinearPart s eta axis true i x))) ≤ B) :
     coefficientMass (schemeClusterSum s eta gamma axis color selected) ≤
       2^((List.range s.variables.length).filter
-        (fun j => s.variables[j]![axis]! == color)).length * B := by
+        (fun j => ((s.variables[j]! : List Nat)[axis]!) == color)).length * B := by
   let vars := (List.range s.variables.length).filter fun j =>
-    s.variables[j]![axis]! == color
+    ((s.variables[j]! : List Nat)[axis]!) == color
   let rows := (List.range s.predicates.length).filter fun i =>
-    s.predicates[i]![axis]! == color
+    ((s.predicates[i]! : List Nat)[axis]!) == color
   let remotes := selected.filter fun (i,b) => b &&
-    s.variables[(s.edge i).2]![axis]! == color
+    ((s.variables[(s.edge i).2]! : List Nat)[axis]!) == color
   let emit : Mask → Option Poly := fun bits =>
     let x := fun j => (vars.zip bits).any (fun (v,b) => v == j && b)
     if s.localChecks eta gamma axis color x then
