@@ -20,5 +20,17 @@ import GIR.Algebra.PolynomialSupport
 import GIR.Complexity.DegreeAccounting
 import GIR.Complexity.ContractionBounds
 import GIR.Complexity.RetrievalMagnitude
+import GIR.Geography.Certification
+import GIR.Geography.SplitAdviceSoundness
+import GIR.Geography.AdviceLocality
+import GIR.Geography.SplitAdvice
+import GIR.Counting.AdviceElimination
+import GIR.Counting.GlobalMarkedExpansion
+import GIR.Results.ScheduledOccurrence
+import GIR.Algebra.OwnershipPartition
+import GIR.Counting.DegreeAccounting
+import GIR.Counting.SelectionTruncation
+import GIR.SAT.OccurrenceBounds
+import GIR.SAT.OccurrenceMultiplicity
 
 /-! Public import root. No final ETH theorem is asserted. -/
