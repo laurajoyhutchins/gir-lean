@@ -105,7 +105,8 @@ private theorem find_literal_unique (row : List Literal) (l : Literal)
         intro he
         apply hn'.1
         exact List.mem_map.mpr ⟨l,ht,he.symm⟩
-      simp [List.find?,hne,ih ht hn'.2]
+      have hb : (a.1 == l.1) = false := by simpa using hne
+      simp [List.find?,hb,ih ht hn'.2]
 
 private theorem unsigned_edges_aux (f : Formula) (start : Nat) :
     ((f.map (List.map Prod.fst)).zipIdx start).flatMap (fun z => z.1.map (fun j => (z.2,j))) =
