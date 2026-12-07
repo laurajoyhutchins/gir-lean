@@ -83,11 +83,11 @@ theorem schemeClusterColor_bound (s : Scheme I H) (n cap : Nat) (f : Formula)
     (h : SchemeValid s n cap f) (axis j : Nat) (ha : axis < s.width)
     (hj : j < s.variables.length) : s.variables[j]![axis]! < s.colors := by
   have hm : s.variables[j]! ∈ s.variables := by
-    rw [getElem!_pos _ _ hj]
+    rw [getElem!_pos s.variables j hj]
     exact List.getElem_mem hj
   have hv := h.addresses _ (List.mem_append_left _ hm)
   have hi : axis < (s.variables[j]!).length := by omega
-  rw [getElem!_pos _ _ hi]
+  rw [getElem!_pos (s.variables[j]!) axis hi]
   exact hv.2 _ (List.getElem_mem hi)
 
 theorem choiceWords_get {α : Type} [Inhabited α] (ds : List (List α))
