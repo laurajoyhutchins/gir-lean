@@ -6,6 +6,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 pattern = re.compile(r"\\lean\{([^}]+)\}")
+ALLOWED_AXIOMS = frozenset({'propext', 'Classical.choice', 'Quot.sound'})
 names = sorted({name.strip() for path in (ROOT / "blueprint/src/chapters").glob("*.tex")
                 for match in pattern.findall(path.read_text())
                 for name in match.split(",")})
@@ -21,4 +22,18 @@ with tempfile.TemporaryDirectory() as tmp:
     print(result.stdout)
     if result.returncode or "sorryAx" in result.stdout or "declaration uses 'sorry'" in result.stdout:
         raise SystemExit("Declaration resolution or axiom check failed")
-print(f"Checked {len(names)} declaration links (not statement equivalence).")
+    for name in names:
+        escaped = re.escape(name)
+        report = re.search(r"^'" + escaped + r"' depends on axioms: \[([^\]]*)\]\s*$",
+                           result.stdout, re.MULTILINE)
+        if report:
+            axioms = {a.strip() for a in report.group(1).split(",") if a.strip()}
+        elif re.search(r"^'" + escaped + r"' does not depend on any axioms\s*$",
+                       result.stdout, re.MULTILINE):
+            axioms = set()
+        else:
+            raise SystemExit(f"Missing axiom report: {name}")
+        unexpected = axioms - ALLOWED_AXIOMS
+        if unexpected:
+            raise SystemExit(f"Unexpected axioms in {name}: {sorted(unexpected)}")
+print(f"Checked {len(names)} declaration links and their axiom allowlist (not statement equivalence).")

@@ -37,3 +37,5 @@ The robust retrieval chapter develops integer-linear identities, occupied-block 
 The complexity chapter bounds signed coefficient widths, sparse-list work, fixed-parameter enumeration and gives a conditional effective uniform scheduler. A common-machine cost refinement and executable counting sparsification remain open.
 
 See [mathematical verification boundaries](verification.md) for the review checklist and independent finite algebraic checks.
+
+The kernel CI reuses its existing Lake build for declaration-link qualification. The check requires each linked declaration's axiom report and permits only `propext`, `Classical.choice`, and `Quot.sound`.

@@ -2,6 +2,8 @@
 
 Source snapshot: [main at 18590cf](https://github.com/laurajoyhutchins/gir-lean/commit/18590cf67e551d7fa8cc2ce6821629e543270e5b). The blueprint branch incorporates this snapshot to avoid linking declarations from an incompatible module layout. The table distinguishes direct formal counterparts, component proofs, and open composition. No pending milestone branch is treated as merged evidence.
 
+The kernel qualification run [47881255677](https://github.com/laurajoyhutchins/gir-lean/actions/runs/47881255677) reported axioms for all 15 linked declarations; all used subsets of `propext`, `Classical.choice`, and `Quot.sound`. This is evidence for that snapshot, not a proof of statement equivalence. The declaration-link checker now runs after the existing Lake build, reusing the pinned toolchain and build rather than running a second Lean job.
+
 | Mathematical node | Main declaration(s) | Scope |
 | --- | --- | --- |
 | Signed decoder exactness | GIR.Linear.recover_linear | Actual signed-fold decoder, equal-weight duplicate-free occupied masks; not the new closed-form coefficient formula. |
@@ -16,6 +18,8 @@ Source snapshot: [main at 18590cf](https://github.com/laurajoyhutchins/gir-lean/
 
 ## Acceptance boundaries for milestone PRs
 
+Partial proofs merged into milestone branches (rather than main) include [#13](https://github.com/laurajoyhutchins/gir-lean/pull/13) for canonical advice witnesses, [#14](https://github.com/laurajoyhutchins/gir-lean/pull/14) for assignment multiplicity, and [#15](https://github.com/laurajoyhutchins/gir-lean/pull/15) for owner existence. These are progress toward the interfaces below; they are not yet linked as main-branch declarations.
+
 | Milestone | Required bridge to the written mathematics |
 | --- | --- |
 | [#4](https://github.com/laurajoyhutchins/gir-lean/pull/4) | Construct SchemeValid for the actual prepared view, including signed incidence permutation, indices and markers, local check congruence, domain uniqueness and sound/complete split witnesses. PreparedSchemeValid is a proved prerequisite, not a replacement. |
@@ -28,4 +32,4 @@ Source snapshot: [main at 18590cf](https://github.com/laurajoyhutchins/gir-lean/
 | [#11](https://github.com/laurajoyhutchins/gir-lean/pull/11) | Total correct concrete bounded-occurrence leaf: combine structural admission with a nonnegative exact signed count. |
 | [#12](https://github.com/laurajoyhutchins/gir-lean/pull/12) | Single uniform exact general counter and conventional machine complexity bound; derive ETH consequence only after both hold for that computation. |
 
-The proof graph has mathematical labels independent of PR numbers. The numbers here are coordination references only. Linked declarations must resolve after building the public import root. The checker prints their axioms and rejects sorryAx; it does not prove that the LaTeX prose is equivalent to the Lean type. Full statement comparison and independent review remain necessary before marking a node with the leanok annotation.
+The proof graph has mathematical labels independent of PR numbers. The numbers here are coordination references only. Linked declarations must resolve after building the public import root. The checker requires a report for each linked declaration and rejects any axiom outside the explicit foundational allowlist; it does not prove that the LaTeX prose is equivalent to the Lean type. Full statement comparison and independent review remain necessary before marking a node with the leanok annotation.
