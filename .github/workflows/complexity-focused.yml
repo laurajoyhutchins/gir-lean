@@ -52,9 +52,10 @@ jobs:
             proof/complexity-polynomial-operations) targets=(GIR.Complexity.PolynomialOperations) ;;
             proof/complexity-outer-magnitude) targets=(GIR.Complexity.OuterMagnitude) ;;
             proof/complexity-uniform-parameters) targets=(GIR.Complexity.UniformParameters) ;;
+            proof/complexity-scheduled-budgets) targets=(GIR.Complexity.ScheduledBudgets) ;;
             proof/complexity-construction-visits) targets=(GIR.Complexity.ConstructionVisits) ;;
             *) targets=(GIR.Foundations.FiniteSearch GIR.Algebra.RepresentedSum GIR.Algebra.PolynomialSupport GIR.Complexity.ProductAccounting GIR.Complexity.RetrievalMagnitude)
-               for m in GIR/Complexity/{EnumerationAccounting,IncidencePartition,DegreeAccounting,MaskBound,SignedArithmetic,AdviceBudget,NestedVisits,PolynomialOperations,OuterMagnitude,UniformParameters,ConstructionVisits}.lean; do
+               for m in GIR/Complexity/{EnumerationAccounting,IncidencePartition,DegreeAccounting,MaskBound,SignedArithmetic,AdviceBudget,NestedVisits,PolynomialOperations,OuterMagnitude,UniformParameters,ScheduledBudgets,ConstructionVisits}.lean; do
                  if [[ -f "$m" ]]; then m="${m%.lean}"; targets+=("${m//\//.}"); fi
                done ;;
           esac

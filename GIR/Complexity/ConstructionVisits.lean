@@ -29,7 +29,7 @@ theorem signedFoldReceipt_value (s : Mask) (f : Mask → Int) :
 theorem signedFoldReceipt_nodes (s : Mask) (f : Mask → Int) :
     (signedFoldReceipt s f).2 + 1 ≤ 2^(s.length+1) := by
   induction s generalizing f with
-  | nil => decide
+  | nil => simp [signedFoldReceipt]
   | cons b s ih =>
     have hl := ih (fun u => f (false::u))
     have hr := ih (fun u => f (true::u))
@@ -86,10 +86,10 @@ theorem unrankReceipt_cost_le (n j r : Nat) :
   | zero => simp [unrankReceipt]
   | succ n ih =>
     by_cases h : r < (statsRun n j).1
-    · simp only [unrankReceipt,h,if_true,Nat.add_mul,Nat.one_mul]
+    · simp only [unrankReceipt,h,ite_true,Nat.add_mul,Nat.one_mul]
       have hh := ih j r
       omega
-    · simp only [unrankReceipt,h,if_false,Nat.add_mul,Nat.one_mul]
+    · simp only [unrankReceipt,h,ite_false,Nat.add_mul,Nat.one_mul]
       have hh := ih (j-1) (r-(statsRun n j).1)
       have hm := Nat.mul_le_mul_left n (show j-1+1 ≤ j+1 by omega)
       omega
