@@ -1,5 +1,6 @@
 import GIR.Counting.AdviceEnumeration
 import GIR.Complexity.EnumerationAccounting
+import GIR.Complexity.MaskBound
 import GIR.Geography.AdviceEnumeration
 import GIR.Complexity.IncidencePartition
 import GIR.Scheme.Contract
