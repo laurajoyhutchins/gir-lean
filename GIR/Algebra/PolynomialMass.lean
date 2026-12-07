@@ -37,7 +37,9 @@ theorem coefficientMass_add (p q : Poly) :
     simp only [List.foldl_cons, coefficientMass]
     have h₁ := ih (insertTerm e c p)
     have h₂ := coefficientMass_insert e c p
-    omega
+    calc
+      _ ≤ coefficientMass (insertTerm e c p) + coefficientMass q := h₁
+      _ ≤ _ := by omega
 
 theorem coefficientMass_neg (p : Poly) :
     coefficientMass (neg p) = coefficientMass p := by
@@ -65,7 +67,10 @@ theorem coefficientMass_mulRow (e : Exponent) (c : Int) (q acc : Poly) :
     have h₁ := ih (insertTerm (List.zipWith (·+·) e f) (c*v) acc)
     have h₂ := coefficientMass_insert (List.zipWith (·+·) e f) (c*v) acc
     rw [Int.natAbs_mul] at h₂
-    omega
+    calc
+      _ ≤ coefficientMass (insertTerm (List.zipWith (·+·) e f) (c*v) acc) +
+          c.natAbs * coefficientMass q := h₁
+      _ ≤ _ := by omega
 
 /-- Bound the intermediate accumulator after any number of complete rows. -/
 theorem coefficientMass_mulFold (p q acc : Poly) :
@@ -80,7 +85,11 @@ theorem coefficientMass_mulFold (p q acc : Poly) :
     have h₁ := ih (q.foldl (fun b (f,v) =>
       insertTerm (List.zipWith (·+·) e f) (c*v) b) acc)
     have h₂ := coefficientMass_mulRow e c q acc
-    omega
+    calc
+      _ ≤ coefficientMass (q.foldl (fun b (f,v) =>
+          insertTerm (List.zipWith (·+·) e f) (c*v) b) acc) +
+            coefficientMass p * coefficientMass q := h₁
+      _ ≤ _ := by omega
 
 theorem coefficientMass_mul (p q : Poly) :
     coefficientMass (mul p q) ≤ coefficientMass p * coefficientMass q := by
