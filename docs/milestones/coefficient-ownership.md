@@ -19,11 +19,11 @@ Prove the first-low-coordinate partition for finite exponent vectors under the t
 
 | Requirement | Declarations (in `GIR.Counting`) |
 | --- | --- |
-| Inclusive owner and unique least index | `owner_exists`, `owner_some_spec`, `owner_unique_least` |
-| Sparse support and degrees | `degreeWindow_mul`, `degreeWindow_product`, `schemeLinearPart_degreeWindow` |
-| Exact occurrence accounting and degree budget | `schemeClausePart_degreeWindow`, `schemeClusterSum_degreeWindow`, `schemeValid_contract_degreeWindow` |
-| Structural exclusion and streaming equality | `degreeWindow_filter_empty`, `schemeContract_highWeight_zero`, `schemeContract_foldMasks_full` |
-| Signed partition and coefficientwise recovery | `owner_filters_disjoint`, `owner_filter_weighted_sum`, `degreeWindow_owner_observe_partition`, `schemeValid_contract_owner_partition`, `common_reference_owner_recovery` |
+| Inclusive owner and unique least index | `owner_exists_of_totalDegree_le`, `owner_eq_some_implies_firstEligible`, `owner_exists_leastEligible_of_totalDegree_le` |
+| Sparse support and degrees | `degreeBounds_mul`, `degreeBounds_product`, `schemeLinearPart_degreeBounds` |
+| Exact occurrence accounting and degree budget | `schemeClausePart_degreeBounds`, `schemeClusterSum_degreeBounds`, `schemeContractProduct_degreeBounds_of_valid` |
+| Structural exclusion and streaming equality | `ownerFilter_eq_nil_of_axisDegree_gt_cap`, `schemeContract_eq_zero_of_weight_gt_cap`, `foldMasks_schemeContract_eq_fullSum` |
+| Signed partition and coefficientwise recovery | `owner_filters_disjoint`, `sum_ownerFilters_eq_weightedSum`, `sum_ownerFilterObservations_eq_observe`, `schemeContractProduct_ownerPartition_of_valid`, `sum_ownedSum_eq_atOne_of_polyEq` |
 
 All five child PRs (#15, #22, #26, #29, #30) were integrated. The
 [combined qualification run 47891035120](https://github.com/laurajoyhutchins/gir-lean/actions/runs/47891035120)
@@ -37,7 +37,7 @@ modules, produced 532 printed axiom reports (all subsets of
 ## Review remediation
 
 - Public `import GIR` exposes the terminal ownership and truncation theorems.
-- `degreeWindow_sumPolys` preserves a shared window on the actual finite sum.
+- `degreeBounds_sumPolys` preserves a shared window on the actual finite sum.
   The conditional fold lemma is shared by cluster summation; the sum operation
   is relocated unchanged to the algebra layer.
 - `GIR.FiniteSums.sum_partition` unifies the natural and signed occurrence
@@ -54,3 +54,16 @@ The qualification above applies to the prior revision, not automatically to
 review remediation. Common-reference recovery remains conditional on
 coefficient equivalence, which belongs to the separate cluster-factorization
 milestone. No claim of scheme construction, full exact counting, or ETH.
+
+## Semantic names and module boundaries
+
+Canonical names follow [the shared proof conventions](../proof-conventions.md).
+`CoefficientOwner` characterizes the executable first eligible axis;
+`DegreeBounds` states total-degree upper and chosen-axis lower bounds on stored
+exponents; `OwnershipPartition` includes coefficient-equivalent recovery.
+`DegreeAccounting` combines incidence, clause, cluster and valid-contraction
+bounds. `SelectionTruncation` and `MaskEnumeration` retain independent
+roles. Previous module imports and declaration names are compatibility shims
+until dependent milestones migrate. The earlier CI receipt predates this
+refactor; the new candidate must be qualified independently. No shared namespace
+migration, changes to runtime operators, or strengthened proof hypotheses.

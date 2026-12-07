@@ -27,8 +27,8 @@ example : schemeContract repeatScheme () () 0 2 [true,true] = -1 := by decide
 example : schemeContract repeatScheme () () 0 1 [true,false] = 1 := by decide
 example : foldMasks (fun m acc => acc + schemeContract repeatScheme () () 0 1 m) 2 1 [] (-4) =
     -4 + ((words 2).map (schemeContract repeatScheme () () 0 1)).sum := by decide
-example : lowMasks 3 0 = (words 3).filter (fun w => weight w ≤ 0) := by decide
-example : lowMasks 3 4 = (words 3).filter (fun w => weight w ≤ 4) := by decide
+example : boundedWeightMasks 3 0 = (words 3).filter (fun w => weight w ≤ 0) := by decide
+example : boundedWeightMasks 3 4 = (words 3).filter (fun w => weight w ≤ 4) := by decide
 
 private theorem repeatScheme_valid : SchemeValid repeatScheme 1 1 [[(0,true),(0,true)]] := by
   constructor
@@ -75,11 +75,11 @@ private theorem repeatScheme_valid : SchemeValid repeatScheme 1 1 [[(0,true),(0,
   · intros; rfl
 
 example : schemeContract repeatScheme () () 0 1 [true,true] = 0 :=
-  schemeContract_highWeight_zero repeatScheme repeatScheme_valid () () 0 [true,true] (by decide) (by decide) (by decide)
+  schemeContract_eq_zero_of_weight_gt_cap repeatScheme repeatScheme_valid () () 0 [true,true] (by decide) (by decide) (by decide)
 
 example (z : Int) : foldMasks (fun m acc => acc + schemeContract repeatScheme () () 0 1 m) 2 1 [] z =
     z + ((words 2).map (schemeContract repeatScheme () () 0 1)).sum :=
-  schemeContract_foldMasks_full repeatScheme repeatScheme_valid () () 0 (by decide) z
+  foldMasks_schemeContract_eq_fullSum repeatScheme repeatScheme_valid () () 0 (by decide) z
 
 #print axioms repeatScheme_valid
 end GIRTests
