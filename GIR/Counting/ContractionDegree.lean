@@ -1,5 +1,6 @@
 import GIR.Counting.FactorDegree
 import GIR.Counting.Algorithm
+import GIR.Foundations.FiniteSums
 
 /-! Degree accounting through actual clause and cluster products. -/
 namespace GIR.Counting
@@ -15,22 +16,6 @@ private theorem window_product_map (w a : Nat) (xs : List α)
     obtain ⟨x,hx,rfl⟩ := List.mem_map.mp ht
     exact h x hx
   simpa [fs,List.map_map,Function.comp_def] using degreeWindow_product w a fs hf
-
-private theorem sum_zero_map (xs : List α) : (xs.map fun _ => (0 : Nat)).sum = 0 := by
-  induction xs <;> simp_all
-
-private theorem window_fold_add (w a hi lo : Nat) (xs : List α) (f : α → Poly)
-    (ok : α → Bool) (acc : Poly) (ha : DegreeWindow w a hi lo acc)
-    (hf : ∀ x ∈ xs, DegreeWindow w a hi lo (f x)) :
-    DegreeWindow w a hi lo (xs.foldl (fun p x => if ok x then add p (f x) else p) acc) := by
-  induction xs generalizing acc with
-  | nil => exact ha
-  | cons x xs ih =>
-    simp only [List.foldl_cons]
-    apply ih _ _ (fun y hy => hf y (by simp [hy]))
-    split
-    · exact degreeWindow_add _ _ ha (hf x (by simp))
-    · exact ha
 
 def localBudget (s : Scheme I H) (z : I × Bool) : Nat :=
   if z.2 then 0 else incidenceDegreeBudget s z.1
@@ -70,7 +55,7 @@ theorem schemeClausePart_degreeWindow (s : Scheme I H) (eta : H) (axis row : Nat
       · exact degreeWindow_add _ _ (degreeWindow_mono (degreeWindow_scalar s.width axis 1) (Nat.zero_le _) (Nat.le_refl _)) (degreeWindow_neg _ hl')
       · exact hl'
   have hp := window_product_map s.width axis ins f (localBudget s) (fun _ => 0) hf
-  rw [sum_zero_map] at hp
+  rw [GIR.FiniteSums.sum_map_zero] at hp
   have hn := degreeWindow_neg _ hp
   change DegreeWindow s.width axis (ins.map (localBudget s)).sum 0
     (if ins.any Prod.snd then neg (product s.width (ins.map f)) else
@@ -127,7 +112,7 @@ theorem schemeClusterSum_degreeWindow (s : Scheme I H) (eta gamma : H) (axis col
   let ok := fun bits => s.localChecks eta gamma axis color (assignment bits)
   change DegreeWindow s.width axis (clusterBudget s axis color selected) remotes.length
     ((words vars.length).foldl (fun p bits => if ok bits then add p (f bits) else p) [])
-  apply window_fold_add _ _ _ _ _ _ _ _ (degreeWindow_nil _ _ _ _)
+  apply degreeWindow_fold_add_if _ _ _ _ _ _ _ _ (degreeWindow_nil _ _ _ _)
   intro bits _
   have hp : ∀ i ∈ rows, DegreeWindow s.width axis (clauseBudget s i selected) 0
       (schemeClausePart s eta axis i selected (assignment bits)) :=
@@ -138,50 +123,14 @@ theorem schemeClusterSum_degreeWindow (s : Scheme I H) (eta gamma : H) (axis col
     exact schemeLinearPart_degreeWindow s eta axis true z.1 (assignment bits) (hw z (List.mem_filter.mp hz).1)
   have h := window_product_two s.width axis rows remotes _ _ (fun i => clauseBudget s i selected)
     (fun _ => 0) (fun z => incidenceDegreeBudget s z.1) (fun _ => 1) hp hq
-  rw [sum_zero_map,sum_one_map,Nat.zero_add] at h
+  rw [GIR.FiniteSums.sum_map_zero,sum_one_map,Nat.zero_add] at h
   exact h
 
-private theorem sum_map_plus (xs : List α) (f g : α → Nat) :
-    (xs.map fun x => f x + g x).sum = (xs.map f).sum + (xs.map g).sum := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp only [List.map_cons,List.sum_cons,ih]; omega
-
-private theorem sum_filter_single (ks : List Nat) (k v : Nat)
-    (hn : ks.Nodup) (hm : k ∈ ks) :
-    (ks.map fun j => if k == j then v else 0).sum = v := by
-  induction ks with
-  | nil => simp at hm
-  | cons j ks ih =>
-    have hh := List.nodup_cons.mp hn
-    by_cases he : k = j
-    · subst j
-      have hz : (ks.map fun j => if k == j then v else 0).sum = 0 := by
-        have heq : (ks.map fun j => if k == j then v else 0) = ks.map (fun _ => 0) := by
-          apply List.map_congr_left
-          intro j hj
-          have hne : k ≠ j := fun h => hh.1 (h ▸ hj)
-          simp [hne]
-        rw [heq,sum_zero_map]
-      simp only [List.map_cons,List.sum_cons,beq_self_eq_true,ite_true,hz,Nat.add_zero]
-    · have hm' : k ∈ ks := by simpa [he] using hm
-      simp only [List.map_cons,List.sum_cons,beq_iff_eq,he,ite_false,Nat.zero_add]; simpa using ih hh.2 hm'
-
-/-- Partition a weighted list by a duplicate-free key domain. Multiplicity of
-    entries is retained even when two entries have identical keys or values. -/
 private theorem sum_partition (xs : List α) (ks : List Nat) (key : α → Nat)
     (f : α → Nat) (hn : ks.Nodup) (hm : ∀ x ∈ xs, key x ∈ ks) :
     (ks.map fun j => ((xs.filter fun x => key x == j).map f).sum).sum = (xs.map f).sum := by
-  induction xs with
-  | nil => simpa using sum_zero_map ks
-  | cons x xs ih =>
-    have he : (ks.map fun j => (((x::xs).filter fun y => key y == j).map f).sum) =
-        ks.map (fun j => (if key x == j then f x else 0) + ((xs.filter fun y => key y == j).map f).sum) := by
-      apply List.map_congr_left
-      intro j _
-      by_cases h : key x = j <;> simp [h]
-    rw [he,sum_map_plus,sum_filter_single ks (key x) (f x) hn (hm x (by simp)),ih (fun y hy => hm y (by simp [hy]))]
-    rfl
+  simpa using GIR.FiniteSums.sum_partition xs ks (fun x => some (key x)) f hn
+    (fun x hx => ⟨key x, hm x hx, rfl⟩)
 
 private theorem sum_filter_remote (xs : List (I × Bool)) (s : Scheme I H) :
     ((xs.filter Prod.snd).map fun z => incidenceDegreeBudget s z.1).sum =
@@ -193,7 +142,7 @@ private theorem sum_filter_remote (xs : List (I × Bool)) (s : Scheme I H) :
 private theorem sum_budget_split (xs : List (I × Bool)) (s : Scheme I H) :
     (xs.map (localBudget s)).sum + (xs.map (remoteBudget s)).sum =
       (xs.map fun z => incidenceDegreeBudget s z.1).sum := by
-  rw [← sum_map_plus]
+  rw [← GIR.FiniteSums.sum_map_add]
   congr 1
   apply List.map_congr_left
   intro z _
@@ -207,7 +156,7 @@ private theorem sum_cluster_budget (s : Scheme I H) (axis : Nat) (xs : List (I �
     ((List.range s.colors).map fun c => clusterBudget s axis c xs).sum =
       (xs.map fun z => incidenceDegreeBudget s z.1).sum := by
   unfold clusterBudget clusterRows
-  rw [sum_map_plus]
+  rw [GIR.FiniteSums.sum_map_add]
   rw [sum_partition (List.range s.predicates.length) (List.range s.colors)
     (fun row => s.predicates[row]![axis]!) (fun row => clauseBudget s row xs)
     List.nodup_range (fun row h => List.mem_range.mpr (hc row (List.mem_range.mp h)))]
