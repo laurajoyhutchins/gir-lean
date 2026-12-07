@@ -7,7 +7,13 @@
     "roots": {
       "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/CNFNormalize.lean": "ef06070f3066e2c76aa5bbbcc6ad8f2f7e415a97",
       "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseBudget.lean": "3677753d962ad538efca9704f74d1edbf6578be7",
-      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseCountProgram.lean": "f53823cc760fc6241faffb6f7800d76696d5b7e0"
+      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseCountProgram.lean": "f53823cc760fc6241faffb6f7800d76696d5b7e0",
+      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseBudgetProgram.lean": "5c0c27f4e44abbfdbe07598c9a851411c4b2b249",
+      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/DFSVisit.lean": "8350a7f0c752df4fca1a06cbb19272bf4400d429",
+      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/DFSNative.lean": "9ffff4e3edf8b97e42b34350ccc11b2349d69b0c",
+      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseDFSResource.lean": "c322c1aaf52b6cb66551c3261d4ce2e22c81fba3",
+      "lean/OAI/Algorithms/SubexponentialSAT/BinaryArithmetic.lean": "d0e68bf4bda1c34464e5e25f08e8f51d3ba6f66d",
+      "lean/OAI/Algorithms/SubexponentialSAT/StackAdapter.lean": "a7166cff66c6531db80cc5ea83352aa7bc6f20b7"
     }
   },
   "historical": {
