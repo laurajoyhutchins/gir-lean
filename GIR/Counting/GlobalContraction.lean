@@ -41,7 +41,7 @@ private theorem zip_mem_left (xs : List α) (ys : List β) (z : α × β)
 
 /-- Locality follows from the bounded term indices, faithful markers,
 two-local support and the check congruence of the abstract contract. -/
-theorem checkedFactor_congr (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem checkedClusterFactor_eq_of_clusterAgree (s : Scheme I H) (n cap : Nat) (f : Formula)
     (h : SchemeValid s n cap f) (eta gamma : H) (axis color : Nat)
     (ha : axis < s.width) (hc : color < s.colors)
     (selection : Mask) (x y : Nat → Bool) (hx : clusterAgree s axis color x y) :
@@ -139,7 +139,7 @@ private theorem zipWith_range_map {α β : Type} [Inhabited α] (n : Nat)
     rw [getElem!_pos bs i (by omega)]
 
 /-- Reconstructing a global word preserves the local contribution exactly. -/
-theorem tuple_product_global (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem clusterAssignmentProduct_eq_globalChecked (s : Scheme I H) (n cap : Nat) (f : Formula)
     (h : SchemeValid s n cap f)
     (eta gamma : H) (axis : Nat) (ha : axis < s.width)
     (selection : Mask) (bs : List Mask) (hb : bs ∈ assignmentChoices s axis) :
@@ -158,7 +158,7 @@ theorem tuple_product_global (s : Scheme I H) (n cap : Nat) (f : Formula)
           (wordAssignment s (joinedWord s axis bs))) := by
     apply List.map_congr_left
     intro color hcolor
-    apply checkedFactor_congr s n cap f h eta gamma axis color ha (List.mem_range.mp hcolor) selection
+    apply checkedClusterFactor_eq_of_clusterAgree s n cap f h eta gamma axis color ha (List.mem_range.mp hcolor) selection
     intro j hj hc
     have hjoin : schemeJoinAssignment s axis (fun c => bs[c]!) j =
         readBits (schemeClusterVars s axis color) bs[color]! j := by
@@ -182,7 +182,7 @@ private theorem perm_int_sum (xs ys : List Int) (h : xs.Perm ys) :
 
 /-- The actual contract equals the owned contribution summed over every
     global Boolean word, with all local checks still present. -/
-theorem schemeContract_global (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem schemeContract_eq_globalAssignmentSum (s : Scheme I H) (n cap : Nat) (f : Formula)
     (h : SchemeValid s n cap f)
     (eta gamma : H) (axis : Nat) (ha : axis < s.width) (selection : Mask) :
     schemeContract s eta gamma axis cap selection =
@@ -211,19 +211,19 @@ theorem schemeContract_global (s : Scheme I H) (n cap : Nat) (f : Formula)
           (wordAssignment s (joinedWord s axis bs)))) := by
     apply List.map_congr_left
     intro bs hb
-    rw [tuple_product_global s n cap f h eta gamma axis ha selection bs hb]
+    rw [clusterAssignmentProduct_eq_globalChecked s n cap f h eta gamma axis ha selection bs hb]
   simp only [Function.comp_def]
   rw [hh]
-  have hp := (assignment_enumeration_perm s n cap f h axis ha).map (fun w =>
+  have hp := (joinedAssignments_perm_variableWords s n cap f h axis ha).map (fun w =>
     ownedSum cap axis (globalChecked s eta gamma axis selection (wordAssignment s w)))
   simp only [List.map_map,Function.comp_def] at hp
   exact perm_int_sum _ _ hp
 
 #print axioms schemeContributions_map
-#print axioms checkedFactor_congr
+#print axioms checkedClusterFactor_eq_of_clusterAgree
 #print axioms expandProducts_choices
-#print axioms tuple_product_global
-#print axioms schemeContract_global
+#print axioms clusterAssignmentProduct_eq_globalChecked
+#print axioms schemeContract_eq_globalAssignmentSum
 
 
 /-- Ignore advice checks only in the mathematical specification. -/
@@ -270,7 +270,7 @@ private theorem checked_product (cs : List α) (test : α → Bool)
 
 /-- A rejected cluster annihilates the whole global product; otherwise
     the factors are exactly the unchecked factors. -/
-theorem globalChecked_gate (s : Scheme I H) (eta gamma : H) (axis : Nat)
+theorem globalChecked_eq_ite_checksAll (s : Scheme I H) (eta gamma : H) (axis : Nat)
     (selection : Mask) (x : Nat → Bool) :
     globalChecked s eta gamma axis selection x =
       if (List.range s.colors).all (fun color => s.localChecks eta gamma axis color x)
@@ -278,6 +278,13 @@ theorem globalChecked_gate (s : Scheme I H) (eta gamma : H) (axis : Nat)
   unfold globalChecked globalUnchecked product
   exact checked_product _ _ _ _
 
-#print axioms globalChecked_gate
+#print axioms globalChecked_eq_ite_checksAll
+
+/-- Compatibility names for concurrently developed milestone branches. -/
+abbrev checkedFactor_congr := @checkedClusterFactor_eq_of_clusterAgree
+abbrev tuple_product_global := @clusterAssignmentProduct_eq_globalChecked
+abbrev schemeContract_global := @schemeContract_eq_globalAssignmentSum
+abbrev globalChecked_gate := @globalChecked_eq_ite_checksAll
+
 
 end GIR.Counting
