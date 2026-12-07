@@ -34,7 +34,7 @@ theorem binomSum_eq_sum_choose (n cap : Nat) :
     binomSum n cap = ∑ j ∈ Finset.range (cap+1), n.choose j := by
   induction cap with
   | zero => simp [binomSum_zero]
-  | succ cap =>
+  | succ cap ih =>
     rw [binomSum, Finset.sum_range_succ, ← ih, binom_eq_choose]
 
 /-- Exact callback count, including cap greater than the mask width. -/
