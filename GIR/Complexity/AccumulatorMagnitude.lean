@@ -28,7 +28,19 @@ theorem schemeContract_mass_on_incidence (s : Scheme I H) (eta gamma : H)
   have hQ : 0 < Q := by simp [Q]
   have hslot (t : I × Bool) (ht : t ∈ selected) : t.1 ∈ s.incidences := by
     change t ∈ s.incidences.zip selection at ht
-    exact List.mem_of_mem_zip ht
+    have aux (xs : List I) (ys : List Bool) (z : I × Bool)
+        (hz : z ∈ xs.zip ys) : z.1 ∈ xs := by
+      induction xs generalizing ys with
+      | nil => simp at hz
+      | cons x xs ih =>
+        cases ys with
+        | nil => simp at hz
+        | cons y ys =>
+          simp only [List.zip_cons_cons,List.mem_cons] at hz
+          rcases hz with he | he
+          · subst z; simp
+          · exact List.mem_cons_of_mem _ (ih ys he)
+    exact aux _ _ t ht
   -- The remote comparison is needed only when there is a selected slot.
   have hremote (i : I) (b : Bool) (hi : (i,b) ∈ selected) : L ≤ Q := by
     have hpos : 0 < s.incidences.length := by
