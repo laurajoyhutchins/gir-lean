@@ -39,7 +39,7 @@ theorem uncheckedFactor_bucket (s : Scheme I H) (eta : H) (axis color : Nat)
       product s.width (((coloredFactors s eta axis selected x).filter fun z => z.1 == color).map Prod.snd) := by
   unfold uncheckedFactor coloredFactors rowFactors remoteFactors
   rw [List.filter_append,List.map_append,filter_tag_map,filter_tag_map,List.filter_filter]
-  rfl
+  simp only [Bool.and_comm]
 
 private theorem clausePart_width (s : Scheme I H) (n cap : Nat) (f : Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis row : Nat) (selected : List (I × Bool))
