@@ -37,6 +37,8 @@ theorem scheduled_domainCard_le (a b g n : Nat) (f : Formula)
   rw [encodePreparedAdvice_length] at hbudget
   change b*(p.blocks.length*(p.keys.length*packetWidth p.placement.k)) ≤ a*n at hbudget
   have hcap : ∀ block ∈ p.blocks, block.length ≤ 2^(2*p.placement.k) := by
+    have hk : p.placement.k = k := h.dimensions.2
+    rw [hk]
     by_cases hd : n < paddingThreshold g k
     · intro block hb
       have he : block = [] := by
