@@ -39,3 +39,20 @@ The historical product receipt and represented-arithmetic induction are now adap
 GIR/Complexity/ClusterMass.lean now targets the actual linear fold, clause polynomial and cluster assignment fold. For a decoder mass bound L, a row with r selected incidences costs at most 1+(1+L)^r in coefficient mass, regardless of remote bits or polarity. For v local variables and a bound B on each actual accepted product, cluster mass is at most 2^v B. GIR/Complexity/RetrievalMagnitude.lean derives the concrete coefficient bound 2^maskLength from the signed fold and gives a decoder mass bound 2^maskLength*(B+T), where B bounds every entry of the actual advice row and T is the actual nonzero term count. These are candidate Lean declarations pending qualification; B must still be bounded over all enumerated advice, and T and maskLength by the prepared block. Clause/cluster factors must be charged with their actual incidence partition (not multiplied by all colors as if each had the full graph). Degree bounds and bit-operation correspondence remain separate.
 
 The focused workflow checks the algebra/counting modules without rebuilding the sparsification closure. It does not replace the full combined-head kernel check.
+
+## 2026-12-07 follow-up: theorem-level recovery audit
+
+Re-read all seven historical modules at the exact original revision, rather than relying on their names. The following are not additional unproved dependencies.
+
+| Historical source and declarations | Disposition |
+|---|---|
+| ConstructivePreparation: normalizeRun_eval, queryRun_ambient, queryRun_clauseCount, prepareRun_precision/field/hermite/addressed_order | Normalization and ambient preservation already covered; remaining preparation is old ternary field/Hermite construction, not GIR place/prepare. |
+| FiniteCursor: scan_spec, run_bound, run_complete, run_sound | Full existing native port; no missing cursor theorem. Do not substitute a rank search for the actual recursive folds. |
+| OuterTotality: terminalRun_complete, countAutoRun_complete, countSATWith_correct | Existing native port and reachable-width extension; exact sparsification now on main. Coarse rootFuel does not bound runtime. |
+| ConstructiveLeaf: productRun_correct, factorProductRun_correct, sourceProductRun_length_le | Generic product pattern already adapted and qualified in ProductReceipts. Remaining statements depend on dense truncation/quotient-ring arrays, not physical sparse GIR lists. |
+| SignedIntegration: producedPairRun_correct, producedSignedRun_correct | Numerical equality for the old attained-tuple and ternary pair traversals; not a signed magnitude invariant. ConcreteMagnitude is the native replacement. |
+| IntegerCoordinates: residue_bound, reconstruct, unique_coordinates | Modular residue coordinate facts; GIR uses exact signed integers and cannot inherit these magnitude bounds. |
+| HighScheduling: prefixRun_eq, fullRun_correct, optionalMarkRun_correct | Optional rank-sum proof pattern only; actual high-coordinate schedule absent from GIR. |
+| ConstructivePairs: weightedSum_eq_pairFamily, visits_eq_pairCount; ConstructiveSignatures: runTotal_callbackWeight, codeSum_decode | Adapt callback-weight projection to actual GIR foldChoices/foldMasks in NestedReceipt. Preserve the result and charge the real contraction receipt in the same accumulator. No old ternary pair family, oracle, or signature table imported. |
+
+The new nested receipt is a candidate until focused qualification. Its weighted bound applies to the supplied contraction charges, not all execution time. The outstanding obligations are concrete contraction cost, composition of clause and local-check receipts, outer node and representation charges, intermediate machine magnitudes, and native arithmetic/bit-machine refinement. Reuse the already vendored SparseBudgetProgram, DFSNative, BinaryArithmetic and EncodingBounds at those call sites; none is a substitute for GIR's full operational proof.
