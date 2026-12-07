@@ -13,5 +13,7 @@ import GIR.Results.BoundedOccurrence
 import GIR.Algebra.OwnershipPartition
 import GIR.Counting.DegreeAccounting
 import GIR.Counting.SelectionTruncation
+import GIR.SAT.OccurrenceBounds
+import GIR.SAT.OccurrenceMultiplicity
 
 /-! Public import root. No final ETH theorem is asserted. -/
