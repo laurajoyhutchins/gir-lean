@@ -13,6 +13,7 @@ import GIR.SAT.Sparsification.Totality
 import GIR.Complexity.ProductAccounting
 import GIR.Algebra.PolynomialMass
 import GIR.Algebra.PolynomialSupport
+import GIR.Complexity.DegreeAccounting
 import GIR.Complexity.ContractionBounds
 import GIR.Complexity.RetrievalMagnitude
 
