@@ -92,7 +92,7 @@ theorem place_checks_congr (g k n d : Nat) (f : Formula)
     have bypass (c : Nat) (hne : color ≠ c) : (color != c) = true := by
       have hbeq : (color == c) = false :=
         Bool.eq_false_iff.mpr (fun he => hne (beq_iff_eq.mp he))
-      change !(color == c) = true
+      change Bool.not (color == c) = true
       rw [hbeq]
       rfl
     by_cases hleft : color = s.labels.1[axis]!
