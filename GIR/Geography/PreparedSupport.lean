@@ -393,6 +393,11 @@ theorem occupied_slot_side (g k n : Nat) (rows : List (List Nat))
   rw [h.2.2]
   exact htc.1
 
+private theorem address_coordinate_bound (x : Address) (g axis : Nat)
+    (ha : axis < x.length) (h : ∀ c ∈ x, c < g) : x[axis]! < g := by
+  rw [getElem!_pos x axis ha]
+  exact h _ (List.getElem_mem ha)
+
 /-- Bounds for both actual copy-label coordinates. This is required even
 when no slot in the copy uses one of the two sides on this axis. -/
 theorem occupied_labels_bound (g k n : Nat) (rows : List (List Nat))
@@ -416,12 +421,12 @@ theorem occupied_labels_bound (g k n : Nat) (rows : List (List Nat))
           (predColors g (2*k) rows) z.1) % databaseSizeRun k)
   have hvalid := swap_valid _ _ _ g (hv'.1.1.trans hw.symm) (hv'.2.1.trans hw.symm) hv'.1.2 hv'.2.2
   constructor
-  · have hi : axis < _ := by rw [hvalid.1.1,hw]; exact ha
-    rw [getElem!_pos _ axis hi]
-    exact hvalid.1.2 _ (List.getElem_mem hi)
-  · have hi : axis < _ := by rw [hvalid.2.1,hw]; exact ha
-    rw [getElem!_pos _ axis hi]
-    exact hvalid.2.2 _ (List.getElem_mem hi)
+  · apply address_coordinate_bound
+    · rw [hvalid.1.1,hw]; exact ha
+    · exact hvalid.1.2
+  · apply address_coordinate_bound
+    · rw [hvalid.2.1,hw]; exact ha
+    · exact hvalid.2.2
 
 #print axioms copies_nonempty
 #print axioms occupied_slot_side
