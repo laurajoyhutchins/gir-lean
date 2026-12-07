@@ -150,10 +150,10 @@ theorem terminalRun_complete_at_width (M k : Nat) (query : CNF (Fin n) → Optio
   intro F hw hs
   by_cases he : F = ∅
   · subst F
-    simp [terminalRun, count_empty]
+    simp [terminalRun, SqrtLogSpace.count_empty]
   · by_cases hn : n = 0
     · subst n
-      simp [terminalRun, he, count_zero_variables]
+      simp [terminalRun, he, SqrtLogSpace.count_zero_variables]
     · simp [terminalRun, he, hn, h F hw he (Nat.pos_of_ne_zero hn) hs]
 
 /-- No change to countAutoRun: only the proof of its callback premise is
