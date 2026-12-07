@@ -1,0 +1,77 @@
+\chapter{A uniform exact counting algorithm}
+\label{chap:uniform-algorithm}
+
+\section{Parameters selected from the original dimension}
+
+For original ambient dimension \(n\), define the natural number
+\(s=\max(3,\lfloor\log_2\lfloor\log_2(n+2)\rfloor\rfloor)\)
+and the rational rate \(\sigma=1/s\).
+The deterministic sparsification threshold \(M\) is the
+first admissible dyadic threshold at width three and rate
+\(\sigma\), as implemented by \texttt{chooseForSigma}.
+Set the geographic parameters to \(a=1\) and \(b=g=s^5\).
+These satisfy \(0<a\), \(2a<b\), \(2\leq g\).
+All terminal computations use these same parameters, selected
+from the original \(n\), not from the reduced leaf size.
+
+\section{Integral fuel and totality}
+
+Write \(C_3(M)\) for the depth constant of the recovered
+disjoint sparsification traversal. Its sharp visit theorem gives
+a successful callback-bearing run with a transition bound
+\[
+ t\leq (C_3(M)n+1)^2\,2^{n/s}.
+\]
+Use the integral fuel
+\[
+ B(n)=(C_3(M)n+1)^2\,2^{\lfloor n/s\rfloor+1}.
+\]
+This is computable by natural-number operations and dominates
+the real-valued bound, including at \(n=0\).
+Unlike the earlier conservative potential, it does not require
+exponentiation by the literal mass of the normalized input.
+
+\begin{theorem}[Uniform exact counting]
+\label{thm:uniform-exact}
+\uses{prop:reduction,thm:counting-correctness}
+For every finite raw CNF \(F\) of width at most three on \(n\)
+declared variables, the deterministic computation using the
+above parameters, fuel, and exact scheduled leaf returns
+\(\operatorname{some}(\modelsat(F))\). Its total natural-number
+version returns \(\modelsat(F)\).
+\end{theorem}
+\begin{proof}
+The actual leaf service is exact by geographic correctness,
+canonical serialization and occurrence multiplicity.
+The reachable-width traversal theorem applies to this service
+and supplies a successful run with fuel \(t\) satisfying the
+sharp bound. Since \(n/s\leq\lfloor n/s\rfloor+1\),
+monotonicity of exponentiation gives \(t\leq B(n)\).
+Induction on the successful run proves that additional fuel
+does not alter its result: a nonempty frontier executes the
+same deterministic step, and an empty frontier returns the
+accumulated total immediately. Thus fuel \(B(n)\) suffices.
+The proof of success permits total extraction from the option;
+it is erased in execution and does not supply a fallback count.
+\end{proof}
+
+The formal counterparts are \texttt{uniformRun\_exact},
+\texttt{uniformCount\_exact}, and \texttt{uniformDecide\_exact}
+in \texttt{GIR.Results.UniformCount}. The proof packet passed
+the full pinned kernel and axiom replay at revision
+\texttt{cf0a570c50aecfea257a9da7d92e755817826f81}.
+See the correspondence ledger; public declaration links await
+integration. The decision corollary tests whether the returned
+count is nonzero. It asserts no time bound.
+
+\section{What the visit bound does not prove}
+
+The algorithm is uniform in the sense of using a single
+computable schedule and being functionally exact on all typed
+width-three inputs. This is not yet a uniform subexponential
+machine-time result. Each visit can include preparation,
+enumeration, arbitrary-precision arithmetic, list scans and
+allocation. Computing the parameters and fuel, reading the
+raw input, normalizing it, and producing the count all have
+costs. The next chapter concerns the bounds required for
+those operations on the same computation.
