@@ -131,7 +131,8 @@ theorem markedReference_atOne_cnf (s : Scheme I H) (n cap : Nat) (f : Formula)
   rw [he,bool_product]
   unfold cnfSatisfied
   have hh := congrArg (fun rows : Formula => rows.all (fun row => row.any (fun l => x l.1 == l.2))) (range_map_get f)
-  simpa [List.all_map,Function.comp_def] using congrArg (fun b : Bool => if b then (1 : Int) else 0) hh
+  rw [List.all_map] at hh
+  exact congrArg (fun b : Bool => if b then (1 : Int) else 0) hh
 
 private theorem wordAssignment_at (s : Scheme I H) (w : Mask)
     (hw : w ∈ words s.variables.length) (j : Nat) (hj : j < s.variables.length) :
