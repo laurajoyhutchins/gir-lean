@@ -1,0 +1,62 @@
+\chapter{Boolean formulas and counting}
+\begin{definition}[Model count]
+\label{def:model-count}
+Let \(F\) be a CNF formula on a declared set of \(n\) Boolean
+variables. Its model count is
+\[
+  \modelsat(F)=\sum_{x\in\bits^n}[F(x)=1],
+\]
+where brackets denote the indicator of the enclosed condition.
+Variables not appearing in clauses still contribute to the assignment space.
+\end{definition}
+
+\begin{definition}[Incidence graph]
+\label{def:incidence-graph}
+For a formula with distinct variables within each clause, the
+incidence graph is bipartite: its parts consist of variables
+and clauses, and an edge joins a variable to a clause in which
+it occurs. Literal signs are separate data on each edge.
+\end{definition}
+For more general input representations, normalization must preserve
+the assignment semantics or account explicitly for changes in the model count.
+
+\section{Finite predicates}
+
+Write \(X=[n]\) for the declared variable set, \(P\) for the
+finite predicate set, and \(V_i\subseteq X\) for the support of
+predicate \(i\). Here \([n]=\{1,\ldots,n\}\), including
+\([0]=\varnothing\). Put \(I=\{(i,j):i\in P,\ j\in V_i\}\)
+and \(M=|I|\). The degree-three hypothesis on both parts of the
+incidence graph implies \(M\leq 3n\) and \(|V_i|\leq 3\);
+it does not exclude isolated predicates or variables.
+For Boolean truth tables \(f_i\), define
+\[
+ S=\sum_{x\in\bits^X}\prod_{i\in P} f_i(x|_{V_i}).
+\]
+For clauses this is the model count. Empty products equal one.
+
+\begin{lemma}[Multilinear representation]
+\label{lem:multilinear}
+For any finite set \(V\) and any function \(f:\bits^V\to\Z\),
+there is a unique multilinear polynomial over \(\Z\) agreeing with
+\(f\) on the Boolean cube. It is
+\[
+ p(z)=\sum_{T\subseteq V} c_T\prod_{j\in T}z_j,\qquad
+ c_T=\sum_{U\subseteq T}(-1)^{|T|-|U|} f(1_U).
+\]
+Here \(1_U\) is the indicator vector of \(U\).
+\end{lemma}
+\begin{proof}
+At \(z=1_W\), the value is \(\sum_{T\subseteq W}c_T\).
+After reversing the two finite sums, the coefficient of \(f(1_U)\)
+is \(\sum_{U\subseteq T\subseteq W}(-1)^{|T|-|U|}\).
+This is one for \(U=W\) and zero otherwise, by the binomial
+identity. For uniqueness, these evaluations determine the
+coefficients recursively in increasing order of subset size.
+\end{proof}
+
+For a clause with distinct variables, the polynomial is also
+\(1-\prod_j b_j(z_j)\), where \(b_j(z)=1-z\) for a positive
+literal and \(b_j(z)=z\) for a negative literal. Its value for
+an empty clause is zero. This formula follows because the product
+indicates that every literal is false.
