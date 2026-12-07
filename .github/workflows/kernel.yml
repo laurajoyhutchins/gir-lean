@@ -11,14 +11,22 @@ concurrency:
   cancel-in-progress: true
 jobs:
   kernel:
+    # Only these three scoped children use the independent focused gate.
+    # PR #8 and every ordinary pull request retain full qualification.
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.base_ref != 'milestone/bit-complexity' ||
+      !contains(fromJSON('["proof/complexity-enumeration","proof/complexity-incidence-partition","proof/complexity-degree"]'), github.head_ref)
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Verify mathematical dependency boundaries
-        run: python3 scripts/check_dependencies.py
+        run: |
+          python3 scripts/check_vendor.py
+          python3 scripts/check_dependencies.py
       - name: Restore pinned Lean toolchain
         run: |
           set -euo pipefail
@@ -27,9 +35,17 @@ jobs:
           echo '47bf4bbd78f70c2e9670598ab7124d92b6efb7330ff33e5fbb4030f6fd72e4e4  lean.tar.zst' | sha256sum -c
           tar --zstd -xf lean.tar.zst
           echo "$RUNNER_TEMP/lean-4.34.1-linux/bin" >> "$GITHUB_PATH"
+      - name: Restore pinned Mathlib build cache
+        run: lake exe cache get
       - name: Build standalone Lake package
-        run: lake build
+        run: |
+          set -o pipefail
+          lake build GIR GIRTests 2>&1 | tee "$RUNNER_TEMP/gir-build.log"
+          git diff --exit-code -- lake-manifest.json
       - name: Qualify blueprint declaration links
         run: python3 blueprint/checks/check_declarations.py
       - name: Replay kernel checks and differential fixtures
-        run: bash scripts/check.sh
+        run: |
+          set -o pipefail
+          bash scripts/check.sh 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
+          python3 scripts/check_axioms.py "$RUNNER_TEMP/gir-build.log" "$RUNNER_TEMP/gir-replay.log"

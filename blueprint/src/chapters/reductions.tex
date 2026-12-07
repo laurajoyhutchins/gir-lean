@@ -83,14 +83,35 @@ Theorem~\ref{thm:counting-correctness} supplies the actual leaf count.
 The traversal stops on an empty frontier and preserves the invariant.
 \end{proof}
 
-The corresponding branch declarations are
-\texttt{scheduledSparseRun\_exact},
-\texttt{canonical\_terminal\_contract}, and
-\texttt{scheduledSparseRun\_finished\_visit\_bound}
-in \texttt{GIR.Results.ExactSparsification}.
-Their composition is kernel-qualified in the dependency closure
-of the fixed-schedule proof packet; see the correspondence ledger
-for exact-revision qualification and pending integration.
-The declaration links are deferred until that module joins the
-public import closure. No machine-time bound is inferred from this
-functional result or its terminal-size estimate.
+\begin{proposition}[Exact disjoint counting sparsification]
+\label{prop:exact-sparsification}
+\uses{prop:reduction,thm:counting-correctness}
+\lean{GIR.Sparsification.scheduledSparseRun_exact,GIR.Sparsification.canonical_terminal_contract,GIR.Sparsification.scheduledSparseRun_actual_visit_bound}
+For a raw width-at-most-three CNF on \(n\) declared variables,
+\(M\geq2\), and valid scheduled counting parameters, the actual
+deterministic disjoint traversal returns the exact model count.
+At every canonical terminal the occurrence reduction has at most
+\(4M^2n\) variables, admits the bounded-degree graph contract,
+and preserves the count with multiplier \(2^{u}\) for unused
+variables. For positive rational \(\sigma\), choose the upstream
+computable threshold \(M=M(3,\sigma)\). The completed nonidle
+controller visits are at most
+\[
+ (D(3,M)n+1)^2\,2^{\sigma n},
+\]
+where \(D\) is the upstream depth constant.
+\end{proposition}
+\begin{proof}
+The pinned disjoint branch partition preserves frontier mass and
+the width invariant. Canonical serialization preserves the typed
+CNF and eliminates duplicate slots. The terminal density bound
+therefore bounds the native occurrence-copy reduction, whose
+exact multiplicity and graph admission are already proved.
+The native scheduled exact-count theorem discharges the leaf
+contract. The upstream rational-rate finished-run bound and
+uniqueness of the completed nonidle trace give the stated visit
+bound for the automatically fueled computation. This is a
+controller-step bound, not a bit-time bound.
+\end{proof}
+
+The exact sparsification declarations are now integrated in main (#10). The visit bound is not a machine-time bound.

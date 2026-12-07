@@ -12,7 +12,7 @@ This is a review of the written mathematical development, not an independent Lea
 | Ownership | Coefficients, not individual terms, are reconstructed by the first qualifying axis. The support inequality is strict at \(u(\kappa+1)\). |
 | Signed arithmetic | Mass bounds account for cancellation, partial insertions and the signed outer sum. No unit-cost integer assumption is justified. |
 | Complexity | The fixed-rate envelope is an argument for a binary-integer list model. An actual finite-alphabet cost semantics, effective constants for the actual program, and implementation refinement are not established by this review. |
-| Reductions | The occurrence-copy identity and graph admission are qualified and merged. Disjoint sparsification exactness and sharp visit accounting have proof branches; integration and resource bounds remain distinct gates. |
+| Reductions | The occurrence-copy identity and graph admission are qualified and merged. Disjoint sparsification exactness and sharp visit accounting are merged in #10; machine-resource bounds remain open. |
 | Uniformity | The explicit fixed-schedule exact counter passed pinned kernel qualification on #76. The earlier schedule lemma is conditional on effective certified bounds on one common machine. Neither establishes the bit complexity of the fixed-schedule counter. |
 
 ## Finite checks
