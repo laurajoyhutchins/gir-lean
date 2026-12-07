@@ -116,7 +116,7 @@ theorem signedMul_correct_and_cost (x y : SignedWord) :
   · rcases x with ⟨sx,xs⟩
     rcases y with ⟨sy,ys⟩
     cases sx <;> cases sy <;>
-      simp [signedMul,SignedWord.value,h.1,Int.ofNat_mul] <;> ring
+      simp [signedMul,SignedWord.value,h.1] <;> ring
   · exact h.2
 
 example : subtractPairs false [(false,true),(true,false)] = ⟨[true,false],false,2⟩ := by decide
