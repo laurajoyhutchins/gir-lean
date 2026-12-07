@@ -16,7 +16,7 @@ jobs:
     if: >-
       github.event_name != 'pull_request' ||
       github.base_ref != 'milestone/bit-complexity' ||
-      !contains(fromJSON('["proof/complexity-enumeration","proof/complexity-incidence-partition","proof/complexity-degree","proof/complexity-mask-bound","proof/complexity-signed-arithmetic","proof/complexity-advice-budget","proof/complexity-nested-visits","proof/complexity-polynomial-operations","proof/complexity-outer-magnitude","proof/complexity-uniform-parameters","proof/complexity-scheduled-budgets","proof/complexity-accumulator-magnitude","proof/complexity-construction-visits","proof/complexity-placement-scans"]'), github.head_ref)
+      !contains(fromJSON('["proof/complexity-enumeration","proof/complexity-incidence-partition","proof/complexity-degree","proof/complexity-mask-bound","proof/complexity-signed-arithmetic","proof/complexity-advice-budget","proof/complexity-nested-visits","proof/complexity-polynomial-operations","proof/complexity-outer-magnitude","proof/complexity-uniform-parameters","proof/complexity-scheduled-budgets","proof/complexity-accumulator-magnitude","proof/complexity-construction-visits","proof/complexity-placement-scans","proof/complexity-enumeration-prefixes"]'), github.head_ref)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
