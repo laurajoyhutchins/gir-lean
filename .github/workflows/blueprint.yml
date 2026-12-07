@@ -28,11 +28,12 @@ jobs:
           .venv/bin/python -m pip install -r blueprint/requirements.txt
       - name: Compile PDF and HTML
         run: |
-          .venv/bin/leanblueprint pdf
-          .venv/bin/leanblueprint web
+          . .venv/bin/activate
+          leanblueprint pdf
+          leanblueprint web
           test -s blueprint/print/print.pdf
           test -s blueprint/web/index.html
-          test -s blueprint/web/dep_graph_document.html || test -s blueprint/web/dep_graph.html
+          test -n "$(find blueprint/web -name '*dep_graph*.html' -size +0c -print -quit)"
           if grep -E 'LaTeX Warning: (There were undefined references|Citation .* undefined|Reference .* undefined)|Package .* Warning: Citation .* undefined' blueprint/print/print.log; then exit 1; fi
       - name: Upload rendered blueprint
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

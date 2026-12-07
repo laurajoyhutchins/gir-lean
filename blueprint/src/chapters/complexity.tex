@@ -8,9 +8,39 @@ overhead, together with disjoint counting sparsification for arbitrary
 3-CNF inputs.
 \end{proposition}
 
+\section{Combinatorial work envelope}
+
+\begin{lemma}[Enumeration envelope]
+\label{lem:enumeration-envelope}
+\uses{lem:truncated-contraction,def:retrieval-data}
+For fixed parameters, set
+\(A=|H|\), \(B=\max_a |G_a|\),
+\(L=\max_{a,s}|X_{a,s}|\), and
+\(D=\sum_{j=0}^{\min(M,\kappa)}\binom{M}{j}\).
+The number of local assignment visits in the direct nested
+enumeration is at most \(A u B D g\,2^L\).
+Every fully expanded marker polynomial has at most \((M+1)^u\)
+distinct exponent vectors.
+\end{lemma}
+\begin{proof}
+Multiply the sizes of the successive finite loops: full advice,
+axis, split advice, selection, cluster and assignment.
+The exponent bound follows from at most one marker contribution
+per incidence on each axis. This is an upper bound on distinct
+exponents, not on transient lists of uncombined terms.
+\end{proof}
+
+For \(\kappa/M\leq 1/2\) with \(M>0\), the usual binomial
+entropy estimate bounds \(D\) by \(2^{M H_2(\kappa/M)}\),
+where \(H_2(p)=-p\log_2 p-(1-p)\log_2(1-p)\) and the endpoint
+values are defined by continuity. For \(M=0\), \(D=1\).
+These bounds quantify loop counts only. The cost of each visit,
+intermediate coefficient widths and parameter dependence still
+require proof.
+
 \begin{proposition}[Uniform bit cost]
 \label{prop:bit-cost}
-\uses{prop:retrieval,prop:advice,prop:contraction}
+\uses{prop:retrieval,prop:advice,prop:contraction,lem:enumeration-envelope}
 \notready
 Give a uniform computable parameter schedule and finite-alphabet
 cost model for the actual executable algorithm. Bound preparation,

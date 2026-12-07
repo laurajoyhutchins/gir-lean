@@ -1,25 +1,118 @@
 \chapter{Geographic information retrieval}
-The construction requires integer-valued advice, a geographic placement
-of variables and clauses, and local linear retrieval operators.
-The following are open integration obligations at the blueprint level.
-Their final statements must specify finite representations and quantitative parameters.
+
+We separate the hypotheses needed for counting from the construction
+of a scheme. The following contract is an explicit mathematical
+interface for the two-local scheme of \cite[Sections 3--4]{MazorPass2026}.
+All sums are over finite sets.
+
+\begin{definition}[Two-local retrieval data]
+\label{def:retrieval-data}
+\uses{def:incidence-graph}
+Let \(g\geq 2,\ u\geq 1,\ d\geq 0\) be integers.
+An address map \(c:P\sqcup X\to[g]^u\) determines clusters
+\(X_{a,s}=\{v\in X:c_a(v)=s\}\).
+Let \(B\) be a finite set of advice blocks. For \(b\in B\),
+let \(h_b:\Z^X\to\Z^{q_b}\) be an integer-linear map.
+Write \(h(x)=(h_b(x))_{b\in B}\).
+For each incidence \(e=(i,j)\in I\), let \(\lambda_e\)
+be an integer-valued function of the full advice and
+\(\mu_{e,v}\in\Z\) for \(v\in X\).
+The conditions are:
+\begin{enumerate}
+\item Exactness:
+\[
+ \lambda_e(h(x))+\sum_{v\in X}\mu_{e,v}x_v=x_j
+ \quad (x\in\bits^X).
+\]
+\item For each nonzero \(\mu_{e,v}\), the mismatch set
+\(A(i,v)=\{a:c_a(i)\ne c_a(v)\}\) has size at most \(d\).
+\item For each such coefficient and every axis \(a\),
+\(c_a(v)\in\{c_a(i),c_a(j)\}\).
+\item Each advice block has support in at most two variable
+clusters on each axis.
+\item For each axis and colour, \(|X_{a,s}|\leq n/g+C\),
+where \(C\) is a parameter-dependent slack independent of the input.
+\end{enumerate}
+The support of \(h_b\) is the set of indices whose column in its
+integer matrix is nonzero.
+\end{definition}
 
 \begin{proposition}[Constructive retrieval]
 \label{prop:retrieval}
-\uses{def:incidence-graph}
+\uses{def:retrieval-data}
 \notready
-Construct the scheduled finite retrieval representation for every
-admissible graph, with exact retrieval, two-cluster locality on each
-axis, the geographic degree bound, balanced placement and a bounded,
-decodable advice representation.
+For every degree-three incidence graph, construct the scheduled
+finite retrieval data with explicit admissible parameters,
+\(d\leq \delta u\), and a bounded, decodable advice representation.
+Prove the parameter-dependent slack bound for all input sizes,
+including the small-instance branch.
 \end{proposition}
 
-\begin{proposition}[Advice enumeration]
+\section{Advice enumeration}
+
+Choose finite sets \(H_b\subseteq\Z^{q_b}\) containing the image
+of \(h_b\) on Boolean inputs, and put \(H=\prod_b H_b\).
+For each axis and block, partition the support of \(h_b\) into
+disjoint parts \(L_{a,b}\) and \(R_{a,b}\), each contained in one
+cluster. If the block uses only one cluster, take the other part
+empty. Empty supports can use any cluster labels. Define
+\(h^L_{a,b}(x)=h_b(x|_{L_{a,b}})\) and
+\(h^R_{a,b}(x)=h_b(x|_{R_{a,b}})\), interpreting restrictions here
+as zero-padded vectors. Then \(h_b=h^L_{a,b}+h^R_{a,b}\).
+The two parts may be in the same cluster, but no index belongs to
+both parts. Choose finite sets \(G_{a,b}\) containing every
+possible left partial value on Boolean inputs.
+
+\begin{lemma}[Split advice indicator]
+\label{lem:split-advice}
+\uses{def:retrieval-data}
+For each full advice \(\eta\in H\), axis \(a\), block \(b\) and
+Boolean assignment \(x\),
+\[
+ [h_b(x)=\eta_b]=
+ \sum_{\gamma\in G_{a,b}}
+ [h^L_{a,b}(x)=\gamma]\,
+ [h^R_{a,b}(x)=\eta_b-\gamma].
+\]
+\end{lemma}
+\begin{proof}
+Exactly one candidate equals the left partial value. Its
+second indicator is one precisely when the right partial
+value completes the prescribed full advice, by additivity.
+The other summands vanish. This also covers an empty side.
+\end{proof}
+
+\begin{lemma}[Cluster factorization of advice]
+\label{lem:advice-factorization}
+\uses{lem:split-advice}
+Let \(G_a=\prod_b G_{a,b}\). For each \(\gamma\in G_a\) define
+\(\chi_{a,s}^{\eta,\gamma}\) as the product of the left and
+right indicators assigned to cluster \(s\), with both assigned
+to that cluster when their labels coincide. Then
+\[
+ [h(x)=\eta]=\sum_{\gamma\in G_a}
+ \prod_{s=1}^g\chi_{a,s}^{\eta,\gamma}(x|_{X_{a,s}}).
+\]
+\end{lemma}
+\begin{proof}
+Equality of the full advice is the conjunction of the block
+equalities. Apply the preceding identity to each block, distribute
+the product over the finite sums, and collect factors by cluster.
+Each factor depends only on the variables in its assigned cluster.
+\end{proof}
+
+\begin{proposition}[Executable advice enumeration]
 \label{prop:advice}
-\uses{prop:retrieval}
+\uses{prop:retrieval,lem:advice-factorization}
 \notready
-For the concrete advice and split-side enumeration, prove completeness
-and the multiplicities required by the counting argument, including
-the consistency checks used by local cluster sums.
+Prove that the concrete enumerator visits each element of its
+finite full and partial candidate domains exactly once, that
+these domains contain the required values, and that its local
+tests implement the indicated split factors.
+Establish bounds on the number and encoded size of candidates.
 \end{proposition}
-These obligations must concern the same concrete retrieval coefficients used by the counter.
+
+The abstract identity does not require the partial range to equal
+the full range; inclusion in the enumerated partial domain is
+sufficient. An encoded representation must not introduce duplicate
+candidates or exclude a zero-padded partial value.
