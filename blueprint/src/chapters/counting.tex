@@ -1,0 +1,291 @@
+\chapter{Geographic counting}
+
+We work under the finite two-local retrieval contract, without
+assuming that a particular implementation already satisfies it.
+Write \(p_i\) for the multilinear representation of \(f_i\).
+All polynomials in the marker variables \(t_1,\ldots,t_u\)
+have integer coefficients.
+
+\begin{definition}[Advice fibre]
+\label{def:fibre}
+For a deterministic advice map \(h:\bits^X\to H\), the fibre
+over \(\eta\in H\) is \(h^{-1}(\eta)\).
+\end{definition}
+
+\section{Marked reference polynomial}
+
+\begin{definition}[Marked retrieval and reference polynomial]
+\label{def:marked}
+\uses{def:retrieval-data,def:fibre,lem:multilinear}
+For \(e=(i,j)\), put
+\[
+ Z_e^\eta(t,x)=\lambda_e(\eta)+
+ \sum_{v\in X}\mu_{e,v}x_v\prod_{a\in A(i,v)}t_a.
+\]
+Define
+\[
+ \Phi^\eta(t)=\sum_{x\in\bits^X}
+ [h(x)=\eta]\prod_{i\in P}
+ p_i((Z_{ij}^\eta(t,x))_{j\in V_i}).
+\]
+The assignment sum in this definition specifies the desired
+polynomial; it is not an implementation of fast counting.
+\end{definition}
+
+\begin{lemma}[Evaluation on advice fibres]
+\label{lem:marked-evaluation}
+\uses{def:marked}
+The predicate count is \(\sum_{\eta\in H}\Phi^\eta(1,\ldots,1)=S\).
+\end{lemma}
+\begin{proof}
+On the fibre over \(\eta\), exact retrieval makes
+\(Z_{ij}^\eta(1,x)=x_j\). Thus the product evaluates to
+the original predicate product. For every assignment, precisely
+one full advice candidate contributes, since \(H\) contains the image.
+Reorder the finite sums to obtain \(S\).
+\end{proof}
+
+\begin{lemma}[Marker-degree bounds]
+\label{lem:marker-degree}
+\uses{def:marked}
+Each nonzero monomial \(t^e\) of \(\Phi^\eta\) has
+\(e_a\leq M\) for every \(a\) and \(\sum_a e_a\leq Md\).
+\end{lemma}
+\begin{proof}
+A monomial in each marked retrieval is squarefree in the markers
+and has total degree at most \(d\), including its constant term.
+Multilinearity allows at most one such factor per incidence in
+every expanded product. Multiplication adds exponents and summation
+cannot create a new monomial outside this bound.
+\end{proof}
+
+\begin{corollary}[Scheduled cutoff covers the marker degree]
+\label{cor:geographic-cutoff}
+\uses{thm:geographic-construction,lem:marker-degree}
+For the construction of Theorem~\ref{thm:geographic-construction},
+let \(\kappa=\lfloor3\delta n\rfloor\) in the large branch
+and \(\kappa=0\) in the small branch.
+The sum, over incidences, of the maximum degree of a
+nonzero direct term at that incidence (with maximum zero
+for an empty term list) is at most \(u\kappa\).
+In particular every monomial of the marked reference polynomial
+has total degree strictly less than \(u(\kappa+1)\).
+\end{corollary}
+\begin{proof}
+In the large branch each direct-term degree is at most
+\(\delta u/4\), and there are at most \(3n\) incidences.
+To establish the stronger bound used by the executable
+support gate, first note \(n\geq C_0\geq K\geq k\geq b\).
+Thus \(v=3\delta n\geq1\).
+For \(v\geq1\), \(\lfloor v\rfloor\geq v/2\):
+if \(1\leq v<2\) this is immediate, and otherwise
+\(\lfloor v\rfloor>v-1\geq v/2\).
+Consequently the sum of the per-incidence maxima is at most
+\(3\delta nu/4\leq u\lfloor3\delta n\rfloor=u\kappa\).
+In the direct branch every term has degree zero.
+The marker-degree proof bounds every nonzero monomial by
+that sum of maxima, so its degree is strictly less than
+\(u(\kappa+1)\), since \(u>0\).
+\end{proof}
+
+\section{Local expansion}
+
+For fixed axis \(a\), decompose \(Z_{ij}^\eta=L_{ij}+t_aR_{ij}\).
+Here \(L_{ij}\) contains the constant and terms with
+\(a\notin A(i,v)\); \(R_{ij}\) consists of the other terms after
+removing \(t_a\). Both are polynomials in the remaining markers.
+The variables in \(L_{ij}\) lie in the predicate's cluster,
+and those in \(R_{ij}\) lie in the requested variable's cluster:
+the latter follows from the two-local decoder condition.
+
+\begin{lemma}[Remote-selection expansion]
+\label{lem:remote-expansion}
+\uses{def:marked,lem:multilinear}
+Write \(p_i(z)=\sum_{T\subseteq V_i}c_{i,T}\prod_{j\in T}z_j\).
+For \(D\subseteq V_i\) define
+\[
+ Q_{i,D}=\sum_{T\supseteq D} c_{i,T}
+                  \prod_{j\in T\setminus D}L_{ij},
+\]
+where \(T\subseteq V_i\). Then
+\[
+ \prod_{i\in P}p_i((Z_{ij}^\eta)_j)
+ =\sum_{J\subseteq I} t_a^{|J|}
+   \prod_{i\in P} Q_{i,J_i}
+   \prod_{(i,j)\in J} R_{ij},
+\]
+where \(J_i=\{j:(i,j)\in J\}\).
+\end{lemma}
+\begin{proof}
+Expand each monomial of \(p_i\) after replacing its variables
+by \(L_{ij}+t_aR_{ij}\). Choosing remote factors at exactly
+the positions \(D\subseteq T\) leaves the displayed local
+coefficient \(Q_{i,D}\). Distribute across predicates.
+The choices of \(J_i\) are in bijection with subsets of \(I\),
+and their sizes sum to \(|J|\).
+\end{proof}
+
+In the special case of CNF, \(Q_{i,D}\) is particularly simple.
+If \(D\) is empty, it is the clause polynomial evaluated at
+the local inputs. Otherwise, it is the negative product of the
+unselected unsatisfied-literal factors and the signs of the
+selected factors: a positive literal contributes \(-1\), and
+a negative literal contributes \(1\). This follows by expanding
+the clause's product expression. In particular, the constant one
+from the clause polynomial appears only for the empty selection.
+
+\section{Contraction and truncation}
+
+Let \(W_{a,s}^{\eta,\gamma,J}\) be the product of the following
+factors: \(\chi_{a,s}^{\eta,\gamma}\), all \(Q_{i,J_i}\)
+for predicates in cluster \(s\), and all selected \(R_{ij}\)
+for requested variables in cluster \(s\).
+Each factor is a function of the cluster assignment and the
+remaining marker variables, with fixed advice and selection.
+
+\begin{lemma}[Finite cluster contraction]
+\label{lem:cluster-contraction}
+\uses{lem:remote-expansion,lem:advice-factorization}
+For fixed \(\eta\) and axis \(a\),
+\[
+ \Phi^\eta(t)=
+ \sum_{\gamma\in G_a}\sum_{J\subseteq I} t_a^{|J|}
+ \prod_{s=1}^g
+ \left(\sum_{y\in\bits^{X_{a,s}}}
+              W_{a,s}^{\eta,\gamma,J}(y)\right).
+\]
+\end{lemma}
+\begin{proof}
+Substitute the advice factorization and the remote-selection
+expansion in the definition of \(\Phi^\eta\).
+Collect the factors by cluster. The variable clusters are disjoint
+and exhaust \(X\); restriction gives a bijection between complete
+assignments and tuples of cluster assignments. Distributivity in
+the polynomial ring factors the sum over that Cartesian product.
+Empty clusters have one assignment, not zero.
+\end{proof}
+
+\begin{definition}[Coordinate truncation]
+\label{def:truncation}
+For a polynomial \(P(t)\) let \(T_{a,\kappa}P\) retain precisely
+its monomials whose \(a\)-th exponent is at most \(\kappa\).
+\end{definition}
+
+\begin{lemma}[Truncated contraction]
+\label{lem:truncated-contraction}
+\uses{def:truncation,lem:cluster-contraction}
+Restricting the contraction formula to selections \(J\) with
+\(|J|\leq\kappa\) computes \(T_{a,\kappa}\Phi^\eta\) exactly.
+\end{lemma}
+\begin{proof}
+The cluster factors are independent of \(t_a\).
+Consequently every monomial in a summand has \(a\)-th exponent
+\(|J|\). Truncation is a linear projection on coefficient vectors
+and therefore discards precisely the summands with larger \(|J|\).
+This argument remains valid in the presence of negative coefficients
+and cancellation.
+The executable remote factors retain their original marker vectors,
+including the single factor of the selected axis. Thus the external
+factor of the selected coordinate in this formula must not be
+inserted a second time when matching the executable representation.
+\end{proof}
+
+\section{Coefficient ownership}
+
+\begin{definition}[Monomial ownership]
+\label{def:ownership}
+For \(e\in\N^u\) and \(\kappa\in\N\), let
+\(\own_\kappa(e)\) be the least coordinate \(a\) with
+\(e_a\leq\kappa\), if one exists. Let \(O_{a,\kappa}\)
+denote the linear projection retaining exactly those monomials
+owned by \(a\).
+\end{definition}
+
+\begin{lemma}[Existence of an owner]
+\label{lem:owner-exists}
+\uses{def:ownership}
+If \(u>0\) and \(\sum_a e_a<u(\kappa+1)\), then
+\(\own_\kappa(e)\) exists and is unique.
+\end{lemma}
+\begin{proof}
+If every coordinate exceeds \(\kappa\), integrality gives
+\(\sum_a e_a\geq u(\kappa+1)\), a contradiction.
+The qualifying finite set has a unique least element.
+\end{proof}
+
+\begin{theorem}[Abstract coefficient reconstruction]
+\label{thm:abstract-reconstruction}
+\uses{lem:marker-degree,lem:owner-exists,lem:truncated-contraction,lem:marked-evaluation}
+If \(Md<u(\kappa+1)\), then
+\[
+ \Phi^\eta=\sum_{a=1}^u O_{a,\kappa}T_{a,\kappa}\Phi^\eta.
+\]
+In particular, the sum of the evaluations at \(t=1\) of these
+owned truncated contractions, over every full advice candidate,
+equals \(S\).
+\end{theorem}
+\begin{proof}
+Fix an exponent vector of a nonzero coefficient of \(\Phi^\eta\).
+The degree bound and ownership lemma give exactly one owner.
+The truncation at that axis preserves its complete coefficient.
+All other owned projections contribute zero to that vector.
+For a zero coefficient every projection contributes zero.
+This proves equality coefficientwise. Evaluate at one, sum over
+the advice domain, and apply the fibre evaluation identity
+(Lemma~\ref{lem:marked-evaluation}).
+\end{proof}
+
+\section{Formal counting interface}
+
+\begin{lemma}[Formal Cartesian expansion]
+\label{lem:formal-cartesian}
+\lean{GIR.Counting.schemeContract_cartesian}
+\uses{lem:cluster-contraction}
+For fixed advice, axis, cutoff and selection, the generic
+executable contraction equals the sum of owned evaluations
+over the Cartesian expansion of the lists of local polynomial
+contributions.
+\end{lemma}
+This is a formal distributivity result for the actual list
+operations. The remaining identification is between these
+tuples of local contributions and the marked reference
+polynomial over global assignments.
+
+\begin{lemma}[Formal structural admission]
+\label{lem:formal-admission}
+\lean{GIR.Counting.scheduled_run_eq}
+\uses{thm:formal-scheduled-scheme}
+For valid parameters and a validated graph, the scheduled
+run equals the following computation: evaluate the signed
+prepared counter at the scheduled cutoff, return failure if
+the value is negative, and otherwise return its natural
+number conversion.
+\end{lemma}
+This rules out structural admission failures under its hypotheses,
+but not a negative result. Eliminating that refusal requires
+counting correctness.
+
+\begin{proposition}[Executable coefficientwise contraction]
+\label{prop:contraction}
+\uses{thm:abstract-reconstruction,prop:advice,prop:retrieval,cor:geographic-cutoff,lem:formal-cartesian}
+\notready
+Prove that the actual polynomial representation, local sums,
+selection enumerator, cluster products and ownership filter
+compute the abstract owned contractions, with the same signed
+coefficients. In particular, establish that duplicate exponent
+vectors are combined additively rather than dropping individual
+summands on the basis of equal exponents.
+\end{proposition}
+
+\begin{theorem}[Exact geographic counting]
+\label{thm:counting-correctness}
+\uses{def:model-count,prop:contraction,thm:abstract-reconstruction,lem:formal-admission}
+\notready
+For every admissible instance, the scheduled executable geographic
+counter returns its model count without refusal or fallback.
+The abstract theorem does not establish implementation
+correspondence or absence of refusal for this particular counter.
+The nonnegative result follows only after establishing equality
+with the model count; a signed accumulator must not be clamped
+or replaced by an oracle.
+\end{theorem}
