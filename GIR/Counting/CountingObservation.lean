@@ -6,7 +6,7 @@ import GIR.Counting.GlobalMarkedExpansion
 /-! Connect the actual streamed counter to the full marked polynomial
 observations. No executable loop is replaced by a reference oracle. -/
 namespace GIR.Counting
-open GIR.RobustRetrieval MarkedExpansion
+open GIR.RobustRetrieval MarkedExpansion ClusterEnumeration
 
 private theorem foldl_additive (xs : List α) (step : Int → α → Int) (v : α → Int)
     (h : ∀ a ∈ xs, ∀ z, step z a = z + v a) (z : Int) :
@@ -123,7 +123,7 @@ theorem countScheme_marked_observation (s : Scheme I H) (n cap : Nat)
       have he := markedReference_globalExpansion s n cap f h (s.advice (wordAssignment s w))
         axis (List.mem_range.mp ha) (wordAssignment s w)
       have ho := ownedSum_congr cap axis he
-      rw [ownedSum_observe, observe_sumPolys, List.map_map] at ho
+      simp only [ownedSum_observe, observe_sumPolys, List.map_map] at ho
       change (M.map fun m => U axis m w).sum = _
       unfold U
       simp only [ownedSum_observe]
