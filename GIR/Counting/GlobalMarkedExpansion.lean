@@ -51,8 +51,7 @@ theorem rowRemoteProduct_flat (s : Scheme I H) (n cap : Nat) (f : Formula)
     rw [List.map_map]
     apply List.map_congr_left
     intro row _
-    rw [rowRemoteFactors_filter]
-    rfl
+    rw [rowRemoteFactors_filter] <;> rfl
   have hw : ∀ ps ∈ groups, ∀ q ∈ ps, WidthOK s.width q := by
     intro ps hp q hq
     obtain ⟨row,_,rfl⟩ := List.mem_map.mp hp
@@ -91,9 +90,18 @@ theorem selectedRows_flat (s : Scheme I H) (n cap : Nat) (f : Formula)
     intro row _
     exact selectedClause_split s n cap f h eta axis row zs x hs
   have hreg := regroupProduct s.width pairs
+  have hfst : pairs.map Prod.fst = cs.map l := by
+    unfold pairs
+    rw [List.map_map] <;> rfl
+  have hsnd : pairs.filterMap Prod.snd = cs.map r := by
+    unfold pairs
+    rw [List.filterMap_map]
+    change cs.filterMap (some ∘ r) = _
+    rw [List.filterMap_eq_map]
   have hreg' : PolyEq (product s.width (pairs.map combinedFactor))
       (mul (product s.width (cs.map l)) (product s.width (cs.map r))) := by
-    simpa only [pairs,List.map_map,List.filterMap_map,Function.comp_def,Prod.fst,Prod.snd,List.filterMap_eq_map] using hreg
+    rw [hfst,hsnd] at hreg
+    exact hreg
   have hr : PolyEq (product s.width (cs.map r)) (product s.width remotes) :=
     rowRemoteProduct_flat s n cap f h eta axis x zs hs
   have hl : WidthOK s.width (product s.width (cs.map l)) := by
@@ -104,11 +112,12 @@ theorem selectedRows_flat (s : Scheme I H) (n cap : Nat) (f : Formula)
   have hflat : flatSelectedProduct s eta axis zs x =
       remotes.foldl mul (product s.width (cs.map l)) := by
     unfold flatSelectedProduct coloredFactors rowFactors remoteFactors product
-    simp only [List.map_append,List.map_map,Function.comp_def,Prod.snd,List.foldl_append]
-    rfl
-  exact polyEq_trans hsplit (polyEq_trans hreg' (polyEq_trans
-    (polyEq_mul (polyEq_refl _) hr)
-    (hflat ▸ polyEq_symm (fold_product s.width remotes _ hl))))
+    simp only [List.map_append,List.map_map,Function.comp_def,Prod.snd,List.foldl_append] <;> rfl
+  apply polyEq_trans hsplit
+  apply polyEq_trans hreg'
+  apply polyEq_trans (polyEq_mul (polyEq_refl _) hr)
+  rw [hflat]
+  exact polyEq_symm (fold_product s.width remotes _ hl)
 
 /-- Entire marked reference equals the sum of actual unchecked geographic
 products for every full-width occurrence selection. No owner filter or
