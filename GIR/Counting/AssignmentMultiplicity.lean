@@ -1,85 +1,83 @@
 import GIR.Counting.GenericLocality
 import GIR.Scheme.Contract
 
-/-! Exact finite assignment correspondence for the generic cluster contraction.
-The Cartesian list is a proof specification, not a fast-path computation. -/
+/-! Exact local/global enumeration bijection, including empty clusters.
+Proof-only enumeration, generalized to the abstract Scheme interface. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval
 
-/-- A tuple in color order. Each coordinate uses the actual `words` domain.
-An empty cluster has exactly one choice, the empty word. -/
-def maskTuples : List Nat → List (List Mask)
+namespace ClusterEnumeration
+
+def choiceWords : List (List α) → List (List α)
   | [] => [[]]
-  | n :: ns => (words n).flatMap fun b => (maskTuples ns).map (b :: ·)
+  | dom::ds => dom.flatMap fun v => (choiceWords ds).map (v :: ·)
 
-theorem mem_maskTuples (ns : List Nat) (bs : List Mask) :
-    bs ∈ maskTuples ns ↔ bs.map List.length = ns := by
-  induction ns generalizing bs with
-  | nil => cases bs <;> simp [maskTuples]
-  | cons n ns ih =>
-    cases bs with
-    | nil => simp [maskTuples, List.mem_flatMap]
-    | cons b bs =>
-      constructor
-      · intro h
-        obtain ⟨v,hv,ht⟩ := List.mem_flatMap.mp h
-        obtain ⟨vs,hvs,he⟩ := List.mem_map.mp ht
-        obtain ⟨rfl,rfl⟩ := List.cons.inj he
-        simp only [List.map_cons]
-        rw [(mem_words _ _).mp hv, (ih _).mp hvs]
-      · intro h
-        simp only [List.map_cons] at h
-        have he := List.cons.inj h
-        apply List.mem_flatMap.mpr
-        refine ⟨b,(mem_words _ _).mpr he.1,?_⟩
-        exact List.mem_map.mpr ⟨bs,(ih _).mpr he.2,rfl⟩
+theorem mem_choiceWords_cons (dom : List α) (ds : List (List α)) (v : α)
+    (w : List α) :
+    v::w ∈ choiceWords (dom::ds) ↔ v ∈ dom ∧ w ∈ choiceWords ds := by
+  constructor
+  · intro h
+    obtain ⟨u,hu,hm⟩ := List.mem_flatMap.mp h
+    obtain ⟨t,ht,he⟩ := List.mem_map.mp hm
+    have h := List.cons.inj he
+    exact ⟨h.1 ▸ hu,h.2 ▸ ht⟩
+  · rintro ⟨hv,hw⟩
+    exact List.mem_flatMap.mpr ⟨v,hv,List.mem_map.mpr ⟨w,hw,rfl⟩⟩
 
-private theorem prependChoices_nodup (dom : List Mask) (ts : List (List Mask))
-    (hd : dom.Nodup) (ht : ts.Nodup) :
-    (dom.flatMap fun b => ts.map (b :: ·)).Nodup := by
-  induction dom with
-  | nil => simp
-  | cons b dom ih =>
-    have hb := List.nodup_cons.mp hd
-    rw [List.flatMap_cons]
-    apply List.nodup_append.mpr
-    refine ⟨?_,ih hb.2,?_⟩
-    · rw [List.nodup_iff_pairwise_ne, List.pairwise_map]
-      exact (List.nodup_iff_pairwise_ne.mp ht).imp
-        (fun h he => h (List.cons.inj he).2)
-    · intro a ha c hc he
-      obtain ⟨tailA,_,rfl⟩ := List.mem_map.mp ha
-      obtain ⟨v,hv,hm⟩ := List.mem_flatMap.mp hc
-      obtain ⟨cs,_,rfl⟩ := List.mem_map.mp hm
-      exact hb.1 ((List.cons.inj he).1 ▸ hv)
+theorem choiceWords_length (ds : List (List α)) (w : List α)
+    (h : w ∈ choiceWords ds) : w.length = ds.length := by
+  induction ds generalizing w with
+  | nil =>
+    have he : w = [] := by simpa [choiceWords] using h
+    simp [he]
+  | cons dom ds ih =>
+    obtain ⟨v,_,hm⟩ := List.mem_flatMap.mp h
+    obtain ⟨t,ht,rfl⟩ := List.mem_map.mp hm
+    simp [ih t ht]
 
-theorem maskTuples_nodup (ns : List Nat) : (maskTuples ns).Nodup := by
-  induction ns with
-  | nil => decide
-  | cons n ns ih =>
-    exact prependChoices_nodup (words n) (maskTuples ns) (words_nodup n) ih
+private theorem nodup_cons_map (v : α) (ws : List (List α)) (h : ws.Nodup) :
+    (ws.map (v :: ·)).Nodup := by
+  rw [List.nodup_iff_pairwise_ne,List.pairwise_map]
+  exact (List.nodup_iff_pairwise_ne.mp h).imp (fun hn he => hn (List.cons.inj he).2)
 
-def schemeClusterSizes (s : Scheme I H) (axis : Nat) : List Nat :=
-  (List.range s.colors).map fun color => (schemeClusterVars s axis color).length
+theorem choiceWords_nodup (ds : List (List α))
+    (h : ∀ d ∈ ds, d.Nodup) : (choiceWords ds).Nodup := by
+  induction ds with
+  | nil => simp [choiceWords]
+  | cons dom ds ih =>
+    have hd := h dom (by simp)
+    have ht := ih (fun d hd => h d (by simp [hd]))
+    have aux (xs : List α) (hn : xs.Nodup) :
+        (xs.flatMap fun v => (choiceWords ds).map (v :: ·)).Nodup := by
+      induction xs with
+      | nil => simp
+      | cons v xs ihx =>
+        rw [List.flatMap_cons,List.nodup_append]
+        have hh := List.nodup_cons.mp hn
+        refine ⟨nodup_cons_map v _ ht,ihx hh.2,?_⟩
+        intro a ha b hb he
+        obtain ⟨w,_,rfl⟩ := List.mem_map.mp ha
+        obtain ⟨u,hu,hm⟩ := List.mem_flatMap.mp hb
+        obtain ⟨t,_,rfl⟩ := List.mem_map.mp hm
+        exact hh.1 ((List.cons.inj he).1.symm ▸ hu)
+    exact aux dom hd
 
-def globalToTuple (s : Scheme I H) (axis : Nat) (bits : Mask) : List Mask :=
-  (List.range s.colors).map fun c =>
-    schemeSplitAssignment s axis (readBits (List.range s.variables.length) bits) c
-
-def tupleToGlobal (s : Scheme I H) (axis : Nat) (bs : List Mask) : Mask :=
-  (List.range s.variables.length).map (schemeJoinAssignment s axis fun c => bs[c]!)
-
-private theorem range_map_get! [Inhabited α] (f : Nat → α) (n c : Nat) (hc : c < n) :
-    ((List.range n).map f)[c]! = f c := by
-  have h : c < ((List.range n).map f).length := by simpa using hc
-  rw [getElem!_pos _ _ h]
-  simp
-
-private theorem map_get! [Inhabited α] [Inhabited β] (f : α → β) (xs : List α)
-    (c : Nat) (hc : c < xs.length) : (xs.map f)[c]! = f xs[c]! := by
-  have h : c < (xs.map f).length := by simpa using hc
-  rw [getElem!_pos _ _ h, getElem!_pos _ _ hc]
-  simp
+theorem countP_single_of_nodup [BEq α] [LawfulBEq α] (xs : List α) (x : α)
+    (hn : xs.Nodup) (hx : x ∈ xs) : xs.countP (fun y => y == x) = 1 := by
+  induction xs with
+  | nil => simp at hx
+  | cons y ys ih =>
+    have h := List.nodup_cons.mp hn
+    rcases List.mem_cons.mp hx with he | ht
+    · subst y
+      have hz : ys.countP (fun y => y == x) = 0 := by
+        apply List.countP_eq_zero.mpr
+        intro z hz
+        have hne : z ≠ x := fun he => h.1 (he ▸ hz)
+        simp [hne]
+      simp [hz]
+    · have hne : y ≠ x := fun he => h.1 (he.symm ▸ ht)
+      simp [hne,ih h.2 ht]
 
 theorem schemeClusterColor_bound (s : Scheme I H) (n cap : Nat) (f : Formula)
     (h : SchemeValid s n cap f) (axis j : Nat) (ha : axis < s.width)
@@ -92,105 +90,203 @@ theorem schemeClusterColor_bound (s : Scheme I H) (n cap : Nat) (f : Formula)
   rw [getElem!_pos _ _ hi]
   exact hv.2 _ (List.getElem_mem hi)
 
-theorem globalToTuple_mem (s : Scheme I H) (axis : Nat) (bits : Mask) :
-    globalToTuple s axis bits ∈ maskTuples (schemeClusterSizes s axis) := by
-  rw [mem_maskTuples]
-  unfold globalToTuple schemeClusterSizes
-  rw [List.map_map]
-  apply List.map_congr_left
-  intro c _
-  simp [Function.comp_def, schemeSplitAssignment]
+theorem choiceWords_get {α : Type} [Inhabited α] (ds : List (List α))
+    (w : List α) (hw : w ∈ choiceWords ds) (i : Nat) (hi : i < ds.length) :
+    w[i]! ∈ ds[i]! := by
+  induction ds generalizing w i with
+  | nil => simp at hi
+  | cons d ds ih =>
+    cases w with
+    | nil =>
+      have h := choiceWords_length _ _ hw
+      simp at h
+    | cons v w =>
+      have hh := (mem_choiceWords_cons d ds v w).mp hw
+      cases i with
+      | zero => simpa using hh.1
+      | succ i =>
+        simpa using ih w hh.2 i (by simpa using hi)
 
-theorem tupleToGlobal_mem (s : Scheme I H) (axis : Nat) (bs : List Mask) :
-    tupleToGlobal s axis bs ∈ words s.variables.length := by
-  rw [mem_words]
-  simp [tupleToGlobal]
+theorem choiceWords_map_mem (cs : List α) (dom : α → List β) (f : α → β)
+    (h : ∀ c ∈ cs, f c ∈ dom c) :
+    cs.map f ∈ choiceWords (cs.map dom) := by
+  induction cs with
+  | nil => simp [choiceWords]
+  | cons c cs ih =>
+    exact (mem_choiceWords_cons _ _ _ _).mpr
+      ⟨h c (by simp),ih (fun v hv => h v (by simp [hv]))⟩
 
-theorem tuple_coordinate_mem (s : Scheme I H) (axis : Nat) (bs : List Mask)
-    (hb : bs ∈ maskTuples (schemeClusterSizes s axis)) (c : Nat) (hc : c < s.colors) :
+theorem get_range_map {α : Type} [Inhabited α] (n i : Nat) (f : Nat → α)
+    (hi : i < n) : ((List.range n).map f)[i]! = f i := by
+  have hm : i < ((List.range n).map f).length := by simpa using hi
+  rw [getElem!_pos _ i hm,List.getElem_map,List.getElem_range]
+
+/-- Domains in exactly the cluster order used by contract. -/
+def assignmentDomains (s : Scheme I H) (axis : Nat) : List (List Mask) :=
+  (List.range s.colors).map fun c => words (schemeClusterVars s axis c).length
+
+def assignmentChoices (s : Scheme I H) (axis : Nat) : List (List Mask) :=
+  choiceWords (assignmentDomains s axis)
+
+def globalWord (s : Scheme I H) (x : Nat → Bool) : Mask :=
+  (List.range s.variables.length).map x
+
+def wordAssignment (s : Scheme I H) (w : Mask) : Nat → Bool :=
+  readBits (List.range s.variables.length) w
+
+def splitWord (s : Scheme I H) (axis : Nat) (w : Mask) : List Mask :=
+  (List.range s.colors).map (schemeSplitAssignment s axis (wordAssignment s w))
+
+def joinedWord (s : Scheme I H) (axis : Nat) (bs : List Mask) : Mask :=
+  globalWord s (schemeJoinAssignment s axis (fun c => bs[c]!))
+
+theorem assignmentChoices_length (s : Scheme I H) (axis : Nat) (bs : List Mask)
+    (hb : bs ∈ assignmentChoices s axis) : bs.length = s.colors := by
+  have h := choiceWords_length _ _ hb
+  simpa [assignmentDomains] using h
+
+theorem assignmentChoices_word (s : Scheme I H) (axis : Nat) (bs : List Mask)
+    (hb : bs ∈ assignmentChoices s axis) (c : Nat) (hc : c < s.colors) :
     bs[c]! ∈ words (schemeClusterVars s axis c).length := by
-  have hs := (mem_maskTuples _ _).mp hb
-  have hl : bs.length = s.colors := by
-    have he := congrArg List.length hs
-    simpa [schemeClusterSizes] using he
-  have hbc : c < bs.length := by omega
-  have he := congrArg (fun xs : List Nat => xs[c]!) hs
-  rw [map_get! List.length bs c hbc] at he
-  unfold schemeClusterSizes at he
-  rw [range_map_get! _ _ _ hc] at he
-  exact (mem_words _ _).mpr he
+  have hd : c < (assignmentDomains s axis).length := by
+    simpa [assignmentDomains] using hc
+  have hh := choiceWords_get (assignmentDomains s axis) bs hb c hd
+  unfold assignmentDomains at hh
+  rw [get_range_map _ _ _ hc] at hh
+  exact hh
 
-theorem tupleToGlobal_globalToTuple (s : Scheme I H) (axis : Nat) (bits : Mask)
-    (hb : bits ∈ words s.variables.length)
-    (hcolor : ∀ j < s.variables.length, s.variables[j]![axis]! < s.colors) :
-    tupleToGlobal s axis (globalToTuple s axis bits) = bits := by
-  unfold tupleToGlobal
-  have he : (List.range s.variables.length).map
-      (schemeJoinAssignment s axis fun c => (globalToTuple s axis bits)[c]!) =
-      (List.range s.variables.length).map (readBits (List.range s.variables.length) bits) := by
+theorem assignmentChoices_nodup (s : Scheme I H) (axis : Nat) :
+    (assignmentChoices s axis).Nodup := by
+  apply choiceWords_nodup
+  intro d hd
+  obtain ⟨c,_,rfl⟩ := List.mem_map.mp hd
+  exact words_nodup _
+
+theorem splitWord_mem (s : Scheme I H) (axis : Nat) (w : Mask) :
+    splitWord s axis w ∈ assignmentChoices s axis := by
+  apply choiceWords_map_mem
+  intro c _
+  exact schemeSplitAssignment_mem s axis c (wordAssignment s w)
+
+theorem joinedWord_mem (s : Scheme I H) (axis : Nat) (bs : List Mask) :
+    joinedWord s axis bs ∈ words s.variables.length := by
+  rw [mem_words]
+  simp [joinedWord,globalWord]
+
+/-- Every global coordinate survives a round trip through the actual
+    cluster enumeration, using only the concrete finite-color receipt. -/
+theorem joined_splitWord (s : Scheme I H) (n cap : Nat) (f : Formula) (h : SchemeValid s n cap f)
+    (axis : Nat) (ha : axis < s.width) (w : Mask)
+    (hw : w ∈ words s.variables.length) :
+    joinedWord s axis (splitWord s axis w) = w := by
+  let x := wordAssignment s w
+  have he : joinedWord s axis (splitWord s axis w) = globalWord s x := by
+    unfold joinedWord globalWord
     apply List.map_congr_left
     intro j hj
-    have hj' := List.mem_range.mp hj
-    unfold schemeJoinAssignment
+    have hidx := List.mem_range.mp hj
+    have hc := schemeClusterColor_bound s n cap f h axis j ha hidx
+    unfold schemeJoinAssignment splitWord
     dsimp only
-    rw [globalToTuple, range_map_get! _ _ _ (hcolor j hj')]
-    exact schemeJoin_split s axis j (readBits (List.range s.variables.length) bits) hj'
+    rw [get_range_map _ _ _ hc]
+    change schemeJoinAssignment s axis (schemeSplitAssignment s axis x) j = x j
+    exact schemeJoin_split s axis j x hidx
   rw [he]
-  exact readBits_roundtrip _ _ List.nodup_range (by simpa using (mem_words _ _).mp hb)
+  exact readBits_roundtrip _ _ List.nodup_range (by
+    simpa using (mem_words _ _).mp hw)
 
-theorem globalToTuple_tupleToGlobal (s : Scheme I H) (axis : Nat) (bs : List Mask)
-    (hb : bs ∈ maskTuples (schemeClusterSizes s axis)) :
-    globalToTuple s axis (tupleToGlobal s axis bs) = bs := by
-  have hs := (mem_maskTuples _ _).mp hb
-  have hl : bs.length = s.colors := by
-    have he := congrArg List.length hs
-    simpa [schemeClusterSizes] using he
-  apply List.ext_getElem
-  · simp [globalToTuple, hl]
-  · intro c h₁ h₂
-    have hc : c < s.colors := by omega
-    have he : schemeSplitAssignment s axis
-        (readBits (List.range s.variables.length) (tupleToGlobal s axis bs)) c =
-        schemeSplitAssignment s axis (schemeJoinAssignment s axis fun k => bs[k]!) c := by
-      unfold schemeSplitAssignment
-      apply List.map_congr_left
-      intro j hj
-      unfold tupleToGlobal
-      apply readBits_map
-      exact List.mem_range.mpr ((schemeClusterVars_mem _ _ _ _).mp hj).1
-    have hr := schemeSplit_join s axis c (fun k => bs[k]!)
-      (tuple_coordinate_mem s axis bs hb c hc)
-    have hh := range_map_get! (fun k => schemeSplitAssignment s axis
-        (readBits (List.range s.variables.length) (tupleToGlobal s axis bs)) k)
-        s.colors c hc
-    rw [he,hr] at hh
-    change (globalToTuple s axis (tupleToGlobal s axis bs))[c]! = bs[c]! at hh
-    rw [getElem!_pos _ _ h₁, getElem!_pos _ _ h₂] at hh
-    exact hh
+/-- Every enumerated local tuple survives the reverse round trip. -/
+theorem split_joinedWord (s : Scheme I H) (axis : Nat) (bs : List Mask)
+    (hb : bs ∈ assignmentChoices s axis) :
+    splitWord s axis (joinedWord s axis bs) = bs := by
+  let x := schemeJoinAssignment s axis (fun c => bs[c]!)
+  have he : splitWord s axis (joinedWord s axis bs) =
+      (List.range s.colors).map (schemeSplitAssignment s axis x) := by
+    unfold splitWord
+    apply List.map_congr_left
+    intro c _
+    unfold schemeSplitAssignment wordAssignment joinedWord globalWord
+    apply List.map_congr_left
+    intro j hj
+    have hi := (schemeClusterVars_mem s axis c j).mp hj
+    exact readBits_map _ _ _ (List.mem_range.mpr hi.1)
+  rw [he]
+  have hl := assignmentChoices_length s axis bs hb
+  apply List.ext_getElem (by simp [hl])
+  intro c hc hc'
+  have hcolor : c < s.colors := by simpa using hc
+  rw [← getElem!_pos _ c hc, get_range_map _ _ _ hcolor,
+    ← getElem!_pos bs c hc']
+  exact schemeSplit_join s axis c (fun c => bs[c]!) (assignmentChoices_word s axis bs hb c hcolor)
 
-/-- Both enumerations are duplicate-free and the maps are mutually inverse.
-This is stronger than an equality of cardinalities: every assignment has
-one matching tuple, including when some or all clusters are empty. -/
+private theorem nodup_map_inj (xs : List α) (f : α → β) (hn : xs.Nodup)
+    (hi : ∀ x ∈ xs, ∀ y ∈ xs, f x = f y → x = y) : (xs.map f).Nodup := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+    rw [List.map_cons,List.nodup_cons]
+    have hh := List.nodup_cons.mp hn
+    refine ⟨?_,ih hh.2 (fun a ha b hb => hi a (by simp [ha]) b (by simp [hb]))⟩
+    intro hm
+    obtain ⟨y,hy,he⟩ := List.mem_map.mp hm
+    exact hh.1 ((hi y (by simp [hy]) x (by simp) he) ▸ hy)
+
+theorem joinedWords_nodup (s : Scheme I H) (axis : Nat) :
+    ((assignmentChoices s axis).map (joinedWord s axis)).Nodup := by
+  apply nodup_map_inj _ _ (assignmentChoices_nodup s axis)
+  intro a ha b hb he
+  have h := congrArg (splitWord s axis) he
+  rw [split_joinedWord s axis a ha,split_joinedWord s axis b hb] at h
+  exact h
+
+theorem joinedWords_mem (s : Scheme I H) (n cap : Nat) (f : Formula) (h : SchemeValid s n cap f)
+    (axis : Nat) (ha : axis < s.width) (w : Mask) :
+    w ∈ (assignmentChoices s axis).map (joinedWord s axis) ↔
+      w ∈ words s.variables.length := by
+  constructor
+  · intro hw
+    obtain ⟨bs,_,rfl⟩ := List.mem_map.mp hw
+    exact joinedWord_mem s axis bs
+  · intro hw
+    exact List.mem_map.mpr ⟨splitWord s axis w,splitWord_mem s axis w,
+      joined_splitWord s n cap f h axis ha w hw⟩
+
+/-- Full enumeration equivalence, not just an equality of cardinalities.
+    Every global word occurs exactly once in the joined tuple list. -/
+theorem assignment_enumeration_perm (s : Scheme I H) (n cap : Nat) (f : Formula) (h : SchemeValid s n cap f)
+    (axis : Nat) (ha : axis < s.width) :
+    ((assignmentChoices s axis).map (joinedWord s axis)).Perm
+      (words s.variables.length) := by
+  apply List.perm_iff_count.mpr
+  intro w
+  rw [List.count_eq_countP,List.count_eq_countP]
+  have hm := joinedWords_mem s n cap f h axis ha w
+  by_cases hw : w ∈ words s.variables.length
+  · rw [countP_single_of_nodup _ _ (joinedWords_nodup s axis) (hm.mpr hw),
+      countP_single_of_nodup _ _ (words_nodup _) hw]
+  · have hz (xs : List Mask) (hn : w ∉ xs) :
+        xs.countP (fun v => v == w) = 0 := by
+      apply List.countP_eq_zero.mpr
+      intro v hv he
+      exact hn ((beq_iff_eq.mp he) ▸ hv)
+    rw [hz _ (fun ht => hw (hm.mp ht)),hz _ hw]
+
+/-- Exact multiplicity on the declared global variable domain. -/
 theorem schemeAssignmentMultiplicity (s : Scheme I H) (n cap : Nat) (f : Formula)
     (h : SchemeValid s n cap f) (axis : Nat) (ha : axis < s.width) :
-    (words s.variables.length).Nodup ∧
-    (maskTuples (schemeClusterSizes s axis)).Nodup ∧
-    (∀ bits ∈ words s.variables.length,
-      globalToTuple s axis bits ∈ maskTuples (schemeClusterSizes s axis) ∧
-      tupleToGlobal s axis (globalToTuple s axis bits) = bits) ∧
-    (∀ bs ∈ maskTuples (schemeClusterSizes s axis),
-      tupleToGlobal s axis bs ∈ words s.variables.length ∧
-      globalToTuple s axis (tupleToGlobal s axis bs) = bs) := by
-  refine ⟨words_nodup _,maskTuples_nodup _,?_,?_⟩
-  · intro bits hb
-    exact ⟨globalToTuple_mem s axis bits,
-      tupleToGlobal_globalToTuple s axis bits hb (fun j hj =>
-        schemeClusterColor_bound s n cap f h axis j ha hj)⟩
-  · intro bs hb
-    exact ⟨tupleToGlobal_mem s axis bs,globalToTuple_tupleToGlobal s axis bs hb⟩
+    ((assignmentChoices s axis).map (joinedWord s axis)).Perm (words n) := by
+  rw [← h.dimensions.1]
+  exact assignment_enumeration_perm s n cap f h axis ha
 
-#print axioms mem_maskTuples
-#print axioms maskTuples_nodup
+#print axioms choiceWords_nodup
+#print axioms assignmentChoices_word
+#print axioms assignmentChoices_nodup
+#print axioms joined_splitWord
+#print axioms split_joinedWord
+#print axioms joinedWords_nodup
+#print axioms joinedWords_mem
+#print axioms assignment_enumeration_perm
 #print axioms schemeAssignmentMultiplicity
 
+end ClusterEnumeration
 end GIR.Counting
