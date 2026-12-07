@@ -133,7 +133,7 @@ def mulReceipt (p q : Poly) : Poly × Nat :=
   foldReceipt (fun a t => mulRowReceipt t.1 t.2 q a) [] p
 
 theorem mulReceipt_value (p q : Poly) :
-    (mulReceipt p q).1 = mul p q :=
+    (mulReceipt p q).1 = mul p q := by
   unfold mulReceipt mul
   apply foldReceipt_value
   intro a t
