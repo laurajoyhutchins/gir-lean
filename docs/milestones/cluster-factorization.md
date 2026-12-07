@@ -1,6 +1,6 @@
 # exact global assignment contraction and remote expansion
 
-Status: all substantive proof obligations qualified in the child proof packets, integrated at `73177c324f6230b7081d75a20ccce962a564331b`. Combined milestone replay and merge into main remain gated.
+Status: mathematical scope implemented and individually qualified; cumulative milestone replay remains required.
 
 ## Mathematical scope
 
@@ -42,3 +42,7 @@ Replay with pinned Lean 4.34.1: `lake build` and `bash scripts/check.sh` (the la
 ## Semantic naming migration
 
 The canonical theorem names in the inventory describe their mathematical conclusions. The old names remain compatibility abbreviations of the same proved declarations for #9 and other active branches. No theorem statement or runtime definition changed. Repository-wide conventions, shared finite sums, and environment axiom qualification are owned by upstream #37.
+
+## Integration receipts
+
+The semantic-name review child #55 passed kernel and blueprint checks at `6776a3855cb823e758574e69019e1c173f15f862`. The milestone with #4 integrated passed kernel run 47898018650 and blueprint run 47898018987 at `19b23e0ee9bb715487cad6ab56678324223c4c11`. The subsequent combined ownership/contraction candidate requires its own replay.
