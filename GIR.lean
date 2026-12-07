@@ -16,6 +16,12 @@ import GIR.Counting.DegreeAccounting
 import GIR.Counting.SelectionTruncation
 import GIR.SAT.OccurrenceBounds
 import GIR.SAT.OccurrenceMultiplicity
+import GIR.Counting.Correctness
+import GIR.Counting.CommonReference
+import GIR.Counting.CountingObservation
+import GIR.Algebra.OwnershipRecovery
+import GIR.Counting.ContractOwnership
+import GIR.Results.ExactLeaf
 import GIR.Complexity.EnumerationAccounting
 import GIR.Complexity.MaskBound
 import GIR.Complexity.SignedArithmetic
@@ -32,5 +38,7 @@ import GIR.Algebra.PolynomialSupport
 import GIR.Complexity.DegreeAccounting
 import GIR.Complexity.ContractionBounds
 import GIR.Complexity.RetrievalMagnitude
+import GIR.Complexity.AdviceBudget
+import GIR.Complexity.NestedVisits
 
 /-! Public import root. No final ETH theorem is asserted. -/
