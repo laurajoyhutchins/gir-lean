@@ -89,9 +89,21 @@ theorem place_checks_congr (g k n d : Nat) (f : Formula)
         (fun t => !t.mask[axis]!) == gamma[i]!) &&
       (color != s.labels.2[axis]! || List.zipWith (·+·) gamma[i]!
         (hintVector p.keys (s :: rest) y (fun t => t.mask[axis]!)) == eta[i]!))
-    by_cases hleft : color = s.labels.1[axis]! <;>
-      by_cases hright : color = s.labels.2[axis]! <;>
-      simp [hleft,hright,hl,hr]
+    have bypass (c : Nat) (hne : color ≠ c) : (color != c) = true := by
+      have hbeq : (color == c) = false :=
+        Bool.eq_false_iff.mpr (fun he => hne (beq_iff_eq.mp he))
+      change !(color == c) = true
+      rw [hbeq]
+      rfl
+    by_cases hleft : color = s.labels.1[axis]!
+    · rw [hl hleft]
+      by_cases hright : color = s.labels.2[axis]!
+      · rw [hr hright]
+      · simp only [bypass _ hright, Bool.true_or]
+    · simp only [bypass _ hleft, Bool.true_or]
+      by_cases hright : color = s.labels.2[axis]!
+      · rw [hr hright]
+      · simp only [bypass _ hright, Bool.true_or]
 
 theorem scheduled_checks_congr (a b g n : Nat) (f : Formula)
     (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
