@@ -1,0 +1,27 @@
+import GIR.Counting.DegreeAccounting
+
+namespace GIRTests
+open GIR.Counting
+
+-- Signed, noncancelled high-coordinate product; the cutoff cannot retain it.
+example : product 2 [[([1,0],-3)],[([1,2],2)]] = [([2,2],-6)] := by decide
+example : (product 2 [[([1,0],-3)],[([1,2],2)]]).filter
+    (fun (e,_) => owner 1 e == some 0) = [] := by decide
+-- The same term survives at the inclusive boundary.
+example : (product 2 [[([1,0],-3)],[([1,2],2)]]).filter
+    (fun (e,_) => owner 2 e == some 0) = [([2,2],-6)] := by decide
+-- Cancellation is permitted but not needed to establish support exclusion.
+example : add [([2,2],-6)] [([2,2],6)] = [] := by decide
+example : product 2 [] = [([0,0],1)] := by decide
+example : product 2 [[([1,0],-3)],[]] = [] := by decide
+
+-- Exercise the universal bound on signed factors, not just its computation.
+example : DegreeBounds 2 0 4 2 (product 2 [[([1,0],-3)],[([1,2],2)]]) := by
+  have h : ∀ t ∈ ([([([1,0],-3)],1,1),([([1,2],2)],3,1)] : List (Poly × Nat × Nat)),
+      DegreeBounds 2 0 t.2.1 t.2.2 t.1 := by
+    intro t ht
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
+    rcases ht with rfl | rfl <;> simp [DegreeBounds,StoredExponentsSatisfy]
+  exact degreeBounds_product 2 0 _ h
+
+end GIRTests
