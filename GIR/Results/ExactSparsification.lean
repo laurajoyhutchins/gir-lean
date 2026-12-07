@@ -1,5 +1,6 @@
 import GIR.Results.SparsifiedCountTransport
 import GIR.Results.ExactLeaf
+import GIR.SAT.Sparsification.VisitAccounting
 
 /-! Functional exactness of the existing disjoint DFS with the native
 scheduled geographic engine. All leaf premises are discharged by the
@@ -79,6 +80,45 @@ theorem canonical_terminal_contract (F : SAT.CNF (Fin n)) (M : Nat)
   rw [rawCount_eq_listModelCount, listModelCount_eq_oracle]
   exact GIR.Reduction.occurrence_oracle_count_preserving n (toGIR (canonicalRaw F))
     (canonicalRaw_validInput F hw)
+
+/-- Count the actual nonidle controller steps in the automatically
+fueled execution. A second successful execution with sharp fuel has the
+same unique completed trace length, so coarse rootFuel is not charged as
+the number of visits. Per-step machine costs remain separate. -/
+theorem scheduledSparseRun_actual_visit_bound (F : RawCNF n) (σ : ℚ)
+    (hσ : 0 < σ) (hw : ∀ C ∈ F, C.length ≤ 3)
+    (a b g : Nat) (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g) :
+    let M := SparseBudget.chooseForSigma 3 σ hσ
+    let leaf := terminalRun (scheduledSetLeaf (n := n) a b g)
+    let s := initial (normalize (ExecCNF.formulaSet F))
+    ∃ v : Nat,
+      scheduledSparseRun M a b g F = some (rawCount F) ∧
+      v ≤ rootFuel (ExecCNF.formulaSet F) ∧
+      CompletedVisits M leaf s v (rawCount F) ∧
+      (v : ℝ) ≤
+        ((SparseCharging.depthConstant 3 M * n + 1 : Nat) : ℝ) ^ 2 *
+          (2 : ℝ) ^ ((σ : ℝ) * n) := by
+  dsimp only
+  let M := SparseBudget.chooseForSigma 3 σ hσ
+  let leaf := terminalRun (scheduledSetLeaf (n := n) a b g)
+  let s := initial (normalize (ExecCNF.formulaSet F))
+  have hM : 2 ≤ M :=
+    (SparseBudget.chooseM_spec 3 σ.num.natAbs σ.den
+      (SparseBudget.rational_data σ hσ).1).1
+  have hExact := scheduledSparseRun_exact M a b g F hM hw ha hab hg
+  have hAuto : runFuel M leaf (rootFuel (ExecCNF.formulaSet F)) s =
+      some (rawCount F) := hExact
+  obtain ⟨v, hv, hTrace⟩ := runFuel_completedVisits M leaf _ s _ hAuto
+  obtain ⟨t, hShort, hb⟩ :=
+    scheduledSparseRun_finished_visit_bound F σ hσ hw a b g ha hab hg
+  have hShort' : runFuel M leaf t s = some (rawCount F) := hShort
+  obtain ⟨u, hu, hTrace'⟩ := runFuel_completedVisits M leaf t s _ hShort'
+  have he := (CompletedVisits.unique hTrace hTrace').1
+  have hle : v ≤ t := he ▸ hu
+  have hreal : (v : ℝ) ≤ (t : ℝ) := by exact_mod_cast hle
+  exact ⟨v, hExact, hv, hTrace, hreal.trans hb⟩
+
+#print axioms scheduledSparseRun_actual_visit_bound
 
 #print axioms scheduledLeaf_exact
 #print axioms scheduledSparseRun_exact
