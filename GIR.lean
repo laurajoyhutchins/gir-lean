@@ -32,5 +32,6 @@ import GIR.Algebra.PolynomialSupport
 import GIR.Complexity.DegreeAccounting
 import GIR.Complexity.ContractionBounds
 import GIR.Complexity.RetrievalMagnitude
+import GIR.Complexity.AccumulatorMagnitude
 
 /-! Public import root. No final ETH theorem is asserted. -/
