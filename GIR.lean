@@ -47,6 +47,7 @@ import GIR.Complexity.UniformParameters
 import GIR.Complexity.ScheduledBudgets
 import GIR.Complexity.AccumulatorMagnitude
 import GIR.Complexity.ConstructionVisits
+import GIR.Complexity.PlacementScans
 import GIR.Complexity.ConcreteMagnitude
 
 /-! Public import root. No final ETH theorem is asserted. -/

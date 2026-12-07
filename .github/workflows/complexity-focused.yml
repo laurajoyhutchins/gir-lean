@@ -55,9 +55,10 @@ jobs:
             proof/complexity-scheduled-budgets) targets=(GIR.Complexity.ScheduledBudgets) ;;
             proof/complexity-accumulator-magnitude) targets=(GIR.Complexity.AccumulatorMagnitude) ;;
             proof/complexity-construction-visits) targets=(GIR.Complexity.ConstructionVisits) ;;
+            proof/complexity-placement-scans) targets=(GIR.Complexity.PlacementScans) ;;
             proof/complexity-concrete-magnitude) targets=(GIR.Complexity.ConcreteMagnitude) ;;
             *) targets=(GIR.Foundations.FiniteSearch GIR.Algebra.RepresentedSum GIR.Algebra.PolynomialSupport GIR.Complexity.ProductAccounting GIR.Complexity.RetrievalMagnitude)
-               for m in GIR/Complexity/{EnumerationAccounting,IncidencePartition,DegreeAccounting,MaskBound,SignedArithmetic,AdviceBudget,NestedVisits,PolynomialOperations,OuterMagnitude,UniformParameters,ScheduledBudgets,AccumulatorMagnitude,ConstructionVisits,ConcreteMagnitude}.lean; do
+               for m in GIR/Complexity/{EnumerationAccounting,IncidencePartition,DegreeAccounting,MaskBound,SignedArithmetic,AdviceBudget,NestedVisits,PolynomialOperations,OuterMagnitude,UniformParameters,ScheduledBudgets,AccumulatorMagnitude,ConstructionVisits,PlacementScans,ConcreteMagnitude}.lean; do
                  if [[ -f "$m" ]]; then m="${m%.lean}"; targets+=("${m//\//.}"); fi
                done ;;
           esac

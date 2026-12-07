@@ -92,7 +92,7 @@ theorem schemeClausePart_mass_selected (s : Scheme I H) (eta : H) (axis row : Na
     · have h := coefficientMass_add (scalar s.width 1)
           (neg (schemeLinearPart s eta axis false i x))
       simp only [coefficientMass_scalar, coefficientMass_neg] at h
-      have hl := hL (i,false) hsel
+      have hl : coefficientMass (schemeLinearPart s eta axis false i x) ≤ L := hL (i,false) hsel
       simp [factor,hp]
       omega
     · simp [factor,hp,coefficientMass_scalar]
