@@ -29,5 +29,7 @@ jobs:
           echo "$RUNNER_TEMP/lean-4.34.1-linux/bin" >> "$GITHUB_PATH"
       - name: Build standalone Lake package
         run: lake build
+      - name: Qualify blueprint declaration links
+        run: python3 blueprint/checks/check_declarations.py
       - name: Replay kernel checks and differential fixtures
         run: bash scripts/check.sh
