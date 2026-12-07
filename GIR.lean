@@ -10,9 +10,12 @@ import GIR.Counting.GlobalMarkedExpansion
 import GIR.Counting.ConcreteLocality
 import GIR.Counting.Scheduled
 import GIR.Results.BoundedOccurrence
+import GIR.Results.ScheduledOccurrence
 import GIR.Algebra.OwnershipPartition
 import GIR.Counting.DegreeAccounting
 import GIR.Counting.SelectionTruncation
+import GIR.SAT.OccurrenceBounds
+import GIR.SAT.OccurrenceMultiplicity
 import GIR.Counting.Correctness
 import GIR.Counting.CommonReference
 import GIR.Counting.CountingObservation

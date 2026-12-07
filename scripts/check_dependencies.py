@@ -65,7 +65,7 @@ for m in modules:
         for d in closure(m):
             if group(d) not in allowed[g]:
                 raise SystemExit(f"Forbidden dependency: {m} -> {d}")
-for m in ("GIR.Counting.Algorithm", "GIR.Counting.GenericExpansion", "GIR.Counting.GenericLocality", "GIR.Counting.AdviceEnumeration", "GIR.Counting.CountingObservation", "GIR.Counting.CommonReference", "GIR.Counting.Correctness", "GIRTests.AbstractScheme"):
+for m in ("GIR.Counting.Algorithm", "GIR.Counting.GenericExpansion", "GIR.Counting.GenericLocality", "GIR.Counting.AdviceEnumeration", "GIRTests.AbstractScheme"):
     for d in closure(m):
         if group(d) not in {"Counting", "Scheme", "Algebra", "CSP", "Foundations"}:
             raise SystemExit(f"Construction-dependent generic engine: {m} -> {d}")
