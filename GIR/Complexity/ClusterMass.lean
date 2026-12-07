@@ -186,7 +186,7 @@ theorem schemeClusterSum_mass (s : Scheme I H) (eta gamma : H)
             remotes.map (fun (i,_) => schemeLinearPart s eta axis true i x)))
        else a) := by
     dsimp [emit]
-    split <;> rfl
+    split_ifs <;> rfl
   simp only [eqStep] at hh
   exact hh
 
