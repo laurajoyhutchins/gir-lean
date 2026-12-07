@@ -164,4 +164,76 @@ theorem taggedMasks_fst (xs : List α) (zs : List (α × Bool)) (hz : zs ∈ tag
 #print axioms taggedMasks_flatten
 #print axioms taggedMasks_fst
 
+def bucketDomains (key : α → Nat) (ks : List Nat) (xs : List α) : List (List (List (α × Bool))) :=
+  ks.map fun k => taggedMasks (xs.filter fun x => key x == k)
+
+private theorem tagged_bucket_key (key : α → Nat) (k : Nat) (xs : List α) (zs : List (α × Bool))
+    (hz : zs ∈ taggedMasks (xs.filter fun x => key x == k)) : ∀ z ∈ zs, key z.1 = k := by
+  intro z hm
+  have hh : z.1 ∈ zs.map Prod.fst := List.mem_map.mpr ⟨z,hm,rfl⟩
+  rw [taggedMasks_fst _ _ hz] at hh
+  exact beq_iff_eq.mp (List.mem_filter.mp hh).2
+
+private theorem flatten_bucket_key (key : α → Nat) (ks : List Nat) (xs : List α) (bs : List (List (α × Bool)))
+    (hb : bs ∈ choiceWords (bucketDomains key ks xs)) : ∀ z ∈ bs.flatten, key z.1 ∈ ks := by
+  induction ks generalizing bs with
+  | nil =>
+    have he : bs = [] := by simpa [bucketDomains,choiceWords] using hb
+    simp [he]
+  | cons k ks ih =>
+    cases bs with
+    | nil => simp
+    | cons b bs =>
+      have hh := (mem_choiceWords_cons _ _ _ _).mp hb
+      intro z hz
+      rcases List.mem_append.mp hz with hz | hz
+      · exact List.mem_cons.mpr (Or.inl (tagged_bucket_key key k xs b hh.1 z hz))
+      · exact List.mem_cons.mpr (Or.inr (ih bs hh.2 z hz))
+
+private theorem filter_all_eq (xs : List α) (p : α → Bool) (hp : ∀ x ∈ xs, p x = true) : xs.filter p = xs := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp [hp x (by simp),ih (fun y hy => hp y (by simp [hy]))]
+
+private theorem filter_none_eq (xs : List α) (p : α → Bool) (hp : ∀ x ∈ xs, p x = false) : xs.filter p = [] := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp [hp x (by simp),ih (fun y hy => hp y (by simp [hy]))]
+
+/-- Recover every row's exact ordered selection from the flattened tuple. -/
+theorem bucketChoices_project (key : α → Nat) (ks : List Nat) (xs : List α) (bs : List (List (α × Bool)))
+    (hn : ks.Nodup) (hb : bs ∈ choiceWords (bucketDomains key ks xs)) :
+    ks.map (fun k => bs.flatten.filter fun z => key z.1 == k) = bs := by
+  induction ks generalizing bs with
+  | nil => simpa [bucketDomains,choiceWords] using (show bs = [] from by simpa [bucketDomains,choiceWords] using hb).symm
+  | cons k ks ih =>
+    have hn' := List.nodup_cons.mp hn
+    cases bs with
+    | nil => simp [bucketDomains,choiceWords] at hb
+    | cons b bs =>
+      have hh := (mem_choiceWords_cons _ _ _ _).mp hb
+      have hkeys := tagged_bucket_key key k xs b hh.1
+      have hhead : b.filter (fun z => key z.1 == k) = b := filter_all_eq _ _ (fun z hz => by simp [hkeys z hz])
+      have htail : bs.flatten.filter (fun z => key z.1 == k) = [] := by
+        apply filter_none_eq
+        intro z hz
+        have hmem := flatten_bucket_key key ks xs bs hh.2 z hz
+        have he : key z.1 ≠ k := fun he => hn'.1 (he ▸ hmem)
+        simp [he]
+      simp only [List.map_cons,List.flatten_cons,List.filter_append,hhead,htail,List.append_nil]
+      congr 1
+      calc
+        _ = ks.map (fun j => bs.flatten.filter fun z => key z.1 == j) := by
+          apply List.map_congr_left
+          intro j hj
+          have he : b.filter (fun z => key z.1 == j) = [] := by
+            apply filter_none_eq
+            intro z hz
+            have hne : k ≠ j := fun he => hn'.1 (he ▸ hj)
+            simp [hkeys z hz,hne]
+          rw [he,List.nil_append]
+        _ = bs := ih bs hn'.2 hh.2
+
+#print axioms bucketChoices_project
+
 end GIR.Counting.MarkedExpansion
