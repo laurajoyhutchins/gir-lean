@@ -124,8 +124,8 @@ def schemeMarkedReference (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → B
 
 /-- Row-local expansion of the full marked decoder. This is an exact
 coefficient equality, not merely a check at the all-ones evaluation.
-The remaining bridge is to factor these signed terms into the runtime's
-separate clause parts and remote-variable factors and regroup by color. -/
+Downstream RemoteFactorRegrouping and GlobalMarkedExpansion relate
+these terms to the runtime's separate clause and remote-variable factors. -/
 theorem schemeMarkedClause_expansion (s : Scheme I H) (eta : H) (axis row : Nat)
     (x : Nat → Bool) :
     let ps := (rowIncidences s row).map fun i => unsatisfiedBranches s eta axis i x
