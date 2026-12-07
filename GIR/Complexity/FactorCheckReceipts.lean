@@ -65,7 +65,7 @@ theorem meteredSignedFold_cost (s : Mask) (f : Mask → Int × Nat) (B : Nat)
     have hl := ih (fun u => f (false::u)) (fun u => h _)
     have hr := ih (fun u => f (true::u)) (fun u => h _)
     cases b <;> simp only [meteredSignedFold,List.length_cons,Nat.pow_succ]
-    all_goals rw [Nat.mul_assoc,Nat.mul_two]; omega
+    all_goals rw [← Nat.mul_assoc,Nat.mul_two]; omega
 
 def constantReceipt (p : Prepared) (eta : Hints) (i : Incidence) : Int × Nat :=
   meteredSignedFold i.mask fun u =>
@@ -103,10 +103,14 @@ theorem preparedLinearReceipt_value (p : Prepared) (eta : Hints) (axis : Nat)
       schemeLinearPart (preparedView p) eta axis remote i x := by
   unfold preparedLinearReceipt schemeLinearPart
   dsimp only
-  rw [foldReceipt_value _ _ (fun a t => by
-    by_cases h : ((t.degree[axis]! != 0) == remote && x t.varId) = true <;>
-      simp [h,insertReceipt_value])]
-  rw [insertReceipt_value]
+  have he : ∀ (a : Poly) (t : LinearTerm),
+      (if (t.degree[axis]! != 0) == remote && x t.varId then
+        insertReceipt t.degree t.coefficient a else (a,0)).1 =
+      (if (t.degree[axis]! != 0) == remote && x t.varId then
+        insertTerm t.degree t.coefficient a else a) := by
+    intro a t
+    split <;> simp_all only [ite_true,ite_false,insertReceipt_value]
+  rw [foldReceipt_value _ _ he,insertReceipt_value]
   cases remote <;> simp [constantReceipt_value,scalar,preparedView]
 
 /-- Charge every hint filter input, not only the surviving slots. -/

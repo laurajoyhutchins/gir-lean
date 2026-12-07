@@ -53,6 +53,7 @@ import GIR.Complexity.ProductReceipts
 import GIR.Complexity.ConcreteMagnitude
 import GIR.Complexity.PrepareReceipt
 import GIR.Complexity.ClusterReceipts
+import GIR.Complexity.ClusterFactorBudgets
 import GIR.Complexity.FactorCheckReceipts
 
 /-! Public import root. No final ETH theorem is asserted. -/
