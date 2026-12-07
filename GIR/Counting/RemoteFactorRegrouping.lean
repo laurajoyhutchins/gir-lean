@@ -63,7 +63,7 @@ private theorem mul_shuffle (a b c d : Poly) :
   apply polyEq_trans (polyEq_mul (polyEq_refl a) (polyEq_mul_assoc c b d))
   exact polyEq_symm (polyEq_mul_assoc a c (mul b d))
 
-private theorem fold_mul_congr (ps : List Poly) (a b : Poly) (h : PolyEq a b) :
+theorem fold_mul_congr (ps : List Poly) (a b : Poly) (h : PolyEq a b) :
     PolyEq (ps.foldl mul a) (ps.foldl mul b) := by
   induction ps generalizing a b with
   | nil => exact h
@@ -202,7 +202,7 @@ def selectedRemote (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool) (z
 def selectedBranch (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool) (z : I × Bool) : Poly :=
   if z.2 then (unsatisfiedBranches s eta axis z.1 x).2 else (unsatisfiedBranches s eta axis z.1 x).1
 
-private theorem chosenFactors_zip (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool) (ins : List (I × Bool)) :
+theorem chosenFactors_zip (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool) (ins : List (I × Bool)) :
     chosenFactors (ins.map fun z => unsatisfiedBranches s eta axis z.1 x) (ins.map Prod.snd) =
       ins.map (selectedBranch s eta axis x) := by
   induction ins with
@@ -231,7 +231,7 @@ private theorem selectedRemote_empty (s : Scheme I H) (eta : H) (axis : Nat) (x 
     simp only [List.any_cons,Bool.or_eq_false_iff] at h
     simp [selectedRemote,h.1,ih h.2]
 
-private theorem any_map_snd (ins : List (I × Bool)) : (ins.map Prod.snd).any id = ins.any Prod.snd := by
+theorem any_map_snd (ins : List (I × Bool)) : (ins.map Prod.snd).any id = ins.any Prod.snd := by
   induction ins with
   | nil => rfl
   | cons z zs ih => simp [ih]
@@ -249,7 +249,7 @@ private theorem selectedBranch_split (s : Scheme I H) (n cap : Nat) (f : Formula
   · simpa [selectedBranch,selectedLocal,selectedRemote,combinedFactor,unsatisfiedBranches,hb,hp] using
       polyEq_symm (scalar_mul_neg s.width _ hw)
 
-private theorem product_map_congr (u : Nat) (xs : List α) (f g : α → Poly)
+theorem product_map_congr (u : Nat) (xs : List α) (f g : α → Poly)
     (h : ∀ i ∈ xs, PolyEq (f i) (g i)) : PolyEq (product u (xs.map f)) (product u (xs.map g)) := by
   have aux (acc : Poly) : PolyEq ((xs.map f).foldl mul acc) ((xs.map g).foldl mul acc) := by
     induction xs generalizing acc with
