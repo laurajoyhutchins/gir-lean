@@ -40,5 +40,6 @@ import GIR.Complexity.ContractionBounds
 import GIR.Complexity.RetrievalMagnitude
 import GIR.Complexity.AdviceBudget
 import GIR.Complexity.NestedVisits
+import GIR.Complexity.OuterMagnitude
 
 /-! Public import root. No final ETH theorem is asserted. -/
