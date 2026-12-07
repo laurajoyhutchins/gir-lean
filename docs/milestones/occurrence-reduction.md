@@ -1,6 +1,6 @@
 # Count-preserving bounded-occurrence reduction
 
-Status: combined proof candidate. The semantic and structural theorems are implemented in GIR/SAT; the results-layer bridge connects them to the actual graph admission and reference counting oracle. Qualification of the latest integrated revision is required before merging.
+Status: mathematical scope implemented and individually qualified; cumulative milestone replay remains required.
 
 ## Mathematical contract
 
@@ -27,3 +27,7 @@ All structural bounds count literal positions with multiplicity. They do not est
 The combined SAT proof candidate at d0480334d5b6c2d0bb75362fcc92d0c455240d37 passed focused pinned Lean 4.34.1 replay (56 examples) and repository kernel CI (run 47893481029). The new admission/oracle bridge was checked locally against the exact defining expressions; its actual imported-module replay and the additional fixtures must pass full CI on the new head. Use `lake build`, `python3 scripts/check_dependencies.py`, and `bash scripts/check.sh`; the current replay audits all transitive axioms against the foundational allowlist. No unauthorized axioms, executable changes, or exponential fallback are permitted.
 
 Integrate the child histories into the milestone only after exact-head qualification and review.
+
+## Integration receipts
+
+The results-layer admission/oracle bridge and occurrence proof were integrated from #36 after successful kernel qualification at `d2ff88ed85330011a0ffec2a5aa5e4de1869bfc8`. The milestone with #4 integrated passed kernel run 47898082731 at `99355b785c1bfc806ea70d08b8920477d2c0f0bf`. The subsequent cumulative candidate with ownership and contraction requires its own replay.
