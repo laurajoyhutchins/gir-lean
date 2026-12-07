@@ -41,7 +41,7 @@ private theorem sum_map_neg (xs : List α) (f : α → Int) :
   | cons x xs ih => simp only [List.map_cons,List.sum_cons,ih]; omega
 
 /-- Exactly the all-false word receives the constant term, including n=0. -/
-theorem constantOnce (n : Nat) (v : Int) :
+theorem sum_emptySelectionConstant (n : Nat) (v : Int) :
     ((words n).map fun bs => if bs.any id then 0 else v).sum = v := by
   induction n with
   | zero => simp [words]
@@ -70,7 +70,7 @@ theorem observe_clauseExpansion (w : Exponent → Int) (u : Nat) (ps : List (Pol
       ((words ps.length).map fun bs => observe w (selectedClause u ps bs)).sum := by
   unfold clauseReference
   rw [observe_add,observe_neg]
-  simp only [observe_selectedClause, sum_map_add,constantOnce,sum_map_neg]
+  simp only [observe_selectedClause, sum_map_add,sum_emptySelectionConstant,sum_map_neg]
   unfold product
   rw [observe_binaryExpansion]
 
@@ -102,7 +102,7 @@ def unsatisfiedBranches (s : Scheme I H) (eta : H) (axis : Nat) (i : I)
   let r := schemeLinearPart s eta axis true i x
   if s.positive i then (add (scalar s.width 1) (neg l), neg r) else (l,r)
 
-theorem unsatisfiedBranches_correct (s : Scheme I H) (eta : H) (axis : Nat) (i : I)
+theorem markedUnsatisfied_equiv_add_branches (s : Scheme I H) (eta : H) (axis : Nat) (i : I)
     (x : Nat → Bool) :
     PolyEq (markedUnsatisfied s eta axis i x)
       (add (unsatisfiedBranches s eta axis i x).1 (unsatisfiedBranches s eta axis i x).2) := by
@@ -126,7 +126,7 @@ def schemeMarkedReference (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → B
 coefficient equality, not merely a check at the all-ones evaluation.
 Downstream RemoteFactorRegrouping and GlobalMarkedExpansion relate
 these terms to the runtime's separate clause and remote-variable factors. -/
-theorem schemeMarkedClause_expansion (s : Scheme I H) (eta : H) (axis row : Nat)
+theorem schemeMarkedClause_equiv_sum_selectedClauses (s : Scheme I H) (eta : H) (axis row : Nat)
     (x : Nat → Bool) :
     let ps := (rowIncidences s row).map fun i => unsatisfiedBranches s eta axis i x
     PolyEq (schemeMarkedClause s eta axis row x)
@@ -144,17 +144,23 @@ theorem schemeMarkedClause_expansion (s : Scheme I H) (eta : H) (axis row : Nat)
   have hh := observe_product_map_congr w (rowIncidences s row)
     (fun i => markedUnsatisfied s eta axis i x)
     (fun i => add (unsatisfiedBranches s eta axis i x).1 (unsatisfiedBranches s eta axis i x).2)
-    (fun i _ => unsatisfiedBranches_correct s eta axis i x) (scalar s.width 1)
+    (fun i _ => markedUnsatisfied_equiv_add_branches s eta axis i x) (scalar s.width 1)
   unfold ps
   rw [List.map_map]
   rw [hh]
   rfl
 
 #print axioms observe_binaryExpansion
-#print axioms constantOnce
+#print axioms sum_emptySelectionConstant
 #print axioms observe_clauseExpansion
 #print axioms observe_product_map_congr
-#print axioms unsatisfiedBranches_correct
-#print axioms schemeMarkedClause_expansion
+#print axioms markedUnsatisfied_equiv_add_branches
+#print axioms schemeMarkedClause_equiv_sum_selectedClauses
+
+/-- Compatibility names for concurrently developed milestone branches. -/
+abbrev constantOnce := @sum_emptySelectionConstant
+abbrev unsatisfiedBranches_correct := @markedUnsatisfied_equiv_add_branches
+abbrev schemeMarkedClause_expansion := @schemeMarkedClause_equiv_sum_selectedClauses
+
 
 end GIR.Counting.MarkedExpansion
