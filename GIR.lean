@@ -23,4 +23,6 @@ import GIR.Algebra.OwnershipRecovery
 import GIR.Counting.ContractOwnership
 import GIR.Results.ExactLeaf
 
+import GIR.Results.ExactSparsification
+
 /-! Public import root. No final ETH theorem is asserted. -/
