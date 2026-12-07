@@ -23,7 +23,7 @@ theorem adviceVectors_entries (ds : List (List Int)) (eta : List Int)
     obtain ⟨tail,ht,rfl⟩ := List.mem_map.mp he
     intro v hv
     rcases List.mem_cons.mp hv with rfl | hv
-    · exact h dom (by simp) a ha
+    · exact h dom (by simp) _ ha
     · exact ih tail ht (fun d hd => h d (List.mem_cons_of_mem _ hd)) v hv
 
 theorem hintDomains_entry_bound (p : Prepared) (B : Nat)
@@ -61,6 +61,7 @@ theorem enumerated_advice_row_bound (p : Prepared) (eta : List Int)
     · rw [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hj] at hz
       exact List.mem_flatten.mpr ⟨rows[j], List.getElem_mem hj, hz⟩
     · rw [List.getElem!_eq_getElem?_getD, List.getElem?_eq_none (by omega)] at hz
+      change z ∈ ([] : List Int) at hz
       simp at hz
   rw [hf] at hz'
   exact enumerated_advice_entry_bound p eta he B h z hz'
@@ -86,7 +87,7 @@ theorem hintDomains_card_bound (p : Prepared) (B : Nat)
     obtain ⟨b,hb,hd⟩ := List.mem_flatMap.mp hd
     obtain ⟨u,hu,rfl⟩ := List.mem_map.mp hd
     simp
-    exact Nat.add_le_add_right (h b hb) 1
+    exact h b hb
   simpa [hintDomains_width] using domains_length_le (hintDomains p) (B+1) hh
 
 /-- A uniform fixed-width bound on the number of advice visits, using
