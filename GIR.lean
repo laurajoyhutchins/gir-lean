@@ -1,3 +1,5 @@
+import GIR.Counting.AdviceEnumeration
+import GIR.Geography.AdviceEnumeration
 import GIR.Scheme.Contract
 import GIR.Counting.AdviceElimination
 import GIR.Counting.GlobalMarkedExpansion
