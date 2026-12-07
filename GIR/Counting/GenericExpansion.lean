@@ -6,8 +6,6 @@ import GIR.Counting.Algorithm
 namespace GIR.Counting
 open GIR.RobustRetrieval
 
-def sumPolys (ps : List Poly) : Poly := ps.foldl add []
-
 private theorem observe_sumFold (w : Exponent → Int) (ps : List Poly) (acc : Poly) :
     observe w (ps.foldl add acc) = observe w acc+(ps.map (observe w)).sum := by
   induction ps generalizing acc with

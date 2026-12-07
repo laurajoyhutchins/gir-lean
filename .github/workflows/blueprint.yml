@@ -1,0 +1,47 @@
+name: Mathematical blueprint
+on:
+  pull_request:
+    paths:
+      - 'blueprint/**'
+      - '.github/workflows/blueprint.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'blueprint/**'
+      - '.github/workflows/blueprint.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended graphviz libgraphviz-dev pkg-config build-essential python3-dev python3-venv
+          python3 -m venv .venv
+          .venv/bin/python -m pip install -r blueprint/requirements.txt
+      - name: Check finite mathematical identities
+        run: python3 blueprint/checks/audit_identities.py
+      - name: Compile PDF and HTML
+        run: |
+          . .venv/bin/activate
+          leanblueprint pdf
+          leanblueprint web
+          test -s blueprint/print/print.pdf
+          test -s blueprint/web/index.html
+          test -n "$(find blueprint/web -name '*dep_graph*.html' -size +0c -print -quit)"
+          if grep -E 'LaTeX Warning: (There were undefined references|Citation .* undefined|Reference .* undefined)|Package .* Warning: Citation .* undefined' blueprint/print/print.log; then exit 1; fi
+      - name: Upload rendered blueprint
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mathematical-blueprint
+          path: |
+            blueprint/print/print.pdf
+            blueprint/web/
+          if-no-files-found: error
