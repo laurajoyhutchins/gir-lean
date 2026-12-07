@@ -71,7 +71,7 @@ theorem rowSelection_expansion (s : Scheme I H) (eta : H) (axis row : Nat)
       (rowIncidences s row).map (fun i => unsatisfiedBranches s eta axis i x) := by
     calc
       _ = (((rowIncidences s row).zip bs).map Prod.fst).map
-          (fun i => unsatisfiedBranches s eta axis i x) := by rw [List.map_map]
+          (fun i => unsatisfiedBranches s eta axis i x) := by rw [List.map_map] <;> rfl
       _ = _ := congrArg (List.map (fun i => unsatisfiedBranches s eta axis i x)) he
   rw [hbranches,he']
 
@@ -133,7 +133,9 @@ theorem markedReference_selectedRows (s : Scheme I H) (n cap : Nat) (f : Formula
       List.mem_range.mpr (by rw [h.dimensions.2]; exact (h.endpoints i hi).1))
   rw [selectionSum_perm hp (obs w) (fun a b hp => selectedRowsProduct_perm s eta axis x a b hp w)]
   unfold selectionSum
-  rw [taggedMasks_words,List.map_map] <;> rfl
+  rw [taggedMasks_words]
+  simp only [List.map_map,Function.comp_def]
+  rfl
 
 #print axioms rowSelectionPoly_perm
 #print axioms selectedRowsProduct_perm
