@@ -4,7 +4,7 @@ import re
 import sys
 
 root = Path(__file__).resolve().parents[1]
-files = [root / "GIR.lean", *sorted((root / "GIR").rglob("*.lean")), *sorted((root / "GIRTests").rglob("*.lean"))]
+files = [root / "GIR.lean", root / "GIRTests.lean", *sorted((root / "GIR").rglob("*.lean")), *sorted((root / "GIRTests").rglob("*.lean"))]
 modules = {".".join(p.relative_to(root).with_suffix("").parts): p for p in files}
 allowed = {
     "Foundations": {"Foundations"},
@@ -15,6 +15,7 @@ allowed = {
     "Geography": {"Geography", "Scheme", "RobustRetrieval", "Algebra", "CSP", "Foundations"},
     "Counting": {"Counting", "Scheme", "Geography", "RobustRetrieval", "Algebra", "CSP", "Foundations"},
     "SAT": {"SAT", "CSP", "Foundations", "Algebra"},
+    "Complexity": {"Complexity", "SAT", "Counting", "Geography", "Scheme", "RobustRetrieval", "Algebra", "CSP", "Foundations", "Results"},
     "Results": {"Results", "Scheme", "SAT", "Counting", "Geography", "RobustRetrieval", "Algebra", "CSP", "Foundations"},
 }
 def group(m):
@@ -26,7 +27,10 @@ for module, path in modules.items():
     imports = re.findall(r"^import\s+([\w.]+)", path.read_text(), re.M)
     deps[module] = []
     for dep in imports:
-        if dep.startswith(("GIR.", "GIRTests.")) or dep == "GIR":
+        if dep.startswith("OAI.") and not (module.startswith("GIR.SAT.Sparsification") or module.startswith("GIR.Complexity.")):
+            raise SystemExit(f"Unapproved vendored dependency: {module} -> {dep}")
+    for dep in imports:
+        if dep.startswith(("GIR.", "GIRTests.")) or dep in {"GIR", "GIRTests"}:
             if dep not in modules:
                 raise SystemExit(f"Missing local import: {module} -> {dep}")
             deps[module].append(dep)

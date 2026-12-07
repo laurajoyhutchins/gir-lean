@@ -2,9 +2,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 lean --version
+python3 scripts/check_vendor.py
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-export LEAN_PATH="$out"
+external_path="$(lake env printenv LEAN_PATH)"
+export LEAN_PATH="$out:$external_path"
 order=$(python3 scripts/check_dependencies.py --order)
 for m in $order; do
   echo "Checking $m"

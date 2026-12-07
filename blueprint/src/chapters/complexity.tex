@@ -435,9 +435,40 @@ polynomial-size instance for the schedule, assuming variable
 identifiers are normalized to indices in the declared variable set. The cost of
 output and the unused-variable factors must be included.
 
+\begin{proposition}[Exact disjoint counting sparsification]
+\label{prop:exact-sparsification}
+\uses{prop:reduction,thm:counting-correctness}
+\lean{GIR.Sparsification.scheduledSparseRun_exact,GIR.Sparsification.canonical_terminal_contract,GIR.Sparsification.scheduledSparseRun_actual_visit_bound}
+For a raw width-at-most-three CNF on \(n\) declared variables,
+\(M\geq2\), and valid scheduled counting parameters, the actual
+deterministic disjoint traversal returns the exact model count.
+At every canonical terminal the occurrence reduction has at most
+\(4M^2n\) variables, admits the bounded-degree graph contract,
+and preserves the count with multiplier \(2^{u}\) for unused
+variables. For positive rational \(\sigma\), choose the upstream
+computable threshold \(M=M(3,\sigma)\). The completed nonidle
+controller visits are at most
+\[
+ (D(3,M)n+1)^2\,2^{\sigma n},
+\]
+where \(D\) is the upstream depth constant.
+\end{proposition}
+\begin{proof}
+The pinned disjoint branch partition preserves frontier mass and
+the width invariant. Canonical serialization preserves the typed
+CNF and eliminates duplicate slots. The terminal density bound
+therefore bounds the native occurrence-copy reduction, whose
+exact multiplicity and graph admission are already proved.
+The native scheduled exact-count theorem discharges the leaf
+contract. The upstream rational-rate finished-run bound and
+uniqueness of the completed nonidle trace give the stated visit
+bound for the automatically fueled computation. This is a
+controller-step bound, not a bit-time bound.
+\end{proof}
+
 \begin{proposition}[Uniform executable bit cost]
 \label{prop:bit-cost}
-\uses{prop:retrieval,prop:advice,prop:contraction,thm:fixed-rate,lem:uniform-schedule,prop:reduction}
+\uses{prop:retrieval,prop:advice,prop:contraction,thm:fixed-rate,lem:uniform-schedule,prop:reduction,prop:exact-sparsification}
 \notready
 Qualify the concrete preparation, enumerators, polynomial
 representation and bit-charged operations against one named
