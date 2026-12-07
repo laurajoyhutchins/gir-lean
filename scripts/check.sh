@@ -5,9 +5,10 @@ lean --version
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 export LEAN_PATH="$out"
-cd GIR
-for m in QueryStreamFixedBlocks GirRobustRetrieval GirRobustRetrievalTable GirRobustRetrievalPacket GirBinomial GirAdviceBound GirEmbedding GirLinear GirGeographicCount GirContraction GirPlacementBalance GirIncidenceBalance GirPlacementAdmission GirPreparedSupport GirOccupiedLookup GirIndexedBlocks GirPreparedRetrieval GirSmallInstance GirAdviceContract GirOccupiedCodec GirUnifiedScheme GirSchemeCorrespondence GirCoefficientAlgebra GirClusterExpansion GirLocalAssignments GirConcreteLocality GirReduction GirGeographicTests GIR; do
+order=$(python3 scripts/check_dependencies.py --order)
+for m in $order; do
   echo "Checking $m"
+  mkdir -p "$(dirname "$out/$m.olean")"
   lean -o "$out/$m.olean" "$m.lean" > "$out/log" 2>&1 || { cat "$out/log"; exit 1; }
   cat "$out/log"
   if grep -E 'sorryAx|declaration uses .sorry.|PANIC|invalid index' "$out/log"; then exit 1; fi

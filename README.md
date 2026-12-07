@@ -29,7 +29,11 @@ The default library and its differential fixtures require only Lean. The separat
 
 ## Repository
 
-- `GIR/`: executable definitions and formal mathematical results.
+- `GIR/Foundations/`, `GIR/Algebra/`, `GIR/CSP/`: finite objects and mathematical laws.
+- `GIR/RobustRetrieval/`, `GIR/Geography/`: concrete retrieval constructions.
+- `GIR/Scheme/`, `GIR/Counting/`: executable interface and generic counting argument.
+- `GIR/SAT/`, `GIR/Results/`: reduction and composition.
+- `GIRTests/`: executable differential fixtures.
 - `docs/`: mathematical overview and open obligations.
 - `experiments/`: independent finite computational checks, not universal proofs.
 - `research/contract/`: candidate operational specification for the final algorithm.

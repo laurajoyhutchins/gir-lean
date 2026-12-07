@@ -1,0 +1,75 @@
+"""Validate mathematical import boundaries and emit a complete topological replay order."""
+from pathlib import Path
+import re
+import sys
+
+root = Path(__file__).resolve().parents[1]
+files = [root / "GIR.lean", *sorted((root / "GIR").rglob("*.lean")), *sorted((root / "GIRTests").rglob("*.lean"))]
+modules = {".".join(p.relative_to(root).with_suffix("").parts): p for p in files}
+allowed = {
+    "Foundations": {"Foundations"},
+    "Algebra": {"Algebra", "Foundations"},
+    "CSP": {"CSP", "Foundations"},
+    "RobustRetrieval": {"RobustRetrieval", "Foundations", "Algebra"},
+    "Scheme": {"Scheme", "Algebra", "CSP", "Foundations"},
+    "Geography": {"Geography", "Scheme", "RobustRetrieval", "Algebra", "CSP", "Foundations"},
+    "Counting": {"Counting", "Scheme", "Geography", "RobustRetrieval", "Algebra", "CSP", "Foundations"},
+    "SAT": {"SAT", "CSP", "Foundations", "Algebra"},
+    "Results": {"Results", "Scheme", "SAT", "Counting", "Geography", "RobustRetrieval", "Algebra", "CSP", "Foundations"},
+}
+def group(m):
+    parts = m.split(".")
+    return parts[1] if parts[0] == "GIR" and len(parts) > 1 else None
+
+deps = {}
+for module, path in modules.items():
+    imports = re.findall(r"^import\s+([\w.]+)", path.read_text(), re.M)
+    deps[module] = []
+    for dep in imports:
+        if dep.startswith(("GIR.", "GIRTests.")) or dep == "GIR":
+            if dep not in modules:
+                raise SystemExit(f"Missing local import: {module} -> {dep}")
+            deps[module].append(dep)
+
+visiting, visited, order = set(), set(), []
+def visit(m):
+    if m in visiting:
+        raise SystemExit(f"Import cycle at {m}")
+    if m in visited:
+        return
+    visiting.add(m)
+    for d in deps[m]:
+        visit(d)
+    visiting.remove(m)
+    visited.add(m)
+    order.append(m)
+
+for m in sorted(modules):
+    visit(m)
+
+def closure(m):
+    seen = set()
+    stack = list(deps[m])
+    while stack:
+        d = stack.pop()
+        if d not in seen:
+            seen.add(d)
+            stack.extend(deps[d])
+    return seen
+
+for m in modules:
+    g = group(m)
+    if g is not None:
+        if g not in allowed:
+            raise SystemExit(f"Unclassified module: {m}")
+        for d in closure(m):
+            if group(d) not in allowed[g]:
+                raise SystemExit(f"Forbidden dependency: {m} -> {d}")
+for m in ("GIR.Counting.Algorithm", "GIR.Counting.GenericExpansion", "GIR.Counting.GenericLocality", "GIRTests.AbstractScheme"):
+    for d in closure(m):
+        if group(d) not in {"Counting", "Scheme", "Algebra", "CSP", "Foundations"}:
+            raise SystemExit(f"Construction-dependent generic engine: {m} -> {d}")
+if "--order" in sys.argv:
+    print("\n".join(m.replace(".", "/") for m in order))
+else:
+    print(f"Validated dependency boundaries for {len(modules)} modules")
