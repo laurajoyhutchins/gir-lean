@@ -27,8 +27,13 @@ private theorem observe_split_fold (w : Exponent → Int) (ts : List LinearTerm)
     change observe w (termFold ts x axis false _) + observe w (termFold ts x axis true _) =
       observe w (fullFold ts x _)
     apply ih
-    by_cases hd : t.degree[axis]! = 0 <;> cases hx : x t.varId <;>
-      simp [hd,hx,observe_insert] <;> omega
+    by_cases hd : t.degree[axis]! = 0
+    · have hb : (t.degree[axis]! != 0) = false := by simp [hd]
+      cases hx : x t.varId <;>
+        simp [hb,hx,observe_insert] <;> omega
+    · have hb : (t.degree[axis]! != 0) = true := by simpa using hd
+      cases hx : x t.varId <;>
+        simp [hb,hx,observe_insert] <;> omega
 
 theorem markedDecoder_full (s : Scheme I H) (eta : H) (axis : Nat) (i : I) (x : Nat → Bool) :
     PolyEq (markedDecoder s eta axis i x)
@@ -38,7 +43,7 @@ theorem markedDecoder_full (s : Scheme I H) (eta : H) (axis : Nat) (i : I) (x : 
   rw [observe_add]
   exact observe_split_fold w (s.terms i) x axis
     (scalar s.width (s.adviceConstant eta i)) (scalar s.width 0)
-    (scalar s.width (s.adviceConstant eta i)) (by rw [observe_scalar,Int.zero_mul,Int.add_zero])
+    (scalar s.width (s.adviceConstant eta i)) (by simp [observe_scalar])
 
 theorem markedDecoder_axis_independent (s : Scheme I H) (eta : H)
     (a b : Nat) (i : I) (x : Nat → Bool) :
@@ -123,7 +128,13 @@ theorem markedReference_degreeWindow (s : Scheme I H) (n cap : Nat) (f : Formula
       (s.incidences.map (incidenceDegreeBudget s)).sum := by
     unfold cost rowIncidences
     rw [← sum_flatMap_nat]
-    exact (hperm.map (incidenceDegreeBudget s)).sum_eq
+    have sum_perm (xs ys : List Nat) (hp : xs.Perm ys) : xs.sum = ys.sum := by
+      induction hp with
+      | nil => rfl
+      | cons a _ ih => simp [ih]
+      | swap a b l => simp only [List.sum_cons]; omega
+      | trans _ _ h1 h2 => exact h1.trans h2
+    exact sum_perm _ _ (hperm.map (incidenceDegreeBudget s))
   apply degreeWindow_mono hp
   · rw [he]
     exact h.degreeBudget
