@@ -286,10 +286,9 @@ The formal incidence list retains positions, including repeated literal
 values. The expansion uses one Boolean decision per occurrence, not
 one per distinct incidence identifier. The executable remote factors
 retain their marker in the selected coordinate, so no additional
-external power of that marker is inserted. The reference currently
-has an axis argument; its coefficientwise independence of the split
-axis and the owner-filter reconstruction are composed in the
-universal counting milestone.
+external power of that marker is inserted. The reference has an axis argument, but its coefficientwise
+independence of the split axis is established by the common-reference
+lemma and consumed by the universal counting theorem below.
 
 \begin{lemma}[Formal ownership under the admitted degree bound]
 \label{lem:formal-owner-partition}
@@ -303,8 +302,8 @@ coefficient-equivalent representations of the same reference polynomial
 at each axis, with a degree bound on one equivalent representative.
 \end{lemma}
 These formal components use the admitted bound \(u\kappa\);
-they do not assert the weaker hypothesis of the written averaging lemma
-or prove the axis-specific reference equivalences.
+they do not assert the weaker hypothesis of the written averaging lemma.
+The axis-specific reference equivalences are proved separately.
 
 \begin{lemma}[Formal exact selection truncation]
 \label{lem:formal-selection-truncation}
@@ -330,30 +329,76 @@ the value is negative, and otherwise return its natural
 number conversion.
 \end{lemma}
 This rules out structural admission failures under its hypotheses,
-but not a negative result. Eliminating that refusal requires
-counting correctness.
+but not a negative result. The exact-count theorem below eliminates
+that remaining refusal on the admitted domain.
 
 \begin{proposition}[Executable coefficientwise contraction]
 \label{prop:contraction}
-\uses{thm:abstract-reconstruction,prop:advice,prop:retrieval,cor:geographic-cutoff,lem:formal-cartesian,lem:formal-global-contraction,lem:formal-marked-expansion,lem:formal-owner-partition,lem:formal-selection-truncation}
-\notready
-Prove that the actual polynomial representation, local sums,
-selection enumerator, cluster products and ownership filter
-compute the abstract owned contractions, with the same signed
-coefficients. In particular, establish that duplicate exponent
-vectors are combined additively rather than dropping individual
-summands on the basis of equal exponents.
+\lean{GIR.Counting.markedReference_axis_independent,GIR.Counting.markedReference_recover,GIR.Counting.countScheme_common_reference}
+\uses{thm:abstract-reconstruction,lem:formal-cartesian,lem:formal-global-contraction,lem:formal-marked-expansion,lem:formal-owner-partition,lem:formal-selection-truncation}
+\leanok
+For a valid executable scheme, the actual signed counter equals
+the sum over global Boolean words of the evaluation at one of the
+common marked reference with genuine advice.
 \end{proposition}
+\begin{proof}
+The actual contraction expands as a signed sum over assignments.
+Eliminate full and split advice using the unique accepted pair;
+extend the bounded masks using structural zero of the overweight
+owned observation. The coefficientwise expansion identifies each
+axis-specific reference. The linear decoder splits partition its
+terms, hence all axes are coefficient-equivalent to a single
+reference. The admitted degree budget and positive width give
+exhaustive first-coordinate ownership. Summing the owned observations
+recovers evaluation at one. All equalities are on the actual list
+operations with signed additive coefficient semantics.
+\end{proof}
+
+\begin{theorem}[Universal exact counting]
+\label{thm:universal-counting}
+\lean{GIR.Counting.countScheme_exact,GIR.Counting.countScheme_nonnegative,GIR.Counting.countScheme_toNat_exact}
+\uses{prop:contraction,lem:marked-evaluation}
+\leanok
+For any executable scheme satisfying \texttt{SchemeValid} for a
+finite CNF \(F\) on \(n\) variables at cutoff \(\kappa\), the
+integer returned by \texttt{countScheme} equals the finite model
+count of \(F\). It is nonnegative, and its natural-number conversion
+is exact.
+\end{theorem}
+\begin{proof}
+Apply Proposition~\ref{prop:contraction}. On genuine advice,
+exact decoding makes each unsatisfied-literal factor equal to
+its Boolean indicator. Signed incidence coverage identifies each
+row with the original clause; the marked product at one is
+therefore the CNF satisfaction indicator, including empty clauses.
+The word-assignment correspondence preserves every in-range
+variable and the declared dimension. Summing the indicators counts
+exactly the satisfying words. Nonnegativity and exact conversion
+follow from equality with a natural number.
+\end{proof}
 
 \begin{theorem}[Exact geographic counting]
 \label{thm:counting-correctness}
-\uses{def:model-count,prop:contraction,thm:abstract-reconstruction,lem:formal-admission}
-\notready
-For every admissible instance, the scheduled executable geographic
-counter returns its model count without refusal or fallback.
-The abstract theorem does not establish implementation
-correspondence or absence of refusal for this particular counter.
-The nonnegative result follows only after establishing equality
-with the model count; a signed accumulator must not be clamped
-or replaced by an oracle.
+\lean{GIR.Counting.scheduledRun_exact}
+\uses{def:model-count,thm:universal-counting,lem:formal-admission,thm:formal-scheduled-scheme}
+\leanok
+For natural parameters \(a,b,g\) satisfying \(0<a\), \(2a<b\),
+and \(2\leq g\), and every CNF \(F\) whose incidence graph passes
+\texttt{validGraph}, the actual \texttt{scheduledRun} returns
+\(\operatorname{some}(\modelsat(F))\).
 \end{theorem}
+\begin{proof}
+The scheduled prepared view satisfies the complete generic scheme
+contract by \texttt{scheduled\_scheme\_valid}. Apply the universal
+counting theorem to that view and its scheduled cutoff.
+The prepared counter is definitionally the generic counter;
+the finite CNF count equals the word-count specification used by
+the scheduled theorem. Structural admission identifies the same
+prepared object in both the direct and padded branches. Its signed
+result is nonnegative, so the final guard succeeds and natural
+conversion preserves the exact value.
+\end{proof}
+The reference word enumeration is used in the specification and
+proof only. Neither branch invokes a reference-count fallback.
+This theorem concerns functional correctness, not the cost of
+either preparation branch.
