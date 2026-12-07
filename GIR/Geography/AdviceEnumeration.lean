@@ -33,7 +33,7 @@ theorem hintDomains_width (p : Prepared) :
   unfold hintDomains
   generalize p.blocks = bs
   induction bs with
-  | nil => rfl
+  | nil => simp
   | cons b bs ih =>
     simp [List.flatMap_cons, List.length_map, ih, Nat.succ_mul, Nat.add_comm]
 
