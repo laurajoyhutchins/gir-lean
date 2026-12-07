@@ -40,8 +40,7 @@ private theorem remote_filter_eq (s : Scheme I H) (axis color : Nat)
   | nil => rfl
   | cons z zs ih =>
     rcases z with ⟨i,b⟩
-    cases b <;> simp [List.filter_cons, ih]
-    split <;> simp_all
+    cases b <;> simp [List.filter_cons, Bool.and_comm]
 
 /-- The exact remote filter used by schemeClusterSum partitions just the
 true-selected slots, not all incidences once for every color. -/
