@@ -1,4 +1,5 @@
 import Recovery.Bridge
+import Recovery.Density
 import Recovery.VisitTransfer
 
 open OAI.Algorithms.SubexponentialSAT

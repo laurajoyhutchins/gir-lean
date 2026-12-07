@@ -93,6 +93,7 @@ def materialize(upstream, out):
     shutil.copy2(HERE / "Recovery.lean", out / "Recovery.lean")
     shutil.copy2(GIR / "LICENSE", out / "LICENSE")
     write(out, "GIR/CSP/Instance.lean", (GIR / "GIR/CSP/Instance.lean").read_bytes())
+    write(out, "GIR/SAT/Reduction.lean", (GIR / "GIR/SAT/Reduction.lean").read_bytes())
     write(out, "lean-toolchain", (GIR / "lean-toolchain").read_bytes())
     lakefile = (
         'import Lake\nopen Lake DSL\npackage recovery\n'
