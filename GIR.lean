@@ -44,5 +44,6 @@ import GIR.Complexity.PolynomialOperations
 import GIR.Complexity.OuterMagnitude
 import GIR.Complexity.UniformParameters
 import GIR.Complexity.ScheduledBudgets
+import GIR.Complexity.PlacementScans
 
 /-! Public import root. No final ETH theorem is asserted. -/
