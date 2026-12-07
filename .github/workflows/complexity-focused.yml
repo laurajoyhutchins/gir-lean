@@ -45,8 +45,9 @@ jobs:
             proof/complexity-enumeration) targets=(GIR.Complexity.EnumerationAccounting) ;;
             proof/complexity-incidence-partition) targets=(GIR.Complexity.IncidencePartition) ;;
             proof/complexity-degree) targets=(GIR.Complexity.DegreeAccounting) ;;
+            proof/complexity-signed-arithmetic) targets=(GIR.Complexity.SignedArithmetic) ;;
             *) targets=(GIR.Foundations.FiniteSearch GIR.Algebra.RepresentedSum GIR.Algebra.PolynomialSupport GIR.Complexity.ProductAccounting GIR.Complexity.RetrievalMagnitude)
-               for m in GIR/Complexity/{EnumerationAccounting,IncidencePartition,DegreeAccounting}.lean; do
+               for m in GIR/Complexity/{EnumerationAccounting,IncidencePartition,DegreeAccounting,SignedArithmetic}.lean; do
                  if [[ -f "$m" ]]; then m="${m%.lean}"; targets+=("${m//\//.}"); fi
                done ;;
           esac

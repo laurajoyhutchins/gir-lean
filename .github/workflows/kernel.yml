@@ -11,12 +11,12 @@ concurrency:
   cancel-in-progress: true
 jobs:
   kernel:
-    # Only these three scoped children use the independent focused gate.
+    # Only explicitly scoped children use the independent focused gate.
     # PR #8 and every ordinary pull request retain full qualification.
     if: >-
       github.event_name != 'pull_request' ||
       github.base_ref != 'milestone/bit-complexity' ||
-      !contains(fromJSON('["proof/complexity-enumeration","proof/complexity-incidence-partition","proof/complexity-degree"]'), github.head_ref)
+      !contains(fromJSON('["proof/complexity-enumeration","proof/complexity-incidence-partition","proof/complexity-degree","proof/complexity-signed-arithmetic"]'), github.head_ref)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
