@@ -1,3 +1,5 @@
+import GIR.Counting.AdviceEnumeration
+import GIR.Geography.AdviceEnumeration
 import GIR.Scheme.Contract
 import GIR.Counting.ConcreteLocality
 import GIR.Counting.Scheduled
