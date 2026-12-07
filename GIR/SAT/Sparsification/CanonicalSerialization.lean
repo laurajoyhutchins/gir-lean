@@ -51,7 +51,7 @@ theorem toGIR_validInput (F : RawCNF n) (hw : ∀ C ∈ F, C.length ≤ 3) :
   apply List.all_eq_true.mpr
   intro C hC
   obtain ⟨D, hD, rfl⟩ := List.mem_map.mp hC
-  apply Bool.and_eq_true.mpr
+  rw [Bool.and_eq_true]
   constructor
   · simpa only [List.length_map, decide_eq_true_eq] using hw D hD
   · apply List.all_eq_true.mpr
