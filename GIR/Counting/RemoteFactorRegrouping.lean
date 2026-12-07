@@ -191,4 +191,124 @@ theorem width_linearPart (s : Scheme I H) (n cap : Nat) (f : Formula)
 #print axioms width_product
 #print axioms width_linearPart
 
+def selectedLocal (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool) (z : I × Bool) : Poly :=
+  if z.2 then scalar s.width (if s.positive z.1 then -1 else 1) else
+    let l := schemeLinearPart s eta axis false z.1 x
+    if s.positive z.1 then add (scalar s.width 1) (neg l) else l
+
+def selectedRemote (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool) (z : I × Bool) : Option Poly :=
+  if z.2 then some (schemeLinearPart s eta axis true z.1 x) else none
+
+def selectedBranch (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool) (z : I × Bool) : Poly :=
+  if z.2 then (unsatisfiedBranches s eta axis z.1 x).2 else (unsatisfiedBranches s eta axis z.1 x).1
+
+private theorem chosenFactors_zip (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool) (ins : List (I × Bool)) :
+    chosenFactors (ins.map fun z => unsatisfiedBranches s eta axis z.1 x) (ins.map Prod.snd) =
+      ins.map (selectedBranch s eta axis x) := by
+  induction ins with
+  | nil => rfl
+  | cons z zs ih =>
+    unfold chosenFactors at ih
+    simp only [List.map_cons,chosenFactors,List.zipWith_cons_cons,selectedBranch]
+    rw [ih]
+
+private theorem selectedLocal_width (s : Scheme I H) (n cap : Nat) (f : Formula)
+    (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (x : Nat → Bool) (z : I × Bool)
+    (hz : z.1 ∈ s.incidences) : WidthOK s.width (selectedLocal s eta axis x z) := by
+  unfold selectedLocal
+  split
+  · exact width_scalar _ _
+  · dsimp only
+    split
+    · exact width_add _ _ _ (width_scalar _ _) (width_neg _ _ (width_linearPart s n cap f h eta axis false z.1 hz x))
+    · exact width_linearPart s n cap f h eta axis false z.1 hz x
+
+private theorem selectedRemote_empty (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool) (ins : List (I × Bool))
+    (h : ins.any Prod.snd = false) : ins.filterMap (selectedRemote s eta axis x) = [] := by
+  induction ins with
+  | nil => rfl
+  | cons z zs ih =>
+    simp only [List.any_cons,Bool.or_eq_false_iff] at h
+    simp [selectedRemote,h.1,ih h.2]
+
+private theorem any_map_snd (ins : List (I × Bool)) : (ins.map Prod.snd).any id = ins.any Prod.snd := by
+  induction ins with
+  | nil => rfl
+  | cons z zs ih => simp [ih]
+
+private theorem selectedBranch_split (s : Scheme I H) (n cap : Nat) (f : Formula)
+    (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (x : Nat → Bool) (z : I × Bool)
+    (hz : z.1 ∈ s.incidences) : PolyEq (selectedBranch s eta axis x z)
+      (combinedFactor (selectedLocal s eta axis x z,selectedRemote s eta axis x z)) := by
+  have hw := width_linearPart s n cap f h eta axis true z.1 hz x
+  cases hb : z.2 <;> cases hp : s.positive z.1
+  · simp [selectedBranch,selectedLocal,selectedRemote,combinedFactor,unsatisfiedBranches,hb,hp,PolyEq]
+  · simp [selectedBranch,selectedLocal,selectedRemote,combinedFactor,unsatisfiedBranches,hb,hp,PolyEq]
+  · simpa [selectedBranch,selectedLocal,selectedRemote,combinedFactor,unsatisfiedBranches,hb,hp] using
+      polyEq_symm (scalar_mul_one s.width _ hw)
+  · simpa [selectedBranch,selectedLocal,selectedRemote,combinedFactor,unsatisfiedBranches,hb,hp] using
+      polyEq_symm (scalar_mul_neg s.width _ hw)
+
+private theorem product_map_congr (u : Nat) (xs : List α) (f g : α → Poly)
+    (h : ∀ i ∈ xs, PolyEq (f i) (g i)) : PolyEq (product u (xs.map f)) (product u (xs.map g)) := by
+  have aux (acc : Poly) : PolyEq ((xs.map f).foldl mul acc) ((xs.map g).foldl mul acc) := by
+    induction xs generalizing acc with
+    | nil => exact polyEq_refl _
+    | cons i xs ih =>
+      simp only [List.map_cons,List.foldl_cons]
+      apply polyEq_trans (ih (fun j hj => h j (by simp [hj])) _)
+      exact fold_mul_congr _ _ _ (polyEq_mul (polyEq_refl acc) (h i (by simp)))
+  exact aux _
+
+private theorem neg_mul_left (a b : Poly) : PolyEq (mul (neg a) b) (neg (mul a b)) := by
+  intro w
+  rw [observe_mul,observe_neg,observe_neg,observe_mul]
+
+/-- Exact correspondence of the selected clause to the actual executable
+clause part times its selected remote factors. Each occurrence is retained,
+including duplicate incidences; the constant term is restored only when
+no remote factor was selected. -/
+theorem selectedClause_split (s : Scheme I H) (n cap : Nat) (f : Formula)
+    (h : SchemeValid s n cap f) (eta : H) (axis row : Nat) (selected : List (I × Bool)) (x : Nat → Bool)
+    (hs : ∀ z ∈ selected, z.1 ∈ s.incidences) :
+    let ins := selected.filter (fun e => (s.edge e.1).1 == row)
+    PolyEq (selectedClause s.width (ins.map fun z => unsatisfiedBranches s eta axis z.1 x) (ins.map Prod.snd))
+      (mul (schemeClausePart s eta axis row selected x)
+        (product s.width (ins.filterMap (selectedRemote s eta axis x)))) := by
+  let ins := selected.filter (fun e => (s.edge e.1).1 == row)
+  let l := selectedLocal s eta axis x
+  let r := selectedRemote s eta axis x
+  let a := product s.width (ins.map l)
+  let b := product s.width (ins.filterMap r)
+  have hm : ∀ z ∈ ins, z.1 ∈ s.incidences := fun z hz => hs z (List.mem_filter.mp hz).1
+  have hreg : PolyEq (product s.width (ins.map (selectedBranch s eta axis x))) (mul a b) := by
+    apply polyEq_trans (product_map_congr _ _ _ _ (fun z hz => selectedBranch_split s n cap f h eta axis x z (hm z hz)))
+    have h' := regroupProduct s.width (ins.map fun z => (l z,r z))
+    simpa only [List.map_map,List.filterMap_map,Function.comp_def,a,b,Prod.fst,Prod.snd] using h'
+  change PolyEq (selectedClause s.width _ _) (mul (schemeClausePart s eta axis row selected x) b)
+  unfold selectedClause
+  dsimp only
+  rw [chosenFactors_zip,any_map_snd]
+  change PolyEq (if ins.any Prod.snd then neg (product s.width (ins.map (selectedBranch s eta axis x))) else add (scalar s.width 1) (neg (product s.width (ins.map (selectedBranch s eta axis x))))) (mul (if ins.any Prod.snd then neg a else add (scalar s.width 1) (neg a)) b)
+  cases hb : ins.any Prod.snd
+  · simp only [Bool.false_eq_true,ite_false]
+    have hr : ins.filterMap r = [] := selectedRemote_empty s eta axis x ins hb
+    have hb' : b = scalar s.width 1 := by simp [b,hr,product]
+    have ha : WidthOK s.width a := by
+      apply width_product
+      intro p hp
+      obtain ⟨z,hz,rfl⟩ := List.mem_map.mp hp
+      exact selectedLocal_width s n cap f h eta axis x z (hm z hz)
+    have hunit : PolyEq (mul a b) a := by
+      rw [hb']
+      exact polyEq_trans (polyEq_mul_comm _ _) (scalar_mul_one _ _ ha)
+    have hprod := polyEq_trans hreg hunit
+    apply polyEq_trans (show PolyEq _ (add (scalar s.width 1) (neg a)) from fun w => by rw [observe_add,observe_add,observe_neg,observe_neg,hprod w])
+    rw [hb']
+    exact polyEq_symm (polyEq_trans (polyEq_mul_comm _ _) (scalar_mul_one _ _ (width_add _ _ _ (width_scalar _ _) (width_neg _ _ ha))))
+  · simp only [ite_true]
+    exact polyEq_trans (fun w => by rw [observe_neg,observe_neg,hreg w]) (polyEq_symm (neg_mul_left a b))
+
+#print axioms selectedClause_split
+
 end GIR.Counting.MarkedExpansion
