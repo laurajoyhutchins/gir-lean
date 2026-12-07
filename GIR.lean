@@ -1,4 +1,5 @@
 import GIR.Geography.AdviceMultiplicity
+import GIR.Geography.SplitAdvice
 import GIR.Counting.AdviceEnumeration
 import GIR.Geography.AdviceEnumeration
 import GIR.Scheme.Contract

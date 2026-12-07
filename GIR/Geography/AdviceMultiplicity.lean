@@ -35,7 +35,7 @@ theorem hintDomains_nodup (p : Prepared) :
   unfold hintDomains at hd
   obtain ⟨b,_,hb⟩ := List.mem_flatMap.mp hd
   obtain ⟨key,_,rfl⟩ := List.mem_map.mp hb
-  exact List.Pairwise.map Int.ofNat (fun a b hab he => hab (by omega)) List.nodup_range
+  exact List.Pairwise.map Int.ofNat (fun a b hab he => hab (by simpa using congrArg Int.toNat he)) List.nodup_range
 
 theorem prepared_advice_nodup (p : Prepared) :
     (adviceVectors (preparedView p).domains).Nodup :=
