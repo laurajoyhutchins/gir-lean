@@ -138,12 +138,13 @@ theorem scheduled_finite_locality (a b g n : Nat) (f : Formula) (hg : 0 < g)
 /-- All already established dimensions, endpoint bounds, marker fidelity,
 two-locality, exact Boolean retrieval and degree budget are exposed to
 the generic interface. Incidence multiplicity and advice fibres are separate. -/
+set_option maxHeartbeats 2000000 in
 theorem scheduled_view_properties (a b g n : Nat) (f : Formula)
     (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
     let p := scheduledPrepared a b g n f
     let s := preparedView p
-    let cap := scheduledCap a b g n f
+    let cap := scheduledCap a b g n
     (0 < s.width) ∧ (0 < s.colors) ∧
     (s.variables.length = n ∧ s.predicates.length = f.length) ∧
     (∀ v ∈ s.variables ++ s.predicates,
@@ -188,7 +189,9 @@ theorem scheduled_view_properties (a b g n : Nat) (f : Formula)
     rcases Bool.or_eq_true_iff.mp hc'' with hl | hr
     · exact Or.inl (beq_iff_eq.mp hl)
     · exact Or.inr (beq_iff_eq.mp hr)
-  · exact of_decide_eq_true hsupport.2
+  · change (p.incidences.map (fun i => (i.terms.map (fun t => t.degree.sum)).foldl max 0)).sum ≤
+      (2*p.placement.k)*scheduledCap a b g n
+    exact of_decide_eq_true hsupport.2
   · intro x i hi axis _
     exact hs.exactBoolean x axis i hi
 

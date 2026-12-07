@@ -3,26 +3,26 @@ import GIR.Geography.AdviceContract
 /-! Fixed-width serialization of the actual occupied advice vectors. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval GIR.Embedding
-open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace
+open GIR.Foundations
 
 /-- Encode the actual values, not the unused database slots. -/
 def encodeHint (k : Nat) (vs : List Int) : Mask :=
-  QueryStreamFixedBlocks.flat (fun i : Fin vs.length =>
+  FixedBlocks.flat (fun i : Fin vs.length =>
     encodeNat (packetWidth k) vs[i.val].toNat)
 
 def decodeHint (k len : Nat) (bits : Mask) : Option (List Int) :=
-  (QueryStreamFixedBlocks.decode (packetWidth k) len bits).map
+  (FixedBlocks.decode (packetWidth k) len bits).map
     (fun code => List.ofFn fun i => (readNat (code i).val : Int))
 
 theorem encodeHint_length (k : Nat) (vs : List Int) :
     (encodeHint k vs).length = vs.length * packetWidth k :=
-  QueryStreamFixedBlocks.flat_length _
+  FixedBlocks.flat_length _
 
 theorem decodeHint_roundtrip (k : Nat) (vs : List Int)
     (hb : ∀ v ∈ vs, 0 ≤ v ∧ v.toNat < 2^(packetWidth k)) :
     decodeHint k vs.length (encodeHint k vs) = some vs := by
   unfold decodeHint encodeHint
-  rw [QueryStreamFixedBlocks.decode_flat]
+  rw [FixedBlocks.decode_flat]
   simp only [Option.map_some,Option.some.injEq]
   apply List.ext_getElem
   · simp
@@ -35,7 +35,7 @@ theorem decodeHint_roundtrip (k : Nat) (vs : List Int)
 theorem decodeHint_reject_length (k len : Nat) (bits : Mask) :
     decodeHint k len bits = none ↔ bits.length ≠ len * packetWidth k := by
   unfold decodeHint
-  rw [Option.map_eq_none_iff,QueryStreamFixedBlocks.decode_none_iff]
+  rw [Option.map_eq_none_iff,FixedBlocks.decode_none_iff]
 
 theorem encodeHint_injective (k : Nat) (a b : List Int)
     (ha : ∀ v ∈ a, 0 ≤ v ∧ v.toNat < 2^(packetWidth k))
