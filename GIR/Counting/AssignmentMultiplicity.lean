@@ -25,8 +25,10 @@ theorem mem_maskTuples (ns : List Nat) (bs : List Mask) :
         obtain ⟨v,hv,ht⟩ := List.mem_flatMap.mp h
         obtain ⟨vs,hvs,he⟩ := List.mem_map.mp ht
         obtain ⟨rfl,rfl⟩ := List.cons.inj he
-        exact congrArg₂ List.cons ((mem_words _ _).mp hv) ((ih _).mp hvs)
+        simp only [List.map_cons]
+        rw [(mem_words _ _).mp hv, (ih _).mp hvs]
       · intro h
+        simp only [List.map_cons] at h
         have he := List.cons.inj h
         apply List.mem_flatMap.mpr
         refine ⟨b,(mem_words _ _).mpr he.1,?_⟩
@@ -46,7 +48,7 @@ private theorem prependChoices_nodup (dom : List Mask) (ts : List (List Mask))
       exact (List.nodup_iff_pairwise_ne.mp ht).imp
         (fun h he => h (List.cons.inj he).2)
     · intro a ha c hc he
-      obtain ⟨as,_,rfl⟩ := List.mem_map.mp ha
+      obtain ⟨tailA,_,rfl⟩ := List.mem_map.mp ha
       obtain ⟨v,hv,hm⟩ := List.mem_flatMap.mp hc
       obtain ⟨cs,_,rfl⟩ := List.mem_map.mp hm
       exact hb.1 ((List.cons.inj he).1 ▸ hv)
@@ -161,9 +163,9 @@ theorem globalToTuple_tupleToGlobal (s : Scheme I H) (axis : Nat) (bs : List Mas
     have hh := range_map_get! (fun k => schemeSplitAssignment s axis
         (readBits (List.range s.variables.length) (tupleToGlobal s axis bs)) k)
         s.colors c hc
-    change (globalToTuple s axis (tupleToGlobal s axis bs))[c]!
-      = bs[c]! at hh ⊢
     rw [he,hr] at hh
+    change (globalToTuple s axis (tupleToGlobal s axis bs))[c]! = bs[c]! at hh
+    rw [getElem!_pos _ _ h₁, getElem!_pos _ _ h₂] at hh
     exact hh
 
 /-- Both enumerations are duplicate-free and the maps are mutually inverse.
