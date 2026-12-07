@@ -1,3 +1,4 @@
+import GIR.Geography.Certification
 import GIR.Geography.SplitAdviceSoundness
 import GIR.Geography.AdviceLocality
 import GIR.Geography.SplitAdvice
