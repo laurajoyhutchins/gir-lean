@@ -13,6 +13,7 @@ import GIR.Foundations.FiniteSearch
 import GIR.Algebra.RepresentedSum
 import GIR.SAT.Sparsification.Totality
 import GIR.Complexity.ProductAccounting
+import GIR.Complexity.PolynomialOperations
 import GIR.Algebra.PolynomialMass
 import GIR.Algebra.PolynomialSupport
 import GIR.Complexity.DegreeAccounting
