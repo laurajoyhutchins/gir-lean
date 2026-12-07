@@ -1,4 +1,5 @@
 import GIR.Counting.ConcreteLocality
-import GIR.SAT.Reduction
+import GIR.Counting.Scheduled
+import GIR.Results.BoundedOccurrence
 
 /-! Public import root. No final ETH theorem is asserted. -/

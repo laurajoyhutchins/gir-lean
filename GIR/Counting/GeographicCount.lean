@@ -1,72 +1,8 @@
-import GIR.Counting.Linear
+import GIR.Geography.MarkedRetrieval
 
-/-! Section 4 geographic counting. Each axis retains only low-degree
-    incidence selections, contracts independent clusters, and owns a
-    monomial iff it is its first low-degree axis. All arithmetic is exact. -/
+/-! Section 4 geographic counting on the prepared representation. All arithmetic is exact. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval GIR.Embedding
-
-abbrev Literal := Nat × Bool
-abbrev Formula := List (List Literal)
-abbrev Exponent := List Nat
-abbrev Poly := List (Exponent × Int)
-
-def insertTerm (e : Exponent) (c : Int) : Poly → Poly
-  | [] => if c == 0 then [] else [(e,c)]
-  | (f,v)::rest =>
-    if e == f then if c+v == 0 then rest else (e,c+v)::rest
-    else (f,v)::insertTerm e c rest
-
-def add (p q : Poly) : Poly := q.foldl (fun acc (e,c) => insertTerm e c acc) p
-def neg (p : Poly) : Poly := p.map fun (e,c) => (e,-c)
-def scalar (u : Nat) (z : Int) : Poly := insertTerm (List.replicate u 0) z []
-def mul (p q : Poly) : Poly := p.foldl (fun acc (e,c) =>
-  q.foldl (fun acc (f,v) => insertTerm (List.zipWith (·+·) e f) (c*v) acc) acc) []
-def product (u : Nat) (ps : List Poly) : Poly := ps.foldl mul (scalar u 1)
-
-def mismatches (x y : Address) : Exponent := List.zipWith (fun a b => if a == b then 0 else 1) x y
-
-structure LinearTerm where
-  varId : Nat
-  coefficient : Int
-  degree : Exponent
-  deriving Repr
-
-structure Incidence where
-  edge : Edge
-  copy : Nat
-  mask : Mask
-  positive : Bool
-  terms : List LinearTerm
-  deriving Repr
-
-structure Prepared where
-  placement : Placement
-  keys : List Mask
-  blocks : List (List Slot)
-  incidences : List Incidence
-  d : Nat
-  deriving Repr
-
-def prepare (p : Placement) (d : Nat) (f : Formula) : Prepared :=
-  let bs := copies p
-  let ins := bs.zipIdx.flatMap fun (b,i) => b.map fun s =>
-    let pred := p.predicates[s.edge.1]!
-    let lit := (f[s.edge.1]!).find? (fun l => l.1 == s.edge.2)
-    let terms := b.filterMap fun t =>
-      let c := GIR.Linear.coefficient s.mask t.mask d
-      if c == 0 then none else some ⟨t.edge.2,c,mismatches pred p.variables[t.edge.2]!⟩
-    ⟨s.edge,i,s.mask,(lit.map Prod.snd).getD false,terms⟩
-  ⟨p,hintKeys (2*p.k) d,bs,ins,d⟩
-
-abbrev Hints := List (List Int)
-
-def hintVector (keys : List Mask) (b : List Slot) (x : Nat → Bool) (side : Slot → Bool) :
-    List Int := keys.map fun u =>
-  ((b.filter fun s => side s && disjoint u s.mask && x s.edge.2).length : Int)
-
-def hintDomains (p : Prepared) : List (List Int) :=
-  p.blocks.flatMap fun b => p.keys.map fun _ => (List.range (b.length+1)).map Int.ofNat
 
 /-- Enumerate a Cartesian product incrementally, without materializing it. -/
 def foldChoices (f : List α → β → β) : List (List α) → List α → β → β
@@ -83,16 +19,6 @@ def foldMasks (f : Mask → β → β) : Nat → Nat → Mask → β → β
   | n+1,cap,acc,z =>
     let z' := foldMasks f n cap (false::acc) z
     if cap == 0 then z' else foldMasks f n (cap-1) (true::acc) z'
-
-def linearPart (p : Prepared) (eta : Hints) (axis : Nat) (remote : Bool)
-    (i : Incidence) (x : Nat → Bool) : Poly :=
-  let u := 2*p.placement.k
-  let c := if remote then 0 else GIR.Linear.constant i.mask p.d
-    (fun s => lookup p.keys eta[i.copy]! s)
-  i.terms.foldl (fun acc t =>
-    if (t.degree[axis]! != 0) == remote && x t.varId then
-      insertTerm t.degree t.coefficient acc else acc) (scalar u c)
-
 /-- A clause's polynomial is 1 minus its unsatisfied-literal product.
     Selecting remote incidences differentiates that product once at each
     selected slot. Empty selection includes the constant term 1. -/
@@ -106,19 +32,6 @@ def clausePart (p : Prepared) (eta : Hints) (axis row : Nat)
       if i.positive then add (scalar u 1) (neg l) else l
   let v := neg (product u factors)
   if ins.any Prod.snd then v else add (scalar u 1) v
-
-def localChecks (p : Prepared) (eta gamma : Hints) (axis color : Nat)
-    (x : Nat → Bool) : Bool :=
-  p.blocks.zipIdx |>.all fun (b,i) =>
-    match b.head? with
-    | none => true
-    | some s =>
-      let l := s.labels.1[axis]!
-      let r := s.labels.2[axis]!
-      (color != l || hintVector p.keys b x (fun t => !t.mask[axis]!) == gamma[i]!) &&
-      (color != r || List.zipWith (·+·) gamma[i]!
-        (hintVector p.keys b x (fun t => t.mask[axis]!)) == eta[i]!)
-
 /-- Each local factor uses only variables in its own cluster. In particular
     remote linear terms use the original requested variable's cluster. -/
 def clusterSum (p : Prepared) (eta gamma : Hints) (axis color : Nat)
@@ -137,12 +50,6 @@ def clusterSum (p : Prepared) (eta gamma : Hints) (axis color : Nat)
       let rs := remotes.map fun (i,_) => linearPart p eta axis true i assignment
       add acc (product u (locals ++ rs))
     else acc) []
-
-/-- First low-degree coordinate owns the monomial. This counts its complete
-    signed coefficient once, not one copy per qualifying axis. -/
-def owner (cap : Nat) (e : Exponent) : Option Nat :=
-  (e.zipIdx.find? (fun (d,_) => d ≤ cap)).map Prod.snd
-
 def contract (p : Prepared) (eta gamma : Hints) (axis cap : Nat)
     (selection : Mask) : Int :=
   let selected := p.incidences.zip selection
@@ -162,18 +69,6 @@ def countPrepared (p : Prepared) (cap : Nat) : Int :=
         let gamma := unpackHints gammaFlat
         foldMasks (fun mask sum => sum + contract p eta gamma axis cap mask)
           p.incidences.length cap [] sum) domains [] sum) sum) domains [] 0
-
-/-- Verify the actual placement and that every nonzero linear coefficient
-    has the 2-local support and distance bound needed for ownership. -/
-def supportOK (p : Prepared) (cap : Nat) : Bool :=
-  p.incidences.all (fun i => i.terms.all (fun t =>
-    t.degree.length == 2*p.placement.k &&
-    (List.range (2*p.placement.k)).all (fun a =>
-      p.placement.variables[t.varId]![a]! == p.placement.predicates[i.edge.1]![a]! ||
-      p.placement.variables[t.varId]![a]! == p.placement.variables[i.edge.2]![a]!))) &&
-  (p.incidences.map (fun i => (i.terms.map (fun t => t.degree.sum)).foldl max 0)).sum ≤
-    (2*p.placement.k)*cap
-
 /-- Finite-parameter executable gate. `cap` must cover the marker-degree
     average; this is checked using the actual coefficients, not guessed. -/
 def countRun (g k d cap n : Nat) (f : Formula) : Option Nat := do
@@ -214,4 +109,5 @@ def oracle (n : Nat) (f : Formula) : Nat :=
 #eval countRun 2 1 0 0 2 []
 #eval countRun 2 1 0 0 1 [[]]
 #eval countRun 2 1 0 2 2 [[(0,true),(1,true)],[(0,false),(1,false)]]
+
 end GIR.Counting

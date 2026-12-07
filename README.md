@@ -19,7 +19,7 @@ The check replays all core modules and the executable differential tests. GitHub
 
 ## Layout
 
-- `GIR/`: semantic module hierarchy (Foundations, RobustRetrieval, Geography, Counting, SAT). Original blobs remain pinned in history.
+- `GIR/`: mathematical module hierarchy (Foundations, Algebra, CSP, RobustRetrieval, Geography, Counting, SAT, Results). Original blobs remain pinned in history.
 - `GIRTests/`: executable differential fixtures.
 - `docs/source/`: historical upstream qualification notes; links and paths may refer to the source repository.
 - `evidence/source-import.json`: source commit, PR lineage and original Git blob IDs.

@@ -1,5 +1,5 @@
 import GIR.Geography.PlacementAdmission
-import GIR.Counting.GeographicCount
+import GIR.Geography.Prepared
 
 /-! Occupied-copy locality and marker support of the actual prepared terms. -/
 namespace GIR.Counting

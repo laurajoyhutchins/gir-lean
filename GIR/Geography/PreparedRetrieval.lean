@@ -1,5 +1,6 @@
 import GIR.Geography.PreparedSupport
-import GIR.Counting.Contraction
+import GIR.Algebra.Evaluation
+import GIR.Geography.MarkedRetrieval
 import GIR.Foundations.OccupiedLookup
 import GIR.Foundations.IndexedBlocks
 

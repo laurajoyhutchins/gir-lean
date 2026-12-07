@@ -19,7 +19,9 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Verify source import
-        run: python3 scripts/check_import.py
+        run: |
+          python3 scripts/check_import.py
+          python3 scripts/check_dependencies.py
       - name: Restore pinned Lean toolchain
         run: |
           set -euo pipefail

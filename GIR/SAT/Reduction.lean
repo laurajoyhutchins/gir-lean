@@ -1,4 +1,4 @@
-import GIR.Counting.GeographicCount
+import GIR.CSP.Instance
 
 /-! Lemma 10: replace each occurrence by its own variable and impose a
     directed implication cycle for the copies of each original variable.
@@ -35,14 +35,6 @@ def reduce (n : Nat) (f : Formula) : Reduced :=
 def validInput (n : Nat) (f : Formula) : Bool :=
   f.all fun row => row.length ≤ 3 && row.all (fun l => l.1 < n)
 
-/-- The geometric count receives the reduced formula, not the original
-    formula. Multiply by the exact free-variable multiplicity. -/
-def count3Run (g k d cap n : Nat) (f : Formula) : Option Nat := do
-  if !validInput n f then none else
-  let r := reduce n f
-  let c ← GIR.Counting.countRun g k d cap r.n r.formula
-  pure (2^r.unused*c)
-
 /-- Local equality enforced by a closed chain of implications. -/
 def chain (x : Nat → Bool) : Nat → List Nat → Bool
   | a,[] => !x a || x a
@@ -64,8 +56,5 @@ theorem path_true (x : Nat → Bool) (a : Nat) (ids : List Nat)
     · exact h.1
     · exact ih b h.2 h.1 c hc
 
-#eval reduce 4 [[(0,true),(1,true)],[(0,false)]]
-#eval count3Run 2 1 0 2 4 [[(0,true),(1,true)],[(0,false)]]
-#eval count3Run 2 1 0 0 4 []
 #print axioms path_true
 end GIR.Reduction

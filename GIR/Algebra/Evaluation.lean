@@ -1,4 +1,4 @@
-import GIR.Counting.GeographicCount
+import GIR.Algebra.Polynomial
 
 /-! The physical polynomial products refine ordinary scalar contraction
     at t=(1,...,1). The full coefficient-level refinement remains separate. -/

@@ -159,22 +159,6 @@ theorem scheduled_geographic_distance (a b g n : Nat) (f : Formula)
   rw [← hm]
   exact h
 
-/-- Successful structural admission selects exactly this prepared object
-    and cap. The sign of the result still depends on counting correctness. -/
-theorem scheduled_run_eq (a b g n : Nat) (f : Formula)
-    (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
-    (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
-    scheduledRun a b g n f =
-      let z := countPrepared (scheduledPrepared a b g n f) (scheduledCap a b g n)
-      if z < 0 then none else some z.toNat := by
-  have hk := scheduled_k_pos b (by omega)
-  by_cases h : n < paddingThreshold g (universalK (4*b))
-  · simp [scheduledRun,scheduledPrepared,scheduledCap,directRun,ha,hab,hg,hk,hv,h,
-      direct_support]
-  · have had := universal_prepared_admission a b g n f ha hab hg hv (Nat.le_of_not_gt h)
-    dsimp only at had
-    simp [scheduledRun,scheduledPrepared,scheduledCap,admittedRun,ha,hab,hg,hv,h,
-      had.1,had.2.1,had.2.2.1,had.2.2.2]
 
 #print axioms copies_cover_slot
 #print axioms prepared_edge_coverage
@@ -183,6 +167,5 @@ theorem scheduled_run_eq (a b g n : Nat) (f : Formula)
 #print axioms prepared_marker_distance
 #print axioms direct_marker_distance
 #print axioms scheduled_geographic_distance
-#print axioms scheduled_run_eq
 
 end GIR.Counting
