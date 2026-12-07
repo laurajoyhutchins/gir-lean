@@ -5,10 +5,15 @@ import GIR.Geography.SplitAdvice
 import GIR.Counting.AdviceEnumeration
 import GIR.Geography.AdviceEnumeration
 import GIR.Scheme.Contract
+import GIR.Counting.AdviceElimination
+import GIR.Counting.GlobalMarkedExpansion
 import GIR.Counting.ConcreteLocality
 import GIR.Counting.Scheduled
+import GIR.Results.BoundedOccurrence
+import GIR.Algebra.OwnershipPartition
+import GIR.Counting.DegreeAccounting
+import GIR.Counting.SelectionTruncation
 import GIR.SAT.OccurrenceBounds
 import GIR.SAT.OccurrenceMultiplicity
-import GIR.Results.BoundedOccurrence
 
 /-! Public import root. No final ETH theorem is asserted. -/
