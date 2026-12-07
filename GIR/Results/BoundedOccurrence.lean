@@ -1,4 +1,6 @@
 import GIR.SAT.OccurrenceBounds
+import GIR.SAT.OccurrenceMultiplicity
+import GIR.Geography.Embedding
 import GIR.Counting.GeographicCount
 
 /-! Composition of the occurrence reduction with the geographic counting engine. -/
