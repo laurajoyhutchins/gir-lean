@@ -62,6 +62,7 @@ theorem schemeClausePart_keys_nodup (s : Scheme I H) (eta : H) (axis row : Nat)
     (selected : List (I × Bool)) (x : Nat → Bool) :
     (keys (schemeClausePart s eta axis row selected x)).Nodup := by
   unfold schemeClausePart
+  dsimp only
   split
   · simpa [keys,neg,List.map_map,Function.comp_def] using
       product_keys_nodup s.width
@@ -76,6 +77,7 @@ theorem clusterFactors_length_le (s : Scheme I H) (eta : H) (axis color : Nat)
     (clusterFactors s eta axis color (s.incidences.zip selection) x).length ≤
       s.predicates.length+s.incidences.length := by
   unfold clusterFactors
+  dsimp only
   simp only [List.length_append,List.length_map]
   have hr := List.length_filter_le
     (fun i => (s.predicates[i]!)[axis]! == color) (List.range s.predicates.length)
@@ -84,7 +86,7 @@ theorem clusterFactors_length_le (s : Scheme I H) (eta : H) (axis color : Nat)
     (fun (i,b) => b && (s.variables[(s.edge i).2]!)[axis]! == color)
     (s.incidences.zip selection)
   have hl : (s.incidences.zip selection).length ≤ s.incidences.length := by simp
-  omega
+  exact Nat.add_le_add hr (hm.trans hl)
 
 private theorem clauseDegreeBound_le_selected (s : Scheme I H) (row : Nat)
     (selected : List (I × Bool)) :

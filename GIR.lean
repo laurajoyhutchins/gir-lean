@@ -51,6 +51,7 @@ import GIR.Complexity.PlacementScans
 import GIR.Complexity.EnumerationPrefixes
 import GIR.Complexity.ProductReceipts
 import GIR.Complexity.ConcreteMagnitude
+import GIR.Complexity.PrepareReceipt
 import GIR.Complexity.ClusterReceipts
 import GIR.Complexity.ClusterFactorBudgets
 
