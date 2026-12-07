@@ -122,7 +122,8 @@ theorem prepareReceipt_value (p : Placement) (d : Nat) (f : Formula) :
   unfold prepare hintKeys
   congr 1
   -- Reassociate the map and flatMap and project each block receipt.
-  simp [List.flatMap_map,Function.comp_def,blockPrepareReceipt_value,preparedSlot,occupiedTerms]
+  simp only [List.flatMap_map,Function.comp_def,blockPrepareReceipt_value]
+  rfl
 
 theorem prepareReceipt_cost_components (p : Placement) (d : Nat) (f : Formula) :
     (prepareReceipt p d f).2 =
