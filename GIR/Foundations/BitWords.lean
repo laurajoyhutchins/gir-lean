@@ -5,6 +5,11 @@ namespace GIR.RobustRetrieval
 
 abbrev Mask := List Bool
 
+/-- Number of selected coordinates in a finite binary word. -/
+def weight : Mask → Nat
+  | [] => 0
+  | b :: bs => (if b then 1 else 0) + weight bs
+
 /-- Enumerate all binary words of a given width exactly once. -/
 def words : Nat → List Mask
   | 0 => [[]]

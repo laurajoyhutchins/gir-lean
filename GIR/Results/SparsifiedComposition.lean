@@ -14,7 +14,7 @@ variable {n : Nat}
 /-- Serialize a typed terminal and use the already implemented reduced
 scheduled counter. No SAT.count call appears in the executable path. -/
 def scheduledSetLeaf (a b g : Nat) (F : SAT.CNF (Fin n)) : Option Nat :=
-  scheduledLeaf a b g (canonicalRaw F)
+  GIR.Reduction.scheduledOccurrenceRun a b g n (toGIR (canonicalRaw F))
 
 /-- The same scheduled leaf is used at every node. The controller retains
 the original ambient variable universe and restores unused multiplicity
