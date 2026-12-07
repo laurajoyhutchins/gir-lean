@@ -26,7 +26,7 @@ theorem int_sum_swap (xs : List α) (ys : List β) (f : α → β → Int) :
     simp only [List.map_cons,List.sum_cons,ih]
     rw [int_sum_map_add]
 
-theorem int_sum_single [DecidableEq α] (xs : List α) (x : α) (v : Int)
+theorem sum_indicator_eq_of_nodup [DecidableEq α] (xs : List α) (x : α) (v : Int)
     (hn : xs.Nodup) (hx : x ∈ xs) :
     (xs.map fun y => if y = x then v else 0).sum = v := by
   induction xs with
@@ -47,7 +47,7 @@ theorem int_sum_single [DecidableEq α] (xs : List α) (x : α) (v : Int)
 /-- Exactly one flat pair passes the checks, even if unpack is not
 globally injective. The genuine eta has the uniqueness supplied by the
 contract, and gamma is unique among the enumerated passing vectors. -/
-theorem genuineAdvicePair (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem exists_acceptedAdvicePair_iff_eq (s : Scheme I H) (n cap : Nat) (f : Formula)
     (h : SchemeValid s n cap f) (axis : Nat) (ha : axis < s.width)
     (x : Nat → Bool) :
     ∃ eta₀ ∈ adviceVectors s.domains, ∃ gamma₀ ∈ adviceVectors s.domains,
@@ -67,14 +67,14 @@ theorem genuineAdvicePair (s : Scheme I H) (n cap : Nat) (f : Formula)
   · rintro ⟨rfl,rfl⟩
     exact hcheck
 
-theorem advice_sums_at_word (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem ownedSum_sum_advice_eq_genuineWord (s : Scheme I H) (n cap : Nat) (f : Formula)
     (h : SchemeValid s n cap f) (axis : Nat) (ha : axis < s.width)
     (selection : Mask) (x : Nat → Bool) :
     ((adviceVectors s.domains).map fun eta =>
       ((adviceVectors s.domains).map fun gamma =>
         ownedSum cap axis (globalChecked s (s.unpack eta) (s.unpack gamma) axis selection x)).sum).sum =
       ownedSum cap axis (globalUnchecked s (s.advice x) axis selection x) := by
-  obtain ⟨e,he,g,hg,heq,hiff⟩ := genuineAdvicePair s n cap f h axis ha x
+  obtain ⟨e,he,g,hg,heq,hiff⟩ := exists_acceptedAdvicePair_iff_eq s n cap f h axis ha x
   let v := ownedSum cap axis (globalUnchecked s (s.advice x) axis selection x)
   have he' : ((adviceVectors s.domains).map fun eta =>
       ((adviceVectors s.domains).map fun gamma =>
@@ -88,7 +88,7 @@ theorem advice_sums_at_word (s : Scheme I H) (n cap : Nat) (f : Formula)
           if eta = e ∧ gamma = g then v else 0) := by
       apply List.map_congr_left
       intro gamma hgamma
-      rw [globalChecked_gate]
+      rw [globalChecked_eq_ite_checksAll]
       change ownedSum cap axis (if checksAll s (s.unpack eta) (s.unpack gamma) axis x
         then globalUnchecked s (s.unpack eta) axis selection x else []) =
         if eta = e ∧ gamma = g then v else 0
@@ -104,14 +104,14 @@ theorem advice_sums_at_word (s : Scheme I H) (n cap : Nat) (f : Formula)
     rw [hg']
     by_cases hh : eta = e
     · simp only [hh,true_and,ite_true]
-      exact int_sum_single _ _ _ h.adviceNodup hg
+      exact sum_indicator_eq_of_nodup _ _ _ h.adviceNodup hg
     · simp [hh,int_sum_map_zero]
   rw [he']
-  exact int_sum_single _ _ _ h.adviceNodup he
+  exact sum_indicator_eq_of_nodup _ _ _ h.adviceNodup he
 
 /-- Reindex the actual fixed-axis, fixed-selection contraction sum
 over both flat advice domains. The owner filter is preserved. -/
-theorem schemeContract_advice_sum (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem schemeContract_sum_advice_eq_genuineAssignmentSum (s : Scheme I H) (n cap : Nat) (f : Formula)
     (h : SchemeValid s n cap f) (axis : Nat) (ha : axis < s.width)
     (selection : Mask) :
     ((adviceVectors s.domains).map fun eta =>
@@ -132,7 +132,7 @@ theorem schemeContract_advice_sum (s : Scheme I H) (n cap : Nat) (f : Formula)
     congr 1
     apply List.map_congr_left
     intro gamma _
-    exact schemeContract_global s n cap f h (s.unpack eta) (s.unpack gamma) axis ha selection
+    exact schemeContract_eq_globalAssignmentSum s n cap f h (s.unpack eta) (s.unpack gamma) axis ha selection
   change (ds.map fun eta => (ds.map fun gamma =>
       schemeContract s (s.unpack eta) (s.unpack gamma) axis cap selection).sum).sum = _
   rw [he]
@@ -145,12 +145,19 @@ theorem schemeContract_advice_sum (s : Scheme I H) (n cap : Nat) (f : Formula)
   apply congrArg List.sum
   apply List.map_congr_left
   intro w _
-  exact advice_sums_at_word s n cap f h axis ha selection (wordAssignment s w)
+  exact ownedSum_sum_advice_eq_genuineWord s n cap f h axis ha selection (wordAssignment s w)
 
-#print axioms genuineAdvicePair
+#print axioms exists_acceptedAdvicePair_iff_eq
 #print axioms int_sum_swap
-#print axioms int_sum_single
-#print axioms advice_sums_at_word
-#print axioms schemeContract_advice_sum
+#print axioms sum_indicator_eq_of_nodup
+#print axioms ownedSum_sum_advice_eq_genuineWord
+#print axioms schemeContract_sum_advice_eq_genuineAssignmentSum
+
+/-- Compatibility names for concurrently developed milestone branches. -/
+abbrev genuineAdvicePair := @exists_acceptedAdvicePair_iff_eq
+abbrev schemeContract_advice_sum := @schemeContract_sum_advice_eq_genuineAssignmentSum
+abbrev advice_sums_at_word := @ownedSum_sum_advice_eq_genuineWord
+abbrev int_sum_single := @sum_indicator_eq_of_nodup
+
 
 end GIR.Counting
