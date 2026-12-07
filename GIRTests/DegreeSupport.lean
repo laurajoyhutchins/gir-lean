@@ -1,4 +1,4 @@
-import GIR.Counting.FactorDegree
+import GIR.Counting.DegreeAccounting
 
 namespace GIRTests
 open GIR.Counting
@@ -16,12 +16,12 @@ example : product 2 [] = [([0,0],1)] := by decide
 example : product 2 [[([1,0],-3)],[]] = [] := by decide
 
 -- Exercise the universal bound on signed factors, not just its computation.
-example : DegreeWindow 2 0 4 2 (product 2 [[([1,0],-3)],[([1,2],2)]]) := by
+example : DegreeBounds 2 0 4 2 (product 2 [[([1,0],-3)],[([1,2],2)]]) := by
   have h : ∀ t ∈ ([([([1,0],-3)],1,1),([([1,2],2)],3,1)] : List (Poly × Nat × Nat)),
-      DegreeWindow 2 0 t.2.1 t.2.2 t.1 := by
+      DegreeBounds 2 0 t.2.1 t.2.2 t.1 := by
     intro t ht
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
-    rcases ht with rfl | rfl <;> simp [DegreeWindow,Supported]
-  exact degreeWindow_product 2 0 _ h
+    rcases ht with rfl | rfl <;> simp [DegreeBounds,StoredExponentsSatisfy]
+  exact degreeBounds_product 2 0 _ h
 
 end GIRTests

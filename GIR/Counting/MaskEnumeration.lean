@@ -5,44 +5,44 @@ proof specification, not runtime storage. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval
 
-def lowMasks : Nat → Nat → List Mask
+def boundedWeightMasks : Nat → Nat → List Mask
   | 0,_ => [[]]
-  | n+1,cap => (lowMasks n cap).map (false :: ·) ++
-      if cap == 0 then [] else (lowMasks n (cap-1)).map (true :: ·)
+  | n+1,cap => (boundedWeightMasks n cap).map (false :: ·) ++
+      if cap == 0 then [] else (boundedWeightMasks n (cap-1)).map (true :: ·)
 
-theorem foldMasks_spec (f : Mask → β → β) (n cap : Nat) (acc : Mask) (z : β) :
+theorem foldMasks_eq_boundedWeightMasks_foldl (f : Mask → β → β) (n cap : Nat) (acc : Mask) (z : β) :
     foldMasks f n cap acc z =
-      (lowMasks n cap).foldl (fun a w => f (acc.reverse ++ w) a) z := by
+      (boundedWeightMasks n cap).foldl (fun a w => f (acc.reverse ++ w) a) z := by
   induction n generalizing cap acc z with
-  | zero => simp [foldMasks,lowMasks]
+  | zero => simp [foldMasks,boundedWeightMasks]
   | succ n ih =>
     by_cases hc : cap = 0
     · subst cap
-      simp [foldMasks,lowMasks,ih,List.foldl_map,List.reverse_cons,List.append_assoc]
-    · simp [foldMasks,lowMasks,hc,ih,List.foldl_map,List.reverse_cons,List.append_assoc]
+      simp [foldMasks,boundedWeightMasks,ih,List.foldl_map,List.reverse_cons,List.append_assoc]
+    · simp [foldMasks,boundedWeightMasks,hc,ih,List.foldl_map,List.reverse_cons,List.append_assoc]
 
-theorem lowMasks_mem (n cap : Nat) (w : Mask) :
-    w ∈ lowMasks n cap ↔ w.length = n ∧ weight w ≤ cap := by
+theorem boundedWeightMasks_mem_iff (n cap : Nat) (w : Mask) :
+    w ∈ boundedWeightMasks n cap ↔ w.length = n ∧ weight w ≤ cap := by
   induction n generalizing cap w with
-  | zero => cases w <;> simp [lowMasks,weight]
+  | zero => cases w <;> simp [boundedWeightMasks,weight]
   | succ n ih =>
     cases w with
-    | nil => simp [lowMasks]
+    | nil => simp [boundedWeightMasks]
     | cons b w =>
       cases b <;> by_cases hc : cap = 0 <;>
-        simp [lowMasks,hc,ih,weight] <;> omega
+        simp [boundedWeightMasks,hc,ih,weight] <;> omega
 
-theorem lowMasks_nodup (n cap : Nat) : (lowMasks n cap).Nodup := by
+theorem boundedWeightMasks_nodup (n cap : Nat) : (boundedWeightMasks n cap).Nodup := by
   induction n generalizing cap with
-  | zero => simp [lowMasks]
+  | zero => simp [boundedWeightMasks]
   | succ n ih =>
-    have hm (b : Bool) (c : Nat) : ((lowMasks n c).map (b :: ·)).Nodup := by
+    have hm (b : Bool) (c : Nat) : ((boundedWeightMasks n c).map (b :: ·)).Nodup := by
       rw [List.nodup_iff_pairwise_ne,List.pairwise_map]
       exact (List.nodup_iff_pairwise_ne.mp (ih c)).imp
         (fun h he => h (List.cons.inj he).2)
     by_cases hc : cap = 0
-    · simpa [lowMasks,hc] using hm false cap
-    · simp only [lowMasks,hc,beq_iff_eq,ite_false]
+    · simpa [boundedWeightMasks,hc] using hm false cap
+    · simp only [boundedWeightMasks,hc,beq_iff_eq,ite_false]
       apply List.nodup_append.mpr
       refine ⟨hm false cap,hm true (cap-1),?_⟩
       intro a ha b hb he
@@ -67,10 +67,10 @@ private theorem countP_single_of_nodup (xs : List Mask) (w : Mask)
     · have hm' : w ∈ xs := by simpa [Ne.symm he] using hm
       simp [he,ih hn'.2 hm']
 
-theorem lowMasks_once (n cap : Nat) (w : Mask)
+theorem boundedWeightMasks_count_eq_one (n cap : Nat) (w : Mask)
     (hl : w.length = n) (hw : weight w ≤ cap) :
-    (lowMasks n cap).countP (fun v => v == w) = 1 :=
-  countP_single_of_nodup _ _ (lowMasks_nodup n cap) ((lowMasks_mem n cap w).mpr ⟨hl,hw⟩)
+    (boundedWeightMasks n cap).countP (fun v => v == w) = 1 :=
+  countP_single_of_nodup _ _ (boundedWeightMasks_nodup n cap) ((boundedWeightMasks_mem_iff n cap w).mpr ⟨hl,hw⟩)
 
 /-- The actual selection loop is an exact signed sum over the low masks. -/
 theorem foldl_int_sum (xs : List α) (f : α → Int) (z : Int) :
@@ -81,16 +81,25 @@ theorem foldl_int_sum (xs : List α) (f : α → Int) (z : Int) :
     simp only [List.foldl_cons,ih,List.map_cons,List.sum_cons]
     omega
 
-theorem foldMasks_sum (f : Mask → Int) (n cap : Nat) (z : Int) :
+theorem foldMasks_eq_boundedWeightMasks_sum (f : Mask → Int) (n cap : Nat) (z : Int) :
     foldMasks (fun w a => a + f w) n cap [] z =
-      z + ((lowMasks n cap).map f).sum := by
-  rw [foldMasks_spec]
-  simpa using foldl_int_sum (lowMasks n cap) f z
+      z + ((boundedWeightMasks n cap).map f).sum := by
+  rw [foldMasks_eq_boundedWeightMasks_foldl]
+  simpa using foldl_int_sum (boundedWeightMasks n cap) f z
 
-#print axioms foldMasks_spec
-#print axioms lowMasks_mem
-#print axioms lowMasks_nodup
-#print axioms lowMasks_once
-#print axioms foldMasks_sum
+#print axioms foldMasks_eq_boundedWeightMasks_foldl
+#print axioms boundedWeightMasks_mem_iff
+#print axioms boundedWeightMasks_nodup
+#print axioms boundedWeightMasks_count_eq_one
+#print axioms foldMasks_eq_boundedWeightMasks_sum
+
+
+/-! Compatibility names for active dependent milestones. Use canonical names in new proofs. -/
+abbrev lowMasks := @boundedWeightMasks
+abbrev foldMasks_spec := @foldMasks_eq_boundedWeightMasks_foldl
+abbrev lowMasks_mem := @boundedWeightMasks_mem_iff
+abbrev lowMasks_nodup := @boundedWeightMasks_nodup
+abbrev lowMasks_once := @boundedWeightMasks_count_eq_one
+abbrev foldMasks_sum := @foldMasks_eq_boundedWeightMasks_sum
 
 end GIR.Counting

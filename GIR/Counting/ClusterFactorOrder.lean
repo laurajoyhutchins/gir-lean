@@ -94,7 +94,7 @@ private theorem coloredFactors_valid (s : Scheme I H) (n cap : Nat) (f : Formula
 
 /-- The exact product of the actual unchecked cluster factors agrees
 coefficientwise with the ungrouped list, even if factor occurrences repeat. -/
-theorem clusterProduct_flat (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem clusterProduct_equiv_ungroupedProduct (s : Scheme I H) (n cap : Nat) (f : Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (ha : axis < s.width)
     (selected : List (I × Bool)) (x : Nat → Bool) (hs : ∀ z ∈ selected, z.1 ∈ s.incidences) :
     PolyEq (product s.width ((List.range s.colors).map fun c =>
@@ -108,7 +108,7 @@ theorem clusterProduct_flat (s : Scheme I H) (n cap : Nat) (f : Formula)
     obtain ⟨c,_,rfl⟩ := List.mem_map.mp hp
     obtain ⟨z,hz,rfl⟩ := List.mem_map.mp hq
     exact (hv z (List.mem_filter.mp hz).1).2
-  have hp := (bucket_perm Prod.fst cs fs List.nodup_range
+  have hp := (groupByKey_perm_of_coverage Prod.fst cs fs List.nodup_range
       (fun z hz => List.mem_range.mpr (hv z hz).1)).map Prod.snd
   have he : groups.flatten = (cs.flatMap fun c => fs.filter fun z => z.1 == c).map Prod.snd := by
     unfold groups
@@ -139,15 +139,20 @@ theorem zip_left_mem (xs : List α) (ys : List β) (z : α × β)
       · rw [h]; simp
       · exact List.mem_cons_of_mem _ (ih ys h)
 
-theorem globalUnchecked_flat (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem globalUnchecked_equiv_ungroupedProduct (s : Scheme I H) (n cap : Nat) (f : Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (ha : axis < s.width)
     (selection : Mask) (x : Nat → Bool) :
     PolyEq (globalUnchecked s eta axis selection x)
       (flatSelectedProduct s eta axis (s.incidences.zip selection) x) :=
-  clusterProduct_flat s n cap f h eta axis ha _ x (fun z hz => zip_left_mem _ _ z hz)
+  clusterProduct_equiv_ungroupedProduct s n cap f h eta axis ha _ x (fun z hz => zip_left_mem _ _ z hz)
 
 #print axioms uncheckedFactor_bucket
-#print axioms clusterProduct_flat
-#print axioms globalUnchecked_flat
+#print axioms clusterProduct_equiv_ungroupedProduct
+#print axioms globalUnchecked_equiv_ungroupedProduct
+
+/-- Compatibility names for concurrently developed milestone branches. -/
+abbrev clusterProduct_flat := @clusterProduct_equiv_ungroupedProduct
+abbrev globalUnchecked_flat := @globalUnchecked_equiv_ungroupedProduct
+
 
 end GIR.Counting.MarkedExpansion

@@ -25,7 +25,7 @@ private theorem observe_on_support (p : Poly) (f g : Exponent → Int)
   change c * f e = c * g e
   rw [h (e,c) ht]
 
-theorem scalar_mul_one (u : Nat) (p : Poly) (hp : WidthOK u p) :
+theorem one_mul_equiv_of_width (u : Nat) (p : Poly) (hp : WidthOK u p) :
     PolyEq (mul (scalar u 1) p) p := by
   intro w
   rw [observe_mul,observe_scalar,Int.one_mul]
@@ -33,7 +33,7 @@ theorem scalar_mul_one (u : Nat) (p : Poly) (hp : WidthOK u p) :
   intro t ht
   rw [zip_zero t.1 u (hp t ht)]
 
-theorem scalar_mul_neg (u : Nat) (p : Poly) (hp : WidthOK u p) :
+theorem negOne_mul_equiv_neg_of_width (u : Nat) (p : Poly) (hp : WidthOK u p) :
     PolyEq (mul (scalar u (-1)) p) (neg p) := by
   intro w
   rw [observe_mul,observe_scalar,observe_neg,Int.neg_mul,Int.one_mul]
@@ -63,7 +63,7 @@ private theorem mul_shuffle (a b c d : Poly) :
   apply polyEq_trans (polyEq_mul (polyEq_refl a) (polyEq_mul_assoc c b d))
   exact polyEq_symm (polyEq_mul_assoc a c (mul b d))
 
-private theorem fold_mul_congr (ps : List Poly) (a b : Poly) (h : PolyEq a b) :
+theorem fold_mul_congr (ps : List Poly) (a b : Poly) (h : PolyEq a b) :
     PolyEq (ps.foldl mul a) (ps.foldl mul b) := by
   induction ps generalizing a b with
   | nil => exact h
@@ -91,11 +91,11 @@ private theorem regroupFold (ps : List (Poly × Option Poly)) (a b : Poly) :
 
 /-- Separate one optional remote factor per occurrence without deleting
 any occurrences or relying on a noncancellation hypothesis. -/
-theorem regroupProduct (u : Nat) (ps : List (Poly × Option Poly)) :
+theorem product_optionalFactors_equiv_separated (u : Nat) (ps : List (Poly × Option Poly)) :
     PolyEq (product u (ps.map combinedFactor))
       (mul (product u (ps.map Prod.fst)) (product u (ps.filterMap Prod.snd))) := by
   unfold product
-  apply polyEq_trans (fold_mul_congr _ _ _ (polyEq_symm (scalar_mul_one u _ (width_scalar u 1))))
+  apply polyEq_trans (fold_mul_congr _ _ _ (polyEq_symm (one_mul_equiv_of_width u _ (width_scalar u 1))))
   exact regroupFold ps _ _
 
 theorem width_insert (u : Nat) (e : Exponent) (c : Int) (p : Poly)
@@ -181,9 +181,9 @@ theorem width_linearPart (s : Scheme I H) (n cap : Nat) (f : Formula)
   · exact width_insert _ _ _ _ (h.markers i hi t ht).1 ha
   · exact ha
 
-#print axioms scalar_mul_one
-#print axioms scalar_mul_neg
-#print axioms regroupProduct
+#print axioms one_mul_equiv_of_width
+#print axioms negOne_mul_equiv_neg_of_width
+#print axioms product_optionalFactors_equiv_separated
 #print axioms width_insert
 #print axioms width_add
 #print axioms width_neg
@@ -202,7 +202,7 @@ def selectedRemote (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool) (z
 def selectedBranch (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool) (z : I × Bool) : Poly :=
   if z.2 then (unsatisfiedBranches s eta axis z.1 x).2 else (unsatisfiedBranches s eta axis z.1 x).1
 
-private theorem chosenFactors_zip (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool) (ins : List (I × Bool)) :
+theorem chosenFactors_zip (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool) (ins : List (I × Bool)) :
     chosenFactors (ins.map fun z => unsatisfiedBranches s eta axis z.1 x) (ins.map Prod.snd) =
       ins.map (selectedBranch s eta axis x) := by
   induction ins with
@@ -231,7 +231,7 @@ private theorem selectedRemote_empty (s : Scheme I H) (eta : H) (axis : Nat) (x 
     simp only [List.any_cons,Bool.or_eq_false_iff] at h
     simp [selectedRemote,h.1,ih h.2]
 
-private theorem any_map_snd (ins : List (I × Bool)) : (ins.map Prod.snd).any id = ins.any Prod.snd := by
+theorem any_map_snd (ins : List (I × Bool)) : (ins.map Prod.snd).any id = ins.any Prod.snd := by
   induction ins with
   | nil => rfl
   | cons z zs ih => simp [ih]
@@ -245,11 +245,11 @@ private theorem selectedBranch_split (s : Scheme I H) (n cap : Nat) (f : Formula
   · simp [selectedBranch,selectedLocal,selectedRemote,combinedFactor,unsatisfiedBranches,hb,hp,PolyEq]
   · simp [selectedBranch,selectedLocal,selectedRemote,combinedFactor,unsatisfiedBranches,hb,hp,PolyEq]
   · simpa [selectedBranch,selectedLocal,selectedRemote,combinedFactor,unsatisfiedBranches,hb,hp] using
-      polyEq_symm (scalar_mul_one s.width _ hw)
+      polyEq_symm (one_mul_equiv_of_width s.width _ hw)
   · simpa [selectedBranch,selectedLocal,selectedRemote,combinedFactor,unsatisfiedBranches,hb,hp] using
-      polyEq_symm (scalar_mul_neg s.width _ hw)
+      polyEq_symm (negOne_mul_equiv_neg_of_width s.width _ hw)
 
-private theorem product_map_congr (u : Nat) (xs : List α) (f g : α → Poly)
+theorem product_map_congr (u : Nat) (xs : List α) (f g : α → Poly)
     (h : ∀ i ∈ xs, PolyEq (f i) (g i)) : PolyEq (product u (xs.map f)) (product u (xs.map g)) := by
   have aux (acc : Poly) : PolyEq ((xs.map f).foldl mul acc) ((xs.map g).foldl mul acc) := by
     induction xs generalizing acc with
@@ -268,7 +268,7 @@ private theorem neg_mul_left (a b : Poly) : PolyEq (mul (neg a) b) (neg (mul a b
 clause part times its selected remote factors. Each occurrence is retained,
 including duplicate incidences; the constant term is restored only when
 no remote factor was selected. -/
-theorem selectedClause_split (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem selectedClause_equiv_local_mul_remote (s : Scheme I H) (n cap : Nat) (f : Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis row : Nat) (selected : List (I × Bool)) (x : Nat → Bool)
     (hs : ∀ z ∈ selected, z.1 ∈ s.incidences) :
     let ins := selected.filter (fun e => (s.edge e.1).1 == row)
@@ -283,7 +283,7 @@ theorem selectedClause_split (s : Scheme I H) (n cap : Nat) (f : Formula)
   have hm : ∀ z ∈ ins, z.1 ∈ s.incidences := fun z hz => hs z (List.mem_filter.mp hz).1
   have hreg : PolyEq (product s.width (ins.map (selectedBranch s eta axis x))) (mul a b) := by
     apply polyEq_trans (product_map_congr _ _ _ _ (fun z hz => selectedBranch_split s n cap f h eta axis x z (hm z hz)))
-    have h' := regroupProduct s.width (ins.map fun z => (l z,r z))
+    have h' := product_optionalFactors_equiv_separated s.width (ins.map fun z => (l z,r z))
     simpa only [List.map_map,List.filterMap_map,Function.comp_def,a,b,Prod.fst,Prod.snd] using h'
   change PolyEq (selectedClause s.width _ _) (mul (schemeClausePart s eta axis row selected x) b)
   unfold selectedClause
@@ -301,14 +301,21 @@ theorem selectedClause_split (s : Scheme I H) (n cap : Nat) (f : Formula)
       exact selectedLocal_width s n cap f h eta axis x z (hm z hz)
     have hunit : PolyEq (mul a b) a := by
       rw [hb']
-      exact polyEq_trans (polyEq_mul_comm _ _) (scalar_mul_one _ _ ha)
+      exact polyEq_trans (polyEq_mul_comm _ _) (one_mul_equiv_of_width _ _ ha)
     have hprod := polyEq_trans hreg hunit
     apply polyEq_trans (show PolyEq _ (add (scalar s.width 1) (neg a)) from fun w => by rw [observe_add,observe_add,observe_neg,observe_neg,hprod w])
     rw [hb']
-    exact polyEq_symm (polyEq_trans (polyEq_mul_comm _ _) (scalar_mul_one _ _ (width_add _ _ _ (width_scalar _ _) (width_neg _ _ ha))))
+    exact polyEq_symm (polyEq_trans (polyEq_mul_comm _ _) (one_mul_equiv_of_width _ _ (width_add _ _ _ (width_scalar _ _) (width_neg _ _ ha))))
   · simp only [ite_true]
     exact polyEq_trans (fun w => by rw [observe_neg,observe_neg,hreg w]) (polyEq_symm (neg_mul_left a b))
 
-#print axioms selectedClause_split
+#print axioms selectedClause_equiv_local_mul_remote
+
+/-- Compatibility names for concurrently developed milestone branches. -/
+abbrev selectedClause_split := @selectedClause_equiv_local_mul_remote
+abbrev scalar_mul_one := @one_mul_equiv_of_width
+abbrev scalar_mul_neg := @negOne_mul_equiv_neg_of_width
+abbrev regroupProduct := @product_optionalFactors_equiv_separated
+
 
 end GIR.Counting.MarkedExpansion
