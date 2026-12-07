@@ -1,0 +1,15 @@
+/print/
+/web/
+/lean_decls
+/src/web.bbl
+/src/*.aux
+/src/*.log
+/src/*.out
+/src/*.toc
+/src/*.bbl
+/src/*.blg
+/src/*.fls
+/src/*.fdb_latexmk
+/src/*.pdf
+/src/*.paux
+/src/*.synctex.gz
