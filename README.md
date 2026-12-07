@@ -14,7 +14,7 @@ The central argument has three stages:
 2. Embed the variable-clause incidence graph geographically, obtaining a bounded-advice two-local retrieval scheme.
 3. Count by factoring marked polynomials into independent cluster contributions and assigning each coefficient to its first qualifying coordinate.
 
-The final result additionally requires count-preserving occurrence reduction and sparsification, all-input totality, and a uniform operational cost bound. See [the proof roadmap](docs/ROADMAP.md).
+The generic counting theorem (`countScheme_exact`), concrete scheduled leaf theorem (`scheduledRun_exact`), occurrence reduction, and exact disjoint sparsification are merged. The fixed-schedule total counter is kernel-qualified on #76; see [the formal correspondence ledger](blueprint/correspondence.md) for exact revisions. The remaining research target is a uniform operational bit-cost bound for the same executable. See [the proof roadmap](docs/ROADMAP.md) and [mathematical blueprint](blueprint/README.md).
 
 ## Build and verify
 
