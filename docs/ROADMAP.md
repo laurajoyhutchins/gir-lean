@@ -28,4 +28,16 @@ Prove the occurrence-copy bijection, literal and clause preservation, size overh
 
 Choose one computable parameter schedule, bound preparation, advice enumeration, local assignment enumeration, polynomial arithmetic and representation costs, and connect them to a finite-alphabet operational model. Prove correctness, totality and uniform worst-case subexponential time for the same executable artifact.
 
-The statements above describe research obligations, not completed theorems. Successful finite tests and local kernel-checked lemmas are necessary evidence but not an end-to-end result.
+## Qualification ledger
+
+| Stage | Evidence and status |
+| --- | --- |
+| Robust retrieval and geographic certification | Merged; `scheduled_scheme_valid` (#4). |
+| Universal exact counting | Merged; `countScheme_exact` (#9). |
+| Occurrence reduction | Merged; `occurrence_oracle_count_preserving`, `reduce_validGraph` (#7). |
+| Scheduled geographic leaf | Merged; `scheduledRun_exact` (#11). |
+| Disjoint counting sparsification | Exactness and terminal-size/visit bounds on the #10/#68 stack; integration pending. |
+| One fixed-schedule exact counter | `uniformCount_exact`, qualified on #76, integration pending. |
+| Uniform bit complexity | Open (#8/#12): operational correspondence, growing-parameter bounds and end-to-end machine time. |
+
+See [the formal correspondence ledger](../blueprint/correspondence.md) for exact revisions. Functional totality and DFS visit bounds are not a bit-time theorem. No ETH consequence is asserted.
