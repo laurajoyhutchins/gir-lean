@@ -18,6 +18,7 @@ import GIR.SAT.OccurrenceBounds
 import GIR.SAT.OccurrenceMultiplicity
 import GIR.Complexity.EnumerationAccounting
 import GIR.Complexity.MaskBound
+import GIR.Complexity.NestedVisits
 import GIR.Complexity.SignedArithmetic
 import GIR.Complexity.IncidencePartition
 import GIR.SAT.Sparsification
