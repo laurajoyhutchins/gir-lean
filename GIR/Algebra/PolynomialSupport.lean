@@ -1,6 +1,7 @@
 import GIR.Algebra.Polynomial
 import Mathlib.Tactic
 import Mathlib.Data.Finset.Card
+import Mathlib.Data.Fintype.Pi
 
 /-! Physical support invariants for the actual insert-and-merge algorithm.
 The invariants apply to the stored list, not just its semantic coefficients. -/
@@ -16,8 +17,9 @@ theorem keys_insert_subset (e : Exponent) (c : Int) (p : Poly) :
   induction p with
   | nil =>
     intro f hf
-    by_cases h : c = 0 <;> simp [insertTerm, keys, h] at hf ⊢
-    exact hf
+    by_cases h : c = 0
+    · simp [insertTerm, keys, h] at hf
+    · simpa [insertTerm, keys, h] using hf
   | cons t p ih =>
     rcases t with ⟨g,v⟩
     intro f hf
@@ -137,7 +139,10 @@ theorem boundedKey_zip (u D E : Nat) (e f : Exponent)
     BoundedKey u (D+E) (List.zipWith (·+·) e f) := by
   induction e generalizing f u with
   | nil =>
-    have hu : u = 0 := by simpa [BoundedKey] using he
+    have hu : u = 0 := by
+      have hl := he.1
+      simp at hl
+      omega
     subst u
     simp [BoundedKey]
   | cons x e ih =>
@@ -152,7 +157,7 @@ theorem boundedKey_zip (u D E : Nat) (e f : Exponent)
         ⟨rfl, fun i hi => heb i (List.mem_cons_of_mem _ hi)⟩
       have hf' : BoundedKey e.length E f :=
         ⟨by simp at helen hflen; omega, fun i hi => hfb i (List.mem_cons_of_mem _ hi)⟩
-      obtain ⟨hl,hb⟩ := ih e.length f he' hf'
+      obtain ⟨hl,hb⟩ := ih (u := e.length) (f := f) he' hf'
       constructor
       · simp [List.zipWith, hl] at *
         omega
@@ -181,6 +186,50 @@ theorem support_length_le (p : Poly) (universe : Finset Exponent)
   rw [List.toFinset_card_of_nodup hn] at hc
   simpa [keys] using hc
 
+/-- The explicit finite universe of width-u keys with each coordinate
+at most D. Its definition is proof infrastructure, not part of counting. -/
+noncomputable def boundedUniverse (u D : Nat) : Finset Exponent :=
+  (Finset.univ : Finset (Fin u → Fin (D+1))).image
+    (fun f => List.ofFn (fun i => (f i).val))
+
+theorem boundedKey_mem_universe (u D : Nat) (e : Exponent)
+    (h : BoundedKey u D e) : e ∈ boundedUniverse u D := by
+  classical
+  obtain ⟨hl,hb⟩ := h
+  let f : Fin u → Fin (D+1) := fun i =>
+    ⟨e[i.val]'(by omega), Nat.lt_succ_of_le (hb _ (List.getElem_mem _))⟩
+  apply Finset.mem_image.mpr
+  refine ⟨f, Finset.mem_univ _, ?_⟩
+  apply List.ext_getElem
+  · simp [hl]
+  · intro j hj he
+    simp [f]
+
+theorem boundedUniverse_card_le (u D : Nat) :
+    (boundedUniverse u D).card ≤ (D+1)^u := by
+  classical
+  calc
+    _ ≤ (Finset.univ : Finset (Fin u → Fin (D+1))).card := Finset.card_image_le
+    _ = _ := by simp [Fintype.card_fun]
+
+theorem bounded_support_length_le (u D : Nat) (p : Poly)
+    (hn : (keys p).Nodup) (hp : KeysWithin (BoundedKey u D) p) :
+    p.length ≤ (D+1)^u :=
+  (support_length_le p (boundedUniverse u D) hn
+    (fun e he => boundedKey_mem_universe u D e (hp e he))).trans
+      (boundedUniverse_card_le u D)
+
+theorem mul_bounded_support_length_le (u D E : Nat) (p q : Poly)
+    (hp : KeysWithin (BoundedKey u D) p)
+    (hq : KeysWithin (BoundedKey u E) q) :
+    (mul p q).length ≤ (D+E+1)^u :=
+  bounded_support_length_le _ _ _ (keys_mul_nodup p q)
+    (keysWithin_mul_bounded u D E p q hp hq)
+
+#print axioms boundedKey_mem_universe
+#print axioms boundedUniverse_card_le
+#print axioms bounded_support_length_le
+#print axioms mul_bounded_support_length_le
 #print axioms keys_insert_subset
 #print axioms keys_insert_nodup
 #print axioms keysWithin_insert

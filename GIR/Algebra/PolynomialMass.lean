@@ -120,6 +120,33 @@ theorem storedCoefficient_le_mass (p : Poly) (e : Exponent) (c : Int)
       simp only [coefficientMass]
       omega
 
+/-- Any signed linear readout whose integer weights have magnitude at
+most one is bounded by the same physical coefficient mass. -/
+theorem observe_natAbs_le_mass (w : Exponent → Int) (p : Poly)
+    (hw : ∀ e, (w e).natAbs ≤ 1) :
+    (observe w p).natAbs ≤ coefficientMass p := by
+  induction p with
+  | nil => simp [observe, coefficientMass]
+  | cons t p ih =>
+    rcases t with ⟨e,c⟩
+    change (c*w e + observe w p).natAbs ≤ c.natAbs + coefficientMass p
+    calc
+      _ ≤ (c*w e).natAbs + (observe w p).natAbs := Int.natAbs_add_le _ _
+      _ = c.natAbs * (w e).natAbs + (observe w p).natAbs := by rw [Int.natAbs_mul]
+      _ ≤ c.natAbs * 1 + coefficientMass p :=
+        Nat.add_le_add (Nat.mul_le_mul_left _ (hw e)) ih
+      _ = _ := by simp
+
+theorem ownedSum_natAbs_le_mass (cap axis : Nat) (p : Poly) :
+    (ownedSum cap axis p).natAbs ≤ coefficientMass p := by
+  rw [ownedSum_observe]
+  apply observe_natAbs_le_mass
+  intro e
+  split <;> decide
+
+#print axioms observe_natAbs_le_mass
+#print axioms ownedSum_natAbs_le_mass
+
 -- Cancellation and sign fixtures use the actual representation.
 example : coefficientMass (insertTerm [1] (-7) [([1],7)]) = 0 := by decide
 example : coefficientMass (mul [([1],-3),([2],2)] [([0],-4)]) = 20 := by decide
