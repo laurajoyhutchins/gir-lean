@@ -14,7 +14,7 @@ def selectedRowsProduct (s : Scheme I H) (eta : H) (axis : Nat)
   product s.width ((List.range s.predicates.length).map fun row =>
     rowSelectionPoly s eta axis x (zs.filter fun z => (s.edge z.1).1 == row))
 
-theorem rowSelectionPoly_perm (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool)
+theorem rowSelectionPoly_equiv_of_perm (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool)
     (zs ts : List (I × Bool)) (hp : zs.Perm ts) :
     PolyEq (rowSelectionPoly s eta axis x zs) (rowSelectionPoly s eta axis x ts) := by
   unfold rowSelectionPoly selectedClause
@@ -24,20 +24,20 @@ theorem rowSelectionPoly_perm (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat �
   intro w
   cases ts.any Prod.snd <;> simp only [Bool.false_eq_true,ite_false,ite_true,observe_add,observe_neg,product,hh w]
 
-theorem selectedRowsProduct_perm (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool)
+theorem selectedRowsProduct_equiv_of_perm (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool)
     (zs ts : List (I × Bool)) (hp : zs.Perm ts) :
     PolyEq (selectedRowsProduct s eta axis x zs) (selectedRowsProduct s eta axis x ts) := by
   intro w
   unfold selectedRowsProduct product
   exact observe_product_map_congr w _ _ _ (fun row _ =>
-    rowSelectionPoly_perm s eta axis x _ _ (hp.filter (fun z => (s.edge z.1).1 == row))) _
+    rowSelectionPoly_equiv_of_perm s eta axis x _ _ (hp.filter (fun z => (s.edge z.1).1 == row))) _
 
-theorem rowSelection_expansion (s : Scheme I H) (eta : H) (axis row : Nat)
+theorem schemeMarkedClause_equiv_sum_taggedSelections (s : Scheme I H) (eta : H) (axis row : Nat)
     (x : Nat → Bool) :
     PolyEq (schemeMarkedClause s eta axis row x)
       (sumPolys ((taggedMasks (rowIncidences s row)).map (rowSelectionPoly s eta axis x))) := by
   intro w
-  have hh := schemeMarkedClause_expansion s eta axis row x w
+  have hh := schemeMarkedClause_equiv_sum_selectedClauses s eta axis row x w
   rw [observe_sumPolys,List.map_map,List.length_map] at hh
   rw [hh,taggedMasks_words,observe_sumPolys]
   simp only [List.map_map,Function.comp_def]
@@ -67,7 +67,7 @@ private theorem zipWith_self_map (cs : List α) (g : α → β) (f : α → β �
 
 /-- The marked reference expands over every original incidence occurrence
 with no duplication, including empty rows and duplicate incidence values. -/
-theorem markedReference_selectedRows (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem markedReference_equiv_sum_selectedRows (s : Scheme I H) (n cap : Nat) (f : Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (x : Nat → Bool) :
     PolyEq (schemeMarkedReference s eta axis x)
       (sumPolys ((words s.incidences.length).map fun bs =>
@@ -83,7 +83,7 @@ theorem markedReference_selectedRows (s : Scheme I H) (n cap : Nat) (f : Formula
       observe w ((ds.map sumPolys).foldl mul (scalar s.width 1)) := by
     unfold schemeMarkedReference product ds
     rw [List.map_map]
-    exact observe_product_map_congr w cs _ _ (fun row _ => rowSelection_expansion s eta axis row x) _
+    exact observe_product_map_congr w cs _ _ (fun row _ => schemeMarkedClause_equiv_sum_taggedSelections s eta axis row x) _
   rw [hprod,observe_product_expansion]
   unfold ds
   rw [expandProducts_choices cs dom (fun _ => g),List.map_map,observe_sumPolys]
@@ -93,7 +93,7 @@ theorem markedReference_selectedRows (s : Scheme I H) (n cap : Nat) (f : Formula
     apply List.map_congr_left
     intro bs hb
     have hproj : cs.map (fun row => bs.flatten.filter fun z => key z.1 == row) = bs :=
-      bucketChoices_project key cs s.incidences bs List.nodup_range hb
+      filter_flatten_bucketChoices_eq key cs s.incidences bs List.nodup_range hb
     have hz : List.zipWith (fun _ => g) cs bs =
         cs.map (fun row => g (bs.flatten.filter fun z => key z.1 == row)) := by
       calc
@@ -113,16 +113,23 @@ theorem markedReference_selectedRows (s : Scheme I H) (n cap : Nat) (f : Formula
     rw [htag,List.map_map] <;> rfl
   rw [hsum]
   have hp : (cs.flatMap (rowIncidences s)).Perm s.incidences :=
-    bucket_perm key cs s.incidences List.nodup_range (fun i hi =>
+    groupByKey_perm_of_coverage key cs s.incidences List.nodup_range (fun i hi =>
       List.mem_range.mpr (by rw [h.dimensions.2]; exact (h.endpoints i hi).1))
-  rw [selectionSum_perm hp (obs w) (fun a b hp => selectedRowsProduct_perm s eta axis x a b hp w)]
+  rw [selectionSum_perm hp (obs w) (fun a b hp => selectedRowsProduct_equiv_of_perm s eta axis x a b hp w)]
   unfold selectionSum
   rw [taggedMasks_words]
   simp only [List.map_map,Function.comp_def] <;> rfl
 
-#print axioms rowSelectionPoly_perm
-#print axioms selectedRowsProduct_perm
-#print axioms rowSelection_expansion
-#print axioms markedReference_selectedRows
+#print axioms rowSelectionPoly_equiv_of_perm
+#print axioms selectedRowsProduct_equiv_of_perm
+#print axioms schemeMarkedClause_equiv_sum_taggedSelections
+#print axioms markedReference_equiv_sum_selectedRows
+
+/-- Compatibility names for concurrently developed milestone branches. -/
+abbrev markedReference_selectedRows := @markedReference_equiv_sum_selectedRows
+abbrev rowSelection_expansion := @schemeMarkedClause_equiv_sum_taggedSelections
+abbrev rowSelectionPoly_perm := @rowSelectionPoly_equiv_of_perm
+abbrev selectedRowsProduct_perm := @selectedRowsProduct_equiv_of_perm
+
 
 end GIR.Counting.MarkedExpansion
