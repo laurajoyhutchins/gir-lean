@@ -15,7 +15,7 @@ The existing chooseForSigma_reciprocal identifies M with the rational-rate thres
 
 ## Exact terminal size boundary
 
-SAT.occurrences counts clauses containing a variable, not literal slots. Use the per-polarity degree inequality already embedded in SparseBudget.leaf_occurrences_le, sum over the 2*n literals, and use duplicate-free raw clauses and duplicate-free clause sets to identify literal mass with the actual reduction allocation. Recovery/Density.lean stages this adaptation. The native Valid invariant supplies these premises once its bridge is instantiated. Unused ambient variables require the separate multiplicity factor, and empty clauses/formulas must be treated exactly.
+SAT.occurrences counts clauses containing a variable, not literal slots. Use the per-polarity degree inequality already embedded in SparseBudget.leaf_occurrences_le, sum over the 2*n literals, and use duplicate-free raw clauses and duplicate-free clause sets to identify literal mass with the actual reduction allocation. GIR/SAT/Sparsification/Density.lean contains this previously kernel-verified adaptation. The native Valid invariant supplies these premises once its bridge is instantiated. Unused ambient variables require the separate multiplicity factor, and empty clauses/formulas must be treated exactly.
 
 ## Principal combinatorial rate
 

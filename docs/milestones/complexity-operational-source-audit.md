@@ -1,6 +1,6 @@
 # Operational infrastructure source audit
 
-Pinned upstream: openai/math at 4eaee87548250b2682affda7d05d947c05554bae. Static source review only; none of the following is yet integrated into the qualified GIR executable.
+Pinned upstream: openai/math at 4eaee87548250b2682affda7d05d947c05554bae. Source audit: the full recovery kernel/axiom qualification passed at 1b908b799a4e67a70b84f402a1598fcf2eb8920c (run 47886201232). The exact source closure now resides in vendor/OAI and the audit is part of GIR/Complexity/Operational.lean. The actual GIR finite-machine leaf implementation is still open.
 
 ## Threshold selection
 

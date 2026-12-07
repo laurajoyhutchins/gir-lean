@@ -15,6 +15,7 @@ allowed = {
     "Geography": {"Geography", "Scheme", "RobustRetrieval", "Algebra", "CSP", "Foundations"},
     "Counting": {"Counting", "Scheme", "Geography", "RobustRetrieval", "Algebra", "CSP", "Foundations"},
     "SAT": {"SAT", "CSP", "Foundations", "Algebra"},
+    "Complexity": {"Complexity", "SAT", "Counting", "Geography", "Scheme", "RobustRetrieval", "Algebra", "CSP", "Foundations", "Results"},
     "Results": {"Results", "Scheme", "SAT", "Counting", "Geography", "RobustRetrieval", "Algebra", "CSP", "Foundations"},
 }
 def group(m):
@@ -25,6 +26,9 @@ deps = {}
 for module, path in modules.items():
     imports = re.findall(r"^import\s+([\w.]+)", path.read_text(), re.M)
     deps[module] = []
+    for dep in imports:
+        if dep.startswith("OAI.") and not (module.startswith("GIR.SAT.Sparsification") or module.startswith("GIR.Complexity.")):
+            raise SystemExit(f"Unapproved vendored dependency: {module} -> {dep}")
     for dep in imports:
         if dep.startswith(("GIR.", "GIRTests.")) or dep == "GIR":
             if dep not in modules:
