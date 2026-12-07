@@ -251,7 +251,7 @@ operations.
 
 \begin{lemma}[Exact global assignment multiplicity]
 \label{lem:formal-assignment-permutation}
-\lean{GIR.Counting.ClusterEnumeration.schemeAssignmentMultiplicity}
+\lean{GIR.Counting.ClusterEnumeration.joinedAssignments_perm_globalWords}
 \uses{lem:formal-cartesian}
 Under the executable scheme validity contract and an in-range axis,
 the list of joined Cartesian cluster assignments is a permutation
@@ -262,7 +262,7 @@ some clusters have no variables.
 
 \begin{lemma}[Formal global contraction and advice elimination]
 \label{lem:formal-global-contraction}
-\lean{GIR.Counting.schemeContract_global,GIR.Counting.schemeContract_advice_sum}
+\lean{GIR.Counting.schemeContract_eq_globalAssignmentSum,GIR.Counting.schemeContract_sum_advice_eq_genuineAssignmentSum}
 \uses{lem:formal-assignment-permutation,lem:cluster-contraction}
 For a fixed axis and selection, the actual owned coefficient sum
 of the cluster contraction equals the corresponding global-word sum.
@@ -273,7 +273,7 @@ advice of each global word.
 
 \begin{lemma}[Formal whole-input marked expansion]
 \label{lem:formal-marked-expansion}
-\lean{GIR.Counting.MarkedExpansion.markedReference_globalExpansion}
+\lean{GIR.Counting.MarkedExpansion.markedReference_equiv_sum_globalUnchecked}
 \uses{lem:remote-expansion,lem:formal-global-contraction}
 For a valid executable scheme and in-range axis, the per-assignment
 marked reference polynomial is coefficient-equivalent to the sum of
