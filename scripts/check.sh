@@ -11,5 +11,6 @@ for m in $order; do
   mkdir -p "$(dirname "$out/$m.olean")"
   lean -o "$out/$m.olean" "$m.lean" > "$out/log" 2>&1 || { cat "$out/log"; exit 1; }
   cat "$out/log"
+  python3 scripts/check_axioms.py "$out/log"
   if grep -E 'sorryAx|declaration uses .sorry.|PANIC|invalid index' "$out/log"; then exit 1; fi
 done
