@@ -32,7 +32,10 @@ theorem schemeContract_mass_uniform (s : Scheme I H) (eta gamma : H)
       have hn : selected ≠ [] := by
         intro hz
         simp [hz] at hi
-      have hp : 0 < selected.length := List.length_pos.mpr hn
+      have hp : 0 < selected.length := by
+        cases selected with
+        | nil => exact False.elim (hn rfl)
+        | cons t ts => simp
       omega
     have hp : (1+L)^1 ≤ (1+L)^s.incidences.length :=
       Nat.pow_le_pow_right (by omega) hpos
