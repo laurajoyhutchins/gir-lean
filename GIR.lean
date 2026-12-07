@@ -21,5 +21,6 @@ import GIR.Counting.CommonReference
 import GIR.Counting.CountingObservation
 import GIR.Algebra.OwnershipRecovery
 import GIR.Counting.ContractOwnership
+import GIR.Results.ExactLeaf
 
 /-! Public import root. No final ETH theorem is asserted. -/
