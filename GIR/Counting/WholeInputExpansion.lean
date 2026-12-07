@@ -53,21 +53,27 @@ theorem rowSelection_expansion (s : Scheme I H) (eta : H) (axis row : Nat)
     PolyEq (schemeMarkedClause s eta axis row x)
       (sumPolys ((taggedMasks (rowIncidences s row)).map (rowSelectionPoly s eta axis x))) := by
   intro w
-  rw [taggedMasks_words,observe_sumPolys,List.map_map]
   have hh := schemeMarkedClause_expansion s eta axis row x w
   rw [observe_sumPolys,List.map_map,List.length_map] at hh
-  rw [hh]
+  rw [hh,taggedMasks_words,observe_sumPolys]
+  simp only [List.map_map,Function.comp_def]
   congr 1
   apply List.map_congr_left
   intro bs hb
   have hl := (mem_words _ _).mp hb
   unfold rowSelectionPoly
-  rw [List.map_map,Function.comp_def]
   have he : ((rowIncidences s row).zip bs).map Prod.fst = rowIncidences s row :=
     List.map_fst_zip (by omega)
   have he' : ((rowIncidences s row).zip bs).map Prod.snd = bs :=
     List.map_snd_zip (by omega)
-  rw [← List.map_map,he,he']
+  have hbranches : (((rowIncidences s row).zip bs).map fun z =>
+      unsatisfiedBranches s eta axis z.1 x) =
+      (rowIncidences s row).map (fun i => unsatisfiedBranches s eta axis i x) := by
+    calc
+      _ = (((rowIncidences s row).zip bs).map Prod.fst).map
+          (fun i => unsatisfiedBranches s eta axis i x) := by rw [List.map_map]
+      _ = _ := congrArg (List.map (fun i => unsatisfiedBranches s eta axis i x)) he
+  rw [hbranches,he']
 
 private theorem zipWith_self_map (cs : List α) (g : α → β) (f : α → β → γ) :
     List.zipWith f cs (cs.map g) = cs.map (fun c => f c (g c)) := by
@@ -110,28 +116,24 @@ theorem markedReference_selectedRows (s : Scheme I H) (n cap : Nat) (f : Formula
         _ = List.zipWith (fun _ => g) cs (cs.map (fun row => bs.flatten.filter fun z => key z.1 == row)) :=
           congrArg (List.zipWith (fun _ => g) cs) hproj.symm
         _ = _ := zipWith_self_map _ _ _
-    rw [hz]
-    rfl
+    rw [hz] <;> rfl
   simp only [Function.comp_def]
   rw [hmap]
   have htag : taggedMasks (cs.flatMap (rowIncidences s)) =
       (choiceWords (cs.map dom)).map List.flatten := by
     change taggedMasks (cs.map (rowIncidences s)).flatten = _
-    rw [taggedMasks_flatten,List.map_map]
-    rfl
+    rw [taggedMasks_flatten,List.map_map] <;> rfl
   have hsum : ((choiceWords (cs.map dom)).map (fun bs => obs w bs.flatten)).sum =
       selectionSum (cs.flatMap (rowIncidences s)) (obs w) := by
     unfold selectionSum
-    rw [htag,List.map_map]
-    rfl
+    rw [htag,List.map_map] <;> rfl
   rw [hsum]
   have hp : (cs.flatMap (rowIncidences s)).Perm s.incidences :=
     bucket_perm key cs s.incidences List.nodup_range (fun i hi =>
       List.mem_range.mpr (by rw [h.dimensions.2]; exact (h.endpoints i hi).1))
   rw [selectionSum_perm hp (obs w) (fun a b hp => selectedRowsProduct_perm s eta axis x a b hp w)]
   unfold selectionSum
-  rw [taggedMasks_words,List.map_map]
-  rfl
+  rw [taggedMasks_words,List.map_map] <;> rfl
 
 #print axioms rowSelectionPoly_perm
 #print axioms selectedRowsProduct_perm
