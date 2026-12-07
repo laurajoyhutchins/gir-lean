@@ -291,6 +291,34 @@ has an axis argument; its coefficientwise independence of the split
 axis and the owner-filter reconstruction are composed in the
 universal counting milestone.
 
+\begin{lemma}[Formal ownership under the admitted degree bound]
+\label{lem:formal-owner-partition}
+\lean{GIR.Counting.owner_exists_leastEligible_of_totalDegree_le,GIR.Counting.sum_ownedCoefficients_eq_atOne_of_degreeBounds,GIR.Counting.sum_ownedSum_eq_atOne_of_polyEq}
+\uses{lem:owner-exists,def:ownership}
+For positive width \(u\), if each stored exponent has width \(u\)
+and total degree at most \(u\kappa\), its owner exists and is
+the least eligible coordinate. The sum of the signed owner filters
+equals evaluation at one. The recovery interface also permits
+coefficient-equivalent representations of the same reference polynomial
+at each axis, with a degree bound on one equivalent representative.
+\end{lemma}
+These formal components use the admitted bound \(u\kappa\);
+they do not assert the weaker hypothesis of the written averaging lemma
+or prove the axis-specific reference equivalences.
+
+\begin{lemma}[Formal exact selection truncation]
+\label{lem:formal-selection-truncation}
+\lean{GIR.Counting.schemeContractProduct_degreeBounds_of_valid,GIR.Counting.schemeContract_eq_zero_of_weight_gt_cap,GIR.Counting.foldMasks_schemeContract_eq_fullSum}
+\uses{lem:truncated-contraction,lem:formal-owner-partition}
+For a scheme satisfying the generic validity contract, a valid axis,
+and a full-width mask of weight greater than the cutoff, the executable
+owned contraction is zero. Consequently its actual bounded streaming
+fold equals the sum over all full-width masks, with an arbitrary
+signed initial accumulator.
+\end{lemma}
+This proves structural exclusion for the owned observation, not the
+entire marked-reference expansion.
+
 \begin{lemma}[Formal structural admission]
 \label{lem:formal-admission}
 \lean{GIR.Counting.scheduled_run_eq}
@@ -307,7 +335,7 @@ counting correctness.
 
 \begin{proposition}[Executable coefficientwise contraction]
 \label{prop:contraction}
-\uses{thm:abstract-reconstruction,prop:advice,prop:retrieval,cor:geographic-cutoff,lem:formal-cartesian,lem:formal-global-contraction,lem:formal-marked-expansion}
+\uses{thm:abstract-reconstruction,prop:advice,prop:retrieval,cor:geographic-cutoff,lem:formal-cartesian,lem:formal-global-contraction,lem:formal-marked-expansion,lem:formal-owner-partition,lem:formal-selection-truncation}
 \notready
 Prove that the actual polynomial representation, local sums,
 selection enumerator, cluster products and ownership filter
