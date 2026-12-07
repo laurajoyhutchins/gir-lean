@@ -22,6 +22,7 @@ import GIR.Counting.CountingObservation
 import GIR.Algebra.OwnershipRecovery
 import GIR.Counting.ContractOwnership
 import GIR.Results.ExactLeaf
+import GIR.Results.ExactSparsification
 import GIR.Complexity.EnumerationAccounting
 import GIR.Complexity.MaskBound
 import GIR.Complexity.SignedArithmetic
@@ -44,5 +45,7 @@ import GIR.Complexity.PolynomialOperations
 import GIR.Complexity.OuterMagnitude
 import GIR.Complexity.UniformParameters
 import GIR.Complexity.ScheduledBudgets
+import GIR.Complexity.AccumulatorMagnitude
+import GIR.Complexity.ConstructionVisits
 
 /-! Public import root. No final ETH theorem is asserted. -/

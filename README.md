@@ -25,7 +25,7 @@ lake build
 bash scripts/check.sh
 ~~~
 
-The default build includes exact disjoint counting sparsification and finite-machine proof support. Its only external mathematical library is pinned Mathlib (with its locked dependencies). The supporting research sources are checked in under `vendor/`; no checkout of another research repository is needed. Run `lake exe cache get` before the first build to obtain the optional Mathlib build cache. GitHub Actions checks the vendored sources and replays the kernel checks for the exact repository revision.
+The default build includes exact disjoint counting sparsification and its pinned proof support. Its only external mathematical library is pinned Mathlib (with its locked dependencies). The supporting research sources are checked in under `vendor/`; no checkout of another research repository is needed. Run `lake exe cache get` before the first build to obtain the optional Mathlib build cache. GitHub Actions checks the vendored sources and replays the kernel checks for the exact repository revision.
 
 ## Repository
 

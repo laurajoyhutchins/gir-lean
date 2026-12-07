@@ -13,7 +13,7 @@ The proof separates existence of a geographic retrieval scheme from the counting
 
 `GIR.Counting.Algorithm` imports only the executable scheme and generic mathematical foundations. `preparedView` specializes that interface to the occupied-copy construction. The public counter delegates to the generic engine; exact specialization results and independent finite fixtures are part of kernel qualification.
 
-`SchemeValid` specifies incidence correspondence, exact recovery, finite locality, degree budget and unique advice fibres. The full concrete certification and generic counting theorem remain open. Cost bounds must be proved for the same executable computation.
+`SchemeValid` specifies incidence correspondence, exact recovery, finite locality, degree budget and unique advice fibres. The concrete certification and generic counting theorem are now proved; the fixed-parameter sparsified count consumes the exact scheduled leaf theorem. Cost bounds must be proved for the same executable computation.
 
 The dependency checker enforces the import boundaries and constructs the replay order. A module's location expresses its mathematical role; no external research repository is required to build or understand the project.
 
