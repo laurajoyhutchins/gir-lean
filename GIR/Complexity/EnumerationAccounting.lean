@@ -2,7 +2,7 @@ import GIR.Counting.AdviceEnumeration
 import Mathlib.Tactic
 
 /-! Exact callback counts for the actual streamed counting folds.
-The counts are not bit costs: a callback, prefix extension, or branch
+The counts are not bit costs: a callback, prefixRev extension, or branch
 may have nonconstant cost. -/
 namespace GIR.Complexity
 open GIR.Counting GIR.RobustRetrieval
@@ -12,9 +12,9 @@ def maskLeafCount : Nat → Nat → Nat
   | n+1, cap => maskLeafCount n cap +
       (if cap = 0 then 0 else maskLeafCount n (cap-1))
 
-theorem foldMasks_count (n cap : Nat) (prefix : Mask) (z : Nat) :
-    foldMasks (fun _ a => a+1) n cap prefix z = z+maskLeafCount n cap := by
-  induction n generalizing cap prefix z with
+theorem foldMasks_count (n cap : Nat) (prefixRev : Mask) (z : Nat) :
+    foldMasks (fun _ a => a+1) n cap prefixRev z = z+maskLeafCount n cap := by
+  induction n generalizing cap prefixRev z with
   | zero => rfl
   | succ n ih =>
     by_cases h : cap = 0
@@ -23,7 +23,7 @@ theorem foldMasks_count (n cap : Nat) (prefix : Mask) (z : Nat) :
 
 theorem maskLeafCount_pos (n cap : Nat) : 0 < maskLeafCount n cap := by
   induction n generalizing cap with
-  | zero => decide
+  | zero => simp [maskLeafCount]
   | succ n ih =>
     have h := ih cap
     simp only [maskLeafCount]
@@ -45,10 +45,11 @@ theorem maskNodeCount_le (n cap : Nat) :
     have h₁ := ih (cap-1)
     have hp := maskLeafCount_pos n cap
     by_cases h : cap = 0
-    · simp only [maskNodeCount,maskLeafCount,h,if_true,Nat.add_zero]
+    · subst cap
+      simp only [maskNodeCount,maskLeafCount,ite_true,Nat.add_zero]
       rw [show n+1+1 = (n+1)+1 by rfl, Nat.add_mul, Nat.one_mul]
       omega
-    · simp only [maskNodeCount,maskLeafCount,h,if_false]
+    · simp only [maskNodeCount,maskLeafCount,h,ite_false]
       rw [Nat.mul_add, Nat.add_mul (n+1) 1, Nat.add_mul (n+1) 1]
       simp only [Nat.one_mul]
       omega
@@ -63,17 +64,17 @@ private theorem foldl_add_const (xs : List α) (b z : Nat) :
 
 /-- Actual advice callback multiplicity, including repeated domain entries
 if present. It does not assume nonempty domains or distinct advice. -/
-theorem foldChoices_count (ds : List (List α)) (prefix : List α) (z : Nat) :
-    foldChoices (fun _ a => a+1) ds prefix z =
+theorem foldChoices_count (ds : List (List α)) (prefixRev : List α) (z : Nat) :
+    foldChoices (fun _ a => a+1) ds prefixRev z =
       z+(ds.map List.length).prod := by
-  induction ds generalizing prefix z with
+  induction ds generalizing prefixRev z with
   | nil => rfl
   | cons dom rest ih =>
     simp only [foldChoices, List.map_cons, List.prod_cons]
     have he : (fun (a : Nat) (v : α) => foldChoices (fun _ b => b+1)
-        rest (v::prefix) a) = fun a _ => a+(rest.map List.length).prod := by
+        rest (v::prefixRev) a) = fun a _ => a+(rest.map List.length).prod := by
       funext a v
-      exact ih (v::prefix) a
+      exact ih (v::prefixRev) a
     rw [he, foldl_add_const]
 
 example : foldMasks (fun _ a => a+1) 5 2 [] 0 = 16 := by decide
