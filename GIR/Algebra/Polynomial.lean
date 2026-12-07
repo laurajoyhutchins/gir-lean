@@ -24,4 +24,46 @@ def product (u : Nat) (ps : List Poly) : Poly := ps.foldl mul (scalar u 1)
 def owner (cap : Nat) (e : Exponent) : Option Nat :=
   (e.zipIdx.find? (fun (d,_) => d ≤ cap)).map Prod.snd
 
+private theorem sum_lower_of_all_gt (cap : Nat) (e : Exponent)
+    (h : ∀ d ∈ e, cap < d) : e.length * (cap + 1) ≤ e.sum := by
+  induction e with
+  | nil => simp
+  | cons d es ih =>
+    have hd := h d (by simp)
+    have hs := ih (fun a ha => h a (by simp [ha]))
+    simp only [List.length_cons, List.sum_cons, Nat.add_mul, Nat.one_mul]
+    omega
+
+/-- The degree budget forces a low coordinate in every positive-width
+    exponent vector. The cutoff is inclusive. -/
+theorem owner_exists (cap : Nat) (e : Exponent)
+    (hpos : 0 < e.length) (hdeg : e.sum ≤ e.length * cap) :
+    ∃ axis, owner cap e = some axis ∧ axis < e.length ∧ e[axis]! ≤ cap := by
+  unfold owner
+  cases hf : e.zipIdx.find? (fun (d,_) => d ≤ cap) with
+  | some p =>
+    have hm := List.mem_of_find?_eq_some hf
+    have hb : p.2 < e.length := by simpa using List.snd_lt_of_mem_zipIdx hm
+    have he := List.mem_zipIdx_iff_getElem?.mp hm
+    have hd := List.find?_some hf
+    have hd : p.1 ≤ cap := by simpa using hd
+    rw [List.getElem?_eq_getElem hb] at he
+    have hval : e[p.2] = p.1 := Option.some.inj he
+    exact ⟨p.2, rfl, hb, by simpa [getElem!_pos, hb, hval] using hd⟩
+  | none =>
+    have hnone := List.find?_eq_none.mp hf
+    have hall : ∀ d ∈ e, cap < d := by
+      intro d hd
+      have hm : d ∈ e.zipIdx.map Prod.fst := by
+        rw [List.zipIdx_map_fst]
+        exact hd
+      obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hm
+      have hn := hnone p hp
+      simpa using hn
+    have hlower := sum_lower_of_all_gt cap e hall
+    rw [Nat.mul_add, Nat.mul_one] at hlower
+    omega
+
+#print axioms owner_exists
+
 end GIR.Counting
