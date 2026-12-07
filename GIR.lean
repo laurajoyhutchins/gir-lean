@@ -9,6 +9,7 @@ import GIR.Results.BoundedOccurrence
 import GIR.SAT.Sparsification
 import GIR.Complexity.Operational
 import GIR.Results.SparsifiedCount
+import GIR.Results.SparsifiedComposition
 import GIR.Foundations.FiniteSearch
 import GIR.Algebra.RepresentedSum
 import GIR.SAT.Sparsification.Totality
