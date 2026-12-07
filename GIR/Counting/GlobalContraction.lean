@@ -73,10 +73,12 @@ theorem checkedFactor_congr (s : Scheme I H) (n cap : Nat) (f : Formula)
       · have hm := (h.markers z.1 (hi z hz) t ht).2 axis ha
         have hz0 : t.degree[axis]! = 0 := by simpa using hpart
         rw [hz0] at hm
-        have hloc : s.predicates[(s.edge z.1).1]![axis]! = s.variables[t.varId]![axis]! := by
-          by_cases hn : s.predicates[(s.edge z.1).1]![axis]! = s.variables[t.varId]![axis]!
-          · exact hn
-          · simp [hn] at hm
+        have hbeq : (s.predicates[(s.edge z.1).1]![axis]! ==
+            s.variables[t.varId]![axis]!) = true := by
+          split at hm
+          · assumption
+          · omega
+        have hloc := beq_iff_eq.mp hbeq
         rw [← hloc,hrow,he]
     have hr : (selected.filter fun (i,b) => b &&
         s.variables[(s.edge i).2]![axis]! == color).map
@@ -97,8 +99,10 @@ theorem checkedFactor_congr (s : Scheme I H) (n cap : Nat) (f : Formula)
         exact h.termIndices i hinc t ht
       · rcases h.twoLocal i hinc t ht axis ha with hlocal | hremote
         · have hm := (h.markers i hinc t ht).2 axis ha
-          have hz0 : t.degree[axis]! = 0 := by simpa [hlocal] using hm
-          simp [hz0] at hpart
+          rw [hlocal] at hm
+          simp only [BEq.rfl,ite_true] at hm
+          rw [hm] at hpart
+          contradiction
         · rw [hremote,he]
     change product s.width (_ ++ _) = product s.width (_ ++ _)
     rw [hl,hr]
