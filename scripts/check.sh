@@ -15,3 +15,13 @@ for m in $order; do
   cat "$out/log"
   if grep -E 'sorryAx|declaration uses .sorry.|PANIC|invalid index' "$out/log"; then exit 1; fi
 done
+
+# Inspect the transitive axioms of all declarations exported by the replayed
+# repository modules (including private and generated declarations), regardless
+# of whether a file contains an explicit #print axioms command.
+audit="$out/AuditAxioms.lean"
+for m in $order; do
+  printf 'import %s\n' "${m//\//.}" >> "$audit"
+done
+cat scripts/CheckAxioms.lean >> "$audit"
+lean "$audit"
