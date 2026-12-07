@@ -33,7 +33,7 @@ mathematical identities.
 Index coding with side information \cite{BarYossef2006} and
 minrank constructions \cite{Haviv2018} provide relevant context
 for the retrieval component, as noted in the source paper.
-The counting-preserving reduction will use counting sparsification
+The counting-preserving reduction uses counting sparsification
 \cite{Dell2014}, rather than treating the decision sparsification
 of \cite{IPZ2001} as an additive identity of model counts.
 
@@ -48,15 +48,23 @@ exactness, locality, advice and balance guarantees
 specified hypotheses (Theorem~\ref{thm:abstract-reconstruction}),
 and a correspondence theorem for the implemented counter
 (Theorem~\ref{thm:counting-correctness}).
-\item A single total counting computation with a uniform
-subexponential bit-cost bound, including counting-preserving
-reductions (Theorem~\ref{thm:target}).
+\item A single total counting computation with an explicit parameter
+schedule and counting-preserving reductions
+(Theorem~\ref{thm:uniform-exact}).
+\item A uniform subexponential bit-cost bound for that same
+computation (Theorem~\ref{thm:target}, open).
 \end{enumerate}
 
-The abstract algebraic argument, robust retrieval coefficients, finite parameter choice, geographic block composition, and all-input geographic construction are supplied as written proofs.
-The fixed-parameter cost argument and a conditional effective uniformization lemma are supplied as written results, in a source-level list model. Executable correspondence and the uniform complexity theorem
-are open integration obligations; neither finite tests nor
-conditional algebraic identities establish them.
+The generic scheme correctness theorem and the concrete scheduled
+geographic counting theorem are kernel-qualified and integrated.
+Occurrence-copy multiplicity and graph admission are likewise proved.
+The fixed-schedule exact counting theorem has passed kernel qualification
+on its proof branch; the correspondence ledger records the precise
+revision and integration status. The mathematical development separates
+this functional result from the remaining finite-machine bit-cost
+obligation. The fixed-parameter cost argument and conditional effective
+uniformization lemma are written results, not a qualification of the
+actual machine execution.
 
 The intended contribution is a reusable formal theory and an
 auditable implementation of the original construction. Extensions
