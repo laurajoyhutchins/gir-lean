@@ -233,5 +233,6 @@
       "path": "GIR/QueryStreamFixedBlocks.lean",
       "blob": "b8ecb246bac92b802aaa86ab9f36b02057572aea"
     }
-  ]
+  ],
+  "baseline_commit": "54652c45a208e2d216a616c17b16520094fc3883"
 }

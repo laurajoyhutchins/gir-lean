@@ -1,0 +1,13 @@
+{
+  "source_repository": "laurajoyhutchins/eth-disproof-rust",
+  "source_commit": "0a2b170e6c6a7e3d591c9677330b0f59794f8168",
+  "source_pr": 532,
+  "status": "conditional upstream adapter; not a core import",
+  "files": [
+    {
+      "source_path": "eth/proofs/GirSharedIntegration.lean",
+      "path": "research/shared-integration/eth/proofs/GirSharedIntegration.lean",
+      "blob": "eb2c6cc6ac23f83701d7f8a98bc2c9d3ef31dfa1"
+    }
+  ]
+}
