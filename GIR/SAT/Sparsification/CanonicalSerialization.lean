@@ -31,8 +31,7 @@ theorem canonicalRaw_literal_nodup (F : SAT.CNF (Fin n)) :
     ∀ C ∈ canonicalRaw F, C.Nodup := by
   intro C hC
   obtain ⟨D, _, rfl⟩ := List.mem_map.mp hC
-  unfold ExecQuantitativeSparsify.literalList
-  exact Finset.sort_nodup _ _
+  simp [ExecQuantitativeSparsify.literalList]
 
 theorem canonicalRaw_clause_nodup (F : SAT.CNF (Fin n)) :
     ((canonicalRaw F).map ExecCNF.clauseSet).Nodup := by
@@ -40,8 +39,7 @@ theorem canonicalRaw_clause_nodup (F : SAT.CNF (Fin n)) :
       ExecQuantitativeSparsify.orderedClauses F := by
     simp [ExecQuantitativeSparsify.formulaList, List.map_map, Function.comp_def]
   rw [he]
-  unfold ExecQuantitativeSparsify.orderedClauses
-  exact Finset.sort_nodup _ _
+  simp [ExecQuantitativeSparsify.orderedClauses]
 
 /-- The GIR input guard succeeds for typed width-three syntax.
 Every literal is in the original declared ambient variable range. -/
