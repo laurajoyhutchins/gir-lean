@@ -116,3 +116,40 @@ The abstract identity does not require the partial range to equal
 the full range; inclusion in the enumerated partial domain is
 sufficient. An encoded representation must not introduce duplicate
 candidates or exclude a zero-padded partial value.
+
+\section{Linear operators and index coding}
+
+For linear advice-dependent decoders, the retrieval contract
+admits a matrix formulation. Order the variable set, incidence
+set and advice coordinates. Let \(H\) be the integer advice matrix,
+\(D\) the matrix mapping advice to requested values, and \(M_0\)
+the matrix of direct-access coefficients. Let \(E\) be the
+incidence-to-variable selection matrix, whose row for \((i,j)\)
+is the unit row at \(j\).
+
+\begin{lemma}[Linear retrieval criterion]
+\label{lem:matrix-retrieval}
+\uses{def:retrieval-data}
+The identity
+\[
+ E=DH+M_0
+\]
+is equivalent to exact recovery on all Boolean assignments.
+\end{lemma}
+\begin{proof}
+The matrix identity implies exactness by multiplication by the
+assignment vector. Conversely, each unit vector is a Boolean
+assignment. Applying exactness to each such vector identifies
+every column of the matrices.
+\end{proof}
+
+This criterion permits exact finite audits of decoder coefficients
+without quantifying computationally over every assignment.
+It is not by itself a locality or cost theorem: the support
+conditions on \(M_0\), the structure of the advice blocks, and
+bounds on integer magnitudes must still be established.
+Over a field one can relate such factorizations to linear index
+coding \cite{BarYossef2006,Haviv2018}. A small field rank does not
+alone supply an integer decoder with controlled coefficient size,
+nor does an arbitrary low-rank factorization preserve two-cluster
+advice locality. Those are separate requirements.

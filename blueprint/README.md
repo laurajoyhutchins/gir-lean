@@ -1,8 +1,8 @@
 # Mathematical blueprint
 
-**Counting from Geographic Information Retrieval: a constructive formalization**
+**Constructive Geographic Information Retrieval and Exact Counting**
 
-This document develops the argument of [Noam Mazor and Rafael Pass, ECCC TR26-347 (2026)](https://eccc.weizmann.ac.il/report/2026/347/) and records the mathematical obligations of an independent Lean formalization.
+An independent computational treatment and formalization of the argument of [Noam Mazor and Rafael Pass, ECCC TR26-347 (2026)](https://eccc.weizmann.ac.il/report/2026/347/). The aim is reusable retrieval and contraction theory, an executable counter, and a verified uniform bit-cost theorem. The underlying counting algorithm is attributed to the source paper.
 
 This project is in progress and does not establish a refutation of the Exponential Time Hypothesis.
 
