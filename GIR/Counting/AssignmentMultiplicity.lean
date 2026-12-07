@@ -12,6 +12,9 @@ def choiceWords : List (List α) → List (List α)
   | [] => [[]]
   | dom::ds => dom.flatMap fun v => (choiceWords ds).map (v :: ·)
 
+/-- Cartesian products over arbitrary finite domains, preserving list order and multiplicity. -/
+abbrev cartesianChoices := @choiceWords
+
 theorem mem_choiceWords_cons (dom : List α) (ds : List (List α)) (v : α)
     (w : List α) :
     v::w ∈ choiceWords (dom::ds) ↔ v ∈ dom ∧ w ∈ choiceWords ds := by
@@ -253,7 +256,7 @@ theorem joinedWords_mem (s : Scheme I H) (n cap : Nat) (f : Formula) (h : Scheme
 
 /-- Full enumeration equivalence, not just an equality of cardinalities.
     Every global word occurs exactly once in the joined tuple list. -/
-theorem assignment_enumeration_perm (s : Scheme I H) (n cap : Nat) (f : Formula) (h : SchemeValid s n cap f)
+theorem joinedAssignments_perm_variableWords (s : Scheme I H) (n cap : Nat) (f : Formula) (h : SchemeValid s n cap f)
     (axis : Nat) (ha : axis < s.width) :
     ((assignmentChoices s axis).map (joinedWord s axis)).Perm
       (words s.variables.length) := by
@@ -272,11 +275,11 @@ theorem assignment_enumeration_perm (s : Scheme I H) (n cap : Nat) (f : Formula)
     rw [hz _ (fun ht => hw (hm.mp ht)),hz _ hw]
 
 /-- Exact multiplicity on the declared global variable domain. -/
-theorem schemeAssignmentMultiplicity (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem joinedAssignments_perm_globalWords (s : Scheme I H) (n cap : Nat) (f : Formula)
     (h : SchemeValid s n cap f) (axis : Nat) (ha : axis < s.width) :
     ((assignmentChoices s axis).map (joinedWord s axis)).Perm (words n) := by
   rw [← h.dimensions.1]
-  exact assignment_enumeration_perm s n cap f h axis ha
+  exact joinedAssignments_perm_variableWords s n cap f h axis ha
 
 #print axioms choiceWords_nodup
 #print axioms assignmentChoices_word
@@ -285,8 +288,13 @@ theorem schemeAssignmentMultiplicity (s : Scheme I H) (n cap : Nat) (f : Formula
 #print axioms split_joinedWord
 #print axioms joinedWords_nodup
 #print axioms joinedWords_mem
-#print axioms assignment_enumeration_perm
-#print axioms schemeAssignmentMultiplicity
+#print axioms joinedAssignments_perm_variableWords
+#print axioms joinedAssignments_perm_globalWords
+
+/-- Compatibility names for concurrently developed milestone branches. -/
+abbrev schemeAssignmentMultiplicity := @joinedAssignments_perm_globalWords
+abbrev assignment_enumeration_perm := @joinedAssignments_perm_variableWords
+
 
 end ClusterEnumeration
 end GIR.Counting
