@@ -5,10 +5,6 @@ The integer-linear decoder is restricted to advice and distant data reads.
 The asymptotic advice-budget existence proof is a separate obligation. -/
 namespace GIR.RobustRetrieval
 
-def weight : Mask → Nat
-  | [] => 0
-  | b :: bs => (if b then 1 else 0) + weight bs
-
 def miss : Mask → Mask → Nat
   | a :: as, b :: bs => (if a && !b then 1 else 0) + miss as bs
   | _, _ => 0

@@ -56,5 +56,77 @@ theorem path_true (x : Nat → Bool) (a : Nat) (ids : List Nat)
     · exact h.1
     · exact ih b h.2 h.1 c hc
 
+/-- A path ending at a false vertex forces every preceding vertex false. -/
+theorem path_false_end (x : Nat → Bool) (a z : Nat) (ids : List Nat)
+    (h : path x a (ids ++ [z]) = true) (hz : x z = false) :
+    ∀ b ∈ a :: ids, x b = false := by
+  induction ids generalizing a with
+  | nil =>
+    cases ha : x a <;> simp_all [path]
+  | cons b ids ih =>
+    simp only [List.cons_append, path, Bool.and_eq_true] at h
+    have ht := ih b h.2
+    have hb := ht b (by simp)
+    intro c hc
+    rcases List.mem_cons.mp hc with rfl | hc
+    · simpa [hb] using h.1
+    · exact ht c hc
+
+/-- A constant assignment satisfies every implication of a path. -/
+theorem path_of_constant (x : Nat → Bool) (a : Nat) (ids : List Nat)
+    (h : ∀ b ∈ ids, x b = x a) : path x a ids = true := by
+  induction ids generalizing a with
+  | nil => rfl
+  | cons b ids ih =>
+    have hb := h b (by simp)
+    have ht := ih b (fun c hc => (h c (List.mem_cons_of_mem _ hc)).trans hb.symm)
+    cases ha : x a <;> simp [path, ht, hb, ha]
+
+/-- Evaluate exactly the zipped implication clauses as a Boolean path. -/
+private theorem zipped_clauses_path (x : Nat → Bool) (a z : Nat) (ids : List Nat) :
+    (((a :: ids).zip (ids ++ [z])).map (fun (j,k) => [(j,false),(k,true)])).all
+      (fun row => row.any fun l => x l.1 == l.2) = path x a (ids ++ [z]) := by
+  induction ids generalizing a with
+  | nil => cases ha : x a <;> cases hz : x z <;> simp [path, ha, hz]
+  | cons b ids ih =>
+    cases ha : x a <;> cases hb : x b <;> simp [path, ih, ha, hb]
+
+/-- The actual occurrence-reduction cycle is satisfied iff all its copy
+    variables agree. Empty and singleton lists need no implication clauses. -/
+theorem cycle_satisfied_iff (x : Nat → Bool) (ids : List Nat) :
+    (cycle ids).all (fun row => row.any fun l => x l.1 == l.2) = true ↔
+      ∀ a ∈ ids, ∀ b ∈ ids, x a = x b := by
+  cases ids with
+  | nil => simp [cycle]
+  | cons a ids =>
+    cases ids with
+    | nil => simp [cycle]
+    | cons b rest =>
+      rw [cycle, zipped_clauses_path]
+      constructor
+      · intro h
+        have hc : ∀ j ∈ a :: b :: rest, x j = x a := by
+          cases ha : x a with
+          | false =>
+            intro j hj
+            exact path_false_end x a a (b :: rest) h ha j hj
+          | true =>
+            intro j hj
+            rcases List.mem_cons.mp hj with rfl | hj
+            · exact ha
+            · exact path_true x a ((b :: rest) ++ [a]) h ha j
+                (List.mem_append_left _ hj)
+        exact fun j hj k hk => (hc j hj).trans (hc k hk).symm
+      · intro h
+        apply path_of_constant
+        intro j hj
+        rcases List.mem_append.mp hj with hj | hj
+        · exact h j (List.mem_cons_of_mem _ hj) a (by simp)
+        · have hj' : j = a := by simpa using hj
+          rw [hj']
+
 #print axioms path_true
+#print axioms path_false_end
+#print axioms path_of_constant
+#print axioms cycle_satisfied_iff
 end GIR.Reduction
