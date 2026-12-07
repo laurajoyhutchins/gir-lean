@@ -11,5 +11,7 @@ import GIR.Foundations.FiniteSearch
 import GIR.Algebra.RepresentedSum
 import GIR.SAT.Sparsification.Totality
 import GIR.Complexity.ProductAccounting
+import GIR.Algebra.PolynomialMass
+import GIR.Algebra.PolynomialSupport
 
 /-! Public import root. No final ETH theorem is asserted. -/
