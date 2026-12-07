@@ -7,7 +7,7 @@ cd "$workspace"
 lean --version
 lake update
 lake exe cache get
-lake build 2>&1 | tee build.log
+lake build Recovery 2>&1 | tee build.log
 lake env lean Recovery.lean 2>&1 | tee axioms.log
 # Reject unproved declarations and nonstandard transitive axioms at the audited roots.
 python3 - <<'PY'

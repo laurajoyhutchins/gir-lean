@@ -36,6 +36,12 @@ def write(out, path, data):
 def materialize(upstream, out):
     if git(upstream, "rev-parse", PIN + "^{commit}").decode().strip() != PIN:
         raise SystemExit("wrong source revision")
+    upstream_manifest = json.loads(git(upstream, "show", PIN + ":lean/lake-manifest.json"))
+    mathlib = next(p for p in upstream_manifest["packages"] if p["name"] == "mathlib")
+    if mathlib["rev"] != MATHLIB:
+        raise SystemExit("Mathlib pin differs from upstream manifest")
+    if git(upstream, "show", PIN + ":lean/lean-toolchain") != (GIR / "lean-toolchain").read_bytes():
+        raise SystemExit("Lean toolchain differs from upstream pin")
     seen = {}
     active = set()
     roots = SPEC["upstream"]["roots"]
@@ -94,6 +100,8 @@ def materialize(upstream, out):
         'lean_lib OAI where\n  leanOptions := #[⟨' + chr(96) + 'autoImplicit, false⟩]\n'
         'lean_lib GIR\n@[default_target]\nlean_lib Recovery\n'
     )
+    write(out, "OAI.lean", ("\n".join("import " + m for m in order) + "\n").encode())
+    write(out, "GIR.lean", b"import GIR.CSP.Instance\n")
     write(out, "lakefile.lean", lakefile.encode())
     write(out, "source-closure.json", (json.dumps({"commit": PIN, "mathlib": MATHLIB, "modules": seen, "order": order}, indent=2) + "\n").encode())
     print("Materialized", len(seen), "upstream modules. Kernel verification has not run.")

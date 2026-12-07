@@ -35,8 +35,7 @@ theorem runFuel_of_finished (M : Nat) (leaf : CNF (Fin n) → Option Nat)
       simp [runFuel, hp]
     | cons node rest =>
       have hr : run M fuel (step M s) = run M (fuel + 1) s := by
-        rw [run_step_commute]
-        rfl
+        exact run_step_commute M fuel s
       have h' : (run M fuel (step M s)).pending = [] := by
         rw [hr]
         exact h
