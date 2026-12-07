@@ -1,0 +1,46 @@
+\chapter{Geographic counting}
+\begin{definition}[Advice fibre]
+\label{def:fibre}
+For a deterministic advice map \(h:\bits^n\to H\), the fibre
+over \(\eta\in H\) is \(h^{-1}(\eta)\).
+\end{definition}
+
+\begin{definition}[Monomial ownership]
+\label{def:ownership}
+For a degree vector \(e\in\N^u\) and cutoff \(\kappa\in\N\),
+define \(\own_\kappa(e)\) to be the least coordinate \(a\)
+with \(e_a\leq\kappa\), if such a coordinate exists.
+\end{definition}
+
+\begin{lemma}[Existence of an owner]
+\label{lem:owner-exists}
+\uses{def:ownership}
+If \(u>0\) and \(\sum_{a=1}^u e_a<u(\kappa+1)\),
+then \(\own_\kappa(e)\) exists and is unique.
+\end{lemma}
+\begin{proof}
+If every coordinate were greater than \(\kappa\), integrality
+would give \(\sum_a e_a\geq u(\kappa+1)\), a contradiction.
+The nonempty finite set of qualifying coordinates has a unique least element.
+\end{proof}
+
+\begin{proposition}[Coefficientwise contraction]
+\label{prop:contraction}
+\uses{prop:retrieval,prop:advice,def:fibre,def:ownership,lem:owner-exists}
+\notready
+Define the marked reference polynomial on each advice fibre and
+prove that the executable local cluster products, restricted by
+remote selection and monomial ownership, reproduce its signed
+coefficients. The reference polynomial is a specification, not
+an executable fallback.
+\end{proposition}
+
+\begin{theorem}[Exact geographic counting]
+\label{thm:counting-correctness}
+\uses{def:model-count,prop:contraction}
+\notready
+For every admissible instance, the scheduled geographic counter
+returns its model count without refusal or fallback. This requires
+the coefficientwise identity, exact retrieval, complete advice
+enumeration and the degree bound needed for ownership.
+\end{theorem}

@@ -1,0 +1,33 @@
+# Mathematical blueprint
+
+**Counting from Geographic Information Retrieval: a constructive formalization**
+
+This document develops the argument of [Noam Mazor and Rafael Pass, ECCC TR26-347 (2026)](https://eccc.weizmann.ac.il/report/2026/347/) and records the mathematical obligations of an independent Lean formalization.
+
+This project is in progress and does not establish a refutation of the Exponential Time Hypothesis.
+
+## Build
+
+On Debian or Ubuntu, install TeX Live, latexmk, Graphviz and its development headers:
+
+~~~sh
+sudo apt-get install latexmk texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended graphviz libgraphviz-dev pkg-config build-essential python3-dev python3-venv
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r blueprint/requirements.txt
+leanblueprint pdf
+leanblueprint web
+leanblueprint serve
+~~~
+
+Run from the repository root. Outputs are blueprint/print/print.pdf and blueprint/web/index.html. To build just the PDF without Python, run latexmk from blueprint/src.
+
+The direct Python dependency is pinned; system and transitive versions are not yet locked.
+
+## Mathematical source
+
+Start at [content.tex](src/content.tex). The PDF and HTML share the same mathematical content; the HTML includes the dependency graph. The layout follows [Lean Blueprint](https://github.com/PatrickMassot/leanblueprint).
+
+Use stable semantic labels and standard dependency annotations. Mark open obligations with the notready annotation. Add Lean declaration links after matching their statements and hypotheses; use leanok only after independent verification of the relevant statement or proof. Declaration existence is not a proof audit.
+
+The initial blueprint deliberately leaves declaration links unbound while the Lean modules are being reorganized. No final result is marked proved.

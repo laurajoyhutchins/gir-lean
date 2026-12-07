@@ -1,0 +1,33 @@
+\chapter{Uniform complexity}
+\begin{proposition}[Counting-preserving reduction]
+\label{prop:reduction}
+\uses{def:model-count}
+\notready
+Establish the counting-preserving occurrence reduction and its size
+overhead, together with disjoint counting sparsification for arbitrary
+3-CNF inputs.
+\end{proposition}
+
+\begin{proposition}[Uniform bit cost]
+\label{prop:bit-cost}
+\uses{prop:retrieval,prop:advice,prop:contraction}
+\notready
+Give a uniform computable parameter schedule and finite-alphabet
+cost model for the actual executable algorithm. Bound preparation,
+enumeration, polynomial arithmetic, storage and output costs.
+A fixed-parameter arithmetic-operation bound alone does not suffice.
+\end{proposition}
+
+\begin{theorem}[Target counting theorem]
+\label{thm:target}
+\uses{thm:counting-correctness,prop:reduction,prop:bit-cost}
+\notready
+The research target is a deterministic total algorithm that returns
+\(\modelsat(F)\) for every 3-CNF formula \(F\) and has uniform
+worst-case bit complexity subexponential in the number of variables
+(up to a polynomial factor in the input encoding length).
+\end{theorem}
+The target would imply the corresponding decision algorithm by
+testing whether the count is positive. No such consequence is
+claimed here until the target and required reductions have been verified
+for the same computation.

@@ -1,0 +1,21 @@
+\chapter{Boolean formulas and counting}
+\begin{definition}[Model count]
+\label{def:model-count}
+Let \(F\) be a CNF formula on a declared set of \(n\) Boolean
+variables. Its model count is
+\[
+  \modelsat(F)=\sum_{x\in\bits^n}[F(x)=1],
+\]
+where brackets denote the indicator of the enclosed condition.
+Variables not appearing in clauses still contribute to the assignment space.
+\end{definition}
+
+\begin{definition}[Incidence graph]
+\label{def:incidence-graph}
+For a formula with distinct variables within each clause, the
+incidence graph is bipartite: its parts consist of variables
+and clauses, and an edge joins a variable to a clause in which
+it occurs. Literal signs are separate data on each edge.
+\end{definition}
+For more general input representations, normalization must preserve
+the assignment semantics or account explicitly for changes in the model count.
