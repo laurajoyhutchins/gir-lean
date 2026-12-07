@@ -28,7 +28,7 @@ theorem scheduledSetLeaf_complete_at_width (M a b g : Nat)
     (h : ∀ F : SAT.CNF (Fin n), SAT.WidthAtMost 3 F →
       F ≠ ∅ → 0 < n → SparsePriority.select F M = none →
       scheduledLeaf a b g (canonicalRaw F) = some (rawCount (canonicalRaw F))) :
-    CompleteAtWidth M 3 (terminalRun (scheduledSetLeaf a b g)) := by
+    CompleteAtWidth (n := n) M 3 (terminalRun (scheduledSetLeaf a b g)) := by
   apply terminalRun_complete_at_width
   intro F hw he hn ht
   unfold scheduledSetLeaf
