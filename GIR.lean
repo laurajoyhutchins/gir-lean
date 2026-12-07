@@ -51,5 +51,7 @@ import GIR.Complexity.PlacementScans
 import GIR.Complexity.EnumerationPrefixes
 import GIR.Complexity.ProductReceipts
 import GIR.Complexity.ConcreteMagnitude
+import GIR.Complexity.PrepareReceipt
+import GIR.Complexity.ClusterReceipts
 
 /-! Public import root. No final ETH theorem is asserted. -/
