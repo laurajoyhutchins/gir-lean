@@ -20,7 +20,7 @@ private def encodeAssignment (a : Fin n → Bool) : Mask := List.ofFn a
 private theorem encode_read (a : Fin n → Bool) (j : Nat) (hj : j < n) :
     (encodeAssignment a)[j]! = extend a j := by
   have hb : j < (encodeAssignment a).length := by simpa [encodeAssignment] using hj
-  rw [getElem!_pos _ _ hb]
+  rw [getElem!_pos (encodeAssignment a) j hb]
   simp [encodeAssignment, extend, hj]
 
 private theorem encode_eval (F : RawCNF n) (a : Fin n → Bool) :
@@ -47,7 +47,8 @@ private theorem encodeAssignment_surjective_word (w : Mask) (hw : w.length = n) 
   refine ⟨a, ?_⟩
   apply List.ext_getElem (by simp [encodeAssignment, hw])
   intro j hj hwj
-  simp [encodeAssignment, a, getElem!_pos w j hwj]
+  simp only [encodeAssignment, List.getElem_ofFn, a]
+  exact getElem!_pos w j hwj
 
 /-- Count the same satisfying assignments via a bijection, not by assuming
 the two reference enumerations agree. -/
