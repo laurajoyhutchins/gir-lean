@@ -135,10 +135,10 @@ theorem scheduled_finite_locality (a b g n : Nat) (f : Formula) (hg : 0 < g)
   · exact place_finite_locality _ _ _ _ _ hg hv
 
 
+set_option maxHeartbeats 2000000 in
 /-- All already established dimensions, endpoint bounds, marker fidelity,
 two-locality, exact Boolean retrieval and degree budget are exposed to
 the generic interface. Incidence multiplicity and advice fibres are separate. -/
-set_option maxHeartbeats 2000000 in
 theorem scheduled_view_properties (a b g n : Nat) (f : Formula)
     (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
