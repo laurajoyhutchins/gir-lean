@@ -11,6 +11,7 @@ namespace GIR.Sparsification.Totality
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open OAI.Algorithms.SubexponentialSAT.SAT
+open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace (count_empty count_zero_variables)
 open DisjointBranch SparseCountProgram GIR.Sparsification.Traversal
 
 variable {n : ℕ}
