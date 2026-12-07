@@ -74,8 +74,9 @@ theorem checkedFactor_congr (s : Scheme I H) (n cap : Nat) (f : Formula)
         have hz0 : t.degree[axis]! = 0 := by simpa using hpart
         rw [hz0] at hm
         have hloc : s.predicates[(s.edge z.1).1]![axis]! = s.variables[t.varId]![axis]! := by
-          by_contra hn
-          simp [hn] at hm
+          by_cases hn : s.predicates[(s.edge z.1).1]![axis]! = s.variables[t.varId]![axis]!
+          · exact hn
+          · simp [hn] at hm
         rw [← hloc,hrow,he]
     have hr : (selected.filter fun (i,b) => b &&
         s.variables[(s.edge i).2]![axis]! == color).map
