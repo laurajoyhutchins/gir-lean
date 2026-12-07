@@ -110,6 +110,7 @@ addresses cyclically within each type, in the input order.
 
 \begin{lemma}[Cyclic balance]
 \label{lem:cyclic-balance}
+\lean{GIR.Embedding.fullAddress_count_ceil,GIR.Embedding.place_cluster_bound,GIR.Embedding.pred_type_scaled_bound}
 \uses{def:incidence-graph}
 Each full variable address occurs at most \(\lceil n/K\rceil\)
 times. For every axis and colour its variable cluster contains
@@ -131,6 +132,7 @@ For a type, the identical periodic argument gives
 
 \begin{lemma}[Endpoint-pair load]
 \label{lem:pair-load}
+\lean{GIR.Embedding.edge_pair_load_bound,GIR.Embedding.occurring_types_bound}
 \uses{lem:cyclic-balance}
 Assume both sides of the incidence graph have degree at most
 three. Let \(T\) be the number of occurring predicate types,
@@ -162,6 +164,7 @@ than collapsing them to a set.
 
 \begin{lemma}[Collision-free allocation]
 \label{lem:allocation}
+\lean{GIR.Embedding.place_collision_free,GIR.Embedding.place_copies_bound}
 \uses{lem:swap-locality,lem:pair-load}
 For each ordered endpoint pair, rank its incidences from zero
 in the input order. Write a rank as \(bL+s\), with \(0\leq s<L\),
@@ -281,16 +284,40 @@ representations must still be controlled.
 
 \begin{proposition}[Executable constructive retrieval]
 \label{prop:retrieval}
-\uses{thm:geographic-construction,cor:advice-candidates}
+\uses{thm:geographic-construction,cor:advice-candidates,thm:formal-scheduled-scheme}
 \notready
 Establish correspondence of the actual prepared representation,
-including its serialized advice, support checks, cutoff and
-branch selection, with the all-input construction above.
+with the all-input construction above and the generic
+counting contract. The scheduled prepared-scheme theorem
+already establishes support admission, recovery and codec
+properties, but does not by itself establish all generic
+incidence, marker, and advice-fibre obligations.
 The mathematical construction and the executable realization
 are separate claims. In particular, an existing verified
 conditional scheme contract must be matched to the precise
 definitions used in the counting theorem.
 \end{proposition}
+
+\section{Concrete formal interface}
+
+\begin{theorem}[Scheduled prepared-scheme contract]
+\label{thm:formal-scheduled-scheme}
+\lean{GIR.Counting.scheduled_scheme}
+\uses{thm:geographic-construction,cor:advice-candidates}
+For positive integer parameters \(a,b\) with \(2a<b\),
+\(g\geq2\), and a formula whose incidence graph passes
+the finite graph validator, the scheduled prepared object
+satisfies the formal prepared-scheme contract at the scheduled
+cutoff and slack.
+\end{theorem}
+The Lean contract includes dimensions, cluster balance, support
+admission, the geographic bound \(b\deg(t)\leq a(2k)\),
+integer and Boolean recovery, two-cluster advice locality,
+codec round trips on actual advice, and the global serialized
+advice budget. The written geographic construction above
+establishes a stronger distance estimate for its particular
+large branch. The declaration is not a proof of every field
+of the separate generic counting contract.
 
 \section{Advice enumeration}
 
@@ -350,7 +377,7 @@ Each factor depends only on the variables in its assigned cluster.
 
 \begin{proposition}[Executable advice enumeration]
 \label{prop:advice}
-\uses{prop:retrieval,lem:advice-factorization}
+\uses{prop:retrieval,lem:advice-factorization,lem:formal-advice-traversal}
 \notready
 Prove that the concrete enumerator visits each element of its
 finite full and partial candidate domains exactly once, that
@@ -363,6 +390,19 @@ The abstract identity does not require the partial range to equal
 the full range; inclusion in the enumerated partial domain is
 sufficient. An encoded representation must not introduce duplicate
 candidates or exclude a zero-padded partial value.
+
+\begin{lemma}[Formal Cartesian traversal and decoding]
+\label{lem:formal-advice-traversal}
+\lean{GIR.Counting.foldChoices_from_empty,GIR.Counting.prepared_unpack_injective}
+\uses{lem:advice-factorization}
+The incremental Cartesian fold from an empty prefix equals
+the fold over the explicit Cartesian list in its enumerated
+order. Decoding flattened candidates in the prepared
+domain is injective.
+\end{lemma}
+These are traversal and representation results, not by themselves
+a proof of duplicate-free domains or existence, soundness and
+uniqueness of accepted split-advice witnesses.
 
 \section{Linear operators and index coding}
 

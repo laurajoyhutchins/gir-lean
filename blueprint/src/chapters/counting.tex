@@ -235,9 +235,39 @@ the advice domain, and apply the fibre evaluation identity
 (Lemma~\ref{lem:marked-evaluation}).
 \end{proof}
 
+\section{Formal counting interface}
+
+\begin{lemma}[Formal Cartesian expansion]
+\label{lem:formal-cartesian}
+\lean{GIR.Counting.schemeContract_cartesian}
+\uses{lem:cluster-contraction}
+For fixed advice, axis, cutoff and selection, the generic
+executable contraction equals the sum of owned evaluations
+over the Cartesian expansion of the lists of local polynomial
+contributions.
+\end{lemma}
+This is a formal distributivity result for the actual list
+operations. The remaining identification is between these
+tuples of local contributions and the marked reference
+polynomial over global assignments.
+
+\begin{lemma}[Formal structural admission]
+\label{lem:formal-admission}
+\lean{GIR.Counting.scheduled_run_eq}
+\uses{thm:formal-scheduled-scheme}
+For valid parameters and a validated graph, the scheduled
+run equals the following computation: evaluate the signed
+prepared counter at the scheduled cutoff, return failure if
+the value is negative, and otherwise return its natural
+number conversion.
+\end{lemma}
+This rules out structural admission failures under its hypotheses,
+but not a negative result. Eliminating that refusal requires
+counting correctness.
+
 \begin{proposition}[Executable coefficientwise contraction]
 \label{prop:contraction}
-\uses{thm:abstract-reconstruction,prop:advice,prop:retrieval,cor:geographic-cutoff}
+\uses{thm:abstract-reconstruction,prop:advice,prop:retrieval,cor:geographic-cutoff,lem:formal-cartesian}
 \notready
 Prove that the actual polynomial representation, local sums,
 selection enumerator, cluster products and ownership filter
@@ -249,7 +279,7 @@ summands on the basis of equal exponents.
 
 \begin{theorem}[Exact geographic counting]
 \label{thm:counting-correctness}
-\uses{def:model-count,prop:contraction,thm:abstract-reconstruction}
+\uses{def:model-count,prop:contraction,thm:abstract-reconstruction,lem:formal-admission}
 \notready
 For every admissible instance, the scheduled executable geographic
 counter returns its model count without refusal or fallback.

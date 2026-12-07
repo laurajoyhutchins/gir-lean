@@ -161,6 +161,26 @@ the original entry of \(M\), since both selection matrices are
 coordinate inclusions or restrictions.
 \end{proof}
 
+\section{Formal retrieval interface}
+
+\begin{lemma}[Signed decoder exactness on finite databases]
+\label{lem:formal-rir}
+\lean{GIR.Linear.recover_linear}
+\uses{thm:rir}
+In the Lean representation, for a duplicate-free list of
+equal-width, equal-weight masks containing a target \(S\),
+the signed advice contribution plus the sum of the direct
+coefficients times database values equals the target value.
+\end{lemma}
+\begin{proof}
+This is the finite-list form of subset cancellation with the
+advice split. The formal declaration uses the signed subset
+fold rather than the closed-form binomial coefficient.
+\end{proof}
+
+The binomial formula in Theorem~\ref{thm:rir} is not yet
+identified with a formally verified binomial implementation.
+
 \section{Finite advice budget}
 
 For Boolean database entries the hints and their zero-padded
@@ -208,6 +228,21 @@ Also \(q\leq 2^a,\ a\leq 2^a\), and
  q k(2k+1)\leq 2^{14+7a}\leq2^{32a}.
 \]
 Combining these bounds gives \(q B(k,r)\leq L\leq pL\).
+\end{proof}
+
+\begin{lemma}[Formal parameter guarantees]
+\label{lem:formal-parameters}
+\lean{GIR.RobustRetrieval.universal_budget,GIR.RobustRetrieval.parameters_far}
+\uses{thm:rir-parameters}
+For positive integers \(p,q\) with \(2p<q\), the compact
+budget checker accepts the constructed parameters. For any
+two admitted constant-weight masks meeting the direct-read
+cutoff, \(q\) times their Hamming distance is at least
+\((q-p)2k\).
+\end{lemma}
+\begin{proof}
+The two claims correspond to the stated Boolean budget
+theorem and the integer distance theorem, respectively.
 \end{proof}
 
 The schedule uses only integer arithmetic and has

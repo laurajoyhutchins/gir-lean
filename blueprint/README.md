@@ -30,7 +30,7 @@ Start at [content.tex](src/content.tex). The PDF and HTML share the same mathema
 
 Use stable semantic labels and standard dependency annotations. Mark open obligations with the notready annotation. Add Lean declaration links after matching their statements and hypotheses; use leanok only after independent verification of the relevant statement or proof. Declaration existence is not a proof audit.
 
-The initial blueprint deliberately leaves declaration links unbound while the Lean modules are being reorganized. No final result is marked proved.
+The blueprint links selected declarations in the public Lean import closure. A link identifies a formal counterpart or component, not necessarily an identical statement. No theorem is marked fully formalized merely because a related declaration exists. See [formal correspondence](correspondence.md) for the scope of each link. After `lake build`, run `python3 blueprint/checks/check_declarations.py` to check declaration resolution and inspect axiom dependencies.
 
 The robust retrieval chapter develops integer-linear identities, occupied-block restriction and an explicit rational parameter choice. The geographic chapter explains their composition via coordinate swaps; the all-input placement and global advice budget are established as written mathematical arguments. Executable correspondence and uniform bit complexity remain open integration obligations.
 
