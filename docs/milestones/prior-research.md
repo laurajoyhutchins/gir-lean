@@ -1,0 +1,31 @@
+# Reuse of original research
+
+Historical source revision: 446b4bdc36340eea298111b1ce37e304cf19ae95 (MIT). This is provenance only; no build or proof depends on the historical repository. Upstream OAI proofs stay vendored unchanged.
+
+## Native ports in this change
+
+| Historical declaration(s) | Native destination | Scope |
+|---|---|---|
+| QueryStreamFiniteCursor: scan, scan_append, scan_spec, run, run_succ, run_bound, run_complete, run_sound | GIR.Foundations.FiniteCursor | Full port, exact first accepted rank and predicate-call count |
+| QueryStreamCodeSearch: firstRun, firstRun_sound, firstRun_complete, cursor_eq_firstRun, searchMeteredRun, searchMeteredRun_bound, searchRun, searchMeteredRun_eq, searchRun_complete | GIR.Foundations.FiniteSearch | Generic ranked search only; not the old Cayley/ternary candidate code |
+| QueryStreamOuterTotality: terminalRun, terminalRun_sound, terminalRun_complete, rootFuel, countAutoRun, countAutoRun_sound, countAutoRun_complete, countSATWith, countSATWith_correct | GIR.Sparsification.Totality | Full port, exact count conditional on the nontrivial terminal service; conservative potential is not a sharp time bound |
+| QueryStreamConstructiveSignatures: codeSum, codeSum_decode, codeSum_ofFn_decode | GIR.Algebra | Extract generic represented sum and decoding, no signature tuple dependency |
+| QueryStreamConstructiveLeaf: productRun, productRun_correct | GIR.Complexity.ProductAccounting | Adapt historical receipt pattern to the actual GIR left fold; projection and uniform per-call cost composition; not a bit-cost theorem |
+
+Each port's exact source blob is recorded in vendor/SOURCES.json. The new combined build and axiom audit must pass before qualification.
+
+## Theorem-level screening
+
+The historical robust retrieval five modules and FixedBlocks have already been migrated (declaration-name coverage; theorem equivalence must be checked separately when needed). ConstructiveDFS is already native in GIR.Sparsification.Traversal.
+
+- ConstructiveLeaf (blob e29755a00ef470edde3fa8a0cf564fc4743247c1): convolution_correct, readCode_correct, truncProgram and sourceProductRun_correct concern univariate truncated quotient-ring arrays. GIR operates on multivariate sparse signed integer lists. Do not import their large proof closure or identify their costs with GIR's actual runtime. Reuse the represented-operation induction pattern, and prove intermediate support and coefficient mass directly for insertTerm/add/mul/product.
+- ConstructiveSignatures: source_subtree_sum, runTotal_eq_eventTotal, runTotal_callbackWeight and codedTupleRun_decode involve first-occurrence signature representatives. GIR enumerates Cartesian advice domains and bounded masks; the actual advice fold already has foldChoices_exact. The generic sum extraction is reusable; callback-count arguments must be adapted to those actual traversals.
+- SignedIntegration: producedPairRun_correct, producedSignedRun_correct use original Taylor-array decoding and ternary difference pairs, not GIR's marker exponents or first-low-coordinate ownership. Reuse the decode-then-contract proof architecture, not those algorithm-specific statements as GIR theorems.
+- ConstructivePairs: weightedSum_eq_pairFamily, visits_eq_pairCount and codedPairRun_correct concern DifferencePairs.fold; the binary foldMasks requires its own recurrence and exact binomial bound.
+- HighScheduling: prefixRun_eq is a generic optional rank sum; highRun_eq/fullRun_correct depend on the old high-coordinate schedule. GIR does not use that decomposition. A port is justified only at an actual ranked call site.
+- IntegerCoordinates, ConstructiveRing, ConstructivePacking, ConstructiveRecovery: ternary modular ring, interpolation and reconstruction are not used by GIR's exact Int polynomials. Keep their historical results intact; do not reintroduce the old numerical representation as an extra dependency.
+- ConstructivePreparation: normalizeRun_eval is already covered by the recovered exact normalization; queryRun_ambient and queryRun_clauseCount are analogous to the existing GIR raw bridge. Its field and Hermite preparation do not apply to GIR.
+
+## Next proof edges
+
+Connect actual raw leaf to the native traversal via a reachable-width-three representation contract. Prove exact callback count for foldMasks and foldChoices; derive bit-event costs from actual operations. Prove a signed coefficient-mass invariant for every partial accumulator of insertTerm/add/mul, then obtain per-operation bounds for productFoldRun. The extracted generic finite search and sum proofs are available but are not claimed to be used by the current geographic algorithm until a call-site refinement is proved.

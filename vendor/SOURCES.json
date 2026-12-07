@@ -160,5 +160,37 @@
   "qualification": {
     "upstreamRun": 47886201232,
     "qualifiedRevision": "1b908b799a4e67a70b84f402a1598fcf2eb8920c"
-  }
+  },
+  "historicalPorts": [
+    {
+      "path": "eth/proofs/QueryStreamOuterTotality.lean",
+      "blob": "64a58fa09a2cf5d416eefb1635180cf22259c06f",
+      "destination": "GIR/SAT/Sparsification/Totality.lean",
+      "kind": "full port"
+    },
+    {
+      "path": "eth/proofs/QueryStreamFiniteCursor.lean",
+      "blob": "313826084eeae27329f5b09b15ee09ae1e70e5f3",
+      "destination": "GIR/Foundations/FiniteCursor.lean",
+      "kind": "full port"
+    },
+    {
+      "path": "eth/proofs/QueryStreamCodeSearch.lean",
+      "blob": "dc10593342ca04a94a70ccd6d7854bda3150f2c5",
+      "destination": "GIR/Foundations/FiniteSearch.lean",
+      "kind": "generic finite search extraction"
+    },
+    {
+      "path": "eth/proofs/QueryStreamConstructiveSignatures.lean",
+      "blob": "29592fece18b323e18f33e3f5d7b49a4afca6f67",
+      "destination": "GIR/Algebra/RepresentedSum.lean",
+      "kind": "generic represented sum extraction"
+    },
+    {
+      "path": "eth/proofs/QueryStreamConstructiveLeaf.lean",
+      "blob": "e29755a00ef470edde3fa8a0cf564fc4743247c1",
+      "destination": "GIR/Complexity/ProductAccounting.lean",
+      "kind": "adapted product receipt, left fold"
+    }
+  ]
 }

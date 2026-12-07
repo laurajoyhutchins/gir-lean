@@ -31,3 +31,7 @@ Historical source audit, precise hypotheses and resource boundaries:
 [operational audit](complexity-operational-source-audit.md),
 [reuse inventory](complexity-reuse-inventory.md),
 [coupled schedule](complexity-coupled-schedule.md).
+
+## Subsequent integration and prior research
+
+The combined build at 53cc06ef9b65923be8e9e6698284dab89dd00910 built GIR successfully, including the migrated theorem modules, but failed the separate GIRTests target because its library root was missing. See https://github.com/laurajoyhutchins/gir-lean/actions/runs/47890901301 . The missing root is restored in the next change, which also ports original research described in [prior-research.md](prior-research.md). New combined-head qualification is required.
