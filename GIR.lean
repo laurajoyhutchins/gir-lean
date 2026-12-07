@@ -14,5 +14,6 @@ import GIR.Complexity.ProductAccounting
 import GIR.Algebra.PolynomialMass
 import GIR.Algebra.PolynomialSupport
 import GIR.Complexity.ContractionBounds
+import GIR.Complexity.RetrievalMagnitude
 
 /-! Public import root. No final ETH theorem is asserted. -/
