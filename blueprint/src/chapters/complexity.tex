@@ -74,7 +74,7 @@ For fixed parameters, set
 \(D=\sum_{j=0}^{\min(M,\kappa)}\binom{M}{j}\).
 The number of local assignment visits in the direct nested
 enumeration is at most \(A u B D g\,2^L\).
-Every fully expanded marker polynomial has at most \((M+1)^u\)
+Every fully expanded marker polynomial in the contraction has at most \((M+1)^u\)
 distinct exponent vectors.
 \end{lemma}
 \begin{proof}
@@ -93,14 +93,351 @@ These bounds quantify loop counts only. The cost of each visit,
 intermediate coefficient widths and parameter dependence still
 require proof.
 
-\begin{proposition}[Uniform bit cost]
+\section{The finite representation and its cost}
+
+We distinguish the size of the mathematical objects from the cost
+of processing them. The following analysis concerns a source-level
+list algorithm with explicit binary integers, not a native Lean
+runtime complexity theorem.
+
+Write \(m=|P|\), \(M=|I|\), and \(N=n+m+2\), including the
+declared variables even when some do not occur. In this section
+write \(L_0=\binom{2k}{k}\) for a retrieval block capacity and
+\(L_c=\max_{a,s}|X_{a,s}|\) for the largest variable cluster.
+The full and partial advice candidate domains of the constructed
+scheme have sizes \(A\) and at most \(B\), respectively. Let
+\(D_0=\sum_{j=0}^{\min(M,\kappa)}\binom Mj\).
+We use zero for an empty polynomial list; each nonzero entry
+is a pair consisting of an exponent vector of length \(u\) and
+a signed integer coefficient.
+
+\begin{definition}[Coefficient mass]
+\label{def:coefficient-mass}
+For a polynomial \(Q=\sum_e c_e t^e\), put
+\(\|Q\|_1=\sum_e|c_e|\).
+For an intermediate list that may contain repeated exponents,
+use the sum of the absolute values of its entries before combining.
+\end{definition}
+
+\begin{lemma}[Mass inequalities]
+\label{lem:mass-inequalities}
+\uses{def:coefficient-mass}
+Combining equal exponent vectors and removing zero coefficients
+never increases mass. Addition and multiplication obey
+\[
+ \|Q+R\|_1\leq\|Q\|_1+\|R\|_1,\qquad
+ \|QR\|_1\leq\|Q\|_1\|R\|_1.
+\]
+Negation preserves mass, and coefficient projections do not
+increase it. The same upper bounds hold for partially accumulated
+pairwise sums and products in the insertion-list algorithm.
+\end{lemma}
+\begin{proof}
+Apply the triangle inequality when entries are combined.
+For a product, the uncombined list of all ordered term pairs
+has mass exactly the product of the input masses. Any prefix
+of that list has at most this mass; inserting its entries and
+combining equal vectors cannot increase the bound. The addition
+case follows from the mass of the concatenated input lists.
+The remaining claims follow directly from the definitions.
+\end{proof}
+
+\begin{lemma}[Integer widths in geographic contraction]
+\label{lem:integer-width}
+\uses{lem:mass-inequalities,thm:rir,lem:cluster-contraction}
+For the occupied-block construction on a CNF instance, put
+\[
+ Q_0=1+2^{k+1}L_0.
+\]
+For the direct branch the same bound is valid.
+For any enumerated full and split advice, axis and selection,
+the mass of the fully contracted polynomial, before ownership,
+is bounded by
+\[
+ 2^{n+m} Q_0^M.
+\]
+Intermediate polynomial coefficients during local products,
+local sums and cluster products admit this bound as well.
+The signed outer accumulator, including all its partial sums,
+has absolute value at most
+\(A u B D_0\,2^{n+m}Q_0^M\).
+\end{lemma}
+\begin{proof}
+Every candidate hint coordinate is at most \(L_0\).
+There are at most \(2^k\) signed subsets of a target slot;
+the advice-dependent constant therefore has absolute value
+at most \(2^k L_0\), including partial sums during decoding.
+Each direct coefficient is an alternating sum of at most
+\(2^k\) units. At most \(L_0\) occupied slots contribute
+to one retrieval row, with possible repeated variables.
+Consequently the mass of either local or remote retrieval
+part, with or without its coordinate marker, is at most
+\(2^{k+1}L_0\). An unsatisfied-literal factor has mass
+at most \(Q_0\). A selected derivative factor is a scalar
+of absolute value one. A clause factor has mass at most
+twice the product of the relevant factor bounds, accounting
+for the optional constant one.
+
+For a fixed selection, each unselected incidence contributes
+at most one retrieval factor at its predicate, and each
+selected incidence contributes at most one remote retrieval
+factor at the requested variable. Counting the selected
+scalar signs does not require an additional factor of \(Q_0\).
+There are \(m\) clause factors in total. In a cluster with
+\(m_s\) clauses and \(M_s\) such retrieval factors the
+product mass is at most \(2^{m_s}Q_0^{M_s}\).
+The local tests are zero-one gates; summation over the
+cluster's assignments multiplies this bound by at most
+\(2^{|X_{a,s}|}\).
+Over all clusters, the clause counts sum to \(m\),
+the retrieval-factor counts sum to at most \(M\),
+and the assignment-space exponents sum to \(n\).
+The mass inequalities also bound partial folds, scalar signs,
+individual multiplication temporaries and coefficient insertions.
+Finally, ownership cannot increase mass, evaluation at one
+has absolute value at most mass, and the number of outer
+summands is at most \(A u B D_0\).
+\end{proof}
+
+The bit width is thus bounded by an explicit expression of order
+\[
+ 1+n+m+M\log_2 Q_0+\log_2(AuBD_0).
+\]
+At fixed parameters this is \(O(N)\), since \(M\leq3n\),
+\(A,B\leq2^{\delta n}\), and \(D_0\leq2^M\).
+This controls signed cancellation without assuming that intermediate
+coefficients have the width of the final model count.
+For the binary arithmetic in preparation, the address capacity,
+key count and binomial temporaries are parameter-dependent constants;
+indices and graph counts additionally require \(O(\log N)\) bits.
+
+\begin{lemma}[Sparse list operations]
+\label{lem:sparse-cost}
+\uses{lem:marker-degree,lem:integer-width}
+Suppose polynomial lists contain at most one entry per exponent
+vector and omit zero entries, and every exponent coordinate lies
+between zero and \(M\). Write \(J=(M+1)^u\).
+An insertion scans at most \(J\) entries; addition performs at
+most \(J\) insertions and multiplication at most \(J^2\)
+insertions. These operations preserve the representation invariant,
+provided the resulting exponent vectors remain in the stated box.
+For the contraction folds, the box condition holds.
+\end{lemma}
+\begin{proof}
+Insertion scans the list for the matching exponent vector.
+If present, add its coefficient and remove the entry if the
+sum is zero; if absent, insert the new nonzero term.
+This preserves uniqueness, and the zero case does not create
+a new entry. Fold insertion over the second input for addition;
+for multiplication fold it over all ordered term pairs,
+adding their exponent vectors and multiplying their coefficients.
+The intermediate list contains only exponents from already
+processed terms. In a contraction, partial products correspond
+to subsets of the available incidence factors, each of which
+contributes at most one unit to any coordinate. This remains
+true when the remote factor carries its original marker
+rather than separating out a scalar \(t_a\).
+Hence each coordinate is at most \(M\), even in the partial
+products and lists of terms not yet cancelled.
+\end{proof}
+
+With a list-access model charging the size of scanned entries
+and elementary binary integer operations, schoolbook multiplication
+takes quadratic time in the integer width. Exponent comparisons and
+additions require \(O(u\log(M+2))\) bit operations. An upper
+bound for multiplication is therefore a polynomial in the
+coefficient width and exponent width times \(J^3\).
+This is a conservative bound for the actual nested insertion
+method, not a claim of a fast sparse multiplication routine.
+
+\section{Fixed-parameter complexity}
+
+\begin{lemma}[Preparation and traversal envelope]
+\label{lem:preparation-envelope}
+\uses{thm:geographic-construction,lem:sparse-cost}
+For fixed \(a,b,g\), the source-level preparation and admission
+procedures can be implemented with an effective polynomial
+bound in \(N\), and the traversal and local computation with
+an effective bound of the form
+\[
+ C_1 N^{d_1}\bigl(1+A u B D_0 g\,2^{L_c}\bigr),
+\]
+where the positive integers \(C_1,d_1\) depend on the parameters.
+This is a bound in a bit-charged list model, using binary
+integers and standard arithmetic, for the explicit algorithms
+described here.
+\end{lemma}
+\begin{proof}
+At fixed parameters the address length, block capacity, key
+count and subset decoder enumeration size are finite constants.
+The placement algorithm computes type ranks and endpoint-pair
+ranks by scanning prefixes of the input. It creates one slot
+per incidence and obtains occupied blocks by duplicate removal
+and filtering. These operations take polynomially many list
+scans, including repeated sorting of bounded-length types.
+Admission tests scan these same finite lists, count occurrences
+and compare exact integer bounds. Preparation computes one
+coefficient for each ordered pair of slots within a block,
+using a fixed-size signed subset enumeration. Each block
+contains at most \(L_0\) slots; the total stored slot and term
+lists are polynomial in \(N\). Hint keys, binomial operations,
+and the parameter arithmetic have effective finite cost at
+fixed parameters. The direct branch builds only constant
+addresses and singleton retrieval rows.
+
+The full and split candidate traversals use incremental
+Cartesian folds. Their recursion trees have at most the number
+of leaves times one plus the number of coordinates; every
+coordinate domain is nonempty. The bounded-weight mask
+traversal has at most \((M+1)D_0\) nodes, since every prefix
+extends to an accepted leaf by adding zeros. Both traversal
+overheads, including reconstructing leaf lists, are polynomial
+per leaf. The explicit local assignment enumerator constructs
+all binary words of length at most \(L_c\); materializing
+these lists costs \(2^{L_c}\) times a polynomial in \(N\),
+not constant space. Each local test, lookup and assignment
+query scans lists of polynomial size; each local product
+uses at most \(m+M\) factors. Sparse-list arithmetic is
+polynomial in \(N\) at fixed \(u\), by the preceding two
+lemmas. The cluster sums and final contraction product obey
+the same bounds. Summing over the enumeration envelope
+gives the displayed result.
+\end{proof}
+
+The bound can be converted to a conventional finite-alphabet
+machine bound by implementing the list primitives and arithmetic
+on a specified machine. A uniform simulation with a fixed
+polynomial overhead in the total charged work is sufficient
+for the existence of a zero-rate algorithm, since the rate
+parameters may be reduced by the fixed exponent of that
+simulation. It is not sufficient to claim that the simulation
+preserves a particular quantitative exponent. Neither the
+allocation behaviour of a native compiler nor its bit cost
+is being assumed here.
+
+\begin{theorem}[Fixed-parameter rate]
+\label{thm:fixed-rate}
+\uses{lem:preparation-envelope,cor:advice-candidates,thm:geographic-construction}
+For the constructed degree-three instance, the bit-charged
+list algorithm has a bound
+\[
+ C_2 N^{d_2}2^{\alpha n},\qquad
+ \alpha=2\delta+3H_2(\delta)+1/g,
+\]
+with effective parameter-dependent constants.
+\end{theorem}
+\begin{proof}
+The full and split candidate bounds give \(AB\leq2^{2\delta n}\).
+Since \(M\leq3n\) and \(\kappa\leq\lfloor3\delta n\rfloor\),
+extend each selection by zero to a vector of length \(3n\).
+The number of these vectors is at most
+\[
+ \sum_{j=0}^{\lfloor3\delta n\rfloor}\binom{3n}j
+ \leq 2^{3nH_2(\delta)}
+\]
+for \(0<\delta<1/2\), by the binomial entropy bound
+(the empty case is immediate).
+The cluster size is at most \(n/g+C\), including the
+direct branch. Substitute these bounds in the traversal
+envelope, absorbing \(u,g,2^C\) and the additive preparation
+term into the effective constant. All remaining polynomial
+overhead is absorbed in \(d_2\).
+\end{proof}
+
+This result is a fixed-parameter cost argument for the stated
+finite algorithms. It does not establish the correspondence
+of a particular Lean evaluator or native executable to a
+bit-charged list machine. It also does not permit silently
+letting \(g,k\) grow with input size while retaining a
+fixed-parameter big-O constant.
+
+\section{Effective uniformization}
+
+\begin{lemma}[Uniform schedule from effective envelopes]
+\label{lem:uniform-schedule}
+Suppose one fixed, parameterized machine has programs indexed
+by \(j\geq1\), all computing the same total function on
+inputs of size parameter \(n\). Assume the parameter generator
+effectively returns a finite configuration and integers
+\(c_j,d_j\geq1\) certifying the bound
+\[
+ 2^{c_j}(n+2)^{d_j}2^{n/j}
+\]
+for that configuration, with respect to one common machine
+and cost convention. Assume its input encoding has length
+polynomial in \(n+2\), with a fixed exponent.
+Then there is one effective scheduler giving a worst-case
+\(2^{o(n)}\) algorithm for the function.
+\end{lemma}
+\begin{proof}
+On input size \(n\), run the sequential parameter generator
+for at most \(n\) machine steps. Retain the completed prefix
+of configurations. Let
+\(s(n)=\lfloor\sqrt n\rfloor\) and
+\(h(n)=\lceil\log_2(n+2)\rceil\).
+Among the completed configurations select the largest index
+satisfying
+\[
+ c_j+d_jh(n)\leq s(n).
+\]
+If no configuration passes, use the first fixed configuration,
+hardwired once into the machine. The schedule selection and
+bounded generator simulation cost at most a fixed polynomial
+in \(n+2\); the produced configurations have length at most
+the bounded simulation output. For each fixed \(j\), its
+generation finishes after a finite number of steps, and
+\(c_j+d_jh(n)\leq s(n)\) eventually holds.
+Thus the selected index tends to infinity.
+For a selected configuration the certified time is at most
+\(2^{s(n)+n/j}\), apart from the polynomial schedule overhead.
+Its logarithm divided by \(n\) tends to zero. The hardwired
+case occurs only for bounded \(n\).
+\end{proof}
+
+The effective-envelope hypothesis matters: a family of
+asymptotic statements with unspecified constants does not
+supply this scheduler. For geographic contraction, the previous
+proofs suggest an effective route by bounding each primitive
+operation and deriving the constants from the actual parameters.
+Choose rational \(\delta\) sufficiently small and integer \(g\)
+sufficiently large that the fixed rate is below the desired
+rate; this can be done using rational upper bounds on the
+entropy function. Include any fixed simulation overhead in
+this choice. Computing the certificates for the source-level
+machine and proving that they bound the executable are separate
+obligations. The schedule itself need not enumerate the huge
+padding universe.
+
+For arbitrary 3-CNF input, a disjoint sparsifier of rate
+\(\epsilon\) producing at most \(2^{\epsilon n}\) branches
+with at most \(C_\epsilon n\) clauses gives at most
+\(3C_\epsilon n\) copied variables per branch.
+A bounded-occurrence counting rate \(\rho\) then gives
+rate at most \(\epsilon+3C_\epsilon\rho\), in addition
+to the sparsification cost. Choose \(\rho\) after
+\(\epsilon,C_\epsilon\) are fixed. To apply the uniform
+schedule lemma, the sparsifier must be effective with
+explicit branch, time and size bounds and disjointness
+on the declared variables. For arbitrary encodings one
+can first scan the input, normalize literal repetitions,
+remove duplicate clauses and reject an empty clause,
+preserving the declared assignment set. The number of
+distinct non-tautological clauses of width at most three
+is polynomial in \(n\); the original input scan costs
+a fixed polynomial in its length. This isolates a
+polynomial-size instance for the schedule. The cost of
+output and the unused-variable factors must be included.
+
+\begin{proposition}[Uniform executable bit cost]
 \label{prop:bit-cost}
-\uses{prop:retrieval,prop:advice,prop:contraction,lem:enumeration-envelope}
+\uses{prop:retrieval,prop:advice,prop:contraction,thm:fixed-rate,lem:uniform-schedule,prop:reduction}
 \notready
-Give a uniform computable parameter schedule and finite-alphabet
-cost model for the actual executable algorithm. Bound preparation,
-enumeration, polynomial arithmetic, storage and output costs.
-A fixed-parameter arithmetic-operation bound alone does not suffice.
+Qualify the concrete preparation, enumerators, polynomial
+representation and bit-charged operations against one named
+finite-alphabet machine. Derive effective rate envelopes and
+implement the uniform scheduler, including disjoint counting
+sparsification. Verify the resulting bound for the same
+executable computation whose correctness is established.
 \end{proposition}
 
 \begin{theorem}[Target counting theorem]
@@ -117,24 +454,3 @@ testing whether the count is positive. No such consequence is
 claimed here until the target and required reductions have been verified
 for the same computation.
 
-\section{A uniform algorithm versus a family}
-
-A bound for each fixed positive rate does not by itself certify
-a particular uniform executable parameter scheduler. For instance,
-suppose that for every rational \(\epsilon>0\) an effective
-sparsifier produces at most \(2^{\epsilon n}\) disjoint branches,
-each with at most \(C_\epsilon n\) clauses, and that a bounded
-occurrence counter has effective rate \(\rho>0\) and polynomial
-overhead at fixed parameters. Occurrence copying yields at most
-\(3C_\epsilon n\) variables per branch. Thus the counting stage
-has exponential rate at most \(\epsilon+3C_\epsilon\rho\),
-apart from the fixed-parameter polynomial factors and the
-sparsifier's own time bound.
-
-To approach zero rate, first choose the sparsification rate, then
-choose the counting rate relative to its size constant. To prove a
-single \(2^{o(n)}\) implementation, the schedule must also account
-for the growth of all parameter-dependent overheads as \(n\)
-increases. The cost proof must concern the scheduled code,
-including the branch multiplicity, preparation, arithmetic,
-free-variable factors and output. This remains an open obligation.
