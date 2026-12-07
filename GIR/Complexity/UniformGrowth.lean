@@ -177,4 +177,72 @@ theorem principal_rate_eventually (C q : Nat) :
 #print axioms logarithmic_support_sublinear
 #print axioms logPolynomial_eventually_le
 #print axioms principal_rate_eventually
+/-- A vanishing nonnegative rational rate times n, rounded upward by
+one, is sublinear. This charges rounding rather than silently dropping it. -/
+theorem scaledDivision_sublinear (A B : Nat → Nat)
+    (hB : ∀ n, 0 < B n)
+    (hRate : ∀ q : Nat, ∃ N : Nat, ∀ n ≥ N, q*A n ≤ B n) :
+    SublinearExponent (fun n => n*A n / B n+1) := by
+  intro q
+  obtain ⟨N,hN⟩ := hRate (2*q)
+  refine ⟨max N (2*q), fun n hn => ?_⟩
+  have h := hN n (Nat.le_trans (Nat.le_max_left _ _) hn)
+  have hq := Nat.le_trans (Nat.le_max_right N (2*q)) hn
+  have hdiv := Nat.div_mul_le_self (n*A n) (B n)
+  have h1 := Nat.mul_le_mul_left (2*q) hdiv
+  have h2 := Nat.mul_le_mul_left n h
+  have hm : (2*q*(n*A n/B n))*B n ≤ n*B n := by
+    calc
+      _ = 2*q*(n*A n/B n*B n) := by ac_rfl
+      _ ≤ 2*q*(n*A n) := h1
+      _ = n*(2*q*A n) := by ac_rfl
+      _ ≤ n*B n := h2
+  have hh : 2*q*(n*A n/B n) ≤ n := Nat.le_of_mul_le_mul_right hm (hB n)
+  simp only [Nat.two_mul, Nat.add_mul] at hh
+  change q*(n*A n/B n+1) ≤ n
+  simp only [Nat.mul_add, Nat.mul_one]
+  omega
+
+/-- Rounded integer principal exponent, uniformly in n for fixed C. -/
+theorem scheduled_principal_sublinear (C : Nat) :
+    SublinearExponent (fun n => n*(C*(growthScale n)^4*((growthScale n).log2+1)) /
+      (growthScale n)^5+1) := by
+  apply scaledDivision_sublinear
+  · intro n
+    exact Nat.pow_pos (by unfold growthScale; omega)
+  · intro q
+    obtain ⟨S,hS⟩ := principal_rate_eventually C q
+    refine ⟨2^(2^(max 3 S)), fun n hn => hS _ ?_⟩
+    exact Nat.le_trans (Nat.le_max_right 3 S)
+      (Nat.le_trans (growthScale_eventually_ge S n hn) (Nat.le_max_right _ _))
+
+/-- The sparsification exponent includes its own rounded reciprocal rate. -/
+theorem scheduled_sparse_rate_sublinear :
+    SublinearExponent (fun n => n/growthScale n+1) := by
+  have h := scaledDivision_sublinear (fun _ => 1) growthScale
+    (fun n => by unfold growthScale; omega) (by
+      intro q
+      refine ⟨2^(2^(max 3 q)), fun n hn => ?_⟩
+      simp only [Nat.mul_one]
+      unfold growthScale
+      exact Nat.le_trans (Nat.le_max_right 3 q)
+        (Nat.le_trans (growthScale_eventually_ge q n hn) (Nat.le_max_right _ _)))
+  simpa only [Nat.mul_one] using h
+
+/-- Sum of all four uniform growth envelopes, with fixed constants.
+This is an exponent limit, not an upper bound on any machine runtime. -/
+theorem scheduled_combined_envelope_sublinear (C D d : Nat) :
+    SublinearExponent (fun n => (n/growthScale n+1) +
+      (n*(C*(growthScale n)^4*((growthScale n).log2+1))/(growthScale n)^5+1) +
+      2^(5+51200*(growthScale n)^20) + D*(growthScale n)^d*((n+2).log2+1)) :=
+  sublinearExponent_add
+    (sublinearExponent_add
+      (sublinearExponent_add scheduled_sparse_rate_sublinear (scheduled_principal_sublinear C))
+      scheduled_slack_envelope_sublinear)
+    (logarithmic_support_sublinear D d)
+
+#print axioms scaledDivision_sublinear
+#print axioms scheduled_principal_sublinear
+#print axioms scheduled_sparse_rate_sublinear
+#print axioms scheduled_combined_envelope_sublinear
 end GIR.Complexity
