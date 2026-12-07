@@ -1,3 +1,4 @@
+import GIR.Counting.Correctness
 import GIR.Counting.CommonReference
 import GIR.Counting.CountingObservation
 import GIR.Counting.AdviceEnumeration
