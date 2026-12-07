@@ -1,4 +1,4 @@
-import GIR.SAT.Reduction
+import GIR.SAT.OccurrenceBounds
 import GIR.Counting.GeographicCount
 
 /-! Composition of the occurrence reduction with the geographic counting engine. -/
@@ -12,6 +12,53 @@ def count3Run (g k d cap n : Nat) (f : Formula) : Option Nat := do
   let r := reduce n f
   let c ← GIR.Counting.countRun g k d cap r.n r.formula
   pure (2^r.unused*c)
+
+/-- The incidence enumerator preserves all literal positions, in source order. -/
+theorem edges_map_snd_eq (rows : List (List Nat)) :
+    (GIR.Embedding.edges rows).map Prod.snd = rows.flatten := by
+  calc
+    (GIR.Embedding.edges rows).map Prod.snd = rows.zipIdx.flatMap Prod.fst := by
+      simp [GIR.Embedding.edges, List.map_flatMap, List.map_map, Function.comp_def]
+    _ = (rows.zipIdx.map Prod.fst).flatten := by
+      rw [List.flatten_eq_flatMap, List.flatMap_map]
+      rfl
+    _ = rows.flatten := by rw [List.zipIdx_map_fst]
+
+/-- Valid input always passes the actual downstream bounded-degree graph
+    admission test after occurrence reduction. -/
+theorem reduce_validGraph (n : Nat) (f : Formula) (hv : validInput n f = true) :
+    GIR.Embedding.validGraph (reduce n f).n ((reduce n f).formula.map (List.map Prod.fst)) = true := by
+  unfold GIR.Embedding.validGraph
+  rw [Bool.and_eq_true]
+  constructor
+  · apply List.all_eq_true.mpr
+    intro row hr
+    obtain ⟨r, hrow, rfl⟩ := List.mem_map.mp hr
+    simp only [Bool.and_eq_true, decide_eq_true_eq, List.length_map, List.all_eq_true]
+    exact ⟨⟨reduce_width_le n f hv r hrow, reduce_rows_nodup n f r hrow⟩,
+      reduce_rows_in_range n f r hrow⟩
+  · apply List.all_eq_true.mpr
+    intro j _
+    apply decide_eq_true_eq.mpr
+    have he : (GIR.Embedding.edges ((reduce n f).formula.map (List.map Prod.fst))).countP
+        (fun e => e.2 == j) = occurrenceDegree (reduce n f).formula j := by
+      rw [occurrenceDegree, occurrenceIds, List.count_eq_countP, List.map_flatten,
+        ← edges_map_snd_eq, List.countP_map]
+      rfl
+    rw [he]
+    exact reduce_degree_le n f j
+
+/-- The exact reduction theorem also holds for the downstream reference
+    oracle. This does not assert correctness of the geographic counter. -/
+theorem occurrence_oracle_count_preserving (n : Nat) (f : Formula)
+    (hv : validInput n f = true) :
+    GIR.Counting.oracle n f = 2^(reduce n f).unused *
+      GIR.Counting.oracle (reduce n f).n (reduce n f).formula :=
+  occurrence_count_preserving n f hv
+
+#print axioms edges_map_snd_eq
+#print axioms reduce_validGraph
+#print axioms occurrence_oracle_count_preserving
 
 #eval reduce 4 [[(0,true),(1,true)],[(0,false)]]
 #eval count3Run 2 1 0 2 4 [[(0,true),(1,true)],[(0,false)]]
