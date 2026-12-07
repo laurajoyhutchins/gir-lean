@@ -16,5 +16,10 @@ import GIR.Counting.DegreeAccounting
 import GIR.Counting.SelectionTruncation
 import GIR.SAT.OccurrenceBounds
 import GIR.SAT.OccurrenceMultiplicity
+import GIR.Counting.Correctness
+import GIR.Counting.CommonReference
+import GIR.Counting.CountingObservation
+import GIR.Algebra.OwnershipRecovery
+import GIR.Counting.ContractOwnership
 
 /-! Public import root. No final ETH theorem is asserted. -/
