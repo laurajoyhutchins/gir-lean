@@ -15,7 +15,7 @@ theorem scalar_support (u D : Nat) (z : Int) :
   · constructor
     · simp
     · intro i hi
-      have h : i = 0 := by simpa using hi
+      have h : i = 0 := (List.mem_replicate.mp hi).2
       omega
   · simp [KeysWithin, keys]
 
