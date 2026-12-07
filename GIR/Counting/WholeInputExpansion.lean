@@ -134,8 +134,7 @@ theorem markedReference_selectedRows (s : Scheme I H) (n cap : Nat) (f : Formula
   rw [selectionSum_perm hp (obs w) (fun a b hp => selectedRowsProduct_perm s eta axis x a b hp w)]
   unfold selectionSum
   rw [taggedMasks_words]
-  simp only [List.map_map,Function.comp_def]
-  rfl
+  simp only [List.map_map,Function.comp_def] <;> rfl
 
 #print axioms rowSelectionPoly_perm
 #print axioms selectedRowsProduct_perm
