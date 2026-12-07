@@ -5,7 +5,7 @@ open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open GIR.Sparsification
 
-/-- The actual scheduled traversal, rather than a substituted leaf
+/- The actual scheduled traversal, rather than a substituted leaf
 counter, handles ambient free variables and zero-variable terminals. -/
 #eval do
   if scheduledSparseRun 2 1 3 2 ([] : RawCNF 4) != some 16 then
