@@ -24,25 +24,25 @@ private theorem sum_const (xs : List α) (c : Nat) :
   | nil => simp
   | cons x xs ih => simp [ih,Nat.add_mul,Nat.add_comm]
 
-theorem foldChoices_charge (ds : List (List α)) (prefix : List α)
+theorem foldChoices_charge (ds : List (List α)) (prefixRev : List α)
     (z c : Nat) :
-    foldChoices (fun _ a => a+c) ds prefix z = z+domainCard ds*c := by
-  induction ds generalizing prefix z with
+    foldChoices (fun _ a => a+c) ds prefixRev z = z+domainCard ds*c := by
+  induction ds generalizing prefixRev z with
   | nil => simp [foldChoices,domainCard]
   | cons dom ds ih =>
     simp only [foldChoices]
     have he : (fun (a : Nat) (v : α) =>
-        foldChoices (fun _ b => b+c) ds (v::prefix) a) =
+        foldChoices (fun _ b => b+c) ds (v::prefixRev) a) =
         fun a _ => a+domainCard ds*c := by
       funext a v
-      exact ih (v::prefix) a
+      exact ih (v::prefixRev) a
     rw [he,foldl_charge_sum,sum_const]
     simp [domainCard,Nat.mul_assoc]
 
-theorem foldMasks_charge (n cap : Nat) (prefix : Mask) (z c : Nat) :
-    foldMasks (fun _ a => a+c) n cap prefix z =
+theorem foldMasks_charge (n cap : Nat) (prefixRev : Mask) (z c : Nat) :
+    foldMasks (fun _ a => a+c) n cap prefixRev z =
       z+maskLeafCount n cap*c := by
-  induction n generalizing cap prefix z with
+  induction n generalizing cap prefixRev z with
   | zero => simp [foldMasks,maskLeafCount]
   | succ n ih =>
     by_cases hc : cap = 0
@@ -109,7 +109,7 @@ theorem schemeContractionVisits_exact (s : Scheme I H) (cap : Nat) :
 /-- Physical length of the assignment list in the actual schemeClusterSum,
 not the number of accepted assignments. -/
 def clusterVariableCount (s : Scheme I H) (axis color : Nat) : Nat :=
-  ((List.range s.variables.length).filter fun j => s.variables[j]![axis]! == color).length
+  ((List.range s.variables.length).filter fun j => (s.variables[j]!)[axis]! == color).length
 
 def clusterAssignmentVisits (s : Scheme I H) (axis : Nat) : Nat :=
   ((List.range s.colors).map fun color => (words (clusterVariableCount s axis color)).length).sum
