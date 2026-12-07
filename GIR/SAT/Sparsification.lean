@@ -1,6 +1,7 @@
 import GIR.SAT.Sparsification.Bridge
 import GIR.SAT.Sparsification.Density
 import GIR.SAT.Sparsification.VisitTransfer
+import GIR.SAT.Sparsification.ReachableWidth
 
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
