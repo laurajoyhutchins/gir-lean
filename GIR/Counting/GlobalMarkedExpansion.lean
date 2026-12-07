@@ -27,11 +27,6 @@ private theorem rowRemoteFactors_filter (s : Scheme I H) (eta : H) (axis row : N
   rw [remote_filterMap]
   simp only [List.filter_filter,Bool.and_comm]
 
-private theorem product_congr_map (u : Nat) (xs : List α) (f g : α → Poly)
-    (h : ∀ i ∈ xs, PolyEq (f i) (g i)) :
-    PolyEq (product u (xs.map f)) (product u (xs.map g)) :=
-  fun w => observe_product_map_congr w xs f g h (scalar u 1)
-
 /-- The per-row remote factors flatten to exactly the selected incidence
 occurrences, including equal incidence values at distinct positions. -/
 theorem rowRemoteProduct_flat (s : Scheme I H) (n cap : Nat) (f : Formula)
@@ -86,7 +81,7 @@ theorem selectedRows_flat (s : Scheme I H) (n cap : Nat) (f : Formula)
       (product s.width (pairs.map combinedFactor)) := by
     unfold selectedRowsProduct pairs
     rw [List.map_map]
-    apply product_congr_map
+    apply product_map_congr
     intro row _
     exact selectedClause_split s n cap f h eta axis row zs x hs
   have hreg := regroupProduct s.width pairs
