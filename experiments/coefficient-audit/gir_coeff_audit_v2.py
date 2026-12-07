@@ -1,4 +1,4 @@
-"""Independent toy translation of GirGeographicCount/GirLinear at PR #536.
+"""Independent finite audit of signed geographic retrieval and coefficient ownership.
 Not a Lean replay. Checks all eta for d=0; selected eta for d=1.
 """
 from itertools import product, combinations
@@ -24,7 +24,7 @@ def disj(s,t): return not any(a and b for a,b in zip(s,t))
 def signed(s,f): return sum((-1)**sum(w)*f(w) for w in words(len(s)) if all(a<=b for a,b in zip(w,s)))
 def coeff(s,t,d): return signed(s,lambda w: int(sum(w)>d and disj(w,t) and sum(a and not b for a,b in zip(s,t))>d))
 
-def audit(xs,ys,edges,blocks,k,d,cap,eta_limit=None):
+def audit(xs,ys,edges,blocks,k,d,cap,eta_limit=None,mutation=None,export=None):
     # edge tuple (row,var,sign,block,mask); block labels are derived from endpoints
     u=2*k; z=(0,)*u; n=len(xs); g=2; keys=[w for w in words(u) if sum(w)<=d]
     assert all(len(set(e[1] for e in edges if e[0]==r))==sum(e[0]==r for e in edges)<=3 for r in range(len(ys)))
@@ -41,7 +41,9 @@ def audit(xs,ys,edges,blocks,k,d,cap,eta_limit=None):
         e=edges[i]; s=e[4]; h=dict(zip(keys,eta[e[3]])); c=0 if remote else signed(s,lambda w:h.get(w,0) if sum(w)<=d else 0)
         a={z:c} if c else {}
         for v,c,deg in terms[i]:
-            if x[v] and (axis is None or bool(deg[axis])==remote): a=add(a,{deg:c})
+            if x[v] and (axis is None or bool(deg[axis])==remote):
+                if mutation=="degree" and axis is not None and remote: deg=tuple(v+int(j==axis) for j,v in enumerate(deg))
+                a=add(a,{deg:c})
         return a
     def direct(eta):
         out={}
@@ -99,7 +101,7 @@ def audit(xs,ys,edges,blocks,k,d,cap,eta_limit=None):
                                         a=part(i,eta,axis,False,x);fs.append(add({z:1},scale(a,-1)) if e[2] else a)
                                 a=scale(prod(fs,z),-1);ps.append(a if any_sel else add({z:1},a))
                             for i in selected:
-                                if xs[edges[i][1]][axis]==color:ps.append(part(i,eta,axis,True,x))
+                                if (ys[edges[i][0]][axis] if mutation=="cluster" else xs[edges[i][1]][axis])==color:ps.append(part(i,eta,axis,True,x))
                             cp=add(cp,prod(ps,z))
                         cluster_ps.append(cp)
                     p=prod(cluster_ps,z)
@@ -107,19 +109,35 @@ def audit(xs,ys,edges,blocks,k,d,cap,eta_limit=None):
                     nonzero_mask+=bool(p and size);acc=add(acc,p)
         return acc,mask_count,nonzero_mask
     metrics=Counter(etas=len(all_eta),copies=blocks,remote_terms=sum(sum(deg)>0 for ts in terms for v,c,deg in ts),axes_with_two_clusters=sum(len({x[a] for x in xs})==2 for a in range(u)))
-    total=0
+    total=0; direct_total=0; exported=[]
+    # Independent RIR test: evaluate each signed subset identity directly
+    # over the full occupied database, without using coeff() or part().
+    for x in words(n):
+        eta=fullhint(x)
+        for i,e in enumerate(edges):
+            b=bs[e[3]]; s=e[4]; h=dict(zip(keys,eta[e[3]]))
+            raw=sum((-1)**sum(w)*(h[w] if sum(w)<=d else sum(x[t[1]] for t in b if disj(w,t[4]) and sum(a and not z for a,z in zip(s,t[4]))>d)) for w in words(u) if all(a<=b for a,b in zip(w,s)))
+            translated=sum(part(i,eta,None,False,x).values())
+            assert raw==translated==x[e[1]], ('decoder',x,i,raw,translated)
+            metrics['decoder_checks']+=1
     for eta in all_eta:
-        ref=direct(eta);owned={}; metrics['reference_nonzero_coefficients']+=len(ref);metrics['negative_coefficients']+=sum(v<0 for v in ref.values())
+        ref=direct(eta); direct_total+=sum(ref.values());owned={}; axes=[]; metrics['reference_nonzero_coefficients']+=len(ref);metrics['negative_coefficients']+=sum(v<0 for v in ref.values())
         for a in range(u):
             got,m,r=axis_poly(eta,a);want={e:v for e,v in ref.items() if e[a]<=cap}; assert got==want,('axis',eta,a,got,want)
-            metrics['axis_comparisons']+=1;metrics['masks']+=m;metrics['nonzero_remote_masks']+=r
-            own={e:v for e,v in got.items() if next((j for j,v in enumerate(e) if v<=cap),None)==a}; owned=add(owned,own)
+            axes.append(got); metrics['axis_comparisons']+=1;metrics['masks']+=m;metrics['nonzero_remote_masks']+=r
+            own={e:v for e,v in got.items() if (e[a]<=cap if mutation=="tie" else next((j for j,v in enumerate(e) if (v<cap if mutation=="strict" else v<=cap)),None)==a)}; owned=add(owned,own)
             if own:metrics['nonempty_owned_axes']+=1;metrics['nonfirst_owned_axes']+=int(a>0)
         assert owned==ref,('owned',eta,owned,ref);metrics['owned_comparisons']+=1
         total+=sum(owned.values())
+        if export is not None:
+            pack=lambda p:[[list(e),v] for e,v in sorted(p.items())]
+            exported.append({'eta':eta,'reference':pack(ref),'axes':[pack(a) for a in axes],'owned':pack(owned)})
     oracle=sum(all(any(x[e[1]]==e[2] for e in edges if e[0]==r) for r in range(len(ys))) for x in words(n))
     # selected d=1 eta includes all attainable eta; impossible omitted contribute zero by construction
+    assert direct_total==oracle,('direct_end_to_end',direct_total,oracle)
     assert total==oracle,(total,oracle)
+    metrics['direct_sat_checks']=1
+    if export is not None: export.update(xs=xs,ys=ys,edges=edges,blocks=blocks,k=k,d=d,cap=cap,expected=exported,oracle=oracle)
     metrics['count']=total;return dict(metrics)
 
 def planted(rng,k,d,copies):
@@ -146,19 +164,48 @@ def cyclic(rng,n,k):
             pair=(xs[v],ys[row]);i=rank[pair];rank[pair]+=1;s=masks[i%len(masks)];key=(i//len(masks),swap(s,*pair));b=bmap.setdefault(key,len(bmap));es.append((row,v,rng.randrange(2),b,s))
     return xs,ys,es,len(bmap)
 
-if __name__=='__main__':
-    rng=random.Random(347);agg=Counter();cases=[]
+
+def support_cap(xs,ys,es,k,d):
+    return (sum(max([sum(a!=b for a,b in zip(ys[row],xs[tv])) for tr,tv,ts,tb,tm in es if tb==block and coeff(mask,tm,d)]+[0]) for row,v,sign,block,mask in es)+2*k-1)//(2*k)
+
+def original_cases():
+    rng=random.Random(347)
     for t in range(20):
         k=2;d=0;c=1 if t<12 else 2;xs,ys,es=planted(rng,k,d,c)
-        # Compute the actual support gate cap rather than a loose edge count.
-        cap=(sum(max([sum(a!=b for a,b in zip(ys[row],xs[tv])) for tr,tv,ts,tb,tm in es if tb==block and coeff(mask,tm,d)]+[0]) for row,v,sign,block,mask in es)+2*k-1)//(2*k)
-        m=audit(xs,ys,es,c,k,d,cap);agg.update(m);cases.append({'kind':'planted','k':k,'d':d,**m})
+        yield xs,ys,es,c,k,d,support_cap(xs,ys,es,k,d),None
     for t in range(16):
-        k=1 if t<8 else 2;d=0;n=rng.randint(2,4);xs,ys,es,c=cyclic(rng,n,k);cap=len(es)
-        m=audit(xs,ys,es,c,k,d,cap);agg.update(m);cases.append({'kind':'cyclic','k':k,'d':d,**m})
+        k=1 if t<8 else 2;d=0;n=rng.randint(2,4);xs,ys,es,c=cyclic(rng,n,k)
+        yield xs,ys,es,c,k,d,len(es),None
     for t in range(4):
-        k=3;d=1;c=1;xs,ys,es=planted(rng,k,d,c);cap=len(es)
-        m=audit(xs,ys,es,c,k,d,cap,eta_limit=4);agg.update(m);cases.append({'kind':'planted','k':k,'d':d,**m})
-    assert all(agg[key]>0 for key in ('remote_terms','axes_with_two_clusters','negative_coefficients','nonzero_remote_masks','nonfirst_owned_axes'))
-    assert any(c['copies']>1 for c in cases)
-    print(json.dumps({'seed':347,'cases':len(cases),'totals':dict(agg),'cases_detail':cases},indent=2))
+        k=3;d=1;c=1;xs,ys,es=planted(rng,k,d,c)
+        yield xs,ys,es,c,k,d,len(es),4
+
+def targeted(seed):
+    rng=random.Random(seed); k=2;d=0;c=1
+    # Masks share the first bit, forcing a remote marker at axis 0.
+    l=tuple(rng.randrange(2) for _ in range(4));r=tuple(1-x for x in l)
+    s=(0,0,1,1);t=(0,1,0,1)
+    if rng.randrange(2): s,t=t,s
+    xs=[];ys=[];es=[]
+    for v,m in enumerate((s,t)):
+        x,y=swap(m,l,r);xs.append(x);ys.append(y);es.append((v,v,rng.randrange(2),0,m))
+    return xs,ys,es,c,k,d,support_cap(xs,ys,es,k,d),None
+
+if __name__=='__main__':
+    import argparse, pathlib
+    parser=argparse.ArgumentParser();parser.add_argument('--seeds',type=int,default=2000);parser.add_argument('--out',type=pathlib.Path,default=pathlib.Path('.'));args=parser.parse_args()
+    agg=Counter(); base=Counter(); exports=[]; mutations={}; seeds=[]
+    for case in original_cases():
+        export={};m=audit(*case,export=export);base.update(m);exports.append(export)
+        for mut in ('strict','degree','cluster','tie'):
+            if mut in mutations:continue
+            try: audit(*case,mutation=mut)
+            except AssertionError as e: mutations[mut]={'case':len(exports)-1,'failure':repr(e.args)[:500]}
+    for seed in range(args.seeds):
+        case=targeted(seed);m=audit(*case);agg.update(m)
+        if m.get('nonfirst_owned_axes',0) and len(seeds)<20:seeds.append(seed)
+    assert len(mutations)==4,mutations
+    args.out.mkdir(parents=True,exist_ok=True)
+    (args.out/'gir_coeff_cases.json').write_text(json.dumps(exports,separators=(',',':'))+'\n')
+    receipt={'original_cases':len(exports),'original_totals':dict(base),'targeted_cases':args.seeds,'targeted_totals':dict(agg),'nonfirst_example_seeds':seeds,'mutations':mutations}
+    (args.out/'gir_coeff_receipt_v2.json').write_text(json.dumps(receipt,indent=2)+'\n');print(json.dumps(receipt,indent=2))

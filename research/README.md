@@ -1,11 +1,5 @@
-# Archived parallel research
+# Research specifications
 
-The following are exact source snapshots outside the default Lake build:
+The candidate [machine acceptance contract](contract/README.md) describes an operational target for the exact counting algorithm. It is separate from the default Lean library until its dependencies and mathematical statements are qualified.
 
-- frozen-contract: upstream PR #538, separate finite-alphabet machine contract and coefficient audit.
-- proof-obligations: upstream PR #529, includes intentionally unproved statements.
-- shared-integration: upstream PR #532, conditional sparsification adapter with external dependencies.
-
-Each has a source-import manifest. Historical scripts may refer to the original repository layout and are not qualified here. PR #539 is a separate historical qualification branch, not a new mathematical dependency; see https://github.com/laurajoyhutchins/eth-disproof-rust/pull/539.
-
-Review and integrate individual modules only after their dependencies and statements are checked. Do not import drafts into the core merely to satisfy the build.
+Use independent finite experiments in `experiments/` for counterexamples and regression evidence. Experiments do not establish universal correctness or asymptotic bounds.

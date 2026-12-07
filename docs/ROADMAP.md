@@ -1,18 +1,31 @@
-# Proof roadmap
+# Mathematical roadmap
 
-## Imported core
+The object of study is the exact model count of a finite Boolean formula with a declared number of variables, including variables that do not occur in any clause.
 
-Source-pinned candidate integration through upstream PR #543. Historical kernel replay is documented in docs/source, but the new package must be independently checked.
+## 1. Robust retrieval (Theorem 8)
 
-## Open obligations
+Construct constant-weight addresses, signed integer inclusion-exclusion recovery, bounded advice and executable codecs. Prove the decoder reconstructs the requested entry from actual advice and permitted reads.
 
-1. Complete occurrence-copy bijection and size overhead.
-2. Establish Cartesian enumeration multiplicity, split-side advice checks and advice-fibre enumeration.
-3. Prove remote-selection expansion, truncation, unique ownership and coefficientwise correctness for the actual counter.
-4. Show totality and all-input admission, including small inputs.
-5. Prove uniform parameter, representation, allocation and bit-operation costs; connect to a named finite-alphabet machine.
-6. Compose with disjoint counting sparsification and prove the resulting subexponential bound for the same executable algorithm.
+## 2. Geographic retrieval (Theorem 6)
 
-## Migration policy
+For an admissible incidence graph, construct balanced finite addresses, occupied copies and a two-local retrieval scheme. Establish finite dimensions, signed incidence multiplicity, exact recovery, marker distances, advice size and locality. Account for small instances without using a reference-count fallback.
 
-First preserve exact source blobs and replay. Then refactor into semantic namespaces for robust retrieval, geography, counting, SAT and complexity, one dependency-closed PR at a time. The shared sparsification adapter (#532), draft theorem graph (#529), separate frozen acceptance contract (#538), and qualification-only branch (#539) must not be treated as proved core imports. No Rust or compiler dependency belongs in the mathematical core.
+## 3. Geographic counting
+
+The counting argument should consume an abstract executable scheme, independently of its construction. Prove:
+
+- Advice fibres and split-side checks enumerate each assignment with exactly the required multiplicity.
+- Local assignments form an exact Cartesian decomposition of the global assignment space.
+- Signed marked polynomial expansion and truncation preserve the relevant coefficients.
+- First qualifying coordinate ownership partitions coefficients disjointly and exhaustively.
+- The sum of owned coefficients equals the model count, and the executable result is nonnegative.
+
+## 4. Reductions
+
+Prove the occurrence-copy bijection, literal and clause preservation, size overhead and unused-variable multiplicity. Establish disjoint or otherwise count-preserving sparsification of arbitrary finite 3-CNF.
+
+## 5. Uniform complexity
+
+Choose one computable parameter schedule, bound preparation, advice enumeration, local assignment enumeration, polynomial arithmetic and representation costs, and connect them to a finite-alphabet operational model. Prove correctness, totality and uniform worst-case subexponential time for the same executable artifact.
+
+The statements above describe research obligations, not completed theorems. Successful finite tests and local kernel-checked lemmas are necessary evidence but not an end-to-end result.

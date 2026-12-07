@@ -67,7 +67,7 @@ nondegeneracy as specified in the contract README.
 Mazor–Pass Lemma 13 supplies non-disjoint decision branching; in rule 1
 the second branch does not impose not-a. Corollary 11 is parameterized
 by m rather than n. Neither establishes exact disjoint count composition
-in the frozen domain. Qualify #532's disjoint sparsifier independently:
+in the frozen domain. Qualify a disjoint counting sparsifier independently:
 partition of satisfying assignments, termination, per-branch sparse
 density, number of branches and total bit cost, exact occurrence-copy
 bijection and unused-variable multiplier. Rate conversion from leaf N
