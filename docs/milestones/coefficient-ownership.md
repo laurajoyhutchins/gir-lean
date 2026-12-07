@@ -1,6 +1,6 @@
 # exhaustive coefficient ownership and truncation
 
-Status: mathematical scope implemented and kernel-qualified at the prior combined revision; review remediation requires its own fresh combined qualification.
+Status: mathematical scope and semantic-name review remediation implemented. The review child passed kernel and blueprint checks; exact integrated-head qualification remains required.
 
 ## Mathematical scope
 
@@ -67,3 +67,7 @@ roles. Previous module imports and declaration names are compatibility shims
 until dependent milestones migrate. The earlier CI receipt predates this
 refactor; the new candidate must be qualified independently. No shared namespace
 migration, changes to runtime operators, or strengthened proof hypotheses.
+
+## Integrated review receipt
+
+The semantic-name review child #56 passed kernel run [47898246994](https://github.com/laurajoyhutchins/gir-lean/actions/runs/47898246994) and blueprint run [47898247000](https://github.com/laurajoyhutchins/gir-lean/actions/runs/47898247000) at `c6c4386d9c2029ccbe35e270c6c42d20fd98f505`. Its merge commit `1b60628c75dc0eae7c1547c6d35cd04412ced021` and the replay-request commit `f9380817616fe66ed7ed268f23f1caf796eb9c25` have the identical Git tree `f9c88cae1243502d5456fa63cb896b9ce5624774`. This receipt documents source identity, not a new CI execution.
