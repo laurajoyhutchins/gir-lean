@@ -1,15 +1,29 @@
-# count-preserving bounded-occurrence reduction
+# Count-preserving bounded-occurrence reduction
 
-Status: open proof obligation. This work packet states the required result; it is not a theorem or evidence that the milestone is complete.
+Status: combined proof candidate. The semantic and structural theorems are implemented in GIR/SAT; the results-layer bridge connects them to the actual graph admission and reference counting oracle. Qualification of the latest integrated revision is required before merging.
 
-## Mathematical scope
+## Mathematical contract
 
-Prove the directed implication cycle forces all copies equal, the occurrence numbering is a bijection with literal positions, and reduced satisfying assignments correspond exactly to satisfying assignments on used variables. Restore the factor 2^unused, derive degree ≤3, width ≤3 and linear size overhead in the occurrence count, handle duplicates, tautologies and empty clauses explicitly. Own GIR/SAT; no counting or scheme imports. Named exact reduction theorem and finite edge-case fixtures required.
+For valid input (n,F), write (r=\operatorname{reduce}(n,F)), (L=|F.\mathrm{flatten}|) and (m=|F|). The executable reduction satisfies:
 
-## Acceptance gate
+- Exact count: original model count equals (2^{r.\mathrm{unused}}) times the reduced model count.
+- Exactly (L) copy variables; at most (m+L) rows and (3L) literal positions.
+- Degree at most three, clause width at most three, distinct in-range identifiers within each clause.
+- The actual geographic graph admission check accepts the reduced instance. Duplicate literals, tautologies, empty rows and unused variables retain exact semantics.
 
-- Review the exact mathematical statement and dependency hypotheses before changing shared interfaces.
-- Implement the named result on the actual executable definitions, preserving full multiplicities and signed arithmetic.
-- All new declarations must pass pinned Lean kernel replay; record exact revision, commands and transitive axiom dependencies. No sorry, admit, unauthorized axioms, or weaker surrogate.
-- Include focused independent regression or differential fixtures where useful; finite fixtures alone cannot close the milestone.
-- Integrate narrower lemma PRs into this branch; merge the milestone only when its mathematical acceptance result and all declared dependencies are qualified.
+## Formal declarations
+
+- `GIR.Reduction.cycle_satisfied_iff` (PR #17).
+- `GIR.Reduction.numberRows_bijective` (PR #27).
+- `GIR.Reduction.project_satisfying_reduce`, `lift_satisfies_reduce` (PR #31).
+- `GIR.Reduction.occurrence_count_preserving`, `reduce_unused_exact` (PR #33).
+- `GIR.Reduction.occurrence_structural_bounds`, `occurrence_reduction_correct` (PR #36).
+- `GIR.Reduction.reduce_validGraph`, `occurrence_oracle_count_preserving` (results-layer bridge).
+
+All structural bounds count literal positions with multiplicity. They do not establish a machine bit-cost bound. The oracle identity is a mathematical specification, not a replacement for or correctness proof of the geographic algorithm.
+
+## Qualification
+
+The combined SAT proof candidate at d0480334d5b6c2d0bb75362fcc92d0c455240d37 passed focused pinned Lean 4.34.1 replay (56 examples) and repository kernel CI (run 47893481029). The new admission/oracle bridge was checked locally against the exact defining expressions; its actual imported-module replay and the additional fixtures must pass full CI on the new head. Use `lake build`, `python3 scripts/check_dependencies.py`, and `bash scripts/check.sh`; the current replay audits all transitive axioms against the foundational allowlist. No unauthorized axioms, executable changes, or exponential fallback are permitted.
+
+Integrate the child histories into the milestone only after exact-head qualification and review.
