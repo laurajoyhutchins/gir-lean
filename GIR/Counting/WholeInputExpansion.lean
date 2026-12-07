@@ -14,28 +14,12 @@ def selectedRowsProduct (s : Scheme I H) (eta : H) (axis : Nat)
   product s.width ((List.range s.predicates.length).map fun row =>
     rowSelectionPoly s eta axis x (zs.filter fun z => (s.edge z.1).1 == row))
 
-private theorem chosen_zip (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool)
-    (zs : List (I × Bool)) :
-    chosenFactors (zs.map fun z => unsatisfiedBranches s eta axis z.1 x) (zs.map Prod.snd) =
-      zs.map (selectedBranch s eta axis x) := by
-  induction zs with
-  | nil => rfl
-  | cons z zs ih =>
-    unfold chosenFactors at ih
-    simp only [List.map_cons,chosenFactors,List.zipWith_cons_cons,selectedBranch]
-    rw [ih]
-
-private theorem any_snd (zs : List (I × Bool)) : (zs.map Prod.snd).any id = zs.any Prod.snd := by
-  induction zs with
-  | nil => rfl
-  | cons z zs ih => simp [ih]
-
 theorem rowSelectionPoly_perm (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool)
     (zs ts : List (I × Bool)) (hp : zs.Perm ts) :
     PolyEq (rowSelectionPoly s eta axis x zs) (rowSelectionPoly s eta axis x ts) := by
   unfold rowSelectionPoly selectedClause
   dsimp only
-  rw [chosen_zip,chosen_zip,any_snd,any_snd,hp.any_eq (f := Prod.snd)]
+  rw [chosenFactors_zip,chosenFactors_zip,any_map_snd,any_map_snd,hp.any_eq (f := Prod.snd)]
   have hh := fold_product_perm (hp.map (selectedBranch s eta axis x)) (scalar s.width 1)
   intro w
   cases ts.any Prod.snd <;> simp only [Bool.false_eq_true,ite_false,ite_true,observe_add,observe_neg,product,hh w]
