@@ -11,10 +11,11 @@ allowed = {
     "Algebra": {"Algebra", "Foundations"},
     "CSP": {"CSP", "Foundations"},
     "RobustRetrieval": {"RobustRetrieval", "Foundations", "Algebra"},
-    "Geography": {"Geography", "RobustRetrieval", "Algebra", "CSP", "Foundations"},
-    "Counting": {"Counting", "Geography", "RobustRetrieval", "Algebra", "CSP", "Foundations"},
+    "Scheme": {"Scheme", "Algebra", "CSP", "Foundations"},
+    "Geography": {"Geography", "Scheme", "RobustRetrieval", "Algebra", "CSP", "Foundations"},
+    "Counting": {"Counting", "Scheme", "Geography", "RobustRetrieval", "Algebra", "CSP", "Foundations"},
     "SAT": {"SAT", "CSP", "Foundations", "Algebra"},
-    "Results": {"Results", "SAT", "Counting", "Geography", "RobustRetrieval", "Algebra", "CSP", "Foundations"},
+    "Results": {"Results", "Scheme", "SAT", "Counting", "Geography", "RobustRetrieval", "Algebra", "CSP", "Foundations"},
 }
 def group(m):
     parts = m.split(".")
@@ -64,6 +65,10 @@ for m in modules:
         for d in closure(m):
             if group(d) not in allowed[g]:
                 raise SystemExit(f"Forbidden dependency: {m} -> {d}")
+for m in ("GIR.Counting.Algorithm", "GIRTests.AbstractScheme"):
+    for d in closure(m):
+        if group(d) not in {"Counting", "Scheme", "Algebra", "CSP", "Foundations"}:
+            raise SystemExit(f"Construction-dependent generic engine: {m} -> {d}")
 if "--order" in sys.argv:
     print("\n".join(m.replace(".", "/") for m in order))
 else:

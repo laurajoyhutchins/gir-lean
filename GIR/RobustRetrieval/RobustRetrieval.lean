@@ -1,11 +1,9 @@
-import Lean
+import GIR.Foundations.BitWords
 
 /-! Executable robust retrieval, Mazor--Pass, ECCC TR26-347, Theorem 8.
 The integer-linear decoder is restricted to advice and distant data reads.
 The asymptotic advice-budget existence proof is a separate obligation. -/
 namespace GIR.RobustRetrieval
-
-abbrev Mask := List Bool
 
 def weight : Mask → Nat
   | [] => 0

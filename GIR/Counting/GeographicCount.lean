@@ -1,24 +1,14 @@
 import GIR.Geography.MarkedRetrieval
+import GIR.Counting.Algorithm
 
 /-! Section 4 geographic counting on the prepared representation. All arithmetic is exact. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval GIR.Embedding
 
-/-- Enumerate a Cartesian product incrementally, without materializing it. -/
-def foldChoices (f : List α → β → β) : List (List α) → List α → β → β
-  | [],acc,z => f acc.reverse z
-  | dom::rest,acc,z => dom.foldl (fun a v => foldChoices f rest (v::acc) a) z
-
 def unpack (width : Nat) : Nat → List Int → Hints
   | 0,_ => []
   | n+1,xs => xs.take width :: unpack width n (xs.drop width)
 
-/-- Enumerate only masks of weight at most cap; no rejected high-weight leaves. -/
-def foldMasks (f : Mask → β → β) : Nat → Nat → Mask → β → β
-  | 0,_,acc,z => f acc.reverse z
-  | n+1,cap,acc,z =>
-    let z' := foldMasks f n cap (false::acc) z
-    if cap == 0 then z' else foldMasks f n (cap-1) (true::acc) z'
 /-- A clause's polynomial is 1 minus its unsatisfied-literal product.
     Selecting remote incidences differentiates that product once at each
     selected slot. Empty selection includes the constant term 1. -/
@@ -57,18 +47,66 @@ def contract (p : Prepared) (eta gamma : Hints) (axis cap : Nat)
     clusterSum p eta gamma axis color selected)
   ((prod.filter fun (e,_) => owner cap e == some axis).map Prod.snd).sum
 
-/-- Actual geographic algorithm, with explicit parameters. No global
-    assignment enumeration, no default count on failed admission. -/
+/-- The concrete occupied-copy construction viewed through the abstract
+executable interface. The actual decoder and split checks are unchanged. -/
+def preparedView (p : Prepared) : Scheme Incidence Hints where
+  width := 2*p.placement.k
+  colors := p.placement.g
+  variables := p.placement.variables
+  predicates := p.placement.predicates
+  incidences := p.incidences
+  edge := Incidence.edge
+  positive := Incidence.positive
+  terms := Incidence.terms
+  adviceConstant := fun eta i => GIR.Linear.constant i.mask p.d
+    (fun s => lookup p.keys eta[i.copy]! s)
+  domains := hintDomains p
+  unpack := unpack p.keys.length p.blocks.length
+  localChecks := localChecks p
+  advice := fun x => p.blocks.map fun b => hintVector p.keys b x (fun _ => true)
+
+theorem schemeLinearPart_prepared (p : Prepared) (eta : Hints) (axis : Nat)
+    (remote : Bool) (i : Incidence) (x : Nat → Bool) :
+    schemeLinearPart (preparedView p) eta axis remote i x = linearPart p eta axis remote i x := rfl
+
+theorem schemeClausePart_prepared (p : Prepared) (eta : Hints) (axis row : Nat)
+    (selected : List (Incidence × Bool)) (x : Nat → Bool) :
+    schemeClausePart (preparedView p) eta axis row selected x =
+      clausePart p eta axis row selected x := rfl
+
+theorem schemeClusterSum_prepared (p : Prepared) (eta gamma : Hints) (axis color : Nat)
+    (selected : List (Incidence × Bool)) :
+    schemeClusterSum (preparedView p) eta gamma axis color selected =
+      clusterSum p eta gamma axis color selected := rfl
+
+theorem schemeContract_prepared (p : Prepared) (eta gamma : Hints) (axis cap : Nat)
+    (selection : Mask) :
+    schemeContract (preparedView p) eta gamma axis cap selection =
+      contract p eta gamma axis cap selection := rfl
+
+/-- The actual scheduled entry points now execute the scheme-parametric engine. -/
 def countPrepared (p : Prepared) (cap : Nat) : Int :=
-  let domains := hintDomains p
-  let unpackHints := unpack p.keys.length p.blocks.length
-  foldChoices (fun etaFlat sum =>
-    let eta := unpackHints etaFlat
-    (List.range (2*p.placement.k)).foldl (fun sum axis =>
-      foldChoices (fun gammaFlat sum =>
-        let gamma := unpackHints gammaFlat
-        foldMasks (fun mask sum => sum + contract p eta gamma axis cap mask)
-          p.incidences.length cap [] sum) domains [] sum) sum) domains [] 0
+  countScheme (preparedView p) cap
+
+/-- Exact definitional correspondence to the pre-extraction counting loop. -/
+theorem countPrepared_original (p : Prepared) (cap : Nat) :
+    countPrepared p cap =
+      let domains := hintDomains p
+      let unpackHints := unpack p.keys.length p.blocks.length
+      foldChoices (fun etaFlat sum =>
+        let eta := unpackHints etaFlat
+        (List.range (2*p.placement.k)).foldl (fun sum axis =>
+          foldChoices (fun gammaFlat sum =>
+            let gamma := unpackHints gammaFlat
+            foldMasks (fun mask sum => sum + contract p eta gamma axis cap mask)
+              p.incidences.length cap [] sum) domains [] sum) sum) domains [] 0 := rfl
+
+#print axioms schemeLinearPart_prepared
+#print axioms schemeClausePart_prepared
+#print axioms schemeClusterSum_prepared
+#print axioms schemeContract_prepared
+#print axioms countPrepared_original
+
 /-- Finite-parameter executable gate. `cap` must cover the marker-degree
     average; this is checked using the actual coefficients, not guessed. -/
 def countRun (g k d cap n : Nat) (f : Formula) : Option Nat := do

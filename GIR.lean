@@ -1,3 +1,4 @@
+import GIR.Scheme.Contract
 import GIR.Counting.ConcreteLocality
 import GIR.Counting.Scheduled
 import GIR.Results.BoundedOccurrence

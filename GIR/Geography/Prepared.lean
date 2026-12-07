@@ -1,5 +1,5 @@
 import GIR.CSP.Instance
-import GIR.Algebra.Polynomial
+import GIR.Scheme.Executable
 import GIR.Geography.Embedding
 import GIR.RobustRetrieval.Linear
 
@@ -8,12 +8,6 @@ namespace GIR.Counting
 open GIR.RobustRetrieval GIR.Embedding
 
 def mismatches (x y : Address) : Exponent := List.zipWith (fun a b => if a == b then 0 else 1) x y
-
-structure LinearTerm where
-  varId : Nat
-  coefficient : Int
-  degree : Exponent
-  deriving Repr
 
 structure Incidence where
   edge : Edge
