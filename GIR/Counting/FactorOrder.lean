@@ -136,4 +136,32 @@ theorem product_flatten (u : Nat) (ps : List (List Poly)) (hp : ∀ p ∈ ps, �
 #print axioms fold_product_perm
 #print axioms product_flatten
 
+/-- Global selection enumeration decomposes exactly, in order, over
+concatenated occurrence blocks. -/
+theorem taggedMasks_append (xs ys : List α) :
+    taggedMasks (xs ++ ys) = (taggedMasks xs).flatMap fun a => (taggedMasks ys).map (a ++ ·) := by
+  induction xs with
+  | nil => simp [taggedMasks]
+  | cons a as ih =>
+    simp only [List.cons_append,taggedMasks,ih,List.flatMap_append,List.flatMap_map,List.map_flatMap,List.map_map,Function.comp_def]
+
+theorem taggedMasks_flatten (groups : List (List α)) :
+    taggedMasks groups.flatten = (choiceWords (groups.map taggedMasks)).map List.flatten := by
+  induction groups with
+  | nil => rfl
+  | cons g gs ih =>
+    simp only [List.flatten_cons,taggedMasks_append,ih,List.map_cons,choiceWords,List.map_flatMap,List.map_map,Function.comp_def]
+
+theorem taggedMasks_fst (xs : List α) (zs : List (α × Bool)) (hz : zs ∈ taggedMasks xs) :
+    zs.map Prod.fst = xs := by
+  induction xs generalizing zs with
+  | nil => simp [taggedMasks] at hz; simp [hz]
+  | cons a as ih =>
+    rcases List.mem_append.mp hz with hz | hz <;>
+      obtain ⟨zs,ht,rfl⟩ := List.mem_map.mp hz <;> simp [ih zs ht]
+
+#print axioms taggedMasks_append
+#print axioms taggedMasks_flatten
+#print axioms taggedMasks_fst
+
 end GIR.Counting.MarkedExpansion
