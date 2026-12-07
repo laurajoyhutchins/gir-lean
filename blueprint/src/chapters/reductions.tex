@@ -4,7 +4,6 @@
 \begin{lemma}[Occurrence-copy bijection]
 \label{lem:occurrence-bijection}
 \lean{GIR.Reduction.occurrence_oracle_count_preserving,GIR.Reduction.reduce_validGraph}
-\leanok
 \uses{def:model-count}
 Let \(F\) have at most three literals per clause. For each variable
 with \(r>0\) occurrences, create \(r\) distinct copies, one per
@@ -89,8 +88,9 @@ The corresponding branch declarations are
 \texttt{canonical\_terminal\_contract}, and
 \texttt{scheduledSparseRun\_finished\_visit\_bound}
 in \texttt{GIR.Results.ExactSparsification}.
-Their composition is present in the sparsification milestone;
-see the correspondence ledger for exact-revision qualification.
+Their composition is kernel-qualified in the dependency closure
+of the fixed-schedule proof packet; see the correspondence ledger
+for exact-revision qualification and pending integration.
 The declaration links are deferred until that module joins the
 public import closure. No machine-time bound is inferred from this
 functional result or its terminal-size estimate.
