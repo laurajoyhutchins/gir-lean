@@ -1,33 +1,38 @@
 # Geographic information retrieval in Lean
 
-Independent constructive formalization of Noam Mazor and Rafael Pass, [Counting from Geographic Information Retrieval: An Elementary Refutation of ETH](https://eccc.weizmann.ac.il/report/2026/347/) (ECCC TR26-347).
+A constructive formalization of Noam Mazor and Rafael Pass, [Counting from Geographic Information Retrieval: An Elementary Refutation of ETH](https://eccc.weizmann.ac.il/report/2026/347/) (ECCC TR26-347).
 
-**Status: research in progress. ETH has not been refuted by this repository.**
+The research objective is a deterministic executable algorithm that counts satisfying assignments to a finite 3-CNF formula, with a proof of exactness and uniform worst-case subexponential bit complexity for the same computation.
 
-The goal is one total executable exact #3SAT counter, correctness and a uniform worst-case subexponential bit-complexity bound for that same computation. Neither bounded fixtures nor finite algebraic identities establish the final theorem.
+**Status:** ongoing research. This project does not establish a refutation of the Exponential Time Hypothesis.
 
-## Build
+## Mathematics
 
-Pinned Lean 4.34.1; the current core is intentionally Mathlib-free. With elan installed:
+The central argument has three stages:
 
-```sh
+1. Construct a robust retrieval scheme using constant-weight addresses and signed inclusion-exclusion.
+2. Embed the variable-clause incidence graph geographically, obtaining a bounded-advice two-local retrieval scheme.
+3. Count by factoring marked polynomials into independent cluster contributions and assigning each coefficient to its first qualifying coordinate.
+
+The final result additionally requires count-preserving occurrence reduction and sparsification, all-input totality, and a uniform operational cost bound. See [the proof roadmap](docs/ROADMAP.md).
+
+## Build and verify
+
+Install [elan](https://github.com/leanprover/elan). The repository pins Lean 4.34.1.
+
+~~~sh
 lake build
 bash scripts/check.sh
-```
+~~~
 
-The check replays all core modules and the executable differential tests. GitHub Actions runs the same gates with a pinned toolchain archive. A successful historical upstream receipt is not a new-repository verification receipt.
+The default library and its differential fixtures require only Lean. The separate candidate machine contract in `research/contract/` uses Mathlib and is not part of the default build. GitHub Actions replays the kernel checks for the exact repository revision.
 
-## Layout
+## Repository
 
-- `GIR/`: mathematical module hierarchy (Foundations, Algebra, CSP, RobustRetrieval, Geography, Counting, SAT, Results). Original blobs remain pinned in history.
-- `GIRTests/`: executable differential fixtures.
-- `docs/source/`: historical upstream qualification notes; links and paths may refer to the source repository.
-- `evidence/source-import.json`: source commit, PR lineage and original Git blob IDs.
-- `scripts/`: kernel replay and provenance checks.
-- `docs/ROADMAP.md`: proof obligations and migration boundaries.
+- `GIR/`: executable definitions and formal mathematical results.
+- `docs/`: mathematical overview and open obligations.
+- `experiments/`: independent finite computational checks, not universal proofs.
+- `research/contract/`: candidate operational specification for the final algorithm.
+- `scripts/`: reproducible verification.
 
-## Provenance
-
-Imported from [eth-disproof-rust PR #543](https://github.com/laurajoyhutchins/eth-disproof-rust/pull/543), head [055c7a39b598](https://github.com/laurajoyhutchins/eth-disproof-rust/commit/055c7a39b5989f61ceef53f08246b8120e0f219e), including the stacked #531, #533–537 and #540–543 development. The original repo remains intact; this is a source-pinned snapshot, not a Git history rewrite or a claim that open PRs have merged.
-
-Original work is MIT; upstream notices are retained in LICENSE-APACHE and NOTICE.
+Contributions should preserve theorem statements, avoid unproved axioms, and distinguish executable correctness from asymptotic cost. See [AGENTS.md](AGENTS.md). The mathematical construction is credited to Mazor and Pass; applicable software attribution is recorded in [NOTICE](NOTICE).

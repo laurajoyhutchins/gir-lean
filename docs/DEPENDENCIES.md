@@ -1,20 +1,17 @@
-# Mathematical dependency contract
+# Mathematical dependencies
 
-The intended proof is a composition of independent retrieval, counting, reduction and complexity results, not a monolithic construction.
+The proof separates existence of a geographic retrieval scheme from the counting theorem that consumes it.
 
-- Foundations, Algebra and CSP: independent finite objects and laws.
-- RobustRetrieval: the constant-weight decoder and signed linear recovery; no geographic construction.
-- Geography: concrete placement, prepared decoder, advice, locality, recovery and functional scheme contract; no counting algorithm.
-- Counting: coefficientwise algebra adapter, actual counting and locality reasoning; consumes the prepared interface.
-- SAT: occurrence-copy reduction independent of the counting algorithm.
-- Results: composition of reductions with executable counting, ultimately uniform bit complexity.
+- Foundations, Algebra and CSP: independent finite objects and algebraic laws.
+- RobustRetrieval: constant-weight addresses, signed inclusion-exclusion, recovery and advice bounds.
+- Scheme: executable interface and proposed mathematical contract.
+- Geography: construction and certification of the concrete scheme.
+- Counting: generic marked decoder, cluster factors, Cartesian expansion, locality and coefficient ownership.
+- SAT: independent occurrence-copy reduction and counting-preserving sparsification.
+- Results: composed correctness and eventual uniform bit complexity.
 
-The current prepared object still contains concrete placement, slots and masks, and the marked decoder computes its constant through RIR. Hence the counting implementation still has a transitive dependency on the concrete construction. This is an intermediate refactor, **not** proof of representation-independent counting. Next extract a scheme-parametric executable counting view with exact finite index, incidence coverage, signed decoder, split-advice and budget properties; prove the concrete view specializes to the existing computation before moving proofs. Do not introduce unused speculative interfaces or alter the algorithm to simplify proofs.
+`GIR.Counting.Algorithm` imports only the executable scheme and generic mathematical foundations. `preparedView` specializes that interface to the occupied-copy construction. The public counter delegates to the generic engine; exact specialization results and independent finite fixtures are part of kernel qualification.
 
-Preserve original theorem/definition names; module paths are not declaration namespaces. No final ETH claim. The dependency script rejects backward imports, including transitive ones.
+`SchemeValid` specifies incidence correspondence, exact recovery, finite locality, degree budget and unique advice fibres. The full concrete certification and generic counting theorem remain open. Cost bounds must be proved for the same executable computation.
 
-## Scheme-parametric engine
-
-`GIR.Scheme.Executable` exposes finite addresses, incidence accessors, explicit signed terms, the advice constant, flat domains and local split checks. `GIR.Counting.Algorithm` depends only on this interface and generic algebra/finite words. `preparedView` is the occupied-copy adapter. The production entry `countPrepared` delegates to `countScheme`; exact definitional correspondence theorems cover the decoder, clause, cluster, contraction and full loop. Independent no-RIR fixtures exercise the same engine.
-
-`GIR.Scheme.Contract` records proposed functional hypotheses (incidence correspondence, exact recovery, marker locality, coefficient budget and unique advice fibres). The concrete scheme has not yet discharged the full contract, and the coefficientwise correctness theorem has not yet been generalized. No resource or ETH claim follows from this extraction.
+The dependency checker enforces the import boundaries and constructs the replay order. A module's location expresses its mathematical role; no external research repository is required to build or understand the project.

@@ -1,8 +1,8 @@
 import Lean
 
-/-! A choice-free parser for the actual coefficient-major fixed-width ABI.
+/-! A constructive codec for fixed-width binary words.
 The parser rejects both truncated and trailing input; proofs are erased. -/
-namespace OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamFixedBlocks
+namespace GIR.Foundations.FixedBlocks
 
 abbrev Word (B : Nat) := { xs : List Bool // xs.length = B }
 abbrev Code (d B : Nat) := Fin d → Word B
@@ -99,4 +99,4 @@ example : (decode 3 0 []).map flat = some [] := by decide
 #print axioms decode_sound
 #print axioms decode_none_iff
 
-end OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamFixedBlocks
+end GIR.Foundations.FixedBlocks

@@ -1,8 +1,10 @@
-# GIR proof development
+# Mathematical research and verification
 
-- Preserve the actual counting algorithm, exact theorem statements and finite representation contracts. Never introduce sorry, admit, new axioms, or weakened specifications to satisfy a gate.
-- The core currently has no Mathlib dependency. Add a pinned dependency only with a justified import closure and replay.
-- Keep executable definitions and correctness/cost statements about the same artifact. Test oracles are never a production fallback.
-- Own narrow modules; coordinate changes to shared interfaces and the public root through review. New work needs focused kernel checks and exact source receipts.
-- Do not present the result as an ETH refutation until the end-to-end correctness and uniform bit-cost theorems are proved and independently replayed.
-- Keep historical receipts distinct from new verification. Preserve upstream source hashes in the migration manifest.
+- Treat this repository as a self-contained constructive formalization of Mazor and Pass, ECCC TR26-347.
+- Preserve the exact mathematical claims, executable definitions and finite representation contracts. Do not introduce sorry, admit, unapproved axioms or weakened specifications to pass a gate.
+- Separate robust retrieval, geographic construction, scheme interface, generic counting, reductions and complexity. Keep mathematical dependencies explicit.
+- Keep correctness and cost attached to the same executable artifact. Exponential reference computations are specifications and tests, never fast-path fallbacks.
+- Add dependencies only when mathematically justified and pin their revisions.
+- Submit narrow changes with actual kernel checks, axiom dependencies, exact repository revision and reproducible commands.
+- Distinguish candidate statements, written arguments, kernel-checked theorems, finite experiments and end-to-end qualification.
+- Do not claim an ETH refutation before proving and independently verifying all required obligations.

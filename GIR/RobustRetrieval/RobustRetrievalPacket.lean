@@ -1,14 +1,14 @@
 import GIR.RobustRetrieval.RobustRetrievalTable
-import GIR.Foundations.QueryStreamFixedBlocks
+import GIR.Foundations.FixedBlocks
 
 /-! Exact bit advice for binary databases, reusing the existing verified
 fixed-block codec. Budget admission is finite and explicit. -/
 namespace GIR.RobustRetrieval
 
-open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace in
-abbrev Blocks := QueryStreamFixedBlocks.Code
+open GIR.Foundations in
+abbrev Blocks := FixedBlocks.Code
 
-open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.QueryStreamFixedBlocks in
+open GIR.Foundations.FixedBlocks in
 /-- Little-endian fixed-width encoding; values above the width truncate. -/
 def encodeNat : (b : Nat) → Nat → Word b
   | 0, _ => ⟨[], rfl⟩
@@ -54,26 +54,26 @@ def adviceCode (k d : Nat) (value : Mask → Int) :
   fun i => encodeNat (packetWidth k)
     (hintAt (addresses k) value (hintKeys (2*k) d)[i.val]).toNat
 
-open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace in
+open GIR.Foundations in
 def encodeAdvice (k d : Nat) (value : Mask → Int) : List Bool :=
-  QueryStreamFixedBlocks.flat (adviceCode k d value)
+  FixedBlocks.flat (adviceCode k d value)
 
-open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace in
+open GIR.Foundations in
 def decodeAdvice (k d : Nat) (bits : List Bool) : Option (List Int) :=
-  (QueryStreamFixedBlocks.decode (packetWidth k) (hintKeys (2*k) d).length bits).map
+  (FixedBlocks.decode (packetWidth k) (hintKeys (2*k) d).length bits).map
     (fun code => List.ofFn fun i => (readNat (code i).val : Int))
 
-open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace in
+open GIR.Foundations in
 theorem encodeAdvice_length (k d : Nat) (value : Mask → Int) :
     (encodeAdvice k d value).length = packetLength k d :=
-  QueryStreamFixedBlocks.flat_length _
+  FixedBlocks.flat_length _
 
-open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace in
+open GIR.Foundations in
 theorem decodeAdvice_encode (k d : Nat) (value : Mask → Int)
     (hb : ∀ t ∈ addresses k, 0 ≤ value t ∧ value t ≤ 1) :
     decodeAdvice k d (encodeAdvice k d value) = some (adviceTable k d value) := by
   unfold decodeAdvice encodeAdvice
-  rw [QueryStreamFixedBlocks.decode_flat]
+  rw [FixedBlocks.decode_flat]
   simp only [Option.map_some, Option.some.injEq]
   apply List.ext_getElem
   · simp [adviceTable]
@@ -90,11 +90,11 @@ theorem decodeAdvice_encode (k d : Nat) (value : Mask → Int)
       unfold packetWidth; rw [Nat.pow_succ]; omega
     rw [readNat_encode _ _ hlt, Int.toNat_of_nonneg hv.1]
 
-open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace in
+open GIR.Foundations in
 theorem decodeAdvice_none_iff (k d : Nat) (bits : List Bool) :
     decodeAdvice k d bits = none ↔ bits.length ≠ packetLength k d := by
   unfold decodeAdvice packetLength
-  rw [Option.map_eq_none_iff, QueryStreamFixedBlocks.decode_none_iff]
+  rw [Option.map_eq_none_iff, FixedBlocks.decode_none_iff]
 
 def decodePacket (k d : Nat) (s : Mask) (bits : List Bool)
     (read : (t : Mask) → d < miss s t → Int) : Option Int :=

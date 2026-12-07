@@ -1,22 +1,31 @@
-# Proof roadmap
+# Mathematical roadmap
 
-## Imported core
+The object of study is the exact model count of a finite Boolean formula with a declared number of variables, including variables that do not occur in any clause.
 
-Source-pinned candidate integration through upstream PR #543. Historical kernel replay is documented in docs/source, but the new package must be independently checked.
+## 1. Robust retrieval (Theorem 8)
 
-## Open obligations
+Construct constant-weight addresses, signed integer inclusion-exclusion recovery, bounded advice and executable codecs. Prove the decoder reconstructs the requested entry from actual advice and permitted reads.
 
-1. Complete occurrence-copy bijection and size overhead.
-2. Establish Cartesian enumeration multiplicity, split-side advice checks and advice-fibre enumeration.
-3. Prove remote-selection expansion, truncation, unique ownership and coefficientwise correctness for the actual counter.
-4. Show totality and all-input admission, including small inputs.
-5. Prove uniform parameter, representation, allocation and bit-operation costs; connect to a named finite-alphabet machine.
-6. Compose with disjoint counting sparsification and prove the resulting subexponential bound for the same executable algorithm.
+## 2. Geographic retrieval (Theorem 6)
 
-## Migration policy
+For an admissible incidence graph, construct balanced finite addresses, occupied copies and a two-local retrieval scheme. Establish finite dimensions, signed incidence multiplicity, exact recovery, marker distances, advice size and locality. Account for small instances without using a reference-count fallback.
 
-The baseline preserves exact source blobs. The mathematical refactor extracts reusable definitions and algebraic lemmas, preserves existing public declaration names and bodies, and removes reverse dependencies from retrieval to counting. Independent replay is required before admission. The next step is to replace the concrete prepared-representation dependency in counting with a scheme interface. Complexity modules will be added as actual obligations are discharged. The shared sparsification adapter (#532), draft theorem graph (#529), separate frozen acceptance contract (#538), and qualification-only branch (#539) must not be treated as proved core imports. No Rust or compiler dependency belongs in the mathematical core.
+## 3. Geographic counting
 
-The scheme-parametric executable engine has been extracted. Next discharge the abstract contract for the concrete adapter and port the counting lemmas to the generic interface, then prove the generic counting theorem. The new module is not an assumed theorem.
+The counting argument should consume an abstract executable scheme, independently of its construction. Prove:
 
-Generic Cartesian expansion and local assignment inverse laws now have candidate representation-independent proofs; concrete compatibility lemmas specialize them. `scheduled_view_properties` exposes the already established geometric conditions to the abstract interface. Remaining contract obligations are incidence permutation including signs, local advice checks, and existence/uniqueness of advice fibres. Independent exact-head replay is required.
+- Advice fibres and split-side checks enumerate each assignment with exactly the required multiplicity.
+- Local assignments form an exact Cartesian decomposition of the global assignment space.
+- Signed marked polynomial expansion and truncation preserve the relevant coefficients.
+- First qualifying coordinate ownership partitions coefficients disjointly and exhaustively.
+- The sum of owned coefficients equals the model count, and the executable result is nonnegative.
+
+## 4. Reductions
+
+Prove the occurrence-copy bijection, literal and clause preservation, size overhead and unused-variable multiplicity. Establish disjoint or otherwise count-preserving sparsification of arbitrary finite 3-CNF.
+
+## 5. Uniform complexity
+
+Choose one computable parameter schedule, bound preparation, advice enumeration, local assignment enumeration, polynomial arithmetic and representation costs, and connect them to a finite-alphabet operational model. Prove correctness, totality and uniform worst-case subexponential time for the same executable artifact.
+
+The statements above describe research obligations, not completed theorems. Successful finite tests and local kernel-checked lemmas are necessary evidence but not an end-to-end result.
