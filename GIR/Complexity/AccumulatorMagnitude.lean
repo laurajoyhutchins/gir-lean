@@ -14,9 +14,9 @@ def contractionMassBudget (s : Scheme I H) (L : Nat) : Nat :=
   (2^s.variables.length *
     (1+(1+L)^s.incidences.length)^(s.predicates.length+s.incidences.length))^s.colors
 
-theorem schemeContract_mass_uniform (s : Scheme I H) (eta gamma : H)
+theorem schemeContract_mass_on_incidence (s : Scheme I H) (eta gamma : H)
     (axis cap : Nat) (selection : Mask) (L : Nat)
-    (hL : ∀ (x : Nat → Bool) (i : I) (remote : Bool),
+    (hL : ∀ (x : Nat → Bool) (i : I), i ∈ s.incidences → ∀ (remote : Bool),
       coefficientMass (schemeLinearPart s eta axis remote i x) ≤ L) :
     (schemeContract s eta gamma axis cap selection).natAbs ≤
       contractionMassBudget s L := by
@@ -26,6 +26,9 @@ theorem schemeContract_mass_uniform (s : Scheme I H) (eta gamma : H)
   have hs : selected.length ≤ s.incidences.length := by
     simp [selected,List.length_zip]
   have hQ : 0 < Q := by simp [Q]
+  have hslot (t : I × Bool) (ht : t ∈ selected) : t.1 ∈ s.incidences := by
+    change t ∈ s.incidences.zip selection at ht
+    exact List.mem_of_mem_zip ht
   -- The remote comparison is needed only when there is a selected slot.
   have hremote (i : I) (b : Bool) (hi : (i,b) ∈ selected) : L ≤ Q := by
     have hpos : 0 < s.incidences.length := by
@@ -58,12 +61,12 @@ theorem schemeContract_mass_uniform (s : Scheme I H) (eta gamma : H)
         intro p hp
         rcases List.mem_append.mp hp with hp | hp
         · obtain ⟨row,_,rfl⟩ := List.mem_map.mp hp
-          have hb := schemeClausePart_mass s eta axis row selected x L (fun i => hL x i false)
+          have hb := schemeClausePart_mass_selected s eta axis row selected x L (fun t ht => hL x t.1 (hslot t ht) false)
           have hn := (List.length_filter_le (fun e => (s.edge e.1).1 == row) selected).trans hs
           exact hb.trans (Nat.add_le_add_left (Nat.pow_le_pow_right (by omega : 0 < 1+L) hn) 1)
         · obtain ⟨t,ht,rfl⟩ := List.mem_map.mp hp
           rcases t with ⟨i,b⟩
-          exact (hL x i true).trans (hremote i b (List.mem_filter.mp ht).1)
+          exact (hL x i (hslot (i,b) (List.mem_filter.mp ht).1) true).trans (hremote i b (List.mem_filter.mp ht).1)
       have hrows : rows.length ≤ s.predicates.length := by
         dsimp [rows]
         simpa using List.length_filter_le _ (List.range s.predicates.length)
@@ -87,6 +90,16 @@ theorem schemeContract_mass_uniform (s : Scheme I H) (eta gamma : H)
     (fun color => coefficientMass (schemeClusterSum s eta gamma axis color selected))
     (2^s.variables.length*P) (fun color _ => hc color)
   exact hb.trans (by simpa [contractionMassBudget,P,Q,selected,Function.comp_def] using hp)
+
+/-- Compatibility wrapper for unrestricted decoder hypotheses. -/
+theorem schemeContract_mass_uniform (s : Scheme I H) (eta gamma : H)
+    (axis cap : Nat) (selection : Mask) (L : Nat)
+    (hL : ∀ (x : Nat → Bool) (i : I) (remote : Bool),
+      coefficientMass (schemeLinearPart s eta axis remote i x) ≤ L) :
+    (schemeContract s eta gamma axis cap selection).natAbs ≤
+      contractionMassBudget s L :=
+  schemeContract_mass_on_incidence s eta gamma axis cap selection L
+    (fun x i _ remote => hL x i remote)
 
 /-- A prefix of the actual addition fold cannot exceed the sum of the
 absolute values of the entries already visited. The initial accumulator
@@ -133,6 +146,7 @@ theorem multiplication_prefix_mass (p q : Poly) (j : Nat) :
   simp only [coefficientMass,Nat.zero_add] at h
   exact h.trans (Nat.mul_le_mul_right _ (coefficientMass_take_le p j))
 
+#print axioms schemeContract_mass_on_incidence
 #print axioms schemeContract_mass_uniform
 #print axioms signedFoldl_mass
 #print axioms coefficientMass_take_le

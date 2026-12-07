@@ -73,9 +73,9 @@ theorem schemeLinearPart_mass_uniform (s : Scheme I H) (eta : H)
 
 /-- A clause with r actual incident slots has mass at most 1+(1+L)^r,
 including every polarity and both remote-selection cases. -/
-theorem schemeClausePart_mass (s : Scheme I H) (eta : H) (axis row : Nat)
+theorem schemeClausePart_mass_selected (s : Scheme I H) (eta : H) (axis row : Nat)
     (selected : List (I × Bool)) (x : Nat → Bool) (L : Nat)
-    (hL : ∀ i, coefficientMass (schemeLinearPart s eta axis false i x) ≤ L) :
+    (hL : ∀ t ∈ selected, coefficientMass (schemeLinearPart s eta axis false t.1 x) ≤ L) :
     coefficientMass (schemeClausePart s eta axis row selected x) ≤
       1+(1+L)^((selected.filter fun e => (s.edge e.1).1 == row).length) := by
   let ins := selected.filter (fun e => (s.edge e.1).1 == row)
@@ -84,14 +84,15 @@ theorem schemeClausePart_mass (s : Scheme I H) (eta : H) (axis row : Nat)
       let l := schemeLinearPart s eta axis false i x
       if s.positive i then add (scalar s.width 1) (neg l) else l
   have hf : ∀ t ∈ ins, coefficientMass (factor t) ≤ 1+L := by
-    intro t _
+    intro t ht
+    have hsel := List.mem_filter.mp ht |>.1
     rcases t with ⟨i,b⟩
     cases b <;> cases hp : s.positive i
-    · simpa [factor,hp] using (Nat.le_trans (hL i) (Nat.le_add_left L 1))
+    · simpa [factor,hp] using (Nat.le_trans (hL (i,false) hsel) (Nat.le_add_left L 1))
     · have h := coefficientMass_add (scalar s.width 1)
           (neg (schemeLinearPart s eta axis false i x))
       simp only [coefficientMass_scalar, coefficientMass_neg] at h
-      have hl := hL i
+      have hl := hL (i,false) hsel
       simp [factor,hp]
       omega
     · simp [factor,hp,coefficientMass_scalar]
@@ -110,6 +111,14 @@ theorem schemeClausePart_mass (s : Scheme I H) (eta : H) (axis row : Nat)
   · have hh := coefficientMass_add (scalar s.width 1) (neg (product s.width (ins.map factor)))
     simp only [coefficientMass_scalar] at hh
     omega
+
+/-- Compatibility wrapper for the stronger global hypothesis. -/
+theorem schemeClausePart_mass (s : Scheme I H) (eta : H) (axis row : Nat)
+    (selected : List (I × Bool)) (x : Nat → Bool) (L : Nat)
+    (hL : ∀ i, coefficientMass (schemeLinearPart s eta axis false i x) ≤ L) :
+    coefficientMass (schemeClausePart s eta axis row selected x) ≤
+      1+(1+L)^((selected.filter fun e => (s.edge e.1).1 == row).length) :=
+  schemeClausePart_mass_selected s eta axis row selected x L (fun t _ => hL t.1)
 
 private theorem clusterFold_mass (xs : List α) (emit : α → Option Poly)
     (acc : Poly) (B : Nat)
@@ -192,6 +201,7 @@ theorem schemeClusterSum_mass (s : Scheme I H) (eta gamma : H)
 
 #print axioms schemeLinearPart_mass
 #print axioms schemeLinearPart_mass_uniform
+#print axioms schemeClausePart_mass_selected
 #print axioms schemeClausePart_mass
 #print axioms schemeClusterSum_mass
 end GIR.Complexity
