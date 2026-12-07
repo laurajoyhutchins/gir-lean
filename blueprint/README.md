@@ -32,4 +32,4 @@ Use stable semantic labels and standard dependency annotations. Mark open obliga
 
 The initial blueprint deliberately leaves declaration links unbound while the Lean modules are being reorganized. No final result is marked proved.
 
-The robust retrieval chapter develops integer-linear identities, occupied-block restriction and an explicit rational parameter choice. The geographic chapter explains their composition via coordinate swaps; the global placement budget and executable correspondence remain open integration obligations.
+The robust retrieval chapter develops integer-linear identities, occupied-block restriction and an explicit rational parameter choice. The geographic chapter explains their composition via coordinate swaps; the all-input placement and global advice budget are established as written mathematical arguments. Executable correspondence and uniform bit complexity remain open integration obligations.

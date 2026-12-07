@@ -37,17 +37,6 @@ The support of \(h_b\) is the set of indices whose column in its
 integer matrix is nonzero.
 \end{definition}
 
-\begin{proposition}[Constructive retrieval]
-\label{prop:retrieval}
-\uses{def:retrieval-data,prop:geographic-blocks}
-\notready
-For every degree-three incidence graph, construct the scheduled
-finite retrieval data with explicit admissible parameters,
-\(d\leq \delta u\), and a bounded, decodable advice representation.
-Prove the parameter-dependent slack bound for all input sizes,
-including the small-instance branch.
-\end{proposition}
-
 \section{From robust retrieval to geography}
 
 We use the coordinate swap of \cite[Section 5]{MazorPass2026}.
@@ -109,46 +98,233 @@ at least one nonzero contributing slot, and the support
 conditions therefore remain true.
 \end{proof}
 
-The proposition is conditional on a collision-free placement.
-To obtain such a placement, enumerate variable addresses
-cyclically, group predicates by their multisets of neighbouring
-variable addresses, and enumerate addresses cyclically within
-each predicate type. For each ordered pair of endpoint addresses,
-rank its incidences in a fixed order. Write the rank as
-\(bL+s\) with \(0\leq s<L\); unrank \(s\) to a constant-weight
-slot \(S\), and assign the block key
-\((b,\sigma_S(c(j),c(i)))\).
-If two incidences have the same key and slot, inverse swapping
-recovers the same original endpoint pair, and \(b,s\) give
-the same rank. They are therefore the same incidence.
-Only occupied blocks need to be stored.
+\section{Balanced placement and occupied capacity}
 
-Let \(K=g^{2k}\) and let \(P_{\max}\) be the maximum incidence
-count for an ordered endpoint pair (zero if there are none).
-There are at most
-\(K^2\lceil P_{\max}/L\rceil\) occupied block keys.
-This is not a bound of \(M/L\): the final partially filled blocks
-and the balance of ordered endpoint pairs matter. The advice
-budget for the whole graph is the number of occupied blocks
-times the per-block packet bound. Proving the uniform global
-budget, the small-instance branch and the correspondence to
-the actual placement and packet enumeration remains part of
-Proposition~\ref{prop:retrieval}.
+Put \(u=2k\), \(K=g^u\), and let \(L=\binom{2k}{k}\)
+be the capacity of one robust retrieval block. Fix an ordering
+of the \(K\) geographic addresses and enumerate them cyclically.
+Assign variables their addresses in this cyclic order. The
+\emph{type} of a predicate is the multiset of the addresses
+of its incident variables, with multiplicity. Assign predicate
+addresses cyclically within each type, in the input order.
+
+\begin{lemma}[Cyclic balance]
+\label{lem:cyclic-balance}
+\uses{def:incidence-graph}
+Each full variable address occurs at most \(\lceil n/K\rceil\)
+times. For every axis and colour its variable cluster contains
+at most \(\lfloor n/g\rfloor+K\) variables. If a predicate
+type \(\tau\) occurs \(N_\tau\) times, then its population
+\(N_{\tau,w}\) at address \(w\) satisfies
+\[
+ K N_{\tau,w}\leq N_\tau+K.
+\]
+\end{lemma}
+\begin{proof}
+A complete period visits each address once. A partial period
+visits each address at most once. Each colour appears \(K/g\)
+times on a given axis in a complete period; the incomplete
+period contributes at most \(K\) additional variables.
+For a type, the identical periodic argument gives
+\(N_{\tau,w}\leq\lceil N_\tau/K\rceil\leq N_\tau/K+1\).
+\end{proof}
+
+\begin{lemma}[Endpoint-pair load]
+\label{lem:pair-load}
+\uses{lem:cyclic-balance}
+Assume both sides of the incidence graph have degree at most
+three. Let \(T\) be the number of occurring predicate types,
+and let \(P(v,w)\) be the number of incidences whose variable
+address is \(v\) and predicate address is \(w\). Then
+\[
+ K P(v,w)\leq 3\lceil n/K\rceil+3KT,\qquad
+ T\leq 1+K+K^2+K^3.
+\]
+\end{lemma}
+\begin{proof}
+Let \(m_\tau(v)\) be the multiplicity of \(v\) in type
+\(\tau\). By the definition of type,
+\(P(v,w)=\sum_\tau m_\tau(v)N_{\tau,w}\).
+Cyclic balance gives
+\[
+ K P(v,w)\leq
+ \sum_\tau m_\tau(v)N_\tau+K\sum_\tau m_\tau(v).
+\]
+The first sum counts all incidences at variables of address
+\(v\), so is at most \(3\lceil n/K\rceil\).
+The second sum before multiplication by \(K\) is at most
+\(3T\), since each type has size at most three.
+A type is represented by a sorted list of zero to three
+addresses, hence the stated upper bound on their number.
+This argument counts repeated addresses within a type rather
+than collapsing them to a set.
+\end{proof}
+
+\begin{lemma}[Collision-free allocation]
+\label{lem:allocation}
+\uses{lem:swap-locality,lem:pair-load}
+For each ordered endpoint pair, rank its incidences from zero
+in the input order. Write a rank as \(bL+s\), with \(0\leq s<L\),
+and let \(S\) be the constant-weight slot of rank \(s\).
+Use the block key \((b,\sigma_S(v,w))\) and occupy slot \(S\).
+This assigns exactly one slot per incidence, with no collisions
+inside any block. If \(R\) is the number of occupied blocks and
+\(P_{\max}\) is the maximum endpoint-pair load (zero for no
+incidences), then
+\[
+ R\leq K^2\lceil P_{\max}/L\rceil.
+\]
+\end{lemma}
+\begin{proof}
+Equality of a block key and slot implies equality of the
+original endpoint pair by the inverse swap. The quotient and
+remainder determine the same incidence rank within that pair;
+hence the incidences coincide. For any nonempty block its
+quotient \(b\) is strictly less than
+\(\lceil P_{\max}/L\rceil\). Its ordered label pair has at
+most \(K^2\) possibilities. Counting this enclosing universe
+bounds the occupied keys without requiring its materialization.
+When there are no incidences, there are no occupied keys.
+\end{proof}
+
+\begin{lemma}[Padding overhead]
+\label{lem:padding}
+\uses{lem:allocation,lem:pair-load}
+Define the parameter-dependent threshold
+\[
+ C_0=3K+3K^2(1+K+K^2+K^3)+K^2 L.
+\]
+Then \(RL\leq 3n+C_0\), and in particular \(RL\leq4n\)
+whenever \(n\geq C_0\).
+\end{lemma}
+\begin{proof}
+The allocation bound and the ceiling inequality imply
+\(RL\leq K^2(P_{\max}+L)\).
+By the endpoint-pair load bound,
+\[
+ K^2P_{\max}\leq
+ 3K\lceil n/K\rceil+3K^2T
+ \leq 3n+3K+3K^2T.
+\]
+Substitute the type bound and add \(K^2L\).
+The last assertion uses \(C_0\leq n\).
+\end{proof}
+
+\section{All-input retrieval construction}
+
+\begin{theorem}[Uniform finite geographic construction]
+\label{thm:geographic-construction}
+\uses{def:retrieval-data,prop:geographic-blocks,thm:rir-parameters,lem:cyclic-balance,lem:padding}
+Fix \(g\geq2\) and positive integers \(a,b\) with \(2a<b\).
+Write \(\delta=a/b\). Choose the robust retrieval parameters
+of Theorem~\ref{thm:rir-parameters} with \(p=a,q=4b\),
+and set \(u=2k\) and \(C=C_0+K\).
+For every finite degree-three incidence graph on \(n\)
+variables, the following construction gives two-local
+retrieval data with cluster bound \(\lfloor n/g\rfloor+C\),
+direct-read geographic degree at most
+\(\lfloor \delta u/4\rfloor\), and full Boolean advice
+of at most \(\delta n\) bits in a fixed-width encoding.
+All zero-padded partial advice values lie in the same
+coordinate domains as the enumerated full advice candidates.
+
+If \(n\geq C_0\), use the occupied-block allocation.
+If \(n<C_0\), give every vertex the same address,
+use direct coefficient one for the requested variable
+and zero for all others, and use no advice coordinates.
+\end{theorem}
+\begin{proof}
+For the large branch, the allocation lemma and geographic
+block proposition give exactness and the support requirements.
+Cyclic balance gives the cluster bound. The robust parameter
+choice yields a fixed packet of length \(B(k,r)\leq
+\delta L/4\) for each occupied block. Padding overhead gives
+\[
+ R B(k,r)\leq \frac{\delta}{4}RL\leq\delta n.
+\]
+Every coordinate hint is the sum of selected Boolean
+incidence-slot values; full and split hints are between zero
+and the number of occupied slots of that block, inclusive.
+They therefore fit in the fixed packet width. Taking
+Cartesian products of those integer intervals covers all
+full and partial values without duplicates.
+
+In the small branch, exact retrieval is just the coordinate
+projection onto the requested variable. There are no geographic
+mismatches, all variables fit in a cluster of size
+\(n<C_0\leq C\), and the advice has zero bits. A zero-width
+advice block represents a singleton set of possible values,
+not an empty set of candidates. This is the same retrieval
+interface with a different finite construction.
+\end{proof}
+
+\begin{corollary}[Advice candidate bounds]
+\label{cor:advice-candidates}
+\uses{thm:geographic-construction}
+The cardinalities of the full advice and each split-advice
+candidate domain constructed above are at most \(2^{\delta n}\).
+\end{corollary}
+\begin{proof}
+Each candidate tuple has an injective fixed-width encoding of
+length \(RB(k,r)\leq\delta n\) in the large branch, and length
+zero in the small branch. Counting binary strings proves the
+cardinality bounds.
+\end{proof}
+\begin{proof}
+There are at most \(3n\) incidences. In the large branch
+the sum of degrees is at most \(3n\lfloor\delta u/4\rfloor\).
+More directly, using the integer degree bound of each
+term and the actual degree budget gives a total at most
+\(3n\delta u/4\).
+For the stated cutoff, if \(3\delta n\geq1\), then
+\(\lfloor3\delta n\rfloor\geq3\delta n/2\), which
+dominates \(3\delta n/4\). The large branch indeed has
+\(3\delta n\geq1\): \(n\geq C_0\geq L\) and
+\(B(k,r)\geq1\) imply \(\delta L\geq4\).
+The direct branch has degree zero.
+Each candidate tuple has an injective fixed-width
+encoding of length \(RB(k,r)\leq\delta n\) in the large
+branch, and length zero in the small branch. Counting
+binary strings proves the cardinality bounds.
+\end{proof}
+
+The small-input branch is not an independent counting fallback.
+It supplies data to the same geographic contraction engine.
+For fixed \(a,b,g\), the threshold and slack are independent
+of the input. For a schedule varying these parameters with
+\(n\), their growth and the cost of constructing the
+representations must still be controlled.
+
+\begin{proposition}[Executable constructive retrieval]
+\label{prop:retrieval}
+\uses{thm:geographic-construction,cor:advice-candidates}
+\notready
+Establish correspondence of the actual prepared representation,
+including its serialized advice, support checks, cutoff and
+branch selection, with the all-input construction above.
+The mathematical construction and the executable realization
+are separate claims. In particular, an existing verified
+conditional scheme contract must be matched to the precise
+definitions used in the counting theorem.
+\end{proposition}
 
 \section{Advice enumeration}
 
 Choose finite sets \(H_b\subseteq\Z^{q_b}\) containing the image
 of \(h_b\) on Boolean inputs, and put \(H=\prod_b H_b\).
-For each axis and block, partition the support of \(h_b\) into
-disjoint parts \(L_{a,b}\) and \(R_{a,b}\), each contained in one
-cluster. If the block uses only one cluster, take the other part
-empty. Empty supports can use any cluster labels. Define
-\(h^L_{a,b}(x)=h_b(x|_{L_{a,b}})\) and
-\(h^R_{a,b}(x)=h_b(x|_{R_{a,b}})\), interpreting restrictions here
-as zero-padded vectors. Then \(h_b=h^L_{a,b}+h^R_{a,b}\).
-The two parts may be in the same cluster, but no index belongs to
-both parts. Choose finite sets \(G_{a,b}\) containing every
-possible left partial value on Boolean inputs.
+For each axis and block choose integer-linear maps
+\(h^L_{a,b},h^R_{a,b}\) with
+\(h_b=h^L_{a,b}+h^R_{a,b}\), each supported in one of the
+two clusters of that block. Such a decomposition exists by
+partitioning the matrix columns by cluster; for occupied
+robust retrieval blocks we instead partition the occupied
+incidence slots according to their slot bit on axis \(a\).
+Each slot contributes to exactly one side. If a global variable
+occurs in multiple slots and the cluster labels coincide,
+the two partial maps may both involve that variable.
+The local checks must then both be assigned to that cluster.
+Choose finite sets \(G_{a,b}\) containing every possible left
+partial value on Boolean inputs.
 
 \begin{lemma}[Split advice indicator]
 \label{lem:split-advice}

@@ -59,6 +59,23 @@ every expanded product. Multiplication adds exponents and summation
 cannot create a new monomial outside this bound.
 \end{proof}
 
+\begin{corollary}[Scheduled cutoff covers the marker degree]
+\label{cor:geographic-cutoff}
+\uses{thm:geographic-construction,lem:marker-degree}
+For the construction of Theorem~\ref{thm:geographic-construction},
+let \(\kappa=\lfloor3\delta n\rfloor\) in the large branch
+and \(\kappa=0\) in the small branch.
+Every monomial of the marked reference polynomial has
+total degree strictly less than \(u(\kappa+1)\).
+\end{corollary}
+\begin{proof}
+In the large branch, \(M\leq3n\) and the geographic degree
+of a read is at most \(\delta u/4\).
+The marker-degree lemma therefore bounds the total degree
+by \(3\delta nu/4\leq3\delta nu<u(\lfloor3\delta n\rfloor+1)\).
+In the direct branch every term has degree zero, and \(u>0\).
+\end{proof}
+
 \section{Local expansion}
 
 For fixed axis \(a\), decompose \(Z_{ij}^\eta=L_{ij}+t_aR_{ij}\).
@@ -204,7 +221,7 @@ the advice domain, and apply the fibre evaluation identity
 
 \begin{proposition}[Executable coefficientwise contraction]
 \label{prop:contraction}
-\uses{thm:abstract-reconstruction,prop:advice,prop:retrieval}
+\uses{thm:abstract-reconstruction,prop:advice,prop:retrieval,cor:geographic-cutoff}
 \notready
 Prove that the actual polynomial representation, local sums,
 selection enumerator, cluster products and ownership filter
