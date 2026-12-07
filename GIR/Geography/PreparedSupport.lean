@@ -364,4 +364,67 @@ theorem universal_prepared_admission (a b g n : Nat) (f : Formula)
 #print axioms scheduled_support
 #print axioms threshold_covers_rounding
 #print axioms universal_prepared_admission
+
+/-- Every occupied copy has a slot. The deliberately empty direct branch
+is handled separately, with zero-width advice. -/
+theorem copies_nonempty (p : Placement) (c : List Slot) (hc : c ∈ copies p) :
+    c ≠ [] := by
+  unfold copies at hc
+  obtain ⟨key,hkey,rfl⟩ := List.mem_map.mp hc
+  obtain ⟨s,hs,hk⟩ := List.mem_map.mp (List.mem_eraseDups.mp hkey)
+  have hm : s ∈ p.slots.filter (fun t => copyKey t == key) :=
+    List.mem_filter.mpr ⟨hs,beq_iff_eq.mpr hk⟩
+  intro he
+  rw [he] at hm
+  simp at hm
+
+/-- Actual copy labels route each slot to its left or right cluster according
+to the slot mask, not merely to an unspecified pair of clusters. -/
+theorem occupied_slot_side (g k n : Nat) (rows : List (List Nat))
+    (hg : 2 ≤ g) (hk : 0 < k) (hv : validGraph n rows = true)
+    (c : List Slot) (hc : c ∈ copies (place g k n rows)) (s t : Slot)
+    (hs : s ∈ c) (ht : t ∈ c) (axis : Nat) (ha : axis < 2*k) :
+    (place g k n rows).variables[t.edge.2]![axis]! =
+      (if t.mask[axis]! then s.labels.2[axis]! else s.labels.1[axis]!) := by
+  have h := copy_member _ _ hc s t hs ht
+  have ht' := slot_facts g k n rows hg hk hv t h.2.1
+  have htc := swap_coord t.mask t.labels.1 t.labels.2 axis (by omega) (by omega) (by omega)
+  rw [ht'.2.2.1] at htc
+  rw [h.2.2]
+  exact htc.1
+
+/-- Bounds for both actual copy-label coordinates. This is required even
+when no slot in the copy uses one of the two sides on this axis. -/
+theorem occupied_labels_bound (g k n : Nat) (rows : List (List Nat))
+    (hg : 2 ≤ g) (hv : validGraph n rows = true)
+    (c : List Slot) (hc : c ∈ copies (place g k n rows))
+    (s : Slot) (hs : s ∈ c) (axis : Nat) (ha : axis < 2*k) :
+    s.labels.1[axis]! < g ∧ s.labels.2[axis]! < g := by
+  have h := (copy_member _ _ hc s s hs hs).1
+  rw [place_slots] at h
+  obtain ⟨z,hz,rfl⟩ := List.mem_map.mp h
+  have he : z.1 ∈ edges rows := by
+    have hh := List.mem_zipIdx (show (z.1,z.2) ∈ (edges rows).zipIdx from hz)
+    simp only [Nat.zero_add,Nat.sub_zero] at hh
+    rw [hh.2.2]; exact List.getElem_mem hh.2.1
+  have hv' := pair_valid g (2*k) n rows (by omega) hv z.1 he
+  unfold allocSlot
+  dsimp only
+  have hw := unrank_length (2*k) k (((edges rows).take z.2).countP
+      (fun f => pairOf ((List.range n).map (vertexColor g (2*k))) (predColors g (2*k) rows) f ==
+        pairOf ((List.range n).map (vertexColor g (2*k)))
+          (predColors g (2*k) rows) z.1) % databaseSizeRun k)
+  have hvalid := swap_valid _ _ _ g (hv'.1.1.trans hw.symm) (hv'.2.1.trans hw.symm) hv'.1.2 hv'.2.2
+  constructor
+  · have hi : axis < _ := by rw [hvalid.1.1,hw]; exact ha
+    rw [getElem!_pos _ axis hi]
+    exact hvalid.1.2 _ (List.getElem_mem hi)
+  · have hi : axis < _ := by rw [hvalid.2.1,hw]; exact ha
+    rw [getElem!_pos _ axis hi]
+    exact hvalid.2.2 _ (List.getElem_mem hi)
+
+#print axioms copies_nonempty
+#print axioms occupied_slot_side
+#print axioms occupied_labels_bound
+
 end GIR.Counting
