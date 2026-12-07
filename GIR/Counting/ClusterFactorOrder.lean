@@ -41,7 +41,7 @@ theorem uncheckedFactor_bucket (s : Scheme I H) (eta : H) (axis color : Nat)
   rw [List.filter_append,List.map_append,filter_tag_map,filter_tag_map,List.filter_filter]
   simp only [Bool.and_comm]
 
-private theorem clausePart_width (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem clausePart_width (s : Scheme I H) (n cap : Nat) (f : Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis row : Nat) (selected : List (I × Bool))
     (x : Nat → Bool) (hs : ∀ z ∈ selected, z.1 ∈ s.incidences) :
     WidthOK s.width (schemeClausePart s eta axis row selected x) := by
@@ -127,7 +127,7 @@ theorem clusterProduct_flat (s : Scheme I H) (n cap : Nat) (f : Formula)
   apply polyEq_trans (polyEq_symm (product_flatten s.width groups hg))
   exact fold_product_perm hperm (scalar s.width 1)
 
-private theorem zip_left_mem (xs : List α) (ys : List β) (z : α × β)
+theorem zip_left_mem (xs : List α) (ys : List β) (z : α × β)
     (hz : z ∈ xs.zip ys) : z.1 ∈ xs := by
   induction xs generalizing ys with
   | nil => simp at hz
