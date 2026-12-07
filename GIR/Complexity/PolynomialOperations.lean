@@ -134,7 +134,11 @@ def mulReceipt (p q : Poly) : Poly × Nat :=
 
 theorem mulReceipt_value (p q : Poly) :
     (mulReceipt p q).1 = mul p q :=
-  foldReceipt_value _ _ (fun a t => mulRowReceipt_value t.1 t.2 q a) [] p
+  unfold mulReceipt mul
+  apply foldReceipt_value
+  intro a t
+  rcases t with ⟨e,c⟩
+  exact mulRowReceipt_value e c q a
 
 /-- Physical loop bound for all intermediate rows, including cancellation.
 It is polynomial in the finite universe cardinality and input lengths. -/
