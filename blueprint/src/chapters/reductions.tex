@@ -1,0 +1,96 @@
+\chapter{Counting-preserving reductions}
+\section{Occurrence reduction and disjointness}
+
+\begin{lemma}[Occurrence-copy bijection]
+\label{lem:occurrence-bijection}
+\lean{GIR.Reduction.occurrence_oracle_count_preserving,GIR.Reduction.reduce_validGraph}
+\leanok
+\uses{def:model-count}
+Let \(F\) have at most three literals per clause. For each variable
+with \(r>0\) occurrences, create \(r\) distinct copies, one per
+occurrence, preserving literal signs. If \(r\geq 2\), add the
+cycle of implications from each copy to the next, including the
+last to the first. Let \(F'\) be the resulting formula.
+If \(z\) declared variables have no occurrences, then
+\[
+ \modelsat(F)=2^z\modelsat(F').
+\]
+The number of copied variables is the total number \(M\) of
+literal occurrences, each appears at most three times, and the
+number of added clauses is at most \(M\).
+\end{lemma}
+\begin{proof}
+The cycle forces all copies to agree: a true copy forces every
+successor true, and otherwise all copies are false.
+For \(r=1\) the condition is vacuous. Restricting a satisfying
+assignment to the used original variables and duplicating its
+values are inverse operations between assignments satisfying
+the original clauses on those variables and assignments
+satisfying \(F'\). The unused variables contribute independently
+a factor of \(2^z\). Each copy participates in one original
+literal and, when a cycle is present, one incoming and one
+outgoing implication. The claimed size bounds follow by summing
+over occurrences. Empty clauses are unchanged.
+\end{proof}
+
+This is the occurrence construction of \cite[Lemma 10]{MazorPass2026},
+with declared but unused variables accounted for explicitly.
+
+\begin{lemma}[Disjoint count composition]
+\label{lem:disjoint-count}
+\uses{def:model-count,lem:occurrence-bijection}
+Suppose formulas \(F_1,\ldots,F_s\) on the same declared
+variable set partition the satisfying assignments of \(F\).
+For each branch apply the occurrence-copy reduction, obtaining
+\(F_i'\) and its unused-variable count \(z_i\). Then
+\[
+ \modelsat(F)=\sum_{i=1}^s 2^{z_i}\modelsat(F_i').
+\]
+\end{lemma}
+\begin{proof}
+Disjointness and exhaustiveness imply that every satisfying
+assignment of \(F\) appears in precisely one branch. Apply
+the preceding bijection and free-variable factor to each branch.
+\end{proof}
+
+The counting version of sparsification of \cite[Appendix A]{Dell2014}
+is the relevant literature for producing such branches. Ordinary
+decision sparsification \cite{IPZ2001} establishes a disjunction,
+which by itself does not guarantee disjointness.
+
+\section{Executable disjoint sparsification}
+
+\begin{proposition}[Counting-preserving reduction]
+\label{prop:reduction}
+\uses{lem:disjoint-count,thm:counting-correctness}
+The width-three sparsification implementation uses deterministic
+disjoint branching, normalization preserving the declared universe,
+canonical terminal serialization, and occurrence reduction.
+For threshold \(M\geq2\), each terminal formula has a reduced
+variable count at most \(4M^2n\), and its contribution is its
+exact geographic count multiplied by the power of two for unused
+variables. Empty and zero-variable formulas are treated exactly.
+\end{proposition}
+\begin{proof}
+At a branching node the two disjoint children partition the
+satisfying assignments, so the sum of the pending counts and the
+accumulated terminal total is invariant. At a terminal, canonical
+serialization preserves the finite clause set and has no duplicated
+literal or clause slots. The terminal literal-degree bound at width
+three is \(4M^2\) per variable; summing over the declared variables
+bounds the occurrence allocation. The occurrence-copy bijection
+restores unused-variable multiplicity and guarantees graph admission.
+Theorem~\ref{thm:counting-correctness} supplies the actual leaf count.
+The traversal stops on an empty frontier and preserves the invariant.
+\end{proof}
+
+The corresponding branch declarations are
+\texttt{scheduledSparseRun\_exact},
+\texttt{canonical\_terminal\_contract}, and
+\texttt{scheduledSparseRun\_finished\_visit\_bound}
+in \texttt{GIR.Results.ExactSparsification}.
+Their composition is present in the sparsification milestone;
+see the correspondence ledger for exact-revision qualification.
+The declaration links are deferred until that module joins the
+public import closure. No machine-time bound is inferred from this
+functional result or its terminal-size estimate.
