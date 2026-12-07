@@ -144,7 +144,7 @@ theorem tuple_product_global (s : Scheme I H) (n cap : Nat) (f : Formula)
       (List.range s.colors) bs).foldl mul (scalar (s.width) 1) =
       globalChecked s eta gamma axis selection (wordAssignment s (joinedWord s axis bs)) := by
   rw [zipWith_range_map _ _ _ (assignmentChoices_length s axis bs hb)]
-  unfold globalChecked sroduct
+  unfold globalChecked product
   have he : (List.range s.colors).map (fun color =>
       checkedFactor s eta gamma axis color (s.incidences.zip selection)
         (readBits (schemeClusterVars s axis color) bs[color]!)) =
@@ -270,7 +270,7 @@ theorem globalChecked_gate (s : Scheme I H) (eta gamma : H) (axis : Nat)
     globalChecked s eta gamma axis selection x =
       if (List.range s.colors).all (fun color => s.localChecks eta gamma axis color x)
       then globalUnchecked s eta axis selection x else [] := by
-  unfold globalChecked globalUnchecked sroduct
+  unfold globalChecked globalUnchecked product
   exact checked_product _ _ _ _
 
 #print axioms globalChecked_gate
