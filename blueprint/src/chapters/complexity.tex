@@ -68,7 +68,7 @@ Implement and verify the occurrence-copy bijection, including unused variables, 
 \begin{lemma}[Enumeration envelope]
 \label{lem:enumeration-envelope}
 \uses{lem:truncated-contraction,def:retrieval-data}
-For fixed parameters, set
+For fixed parameters and candidate sets containing the advice images, set
 \(A=|H|\), \(B=\max_a |G_a|\),
 \(L=\max_{a,s}|X_{a,s}|\), and
 \(D=\sum_{j=0}^{\min(M,\kappa)}\binom{M}{j}\).
@@ -247,6 +247,9 @@ takes quadratic time in the integer width. Exponent comparisons and
 additions require \(O(u\log(M+2))\) bit operations. An upper
 bound for multiplication is therefore a polynomial in the
 coefficient width and exponent width times \(J^3\).
+The scan count includes comparisons and list reconstruction;
+a separate bound must charge copying, allocation, and stack use
+in the chosen concrete cost model.
 This is a conservative bound for the actual nested insertion
 method, not a claim of a fast sparse multiplication routine.
 
@@ -365,7 +368,10 @@ effectively returns a finite configuration and integers
 \]
 for that configuration, with respect to one common machine
 and cost convention. Assume its input encoding has length
-polynomial in \(n+2\), with a fixed exponent.
+polynomial in \(n+2\), with a fixed exponent. The common machine
+must execute the parameterized algorithm at the certified cost,
+including reading the selected configuration. If an interpreter
+is used, its overhead must already be included in the envelopes.
 Then there is one effective scheduler giving a worst-case
 \(2^{o(n)}\) algorithm for the function.
 \end{lemma}
@@ -419,13 +425,14 @@ to the sparsification cost. Choose \(\rho\) after
 schedule lemma, the sparsifier must be effective with
 explicit branch, time and size bounds and disjointness
 on the declared variables. For arbitrary encodings one
-can first scan the input, normalize literal repetitions,
-remove duplicate clauses and reject an empty clause,
-preserving the declared assignment set. The number of
+can first scan the input, remove tautological clauses, normalize
+repeated equal literals, remove duplicate clauses, and return zero
+if an empty clause remains, preserving the declared assignment set. The number of
 distinct non-tautological clauses of width at most three
 is polynomial in \(n\); the original input scan costs
 a fixed polynomial in its length. This isolates a
-polynomial-size instance for the schedule. The cost of
+polynomial-size instance for the schedule, assuming variable
+identifiers are normalized to indices in the declared variable set. The cost of
 output and the unused-variable factors must be included.
 
 \begin{proposition}[Uniform executable bit cost]

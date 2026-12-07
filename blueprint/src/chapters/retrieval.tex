@@ -227,6 +227,8 @@ direct-read geographic degree at most
 of at most \(\delta n\) bits in a fixed-width encoding.
 All zero-padded partial advice values lie in the same
 coordinate domains as the enumerated full advice candidates.
+Here the full candidate domain is a Cartesian product of
+integer intervals, not merely the image of the advice map.
 
 If \(n\geq C_0\), use the occupied-block allocation.
 If \(n<C_0\), give every vertex the same address,
@@ -270,24 +272,6 @@ length \(RB(k,r)\leq\delta n\) in the large branch, and length
 zero in the small branch. Counting binary strings proves the
 cardinality bounds.
 \end{proof}
-\begin{proof}
-There are at most \(3n\) incidences. In the large branch
-the sum of degrees is at most \(3n\lfloor\delta u/4\rfloor\).
-More directly, using the integer degree bound of each
-term and the actual degree budget gives a total at most
-\(3n\delta u/4\).
-For the stated cutoff, if \(3\delta n\geq1\), then
-\(\lfloor3\delta n\rfloor\geq3\delta n/2\), which
-dominates \(3\delta n/4\). The large branch indeed has
-\(3\delta n\geq1\): \(n\geq C_0\geq L\) and
-\(B(k,r)\geq1\) imply \(\delta L\geq4\).
-The direct branch has degree zero.
-Each candidate tuple has an injective fixed-width
-encoding of length \(RB(k,r)\leq\delta n\) in the large
-branch, and length zero in the small branch. Counting
-binary strings proves the cardinality bounds.
-\end{proof}
-
 The small-input branch is not an independent counting fallback.
 It supplies data to the same geographic contraction engine.
 For fixed \(a,b,g\), the threshold and slack are independent

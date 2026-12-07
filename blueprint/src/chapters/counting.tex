@@ -65,15 +65,27 @@ cannot create a new monomial outside this bound.
 For the construction of Theorem~\ref{thm:geographic-construction},
 let \(\kappa=\lfloor3\delta n\rfloor\) in the large branch
 and \(\kappa=0\) in the small branch.
-Every monomial of the marked reference polynomial has
-total degree strictly less than \(u(\kappa+1)\).
+The sum, over incidences, of the maximum degree of a
+nonzero direct term at that incidence (with maximum zero
+for an empty term list) is at most \(u\kappa\).
+In particular every monomial of the marked reference polynomial
+has total degree strictly less than \(u(\kappa+1)\).
 \end{corollary}
 \begin{proof}
-In the large branch, \(M\leq3n\) and the geographic degree
-of a read is at most \(\delta u/4\).
-The marker-degree lemma therefore bounds the total degree
-by \(3\delta nu/4\leq3\delta nu<u(\lfloor3\delta n\rfloor+1)\).
-In the direct branch every term has degree zero, and \(u>0\).
+In the large branch each direct-term degree is at most
+\(\delta u/4\), and there are at most \(3n\) incidences.
+To establish the stronger bound used by the executable
+support gate, first note \(n\geq C_0\geq K\geq k\geq b\).
+Thus \(v=3\delta n\geq1\).
+For \(v\geq1\), \(\lfloor v\rfloor\geq v/2\):
+if \(1\leq v<2\) this is immediate, and otherwise
+\(\lfloor v\rfloor>v-1\geq v/2\).
+Consequently the sum of the per-incidence maxima is at most
+\(3\delta nu/4\leq u\lfloor3\delta n\rfloor=u\kappa\).
+In the direct branch every term has degree zero.
+The marker-degree proof bounds every nonzero monomial by
+that sum of maxima, so its degree is strictly less than
+\(u(\kappa+1)\), since \(u>0\).
 \end{proof}
 
 \section{Local expansion}
@@ -172,6 +184,10 @@ Consequently every monomial in a summand has \(a\)-th exponent
 and therefore discards precisely the summands with larger \(|J|\).
 This argument remains valid in the presence of negative coefficients
 and cancellation.
+The executable remote factors retain their original marker vectors,
+including the single factor of the selected axis. Thus the external
+factor of the selected coordinate in this formula must not be
+inserted a second time when matching the executable representation.
 \end{proof}
 
 \section{Coefficient ownership}
@@ -237,6 +253,9 @@ summands on the basis of equal exponents.
 \notready
 For every admissible instance, the scheduled executable geographic
 counter returns its model count without refusal or fallback.
-The abstract theorem does not establish admission, implementation
-correspondence, or totality of this particular counter.
+The abstract theorem does not establish implementation
+correspondence or absence of refusal for this particular counter.
+The nonnegative result follows only after establishing equality
+with the model count; a signed accumulator must not be clamped
+or replaced by an oracle.
 \end{theorem}

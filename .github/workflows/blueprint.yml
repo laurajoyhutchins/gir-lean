@@ -26,6 +26,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends latexmk texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended graphviz libgraphviz-dev pkg-config build-essential python3-dev python3-venv
           python3 -m venv .venv
           .venv/bin/python -m pip install -r blueprint/requirements.txt
+      - name: Check finite mathematical identities
+        run: python3 blueprint/checks/audit_identities.py
       - name: Compile PDF and HTML
         run: |
           . .venv/bin/activate
