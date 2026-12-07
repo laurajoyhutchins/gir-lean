@@ -6,14 +6,14 @@ import Mathlib.Logic.Equiv.Defs
 Cayley and ternary graph enumeration are deliberately not imported. -/
 namespace GIR.Foundations.FiniteSearch
 
-def firstRun (ok : ℕ → Bool) : ℕ → Option ℕ
+def firstRun (ok : Nat → Bool) : Nat → Option Nat
   | 0 => none
   | k+1 =>
     match firstRun ok k with
     | some j => some j
     | none => if ok k then some k else none
 
-theorem firstRun_sound (ok : ℕ → Bool) (k j : ℕ)
+theorem firstRun_sound (ok : Nat → Bool) (k j : Nat)
     (h : firstRun ok k = some j) : j < k ∧ ok j = true := by
   induction k generalizing j with
   | zero => simp [firstRun] at h
@@ -29,7 +29,7 @@ theorem firstRun_sound (ok : ℕ → Bool) (k j : ℕ)
       subst j
       exact ⟨Nat.lt.step hi.1, hi.2⟩
 
-theorem firstRun_complete (ok : ℕ → Bool) (k : ℕ)
+theorem firstRun_complete (ok : Nat → Bool) (k : Nat)
     (h : ∃ j < k, ok j = true) : ∃ j, firstRun ok k = some j := by
   induction k with
   | zero => obtain ⟨j, hj, _⟩ := h; omega
@@ -44,7 +44,7 @@ theorem firstRun_complete (ok : ℕ → Bool) (k : ℕ)
       | none => exact ⟨k, by simp [firstRun, hh, hb]⟩
       | some i => exact ⟨i, by simp [firstRun, hh]⟩
 
-theorem cursor_eq_firstRun (ok : ℕ → Bool) (N : ℕ) :
+theorem cursor_eq_firstRun (ok : Nat → Bool) (N : Nat) :
     (GIR.Foundations.FiniteCursor.run ok N).1 = firstRun ok N := by
   induction N with
   | zero => rfl
@@ -54,8 +54,8 @@ theorem cursor_eq_firstRun (ok : ℕ → Bool) (N : ℕ) :
 
 /-- Count predicate calls, including the final explicit candidate check.
     The original decoder, order and acceptance predicate are unchanged. -/
-def searchMeteredRun {A : Type*} {N : ℕ} (e : Fin N ≃ A)
-    (ok : A → Bool) (hN : 0 < N) : Option {a : A // ok a = true} × ℕ :=
+def searchMeteredRun {A : Type*} {N : Nat} (e : Fin N ≃ A)
+    (ok : A → Bool) (hN : 0 < N) : Option {a : A // ok a = true} × Nat :=
   let test := fun j => ok (e ⟨j % N, Nat.mod_lt _ hN⟩)
   let out := GIR.Foundations.FiniteCursor.run test N
   match out.1 with
@@ -64,7 +64,7 @@ def searchMeteredRun {A : Type*} {N : ℕ} (e : Fin N ≃ A)
     let a := e ⟨j % N, Nat.mod_lt _ hN⟩
     if ha : ok a = true then (some ⟨a,ha⟩,out.2+1) else (none,out.2+1)
 
-theorem searchMeteredRun_bound {A : Type*} {N : ℕ} (e : Fin N ≃ A)
+theorem searchMeteredRun_bound {A : Type*} {N : Nat} (e : Fin N ≃ A)
     (ok : A → Bool) (hN : 0 < N) :
     (searchMeteredRun e ok hN).2 ≤ N+1 := by
   have hb := GIR.Foundations.FiniteCursor.run_bound
@@ -76,7 +76,7 @@ theorem searchMeteredRun_bound {A : Type*} {N : ℕ} (e : Fin N ≃ A)
   · split <;> omega
 
 /-- Return the actual accepted finite candidate, not a chosen witness. -/
-def searchRun {A : Type*} {N : ℕ} (e : Fin N ≃ A)
+def searchRun {A : Type*} {N : Nat} (e : Fin N ≃ A)
     (ok : A → Bool) (hN : 0 < N) : Option {a : A // ok a = true} :=
   let test := fun j => ok (e ⟨j % N, Nat.mod_lt _ hN⟩)
   match firstRun test N with
@@ -85,7 +85,7 @@ def searchRun {A : Type*} {N : ℕ} (e : Fin N ≃ A)
     let a := e ⟨j % N, Nat.mod_lt _ hN⟩
     if ha : ok a = true then some ⟨a, ha⟩ else none
 
-theorem searchMeteredRun_eq {A : Type*} {N : ℕ} (e : Fin N ≃ A)
+theorem searchMeteredRun_eq {A : Type*} {N : Nat} (e : Fin N ≃ A)
     (ok : A → Bool) (hN : 0 < N) :
     (searchMeteredRun e ok hN).1 = searchRun e ok hN := by
   unfold searchMeteredRun searchRun
@@ -94,7 +94,7 @@ theorem searchMeteredRun_eq {A : Type*} {N : ℕ} (e : Fin N ≃ A)
   split <;> try rfl
   split <;> rfl
 
-theorem searchRun_complete {A : Type*} {N : ℕ} (e : Fin N ≃ A)
+theorem searchRun_complete {A : Type*} {N : Nat} (e : Fin N ≃ A)
     (ok : A → Bool) (hN : 0 < N) (h : ∃ a, ok a = true) :
     ∃ out, searchRun e ok hN = some out := by
   obtain ⟨a,ha⟩ := h

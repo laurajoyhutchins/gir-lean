@@ -176,10 +176,10 @@ theorem keysWithin_mul_bounded (u D E : Nat) (p q : Poly)
 
 /-- Convert a finite universe of possible keys to a bound on the physical
 list, without counting repeated or cancelled monomials as extra slots. -/
-theorem support_length_le (p : Poly) (universe : Finset Exponent)
-    (hn : (keys p).Nodup) (h : KeysWithin (fun e => e ∈ universe) p) :
-    p.length ≤ universe.card := by
-  have hs : (keys p).toFinset ⊆ universe := by
+theorem support_length_le (p : Poly) (keyUniverse : Finset Exponent)
+    (hn : (keys p).Nodup) (h : KeysWithin (fun e => e ∈ keyUniverse) p) :
+    p.length ≤ keyUniverse.card := by
+  have hs : (keys p).toFinset ⊆ keyUniverse := by
     intro e he
     exact h e (by simpa using he)
   have hc := Finset.card_le_card hs
