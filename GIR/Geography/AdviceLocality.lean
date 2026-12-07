@@ -6,6 +6,14 @@ in the cluster performing the check. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval GIR.Embedding
 
+private theorem all_congr_mem (xs : List α) (p q : α → Bool)
+    (h : ∀ x ∈ xs, p x = q x) : xs.all p = xs.all q := by
+  induction xs with
+  | nil => rfl
+  | cons a xs ih =>
+    simp only [List.all_cons]
+    rw [h a (by simp), ih (fun x hx => h x (by simp [hx]))]
+
 theorem hintVector_side_congr (keys : List Mask) (b : List Slot)
     (x y : Nat → Bool) (side : Slot → Bool)
     (h : ∀ t ∈ b, side t = true → x t.edge.2 = y t.edge.2) :
@@ -13,13 +21,15 @@ theorem hintVector_side_congr (keys : List Mask) (b : List Slot)
   unfold hintVector
   apply List.map_congr_left
   intro u _
-  congr 2
-  apply List.filter_congr
-  intro t ht
-  by_cases hs : side t = true
-  · rw [h t ht hs]
-  · have hn : side t = false := Bool.eq_false_iff.mpr hs
-    simp [hn]
+  have hf : b.filter (fun t => side t && disjoint u t.mask && x t.edge.2) =
+      b.filter (fun t => side t && disjoint u t.mask && y t.edge.2) := by
+    apply List.filter_congr
+    intro t ht
+    by_cases hs : side t = true
+    · rw [h t ht hs]
+    · have hn : side t = false := Bool.eq_false_iff.mpr hs
+      simp [hn]
+  rw [hf]
 
 theorem place_checks_congr (g k n d : Nat) (f : Formula)
     (hg : 2 ≤ g) (hk : 0 < k)
@@ -35,7 +45,7 @@ theorem place_checks_congr (g k n d : Nat) (f : Formula)
   let p := prepare q d f
   change localChecks p eta gamma axis color x = localChecks p eta gamma axis color y
   unfold localChecks
-  apply List.all_congr
+  apply all_congr_mem
   intro z hz
   have hb := (GIR.IndexedBlocks.map_get_of_mem_zipIdx p.blocks (fun _ => (0 : Nat)) z hz).1
   rcases z with ⟨b,i⟩
