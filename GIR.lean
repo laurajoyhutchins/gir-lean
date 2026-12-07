@@ -42,5 +42,6 @@ import GIR.Complexity.AdviceBudget
 import GIR.Complexity.NestedVisits
 import GIR.Complexity.PolynomialOperations
 import GIR.Complexity.OuterMagnitude
+import GIR.Complexity.ScheduledBudgets
 
 /-! Public import root. No final ETH theorem is asserted. -/

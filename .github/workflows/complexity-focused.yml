@@ -51,8 +51,9 @@ jobs:
             proof/complexity-nested-visits) targets=(GIR.Complexity.NestedVisits) ;;
             proof/complexity-polynomial-operations) targets=(GIR.Complexity.PolynomialOperations) ;;
             proof/complexity-outer-magnitude) targets=(GIR.Complexity.OuterMagnitude) ;;
+            proof/complexity-scheduled-budgets) targets=(GIR.Complexity.ScheduledBudgets) ;;
             *) targets=(GIR.Foundations.FiniteSearch GIR.Algebra.RepresentedSum GIR.Algebra.PolynomialSupport GIR.Complexity.ProductAccounting GIR.Complexity.RetrievalMagnitude)
-               for m in GIR/Complexity/{EnumerationAccounting,IncidencePartition,DegreeAccounting,MaskBound,SignedArithmetic,AdviceBudget,NestedVisits,PolynomialOperations,OuterMagnitude}.lean; do
+               for m in GIR/Complexity/{EnumerationAccounting,IncidencePartition,DegreeAccounting,MaskBound,SignedArithmetic,AdviceBudget,NestedVisits,PolynomialOperations,OuterMagnitude,ScheduledBudgets}.lean; do
                  if [[ -f "$m" ]]; then m="${m%.lean}"; targets+=("${m//\//.}"); fi
                done ;;
           esac
