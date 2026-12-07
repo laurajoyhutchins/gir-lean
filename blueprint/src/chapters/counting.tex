@@ -247,9 +247,49 @@ over the Cartesian expansion of the lists of local polynomial
 contributions.
 \end{lemma}
 This is a formal distributivity result for the actual list
-operations. The remaining identification is between these
-tuples of local contributions and the marked reference
-polynomial over global assignments.
+operations.
+
+\begin{lemma}[Exact global assignment multiplicity]
+\label{lem:formal-assignment-permutation}
+\lean{GIR.Counting.ClusterEnumeration.joinedAssignments_perm_globalWords}
+\uses{lem:formal-cartesian}
+Under the executable scheme validity contract and an in-range axis,
+the list of joined Cartesian cluster assignments is a permutation
+of the list of all global Boolean words on the declared variables.
+In particular, every global assignment occurs once, including when
+some clusters have no variables.
+\end{lemma}
+
+\begin{lemma}[Formal global contraction and advice elimination]
+\label{lem:formal-global-contraction}
+\lean{GIR.Counting.schemeContract_eq_globalAssignmentSum,GIR.Counting.schemeContract_sum_advice_eq_genuineAssignmentSum}
+\uses{lem:formal-assignment-permutation,lem:cluster-contraction}
+For a fixed axis and selection, the actual owned coefficient sum
+of the cluster contraction equals the corresponding global-word sum.
+Summing over the two enumerated flat advice domains eliminates both
+advice choices, leaving exactly the unchecked product at the genuine
+advice of each global word.
+\end{lemma}
+
+\begin{lemma}[Formal whole-input marked expansion]
+\label{lem:formal-marked-expansion}
+\lean{GIR.Counting.MarkedExpansion.markedReference_equiv_sum_globalUnchecked}
+\uses{lem:remote-expansion,lem:formal-global-contraction}
+For a valid executable scheme and in-range axis, the per-assignment
+marked reference polynomial is coefficient-equivalent to the sum of
+the actual unchecked cluster products over all full-length Boolean
+incidence masks. Equality is equality of every signed coefficient.
+No ownership or weight truncation is needed in this identity.
+\end{lemma}
+
+The formal incidence list retains positions, including repeated literal
+values. The expansion uses one Boolean decision per occurrence, not
+one per distinct incidence identifier. The executable remote factors
+retain their marker in the selected coordinate, so no additional
+external power of that marker is inserted. The reference currently
+has an axis argument; its coefficientwise independence of the split
+axis and the owner-filter reconstruction are composed in the
+universal counting milestone.
 
 \begin{lemma}[Formal ownership under the admitted degree bound]
 \label{lem:formal-owner-partition}
@@ -295,7 +335,7 @@ counting correctness.
 
 \begin{proposition}[Executable coefficientwise contraction]
 \label{prop:contraction}
-\uses{thm:abstract-reconstruction,prop:advice,prop:retrieval,cor:geographic-cutoff,lem:formal-cartesian,lem:formal-owner-partition,lem:formal-selection-truncation}
+\uses{thm:abstract-reconstruction,prop:advice,prop:retrieval,cor:geographic-cutoff,lem:formal-cartesian,lem:formal-global-contraction,lem:formal-marked-expansion,lem:formal-owner-partition,lem:formal-selection-truncation}
 \notready
 Prove that the actual polynomial representation, local sums,
 selection enumerator, cluster products and ownership filter
