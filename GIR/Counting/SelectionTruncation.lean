@@ -1,16 +1,16 @@
-import GIR.Counting.SelectionDegree
+import GIR.Counting.DegreeAccounting
 import GIR.Counting.MaskEnumeration
 
 /-! Replace the full selection sum by the actual bounded streaming fold. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval
 
-theorem lowMasks_filter_words (n cap : Nat) :
-    lowMasks n cap = (words n).filter (fun w => weight w ≤ cap) := by
+theorem boundedWeightMasks_eq_filter_words (n cap : Nat) :
+    boundedWeightMasks n cap = (words n).filter (fun w => weight w ≤ cap) := by
   induction n generalizing cap with
-  | zero => simp [lowMasks,words,weight]
+  | zero => simp [boundedWeightMasks,words,weight]
   | succ n ih =>
-    simp only [lowMasks,words,List.filter_append,List.filter_map]
+    simp only [boundedWeightMasks,words,List.filter_append,List.filter_map]
     have hf : ((words n).filter ((fun w => decide (weight w ≤ cap)) ∘ (false :: ·))) =
         (words n).filter (fun w => weight w ≤ cap) := by
       apply List.filter_congr
@@ -46,16 +46,21 @@ private theorem sum_filter_of_zero (xs : List α) (p : α → Bool) (f : α → 
 
 /-- The actual loop sums all full-width selections exactly, because every
 omitted term is zero before any cross-selection cancellation. -/
-theorem schemeContract_foldMasks_full (s : Scheme I H) (h : SchemeValid s n cap f)
+theorem foldMasks_schemeContract_eq_fullSum (s : Scheme I H) (h : SchemeValid s n cap f)
     (eta gamma : H) (axis : Nat) (ha : axis < s.width) (z : Int) :
     foldMasks (fun m acc => acc + schemeContract s eta gamma axis cap m)
       s.incidences.length cap [] z =
     z + ((words s.incidences.length).map (schemeContract s eta gamma axis cap)).sum := by
-  rw [foldMasks_sum,lowMasks_filter_words]
+  rw [foldMasks_eq_boundedWeightMasks_sum,boundedWeightMasks_eq_filter_words]
   rw [sum_filter_of_zero]
   intro m hm hc
-  exact schemeContract_highWeight_zero s h eta gamma axis m ha ((mem_words _ _).mp hm) (by simpa using hc)
+  exact schemeContract_eq_zero_of_weight_gt_cap s h eta gamma axis m ha ((mem_words _ _).mp hm) (by simpa using hc)
 
-#print axioms lowMasks_filter_words
-#print axioms schemeContract_foldMasks_full
+#print axioms boundedWeightMasks_eq_filter_words
+#print axioms foldMasks_schemeContract_eq_fullSum
+
+/-! Compatibility names for active dependent milestones. Use canonical names in new proofs. -/
+abbrev lowMasks_filter_words := @boundedWeightMasks_eq_filter_words
+abbrev schemeContract_foldMasks_full := @foldMasks_schemeContract_eq_fullSum
+
 end GIR.Counting
