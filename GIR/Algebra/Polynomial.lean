@@ -39,7 +39,7 @@ private theorem sum_lower_of_all_gt (cap : Nat) (e : Exponent)
 
 /-- The degree budget forces a low coordinate in every positive-width
     exponent vector. The cutoff is inclusive. -/
-theorem owner_exists (cap : Nat) (e : Exponent)
+theorem owner_exists_of_totalDegree_le (cap : Nat) (e : Exponent)
     (hpos : 0 < e.length) (hdeg : e.sum ≤ e.length * cap) :
     ∃ axis, owner cap e = some axis ∧ axis < e.length ∧ e[axis]! ≤ cap := by
   unfold owner
@@ -67,6 +67,10 @@ theorem owner_exists (cap : Nat) (e : Exponent)
     rw [Nat.mul_add, Nat.mul_one] at hlower
     omega
 
-#print axioms owner_exists
+#print axioms owner_exists_of_totalDegree_le
+
+
+/-! Compatibility names for active dependent milestones. Use canonical names in new proofs. -/
+abbrev owner_exists := @owner_exists_of_totalDegree_le
 
 end GIR.Counting
