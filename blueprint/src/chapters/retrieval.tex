@@ -39,7 +39,7 @@ integer matrix is nonzero.
 
 \begin{proposition}[Constructive retrieval]
 \label{prop:retrieval}
-\uses{def:retrieval-data}
+\uses{def:retrieval-data,prop:geographic-blocks}
 \notready
 For every degree-three incidence graph, construct the scheduled
 finite retrieval data with explicit admissible parameters,
@@ -47,6 +47,93 @@ finite retrieval data with explicit admissible parameters,
 Prove the parameter-dependent slack bound for all input sizes,
 including the small-instance branch.
 \end{proposition}
+
+\section{From robust retrieval to geography}
+
+We use the coordinate swap of \cite[Section 5]{MazorPass2026}.
+The two addresses of an incidence, variable address \(x\) and
+predicate address \(y\), lie in \([g]^{2k}\).
+Given a slot \(S\in{\cal S}\), write
+\((\ell,r')=\sigma_S(x,y)\), swapping the two entries on
+coordinates in \(S\) and leaving the others unchanged.
+The ordered pair \((\ell,r')\) labels the database block.
+
+\begin{lemma}[Swap locality]
+\label{lem:swap-locality}
+\uses{thm:rir}
+If \((x,y)=\sigma_S(\ell,r')\) and
+\((x',y')=\sigma_T(\ell,r')\), then for every coordinate \(a\),
+\(x'_a\in\{x_a,y_a\}\), and
+\[
+ \operatorname{dist}(y,x')\leq 2k-|S\mathbin{\triangle}T|.
+\]
+Here distance is Hamming distance on geographic addresses.
+\end{lemma}
+\begin{proof}
+Each swap is an involution. At a coordinate where the slot bits
+differ, the first entry of the second inverse swap equals the
+second entry of the first inverse swap, so \(x'_a=y_a\).
+At a coordinate where they agree, \(x'_a=x_a\).
+Coincident geographic colours can only reduce the number of
+mismatches.
+\end{proof}
+
+\begin{proposition}[Retrieval on occupied geographic blocks]
+\label{prop:geographic-blocks}
+\uses{lem:swap-locality,lem:occupied-rir,lem:block-retrieval,thm:rir-parameters}
+Suppose every incidence \((i,j)\) is assigned to one occupied
+slot of a block with labels \((\ell,r')\), with distinct slots
+inside each block, and the inverse swap recovers
+\((c(j),c(i))\). Populate that slot with \(x_j\).
+Then the combined robust retrieval operators recover each
+requested variable exactly. Each advice block is supported in
+at most two clusters per axis. Every nonzero direct read for
+incidence \((i,j)\) uses a variable in the cluster of \(i\) or
+\(j\) on each axis and at geographic distance from \(i\)
+at most \(2k p/q\), with the rational parameters of
+Theorem~\ref{thm:rir-parameters}.
+\end{proposition}
+\begin{proof}
+For each block the input map duplicates the appropriate global
+variable into every occupied incidence slot, using zero for
+unoccupied slots. Apply zero-filled restriction and block
+composition. The resulting rows give the requested variables.
+Each slot's variable address at a coordinate is one of the
+two fixed block labels, giving the advice support property.
+For a nonzero direct coefficient between slots, the robust
+distance bound and the swap lemma yield the required
+geographic distance and two-cluster property.
+When several slots contain the same global variable, their
+direct coefficients add; a nonzero combined coefficient has
+at least one nonzero contributing slot, and the support
+conditions therefore remain true.
+\end{proof}
+
+The proposition is conditional on a collision-free placement.
+To obtain such a placement, enumerate variable addresses
+cyclically, group predicates by their multisets of neighbouring
+variable addresses, and enumerate addresses cyclically within
+each predicate type. For each ordered pair of endpoint addresses,
+rank its incidences in a fixed order. Write the rank as
+\(bL+s\) with \(0\leq s<L\); unrank \(s\) to a constant-weight
+slot \(S\), and assign the block key
+\((b,\sigma_S(c(j),c(i)))\).
+If two incidences have the same key and slot, inverse swapping
+recovers the same original endpoint pair, and \(b,s\) give
+the same rank. They are therefore the same incidence.
+Only occupied blocks need to be stored.
+
+Let \(K=g^{2k}\) and let \(P_{\max}\) be the maximum incidence
+count for an ordered endpoint pair (zero if there are none).
+There are at most
+\(K^2\lceil P_{\max}/L\rceil\) occupied block keys.
+This is not a bound of \(M/L\): the final partially filled blocks
+and the balance of ordered endpoint pairs matter. The advice
+budget for the whole graph is the number of occupied blocks
+times the per-block packet bound. Proving the uniform global
+budget, the small-instance branch and the correspondence to
+the actual placement and packet enumeration remains part of
+Proposition~\ref{prop:retrieval}.
 
 \section{Advice enumeration}
 
@@ -129,7 +216,7 @@ is the unit row at \(j\).
 
 \begin{lemma}[Linear retrieval criterion]
 \label{lem:matrix-retrieval}
-\uses{def:retrieval-data}
+\uses{def:retrieval-data,def:linear-retrieval}
 The identity
 \[
  E=DH+M_0

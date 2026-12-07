@@ -31,3 +31,5 @@ Start at [content.tex](src/content.tex). The PDF and HTML share the same mathema
 Use stable semantic labels and standard dependency annotations. Mark open obligations with the notready annotation. Add Lean declaration links after matching their statements and hypotheses; use leanok only after independent verification of the relevant statement or proof. Declaration existence is not a proof audit.
 
 The initial blueprint deliberately leaves declaration links unbound while the Lean modules are being reorganized. No final result is marked proved.
+
+The robust retrieval chapter develops integer-linear identities, occupied-block restriction and an explicit rational parameter choice. The geographic chapter explains their composition via coordinate swaps; the global placement budget and executable correspondence remain open integration obligations.

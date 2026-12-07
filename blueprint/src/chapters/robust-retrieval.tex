@@ -1,0 +1,218 @@
+\chapter{Robust information retrieval}
+
+We first develop the finite linear algebra of retrieval, before
+introducing geographic addresses. The constant-weight construction
+below is due to Mazor and Pass \cite[Definition 7 and Theorem 8]{MazorPass2026}.
+We make its coefficients and parameter arithmetic explicit.
+
+\section{Finite linear retrieval operators}
+
+\begin{definition}[Linear retrieval identity]
+\label{def:linear-retrieval}
+Let \(X,Y,A\) be finite index sets. A linear retrieval identity
+over the integers consists of matrices
+\(E:\Z^X\to\Z^Y\), \(H:\Z^X\to\Z^A\),
+\(D:\Z^A\to\Z^Y\), and \(M:\Z^X\to\Z^Y\) satisfying
+\[
+ E=DH+M.
+\]
+The map \(E\) specifies the requested values, \(H\) is the advice,
+\(D\) decodes its contribution, and \(M\) supplies the direct reads.
+A permitted-read relation \(R\subseteq Y\times X\) restricts
+the support of \(M\) to \(R\).
+\end{definition}
+
+\begin{lemma}[Change of input and output]
+\label{lem:retrieval-composition}
+\uses{def:linear-retrieval}
+For integer-linear maps \(C:\Z^{X'}\to\Z^X\) and
+\(P:\Z^Y\to\Z^{Y'}\), one has the retrieval identity
+\[
+ PEC=(PD)(HC)+PMC.
+\]
+If \(C\) and \(P\) are coordinate selection, duplication or
+zero-extension maps with entries zero or one and at most one
+nonzero entry per row, the direct-read support is contained
+in the relational composition of the three supports.
+\end{lemma}
+\begin{proof}
+Multiply the original identity on the left by \(P\) and on
+the right by \(C\), using associativity and distributivity.
+An entry of \(PMC\) is a sum indexed by pairs of intermediate
+coordinates. It vanishes if every summand vanishes. Thus any
+nonzero entry has a path through nonzero entries of the three
+factors. The same support inclusion in fact holds for arbitrary
+integer matrices, though arbitrary matrices can enlarge support.
+\end{proof}
+
+\begin{lemma}[Block composition]
+\label{lem:block-retrieval}
+\uses{def:linear-retrieval,lem:retrieval-composition}
+Suppose each block \(b\) has an identity
+\(E_b=D_b H_b+M_b\) and an input map \(C_b\) from a common
+global input. Then concatenating the requested outputs gives
+an identity with advice \(H=(H_b C_b)_b\), block-diagonal
+decoder \(D=\bigoplus_b D_b\), and direct-read rows
+\(M=(M_b C_b)_b\). In particular, no new direct access
+between blocks is necessary.
+\end{lemma}
+\begin{proof}
+Apply the input change separately to every block, then concatenate
+the equalities. The diagonal decoder acts on precisely the advice
+coordinates of its own block.
+\end{proof}
+
+For geography, these algebraic closure properties must be accompanied
+by independent support and size proofs. In particular, composing
+arbitrary low-rank matrices need not preserve the desired locality.
+
+\section{Constant-weight addresses}
+
+Fix \(k\geq 1\), write \(W=[2k]\), and put
+\[
+ {\cal S}=\{S\subseteq W:|S|=k\},\qquad
+ L=|{\cal S}|=\binom{2k}{k}.
+\]
+A database is a vector \(x\in\Z^{\cal S}\).
+For a subset \(U\subseteq W\) its disjointness hint is
+\[
+ h_U(x)=\sum_{\substack{T\in{\cal S}\\T\cap U=\varnothing}} x_T.
+\]
+
+\begin{lemma}[Subset cancellation]
+\label{lem:rir-cancellation}
+For every \(S\in{\cal S}\),
+\[
+ x_S=\sum_{U\subseteq S}(-1)^{|U|}h_U(x).
+\]
+\end{lemma}
+\begin{proof}
+The coefficient of \(x_T\) in the right side is
+\(\sum_{U\subseteq S\setminus T}(-1)^{|U|}\).
+By the binomial theorem this is zero unless \(S\setminus T\)
+is empty, in which case it is one. Since \(S,T\) have equal
+cardinality, \(S\subseteq T\) implies \(S=T\).
+\end{proof}
+
+For an integer cutoff \(0\leq r<k\), publish only the hints
+with \(|U|\leq r\). When an omitted hint is used in decoding
+\(S\), every database address \(T\) contributing to it satisfies
+\(U\subseteq S\setminus T\), hence \(|S\setminus T|>r\).
+Because the addresses have equal weight, their Hamming distance
+is \(2|S\setminus T|\).
+
+\begin{theorem}[Explicit integer robust retrieval]
+\label{thm:rir}
+\uses{def:linear-retrieval,lem:rir-cancellation}
+For the database indexed by \({\cal S}\), the identity
+\[
+ I=DH+M
+\]
+holds over the integers with advice rows
+\(H_{U,T}=[U\cap T=\varnothing]\), indexed by \(|U|\leq r\),
+and decoder entries
+\(D_{S,U}=(-1)^{|U|}[U\subseteq S]\).
+If \(m=|S\setminus T|\), the direct coefficient is
+\[
+ M_{S,T}=
+ \begin{cases}
+  0,&m\leq r,\\
+  (-1)^{r+1}\binom{m-1}{r},&m>r.
+ \end{cases}
+\]
+In particular every nonzero direct coefficient is supported
+at Hamming distance at least \(2(r+1)\).
+\end{theorem}
+\begin{proof}
+Split the subset cancellation identity at the cutoff \(r\).
+The lower terms are exactly \(DHx\).
+The coefficient in the remaining sum is
+\(\sum_{j=r+1}^{m}(-1)^j\binom mj\), which vanishes when
+\(m\leq r\). Otherwise \(m>0\), so the full alternating
+sum is zero. Pascal's identity telescopes the lower sum to
+\(\sum_{j=0}^{r}(-1)^j\binom mj=(-1)^r\binom{m-1}{r}\).
+Negating gives the stated coefficient.
+\end{proof}
+
+The signs in this formula depend on the cutoff, not the parity
+of the distance. The closed form is a mathematical alternative to
+the signed subset fold. Equivalence to an executable binomial
+implementation and any resulting speed improvement require
+separate verification.
+
+\begin{lemma}[Zero-filled restriction]
+\label{lem:occupied-rir}
+\uses{thm:rir,lem:retrieval-composition}
+Let \(Q\subseteq{\cal S}\) be the occupied addresses and
+\(C:\Z^Q\to\Z^{\cal S}\) extend a database by zero.
+Restrict outputs back to \(Q\) using \(P\).
+Then \(PC=I\), and the induced advice and decoder satisfy
+\[
+ I=(PD)(HC)+PMC.
+\]
+All terms indexed by an unoccupied database address vanish.
+Direct-read locality and coefficients between occupied addresses
+are unchanged.
+\end{lemma}
+\begin{proof}
+Restriction after zero-extension is the identity. Apply the
+composition lemma. The entry of \(PMC\) at an occupied pair is
+the original entry of \(M\), since both selection matrices are
+coordinate inclusions or restrictions.
+\end{proof}
+
+\section{Finite advice budget}
+
+For Boolean database entries the hints and their zero-padded
+partial sums belong to \(\{0,\ldots,L\}\).
+With the fixed packet width \(w=2k+1\), all these integers have
+a unique \(w\)-bit binary representation, since \(L\leq 2^{2k}\).
+Enumerate hint keys in a fixed order. The full advice length is
+\[
+ B(k,r)=w\sum_{j=0}^{r}\binom{2k}{j}.
+\]
+The same coordinate bounds suffice for each left partial value.
+This argument does not bound the hint sizes for general signed
+integer databases; the identity above is integer-linear, whereas
+this particular packet bound is for Boolean data.
+
+\begin{theorem}[Explicit rational parameter choice]
+\label{thm:rir-parameters}
+\uses{thm:rir}
+Let \(p,q\) be positive integers with \(2p<q\).
+Set
+\[
+ a=\lfloor\log_2 q\rfloor+1,\quad t=32a,\quad
+ m=qt,\quad k=2qm,\quad r=k-pk/q-1.
+\]
+Here \(k\) is divisible by \(q\), and \(0\leq r<k\).
+Then \(q B(k,r)\leq pL\), and each nonzero direct read has
+Hamming distance at least \(2k(1-p/q)\).
+\end{theorem}
+\begin{proof}
+The distance assertion follows from \(r+1=k-pk/q\).
+For \(j+1+m\leq k\), the adjacent binomial ratio satisfies
+\[
+ \frac{\binom{2k}{j+1}}{\binom{2k}{j}}
+ =\frac{2k-j}{j+1}\geq \frac{q+1}{q}.
+\]
+Indeed \(2k-j-(j+1)\geq 2m\), and \(j+1\leq k=2qm\).
+Since \(r+2m\leq k\), take \(m\) successive steps from \(r\).
+The inequality \((1+1/q)^q\geq2\) gives growth by at least
+\(2^t\). Monotonicity up to the midpoint yields
+\(2^t\binom{2k}{r}\leq L\).
+The prefix sum is at most \(k\binom{2k}{r}\).
+Also \(q\leq 2^a,\ a\leq 2^a\), and
+\(k=64q^2a\leq 2^{6+3a}\). Consequently
+\[
+ q k(2k+1)\leq 2^{14+7a}\leq2^{32a}.
+\]
+Combining these bounds gives \(q B(k,r)\leq L\leq pL\).
+\end{proof}
+
+The schedule uses only integer arithmetic and has
+\(k=O(q^2\log q)\). Its dependence is on the denominator, not
+only on the value of \(p/q\). It is conservative and should not
+be interpreted as a practical database size. Nor is the proof
+a bit-cost bound for enumerating the database, producing hints,
+or decoding packets.
