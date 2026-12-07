@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: "Please cite the original Mazor–Pass paper when using the mathematical construction."
+title: "Geographic information retrieval in Lean"
+type: software
+authors:
+  - name: "GIR Lean contributors"
+repository-code: "https://github.com/laurajoyhutchins/gir-lean"
+license: MIT

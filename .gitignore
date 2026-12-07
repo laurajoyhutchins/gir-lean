@@ -1,2 +1,5 @@
-# cache and other artifacts produced by Lean's Lake build tool
 .lake/
+*.olean
+*.ilean
+__pycache__/
+*.pyc
