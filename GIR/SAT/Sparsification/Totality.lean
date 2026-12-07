@@ -29,10 +29,10 @@ theorem terminalRun_sound (M : ℕ) (query : CNF (Fin n) → Option ℕ)
   intro F hs c hc
   by_cases he : F = ∅
   · subst F
-    simpa [terminalRun, count_empty] using hc.symm
+    simpa [terminalRun, SqrtLogSpace.count_empty] using hc.symm
   · by_cases hn : n = 0
     · subst n
-      simpa [terminalRun, he, count_zero_variables] using hc.symm
+      simpa [terminalRun, he, SqrtLogSpace.count_zero_variables] using hc.symm
     · exact h F he (Nat.pos_of_ne_zero hn) hs c
         (by simpa [terminalRun, he, hn] using hc)
 
@@ -43,10 +43,10 @@ theorem terminalRun_complete (M : ℕ) (query : CNF (Fin n) → Option ℕ)
   intro F hs
   by_cases he : F = ∅
   · subst F
-    simp [terminalRun, count_empty]
+    simp [terminalRun, SqrtLogSpace.count_empty]
   · by_cases hn : n = 0
     · subst n
-      simp [terminalRun, he, count_zero_variables]
+      simp [terminalRun, he, SqrtLogSpace.count_zero_variables]
     · simp [terminalRun, he, hn, h F he (Nat.pos_of_ne_zero hn) hs]
 
 /-- Compute the conservative original potential from the normalized root.
