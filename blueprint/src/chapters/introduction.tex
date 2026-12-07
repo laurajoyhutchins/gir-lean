@@ -1,0 +1,66 @@
+\chapter{Introduction}
+
+This project develops a computational theory of geographic information
+retrieval and exact counting in Lean. Its starting point is the
+construction of Mazor and Pass \cite{MazorPass2026}, rather than a
+new claim to the underlying geographic counting algorithm.
+
+For a finite system of Boolean predicates, the central question is
+whether one can replace global enumeration by a collection of
+geographically local sums and reconstruct the exact count from them.
+The original construction answers this question using short public
+advice, linear retrieval, and coordinatewise marked polynomial
+truncations. We formulate those operations as finite mathematical
+interfaces and seek verified implementations of them.
+
+\section{Relation to prior work}
+
+Mazor and Pass credit the preceding OpenAI and Anthropic preprints
+\cite{OpenAI2026,Anthropic2026}. Their Theorem 1 concerns
+bounded-occurrence counting; their Corollary 11 gives a bound in
+terms of the number of clauses, and Corollary 12 gives a decision
+consequence in terms of the number of variables. Their Remark 9
+also gives a quantitative parameter schedule. The original
+argument is intended to be algorithmic, not merely existential.
+
+Their Sections 2--4 supply the marked-polynomial counting method,
+and Section 5 supplies the retrieval construction. The present
+treatment reorganizes these ingredients around a reusable
+retrieval interface and a coefficientwise correctness theorem.
+This reorganization does not establish priority for the underlying
+mathematical identities.
+
+Index coding with side information \cite{BarYossef2006} and
+minrank constructions \cite{Haviv2018} provide relevant context
+for the retrieval component, as noted in the source paper.
+The counting-preserving reduction will use counting sparsification
+\cite{Dell2014}, rather than treating the decision sparsification
+of \cite{IPZ2001} as an additive identity of model counts.
+
+\section{Research objectives and status}
+
+The mathematical development has three principal interfaces:
+\begin{enumerate}
+\item A deterministic construction of finite retrieval data with
+exactness, locality, advice and balance guarantees
+(Proposition~\ref{prop:retrieval}).
+\item A general exact contraction identity for any data meeting the
+specified hypotheses (Theorem~\ref{thm:abstract-reconstruction}),
+and a correspondence theorem for the implemented counter
+(Theorem~\ref{thm:counting-correctness}).
+\item A single total counting computation with a uniform
+subexponential bit-cost bound, including counting-preserving
+reductions (Theorem~\ref{thm:target}).
+\end{enumerate}
+
+The abstract algebraic argument, robust retrieval coefficients, finite parameter choice, geographic block composition, and all-input geographic construction are supplied as written proofs.
+The fixed-parameter cost argument and a conditional effective uniformization lemma are supplied as written results, in a source-level list model. Executable correspondence and the uniform complexity theorem
+are open integration obligations; neither finite tests nor
+conditional algebraic identities establish them.
+
+The intended contribution is a reusable formal theory and an
+auditable implementation of the original construction. Extensions
+to weighted counting, improved retrieval operators, and more
+efficient parameters are research questions, not established
+improvements. We do not claim mathematical priority, a better
+asymptotic bound, or an independently verified refutation of ETH.
