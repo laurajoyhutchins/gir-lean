@@ -167,7 +167,8 @@ theorem startup_execution {n : Nat} (F : RawCNF n) (threshold : List Bool)
       Finset.single_le_sum (fun j _ => Nat.zero_le ((c.stacks j).length))
         (Finset.mem_univ i)
     change stackBits c.stacks ≤ stackBits d.stacks + t at hbits
-    exact hi.trans (hbits.trans (Nat.add_le_add_left ht _))
+    have hle := hi.trans hbits
+    omega
   · refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hstacks, hqPending]
       rfl
@@ -193,6 +194,103 @@ theorem startup_execution {n : Nat} (F : RawCNF n) (threshold : List Bool)
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hi
     rcases hi with rfl | rfl | rfl | rfl
     all_goals exact heframe _ (by decide) (by decide) (by decide)
+
+
+/-- Export the canonical count to the external ABI port. Retained input
+is actually cleared and the count is actually copied. The allowance is
+independent of the number of DFS visits. -/
+theorem export_execution {n : Nat} (F : RawCNF n) (threshold : List Bool)
+    (d : Data) (bound : Nat)
+    (hb : Boundary threshold ⟨[], rawCount F⟩ d)
+    (hbound : ∀ i, (d.stacks i).length ≤ bound) :
+    ∃ t e, t ≤ 2 * bound + 7 * (n + 1) + 11 ∧
+      BoundedEval exportCount t d e (1224 * bound + 7 * n + 19) ∧
+      e.stacks 256 = binaryNat (rawCount F) := by
+  have hc : (d.stacks 260).length ≤ n + 1 := by
+    rw [hb.total]
+    exact binaryNat_rawCount_length F
+  have hzero := hb.low_empty 0 (by decide)
+  obtain ⟨e, he, hout, _, _⟩ := exportCount_eval d
+  refine ⟨_, e, ?_, ⟨he, ?_⟩, hout.trans hb.total⟩
+  · have hi := hbound 256
+    rw [hzero]
+    simp only [List.length_nil]
+    omega
+  · intro p c hp ht i
+    have hbits := exportCount_prefix_space d n bound hc hbound p c (by omega) ht
+    have hi : (c.stacks i).length ≤ stackBits c.stacks :=
+      Finset.single_le_sum (fun j _ => Nat.zero_le ((c.stacks j).length))
+        (Finset.mem_univ i)
+    exact hi.trans hbits
+
+private theorem widen {c : Code} {t B B' : Nat} {d e : Data}
+    (h : BoundedEval c t d e B) (hle : B ≤ B') :
+    BoundedEval c t d e B' :=
+  ⟨h.eval, fun p q hp hq i => (h.space p q hp hq i).trans hle⟩
+
+/-- Same existing startup, traversal, and export instructions, grouped
+for sequential composition of their measured contracts. -/
+def preparedCommand (leaf : Code) : Code :=
+  .seq startup (.seq (loop 3 leaf) exportCount)
+
+/-- End-to-end execution from a prepared, normalized machine frame, with
+one actual leaf command and its explicit intermediate contract. Counts
+all startup, visit and export instructions; no extra traversal is run. -/
+theorem prepared_execution {n : Nat} (F : RawCNF n)
+    (threshold : List Bool) (leaf : Code) (d : Data)
+    (leafTime parameterBound bound : Nat)
+    (hwidth : ∀ C ∈ F, C.length ≤ 3)
+    (hthreshold : BinaryArithmetic.toNat threshold = scheduleThreshold n)
+    (hbody : d.stacks 265 =
+      SparseCountProgram.encodeBody (ExecCNF.normalize SAT.Literal.negate F))
+    (hheader : d.stacks 258 = Encoding.encodeNat n)
+    (hthresholdPort : d.stacks 259 = threshold)
+    (hpending : d.stacks 257 = [])
+    (htotal : d.stacks 260 = [])
+    (hleft : d.stacks 261 = [])
+    (hright : d.stacks 262 = [])
+    (hleafEmpty : d.stacks 263 = [])
+    (hlow : ∀ i, i.val < 256 → d.stacks i = [])
+    (hdimension : BinaryArithmetic.toNat (d.stacks 264) =
+      4 * BinaryArithmetic.toNat threshold ^ (3 - 1))
+    (hambient : BinaryArithmetic.toNat (d.stacks 267) = n)
+    (hparameterLength : (d.stacks 264).length ≤ parameterBound)
+    (hambientLength : (d.stacks 267).length ≤ n + 1)
+    (hstartup : stackBits d.stacks +
+      8 * (SparseCountProgram.encodeBody (ExecCNF.normalize SAT.Literal.negate F)).length + 16 ≤ bound)
+    (houter : outerSpace n F.length threshold.length ≤ bound)
+    (hleaf : LeafContract (n := n) 3 threshold parameterBound leaf leafTime bound) :
+    ∃ visits t e, t ≤
+      8 * (SparseCountProgram.encodeBody (ExecCNF.normalize SAT.Literal.negate F)).length + 16 +
+      (visits * (visitTime 3 n (SparseCountProgram.formulaBound n 3)
+        threshold.length leafTime bound + 1) + 1) +
+      (2 * bound + 7 * (n + 1) + 11) ∧
+      BoundedEval (preparedCommand leaf) t d e (1224 * bound + 7 * n + 19) ∧
+      e.stacks 256 = binaryNat (rawCount F) ∧
+      Transitions 3 (scheduleThreshold n) visits
+        ⟨[⟨ExecCNF.normalize SAT.Literal.negate F, 0⟩], 0⟩ ⟨[], rawCount F⟩ ∧
+      (visits : ℝ) ≤
+        ((SparseCharging.depthConstant 3 (scheduleThreshold n) * n + 1 : Nat) : ℝ)^2 *
+        (2 : ℝ)^((n : ℝ) / scheduleScale n) := by
+  obtain ⟨a, ha, hb, hframe⟩ :=
+    startup_execution (ExecCNF.normalize SAT.Literal.negate F) threshold d
+      hbody hheader hthresholdPort hpending htotal hleft hright hleafEmpty hlow
+  have ha' := widen ha hstartup
+  have hdim := hframe 264 (by simp)
+  have hamb := hframe 267 (by simp)
+  obtain ⟨visits, tl, b, htl, hl, hfinal, htrace, hsharp⟩ :=
+    execution F threshold leaf a leafTime parameterBound bound hwidth hthreshold hb
+      (by rw [hdim]; exact hdimension) (by rw [hamb]; exact hambient)
+      (by rw [hdim]; exact hparameterLength) (by rw [hamb]; exact hambientLength)
+      ha'.final_bound houter hleaf
+  obtain ⟨te, e, hte, he, hout⟩ := export_execution F threshold b bound hfinal hl.final_bound
+  have hwide : bound ≤ 1224 * bound + 7 * n + 19 := by omega
+  have hwhole := (widen ha' hwide).seq ((widen hl hwide).seq he)
+  refine ⟨visits, _, e, ?_, hwhole, hout, htrace, hsharp⟩
+  omega
+
+#print axioms export_execution
+#print axioms prepared_execution
 
 #print axioms startup_execution
 
