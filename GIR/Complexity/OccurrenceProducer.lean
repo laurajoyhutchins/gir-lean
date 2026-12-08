@@ -1,3 +1,5 @@
+import OAI.Algorithms.SubexponentialSAT.ParserProgram
+import OAI.Algorithms.SubexponentialSAT.ProgramStateFrames
 import OAI.Algorithms.SubexponentialSAT.CounterPrograms
 import OAI.Algorithms.SubexponentialSAT.Encoding
 
@@ -86,8 +88,7 @@ private theorem scan (j : Nat) (sign v p z : Bool) (src out : List Bool) :
     have hin : Encoding.encodeNat (2*(j+1)+b) ++ src =
         true :: true :: (Encoding.encodeNat (2*j+b) ++ src) := by
       rw [show 2*(j+1)+b = 2+(2*j+b) by omega]
-      simp only [Encoding.encodeNat, List.replicate_add, List.append_assoc]
-      rfl
+      simp only [Encoding.encodeNat, List.replicate_add, List.append_assoc] <;> rfl
     have hout : List.replicate j true ++ true :: out =
         List.replicate (j+1) true ++ out := by
       rw [List.replicate_succ']
@@ -115,4 +116,60 @@ theorem literal_trace {n : Nat} (l : SAT.Literal (Fin n))
     List.singleton_append] using h
 
 #print axioms literal_trace
+
+open StructuredCalls
+
+private def literalState (v p z : Bool) (src out : List Bool) :
+    StructuredProgram.State 3 2 :=
+  ⟨counterRegs v p z, counterStacks src out⟩
+
+private def parserRegs : Fin 2 ↪ Fin 3 := Fin.castLEEmb (by decide)
+
+def unframeLiteral : Cmd 3 2 :=
+  .call (ProgramLinking.liftProgram ParserProgram.unframeProgram
+    parserRegs (id : Fin 2 → Fin 2))
+
+def readLiteral : Cmd 3 2 := .seq unframeLiteral (.call literalProgram)
+
+/-- Consume one literal field in the real clause encoding. The parser
+restores its payload in source orientation; the decoder then emits the
+variable word and sign. The next framed field remains untouched. -/
+theorem readLiteral_eval {n : Nat} (l : SAT.Literal (Fin n))
+    (v p z : Bool) (rest : List Bool) :
+    Eval readLiteral
+      (9*(Encoding.encodeNat (Encoding.literalCode l)).length+7+
+        (2+(7*l.variable.val+if l.positive then 8 else 5)))
+      (literalState v p z (Encoding.frame (Encoding.encodeNat (Encoding.literalCode l)) ++ rest) [])
+      (literalState false true l.positive rest (Encoding.encodeNat l.variable.val)) := by
+  let bits := Encoding.encodeNat (Encoding.literalCode l)
+  let a := literalState v p z (Encoding.frame bits ++ rest) []
+  let b := literalState false false z (bits ++ rest) []
+  let c : StructuredProgram.State 2 2 :=
+    ⟨ParserProgram.pair false false, ParserProgram.pair (bits ++ rest) []⟩
+  have h := ParserProgram.unframe_trace bits rest v p
+  change Trace ParserProgram.unframeProgram _
+    ((projectState parserRegs id a).withPC (some ParserProgram.unframeProgram.entry))
+    (c.withPC none) at h
+  have hu := eval_call_from_state ParserProgram.unframeProgram parserRegs id a
+    parserRegs.injective Function.injective_id h
+  have hb : embedState parserRegs id a c = b := by
+    apply embedState_eq_of_ports _ _ _ _ _ parserRegs.injective Function.injective_id
+    · intro i; fin_cases i <;> rfl
+    · intro i hi
+      fin_cases i
+      · exact False.elim (hi ⟨0,rfl⟩)
+      · exact False.elim (hi ⟨1,rfl⟩)
+      · rfl
+    · intro i; fin_cases i <;> rfl
+    · intro i hi
+      exact False.elim (hi ⟨i,rfl⟩)
+  rw [hb] at hu
+  have hd : Eval (.call literalProgram)
+      (2+(7*l.variable.val+if l.positive then 8 else 5)) b
+      (literalState false true l.positive rest (Encoding.encodeNat l.variable.val)) :=
+    Eval.call _ (by simpa only [List.append_nil] using literal_trace l false false z rest [])
+  exact hu.seq hd
+
+#print axioms readLiteral_eval
+
 end GIR.Complexity.OccurrenceProducer
