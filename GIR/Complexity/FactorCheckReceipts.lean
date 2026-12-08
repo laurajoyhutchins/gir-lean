@@ -8,33 +8,33 @@ the cost of individual payload operations remains a separate obligation. -/
 namespace GIR.Complexity
 open GIR.Counting GIR.RobustRetrieval GIR.Embedding
 
-def lookupReceipt : List Mask → List Int → Mask → Int × Nat
+def maskLookupReceipt : List Mask → List Int → Mask → Int × Nat
   | a::as,v::vs,u =>
     if a = u then (v,1) else
-      let out := lookupReceipt as vs u
+      let out := maskLookupReceipt as vs u
       (out.1,out.2+1)
   | _,_,_ => (0,0)
 
-theorem lookupReceipt_value (ks : List Mask) (vs : List Int) (u : Mask) :
-    (lookupReceipt ks vs u).1 = lookup ks vs u := by
+theorem maskLookupReceipt_value (ks : List Mask) (vs : List Int) (u : Mask) :
+    (maskLookupReceipt ks vs u).1 = lookup ks vs u := by
   induction ks generalizing vs with
   | nil => cases vs <;> rfl
   | cons a ks ih =>
     cases vs with
     | nil => rfl
-    | cons v vs => by_cases h : a = u <;> simp [lookupReceipt,lookup,h,ih]
+    | cons v vs => by_cases h : a = u <;> simp [maskLookupReceipt,lookup,h,ih]
 
-theorem lookupReceipt_cost (ks : List Mask) (vs : List Int) (u : Mask) :
-    (lookupReceipt ks vs u).2 ≤ ks.length := by
+theorem maskLookupReceipt_cost (ks : List Mask) (vs : List Int) (u : Mask) :
+    (maskLookupReceipt ks vs u).2 ≤ ks.length := by
   induction ks generalizing vs with
-  | nil => cases vs <;> simp [lookupReceipt]
+  | nil => cases vs <;> simp [maskLookupReceipt]
   | cons a ks ih =>
     cases vs with
-    | nil => simp [lookupReceipt]
+    | nil => simp [maskLookupReceipt]
     | cons v vs =>
       by_cases h : a = u
-      · simp [lookupReceipt,h]
-      · simpa [lookupReceipt,h] using Nat.add_le_add_right (ih vs) 1
+      · simp [maskLookupReceipt,h]
+      · simpa [maskLookupReceipt,h] using Nat.add_le_add_right (ih vs) 1
 
 /-- Charge the signed recursion and the actual supplied leaf receipt. -/
 def meteredSignedFold : Mask → (Mask → Int × Nat) → Int × Nat
@@ -69,7 +69,7 @@ theorem meteredSignedFold_cost (s : Mask) (f : Mask → Int × Nat) (B : Nat)
 
 def constantReceipt (p : Prepared) (eta : Hints) (i : Incidence) : Int × Nat :=
   meteredSignedFold i.mask fun u =>
-    if weight u ≤ p.d then lookupReceipt p.keys eta[i.copy]! u else (0,0)
+    if weight u ≤ p.d then maskLookupReceipt p.keys eta[i.copy]! u else (0,0)
 
 theorem constantReceipt_value (p : Prepared) (eta : Hints) (i : Incidence) :
     (constantReceipt p eta i).1 = (preparedView p).adviceConstant eta i := by
@@ -78,14 +78,14 @@ theorem constantReceipt_value (p : Prepared) (eta : Hints) (i : Incidence) :
   unfold preparedView GIR.Linear.constant
   congr 1
   funext u
-  by_cases h : weight u ≤ p.d <;> simp [h,lookupReceipt_value]
+  by_cases h : weight u ≤ p.d <;> simp [h,maskLookupReceipt_value]
 
 theorem constantReceipt_cost (p : Prepared) (eta : Hints) (i : Incidence) :
     (constantReceipt p eta i).2+1 ≤ (p.keys.length+2)*2^i.mask.length := by
   apply meteredSignedFold_cost
   intro u
   split
-  · exact lookupReceipt_cost _ _ _
+  · exact maskLookupReceipt_cost _ _ _
   · simp
 
 def preparedLinearReceipt (p : Prepared) (eta : Hints) (axis : Nat)
@@ -168,8 +168,8 @@ theorem localChecksReceipt_value (p : Prepared) (eta gamma : Hints) (axis color 
   rcases z with ⟨b,j⟩
   cases b <;> simp [blockCheckReceipt,hintVectorReceipt_exact]
 
-#print axioms lookupReceipt_value
-#print axioms lookupReceipt_cost
+#print axioms maskLookupReceipt_value
+#print axioms maskLookupReceipt_cost
 #print axioms meteredSignedFold_value
 #print axioms meteredSignedFold_cost
 #print axioms constantReceipt_value
