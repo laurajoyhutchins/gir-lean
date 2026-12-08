@@ -469,6 +469,161 @@ theorem section46_with_preparation (q : Nat) (hq : 0 < q) :
     _ ≤ A*(X+1)^(b+d)*E+C*(X+1)^(b+d)*E := Nat.add_le_add h1' h2
     _ = _ := by change _ = (A+C)*(X+1)^(b+d)*E; rw [Nat.add_mul,Nat.add_mul]
 
+/-- Power majorants compose without introducing formula-dependent constants.
+The base is at least two. Charging one additional exponent for addition
+is intentionally much weaker than the paper's optimized estimate. -/
+private theorem power_add_bound (Z a b i j : Nat) (hZ : 2 ≤ Z)
+    (ha : a ≤ Z^i) (hb : b ≤ Z^j) : a+b ≤ Z^(i+j+1) := by
+  have hz : 0 < Z := by omega
+  have h1 := ha.trans (Nat.pow_le_pow_right hz (show i ≤ i+j by omega))
+  have h2 := hb.trans (Nat.pow_le_pow_right hz (show j ≤ i+j by omega))
+  calc
+    a+b ≤ Z^(i+j)+Z^(i+j) := Nat.add_le_add h1 h2
+    _ = Z^(i+j)*2 := by ring
+    _ ≤ Z^(i+j)*Z := Nat.mul_le_mul_left _ hZ
+    _ = _ := by rw [Nat.pow_succ]
+
+private theorem power_mul_bound (Z a b i j : Nat)
+    (ha : a ≤ Z^i) (hb : b ≤ Z^j) : a*b ≤ Z^(i+j) := by
+  rw [Nat.pow_add]
+  exact Nat.mul_le_mul ha hb
+
+private theorem power_pow_bound (Z a i j : Nat) (ha : a ≤ Z^i) :
+    a^j ≤ Z^(i*j) := by
+  rw [Nat.pow_mul]
+  exact Nat.pow_le_pow_left ha j
+
+set_option maxHeartbeats 2000000 in
+/-- Uniform (rather than fixed-parameter) overhead. Every input to the
+numeric expression is bounded by the same explicit base; its exponent
+is linear in the number of coordinates. This is the needed distinction
+between Theorem 1 and the uniformity argument in Remark 9. -/
+theorem overhead_uniform_power (r X Z : Nat)
+    (hZ : 4 ≤ Z)
+    (hX : X ≤ Z)
+    (hr : r ≤ Z)
+    (hu : 2*universalK (4*r) ≤ Z)
+    (hS : schemeSlack r (universalK (4*r)) ≤ Z)
+    (hQ : 2^(2*universalK (4*r)) ≤ Z) :
+    overhead r X ≤ Z^(3000*(2*universalK (4*r)+1)) := by
+  let k := universalK (4*r)
+  let u := 2*k
+  have hT : databaseSizeRun k ≤ Z :=
+    ((statsRun_bounds (2*k) k).1).trans hQ
+  let B := X+schemeSlack r k
+  let F := 4*X
+  let K := (F*(u*(3*X))+1)^u
+  let O := (r*(F*(u*(3*X)))+1)^u
+  let Q := 2^u
+  let E := 3*X
+  let U := (E+1)^u
+  let l := (Q+2)*Q+1+(Q+2)*databaseSizeRun k
+  let v := l+Q+(Q+2)*Q+1
+  let c := E+v*E+(((U+2)*U+1)*U+1)*E+U+E+(U+2)*U+1
+  let extra := 2*Q*(3*X)+(3*X+1)+(X*c+E*l)
+  have hZ2 : 2 ≤ Z := by omega
+  have hZpos : 0 < Z := by omega
+  have h1 : 1 ≤ Z^1 := by simpa using (show 1 ≤ Z by omega)
+  have h2 : 2 ≤ Z^1 := by simpa using hZ2
+  have h3 : 3 ≤ Z^1 := by simpa using (show 3 ≤ Z by omega)
+  have h4 : 4 ≤ Z^1 := by simpa using hZ
+  have hx1 : X ≤ Z^1 := by simpa using hX
+  have hr1 : r ≤ Z^1 := by simpa using hr
+  have hu1 : u ≤ Z^1 := by simpa [u,k] using hu
+  have hs1 : schemeSlack r k ≤ Z^1 := by simpa [k] using hS
+  have hq1 : Q ≤ Z^1 := by simpa [Q,u,k] using hQ
+  have ht1 : databaseSizeRun k ≤ Z^1 := by simpa using hT
+  have hb : B ≤ Z^3 := power_add_bound Z _ _ 1 1 hZ2 hx1 hs1
+  have hf : F ≤ Z^2 := power_mul_bound Z _ _ 1 1 h4 hx1
+  have he : E ≤ Z^2 := power_mul_bound Z _ _ 1 1 h3 hx1
+  have hD : F*(u*(3*X)) ≤ Z^5 :=
+    power_mul_bound Z _ _ 2 3 hf (power_mul_bound Z _ _ 1 2 hu1 he)
+  have hK : K ≤ Z^(7*u) :=
+    power_pow_bound Z _ 7 u (power_add_bound Z _ _ 5 1 hZ2 hD h1)
+  have hO : O ≤ Z^(8*u) :=
+    power_pow_bound Z _ 8 u (power_add_bound Z _ _ 6 1 hZ2
+      (power_mul_bound Z _ _ 1 5 hr1 hD) h1)
+  have hU : U ≤ Z^(4*u) :=
+    power_pow_bound Z _ 4 u (power_add_bound Z _ _ 2 1 hZ2 he h1)
+  have hQ2 : Q+2 ≤ Z^3 := power_add_bound Z _ _ 1 1 hZ2 hq1 h2
+  have hl1 : (Q+2)*Q ≤ Z^4 := power_mul_bound Z _ _ 3 1 hQ2 hq1
+  have hl : l ≤ Z^11 := power_add_bound Z _ _ 6 4 hZ2
+    (power_add_bound Z _ _ 4 1 hZ2 hl1 h1)
+    (power_mul_bound Z _ _ 3 1 hQ2 ht1)
+  have hv : v ≤ Z^20 := power_add_bound Z _ _ 18 1 hZ2
+    (power_add_bound Z _ _ 13 4 hZ2
+      (power_add_bound Z _ _ 11 1 hZ2 hl hq1) hl1) h1
+  -- Treat all intermediate support dimensions alike. The numerical
+  -- constants here are deliberately overestimates.
+  let A := 8*u+21
+  have hlift (a i : Nat) (ha : a ≤ Z^i) (hi : i ≤ A) : a ≤ Z^A :=
+    ha.trans (Nat.pow_le_pow_right hZpos hi)
+  have hUa : U ≤ Z^A := hlift _ _ hU (by dsimp [A]; omega)
+  have hKa : K ≤ Z^A := hlift _ _ hK (by dsimp [A]; omega)
+  have hOa : O ≤ Z^A := hlift _ _ hO (by dsimp [A]; omega)
+  have hva : v ≤ Z^A := hlift _ _ hv (by dsimp [A]; omega)
+  have hla : l ≤ Z^A := hlift _ _ hl (by dsimp [A]; omega)
+  have hea : E ≤ Z^A := hlift _ _ he (by dsimp [A]; omega)
+  have hfa : F ≤ Z^A := hlift _ _ hf (by dsimp [A]; omega)
+  have hba : B ≤ Z^A := hlift _ _ hb (by dsimp [A]; omega)
+  have hxa : X ≤ Z^A := hlift _ _ hx1 (by dsimp [A]; omega)
+  have hra : r ≤ Z^A := hlift _ _ hr1 (by dsimp [A]; omega)
+  have hqa : Q ≤ Z^A := hlift _ _ hq1 (by dsimp [A]; omega)
+  have h1a : 1 ≤ Z^A := hlift _ _ h1 (by dsimp [A]; omega)
+  have h2a : 2 ≤ Z^A := hlift _ _ h2 (by dsimp [A]; omega)
+  -- Each addition/multiplication contributes at most a fixed multiple of A.
+  have hadd {a b i j : Nat} (ha : a ≤ Z^(i*A)) (hb : b ≤ Z^(j*A)) :
+      a+b ≤ Z^((i+j+1)*A) := by
+    apply (power_add_bound Z _ _ _ _ hZ2 ha hb).trans
+    apply Nat.pow_le_pow_right hZpos
+    rw [Nat.add_mul,Nat.add_mul,Nat.one_mul]
+    have : 1 ≤ A := by dsimp [A]; omega
+    omega
+  have hmul {a b i j : Nat} (ha : a ≤ Z^(i*A)) (hb : b ≤ Z^(j*A)) :
+      a*b ≤ Z^((i+j)*A) := by
+    rw [Nat.add_mul]
+    exact power_mul_bound Z _ _ _ _ ha hb
+  have hU' : U ≤ Z^(1*A) := by simpa only [Nat.one_mul] using hUa
+  have hK' : K ≤ Z^(1*A) := by simpa only [Nat.one_mul] using hKa
+  have hO' : O ≤ Z^(1*A) := by simpa only [Nat.one_mul] using hOa
+  have hv' : v ≤ Z^(1*A) := by simpa only [Nat.one_mul] using hva
+  have hl' : l ≤ Z^(1*A) := by simpa only [Nat.one_mul] using hla
+  have he' : E ≤ Z^(1*A) := by simpa only [Nat.one_mul] using hea
+  have hf' : F ≤ Z^(1*A) := by simpa only [Nat.one_mul] using hfa
+  have hb' : B ≤ Z^(1*A) := by simpa only [Nat.one_mul] using hba
+  have hx' : X ≤ Z^(1*A) := by simpa only [Nat.one_mul] using hxa
+  have hr' : r ≤ Z^(1*A) := by simpa only [Nat.one_mul] using hra
+  have hq' : Q ≤ Z^(1*A) := by simpa only [Nat.one_mul] using hqa
+  have h1' : 1 ≤ Z^(1*A) := by simpa only [Nat.one_mul] using h1a
+  have h2' : 2 ≤ Z^(1*A) := by simpa only [Nat.one_mul] using h2a
+  have cubic {x : Nat} (hx : x ≤ Z^(1*A)) :
+      (((x+2)*x+1)*x+1) ≤ Z^(9*A) :=
+    hadd (hmul (hadd (hmul (hadd hx h2') hx) h1') hx) h1'
+  have hc : c ≤ Z^(26*A) := by
+    unfold c
+    exact hadd (hadd (hadd (hadd (hadd (hadd he' (hmul hv' he'))
+      (hmul (cubic hU') he')) hU') he') (hmul (hadd hU' h2') hU')) h1'
+  have hextra : extra ≤ Z^(38*A) := by
+    unfold extra
+    exact hadd (hadd (hmul (hmul h2' hq') he') (hadd he' h1'))
+      (hadd (hmul hx' hc) (hmul he' hl'))
+  have hout : overhead r X ≤ Z^(100*A) := by
+    change r*(2*(2*B+1)+(((K+2)*K+1)*K+1)*F+
+      (K+2)*K+2+extra)+(((O+2)*O+1)*O+1)*r+r+O+1 ≤ _
+    have h := hadd (hadd (hadd (hadd
+      (hmul hr' (hadd (hadd (hadd (hadd (hmul h2' (hadd (hmul h2' hb') h1'))
+        (hmul (cubic hK') hf')) (hmul (hadd hK' h2') hK')) h2') hextra))
+      (hmul (cubic hO') hr')) hr') hO') h1'
+    apply h.trans
+    apply Nat.pow_le_pow_right hZpos
+    omega
+  apply hout.trans
+  apply Nat.pow_le_pow_right hZpos
+  change 100*A ≤ 3000*(u+1)
+  unfold A
+  omega
+
+#print axioms overhead_uniform_power
 #print axioms preparationVisits_le
 #print axioms preparationOverhead_polynomial
 #print axioms section46_with_preparation
