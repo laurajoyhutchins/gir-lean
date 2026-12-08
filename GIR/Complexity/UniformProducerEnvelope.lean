@@ -1,5 +1,5 @@
 import GIR.Complexity.PreparedBatchProduction
-import GIR.Complexity.UniformBatchRate
+import GIR.Complexity.UniformTerminalDensity
 import Mathlib.Tactic
 
 /-! Factor the actual source receipt into a geographic assignment rate
@@ -8,6 +8,8 @@ The separation is exact enough to avoid redoing individual visit proofs. -/
 namespace GIR.Complexity.UniformProducerEnvelope
 open GIR.Counting GIR.Embedding GIR.RobustRetrieval
 open PreparedBatchProduction ScheduledBatchVolume
+open OAI.Algorithms.SubexponentialSAT
+open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 
 def clusterBound (a b g n : Nat) : Nat :=
   n/g+schemeSlack g (universalK (4*b))
@@ -194,8 +196,7 @@ theorem batchFactor_polynomial (a b g n : Nat) (f : Formula) :
         (((O+2)*O+1)*O+1)*s.colors+s.colors+O+1 := by
     unfold batchFactor scheduledClusterExtraBudget clusterFactorVisitBudget
       clauseVisitBudget literalVisitBudget linearVisitBudget outerProductVisits
-    simp only [Nat.mul_one, Nat.one_add]
-    rfl
+    simp only [Nat.mul_one] <;> rfl
   rw [hfactor]
   calc
     _ ≤ M*(2*(2*M+1)+(((M+2)*M+1)*M+1)*M+(M+2)*M+2+X)+
@@ -209,6 +210,66 @@ theorem batchFactor_polynomial (a b g n : Nat) (f : Formula) :
         ring
       omega
 
+/-- A normalized terminal has at most one empty clause. Empty clauses
+must be treated explicitly: a literal-count bound alone does not bound
+the number of rows of an arbitrary validGraph. -/
+private theorem nonempty_rows_le (F : List (List α))
+    (h : ∀ D ∈ F, D ≠ []) : F.length ≤ (F.map List.length).sum := by
+  induction F with
+  | nil => simp
+  | cons D F ih =>
+    have hD : 1 ≤ D.length := by
+      cases D with
+      | nil => exact False.elim (h [] (by simp) rfl)
+      | cons x xs => simp
+    have ht := ih (fun E hE => h E (List.mem_cons_of_mem _ hE))
+    simp only [List.length_cons,List.map_cons,List.sum_cons]
+    omega
+
+theorem normalized_rows_le {n : Nat} (F : GIR.Sparsification.RawCNF n)
+    (hF : (F.map ExecCNF.clauseSet).Nodup) :
+    F.length ≤ (F.map List.length).sum+1 := by
+  induction F with
+  | nil => simp
+  | cons D F ih =>
+    have h := List.nodup_cons.mp
+      (show (ExecCNF.clauseSet D :: F.map ExecCNF.clauseSet).Nodup from hF)
+    by_cases hd : D = []
+    · subst D
+      have ht := nonempty_rows_le F (by
+        intro E he he'
+        subst E
+        exact h.1 (List.mem_map.mpr ⟨[],he,rfl⟩))
+      simp only [List.length_cons,List.map_cons,List.sum_cons,List.length_nil]
+      omega
+    · have hD : 1 ≤ D.length := by
+        cases D with
+        | nil => exact False.elim (hd rfl)
+        | cons x xs => simp
+      have ht := ih h.2
+      simp only [List.length_cons,List.map_cons,List.sum_cons]
+      omega
+
+/-- Bound the actual reduced predicate count by its occurrence dimension.
+This also covers n=0 and the retained empty source clause. -/
+theorem reduced_terminal_rows_le {n : Nat} (F : GIR.Sparsification.RawCNF n)
+    (hF : (F.map ExecCNF.clauseSet).Nodup) :
+    (GIR.Reduction.reduce n (GIR.Sparsification.toGIR F)).formula.length ≤
+      2*(GIR.Reduction.reduce n (GIR.Sparsification.toGIR F)).n+1 := by
+  have h := GIR.Reduction.reduce_clause_count_le n (GIR.Sparsification.toGIR F)
+  have hm := GIR.Reduction.reduce_variable_count n (GIR.Sparsification.toGIR F)
+  have hf := normalized_rows_le F hF
+  have hl : (GIR.Sparsification.toGIR F).length = F.length := by
+    induction F with
+    | nil => rfl
+    | cons D F ih =>
+      change (GIR.Sparsification.toGIR F).length+1 = F.length+1
+      rw [ih]
+  rw [← GIR.Sparsification.toGIR_flatten_length F] at hf
+  omega
+
+#print axioms normalized_rows_le
+#print axioms reduced_terminal_rows_le
 #print axioms batchFactor_polynomial
 #print axioms batchVisitEnvelope_factored
 #print axioms actual_receipts_factored
