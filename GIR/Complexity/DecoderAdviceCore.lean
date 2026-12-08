@@ -103,6 +103,20 @@ theorem enumerated_prepare_linear_mass (p : Placement) (d : Nat) (f : Formula)
   have hm := prepare_linear_mass p d f _ i hi axis remote x B hr
   exact Nat.le_trans hm (Nat.mul_le_mul_left _ (Nat.add_le_add_left (prepare_terms_length_le p d f i hi B hb) B))
 
+theorem enumerated_prepare_linear_mass_weight (p : Placement) (d : Nat) (f : Formula)
+    (eta : List Int) (he : eta ∈ adviceVectors (hintDomains (prepare p d f)))
+    (i : Incidence) (hi : i ∈ (prepare p d f).incidences)
+    (axis : Nat) (remote : Bool) (x : Nat → Bool) (B : Nat)
+    (hb : ∀ block ∈ copies p, block.length ≤ B) :
+    coefficientMass (schemeLinearPart (preparedView (prepare p d f))
+      (unpack (prepare p d f).keys.length (prepare p d f).blocks.length eta)
+      axis remote i x) ≤ 2^weight i.mask*B + B*2^(weight i.mask-1) := by
+  have hr := enumerated_advice_row_bound (prepare p d f) eta he B i.copy
+    (by exact hb)
+  have hm := prepare_linear_mass_weight p d f _ i hi axis remote x B hr
+  exact Nat.le_trans hm (Nat.add_le_add_left
+    (Nat.mul_le_mul_right _ (prepare_terms_length_le p d f i hi B hb)) _)
+
 theorem placed_enumerated_linear_mass (g k n d : Nat) (f : Formula)
     (hg : 0 < g) (hv : validGraph n (f.map (List.map Prod.fst)) = true)
     (eta : List Int)
@@ -112,28 +126,24 @@ theorem placed_enumerated_linear_mass (g k n d : Nat) (f : Formula)
     (axis : Nat) (remote : Bool) (x : Nat → Bool) :
     let p := prepare (place g k n (f.map (List.map Prod.fst))) d f
     coefficientMass (schemeLinearPart (preparedView p)
-      (unpack p.keys.length p.blocks.length eta) axis remote i x) ≤ 2^(4*k+1) := by
+      (unpack p.keys.length p.blocks.length eta) axis remote i x) ≤ 2^(3*k+1) := by
   let pl := place g k n (f.map (List.map Prod.fst))
   let p := prepare pl d f
   have hb := place_hintDomains_capacity g k n d f hg hv
-  have hm := enumerated_prepare_linear_mass pl d f eta he i hi axis remote x (2^(2*k)) hb
+  have hm := enumerated_prepare_linear_mass_weight pl d f eta he i hi axis remote x (2^(2*k)) hb
   change i ∈ (copies pl).zipIdx.flatMap
     (fun z => z.1.map (preparedSlot pl d f z.2 z.1)) at hi
   obtain ⟨block,hblock,j,hj,slot,hs,hi',_⟩ :=
     GIR.IndexedBlocks.flatMap_origin (copies pl) (preparedSlot pl d f)
       (fun _ => (0 : Nat)) i hi
   have hslot : slot ∈ pl.slots := (copies_cover_slot pl slot).mpr ⟨block,hblock,hs⟩
-  have hwidth : i.mask.length = 2*k := by
+  have hweight : weight i.mask = k := by
     rw [hi']
-    change slot.mask.length = 2*k
-    exact ((mem_addresses k slot.mask).mp (place_mask_mem g k n _ slot hslot)).1
-  rw [hwidth] at hm
-  calc
-    _ ≤ 2^(2*k)*(2^(2*k)+2^(2*k)) := hm
-    _ = 2^(4*k+1) := by
-      rw [← Nat.mul_two, ← Nat.mul_assoc, ← Nat.pow_add, ← Nat.pow_succ]
-      congr 1
-      omega
+    change weight slot.mask = k
+    exact ((mem_addresses k slot.mask).mp (place_mask_mem g k n _ slot hslot)).2
+  rw [hweight] at hm
+  exact Nat.le_trans hm (weighted_linear_budget k (2^(2*k)) (2^(2*k))
+    (Nat.le_refl _) (Nat.le_refl _))
 
 theorem direct_linear_mass (g k n : Nat) (f : Formula)
     (eta : Hints) (i : Incidence) (hi : i ∈ (directPrepared g k n f).incidences)
@@ -155,14 +165,14 @@ theorem scheduled_enumerated_linear_mass (a b g n : Nat) (f : Formula)
     (axis : Nat) (remote : Bool) (x : Nat → Bool) :
     let s := preparedView (scheduledPrepared a b g n f)
     coefficientMass (schemeLinearPart s (s.unpack eta) axis remote i x) ≤
-      2^(4*universalK (4*b)+1) := by
+      2^(3*universalK (4*b)+1) := by
   let k := universalK (4*b)
   by_cases hd : n < paddingThreshold g k
   · have hi' : i ∈ (directPrepared g k n f).incidences := by
       simpa [scheduledPrepared,k,hd] using hi
     have hh := direct_linear_mass g k n f
       ((preparedView (directPrepared g k n f)).unpack eta) i hi' axis remote x
-    have hp : 1 ≤ 2^(4*k+1) := Nat.two_pow_pos _
+    have hp : 1 ≤ 2^(3*k+1) := Nat.two_pow_pos _
     simpa [scheduledPrepared,k,hd] using Nat.le_trans hh hp
   · have hi' : i ∈ (prepare (place g k n (f.map (List.map Prod.fst))) (universalD a (4*b)) f).incidences := by
       simpa [scheduledPrepared,k,hd] using hi
@@ -178,6 +188,7 @@ theorem scheduled_enumerated_linear_mass (a b g n : Nat) (f : Formula)
 #print axioms place_hintDomains_capacity
 #print axioms prepare_terms_length_le
 #print axioms enumerated_prepare_linear_mass
+#print axioms enumerated_prepare_linear_mass_weight
 #print axioms placed_enumerated_linear_mass
 #print axioms direct_linear_mass
 #print axioms scheduled_enumerated_linear_mass
