@@ -746,6 +746,7 @@ private def loadRow : Code10 :=
   .seq (.call (ProgramLinking.liftProgram ParserProgram.frameProgram
     parserRegs frameRowPorts)) (.call (transferProgram 8 0 0 1))
 
+set_option maxHeartbeats 2000000 in
 private theorem loadRow_eval (v p z : Bool)
     (bits tail marks orig rows : List Bool) :
     Eval loadRow (6*bits.length+4+(3*bits.length+3))
@@ -765,7 +766,9 @@ private theorem loadRow_eval (v p z : Bool)
       ((projectState parserRegs frameRowPorts a).withPC (some ParserProgram.frameProgram.entry))
       (c.withPC none) := by
     rw [ha]
-    simpa only [List.append_nil] using ParserProgram.frame_trace bits tail [] v p
+    have h := ParserProgram.frame_trace bits tail [] v p
+    rw [List.append_nil] at h
+    exact h
   have hb : embedState parserRegs frameRowPorts a c = b := by
     apply embedState_eq_of_ports _ _ _ _ _ parserRegs.injective frameRowPorts.injective
     · intro j; fin_cases j <;> rfl
@@ -796,6 +799,7 @@ private theorem loadRow_eval (v p z : Bool)
   exact hf.seq hm
 
 private def runRowAt : Code10 := lift10 visitRow 0 5 rowPorts
+set_option maxHeartbeats 2000000 in
 private theorem runRowAt_eval {n : Nat} (ls : List (SAT.Literal (Fin n))) (i : Nat)
     (z : Bool) (orig : List (List Bool)) (tail rows : List Bool) :
     ∃ t z', t ≤ rowCost ls i+1 ∧
@@ -854,6 +858,7 @@ private theorem seedRowTmp_eval (p z : Bool) (marks row orig tail rows : List Bo
     · funext j; fin_cases j <;> rfl
   exact hset.seq hp
 
+set_option maxHeartbeats 2000000 in
 private theorem reverseRow_eval (records : List (List Bool)) (p z : Bool)
     (marks orig tail rows : List Bool) :
     ∃ t ≤ 4+RecordPrograms.budget (fun bits => 5*bits.length+12) records.reverse,
@@ -880,6 +885,7 @@ private theorem reverseRow_eval (records : List (List Bool)) (p z : Bool)
       | exact False.elim (hj ⟨2,rfl⟩)
       | exact False.elim (hj ⟨3,rfl⟩)
 
+set_option maxHeartbeats 2000000 in
 private theorem emitRow_eval (word marks orig tail rows : List Bool) :
     Eval emitRow (3*word.length+3+(5*word.length+7)+1)
       (state10 false true false [] [] marks [] [] [] orig tail word rows)
@@ -939,6 +945,7 @@ def formulaRowCost {n : Nat} (ls : List (SAT.Literal (Fin n))) (i : Nat) : Nat :
 /-- Measured complete row service including physical frame parsing, the
 literal loop, restoration of its output order, and emission of the row.
 Even an empty row becomes one genuine record in the outer accumulator. -/
+set_option maxHeartbeats 2000000 in
 theorem visitFormulaRow_eval {n : Nat} (ls : List (SAT.Literal (Fin n))) (i : Nat)
     (v p z : Bool) (orig rows : List (List Bool)) (tail : List Bool) :
     ∃ t ≤ formulaRowCost ls i,
