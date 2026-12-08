@@ -8,6 +8,18 @@ The existing [acceptance gate](bit-complexity.md) is normative. The
 [review contract](../../research/contract/FrozenContract.lean) is a candidate
 specification, not automatically a frozen or proved theorem.
 
+## Integration health
+
+<!-- integration: BLOCKED -->
+Current #8 combined replay failed (focused 48130859385, full 48130859451):
+the tested merge commit faace867dc1021fe2228bb581d3efee0272f6d58
+against main 51353b2930891c23ed1ef19054af0633a67ec2c6 lacks
+GIR.Counting.Algorithm imported by GIR.Complexity.ContractionBounds.
+Coordinate the main module rename with the milestone before further
+admission. This is not a failure of the isolated #118 proof. Clear
+the blocker only on a passing full combined replay of the repaired
+milestone. The integration marker is a separate completion gate.
+
 ## How to read and maintain this ledger
 
 Each ID is a stable acceptance obligation, not a module or pull request.
@@ -53,9 +65,9 @@ or number of PRs is not progress toward the final theorem.
 | B01 | Structural geographic construction receipts project to actual batches, with visit bounds | F01 | ADMITTED | PreparedBatchProduction.scheduledBatchReceipts_value and scheduledBatchReceipts_charge; #118 full 48125109045, merged at 42f33a67f82faaab2e669ef26635914a49a54d75. Does not charge complete physical bit operations. full=88ff360270af8eabd1947e420d09dcd514a717de@48125109045 |
 | P01 | Canonical key equality and record framing on actual finite ports | — | ADMITTED | #117 qualified producer primitives; InsertionKeyMachine.compareKey_eval, ProducerFrameMachine.termHeader_eval. full=f039648406850b1e2e4c6a33deeafb416090e445@48123534569 |
 | P02 | Actual signed coefficient product/addition, canonical magnitude and sign, explicit bit cost | — | QUALIFIED | #132 28ef0a396766b7970801e3ce411b9f18f35b19fb full 48092648862; staged #136. full=28ef0a396766b7970801e3ce411b9f18f35b19fb@48092648862 |
-| P03 | Actual record inspection and hit/miss dispatch, preserves query/source and scratch invariant | P01 | CANDIDATE | #137 b9ed2b9356aee7a59ddd15bfcdd3f35573b7de70, focused 48126220688 failed. |
+| P03 | Actual record inspection and hit/miss dispatch, preserves query/source and scratch invariant | P01 | CANDIDATE | #137 focused 48126220688 failed only on iterator payload-length arithmetic; repaired at 42704f95406b7c18c7ff47ff43d1d81f7e5eb228. Replay required. |
 | P04 | Fixed iterator stops at first matching key and returns exact inspected reversed prefix, matching coefficient and unread suffix | P03 | CANDIDATE | #137 InsertionRecordIterator.command_eval and Visits invariant; still need exact scan-result identification. |
-| P05 | Actual canonical coefficient routing from match/exhausted search | P02,P04 | CANDIDATE | #139 48b4caec7385a40208d8036e79c10d4b0c218262, focused 48126738574 failed; port adapter only, not yet integrated into search. |
+| P05 | Actual canonical coefficient routing from match/exhausted search | P02,P04 | CANDIDATE | #139 48b4caec7385a40208d8036e79c10d4b0c218262, focused 48126738574 failed; parser naming and positivity repaired at 00d01ab4ab8a43c37fb7963769147d293b89108e; port adapter only, not yet integrated into search. |
 | P06 | Actual replacement payload creation and cancellation/splice on shared ports, including suffix orientation and scratch cleanup | P01,P05 | OPEN | #135 terminal splice fully qualified 48125242095 on dd516836c2c01e0b1f0b87fbd1b0cbea79ed4330. Requires measured transfer/reframing and correct exhausted suffix. |
 | P07 | One fixed measured insertTerm command on serialized input/output; exact equality to native insertTerm including first-match semantics, zero, duplicate keys and no-match | P04,P05,P06 | BLOCKED | Compose existing commands without a free serializer, semantic branch decision, or hidden reset. |
 | P08 | Measured coordinate-vector addition and coefficient pair product; nested polynomial fold uses P07, with support/mass/width and per-operation bounds | P02,P07 | OPEN | Need actual coordinate record traversal, arithmetic, truncation and nested fold, not scanMul equality alone. |
@@ -116,4 +128,4 @@ python3 scripts/proof_progress.py --json
 python3 scripts/proof_progress.py --gate
 ```
 
-The default command validates the required baseline IDs (so deleting an open row cannot satisfy the gate), dependencies, cycles, admitted dependency closure, and structured full-replay receipts, then reports admission-ready and implementation-ready work and all blockers. The separate gate exits nonzero until all rows are admitted. Full evidence receipts have form `full=<40-character commit>@<GitHub run id>`. For an optional live check with authenticated GitHub CLI and complete git history, use `--verify-evidence`: verifies successful kernel runs at their exact commits, and ancestor membership for admitted rows. This verifies receipt identity, not the truth or adequacy of the mathematical statement. Status changes still require review of the stated theorem boundary. The ordinary CI check intentionally does not require the open milestone to be complete.
+The default command validates the required baseline IDs (so deleting an open row cannot satisfy the gate), dependencies, cycles, admitted dependency closure, and structured full-replay receipts, then reports admission-ready and implementation-ready work and all blockers. The separate gate exits nonzero until all rows are admitted and integration health is CLEAR. Full evidence receipts have form `full=<40-character commit>@<GitHub run id>`. For an optional live check with authenticated GitHub CLI and complete git history, use `--verify-evidence`: verifies successful kernel run metadata at the recorded PR head, and ancestor membership for admitted rows. A pull-request workflow can test a synthetic merge commit, so this check does not by itself prove that the tested tree equals the recorded head tree. The actual checked-out revision must be independently inspected for final admission. This verifies receipt identity, not the truth or adequacy of the mathematical statement. Status changes still require review of the stated theorem boundary. The ordinary CI check intentionally does not require the open milestone to be complete.

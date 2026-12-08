@@ -1,5 +1,5 @@
 import unittest
-from proof_progress import parse, validate, report
+from proof_progress import parse, validate, report, integration_health
 
 SHA = "a" * 40
 FULL = f"full={SHA}@123"
@@ -24,6 +24,14 @@ class ProgressTests(unittest.TestCase):
         self.assertEqual([i["id"] for i in r["implementation_ready"]], ["R01"])
         self.assertEqual(r["blocked"][0]["blockers"], ["P01"])
         self.assertFalse(r["done"])
+
+    def test_integration_gate(self):
+        rows = parse(row("F01", state="ADMITTED", evidence=FULL))
+        self.assertFalse(report(rows, validate(rows), "BLOCKED")["done"])
+        self.assertEqual(integration_health("<!-- integration: BLOCKED -->"), "BLOCKED")
+        for text in ["", "<!-- integration: CLEAR --><!-- integration: BLOCKED -->"]:
+            with self.assertRaises(ValueError):
+                integration_health(text)
 
     def test_missing_required(self):
         with self.assertRaises(ValueError):

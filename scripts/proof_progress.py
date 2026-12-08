@@ -81,10 +81,18 @@ def validate(rows, required=()):
     return order
 
 
-def report(rows, order):
+def integration_health(text):
+    markers = re.findall(r"<!-- integration: (CLEAR|BLOCKED) -->", text)
+    if len(markers) != 1:
+        raise ValueError("expected exactly one integration health marker")
+    return markers[0]
+
+
+def report(rows, order, integration="CLEAR"):
     result = {"total": len(rows), "counts": dict(Counter(r.state for r in rows.values())),
               "admission_ready": [], "implementation_ready": [], "blocked": [],
-              "done": all(r.state == "ADMITTED" for r in rows.values())}
+              "integration": integration,
+              "done": integration == "CLEAR" and all(r.state == "ADMITTED" for r in rows.values())}
     for key in order:
         r = rows[key]
         if r.state == "ADMITTED":
@@ -124,6 +132,7 @@ def verify_evidence(rows, repo):
 
 def render(r):
     lines = [f'# Proof completion: {r["counts"].get("ADMITTED", 0)}/{r["total"]} admitted',
+             "", f"Integration health: **{r['integration']}**",
              "", "Counts are obligations, not effort estimates.", "",
              "| State | Count |", "| --- | ---: |"]
     lines += [f"| {s} | {r['counts'].get(s, 0)} |" for s in sorted(STATES)]
@@ -150,9 +159,10 @@ def main(argv=None):
     ap.add_argument("--repo", default="laurajoyhutchins/gir-lean")
     args = ap.parse_args(argv)
     try:
-        rows = parse(args.ledger.read_text(encoding="utf-8"))
+        ledger = args.ledger.read_text(encoding="utf-8")
+        rows = parse(ledger)
         order = validate(rows, REQUIRED)
-        result = report(rows, order)
+        result = report(rows, order, integration_health(ledger))
         if args.verify_evidence:
             result["verified_full_runs"] = verify_evidence(rows, args.repo)
         print(json.dumps(result, indent=2) if args.json else render(result))
