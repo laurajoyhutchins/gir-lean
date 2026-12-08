@@ -1667,10 +1667,14 @@ private theorem finalReversal_polynomial {n B : Nat}
   have hpow : 4+(11*(20*X^2)+19)*X^2 ≤ 300*X^4 := by
     have hx : 1 ≤ X := by dsimp [X]; omega
     have hx2 : 1 ≤ X^2 := by exact Nat.one_le_pow _ _ (by omega)
-    have hsq : X^2 ≤ X^4 := by
-      exact Nat.pow_le_pow_right (by omega : 0 < X) (by decide)
+    have hsq : X^2 ≤ X^4 := Nat.pow_le_pow_right (by omega : 0 < X) (by decide)
     have h1 : 1 ≤ X^4 := hx2.trans hsq
-    nlinarith
+    have he : (11*(20*X^2)+19)*X^2 = 220*X^4+19*X^2 := by
+      rw [Nat.add_mul, ← Nat.mul_assoc]
+      change (220*X^2)*X^2+19*X^2 = _
+      rw [Nat.mul_assoc, ← Nat.pow_add]
+    rw [he]
+    omega
   exact hrev.trans ((Nat.add_le_add_left hmul 4).trans hpow)
 
 private theorem startupLoopFinish_eval {n : Nat} (F : List (List (SAT.Literal (Fin n))))
@@ -1825,7 +1829,10 @@ private theorem encodeRow_map (row : List Literal) :
     encodeRow row = Encoding.encodeList id (row.map encodeLiteral) := by
   induction row with
   | nil => rfl
-  | cons l row ih => simp [encodeRow,Encoding.encodeList,ih]
+  | cons l row ih =>
+    change true :: (Encoding.frame (encodeLiteral l) ++ encodeRow row) = _
+    rw [ih]
+    rfl
 
 theorem numberedRows_reduce {n : Nat} (F : List (List (SAT.Literal (Fin n)))) (i : Nat) :
     numberedRows F i = (GIR.Reduction.numberRows (sourceFormula F) i).map encodeRow := by
@@ -1930,7 +1937,10 @@ private theorem encodeFormula_map (f : Formula) :
     encodeFormula f = Encoding.encodeList id (f.map encodeRow) := by
   induction f with
   | nil => rfl
-  | cons row f ih => simp [encodeFormula,Encoding.encodeList,ih]
+  | cons row f ih =>
+    change true :: (Encoding.frame (encodeRow row) ++ encodeFormula f) = _
+    rw [ih]
+    rfl
 
 /-- The one execution now has the exact four outputs specified by the
 existing reference reduction and marker boundary, with the same
@@ -1958,12 +1968,17 @@ theorem reduction_execution {n : Nat} (F : List (List (SAT.Literal (Fin n)))) :
     have h := congrArg List.length (sourceFormula_originals F)
     simp only [List.length_map] at h
     change List.replicate (2*F.flatten.length) true = List.replicate (2*orig.length) true
+    change f.flatten.length = F.flatten.length at h
     simp only [orig,List.length_map,h]
   · rw [h10,horig]
     change Encoding.encodeList id (orig.map Encoding.encodeNat) = Encoding.encodeList Encoding.encodeNat orig
     induction orig with
     | nil => rfl
-    | cons a orig ih => simp [Encoding.encodeList,ih]
+    | cons a orig ih =>
+      change true :: (Encoding.frame (Encoding.encodeNat a) ++
+        Encoding.encodeList id (orig.map Encoding.encodeNat)) =
+        true :: (Encoding.frame (Encoding.encodeNat a) ++ Encoding.encodeList Encoding.encodeNat orig)
+      rw [ih]
 
 /-- Only the two actual input ports are populated. -/
 private theorem inputState_bits (n : Nat) (body : List Bool) :
