@@ -593,7 +593,7 @@ theorem cycleLoop_eval (d : Data) (words acc : List (List Bool))
     have hword := hwords w (by simp)
     have hs : d.stacks 21 = Encoding.frame w++tag::tail := by
       rw [hsource]
-      cases ws <;> rfl
+      cases ws <;> simp [pathCursor,tail,tag,Encoding.encodeList,List.append_assoc]
     obtain ⟨t,a,ht,he,has,ha10,ha11,har⟩ :=
       cycleBody_eval d w tail tag hs
         (hscratch 23 (by simp)) (hscratch 26 (by simp))
@@ -606,7 +606,7 @@ theorem cycleLoop_eval (d : Data) (words acc : List (List Bool))
         a.stacks j = d.stacks j := by simp [has,h9,h25,h21]
     have hascratch (j : Fin 32)
         (hj : j = 23 ∨ j = 26 ∨ j = 27 ∨ j = 28 ∨ j = 29) : a.stacks j = [] := by
-      rcases hj with h|h|h|h|h <;> subst j <;> simp [has,hscratch]
+      rcases hj with h|h|h|h|h <;> subst j <;> simp [has] <;> apply hscratch <;> simp
     obtain ⟨u,e,hu,hl,he9,he25,he21,hef,he10,he11,her⟩ :=
       ih a (edgeWord (d.stacks 25) w::acc) (by rw [ha25]; exact hword)
         (fun x hx => hwords x (by simp [hx])) ha21 ha9 ha10 hascratch
@@ -1789,13 +1789,14 @@ private theorem sourceFormula_originals {n : Nat} (F : List (List (SAT.Literal (
   induction F with
   | nil => rfl
   | cons row F ih =>
-    simp only [sourceFormula,List.map_cons,List.flatten_cons,List.map_append,List.map_map,
-      Function.comp_def,← sourceFormula,ih]
+    change ((row.map (fun l => (l.variable.val,l.positive)))++
+      (sourceFormula F).flatten).map Prod.fst =
+      (row++F.flatten).map (fun l => l.variable.val)
+    simp only [List.map_append,List.map_map,Function.comp_def,ih]
 
 private theorem sourceFormula_originalRecords {n : Nat} (F : List (List (SAT.Literal (Fin n)))) :
     originalRecords F = ((sourceFormula F).flatten.map Prod.fst).map Encoding.encodeNat := by
-  rw [sourceFormula_originals,List.map_map]
-  rfl
+  rw [sourceFormula_originals,List.map_map] <;> rfl
 
 private theorem numberedWords_encode {n : Nat} (row : List (SAT.Literal (Fin n))) (i : Nat) :
     OccurrenceProducer.numberedWords row i =
@@ -1836,8 +1837,7 @@ theorem numberedRows_reduce {n : Nat} (F : List (List (SAT.Literal (Fin n)))) (i
     rw [← sourceFormula,← ih]
     congr 1
     unfold OccurrenceProducer.numberedRow
-    rw [numberedWords_encode,encodeRow_map,zipIdx_lift,List.map_map,List.map_map]
-    rfl
+    rw [numberedWords_encode,encodeRow_map,zipIdx_lift,List.map_map,List.map_map] <;> rfl
 
 /-- Exact group record order, including repeated original identifiers.
 A query comparison is precisely equality of the original variable,
@@ -1857,6 +1857,13 @@ theorem groupWords_reduce (orig : List Nat) (v i : Nat) :
       simp [groupWords,List.zipIdx_cons,h,he,ih]
 
 private def evenWord (i : Nat) : List Bool := Encoding.encodeNat (2*i)
+
+private theorem groupWords_copyGroup (orig : List Nat) (j : Nat) :
+    groupWords (Encoding.encodeNat j) (orig.map Encoding.encodeNat) 0 =
+      (GIR.Reduction.copyGroup orig j).map evenWord := by
+  rw [groupWords_reduce]
+  unfold GIR.Reduction.copyGroup
+  rw [List.map_map] <;> rfl
 
 private theorem edgeWord_encode (a b : Nat) :
     edgeWord (evenWord a) (evenWord b) = encodeRow [(a,false),(b,true)] := by
@@ -1893,12 +1900,7 @@ theorem variableCycles_reduce (orig : List Nat) (j k : Nat) :
   | zero => rfl
   | succ k ih =>
     simp only [variableCycles,List.range'_succ,List.map_cons,List.flatMap_cons,List.map_append]
-    rw [groupWords_reduce]
-    change cycleWords (((orig.zipIdx 0).filter (fun p => p.1 == j)).map
-      (fun p => evenWord p.2)) ++ _ = _
-    rw [← List.map_map]
-    change cycleWords ((GIR.Reduction.copyGroup orig j).map evenWord) ++ _ = _
-    rw [cycleWords_reduce,ih]
+    rw [groupWords_copyGroup,cycleWords_reduce,ih]
 
 private theorem usedMarks_group (orig : List Nat) (j k : Nat) :
     usedMarks (orig.map Encoding.encodeNat) j k =
@@ -1908,10 +1910,7 @@ private theorem usedMarks_group (orig : List Nat) (j k : Nat) :
   | zero => rfl
   | succ k ih =>
     simp only [usedMarks,List.range'_succ,List.map_cons]
-    rw [groupWords_reduce]
-    change (if (((GIR.Reduction.copyGroup orig j).map evenWord).isEmpty) then [] else [true]) ++
-      usedMarks (orig.map Encoding.encodeNat) (j+1) k = _
-    rw [List.isEmpty_map,ih]
+    rw [groupWords_copyGroup,List.isEmpty_map,ih]
     cases h : GIR.Reduction.copyGroup orig j <;> simp [h]
 
 private theorem usedMarks_reverse (words : List (List Bool)) (j k : Nat) :
@@ -1966,9 +1965,24 @@ theorem reduction_execution {n : Nat} (F : List (List (SAT.Literal (Fin n)))) :
     | nil => rfl
     | cons a orig ih => simp [Encoding.encodeList,ih]
 
+/-- Only the two actual input ports are populated. -/
+private theorem inputState_bits (n : Nat) (body : List Bool) :
+    stackBits (inputState n body).stacks = (Encoding.encodeNat n).length+body.length := by
+  classical
+  unfold stackBits
+  have h (j : Fin 32) : ((inputState n body).stacks j).length =
+      (if j = 7 then body.length else 0)+(if j = 11 then (Encoding.encodeNat n).length else 0) := by
+    by_cases h7 : j = 7
+    · subst j; simp [inputState]
+    by_cases h11 : j = 11
+    · subst j; simp [inputState]
+    simp [inputState,h7,h11]
+  simp only [h,Finset.sum_add_distrib]
+  simp [Finset.sum_ite_eq',Nat.add_comm]
+
 /-- The existing prefix growth lemma derives the space bound from the
 same execution length. There is no separate space-optimized algorithm. -/
-theorem reduction_primitive_prefix {n : Nat} (F : List (List (SAT.Literal (Fin n)))) :
+theorem reduction_trace_prefix {n : Nat} (F : List (List (SAT.Literal (Fin n)))) :
     let f := sourceFormula F
     let d := inputState n (Encoding.encodeList rawRow F)
     let L := (Encoding.encodeNat n).length+(Encoding.encodeList rawRow F).length
@@ -1979,18 +1993,19 @@ theorem reduction_primitive_prefix {n : Nat} (F : List (List (SAT.Literal (Fin n
       e.stacks 2 = List.replicate (2*(GIR.Reduction.reduce n f).n) true ∧
       e.stacks 10 = Encoding.encodeList Encoding.encodeNat (GIR.Reduction.reduce n f).originals ∧
       ∀ p c, p ≤ t → Trace program p (d.withPC (some program.entry)) c →
-        dataBits c ≤ stackBits d.stacks + 3000*(L+1)^4+1 := by
+        dataBits c ≤ L + 3000*(L+1)^4+1 := by
   obtain ⟨t,e,ht,he,h31,h22,h2,h10⟩ := reduction_execution F
   refine ⟨t+1,e,by omega,compiled_halt_trace he 7 31,h31,h22,h2,h10,?_⟩
   intro p c hp hc
   have h := trace_dataBits program hc
-  change dataBits c ≤ _ + p at h
+  change dataBits c ≤ stackBits (inputState n (Encoding.encodeList rawRow F)).stacks + p at h
+  rw [inputState_bits] at h
   omega
 
 #print axioms groupWords_reduce
 #print axioms cycleWords_reduce
 #print axioms numberedRows_reduce
 #print axioms reduction_execution
-#print axioms reduction_primitive_prefix
+#print axioms reduction_trace_prefix
 
 end GIR.Complexity.OccurrenceReductionMachine
