@@ -98,6 +98,8 @@ theorem scheduledBatchReceipt_cost (a b g n : Nat) (f : Formula)
     s.colors*scheduledClusterVisitEnvelope a b g n f mask B+
       outerProductVisits s cap+s.colors at hc
   change (contractReceipt p eta gamma axis mask).1.length ≤ outerSupport s cap at hlen
+  change s.colors*scheduledClusterVisitEnvelope a b g n f mask B ≤
+    s.colors*scheduledClusterVisitEnvelope a b g n f (fullEnvelopeMask p) B at hm
   omega
 
 /-- The existing collector, now with the actual measured producer as
