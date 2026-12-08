@@ -4,7 +4,7 @@ import GIR.Geography.PlacementAdmission
 /-! Structural work and intermediate operand envelopes for the closed-form
 retrieval coefficient. These receipts count visits and arithmetic-loop
 iterations, not bit-machine transitions or native integer operations at unit cost.
-Malformed unequal-length masks retain the reference fallback and are excluded
+Malformed unequal-length masks return zero; they are excluded
 from this polynomial-work qualification. -/
 namespace GIR.Complexity
 open GIR.RobustRetrieval GIR.Linear GIR.Embedding
@@ -74,7 +74,7 @@ def coefficientWork (s t : Mask) (d : Nat) : Option (Int × Nat) :=
 theorem coefficientWork_exact (s t : Mask) (d : Nat) (h : s.length = t.length) :
     coefficientWork s t d = some (coefficientFast s t d,
       3*(s.length+1) + (if miss s t ≤ d then 0 else d)) := by
-  unfold coefficientWork coefficientFast
+  unfold coefficientWork coefficientFast distanceCoefficient
   simp only [h, ite_true, distanceReceipt_value, distanceReceipt_visits s t h,
     statsLoopReceipt_exact, statsRun]
   split <;> congr 1 <;> congr 1 <;> omega
@@ -99,7 +99,7 @@ theorem coefficientStats_prefix (n j : Nat) :
   exact ⟨h.1,h.2,Nat.mul_le_mul h.1 (Nat.sub_le _ _)⟩
 
 /-- Every pair in every occupied copy of the actual allocator has equal
-mask width. In particular the reference fallback cannot execute here. -/
+mask width. In particular the equal-width receipt applies to every allocated pair. -/
 theorem placed_coefficientWork_bound (g k n d : Nat) (rows : List (List Nat))
     (b : List Slot) (hb : b ∈ copies (place g k n rows))
     (s t : Slot) (hs : s ∈ b) (ht : t ∈ b) :
