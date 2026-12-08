@@ -125,11 +125,12 @@ theorem preparedClauseReceipt_uniform (p : Prepared) (eta : Hints) (axis row : N
   have hsum := (sum_visits_le ins (fun z => (lf z).2)
     (literalVisitBudget p D m t) (fun z hz => (hF z hz).2.2)).trans
     (Nat.mul_le_mul_left _ hi)
-  have hdeg : fs.length*D ≤ E*D := Nat.mul_le_mul_right D (hl ▸ hi)
+  have hflen : fs.length ≤ E := by rw [hl]; exact hi
+  have hdeg : fs.length*D ≤ E*D := Nat.mul_le_mul_right D hflen
   have hpc : prod.2 ≤ (((K+2)*K+1)*K+1)*E := by
     have h := physicalProductFold_cost u D 0 (E*D) fs (scalar u 1)
       (scalar_support u 0 1) (scalar_keys_nodup u 1) hfs (by simpa using hdeg)
-    exact h.trans (Nat.mul_le_mul_left _ (hl ▸ hi))
+    exact h.trans (Nat.mul_le_mul_left _ hflen)
   have hps : KeysWithin (BoundedKey u (E*D)) prod.1 := by
     rw [show prod.1 = product u fs from physicalProductReceipt_value u fs]
     intro e he
@@ -153,6 +154,73 @@ theorem preparedClauseReceipt_uniform (p : Prepared) (eta : Hints) (axis row : N
         (addReceipt (scalar u 1) (neg prod.1)).2+1)).2 ≤
     E+literalVisitBudget p D m t*E+(((K+2)*K+1)*K+1)*E+K+E+(K+2)*K+1
   split <;> omega
+
+/-- Uniform factor construction bound across the real ordered row and
+remote lists. Uses the full selected-list length, including rejected slots. -/
+def clusterFactorVisitBudget (p : Prepared) (D m t E : Nat) : Nat :=
+  p.placement.predicates.length * clauseVisitBudget p D m t E +
+    E * linearVisitBudget p D m t
+
+theorem preparedFactorReceipts_uniform (p : Prepared) (eta : Hints)
+    (axis color : Nat) (selected : List (Incidence × Bool)) (x : Nat → Bool)
+    (D m t : Nat)
+    (hk : ∀ z ∈ selected, ∀ a ∈ z.1.terms, BoundedKey (2*p.placement.k) D a.degree)
+    (hm : ∀ z ∈ selected, z.1.mask.length ≤ m)
+    (ht : ∀ z ∈ selected, z.1.terms.length ≤ t) :
+    ((preparedFactorReceipts p eta axis color selected x).map Prod.snd).sum ≤
+      clusterFactorVisitBudget p D m t selected.length := by
+  let s := preparedView p
+  let rows := (List.range s.predicates.length).filter fun i =>
+    (s.predicates[i]!)[axis]! == color
+  let remotes := selected.filter fun (i,b) => b &&
+    (s.variables[(s.edge i).2]!)[axis]! == color
+  let C := clauseVisitBudget p D m t selected.length
+  let L := linearVisitBudget p D m t
+  have hr : rows.length ≤ p.placement.predicates.length := by
+    have h := List.length_filter_le
+      (fun i => (s.predicates[i]!)[axis]! == color) (List.range s.predicates.length)
+    rw [List.length_range] at h
+    exact h
+  have hrem : remotes.length ≤ selected.length := List.length_filter_le _ _
+  have hc := (sum_visits_le rows (fun i =>
+    (preparedClauseReceipt p eta axis i selected x).2) C
+    (fun i _ => preparedClauseReceipt_uniform p eta axis i selected x D m t hk hm ht)).trans
+    (Nat.mul_le_mul_left C hr)
+  have hd := (sum_visits_le remotes (fun z =>
+    (preparedLinearReceipt p eta axis true z.1 x).2) L
+    (fun z hz => by
+      have hz' : z ∈ selected := (List.mem_filter.mp hz).1
+      exact preparedLinearReceipt_uniform p eta axis true z.1 x D m t
+        (hk z hz') (hm z hz') (ht z hz'))).trans
+    (Nat.mul_le_mul_left L hrem)
+  unfold preparedFactorReceipts
+  simp only [List.map_append,List.sum_append,List.map_map,Function.comp_def]
+  change (rows.map fun i => (preparedClauseReceipt p eta axis i selected x).2).sum +
+    (remotes.map fun z => (preparedLinearReceipt p eta axis true z.1 x).2).sum ≤
+    p.placement.predicates.length*C + selected.length*L
+  rw [Nat.mul_comm p.placement.predicates.length C, Nat.mul_comm selected.length L]
+  exact Nat.add_le_add hc hd
+
+/-- Uniform structural charge supplement, now with no premise on factor
+receipt costs themselves. Only native incidence data bounds remain. -/
+theorem preparedClusterPolynomialReceipt_uniform (p : Prepared) (eta gamma : Hints)
+    (axis color : Nat) (selected : List (Incidence × Bool)) (D m t : Nat)
+    (hk : ∀ z ∈ selected, ∀ a ∈ z.1.terms, BoundedKey (2*p.placement.k) D a.degree)
+    (hm : ∀ z ∈ selected, z.1.mask.length ≤ m)
+    (ht : ∀ z ∈ selected, z.1.terms.length ≤ t) :
+    (preparedClusterPolynomialReceipt p eta gamma axis color selected).2 ≤
+      (clusterPolynomialReceipt (preparedView p) eta gamma axis color selected).2 +
+      (2*p.keys.length*(p.blocks.map List.length).sum+p.blocks.length+
+        clusterFactorVisitBudget p D m t selected.length) *
+        2^(clusterVariableCount (preparedView p) axis color) := by
+  apply preparedClusterPolynomialReceipt_cost_additive
+  intro bits _
+  exact preparedClusterExtra_le p eta gamma axis color selected bits _
+    (preparedFactorReceipts_uniform p eta axis color selected
+      (clusterAssignment (preparedView p) axis color bits) D m t hk hm ht)
+
+#print axioms preparedFactorReceipts_uniform
+#print axioms preparedClusterPolynomialReceipt_uniform
 
 #print axioms preparedLinearReceipt_uniform
 #print axioms preparedLinearReceipt_support
