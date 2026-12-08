@@ -17,3 +17,7 @@ Fix a reviewed finite-alphabet operational cost contract, relate it to the actua
 ## Producer arithmetic refinement
 
 Candidate ProducerCoefficientMachine invokes the recovered source-preserving multiplier, canonical normalization and six actual sign/zero instructions on fixed ports. This charges actual signed coefficient multiplication on already loaded operands; it does not charge obtaining these operands, signed addition on cancellation, coordinate addition, sparse insertion, geometric preparation or traversal. Exact focused CI required. No new arithmetic oracle or assumed bit cost.
+
+## Signed addition for insertion
+
+ProducerCoefficientAddition is a candidate actual measured signed-addition command on the same ports as ProducerCoefficientMachine. Comparison runs on two charged copies, subtraction is selected by the comparison flag with a fixed port permutation, and the equal-sign case invokes the existing preserving adder. The result is a raw signed magnitude, not yet a canonical record: the writer must normalize magnitude and clear negative zero, and sparse-list traversal and splicing remain open. Exact kernel replay required.
