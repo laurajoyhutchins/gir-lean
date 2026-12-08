@@ -110,7 +110,7 @@ addresses cyclically within each type, in the input order.
 
 \begin{lemma}[Cyclic balance]
 \label{lem:cyclic-balance}
-\lean{GIR.Embedding.fullAddress_count_ceil,GIR.Embedding.place_cluster_bound,GIR.Embedding.pred_type_scaled_bound}
+\lean{GIR.Geography.fullAddress_count_ceil,GIR.Geography.place_cluster_bound,GIR.Geography.pred_type_scaled_bound}
 \uses{def:incidence-graph}
 Each full variable address occurs at most \(\lceil n/K\rceil\)
 times. For every axis and colour its variable cluster contains
@@ -132,7 +132,7 @@ For a type, the identical periodic argument gives
 
 \begin{lemma}[Endpoint-pair load]
 \label{lem:pair-load}
-\lean{GIR.Embedding.edge_pair_load_bound,GIR.Embedding.occurring_types_bound}
+\lean{GIR.Geography.edge_pair_load_bound,GIR.Geography.occurring_types_bound}
 \uses{lem:cyclic-balance}
 Assume both sides of the incidence graph have degree at most
 three. Let \(T\) be the number of occurring predicate types,
@@ -164,7 +164,7 @@ than collapsing them to a set.
 
 \begin{lemma}[Collision-free allocation]
 \label{lem:allocation}
-\lean{GIR.Embedding.place_collision_free,GIR.Embedding.place_copies_bound}
+\lean{GIR.Geography.place_collision_free,GIR.Geography.place_copies_bound}
 \uses{lem:swap-locality,lem:pair-load}
 For each ordered endpoint pair, rank its incidences from zero
 in the input order. Write a rank as \(bL+s\), with \(0\leq s<L\),
@@ -302,7 +302,7 @@ definitions used in the counting theorem.
 
 \begin{theorem}[Scheduled prepared-scheme contract]
 \label{thm:formal-scheduled-scheme}
-\lean{GIR.Counting.scheduled_scheme}
+\lean{GIR.Geography.scheduled_scheme}
 \uses{thm:geographic-construction,cor:advice-candidates}
 For positive integer parameters \(a,b\) with \(2a<b\),
 \(g\geq2\), and a formula whose incidence graph passes
@@ -393,7 +393,7 @@ candidates or exclude a zero-padded partial value.
 
 \begin{lemma}[Formal Cartesian traversal and decoding]
 \label{lem:formal-advice-traversal}
-\lean{GIR.Counting.foldChoices_from_empty,GIR.Counting.prepared_unpack_injective}
+\lean{GIR.Counting.foldChoices_from_empty,GIR.Geography.prepared_unpack_injective}
 \uses{lem:advice-factorization}
 The incremental Cartesian fold from an empty prefix equals
 the fold over the explicit Cartesian list in its enumerated

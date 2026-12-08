@@ -1,4 +1,8 @@
-import GIR.Scheme.Executable
+import GIR.Scheme.Definition
+
+open GIR.Scheme
+
+open GIR.Algebra
 
 /-! Counting engine on the abstract executable two-local scheme. This module
 does not import a geographic construction or robust retrieval. -/
@@ -56,7 +60,7 @@ def schemeContract (s : Scheme I H) (eta gamma : H) (axis cap : Nat)
 
 /-- Actual geographic algorithm, with explicit parameters. No global
     assignment enumeration, no default count on failed admission. -/
-def countScheme (s : Scheme I H) (cap : Nat) : Int :=
+def countWithScheme (s : Scheme I H) (cap : Nat) : Int :=
   let domains := s.domains
   let unpackHints := s.unpack
   foldChoices (fun etaFlat sum =>

@@ -5,7 +5,7 @@ import GIR.Foundations.FiniteSums
 
 /-! Exact partition of a signed sparse polynomial by its executable owner.
 The result counts list occurrences, including repeated keys and negative coefficients. -/
-namespace GIR.Counting
+namespace GIR.Algebra
 
 /-- A stored occurrence cannot appear in two distinct owner filters. -/
 theorem owner_filters_disjoint (cap i j : Nat) (p : Poly) (hij : i ≠ j) :
@@ -84,4 +84,4 @@ theorem sum_ownedSum_eq_atOne_of_polyEq {w a cap lo : Nat} {p r : Poly}
 #print axioms sum_ownerFilterObservations_eq_observe
 #print axioms sum_ownedSum_eq_atOne_of_polyEq
 
-end GIR.Counting
+end GIR.Algebra

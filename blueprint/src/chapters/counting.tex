@@ -292,7 +292,7 @@ lemma and consumed by the universal counting theorem below.
 
 \begin{lemma}[Formal ownership under the admitted degree bound]
 \label{lem:formal-owner-partition}
-\lean{GIR.Counting.owner_exists_leastEligible_of_totalDegree_le,GIR.Counting.sum_ownedCoefficients_eq_atOne_of_degreeBounds,GIR.Counting.sum_ownedSum_eq_atOne_of_polyEq}
+\lean{GIR.Algebra.owner_exists_leastEligible_of_totalDegree_le,GIR.Algebra.sum_ownedCoefficients_eq_atOne_of_degreeBounds,GIR.Algebra.sum_ownedSum_eq_atOne_of_polyEq}
 \uses{lem:owner-exists,def:ownership}
 For positive width \(u\), if each stored exponent has width \(u\)
 and total degree at most \(u\kappa\), its owner exists and is
@@ -320,7 +320,7 @@ entire marked-reference expansion.
 
 \begin{lemma}[Formal structural admission]
 \label{lem:formal-admission}
-\lean{GIR.Counting.scheduled_run_eq}
+\lean{GIR.Counting.countGeographicScheduled_eq_of_admission}
 \uses{thm:formal-scheduled-scheme}
 For valid parameters and a validated graph, the scheduled
 run equals the following computation: evaluate the signed
@@ -334,7 +334,7 @@ that remaining refusal on the admitted domain.
 
 \begin{proposition}[Executable coefficientwise contraction]
 \label{prop:contraction}
-\lean{GIR.Counting.markedReference_axis_independent,GIR.Counting.markedReference_recover,GIR.Counting.countScheme_common_reference}
+\lean{GIR.Counting.markedReference_equiv_of_axis,GIR.Counting.markedReference_recover,GIR.Counting.countWithScheme_eq_sum_markedReferenceAtOne}
 \uses{thm:abstract-reconstruction,lem:formal-cartesian,lem:formal-global-contraction,lem:formal-marked-expansion,lem:formal-owner-partition,lem:formal-selection-truncation}
 \leanok
 For a valid executable scheme, the actual signed counter equals
@@ -356,12 +356,12 @@ operations with signed additive coefficient semantics.
 
 \begin{theorem}[Universal exact counting]
 \label{thm:universal-counting}
-\lean{GIR.Counting.countScheme_exact,GIR.Counting.countScheme_nonnegative,GIR.Counting.countScheme_toNat_exact}
+\lean{GIR.Counting.countWithScheme_eq_modelCount,GIR.Counting.countWithScheme_nonnegative,GIR.Counting.countWithScheme_toNat_eq_modelCount}
 \uses{prop:contraction,lem:marked-evaluation}
 \leanok
 For any executable scheme satisfying \texttt{SchemeValid} for a
 finite CNF \(F\) on \(n\) variables at cutoff \(\kappa\), the
-integer returned by \texttt{countScheme} equals the finite model
+integer returned by \texttt{countWithScheme} equals the finite model
 count of \(F\). It is nonnegative, and its natural-number conversion
 is exact.
 \end{theorem}
@@ -379,12 +379,12 @@ follow from equality with a natural number.
 
 \begin{theorem}[Exact geographic counting]
 \label{thm:counting-correctness}
-\lean{GIR.Counting.scheduledRun_exact}
+\lean{GIR.Counting.countGeographicScheduled_eq_some_oracle}
 \uses{def:model-count,thm:universal-counting,lem:formal-admission,thm:formal-scheduled-scheme}
 \leanok
 For natural parameters \(a,b,g\) satisfying \(0<a\), \(2a<b\),
 and \(2\leq g\), and every CNF \(F\) whose incidence graph passes
-\texttt{validGraph}, the actual \texttt{scheduledRun} returns
+\texttt{validGraph}, the actual \texttt{countGeographicScheduled} returns
 \(\operatorname{some}(\modelsat(F))\).
 \end{theorem}
 \begin{proof}

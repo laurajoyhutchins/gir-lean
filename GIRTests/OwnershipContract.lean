@@ -4,6 +4,8 @@ import GIR.Algebra.OwnershipPartition
 import GIR.Counting.DegreeAccounting
 import GIR.Counting.MaskEnumeration
 
+open GIR.Algebra
+
 /-! Exercise canonical ownership and degree contracts. -/
 open GIR.Counting GIR.RobustRetrieval
 

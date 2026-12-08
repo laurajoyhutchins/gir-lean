@@ -1,10 +1,11 @@
+import GIR.CNF.Semantics
 import GIR.Geography.Certification
 import GIR.Geography.SplitAdviceSoundness
 import GIR.Geography.AdviceLocality
 import GIR.Geography.SplitAdvice
 import GIR.Counting.AdviceEnumeration
 import GIR.Geography.AdviceEnumeration
-import GIR.Scheme.Contract
+import GIR.Scheme.Validity
 import GIR.Counting.AdviceElimination
 import GIR.Counting.GlobalMarkedExpansion
 import GIR.Counting.ConcreteLocality
@@ -16,9 +17,9 @@ import GIR.Counting.DegreeAccounting
 import GIR.Counting.SelectionTruncation
 import GIR.SAT.OccurrenceBounds
 import GIR.SAT.OccurrenceMultiplicity
-import GIR.Counting.Correctness
-import GIR.Counting.CommonReference
-import GIR.Counting.CountingObservation
+import GIR.Counting.ModelCountEquality
+import GIR.Counting.AxisIndependentPolynomial
+import GIR.Counting.CoefficientSum
 import GIR.Results.ExactLeaf
 
 import GIR.Results.ExactSparsification

@@ -1,11 +1,13 @@
-import GIR.Scheme.Executable
+import GIR.Scheme.Definition
 import GIR.Algebra.Evaluation
-import GIR.CSP.Instance
+import GIR.CNF.Syntax
+
+open GIR.Algebra
 
 /-! Candidate functional correctness contract for the generic engine.
 These are explicit obligations, not axioms or a claim that the concrete
 construction has discharged them. Cost bounds belong to a separate layer. -/
-namespace GIR.Counting
+namespace GIR.Scheme
 open GIR.RobustRetrieval
 
 /-- Specification of the Cartesian advice domain. The engine streams it. -/
@@ -22,7 +24,7 @@ def checksAll (s : Scheme I H) (eta gamma : H) (axis : Nat) (x : Nat → Bool) :
 /-- The finite, coefficientwise mathematical obligations expected by the
 counting argument. The fibre condition is expressed on enumerated flat
 vectors so that duplicate encodings cannot silently multiply a count. -/
-structure SchemeValid (s : Scheme I H) (n cap : Nat) (f : Formula) : Prop where
+structure SchemeValid (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula) : Prop where
   width_pos : 0 < s.width
   colors_pos : 0 < s.colors
   dimensions : s.variables.length = n ∧ s.predicates.length = f.length
@@ -64,4 +66,4 @@ structure SchemeValid (s : Scheme I H) (n cap : Nat) (f : Formula) : Prop where
       checksAll s (s.unpack eta) (s.unpack gamma) axis x = true →
         s.unpack eta = s.advice x
 
-end GIR.Counting
+end GIR.Scheme

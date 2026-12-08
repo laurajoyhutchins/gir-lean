@@ -1,7 +1,7 @@
-import GIR.Scheme.Contract
+import GIR.Scheme.Validity
 
 /-! Finite Cartesian advice domain facts. -/
-namespace GIR.Counting
+namespace GIR.Scheme
 
 theorem adviceVectors_width (ds : List (List Int)) (eta : List Int)
     (h : eta ∈ adviceVectors ds) : eta.length = ds.length := by
@@ -17,4 +17,4 @@ theorem adviceVectors_width (ds : List (List Int)) (eta : List Int)
 
 #print axioms adviceVectors_width
 
-end GIR.Counting
+end GIR.Scheme

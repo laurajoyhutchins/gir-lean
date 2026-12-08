@@ -1,7 +1,7 @@
 import GIR.Algebra.Polynomial
 
 /-! First qualifying coordinate semantics of the executable owner. -/
-namespace GIR.Counting
+namespace GIR.Algebra
 
 /-- Exact first eligible coordinate, retaining the original list index. -/
 def firstEligibleAxisFrom (cap : Nat) : Exponent → Nat → Option Nat
@@ -75,4 +75,4 @@ theorem owner_exists_leastEligible_of_totalDegree_le (cap : Nat) (e : Exponent)
 #print axioms owner_exists_leastEligible_of_totalDegree_le
 
 
-end GIR.Counting
+end GIR.Algebra

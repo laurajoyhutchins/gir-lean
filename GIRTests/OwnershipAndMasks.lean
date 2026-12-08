@@ -1,5 +1,7 @@
 import GIR.Algebra.CoefficientOwner
 import GIR.Counting.MaskEnumeration
+
+open GIR.Algebra
 open GIR.Counting GIR.RobustRetrieval
 example : owner 2 [3,2,0] = some 1 := by decide
 example : owner 0 [1,0,0] = some 1 := by decide

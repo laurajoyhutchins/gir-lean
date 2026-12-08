@@ -1,5 +1,9 @@
 import GIR.Counting.GenericExpansion
 
+open GIR.Scheme
+
+open GIR.Algebra
+
 /-! Coefficientwise marked-clause expansion. All mask lists in this file
 are proof specifications; the counting engine is unchanged. -/
 namespace GIR.Counting.MarkedExpansion

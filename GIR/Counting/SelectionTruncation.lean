@@ -1,6 +1,10 @@
 import GIR.Counting.DegreeAccounting
 import GIR.Counting.MaskEnumeration
 
+open GIR.Scheme
+
+open GIR.Algebra
+
 /-! Replace the full selection sum by the actual bounded streaming fold. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval

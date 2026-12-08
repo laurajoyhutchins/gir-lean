@@ -1,6 +1,10 @@
 import GIR.Counting.AssignmentMultiplicity
 import GIR.Counting.GenericExpansion
 
+open GIR.Scheme
+
+open GIR.Algebra
+
 /-! Reindex the actual generic cluster contraction over global assignments.
 Expanded lists are proof-only specifications. -/
 namespace GIR.Counting
@@ -41,7 +45,7 @@ private theorem zip_mem_left (xs : List α) (ys : List β) (z : α × β)
 
 /-- Locality follows from the bounded term indices, faithful markers,
 two-local support and the check congruence of the abstract contract. -/
-theorem checkedClusterFactor_eq_of_clusterAgree (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem checkedClusterFactor_eq_of_clusterAgree (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta gamma : H) (axis color : Nat)
     (ha : axis < s.width) (hc : color < s.colors)
     (selection : Mask) (x y : Nat → Bool) (hx : clusterAgree s axis color x y) :
@@ -139,7 +143,7 @@ private theorem zipWith_range_map {α β : Type} [Inhabited α] (n : Nat)
     rw [getElem!_pos bs i (by omega)]
 
 /-- Reconstructing a global word preserves the local contribution exactly. -/
-theorem clusterAssignmentProduct_eq_globalChecked (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem clusterAssignmentProduct_eq_globalChecked (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f)
     (eta gamma : H) (axis : Nat) (ha : axis < s.width)
     (selection : Mask) (bs : List Mask) (hb : bs ∈ assignmentChoices s axis) :
@@ -182,7 +186,7 @@ private theorem perm_int_sum (xs ys : List Int) (h : xs.Perm ys) :
 
 /-- The actual contract equals the owned contribution summed over every
     global Boolean word, with all local checks still present. -/
-theorem schemeContract_eq_globalAssignmentSum (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem schemeContract_eq_globalAssignmentSum (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f)
     (eta gamma : H) (axis : Nat) (ha : axis < s.width) (selection : Mask) :
     schemeContract s eta gamma axis cap selection =

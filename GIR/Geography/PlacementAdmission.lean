@@ -1,7 +1,7 @@
 import GIR.Geography.IncidenceBalance
 
 /-! Collision freedom and admission of the existing cyclic allocator. -/
-namespace GIR.Embedding
+namespace GIR.Geography
 open GIR.RobustRetrieval
 
 theorem prefix_count_mono (xs : List α) (p : α → Bool) (i j : Nat) (h : i ≤ j) :
@@ -606,4 +606,4 @@ example : balanceOK 4 [[0,1],[1,2],[2,3],[3,0]]
   | exact place_admitted _ _ _ _ (by decide) (by decide) (by decide)
   | exact place_balance_admitted _ _ _ _ (by decide) (by decide)
 
-end GIR.Embedding
+end GIR.Geography
