@@ -1,7 +1,7 @@
 # Operational complexity completion ledger
 
 Scope: [milestone #8](https://github.com/laurajoyhutchins/gir-lean/pull/8), not a claim that ETH has been disproved.
-Snapshot: 2026-12-08; admitted milestone head `f039648406850b1e2e4c6a33deeafb416090e445`.
+Snapshot: 2026-12-08; admitted milestone head `42f33a67f82faaab2e669ef26635914a49a54d75`.
 This is the coordination source of truth for open proof obligations; the Lean
 blueprint remains the source for mathematical statements and dependencies.
 The existing [acceptance gate](bit-complexity.md) is normative. The
@@ -45,18 +45,18 @@ or number of PRs is not progress toward the final theorem.
 
 | ID | Acceptance boundary | Depends on | State | Evidence / next action |
 | --- | --- | --- | --- | --- |
-| F01 | Exact scheduled geographic functional count and occurrence reduction, with signed ownership and unused variables | — | ADMITTED | Native functional theorem chain in GIR/Results, including ExactLeaf and ScheduledOccurrence. This row is functional only. |
-| F02 | Disjoint functional sparsification and exact count composition | F01 | ADMITTED | GIR/Results/SparsifiedComposition.scheduledSparseRun_complete; functional result, not a finite machine. |
-| C01 | Actual contraction stream consumption, signed accumulation, canonical count output, prefix-space bound | F01 | ADMITTED | ScheduledCountOutput.execution; #121 full run 48084008034, merged at a22509d72165f1574d1af584616069a3b4a855ae. Initial stream is preloaded. |
-| C02 | Actual unused-variable header cancellation and canonical count shift | F01 | ADMITTED | #125, full 48084822580; integrated via #133, full 48090670407. Header and marker inputs are preloaded. |
-| C03 | One actual preloaded occurrence leaf composes C01 and C02, exact count and measured trace | C01,C02 | QUALIFIED | PreloadedOccurrenceLeaf.execution, #130 full 48090438841; staged #136. |
-| B01 | Structural geographic construction receipts project to actual batches, with visit bounds | F01 | FOCUSED | #118 88ff360270af8eabd1947e420d09dcd514a717de, focused 48125109044. Does not charge complete physical bit operations. |
-| P01 | Canonical key equality and record framing on actual finite ports | — | ADMITTED | #117 qualified producer primitives; InsertionKeyMachine.compareKey_eval, ProducerFrameMachine.termHeader_eval. |
-| P02 | Actual signed coefficient product/addition, canonical magnitude and sign, explicit bit cost | — | QUALIFIED | #132 28ef0a396766b7970801e3ce411b9f18f35b19fb full 48092648862; staged #136. |
-| P03 | Actual record inspection and hit/miss dispatch, preserves query/source and scratch invariant | P01 | CANDIDATE | #137; current replay failing or pending. |
+| F01 | Exact scheduled geographic functional count and occurrence reduction, with signed ownership and unused variables | — | ADMITTED | GIR.Reduction.scheduledOccurrenceRun_exact and scheduledOccurrenceRun_complete; GIR.Counting.scheduledRun_exact. This row is functional only. full=f039648406850b1e2e4c6a33deeafb416090e445@48123534569 |
+| F02 | Disjoint functional sparsification and exact count composition | F01 | ADMITTED | GIR.Sparsification.scheduledSparseRun_complete; functional result, not a finite machine. full=f039648406850b1e2e4c6a33deeafb416090e445@48123534569 |
+| C01 | Actual contraction stream consumption, signed accumulation, canonical count output, prefix-space bound | F01 | ADMITTED | ScheduledCountOutput.execution; #121 full run 48084008034, merged at a22509d72165f1574d1af584616069a3b4a855ae. Initial stream is preloaded. full=f039648406850b1e2e4c6a33deeafb416090e445@48123534569 |
+| C02 | Actual unused-variable header cancellation and canonical count shift | F01 | ADMITTED | #125, full 48084822580; integrated via #133, full 48090670407. Header and marker inputs are preloaded. full=f039648406850b1e2e4c6a33deeafb416090e445@48123534569 |
+| C03 | One actual preloaded occurrence leaf composes C01 and C02, exact count and measured trace | C01,C02 | QUALIFIED | PreloadedOccurrenceLeaf.execution, #130 full 48090438841; staged #136. full=197653346c92e128530954a82eb8ca87e27e8b84@48090438841 |
+| B01 | Structural geographic construction receipts project to actual batches, with visit bounds | F01 | ADMITTED | PreparedBatchProduction.scheduledBatchReceipts_value and scheduledBatchReceipts_charge; #118 full 48125109045, merged at 42f33a67f82faaab2e669ef26635914a49a54d75. Does not charge complete physical bit operations. full=88ff360270af8eabd1947e420d09dcd514a717de@48125109045 |
+| P01 | Canonical key equality and record framing on actual finite ports | — | ADMITTED | #117 qualified producer primitives; InsertionKeyMachine.compareKey_eval, ProducerFrameMachine.termHeader_eval. full=f039648406850b1e2e4c6a33deeafb416090e445@48123534569 |
+| P02 | Actual signed coefficient product/addition, canonical magnitude and sign, explicit bit cost | — | QUALIFIED | #132 28ef0a396766b7970801e3ce411b9f18f35b19fb full 48092648862; staged #136. full=28ef0a396766b7970801e3ce411b9f18f35b19fb@48092648862 |
+| P03 | Actual record inspection and hit/miss dispatch, preserves query/source and scratch invariant | P01 | CANDIDATE | #137 b9ed2b9356aee7a59ddd15bfcdd3f35573b7de70, focused 48126220688 failed. |
 | P04 | Fixed iterator stops at first matching key and returns exact inspected reversed prefix, matching coefficient and unread suffix | P03 | CANDIDATE | #137 InsertionRecordIterator.command_eval and Visits invariant; still need exact scan-result identification. |
-| P05 | Actual canonical coefficient routing from match/exhausted search | P02,P04 | CANDIDATE | #139; port adapter only, not yet integrated into search. |
-| P06 | Actual replacement payload creation and cancellation/splice on shared ports, including suffix orientation and scratch cleanup | P01,P05 | OPEN | #135 terminal splice focused 48125242021 on dd516836c2c01e0b1f0b87fbd1b0cbea79ed4330. Requires measured transfer/reframing and correct exhausted suffix. |
+| P05 | Actual canonical coefficient routing from match/exhausted search | P02,P04 | CANDIDATE | #139 48b4caec7385a40208d8036e79c10d4b0c218262, focused 48126738574 failed; port adapter only, not yet integrated into search. |
+| P06 | Actual replacement payload creation and cancellation/splice on shared ports, including suffix orientation and scratch cleanup | P01,P05 | OPEN | #135 terminal splice fully qualified 48125242095 on dd516836c2c01e0b1f0b87fbd1b0cbea79ed4330. Requires measured transfer/reframing and correct exhausted suffix. |
 | P07 | One fixed measured insertTerm command on serialized input/output; exact equality to native insertTerm including first-match semantics, zero, duplicate keys and no-match | P04,P05,P06 | BLOCKED | Compose existing commands without a free serializer, semantic branch decision, or hidden reset. |
 | P08 | Measured coordinate-vector addition and coefficient pair product; nested polynomial fold uses P07, with support/mass/width and per-operation bounds | P02,P07 | OPEN | Need actual coordinate record traversal, arithmetic, truncation and nested fold, not scanMul equality alone. |
 | P09 | Measured local factor/cluster polynomial generation and contraction, including actual retrieval checks and sums | B01,P08 | OPEN | Reuse structural receipts; qualify actual finite-machine loops for decoder, factors, assignment visits and cluster products. |
@@ -64,7 +64,7 @@ or number of PRs is not progress toward the final theorem.
 | R01 | Actual raw-input parsing and occurrence-copy preparation, used markers, declared n, and graph data on machine ports | F01 | OPEN | Source reduction functional theorem is not an executable preparation bound. Handle empty clauses and unused variables. |
 | R02 | Actual coupled parameter selection and geographic placement/advice construction on runtime words, with bit costs | R01,B01 | OPEN | Charge parameter setup, placement scans, all allocations, advice setup and encoding; no external parameter or prepared-view oracle. |
 | L01 | One fixed leaf program from raw admitted terminal CNF to exact canonical original count, measured time and all-prefix space | C03,P10,R01,R02 | BLOCKED | Compose actual raw preparation, production, consumption and multiplicity; input cannot include precomputed batches or headers. |
-| U01 | Fixed computable schedule, actual terminal density, uniform batch enumeration exponent | F02 | ADMITTED | UniformTerminalDensity.uniform_terminal_batch_rate; #133 full 48090670407. Conditional on terminal admission, not whole-leaf complexity. |
+| U01 | Fixed computable schedule, actual terminal density, uniform batch enumeration exponent | F02 | ADMITTED | UniformTerminalDensity.uniform_terminal_batch_rate; #133 full 48090670407. Conditional on terminal admission, not whole-leaf complexity. full=f039648406850b1e2e4c6a33deeafb416090e445@48123534569 |
 | U02 | Uniform bound on all actual leaf costs, including preparation, assignment/cluster enumeration, support, bit widths, indexing, emitted stream, memory and multiplicity | L01,U01 | BLOCKED | Use existing UniformGrowth and coupled schedule; charge all exponential factors, constants and polynomial degrees. No per-batch cost left as premise. |
 | D01 | Actual normalized DFS traversal, terminal admission, measured branch selection and visitation count/size with fixed runtime threshold | F02,U01 | OPEN | Reuse vendored DFS and native VisitTransfer/Totality infrastructure; certify exact domain and ports. |
 | D02 | Actual leaf installed into DFS callback, measured global count aggregation, exact output and prefix-space, without unproved LeafContract | L01,D01 | BLOCKED | Refine actual DFS leaf contract using L01; include frame cleanup and all visits, terminal multiplicity and count addition. |
@@ -74,7 +74,7 @@ or number of PRs is not progress toward the final theorem.
 
 ## Next work, ordered by dependency leverage
 
-1. **Qualify and admit existing packets:** #118 (B01), #136 (C03/P02),
+1. **Qualify and admit existing packets:** #118 (B01) is admitted; #136 (C03/P02) full replay was cancelled, retry combined qualification;
    #135 (part of P06). Resolve #137 inspection/dispatch/iterator failures
    before further feature growth, and qualify #139 independently.
 2. **Close P07**, not merely another adapter. One real serialized insertion
@@ -105,3 +105,15 @@ A green CI check on a partial lemma does not mean the theorem is finished.
 If contract review changes the target, record the decision separately
 and update this ledger explicitly; never silently narrow the domain,
 change encodings, relax cost semantics, or omit a required dependency.
+
+## Machine-readable checks
+
+The table above is the only status source. Run:
+
+```sh
+python3 scripts/proof_progress.py
+python3 scripts/proof_progress.py --json
+python3 scripts/proof_progress.py --gate
+```
+
+The default command validates IDs, dependencies, cycles, admitted dependency closure, and structured full-replay receipts, then reports admission-ready and implementation-ready work and all blockers. The separate gate exits nonzero until all rows are admitted. Full evidence receipts have form `full=<40-character commit>@<GitHub run id>`. For an optional live check with authenticated GitHub CLI and complete git history, use `--verify-evidence`: verifies successful kernel runs at their exact commits, and ancestor membership for admitted rows. This verifies receipt identity, not the truth or adequacy of the mathematical statement. Status changes still require review of the stated theorem boundary. The ordinary CI check intentionally does not require the open milestone to be complete.

@@ -1,0 +1,46 @@
+import unittest
+from proof_progress import parse, validate, report
+
+SHA = "a" * 40
+FULL = f"full={SHA}@123"
+
+
+def row(key, deps="—", state="OPEN", evidence="pending"):
+    return f"| {key} | boundary | {deps} | {state} | {evidence} |"
+
+
+class ProgressTests(unittest.TestCase):
+    def check(self, *lines):
+        rows = parse("\n".join(lines))
+        return report(rows, validate(rows))
+
+    def test_ready_and_blocked(self):
+        r = self.check(row("F01", state="ADMITTED", evidence=FULL),
+                       row("P01", "F01", "QUALIFIED", FULL),
+                       row("P02", "P01", "BLOCKED"),
+                       row("R01", "F01"))
+        self.assertEqual(r["total"], 4)
+        self.assertEqual([i["id"] for i in r["admission_ready"]], ["P01"])
+        self.assertEqual([i["id"] for i in r["implementation_ready"]], ["R01"])
+        self.assertEqual(r["blocked"][0]["blockers"], ["P01"])
+        self.assertFalse(r["done"])
+
+    def test_all_admitted(self):
+        self.assertTrue(self.check(row("F01", state="ADMITTED", evidence=FULL))["done"])
+
+    def test_invalid_graphs(self):
+        for lines in [
+            [row("F01"), row("F01")],
+            [row("F01", "F02")],
+            [row("F01", "F02"), row("F02", "F01")],
+            [row("F01", state="ADMITTED")],
+            [row("F01", state="QUALIFIED")],
+            [row("F01"), row("F02", "F01", "ADMITTED", FULL)],
+            [row("F01", state="BLOCKED")],
+        ]:
+            with self.subTest(lines=lines), self.assertRaises(ValueError):
+                self.check(*lines)
+
+
+if __name__ == "__main__":
+    unittest.main()

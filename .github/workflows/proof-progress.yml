@@ -1,0 +1,20 @@
+name: Proof completion ledger
+on:
+  pull_request:
+    paths:
+      - 'docs/milestones/complexity-completion.md'
+      - 'scripts/proof_progress.py'
+      - 'scripts/test_proof_progress.py'
+      - '.github/workflows/proof-progress.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ledger:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test ledger checks
+        run: python3 -m unittest discover -s scripts -p test_proof_progress.py
+      - name: Validate and summarize
+        run: python3 scripts/proof_progress.py | tee -a "$GITHUB_STEP_SUMMARY"
