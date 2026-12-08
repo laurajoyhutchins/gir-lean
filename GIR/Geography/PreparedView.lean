@@ -1,5 +1,7 @@
 import GIR.Geography.MarkedRetrieval
 
+open GIR.Scheme
+
 /-! Concrete adapter, independent of the counting algorithm. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval GIR.Embedding

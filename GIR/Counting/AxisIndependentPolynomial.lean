@@ -2,6 +2,8 @@ import GIR.Counting.CoefficientSum
 import GIR.Algebra.OwnershipPartition
 import GIR.Counting.DegreeAccounting
 
+open GIR.Scheme
+
 open GIR.Algebra
 
 /-! All coordinate splits are representations of a single signed marked

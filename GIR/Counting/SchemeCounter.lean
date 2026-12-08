@@ -1,5 +1,7 @@
 import GIR.Scheme.Definition
 
+open GIR.Scheme
+
 open GIR.Algebra
 
 /-! Counting engine on the abstract executable two-local scheme. This module

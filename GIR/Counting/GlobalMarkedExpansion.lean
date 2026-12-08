@@ -1,5 +1,7 @@
 import GIR.Counting.WholeInputExpansion
 
+open GIR.Scheme
+
 open GIR.Algebra
 
 /-! Final coefficientwise connection of the reference to the actual

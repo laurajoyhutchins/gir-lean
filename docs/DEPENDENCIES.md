@@ -4,7 +4,7 @@ The proof separates existence of a geographic retrieval scheme from the counting
 
 - Foundations, Algebra and CNF: independent finite objects and algebraic laws. Sparse polynomial definitions, coefficient equivalence, evaluation and ownership/degree lemmas live in `GIR.Algebra`; scheme-dependent degree propagation remains in `GIR.Counting`.
 - RobustRetrieval: constant-weight addresses, signed inclusion-exclusion, recovery and advice bounds.
-- Scheme: executable interface and proposed mathematical contract.
+- Scheme: executable retrieval interface and mathematical contract, with declarations in `GIR.Scheme`. The counting algorithm consumes this interface without depending on the geographic construction.
 - Geography: construction and certification of the concrete scheme.
 - Counting: generic marked decoder, cluster factors, Cartesian expansion, locality and coefficient ownership.
 - SAT: independent occurrence-copy reduction and counting-preserving sparsification.

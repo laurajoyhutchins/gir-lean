@@ -1,5 +1,7 @@
 import GIR.Counting.SelectionTruncation
 
+open GIR.Scheme
+
 open GIR.Algebra
 
 namespace GIRTests

@@ -1,6 +1,8 @@
 import GIR.Geography.PreparedView
 import GIR.Scheme.AdviceDomain
 
+open GIR.Scheme
+
 /-! The fixed-width advice decoder cannot alias two enumerated vectors.
 This is a necessary component of the concrete advice-fibre proof. -/
 namespace GIR.Counting

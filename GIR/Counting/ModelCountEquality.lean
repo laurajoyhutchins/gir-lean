@@ -1,6 +1,8 @@
 import GIR.Counting.AxisIndependentPolynomial
 import GIR.CNF.Semantics
 
+open GIR.Scheme
+
 open GIR.Algebra
 
 /-! Boolean semantics of the common marked reference. The count

@@ -2,6 +2,8 @@ import GIR.Geography.AdviceEnumeration
 import GIR.Geography.PreparedRetrieval
 import GIR.Foundations.IndexedBlocks
 
+open GIR.Scheme
+
 /-! Concrete advice witnesses and completeness of the actual local checks.
 These laws concern the executable hintVector, hintDomains, unpack and
 localChecks, including zero-width advice. -/

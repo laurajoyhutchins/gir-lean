@@ -1,5 +1,7 @@
 import GIR.Geography.SmallInstance
 
+open GIR.Scheme
+
 open GIR.Algebra
 
 /-! Integer-linear advice and exact recovery on the actual prepared scheme. -/

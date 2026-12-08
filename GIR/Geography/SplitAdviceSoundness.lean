@@ -1,6 +1,8 @@
 import GIR.Geography.SplitAdvice
 import GIR.Geography.AdviceLocality
 
+open GIR.Scheme
+
 /-! Accepted split advice is necessarily canonical. The converse uses
 both actual label coordinates, even if both are the same color. -/
 namespace GIR.Counting

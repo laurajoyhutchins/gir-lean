@@ -7,7 +7,7 @@ open GIR.Algebra
 /-! Candidate functional correctness contract for the generic engine.
 These are explicit obligations, not axioms or a claim that the concrete
 construction has discharged them. Cost bounds belong to a separate layer. -/
-namespace GIR.Counting
+namespace GIR.Scheme
 open GIR.RobustRetrieval
 
 /-- Specification of the Cartesian advice domain. The engine streams it. -/
@@ -66,4 +66,4 @@ structure SchemeValid (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula) : Pro
       checksAll s (s.unpack eta) (s.unpack gamma) axis x = true →
         s.unpack eta = s.advice x
 
-end GIR.Counting
+end GIR.Scheme

@@ -3,6 +3,8 @@ import GIR.Geography.SplitAdviceSoundness
 import GIR.Geography.AdviceMultiplicity
 import GIR.Geography.SignedIncidence
 
+open GIR.Scheme
+
 /-! Certification of the actual scheduled prepared view against the
 complete abstract functional contract. -/
 namespace GIR.Counting

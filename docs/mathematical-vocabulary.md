@@ -8,8 +8,8 @@ Use one name for each mathematical object and distinguish the specification, exe
 | Assignment | `assignment` (local `x`) | \\(x\\) |
 | Formula satisfaction | `GIR.CNF.satisfiesCNF` | \\(\\varphi(x)\\) |
 | Reference model count | `GIR.CNF.modelCount` | \\(\\#\\mathrm{SAT}(\\varphi)\\) |
-| Abstract executable retrieval scheme | `Scheme` | \\(S\\) |
-| Functional scheme contract | `SchemeValid` | validity of \\(S\\) |
+| Abstract executable retrieval scheme | `GIR.Scheme.Scheme` | \\(S\\) |
+| Functional scheme contract | `GIR.Scheme.SchemeValid` | validity of \\(S\\) |
 | Generic signed executable count | `countWithScheme` | scheme count |
 | Primary / secondary advice | `eta` / `gamma` | \\(\\eta,\\gamma\\) |
 | Coordinate | `axis` | \\(i\\) |
@@ -31,8 +31,9 @@ single computation to which both exactness and operational complexity are attach
 - `Algebra.CoefficientAlgebra`, `Algebra.Evaluation`, `Algebra.CoefficientOwner`, `Algebra.DegreeBounds`, `Algebra.OwnershipPartition`: coefficient equivalence, evaluation and generic ownership/degree laws.
 - `CNF.Syntax`: finite formula and literal types.
 - `CNF.Semantics`: satisfaction and exhaustive reference model count.
-- `Scheme.Definition`: executable interface and its operations.
-- `Scheme.Validity`: mathematical contract.
+- `Scheme.Definition`: executable retrieval interface and marked decoder in `GIR.Scheme`.
+- `Scheme.Validity`: mathematical contract in `GIR.Scheme`.
+- `Scheme.AdviceDomain`: Cartesian advice enumeration facts.
 - `Counting.SchemeCounter`: generic executable.
 - `Counting.AxisIndependentPolynomial`: common marked polynomial and recovery.
 - `Counting.CoefficientSum`: finite owned-coefficient observation.

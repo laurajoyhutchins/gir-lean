@@ -1,5 +1,7 @@
 import GIR.Counting.GenericExpansion
 
+open GIR.Scheme
+
 open GIR.Algebra
 
 /-! Coefficientwise marked-clause expansion. All mask lists in this file

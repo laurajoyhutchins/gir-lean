@@ -1,6 +1,8 @@
 import GIR.Geography.PlacementAdmission
 import GIR.Geography.Prepared
 
+open GIR.Scheme
+
 /-! Occupied-copy locality and marker support of the actual prepared terms. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval GIR.Embedding

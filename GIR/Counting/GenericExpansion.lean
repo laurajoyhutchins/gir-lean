@@ -1,6 +1,8 @@
 import GIR.Algebra.CoefficientAlgebra
 import GIR.Counting.SchemeCounter
 
+open GIR.Scheme
+
 open GIR.Algebra
 
 /-! Exact coefficient-level expansion of the actual independent cluster sums.

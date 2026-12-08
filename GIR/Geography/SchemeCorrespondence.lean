@@ -1,5 +1,7 @@
 import GIR.Geography.UnifiedScheme
 
+open GIR.Scheme
+
 /-! Input correspondence and run selection for the verified functional scheme. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval GIR.Embedding

@@ -1,5 +1,7 @@
 import GIR.Counting.GlobalContraction
 
+open GIR.Scheme
+
 open GIR.Algebra
 
 /-! Eliminate the two advice enumerations over flat vectors.

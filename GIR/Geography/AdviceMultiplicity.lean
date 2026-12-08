@@ -1,5 +1,7 @@
 import GIR.Geography.AdviceEnumeration
 
+open GIR.Scheme
+
 /-! Multiplicity of the actual Cartesian advice domain. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval GIR.Embedding

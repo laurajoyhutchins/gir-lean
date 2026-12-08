@@ -1,6 +1,8 @@
 import GIR.Counting.SchemeCounter
 import GIR.CNF.Syntax
 
+open GIR.Scheme
+
 /-! Independent no-RIR specialization of the abstract engine. This direct
 scheme is a tiny correctness fixture, not a subexponential construction. -/
 namespace GIRTests

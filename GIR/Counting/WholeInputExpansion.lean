@@ -1,5 +1,7 @@
 import GIR.Counting.ClusterFactorOrder
 
+open GIR.Scheme
+
 open GIR.Algebra
 
 /-! Exact whole-input expansion over the actual incidence mask domain.

@@ -1,6 +1,8 @@
 import GIR.Geography.FiniteLocality
 import GIR.Geography.PreparedSupport
 
+open GIR.Scheme
+
 /-! The actual side-specific consistency checks depend only on variables
 in the cluster performing the check. -/
 namespace GIR.Counting

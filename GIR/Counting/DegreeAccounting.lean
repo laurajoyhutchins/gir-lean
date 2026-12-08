@@ -4,6 +4,8 @@ import GIR.Counting.SchemeCounter
 import GIR.Scheme.Validity
 import GIR.Foundations.FiniteSums
 
+open GIR.Scheme
+
 open GIR.Algebra
 
 /-! Total-degree upper bounds and selected-axis lower bounds through the actual

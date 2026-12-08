@@ -1,5 +1,7 @@
 import GIR.Counting.ModelCountEquality
 
+open GIR.Scheme
+
 open GIR.Algebra
 
 /-! A deliberately non-first-owner end-to-end fixture, independent of

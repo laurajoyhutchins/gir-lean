@@ -6,7 +6,7 @@ open GIR.Algebra
 /-! Executable data and operators required by geographic counting.
 I is an incidence representation and H a decoded advice representation.
 The counting engine neither inspects nor constructs either representation. -/
-namespace GIR.Counting
+namespace GIR.Scheme
 open GIR.RobustRetrieval
 
 structure LinearTerm where
@@ -41,4 +41,4 @@ def schemeLinearPart (s : Scheme I H) (eta : H) (axis : Nat) (remote : Bool)
     if (t.degree[axis]! != 0) == remote && x t.varId then
       insertTerm t.degree t.coefficient acc else acc) (scalar u c)
 
-end GIR.Counting
+end GIR.Scheme

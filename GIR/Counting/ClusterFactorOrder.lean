@@ -1,6 +1,8 @@
 import GIR.Counting.FactorOrder
 import GIR.Counting.GlobalContraction
 
+open GIR.Scheme
+
 open GIR.Algebra
 
 /-! Relate the actual cluster order to a single occurrence-preserving

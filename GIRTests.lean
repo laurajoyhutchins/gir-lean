@@ -4,3 +4,5 @@ import GIRTests.GenericCorrectness
 import GIRTests.Sparsification
 import GIRTests.CNF
 import GIRTests.Algebra
+
+import GIRTests.Scheme

@@ -1,6 +1,8 @@
 import GIR.Counting.MarkedExpansion
 import GIR.Scheme.Validity
 
+open GIR.Scheme
+
 open GIR.Algebra
 
 /-! Width-safe identities and exact regrouping of selected remote factors.

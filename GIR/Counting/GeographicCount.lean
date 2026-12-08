@@ -1,6 +1,8 @@
 import GIR.Geography.PreparedView
 import GIR.Counting.SchemeCounter
 
+open GIR.Scheme
+
 open GIR.Algebra
 
 /-! Section 4 geographic counting on the prepared representation. All arithmetic is exact. -/
