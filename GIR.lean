@@ -109,6 +109,15 @@ import GIR.Complexity.InsertionKeyMachine
 
 import GIR.Complexity.ScheduledCountOutput
 
+import GIR.Complexity.UniformBatchRate
+import GIR.Complexity.UniformTerminalDensity
+import GIR.Complexity.MultiplicityWord
+import GIR.Complexity.MultiplicityMachine
+import GIR.Complexity.MultiplicityCompiled
+import GIR.Complexity.UnusedHeaderMachine
+import GIR.Complexity.UnusedHeaderBoundary
+import GIR.Complexity.MultiplicityBoundary
+
 import GIR.Complexity.InsertionRecordSplice
 
 /-! Public import root. No final ETH theorem is asserted. -/
