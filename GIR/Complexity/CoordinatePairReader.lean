@@ -191,8 +191,22 @@ theorem readAndAdd_eval (d : Data) (x y : Nat)
       (hwork 0) (hwork 1) h10 h11
   have hready : ∀ i : Fin 8, 2 ≤ i.val → a.stacks (arithmeticStacks i) = [] := by
     intro i hi
-    fin_cases i <;> first | omega | exact
-      (haf _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans (hwork _)
+    have h0 : arithmeticStacks i ≠ 0 := by
+      intro h
+      have hv := congrArg Fin.val h
+      change i.val = 0 at hv
+      omega
+    have h1 : arithmeticStacks i ≠ 1 := by
+      intro h
+      have hv := congrArg Fin.val h
+      change i.val = 1 at hv
+      omega
+    have hb : (arithmeticStacks i).val < 8 := i.isLt
+    have h8 : arithmeticStacks i ≠ 8 := by intro h; rw [h] at hb; omega
+    have h9 : arithmeticStacks i ≠ 9 := by intro h; rw [h] at hb; omega
+    have h10' : arithmeticStacks i ≠ 10 := by intro h; rw [h] at hb; omega
+    have h11' : arithmeticStacks i ≠ 11 := by intro h; rw [h] at hb; omega
+    exact (haf _ h0 h1 h8 h9 h10' h11').trans (hwork i)
   obtain ⟨t,e,he,ht,hs⟩ := addPair_eval a hready
   refine ⟨_,e,ha.seq he,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩
   · rw [ha0,ha1] at ht
