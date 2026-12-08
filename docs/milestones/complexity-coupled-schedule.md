@@ -44,3 +44,5 @@ Source files: GIR/Counting/Algorithm.lean, GIR/SAT/Reduction.lean, GIR/Results/B
 ## Candidate integer batch rate
 
 UniformBatchRate derives an integer-rounded bound from the existing mask estimate, including zero incidence width and the direct cap-zero branch, and uses actual scheduled advice cardinality and axis width. The same ambient n selects r=s^5 for every terminal N, under N<=C*s^4*n with a fixed density constant C. The batch exponent is dominated by floor(n*23*C*s^4*(1+log2 s)/s^5)+1, whose sublinearity is already qualified in UniformGrowth. The candidate proof requires CI. It does not establish the density envelope itself, the polynomial prefactors, support and coefficient envelopes, or the cost of generating any batch. No raw-input complexity claim.
+
+Synchronized with #117 at 2f278cb534771971a022c851b589b6439aadfe6f; exact proof blob unchanged, replay required.
