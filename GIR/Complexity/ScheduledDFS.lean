@@ -289,6 +289,119 @@ theorem prepared_execution {n : Nat} (F : RawCNF n)
   refine ⟨visits, _, e, ?_, hwhole, hout, htrace, hsharp⟩
   omega
 
+
+/-- A common polynomial input volume at the prepared DFS boundary.
+The threshold length is deliberately charged as a physical word length. -/
+def outerVolume (n clauses thresholdLength : Nat) : Nat :=
+  SparseCountProgram.formulaBound n 3 + n + 3 * clauses + thresholdLength + 3
+
+/-- Fixed degree four in outerVolume (itself a fixed polynomial in
+ambient size, input clause count and threshold word length). -/
+theorem outerSpace_polynomial (n clauses thresholdLength : Nat) :
+    outerSpace n clauses thresholdLength ≤
+      (100000000 + SparsePriorityProgram.Selector.selectorCoefficient 3) *
+        outerVolume n clauses thresholdLength ^ 4 := by
+  let B := SparseCountProgram.formulaBound n 3
+  let X := outerVolume n clauses thresholdLength
+  have hx : 0 < X := by dsimp [X, outerVolume]; omega
+  have hb : B ≤ X := by dsimp [B, X, outerVolume]; omega
+  have hn : n + 1 ≤ X := by dsimp [X, outerVolume]; omega
+  have hc : clauses * 3 + 2 ≤ X := by dsimp [X, outerVolume]; omega
+  have ht : B + thresholdLength + 1 ≤ X := by dsimp [B, X, outerVolume]; omega
+  have hlin : 2 * B + 2 ≤ 2 * X := by dsimp [B, X, outerVolume]; omega
+  have hfront : SparseDFSBoundarySpace.frontierBound B (clauses * 3) ≤ 1 + 2 * X^2 := by
+    unfold SparseDFSBoundarySpace.frontierBound
+    calc
+      _ ≤ 1 + (2 * X) * X := Nat.add_le_add_left (Nat.mul_le_mul hlin hc) 1
+      _ = _ := by ring
+  have hsquare : (4 * B + 3)^2 ≤ 49 * X^2 := by
+    calc
+      _ ≤ (7 * X)^2 := Nat.pow_le_pow_left (by omega) _
+      _ = _ := by ring
+  have hsel := Nat.mul_le_mul_left
+    (SparsePriorityProgram.Selector.selectorCoefficient 3 + 24)
+    (Nat.pow_le_pow_left ht 4)
+  have h1 : X ≤ X^4 := by
+    simpa using Nat.pow_le_pow_right hx (by decide : 1 ≤ 4)
+  have h2 : X^2 ≤ X^4 := Nat.pow_le_pow_right hx (by decide)
+  have h4 : 1 ≤ X^4 := Nat.one_le_pow _ _ hx
+  have hbranch := Nat.mul_le_mul_left 620001 hsquare
+  change (n + 1 + SparseDFSBoundarySpace.frontierBound B (clauses * 3) + 11 * B + 13) +
+    ((SparsePriorityProgram.Selector.selectorCoefficient 3 + 24) * (B + thresholdLength + 1)^4) +
+    (SparseDFSBoundarySpace.frontierBound B (clauses * 3) + (n + 1) +
+      620001 * (4 * B + 3)^2) + 100 * (n + 1) ≤
+    (100000000 + SparsePriorityProgram.Selector.selectorCoefficient 3) * X^4
+  simp only [Nat.add_mul] at hsel ⊢
+  omega
+
+/-- Per-visit controller work is polynomial plus the actual leaf time
+and the explicit linear cleanup cost in the common space allowance.
+Do not silently treat cleanup as independent of the leaf workspace. -/
+theorem visitTime_polynomial (n clauses thresholdLength leafTime bound : Nat) :
+    visitTime 3 n (SparseCountProgram.formulaBound n 3) thresholdLength leafTime bound + 1 ≤
+      (100000000 + SparsePriorityProgram.Selector.selectorCoefficient 3) *
+        outerVolume n clauses thresholdLength ^ 4 + leafTime + 514 * bound := by
+  let B := SparseCountProgram.formulaBound n 3
+  let X := outerVolume n clauses thresholdLength
+  have hx : 0 < X := by dsimp [X, outerVolume]; omega
+  have hb : B ≤ X := by dsimp [B, X, outerVolume]; omega
+  have hn : n + 1 ≤ X := by dsimp [X, outerVolume]; omega
+  have ht : B + thresholdLength + 1 ≤ X := by dsimp [B, X, outerVolume]; omega
+  have hsquare : (4 * B + 3)^2 ≤ 49 * X^2 := by
+    calc
+      _ ≤ (7 * X)^2 := Nat.pow_le_pow_left (by omega) _
+      _ = _ := by ring
+  have hsel := Nat.mul_le_mul_left (SparsePriorityProgram.Selector.selectorCoefficient 3)
+    (Nat.pow_le_pow_left ht 4)
+  have hbranch := Nat.mul_le_mul_left 621000 hsquare
+  have hmax : max (621000 * (4 * B + 3)^2) (leafTime + 100 * (n + 1)) ≤
+      621000 * (4 * B + 3)^2 + (leafTime + 100 * (n + 1)) := by
+    exact max_le (by omega) (by omega)
+  have h1 : X ≤ X^4 := by
+    simpa using Nat.pow_le_pow_right hx (by decide : 1 ≤ 4)
+  have h2 : X^2 ≤ X^4 := Nat.pow_le_pow_right hx (by decide)
+  have h4 : 1 ≤ X^4 := Nat.one_le_pow _ _ hx
+  change visitTime 3 n B thresholdLength leafTime bound + 1 ≤
+    (100000000 + SparsePriorityProgram.Selector.selectorCoefficient 3) * X^4 +
+      leafTime + 514 * bound
+  unfold visitTime
+  simp only [Nat.add_mul, Nat.mul_add] at hbranch ⊢
+  omega
+
+/-- The sharp visit exponent rounded upward once is sublinear in the
+original declared dimension, not the size of a reduced terminal. -/
+theorem visitExponent_sublinear :
+    SublinearExponent (fun n => n / scheduleScale n + 1) :=
+  scheduled_sparse_rate_sublinear
+
+/-- Integer upper bound for the actual reciprocal visit exponent. -/
+theorem rounded_visit_bound (n visits : Nat)
+    (h : (visits : ℝ) ≤
+      ((SparseCharging.depthConstant 3 (scheduleThreshold n) * n + 1 : Nat) : ℝ)^2 *
+      (2 : ℝ)^((n : ℝ) / scheduleScale n)) :
+    visits ≤ (SparseCharging.depthConstant 3 (scheduleThreshold n) * n + 1)^2 *
+      2^(n / scheduleScale n + 1) := by
+  let s := scheduleScale n
+  have hs : 0 < s := by have := scheduleScale_ge n; omega
+  have hr : n ≤ (n / s + 1) * s := by
+    have hm := Nat.mod_lt n hs
+    have he := Nat.mod_add_div n s
+    rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm (n / s) s]
+    omega
+  have hsr : 0 < (s : ℝ) := by exact_mod_cast hs
+  have hcast : (n : ℝ) ≤ ((n / s + 1 : Nat) : ℝ) * (s : ℝ) := by
+    exact_mod_cast hr
+  have hdiv := (div_le_iff₀ hsr).2 hcast
+  have hp := Real.rpow_le_rpow_of_exponent_le (by norm_num : (1 : ℝ) ≤ 2) hdiv
+  rw [Real.rpow_natCast] at hp
+  have hh := h.trans (mul_le_mul_of_nonneg_left hp (by positivity))
+  exact_mod_cast hh
+
+#print axioms outerSpace_polynomial
+#print axioms visitTime_polynomial
+#print axioms visitExponent_sublinear
+#print axioms rounded_visit_bound
+
 #print axioms export_execution
 #print axioms prepared_execution
 
