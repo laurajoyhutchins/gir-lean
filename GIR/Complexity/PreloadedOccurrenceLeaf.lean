@@ -38,8 +38,21 @@ def frame (n : Nat) (f : Formula) : Data :=
 
 def initial (a b g n : Nat) (f : Formula) : Data :=
   let r := reduce n f
-  embedState countRegs countStacks (frame n f)
-    (ScheduledStreamInput.initial a b g r.n r.formula)
+  let d := ScheduledStreamInput.initial a b g r.n r.formula
+  ⟨fun i => if h : i.val < 19 then d.regs ⟨i.val,h⟩ else (frame n f).regs i,
+    fun i => if h : i.val < 14 then d.stacks ⟨i.val,h⟩ else (frame n f).stacks i⟩
+
+theorem initial_eq (a b g n : Nat) (f : Formula) :
+    initial a b g n f = embedState countRegs countStacks (frame n f)
+      (ScheduledStreamInput.initial a b g (reduce n f).n (reduce n f).formula) := by
+  symm
+  apply embedState_eq_of_ports countRegs countStacks (frame n f) _ _ countRegs_inj countStacks_inj
+  · intro i; fin_cases i <;> rfl
+  · intro i hi
+    fin_cases i <;> first | rfl | exact (hi ⟨_,rfl⟩).elim
+  · intro i; fin_cases i <;> rfl
+  · intro i hi
+    fin_cases i <;> first | rfl | exact (hi ⟨_,rfl⟩).elim
 
 def consume : Code := .call
   (ProgramLinking.liftProgram ScheduledCountOutput.program countRegs countStacks)
@@ -68,7 +81,7 @@ theorem consume_eval (a b g n : Nat) (f : Formula)
     ha hab hg (reduce_validGraph n f hv)
   let d := embedState countRegs countStacks (frame n f) e
   have hd : Eval consume t (initial a b g n f) d :=
-    eval_call_lifted ScheduledCountOutput.program countRegs countStacks (frame n f)
+    by rw [initial_eq]; exact eval_call_lifted ScheduledCountOutput.program countRegs countStacks (frame n f)
       countRegs_inj countStacks_inj he
   refine ⟨t,d,hd,ht,?_,?_,?_⟩
   · exact (embedState_stack countRegs countStacks (frame n f) e countStacks_inj 4).trans hout
@@ -142,6 +155,7 @@ theorem command_eval (a b g n : Nat) (f : Formula)
   obtain ⟨v,x,hx,hv',hx14,hx4⟩ := cancel_eval n f hv d h14 h15
   obtain ⟨u,e,he,hu,hout,_⟩ := shift_eval r.unused (cnfCount r.n r.formula) x hx14 (hx4.trans h4)
   have hbudget := UnusedHeaderBoundary.two_stage_budget n f hv
+  change u ≤ 6*(reduce n f).unused+8 at hu
   have hcount : cnfCount n f = 2^r.unused*cnfCount r.n r.formula := by
     simpa only [cnfCount_eq_oracle] using occurrence_oracle_count_preserving n f hv
   refine ⟨t+(v+u),e,hd.seq (hx.seq he),?_,?_⟩
