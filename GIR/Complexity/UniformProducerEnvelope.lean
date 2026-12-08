@@ -124,7 +124,7 @@ theorem uniform_receipts_given_factor (C : Nat) (G : Nat → Nat)
     (Nat.pow_le_pow_right (by decide : 0 < 2) (hb n N hN))
   refine ht.trans (h.trans ?_)
   rw [Nat.pow_add, Nat.pow_add]
-  ac_rfl
+  simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
 
 /-- Primitive sizes actually appearing in the non-assignment budget.
 The support bases include intermediate products, not only final support. -/
@@ -299,6 +299,110 @@ theorem prepared_dimensions_le (a b g N : Nat) (f : Formula)
       ((copies p).map List.length).sum ≤ 3*N ∧ (copies p).length ≤ 3*N+1
     exact ⟨hkeys,hsum,by omega⟩
 
+/-- All non-assignment dimensions are dominated by one deliberately
+oversized support universe. The cluster-size slack is kept separate. -/
+set_option maxHeartbeats 1000000 in
+theorem factorDimensions_le (N r : Nat) (f : Formula)
+    (hr : 3 ≤ r)
+    (hv : validGraph N (f.map (List.map Prod.fst)) = true) :
+    let k := universalK (4*r)
+    let X := N+f.length+k+r+1
+    factorDimensions 1 r r N f ≤
+      clusterBound 1 r r N + 12*(32*(X+1)^4)^(2*k+1) := by
+  dsimp only
+  let k := universalK (4*r)
+  let X := N+f.length+k+r+1
+  let D := 32*(X+1)^4
+  let U := D^(2*k+1)
+  let p := scheduledPrepared 1 r r N f
+  let s := preparedView p
+  let cap := scheduledCap 1 r r N
+  let F := s.predicates.length+s.incidences.length
+  let E := (p.incidences.zip (fullEnvelopeMask p)).length
+  have hsch := scheduled_scheme 1 r r N f (by decide) (by omega) (by omega) hv
+  have hvalid := scheduled_scheme_valid 1 r r N f (by decide) (by omega) (by omega) hv
+  have hprep := prepared_dimensions_le 1 r r N f hv
+  change p.keys.length ≤ 2^(2*k) ∧ (p.blocks.map List.length).sum ≤ 3*N ∧
+    p.blocks.length ≤ 3*N+1 at hprep
+  have hk : p.placement.k = k := hsch.dimensions.2
+  have hw : s.width = 2*k := by change 2*p.placement.k = _; rw [hk]
+  have hg : s.colors = r := hsch.dimensions.1
+  have hp : s.predicates.length = f.length := hvalid.dimensions.2
+  have hpred : p.placement.predicates.length = f.length := hp
+  have hi : s.incidences.length ≤ 3*N := scheduled_incidenceCount_le 1 r r N f hv
+  have hi' : p.incidences.length ≤ 3*N := hi
+  have he : E ≤ 3*N := by
+    change (p.incidences.zip (fullEnvelopeMask p)).length ≤ _
+    simpa [fullEnvelopeMask,List.length_zip] using hi'
+  have hcap : cap ≤ 3*N := by
+    unfold cap scheduledCap
+    split
+    · omega
+    · simpa only [Nat.mul_one] using Nat.div_le_self (3*N) r
+  have hNX : N ≤ X := by dsimp [X]; omega
+  have hPX : f.length ≤ X := by dsimp [X]; omega
+  have hKX : k ≤ X := by dsimp [X]; omega
+  have hRX : r ≤ X := by dsimp [X]; omega
+  have hF : F ≤ 4*X := by unfold F; omega
+  have hW : s.width ≤ 2*X := by omega
+  have hG : s.colors ≤ X := by omega
+  have hC : cap ≤ 3*X := by omega
+  have hbase : 24*X^4+1 ≤ D := by
+    have h : D = (24*X^4+1)+(8*X^4+128*X^3+192*X^2+128*X+31) := by
+      unfold D
+      ring
+    omega
+  have hsmall : 4*X+1 ≤ D := by
+    have h : D = (4*X+1)+(32*X^4+128*X^3+192*X^2+124*X+31) := by
+      unfold D
+      ring
+    omega
+  have htwo : 2 ≤ D := by
+    have h : 1 ≤ (X+1)^4 := Nat.pow_pos (by omega)
+    unfold D
+    omega
+  have hDU : D ≤ U := by
+    change D ≤ D^(2*k+1)
+    calc
+      D = D^1 := by simp
+      _ ≤ _ := Nat.pow_le_pow_right (by omega) (by omega)
+  have hQ : 2^(2*k) ≤ U := by
+    calc
+      _ ≤ D^(2*k) := Nat.pow_le_pow_left htwo _
+      _ ≤ _ := Nat.pow_le_pow_right (by omega) (by omega)
+  have houter : s.colors*(F*(s.width*cap))+1 ≤ D := by
+    calc
+      _ ≤ X*((4*X)*((2*X)*(3*X)))+1 := by gcongr
+      _ = 24*X^4+1 := by ring
+      _ ≤ _ := hbase
+  have hgpos : 1 ≤ s.colors := hvalid.colors_pos
+  have hinner : F*(s.width*cap)+1 ≤ D := by
+    have h := Nat.mul_le_mul_right (F*(s.width*cap)) hgpos
+    simp only [Nat.one_mul] at h
+    exact (Nat.add_le_add_right h 1).trans houter
+  have hK : (F*(s.width*cap)+1)^s.width ≤ U := by
+    rw [hw]
+    exact (Nat.pow_le_pow_left hinner _).trans
+      (Nat.pow_le_pow_right (by omega) (by omega))
+  have hO : outerSupport s cap ≤ U := by
+    change (s.colors*(F*(s.width*cap))+1)^s.width ≤ U
+    rw [hw]
+    exact (Nat.pow_le_pow_left houter _).trans
+      (Nat.pow_le_pow_right (by omega) (by omega))
+  have hEU : (E+1)^(2*p.placement.k) ≤ U := by
+    rw [hk]
+    exact (Nat.pow_le_pow_left (show E+1 ≤ D by omega) _).trans
+      (Nat.pow_le_pow_right (by omega) (by omega))
+  have hT : databaseSizeRun k ≤ U := (statsRun_bounds (2*k) k).1.trans hQ
+  have hkeys := hprep.1.trans hQ
+  have hR : 2^(2*p.placement.k) ≤ U := by rw [hk]; exact hQ
+  change clusterBound 1 r r N+s.colors+F+(F*(s.width*cap)+1)^s.width+
+    outerSupport s cap+p.keys.length+(p.blocks.map List.length).sum+p.blocks.length+
+    p.placement.predicates.length+E+2^(2*k)+2^(2*p.placement.k)+
+    (E+1)^(2*p.placement.k)+databaseSizeRun k ≤ clusterBound 1 r r N+12*U
+  omega
+
+#print axioms factorDimensions_le
 #print axioms prepared_dimensions_le
 #print axioms normalized_rows_le
 #print axioms reduced_terminal_rows_le
