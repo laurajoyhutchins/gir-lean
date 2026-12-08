@@ -155,7 +155,7 @@ theorem uniform_support_rate (C : Nat) :
   have hCB : cap ≤ 3*(C*B^5) :=
     hcap.trans (Nat.mul_le_mul_left _ hNB)
   have hBpos : 1 ≤ B^20 := by
-    have h : 0 < B^20 := Nat.pow_pos (Nat.two_pow_pos _) _
+    have h : 0 < B^20 := Nat.pow_pos (Nat.two_pow_pos _)
     omega
   have hprod : W*cap+1 ≤ (30720*C+1)*B^20 := by
     calc
@@ -169,7 +169,9 @@ theorem uniform_support_rate (C : Nat) :
     calc
       _ ≤ (30720*C+1)*B^20 := hprod
       _ ≤ 2^U*B^20 := Nat.mul_le_mul_right _ (le_two_pow_upperExponent _)
-      _ = 2^(U+(P+1)*20) := by dsimp [B]; rw [Nat.pow_add, Nat.pow_mul]
+      _ = 2^(U+(P+1)*20) := by
+         change 2^U*(2^(P+1))^20 = _
+         rw [show (2 : Nat)^(U+(P+1)*20) = 2^U*(2^(P+1))^20 by rw [Nat.pow_add, Nat.pow_mul]]
       _ = _ := by rw [Nat.mul_comm (P+1) 20]
   have hExp : W*(U+20*(P+1)) ≤ D*s^15*P := by
     calc
@@ -334,6 +336,7 @@ The polynomial prefactor retains reduced size and clause count. It is
 polynomial in ambient size and source length on the actual terminal density
 envelope, since scheduleWidth and scheduleRate are polynomially bounded.
 This does not establish the cost of producing the preloaded configuration. -/
+set_option maxHeartbeats 1000000 in
 theorem uniform_preloaded_rate (C : Nat) :
     ∃ E : Nat → Nat, SublinearExponent E ∧
       ∀ n N, N ≤ C*(scheduleScale n)^4*n →
@@ -356,9 +359,14 @@ theorem uniform_preloaded_rate (C : Nat) :
   let e := S n+J n
   let A := 2000*(X+1)^5
   have hnum := numeric_dimensions_le N r f (scheduleRate_ge n) hv
-  dsimp only at hnum
+  change (upperExponent (scheduledCap 1 r r N)+1) +
+    (preparedView (scheduledPrepared 1 r r N f)).width +
+    coordinateWidth 1 r r N f+(scheduledBucketExponent 1 r r N f+1) ≤
+      1000*(X+1)^5 at hnum
   have hsup := hs n N hN f hv
   have hbatch := hj n N hN f hv
+  change supportBound 1 r r N f ≤ 2^(S n) at hsup
+  change batchCount 1 r r N f ≤ P*2^(J n) at hbatch
   have hN' : N ≤ X := by dsimp [X]; omega
   have hk : k ≤ X := by dsimp [X]; omega
   have hdiv : 3*N/r ≤ 3*X :=
@@ -382,7 +390,7 @@ theorem uniform_preloaded_rate (C : Nat) :
       change _ ≤ _
       omega
     calc
-      _ ≤ _ := h₀
+      _ ≤ 1000*(X+1)^5+2^(S n)+P*2^(J n)+1 := h₀
       _ ≤ 1000*(X+1)^5*2^e+2^e+P*2^e+2^e := by
         exact Nat.add_le_add
           (Nat.add_le_add (Nat.add_le_add
@@ -398,9 +406,11 @@ theorem uniform_preloaded_rate (C : Nat) :
     _ ≤ 3000*(common 1 r r N f+1)^5 := scheduled_preloaded_le _ _ _ _ _
     _ ≤ 3000*A^5*2^(e*5) := polynomial_overhead_le A _ e 5 3000 hM
     _ = _ := by
-      unfold A
-      rw [mul_pow, ← pow_mul, Nat.mul_comm e 5]
-      ring
+      have hA : A^5 = 2000^5*(X+1)^25 := by
+        unfold A
+        rw [Nat.mul_pow, ← Nat.pow_mul]
+      rw [hA, Nat.mul_comm e 5]
+      ac_rfl
 
 #print axioms uniform_preloaded_rate
 #print axioms all_mask_count_le
