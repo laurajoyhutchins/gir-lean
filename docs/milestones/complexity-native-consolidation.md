@@ -70,3 +70,16 @@ Proposed integration (not admitted until CI qualification):
 - `FinalizerPorts`: `2f4f90bc0e795997e17ed71c3b8ecde7fa4929de`
 
 SignedRefinement from #87: 23 audits, six examples, original proof bodies with focused transparent arithmetic dependency slices; the actual SignedArithmetic and BinaryArithmetic source blobs on #8 match its receipts exactly. GeographicAccumulator and AccumulatorExecution from #101's b80793c9c0939f6d7eb49cdf9db59464bda99b1e: all declarations compiled against full vendored proof bodies using the two previously documented local import-only overlays (LeanCompat, ParameterOrder). Exact vendor tree matches #8; shared native changes since that receipt are the previously consolidated support wrappers and generalized NestedSignedTotals. FinalizationBudget and FinalizerPorts from #99 were checked on unmodified Lean core. The packet includes only these five modules and the root/workflow registrations; no unverified finalizer controller or producer. The current exact combined-head replay is a gate, not an already established result. The accumulator execution theorem applies to preloaded canonical signed buckets and magnitude, not geographic input production or complete DFS.
+
+## Fifth packet: exact scheduled record model and preloaded input
+
+Proposed on #111 for combined qualification; source #102 head 3a8b4084d05d89eec3aed6658cf5d4055dad0bf5. Seven previously checked modules:
+- `BatchRecordModel`: `bb504cd0a9cdd97e65a35f56c6dbd574d7769a8b`
+- `SchemeBatches`: `8be69afcdf29f369fbcc25d8e88db3799e29ae53`
+- `ScheduledBatchMass`: `5131e1b56b38433347b322cff25bb2693e2199d1`
+- `BatchVolume`: `f24429f3172734ff13764b33cfeb550f4ef84ea2`
+- `ScheduledBatchVolume`: `c5989b6e0bcd782f18b3fdab92ec978fa07d65d3`
+- `ScheduledStreamInput`: `6eb17e45cd580a4901aad5634bc30d82c3bacd6c`
+- `TermRecords`: `8f7fb96b94c48da74e0ea9b2fc57878cd32d6e77`
+
+Receipts: #102 comment at 1552ee265ecc126ba06baac05e96b3585ef62f54 (exact complete scheduled volume and parser dependency closure, 81/84 modules, local import-only overlays); 183d09484394b76cfa3385bfe910925498be218c (actual structured initial state and trace-resource specialization, nine audits, same overlays). All checked source identities match. Recursive repository tree comparison between repaired #8 at 7c45873b0aa5514a7cc89fdf02bca27b5deb9701 and #102 found no changed common vendor files, and exactly one changed common GIR file (ScheduledBudgets documentation-comment fix). Root and focused targets include the previous arithmetic packet so it is checked together. No semantic slices in these later replay receipts, but the full original legacy imports and combined root still need CI. ScheduledStreamExecution is deliberately excluded: trace existence for the complete consumer remains unqualified. The stream model is preloaded and its length and existing consumer allowance are bounded; this is not a generation-time result. No new runtime algorithm or vendor modifications.
