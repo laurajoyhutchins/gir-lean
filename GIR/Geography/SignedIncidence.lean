@@ -2,8 +2,8 @@ import GIR.Geography.SchemeCorrespondence
 import GIR.Geography.FiniteLocality
 
 /-! Signed incidence conservation, including multiplicity. -/
-namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+namespace GIR.Geography
+open GIR.RobustRetrieval
 
 private theorem key_nodup [BEq α] [LawfulBEq α] (xs : List α) : xs.eraseDups.Nodup := by
   cases xs with
@@ -186,4 +186,4 @@ theorem scheduled_signed_incidence (a b g n : Nat) (f : GIR.CNF.Formula)
 #print axioms direct_signed_exact
 #print axioms scheduled_signed_incidence
 
-end GIR.Counting
+end GIR.Geography

@@ -5,8 +5,8 @@ open GIR.Algebra
 /-! Candidate finite-size branch for the same geographic counting engine.
 No RIR data is needed: put all variables and readers in color zero and
 retrieve every requested variable directly. Pending qualification. -/
-namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+namespace GIR.Geography
+open GIR.RobustRetrieval
 
 def directPrepared (g k n : Nat) (f : GIR.CNF.Formula) : Prepared :=
   let u := 2*k
@@ -95,4 +95,4 @@ theorem direct_advice_actual (g k n : Nat) (f : GIR.CNF.Formula) (x : Nat → Bo
 #print axioms direct_cluster_bound
 
 
-end GIR.Counting
+end GIR.Geography

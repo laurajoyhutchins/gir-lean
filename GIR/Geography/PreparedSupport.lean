@@ -4,8 +4,8 @@ import GIR.Geography.Prepared
 open GIR.Scheme
 
 /-! Occupied-copy locality and marker support of the actual prepared terms. -/
-namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+namespace GIR.Geography
+open GIR.RobustRetrieval
 
 private theorem swap_coord (s : Mask) (x y : Address) (a : Nat)
     (hs : a < s.length) (hx : x.length = s.length) (hy : y.length = s.length) :
@@ -434,4 +434,4 @@ theorem occupied_labels_bound (g k n : Nat) (rows : List (List Nat))
 #print axioms occupied_slot_side
 #print axioms occupied_labels_bound
 
-end GIR.Counting
+end GIR.Geography

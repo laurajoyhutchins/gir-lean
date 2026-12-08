@@ -7,7 +7,7 @@ open GIR.Algebra
 
 /-! Section 4 geographic counting on the prepared representation. All arithmetic is exact. -/
 namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+open GIR.RobustRetrieval GIR.Geography
 
 /-- A clause's polynomial is 1 minus its unsatisfied-literal product.
     Selecting remote incidences differentiates that product once at each

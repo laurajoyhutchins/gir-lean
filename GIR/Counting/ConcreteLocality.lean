@@ -5,7 +5,7 @@ open GIR.Algebra
 
 /-! Concrete compatibility lemmas for locality. -/
 namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+open GIR.RobustRetrieval GIR.Geography
 
 def FiniteAgree (p : Prepared) (axis color : Nat) (x y : Nat → Bool) : Prop :=
   ∀ j < p.placement.variables.length, p.placement.variables[j]![axis]! = color → x j = y j

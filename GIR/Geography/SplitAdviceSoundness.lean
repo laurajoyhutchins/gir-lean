@@ -5,8 +5,8 @@ open GIR.Scheme
 
 /-! Accepted split advice is necessarily canonical. The converse uses
 both actual label coordinates, even if both are the same color. -/
-namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+namespace GIR.Geography
+open GIR.RobustRetrieval
 
 private theorem zipIdx_get_mem (xs : List α) (i start : Nat) (hi : i < xs.length) :
     (xs[i],start+i) ∈ xs.zipIdx start := by
@@ -168,4 +168,4 @@ theorem scheduled_split_unique (a b g n : Nat) (f : GIR.CNF.Formula)
 #print axioms scheduled_split_sound
 #print axioms scheduled_split_unique
 
-end GIR.Counting
+end GIR.Geography

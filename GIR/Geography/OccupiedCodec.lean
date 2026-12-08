@@ -1,8 +1,8 @@
 import GIR.Geography.AdviceContract
 
 /-! Fixed-width serialization of the actual occupied advice vectors. -/
-namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+namespace GIR.Geography
+open GIR.RobustRetrieval
 open GIR.Foundations
 
 /-- Encode the actual values, not the unused database slots. -/
@@ -157,4 +157,4 @@ example : decodeHint 1 0 [] = some [] := by decide
 #print axioms direct_packet_zero
 #print axioms direct_advice_codec
 
-end GIR.Counting
+end GIR.Geography

@@ -7,8 +7,8 @@ open GIR.Scheme
 open GIR.Algebra
 
 /-! Concrete finite geometric correctness properties. -/
-namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+namespace GIR.Geography
+open GIR.RobustRetrieval
 
 theorem mismatches_coordinate (x y : Address) (axis : Nat)
     (hx : axis < x.length) (hy : axis < y.length) :
@@ -205,4 +205,4 @@ theorem scheduled_view_properties (a b g n : Nat) (f : GIR.CNF.Formula)
 #print axioms scheduled_finite_locality
 #print axioms scheduled_view_properties
 
-end GIR.Counting
+end GIR.Geography

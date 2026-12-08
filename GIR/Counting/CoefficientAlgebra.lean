@@ -1,6 +1,8 @@
 import GIR.Algebra.CoefficientAlgebra
 import GIR.Counting.GeographicCount
 
+open GIR.Geography
+
 open GIR.Algebra
 
 /-! Bridge the generic coefficient semantics to the actual geographic contract. -/

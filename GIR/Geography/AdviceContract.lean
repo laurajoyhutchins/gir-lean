@@ -5,8 +5,8 @@ open GIR.Scheme
 open GIR.Algebra
 
 /-! Integer-linear advice and exact recovery on the actual prepared scheme. -/
-namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+namespace GIR.Geography
+open GIR.RobustRetrieval
 
 /-- Integer extension of the actual occupied-slot hint. -/
 def integerHint (b : List Slot) (u : Mask) (x : Nat → Int) : Int :=
@@ -257,4 +257,4 @@ theorem direct_integer_recover (g k n : Nat) (f : GIR.CNF.Formula) (i : Incidenc
 #print axioms prepare_integer_recover
 #print axioms direct_integer_recover
 
-end GIR.Counting
+end GIR.Geography

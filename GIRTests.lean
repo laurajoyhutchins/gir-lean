@@ -6,3 +6,5 @@ import GIRTests.CNF
 import GIRTests.Algebra
 
 import GIRTests.Scheme
+
+import GIRTests.Geography

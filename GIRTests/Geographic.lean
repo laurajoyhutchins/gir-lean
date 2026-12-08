@@ -1,7 +1,7 @@
 import GIR.Results.BoundedOccurrence
 
 /-! Focused executable differential and refusal checks for geographic counting. -/
-open GIR.Counting GIR.Embedding GIR.Reduction
+open GIR.Counting GIR.Geography GIR.Reduction
 
 def samples : List (Nat × GIR.CNF.Formula) :=
   [(0,[]),(0,[[]]),(4,[]),(4,[[(1,true),(3,false)]]),

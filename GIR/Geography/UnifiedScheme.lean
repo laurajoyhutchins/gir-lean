@@ -4,8 +4,8 @@ open GIR.Algebra
 
 /-! Functional scheme contract on the executable Prepared representation.
     Construction time and coefficient-level counting are separate. -/
-namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+namespace GIR.Geography
+open GIR.RobustRetrieval
 
 /-- Both branches select the same prepared objects as scheduledRun. -/
 def scheduledPrepared (a b g n : Nat) (f : GIR.CNF.Formula) : Prepared :=
@@ -144,4 +144,4 @@ theorem scheduled_scheme (a b g n : Nat) (f : GIR.CNF.Formula)
 #print axioms large_scheme
 #print axioms scheduled_scheme
 
-end GIR.Counting
+end GIR.Geography

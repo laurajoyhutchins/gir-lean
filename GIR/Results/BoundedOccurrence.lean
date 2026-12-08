@@ -17,10 +17,10 @@ def count3Run (g k d cap n : Nat) (f : GIR.CNF.Formula) : Option Nat := do
 
 /-- The incidence enumerator preserves all literal positions, in source order. -/
 theorem edges_map_snd_eq (rows : List (List Nat)) :
-    (GIR.Embedding.edges rows).map Prod.snd = rows.flatten := by
+    (GIR.Geography.edges rows).map Prod.snd = rows.flatten := by
   calc
-    (GIR.Embedding.edges rows).map Prod.snd = rows.zipIdx.flatMap Prod.fst := by
-      simp [GIR.Embedding.edges, List.map_flatMap, List.map_map, Function.comp_def]
+    (GIR.Geography.edges rows).map Prod.snd = rows.zipIdx.flatMap Prod.fst := by
+      simp [GIR.Geography.edges, List.map_flatMap, List.map_map, Function.comp_def]
     _ = (rows.zipIdx.map Prod.fst).flatten := by
       rw [List.flatten_eq_flatMap, List.flatMap_map]
       rfl
@@ -29,8 +29,8 @@ theorem edges_map_snd_eq (rows : List (List Nat)) :
 /-- Valid input always passes the actual downstream bounded-degree graph
     admission test after occurrence reduction. -/
 theorem reduce_validGraph (n : Nat) (f : GIR.CNF.Formula) (hv : validInput n f = true) :
-    GIR.Embedding.validGraph (reduce n f).n ((reduce n f).formula.map (List.map Prod.fst)) = true := by
-  unfold GIR.Embedding.validGraph
+    GIR.Geography.validGraph (reduce n f).n ((reduce n f).formula.map (List.map Prod.fst)) = true := by
+  unfold GIR.Geography.validGraph
   rw [Bool.and_eq_true]
   constructor
   · apply List.all_eq_true.mpr
@@ -42,7 +42,7 @@ theorem reduce_validGraph (n : Nat) (f : GIR.CNF.Formula) (hv : validInput n f =
   · apply List.all_eq_true.mpr
     intro j _
     apply decide_eq_true_eq.mpr
-    have he : (GIR.Embedding.edges ((reduce n f).formula.map (List.map Prod.fst))).countP
+    have he : (GIR.Geography.edges ((reduce n f).formula.map (List.map Prod.fst))).countP
         (fun e => e.2 == j) = occurrenceDegree (reduce n f).formula j := by
       rw [occurrenceDegree, occurrenceIds, List.count_eq_countP, List.map_flatten,
         ← edges_map_snd_eq, List.countP_map]

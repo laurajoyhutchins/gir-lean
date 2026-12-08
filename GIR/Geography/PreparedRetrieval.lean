@@ -10,8 +10,8 @@ open GIR.Algebra
 
 /-! Candidate integration of the occupied-slot recovery theorem with the
 actual prepared hint and linear term representations. Pending kernel replay. -/
-namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+namespace GIR.Geography
+open GIR.RobustRetrieval
 
 def slotBit (x : Nat → Bool) (s : Slot) : Int := if x s.edge.2 then 1 else 0
 
@@ -226,4 +226,4 @@ theorem prepare_recover (g k n d : Nat) (f : GIR.CNF.Formula) (hg : 0 < g)
   exact hr
 
 #print axioms prepare_recover
-end GIR.Counting
+end GIR.Geography

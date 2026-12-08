@@ -5,8 +5,8 @@ open GIR.Scheme
 
 /-! The actual side-specific consistency checks depend only on variables
 in the cluster performing the check. -/
-namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+namespace GIR.Geography
+open GIR.RobustRetrieval
 
 private theorem all_congr_mem (xs : List α) (p q : α → Bool)
     (h : ∀ x ∈ xs, p x = q x) : xs.all p = xs.all q := by
@@ -129,4 +129,4 @@ theorem scheduled_checks_congr (a b g n : Nat) (f : GIR.CNF.Formula)
 #print axioms place_checks_congr
 #print axioms scheduled_checks_congr
 
-end GIR.Counting
+end GIR.Geography

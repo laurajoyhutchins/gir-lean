@@ -54,7 +54,7 @@ graphs, not occurrence multiplicity or graph admission. -/
 theorem scheduledLeaf_complete_of_graph (a b g : Nat)
     (F : RawCNF n) (hw : ∀ C ∈ F, C.length ≤ 3)
     (hc : ∀ (m : Nat) (q : GIR.CNF.Formula),
-      GIR.Embedding.validGraph m (q.map (List.map Prod.fst)) = true →
+      GIR.Geography.validGraph m (q.map (List.map Prod.fst)) = true →
       GIR.Counting.scheduledRun a b g m q = some (GIR.Counting.oracle m q)) :
     scheduledLeaf a b g F = some (rawCount F) := by
   rw [rawCount_eq_listModelCount, listModelCount_eq_oracle]
@@ -80,7 +80,7 @@ theorem scheduledSparseRun_complete_of_reduced_counts (M a b g : Nat)
 theorem scheduledSparseRun_complete_of_graph (M a b g : Nat)
     (hM : 2 ≤ M) (F : RawCNF n) (hw : ∀ C ∈ F, C.length ≤ 3)
     (hc : ∀ (m : Nat) (q : GIR.CNF.Formula),
-      GIR.Embedding.validGraph m (q.map (List.map Prod.fst)) = true →
+      GIR.Geography.validGraph m (q.map (List.map Prod.fst)) = true →
       GIR.Counting.scheduledRun a b g m q = some (GIR.Counting.oracle m q)) :
     scheduledSparseRun M a b g F = some (rawCount F) := by
   apply scheduledSparseRun_complete M a b g hM F hw

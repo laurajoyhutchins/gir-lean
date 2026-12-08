@@ -8,8 +8,8 @@ open GIR.Scheme
 open GIR.Algebra
 
 /-! Executable prepared retrieval, advice domains, split checks and support. No counting algorithm is imported. -/
-namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+namespace GIR.Geography
+open GIR.RobustRetrieval
 
 def mismatches (x y : Address) : Exponent := List.zipWith (fun a b => if a == b then 0 else 1) x y
 
@@ -70,4 +70,4 @@ def supportOK (p : Prepared) (cap : Nat) : Bool :=
   (p.incidences.map (fun i => (i.terms.map (fun t => t.degree.sum)).foldl max 0)).sum ≤
     (2*p.placement.k)*cap
 
-end GIR.Counting
+end GIR.Geography

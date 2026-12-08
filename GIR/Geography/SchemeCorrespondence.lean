@@ -3,8 +3,8 @@ import GIR.Geography.UnifiedScheme
 open GIR.Scheme
 
 /-! Input correspondence and run selection for the verified functional scheme. -/
-namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+namespace GIR.Geography
+open GIR.RobustRetrieval
 
 private theorem zipIdx_contains (xs : List α) (x : α) (hx : x ∈ xs) (start : Nat) :
     ∃ j, (x,j) ∈ xs.zipIdx start := by
@@ -170,4 +170,4 @@ theorem scheduled_geographic_distance (a b g n : Nat) (f : GIR.CNF.Formula)
 #print axioms direct_marker_distance
 #print axioms scheduled_geographic_distance
 
-end GIR.Counting
+end GIR.Geography

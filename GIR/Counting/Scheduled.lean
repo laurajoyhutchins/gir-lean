@@ -5,7 +5,7 @@ open GIR.Algebra
 
 /-! Compose the concrete geographic construction with the counting engine. No retrieval proof imports this module. -/
 namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+open GIR.RobustRetrieval GIR.Geography
 
 /-- Both branches use countPrepared. The direct branch has zero advice,
     all marker degrees zero and cap zero; it is not the test oracle. -/

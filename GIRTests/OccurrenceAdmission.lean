@@ -3,7 +3,7 @@ import GIR.SAT.Reduction
 import GIR.Geography.Embedding
 
 namespace GIRTests.OccurrenceAdmission
-open GIR.Counting GIR.Reduction GIR.Embedding
+open GIR.Counting GIR.Reduction GIR.Geography
 
 private def graphOK (n : Nat) (f : GIR.CNF.Formula) : Bool :=
   let r := reduce n f

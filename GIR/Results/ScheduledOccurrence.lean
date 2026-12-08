@@ -35,7 +35,7 @@ No multiplicity or graph-admission premise remains. -/
 theorem scheduledOccurrenceRun_complete_of_graph (a b g n : Nat) (f : GIR.CNF.Formula)
     (hv : validInput n f = true)
     (hc : ∀ (m : Nat) (q : GIR.CNF.Formula),
-      GIR.Embedding.validGraph m (q.map (List.map Prod.fst)) = true →
+      GIR.Geography.validGraph m (q.map (List.map Prod.fst)) = true →
       scheduledRun a b g m q = some (oracle m q)) :
     scheduledOccurrenceRun a b g n f = some (oracle n f) :=
   scheduledOccurrenceRun_complete a b g n f hv

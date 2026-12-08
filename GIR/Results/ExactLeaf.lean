@@ -7,7 +7,7 @@ import GIR.Results.ScheduledOccurrence
 with the actual scheduled executable, covering both preparation branches.
 No reference enumerator is invoked by the executable. -/
 namespace GIR.Counting
-open GIR.Embedding
+open GIR.Geography
 
 theorem modelCount_eq_oracle (n : Nat) (f : GIR.CNF.Formula) :
     GIR.CNF.modelCount n f = oracle n f := rfl

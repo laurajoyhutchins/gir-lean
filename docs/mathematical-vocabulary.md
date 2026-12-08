@@ -34,6 +34,10 @@ single computation to which both exactness and operational complexity are attach
 - `Scheme.Definition`: executable retrieval interface and marked decoder in `GIR.Scheme`.
 - `Scheme.Validity`: mathematical contract in `GIR.Scheme`.
 - `Scheme.AdviceDomain`: Cartesian advice enumeration facts.
+- `Geography.Embedding`: deterministic incidence placement.
+- `Geography.Prepared`: occupied retrieval data and advice operations.
+- `Geography.PreparedView`: concrete-to-abstract scheme projection.
+- `Geography.Certification`: scheduled scheme validity.
 - `Counting.SchemeCounter`: generic executable.
 - `Counting.AxisIndependentPolynomial`: common marked polynomial and recovery.
 - `Counting.CoefficientSum`: finite owned-coefficient observation.

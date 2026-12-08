@@ -5,13 +5,13 @@ The proof separates existence of a geographic retrieval scheme from the counting
 - Foundations, Algebra and CNF: independent finite objects and algebraic laws. Sparse polynomial definitions, coefficient equivalence, evaluation and ownership/degree lemmas live in `GIR.Algebra`; scheme-dependent degree propagation remains in `GIR.Counting`.
 - RobustRetrieval: constant-weight addresses, signed inclusion-exclusion, recovery and advice bounds.
 - Scheme: executable retrieval interface and mathematical contract, with declarations in `GIR.Scheme`. The counting algorithm consumes this interface without depending on the geographic construction.
-- Geography: construction and certification of the concrete scheme.
+- Geography: construction and certification of the concrete scheme, in the unified `GIR.Geography` namespace. Embedding and occupied retrieval share this namespace.
 - Counting: generic marked decoder, cluster factors, Cartesian expansion, locality and coefficient ownership.
 - SAT: independent occurrence-copy reduction and counting-preserving sparsification.
 - Complexity: quantitative bounds, finite-machine refinement and future uniform composition.
 - Results: composed correctness and eventual uniform bit complexity.
 
-`GIR.Counting.SchemeCounter` imports only the executable scheme and generic mathematical foundations. `preparedView` specializes that interface to the occupied-copy construction. The public counter delegates to the generic engine; exact specialization results and independent finite fixtures are part of kernel qualification.
+`GIR.Counting.SchemeCounter` imports only the executable scheme and generic mathematical foundations. `GIR.Geography.preparedView` specializes that interface to the occupied-copy construction. The public counter delegates to the generic engine; exact specialization results and independent finite fixtures are part of kernel qualification.
 
 `SchemeValid` specifies incidence correspondence, exact recovery, finite locality, degree budget and unique advice fibres. The concrete certification and generic counting theorem are now proved; the fixed-parameter sparsified count consumes the exact scheduled leaf theorem. Cost bounds must be proved for the same executable computation.
 

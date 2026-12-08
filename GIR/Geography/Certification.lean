@@ -7,8 +7,8 @@ open GIR.Scheme
 
 /-! Certification of the actual scheduled prepared view against the
 complete abstract functional contract. -/
-namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+namespace GIR.Geography
+open GIR.RobustRetrieval
 
 set_option maxHeartbeats 2000000 in
 /-- All sixteen functional obligations are proved about the same
@@ -41,4 +41,4 @@ theorem scheduled_scheme_valid (a b g n : Nat) (f : GIR.CNF.Formula)
 
 #print axioms scheduled_scheme_valid
 
-end GIR.Counting
+end GIR.Geography

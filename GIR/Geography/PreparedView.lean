@@ -3,8 +3,8 @@ import GIR.Geography.MarkedRetrieval
 open GIR.Scheme
 
 /-! Concrete adapter, independent of the counting algorithm. -/
-namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+namespace GIR.Geography
+open GIR.RobustRetrieval
 
 def unpack (width : Nat) : Nat → List Int → Hints
   | 0,_ => []
@@ -28,4 +28,4 @@ def preparedView (p : Prepared) : Scheme Incidence Hints where
   localChecks := localChecks p
   advice := fun x => p.blocks.map fun b => hintVector p.keys b x (fun _ => true)
 
-end GIR.Counting
+end GIR.Geography

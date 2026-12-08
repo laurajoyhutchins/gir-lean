@@ -70,7 +70,7 @@ theorem canonical_terminal_contract (F : SAT.CNF (Fin n)) (M : Nat)
     (ht : SparsePriority.select F M = none) :
     let r := GIR.Reduction.reduce n (toGIR (canonicalRaw F))
     r.n ≤ 4 * M ^ 2 * n ∧
-    GIR.Embedding.validGraph r.n (r.formula.map (List.map Prod.fst)) = true ∧
+    GIR.Geography.validGraph r.n (r.formula.map (List.map Prod.fst)) = true ∧
     rawCount (canonicalRaw F) =
       2 ^ r.unused * GIR.Counting.oracle r.n r.formula := by
   dsimp only

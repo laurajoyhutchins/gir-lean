@@ -8,11 +8,11 @@ The kernel qualification run [47881255677](https://github.com/laurajoyhutchins/g
 | --- | --- | --- |
 | Signed decoder exactness | GIR.Linear.recover_linear | Actual signed-fold decoder, equal-weight duplicate-free occupied masks; not the new closed-form coefficient formula. |
 | Rational parameter guarantees | GIR.RobustRetrieval.universal_budget; GIR.RobustRetrieval.parameters_far | Compact checker and far-read inequality. |
-| Cyclic balance | GIR.Embedding.fullAddress_count_ceil; GIR.Embedding.place_cluster_bound; GIR.Embedding.pred_type_scaled_bound | List/count formulation with the stated parameter hypotheses. |
-| Endpoint-pair load | GIR.Embedding.edge_pair_load_bound; GIR.Embedding.occurring_types_bound | Weighted load and type count. |
-| Allocation | GIR.Embedding.place_collision_free; GIR.Embedding.place_copies_bound | Collision freedom and occupied copy bound under validGraph. |
-| Scheduled prepared scheme | GIR.Counting.scheduled_scheme | PreparedSchemeValid, not SchemeValid. |
-| Cartesian traversal and decoding | GIR.Counting.foldChoices_from_empty; GIR.Counting.prepared_unpack_injective | Order and injectivity only, not the entire advice-fibre contract. |
+| Cyclic balance | GIR.Geography.fullAddress_count_ceil; GIR.Geography.place_cluster_bound; GIR.Geography.pred_type_scaled_bound | List/count formulation with the stated parameter hypotheses. |
+| Endpoint-pair load | GIR.Geography.edge_pair_load_bound; GIR.Geography.occurring_types_bound | Weighted load and type count. |
+| Allocation | GIR.Geography.place_collision_free; GIR.Geography.place_copies_bound | Collision freedom and occupied copy bound under validGraph. |
+| Scheduled prepared scheme | GIR.Geography.scheduled_scheme | PreparedSchemeValid, not SchemeValid. |
+| Cartesian traversal and decoding | GIR.Counting.foldChoices_from_empty; GIR.Geography.prepared_unpack_injective | Order and injectivity only, not the entire advice-fibre contract. |
 | Cartesian expansion | GIR.Counting.schemeContract_cartesian | Algebraic expansion over local contributions; not global assignment correspondence. |
 | Structural admission | GIR.Counting.scheduled_run_eq | Branch and gates; negative signed result still refuses. |
 
@@ -20,7 +20,7 @@ The kernel qualification run [47881255677](https://github.com/laurajoyhutchins/g
 
 | Result | Lean declaration(s) | Status / receipt |
 | --- | --- | --- |
-| Full scheduled scheme contract | `GIR.Counting.scheduled_scheme_valid` | [#4 merged](https://github.com/laurajoyhutchins/gir-lean/pull/4) |
+| Full scheduled scheme contract | `GIR.Geography.scheduled_scheme_valid` | [#4 merged](https://github.com/laurajoyhutchins/gir-lean/pull/4) |
 | Occurrence multiplicity and admission | `GIR.Reduction.occurrence_oracle_count_preserving`, `GIR.Reduction.reduce_validGraph` | [#7 merged](https://github.com/laurajoyhutchins/gir-lean/pull/7) |
 | Common reference and recovery | `GIR.Counting.markedReference_equiv_of_axis`, `GIR.Counting.markedReference_recover`, `GIR.Counting.countWithScheme_eq_sum_markedReferenceAtOne` | [#9 qualification](https://github.com/laurajoyhutchins/gir-lean/actions/runs/47933066256), merged |
 | Universal exactness | `GIR.Counting.countWithScheme_eq_modelCount`, `GIR.Counting.countWithScheme_nonnegative`, `GIR.Counting.countWithScheme_toNat_eq_modelCount` | [#9 qualification](https://github.com/laurajoyhutchins/gir-lean/actions/runs/47933066256), merged |

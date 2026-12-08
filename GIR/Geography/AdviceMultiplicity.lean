@@ -3,8 +3,8 @@ import GIR.Geography.AdviceEnumeration
 open GIR.Scheme
 
 /-! Multiplicity of the actual Cartesian advice domain. -/
-namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+namespace GIR.Geography
+open GIR.RobustRetrieval
 
 /-- Distinct coordinate options produce distinct complete flat vectors,
 including the empty product. -/
@@ -47,4 +47,4 @@ theorem prepared_advice_nodup (p : Prepared) :
 #print axioms hintDomains_nodup
 #print axioms prepared_advice_nodup
 
-end GIR.Counting
+end GIR.Geography
