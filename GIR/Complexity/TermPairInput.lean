@@ -136,6 +136,110 @@ theorem command_eval (left right : TermWords) (d : Data)
     · subst i; exact ha11
     exact (haf i h11 h8 h10 h13).trans (hclean i h0 h11 h12)
 
+open TermPairProduct (keyState coefficientState)
+
+def product : Code := .seq command TermPairProduct.command
+
+/-- Mathematical identification of the physical xor-and-nonzero sign
+with the signed integer product. No sign computation is added to code. -/
+theorem productSign (c v : Int) :
+    ((decide (c < 0) : Bool).xor (decide (v < 0)) &&
+      decide (c.natAbs*v.natAbs ≠ 0)) = decide (c*v < 0) := by
+  by_cases hc : c < 0 <;> by_cases hv : v < 0
+  · have hn : ¬ c*v < 0 := not_lt.mpr
+      (mul_nonneg_of_nonpos_of_nonpos (le_of_lt hc) (le_of_lt hv))
+    simp [hc,hv,hn]
+  · by_cases hz : v = 0
+    · subst v
+      simp
+    · have hp : 0 < v := by omega
+      have hn : c*v < 0 := mul_neg_of_neg_of_pos hc hp
+      have hne : c.natAbs*v.natAbs ≠ 0 := by
+        rw [← Int.natAbs_mul]
+        intro h
+        have hzero := Int.natAbs_eq_zero.mp h
+        omega
+      simp [hc,hv,hn,hne]
+  · by_cases hz : c = 0
+    · subst c
+      simp
+    · have hp : 0 < c := by omega
+      have hn : c*v < 0 := mul_neg_of_pos_of_neg hp hv
+      have hne : c.natAbs*v.natAbs ≠ 0 := by
+        rw [← Int.natAbs_mul]
+        intro h
+        have hzero := Int.natAbs_eq_zero.mp h
+        omega
+      simp [hc,hv,hn,hne]
+  · have hn : ¬ c*v < 0 := not_lt.mpr
+      (mul_nonneg (by omega) (by omega))
+    simp [hc,hv,hn]
+
+/-- Two actual reversed canonical term records, with initialized empty
+accumulator and workspace, suffice to obtain the exact product fields.
+The outer record parser, input preservation across pairs, and insertion
+remain separate measured operations. -/
+theorem product_eval (H W : Nat) (xs ys : List Nat) (c v : Int)
+    (hlen : xs.length = ys.length) (hw : xs.length ≤ W)
+    (hx : ∀ x ∈ xs, x ≤ 2^H) (hy : ∀ y ∈ ys, y ≤ 2^H)
+    (d : Data)
+    (hl : d.stacks 11 = (termWords binaryNat (xs,c)).payload.reverse)
+    (hr : d.stacks 0 = (termWords binaryNat (ys,v)).payload.reverse)
+    (hacc : d.stacks 12 = encodeRecords [])
+    (hclean : ∀ i : Fin 21, i ≠ 0 → i ≠ 11 → i ≠ 12 → d.stacks i = []) :
+    ∃ n e, Eval product n d e ∧
+      n ≤ 3*((termWords binaryNat (xs,c)).payload.length+
+        (termWords binaryNat (ys,v)).payload.length)+
+        9*((binaryNat c.natAbs).length+(binaryNat v.natAbs).length)+24+
+        CoordinateVectorResources.allowance H W+
+        TermPairProduct.coefficientBudget (binaryNat c.natAbs).length (binaryNat v.natAbs).length ∧
+      e.stacks 0 = InsertionKeyMachine.keyPayload (List.zipWith (·+·) xs ys) ∧
+      e.stacks 15 = binaryNat (c*v).natAbs ∧ e.regs 26 = decide (c*v < 0) ∧
+      e.stacks 8 = [] ∧ e.stacks 9 = [] ∧ e.stacks 12 = [] := by
+  obtain ⟨a,ha,ha8,ha9,ha13,ha14,ha24,ha25,ha12,haf⟩ :=
+    command_eval (termWords binaryNat (xs,c)) (termWords binaryNat (ys,v)) d hl hr hclean
+  have hready : CoordinateVectorLoop.ready (keyState a) := by
+    refine ⟨?_,?_,?_⟩
+    · intro i
+      fin_cases i <;> exact haf _ (by decide) (by decide) (by decide) (by decide) (by decide)
+    · exact haf 10 (by decide) (by decide) (by decide) (by decide) (by decide)
+    · exact haf 11 (by decide) (by decide) (by decide) (by decide) (by decide)
+  have hcoeff : ProducerCoefficientMachine.ready (coefficientState a) := by
+    intro i hi
+    have hval : 15 ≤ (TermPairProduct.coeffStacks i).val := by
+      change 15 ≤ 13+i.val
+      omega
+    apply haf
+    all_goals
+      intro h
+      rw [h] at hval
+      omega
+  have hl' : (keyState a).stacks 8 = encodeRecords (xs.map binaryNat) ++ [] := by
+    simpa [termWords] using ha8
+  have hr' : (keyState a).stacks 9 = encodeRecords (ys.map binaryNat) ++ [] := by
+    simpa [termWords] using ha9
+  have hacc' : (keyState a).stacks 12 = encodeRecords [] := ha12.trans hacc
+  obtain ⟨t,e,he,ht,h0,h8,h9,h12,hs,hsg⟩ :=
+    TermPairProduct.command_eval H W xs ys hlen hw hx hy a [] [] hl' hr' hacc' hready hcoeff
+  have hc : (coefficientState a).stacks 0 = binaryNat c.natAbs := ha13
+  have hv : (coefficientState a).stacks 1 = binaryNat v.natAbs := ha14
+  have hsc : (coefficientState a).regs 8 = decide (c < 0) := ha24
+  have hsv : (coefficientState a).regs 9 = decide (v < 0) := ha25
+  rw [hc,hv] at ht hs hsg
+  rw [hsc,hsv,BatchRecordModel.binaryNat_toNat,BatchRecordModel.binaryNat_toNat] at hsg
+  refine ⟨_,e,ha.seq he,?_,h0,?_,hsg.trans (productSign c v),h8,h9,h12⟩
+  · change _ ≤ 3*((termWords binaryNat (xs,c)).payload.length+
+        (termWords binaryNat (ys,v)).payload.length)+
+        9*((termWords binaryNat (xs,c)).magnitude.length+
+          (termWords binaryNat (ys,v)).magnitude.length)+24+
+        CoordinateVectorResources.allowance H W+
+        TermPairProduct.coefficientBudget (binaryNat c.natAbs).length (binaryNat v.natAbs).length
+    omega
+  · change (coefficientState e).stacks 2 = _
+    rw [hs,Function.update_self,BatchRecordModel.binaryNat_toNat,BatchRecordModel.binaryNat_toNat,← Int.natAbs_mul]
+
+#print axioms productSign
+#print axioms product_eval
 #print axioms parse_eval
 #print axioms command_eval
 end GIR.Complexity.TermPairInput
