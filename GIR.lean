@@ -136,3 +136,5 @@ import GIR.Complexity.CoordinateVectorLoop
 import GIR.Complexity.CoordinateVectorOutput
 
 import GIR.Complexity.CoordinateVectorResources
+
+import GIR.Complexity.TermPairProduct
