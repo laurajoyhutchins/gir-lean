@@ -1193,4 +1193,45 @@ theorem visitFormula_polynomial {n : Nat} (F : List (List (SAT.Literal (Fin n)))
 
 #print axioms visitFormula_polynomial
 
+
+/-- The actual numbered row records preserve row count and have a
+common polynomial physical width, even for repeated or empty rows. -/
+theorem numberedRows_sizes {n B : Nat} (F : List (List (SAT.Literal (Fin n))))
+    (i : Nat) (hi : i+F.flatten.length ≤ B) :
+    (numberedRows F i).length = F.length ∧
+      ∀ w ∈ numberedRows F i, w.length ≤ 1+(4*(B+1)+2)*B := by
+  induction F generalizing i with
+  | nil => simp [numberedRows]
+  | cons row F ih =>
+    simp only [List.flatten_cons,List.length_append] at hi
+    obtain ⟨hn,hw⟩ := numberedWords_sizes row i (by omega : i+row.length ≤ B)
+    obtain ⟨hr,hs⟩ := ih (i+row.length) (by omega)
+    refine ⟨by simp [numberedRows,hr],?_⟩
+    intro w hw'
+    simp only [numberedRows,List.mem_cons] at hw'
+    rcases hw' with rfl | hm
+    · unfold numberedRow
+      have hh := Encoding.length_encodeList_upper id (numberedWords row i)
+        (2*(B+1)) (fun w h => hw w h)
+      rw [hn] at hh
+      have hcoef : 2*(2*(B+1))+2 = 4*(B+1)+2 := by omega
+      rw [hcoef] at hh
+      exact hh.trans (Nat.add_le_add_left
+        (Nat.mul_le_mul_left _ (by omega : row.length ≤ B)) 1)
+    · exact hs w hm
+
+/-- The serialized input dominates both row and literal counts. -/
+theorem rawBody_counts_le {n : Nat} (F : List (List (SAT.Literal (Fin n)))) :
+    F.flatten.length + F.length ≤ (Encoding.encodeList rawRow F).length := by
+  induction F with
+  | nil => simp [Encoding.encodeList]
+  | cons row F ih =>
+    have hr := Encoding.length_encodeList_lower rawWord row
+    rw [Encoding.length_encodeList_cons]
+    simp only [List.flatten_cons,List.length_append,List.length_cons,rawRow]
+    omega
+
+#print axioms numberedRows_sizes
+#print axioms rawBody_counts_le
+
 end GIR.Complexity.OccurrenceProducer
