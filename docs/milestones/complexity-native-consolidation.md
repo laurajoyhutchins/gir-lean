@@ -83,3 +83,23 @@ Proposed on #111 for combined qualification; source #102 head 3a8b4084d05d89eec3
 - `TermRecords`: `8f7fb96b94c48da74e0ea9b2fc57878cd32d6e77`
 
 Receipts: #102 comment at 1552ee265ecc126ba06baac05e96b3585ef62f54 (exact complete scheduled volume and parser dependency closure, 81/84 modules, local import-only overlays); 183d09484394b76cfa3385bfe910925498be218c (actual structured initial state and trace-resource specialization, nine audits, same overlays). All checked source identities match. Recursive repository tree comparison between repaired #8 at 7c45873b0aa5514a7cc89fdf02bca27b5deb9701 and #102 found no changed common vendor files, and exactly one changed common GIR file (ScheduledBudgets documentation-comment fix). Root and focused targets include the previous arithmetic packet so it is checked together. No semantic slices in these later replay receipts, but the full original legacy imports and combined root still need CI. ScheduledStreamExecution is deliberately excluded: trace existence for the complete consumer remains unqualified. The stream model is preloaded and its length and existing consumer allowance are bounded; this is not a generation-time result. No new runtime algorithm or vendor modifications.
+
+## Sixth packet: concrete preloaded stream consumer
+
+Staged on #113 for qualification only. Source #102 head 3a8b4084d05d89eec3aed6658cf5d4055dad0bf5. Existing #98 receipts document complete per-term, whole-polynomial, batch-stream and canonical output program proofs using complete vendored declarations with local import-only overlays. #102 moved shared record and resource definitions into BatchRecordModel without intended changes to their semantics; TermMachine, PolynomialMachine, ContractionBatch and ContractionStream have changed source blobs and their post-extraction proof closure requires replay. ScheduledStreamExecution is an existing candidate, never previously qualified; do not count it as checked. The remaining sources match the #98 receipts, subject to exact-import and combined-head replay.
+
+- `OwnerRecords`: `f7b3b8845a9b5293e0b42a7e6cc77b3ad6cd5692`
+- `TermFoldBridge`: `002865466bdc813d3ac6f2f9d522da524644276a`
+- `TermIteration`: `9cbf0d936f52c72f4c7dab6ebf4987d3bf9f984f`
+- `TermHeaderMachine`: `59c968fee0d4062fb9668ba6a4f9249ad1aa6ad5`
+- `TermContributionMachine`: `95b889f196246c48731c73c63a1b6770ab484ac4`
+- `OwnerCursorMachine`: `4cf1da07c0ecc4a16521991c16ac26ace428ba9c`
+- `TermMachine`: `a04f12425889b0e94283c0939139230f6ed09d7f`
+- `PolynomialMachine`: `140c074e24a7a635c68238fc799d9ce79472a2ae`
+- `ContractionBatch`: `ad966c68f383ed2f24c0ce58dca80e5203d5c466`
+- `ContractionStream`: `499fb679dd9b82f8bf430903f4757ce25c39893e`
+- `ScheduledStreamExecution`: `82afc3d3992cbe2a4cbe44a9ff72ae7f876ae24d`
+- `CountOutputMachine`: `21e7feebd49699f73ca7f8b765a05850b8a18eea`
+- `CountOutputTape`: `9d8a8960b6143af3c309e5a5c51ce11613ef4c23`
+
+Gate: focused build of ScheduledStreamExecution and CountOutputTape (including recursive concrete machine closure), plus preceding arithmetic targets. Repair any failures before merging; no new proof-body implementation in this packet. The contract is for preloaded actual scheduled serialized input. Even successful qualification does not establish the measured production of those records, occurrence header production, final DFS composition or uniform end-to-end bit runtime. CountOutputMachine requires global nonnegativity; no per-contraction unsigned finalization. No vendor edits.
