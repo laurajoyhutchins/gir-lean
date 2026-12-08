@@ -1,5 +1,6 @@
 import GIR.Complexity.UniformTerminalDensity
 import GIR.Complexity.Operational
+import OAI.Algorithms.SubexponentialSAT.SubexpNormalizationProgram
 
 /-! D01: the sharp visit bound for the same measured native DFS loop
 that returns the exact count. The normalized initial frame and a real
@@ -460,6 +461,79 @@ theorem uniform_visit_envelope :
 #print axioms visitTime_polynomial
 #print axioms visitExponent_sublinear
 #print axioms rounded_visit_bound
+
+
+/-- Map the recovered normalizer's body port to the actual DFS current
+body port. All other normalizer stacks are low scratch. -/
+def normalizationStack : Fin 16 ↪ Fin 1220 where
+  toFun := ![0,1,2,3,4,5,6,7,8,9,10,11,12,265,14,15]
+  inj' := by decide
+
+def normalizeBody : Code :=
+  .call (ProgramLinking.liftProgram SubexpNormalizationProgram.program
+    (registers 15 (by decide)) normalizationStack)
+
+/-- A raw encoded clause list already loaded into the DFS body port is
+normalized by the real finite program. All its scratch is cleared and
+every persistent input/header/parameter port is preserved. This does not
+yet parse the external input header or load the raw body. -/
+theorem normalizeBody_execution {n : Nat} (F : RawCNF n) (d : Data)
+    (hbody : d.stacks 265 = SparseCountProgram.encodeBody F)
+    (hlow : ∀ i, i.val < 256 → d.stacks i = []) :
+    ∃ t e, t ≤ 3300 * ((SparseCountProgram.encodeBody F).length + 1)^2 ∧
+      BoundedEval normalizeBody t d e
+        (stackBits d.stacks + 3300 * ((SparseCountProgram.encodeBody F).length + 1)^2) ∧
+      e.stacks 265 = SparseCountProgram.encodeBody (ExecCNF.normalize SAT.Literal.negate F) ∧
+      (∀ i, i.val < 256 → e.stacks i = []) ∧
+      (∀ i, 256 ≤ i.val → i ≠ 265 → e.stacks i = d.stacks i) := by
+  let reg := registers 15 (by decide)
+  let a := projectState reg normalizationStack d
+  have hsource : a.stacks 13 =
+      SubexpNormalizationProgram.formulaCode (F.map (List.map Encoding.literalCode)) := by
+    exact hbody
+  have hready : SubexpNormalizationProgram.Ready a := by
+    intro i hi
+    apply hlow
+    exact (by decide : ∀ j : Fin 16, j ≠ 13 → (normalizationStack j).val < 256) i hi
+  obtain ⟨b, hb, hout, t, ht, htrace⟩ :=
+    SubexpNormalizationProgram.program_runsIn (F.map (List.map Encoding.literalCode))
+      a hsource hready
+  let e := embedState reg normalizationStack d b
+  have he : Eval normalizeBody t d e :=
+    eval_call_from_state SubexpNormalizationProgram.program reg normalizationStack d
+      reg.injective normalizationStack.injective htrace
+  have ht' : t ≤ 3300 * ((SparseCountProgram.encodeBody F).length + 1)^2 := ht
+  rw [ExecCNFCodeTransport.normalize_literalCode F] at hout
+  refine ⟨t, e, ht', ⟨he, ?_⟩, ?_, ?_, ?_⟩
+  · intro p c hp hc i
+    have hbits := trace_dataBits (compiled normalizeBody 256 256) hc
+    have hi : (c.stacks i).length ≤ stackBits c.stacks :=
+      Finset.single_le_sum (fun j _ => Nat.zero_le ((c.stacks j).length))
+        (Finset.mem_univ i)
+    change stackBits c.stacks ≤ stackBits d.stacks + p at hbits
+    exact hi.trans (hbits.trans (Nat.add_le_add_left (hp.trans ht') _))
+  · exact (embedState_stack reg normalizationStack d b normalizationStack.injective 13).trans hout
+  · intro i hi
+    by_cases hm : ∃ j, normalizationStack j = i
+    · obtain ⟨j, rfl⟩ := hm
+      have hj : j ≠ 13 := by
+        intro h
+        subst j
+        change 265 < 256 at hi
+        omega
+      exact (embedState_stack reg normalizationStack d b normalizationStack.injective j).trans
+        (hb j hj)
+    · exact (embedState_stack_frame reg normalizationStack d b i hm).trans (hlow i hi)
+  · intro i hi hne
+    apply embedState_stack_frame reg normalizationStack d b
+    rintro ⟨j, rfl⟩
+    by_cases hj : j = 13
+    · subst j
+      exact hne rfl
+    · have h := (by decide : ∀ q : Fin 16, q ≠ 13 → (normalizationStack q).val < 256) j hj
+      omega
+
+#print axioms normalizeBody_execution
 
 #print axioms export_execution
 #print axioms prepared_execution
