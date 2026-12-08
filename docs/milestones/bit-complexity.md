@@ -21,3 +21,7 @@ Candidate ProducerCoefficientMachine invokes the recovered source-preserving mul
 ## Signed addition for insertion
 
 ProducerCoefficientAddition is a candidate actual measured signed-addition command on the same ports as ProducerCoefficientMachine. Comparison runs on two charged copies, subtraction is selected by the comparison flag with a fixed port permutation, and the equal-sign case invokes the existing preserving adder. The result is a raw signed magnitude, not yet a canonical record: the writer must normalize magnitude and clear negative zero, and sparse-list traversal and splicing remain open. Exact kernel replay required.
+
+## Canonical insertion coefficient
+
+Candidate ProducerCoefficientCanonical composes the raw signed addition with the actual normalizer and five bit instructions to clear a negative zero. The resulting magnitude is binaryNat of the raw magnitude, the sign is nonnegative on zero, and both operand sources remain preserved. The raw addition and this composition require exact replay. Cancellation and sparse record splicing are still separate obligations.

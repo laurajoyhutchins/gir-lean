@@ -111,4 +111,6 @@ import GIR.Complexity.ProducerCoefficientMachine
 
 import GIR.Complexity.ProducerCoefficientAddition
 
+import GIR.Complexity.ProducerCoefficientCanonical
+
 /-! Public import root. No final ETH theorem is asserted. -/
