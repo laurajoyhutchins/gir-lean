@@ -1,3 +1,4 @@
+import GIR.Complexity.CoefficientWork
 import GIR.Complexity.AdviceBudget
 import GIR.Complexity.UniformParameters
 import Mathlib.Tactic
@@ -45,21 +46,6 @@ theorem coefficientReceipt_correct (s t : Mask) (d : Nat) :
     (coefficientReceipt s t d).1 = GIR.Linear.coefficient s t d ∧
     (coefficientReceipt s t d).2+1 ≤ 2^(s.length+1) :=
   ⟨signedFoldReceipt_value _ _,signedFoldReceipt_nodes _ _⟩
-
-/-- A receipt for the exact tail-recursive binomial stats loop. Its
-charge is one multiply/divide/add iteration, not unit-cost division. -/
-def statsLoopReceipt (n : Nat) : Nat → Nat → Nat × Nat → (Nat × Nat) × Nat
-  | 0, _, acc => (acc,0)
-  | rem+1,j,acc =>
-    let next := acc.1*(n-j)/(j+1)
-    let out := statsLoopReceipt n rem (j+1) (next,acc.2+next)
-    (out.1,out.2+1)
-
-theorem statsLoopReceipt_exact (n rem j : Nat) (acc : Nat × Nat) :
-    statsLoopReceipt n rem j acc = (statsLoop n rem j acc,rem) := by
-  induction rem generalizing j acc with
-  | zero => rfl
-  | succ rem ih => simp [statsLoopReceipt,statsLoop,ih]
 
 /-- The actual unrank branch, with one charge for each bit decision and
 j charges for the statsRun n j call at that branch. -/
