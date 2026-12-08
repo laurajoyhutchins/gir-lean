@@ -4,7 +4,7 @@ import GIR.Complexity.Representation.BatchRecordModel
 /-! Bind the preloaded contraction stream to the actual geographic enumeration.
 This is an executable source-level generator, not its finite-machine cost proof.
 The reverse accumulator avoids repeated append of the growing batch list. -/
-namespace GIR.Complexity.Representation.SchemeBatches
+namespace GIR.Complexity.SchemeBatches
 open GIR.Counting GIR.RobustRetrieval
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
@@ -96,4 +96,4 @@ theorem batches_value (s : Scheme I H) (cap : Nat) :
 #print axioms makeBatch_value
 #print axioms batchesRev_value
 #print axioms batches_value
-end GIR.Complexity.Representation.SchemeBatches
+end GIR.Complexity.SchemeBatches

@@ -4,7 +4,7 @@ import GIR.Complexity.Representation.ScheduledBucketEnvelope
 materialized by the counting algorithm. It records the accumulator after
 every physical polynomial term (even a skipped term), in reverse order.
 The initial state is also recorded. -/
-namespace GIR.Complexity.Representation.BucketPrefixes
+namespace GIR.Complexity.BucketPrefixes
 open GIR.Counting GIR.RobustRetrieval GIR.Embedding
 
 structure History where
@@ -226,4 +226,4 @@ example : (([] : Poly).foldl (step 0 0) (initial ⟨3,5⟩)).visited = [⟨3,5�
 #print axioms scheduled_prefix_width
 #print axioms scheduled_term_width
 #print axioms callback_allowance
-end GIR.Complexity.Representation.BucketPrefixes
+end GIR.Complexity.BucketPrefixes

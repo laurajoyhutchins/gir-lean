@@ -2,7 +2,7 @@ import GIR.Counting.Algorithm
 
 /-! A projection of the actual streamed loops, retaining order and duplicates.
 No proof-only advice or mask list is constructed by the executable. -/
-namespace GIR.Complexity.Enumeration.TraversalProjection
+namespace GIR.Complexity.TraversalProjection
 open GIR.Counting GIR.RobustRetrieval
 
 theorem foldl_project (m : β → γ) (f : β → α → β) (g : γ → α → γ)
@@ -60,4 +60,4 @@ theorem reverseCollector_project (s : Scheme I H) (cap : Nat)
   rfl
 
 #print axioms reverseCollector_project
-end GIR.Complexity.Enumeration.TraversalProjection
+end GIR.Complexity.TraversalProjection

@@ -5,7 +5,7 @@ import OAI.Algorithms.SubexponentialSAT.BitProgramSpace
 /-! Explicit initial configuration of the 19-register, 14-stack stream
 consumer. This is a preloaded representation, not its measured generator.
 Only the cap, two canonical zero words and the encoded stream occupy stacks. -/
-namespace GIR.Complexity.Machine.ScheduledStreamInput
+namespace GIR.Complexity.ScheduledStreamInput
 open GIR.Counting GIR.Embedding GIR.RobustRetrieval
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
@@ -114,4 +114,4 @@ theorem trace_resources (a b g n : Nat) (f : Formula)
 #print axioms initial_mass
 #print axioms consumer_budget
 #print axioms trace_resources
-end GIR.Complexity.Machine.ScheduledStreamInput
+end GIR.Complexity.ScheduledStreamInput

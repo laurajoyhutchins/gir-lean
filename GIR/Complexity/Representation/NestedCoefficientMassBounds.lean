@@ -7,14 +7,6 @@ GIR's established resource definitions. No Mathlib or machine-cost premise. -/
 namespace GIR.Complexity
 open GIR.Counting GIR.RobustRetrieval
 
-theorem physicalMass_eq_coefficientMass (p : Poly) :
-    physicalMass p = coefficientMass p := by
-  induction p with
-  | nil => rfl
-  | cons t p ih =>
-    rcases t with ⟨e,c⟩
-    simpa [physicalMass, coefficientMass] using congrArg (c.natAbs + ·) ih
-
 theorem maskVisits_eq_maskLeafCount (n cap : Nat) :
     maskVisits n cap = maskLeafCount n cap := by
   simpa [maskVisits] using foldMasks_count n cap [] 0
@@ -40,10 +32,7 @@ theorem countSchemeTotals_mass (s : Scheme I H) (cap C : Nat)
         coefficientMass (contractPoly s (s.unpack eta) (s.unpack gamma) axis mask) ≤ C) :
     totalMass (countSchemeTotals s cap) ≤
       ((s.domains.map List.length).prod)^2 * maskLeafCount s.incidences.length cap * s.width * C := by
-  have hh := countSchemeTotalsFrom_mass s cap C ⟨0,0⟩ (by
-    intro eta he gamma hg axis ha mask
-    rw [physicalMass_eq_coefficientMass]
-    exact h eta he gamma hg axis ha mask)
+  have hh := countSchemeTotalsFrom_mass s cap C ⟨0,0⟩ h
   rw [adviceVectors_length_prod, maskVisits_eq_maskLeafCount] at hh
   simpa [countSchemeTotals, totalMass, Nat.pow_two, Nat.mul_assoc, Nat.mul_comm,
     Nat.mul_left_comm] using hh
@@ -70,11 +59,10 @@ theorem countSchemeTotals_exponent (s : Scheme I H) (cap C d v a c : Nat)
   Nat.le_trans (countSchemeTotals_mass s cap C h) (product_exponent _ _ _ _ _ _ _ _ hD hV hA hC)
 
 example : product 1 [[([0],7),([1],-7)]] = [([0],7),([1],-7)] := by decide
-example : physicalMass [([0],7),([1],-7)] = 14 := by decide
+example : coefficientMass [([0],7),([1],-7)] = 14 := by decide
 example : maskVisits 5 2 = 16 := by decide
 example : (adviceVectors [[1,2],[]]).length = 0 := by decide
 
-#print axioms physicalMass_eq_coefficientMass
 #print axioms maskVisits_eq_maskLeafCount
 #print axioms adviceVectors_length_prod
 #print axioms countSchemeTotals_mass

@@ -3,7 +3,7 @@ import GIR.Complexity.Representation.BucketPrefixes
 
 /-! Canonical input/output and local space for the actual signed callback.
 This does not claim that the surrounding parser already supplies its inputs. -/
-namespace GIR.Complexity.Machine.AccumulatorExecution
+namespace GIR.Complexity.AccumulatorExecution
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls GeographicAccumulator
@@ -118,4 +118,4 @@ theorem scheduled_owned_execution (a b g n : Nat) (f : Formula)
 #print axioms command_canonical
 #print axioms canonical_execution
 #print axioms scheduled_owned_execution
-end GIR.Complexity.Machine.AccumulatorExecution
+end GIR.Complexity.AccumulatorExecution

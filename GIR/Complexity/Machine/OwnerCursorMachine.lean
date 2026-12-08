@@ -4,7 +4,7 @@ import GIR.Complexity.Representation.OwnerRecords
 /-! The runtime axis is represented by a countdown of axis+1 Boolean cells.
 Its width is linear in the geographic dimension, not the ambient variable count.
 One tick per visited coordinate detects the target exactly, even after exhaustion. -/
-namespace GIR.Complexity.Machine.OwnerCursorMachine
+namespace GIR.Complexity.OwnerCursorMachine
 open OAI.Algorithms.SubexponentialSAT
 open BitProgram StructuredCalls
 open TermHeaderMachine (Data Code)
@@ -290,4 +290,4 @@ theorem command_eval (cap : List Bool) (axis : Nat) (records : List (List Bool))
 #print axioms history_target
 #print axioms tick_eval
 #print axioms callback_contract
-end GIR.Complexity.Machine.OwnerCursorMachine
+end GIR.Complexity.OwnerCursorMachine

@@ -4,7 +4,7 @@ import GIR.Complexity.Machine.TermIteration
 
 /-! Actual term callback, from a complete reversed record to exact signed
 accumulator update. No ownership or arithmetic oracle enters the command. -/
-namespace GIR.Complexity.Machine.TermMachine
+namespace GIR.Complexity.TermMachine
 open OAI.Algorithms.SubexponentialSAT
 open BitProgram StructuredCalls BinaryArithmetic ProgramEncoding
 open TermHeaderMachine (Data Code)
@@ -105,4 +105,4 @@ theorem program_execution (cap : List Bool) (axis : Nat) (w : TermWords) (d : Da
 #print axioms select_exact
 #print axioms push_exact
 #print axioms command_eval
-end GIR.Complexity.Machine.TermMachine
+end GIR.Complexity.TermMachine

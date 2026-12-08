@@ -1,4 +1,4 @@
-import Lean
+import GIR.Complexity.Parameters.Scale
 
 namespace GIR.Complexity
 
@@ -39,11 +39,7 @@ theorem polynomial_le_two_pow_eventually (C d : Nat) :
     _ = 2^(b*t) := by rw [← Nat.pow_mul, Nat.mul_comm t b]
     _ ≤ 2^s := Nat.pow_le_pow_of_le (by decide) hbt
 
-/-- Same executable expression as `scheduleScale` in UniformParameters.
-Kept as a core-only function so this growth proof has no geography imports. -/
-def growthScale (n : Nat) : Nat := max 3 ((n+2).log2.log2)
-
-theorem growthScale_eventually_ge (S : Nat) :
+theorem scheduleScale_eventually_ge (S : Nat) :
     ∀ n ≥ 2^(2^(max 3 S)), max 3 S ≤ (n+2).log2.log2 := by
   intro n hn
   have h1 : 2^(max 3 S) ≤ (n+2).log2 :=
@@ -54,33 +50,33 @@ theorem growthScale_eventually_ge (S : Nat) :
 /-- Every exponential in a fixed polynomial of the double-logarithmic
 scale is sublinear in the original variable count. All constants fixed. -/
 theorem exponential_scale_sublinear (C d D : Nat) :
-    SublinearExponent (fun n => 2^(C*(growthScale n)^d+D)) := by
+    SublinearExponent (fun n => 2^(C*(scheduleScale n)^d+D)) := by
   intro q
   obtain ⟨S,hS⟩ := polynomial_le_two_pow_eventually (C+D+q+1) d
   refine ⟨2^(2^(max 3 S)), ?_⟩
   intro n hn
-  have hscale := growthScale_eventually_ge S n hn
-  have hs : S ≤ growthScale n := by
+  have hscale := scheduleScale_eventually_ge S n hn
+  have hs : S ≤ scheduleScale n := by
     exact Nat.le_trans (Nat.le_max_right 3 S) (Nat.le_trans hscale (Nat.le_max_right _ _))
   have h3 : 3 ≤ (n+2).log2.log2 := Nat.le_trans (Nat.le_max_left 3 S) hscale
-  have he : growthScale n = (n+2).log2.log2 := Nat.max_eq_right h3
-  have hlog : 2^(growthScale n) ≤ (n+2).log2 := by
+  have he : scheduleScale n = (n+2).log2.log2 := Nat.max_eq_right h3
+  have hlog : 2^(scheduleScale n) ≤ (n+2).log2 := by
     rw [he]
     have hpos := Nat.two_pow_pos (max 3 S)
     have h1 : 2^(max 3 S) ≤ (n+2).log2 := (Nat.le_log2 (by omega)).2 (by omega)
     exact Nat.log2_self_le (by omega)
-  have hpow : 1 ≤ (growthScale n)^d := Nat.one_le_pow _ _ (by unfold growthScale; omega)
-  have hpoly : C*(growthScale n)^d+D+q+1 ≤ 2^(growthScale n) := by
+  have hpow : 1 ≤ (scheduleScale n)^d := Nat.one_le_pow _ _ (by unfold scheduleScale; omega)
+  have hpoly : C*(scheduleScale n)^d+D+q+1 ≤ 2^(scheduleScale n) := by
     apply Nat.le_trans _ (hS _ hs)
     have hmul := Nat.mul_le_mul_left (D+q+1) hpow
     simp only [Nat.add_mul, Nat.one_mul] at hmul ⊢
     omega
-  have hexp : 2^(C*(growthScale n)^d+D+q+1) ≤ n+2 :=
+  have hexp : 2^(C*(scheduleScale n)^d+D+q+1) ≤ n+2 :=
     Nat.le_trans (Nat.pow_le_pow_of_le (a:=2) (by decide) (Nat.le_trans hpoly hlog)) (Nat.log2_self_le (by omega))
   have hq : q ≤ 2^q := Nat.le_of_lt Nat.lt_two_pow_self
-  have hmul := Nat.mul_le_mul_right (2^(C*(growthScale n)^d+D)) hq
+  have hmul := Nat.mul_le_mul_right (2^(C*(scheduleScale n)^d+D)) hq
   rw [← Nat.pow_add] at hmul
-  rw [Nat.pow_succ, show C*(growthScale n)^d+D+q = q+(C*(growthScale n)^d+D) by omega] at hexp
+  rw [Nat.pow_succ, show C*(scheduleScale n)^d+D+q = q+(C*(scheduleScale n)^d+D) by omega] at hexp
   have hlarge : 2 ≤ n := by
     have h1 : 1 ≤ 2^(max 3 S) := Nat.one_le_two_pow
     exact Nat.le_trans (Nat.pow_le_pow_of_le (a:=2) (by decide) h1) hn
@@ -106,13 +102,13 @@ theorem sublinearExponent_add {f g : Nat → Nat} (hf : SublinearExponent f)
   omega
 
 theorem scheduled_slack_envelope_sublinear :
-    SublinearExponent (fun n => 2^(5+51200*(growthScale n)^20)) := by
+    SublinearExponent (fun n => 2^(5+51200*(scheduleScale n)^20)) := by
   simpa [Nat.add_comm] using exponential_scale_sublinear 51200 20 5
 
 /-- The logarithmic support cost is sublinear even after multiplication
 by an arbitrary fixed polynomial in the coupled scale. -/
 theorem logarithmic_support_sublinear (C d : Nat) :
-    SublinearExponent (fun n => C*(growthScale n)^d*((n+2).log2+1)) := by
+    SublinearExponent (fun n => C*(scheduleScale n)^d*((n+2).log2+1)) := by
   intro q
   obtain ⟨S,hS⟩ := polynomial_le_two_pow_eventually (4*q*C) (d+1)
   refine ⟨2^(max 3 S), ?_⟩
@@ -120,8 +116,8 @@ theorem logarithmic_support_sublinear (C d : Nat) :
   let L := (n+2).log2
   have hL : max 3 S ≤ L := (Nat.le_log2 (by omega)).2 (by omega)
   have h3 : 3 ≤ L := Nat.le_trans (Nat.le_max_left _ _) hL
-  have hscale : growthScale n ≤ L := by
-    unfold growthScale
+  have hscale : scheduleScale n ≤ L := by
+    unfold scheduleScale
     exact Nat.max_le.2 ⟨h3, Nat.log2_le_self L⟩
   have h1 : L+1 ≤ 2*L := by omega
   have hprod := Nat.mul_le_mul (Nat.pow_le_pow_left hscale d) h1
@@ -135,8 +131,8 @@ theorem logarithmic_support_sublinear (C d : Nat) :
     (Nat.log2_self_le (n:=n+2) (by omega))
   have hlarge : 2 ≤ n := Nat.le_trans
     (Nat.pow_le_pow_of_le (a:=2) (by decide) (show 1 ≤ max 3 S by omega)) hn
-  change q*(C*growthScale n^d*(L+1)) ≤ n
-  rw [show 2*q*C*(growthScale n^d*(L+1)) = 2*(q*(C*growthScale n^d*(L+1))) by ac_rfl] at hbound
+  change q*(C*scheduleScale n^d*(L+1)) ≤ n
+  rw [show 2*q*C*(scheduleScale n^d*(L+1)) = 2*(q*(C*scheduleScale n^d*(L+1))) by ac_rfl] at hbound
   omega
 
 /-- A log-polynomial is eventually dominated by its positive argument.
@@ -169,7 +165,7 @@ theorem principal_rate_eventually (C q : Nat) :
     _ = s^5 := rfl
 
 #print axioms polynomial_le_two_pow_eventually
-#print axioms growthScale_eventually_ge
+#print axioms scheduleScale_eventually_ge
 #print axioms exponential_scale_sublinear
 #print axioms sublinearExponent_mono
 #print axioms sublinearExponent_add
@@ -205,36 +201,36 @@ theorem scaledDivision_sublinear (A B : Nat → Nat)
 
 /-- Rounded integer principal exponent, uniformly in n for fixed C. -/
 theorem scheduled_principal_sublinear (C : Nat) :
-    SublinearExponent (fun n => n*(C*(growthScale n)^4*((growthScale n).log2+1)) /
-      (growthScale n)^5+1) := by
+    SublinearExponent (fun n => n*(C*(scheduleScale n)^4*((scheduleScale n).log2+1)) /
+      (scheduleScale n)^5+1) := by
   apply scaledDivision_sublinear
   · intro n
-    exact Nat.pow_pos (by unfold growthScale; omega)
+    exact Nat.pow_pos (by unfold scheduleScale; omega)
   · intro q
     obtain ⟨S,hS⟩ := principal_rate_eventually C q
     refine ⟨2^(2^(max 3 S)), fun n hn => hS _ ?_⟩
     exact Nat.le_trans (Nat.le_max_right 3 S)
-      (Nat.le_trans (growthScale_eventually_ge S n hn) (Nat.le_max_right _ _))
+      (Nat.le_trans (scheduleScale_eventually_ge S n hn) (Nat.le_max_right _ _))
 
 /-- The sparsification exponent includes its own rounded reciprocal rate. -/
 theorem scheduled_sparse_rate_sublinear :
-    SublinearExponent (fun n => n/growthScale n+1) := by
-  have h := scaledDivision_sublinear (fun _ => 1) growthScale
-    (fun n => by unfold growthScale; omega) (by
+    SublinearExponent (fun n => n/scheduleScale n+1) := by
+  have h := scaledDivision_sublinear (fun _ => 1) scheduleScale
+    (fun n => by unfold scheduleScale; omega) (by
       intro q
       refine ⟨2^(2^(max 3 q)), fun n hn => ?_⟩
       simp only [Nat.mul_one]
-      unfold growthScale
+      unfold scheduleScale
       exact Nat.le_trans (Nat.le_max_right 3 q)
-        (Nat.le_trans (growthScale_eventually_ge q n hn) (Nat.le_max_right _ _)))
+        (Nat.le_trans (scheduleScale_eventually_ge q n hn) (Nat.le_max_right _ _)))
   simpa only [Nat.mul_one] using h
 
 /-- Sum of all four uniform growth envelopes, with fixed constants.
 This is an exponent limit, not an upper bound on any machine runtime. -/
 theorem scheduled_combined_envelope_sublinear (C D d : Nat) :
-    SublinearExponent (fun n => (n/growthScale n+1) +
-      (n*(C*(growthScale n)^4*((growthScale n).log2+1))/(growthScale n)^5+1) +
-      2^(5+51200*(growthScale n)^20) + D*(growthScale n)^d*((n+2).log2+1)) :=
+    SublinearExponent (fun n => (n/scheduleScale n+1) +
+      (n*(C*(scheduleScale n)^4*((scheduleScale n).log2+1))/(scheduleScale n)^5+1) +
+      2^(5+51200*(scheduleScale n)^20) + D*(scheduleScale n)^d*((n+2).log2+1)) :=
   sublinearExponent_add
     (sublinearExponent_add
       (sublinearExponent_add scheduled_sparse_rate_sublinear (scheduled_principal_sublinear C))

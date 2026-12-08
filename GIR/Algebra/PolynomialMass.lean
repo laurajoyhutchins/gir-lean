@@ -11,6 +11,18 @@ def coefficientMass : Poly → Nat
   | [] => 0
   | (_, c) :: rest => c.natAbs + coefficientMass rest
 
+/-- The recursive stored-coefficient mass equals the sum of the absolute
+values of every stored entry, including repeated exponent vectors. -/
+theorem coefficientMass_eq_sum_natAbs (p : Poly) :
+    coefficientMass p = (p.map fun t => t.2.natAbs).sum := by
+  induction p with
+  | nil => rfl
+  | cons t p ih =>
+    rcases t with ⟨e,c⟩
+    simpa [coefficientMass] using congrArg (c.natAbs + ·) ih
+
+#print axioms coefficientMass_eq_sum_natAbs
+
 theorem coefficientMass_insert (e : Exponent) (c : Int) (p : Poly) :
     coefficientMass (insertTerm e c p) ≤ c.natAbs + coefficientMass p := by
   induction p with

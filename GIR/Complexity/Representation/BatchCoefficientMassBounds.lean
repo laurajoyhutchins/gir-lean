@@ -4,7 +4,7 @@ import GIR.Complexity.Representation.ScheduledBucketEnvelope
 collector has the exact reverse-cons traversal of SchemeBatches.batchesRev;
 encoding and framing are supplied by the actual batch implementation.
 This result does not charge the production or serialization of the batches. -/
-namespace GIR.Complexity.Representation.BatchCoefficientMassBounds
+namespace GIR.Complexity.BatchMassEnvelope
 open GIR.Counting GIR.Embedding GIR.RobustRetrieval
 
 def collectRev (s : Scheme I H) (cap : Nat) (emit : H → H → Nat → Mask → β) : List β :=
@@ -74,4 +74,4 @@ theorem scheduled_collect_mass (a b g n : Nat) (f : Formula)
 #print axioms collect_charge
 #print axioms collect_length
 #print axioms scheduled_collect_mass
-end GIR.Complexity.Representation.BatchCoefficientMassBounds
+end GIR.Complexity.BatchMassEnvelope

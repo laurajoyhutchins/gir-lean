@@ -1,5 +1,6 @@
 import GIR.Complexity.Representation.SignedTotals
 import GIR.Counting.AdviceEnumeration
+import GIR.Algebra.PolynomialMass
 
 /-! Adapt the projection/callback-weight pattern of NestedReceipt (#97)
 to the actual two-bucket accumulator. Charge every physical coefficient,
@@ -15,8 +16,6 @@ def contractPoly (s : Scheme I H) (eta gamma : H) (axis : Nat) (mask : Mask) : P
 
 def totalMass (a : SignedTotals) : Nat := a.positive+a.negative
 
-def physicalMass (p : Poly) : Nat := (p.map fun t => t.2.natAbs).sum
-
 /-- One contraction adds precisely its owned coefficients to the two buckets. -/
 def contractTotals (s : Scheme I H) (cap axis : Nat) (eta gamma : H)
     (mask : Mask) (a : SignedTotals) : SignedTotals :=
@@ -31,8 +30,9 @@ theorem contractTotals_value (s : Scheme I H) (cap axis : Nat) (eta gamma : H)
 theorem contractTotals_mass (s : Scheme I H) (cap axis : Nat) (eta gamma : H)
     (mask : Mask) (a : SignedTotals) :
     totalMass (contractTotals s cap axis eta gamma mask a) ≤
-      totalMass a + physicalMass (contractPoly s eta gamma axis mask) := by
-  exact ownedTotals_mass _ _ _ _
+      totalMass a + coefficientMass (contractPoly s eta gamma axis mask) := by
+  simpa only [coefficientMass_eq_sum_natAbs, totalMass, contractTotals] using
+    (ownedTotals_mass cap axis (contractPoly s eta gamma axis mask) a)
 
 private theorem foldl_project (xs : List α) (f : β → α → β) (g : γ → α → γ)
     (project : β → γ) (z : β) (h : ∀ a x, project (f a x) = g (project a) x) :
@@ -190,7 +190,7 @@ signed owned coefficients cancel. No bound on nonenumerated advice. -/
 theorem countSchemeTotalsFrom_mass (s : Scheme I H) (cap C : Nat) (a : SignedTotals)
     (h : ∀ eta ∈ adviceVectors s.domains, ∀ gamma ∈ adviceVectors s.domains,
       ∀ axis < s.width, ∀ mask,
-        physicalMass (contractPoly s (s.unpack eta) (s.unpack gamma) axis mask) ≤ C) :
+        coefficientMass (contractPoly s (s.unpack eta) (s.unpack gamma) axis mask) ≤ C) :
     totalMass (countSchemeTotalsFrom s cap a) ≤ totalMass a +
       (adviceVectors s.domains).length *
         (s.width*((adviceVectors s.domains).length*(maskVisits s.incidences.length cap*C))) := by

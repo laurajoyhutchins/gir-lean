@@ -48,6 +48,7 @@ import GIR.Complexity.Parameters.AdviceBudget
 import GIR.Complexity.Enumeration.NestedVisits
 import GIR.Complexity.Polynomial.PolynomialOperations
 import GIR.Complexity.Polynomial.OuterMagnitude
+import GIR.Complexity.Parameters.Scale
 import GIR.Complexity.Parameters.UniformParameters
 import GIR.Complexity.Parameters.ScheduledBudgets
 import GIR.Complexity.Polynomial.AccumulatorPrefixBounds
@@ -106,5 +107,10 @@ import GIR.Complexity.Machine.ContractionStream
 import GIR.Complexity.Machine.ScheduledStreamExecution
 import GIR.Complexity.Machine.CountOutputMachine
 import GIR.Complexity.Machine.CountOutputTape
+
+import GIR.Complexity.Polynomial.FactorCheckStructuralCost
+import GIR.Complexity.Machine.InsertionKeyMachine
+import GIR.Complexity.Machine.ProducerFrameMachine
+import GIR.Complexity.Representation.ProducerFramingBudget
 
 /-! Public import root. No final ETH theorem is asserted. -/

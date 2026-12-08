@@ -4,7 +4,7 @@ import GIR.Complexity.Machine.ContractionBatch
 /-! A fixed outer record iterator. Each batch carries its runtime axis
 and complete polynomial. This consumes a preloaded stream; a generator of
 GIR contractions must still be supplied by the geographic algorithm. -/
-namespace GIR.Complexity.Machine.ContractionStream
+namespace GIR.Complexity.ContractionStream
 open OAI.Algorithms.SubexponentialSAT
 open BitProgram StructuredCalls BinaryArithmetic ProgramEncoding
 open ContractionBatch (Batch)
@@ -187,4 +187,4 @@ theorem program_execution (cap : List Bool) (K : Nat) (bs : List Batch) (base : 
 #print axioms loop_eval
 #print axioms command_eval
 #print axioms program_execution
-end GIR.Complexity.Machine.ContractionStream
+end GIR.Complexity.ContractionStream

@@ -6,7 +6,7 @@ import GIR.Complexity.Parameters.ScheduledSupport
 /-! Apply the existing admitted-scheme degree and unique-support bounds
 to the actual generated batches. This is an input-volume and consumer
 allowance theorem, not a measured implementation of the batch generator. -/
-namespace GIR.Complexity.Representation.ScheduledBatchVolume
+namespace GIR.Complexity.ScheduledBatchVolume
 open GIR.Counting GIR.Embedding GIR.RobustRetrieval
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
@@ -106,4 +106,4 @@ theorem scheduled_stream_allowance (a b g n : Nat) (f : Formula)
 #print axioms scheduled_batches_within
 #print axioms scheduled_stream_length
 #print axioms scheduled_stream_allowance
-end GIR.Complexity.Representation.ScheduledBatchVolume
+end GIR.Complexity.ScheduledBatchVolume

@@ -4,7 +4,7 @@ import GIR.Complexity.Machine.ContractionStream
 /-! Connect the existing fixed contraction-stream machine to its actual
 scheduled input and the verified numeric envelopes. No generator is
 charged here: the whole encoded stream is preloaded on stack 12. -/
-namespace GIR.Complexity.Machine.ScheduledStreamExecution
+namespace GIR.Complexity.ScheduledStreamExecution
 open GIR.Counting GIR.Embedding GIR.RobustRetrieval
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
@@ -97,4 +97,4 @@ theorem execution (a b g n : Nat) (f : Formula)
 #print axioms initial_eq
 #print axioms initial_bounded
 #print axioms execution
-end GIR.Complexity.Machine.ScheduledStreamExecution
+end GIR.Complexity.ScheduledStreamExecution

@@ -3,7 +3,7 @@ import GIR.Complexity.Machine.PolynomialMachine
 
 /-! Runtime axis word followed by the complete framed polynomial. The
 signed totals survive across batches; batch generation is separate. -/
-namespace GIR.Complexity.Machine.ContractionBatch
+namespace GIR.Complexity.ContractionBatch
 open OAI.Algorithms.SubexponentialSAT
 open BitProgram StructuredCalls BinaryArithmetic ProgramEncoding
 open TermHeaderMachine (Data Code)
@@ -117,4 +117,4 @@ theorem program_execution (cap : List Bool) (K : Nat) (b : Batch) (d : Data)
 
 #print axioms command_eval
 #print axioms program_execution
-end GIR.Complexity.Machine.ContractionBatch
+end GIR.Complexity.ContractionBatch

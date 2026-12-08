@@ -1,4 +1,5 @@
 import GIR.Geography.UnifiedScheme
+import GIR.Complexity.Parameters.Scale
 import Mathlib.Tactic
 
 /-! Explicit, graph-independent resource envelopes for the coupled
@@ -8,13 +9,8 @@ on the cost of computing a prepared object. -/
 namespace GIR.Complexity
 open GIR.Counting GIR.Embedding GIR.RobustRetrieval
 
-/-- Selected once from the original ambient input size. -/
-def scheduleScale (n : Nat) : Nat := max 3 ((n+2).log2.log2)
 def scheduleRate (n : Nat) : Nat := (scheduleScale n)^5
 def scheduleWidth (n : Nat) : Nat := universalK (4*scheduleRate n)
-
-theorem scheduleScale_ge (n : Nat) : 3 ≤ scheduleScale n :=
-  le_max_left _ _
 
 theorem scheduleRate_ge (n : Nat) : 3 ≤ scheduleRate n := by
   have h := Nat.pow_le_pow_left (scheduleScale_ge n) 5

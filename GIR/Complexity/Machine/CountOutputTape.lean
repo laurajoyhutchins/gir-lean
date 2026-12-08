@@ -3,7 +3,7 @@ import OAI.Algorithms.SubexponentialSAT.BitProgramCompile
 
 /-! Retain the entire canonical count on the compiled physical tape.
 The primitive halt Boolean alone is not a count representation. -/
-namespace GIR.Complexity.Machine.CountOutputTape
+namespace GIR.Complexity.CountOutputTape
 open OAI.Algorithms.SubexponentialSAT
 open BitProgram
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
@@ -61,4 +61,4 @@ theorem primitive_execution (d : Data) (hr : CountOutputMachine.ready d)
 #print axioms primitive_stack_tape
 #print axioms encodeOutput_injective
 #print axioms primitive_execution
-end GIR.Complexity.Machine.CountOutputTape
+end GIR.Complexity.CountOutputTape
