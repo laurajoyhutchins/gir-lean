@@ -14,11 +14,15 @@ def contractionMassBudget (s : Scheme I H) (L : Nat) : Nat :=
   (2^s.variables.length *
     (1+(1+L)^s.incidences.length)^(s.predicates.length+s.incidences.length))^s.colors
 
-theorem schemeContract_mass_on_incidence (s : Scheme I H) (eta gamma : H)
-    (axis cap : Nat) (selection : Mask) (L : Nat)
+/-- Bound the entire stored contraction polynomial before any ownership
+filter or cancellation. This is the envelope needed by two-bucket
+accumulation, which cannot use just the magnitude of the signed readout. -/
+theorem schemeContract_polynomial_mass_on_incidence (s : Scheme I H) (eta gamma : H)
+    (axis : Nat) (selection : Mask) (L : Nat)
     (hL : ∀ (x : Nat → Bool) (i : I), i ∈ s.incidences → ∀ (remote : Bool),
       coefficientMass (schemeLinearPart s eta axis remote i x) ≤ L) :
-    (schemeContract s eta gamma axis cap selection).natAbs ≤
+    coefficientMass (product s.width ((List.range s.colors).map fun color =>
+      schemeClusterSum s eta gamma axis color (s.incidences.zip selection))) ≤
       contractionMassBudget s L := by
   let selected := s.incidences.zip selection
   let Q := 1+(1+L)^s.incidences.length
@@ -96,12 +100,26 @@ theorem schemeContract_mass_on_incidence (s : Scheme I H) (eta gamma : H)
         (fun j => ((s.variables[j]! : List Nat)[axis]!) == color)).length ≤ s.variables.length := by
       simpa using List.length_filter_le _ (List.range s.variables.length)
     exact hh.trans (Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by decide : 0 < 2) hv))
-  have hb := schemeContract_natAbs_le s eta gamma axis cap selection
+  have hb := coefficientMass_product s.width ((List.range s.colors).map fun color =>
+    schemeClusterSum s eta gamma axis color (s.incidences.zip selection))
   rw [List.map_map] at hb
   have hp := prod_le_pow (List.range s.colors)
     (fun color => coefficientMass (schemeClusterSum s eta gamma axis color selected))
     (2^s.variables.length*P) (fun color _ => hc color)
   exact hb.trans (by simpa [contractionMassBudget,P,Q,selected,Function.comp_def] using hp)
+
+/-- The historical signed-readout bound is retained as a consequence of
+the stronger physical mass bound. -/
+theorem schemeContract_mass_on_incidence (s : Scheme I H) (eta gamma : H)
+    (axis cap : Nat) (selection : Mask) (L : Nat)
+    (hL : ∀ (x : Nat → Bool) (i : I), i ∈ s.incidences → ∀ (remote : Bool),
+      coefficientMass (schemeLinearPart s eta axis remote i x) ≤ L) :
+    (schemeContract s eta gamma axis cap selection).natAbs ≤
+      contractionMassBudget s L := by
+  change (ownedSum cap axis (product s.width ((List.range s.colors).map fun color =>
+    schemeClusterSum s eta gamma axis color (s.incidences.zip selection)))).natAbs ≤ _
+  exact (ownedSum_natAbs_le_mass _ _ _).trans
+    (schemeContract_polynomial_mass_on_incidence s eta gamma axis selection L hL)
 
 /-- Compatibility wrapper for unrestricted decoder hypotheses. -/
 theorem schemeContract_mass_uniform (s : Scheme I H) (eta gamma : H)
@@ -158,6 +176,7 @@ theorem multiplication_prefix_mass (p q : Poly) (j : Nat) :
   simp only [coefficientMass,Nat.zero_add] at h
   exact h.trans (Nat.mul_le_mul_right _ (coefficientMass_take_le p j))
 
+#print axioms schemeContract_polynomial_mass_on_incidence
 #print axioms schemeContract_mass_on_incidence
 #print axioms schemeContract_mass_uniform
 #print axioms signedFoldl_mass
