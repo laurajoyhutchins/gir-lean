@@ -250,9 +250,9 @@ theorem visits_exact (e : Exponent) (rev p : Poly) (base next : Data)
     | miss ht hstep htail =>
       have he : e ≠ f := by
         intro h
-        simp [h] at htest
-        rw [ht] at htest
-        cases htest
+        have hh : test e w.payload = true := htest.trans (by simp [h])
+        rw [ht] at hh
+        cases hh
       have hs := hstep.1
       have hc := hstep.2
       change _ = (if test e w.payload then base.stacks 10 else _) at hs
