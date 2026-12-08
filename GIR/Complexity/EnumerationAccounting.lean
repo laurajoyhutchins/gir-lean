@@ -1,5 +1,4 @@
 import GIR.Counting.AdviceEnumeration
-import Mathlib.Tactic
 
 /-! Exact callback counts for the actual streamed counting folds.
 The counts are not bit costs: a callback, prefixRev extension, or branch

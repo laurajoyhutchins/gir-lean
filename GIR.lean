@@ -70,4 +70,8 @@ import GIR.Complexity.NestedSignedTotals
 import GIR.Complexity.BatchTraversal
 import GIR.Complexity.BatchVolumeArithmetic
 
+import GIR.Complexity.ScheduledBucketEnvelope
+import GIR.Complexity.BucketPrefixes
+import GIR.Complexity.BatchMassEnvelope
+
 /-! Public import root. No final ETH theorem is asserted. -/

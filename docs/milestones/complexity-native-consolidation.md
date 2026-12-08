@@ -27,3 +27,33 @@ Source: #102 head `3a8b4084d05d89eec3aed6658cf5d4055dad0bf5`. Exact core-only re
 - `GIR/Complexity/BatchVolumeArithmetic.lean`: `04d1ddc7539a5e3105760766207492a407c5a8bd`
 
 The existing PolynomialSupport and DegreeAccounting modules are replaced with the exact #102 compatibility wrappers (respectively blobs `6c7cf061389d4ccdcc0a38dbcafecf9a92f791d3` and `fd55d2fd5793903e4eda5475b4341ee06f63dda9`). The retained Finset proof bodies in PolynomialSupport are byte-for-byte identical after excluding axiom print directives; DegreeAccounting is an import-only wrapper. All public names are retained. These two wrappers and full combined root have not been independently kernel-replayed. The underlying support core, degree core and ScheduledSupport were checked without Mathlib or slices (18 explicit audits); BatchTraversal and BatchVolumeArithmetic are separately checked native modules; NestedSignedTotals was replayed on #102. No changes to vendor or runtime definitions. The cumulative mass path requires further coordinated compatibility refactors; it and the machine closure are deliberately excluded. Do not mistake the numerical volume and callback bounds for actual generation or execution.
+
+## Third packet: cumulative mass and prefix accounting
+
+Exact source blobs from #102 head 3a8b4084d05d89eec3aed6658cf5d4055dad0bf5. Prior local qualification: #99 comments at 3ea13b136121b7f36b4a518fc0c80d25921b0dc8 and 468ddec3f6f4cfd5799bd3921b074ae639b6975c (25 + 17 audits); #101 clean 47-module native replay at d2d6e7011ae9e6eee667d060f09f544ae49d5ea0 and BucketPrefixes replay at 300807f30011e39aca77f273554e3c20fe46766a; #102 native nested collector replay. All were pinned Lean 4.34.1, permitted foundations only. The cumulative mass proof bounds the *physical* coefficient sum before ownership and cancellation, not the net signed answer. The prefix history is proof-only. The current integration reuses exact source blobs and checks that the ten shared native files that differ between #8 and #102 are precisely the coordinated refactors listed below; all other common GIR files match. No vendor changes.
+
+New modules:
+- `ClusterMassCore`: `06f5aa5ecf57fb4ab13994aa01f1c4b500b42777`
+- `RetrievalMagnitudeCore`: `42e3c37444157594785f5886a0f7b10378ec9794`
+- `AccumulatorMagnitudeCore`: `ff958d8f5a7cbe3ddf1f2a590b4c6e689aa58fae`
+- `DecoderAdviceCore`: `44a8e40173b4f1f6b8db9b630fb109f4a528559c`
+- `ScheduledPhysicalMass`: `a52a402adf3a228fe3d29d1aca5ccd6851de83b3`
+- `NestedMassEnvelope`: `d9df6673be48d1308bad480dc6a89b195b9d978e`
+- `PhysicalMassExponent`: `ee66b7edc7e77915b0f472bb98a48c95046955a6`
+- `ScheduledBucketEnvelope`: `90635ef9fc47c75be4111344dc6a9859b28f52df`
+- `BucketPrefixes`: `2b0c9612e7fba0700c865e327df52e1fda28c0a1`
+- `BatchMassEnvelope`: `13949f3d63791f9ad8c93391306b3b5e11f0cf49`
+
+Coordinated existing module replacements:
+- `GIR/Algebra/PolynomialMass.lean`: `54fb69cf3378a785d4dbff913c6c1cc99f12378c`
+- `GIR/Complexity/EnumerationAccounting.lean`: `91d3523ec9868320f67ce7b7f2f5b7f7a66f8690`
+- `GIR/Complexity/ContractionBounds.lean`: `c2bc13434e72051a5d548fce7fc903f814563807`
+- `GIR/Complexity/ClusterMass.lean`: `c651366be23a4740708b9dd556443e1721a6fc12`
+- `GIR/Complexity/RetrievalMagnitude.lean`: `1ebfaa09d7a54802f45dcc0040e0f86215f24649`
+- `GIR/Complexity/AccumulatorMagnitude.lean`: `0bdebc4ad4213841d5a70818502bd416dc549743`
+- `GIR/Complexity/AdviceBudget.lean`: `1d3eecfe8f151a7f47b3c9a8daa85b050bf1f1c5`
+- `GIR/Complexity/ConcreteMagnitude.lean`: `754adca994d0da196983152ffe9b89fe7659a748`
+- `GIR/Complexity/OuterMagnitude.lean`: `1bc4532d7b5c4f9d4957bc7d78b87791833c6601`
+- `GIR/Complexity/ScheduledBudgets.lean`: `cb194de8dde88c3d2acad9b9062f37a3e8e62006`
+
+Public declarations moved into native core modules retain their names; compatibility imports retain the prior surface. Three existing core-only changes have exact replay receipts; seven compatibility refactors have not been qualified in the full root. Prior prefix replay used the earlier NestedSignedTotals revision; #102 adds generic collector lemmas and retains the bucket definitions. This packet is a consolidation of previously verified native proof slices, not a fresh exact combined-head replay. The existing #8 CI jobs were still in progress when checked. No signed arithmetic machine, serializer, generator, complete leaf, or uniform runtime theorem is asserted. Do not merge #102 as a whole based on this packet.

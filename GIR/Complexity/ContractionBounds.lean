@@ -17,7 +17,7 @@ theorem schemeContract_natAbs_le (s : Scheme I H) (eta gamma : H)
     schemeClusterSum s eta gamma axis color (s.incidences.zip selection)
   change (ownedSum cap axis (product s.width factors)).natAbs ≤
     (factors.map coefficientMass).prod
-  exact (ownedSum_natAbs_le_mass _ _ _).trans (coefficientMass_product _ _)
+  exact Nat.le_trans (ownedSum_natAbs_le_mass _ _ _) (coefficientMass_product _ _)
 
 #print axioms schemeContract_natAbs_le
 
