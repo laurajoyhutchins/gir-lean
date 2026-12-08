@@ -78,7 +78,9 @@ theorem literalFactorReceipt_uniform (p : Prepared) (eta : Hints) (axis : Nat)
       exact ⟨hl.1,hl.2,by change l.2 ≤ linearVisitBudget p D m t + K + (K+2)*K + 1; change l.2 ≤ linearVisitBudget p D m t at hc; omega⟩
   | true =>
     simp only [literalFactorReceipt,if_true]
-    exact ⟨scalar_support u D _,scalar_keys_nodup u _,by unfold literalVisitBudget; omega⟩
+    exact ⟨scalar_support u D _,scalar_keys_nodup u _,by
+      change 1 ≤ linearVisitBudget p D m t + K + (K+2)*K + 1
+      exact Nat.succ_le_succ (Nat.zero_le _)⟩
 
 private theorem sum_visits_le (xs : List α) (f : α → Nat) (B : Nat)
     (h : ∀ x ∈ xs, f x ≤ B) : (xs.map f).sum ≤ B*xs.length := by
