@@ -126,6 +126,7 @@ import GIR.Complexity.ScheduledClusterProduction
 import GIR.Complexity.ScheduledClusterEnvelope
 import GIR.Complexity.PreparedContractProduction
 import GIR.Complexity.PreparedBatchProduction
+import GIR.Complexity.Mathematical.Section46
 
 import GIR.Complexity.ScheduledDFS
 
