@@ -109,4 +109,6 @@ import GIR.Complexity.InsertionKeyMachine
 
 import GIR.Complexity.ScheduledCountOutput
 
+import GIR.Complexity.InsertionRecordSplice
+
 /-! Public import root. No final ETH theorem is asserted. -/
