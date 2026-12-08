@@ -129,4 +129,6 @@ import GIR.Complexity.PreparedBatchProduction
 
 import GIR.Complexity.ScheduledDFS
 
+import GIR.Complexity.OccurrenceProducer
+
 /-! Public import root. No final ETH theorem is asserted. -/
