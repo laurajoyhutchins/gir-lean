@@ -39,7 +39,7 @@ theorem keyPayload_injective (e f : Exponent) :
     rw [h]
 
 theorem keyPayload_reverse_eq (e f : Exponent) :
-    keyPayload e |>.reverse = (keyPayload f).reverse ↔ e = f := by
+    (keyPayload e).reverse = (keyPayload f).reverse ↔ e = f := by
   constructor
   · intro h
     apply (keyPayload_injective e f).mp
@@ -65,7 +65,8 @@ theorem compareKey_eval (e f : Exponent) (d : Data)
   rw [hcurrent,hquery,List.length_reverse,List.length_reverse] at hn
   rw [hcurrent,hquery] at ha
   have hanswer : out.regs 4 = decide (e = f) := by
-    simpa only [keyPayload_reverse_eq,eq_comm] using ha
+    rw [keyPayload_reverse_eq f e] at ha
+    simpa only [eq_comm] using ha
   exact ⟨n,hn,out,ht,hanswer,h0,h1,h2,h3,h4,h5,h6⟩
 
 theorem keyPayload_length (e : Exponent) (H : Nat)
