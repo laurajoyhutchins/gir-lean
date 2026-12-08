@@ -130,7 +130,7 @@ private theorem overflow (c : Config) (a b : List Bool)
     (hu : c.stacks 1 = true :: b) (hf : c.regs 2 = false) :
     ∃ d : Config, Trace program 7 c d ∧ d.pc = none ∧ d.regs 2 = false := by
   have h : ∃ d : Config, run 7 c = some d ∧ d.pc = none ∧ d.regs 2 = false := by
-    simp (disch := decide) [run, step, hp, ha, hu, hf, execInstr, readRegs]
+    simp (config := { maxSteps := 1000000 }) (disch := decide) [run, step, hp, ha, hu, hf, execInstr, readRegs]
   obtain ⟨d, hd, hrest⟩ := h
   exact ⟨d, run_trace 7 c d hd, hrest⟩
 

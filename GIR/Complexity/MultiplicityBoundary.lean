@@ -17,7 +17,7 @@ private theorem decode_eq_ofDigits (w : List Bool) :
   induction w with
   | nil => rfl
   | cons b w ih =>
-    cases b <;> simp [toNat, bitVal, Nat.ofDigits, ih]
+    cases b <;> simp [BinaryArithmetic.toNat, bitVal, Nat.ofDigits, ih]
 
 theorem restore_binaryNat (u c : Nat) (suffix : List Bool) :
     ∃ r : Receipt,
