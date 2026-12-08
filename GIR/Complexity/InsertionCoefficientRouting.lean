@@ -79,7 +79,7 @@ theorem add_eval (d : Data) (hready : ready d) (c v : Int)
   have hb2 : b.stacks 2 = binaryNat m := by rw [hs]; simp
   have hvalue : signedValue (b.regs 10) (binaryNat m) = c+v := by
     rw [← hb2]
-    change signedValue (b.regs 10) (b.stacks 2) = c+v
+    change ProducerCoefficientMachine.signedValue (b.regs 10) (b.stacks 2) = c+v
     rw [hval]
     change signedValue (d.regs 24) (d.stacks 12)+signedValue (d.regs 12) (d.stacks 4) = c+v
     rw [hc,hv,hsc,hsv,input_value,input_value]
@@ -161,6 +161,8 @@ theorem exhausted_eval (d : Data) (hready : ready d) (c : Int)
   · have h12 : a.stacks 12 = d.stacks 12 := by simp [a,zeroState]
     have h4 : (a.stacks 4).length = 1 := by simp [a,zeroState]
     rw [h12,h4] at ht
+    have hw : (d.stacks 12).length+1+1 = (d.stacks 12).length+2 := by omega
+    rw [hw] at ht
     omega
   · simp [hs]
   · simpa using hsg
