@@ -13,3 +13,7 @@ Fix a reviewed finite-alphabet operational cost contract, relate it to the actua
 - All new declarations must pass pinned Lean kernel replay; record exact revision, commands and transitive axiom dependencies. No sorry, admit, unauthorized axioms, or weaker surrogate.
 - Include focused independent regression or differential fixtures where useful; finite fixtures alone cannot close the milestone.
 - Integrate narrower lemma PRs into this branch; merge the milestone only when its mathematical acceptance result and all declared dependencies are qualified.
+
+## Completion boundary (2026-12-08)
+
+Baseline 1913d53389cb8c50bfcf4288574647fdbac1c48c passed full kernel/axiom replay (48008939054) and focused qualification (48008939077). Candidate ScheduledCountOutput composes actual stream consumption, global nonnegativity from countScheme_exact, and relocated canonical count finalization into one fixed program, with explicit trace and prefix-space allowances. Its new proof requires CI; no generator premise is hidden. Remaining work includes measured production from actual geographic construction, occurrence header generation and multiplicity, uniform numeric envelope on all terminal sizes and DFS composition. This is not a raw-input runtime theorem.
