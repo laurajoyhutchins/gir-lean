@@ -9,6 +9,7 @@ namespace GIR.Complexity.TermProductPreparation
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls
+open scoped BigOperators
 open TermProductRouting (Data Code productRegs productStacks keyPort magnitudePort signPort)
 
 theorem regs_inj : Function.Injective productRegs := by
@@ -143,6 +144,55 @@ theorem command_eval (H W : Nat) (xs ys : List Nat) (c v : Int)
   · intro i hi h7' h12'
     have hk' : i ≠ keyPort := by intro h; rw [h] at hi; change 24 < 24 at hi; omega
     exact (hef i hi).trans ((hbf i h7' h12' hk').trans (hframe i (Or.inl hi)))
+
+/-- The initial volume exceeding the final volume can come only from
+the two consumed input payloads. Unrelated storage is not charged. -/
+theorem volume_le (d e : Fin 46 → List Bool)
+    (h : ∀ i : Fin 46, i ≠ 24 → i ≠ 35 → (d i).length ≤ (e i).length) :
+    stackBits d ≤ stackBits e + (d 24).length + (d 35).length := by
+  have hpoint : ∀ i : Fin 46, (d i).length ≤ (e i).length +
+      (if i = 24 then (d 24).length else 0) +
+      (if i = 35 then (d 35).length else 0) := by
+    intro i
+    by_cases h24 : i = 24
+    · subst i
+      simp
+    by_cases h35 : i = 35
+    · subst i
+      simp
+    · simpa [h24,h35] using h i h24 h35
+  unfold stackBits
+  calc
+    (∑ i : Fin 46, (d i).length) ≤ ∑ i : Fin 46, ((e i).length +
+      (if i = 24 then (d 24).length else 0) +
+      (if i = 35 then (d 35).length else 0)) := Finset.sum_le_sum (fun i _ => hpoint i)
+    _ = _ := by simp [Finset.sum_add_distrib]
+
+/-- Cancel all preserved storage from the preparation potential.
+In particular, the allowance is independent of the size of the
+existing sparse accumulator or archived operands. -/
+theorem preparationTime_le (d e : Fin 46 → List Bool) (t B : Nat)
+    (ht : t+2*stackBits e ≤ 2*stackBits d+B)
+    (h7 : d 7 = []) (h12 : d 12 = []) (hacc : d 36 = [false])
+    (hclean : ∀ i : Fin 46, 24 ≤ i.val → i ≠ 24 → i ≠ 35 → i ≠ 36 → d i = [])
+    (he36 : e 36 = [false])
+    (hframe : ∀ i : Fin 46, i.val < 24 → i ≠ 7 → i ≠ 12 → e i = d i) :
+    t ≤ 2*((d 24).length+(d 35).length)+B := by
+  have hv := volume_le d e (by
+    intro i h24 h35
+    by_cases hi : i.val < 24
+    · by_cases h : i = 7
+      · subst i; simp [h7]
+      by_cases h' : i = 12
+      · subst i; simp [h12]
+      rw [hframe i hi h h']
+    · by_cases h : i = 36
+      · subst i; simp [hacc,he36]
+      simp [hclean i (by omega) h24 h35 h])
+  omega
+
+#print axioms volume_le
+#print axioms preparationTime_le
 
 #print axioms compute_eval
 #print axioms command_eval
