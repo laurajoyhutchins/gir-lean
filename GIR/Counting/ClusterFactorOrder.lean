@@ -150,9 +150,5 @@ theorem globalUnchecked_equiv_ungroupedProduct (s : Scheme I H) (n cap : Nat) (f
 #print axioms clusterProduct_equiv_ungroupedProduct
 #print axioms globalUnchecked_equiv_ungroupedProduct
 
-/-- Compatibility names for concurrently developed milestone branches. -/
-abbrev clusterProduct_flat := @clusterProduct_equiv_ungroupedProduct
-abbrev globalUnchecked_flat := @globalUnchecked_equiv_ungroupedProduct
-
 
 end GIR.Counting.MarkedExpansion

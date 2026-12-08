@@ -291,10 +291,6 @@ theorem joinedAssignments_perm_globalWords (s : Scheme I H) (n cap : Nat) (f : F
 #print axioms joinedAssignments_perm_variableWords
 #print axioms joinedAssignments_perm_globalWords
 
-/-- Compatibility names for concurrently developed milestone branches. -/
-abbrev schemeAssignmentMultiplicity := @joinedAssignments_perm_globalWords
-abbrev assignment_enumeration_perm := @joinedAssignments_perm_variableWords
-
 
 end ClusterEnumeration
 end GIR.Counting

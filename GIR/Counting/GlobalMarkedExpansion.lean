@@ -134,10 +134,5 @@ theorem markedReference_equiv_sum_globalUnchecked (s : Scheme I H) (n cap : Nat)
 #print axioms selectedRowsProduct_equiv_ungroupedProduct
 #print axioms markedReference_equiv_sum_globalUnchecked
 
-/-- Compatibility names for concurrently developed milestone branches. -/
-abbrev markedReference_globalExpansion := @markedReference_equiv_sum_globalUnchecked
-abbrev rowRemoteProduct_flat := @rowRemoteProduct_equiv_incidenceProduct
-abbrev selectedRows_flat := @selectedRowsProduct_equiv_ungroupedProduct
-
 
 end GIR.Counting.MarkedExpansion

@@ -63,8 +63,8 @@ Canonical names follow [the shared proof conventions](../proof-conventions.md).
 exponents; `OwnershipPartition` includes coefficient-equivalent recovery.
 `DegreeAccounting` combines incidence, clause, cluster and valid-contraction
 bounds. `SelectionTruncation` and `MaskEnumeration` retain independent
-roles. Previous module imports and declaration names are compatibility shims
-until dependent milestones migrate. The earlier CI receipt predates this
+roles. Legacy import-only modules and declaration aliases are removed; consumers
+must import the canonical modules and use the canonical declarations directly. The earlier CI receipt predates this
 refactor; the new candidate must be qualified independently. No shared namespace
 migration, changes to runtime operators, or strengthened proof hypotheses.
 

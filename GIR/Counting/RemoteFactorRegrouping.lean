@@ -311,11 +311,5 @@ theorem selectedClause_equiv_local_mul_remote (s : Scheme I H) (n cap : Nat) (f 
 
 #print axioms selectedClause_equiv_local_mul_remote
 
-/-- Compatibility names for concurrently developed milestone branches. -/
-abbrev selectedClause_split := @selectedClause_equiv_local_mul_remote
-abbrev scalar_mul_one := @one_mul_equiv_of_width
-abbrev scalar_mul_neg := @negOne_mul_equiv_neg_of_width
-abbrev regroupProduct := @product_optionalFactors_equiv_separated
-
 
 end GIR.Counting.MarkedExpansion

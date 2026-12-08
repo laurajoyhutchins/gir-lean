@@ -280,11 +280,5 @@ theorem globalChecked_eq_ite_checksAll (s : Scheme I H) (eta gamma : H) (axis : 
 
 #print axioms globalChecked_eq_ite_checksAll
 
-/-- Compatibility names for concurrently developed milestone branches. -/
-abbrev checkedFactor_congr := @checkedClusterFactor_eq_of_clusterAgree
-abbrev tuple_product_global := @clusterAssignmentProduct_eq_globalChecked
-abbrev schemeContract_global := @schemeContract_eq_globalAssignmentSum
-abbrev globalChecked_gate := @globalChecked_eq_ite_checksAll
-
 
 end GIR.Counting

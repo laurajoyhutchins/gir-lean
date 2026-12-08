@@ -1,6 +1,6 @@
 import GIR.Counting.CountingObservation
-import GIR.Algebra.OwnershipRecovery
-import GIR.Counting.FactorDegree
+import GIR.Algebra.OwnershipPartition
+import GIR.Counting.DegreeAccounting
 
 /-! All coordinate splits are representations of a single signed marked
 reference. Its admitted degree budget makes ownership exhaustive. -/
@@ -67,30 +67,30 @@ theorem markedReference_axis_independent (s : Scheme I H) (eta : H)
     (fun i _ => markedUnsatisfied_axis_independent s eta a b i x)]
 
 private theorem product_degree_map (w a : Nat) (xs : List α) (p : α → Poly)
-    (hi : α → Nat) (h : ∀ t ∈ xs, DegreeWindow w a (hi t) 0 (p t)) :
-    DegreeWindow w a (xs.map hi).sum 0 (product w (xs.map p)) := by
+    (hi : α → Nat) (h : ∀ t ∈ xs, DegreeBounds w a (hi t) 0 (p t)) :
+    DegreeBounds w a (xs.map hi).sum 0 (product w (xs.map p)) := by
   let fs := xs.map fun t => (p t,hi t,(0 : Nat))
-  have hf : ∀ t ∈ fs, DegreeWindow w a t.2.1 t.2.2 t.1 := by
+  have hf : ∀ t ∈ fs, DegreeBounds w a t.2.1 t.2.2 t.1 := by
     intro t ht
     obtain ⟨v,hv,rfl⟩ := List.mem_map.mp ht
     exact h v hv
   have hz : (xs.map (fun _ => (0 : Nat))).sum = 0 := by induction xs <;> simp_all
-  simpa [fs,List.map_map,Function.comp_def,hz] using degreeWindow_product w a fs hf
+  simpa [fs,List.map_map,Function.comp_def,hz] using degreeBounds_product w a fs hf
 
 private theorem markedUnsatisfied_degree (s : Scheme I H) (eta : H) (a : Nat)
     (i : I) (x : Nat → Bool)
     (hw : ∀ t ∈ s.terms i, t.degree.length = s.width) :
-    DegreeWindow s.width a (incidenceDegreeBudget s i) 0 (markedUnsatisfied s eta a i x) := by
-  have hl := schemeLinearPart_degreeWindow s eta a false i x hw
-  have hr := degreeWindow_mono (schemeLinearPart_degreeWindow s eta a true i x hw)
+    DegreeBounds s.width a (incidenceMaxTotalDegree s i) 0 (markedUnsatisfied s eta a i x) := by
+  have hl := schemeLinearPart_degreeBounds s eta a false i x hw
+  have hr := degreeBounds_mono (schemeLinearPart_degreeBounds s eta a true i x hw)
     (Nat.le_refl _) (Nat.zero_le _)
-  have hd : DegreeWindow s.width a (incidenceDegreeBudget s i) 0 (markedDecoder s eta a i x) :=
-    degreeWindow_add _ _ hl hr
+  have hd : DegreeBounds s.width a (incidenceMaxTotalDegree s i) 0 (markedDecoder s eta a i x) :=
+    degreeBounds_add _ _ hl hr
   unfold markedUnsatisfied
   split
-  · exact degreeWindow_add _ _
-      (degreeWindow_mono (degreeWindow_scalar s.width a 1) (Nat.zero_le _) (Nat.le_refl _))
-      (degreeWindow_neg _ hd)
+  · exact degreeBounds_add _ _
+      (degreeBounds_mono (degreeBounds_scalar s.width a 1) (Nat.zero_le _) (Nat.le_refl _))
+      (degreeBounds_neg _ hd)
   · exact hd
 
 private theorem sum_flatMap_nat (xs : List α) (ys : α → List β) (v : β → Nat) :
@@ -101,18 +101,18 @@ private theorem sum_flatMap_nat (xs : List α) (ys : α → List β) (v : β →
 
 theorem markedReference_degreeWindow (s : Scheme I H) (n cap : Nat) (f : Formula)
     (h : SchemeValid s n cap f) (eta : H) (a : Nat) (x : Nat → Bool) :
-    DegreeWindow s.width a (s.width*cap) 0 (schemeMarkedReference s eta a x) := by
-  let cost := fun row => ((rowIncidences s row).map (incidenceDegreeBudget s)).sum
+    DegreeBounds s.width a (s.width*cap) 0 (schemeMarkedReference s eta a x) := by
+  let cost := fun row => ((rowIncidences s row).map (incidenceMaxTotalDegree s)).sum
   have hrow (row : Nat) :
-      DegreeWindow s.width a (cost row) 0 (schemeMarkedClause s eta a row x) := by
+      DegreeBounds s.width a (cost row) 0 (schemeMarkedClause s eta a row x) := by
     have hp := product_degree_map s.width a (rowIncidences s row)
-      (fun i => markedUnsatisfied s eta a i x) (incidenceDegreeBudget s)
+      (fun i => markedUnsatisfied s eta a i x) (incidenceMaxTotalDegree s)
       (fun i hi => markedUnsatisfied_degree s eta a i x
         (fun t ht => (h.markers i (List.mem_filter.mp hi).1 t ht).1))
     unfold schemeMarkedClause
-    exact degreeWindow_add _ _
-      (degreeWindow_mono (degreeWindow_scalar s.width a 1) (Nat.zero_le _) (Nat.le_refl _))
-      (degreeWindow_neg _ hp)
+    exact degreeBounds_add _ _
+      (degreeBounds_mono (degreeBounds_scalar s.width a 1) (Nat.zero_le _) (Nat.le_refl _))
+      (degreeBounds_neg _ hp)
   have hp := product_degree_map s.width a (List.range s.predicates.length)
     (fun row => schemeMarkedClause s eta a row x) cost (fun row _ => hrow row)
   have hperm := bucket_perm (fun i => (s.edge i).1) (List.range s.predicates.length)
@@ -120,7 +120,7 @@ theorem markedReference_degreeWindow (s : Scheme I H) (n cap : Nat) (f : Formula
       rw [h.dimensions.2]
       exact (h.endpoints i hi).1))
   have he : ((List.range s.predicates.length).map cost).sum =
-      (s.incidences.map (incidenceDegreeBudget s)).sum := by
+      (s.incidences.map (incidenceMaxTotalDegree s)).sum := by
     unfold cost rowIncidences
     rw [← sum_flatMap_nat]
     have sum_perm (xs ys : List Nat) (hp : xs.Perm ys) : xs.sum = ys.sum := by
@@ -129,8 +129,8 @@ theorem markedReference_degreeWindow (s : Scheme I H) (n cap : Nat) (f : Formula
       | cons a _ ih => simp [ih]
       | swap a b l => simp only [List.sum_cons]; omega
       | trans _ _ h1 h2 => exact h1.trans h2
-    exact sum_perm _ _ (hperm.map (incidenceDegreeBudget s))
-  apply degreeWindow_mono hp
+    exact sum_perm _ _ (hperm.map (incidenceMaxTotalDegree s))
+  apply degreeBounds_mono hp
   · rw [he]
     exact h.degreeBudget
   · exact Nat.le_refl _
@@ -142,7 +142,7 @@ theorem markedReference_recover (s : Scheme I H) (n cap : Nat) (f : Formula)
     ((List.range s.width).map fun axis =>
       ownedSum cap axis (schemeMarkedReference s eta axis x)).sum =
         atOne (schemeMarkedReference s eta 0 x) :=
-  common_reference_owner_recovery (markedReference_degreeWindow s n cap f h eta 0 x)
+  sum_ownedSum_eq_atOne_of_polyEq (markedReference_degreeWindow s n cap f h eta 0 x)
     h.width_pos (polyEq_refl _) (fun a => schemeMarkedReference s eta a x)
     (fun a _ => markedReference_axis_independent s eta a 0 x)
 

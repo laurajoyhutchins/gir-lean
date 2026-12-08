@@ -125,11 +125,5 @@ theorem markedReference_equiv_sum_selectedRows (s : Scheme I H) (n cap : Nat) (f
 #print axioms schemeMarkedClause_equiv_sum_taggedSelections
 #print axioms markedReference_equiv_sum_selectedRows
 
-/-- Compatibility names for concurrently developed milestone branches. -/
-abbrev markedReference_selectedRows := @markedReference_equiv_sum_selectedRows
-abbrev rowSelection_expansion := @schemeMarkedClause_equiv_sum_taggedSelections
-abbrev rowSelectionPoly_perm := @rowSelectionPoly_equiv_of_perm
-abbrev selectedRowsProduct_perm := @selectedRowsProduct_equiv_of_perm
-
 
 end GIR.Counting.MarkedExpansion

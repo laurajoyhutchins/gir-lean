@@ -94,12 +94,4 @@ theorem foldMasks_eq_boundedWeightMasks_sum (f : Mask → Int) (n cap : Nat) (z 
 #print axioms foldMasks_eq_boundedWeightMasks_sum
 
 
-/-! Compatibility names for active dependent milestones. Use canonical names in new proofs. -/
-abbrev lowMasks := @boundedWeightMasks
-abbrev foldMasks_spec := @foldMasks_eq_boundedWeightMasks_foldl
-abbrev lowMasks_mem := @boundedWeightMasks_mem_iff
-abbrev lowMasks_nodup := @boundedWeightMasks_nodup
-abbrev lowMasks_once := @boundedWeightMasks_count_eq_one
-abbrev foldMasks_sum := @foldMasks_eq_boundedWeightMasks_sum
-
 end GIR.Counting
