@@ -55,7 +55,7 @@ def signedValue (sign : Bool) (w : List Bool) : Int :=
   if sign then -(BinaryArithmetic.toNat w : Int) else (BinaryArithmetic.toNat w : Int)
 
 theorem magnitudeMul_eval (d : Data) (hr : ready d) :
-    ∃ t (e : Data) (w : List Bool), Eval magnitudeMul t d e ∧
+    ∃ (t : Nat) (e : Data) (w : List Bool), Eval magnitudeMul t d e ∧
       t ≤ 100*((d.stacks 0).length+(d.stacks 1).length+1)^2+1 ∧
       BinaryArithmetic.toNat w = BinaryArithmetic.toNat (d.stacks 0) * BinaryArithmetic.toNat (d.stacks 1) ∧
       w.length ≤ (d.stacks 0).length+(d.stacks 1).length+1 ∧
@@ -82,7 +82,7 @@ theorem magnitudeMul_eval (d : Data) (hr : ready d) :
   · exact embedState_register_frame lowRegs id d b 9 (by decide)
 
 theorem normalize_eval (d : Data) (h3 : d.stacks 3 = []) (h4 : d.stacks 4 = []) :
-    ∃ t (e : Data), Eval normalize t d e ∧ t ≤ 17*(d.stacks 2).length+29 ∧
+    ∃ (t : Nat) (e : Data), Eval normalize t d e ∧ t ≤ 17*(d.stacks 2).length+29 ∧
       e.stacks = Function.update d.stacks 2 (binaryNat (BinaryArithmetic.toNat (d.stacks 2))) ∧
       e.regs 8 = d.regs 8 ∧ e.regs 9 = d.regs 9 := by
   let a := CanonicalWordProgram.state (d.regs ∘ normRegs) (d.stacks 2) []
@@ -156,14 +156,15 @@ theorem signProduct_eval (d : Data) (m : Nat) (hw : d.stacks 2 = binaryNat m) :
       | nil =>
         cases bit <;> simp [BinaryArithmetic.toNat,bitVal] at hv ⊢ <;> omega
       | cons j js =>
-        have hm : m ≠ 0 := by intro h; subst m; simp at hword
+        have hm : m ≠ 0 := by intro h; rw [h,binaryNat_zero] at hword; contradiction
         simp [hm]
+    have hp : tail.head?.isSome = !tail.isEmpty := by cases tail <;> rfl
     refine ⟨e,hrun,?_,?_,?_,?_⟩
     · funext i
       fin_cases i <;> simp [e,v,z,c,b,a,StructuredProgram.Atom.eval,
         StructuredProgram.Atom.instr,StructuredProgram.State.ofCfg,execInstr,readRegs,hd]
     · simp [e,v,z,c,b,a,StructuredProgram.Atom.eval,
-        StructuredProgram.Atom.instr,StructuredProgram.State.ofCfg,execInstr,readRegs,hd,← htest]
+        StructuredProgram.Atom.instr,StructuredProgram.State.ofCfg,execInstr,readRegs,hd,hp,← htest]
     · simp [e,v,z,c,b,a,StructuredProgram.Atom.eval,
         StructuredProgram.Atom.instr,StructuredProgram.State.ofCfg,execInstr,readRegs,hd]
     · simp [e,v,z,c,b,a,StructuredProgram.Atom.eval,
@@ -173,7 +174,7 @@ theorem signProduct_eval (d : Data) (m : Nat) (hw : d.stacks 2 = binaryNat m) :
 preserved sources and empty work stacks. This is the multiplication
 callback for a future measured polynomial insertion/product loop. -/
 theorem command_eval (d : Data) (hr : ready d) :
-    ∃ t (e : Data), Eval command t d e ∧
+    ∃ (t : Nat) (e : Data), Eval command t d e ∧
       t ≤ 100*((d.stacks 0).length+(d.stacks 1).length+1)^2+
         17*((d.stacks 0).length+(d.stacks 1).length+1)+36 ∧
       e.stacks = Function.update d.stacks 2
