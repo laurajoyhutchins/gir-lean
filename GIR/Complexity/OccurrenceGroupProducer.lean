@@ -40,6 +40,7 @@ def advanceIndex : Code := .seq (atom (.set 0 true))
 def visit : Code := .seq readField (.seq compare
   (.seq (.ite 4 emitIndex (.base .skip)) advanceIndex))
 
+set_option maxHeartbeats 2000000 in
 private theorem readField_eval (rs : Fin 8 → Bool)
     (word tail query index acc : List Bool) :
     ∃ rf, Eval readField (6*word.length+4)
@@ -58,7 +59,9 @@ private theorem readField_eval (rs : Fin 8 → Bool)
       ((projectState parserRegs parserStacks a).withPC (some ParserProgram.frameProgram.entry))
       (bl.withPC none) := by
     rw [ha]
-    simpa only [List.append_nil] using ParserProgram.frame_trace word tail [] (rs 0) (rs 1)
+    have h := ParserProgram.frame_trace word tail [] (rs 0) (rs 1)
+    rw [List.append_nil] at h
+    exact h
   let e := embedState parserRegs parserStacks a bl
   let rf := e.regs
   have h := eval_call_from_state ParserProgram.frameProgram parserRegs parserStacks a
@@ -76,6 +79,7 @@ private theorem readField_eval (rs : Fin 8 → Bool)
   rw [he] at h
   exact ⟨rf,h⟩
 
+set_option maxHeartbeats 2000000 in
 private theorem compare_eval (rs : Fin 8 → Bool)
     (source payload query index acc : List Bool) :
     ∃ t rf, t ≤ 20*(payload.length+query.length+1)+1 ∧
@@ -109,6 +113,7 @@ private theorem compare_eval (rs : Fin 8 → Bool)
   · exact Nat.add_le_add_right ht 1
   · exact (embedState_register _ _ _ _ cmpRegs.injective 4).trans hans
 
+set_option maxHeartbeats 2000000 in
 private theorem emitIndex_eval (rs : Fin 8 → Bool)
     (source query index acc : List Bool) :
     ∃ rf, Eval emitIndex (7*index.length+5+(3*index.length+3+(5*index.length+7)+1))
@@ -186,6 +191,7 @@ def visitCost (word query : List Bool) (i : Nat) : Nat :=
 /-- One actual original-ID visit emits the current occurrence exactly when
 the original variable matches the runtime query. The counter advances
 even on a mismatch. Both source suffix and query are preserved. -/
+set_option maxHeartbeats 2000000 in
 theorem visit_eval (rs : Fin 8 → Bool) (word query tail acc : List Bool) (i : Nat) :
     ∃ t rf, t ≤ visitCost word query i ∧
       Eval visit t
