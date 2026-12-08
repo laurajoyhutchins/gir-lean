@@ -124,6 +124,92 @@ theorem uniform_receipts_given_factor (C : Nat) (G : Nat → Nat)
   rw [Nat.pow_add, Nat.pow_add]
   ac_rfl
 
+/-- Primitive sizes actually appearing in the non-assignment budget.
+The support bases include intermediate products, not only final support. -/
+def factorDimensions (a b g n : Nat) (f : Formula) : Nat :=
+  let p := scheduledPrepared a b g n f
+  let s := preparedView p
+  let cap := scheduledCap a b g n
+  let B := clusterBound a b g n
+  let F := s.predicates.length+s.incidences.length
+  let E := (p.incidences.zip (fullEnvelopeMask p)).length
+  let k := universalK (4*b)
+  B+s.colors+F+(F*(s.width*cap)+1)^s.width+outerSupport s cap+
+    p.keys.length+(p.blocks.map List.length).sum+p.blocks.length+
+    p.placement.predicates.length+E+2^(2*k)+2^(2*p.placement.k)+
+    (E+1)^(2*p.placement.k)+databaseSizeRun k
+
+/-- Every non-assignment charge is a fixed polynomial of the explicit
+primitive dimensions. In particular no power of the batch count or
+assignment count is hidden inside a coefficient of this polynomial. -/
+set_option maxHeartbeats 1000000 in
+theorem batchFactor_polynomial (a b g n : Nat) (f : Formula) :
+    batchFactor a b g n f ≤ 100*(factorDimensions a b g n f+1)^6 := by
+  let p := scheduledPrepared a b g n f
+  let s := preparedView p
+  let cap := scheduledCap a b g n
+  let B := clusterBound a b g n
+  let F := s.predicates.length+s.incidences.length
+  let E := (p.incidences.zip (fullEnvelopeMask p)).length
+  let k := universalK (4*b)
+  let K := (F*(s.width*cap)+1)^s.width
+  let O := outerSupport s cap
+  let Q := 2^(2*k)
+  let R := 2^(2*p.placement.k)
+  let U := (E+1)^(2*p.placement.k)
+  let T := databaseSizeRun k
+  let M := factorDimensions a b g n f
+  have hm : M = B+s.colors+F+K+O+p.keys.length+
+      (p.blocks.map List.length).sum+p.blocks.length+p.placement.predicates.length+
+      E+Q+R+U+T := rfl
+  have hB : B ≤ M := by omega
+  have hg : s.colors ≤ M := by omega
+  have hF : F ≤ M := by omega
+  have hK : K ≤ M := by omega
+  have hO : O ≤ M := by omega
+  have hkeys : p.keys.length ≤ M := by omega
+  have hslots : (p.blocks.map List.length).sum ≤ M := by omega
+  have hblocks : p.blocks.length ≤ M := by omega
+  have hpred : p.placement.predicates.length ≤ M := by omega
+  have hE : E ≤ M := by omega
+  have hQ : Q ≤ M := by omega
+  have hR : R ≤ M := by omega
+  have hU : U ≤ M := by omega
+  have hT : T ≤ M := by omega
+  let l := (p.keys.length+2)*Q+1+(R+2)*T
+  let v := l+R+(R+2)*R+1
+  let c := E+v*E+(((U+2)*U+1)*U+1)*E+U+E+(U+2)*U+1
+  let x := 2*p.keys.length*(p.blocks.map List.length).sum+p.blocks.length+
+    (p.placement.predicates.length*c+E*l)
+  let L := (M+2)*M+1+(M+2)*M
+  let V := L+M+(M+2)*M+1
+  let C := M+V*M+(((M+2)*M+1)*M+1)*M+M+M+(M+2)*M+1
+  let X := 2*M*M+M+(M*C+M*L)
+  have hl : l ≤ L := by unfold l L; gcongr
+  have hv : v ≤ V := by unfold v V; gcongr
+  have hc : c ≤ C := by unfold c C; gcongr
+  have hx : x ≤ X := by unfold x X; gcongr
+  have hfactor : batchFactor a b g n f =
+      s.colors*(2*(2*B+1)+(((K+2)*K+1)*K+1)*F+(K+2)*K+2+x)+
+        (((O+2)*O+1)*O+1)*s.colors+s.colors+O+1 := by
+    unfold batchFactor scheduledClusterExtraBudget clusterFactorVisitBudget
+      clauseVisitBudget literalVisitBudget linearVisitBudget outerProductVisits
+    simp only [Nat.mul_one, Nat.one_add]
+    rfl
+  rw [hfactor]
+  calc
+    _ ≤ M*(2*(2*M+1)+(((M+2)*M+1)*M+1)*M+(M+2)*M+2+X)+
+        (((M+2)*M+1)*M+1)*M+M+M+1 := by gcongr
+    _ ≤ _ := by
+      have h : 100*(M+1)^6 =
+        (M*(2*(2*M+1)+(((M+2)*M+1)*M+1)*M+(M+2)*M+2+X)+
+          (((M+2)*M+1)*M+1)*M+M+M+1) +
+          (99*M^6+594*M^5+1486*M^4+1982*M^3+1489*M^2+593*M+99) := by
+        unfold X C V L
+        ring
+      omega
+
+#print axioms batchFactor_polynomial
 #print axioms batchVisitEnvelope_factored
 #print axioms actual_receipts_factored
 #print axioms uniform_cluster_rate
