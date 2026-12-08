@@ -65,4 +65,9 @@ import GIR.Complexity.ScheduledIncidenceBounds
 import GIR.Complexity.TraversalProjection
 import GIR.Complexity.InsertionCursor
 
+import GIR.Complexity.ScheduledSupport
+import GIR.Complexity.NestedSignedTotals
+import GIR.Complexity.BatchTraversal
+import GIR.Complexity.BatchVolumeArithmetic
+
 /-! Public import root. No final ETH theorem is asserted. -/
