@@ -13,7 +13,7 @@ theorem scheduled_countScheme_natAbs_le (a b g n : Nat) (f : Formula)
     let cap := scheduledCap a b g n
     (countScheme s cap).natAbs ≤
       domainCard s.domains^2 * maskLeafCount s.incidences.length cap *
-        s.width * contractionMassBudget s (2^(4*universalK (4*b)+1)) := by
+        s.width * contractionMassBudget s (2^(3*universalK (4*b)+1)) := by
   let s := preparedView (scheduledPrepared a b g n f)
   let cap := scheduledCap a b g n
   apply countScheme_natAbs_le
