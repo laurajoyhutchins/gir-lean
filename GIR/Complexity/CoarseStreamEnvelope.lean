@@ -1,5 +1,5 @@
 import GIR.Complexity.ScheduledStreamInput
-import GIR.Complexity.UniformBatchRate
+import GIR.Complexity.UniformTerminalDensity
 import Mathlib.Tactic
 
 /-! Coarse polynomial overhead at the actual scheduled stream boundary.
@@ -8,7 +8,9 @@ This deliberately spends a common resource allowance on every dimension.
 It does not assert that the producer is implemented or that its intermediate
 storage is bounded by the final stream. -/
 namespace GIR.Complexity.CoarseStreamEnvelope
-open GIR.Counting GIR.Embedding GIR.RobustRetrieval
+open GIR.Counting GIR.Embedding GIR.RobustRetrieval GIR.Reduction GIR.Sparsification
+open OAI.Algorithms.SubexponentialSAT
+open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BatchVolumeArithmetic ScheduledBatchVolume
 
 theorem volume_le (W H L S J M : Nat)
@@ -185,6 +187,46 @@ theorem uniform_support_rate (C : Nat) :
     _ = 2^(W*(U+20*(P+1))) := by rw [← Nat.pow_mul, Nat.mul_comm (U+20*(P+1)) W]
     _ ≤ _ := Nat.pow_le_pow_right (by decide) hExp
 
+/-- The two potentially exponential stream dimensions share one uniform
+rate on the actual reduced terminal. The batch polynomial prefactor is
+retained rather than silently treated as a constant. -/
+theorem uniform_terminal_support_and_batches :
+    ∃ E : Nat → Nat, SublinearExponent E ∧
+      ∀ n (F : RawCNF n),
+      (∀ D ∈ F, D.Nodup) →
+      (F.map ExecCNF.clauseSet).Nodup →
+      (∀ D ∈ F, D.length ≤ 3) →
+      SparsePriority.select (ExecCNF.formulaSet F) (scheduleThreshold n) = none →
+      validInput n (toGIR F) = true →
+      let t := reduce n (toGIR F)
+      let r := scheduleRate n
+      supportBound 1 r r t.n t.formula + batchCount 1 r r t.n t.formula ≤
+        (1+(3*t.n/r+1)*(2*scheduleWidth n))*2^(E n) := by
+  obtain ⟨C,hC⟩ := uniform_terminal_density
+  obtain ⟨E,hE,hs⟩ := uniform_support_rate C
+  obtain ⟨H,hH,hj⟩ := uniform_terminal_batch_rate
+  refine ⟨fun n => E n+H n, sublinearExponent_add hE hH, ?_⟩
+  intro n F hnodup hF hw ht hv
+  let t := reduce n (toGIR F)
+  let r := scheduleRate n
+  have hS := hs n t.n (hC n F hnodup hF hw ht) t.formula
+    (reduce_validGraph n (toGIR F) hv)
+  have hJ := hj n F hnodup hF hw ht hv
+  dsimp only at hJ
+  let P := (3*t.n/r+1)*(2*scheduleWidth n)
+  have h1 : 2^(E n) ≤ 2^(E n+H n) :=
+    Nat.pow_le_pow_right (by decide) (by omega)
+  have h2 : 2^(H n) ≤ 2^(E n+H n) :=
+    Nat.pow_le_pow_right (by decide) (by omega)
+  change supportBound 1 r r t.n t.formula + batchCount 1 r r t.n t.formula ≤
+    (1+P)*2^(E n+H n)
+  calc
+    _ ≤ 2^(E n)+P*2^(H n) := Nat.add_le_add hS hJ
+    _ ≤ 2^(E n+H n)+P*2^(E n+H n) :=
+      Nat.add_le_add h1 (Nat.mul_le_mul_left P h2)
+    _ = _ := by ring
+
+#print axioms uniform_terminal_support_and_batches
 #print axioms uniform_support_rate
 #print axioms volume_le
 #print axioms allowance_le
