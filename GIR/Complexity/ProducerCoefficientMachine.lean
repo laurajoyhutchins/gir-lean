@@ -108,7 +108,7 @@ theorem normalize_eval (d : Data) (h3 : d.stacks 3 = []) (h4 : d.stacks 4 = []) 
     · subst i
       have hh := embedState_stack normRegs normStacks d b normStacks.injective 0
       change e.stacks 2 = binaryNat (CounterPrograms.value (d.stacks 2)) at hh
-      simpa only [CounterPrograms.value_eq_toNat] using hh
+      simpa only [CounterPrograms.value_eq_toNat,Function.update_self] using hh
     rw [Function.update_of_ne hi]
     by_cases h : i = 3
     · subst i
