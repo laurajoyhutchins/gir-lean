@@ -18,7 +18,7 @@ def timeBound (L y : Nat) : Nat := L*(19*y+17)+3
 /-- Include the generated halt instruction in the measured execution. -/
 theorem division_trace (regs : Fin 4 → Bool) (den : List Unit) (xs : List Bool)
     (hd : 0 < den.length) :
-    ∃ t out, t ≤ timeBound xs.length den.length ∧
+    ∃ (t : Nat) (out : Data), t ≤ timeBound xs.length den.length ∧
       Trace program t ((frame (data regs 0 den.length 0) xs.reverse []).withPC
         (some program.entry)) (out.withPC none) ∧
       decodeCoord (out.stacks 4) = decodeCoord xs / den.length ∧
@@ -34,7 +34,7 @@ The overhead is a single program-dependent constant, independent of
 both operands. This is a preloaded configuration-to-configuration result. -/
 theorem division_primitive (regs : Fin 4 → Bool) (den : List Unit) (xs : List Bool)
     (hd : 0 < den.length) :
-    ∃ out, Computation.RunsIn (primitive program).step
+    ∃ (out : Data), Computation.RunsIn (primitive program).step
       (primitiveOverhead program * timeBound xs.length den.length)
       (primitiveCfg program ((frame (data regs 0 den.length 0) xs.reverse []).withPC
         (some program.entry))) (primitiveCfg program (out.withPC none)) ∧
@@ -82,7 +82,7 @@ exact division leaves the remainder empty. -/
 theorem binomial_trace (regs : Fin 4 → Bool) (n j : Nat) (hj : j < n) :
     let xs := encodeCoord (2*n+1) ((GIR.RobustRetrieval.statsRun n j).1*(n-j))
     let den := List.replicate (j+1) ()
-    ∃ t out, t ≤ (2*n+1)*(19*n+17)+3 ∧
+    ∃ (t : Nat) (out : Data), t ≤ (2*n+1)*(19*n+17)+3 ∧
       Trace program t ((frame (data regs 0 den.length 0) xs.reverse []).withPC
         (some program.entry)) (out.withPC none) ∧
       decodeCoord (out.stacks 4) = (GIR.RobustRetrieval.statsRun n (j+1)).1 ∧

@@ -51,7 +51,7 @@ private theorem frame_update (s : Fin 3 → List Bool) (i : Fin 3) (v input outp
 private theorem widenAtom_eval (a : Atom 4 3) (d : State 4 3) (input output : List Bool) :
     (widenAtom a).eval (frame d input output) = frame (a.eval d) input output := by
   cases d with
-  | mk regs stacks =>
+  | mk regs stks =>
     cases a <;> simp [widenAtom,Atom.eval,Atom.instr,State.ofCfg,execInstr,frame_stack,frame_update] <;> rfl
 
 theorem widen_eval {c : Cmd 4 3} {t : Nat} {a b : State 4 3}
@@ -121,7 +121,7 @@ private theorem local_data (d : State 4 3) (r y : Nat)
     (h0 : d.stacks 0 = List.replicate r true) (h1 : d.stacks 1 = List.replicate y true)
     (h2 : d.stacks 2 = []) : d = data d.regs r y 0 := by
   cases d with
-  | mk regs stacks =>
+  | mk regs stks =>
     congr 1
     funext i
     have hi : i = 0 ∨ i = 1 ∨ i = 2 := by omega

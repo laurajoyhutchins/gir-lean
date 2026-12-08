@@ -10,7 +10,7 @@ open OAI.Algorithms.SubexponentialSAT.BitProgram
 def program := compiled cancelCommand 0 0
 
 theorem cancel_trace (regs : Fin 4 → Bool) (xs ys : List Unit) :
-    ∃ t out, t ≤ 12*ys.length+8 ∧
+    ∃ (t : Nat) (out : Data), t ≤ 12*ys.length+8 ∧
       Trace program t
         ((data regs xs.length ys.length 0).withPC (some program.entry))
         (out.withPC none) ∧

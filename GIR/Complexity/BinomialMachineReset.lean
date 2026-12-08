@@ -169,9 +169,9 @@ theorem canonical_next (n j : Nat) (q s : List Bool)
     BinomialWord.valid n (j+1) ⟨binaryNat (toNat q),binaryNat (toNat s)⟩ := by
   have hv (v : Nat) : toNat (binaryNat v) = v := by
     rw [← CounterPrograms.value_eq_toNat,← CanonicalWordProgram.ofDigits_eq_value,binaryNat_decode]
-  exact ⟨(hv _).trans hq,(hv _).trans hs,
-    binaryNat_length_le (hq ▸ (statsRun_bounds n (j+1)).1),
-    binaryNat_length_le (hs ▸ (statsRun_bounds n (j+1)).2)⟩
+  have hqb : toNat q ≤ 2^n := by rw [hq]; exact (statsRun_bounds n (j+1)).1
+  have hsb : toNat s ≤ 2^n := by rw [hs]; exact (statsRun_bounds n (j+1)).2
+  exact ⟨(hv _).trans hq,(hv _).trans hs,binaryNat_length_le hqb,binaryNat_length_le hsb⟩
 
 def updateCommand : Code := .seq command reset
 
