@@ -1,5 +1,6 @@
 import GIR.Complexity.UniformBatchRate
 import GIR.SAT.Sparsification.Density
+import GIR.Results.ExactLeaf
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseBudget
 
 /-! Discharge the actual reduced-terminal size hypothesis in the uniform
