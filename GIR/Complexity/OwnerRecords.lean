@@ -88,8 +88,8 @@ theorem callback_contract (cap : List Bool) :
   have he : Eval markLow 1 d e := by
     exact .base (.atom _ _)
   have hflag : e.regs 8 = low cap bits := by
-    change !(d.regs 0) = decide (toNat bits ≤ toNat cap)
-    cases hh : d.regs 0 <;> simp_all [Nat.not_lt]
+    change (!(d.regs 0)) = decide (toNat bits ≤ toNat cap)
+    cases hh : d.regs 0 <;> simp_all
   have hcFrame (i : Fin 6) (h1 : i ≠ 1) (h3 : i ≠ 3) (h4 : i ≠ 4) :
       c.stacks i = a.stacks i := by
     simp [c,b,StackRoutines.transferStacks,StackRoutines.copyStacks,h1,h3,h4]
@@ -98,7 +98,9 @@ theorem callback_contract (cap : List Bool) :
     change d.stacks i = a.stacks i
     rw [hstack i (by
       rintro ⟨j,hj⟩
-      fin_cases j <;> simp [cmpStacks] at hj <;> contradiction)]
+      fin_cases j
+      · exact h3 hj.symm
+      · exact h4 hj.symm)]
     exact hcFrame i h1 h3 h4
   have hePayload : e.stacks 1 = [] := by
     change d.stacks 1 = []
@@ -173,7 +175,7 @@ theorem split_scan_correct (cap axis : Nat) (e : Exponent) :
   rw [← ownerScan_beq]
   unfold ownerScan prefixWords targetWords
   simp only [List.any_map,Function.comp_def,low_binary]
-  cases h : e[axis]? <;> simp [h]
+  cases h : e[axis]? <;> simp
 
 #print axioms callback_contract
 #print axioms scan_eval
