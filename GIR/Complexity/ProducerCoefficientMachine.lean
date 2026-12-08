@@ -107,7 +107,8 @@ theorem normalize_eval (d : Data) (h3 : d.stacks 3 = []) (h4 : d.stacks 4 = []) 
     by_cases hi : i = 2
     · subst i
       have hh := embedState_stack normRegs normStacks d b normStacks.injective 0
-      simpa [b,CounterPrograms.value_eq_toNat] using hh
+      change e.stacks 2 = binaryNat (CounterPrograms.value (d.stacks 2)) at hh
+      simpa only [CounterPrograms.value_eq_toNat] using hh
     rw [Function.update_of_ne hi]
     by_cases h : i = 3
     · subst i
@@ -156,7 +157,7 @@ theorem signProduct_eval (d : Data) (m : Nat) (hw : d.stacks 2 = binaryNat m) :
       | nil =>
         cases bit <;> simp [BinaryArithmetic.toNat,bitVal] at hv ⊢ <;> omega
       | cons j js =>
-        have hm : m ≠ 0 := by intro h; rw [h,binaryNat_zero] at hword; contradiction
+        have hm : m ≠ 0 := by intro h; rw [h,binaryNat_zero] at hword; cases hword
         simp [hm]
     have hp : tail.head?.isSome = !tail.isEmpty := by cases tail <;> rfl
     refine ⟨e,hrun,?_,?_,?_,?_⟩
