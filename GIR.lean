@@ -131,5 +131,6 @@ import GIR.Complexity.ScheduledDFS
 
 import GIR.Complexity.OccurrenceProducer
 import GIR.Complexity.OccurrenceGroupProducer
+import GIR.Complexity.OccurrenceReductionMachine
 
 /-! Public import root. No final ETH theorem is asserted. -/
