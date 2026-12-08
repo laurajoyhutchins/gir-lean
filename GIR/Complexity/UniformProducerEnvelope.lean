@@ -1,0 +1,131 @@
+import GIR.Complexity.PreparedBatchProduction
+import GIR.Complexity.UniformBatchRate
+import Mathlib.Tactic
+
+/-! Factor the actual source receipt into a geographic assignment rate
+and a support/decoder overhead. Structural visits only, not machine time.
+The separation is exact enough to avoid redoing individual visit proofs. -/
+namespace GIR.Complexity.UniformProducerEnvelope
+open GIR.Counting GIR.Embedding GIR.RobustRetrieval
+open PreparedBatchProduction ScheduledBatchVolume
+
+def clusterBound (a b g n : Nat) : Nat :=
+  n/g+schemeSlack g (universalK (4*b))
+
+/-- The non-assignment overhead, including the outer contraction and
+emission. All terms are taken from the existing structural budget. -/
+def batchFactor (a b g n : Nat) (f : Formula) : Nat :=
+  let p := scheduledPrepared a b g n f
+  let s := preparedView p
+  let cap := scheduledCap a b g n
+  let B := clusterBound a b g n
+  let F := s.predicates.length+s.incidences.length
+  let K := (F*(s.width*cap)+1)^s.width
+  s.colors*(2*(2*B+1)+(((K+2)*K+1)*K+1)*F+
+    (K+2)*K+2+scheduledClusterExtraBudget a b g n f (fullEnvelopeMask p))+
+    outerProductVisits s cap+s.colors+outerSupport s cap+1
+
+theorem batchVisitEnvelope_factored (a b g n : Nat) (f : Formula) :
+    batchVisitEnvelope a b g n f ≤
+      batchFactor a b g n f * 2^(clusterBound a b g n) := by
+  let p := scheduledPrepared a b g n f
+  let s := preparedView p
+  let cap := scheduledCap a b g n
+  let B := clusterBound a b g n
+  let F := s.predicates.length+s.incidences.length
+  let K := (F*(s.width*cap)+1)^s.width
+  let D := (((K+2)*K+1)*K+1)*F+(K+2)*K+2+
+    scheduledClusterExtraBudget a b g n f (fullEnvelopeMask p)
+  let O := outerProductVisits s cap+s.colors+outerSupport s cap+1
+  have hpow : 1 ≤ 2^B := by have h := Nat.two_pow_pos B; omega
+  have ho : O ≤ O*2^B := by
+    simpa using Nat.mul_le_mul_left O hpow
+  change s.colors*((2*B+1)*2^(B+1)+D*2^B)+
+    outerProductVisits s cap+s.colors+outerSupport s cap+1 ≤
+      (s.colors*(2*(2*B+1)+(((K+2)*K+1)*K+1)*F+
+        (K+2)*K+2+scheduledClusterExtraBudget a b g n f (fullEnvelopeMask p))+
+        outerProductVisits s cap+s.colors+outerSupport s cap+1)*2^B
+  calc
+    _ = s.colors*(2*(2*B+1)+D)*2^B+O := by
+      rw [Nat.pow_succ]
+      unfold D O
+      ring
+    _ ≤ s.colors*(2*(2*B+1)+D)*2^B+O*2^B :=
+      Nat.add_le_add_left ho _
+    _ = _ := by unfold D O; ring
+
+theorem actual_receipts_factored (a b g n : Nat) (f : Formula)
+    (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
+    (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
+    ((scheduledBatchReceipts a b g n f).map Prod.snd).sum ≤
+      batchCount a b g n f * batchFactor a b g n f *
+        2^(clusterBound a b g n) := by
+  have h := scheduledBatchReceipts_charge a b g n f ha hab hg hv
+  change ((scheduledBatchReceipts a b g n f).map Prod.snd).sum ≤
+    batchCount a b g n f * batchVisitEnvelope a b g n f at h
+  exact h.trans (by
+    rw [Nat.mul_assoc]
+    exact Nat.mul_le_mul_left _ (batchVisitEnvelope_factored a b g n f))
+
+/-- Density blow-up is accounted for against the original ambient n,
+not against the reduced occurrence variable count N. -/
+theorem uniform_cluster_rate (C : Nat) :
+    ∃ E : Nat → Nat, SublinearExponent E ∧
+      ∀ n N, N ≤ C*(scheduleScale n)^4*n →
+        clusterBound 1 (scheduleRate n) (scheduleRate n) N ≤ E n := by
+  refine ⟨fun n => n*(C*(growthScale n)^4*((growthScale n).log2+1))/
+    (growthScale n)^5+1+2^(5+51200*(growthScale n)^20),
+    sublinearExponent_add (scheduled_principal_sublinear C)
+      scheduled_slack_envelope_sublinear, ?_⟩
+  intro n N hN
+  let s := scheduleScale n
+  let r := scheduleRate n
+  have hr : 0 < r := by have h := scheduleRate_ge n; omega
+  have hlog : 1 ≤ s.log2+1 := by omega
+  have hmul : N ≤ n*(C*s^4*(s.log2+1)) := by
+    calc
+      _ ≤ C*s^4*n := hN
+      _ ≤ (C*s^4*n)*(s.log2+1) := by
+        simpa using Nat.mul_le_mul_left (C*s^4*n) hlog
+      _ = _ := by ring
+  have hdiv : N/r ≤ n*(C*s^4*(s.log2+1))/r :=
+    (Nat.le_div_iff_mul_le hr).2 ((Nat.div_mul_le_self N r).trans hmul)
+  have hslack := scheduledSlack_le n
+  change N/r+schemeSlack r (universalK (4*r)) ≤
+    n*(C*s^4*(s.log2+1))/r+1+2^(5+51200*s^20)
+  change schemeSlack r (universalK (4*r)) ≤ 2^(5+51200*s^20) at hslack
+  omega
+
+/-- Combine the two already available uniform enumeration rates with
+one explicitly remaining support/decoder overhead premise. No preloaded
+advice or machine transition is asserted by this theorem. -/
+theorem uniform_receipts_given_factor (C : Nat) (G : Nat → Nat)
+    (hG : SublinearExponent G)
+    (A : Nat → Nat → Formula → Nat)
+    (hfactor : ∀ n N, N ≤ C*(scheduleScale n)^4*n →
+      ∀ f : Formula, validGraph N (f.map (List.map Prod.fst)) = true →
+      batchFactor 1 (scheduleRate n) (scheduleRate n) N f ≤ A n N f*2^(G n)) :
+    ∃ E : Nat → Nat, SublinearExponent E ∧
+      ∀ n N, N ≤ C*(scheduleScale n)^4*n →
+      ∀ f : Formula, validGraph N (f.map (List.map Prod.fst)) = true →
+        ((scheduledBatchReceipts 1 (scheduleRate n) (scheduleRate n) N f).map Prod.snd).sum ≤
+          ((3*N/scheduleRate n+1)*(2*scheduleWidth n))*A n N f*2^(E n) := by
+  obtain ⟨J,hJ,hj⟩ := uniform_batch_rate C
+  obtain ⟨B,hB,hb⟩ := uniform_cluster_rate C
+  refine ⟨fun n => J n+G n+B n,
+    sublinearExponent_add (sublinearExponent_add hJ hG) hB, ?_⟩
+  intro n N hN f hv
+  let r := scheduleRate n
+  have hr := schedule_parameters_valid n
+  have ht := actual_receipts_factored 1 r r N f hr.1 hr.2.1 hr.2.2 hv
+  have h := Nat.mul_le_mul (Nat.mul_le_mul (hj n N hN f hv) (hfactor n N hN f hv))
+    (Nat.pow_le_pow_right (by decide : 0 < 2) (hb n N hN))
+  refine ht.trans (h.trans ?_)
+  rw [Nat.pow_add, Nat.pow_add]
+  ac_rfl
+
+#print axioms batchVisitEnvelope_factored
+#print axioms actual_receipts_factored
+#print axioms uniform_cluster_rate
+#print axioms uniform_receipts_given_factor
+end GIR.Complexity.UniformProducerEnvelope
