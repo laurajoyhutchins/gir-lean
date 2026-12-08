@@ -92,7 +92,7 @@ def countRun (g k d cap n : Nat) (f : Formula) : Option Nat := do
   if !validGraph n rows || d ≥ k then none else
   let p := place g k n rows
   if !placementOK n rows p || !balanceOK n rows p then none else
-  let prep := prepareFast p d f
+  let prep := prepare p d f
   if !supportOK prep cap then none else
   let z := countPrepared prep cap
   if z < 0 then none else some z.toNat
@@ -111,7 +111,7 @@ def admittedRun (a b g n : Nat) (f : Formula) : Option Nat := do
   if !placementOK n rows p || !balanceOK n rows p || !globalBudgetOK n d a b p then
     none
   else
-    let prep := prepareFast p d f
+    let prep := prepare p d f
     if !supportOK prep cap then none else
     let z := countPrepared prep cap
     if z < 0 then none else some z.toNat
