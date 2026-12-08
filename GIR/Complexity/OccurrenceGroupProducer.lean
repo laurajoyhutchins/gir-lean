@@ -223,4 +223,115 @@ theorem visit_eval (rs : Fin 8 → Bool) (word query tail acc : List Bool) (i : 
     · simpa only [visit,hmatch,if_neg] using hr.seq (hc.seq (hcond.seq ha))
 
 #print axioms visit_eval
+
+private def popTag : Code := atom (.pop 0 5 6)
+def scanLoop : Code := .while 5 (.seq visit popTag)
+def scan : Code := .seq popTag scanLoop
+
+private theorem popTag_eval (rs : Fin 8 → Bool) (tag : Bool)
+    (source query index acc : List Bool) :
+    Eval popTag 1
+      (state rs (tag::source) [] query [] [] index acc [])
+      (state (readRegs rs 5 6 (some tag)) source [] query [] [] index acc []) := by
+  apply Eval.base
+  have h := StructuredProgram.Eval.atom (.pop (0 : Fin 8) (5 : Fin 8) 6)
+    (state rs (tag::source) [] query [] [] index acc [])
+  convert h using 1
+  apply congrArg₂ StructuredProgram.State.mk
+  · rfl
+  · funext j; fin_cases j <;> rfl
+
+private def cursor (words : List (List Bool)) (suffix : List Bool) : List Bool :=
+  match words with
+  | [] => suffix
+  | w::ws => Encoding.frame w++Encoding.encodeList id ws++suffix
+
+/-- Selected occurrence records in forward index order. This is the
+specification of the actual scan, not an input to its command. -/
+def groupWords (query : List Bool) : List (List Bool) → Nat → List (List Bool)
+  | [],_ => []
+  | w::ws,i =>
+    if w = query then Encoding.encodeNat (2*i)::groupWords query ws (i+1)
+    else groupWords query ws (i+1)
+
+def scanCost (query : List Bool) : List (List Bool) → Nat → Nat
+  | [],_ => 2
+  | w::ws,i => visitCost w query i+scanCost query ws (i+1)+2
+
+private theorem scanLoop_eval (words : List (List Bool)) (query suffix : List Bool)
+    (i : Nat) (rs : Fin 8 → Bool) (htag : rs 5 = !words.isEmpty)
+    (acc : List (List Bool)) :
+    ∃ t rf, t+1 ≤ scanCost query words i ∧
+      Eval scanLoop t
+        (state rs (cursor words suffix) [] query.reverse [] []
+          (Encoding.encodeNat (2*i)) (Encoding.encodeList id acc) [])
+        (state rf suffix [] query.reverse [] [] (Encoding.encodeNat (2*(i+words.length)))
+          (Encoding.encodeList id ((groupWords query words i).reverse++acc)) []) := by
+  induction words generalizing i rs acc with
+  | nil =>
+    have hf : rs 5 = false := htag
+    exact ⟨1,rs,by decide,Eval.while_false hf⟩
+  | cons w ws ih =>
+    let tail := Encoding.encodeList id ws++suffix
+    let acc' := if w = query then Encoding.encodeNat (2*i)::acc else acc
+    have hacc : (if w = query then true::(Encoding.frame (Encoding.encodeNat (2*i))++
+        Encoding.encodeList id acc) else Encoding.encodeList id acc) =
+        Encoding.encodeList id acc' := by
+      by_cases h : w = query <;> simp [acc',h,Encoding.encodeList]
+    obtain ⟨t,r1,ht,hv⟩ := visit_eval rs w query tail (Encoding.encodeList id acc) i
+    rw [hacc] at hv
+    let r2 := readRegs r1 5 6 (some (!ws.isEmpty))
+    have hr2 : r2 5 = !ws.isEmpty := by simp [r2,readRegs]
+    have hp : Eval popTag 1
+        (state r1 tail [] query.reverse [] [] (Encoding.encodeNat (2*(i+1)))
+          (Encoding.encodeList id acc') [])
+        (state r2 (cursor ws suffix) [] query.reverse [] []
+          (Encoding.encodeNat (2*(i+1))) (Encoding.encodeList id acc') []) := by
+      cases ws with
+      | nil => exact popTag_eval r1 false suffix _ _ _
+      | cons a as =>
+        simpa only [tail,cursor,List.isEmpty_cons,Bool.not_false,Encoding.encodeList,
+          List.cons_append,List.append_assoc,r2] using
+          popTag_eval r1 true (Encoding.frame a++Encoding.encodeList id as++suffix) _ _ _
+    obtain ⟨u,rf,hu,hl⟩ := ih (i+1) r2 hr2 acc'
+    have htag' : rs 5 = true := htag
+    have he := Eval.while_true (test := (5 : Fin 8)) htag' (hv.seq hp) hl
+    refine ⟨t+1+u+1,rf,?_,?_⟩
+    · simp only [scanCost] at *; omega
+    · have hi : i+1+ws.length = i+(w::ws).length := by simp; omega
+      rw [hi] at he
+      by_cases h : w = query
+      · simpa only [scanLoop,cursor,tail,groupWords,h,if_pos,List.reverse_cons,
+          List.append_assoc,List.singleton_append,acc'] using he
+      · simpa only [scanLoop,cursor,tail,groupWords,h,if_neg,acc'] using he
+
+/-- Full group scan consumes a copy of the original-ID list, preserving
+the runtime query and producing exactly the selected occurrence records.
+All indices are visited, including when the group is empty or singleton. -/
+theorem scan_eval (words : List (List Bool)) (query suffix : List Bool)
+    (i : Nat) (rs : Fin 8 → Bool) (acc : List (List Bool)) :
+    ∃ t rf, t ≤ scanCost query words i ∧
+      Eval scan t
+        (state rs (Encoding.encodeList id words++suffix) [] query.reverse [] []
+          (Encoding.encodeNat (2*i)) (Encoding.encodeList id acc) [])
+        (state rf suffix [] query.reverse [] [] (Encoding.encodeNat (2*(i+words.length)))
+          (Encoding.encodeList id ((groupWords query words i).reverse++acc)) []) := by
+  let r := readRegs rs 5 6 (some (!words.isEmpty))
+  have hr : r 5 = !words.isEmpty := by simp [r,readRegs]
+  have hp : Eval popTag 1
+      (state rs (Encoding.encodeList id words++suffix) [] query.reverse [] []
+        (Encoding.encodeNat (2*i)) (Encoding.encodeList id acc) [])
+      (state r (cursor words suffix) [] query.reverse [] []
+        (Encoding.encodeNat (2*i)) (Encoding.encodeList id acc) []) := by
+    cases words with
+    | nil => exact popTag_eval rs false suffix _ _ _
+    | cons w ws =>
+      simpa only [cursor,List.isEmpty_cons,Bool.not_false,Encoding.encodeList,
+        List.cons_append,List.append_assoc,r] using
+        popTag_eval rs true (Encoding.frame w++Encoding.encodeList id ws++suffix) _ _ _
+  obtain ⟨t,rf,ht,he⟩ := scanLoop_eval words query suffix i r hr acc
+  exact ⟨1+t,rf,by omega,hp.seq he⟩
+
+#print axioms scan_eval
+
 end GIR.Complexity.OccurrenceGroupProducer
