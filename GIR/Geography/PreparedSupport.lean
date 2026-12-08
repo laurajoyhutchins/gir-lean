@@ -102,10 +102,7 @@ theorem occupied_coefficient_distance {p q : Nat} (par : Parameters p q)
   have h := copy_member _ _ hc s t hs ht
   have hs' := slot_facts g par.k n rows hg hk hv s h.1
   have ht' := slot_facts g par.k n rows hg hk hv t h.2.1
-  have hfar : par.d < miss s.mask t.mask := by
-    by_cases hbad : par.d < miss s.mask t.mask
-    · exact hbad
-    · exact False.elim (hn (GIR.Linear.coefficient_zero_near _ _ _ (by omega)))
+  have hfar := (GIR.Linear.coefficient_nonzero_iff s.mask t.mask par.d).mp hn |>.2
   have hh := compatible_far par s.mask t.mask s.labels.1 s.labels.2
     (mem_addresses _ _ |>.mpr ⟨hs'.1,hs'.2.1⟩) (mem_addresses _ _ |>.mpr ⟨ht'.1,ht'.2.1⟩)
     (by omega) (by omega) hfar
