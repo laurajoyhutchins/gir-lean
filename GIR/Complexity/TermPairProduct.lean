@@ -107,7 +107,6 @@ theorem canonicalCoefficient (d : ProducerCoefficientMachine.Data)
   · rw [hes,hbs,hw,hv,hs]
     simp
   · rw [hsign,hb8,hb9,h8,h9]
-    rfl
 
 /-- Compose the actual key and coefficient machines. The input is split
 into canonical coordinate records and preloaded signed magnitudes.
