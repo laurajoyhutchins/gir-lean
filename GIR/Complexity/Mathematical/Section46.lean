@@ -1,0 +1,289 @@
+import GIR.Complexity.PreparedBatchProduction
+import GIR.Complexity.UniformBatchRate
+import GIR.Results.ExactLeaf
+import Mathlib.Tactic
+
+/-! Mazor--Pass, ECCC TR26-347, Section 4.6 (p. 11).
+https://eccc.weizmann.ac.il/report/2026/347/
+
+Fixed parameter mathematical running-time analysis, expressed for the
+actual scheduled structural producer. The outer sum is over two advice
+choices, a bounded mask and an axis. The inner sum enumerates each color
+independently. This module does not assert instruction-level bit time or
+pretend that preloaded preparation is free. -/
+namespace GIR.Complexity.Mathematical.Section46
+open GIR.Counting GIR.Embedding GIR.RobustRetrieval
+open PreparedBatchProduction ScheduledBatchVolume
+open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
+
+def clusterBound (a b g n : Nat) : Nat :=
+  n/g+schemeSlack g (universalK (4*b))
+
+/-- The non-assignment overhead, including the outer contraction and
+emission. All terms are taken from the existing structural budget. -/
+def batchFactor (a b g n : Nat) (f : Formula) : Nat :=
+  let p := scheduledPrepared a b g n f
+  let s := preparedView p
+  let cap := scheduledCap a b g n
+  let B := clusterBound a b g n
+  let F := s.predicates.length+s.incidences.length
+  let K := (F*(s.width*cap)+1)^s.width
+  s.colors*(2*(2*B+1)+(((K+2)*K+1)*K+1)*F+
+    (K+2)*K+2+scheduledClusterExtraBudget a b g n f (fullEnvelopeMask p))+
+    outerProductVisits s cap+s.colors+outerSupport s cap+1
+
+theorem batchVisitEnvelope_factored (a b g n : Nat) (f : Formula) :
+    batchVisitEnvelope a b g n f ≤
+      batchFactor a b g n f * 2^(clusterBound a b g n) := by
+  let p := scheduledPrepared a b g n f
+  let s := preparedView p
+  let cap := scheduledCap a b g n
+  let B := clusterBound a b g n
+  let F := s.predicates.length+s.incidences.length
+  let K := (F*(s.width*cap)+1)^s.width
+  let D := (((K+2)*K+1)*K+1)*F+(K+2)*K+2+
+    scheduledClusterExtraBudget a b g n f (fullEnvelopeMask p)
+  let O := outerProductVisits s cap+s.colors+outerSupport s cap+1
+  have hpow : 1 ≤ 2^B := by have h := Nat.two_pow_pos B; omega
+  have ho : O ≤ O*2^B := by
+    simpa using Nat.mul_le_mul_left O hpow
+  change s.colors*((2*B+1)*2^(B+1)+D*2^B)+
+    outerProductVisits s cap+s.colors+outerSupport s cap+1 ≤
+      (s.colors*(2*(2*B+1)+(((K+2)*K+1)*K+1)*F+
+        (K+2)*K+2+scheduledClusterExtraBudget a b g n f (fullEnvelopeMask p))+
+        outerProductVisits s cap+s.colors+outerSupport s cap+1)*2^B
+  calc
+    _ = s.colors*(2*(2*B+1)+D)*2^B+O := by
+      rw [Nat.pow_succ]
+      unfold D O
+      ring
+    _ ≤ s.colors*(2*(2*B+1)+D)*2^B+O*2^B :=
+      Nat.add_le_add_left ho _
+    _ = _ := by unfold D O; ring
+
+
+private theorem nonempty_rows_le (F : List (List α))
+    (h : ∀ D ∈ F, D ≠ []) : F.length ≤ (F.map List.length).sum := by
+  induction F with
+  | nil => simp
+  | cons D F ih =>
+    have hD : 1 ≤ D.length := by
+      cases D with
+      | nil => exact False.elim (h [] (by simp) rfl)
+      | cons x xs => simp
+    have ht := ih (fun E hE => h E (List.mem_cons_of_mem _ hE))
+    simp only [List.length_cons,List.map_cons,List.sum_cons]
+    omega
+
+
+private theorem nonempty_blocks_le (bs : List (List α))
+    (h : ∀ b ∈ bs, b ≠ []) : bs.length ≤ (bs.map List.length).sum := by
+  exact nonempty_rows_le bs h
+
+/-- Both branches of scheduled preparation, including the empty direct
+block, obey actual physical list-size bounds. -/
+theorem prepared_dimensions_le (a b g N : Nat) (f : Formula)
+    (hv : validGraph N (f.map (List.map Prod.fst)) = true) :
+    let p := scheduledPrepared a b g N f
+    p.keys.length ≤ 2^(2*universalK (4*b)) ∧
+      (p.blocks.map List.length).sum ≤ 3*N ∧
+      p.blocks.length ≤ 3*N+1 := by
+  let k := universalK (4*b)
+  let rows := f.map (List.map Prod.fst)
+  let p := place g k N rows
+  have hs : p.slots.length ≤ 3*N := by
+    change (place g k N rows).slots.length ≤ 3*N
+    rw [place_slots]
+    simpa using edges_bound N rows hv
+  by_cases h : N < paddingThreshold g k
+  · simp [scheduledPrepared,k,h,directPrepared]
+  · have hp : scheduledPrepared a b g N f = prepare p (universalD a (4*b)) f := by
+      simp [scheduledPrepared,k,p,rows,h]
+    rw [hp]
+    have hkeys : (hintKeys (2*k) (universalD a (4*b))).length ≤ 2^(2*k) := by
+      unfold hintKeys
+      exact (List.length_filter_le _ _).trans (by rw [words_length])
+    have hsum : ((copies p).map List.length).sum ≤ 3*N := by
+      rw [copies_total_length]
+      exact hs
+    have hblocks := nonempty_blocks_le (copies p) (copies_nonempty p)
+    change (hintKeys (2*k) (universalD a (4*b))).length ≤ 2^(2*k) ∧
+      ((copies p).map List.length).sum ≤ 3*N ∧ (copies p).length ≤ 3*N+1
+    exact ⟨hkeys,hsum,by omega⟩
+
+
+/-- Section 4.6's exponent at delta = 1/r and g = r, with explicit
+integer rounding and the conservative binary entropy base 4*r. -/
+def exponent (N r L : Nat) : Nat :=
+  batchRateExponent N r L + N/r
+
+/-- An explicit polynomial bound on the non-assignment part, with degree
+depending only on the fixed geographic parameter. The polynomial uses
+the actual intermediate rectangular support, not the final cancelled
+support. -/
+def overhead (r X : Nat) : Nat :=
+  let k := universalK (4*r)
+  let u := 2*k
+  let B := X+schemeSlack r k
+  let F := 4*X
+  let K := (F*(u*(3*X))+1)^u
+  let O := (r*(F*(u*(3*X)))+1)^u
+  let Q := 2^u
+  let E := 3*X
+  let U := (E+1)^u
+  let l := (Q+2)*Q+1+(Q+2)*databaseSizeRun k
+  let v := l+Q+(Q+2)*Q+1
+  let c := E+v*E+(((U+2)*U+1)*U+1)*E+U+E+(U+2)*U+1
+  let extra := 2*Q*(3*X)+(3*X+1)+(X*c+E*l)
+  r*(2*(2*B+1)+(((K+2)*K+1)*K+1)*F+
+    (K+2)*K+2+extra)+(((O+2)*O+1)*O+1)*r+r+O+1
+
+set_option maxHeartbeats 2000000 in
+theorem batchFactor_le_overhead (r N : Nat) (f : Formula)
+    (hr : 3 ≤ r) (hv : validGraph N (f.map (List.map Prod.fst)) = true) :
+    batchFactor 1 r r N f ≤ overhead r (N+f.length+1) := by
+  let p := scheduledPrepared 1 r r N f
+  let s := preparedView p
+  let k := universalK (4*r)
+  let u := 2*k
+  let X := N+f.length+1
+  let cap := scheduledCap 1 r r N
+  let E := (p.incidences.zip (fullEnvelopeMask p)).length
+  have hs := scheduled_scheme 1 r r N f (by decide) (by omega) (by omega) hv
+  have hv' := scheduled_scheme_valid 1 r r N f (by decide) (by omega) (by omega) hv
+  have hk : p.placement.k = k := hs.dimensions.2
+  have hw : s.width = u := by change 2*p.placement.k = 2*k; rw [hk]
+  have hg : s.colors = r := hs.dimensions.1
+  have hp : s.predicates.length = f.length := hv'.dimensions.2
+  have hpred : p.placement.predicates.length = f.length := hp
+  have hi : s.incidences.length ≤ 3*N := scheduled_incidenceCount_le 1 r r N f hv
+  have hi' : p.incidences.length ≤ 3*N := hi
+  have hE : E ≤ 3*X := by
+    have he : E ≤ 3*N := by
+      change (p.incidences.zip (fullEnvelopeMask p)).length ≤ _
+      simpa [fullEnvelopeMask,List.length_zip] using hi'
+    dsimp [X]
+    omega
+  have hprep := prepared_dimensions_le 1 r r N f hv
+  change p.keys.length ≤ 2^u ∧ (p.blocks.map List.length).sum ≤ 3*N ∧
+    p.blocks.length ≤ 3*N+1 at hprep
+  have hN : N ≤ X := by dsimp [X]; omega
+  have hf : f.length ≤ X := by dsimp [X]; omega
+  have hB : clusterBound 1 r r N ≤ X+schemeSlack r k := by
+    unfold clusterBound
+    exact Nat.add_le_add_right ((Nat.div_le_self N r).trans hN) _
+  have hC : cap ≤ 3*X := by
+    have h : cap ≤ 3*N := by
+      unfold cap scheduledCap
+      split
+      · omega
+      · simpa only [Nat.mul_one] using Nat.div_le_self (3*N) r
+    omega
+  have hF : s.predicates.length+s.incidences.length ≤ 4*X := by omega
+  have hslots : (p.blocks.map List.length).sum ≤ 3*X := by omega
+  have hblocks : p.blocks.length ≤ 3*X+1 := by omega
+  have hrow : p.placement.predicates.length ≤ X := by omega
+  -- Make the paper's polynomial overhead explicit by expanding only the
+  -- numeric budgets, not the algorithm or its semantic output.
+  unfold batchFactor overhead
+  -- The actual expression is kept through local definitions so that
+  -- monotonicity does not need arithmetic normalization of the producer.
+  simp only [scheduledClusterExtraBudget,clusterFactorVisitBudget,
+    clauseVisitBudget,literalVisitBudget,linearVisitBudget,outerProductVisits,
+    outerSupport,Nat.mul_one]
+  rw [show (scheduledPrepared 1 r r N f).placement.k = k from hk]
+  -- Rewrite the fixed dimensions before applying monotonicity.
+  simp only [show (preparedView (scheduledPrepared 1 r r N f)).width = u from hw,
+    show (preparedView (scheduledPrepared 1 r r N f)).colors = r from hg]
+  gcongr <;> first | exact hB | exact hF | exact hC | exact hprep.1 |
+    exact hslots | exact hblocks | exact hrow | exact hE
+
+/-- A polynomial majorant uses a single fixed natural coefficient and
+degree; neither is permitted to depend on input size. -/
+def PolynomiallyBounded (F : Nat → Nat) : Prop :=
+  ∃ C d : Nat, ∀ X, F X ≤ C*(X+1)^d
+
+namespace PolynomiallyBounded
+
+theorem constant (c : Nat) : PolynomiallyBounded (fun _ => c) :=
+  ⟨c,0,by intro X; simp⟩
+
+theorem variable : PolynomiallyBounded (fun X => X) :=
+  ⟨1,1,by intro X; simp⟩
+
+theorem add {F G : Nat → Nat} (hF : PolynomiallyBounded F)
+    (hG : PolynomiallyBounded G) : PolynomiallyBounded (fun X => F X+G X) := by
+  obtain ⟨C,d,hc⟩ := hF
+  obtain ⟨D,e,hd⟩ := hG
+  refine ⟨C+D,d+e,fun X => ?_⟩
+  have hp : 0 < X+1 := by omega
+  have h1 : (X+1)^d ≤ (X+1)^(d+e) := Nat.pow_le_pow_right hp (by omega)
+  have h2 : (X+1)^e ≤ (X+1)^(d+e) := Nat.pow_le_pow_right hp (by omega)
+  calc
+    _ ≤ C*(X+1)^d+D*(X+1)^e := Nat.add_le_add (hc X) (hd X)
+    _ ≤ C*(X+1)^(d+e)+D*(X+1)^(d+e) :=
+      Nat.add_le_add (Nat.mul_le_mul_left C h1) (Nat.mul_le_mul_left D h2)
+    _ = _ := by rw [Nat.add_mul]
+
+theorem mul {F G : Nat → Nat} (hF : PolynomiallyBounded F)
+    (hG : PolynomiallyBounded G) : PolynomiallyBounded (fun X => F X*G X) := by
+  obtain ⟨C,d,hc⟩ := hF
+  obtain ⟨D,e,hd⟩ := hG
+  refine ⟨C*D,d+e,fun X => ?_⟩
+  calc
+    _ ≤ (C*(X+1)^d)*(D*(X+1)^e) := Nat.mul_le_mul (hc X) (hd X)
+    _ = _ := by rw [Nat.pow_add]; ac_rfl
+
+theorem pow {F : Nat → Nat} (hF : PolynomiallyBounded F) (e : Nat) :
+    PolynomiallyBounded (fun X => (F X)^e) := by
+  obtain ⟨C,d,hc⟩ := hF
+  refine ⟨C^e,d*e,fun X => ?_⟩
+  calc
+    _ ≤ (C*(X+1)^d)^e := Nat.pow_le_pow_left (hc X) e
+    _ = _ := by rw [Nat.mul_pow,Nat.pow_mul]
+
+end PolynomiallyBounded
+
+set_option maxHeartbeats 2000000 in
+theorem overhead_polynomial (r : Nat) : PolynomiallyBounded (overhead r) := by
+  unfold overhead
+  dsimp only
+  repeat first
+    | exact PolynomiallyBounded.variable
+    | apply PolynomiallyBounded.constant
+    | apply PolynomiallyBounded.add
+    | apply PolynomiallyBounded.mul
+    | apply PolynomiallyBounded.pow
+
+/-- The paper's product of outer enumeration and independent cluster
+enumeration, on the actual source receipt. Padding is an explicit
+parameter-only constant in this fixed-parameter theorem. -/
+theorem section46_receipt_bound (r L N : Nat) (f : Formula)
+    (hr : 3 ≤ r) (hbase : 4*r ≤ 2^L)
+    (hv : validGraph N (f.map (List.map Prod.fst)) = true) :
+    ((scheduledBatchReceipts 1 r r N f).map Prod.snd).sum ≤
+      ((3*N/r+1)*(2*universalK (4*r))) * overhead r (N+f.length+1) *
+        2^(schemeSlack r (universalK (4*r))) * 2^(exponent N r L) := by
+  let P := (3*N/r+1)*(2*universalK (4*r))
+  let H := overhead r (N+f.length+1)
+  let B := schemeSlack r (universalK (4*r))
+  have h := scheduledBatchReceipts_charge 1 r r N f (by decide) (by omega) (by omega) hv
+  change ((scheduledBatchReceipts 1 r r N f).map Prod.snd).sum ≤
+    batchCount 1 r r N f*batchVisitEnvelope 1 r r N f at h
+  have hf := (batchVisitEnvelope_factored 1 r r N f).trans
+    (Nat.mul_le_mul_right (2^(clusterBound 1 r r N)) (batchFactor_le_overhead r N f hr hv))
+  have hj := scheduled_batch_integer_rate N r L f hr hbase hv
+  calc
+    _ ≤ batchCount 1 r r N f*batchVisitEnvelope 1 r r N f := h
+    _ ≤ (P*2^(batchRateExponent N r L))*(H*2^(N/r+B)) := Nat.mul_le_mul hj hf
+    _ = P*H*2^B*2^(exponent N r L) := by
+      unfold exponent
+      rw [Nat.pow_add (a:=2) (N/r) B, Nat.pow_add (a:=2) (batchRateExponent N r L) (N/r)]
+      ac_rfl
+
+#print axioms batchVisitEnvelope_factored
+#print axioms prepared_dimensions_le
+#print axioms batchFactor_le_overhead
+#print axioms overhead_polynomial
+#print axioms section46_receipt_bound
+end GIR.Complexity.Mathematical.Section46
