@@ -58,5 +58,6 @@ import GIR.Complexity.ClauseReceipts
 import GIR.Complexity.ClusterFactorBudgets
 import GIR.Complexity.ScheduledClusterProduction
 import GIR.Complexity.ScheduledClusterEnvelope
+import GIR.Complexity.PreparedBatchProduction
 
 /-! Public import root. No final ETH theorem is asserted. -/
