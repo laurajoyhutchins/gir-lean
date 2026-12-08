@@ -117,14 +117,29 @@ Four existing modules staged independently of the pending stream consumer (#114)
 
 Synchronized #117 with the admitted #114 consumer; retained both import lists and verification targets. All four producer blobs unchanged. Combined focused gate includes the scheduled stream execution and canonical output tape.
 
-## Construction receipts packet
+## Uniform rate and occurrence multiplicity packet
 
-Stage seven existing candidate modules from #105 head ed32ae177ad3265d6e117151e0a7872fb5499ca3. Recursive tree comparison against synchronized #117 at 6dcbeb9a25179be9d0cb4f7307fb3489fab358ff found no changed common vendor sources and exactly two changed common GIR sources: FactorCheckReceipts (retain the exact #94 CI-passing proof instead of the earlier failing proof) and ScheduledBudgets (retain the documentation-comment fix). No other existing source changes. Prior #95/#103/#104 builds stopped in FactorCheckReceipts; #105 stopped at ScheduledBudgets. Neither blocker justifies claiming these seven modules qualified. The focused build of PreparedBatchProduction traverses the entire candidate construction chain; no admission until all pass. Structural visits are not a full bit-time or machine production theorem.
+After #121 full qualification (48084008034) and admission at a22509d72165f1574d1af584616069a3b4a855ae, consolidate exact source blobs from #123/#131 and #125. #123 full replay 48084594068 and focused 48084594202 passed. #131 focused 48088483019 passed; full replay pending at staging. #125 full replay 48084822580 and focused 48084822721 passed. Exact recursive tree comparison found no changed common native or vendor source files. Combined qualification is required before admission.
 
-- `ClauseReceipts`: `ecf558a47edc0b3d150f197f1dfb1d721f55dd1f`
-- `PreparedClusterProduction`: `49f58562b348dcc96c79c65b67c82afd310c4d9e`
-- `PreparedFactorBounds`: `90c190ed60350291926dbae91b9b124edb870c10`
-- `ScheduledClusterProduction`: `820c7cd8e855d9bb04c38b5df08cef50b668c062`
-- `ScheduledClusterEnvelope`: `db134e646788407af2c0d128cea72b165ecd69d3`
-- `PreparedContractProduction`: `732f947e36c700a816184ec26b55769a30b6989a`
-- `PreparedBatchProduction`: `c025be5994ac0d0f81b5cf267dc2ad965580446e`
+- `GIR/Complexity/UniformBatchRate.lean`: `0257a7c9cfb74050e6c0afa975222fd6aadd859f`
+- `GIR/Complexity/UniformTerminalDensity.lean`: `f4e8250abcf8f06fc2b2bf6537b966437ccc1d88`
+- `GIR/Complexity/MultiplicityWord.lean`: `67080b6f6f33595f367d71fcb9c84c893514e53b`
+- `GIR/Complexity/MultiplicityMachine.lean`: `13d885e581ef4d862791dd45186e37ff8b4e9ec0`
+- `GIR/Complexity/MultiplicityCompiled.lean`: `2c2b100ec80f855eb35bdaf9cdc5296daf2c78cb`
+- `GIR/Complexity/UnusedHeaderMachine.lean`: `ca0a32feb68c23bb3db0ea879866ac0195b22e3c`
+- `GIR/Complexity/UnusedHeaderBoundary.lean`: `410cf7df3a60e8e035f2369535222964a9855e83`
+- `GIR/Complexity/MultiplicityBoundary.lean`: `1680a49dc1bf00e9f78aca083a9d3864fe92ced5`
+
+Density is discharged for admitted terminal formulas, not a raw DFS admission or producer cost theorem. Multiplicity commands consume loaded headers and words.
+
+## Synchronized candidate #118
+
+Exact module blobs from bd9cdca71b6802a5ee79353dddd150cdfd092f0b on f039648406850b1e2e4c6a33deeafb416090e445. No changed common native or vendor source. Previous repair had no PR workflow on stale base. Qualification remains required.
+
+- `GIR/Complexity/ClauseReceipts.lean`: `e4af22bae82258b5576d85c8df6e98901c5d454d`
+- `GIR/Complexity/PreparedClusterProduction.lean`: `41c84fa33e124cf2a5f6d98d3767bcf583b3a74c`
+- `GIR/Complexity/PreparedFactorBounds.lean`: `225da0025bf6249ec3b4f310962a05a2285b0752`
+- `GIR/Complexity/ScheduledClusterProduction.lean`: `820c7cd8e855d9bb04c38b5df08cef50b668c062`
+- `GIR/Complexity/ScheduledClusterEnvelope.lean`: `b5182d7dcb2065dc3b4185e5392ad4fd42c73d3a`
+- `GIR/Complexity/PreparedContractProduction.lean`: `b11fb274e01e6d2b4269cab5d24202dab121cb2a`
+- `GIR/Complexity/PreparedBatchProduction.lean`: `981d7dab00d5382553b627f00f223836257219c5`
