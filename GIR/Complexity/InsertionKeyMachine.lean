@@ -65,8 +65,12 @@ theorem compareKey_eval (e f : Exponent) (d : Data)
   rw [hcurrent,hquery,List.length_reverse,List.length_reverse] at hn
   rw [hcurrent,hquery] at ha
   have hanswer : out.regs 4 = decide (e = f) := by
-    rw [keyPayload_reverse_eq f e] at ha
-    simpa only [eq_comm] using ha
+    by_cases h : e = f
+    · have hk := (keyPayload_reverse_eq f e).mpr h.symm
+      simpa [hk,h] using ha
+    · have hk : (keyPayload f).reverse ≠ (keyPayload e).reverse :=
+        fun hh => h ((keyPayload_reverse_eq f e).mp hh).symm
+      simpa [hk,h] using ha
   exact ⟨n,hn,out,ht,hanswer,h0,h1,h2,h3,h4,h5,h6⟩
 
 theorem keyPayload_length (e : Exponent) (H : Nat)
