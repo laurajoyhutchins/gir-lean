@@ -1,10 +1,12 @@
 import GIR.Geography.SplitAdvice
 import GIR.Geography.AdviceLocality
 
+open GIR.Scheme
+
 /-! Accepted split advice is necessarily canonical. The converse uses
 both actual label coordinates, even if both are the same color. -/
-namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+namespace GIR.Geography
+open GIR.RobustRetrieval
 
 private theorem zipIdx_get_mem (xs : List α) (i start : Nat) (hi : i < xs.length) :
     (xs[i],start+i) ∈ xs.zipIdx start := by
@@ -90,7 +92,7 @@ theorem accepted_advice_canonical (p : Prepared) (axis : Nat)
       rw [getElem!_pos _ i hi] at h
       simpa using h
 
-theorem scheduled_accepted_advice_canonical (a b g n : Nat) (f : Formula)
+theorem scheduled_accepted_advice_canonical (a b g n : Nat) (f : GIR.CNF.Formula)
     (hg : 2 ≤ g) (hv : validGraph n (f.map (List.map Prod.fst)) = true)
     (x : Nat → Bool) (axis : Nat)
     (ha : axis < (preparedView (scheduledPrepared a b g n f)).width)
@@ -130,7 +132,7 @@ theorem scheduled_accepted_advice_canonical (a b g n : Nat) (f : Formula)
       have hh := occupied_labels_bound g k n rows hg hv _ hmem s (by simp) axis ha
       exact ⟨s,rfl,hh.1,hh.2⟩
 
-theorem scheduled_split_sound (a b g n : Nat) (f : Formula)
+theorem scheduled_split_sound (a b g n : Nat) (f : GIR.CNF.Formula)
     (hg : 2 ≤ g) (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
     let s := preparedView (scheduledPrepared a b g n f)
     ∀ x : Nat → Bool, ∀ axis < s.width,
@@ -141,7 +143,7 @@ theorem scheduled_split_sound (a b g n : Nat) (f : Formula)
   intro x axis ha eta he gamma hg' hc
   exact (scheduled_accepted_advice_canonical a b g n f hg hv x axis ha eta gamma he hg' hc).1
 
-theorem scheduled_split_unique (a b g n : Nat) (f : Formula)
+theorem scheduled_split_unique (a b g n : Nat) (f : GIR.CNF.Formula)
     (hg : 2 ≤ g) (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
     let s := preparedView (scheduledPrepared a b g n f)
     ∀ x : Nat → Bool, ∀ axis < s.width,
@@ -166,4 +168,4 @@ theorem scheduled_split_unique (a b g n : Nat) (f : Formula)
 #print axioms scheduled_split_sound
 #print axioms scheduled_split_unique
 
-end GIR.Counting
+end GIR.Geography

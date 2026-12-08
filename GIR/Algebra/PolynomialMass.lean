@@ -1,16 +1,27 @@
 import GIR.Algebra.CoefficientAlgebra
-import Mathlib.Tactic
 
 /-! Physical coefficient mass for GIR's actual sparse signed list.
 This adapts the represented-product induction from the historical research
 to exact signed integers. It counts every stored entry, even if input keys
 are duplicated. Cancellation can only decrease the bound. -/
-namespace GIR.Counting
+namespace GIR.Algebra
 
 /-- L1 mass of stored signed coefficients, not the signed sum at one. -/
 def coefficientMass : Poly → Nat
   | [] => 0
   | (_, c) :: rest => c.natAbs + coefficientMass rest
+
+/-- The recursive stored-coefficient mass equals the sum of the absolute
+values of every stored entry, including repeated exponent vectors. -/
+theorem coefficientMass_eq_sum_natAbs (p : Poly) :
+    coefficientMass p = (p.map fun t => t.2.natAbs).sum := by
+  induction p with
+  | nil => rfl
+  | cons t p ih =>
+    rcases t with ⟨e,c⟩
+    simpa [coefficientMass] using congrArg (c.natAbs + ·) ih
+
+#print axioms coefficientMass_eq_sum_natAbs
 
 theorem coefficientMass_insert (e : Exponent) (c : Int) (p : Poly) :
     coefficientMass (insertTerm e c p) ≤ c.natAbs + coefficientMass p := by
@@ -172,4 +183,4 @@ example : coefficientMass (product 1 [[([0],1),([1],1)],[([0],1),([1],-1)]]) = 2
 #print axioms coefficientMass_product
 #print axioms storedCoefficient_le_mass
 
-end GIR.Counting
+end GIR.Algebra

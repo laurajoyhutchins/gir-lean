@@ -1,4 +1,8 @@
-import GIR.Counting.Algorithm
+import GIR.Counting.SchemeCounter
+
+open GIR.Scheme
+
+open GIR.Algebra
 
 /-! Local assignment coordinates and locality of the actual factors. -/
 namespace GIR.Counting

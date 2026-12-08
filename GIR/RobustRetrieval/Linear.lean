@@ -1,4 +1,4 @@
-import GIR.RobustRetrieval.AdviceBound
+import GIR.RobustRetrieval.Coefficient
 
 /-! Integer linear operators for the occupied-copy RIR. -/
 namespace GIR.Linear
@@ -6,10 +6,6 @@ open GIR.RobustRetrieval
 
 def constant (s : Mask) (d : Nat) (advice : Mask → Int) : Int :=
   signedFold s fun u => if weight u ≤ d then advice u else 0
-
-def coefficient (s t : Mask) (d : Nat) : Int :=
-  signedFold s fun u => if weight u ≤ d then 0 else
-    if disjoint u t && decide (d < miss s t) then 1 else 0
 
 theorem fold_mul (s : Mask) (f : Mask → Int) (z : Int) :
     signedFold s (fun u => f u*z) = signedFold s f*z := by
@@ -28,6 +24,7 @@ theorem decode_linear (db : List Mask) (s : Mask) (d : Nat)
           if disjoint u t && decide (d < miss s t) then (1 : Int) else 0)*value t)) := by
     apply List.map_congr_left
     intro t _
+    rw [coefficient_eq_signedFold]
     exact (fold_mul s _ _).symm
   rw [hm, ← fold_sum, ← fold_add]
   apply fold_congr
@@ -45,15 +42,6 @@ theorem decode_linear (db : List Mask) (s : Mask) (d : Nat)
     intro t _
     by_cases hd : disjoint u t = true <;> by_cases hm : d < miss s t <;> simp [hd,hm]
 
-theorem coefficient_zero_near (s t : Mask) (d : Nat) (h : miss s t ≤ d) :
-    coefficient s t d = 0 := by
-  unfold coefficient
-  have he : (fun u => if weight u ≤ d then (0 : Int) else
-    if disjoint u t && decide (d < miss s t) then 1 else 0) = (fun _ => 0) := by
-    funext u
-    simp [show ¬ d < miss s t by omega]
-  rw [he,fold_zero]
-
 theorem recover_linear (db : List Mask) (s : Mask) (d : Nat) (value : Mask → Int)
     (hn : db.Nodup) (hs : s ∈ db)
     (hw : ∀ t ∈ db, s.length = t.length ∧ weight s = weight t) :
@@ -61,6 +49,22 @@ theorem recover_linear (db : List Mask) (s : Mask) (d : Nat) (value : Mask → I
       value s := by
   rw [← decode_linear]
   exact decode_correct db s d value hn hs hw _ _ (by intros; rfl) (by intros; rfl)
+
+/-- Exact recovery with the distance-based operator as the only coefficient
+expression. No subset recurrence is needed downstream of this theorem. -/
+theorem recover_distance (db : List Mask) (s : Mask) (d : Nat) (value : Mask → Int)
+    (hn : db.Nodup) (hs : s ∈ db)
+    (hw : ∀ t ∈ db, s.length = t.length ∧ weight s = weight t) :
+    constant s d (hintAt db value) +
+      (db.map fun t => distanceCoefficient (miss s t) d * value t).sum = value s := by
+  have he : (db.map fun t => distanceCoefficient (miss s t) d * value t) =
+      db.map (fun t => coefficient s t d * value t) := by
+    apply List.map_congr_left
+    intro t ht
+    have h := (hw t ht).1
+    simp [coefficient, h]
+  rw [he]
+  exact recover_linear db s d value hn hs hw
 
 /-- Split a hint into two disjoint parts, including the case of equal labels. -/
 theorem hint_split (db : List Mask) (value : Mask → Int) (u : Mask) (side : Mask → Bool) :
@@ -73,7 +77,7 @@ theorem hint_split (db : List Mask) (value : Mask → Int) (u : Mask) (side : Ma
     by_cases h : disjoint u a = true <;> cases he : side a <;> simp [h] <;> omega
 
 #print axioms decode_linear
-#print axioms coefficient_zero_near
+#print axioms recover_distance
 #print axioms recover_linear
 #print axioms hint_split
 end GIR.Linear

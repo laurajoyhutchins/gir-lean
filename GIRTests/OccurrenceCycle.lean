@@ -2,7 +2,7 @@ import GIR.SAT.Reduction
 
 /-! Regression fixtures for the actual generated implication clauses. -/
 namespace GIRTests.OccurrenceCycle
-open GIR.Reduction
+open GIR.SAT.Occurrence
 
 private def accepts (ids : List Nat) (mask : Nat) : Bool :=
   (cycle ids).all fun row => row.any fun l => mask.testBit l.1 == l.2

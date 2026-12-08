@@ -1,68 +1,4 @@
 \chapter{Uniform complexity}
-\section{Counting-preserving reductions}
-
-\begin{lemma}[Occurrence-copy bijection]
-\label{lem:occurrence-bijection}
-\uses{def:model-count}
-Let \(F\) have at most three literals per clause. For each variable
-with \(r>0\) occurrences, create \(r\) distinct copies, one per
-occurrence, preserving literal signs. If \(r\geq 2\), add the
-cycle of implications from each copy to the next, including the
-last to the first. Let \(F'\) be the resulting formula.
-If \(z\) declared variables have no occurrences, then
-\[
- \modelsat(F)=2^z\modelsat(F').
-\]
-The number of copied variables is the total number \(M\) of
-literal occurrences, each appears at most three times, and the
-number of added clauses is at most \(M\).
-\end{lemma}
-\begin{proof}
-The cycle forces all copies to agree: a true copy forces every
-successor true, and otherwise all copies are false.
-For \(r=1\) the condition is vacuous. Restricting a satisfying
-assignment to the used original variables and duplicating its
-values are inverse operations between assignments satisfying
-the original clauses on those variables and assignments
-satisfying \(F'\). The unused variables contribute independently
-a factor of \(2^z\). Each copy participates in one original
-literal and, when a cycle is present, one incoming and one
-outgoing implication. The claimed size bounds follow by summing
-over occurrences. Empty clauses are unchanged.
-\end{proof}
-
-This is the occurrence construction of \cite[Lemma 10]{MazorPass2026},
-with declared but unused variables accounted for explicitly.
-
-\begin{lemma}[Disjoint count composition]
-\label{lem:disjoint-count}
-\uses{def:model-count,lem:occurrence-bijection}
-Suppose formulas \(F_1,\ldots,F_s\) on the same declared
-variable set partition the satisfying assignments of \(F\).
-For each branch apply the occurrence-copy reduction, obtaining
-\(F_i'\) and its unused-variable count \(z_i\). Then
-\[
- \modelsat(F)=\sum_{i=1}^s 2^{z_i}\modelsat(F_i').
-\]
-\end{lemma}
-\begin{proof}
-Disjointness and exhaustiveness imply that every satisfying
-assignment of \(F\) appears in precisely one branch. Apply
-the preceding bijection and free-variable factor to each branch.
-\end{proof}
-
-The counting version of sparsification of \cite[Appendix A]{Dell2014}
-is the relevant literature for producing such branches. Ordinary
-decision sparsification \cite{IPZ2001} establishes a disjunction,
-which by itself does not guarantee disjointness.
-
-\begin{proposition}[Counting-preserving reduction]
-\label{prop:reduction}
-\uses{lem:disjoint-count}
-\notready
-Implement and verify the occurrence-copy bijection, including unused variables, and disjoint counting sparsification for arbitrary 3-CNF inputs. Establish effective branch and size bounds, and resource costs for their executable composition.
-\end{proposition}
-
 \section{Combinatorial work envelope}
 
 \begin{lemma}[Enumeration envelope]
@@ -437,19 +373,19 @@ output and the unused-variable factors must be included.
 
 \begin{proposition}[Uniform executable bit cost]
 \label{prop:bit-cost}
-\uses{prop:retrieval,prop:advice,prop:contraction,thm:fixed-rate,lem:uniform-schedule,prop:reduction}
+\uses{prop:retrieval,prop:advice,prop:contraction,thm:fixed-rate,prop:exact-sparsification,thm:uniform-exact}
 \notready
 Qualify the concrete preparation, enumerators, polynomial
 representation and bit-charged operations against one named
 finite-alphabet machine. Derive effective rate envelopes and
-implement the uniform scheduler, including disjoint counting
-sparsification. Verify the resulting bound for the same
+prove the bit cost of the explicit schedule and its actual
+callback-bearing disjoint traversal (Chapter~\ref{chap:uniform-algorithm}). Verify the resulting bound for the same
 executable computation whose correctness is established.
 \end{proposition}
 
 \begin{theorem}[Target counting theorem]
 \label{thm:target}
-\uses{thm:counting-correctness,prop:reduction,prop:bit-cost}
+\uses{thm:uniform-exact,prop:bit-cost}
 \notready
 The research target is a deterministic total algorithm that returns
 \(\modelsat(F)\) for every 3-CNF formula \(F\) and has uniform

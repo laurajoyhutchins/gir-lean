@@ -5,7 +5,7 @@ import GIR.Foundations.FiniteSums
 
 /-! Exact partition of a signed sparse polynomial by its executable owner.
 The result counts list occurrences, including repeated keys and negative coefficients. -/
-namespace GIR.Counting
+namespace GIR.Algebra
 
 /-- A stored occurrence cannot appear in two distinct owner filters. -/
 theorem owner_filters_disjoint (cap i j : Nat) (p : Poly) (hij : i ≠ j) :
@@ -46,11 +46,6 @@ theorem sum_ownedCoefficients_eq_atOne_of_degreeBounds {w a cap lo : Nat} {p : P
 #print axioms sum_ownerFilters_eq_atOne
 #print axioms sum_ownedCoefficients_eq_atOne_of_degreeBounds
 
-/-! Compatibility names for active dependent milestones. Use canonical names in new proofs. -/
-abbrev owner_filter_weighted_sum := @sum_ownerFilters_eq_weightedSum
-abbrev owner_filter_sum := @sum_ownerFilters_eq_atOne
-abbrev degreeWindow_owner_filter_sum := @sum_ownedCoefficients_eq_atOne_of_degreeBounds
-
 /-! Recovery across coefficient-equivalent representations of a common polynomial. -/
 
 theorem atOne_congr_of_polyEq {p q : Poly} (h : PolyEq p q) :
@@ -89,9 +84,4 @@ theorem sum_ownedSum_eq_atOne_of_polyEq {w a cap lo : Nat} {p r : Poly}
 #print axioms sum_ownerFilterObservations_eq_observe
 #print axioms sum_ownedSum_eq_atOne_of_polyEq
 
-/-! Compatibility names for active dependent milestones. Use canonical names in new proofs. -/
-abbrev ownership_atOne_congr := @atOne_congr_of_polyEq
-abbrev degreeWindow_owner_observe_partition := @sum_ownerFilterObservations_eq_observe
-abbrev common_reference_owner_recovery := @sum_ownedSum_eq_atOne_of_polyEq
-
-end GIR.Counting
+end GIR.Algebra
