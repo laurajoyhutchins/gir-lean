@@ -149,7 +149,7 @@ theorem signProduct_eval (d : Data) (m : Nat) (hw : d.stacks 2 = binaryNat m) :
   | nil => exact (hn hword).elim
   | cons bit tail =>
     have hd : d.stacks 2 = bit::tail := by simpa only [hword] using hw
-    have htest : bit || !tail.isEmpty = decide (m ≠ 0) := by
+    have htest : (bit || !tail.isEmpty) = decide (m ≠ 0) := by
       have hv := BatchRecordModel.binaryNat_toNat m
       rw [hword] at hv
       cases tail with
@@ -194,7 +194,7 @@ theorem command_eval (d : Data) (hr : ready d) :
   · simpa only [command,Nat.add_assoc] using ha.seq (hb.seq he)
   · rw [hw] at hu
     omega
-  · rw [hes,hbs,hs,hw,hv]
+  · rw [hes,hbs,hw,hv,hs]
     simp
   · rw [heword,hsign,hb8,hb9,h8,h9]
     unfold signedValue
