@@ -88,4 +88,9 @@ import GIR.Complexity.ScheduledBatchVolume
 import GIR.Complexity.ScheduledStreamInput
 import GIR.Complexity.TermRecords
 
+import GIR.Complexity.FactorCheckReceipts
+import GIR.Complexity.ProducerFramingBudget
+import GIR.Complexity.ProducerFrameMachine
+import GIR.Complexity.InsertionKeyMachine
+
 /-! Public import root. No final ETH theorem is asserted. -/

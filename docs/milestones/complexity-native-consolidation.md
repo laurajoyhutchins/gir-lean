@@ -83,3 +83,12 @@ Proposed on #111 for combined qualification; source #102 head 3a8b4084d05d89eec3
 - `TermRecords`: `8f7fb96b94c48da74e0ea9b2fc57878cd32d6e77`
 
 Receipts: #102 comment at 1552ee265ecc126ba06baac05e96b3585ef62f54 (exact complete scheduled volume and parser dependency closure, 81/84 modules, local import-only overlays); 183d09484394b76cfa3385bfe910925498be218c (actual structured initial state and trace-resource specialization, nine audits, same overlays). All checked source identities match. Recursive repository tree comparison between repaired #8 at 7c45873b0aa5514a7cc89fdf02bca27b5deb9701 and #102 found no changed common vendor files, and exactly one changed common GIR file (ScheduledBudgets documentation-comment fix). Root and focused targets include the previous arithmetic packet so it is checked together. No semantic slices in these later replay receipts, but the full original legacy imports and combined root still need CI. ScheduledStreamExecution is deliberately excluded: trace existence for the complete consumer remains unqualified. The stream model is preloaded and its length and existing consumer allowance are bounded; this is not a generation-time result. No new runtime algorithm or vendor modifications.
+
+## Production packet
+
+Four existing modules staged independently of the pending stream consumer (#114). FactorCheckReceipts passed exact focused CI on #94 (47948482211); ProducerFramingBudget and ProducerFrameMachine passed #106 focused CI (48000403079). InsertionKeyMachine was repaired on #107 (9ce16ca31c9f27ce32000b6b07edf5072745b1e2) by explicit equality cases instead of rewriting under a dependent Decidable instance. This changes no theorem statements or executable definitions. The repaired module is not yet qualified. Admission requires exact combined focused replay. Input framing adapters require preconstructed words; decoder receipts count source-level structural operations, not complete bit-machine production.
+
+- `FactorCheckReceipts`: `fcfeeee47e79eb547c5741493bee67361efe80be`
+- `ProducerFramingBudget`: `c3d37f04d9b811481464b61366ceec356037ad59`
+- `ProducerFrameMachine`: `ece9c52b6b0c39572633153ab497b4e30d1c9dfa`
+- `InsertionKeyMachine`: `bb3c73974fd4ecea1289517a7c597a60b1eecee0`
