@@ -75,7 +75,7 @@ theorem literalFactorReceipt_uniform (p : Prepared) (eta : Hints) (axis : Nat)
       omega
     · have hf : i.positive = false := by cases hi : i.positive <;> simp_all
       simp only [literalFactorReceipt,hf,if_false,Bool.false_eq_true]
-      exact ⟨hl.1,hl.2,by unfold literalVisitBudget; omega⟩
+      exact ⟨hl.1,hl.2,by change l.2 ≤ linearVisitBudget p D m t + K + (K+2)*K + 1; change l.2 ≤ linearVisitBudget p D m t at hc; omega⟩
   | true =>
     simp only [literalFactorReceipt,if_true]
     exact ⟨scalar_support u D _,scalar_keys_nodup u _,by unfold literalVisitBudget; omega⟩
@@ -111,7 +111,7 @@ theorem preparedClauseReceipt_uniform (p : Prepared) (eta : Hints) (axis row : N
   let fs := ins.map (fun z => (lf z).1)
   let prod := physicalProductReceipt u fs
   have hi : ins.length ≤ E := List.length_filter_le _ _
-  have hl : fs.length = ins.length := List.length_map _ _
+  have hl : fs.length = ins.length := by simp [fs]
   have hF : ∀ z ∈ ins, KeysWithin (BoundedKey u D) (lf z).1 ∧
       (keys (lf z).1).Nodup ∧ (lf z).2 ≤ literalVisitBudget p D m t := by
     intro z hz
