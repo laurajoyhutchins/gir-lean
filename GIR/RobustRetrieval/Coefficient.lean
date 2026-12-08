@@ -1,9 +1,7 @@
-import GIR.RobustRetrieval.Linear
+import GIR.RobustRetrieval.AdviceBound
 
-/-! Replace the retrieval coefficient's signed subset enumeration by a
-single distance computation and exact consecutive-binomial arithmetic.
-The original decoder remains the reference; the total wrapper preserves
-the zero value on unequal-length masks without subset traversal. -/
+/-! Canonical distance-based retrieval coefficient. Inclusion-exclusion is
+a derivation of its closed form, not a second executable decoder. -/
 namespace GIR.Linear
 open GIR.RobustRetrieval
 
@@ -93,10 +91,9 @@ theorem tailSign_eq (d : Nat) (z : Int) :
 def distanceCoefficient (r d : Nat) : Int :=
   if r ≤ d then 0 else tailSign d ((statsRun (r-1) d).1 : Int)
 
-/-- Unequal-length masks have no disjoint subset of the required length. -/
-theorem coefficient_zero_mismatched (s t : Mask) (d : Nat)
-    (h : s.length ≠ t.length) : coefficient s t d = 0 := by
-  unfold coefficient
+private theorem subsetCoefficient_zero_mismatched (s t : Mask) (d : Nat)
+    (h : s.length ≠ t.length) : signedFold s (fun u => if weight u ≤ d then 0 else
+      if disjoint u t && decide (d < miss s t) then 1 else 0) = 0 := by
   rw [show signedFold s (fun u => if weight u ≤ d then (0 : Int) else
         if disjoint u t && decide (d < miss s t) then 1 else 0) =
       signedFold s (fun _ => 0) from ?_]
@@ -121,14 +118,15 @@ theorem coefficient_zero_mismatched (s t : Mask) (d : Nat)
     simp [hdis]
 
 /-- Total closed-form coefficient, without a reference fallback. -/
-def coefficientFast (s t : Mask) (d : Nat) : Int :=
+def coefficient (s t : Mask) (d : Nat) : Int :=
   if s.length = t.length then distanceCoefficient (miss s t) d else 0
 
-theorem coefficientFast_eq (s t : Mask) (d : Nat) :
-    coefficientFast s t d = coefficient s t d := by
+theorem coefficient_eq_signedFold (s t : Mask) (d : Nat) :
+    coefficient s t d = signedFold s (fun u => if weight u ≤ d then 0 else
+      if disjoint u t && decide (d < miss s t) then 1 else 0) := by
   by_cases hl : s.length = t.length
   · by_cases h : miss s t ≤ d
-    · simp [coefficientFast, distanceCoefficient, hl, h, coefficient_zero_near _ _ _ h]
+    · simp [coefficient, distanceCoefficient, hl, h, show ¬ d < miss s t by omega, fold_zero]
     · have hd : d < miss s t := by omega
       have he : (fun u : Mask => if weight u ≤ d then (0 : Int) else
           if disjoint u t && decide (d < miss s t) then 1 else 0) =
@@ -139,15 +137,23 @@ theorem coefficientFast_eq (s t : Mask) (d : Nat) :
           simp [hu, hn]
         · have hp : d < weight u := by omega
           simp [hu, hp, hd]
-      unfold coefficient
       rw [he, weightFold_eq s t (fun j => if d < j then 1 else 0) hl]
       cases hr : miss s t with
       | zero => omega
       | succ r =>
         have h' : ¬ r+1 ≤ d := by omega
         rw [weightFold_tail]
-        simp [coefficientFast, distanceCoefficient, hl, hr, h', statsRun_correct, tailSign_eq]
-  · simp [coefficientFast, hl, coefficient_zero_mismatched _ _ _ hl]
+        simp [coefficient, distanceCoefficient, hl, hr, h', statsRun_correct, tailSign_eq]
+  · rw [subsetCoefficient_zero_mismatched s t d hl]
+    simp [coefficient, hl]
+
+theorem coefficient_zero_near (s t : Mask) (d : Nat) (h : miss s t ≤ d) :
+    coefficient s t d = 0 := by
+  simp [coefficient, distanceCoefficient, h]
+
+theorem coefficient_zero_mismatched (s t : Mask) (d : Nat)
+    (h : s.length ≠ t.length) : coefficient s t d = 0 := by
+  simp [coefficient, h]
 
 /-- Canonical closed form for the original mathematical coefficient. -/
 theorem coefficient_closed (s t : Mask) (d : Nat) :
@@ -155,22 +161,20 @@ theorem coefficient_closed (s t : Mask) (d : Nat) :
       if s.length = t.length then
         if miss s t ≤ d then 0 else (-1 : Int)^(d+1) * (binom (miss s t-1) d : Int)
       else 0 := by
-  rw [← coefficientFast_eq]
-  simp [coefficientFast, distanceCoefficient, tailSign_eq, statsRun_correct]
+  simp [coefficient, distanceCoefficient, tailSign_eq, statsRun_correct]
 
 /-- Exact absolute coefficient, including the zero branch. -/
 theorem coefficient_abs (s t : Mask) (d : Nat) :
     (coefficient s t d).natAbs =
       if s.length = t.length ∧ d < miss s t then binom (miss s t-1) d else 0 := by
-  rw [← coefficientFast_eq]
   by_cases hl : s.length = t.length
   · by_cases hd : d < miss s t
     · have h : ¬ miss s t ≤ d := by omega
-      simp [coefficientFast, distanceCoefficient, hl, hd, h, statsRun_correct, tailSign]
+      simp [coefficient, distanceCoefficient, hl, hd, h, statsRun_correct, tailSign]
       split <;> simp
     · have h : miss s t ≤ d := by omega
-      simp [coefficientFast, distanceCoefficient, hl, hd, h]
-  · simp [coefficientFast, hl]
+      simp [coefficient, distanceCoefficient, hl, hd, h]
+  · simp [coefficient, hl]
 
 theorem coefficient_nonzero_iff (s t : Mask) (d : Nat) :
     coefficient s t d ≠ 0 ↔ s.length = t.length ∧ d < miss s t := by
@@ -185,9 +189,8 @@ theorem coefficient_nonzero_iff (s t : Mask) (d : Nat) :
 /-- Nonzero coefficients share the same parity sign. -/
 theorem coefficient_signed_magnitude (s t : Mask) (d : Nat) :
     coefficient s t d = tailSign d ((coefficient s t d).natAbs : Int) := by
-  rw [← coefficientFast_eq]
   by_cases hl : s.length = t.length <;> by_cases hd : miss s t ≤ d <;>
-    by_cases hp : d % 2 = 0 <;> simp [coefficientFast, distanceCoefficient, tailSign, hl, hd, hp]
+    by_cases hp : d % 2 = 0 <;> simp [coefficient, distanceCoefficient, tailSign, hl, hd, hp]
 
 /-- Equal-weight, equal-width masks give a symmetric coefficient matrix. -/
 theorem coefficient_symmetric (s t : Mask) (d : Nat)
@@ -195,8 +198,7 @@ theorem coefficient_symmetric (s t : Mask) (d : Nat)
     coefficient s t d = coefficient t s d := by
   have h := weight_miss s t hl
   have hm : miss s t = miss t s := by omega
-  rw [← coefficientFast_eq s t d, ← coefficientFast_eq t s d]
-  unfold coefficientFast
+  unfold coefficient
   rw [ite_eq_left hl, ite_eq_left hl.symm, hm]
 
 /-- Binomial bound expressed in the actual directed distance, not mask width. -/
@@ -239,26 +241,7 @@ theorem coefficient_abs_le_width (s t : Mask) (d : Nat) :
 #print axioms coefficient_abs_le_weight
 #print axioms coefficient_abs_le_width
 
-/-- Exact recovery with the distance-based operator as the only coefficient
-expression. No subset recurrence is needed downstream of this theorem. -/
-theorem recover_distance (db : List Mask) (s : Mask) (d : Nat) (value : Mask → Int)
-    (hn : db.Nodup) (hs : s ∈ db)
-    (hw : ∀ t ∈ db, s.length = t.length ∧ weight s = weight t) :
-    constant s d (hintAt db value) +
-      (db.map fun t => distanceCoefficient (miss s t) d * value t).sum = value s := by
-  have he : (db.map fun t => distanceCoefficient (miss s t) d * value t) =
-      db.map (fun t => coefficient s t d * value t) := by
-    apply List.map_congr_left
-    intro t ht
-    have h := (hw t ht).1
-    have hf := coefficientFast_eq s t d
-    rw [coefficientFast, ite_eq_left h] at hf
-    rw [hf]
-  rw [he]
-  exact recover_linear db s d value hn hs hw
-
 #print axioms coefficient_abs_le_distance
-#print axioms recover_distance
 
 #print axioms coefficient_zero_mismatched
 #print axioms coefficient_closed
@@ -267,13 +250,13 @@ theorem recover_distance (db : List Mask) (s : Mask) (d : Nat) (value : Mask →
 #print axioms coefficient_signed_magnitude
 #print axioms coefficient_symmetric
 
-example : coefficientFast [true,true,true] [false,false,false] 0 = -1 := by decide
-example : coefficientFast [true,true,true] [false,false,false] 1 = 2 := by decide
-example : coefficientFast [true,true,true] [false,false,false] 2 = -1 := by decide
-example : coefficientFast [true,true,true] [false,false,false] 3 = 0 := by decide
-example : coefficientFast [true,true] [false,true] 0 = -1 := by decide
-example : coefficientFast [true,false] [false] 0 = coefficient [true,false] [false] 0 := by decide
-example : coefficientFast [] [] 0 = 0 := by decide
+example : coefficient [true,true,true] [false,false,false] 0 = -1 := by decide
+example : coefficient [true,true,true] [false,false,false] 1 = 2 := by decide
+example : coefficient [true,true,true] [false,false,false] 2 = -1 := by decide
+example : coefficient [true,true,true] [false,false,false] 3 = 0 := by decide
+example : coefficient [true,true] [false,true] 0 = -1 := by decide
+example : coefficient [true,false] [false] 0 = 0 := by decide
+example : coefficient [] [] 0 = 0 := by decide
 
-#print axioms coefficientFast_eq
+#print axioms coefficient_eq_signedFold
 end GIR.Linear
