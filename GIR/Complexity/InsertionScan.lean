@@ -11,14 +11,14 @@ open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls ProgramEncoding
 open InsertionCoefficientRouting (Data Code)
-open InsertionRecordIterator (search records retained residual invariant cost)
+open InsertionRecordIterator (search records retained invariant cost)
 
 def regs : Fin 16 → Fin 32 := Fin.castAdd 16
-def stacks : Fin 12 → Fin 24 := Fin.castAdd 12
+def stackMap : Fin 12 → Fin 24 := Fin.castAdd 12
 theorem regs_inj : Function.Injective regs := Fin.castAdd_injective 16 16
-theorem stacks_inj : Function.Injective stacks := Fin.castAdd_injective 12 12
-def view (d : Data) := projectState regs stacks d
-def scan : Code := liftCommand InsertionRecordIterator.command 0 0 regs stacks
+theorem stacks_inj : Function.Injective stackMap := Fin.castAdd_injective 12 12
+def view (d : Data) := projectState regs stackMap d
+def scan : Code := liftCommand InsertionRecordIterator.command 0 0 regs stackMap
 def seed : Code := .seq (RecordPrograms.atom (.set 29 false))
   (RecordPrograms.atom (.push 0 29))
 def restore : Code := .ite 4 (.base .skip) seed
@@ -44,7 +44,7 @@ def suffix (hit : Option (Int × Poly)) : Poly :=
   | some (_,rest) => rest
 
 theorem restore_eval (d : Data) (hit : Option (Int × Poly))
-    (hf : d.regs 4 = hit.isSome) (h0 : d.stacks 0 = residual hit []) :
+    (hf : d.regs 4 = hit.isSome) (h0 : d.stacks 0 = InsertionRecordIterator.residual hit []) :
     ∃ t e, Eval restore t d e ∧ t ≤ 3 ∧
       e.stacks 0 = encodeRecords (records (suffix hit)) ∧
       (∀ i : Fin 24, i ≠ 0 → e.stacks i = d.stacks i) ∧
@@ -63,7 +63,7 @@ theorem restore_eval (d : Data) (hit : Option (Int × Poly))
     rcases pair with ⟨v,rest⟩
     have htrue : d.regs 4 = true := hf
     refine ⟨1,d,.ite_true htrue (.base (.skip d)),by decide,?_,?_,?_⟩
-    · simpa [residual,suffix] using h0
+    · simpa [InsertionRecordIterator.residual,suffix] using h0
     · intros; rfl
     · intros; rfl
 
@@ -100,33 +100,33 @@ theorem command_eval (k : Exponent) (H : Nat) (p : Poly) (d : Data)
     InsertionRecordIterator.exact_execution k H p a hi hp h10 h4 []
       (a.regs 0) (a.regs 1) (a.regs 4)
   rw [hstart] at hn
-  let z := embedState regs stacks d b
+  let z := embedState regs stackMap d b
   have hz := eval_liftCommand_from_state InsertionRecordIterator.command 0 0
-    regs stacks d regs_inj stacks_inj hn
+    regs stackMap d regs_inj stacks_inj hn
   have hz4 : z.regs 4 = (search k [] p).2.isSome :=
-    (embedState_register regs stacks d b regs_inj 4).trans hf
-  have hz0 : z.stacks 0 = residual (search k [] p).2 [] :=
-    (embedState_stack regs stacks d b stacks_inj 0).trans hb0
+    (embedState_register regs stackMap d b regs_inj 4).trans hf
+  have hz0 : z.stacks 0 = InsertionRecordIterator.residual (search k [] p).2 [] :=
+    (embedState_stack regs stackMap d b stacks_inj 0).trans hb0
   obtain ⟨m,out,hm,hmb,ho0,hos,hor⟩ := restore_eval z (search k [] p).2 hz4 hz0
-  have hview : view z = b := projectState_embed regs stacks d b regs_inj stacks_inj
+  have hview : view z = b := projectState_embed regs stackMap d b regs_inj stacks_inj
   refine ⟨n+1+m,out,hz.seq hm,by omega,?_,ho0,?_,?_,?_,?_⟩
   · exact (hor 4 (by decide)).trans hz4
   · exact (hos 10 (by decide)).trans
-      ((embedState_stack regs stacks d b stacks_inj 10).trans hb10)
+      ((embedState_stack regs stackMap d b stacks_inj 10).trans hb10)
   · cases hh : (search k [] p).2 with
     | none =>
       rw [hh] at hret
       change out.stacks 4 = []
       exact (hos 4 (by decide)).trans
-        ((embedState_stack regs stacks d b stacks_inj 4).trans hret)
+        ((embedState_stack regs stackMap d b stacks_inj 4).trans hret)
     | some pair =>
       rcases pair with ⟨v,rest⟩
       rw [hh] at hret
       change out.stacks 4 = _ ∧ out.regs 12 = _
       exact ⟨(hos 4 (by decide)).trans
-        ((embedState_stack regs stacks d b stacks_inj 4).trans hret.1),
+        ((embedState_stack regs stackMap d b stacks_inj 4).trans hret.1),
         (hor 12 (by decide)).trans
-        ((embedState_register regs stacks d b regs_inj 12).trans hret.2)⟩
+        ((embedState_register regs stackMap d b regs_inj 12).trans hret.2)⟩
   · intro i hi'
     have hne : i ≠ 0 := by intro h; rw [h] at hi'; omega
     apply (hos i hne).trans
