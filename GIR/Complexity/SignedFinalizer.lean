@@ -195,8 +195,10 @@ theorem command_eval (n m : Nat) (regs : Fin 8 → Bool)
     (List.replicate n true ++ false :: a) (List.replicate m true ++ false :: b)
   obtain ⟨t,ht,hn⟩ := normalize_eval p q w
     (List.replicate n true ++ false :: a) (List.replicate m true ++ false :: b)
-  obtain ⟨mid,hcancel,h8,h9,hword,_⟩ := cancel_eval n m _ a b hm
-    (by rfl) (by rfl)
+  obtain ⟨mid,hcancel,h8,h9,hword,_⟩ := cancel_eval n m
+    (state (fun _ => false) p q (binaryNat (BinaryArithmetic.toNat w))
+      (List.replicate n true ++ false :: a) (List.replicate m true ++ false :: b))
+    a b hm (by rfl) (by rfl)
   have hword' : mid.stacks 2 = binaryNat (BinaryArithmetic.toNat w) := hword
   obtain ⟨v,e,hvtime,hshift,hout,hcount,hflag⟩ :=
     shift_eval (n-m) (BinaryArithmetic.toNat w) mid a h8 hword'
@@ -204,6 +206,18 @@ theorem command_eval (n m : Nat) (regs : Fin 8 → Bool)
     s t (6*m+6) v (by omega) hl hs ht le_rfl hvtime
   refine ⟨s+(t+(6*m+6+v)),e,by omega,he.seq (hn.seq (hcancel.seq hshift)),?_,hout,hflag⟩
   simpa only [hv] using hcount
+
+/-- The outer compiled halt is included in the command's time bound. -/
+theorem program_runs (n m : Nat) (regs : Fin 8 → Bool)
+    (p q a b : List Bool) (hm : m ≤ n) :
+    let input := state regs p q [] (List.replicate n true ++ false :: a)
+      (List.replicate m true ++ false :: b)
+    ∃ e, RunsIn program (117*(p.length+q.length)+6*n+144)
+      (input.withPC (some program.entry)) (e.withPC none) ∧
+      e.stacks 2 = binaryNat (2^(n-m)*(BinaryArithmetic.toNat p-BinaryArithmetic.toNat q)) ∧
+      e.stacks 8 = a ∧ e.regs 1 = true := by
+  obtain ⟨t,e,ht,he,hout,h8,hf⟩ := command_eval n m regs p q a b hm
+  exact ⟨e,⟨t+1,ht,compiled_halt_trace he 0 2⟩,hout,h8,hf⟩
 
 /-- Soundness of the signed interpretation is deliberately separate from
 the machine's saturating natural subtraction. -/
@@ -218,5 +232,6 @@ theorem signed_output (p q : List Bool) (u : Nat)
 #print axioms cancel_eval
 #print axioms shift_eval
 #print axioms command_eval
+#print axioms program_runs
 #print axioms signed_output
 end GIR.Complexity.SignedFinalizer
