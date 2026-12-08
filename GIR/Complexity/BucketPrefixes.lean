@@ -167,6 +167,52 @@ theorem scheduled_prefix_width (a b g n : Nat) (f : Formula)
   have hq := upperExponent_le_of_le_pow z.negative (scheduledBucketExponent a b g n f) (by omega)
   omega
 
+private theorem term_mass_le (p : Poly) (t : Exponent × Int) (ht : t ∈ p) :
+    t.2.natAbs ≤ coefficientMass p := by
+  induction p with
+  | nil => simp at ht
+  | cons u us ih =>
+    rcases u with ⟨e,c⟩
+    rcases List.mem_cons.mp ht with he | ht
+    · subst t; simp [coefficientMass]
+    · have h := ih ht
+      simp only [coefficientMass]
+      omega
+
+/-- Every incoming term magnitude in a real scheduled contraction is
+bounded before the ownership test, including skipped terms. -/
+theorem scheduled_term_width (a b g n : Nat) (f : Formula)
+    (hg : 2 ≤ g) (hv : validGraph n (f.map (List.map Prod.fst)) = true)
+    (eta gamma : List Int)
+    (he : eta ∈ adviceVectors (preparedView (scheduledPrepared a b g n f)).domains)
+    (axis : Nat) (mask : Mask) (t : Exponent × Int)
+    (ht : let s := preparedView (scheduledPrepared a b g n f)
+      t ∈ contractPoly s (s.unpack eta) (s.unpack gamma) axis mask) :
+    upperExponent t.2.natAbs ≤ scheduledBucketExponent a b g n f+1 := by
+  have hm := scheduled_contract_polynomial_mass a b g n f hg hv eta gamma he axis mask
+  have hc := scheduled_contraction_exponent a b g n f
+  have hterm := term_mass_le _ t ht
+  have hpow : t.2.natAbs ≤ 2^(scheduledContractionExponent a b g n f) :=
+    Nat.le_trans (Nat.le_trans hterm hm) hc
+  have hb : scheduledContractionExponent a b g n f ≤ scheduledBucketExponent a b g n f := by
+    unfold scheduledBucketExponent
+    dsimp only
+    omega
+  have hw := upperExponent_le_of_le_pow _ _ hpow
+  omega
+
+/-- Uniform numerical allowance for the existing preloaded accumulator
+callback. The trace premise is deliberately explicit: this theorem does
+not assert that the candidate relocated callback has been verified. -/
+theorem callback_allowance (B p q c T : Nat)
+    (hm : p+q ≤ 2^B) (hc : c ≤ B+1)
+    (ht : T ≤ 33*(max (max (upperExponent p) (upperExponent q)) c+1)+33) :
+    T ≤ 33*B+99 := by
+  have hp := upperExponent_le_of_le_pow p B (by omega)
+  have hq := upperExponent_le_of_le_pow q B (by omega)
+  have hmax := Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hp,hq⟩,hc⟩
+  omega
+
 example : ((([([0],(7 : Int)),([0],-7),([1],42)] : Poly).foldl (step 0 0) (initial ⟨0,0⟩))).visited =
     [⟨7,7⟩,⟨7,7⟩,⟨7,0⟩,⟨0,0⟩] := by decide
 example : (([] : Poly).foldl (step 0 0) (initial ⟨3,5⟩)).visited = [⟨3,5⟩] := by decide
@@ -178,4 +224,6 @@ example : (([] : Poly).foldl (step 0 0) (initial ⟨3,5⟩)).visited = [⟨3,5�
 #print axioms scheduledHistory_valid
 #print axioms scheduled_prefix_mass
 #print axioms scheduled_prefix_width
+#print axioms scheduled_term_width
+#print axioms callback_allowance
 end GIR.Complexity.BucketPrefixes
