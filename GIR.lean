@@ -128,5 +128,6 @@ import GIR.Complexity.PreparedContractProduction
 import GIR.Complexity.PreparedBatchProduction
 
 import GIR.Complexity.ScheduledDFS
+import GIR.Complexity.UniformProducerEnvelope
 
 /-! Public import root. No final ETH theorem is asserted. -/
