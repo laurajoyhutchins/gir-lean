@@ -78,24 +78,24 @@ theorem command_eval (d : Data) (hclean : d.stacks 3 = []) :
   cases hs : d.regs 7 with
   | false =>
     obtain ⟨t,e,he,ht,h0,h1,h2,h3⟩ := callBucket_eval false d hclean
-    have hbound := Nat.max_le_max_right (d.stacks 2).length
-      (Nat.le_max_left (d.stacks 0).length (d.stacks 1).length)
+    have hbound : max (d.stacks 0).length (d.stacks 2).length ≤
+        max (max (d.stacks 0).length (d.stacks 1).length) (d.stacks 2).length := by omega
     refine ⟨t+1,e,.ite_false hs he,?_,?_,h2,h3⟩
     · change t ≤ 33*(max (d.stacks 0).length (d.stacks 2).length+1)+31 at ht
       omega
     · change e.stacks 0 = _ at h0
       change e.stacks 1 = d.stacks 1 at h1
-      simp [totals,SignedTotals.push,hs,h0,h1,binaryNat_value]
+      simp [totals,SignedTotals.push,bucket,h0,h1,binaryNat_value]
   | true =>
     obtain ⟨t,e,he,ht,h1,h0,h2,h3⟩ := callBucket_eval true d hclean
-    have hbound := Nat.max_le_max_right (d.stacks 2).length
-      (Nat.le_max_right (d.stacks 0).length (d.stacks 1).length)
+    have hbound : max (d.stacks 1).length (d.stacks 2).length ≤
+        max (max (d.stacks 0).length (d.stacks 1).length) (d.stacks 2).length := by omega
     refine ⟨t+1,e,.ite_true hs he,?_,?_,h2,h3⟩
     · change t ≤ 33*(max (d.stacks 1).length (d.stacks 2).length+1)+31 at ht
       omega
     · change e.stacks 1 = _ at h1
       change e.stacks 0 = d.stacks 0 at h0
-      simp [totals,SignedTotals.push,hs,h0,h1,binaryNat_value]
+      simp [totals,SignedTotals.push,bucket,h0,h1,binaryNat_value]
 
 def program := compiled command 0 0
 
