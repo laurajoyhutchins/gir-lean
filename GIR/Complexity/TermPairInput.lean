@@ -85,6 +85,7 @@ def command : Code := .seq (parse false) (parse true)
 /-- The input records occupy ports 11 and 0 temporarily; both are
 consumed before arithmetic. The accumulator at 12 is preserved.
 The four output fields occupy precisely the TermPairProduct inputs. -/
+set_option maxHeartbeats 2000000 in
 theorem command_eval (left right : TermWords) (d : Data)
     (hl : d.stacks 11 = left.payload.reverse)
     (hr : d.stacks 0 = right.payload.reverse)
@@ -215,8 +216,10 @@ theorem product_eval (H W : Nat) (xs ys : List Nat) (c v : Int)
       rw [h] at hval
       omega
   have hl' : (keyState a).stacks 8 = encodeRecords (xs.map binaryNat) ++ [] := by
+    change a.stacks 8 = _
     simpa [termWords] using ha8
   have hr' : (keyState a).stacks 9 = encodeRecords (ys.map binaryNat) ++ [] := by
+    change a.stacks 9 = _
     simpa [termWords] using ha9
   have hacc' : (keyState a).stacks 12 = encodeRecords [] := ha12.trans hacc
   obtain ⟨t,e,he,ht,h0,h8,h9,h12,hs,hsg⟩ :=
