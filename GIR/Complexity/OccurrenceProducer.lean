@@ -391,10 +391,10 @@ normalizer's operation. Empty rows consume their terminator and emit no
 literal records. -/
 open SubexpNormalizeProgram (filterState emitRecordProgram emitRecord_trace)
 
-private def emitWord : Cmd 3 4 :=
+def emitWord : Cmd 3 4 :=
   .seq (.call (transferProgram 0 3 0 1)) (.call emitRecordProgram)
 
-private theorem emitWord_eval (word work acc : List Bool) (v p z : Bool) :
+theorem emitWord_eval (word work acc : List Bool) (v p z : Bool) :
     Eval emitWord (3*word.length+3+(5*word.length+7))
       (filterState v p z word work acc [])
       (filterState true false z [] work (true::(Encoding.frame word++acc)) []) := by
