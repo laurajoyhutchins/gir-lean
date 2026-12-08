@@ -131,3 +131,4 @@ import GIR.Complexity.BinomialStepBoundary
 import GIR.Complexity.BinomialMachineStep
 import GIR.Complexity.BinomialResetBudget
 import GIR.Complexity.BinomialMachineReset
+import GIR.Complexity.BinomialCounterAdvance
