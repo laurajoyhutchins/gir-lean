@@ -188,10 +188,10 @@ def visitCost (word query : List Bool) (i : Nat) : Nat :=
   6*word.length+4+(20*(word.length+query.length+1)+1)+
     (15*(2*i+1)+17)+3
 
+set_option maxHeartbeats 2000000 in
 /-- One actual original-ID visit emits the current occurrence exactly when
 the original variable matches the runtime query. The counter advances
 even on a mismatch. Both source suffix and query are preserved. -/
-set_option maxHeartbeats 2000000 in
 theorem visit_eval (rs : Fin 8 → Bool) (word query tail acc : List Bool) (i : Nat) :
     ∃ t rf, t ≤ visitCost word query i ∧
       Eval visit t
@@ -358,7 +358,7 @@ theorem scanCost_polynomial (query : List Bool) (words : List (List Bool))
       unfold visitCost
       simp only [List.length_cons] at hi
       omega
-    simp only [scanCost,List.length_cons,Nat.mul_succ]
+    rw [scanCost,List.length_cons,Nat.mul_succ]
     omega
 
 #print axioms scanCost_polynomial
