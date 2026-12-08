@@ -3,7 +3,7 @@ import GIR.Complexity.Machine.GeographicAccumulator
 
 /-! Measured contribution dispatch once runtime ownership has been determined.
 The owner flag is a local register, not part of the term record. -/
-namespace GIR.Complexity.Machine.TermContributionMachine
+namespace GIR.Complexity.TermContributionMachine
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls
@@ -89,4 +89,4 @@ theorem command_eval (d : Data) (hclean : d.stacks 9 = []) :
 
 #print axioms addOwned_eval
 #print axioms command_eval
-end GIR.Complexity.Machine.TermContributionMachine
+end GIR.Complexity.TermContributionMachine

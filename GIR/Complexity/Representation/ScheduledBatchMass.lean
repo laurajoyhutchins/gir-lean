@@ -3,14 +3,14 @@ import GIR.Complexity.Representation.SchemeBatches
 
 /-! Bind the resource envelope to the actual encoded contraction batches.
 The generator and its machine cost remain distinct obligations. -/
-namespace GIR.Complexity.Representation.ScheduledBatchMass
+namespace GIR.Complexity.ScheduledBatchMass
 open GIR.Counting GIR.Embedding GIR.RobustRetrieval
 open ContractionBatch (Batch)
 
 theorem makeBatch_mass (s : Scheme I H) (eta gamma : H) (axis : Nat) (mask : Mask) :
     (SchemeBatches.makeBatch s eta gamma axis mask).mass =
       coefficientMass (contractPoly s eta gamma axis mask) := by
-  rw [← physicalMass_eq_coefficientMass]
+  rw [coefficientMass_eq_sum_natAbs]
   unfold Batch.mass PolynomialMachine.remainingMass
   change (((SchemeBatches.makeBatch s eta gamma axis mask).terms.map
     ((fun t : Exponent × Int => t.2.natAbs) ∘ TermWords.term)).sum) = _
@@ -50,4 +50,4 @@ theorem scheduled_batches_length (a b g n : Nat) (f : Formula) :
 #print axioms scheduled_batches_mass
 #print axioms scheduled_batches_value
 #print axioms scheduled_batches_length
-end GIR.Complexity.Representation.ScheduledBatchMass
+end GIR.Complexity.ScheduledBatchMass

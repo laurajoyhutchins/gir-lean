@@ -3,7 +3,7 @@ import GIR.Counting.AdviceEnumeration
 /-! Admission invariant of the actual reverse-cons batch traversal.
 The mask length and advice/axis membership come from the enumerators,
 not from assumptions on arbitrary generated records. -/
-namespace GIR.Complexity.Enumeration.BatchTraversal
+namespace GIR.Complexity.BatchTraversal
 open GIR.Counting GIR.RobustRetrieval
 
 private theorem foldl_all (xs : List α) (step : β → α → β) (P : β → Prop)
@@ -69,4 +69,4 @@ theorem traversal_all (s : Scheme I H) (cap : Nat) (emit : H → H → Nat → M
   exact hrev b (List.mem_reverse.mp hb)
 
 #print axioms traversal_all
-end GIR.Complexity.Enumeration.BatchTraversal
+end GIR.Complexity.BatchTraversal

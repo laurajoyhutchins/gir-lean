@@ -7,7 +7,7 @@ import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.CanonicalWord
 /-! Measured coordinate scan using the existing record parser, stack copy
 and transfer routines, and binary comparison program. The records contain
 the actual little-endian coordinate values, not precomputed low flags. -/
-namespace GIR.Complexity.Representation.OwnerRecords
+namespace GIR.Complexity.OwnerRecords
 open GIR.Counting
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
@@ -181,4 +181,4 @@ theorem split_scan_correct (cap axis : Nat) (e : Exponent) :
 #print axioms scan_eval
 #print axioms binaryNat_toNat
 #print axioms split_scan_correct
-end GIR.Complexity.Representation.OwnerRecords
+end GIR.Complexity.OwnerRecords

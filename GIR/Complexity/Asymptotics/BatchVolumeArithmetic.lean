@@ -4,7 +4,7 @@ import Lean
 The parameters are bounds on actual word widths, key width, axis index,
 and physical support, not the coefficient mass as a term count. The
 adapter to the concrete record format is separate. -/
-namespace GIR.Complexity.Asymptotics.BatchVolumeArithmetic
+namespace GIR.Complexity.BatchVolumeArithmetic
 
 def coordinateFrame (W H : Nat) : Nat := 2*W*(H+1)+1
 
@@ -117,4 +117,4 @@ example : streamBits 1 1 1 0 0 = 1 := by decide
 #print axioms term_allowance_le
 #print axioms batch_allowance_le
 #print axioms stream_allowance_le
-end GIR.Complexity.Asymptotics.BatchVolumeArithmetic
+end GIR.Complexity.BatchVolumeArithmetic

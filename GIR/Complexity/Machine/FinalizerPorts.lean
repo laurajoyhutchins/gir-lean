@@ -4,7 +4,7 @@ import Lean
 The low ports are reserved only for this local phase; prior construction
 must deliver its buckets and headers there. The persistent-port list is
 checked against DFSVisit.LeafDone at the separate adapter boundary. -/
-namespace GIR.Complexity.Machine.FinalizerPorts
+namespace GIR.Complexity.FinalizerPorts
 
 def stackPort (i : Fin 10) : Fin 1220 :=
   match i.val with
@@ -36,4 +36,4 @@ theorem stackPort_scratch : ∀ i, stackPort i ≠ 30 := by decide
 #print axioms stackPort_footprint
 #print axioms stackPort_persistent
 #print axioms stackPort_scratch
-end GIR.Complexity.Machine.FinalizerPorts
+end GIR.Complexity.FinalizerPorts

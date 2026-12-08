@@ -5,7 +5,7 @@ import OAI.Algorithms.SubexponentialSAT.SaturatingSubtractionProgram
 This command preserves both magnitude buckets. Saturating subtraction is
 only identified with the signed count under the explicit nonnegativity
 hypothesis; individual contractions may be negative. -/
-namespace GIR.Complexity.Machine.CountOutputMachine
+namespace GIR.Complexity.CountOutputMachine
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls
@@ -158,4 +158,4 @@ theorem program_execution (d : Data) (hr : ready d) (hn : 0 ≤ (totals d).value
 #print axioms normalize_eval
 #print axioms command_eval
 #print axioms program_execution
-end GIR.Complexity.Machine.CountOutputMachine
+end GIR.Complexity.CountOutputMachine

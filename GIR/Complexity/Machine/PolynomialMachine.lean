@@ -4,7 +4,7 @@ import OAI.Algorithms.SubexponentialSAT.BitProgramSpace
 
 /-! Whole-polynomial execution: the width bound uses the absolute mass of
 all remaining terms, so it is preserved as each record is consumed. -/
-namespace GIR.Complexity.Machine.PolynomialMachine
+namespace GIR.Complexity.PolynomialMachine
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls BinaryArithmetic ProgramEncoding
@@ -295,4 +295,4 @@ theorem program_execution (cap : List Bool) (axis K : Nat) (ws : List TermWords)
 #print axioms loop_eval
 #print axioms command_eval
 #print axioms program_execution
-end GIR.Complexity.Machine.PolynomialMachine
+end GIR.Complexity.PolynomialMachine

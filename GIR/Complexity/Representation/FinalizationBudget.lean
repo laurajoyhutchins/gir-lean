@@ -3,7 +3,7 @@ import Lean
 /-! Numeric bookkeeping for the existing subtraction, normalization and
 multiplicity routines. The cost premises refer to their separate actual
 trace theorems; this module does not postulate a machine execution. -/
-namespace GIR.Complexity.Representation.FinalizationBudget
+namespace GIR.Complexity.FinalizationBudget
 
 /-- Saturating subtraction is faithful to signed accumulation only under
 nonnegativity. Do not treat an underflow as a certified zero count. -/
@@ -37,4 +37,4 @@ example : ((2^3*(4-9) : Nat) : Int) ≠ (8 : Int)*(4-9) := by decide
 #print axioms restored_signed
 #print axioms finalizer_budget
 #print axioms with_header_budget
-end GIR.Complexity.Representation.FinalizationBudget
+end GIR.Complexity.FinalizationBudget

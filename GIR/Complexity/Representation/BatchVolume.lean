@@ -4,7 +4,7 @@ import GIR.Complexity.Representation.BatchRecordModel
 /-! Apply the numeric bounds to the actual nested record encoding and the
 existing consumer's instruction-budget functions. All constraints are on
 physical records, not on a semantic count or the signed net sum. -/
-namespace GIR.Complexity.Representation.BatchVolume
+namespace GIR.Complexity.BatchVolume
 open OAI.Algorithms.SubexponentialSAT
 open ProgramEncoding
 open ContractionBatch (Batch)
@@ -98,4 +98,4 @@ theorem stream_cost_le (C W H K S J : Nat) (cap : List Bool) (bs : List Batch)
 #print axioms term_cost_le
 #print axioms batch_cost_le
 #print axioms stream_cost_le
-end GIR.Complexity.Representation.BatchVolume
+end GIR.Complexity.BatchVolume

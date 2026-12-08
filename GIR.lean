@@ -48,6 +48,7 @@ import GIR.Complexity.Parameters.AdviceBudget
 import GIR.Complexity.Enumeration.NestedVisits
 import GIR.Complexity.Polynomial.PolynomialOperations
 import GIR.Complexity.Polynomial.OuterMagnitude
+import GIR.Complexity.Parameters.Scale
 import GIR.Complexity.Parameters.UniformParameters
 import GIR.Complexity.Parameters.ScheduledBudgets
 import GIR.Complexity.Polynomial.AccumulatorPrefixBounds

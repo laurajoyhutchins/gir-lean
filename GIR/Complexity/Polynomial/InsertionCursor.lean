@@ -3,7 +3,7 @@ import GIR.Algebra.Polynomial
 /-! Tail-recursive insertion specification, suitable for the record cursor.
 The prefix contains only inspected nonmatching terms. The uninspected suffix
 is preserved verbatim, including duplicate keys or zero coefficients. -/
-namespace GIR.Complexity.Polynomial.InsertionCursor
+namespace GIR.Complexity.InsertionCursor
 open GIR.Counting
 
 def scan (e : Exponent) (c : Int) (rev : Poly) : Poly → Poly
@@ -54,4 +54,4 @@ example : comparisons [1] [([2],7),([1],-3),([1],9)] = 2 := by decide
 #print axioms insert_value
 #print axioms comparisons_le
 #print axioms scanMul_value
-end GIR.Complexity.Polynomial.InsertionCursor
+end GIR.Complexity.InsertionCursor

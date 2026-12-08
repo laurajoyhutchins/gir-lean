@@ -5,7 +5,7 @@ import OAI.Algorithms.SubexponentialSAT.ListRegisterProgram
 /-! Fixed parser for the sign and magnitude of a well-formed term record.
 The outer reader supplies the reversed payload. No ownership decision or
 coefficient decoding is assumed. -/
-namespace GIR.Complexity.Machine.TermHeaderMachine
+namespace GIR.Complexity.TermHeaderMachine
 open OAI.Algorithms.SubexponentialSAT
 open BitProgram StructuredCalls
 
@@ -89,4 +89,4 @@ theorem command_eval (w : TermWords) (d : Data)
     simp [e,readRegs,c,RecordPrograms.state,headerPorts,b,StructuredProgram.Atom.eval,StructuredProgram.State.ofCfg,StructuredProgram.Atom.instr,execInstr,a,hi0,hi1,hi2,hi12]
 
 #print axioms command_eval
-end GIR.Complexity.Machine.TermHeaderMachine
+end GIR.Complexity.TermHeaderMachine

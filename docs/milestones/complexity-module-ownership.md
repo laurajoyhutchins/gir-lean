@@ -1,6 +1,6 @@
 # Complexity module ownership
 
-Baseline: PR #8 head `1913d53389cb8c50bfcf4288574647fdbac1c48c`. This is a source-layout refactor, not a new complexity result. Public Lean declaration names in `GIR.Complexity` remain unchanged; module paths convey mathematical responsibility, not a new namespace or a claim of a strict dependency DAG.
+Baseline: PR #8 head `1913d53389cb8c50bfcf4288574647fdbac1c48c`. This is a source-layout refactor, not a new complexity result. Apart from the explicitly removed duplicate definitions and renamed scale theorem, public Lean declaration names in `GIR.Complexity` remain unchanged; module paths convey mathematical responsibility, not a new namespace or a claim of a strict dependency DAG.
 
 ## Resource vocabulary
 
@@ -13,7 +13,7 @@ Baseline: PR #8 head `1913d53389cb8c50bfcf4288574647fdbac1c48c`. This is a sourc
 | Machine cost | Cost of the actual encoded state transition trace under its proved refinement. |
 | Uniform growth | Asymptotic envelopes and parameter bounds; not a proof that an executable realizes them. |
 
-The earlier names `physicalMass` and `coefficientMass` are related by an existing theorem. Likewise `growthScale` and `scheduleScale` have the same definition. Consolidating these definitions and renaming public declarations is a separate change requiring kernel replay and coordinated downstream adoption. The producer-to-stream-to-machine bridge must not be inferred from the directory names.
+The canonical stored coefficient mass is `coefficientMass` in `GIR/Algebra/PolynomialMass.lean`. Its equality with the sum of absolute stored entries is `coefficientMass_eq_sum_natAbs`. The canonical scale is `scheduleScale` in `Parameters/Scale.lean`; both executable parameter selection and asymptotic analysis import this dependency-free module. The duplicate definitions `physicalMass` and `growthScale` have been removed. This consolidation requires exact-head kernel replay and downstream adoption. The producer-to-stream-to-machine bridge must not be inferred from the directory names.
 
 ## Complete path migration
 
