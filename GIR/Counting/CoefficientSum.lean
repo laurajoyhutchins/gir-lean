@@ -20,15 +20,15 @@ private theorem foldl_additive (xs : List α) (step : Int → α → Int) (v : �
 
 /-- Exact unrolling of the three streamed loops, using the verified
 high-weight-zero theorem for the inner mask fold. -/
-theorem countScheme_full_selection_sum (s : Scheme I H) (n cap : Nat)
+theorem countWithScheme_eq_fullSelectionSum (s : Scheme I H) (n cap : Nat)
     (f : Formula) (h : SchemeValid s n cap f) :
-    countScheme s cap =
+    countWithScheme s cap =
       ((adviceVectors s.domains).map fun eta =>
         ((List.range s.width).map fun axis =>
           ((adviceVectors s.domains).map fun gamma =>
             ((words s.incidences.length).map fun m =>
               schemeContract s (s.unpack eta) (s.unpack gamma) axis cap m).sum).sum).sum).sum := by
-  unfold countScheme
+  unfold countWithScheme
   rw [foldChoices_from_empty]
   have hstep (eta : List Int) (z : Int) :
       (List.range s.width).foldl (fun acc axis =>
@@ -72,14 +72,14 @@ private theorem sum_swap_three (xs : List α) (ys : List β) (zs : List γ)
 
 /-- Remove both enumerated advice fibres and all mask loops, at the
 coefficient observation boundary. Each global assignment appears once. -/
-theorem countScheme_marked_observation (s : Scheme I H) (n cap : Nat)
+theorem countWithScheme_eq_sum_ownedMarkedCoefficients (s : Scheme I H) (n cap : Nat)
     (f : Formula) (h : SchemeValid s n cap f) :
-    countScheme s cap =
+    countWithScheme s cap =
       ((words s.variables.length).map fun w =>
         ((List.range s.width).map fun axis =>
           ownedSum cap axis (schemeMarkedReference s (s.advice (wordAssignment s w))
             axis (wordAssignment s w))).sum).sum := by
-  rw [countScheme_full_selection_sum s n cap f h]
+  rw [countWithScheme_eq_fullSelectionSum s n cap f h]
   let D := adviceVectors s.domains
   let A := List.range s.width
   let M := words s.incidences.length
@@ -129,6 +129,6 @@ theorem countScheme_marked_observation (s : Scheme I H) (n cap : Nat)
       simp only [ownedSum_observe]
       exact ho.symm
 
-#print axioms countScheme_full_selection_sum
-#print axioms countScheme_marked_observation
+#print axioms countWithScheme_eq_fullSelectionSum
+#print axioms countWithScheme_eq_sum_ownedMarkedCoefficients
 end GIR.Counting

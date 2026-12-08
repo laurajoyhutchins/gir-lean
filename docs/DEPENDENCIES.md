@@ -11,7 +11,7 @@ The proof separates existence of a geographic retrieval scheme from the counting
 - Complexity: quantitative bounds, finite-machine refinement and future uniform composition.
 - Results: composed correctness and eventual uniform bit complexity.
 
-`GIR.Counting.Algorithm` imports only the executable scheme and generic mathematical foundations. `preparedView` specializes that interface to the occupied-copy construction. The public counter delegates to the generic engine; exact specialization results and independent finite fixtures are part of kernel qualification.
+`GIR.Counting.SchemeCounter` imports only the executable scheme and generic mathematical foundations. `preparedView` specializes that interface to the occupied-copy construction. The public counter delegates to the generic engine; exact specialization results and independent finite fixtures are part of kernel qualification.
 
 `SchemeValid` specifies incidence correspondence, exact recovery, finite locality, degree budget and unique advice fibres. The concrete certification and generic counting theorem are now proved; the fixed-parameter sparsified count consumes the exact scheduled leaf theorem. Cost bounds must be proved for the same executable computation.
 

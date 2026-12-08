@@ -1,6 +1,6 @@
 import GIR.Geography.SchemeCorrespondence
 import GIR.Geography.PreparedView
-import GIR.Scheme.Contract
+import GIR.Scheme.Validity
 
 /-! Concrete finite geometric correctness properties. -/
 namespace GIR.Counting

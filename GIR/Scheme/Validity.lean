@@ -1,4 +1,4 @@
-import GIR.Scheme.Executable
+import GIR.Scheme.Definition
 import GIR.Algebra.Evaluation
 import GIR.CSP.Instance
 

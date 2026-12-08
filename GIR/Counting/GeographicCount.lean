@@ -1,5 +1,5 @@
 import GIR.Geography.PreparedView
-import GIR.Counting.Algorithm
+import GIR.Counting.SchemeCounter
 
 /-! Section 4 geographic counting on the prepared representation. All arithmetic is exact. -/
 namespace GIR.Counting
@@ -64,7 +64,7 @@ theorem schemeContract_prepared (p : Prepared) (eta gamma : Hints) (axis cap : N
 
 /-- The actual scheduled entry points now execute the scheme-parametric engine. -/
 def countPrepared (p : Prepared) (cap : Nat) : Int :=
-  countScheme (preparedView p) cap
+  countWithScheme (preparedView p) cap
 
 /-- Exact definitional correspondence to the pre-extraction counting loop. -/
 theorem countPrepared_original (p : Prepared) (cap : Nat) :

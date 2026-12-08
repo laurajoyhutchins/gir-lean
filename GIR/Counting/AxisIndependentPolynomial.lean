@@ -1,4 +1,4 @@
-import GIR.Counting.CountingObservation
+import GIR.Counting.CoefficientSum
 import GIR.Algebra.OwnershipPartition
 import GIR.Counting.DegreeAccounting
 
@@ -53,7 +53,7 @@ private theorem markedUnsatisfied_axis_independent (s : Scheme I H) (eta : H)
   cases hp : s.positive i <;> simp [markedUnsatisfied,hp,observe_add,observe_neg,he]
 
 /-- Coordinate splits preserve every coefficient, not just evaluation at one. -/
-theorem markedReference_axis_independent (s : Scheme I H) (eta : H)
+theorem markedReference_equiv_of_axis (s : Scheme I H) (eta : H)
     (a b : Nat) (x : Nat → Bool) :
     PolyEq (schemeMarkedReference s eta a x) (schemeMarkedReference s eta b x) := by
   intro w
@@ -99,7 +99,7 @@ private theorem sum_flatMap_nat (xs : List α) (ys : α → List β) (v : β →
   | nil => rfl
   | cons x xs ih => simp [List.flatMap_cons,List.map_append,List.sum_append,ih]
 
-theorem markedReference_degreeWindow (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem markedReference_degreeBounds (s : Scheme I H) (n cap : Nat) (f : Formula)
     (h : SchemeValid s n cap f) (eta : H) (a : Nat) (x : Nat → Bool) :
     DegreeBounds s.width a (s.width*cap) 0 (schemeMarkedReference s eta a x) := by
   let cost := fun row => ((rowIncidences s row).map (incidenceMaxTotalDegree s)).sum
@@ -142,25 +142,25 @@ theorem markedReference_recover (s : Scheme I H) (n cap : Nat) (f : Formula)
     ((List.range s.width).map fun axis =>
       ownedSum cap axis (schemeMarkedReference s eta axis x)).sum =
         atOne (schemeMarkedReference s eta 0 x) :=
-  sum_ownedSum_eq_atOne_of_polyEq (markedReference_degreeWindow s n cap f h eta 0 x)
+  sum_ownedSum_eq_atOne_of_polyEq (markedReference_degreeBounds s n cap f h eta 0 x)
     h.width_pos (polyEq_refl _) (fun a => schemeMarkedReference s eta a x)
-    (fun a _ => markedReference_axis_independent s eta a 0 x)
+    (fun a _ => markedReference_equiv_of_axis s eta a 0 x)
 
 /-- The actual counter is the sum of evaluations of the common marked
 reference with genuine advice. Only the Boolean evaluation bridge remains. -/
-theorem countScheme_common_reference (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem countWithScheme_eq_sum_markedReferenceAtOne (s : Scheme I H) (n cap : Nat) (f : Formula)
     (h : SchemeValid s n cap f) :
-    countScheme s cap = ((words s.variables.length).map fun w =>
+    countWithScheme s cap = ((words s.variables.length).map fun w =>
       atOne (schemeMarkedReference s (s.advice (wordAssignment s w)) 0 (wordAssignment s w))).sum := by
-  rw [countScheme_marked_observation s n cap f h]
+  rw [countWithScheme_eq_sum_ownedMarkedCoefficients s n cap f h]
   congr 1
   apply List.map_congr_left
   intro w _
   exact markedReference_recover s n cap f h (s.advice (wordAssignment s w)) (wordAssignment s w)
 
 #print axioms markedDecoder_full
-#print axioms markedReference_axis_independent
-#print axioms markedReference_degreeWindow
+#print axioms markedReference_equiv_of_axis
+#print axioms markedReference_degreeBounds
 #print axioms markedReference_recover
-#print axioms countScheme_common_reference
+#print axioms countWithScheme_eq_sum_markedReferenceAtOne
 end GIR.Counting

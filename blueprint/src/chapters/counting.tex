@@ -334,7 +334,7 @@ that remaining refusal on the admitted domain.
 
 \begin{proposition}[Executable coefficientwise contraction]
 \label{prop:contraction}
-\lean{GIR.Counting.markedReference_axis_independent,GIR.Counting.markedReference_recover,GIR.Counting.countScheme_common_reference}
+\lean{GIR.Counting.markedReference_equiv_of_axis,GIR.Counting.markedReference_recover,GIR.Counting.countWithScheme_eq_sum_markedReferenceAtOne}
 \uses{thm:abstract-reconstruction,lem:formal-cartesian,lem:formal-global-contraction,lem:formal-marked-expansion,lem:formal-owner-partition,lem:formal-selection-truncation}
 \leanok
 For a valid executable scheme, the actual signed counter equals
@@ -356,12 +356,12 @@ operations with signed additive coefficient semantics.
 
 \begin{theorem}[Universal exact counting]
 \label{thm:universal-counting}
-\lean{GIR.Counting.countScheme_exact,GIR.Counting.countScheme_nonnegative,GIR.Counting.countScheme_toNat_exact}
+\lean{GIR.Counting.countWithScheme_eq_modelCount,GIR.Counting.countWithScheme_nonnegative,GIR.Counting.countWithScheme_toNat_eq_modelCount}
 \uses{prop:contraction,lem:marked-evaluation}
 \leanok
 For any executable scheme satisfying \texttt{SchemeValid} for a
 finite CNF \(F\) on \(n\) variables at cutoff \(\kappa\), the
-integer returned by \texttt{countScheme} equals the finite model
+integer returned by \texttt{countWithScheme} equals the finite model
 count of \(F\). It is nonnegative, and its natural-number conversion
 is exact.
 \end{theorem}

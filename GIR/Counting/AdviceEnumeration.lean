@@ -1,4 +1,4 @@
-import GIR.Counting.Algorithm
+import GIR.Counting.SchemeCounter
 import GIR.Scheme.AdviceDomain
 
 /-! Exact correspondence of streamed advice enumeration to the finite

@@ -1,5 +1,5 @@
 import GIR.CSP.Instance
-import GIR.Scheme.Executable
+import GIR.Scheme.Definition
 import GIR.Geography.Embedding
 import GIR.RobustRetrieval.Linear
 

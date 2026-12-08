@@ -33,7 +33,7 @@ Choose one computable parameter schedule, bound preparation, advice enumeration,
 | Stage | Evidence and status |
 | --- | --- |
 | Robust retrieval and geographic certification | Merged; `scheduled_scheme_valid` (#4). |
-| Universal exact counting | Merged; `countScheme_exact` (#9). |
+| Universal exact counting | Merged; `countWithScheme_eq_modelCount` (#9). |
 | Occurrence reduction | Merged; `occurrence_oracle_count_preserving`, `reduce_validGraph` (#7). |
 | Scheduled geographic leaf | Merged; `scheduledRun_exact` (#11). |
 | Disjoint counting sparsification | Exactness and terminal-size/visit bounds merged in #10. |

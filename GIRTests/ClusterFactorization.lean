@@ -65,8 +65,8 @@ private def brute (f : Formula) : Int :=
   for f in cases do
     let s := fixture f
     let cap := s.incidences.length
-    if countScheme s cap != brute f then
-      throw (IO.userError s!"streamed counter: {repr f}: {countScheme s cap} != {brute f}")
+    if countWithScheme s cap != brute f then
+      throw (IO.userError s!"streamed counter: {repr f}: {countWithScheme s cap} != {brute f}")
     for w in words 3 do
       let x := wordAssignment s w
       let eta := s.advice x

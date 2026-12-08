@@ -1,7 +1,7 @@
 import GIR.Algebra.DegreeBounds
 import GIR.Algebra.OwnershipPartition
-import GIR.Counting.Algorithm
-import GIR.Scheme.Contract
+import GIR.Counting.SchemeCounter
+import GIR.Scheme.Validity
 import GIR.Foundations.FiniteSums
 
 /-! Total-degree upper bounds and selected-axis lower bounds through the actual

@@ -1,4 +1,4 @@
-import GIR.Scheme.Contract
+import GIR.Scheme.Validity
 
 /-! Finite Cartesian advice domain facts. -/
 namespace GIR.Counting
