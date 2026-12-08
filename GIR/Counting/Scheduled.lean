@@ -34,7 +34,7 @@ theorem scheduled_run_eq (a b g n : Nat) (f : Formula)
       direct_support]
   · have had := universal_prepared_admission a b g n f ha hab hg hv (Nat.le_of_not_gt h)
     dsimp only at had
-    simp [scheduledRun,scheduledPrepared,scheduledCap,admittedRun,ha,hab,hg,hv,h,
+    simp [scheduledRun,scheduledPrepared,scheduledCap,admittedRun,prepareFast_eq,ha,hab,hg,hv,h,
       had.1,had.2.1,had.2.2.1,had.2.2.2]
 
 #print axioms scheduled_run_eq
