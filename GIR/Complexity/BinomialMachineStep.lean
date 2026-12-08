@@ -137,20 +137,20 @@ theorem divide_eval (regs : Fin 8 → Bool) (c f a w : List Bool) (n j : Nat)
 theorem add_eval (regs : Fin 8 → Bool) (c f a q : List Bool) (y : Nat) :
     ∃ t rf s, Eval addSum t (state regs c f a y [] [] q [])
         (state rf c f a y [] [] q s) ∧
-      toNat s = toNat a+toNat q ∧
+      toNat s = toNat a+toNat q ∧ s.length ≤ a.length+q.length+1 ∧
       t ≤ 100*(a.length+q.length+1)^2 := by
   let d := state regs c f a y [] [] q []
   have hv : ArithmeticCalls.Valid addPorts d := by
     constructor
     · rfl
     · intro i; fin_cases i <;> rfl
-  obtain ⟨t,rf,s,he,hv,_,ht⟩ := ArithmeticCalls.addAt_eval addPorts d hv
+  obtain ⟨t,rf,s,he,hv,hw,ht⟩ := ArithmeticCalls.addAt_eval addPorts d hv
   have hs : Function.update d.stacks addPorts.out s =
       (state rf c f a y [] [] q s).stacks := by
     funext i
     fin_cases i <;> rfl
   rw [hs] at he
-  exact ⟨t,rf,s,he,hv,ht⟩
+  exact ⟨t,rf,s,he,hv,hw,ht⟩
 
 /-- One actual linked update on preloaded bounded words. Normalization
 of returned words is a separately qualified arithmetic boundary, not
@@ -162,13 +162,14 @@ theorem command_eval (regs : Fin 8 → Bool) (n j : Nat) (c f a : List Bool)
         (state rf c f a (j+1) [] [] q s) ∧
       toNat q = (statsRun n (j+1)).1 ∧ toNat s = (statsRun n (j+1)).2 ∧
       BinomialWord.valid n (j+1) ⟨trimBits q,trimBits s⟩ ∧
+      q.length ≤ 2*(n+1)+1 ∧ s.length ≤ 3*(n+1)+2 ∧
       t ≤ stepBound (n+1) := by
   obtain ⟨hcv,hav,hcw,haw⟩ := hc
   obtain ⟨tm,rm,w,hm,hmv,hmw,hmt⟩ := multiply_eval regs c f a (j+1)
   rw [hcv,hf] at hmv
   have hr := reverse_eval rm c f a w (j+1)
   obtain ⟨td,rd,q,hd,hq,hqw,hdt⟩ := divide_eval (readRegs rm 0 1 none) c f a w n j hmv
-  obtain ⟨ta,ra,s,ha,hsv,hat⟩ := add_eval rd c f a q (j+1)
+  obtain ⟨ta,ra,s,ha,hsv,hsw,hat⟩ := add_eval rd c f a q (j+1)
   have hs : toNat s = (statsRun n j).2+toNat q := by rw [hsv,hav]
   have hnext := normalize_step n j q s hq hs
   have hsum : toNat s = (statsRun n (j+1)).2 := by rw [hs,hq,sum_next]
@@ -181,7 +182,7 @@ theorem command_eval (regs : Fin 8 → Bool) (n j : Nat) (c f a : List Bool)
   have hadd := Nat.le_trans hat (Nat.mul_le_mul_left 100
     (Nat.pow_le_pow_left (show a.length+q.length+1 ≤ 3*W+2 by
       dsimp [W] at hw ⊢; omega) 2))
-  refine ⟨_,ra,q,s,.seq hm (.seq hr (.seq hd ha)),hq,hsum,hnext,?_⟩
+  refine ⟨_,ra,q,s,.seq hm (.seq hr (.seq hd ha)),hq,hsum,hnext,by dsimp [W] at hw; omega,by dsimp [W] at hw; omega,?_⟩
   change tm+(3*w.length+3+(td+ta)) ≤ stepBound W
   unfold stepBound
   omega
