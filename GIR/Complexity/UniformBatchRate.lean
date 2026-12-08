@@ -76,7 +76,7 @@ theorem scheduled_batch_integer_rate (N r L : Nat) (f : Formula)
     unfold scheduledCap
     split
     · rw [maskLeafCount_zero_cap]
-      exact Nat.mul_pos (by omega) (Nat.two_pow_pos _) 
+      exact Nat.mul_pos (Nat.succ_pos _) (Nat.two_pow_pos _)
     · simpa only [Nat.mul_one] using
         maskLeafCount_integer_rate s.incidences.length (3*N) r L hE (by omega) hbase
   change domainCard s.domains^2 * maskLeafCount s.incidences.length (scheduledCap 1 r r N) *
