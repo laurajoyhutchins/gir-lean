@@ -1,5 +1,5 @@
 import GIR.Complexity.ScheduledStreamInput
-import GIR.Complexity.UniformGrowth
+import GIR.Complexity.UniformBatchRate
 import Mathlib.Tactic
 
 /-! Coarse polynomial overhead at the actual scheduled stream boundary.
@@ -98,6 +98,94 @@ theorem polynomial_overhead_le (A M E p K : Nat)
     _ ≤ K*(A*2^E)^p := Nat.mul_le_mul_left K (Nat.pow_le_pow_left h p)
     _ = _ := by rw [mul_pow, pow_mul, Nat.mul_assoc]
 
+/-- Uniform rate for the actual physical support allowance. The density
+hypothesis concerns the reduced size N; the schedule depends only on n. -/
+theorem uniform_support_rate (C : Nat) :
+    ∃ E : Nat → Nat, SublinearExponent E ∧
+      ∀ n N, N ≤ C*(scheduleScale n)^4*n →
+      ∀ f : Formula, validGraph N (f.map (List.map Prod.fst)) = true →
+        supportBound 1 (scheduleRate n) (scheduleRate n) N f ≤ 2^(E n) := by
+  let D := 10240*(upperExponent (30720*C+1)+40)
+  refine ⟨fun n => D*(growthScale n)^15*((n+2).log2+1),
+    logarithmic_support_sublinear D 15, ?_⟩
+  intro n N hN f hv
+  let s := scheduleScale n
+  let r := scheduleRate n
+  let P := (n+2).log2+1
+  let B := 2^(P+1)
+  let W := (preparedView (scheduledPrepared 1 r r N f)).width
+  let cap := scheduledCap 1 r r N
+  have hr := schedule_parameters_valid n
+  have hscheme := scheduled_scheme 1 r r N f hr.1 hr.2.1 hr.2.2 hv
+  have hw : W = 2*scheduleWidth n := by
+    change 2*(scheduledPrepared 1 r r N f).placement.k = 2*universalK (4*r)
+    rw [hscheme.dimensions.2]
+  have hw' : W ≤ 10240*s^15 := by
+    rw [hw]
+    have h := scheduleWidth_le n
+    change scheduleWidth n ≤ 5120*s^15 at h
+    omega
+  have hcap : cap ≤ 3*N := by
+    unfold cap scheduledCap
+    split
+    · omega
+    · simpa only [Nat.mul_one] using Nat.div_le_self (3*N) r
+  have hP : 1 ≤ P := by dsimp [P]; omega
+  have hbase : n+2 ≤ 2^P := le_two_pow_upperExponent (n+2)
+  have hB : n+3 ≤ B := by
+    dsimp [B]
+    rw [Nat.pow_succ]
+    omega
+  have hs : s ≤ B := by
+    have hlog := Nat.log2_le_self (n+2)
+    have hlog' := Nat.log2_le_self ((n+2).log2)
+    unfold s scheduleScale
+    exact max_le (by omega) (by omega)
+  have hn : n ≤ B := by omega
+  have hNB : N ≤ C*B^5 := by
+    calc
+      N ≤ C*s^4*n := hN
+      _ ≤ C*B^4*B := Nat.mul_le_mul
+        (Nat.mul_le_mul_left C (Nat.pow_le_pow_left hs 4)) hn
+      _ = _ := by ring
+  have hWB : W ≤ 10240*B^15 :=
+    hw'.trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hs 15))
+  have hCB : cap ≤ 3*(C*B^5) :=
+    hcap.trans (Nat.mul_le_mul_left _ hNB)
+  have hBpos : 1 ≤ B^20 := by
+    have h : 0 < B^20 := Nat.pow_pos (Nat.two_pow_pos _) _
+    omega
+  have hprod : W*cap+1 ≤ (30720*C+1)*B^20 := by
+    calc
+      _ ≤ (10240*B^15)*(3*(C*B^5))+1 :=
+        Nat.add_le_add_right (Nat.mul_le_mul hWB hCB) 1
+      _ = 30720*C*B^20+1 := by ring
+      _ ≤ 30720*C*B^20+B^20 := Nat.add_le_add_left hBpos _
+      _ = _ := by ring
+  let U := upperExponent (30720*C+1)
+  have hpow : W*cap+1 ≤ 2^(U+20*(P+1)) := by
+    calc
+      _ ≤ (30720*C+1)*B^20 := hprod
+      _ ≤ 2^U*B^20 := Nat.mul_le_mul_right _ (le_two_pow_upperExponent _)
+      _ = 2^(U+(P+1)*20) := by dsimp [B]; rw [Nat.pow_add, Nat.pow_mul]
+      _ = _ := by rw [Nat.mul_comm (P+1) 20]
+  have hExp : W*(U+20*(P+1)) ≤ D*s^15*P := by
+    calc
+      _ ≤ (10240*s^15)*((U+40)*P) := Nat.mul_le_mul hw' (by
+        have h := Nat.mul_le_mul_left U hP
+        simp only [Nat.mul_one] at h
+        rw [Nat.add_mul]
+        omega)
+      _ = _ := by unfold D U; ring
+  change (W*cap+1)^W ≤ 2^(D*(growthScale n)^15*((n+2).log2+1))
+  have hscale : growthScale n = s := rfl
+  rw [hscale]
+  calc
+    _ ≤ (2^(U+20*(P+1)))^W := Nat.pow_le_pow_left hpow W
+    _ = 2^(W*(U+20*(P+1))) := by rw [← Nat.pow_mul, Nat.mul_comm (U+20*(P+1)) W]
+    _ ≤ _ := Nat.pow_le_pow_right (by decide) hExp
+
+#print axioms uniform_support_rate
 #print axioms volume_le
 #print axioms allowance_le
 #print axioms scheduled_preloaded_le
