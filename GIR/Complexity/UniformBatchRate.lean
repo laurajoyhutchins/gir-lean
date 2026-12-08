@@ -76,7 +76,7 @@ theorem scheduled_batch_integer_rate (N r L : Nat) (f : Formula)
     unfold scheduledCap
     split
     · rw [maskLeafCount_zero_cap]
-      positivity
+      exact Nat.mul_pos (by omega) (Nat.two_pow_pos _) 
     · simpa only [Nat.mul_one] using
         maskLeafCount_integer_rate s.incidences.length (3*N) r L hE (by omega) hbase
   change domainCard s.domains^2 * maskLeafCount s.incidences.length (scheduledCap 1 r r N) *
@@ -88,7 +88,7 @@ theorem scheduled_batch_integer_rate (N r L : Nat) (f : Formula)
     _ = _ := by
       unfold batchRateExponent
       rw [show 2*(N/r)+3*N*L/r+1 = (N/r)*2+(3*N*L/r+1) by omega,
-        Nat.pow_add,Nat.pow_mul]
+        show (2 : Nat)^((N/r)*2+(3*N*L/r+1)) = (2^(N/r))^2 * 2^(3*N*L/r+1) by rw [Nat.pow_add, Nat.pow_mul]]
       ac_rfl
 
 /-- The base 4r is bounded using the same scale as the rate r=s^5.
