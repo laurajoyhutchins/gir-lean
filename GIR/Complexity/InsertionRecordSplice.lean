@@ -2,10 +2,10 @@ import GIR.Complexity.ProducerFrameMachine
 import GIR.Complexity.InsertionCursor
 
 /-! The measured terminal splice of a sparse insertion cursor. A reversed
-prefix is on stack 0, a canonical replacement magnitude on stack 1, an
+inspected is on stack 0, a canonical replacement magnitude on stack 1, an
 encoded untouched suffix on stack 2, and a reversed replacement payload
 on stack 3. The command itself decides cancellation, consumes the payload,
-and restores the prefix in forward order. Earlier scan and payload
+and restores the inspected in forward order. Earlier scan and payload
 construction are separate measured obligations. -/
 namespace GIR.Complexity.InsertionRecordSplice
 open GIR.Counting
@@ -29,11 +29,11 @@ def selectNonzero : Code :=
     (.seq (atom (.peek 1 2 1))
       (.seq (atom (.bor 2 0 1)) (atom (.push 1 0))))
 
-theorem selectNonzero_eval (m : Nat) (prefix suffix payload : List Bool)
+theorem selectNonzero_eval (m : Nat) (inspected suffix payload : List Bool)
     (v p flag : Bool) :
     ∃ v' p', Eval selectNonzero 4
-      (filterState v p flag prefix (binaryNat m) suffix payload)
-      (filterState v' p' (decide (m ≠ 0)) prefix (binaryNat m) suffix payload) := by
+      (filterState v p flag inspected (binaryNat m) suffix payload)
+      (filterState v' p' (decide (m ≠ 0)) inspected (binaryNat m) suffix payload) := by
   have hn := binaryNat_ne_nil m
   cases hw : binaryNat m with
   | nil => exact (hn hw).elim
@@ -47,7 +47,7 @@ theorem selectNonzero_eval (m : Nat) (prefix suffix payload : List Bool)
       | cons j js =>
         have hm : m ≠ 0 := by intro h; rw [h,binaryNat_zero] at hw; cases hw
         simp [hm]
-    let d := filterState v p flag prefix (bit::tail) suffix payload
+    let d := filterState v p flag inspected (bit::tail) suffix payload
     let a := (StructuredProgram.Atom.pop 1 0 1).eval d
     let b := (StructuredProgram.Atom.peek 1 2 1).eval a
     let c := (StructuredProgram.Atom.bor 2 0 1).eval b
@@ -59,7 +59,7 @@ theorem selectNonzero_eval (m : Nat) (prefix suffix payload : List Bool)
             (Eval.base (StructuredProgram.Eval.atom _ c))))
     have hp : tail.head?.isSome = !tail.isEmpty := by cases tail <;> rfl
     have heq : e = filterState bit (!tail.isEmpty) (decide (m ≠ 0))
-        prefix (bit::tail) suffix payload := by
+        inspected (bit::tail) suffix payload := by
       apply congrArg₂ StructuredProgram.State.mk
       · funext i
         fin_cases i <;> simp [e,c,b,a,d,filterState,StructuredProgram.Atom.eval,
@@ -72,39 +72,39 @@ theorem selectNonzero_eval (m : Nat) (prefix suffix payload : List Bool)
 
 def command : Code := .seq selectNonzero (.seq emitIfSelected reverseRecordsCmd)
 
-def splice (m : Nat) (prefix : List (List Bool)) (replacement : List Bool)
+def splice (m : Nat) (inspected : List (List Bool)) (replacement : List Bool)
     (suffix : List (List Bool)) : List (List Bool) :=
-  prefix.reverse ++ (if m = 0 then suffix else replacement::suffix)
+  inspected.reverse ++ (if m = 0 then suffix else replacement::suffix)
 
 /-- A single fixed command performs cancellation or replacement, then
-reverses the inspected prefix onto the untouched suffix. It never scans
+reverses the inspected inspected onto the untouched suffix. It never scans
 the suffix, including its duplicate keys and zero terms. -/
-theorem command_eval (m : Nat) (prefix suffix : List (List Bool))
+theorem command_eval (m : Nat) (inspected suffix : List (List Bool))
     (replacement trailer : List Bool) (v p flag : Bool) :
-    ∃ t ≤ 10*(encodeRecords prefix).length+5*replacement.length+16,
+    ∃ t ≤ 10*(encodeRecords inspected).length+5*replacement.length+16,
       Eval command t
-        (filterState v p flag (encodeRecords prefix++trailer) (binaryNat m)
+        (filterState v p flag (encodeRecords inspected++trailer) (binaryNat m)
           (encodeRecords suffix) replacement.reverse)
         (filterState false true false trailer (binaryNat m)
-          (encodeRecords (splice m prefix replacement suffix)) []) := by
-  obtain ⟨v',p',hselect⟩ := selectNonzero_eval m (encodeRecords prefix++trailer)
+          (encodeRecords (splice m inspected replacement suffix)) []) := by
+  obtain ⟨v',p',hselect⟩ := selectNonzero_eval m (encodeRecords inspected++trailer)
     (encodeRecords suffix) replacement.reverse v p flag
   let keep := decide (m ≠ 0)
   let acc := if m = 0 then suffix else replacement::suffix
-  have hemit := emitIfSelected_eval keep replacement (encodeRecords prefix++trailer)
+  have hemit := emitIfSelected_eval keep replacement (encodeRecords inspected++trailer)
     (binaryNat m) (encodeRecords suffix) v' p'
   have hout : (if keep then true :: (Encoding.frame replacement ++ encodeRecords suffix)
       else encodeRecords suffix) = encodeRecords acc := by
     by_cases h : m = 0 <;> simp [keep,acc,h,encodeRecords,Encoding.encodeList]
   rw [hout] at hemit
-  obtain ⟨t,ht,hrev⟩ := reverseRecords_eval prefix acc trailer (binaryNat m) false true false
+  obtain ⟨t,ht,hrev⟩ := reverseRecords_eval inspected acc trailer (binaryNat m) false true false
   have hrev' : Eval reverseRecordsCmd t
-      (filterState false true false (encodeRecords prefix++trailer) (binaryNat m) (encodeRecords acc) [])
-      (filterState false true false trailer (binaryNat m) (encodeRecords (splice m prefix replacement suffix)) []) := by
+      (filterState false true false (encodeRecords inspected++trailer) (binaryNat m) (encodeRecords acc) [])
+      (filterState false true false trailer (binaryNat m) (encodeRecords (splice m inspected replacement suffix)) []) := by
     exact hrev
   have htime := emitIfSelected_steps_le keep replacement
   rw [reverseRecords_budget] at ht
-  have hlen := encodeRecords_length prefix
+  have hlen := encodeRecords_length inspected
   refine ⟨4+(emitIfSelectedSteps keep replacement+t),by omega,?_⟩
   exact hselect.seq (hemit.seq hrev')
 
@@ -136,7 +136,7 @@ theorem matched_eval (e : Exponent) (c v : Int) (rev rest : Poly)
   exact h
 
 /-- The no-match terminal case appends the incoming coefficient, or
-leaves the inspected prefix alone if that coefficient is zero. -/
+leaves the inspected inspected alone if that coefficient is zero. -/
 theorem exhausted_eval (e : Exponent) (c : Int) (rev : Poly)
     (trailer : List Bool) (r s flag : Bool) :
     ∃ t ≤ 10*(encodeRecords (records rev)).length+
