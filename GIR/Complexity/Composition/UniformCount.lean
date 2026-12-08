@@ -87,7 +87,7 @@ theorem runFuel_extend (M : Nat) (leaf : OAI.Algorithms.SubexponentialSAT.SAT.CN
 parameters chosen from the original n. No caller-selected accuracy
 parameter, proof-only oracle or reference fallback enters this function. -/
 def uniformRun (F : RawCNF n) : Option Nat :=
-  countRun (scheduleThreshold n) (uniformFuel n)
+  GIR.SAT.Sparsification.Traversal.countGeographicWithParameters (scheduleThreshold n) (uniformFuel n)
     (terminalRun (countCanonicalSparsificationLeaf 1 (scheduleRate n) (scheduleRate n)))
     (ExecCNF.formulaSet F)
 
