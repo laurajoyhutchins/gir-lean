@@ -203,7 +203,7 @@ is actually cleared and the count is actually copied. The allowance is
 independent of the number of DFS visits. -/
 theorem export_execution {n : Nat} (F : RawCNF n) (threshold : List Bool)
     (d : Data) (bound : Nat)
-    (hb : Boundary threshold ⟨[], rawCount F⟩ d)
+    (hb : Boundary (n := n) threshold ⟨[], rawCount F⟩ d)
     (hbound : ∀ i, (d.stacks i).length ≤ bound) :
     ∃ t e, t ≤ 2 * bound + 7 * (n + 1) + 11 ∧
       BoundedEval exportCount t d e (1224 * bound + 7 * n + 19) ∧
@@ -368,11 +368,10 @@ theorem visitPrefactor_polynomial :
   have hX3 : 1 ≤ X^3 := Nat.one_le_pow _ _ hx
   have hdepth : SparseCharging.depthConstant 3 (scheduleThreshold n) ≤
       (4+12*C)*X^2 := by
-    rw [depthConstant_three, Nat.add_mul]
-    have hh := Nat.mul_le_mul_left 12 hM
-    have h4 := Nat.mul_le_mul_left 4 hX2
-    simp only [Nat.mul_assoc, Nat.mul_one] at hh h4
-    omega
+    rw [depthConstant_three, Nat.add_mul, Nat.mul_assoc]
+    exact Nat.add_le_add
+      (by simpa only [Nat.mul_one] using Nat.mul_le_mul_left 4 hX2)
+      (Nat.mul_le_mul_left 12 hM)
   have hn : n ≤ X := by dsimp [X]; omega
   have hprod := Nat.mul_le_mul hdepth hn
   have hbase : SparseCharging.depthConstant 3 (scheduleThreshold n)*n+1 ≤
