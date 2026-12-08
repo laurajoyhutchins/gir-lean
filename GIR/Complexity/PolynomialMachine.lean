@@ -1,3 +1,4 @@
+import GIR.Complexity.BatchRecordModel
 import GIR.Complexity.TermMachine
 import OAI.Algorithms.SubexponentialSAT.BitProgramSpace
 
@@ -127,9 +128,6 @@ def ports : RecordPrograms.Ports 16 12 where
 
 def command : Code := RecordPrograms.iterate ports TermMachine.command
 
-def mass (s : SignedTotals) : Nat := s.positive+s.negative
-def remainingMass (ws : List TermWords) : Nat := (ws.map (fun w => w.term.2.natAbs)).sum
-
 def bounded (cap : List Bool) (axis K : Nat) (ws : List TermWords) (d : Data) : Prop :=
   TermMachine.ready cap axis d ∧ canonical d ∧ mass (totals d)+remainingMass ws ≤ 2^K
 
@@ -207,9 +205,6 @@ theorem callback_eval (cap : List Bool) (axis K : Nat) (w : TermWords) (ws : Lis
   refine ⟨t,e,ht.trans hcost,hbound,?_,?_⟩
   · simpa only [d,state_totals] using hv
   · rw [hout]; exact he
-
-def budget (cap : List Bool) (axis K : Nat) (ws : List TermWords) : Nat :=
-  (ws.map (fun w => 6*w.payload.length+TermMachine.cost cap axis w (K+1)+7)).sum
 
 /-- The existing record loop, with a remaining-list indexed invariant.
 Each iteration reduces the mass still available to subsequent callbacks. -/

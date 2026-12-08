@@ -1,5 +1,5 @@
 import GIR.Complexity.BatchVolumeArithmetic
-import GIR.Complexity.ContractionStream
+import GIR.Complexity.BatchRecordModel
 
 /-! Apply the numeric bounds to the actual nested record encoding and the
 existing consumer's instruction-budget functions. All constraints are on

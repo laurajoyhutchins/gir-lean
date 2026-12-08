@@ -1,3 +1,4 @@
+import GIR.Complexity.BatchRecordModel
 import GIR.Complexity.PolynomialMachine
 
 /-! Runtime axis word followed by the complete framed polynomial. The
@@ -8,17 +9,6 @@ open BitProgram StructuredCalls BinaryArithmetic ProgramEncoding
 open TermHeaderMachine (Data Code)
 open TermContributionMachine (totals)
 open PolynomialMachine (mass remainingMass canonical)
-
-structure Batch where
-  axis : Nat
-  terms : List TermWords
-
-def Batch.axisWord (b : Batch) : List Bool := List.replicate (b.axis+1) true
-def Batch.payload (b : Batch) : List Bool :=
-  Encoding.frame b.axisWord ++ encodeRecords (b.terms.map TermWords.payload)
-def Batch.mass (b : Batch) : Nat := remainingMass b.terms
-def Batch.value (cap : Nat) (b : Batch) : Int :=
-  (((b.terms.map TermWords.term).filter fun t => GIR.Counting.owner cap t.1 == some b.axis).map Prod.snd).sum
 
 def ports : RecordPrograms.Ports 16 12 where
   tag := 0
@@ -37,9 +27,6 @@ def ready (cap : List Bool) (d : Data) : Prop :=
 
 def clearAxis : Code := .call (StackRoutines.clearProgram 6 0 1)
 def command : Code := .seq (RecordPrograms.reader ports) (.seq PolynomialMachine.command clearAxis)
-def budget (cap : List Bool) (K : Nat) (b : Batch) : Nat :=
-  8*(b.axis+1)+10+PolynomialMachine.budget cap b.axis K b.terms
-
 theorem command_eval (cap : List Bool) (K : Nat) (b : Batch) (d : Data)
     (hr : ready cap d) (hp : d.stacks 0 = b.payload)
     (hm : mass (totals d)+b.mass ≤ 2^K) :

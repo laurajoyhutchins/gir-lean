@@ -1,5 +1,5 @@
 import GIR.Counting.Algorithm
-import GIR.Complexity.ContractionStream
+import GIR.Complexity.BatchRecordModel
 
 /-! Bind the preloaded contraction stream to the actual geographic enumeration.
 This is an executable source-level generator, not its finite-machine cost proof.
@@ -21,7 +21,7 @@ def makeBatch (s : Scheme I H) (eta gamma : H) (axis : Nat) (mask : Mask) : Batc
 theorem makeBatch_terms (s : Scheme I H) (eta gamma : H) (axis : Nat) (mask : Mask) :
     ((makeBatch s eta gamma axis mask).terms.map TermWords.term) = contractPoly s eta gamma axis mask := by
   unfold makeBatch
-  simp only [List.map_map, Function.comp_def, termWords_term binaryNat OwnerRecords.binaryNat_toNat]
+  simp only [List.map_map, Function.comp_def, termWords_term binaryNat BatchRecordModel.binaryNat_toNat]
   exact List.map_id _
 
 theorem makeBatch_value (s : Scheme I H) (eta gamma : H) (axis cap : Nat) (mask : Mask) :

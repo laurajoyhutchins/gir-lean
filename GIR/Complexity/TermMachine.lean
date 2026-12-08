@@ -1,3 +1,4 @@
+import GIR.Complexity.BatchRecordModel
 import GIR.Complexity.OwnerCursorMachine
 import GIR.Complexity.TermIteration
 
@@ -15,11 +16,6 @@ def command : Code := .seq TermHeaderMachine.command
 def ready (cap : List Bool) (axis : Nat) (d : Data) : Prop :=
   d.stacks 5 = cap ∧ (d.stacks 6).length = axis+1 ∧
   (∀ i : Fin 12, i ∈ ([2,3,4,9,10,11] : List (Fin 12)) → d.stacks i = [])
-
-def cost (cap : List Bool) (axis : Nat) (w : TermWords) (L : Nat) : Nat :=
-  3*w.payload.length+9*w.magnitude.length+11 +
-  ((17*cap.length+52)*((encodeRecords w.coordinates).length+1)+9*(axis+1)+12) +
-  (33*(max L w.magnitude.length+1)+34)
 
 theorem select_exact (cap : List Bool) (axis : Nat) (w : TermWords) :
     decide (w.coordinates.findIdx? (OwnerRecords.low cap) = some axis) =

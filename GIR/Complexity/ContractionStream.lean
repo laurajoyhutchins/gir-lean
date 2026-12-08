@@ -1,3 +1,4 @@
+import GIR.Complexity.BatchRecordModel
 import GIR.Complexity.ContractionBatch
 
 /-! A fixed outer record iterator. Each batch carries its runtime axis
@@ -29,7 +30,6 @@ def ports : RecordPrograms.Ports 19 14 where
   source_ne_payload := by decide
 
 def ready (cap : List Bool) (d : Data) : Prop := ContractionBatch.ready cap (localState d) ∧ d.stacks 0 = []
-def remaining (bs : List Batch) : Nat := (bs.map Batch.mass).sum
 def bounded (cap : List Bool) (K : Nat) (bs : List Batch) (d : Data) : Prop :=
   ready cap d ∧ mass (totals d)+remaining bs ≤ 2^K
 
@@ -37,11 +37,6 @@ def movePayload : Code := .call (StackRoutines.transferProgram 13 0 0 1)
 def callBatch : Code := .call (ProgramLinking.liftProgram ContractionBatch.program regs stackMap)
 def callback : Code := .seq movePayload callBatch
 def command : Code := RecordPrograms.iterate ports callback
-def callbackBudget (cap : List Bool) (K : Nat) (b : Batch) : Nat :=
-  3*b.payload.length+4+ContractionBatch.budget cap K b
-def budget (cap : List Bool) (K : Nat) (bs : List Batch) : Nat :=
-  (bs.map fun b => 6*b.payload.length+callbackBudget cap K b+7).sum
-
 theorem state_local (d : Data) (v pr f : Bool) (src out : List Bool) :
     localState (RecordPrograms.state ports d v pr f src out) = localState d := by
   apply congrArg₂ StructuredProgram.State.mk
