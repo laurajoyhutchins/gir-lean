@@ -363,4 +363,20 @@ theorem scanCost_polynomial (query : List Bool) (words : List (List Bool))
 
 #print axioms scanCost_polynomial
 
+/-- The polynomial envelope bounds the very same execution witness. -/
+theorem scan_polynomial (words : List (List Bool)) (query suffix : List Bool)
+    (i : Nat) (rs : Fin 8 → Bool) (acc : List (List Bool)) (B : Nat) (hq : query.length ≤ B+1)
+    (hw : ∀ w ∈ words, w.length ≤ B+1) (hi : i+words.length ≤ B)
+    :
+    ∃ t rf, t ≤ 150*(B+1)*words.length+2 ∧
+      Eval scan t
+        (state rs (Encoding.encodeList id words++suffix) [] query.reverse [] []
+          (Encoding.encodeNat (2*i)) (Encoding.encodeList id acc) [])
+        (state rf suffix [] query.reverse [] [] (Encoding.encodeNat (2*(i+words.length)))
+          (Encoding.encodeList id ((groupWords query words i).reverse++acc)) []) := by
+  obtain ⟨t,rf,ht,he⟩ := scan_eval words query suffix i rs acc
+  exact ⟨t,rf,ht.trans (scanCost_polynomial query words i B hq hw hi),he⟩
+
+#print axioms scan_polynomial
+
 end GIR.Complexity.OccurrenceGroupProducer
