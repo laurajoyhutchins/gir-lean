@@ -111,4 +111,17 @@ import GIR.Complexity.Composition.UniformTerminalDensity
 import GIR.Complexity.Composition.UnusedHeaderBoundary
 import GIR.Complexity.Machine.UnusedHeaderMachine
 
+import GIR.RobustRetrieval.Coefficient
+import GIR.Complexity.Polynomial.ClauseStructuralCost
+import GIR.Complexity.Geography.CoefficientWork
+import GIR.Complexity.Asymptotics.DFSResourceArithmetic
+import GIR.Complexity.Representation.PreparedBatchProduction
+import GIR.Complexity.Polynomial.PreparedClusterProduction
+import GIR.Complexity.Geography.PreparedCoefficientWork
+import GIR.Complexity.Polynomial.PreparedContractProduction
+import GIR.Complexity.Polynomial.PreparedFactorBounds
+import GIR.Complexity.Polynomial.ScheduledClusterEnvelope
+import GIR.Complexity.Polynomial.ScheduledClusterProduction
+import GIR.Complexity.Machine.ScheduledDFS
+
 /-! Public import root. No final ETH theorem is asserted. -/

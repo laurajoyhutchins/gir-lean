@@ -130,3 +130,23 @@ Source: `f039648406850b1e2e4c6a33deeafb416090e445`. Preserve declaration namespa
 | UniformTerminalDensity | Composition/UniformTerminalDensity |
 | UnusedHeaderBoundary | Composition/UnusedHeaderBoundary |
 | UnusedHeaderMachine | Machine/UnusedHeaderMachine |
+
+## Reconciliation with the later #8 development
+
+Source: `6f5cb601c0b0053b066e6497cd21b26c26647e56`. Preserve the coefficient optimization, structural construction receipts, measured DFS, and completion-ledger tooling. The following additional paths retain declaration namespaces:
+
+| Previous module | Canonical module |
+| --- | --- |
+| ClauseReceipts | Polynomial/ClauseStructuralCost |
+| CoefficientWork | Geography/CoefficientWork |
+| DFSResourceArithmetic | Asymptotics/DFSResourceArithmetic |
+| PreparedBatchProduction | Representation/PreparedBatchProduction |
+| PreparedClusterProduction | Polynomial/PreparedClusterProduction |
+| PreparedCoefficientWork | Geography/PreparedCoefficientWork |
+| PreparedContractProduction | Polynomial/PreparedContractProduction |
+| PreparedFactorBounds | Polynomial/PreparedFactorBounds |
+| ScheduledClusterEnvelope | Polynomial/ScheduledClusterEnvelope |
+| ScheduledClusterProduction | Polynomial/ScheduledClusterProduction |
+| ScheduledDFS | Machine/ScheduledDFS |
+
+Combined qualification required. Historical source receipts remain tied to original revisions.

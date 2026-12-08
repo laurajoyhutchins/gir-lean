@@ -62,7 +62,7 @@ theorem scheduled_collect_mass (a b g n : Nat) (f : GIR.CNF.Formula)
       2^(scheduledBucketExponent a b g n f) := by
   let s := preparedView (scheduledPrepared a b g n f)
   let cap := scheduledCap a b g n
-  have hc := collect_charge s cap (contractionMassBudget s (2^(4*universalK (4*b)+1))) emit mass (by
+  have hc := collect_charge s cap (contractionMassBudget s (2^(3*universalK (4*b)+1))) emit mass (by
     intro eta he gamma hgamma axis ha mask
     rw [h]
     exact scheduled_contract_polynomial_mass a b g n f hg hv eta gamma he axis mask)

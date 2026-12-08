@@ -13,7 +13,7 @@ def scheduledTotals (a b g n : Nat) (f : GIR.CNF.Formula) : SignedTotals :=
 def scheduledContractionExponent (a b g n : Nat) (f : GIR.CNF.Formula) : Nat :=
   let s := preparedView (scheduledPrepared a b g n f)
   let E := s.incidences.length
-  s.colors * (s.variables.length + (1+(4*universalK (4*b)+2)*E)*(s.predicates.length+E))
+  s.colors * (s.variables.length + (1+(3*universalK (4*b)+2)*E)*(s.predicates.length+E))
 
 theorem scheduledTotals_value (a b g n : Nat) (f : GIR.CNF.Formula) :
     (scheduledTotals a b g n f).value =
@@ -26,16 +26,16 @@ theorem scheduledTotals_mass (a b g n : Nat) (f : GIR.CNF.Formula)
     totalMass (scheduledTotals a b g n f) ≤
       ((s.domains.map List.length).prod)^2 *
       maskLeafCount s.incidences.length (scheduledCap a b g n) * s.width *
-      contractionMassBudget s (2^(4*universalK (4*b)+1)) := by
+      contractionMassBudget s (2^(3*universalK (4*b)+1)) := by
   apply countSchemeTotals_mass
   intro eta he gamma _ axis _ mask
   exact scheduled_contract_polynomial_mass a b g n f hg hv eta gamma he axis mask
 
 theorem scheduled_contraction_exponent (a b g n : Nat) (f : GIR.CNF.Formula) :
     contractionMassBudget (preparedView (scheduledPrepared a b g n f))
-      (2^(4*universalK (4*b)+1)) ≤ 2^(scheduledContractionExponent a b g n f) := by
+      (2^(3*universalK (4*b)+1)) ≤ 2^(scheduledContractionExponent a b g n f) := by
   unfold contractionMassBudget scheduledContractionExponent
-  exact contraction_mass_exponent _ _ _ _ (4*universalK (4*b)+1) _ (Nat.le_refl _)
+  exact contraction_mass_exponent _ _ _ _ (3*universalK (4*b)+1) _ (Nat.le_refl _)
 
 /-- Sharper domain, mask and axis rates can be plugged in independently;
 there is no additional decoder magnitude or coefficient-mass assumption. -/

@@ -71,6 +71,8 @@ jobs:
             proof/complexity-qualified-producer-integration) targets=(GIR.Complexity.Polynomial.FactorCheckStructuralCost GIR.Complexity.Representation.ProducerFramingBudget GIR.Complexity.Machine.ProducerFrameMachine GIR.Complexity.Machine.InsertionKeyMachine GIR.Complexity.Machine.ScheduledStreamExecution GIR.Complexity.Machine.CountOutputTape) ;;
             proof/complexity-scheduled-count-output) targets=(GIR.Complexity.Machine.ScheduledCountOutput GIR.Complexity.Polynomial.FactorCheckStructuralCost GIR.Complexity.Machine.InsertionKeyMachine GIR.Complexity.Machine.ProducerFrameMachine) ;;
             proof/complexity-qualified-uniform-multiplicity) targets=(GIR.Complexity.Composition.UniformTerminalDensity GIR.Complexity.Machine.MultiplicityCompiled GIR.Complexity.Composition.UnusedHeaderBoundary GIR.Complexity.Composition.MultiplicityBoundary GIR.Complexity.Machine.ScheduledCountOutput) ;;
+            proof/complexity-qualified-construction-integration) targets=(GIR.Complexity.Representation.PreparedBatchProduction GIR.Complexity.Composition.UniformTerminalDensity) ;;
+            proof/complexity-scheduled-dfs-visits) targets=(GIR.Complexity.Machine.ScheduledDFS) ;;
             *) targets=(GIR.Foundations.FiniteSearch GIR.Algebra.RepresentedSum GIR.Algebra.PolynomialSupport GIR.Complexity.Polynomial.ProductAccounting GIR.Complexity.Geography.RetrievalCoefficientBounds)
                while IFS= read -r m; do
                  if [[ -f "$m" ]]; then m="${m%.lean}"; targets+=("${m//\//.}"); fi
