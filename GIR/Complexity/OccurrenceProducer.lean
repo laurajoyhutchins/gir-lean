@@ -175,7 +175,18 @@ theorem readLiteral_eval {n : Nat} (l : SAT.Literal (Fin n))
   have hd : Eval (.call literalProgram)
       (2+(7*l.variable.val+if l.positive then 8 else 5)) b
       (literalState false true l.positive rest (Encoding.encodeNat l.variable.val)) :=
-    Eval.call _ (by simpa only [List.append_nil] using literal_trace l false false z rest [])
+    Eval.call _ (by
+      have h := literal_trace l false false z rest []
+      rw [List.append_nil] at h
+      have hi : b.withPC (some literalProgram.entry) =
+          cfg (some literalProgram.entry) false false z (bits ++ rest) [] := by
+        rfl
+      have ho : (literalState false true l.positive rest
+          (Encoding.encodeNat l.variable.val)).withPC (none : Option (Fin 12)) =
+          cfg none false true l.positive rest (Encoding.encodeNat l.variable.val) := by
+        rfl
+      rw [hi, ho]
+      exact h)
   exact hu.seq hd
 
 #print axioms readLiteral_eval
