@@ -100,42 +100,9 @@ theorem scheduled_clusterVisits_le (a b g n : Nat) (f : Formula)
 /-- Concrete decoder bound on the large branch, for every enumerated
 advice vector and actual incidence. The slot mask width is not assumed:
 it is recovered from the same occupied-copy construction. -/
-theorem placed_enumerated_linear_mass (g k n d : Nat) (f : Formula)
-    (hg : 0 < g) (hv : validGraph n (f.map (List.map Prod.fst)) = true)
-    (eta : List Int)
-    (he : eta ∈ adviceVectors (hintDomains (prepare (place g k n (f.map (List.map Prod.fst))) d f)))
-    (i : Incidence)
-    (hi : i ∈ (prepare (place g k n (f.map (List.map Prod.fst))) d f).incidences)
-    (axis : Nat) (remote : Bool) (x : Nat → Bool) :
-    let p := prepare (place g k n (f.map (List.map Prod.fst))) d f
-    coefficientMass (schemeLinearPart (preparedView p)
-      (unpack p.keys.length p.blocks.length eta) axis remote i x) ≤ 2^(4*k+1) := by
-  let pl := place g k n (f.map (List.map Prod.fst))
-  let p := prepare pl d f
-  have hb := place_hintDomains_capacity g k n d f hg hv
-  have hm := enumerated_prepare_linear_mass pl d f eta he i hi axis remote x (2^(2*k)) hb
-  change i ∈ (copies pl).zipIdx.flatMap
-    (fun z => z.1.map (preparedSlot pl d f z.2 z.1)) at hi
-  obtain ⟨block,hblock,j,hj,slot,hs,hi',_⟩ :=
-    GIR.IndexedBlocks.flatMap_origin (copies pl) (preparedSlot pl d f)
-      (fun _ => (0 : Nat)) i hi
-  have hslot : slot ∈ pl.slots := (copies_cover_slot pl slot).mpr ⟨block,hblock,hs⟩
-  have hwidth : i.mask.length = 2*k := by
-    rw [hi']
-    change slot.mask.length = 2*k
-    exact ((mem_addresses k slot.mask).mp (place_mask_mem g k n _ slot hslot)).1
-  rw [hwidth] at hm
-  calc
-    _ ≤ 2^(2*k)*(2^(2*k)+2^(2*k)) := hm
-    _ = 2^(4*k+1) := by
-      rw [← Nat.mul_two, ← Nat.mul_assoc, ← Nat.pow_add, ← Nat.pow_succ]
-      congr 1
-      omega
-
 #print axioms clusterVariableCount_eq_countP
 #print axioms scheduled_domainCard_le
 #print axioms scheduled_clusterVariables_le
 #print axioms scheduled_incidenceCount_le
 #print axioms scheduled_clusterVisits_le
-#print axioms placed_enumerated_linear_mass
 end GIR.Complexity
