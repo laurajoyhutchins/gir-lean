@@ -7,9 +7,6 @@ finite-machine execution. -/
 namespace GIR.Complexity
 open GIR.Counting GIR.Embedding GIR.RobustRetrieval
 
-/-- Number of candidate coefficient evaluations in prepare: the outer
-map visits every source slot and its inner filterMap tests every slot
-of the same occupied copy, even if the resulting coefficient is zero. -/
 def preparedCandidateVisits (p : Placement) : Nat :=
   ((copies p).map fun b => b.length*b.length).sum
 
@@ -46,13 +43,11 @@ theorem placedCandidateVisits_le (g k n : Nat) (rows : List (List Nat))
   exact Nat.le_trans hb (Nat.mul_le_mul_right _ (edges_bound n rows hv))
 
 /-- Sum the exact work receipts for every coefficient candidate in the
-actual allocator. The default is unreachable: placed_coefficientWork_bound
-proves that each receipt is some. This is a component of preparation,
-not a receipt for all of prepare. -/
+actual allocator, including those whose coefficient is zero. -/
 def placedCoefficientWork (g k n d : Nat) (rows : List (List Nat)) : Nat :=
   ((copies (place g k n rows)).map fun b =>
     (b.map fun s => (b.map fun t =>
-      ((coefficientWork s.mask t.mask d).getD (0,0)).2).sum).sum).sum
+      (coefficientReceipt s.mask t.mask d).2).sum).sum).sum
 
 private theorem sum_map_pointwise_le (xs : List α) (f h : α → Nat)
     (hb : ∀ x ∈ xs, f x ≤ h x) : (xs.map f).sum ≤ (xs.map h).sum := by
@@ -82,13 +77,12 @@ theorem placedCoefficientWork_le_candidates (g k n d : Nat) (rows : List (List N
   apply sum_map_pointwise_le
   intro b hb
   have hrow (s : Slot) (hs : s ∈ b) :
-      (b.map fun t => ((coefficientWork s.mask t.mask d).getD (0,0)).2).sum ≤
+      (b.map fun t => (coefficientReceipt s.mask t.mask d).2).sum ≤
         b.length*(4*(2*k+1)) := by
     rw [← sum_const b]
     apply sum_map_pointwise_le
     intro t ht
-    obtain ⟨w,hw,hbound⟩ := placed_coefficientWork_bound g k n d rows b hb s t hs ht
-    simpa [hw] using hbound
+    exact placed_coefficientReceipt_cost g k n d rows b hb s t hs ht
   have h := sum_map_pointwise_le b _ (fun _ => b.length*(4*(2*k+1))) hrow
   rw [sum_const] at h
   simpa only [Nat.mul_assoc] using h
