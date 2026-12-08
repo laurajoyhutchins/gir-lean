@@ -118,10 +118,16 @@ import GIR.Complexity.UnusedHeaderMachine
 import GIR.Complexity.UnusedHeaderBoundary
 import GIR.Complexity.MultiplicityBoundary
 
+import GIR.Complexity.ClauseReceipts
+import GIR.Complexity.PreparedClusterProduction
+import GIR.Complexity.PreparedFactorBounds
+import GIR.Complexity.ScheduledClusterProduction
+import GIR.Complexity.ScheduledClusterEnvelope
+import GIR.Complexity.PreparedContractProduction
+import GIR.Complexity.PreparedBatchProduction
+
 import GIR.Complexity.InsertionRecordInspection
-
 import GIR.Complexity.InsertionRecordDispatch
-
 import GIR.Complexity.InsertionRecordIterator
 
 /-! Public import root. No final ETH theorem is asserted. -/
