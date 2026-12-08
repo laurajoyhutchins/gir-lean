@@ -60,6 +60,22 @@ theorem division_prefix_space (regs : Fin 4 → Bool) (den : List Unit) (xs : Li
   change dataBits c ≤ stackBits (frame (data regs 0 den.length 0) xs.reverse []).stacks+j at hs
   omega
 
+/-- The preloaded state contains exactly the dividend and the unary
+divisor. Empty accumulator, scratch, and quotient stacks cost no cells. -/
+theorem division_initial_bits (regs : Fin 4 → Bool) (den : List Unit) (xs : List Bool) :
+    stackBits (frame (data regs 0 den.length 0) xs.reverse []).stacks =
+      den.length+xs.length := by
+  simp [stackBits,Fin.sum_univ_succ,frame,data]
+
+theorem division_prefix_bound (regs : Fin 4 → Bool) (den : List Unit) (xs : List Bool)
+    (j : Nat) (c : Cfg 4 5 (size command+1))
+    (hj : j ≤ timeBound xs.length den.length)
+    (h : Trace program j ((frame (data regs 0 den.length 0) xs.reverse []).withPC
+      (some program.entry)) c) :
+    dataBits c ≤ den.length+xs.length+timeBound xs.length den.length := by
+  have hs := division_prefix_space regs den xs j c hj h
+  rwa [division_initial_bits] at hs
+
 /-- Specialize the actual compiled trace to a consecutive binomial
 coefficient update. Its encoded product is preloaded, and the proven
 exact division leaves the remainder empty. -/
@@ -94,5 +110,7 @@ theorem binomial_trace (regs : Fin 4 → Bool) (n j : Nat) (hj : j < n) :
 #print axioms division_trace
 #print axioms division_primitive
 #print axioms division_prefix_space
+#print axioms division_initial_bits
+#print axioms division_prefix_bound
 #print axioms binomial_trace
 end GIR.Complexity.DivisionMachine
