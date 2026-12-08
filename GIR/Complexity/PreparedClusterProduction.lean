@@ -61,8 +61,10 @@ theorem preparedClusterStepReceipt_value (p : Prepared) (eta gamma : Hints)
       (preparedView p).localChecks eta gamma axis color
         (clusterAssignment (preparedView p) axis color bits) :=
     localChecksReceipt_value p eta gamma axis color _
-  simp only [preparedClusterStepReceipt, clusterStepReceipt, hc,
-    preparedFactorReceipts_value]
+  cases h : (preparedView p).localChecks eta gamma axis color
+      (clusterAssignment (preparedView p) axis color bits) <;>
+    simp [preparedClusterStepReceipt, clusterStepReceipt, hc, h,
+      preparedFactorReceipts_value] <;> rfl
 
 theorem preparedClusterStepReceipt_charge (p : Prepared) (eta gamma : Hints)
     (axis color : Nat) (selected : List (Incidence × Bool))
@@ -81,7 +83,7 @@ theorem preparedClusterStepReceipt_charge (p : Prepared) (eta gamma : Hints)
       hc, h, if_true, preparedFactorReceipts_value]
     omega
   · simp only [preparedClusterStepReceipt, clusterStepReceipt, preparedClusterExtra,
-      hc, h, if_false, Nat.add_zero]
+      hc, h, if_false, Nat.add_zero, Bool.false_eq_true] <;> omega
 
 /-- Transport the added charge through exactly the same fold and states. -/
 private theorem fold_extra (step old : C → A → C × Nat) (extra : A → Nat)
