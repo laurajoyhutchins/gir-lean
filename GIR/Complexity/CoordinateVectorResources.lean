@@ -71,7 +71,6 @@ theorem outputWidths_le (H : Nat) (xs ys : List Nat)
       obtain ⟨hl,ht⟩ := ih ys hlen'
         (fun a ha => hx a (List.mem_cons_of_mem _ ha))
         (fun a ha => hy a (List.mem_cons_of_mem _ ha))
-      dsimp at hl ht
       simp only [List.zipWith,List.map_cons,List.length_cons,List.sum_cons,Nat.mul_succ]
       exact ⟨by omega,by omega⟩
 
@@ -83,7 +82,6 @@ theorem time_le (H W : Nat) (xs ys : List Nat)
       19*((List.zipWith (·+·) xs ys).map binaryNat).length ≤ allowance H W := by
   have hb := loopBudget_le H xs ys hlen hx hy
   obtain ⟨hl,hs⟩ := outputWidths_le H xs ys hlen hx hy
-  dsimp at hl hs
   rw [hl]
   have hsum := Nat.mul_le_mul_left 11 hs
   have hmono := Nat.mul_le_mul_left (perCoordinate H+2+11*(H+2)+19) hw
