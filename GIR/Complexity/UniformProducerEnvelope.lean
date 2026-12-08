@@ -226,7 +226,7 @@ private theorem nonempty_rows_le (F : List (List α))
     simp only [List.length_cons,List.map_cons,List.sum_cons]
     omega
 
-theorem normalized_rows_le {n : Nat} (F : GIR.Sparsification.RawCNF n)
+theorem normalized_rows_le {n : Nat} (F : RawCNF n)
     (hF : (F.map ExecCNF.clauseSet).Nodup) :
     F.length ≤ (F.map List.length).sum+1 := by
   induction F with
@@ -252,7 +252,7 @@ theorem normalized_rows_le {n : Nat} (F : GIR.Sparsification.RawCNF n)
 
 /-- Bound the actual reduced predicate count by its occurrence dimension.
 This also covers n=0 and the retained empty source clause. -/
-theorem reduced_terminal_rows_le {n : Nat} (F : GIR.Sparsification.RawCNF n)
+theorem reduced_terminal_rows_le {n : Nat} (F : RawCNF n)
     (hF : (F.map ExecCNF.clauseSet).Nodup) :
     (GIR.Reduction.reduce n (GIR.Sparsification.toGIR F)).formula.length ≤
       2*(GIR.Reduction.reduce n (GIR.Sparsification.toGIR F)).n+1 := by
@@ -260,14 +260,46 @@ theorem reduced_terminal_rows_le {n : Nat} (F : GIR.Sparsification.RawCNF n)
   have hm := GIR.Reduction.reduce_variable_count n (GIR.Sparsification.toGIR F)
   have hf := normalized_rows_le F hF
   have hl : (GIR.Sparsification.toGIR F).length = F.length := by
-    induction F with
-    | nil => rfl
-    | cons D F ih =>
-      change (GIR.Sparsification.toGIR F).length+1 = F.length+1
-      rw [ih]
+    simp [GIR.Sparsification.toGIR]
   rw [← GIR.Sparsification.toGIR_flatten_length F] at hf
   omega
 
+private theorem nonempty_blocks_le (bs : List (List α))
+    (h : ∀ b ∈ bs, b ≠ []) : bs.length ≤ (bs.map List.length).sum := by
+  exact nonempty_rows_le bs h
+
+/-- Both branches of scheduled preparation, including the empty direct
+block, obey actual physical list-size bounds. -/
+theorem prepared_dimensions_le (a b g N : Nat) (f : Formula)
+    (hv : validGraph N (f.map (List.map Prod.fst)) = true) :
+    let p := scheduledPrepared a b g N f
+    p.keys.length ≤ 2^(2*universalK (4*b)) ∧
+      (p.blocks.map List.length).sum ≤ 3*N ∧
+      p.blocks.length ≤ 3*N+1 := by
+  let k := universalK (4*b)
+  let rows := f.map (List.map Prod.fst)
+  let p := place g k N rows
+  have hs : p.slots.length ≤ 3*N := by
+    change (place g k N rows).slots.length ≤ 3*N
+    rw [place_slots]
+    simpa using edges_bound N rows hv
+  by_cases h : N < paddingThreshold g k
+  · simp [scheduledPrepared,k,h,directPrepared]
+  · have hp : scheduledPrepared a b g N f = prepare p (universalD a (4*b)) f := by
+      simp [scheduledPrepared,k,p,rows,h]
+    rw [hp]
+    have hkeys : (hintKeys (2*k) (universalD a (4*b))).length ≤ 2^(2*k) := by
+      unfold hintKeys
+      exact (List.length_filter_le _ _).trans (by rw [words_length])
+    have hsum : ((copies p).map List.length).sum ≤ 3*N := by
+      rw [copies_total_length]
+      exact hs
+    have hblocks := nonempty_blocks_le (copies p) (copies_nonempty p)
+    change (hintKeys (2*k) (universalD a (4*b))).length ≤ 2^(2*k) ∧
+      ((copies p).map List.length).sum ≤ 3*N ∧ (copies p).length ≤ 3*N+1
+    exact ⟨hkeys,hsum,by omega⟩
+
+#print axioms prepared_dimensions_le
 #print axioms normalized_rows_le
 #print axioms reduced_terminal_rows_le
 #print axioms batchFactor_polynomial
