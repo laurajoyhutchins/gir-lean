@@ -320,7 +320,7 @@ entire marked-reference expansion.
 
 \begin{lemma}[Formal structural admission]
 \label{lem:formal-admission}
-\lean{GIR.Counting.scheduled_run_eq}
+\lean{GIR.Counting.countGeographicScheduled_eq_of_admission}
 \uses{thm:formal-scheduled-scheme}
 For valid parameters and a validated graph, the scheduled
 run equals the following computation: evaluate the signed
@@ -379,12 +379,12 @@ follow from equality with a natural number.
 
 \begin{theorem}[Exact geographic counting]
 \label{thm:counting-correctness}
-\lean{GIR.Counting.scheduledRun_exact}
+\lean{GIR.Counting.countGeographicScheduled_eq_some_oracle}
 \uses{def:model-count,thm:universal-counting,lem:formal-admission,thm:formal-scheduled-scheme}
 \leanok
 For natural parameters \(a,b,g\) satisfying \(0<a\), \(2a<b\),
 and \(2\leq g\), and every CNF \(F\) whose incidence graph passes
-\texttt{validGraph}, the actual \texttt{scheduledRun} returns
+\texttt{validGraph}, the actual \texttt{countGeographicScheduled} returns
 \(\operatorname{some}(\modelsat(F))\).
 \end{theorem}
 \begin{proof}

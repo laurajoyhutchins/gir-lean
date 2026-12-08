@@ -3,8 +3,7 @@ import GIR.SAT.OccurrenceNumbering
 
 /-! Structural bounds for the actual occurrence reduction. All degrees count
 literal positions, not distinct clauses or distinct signed literals. -/
-namespace GIR.Reduction
-open GIR.Counting
+namespace GIR.SAT.Occurrence
 
 /-- Variable IDs in all literal positions, in row order. -/
 def occurrenceIds (f : GIR.CNF.Formula) : List Nat := f.flatten.map Prod.fst
@@ -337,4 +336,4 @@ theorem occurrence_reduction_correct (n : Nat) (f : GIR.CNF.Formula) (hv : valid
 #print axioms reduce_rows_in_range
 #print axioms occurrence_structural_bounds
 #print axioms occurrence_reduction_correct
-end GIR.Reduction
+end GIR.SAT.Occurrence

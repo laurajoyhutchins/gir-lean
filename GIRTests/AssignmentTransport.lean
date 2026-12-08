@@ -1,7 +1,7 @@
 import GIR.SAT.AssignmentTransport
 
 namespace GIRTests.AssignmentTransport
-open GIR.Reduction GIR.Counting
+open GIR.SAT.Occurrence GIR.Counting
 
 private def f : GIR.CNF.Formula := [[(2,true),(2,false),(2,true)],[(4,false)]]
 private def r := reduce 6 f

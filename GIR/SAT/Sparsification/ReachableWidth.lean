@@ -8,7 +8,7 @@ width. Reuse the source descendant invariant to restrict completeness to
 the actual reachable formulas, preserving the existing executable DFS.
 No exhaustive fallback, change in selector, or new choice oracle is used.
 -/
-namespace GIR.Sparsification.Traversal
+namespace GIR.SAT.Sparsification.Traversal
 
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
@@ -76,9 +76,9 @@ theorem countRun_complete_at_width (M k : Nat) (hM : 2 ≤ M)
     (leaf : CNF (Fin n) → Option Nat) (hc : CompleteAtWidth M k leaf)
     (F : CNF (Fin n)) (hw : WidthAtMost k F) (fuel : Nat)
     (hf : potential (initial (normalize F)) ≤ fuel) :
-    countRun M fuel leaf F = some (count F) := by
+    countGeographicWithParameters M fuel leaf F = some (count F) := by
   have hn := widthAtMost_of_subset (normalize_subset F) hw
-  unfold countRun
+  unfold countGeographicWithParameters
   simpa [mass_initial, count_normalize] using
     runFuel_complete_reachable M k hM leaf hc (normalize F) hn fuel
       (initial (normalize F)) (initial_descendants (normalize F) M) hf
@@ -132,14 +132,14 @@ theorem exists_width_callback_finished_visit_bound
     (initial_descendants _ _) hf
   simpa [ht] using he
 
-end GIR.Sparsification.Traversal
+end GIR.SAT.Sparsification.Traversal
 
-namespace GIR.Sparsification.Totality
+namespace GIR.SAT.Sparsification.Totality
 
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open OAI.Algorithms.SubexponentialSAT.SAT
-open DisjointBranch SparseCountProgram GIR.Sparsification.Traversal
+open DisjointBranch SparseCountProgram GIR.SAT.Sparsification.Traversal
 
 variable {n : Nat}
 
@@ -168,12 +168,12 @@ theorem countAutoRun_complete_at_width (M k : Nat) (hM : 2 ≤ M)
   exact countRun_complete_at_width M k hM (terminalRun query)
     (terminalRun_complete_at_width M k query h) F hw (rootFuel F) le_rfl
 
-#print axioms GIR.Sparsification.Traversal.stepRun_complete_reachable
-#print axioms GIR.Sparsification.Traversal.runFuel_complete_reachable
-#print axioms GIR.Sparsification.Traversal.countRun_complete_at_width
-#print axioms GIR.Sparsification.Traversal.runFuel_of_finished_reachable
-#print axioms GIR.Sparsification.Traversal.exists_width_callback_finished_visit_bound
+#print axioms GIR.SAT.Sparsification.Traversal.stepRun_complete_reachable
+#print axioms GIR.SAT.Sparsification.Traversal.runFuel_complete_reachable
+#print axioms GIR.SAT.Sparsification.Traversal.countRun_complete_at_width
+#print axioms GIR.SAT.Sparsification.Traversal.runFuel_of_finished_reachable
+#print axioms GIR.SAT.Sparsification.Traversal.exists_width_callback_finished_visit_bound
 #print axioms terminalRun_complete_at_width
 #print axioms countAutoRun_complete_at_width
 
-end GIR.Sparsification.Totality
+end GIR.SAT.Sparsification.Totality

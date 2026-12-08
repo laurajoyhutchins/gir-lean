@@ -1,8 +1,7 @@
 import GIR.SAT.Reduction
 
 /-! Source-order numbering of literal positions, without normalization. -/
-namespace GIR.Reduction
-open GIR.Counting
+namespace GIR.SAT.Occurrence
 
 /-- Shifting local indices gives exactly global indices. -/
 private theorem numbered_row (row : List GIR.CNF.Literal) (i : Nat) :
@@ -65,4 +64,4 @@ theorem reduce_originals_getElem (n : Nat) (f : GIR.CNF.Formula) (k : Nat)
 #print axioms numberRows_rowLengths
 #print axioms numberRows_getElem
 #print axioms reduce_originals_getElem
-end GIR.Reduction
+end GIR.SAT.Occurrence

@@ -34,8 +34,8 @@ Choose one computable parameter schedule, bound preparation, advice enumeration,
 | --- | --- |
 | Robust retrieval and geographic certification | Merged; `scheduled_scheme_valid` (#4). |
 | Universal exact counting | Merged; `countWithScheme_eq_modelCount` (#9). |
-| Occurrence reduction | Merged; `occurrence_oracle_count_preserving`, `reduce_validGraph` (#7). |
-| Scheduled geographic leaf | Merged; `scheduledRun_exact` (#11). |
+| Occurrence reduction | Merged; `oracle_eq_unusedFactor_mul_reducedOracle`, `reduce_validGraph` (#7). |
+| Scheduled geographic leaf | Merged; `countGeographicScheduled_eq_some_oracle` (#11). |
 | Disjoint counting sparsification | Exactness and terminal-size/visit bounds merged in #10. |
 | One fixed-schedule exact counter | `uniformCount_exact`, qualified on #76, integration pending. |
 | Uniform bit complexity | Open (#8/#12): operational correspondence, growing-parameter bounds and end-to-end machine time. |

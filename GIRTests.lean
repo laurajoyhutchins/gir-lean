@@ -8,3 +8,5 @@ import GIRTests.Algebra
 import GIRTests.Scheme
 
 import GIRTests.Geography
+
+import GIRTests.CountingInterface

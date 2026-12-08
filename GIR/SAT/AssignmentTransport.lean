@@ -1,8 +1,7 @@
 import GIR.SAT.Reduction
 
 /-! Copy fibres and assignment transport for the occurrence reduction. -/
-namespace GIR.Reduction
-open GIR.Counting
+namespace GIR.SAT.Occurrence
 
 /-- The copy group used by `reduce` for one original variable. -/
 def copyGroup (orig : List Nat) (v : Nat) : List Nat :=
@@ -256,4 +255,4 @@ theorem project_satisfying_reduce (n : Nat) (f : GIR.CNF.Formula) (y : Nat → B
 #print axioms lift_satisfies_reduce
 #print axioms validInput_originals_lt
 #print axioms project_satisfying_reduce
-end GIR.Reduction
+end GIR.SAT.Occurrence

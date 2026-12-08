@@ -3,7 +3,7 @@
 
 \begin{lemma}[Occurrence-copy bijection]
 \label{lem:occurrence-bijection}
-\lean{GIR.Reduction.occurrence_oracle_count_preserving,GIR.Reduction.reduce_validGraph}
+\lean{GIR.SAT.Occurrence.oracle_eq_unusedFactor_mul_reducedOracle,GIR.SAT.Occurrence.reduce_validGraph}
 \uses{def:model-count}
 Let \(F\) have at most three literals per clause. For each variable
 with \(r>0\) occurrences, create \(r\) distinct copies, one per
@@ -86,7 +86,7 @@ The traversal stops on an empty frontier and preserves the invariant.
 \begin{proposition}[Exact disjoint counting sparsification]
 \label{prop:exact-sparsification}
 \uses{prop:reduction,thm:counting-correctness}
-\lean{GIR.Sparsification.scheduledSparseRun_exact,GIR.Sparsification.canonical_terminal_contract,GIR.Sparsification.scheduledSparseRun_actual_visit_bound}
+\lean{GIR.SAT.Sparsification.countWithSparsification_eq_some_rawCount,GIR.SAT.Sparsification.canonical_terminal_contract,GIR.SAT.Sparsification.countWithSparsification_actual_visit_bound}
 For a raw width-at-most-three CNF on \(n\) declared variables,
 \(M\geq2\), and valid scheduled counting parameters, the actual
 deterministic disjoint traversal returns the exact model count.

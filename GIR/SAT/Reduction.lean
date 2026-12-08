@@ -3,8 +3,7 @@ import GIR.CNF.Syntax
 /-! Lemma 10: replace each occurrence by its own variable and impose a
     directed implication cycle for the copies of each original variable.
     Unused ambient variables are accounted for separately. -/
-namespace GIR.Reduction
-open GIR.Counting
+namespace GIR.SAT.Occurrence
 
 structure Reduced where
   n : Nat
@@ -129,4 +128,4 @@ theorem cycle_satisfied_iff (x : Nat → Bool) (ids : List Nat) :
 #print axioms path_false_end
 #print axioms path_of_constant
 #print axioms cycle_satisfied_iff
-end GIR.Reduction
+end GIR.SAT.Occurrence

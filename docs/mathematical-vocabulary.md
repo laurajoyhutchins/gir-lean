@@ -52,3 +52,19 @@ notions just because their bounds coincide.
 
 Historical verification receipts refer to the original declaration spellings at their
 recorded revisions. Renamed links describe the current source, not a new qualification.
+
+## Executable counting entry points
+
+All of these counters return an `Option Nat`, except the signed prepared counter; a refusal remains a refusal and is never replaced by a reference count.
+
+- `GIR.Counting.countGeographicWithParameters`: explicitly parameterized geographic counting with admission checks.
+- `GIR.Counting.countGeographicDirect`: direct small-instance branch.
+- `GIR.Counting.countGeographicAdmitted`: admitted geographic branch.
+- `GIR.Counting.countGeographicScheduled`: scheduled geographic counter.
+- `GIR.SAT.Occurrence.countWithOccurrenceReductionParameters`: explicit-parameter occurrence reduction and geographic count.
+- `GIR.SAT.Occurrence.countWithOccurrenceReduction`: scheduled occurrence reduction and geographic count.
+- `GIR.SAT.Sparsification.countSparsificationLeaf`: raw terminal leaf count.
+- `GIR.SAT.Sparsification.countCanonicalSparsificationLeaf`: canonical set-CNF leaf adapter.
+- `GIR.SAT.Sparsification.countWithSparsification`: fixed-parameter sparsification plus leaf counting.
+
+The independent reference oracle and the mathematical `GIR.CNF.modelCount` remain distinct from executable geographic counting. Reserve a uniform public counter for the proved uniform schedule.

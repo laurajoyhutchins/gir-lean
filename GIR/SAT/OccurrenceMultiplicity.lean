@@ -1,8 +1,8 @@
 import GIR.SAT.AssignmentTransport
 import GIR.Foundations.BitWords
 
-namespace GIR.Reduction
-open GIR.Counting GIR.RobustRetrieval
+namespace GIR.SAT.Occurrence
+open GIR.RobustRetrieval
 
 /-- A finite reference enumeration of models, using the same words and
 literal semantics as the independent counting oracle. -/
@@ -342,4 +342,4 @@ theorem occurrence_count_preserving (n : Nat) (f : GIR.CNF.Formula)
 #print axioms words_length
 #print axioms unused_words_length
 #print axioms occurrence_count_preserving
-end GIR.Reduction
+end GIR.SAT.Occurrence

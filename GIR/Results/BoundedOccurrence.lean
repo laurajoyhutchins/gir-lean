@@ -4,15 +4,15 @@ import GIR.Geography.Embedding
 import GIR.Counting.GeographicCount
 
 /-! Composition of the occurrence reduction with the geographic counting engine. -/
-namespace GIR.Reduction
+namespace GIR.SAT.Occurrence
 open GIR.Counting
 
 /-- The geometric count receives the reduced formula, not the original
     formula. Multiply by the exact free-variable multiplicity. -/
-def count3Run (g k d cap n : Nat) (f : GIR.CNF.Formula) : Option Nat := do
+def countWithOccurrenceReductionParameters (g k d cap n : Nat) (f : GIR.CNF.Formula) : Option Nat := do
   if !validInput n f then none else
   let r := reduce n f
-  let c ← GIR.Counting.countRun g k d cap r.n r.formula
+  let c ← GIR.Counting.countGeographicWithParameters g k d cap r.n r.formula
   pure (2^r.unused*c)
 
 /-- The incidence enumerator preserves all literal positions, in source order. -/
@@ -52,7 +52,7 @@ theorem reduce_validGraph (n : Nat) (f : GIR.CNF.Formula) (hv : validInput n f =
 
 /-- The exact reduction theorem also holds for the downstream reference
     oracle. This does not assert correctness of the geographic counter. -/
-theorem occurrence_oracle_count_preserving (n : Nat) (f : GIR.CNF.Formula)
+theorem oracle_eq_unusedFactor_mul_reducedOracle (n : Nat) (f : GIR.CNF.Formula)
     (hv : validInput n f = true) :
     GIR.Counting.oracle n f = 2^(reduce n f).unused *
       GIR.Counting.oracle (reduce n f).n (reduce n f).formula :=
@@ -60,10 +60,10 @@ theorem occurrence_oracle_count_preserving (n : Nat) (f : GIR.CNF.Formula)
 
 #print axioms edges_map_snd_eq
 #print axioms reduce_validGraph
-#print axioms occurrence_oracle_count_preserving
+#print axioms oracle_eq_unusedFactor_mul_reducedOracle
 
 #eval reduce 4 [[(0,true),(1,true)],[(0,false)]]
-#eval count3Run 2 1 0 2 4 [[(0,true),(1,true)],[(0,false)]]
-#eval count3Run 2 1 0 0 4 []
+#eval countWithOccurrenceReductionParameters 2 1 0 2 4 [[(0,true),(1,true)],[(0,false)]]
+#eval countWithOccurrenceReductionParameters 2 1 0 0 4 []
 
-end GIR.Reduction
+end GIR.SAT.Occurrence

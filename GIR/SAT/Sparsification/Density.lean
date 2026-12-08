@@ -5,7 +5,7 @@ import GIR.SAT.Reduction
 /-! GIR.CNF.Literal-slot bound at the actual GIR occurrence-copy boundary.
 The proof of leaf_literal_degree_le is extracted from SparseBudget.leaf_occurrences_le,
 openai/math 4eaee87548250b2682affda7d05d947c05554bae (Apache-2.0). -/
-namespace GIR.Sparsification
+namespace GIR.SAT.Sparsification
 
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
@@ -14,9 +14,9 @@ open scoped BigOperators
 
 variable {n : Nat}
 
-theorem leaf_literal_degree_le (F : SAT.CNF (Fin n)) (k M : ℕ)
+theorem leaf_literal_degree_le (F : OAI.Algorithms.SubexponentialSAT.SAT.CNF (Fin n)) (k M : ℕ)
     (hM : 2 ≤ M) (hWidth : ∀ C ∈ F, C.card ≤ k)
-    (hTerminal : SparsePriority.select F M = none) (x : SAT.Literal (Fin n)) :
+    (hTerminal : SparsePriority.select F M = none) (x : OAI.Algorithms.SubexponentialSAT.SAT.Literal (Fin n)) :
     (F.filter (fun C => x ∈ C)).card ≤ ∑ j ∈ range k, M ^ j := by
   calc
     (F.filter (fun C => x ∈ C)).card ≤
@@ -40,7 +40,7 @@ theorem leaf_literal_degree_le (F : SAT.CNF (Fin n)) (k M : ℕ)
           simpa [SparsePriority.degree, DisjointBranch.selected] using hd.le
     _ = ∑ j ∈ range k, M ^ j := by rw [Finset.sum_range_succ']; simp
 
-def literalEquiv (n : Nat) : (Fin n × Bool) ≃ SAT.Literal (Fin n) where
+def literalEquiv (n : Nat) : (Fin n × Bool) ≃ OAI.Algorithms.SubexponentialSAT.SAT.Literal (Fin n) where
   toFun p := ⟨p.1, p.2⟩
   invFun l := (l.variable, l.positive)
   left_inv := by intro p; cases p; rfl
@@ -48,13 +48,13 @@ def literalEquiv (n : Nat) : (Fin n × Bool) ≃ SAT.Literal (Fin n) where
 
 /-- Sum over literal polarities, not merely clauses mentioning a variable.
 No no-tautology hypothesis is needed for this bound on the set representation. -/
-theorem leaf_literalMass_le (F : SAT.CNF (Fin n)) (M : Nat)
+theorem leaf_literalMass_le (F : OAI.Algorithms.SubexponentialSAT.SAT.CNF (Fin n)) (M : Nat)
     (hM : 2 ≤ M) (hWidth : ∀ C ∈ F, C.card ≤ 3)
     (hTerminal : SparsePriority.select F M = none) :
     SunflowerBranch.literalMass F ≤ 4 * M ^ 2 * n := by
   classical
-  letI : Fintype (SAT.Literal (Fin n)) := Fintype.ofEquiv (Fin n × Bool) (literalEquiv n)
-  have hc : Fintype.card (SAT.Literal (Fin n)) = n * 2 := by
+  letI : Fintype (OAI.Algorithms.SubexponentialSAT.SAT.Literal (Fin n)) := Fintype.ofEquiv (Fin n × Bool) (literalEquiv n)
+  have hc : Fintype.card (OAI.Algorithms.SubexponentialSAT.SAT.Literal (Fin n)) = n * 2 := by
     rw [Fintype.card_congr (literalEquiv n).symm]
     simp
   have hsum : (∑ j ∈ range 3, M ^ j) ≤ 2 * M ^ 2 := by
@@ -63,19 +63,19 @@ theorem leaf_literalMass_le (F : SAT.CNF (Fin n)) (M : Nat)
   unfold SunflowerBranch.literalMass
   calc
     ∑ C ∈ F, C.card =
-        ∑ C ∈ F, ∑ l : SAT.Literal (Fin n), if l ∈ C then (1 : Nat) else 0 := by
+        ∑ C ∈ F, ∑ l : OAI.Algorithms.SubexponentialSAT.SAT.Literal (Fin n), if l ∈ C then (1 : Nat) else 0 := by
       apply Finset.sum_congr rfl
       intro C _
       rw [← Finset.sum_filter]
       simp
-    _ = ∑ l : SAT.Literal (Fin n), ∑ C ∈ F, if l ∈ C then (1 : Nat) else 0 :=
+    _ = ∑ l : OAI.Algorithms.SubexponentialSAT.SAT.Literal (Fin n), ∑ C ∈ F, if l ∈ C then (1 : Nat) else 0 :=
       Finset.sum_comm
-    _ = ∑ l : SAT.Literal (Fin n), (F.filter (fun C => l ∈ C)).card := by
+    _ = ∑ l : OAI.Algorithms.SubexponentialSAT.SAT.Literal (Fin n), (F.filter (fun C => l ∈ C)).card := by
       apply Finset.sum_congr rfl
       intro l _
       rw [← Finset.sum_filter]
       simp
-    _ ≤ ∑ _l : SAT.Literal (Fin n), 2 * M ^ 2 :=
+    _ ≤ ∑ _l : OAI.Algorithms.SubexponentialSAT.SAT.Literal (Fin n), 2 * M ^ 2 :=
       Finset.sum_le_sum (fun l _ => (leaf_literal_degree_le F 3 M hM hWidth hTerminal l).trans hsum)
     _ = 4 * M ^ 2 * n := by
       simp [hc]
@@ -104,7 +104,7 @@ theorem toGIR_flatten_length (F : RawCNF n) :
   induction F with
   | nil => rfl
   | cons C F ih =>
-    change ((C.map (fun l : SAT.Literal (Fin n) => (l.variable.val, l.positive))) ++
+    change ((C.map (fun l : OAI.Algorithms.SubexponentialSAT.SAT.Literal (Fin n) => (l.variable.val, l.positive))) ++
       (toGIR F).flatten).length = C.length + (F.map List.length).sum
     rw [List.length_append, List.length_map, ih]
 
@@ -115,7 +115,7 @@ theorem reduction_size_le (F : RawCNF n) (M : Nat)
     (hM : 2 ≤ M) (hC : ∀ C ∈ F, C.Nodup)
     (hF : (F.map ExecCNF.clauseSet).Nodup) (hw : ∀ C ∈ F, C.length ≤ 3)
     (ht : SparsePriority.select (ExecCNF.formulaSet F) M = none) :
-    (GIR.Reduction.reduce n (toGIR F)).n ≤ 4 * M ^ 2 * n := by
+    (GIR.SAT.Occurrence.reduce n (toGIR F)).n ≤ 4 * M ^ 2 * n := by
   change ((toGIR F).flatten.map Prod.fst).length ≤ _
   rw [List.length_map, toGIR_flatten_length, raw_mass_eq F hC hF]
   exact leaf_literalMass_le _ M hM (formulaSet_width_le F hw) ht
@@ -125,4 +125,4 @@ theorem reduction_size_le (F : RawCNF n) (M : Nat)
 #print axioms raw_mass_eq
 #print axioms reduction_size_le
 
-end GIR.Sparsification
+end GIR.SAT.Sparsification

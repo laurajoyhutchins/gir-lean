@@ -6,8 +6,8 @@ import GIR.SAT.Sparsification.CountTransport
 The occurrence theorem in the occurrence-reduction milestone identifies
 the two finite model counts with free-variable multiplicity. The exact
 scheduled counting milestone must supply the remaining actual leaf result.
-Neither reference enumerator is invoked by scheduledSparseRun. -/
-namespace GIR.Sparsification
+Neither reference enumerator is invoked by countWithSparsification. -/
+namespace GIR.SAT.Sparsification
 
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
@@ -37,61 +37,61 @@ theorem listModelCount_eq_oracle (n : Nat) (f : GIR.CNF.Formula) :
 
 /-- The reference count crosses the typed/raw boundary; the native occurrence
 composition discharges free-variable multiplicity and reduced graph admission. -/
-theorem scheduledLeaf_complete_of_reduced_count (a b g : Nat)
+theorem countSparsificationLeaf_complete_of_reduced_count (a b g : Nat)
     (F : RawCNF n) (hw : ∀ C ∈ F, C.length ≤ 3)
-    (hc : GIR.Counting.scheduledRun a b g
-      (GIR.Reduction.reduce n (toGIR F)).n
-      (GIR.Reduction.reduce n (toGIR F)).formula =
-      some (GIR.Counting.oracle (GIR.Reduction.reduce n (toGIR F)).n
-        (GIR.Reduction.reduce n (toGIR F)).formula)) :
-    scheduledLeaf a b g F = some (rawCount F) := by
+    (hc : GIR.Counting.countGeographicScheduled a b g
+      (GIR.SAT.Occurrence.reduce n (toGIR F)).n
+      (GIR.SAT.Occurrence.reduce n (toGIR F)).formula =
+      some (GIR.Counting.oracle (GIR.SAT.Occurrence.reduce n (toGIR F)).n
+        (GIR.SAT.Occurrence.reduce n (toGIR F)).formula)) :
+    countSparsificationLeaf a b g F = some (rawCount F) := by
   rw [rawCount_eq_listModelCount, listModelCount_eq_oracle]
-  exact GIR.Reduction.scheduledOccurrenceRun_complete a b g n (toGIR F)
+  exact GIR.SAT.Occurrence.countWithOccurrenceReduction_eq_some_oracle_of_reducedCount a b g n (toGIR F)
     (toGIR_validInput F hw) hc
 
 /-- The only remaining premise is exact scheduled counting on valid reduced
 graphs, not occurrence multiplicity or graph admission. -/
-theorem scheduledLeaf_complete_of_graph (a b g : Nat)
+theorem countSparsificationLeaf_complete_of_graph (a b g : Nat)
     (F : RawCNF n) (hw : ∀ C ∈ F, C.length ≤ 3)
     (hc : ∀ (m : Nat) (q : GIR.CNF.Formula),
       GIR.Geography.validGraph m (q.map (List.map Prod.fst)) = true →
-      GIR.Counting.scheduledRun a b g m q = some (GIR.Counting.oracle m q)) :
-    scheduledLeaf a b g F = some (rawCount F) := by
+      GIR.Counting.countGeographicScheduled a b g m q = some (GIR.Counting.oracle m q)) :
+    countSparsificationLeaf a b g F = some (rawCount F) := by
   rw [rawCount_eq_listModelCount, listModelCount_eq_oracle]
-  exact GIR.Reduction.scheduledOccurrenceRun_complete_of_graph a b g n (toGIR F)
+  exact GIR.SAT.Occurrence.countWithOccurrenceReduction_eq_some_oracle_of_graphCount a b g n (toGIR F)
     (toGIR_validInput F hw) hc
 
-theorem scheduledSparseRun_complete_of_reduced_counts (M a b g : Nat)
+theorem countWithSparsification_complete_of_reduced_counts (M a b g : Nat)
     (hM : 2 ≤ M) (F : RawCNF n) (hw : ∀ C ∈ F, C.length ≤ 3)
-    (hc : ∀ G : SAT.CNF (Fin n), SAT.WidthAtMost 3 G →
+    (hc : ∀ G : OAI.Algorithms.SubexponentialSAT.SAT.CNF (Fin n), OAI.Algorithms.SubexponentialSAT.SAT.WidthAtMost 3 G →
       G ≠ ∅ → 0 < n → SparsePriority.select G M = none →
-      GIR.Counting.scheduledRun a b g
-        (GIR.Reduction.reduce n (toGIR (canonicalRaw G))).n
-        (GIR.Reduction.reduce n (toGIR (canonicalRaw G))).formula =
+      GIR.Counting.countGeographicScheduled a b g
+        (GIR.SAT.Occurrence.reduce n (toGIR (canonicalRaw G))).n
+        (GIR.SAT.Occurrence.reduce n (toGIR (canonicalRaw G))).formula =
         some (GIR.Counting.oracle
-          (GIR.Reduction.reduce n (toGIR (canonicalRaw G))).n
-          (GIR.Reduction.reduce n (toGIR (canonicalRaw G))).formula)) :
-    scheduledSparseRun M a b g F = some (rawCount F) := by
-  apply scheduledSparseRun_complete M a b g hM F hw
+          (GIR.SAT.Occurrence.reduce n (toGIR (canonicalRaw G))).n
+          (GIR.SAT.Occurrence.reduce n (toGIR (canonicalRaw G))).formula)) :
+    countWithSparsification M a b g F = some (rawCount F) := by
+  apply countWithSparsification_complete M a b g hM F hw
   intro G hg he hn ht
-  exact scheduledLeaf_complete_of_reduced_count a b g (canonicalRaw G)
+  exact countSparsificationLeaf_complete_of_reduced_count a b g (canonicalRaw G)
     (canonicalRaw_width G 3 hg) (hc G hg he hn ht)
 
-theorem scheduledSparseRun_complete_of_graph (M a b g : Nat)
+theorem countWithSparsification_complete_of_graph (M a b g : Nat)
     (hM : 2 ≤ M) (F : RawCNF n) (hw : ∀ C ∈ F, C.length ≤ 3)
     (hc : ∀ (m : Nat) (q : GIR.CNF.Formula),
       GIR.Geography.validGraph m (q.map (List.map Prod.fst)) = true →
-      GIR.Counting.scheduledRun a b g m q = some (GIR.Counting.oracle m q)) :
-    scheduledSparseRun M a b g F = some (rawCount F) := by
-  apply scheduledSparseRun_complete M a b g hM F hw
+      GIR.Counting.countGeographicScheduled a b g m q = some (GIR.Counting.oracle m q)) :
+    countWithSparsification M a b g F = some (rawCount F) := by
+  apply countWithSparsification_complete M a b g hM F hw
   intro G hg _ _ _
-  exact scheduledLeaf_complete_of_graph a b g (canonicalRaw G)
+  exact countSparsificationLeaf_complete_of_graph a b g (canonicalRaw G)
     (canonicalRaw_width G 3 hg) hc
 
 #print axioms listModelCount_eq_oracle
-#print axioms scheduledLeaf_complete_of_reduced_count
-#print axioms scheduledLeaf_complete_of_graph
-#print axioms scheduledSparseRun_complete_of_reduced_counts
-#print axioms scheduledSparseRun_complete_of_graph
+#print axioms countSparsificationLeaf_complete_of_reduced_count
+#print axioms countSparsificationLeaf_complete_of_graph
+#print axioms countWithSparsification_complete_of_reduced_counts
+#print axioms countWithSparsification_complete_of_graph
 
-end GIR.Sparsification
+end GIR.SAT.Sparsification

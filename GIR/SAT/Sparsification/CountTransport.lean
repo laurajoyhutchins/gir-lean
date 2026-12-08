@@ -4,7 +4,7 @@ import GIR.Foundations.BitWords
 /-! The typed SAT count and GIR's finite binary-word model count describe
 the same assignments, including unused variables. This is a proof-only
 representation bridge, not a new counting implementation. -/
-namespace GIR.Sparsification
+namespace GIR.SAT.Sparsification
 
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
@@ -26,7 +26,7 @@ private theorem encode_read (a : Fin n → Bool) (j : Nat) (hj : j < n) :
 private theorem encode_eval (F : RawCNF n) (a : Fin n → Bool) :
     evalList (fun j => (encodeAssignment a)[j]!) (toGIR F) =
       evalList (extend a) (toGIR F) := by
-  have hp (l : SAT.Literal (Fin n)) :
+  have hp (l : OAI.Algorithms.SubexponentialSAT.SAT.Literal (Fin n)) :
       (encodeAssignment a)[l.variable.val]! = extend a l.variable.val :=
     encode_read a _ l.variable.isLt
   simp only [evalList, toGIR, List.all_map, List.any_map, Function.comp_def, hp]
@@ -87,4 +87,4 @@ theorem rawCount_eq_listModelCount (F : RawCNF n) :
     _ = listModelCount n (toGIR F) := rfl
 
 #print axioms rawCount_eq_listModelCount
-end GIR.Sparsification
+end GIR.SAT.Sparsification
