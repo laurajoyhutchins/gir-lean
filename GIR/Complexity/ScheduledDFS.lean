@@ -659,7 +659,10 @@ theorem loadInput_execution {n : Nat} (F : RawCNF n) (d : Data)
   have hwhole : Eval loadInput (7 * (rawInputWord F).length + 4*n + 11) d e := by
     have h := hcopy.seq (hseed.seq hparse)
     rw [hsource] at h
-    convert h using 1 <;> try rfl <;> omega
+    have ht : 7 * (rawInputWord F).length + 4 * n + 11 =
+        7 * (rawInputWord F).length + 5 + (2 + (4 * n + 4)) := by omega
+    rw [ht]
+    exact h
   refine ⟨e, ⟨hwhole, ?_⟩, ?_, ?_, ?_⟩
   · intro t c ht hc i
     have hbits := trace_dataBits (compiled loadInput 256 256) hc
