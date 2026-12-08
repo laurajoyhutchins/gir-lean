@@ -624,4 +624,214 @@ theorem cycleLoop_eval (d : Data) (words acc : List (List Bool))
 
 #print axioms cycleLoop_eval
 
+
+/-- Cycle records in forward emission order; empty and singleton groups
+have no edges. -/
+def cycleWords : List (List Bool) → List (List Bool)
+  | [] | [_] => []
+  | a::b::ws => pathEdges a (b::ws) ++ [edgeWord (pathEnd a (b::ws)) a]
+
+private theorem pathEnd_mem (a : List Bool) (ws : List (List Bool)) :
+    pathEnd a ws ∈ a::ws := by
+  induction ws generalizing a with
+  | nil => simp [pathEnd]
+  | cons w ws ih =>
+    exact List.mem_cons_of_mem _ (ih w)
+
+private def groupScratch (d : Data) : Prop :=
+  ∀ j : Fin 32, j = 23 ∨ j = 24 ∨ j = 25 ∨ j = 26 ∨
+    j = 27 ∨ j = 28 ∨ j = 29 → d.stacks j = []
+
+private theorem groupScratch_get (d : Data) (h : groupScratch d)
+    (j : Fin 32) (hj : j = 23 ∨ j = 24 ∨ j = 25 ∨ j = 26 ∨
+      j = 27 ∨ j = 28 ∨ j = 29) : d.stacks j = [] := h j hj
+
+private theorem clearPair_eval (d : Data) :
+    Eval (sequence [clear 24,clear 25])
+      (2*(d.stacks 24).length+3+(2*(d.stacks 25).length+3))
+      d (cleared (cleared d 24) 25) := by
+  have h := clear_eval (cleared d 24) 25
+  have hlen : ((cleared d 24).stacks 25).length = (d.stacks 25).length := by
+    simp [cleared,clearStacks]
+  rw [hlen] at h
+  simpa only [sequence,Nat.add_zero] using
+    (clear_eval d 24).seq (h.seq (.base (.skip _)))
+
+private theorem popGroupList_eval (d : Data) (words : List (List Bool)) (suffix : List Bool)
+    (h : d.stacks 21 = Encoding.encodeList id words++suffix) :
+    Eval nextGroupTag 1 d (poppedGroupTag d (!words.isEmpty) (pathCursor words suffix)) := by
+  apply nextGroupTag_eval
+  rw [h]
+  cases words <;> rfl
+
+private theorem closeGroup_eval (d : Data) (first prev : List Bool)
+    (ws : List (List Bool)) (acc : List (List Bool)) (B : Nat)
+    (hf : d.stacks 24 = first) (hp : d.stacks 25 = prev)
+    (hfirst : first.length ≤ B) (hprev : prev.length ≤ B)
+    (hr : d.stacks 9 = Encoding.encodeList id acc)
+    (hflag : d.regs 11 = !ws.isEmpty)
+    (h27 : d.stacks 27 = []) (h28 : d.stacks 28 = []) (h29 : d.stacks 29 = []) :
+    ∃ t e, t ≤ 80*B+161 ∧
+      Eval (.ite 11 (emitEdge 25 24) (.base .skip)) t d e ∧
+      e.stacks 9 = Encoding.encodeList id
+        ((if ws.isEmpty then [] else [edgeWord prev first])++acc) ∧
+      (∀ j : Fin 32, j ≠ 9 → e.stacks j = d.stacks j) ∧
+      (∀ j : Fin 12, 3 ≤ j.val → e.regs j = d.regs j) := by
+  cases ws with
+  | nil =>
+    have hz : d.regs 11 = false := hflag
+    refine ⟨1,d,by omega,Eval.ite_false hz (.base (.skip _)),?_,?_,?_⟩
+    · simpa using hr
+    · intros; rfl
+    · intros; rfl
+  | cons w ws =>
+    have ht : d.regs 11 = true := hflag
+    obtain ⟨t,e,htime,he,hes,her⟩ := emitEdge_eval d 24 (Or.inl rfl) h27 h28 h29
+    refine ⟨t+1,e,?_,Eval.ite_true ht he,?_,?_,her⟩
+    · rw [hf,hp] at htime; omega
+    · simp [hes,hf,hp,hr,Encoding.encodeList]
+    · intro j hj
+      simp [hes,hj]
+
+/-- Complete measured group service: zero edges for zero or one copy,
+the exact directed cycle otherwise, and one used-variable marker iff
+nonempty. Every scratch port is returned to its original empty state.
+The ambient-loop registers (8 and 9) are preserved. -/
+set_option maxHeartbeats 5000000 in
+theorem emitGroup_eval (d : Data) (words acc : List (List Bool))
+    (suffix : List Bool) (B : Nat)
+    (hwords : ∀ w ∈ words, w.length ≤ B)
+    (hsource : d.stacks 21 = Encoding.encodeList id words++suffix)
+    (hrows : d.stacks 9 = Encoding.encodeList id acc)
+    (hscratch : groupScratch d) :
+    ∃ t e, t ≤ (60*(2*B+4)+1)*words.length+200*(B+1) ∧
+      Eval emitGroup t d e ∧
+      e.stacks 9 = Encoding.encodeList id ((cycleWords words).reverse++acc) ∧
+      e.stacks 21 = suffix ∧
+      e.stacks 22 = (if words.isEmpty then d.stacks 22 else true::d.stacks 22) ∧
+      (∀ j : Fin 32, j ≠ 9 → j ≠ 21 → j ≠ 22 → e.stacks j = d.stacks j) ∧
+      (∀ j : Fin 12, 3 ≤ j.val → j ≠ 10 → j ≠ 11 → e.regs j = d.regs j) := by
+  let a := setReg d 11 false
+  have ha := setReg_eval d 11 false
+  have ha21 : a.stacks 21 = Encoding.encodeList id words++suffix := hsource
+  let b := poppedGroupTag a (!words.isEmpty) (pathCursor words suffix)
+  have hb := popGroupList_eval a words suffix ha21
+  have hb10 : b.regs 10 = !words.isEmpty := by simp [b,poppedGroupTag,readRegs]
+  have hb11 : b.regs 11 = false := by simp [b,poppedGroupTag,a,setReg,readRegs]
+  have hbf (j : Fin 32) (hj : j ≠ 21) : b.stacks j = d.stacks j := by
+    simp [b,poppedGroupTag,a,setReg,hj]
+  have hbr (j : Fin 12) (hj : 3 ≤ j.val) (h10 : j ≠ 10) (h11 : j ≠ 11) :
+      b.regs j = d.regs j := by
+    have h1 : j ≠ 1 := by intro h; subst j; omega
+    simp [b,poppedGroupTag,a,setReg,readRegs,h10,h11,h1]
+  cases words with
+  | nil =>
+    have hz : b.regs 10 = false := hb10
+    have hc := Eval.ite_false (test := (10 : Fin 12)) hz
+      (Eval.base (StructuredProgram.Eval.skip b))
+    refine ⟨3,b,by simp; omega,?_,?_,?_,?_,?_,hbr⟩
+    · exact ha.seq (hb.seq (hc.seq (.base (.skip _))))
+    · simpa [cycleWords] using (hbf 9 (by decide)).trans hrows
+    · simp [b,poppedGroupTag,pathCursor]
+    · simpa using hbf 22 (by decide)
+    · intro j _ h21 _
+      exact hbf j h21
+  | cons first ws =>
+    have hf := hwords first (by simp)
+    have ht : b.regs 10 = true := hb10
+    let c := pushed b 22 true
+    have hc : Eval (mark 22) 2 b c := writeBit_eval b 22 true
+    have hc21 : c.stacks 21 = Encoding.frame first++(Encoding.encodeList id ws++suffix) := by
+      simp [c,pushed,b,poppedGroupTag,pathCursor,List.append_assoc]
+    have hcf (j : Fin 32) (h21 : j ≠ 21) (h22 : j ≠ 22) :
+        c.stacks j = d.stacks j := by simp [c,pushed,h22,hbf j h21]
+    obtain ⟨u,hu,hus,hur⟩ := readGroupField_eval c 24 (Or.inl rfl) first
+      (Encoding.encodeList id ws++suffix) hc21
+      (by rw [hcf 23 (by decide) (by decide)]; exact hscratch 23 (by simp))
+      (by rw [hcf 24 (by decide) (by decide)]; exact hscratch 24 (by simp))
+    let v := copied u 24 25
+    have hv := copy_eval u 24 25 29 (by decide) (by decide) (by decide)
+      (by rw [hus]; simp; rw [hcf 29 (by decide) (by decide)]; exact hscratch 29 (by simp))
+    have hu24 : u.stacks 24 = first := by simp [hus]
+    have hv24 : v.stacks 24 = first := by simp [v,copied,copyStacks,hu24]
+    have hv25 : v.stacks 25 = first := by
+      simp [v,copied,copyStacks,hu24,hus,hcf 25 (by decide) (by decide),hscratch 25 (by simp)]
+    have hv21 : v.stacks 21 = Encoding.encodeList id ws++suffix := by
+      simp [v,copied,copyStacks,hus]
+    let w := poppedGroupTag v (!ws.isEmpty) (pathCursor ws suffix)
+    have hw := popGroupList_eval v ws suffix hv21
+    have hwf (j : Fin 32) (h21 : j ≠ 21) (h22 : j ≠ 22)
+        (h24 : j ≠ 24) (h25 : j ≠ 25) : w.stacks j = d.stacks j := by
+      simp [w,poppedGroupTag,v,copied,copyStacks,hus,h21,h24,h25,hcf j h21 h22]
+    have hw25 : w.stacks 25 = first := by simp [w,poppedGroupTag,hv25]
+    have hw24 : w.stacks 24 = first := by simp [w,poppedGroupTag,hv24]
+    have hw22 : w.stacks 22 = true::d.stacks 22 := by
+      simp [w,poppedGroupTag,v,copied,copyStacks,hus,c,pushed,hbf 22 (by decide)]
+    have hw11 : w.regs 11 = false := by
+      simp [w,poppedGroupTag,v,copied,readRegs,hur 11 (by decide),c,pushed,hb11]
+    have hw10 : w.regs 10 = !ws.isEmpty := by simp [w,poppedGroupTag,readRegs]
+    have hwr (j : Fin 12) (hj : 3 ≤ j.val) (h10 : j ≠ 10) (h11 : j ≠ 11) :
+        w.regs j = d.regs j := by
+      have h0 : j ≠ 0 := by intro h; subst j; omega
+      have h1 : j ≠ 1 := by intro h; subst j; omega
+      simp [w,poppedGroupTag,v,copied,readRegs,h10,h1,h0,hur j (by omega),c,pushed,
+        hbr j hj h10 h11]
+    have hwscratch : ∀ j : Fin 32, j = 23 ∨ j = 26 ∨ j = 27 ∨ j = 28 ∨ j = 29 →
+        w.stacks j = [] := by
+      intro j hj
+      rcases hj with h|h|h|h|h <;> subst j <;>
+        rw [hwf _ (by decide) (by decide) (by decide) (by decide)] <;>
+        apply hscratch <;> simp
+    obtain ⟨t,x,htime,hloop,hx9,hx25,hx21,hxf,hx10,hx11,hxr⟩ :=
+      cycleLoop_eval w ws acc suffix B (by rw [hw25]; exact hf)
+        (fun l hl => hwords l (by simp [hl])) (by simp [w,poppedGroupTag])
+        ((hwf 9 (by decide) (by decide) (by decide) (by decide)).trans hrows)
+        hw10 hwscratch
+    rw [hw25] at hx9 hx25
+    have hx24 : x.stacks 24 = first := (hxf 24 (by decide) (by decide) (by decide)).trans hw24
+    have hxprev : (pathEnd first ws).length ≤ B := hwords _ (pathEnd_mem first ws)
+    have hxflag : x.regs 11 = !ws.isEmpty := by rw [hx11,hw11]; simp
+    obtain ⟨tc,y,htc,hclose,hy9,hyf,hyr⟩ := closeGroup_eval x first (pathEnd first ws) ws
+      ((pathEdges first ws).reverse++acc) B hx24 hx25 hf hxprev hx9 hxflag
+      ((hxf 27 (by decide) (by decide) (by decide)).trans (hwscratch 27 (by simp)))
+      ((hxf 28 (by decide) (by decide) (by decide)).trans (hwscratch 28 (by simp)))
+      ((hxf 29 (by decide) (by decide) (by decide)).trans (hwscratch 29 (by simp)))
+    have hy24 : y.stacks 24 = first := (hyf 24 (by decide)).trans hx24
+    have hy25 : y.stacks 25 = pathEnd first ws := (hyf 25 (by decide)).trans hx25
+    let e := cleared (cleared y 24) 25
+    have hclear := clearPair_eval y
+    have hbranch := hc.seq (hu.seq (hv.seq (hw.seq (hloop.seq
+      (hclose.seq ((clear_eval y 24).seq
+        ((clear_eval (cleared y 24) 25).seq (.base (.skip _)))))))))
+    have hwhole := ha.seq (hb.seq ((Eval.ite_true (test := (10 : Fin 12)) ht hbranch).seq
+      (.base (.skip _))))
+    refine ⟨_,e,?_,hwhole,?_,?_,?_,?_,?_⟩
+    · have hlen : ((cleared y 24).stacks 25).length = (pathEnd first ws).length := by
+        simp [cleared,clearStacks,hy25]
+      rw [hu24,hy24,hlen]
+      simp only [List.length_cons,Nat.mul_succ]
+      omega
+    · have hcword : (cycleWords (first::ws)).reverse++acc =
+          (if ws.isEmpty then [] else [edgeWord (pathEnd first ws) first])++
+            ((pathEdges first ws).reverse++acc) := by
+        cases ws <;> simp [cycleWords,pathEdges,List.reverse_append,List.append_assoc]
+      simpa [e,cleared,clearStacks,hcword] using hy9
+    · simpa [e,cleared,clearStacks,hyf 21 (by decide)] using hx21
+    · have h := (hyf 22 (by decide)).trans
+        ((hxf 22 (by decide) (by decide) (by decide)).trans hw22)
+      simpa [e,cleared,clearStacks] using h
+    · intro j h9 h21 h22
+      by_cases h24 : j = 24
+      · subst j; simp [e,cleared,clearStacks,hscratch 24 (by simp)]
+      by_cases h25 : j = 25
+      · subst j; simp [e,cleared,clearStacks,hscratch 25 (by simp)]
+      have h := (hyf j h9).trans ((hxf j h9 h25 h21).trans (hwf j h21 h22 h24 h25))
+      simpa [e,cleared,clearStacks,h24,h25] using h
+    · intro j hj h10 h11
+      have h0 : j ≠ 0 := by intro h; subst j; omega
+      have h1 : j ≠ 1 := by intro h; subst j; omega
+      simp [e,cleared,readRegs,h0,h1,hyr j hj,hxr j hj h10 h11,hwr j hj h10 h11]
+
+#print axioms emitGroup_eval
+
 end GIR.Complexity.OccurrenceReductionMachine
