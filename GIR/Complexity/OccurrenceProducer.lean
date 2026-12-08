@@ -617,6 +617,57 @@ def rowCost {n : Nat} : List (SAT.Literal (Fin n)) → Nat → Nat
   | [], _ => 2
   | l::ls, i => literalVisitCost l i + rowCost ls (i+1) + 2
 
+/-- Row-loop input has already consumed its next tag. -/
+private def rowCursor {n : Nat} (ls : List (SAT.Literal (Fin n))) (suffix : List Bool) :
+    List Bool :=
+  match ls with
+  | [] => suffix
+  | l::ls => Encoding.frame (rawWord l)++Encoding.encodeList rawWord ls++suffix
+
+private theorem rowLoop_eval {n : Nat} (ls : List (SAT.Literal (Fin n)))
+    (i : Nat) (z : Bool) (suffix : List Bool) (row orig : List (List Bool)) :
+    ∃ t z', t+1 ≤ rowCost ls i ∧
+      Eval rowLoop t
+        (rowState (!ls.isEmpty) true z (rowCursor ls suffix)
+          [] (List.replicate (2*i) true) [] []
+          (Encoding.encodeList id row) (Encoding.encodeList id orig))
+        (rowState false true z' suffix []
+          (List.replicate (2*(i+ls.length)) true) [] []
+          (Encoding.encodeList id ((numberedWords ls i).reverse++row))
+          (Encoding.encodeList id ((ls.map originalWord).reverse++orig))) := by
+  induction ls generalizing i z row orig with
+  | nil =>
+    exact ⟨1,z,by decide,Eval.while_false rfl⟩
+  | cons l ls ih =>
+    let rest := Encoding.encodeList rawWord ls++suffix
+    let nw := numberedWord i l.positive
+    let ow := originalWord l
+    obtain ⟨t,ht,hvisit⟩ := visitLiteral_eval l i true true z rest
+      (Encoding.encodeList id row) (Encoding.encodeList id orig)
+    have hpop : Eval popRowTag 1
+        (rowState true false l.positive rest [] (List.replicate (2*(i+1)) true) [] []
+          (Encoding.encodeList id (nw::row)) (Encoding.encodeList id (ow::orig)))
+        (rowState (!ls.isEmpty) true l.positive (rowCursor ls suffix) []
+          (List.replicate (2*(i+1)) true) [] []
+          (Encoding.encodeList id (nw::row)) (Encoding.encodeList id (ow::orig))) := by
+      cases ls with
+      | nil => exact popRowTag_eval false true false l.positive suffix _ _ _
+      | cons a as =>
+        simpa only [rest, rowCursor, List.isEmpty_cons, Bool.not_false,
+          Encoding.encodeList, List.cons_append, List.append_assoc] using
+          popRowTag_eval true true false l.positive
+            (Encoding.frame (rawWord a)++Encoding.encodeList rawWord as++suffix) _ _ _
+    obtain ⟨u,z',hu,hloop⟩ := ih (i+1) l.positive (nw::row) (ow::orig)
+    have hbody := hvisit.seq hpop
+    have hwhole := Eval.while_true (test := (0 : Fin 3)) rfl hbody hloop
+    refine ⟨_,z',?_,?_⟩
+    · simp only [rowCost] at *; omega
+    · have hi : i+1+ls.length = i+(l::ls).length := by simp; omega
+      rw [hi] at hwhole
+      simpa only [rowLoop, rowCursor, List.isEmpty_cons, Bool.not_false,
+        numberedWords, List.map_cons, List.reverse_cons,
+        List.append_assoc, List.singleton_append, nw, ow, rest] using hwhole
+
 /-- All literal positions are visited in original order, including duplicates.
 The terminating tag is consumed even for an empty row. The retained
 counter and the two reverse accumulators are exact, not preloaded. -/
@@ -632,34 +683,22 @@ theorem visitRow_eval {n : Nat} (ls : List (SAT.Literal (Fin n)))
           (List.replicate (2*(i+ls.length)) true) [] []
           (Encoding.encodeList id ((numberedWords ls i).reverse++row))
           (Encoding.encodeList id ((ls.map originalWord).reverse++orig))) := by
-  induction ls generalizing i v p z row orig with
-  | nil =>
-    refine ⟨2,z,by rfl,?_⟩
-    exact (popRowTag_eval false v p z suffix (List.replicate (2*i) true)
-      (Encoding.encodeList id row) (Encoding.encodeList id orig)).seq
-      (Eval.while_false rfl)
-  | cons l ls ih =>
-    let rest := Encoding.encodeList rawWord ls++suffix
-    let rw := numberedWord i l.positive
-    let ow := originalWord l
-    obtain ⟨t,ht,hvisit⟩ := visitLiteral_eval l i true true z rest
-      (Encoding.encodeList id row) (Encoding.encodeList id orig)
-    obtain ⟨u,z',hu,htail⟩ := ih (i+1) true false l.positive (rw::row) (ow::orig)
-    -- Invert the leading tag-pop of the recursive row execution; its
-    -- remainder is exactly the loop required by the current iteration.
-    cases htail with
-    | seq hpop hloop =>
-      have hstart := popRowTag_eval true v p z
-        (Encoding.frame (rawWord l)++rest) (List.replicate (2*i) true)
-        (Encoding.encodeList id row) (Encoding.encodeList id orig)
-      have hbody := hvisit.seq hpop
-      have hloop' := Eval.while_true (test := (0 : Fin 3)) rfl hbody hloop
-      have hwhole := hstart.seq hloop'
-      refine ⟨_,z',?_,?_⟩
-      · simp only [rowCost] at *; omega
-      · simpa only [visitRow, rowLoop, Encoding.encodeList, List.cons_append,
-          List.append_assoc, numberedWords, List.map_cons, List.reverse_cons,
-          List.singleton_append, List.length_cons, Nat.add_assoc, Nat.add_comm 1] using hwhole
+  have hpop : Eval popRowTag 1
+      (rowState v p z (Encoding.encodeList rawWord ls++suffix)
+        [] (List.replicate (2*i) true) [] []
+        (Encoding.encodeList id row) (Encoding.encodeList id orig))
+      (rowState (!ls.isEmpty) true z (rowCursor ls suffix)
+        [] (List.replicate (2*i) true) [] []
+        (Encoding.encodeList id row) (Encoding.encodeList id orig)) := by
+    cases ls with
+    | nil => exact popRowTag_eval false v p z suffix _ _ _
+    | cons l ls =>
+      simpa only [rowCursor,List.isEmpty_cons,Bool.not_false,Encoding.encodeList,
+        List.cons_append,List.append_assoc] using
+        popRowTag_eval true v p z
+          (Encoding.frame (rawWord l)++Encoding.encodeList rawWord ls++suffix) _ _ _
+  obtain ⟨t,z',ht,h⟩ := rowLoop_eval ls i z suffix row orig
+  exact ⟨1+t,z',by omega,hpop.seq h⟩
 
 #print axioms visitLiteral_eval
 #print axioms visitRow_eval
