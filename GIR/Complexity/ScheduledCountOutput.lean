@@ -122,7 +122,7 @@ the finalizer and outer halt. Space counts every trace prefix. -/
 theorem execution (a b g n : Nat) (f : Formula)
     (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
-    ∃ t e, Trace program t
+    ∃ (t : Nat) (e : Data), Trace program t
         ((ScheduledStreamInput.initial a b g n f).withPC (some program.entry)) (e.withPC none) ∧
       t ≤ timeBound a b g n f+234*scheduledBucketExponent a b g n f+365 ∧
       e.stacks 4 = binaryNat (cnfCount n f) ∧
