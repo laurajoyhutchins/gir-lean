@@ -109,4 +109,6 @@ import GIR.Complexity.InsertionKeyMachine
 
 import GIR.Complexity.UniformBatchRate
 
+import GIR.Complexity.UniformTerminalDensity
+
 /-! Public import root. No final ETH theorem is asserted. -/

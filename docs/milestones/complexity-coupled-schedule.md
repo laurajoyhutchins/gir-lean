@@ -46,3 +46,7 @@ Source files: GIR/Counting/Algorithm.lean, GIR/SAT/Reduction.lean, GIR/Results/B
 UniformBatchRate derives an integer-rounded bound from the existing mask estimate, including zero incidence width and the direct cap-zero branch, and uses actual scheduled advice cardinality and axis width. The same ambient n selects r=s^5 for every terminal N, under N<=C*s^4*n with a fixed density constant C. The batch exponent is dominated by floor(n*23*C*s^4*(1+log2 s)/s^5)+1, whose sublinearity is already qualified in UniformGrowth. The candidate proof requires CI. It does not establish the density envelope itself, the polynomial prefactors, support and coefficient envelopes, or the cost of generating any batch. No raw-input complexity claim.
 
 Synchronized with #117 at 2f278cb534771971a022c851b589b6439aadfe6f; exact proof blob unchanged, replay required.
+
+## Actual terminal density
+
+Candidate UniformTerminalDensity reuses SparseBudget.choose_encoding_bounds at width three to derive one fixed K with M<=K*s^2. Existing reduction_size_le then yields N<=4*K^2*s^4*n for actual admitted duplicate-free terminal raw formulas, discharging the density hypothesis in uniform_batch_rate. The proof does not yet establish the normalized raw machine admission or uniform per-batch production cost. Focused replay required.
