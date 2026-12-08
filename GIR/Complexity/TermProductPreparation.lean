@@ -123,7 +123,9 @@ theorem command_eval (H W : Nat) (xs ys : List Nat) (c v : Int)
     (hclean 45 (by decide) (by decide) (by decide) (by decide))
   obtain ⟨b,hb,hb7,hb12,hb24,_,_,hbf⟩ :=
     TermProductRouting.command_eval a ha7 ha12 ha45
-  rw [hk,hm] at hb hb7 hb12
+  rw [hk,hm] at hb
+  rw [hk] at hb7
+  rw [hm] at hb12
   rw [hs] at hb24
   change Eval TermProductRouting.command (routeBudget xs ys c v) a b at hb
   obtain ⟨m,e,he,hcost,he36,hempty,hef,her⟩ := TermProductReset.command_eval b
