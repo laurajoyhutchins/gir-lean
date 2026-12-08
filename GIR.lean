@@ -128,3 +128,5 @@ import GIR.Complexity.ProducerCoefficientCanonical
 import GIR.Complexity.CoordinateAddition
 
 import GIR.Complexity.CoordinatePairReader
+
+import GIR.Complexity.CoordinatePairWriter
