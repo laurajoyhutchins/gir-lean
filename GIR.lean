@@ -123,8 +123,6 @@ import GIR.Complexity.ProducerCoefficientMachine
 import GIR.Complexity.ProducerCoefficientAddition
 import GIR.Complexity.ProducerCoefficientCanonical
 
-/-! Public import root. No final ETH theorem is asserted. -/
-
 import GIR.Complexity.CoordinateAddition
 
 import GIR.Complexity.CoordinatePairReader
@@ -150,3 +148,5 @@ import GIR.Complexity.TermPairInput
 import GIR.Complexity.TermProductReset
 
 import GIR.Complexity.TermProductPreparation
+
+/-! Public import root. No final ETH theorem is asserted. -/
