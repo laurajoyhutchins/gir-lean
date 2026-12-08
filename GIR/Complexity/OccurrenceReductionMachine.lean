@@ -1366,4 +1366,202 @@ theorem variableLoop_eval (d : Data) (words acc : List (List Bool)) (j k B : Nat
 #print axioms visitVariable_eval
 #print axioms variableLoop_eval
 
+
+/-! Exact input/output composition. All the following estimates refer to
+the original fixed command. No host-side reduction or uncharged record
+generation is inserted. -/
+open OccurrenceProducer (state10 rawRow originalWord numberedRows)
+
+def originalRecords {n : Nat} (F : List (List (SAT.Literal (Fin n)))) : List (List Bool) :=
+  F.flatten.map originalWord
+
+private theorem originalRecords_sizes {n B : Nat}
+    (F : List (List (SAT.Literal (Fin n)))) (hn : n ≤ B) :
+    (originalRecords F).length = F.flatten.length ∧
+    ∀ w ∈ originalRecords F, w.length ≤ B+1 := by
+  refine ⟨by simp [originalRecords],?_⟩
+  intro w hw
+  obtain ⟨l,hl,rfl⟩ := List.mem_map.mp hw
+  unfold originalWord
+  rw [Encoding.length_encodeNat]
+  have := l.variable.isLt
+  omega
+
+set_option maxHeartbeats 5000000 in
+private theorem rowProducer_eval {n : Nat} (F : List (List (SAT.Literal (Fin n))))
+    (d : Data) (B : Nat) (hn : n ≤ B) (hq : F.flatten.length ≤ B)
+    (h0 : d.stacks 0 = []) (h1 : d.stacks 1 = [])
+    (h2 : d.stacks 2 = []) (h3 : d.stacks 3 = []) (h4 : d.stacks 4 = [])
+    (h5 : d.stacks 5 = [false]) (h6 : d.stacks 6 = [false])
+    (h7 : d.stacks 7 = Encoding.encodeList rawRow F)
+    (h8 : d.stacks 8 = []) (h9 : d.stacks 9 = [false]) :
+    ∃ t e, t ≤ 302*(B+1)*(F.flatten.length+F.length)+3 ∧
+      Eval rowProducer t d e ∧
+      e.stacks = Function.update
+        (Function.update (Function.update (Function.update d.stacks 2
+          (List.replicate (2*F.flatten.length) true))
+          6 (Encoding.encodeList id (originalRecords F).reverse))
+          7 []) 9 (Encoding.encodeList id (numberedRows F 0).reverse) := by
+  let reg := regs 3 (by decide)
+  let a := state10 (d.regs 0) (d.regs 1) (d.regs 2) [] [] [] [] [] [false] [false]
+    (Encoding.encodeList rawRow F) [] [false]
+  have ha : projectState reg rowPorts d = a := by
+    apply congrArg₂ StructuredProgram.State.mk
+    · funext j; fin_cases j <;> rfl
+    · funext j; fin_cases j
+      · exact h0
+      · exact h1
+      · exact h2
+      · exact h3
+      · exact h4
+      · exact h5
+      · exact h6
+      · exact h7
+      · exact h8
+      · exact h9
+  obtain ⟨t,z,ht,h⟩ := OccurrenceProducer.visitFormula_polynomial F 0
+    (d.regs 0) (d.regs 1) (d.regs 2) [] [] [] B hn (by omega)
+  simp only [List.append_nil,Nat.zero_add,Nat.mul_zero,List.replicate_zero] at h
+  let b := state10 false true z [] [] (List.replicate (2*F.flatten.length) true) [] []
+    [false] (Encoding.encodeList id (originalRecords F).reverse) [] []
+    (Encoding.encodeList id (numberedRows F 0).reverse)
+  have tr := compiled_halt_trace h 7 9
+  change Trace (compiled OccurrenceProducer.visitFormula 7 9) _
+    (a.withPC (some (compiled OccurrenceProducer.visitFormula 7 9).entry)) (b.withPC none) at tr
+  rw [← ha] at tr
+  let e := embedState reg rowPorts d b
+  have he := eval_call_from_state (compiled OccurrenceProducer.visitFormula 7 9)
+    reg rowPorts d reg.injective rowPorts.injective tr
+  refine ⟨t+1,e,by omega,he,?_⟩
+  funext j
+  by_cases hin : ∃ k, rowPorts k = j
+  · obtain ⟨k,rfl⟩ := hin
+    rw [embedState_stack reg rowPorts d b rowPorts.injective]
+    fin_cases k <;>
+      simp [b,state10,rowPorts,h0,h1,h2,h3,h4,h5,h6,h7,h8,h9,Fin.castLEEmb]
+  · rw [embedState_stack_frame reg rowPorts d b j hin]
+    have h2' : j ≠ 2 := by intro h; subst j; exact hin ⟨2,rfl⟩
+    have h6' : j ≠ 6 := by intro h; subst j; exact hin ⟨6,rfl⟩
+    have h7' : j ≠ 7 := by intro h; subst j; exact hin ⟨7,rfl⟩
+    have h9' : j ≠ 9 := by intro h; subst j; exact hin ⟨9,rfl⟩
+    simp [h2',h6',h7',h9']
+
+private def setupCommand : Code :=
+  sequence [seed 5,seed 6,seed 9,rowProducer,seed 10,
+    reverseRecordsAt originalsReversePorts,seed 12,seed 22,nextVariableTag]
+
+private def finishCommand : Code :=
+  sequence [seed 31,reverseRecordsAt rowsReversePorts,clear 5,clear 12]
+
+/-- The raw body and ambient header alone suffice for the initial
+boundary. All rows, identifiers, the occurrence counter, initial query
+and marker terminator are physically produced. -/
+set_option maxHeartbeats 5000000 in
+theorem setup_eval {n : Nat} (F : List (List (SAT.Literal (Fin n))))
+    (B : Nat) (hn : n ≤ B) (hq : F.flatten.length ≤ B) :
+    ∃ t e, t ≤ 500*(B+1)*(F.flatten.length+F.length+1) ∧
+      Eval setupCommand t (inputState n (Encoding.encodeList rawRow F)) e ∧
+      e.stacks 9 = Encoding.encodeList id (numberedRows F 0).reverse ∧
+      e.stacks 10 = Encoding.encodeList id (originalRecords F) ∧
+      e.stacks 2 = List.replicate (2*F.flatten.length) true ∧
+      e.stacks 12 = Encoding.encodeNat 0 ∧ e.stacks 11 = variableCursor n ∧
+      e.regs 8 = decide (0 < n) ∧ e.stacks 22 = [false] ∧
+      e.stacks 5 = [false] ∧ e.stacks 31 = [] ∧ e.stacks 17 = [] ∧
+      variableScratch e := by
+  let d := inputState n (Encoding.encodeList rawRow F)
+  let a := pushed d 5 false
+  let b := pushed a 6 false
+  let c := pushed b 9 false
+  have ha := writeBit_eval d 5 false
+  have hb := writeBit_eval a 6 false
+  have hc := writeBit_eval b 9 false
+  obtain ⟨tr,u,htr,hr,hus⟩ := rowProducer_eval F c B hn hq
+    (by simp [c,b,a,pushed,d,inputState])
+    (by simp [c,b,a,pushed,d,inputState])
+    (by simp [c,b,a,pushed,d,inputState])
+    (by simp [c,b,a,pushed,d,inputState])
+    (by simp [c,b,a,pushed,d,inputState])
+    (by simp [c,b,a,pushed,d,inputState])
+    (by simp [c,b,a,pushed,d,inputState])
+    (by simp [c,b,a,pushed,d,inputState])
+    (by simp [c,b,a,pushed,d,inputState])
+    (by simp [c,b,a,pushed,d,inputState])
+  let v := pushed u 10 false
+  have hv := writeBit_eval u 10 false
+  obtain ⟨ts,w,hts,hw,hws,hwr⟩ := reverseAt_eval originalsReversePorts v
+    (originalRecords F).reverse [] []
+    (by simp [v,pushed,hus])
+    (by simp [v,pushed,hus,c,b,a,d,inputState])
+    (by simp [v,pushed,hus,c,b,a,d,inputState])
+  change w.stacks = Function.update (Function.update v.stacks 6 []) 10
+    (Encoding.encodeList id ((originalRecords F).reverse.reverse++[])) at hws
+  simp only [List.reverse_reverse,List.append_nil] at hws
+  let x := pushed w 12 false
+  let y := pushed x 22 false
+  have hx := writeBit_eval w 12 false
+  have hy := writeBit_eval x 22 false
+  have hy11 : y.stacks 11 = Encoding.encodeNat n := by
+    simp [y,x,pushed,hws,v,hus,c,b,a,d,inputState]
+  let e := poppedVariableTag y n
+  have he := nextVariableTag_eval y n hy11
+  have hall := ha.seq (hb.seq (hc.seq (hr.seq (hv.seq (hw.seq (hx.seq
+    (hy.seq (he.seq (.base (.skip _))))))))))
+  refine ⟨_,e,?_,hall,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩
+  · obtain ⟨hlen,hsizes⟩ := originalRecords_sizes F hn
+    have hrev := reverseCost_le (originalRecords F).reverse (B+1)
+      (by intro w hw; exact hsizes w (by simpa using hw))
+    simp only [List.length_reverse,hlen] at hrev
+    simp only [Nat.add_mul,Nat.mul_add,Nat.mul_one,Nat.mul_assoc] at *
+    omega
+  all_goals try simp [e,poppedVariableTag,y,x,pushed,hws,v,hus,c,b,a,d,inputState,
+    readRegs,Encoding.encodeNat]
+  · intro j hj
+    have h9 : j ≠ 9 := by intro h; subst j; simp at hj
+    have h10 : j ≠ 10 := by intro h; subst j; simp at hj
+    have h11 : j ≠ 11 := by intro h; subst j; simp at hj
+    have h12 : j ≠ 12 := by intro h; subst j; simp at hj
+    have h22 : j ≠ 22 := by intro h; subst j; simp at hj
+    have h6 : j ≠ 6 := by intro h; subst j; simp at hj
+    have h7 : j ≠ 7 := by intro h; subst j; simp at hj
+    have h5 : j ≠ 5 := by intro h; subst j; simp at hj
+    have h2 : j ≠ 2 := by intro h; subst j; simp at hj
+    simp [e,poppedVariableTag,y,x,pushed,hws,v,hus,c,b,a,d,inputState,
+      h9,h10,h11,h12,h22,h6,h7,h5,h2]
+
+/-- Final physical stable reversal and cleanup. The exact trace is
+bounded by the serialized record-list cost and current query width. -/
+set_option maxHeartbeats 3000000 in
+theorem finish_eval (d : Data) (records : List (List Bool))
+    (h9 : d.stacks 9 = Encoding.encodeList id records.reverse)
+    (h31 : d.stacks 31 = []) (h17 : d.stacks 17 = [])
+    (h5 : d.stacks 5 = [false]) (h12 : d.stacks 12 = Encoding.encodeNat 0 ∨
+      ∃ n : Nat, d.stacks 12 = Encoding.encodeNat n) :
+    ∃ t e, t ≤ 4+RecordPrograms.budget (fun bits => 5*bits.length+12) records.reverse+
+      2*(d.stacks 12).length+10 ∧ Eval finishCommand t d e ∧
+      e.stacks 31 = Encoding.encodeList id records ∧
+      (∀ j : Fin 32, j ≠ 9 → j ≠ 31 → j ≠ 5 → j ≠ 12 → e.stacks j = d.stacks j) := by
+  let a := pushed d 31 false
+  have ha := writeBit_eval d 31 false
+  obtain ⟨t,b,ht,hb,hbs,hbr⟩ := reverseAt_eval rowsReversePorts a records.reverse [] []
+    (by simp [a,pushed,h9]) (by simp [a,pushed,h31]) (by simp [a,pushed,h17])
+  change b.stacks = Function.update (Function.update a.stacks 9 []) 31
+    (Encoding.encodeList id (records.reverse.reverse++[])) at hbs
+  simp only [List.reverse_reverse,List.append_nil] at hbs
+  let c := cleared b 5
+  let e := cleared c 12
+  have hc := clear_eval b 5
+  have he := clear_eval c 12
+  have hbl : b.stacks 5 = [false] := by simp [hbs,a,pushed,h5]
+  have hcl : c.stacks 12 = d.stacks 12 := by simp [c,cleared,clearStacks,hbs,a,pushed]
+  refine ⟨_,e,?_,ha.seq (hb.seq (hc.seq (he.seq (.base (.skip _))))),?_,?_⟩
+  · rw [hbl,hcl]
+    simp only [List.length_singleton]
+    omega
+  · simp [e,c,cleared,clearStacks,hbs]
+  · intro j h9 h31 h5 h12
+    simp [e,c,cleared,clearStacks,hbs,a,pushed,h9,h31,h5,h12]
+
+#print axioms setup_eval
+#print axioms finish_eval
+
 end GIR.Complexity.OccurrenceReductionMachine
