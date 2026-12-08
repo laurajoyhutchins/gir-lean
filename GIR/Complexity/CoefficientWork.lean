@@ -72,9 +72,9 @@ def coefficientWork (s t : Mask) (d : Nat) : Option (Int × Nat) :=
   else none
 
 theorem coefficientWork_exact (s t : Mask) (d : Nat) (h : s.length = t.length) :
-    coefficientWork s t d = some (coefficientFast s t d,
+    coefficientWork s t d = some (coefficient s t d,
       3*(s.length+1) + (if miss s t ≤ d then 0 else d)) := by
-  unfold coefficientWork coefficientFast distanceCoefficient
+  unfold coefficientWork coefficient distanceCoefficient
   simp only [h, ite_true, distanceReceipt_value, distanceReceipt_visits s t h,
     statsLoopReceipt_exact, statsRun]
   split <;> congr 1 <;> congr 1 <;> omega
@@ -82,7 +82,7 @@ theorem coefficientWork_exact (s t : Mask) (d : Nat) (h : s.length = t.length) :
 theorem coefficientWork_bound (s t : Mask) (d : Nat) (h : s.length = t.length) :
     ∃ w, coefficientWork s t d = some (coefficient s t d,w) ∧
       w ≤ 4*(s.length+1) := by
-  rw [coefficientWork_exact s t d h, coefficientFast_eq]
+  rw [coefficientWork_exact s t d h]
   refine ⟨_,rfl,?_⟩
   have hm := miss_le_width s t
   split <;> omega
