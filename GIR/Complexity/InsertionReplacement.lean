@@ -51,7 +51,10 @@ theorem reverseCopy_eval (src dst : Fin 24) (d : Data)
     have hword : a.stacks 20 = d.stacks src := by simp [a,copied,StackRoutines.copyStacks,h20]
     rw [hword] at hh
     exact hh
-  refine ⟨out,by simpa only [show (7*(d.stacks src).length+5)+(3*(d.stacks src).length+3) = 10*(d.stacks src).length+8 by omega] using ha.seq hb,?_,?_⟩
+  refine ⟨out,by
+    change Eval (.seq (copy src 20) (transfer 20 dst)) _ d out
+    rw [← show (7*(d.stacks src).length+5)+(3*(d.stacks src).length+3) = 10*(d.stacks src).length+8 by omega]
+    exact ha.seq hb,?_,?_⟩
   · funext i
     by_cases hi : i = dst
     · subst i
@@ -98,11 +101,13 @@ theorem header_eval (w : TermWords) (d : Data)
     by_cases h19 : i = 19
     · subst i
       have h := embedState_stack headerRegs headerStacks d b headerStacks_inj 2
-      simpa [b,filterState,headerStacks] using h
+      change out.stacks 19 = w.payload at h
+      exact h
     by_cases h21 : i = 21
     · subst i
       have h := embedState_stack headerRegs headerStacks d b headerStacks_inj 3
-      simpa [b,filterState,headerStacks] using h
+      change out.stacks 21 = [] at h
+      exact h
     simp only [Function.update_of_ne h19,Function.update_of_ne h21]
     by_cases h0 : i = 0
     · subst i
@@ -169,7 +174,7 @@ theorem command_eval (e : Exponent) (c : Int) (d : Data)
       simp [out,moved,StackRoutines.transferStacks,hzs,hc 21 (by decide)]
     by_cases h22' : i = 22
     · subst i
-      simp [out,moved,StackRoutines.transferStacks,h19,h22]
+      simp [out,moved,StackRoutines.transferStacks,h19,h22,w]
     · simp [out,moved,StackRoutines.transferStacks,h19',h21',h22',hzs,hbs,has]
   · simpa [out,moved,readRegs,hz4,hbr 4 (by decide) (by decide),har 4 (by decide) (by decide)]
   · simpa [out,moved,readRegs,hz25,hbr 25 (by decide) (by decide),har 25 (by decide) (by decide)]
