@@ -489,4 +489,83 @@ theorem normalizeBody_execution {n : Nat} (F : RawCNF n) (d : Data)
 
 #print axioms terminal_density
 #print axioms execution
+
+/-- The loaded raw body is normalized before the verified prepared DFS
+command. Parameter selection and external input decoding are still
+separate executable phases. -/
+def rawBodyCommand (leaf : Code) : Code :=
+  .seq normalizeBody (preparedCommand leaf)
+
+/-- Normalization followed by the same measured DFS and canonical export.
+The intermediate frame is produced by an actual execution. Its total
+stack size is charged once, via the trace growth bound, rather than
+assuming a prepared normalized frame for free. -/
+theorem rawBody_execution {n : Nat} (F : RawCNF n)
+    (threshold : List Bool) (leaf : Code) (d : Data)
+    (leafTime parameterBound bound : Nat)
+    (hwidth : ∀ C ∈ F, C.length ≤ 3)
+    (hthreshold : BinaryArithmetic.toNat threshold = scheduleThreshold n)
+    (hbody : d.stacks 265 = SparseCountProgram.encodeBody F)
+    (hheader : d.stacks 258 = Encoding.encodeNat n)
+    (hthresholdPort : d.stacks 259 = threshold)
+    (hpending : d.stacks 257 = [])
+    (htotal : d.stacks 260 = [])
+    (hleft : d.stacks 261 = [])
+    (hright : d.stacks 262 = [])
+    (hleafEmpty : d.stacks 263 = [])
+    (hlow : ∀ i, i.val < 256 → d.stacks i = [])
+    (hdimension : BinaryArithmetic.toNat (d.stacks 264) =
+      4 * BinaryArithmetic.toNat threshold ^ (3 - 1))
+    (hambient : BinaryArithmetic.toNat (d.stacks 267) = n)
+    (hparameterLength : (d.stacks 264).length ≤ parameterBound)
+    (hambientLength : (d.stacks 267).length ≤ n + 1)
+    (hsetup : stackBits d.stacks +
+      3300 * ((SparseCountProgram.encodeBody F).length + 1)^2 +
+      8 * SparseCountProgram.formulaBound n 3 + 16 ≤ bound)
+    (houter : outerSpace n F.length threshold.length ≤ bound)
+    (hleaf : LeafContract (n := n) 3 threshold parameterBound leaf leafTime bound) :
+    ∃ visits t e, t ≤
+      3300 * ((SparseCountProgram.encodeBody F).length + 1)^2 +
+      (8 * SparseCountProgram.formulaBound n 3 + 16 +
+        (visits * (visitTime 3 n (SparseCountProgram.formulaBound n 3)
+          threshold.length leafTime bound + 1) + 1) +
+        (2 * bound + 7 * (n + 1) + 11)) ∧
+      BoundedEval (rawBodyCommand leaf) t d e (1224 * bound + 7 * n + 19) ∧
+      e.stacks 256 = binaryNat (rawCount F) ∧
+      Transitions 3 (scheduleThreshold n) visits
+        ⟨[⟨ExecCNF.normalize SAT.Literal.negate F, 0⟩], 0⟩ ⟨[], rawCount F⟩ ∧
+      (visits : ℝ) ≤
+        ((SparseCharging.depthConstant 3 (scheduleThreshold n) * n + 1 : Nat) : ℝ)^2 *
+        (2 : ℝ)^((n : ℝ) / scheduleScale n) := by
+  obtain ⟨tn, a, htn, hn, hanorm, halow, haframe⟩ :=
+    normalizeBody_execution F d hbody hlow
+  have hlen := SparseCountProgram.encodeBody_normalize_length_le F 3 hwidth
+  have hbits := trace_dataBits (compiled normalizeBody 256 256)
+    (compiled_trace hn.eval 256 256)
+  change stackBits a.stacks ≤ stackBits d.stacks + tn at hbits
+  have hastart : stackBits a.stacks +
+      8 * (SparseCountProgram.encodeBody (ExecCNF.normalize SAT.Literal.negate F)).length + 16 ≤
+      bound := by omega
+  have hd := haframe 264 (by decide) (by decide)
+  have ha := haframe 267 (by decide) (by decide)
+  obtain ⟨visits, tp, e, htp, hp, hout, htrace, hsharp⟩ :=
+    prepared_execution F threshold leaf a leafTime parameterBound bound hwidth hthreshold hanorm
+      ((haframe 258 (by decide) (by decide)).trans hheader)
+      ((haframe 259 (by decide) (by decide)).trans hthresholdPort)
+      ((haframe 257 (by decide) (by decide)).trans hpending)
+      ((haframe 260 (by decide) (by decide)).trans htotal)
+      ((haframe 261 (by decide) (by decide)).trans hleft)
+      ((haframe 262 (by decide) (by decide)).trans hright)
+      ((haframe 263 (by decide) (by decide)).trans hleafEmpty) halow
+      (by rw [hd]; exact hdimension) (by rw [ha]; exact hambient)
+      (by rw [hd]; exact hparameterLength) (by rw [ha]; exact hambientLength)
+      hastart houter hleaf
+  have hnwide := widen hn (show stackBits d.stacks +
+      3300 * ((SparseCountProgram.encodeBody F).length + 1)^2 ≤
+      1224 * bound + 7 * n + 19 by omega)
+  refine ⟨visits, tn + tp, e, ?_, hnwide.seq hp, hout, htrace, hsharp⟩
+  omega
+
+#print axioms rawBody_execution
+
 end GIR.Complexity.ScheduledDFS
