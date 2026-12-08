@@ -322,4 +322,65 @@ theorem numberLiteral_eval (i : Nat) (v p z : Bool) (src original : List Bool) :
 
 #print axioms numberLiteral_eval
 
+
+/-- The decoder is called with the retained numbering counter outside
+its footprint. The compiled read command is fixed independently of the
+input dimension and occurrence number. -/
+private def readStack : Fin 2 ↪ Fin 5 := Fin.castLEEmb (by decide)
+
+def readNumberedLiteral : Cmd 3 5 :=
+  .seq (.call (ProgramLinking.liftProgram (compiled readLiteral 0 1)
+    (id : Fin 3 → Fin 3) readStack)) numberLiteral
+
+/-- Actual source field to numbered literal, on one machine execution.
+The unchanged original identifier is available for grouping. -/
+theorem readNumberedLiteral_eval {n : Nat} (l : SAT.Literal (Fin n))
+    (i : Nat) (v p z : Bool) (rest : List Bool) :
+    ∃ t ≤ 9*(Encoding.encodeNat (Encoding.literalCode l)).length +
+        7*l.variable.val + 14*i + 30,
+      Eval readNumberedLiteral t
+        (numberState v p z
+          (Encoding.frame (Encoding.encodeNat (Encoding.literalCode l)) ++ rest)
+          [] (List.replicate (2*i) true) [] [])
+        (numberState true false l.positive rest
+          (Encoding.encodeNat l.variable.val) (List.replicate (2*(i+1)) true)
+          (Encoding.encodeNat (2*i+if l.positive then 1 else 0)) []) := by
+  let bits := Encoding.encodeNat (Encoding.literalCode l)
+  let marks := List.replicate (2*i) true
+  let a := numberState v p z (Encoding.frame bits ++ rest) [] marks [] []
+  let b := numberState false true l.positive rest
+    (Encoding.encodeNat l.variable.val) marks [] []
+  let al := literalState v p z (Encoding.frame bits ++ rest) []
+  let bl := literalState false true l.positive rest (Encoding.encodeNat l.variable.val)
+  have ha : projectState id readStack a = al := by
+    apply congrArg₂ StructuredProgram.State.mk
+    · rfl
+    · funext j; fin_cases j <;> rfl
+  have hb : embedState id readStack a bl = b := by
+    apply embedState_eq_of_ports _ _ _ _ _ Function.injective_id readStack.injective
+    · intro j; rfl
+    · intro j hj
+      exact False.elim (hj ⟨j,rfl⟩)
+    · intro j; fin_cases j <;> rfl
+    · intro j hj
+      fin_cases j
+      · exact False.elim (hj ⟨0,rfl⟩)
+      · exact False.elim (hj ⟨1,rfl⟩)
+      · rfl
+      · rfl
+      · rfl
+  have hread := compiled_halt_trace (readLiteral_eval l v p z rest) 0 1
+  change Trace (compiled readLiteral 0 1) _
+    (al.withPC (some (compiled readLiteral 0 1).entry)) (bl.withPC none) at hread
+  rw [← ha] at hread
+  have hfirst := eval_call_from_state (compiled readLiteral 0 1)
+    id readStack a Function.injective_id readStack.injective hread
+  rw [hb] at hfirst
+  obtain ⟨t,ht,hn⟩ := numberLiteral_eval i false true l.positive rest
+    (Encoding.encodeNat l.variable.val)
+  refine ⟨_,?_,hfirst.seq hn⟩
+  cases hsign : l.positive <;> simp only [hsign, Bool.false_eq_true, if_false, if_true] <;> omega
+
+#print axioms readNumberedLiteral_eval
+
 end GIR.Complexity.OccurrenceProducer
