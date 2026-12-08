@@ -1,7 +1,7 @@
 import GIR.Complexity.ScheduledBatchMass
 import GIR.Complexity.BatchVolume
 import GIR.Complexity.BatchTraversal
-import GIR.Complexity.ClusterFactorBudgets
+import GIR.Complexity.ScheduledSupport
 
 /-! Apply the existing admitted-scheme degree and unique-support bounds
 to the actual generated batches. This is an input-volume and consumer
@@ -22,11 +22,10 @@ theorem makeBatch_within (s : Scheme I H) (n cap : Nat) (f : Formula)
     batchWithin s.width (upperExponent (s.width*cap)+1) (B+1)
       ((s.width*cap+1)^s.width) (SchemeBatches.makeBatch s eta gamma axis mask) := by
   let p := contractPoly s eta gamma axis mask
-  have hd : DegreeBounds s.width axis (s.width*cap) (weight mask) p :=
-    schemeContractProduct_degreeBounds_of_valid s hs eta gamma axis mask ha hm
-  have hk := degreeBounds_keysWithin hd
-  have hn : (keys p).Nodup := product_keys_nodup _ _
-  have hlen := bounded_support_length_le s.width (s.width*cap) p hn hk
+  have hsupport : KeysWithin (BoundedKey s.width (s.width*cap)) p ∧
+      (keys p).Nodup ∧ p.length ≤ (s.width*cap+1)^s.width :=
+    scheme_contract_physical_support s n cap f hs eta gamma axis mask ha hm
+  obtain ⟨hk,_,hlen⟩ := hsupport
   refine ⟨ha,?_,?_⟩
   · simpa [SchemeBatches.makeBatch,SchemeBatches.contractPoly,p,contractPoly] using hlen
   · intro w hw
