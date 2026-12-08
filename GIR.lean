@@ -122,3 +122,4 @@ import GIR.Complexity.MultiplicityBoundary
 /-! Public import root. No final ETH theorem is asserted. -/
 
 import GIR.Complexity.SmallDivisor
+import GIR.Complexity.BinomialWord
