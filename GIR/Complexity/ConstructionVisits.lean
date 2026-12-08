@@ -36,19 +36,6 @@ theorem signedFoldReceipt_nodes (s : Mask) (f : Mask → Int) :
     have hr := ih (fun u => f (true::u))
     cases b <;> simp only [signedFoldReceipt,List.length_cons,Nat.pow_succ] <;> omega
 
-/-- Legacy inclusion-exclusion reference receipt. It proves value agreement
-but does not meter the canonical coefficient implementation. Use
-`coefficientWork` for the actual closed-form coefficient. -/
-def coefficientReceipt (s t : Mask) (d : Nat) : Int × Nat :=
-  signedFoldReceipt s fun u => if weight u ≤ d then 0 else
-    if disjoint u t && decide (d < miss s t) then 1 else 0
-
-theorem coefficientReceipt_correct (s t : Mask) (d : Nat) :
-    (coefficientReceipt s t d).1 = GIR.Linear.coefficient s t d ∧
-    (coefficientReceipt s t d).2+1 ≤ 2^(s.length+1) :=
-  ⟨(signedFoldReceipt_value _ _).trans (GIR.Linear.coefficient_eq_signedFold s t d).symm,
-    signedFoldReceipt_nodes _ _⟩
-
 /-- The actual unrank branch, with one charge for each bit decision and
 j charges for the statsRun n j call at that branch. -/
 def unrankReceipt : Nat → Nat → Nat → Mask × Nat
@@ -89,7 +76,6 @@ theorem hintKeys_candidate_count (n : Nat) :
 
 #print axioms signedFoldReceipt_value
 #print axioms signedFoldReceipt_nodes
-#print axioms coefficientReceipt_correct
 #print axioms statsLoopReceipt_exact
 #print axioms unrankReceipt_value
 #print axioms unrankReceipt_cost_le
