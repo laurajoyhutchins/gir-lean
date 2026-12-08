@@ -107,4 +107,6 @@ import GIR.Complexity.ProducerFramingBudget
 import GIR.Complexity.ProducerFrameMachine
 import GIR.Complexity.InsertionKeyMachine
 
+import GIR.Complexity.ProducerCoefficientMachine
+
 /-! Public import root. No final ETH theorem is asserted. -/
