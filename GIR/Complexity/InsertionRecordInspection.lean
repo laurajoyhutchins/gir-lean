@@ -108,15 +108,18 @@ theorem command_eval (e f : Exponent) (v : Int) (d : Data)
     compare_eval e f c hc6 (hc7.trans hq) hc8 hc9
   refine ⟨_,out,ha.seq (hb.seq (hc.seq he)),?_,heq,?_,?_,?_,?_,ho7.trans hc7,ho6,ho8,ho9⟩
   · change t ≤ 20*((keyPayload f).length+(keyPayload e).length+1)+1 at ht
+    change (7*w.payload.length+5)+((3*w.payload.length+9*w.magnitude.length+11)+
+      ((3*(keyPayload f).length+3)+(t))) ≤
+      10*w.payload.length+9*w.magnitude.length+23*(keyPayload f).length+20*(keyPayload e).length+40
     omega
   · rw [hos]
-    simp [c,readRegs,hsg]
+    simpa [c,readRegs,w] using hsg
   · rw [ho0]
     simp [c,StackRoutines.transferStacks,hbs 0 (by decide) (by decide) (by decide) (by decide),a,StackRoutines.copyStacks]
   · rw [ho4]
-    simp [c,StackRoutines.transferStacks,hb4]
+    simp [c,StackRoutines.transferStacks,hb4,w]
   · rw [ho5]
-    simp [c,StackRoutines.transferStacks,hbs 5 (by decide) (by decide) (by decide) (by decide),ha5]
+    simp [c,StackRoutines.transferStacks,hbs 5 (by decide) (by decide) (by decide) (by decide),ha5,w]
 
 #print axioms compare_eval
 #print axioms command_eval
