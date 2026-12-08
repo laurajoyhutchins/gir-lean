@@ -131,3 +131,15 @@ After #121 full qualification (48084008034) and admission at a22509d72165f1574d1
 - `GIR/Complexity/MultiplicityBoundary.lean`: `1680a49dc1bf00e9f78aca083a9d3864fe92ced5`
 
 Density is discharged for admitted terminal formulas, not a raw DFS admission or producer cost theorem. Multiplicity commands consume loaded headers and words.
+
+## Synchronized candidate #118
+
+Exact module blobs from bd9cdca71b6802a5ee79353dddd150cdfd092f0b on f039648406850b1e2e4c6a33deeafb416090e445. No changed common native or vendor source. Previous repair had no PR workflow on stale base. Qualification remains required.
+
+- `GIR/Complexity/ClauseReceipts.lean`: `e4af22bae82258b5576d85c8df6e98901c5d454d`
+- `GIR/Complexity/PreparedClusterProduction.lean`: `41c84fa33e124cf2a5f6d98d3767bcf583b3a74c`
+- `GIR/Complexity/PreparedFactorBounds.lean`: `225da0025bf6249ec3b4f310962a05a2285b0752`
+- `GIR/Complexity/ScheduledClusterProduction.lean`: `820c7cd8e855d9bb04c38b5df08cef50b668c062`
+- `GIR/Complexity/ScheduledClusterEnvelope.lean`: `b5182d7dcb2065dc3b4185e5392ad4fd42c73d3a`
+- `GIR/Complexity/PreparedContractProduction.lean`: `b11fb274e01e6d2b4269cab5d24202dab121cb2a`
+- `GIR/Complexity/PreparedBatchProduction.lean`: `981d7dab00d5382553b627f00f223836257219c5`
