@@ -139,6 +139,51 @@ private theorem masks_growth (n cap : Nat) (rev : Mask)
       simp only [foldMasks,hv,hc,ite_false,Nat.add_mul,beq_iff_eq] 
       omega
 
+/-- Shared cost envelope for the actual advice/axis/mask traversal.
+The callback changes an arbitrary accumulator; the charge is any natural
+projection that increases by at most C at each enumerated callback. -/
+theorem nestedCallback_growth (s : Scheme I H) (cap C : Nat) (a : β)
+    (step : H → H → Nat → Mask → β → β) (cost : β → Nat)
+    (h : ∀ eta ∈ adviceVectors s.domains, ∀ gamma ∈ adviceVectors s.domains,
+      ∀ axis < s.width, ∀ mask z,
+        cost (step (s.unpack eta) (s.unpack gamma) axis mask z) ≤ cost z+C) :
+    cost (foldChoices (fun etaFlat total =>
+      (List.range s.width).foldl (fun total axis =>
+        foldChoices (fun gammaFlat total =>
+          foldMasks (fun mask total => step (s.unpack etaFlat) (s.unpack gammaFlat) axis mask total)
+            s.incidences.length cap [] total) s.domains [] total) total) s.domains [] a) ≤
+      cost a + (adviceVectors s.domains).length *
+        (s.width*((adviceVectors s.domains).length*(maskVisits s.incidences.length cap*C))) := by
+  let D := (adviceVectors s.domains).length
+  let V := maskVisits s.incidences.length cap
+  let inner := fun (eta gamma : List Int) (axis : Nat) (z : β) =>
+    foldMasks (fun mask total => step (s.unpack eta) (s.unpack gamma) axis mask total)
+      s.incidences.length cap [] z
+  have hi (eta : List Int) (he : eta ∈ adviceVectors s.domains)
+      (gamma : List Int) (hg : gamma ∈ adviceVectors s.domains)
+      (axis : Nat) (ha : axis < s.width) (z : β) :
+      cost (inner eta gamma axis z) ≤ cost z+V*C := by
+    apply masks_growth
+    intro mask b
+    exact h eta he gamma hg axis ha mask b
+  let middle := fun (eta : List Int) (axis : Nat) (z : β) =>
+    foldChoices (fun gamma a => inner eta gamma axis a) s.domains [] z
+  have hm (eta : List Int) (he : eta ∈ adviceVectors s.domains)
+      (axis : Nat) (ha : axis < s.width) (z : β) :
+      cost (middle eta axis z) ≤ cost z+D*(V*C) := by
+    apply choices_growth
+    intro gamma hg b
+    exact hi eta he gamma hg axis ha b
+  let outer := fun (eta : List Int) (z : β) =>
+    (List.range s.width).foldl (fun b axis => middle eta axis b) z
+  have ho (eta : List Int) (he : eta ∈ adviceVectors s.domains) (z : β) :
+      cost (outer eta z) ≤ cost z+s.width*(D*(V*C)) := by
+    have hh := foldl_growth (List.range s.width)
+      (fun b axis => middle eta axis b) cost z (D*(V*C))
+      (fun axis ha b => hm eta he axis (List.mem_range.mp ha) b)
+    simpa [outer] using hh
+  exact choices_growth s.domains outer cost a (s.width*(D*(V*C))) ho
+
 /-- Uniform bound on BOTH buckets, with arbitrary starting totals. Each
 callback is bounded by the mass of the actual product, even if all of its
 signed owned coefficients cancel. No bound on nonenumerated advice. -/
@@ -149,38 +194,14 @@ theorem countSchemeTotalsFrom_mass (s : Scheme I H) (cap C : Nat) (a : SignedTot
     totalMass (countSchemeTotalsFrom s cap a) ≤ totalMass a +
       (adviceVectors s.domains).length *
         (s.width*((adviceVectors s.domains).length*(maskVisits s.incidences.length cap*C))) := by
-  let D := (adviceVectors s.domains).length
-  let V := maskVisits s.incidences.length cap
-  let inner := fun (eta gamma : List Int) (axis : Nat) (z : SignedTotals) =>
-    foldMasks (fun mask total => contractTotals s cap axis (s.unpack eta) (s.unpack gamma) mask total)
-      s.incidences.length cap [] z
-  have hi (eta : List Int) (he : eta ∈ adviceVectors s.domains)
-      (gamma : List Int) (hg : gamma ∈ adviceVectors s.domains)
-      (axis : Nat) (ha : axis < s.width) (z : SignedTotals) :
-      totalMass (inner eta gamma axis z) ≤ totalMass z+V*C := by
-    apply masks_growth
-    intro mask b
-    exact Nat.le_trans (contractTotals_mass _ _ _ _ _ _ _) (Nat.add_le_add_left (h eta he gamma hg axis ha mask) _)
-  let middle := fun (eta : List Int) (axis : Nat) (z : SignedTotals) =>
-    foldChoices (fun gamma a => inner eta gamma axis a) s.domains [] z
-  have hm (eta : List Int) (he : eta ∈ adviceVectors s.domains)
-      (axis : Nat) (ha : axis < s.width) (z : SignedTotals) :
-      totalMass (middle eta axis z) ≤ totalMass z+D*(V*C) := by
-    apply choices_growth
-    intro gamma hg b
-    exact hi eta he gamma hg axis ha b
-  let outer := fun (eta : List Int) (z : SignedTotals) =>
-    (List.range s.width).foldl (fun b axis => middle eta axis b) z
-  have ho (eta : List Int) (he : eta ∈ adviceVectors s.domains) (z : SignedTotals) :
-      totalMass (outer eta z) ≤ totalMass z+s.width*(D*(V*C)) := by
-    have hh := foldl_growth (List.range s.width)
-      (fun b axis => middle eta axis b) totalMass z (D*(V*C))
-      (fun axis ha b => hm eta he axis (List.mem_range.mp ha) b)
-    simpa [outer] using hh
-  exact choices_growth s.domains outer totalMass a (s.width*(D*(V*C))) ho
+  exact nestedCallback_growth s cap C a
+    (fun eta gamma axis mask z => contractTotals s cap axis eta gamma mask z) totalMass
+    (fun eta he gamma hg axis ha mask z => Nat.le_trans (contractTotals_mass _ _ _ _ _ _ _)
+      (Nat.add_le_add_left (h eta he gamma hg axis ha mask) _))
 
 #print axioms contractTotals_value
 #print axioms contractTotals_mass
 #print axioms countSchemeTotals_value
+#print axioms nestedCallback_growth
 #print axioms countSchemeTotalsFrom_mass
 end GIR.Complexity
