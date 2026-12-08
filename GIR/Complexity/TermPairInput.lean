@@ -80,12 +80,40 @@ theorem parse_eval (right : Bool) (w : TermWords) (d : Data)
       · intro h; exact h12 (congrArg (headerRegs right) h)
     · exact embedState_register_frame (headerRegs right) (headerStacks right) d b i hi
 
+/-! Specialize the symbolic finite port maps once. The pair composition
+then checks only concrete Fin inequalities, not large vector reductions
+at each use of the parser frame. -/
+private theorem parse_left_eval (w : TermWords) (d : Data)
+    (hp : d.stacks 11 = w.payload.reverse)
+    (h2 : d.stacks 8 = []) (h3 : d.stacks 10 = []) (h4 : d.stacks 13 = []) :
+    ∃ e, Eval (parse false) (3*w.payload.length+9*w.magnitude.length+12) d e ∧
+      e.regs 24 = w.negative ∧ e.stacks 11 = [] ∧
+      e.stacks 8 = encodeRecords w.coordinates ∧ e.stacks 10 = [] ∧
+      e.stacks 13 = w.magnitude ∧
+      (∀ i, i ≠ 11 → i ≠ 8 → i ≠ 10 → i ≠ 13 →
+        e.stacks i = d.stacks i) ∧
+      (∀ i, i ≠ 0 → i ≠ 1 → i ≠ 2 → i ≠ 24 →
+        e.regs i = d.regs i) :=
+  parse_eval false w d hp h2 h3 h4
+
+private theorem parse_right_eval (w : TermWords) (d : Data)
+    (hp : d.stacks 0 = w.payload.reverse)
+    (h2 : d.stacks 9 = []) (h3 : d.stacks 10 = []) (h4 : d.stacks 14 = []) :
+    ∃ e, Eval (parse true) (3*w.payload.length+9*w.magnitude.length+12) d e ∧
+      e.regs 25 = w.negative ∧ e.stacks 0 = [] ∧
+      e.stacks 9 = encodeRecords w.coordinates ∧ e.stacks 10 = [] ∧
+      e.stacks 14 = w.magnitude ∧
+      (∀ i, i ≠ 0 → i ≠ 9 → i ≠ 10 → i ≠ 14 →
+        e.stacks i = d.stacks i) ∧
+      (∀ i, i ≠ 0 → i ≠ 1 → i ≠ 2 → i ≠ 25 →
+        e.regs i = d.regs i) :=
+  parse_eval true w d hp h2 h3 h4
+
 def command : Code := .seq (parse false) (parse true)
 
 /-- The input records occupy ports 11 and 0 temporarily; both are
 consumed before arithmetic. The accumulator at 12 is preserved.
 The four output fields occupy precisely the TermPairProduct inputs. -/
-set_option maxHeartbeats 2000000 in
 theorem command_eval (left right : TermWords) (d : Data)
     (hl : d.stacks 11 = left.payload.reverse)
     (hr : d.stacks 0 = right.payload.reverse)
@@ -101,7 +129,7 @@ theorem command_eval (left right : TermWords) (d : Data)
       (∀ i : Fin 21, i ≠ 8 → i ≠ 9 → i ≠ 12 → i ≠ 13 → i ≠ 14 →
         e.stacks i = []) := by
   obtain ⟨a,ha,has,ha11,ha8,ha10,ha13,haf,har⟩ :=
-    parse_eval false left d hl (hclean 8 (by decide) (by decide) (by decide))
+    parse_left_eval left d hl (hclean 8 (by decide) (by decide) (by decide))
       (hclean 10 (by decide) (by decide) (by decide))
       (hclean 13 (by decide) (by decide) (by decide))
   have ha0 : a.stacks 0 = right.payload.reverse :=
@@ -113,7 +141,7 @@ theorem command_eval (left right : TermWords) (d : Data)
     (haf 14 (by decide) (by decide) (by decide) (by decide)).trans
       (hclean 14 (by decide) (by decide) (by decide))
   obtain ⟨e,he,hes,he0,he9,he10,he14,hef,her⟩ :=
-    parse_eval true right a ha0 ha9 ha10 ha14
+    parse_right_eval right a ha0 ha9 ha10 ha14
   refine ⟨e,?_,?_,he9,?_,he14,?_,hes,?_,?_⟩
   · have hcost : (3*left.payload.length+9*left.magnitude.length+12)+
         (3*right.payload.length+9*right.magnitude.length+12) =
@@ -244,5 +272,7 @@ theorem product_eval (H W : Nat) (xs ys : List Nat) (c v : Int)
 #print axioms productSign
 #print axioms product_eval
 #print axioms parse_eval
+#print axioms parse_left_eval
+#print axioms parse_right_eval
 #print axioms command_eval
 end GIR.Complexity.TermPairInput
