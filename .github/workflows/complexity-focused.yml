@@ -42,36 +42,36 @@ jobs:
         run: |
           set -o pipefail
           case "${GITHUB_HEAD_REF:-}" in
-            proof/complexity-enumeration) targets=(GIR.Complexity.EnumerationAccounting) ;;
-            proof/complexity-incidence-partition) targets=(GIR.Complexity.IncidencePartition) ;;
-            proof/complexity-degree) targets=(GIR.Complexity.DegreeAccounting) ;;
-            proof/complexity-mask-bound) targets=(GIR.Complexity.MaskBound) ;;
-            proof/complexity-signed-arithmetic) targets=(GIR.Complexity.SignedArithmetic) ;;
-            proof/complexity-advice-budget) targets=(GIR.Complexity.AdviceBudget) ;;
-            proof/complexity-nested-visits) targets=(GIR.Complexity.NestedVisits) ;;
-            proof/complexity-polynomial-operations) targets=(GIR.Complexity.PolynomialOperations) ;;
-            proof/complexity-outer-magnitude) targets=(GIR.Complexity.OuterMagnitude) ;;
-            proof/complexity-uniform-parameters) targets=(GIR.Complexity.UniformParameters) ;;
-            proof/complexity-scheduled-budgets) targets=(GIR.Complexity.ScheduledBudgets) ;;
-            proof/complexity-accumulator-magnitude) targets=(GIR.Complexity.AccumulatorMagnitude) ;;
-            proof/complexity-construction-visits) targets=(GIR.Complexity.ConstructionVisits) ;;
-            proof/complexity-placement-scans) targets=(GIR.Complexity.PlacementScans) ;;
-            proof/complexity-enumeration-prefixes) targets=(GIR.Complexity.EnumerationPrefixes) ;;
-            proof/complexity-product-receipts) targets=(GIR.Complexity.ProductReceipts) ;;
-            proof/complexity-concrete-magnitude) targets=(GIR.Complexity.ConcreteMagnitude) ;;
-            proof/complexity-prepare-receipt) targets=(GIR.Complexity.PrepareReceipt) ;;
-            proof/complexity-cluster-receipts) targets=(GIR.Complexity.ClusterReceipts) ;;
-            proof/complexity-cluster-factor-budgets) targets=(GIR.Complexity.ClusterFactorBudgets) ;;
-            proof/complexity-qualified-native-integration) targets=(GIR.Complexity.UniformGrowth GIR.Complexity.StorageAccounting GIR.Complexity.SignedTotals GIR.Complexity.OwnerScan GIR.Complexity.OwnedScanFold GIR.Complexity.PreparedIncidenceSizes GIR.Complexity.ScheduledIncidenceBounds GIR.Complexity.TraversalProjection GIR.Complexity.InsertionCursor) ;;
-            proof/complexity-qualified-support-integration) targets=(GIR.Complexity.ScheduledSupport GIR.Complexity.NestedSignedTotals GIR.Complexity.BatchTraversal GIR.Complexity.BatchVolumeArithmetic) ;;
-            proof/complexity-qualified-mass-integration) targets=(GIR.Complexity.ScheduledBucketEnvelope GIR.Complexity.BucketPrefixes GIR.Complexity.BatchMassEnvelope GIR.Complexity.ClusterReceipts GIR.Complexity.ClusterFactorBudgets GIR.Complexity.ConcreteMagnitude) ;;
-            proof/complexity-qualified-arithmetic-integration) targets=(GIR.Complexity.SignedRefinement GIR.Complexity.GeographicAccumulator GIR.Complexity.AccumulatorExecution GIR.Complexity.FinalizationBudget GIR.Complexity.FinalizerPorts GIR.Complexity.ScheduledBudgets GIR.Complexity.ClusterFactorBudgets) ;;
-            proof/complexity-qualified-record-integration) targets=(GIR.Complexity.ScheduledStreamInput GIR.Complexity.TermRecords GIR.Complexity.AccumulatorExecution GIR.Complexity.SignedRefinement GIR.Complexity.FinalizationBudget GIR.Complexity.FinalizerPorts) ;;
-            proof/complexity-qualified-consumer-integration) targets=(GIR.Complexity.ScheduledStreamExecution GIR.Complexity.CountOutputTape GIR.Complexity.AccumulatorExecution GIR.Complexity.SignedRefinement) ;;
-            *) targets=(GIR.Foundations.FiniteSearch GIR.Algebra.RepresentedSum GIR.Algebra.PolynomialSupport GIR.Complexity.ProductAccounting GIR.Complexity.RetrievalMagnitude)
-               for m in GIR/Complexity/{EnumerationAccounting,IncidencePartition,DegreeAccounting,MaskBound,SignedArithmetic,AdviceBudget,NestedVisits,PolynomialOperations,OuterMagnitude,UniformParameters,ScheduledBudgets,AccumulatorMagnitude,ConstructionVisits,PlacementScans,EnumerationPrefixes,ProductReceipts,ConcreteMagnitude,PrepareReceipt,ClusterReceipts,ClusterFactorBudgets,UniformGrowth,StorageAccounting,SignedTotals,OwnerScan,OwnedScanFold,PreparedIncidenceSizes,ScheduledIncidenceBounds,TraversalProjection,InsertionCursor,ScheduledSupport,NestedSignedTotals,BatchTraversal,BatchVolumeArithmetic,ScheduledBucketEnvelope,BucketPrefixes,BatchMassEnvelope,SignedRefinement,GeographicAccumulator,AccumulatorExecution,FinalizationBudget,FinalizerPorts,BatchRecordModel,SchemeBatches,ScheduledBatchMass,BatchVolume,ScheduledBatchVolume,ScheduledStreamInput,TermRecords,OwnerRecords,TermFoldBridge,TermIteration,TermHeaderMachine,TermContributionMachine,OwnerCursorMachine,TermMachine,PolynomialMachine,ContractionBatch,ContractionStream,ScheduledStreamExecution,CountOutputMachine,CountOutputTape}.lean; do
+            proof/complexity-enumeration) targets=(GIR.Complexity.Enumeration.EnumerationAccounting) ;;
+            proof/complexity-incidence-partition) targets=(GIR.Complexity.Geography.IncidencePartition) ;;
+            proof/complexity-degree) targets=(GIR.Complexity.Polynomial.PolynomialSupportBounds) ;;
+            proof/complexity-mask-bound) targets=(GIR.Complexity.Enumeration.MaskBound) ;;
+            proof/complexity-signed-arithmetic) targets=(GIR.Complexity.Representation.SignedArithmetic) ;;
+            proof/complexity-advice-budget) targets=(GIR.Complexity.Parameters.AdviceBudget) ;;
+            proof/complexity-nested-visits) targets=(GIR.Complexity.Enumeration.NestedVisits) ;;
+            proof/complexity-polynomial-operations) targets=(GIR.Complexity.Polynomial.PolynomialOperations) ;;
+            proof/complexity-outer-magnitude) targets=(GIR.Complexity.Polynomial.OuterMagnitude) ;;
+            proof/complexity-uniform-parameters) targets=(GIR.Complexity.Parameters.UniformParameters) ;;
+            proof/complexity-scheduled-budgets) targets=(GIR.Complexity.Parameters.ScheduledBudgets) ;;
+            proof/complexity-accumulator-magnitude) targets=(GIR.Complexity.Polynomial.AccumulatorPrefixBounds) ;;
+            proof/complexity-construction-visits) targets=(GIR.Complexity.Geography.ConstructionVisits) ;;
+            proof/complexity-placement-scans) targets=(GIR.Complexity.Geography.PlacementScans) ;;
+            proof/complexity-enumeration-prefixes) targets=(GIR.Complexity.Enumeration.EnumerationPrefixes) ;;
+            proof/complexity-product-receipts) targets=(GIR.Complexity.Polynomial.ProductStructuralCost) ;;
+            proof/complexity-concrete-magnitude) targets=(GIR.Complexity.Polynomial.ConcreteMagnitude) ;;
+            proof/complexity-prepare-receipt) targets=(GIR.Complexity.Geography.PreparationStructuralCost) ;;
+            proof/complexity-cluster-receipts) targets=(GIR.Complexity.Polynomial.ClusterStructuralCost) ;;
+            proof/complexity-cluster-factor-budgets) targets=(GIR.Complexity.Polynomial.ClusterFactorBudgets) ;;
+            proof/complexity-qualified-native-integration) targets=(GIR.Complexity.Asymptotics.UniformGrowth GIR.Complexity.Representation.StorageAccounting GIR.Complexity.Representation.SignedTotals GIR.Complexity.Representation.OwnerScan GIR.Complexity.Representation.OwnedScanFold GIR.Complexity.Geography.PreparedIncidenceSizes GIR.Complexity.Parameters.ScheduledIncidenceBounds GIR.Complexity.Enumeration.TraversalProjection GIR.Complexity.Polynomial.InsertionCursor) ;;
+            proof/complexity-qualified-support-integration) targets=(GIR.Complexity.Parameters.ScheduledSupport GIR.Complexity.Representation.NestedSignedTotals GIR.Complexity.Enumeration.BatchTraversal GIR.Complexity.Asymptotics.BatchVolumeArithmetic) ;;
+            proof/complexity-qualified-mass-integration) targets=(GIR.Complexity.Representation.ScheduledBucketEnvelope GIR.Complexity.Representation.BucketPrefixes GIR.Complexity.Representation.BatchCoefficientMassBounds GIR.Complexity.Polynomial.ClusterStructuralCost GIR.Complexity.Polynomial.ClusterFactorBudgets GIR.Complexity.Polynomial.ConcreteMagnitude) ;;
+            proof/complexity-qualified-arithmetic-integration) targets=(GIR.Complexity.Machine.SignedRefinement GIR.Complexity.Machine.GeographicAccumulator GIR.Complexity.Machine.AccumulatorExecution GIR.Complexity.Representation.FinalizationBudget GIR.Complexity.Machine.FinalizerPorts GIR.Complexity.Parameters.ScheduledBudgets GIR.Complexity.Polynomial.ClusterFactorBudgets) ;;
+            proof/complexity-qualified-record-integration) targets=(GIR.Complexity.Machine.ScheduledStreamInput GIR.Complexity.Representation.TermRecords GIR.Complexity.Machine.AccumulatorExecution GIR.Complexity.Machine.SignedRefinement GIR.Complexity.Representation.FinalizationBudget GIR.Complexity.Machine.FinalizerPorts) ;;
+            proof/complexity-qualified-consumer-integration) targets=(GIR.Complexity.Machine.ScheduledStreamExecution GIR.Complexity.Machine.CountOutputTape GIR.Complexity.Machine.AccumulatorExecution GIR.Complexity.Machine.SignedRefinement) ;;
+            *) targets=(GIR.Foundations.FiniteSearch GIR.Algebra.RepresentedSum GIR.Algebra.PolynomialSupport GIR.Complexity.Polynomial.ProductAccounting GIR.Complexity.Geography.RetrievalCoefficientBounds)
+               while IFS= read -r m; do
                  if [[ -f "$m" ]]; then m="${m%.lean}"; targets+=("${m//\//.}"); fi
-               done ;;
+               done < <(find GIR/Complexity -type f -name '*.lean' | LC_ALL=C sort) ;;
           esac
           lake build "${targets[@]}" 2>&1 | tee "$RUNNER_TEMP/complexity.log"
           python3 scripts/check_axioms.py "$RUNNER_TEMP/complexity.log"

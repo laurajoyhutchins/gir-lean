@@ -1,0 +1,102 @@
+# Complexity module ownership
+
+Baseline: PR #8 head `1913d53389cb8c50bfcf4288574647fdbac1c48c`. This is a source-layout refactor, not a new complexity result. Public Lean declaration names in `GIR.Complexity` remain unchanged; module paths convey mathematical responsibility, not a new namespace or a claim of a strict dependency DAG.
+
+## Resource vocabulary
+
+| Resource | Interpretation |
+| --- | --- |
+| Stored coefficient mass | Sum of absolute values of stored signed coefficients, including duplicates; bounds each coefficient and signed observation but is not their signed sum. |
+| Enumeration count | Number of actual visits or callbacks, not the bit cost of the callback. |
+| Structural cost | Explicit source-level operation count (existing receipt pairs); excludes payload arithmetic/encoding unless measured explicitly. |
+| Representation volume | Record counts, encoded bits or storage bounds, with the unit stated. |
+| Machine cost | Cost of the actual encoded state transition trace under its proved refinement. |
+| Uniform growth | Asymptotic envelopes and parameter bounds; not a proof that an executable realizes them. |
+
+The earlier names `physicalMass` and `coefficientMass` are related by an existing theorem. Likewise `growthScale` and `scheduleScale` have the same definition. Consolidating these definitions and renaming public declarations is a separate change requiring kernel replay and coordinated downstream adoption. The producer-to-stream-to-machine bridge must not be inferred from the directory names.
+
+## Complete path migration
+
+All names below are relative to `GIR/Complexity/`, with the `.lean` suffix omitted.
+
+| Previous module | Canonical module |
+| --- | --- |
+| UniformGrowth | Asymptotics/UniformGrowth |
+| PhysicalMassExponent | Asymptotics/CoefficientMassExponent |
+| BatchVolumeArithmetic | Asymptotics/BatchVolumeArithmetic |
+| UniformParameters | Parameters/UniformParameters |
+| ScheduledBudgets | Parameters/ScheduledBudgets |
+| ScheduledIncidenceBounds | Parameters/ScheduledIncidenceBounds |
+| ScheduledSupport | Parameters/ScheduledSupport |
+| AdviceBudget | Parameters/AdviceBudget |
+| EnumerationAccounting | Enumeration/EnumerationAccounting |
+| EnumerationPrefixes | Enumeration/EnumerationPrefixes |
+| MaskBound | Enumeration/MaskBound |
+| NestedVisits | Enumeration/NestedVisits |
+| BatchTraversal | Enumeration/BatchTraversal |
+| TraversalProjection | Enumeration/TraversalProjection |
+| IncidencePartition | Geography/IncidencePartition |
+| ConstructionVisits | Geography/ConstructionVisits |
+| PlacementScans | Geography/PlacementScans |
+| PrepareReceipt | Geography/PreparationStructuralCost |
+| PreparedIncidenceSizes | Geography/PreparedIncidenceSizes |
+| DecoderAdviceCore | Geography/EnumeratedAdviceBounds |
+| RetrievalMagnitudeCore | Geography/RetrievalCoefficientBounds |
+| DegreeAccountingCore | Polynomial/PolynomialSupportBounds |
+| ContractionBounds | Polynomial/ContractionBounds |
+| ClusterMassCore | Polynomial/ClusterCoefficientMass |
+| AccumulatorMagnitudeCore | Polynomial/ContractionCoefficientMass |
+| AccumulatorMagnitude | Polynomial/AccumulatorPrefixBounds |
+| ConcreteMagnitude | Polynomial/ConcreteMagnitude |
+| OuterMagnitude | Polynomial/OuterMagnitude |
+| ScheduledPhysicalMass | Polynomial/ScheduledCoefficientMass |
+| ClusterFactorBudgets | Polynomial/ClusterFactorBudgets |
+| PolynomialOperations | Polynomial/PolynomialOperations |
+| ProductAccounting | Polynomial/ProductAccounting |
+| ProductReceipts | Polynomial/ProductStructuralCost |
+| ClusterReceipts | Polynomial/ClusterStructuralCost |
+| InsertionCursor | Polynomial/InsertionCursor |
+| StorageAccounting | Representation/StorageAccounting |
+| TermRecords | Representation/TermRecords |
+| OwnerRecords | Representation/OwnerRecords |
+| BatchRecordModel | Representation/BatchRecordModel |
+| SchemeBatches | Representation/SchemeBatches |
+| BatchVolume | Representation/BatchVolume |
+| ScheduledBatchVolume | Representation/ScheduledBatchVolume |
+| BatchMassEnvelope | Representation/BatchCoefficientMassBounds |
+| ScheduledBatchMass | Representation/ScheduledBatchMass |
+| ScheduledBucketEnvelope | Representation/ScheduledBucketEnvelope |
+| BucketPrefixes | Representation/BucketPrefixes |
+| NestedMassEnvelope | Representation/NestedCoefficientMassBounds |
+| NestedSignedTotals | Representation/NestedSignedTotals |
+| SignedTotals | Representation/SignedTotals |
+| OwnerScan | Representation/OwnerScan |
+| OwnedScanFold | Representation/OwnedScanFold |
+| SignedArithmetic | Representation/SignedArithmetic |
+| FinalizationBudget | Representation/FinalizationBudget |
+| SignedRefinement | Machine/SignedRefinement |
+| GeographicAccumulator | Machine/GeographicAccumulator |
+| AccumulatorExecution | Machine/AccumulatorExecution |
+| FinalizerPorts | Machine/FinalizerPorts |
+| OwnerCursorMachine | Machine/OwnerCursorMachine |
+| TermFoldBridge | Machine/TermFoldBridge |
+| TermIteration | Machine/TermIteration |
+| TermHeaderMachine | Machine/TermHeaderMachine |
+| TermContributionMachine | Machine/TermContributionMachine |
+| TermMachine | Machine/TermMachine |
+| PolynomialMachine | Machine/PolynomialMachine |
+| ContractionBatch | Machine/ContractionBatch |
+| ContractionStream | Machine/ContractionStream |
+| ScheduledStreamInput | Machine/ScheduledStreamInput |
+| ScheduledStreamExecution | Machine/ScheduledStreamExecution |
+| CountOutputMachine | Machine/CountOutputMachine |
+| CountOutputTape | Machine/CountOutputTape |
+| Operational | Composition/VendoredOperationalContracts |
+
+## Removed compatibility modules
+
+- ClusterMass: import Polynomial/ClusterCoefficientMass, RobustRetrievalPacket and Mathlib.Tactic directly.
+- DegreeAccounting: import Polynomial/PolynomialSupportBounds, Algebra/PolynomialSupport and Mathlib.Tactic directly.
+- RetrievalMagnitude: import Geography/RetrievalCoefficientBounds and the expanded ClusterMass dependencies directly.
+
+The focused workflow discovers every complexity module recursively; branch-specific target names are migrated. Historical proof receipts are tied to their original revisions. Active child PRs must migrate their import paths before merging this change. No claims of new kernel qualification or end-to-end bit complexity are made here.
