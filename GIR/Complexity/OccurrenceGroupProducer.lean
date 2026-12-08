@@ -340,4 +340,27 @@ theorem scan_eval (words : List (List Bool)) (query suffix : List Bool)
 
 #print axioms scan_eval
 
+
+/-- A full measured group scan is bounded by one product of the common
+word/index bound and the number of occurrence records. -/
+theorem scanCost_polynomial (query : List Bool) (words : List (List Bool))
+    (i B : Nat) (hq : query.length ≤ B+1)
+    (hw : ∀ w ∈ words, w.length ≤ B+1)
+    (hi : i+words.length ≤ B) :
+    scanCost query words i ≤ 150*(B+1)*words.length+2 := by
+  induction words generalizing i with
+  | nil => simp [scanCost]
+  | cons w ws ih =>
+    have hl := hw w (by simp)
+    have ht := ih (i+1) (fun a ha => hw a (by simp [ha]))
+      (by simp only [List.length_cons] at hi; omega)
+    have hvisit : visitCost w query i+2 ≤ 150*(B+1) := by
+      unfold visitCost
+      simp only [List.length_cons] at hi
+      omega
+    simp only [scanCost,List.length_cons,Nat.mul_succ]
+    omega
+
+#print axioms scanCost_polynomial
+
 end GIR.Complexity.OccurrenceGroupProducer
