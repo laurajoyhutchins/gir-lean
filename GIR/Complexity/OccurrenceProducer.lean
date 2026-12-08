@@ -637,7 +637,7 @@ private theorem rowLoop_eval {n : Nat} (ls : List (SAT.Literal (Fin n)))
           (Encoding.encodeList id ((ls.map originalWord).reverse++orig))) := by
   induction ls generalizing i z row orig with
   | nil =>
-    exact ⟨1,z,by decide,Eval.while_false rfl⟩
+    exact ⟨1,z,by simp [rowCost],Eval.while_false rfl⟩
   | cons l ls ih =>
     let rest := Encoding.encodeList rawWord ls++suffix
     let nw := numberedWord i l.positive
@@ -660,7 +660,7 @@ private theorem rowLoop_eval {n : Nat} (ls : List (SAT.Literal (Fin n)))
     obtain ⟨u,z',hu,hloop⟩ := ih (i+1) l.positive (nw::row) (ow::orig)
     have hbody := hvisit.seq hpop
     have hwhole := Eval.while_true (test := (0 : Fin 3)) rfl hbody hloop
-    refine ⟨_,z',?_,?_⟩
+    refine ⟨t+1+u+1,z',?_,?_⟩
     · simp only [rowCost] at *; omega
     · have hi : i+1+ls.length = i+(l::ls).length := by simp; omega
       rw [hi] at hwhole
@@ -1009,7 +1009,7 @@ private theorem formulaLoop_eval {n : Nat} (F : List (List (SAT.Literal (Fin n))
           [] [] [false] (Encoding.encodeList id ((F.flatten.map originalWord).reverse++orig))
           suffix [] (Encoding.encodeList id ((numberedRows F i).reverse++rows))) := by
   induction F generalizing i z orig rows with
-  | nil => exact ⟨1,z,by decide,Eval.while_false rfl⟩
+  | nil => exact ⟨1,z,by simp [formulaCost],Eval.while_false rfl⟩
   | cons row F ih =>
     let tail := Encoding.encodeList rawRow F++suffix
     let os := (row.map originalWord).reverse++orig
@@ -1029,7 +1029,7 @@ private theorem formulaLoop_eval {n : Nat} (F : List (List (SAT.Literal (Fin n))
             (Encoding.frame (rawRow r)++Encoding.encodeList rawRow rest++suffix) _
     obtain ⟨u,z',hu,hloop⟩ := ih (i+row.length) false os rs
     have h := Eval.while_true (test := (0 : Fin 3)) rfl (hrow.seq hpop) hloop
-    refine ⟨_,z',?_,?_⟩
+    refine ⟨t+1+u+1,z',?_,?_⟩
     · simp only [formulaCost] at *; omega
     · simpa only [formulaLoop,formulaCursor,List.isEmpty_cons,Bool.not_false,numberedRows,
         List.flatten_cons,List.length_append,List.map_append,List.reverse_append,
