@@ -48,10 +48,12 @@ theorem add_eval (k : Exponent) (c : Int) (hit : Option (Int × Poly)) (d : Data
       InsertionCoefficientRouting.add_eval d hr c v hc h4 hs h12
     refine ⟨t+1,a,Eval.ite_true hf ha,?_,?_,?_,?_⟩
     · rw [hc,h4] at ht
-      unfold addBudget oldValue
+      change t+1 ≤ 100*((binaryNat c.natAbs).length+(binaryNat v.natAbs).length+1)^2+
+        134*((binaryNat c.natAbs).length+(binaryNat v.natAbs).length+1)+63
       omega
     · simp [hm,oldValue]
-    · simpa [oldValue] using hsg
+    · change a.regs 25 = decide (c+v < 0)
+      exact hsg
     · intro i _ hi
       simp [hm,hi]
 
