@@ -123,6 +123,92 @@ theorem command_eval (d : Data) (x y leftTail rightTail : List Bool)
   · intro i hi0 hi1 hi8 hi9 hi10 hi11
     exact (hef i hi9 hi11 hi1).trans (haf i hi8 hi10 hi0)
 
+open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
+
+def arithmeticRegs : Fin 14 → Fin 16 := Fin.castAdd 2
+def arithmeticStacks : Fin 8 → Fin 12 := Fin.castAdd 4
+
+def addPair : Code :=
+  liftCommand CoordinateAddition.command 0 2 arithmeticRegs arithmeticStacks
+
+/-- Lift the actual scalar command into the paired reader's fixed layout.
+Only output port 2 changes; in particular neither unread stream changes. -/
+theorem addPair_eval (d : Data) (hr : ∀ i : Fin 8, 2 ≤ i.val →
+    d.stacks (arithmeticStacks i) = []) :
+    ∃ t : Nat, ∃ e : Data, Eval addPair t d e ∧
+      t ≤ CoordinateAddition.budget (d.stacks 0).length (d.stacks 1).length+1 ∧
+      e.stacks = Function.update d.stacks 2
+        (binaryNat (BinaryArithmetic.toNat (d.stacks 0) +
+          BinaryArithmetic.toNat (d.stacks 1))) := by
+  let a := projectState arithmeticRegs arithmeticStacks d
+  have hv : ProducerCoefficientMachine.ready a := hr
+  obtain ⟨t,b,he,ht,hs,_,_⟩ := CoordinateAddition.command_eval a hv
+  let e := embedState arithmeticRegs arithmeticStacks d b
+  have he' : Eval addPair (t+1) d e :=
+    eval_liftCommand_from_state CoordinateAddition.command 0 2
+      arithmeticRegs arithmeticStacks d (Fin.castAdd_injective 14 2)
+      (Fin.castAdd_injective 8 4) he
+  refine ⟨t+1,e,he',Nat.add_le_add_right ht 1,?_⟩
+  funext i
+  by_cases hi : i = 2
+  · subst i
+    have h := embedState_stack arithmeticRegs arithmeticStacks d b
+      (Fin.castAdd_injective 8 4) 2
+    simpa [e,hs,a,projectState,arithmeticStacks,Function.comp_def] using h
+  · rw [Function.update_of_ne hi]
+    by_cases h : ∃ j : Fin 8, arithmeticStacks j = i
+    · obtain ⟨j,rfl⟩ := h
+      have hj : j ≠ 2 := by
+        intro h
+        subst j
+        exact hi rfl
+      have hf := embedState_stack arithmeticRegs arithmeticStacks d b
+        (Fin.castAdd_injective 8 4) j
+      simpa [e,hs,a,projectState,Function.comp_def,hj] using hf
+    · exact embedState_stack_frame arithmeticRegs arithmeticStacks d b i h
+
+def readAndAdd : Code := .seq command addPair
+
+/-- An actual paired coordinate step: consume two records and produce
+the exact canonical sum. Output framing and operand cleanup are separate
+operations, not hidden in this statement. -/
+theorem readAndAdd_eval (d : Data) (x y : Nat)
+    (leftTail rightTail : List Bool)
+    (hl : d.stacks 8 = true :: (Encoding.frame (binaryNat x) ++ leftTail))
+    (hr : d.stacks 9 = true :: (Encoding.frame (binaryNat y) ++ rightTail))
+    (hwork : ∀ i : Fin 8, d.stacks (arithmeticStacks i) = [])
+    (h10 : d.stacks 10 = []) (h11 : d.stacks 11 = []) :
+    ∃ t : Nat, ∃ e : Data, Eval readAndAdd t d e ∧
+      t ≤ 9*((binaryNat x).length+(binaryNat y).length)+17+
+        CoordinateAddition.budget (binaryNat x).length (binaryNat y).length ∧
+      e.stacks 0 = binaryNat x ∧ e.stacks 1 = binaryNat y ∧
+      e.stacks 2 = binaryNat (x+y) ∧
+      e.stacks 8 = leftTail ∧ e.stacks 9 = rightTail ∧
+      e.stacks 10 = [] ∧ e.stacks 11 = [] ∧
+      (∀ i : Fin 8, 3 ≤ i.val → e.stacks (arithmeticStacks i) = []) := by
+  obtain ⟨a,ha,ha0,ha1,ha8,ha9,ha10,ha11,haf⟩ :=
+    command_eval d (binaryNat x) (binaryNat y) leftTail rightTail hl hr
+      (hwork 0) (hwork 1) h10 h11
+  have hready : ∀ i : Fin 8, 2 ≤ i.val → a.stacks (arithmeticStacks i) = [] := by
+    intro i hi
+    fin_cases i <;> first | contradiction | exact
+      (haf _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans (hwork _)
+  obtain ⟨t,e,he,ht,hs⟩ := addPair_eval a hready
+  refine ⟨_,e,ha.seq he,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩
+  · rw [ha0,ha1] at ht
+    omega
+  · simp [hs,ha0]
+  · simp [hs,ha1]
+  · simp [hs,ha0,ha1,BatchRecordModel.binaryNat_toNat]
+  · simp [hs,ha8]
+  · simp [hs,ha9]
+  · simp [hs,ha10]
+  · simp [hs,ha11]
+  · intro i hi
+    fin_cases i <;> first | contradiction | simpa [hs,arithmeticStacks] using hready _ (by decide)
+
+#print axioms addPair_eval
+#print axioms readAndAdd_eval
 #print axioms readHead_eval
 #print axioms command_eval
 end GIR.Complexity.CoordinatePairReader
