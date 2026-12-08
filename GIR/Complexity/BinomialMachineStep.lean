@@ -12,6 +12,8 @@ open OAI.Algorithms.SubexponentialSAT
 open BitProgram StructuredCalls BinaryArithmetic GIR.RobustRetrieval
 open GIR.Complexity.BinomialStepBoundary
 
+set_option maxHeartbeats 2000000
+
 abbrev Data := StructuredProgram.State 8 15
 abbrev Code := Cmd 8 15
 
@@ -108,7 +110,9 @@ theorem divide_eval (regs : Fin 8 → Bool) (c f a w : List Bool) (n j : Nat)
   let q := (SmallDivisor.divideWord den w).1
   have hrem : (SmallDivisor.divideWord den w).2 = [] := hb.2.1
   rw [hrem] at he
-  simp only [List.length_nil,List.length_replicate] at he
+  simp only [List.length_nil] at he
+  have hlen : den.length = j+1 := by simp [den]
+  rw [hlen] at he ht
   let x := DivisionMachine.frame (UnaryCancelMachine.data (regs ∘ divRegs) 0 (j+1) 0) w.reverse []
   let z := DivisionMachine.ready rs 0 (j+1) [] q
   change StructuredProgram.Eval DivisionMachine.command t x z at he
@@ -131,7 +135,6 @@ theorem divide_eval (regs : Fin 8 → Bool) (c f a w : List Bool) (n j : Nat)
     · intro i hi
       fin_cases i <;> first | rfl | exact (hi ⟨3,rfl⟩).elim | exact (hi ⟨4,rfl⟩).elim
   rw [hstart,hend] at hcall
-  simp only [den,List.length_replicate] at ht
   exact ⟨t+1,rf,q,hcall,hb.1,hb.2.2,by omega⟩
 
 theorem add_eval (regs : Fin 8 → Bool) (c f a q : List Bool) (y : Nat) :
@@ -148,7 +151,7 @@ theorem add_eval (regs : Fin 8 → Bool) (c f a q : List Bool) (y : Nat) :
   have hs : Function.update d.stacks addPorts.out s =
       (state rf c f a y [] [] q s).stacks := by
     funext i
-    fin_cases i <;> rfl
+    fin_cases i <;> simp [d,state,addPorts,Function.update]
   rw [hs] at he
   exact ⟨t,rf,s,he,hv,hw,ht⟩
 
@@ -165,6 +168,10 @@ theorem command_eval (regs : Fin 8 → Bool) (n j : Nat) (c f a : List Bool)
       q.length ≤ 2*(n+1)+1 ∧ s.length ≤ 3*(n+1)+2 ∧
       t ≤ stepBound (n+1) := by
   obtain ⟨hcv,hav,hcw,haw⟩ := hc
+  change toNat c = (statsRun n j).1 at hcv
+  change toNat a = (statsRun n j).2 at hav
+  change c.length ≤ n+1 at hcw
+  change a.length ≤ n+1 at haw
   obtain ⟨tm,rm,w,hm,hmv,hmw,hmt⟩ := multiply_eval regs c f a (j+1)
   rw [hcv,hf] at hmv
   have hr := reverse_eval rm c f a w (j+1)
@@ -173,17 +180,20 @@ theorem command_eval (regs : Fin 8 → Bool) (n j : Nat) (c f a : List Bool)
   have hs : toNat s = (statsRun n j).2+toNat q := by rw [hsv,hav]
   have hnext := normalize_step n j q s hq hs
   have hsum : toNat s = (statsRun n (j+1)).2 := by rw [hs,hq,sum_next]
-  let W := n+1
-  have hw : w.length ≤ 2*W+1 := by dsimp [W]; omega
-  have hmul := Nat.le_trans hmt (Nat.mul_le_mul_left 100
-    (Nat.pow_le_pow_left (show c.length+f.length+1 ≤ 2*W+1 by dsimp [W]; omega) 2))
-  have hdiv := Nat.le_trans hdt (Nat.add_le_add_right
-    (Nat.mul_le_mul hw (show 19*(j+1)+17 ≤ 19*W+17 by dsimp [W]; omega)) 3)
-  have hadd := Nat.le_trans hat (Nat.mul_le_mul_left 100
-    (Nat.pow_le_pow_left (show a.length+q.length+1 ≤ 3*W+2 by
-      dsimp [W] at hw ⊢; omega) 2))
-  refine ⟨_,ra,q,s,.seq hm (.seq hr (.seq hd ha)),hq,hsum,hnext,by dsimp [W] at hw; omega,by dsimp [W] at hw; omega,?_⟩
-  change tm+(3*w.length+3+(td+ta)) ≤ stepBound W
+  have hw : w.length ≤ 2*(n+1)+1 := by omega
+  have hqwidth : q.length ≤ 2*(n+1)+1 := by omega
+  have hswidth : s.length ≤ 3*(n+1)+2 := by omega
+  have hmul : tm ≤ 100*(2*(n+1)+1)^2 :=
+    hmt.trans (Nat.mul_le_mul_left 100
+      (Nat.pow_le_pow_left (show c.length+f.length+1 ≤ 2*(n+1)+1 by omega) 2))
+  have hdiv : td ≤ (2*(n+1)+1)*(19*(n+1)+17)+3 :=
+    hdt.trans (Nat.add_le_add_right
+      (Nat.mul_le_mul hw (show 19*(j+1)+17 ≤ 19*(n+1)+17 by omega)) 3)
+  have hadd : ta ≤ 100*(3*(n+1)+2)^2 :=
+    hat.trans (Nat.mul_le_mul_left 100
+      (Nat.pow_le_pow_left (show a.length+q.length+1 ≤ 3*(n+1)+2 by omega) 2))
+  refine ⟨_,ra,q,s,.seq hm (.seq hr (.seq hd ha)),hq,hsum,hnext,hqwidth,hswidth,?_⟩
+  change tm+(3*w.length+3+(td+ta)) ≤ stepBound (n+1)
   unfold stepBound
   omega
 
