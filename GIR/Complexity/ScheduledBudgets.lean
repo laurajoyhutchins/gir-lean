@@ -97,9 +97,7 @@ theorem scheduled_clusterVisits_le (a b g n : Nat) (f : Formula)
   exact hh.trans (Nat.mul_le_mul_right _
     (Nat.mul_le_mul_left _ (maskLeafCount_width_mono _ _ _ hv')))
 
-/-- Concrete decoder bound on the large branch, for every enumerated
-advice vector and actual incidence. The slot mask width is not assumed:
-it is recovered from the same occupied-copy construction. -/
+/- Concrete decoder bounds now reside in DecoderAdviceCore. -/
 #print axioms clusterVariableCount_eq_countP
 #print axioms scheduled_domainCard_le
 #print axioms scheduled_clusterVariables_le
