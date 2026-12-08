@@ -103,3 +103,14 @@ Staged on #113 for qualification only. Source #102 head 3a8b4084d05d89eec3aed665
 - `CountOutputTape`: `9d8a8960b6143af3c309e5a5c51ce11613ef4c23`
 
 Gate: focused build of ScheduledStreamExecution and CountOutputTape (including recursive concrete machine closure), plus preceding arithmetic targets. Repair any failures before merging; no new proof-body implementation in this packet. The contract is for preloaded actual scheduled serialized input. Even successful qualification does not establish the measured production of those records, occurrence header production, final DFS composition or uniform end-to-end bit runtime. CountOutputMachine requires global nonnegativity; no per-contraction unsigned finalization. No vendor edits.
+
+## Occurrence multiplicity packet
+
+Recover six existing modules from #99 head 468ddec3f6f4cfd5799bd3921b074ae639b6975c, excluding its alternate signed finalizer and DFS adapter until the current scheduled-count output boundary is qualified. Earlier focused CI stopped in ScheduledBudgets, whose comment was repaired in #8; previous local receipts used semantic slices for the core word, shift and cancellation modules. The two exact source trees have no changed common vendor files; common native differences are PolynomialSupport and DegreeAccounting import-wrapper extraction and the repaired ScheduledBudgets comment. Exact full combined replay is required. Header and shift programs consume preloaded inputs; the marker and occurrence reduction generation costs and port relocation into the single leaf machine remain open. No claim of free inter-program transfer.
+
+- `MultiplicityWord`: `67080b6f6f33595f367d71fcb9c84c893514e53b`
+- `MultiplicityMachine`: `13d885e581ef4d862791dd45186e37ff8b4e9ec0`
+- `MultiplicityCompiled`: `2c2b100ec80f855eb35bdaf9cdc5296daf2c78cb`
+- `UnusedHeaderMachine`: `4733053d1cca80946e6efc62830e0bcb0adc994b`
+- `UnusedHeaderBoundary`: `410cf7df3a60e8e035f2369535222964a9855e83`
+- `MultiplicityBoundary`: `cacd2d33c2dc00afaa85891e7a567bccfc20ad52`

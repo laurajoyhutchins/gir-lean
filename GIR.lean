@@ -102,4 +102,11 @@ import GIR.Complexity.ScheduledStreamExecution
 import GIR.Complexity.CountOutputMachine
 import GIR.Complexity.CountOutputTape
 
+import GIR.Complexity.MultiplicityWord
+import GIR.Complexity.MultiplicityMachine
+import GIR.Complexity.MultiplicityCompiled
+import GIR.Complexity.UnusedHeaderMachine
+import GIR.Complexity.UnusedHeaderBoundary
+import GIR.Complexity.MultiplicityBoundary
+
 /-! Public import root. No final ETH theorem is asserted. -/
