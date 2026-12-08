@@ -56,7 +56,7 @@ def program := compiled command 12 4
 theorem consume_eval (a b g n : Nat) (f : Formula)
     (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g) (hv : validInput n f = true) :
     let r := reduce n f
-    ∃ t (e : Data), Eval consume t (initial a b g n f) e ∧
+    ∃ (t : Nat) (e : Data), Eval consume t (initial a b g n f) e ∧
       t ≤ ScheduledStreamInput.timeBound a b g r.n r.formula+
         234*scheduledBucketExponent a b g r.n r.formula+365 ∧
       e.stacks 4 = binaryNat (cnfCount r.n r.formula) ∧
@@ -80,7 +80,7 @@ theorem consume_eval (a b g n : Nat) (f : Formula)
 theorem cancel_eval (n : Nat) (f : Formula) (hv : validInput n f = true) (d : Data)
     (h14 : d.stacks 14 = List.replicate n true ++ [false])
     (h15 : d.stacks 15 = UnusedHeaderBoundary.markers n f ++ [false]) :
-    ∃ t (e : Data), Eval cancel t d e ∧ t = 6*(UnusedHeaderBoundary.markers n f).length+6 ∧
+    ∃ (t : Nat) (e : Data), Eval cancel t d e ∧ t = 6*(UnusedHeaderBoundary.markers n f).length+6 ∧
       e.stacks 14 = List.replicate (reduce n f).unused true ++ [false] ∧
       e.stacks 4 = d.stacks 4 := by
   let c := (projectState cancelRegs cancelStacks d).withPC (some UnusedHeaderMachine.program.entry)
@@ -111,7 +111,7 @@ private theorem shifted_word (u c : Nat) :
 theorem shift_eval (u c : Nat) (d : Data)
     (h14 : d.stacks 14 = List.replicate u true ++ [false])
     (h4 : d.stacks 4 = binaryNat c) :
-    ∃ t (e : Data), Eval shift t d e ∧ t ≤ 6*u+8 ∧
+    ∃ (t : Nat) (e : Data), Eval shift t d e ∧ t ≤ 6*u+8 ∧
       e.stacks 4 = binaryNat (2^u*c) ∧ e.stacks 14 = [] := by
   let a := (projectState shiftRegs shiftStacks d).withPC (some MultiplicityMachine.program.entry)
   obtain ⟨v,⟨t,ht,htrace⟩,hhalt,hhead,hout,_⟩ :=
@@ -132,7 +132,7 @@ count ports, and is independent of the number of reduced variables. -/
 theorem command_eval (a b g n : Nat) (f : Formula)
     (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g) (hv : validInput n f = true) :
     let r := reduce n f
-    ∃ t (e : Data), Eval command t (initial a b g n f) e ∧
+    ∃ (t : Nat) (e : Data), Eval command t (initial a b g n f) e ∧
       t ≤ ScheduledStreamInput.timeBound a b g r.n r.formula+
         234*scheduledBucketExponent a b g r.n r.formula+6*n+379 ∧
       e.stacks 4 = binaryNat (cnfCount n f) := by
