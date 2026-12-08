@@ -191,6 +191,42 @@ theorem preparationTime_le (d e : Fin 46 → List Bool) (t B : Nat)
       simp [hclean i (by omega) h24 h35 h])
   omega
 
+/-- A direct time bound on the actual reusable preparation command.
+The two input payloads, and not any preserved accumulator, pay for
+the possible decrease in the stack-volume potential. -/
+def preparationBudget (H W : Nat) (xs ys : List Nat) (c v : Int) : Nat :=
+  2*((termWords binaryNat (xs,c)).payload.length +
+    (termWords binaryNat (ys,v)).payload.length) +
+    3*(computeBudget H W xs ys c v+routeBudget xs ys c v)+72
+
+theorem bounded_command_eval (H W : Nat) (xs ys : List Nat) (c v : Int)
+    (hlen : xs.length = ys.length) (hw : xs.length ≤ W)
+    (hx : ∀ x ∈ xs, x ≤ 2^H) (hy : ∀ y ∈ ys, y ≤ 2^H)
+    (d : Data)
+    (hl : d.stacks 35 = (termWords binaryNat (xs,c)).payload.reverse)
+    (hr : d.stacks 24 = (termWords binaryNat (ys,v)).payload.reverse)
+    (hacc : d.stacks 36 = [false])
+    (hclean : ∀ i : Fin 46, 24 ≤ i.val → i ≠ 24 → i ≠ 35 →
+      i ≠ 36 → d.stacks i = [])
+    (h7 : d.stacks 7 = []) (h12 : d.stacks 12 = []) :
+    ∃ t e, Eval command t d e ∧ t ≤ preparationBudget H W xs ys c v ∧
+      e.stacks 7 = (InsertionKeyMachine.keyPayload (List.zipWith (·+·) xs ys)).reverse ∧
+      e.stacks 12 = binaryNat (c*v).natAbs ∧ e.regs 24 = decide (c*v < 0) ∧
+      e.stacks 36 = [false] ∧
+      (∀ i : Fin 46, 24 ≤ i.val → i ≠ 36 → e.stacks i = []) ∧
+      (∀ i : Fin 46, i.val < 24 → i ≠ 7 → i ≠ 12 → e.stacks i = d.stacks i) := by
+  obtain ⟨t,e,he,ht,he7,he12,hs,he36,hempty,hframe⟩ :=
+    command_eval H W xs ys c v hlen hw hx hy d hl hr hacc hclean h7 h12
+  have hb := preparationTime_le d.stacks e.stacks t
+    (3*(computeBudget H W xs ys c v+routeBudget xs ys c v)+72)
+    (by omega) h7 h12 hacc hclean he36 hframe
+  rw [hr,hl,List.length_reverse,List.length_reverse] at hb
+  refine ⟨t,e,he,?_,he7,he12,hs,he36,hempty,hframe⟩
+  unfold preparationBudget
+  omega
+
+#print axioms bounded_command_eval
+
 #print axioms volume_le
 #print axioms preparationTime_le
 
