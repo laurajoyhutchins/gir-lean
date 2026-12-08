@@ -333,7 +333,8 @@ theorem emitEdge_eval (d : Data) (right : Fin 32)
     simp [c,b,a,pushed,copied,readRegs,hj0,hj1]
   have hlen : (edgeWord L R).length = 2*L.length+2*R.length+7 := by
     unfold edgeWord
-    simp only [Encoding.length_encodeList_cons,List.length_cons,id_eq,Encoding.encodeList,List.length_singleton]
+    rw [Encoding.length_encodeList_cons, Encoding.length_encodeList_cons]
+    simp only [id_eq,List.length_cons,Encoding.encodeList,List.length_singleton]
     omega
   have hall := ha.seq (hb.seq (hc.seq (hu.seq (hv.seq (hw.seq (he.seq (.base (.skip _))))))))
   refine ⟨2+(7*(a.stacks right).length+5)+(2+(8*(c.stacks (literalRowPorts 0)).length+11)+
