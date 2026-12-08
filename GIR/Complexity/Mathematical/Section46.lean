@@ -1,4 +1,5 @@
 import GIR.Complexity.PreparedBatchProduction
+import GIR.Complexity.PrepareReceipt
 import GIR.Complexity.UniformBatchRate
 import GIR.Results.ExactLeaf
 import Mathlib.Tactic
@@ -365,6 +366,105 @@ theorem section46_arbitrary_rate (q : Nat) (hq : 0 < q) :
       rw [Nat.pow_succ]
       ac_rfl
 
+/-- Charge the two actual placement scan receipts and the preparation
+receipt. The direct branch has no geographic placement/copy searches.
+This measures those operations, not all allocation or bit operations. -/
+def preparationVisits (r N : Nat) (f : Formula) : Nat :=
+  let k := universalK (4*r)
+  let rows := f.map (List.map Prod.fst)
+  if N < paddingThreshold r k then N+f.length+(edges rows).length+1
+  else (predicateColorsReceipt r (2*k) rows).2+
+    (placementSlotReceipt r k N rows).2+
+    (prepareReceipt (place r k N rows) (universalD 1 (4*r)) f).2+
+    N+f.length+(edges rows).length+1
+
+def preparationOverhead (r X : Nat) : Nat :=
+  let k := universalK (4*r)
+  X*X+(3*X)^2+
+    ((3*X)*(3*X)+(3*X)*(2^(2*k)*(4*(2*k+1)+1)+1)+3*X+2^(2*k))+
+    5*X+1
+
+theorem preparationVisits_le (r N : Nat) (f : Formula)
+    (hr : 3 ≤ r) (hv : validGraph N (f.map (List.map Prod.fst)) = true) :
+    preparationVisits r N f ≤ preparationOverhead r (N+f.length+1) := by
+  let k := universalK (4*r)
+  let rows := f.map (List.map Prod.fst)
+  let X := N+f.length+1
+  have hN : N ≤ X := by dsimp [X]; omega
+  have hF : f.length ≤ X := by dsimp [X]; omega
+  have hE : (edges rows).length ≤ 3*N := edges_bound N rows hv
+  have hbase : N+f.length+(edges rows).length+1 ≤ 5*X+1 := by omega
+  let P := X*X+(3*X)^2+
+    ((3*X)*(3*X)+(3*X)*(2^(2*k)*(4*(2*k+1)+1)+1)+3*X+2^(2*k))
+  change (if N < paddingThreshold r k then N+f.length+(edges rows).length+1
+    else (predicateColorsReceipt r (2*k) rows).2+
+      (placementSlotReceipt r k N rows).2+
+      (prepareReceipt (place r k N rows) (universalD 1 (4*r)) f).2+
+      N+f.length+(edges rows).length+1) ≤ P+5*X+1
+  split
+  · omega
+  · have hp := predicateColorsReceipt_scans r (2*k) rows
+    have hp' : (predicateColorsReceipt r (2*k) rows).2 ≤ X*X := by
+      apply hp.trans
+      have hh : rows.length ≤ X := by simpa [rows] using hF
+      exact Nat.mul_le_mul hh hh
+    have hs := placementSlotReceipt_admitted_scans r k N rows hv
+    have hs' : (placementSlotReceipt r k N rows).2 ≤ (3*X)^2 :=
+      hs.trans (Nat.pow_le_pow_left (Nat.mul_le_mul_left 3 hN) 2)
+    have ht := placed_prepareReceipt_cost r k N (universalD 1 (4*r)) f (by omega) hv
+    have ht' : (prepareReceipt (place r k N rows) (universalD 1 (4*r)) f).2 ≤
+        (3*X)*(3*X)+(3*X)*(2^(2*k)*(4*(2*k+1)+1)+1)+3*X+2^(2*k) := by
+      apply ht.trans
+      gcongr
+    have hsum : (predicateColorsReceipt r (2*k) rows).2+
+      (placementSlotReceipt r k N rows).2+
+      (prepareReceipt (place r k N rows) (universalD 1 (4*r)) f).2 ≤ P :=
+      Nat.add_le_add (Nat.add_le_add hp' hs') ht'
+    omega
+
+theorem preparationOverhead_polynomial (r : Nat) :
+    PolynomiallyBounded (preparationOverhead r) := by
+  unfold preparationOverhead
+  dsimp only
+  repeat first
+    | exact PolynomiallyBounded.variable
+    | apply PolynomiallyBounded.constant
+    | apply PolynomiallyBounded.add
+    | apply PolynomiallyBounded.mul
+    | apply PolynomiallyBounded.pow
+
+/-- Include the measured setup charges in the paper's arbitrary-rate
+bound. This remains a theorem about explicitly charged source visits. -/
+theorem section46_with_preparation (q : Nat) (hq : 0 < q) :
+    ∃ r C d : Nat, 3 ≤ r ∧
+      ∀ N (f : Formula), validGraph N (f.map (List.map Prod.fst)) = true →
+        preparationVisits r N f+
+          ((scheduledBatchReceipts 1 r r N f).map Prod.snd).sum ≤
+          C*(N+f.length+2)^d*2^(N/q+1) := by
+  obtain ⟨r,C,d,hr,hc⟩ := section46_arbitrary_rate q hq
+  obtain ⟨A,b,ha⟩ := preparationOverhead_polynomial r
+  refine ⟨r,A+C,b+d,hr,fun N f hv => ?_⟩
+  let X := N+f.length+1
+  let E := 2^(N/q+1)
+  have hp : 0 < X+1 := by omega
+  have he : 1 ≤ E := Nat.two_pow_pos _
+  have h1 : preparationVisits r N f ≤ A*(X+1)^(b+d) := by
+    calc
+      _ ≤ preparationOverhead r X := preparationVisits_le r N f hr hv
+      _ ≤ A*(X+1)^b := ha X
+      _ ≤ _ := Nat.mul_le_mul_left A (Nat.pow_le_pow_right hp (by omega))
+  have h2 : ((scheduledBatchReceipts 1 r r N f).map Prod.snd).sum ≤ C*(X+1)^(b+d)*E := by
+    exact (hc N f hv).trans (Nat.mul_le_mul_right E
+      (Nat.mul_le_mul_left C (Nat.pow_le_pow_right hp (by omega))))
+  have h1' : preparationVisits r N f ≤ A*(X+1)^(b+d)*E :=
+    h1.trans (by simpa only [Nat.mul_one] using Nat.mul_le_mul_left (A*(X+1)^(b+d)) he)
+  calc
+    _ ≤ A*(X+1)^(b+d)*E+C*(X+1)^(b+d)*E := Nat.add_le_add h1' h2
+    _ = _ := by change _ = (A+C)*(X+1)^(b+d)*E; rw [Nat.add_mul,Nat.add_mul]
+
+#print axioms preparationVisits_le
+#print axioms preparationOverhead_polynomial
+#print axioms section46_with_preparation
 #print axioms choose_rate
 #print axioms section46_arbitrary_rate
 #print axioms batchVisitEnvelope_factored
