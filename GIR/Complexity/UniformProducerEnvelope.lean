@@ -308,7 +308,7 @@ theorem factorDimensions_le (N r : Nat) (f : Formula)
     let k := universalK (4*r)
     let X := N+f.length+k+r+1
     factorDimensions 1 r r N f ≤
-      clusterBound 1 r r N + 12*(32*(X+1)^4)^(2*k+1) := by
+      clusterBound 1 r r N + 13*(32*(X+1)^4)^(2*k+1) := by
   dsimp only
   let k := universalK (4*r)
   let X := N+f.length+k+r+1
@@ -399,9 +399,186 @@ theorem factorDimensions_le (N r : Nat) (f : Formula)
   change clusterBound 1 r r N+s.colors+F+(F*(s.width*cap)+1)^s.width+
     outerSupport s cap+p.keys.length+(p.blocks.map List.length).sum+p.blocks.length+
     p.placement.predicates.length+E+2^(2*k)+2^(2*p.placement.k)+
-    (E+1)^(2*p.placement.k)+databaseSizeRun k ≤ clusterBound 1 r r N+12*U
+    (E+1)^(2*p.placement.k)+databaseSizeRun k ≤ clusterBound 1 r r N+13*U
   omega
 
+/-- The common support universe has a uniform sublinear exponent once
+the actual terminal row bound is applied. -/
+set_option maxHeartbeats 1000000 in
+theorem uniform_intermediate_support (C : Nat) :
+    ∃ G : Nat → Nat, SublinearExponent G ∧
+      ∀ n N, N ≤ C*(scheduleScale n)^4*n →
+      ∀ f : Formula, f.length ≤ 2*N+1 →
+        let r := scheduleRate n
+        let k := scheduleWidth n
+        let X := N+f.length+k+r+1
+        (32*(X+1)^4)^(2*k+1) ≤ 2^(G n) := by
+  let c := 3*C+5124
+  let t := upperExponent c
+  let A := 10241*(5+4*(t+30))
+  refine ⟨fun n => A*(growthScale n)^15*((n+2).log2+1),
+    logarithmic_support_sublinear A 15, ?_⟩
+  intro n N hN f hf
+  let s := scheduleScale n
+  let r := scheduleRate n
+  let k := scheduleWidth n
+  let X := N+f.length+k+r+1
+  let P := (n+2).log2+1
+  let q := 2^(P+1)
+  have hP : 1 ≤ P := by dsimp [P]; omega
+  have hq0 : n+2 ≤ 2^P := le_two_pow_upperExponent (n+2)
+  have hq : n+3 ≤ q := by
+    change n+3 ≤ 2^(P+1)
+    rw [Nat.pow_succ]
+    omega
+  have hs : s ≤ q := by
+    have h₁ := Nat.log2_le_self (n+2)
+    have h₂ := Nat.log2_le_self ((n+2).log2)
+    unfold s scheduleScale
+    exact max_le (by omega) (by omega)
+  have hn : n ≤ q := by omega
+  have hqpos : 0 < q := Nat.two_pow_pos _
+  have hq15 : 1 ≤ q^15 := Nat.pow_pos hqpos
+  have hN5 : N ≤ C*q^5 := by
+    calc
+      _ ≤ C*s^4*n := hN
+      _ ≤ C*q^4*q := Nat.mul_le_mul
+        (Nat.mul_le_mul_left C (Nat.pow_le_pow_left hs 4)) hn
+      _ = _ := by ring
+  have hN15 : N ≤ C*q^15 :=
+    hN5.trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hqpos (by decide)))
+  have hk : k ≤ 5120*s^15 := scheduleWidth_le n
+  have hkq : k ≤ 5120*q^15 :=
+    hk.trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hs 15))
+  have hrq : r ≤ q^15 := by
+    change s^5 ≤ q^15
+    exact (Nat.pow_le_pow_left hs 5).trans (Nat.pow_le_pow_right hqpos (by decide))
+  have hX : X+1 ≤ c*q^15 := by
+    have h : c*q^15 = 3*(C*q^15)+5120*q^15+q^15+3*q^15 := by
+      unfold c
+      ring
+    have h3 := Nat.mul_le_mul_left 3 hq15
+    simp only [Nat.mul_one] at h3
+    dsimp only [X]
+    omega
+  have hXp : X+1 ≤ 2^((t+30)*P) := by
+    calc
+      _ ≤ c*q^15 := hX
+      _ ≤ 2^t*q^15 := Nat.mul_le_mul_right _ (le_two_pow_upperExponent c)
+      _ = 2^(t+(P+1)*15) := by
+        change 2^t*(2^(P+1))^15 = _
+        rw [show (2 : Nat)^(t+(P+1)*15) = 2^t*(2^(P+1))^15 by
+          rw [Nat.pow_add,Nat.pow_mul]]
+      _ ≤ _ := Nat.pow_le_pow_right (by decide) (by
+        have h := Nat.mul_le_mul_left t hP
+        simp only [Nat.mul_one] at h
+        rw [Nat.add_mul]
+        omega)
+  let L := (t+30)*P
+  have hD : 32*(X+1)^4 ≤ 2^(5+L*4) := by
+    calc
+      _ ≤ 32*(2^L)^4 := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hXp 4)
+      _ = _ := by rw [Nat.pow_add,Nat.pow_mul]; rfl
+  have hE : (5+L*4)*(2*k+1) ≤ A*s^15*P := by
+    have hspos : 1 ≤ s^15 := Nat.pow_pos (by have := scheduleScale_ge n; omega)
+    have hK : 2*k+1 ≤ 10241*s^15 := by omega
+    have hL : 5+L*4 ≤ (5+4*(t+30))*P := by
+      unfold L
+      rw [Nat.add_mul]
+      have h := Nat.mul_le_mul_left 5 hP
+      simp only [Nat.mul_one] at h
+      calc
+        _ = 5+(4*(t+30))*P := by ring
+        _ ≤ _ := Nat.add_le_add_right h _
+    calc
+      _ ≤ ((5+4*(t+30))*P)*(10241*s^15) := Nat.mul_le_mul hL hK
+      _ = _ := by unfold A; ac_rfl
+  change (32*(X+1)^4)^(2*k+1) ≤ 2^(A*s^15*P)
+  calc
+    _ ≤ (2^(5+L*4))^(2*k+1) := Nat.pow_le_pow_left hD _
+    _ = 2^((5+L*4)*(2*k+1)) := by rw [Nat.pow_mul]
+    _ ≤ _ := Nat.pow_le_pow_right (by decide) hE
+
+private theorem self_le_exp (x : Nat) : x ≤ 2^x := by
+  induction x with
+  | zero => simp
+  | succ x ih =>
+    rw [Nat.pow_succ]
+    have h := Nat.two_pow_pos x
+    omega
+
+/-- The full existing contraction and emission receipt has a uniform
+subexponential bound on normalized terminal inputs. This remains a
+structural source charge, not a measured machine execution theorem. -/
+set_option maxHeartbeats 1000000 in
+theorem uniform_terminal_receipt_rate :
+    ∃ E : Nat → Nat, SublinearExponent E ∧
+      ∀ n (F : RawCNF n),
+      (∀ D ∈ F, D.Nodup) →
+      (F.map ExecCNF.clauseSet).Nodup →
+      (∀ D ∈ F, D.length ≤ 3) →
+      SparsePriority.select (ExecCNF.formulaSet F) (scheduleThreshold n) = none →
+      validInput n (GIR.Sparsification.toGIR F) = true →
+      let t := GIR.Reduction.reduce n (GIR.Sparsification.toGIR F)
+      let r := scheduleRate n
+      ((scheduledBatchReceipts 1 r r t.n t.formula).map Prod.snd).sum ≤
+        ((3*t.n/r+1)*(2*scheduleWidth n))*(100*15^6)*2^(E n) := by
+  obtain ⟨C,hC⟩ := uniform_terminal_density
+  obtain ⟨G,hG,hg⟩ := uniform_intermediate_support C
+  obtain ⟨B,hB,hb⟩ := uniform_cluster_rate C
+  obtain ⟨J,hJ,hj⟩ := uniform_batch_rate C
+  have hGB := sublinearExponent_add hG hB
+  have h6 : SublinearExponent (fun n => 6*(G n+B n)) := by
+    intro q
+    obtain ⟨N,hN⟩ := hGB (q*6)
+    exact ⟨N,fun n hn => by simpa [Nat.mul_assoc] using hN n hn⟩
+  refine ⟨fun n => J n+6*(G n+B n)+B n,
+    sublinearExponent_add (sublinearExponent_add hJ h6) hB, ?_⟩
+  intro n F hnodup hF hw ht hv
+  let t := GIR.Reduction.reduce n (GIR.Sparsification.toGIR F)
+  let r := scheduleRate n
+  let k := scheduleWidth n
+  let X := t.n+t.formula.length+k+r+1
+  let e := G n+B n
+  have hN := hC n F hnodup hF hw ht
+  have hvalid := GIR.Reduction.reduce_validGraph n (GIR.Sparsification.toGIR F) hv
+  have hrow := reduced_terminal_rows_le F hF
+  have hU := hg n t.n hN t.formula hrow
+  change (32*(X+1)^4)^(2*k+1) ≤ 2^(G n) at hU
+  have hD := factorDimensions_le t.n r t.formula (scheduleRate_ge n) hvalid
+  change factorDimensions 1 r r t.n t.formula ≤
+    clusterBound 1 r r t.n+13*(32*(X+1)^4)^(2*k+1) at hD
+  have hbound := hb n t.n hN
+  have hB' : clusterBound 1 r r t.n ≤ 2^(B n) :=
+    hbound.trans (self_le_exp _)
+  have h1 : 2^(B n) ≤ 2^e := Nat.pow_le_pow_right (by decide) (by dsimp [e]; omega)
+  have h2 : 2^(G n) ≤ 2^e := Nat.pow_le_pow_right (by decide) (by dsimp [e]; omega)
+  have hp : 1 ≤ 2^e := Nat.two_pow_pos _
+  have hM : factorDimensions 1 r r t.n t.formula+1 ≤ 15*2^e := by
+    have h := Nat.add_le_add (Nat.add_le_add hB' (Nat.mul_le_mul_left 13 hU))
+      (Nat.le_refl 1)
+    have h' := Nat.add_le_add (Nat.add_le_add h1 (Nat.mul_le_mul_left 13 h2)) hp
+    have h'' : 2^e+13*2^e+2^e = 15*2^e := by omega
+    omega
+  have hfac : batchFactor 1 r r t.n t.formula ≤ (100*15^6)*2^(6*e) := by
+    calc
+      _ ≤ 100*(factorDimensions 1 r r t.n t.formula+1)^6 :=
+        batchFactor_polynomial _ _ _ _
+      _ ≤ 100*(15*2^e)^6 := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hM 6)
+      _ = _ := by
+        rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_comm e 6, Nat.mul_assoc]
+        rfl
+  have hr := schedule_parameters_valid n
+  have hrec := actual_receipts_factored 1 r r t.n t.formula hr.1 hr.2.1 hr.2.2 hvalid
+  have hj' := hj n t.n hN t.formula hvalid
+  have hmul := Nat.mul_le_mul (Nat.mul_le_mul hj' hfac)
+    (Nat.pow_le_pow_right (by decide : 0 < 2) hbound)
+  refine hrec.trans (hmul.trans ?_)
+  rw [Nat.pow_add,Nat.pow_add]
+  simp only [Nat.mul_assoc,Nat.mul_left_comm,Nat.mul_comm]
+
+#print axioms uniform_terminal_receipt_rate
+#print axioms uniform_intermediate_support
 #print axioms factorDimensions_le
 #print axioms prepared_dimensions_le
 #print axioms normalized_rows_le
