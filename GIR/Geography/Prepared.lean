@@ -1,7 +1,7 @@
 import GIR.CSP.Instance
 import GIR.Scheme.Executable
 import GIR.Geography.Embedding
-import GIR.RobustRetrieval.Linear
+import GIR.RobustRetrieval.Coefficient
 
 /-! Executable prepared retrieval, advice domains, split checks and support. No counting algorithm is imported. -/
 namespace GIR.Counting
@@ -35,6 +35,26 @@ def prepare (p : Placement) (d : Nat) (f : Formula) : Prepared :=
       if c == 0 then none else some ⟨t.edge.2,c,mismatches pred p.variables[t.edge.2]!⟩
     ⟨s.edge,i,s.mask,(lit.map Prod.snd).getD false,terms⟩
   ⟨p,hintKeys (2*p.k) d,bs,ins,d⟩
+
+/-- Execute the same preparation with the closed-form coefficient, preserving
+all occupied-copy ordering, signs, and zero filtering. The reference remains
+available to the finite-machine and structural receipt proofs. -/
+def prepareFast (p : Placement) (d : Nat) (f : Formula) : Prepared :=
+  let bs := copies p
+  let ins := bs.zipIdx.flatMap fun (b,i) => b.map fun s =>
+    let pred := p.predicates[s.edge.1]!
+    let lit := (f[s.edge.1]!).find? (fun l => l.1 == s.edge.2)
+    let terms := b.filterMap fun t =>
+      let c := GIR.Linear.coefficientFast s.mask t.mask d
+      if c == 0 then none else some ⟨t.edge.2,c,mismatches pred p.variables[t.edge.2]!⟩
+    ⟨s.edge,i,s.mask,(lit.map Prod.snd).getD false,terms⟩
+  ⟨p,hintKeys (2*p.k) d,bs,ins,d⟩
+
+theorem prepareFast_eq (p : Placement) (d : Nat) (f : Formula) :
+    prepareFast p d f = prepare p d f := by
+  simp [prepareFast, prepare, GIR.Linear.coefficientFast_eq]
+
+#print axioms prepareFast_eq
 
 abbrev Hints := List (List Int)
 
