@@ -127,4 +127,6 @@ import GIR.Complexity.ScheduledClusterEnvelope
 import GIR.Complexity.PreparedContractProduction
 import GIR.Complexity.PreparedBatchProduction
 
+import GIR.Complexity.PhysicalParameterWidths
+
 /-! Public import root. No final ETH theorem is asserted. -/
