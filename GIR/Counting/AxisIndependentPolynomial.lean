@@ -119,7 +119,7 @@ theorem markedReference_degreeBounds (s : Scheme I H) (n cap : Nat) (f : GIR.CNF
       (degreeBounds_neg _ hp)
   have hp := product_degree_map s.width a (List.range s.predicates.length)
     (fun row => schemeMarkedClause s eta a row x) cost (fun row _ => hrow row)
-  have hperm := bucket_perm (fun i => (s.edge i).1) (List.range s.predicates.length)
+  have hperm := groupByKey_perm_of_coverage (fun i => (s.edge i).1) (List.range s.predicates.length)
     s.incidences List.nodup_range (fun i hi => List.mem_range.mpr (by
       rw [h.dimensions.2]
       exact (h.endpoints i hi).1))
