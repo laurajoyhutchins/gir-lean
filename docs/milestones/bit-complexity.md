@@ -23,3 +23,7 @@ Baseline 1913d53389cb8c50bfcf4288574647fdbac1c48c passed full kernel/axiom repla
 ## Insertion arithmetic port routing
 
 Candidate InsertionCoefficientRouting places the checked signed-adder on the iterator's actual matching magnitude and sign ports, with a fixed incoming coefficient, output and scratch allocation. The no-match branch supplies the additive identity by two actual bit instructions. Exact canonical magnitude and sign identification is proved at the arithmetic output, not computed externally. Remaining obligations include composing the search result with this adapter and constructing and splicing the replacement payload on shared ports. Exact replay required.
+
+## P06 replacement payload
+
+Candidate InsertionReplacement copies and reverses the actual query and result magnitude, reuses the qualified term-header writer, and reverses the complete replacement onto stack 22. The original query, canonical magnitude, prefix and unread source remain preserved; all framing scratch is restored except the emitted payload. No free serializer. Exact replay required; suffix terminator restoration and terminal splice relocation remain open.
