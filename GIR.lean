@@ -123,3 +123,4 @@ import GIR.Complexity.MultiplicityBoundary
 
 import GIR.Complexity.SmallDivisor
 import GIR.Complexity.BinomialWord
+import GIR.Complexity.UnaryCancelTrace
