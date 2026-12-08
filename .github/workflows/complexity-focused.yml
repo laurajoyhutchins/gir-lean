@@ -42,6 +42,7 @@ jobs:
         run: |
           set -o pipefail
           case "${GITHUB_HEAD_REF:-}" in
+            proof/mathematical-section-4-6) targets=(GIR.Complexity.Mathematical.Section46) ;;
             proof/complexity-enumeration) targets=(GIR.Complexity.EnumerationAccounting) ;;
             proof/complexity-incidence-partition) targets=(GIR.Complexity.IncidencePartition) ;;
             proof/complexity-degree) targets=(GIR.Complexity.DegreeAccounting) ;;
