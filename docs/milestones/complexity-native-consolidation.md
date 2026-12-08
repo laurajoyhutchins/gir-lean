@@ -116,3 +116,15 @@ Four existing modules staged independently of the pending stream consumer (#114)
 - `InsertionKeyMachine`: `bb3c73974fd4ecea1289517a7c597a60b1eecee0`
 
 Synchronized #117 with the admitted #114 consumer; retained both import lists and verification targets. All four producer blobs unchanged. Combined focused gate includes the scheduled stream execution and canonical output tape.
+
+## Construction receipts packet
+
+Stage seven existing candidate modules from #105 head ed32ae177ad3265d6e117151e0a7872fb5499ca3. Recursive tree comparison against synchronized #117 at 6dcbeb9a25179be9d0cb4f7307fb3489fab358ff found no changed common vendor sources and exactly two changed common GIR sources: FactorCheckReceipts (retain the exact #94 CI-passing proof instead of the earlier failing proof) and ScheduledBudgets (retain the documentation-comment fix). No other existing source changes. Prior #95/#103/#104 builds stopped in FactorCheckReceipts; #105 stopped at ScheduledBudgets. Neither blocker justifies claiming these seven modules qualified. The focused build of PreparedBatchProduction traverses the entire candidate construction chain; no admission until all pass. Structural visits are not a full bit-time or machine production theorem.
+
+- `ClauseReceipts`: `ecf558a47edc0b3d150f197f1dfb1d721f55dd1f`
+- `PreparedClusterProduction`: `49f58562b348dcc96c79c65b67c82afd310c4d9e`
+- `PreparedFactorBounds`: `90c190ed60350291926dbae91b9b124edb870c10`
+- `ScheduledClusterProduction`: `820c7cd8e855d9bb04c38b5df08cef50b668c062`
+- `ScheduledClusterEnvelope`: `db134e646788407af2c0d128cea72b165ecd69d3`
+- `PreparedContractProduction`: `732f947e36c700a816184ec26b55769a30b6989a`
+- `PreparedBatchProduction`: `c025be5994ac0d0f81b5cf267dc2ad965580446e`
