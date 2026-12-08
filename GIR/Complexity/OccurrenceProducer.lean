@@ -729,6 +729,7 @@ private theorem lift10_eval {m t : Nat} {c : Cmd 3 m} {a b : StructuredProgram.S
   have he := eval_call_from_state (compiled c input output) id ports d
     Function.injective_id ports.injective htrace
   rw [hb] at he
+  unfold lift10
   exact he
 
 private def rowPorts : Fin 7 ↪ Fin 10 := Fin.castLEEmb (by decide)
@@ -746,7 +747,7 @@ private def loadRow : Code10 :=
   .seq (.call (ProgramLinking.liftProgram ParserProgram.frameProgram
     parserRegs frameRowPorts)) (.call (transferProgram 8 0 0 1))
 
-set_option maxHeartbeats 2000000 in
+set_option maxHeartbeats 400000 in
 private theorem loadRow_eval (v p z : Bool)
     (bits tail marks orig rows : List Bool) :
     Eval loadRow (6*bits.length+4+(3*bits.length+3))
@@ -766,6 +767,9 @@ private theorem loadRow_eval (v p z : Bool)
       ((projectState parserRegs frameRowPorts a).withPC (some ParserProgram.frameProgram.entry))
       (c.withPC none) := by
     rw [ha]
+    change Trace ParserProgram.frameProgram (6*bits.length+4)
+      (ParserProgram.cfg (some 0) v p (Encoding.frame bits++tail) [])
+      (ParserProgram.cfg none false true tail bits.reverse)
     have h := ParserProgram.frame_trace bits tail [] v p
     rw [List.append_nil] at h
     exact h
@@ -796,10 +800,11 @@ private theorem loadRow_eval (v p z : Bool)
     apply Eval.call
     simpa only [show (b.stacks 8).length = bits.length by simp [b,state10]] using h
   rw [he] at hm
+  unfold loadRow
   exact hf.seq hm
 
 private def runRowAt : Code10 := lift10 visitRow 0 5 rowPorts
-set_option maxHeartbeats 2000000 in
+set_option maxHeartbeats 400000 in
 private theorem runRowAt_eval {n : Nat} (ls : List (SAT.Literal (Fin n))) (i : Nat)
     (z : Bool) (orig : List (List Bool)) (tail rows : List Bool) :
     ∃ t z', t ≤ rowCost ls i+1 ∧
@@ -812,7 +817,8 @@ private theorem runRowAt_eval {n : Nat} (ls : List (SAT.Literal (Fin n))) (i : N
   obtain ⟨t,z',ht,h⟩ := visitRow_eval ls i false false z [] [] orig
   simp only [List.append_nil] at h
   refine ⟨t+1,z',by omega,?_⟩
-  apply lift10_eval h 0 5 rowPorts
+  unfold runRowAt
+  apply lift10_eval (c := visitRow) h 0 5 rowPorts
   · apply congrArg₂ StructuredProgram.State.mk
     · rfl
     · funext j; fin_cases j <;> rfl
@@ -858,7 +864,7 @@ private theorem seedRowTmp_eval (p z : Bool) (marks row orig tail rows : List Bo
     · funext j; fin_cases j <;> rfl
   exact hset.seq hp
 
-set_option maxHeartbeats 2000000 in
+set_option maxHeartbeats 400000 in
 private theorem reverseRow_eval (records : List (List Bool)) (p z : Bool)
     (marks orig tail rows : List Bool) :
     ∃ t ≤ 4+RecordPrograms.budget (fun bits => 5*bits.length+12) records.reverse,
@@ -870,7 +876,8 @@ private theorem reverseRow_eval (records : List (List Bool)) (p z : Bool)
   obtain ⟨t,ht,h⟩ := reverseRecords_eval records.reverse [] [] marks false p z
   simp only [List.append_nil,List.reverse_reverse] at h
   refine ⟨t+1,by omega,?_⟩
-  apply lift10_eval h 0 2 reverseRowPorts
+  unfold reverseRow
+  apply lift10_eval (c := reverseRecordsCmd) h 0 2 reverseRowPorts
   · apply congrArg₂ StructuredProgram.State.mk
     · funext j; fin_cases j <;> rfl
     · funext j; fin_cases j <;> rfl
@@ -885,13 +892,14 @@ private theorem reverseRow_eval (records : List (List Bool)) (p z : Bool)
       | exact False.elim (hj ⟨2,rfl⟩)
       | exact False.elim (hj ⟨3,rfl⟩)
 
-set_option maxHeartbeats 2000000 in
+set_option maxHeartbeats 400000 in
 private theorem emitRow_eval (word marks orig tail rows : List Bool) :
     Eval emitRow (3*word.length+3+(5*word.length+7)+1)
       (state10 false true false [] [] marks [] [] [] orig tail word rows)
       (state10 true false false [] [] marks [] [] [] orig tail []
         (true::(Encoding.frame word++rows))) := by
-  apply lift10_eval (emitWord_eval word marks rows false true false) 0 2 emitRowPorts
+  unfold emitRow
+  apply lift10_eval (c := emitWord) (emitWord_eval word marks rows false true false) 0 2 emitRowPorts
   · apply congrArg₂ StructuredProgram.State.mk
     · funext j; fin_cases j <;> rfl
     · funext j; fin_cases j <;> rfl
@@ -945,7 +953,7 @@ def formulaRowCost {n : Nat} (ls : List (SAT.Literal (Fin n))) (i : Nat) : Nat :
 /-- Measured complete row service including physical frame parsing, the
 literal loop, restoration of its output order, and emission of the row.
 Even an empty row becomes one genuine record in the outer accumulator. -/
-set_option maxHeartbeats 2000000 in
+set_option maxHeartbeats 400000 in
 theorem visitFormulaRow_eval {n : Nat} (ls : List (SAT.Literal (Fin n))) (i : Nat)
     (v p z : Bool) (orig rows : List (List Bool)) (tail : List Bool) :
     ∃ t ≤ formulaRowCost ls i,
@@ -967,6 +975,7 @@ theorem visitFormulaRow_eval {n : Nat} (ls : List (SAT.Literal (Fin n))) (i : Na
   obtain ⟨tv,htv,hv⟩ := reverseRow_eval (numberedWords ls i) true z' marks os tail rs
   have he := emitRow_eval (numberedRow ls i) marks os tail rs
   have hf := seedRow_eval marks os tail (true::(Encoding.frame (numberedRow ls i)++rs))
+  unfold visitFormulaRow
   refine ⟨_,?_,hl.seq (hr.seq (hs.seq (hv.seq (he.seq hf))))⟩
   unfold formulaRowCost
   omega
