@@ -102,6 +102,11 @@ import GIR.Complexity.ScheduledStreamExecution
 import GIR.Complexity.CountOutputMachine
 import GIR.Complexity.CountOutputTape
 
+import GIR.Complexity.FactorCheckReceipts
+import GIR.Complexity.ProducerFramingBudget
+import GIR.Complexity.ProducerFrameMachine
+import GIR.Complexity.InsertionKeyMachine
+
 import GIR.Complexity.MultiplicityWord
 import GIR.Complexity.MultiplicityMachine
 import GIR.Complexity.MultiplicityCompiled

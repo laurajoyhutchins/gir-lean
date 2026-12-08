@@ -104,6 +104,19 @@ Staged on #113 for qualification only. Source #102 head 3a8b4084d05d89eec3aed665
 
 Gate: focused build of ScheduledStreamExecution and CountOutputTape (including recursive concrete machine closure), plus preceding arithmetic targets. Repair any failures before merging; no new proof-body implementation in this packet. The contract is for preloaded actual scheduled serialized input. Even successful qualification does not establish the measured production of those records, occurrence header production, final DFS composition or uniform end-to-end bit runtime. CountOutputMachine requires global nonnegativity; no per-contraction unsigned finalization. No vendor edits.
 
+#114 repaired exact focused CI passed (48008120886); merged into #8 at 1913d53389cb8c50bfcf4288574647fdbac1c48c. Full-root replay remains pending.
+
+## Production packet
+
+Four existing modules staged independently of the pending stream consumer (#114). FactorCheckReceipts passed exact focused CI on #94 (47948482211); ProducerFramingBudget and ProducerFrameMachine passed #106 focused CI (48000403079). InsertionKeyMachine was repaired on #107 (9ce16ca31c9f27ce32000b6b07edf5072745b1e2) by explicit equality cases instead of rewriting under a dependent Decidable instance. This changes no theorem statements or executable definitions. The repaired module is not yet qualified. Admission requires exact combined focused replay. Input framing adapters require preconstructed words; decoder receipts count source-level structural operations, not complete bit-machine production.
+
+- `FactorCheckReceipts`: `fcfeeee47e79eb547c5741493bee67361efe80be`
+- `ProducerFramingBudget`: `c3d37f04d9b811481464b61366ceec356037ad59`
+- `ProducerFrameMachine`: `ece9c52b6b0c39572633153ab497b4e30d1c9dfa`
+- `InsertionKeyMachine`: `bb3c73974fd4ecea1289517a7c597a60b1eecee0`
+
+Synchronized #117 with the admitted #114 consumer; retained both import lists and verification targets. All four producer blobs unchanged. Combined focused gate includes the scheduled stream execution and canonical output tape.
+
 ## Occurrence multiplicity packet
 
 Recover six existing modules from #99 head 468ddec3f6f4cfd5799bd3921b074ae639b6975c, excluding its alternate signed finalizer and DFS adapter until the current scheduled-count output boundary is qualified. Earlier focused CI stopped in ScheduledBudgets, whose comment was repaired in #8; previous local receipts used semantic slices for the core word, shift and cancellation modules. The two exact source trees have no changed common vendor files; common native differences are PolynomialSupport and DegreeAccounting import-wrapper extraction and the repaired ScheduledBudgets comment. Exact full combined replay is required. Header and shift programs consume preloaded inputs; the marker and occurrence reduction generation costs and port relocation into the single leaf machine remain open. No claim of free inter-program transfer.
@@ -114,3 +127,5 @@ Recover six existing modules from #99 head 468ddec3f6f4cfd5799bd3921b074ae639b69
 - `UnusedHeaderMachine`: `4733053d1cca80946e6efc62830e0bcb0adc994b`
 - `UnusedHeaderBoundary`: `410cf7df3a60e8e035f2369535222964a9855e83`
 - `MultiplicityBoundary`: `cacd2d33c2dc00afaa85891e7a567bccfc20ad52`
+
+Focused qualification passed (48081287487) at 7eb36a270e1909b2f4914d37073fe47e6842373d; synchronized with #117 at 2f278cb534771971a022c851b589b6439aadfe6f with identical six module blobs. Combined replay required.
