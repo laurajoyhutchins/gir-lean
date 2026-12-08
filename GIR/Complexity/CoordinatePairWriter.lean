@@ -116,6 +116,92 @@ theorem command_eval (d : Data) (h10 : d.stacks 10 = []) :
   · intro i h0 h1 h2 h10' h12
     simp [hes,hcs,hbs,has,h0,h1,h2,h10',h12]
 
+open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
+
+def readerStacks : Fin 12 → Fin 13 := Fin.castAdd 1
+def arithmeticStack (i : Fin 8) : Fin 13 := readerStacks (CoordinatePairReader.arithmeticStacks i)
+
+def readAndAdd : Code :=
+  liftCommand CoordinatePairReader.readAndAdd 8 2 id readerStacks
+
+/-- The paired reader and adder do not touch the dedicated output
+accumulator. The lift itself is charged one transition. -/
+theorem readAndAdd_eval (d : Data) (x y : Nat)
+    (leftTail rightTail : List Bool)
+    (hl : d.stacks 8 = true :: (Encoding.frame (binaryNat x) ++ leftTail))
+    (hr : d.stacks 9 = true :: (Encoding.frame (binaryNat y) ++ rightTail))
+    (hwork : ∀ i : Fin 8, d.stacks (arithmeticStack i) = [])
+    (h10 : d.stacks 10 = []) (h11 : d.stacks 11 = []) :
+    ∃ t : Nat, ∃ e : Data, Eval readAndAdd t d e ∧
+      t ≤ 9*((binaryNat x).length+(binaryNat y).length)+18+
+        CoordinateAddition.budget (binaryNat x).length (binaryNat y).length ∧
+      e.stacks 0 = binaryNat x ∧ e.stacks 1 = binaryNat y ∧
+      e.stacks 2 = binaryNat (x+y) ∧
+      e.stacks 8 = leftTail ∧ e.stacks 9 = rightTail ∧
+      e.stacks 10 = [] ∧ e.stacks 11 = [] ∧
+      e.stacks 12 = d.stacks 12 ∧
+      (∀ i : Fin 8, 3 ≤ i.val → e.stacks (arithmeticStack i) = []) := by
+  let a := projectState id readerStacks d
+  obtain ⟨t,b,hb,ht,h0,h1,h2,h8,h9,h10',h11',hw⟩ :=
+    CoordinatePairReader.readAndAdd_eval a x y leftTail rightTail hl hr hwork h10 h11
+  let e := embedState id readerStacks d b
+  have he := eval_liftCommand_from_state CoordinatePairReader.readAndAdd 8 2
+    id readerStacks d Function.injective_id (Fin.castAdd_injective 12 1) hb
+  have hs (i : Fin 12) : e.stacks (readerStacks i) = b.stacks i :=
+    embedState_stack id readerStacks d b (Fin.castAdd_injective 12 1) i
+  refine ⟨t+1,e,he,by omega, (hs 0).trans h0, (hs 1).trans h1,
+    (hs 2).trans h2, (hs 8).trans h8, (hs 9).trans h9,
+    (hs 10).trans h10', (hs 11).trans h11', ?_, ?_⟩
+  · apply embedState_stack_frame
+    rintro ⟨i,hi⟩
+    have h := congrArg Fin.val hi
+    change i.val = 12 at h
+    omega
+  · intro i hi
+    exact (hs (CoordinatePairReader.arithmeticStacks i)).trans (hw i hi)
+
+def step : Code := .seq readAndAdd command
+
+def stepBudget (x y : Nat) : Nat :=
+  let a := (binaryNat x).length
+  let b := (binaryNat y).length
+  11*(a+b)+35+CoordinateAddition.budget a b+8*(binaryNat (x+y)).length
+
+/-- One complete measured vector iteration, ready for a second iteration:
+both inputs advance, the computed canonical sum is physically emitted,
+and every workspace stack is empty again. -/
+theorem step_eval (d : Data) (x y : Nat)
+    (leftTail rightTail : List Bool)
+    (hl : d.stacks 8 = true :: (Encoding.frame (binaryNat x) ++ leftTail))
+    (hr : d.stacks 9 = true :: (Encoding.frame (binaryNat y) ++ rightTail))
+    (hwork : ∀ i : Fin 8, d.stacks (arithmeticStack i) = [])
+    (h10 : d.stacks 10 = []) (h11 : d.stacks 11 = []) :
+    ∃ t : Nat, ∃ e : Data, Eval step t d e ∧ t ≤ stepBudget x y ∧
+      e.stacks 8 = leftTail ∧ e.stacks 9 = rightTail ∧
+      e.stacks 12 = true :: (Encoding.frame (binaryNat (x+y)) ++ d.stacks 12) ∧
+      (∀ i : Fin 8, e.stacks (arithmeticStack i) = []) ∧
+      e.stacks 10 = [] ∧ e.stacks 11 = [] := by
+  obtain ⟨t,a,ha,ht,ha0,ha1,ha2,ha8,ha9,ha10,ha11,ha12,haw⟩ :=
+    readAndAdd_eval d x y leftTail rightTail hl hr hwork h10 h11
+  obtain ⟨e,he,he0,he1,he2,he10,he12,hef⟩ := command_eval a ha10
+  rw [ha0,ha1,ha2] at he
+  refine ⟨_,e,ha.seq he,?_,?_,?_,?_,?_,he10,?_⟩
+  · unfold stepBudget
+    omega
+  · exact (hef 8 (by decide) (by decide) (by decide) (by decide) (by decide)).trans ha8
+  · exact (hef 9 (by decide) (by decide) (by decide) (by decide) (by decide)).trans ha9
+  · rw [he12,ha2,ha12]
+  · intro i
+    fin_cases i
+    · exact he0
+    · exact he1
+    · exact he2
+    all_goals
+      exact (hef _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans (haw _ (by decide))
+  · exact (hef 11 (by decide) (by decide) (by decide) (by decide) (by decide)).trans ha11
+
+#print axioms readAndAdd_eval
+#print axioms step_eval
 #print axioms writeReversed_eval
 #print axioms clear_eval
 #print axioms reverseResult_eval
