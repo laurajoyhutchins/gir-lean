@@ -27,3 +27,7 @@ Candidate InsertionRecordInspection preserves the entire reversed payload by a r
 ## Insertion hit/miss dispatch
 
 Candidate InsertionRecordDispatch physically dispatches on the measured equality register. A miss emits the saved term onto the reversed prefix and clears the parsed magnitude; a hit clears the saved payload and retains the coefficient for addition. The actual branch, record writer and clear loops are charged. Exact replay is required; whole-iterator composition and hit arithmetic are not yet discharged.
+
+## Measured insertion search
+
+Candidate InsertionRecordIterator uses a single fixed callback for actual serialized term iteration. The invariant bounds retained coefficient width and requires clean parser and comparison scratch, and each callback clears the previous magnitude, executes inspection and physical hit/miss dispatch, then restores iterator control bits. The actual iterator stops at the first matching key; Visits records exact physical effects and the remaining source. Hit arithmetic, payload construction and terminal splice composition remain separate. Exact replay required.
