@@ -35,9 +35,9 @@ theorem initial_eq (a b g n : Nat) (f : Formula) :
         (source a b g n f) [] := by
   apply congrArg₂ StructuredProgram.State.mk
   · funext i
-    fin_cases i <;> simp [initial,base,RecordPrograms.state,ContractionStream.ports]
+    fin_cases i <;> simp [ScheduledStreamInput.initial,base,RecordPrograms.state,ContractionStream.ports]
   · funext i
-    fin_cases i <;> simp [initial,base,RecordPrograms.state,ContractionStream.ports]
+    fin_cases i <;> simp [ScheduledStreamInput.initial,base,RecordPrograms.state,ContractionStream.ports]
 
 theorem initial_bounded (a b g n : Nat) (f : Formula)
     (hg : 2 ≤ g) (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
