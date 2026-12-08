@@ -62,8 +62,9 @@ jobs:
             proof/complexity-prepare-receipt) targets=(GIR.Complexity.PrepareReceipt) ;;
             proof/complexity-cluster-receipts) targets=(GIR.Complexity.ClusterReceipts) ;;
             proof/complexity-cluster-factor-budgets) targets=(GIR.Complexity.ClusterFactorBudgets) ;;
+            proof/complexity-qualified-native-integration) targets=(GIR.Complexity.UniformGrowth GIR.Complexity.StorageAccounting GIR.Complexity.SignedTotals GIR.Complexity.OwnerScan GIR.Complexity.OwnedScanFold GIR.Complexity.PreparedIncidenceSizes GIR.Complexity.ScheduledIncidenceBounds GIR.Complexity.TraversalProjection GIR.Complexity.InsertionCursor) ;;
             *) targets=(GIR.Foundations.FiniteSearch GIR.Algebra.RepresentedSum GIR.Algebra.PolynomialSupport GIR.Complexity.ProductAccounting GIR.Complexity.RetrievalMagnitude)
-               for m in GIR/Complexity/{EnumerationAccounting,IncidencePartition,DegreeAccounting,MaskBound,SignedArithmetic,AdviceBudget,NestedVisits,PolynomialOperations,OuterMagnitude,UniformParameters,ScheduledBudgets,AccumulatorMagnitude,ConstructionVisits,PlacementScans,EnumerationPrefixes,ProductReceipts,ConcreteMagnitude,PrepareReceipt,ClusterReceipts,ClusterFactorBudgets}.lean; do
+               for m in GIR/Complexity/{EnumerationAccounting,IncidencePartition,DegreeAccounting,MaskBound,SignedArithmetic,AdviceBudget,NestedVisits,PolynomialOperations,OuterMagnitude,UniformParameters,ScheduledBudgets,AccumulatorMagnitude,ConstructionVisits,PlacementScans,EnumerationPrefixes,ProductReceipts,ConcreteMagnitude,PrepareReceipt,ClusterReceipts,ClusterFactorBudgets,UniformGrowth,StorageAccounting,SignedTotals,OwnerScan,OwnedScanFold,PreparedIncidenceSizes,ScheduledIncidenceBounds,TraversalProjection,InsertionCursor}.lean; do
                  if [[ -f "$m" ]]; then m="${m%.lean}"; targets+=("${m//\//.}"); fi
                done ;;
           esac
