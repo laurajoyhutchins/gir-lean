@@ -146,3 +146,5 @@ import GIR.Complexity.MeasuredPolynomialFold
 import GIR.Complexity.PolynomialRowReplay
 
 import GIR.Complexity.TermPairInput
+
+import GIR.Complexity.TermProductReset
