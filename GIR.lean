@@ -60,5 +60,7 @@ import GIR.Complexity.ScheduledClusterProduction
 import GIR.Complexity.ScheduledClusterEnvelope
 import GIR.Complexity.PreparedBatchProduction
 import GIR.Complexity.ProducerFrameMachine
+import GIR.Complexity.InsertionCursor
+import GIR.Complexity.InsertionKeyMachine
 
 /-! Public import root. No final ETH theorem is asserted. -/
