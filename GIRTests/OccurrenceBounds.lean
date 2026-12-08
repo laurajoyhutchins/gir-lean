@@ -1,7 +1,7 @@
 import GIR.SAT.OccurrenceBounds
 
 namespace GIRTests.OccurrenceBounds
-open GIR.Counting GIR.SAT.Occurrence
+open GIR.SAT.Occurrence
 
 private def shapeOK (n : Nat) (f : GIR.CNF.Formula) : Bool :=
   let r := reduce n f
