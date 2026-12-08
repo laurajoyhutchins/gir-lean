@@ -186,7 +186,9 @@ theorem step_eval (d : Data) (x y : Nat)
   obtain ⟨e,he,he0,he1,he2,he10,he12,hef⟩ := command_eval a ha10
   rw [ha0,ha1,ha2] at he
   refine ⟨_,e,ha.seq he,?_,?_,?_,?_,?_,he10,?_⟩
-  · unfold stepBudget
+  · change _ ≤ 11*((binaryNat x).length+(binaryNat y).length)+35+
+        CoordinateAddition.budget (binaryNat x).length (binaryNat y).length+
+        8*(binaryNat (x+y)).length
     omega
   · exact (hef 8 (by decide) (by decide) (by decide) (by decide) (by decide)).trans ha8
   · exact (hef 9 (by decide) (by decide) (by decide) (by decide) (by decide)).trans ha9
