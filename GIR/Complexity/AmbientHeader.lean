@@ -76,7 +76,7 @@ theorem execution (n : Nat) (d : Data)
   have hproject : (projectState reg counterStack q).withPC
       (some CounterPrograms.lengthProgram.entry) =
       initial CounterPrograms.lengthProgram word := by
-    apply congrArg₂ (fun regs stacks => Cfg.mk (some CounterPrograms.lengthProgram.entry) regs stacks)
+    apply congrArg₂ (fun rs ss => Cfg.mk (some CounterPrograms.lengthProgram.entry) rs ss)
     · funext i
       fin_cases i <;>
         simp [q, reset0, reset1, reset2, popHeader, projectState, reg, registers,
