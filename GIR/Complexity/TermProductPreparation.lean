@@ -225,6 +225,87 @@ theorem bounded_command_eval (H W : Nat) (xs ys : List Nat) (c v : Int)
   unfold preparationBudget
   omega
 
+/-- Uniform upper bound on the length of one canonical term payload. -/
+def inputWidth (H W C : Nat) : Nat :=
+  2*(C+1)+3+(2*(H+1)+2)*W
+
+theorem inputWidth_le (H W C : Nat) (xs : List Nat) (c : Int)
+    (hw : xs.length ≤ W) (hx : ∀ x ∈ xs, x ≤ 2^H)
+    (hc : c.natAbs ≤ 2^C) :
+    (termWords binaryNat (xs,c)).payload.length ≤ inputWidth H W C := by
+  have hm := binaryNat_length_le hc
+  have hk := InsertionKeyMachine.keyPayload_length xs (H+1)
+    (fun x h => binaryNat_length_le (hx x h))
+  have hw' := Nat.mul_le_mul_left (2*(H+1)+2) hw
+  have he : (termWords binaryNat (xs,c)).payload.length =
+      2*(binaryNat c.natAbs).length+2+(InsertionKeyMachine.keyPayload xs).length := by
+    simp only [TermWords.payload,List.length_cons,List.length_append,
+      Encoding.length_frame,InsertionKeyMachine.termWords_key,termWords]
+    change _ = _
+    omega
+  rw [he]
+  unfold inputWidth
+  omega
+
+theorem productKeyWidth_le (H W : Nat) (xs ys : List Nat)
+    (hlen : xs.length = ys.length) (hw : xs.length ≤ W)
+    (hx : ∀ x ∈ xs, x ≤ 2^H) (hy : ∀ y ∈ ys, y ≤ 2^H) :
+    (InsertionKeyMachine.keyPayload (List.zipWith (·+·) xs ys)).length ≤
+      1+(2*(H+2)+2)*W := by
+  obtain ⟨hlen',hsum⟩ := CoordinateVectorResources.outputWidths_le H xs ys hlen hx hy
+  have hmul := Nat.mul_le_mul_left (H+2) hw
+  have hmul' := Nat.mul_le_mul_left (2*(H+2)+2) hw
+  unfold InsertionKeyMachine.keyPayload
+  rw [encodeRecords_length,hlen']
+  have he : (2*(H+2)+2)*xs.length = 2*((H+2)*xs.length)+2*xs.length := by ring
+  rw [he] at hmul'
+  omega
+
+theorem productMagnitudeWidth_le (C : Nat) (c v : Int)
+    (hc : c.natAbs ≤ 2^C) (hv : v.natAbs ≤ 2^C) :
+    (binaryNat (c*v).natAbs).length ≤ C+C+1 := by
+  apply binaryNat_length_le
+  rw [Int.natAbs_mul,Nat.pow_add]
+  exact Nat.mul_le_mul hc hv
+
+theorem coefficientBudget_le (a b M : Nat) (ha : a ≤ M) (hb : b ≤ M) :
+    TermPairProduct.coefficientBudget a b ≤ TermPairProduct.coefficientBudget M M := by
+  have h := CoordinateAddition.budget_le a b M ha hb
+  unfold CoordinateAddition.budget at h
+  unfold TermPairProduct.coefficientBudget
+  omega
+
+/-- Uniform per-pair preparation bound. Its inputs are numeric width
+parameters rather than the size or contents of the sparse accumulator. -/
+def uniformBudget (H W C : Nat) : Nat :=
+  4*inputWidth H W C +
+    3*(6*inputWidth H W C+18*(C+1)+25+
+      CoordinateVectorResources.allowance H W+
+      TermPairProduct.coefficientBudget (C+1) (C+1)+
+      3*(1+(2*(H+2)+2)*W)+7*(C+C+1)+9)+72
+
+theorem preparationBudget_le (H W C : Nat) (xs ys : List Nat) (c v : Int)
+    (hlen : xs.length = ys.length) (hw : xs.length ≤ W)
+    (hx : ∀ x ∈ xs, x ≤ 2^H) (hy : ∀ y ∈ ys, y ≤ 2^H)
+    (hc : c.natAbs ≤ 2^C) (hv : v.natAbs ≤ 2^C) :
+    preparationBudget H W xs ys c v ≤ uniformBudget H W C := by
+  have hw' : ys.length ≤ W := by omega
+  have hl := inputWidth_le H W C xs c hw hx hc
+  have hr := inputWidth_le H W C ys v hw' hy hv
+  have hm := binaryNat_length_le hc
+  have hn := binaryNat_length_le hv
+  have hk := productKeyWidth_le H W xs ys hlen hw hx hy
+  have hp := productMagnitudeWidth_le C c v hc hv
+  have ha := coefficientBudget_le _ _ (C+1) hm hn
+  unfold preparationBudget uniformBudget computeBudget routeBudget
+  omega
+
+#print axioms inputWidth_le
+#print axioms productKeyWidth_le
+#print axioms productMagnitudeWidth_le
+#print axioms coefficientBudget_le
+#print axioms preparationBudget_le
+
 #print axioms bounded_command_eval
 
 #print axioms volume_le
