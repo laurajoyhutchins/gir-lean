@@ -86,7 +86,8 @@ private theorem scan (j : Nat) (sign v p z : Bool) (src out : List Bool) :
     have hin : Encoding.encodeNat (2*(j+1)+b) ++ src =
         true :: true :: (Encoding.encodeNat (2*j+b) ++ src) := by
       rw [show 2*(j+1)+b = 2+(2*j+b) by omega]
-      simp [Encoding.encodeNat, List.replicate_add, List.append_assoc]
+      simp only [Encoding.encodeNat, List.replicate_add, List.append_assoc]
+      rfl
     have hout : List.replicate j true ++ true :: out =
         List.replicate (j+1) true ++ out := by
       rw [List.replicate_succ']
