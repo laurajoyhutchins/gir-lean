@@ -126,3 +126,5 @@ import GIR.Complexity.ProducerCoefficientCanonical
 /-! Public import root. No final ETH theorem is asserted. -/
 
 import GIR.Complexity.CoordinateAddition
+
+import GIR.Complexity.CoordinatePairReader
