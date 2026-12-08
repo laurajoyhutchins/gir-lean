@@ -331,12 +331,12 @@ theorem numeric_dimensions_le (N r : Nat) (f : Formula)
         (1000*X^5+4964*X^4+9976*X^3+9989*X^2+4988*X+991) := by ring
       omega
 
+set_option maxHeartbeats 2000000 in
 /-- Uniform numerical bound for the complete preloaded consumer allowance.
 The polynomial prefactor retains reduced size and clause count. It is
 polynomial in ambient size and source length on the actual terminal density
 envelope, since scheduleWidth and scheduleRate are polynomially bounded.
 This does not establish the cost of producing the preloaded configuration. -/
-set_option maxHeartbeats 1000000 in
 theorem uniform_preloaded_rate (C : Nat) :
     ∃ E : Nat → Nat, SublinearExponent E ∧
       ∀ n N, N ≤ C*(scheduleScale n)^4*n →
@@ -392,9 +392,11 @@ theorem uniform_preloaded_rate (C : Nat) :
     calc
       _ ≤ 1000*(X+1)^5+2^(S n)+P*2^(J n)+1 := h₀
       _ ≤ 1000*(X+1)^5*2^e+2^e+P*2^e+2^e := by
+        have hbase : 1000*(X+1)^5 ≤ 1000*(X+1)^5*2^e := by
+          simpa only [Nat.mul_one] using Nat.mul_le_mul_left (1000*(X+1)^5) hp
         exact Nat.add_le_add
           (Nat.add_le_add (Nat.add_le_add
-            (by simpa using Nat.mul_le_mul_left (1000*(X+1)^5) hp) h1)
+            hbase h1)
             (Nat.mul_le_mul_left P h2)) hp
       _ = (1000*(X+1)^5+P+2)*2^e := by ring
       _ ≤ _ := Nat.mul_le_mul_right _ hsum
@@ -409,8 +411,7 @@ theorem uniform_preloaded_rate (C : Nat) :
       have hA : A^5 = 2000^5*(X+1)^25 := by
         unfold A
         rw [Nat.mul_pow, ← Nat.pow_mul]
-      rw [hA, Nat.mul_comm e 5]
-      ac_rfl
+      rw [hA, Nat.mul_comm e 5, ← Nat.mul_assoc 3000 (2000^5) ((X+1)^25)]
 
 #print axioms uniform_preloaded_rate
 #print axioms all_mask_count_le
