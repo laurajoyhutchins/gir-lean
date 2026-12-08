@@ -116,3 +116,18 @@ Four existing modules staged independently of the pending stream consumer (#114)
 - `InsertionKeyMachine`: `bb3c73974fd4ecea1289517a7c597a60b1eecee0`
 
 Synchronized #117 with the admitted #114 consumer; retained both import lists and verification targets. All four producer blobs unchanged. Combined focused gate includes the scheduled stream execution and canonical output tape.
+
+## Uniform rate and occurrence multiplicity packet
+
+After #121 full qualification (48084008034) and admission at a22509d72165f1574d1af584616069a3b4a855ae, consolidate exact source blobs from #123/#131 and #125. #123 full replay 48084594068 and focused 48084594202 passed. #131 focused 48088483019 passed; full replay pending at staging. #125 full replay 48084822580 and focused 48084822721 passed. Exact recursive tree comparison found no changed common native or vendor source files. Combined qualification is required before admission.
+
+- `GIR/Complexity/UniformBatchRate.lean`: `0257a7c9cfb74050e6c0afa975222fd6aadd859f`
+- `GIR/Complexity/UniformTerminalDensity.lean`: `f4e8250abcf8f06fc2b2bf6537b966437ccc1d88`
+- `GIR/Complexity/MultiplicityWord.lean`: `67080b6f6f33595f367d71fcb9c84c893514e53b`
+- `GIR/Complexity/MultiplicityMachine.lean`: `13d885e581ef4d862791dd45186e37ff8b4e9ec0`
+- `GIR/Complexity/MultiplicityCompiled.lean`: `2c2b100ec80f855eb35bdaf9cdc5296daf2c78cb`
+- `GIR/Complexity/UnusedHeaderMachine.lean`: `ca0a32feb68c23bb3db0ea879866ac0195b22e3c`
+- `GIR/Complexity/UnusedHeaderBoundary.lean`: `410cf7df3a60e8e035f2369535222964a9855e83`
+- `GIR/Complexity/MultiplicityBoundary.lean`: `1680a49dc1bf00e9f78aca083a9d3864fe92ced5`
+
+Density is discharged for admitted terminal formulas, not a raw DFS admission or producer cost theorem. Multiplicity commands consume loaded headers and words.
