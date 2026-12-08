@@ -80,4 +80,12 @@ import GIR.Complexity.AccumulatorExecution
 import GIR.Complexity.FinalizationBudget
 import GIR.Complexity.FinalizerPorts
 
+import GIR.Complexity.BatchRecordModel
+import GIR.Complexity.SchemeBatches
+import GIR.Complexity.ScheduledBatchMass
+import GIR.Complexity.BatchVolume
+import GIR.Complexity.ScheduledBatchVolume
+import GIR.Complexity.ScheduledStreamInput
+import GIR.Complexity.TermRecords
+
 /-! Public import root. No final ETH theorem is asserted. -/
