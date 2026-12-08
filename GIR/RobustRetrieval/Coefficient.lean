@@ -71,11 +71,29 @@ private theorem weightFold_tail (r d : Nat) :
       simp [Int.mul_neg, Int.neg_mul]
       omega
 
+/-- The executable sign needs only one parity test, not integer powering. -/
+def tailSign (d : Nat) (z : Int) : Int := if d % 2 = 0 then -z else z
+
+private theorem tailSign_eq (d : Nat) (z : Int) :
+    tailSign d z = (-1 : Int)^(d+1) * z := by
+  have hpow : (-1 : Int)^(d+1) = if d % 2 = 0 then -1 else 1 := by
+    induction d with
+    | zero => decide
+    | succ d ih =>
+      rw [Int.pow_succ, ih]
+      by_cases h : d % 2 = 0
+      · have h' : (d+1) % 2 ≠ 0 := by omega
+        simp [h, h']
+      · have h' : (d+1) % 2 = 0 := by omega
+        simp [h, h']
+  rw [hpow]
+  by_cases h : d % 2 = 0 <;> simp [tailSign, h]
+
 def coefficientFast (s t : Mask) (d : Nat) : Int :=
   if s.length = t.length then
     let r := miss s t
     if r ≤ d then 0
-    else (-1 : Int)^(d+1) * ((statsRun (r-1) d).1 : Int)
+    else tailSign d ((statsRun (r-1) d).1 : Int)
   else coefficient s t d
 
 theorem coefficientFast_eq (s t : Mask) (d : Nat) :
@@ -100,7 +118,7 @@ theorem coefficientFast_eq (s t : Mask) (d : Nat) :
       | succ r =>
         have h' : ¬ r+1 ≤ d := by omega
         rw [weightFold_tail]
-        simp [coefficientFast, hl, hr, h', statsRun_correct]
+        simp [coefficientFast, hl, hr, h', statsRun_correct, tailSign_eq]
   · simp [coefficientFast, hl]
 
 example : coefficientFast [true,true,true] [false,false,false] 0 = -1 := by decide
