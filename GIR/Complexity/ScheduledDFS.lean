@@ -568,4 +568,55 @@ theorem rawBody_execution {n : Nat} (F : RawCNF n)
 
 #print axioms rawBody_execution
 
+
+/-- The uniform visit envelope is applied to the same witness as the actual
+raw-body execution. Setup, export, and workspace-dependent cleanup are
+retained in the bound; no unmeasured traversal is substituted. -/
+theorem rawBody_runtime_envelope {n : Nat} (F : RawCNF n)
+    (threshold : List Bool) (leaf : Code) (d : Data)
+    (leafTime parameterBound bound : Nat)
+    (hwidth : ∀ C ∈ F, C.length ≤ 3)
+    (hthreshold : BinaryArithmetic.toNat threshold = scheduleThreshold n)
+    (hbody : d.stacks 265 = SparseCountProgram.encodeBody F)
+    (hheader : d.stacks 258 = Encoding.encodeNat n)
+    (hthresholdPort : d.stacks 259 = threshold)
+    (hpending : d.stacks 257 = [])
+    (htotal : d.stacks 260 = [])
+    (hleft : d.stacks 261 = [])
+    (hright : d.stacks 262 = [])
+    (hleafEmpty : d.stacks 263 = [])
+    (hlow : ∀ i, i.val < 256 → d.stacks i = [])
+    (hdimension : BinaryArithmetic.toNat (d.stacks 264) =
+      4 * BinaryArithmetic.toNat threshold ^ (3 - 1))
+    (hambient : BinaryArithmetic.toNat (d.stacks 267) = n)
+    (hparameterLength : (d.stacks 264).length ≤ parameterBound)
+    (hambientLength : (d.stacks 267).length ≤ n + 1)
+    (hsetup : stackBits d.stacks +
+      3300 * ((SparseCountProgram.encodeBody F).length + 1)^2 +
+      8 * SparseCountProgram.formulaBound n 3 + 16 ≤ bound)
+    (houter : outerSpace n F.length threshold.length ≤ bound)
+    (hleaf : LeafContract (n := n) 3 threshold parameterBound leaf leafTime bound) :
+    ∃ visits t e,
+      t ≤ 3300 * ((SparseCountProgram.encodeBody F).length + 1)^2 +
+        8 * SparseCountProgram.formulaBound n 3 + 16 +
+        ((SparseCharging.depthConstant 3 (scheduleThreshold n) * n + 1)^2 *
+          2^(n/scheduleScale n+1)) *
+          ((100000000 + SparsePriorityProgram.Selector.selectorCoefficient 3) *
+            outerVolume n F.length threshold.length ^ 4 + leafTime + 514 * bound) +
+        (2 * bound + 7 * (n + 1) + 12) ∧
+      BoundedEval (rawBodyCommand leaf) t d e (1224 * bound + 7 * n + 19) ∧
+      e.stacks 256 = binaryNat (rawCount F) ∧
+      Transitions 3 (scheduleThreshold n) visits
+        ⟨[⟨ExecCNF.normalize SAT.Literal.negate F, 0⟩], 0⟩ ⟨[], rawCount F⟩ := by
+  obtain ⟨visits,t,e,ht,he,hout,htrace,hsharp⟩ :=
+    rawBody_execution F threshold leaf d leafTime parameterBound bound
+      hwidth hthreshold hbody hheader hthresholdPort hpending htotal hleft hright
+      hleafEmpty hlow hdimension hambient hparameterLength hambientLength hsetup houter hleaf
+  have hvisit := rounded_visit_bound n visits hsharp
+  have hcost := visitTime_polynomial n F.length threshold.length leafTime bound
+  have hmul := Nat.mul_le_mul hvisit hcost
+  exact ⟨visits,t,e,by omega,he,hout,htrace⟩
+
+#print axioms rawBody_runtime_envelope
+
 end GIR.Complexity.ScheduledDFS
