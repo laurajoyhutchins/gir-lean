@@ -147,10 +147,17 @@ theorem readLiteral_eval {n : Nat} (l : SAT.Literal (Fin n))
   let b := literalState false false z (bits ++ rest) []
   let c : StructuredProgram.State 2 2 :=
     ⟨ParserProgram.pair false false, ParserProgram.pair (bits ++ rest) []⟩
-  have h := ParserProgram.unframe_trace bits rest v p
-  change Trace ParserProgram.unframeProgram _
-    ((projectState parserRegs id a).withPC (some ParserProgram.unframeProgram.entry))
-    (c.withPC none) at h
+  let aLocal : StructuredProgram.State 2 2 :=
+    ⟨ParserProgram.pair v p, ParserProgram.pair (Encoding.frame bits ++ rest) []⟩
+  have ha : projectState parserRegs id a = aLocal := by
+    apply congrArg₂ StructuredProgram.State.mk
+    · funext i; fin_cases i <;> rfl
+    · funext i; fin_cases i <;> rfl
+  have h : Trace ParserProgram.unframeProgram (9*bits.length+7)
+      ((projectState parserRegs id a).withPC (some ParserProgram.unframeProgram.entry))
+      (c.withPC none) := by
+    rw [ha]
+    exact ParserProgram.unframe_trace bits rest v p
   have hu := eval_call_from_state ParserProgram.unframeProgram parserRegs id a
     parserRegs.injective Function.injective_id h
   have hb : embedState parserRegs id a c = b := by
@@ -248,8 +255,11 @@ private theorem copy_eval (p z : Bool) (src original marks word : List Bool) :
     apply congrArg₂ StructuredProgram.State.mk
     · funext i; fin_cases i <;> rfl
     · funext i; fin_cases i <;> rfl
-  rw [he] at h
-  exact Eval.call _ h
+  have hc : Eval copyNumber (7*marks.length+5) a
+      ⟨readRegs a.regs 0 1 none, copyStacks 2 3 a.stacks⟩ :=
+    Eval.call _ h
+  rw [he] at hc
+  exact hc
 
 private theorem advance_eval (z : Bool) (src original marks word : List Bool) :
     Eval advanceNumber 3
@@ -291,8 +301,7 @@ theorem numberLiteral_eval (i : Nat) (v p z : Bool) (src original : List Bool) :
     ((copy_eval p z src original ms word).seq (advance_eval z src original ms (ms++word)))
   have hms : true::true::ms = List.replicate (2*(i+1)) true := by
     rw [show 2*(i+1)=2+2*i by omega]
-    simp only [List.replicate_add]
-    rfl
+    simp only [List.replicate_add] <;> rfl
   have hw : ms++word = Encoding.encodeNat (2*i+if z then 1 else 0) := by
     simp only [ms,word,Encoding.encodeNat,List.replicate_add,List.append_assoc]
   rw [hms,hw] at h
