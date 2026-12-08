@@ -1,3 +1,4 @@
+import GIR.Complexity.DFSResourceArithmetic
 import GIR.Complexity.UniformTerminalDensity
 import GIR.Complexity.Operational
 import OAI.Algorithms.SubexponentialSAT.SubexpNormalizationProgram
@@ -302,38 +303,8 @@ theorem outerSpace_polynomial (n clauses thresholdLength : Nat) :
     outerSpace n clauses thresholdLength ≤
       (100000000 + SparsePriorityProgram.Selector.selectorCoefficient 3) *
         outerVolume n clauses thresholdLength ^ 4 := by
-  let B := SparseCountProgram.formulaBound n 3
-  let X := outerVolume n clauses thresholdLength
-  have hx : 0 < X := by dsimp [X, outerVolume]; omega
-  have hb : B ≤ X := by dsimp [B, X, outerVolume]; omega
-  have hn : n + 1 ≤ X := by dsimp [X, outerVolume]; omega
-  have hc : clauses * 3 + 2 ≤ X := by dsimp [X, outerVolume]; omega
-  have ht : B + thresholdLength + 1 ≤ X := by dsimp [B, X, outerVolume]; omega
-  have hlin : 2 * B + 2 ≤ 2 * X := by dsimp [B, X, outerVolume]; omega
-  have hfront : SparseDFSBoundarySpace.frontierBound B (clauses * 3) ≤ 1 + 2 * X^2 := by
-    unfold SparseDFSBoundarySpace.frontierBound
-    calc
-      _ ≤ 1 + (2 * X) * X := Nat.add_le_add_left (Nat.mul_le_mul hlin hc) 1
-      _ = _ := by ring
-  have hsquare : (4 * B + 3)^2 ≤ 49 * X^2 := by
-    calc
-      _ ≤ (7 * X)^2 := Nat.pow_le_pow_left (by omega) _
-      _ = _ := by ring
-  have hsel := Nat.mul_le_mul_left
-    (SparsePriorityProgram.Selector.selectorCoefficient 3 + 24)
-    (Nat.pow_le_pow_left ht 4)
-  have h1 : X ≤ X^4 := by
-    simpa using Nat.pow_le_pow_right hx (by decide : 1 ≤ 4)
-  have h2 : X^2 ≤ X^4 := Nat.pow_le_pow_right hx (by decide)
-  have h4 : 1 ≤ X^4 := Nat.one_le_pow _ _ hx
-  have hbranch := Nat.mul_le_mul_left 620001 hsquare
-  change (n + 1 + SparseDFSBoundarySpace.frontierBound B (clauses * 3) + 11 * B + 13) +
-    ((SparsePriorityProgram.Selector.selectorCoefficient 3 + 24) * (B + thresholdLength + 1)^4) +
-    (SparseDFSBoundarySpace.frontierBound B (clauses * 3) + (n + 1) +
-      620001 * (4 * B + 3)^2) + 100 * (n + 1) ≤
-    (100000000 + SparsePriorityProgram.Selector.selectorCoefficient 3) * X^4
-  simp only [Nat.add_mul] at hsel ⊢
-  omega
+  exact DFSResourceArithmetic.outerSpace_le (SparseCountProgram.formulaBound n 3)
+    n clauses thresholdLength (SparsePriorityProgram.Selector.selectorCoefficient 3)
 
 /-- Per-visit controller work is polynomial plus the actual leaf time
 and the explicit linear cleanup cost in the common space allowance.
@@ -342,32 +313,9 @@ theorem visitTime_polynomial (n clauses thresholdLength leafTime bound : Nat) :
     visitTime 3 n (SparseCountProgram.formulaBound n 3) thresholdLength leafTime bound + 1 ≤
       (100000000 + SparsePriorityProgram.Selector.selectorCoefficient 3) *
         outerVolume n clauses thresholdLength ^ 4 + leafTime + 514 * bound := by
-  let B := SparseCountProgram.formulaBound n 3
-  let X := outerVolume n clauses thresholdLength
-  have hx : 0 < X := by dsimp [X, outerVolume]; omega
-  have hb : B ≤ X := by dsimp [B, X, outerVolume]; omega
-  have hn : n + 1 ≤ X := by dsimp [X, outerVolume]; omega
-  have ht : B + thresholdLength + 1 ≤ X := by dsimp [B, X, outerVolume]; omega
-  have hsquare : (4 * B + 3)^2 ≤ 49 * X^2 := by
-    calc
-      _ ≤ (7 * X)^2 := Nat.pow_le_pow_left (by omega) _
-      _ = _ := by ring
-  have hsel := Nat.mul_le_mul_left (SparsePriorityProgram.Selector.selectorCoefficient 3)
-    (Nat.pow_le_pow_left ht 4)
-  have hbranch := Nat.mul_le_mul_left 621000 hsquare
-  have hmax : max (621000 * (4 * B + 3)^2) (leafTime + 100 * (n + 1)) ≤
-      621000 * (4 * B + 3)^2 + (leafTime + 100 * (n + 1)) := by
-    exact max_le (by omega) (by omega)
-  have h1 : X ≤ X^4 := by
-    simpa using Nat.pow_le_pow_right hx (by decide : 1 ≤ 4)
-  have h2 : X^2 ≤ X^4 := Nat.pow_le_pow_right hx (by decide)
-  have h4 : 1 ≤ X^4 := Nat.one_le_pow _ _ hx
-  change visitTime 3 n B thresholdLength leafTime bound + 1 ≤
-    (100000000 + SparsePriorityProgram.Selector.selectorCoefficient 3) * X^4 +
-      leafTime + 514 * bound
-  unfold visitTime
-  simp only [Nat.add_mul, Nat.mul_add] at hbranch ⊢
-  omega
+  exact DFSResourceArithmetic.visitTime_le (SparseCountProgram.formulaBound n 3)
+    n clauses thresholdLength (SparsePriorityProgram.Selector.selectorCoefficient 3)
+    leafTime bound
 
 /-- The sharp visit exponent rounded upward once is sublinear in the
 original declared dimension, not the size of a reduced terminal. -/
