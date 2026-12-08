@@ -47,12 +47,26 @@ theorem initial_eq (a b g n : Nat) (f : Formula) :
       (ScheduledStreamInput.initial a b g (reduce n f).n (reduce n f).formula) := by
   symm
   apply embedState_eq_of_ports countRegs countStacks (frame n f) _ _ countRegs_inj countStacks_inj
-  · intro i; fin_cases i <;> rfl
+  · intro i
+    have h : (countRegs i).val < 19 := i.isLt
+    simp only [initial, dif_pos h]
+    congr 1
   · intro i hi
-    fin_cases i <;> first | rfl | exact (hi ⟨_,rfl⟩).elim
-  · intro i; fin_cases i <;> rfl
+    have h : ¬ i.val < 19 := by
+      intro h
+      apply hi
+      exact ⟨⟨i.val,h⟩,Fin.ext rfl⟩
+    simp only [initial,dif_neg h]
+  · intro i
+    have h : (countStacks i).val < 14 := i.isLt
+    simp only [initial,dif_pos h]
+    congr 1
   · intro i hi
-    fin_cases i <;> first | rfl | exact (hi ⟨_,rfl⟩).elim
+    have h : ¬ i.val < 14 := by
+      intro h
+      apply hi
+      exact ⟨⟨i.val,h⟩,Fin.ext rfl⟩
+    simp only [initial,dif_neg h]
 
 def consume : Code := .call
   (ProgramLinking.liftProgram ScheduledCountOutput.program countRegs countStacks)
@@ -81,8 +95,10 @@ theorem consume_eval (a b g n : Nat) (f : Formula)
     ha hab hg (reduce_validGraph n f hv)
   let d := embedState countRegs countStacks (frame n f) e
   have hd : Eval consume t (initial a b g n f) d :=
-    by rw [initial_eq]; exact eval_call_lifted ScheduledCountOutput.program countRegs countStacks (frame n f)
-      countRegs_inj countStacks_inj he
+    by
+      rw [initial_eq]
+      exact eval_call_lifted ScheduledCountOutput.program countRegs countStacks (frame n f)
+        countRegs_inj countStacks_inj he
   refine ⟨t,d,hd,ht,?_,?_,?_⟩
   · exact (embedState_stack countRegs countStacks (frame n f) e countStacks_inj 4).trans hout
   · rw [embedState_stack_frame countRegs countStacks (frame n f) e 14 (by decide)]
