@@ -12,7 +12,7 @@ open SubexpNormalizeProgram (filterState)
 abbrev Data := StructuredProgram.State 8 8
 abbrev Code := Cmd 8 8
 
-private def state (rs : Fin 8 → Bool) (source payload query copy tmp index acc scratch : List Bool) :
+def state (rs : Fin 8 → Bool) (source payload query copy tmp index acc scratch : List Bool) :
     Data := ⟨rs, ![source,payload,query,copy,tmp,index,acc,scratch]⟩
 
 private def cmpRegs : Fin 7 ↪ Fin 8 := Fin.castLEEmb (by decide)
