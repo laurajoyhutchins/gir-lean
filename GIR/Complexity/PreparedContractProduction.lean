@@ -27,6 +27,7 @@ theorem contractReceipt_value (p : Prepared) (eta gamma : Hints)
   simp [contractReceipt,clusterReceipts,SchemeBatches.contractPoly,
     physicalProductReceipt_value,List.map_map,Function.comp_def,
     preparedClusterPolynomialReceipt_value]
+  rfl
 
 /-- Reuse the certified support and count of actual assignment factors
 at every cluster accumulation prefix. No inference from final cancellation. -/
