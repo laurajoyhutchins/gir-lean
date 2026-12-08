@@ -84,6 +84,27 @@ theorem consumer_budget (a b g n : Nat) (f : Formula)
       (scheduledBatches a b g n f) ≤ timeBound a b g n f :=
   scheduled_stream_allowance a b g n f ha hab hg hv
 
+/-- Once the real consumer supplies its trace and existing budget, the
+scheduled input and time inequalities give a uniform all-prefix stack
+bound. The hypothesis is a trace of the actual fixed finite program, not
+an assumed implementation of the generator. -/
+theorem trace_resources (a b g n : Nat) (f : Formula)
+    (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
+    (hv : validGraph n (f.map (List.map Prod.fst)) = true)
+    (p : Program 19 14 l) (t : Nat)
+    (ht : t ≤ 4+ContractionStream.budget (binaryNat (scheduledCap a b g n))
+      (scheduledBucketExponent a b g n f) (scheduledBatches a b g n f)) :
+    t ≤ timeBound a b g n f ∧
+    ∀ j c, j ≤ t → Trace p j ((initial a b g n f).withPC (some p.entry)) c →
+      dataBits c ≤ inputBound a b g n f+timeBound a b g n f := by
+  have hT := Nat.le_trans ht (consumer_budget a b g n f ha hab hg hv)
+  have hI := initial_bits_le a b g n f ha hab hg hv
+  refine ⟨hT,?_⟩
+  intro j c hj htrace
+  have h := trace_dataBits p htrace
+  change dataBits c ≤ stackBits (initial a b g n f).stacks+j at h
+  omega
+
 #print axioms base_cap
 #print axioms base_zero
 #print axioms base_scratch
@@ -92,4 +113,5 @@ theorem consumer_budget (a b g n : Nat) (f : Formula)
 #print axioms initial_bits_le
 #print axioms initial_mass
 #print axioms consumer_budget
+#print axioms trace_resources
 end GIR.Complexity.ScheduledStreamInput
