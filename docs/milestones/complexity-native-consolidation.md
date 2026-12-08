@@ -103,3 +103,16 @@ Staged on #113 for qualification only. Source #102 head 3a8b4084d05d89eec3aed665
 - `CountOutputTape`: `9d8a8960b6143af3c309e5a5c51ce11613ef4c23`
 
 Gate: focused build of ScheduledStreamExecution and CountOutputTape (including recursive concrete machine closure), plus preceding arithmetic targets. Repair any failures before merging; no new proof-body implementation in this packet. The contract is for preloaded actual scheduled serialized input. Even successful qualification does not establish the measured production of those records, occurrence header production, final DFS composition or uniform end-to-end bit runtime. CountOutputMachine requires global nonnegativity; no per-contraction unsigned finalization. No vendor edits.
+
+#114 repaired exact focused CI passed (48008120886); merged into #8 at 1913d53389cb8c50bfcf4288574647fdbac1c48c. Full-root replay remains pending.
+
+## Production packet
+
+Four existing modules staged independently of the pending stream consumer (#114). FactorCheckReceipts passed exact focused CI on #94 (47948482211); ProducerFramingBudget and ProducerFrameMachine passed #106 focused CI (48000403079). InsertionKeyMachine was repaired on #107 (9ce16ca31c9f27ce32000b6b07edf5072745b1e2) by explicit equality cases instead of rewriting under a dependent Decidable instance. This changes no theorem statements or executable definitions. The repaired module is not yet qualified. Admission requires exact combined focused replay. Input framing adapters require preconstructed words; decoder receipts count source-level structural operations, not complete bit-machine production.
+
+- `FactorCheckReceipts`: `fcfeeee47e79eb547c5741493bee67361efe80be`
+- `ProducerFramingBudget`: `c3d37f04d9b811481464b61366ceec356037ad59`
+- `ProducerFrameMachine`: `ece9c52b6b0c39572633153ab497b4e30d1c9dfa`
+- `InsertionKeyMachine`: `bb3c73974fd4ecea1289517a7c597a60b1eecee0`
+
+Synchronized #117 with the admitted #114 consumer; retained both import lists and verification targets. All four producer blobs unchanged. Combined focused gate includes the scheduled stream execution and canonical output tape.

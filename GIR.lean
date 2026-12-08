@@ -108,4 +108,9 @@ import GIR.Complexity.Machine.ScheduledStreamExecution
 import GIR.Complexity.Machine.CountOutputMachine
 import GIR.Complexity.Machine.CountOutputTape
 
+import GIR.Complexity.Polynomial.FactorCheckStructuralCost
+import GIR.Complexity.Machine.InsertionKeyMachine
+import GIR.Complexity.Machine.ProducerFrameMachine
+import GIR.Complexity.Representation.ProducerFramingBudget
+
 /-! Public import root. No final ETH theorem is asserted. -/
