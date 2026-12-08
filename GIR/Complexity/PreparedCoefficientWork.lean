@@ -48,7 +48,7 @@ theorem placedCandidateVisits_le (g k n : Nat) (rows : List (List Nat))
 /-- Sum the exact work receipts for every coefficient candidate in the
 actual allocator. The default is unreachable: placed_coefficientWork_bound
 proves that each receipt is some. This is a component of preparation,
-not a receipt for all of prepareFast. -/
+not a receipt for all of prepare. -/
 def placedCoefficientWork (g k n d : Nat) (rows : List (List Nat)) : Nat :=
   ((copies (place g k n rows)).map fun b =>
     (b.map fun s => (b.map fun t =>
