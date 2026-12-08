@@ -1,5 +1,7 @@
 import GIR.Geography.OccupiedCodec
 
+open GIR.Algebra
+
 /-! Functional scheme contract on the executable Prepared representation.
     Construction time and coefficient-level counting are separate. -/
 namespace GIR.Counting

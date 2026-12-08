@@ -3,6 +3,8 @@ import GIR.Scheme.Definition
 import GIR.Geography.Embedding
 import GIR.RobustRetrieval.Linear
 
+open GIR.Algebra
+
 /-! Executable prepared retrieval, advice domains, split checks and support. No counting algorithm is imported. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval GIR.Embedding

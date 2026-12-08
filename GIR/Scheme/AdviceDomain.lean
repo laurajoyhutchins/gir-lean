@@ -1,5 +1,7 @@
 import GIR.Scheme.Validity
 
+open GIR.Algebra
+
 /-! Finite Cartesian advice domain facts. -/
 namespace GIR.Counting
 

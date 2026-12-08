@@ -1,5 +1,7 @@
 import GIR.Counting.GlobalContraction
 
+open GIR.Algebra
+
 /-! Eliminate the two advice enumerations over flat vectors.
 No equality or injectivity on the decoded advice type H is assumed. -/
 namespace GIR.Counting

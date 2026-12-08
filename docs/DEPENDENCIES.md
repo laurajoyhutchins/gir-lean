@@ -2,7 +2,7 @@
 
 The proof separates existence of a geographic retrieval scheme from the counting theorem that consumes it.
 
-- Foundations, Algebra and CNF: independent finite objects and algebraic laws.
+- Foundations, Algebra and CNF: independent finite objects and algebraic laws. Sparse polynomial definitions, coefficient equivalence, evaluation and ownership/degree lemmas live in `GIR.Algebra`; scheme-dependent degree propagation remains in `GIR.Counting`.
 - RobustRetrieval: constant-weight addresses, signed inclusion-exclusion, recovery and advice bounds.
 - Scheme: executable interface and proposed mathematical contract.
 - Geography: construction and certification of the concrete scheme.

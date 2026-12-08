@@ -1,5 +1,7 @@
 import GIR.Counting.WholeInputExpansion
 
+open GIR.Algebra
+
 /-! Final coefficientwise connection of the reference to the actual
 unchecked cluster product, with occurrence multiplicity intact. -/
 namespace GIR.Counting.MarkedExpansion

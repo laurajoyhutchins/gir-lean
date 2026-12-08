@@ -3,3 +3,4 @@ import GIRTests.Geographic
 import GIRTests.GenericCorrectness
 import GIRTests.Sparsification
 import GIRTests.CNF
+import GIRTests.Algebra

@@ -1,5 +1,7 @@
 import GIR.Counting.SelectionTruncation
 
+open GIR.Algebra
+
 namespace GIRTests
 open GIR.Counting GIR.RobustRetrieval
 

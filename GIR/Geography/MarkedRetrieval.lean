@@ -1,5 +1,7 @@
 import GIR.Geography.Prepared
 
+open GIR.Algebra
+
 /-! Local/remote polynomial view of a prepared linear decoder. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval GIR.Embedding

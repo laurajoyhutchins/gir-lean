@@ -1,6 +1,8 @@
 import GIR.Algebra.CoefficientAlgebra
 import GIR.Counting.SchemeCounter
 
+open GIR.Algebra
+
 /-! Exact coefficient-level expansion of the actual independent cluster sums.
     Exponentially large expansion lists are proof specifications only. -/
 namespace GIR.Counting

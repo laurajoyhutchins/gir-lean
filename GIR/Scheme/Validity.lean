@@ -2,6 +2,8 @@ import GIR.Scheme.Definition
 import GIR.Algebra.Evaluation
 import GIR.CNF.Syntax
 
+open GIR.Algebra
+
 /-! Candidate functional correctness contract for the generic engine.
 These are explicit obligations, not axioms or a claim that the concrete
 construction has discharged them. Cost bounds belong to a separate layer. -/

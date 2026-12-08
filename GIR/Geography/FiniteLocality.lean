@@ -2,6 +2,8 @@ import GIR.Geography.SchemeCorrespondence
 import GIR.Geography.PreparedView
 import GIR.Scheme.Validity
 
+open GIR.Algebra
+
 /-! Concrete finite geometric correctness properties. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval GIR.Embedding

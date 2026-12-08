@@ -1,6 +1,8 @@
 import GIR.Counting.GlobalMarkedExpansion
 import GIR.Counting.AdviceElimination
 
+open GIR.Algebra
+
 /-! Differential fixtures on the actual Lean executable, with nontrivial
 advice fibres, two axes, mixed marker vectors and an empty color. -/
 namespace GIRTests.ClusterFactorization

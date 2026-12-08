@@ -1,6 +1,8 @@
 import GIR.Counting.AssignmentMultiplicity
 import GIR.Counting.GenericExpansion
 
+open GIR.Algebra
+
 /-! Reindex the actual generic cluster contraction over global assignments.
 Expanded lists are proof-only specifications. -/
 namespace GIR.Counting

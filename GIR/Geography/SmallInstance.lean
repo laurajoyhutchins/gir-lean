@@ -1,5 +1,7 @@
 import GIR.Geography.PreparedRetrieval
 
+open GIR.Algebra
+
 /-! Candidate finite-size branch for the same geographic counting engine.
 No RIR data is needed: put all variables and readers in color zero and
 retrieve every requested variable directly. Pending qualification. -/

@@ -1,5 +1,7 @@
 import GIR.Counting.SchemeCounter
 
+open GIR.Algebra
+
 /-! Exact traversal of low-weight selections. The enumeration below is a
 proof specification, not runtime storage. -/
 namespace GIR.Counting

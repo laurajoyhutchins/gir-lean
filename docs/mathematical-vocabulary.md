@@ -15,9 +15,9 @@ Use one name for each mathematical object and distinguish the specification, exe
 | Coordinate | `axis` | \\(i\\) |
 | Cluster label | `color` | \\(c\\) |
 | Degree cutoff | `cap` | \\(\\kappa\\) |
-| Exponent vector | `Exponent` | \\(\\boldsymbol{\\alpha}\\) |
-| First eligible coordinate | `owner` | \\(\\operatorname{own}_{\\kappa}(\\boldsymbol{\\alpha})\\) |
-| Coefficient equivalence | `PolyEq` | equality of all coefficients |
+| Exponent vector | `GIR.Algebra.Exponent` | \\(\\boldsymbol{\\alpha}\\) |
+| First eligible coordinate | `GIR.Algebra.owner` | \\(\\operatorname{own}_{\\kappa}(\\boldsymbol{\\alpha})\\) |
+| Coefficient equivalence | `GIR.Algebra.PolyEq` | equality of all coefficients |
 
 The reference model count enumerates finite assignments and is not the fast algorithm.
 The generic signed count is a distinct executable; its equality with the model count is
@@ -27,6 +27,8 @@ single computation to which both exactness and operational complexity are attach
 
 ## Module ownership
 
+- `Algebra.Polynomial`: sparse signed polynomial representation and executable arithmetic.
+- `Algebra.CoefficientAlgebra`, `Algebra.Evaluation`, `Algebra.CoefficientOwner`, `Algebra.DegreeBounds`, `Algebra.OwnershipPartition`: coefficient equivalence, evaluation and generic ownership/degree laws.
 - `CNF.Syntax`: finite formula and literal types.
 - `CNF.Semantics`: satisfaction and exhaustive reference model count.
 - `Scheme.Definition`: executable interface and its operations.

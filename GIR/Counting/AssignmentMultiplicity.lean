@@ -1,6 +1,8 @@
 import GIR.Counting.GenericLocality
 import GIR.Scheme.Validity
 
+open GIR.Algebra
+
 /-! Exact local/global enumeration bijection, including empty clusters.
 Proof-only enumeration, generalized to the abstract Scheme interface. -/
 namespace GIR.Counting

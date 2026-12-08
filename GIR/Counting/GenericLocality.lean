@@ -1,5 +1,7 @@
 import GIR.Counting.SchemeCounter
 
+open GIR.Algebra
+
 /-! Local assignment coordinates and locality of the actual factors. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval

@@ -1,5 +1,7 @@
 import GIR.Geography.SmallInstance
 
+open GIR.Algebra
+
 /-! Integer-linear advice and exact recovery on the actual prepared scheme. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval GIR.Embedding

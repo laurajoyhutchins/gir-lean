@@ -2,7 +2,7 @@ import GIR.Algebra.Polynomial
 
 /-! Observational coefficient semantics of the actual sparse polynomial
     representation. Equality means equality of coefficients, not list order. -/
-namespace GIR.Counting
+namespace GIR.Algebra
 
 /-- Evaluate an arbitrary integer-linear functional on the stored coefficients. -/
 def observe (w : Exponent → Int) (p : Poly) : Int :=
@@ -259,4 +259,4 @@ theorem ownedSum_congr (cap axis : Nat) {p q : Poly} (h : PolyEq p q) :
 #print axioms polyEq_mul_assoc
 #print axioms ownedSum_congr
 
-end GIR.Counting
+end GIR.Algebra

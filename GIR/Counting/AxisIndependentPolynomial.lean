@@ -2,6 +2,8 @@ import GIR.Counting.CoefficientSum
 import GIR.Algebra.OwnershipPartition
 import GIR.Counting.DegreeAccounting
 
+open GIR.Algebra
+
 /-! All coordinate splits are representations of a single signed marked
 reference. Its admitted degree budget makes ownership exhaustive. -/
 namespace GIR.Counting

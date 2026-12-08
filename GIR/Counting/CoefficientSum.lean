@@ -3,6 +3,8 @@ import GIR.Counting.AdviceElimination
 import GIR.Counting.SelectionTruncation
 import GIR.Counting.GlobalMarkedExpansion
 
+open GIR.Algebra
+
 /-! Connect the actual streamed counter to the full marked polynomial
 observations. No executable loop is replaced by a reference oracle. -/
 namespace GIR.Counting

@@ -2,7 +2,7 @@ import GIR.Algebra.CoefficientOwner
 
 /-! Support invariants for the actual sparse signed polynomial operations.
 No positivity or canonical-key assumption is required. -/
-namespace GIR.Counting
+namespace GIR.Algebra
 
 /-- Predicate on every stored exponent, including zero coefficients and repeated keys. -/
 def StoredExponentsSatisfy (P : Exponent → Prop) (p : Poly) : Prop :=
@@ -233,4 +233,4 @@ theorem ownerFilter_eq_nil_of_axisDegree_gt_cap {w a hi lo cap : Nat} {p : Poly}
 #print axioms degreeBounds_product
 
 
-end GIR.Counting
+end GIR.Algebra

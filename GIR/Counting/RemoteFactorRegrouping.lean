@@ -1,6 +1,8 @@
 import GIR.Counting.MarkedExpansion
 import GIR.Scheme.Validity
 
+open GIR.Algebra
+
 /-! Width-safe identities and exact regrouping of selected remote factors.
 The operations below are the existing executable sparse polynomial operations. -/
 namespace GIR.Counting.MarkedExpansion

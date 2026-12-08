@@ -1,6 +1,8 @@
 import GIR.Counting.LocalAssignments
 import GIR.Geography.FiniteLocality
 
+open GIR.Algebra
+
 /-! Concrete compatibility lemmas for locality. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval GIR.Embedding

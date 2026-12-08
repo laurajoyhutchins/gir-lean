@@ -1,5 +1,7 @@
 import GIR.Counting.ModelCountEquality
 
+open GIR.Algebra
+
 /-! A deliberately non-first-owner end-to-end fixture, independent of
 geographic construction. Both positive unit clauses use marker [1,0],
 so the satisfying monomial [2,0] is owned only by axis one at cap one. -/

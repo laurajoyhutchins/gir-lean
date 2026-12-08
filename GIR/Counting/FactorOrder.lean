@@ -1,6 +1,8 @@
 import GIR.Counting.RemoteFactorRegrouping
 import GIR.Counting.AssignmentMultiplicity
 
+open GIR.Algebra
+
 /-! Multiplicity-preserving grouping and binary selection reindexing.
 Neither requires a decidable equality on incidence identifiers. -/
 namespace GIR.Counting.MarkedExpansion

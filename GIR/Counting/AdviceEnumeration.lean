@@ -1,6 +1,8 @@
 import GIR.Counting.SchemeCounter
 import GIR.Scheme.AdviceDomain
 
+open GIR.Algebra
+
 /-! Exact correspondence of streamed advice enumeration to the finite
 Cartesian product in the mathematical scheme contract. -/
 namespace GIR.Counting

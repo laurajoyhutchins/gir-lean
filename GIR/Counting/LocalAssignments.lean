@@ -1,6 +1,8 @@
 import GIR.Counting.ClusterExpansion
 import GIR.Counting.GenericLocality
 
+open GIR.Algebra
+
 /-! Concrete compatibility lemmas. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval GIR.Embedding

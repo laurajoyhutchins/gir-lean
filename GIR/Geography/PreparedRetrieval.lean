@@ -4,6 +4,8 @@ import GIR.Geography.MarkedRetrieval
 import GIR.Foundations.OccupiedLookup
 import GIR.Foundations.IndexedBlocks
 
+open GIR.Algebra
+
 /-! Candidate integration of the occupied-slot recovery theorem with the
 actual prepared hint and linear term representations. Pending kernel replay. -/
 namespace GIR.Counting

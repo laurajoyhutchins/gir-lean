@@ -2,7 +2,7 @@ import GIR.Algebra.Polynomial
 
 /-! The physical polynomial products refine ordinary scalar contraction
     at t=(1,...,1). The full coefficient-level refinement remains separate. -/
-namespace GIR.Counting
+namespace GIR.Algebra
 
 def atOne (p : Poly) : Int := (p.map Prod.snd).sum
 
@@ -79,4 +79,4 @@ theorem product_atOne (u : Nat) (ps : List Poly) :
 #print axioms scalar_atOne
 #print axioms mul_atOne
 #print axioms product_atOne
-end GIR.Counting
+end GIR.Algebra

@@ -1,6 +1,8 @@
 import GIR.Algebra.Polynomial
 import GIR.Foundations.BitWords
 
+open GIR.Algebra
+
 /-! Executable data and operators required by geographic counting.
 I is an incidence representation and H a decoded advice representation.
 The counting engine neither inspects nor constructs either representation. -/
