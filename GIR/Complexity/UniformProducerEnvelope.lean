@@ -6,7 +6,7 @@ import Mathlib.Tactic
 and a support/decoder overhead. Structural visits only, not machine time.
 The separation is exact enough to avoid redoing individual visit proofs. -/
 namespace GIR.Complexity.UniformProducerEnvelope
-open GIR.Counting GIR.Embedding GIR.RobustRetrieval
+open GIR.Counting GIR.Embedding GIR.RobustRetrieval GIR.Reduction
 open PreparedBatchProduction ScheduledBatchVolume
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
@@ -124,7 +124,8 @@ theorem uniform_receipts_given_factor (C : Nat) (G : Nat → Nat)
     (Nat.pow_le_pow_right (by decide : 0 < 2) (hb n N hN))
   refine ht.trans (h.trans ?_)
   rw [Nat.pow_add, Nat.pow_add]
-  simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
+  apply Nat.le_of_eq
+  ac_rfl
 
 /-- Primitive sizes actually appearing in the non-assignment budget.
 The support bases include intermediate products, not only final support. -/
@@ -141,10 +142,10 @@ def factorDimensions (a b g n : Nat) (f : Formula) : Nat :=
     p.placement.predicates.length+E+2^(2*k)+2^(2*p.placement.k)+
     (E+1)^(2*p.placement.k)+databaseSizeRun k
 
+set_option maxHeartbeats 2000000 in
 /-- Every non-assignment charge is a fixed polynomial of the explicit
 primitive dimensions. In particular no power of the batch count or
 assignment count is hidden inside a coefficient of this polynomial. -/
-set_option maxHeartbeats 1000000 in
 theorem batchFactor_polynomial (a b g n : Nat) (f : Formula) :
     batchFactor a b g n f ≤ 100*(factorDimensions a b g n f+1)^6 := by
   let p := scheduledPrepared a b g n f
@@ -164,20 +165,20 @@ theorem batchFactor_polynomial (a b g n : Nat) (f : Formula) :
   have hm : M = B+s.colors+F+K+O+p.keys.length+
       (p.blocks.map List.length).sum+p.blocks.length+p.placement.predicates.length+
       E+Q+R+U+T := rfl
-  have hB : B ≤ M := by omega
-  have hg : s.colors ≤ M := by omega
-  have hF : F ≤ M := by omega
-  have hK : K ≤ M := by omega
-  have hO : O ≤ M := by omega
-  have hkeys : p.keys.length ≤ M := by omega
-  have hslots : (p.blocks.map List.length).sum ≤ M := by omega
-  have hblocks : p.blocks.length ≤ M := by omega
-  have hpred : p.placement.predicates.length ≤ M := by omega
-  have hE : E ≤ M := by omega
-  have hQ : Q ≤ M := by omega
-  have hR : R ≤ M := by omega
-  have hU : U ≤ M := by omega
-  have hT : T ≤ M := by omega
+  have hB : B ≤ M := by rw [hm]; omega
+  have hg : s.colors ≤ M := by rw [hm]; omega
+  have hF : F ≤ M := by rw [hm]; omega
+  have hK : K ≤ M := by rw [hm]; omega
+  have hO : O ≤ M := by rw [hm]; omega
+  have hkeys : p.keys.length ≤ M := by rw [hm]; omega
+  have hslots : (p.blocks.map List.length).sum ≤ M := by rw [hm]; omega
+  have hblocks : p.blocks.length ≤ M := by rw [hm]; omega
+  have hpred : p.placement.predicates.length ≤ M := by rw [hm]; omega
+  have hE : E ≤ M := by rw [hm]; omega
+  have hQ : Q ≤ M := by rw [hm]; omega
+  have hR : R ≤ M := by rw [hm]; omega
+  have hU : U ≤ M := by rw [hm]; omega
+  have hT : T ≤ M := by rw [hm]; omega
   let l := (p.keys.length+2)*Q+1+(R+2)*T
   let v := l+R+(R+2)*R+1
   let c := E+v*E+(((U+2)*U+1)*U+1)*E+U+E+(U+2)*U+1
@@ -201,14 +202,15 @@ theorem batchFactor_polynomial (a b g n : Nat) (f : Formula) :
   calc
     _ ≤ M*(2*(2*M+1)+(((M+2)*M+1)*M+1)*M+(M+2)*M+2+X)+
         (((M+2)*M+1)*M+1)*M+M+M+1 := by gcongr
-    _ ≤ _ := by
+    _ ≤ 100*(M+1)^6 := by
       have h : 100*(M+1)^6 =
         (M*(2*(2*M+1)+(((M+2)*M+1)*M+1)*M+(M+2)*M+2+X)+
           (((M+2)*M+1)*M+1)*M+M+M+1) +
           (99*M^6+594*M^5+1486*M^4+1982*M^3+1489*M^2+593*M+99) := by
         unfold X C V L
         ring
-      omega
+      rw [h]
+      exact Nat.le_add_right _ _
 
 /-- A normalized terminal has at most one empty clause. Empty clauses
 must be treated explicitly: a literal-count bound alone does not bound
@@ -299,9 +301,9 @@ theorem prepared_dimensions_le (a b g N : Nat) (f : Formula)
       ((copies p).map List.length).sum ≤ 3*N ∧ (copies p).length ≤ 3*N+1
     exact ⟨hkeys,hsum,by omega⟩
 
+set_option maxHeartbeats 2000000 in
 /-- All non-assignment dimensions are dominated by one deliberately
 oversized support universe. The cluster-size slack is kept separate. -/
-set_option maxHeartbeats 1000000 in
 theorem factorDimensions_le (N r : Nat) (f : Formula)
     (hr : 3 ≤ r)
     (hv : validGraph N (f.map (List.map Prod.fst)) = true) :
@@ -381,14 +383,14 @@ theorem factorDimensions_le (N r : Nat) (f : Formula)
     simp only [Nat.one_mul] at h
     exact (Nat.add_le_add_right h 1).trans houter
   have hK : (F*(s.width*cap)+1)^s.width ≤ U := by
-    rw [hw]
-    exact (Nat.pow_le_pow_left hinner _).trans
-      (Nat.pow_le_pow_right (by omega) (by omega))
+    calc
+      _ ≤ D^s.width := Nat.pow_le_pow_left hinner s.width
+      _ ≤ U := Nat.pow_le_pow_right (by omega) (by omega)
   have hO : outerSupport s cap ≤ U := by
     change (s.colors*(F*(s.width*cap))+1)^s.width ≤ U
-    rw [hw]
-    exact (Nat.pow_le_pow_left houter _).trans
-      (Nat.pow_le_pow_right (by omega) (by omega))
+    calc
+      _ ≤ D^s.width := Nat.pow_le_pow_left houter s.width
+      _ ≤ U := Nat.pow_le_pow_right (by omega) (by omega)
   have hEU : (E+1)^(2*p.placement.k) ≤ U := by
     rw [hk]
     exact (Nat.pow_le_pow_left (show E+1 ≤ D by omega) _).trans
@@ -402,9 +404,9 @@ theorem factorDimensions_le (N r : Nat) (f : Formula)
     (E+1)^(2*p.placement.k)+databaseSizeRun k ≤ clusterBound 1 r r N+13*U
   omega
 
+set_option maxHeartbeats 2000000 in
 /-- The common support universe has a uniform sublinear exponent once
 the actual terminal row bound is applied. -/
-set_option maxHeartbeats 1000000 in
 theorem uniform_intermediate_support (C : Nat) :
     ∃ G : Nat → Nat, SublinearExponent G ∧
       ∀ n N, N ≤ C*(scheduleScale n)^4*n →
@@ -469,7 +471,7 @@ theorem uniform_intermediate_support (C : Nat) :
         change 2^t*(2^(P+1))^15 = _
         rw [show (2 : Nat)^(t+(P+1)*15) = 2^t*(2^(P+1))^15 by
           rw [Nat.pow_add,Nat.pow_mul]]
-      _ ≤ _ := Nat.pow_le_pow_right (by decide) (by
+      _ ≤ 2^((t+30)*P) := Nat.pow_le_pow_right (by decide) (by
         have h := Nat.mul_le_mul_left t hP
         simp only [Nat.mul_one] at h
         rw [Nat.add_mul]
@@ -478,7 +480,7 @@ theorem uniform_intermediate_support (C : Nat) :
   have hD : 32*(X+1)^4 ≤ 2^(5+L*4) := by
     calc
       _ ≤ 32*(2^L)^4 := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hXp 4)
-      _ = _ := by rw [Nat.pow_add,Nat.pow_mul]; rfl
+      _ = 2^(5+L*4) := by rw [Nat.pow_add,Nat.pow_mul]; rfl
   have hE : (5+L*4)*(2*k+1) ≤ A*s^15*P := by
     have hspos : 1 ≤ s^15 := Nat.pow_pos (by have := scheduleScale_ge n; omega)
     have hK : 2*k+1 ≤ 10241*s^15 := by omega
@@ -507,10 +509,10 @@ private theorem self_le_exp (x : Nat) : x ≤ 2^x := by
     have h := Nat.two_pow_pos x
     omega
 
+set_option maxHeartbeats 2000000 in
 /-- The full existing contraction and emission receipt has a uniform
 subexponential bound on normalized terminal inputs. This remains a
 structural source charge, not a measured machine execution theorem. -/
-set_option maxHeartbeats 1000000 in
 theorem uniform_terminal_receipt_rate :
     ∃ E : Nat → Nat, SublinearExponent E ∧
       ∀ n (F : RawCNF n),
@@ -562,12 +564,11 @@ theorem uniform_terminal_receipt_rate :
     omega
   have hfac : batchFactor 1 r r t.n t.formula ≤ (100*15^6)*2^(6*e) := by
     calc
-      _ ≤ 100*(factorDimensions 1 r r t.n t.formula+1)^6 :=
-        batchFactor_polynomial _ _ _ _
+      batchFactor 1 r r t.n t.formula ≤ 100*(factorDimensions 1 r r t.n t.formula+1)^6 :=
+        batchFactor_polynomial 1 r r t.n t.formula
       _ ≤ 100*(15*2^e)^6 := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hM 6)
       _ = _ := by
-        rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_comm e 6, Nat.mul_assoc]
-        rfl
+        rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_comm e 6, ← Nat.mul_assoc]
   have hr := schedule_parameters_valid n
   have hrec := actual_receipts_factored 1 r r t.n t.formula hr.1 hr.2.1 hr.2.2 hvalid
   have hj' := hj n t.n hN t.formula hvalid
@@ -575,7 +576,8 @@ theorem uniform_terminal_receipt_rate :
     (Nat.pow_le_pow_right (by decide : 0 < 2) hbound)
   refine hrec.trans (hmul.trans ?_)
   rw [Nat.pow_add,Nat.pow_add]
-  simp only [Nat.mul_assoc,Nat.mul_left_comm,Nat.mul_comm]
+  apply Nat.le_of_eq
+  ac_rfl
 
 #print axioms uniform_terminal_receipt_rate
 #print axioms uniform_intermediate_support
