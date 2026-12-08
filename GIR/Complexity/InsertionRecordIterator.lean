@@ -111,6 +111,7 @@ theorem callback_contract (e : Exponent) (H : Nat) :
   have hkeylen : (keyPayload f).length ≤ w.payload.length := by
     change (encodeRecords w.coordinates).length ≤ w.payload.length
     simp [TermWords.payload]
+    omega
   have hmlen : w.magnitude.length ≤ w.payload.length := by
     have hl := TermWords.payload_length w
     omega
