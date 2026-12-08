@@ -10,3 +10,4 @@ import GIRTests.Scheme
 import GIRTests.Geography
 
 import GIRTests.CountingInterface
+import GIRTests.ExactLeaf
