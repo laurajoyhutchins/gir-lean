@@ -100,3 +100,14 @@ All names below are relative to `GIR/Complexity/`, with the `.lean` suffix omitt
 - RetrievalMagnitude: import Geography/RetrievalCoefficientBounds and the expanded ClusterMass dependencies directly.
 
 The focused workflow discovers every complexity module recursively; branch-specific target names are migrated. Historical proof receipts are tied to their original revisions. Active child PRs must migrate their import paths before merging this change. No claims of new kernel qualification or end-to-end bit complexity are made here.
+
+## Producer additions on PR #8
+
+Source: `2f278cb534771971a022c851b589b6439aadfe6f`. Declaration names are preserved; only import paths change.
+
+| Previous module | Canonical module |
+| --- | --- |
+| FactorCheckReceipts | Polynomial/FactorCheckStructuralCost |
+| InsertionKeyMachine | Machine/InsertionKeyMachine |
+| ProducerFrameMachine | Machine/ProducerFrameMachine |
+| ProducerFramingBudget | Representation/ProducerFramingBudget |
