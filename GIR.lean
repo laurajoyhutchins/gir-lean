@@ -74,4 +74,10 @@ import GIR.Complexity.ScheduledBucketEnvelope
 import GIR.Complexity.BucketPrefixes
 import GIR.Complexity.BatchMassEnvelope
 
+import GIR.Complexity.SignedRefinement
+import GIR.Complexity.GeographicAccumulator
+import GIR.Complexity.AccumulatorExecution
+import GIR.Complexity.FinalizationBudget
+import GIR.Complexity.FinalizerPorts
+
 /-! Public import root. No final ETH theorem is asserted. -/

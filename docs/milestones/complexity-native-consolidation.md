@@ -57,3 +57,16 @@ Coordinated existing module replacements:
 - `GIR/Complexity/ScheduledBudgets.lean`: `cb194de8dde88c3d2acad9b9062f37a3e8e62006`
 
 Public declarations moved into native core modules retain their names; compatibility imports retain the prior surface. Three existing core-only changes have exact replay receipts; seven compatibility refactors have not been qualified in the full root. Prior prefix replay used the earlier NestedSignedTotals revision; #102 adds generic collector lemmas and retains the bucket definitions. This packet is a consolidation of previously verified native proof slices, not a fresh exact combined-head replay. The existing #8 CI jobs were still in progress when checked. No signed arithmetic machine, serializer, generator, complete leaf, or uniform runtime theorem is asserted. Do not merge #102 as a whole based on this packet.
+
+## Fourth packet: signed arithmetic and accumulator qualification
+
+The #110 combined focused run (48004108339) failed at ScheduledBudgets:102 because a declaration docstring was left before a #print directive by the decoder extraction. Fixed on #8 at 7c45873b0aa5514a7cc89fdf02bca27b5deb9701 by replacing it with an ordinary comment; no theorem body changed. Prior focused runs 48003029171 and 48003558092 passed.
+
+Proposed integration (not admitted until CI qualification):
+- `SignedRefinement`: `b61d018985d8172d0303e271c6b8dfa9ef68d89f`
+- `GeographicAccumulator`: `5ef1ed52ab9f4b427dda048519ada38722ad0bc7`
+- `AccumulatorExecution`: `45ae02077346cc15ddfdffeb41d461f7da8a1bad`
+- `FinalizationBudget`: `78332afb9e4a9af53b31e1036fb47707105b93e9`
+- `FinalizerPorts`: `2f4f90bc0e795997e17ed71c3b8ecde7fa4929de`
+
+SignedRefinement from #87: 23 audits, six examples, original proof bodies with focused transparent arithmetic dependency slices; the actual SignedArithmetic and BinaryArithmetic source blobs on #8 match its receipts exactly. GeographicAccumulator and AccumulatorExecution from #101's b80793c9c0939f6d7eb49cdf9db59464bda99b1e: all declarations compiled against full vendored proof bodies using the two previously documented local import-only overlays (LeanCompat, ParameterOrder). Exact vendor tree matches #8; shared native changes since that receipt are the previously consolidated support wrappers and generalized NestedSignedTotals. FinalizationBudget and FinalizerPorts from #99 were checked on unmodified Lean core. The packet includes only these five modules and the root/workflow registrations; no unverified finalizer controller or producer. The current exact combined-head replay is a gate, not an already established result. The accumulator execution theorem applies to preloaded canonical signed buckets and magnitude, not geographic input production or complete DFS.
