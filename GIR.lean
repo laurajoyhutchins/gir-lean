@@ -118,4 +118,9 @@ import GIR.Complexity.UnusedHeaderMachine
 import GIR.Complexity.UnusedHeaderBoundary
 import GIR.Complexity.MultiplicityBoundary
 
+import GIR.Complexity.PreloadedOccurrenceLeaf
+import GIR.Complexity.ProducerCoefficientMachine
+import GIR.Complexity.ProducerCoefficientAddition
+import GIR.Complexity.ProducerCoefficientCanonical
+
 /-! Public import root. No final ETH theorem is asserted. -/

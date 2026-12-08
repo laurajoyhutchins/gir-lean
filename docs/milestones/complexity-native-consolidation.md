@@ -131,3 +131,14 @@ After #121 full qualification (48084008034) and admission at a22509d72165f1574d1
 - `GIR/Complexity/MultiplicityBoundary.lean`: `1680a49dc1bf00e9f78aca083a9d3864fe92ced5`
 
 Density is discharged for admitted terminal formulas, not a raw DFS admission or producer cost theorem. Multiplicity commands consume loaded headers and words.
+
+## Unified preloaded leaf and signed coefficient arithmetic
+
+After #133 full qualification (48090670407) and admission at f039648406850b1e2e4c6a33deeafb416090e445, consolidate exact source blobs from #130 (full 48090438841, focused 48090438808) and #132 (full 48092648862, focused 48092648858). Both passed. Recursive exact tree comparison found no changed common native or vendor source files. Combined qualification is required before admission.
+
+- `GIR/Complexity/PreloadedOccurrenceLeaf.lean`: `c3dd4fb5bf8159e16f617075f3ced99af893c312`
+- `GIR/Complexity/ProducerCoefficientMachine.lean`: `64f0428568d1a854703a6ce4bc4b1d4c877aca50`
+- `GIR/Complexity/ProducerCoefficientAddition.lean`: `111b87949bc3df4e5d3d5db7c9a3c718211c3440`
+- `GIR/Complexity/ProducerCoefficientCanonical.lean`: `f8f42476dc148b8156c5120ddb99585b700ff930`
+
+The leaf consumes preloaded scheduled records and headers; arithmetic callbacks consume preloaded operands. Raw-input preparation and measured producer traversal remain open.
