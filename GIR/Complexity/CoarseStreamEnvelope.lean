@@ -226,6 +226,111 @@ theorem uniform_terminal_support_and_batches :
       Nat.add_le_add h1 (Nat.mul_le_mul_left P h2)
     _ = _ := by ring
 
+/-- Even the completely unrestricted mask count suffices for bounding
+its *binary length*, as opposed to bounding enumeration time. -/
+theorem all_mask_count_le (N cap : Nat) : maskLeafCount N cap ≤ 2^N := by
+  induction N generalizing cap with
+  | zero => simp [maskLeafCount]
+  | succ N ih =>
+    rw [maskLeafCount, Nat.pow_succ]
+    split
+    · have h := ih cap
+      omega
+    · have h := ih cap
+      have h' := ih (cap-1)
+      omega
+
+theorem upperExponent_le_succ (x : Nat) : upperExponent x ≤ x+1 :=
+  Nat.add_le_add_right (Nat.log2_le_self x) 1
+
+/-- The four numerical dimensions of the actual consumer have a fixed
+polynomial allowance even with extremely loose binary-width estimates.
+In particular the bound never charges coefficient magnitude as bit width. -/
+theorem numeric_dimensions_le (N r : Nat) (f : Formula)
+    (hr : 3 ≤ r)
+    (hv : validGraph N (f.map (List.map Prod.fst)) = true) :
+    let k := universalK (4*r)
+    let X := N+f.length+k+r+1
+    let w := (preparedView (scheduledPrepared 1 r r N f)).width
+    (upperExponent (scheduledCap 1 r r N)+1) + w +
+      coordinateWidth 1 r r N f + (scheduledBucketExponent 1 r r N f+1) ≤
+        1000*(X+1)^5 := by
+  dsimp only
+  let k := universalK (4*r)
+  let X := N+f.length+k+r+1
+  let s := preparedView (scheduledPrepared 1 r r N f)
+  let cap := scheduledCap 1 r r N
+  have hsch := scheduled_scheme 1 r r N f (by decide) (by omega) (by omega) hv
+  have hvalid := scheduled_scheme_valid 1 r r N f (by decide) (by omega) (by omega) hv
+  have hw : s.width = 2*k := by
+    change 2*(scheduledPrepared 1 r r N f).placement.k = 2*k
+    rw [hsch.dimensions.2]
+  have hg : s.colors = r := hsch.dimensions.1
+  have hvar : s.variables.length = N := hvalid.dimensions.1
+  have hpred : s.predicates.length = f.length := hvalid.dimensions.2
+  have he : s.incidences.length ≤ 3*N := scheduled_incidenceCount_le 1 r r N f hv
+  have hcap : cap ≤ 3*N := by
+    unfold cap scheduledCap
+    split
+    · omega
+    · simpa only [Nat.mul_one] using Nat.div_le_self (3*N) r
+  have hd : domainCard s.domains ≤ 2^(N/r) := by
+    simpa only [Nat.one_mul] using
+      scheduled_domainCard_le 1 r r N f (by decide) (by omega) (by omega) hv
+  have hdlog := upperExponent_le_of_le_pow _ _ hd
+  have hdiv := Nat.div_le_self N r
+  have hd' : upperExponent ((s.domains.map List.length).prod) ≤ N+1 := by
+    change upperExponent (domainCard s.domains) ≤ N+1
+    omega
+  have hm := upperExponent_le_of_le_pow _ _
+    (all_mask_count_le s.incidences.length cap)
+  have hm' : upperExponent (maskLeafCount s.incidences.length cap) ≤ 3*N+1 := by omega
+  have hwlog : upperExponent s.width ≤ 2*k+1 := by
+    rw [hw]
+    exact upperExponent_le_succ _
+  have hc : scheduledContractionExponent 1 r r N f ≤
+      r*(N+(1+(3*k+2)*(3*N))*(f.length+3*N)) := by
+    change s.colors*(s.variables.length+(1+(3*k+2)*s.incidences.length)*
+      (s.predicates.length+s.incidences.length)) ≤ _
+    rw [hg,hvar,hpred]
+    gcongr
+  have hb : scheduledBucketExponent 1 r r N f ≤
+      2*(N+1)+(3*N+1)+(2*k+1)+r*(N+(1+(3*k+2)*(3*N))*(f.length+3*N)) := by
+    change 2*upperExponent ((s.domains.map List.length).prod)+
+      upperExponent (maskLeafCount s.incidences.length cap)+upperExponent s.width+
+        scheduledContractionExponent 1 r r N f ≤ _
+    gcongr
+  have hcl : upperExponent cap+1 ≤ 3*N+2 := by
+    have h := upperExponent_le_succ cap
+    omega
+  have hcoord : coordinateWidth 1 r r N f ≤ 2*k*(3*N)+2 := by
+    change upperExponent (s.width*cap)+1 ≤ _
+    have h := upperExponent_le_succ (s.width*cap)
+    have hp : s.width*cap ≤ 2*k*(3*N) := by rw [hw]; gcongr
+    omega
+  have hN : N ≤ X := by dsimp [X]; omega
+  have hf : f.length ≤ X := by dsimp [X]; omega
+  have hk : k ≤ X := by dsimp [X]; omega
+  have hR : r ≤ X := by dsimp [X]; omega
+  change (upperExponent cap+1)+s.width+coordinateWidth 1 r r N f+
+    (scheduledBucketExponent 1 r r N f+1) ≤ 1000*(X+1)^5
+  calc
+    _ ≤ (3*N+2)+2*k+(2*k*(3*N)+2)+
+        (2*(N+1)+(3*N+1)+(2*k+1)+r*(N+(1+(3*k+2)*(3*N))*(f.length+3*N))+1) := by
+      rw [hw]
+      gcongr
+    _ ≤ (3*X+2)+2*X+(2*X*(3*X)+2)+
+        (2*(X+1)+(3*X+1)+(2*X+1)+X*(X+(1+(3*X+2)*(3*X))*(X+3*X))+1) := by
+      gcongr
+    _ ≤ _ := by
+      have h : 1000*(X+1)^5 =
+        ((3*X+2)+2*X+(2*X*(3*X)+2)+
+        (2*(X+1)+(3*X+1)+(2*X+1)+X*(X+(1+(3*X+2)*(3*X))*(X+3*X))+1)) +
+        (1000*X^5+4964*X^4+9976*X^3+9989*X^2+4988*X+991) := by ring
+      omega
+
+#print axioms all_mask_count_le
+#print axioms numeric_dimensions_le
 #print axioms uniform_terminal_support_and_batches
 #print axioms uniform_support_rate
 #print axioms volume_le
