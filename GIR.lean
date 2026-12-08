@@ -132,3 +132,5 @@ import GIR.Complexity.CoordinatePairReader
 import GIR.Complexity.CoordinatePairWriter
 
 import GIR.Complexity.CoordinateVectorLoop
+
+import GIR.Complexity.CoordinateVectorOutput
