@@ -177,6 +177,129 @@ theorem command_eval (e : Exponent) (H : Nat) (p : Poly) (base : Data)
     (invariant e H) (effect e) (admissible H) (callback_contract e H)
     (records p) trailer base hv hi v pr flag
 
+/-! Identify the ordered iterator history with the actual first-match
+cursor, without recomputing the search inside the command. The inspected
+list is stored in reverse order. In the exhausted case the iterator has
+consumed the terminating false tag, unlike the hit case. -/
+
+/-- The semantic search result used only to state the port postcondition. -/
+def search (e : Exponent) (rev : Poly) : Poly → Poly × Option (Int × Poly)
+  | [] => (rev,none)
+  | (f,v)::rest =>
+    if e = f then (rev,some (v,rest))
+    else search e ((f,v)::rev) rest
+
+def residual (hit : Option (Int × Poly)) (trailer : List Bool) : List Bool :=
+  match hit with
+  | none => trailer
+  | some (_,rest) => encodeRecords (records rest) ++ trailer
+
+theorem search_control (e : Exponent) (rev p : Poly) (trailer : List Bool) :
+    (records p).any (test e) = (search e rev p).2.isSome ∧
+    RecordPrograms.unread (test e) (records p) trailer =
+      residual (search e rev p).2 trailer := by
+  induction p generalizing rev with
+  | nil => exact ⟨rfl,rfl⟩
+  | cons t rest ih =>
+    rcases t with ⟨f,v⟩
+    by_cases he : e = f
+    · simp [records,search,RecordPrograms.unread,test_payload,he,residual]
+    · simpa only [records,List.map_cons,List.any_cons,test_payload,he,decide_false,
+        Bool.false_or,search,if_false,RecordPrograms.unread,Bool.false_eq_true] using
+        ih ((f,v)::rev)
+
+def retained (e : Exponent) (hit : Option (Int × Poly)) (d : Data) : Prop :=
+  match hit with
+  | none => d.stacks 4 = []
+  | some (v,_) => d.stacks 4 = (termWords binaryNat (e,v)).magnitude ∧
+      d.regs 12 = (termWords binaryNat (e,v)).negative
+
+theorem visits_exact (e : Exponent) (rev p : Poly) (base next : Data)
+    (hrev : base.stacks 10 = encodeRecords (records rev))
+    (hempty : base.stacks 4 = [])
+    (hv : RecordPrograms.Visits (test e) (effect e) (records p) base next) :
+    next.stacks 10 = encodeRecords (records (search e rev p).1) ∧
+      retained e (search e rev p).2 next := by
+  induction p generalizing rev base next with
+  | nil =>
+    change RecordPrograms.Visits (test e) (effect e) [] base next at hv
+    cases hv
+    exact ⟨hrev,hempty⟩
+  | cons t rest ih =>
+    rcases t with ⟨f,v⟩
+    let w := termWords binaryNat (f,v)
+    change RecordPrograms.Visits (test e) (effect e) (w.payload::records rest) base next at hv
+    have htest : test e w.payload = decide (e = f) := test_payload e f v
+    cases hv with
+    | hit ht hstep =>
+      have he : e = f := of_decide_eq_true (htest.symm.trans ht)
+      have hs := hstep.1
+      have hc := hstep.2
+      change next.stacks 10 = (if test e w.payload then base.stacks 10 else _) at hs
+      change (if test e w.payload then _ else _) at hc
+      rw [ht] at hs hc
+      simp only [ite_true] at hs hc
+      obtain ⟨z,hz,hm,hsg⟩ := hc
+      change readTermWords w.payload = some z at hz
+      rw [readTermWords_payload] at hz
+      have hz' : w = z := Option.some.inj hz
+      subst z
+      subst f
+      exact ⟨by simpa [search] using hs.trans hrev,
+        by simpa [search,retained,w] using And.intro hm hsg⟩
+    | miss ht hstep htail =>
+      have he : e ≠ f := by
+        intro h
+        simp [h] at htest
+        rw [ht] at htest
+        cases htest
+      have hs := hstep.1
+      have hc := hstep.2
+      change _ = (if test e w.payload then base.stacks 10 else _) at hs
+      change (if test e w.payload then _ else _) at hc
+      rw [ht] at hs hc
+      simp only [Bool.false_eq_true,if_false] at hs hc
+      have hrev' : _ = encodeRecords (records ((f,v)::rev)) :=
+        hs.trans (by rw [hrev]; rfl)
+      simpa only [search,he,if_false] using
+        ih ((f,v)::rev) _ next hrev' hc htail
+
+/-- Both terminal shapes, including the consumed list terminator in the
+exhausted case, are explicit in the actual finite trace postcondition. -/
+theorem exact_execution (e : Exponent) (H : Nat) (p : Poly) (base : Data)
+    (hi : invariant e H base)
+    (hp : ∀ term ∈ p, (termWords binaryNat term).magnitude.length ≤ H)
+    (hrev : base.stacks 10 = encodeRecords [])
+    (hempty : base.stacks 4 = []) (trailer : List Bool) (v pr flag : Bool) :
+    let result := search e [] p
+    ∃ (t : Nat) (out : Data),
+      Eval command t
+        (RecordPrograms.state ports base v pr flag (encodeRecords (records p)++trailer) []) out ∧
+      t ≤ 3+RecordPrograms.budget (cost e H) (records p) ∧ invariant e H out ∧
+      out.regs 4 = result.2.isSome ∧ out.stacks 0 = residual result.2 trailer ∧
+      out.stacks 10 = encodeRecords (records result.1) ∧ retained e result.2 out := by
+  dsimp only
+  obtain ⟨t,next,ht,hn,hvis,he⟩ := command_eval e H p base hi hp trailer v pr flag
+  obtain ⟨hfound,hunread⟩ := search_control e [] p trailer
+  obtain ⟨hprefix,hmag⟩ := visits_exact e [] p base next hrev hempty hvis
+  rw [hfound,hunread] at he
+  let out := RecordPrograms.state ports next false true (search e [] p).2.isSome
+    (residual (search e [] p).2 trailer) []
+  refine ⟨t,out,he,ht,?_,?_,?_,?_,?_⟩
+  · simpa [out,invariant,RecordPrograms.state,ports] using hn
+  · simp [out,RecordPrograms.state,ports]
+  · simp [out,RecordPrograms.state,ports]
+  · simpa [out,RecordPrograms.state,ports] using hprefix
+  · cases hh : (search e [] p).2 with
+    | none => simpa [out,retained,hh,RecordPrograms.state,ports] using hmag
+    | some pair =>
+      rcases pair with ⟨v,rest⟩
+      simpa [out,retained,hh,RecordPrograms.state,ports] using hmag
+
+#print axioms search_control
+#print axioms visits_exact
+#print axioms exact_execution
+
 #print axioms test_payload
 #print axioms reset_eval
 #print axioms callback_contract
