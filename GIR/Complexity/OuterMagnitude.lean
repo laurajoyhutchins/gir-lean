@@ -99,26 +99,9 @@ theorem countScheme_natAbs_le (s : Scheme I H) (cap C : Nat)
     _ ≤ (0 : Int).natAbs+D*(s.width*(D*(V*C))) := hh
     _ = _ := by simp only [Int.natAbs_zero,Nat.zero_add]; change D*(s.width*(D*(V*C))) = D^2*V*s.width*C; ring
 
-/-- Concrete decoder mass on exactly the enumerated advice domain, at
-the actual prepared incidence. This is the interface needed by the
-contraction envelope, not a bound on nonexistent incidence slots. -/
-theorem enumerated_prepare_linear_mass (p : Placement) (d : Nat) (f : Formula)
-    (eta : List Int) (he : eta ∈ adviceVectors (hintDomains (prepare p d f)))
-    (i : Incidence) (hi : i ∈ (prepare p d f).incidences)
-    (axis : Nat) (remote : Bool) (x : Nat → Bool) (B : Nat)
-    (hb : ∀ block ∈ copies p, block.length ≤ B) :
-    coefficientMass (schemeLinearPart (preparedView (prepare p d f))
-      (unpack (prepare p d f).keys.length (prepare p d f).blocks.length eta)
-      axis remote i x) ≤ 2^i.mask.length*(B+B) := by
-  have hr := enumerated_advice_row_bound (prepare p d f) eta he B i.copy
-    (by exact hb)
-  have hm := prepare_linear_mass p d f _ i hi axis remote x B hr
-  exact hm.trans (Nat.mul_le_mul_left _ (Nat.add_le_add_left (prepare_terms_length_le p d f i hi B hb) B))
-
 #print axioms foldl_natAbs_growth
 #print axioms adviceVectors_card
 #print axioms foldChoices_natAbs_growth
 #print axioms foldMasks_natAbs_growth
 #print axioms countScheme_natAbs_le
-#print axioms enumerated_prepare_linear_mass
 end GIR.Complexity
