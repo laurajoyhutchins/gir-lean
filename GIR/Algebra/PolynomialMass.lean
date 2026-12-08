@@ -1,5 +1,4 @@
 import GIR.Algebra.CoefficientAlgebra
-import Mathlib.Tactic
 
 /-! Physical coefficient mass for GIR's actual sparse signed list.
 This adapts the represented-product induction from the historical research
