@@ -126,5 +126,7 @@ import GIR.Complexity.ProducerCoefficientCanonical
 import GIR.Complexity.InsertionCoefficientRouting
 
 import GIR.Complexity.InsertionReplacement
+import GIR.Complexity.InsertionRecordSplice
+import GIR.Complexity.InsertionTerminal
 
 /-! Public import root. No final ETH theorem is asserted. -/
