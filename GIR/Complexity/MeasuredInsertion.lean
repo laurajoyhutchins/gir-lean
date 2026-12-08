@@ -51,7 +51,7 @@ theorem work_eval (k : Exponent) (c : Int) (H : Nat) (p : Poly) (d : Data)
   have har : InsertionCoefficientRouting.ready a := by
     intro i hi'
     have hv : 13 ≤ (InsertionCoefficientRouting.stackMap i).val := by
-      fin_cases i <;> decide at hi' ⊢
+      fin_cases i <;> first | decide | (exfalso; omega)
     rw [hst _ (by omega)]
     apply hclean <;> intro he <;> rw [he] at hv <;> omega
   have hac : ∀ i : Fin 24, 19 ≤ i.val → a.stacks i = [] := by
