@@ -540,4 +540,88 @@ theorem cycleBody_eval (d : Data) (word tail : List Bool) (tag : Bool)
 
 #print axioms cycleBody_eval
 
+
+/-- Path edges in their actual visitation order, excluding the closing
+edge. The last retained word is defined by the same successive path. -/
+def pathEdges (first : List Bool) : List (List Bool) → List (List Bool)
+  | [] => []
+  | w::ws => edgeWord first w :: pathEdges w ws
+
+def pathEnd (first : List Bool) : List (List Bool) → List Bool
+  | [] => first
+  | w::ws => pathEnd w ws
+
+private def pathCursor (words : List (List Bool)) (suffix : List Bool) : List Bool :=
+  match words with
+  | [] => suffix
+  | w::ws => Encoding.frame w++Encoding.encodeList id ws++suffix
+
+/-- The actual group path loop produces every consecutive edge, in
+reverse accumulator order. It preserves the retained first member
+and marker stack. The bound is linear in the number of edges and
+the maximum encoded member width. -/
+set_option maxHeartbeats 3000000 in
+theorem cycleLoop_eval (d : Data) (words acc : List (List Bool))
+    (suffix : List Bool) (B : Nat)
+    (hprev : (d.stacks 25).length ≤ B)
+    (hwords : ∀ w ∈ words, w.length ≤ B)
+    (hsource : d.stacks 21 = pathCursor words suffix)
+    (hrows : d.stacks 9 = Encoding.encodeList id acc)
+    (htag : d.regs 10 = !words.isEmpty)
+    (hscratch : ∀ j : Fin 32, j = 23 ∨ j = 26 ∨ j = 27 ∨ j = 28 ∨ j = 29 →
+      d.stacks j = []) :
+    ∃ t e, t ≤ (60*(2*B+4)+1)*words.length+1 ∧
+      Eval (.while 10 cycleBody) t d e ∧
+      e.stacks 9 = Encoding.encodeList id ((pathEdges (d.stacks 25) words).reverse++acc) ∧
+      e.stacks 25 = pathEnd (d.stacks 25) words ∧ e.stacks 21 = suffix ∧
+      (∀ j : Fin 32, j ≠ 9 → j ≠ 25 → j ≠ 21 → e.stacks j = d.stacks j) ∧
+      e.regs 10 = false ∧ e.regs 11 = (d.regs 11 || !words.isEmpty) ∧
+      (∀ j : Fin 12, 3 ≤ j.val → j ≠ 10 → j ≠ 11 → e.regs j = d.regs j) := by
+  induction words generalizing d acc with
+  | nil =>
+    have hf : d.regs 10 = false := htag
+    refine ⟨1,d,by simp,Eval.while_false hf,?_,rfl,hsource,?_,hf,?_,?_⟩
+    · simpa [pathEdges] using hrows
+    · intros; rfl
+    · simp
+    · intros; rfl
+  | cons w ws ih =>
+    let tail := pathCursor ws suffix
+    let tag := !ws.isEmpty
+    have hword := hwords w (by simp)
+    have hs : d.stacks 21 = Encoding.frame w++tag::tail := by
+      rw [hsource]
+      cases ws <;> rfl
+    obtain ⟨t,a,ht,he,has,ha10,ha11,har⟩ :=
+      cycleBody_eval d w tail tag hs
+        (hscratch 23 (by simp)) (hscratch 26 (by simp))
+        (hscratch 27 (by simp)) (hscratch 28 (by simp)) (hscratch 29 (by simp))
+    have ha25 : a.stacks 25 = w := by simp [has]
+    have ha21 : a.stacks 21 = tail := by simp [has]
+    have ha9 : a.stacks 9 = Encoding.encodeList id (edgeWord (d.stacks 25) w::acc) := by
+      simp [has,hrows,Encoding.encodeList]
+    have haf (j : Fin 32) (h9 : j ≠ 9) (h25 : j ≠ 25) (h21 : j ≠ 21) :
+        a.stacks j = d.stacks j := by simp [has,h9,h25,h21]
+    have hascratch (j : Fin 32)
+        (hj : j = 23 ∨ j = 26 ∨ j = 27 ∨ j = 28 ∨ j = 29) : a.stacks j = [] := by
+      rcases hj with h|h|h|h|h <;> subst j <;> simp [has,hscratch]
+    obtain ⟨u,e,hu,hl,he9,he25,he21,hef,he10,he11,her⟩ :=
+      ih a (edgeWord (d.stacks 25) w::acc) (by rw [ha25]; exact hword)
+        (fun x hx => hwords x (by simp [hx])) ha21 ha9 ha10 hascratch
+    have htrue : d.regs 10 = true := htag
+    refine ⟨t+u+1,e,?_,Eval.while_true htrue he hl,?_,?_,he21,?_,he10,?_,?_⟩
+    · have hstep : t ≤ 60*(2*B+4) := by omega
+      simp only [List.length_cons,Nat.mul_succ]
+      omega
+    · rw [ha25] at he9
+      simpa only [pathEdges,List.reverse_cons,List.append_assoc,List.singleton_append] using he9
+    · simpa only [pathEnd,ha25] using he25
+    · intro j h9 h25 h21
+      exact (hef j h9 h25 h21).trans (haf j h9 h25 h21)
+    · simp [he11,ha11]
+    · intro j hj h10 h11
+      exact (her j hj h10 h11).trans (har j hj h10 h11)
+
+#print axioms cycleLoop_eval
+
 end GIR.Complexity.OccurrenceReductionMachine
