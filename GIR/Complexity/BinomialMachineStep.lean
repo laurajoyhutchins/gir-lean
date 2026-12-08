@@ -12,7 +12,7 @@ open OAI.Algorithms.SubexponentialSAT
 open BitProgram StructuredCalls BinaryArithmetic GIR.RobustRetrieval
 open GIR.Complexity.BinomialStepBoundary
 
-set_option maxHeartbeats 2000000
+set_option maxHeartbeats 400000
 
 abbrev Data := StructuredProgram.State 8 15
 abbrev Code := Cmd 8 15
@@ -22,7 +22,16 @@ Ports 4--9 are stage outputs and division work, ports 10--14 arithmetic
 scratch. The logical layout does not depend on any numerical parameter. -/
 def state (regs : Fin 8 → Bool) (c f a : List Bool) (y : Nat)
     (product input quotient total : List Bool) : Data :=
-  ⟨regs, ![c,f,a,List.replicate y true,product,[],[],input,quotient,total,[],[],[],[],[]]⟩
+  ⟨regs, fun i => match i.val with
+    | 0 => c
+    | 1 => f
+    | 2 => a
+    | 3 => List.replicate y true
+    | 4 => product
+    | 7 => input
+    | 8 => quotient
+    | 9 => total
+    | _ => []⟩
 
 def work : Fin 5 ↪ Fin 15 where
   toFun := ![10,11,12,13,14]
@@ -116,9 +125,11 @@ theorem divide_eval (regs : Fin 8 → Bool) (c f a w : List Bool) (n j : Nat)
   let x := DivisionMachine.frame (UnaryCancelMachine.data (regs ∘ divRegs) 0 (j+1) 0) w.reverse []
   let z := DivisionMachine.ready rs 0 (j+1) [] q
   change StructuredProgram.Eval DivisionMachine.command t x z at he
-  have htrace := StructuredProgram.compiled_halt_trace he 3 4
+  have htrace : Trace DivisionMachine.program (t+1)
+      (x.withPC (some DivisionMachine.program.entry)) (z.withPC none) :=
+    StructuredProgram.compiled_halt_trace he 3 4
   have hcall := eval_call_lifted DivisionMachine.program divRegs divStacks d
-    divRegs_injective divStacks_injective htrace
+    divRegs_injective divStacks_injective (a := x) (b := z) htrace
   have hstart : embedState divRegs divStacks d x = d := by
     apply embedState_eq_of_ports divRegs divStacks d d x divRegs_injective divStacks_injective
     · intro i; rfl
@@ -151,7 +162,7 @@ theorem add_eval (regs : Fin 8 → Bool) (c f a q : List Bool) (y : Nat) :
   have hs : Function.update d.stacks addPorts.out s =
       (state rf c f a y [] [] q s).stacks := by
     funext i
-    fin_cases i <;> simp [d,state,addPorts,Function.update]
+    fin_cases i <;> rfl
   rw [hs] at he
   exact ⟨t,rf,s,he,hv,hw,ht⟩
 
