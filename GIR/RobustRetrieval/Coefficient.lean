@@ -1,5 +1,4 @@
 import GIR.RobustRetrieval.Linear
-import Mathlib.Tactic
 
 /-! Replace the retrieval coefficient's signed subset enumeration by a
 single distance computation and exact consecutive-binomial arithmetic.
@@ -8,14 +7,10 @@ even the behavior on unequal-length masks. -/
 namespace GIR.Linear
 open GIR.RobustRetrieval
 
-/-- Signed subset sum after the available positions have been compressed
-to their number. This is a proof recurrence, not the fast algorithm. -/
 private def weightFold : Nat → (Nat → Int) → Int
   | 0, f => f 0
   | r+1, f => weightFold r f - weightFold r (fun j => f (1+j))
 
-/-- Only positions selected by s but absent from t may contribute. The
-other positions contribute a single branch or a zero branch. -/
 private theorem weightFold_eq (s t : Mask) (f : Nat → Int)
     (hl : s.length = t.length) :
     signedFold s (fun u => if disjoint u t then f (weight u) else 0) =
@@ -31,19 +26,18 @@ private theorem weightFold_eq (s t : Mask) (f : Nat → Int)
       cases a <;> cases b
       · simpa [signedFold, disjoint, weight, miss] using ih t f h
       · simpa [signedFold, disjoint, weight, miss] using ih t f h
-      · have hh := congrArg₂ (fun x y : Int => x-y)
-          (ih t f h) (ih t (fun j => f (1+j)) h)
-        simpa [signedFold, disjoint, weight, miss,
-          Nat.add_comm 1 (miss s t), weightFold] using hh
+      · simp only [signedFold, disjoint, Bool.false_and, Bool.not_false,
+          Bool.true_and, weight, Bool.false_eq_true, ite_false, ite_true, Nat.zero_add, miss]
+        rw [ih t f h, ih t (fun j => f (1+j)) h]
+        rw [Nat.add_comm 1 (miss s t)]
+        rfl
       · simpa [signedFold, disjoint, weight, miss, fold_zero] using ih t f h
 
 private theorem weightFold_one (r : Nat) :
     weightFold (r+1) (fun _ => 1) = 0 := by
   change weightFold r (fun _ => 1) - weightFold r (fun _ => 1) = 0
-  exact sub_self _
+  exact Int.sub_self _
 
-/-- Alternating upper binomial tail, valid even beyond the last term.
-Pascal recurrence is used only in the proof. -/
 private theorem weightFold_tail (r d : Nat) :
     weightFold (r+1) (fun j => if d < j then 1 else 0) =
       (-1 : Int)^(d+1) * (binom r d : Int) := by
@@ -51,8 +45,7 @@ private theorem weightFold_tail (r d : Nat) :
   | zero =>
     cases d with
     | zero => simp [weightFold, binom]
-    | succ d =>
-      simp [weightFold, binom, show ¬ d+1 < 1 by omega]
+    | succ d => simp [weightFold, binom, show ¬ d+1 < 1 by omega]
   | succ r ih =>
     cases d with
     | zero =>
@@ -74,13 +67,10 @@ private theorem weightFold_tail (r d : Nat) :
         weightFold (r+1) (fun j => if d+1 < 1+j then 1 else 0) = _
       rw [hshift, ih (d+1), ih d]
       rw [show binom (r+1) (d+1) = binom r d + binom r (d+1) by rfl]
-      push_cast
-      rw [pow_succ (-1 : Int) (d+1)]
-      ring
+      rw [Int.natCast_add, Int.mul_add, Int.pow_succ (-1) (d+1)]
+      simp [Int.mul_neg, Int.neg_mul]
+      omega
 
-/-- Exact closed form on equal-length masks. A mismatched mask falls back
-to the original total function rather than silently changing its meaning.
-The admitted preparation path uses equal-length masks. -/
 def coefficientFast (s t : Mask) (d : Nat) : Int :=
   if s.length = t.length then
     let r := miss s t
@@ -88,8 +78,6 @@ def coefficientFast (s t : Mask) (d : Nat) : Int :=
     else (-1 : Int)^(d+1) * ((statsRun (r-1) d).1 : Int)
   else coefficient s t d
 
-/-- The accelerated executable uses the already-verified binomial loop;
-no subset enumeration remains on its equal-length path. -/
 theorem coefficientFast_eq (s t : Mask) (d : Nat) :
     coefficientFast s t d = coefficient s t d := by
   by_cases hl : s.length = t.length
@@ -106,7 +94,7 @@ theorem coefficientFast_eq (s t : Mask) (d : Nat) :
         · have hp : d < weight u := by omega
           simp [hu, hp, hd]
       unfold coefficient
-      rw [he, weightFold_eq s t _ hl]
+      rw [he, weightFold_eq s t (fun j => if d < j then 1 else 0) hl]
       cases hr : miss s t with
       | zero => omega
       | succ r =>
