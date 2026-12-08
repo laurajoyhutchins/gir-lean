@@ -115,7 +115,7 @@ theorem occupied_coefficient_distance {p q : Nat} (par : Parameters p q)
 
 /-- Each actual prepared incidence and each retained term originate from the
 same occupied copy, with the exact nonzero coefficient and marker. -/
-theorem prepared_term_origin (p : Placement) (d : Nat) (f : Formula)
+theorem prepared_term_origin (p : Placement) (d : Nat) (f : GIR.CNF.Formula)
     (i : Incidence) (hi : i ∈ (prepare p d f).incidences)
     (v : LinearTerm) (hv : v ∈ i.terms) :
     ∃ c ∈ copies p, ∃ s ∈ c, ∃ t ∈ c,
@@ -137,7 +137,7 @@ theorem prepared_term_origin (p : Placement) (d : Nat) (f : Formula)
     exact ⟨z.1,hc,s,hs,t,ht,rfl,rfl,rfl,rfl,(fun h => hne (beq_iff_eq.mpr h)),rfl⟩
 
 theorem prepared_term_support {a b : Nat} (par : Parameters a b)
-    (g n : Nat) (f : Formula) (hg : 2 ≤ g) (hk : 0 < par.k)
+    (g n : Nat) (f : GIR.CNF.Formula) (hg : 2 ≤ g) (hk : 0 < par.k)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true)
     (i : Incidence)
     (hi : i ∈ (prepare (place g par.k n (f.map (List.map Prod.fst))) par.d f).incidences)
@@ -197,7 +197,7 @@ theorem copies_total_length (p : Placement) :
     (dedup_nodup _) (fun s hs => List.mem_eraseDups.mpr (List.mem_map.mpr ⟨s,hs,rfl⟩))
   simpa [copies,List.map_map,Function.comp_def,List.countP_eq_length_filter,sum_ones] using h
 
-theorem prepared_length (p : Placement) (d : Nat) (f : Formula) :
+theorem prepared_length (p : Placement) (d : Nat) (f : GIR.CNF.Formula) :
     (prepare p d f).incidences.length = p.slots.length := by
   unfold prepare
   rw [List.length_flatMap]
@@ -232,7 +232,7 @@ private theorem max_cap (xs : List Nat) (a c : Nat) (ha : a ≤ c)
     exact ih (max a x) (Nat.max_le_of_le_of_le ha (h x (by simp))) (fun y hy => h y (by simp [hy]))
 
 /-- The actual prepared support gate, with an explicit sufficient marker cap. -/
-theorem support_admitted {a b : Nat} (par : Parameters a b) (g n cap : Nat) (f : Formula)
+theorem support_admitted {a b : Nat} (par : Parameters a b) (g n cap : Nat) (f : GIR.CNF.Formula)
     (hg : 2 ≤ g) (hk : 0 < par.k) (hb : 0 < b)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true)
     (hcap : 3*n*(a*(2*par.k)/b) ≤ (2*par.k)*cap) :
@@ -279,7 +279,7 @@ theorem support_admitted {a b : Nat} (par : Parameters a b) (g n cap : Nat) (f :
 
 /-- The scheduled cap has ample rounding slack because the local RIR
     tolerance is a/(4*b). The extra hypothesis is a finite small-size gate. -/
-theorem scheduled_support (a b g n : Nat) (f : Formula) (hp : 0 < a)
+theorem scheduled_support (a b g n : Nat) (f : GIR.CNF.Formula) (hp : 0 < a)
     (hq : 2*a < b) (hg : 2 ≤ g) (hv : validGraph n (f.map (List.map Prod.fst)) = true)
     (hn : b ≤ 3*a*n) :
     supportOK (prepare (place g (universalK (4*b)) n (f.map (List.map Prod.fst)))
@@ -339,7 +339,7 @@ theorem threshold_covers_rounding (a b g n : Nat) (ha : 0 < a) (hb : 0 < b)
 
 /-- All four actual admission gates in admittedRun pass above the same
     graph-independent threshold. No change to the counting runtime. -/
-theorem universal_prepared_admission (a b g n : Nat) (f : Formula)
+theorem universal_prepared_admission (a b g n : Nat) (f : GIR.CNF.Formula)
     (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true)
     (hn : paddingThreshold g (universalK (4*b)) ≤ n) :

@@ -9,12 +9,12 @@ No reference enumerator is invoked by the executable. -/
 namespace GIR.Counting
 open GIR.Embedding
 
-theorem modelCount_eq_oracle (n : Nat) (f : Formula) :
-    modelCount n f = oracle n f := rfl
+theorem modelCount_eq_oracle (n : Nat) (f : GIR.CNF.Formula) :
+    GIR.CNF.modelCount n f = oracle n f := rfl
 
 /-- On valid parameter and admitted graph inputs, the actual scheduled
 counter returns the exact finite model count, without refusal. -/
-theorem scheduledRun_exact (a b g n : Nat) (f : Formula)
+theorem scheduledRun_exact (a b g n : Nat) (f : GIR.CNF.Formula)
     (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
     scheduledRun a b g n f = some (oracle n f) := by
@@ -35,7 +35,7 @@ open GIR.Counting
 
 /-- Occurrence reduction and free-variable multiplicity are native
 theorems, not premises of this end-to-end bounded-width count. -/
-theorem scheduledOccurrenceRun_exact (a b g n : Nat) (f : Formula)
+theorem scheduledOccurrenceRun_exact (a b g n : Nat) (f : GIR.CNF.Formula)
     (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
     (hv : validInput n f = true) :
     scheduledOccurrenceRun a b g n f = some (oracle n f) :=

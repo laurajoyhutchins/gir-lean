@@ -6,7 +6,7 @@ open GIR.Counting GIR.RobustRetrieval
 
 /-- A finite reference enumeration of models, using the same words and
 literal semantics as the independent counting oracle. -/
-def models (n : Nat) (f : Formula) : List Mask :=
+def models (n : Nat) (f : GIR.CNF.Formula) : List Mask :=
   (words n).filter fun w => satisfies (fun j => w[j]!) f
 
 def freeVariables (n : Nat) (orig : List Nat) : List Nat :=
@@ -50,7 +50,7 @@ theorem freeVariables_length (n : Nat) (orig : List Nat)
   simp only [List.length_range] at hs
   omega
 
-theorem reduce_unused_exact (n : Nat) (f : Formula) (hv : validInput n f = true) :
+theorem reduce_unused_exact (n : Nat) (f : GIR.CNF.Formula) (hv : validInput n f = true) :
     (freeVariables n (reduce n f).originals).length = (reduce n f).unused := by
   exact freeVariables_length n _ (validInput_originals_lt n f hv)
 
@@ -59,7 +59,7 @@ theorem words_length (k : Nat) : (words k).length = 2^k := by
   | zero => rfl
   | succ k ih => simp [words, ih, Nat.pow_succ, Nat.mul_two]
 
-theorem unused_words_length (n : Nat) (f : Formula) (hv : validInput n f = true) :
+theorem unused_words_length (n : Nat) (f : GIR.CNF.Formula) (hv : validInput n f = true) :
     (words (freeVariables n (reduce n f).originals).length).length = 2^(reduce n f).unused := by
   rw [words_length, reduce_unused_exact n f hv]
 
@@ -85,7 +85,7 @@ private theorem word_ext (a b : Mask) (hl : a.length = b.length)
   rw [getElem!_pos a j ha, getElem!_pos b j hb] at he
   exact he
 
-private theorem satisfies_congr (f : Formula) (x y : Nat → Bool)
+private theorem satisfies_congr (f : GIR.CNF.Formula) (x y : Nat → Bool)
     (h : ∀ v ∈ f.flatten.map Prod.fst, x v = y v) : satisfies x f = satisfies y f := by
   apply Bool.eq_iff_iff.mpr
   simp only [satisfies, List.all_eq_true, List.any_eq_true]
@@ -93,15 +93,15 @@ private theorem satisfies_congr (f : Formula) (x y : Nat → Bool)
   · exact ⟨l, hl, by rwa [← h l.1 (List.mem_map.mpr ⟨l, List.mem_flatten.mpr ⟨row, hr, hl⟩, rfl⟩)]⟩
   · exact ⟨l, hl, by rwa [h l.1 (List.mem_map.mpr ⟨l, List.mem_flatten.mpr ⟨row, hr, hl⟩, rfl⟩)]⟩
 
-private theorem mem_models (n : Nat) (f : Formula) (w : Mask) :
+private theorem mem_models (n : Nat) (f : GIR.CNF.Formula) (w : Mask) :
     w ∈ models n f ↔ w.length = n ∧ satisfies (read w) f = true := by
   unfold models read
   rw [List.mem_filter, mem_words]
 
-private theorem models_nodup (n : Nat) (f : Formula) : (models n f).Nodup :=
+private theorem models_nodup (n : Nat) (f : GIR.CNF.Formula) : (models n f).Nodup :=
   List.Nodup.sublist List.filter_sublist (words_nodup n)
 
-private theorem reduce_vars_lt (n : Nat) (f : Formula) :
+private theorem reduce_vars_lt (n : Nat) (f : GIR.CNF.Formula) :
     ∀ v ∈ (reduce n f).formula.flatten.map Prod.fst, v < (reduce n f).n := by
   -- This is also needed by the later bounded-occurrence shape proof.
   intro v hv
@@ -110,7 +110,7 @@ private theorem reduce_vars_lt (n : Nat) (f : Formula) :
   rw [reduce_formula_copyGroups, List.mem_append] at hr
   rcases hr with hr | hr
   · -- Every numbered row literal uses an index below the flattened length.
-    have aux : ∀ (f : Formula) i, ∀ row ∈ numberRows f i, ∀ l ∈ row,
+    have aux : ∀ (f : GIR.CNF.Formula) i, ∀ row ∈ numberRows f i, ∀ l ∈ row,
         l.1 < i + f.flatten.length := by
       intro ff
       induction ff with
@@ -154,7 +154,7 @@ private theorem reduce_vars_lt (n : Nat) (f : Formula) :
     exact hidx
 
 
-private def pack (n : Nat) (f : Formula) (w : Mask) : Mask × Mask :=
+private def pack (n : Nat) (f : GIR.CNF.Formula) (w : Mask) : Mask × Mask :=
   let r := reduce n f
   (encode r.n (liftAssignment r.originals (read w)),
     (freeVariables n r.originals).map (read w))
@@ -163,7 +163,7 @@ private def combine (n : Nat) (orig : List Nat) (p : Mask × Mask) (v : Nat) : B
   if v ∈ orig then projectAssignment orig (read p.1) v
   else read p.2 ((freeVariables n orig).idxOf v)
 
-private def unpack (n : Nat) (f : Formula) (p : Mask × Mask) : Mask :=
+private def unpack (n : Nat) (f : GIR.CNF.Formula) (p : Mask × Mask) : Mask :=
   encode n (combine n (reduce n f).originals p)
 
 private theorem read_free_map (vs : List Nat) (w : Mask) (v : Nat) (hv : v ∈ vs) :
@@ -180,7 +180,7 @@ private theorem free_idxOf_getElem (n : Nat) (orig : List Nat) (j : Nat)
   have hn : (freeVariables n orig).Nodup := List.Nodup.sublist List.filter_sublist List.nodup_range
   exact (List.Nodup.getElem_inj hn).mp (List.getElem_idxOf hi)
 
-private theorem pack_mem (n : Nat) (f : Formula) (w : Mask)
+private theorem pack_mem (n : Nat) (f : GIR.CNF.Formula) (w : Mask)
     (hw : w ∈ models n f) :
     (pack n f w).1 ∈ models (reduce n f).n (reduce n f).formula ∧
     (pack n f w).2 ∈ words (freeVariables n (reduce n f).originals).length := by
@@ -194,7 +194,7 @@ private theorem pack_mem (n : Nat) (f : Formula) (w : Mask)
   · apply (mem_words _ _).mpr
     simp [pack]
 
-private theorem unpack_mem (n : Nat) (f : Formula) (p : Mask × Mask)
+private theorem unpack_mem (n : Nat) (f : GIR.CNF.Formula) (p : Mask × Mask)
     (hv : validInput n f = true) (hy : p.1 ∈ models (reduce n f).n (reduce n f).formula) :
     unpack n f p ∈ models n f := by
   have hp := project_satisfying_reduce n f (read p.1) hv ((mem_models _ _ _).mp hy).2
@@ -208,7 +208,7 @@ private theorem unpack_mem (n : Nat) (f : Formula) (p : Mask × Mask)
     simp [combine, hv'])]
   exact hp.1
 
-private theorem unpack_pack (n : Nat) (f : Formula) (w : Mask)
+private theorem unpack_pack (n : Nat) (f : GIR.CNF.Formula) (w : Mask)
     (_hv : validInput n f = true) (hw : w ∈ models n f) :
     unpack n f (pack n f w) = w := by
   have hlen := ((mem_models n f w).mp hw).1
@@ -232,7 +232,7 @@ private theorem unpack_pack (n : Nat) (f : Formula) (w : Mask)
     simp only [combine, hused, ↓reduceIte, pack]
     exact read_free_map _ _ _ hm
 
-private theorem pack_unpack (n : Nat) (f : Formula) (p : Mask × Mask)
+private theorem pack_unpack (n : Nat) (f : GIR.CNF.Formula) (p : Mask × Mask)
     (hv : validInput n f = true) (hy : p.1 ∈ models (reduce n f).n (reduce n f).formula)
     (hz : p.2 ∈ words (freeVariables n (reduce n f).originals).length) :
     pack n f (unpack n f p) = p := by
@@ -307,7 +307,7 @@ private theorem pairs_nodup (xs ys : List Mask) (hx : xs.Nodup) (hy : ys.Nodup) 
 /-- The exact finite reference count for the actual occurrence reduction.
 The proof is a bijection with a Cartesian product of reduced models and
 free-variable words; no enumerator is inserted into the fast counter. -/
-theorem occurrence_count_preserving (n : Nat) (f : Formula)
+theorem occurrence_count_preserving (n : Nat) (f : GIR.CNF.Formula)
     (hv : validInput n f = true) :
     (models n f).length = 2^(reduce n f).unused *
       (models (reduce n f).n (reduce n f).formula).length := by

@@ -82,7 +82,7 @@ theorem countP_single_of_nodup [BEq α] [LawfulBEq α] (xs : List α) (x : α)
     · have hne : y ≠ x := fun he => h.1 (he.symm ▸ ht)
       simp [hne,ih h.2 ht]
 
-theorem schemeClusterColor_bound (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem schemeClusterColor_bound (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (axis j : Nat) (ha : axis < s.width)
     (hj : j < s.variables.length) : s.variables[j]![axis]! < s.colors := by
   have hm : s.variables[j]! ∈ s.variables := by
@@ -178,7 +178,7 @@ theorem joinedWord_mem (s : Scheme I H) (axis : Nat) (bs : List Mask) :
 
 /-- Every global coordinate survives a round trip through the actual
     cluster enumeration, using only the concrete finite-color receipt. -/
-theorem joined_splitWord (s : Scheme I H) (n cap : Nat) (f : Formula) (h : SchemeValid s n cap f)
+theorem joined_splitWord (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula) (h : SchemeValid s n cap f)
     (axis : Nat) (ha : axis < s.width) (w : Mask)
     (hw : w ∈ words s.variables.length) :
     joinedWord s axis (splitWord s axis w) = w := by
@@ -242,7 +242,7 @@ theorem joinedWords_nodup (s : Scheme I H) (axis : Nat) :
   rw [split_joinedWord s axis a ha,split_joinedWord s axis b hb] at h
   exact h
 
-theorem joinedWords_mem (s : Scheme I H) (n cap : Nat) (f : Formula) (h : SchemeValid s n cap f)
+theorem joinedWords_mem (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula) (h : SchemeValid s n cap f)
     (axis : Nat) (ha : axis < s.width) (w : Mask) :
     w ∈ (assignmentChoices s axis).map (joinedWord s axis) ↔
       w ∈ words s.variables.length := by
@@ -256,7 +256,7 @@ theorem joinedWords_mem (s : Scheme I H) (n cap : Nat) (f : Formula) (h : Scheme
 
 /-- Full enumeration equivalence, not just an equality of cardinalities.
     Every global word occurs exactly once in the joined tuple list. -/
-theorem joinedAssignments_perm_variableWords (s : Scheme I H) (n cap : Nat) (f : Formula) (h : SchemeValid s n cap f)
+theorem joinedAssignments_perm_variableWords (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula) (h : SchemeValid s n cap f)
     (axis : Nat) (ha : axis < s.width) :
     ((assignmentChoices s axis).map (joinedWord s axis)).Perm
       (words s.variables.length) := by
@@ -275,7 +275,7 @@ theorem joinedAssignments_perm_variableWords (s : Scheme I H) (n cap : Nat) (f :
     rw [hz _ (fun ht => hw (hm.mp ht)),hz _ hw]
 
 /-- Exact multiplicity on the declared global variable domain. -/
-theorem joinedAssignments_perm_globalWords (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem joinedAssignments_perm_globalWords (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (axis : Nat) (ha : axis < s.width) :
     ((assignmentChoices s axis).map (joinedWord s axis)).Perm (words n) := by
   rw [← h.dimensions.1]

@@ -2,7 +2,7 @@ import GIR.SAT.Sparsification.Bridge
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseCountProgram
 import GIR.SAT.Reduction
 
-/-! Literal-slot bound at the actual GIR occurrence-copy boundary.
+/-! GIR.CNF.Literal-slot bound at the actual GIR occurrence-copy boundary.
 The proof of leaf_literal_degree_le is extracted from SparseBudget.leaf_occurrences_le,
 openai/math 4eaee87548250b2682affda7d05d947c05554bae (Apache-2.0). -/
 namespace GIR.Sparsification

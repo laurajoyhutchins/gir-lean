@@ -169,7 +169,7 @@ theorem width_product (u : Nat) (ps : List Poly) (h : ∀ p ∈ ps, WidthOK u p)
 
 /-- Faithful term dimensions are enough; no degree or support assumption
 beyond SchemeValid is needed to justify scalar units in the expansion. -/
-theorem width_linearPart (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem width_linearPart (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (remote : Bool)
     (i : I) (hi : i ∈ s.incidences) (x : Nat → Bool) :
     WidthOK s.width (schemeLinearPart s eta axis remote i x) := by
@@ -212,7 +212,7 @@ theorem chosenFactors_zip (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → B
     simp only [List.map_cons,chosenFactors,List.zipWith_cons_cons,selectedBranch]
     rw [ih]
 
-private theorem selectedLocal_width (s : Scheme I H) (n cap : Nat) (f : Formula)
+private theorem selectedLocal_width (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (x : Nat → Bool) (z : I × Bool)
     (hz : z.1 ∈ s.incidences) : WidthOK s.width (selectedLocal s eta axis x z) := by
   unfold selectedLocal
@@ -236,7 +236,7 @@ theorem any_map_snd (ins : List (I × Bool)) : (ins.map Prod.snd).any id = ins.a
   | nil => rfl
   | cons z zs ih => simp [ih]
 
-private theorem selectedBranch_split (s : Scheme I H) (n cap : Nat) (f : Formula)
+private theorem selectedBranch_split (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (x : Nat → Bool) (z : I × Bool)
     (hz : z.1 ∈ s.incidences) : PolyEq (selectedBranch s eta axis x z)
       (combinedFactor (selectedLocal s eta axis x z,selectedRemote s eta axis x z)) := by
@@ -268,7 +268,7 @@ private theorem neg_mul_left (a b : Poly) : PolyEq (mul (neg a) b) (neg (mul a b
 clause part times its selected remote factors. Each occurrence is retained,
 including duplicate incidences; the constant term is restored only when
 no remote factor was selected. -/
-theorem selectedClause_equiv_local_mul_remote (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem selectedClause_equiv_local_mul_remote (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis row : Nat) (selected : List (I × Bool)) (x : Nat → Bool)
     (hs : ∀ z ∈ selected, z.1 ∈ s.incidences) :
     let ins := selected.filter (fun e => (s.edge e.1).1 == row)

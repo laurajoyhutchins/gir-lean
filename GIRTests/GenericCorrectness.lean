@@ -21,13 +21,13 @@ private def twoUnitScheme : Scheme Nat Unit where
   localChecks := fun _ _ _ _ _ => true
   advice := fun _ => ()
 
-private def f : Formula := [[(0,true)],[(1,true)]]
+private def f : GIR.CNF.Formula := [[(0,true)],[(1,true)]]
 
 example : owner 1 [2,0] = some 1 := by decide
 example : countWithScheme twoUnitScheme 1 = 1 := by decide
-example : countWithScheme twoUnitScheme 1 = (modelCount 2 f : Int) := by decide
-example : modelCount 0 [] = 1 := by decide
-example : modelCount 0 [[]] = 0 := by decide
-example : modelCount 4 [[(0,true),(0,false)]] = 16 := by decide
+example : countWithScheme twoUnitScheme 1 = (GIR.CNF.modelCount 2 f : Int) := by decide
+example : GIR.CNF.modelCount 0 [] = 1 := by decide
+example : GIR.CNF.modelCount 0 [[]] = 0 := by decide
+example : GIR.CNF.modelCount 4 [[(0,true),(0,false)]] = 16 := by decide
 
 end GIRTests

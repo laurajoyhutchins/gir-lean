@@ -2,3 +2,4 @@ import GIRTests.AbstractScheme
 import GIRTests.Geographic
 import GIRTests.GenericCorrectness
 import GIRTests.Sparsification
+import GIRTests.CNF

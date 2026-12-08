@@ -9,7 +9,7 @@ open GIR.Counting
 
 /-- The geometric count receives the reduced formula, not the original
     formula. Multiply by the exact free-variable multiplicity. -/
-def count3Run (g k d cap n : Nat) (f : Formula) : Option Nat := do
+def count3Run (g k d cap n : Nat) (f : GIR.CNF.Formula) : Option Nat := do
   if !validInput n f then none else
   let r := reduce n f
   let c ← GIR.Counting.countRun g k d cap r.n r.formula
@@ -28,7 +28,7 @@ theorem edges_map_snd_eq (rows : List (List Nat)) :
 
 /-- Valid input always passes the actual downstream bounded-degree graph
     admission test after occurrence reduction. -/
-theorem reduce_validGraph (n : Nat) (f : Formula) (hv : validInput n f = true) :
+theorem reduce_validGraph (n : Nat) (f : GIR.CNF.Formula) (hv : validInput n f = true) :
     GIR.Embedding.validGraph (reduce n f).n ((reduce n f).formula.map (List.map Prod.fst)) = true := by
   unfold GIR.Embedding.validGraph
   rw [Bool.and_eq_true]
@@ -52,7 +52,7 @@ theorem reduce_validGraph (n : Nat) (f : Formula) (hv : validInput n f = true) :
 
 /-- The exact reduction theorem also holds for the downstream reference
     oracle. This does not assert correctness of the geographic counter. -/
-theorem occurrence_oracle_count_preserving (n : Nat) (f : Formula)
+theorem occurrence_oracle_count_preserving (n : Nat) (f : GIR.CNF.Formula)
     (hv : validInput n f = true) :
     GIR.Counting.oracle n f = 2^(reduce n f).unused *
       GIR.Counting.oracle (reduce n f).n (reduce n f).formula :=

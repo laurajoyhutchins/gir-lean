@@ -67,7 +67,7 @@ private theorem zipWith_self_map (cs : List α) (g : α → β) (f : α → β �
 
 /-- The marked reference expands over every original incidence occurrence
 with no duplication, including empty rows and duplicate incidence values. -/
-theorem markedReference_equiv_sum_selectedRows (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem markedReference_equiv_sum_selectedRows (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (x : Nat → Bool) :
     PolyEq (schemeMarkedReference s eta axis x)
       (sumPolys ((words s.incidences.length).map fun bs =>

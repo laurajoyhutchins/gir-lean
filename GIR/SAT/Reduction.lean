@@ -1,4 +1,4 @@
-import GIR.CSP.Instance
+import GIR.CNF.Syntax
 
 /-! Lemma 10: replace each occurrence by its own variable and impose a
     directed implication cycle for the copies of each original variable.
@@ -8,31 +8,31 @@ open GIR.Counting
 
 structure Reduced where
   n : Nat
-  formula : Formula
+  formula : GIR.CNF.Formula
   originals : List Nat
   unused : Nat
   deriving Repr
 
 /-- Occurrences are numbered in source order; every position is distinct. -/
-def numberRows : Formula → Nat → Formula
+def numberRows : GIR.CNF.Formula → Nat → GIR.CNF.Formula
   | [],_ => []
   | row::rest,i => (row.zipIdx.map fun (l,j) => (i+j,l.2)) ::
     numberRows rest (i+row.length)
 
-def cycle (ids : List Nat) : Formula :=
+def cycle (ids : List Nat) : GIR.CNF.Formula :=
   match ids with
   | [] | [_] => []
   | a::b::rest => ((a::b::rest).zip (b::rest++[a])).map fun (j,k) =>
     [(j,false),(k,true)]
 
-def reduce (n : Nat) (f : Formula) : Reduced :=
+def reduce (n : Nat) (f : GIR.CNF.Formula) : Reduced :=
   let orig := f.flatten.map Prod.fst
   let ids := orig.zipIdx
   let groups := (List.range n).map fun j => (ids.filter (fun x => x.1 == j)).map Prod.snd
   ⟨orig.length,numberRows f 0 ++ groups.flatMap cycle,orig,
     n-orig.eraseDups.length⟩
 
-def validInput (n : Nat) (f : Formula) : Bool :=
+def validInput (n : Nat) (f : GIR.CNF.Formula) : Bool :=
   f.all fun row => row.length ≤ 3 && row.all (fun l => l.1 < n)
 
 /-- Local equality enforced by a closed chain of implications. -/

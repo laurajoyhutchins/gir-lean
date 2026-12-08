@@ -16,9 +16,9 @@ variable {n : Nat}
 
 /-- The testing oracle and the reduction-side finite word count have the
 same semantics, including the ordering and multiplicity of words. -/
-theorem listModelCount_eq_oracle (n : Nat) (f : GIR.Counting.Formula) :
+theorem listModelCount_eq_oracle (n : Nat) (f : GIR.CNF.Formula) :
     listModelCount n f = GIR.Counting.oracle n f := by
-  have hrow (w : List Bool) (r : List GIR.Counting.Literal) :
+  have hrow (w : List Bool) (r : List GIR.CNF.Literal) :
       r.any (fun l => w[l.1]! == l.2) =
         r.any (fun (j,b) => w[j]! == b) := by
     induction r with
@@ -53,7 +53,7 @@ theorem scheduledLeaf_complete_of_reduced_count (a b g : Nat)
 graphs, not occurrence multiplicity or graph admission. -/
 theorem scheduledLeaf_complete_of_graph (a b g : Nat)
     (F : RawCNF n) (hw : ∀ C ∈ F, C.length ≤ 3)
-    (hc : ∀ (m : Nat) (q : GIR.Counting.Formula),
+    (hc : ∀ (m : Nat) (q : GIR.CNF.Formula),
       GIR.Embedding.validGraph m (q.map (List.map Prod.fst)) = true →
       GIR.Counting.scheduledRun a b g m q = some (GIR.Counting.oracle m q)) :
     scheduledLeaf a b g F = some (rawCount F) := by
@@ -79,7 +79,7 @@ theorem scheduledSparseRun_complete_of_reduced_counts (M a b g : Nat)
 
 theorem scheduledSparseRun_complete_of_graph (M a b g : Nat)
     (hM : 2 ≤ M) (F : RawCNF n) (hw : ∀ C ∈ F, C.length ≤ 3)
-    (hc : ∀ (m : Nat) (q : GIR.Counting.Formula),
+    (hc : ∀ (m : Nat) (q : GIR.CNF.Formula),
       GIR.Embedding.validGraph m (q.map (List.map Prod.fst)) = true →
       GIR.Counting.scheduledRun a b g m q = some (GIR.Counting.oracle m q)) :
     scheduledSparseRun M a b g F = some (rawCount F) := by

@@ -30,7 +30,7 @@ theorem copies_cover_slot (p : Placement) (s : Slot) :
     obtain ⟨key,_,rfl⟩ := List.mem_map.mp hc
     exact (List.mem_filter.mp hs).1
 
-theorem prepared_edge_coverage (p : Placement) (d : Nat) (f : Formula) (e : Edge) :
+theorem prepared_edge_coverage (p : Placement) (d : Nat) (f : GIR.CNF.Formula) (e : Edge) :
     e ∈ p.slots.map Slot.edge ↔ ∃ i ∈ (prepare p d f).incidences, i.edge = e := by
   constructor
   · intro he
@@ -48,10 +48,10 @@ theorem prepared_edge_coverage (p : Placement) (d : Nat) (f : Formula) (e : Edge
       (preparedSlot p d f) (fun _ => (0 : Nat)) i hi
     exact List.mem_map.mpr ⟨s,(copies_cover_slot p s).mpr ⟨c,hc,hs⟩,he⟩
 
-private def directInc (k row : Nat) (l : Literal) : Incidence :=
+private def directInc (k row : Nat) (l : GIR.CNF.Literal) : Incidence :=
   ⟨(row,l.1),0,[],l.2,[⟨l.1,1,List.replicate (2*k) 0⟩]⟩
 
-private theorem direct_edges_aux (k : Nat) (f : Formula) (start : Nat) :
+private theorem direct_edges_aux (k : Nat) (f : GIR.CNF.Formula) (start : Nat) :
     ((f.zipIdx start).flatMap (fun z => z.1.map (directInc k z.2))).map Incidence.edge =
       ((f.map (List.map Prod.fst)).zipIdx start).flatMap
         (fun z => z.1.map (fun j => (z.2,j))) := by
@@ -62,13 +62,13 @@ private theorem direct_edges_aux (k : Nat) (f : Formula) (start : Nat) :
       List.map_map,ih]
     rfl
 
-theorem direct_edges (g k n : Nat) (f : Formula) :
+theorem direct_edges (g k n : Nat) (f : GIR.CNF.Formula) :
     (directPrepared g k n f).incidences.map Incidence.edge =
       edges (f.map (List.map Prod.fst)) := direct_edges_aux k f 0
 
 /-- All graph incidences are represented; the prepared list also has the
     exact original incidence cardinality, even after reordering by block. -/
-theorem scheduled_edge_coverage (a b g n : Nat) (f : Formula) :
+theorem scheduled_edge_coverage (a b g n : Nat) (f : GIR.CNF.Formula) :
     let p := scheduledPrepared a b g n f
     let es := edges (f.map (List.map Prod.fst))
     p.incidences.length = es.length ∧
@@ -99,7 +99,7 @@ theorem scheduled_edge_coverage (a b g n : Nat) (f : Formula) :
       rw [← he]
       exact prepared_edge_coverage p d f e
 
-theorem prepared_marker_distance (p : Placement) (d : Nat) (f : Formula)
+theorem prepared_marker_distance (p : Placement) (d : Nat) (f : GIR.CNF.Formula)
     (i : Incidence) (hi : i ∈ (prepare p d f).incidences)
     (t : LinearTerm) (ht : t ∈ i.terms) :
     t.degree.sum = distance p.predicates[i.edge.1]! p.variables[t.varId]! := by
@@ -111,7 +111,7 @@ private theorem distance_self (x : Address) : distance x x = 0 := by
   | nil => rfl
   | cons a x ih => simp [distance,ih]
 
-theorem direct_marker_distance (g k n : Nat) (f : Formula)
+theorem direct_marker_distance (g k n : Nat) (f : GIR.CNF.Formula)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true)
     (i : Incidence) (hi : i ∈ (directPrepared g k n f).incidences)
     (t : LinearTerm) (ht : t ∈ i.terms) :
@@ -132,7 +132,7 @@ theorem direct_marker_distance (g k n : Nat) (f : Formula)
   rw [GIR.IndexedBlocks.get_replicate _ _ _ hr,GIR.IndexedBlocks.get_replicate _ _ _ hvar,
     distance_self,GIR.IndexedBlocks.sum_replicate_zero]
 
-theorem scheduled_geographic_distance (a b g n : Nat) (f : Formula)
+theorem scheduled_geographic_distance (a b g n : Nat) (f : GIR.CNF.Formula)
     (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
     let p := scheduledPrepared a b g n f

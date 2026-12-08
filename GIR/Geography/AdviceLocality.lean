@@ -31,7 +31,7 @@ theorem hintVector_side_congr (keys : List Mask) (b : List Slot)
       simp [hn]
   rw [hf]
 
-theorem place_checks_congr (g k n d : Nat) (f : Formula)
+theorem place_checks_congr (g k n d : Nat) (f : GIR.CNF.Formula)
     (hg : 2 ≤ g) (hk : 0 < k)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true)
     (eta gamma : Hints) (axis color : Nat) (ha : axis < 2*k)
@@ -105,7 +105,7 @@ theorem place_checks_congr (g k n d : Nat) (f : Formula)
       · rw [hr hright]
       · simp only [bypass _ hright, Bool.true_or]
 
-theorem scheduled_checks_congr (a b g n : Nat) (f : Formula)
+theorem scheduled_checks_congr (a b g n : Nat) (f : GIR.CNF.Formula)
     (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
     let s := preparedView (scheduledPrepared a b g n f)

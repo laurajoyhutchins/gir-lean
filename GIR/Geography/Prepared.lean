@@ -1,4 +1,4 @@
-import GIR.CSP.Instance
+import GIR.CNF.Syntax
 import GIR.Scheme.Definition
 import GIR.Geography.Embedding
 import GIR.RobustRetrieval.Linear
@@ -25,7 +25,7 @@ structure Prepared where
   d : Nat
   deriving Repr
 
-def prepare (p : Placement) (d : Nat) (f : Formula) : Prepared :=
+def prepare (p : Placement) (d : Nat) (f : GIR.CNF.Formula) : Prepared :=
   let bs := copies p
   let ins := bs.zipIdx.flatMap fun (b,i) => b.map fun s =>
     let pred := p.predicates[s.edge.1]!

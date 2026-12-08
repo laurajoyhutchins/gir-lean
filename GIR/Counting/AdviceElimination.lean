@@ -47,7 +47,7 @@ theorem sum_indicator_eq_of_nodup [DecidableEq α] (xs : List α) (x : α) (v : 
 /-- Exactly one flat pair passes the checks, even if unpack is not
 globally injective. The genuine eta has the uniqueness supplied by the
 contract, and gamma is unique among the enumerated passing vectors. -/
-theorem exists_acceptedAdvicePair_iff_eq (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem exists_acceptedAdvicePair_iff_eq (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (axis : Nat) (ha : axis < s.width)
     (x : Nat → Bool) :
     ∃ eta₀ ∈ adviceVectors s.domains, ∃ gamma₀ ∈ adviceVectors s.domains,
@@ -67,7 +67,7 @@ theorem exists_acceptedAdvicePair_iff_eq (s : Scheme I H) (n cap : Nat) (f : For
   · rintro ⟨rfl,rfl⟩
     exact hcheck
 
-theorem ownedSum_sum_advice_eq_genuineWord (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem ownedSum_sum_advice_eq_genuineWord (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (axis : Nat) (ha : axis < s.width)
     (selection : Mask) (x : Nat → Bool) :
     ((adviceVectors s.domains).map fun eta =>
@@ -111,7 +111,7 @@ theorem ownedSum_sum_advice_eq_genuineWord (s : Scheme I H) (n cap : Nat) (f : F
 
 /-- Reindex the actual fixed-axis, fixed-selection contraction sum
 over both flat advice domains. The owner filter is preserved. -/
-theorem schemeContract_sum_advice_eq_genuineAssignmentSum (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem schemeContract_sum_advice_eq_genuineAssignmentSum (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (axis : Nat) (ha : axis < s.width)
     (selection : Mask) :
     ((adviceVectors s.domains).map fun eta =>

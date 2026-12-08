@@ -9,14 +9,14 @@ modules = {".".join(p.relative_to(root).with_suffix("").parts): p for p in files
 allowed = {
     "Foundations": {"Foundations"},
     "Algebra": {"Algebra", "Foundations"},
-    "CSP": {"CSP", "Foundations"},
+    "CNF": {"CNF", "Foundations"},
     "RobustRetrieval": {"RobustRetrieval", "Foundations", "Algebra"},
-    "Scheme": {"Scheme", "Algebra", "CSP", "Foundations"},
-    "Geography": {"Geography", "Scheme", "RobustRetrieval", "Algebra", "CSP", "Foundations"},
-    "Counting": {"Counting", "Scheme", "Geography", "RobustRetrieval", "Algebra", "CSP", "Foundations"},
-    "SAT": {"SAT", "CSP", "Foundations", "Algebra"},
-    "Complexity": {"Complexity", "SAT", "Counting", "Geography", "Scheme", "RobustRetrieval", "Algebra", "CSP", "Foundations", "Results"},
-    "Results": {"Results", "Scheme", "SAT", "Counting", "Geography", "RobustRetrieval", "Algebra", "CSP", "Foundations"},
+    "Scheme": {"Scheme", "Algebra", "CNF", "Foundations"},
+    "Geography": {"Geography", "Scheme", "RobustRetrieval", "Algebra", "CNF", "Foundations"},
+    "Counting": {"Counting", "Scheme", "Geography", "RobustRetrieval", "Algebra", "CNF", "Foundations"},
+    "SAT": {"SAT", "CNF", "Foundations", "Algebra"},
+    "Complexity": {"Complexity", "SAT", "Counting", "Geography", "Scheme", "RobustRetrieval", "Algebra", "CNF", "Foundations", "Results"},
+    "Results": {"Results", "Scheme", "SAT", "Counting", "Geography", "RobustRetrieval", "Algebra", "CNF", "Foundations"},
 }
 def group(m):
     parts = m.split(".")
@@ -71,7 +71,7 @@ for m in modules:
                 raise SystemExit(f"Forbidden dependency: {m} -> {d}")
 for m in ("GIR.Counting.SchemeCounter", "GIR.Counting.GenericExpansion", "GIR.Counting.GenericLocality", "GIR.Counting.AdviceEnumeration", "GIRTests.AbstractScheme"):
     for d in closure(m):
-        if group(d) not in {"Counting", "Scheme", "Algebra", "CSP", "Foundations"}:
+        if group(d) not in {"Counting", "Scheme", "Algebra", "CNF", "Foundations"}:
             raise SystemExit(f"Construction-dependent generic engine: {m} -> {d}")
 if "--order" in sys.argv:
     print("\n".join(m.replace(".", "/") for m in order))

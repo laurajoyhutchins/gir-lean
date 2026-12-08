@@ -171,14 +171,14 @@ def preparedAdvice (p : Prepared) (x : Nat → Bool) : Hints :=
   p.blocks.map fun b => hintVector p.keys b x (fun _ => true)
 
 /-- Definitional view of the actual incidence constructor. -/
-def preparedSlot (p : Placement) (d : Nat) (f : Formula)
+def preparedSlot (p : Placement) (d : Nat) (f : GIR.CNF.Formula)
     (j : Nat) (b : List Slot) (s : Slot) : Incidence :=
   ⟨s.edge,j,s.mask,((f[s.edge.1]!).find? (fun l => l.1 == s.edge.2)).map Prod.snd |>.getD false,
     occupiedTerms p d b s⟩
 
 /-- Discharge all incidence and advice correspondence hypotheses for every
     incidence emitted by the actual prepare and place implementations. -/
-theorem prepare_recover (g k n d : Nat) (f : Formula) (hg : 0 < g)
+theorem prepare_recover (g k n d : Nat) (f : GIR.CNF.Formula) (hg : 0 < g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true)
     (axis : Nat) (x : Nat → Bool) :
     let p := place g k n (f.map (List.map Prod.fst))

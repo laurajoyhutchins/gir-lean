@@ -1,5 +1,5 @@
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.CNFNormalize
-import GIR.CSP.Instance
+import GIR.CNF.Syntax
 
 /-! Candidate raw-list boundary. This does not serialize a Finset or establish
 the occurrence-copy reduction theorem. -/
@@ -11,13 +11,13 @@ open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 variable {n : Nat}
 
 /-- Preserve literal positions, sign, empty clauses, and the ambient dimension. -/
-def toGIR (F : RawCNF n) : GIR.Counting.Formula :=
+def toGIR (F : RawCNF n) : GIR.CNF.Formula :=
   F.map (fun C => C.map (fun l => (l.variable.val, l.positive)))
 
 def extend (a : Fin n → Bool) (i : Nat) : Bool :=
   if h : i < n then a ⟨i, h⟩ else false
 
-def evalList (a : Nat → Bool) (F : GIR.Counting.Formula) : Bool :=
+def evalList (a : Nat → Bool) (F : GIR.CNF.Formula) : Bool :=
   F.all (fun C => C.any (fun l => a l.1 == l.2))
 
 theorem eval_toGIR (F : RawCNF n) (a : Fin n → Bool) :

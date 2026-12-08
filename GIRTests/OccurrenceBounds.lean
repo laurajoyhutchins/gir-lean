@@ -3,7 +3,7 @@ import GIR.SAT.OccurrenceBounds
 namespace GIRTests.OccurrenceBounds
 open GIR.Counting GIR.Reduction
 
-private def shapeOK (n : Nat) (f : Formula) : Bool :=
+private def shapeOK (n : Nat) (f : GIR.CNF.Formula) : Bool :=
   let r := reduce n f
   r.n == f.flatten.length &&
   decide (r.formula.length ≤ f.length + f.flatten.length) &&
@@ -11,7 +11,7 @@ private def shapeOK (n : Nat) (f : Formula) : Bool :=
   (List.range r.n).all (fun j => occurrenceDegree r.formula j ≤ 3) &&
   r.formula.all (fun row => row.length ≤ 3 && (row.map Prod.fst).Nodup && row.all (fun l => l.1 < r.n))
 
-private def repeated : Formula := [[(0,true),(0,true),(0,false)],[(0,true)]]
+private def repeated : GIR.CNF.Formula := [[(0,true),(0,true),(0,false)],[(0,true)]]
 example : shapeOK 1 repeated = true := by decide
 example : (reduce 1 repeated).n = 4 := by decide
 example : (reduce 1 repeated).formula.length = 6 := by decide

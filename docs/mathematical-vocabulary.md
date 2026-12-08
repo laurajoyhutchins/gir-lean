@@ -4,10 +4,10 @@ Use one name for each mathematical object and distinguish the specification, exe
 
 | Mathematical object | Lean vocabulary | Paper notation |
 | --- | --- | --- |
-| Finite Boolean formula | `Formula` | \\(\\varphi\\) |
+| Finite Boolean formula | `GIR.CNF.Formula` | \\(\\varphi\\) |
 | Assignment | `assignment` (local `x`) | \\(x\\) |
-| Formula satisfaction | `satisfiesCNF` | \\(\\varphi(x)\\) |
-| Reference model count | `modelCount` | \\(\\#\\mathrm{SAT}(\\varphi)\\) |
+| Formula satisfaction | `GIR.CNF.satisfiesCNF` | \\(\\varphi(x)\\) |
+| Reference model count | `GIR.CNF.modelCount` | \\(\\#\\mathrm{SAT}(\\varphi)\\) |
 | Abstract executable retrieval scheme | `Scheme` | \\(S\\) |
 | Functional scheme contract | `SchemeValid` | validity of \\(S\\) |
 | Generic signed executable count | `countWithScheme` | scheme count |
@@ -27,6 +27,8 @@ single computation to which both exactness and operational complexity are attach
 
 ## Module ownership
 
+- `CNF.Syntax`: finite formula and literal types.
+- `CNF.Semantics`: satisfaction and exhaustive reference model count.
 - `Scheme.Definition`: executable interface and its operations.
 - `Scheme.Validity`: mathematical contract.
 - `Counting.SchemeCounter`: generic executable.
@@ -34,9 +36,9 @@ single computation to which both exactness and operational complexity are attach
 - `Counting.CoefficientSum`: finite owned-coefficient observation.
 - `Counting.ModelCountEquality`: satisfaction and equality with finite model count.
 
-This first naming change does not move namespaces, consolidate reference definitions,
-rename the scheduled or sparsified algorithms, or alter any mathematical hypotheses.
-Those changes require independent coordinated work. In the complexity layer, distinguish
+The CNF namespace owns syntax and reference semantics. The remaining namespace migration,
+consolidation of other reference definitions, and renaming of scheduled or sparsified algorithms
+require independent coordinated work. No mathematical hypotheses have changed. In the complexity layer, distinguish
 stored coefficient mass from absolute signed output, enumeration counts from structural
 operation costs, and both from actual finite-machine bit costs. Do not collapse these
 notions just because their bounds coincide.

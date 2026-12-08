@@ -87,7 +87,7 @@ theorem countPrepared_original (p : Prepared) (cap : Nat) :
 
 /-- Finite-parameter executable gate. `cap` must cover the marker-degree
     average; this is checked using the actual coefficients, not guessed. -/
-def countRun (g k d cap n : Nat) (f : Formula) : Option Nat := do
+def countRun (g k d cap n : Nat) (f : GIR.CNF.Formula) : Option Nat := do
   let rows := f.map (List.map Prod.fst)
   if !validGraph n rows || d ≥ k then none else
   let p := place g k n rows
@@ -100,7 +100,7 @@ def countRun (g k d cap n : Nat) (f : Formula) : Option Nat := do
 /-- The asymptotic route uses the theorem's rational delta and g, checks
     actual advice padding, and rejects a failed admission without a fallback.
     The explicit witness may be enormous; this is not a practical scheduler. -/
-def admittedRun (a b g n : Nat) (f : Formula) : Option Nat := do
+def admittedRun (a b g n : Nat) (f : GIR.CNF.Formula) : Option Nat := do
   if !(0 < a && 2*a < b && 2 ≤ g) then none else
   let k := universalK (4*b)
   let d := universalD a (4*b)
@@ -117,7 +117,7 @@ def admittedRun (a b g n : Nat) (f : Formula) : Option Nat := do
     if z < 0 then none else some z.toNat
 
 /-- Independent tiny-input oracle for tests only; never used by countRun. -/
-def oracle (n : Nat) (f : Formula) : Nat :=
+def oracle (n : Nat) (f : GIR.CNF.Formula) : Nat :=
   ((words n).filter fun x => f.all fun row => row.any fun (j,b) => x[j]! == b).length
 
 #eval countRun 2 1 0 1 2 [[(0,true),(1,true)]]

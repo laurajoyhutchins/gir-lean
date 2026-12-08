@@ -41,7 +41,7 @@ theorem foldChoices_from_empty (f : List Int → β → β) (ds : List (List Int
 /-- Under the functional scheme contract there is exactly one enumerated
 full/partial advice pair accepted by all local checks for a fixed global
 assignment and axis. Equality concerns flat vectors, not decoded aliases. -/
-theorem accepted_advice_pair_unique (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem accepted_advice_pair_unique (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (x : Nat → Bool) (axis : Nat)
     (ha : axis < s.width) :
     ∃ eta ∈ adviceVectors s.domains, ∃ gamma ∈ adviceVectors s.domains,

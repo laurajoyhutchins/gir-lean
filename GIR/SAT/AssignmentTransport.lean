@@ -31,12 +31,12 @@ theorem mem_copyGroup (orig : List Nat) (v j : Nat) :
     exact ⟨j, by simpa using hj, by simp [List.getElem_zipIdx, hv]⟩
 
 /-- The equality clauses appended by the actual executable reduction. -/
-theorem reduce_formula_copyGroups (n : Nat) (f : Formula) :
+theorem reduce_formula_copyGroups (n : Nat) (f : GIR.CNF.Formula) :
     (reduce n f).formula = numberRows f 0 ++
       ((List.range n).map (copyGroup (reduce n f).originals)).flatMap cycle := rfl
 
 /-- Formula evaluation in the literal semantics used by the counter. -/
-def satisfies (x : Nat → Bool) (f : Formula) : Bool :=
+def satisfies (x : Nat → Bool) (f : GIR.CNF.Formula) : Bool :=
   f.all fun row => row.any fun l => x l.1 == l.2
 
 /-- Lift an original assignment to every copy position. Values outside the
@@ -46,7 +46,7 @@ def liftAssignment (orig : List Nat) (x : Nat → Bool) (j : Nat) : Bool :=
 
 /-- Numbering preserves satisfaction whenever each numbered literal reads
     the same value as its source occurrence. -/
-theorem numberRows_satisfies (f : Formula) (i : Nat) (x y : Nat → Bool)
+theorem numberRows_satisfies (f : GIR.CNF.Formula) (i : Nat) (x y : Nat → Bool)
     (h : ∀ l j, (l,j) ∈ f.flatten.zipIdx i → y j = x l.1) :
     satisfies y (numberRows f i) = satisfies x f := by
   induction f generalizing i with
@@ -96,7 +96,7 @@ theorem numberRows_satisfies (f : Formula) (i : Nat) (x y : Nat → Bool)
     rw [hr]
 
 /-- The canonical lift preserves the actual numbered source clauses. -/
-theorem lift_satisfies_numberRows (n : Nat) (f : Formula) (x : Nat → Bool) :
+theorem lift_satisfies_numberRows (n : Nat) (f : GIR.CNF.Formula) (x : Nat → Bool) :
     satisfies (liftAssignment (reduce n f).originals x) (numberRows f 0) = satisfies x f := by
   apply numberRows_satisfies
   intro l j h
@@ -148,7 +148,7 @@ theorem lift_project_copy (orig : List Nat) (y : Nat → Bool)
 
 /-- Projecting a fibre-constant assignment preserves satisfaction of source
     clauses, including empty clauses and repeated literal occurrences. -/
-theorem project_satisfies_numberRows (n : Nat) (f : Formula) (y : Nat → Bool)
+theorem project_satisfies_numberRows (n : Nat) (f : GIR.CNF.Formula) (y : Nat → Bool)
     (hc : ∀ v a b, a ∈ copyGroup (reduce n f).originals v →
       b ∈ copyGroup (reduce n f).originals v → y a = y b) :
     satisfies y (numberRows f 0) =
@@ -169,7 +169,7 @@ theorem project_satisfies_numberRows (n : Nat) (f : Formula) (y : Nat → Bool)
 
 /-- The actual reduced formula checks exactly its numbered rows and the
     equality of all copies of each declared original variable. -/
-theorem reduce_satisfied_iff (n : Nat) (f : Formula) (y : Nat → Bool) :
+theorem reduce_satisfied_iff (n : Nat) (f : GIR.CNF.Formula) (y : Nat → Bool) :
     satisfies y (reduce n f).formula = true ↔
       satisfies y (numberRows f 0) = true ∧
       ∀ v, v < n → ∀ a b, a ∈ copyGroup (reduce n f).originals v →
@@ -195,7 +195,7 @@ theorem reduce_satisfied_iff (n : Nat) (f : Formula) (y : Nat → Bool) :
 
 /-- Lifting satisfies every cycle by construction and preserves the exact
     Boolean satisfaction value of the whole reduced CNF. -/
-theorem lift_satisfies_reduce (n : Nat) (f : Formula) (x : Nat → Bool) :
+theorem lift_satisfies_reduce (n : Nat) (f : GIR.CNF.Formula) (x : Nat → Bool) :
     satisfies (liftAssignment (reduce n f).originals x) (reduce n f).formula = satisfies x f := by
   apply Bool.eq_iff_iff.mpr
   rw [reduce_satisfied_iff, lift_satisfies_numberRows]
@@ -211,7 +211,7 @@ theorem lift_satisfies_reduce (n : Nat) (f : Formula) (x : Nat → Bool) :
 
 /-- Valid source identifiers ensure every nonempty copy fibre is constrained
     by a cycle in the reduction. -/
-theorem validInput_originals_lt (n : Nat) (f : Formula) (h : validInput n f = true) :
+theorem validInput_originals_lt (n : Nat) (f : GIR.CNF.Formula) (h : validInput n f = true) :
     ∀ v ∈ (reduce n f).originals, v < n := by
   intro v hv
   change v ∈ f.flatten.map Prod.fst at hv
@@ -224,7 +224,7 @@ theorem validInput_originals_lt (n : Nat) (f : Formula) (h : validInput n f = tr
 
 /-- Every satisfying reduced assignment projects to a satisfying original
     assignment, and projection followed by lifting recovers every copy. -/
-theorem project_satisfying_reduce (n : Nat) (f : Formula) (y : Nat → Bool)
+theorem project_satisfying_reduce (n : Nat) (f : GIR.CNF.Formula) (y : Nat → Bool)
     (hv : validInput n f = true) (hy : satisfies y (reduce n f).formula = true) :
     satisfies (projectAssignment (reduce n f).originals y) f = true ∧
       ∀ j, j < (reduce n f).n →

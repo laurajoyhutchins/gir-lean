@@ -12,7 +12,7 @@ open GIR.RobustRetrieval
 
 variable {n : Nat}
 
-def listModelCount (n : Nat) (f : GIR.Counting.Formula) : Nat :=
+def listModelCount (n : Nat) (f : GIR.CNF.Formula) : Nat :=
   ((words n).filter fun w => evalList (fun j => w[j]!) f).length
 
 private def encodeAssignment (a : Fin n → Bool) : Mask := List.ofFn a

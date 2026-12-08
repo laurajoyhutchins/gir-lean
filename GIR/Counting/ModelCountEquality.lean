@@ -1,21 +1,15 @@
 import GIR.Counting.AxisIndependentPolynomial
+import GIR.CNF.Semantics
 
 /-! Boolean semantics of the common marked reference. The count
 specification enumerates assignments solely in the proof, never in countWithScheme. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval MarkedExpansion ClusterEnumeration
 
-/-- The literal truth value in the ordinary finite CNF semantics. -/
-def satisfiesCNF (f : Formula) (x : Nat → Bool) : Bool :=
-  f.all fun row => row.any fun l => x l.1 == l.2
-
-def modelCount (n : Nat) (f : Formula) : Nat :=
-  ((words n).filter fun w => f.all fun row => row.any fun l => w[l.1]! == l.2).length
-
 private theorem atOne_neg_exact (p : Poly) : atOne (neg p) = -atOne p := by
   simpa [atOne,observe] using observe_neg (fun _ => 1) p
 
-private theorem markedUnsatisfied_atOne (s : Scheme I H) (n cap : Nat) (f : Formula)
+private theorem markedUnsatisfied_atOne (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (a : Nat) (ha : a < s.width)
     (i : I) (hi : i ∈ s.incidences) (x : Nat → Bool) :
     atOne (markedUnsatisfied s (s.advice x) a i x) =
@@ -39,9 +33,9 @@ private theorem bool_product (xs : List α) (p : α → Bool) :
 /-- The signed incidence permutation induces exact row-literal membership.
 The original permutation, not just this Boolean corollary, is used in the
 coefficient-level argument. -/
-private theorem row_literal_membership (s : Scheme I H) (n cap : Nat) (f : Formula)
+private theorem row_literal_membership (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (row : Nat) (hr : row < f.length)
-    (l : Literal) :
+    (l : GIR.CNF.Literal) :
     (∃ i ∈ rowIncidences s row, ((s.edge i).2,s.positive i) = l) ↔ l ∈ f[row]! := by
   have hp := h.incidenceCoverage
   constructor
@@ -74,7 +68,7 @@ private theorem row_literal_membership (s : Scheme I H) (n cap : Nat) (f : Formu
     obtain ⟨i,hi,he⟩ := List.mem_map.mp (hp.mem_iff.mpr hm)
     exact ⟨i,List.mem_filter.mpr ⟨hi,beq_iff_eq.mpr (congrArg Prod.fst he)⟩,congrArg Prod.snd he⟩
 
-private theorem row_truth (s : Scheme I H) (n cap : Nat) (f : Formula)
+private theorem row_truth (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (row : Nat) (hr : row < f.length)
     (x : Nat → Bool) :
     (rowIncidences s row).any (fun i => x (s.edge i).2 == s.positive i) =
@@ -89,7 +83,7 @@ private theorem row_truth (s : Scheme I H) (n cap : Nat) (f : Formula)
     obtain ⟨i,hi,he⟩ := (row_literal_membership s n cap f h row hr l).mpr hl
     exact ⟨i,hi,by simpa [← he] using ht⟩
 
-private theorem markedClause_atOne (s : Scheme I H) (n cap : Nat) (f : Formula)
+private theorem markedClause_atOne (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (a row : Nat) (ha : a < s.width)
     (hr : row < f.length) (x : Nat → Bool) :
     atOne (schemeMarkedClause s (s.advice x) a row x) =
@@ -115,10 +109,10 @@ private theorem range_map_get (xs : List α) [Inhabited α] :
 
 /-- Genuine advice decodes every literal exactly, so evaluation at one
 returns the 0/1 CNF satisfaction indicator, including empty clauses. -/
-theorem markedReference_atOne_eq_satisfactionIndicator (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem markedReference_atOne_eq_satisfactionIndicator (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (a : Nat) (ha : a < s.width) (x : Nat → Bool) :
     atOne (schemeMarkedReference s (s.advice x) a x) =
-      if satisfiesCNF f x then 1 else 0 := by
+      if GIR.CNF.satisfiesCNF f x then 1 else 0 := by
   unfold schemeMarkedReference
   rw [product_atOne,List.map_map,h.dimensions.2]
   have he : ((List.range f.length).map (atOne ∘ fun row =>
@@ -129,8 +123,8 @@ theorem markedReference_atOne_eq_satisfactionIndicator (s : Scheme I H) (n cap :
     intro row hr
     exact markedClause_atOne s n cap f h a row ha (List.mem_range.mp hr) x
   rw [he,bool_product]
-  unfold satisfiesCNF
-  have hh := congrArg (fun rows : Formula => rows.all (fun row => row.any (fun l => x l.1 == l.2))) (range_map_get f)
+  unfold GIR.CNF.satisfiesCNF
+  have hh := congrArg (fun rows : GIR.CNF.Formula => rows.all (fun row => row.any (fun l => x l.1 == l.2))) (range_map_get f)
   rw [List.all_map] at hh
   exact congrArg (fun b : Bool => if b then (1 : Int) else 0) hh
 
@@ -153,15 +147,15 @@ private theorem sum_filter_indicator (xs : List α) (p : α → Bool) :
 
 /-- Exact model count of the original finite CNF for the actual streamed
 geographic counting computation, conditional only on its functional contract. -/
-theorem countWithScheme_eq_modelCount (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem countWithScheme_eq_modelCount (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) :
-    countWithScheme s cap = (modelCount n f : Int) := by
+    countWithScheme s cap = (GIR.CNF.modelCount n f : Int) := by
   rw [countWithScheme_eq_sum_markedReferenceAtOne s n cap f h]
   have hw : ∀ w ∈ words s.variables.length,
-      satisfiesCNF f (wordAssignment s w) =
+      GIR.CNF.satisfiesCNF f (wordAssignment s w) =
         f.all (fun row => row.any fun l => w[l.1]! == l.2) := by
     intro w hmem
-    unfold satisfiesCNF
+    unfold GIR.CNF.satisfiesCNF
     have hindices : ∀ row ∈ f, ∀ l ∈ row, l.1 < s.variables.length := by
       intro row hr l hl
       obtain ⟨r,hrr,hr'⟩ := List.mem_iff_getElem.mp hr
@@ -187,14 +181,14 @@ theorem countWithScheme_eq_modelCount (s : Scheme I H) (n cap : Nat) (f : Formul
       rw [sum_filter_indicator,h.dimensions.1]
       rfl
 
-theorem countWithScheme_nonnegative (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem countWithScheme_nonnegative (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) : 0 ≤ countWithScheme s cap := by
   rw [countWithScheme_eq_modelCount s n cap f h]
   omega
 
-theorem countWithScheme_toNat_eq_modelCount (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem countWithScheme_toNat_eq_modelCount (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) :
-    (countWithScheme s cap).toNat = modelCount n f := by
+    (countWithScheme s cap).toNat = GIR.CNF.modelCount n f := by
   rw [countWithScheme_eq_modelCount s n cap f h]
   simp
 

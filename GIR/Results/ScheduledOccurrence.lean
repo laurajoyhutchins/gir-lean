@@ -13,7 +13,7 @@ open GIR.Counting
 /-- Execute the scheduled geographic counter on the occurrence-reduced
 formula, retaining refusal and restoring the unused-variable multiplicity.
 The reduction and scheduled computation are the existing implementations. -/
-def scheduledOccurrenceRun (a b g n : Nat) (f : Formula) : Option Nat := do
+def scheduledOccurrenceRun (a b g n : Nat) (f : GIR.CNF.Formula) : Option Nat := do
   if !validInput n f then none else
   let r := reduce n f
   let c ← scheduledRun a b g r.n r.formula
@@ -21,7 +21,7 @@ def scheduledOccurrenceRun (a b g n : Nat) (f : Formula) : Option Nat := do
 
 /-- The remaining premise concerns exactly the admitted reduced formula,
 not an arbitrary formula of the original width. -/
-theorem scheduledOccurrenceRun_complete (a b g n : Nat) (f : Formula)
+theorem scheduledOccurrenceRun_complete (a b g n : Nat) (f : GIR.CNF.Formula)
     (hv : validInput n f = true)
     (hc : scheduledRun a b g (reduce n f).n (reduce n f).formula =
       some (oracle (reduce n f).n (reduce n f).formula)) :
@@ -32,9 +32,9 @@ theorem scheduledOccurrenceRun_complete (a b g n : Nat) (f : Formula)
 /-- An exact scheduled counter on the admitted graph domain implies the
 exact scheduled occurrence-reduced counter on all valid width-three CNFs.
 No multiplicity or graph-admission premise remains. -/
-theorem scheduledOccurrenceRun_complete_of_graph (a b g n : Nat) (f : Formula)
+theorem scheduledOccurrenceRun_complete_of_graph (a b g n : Nat) (f : GIR.CNF.Formula)
     (hv : validInput n f = true)
-    (hc : ∀ (m : Nat) (q : Formula),
+    (hc : ∀ (m : Nat) (q : GIR.CNF.Formula),
       GIR.Embedding.validGraph m (q.map (List.map Prod.fst)) = true →
       scheduledRun a b g m q = some (oracle m q)) :
     scheduledOccurrenceRun a b g n f = some (oracle n f) :=
@@ -42,12 +42,12 @@ theorem scheduledOccurrenceRun_complete_of_graph (a b g n : Nat) (f : Formula)
     (hc (reduce n f).n (reduce n f).formula (reduce_validGraph n f hv))
 
 /-- Refusal is preserved rather than replaced by an arbitrary count. -/
-theorem scheduledOccurrenceRun_refuses (a b g n : Nat) (f : Formula)
+theorem scheduledOccurrenceRun_refuses (a b g n : Nat) (f : GIR.CNF.Formula)
     (hv : validInput n f = false) :
     scheduledOccurrenceRun a b g n f = none := by
   simp [scheduledOccurrenceRun, hv]
 
-theorem scheduledOccurrenceRun_leaf_refuses (a b g n : Nat) (f : Formula)
+theorem scheduledOccurrenceRun_leaf_refuses (a b g n : Nat) (f : GIR.CNF.Formula)
     (hv : validInput n f = true)
     (hc : scheduledRun a b g (reduce n f).n (reduce n f).formula = none) :
     scheduledOccurrenceRun a b g n f = none := by

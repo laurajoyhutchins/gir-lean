@@ -6,7 +6,7 @@ retrieve every requested variable directly. Pending qualification. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval GIR.Embedding
 
-def directPrepared (g k n : Nat) (f : Formula) : Prepared :=
+def directPrepared (g k n : Nat) (f : GIR.CNF.Formula) : Prepared :=
   let u := 2*k
   let addr := List.replicate u (0 : Nat)
   let p : Placement := ⟨g,k,List.replicate n addr,List.replicate f.length addr,[]⟩
@@ -17,19 +17,19 @@ def directPrepared (g k n : Nat) (f : Formula) : Prepared :=
   ⟨p,[],[[]],ins,0⟩
 
 
-theorem direct_advice_zero_width (g k n : Nat) (f : Formula) :
+theorem direct_advice_zero_width (g k n : Nat) (f : GIR.CNF.Formula) :
     (directPrepared g k n f).keys = [] ∧ (directPrepared g k n f).blocks = [[]] := by
   exact ⟨rfl,rfl⟩
 
-theorem direct_domains_empty (g k n : Nat) (f : Formula) :
+theorem direct_domains_empty (g k n : Nat) (f : GIR.CNF.Formula) :
     hintDomains (directPrepared g k n f) = [] := rfl
 
-theorem direct_checks (g k n : Nat) (f : Formula) (eta gamma : Hints)
+theorem direct_checks (g k n : Nat) (f : GIR.CNF.Formula) (eta gamma : Hints)
     (axis color : Nat) (x : Nat → Bool) :
     localChecks (directPrepared g k n f) eta gamma axis color x = true := rfl
 
 
-theorem direct_incidence_origin (g k n : Nat) (f : Formula) (i : Incidence)
+theorem direct_incidence_origin (g k n : Nat) (f : GIR.CNF.Formula) (i : Incidence)
     (hi : i ∈ (directPrepared g k n f).incidences) :
     ∃ row j b, i = ⟨(row,j),0,[],b,[⟨j,1,List.replicate (2*k) 0⟩]⟩ := by
   unfold directPrepared at hi
@@ -37,7 +37,7 @@ theorem direct_incidence_origin (g k n : Nat) (f : Formula) (i : Incidence)
   obtain ⟨l,_hl,rfl⟩ := List.mem_map.mp he
   exact ⟨z.2,l.1,l.2,rfl⟩
 
-theorem direct_support (g k n : Nat) (f : Formula) :
+theorem direct_support (g k n : Nat) (f : GIR.CNF.Formula) :
     supportOK (directPrepared g k n f) 0 = true := by
   unfold supportOK
   apply Bool.and_eq_true_iff.mpr
@@ -56,7 +56,7 @@ theorem direct_support (g k n : Nat) (f : Formula) :
       simp
     simp [h]
 
-theorem direct_recover (g k n : Nat) (f : Formula) (i : Incidence)
+theorem direct_recover (g k n : Nat) (f : GIR.CNF.Formula) (i : Incidence)
     (hi : i ∈ (directPrepared g k n f).incidences) (axis : Nat) (x : Nat → Bool) :
     let p := directPrepared g k n f
     atOne (linearPart p (preparedAdvice p x) axis false i x) +
@@ -68,7 +68,7 @@ theorem direct_recover (g k n : Nat) (f : Formula) (i : Incidence)
   cases hx : x j <;>
     simp [directPrepared,preparedAdvice,hintVector,GIR.Linear.constant,signedFold,lookup,weight,hx]
 
-theorem direct_cluster_bound (g k n C : Nat) (f : Formula) (hn : n ≤ C)
+theorem direct_cluster_bound (g k n C : Nat) (f : GIR.CNF.Formula) (hn : n ≤ C)
     (axis color : Nat) :
     (directPrepared g k n f).placement.variables.countP (fun x => x[axis]! == color)
       ≤ n/g+C := by
@@ -77,12 +77,12 @@ theorem direct_cluster_bound (g k n C : Nat) (f : Formula) (hn : n ≤ C)
     _ = n := by simp [directPrepared]
     _ ≤ n/g+C := Nat.le_trans hn (Nat.le_add_left C _)
 
-theorem direct_advice_bits_zero (g k n : Nat) (f : Formula) :
+theorem direct_advice_bits_zero (g k n : Nat) (f : GIR.CNF.Formula) :
     (directPrepared g k n f).blocks.length *
       (directPrepared g k n f).keys.length * packetWidth k = 0 := by
   simp [directPrepared]
 
-theorem direct_advice_actual (g k n : Nat) (f : Formula) (x : Nat → Bool) :
+theorem direct_advice_actual (g k n : Nat) (f : GIR.CNF.Formula) (x : Nat → Bool) :
     preparedAdvice (directPrepared g k n f) x = [[]] := rfl
 
 #print axioms direct_advice_bits_zero

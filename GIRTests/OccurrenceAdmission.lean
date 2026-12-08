@@ -5,7 +5,7 @@ import GIR.Geography.Embedding
 namespace GIRTests.OccurrenceAdmission
 open GIR.Counting GIR.Reduction GIR.Embedding
 
-private def graphOK (n : Nat) (f : Formula) : Bool :=
+private def graphOK (n : Nat) (f : GIR.CNF.Formula) : Bool :=
   let r := reduce n f
   validGraph r.n (r.formula.map (List.map Prod.fst))
 

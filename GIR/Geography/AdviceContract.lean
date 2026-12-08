@@ -200,7 +200,7 @@ theorem integerDecode_bool (p : Prepared) (eta : Hints) (axis : Nat)
   intro t _
   cases h : x t.varId <;> simp [h]
 
-theorem prepare_integer_recover (g k n d : Nat) (f : Formula) (hg : 0 < g)
+theorem prepare_integer_recover (g k n d : Nat) (f : GIR.CNF.Formula) (hg : 0 < g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) (x : Nat → Int) :
     let p := prepare (place g k n (f.map (List.map Prod.fst))) d f
     ∀ i ∈ p.incidences, integerDecode p i (integerAdvice p x) x = x i.edge.2 := by
@@ -235,7 +235,7 @@ theorem prepare_integer_recover (g k n d : Nat) (f : Formula) (hg : 0 < g)
   rw [hmask,hterms,ha,hkeys,hd,integerTerms_sum,integer_lookup _ _ _ _ _ (hm s hs).1,hedge]
   exact integer_recover_occupied b s d x hn hs hw
 
-theorem direct_integer_recover (g k n : Nat) (f : Formula) (i : Incidence)
+theorem direct_integer_recover (g k n : Nat) (f : GIR.CNF.Formula) (i : Incidence)
     (hi : i ∈ (directPrepared g k n f).incidences) (x : Nat → Int) :
     integerDecode (directPrepared g k n f) i
       (integerAdvice (directPrepared g k n f) x) x = x i.edge.2 := by

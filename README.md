@@ -29,7 +29,7 @@ The default build includes exact disjoint counting sparsification and its pinned
 
 ## Repository
 
-- `GIR/Foundations/`, `GIR/Algebra/`, `GIR/CSP/`: finite objects and mathematical laws.
+- `GIR/Foundations/`, `GIR/Algebra/`, `GIR/CNF/`: finite objects and mathematical laws.
 - `GIR/RobustRetrieval/`, `GIR/Geography/`: concrete retrieval constructions.
 - `GIR/Scheme/`, `GIR/Counting/`: executable interface and generic counting argument.
 - `GIR/SAT/`, `GIR/Results/`: exact counting sparsification, occurrence reduction and composition.

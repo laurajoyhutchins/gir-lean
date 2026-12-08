@@ -13,7 +13,7 @@ private def bit (b : Bool) : Int := if b then 1 else 0
 variable 2 has [1,0]. The extra terms for variable 1 have different
 markers and cancel only at evaluation at one with genuine advice.
 The third color is empty on both axes. -/
-def fixture (f : Formula) : Scheme (Nat × Nat × Bool) (List Int) where
+def fixture (f : GIR.CNF.Formula) : Scheme (Nat × Nat × Bool) (List Int) where
   width := 2
   colors := 3
   variables := [[0,0],[1,1],[1,0]]
@@ -41,7 +41,7 @@ private def checkPoly (label : String) (p q : Poly) : IO Unit := do
 
 /-- Direct truth table, independent of the marked polynomial, advice and
 cluster enumeration. Bits are accessed directly rather than via readBits. -/
-private def brute (f : Formula) : Int :=
+private def brute (f : GIR.CNF.Formula) : Int :=
   ((words 3).filter fun w => f.all fun row =>
     row.any fun (j,b) => w[j]! == b).length
 
@@ -58,7 +58,7 @@ private def brute (f : Formula) : Int :=
     let actual := sumPolys ((words one.incidences.length).map fun m =>
       globalUnchecked one eta a m x)
     checkPoly "actual unchecked expansion" actual expected
-  let cases : List Formula :=
+  let cases : List GIR.CNF.Formula :=
     [[],[[]],[[(1,true)]],[[(1,false)]],
      [[(1,true),(2,false),(1,true)],[(0,true),(1,false)]],
      [[(1,true),(1,false)]], [[(2,true)],[(2,false)]]]

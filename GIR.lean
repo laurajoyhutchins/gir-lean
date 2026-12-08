@@ -1,3 +1,4 @@
+import GIR.CNF.Semantics
 import GIR.Geography.Certification
 import GIR.Geography.SplitAdviceSoundness
 import GIR.Geography.AdviceLocality

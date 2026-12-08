@@ -99,7 +99,7 @@ private theorem sum_flatMap_nat (xs : List α) (ys : α → List β) (v : β →
   | nil => rfl
   | cons x xs ih => simp [List.flatMap_cons,List.map_append,List.sum_append,ih]
 
-theorem markedReference_degreeBounds (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem markedReference_degreeBounds (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (a : Nat) (x : Nat → Bool) :
     DegreeBounds s.width a (s.width*cap) 0 (schemeMarkedReference s eta a x) := by
   let cost := fun row => ((rowIncidences s row).map (incidenceMaxTotalDegree s)).sum
@@ -137,7 +137,7 @@ theorem markedReference_degreeBounds (s : Scheme I H) (n cap : Nat) (f : Formula
 
 /-- Every assignment's complete signed owner sum equals evaluation of
 the one common marked reference. -/
-theorem markedReference_recover (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem markedReference_recover (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (x : Nat → Bool) :
     ((List.range s.width).map fun axis =>
       ownedSum cap axis (schemeMarkedReference s eta axis x)).sum =
@@ -148,7 +148,7 @@ theorem markedReference_recover (s : Scheme I H) (n cap : Nat) (f : Formula)
 
 /-- The actual counter is the sum of evaluations of the common marked
 reference with genuine advice. Only the Boolean evaluation bridge remains. -/
-theorem countWithScheme_eq_sum_markedReferenceAtOne (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem countWithScheme_eq_sum_markedReferenceAtOne (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) :
     countWithScheme s cap = ((words s.variables.length).map fun w =>
       atOne (schemeMarkedReference s (s.advice (wordAssignment s w)) 0 (wordAssignment s w))).sum := by

@@ -1,6 +1,6 @@
 import GIR.Scheme.Definition
 import GIR.Algebra.Evaluation
-import GIR.CSP.Instance
+import GIR.CNF.Syntax
 
 /-! Candidate functional correctness contract for the generic engine.
 These are explicit obligations, not axioms or a claim that the concrete
@@ -22,7 +22,7 @@ def checksAll (s : Scheme I H) (eta gamma : H) (axis : Nat) (x : Nat → Bool) :
 /-- The finite, coefficientwise mathematical obligations expected by the
 counting argument. The fibre condition is expressed on enumerated flat
 vectors so that duplicate encodings cannot silently multiply a count. -/
-structure SchemeValid (s : Scheme I H) (n cap : Nat) (f : Formula) : Prop where
+structure SchemeValid (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula) : Prop where
   width_pos : 0 < s.width
   colors_pos : 0 < s.colors
   dimensions : s.variables.length = n ∧ s.predicates.length = f.length
