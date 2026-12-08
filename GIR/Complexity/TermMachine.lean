@@ -92,6 +92,20 @@ theorem command_eval (cap : List Bool) (axis : Nat) (w : TermWords) (d : Data)
     rcases hi with rfl | rfl | rfl
     all_goals exact (hcReg _ (by decide) (by decide) (by decide)).trans ((hbReg _ (by decide)).trans (haReg _ (by decide) (by decide) (by decide) (by decide)))
 
+def program := compiled command 0 0
+
+/-- A finite instruction table independent of the input word lengths. -/
+theorem program_execution (cap : List Bool) (axis : Nat) (w : TermWords) (d : Data)
+    (hr : ready cap axis d) (hp : d.stacks 1 = w.payload.reverse) :
+    ∃ t e, Trace program t (d.withPC (some program.entry)) (e.withPC none) ∧
+      t ≤ cost cap axis w (max (d.stacks 7).length (d.stacks 8).length)+1 ∧
+      termStep (toNat cap) axis (totals d) w.payload = some (totals e) ∧
+      ready cap axis e ∧ e.stacks 1 = [] ∧ e.stacks 0 = d.stacks 0 ∧
+      (∀ i : Fin 16, i ∈ ([13,14,15] : List (Fin 16)) → e.regs i = d.regs i) := by
+  obtain ⟨t,e,he,ht,hv,hready,hp0,hs,hrg⟩ := command_eval cap axis w d hr hp
+  exact ⟨t+1,e,compiled_halt_trace he 0 0,by omega,hv,hready,hp0,hs,hrg⟩
+
+#print axioms program_execution
 #print axioms select_exact
 #print axioms push_exact
 #print axioms command_eval
