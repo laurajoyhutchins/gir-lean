@@ -48,7 +48,7 @@ theorem copyMagnitude_eval (d : Data) (h12 : d.stacks 12 = [])
       e.stacks = Function.update d.stacks 12 (d.stacks magnitudePort) ∧
       e.regs signPort = d.regs signPort := by
   let e : Data := ⟨readRegs d.regs 60 61 none,
-    StackRoutines.copyStacks magnitudePort 12 45 d.stacks⟩
+    StackRoutines.copyStacks magnitudePort 12 d.stacks⟩
   refine ⟨e,.call _ (ListRegisterProgram.copy_run magnitudePort 12 45 60 61
     (by decide) (by decide) (by decide) (by decide) d.regs d.stacks h45),?_,?_⟩
   · funext i
