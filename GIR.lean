@@ -102,4 +102,13 @@ import GIR.Complexity.Machine.ProducerFrameMachine
 import GIR.Complexity.Representation.ProducerFramingBudget
 import GIR.Complexity.Machine.ScheduledCountOutput
 
+import GIR.Complexity.Composition.MultiplicityBoundary
+import GIR.Complexity.Machine.MultiplicityCompiled
+import GIR.Complexity.Machine.MultiplicityMachine
+import GIR.Complexity.Representation.MultiplicityWord
+import GIR.Complexity.Asymptotics.UniformBatchRate
+import GIR.Complexity.Composition.UniformTerminalDensity
+import GIR.Complexity.Composition.UnusedHeaderBoundary
+import GIR.Complexity.Machine.UnusedHeaderMachine
+
 /-! Public import root. No final ETH theorem is asserted. -/

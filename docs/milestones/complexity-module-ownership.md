@@ -115,3 +115,18 @@ Source: `2f278cb534771971a022c851b589b6439aadfe6f`. Declaration names are preser
 | ScheduledCountOutput | Machine/ScheduledCountOutput |
 
 Combined architecture snapshot: #124 `e7eb089fd6fa6932a70d91eb046016fbbdc4e1d4`, #129 `3cc519413c1705d2342bc6984e7110b69977deb6`, #8 `a22509d72165f1574d1af584616069a3b4a855ae`. Mathematical declarations retain their canonical functional namespaces. Source migration is not a qualification receipt.
+
+## Subsequent #8 development
+
+Source: `f039648406850b1e2e4c6a33deeafb416090e445`. Preserve declaration namespaces and the actual new proof work while migrating the imports.
+
+| Previous module | Canonical module |
+| --- | --- |
+| MultiplicityBoundary | Composition/MultiplicityBoundary |
+| MultiplicityCompiled | Machine/MultiplicityCompiled |
+| MultiplicityMachine | Machine/MultiplicityMachine |
+| MultiplicityWord | Representation/MultiplicityWord |
+| UniformBatchRate | Asymptotics/UniformBatchRate |
+| UniformTerminalDensity | Composition/UniformTerminalDensity |
+| UnusedHeaderBoundary | Composition/UnusedHeaderBoundary |
+| UnusedHeaderMachine | Machine/UnusedHeaderMachine |
