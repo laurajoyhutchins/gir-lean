@@ -122,6 +122,51 @@ theorem preparedClusterPolynomialReceipt_charge (p : Prepared) (eta gamma : Hint
     (preparedClusterStepReceipt_charge p eta gamma axis color selected)]
   omega
 
+private theorem sum_charge_le (xs : List A) (f : A → Nat) (B : Nat)
+    (h : ∀ x ∈ xs, f x ≤ B) : (xs.map f).sum ≤ B*xs.length := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+    have hx := h x (by simp)
+    have ht := ih (fun y hy => h y (List.mem_cons_of_mem _ hy))
+    simp only [List.map_cons, List.sum_cons, List.length_cons, Nat.mul_succ]
+    omega
+
+/-- Use a uniform bound on the emitted factor receipts. The check charge
+is discharged by the concrete prepared-block theorem, including rejected
+assignments. The factor bound is the next construction obligation. -/
+theorem preparedClusterExtra_le (p : Prepared) (eta gamma : Hints)
+    (axis color : Nat) (selected : List (Incidence × Bool)) (bits : Mask)
+    (F : Nat)
+    (hF : ((preparedFactorReceipts p eta axis color selected
+      (clusterAssignment (preparedView p) axis color bits)).map Prod.snd).sum ≤ F) :
+    preparedClusterExtra p eta gamma axis color selected bits ≤
+      2*p.keys.length*(p.blocks.map List.length).sum+p.blocks.length+F := by
+  have hc := localChecksReceipt_cost p eta gamma axis color
+    (clusterAssignment (preparedView p) axis color bits)
+  unfold preparedClusterExtra
+  dsimp only
+  split <;> omega
+
+/-- Compose with the previous cluster support bound without counting the
+assignments twice. No bound on a rejected assignment's accepted branch
+is needed for the more general hypothesis stated here. -/
+theorem preparedClusterPolynomialReceipt_cost_additive (p : Prepared)
+    (eta gamma : Hints) (axis color : Nat) (selected : List (Incidence × Bool))
+    (B : Nat)
+    (h : ∀ bits ∈ words (clusterVariableCount (preparedView p) axis color),
+      preparedClusterExtra p eta gamma axis color selected bits ≤ B) :
+    (preparedClusterPolynomialReceipt p eta gamma axis color selected).2 ≤
+      (clusterPolynomialReceipt (preparedView p) eta gamma axis color selected).2 +
+      B*2^(clusterVariableCount (preparedView p) axis color) := by
+  rw [preparedClusterPolynomialReceipt_charge]
+  apply Nat.add_le_add_left
+  have hs := sum_charge_le _ _ B h
+  rwa [words_length] at hs
+
+#print axioms preparedClusterExtra_le
+#print axioms preparedClusterPolynomialReceipt_cost_additive
+
 #print axioms preparedFactorReceipts_value
 #print axioms preparedClusterStepReceipt_value
 #print axioms preparedClusterStepReceipt_charge
