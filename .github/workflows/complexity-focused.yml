@@ -1,0 +1,79 @@
+name: GIR focused complexity qualification
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'GIR/Algebra/**'
+      - 'GIR/Complexity/**'
+      - 'GIR/Foundations/Finite*.lean'
+      - '.github/workflows/complexity-focused.yml'
+      - 'lakefile.lean'
+      - 'lake-manifest.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: gir-complexity-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  kernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify mathematical dependency boundaries
+        run: |
+          python3 scripts/check_vendor.py
+          python3 scripts/check_dependencies.py
+      - name: Restore pinned Lean toolchain
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 2 -o lean.tar.zst https://github.com/leanprover/lean4/releases/download/v4.34.1/lean-4.34.1-linux.tar.zst
+          echo '47bf4bbd78f70c2e9670598ab7124d92b6efb7330ff33e5fbb4030f6fd72e4e4  lean.tar.zst' | sha256sum -c
+          tar --zstd -xf lean.tar.zst
+          echo "$RUNNER_TEMP/lean-4.34.1-linux/bin" >> "$GITHUB_PATH"
+      - name: Restore pinned Mathlib build cache
+        run: lake exe cache get
+      - name: Check scoped proof targets
+        run: |
+          set -o pipefail
+          case "${GITHUB_HEAD_REF:-}" in
+            proof/complexity-enumeration) targets=(GIR.Complexity.Enumeration.EnumerationAccounting) ;;
+            proof/complexity-incidence-partition) targets=(GIR.Complexity.Geography.IncidencePartition) ;;
+            proof/complexity-degree) targets=(GIR.Complexity.Polynomial.PolynomialSupportBounds) ;;
+            proof/complexity-mask-bound) targets=(GIR.Complexity.Enumeration.MaskBound) ;;
+            proof/complexity-signed-arithmetic) targets=(GIR.Complexity.Representation.SignedArithmetic) ;;
+            proof/complexity-advice-budget) targets=(GIR.Complexity.Parameters.AdviceBudget) ;;
+            proof/complexity-nested-visits) targets=(GIR.Complexity.Enumeration.NestedVisits) ;;
+            proof/complexity-polynomial-operations) targets=(GIR.Complexity.Polynomial.PolynomialOperations) ;;
+            proof/complexity-outer-magnitude) targets=(GIR.Complexity.Polynomial.OuterMagnitude) ;;
+            proof/complexity-uniform-parameters) targets=(GIR.Complexity.Parameters.UniformParameters) ;;
+            proof/complexity-scheduled-budgets) targets=(GIR.Complexity.Parameters.ScheduledBudgets) ;;
+            proof/complexity-accumulator-magnitude) targets=(GIR.Complexity.Polynomial.AccumulatorPrefixBounds) ;;
+            proof/complexity-construction-visits) targets=(GIR.Complexity.Geography.ConstructionVisits) ;;
+            proof/complexity-placement-scans) targets=(GIR.Complexity.Geography.PlacementScans) ;;
+            proof/complexity-enumeration-prefixes) targets=(GIR.Complexity.Enumeration.EnumerationPrefixes) ;;
+            proof/complexity-product-receipts) targets=(GIR.Complexity.Polynomial.ProductStructuralCost) ;;
+            proof/complexity-concrete-magnitude) targets=(GIR.Complexity.Polynomial.ConcreteMagnitude) ;;
+            proof/complexity-prepare-receipt) targets=(GIR.Complexity.Geography.PreparationStructuralCost) ;;
+            proof/complexity-cluster-receipts) targets=(GIR.Complexity.Polynomial.ClusterStructuralCost) ;;
+            proof/complexity-cluster-factor-budgets) targets=(GIR.Complexity.Polynomial.ClusterFactorBudgets) ;;
+            proof/complexity-qualified-native-integration) targets=(GIR.Complexity.Asymptotics.UniformGrowth GIR.Complexity.Representation.StorageAccounting GIR.Complexity.Representation.SignedTotals GIR.Complexity.Representation.OwnerScan GIR.Complexity.Representation.OwnedScanFold GIR.Complexity.Geography.PreparedIncidenceSizes GIR.Complexity.Parameters.ScheduledIncidenceBounds GIR.Complexity.Enumeration.TraversalProjection GIR.Complexity.Polynomial.InsertionCursor) ;;
+            proof/complexity-qualified-support-integration) targets=(GIR.Complexity.Parameters.ScheduledSupport GIR.Complexity.Representation.NestedSignedTotals GIR.Complexity.Enumeration.BatchTraversal GIR.Complexity.Asymptotics.BatchVolumeArithmetic) ;;
+            proof/complexity-qualified-mass-integration) targets=(GIR.Complexity.Representation.ScheduledBucketEnvelope GIR.Complexity.Representation.BucketPrefixes GIR.Complexity.Representation.BatchCoefficientMassBounds GIR.Complexity.Polynomial.ClusterStructuralCost GIR.Complexity.Polynomial.ClusterFactorBudgets GIR.Complexity.Polynomial.ConcreteMagnitude) ;;
+            proof/complexity-qualified-arithmetic-integration) targets=(GIR.Complexity.Machine.SignedRefinement GIR.Complexity.Machine.GeographicAccumulator GIR.Complexity.Machine.AccumulatorExecution GIR.Complexity.Representation.FinalizationBudget GIR.Complexity.Machine.FinalizerPorts GIR.Complexity.Parameters.ScheduledBudgets GIR.Complexity.Polynomial.ClusterFactorBudgets) ;;
+            proof/complexity-qualified-record-integration) targets=(GIR.Complexity.Machine.ScheduledStreamInput GIR.Complexity.Representation.TermRecords GIR.Complexity.Machine.AccumulatorExecution GIR.Complexity.Machine.SignedRefinement GIR.Complexity.Representation.FinalizationBudget GIR.Complexity.Machine.FinalizerPorts) ;;
+            proof/complexity-qualified-consumer-integration) targets=(GIR.Complexity.Machine.ScheduledStreamExecution GIR.Complexity.Machine.CountOutputTape GIR.Complexity.Machine.AccumulatorExecution GIR.Complexity.Machine.SignedRefinement) ;;
+            proof/complexity-qualified-producer-integration) targets=(GIR.Complexity.Polynomial.FactorCheckStructuralCost GIR.Complexity.Representation.ProducerFramingBudget GIR.Complexity.Machine.ProducerFrameMachine GIR.Complexity.Machine.InsertionKeyMachine GIR.Complexity.Machine.ScheduledStreamExecution GIR.Complexity.Machine.CountOutputTape) ;;
+            proof/complexity-scheduled-count-output) targets=(GIR.Complexity.Machine.ScheduledCountOutput GIR.Complexity.Polynomial.FactorCheckStructuralCost GIR.Complexity.Machine.InsertionKeyMachine GIR.Complexity.Machine.ProducerFrameMachine) ;;
+            *) targets=(GIR.Foundations.FiniteSearch GIR.Algebra.RepresentedSum GIR.Algebra.PolynomialSupport GIR.Complexity.Polynomial.ProductAccounting GIR.Complexity.Geography.RetrievalCoefficientBounds)
+               while IFS= read -r m; do
+                 if [[ -f "$m" ]]; then m="${m%.lean}"; targets+=("${m//\//.}"); fi
+               done < <(find GIR/Complexity -type f -name '*.lean' | LC_ALL=C sort) ;;
+          esac
+          lake build "${targets[@]}" 2>&1 | tee "$RUNNER_TEMP/complexity.log"
+          python3 scripts/check_axioms.py "$RUNNER_TEMP/complexity.log"
