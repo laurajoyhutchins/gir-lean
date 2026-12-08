@@ -94,7 +94,9 @@ theorem command_eval (k : Exponent) (H : Nat) (p : Poly) (d : Data)
     · rfl
     · rfl
     · rfl
-    · simpa only [List.append_nil] using h0
+    · change d.stacks 0 = encodeRecords (records p) ++ []
+      rw [List.append_nil]
+      exact h0
     · exact h1
   obtain ⟨n,b,hn,hcost,_,hf,hb0,hb10,hret⟩ :=
     InsertionRecordIterator.exact_execution k H p a hi hp h10 h4 []
