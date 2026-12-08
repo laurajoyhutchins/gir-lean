@@ -28,14 +28,8 @@ theorem signedFold_abs_le (s : Mask) (f : Mask → Int) (B : Nat)
       omega
 
 theorem retrievalCoefficient_abs_le (s t : Mask) (d : Nat) :
-    (GIR.Linear.coefficient s t d).natAbs ≤ 2^s.length := by
-  unfold GIR.Linear.coefficient
-  have h := signedFold_abs_le s (fun u => if weight u ≤ d then 0 else
-    if disjoint u t && decide (d < miss s t) then 1 else 0) 1 (by
-      intro u
-      split <;> try decide
-      split <;> decide)
-  simpa using h
+    (GIR.Linear.coefficient s t d).natAbs ≤ 2^s.length :=
+  GIR.Linear.coefficient_abs_le_width s t d
 
 theorem lookup_abs_le (ks : List Mask) (vs : List Int) (u : Mask) (B : Nat)
     (h : ∀ v ∈ vs, v.natAbs ≤ B) :
@@ -71,6 +65,16 @@ theorem prepare_term_abs_le (p : GIR.Embedding.Placement) (d : Nat)
   rw [hc,hmask]
   exact retrievalCoefficient_abs_le _ _ _
 
+/-- The actual retained term uses the allocation mask's weight. -/
+theorem prepare_term_abs_le_weight (p : GIR.Embedding.Placement) (d : Nat)
+    (f : Formula) (i : Incidence) (hi : i ∈ (prepare p d f).incidences)
+    (t : LinearTerm) (ht : t ∈ i.terms) :
+    t.coefficient.natAbs ≤ 2^(weight i.mask-1) := by
+  obtain ⟨b,hb,s,hs,v,hv,hedge,hmask,hvar,hc,hn,hd⟩ :=
+    prepared_term_origin p d f i hi t ht
+  rw [hc,hmask]
+  exact GIR.Linear.coefficient_abs_le_weight _ _ _
+
 /-- An explicit concrete bound with the actual term count and advice row.
 The domain-enumeration proof must subsequently bound every entry of that row. -/
 theorem prepare_linear_mass (p : GIR.Embedding.Placement) (d : Nat)
@@ -93,5 +97,6 @@ theorem prepare_linear_mass (p : GIR.Embedding.Placement) (d : Nat)
 #print axioms lookup_abs_le
 #print axioms retrievalConstant_abs_le
 #print axioms prepare_term_abs_le
+#print axioms prepare_term_abs_le_weight
 #print axioms prepare_linear_mass
 end GIR.Complexity
