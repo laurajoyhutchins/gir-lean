@@ -74,7 +74,7 @@ def stepBudget (W : Nat) : Nat :=
 
 theorem stepBudget_quadratic (W : Nat) : stepBudget W ≤ 100*(W+1)*(W+1) := by
   unfold stepBudget
-  simp only [Nat.add_mul,Nat.mul_add,Nat.mul_one, Nat.mul_assoc, show W*(2*W) = 2*(W*W) by ac_rfl]
+  simp only [Nat.add_mul,Nat.mul_add,Nat.mul_one,Nat.mul_assoc, show W*(2*W) = 2*(W*W) by ac_rfl]
   omega
 
 theorem step_spec (n j : Nat) (factor den : List Unit) (s : Words)
