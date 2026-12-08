@@ -1564,4 +1564,204 @@ theorem finish_eval (d : Data) (records : List (List Bool))
 #print axioms setup_eval
 #print axioms finish_eval
 
+
+private theorem edgeWord_length (a b : List Bool) :
+    (edgeWord a b).length = 2*a.length+2*b.length+7 := by
+  unfold edgeWord
+  rw [Encoding.length_encodeList_cons,Encoding.length_encodeList_cons]
+  simp only [id_eq,List.length_cons,Encoding.encodeList,List.length_singleton]
+  omega
+
+private theorem pathEdges_sizes (a : List Bool) (ws : List (List Bool)) (W : Nat)
+    (ha : a.length ≤ W) (hw : ∀ w ∈ ws, w.length ≤ W) :
+    (pathEdges a ws).length = ws.length ∧
+      ∀ w ∈ pathEdges a ws, w.length ≤ 4*W+7 := by
+  induction ws generalizing a with
+  | nil => simp [pathEdges]
+  | cons b ws ih =>
+    have hb := hw b (by simp)
+    obtain ⟨hl,hs⟩ := ih b hb (fun w h => hw w (by simp [h]))
+    refine ⟨by simp [pathEdges,hl],?_⟩
+    intro w h
+    simp only [pathEdges,List.mem_cons] at h
+    rcases h with rfl | h
+    · rw [edgeWord_length]; omega
+    · exact hs w h
+
+private theorem cycleWords_sizes (ws : List (List Bool)) (W : Nat)
+    (hw : ∀ w ∈ ws, w.length ≤ W) :
+    (cycleWords ws).length ≤ ws.length ∧
+      ∀ w ∈ cycleWords ws, w.length ≤ 4*W+7 := by
+  cases ws with
+  | nil => simp [cycleWords]
+  | cons a ws =>
+    cases ws with
+    | nil => simp [cycleWords]
+    | cons b ws =>
+      have ha := hw a (by simp)
+      obtain ⟨hl,hs⟩ := pathEdges_sizes a (b::ws) W ha (fun w h => hw w (by simp [h]))
+      refine ⟨by simp [cycleWords,hl],?_⟩
+      intro w h
+      simp only [cycleWords,List.mem_append,List.mem_singleton] at h
+      rcases h with h | rfl
+      · exact hs w h
+      · rw [edgeWord_length]
+        have he := hw (pathEnd a (b::ws)) (pathEnd_mem a (b::ws))
+        omega
+
+private theorem variableCycles_sizes (words : List (List Bool)) (j k B : Nat)
+    (hl : words.length ≤ B) :
+    (variableCycles words j k).length ≤ k*words.length ∧
+      ∀ w ∈ variableCycles words j k, w.length ≤ 8*B+11 := by
+  induction k generalizing j with
+  | zero => simp [variableCycles]
+  | succ k ih =>
+    obtain ⟨hg,hw⟩ := groupWords_sizes (Encoding.encodeNat j) words 0 B (by omega)
+    obtain ⟨hc,hcword⟩ := cycleWords_sizes _ (2*B+1) hw
+    obtain ⟨ht,htword⟩ := ih (j+1)
+    refine ⟨?_,?_⟩
+    · simp only [variableCycles,List.length_append,Nat.succ_mul]
+      omega
+    · intro w h
+      simp only [variableCycles,List.mem_append] at h
+      rcases h with h|h
+      · have := hcword w h; omega
+      · exact htword w h
+
+/-- A single conservative polynomial bounds the final reversal even
+without exploiting disjointness of the groups. The degree-four
+estimate is intentionally loose; no optimized constants are needed
+for the subexponential theorem. -/
+private theorem finalReversal_polynomial {n B : Nat}
+    (F : List (List (SAT.Literal (Fin n)))) (hn : n ≤ B)
+    (hsize : F.flatten.length+F.length ≤ B) :
+    4+RecordPrograms.budget (fun bits => 5*bits.length+12)
+      (numberedRows F 0++variableCycles (originalRecords F) 0 n).reverse
+      ≤ 300*(B+1)^4 := by
+  let X := B+1
+  let rows := numberedRows F 0
+  let cycles := variableCycles (originalRecords F) 0 n
+  obtain ⟨hr,hrw⟩ := OccurrenceProducer.numberedRows_sizes F 0 (by omega : 0+F.flatten.length ≤ B)
+  obtain ⟨ho,how⟩ := originalRecords_sizes F hn
+  obtain ⟨hc,hcw⟩ := variableCycles_sizes (originalRecords F) 0 n B (by omega)
+  have hlc : cycles.length ≤ B*B := by
+    exact hc.trans (Nat.mul_le_mul hn (by omega))
+  have hlr : rows.length ≤ B := by dsimp [rows]; omega
+  have hl : (rows++cycles).length ≤ X^2 := by
+    simp only [List.length_append]
+    dsimp [X]
+    nlinarith
+  have hrow : 1+(4*(B+1)+2)*B ≤ 20*X^2 := by dsimp [X]; nlinarith
+  have hcycle : 8*B+11 ≤ 20*X^2 := by dsimp [X]; nlinarith
+  have hw : ∀ w ∈ (rows++cycles).reverse, w.length ≤ 20*X^2 := by
+    intro w h
+    have hm : w ∈ rows++cycles := by simpa using h
+    rcases List.mem_append.mp hm with h|h
+    · exact (hrw w h).trans hrow
+    · exact (hcw w h).trans hcycle
+  have hrev := reverseCost_le (rows++cycles).reverse (20*X^2) hw
+  rw [List.length_reverse] at hrev
+  have hmul := Nat.mul_le_mul_left (11*(20*X^2)+19) hl
+  have hpow : 4+(11*(20*X^2)+19)*X^2 ≤ 300*X^4 := by
+    have hx : 1 ≤ X := by dsimp [X]; omega
+    have hx2 : 1 ≤ X^2 := by exact Nat.one_le_pow _ _ (by omega)
+    have hsq : X^2 ≤ X^4 := by
+      exact Nat.pow_le_pow_right (by omega : 0 < X) (by decide)
+    have h1 : 1 ≤ X^4 := hx2.trans hsq
+    nlinarith
+  exact hrev.trans ((Nat.add_le_add_left hmul 4).trans hpow)
+
+private theorem startupLoopFinish_eval {n : Nat} (F : List (List (SAT.Literal (Fin n))))
+    (B : Nat) (hn : n ≤ B) (hsize : F.flatten.length+F.length ≤ B) :
+    ∃ t e, t ≤ 3000*(B+1)^4 ∧
+      Eval command t (inputState n (Encoding.encodeList rawRow F)) e ∧
+      e.stacks 31 = Encoding.encodeList id
+        (numberedRows F 0++variableCycles (originalRecords F) 0 n) ∧
+      e.stacks 22 = (usedMarks (originalRecords F) 0 n).reverse++[false] ∧
+      e.stacks 2 = List.replicate (2*F.flatten.length) true ∧
+      e.stacks 10 = Encoding.encodeList id (originalRecords F) := by
+  obtain ⟨ts,a,hs,ha,ha9,ha10,ha2,ha12,ha11,ha8,ha22,ha5,ha31,ha17,has⟩ :=
+    setup_eval F B hn (by omega)
+  obtain ⟨hol,how⟩ := originalRecords_sizes F hn
+  obtain ⟨tl,b,hl,hb,hb9,hb22,hb10,hb12,hb11,hb8,hbs,hbf⟩ :=
+    variableLoop_eval a (originalRecords F) (numberedRows F 0).reverse 0 n B
+      (by omega) (by omega) how ha10 ha12 ha11 ha8 ha9 has
+  let records := numberedRows F 0++variableCycles (originalRecords F) 0 n
+  have hb9' : b.stacks 9 = Encoding.encodeList id records.reverse := by
+    simpa [records,List.reverse_append] using hb9
+  obtain ⟨tf,e,hf,he,he31,hef⟩ := finish_eval b records hb9'
+    ((hbf 31 (by decide) (by decide) (by decide) (by decide)).trans ha31)
+    ((hbf 17 (by decide) (by decide) (by decide) (by decide)).trans ha17)
+    ((hbf 5 (by decide) (by decide) (by decide) (by decide)).trans ha5)
+    (Or.inr ⟨n,by simpa using hb12⟩)
+  have hwhole : Eval command (ts+(tl+tf))
+      (inputState n (Encoding.encodeList rawRow F)) e := by
+    unfold command
+    apply sequence_append_eval
+      [seed 5,seed 6,seed 9,rowProducer,seed 10,reverseRecordsAt originalsReversePorts,
+        seed 12,seed 22,nextVariableTag]
+      [.while 8 visitVariable,seed 31,reverseRecordsAt rowsReversePorts,clear 5,clear 12]
+      ha
+    exact hb.seq he
+  refine ⟨_,e,?_,hwhole,he31,?_,?_,?_⟩
+  · let X := B+1
+    have hx : 0 < X := by dsimp [X]; omega
+    have hs' : ts ≤ 500*X^2 := by
+      have hh := Nat.mul_le_mul_left (500*X) (show F.flatten.length+F.length+1 ≤ X by dsimp [X]; omega)
+      calc
+        ts ≤ 500*X*(F.flatten.length+F.length+1) := hs
+        _ ≤ 500*X*X := hh
+        _ = _ := by ring
+    have hl' : tl ≤ 1102*X^3 := by
+      have hq : (originalRecords F).length+1 ≤ X := by dsimp [X]; omega
+      have h1 := Nat.mul_le_mul_left (1100*X) hq
+      have h2 := Nat.mul_le_mul (Nat.add_le_add_right h1 1) (show n ≤ X by dsimp [X]; omega)
+      have hx2 : 1 ≤ X^2 := by exact Nat.one_le_pow _ _ hx
+      have hxp : X ≤ X^3 := by simpa using Nat.pow_le_pow_right hx (by decide : 1 ≤ 3)
+      change tl ≤ 1102*X^3
+      calc
+        tl ≤ (1100*X*((originalRecords F).length+1)+1)*n+1 := hl
+        _ ≤ (1100*X*X+1)*X+1 := Nat.add_le_add_right h2 1
+        _ ≤ _ := by nlinarith
+    have hr := finalReversal_polynomial F hn hsize
+    have hwidth : (b.stacks 12).length ≤ X := by
+      rw [hb12,Encoding.length_encodeNat,Nat.zero_add]
+      dsimp [X]; omega
+    have hf' : tf ≤ 300*X^4+2*X+10 := by
+      change tf ≤ _
+      omega
+    have hX2 : X^2 ≤ X^4 := Nat.pow_le_pow_right hx (by decide)
+    have hX3 : X^3 ≤ X^4 := Nat.pow_le_pow_right hx (by decide)
+    have hX1 : X ≤ X^4 := by simpa using Nat.pow_le_pow_right hx (by decide : 1 ≤ 4)
+    have hX0 : 1 ≤ X^4 := by exact Nat.one_le_pow _ _ hx
+    change ts+(tl+tf) ≤ 3000*X^4
+    omega
+  · exact (hef 22 (by decide) (by decide) (by decide) (by decide)).trans (by rw [hb22,ha22])
+  · exact (hef 2 (by decide) (by decide) (by decide) (by decide)).trans
+      ((hbf 2 (by decide) (by decide) (by decide) (by decide)).trans ha2)
+  · exact (hef 10 (by decide) (by decide) (by decide) (by decide)).trans hb10
+
+/-- One fixed command runs on the actual raw body and unary header with
+a polynomial bound in their physical length, and produces all four
+outputs on that same execution. The semantic bridge to Reduction.reduce
+is below; the command itself never evaluates that specification. -/
+theorem command_polynomial {n : Nat} (F : List (List (SAT.Literal (Fin n)))) :
+    let L := (Encoding.encodeNat n).length+(Encoding.encodeList rawRow F).length
+    ∃ t e, t ≤ 3000*(L+1)^4 ∧
+      Eval command t (inputState n (Encoding.encodeList rawRow F)) e ∧
+      e.stacks 31 = Encoding.encodeList id
+        (numberedRows F 0++variableCycles (originalRecords F) 0 n) ∧
+      e.stacks 22 = (usedMarks (originalRecords F) 0 n).reverse++[false] ∧
+      e.stacks 2 = List.replicate (2*F.flatten.length) true ∧
+      e.stacks 10 = Encoding.encodeList id (originalRecords F) := by
+  let L := (Encoding.encodeNat n).length+(Encoding.encodeList rawRow F).length
+  have hbody := OccurrenceProducer.rawBody_counts_le F
+  have hL : n+F.flatten.length+F.length ≤ L := by
+    dsimp [L]
+    rw [Encoding.length_encodeNat]
+    omega
+  exact startupLoopFinish_eval F L (by omega) (by omega)
+
+#print axioms command_polynomial
+
 end GIR.Complexity.OccurrenceReductionMachine
