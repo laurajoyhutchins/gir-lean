@@ -39,10 +39,11 @@ theorem step_eval (regs : Fin 8 → Bool) (n j : Nat) (c f a : List Bool)
     BinomialCounterAdvance.advance_eval d n j hj hfactor rfl rfl
   let f' := e.stacks 1
   have hend : e = state e.regs c' f' a' (j+2) [] [] [] [] := by
-    apply CounterForPrograms.data_ext rfl
-    funext i
-    fin_cases i <;> first | exact hy | exact hs | rfl |
-      exact hframe _ (by decide) (by decide) (by decide)
+    apply CounterForPrograms.data_ext
+    · rfl
+    · funext i
+      fin_cases i <;> first | exact hy | exact hs | rfl |
+        exact hframe _ (by decide) (by decide) (by decide)
   have hfw' : f'.length ≤ n+1 := by rw [show f'.length = f.length from hw]; exact hfw
   rw [hend] at ha
   refine ⟨t+u,e.regs,c',f',a',?_,.seq he ha,hv,?_,hfw'⟩
@@ -56,7 +57,7 @@ def stepProgram := StructuredCalls.compiled stepCommand 1 2
 def ports (i : Fin 15) : Fin 16 := ⟨i.val,by omega⟩
 theorem ports_injective : Function.Injective ports := by
   intro i j h
-  exact Fin.ext (congrArg Fin.val h)
+  exact Fin.ext (congrArg (fun x : Fin 16 => x.val) h)
 
 def frame (d : Core) (fuel : List Bool) : Data :=
   ⟨d.regs,fun i => if h : i.val < 15 then d.stacks ⟨i.val,h⟩ else fuel⟩
@@ -188,15 +189,17 @@ theorem program_eval (regs : Fin 8 → Bool) (n d : Nat) (f : List Bool)
       toNat (out.stacks 0) = (statsRun n d).1 ∧
       toNat (out.stacks 2) = (statsRun n d).2 ∧ out.stacks 15 = [] := by
   have hi : BinomialWord.valid n 0 ⟨[true],[true]⟩ := by
-    simp [BinomialWord.valid,statsRun,toNat,bitVal]
+    refine ⟨rfl,rfl,?_,?_⟩ <;> change 1 ≤ n+1 <;> omega
   obtain ⟨t,rf,c',f',a',ht,he,hv,_,_⟩ :=
     loop_eval regs n 0 d [true] f [true] (by omega) hi (by simpa using hf) hw
   have hp := peek_eval regs [true] f [true] 1 d
   have h := StructuredCalls.compiled_halt_trace (Eval.seq hp he) 1 2
   refine ⟨1+t+1,_,?_,h,?_,?_,rfl⟩
   · unfold timeBound; omega
-  · exact hv.1
-  · exact hv.2.1
+  · change toNat c' = (statsRun n d).1
+    simpa only [Nat.zero_add] using hv.1
+  · change toNat a' = (statsRun n d).2
+    simpa only [Nat.zero_add] using hv.2.1
 
 #print axioms step_eval
 #print axioms callStep_eval
