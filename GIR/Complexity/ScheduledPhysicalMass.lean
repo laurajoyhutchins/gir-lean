@@ -1,4 +1,5 @@
-import GIR.Complexity.ConcreteMagnitude
+import GIR.Complexity.AccumulatorMagnitudeCore
+import GIR.Complexity.DecoderAdviceCore
 
 /-! Stronger scheduled physical mass envelope. In contrast to a bound on
 the signed result, this controls the term contributions to both magnitude
