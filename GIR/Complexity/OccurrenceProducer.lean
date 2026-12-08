@@ -1,3 +1,4 @@
+import OAI.Algorithms.SubexponentialSAT.SubexpNormalizeProgram
 import OAI.Algorithms.SubexponentialSAT.ListRegisterProgram
 import OAI.Algorithms.SubexponentialSAT.ParserProgram
 import OAI.Algorithms.SubexponentialSAT.ProgramStateFrames
@@ -382,5 +383,285 @@ theorem readNumberedLiteral_eval {n : Nat} (l : SAT.Literal (Fin n))
   cases hsign : l.positive <;> simp only [hsign, Bool.false_eq_true, if_false, if_true] <;> omega
 
 #print axioms readNumberedLiteral_eval
+
+
+/-! Complete literal-list traversal. Two reversed record accumulators retain
+the replacement row and all original IDs; record reversal is the existing
+normalizer's operation. Empty rows consume their terminator and emit no
+literal records. -/
+open SubexpNormalizeProgram (filterState emitRecordProgram emitRecord_trace)
+
+private def emitWord : Cmd 3 4 :=
+  .seq (.call (transferProgram 0 3 0 1)) (.call emitRecordProgram)
+
+private theorem emitWord_eval (word work acc : List Bool) (v p z : Bool) :
+    Eval emitWord (3*word.length+3+(5*word.length+7))
+      (filterState v p z word work acc [])
+      (filterState true false z [] work (true::(Encoding.frame word++acc)) []) := by
+  let a := filterState v p z word work acc []
+  let b := filterState false false z [] work acc word.reverse
+  have h := ListRegisterProgram.transfer_run (0 : Fin 4) 3 (0 : Fin 3) 1
+    (by decide) (by decide) a.regs a.stacks
+  have he : (⟨readRegs a.regs 0 1 none, transferStacks 0 3 a.stacks⟩ :
+      StructuredProgram.State 3 4) = b := by
+    apply congrArg₂ StructuredProgram.State.mk
+    · funext j; fin_cases j <;> rfl
+    · funext j; fin_cases j <;> simp [a,b,filterState,transferStacks]
+  have hmove : Eval (.call (transferProgram 0 3 0 1)) (3*word.length+3) a
+      ⟨readRegs a.regs 0 1 none, transferStacks 0 3 a.stacks⟩ :=
+    Eval.call _ h
+  rw [he] at hmove
+  exact hmove.seq (.call _ (emitRecord_trace word [] work acc false false z))
+
+private def rowState (v p z : Bool) (src original marks numbered tmp row orig : List Bool) :
+    StructuredProgram.State 3 7 :=
+  ⟨counterRegs v p z, ![src,original,marks,numbered,tmp,row,orig]⟩
+
+private def numberStack : Fin 5 ↪ Fin 7 := Fin.castLEEmb (by decide)
+private def numberedEmitStack : Fin 4 ↪ Fin 7 where
+  toFun := ![3,2,5,4]
+  inj' := by decide
+private def originalEmitStack : Fin 4 ↪ Fin 7 where
+  toFun := ![1,2,6,4]
+  inj' := by decide
+
+private def readNumberedAt : Cmd 3 7 :=
+  .call (ProgramLinking.liftProgram (compiled readNumberedLiteral 0 3)
+    (id : Fin 3 → Fin 3) numberStack)
+private def emitNumberedAt : Cmd 3 7 :=
+  .call (ProgramLinking.liftProgram (compiled emitWord 0 2)
+    (id : Fin 3 → Fin 3) numberedEmitStack)
+private def emitOriginalAt : Cmd 3 7 :=
+  .call (ProgramLinking.liftProgram (compiled emitWord 0 2)
+    (id : Fin 3 → Fin 3) originalEmitStack)
+
+/-- Both physical records are emitted before proceeding to the next
+literal. No intermediate semantic list of occurrences is supplied. -/
+def visitLiteral : Cmd 3 7 :=
+  .seq readNumberedAt (.seq emitNumberedAt emitOriginalAt)
+
+private theorem readNumberedAt_eval {n : Nat} (l : SAT.Literal (Fin n))
+    (i : Nat) (v p z : Bool) (rest row orig : List Bool) :
+    ∃ t ≤ 9*(Encoding.encodeNat (Encoding.literalCode l)).length +
+        7*l.variable.val+14*i+31,
+      Eval readNumberedAt t
+        (rowState v p z (Encoding.frame (Encoding.encodeNat (Encoding.literalCode l))++rest)
+          [] (List.replicate (2*i) true) [] [] row orig)
+        (rowState true false l.positive rest (Encoding.encodeNat l.variable.val)
+          (List.replicate (2*(i+1)) true)
+          (Encoding.encodeNat (2*i+if l.positive then 1 else 0)) [] row orig) := by
+  let src := Encoding.frame (Encoding.encodeNat (Encoding.literalCode l))++rest
+  let marks := List.replicate (2*i) true
+  let marks' := List.replicate (2*(i+1)) true
+  let original := Encoding.encodeNat l.variable.val
+  let word := Encoding.encodeNat (2*i+if l.positive then 1 else 0)
+  let a := rowState v p z src [] marks [] [] row orig
+  let b := rowState true false l.positive rest original marks' word [] row orig
+  let al := numberState v p z src [] marks [] []
+  let bl := numberState true false l.positive rest original marks' word []
+  have ha : projectState id numberStack a = al := by
+    apply congrArg₂ StructuredProgram.State.mk
+    · rfl
+    · funext j; fin_cases j <;> rfl
+  have hb : embedState id numberStack a bl = b := by
+    apply embedState_eq_of_ports _ _ _ _ _ Function.injective_id numberStack.injective
+    · intro j; rfl
+    · intro j hj; exact False.elim (hj ⟨j,rfl⟩)
+    · intro j; fin_cases j <;> rfl
+    · intro j hj
+      fin_cases j
+      · exact False.elim (hj ⟨0,rfl⟩)
+      · exact False.elim (hj ⟨1,rfl⟩)
+      · exact False.elim (hj ⟨2,rfl⟩)
+      · exact False.elim (hj ⟨3,rfl⟩)
+      · exact False.elim (hj ⟨4,rfl⟩)
+      · rfl
+      · rfl
+  obtain ⟨t,ht,h⟩ := readNumberedLiteral_eval l i v p z rest
+  have htrace := compiled_halt_trace h 0 3
+  change Trace (compiled readNumberedLiteral 0 3) _
+    (al.withPC (some (compiled readNumberedLiteral 0 3).entry)) (bl.withPC none) at htrace
+  rw [← ha] at htrace
+  have he := eval_call_from_state (compiled readNumberedLiteral 0 3)
+    id numberStack a Function.injective_id numberStack.injective htrace
+  rw [hb] at he
+  exact ⟨t+1,by omega,he⟩
+
+private theorem emitNumberedAt_eval (src original marks word row orig : List Bool)
+    (v p z : Bool) :
+    Eval emitNumberedAt (3*word.length+3+(5*word.length+7)+1)
+      (rowState v p z src original marks word [] row orig)
+      (rowState true false z src original marks [] []
+        (true::(Encoding.frame word++row)) orig) := by
+  let a := rowState v p z src original marks word [] row orig
+  let b := rowState true false z src original marks [] []
+    (true::(Encoding.frame word++row)) orig
+  let al := filterState v p z word marks row []
+  let bl := filterState true false z [] marks (true::(Encoding.frame word++row)) []
+  have ha : projectState id numberedEmitStack a = al := by
+    apply congrArg₂ StructuredProgram.State.mk
+    · funext j; fin_cases j <;> rfl
+    · funext j; fin_cases j <;> rfl
+  have hb : embedState id numberedEmitStack a bl = b := by
+    apply embedState_eq_of_ports _ _ _ _ _ Function.injective_id numberedEmitStack.injective
+    · intro j; fin_cases j <;> rfl
+    · intro j hj; exact False.elim (hj ⟨j,rfl⟩)
+    · intro j; fin_cases j <;> rfl
+    · intro j hj
+      fin_cases j
+      · rfl
+      · rfl
+      · exact False.elim (hj ⟨1,rfl⟩)
+      · exact False.elim (hj ⟨0,rfl⟩)
+      · exact False.elim (hj ⟨3,rfl⟩)
+      · exact False.elim (hj ⟨2,rfl⟩)
+      · rfl
+  have h := compiled_halt_trace (emitWord_eval word marks row v p z) 0 2
+  change Trace (compiled emitWord 0 2) _
+    (al.withPC (some (compiled emitWord 0 2).entry)) (bl.withPC none) at h
+  rw [← ha] at h
+  have he := eval_call_from_state (compiled emitWord 0 2) id numberedEmitStack a
+    Function.injective_id numberedEmitStack.injective h
+  rw [hb] at he
+  exact he
+
+private theorem emitOriginalAt_eval (src original marks row orig : List Bool)
+    (v p z : Bool) :
+    Eval emitOriginalAt (3*original.length+3+(5*original.length+7)+1)
+      (rowState v p z src original marks [] [] row orig)
+      (rowState true false z src [] marks [] [] row
+        (true::(Encoding.frame original++orig))) := by
+  let a := rowState v p z src original marks [] [] row orig
+  let b := rowState true false z src [] marks [] [] row (true::(Encoding.frame original++orig))
+  let al := filterState v p z original marks orig []
+  let bl := filterState true false z [] marks (true::(Encoding.frame original++orig)) []
+  have ha : projectState id originalEmitStack a = al := by
+    apply congrArg₂ StructuredProgram.State.mk
+    · funext j; fin_cases j <;> rfl
+    · funext j; fin_cases j <;> rfl
+  have hb : embedState id originalEmitStack a bl = b := by
+    apply embedState_eq_of_ports _ _ _ _ _ Function.injective_id originalEmitStack.injective
+    · intro j; fin_cases j <;> rfl
+    · intro j hj; exact False.elim (hj ⟨j,rfl⟩)
+    · intro j; fin_cases j <;> rfl
+    · intro j hj
+      fin_cases j
+      · rfl
+      · exact False.elim (hj ⟨0,rfl⟩)
+      · exact False.elim (hj ⟨1,rfl⟩)
+      · rfl
+      · exact False.elim (hj ⟨3,rfl⟩)
+      · rfl
+      · exact False.elim (hj ⟨2,rfl⟩)
+  have h := compiled_halt_trace (emitWord_eval original marks orig v p z) 0 2
+  change Trace (compiled emitWord 0 2) _
+    (al.withPC (some (compiled emitWord 0 2).entry)) (bl.withPC none) at h
+  rw [← ha] at h
+  have he := eval_call_from_state (compiled emitWord 0 2) id originalEmitStack a
+    Function.injective_id originalEmitStack.injective h
+  rw [hb] at he
+  exact he
+
+private def numberedWord (i : Nat) (sign : Bool) : List Bool :=
+  Encoding.encodeNat (2*i+if sign then 1 else 0)
+private def originalWord {n : Nat} (l : SAT.Literal (Fin n)) : List Bool :=
+  Encoding.encodeNat l.variable.val
+private def rawWord {n : Nat} (l : SAT.Literal (Fin n)) : List Bool :=
+  Encoding.encodeNat (Encoding.literalCode l)
+
+def literalVisitCost {n : Nat} (l : SAT.Literal (Fin n)) (i : Nat) : Nat :=
+  9*(rawWord l).length+7*l.variable.val+14*i+31+
+  (3*(numberedWord i l.positive).length+3+(5*(numberedWord i l.positive).length+7)+1)+
+  (3*(originalWord l).length+3+(5*(originalWord l).length+7)+1)
+
+theorem visitLiteral_eval {n : Nat} (l : SAT.Literal (Fin n))
+    (i : Nat) (v p z : Bool) (rest row orig : List Bool) :
+    ∃ t ≤ literalVisitCost l i,
+      Eval visitLiteral t
+        (rowState v p z (Encoding.frame (rawWord l)++rest)
+          [] (List.replicate (2*i) true) [] [] row orig)
+        (rowState true false l.positive rest [] (List.replicate (2*(i+1)) true) [] []
+          (true::(Encoding.frame (numberedWord i l.positive)++row))
+          (true::(Encoding.frame (originalWord l)++orig))) := by
+  obtain ⟨t,ht,hr⟩ := readNumberedAt_eval l i v p z rest row orig
+  have hn := emitNumberedAt_eval rest (originalWord l) (List.replicate (2*(i+1)) true)
+    (numberedWord i l.positive) row orig true false l.positive
+  have ho := emitOriginalAt_eval rest (originalWord l) (List.replicate (2*(i+1)) true)
+    (true::(Encoding.frame (numberedWord i l.positive)++row)) orig true false l.positive
+  refine ⟨_,?_,hr.seq (hn.seq ho)⟩
+  unfold literalVisitCost rawWord at *
+  omega
+
+private def popRowTag : Cmd 3 7 := .base (.atom (.pop 0 0 1))
+private theorem popRowTag_eval (tag v p z : Bool)
+    (src marks row orig : List Bool) :
+    Eval popRowTag 1
+      (rowState v p z (tag::src) [] marks [] [] row orig)
+      (rowState tag true z src [] marks [] [] row orig) := by
+  apply Eval.base
+  have h := StructuredProgram.Eval.atom (.pop (0 : Fin 7) (0 : Fin 3) 1)
+    (rowState v p z (tag::src) [] marks [] [] row orig)
+  convert h using 1
+  apply congrArg₂ StructuredProgram.State.mk
+  · funext j; fin_cases j <;> rfl
+  · funext j; fin_cases j <;> rfl
+
+def rowLoop : Cmd 3 7 := .while 0 (.seq visitLiteral popRowTag)
+def visitRow : Cmd 3 7 := .seq popRowTag rowLoop
+
+def numberedWords {n : Nat} : List (SAT.Literal (Fin n)) → Nat → List (List Bool)
+  | [], _ => []
+  | l::ls, i => numberedWord i l.positive :: numberedWords ls (i+1)
+
+def rowCost {n : Nat} : List (SAT.Literal (Fin n)) → Nat → Nat
+  | [], _ => 2
+  | l::ls, i => literalVisitCost l i + rowCost ls (i+1) + 2
+
+/-- All literal positions are visited in original order, including duplicates.
+The terminating tag is consumed even for an empty row. The retained
+counter and the two reverse accumulators are exact, not preloaded. -/
+theorem visitRow_eval {n : Nat} (ls : List (SAT.Literal (Fin n)))
+    (i : Nat) (v p z : Bool) (suffix : List Bool)
+    (row orig : List (List Bool)) :
+    ∃ t z', t ≤ rowCost ls i ∧
+      Eval visitRow t
+        (rowState v p z (Encoding.encodeList rawWord ls++suffix)
+          [] (List.replicate (2*i) true) [] []
+          (Encoding.encodeList id row) (Encoding.encodeList id orig))
+        (rowState false true z' suffix []
+          (List.replicate (2*(i+ls.length)) true) [] []
+          (Encoding.encodeList id ((numberedWords ls i).reverse++row))
+          (Encoding.encodeList id ((ls.map originalWord).reverse++orig))) := by
+  induction ls generalizing i v p z row orig with
+  | nil =>
+    refine ⟨2,z,by rfl,?_⟩
+    exact (popRowTag_eval false v p z suffix (List.replicate (2*i) true)
+      (Encoding.encodeList id row) (Encoding.encodeList id orig)).seq
+      (Eval.while_false rfl)
+  | cons l ls ih =>
+    let rest := Encoding.encodeList rawWord ls++suffix
+    let rw := numberedWord i l.positive
+    let ow := originalWord l
+    obtain ⟨t,ht,hvisit⟩ := visitLiteral_eval l i true true z rest
+      (Encoding.encodeList id row) (Encoding.encodeList id orig)
+    obtain ⟨u,z',hu,htail⟩ := ih (i+1) true false l.positive (rw::row) (ow::orig)
+    -- Invert the leading tag-pop of the recursive row execution; its
+    -- remainder is exactly the loop required by the current iteration.
+    cases htail with
+    | seq hpop hloop =>
+      have hstart := popRowTag_eval true v p z
+        (Encoding.frame (rawWord l)++rest) (List.replicate (2*i) true)
+        (Encoding.encodeList id row) (Encoding.encodeList id orig)
+      have hbody := hvisit.seq hpop
+      have hloop' := Eval.while_true (test := (0 : Fin 3)) rfl hbody hloop
+      have hwhole := hstart.seq hloop'
+      refine ⟨_,z',?_,?_⟩
+      · simp only [rowCost] at *; omega
+      · simpa only [visitRow, rowLoop, Encoding.encodeList, List.cons_append,
+          List.append_assoc, numberedWords, List.map_cons, List.reverse_cons,
+          List.singleton_append, List.length_cons, Nat.add_assoc, Nat.add_comm 1] using hwhole
+
+#print axioms visitLiteral_eval
+#print axioms visitRow_eval
 
 end GIR.Complexity.OccurrenceProducer
