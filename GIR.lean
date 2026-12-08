@@ -140,3 +140,5 @@ import GIR.Complexity.CoordinateVectorResources
 import GIR.Complexity.TermPairProduct
 
 import GIR.Complexity.TermProductRouting
+
+import GIR.Complexity.MeasuredPolynomialFold
