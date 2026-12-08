@@ -17,4 +17,5 @@ jobs:
       - name: Test ledger checks
         run: python3 -m unittest discover -s scripts -p test_proof_progress.py
       - name: Validate and summarize
+        shell: bash
         run: python3 scripts/proof_progress.py | tee -a "$GITHUB_STEP_SUMMARY"

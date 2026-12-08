@@ -25,6 +25,10 @@ class ProgressTests(unittest.TestCase):
         self.assertEqual(r["blocked"][0]["blockers"], ["P01"])
         self.assertFalse(r["done"])
 
+    def test_missing_required(self):
+        with self.assertRaises(ValueError):
+            validate(parse(row('F01')), {'F01', 'A02'})
+
     def test_all_admitted(self):
         self.assertTrue(self.check(row("F01", state="ADMITTED", evidence=FULL))["done"])
 

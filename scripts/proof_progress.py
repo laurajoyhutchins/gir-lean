@@ -12,6 +12,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT = ROOT / "docs/milestones/complexity-completion.md"
 STATES = {"ADMITTED", "QUALIFIED", "FOCUSED", "CANDIDATE", "OPEN", "BLOCKED"}
+# Baseline acceptance scope cannot be made green by deleting an open row.
+REQUIRED = set("F01 F02 C01 C02 C03 B01 P01 P02 P03 P04 P05 P06 P07 P08 P09 P10 R01 R02 L01 U01 U02 D01 D02 U03 A01 A02".split())
 ID = re.compile(r"[A-Z][0-9]{2}")
 RECEIPT = re.compile(r"\bfull=([0-9a-f]{40})@([1-9][0-9]*)\b")
 
@@ -47,7 +49,10 @@ def parse(text):
     return rows
 
 
-def validate(rows):
+def validate(rows, required=()):
+    missing_ids = set(required) - rows.keys()
+    if missing_ids:
+        raise ValueError(f"missing required obligation IDs {sorted(missing_ids)}")
     visited, visiting, order = set(), set(), []
     def visit(key):
         if key in visiting:
@@ -146,7 +151,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     try:
         rows = parse(args.ledger.read_text(encoding="utf-8"))
-        order = validate(rows)
+        order = validate(rows, REQUIRED)
         result = report(rows, order)
         if args.verify_evidence:
             result["verified_full_runs"] = verify_evidence(rows, args.repo)
