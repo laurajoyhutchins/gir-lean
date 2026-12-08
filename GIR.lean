@@ -128,5 +128,9 @@ import GIR.Complexity.InsertionCoefficientRouting
 import GIR.Complexity.InsertionReplacement
 import GIR.Complexity.InsertionRecordSplice
 import GIR.Complexity.InsertionTerminal
+import GIR.Complexity.InsertionRecordInspection
+import GIR.Complexity.InsertionRecordDispatch
+import GIR.Complexity.InsertionRecordIterator
+import GIR.Complexity.InsertionScan
 
 /-! Public import root. No final ETH theorem is asserted. -/
