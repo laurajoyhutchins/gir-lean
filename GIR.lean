@@ -148,3 +148,5 @@ import GIR.Complexity.PolynomialRowReplay
 import GIR.Complexity.TermPairInput
 
 import GIR.Complexity.TermProductReset
+
+import GIR.Complexity.TermProductPreparation
