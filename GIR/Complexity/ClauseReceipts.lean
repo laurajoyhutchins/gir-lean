@@ -35,6 +35,7 @@ theorem localChecksReceipt_cost (p : Prepared) (eta gamma : Hints)
     (fun z _ => blockCheckReceipt_cost p eta gamma axis color x z.1 z.2)
   rw [sum_linear] at h
   have he : (p.blocks.zipIdx.map fun z => z.1.length) = p.blocks.map List.length := by
+    change p.blocks.zipIdx.map (List.length ∘ Prod.fst) = p.blocks.map List.length
     rw [← List.map_map, List.zipIdx_map_fst]
   rw [he] at h
   simpa [localChecksReceipt,List.map_map,Function.comp_def] using h
@@ -125,7 +126,7 @@ theorem preparedClauseReceipt_value (p : Prepared) (eta : Hints) (axis row : Nat
   dsimp only
   simp only [filterReceipt_exact,List.map_map,Function.comp_def,literalFactorReceipt_value,
     physicalProductReceipt_value,addReceipt_value]
-  rfl
+  split <;> simp only [addReceipt_value] <;> rfl
 
 #print axioms localChecksReceipt_cost
 #print axioms preparedLinearReceipt_cost
