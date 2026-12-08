@@ -142,3 +142,5 @@ import GIR.Complexity.TermPairProduct
 import GIR.Complexity.TermProductRouting
 
 import GIR.Complexity.MeasuredPolynomialFold
+
+import GIR.Complexity.PolynomialRowReplay
