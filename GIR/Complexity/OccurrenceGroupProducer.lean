@@ -270,7 +270,7 @@ private theorem scanLoop_eval (words : List (List Bool)) (query suffix : List Bo
   induction words generalizing i rs acc with
   | nil =>
     have hf : rs 5 = false := htag
-    exact ⟨1,rs,by decide,Eval.while_false hf⟩
+    exact ⟨1,rs,by simp [scanCost],Eval.while_false hf⟩
   | cons w ws ih =>
     let tail := Encoding.encodeList id ws++suffix
     let acc' := if w = query then Encoding.encodeNat (2*i)::acc else acc
