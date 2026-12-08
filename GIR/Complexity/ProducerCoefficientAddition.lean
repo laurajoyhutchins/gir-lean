@@ -251,7 +251,7 @@ theorem rawCommand_eval (d : Data) (hr : ready d) :
         change _ ≤ 100*((d.stacks 0).length+(d.stacks 1).length+1) at hv
         change _ ≤ 17*((d.stacks 0).length+(d.stacks 1).length)+17 at hu
         omega
-      · rw [hs,hbs]; rfl
+      · rw [hs,hbs]
       · rw [hbs] at hl
         exact Nat.le_trans hl (Nat.le_succ _)
       · rw [hbs] at hval
@@ -272,7 +272,7 @@ theorem rawCommand_eval (d : Data) (hr : ready d) :
         change _ ≤ 100*((d.stacks 0).length+(d.stacks 1).length+1) at hv
         change _ ≤ 17*((d.stacks 0).length+(d.stacks 1).length)+17 at hu
         omega
-      · rw [hs,hbs]; rfl
+      · rw [hs,hbs]
       · rw [hbs] at hl
         exact Nat.le_trans hl (Nat.le_succ _)
       · rw [hbs] at hval
