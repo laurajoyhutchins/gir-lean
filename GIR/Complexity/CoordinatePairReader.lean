@@ -82,7 +82,7 @@ theorem readHead_eval (p : Ports) (out : Fin 12) (d : Data)
   · have hcost : 1+(6*bits.length+4+(3*bits.length+3)) = 9*bits.length+8 := by omega
     rw [← hcost]
     exact ha.seq (hb.seq he)
-  · simp [e,StackRoutines.transferStacks,b,p.source_ne_payload,hos.symm]
+  · simp [e,StackRoutines.transferStacks,b,p.source_ne_payload,p.source_ne_payload.symm,hos,hos.symm]
   · simp [e,StackRoutines.transferStacks,hop.symm]
   · simp [e,StackRoutines.transferStacks,hbp,hbo,hop]
   · intro i hs hp' hi
@@ -191,7 +191,7 @@ theorem readAndAdd_eval (d : Data) (x y : Nat)
       (hwork 0) (hwork 1) h10 h11
   have hready : ∀ i : Fin 8, 2 ≤ i.val → a.stacks (arithmeticStacks i) = [] := by
     intro i hi
-    fin_cases i <;> first | contradiction | exact
+    fin_cases i <;> first | omega | exact
       (haf _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans (hwork _)
   obtain ⟨t,e,he,ht,hs⟩ := addPair_eval a hready
   refine ⟨_,e,ha.seq he,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩
@@ -205,7 +205,13 @@ theorem readAndAdd_eval (d : Data) (x y : Nat)
   · simp [hs,ha10]
   · simp [hs,ha11]
   · intro i hi
-    fin_cases i <;> first | contradiction | simpa [hs,arithmeticStacks] using hready _ (by decide)
+    have hne : arithmeticStacks i ≠ 2 := by
+      intro h
+      have hv := congrArg Fin.val h
+      change i.val = 2 at hv
+      omega
+    rw [hs,Function.update_of_ne hne]
+    exact hready i (by omega)
 
 #print axioms addPair_eval
 #print axioms readAndAdd_eval
