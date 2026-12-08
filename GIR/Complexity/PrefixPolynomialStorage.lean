@@ -106,13 +106,14 @@ theorem encodedPoly_length_le (u D B : Nat) (p : Poly)
   have hsum := sum_le_count_mul ws (fun w => w.payload.length) C hterm
   have hws : ws.length ≤ (D+1)^u := by simpa [ws] using hlen
   have hmul := Nat.mul_le_mul_right C hws
+  have hsum' : (ws.map (fun w => w.payload.length)).sum ≤ (D+1)^u*C := hsum.trans hmul
   unfold encodedPoly
   change (encodeRecords (ws.map TermWords.payload)).length ≤ _
   rw [encodeRecords_length,List.map_map,List.length_map]
   simp only [Function.comp_def] at *
   change 2*(ws.map (fun w => w.payload.length)).sum+2*ws.length+1 ≤
     1+(2*C+2)*(D+1)^u
-  rw [Nat.add_mul,Nat.mul_assoc]
+  rw [Nat.add_mul,Nat.mul_assoc, Nat.mul_comm C ((D+1)^u)]
   omega
 
 /-- Storage bound at every completed multiplication insertion, even
@@ -140,6 +141,90 @@ theorem completeRows_encoded_le (u D E B : Nat) (p q : Poly) (i : Nat)
   · exact (coefficientMass_mul _ _).trans
       ((Nat.mul_le_mul_right _ (mass_take_le p i)).trans hm)
 
+/-- Storage of a live list of canonical polynomials, including its outer
+record framing. This permits retaining all factors, without claiming
+that a particular machine has already implemented the storage layout. -/
+def encodedPolys (ps : List Poly) : List Bool :=
+  encodeRecords (ps.map encodedPoly)
+
+theorem encodedPolys_length_le (u D B R : Nat) (ps : List Poly)
+    (hR : ps.length ≤ R)
+    (h : ∀ p ∈ ps, KeysWithin (BoundedKey u D) p ∧
+      (keys p).Nodup ∧ coefficientMass p ≤ 2^B) :
+    (encodedPolys ps).length ≤
+      1+(2*(1+(2*termPayload u (upperExponent D+1) (B+1)+2)*(D+1)^u)+2)*R := by
+  let C := 1+(2*termPayload u (upperExponent D+1) (B+1)+2)*(D+1)^u
+  have hs := sum_le_count_mul ps (fun p => (encodedPoly p).length) C (by
+    intro p hp
+    exact encodedPoly_length_le _ _ _ _ (h p hp).1 (h p hp).2.1 (h p hp).2.2)
+  have hm := Nat.mul_le_mul_right C hR
+  have hs' := hs.trans hm
+  unfold encodedPolys
+  rw [encodeRecords_length,List.map_map,List.length_map]
+  change 2*(ps.map (fun p => (encodedPoly p).length)).sum+2*ps.length+1 ≤ 1+(2*C+2)*R
+  rw [Nat.add_mul,Nat.mul_assoc, Nat.mul_comm C R]
+  omega
+
+/-- Exact optional-polynomial accumulation used at assignment boundaries.
+Rejected assignments add nothing. The induction charges absolute mass,
+so it applies to every prefix regardless of cancellation. -/
+def sumPrefix (emit : α → Option Poly) (xs : List α) (i : Nat) : Poly :=
+  (xs.take i).foldl (fun a x => match emit x with
+    | none => a
+    | some p => add a p) []
+
+private theorem sumFold_mass (emit : α → Option Poly) (xs : List α)
+    (acc : Poly) (C : Nat)
+    (h : ∀ x ∈ xs, ∀ p, emit x = some p → coefficientMass p ≤ C) :
+    coefficientMass (xs.foldl (fun a x => match emit x with
+      | none => a
+      | some p => add a p) acc) ≤ coefficientMass acc+xs.length*C := by
+  induction xs generalizing acc with
+  | nil => simp
+  | cons x xs ih =>
+    have ht := fun y hy => h y (List.mem_cons_of_mem _ hy)
+    cases he : emit x with
+    | none =>
+      have hr := ih acc ht
+      simp only [List.foldl_cons,he,List.length_cons,Nat.add_mul,Nat.one_mul]
+      omega
+    | some p =>
+      have hr := ih (add acc p) ht
+      have hm := coefficientMass_add acc p
+      have hp := h x (by simp) p he
+      simp only [List.foldl_cons,he,List.length_cons,Nat.add_mul,Nat.one_mul]
+      omega
+
+theorem sumPrefix_encoded_le (u D B C : Nat) (emit : α → Option Poly)
+    (xs : List α) (i : Nat)
+    (h : ∀ x ∈ xs, ∀ p, emit x = some p →
+      KeysWithin (BoundedKey u D) p ∧ coefficientMass p ≤ C)
+    (hm : xs.length*C ≤ 2^B) :
+    (encodedPoly (sumPrefix emit xs i)).length ≤
+      1+(2*termPayload u (upperExponent D+1) (B+1)+2)*(D+1)^u := by
+  have hk : KeysWithin (BoundedKey u D) (sumPrefix emit xs i) ∧
+      (keys (sumPrefix emit xs i)).Nodup := by
+    unfold sumPrefix
+    apply foldl_preserves _ (fun a => KeysWithin (BoundedKey u D) a ∧ (keys a).Nodup)
+    · simp [KeysWithin,keys]
+    · intro x hx a ha
+      cases he : emit x with
+      | none => exact ha
+      | some p =>
+        exact ⟨keysWithin_add _ _ _ ha.1 (h x (List.mem_of_mem_take hx) p he).1,
+          keys_add_nodup _ _ ha.2⟩
+  have hmass := sumFold_mass emit (xs.take i) [] C
+    (fun x hx p he => (h x (List.mem_of_mem_take hx) p he).2)
+  have hlen : (xs.take i).length ≤ xs.length := by simp
+  have hprod := Nat.mul_le_mul_right C hlen
+  apply encodedPoly_length_le _ _ _ _ hk.1 hk.2
+  change coefficientMass ((xs.take i).foldl (fun a x => match emit x with
+    | none => a | some p => add a p) []) ≤ 2^B
+  simp only [coefficientMass,Nat.zero_add] at hmass
+  exact hmass.trans (hprod.trans hm)
+
+#print axioms encodedPolys_length_le
+#print axioms sumPrefix_encoded_le
 #print axioms mass_append
 #print axioms mass_take_le
 #print axioms rowPrefix_mass
