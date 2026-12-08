@@ -67,8 +67,9 @@ jobs:
             proof/complexity-scheduled-cluster-envelope) targets=(GIR.Complexity.ScheduledClusterEnvelope) ;;
             proof/complexity-prepared-batch-production) targets=(GIR.Complexity.PreparedBatchProduction) ;;
             proof/complexity-producer-framing) targets=(GIR.Complexity.ProducerFrameMachine) ;;
+            proof/complexity-insertion-machine) targets=(GIR.Complexity.InsertionCursor GIR.Complexity.InsertionKeyMachine) ;;
             *) targets=(GIR.Foundations.FiniteSearch GIR.Algebra.RepresentedSum GIR.Algebra.PolynomialSupport GIR.Complexity.ProductAccounting GIR.Complexity.RetrievalMagnitude)
-               for m in GIR/Complexity/{EnumerationAccounting,IncidencePartition,DegreeAccounting,MaskBound,SignedArithmetic,AdviceBudget,NestedVisits,PolynomialOperations,OuterMagnitude,UniformParameters,ScheduledBudgets,AccumulatorMagnitude,ConstructionVisits,PlacementScans,EnumerationPrefixes,ProductReceipts,ConcreteMagnitude,PrepareReceipt,ClusterReceipts,FactorCheckReceipts,ClauseReceipts,ClusterFactorBudgets,PreparedClusterProduction,PreparedFactorBounds,PreparedIncidenceSizes,ScheduledIncidenceBounds,ScheduledClusterProduction,ScheduledClusterEnvelope,TraversalProjection,PreparedContractProduction,PreparedBatchProduction,ProducerFramingBudget,ProducerFrameMachine}.lean; do
+               for m in GIR/Complexity/{EnumerationAccounting,IncidencePartition,DegreeAccounting,MaskBound,SignedArithmetic,AdviceBudget,NestedVisits,PolynomialOperations,OuterMagnitude,UniformParameters,ScheduledBudgets,AccumulatorMagnitude,ConstructionVisits,PlacementScans,EnumerationPrefixes,ProductReceipts,ConcreteMagnitude,PrepareReceipt,ClusterReceipts,FactorCheckReceipts,ClauseReceipts,ClusterFactorBudgets,PreparedClusterProduction,PreparedFactorBounds,PreparedIncidenceSizes,ScheduledIncidenceBounds,ScheduledClusterProduction,ScheduledClusterEnvelope,TraversalProjection,PreparedContractProduction,PreparedBatchProduction,ProducerFramingBudget,ProducerFrameMachine,InsertionCursor,InsertionKeyMachine}.lean; do
                  if [[ -f "$m" ]]; then m="${m%.lean}"; targets+=("${m//\//.}"); fi
                done ;;
           esac
