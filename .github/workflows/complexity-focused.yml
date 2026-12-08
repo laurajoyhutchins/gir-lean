@@ -63,8 +63,10 @@ jobs:
             proof/complexity-cluster-receipts) targets=(GIR.Complexity.ClusterReceipts) ;;
             proof/complexity-factor-check-receipts) targets=(GIR.Complexity.FactorCheckReceipts) ;;
             proof/complexity-clause-receipts) targets=(GIR.Complexity.ClauseReceipts) ;;
+            proof/complexity-cluster-factor-budgets) targets=(GIR.Complexity.ClusterFactorBudgets) ;;
+            proof/complexity-scheduled-cluster-envelope) targets=(GIR.Complexity.ScheduledClusterEnvelope) ;;
             *) targets=(GIR.Foundations.FiniteSearch GIR.Algebra.RepresentedSum GIR.Algebra.PolynomialSupport GIR.Complexity.ProductAccounting GIR.Complexity.RetrievalMagnitude)
-               for m in GIR/Complexity/{EnumerationAccounting,IncidencePartition,DegreeAccounting,MaskBound,SignedArithmetic,AdviceBudget,NestedVisits,PolynomialOperations,OuterMagnitude,UniformParameters,ScheduledBudgets,AccumulatorMagnitude,ConstructionVisits,PlacementScans,EnumerationPrefixes,ProductReceipts,ConcreteMagnitude,PrepareReceipt,ClusterReceipts,FactorCheckReceipts,ClauseReceipts}.lean; do
+               for m in GIR/Complexity/{EnumerationAccounting,IncidencePartition,DegreeAccounting,MaskBound,SignedArithmetic,AdviceBudget,NestedVisits,PolynomialOperations,OuterMagnitude,UniformParameters,ScheduledBudgets,AccumulatorMagnitude,ConstructionVisits,PlacementScans,EnumerationPrefixes,ProductReceipts,ConcreteMagnitude,PrepareReceipt,ClusterReceipts,FactorCheckReceipts,ClauseReceipts,ClusterFactorBudgets,PreparedClusterProduction,PreparedFactorBounds,PreparedIncidenceSizes,ScheduledIncidenceBounds,ScheduledClusterProduction,ScheduledClusterEnvelope}.lean; do
                  if [[ -f "$m" ]]; then m="${m%.lean}"; targets+=("${m//\//.}"); fi
                done ;;
           esac
