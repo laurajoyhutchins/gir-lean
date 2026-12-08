@@ -126,3 +126,4 @@ import GIR.Complexity.BinomialWord
 import GIR.Complexity.UnaryCancelTrace
 import GIR.Complexity.UnaryDoubleMachine
 import GIR.Complexity.DivisionMachine
+import GIR.Complexity.DivisionTrace
