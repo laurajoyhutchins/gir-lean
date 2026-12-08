@@ -169,7 +169,8 @@ theorem product_eval {r s : Nat}
   obtain ⟨n,next,hn,hrel,he⟩ :=
     iterate_eval ports row encodeTerm (rowStep q) rel cost p h suffix base [] ha v pr f
   refine ⟨n,next,hn,?_,he⟩
-  simpa [mul,rowStep,pairStep] using hrel
+  change rel next (p.foldl (rowStep q) [])
+  exact hrel
 
 #print axioms budget_le
 #print axioms loop_eval
