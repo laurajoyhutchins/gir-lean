@@ -197,8 +197,15 @@ theorem batchFactor_le_overhead (r N : Nat) (f : Formula)
   -- Rewrite the fixed dimensions before applying monotonicity.
   simp only [show (preparedView (scheduledPrepared 1 r r N f)).width = u from hw,
     show (preparedView (scheduledPrepared 1 r r N f)).colors = r from hg]
-  gcongr <;> first | exact hB | exact hF | exact hC | exact hprep.1 |
-    exact hslots | exact hblocks | exact hrow | exact hE
+  gcongr <;> first
+    | exact hB
+    | exact hF
+    | exact hC
+    | exact hprep.1
+    | exact hslots
+    | exact hblocks
+    | exact hrow
+    | exact hE
 
 /-- A polynomial majorant uses a single fixed natural coefficient and
 degree; neither is permitted to depend on input size. -/
@@ -210,7 +217,7 @@ namespace PolynomiallyBounded
 theorem constant (c : Nat) : PolynomiallyBounded (fun _ => c) :=
   ⟨c,0,by intro X; simp⟩
 
-theorem variable : PolynomiallyBounded (fun X => X) :=
+theorem identity : PolynomiallyBounded (fun X => X) :=
   ⟨1,1,by intro X; simp⟩
 
 theorem add {F G : Nat → Nat} (hF : PolynomiallyBounded F)
@@ -251,7 +258,7 @@ theorem overhead_polynomial (r : Nat) : PolynomiallyBounded (overhead r) := by
   unfold overhead
   dsimp only
   repeat first
-    | exact PolynomiallyBounded.variable
+    | exact PolynomiallyBounded.identity
     | apply PolynomiallyBounded.constant
     | apply PolynomiallyBounded.add
     | apply PolynomiallyBounded.mul
@@ -308,8 +315,8 @@ theorem choose_rate (q : Nat) (hq : 0 < q) :
       _ ≤ 4*2^(r.log2+1) := Nat.mul_le_mul_left 4 h
       _ = _ := by
         unfold L
-        rw [show r.log2+3 = (r.log2+1)+2 by omega,Nat.pow_add]
-        norm_num <;> ac_rfl
+        rw [show r.log2+3 = 2+(r.log2+1) by omega]
+        exact (Nat.pow_add 2 2 (r.log2+1)).symm
   refine ⟨r,L,hr,hbase,fun N => ?_⟩
   have h1 := Nat.div_mul_le_self N r
   have h2 := Nat.div_mul_le_self (3*N*L) r
@@ -363,7 +370,7 @@ theorem section46_arbitrary_rate (q : Nat) (hq : 0 < q) :
     _ = _ := by
       change (4*u*(X+1))*(C*(X+1)^d)*b*2^(N/q+1) =
         (4*u*C*b)*(X+1)^(d+1)*2^(N/q+1)
-      rw [Nat.pow_succ]
+      rw [show (X+1)^(d+1) = (X+1)^d*(X+1) by rw [Nat.pow_succ]]
       ac_rfl
 
 /-- Charge the two actual placement scan receipts and the preparation
@@ -427,7 +434,7 @@ theorem preparationOverhead_polynomial (r : Nat) :
   unfold preparationOverhead
   dsimp only
   repeat first
-    | exact PolynomiallyBounded.variable
+    | exact PolynomiallyBounded.identity
     | apply PolynomiallyBounded.constant
     | apply PolynomiallyBounded.add
     | apply PolynomiallyBounded.mul
