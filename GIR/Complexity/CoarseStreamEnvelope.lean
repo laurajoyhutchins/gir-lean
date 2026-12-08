@@ -329,6 +329,80 @@ theorem numeric_dimensions_le (N r : Nat) (f : Formula)
         (1000*X^5+4964*X^4+9976*X^3+9989*X^2+4988*X+991) := by ring
       omega
 
+/-- Uniform numerical bound for the complete preloaded consumer allowance.
+The polynomial prefactor retains reduced size and clause count. It is
+polynomial in ambient size and source length on the actual terminal density
+envelope, since scheduleWidth and scheduleRate are polynomially bounded.
+This does not establish the cost of producing the preloaded configuration. -/
+theorem uniform_preloaded_rate (C : Nat) :
+    ∃ E : Nat → Nat, SublinearExponent E ∧
+      ∀ n N, N ≤ C*(scheduleScale n)^4*n →
+      ∀ f : Formula, validGraph N (f.map (List.map Prod.fst)) = true →
+        let r := scheduleRate n
+        let X := N+f.length+scheduleWidth n+r+1
+        ScheduledStreamInput.inputBound 1 r r N f +
+          ScheduledStreamInput.timeBound 1 r r N f +
+          234*scheduledBucketExponent 1 r r N f+365 ≤
+            3000*2000^5*(X+1)^25*2^(E n) := by
+  obtain ⟨S,hS,hs⟩ := uniform_support_rate C
+  obtain ⟨J,hJ,hj⟩ := uniform_batch_rate C
+  refine ⟨fun n => 5*(S n+J n),
+    fixed_power_sublinear 5 _ (sublinearExponent_add hS hJ), ?_⟩
+  intro n N hN f hv
+  let r := scheduleRate n
+  let k := scheduleWidth n
+  let X := N+f.length+k+r+1
+  let P := (3*N/r+1)*(2*k)
+  let e := S n+J n
+  let A := 2000*(X+1)^5
+  have hnum := numeric_dimensions_le N r f (scheduleRate_ge n) hv
+  dsimp only at hnum
+  have hsup := hs n N hN f hv
+  have hbatch := hj n N hN f hv
+  have hN' : N ≤ X := by dsimp [X]; omega
+  have hk : k ≤ X := by dsimp [X]; omega
+  have hdiv : 3*N/r ≤ 3*X :=
+    (Nat.div_le_self _ _).trans (Nat.mul_le_mul_left _ hN')
+  have hP : P ≤ (3*X+1)*(2*X) := by
+    unfold P
+    gcongr
+  have h1 : 2^(S n) ≤ 2^e := Nat.pow_le_pow_right (by decide) (by dsimp [e]; omega)
+  have h2 : 2^(J n) ≤ 2^e := Nat.pow_le_pow_right (by decide) (by dsimp [e]; omega)
+  have hp : 1 ≤ 2^e := by have h := Nat.two_pow_pos e; omega
+  have hsum : 1000*(X+1)^5+P+2 ≤ A := by
+    have h : A = (1000*(X+1)^5+(3*X+1)*(2*X)+2) +
+        (1000*X^5+5000*X^4+10000*X^3+9994*X^2+4998*X+998) := by
+      unfold A
+      ring
+    omega
+  have hM : common 1 r r N f+1 ≤ A*2^e := by
+    have h₀ : common 1 r r N f+1 ≤
+        1000*(X+1)^5+2^(S n)+P*2^(J n)+1 := by
+      unfold common
+      change _ ≤ _
+      omega
+    calc
+      _ ≤ _ := h₀
+      _ ≤ 1000*(X+1)^5*2^e+2^e+P*2^e+2^e := by
+        exact Nat.add_le_add
+          (Nat.add_le_add (Nat.add_le_add
+            (by simpa using Nat.mul_le_mul_left (1000*(X+1)^5) hp) h1)
+            (Nat.mul_le_mul_left P h2)) hp
+      _ = (1000*(X+1)^5+P+2)*2^e := by ring
+      _ ≤ _ := Nat.mul_le_mul_right _ hsum
+  change ScheduledStreamInput.inputBound 1 r r N f +
+    ScheduledStreamInput.timeBound 1 r r N f +
+    234*scheduledBucketExponent 1 r r N f+365 ≤
+      3000*2000^5*(X+1)^25*2^(5*e)
+  calc
+    _ ≤ 3000*(common 1 r r N f+1)^5 := scheduled_preloaded_le _ _ _ _ _
+    _ ≤ 3000*A^5*2^(e*5) := polynomial_overhead_le A _ e 5 3000 hM
+    _ = _ := by
+      unfold A
+      rw [mul_pow, ← pow_mul, Nat.mul_comm e 5]
+      ring
+
+#print axioms uniform_preloaded_rate
 #print axioms all_mask_count_le
 #print axioms numeric_dimensions_le
 #print axioms uniform_terminal_support_and_batches
