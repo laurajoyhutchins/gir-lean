@@ -1176,4 +1176,21 @@ theorem formulaCost_polynomial {n B : Nat} (F : List (List (SAT.Literal (Fin n))
 
 #print axioms formulaCost_polynomial
 
+/-- The polynomial envelope bounds the very same execution witness. -/
+theorem visitFormula_polynomial {n : Nat} (F : List (List (SAT.Literal (Fin n))))
+    (i : Nat) (v p z : Bool) (suffix : List Bool) (orig rows : List (List Bool)) (B : Nat) (hn : n ≤ B) (hi : i+F.flatten.length ≤ B)
+    :
+    ∃ t z', t ≤ 302*(B+1)*(F.flatten.length+F.length)+2 ∧
+      Eval visitFormula t
+        (state10 v p z [] [] (List.replicate (2*i) true) [] [] [false]
+          (Encoding.encodeList id orig) (Encoding.encodeList rawRow F++suffix) []
+          (Encoding.encodeList id rows))
+        (state10 false true z' [] [] (List.replicate (2*(i+F.flatten.length)) true)
+          [] [] [false] (Encoding.encodeList id ((F.flatten.map originalWord).reverse++orig))
+          suffix [] (Encoding.encodeList id ((numberedRows F i).reverse++rows))) := by
+  obtain ⟨t,z',ht,he⟩ := visitFormula_eval F i v p z suffix orig rows
+  exact ⟨t,z',ht.trans (formulaCost_polynomial F i hn hi),he⟩
+
+#print axioms visitFormula_polynomial
+
 end GIR.Complexity.OccurrenceProducer
