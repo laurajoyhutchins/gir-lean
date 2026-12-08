@@ -181,10 +181,10 @@ private theorem copy_eval (d : Data) (src dst tmp : Fin 32)
 private theorem port_ne {ports : Fin 4 ↪ Fin 32} {a b : Fin 4} (h : a ≠ b) :
     ports a ≠ ports b := fun he => h (ports.injective he)
 
+set_option maxHeartbeats 2000000 in
 /-- The compiled existing record emitter consumes exactly its source
 word, prepends its frame to the actual output accumulator, and does not
 change any other stack. Its scratch port must be empty on entry. -/
-set_option maxHeartbeats 2000000 in
 private theorem emitAt_eval (ports : Fin 4 ↪ Fin 32) (d : Data)
     (hs : d.stacks (ports 3) = []) :
     ∃ e : Data, Eval (emitAt ports) (8*(d.stacks (ports 0)).length+11) d e ∧
@@ -257,10 +257,10 @@ the negative predecessor followed by the positive successor. -/
 def edgeWord (left right : List Bool) : List Bool :=
   Encoding.encodeList id [left,true::right]
 
+set_option maxHeartbeats 3000000 in
 /-- Both edge call sites use port 25 for the predecessor and either
 port 24 (closing edge) or 26 (path edge) for the successor. All caller
 stacks except the formula accumulator are unchanged on return. -/
-set_option maxHeartbeats 3000000 in
 theorem emitEdge_eval (d : Data) (right : Fin 32)
     (hright : right = 24 ∨ right = 26)
     (h27 : d.stacks 27 = []) (h28 : d.stacks 28 = []) (h29 : d.stacks 29 = []) :
@@ -361,9 +361,9 @@ private theorem clear_eval (d : Data) (port : Fin 32) :
     Eval (clear port) (2*(d.stacks port).length+3) d (cleared d port) :=
   .call _ (ListRegisterProgram.clear_run port 0 1 d.regs d.stacks)
 
+set_option maxHeartbeats 2000000 in
 /-- Read a group member in physical source order, without changing the
 retained first/previous member or the accumulated rows. -/
-set_option maxHeartbeats 2000000 in
 private theorem readGroupField_eval (d : Data) (dst : Fin 32)
     (hdst : dst = 24 ∨ dst = 26)
     (word tail : List Bool) (hsource : d.stacks 21 = Encoding.frame word++tail)
@@ -467,11 +467,11 @@ private theorem nextGroupTag_eval (d : Data) (tag : Bool) (tail : List Bool)
   rw [← hd]
   exact he
 
+set_option maxHeartbeats 3000000 in
 /-- One actual path iteration consumes a group record and the next list
 tag, emits one exact implication, and advances the retained predecessor.
 The marker and first occurrence are preserved. The loop flag records
 whether a further member is present; the closing-edge flag is set. -/
-set_option maxHeartbeats 3000000 in
 theorem cycleBody_eval (d : Data) (word tail : List Bool) (tag : Bool)
     (hsource : d.stacks 21 = Encoding.frame word++tag::tail)
     (h23 : d.stacks 23 = []) (h26 : d.stacks 26 = [])
@@ -558,11 +558,11 @@ private def pathCursor (words : List (List Bool)) (suffix : List Bool) : List Bo
   | [] => suffix
   | w::ws => Encoding.frame w++Encoding.encodeList id ws++suffix
 
+set_option maxHeartbeats 3000000 in
 /-- The actual group path loop produces every consecutive edge, in
 reverse accumulator order. It preserves the retained first member
 and marker stack. The bound is linear in the number of edges and
 the maximum encoded member width. -/
-set_option maxHeartbeats 3000000 in
 theorem cycleLoop_eval (d : Data) (words acc : List (List Bool))
     (suffix : List Bool) (B : Nat)
     (hprev : (d.stacks 25).length ≤ B)
@@ -695,11 +695,11 @@ private theorem closeGroup_eval (d : Data) (first prev : List Bool)
     · intro j hj
       simp [hes,hj]
 
+set_option maxHeartbeats 5000000 in
 /-- Complete measured group service: zero edges for zero or one copy,
 the exact directed cycle otherwise, and one used-variable marker iff
 nonempty. Every scratch port is returned to its original empty state.
 The ambient-loop registers (8 and 9) are preserved. -/
-set_option maxHeartbeats 5000000 in
 theorem emitGroup_eval (d : Data) (words acc : List (List Bool))
     (suffix : List Bool) (B : Nat)
     (hwords : ∀ w ∈ words, w.length ≤ B)
@@ -1058,11 +1058,11 @@ private def variablePrefix : Code :=
     seed 18, seed 19, groupProducer, clear 15, clear 18,
     seed 21, reverseRecordsAt groupReversePorts]
 
+set_option maxHeartbeats 5000000 in
 /-- Produce the actual selected group for the current runtime query.
 This is the fixed prefix of visitVariable, not an assumed lookup.
 It copies the original IDs, reverses a query copy, scans, clears
 the scan ports, and restores selected records to forward order. -/
-set_option maxHeartbeats 5000000 in
 theorem variablePrefix_eval (d : Data) (words : List (List Bool)) (j B : Nat)
     (hj : j ≤ B) (hl : words.length ≤ B)
     (hw : ∀ w ∈ words, w.length ≤ B+1)
@@ -1216,11 +1216,11 @@ private theorem nextVariableTag_eval (d : Data) (k : Nat)
   rw [← hd]
   exact he
 
+set_option maxHeartbeats 5000000 in
 /-- One ambient-variable visit consumes the next header tag, advances
 the runtime query, emits exactly the selected group's cycle and
 increments the marker iff that group is nonempty. All scratch ports
 are restored, so the same measured command can be iterated. -/
-set_option maxHeartbeats 5000000 in
 theorem visitVariable_eval (d : Data) (words acc : List (List Bool)) (j k B : Nat)
     (hj : j ≤ B) (hl : words.length ≤ B)
     (hw : ∀ w ∈ words, w.length ≤ B+1)
@@ -1314,11 +1314,11 @@ def usedMarks (words : List (List Bool)) : Nat → Nat → List Bool
     (if (groupWords (Encoding.encodeNat j) words 0).isEmpty then [] else [true]) ++
       usedMarks words (j+1) k
 
+set_option maxHeartbeats 5000000 in
 /-- The complete actual ambient loop. It visits exactly k successive
 variables, including variables with no copies. The same trace returns
 the physical reverse row accumulator and the terminated unary used
 marker word, with no extra group input. -/
-set_option maxHeartbeats 5000000 in
 theorem variableLoop_eval (d : Data) (words acc : List (List Bool)) (j k B : Nat)
     (hj : j+k ≤ B) (hl : words.length ≤ B)
     (hw : ∀ w ∈ words, w.length ≤ B+1)
@@ -1455,10 +1455,10 @@ private def setupCommand : Code :=
 private def finishCommand : Code :=
   sequence [seed 31,reverseRecordsAt rowsReversePorts,clear 5,clear 12]
 
+set_option maxHeartbeats 5000000 in
 /-- The raw body and ambient header alone suffice for the initial
 boundary. All rows, identifiers, the occurrence counter, initial query
 and marker terminator are physically produced. -/
-set_option maxHeartbeats 5000000 in
 theorem setup_eval {n : Nat} (F : List (List (SAT.Literal (Fin n))))
     (B : Nat) (hn : n ≤ B) (hq : F.flatten.length ≤ B) :
     ∃ t e, t ≤ 500*(B+1)*(F.flatten.length+F.length+1) ∧
@@ -1530,9 +1530,9 @@ theorem setup_eval {n : Nat} (F : List (List (SAT.Literal (Fin n))))
     simp [e,poppedVariableTag,y,x,pushed,hws,v,hus,c,b,a,d,inputState,
       h9,h10,h11,h12,h22,h6,h7,h5,h2]
 
+set_option maxHeartbeats 3000000 in
 /-- Final physical stable reversal and cleanup. The exact trace is
 bounded by the serialized record-list cost and current query width. -/
-set_option maxHeartbeats 3000000 in
 theorem finish_eval (d : Data) (records : List (List Bool))
     (h9 : d.stacks 9 = Encoding.encodeList id records.reverse)
     (h31 : d.stacks 31 = []) (h17 : d.stacks 17 = [])
