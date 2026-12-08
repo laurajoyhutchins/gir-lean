@@ -623,6 +623,118 @@ theorem overhead_uniform_power (r X Z : Nat)
   unfold A
   omega
 
+set_option maxHeartbeats 2000000 in
+/-- A common explicit uniform base. The ambient variable count selects
+the schedule; the reduced terminal size does not select it again. -/
+theorem uniform_overhead_rate (C : Nat) :
+    ∃ H : Nat → Nat, SublinearExponent H ∧
+      ∀ n N, N ≤ C*(scheduleScale n)^4*n →
+      ∀ f : Formula, f.length ≤ 2*N+1 →
+        overhead (scheduleRate n) (N+f.length+1) ≤ 2^(H n) := by
+  let D := 60000+upperExponent (3*C+2)+5
+  let A := D*3000*10241
+  refine ⟨fun n => A*(growthScale n)^35*((n+2).log2+1),
+    logarithmic_support_sublinear A 35,?_⟩
+  intro n N hN f hf
+  let s := scheduleScale n
+  let r := scheduleRate n
+  let k := scheduleWidth n
+  let u := 2*k
+  let P := (n+2).log2+1
+  let z := D*s^20*P
+  let Z := 2^z
+  have hs3 : 3 ≤ s := scheduleScale_ge n
+  have hP : 1 ≤ P := by dsimp [P]; omega
+  have hs20 : 1 ≤ s^20 := Nat.one_le_pow _ _ (by omega)
+  have hs15 : 1 ≤ s^15 := Nat.one_le_pow _ _ (by omega)
+  have hn : n+2 ≤ 2^P := le_two_pow_upperExponent (n+2)
+  have hsP : s ≤ 2^P := by
+    have h := Nat.log2_le_self (n+2)
+    have h' := Nat.log2_le_self ((n+2).log2)
+    have hP2 : 2 ≤ P := by
+      have hlog : 1 ≤ (n+2).log2 := (Nat.le_log2 (by omega)).2 (by omega)
+      dsimp [P]; omega
+    have h4 : 4 ≤ 2^P := Nat.pow_le_pow_right (by decide) hP2
+    unfold s scheduleScale
+    exact max_le (by omega) (by omega)
+  have hnP : n ≤ 2^P := by omega
+  have hNp : N ≤ C*(2^P)^5 := by
+    calc
+      _ ≤ C*s^4*n := hN
+      _ ≤ C*(2^P)^4*(2^P) := Nat.mul_le_mul
+        (Nat.mul_le_mul_left C (Nat.pow_le_pow_left hsP 4)) hnP
+      _ = _ := by rw [Nat.pow_succ]; ac_rfl
+  have hpow : 1 ≤ (2^P)^5 := Nat.one_le_pow _ _ (Nat.two_pow_pos P)
+  have hX : N+f.length+1 ≤ (3*C+2)*(2^P)^5 := by
+    have h := Nat.mul_le_mul_left 3 hNp
+    have h2 := Nat.mul_le_mul_left 2 hpow
+    rw [Nat.mul_one] at h2
+    rw [Nat.add_mul,Nat.mul_assoc]
+    omega
+  have hXp : N+f.length+1 ≤ 2^(upperExponent (3*C+2)+P*5) := by
+    calc
+      _ ≤ (3*C+2)*(2^P)^5 := hX
+      _ ≤ 2^(upperExponent (3*C+2))*(2^P)^5 :=
+        Nat.mul_le_mul_right _ (le_two_pow_upperExponent (3*C+2))
+      _ = _ := by
+        rw [show (2:Nat)^(upperExponent (3*C+2)+P*5) =
+          2^(upperExponent (3*C+2))*(2^P)^5 by rw [Nat.pow_add,Nat.pow_mul]]
+  have hz : 60000*s^20+upperExponent (3*C+2)+5*P ≤ z := by
+    have h1 : 60000*s^20 ≤ 60000*s^20*P := by
+      simpa only [Nat.mul_one] using Nat.mul_le_mul_left (60000*s^20) hP
+    have h2 : upperExponent (3*C+2) ≤ upperExponent (3*C+2)*s^20*P := by
+      have h := Nat.mul_le_mul hs20 hP
+      simp only [Nat.one_mul] at h
+      simpa only [Nat.mul_one,Nat.mul_assoc] using
+        Nat.mul_le_mul_left (upperExponent (3*C+2)) h
+    have h3 : 5*P ≤ 5*s^20*P := by
+      have h := Nat.mul_le_mul_left 5 hs20
+      simp only [Nat.mul_one] at h
+      exact Nat.mul_le_mul_right P h
+    have he : z = 60000*s^20*P+upperExponent (3*C+2)*s^20*P+5*s^20*P := by
+      unfold z D
+      ring
+    omega
+  have hk : k ≤ 5120*s^15 := scheduleWidth_le n
+  have hu : u ≤ 10240*s^15 := by unfold u; omega
+  have hpow15 : s^15 ≤ s^20 := Nat.pow_le_pow_right (by omega) (by decide)
+  have huz : u ≤ z := by
+    have hh : u ≤ 10240*s^20 := hu.trans (Nat.mul_le_mul_left _ hpow15)
+    omega
+  have hrz : r ≤ z := by
+    have h : r ≤ s^20 := by
+      change s^5 ≤ s^20
+      exact Nat.pow_le_pow_right (by omega) (by decide)
+    omega
+  have hz4 : 2 ≤ z := by omega
+  have hZ : 4 ≤ Z := Nat.pow_le_pow_right (by decide) hz4
+  have hZr : r ≤ Z := hrz.trans (Nat.le_of_lt Nat.lt_two_pow_self)
+  have hZu : u ≤ Z := huz.trans (Nat.le_of_lt Nat.lt_two_pow_self)
+  have hZQ : 2^u ≤ Z := Nat.pow_le_pow_right (by decide) huz
+  have hslack := scheduledSlack_le n
+  have hZS : schemeSlack r k ≤ Z := hslack.trans
+    (Nat.pow_le_pow_right (by decide) (by omega))
+  have hZX : N+f.length+1 ≤ Z := hXp.trans
+    (Nat.pow_le_pow_right (by decide) (by omega))
+  have h := overhead_uniform_power r (N+f.length+1) Z hZ hZX hZr hZu hZS hZQ
+  have hwidth : 3000*(u+1) ≤ 3000*10241*s^15 := by
+    have hh : u+1 ≤ 10241*s^15 := by omega
+    calc
+      _ ≤ 3000*(10241*s^15) := Nat.mul_le_mul_left _ hh
+      _ = _ := by ring
+  change overhead r (N+f.length+1) ≤ 2^(A*s^35*P)
+  calc
+    _ ≤ Z^(3000*(u+1)) := h
+    _ ≤ Z^(3000*10241*s^15) := Nat.pow_le_pow_right (Nat.two_pow_pos z) hwidth
+    _ = _ := by
+      change (2^(D*s^20*P))^(3000*10241*s^15) = _
+      rw [← Nat.pow_mul]
+      congr 1
+      unfold A
+      rw [show s^35 = s^20*s^15 by rw [← Nat.pow_add]]
+      ac_rfl
+
+#print axioms uniform_overhead_rate
 #print axioms overhead_uniform_power
 #print axioms preparationVisits_le
 #print axioms preparationOverhead_polynomial
