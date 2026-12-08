@@ -562,9 +562,9 @@ private theorem emitOriginalAt_eval (src original marks row orig : List Bool)
   rw [hb] at he
   exact he
 
-private def numberedWord (i : Nat) (sign : Bool) : List Bool :=
+def numberedWord (i : Nat) (sign : Bool) : List Bool :=
   Encoding.encodeNat (2*i+if sign then 1 else 0)
-private def originalWord {n : Nat} (l : SAT.Literal (Fin n)) : List Bool :=
+def originalWord {n : Nat} (l : SAT.Literal (Fin n)) : List Bool :=
   Encoding.encodeNat l.variable.val
 private def rawWord {n : Nat} (l : SAT.Literal (Fin n)) : List Bool :=
   Encoding.encodeNat (Encoding.literalCode l)
@@ -710,7 +710,7 @@ The original-ID accumulator is retained across all row calls. -/
 open SubexpNormalizeProgram (reverseRecordsCmd reverseRecords_eval reverseRecords_budget)
 private abbrev Data10 := StructuredProgram.State 3 10
 private abbrev Code10 := Cmd 3 10
-private def state10 (v p z : Bool) (src original marks numbered tmp row orig
+def state10 (v p z : Bool) (src original marks numbered tmp row orig
     formula rowTmp rows : List Bool) : Data10 :=
   ⟨counterRegs v p z, ![src,original,marks,numbered,tmp,row,orig,formula,rowTmp,rows]⟩
 
@@ -932,9 +932,9 @@ private theorem seedRow_eval (marks orig tail rows : List Bool) :
 def visitFormulaRow : Code10 :=
   .seq loadRow (.seq runRowAt (.seq seedRowTmp (.seq reverseRow (.seq emitRow seedRow))))
 
-private def rawRow {n : Nat} (ls : List (SAT.Literal (Fin n))) : List Bool :=
+def rawRow {n : Nat} (ls : List (SAT.Literal (Fin n))) : List Bool :=
   Encoding.encodeList rawWord ls
-private def numberedRow {n : Nat} (ls : List (SAT.Literal (Fin n))) (i : Nat) : List Bool :=
+def numberedRow {n : Nat} (ls : List (SAT.Literal (Fin n))) (i : Nat) : List Bool :=
   Encoding.encodeList id (numberedWords ls i)
 
 def formulaRowCost {n : Nat} (ls : List (SAT.Literal (Fin n))) (i : Nat) : Nat :=
