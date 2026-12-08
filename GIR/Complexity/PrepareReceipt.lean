@@ -2,10 +2,13 @@ import GIR.Complexity.ConstructionVisits
 import GIR.Complexity.PlacementScans
 import Mathlib.Tactic
 
-/-! Composed value-preserving receipt for prepare itself. Counts retrieval
-recursion, candidate visits, block and incidence traversal, copy-filter
-scans and the full hint-key filter input. Deduplication, word generation,
-arithmetic and payload manipulation are not yet bit-machine charges. -/
+/-! Composed legacy reference receipt for the prepared value. Its retrieval
+charge is the inclusion-exclusion derivation, not the canonical binomial
+execution. The canonical coefficient component is independently metered by
+PreparedCoefficientWork. This legacy receipt also counts candidate visits,
+block and incidence traversal, copy-filter scans and the full hint-key
+filter input. It must not be interpreted as a trace of canonical execution
+or as a finite-machine bit-cost bound. -/
 namespace GIR.Complexity
 open GIR.Counting GIR.Embedding GIR.RobustRetrieval
 
