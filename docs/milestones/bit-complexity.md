@@ -19,3 +19,7 @@ Fix a reviewed finite-alphabet operational cost contract, relate it to the actua
 Baseline 1913d53389cb8c50bfcf4288574647fdbac1c48c passed full kernel/axiom replay (48008939054) and focused qualification (48008939077). Candidate ScheduledCountOutput composes actual stream consumption, global nonnegativity from countScheme_exact, and relocated canonical count finalization into one fixed program, with explicit trace and prefix-space allowances. Its new proof requires CI; no generator premise is hidden. Remaining work includes measured production from actual geographic construction, occurrence header generation and multiplicity, uniform numeric envelope on all terminal sizes and DFS composition. This is not a raw-input runtime theorem.
 
 #121 exact focused CI 48079263758 and full kernel CI 48079263536 passed at 2b46e2d53d4a9604f050ce79834e0411d616356a. Synchronized with qualified producer packet #117 at 2f278cb534771971a022c851b589b6439aadfe6f; the ScheduledCountOutput source blob is unchanged. Combined-head qualification remains required.
+
+## Live coordination
+
+Use the [operational completion ledger](complexity-completion.md) for stable obligation IDs, dependency order, evidence, and the definition of done. Run `python3 scripts/proof_progress.py` for the current dependency report. This document remains the acceptance scope.
