@@ -351,4 +351,193 @@ theorem emitEdge_eval (d : Data) (right : Fin 32)
 
 #print axioms emitEdge_eval
 
+
+private def cleared (d : Data) (port : Fin 32) : Data :=
+  ⟨readRegs d.regs 0 1 none, clearStacks port d.stacks⟩
+
+private theorem clear_eval (d : Data) (port : Fin 32) :
+    Eval (clear port) (2*(d.stacks port).length+3) d (cleared d port) :=
+  .call _ (ListRegisterProgram.clear_run port 0 1 d.regs d.stacks)
+
+/-- Read a group member in physical source order, without changing the
+retained first/previous member or the accumulated rows. -/
+set_option maxHeartbeats 2000000 in
+private theorem readGroupField_eval (d : Data) (dst : Fin 32)
+    (hdst : dst = 24 ∨ dst = 26)
+    (word tail : List Bool) (hsource : d.stacks 21 = Encoding.frame word++tail)
+    (hscratch : d.stacks 23 = []) (hempty : d.stacks dst = []) :
+    ∃ e : Data, Eval (readGroupField dst) (9*word.length+7) d e ∧
+      e.stacks = Function.update (Function.update d.stacks 21 tail) dst word ∧
+      (∀ j : Fin 12, 2 ≤ j.val → e.regs j = d.regs j) := by
+  let reg := regs 2 (by decide)
+  let ports := groupFieldPorts
+  have hd21 : dst ≠ 21 := by rcases hdst with h|h <;> rw [h] <;> decide
+  have hd23 : dst ≠ 23 := by rcases hdst with h|h <;> rw [h] <;> decide
+  let a : StructuredProgram.State 2 2 :=
+    ⟨ParserProgram.pair (d.regs 0) (d.regs 1),
+      ParserProgram.pair (Encoding.frame word++tail) []⟩
+  let b : StructuredProgram.State 2 2 :=
+    ⟨ParserProgram.pair false true, ParserProgram.pair tail word.reverse⟩
+  have ha : projectState reg ports d = a := by
+    apply congrArg₂ StructuredProgram.State.mk
+    · funext j; fin_cases j <;> rfl
+    · funext j; fin_cases j
+      · exact hsource
+      · exact hscratch
+  have ht : Trace ParserProgram.frameProgram (6*word.length+4)
+      ((projectState reg ports d).withPC (some ParserProgram.frameProgram.entry))
+      (b.withPC none) := by
+    rw [ha]
+    have h := ParserProgram.frame_trace word tail [] (d.regs 0) (d.regs 1)
+    rw [List.append_nil] at h
+    exact h
+  let c := embedState reg ports d b
+  have hc := eval_call_from_state ParserProgram.frameProgram reg ports d
+    reg.injective ports.injective ht
+  have hcs : c.stacks = Function.update (Function.update d.stacks 21 tail) 23 word.reverse := by
+    funext j
+    by_cases h21 : j = 21
+    · subst j
+      simp only [Function.update_of_ne (by decide : (21 : Fin 32) ≠ 23), Function.update_self]
+      exact embedState_stack reg ports d b ports.injective 0
+    by_cases h23 : j = 23
+    · subst j
+      rw [Function.update_self]
+      exact embedState_stack reg ports d b ports.injective 1
+    rw [Function.update_of_ne h23,Function.update_of_ne h21]
+    apply embedState_stack_frame
+    rintro ⟨k,hk⟩
+    fin_cases k
+    · exact h21 hk.symm
+    · exact h23 hk.symm
+  let e : Data := ⟨readRegs c.regs 0 1 none, transferStacks 23 dst c.stacks⟩
+  have hmove : Eval (move 23 dst) (3*(c.stacks 23).length+3) c e :=
+    .call _ (ListRegisterProgram.transfer_run 23 dst 0 1 hd23.symm (by decide) c.regs c.stacks)
+  have hlen : (c.stacks 23).length = word.length := by rw [hcs,Function.update_self,List.length_reverse]
+  rw [hlen] at hmove
+  have he := hc.seq (hmove.seq (.base (.skip _)))
+  have htime : (6*word.length+4)+(3*word.length+3+0) = 9*word.length+7 := by omega
+  rw [htime] at he
+  refine ⟨e,he,?_,?_⟩
+  · funext j
+    change transferStacks 23 dst c.stacks j = _
+    by_cases hd : j = dst
+    · subst j
+      rw [transferStacks_dst,hcs,Function.update_self,List.reverse_reverse,
+        Function.update_self,Function.update_of_ne hd23,Function.update_of_ne hd21,hempty,List.append_nil]
+    by_cases h23 : j = 23
+    · subst j
+      rw [transferStacks_src _ _ _ hd23.symm,Function.update_of_ne hd,
+        Function.update_of_ne (by decide : (23 : Fin 32) ≠ 21),hscratch]
+    rw [transferStacks_frame _ _ _ _ h23 hd,hcs,Function.update_of_ne h23,
+      Function.update_of_ne hd]
+  · intro j hj
+    have hj0 : j ≠ 0 := by intro h; subst j; omega
+    have hj1 : j ≠ 1 := by intro h; subst j; omega
+    change readRegs c.regs 0 1 none j = d.regs j
+    rw [readRegs_frame _ _ _ _ _ hj0 hj1]
+    apply embedState_register_frame
+    rintro ⟨k,hk⟩
+    have hval := congrArg Fin.val hk
+    change k.val = j.val at hval
+    have := k.isLt
+    omega
+
+private def setReg (d : Data) (j : Fin 12) (b : Bool) : Data :=
+  ⟨Function.update d.regs j b,d.stacks⟩
+
+private theorem setReg_eval (d : Data) (j : Fin 12) (b : Bool) :
+    Eval (atom (.set j b)) 1 d (setReg d j b) :=
+  .base (.atom _ _)
+
+private def poppedGroupTag (d : Data) (tag : Bool) (tail : List Bool) : Data :=
+  ⟨readRegs d.regs 10 1 (some tag),Function.update d.stacks 21 tail⟩
+
+private theorem nextGroupTag_eval (d : Data) (tag : Bool) (tail : List Bool)
+    (h : d.stacks 21 = tag::tail) :
+    Eval nextGroupTag 1 d (poppedGroupTag d tag tail) := by
+  apply Eval.base
+  have he := StructuredProgram.Eval.atom (.pop (21 : Fin 32) (10 : Fin 12) 1) d
+  have hd : (StructuredProgram.Atom.pop (21 : Fin 32) (10 : Fin 12) 1).eval d =
+      poppedGroupTag d tag tail := by
+    simp [poppedGroupTag,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
+      StructuredProgram.State.ofCfg,StructuredProgram.State.withPC,execInstr,h]
+  rw [← hd]
+  exact he
+
+/-- One actual path iteration consumes a group record and the next list
+tag, emits one exact implication, and advances the retained predecessor.
+The marker and first occurrence are preserved. The loop flag records
+whether a further member is present; the closing-edge flag is set. -/
+set_option maxHeartbeats 3000000 in
+theorem cycleBody_eval (d : Data) (word tail : List Bool) (tag : Bool)
+    (hsource : d.stacks 21 = Encoding.frame word++tag::tail)
+    (h23 : d.stacks 23 = []) (h26 : d.stacks 26 = [])
+    (h27 : d.stacks 27 = []) (h28 : d.stacks 28 = []) (h29 : d.stacks 29 = []) :
+    ∃ t e, t ≤ 60*((d.stacks 25).length+word.length+4) ∧
+      Eval cycleBody t d e ∧
+      e.stacks = Function.update
+        (Function.update
+          (Function.update d.stacks 9
+            (true::(Encoding.frame (edgeWord (d.stacks 25) word)++d.stacks 9)))
+          25 word) 21 tail ∧
+      e.regs 10 = tag ∧ e.regs 11 = true ∧
+      (∀ j : Fin 12, 3 ≤ j.val → j ≠ 10 → j ≠ 11 → e.regs j = d.regs j) := by
+  obtain ⟨a,ha,has,har⟩ := readGroupField_eval d 26 (Or.inr rfl) word (tag::tail)
+    hsource h23 h26
+  have ha25 : a.stacks 25 = d.stacks 25 := by simp [has]
+  have ha26 : a.stacks 26 = word := by simp [has]
+  obtain ⟨t,b,ht,hb,hbs,hbr⟩ := emitEdge_eval a 26 (Or.inr rfl)
+    (by simp [has,h27]) (by simp [has,h28]) (by simp [has,h29])
+  let c := cleared b 25
+  have hc := clear_eval b 25
+  let u := copied c 26 25
+  have hu := copy_eval c 26 25 29 (by decide) (by decide) (by decide)
+    (by simp [c,cleared,clearStacks,hbs,has,h29])
+  let v := cleared u 26
+  have hv := clear_eval u 26
+  let w := setReg v 11 true
+  have hw := setReg_eval v 11 true
+  have hnext : w.stacks 21 = tag::tail := by
+    simp [w,setReg,v,cleared,clearStacks,u,copied,copyStacks,c,hbs,has]
+  let e := poppedGroupTag w tag tail
+  have he := nextGroupTag_eval w tag tail hnext
+  have h25 : b.stacks 25 = d.stacks 25 := by simp [hbs,ha25]
+  have h26c : c.stacks 26 = word := by simp [c,cleared,clearStacks,hbs,ha26]
+  have h26u : u.stacks 26 = word := by simp [u,copied,copyStacks,h26c]
+  have hall := ha.seq (hb.seq (hc.seq (hu.seq (hv.seq (hw.seq (he.seq (.base (.skip _))))))))
+  refine ⟨9*word.length+7+(t+(2*(b.stacks 25).length+3+
+    (7*(c.stacks 26).length+5+(2*(u.stacks 26).length+3+(1+(1+0)))))),
+    e,?_,?_,?_,?_,?_,?_⟩
+  · rw [h25,h26c,h26u] 
+    rw [ha25,ha26] at ht
+    omega
+  · exact hall
+  · funext j
+    by_cases h9 : j = 9
+    · subst j
+      simp [e,poppedGroupTag,w,setReg,v,cleared,clearStacks,u,copied,copyStacks,c,hbs,has,ha25,ha26]
+    by_cases h25j : j = 25
+    · subst j
+      simp [e,poppedGroupTag,w,setReg,v,cleared,clearStacks,u,copied,copyStacks,c,hbs,has]
+    by_cases h21 : j = 21
+    · subst j
+      simp [e,poppedGroupTag]
+    by_cases h26j : j = 26
+    · subst j
+      simp [e,poppedGroupTag,w,setReg,v,cleared,clearStacks,h26]
+    simp [e,poppedGroupTag,w,setReg,v,cleared,clearStacks,u,copied,copyStacks,c,hbs,has,
+      h9,h25j,h21,h26j]
+  · simp [e,poppedGroupTag,readRegs]
+  · simp [e,poppedGroupTag,w,setReg,readRegs]
+  · intro j hj hj10 hj11
+    have hj0 : j ≠ 0 := by intro h; subst j; omega
+    have hj1 : j ≠ 1 := by intro h; subst j; omega
+    simp only [e,poppedGroupTag,w,setReg,v,cleared,u,copied,c]
+    rw [readRegs_frame _ _ _ _ _ hj10 hj1,Function.update_of_ne hj11,
+      readRegs_frame _ _ _ _ _ hj0 hj1,readRegs_frame _ _ _ _ _ hj0 hj1,
+      readRegs_frame _ _ _ _ _ hj0 hj1,hbr j hj,har j (by omega)]
+
+#print axioms cycleBody_eval
+
 end GIR.Complexity.OccurrenceReductionMachine
