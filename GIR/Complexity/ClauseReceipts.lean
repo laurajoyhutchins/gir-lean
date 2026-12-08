@@ -128,7 +128,7 @@ theorem preparedClauseReceipt_value (p : Prepared) (eta : Hints) (axis row : Nat
     physicalProductReceipt_value,addReceipt_value]
   simp only [preparedView]
   by_cases h : (selected.filter (fun z => z.1.edge.1 == row)).any Prod.snd = true <;>
-    simp [h]
+    simp [h] <;> rfl
 
 #print axioms localChecksReceipt_cost
 #print axioms preparedLinearReceipt_cost
