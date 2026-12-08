@@ -1,7 +1,7 @@
 import GIR.Complexity.CoordinateVectorLoop
 
 /-! P08: close the physical orientation boundary. Remove the two input
-terminators, initialize an empty output record list by actual instructions,
+terminators, consumeTerminators an empty output record list by actual instructions,
 and reuse the existing stable record-order reversal. -/
 namespace GIR.Complexity.CoordinateVectorOutput
 open OAI.Algorithms.SubexponentialSAT
@@ -54,16 +54,16 @@ theorem restore_eval (d : Data) (records : List (List Bool))
     have h0' : i ≠ 0 := by intro h; exact hi ⟨2,h.symm⟩
     simp [h12',h0']
 
-def initialize : Code := .seq (RecordPrograms.atom (.pop 8 14 15))
+def consumeTerminators : Code := .seq (RecordPrograms.atom (.pop 8 14 15))
   (.seq (RecordPrograms.atom (.pop 9 14 15))
     (.seq (RecordPrograms.atom (.set 14 false)) (RecordPrograms.atom (.push 0 14))))
 
 /-- Consume exactly two terminators and physically push the initial
 output terminator. The unread suffixes are not discarded. -/
-theorem initialize_eval (d : Data) (leftSuffix rightSuffix : List Bool)
+theorem consumeTerminators_eval (d : Data) (leftSuffix rightSuffix : List Bool)
     (h8 : d.stacks 8 = false::leftSuffix)
     (h9 : d.stacks 9 = false::rightSuffix) (h0 : d.stacks 0 = []) :
-    ∃ e : Data, Eval initialize 4 d e ∧
+    ∃ e : Data, Eval consumeTerminators 4 d e ∧
       e.stacks = Function.update
         (Function.update (Function.update d.stacks 8 leftSuffix) 9 rightSuffix) 0
         (encodeRecords []) := by
@@ -71,7 +71,7 @@ theorem initialize_eval (d : Data) (leftSuffix rightSuffix : List Bool)
   let b := (StructuredProgram.Atom.pop (9 : Fin 13) (14 : Fin 16) 15).eval a
   let c := (StructuredProgram.Atom.set (14 : Fin 16) false).eval b
   let e := (StructuredProgram.Atom.push (0 : Fin 13) (14 : Fin 16)).eval c
-  have he : Eval initialize 4 d e :=
+  have he : Eval consumeTerminators 4 d e :=
     (Eval.base (StructuredProgram.Eval.atom _ d)).seq
       ((Eval.base (StructuredProgram.Eval.atom _ a)).seq
         ((Eval.base (StructuredProgram.Eval.atom _ b)).seq
@@ -82,7 +82,7 @@ theorem initialize_eval (d : Data) (leftSuffix rightSuffix : List Bool)
     StructuredProgram.Atom.instr,StructuredProgram.State.ofCfg,execInstr,readRegs,
     h8,h9,h0,encodeRecords,Encoding.encodeList]
 
-def finish : Code := .seq initialize restore
+def finish : Code := .seq consumeTerminators restore
 
 theorem finish_eval (d : Data) (records : List (List Bool))
     (leftSuffix rightSuffix : List Bool)
@@ -95,7 +95,7 @@ theorem finish_eval (d : Data) (records : List (List Bool))
       e.stacks 0 = encodeRecords records ∧ e.stacks 12 = [] ∧
       e.stacks 8 = leftSuffix ∧ e.stacks 9 = rightSuffix ∧
       (∀ i : Fin 13, i ≠ 0 → i ≠ 8 → i ≠ 9 → i ≠ 12 → e.stacks i = d.stacks i) := by
-  obtain ⟨a,ha,has⟩ := initialize_eval d leftSuffix rightSuffix h8 h9 h0
+  obtain ⟨a,ha,has⟩ := consumeTerminators_eval d leftSuffix rightSuffix h8 h9 h0
   have ha12 : a.stacks 12 = encodeRecords records.reverse := by simp [has,h12]
   have ha0 : a.stacks 0 = encodeRecords [] := by simp [has]
   have ha10 : a.stacks 10 = [] := by simp [has,h10]
@@ -136,7 +136,7 @@ theorem command_eval (xs ys : List Nat) (hlen : xs.length = ys.length)
   omega
 
 #print axioms restore_eval
-#print axioms initialize_eval
+#print axioms consumeTerminators_eval
 #print axioms finish_eval
 #print axioms command_eval
 end GIR.Complexity.CoordinateVectorOutput
