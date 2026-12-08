@@ -120,4 +120,6 @@ import GIR.Complexity.MultiplicityBoundary
 
 import GIR.Complexity.InsertionRecordInspection
 
+import GIR.Complexity.InsertionRecordDispatch
+
 /-! Public import root. No final ETH theorem is asserted. -/

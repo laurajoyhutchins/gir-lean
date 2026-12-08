@@ -23,3 +23,7 @@ Baseline 1913d53389cb8c50bfcf4288574647fdbac1c48c passed full kernel/axiom repla
 ## Measured insertion record inspection
 
 Candidate InsertionRecordInspection preserves the entire reversed payload by a real copy, parses sign and magnitude using TermHeaderMachine, reverses the coordinate encoding and calls the actual measured comparator. The original payload is available for miss re-emission and the parsed sign and magnitude for a hit. The query is preloaded; the complete iteration callback, scratch cleanup, matched addition and terminal splice composition remain open. Exact replay required.
+
+## Insertion hit/miss dispatch
+
+Candidate InsertionRecordDispatch physically dispatches on the measured equality register. A miss emits the saved term onto the reversed prefix and clears the parsed magnitude; a hit clears the saved payload and retains the coefficient for addition. The actual branch, record writer and clear loops are charged. Exact replay is required; whole-iterator composition and hit arithmetic are not yet discharged.
