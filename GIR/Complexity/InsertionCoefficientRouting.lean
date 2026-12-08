@@ -18,14 +18,14 @@ abbrev Data := StructuredProgram.State 32 24
 abbrev Code := Cmd 32 24
 
 def regs : Fin 14 → Fin 32 := ![16,17,18,19,20,21,22,23,24,12,25,26,27,28]
-def stacks : Fin 8 → Fin 24 := ![12,4,13,14,15,16,17,18]
+def stackMap : Fin 8 → Fin 24 := ![12,4,13,14,15,16,17,18]
 theorem regs_inj : Function.Injective regs := by decide
-theorem stacks_inj : Function.Injective stacks := by decide
+theorem stacks_inj : Function.Injective stackMap := by decide
 
 def ready (d : Data) : Prop :=
-  ∀ i : Fin 8, 2 ≤ i.val → d.stacks (stacks i) = []
+  ∀ i : Fin 8, 2 ≤ i.val → d.stacks (stackMap i) = []
 
-def add : Code := liftCommand ProducerCoefficientCanonical.command 0 0 regs stacks
+def add : Code := liftCommand ProducerCoefficientCanonical.command 0 0 regs stackMap
 
 def signedValue := ProducerCoefficientMachine.signedValue
 
@@ -53,7 +53,7 @@ theorem canonical_identification (m : Nat) (sign : Bool) (c : Int)
     constructor
     · simp
     · have hp : 0 < (m : Int) := by exact_mod_cast Nat.pos_of_ne_zero hm
-      simp [show -(m : Int) < 0 by omega]
+      simp [Nat.pos_of_ne_zero hm]
 
 theorem input_value (c : Int) :
     signedValue (decide (c < 0)) (binaryNat c.natAbs) = c := by
@@ -72,7 +72,7 @@ theorem add_eval (d : Data) (hready : ready d) (c v : Int)
       e.regs 25 = decide (c+v < 0) ∧
       e.regs 24 = d.regs 24 ∧ e.regs 12 = d.regs 12 ∧
       e.regs 4 = d.regs 4 := by
-  let a := projectState regs stacks d
+  let a := projectState regs stackMap d
   have ha : ProducerCoefficientMachine.ready a := hready
   obtain ⟨t,b,m,he,ht,hs,hval,hzero,h8,h9⟩ :=
     ProducerCoefficientCanonical.command_eval a ha
@@ -84,29 +84,29 @@ theorem add_eval (d : Data) (hready : ready d) (c v : Int)
     change signedValue (d.regs 24) (d.stacks 12)+signedValue (d.regs 12) (d.stacks 4) = c+v
     rw [hc,hv,hsc,hsv,input_value,input_value]
   obtain ⟨hm,hsg⟩ := canonical_identification m (b.regs 10) (c+v) hzero hvalue
-  let e := embedState regs stacks d b
+  let e := embedState regs stackMap d b
   have he' : Eval add (t+1) d e :=
-    eval_liftCommand_from_state ProducerCoefficientCanonical.command 0 0 regs stacks d
+    eval_liftCommand_from_state ProducerCoefficientCanonical.command 0 0 regs stackMap d
       regs_inj stacks_inj he
   refine ⟨t+1,e,he',?_,?_,?_,?_,?_,?_⟩
   · exact Nat.add_le_add_right ht 1
   · funext i
     by_cases hi : i = 13
     · subst i
-      have hh := embedState_stack regs stacks d b stacks_inj 2
+      have hh := embedState_stack regs stackMap d b stacks_inj 2
       change e.stacks 13 = b.stacks 2 at hh
       rw [hh,hb2,hm,Function.update_self]
     rw [Function.update_of_ne hi]
-    by_cases h : ∃ j : Fin 8, stacks j = i
+    by_cases h : ∃ j : Fin 8, stackMap j = i
     · obtain ⟨j,rfl⟩ := h
       have hj : j ≠ 2 := by intro h; subst j; exact hi rfl
-      rw [embedState_stack regs stacks d b stacks_inj j,hs,Function.update_of_ne hj]
+      rw [embedState_stack regs stackMap d b stacks_inj j,hs,Function.update_of_ne hj]
       rfl
-    · exact embedState_stack_frame regs stacks d b i h
-  · exact (embedState_register regs stacks d b regs_inj 10).trans hsg
-  · exact (embedState_register regs stacks d b regs_inj 8).trans h8
-  · exact (embedState_register regs stacks d b regs_inj 9).trans h9
-  · exact embedState_register_frame regs stacks d b 4 (by decide)
+    · exact embedState_stack_frame regs stackMap d b i h
+  · exact (embedState_register regs stackMap d b regs_inj 10).trans hsg
+  · exact (embedState_register regs stackMap d b regs_inj 8).trans h8
+  · exact (embedState_register regs stackMap d b regs_inj 9).trans h9
+  · exact embedState_register_frame regs stackMap d b 4 (by decide)
 
 -- The no-match branch supplies the additive identity by two actual bit
 -- instructions; there is no precomputed replacement record.
@@ -148,9 +148,9 @@ theorem exhausted_eval (d : Data) (hready : ready d) (c : Int)
   let a := zeroState d
   have ha : ready a := by
     intro i hi
-    have hn : stacks i ≠ 4 := by
+    have hn : stackMap i ≠ 4 := by
       intro hh
-      fin_cases i <;> simp_all [stacks]
+      fin_cases i <;> simp_all [stackMap]
     simp [a,zeroState,hn,hready i hi]
   obtain ⟨t,e,he,ht,hs,hsg,_,_,_⟩ := add_eval a ha c 0
     (by simp [a,zeroState,hc])
