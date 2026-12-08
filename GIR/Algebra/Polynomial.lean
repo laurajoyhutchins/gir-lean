@@ -70,7 +70,4 @@ theorem owner_exists_of_totalDegree_le (cap : Nat) (e : Exponent)
 #print axioms owner_exists_of_totalDegree_le
 
 
-/-! Compatibility names for active dependent milestones. Use canonical names in new proofs. -/
-abbrev owner_exists := @owner_exists_of_totalDegree_le
-
 end GIR.Counting

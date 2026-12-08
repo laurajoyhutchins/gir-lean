@@ -19,8 +19,6 @@ import GIR.SAT.OccurrenceMultiplicity
 import GIR.Counting.Correctness
 import GIR.Counting.CommonReference
 import GIR.Counting.CountingObservation
-import GIR.Algebra.OwnershipRecovery
-import GIR.Counting.ContractOwnership
 import GIR.Results.ExactLeaf
 
 import GIR.Results.ExactSparsification

@@ -230,10 +230,5 @@ theorem filter_flatten_bucketChoices_eq (key : α → Nat) (ks : List Nat) (xs :
 
 #print axioms filter_flatten_bucketChoices_eq
 
-/-- Compatibility names for concurrently developed milestone branches. -/
-abbrev bucket_perm := @groupByKey_perm_of_coverage
-abbrev taggedMasks_fst := @map_fst_eq_of_mem_taggedMasks
-abbrev bucketChoices_project := @filter_flatten_bucketChoices_eq
-
 
 end GIR.Counting.MarkedExpansion

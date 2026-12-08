@@ -153,11 +153,5 @@ theorem schemeContract_sum_advice_eq_genuineAssignmentSum (s : Scheme I H) (n ca
 #print axioms ownedSum_sum_advice_eq_genuineWord
 #print axioms schemeContract_sum_advice_eq_genuineAssignmentSum
 
-/-- Compatibility names for concurrently developed milestone branches. -/
-abbrev genuineAdvicePair := @exists_acceptedAdvicePair_iff_eq
-abbrev schemeContract_advice_sum := @schemeContract_sum_advice_eq_genuineAssignmentSum
-abbrev advice_sums_at_word := @ownedSum_sum_advice_eq_genuineWord
-abbrev int_sum_single := @sum_indicator_eq_of_nodup
-
 
 end GIR.Counting

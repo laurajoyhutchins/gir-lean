@@ -44,7 +44,7 @@ theorem countScheme_full_selection_sum (s : Scheme I H) (n cap : Nat)
     rw [foldChoices_from_empty]
     apply foldl_additive
     intro gamma _ sum
-    exact schemeContract_foldMasks_full s h (s.unpack eta) (s.unpack gamma)
+    exact foldMasks_schemeContract_eq_fullSum s h (s.unpack eta) (s.unpack gamma)
       axis (List.mem_range.mp ha) sum
   have he := foldl_additive (adviceVectors s.domains)
     (fun acc eta => (List.range s.width).foldl (fun a axis =>
@@ -105,7 +105,7 @@ theorem countScheme_marked_observation (s : Scheme I H) (n cap : Nat)
       congr 1
       apply List.map_congr_left
       intro m _
-      exact schemeContract_advice_sum s n cap f h axis (List.mem_range.mp ha) m
+      exact schemeContract_sum_advice_eq_genuineAssignmentSum s n cap f h axis (List.mem_range.mp ha) m
     _ = (A.map fun axis => (W.map fun w => (M.map fun m => U axis m w).sum).sum).sum := by
       congr 1
       apply List.map_congr_left
@@ -120,7 +120,7 @@ theorem countScheme_marked_observation (s : Scheme I H) (n cap : Nat)
       congr 1
       apply List.map_congr_left
       intro axis ha
-      have he := markedReference_globalExpansion s n cap f h (s.advice (wordAssignment s w))
+      have he := markedReference_equiv_sum_globalUnchecked s n cap f h (s.advice (wordAssignment s w))
         axis (List.mem_range.mp ha) (wordAssignment s w)
       have ho := ownedSum_congr cap axis he
       simp only [ownedSum_observe, observe_sumPolys, List.map_map] at ho
