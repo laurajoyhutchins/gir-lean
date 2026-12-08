@@ -45,7 +45,7 @@ theorem scheduledClusterProduction_envelope (a b g n : Nat) (f : Formula)
   change (clusterPolynomialReceipt s eta gamma axis color (p.incidences.zip selection)).2 ≤
     (2*B+1)*2^(B+1)+C*2^B at hb
   change _ ≤ (2*B+1)*2^(B+1)+(C+X)*2^B
-  rw [Nat.add_mul, ← Nat.add_assoc]
+  rw [Nat.add_mul C X, ← Nat.add_assoc]
   exact h.trans (Nat.add_le_add_right hb _)
 
 theorem scheduledClusterVisitEnvelope_mono (a b g n : Nat) (f : Formula)
