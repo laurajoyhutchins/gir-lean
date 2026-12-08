@@ -781,10 +781,18 @@ private theorem loadRow_eval (v p z : Bool)
       · exact False.elim (hj ⟨1,rfl⟩)
       · rfl
     · intro j; fin_cases j <;> rfl
-    · intro j hj; fin_cases j <;> first
-      | rfl
-      | exact False.elim (hj ⟨0,rfl⟩)
-      | exact False.elim (hj ⟨1,rfl⟩)
+    · intro j hj
+      fin_cases j
+      · rfl
+      · rfl
+      · rfl
+      · rfl
+      · rfl
+      · rfl
+      · rfl
+      · exact False.elim (hj ⟨0,rfl⟩)
+      · exact False.elim (hj ⟨1,rfl⟩)
+      · rfl
   have hf := eval_call_from_state ParserProgram.frameProgram parserRegs frameRowPorts a
     parserRegs.injective frameRowPorts.injective ht
   rw [hb] at hf
@@ -885,12 +893,18 @@ private theorem reverseRow_eval (records : List (List Bool)) (p z : Bool)
     · intro j; fin_cases j <;> rfl
     · intro j hj; exact False.elim (hj ⟨j,rfl⟩)
     · intro j; fin_cases j <;> rfl
-    · intro j hj; fin_cases j <;> first
-      | rfl
-      | exact False.elim (hj ⟨0,rfl⟩)
-      | exact False.elim (hj ⟨1,rfl⟩)
-      | exact False.elim (hj ⟨2,rfl⟩)
-      | exact False.elim (hj ⟨3,rfl⟩)
+    · intro j hj
+      fin_cases j
+      · rfl
+      · rfl
+      · exact False.elim (hj ⟨1,rfl⟩)
+      · rfl
+      · exact False.elim (hj ⟨3,rfl⟩)
+      · exact False.elim (hj ⟨0,rfl⟩)
+      · rfl
+      · rfl
+      · exact False.elim (hj ⟨2,rfl⟩)
+      · rfl
 
 set_option maxHeartbeats 400000 in
 private theorem emitRow_eval (word marks orig tail rows : List Bool) :
@@ -907,12 +921,18 @@ private theorem emitRow_eval (word marks orig tail rows : List Bool) :
     · intro j; fin_cases j <;> rfl
     · intro j hj; exact False.elim (hj ⟨j,rfl⟩)
     · intro j; fin_cases j <;> rfl
-    · intro j hj; fin_cases j <;> first
-      | rfl
-      | exact False.elim (hj ⟨0,rfl⟩)
-      | exact False.elim (hj ⟨1,rfl⟩)
-      | exact False.elim (hj ⟨2,rfl⟩)
-      | exact False.elim (hj ⟨3,rfl⟩)
+    · intro j hj
+      fin_cases j
+      · rfl
+      · rfl
+      · exact False.elim (hj ⟨1,rfl⟩)
+      · rfl
+      · exact False.elim (hj ⟨3,rfl⟩)
+      · rfl
+      · rfl
+      · rfl
+      · exact False.elim (hj ⟨0,rfl⟩)
+      · exact False.elim (hj ⟨2,rfl⟩)
 
 private theorem seedRow_eval (marks orig tail rows : List Bool) :
     Eval seedRow 2
@@ -950,10 +970,10 @@ def formulaRowCost {n : Nat} (ls : List (SAT.Literal (Fin n))) (i : Nat) : Nat :
     (4+RecordPrograms.budget (fun bits => 5*bits.length+12) (numberedWords ls i).reverse)+
     (8*(numberedRow ls i).length+11)+2
 
+set_option maxHeartbeats 400000 in
 /-- Measured complete row service including physical frame parsing, the
 literal loop, restoration of its output order, and emission of the row.
 Even an empty row becomes one genuine record in the outer accumulator. -/
-set_option maxHeartbeats 400000 in
 theorem visitFormulaRow_eval {n : Nat} (ls : List (SAT.Literal (Fin n))) (i : Nat)
     (v p z : Bool) (orig rows : List (List Bool)) (tail : List Bool) :
     ∃ t ≤ formulaRowCost ls i,
@@ -1103,7 +1123,7 @@ private theorem rowCost_le {n B : Nat} (ls : List (SAT.Literal (Fin n)))
   | cons l ls ih =>
     have h := literalVisitCost_le l i hn (by simp only [List.length_cons] at hi; omega)
     have ht := ih (i+1) (by simp only [List.length_cons] at hi; omega)
-    simp only [rowCost,List.length_cons,Nat.mul_succ]
+    rw [rowCost,List.length_cons,Nat.mul_succ]
     omega
 
 private theorem numberedWords_sizes {n B : Nat} (ls : List (SAT.Literal (Fin n)))
