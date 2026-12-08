@@ -5,7 +5,7 @@ import GIR.Geography.PreparedSupport
 These counts cover the coefficient component, not the entire preparation or
 finite-machine execution. -/
 namespace GIR.Complexity
-open GIR.Counting GIR.Algebra GIR.Scheme GIR.Geography GIR.RobustRetrieval
+open GIR.Geography GIR.RobustRetrieval
 
 def preparedCandidateVisits (p : Placement) : Nat :=
   ((copies p).map fun b => b.length*b.length).sum
