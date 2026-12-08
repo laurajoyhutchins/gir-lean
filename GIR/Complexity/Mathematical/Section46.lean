@@ -14,6 +14,7 @@ pretend that preloaded preparation is free. -/
 namespace GIR.Complexity.Mathematical.Section46
 open GIR.Counting GIR.Embedding GIR.RobustRetrieval
 open PreparedBatchProduction ScheduledBatchVolume
+open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 
 def clusterBound (a b g n : Nat) : Nat :=
@@ -278,9 +279,94 @@ theorem section46_receipt_bound (r L N : Nat) (f : Formula)
     _ ≤ (P*2^(batchRateExponent N r L))*(H*2^(N/r+B)) := Nat.mul_le_mul hj hf
     _ = P*H*2^B*2^(exponent N r L) := by
       unfold exponent
-      rw [Nat.pow_add (a:=2) (N/r) B, Nat.pow_add (a:=2) (batchRateExponent N r L) (N/r)]
+      rw [show (2:Nat)^(N/r+B) = 2^(N/r)*2^B by rw [Nat.pow_add],
+        show (2:Nat)^(batchRateExponent N r L+N/r) = 2^(batchRateExponent N r L)*2^(N/r) by rw [Nat.pow_add]]
       ac_rfl
 
+/-- The paper's small-delta choice, in exact integer arithmetic. The
+extra +1 is the explicit rounding in the mask bound. -/
+theorem choose_rate (q : Nat) (hq : 0 < q) :
+    ∃ r L : Nat, 3 ≤ r ∧ 4*r ≤ 2^L ∧
+      ∀ N, exponent N r L ≤ N/q+1 := by
+  obtain ⟨S,hS⟩ := logPolynomial_eventually_le (12*q) 1
+  let r := max 3 S
+  let L := r.log2+3
+  have hr : 3 ≤ r := Nat.le_max_left _ _
+  have hs := hS r (Nat.le_max_right _ _)
+  rw [Nat.pow_one] at hs
+  have hL : q*(3+3*L) ≤ r := by
+    have hsmall : 3+3*L ≤ 12*(r.log2+1) := by unfold L; omega
+    calc
+      _ ≤ q*(12*(r.log2+1)) := Nat.mul_le_mul_left _ hsmall
+      _ = (12*q)*(r.log2+1) := by ac_rfl
+      _ ≤ r := hs
+  have hbase : 4*r ≤ 2^L := by
+    have h := le_two_pow_upperExponent r
+    unfold upperExponent at h
+    calc
+      _ ≤ 4*2^(r.log2+1) := Nat.mul_le_mul_left 4 h
+      _ = _ := by
+        unfold L
+        rw [show r.log2+3 = (r.log2+1)+2 by omega,Nat.pow_add]
+        norm_num <;> ac_rfl
+  refine ⟨r,L,hr,hbase,fun N => ?_⟩
+  have h1 := Nat.div_mul_le_self N r
+  have h2 := Nat.div_mul_le_self (3*N*L) r
+  let A := 3*(N/r)+3*N*L/r
+  have hA : A*r ≤ N*(3+3*L) := by
+    calc
+      _ = 3*((N/r)*r)+(3*N*L/r)*r := by unfold A; ring
+      _ ≤ 3*N+3*N*L := Nat.add_le_add (Nat.mul_le_mul_left 3 h1) h2
+      _ = _ := by ring
+  have hmul : (q*A)*r ≤ N*r := by
+    calc
+      _ = q*(A*r) := by ac_rfl
+      _ ≤ q*(N*(3+3*L)) := Nat.mul_le_mul_left _ hA
+      _ = N*(q*(3+3*L)) := by ac_rfl
+      _ ≤ N*r := Nat.mul_le_mul_left _ hL
+  have hdiv : A ≤ N/q := (Nat.le_div_iff_mul_le hq).2 (by
+    have h := Nat.le_of_mul_le_mul_right hmul (by omega : 0 < r)
+    simpa only [Nat.mul_comm q A] using h)
+  unfold exponent batchRateExponent
+  unfold A at hdiv
+  omega
+
+/-- Absorb the polynomial mask/coordinate prefactor and parameter-only
+padding into fixed constants. This is the source-receipt analogue of
+Theorem 1, not a proof of the complete bit-time theorem. -/
+theorem section46_arbitrary_rate (q : Nat) (hq : 0 < q) :
+    ∃ r C d : Nat, 3 ≤ r ∧
+      ∀ N (f : Formula), validGraph N (f.map (List.map Prod.fst)) = true →
+        ((scheduledBatchReceipts 1 r r N f).map Prod.snd).sum ≤
+          C*(N+f.length+2)^d*2^(N/q+1) := by
+  obtain ⟨r,L,hr,hbase,hE⟩ := choose_rate q hq
+  obtain ⟨C,d,hC⟩ := overhead_polynomial r
+  let u := 2*universalK (4*r)
+  let b := 2^(schemeSlack r (universalK (4*r)))
+  refine ⟨r,4*u*C*b,d+1,hr,fun N f hv => ?_⟩
+  let X := N+f.length+1
+  have hP : (3*N/r+1)*u ≤ 4*u*(X+1) := by
+    have h : 3*N/r ≤ 3*N := Nat.div_le_self _ _
+    have h' : 3*N/r+1 ≤ 4*(X+1) := by dsimp [X]; omega
+    calc
+      _ ≤ (4*(X+1))*u := Nat.mul_le_mul_right _ h'
+      _ = _ := by ac_rfl
+  have hc : overhead r X ≤ C*(X+1)^d := hC X
+  have he : 2^(exponent N r L) ≤ 2^(N/q+1) :=
+    Nat.pow_le_pow_right (by decide) (hE N)
+  calc
+    _ ≤ ((3*N/r+1)*u)*overhead r X*b*2^(exponent N r L) :=
+      section46_receipt_bound r L N f hr hbase hv
+    _ ≤ (4*u*(X+1))*(C*(X+1)^d)*b*2^(N/q+1) :=
+      Nat.mul_le_mul (Nat.mul_le_mul_right b (Nat.mul_le_mul hP hc)) he
+    _ = _ := by
+      change (4*u*(X+1))*(C*(X+1)^d)*b*2^(N/q+1) =
+        (4*u*C*b)*(X+1)^(d+1)*2^(N/q+1)
+      rw [Nat.pow_succ]
+      ac_rfl
+
+#print axioms choose_rate
+#print axioms section46_arbitrary_rate
 #print axioms batchVisitEnvelope_factored
 #print axioms prepared_dimensions_le
 #print axioms batchFactor_le_overhead
