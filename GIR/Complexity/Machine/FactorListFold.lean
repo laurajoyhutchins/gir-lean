@@ -17,10 +17,10 @@ abbrev Code := Cmd 71 53
 abbrev Pair := Poly × Poly
 
 def regs : Fin 68 → Fin 71 := Fin.castAdd 3
-def stacks : Fin 52 → Fin 53 := Fin.castAdd 1
+def stackMap : Fin 52 → Fin 53 := Fin.castAdd 1
 theorem regs_inj : Function.Injective regs := Fin.castAdd_injective 68 3
-theorem stacks_inj : Function.Injective stacks := Fin.castAdd_injective 52 1
-def view (d : Data) := projectState regs stacks d
+theorem stackMap_inj : Function.Injective stackMap := Fin.castAdd_injective 52 1
+def view (d : Data) := projectState regs stackMap d
 
 def ports : RecordPrograms.Ports 71 53 where
   tag := 68
@@ -38,7 +38,7 @@ def step (a : Pair) (q : Poly) : Pair := (q,mul a.2 q)
 def relation (d : Data) (a : Pair) : Prop :=
   MeasuredPolynomialProduct.ready a.1 (view d) a.2 ∧ (view d).stacks 51 = []
 
-def callback : Code := liftCommand ProductFactorStep.command 0 0 regs stacks
+def callback : Code := liftCommand ProductFactorStep.command 0 0 regs stackMap
 def command : Code := RecordPrograms.iterate ports callback
 def allowance (A M : Nat) : Nat := 11*A+15+productResourceAllowance M
 
@@ -62,28 +62,29 @@ theorem reader_projection (base : Data) (q : Poly) (tail : List Bool) :
     · subst i
       change (RecordPrograms.state ports base false true false tail (encode q).reverse).stacks
         46 = (Function.update (view base).stacks 46 (encode q).reverse) 46
-      simp [ports]
-    · have h52 : stacks i ≠ ports.source := by
+      rw [Function.update_self]
+      exact RecordPrograms.state_payload ports base false true false tail (encode q).reverse
+    · have h52 : stackMap i ≠ ports.source := by
         intro h
-        have hv : (stacks i).val < 52 := i.isLt
+        have hv : (stackMap i).val < 52 := i.isLt
         rw [h] at hv
         omega
-      have h46 : stacks i ≠ ports.payload := by
+      have h46 : stackMap i ≠ ports.payload := by
         intro h
         apply hi
         exact Fin.ext (congrArg Fin.val h)
       change (RecordPrograms.state ports base false true false tail (encode q).reverse).stacks
-        (stacks i) = (Function.update (view base).stacks 46 (encode q).reverse) i
+        (stackMap i) = (Function.update (view base).stacks 46 (encode q).reverse) i
       rw [RecordPrograms.state_stack_frame ports base false true false tail _ _ h52 h46]
       simp [hi,view,projectState]
 
 theorem view_embed (frame : Data) (a : PairReplay.Data) :
-    view (embedState regs stacks frame a) = a := by
+    view (embedState regs stackMap frame a) = a := by
   apply congrArg₂ StructuredProgram.State.mk
   · funext i
-    exact embedState_register regs stacks frame a regs_inj i
+    exact embedState_register regs stackMap frame a regs_inj i
   · funext i
-    exact embedState_stack regs stacks frame a stacks_inj i
+    exact embedState_stack regs stackMap frame a stacks_inj i
 
 /-- A real factor callback, including the reader's exact cursor frame.
 The old and new polynomial encodings have explicit storage allowances. -/
@@ -107,20 +108,20 @@ theorem callback_eval (W D E B M A : Nat) (old p q : Poly) (base : Data)
       hp hnp hq hnq hmp hmq hm hw hh hb hs
   have hframe : view frame = ProductHandoff.staged (view base) q := reader_projection base q tail
   rw [← hframe] at he
-  let next := embedState regs stacks frame a
+  let next := embedState regs stackMap frame a
   have he' := eval_liftCommand_from_state ProductFactorStep.command 0 0
-    regs stacks frame regs_inj stacks_inj he
+    regs stackMap frame regs_inj stacks_inj he
   have hv : view next = a := view_embed frame a
   have h46 : next.stacks 46 = [] :=
-    (embedState_stack regs stacks frame a stacks_inj 46).trans ha.2.2.2.1
+    (embedState_stack regs stackMap frame a stacks_inj 46).trans ha.2.2.2.1
   have h52 : next.stacks 52 = tail := by
     rw [show next.stacks 52 = frame.stacks 52 from
-      embedState_stack_frame regs stacks frame a 52 (by
+      embedState_stack_frame regs stackMap frame a 52 (by
         rintro ⟨i,hi⟩
-        have hv : (stacks i).val < 52 := i.isLt
+        have hv : (stackMap i).val < 52 := i.isLt
         rw [hi] at hv
         omega)]
-    simp [frame,ports]
+    exact RecordPrograms.state_source ports base false true false tail (encode q).reverse
   have hreg (i : Fin 71) (hi : 68 ≤ i.val) : next.regs i = frame.regs i := by
     apply embedState_register_frame
     rintro ⟨j,hj⟩
@@ -129,9 +130,9 @@ theorem callback_eval (W D E B M A : Nat) (old p q : Poly) (base : Data)
     omega
   have hstate : RecordPrograms.state ports next false true false tail [] = next :=
     RecordPrograms.state_eq_self ports next false true false tail []
-      ((hreg 68 (by decide)).trans (by simp [frame,ports]))
-      ((hreg 69 (by decide)).trans (by simp [frame,ports]))
-      ((hreg 70 (by decide)).trans (by simp [frame,ports])) h52 h46
+      ((hreg 68 (by decide)).trans (RecordPrograms.state_tag ports base false true false tail (encode q).reverse))
+      ((hreg 69 (by decide)).trans (RecordPrograms.state_present ports base false true false tail (encode q).reverse))
+      ((hreg 70 (by decide)).trans (RecordPrograms.state_found ports base false true false tail (encode q).reverse)) h52 h46
   refine ⟨t+1,next,?_,?_,?_⟩
   · change t ≤ 2*(encode old).length+3*(encode q).length+
       6*(encode p).length+14+productResourceAllowance M at ht
