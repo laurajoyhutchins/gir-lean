@@ -130,6 +130,21 @@ theorem command_eval (cap : List Bool) (K : Nat) (b : Batch) (d : Data)
 
 def program := compiled command 0 7
 
+/-- The bounded physical batch trace survives compilation and the halt
+instruction, and can be lifted into the outer stream with a frame. -/
+theorem program_peak_execution (cap : List Bool) (K : Nat) (b : Batch) (d : Data)
+    (hr : ready cap d) (hp : d.stacks 0 = b.payload)
+    (hm : mass (totals d)+b.mass ≤ 2^K) :
+    ∃ t e, ProducerControl.SpaceTrace program (peakBudget cap K b d) t
+        (d.withPC (some program.entry)) (e.withPC none) ∧
+      Trace program t (d.withPC (some program.entry)) (e.withPC none) ∧
+      t ≤ budget cap K b+1 ∧ ready cap e ∧ e.stacks 0 = [] ∧
+      mass (totals e) ≤ mass (totals d)+b.mass ∧
+      (totals e).value = (totals d).value+b.value (toNat cap) := by
+  obtain ⟨t,e,he,ht,hready,h0,hmass,hval⟩ := command_peak_eval cap K b d hr hp hm
+  exact ⟨t+1,e,he.compiled_space 0 7,compiled_halt_trace he.1 0 7,
+    by omega,hready,h0,hmass,hval⟩
+
 theorem program_execution (cap : List Bool) (K : Nat) (b : Batch) (d : Data)
     (hr : ready cap d) (hp : d.stacks 0 = b.payload)
     (hm : mass (totals d)+b.mass ≤ 2^K) :
@@ -137,9 +152,11 @@ theorem program_execution (cap : List Bool) (K : Nat) (b : Batch) (d : Data)
       t ≤ budget cap K b+1 ∧ ready cap e ∧ e.stacks 0 = [] ∧
       mass (totals e) ≤ mass (totals d)+b.mass ∧
       (totals e).value = (totals d).value+b.value (toNat cap) := by
-  obtain ⟨t,e,he,ht,hready,h0,hmass,hval⟩ := command_eval cap K b d hr hp hm
-  exact ⟨t+1,e,compiled_halt_trace he 0 7,by omega,hready,h0,hmass,hval⟩
+  obtain ⟨t,e,_,ht,hn,hready,h0,hmass,hval⟩ := program_peak_execution cap K b d hr hp hm
+  exact ⟨t,e,ht,hn,hready,h0,hmass,hval⟩
 
 #print axioms command_eval
+#print axioms command_peak_eval
+#print axioms program_peak_execution
 #print axioms program_execution
 end GIR.Complexity.ContractionBatch
