@@ -1,5 +1,6 @@
 import OAI.Algorithms.SubexponentialSAT.LeanCompat
 import OAI.Algorithms.SubexponentialSAT.SparsificationConstants
+import Mathlib.Analysis.Complex.ExponentialBounds
 
 namespace OAI.Algorithms
 

@@ -1,5 +1,13 @@
 import OAI.Algorithms.SubexponentialSAT.LeanCompat
 import OAI.Algorithms.SubexponentialSAT.ParameterOrder
+import Mathlib.Analysis.SpecialFunctions.Log.Base
+import Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
+import Mathlib.Algebra.BigOperators.Ring.Finset
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Positivity
 
 namespace OAI.Algorithms
 
