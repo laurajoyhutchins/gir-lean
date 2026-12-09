@@ -1,3 +1,4 @@
+import GIR.Complexity.Machine.ProducerRowReset
 import GIR.Complexity.Machine.ProducerLayoutAudit
 import GIR.Complexity.Machine.PhysicalRetrievalFactor
 import GIR.Complexity.Machine.ScheduledClusterStep
@@ -110,12 +111,78 @@ def appendBatch : Code :=
 def finishStream : Code :=
   liftCommand ProducerBatchLink.finish 53 56 outerRegs finalStacks
 
+/-- These three views are the actual row allocations of the already linked
+arithmetic commands. The source/factor archives at 52 and 167 and the
+cluster width archive at 112 are not reset by a row reset. -/
+def rowRegisters (offset : Nat) (h : offset+68 ≤ 280) (i : Fin 68) : Fin 280 :=
+  ⟨offset+i.val,by have := i.isLt; omega⟩
+def rowStacks (offset : Nat) (h : offset+52 ≤ 224) (i : Fin 52) : Fin 224 :=
+  ⟨offset+i.val,by have := i.isLt; omega⟩
+theorem rowRegisters_inj (offset : Nat) (h : offset+68 ≤ 280) :
+    Function.Injective (rowRegisters offset h) := by
+  intro i j hij
+  apply Fin.ext
+  have hh := congrArg Fin.val hij
+  change offset+i.val = offset+j.val at hh
+  omega
+theorem rowStacks_inj (offset : Nat) (h : offset+52 ≤ 224) :
+    Function.Injective (rowStacks offset h) := by
+  intro i j hij
+  apply Fin.ext
+  have hh := congrArg Fin.val hij
+  change offset+i.val = offset+j.val at hh
+  omega
+
+def resetAt (ro so : Nat) (hr : ro+68 ≤ 280) (hs : so+52 ≤ 224) : Code :=
+  liftCommand ProducerRowReset.command 51 0 (rowRegisters ro hr) (rowStacks so hs)
+def resetOuter : Code := resetAt 0 0 (by decide) (by decide)
+def resetInner : Code := resetAt 146 115 (by decide) (by decide)
+def resetCluster : Code := resetAt 74 60 (by decide) (by decide)
+
+theorem resetAt_eval (ro so : Nat) (hr : ro+68 ≤ 280) (hs : so+52 ≤ 224)
+    (d : Data) :
+    let rs := rowRegisters ro hr
+    let st := rowStacks so hs
+    let view := projectState rs st d
+    ∃ t e, Eval (resetAt ro so hr hs) t d e ∧
+      t ≤ ProducerRowReset.initialCost ProducerRowReset.rowPorts view+9 ∧
+      projectState rs st e = ProducerRowReset.resetState view ∧
+      MeasuredPolynomialProduct.ready [] (projectState rs st e) [] ∧
+      (projectState rs st e).stacks 51 = [] ∧
+      (∀ i, (∀ j, st j ≠ i) → e.stacks i = d.stacks i) ∧
+      (∀ i, (∀ j, rs j ≠ i) → e.regs i = d.regs i) := by
+  dsimp only
+  let rs := rowRegisters ro hr
+  let st := rowStacks so hs
+  let view := projectState rs st d
+  obtain ⟨u,hu,h,hready,h51⟩ := ProducerRowReset.command_eval view
+  let out := ProducerRowReset.resetState view
+  let e := embedState rs st d out
+  have he := eval_liftCommand_from_state ProducerRowReset.command 51 0 rs st d
+    (rowRegisters_inj ro hr) (rowStacks_inj so hs) h
+  have hv : projectState rs st e = out :=
+    projectState_embed rs st d out (rowRegisters_inj ro hr) (rowStacks_inj so hs)
+  refine ⟨u+1,e,he,by omega,hv,?_,?_,?_,?_⟩
+  · rw [hv]; exact hready
+  · rw [hv]; exact h51
+  · intro i hi
+    apply embedState_stack_frame
+    rintro ⟨j,hj⟩
+    exact hi j hj
+  · intro i hi
+    apply embedState_register_frame
+    rintro ⟨j,hj⟩
+    exact hi j hj
+
+#print axioms resetAt_eval
+
 /-- Fixed missing code blocks. All are called from the actual same machine
 state. In particular prepareCandidate must load the physical coefficient and
 mismatch words, normalizeFactor must collision-merge and include the advice
 constant into the canonical word at 193, and beginInner must load the actual
-factor radices and prepare the inner unit. beginBatch prepares the outer unit;
-beginCluster prepares the signed zero accumulator and local assignment width.
+factor radices and prepare the inner unit after the fixed row reset. beginBatch prepares the
+outer unit after the fixed row reset; beginCluster loads the local assignment
+width and controls after the fixed signed-zero row reset.
 The proof must discharge exact ordered-prefix contracts for these services. -/
 structure Services where
   beginBatch : Code
@@ -146,15 +213,15 @@ def visitFactor (s : Services) : Code :=
 
 def visitAssignment (s : Services) : Code :=
   .seq s.assignmentGuard (.ite accepted
-    (ProducerControl.seqs [initializeArchive 219,s.beginInner,
+    (ProducerControl.seqs [initializeArchive 219,resetInner,s.beginInner,
       ProducerControl.choices factor (visitFactor s),restoreInner,
       clusterStep,s.afterAssignment])
     (.base .skip))
 
 def enumerate (s : Services) : Code :=
   ProducerControl.producer eta axis gamma mask color assignment
-    (ProducerControl.seqs [initializeArchive 218,s.beginBatch])
-    s.beginCluster (visitAssignment s)
+    (ProducerControl.seqs [initializeArchive 218,resetOuter,s.beginBatch])
+    (ProducerControl.seqs [resetCluster,s.beginCluster]) (visitAssignment s)
     (ProducerControl.seqs [appendOuter,s.afterCluster])
     (ProducerControl.seqs [restoreOuter,appendBatch,s.afterBatch])
 
