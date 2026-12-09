@@ -264,8 +264,31 @@ function weightedMultiHint(){
  return checkFixture(p,[[1],[-1],[2],[2],[-3],[3]]);
 }
 
-export {build,plan,execute,choosePlan,test,checkFixture,denseBlock,weightedMultiHint};
+
+function rankBench(){
+ const results=[];
+ for(const [k,r] of [[3,1],[4,1],[4,2]]){
+  const u=2*k,ss=[...slots(u,k)],n=ss.length,vars=ss.map(S=>Array.from({length:u},(_,a)=>Number((S>>BigInt(a))&1n)));
+  const p={n,u,g:2,k,r,M:n,vars,blocks:[{left:Array(u).fill(0),right:Array(u).fill(1),slots:ss.map((S,v)=>({v,S,y:vars[v].map(x=>1-x),id:v}))}]};
+  const cs=ss.map((_,i)=>[i+1]),order=Array.from({length:u},(_,i)=>i),caps=Array(u).fill(n*u);caps[0]=0;
+  const row={k,r,n};
+  for(const policy of ["boolean","projected","basis"]){
+   const net=build(p,cs,0,caps,order,{policy}),q=plan(net);
+   row[policy]={peak:q.peak,work:q.work,rank:net.stats.basisRank,refusals:net.stats.basisRefusals,maxDomain:net.stats.maxDomain};
+  }
+  results.push(row);
+ }
+ return results;
+}
+function basisRefusalTest(){
+ const {p,clauses}=remoteFixture(1),caps=Array(4).fill(p.cutoff),order=[3,2,1,0],axis=3;
+ const net=build(p,clauses,axis,caps,order,{policy:"basis",basisLimits:{maxCells:1,maxBits:128,maxWeight:4096}}),q=plan(net),out=execute(net,q),ref=reference(p,clauses,axis,caps,order,algebra);
+ if(net.stats.basisRefusals!==2||out.status!=="computed"||out.polynomial.size!==ref.size||[...ref].some(([k,v])=>out.polynomial.get(k)!==v))throw Error("basis refusal semantics");
+ return {refused:net.stats.basisRefusals,correct:true};
+}
+
+export {build,plan,execute,choosePlan,test,checkFixture,denseBlock,weightedMultiHint,rankBench,basisRefusalTest};
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- const args=process.argv.slice(2),result=args[0]==="--dense"?denseBlock(Number(args[1]||4)):args[0]==="--weighted"?weightedMultiHint():test(Number(args[0]||1),Number(args[1]||12));
+ const args=process.argv.slice(2),result=args[0]==="--rank"?rankBench():args[0]==="--refusal"?basisRefusalTest():args[0]==="--dense"?denseBlock(Number(args[1]||4)):args[0]==="--weighted"?weightedMultiHint():test(Number(args[0]||1),Number(args[1]||12));
  console.log(JSON.stringify(result,(_,v)=>typeof v==="bigint"?v.toString():v,2));
 }
