@@ -15,7 +15,8 @@ theorem fold_append_assignment (xs seen : List Mask) :
   induction xs generalizing seen with
   | nil => simp
   | cons x xs ih =>
-    simp only [List.foldl_cons,ih,appendAssignment,List.append_assoc,List.singleton_append]
+    rw [List.foldl_cons,ih]
+    simp [appendAssignment,List.append_assoc]
 
 theorem step_history (c : MaskCursor (List Mask)) :
     ∃ suffix, (maskStep appendAssignment c).acc = c.acc++suffix := by

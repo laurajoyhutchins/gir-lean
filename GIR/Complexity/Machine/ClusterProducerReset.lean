@@ -107,7 +107,7 @@ theorem ready_from_frame (W : Nat) (old p : Poly) (before after : FactorListFold
   · intro i hi hi0 hi10
     change after.stacks ⟨i.val,by omega⟩ = []
     apply Eq.trans (hf ⟨i.val,by omega⟩
-      (by intro h; apply hi0; exact Fin.ext (congrArg Fin.val h))
+      (by intro h; apply hi0; exact Fin.ext (congrArg (fun j : Fin 53 => j.val) h))
       (by intro h; have hh := congrArg Fin.val h; simp at hh; omega)
       (by intro h; have hh := congrArg Fin.val h; simp at hh; omega))
     exact hlo i hi hi0 hi10
@@ -185,7 +185,7 @@ theorem ready_reset (W : Nat) (old p : Poly) (before : FactorListFold.Data)
   · intro i hi
     change e.regs ⟨i.val,by omega⟩ = d.regs ⟨i.val,by omega⟩
     apply hr
-    · intro h; apply hi; exact Fin.ext (congrArg Fin.val h)
+    · intro h; apply hi; exact Fin.ext (congrArg (fun j : Fin 145 => j.val) h)
     · intro h; have hh := congrArg Fin.val h; simp at hh; omega
     · intro h; have hh := congrArg Fin.val h; simp at hh; omega
 

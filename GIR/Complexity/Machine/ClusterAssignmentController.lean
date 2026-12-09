@@ -78,7 +78,7 @@ theorem boundary_stable {R S : Nat} (W M : Nat) (emit : Mask → Option Poly)
         have hval := congrArg (fun j : Fin (113+S) => j.val) hh
         simp [stackMap,ports] at hval
         omega
-  exact ⟨hv ▸ ha.1,hP a b h ha.2⟩
+  exact ⟨by rw [hv]; exact ha.1,hP a b h ha.2⟩
 
 /-- One concrete controller leaf. The two service obligations require
 actual physical execution and exact checked/serialized output on the
@@ -207,6 +207,67 @@ theorem command_eval {R S : Nat} (s : Scheme I H) (eta gamma : H)
   unfold Boundary at hA
   rw [full_sum] at hA
   exact ⟨t,e,ht,he,hA.1,hA.2,hN,hC,hPath⟩
+
+/-- Scheduled specialization: all arithmetic, resets, controller
+iteration and final cluster equality are derived here from the actual
+scheduled construction. The two producer service traces are the only
+local service hypotheses, together with the prepared input invariant. -/
+theorem scheduled_eval {R S : Nat} (r N : Nat) (f : GIR.CNF.Formula)
+    (hr : 3 ≤ r) (hv : validGraph N (f.map (List.map Prod.fst)) = true)
+    (eta gamma : List Int)
+    (he : eta ∈ adviceVectors (preparedView (scheduledPrepared 1 r r N f)).domains)
+    (axis color : Nat) (mask : Mask)
+    (check prepare : Code R S) (C F : Nat) (P : Data R S → Prop)
+    (hP : ServiceFrame P)
+    (hStable : ∀ a b, Outside (ports R S) a b → P a → P b)
+    (d : Data R S) (down running : Bool) :
+    let s := preparedView (scheduledPrepared 1 r r N f)
+    let emit := emission s (s.unpack eta) (s.unpack gamma) axis color mask
+    let M := producerDimension r N f
+    let A := Boundary s.width M emit P
+    let Ap := Prepared s.width M emit P
+    let n := ((List.range s.variables.length).filter (fun j => s.variables[j]![axis]! == color)).length
+    (∀ seen path rest cap d, assignmentWords s axis color = seen++path.reverse::rest →
+      MaskRep (ports R S) A ⟨0,cap,path,true,true,seen⟩ d →
+      ∃ t e, t ≤ C ∧ Eval check t d e ∧
+        MaskRep (ports R S) A ⟨0,cap,path,true,true,seen⟩ e ∧
+        e.regs (flag R) = s.localChecks (s.unpack eta) (s.unpack gamma) axis color
+          (clusterAssignment s axis color path.reverse)) →
+    (∀ seen path rest cap d, assignmentWords s axis color = seen++path.reverse::rest →
+      s.localChecks (s.unpack eta) (s.unpack gamma) axis color
+        (clusterAssignment s axis color path.reverse) = true →
+      MaskRep (ports R S) A ⟨0,cap,path,true,true,seen⟩ d →
+      ∃ t e, t ≤ F ∧ Eval prepare t d e ∧
+        MaskRep (ports R S) Ap ⟨0,cap,path,true,true,seen⟩ e ∧
+        (view e).stacks 107 = encodeRecords
+          ((clusterFactors s (s.unpack eta) axis color (s.incidences.zip mask)
+            (clusterAssignment s axis color path.reverse)).map FactorListFold.encode)) →
+    MaskRep (ports R S) A ⟨n,n,[],down,running,[]⟩ d →
+    ∃ t e, t ≤ (2*maskNodeCount n n)*(C+F+ClusterLifecycle.allowance M+13)+3 ∧
+      Eval (command check prepare) t d e ∧
+      ClusterLifecycle.boundary s.width M
+        (schemeClusterSum s (s.unpack eta) (s.unpack gamma) axis color
+          (s.incidences.zip mask)) (view e) ∧ P e ∧
+      e.stacks (ports R S).remaining = List.replicate n true ∧
+      e.stacks (ports R S).budget = List.replicate n true ∧
+      e.stacks (ports R S).path = [] := by
+  dsimp only
+  intro hcheck hprepare hinitial
+  let s := preparedView (scheduledPrepared 1 r r N f)
+  let M := producerDimension r N f
+  let B := C+F+ClusterLifecycle.allowance M+2
+  let n := ((List.range s.variables.length).filter (fun j => s.variables[j]![axis]! == color)).length
+  have hleaf := leaf_contract r N f hr hv eta gamma he axis color mask check prepare C F P hP
+    hcheck hprepare
+  obtain ⟨t,e,ht,hev,hout,hp,hn,hc,hh⟩ :=
+    command_eval s (s.unpack eta) (s.unpack gamma) axis color s.width M mask
+      check prepare B P hStable hleaf d down running hinitial
+  have hsum : B+11 = C+F+ClusterLifecycle.allowance M+13 := by dsimp [B]; omega
+  change t ≤ (2*maskNodeCount n n)*(B+11)+3 at ht
+  rw [hsum] at ht
+  exact ⟨t,e,ht,hev,hout,hp,hn,hc,hh⟩
+
+#print axioms scheduled_eval
 
 #print axioms boundary_stable
 #print axioms leaf_contract

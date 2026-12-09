@@ -175,6 +175,8 @@ theorem accepted_eval (r N : Nat) (f : GIR.CNF.Formula)
     rw [← hview,← hav]
     apply congrArg₂ StructuredProgram.State.mk
     · funext i
+      change (accView (core e)).regs (SignedAccumulationRuntime.rowRegs i) =
+        (accView (core a)).regs (SignedAccumulationRuntime.rowRegs i)
       apply haccRegs
       intro h
       have hh : (SignedAccumulationRuntime.rowRegs i).val < 68 := i.isLt
@@ -240,6 +242,27 @@ theorem accepted_eval (r N : Nat) (f : GIR.CNF.Formula)
   · rw [next_prefix,hq]
     exact ⟨⟨hprod',⟨q,hacc',hlength⟩,h51',h108'',hwidth',he53,he54,
       h65',h66',h67',hsign',h109'.trans (ha109.trans hunit)⟩,hsource'⟩
+
+/-- The reset does not increase the fixed polynomial degree of the
+complete factor fold. The constant is deliberately loose. -/
+theorem allowance_polynomial (M : Nat) :
+    allowance M ≤ (17025+30000*31^5+15000+20+8000+11000*31^4)*(M+3)^11 := by
+  let Z := M+3
+  have hz : 0 < Z := by dsimp [Z]; omega
+  have hf := FactorListFold.foldBudget_polynomial M
+  have ha := FactorListFold.archiveAllowance_polynomial M
+  have h5 : Z^5 ≤ Z^11 := Nat.pow_le_pow_right hz (by decide)
+  have h8 : Z^8 ≤ Z^11 := Nat.pow_le_pow_right hz (by decide)
+  have h1 : 1 ≤ Z^11 := Nat.one_le_pow _ _ hz
+  have ha' : FactorListFold.archiveAllowance M ≤ 1000*Z^11 :=
+    ha.trans (Nat.mul_le_mul_left 1000 h5)
+  have hs : SignedClusterHandoff.resourceAllowance M ≤ (8000+11000*31^4)*Z^11 :=
+    Nat.mul_le_mul_left _ h8
+  unfold allowance ScheduledClusterStep.allowance
+  change _ ≤ (17025+30000*31^5+15000+20+8000+11000*31^4)*Z^11
+  omega
+
+#print axioms allowance_polynomial
 
 #print axioms next_prefix
 #print axioms reset_archives
