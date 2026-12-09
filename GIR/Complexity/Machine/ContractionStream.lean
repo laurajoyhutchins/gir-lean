@@ -62,16 +62,57 @@ theorem lifted_bits (a : Data) (q : TermHeaderMachine.Data) :
     exact congrArg List.length (h i)
   · simp [Fin.sum_univ_succ,h12,h13]
 
+/-- The framed stream retains only the cap and the two canonical
+magnitude buckets at a batch boundary. -/
+theorem workspace_bits_le (cap : List Bool) (K : Nat) (bs : List Batch)
+    (d : Data) (h : bounded cap K bs d) :
+    stackBits (IndexedRecordTraversal.workspace ports d).stacks ≤ cap.length+2*(K+1) := by
+  have hr := h.1.1
+  have h0 := h.1.2
+  have h5 : d.stacks 5 = cap := hr.1
+  obtain ⟨hp,hn⟩ := (PolynomialMachine.canonical_iff (localState d)).mp hr.2.1
+  have hp' : (totals d).positive ≤ 2^K := by
+    have hm := h.2
+    unfold mass at hm
+    omega
+  have hn' : (totals d).negative ≤ 2^K := by
+    have hm := h.2
+    unfold mass at hm
+    omega
+  have h7 : (d.stacks 7).length ≤ K+1 := by
+    change ((localState d).stacks 7).length ≤ K+1
+    rw [hp]
+    exact binaryNat_length_le hp'
+  have h8 : (d.stacks 8).length ≤ K+1 := by
+    change ((localState d).stacks 8).length ≤ K+1
+    rw [hn]
+    exact binaryNat_length_le hn'
+  have h1 : d.stacks 1 = [] := hr.2.2 1 (by decide)
+  have h2 : d.stacks 2 = [] := hr.2.2 2 (by decide)
+  have h3 : d.stacks 3 = [] := hr.2.2 3 (by decide)
+  have h4 : d.stacks 4 = [] := hr.2.2 4 (by decide)
+  have h6 : d.stacks 6 = [] := hr.2.2 6 (by decide)
+  have h9 : d.stacks 9 = [] := hr.2.2 9 (by decide)
+  have h10 : d.stacks 10 = [] := hr.2.2 10 (by decide)
+  have h11 : d.stacks 11 = [] := hr.2.2 11 (by decide)
+  simp [stackBits,Fin.sum_univ_succ,IndexedRecordTraversal.workspace,RecordPrograms.state,
+    ports,h0,h1,h2,h3,h4,h5,h6,h9,h10,h11]
+  omega
+
+/-- A batch's local allowance depends on its encoding, axis operations
+and inner polynomial peak, not on its total execution time. -/
+def batchPeakExtra (cap : List Bool) (K : Nat) (b : Batch) : Nat :=
+  4*b.payload.length+3+(6*b.axisWord.length+4)+
+    PolynomialMachine.peakBudget cap b.axis K b.terms []+(2*(b.axis+1)+3)
+
+def callbackPeakBudget (cap : List Bool) (K : Nat) (b : Batch) (tail : List Bool) : Nat :=
+  cap.length+2*(K+1)+2*tail.length+batchPeakExtra cap K b
+
 theorem callback_peak_eval (cap : List Bool) (K : Nat) (b : Batch) (bs : List Batch) (base : Data)
     (hi : bounded cap K (b::bs) base) (tail : List Bool) :
     ∃ t e, t ≤ callbackBudget cap K b ∧ bounded cap K bs e ∧
       (totals e).value = (totals base).value+b.value (toNat cap) ∧
-      ProducerControl.PeakEval
-        (max (stackBits (RecordPrograms.state ports base false true false tail b.payload.reverse).stacks+
-          (3*b.payload.length+3))
-          (ContractionBatch.peakBudget cap K b
-            (localState ⟨readRegs (RecordPrograms.state ports base false true false tail b.payload.reverse).regs 0 1 none,
-              StackRoutines.transferStacks 13 0 (RecordPrograms.state ports base false true false tail b.payload.reverse).stacks⟩)+tail.length))
+      ProducerControl.PeakEval (callbackPeakBudget cap K b tail)
         callback t (RecordPrograms.state ports base false true false tail b.payload.reverse)
         (RecordPrograms.state ports e false true false tail []) := by
   let d := RecordPrograms.state ports base false true false tail b.payload.reverse
@@ -163,6 +204,31 @@ theorem callback_peak_eval (cap : List Bool) (K : Nat) (b : Batch) (bs : List Ba
     (by simpa [hself,ProgramLinking.liftProgram] using hlift')
   have hmove := ProducerControl.PeakEval.of_eval ha
     (S := stackBits d.stacks+(3*b.payload.length+3)) (by omega)
+  have hw := workspace_bits_le cap K (b::bs) base hi
+  have hdSpace := IndexedRecordTraversal.state_space_le ports
+    (IndexedRecordTraversal.workspace ports base) false true false tail b.payload.reverse
+  rw [IndexedRecordTraversal.state_workspace] at hdSpace
+  change stackBits d.stacks ≤ _ at hdSpace
+  rw [List.length_reverse] at hdSpace
+  have haSpace : stackBits a.stacks ≤ stackBits d.stacks+(3*b.payload.length+3) := by
+    obtain ⟨ht',hs'⟩ := hmove.compiled_halt 13 0
+    exact hs' _ _ le_rfl ht'
+  have hsum := lifted_bits a (localState a)
+  rw [hself] at hsum
+  have hlocalSpace : stackBits (localState a).stacks ≤ stackBits d.stacks+(3*b.payload.length+3) := by omega
+  have hbudget : max (stackBits d.stacks+(3*b.payload.length+3))
+      (ContractionBatch.peakBudget cap K b (localState a)+tail.length) ≤
+      callbackPeakBudget cap K b tail := by
+    unfold callbackPeakBudget batchPeakExtra ContractionBatch.peakBudget
+    apply max_le
+    · omega
+    · by_cases hle : stackBits (localState a).stacks+(6*b.axisWord.length+4) ≤
+          PolynomialMachine.peakBudget cap b.axis K b.terms []+(2*(b.axis+1)+3)
+      · rw [max_eq_right hle]
+        omega
+      · rw [max_eq_left (by omega : PolynomialMachine.peakBudget cap b.axis K b.terms []+(2*(b.axis+1)+3) ≤
+          stackBits (localState a).stacks+(6*b.axisWord.length+4))]
+        omega
   refine ⟨3*b.payload.length+3+t,e,?_,⟨heReady,?_⟩,?_,?_⟩
   · unfold callbackBudget; omega
   · rw [heTot]
@@ -171,7 +237,7 @@ theorem callback_peak_eval (cap : List Bool) (K : Nat) (b : Batch) (bs : List Ba
     change mass (totals base)+(b.mass+remaining bs) ≤ 2^K at h
     omega
   · rw [heTot,hcv,haTot]
-  · rw [hout]; exact hmove.seq_max hcall
+  · rw [hout]; exact (hmove.seq_max hcall).mono hbudget
 
 theorem callback_eval (cap : List Bool) (K : Nat) (b : Batch) (bs : List Batch) (base : Data)
     (hi : bounded cap K (b::bs) base) (tail : List Bool) :
@@ -181,43 +247,6 @@ theorem callback_eval (cap : List Bool) (K : Nat) (b : Batch) (bs : List Batch) 
         (RecordPrograms.state ports e false true false tail []) := by
   obtain ⟨t,e,ht,hb,hv,he⟩ := callback_peak_eval cap K b bs base hi tail
   exact ⟨t,e,ht,hb,hv,he.1⟩
-
-/-- The framed stream retains only the cap and the two canonical
-magnitude buckets at a batch boundary. -/
-theorem workspace_bits_le (cap : List Bool) (K : Nat) (bs : List Batch)
-    (d : Data) (h : bounded cap K bs d) :
-    stackBits (IndexedRecordTraversal.workspace ports d).stacks ≤ cap.length+2*(K+1) := by
-  have hr := h.1.1
-  have h0 := h.1.2
-  have h5 : d.stacks 5 = cap := hr.1
-  obtain ⟨hp,hn⟩ := (PolynomialMachine.canonical_iff (localState d)).mp hr.2.1
-  have hp' : (totals d).positive ≤ 2^K := by
-    have hm := h.2
-    unfold mass at hm
-    omega
-  have hn' : (totals d).negative ≤ 2^K := by
-    have hm := h.2
-    unfold mass at hm
-    omega
-  have h7 : (d.stacks 7).length ≤ K+1 := by
-    change ((localState d).stacks 7).length ≤ K+1
-    rw [hp]
-    exact binaryNat_length_le hp'
-  have h8 : (d.stacks 8).length ≤ K+1 := by
-    change ((localState d).stacks 8).length ≤ K+1
-    rw [hn]
-    exact binaryNat_length_le hn'
-  have h1 : d.stacks 1 = [] := hr.2.2 1 (by decide)
-  have h2 : d.stacks 2 = [] := hr.2.2 2 (by decide)
-  have h3 : d.stacks 3 = [] := hr.2.2 3 (by decide)
-  have h4 : d.stacks 4 = [] := hr.2.2 4 (by decide)
-  have h6 : d.stacks 6 = [] := hr.2.2 6 (by decide)
-  have h9 : d.stacks 9 = [] := hr.2.2 9 (by decide)
-  have h10 : d.stacks 10 = [] := hr.2.2 10 (by decide)
-  have h11 : d.stacks 11 = [] := hr.2.2 11 (by decide)
-  simp [stackBits,Fin.sum_univ_succ,IndexedRecordTraversal.workspace,RecordPrograms.state,
-    ports,h0,h1,h2,h3,h4,h5,h6,h9,h10,h11]
-  omega
 
 /-- The outer stream peak depends on the largest single batch visit,
 not the sum of the execution times of all batches. -/
