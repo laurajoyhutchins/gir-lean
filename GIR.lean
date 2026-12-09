@@ -130,6 +130,7 @@ import GIR.Complexity.PreparedBatchProduction
 import GIR.Complexity.ScheduledDFS
 import GIR.Complexity.CoarseSimulationArithmetic
 import GIR.Complexity.CoarseSimulation
+import GIR.Complexity.CoarseSimulationBlocks
 
 import GIR.Complexity.BinomialCounterAdvance
 import GIR.Complexity.BinomialMachineReset
