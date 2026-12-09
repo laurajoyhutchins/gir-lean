@@ -185,10 +185,10 @@ theorem command_eval {R S : Nat} (s : Scheme I H) (eta gamma : H)
       (assignmentWords s axis color))
     (d : Data R S) (down running : Bool)
     (initial : MaskRep (ports R S) (Boundary W M (emission s eta gamma axis color mask) P)
-      ⟨((List.range s.variables.length).filter (fun j => s.variables[j]![axis]! == color)).length,
-       ((List.range s.variables.length).filter (fun j => s.variables[j]![axis]! == color)).length,
+      ⟨((List.range s.variables.length).filter (fun j => (s.variables[j]!)[axis]! == color)).length,
+       ((List.range s.variables.length).filter (fun j => (s.variables[j]!)[axis]! == color)).length,
        [],down,running,[]⟩ d) :
-    let n := ((List.range s.variables.length).filter (fun j => s.variables[j]![axis]! == color)).length
+    let n := ((List.range s.variables.length).filter (fun j => (s.variables[j]!)[axis]! == color)).length
     ∃ t e, t ≤ (2*maskNodeCount n n)*(B+11)+3 ∧
       Eval (command check prepare) t d e ∧
       ClusterLifecycle.boundary W M (schemeClusterSum s eta gamma axis color
@@ -197,7 +197,7 @@ theorem command_eval {R S : Nat} (s : Scheme I H) (eta gamma : H)
       e.stacks (ports R S).budget = List.replicate n true ∧
       e.stacks (ports R S).path = [] := by
   dsimp only
-  let n := ((List.range s.variables.length).filter (fun j => s.variables[j]![axis]! == color)).length
+  let n := ((List.range s.variables.length).filter (fun j => (s.variables[j]!)[axis]! == color)).length
   obtain ⟨t,e,ht,he,hR,hD,hN,hC,hPath,hA⟩ := ordered_assignments_eval
     (ports R S) (ports_valid R S) (visit check prepare)
     (Boundary W M (emission s eta gamma axis color mask) P)
@@ -226,7 +226,7 @@ theorem scheduled_eval {R S : Nat} (r N : Nat) (f : GIR.CNF.Formula)
     let M := producerDimension r N f
     let A := Boundary s.width M emit P
     let Ap := Prepared s.width M emit P
-    let n := ((List.range s.variables.length).filter (fun j => s.variables[j]![axis]! == color)).length
+    let n := ((List.range s.variables.length).filter (fun j => (s.variables[j]!)[axis]! == color)).length
     (∀ seen path rest cap d, assignmentWords s axis color = seen++path.reverse::rest →
       MaskRep (ports R S) A ⟨0,cap,path,true,true,seen⟩ d →
       ∃ t e, t ≤ C ∧ Eval check t d e ∧
@@ -256,7 +256,7 @@ theorem scheduled_eval {R S : Nat} (r N : Nat) (f : GIR.CNF.Formula)
   let s := preparedView (scheduledPrepared 1 r r N f)
   let M := producerDimension r N f
   let B := C+F+ClusterLifecycle.allowance M+2
-  let n := ((List.range s.variables.length).filter (fun j => s.variables[j]![axis]! == color)).length
+  let n := ((List.range s.variables.length).filter (fun j => (s.variables[j]!)[axis]! == color)).length
   have hleaf := leaf_contract r N f hr hv eta gamma he axis color mask check prepare C F P hP
     hcheck hprepare
   obtain ⟨t,e,ht,hev,hout,hp,hn,hc,hh⟩ :=
