@@ -64,7 +64,7 @@ theorem emit_eval (dst : Fin 6) (hd : dst = 4 ∨ dst = 5)
   have he := eval_liftCommand_from_state ProducerFrameMachine.recordCons 3 2
     writerRegs (writerStacks dst) d writerRegs_inj hinj hw
   refine ⟨e,?_,?_,?_,?_⟩
-  · simpa [ProducerFramingBudget.recordWriteSteps,prepend] using he
+  · simpa [emit, e, out, ProducerFramingBudget.recordWriteSteps, prepend, Nat.add_assoc] using he
   · exact embedState_stack writerRegs (writerStacks dst) d out hinj 3
   · exact embedState_stack writerRegs (writerStacks dst) d out hinj 2
   · intro i hi h3
@@ -100,8 +100,8 @@ theorem route_eval (bits : List Bool) (eligible right : Bool) (d : Data)
     have hlen : (d.stacks 3).length = bits.length := by rw [hp,List.length_reverse]
     refine ⟨_,e,?_,.ite_false he hc,StackRoutines.clearStacks_src 3 d.stacks,?_,?_,?_⟩
     · omega
-    · simpa using StackRoutines.clearStacks_frame 3 4 d.stacks (by decide)
-    · simpa using StackRoutines.clearStacks_frame 3 5 d.stacks (by decide)
+    · exact StackRoutines.clearStacks_frame 3 4 d.stacks (by decide)
+    · exact StackRoutines.clearStacks_frame 3 5 d.stacks (by decide)
     · intro i hi
       exact StackRoutines.clearStacks_frame 3 i d.stacks (by intro h; subst i; omega)
   | true =>
