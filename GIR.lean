@@ -208,4 +208,24 @@ import GIR.Complexity.Mathematical.ScheduledControllerResources
 import GIR.Complexity.Mathematical.PhysicalServiceArithmetic
 import GIR.Complexity.Machine.PhysicalGeographicLeaf
 
+import GIR.Complexity.Machine.OccurrenceGroupProducer
+import GIR.Complexity.Machine.OccurrenceProducer
+import GIR.Complexity.Machine.OccurrenceReductionFixtures
+import GIR.Complexity.Machine.OccurrenceReductionMachine
+import GIR.Complexity.Parameters.PhysicalParameterWidths
+import GIR.Complexity.Asymptotics.PhysicalWordArithmetic
+import GIR.Complexity.Machine.AmbientHeader
+import GIR.Complexity.Parameters.ParameterWord
+import GIR.Complexity.Parameters.ParameterSelection
+import GIR.Complexity.Parameters.ReusedSchedulePrefix
+import GIR.Complexity.Machine.RawInputDFS
+import GIR.Complexity.Parameters.PhysicalScheduleBank
+import GIR.Complexity.Machine.ParameterBankPlacement
+import GIR.Complexity.Machine.LeafReduction
+import GIR.Complexity.Machine.LeafMultiplicity
+import GIR.Complexity.Machine.RawScheduledOccurrenceDFS
+import GIR.Complexity.Machine.RegisterDFSLayout
+import GIR.Complexity.Machine.RegisterDFSMain
+import GIR.Complexity.Machine.RegisterDFSProducerABI
+
 /-! Public import root. No final ETH theorem is asserted. -/
