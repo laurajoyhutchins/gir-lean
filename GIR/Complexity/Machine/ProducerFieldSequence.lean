@@ -44,7 +44,7 @@ theorem loadFields_eval {r s : Nat} (p : RecordPrograms.Ports r s)
       change (true::(Encoding.frame bits++encodeRecords (es.map Prod.snd)))++suffix = _
       simp [tail,List.append_assoc]
     obtain ⟨c,hc,hcs,hcp,hcd,hcf,hcr⟩ :=
-      readField_eval_frame p dst hs hp a bits tail hsrc' hpay (hclean _ (by simp))
+      readField_eval_frame p dst hs hp a bits tail hsrc' hpay (hclean (dst,bits) (by simp))
     have hclean' : ∀ e ∈ es, c.stacks e.1 = [] := by
       intro e he
       have h := hport e (List.mem_cons_of_mem _ he)
