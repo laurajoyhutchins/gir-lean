@@ -196,4 +196,54 @@ theorem adviceArchive_eval (ms : List Nat) (k : Nat) (d : State 4 6)
 #print axioms archiveBlock_eval
 #print axioms archiveLoop_eval
 #print axioms adviceArchive_eval
+
+/-- The physical scan's output uses precisely the source's block/key order. -/
+theorem expandedRadices_blocks (bs : List (List α)) (ks : List γ) :
+    expandedRadices (bs.map List.length) ks.length =
+      bs.flatMap (fun b => ks.map (fun _ => b.length+1)) := by
+  have hc (x : Nat) : List.replicate ks.length x = ks.map (fun _ => x) := by
+    induction ks with
+    | nil => rfl
+    | cons k ks ih => simp [List.replicate_succ,ih]
+  induction bs with
+  | nil => rfl
+  | cons b bs ih =>
+    simp only [List.map_cons,expandedRadices,List.flatMap_cons] at ih ⊢
+    rw [hc,ih]
+
+theorem expandedRadices_prepared (p : GIR.Geography.Prepared) :
+    expandedRadices (p.blocks.map List.length) p.keys.length = adviceRadices p :=
+  expandedRadices_blocks p.blocks p.keys
+
+theorem blockSteps_le (m k : Nat) : blockSteps m k+1 ≤ 50*(k+1)*(m+1) := by
+  simp only [blockSteps,Nat.mul_add,Nat.add_mul,Nat.mul_one,Nat.mul_assoc]
+  rw [show k*(7*m) = 7*(k*m) by ac_rfl]
+  omega
+
+theorem archiveLoopSteps_le (ms : List Nat) (k : Nat) :
+    archiveLoopSteps ms k ≤ 50*(k+1)*(ms.sum+ms.length)+1 := by
+  induction ms with
+  | nil => simp [archiveLoopSteps]
+  | cons m ms ih =>
+    have hm := blockSteps_le m k
+    simp only [archiveLoopSteps,List.map_cons,List.sum_cons,List.length_cons] at ih ⊢
+    simp only [Nat.mul_add] at hm ih ⊢
+    omega
+
+/-- Prepared block lengths and key count are the only data supplied to
+this physical archive constructor. Their own production is separate. -/
+theorem prepared_adviceArchive_eval (p : GIR.Geography.Prepared) (d : State 4 6)
+    (h : ArchiveReady (p.blocks.map List.length).reverse p.keys.length [] d) :
+    ∃ t next, t ≤ 50*(p.keys.length+1)*((p.blocks.map List.length).sum+p.blocks.length)+2 ∧
+      Eval adviceArchive t d next ∧
+      ArchiveReady [] p.keys.length (radixWords (adviceRadices p)) next ∧ ArchiveRegs d next := by
+  obtain ⟨t,next,ht,he,hn,hf⟩ := adviceArchive_eval (p.blocks.map List.length) p.keys.length d h
+  have hcost := archiveLoopSteps_le (p.blocks.map List.length).reverse p.keys.length
+  simp only [List.sum_reverse,List.length_reverse,List.length_map] at hcost
+  rw [expandedRadices_prepared] at hn
+  exact ⟨t,next,by omega,he,hn,hf⟩
+
+#print axioms expandedRadices_prepared
+#print axioms archiveLoopSteps_le
+#print axioms prepared_adviceArchive_eval
 end GIR.Complexity.ProducerControl
