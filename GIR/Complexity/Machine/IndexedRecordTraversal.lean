@@ -12,6 +12,17 @@ def budget (payload : α → List Bool) (cost : α → Nat) : List α → Nat
   | [] => 0
   | e::es => 6*(payload e).length + cost e + 7 + budget payload cost es
 
+/-- A single correspondence between the physical record budget and the
+sum of its per-record allowances. Domain-specific budgets use this lemma
+instead of proving their own list induction. -/
+theorem budget_eq_sum (payload : α → List Bool) (cost : α → Nat) (entries : List α) :
+    budget payload cost entries =
+      (entries.map (fun e => 6*(payload e).length+cost e+7)).sum := by
+  induction entries with
+  | nil => rfl
+  | cons e es ih =>
+    simp only [budget,List.map_cons,List.sum_cons,ih]
+
 abbrev Contract {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r s)
     (payload : α → List Bool) (cost : α → Nat)
     (invariant : List α → StructuredProgram.State r s → Prop) (suffix : List Bool) : Prop :=
@@ -88,6 +99,7 @@ theorem iterate_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r
   exact Eval.seq (RecordPrograms.set_found_eval p base v pr f false _ [])
     (Eval.seq (RecordPrograms.pop_list_eval p base (entries.map payload) suffix v pr) hloop)
 
+#print axioms budget_eq_sum
 #print axioms loop_run
 #print axioms iterate_run
 end GIR.Complexity.IndexedRecordTraversal
