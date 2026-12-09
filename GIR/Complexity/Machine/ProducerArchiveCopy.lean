@@ -90,8 +90,7 @@ theorem repeatRadix_words (m n : Nat) (out : List Bool) :
     rw [repeatApply,ih]
     have h : radixWords (List.replicate n m) ++ radixWord m =
         radixWords (List.replicate (n+1) m) := by
-      rw [List.replicate_succ',radixWords,List.flatMap_append]
-      rfl
+      rw [List.replicate_succ']; simp [radixWords,List.flatMap_append]
     rw [← List.append_assoc,h]
 
 /-- Physical construction of one block's entire key-indexed advice segment.
@@ -108,7 +107,8 @@ theorem repeatRadix_eval {r s : Nat} (p : Ports r s) (v : Valid p) (tmp : Fin s)
   obtain ⟨t,next,hcost,he,hcount,hres⟩ :=
     repeatWord_eval p v tmp htr htb htp n (radixWord m) out d hn hw ho ht
   rw [repeatRadix_words] at hres
-  simpa [radixWord] using And.intro hcost (And.intro he (And.intro hcount hres)) |> fun h => ⟨t,next,h⟩
+  refine ⟨t,next,?_,he,hcount,hres⟩
+  simpa [radixWord] using hcost
 
 #print axioms copyWord_eval
 #print axioms repeatWord_eval
