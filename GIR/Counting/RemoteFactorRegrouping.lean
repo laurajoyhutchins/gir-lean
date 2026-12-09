@@ -1,5 +1,5 @@
 import GIR.Counting.MarkedExpansion
-import GIR.Scheme.Validity
+import GIR.Scheme.FunctionalContract
 
 open GIR.Scheme
 
@@ -182,7 +182,7 @@ theorem width_linearPart (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
   apply width_fold _ _ _ (width_scalar _ _)
   intro a ha t ht
   split
-  · exact width_insert _ _ _ _ (h.markers i hi t ht).1 ha
+  · exact width_insert _ _ _ _ (h.wellFormedGeographicExponent i hi t ht).1 ha
   · exact ha
 
 #print axioms one_mul_equiv_of_width
@@ -216,7 +216,7 @@ theorem chosenFactors_zip (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → B
     simp only [List.map_cons,chosenFactors,List.zipWith_cons_cons,selectedBranch]
     rw [ih]
 
-private theorem selectedLocal_width (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
+theorem selectedLocal_width (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (x : Nat → Bool) (z : I × Bool)
     (hz : z.1 ∈ s.incidences) : WidthOK s.width (selectedLocal s eta axis x z) := by
   unfold selectedLocal
@@ -226,6 +226,8 @@ private theorem selectedLocal_width (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.
     split
     · exact width_add _ _ _ (width_scalar _ _) (width_neg _ _ (width_linearPart s n cap f h eta axis false z.1 hz x))
     · exact width_linearPart s n cap f h eta axis false z.1 hz x
+
+#print axioms selectedLocal_width
 
 private theorem selectedRemote_empty (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool) (ins : List (I × Bool))
     (h : ins.any Prod.snd = false) : ins.filterMap (selectedRemote s eta axis x) = [] := by

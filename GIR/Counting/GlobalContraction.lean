@@ -31,7 +31,7 @@ theorem schemeContributions_map (s : Scheme I H) (eta gamma : H) (axis color : N
         checkedFactor s eta gamma axis color selected
           (readBits (schemeClusterVars s axis color) bits)) := rfl
 
-private theorem zip_mem_left (xs : List α) (ys : List β) (z : α × β)
+theorem zip_left_mem (xs : List α) (ys : List β) (z : α × β)
     (h : z ∈ xs.zip ys) : z.1 ∈ xs := by
   induction xs generalizing ys with
   | nil => simp at h
@@ -54,7 +54,7 @@ theorem checkedClusterFactor_eq_of_clusterAgree (s : Scheme I H) (n cap : Nat) (
       checkedFactor s eta gamma axis color (s.incidences.zip selection) y := by
   let selected := s.incidences.zip selection
   have hi : ∀ z ∈ selected, z.1 ∈ s.incidences :=
-    fun z hz => zip_mem_left _ _ z hz
+    fun z hz => zip_left_mem _ _ z hz
   unfold checkedFactor
   rw [h.localCheckCongr eta gamma axis color x y ha hc hx]
   by_cases hc' : s.localChecks eta gamma axis color y
