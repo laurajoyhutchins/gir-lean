@@ -126,6 +126,51 @@ theorem measuredList {α : Type*} {r s : Nat}
   | nil => simp at hrun
   | cons y ys => exact advance y ys e hR
 
+/-- The residual fold invariant is independent of the physical cursor
+representation. The callback supplies admission and the one-step
+observation; no algebraic assumptions on the fold are needed. -/
+def FoldInvariant (admitted : List α → σ → Prop) (observe : σ → β)
+    (update : β → α → β) (target : β) (xs : List α) (a : σ) : Prop :=
+  admitted xs a ∧ xs.foldl update (observe a) = target
+
+theorem FoldInvariant.advance (admitted : List α → σ → Prop) (observe : σ → β)
+    (update : β → α → β) (target : β) (x : α) (xs : List α) (a next : σ)
+    (h : FoldInvariant admitted observe update target (x::xs) a)
+    (hnext : admitted xs next) (hvalue : observe next = update (observe a) x) :
+    FoldInvariant admitted observe update target xs next := by
+  refine ⟨hnext,?_⟩
+  change xs.foldl update (observe next) = target
+  rw [hvalue]
+  exact h.2
+
+/-- Measured ordered fold of actual loop-body executions. The cost is
+the residual allowance; the fold itself is proof-side only. -/
+theorem measuredListFold {α β : Type*} {r s : Nat}
+    (test : Fin r) (body : Cmd r s) (budget : List α → Nat)
+    (admitted : List α → State r s → Prop) (observe : State r s → β)
+    (update : β → α → β)
+    (guard : ∀ xs d, admitted xs d → d.regs test = !xs.isEmpty)
+    (advance : ∀ x xs d, admitted (x::xs) d →
+      ∃ t next, t + budget xs + 1 ≤ budget (x::xs) ∧
+        Eval body t d next ∧ admitted xs next ∧
+        observe next = update (observe d) x)
+    (baseBudget : 1 ≤ budget []) (xs : List α) (d : State r s)
+    (initial : admitted xs d) :
+    ∃ t next, t ≤ budget xs ∧ Eval (.while test body) t d next ∧
+      admitted [] next ∧ observe next = xs.foldl update (observe d) := by
+  let target := xs.foldl update (observe d)
+  let R := FoldInvariant admitted observe update target
+  have hstep : ∀ x ys a, R (x::ys) a →
+      ∃ t next, t + budget ys + 1 ≤ budget (x::ys) ∧
+        Eval body t a next ∧ R ys next := by
+    intro x ys a h
+    obtain ⟨t,next,ht,he,ha,hv⟩ := advance x ys a h.1
+    exact ⟨t,next,ht,he,FoldInvariant.advance admitted observe update target x ys a next h ha hv⟩
+  obtain ⟨t,next,ht,he,hfinal⟩ :=
+    measuredList test body budget R (fun ys a h => guard ys a h.1)
+      hstep baseBudget xs d ⟨initial,rfl⟩
+  exact ⟨t,next,ht,he,hfinal.1,hfinal.2⟩
+
 /-- A physical instruction trace in which every visited configuration,
 including both endpoints, fits the SAME live stack-bit allowance. -/
 inductive SpaceTrace {r s l : Nat} (p : BitProgram.Program r s l) (S : Nat) :
