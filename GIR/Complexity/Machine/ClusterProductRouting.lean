@@ -146,6 +146,79 @@ theorem produceAndRoute_eval (producer : Cmd 71 53) (d : Data)
         (by intro h; rw [h] at hv; omega)]
       exact hs _ (Or.inl hv)
 
+def command (producer : Cmd 71 53) : Code :=
+  .seq (produceAndRoute producer)
+    (liftCommand SignedClusterHandoff.command 51 0 accRegs accStacks)
+
+/-- One admitted assignment: execute its fixed product command, move
+the resulting physical word, then accumulate it with sign +1. The
+producer's actual transition trace is the premise, not a polynomial
+evaluation oracle. The separate controller must reset and prepare the
+producer for the next assignment. -/
+theorem command_eval (producer : Cmd 71 53) (d : Data)
+    (W D B A : Nat) (old p q : Poly) (t : Nat) (out : StructuredProgram.State 71 53)
+    (hprod : Eval producer t (prodView d) out)
+    (hout : out.stacks 0 = SignedClusterHandoff.encode q)
+    (h51 : d.stacks 51 = []) (h108 : d.stacks 108 = [])
+    (hd : MeasuredPolynomialProduct.ready old (SignedAccumulationRuntime.view (accView d)) p)
+    (hold : ((accView d).stacks 49).length ≤ A)
+    (hnew : (SignedClusterHandoff.encode q).length ≤ A)
+    (hs : (accView d).regs 71 = false)
+    (hw : (accView d).stacks 52 = List.replicate W true)
+    (h53 : (accView d).stacks 53 = []) (h54 : (accView d).stacks 54 = [])
+    (h65 : (accView d).regs 65 = false) (h66 : (accView d).regs 66 = true)
+    (h67 : (accView d).regs 67 = false)
+    (hp : KeysWithin (BoundedKey W D) p) (hn : (keys p).Nodup)
+    (hq : KeysWithin (BoundedKey W D) q)
+    (hm : coefficientMass p+coefficientMass q ≤ 2^B) :
+    ∃ n e next, Eval (command producer) n d e ∧
+      n ≤ t+6*A+8+SignedClusterHandoff.allowance W D B A q.length ∧
+      MeasuredPolynomialProduct.ready q next (add p q) ∧
+      SignedAccumulationRuntime.view (accView e) =
+        RecordPrograms.state PairReplay.outer next false true false [] [] ∧
+      (accView e).stacks 52 = (accView d).stacks 52 ∧
+      (accView e).stacks 53 = [] ∧ (accView e).stacks 54 = [] ∧
+      e.stacks 55 = [] ∧ e.stacks 108 = [] := by
+  obtain ⟨a,ha,hav,ha55,ha108⟩ := produceAndRoute_eval producer d q t out hprod hout h51 h108
+  have hf (i : Fin 55) (hi : i ≠ 51) : (accView a).stacks i = (accView d).stacks i := by
+    rw [hav]
+    exact Function.update_of_ne hi
+  have hr : (accView a).regs = (accView d).regs := by rw [hav]; rfl
+  have hstage : (accView a).stacks 51 = SignedClusterHandoff.encode q := by
+    rw [hav]
+    exact Function.update_self _ _ _
+  have h49 : (accView d).stacks 49 = SignedClusterHandoff.encode old := hd.2.2.2.2.2.2.1
+  have hready := SignedClusterHandoff.ready_after_load old p old (accView d) (accView a) hd
+    ((hf 49 (by decide)).trans h49) (fun i _ hi => hf i hi)
+  obtain ⟨m,b,next,hb,hmb,hnext,hview,hb52,hb53,hb54⟩ :=
+    SignedClusterHandoff.command_eval W D B A 1 old p q (accView a) hready hstage
+      (by rw [hf 49 (by decide)]; exact hold) hnew (by decide)
+      (by rw [hr]; exact hs)
+      ((hf 52 (by decide)).trans hw) ((hf 53 (by decide)).trans h53)
+      ((hf 54 (by decide)).trans h54) (by rw [hr]; exact h65)
+      (by rw [hr]; exact h66) (by rw [hr]; exact h67) hp hn hq hm
+  let e := embedState accRegs accStacks a b
+  have he := eval_liftCommand_from_state SignedClusterHandoff.command 51 0
+    accRegs accStacks a accRegs_inj accStacks_inj hb
+  have hev : accView e = b :=
+    projectState_embed accRegs accStacks a b accRegs_inj accStacks_inj
+  have hframe (i : Fin 109) (hi : 55 ≤ i.val) : e.stacks i = a.stacks i := by
+    apply embedState_stack_frame
+    rintro ⟨j,hj⟩
+    have hh : (accStacks j).val < 55 := j.isLt
+    rw [hj] at hh
+    omega
+  rw [SignedClusterHandoff.scaled_one] at hnext
+  refine ⟨_,e,next,ha.seq he,?_,hnext,?_,?_,?_,?_,
+    (hframe 55 (by decide)).trans ha55,(hframe 108 (by decide)).trans ha108⟩
+  · omega
+  · rw [hev]; exact hview
+  · rw [hev]; exact hb52.trans (hf 52 (by decide))
+  · rw [hev]; exact hb53
+  · rw [hev]; exact hb54
+
+#print axioms command_eval
+
 #print axioms route_eval
 #print axioms produceAndRoute_eval
 end GIR.Complexity.ClusterProductRouting
