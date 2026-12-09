@@ -139,6 +139,13 @@ theorem markedReference_degreeBounds (s : Scheme I H) (n cap : Nat) (f : GIR.CNF
     exact h.degreeBudget
   · exact Nat.le_refl _
 
+/-- The complete marked reference satisfies the common support contract. -/
+theorem markedReference_admissibleSupport {s : Scheme I H}
+    {n cap : Nat} {f : GIR.CNF.Formula} (h : SchemeValid s n cap f)
+    (eta : H) (axis : Nat) (x : Nat → Bool) :
+    AdmissiblePolynomialSupport s.width cap (schemeMarkedReference s eta axis x) :=
+  degreeBounds_admissibleSupport (markedReference_degreeBounds s n cap f h eta axis x) h.width_pos
+
 /-- Every assignment's complete signed owner sum equals evaluation of
 the one common marked reference. -/
 theorem markedReference_recover (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
@@ -146,8 +153,8 @@ theorem markedReference_recover (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Form
     ((List.range s.width).map fun axis =>
       ownedSum cap axis (schemeMarkedReference s eta axis x)).sum =
         atOne (schemeMarkedReference s eta 0 x) :=
-  sum_ownedSum_eq_atOne_of_polyEq (markedReference_degreeBounds s n cap f h eta 0 x)
-    h.width_pos (polyEq_refl _) (fun a => schemeMarkedReference s eta a x)
+  sum_ownedSum_eq_atOne_of_admissibleSupport (markedReference_admissibleSupport h eta 0 x)
+    (polyEq_refl _) (fun a => schemeMarkedReference s eta a x)
     (fun a _ => markedReference_equiv_of_axis s eta a 0 x)
 
 /-- The actual counter is the sum of evaluations of the common marked
@@ -165,6 +172,7 @@ theorem countWithScheme_eq_sum_markedReferenceAtOne (s : Scheme I H) (n cap : Na
 #print axioms markedDecoder_full
 #print axioms markedReference_equiv_of_axis
 #print axioms markedReference_degreeBounds
+#print axioms markedReference_admissibleSupport
 #print axioms markedReference_recover
 #print axioms countWithScheme_eq_sum_markedReferenceAtOne
 end GIR.Counting

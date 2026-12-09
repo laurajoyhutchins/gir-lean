@@ -1,7 +1,7 @@
 import GIR.Counting.AxisIndependentPolynomial
 import GIR.Scheme.FunctionalContract
 
-/-! Decoder and polynomial admissibility views of SchemeValid. -/
+/-! Axis-independent decoder semantics derived from SchemeValid. -/
 open GIR.Algebra
 
 namespace GIR.Counting
@@ -72,25 +72,9 @@ theorem exactCommonDecode_iff_split (s : Scheme I H) (hw : 0 < s.width) :
         rw [markedDecoder, add_atOne]
         exact h x i hi 0 hw
 
-/-- Every stored occurrence, including repeated keys and zero coefficients,
-has the correct width, satisfies the aggregate degree budget, and has an
-eligible owner. This is deliberately a storage-level admissibility view. -/
-def AdmissiblePolynomialSupport (width cap : Nat) (p : Poly) : Prop :=
-  ∀ t ∈ p, t.1.length = width ∧ t.1.sum ≤ width * cap ∧
-    ∃ axis, owner cap t.1 = some axis ∧ axis < width ∧ t.1[axis]! ≤ cap
-
-theorem markedReference_admissibleSupport {s : Scheme I H}
-    {n cap : Nat} {f : GIR.CNF.Formula} (h : SchemeValid s n cap f)
-    (eta : H) (axis : Nat) (x : Nat → Bool) :
-    AdmissiblePolynomialSupport s.width cap (schemeMarkedReference s eta axis x) := by
-  have hd := markedReference_degreeBounds s n cap f h eta axis x
-  intro t ht
-  exact ⟨(hd t ht).1, (hd t ht).2.1, degreeBounds_owner_exists hd h.width_pos t ht⟩
-
 #print axioms markedDecoder_equiv_common
 #print axioms exactCommonDecode_of_valid
 #print axioms ExactCommonDecode.split_exact
 #print axioms exactCommonDecode_iff_split
-#print axioms markedReference_admissibleSupport
 
 end GIR.Counting

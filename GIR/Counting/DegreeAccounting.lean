@@ -385,6 +385,19 @@ theorem schemeContract_eq_zero_of_weight_gt_cap (s : Scheme I H) (h : SchemeVali
 
 /-! Ownership partition of the actual contraction product. -/
 
+/-- Total-degree admission and exhaustive ownership for the physical product.
+Selection pruning still uses the stronger selected-axis lower bound. -/
+theorem schemeContractProduct_admissibleSupport_of_valid (s : Scheme I H) (h : SchemeValid s n cap f)
+    (eta gamma : H) (axis : Nat) (m : Mask)
+    (ha : axis < s.width) (hm : m.length = s.incidences.length) :
+    AdmissiblePolynomialSupport s.width cap
+      (product s.width ((List.range s.colors).map fun c =>
+        schemeClusterSum s eta gamma axis c (s.incidences.zip m))) :=
+  degreeBounds_admissibleSupport (schemeContractProduct_degreeBounds_of_valid s h eta gamma axis m ha hm)
+    h.width_pos
+
+#print axioms schemeContractProduct_admissibleSupport_of_valid
+
 theorem schemeContractProduct_ownerPartition_of_valid (s : Scheme I H) (h : SchemeValid s n cap f)
     (eta gamma : H) (axis : Nat) (m : Mask)
     (ha : axis < s.width) (hm : m.length = s.incidences.length) :
@@ -392,7 +405,7 @@ theorem schemeContractProduct_ownerPartition_of_valid (s : Scheme I H) (h : Sche
       schemeClusterSum s eta gamma axis c (s.incidences.zip m))
     ((List.range s.width).map fun i =>
       ((p.filter fun (e,_) => owner cap e == some i).map Prod.snd).sum).sum = atOne p :=
-  sum_ownedCoefficients_eq_atOne_of_degreeBounds (schemeContractProduct_degreeBounds_of_valid s h eta gamma axis m ha hm) h.width_pos
+  sum_ownedCoefficients_eq_atOne_of_admissibleSupport (schemeContractProduct_admissibleSupport_of_valid s h eta gamma axis m ha hm)
 
 #print axioms schemeContractProduct_ownerPartition_of_valid
 
