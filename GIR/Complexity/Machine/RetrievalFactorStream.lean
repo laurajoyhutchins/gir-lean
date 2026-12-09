@@ -1,5 +1,5 @@
 import GIR.Complexity.Machine.RetrievalFactorPacket
-import GIR.Complexity.Machine.ArchiveTransfer
+import GIR.Complexity.Machine.PacketProducer
 import GIR.Complexity.Machine.ProducerFrameMachine
 import GIR.Complexity.Machine.ProducerWorkspaceReset
 
@@ -52,30 +52,12 @@ theorem privatePorts_mem (i : Fin 126) : i ∈ privatePorts ↔ i.val < 123 := b
     exact List.mem_map.mpr ⟨⟨i.val,h⟩,by simp,Fin.ext rfl⟩
 
 def clean (a : Data) : Prop := ∀ i : Fin 123, a.stacks (factorStacks i) = []
-def load : Code := .call (StackRoutines.transferProgram 124 81 142 143)
-def runFactorWith (kernel : RetrievalFactorProducer.Code) : Code :=
-  liftCommand kernel 81 0 factorRegs factorStacks
-abbrev runFactor : Code := runFactorWith packetCommand
-def takeOutput : Code := .call (StackRoutines.transferProgram 0 124 142 143)
 def emit : Code := liftCommand ProducerFrameMachine.recordCons 3 2 writerRegs writerStacks
-def reset : Code := ProducerFieldLoader.clearMany 142 143 privatePorts
 def produceOneWith (kernel : RetrievalFactorProducer.Code) : Code :=
-  .seq load (.seq (runFactorWith kernel) (.seq takeOutput reset))
+  PacketProducer.command kernel 81 0
 abbrev produceOne : Code := produceOneWith packetCommand
 def callback : Code := .seq produceOne emit
 def command : Code := RecordPrograms.iterate outer callback
-
-/-- Both transfer calls use the same exact stack and register frame.
-No second input-specific or output-specific transfer proof is needed. -/
-private theorem output_transfer_eval (a : Data) (bits : List Bool)
-    (h0 : a.stacks 0 = bits) (h124 : a.stacks 124 = []) :
-    ∃ b, Eval takeOutput (3*bits.length+3) a b ∧
-      b.stacks 0 = [] ∧ b.stacks 124 = bits.reverse ∧
-      (∀ i, i ≠ 0 → i ≠ 124 → b.stacks i = a.stacks i) ∧
-      (∀ j, j ≠ 142 → j ≠ 143 → b.regs j = a.regs j) := by
-  obtain ⟨b,he,hs,hd,hf,hr⟩ :=
-    ArchiveTransfer.reverse_eval 0 124 142 143 (by decide) (by decide) a bits.reverse (by simpa using h0) h124
-  exact ⟨b,by simpa [takeOutput] using he,hs,hd,hf,hr⟩
 
 /-- Exact writer invocation on the reserved outer ports. -/
 private theorem emit_eval (a : Data) (bits out : List Bool)
@@ -128,9 +110,7 @@ private theorem emit_eval (a : Data) (bits out : List Bool)
 /-- The local exact execution theorem suffices to qualify a stream
 callback. Cleanup charges actual finite-bit growth, never the size of the
 unread source or the accumulated output stream. -/
-def produceAllowance (input output : List Bool) (T : Nat) : Nat :=
-  3*input.length+3+(T+1)+(3*output.length+3)+
-    123*(2*(input.length+T+1)+3)
+abbrev produceAllowance := PacketProducer.allowance 123
 
 def visitAllowance (input output : List Bool) (T : Nat) : Nat :=
   produceAllowance input output T+5*output.length+8
@@ -148,85 +128,7 @@ theorem produceOneWith_eval (kernel : RetrievalFactorProducer.Code) (input outpu
       clean b ∧ b.stacks 124 = output.reverse ∧
       (∀ i : Fin 126, 123 ≤ i.val → i ≠ 124 → b.stacks i = a.stacks i) ∧
       (∀ j : Fin 148, 145 ≤ j.val → b.regs j = a.regs j) := by
-  obtain ⟨c,hc,hc124,hc81,hcf,hcr⟩ :=
-    ArchiveTransfer.reverse_eval 124 81 142 143 (by decide) (by decide) a input hpacket (hclean 81)
-  let localState := projectState factorRegs factorStacks c
-  have hlocal : ∀ i : Fin 123, i ≠ 81 → localState.stacks i = [] := by
-    intro i hi
-    exact (hcf (factorStacks i)
-      (by intro h; have := congrArg (fun j : Fin 126 => j.val) h; have := i.isLt; omega)
-      (by intro h; exact hi (factorStacks_inj (show factorStacks i = factorStacks 81 from h)))).trans
-      (hclean i)
-  obtain ⟨t,z,hz,ht,hz0⟩ := hfactor localState hc81 hlocal
-  let e := embedState factorRegs factorStacks c z
-  have he := eval_liftCommand_from_state kernel 81 0
-    factorRegs factorStacks c factorRegs_inj factorStacks_inj hz
-  have hfstack (i : Fin 126) (hi : 123 ≤ i.val) : e.stacks i = c.stacks i := by
-    apply embedState_stack_frame factorRegs factorStacks c z i
-    rintro ⟨j,hj⟩
-    have h := congrArg (fun x : Fin 126 => x.val) hj
-    have hj' := j.isLt
-    change j.val = i.val at h
-    omega
-  have hfreg (i : Fin 148) (hi : 142 ≤ i.val) : e.regs i = c.regs i := by
-    apply embedState_register_frame factorRegs factorStacks c z i
-    rintro ⟨j,hj⟩
-    have h := congrArg (fun x : Fin 148 => x.val) hj
-    have hj' := j.isLt
-    change j.val = i.val at h
-    omega
-  have he0 : e.stacks 0 = output :=
-    (embedState_stack factorRegs factorStacks c z factorStacks_inj 0).trans hz0
-  obtain ⟨u,hu,hu0,hu124,huf,hur⟩ :=
-    output_transfer_eval e output he0 ((hfstack 124 (by decide)).trans hc124)
-  obtain ⟨w,b,hb,hw,hbs,hbr⟩ := ProducerFieldLoader.clearMany_eval 142 143 privatePorts u
-  have hclean' : clean b := by
-    intro i
-    rw [hbs,ProducerFieldLoader.clearManyStacks_apply,
-      if_pos ((privatePorts_mem _).mpr i.isLt)]
-  have hkeep (i : Fin 126) (hi : 123 ≤ i.val) : b.stacks i = u.stacks i := by
-    rw [hbs,ProducerFieldLoader.clearManyStacks_apply,if_neg]
-    exact fun h => (Nat.not_lt.mpr hi) ((privatePorts_mem i).mp h)
-  have hzlen (i : Fin 123) : (z.stacks i).length ≤ input.length+t+1 := by
-    have h := RetrievalCandidateTraversal.trace_stack_growth
-      (compiled kernel 81 0) (compiled_halt_trace hz 81 0) i
-    change (z.stacks i).length ≤ (localState.stacks i).length+(t+1) at h
-    by_cases hi : i = 81
-    · subst i
-      rw [show localState.stacks 81 = input from hc81] at h
-      omega
-    · rw [hlocal i hi] at h
-      simp at h
-      omega
-  have hvlen (i : Fin 123) : (u.stacks (factorStacks i)).length ≤ input.length+T+1 := by
-    by_cases hi : i = 0
-    · subst i; rw [hu0]; simp
-    · have h0 : factorStacks i ≠ 0 := fun h => hi (factorStacks_inj h)
-      have h124 : factorStacks i ≠ 124 := by
-        intro h
-        have hv := congrArg (fun j : Fin 126 => j.val) h
-        have hil := i.isLt
-        omega
-      rw [huf _ h0 h124,embedState_stack factorRegs factorStacks c z factorStacks_inj i]
-      exact (hzlen i).trans (by omega)
-  have hbound := ProducerWorkspaceReset.clearCost_le privatePorts u (input.length+T+1) (by
-    intro i hi
-    have hl := hvlen ⟨i.val,(privatePorts_mem i).mp hi⟩
-    exact hl)
-  have hplen : privatePorts.length = 123 := by simp [privatePorts]
-  rw [hplen] at hbound
-  refine ⟨_,b,hc.seq (he.seq (hu.seq hb)),?_,hclean',
-    (hkeep 124 (by decide)).trans hu124,?_,?_⟩
-  · unfold produceAllowance
-    omega
-  · intro i hi hne
-    exact (hkeep i hi).trans ((huf i (by intro h; subst i; omega) hne).trans
-      ((hfstack i hi).trans (hcf i hne (by intro h; subst i; omega))))
-  · intro j hj
-    have h1 : j ≠ 142 := by intro h; subst j; omega
-    have h2 : j ≠ 143 := by intro h; subst j; omega
-    exact (hbr j h1 h2).trans ((hur j h1 h2).trans
-      ((hfreg j (by omega)).trans (hcr j h1 h2)))
+  exact PacketProducer.command_eval kernel 81 0 input output T a hclean hpacket hfactor
 
 theorem produceOne_eval (input output : List Bool) (T : Nat) (a : Data)
     (hclean : clean a) (hpacket : a.stacks 124 = input.reverse)
