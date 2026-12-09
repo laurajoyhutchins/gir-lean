@@ -24,7 +24,7 @@ def clusterBound (a b g n : Nat) : Nat :=
 
 /-- The non-assignment overhead, including the outer contraction and
 emission. All terms are taken from the existing structural budget. -/
-def batchFactor (a b g n : Nat) (f : Formula) : Nat :=
+def batchFactor (a b g n : Nat) (f : GIR.CNF.Formula) : Nat :=
   let p := scheduledPrepared a b g n f
   let s := preparedView p
   let cap := scheduledCap a b g n
@@ -35,7 +35,7 @@ def batchFactor (a b g n : Nat) (f : Formula) : Nat :=
     (K+2)*K+2+scheduledClusterExtraBudget a b g n f (fullEnvelopeMask p))+
     outerProductVisits s cap+s.colors+outerSupport s cap+1
 
-theorem batchVisitEnvelope_factored (a b g n : Nat) (f : Formula) :
+theorem batchVisitEnvelope_factored (a b g n : Nat) (f : GIR.CNF.Formula) :
     batchVisitEnvelope a b g n f ≤
       batchFactor a b g n f * 2^(clusterBound a b g n) := by
   let p := scheduledPrepared a b g n f
@@ -85,7 +85,7 @@ private theorem nonempty_blocks_le (bs : List (List α))
 
 /-- Both branches of scheduled preparation, including the empty direct
 block, obey actual physical list-size bounds. -/
-theorem prepared_dimensions_le (a b g N : Nat) (f : Formula)
+theorem prepared_dimensions_le (a b g N : Nat) (f : GIR.CNF.Formula)
     (hv : validGraph N (f.map (List.map Prod.fst)) = true) :
     let p := scheduledPrepared a b g N f
     p.keys.length ≤ 2^(2*universalK (4*b)) ∧
@@ -142,7 +142,7 @@ def overhead (r X : Nat) : Nat :=
     (K+2)*K+2+extra)+(((O+2)*O+1)*O+1)*r+r+O+1
 
 set_option maxHeartbeats 2000000 in
-theorem batchFactor_le_overhead (r N : Nat) (f : Formula)
+theorem batchFactor_le_overhead (r N : Nat) (f : GIR.CNF.Formula)
     (hr : 3 ≤ r) (hv : validGraph N (f.map (List.map Prod.fst)) = true) :
     batchFactor 1 r r N f ≤ overhead r (N+f.length+1) := by
   let p := scheduledPrepared 1 r r N f
@@ -268,7 +268,7 @@ theorem overhead_polynomial (r : Nat) : PolynomiallyBounded (overhead r) := by
 /-- The paper's product of outer enumeration and independent cluster
 enumeration, on the actual source receipt. Padding is an explicit
 parameter-only constant in this fixed-parameter theorem. -/
-theorem section46_receipt_bound (r L N : Nat) (f : Formula)
+theorem section46_receipt_bound (r L N : Nat) (f : GIR.CNF.Formula)
     (hr : 3 ≤ r) (hbase : 4*r ≤ 2^L)
     (hv : validGraph N (f.map (List.map Prod.fst)) = true) :
     ((scheduledBatchReceipts 1 r r N f).map Prod.snd).sum ≤
@@ -345,7 +345,7 @@ padding into fixed constants. This is the source-receipt analogue of
 Theorem 1, not a proof of the complete bit-time theorem. -/
 theorem section46_arbitrary_rate (q : Nat) (hq : 0 < q) :
     ∃ r C d : Nat, 3 ≤ r ∧
-      ∀ N (f : Formula), validGraph N (f.map (List.map Prod.fst)) = true →
+      ∀ N (f : GIR.CNF.Formula), validGraph N (f.map (List.map Prod.fst)) = true →
         ((scheduledBatchReceipts 1 r r N f).map Prod.snd).sum ≤
           C*(N+f.length+2)^d*2^(N/q+1) := by
   obtain ⟨r,L,hr,hbase,hE⟩ := choose_rate q hq
@@ -377,7 +377,7 @@ theorem section46_arbitrary_rate (q : Nat) (hq : 0 < q) :
 /-- Charge the two actual placement scan receipts and the preparation
 receipt. The direct branch has no geographic placement/copy searches.
 This measures those operations, not all allocation or bit operations. -/
-def preparationVisits (r N : Nat) (f : Formula) : Nat :=
+def preparationVisits (r N : Nat) (f : GIR.CNF.Formula) : Nat :=
   let k := universalK (4*r)
   let rows := f.map (List.map Prod.fst)
   if N < paddingThreshold r k then N+f.length+(edges rows).length+1
@@ -392,7 +392,7 @@ def preparationOverhead (r X : Nat) : Nat :=
     ((3*X)*(3*X)+(3*X)*(2^(2*k)*(4*(2*k+1)+1)+1)+3*X+2^(2*k))+
     5*X+1
 
-theorem preparationVisits_le (r N : Nat) (f : Formula)
+theorem preparationVisits_le (r N : Nat) (f : GIR.CNF.Formula)
     (hr : 3 ≤ r) (hv : validGraph N (f.map (List.map Prod.fst)) = true) :
     preparationVisits r N f ≤ preparationOverhead r (N+f.length+1) := by
   let k := universalK (4*r)
@@ -450,7 +450,7 @@ theorem preparationOverhead_polynomial (r : Nat) :
 bound. This remains a theorem about explicitly charged source visits. -/
 theorem section46_with_preparation (q : Nat) (hq : 0 < q) :
     ∃ r C d : Nat, 3 ≤ r ∧
-      ∀ N (f : Formula), validGraph N (f.map (List.map Prod.fst)) = true →
+      ∀ N (f : GIR.CNF.Formula), validGraph N (f.map (List.map Prod.fst)) = true →
         preparationVisits r N f+
           ((scheduledBatchReceipts 1 r r N f).map Prod.snd).sum ≤
           C*(N+f.length+2)^d*2^(N/q+1) := by
@@ -490,7 +490,7 @@ theorem totalOverhead_expr (r X : Nat) :
 /-- Actual charged preparation plus production at fixed parameters.
 The outer assignment exponent is retained rather than hidden in a
 parameter-dependent polynomial constant. -/
-theorem totalVisits_le (r L N : Nat) (f : Formula)
+theorem totalVisits_le (r L N : Nat) (f : GIR.CNF.Formula)
     (hr : 3 ≤ r) (hbase : 4*r ≤ 2^L)
     (hv : validGraph N (f.map (List.map Prod.fst)) = true) :
     preparationVisits r N f+
@@ -530,9 +530,9 @@ asymptotics are hidden in an existential degree. -/
 theorem uniform_totalOverhead_rate (C : Nat) :
     ∃ H : Nat → Nat, SublinearExponent H ∧
       ∀ n N, N ≤ C*(scheduleScale n)^4*n →
-      ∀ f : Formula, f.length ≤ 2*N+1 →
+      ∀ f : GIR.CNF.Formula, f.length ≤ 2*N+1 →
         totalOverhead (scheduleRate n) (N+f.length+1) ≤ 2^(H n) := by
-  refine ⟨fun n => BudgetExpr.uniformCoefficient C*(growthScale n)^35*((n+2).log2+1),
+  refine ⟨fun n => BudgetExpr.uniformCoefficient C*(scheduleScale n)^35*((n+2).log2+1),
     logarithmic_support_sublinear (BudgetExpr.uniformCoefficient C) 35,?_⟩
   intro n N hN f hf
   let s := scheduleScale n
@@ -562,15 +562,15 @@ The schedule is selected from ambient n, not terminal N. -/
 theorem uniform_totalVisits (C : Nat) :
     ∃ H : Nat → Nat, SublinearExponent H ∧
       ∀ n N, N ≤ C*(scheduleScale n)^4*n →
-      ∀ f : Formula, f.length ≤ 2*N+1 →
+      ∀ f : GIR.CNF.Formula, f.length ≤ 2*N+1 →
         validGraph N (f.map (List.map Prod.fst)) = true →
           let r := scheduleRate n
           preparationVisits r N f+
             ((scheduledBatchReceipts 1 r r N f).map Prod.snd).sum ≤ 2^(H n) := by
   obtain ⟨G,hG,hg⟩ := uniform_totalOverhead_rate C
-  let J := fun n => n*((23*C)*(growthScale n)^4*((growthScale n).log2+1))/(growthScale n)^5+1
-  let A := fun n => n*(C*(growthScale n)^4*((growthScale n).log2+1))/(growthScale n)^5+1
-  let S := fun n => 2^(5+51200*(growthScale n)^20)
+  let J := fun n => n*((23*C)*(scheduleScale n)^4*((scheduleScale n).log2+1))/(scheduleScale n)^5+1
+  let A := fun n => n*(C*(scheduleScale n)^4*((scheduleScale n).log2+1))/(scheduleScale n)^5+1
+  let S := fun n => 2^(5+51200*(scheduleScale n)^20)
   have hJ : SublinearExponent J := scheduled_principal_sublinear (23*C)
   have hA : SublinearExponent A := scheduled_principal_sublinear C
   have hS : SublinearExponent S := scheduled_slack_envelope_sublinear

@@ -68,7 +68,7 @@ theorem reduced_terminal_rows_le {n : Nat} (F : RawCNF n)
   omega
 
 /-- The coupled terminal size bound applies to the real canonical
-serialization used by scheduledSetLeaf. -/
+serialization used by countCanonicalSparsificationLeaf. -/
 theorem terminal_dimensions :
     ∃ C : Nat, ∀ n (F : OAI.Algorithms.SubexponentialSAT.SAT.CNF (Fin n)), OAI.Algorithms.SubexponentialSAT.SAT.WidthAtMost 3 F →
       SparsePriority.select F (scheduleThreshold n) = none →
@@ -87,19 +87,19 @@ theorem terminal_dimensions :
     reduced_terminal_rows_le raw (canonicalRaw_clause_nodup F),
     GIR.SAT.Occurrence.reduce_validGraph n (toGIR raw) (canonicalRaw_validInput F hw)⟩
 
-def consumerAllowance (r N : Nat) (f : Formula) : Nat :=
+def consumerAllowance (r N : Nat) (f : GIR.CNF.Formula) : Nat :=
   ScheduledStreamInput.inputBound 1 r r N f +
     ScheduledStreamInput.timeBound 1 r r N f +
     234*scheduledBucketExponent 1 r r N f+365
 
 /-- The two nested advice trees, the axis loop and the mask recursion.
 The outer collector's batch-emission charge is separate. -/
-def enumerationCharge (r N : Nat) (f : Formula) : Nat :=
+def enumerationCharge (r N : Nat) (f : GIR.CNF.Formula) : Nat :=
   let s := preparedView (scheduledPrepared 1 r r N f)
   prefixVisits (domainCard s.domains) (adviceNodeCount s.domains)
     s.width (maskNodeCount s.incidences.length (scheduledCap 1 r r N))
 
-theorem enumerationCharge_le (r N : Nat) (f : Formula)
+theorem enumerationCharge_le (r N : Nat) (f : GIR.CNF.Formula)
     (hr : 3 ≤ r) (hv : validGraph N (f.map (List.map Prod.fst)) = true) :
     enumerationCharge r N f ≤ (5*N+4)*batchCount 1 r r N f := by
   let p := scheduledPrepared 1 r r N f
@@ -135,7 +135,7 @@ theorem enumerationCharge_le (r N : Nat) (f : Formula)
   rw [show 2*(N+1)+3*N+2 = 5*N+4 by omega] at h
   exact h
 
-theorem batchCount_le_consumerAllowance (r N : Nat) (f : Formula) :
+theorem batchCount_le_consumerAllowance (r N : Nat) (f : GIR.CNF.Formula) :
     batchCount 1 r r N f ≤ consumerAllowance r N f := by
   let s := preparedView (scheduledPrepared 1 r r N f)
   let J := batchCount 1 r r N f
@@ -150,7 +150,7 @@ theorem batchCount_le_consumerAllowance (r N : Nat) (f : Formula) :
 
 /-- Prefix work has a polynomial multiplier of the already bounded stream
 allowance, rather than a new exponential factor. -/
-theorem enumerationCharge_le_consumer (r N : Nat) (f : Formula)
+theorem enumerationCharge_le_consumer (r N : Nat) (f : GIR.CNF.Formula)
     (hr : 3 ≤ r) (hv : validGraph N (f.map (List.map Prod.fst)) = true) :
     enumerationCharge r N f ≤ (5*N+4)*consumerAllowance r N f :=
   (enumerationCharge_le r N f hr hv).trans
@@ -374,10 +374,10 @@ theorem uniform_charged_count :
       ∀ n (F : RawCNF n), (∀ C ∈ F, C.length ≤ 3) →
         let r := scheduleRate n
         let M := scheduleThreshold n
-        let leaf := terminalRun (scheduledSetLeaf (n:=n) 1 r r)
+        let leaf := terminalRun (countCanonicalSparsificationLeaf (n:=n) 1 r r)
         let root := SAT.normalize (ExecCNF.formulaSet F)
         ∃ v W : Nat,
-          scheduledSparseRun M 1 r r F = some (rawCount F) ∧
+          countWithSparsification M 1 r r F = some (rawCount F) ∧
           ChargedVisits M leaf (stateCharge n) (initial root) v (rawCount F) W ∧
           W ≤ K*(n+3)^396*2^(H n) := by
   obtain ⟨A,H,hH,hterminal⟩ := geographicCharge_uniform
@@ -386,7 +386,7 @@ theorem uniform_charged_count :
   intro n F hw
   let r := scheduleRate n
   let M := scheduleThreshold n
-  let leaf := terminalRun (scheduledSetLeaf (n:=n) 1 r r)
+  let leaf := terminalRun (countCanonicalSparsificationLeaf (n:=n) 1 r r)
   let root := SAT.normalize (ExecCNF.formulaSet F)
   let σ : ℚ := 1/(scheduleScale n : ℚ)
   have hs : 0 < scheduleScale n := by have := scheduleScale_ge n; omega
@@ -395,7 +395,7 @@ theorem uniform_charged_count :
     SparseBudget.chooseForSigma_reciprocal 3 (scheduleScale n) hs hσ
   have hr := schedule_parameters_valid n
   obtain ⟨v,hex,hfuel,hTrace,hRate⟩ :=
-    scheduledSparseRun_actual_visit_bound F σ hσ hw 1 r r hr.1 hr.2.1 hr.2.2
+    countWithSparsification_actual_visit_bound F σ hσ hw 1 r r hr.1 hr.2.1 hr.2.2
   rw [hM] at hex hTrace hRate
   have hRate' : (v : ℝ) ≤
       ((SparseCharging.depthConstant 3 M*n+1 : Nat) : ℝ)^2 *
@@ -405,7 +405,7 @@ theorem uniform_charged_count :
     rw [he] at hRate
     exact hRate
   have hv := hvisit n v hRate'
-  have hc : CompleteAtWidth M 3 leaf := scheduledTerminal_exact_at_width M 1 r r hr.1 hr.2.1 hr.2.2
+  have hc : CompleteAtWidth M 3 leaf := countSparsificationTerminal_complete_at_width M 1 r r hr.1 hr.2.1 hr.2.2
   have hroot : OAI.Algorithms.SubexponentialSAT.SAT.WidthAtMost 3 root :=
     SAT.widthAtMost_of_subset (SAT.normalize_subset _) (formulaSet_width_le F hw)
   have hd : ∀ e ∈ (initial root).pending, Descendant M root e.depth e.formula := by
