@@ -67,6 +67,64 @@ theorem scatterResult_fit (xs : Array Int) (i w : Nat) (z : Int)
     decodeCell (encodeCell w (arrayRead xs i + z)) = arrayRead xs i + z :=
   decodeCell_encode _ _ (scatterOperands_fit xs i w z hi h).2.2
 
+/-- Specification of the physical signed arithmetic callback on two
+encoded cells. No host operation in this definition is a machine step. -/
+def sumCell (w : Nat) (left right : List Bool) : List Bool :=
+  let sx := left.headD false
+  let sy := right.headD false
+  let x := decodeCoord left.tail
+  let y := decodeCoord right.tail
+  sumSign sx sy x y :: encodeCoord w (sumMagnitude sx sy x y)
+
+theorem signed_encoded (z : Int) : signed (decide (z < 0)) z.natAbs = z := by
+  unfold signed
+  simp only [decide_eq_true_eq]
+  split
+  · rw [Int.ofNat_natAbs_of_nonpos (by omega)]; omega
+  · exact Int.ofNat_natAbs_of_nonneg (by omega)
+
+theorem sumCell_encode (w : Nat) (x y : Int)
+    (hx : x.natAbs < 2^w) (hy : y.natAbs < 2^w) :
+    sumCell w (encodeCell w x) (encodeCell w y) = encodeCell w (x+y) := by
+  simp only [sumCell,encodeCell,List.headD_cons,List.tail_cons,decode_encodeCoord _ _ hx,
+    decode_encodeCoord _ _ hy,sumSign_eq,sumMagnitude_eq,signed_encoded]
+
+/-- Source-level specification of the linked physical update. A discarded
+product has no cell address and is a no-op. -/
+def encodedScatter (w : Nat) (tape : List Bool) (target : Option Nat) (z : Int) : List Bool :=
+  match target with
+  | none => tape
+  | some i => replaceBits w i tape (sumCell w (cellBits w i tape) (encodeCell w z))
+
+/-- Exact replacement of a scatter update at the bit-tape boundary.
+The remaining machine theorem must refine this actual operation. -/
+theorem encodedScatter_refines (w : Nat) (xs : Array Int) (target : Option Nat) (z : Int)
+    (h : arrayMass xs + z.natAbs < 2^w)
+    (ht : ∀ i, target = some i → i < xs.size) :
+    encodedScatter w (encodeTable w xs.toList) target z =
+      encodeTable w (scatterStep xs target z).toList := by
+  cases target with
+  | none => rfl
+  | some i =>
+    have hi := ht i rfl
+    have hfit := scatterOperands_fit xs i w z hi h
+    have hlist : i < xs.toList.length := by simpa using hi
+    let pre := xs.toList.take i
+    let post := xs.toList.drop (i+1)
+    have hp : pre.length = i := by simp [pre, Nat.min_eq_left (by omega : i ≤ xs.size)]
+    have hval : xs.toList[i] = arrayRead xs i := by
+      rw [Array.getElem_toList]
+      simp [arrayRead, Array.getElem?_eq_getElem hi]
+    have hs : pre ++ xs.toList[i]::post = xs.toList := by
+      rw [show xs.toList[i]::post = xs.toList.drop i from List.getElem_cons_drop hlist]
+      exact List.take_append_drop _ _
+    have hc := cellBits_at w pre post xs.toList[i]
+    rw [hp,hs,hval] at hc
+    simp only [encodedScatter]
+    rw [hc,sumCell_encode w _ _ hfit.1 hfit.2.1,scatter_write w i xs z hi]
+
+#print axioms sumCell_encode
+#print axioms encodedScatter_refines
 #print axioms encode_decodeCoord
 #print axioms sum_spec
 #print axioms sumMagnitude_eq
