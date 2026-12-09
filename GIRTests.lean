@@ -11,3 +11,4 @@ import GIRTests.Geography
 
 import GIRTests.CountingInterface
 import GIRTests.ExactLeaf
+import GIRTests.RegisterDFSCore

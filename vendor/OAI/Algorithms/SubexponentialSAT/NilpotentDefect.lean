@@ -1,6 +1,7 @@
 import OAI.Algorithms.SubexponentialSAT.LeanCompat
 import OAI.Algorithms.SubexponentialSAT.WeightedSupport
 import OAI.Algorithms.SubexponentialSAT.LiftRing
+import Mathlib.Algebra.Field.ZMod
 
 namespace OAI.Algorithms
 

@@ -1,4 +1,8 @@
 import OAI.Algorithms.SubexponentialSAT.LeanCompat
+import Mathlib.Data.Finsupp.Multiset
+import Mathlib.Data.Sym.Card
+import Mathlib.Algebra.BigOperators.Fin
+import Mathlib.Data.Nat.Choose.Bounds
 
 namespace OAI.Algorithms
 

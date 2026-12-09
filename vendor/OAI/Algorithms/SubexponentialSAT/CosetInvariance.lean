@@ -1,4 +1,9 @@
 import OAI.Algorithms.SubexponentialSAT.LeanCompat
+import Mathlib.LinearAlgebra.Quotient.Basic
+import Mathlib.RingTheory.Ideal.Operations
+import Mathlib.Algebra.Algebra.Basic
+import Mathlib.Algebra.BigOperators.Ring.Finset
+import Mathlib.RingTheory.Ideal.Maps
 
 namespace OAI.Algorithms
 
