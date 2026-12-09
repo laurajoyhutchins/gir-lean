@@ -1,3 +1,4 @@
+import GIR.Complexity.Machine.ProducerInputLoad
 import GIR.Complexity.Machine.ProducerProductUnit
 import GIR.Complexity.Machine.ProducerRowReset
 import GIR.Complexity.Machine.ProducerLayoutAudit
@@ -234,6 +235,8 @@ constant into the canonical word at 193, and beginInner must load the actual
 factor radices after fixed reset and runtime unit generation; beginBatch prepares the
 batch services after fixed reset and unit generation; beginCluster loads the
 local assignment width and controls after the fixed signed-zero row reset.
+The polynomial width is physically copied to the signed row, and the
+assignment cap is copied from the actual local assignment-width cursor.
 The prepared producer entry must load and preserve unary width on port 222.
 The two unit commands are concrete and no longer delegated to services.
 The proof must discharge exact ordered-prefix contracts for these services. -/
@@ -274,7 +277,7 @@ def visitAssignment (s : Services) : Code :=
 def enumerate (s : Services) : Code :=
   ProducerControl.producer eta axis gamma mask color assignment
     (ProducerControl.seqs [initializeArchive 218,resetOuter,outerUnit,s.beginBatch])
-    (ProducerControl.seqs [resetCluster,s.beginCluster]) (visitAssignment s)
+    (ProducerControl.seqs [resetCluster,ProducerInputLoad.clusterWidth,s.beginCluster,ProducerInputLoad.assignmentCap]) (visitAssignment s)
     (ProducerControl.seqs [appendOuter,s.afterCluster])
     (ProducerControl.seqs [restoreOuter,appendBatch,s.afterBatch])
 
