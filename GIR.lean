@@ -187,3 +187,4 @@ import GIR.Complexity.Machine.FramedPolynomialRow
 import GIR.Complexity.Machine.MeasuredPolynomialProduct
 
 /-! Public import root. No final ETH theorem is asserted. -/
+import GIR.Complexity.Machine.MeasuredPolynomialAccumulation
