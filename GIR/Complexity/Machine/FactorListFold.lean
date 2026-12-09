@@ -52,10 +52,17 @@ theorem reader_projection (base : Data) (q : Poly) (tail : List Bool) :
     change (RecordPrograms.state ports base false true false tail (encode q).reverse).regs
       (regs i) = base.regs (regs i)
     apply RecordPrograms.state_register_frame
-    all_goals
-      intro h
-      have hv : (regs i).val < 68 := i.isLt
-      rw [h] at hv
+    · intro h
+      have hh := congrArg (fun j : Fin 71 => j.val) h
+      change i.val = 68 at hh
+      omega
+    · intro h
+      have hh := congrArg (fun j : Fin 71 => j.val) h
+      change i.val = 69 at hh
+      omega
+    · intro h
+      have hh := congrArg (fun j : Fin 71 => j.val) h
+      change i.val = 70 at hh
       omega
   · funext i
     by_cases hi : i = 46
@@ -66,13 +73,15 @@ theorem reader_projection (base : Data) (q : Poly) (tail : List Bool) :
       exact RecordPrograms.state_payload ports base false true false tail (encode q).reverse
     · have h52 : stackMap i ≠ ports.source := by
         intro h
-        have hv : (stackMap i).val < 52 := i.isLt
-        rw [h] at hv
+        have hh := congrArg (fun j : Fin 53 => j.val) h
+        change i.val = 52 at hh
         omega
       have h46 : stackMap i ≠ ports.payload := by
         intro h
         apply hi
-        exact Fin.ext (congrArg Fin.val h)
+        apply Fin.ext
+        have hh := congrArg (fun j : Fin 53 => j.val) h
+        exact hh
       change (RecordPrograms.state ports base false true false tail (encode q).reverse).stacks
         (stackMap i) = (Function.update (view base).stacks 46 (encode q).reverse) i
       rw [RecordPrograms.state_stack_frame ports base false true false tail _ _ h52 h46]
