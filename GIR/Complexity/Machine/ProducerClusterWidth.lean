@@ -70,23 +70,24 @@ theorem callback_contract (query : List Bool) :
   let view := projectState id eqStacks d
   have h2 : view.stacks 2 = query.reverse := by
     change d.stacks 2 = _
-    exact (RecordPrograms.state_stack_frame ports base _ _ _ _ _ 2 (by decide) (by decide)).trans h.1
+    exact (RecordPrograms.state_stack_frame ports base false true false tail bits.reverse 2 (by decide) (by decide)).trans h.1
   have h3 : view.stacks 3 = [] := by
     change d.stacks 3 = _
-    exact (RecordPrograms.state_stack_frame ports base _ _ _ _ _ 3 (by decide) (by decide)).trans h.2.1
+    exact (RecordPrograms.state_stack_frame ports base false true false tail bits.reverse 3 (by decide) (by decide)).trans h.2.1
   have h4 : view.stacks 4 = [] := by
     change d.stacks 4 = _
-    exact (RecordPrograms.state_stack_frame ports base _ _ _ _ _ 4 (by decide) (by decide)).trans h.2.2
+    exact (RecordPrograms.state_stack_frame ports base false true false tail bits.reverse 4 (by decide) (by decide)).trans h.2.2
   obtain ⟨t,ht,e,he,heq,e0,e1,e2,e3,e4,e5,e6⟩ :=
     ExecCNFMembership.callback_eval view h3 h4
-  have h1 : view.stacks 1 = bits.reverse := RecordPrograms.state_payload ports base _ _ _ _ _
-  have h0 : view.stacks 0 = tail := RecordPrograms.state_source ports base _ _ _ _ _
+  have h1 : view.stacks 1 = bits.reverse := RecordPrograms.state_payload ports base false true false tail bits.reverse
+  have h0 : view.stacks 0 = tail := RecordPrograms.state_source ports base false true false tail bits.reverse
   simp only [h1,h2,List.length_reverse] at ht
   let mid := embedState id eqStacks d e
   have hm : Eval compare (t+1) d mid :=
     eval_liftCommand_from_state ExecCNFMembership.callback 1 4 id eqStacks d
       Function.injective_id eqStacks_inj he
   have hmatch : mid.regs 4 = decide (bits = query) := by
+    change (embedState id eqStacks d e).regs 4 = _
     rw [embedState_register id eqStacks d e Function.injective_id 4,heq,h1,h2]
     simp
   have hm0 : mid.stacks 0 = tail := (embedState_stack id eqStacks d e eqStacks_inj 0).trans (e0.trans h0)
@@ -95,13 +96,13 @@ theorem callback_contract (query : List Bool) :
   have hm3 : mid.stacks 3 = [] := (embedState_stack id eqStacks d e eqStacks_inj 3).trans e3
   have hm4 : mid.stacks 4 = [] := (embedState_stack id eqStacks d e eqStacks_inj 4).trans e4
   have hm5 : mid.stacks 5 = base.stacks 5 :=
-    (eqFrame d e 5 (by decide)).trans (RecordPrograms.state_stack_frame ports base _ _ _ _ _ 5 (by decide) (by decide))
+    (eqFrame d e 5 (by decide)).trans (RecordPrograms.state_stack_frame ports base false true false tail bits.reverse 5 (by decide) (by decide))
   have hm6 : mid.stacks 6 = base.stacks 6 :=
-    (eqFrame d e 6 (by decide)).trans (RecordPrograms.state_stack_frame ports base _ _ _ _ _ 6 (by decide) (by decide))
+    (eqFrame d e 6 (by decide)).trans (RecordPrograms.state_stack_frame ports base false true false tail bits.reverse 6 (by decide) (by decide))
   have htag : mid.regs 5 = false := (embedState_register id eqStacks d e Function.injective_id 5).trans
-    (e5.trans (RecordPrograms.state_tag ports base _ _ _ _ _))
+    (e5.trans (RecordPrograms.state_tag ports base false true false tail bits.reverse))
   have hpresent : mid.regs 6 = true := (embedState_register id eqStacks d e Function.injective_id 6).trans
-    (e6.trans (RecordPrograms.state_present ports base _ _ _ _ _))
+    (e6.trans (RecordPrograms.state_present ports base false true false tail bits.reverse))
   let a := (StructuredProgram.Atom.push 5 4).eval mid
   have ha : Eval (atom (.push 5 4)) 1 mid a := .base (.atom _ _)
   by_cases hq : bits = query
@@ -222,7 +223,8 @@ theorem coordinateCount_eq (p : GIR.Geography.Prepared) (axis color : Nat) :
   congr 1
   funext addr
   simp [Function.comp_def,binary_eq]
-  by_cases h : addr[axis]! = color <;> simp [h,beq_iff_eq]
+  apply Bool.eq_iff_iff.mpr
+  simp
 
 theorem prepared_command_eval (p : GIR.Geography.Prepared) (axis color : Nat) (d : Data)
     (hs : d.stacks 0 = encodeRecords (coordinateRecords p axis))
@@ -242,7 +244,8 @@ theorem prepared_command_eval (p : GIR.Geography.Prepared) (axis color : Nat) (d
   rw [hmask,hm,List.append_nil]
   simp [coordinateRecords,List.map_map,Function.comp_def,binary_eq]
   intro a _
-  by_cases h : a[axis]! = color <;> simp [h,beq_iff_eq]
+  apply Bool.eq_iff_iff.mpr
+  simp
 
 #print axioms callback_contract
 #print axioms command_eval
