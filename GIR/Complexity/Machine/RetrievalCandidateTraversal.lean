@@ -1,4 +1,6 @@
+import GIR.Complexity.Machine.RetrievalFactorFold
 import GIR.Complexity.Machine.ProducerFieldLoader
+import GIR.Complexity.Machine.RetrievalCandidateWorkspace
 
 /-! The fixed candidate-record traversal. The outer list contains physical
 records with three fields: mask bits, canonical address word, and unary
@@ -42,9 +44,6 @@ theorem candidates_terms (p : Placement) (d : Nat) (s : Slot) (b : List Slot)
       RetrievalFactorFold.rawTerms] at ih ⊢
     rw [ih]
 
-abbrev Data := StructuredProgram.State 42 48
-abbrev Code := Cmd 42 48
-
 def coreRegs : Fin 34 → Fin 42 := Fin.castAdd 8
 def coreStacks : Fin 36 → Fin 48 := Fin.castAdd 12
 def assignmentRegs : Fin 6 → Fin 42 := ![34,35,33,36,40,41]
@@ -76,19 +75,6 @@ def field : RecordPrograms.Ports 42 48 where
   found_ne_present := by decide
   source_ne_payload := by decide
 
-def workPorts : List (Fin 48) :=
-  [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,
-   25,26,27,28,29,30,31,32,33,34,35,41,42,46,47]
-
-def resetRegs : List (Fin 42) := [8,9,10,11,12,13,14,15]
-
-def setFalse : List (Fin 42) → Code
-  | [] => .base .skip
-  | i::is => .seq (RecordPrograms.atom (.set i false)) (setFalse is)
-
-def reset : Code :=
-  .seq (ProducerFieldLoader.clearMany 34 35 workPorts) (setFalse resetRegs)
-
 /-- The archives are query mask, unary cutoff, predicate address, axis,
 and assignment, respectively. The accumulator on 24 is never cleared. -/
 def restore : Code :=
@@ -118,10 +104,6 @@ def callback : Code :=
   .seq reset (.seq restore (.seq unpack (.seq assignmentLookup emit)))
 
 def command : Code := RecordPrograms.iterate outer callback
-
-theorem protected_workPorts :
-    ∀ i ∈ workPorts, i ≠ 24 ∧ i ≠ 36 ∧ i ≠ 37 ∧ i ≠ 38 ∧ i ≠ 39 ∧
-      i ≠ 40 ∧ i ≠ 43 ∧ i ≠ 44 ∧ i ≠ 45 := by decide
 
 /-- Actual static iterator trace, conditional only on qualification of
 the exact callback above on admitted candidate records. The iterator

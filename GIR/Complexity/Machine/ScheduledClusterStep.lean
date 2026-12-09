@@ -39,8 +39,11 @@ theorem signed_budget (W D B Q M : Nat)
   have ht := pair_allowance_le H W B B L K S X
     (by omega) (by omega) (by omega) (by omega) (by omega)
     (by omega) (by omega)
+  have hWX : W ≤ X := by omega
+  have hLX : L ≤ X := by omega
+  have hQX : Q ≤ X := by omega
   apply SignedClusterHandoff.allowance_le W D B (FactorListFold.archiveAllowance M) Q M
-    (by omega) (by omega) (by omega) (FactorListFold.archiveAllowance_polynomial M)
+    hWX hLX hQX (FactorListFold.archiveAllowance_polynomial M)
   rw [hL]
   exact ht
 
@@ -97,7 +100,10 @@ theorem accepted_eval (r N : Nat) (f : GIR.CNF.Formula)
   let A := FactorListFold.archiveAllowance M
   intro hsplit hcheck hprod hsource hacc hold h51 h108 hsign hwidth h53 h54 h65 h66 h67
   have hq : emission s (s.unpack eta) (s.unpack gamma) axis color mask bits = some q := by
-    simp [emission,hcheck,x,q,fs]
+    change s.localChecks (s.unpack eta) (s.unpack gamma) axis color x = true at hcheck
+    change (if s.localChecks (s.unpack eta) (s.unpack gamma) axis color x
+      then some q else none) = some q
+    exact if_pos hcheck
   obtain ⟨hp,hn,hqk,hqn,hm⟩ :=
     scheduled_next_admission r N f hr hv eta gamma he axis color mask pre bits rest q hsplit hq
   obtain ⟨hw,hh,hb,hs,_,_,_,_,_,hc⟩ := producer_dimensions r N f hr hv
@@ -140,10 +146,12 @@ theorem accepted_eval (r N : Nat) (f : GIR.CNF.Formula)
   have hqsize := bounded_support_length_le s.width G q hqn hqk
   have hcost := signed_budget s.width G B q.length M hw hh hB hs hqsize
   refine ⟨n,e,a,hnrun,?_,hready,hview,h52',h53',h54',h55',h108',⟨next,hprodEnd,hprodFrame⟩⟩
-  unfold allowance
+  change t ≤ FactorListFold.foldBudget M at ht
+  change SignedClusterHandoff.allowance s.width G B A q.length ≤
+    SignedClusterHandoff.resourceAllowance M at hcost
   change n ≤ t+6*A+8+SignedClusterHandoff.allowance s.width G B A q.length at hncost
   change n ≤ FactorListFold.foldBudget M+6*A+8+SignedClusterHandoff.resourceAllowance M
-  omega
+  exact hncost.trans (Nat.add_le_add (Nat.add_le_add_right (Nat.add_le_add_right ht _) _) hcost)
 
 #print axioms signed_budget
 #print axioms accepted_eval

@@ -1,5 +1,7 @@
 import GIR.Complexity.Machine.InsertionKeyMachine
-import GIR.Complexity.Machine.PhysicalRetrievalFactor
+import GIR.Complexity.Representation.AddressMismatchSpec
+import OAI.Algorithms.SubexponentialSAT.ProgramStateFrames
+import OAI.Algorithms.SubexponentialSAT.ListRegisterProgram
 
 /-! A paired address-coordinate comparison. Addresses use the same
 canonical binary record format as exponent keys. Each actual frame reader
@@ -85,7 +87,9 @@ theorem readOne (p : RecordPrograms.Ports 8 7) (a : Data) (bits tail : List Bool
   let b := RecordPrograms.state p a false true f tail bits.reverse
   have he : Eval (.seq (atom (.pop p.source p.tag p.present)) (RecordPrograms.reader p))
       (1+(6*bits.length+4)) a b := hpop.seq hread
-  refine ⟨b,by simpa [Nat.add_assoc,Nat.add_comm,Nat.add_left_comm] using he,?_,?_,?_⟩
+  refine ⟨b,?_,?_,?_,?_⟩
+  · rw [show 6*bits.length+5 = 1+(6*bits.length+4) by omega]
+    exact he
   · exact RecordPrograms.state_source p a _ _ _ _ _
   · exact RecordPrograms.state_payload p a _ _ _ _ _
   · intro i hi hj
@@ -177,7 +181,7 @@ theorem pair_eval (a : Data) (x y : Nat) (xs ys : List Nat) (acc : List Bool)
     simp only [StackRoutines.clearStacks,Function.update_apply,show (6:Fin 7) ≠ 2 by decide,if_false]
     exact (compare_frame c w 6 (by decide)).trans hc6
   · rw [hf0,he4]
-    have hn : !decide (x = y) = decide (x ≠ y) := by
+    have hn : (!decide (x = y)) = decide (x ≠ y) := by
       by_cases h : x = y <;> simp [h]
     rw [hn]
     change decide (x ≠ y)::(StackRoutines.clearStacks 2 d.stacks) 0 = _
@@ -188,13 +192,13 @@ theorem pair_eval (a : Data) (x y : Nat) (xs ys : List Nat) (acc : List Bool)
     change (StackRoutines.clearStacks 2 d.stacks) i = []
     have hcases : i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 := by omega
     rcases hcases with rfl|rfl|rfl|rfl
-    · simpa [StackRoutines.clearStacks] using
-        (embedState_stack regs stackMap c w stacks_inj 1).trans hw1
+    · rw [StackRoutines.clearStacks_frame 2 1 d.stacks (by decide)]
+      exact (embedState_stack regs stackMap c w stacks_inj 1).trans hw1
     · simp [StackRoutines.clearStacks]
-    · simpa [StackRoutines.clearStacks] using
-        (embedState_stack regs stackMap c w stacks_inj 3).trans hw3
-    · simpa [StackRoutines.clearStacks] using
-        (embedState_stack regs stackMap c w stacks_inj 4).trans hw4
+    · rw [StackRoutines.clearStacks_frame 2 3 d.stacks (by decide)]
+      exact (embedState_stack regs stackMap c w stacks_inj 3).trans hw3
+    · rw [StackRoutines.clearStacks_frame 2 4 d.stacks (by decide)]
+      exact (embedState_stack regs stackMap c w stacks_inj 4).trans hw4
 
 
 def peek : Code := atom (.peek 5 7 6)
@@ -248,10 +252,11 @@ theorem loop_eval (a : Data) (xs ys : List Nat) (acc : List Bool)
       · unfold allowance at hm ⊢
         simp only [List.map_cons,List.sum_cons,List.length_cons]
         omega
-      · have hbit : !(x == y) = decide (x ≠ y) := by
+      · have hbit : (!(x == y)) = decide (x ≠ y) := by
           by_cases h : x = y <;> simp [h]
-        simpa [PhysicalRetrievalFactor.mismatchBits,hbit,List.reverse_cons,
-          List.append_assoc] using hdr
+        change ready d [] [] (((!(x == y)) :: PhysicalRetrievalFactor.mismatchBits xs ys).reverse ++ acc)
+        rw [List.reverse_cons,List.append_assoc,hbit]
+        exact hdr
 
 theorem finish_eval (a : Data) (acc : List Bool) (ha : ready a [] [] acc) :
     ∃ b, Eval finish 2 a b ∧ b.stacks 5 = [] ∧ b.stacks 6 = [] ∧

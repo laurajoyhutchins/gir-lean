@@ -280,5 +280,35 @@ import GIR.Complexity.Machine.RetrievalCandidateTraversal
 import GIR.Complexity.Machine.RetrievalFactorFold
 import GIR.RobustRetrieval.Constant
 import GIR.Complexity.Machine.ProducerClusterReplay
+import GIR.Complexity.Machine.ProducerAssignmentGuard
+import GIR.Complexity.Machine.ProducerAssignmentGuardExecution
+import GIR.Complexity.Machine.ProducerAssignmentWord
+import GIR.Complexity.Machine.ProducerLocalCheckBridge
+import GIR.Complexity.Machine.ProducerLocalCheckExecution
+import GIR.Complexity.Machine.ProducerLocalCheckLoad
+import GIR.Complexity.Machine.ProducerLocalCheckLoop
+import GIR.Complexity.Machine.ProducerLocalCheckPair
+import GIR.Complexity.Machine.ProducerLocalCheckResources
+import GIR.Complexity.Machine.ProducerLocalCheckRow
+import GIR.Complexity.Machine.ProducerLocalCheckSpec
+import GIR.Complexity.Machine.ProducerLocalCheckTally
+import GIR.Complexity.Machine.ProducerTruthLookup
+import GIR.Complexity.Machine.ClusterLifecycleBoundary
+import GIR.Complexity.Machine.ClusterUnitArchive
+import GIR.Complexity.Machine.AdviceScalarFinalization
+import GIR.Complexity.Machine.AdviceScalarRecord
+import GIR.Complexity.Machine.AdviceScalarRecordBridge
+import GIR.Complexity.Machine.AdviceTableBudget
+import GIR.Complexity.Machine.AdviceTableFinalization
+import GIR.Complexity.Machine.AdviceTableFinalizationBridge
+import GIR.Complexity.Machine.AdviceTableRecordLoading
+import GIR.Complexity.Machine.ProducerWorkspaceReset
+import GIR.Complexity.Machine.RetrievalCandidateWorkspace
+import GIR.Complexity.Machine.ScalarTermFrame
+import GIR.Complexity.Machine.SparseScalarRecord
+import GIR.Complexity.Machine.ZeroExponentFrame
+import GIR.Complexity.Representation.AddressMismatchSpec
+import GIR.Complexity.Mathematical.NestedExecutionArithmetic
+import GIR.Complexity.Mathematical.ScheduledExecutionEnvelope
 
 /-! Public import root. No final ETH theorem is asserted. -/

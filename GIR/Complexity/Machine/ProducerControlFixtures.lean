@@ -6,6 +6,7 @@ import GIR.Complexity.Machine.ProducerDigitQuery
 import GIR.Complexity.Machine.ProducerIndexedRecord
 import GIR.Complexity.Machine.ProducerCoordinateColumn
 import GIR.Complexity.Machine.ProducerClusterAdmission
+import GIR.Complexity.Machine.ProducerAssignmentGuard
 
 /-! Diagnostic fixtures run the actual compiled fixed instruction table.
 Fuel is only a test termination guard; it is not a machine cost theorem. -/
@@ -201,5 +202,30 @@ def clusterAdmissionCheck (rows : List (List Nat)) (axis color old : Nat) : Bool
 #guard clusterAdmissionCheck [] 0 0 4
 #guard clusterAdmissionCheck [[1,2],[4,2],[0,3]] 1 2 5
 #guard clusterAdmissionCheck [[1,2],[4,2],[0,3]] 0 0 0
+
+/-- Exercise the complete physical guard from live paths. The dense
+word and original paths must survive; test acceptance and rejection,
+repeated occurrences, simultaneous side checks, and sticky rejection. -/
+def guardCheck (members bits : List Bool)
+    (rows : List GIR.Complexity.ProducerLocalCheckSpec.CheckRow)
+    (eta gamma : List Nat) (want : Bool) : Bool :=
+  let p := compiled GIR.Complexity.ProducerAssignmentGuard.command 15 3
+  let input : Fin 20 → List Bool := fun i =>
+    if i = 15 then members.reverse else if i = 16 then bits.reverse
+    else if i = 17 then GIR.Complexity.ProducerLocalCheckLoop.archive rows
+    else if i = 18 then radixWords eta else if i = 19 then radixWords gamma else []
+  let c : BitProgram.Cfg 16 20 _ := ⟨some p.entry,fun _ => false,input⟩
+  let f := runFor p 50000 c
+  f.pc.isNone && f.regs 11 == want &&
+    f.stacks 3 == GIR.Complexity.ProducerAssignmentWord.dense members bits &&
+    ([15,16,17,18,19] : List (Fin 20)).all (fun i => f.stacks i == input i)
+
+#guard guardCheck [] [] [] [] [] true
+#guard guardCheck [true,false,true] [true,false]
+  [⟨true,true,[0,0,1],[2]⟩] [2] [2] true
+#guard guardCheck [true,false,true] [true,false]
+  [⟨true,true,[0,0,1],[2]⟩] [3] [2] false
+#guard guardCheck [true] [true]
+  [⟨true,false,[0],[]⟩,⟨false,false,[],[]⟩] [0,0] [0,0] false
 
 end GIR.Complexity.ProducerControl.Fixtures
