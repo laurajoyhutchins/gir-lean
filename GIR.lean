@@ -142,6 +142,11 @@ import GIR.Complexity.Asymptotics.BinomialResetBudget
 import GIR.Complexity.Machine.BinomialStepBoundary
 import GIR.Complexity.Polynomial.PrefixPolynomialStorage
 
+import GIR.Complexity.Representation.FlatExponentKey
+import GIR.Complexity.Composition.GlobalRuntime
+import GIR.Complexity.Asymptotics.GlobalRuntimeArithmetic
+import GIR.Complexity.Machine.InsertionRecordSplice
+
 import GIR.Complexity.Machine.RetrievalMaskDistance
 import GIR.Complexity.Machine.RetrievalCutoff
 import GIR.Complexity.Machine.RetrievalCutoffParity
