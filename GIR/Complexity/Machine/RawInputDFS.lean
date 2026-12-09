@@ -180,10 +180,14 @@ theorem execution (n : Nat) (f : GIR.CNF.Formula) (c : Nat)
   let q' := StructuredProgram.State.ofCfg q
   have htrace : Trace UnusedHeaderMachine.program (6*(UnusedHeaderBoundary.markers n f).length+6)
       (p.withPC (some UnusedHeaderMachine.program.entry)) (q'.withPC none) := by
-    simpa [q', StructuredProgram.State.ofCfg, StructuredProgram.State.withPC, hhalt] using hq
+    have heq : q'.withPC none = q := by
+      cases q
+      simp_all [q', StructuredProgram.State.ofCfg, StructuredProgram.State.withPC]
+    rw [heq]
+    exact hq
   let m := embedState cancelRegs cancelPorts d q'
   have hec : Eval cancel (6*(UnusedHeaderBoundary.markers n f).length+6) d m :=
-    DFSVisit.eval_call_from_state UnusedHeaderMachine.program cancelRegs cancelPorts d
+    eval_call_from_state UnusedHeaderMachine.program cancelRegs cancelPorts d
       cancelRegs.injective cancelPorts.injective htrace
   have hm0 : m.stacks 0 = List.replicate (reduce n f).unused true ++ false :: a :=
     (embedState_stack cancelRegs cancelPorts d q' cancelPorts.injective 0).trans hheader
@@ -205,10 +209,14 @@ theorem execution (n : Nat) (f : GIR.CNF.Formula) (c : Nat)
   have hzt : Trace MultiplicityMachine.program
       (8+(reduce n f).unused*(if binaryNat c == [false] then 4 else 6))
       (s.withPC (some MultiplicityMachine.program.entry)) (z'.withPC none) := by
-    simpa [z', StructuredProgram.State.ofCfg, StructuredProgram.State.withPC, hzhalt] using hz
+    have heq : z'.withPC none = z := by
+      cases z
+      simp_all [z', StructuredProgram.State.ofCfg, StructuredProgram.State.withPC]
+    rw [heq]
+    exact hz
   let e := embedState regs shiftPorts m z'
   have hes : Eval shift (8+(reduce n f).unused*(if binaryNat c == [false] then 4 else 6)) m e :=
-    DFSVisit.eval_call_from_state MultiplicityMachine.program regs shiftPorts m
+    eval_call_from_state MultiplicityMachine.program regs shiftPorts m
       regs.injective shiftPorts.injective hzt
   obtain ⟨receipt,hr,hword,_,_⟩ :=
     MultiplicityWord.restore_binaryNat (reduce n f).unused c a
@@ -219,8 +227,7 @@ theorem execution (n : Nat) (f : GIR.CNF.Formula) (c : Nat)
         else List.replicate (reduce n f).unused false ++ binaryNat c) := by
     rw [List.append_assoc] at hr
     rw [hr'] at hr
-    cases hr
-    rfl
+    exact congrArg MultiplicityWord.Receipt.word (Option.some.inj hr.symm)
   have hbudget := UnusedHeaderBoundary.two_stage_budget n f hv
   refine ⟨_,e,?_,hec.seq hes,?_,?_,?_⟩
   · cases binaryNat c == [false] <;> simp <;> omega
