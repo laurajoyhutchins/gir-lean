@@ -150,5 +150,6 @@ import GIR.Complexity.Machine.InsertionRecordSplice
 import GIR.Complexity.Machine.RetrievalMaskDistance
 import GIR.Complexity.Machine.RetrievalCutoff
 import GIR.Complexity.Machine.RetrievalCutoffParity
+import GIR.Complexity.Machine.SignedRetrieval
 
 /-! Public import root. No final ETH theorem is asserted. -/
