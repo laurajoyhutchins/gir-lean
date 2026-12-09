@@ -124,4 +124,6 @@ import GIR.Complexity.Polynomial.ScheduledClusterEnvelope
 import GIR.Complexity.Polynomial.ScheduledClusterProduction
 import GIR.Complexity.Machine.ScheduledDFS
 
+import GIR.Complexity.Composition.UniformCount
+
 /-! Public import root. No final ETH theorem is asserted. -/
