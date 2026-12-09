@@ -1,5 +1,6 @@
 import GIR.Complexity.Machine.ProducerAdviceArchive
 import GIR.Complexity.Machine.ProducerLayout
+import GIR.Complexity.Machine.ProducerControllerAdmission
 
 /-! Diagnostic fixtures run the actual compiled fixed instruction table.
 Fuel is only a test termination guard; it is not a machine cost theorem. -/
@@ -82,5 +83,26 @@ def archiveCheck (ms : List Nat) (k : Nat) : Bool :=
 #guard archiveCheck [2,0,3] 0
 #guard archiveCheck [2,0,3] 1
 #guard archiveCheck [3,1,4,0] 5
+
+/- Admission executes actual compiled copy commands; no preloaded
+controller words are supplied. -/
+def admissionCheck (cmd : Cmd 4 5) (source : List Bool)
+    (expectedRemaining expectedBudget : List Bool) : Bool :=
+  let p := compiled cmd 3 0
+  let c : BitProgram.Cfg 4 5 _ := ⟨some p.entry, fun _ => false,
+    fun i => if i = 3 then source else []⟩
+  let f := runFor p 20000 c
+  f.pc.isNone && f.stacks 0 == expectedRemaining &&
+    f.stacks 1 == expectedBudget && f.stacks 2 == [] &&
+    f.stacks 3 == source && f.stacks 4 == []
+
+#guard admissionCheck (loadChoices ports 3 4) (radixWords [2,0,5])
+  (radixWords [2,0,5]) []
+#guard admissionCheck (loadChoices ports 3 4) [] [] []
+#guard admissionCheck (loadSingleton ports 3 4) [] (radixWord 0) []
+#guard admissionCheck (loadSingleton ports 3 4) (List.replicate 7 true) (radixWord 7) []
+#guard admissionCheck (loadAssignments ports 3 4) [] [] []
+#guard admissionCheck (loadAssignments ports 3 4) (List.replicate 6 true)
+  (List.replicate 6 true) (List.replicate 6 true)
 
 end GIR.Complexity.ProducerControl.Fixtures
