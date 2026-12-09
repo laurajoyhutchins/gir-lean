@@ -65,7 +65,8 @@ theorem direct_scheme_valid (g k n : Nat) (f : GIR.CNF.Formula)
     intro other ho _
     exact (hd other ho).trans (hd gamma hga).symm
   · intro x axis _ eta gamma he _ _
-    rw [hd eta he]
+    have h := hd eta he
+    subst eta
     rfl
 
 #print axioms direct_scheme_valid
@@ -112,9 +113,8 @@ theorem countGeographicScheduledNarrow_eq (a b g n : Nat) (f : GIR.CNF.Formula) 
     · by_cases hg : 2 ≤ g
       · have hk := scheduled_k_pos b (by omega)
         by_cases hs : n < paddingThreshold g (universalK (4*b))
-        · simp only [countGeographicScheduledNarrow,countGeographicScheduled,ha,hab,hg,
-            decide_true, Bool.and_true, Bool.not_true, if_false,hs,if_true]
-          exact countGeographicDirect_width_invariant g 1 (universalK (4*b)) n f hg (by decide) hk
+        · simpa [countGeographicScheduledNarrow,countGeographicScheduled,ha,hab,hg,hs] using
+            countGeographicDirect_width_invariant g 1 (universalK (4*b)) n f hg (by decide) hk
         · simp [countGeographicScheduledNarrow,countGeographicScheduled,ha,hab,hg,hs]
       · simp [countGeographicScheduledNarrow,countGeographicScheduled,ha,hab,hg]
     · simp [countGeographicScheduledNarrow,countGeographicScheduled,ha,hab]
