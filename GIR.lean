@@ -163,6 +163,7 @@ import GIR.Complexity.Machine.ProducerChoiceExecution
 import GIR.Complexity.Machine.ProducerControlBridge
 import GIR.Complexity.Machine.ProducerUnaryRepeat
 import GIR.Complexity.Machine.ProducerArchiveCopy
+import GIR.Complexity.Machine.ProducerAdviceArchive
 import GIR.Complexity.Machine.ProducerControlFixtures
 
 /-! Public import root. No final ETH theorem is asserted. -/
