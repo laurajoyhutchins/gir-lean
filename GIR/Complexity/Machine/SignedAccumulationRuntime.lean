@@ -139,7 +139,8 @@ theorem command_eval (W D B : Nat) (z : Int) (p q : Poly) (d : Data)
   have hproj : view b = RecordPrograms.state PairReplay.outer (view d)
       false true false (d.stacks 51) w := by
     apply congrArg₂ StructuredProgram.State.mk
-    · rw [hr]
+    · change (view b).regs = _
+      rw [hr]
       funext i
       by_cases h1 : i = 65 <;> by_cases h2 : i = 66 <;> by_cases h3 : i = 67 <;>
         simp_all [RecordPrograms.state,PairReplay.outer,view,projectState,rowRegs]
@@ -147,7 +148,8 @@ theorem command_eval (W D B : Nat) (z : Int) (p q : Poly) (d : Data)
       by_cases hi : i = 46
       · subst i
         exact hb46
-      · rw [hframe i hi]
+      · change (view b).stacks i = _
+        rw [hframe i hi]
         by_cases h51 : i = 51 <;>
           simp_all [RecordPrograms.state,PairReplay.outer,view,projectState,rowStacks]
   obtain ⟨m,next,hmn,hnext,hrow⟩ :=
