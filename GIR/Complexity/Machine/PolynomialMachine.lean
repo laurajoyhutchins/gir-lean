@@ -232,21 +232,13 @@ theorem loop_eval (cap : List Bool) (axis K : Nat) (ws : List TermWords)
     have hmid := Option.some.inj hv
     rw [← hmid]
     exact ha.2
-  have hbudget : ∀ rest : List TermWords,
-      IndexedRecordTraversal.budget TermWords.payload cost rest = budget cap axis K rest := by
-    intro rest
-    induction rest with
-    | nil => rfl
-    | cons w rest ih =>
-      change (6*w.payload.length+cost w+7) +
-        IndexedRecordTraversal.budget TermWords.payload cost rest =
-        (6*w.payload.length+TermMachine.cost cap axis w (K+1)+7) +
-          budget cap axis K rest
-      rw [ih]
+  have hbudget : IndexedRecordTraversal.budget TermWords.payload cost ws =
+      budget cap axis K ws :=
+    IndexedRecordTraversal.budget_eq_sum TermWords.payload cost ws
   obtain ⟨t,next,ht,hfinal,he⟩ :=
     IndexedRecordTraversal.loop_run ports TermMachine.command TermWords.payload cost
       R suffix contract ws base ⟨h,rfl⟩
-  rw [hbudget ws] at ht
+  rw [hbudget] at ht
   exact ⟨t,next,ht,hfinal.1,hfinal.2,he⟩
 
 /-- No callback premise remains: this is the actual finite polynomial
