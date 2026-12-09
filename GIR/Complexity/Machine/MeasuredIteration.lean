@@ -101,6 +101,14 @@ theorem measuredWalk {α : Sort*} {r s : Nat}
   omega
 
 
+/-- The ordered tail cursor has one finite walk, shared by time-only and
+peak-space list specializations. -/
+theorem listCursorWalk {α : Type u} (xs : List α) :
+    FiniteCursorWalk List.tail (fun ys => !ys.isEmpty) xs.length xs [] := by
+  induction xs with
+  | nil => exact .nil []
+  | cons x xs ih => exact .cons rfl ih
+
 /-- Common specialization for an ordered, non-short-circuiting list scan.
 The list is a mathematical cursor, not an executable allocation. -/
 theorem measuredList {α : Type*} {r s : Nat}
@@ -113,14 +121,8 @@ theorem measuredList {α : Type*} {r s : Nat}
     (baseBudget : 1 ≤ budget []) (xs : List α) (d : State r s)
     (initial : R xs d) :
     ∃ t next, t ≤ budget xs ∧ Eval (.while test body) t d next ∧ R [] next := by
-  have walk : ∀ ys : List α,
-      FiniteCursorWalk List.tail (fun ys => !ys.isEmpty) ys.length ys [] := by
-    intro ys
-    induction ys with
-    | nil => exact .nil []
-    | cons y ys ih => exact .cons rfl ih
   refine measuredWalkBudget List.tail (fun ys => !ys.isEmpty) test body
-    (fun _ ys => budget ys) R guard ?_ xs.length xs [] d (walk xs) rfl baseBudget initial
+    (fun _ ys => budget ys) R guard ?_ xs.length xs [] d (listCursorWalk xs) rfl baseBudget initial
   intro k ys e hrun hR
   cases ys with
   | nil => simp at hrun
@@ -405,6 +407,27 @@ theorem measuredWalkBudgetPeak {α : Sort*} {r s : Nat}
       PeakEval.while_true ((guard c e he).trans hc) (safe c e he) hb hw)
     baseBudget initial
 
+/-- Ordered list scan with the same time accounting and one peak
+allowance for every actual callback and guard. -/
+theorem measuredListPeak {α : Type u} {r s : Nat}
+    (test : Fin r) (body : Cmd r s) (budget : List α → Nat) (S : Nat)
+    (R : List α → State r s → Prop)
+    (guard : ∀ xs d, R xs d → d.regs test = !xs.isEmpty)
+    (safe : ∀ xs d, R xs d → BitProgram.stackBits d.stacks ≤ S)
+    (advance : ∀ x xs d, R (x::xs) d →
+      ∃ t next, t + budget xs + 1 ≤ budget (x::xs) ∧
+        PeakEval S body t d next ∧ R xs next)
+    (baseBudget : 1 ≤ budget []) (xs : List α) (d : State r s)
+    (initial : R xs d) :
+    ∃ t next, t ≤ budget xs ∧ PeakEval S (.while test body) t d next ∧ R [] next := by
+  refine measuredWalkBudgetPeak List.tail (fun ys => !ys.isEmpty) test body
+    (fun _ ys => budget ys) S R guard safe ?_ xs.length xs [] d
+    (listCursorWalk xs) rfl baseBudget initial
+  intro k ys e hrun hR
+  cases ys with
+  | nil => simp at hrun
+  | cons y ys => exact advance y ys e hR
+
 /-- Link the bounded command to its standalone instruction table and
 retain the peak bound through the final physical halt. -/
 theorem PeakEval.compiled_halt {r s : Nat} {cmd : Cmd r s} {S n : Nat}
@@ -446,6 +469,12 @@ theorem eval_halt_prefix_space {r s : Nat} {cmd : Cmd r s} {n T : Nat}
 
 #print axioms measuredWalkCertificate
 #print axioms measuredWalkBudgetPeak
+#print axioms measuredListPeak
+#print axioms PeakEval.seq_max
+#print axioms PeakEval.ite_true
+#print axioms PeakEval.ite_false
+#print axioms PeakEval.call
+#print axioms SpaceTrace.relocate
 #print axioms PeakEval.compiled_halt
 #print axioms SpaceTrace.prefix_le
 #print axioms measuredWalkBudget
