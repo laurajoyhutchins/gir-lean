@@ -60,15 +60,12 @@ theorem scalarStacks_inj : Function.Injective scalarStacks := by
   by_cases hi : i = 17 <;> by_cases hj : j = 17
   · rw [hi,hj]
   · have hv := congrArg Fin.val h
-    simp [scalarStacks,hi,hj] at hv
-    omega
+    simp [scalarStacks,hi,hj] at hv <;> omega
   · have hv := congrArg Fin.val h
-    simp [scalarStacks,hi,hj] at hv
-    omega
+    simp [scalarStacks,hi,hj] at hv <;> omega
   · apply Fin.ext
     have hv := congrArg Fin.val h
-    simp [scalarStacks,hi,hj] at hv
-    omega
+    simp [scalarStacks,hi,hj] at hv <;> omega
 
 def collisionView (a : Data) := projectState collisionRegs collisionStacks a
 def candidateView (a : Data) := projectState candidateRegs candidateStacks a
