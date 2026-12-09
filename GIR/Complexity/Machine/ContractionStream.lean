@@ -7,6 +7,7 @@ and complete polynomial. This consumes a preloaded stream; a generator of
 GIR contractions must still be supplied by the geographic algorithm. -/
 namespace GIR.Complexity.ContractionStream
 open OAI.Algorithms.SubexponentialSAT
+open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls BinaryArithmetic ProgramEncoding
 open ContractionBatch (Batch)
 open PolynomialMachine (mass)
@@ -138,6 +139,76 @@ theorem loop_eval (cap : List Bool) (K : Nat) (bs : List Batch) (base : Data)
   obtain ⟨t,next,ht,hfinal,hvalue,he⟩ :=
     IndexedRecordTraversal.loop_fold_run ports callback Batch.payload (callbackBudget cap K)
       (bounded cap K) observe update suffix contract bs base hi
+  have sum_fold : bs.foldl update (observe base) =
+      observe base+(bs.map (Batch.value (toNat cap))).sum := by
+    dsimp only [update]
+    rw [← List.foldl_map,List.sum_eq_foldr,List.foldl_eq_apply_foldr]
+
+  rw [sum_fold] at hvalue
+  exact ⟨t,next,ht,hfinal,hvalue,he⟩
+
+/-- The framed stream retains only the cap and the two canonical
+magnitude buckets at a batch boundary. -/
+theorem workspace_bits_le (cap : List Bool) (K : Nat) (bs : List Batch)
+    (d : Data) (h : bounded cap K bs d) :
+    stackBits (IndexedRecordTraversal.workspace ports d).stacks ≤ cap.length+2*(K+1) := by
+  have hr := h.1.1
+  have h0 := h.1.2
+  have h5 : d.stacks 5 = cap := hr.1
+  obtain ⟨hp,hn⟩ := (PolynomialMachine.canonical_iff (localState d)).mp hr.2.1
+  have hp' : (totals d).positive ≤ 2^K := by
+    have hm := h.2
+    unfold mass at hm
+    omega
+  have hn' : (totals d).negative ≤ 2^K := by
+    have hm := h.2
+    unfold mass at hm
+    omega
+  have h7 : (d.stacks 7).length ≤ K+1 := by
+    change ((localState d).stacks 7).length ≤ K+1
+    rw [hp]
+    exact binaryNat_length_le hp'
+  have h8 : (d.stacks 8).length ≤ K+1 := by
+    change ((localState d).stacks 8).length ≤ K+1
+    rw [hn]
+    exact binaryNat_length_le hn'
+  have h1 : d.stacks 1 = [] := hr.2.2 1 (by decide)
+  have h2 : d.stacks 2 = [] := hr.2.2 2 (by decide)
+  have h3 : d.stacks 3 = [] := hr.2.2 3 (by decide)
+  have h4 : d.stacks 4 = [] := hr.2.2 4 (by decide)
+  have h6 : d.stacks 6 = [] := hr.2.2 6 (by decide)
+  have h9 : d.stacks 9 = [] := hr.2.2 9 (by decide)
+  have h10 : d.stacks 10 = [] := hr.2.2 10 (by decide)
+  have h11 : d.stacks 11 = [] := hr.2.2 11 (by decide)
+  simp [stackBits,Fin.sum_univ_succ,IndexedRecordTraversal.workspace,RecordPrograms.state,
+    ports,h0,h1,h2,h3,h4,h5,h6,h9,h10,h11]
+  omega
+
+/-- The outer stream peak depends on the largest single batch visit,
+not the sum of the execution times of all batches. -/
+theorem loop_peak_eval (cap : List Bool) (K : Nat) (bs : List Batch) (base : Data)
+    (hi : bounded cap K bs base) (suffix : List Bool) :
+    let C := IndexedRecordTraversal.peakVisit Batch.payload (callbackBudget cap K) bs
+    let S := cap.length+2*(K+1)+(Encoding.encodeList id (bs.map Batch.payload)).length+suffix.length+C
+    ∃ t next, t ≤ 1+budget cap K bs ∧ bounded cap K [] next ∧
+      (totals next).value = (totals base).value+(bs.map (Batch.value (toNat cap))).sum ∧
+      ProducerControl.PeakEval S (RecordPrograms.loop ports callback) t
+        (RecordPrograms.afterTag ports base (bs.map Batch.payload) suffix)
+        (RecordPrograms.state ports next false true false suffix []) := by
+  dsimp only
+  let update := fun (a : Int) (b : Batch) => a+b.value (toNat cap)
+  let observe := fun a : Data => (totals a).value
+  have contract : IndexedRecordTraversal.FoldContract ports callback Batch.payload
+      (callbackBudget cap K) (bounded cap K) observe update suffix := by
+    intro b rest a ha
+    let tail := Encoding.encodeList id (rest.map Batch.payload) ++ suffix
+    exact callback_eval cap K b rest a ha tail
+  obtain ⟨t,next,ht,hfinal,hvalue,he⟩ :=
+    IndexedRecordTraversal.loop_fold_peak_uniform_run ports callback Batch.payload (callbackBudget cap K)
+      (bounded cap K) observe update suffix (cap.length+2*(K+1))
+      (IndexedRecordTraversal.peakVisit Batch.payload (callbackBudget cap K) bs)
+      contract (workspace_bits_le cap K) bs base hi
+      (IndexedRecordTraversal.visit_le_peakVisit Batch.payload (callbackBudget cap K) bs)
   have sum_fold : bs.foldl update (observe base) =
       observe base+(bs.map (Batch.value (toNat cap))).sum := by
     dsimp only [update]
