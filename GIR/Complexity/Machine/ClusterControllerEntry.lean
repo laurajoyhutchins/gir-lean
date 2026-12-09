@@ -4,9 +4,9 @@ import GIR.Complexity.Machine.ClusterEntry
 /-! Lift the physical cluster initializer into the controller's live
 workspace without disturbing the source services or traversal ports. -/
 namespace GIR.Complexity.ClusterAssignmentController
-open GIR.Algebra GIR.RobustRetrieval
+open GIR.Counting GIR.Algebra GIR.Scheme GIR.RobustRetrieval
 open OAI.Algorithms.SubexponentialSAT StructuredCalls
-open PrefixPolynomialStorage ProducerControl
+open PrefixPolynomialStorage ProducerControl ClusterAssignmentAdmission
 
 def initializeCluster (R S : Nat) : Code R S :=
   liftCommand ClusterEntry.command 0 0 (regs R) (stackMap S)
@@ -49,5 +49,48 @@ theorem initialize_eval {R S : Nat} (W M n : Nat) (emit : Mask → Option Poly)
     rw [hv]
     exact ⟨hboundary,hP d e hregs hstacks hinit⟩
 
+/-- One fixed cluster command, from a freshly allocated workspace to
+the complete ordered cluster sum. Only the actual check and factor
+preparation leaf contract remains to be supplied by the producer. -/
+def runCluster {R S : Nat} (check prepare : Code R S) : Code R S :=
+  .seq (initializeCluster R S) (command check prepare)
+
+theorem runCluster_eval {R S : Nat} (s : Scheme I H) (eta gamma : H)
+    (axis color M : Nat) (mask : Mask)
+    (check prepare : Code R S) (B : Nat) (P : Data R S → Prop)
+    (hP : ServiceFrame P)
+    (hStable : ∀ a b, Outside (ports R S) a b → P a → P b)
+    (contract : OrderedLeafContract (ports R S) (visit check prepare)
+      (Boundary s.width M (emission s eta gamma axis color mask) P) B
+      (assignmentWords s axis color))
+    (d : Data R S) (down running : Bool)
+    (hw : (view d).stacks 52 = List.replicate s.width true)
+    (hempty : ∀ i : Fin 110, i ≠ 52 → (view d).stacks i = []) :
+    let n := ((List.range s.variables.length).filter
+      (fun j => (s.variables[j]!)[axis]! == color)).length
+    MaskRep (ports R S) (fun (_ : List Mask) e => P e)
+      ⟨n,n,[],down,running,[]⟩ d →
+    ∃ t e, Eval (runCluster check prepare) t d e ∧
+      t ≤ ClusterEntry.allowance s.width+1+(2*maskNodeCount n n)*(B+11)+3 ∧
+      ClusterLifecycle.boundary s.width M
+        (schemeClusterSum s eta gamma axis color (s.incidences.zip mask)) (view e) ∧
+      P e ∧ e.stacks (ports R S).remaining = List.replicate n true ∧
+      e.stacks (ports R S).budget = List.replicate n true ∧
+      e.stacks (ports R S).path = [] := by
+  dsimp only
+  intro hinitial
+  let n := ((List.range s.variables.length).filter
+    (fun j => (s.variables[j]!)[axis]! == color)).length
+  obtain ⟨u,a,hu,hucost,ha⟩ := initialize_eval s.width M n
+    (emission s eta gamma axis color mask) P hP d down running hw hempty hinitial
+  obtain ⟨v,e,hvCost,hv,hout,hPout,hN,hC,hpath⟩ :=
+    command_eval s eta gamma axis color s.width M mask check prepare B P hStable
+      contract a down running ha
+  refine ⟨u+v,e,hu.seq hv,?_,hout,hPout,hN,hC,hpath⟩
+  change v ≤ (2*maskNodeCount n n)*(B+11)+3 at hvCost
+  change u+v ≤ ClusterEntry.allowance s.width+1+(2*maskNodeCount n n)*(B+11)+3
+  omega
+
+#print axioms runCluster_eval
 #print axioms initialize_eval
 end GIR.Complexity.ClusterAssignmentController
