@@ -1,0 +1,30 @@
+name: Export private GIR source for offline kernel replay
+on:
+  push:
+    branches: [local-replay/cluster-202]
+    paths: ['.github/workflows/local-replay-export.yml']
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 5179cd30beb6d3830eeb77ee43774f47b99fa449
+          persist-credentials: false
+      - name: Export exact source tree
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/gir-source"
+          git archive --format=tar HEAD > "$RUNNER_TEMP/gir-source/source.tar"
+          git ls-tree -r HEAD > "$RUNNER_TEMP/gir-source/tree.ls-tree"
+          git rev-parse HEAD HEAD^{tree} > "$RUNNER_TEMP/gir-source/revision.txt"
+          cd "$RUNNER_TEMP/gir-source"
+          sha256sum source.tar tree.ls-tree revision.txt > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gir-source-5179cd3
+          path: ${{ runner.temp }}/gir-source/
+          retention-days: 1
