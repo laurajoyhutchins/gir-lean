@@ -4,7 +4,7 @@ import GIR.Complexity.Machine.InsertionReset
 replacement, terminal splice and reset are fixed finite commands.
 The resource inequality pays for the actual physical workspace reset. -/
 namespace GIR.Complexity.MeasuredInsertion
-open GIR.Counting GIR.Algebra GIR.Scheme
+open GIR.Algebra
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls ProgramEncoding

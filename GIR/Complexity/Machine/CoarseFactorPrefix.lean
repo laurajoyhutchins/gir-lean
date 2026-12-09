@@ -8,7 +8,7 @@ and mass using the number of factors already consumed, not the final
 cancelled product. These are the mathematical premises needed by the
 measured multiplication loop, not a second multiplication algorithm. -/
 namespace GIR.Complexity.CoarseSimulation
-open GIR.Counting GIR.Algebra GIR.Scheme
+open GIR.Algebra
 
 theorem productFold_support (u D A : Nat) (fs : List Poly) (acc : Poly)
     (ha : KeysWithin (BoundedKey u A) acc) (hn : (keys acc).Nodup)

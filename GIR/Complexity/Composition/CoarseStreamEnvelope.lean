@@ -41,7 +41,7 @@ theorem allowance_le (C W H L S J M : Nat)
 
 /-- One shared envelope for all six actual scheduled resource dimensions.
 No premise about generating a stream is hidden in this definition. -/
-def common (a b g n : Nat) (f : Formula) : Nat :=
+def common (a b g n : Nat) (f : GIR.CNF.Formula) : Nat :=
   (upperExponent (scheduledCap a b g n)+1) +
     (preparedView (scheduledPrepared a b g n f)).width +
     coordinateWidth a b g n f +
@@ -51,7 +51,7 @@ def common (a b g n : Nat) (f : Formula) : Nat :=
 /-- Combined input, consumer and canonical output allowance. This is the
 numerical bound appearing at the preloaded exact-count trace boundary,
 including its prefix-space allowance, rather than just output size. -/
-theorem scheduled_preloaded_le (a b g n : Nat) (f : Formula) :
+theorem scheduled_preloaded_le (a b g n : Nat) (f : GIR.CNF.Formula) :
     ScheduledStreamInput.inputBound a b g n f +
       ScheduledStreamInput.timeBound a b g n f +
       234*scheduledBucketExponent a b g n f+365 ≤
@@ -105,10 +105,10 @@ hypothesis concerns the reduced size N; the schedule depends only on n. -/
 theorem uniform_support_rate (C : Nat) :
     ∃ E : Nat → Nat, SublinearExponent E ∧
       ∀ n N, N ≤ C*(scheduleScale n)^4*n →
-      ∀ f : Formula, validGraph N (f.map (List.map Prod.fst)) = true →
+      ∀ f : GIR.CNF.Formula, validGraph N (f.map (List.map Prod.fst)) = true →
         supportBound 1 (scheduleRate n) (scheduleRate n) N f ≤ 2^(E n) := by
   let D := 10240*(upperExponent (30720*C+1)+40)
-  refine ⟨fun n => D*(growthScale n)^15*((n+2).log2+1),
+  refine ⟨fun n => D*(scheduleScale n)^15*((n+2).log2+1),
     logarithmic_support_sublinear D 15, ?_⟩
   intro n N hN f hv
   let s := scheduleScale n
@@ -181,8 +181,8 @@ theorem uniform_support_rate (C : Nat) :
         rw [Nat.add_mul]
         omega)
       _ = _ := by unfold D U; ring
-  change (W*cap+1)^W ≤ 2^(D*(growthScale n)^15*((n+2).log2+1))
-  have hscale : growthScale n = s := rfl
+  change (W*cap+1)^W ≤ 2^(D*(scheduleScale n)^15*((n+2).log2+1))
+  have hscale : scheduleScale n = s := rfl
   rw [hscale]
   calc
     _ ≤ (2^(U+20*(P+1)))^W := Nat.pow_le_pow_left hpow W
@@ -248,7 +248,7 @@ theorem upperExponent_le_succ (x : Nat) : upperExponent x ≤ x+1 :=
 /-- The four numerical dimensions of the actual consumer have a fixed
 polynomial allowance even with extremely loose binary-width estimates.
 In particular the bound never charges coefficient magnitude as bit width. -/
-theorem numeric_dimensions_le (N r : Nat) (f : Formula)
+theorem numeric_dimensions_le (N r : Nat) (f : GIR.CNF.Formula)
     (hr : 3 ≤ r)
     (hv : validGraph N (f.map (List.map Prod.fst)) = true) :
     let k := universalK (4*r)
@@ -340,7 +340,7 @@ This does not establish the cost of producing the preloaded configuration. -/
 theorem uniform_preloaded_rate (C : Nat) :
     ∃ E : Nat → Nat, SublinearExponent E ∧
       ∀ n N, N ≤ C*(scheduleScale n)^4*n →
-      ∀ f : Formula, validGraph N (f.map (List.map Prod.fst)) = true →
+      ∀ f : GIR.CNF.Formula, validGraph N (f.map (List.map Prod.fst)) = true →
         let r := scheduleRate n
         let X := N+f.length+scheduleWidth n+r+1
         ScheduledStreamInput.inputBound 1 r r N f +

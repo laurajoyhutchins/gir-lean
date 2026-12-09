@@ -4,7 +4,7 @@ import GIR.Complexity.Machine.MeasuredInsertion
 encoded accumulator is bounded by its admitted number of records and
 their individual widths. No cost for a semantic search is assumed. -/
 namespace GIR.Complexity.InsertionResources
-open GIR.Counting GIR.Algebra GIR.Scheme
+open GIR.Algebra
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls ProgramEncoding

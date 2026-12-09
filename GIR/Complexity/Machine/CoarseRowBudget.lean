@@ -6,7 +6,7 @@ import GIR.Complexity.Machine.MeasuredPolynomialFold
 The inner execution/refinement is owned by that workstream; this file
 does not redefine its commands or assume the outer callback is proved. -/
 namespace GIR.Complexity.CoarseSimulation
-open GIR.Counting GIR.Algebra GIR.Scheme MeasuredPolynomialFold
+open GIR.Algebra MeasuredPolynomialFold
 open OAI.Algorithms.SubexponentialSAT
 open ProgramEncoding
 

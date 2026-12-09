@@ -8,7 +8,7 @@ right replay scratch 50, outer source 51. Inner payload is the actual
 right operand at 24; the outer payload is the left archive at 46.
 Registers 62--64 and 65--67 are disjoint iterator controls. -/
 namespace GIR.Complexity.PairReplay
-open GIR.Counting GIR.Algebra GIR.Scheme
+open GIR.Algebra
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls ProgramEncoding

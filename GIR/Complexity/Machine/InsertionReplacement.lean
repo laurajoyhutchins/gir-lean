@@ -6,7 +6,7 @@ The reversed query on 7 and canonical sum on 13/25 are preserved.
 The output on 22 is the reversed exact TermWords payload. Ports 19–23
 are fixed scratch; no coordinate or coefficient is encoded externally. -/
 namespace GIR.Complexity.InsertionReplacement
-open GIR.Counting GIR.Algebra GIR.Scheme
+open GIR.Algebra
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls ProgramEncoding

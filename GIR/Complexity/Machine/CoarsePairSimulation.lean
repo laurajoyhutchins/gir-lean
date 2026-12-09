@@ -8,7 +8,7 @@ or insertion command is introduced. The caller still supplies the
 proved degree, mass, record width and accumulator invariants. -/
 namespace GIR.Complexity.CoarseSimulation
 
-open GIR.Counting GIR.Algebra GIR.Scheme
+open GIR.Algebra
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open StructuredCalls

@@ -7,7 +7,7 @@ original payload. The parsed magnitude and sign are retained for a hit;
 the exact reversed record remains available for re-emission on a miss.
 The query key is already loaded and is never decoded by the comparator. -/
 namespace GIR.Complexity.InsertionRecordInspection
-open GIR.Counting GIR.Algebra GIR.Scheme
+open GIR.Algebra
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls

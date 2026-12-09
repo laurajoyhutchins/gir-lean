@@ -6,7 +6,7 @@ the real nested multiplication. Both operand masses are bounded
 separately as well as their product: if one polynomial is zero, the
 product mass alone cannot bound the other operand. -/
 namespace GIR.Complexity.CoarseSimulation
-open GIR.Counting GIR.Algebra GIR.Scheme PrefixPolynomialStorage
+open GIR.Algebra PrefixPolynomialStorage
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open StructuredCalls
