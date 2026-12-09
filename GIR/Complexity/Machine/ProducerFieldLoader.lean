@@ -1,9 +1,7 @@
-import GIR.Complexity.Machine.RetrievalFactorFold
+import OAI.Algorithms.SubexponentialSAT.RecordPrograms
+import OAI.Algorithms.SubexponentialSAT.ListRegisterProgram
 
-/-! Fixed, physical field loading and reusable workspace cleanup.
-A field is read by the existing finite framed parser, then transferred
-from its reversed scratch to the destination. Every command argument
-here is a static port choice, never data-dependent generated code. -/
+/-! Fixed physical field loading and reusable workspace cleanup. -/
 namespace GIR.Complexity.ProducerFieldLoader
 open OAI.Algorithms.SubexponentialSAT
 open BitProgram StructuredCalls ProgramEncoding
@@ -34,8 +32,7 @@ theorem clearMany_eval {r s : Nat} (value present : Fin r)
       b.stacks = clearManyStacks is a.stacks ∧
       (∀ j : Fin r, j ≠ value → j ≠ present → b.regs j = a.regs j) := by
   induction is generalizing a with
-  | nil =>
-    exact ⟨0,a,.base (.skip _),by simp,rfl,by intros; rfl⟩
+  | nil => exact ⟨0,a,.base (.skip _),by simp,rfl,by intros; rfl⟩
   | cons i is ih =>
     let c : State r s := ⟨readRegs a.regs value present none,
       StackRoutines.clearStacks i a.stacks⟩
@@ -45,15 +42,16 @@ theorem clearMany_eval {r s : Nat} (value present : Fin r)
     obtain ⟨n,b,hb,hn,hs,hr⟩ := ih c
     have hlen (j : Fin s) : (c.stacks j).length ≤ (a.stacks j).length := by
       by_cases h : j = i <;> simp [c,StackRoutines.clearStacks,h]
-    have hsum : (is.map (fun j => 2*(c.stacks j).length+3)).sum ≤
-        (is.map (fun j => 2*(a.stacks j).length+3)).sum := by
-      induction is with
+    have hsumAll (js : List (Fin s)) : (js.map (fun j => 2*(c.stacks j).length+3)).sum ≤
+        (js.map (fun j => 2*(a.stacks j).length+3)).sum := by
+      induction js with
       | nil => simp
       | cons j js ih' =>
         simp only [List.map_cons,List.sum_cons]
         have hj := hlen j
         omega
-    refine ⟨_,b,hc.seq hb,?_,hs,?_⟩
+    have hsum := hsumAll is
+    refine ⟨(2*(a.stacks i).length+3)+n,b,hc.seq hb,?_,hs,?_⟩
     · simp only [List.map_cons,List.sum_cons]
       omega
     · intro j hv hp
@@ -64,16 +62,15 @@ def readField {r s : Nat} (p : RecordPrograms.Ports r s) (dst : Fin s) : Cmd r s
     (.seq (RecordPrograms.reader p)
       (.call (StackRoutines.transferProgram p.payload dst p.tag p.present)))
 
-/-- One actual field load. The destination is empty, the rest of the
-record cursor and every unrelated physical stack are retained. -/
-theorem readField_eval {r s : Nat} (p : RecordPrograms.Ports r s) (dst : Fin s)
+theorem readField_eval_frame {r s : Nat} (p : RecordPrograms.Ports r s) (dst : Fin s)
     (hdsrc : dst ≠ p.source) (hdpayload : dst ≠ p.payload)
     (a : State r s) (bits tail : List Bool)
     (hs : a.stacks p.source = true::(Encoding.frame bits++tail))
     (hp : a.stacks p.payload = []) (hd : a.stacks dst = []) :
     ∃ b, Eval (readField p dst) (9*bits.length+8) a b ∧
       b.stacks p.source = tail ∧ b.stacks p.payload = [] ∧ b.stacks dst = bits ∧
-      (∀ i : Fin s, i ≠ p.source → i ≠ p.payload → i ≠ dst → b.stacks i = a.stacks i) := by
+      (∀ i : Fin s, i ≠ p.source → i ≠ p.payload → i ≠ dst → b.stacks i = a.stacks i) ∧
+      (∀ i : Fin r, i ≠ p.tag → i ≠ p.present → i ≠ p.found → b.regs i = a.regs i) := by
   let v := a.regs p.tag
   let pr := a.regs p.present
   let f := a.regs p.found
@@ -94,7 +91,7 @@ theorem readField_eval {r s : Nat} (p : RecordPrograms.Ports r s) (dst : Fin s)
   rw [hcp,List.length_reverse] at h
   have hb : Eval (.call (StackRoutines.transferProgram p.payload dst p.tag p.present))
       (3*bits.length+3) c b := .call _ h
-  refine ⟨b,?_,?_,?_,?_,?_⟩
+  refine ⟨b,?_,?_,?_,?_,?_,?_⟩
   · rw [show 9*bits.length+8 = 1+((6*bits.length+4)+(3*bits.length+3)) by omega]
     exact hpop.seq (hread.seq hb)
   · exact (StackRoutines.transferStacks_frame p.payload dst p.source c.stacks
@@ -105,8 +102,23 @@ theorem readField_eval {r s : Nat} (p : RecordPrograms.Ports r s) (dst : Fin s)
   · intro i hi hj hk
     exact (StackRoutines.transferStacks_frame p.payload dst i c.stacks hj hk).trans
       (RecordPrograms.state_stack_frame p a _ _ _ _ _ i hi hj)
+  · intro i ht hp hf
+    exact (StackRoutines.readRegs_frame _ _ _ _ _ ht hp).trans
+      (RecordPrograms.state_register_frame p a _ _ _ _ _ i ht hp hf)
+
+theorem readField_eval {r s : Nat} (p : RecordPrograms.Ports r s) (dst : Fin s)
+    (hdsrc : dst ≠ p.source) (hdpayload : dst ≠ p.payload)
+    (a : State r s) (bits tail : List Bool)
+    (hs : a.stacks p.source = true::(Encoding.frame bits++tail))
+    (hp : a.stacks p.payload = []) (hd : a.stacks dst = []) :
+    ∃ b, Eval (readField p dst) (9*bits.length+8) a b ∧
+      b.stacks p.source = tail ∧ b.stacks p.payload = [] ∧ b.stacks dst = bits ∧
+      (∀ i : Fin s, i ≠ p.source → i ≠ p.payload → i ≠ dst → b.stacks i = a.stacks i) := by
+  obtain ⟨b,he,hs',hp',hd',hf,_⟩ := readField_eval_frame p dst hdsrc hdpayload a bits tail hs hp hd
+  exact ⟨b,he,hs',hp',hd',hf⟩
 
 #print axioms clearManyStacks_apply
 #print axioms clearMany_eval
 #print axioms readField_eval
+#print axioms readField_eval_frame
 end GIR.Complexity.ProducerFieldLoader

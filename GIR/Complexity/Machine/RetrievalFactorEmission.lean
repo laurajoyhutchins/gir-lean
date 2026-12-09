@@ -31,7 +31,7 @@ theorem reverse_eval (v p keep : Bool) (bits work out : List Bool) :
       filterState false false keep [] work out bits.reverse := by
     apply congrArg₂ StructuredProgram.State.mk
     · funext i; fin_cases i <;> rfl
-    · funext i; fin_cases i <;> rfl
+    · funext i; fin_cases i <;> first | rfl | simp [d,StackRoutines.transferStacks,filterState,SubexpPostfixControl.quadruple]
   have hlen : (d.stacks 0).length = bits.length := rfl
   rw [hlen] at h
   have h' : Eval reversePayload (3*bits.length+3) d
