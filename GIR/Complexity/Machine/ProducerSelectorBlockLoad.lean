@@ -145,4 +145,194 @@ theorem readSlot_eval (u : Mask) (axis : Nat) (s : Slot) (d : Data)
           ((br i h9 h10 h11).trans (ar i h9 h10))))))
 
 #print axioms readSlot_eval
+
+/-- Proof-side update of the two framed accumulators. The executable
+callback does not call readRecords: it physically reads both fields,
+scans the masks, and writes the original variable ID. -/
+def update (u : Mask) (axis : Nat) (a : List Bool × List Bool)
+    (bits : List Bool) : List Bool × List Bool :=
+  match readRecords bits with
+  | some ([mask,word],[]) =>
+    (if disjoint u mask && !mask[axis]! then
+       ProducerSelectorRoute.prepend word a.1 else a.1,
+     if disjoint u mask && mask[axis]! then
+       ProducerSelectorRoute.prepend word a.2 else a.2)
+  | _ => a
+
+def measure (d : Data) : List Bool × List Bool := (d.stacks 4,d.stacks 5)
+
+def ValidPayload (u : Mask) (bits : List Bool) : Prop :=
+  ∃ s : Slot, bits = payload s ∧ u.length = s.mask.length
+
+def cost (u : Mask) (axis : Nat) (bits : List Bool) : Nat :=
+  40*(bits.length+u.length+axis+1)+100
+
+theorem slotCost_le (u : Mask) (axis : Nat) (s : Slot) :
+    slotCost u axis s ≤ cost u axis (payload s) := by
+  have hp : (payload s).length = 2*(s.mask.length+(s.edge.2+1))+5 := by
+    unfold payload
+    rw [encodeRecords_length]
+    simp [radixWord]
+    omega
+  unfold slotCost loadCost cost
+  rw [hp]
+  omega
+
+set_option maxHeartbeats 4000000 in
+theorem callback_contract (u : Mask) (axis : Nat) (ha : axis < u.length) :
+    RecordPrograms.CallbackContractWithOn outer callback (fun _ => false)
+      (cost u axis) (Invariant u axis)
+      (fun bits a b => measure b = update u axis (measure a) bits)
+      (ValidPayload u) := by
+  intro bits tail base hv hi
+  obtain ⟨s,rfl,hl⟩ := hv
+  let d := RecordPrograms.state outer base false true false tail (payload s).reverse
+  have df (i : Fin 12) (h11 : i ≠ 11) (h7 : i ≠ 7) :
+      d.stacks i = base.stacks i :=
+    RecordPrograms.state_stack_frame outer base false true false tail (payload s).reverse i h11 h7
+  have d11 : d.stacks 11 = tail := RecordPrograms.state_source outer base false true false tail (payload s).reverse
+  have d7 : d.stacks 7 = (payload s).reverse := RecordPrograms.state_payload outer base false true false tail (payload s).reverse
+  obtain ⟨t,a,ht,he,hready,a6,a7,a10,af,ar⟩ := readSlot_eval u axis s d
+    ⟨d7,(df 8 (by decide) (by decide)).trans hi.1,
+      (df 9 (by decide) (by decide)).trans hi.2.1,
+      (fun i hlt => (df i (by intro h; subst i; omega)
+        (by intro h; subst i; omega)).trans (hi.2.2.1 i hlt)),
+      (df 6 (by decide) (by decide)).trans hi.2.2.2.1,
+      (df 10 (by decide) (by decide)).trans hi.2.2.2.2.2⟩
+  obtain ⟨v,b,hv',hb,bz,b4,b5⟩ :=
+    ProducerSelectorRoute.command_eval u s.mask axis s.edge.2
+      (projectState routeRegs routeStacks a) hl ha hready
+  let e := embedState routeRegs routeStacks a b
+  have hrun := eval_liftCommand_from_state ProducerSelectorRoute.command 0 4
+    routeRegs routeStacks a routeRegs_inj routeStacks_inj hb
+  have ef (i : Fin 12) (hi : 6 ≤ i.val) : e.stacks i = a.stacks i := by
+    apply embedState_stack_frame
+    rintro ⟨j,hj⟩
+    have hlt : (routeStacks j).val < 6 := j.isLt
+    rw [hj] at hlt
+    omega
+  have er (i : Fin 15) (hi : 12 ≤ i.val) : e.regs i = d.regs i := by
+    apply Eq.trans _ (ar i hi)
+    apply embedState_register_frame
+    rintro ⟨j,hj⟩
+    have hlt : (routeRegs j).val < 12 := j.isLt
+    rw [hj] at hlt
+    omega
+  have es (i : Fin 6) : e.stacks (routeStacks i) = b.stacks i :=
+    embedState_stack routeRegs routeStacks a b routeStacks_inj i
+  have e11 : e.stacks 11 = tail :=
+    (ef 11 (by decide)).trans ((af 11 (by decide) (by decide) (by decide)).trans d11)
+  have e7 : e.stacks 7 = [] := (ef 7 (by decide)).trans a7
+  have hself : RecordPrograms.state outer e false true false tail [] = e :=
+    RecordPrograms.state_eq_self outer e false true false tail []
+      ((er 12 (by decide)).trans (RecordPrograms.state_tag outer base false true false tail (payload s).reverse))
+      ((er 13 (by decide)).trans (RecordPrograms.state_present outer base false true false tail (payload s).reverse))
+      ((er 14 (by decide)).trans (RecordPrograms.state_found outer base false true false tail (payload s).reverse))
+      e11 e7
+  refine ⟨t+(v+1),e,?_,?_,?_,?_⟩
+  · have hcost := slotCost_le u axis s
+    unfold slotCost at hcost
+    omega
+  · refine ⟨?_,?_,?_,(ef 6 (by decide)).trans a6,e7,(ef 10 (by decide)).trans a10⟩
+    · exact (ef 8 (by decide)).trans ((af 8 (by decide) (by decide) (by decide)).trans
+        ((df 8 (by decide) (by decide)).trans hi.1))
+    · exact (ef 9 (by decide)).trans ((af 9 (by decide) (by decide) (by decide)).trans
+        ((df 9 (by decide) (by decide)).trans hi.2.1))
+    · intro i hlt
+      let j : Fin 6 := ⟨i.val,by omega⟩
+      have hj : routeStacks j = i := Fin.ext rfl
+      rw [← hj,es]
+      exact bz j hlt
+  · have a4 : a.stacks 4 = base.stacks 4 :=
+      (af 4 (by decide) (by decide) (by decide)).trans (df 4 (by decide) (by decide))
+    have a5 : a.stacks 5 = base.stacks 5 :=
+      (af 5 (by decide) (by decide) (by decide)).trans (df 5 (by decide) (by decide))
+    change (e.stacks 4,e.stacks 5) = _
+    rw [show e.stacks 4 = b.stacks 4 from es 4,show e.stacks 5 = b.stacks 5 from es 5,b4,b5]
+    change ( (if disjoint u s.mask && !s.mask[axis]! then _ else a.stacks 4),
+       (if disjoint u s.mask && s.mask[axis]! then _ else a.stacks 5)) = _
+    rw [a4,a5]
+    simp only [update,payload,readRecords_encodeRecords,measure]
+  · rw [hself]
+    exact he.seq hrun
+
+theorem update_payload (u : Mask) (axis : Nat) (s : Slot) (l r : List Nat) :
+    update u axis (encodeRecords (l.map radixWord),encodeRecords (r.map radixWord)) (payload s) =
+      (encodeRecords ((ProducerSelectorRoute.step u axis (l,r) s).1.map radixWord),
+       encodeRecords ((ProducerSelectorRoute.step u axis (l,r) s).2.map radixWord)) := by
+  simp only [update,payload,readRecords_encodeRecords,ProducerSelectorRoute.step]
+  cases hd : disjoint u s.mask <;> cases hs : s.mask[axis]! <;>
+    simp only [hd,hs,Bool.false_and,Bool.true_and,Bool.not_false,Bool.not_true,
+      Bool.false_eq_true,ite_false,ite_true,List.map_cons,ProducerSelectorRoute.prepend,Encoding.encodeList]
+
+/-- Scan the physical records in reverse slot order and account for
+each occurrence, with no injectivity assumption on variable IDs. -/
+theorem fold_payload (u : Mask) (axis : Nat) (bs : List Slot) (l r : List Nat) :
+    (bs.map payload).foldl (update u axis)
+      (encodeRecords (l.map radixWord),encodeRecords (r.map radixWord)) =
+      (encodeRecords (((bs.foldl (ProducerSelectorRoute.step u axis) (l,r)).1).map radixWord),
+       encodeRecords (((bs.foldl (ProducerSelectorRoute.step u axis) (l,r)).2).map radixWord)) := by
+  induction bs generalizing l r with
+  | nil => rfl
+  | cons s bs ih =>
+    simp only [List.map_cons,List.foldl_cons,update_payload]
+    exact ih _ _
+
+set_option maxHeartbeats 4000000 in
+theorem command_eval (u : Mask) (axis : Nat) (block : List Slot)
+    (l r : List Nat) (suffix : List Bool) (d : Data)
+    (ha : axis < u.length) (hl : ∀ s ∈ block, u.length = s.mask.length)
+    (hs : d.stacks 11 = source block++suffix)
+    (hi : Invariant u axis d) (hacc : Accumulators l r d) :
+    ∃ t e, Eval command t d e ∧
+      t ≤ 3+RecordPrograms.budget (cost u axis) (block.reverse.map payload) ∧
+      e.stacks 11 = suffix ∧ Invariant u axis e ∧
+      Accumulators (ProducerLocalCheckSpec.ids block u axis false++l)
+        (ProducerLocalCheckSpec.ids block u axis true++r) e := by
+  let rs := block.reverse.map payload
+  have valid : ∀ bits ∈ rs, ValidPayload u bits := by
+    intro bits hb
+    obtain ⟨s,hmem,rfl⟩ := List.mem_map.mp hb
+    exact ⟨s,rfl,hl s (by simpa using hmem)⟩
+  obtain ⟨t,base,ht,hbase,hvis,he⟩ :=
+    RecordPrograms.iterate_run_with_on outer callback (fun _ => false)
+      (cost u axis) (Invariant u axis)
+      (fun bits a b => measure b = update u axis (measure a) bits)
+      (ValidPayload u) (callback_contract u axis ha) rs suffix d valid hi
+      (d.regs 12) (d.regs 13) (d.regs 14)
+  have hself := RecordPrograms.state_eq_self outer d (d.regs 12) (d.regs 13) (d.regs 14)
+    (encodeRecords rs++suffix) [] rfl rfl rfl hs hi.2.2.2.2.1
+  rw [hself] at he
+  have hunread (ys : List (List Bool)) :
+      RecordPrograms.unread (fun _ => false) ys suffix = suffix := by
+    induction ys with
+    | nil => rfl
+    | cons y ys ih => simpa [RecordPrograms.unread] using ih
+  let e := RecordPrograms.state outer base false true (rs.any fun _ => false)
+    (RecordPrograms.unread (fun _ => false) rs suffix) []
+  have hf (i : Fin 12) (h11 : i ≠ 11) (h7 : i ≠ 7) :
+      e.stacks i = base.stacks i :=
+    RecordPrograms.state_stack_frame outer base false true (rs.any fun _ => false)
+      (RecordPrograms.unread (fun _ => false) rs suffix) [] i h11 h7
+  have hfold := hvis.fold_of_false (fun _ _ => rfl) measure (update u axis) (fun _ _ _ h => h)
+  have hd : measure d = (encodeRecords (l.map radixWord),encodeRecords (r.map radixWord)) :=
+    Prod.ext hacc.1 hacc.2
+  rw [hd,show rs = block.reverse.map payload from rfl,fold_payload,
+    ProducerSelectorRoute.reverseFold] at hfold
+  refine ⟨t,e,he,ht,?_,?_,?_⟩
+  · change (RecordPrograms.state outer base false true _ _ []).stacks outer.source = _
+    rw [RecordPrograms.state_source,hunread]
+  · refine ⟨(hf 8 (by decide) (by decide)).trans hbase.1,
+      (hf 9 (by decide) (by decide)).trans hbase.2.1,?_,
+      (hf 6 (by decide) (by decide)).trans hbase.2.2.2.1,?_,
+      (hf 10 (by decide) (by decide)).trans hbase.2.2.2.2.2⟩
+    · intro i hlt
+      exact (hf i (by intro h; subst i; omega) (by intro h; subst i; omega)).trans (hbase.2.2.1 i hlt)
+    · exact RecordPrograms.state_payload outer base _ _ _ _ _
+  · exact ⟨(hf 4 (by decide) (by decide)).trans (congrArg Prod.fst hfold),
+      (hf 5 (by decide) (by decide)).trans (congrArg Prod.snd hfold)⟩
+
+#print axioms callback_contract
+#print axioms command_eval
+
 end GIR.Complexity.ProducerSelectorBlock
