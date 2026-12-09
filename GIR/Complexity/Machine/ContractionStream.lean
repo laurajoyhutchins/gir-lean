@@ -186,9 +186,14 @@ theorem program_execution (cap : List Bool) (K : Nat) (bs : List Batch) (base : 
         dataBits c ≤ dataBits (start.withPC (some program.entry : Option (Fin (StructuredCalls.size command+1))))+4+budget cap K bs := by
   dsimp only
   obtain ⟨t,next,ht,hb,hv,he⟩ := command_eval cap K bs base hi suffix v pr f
-  refine ⟨t+1,next,by omega,hb,hv,compiled_halt_trace he 12 7,?_⟩
-  intro k c hk htrace
-  have h := trace_dataBits program htrace
+  obtain ⟨htrace,hspace⟩ := ProducerControl.eval_halt_prefix_space he ht 12 7
+  refine ⟨t+1,next,by omega,hb,hv,htrace,?_⟩
+  intro k c hk hc
+  have hs := hspace k c hk hc
+  change dataBits c ≤ stackBits ((RecordPrograms.state ports base v pr f
+    (encodeRecords (bs.map Batch.payload) ++ suffix) []).stacks) + (3+budget cap K bs)+1 at hs
+  change dataBits c ≤ stackBits ((RecordPrograms.state ports base v pr f
+    (encodeRecords (bs.map Batch.payload) ++ suffix) []).stacks) + 4+budget cap K bs
   omega
 
 #print axioms state_local
