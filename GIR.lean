@@ -228,5 +228,6 @@ import GIR.Complexity.Machine.ProducerControlMeasured
 import GIR.Complexity.Machine.ProducerMaskExecution
 import GIR.Complexity.Machine.OrderedAssignmentExecution
 import GIR.Complexity.Machine.ClusterAssignmentController
+import GIR.Complexity.Machine.ClusterControllerEntry
 
 /-! Public import root. No final ETH theorem is asserted. -/
