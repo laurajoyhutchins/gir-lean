@@ -239,7 +239,6 @@ import GIR.Algebra.CanonicalPolynomial
 import GIR.Complexity.Machine.PolynomialAffine
 import GIR.Complexity.Machine.ClauseAssembly
 import GIR.Complexity.Machine.PolynomialAssemblyFold
-import GIR.Complexity.Machine.PolynomialAssemblyCollector
 import GIR.Complexity.Machine.PolynomialAssemblyAdmission
 import GIR.Complexity.Machine.RetrievalFactorPacket
 import GIR.Complexity.Machine.RetrievalFactorStream

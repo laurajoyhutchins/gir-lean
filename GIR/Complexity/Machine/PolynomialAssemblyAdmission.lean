@@ -1,4 +1,4 @@
-import GIR.Complexity.Machine.PolynomialAssemblyCollector
+import GIR.Complexity.Machine.PolynomialAssemblyFold
 import GIR.Complexity.Polynomial.ClusterCoefficientMass
 import GIR.Complexity.Polynomial.PrefixPolynomialStorage
 import GIR.Complexity.Polynomial.PolynomialSupportBounds
