@@ -105,6 +105,8 @@ theorem command_eval (rs : Fin 4 → Bool) (d : Nat) :
     funext i
     fin_cases i <;> simp [a,ready,data,StackRoutines.transferStacks,Function.update]
   rw [hs] at hrestore
+  have hlen : (a.stacks 1).length = d := by simp [a,ready,data]
+  rw [hlen] at hrestore
   change Trace (StackRoutines.transferProgram (1 : Fin 3) 0 (0 : Fin 4) 1)
     (3*d+3) (a.withPC (some (StackRoutines.transferProgram (1 : Fin 3) 0 (0 : Fin 4) 1).entry))
     ((data rr d 0).withPC none) at hrestore
