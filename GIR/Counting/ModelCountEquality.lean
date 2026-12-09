@@ -14,7 +14,7 @@ private theorem atOne_neg_exact (p : Poly) : atOne (neg p) = -atOne p := by
   simpa [atOne,observe] using observe_neg (fun _ => 1) p
 
 private theorem markedUnsatisfied_atOne (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
-    (h : SchemeValid s n cap f) (a : Nat) (ha : a < s.width)
+    (h : SchemeValid s n cap f) (a : Nat)
     (i : I) (hi : i ∈ s.incidences) (x : Nat → Bool) :
     atOne (markedUnsatisfied s (s.advice x) a i x) =
       if x (s.edge i).2 == s.positive i then 0 else 1 := by
@@ -99,7 +99,7 @@ private theorem markedClause_atOne (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.F
     apply List.map_congr_left
     intro i hi
     change atOne (markedUnsatisfied s (s.advice x) a i x) = _
-    rw [markedUnsatisfied_atOne s n cap f h a ha i (List.mem_filter.mp hi).1 x]
+    rw [markedUnsatisfied_atOne s n cap f h a i (List.mem_filter.mp hi).1 x]
     cases (x (s.edge i).2 == s.positive i) <;> rfl
   rw [he,bool_product,← List.not_any_eq_all_not, row_truth s n cap f h row hr x]
   cases f[row]!.any (fun l => x l.1 == l.2) <;> decide
