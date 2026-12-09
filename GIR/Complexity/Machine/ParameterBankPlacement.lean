@@ -64,11 +64,39 @@ theorem execution :
     apply CounterForPrograms.data_ext
     · rfl
     · funext j
-      fin_cases j <;> first
-        | exact ha32
-        | exact (haframe 259 (by decide)).trans h259
-        | exact (haframe 264 (by decide)).trans h264
-        | exact (haframe _ (by decide)).trans (hlow _ (by decide))
+      fin_cases j
+      · exact ha32
+      · exact (haframe 259 (by decide)).trans h259
+      · exact (haframe 264 (by decide)).trans h264
+      · exact (haframe 35 (by decide)).trans (hlow 35 (by decide))
+      · exact (haframe 36 (by decide)).trans (hlow 36 (by decide))
+      · exact (haframe 37 (by decide)).trans (hlow 37 (by decide))
+      · exact (haframe 38 (by decide)).trans (hlow 38 (by decide))
+      · exact (haframe 39 (by decide)).trans (hlow 39 (by decide))
+      · exact (haframe 40 (by decide)).trans (hlow 40 (by decide))
+      · exact (haframe 41 (by decide)).trans (hlow 41 (by decide))
+      · exact (haframe 42 (by decide)).trans (hlow 42 (by decide))
+      · exact (haframe 43 (by decide)).trans (hlow 43 (by decide))
+      · exact (haframe 44 (by decide)).trans (hlow 44 (by decide))
+      · exact (haframe 45 (by decide)).trans (hlow 45 (by decide))
+      · exact (haframe 46 (by decide)).trans (hlow 46 (by decide))
+      · exact (haframe 47 (by decide)).trans (hlow 47 (by decide))
+      · exact (haframe 48 (by decide)).trans (hlow 48 (by decide))
+      · exact (haframe 49 (by decide)).trans (hlow 49 (by decide))
+      · exact (haframe 50 (by decide)).trans (hlow 50 (by decide))
+      · exact (haframe 51 (by decide)).trans (hlow 51 (by decide))
+      · exact (haframe 52 (by decide)).trans (hlow 52 (by decide))
+      · exact (haframe 53 (by decide)).trans (hlow 53 (by decide))
+      · exact (haframe 54 (by decide)).trans (hlow 54 (by decide))
+      · exact (haframe 55 (by decide)).trans (hlow 55 (by decide))
+      · exact (haframe 56 (by decide)).trans (hlow 56 (by decide))
+      · exact (haframe 57 (by decide)).trans (hlow 57 (by decide))
+      · exact (haframe 58 (by decide)).trans (hlow 58 (by decide))
+      · exact (haframe 59 (by decide)).trans (hlow 59 (by decide))
+      · exact (haframe 60 (by decide)).trans (hlow 60 (by decide))
+      · exact (haframe 61 (by decide)).trans (hlow 61 (by decide))
+      · exact (haframe 62 (by decide)).trans (hlow 62 (by decide))
+      · exact (haframe 63 (by decide)).trans (hlow 63 (by decide))
   obtain ⟨t,rf,s,M,B,hb,ht,hs,hm,hB,hsl,hml,hbl⟩ := hK n w r hn hw
   let out := ParametersProgram.state rf (SparseBudgetProgram.outputWords s M B)
   let b := embedState regs bankPorts a out
@@ -109,6 +137,7 @@ theorem execution :
     rw [hb32] at h
     exact Eval.call _ h
   have htime : 7*w.length+5+(t+1+(2*s.length+3)) ≤ (3*K+20)*(n+5)^3 := by
+    have hw' : w.length ≤ n := hw
     have hpow : n+5 ≤ (n+5)^3 := Nat.le_self_pow (by decide) _
     rw [Nat.add_mul, show 3*K*(n+5)^3 = 3*(K*(n+5)^3) by ac_rfl]
     omega
@@ -120,6 +149,7 @@ theorem execution :
   · intro i hi
     by_cases h : i = 32
     · subst i
+      change Function.update b.stacks (32 : Fin 1220) [] 32 = []
       exact Function.update_self _ _ _
     · exact (Function.update_of_ne h [] b.stacks).trans (hblow i hi h)
   · intro i hi h1 h2
