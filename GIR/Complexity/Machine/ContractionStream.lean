@@ -138,15 +138,11 @@ theorem loop_eval (cap : List Bool) (K : Nat) (bs : List Batch) (base : Data)
   obtain ⟨t,next,ht,hfinal,hvalue,he⟩ :=
     IndexedRecordTraversal.loop_fold_run ports callback Batch.payload (callbackBudget cap K)
       (bounded cap K) observe update suffix contract bs base hi
-  have sum_fold : ∀ (rest : List Batch) (a : Int),
-      rest.foldl update a = a+(rest.map (Batch.value (toNat cap))).sum := by
-    intro rest
-    induction rest with
-    | nil => intro a; simp
-    | cons b rest ih =>
-      intro a
-      simp only [List.foldl_cons,ih,List.map_cons,List.sum_cons,update]
-      omega
+  have sum_fold : bs.foldl update (observe base) =
+      observe base+(bs.map (Batch.value (toNat cap))).sum := by
+    dsimp only [update]
+    rw [← List.foldl_map,List.sum_eq_foldr,List.foldl_eq_apply_foldr]
+
   rw [sum_fold] at hvalue
   exact ⟨t,next,ht,hfinal,hvalue,he⟩
 
