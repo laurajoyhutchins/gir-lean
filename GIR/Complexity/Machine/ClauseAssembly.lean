@@ -77,7 +77,10 @@ theorem command_eval (g k n d H : Nat) (f : GIR.CNF.Formula)
         PolynomialAssembly.constantAllowance W (!(jobs.any LiteralProducer.Job.selected))+6+
         SignedAccumulationRuntime.allowance W G (B+1) (product W factors).length ∧
       (affineView b).stacks 0 =
-        word (PolynomialAssembly.clauseValue W (jobs.any LiteralProducer.Job.selected) factors) := by
+        word (PolynomialAssembly.clauseValue W (jobs.any LiteralProducer.Job.selected) factors) ∧
+      KeysWithin (BoundedKey W G) (PolynomialAssembly.clauseValue W (jobs.any LiteralProducer.Job.selected) factors) ∧
+      (keys (PolynomialAssembly.clauseValue W (jobs.any LiteralProducer.Job.selected) factors)).Nodup ∧
+      coefficientMass (PolynomialAssembly.clauseValue W (jobs.any LiteralProducer.Job.selected) factors) ≤ 2^(B+1) := by
   let p := prepare (place g k n (f.map (List.map Prod.fst))) d f
   let W := 2*k
   let A := 4*k+2
@@ -137,11 +140,14 @@ theorem command_eval (g k n d H : Nat) (f : GIR.CNF.Formula)
     productRegs productStacks affineRegs affineStacks
     productRegs_inj productStacks_inj affineRegs_inj affineStacks_inj
     a z d t m he hd
-  refine ⟨_,_,hrun,by omega,?_⟩
-  change (projectState affineRegs affineStacks _).stacks 0 = _
-  rw [hview]
-  simpa only [word,InsertionRecordIterator.records,MeasuredPolynomialFold.encodeTerm,
-    List.map_map,Function.comp_def] using hout'
+  have hadm := PolynomialAssembly.Fold.clause_output_admission W 1 A selected factors
+    (fun q hq => ⟨(hf q hq).1,(hf q hq).2.2⟩)
+  refine ⟨_,_,hrun,by omega,?_,?_⟩
+  · change (projectState affineRegs affineStacks _).stacks 0 = _
+    rw [hview]
+    simpa only [word,InsertionRecordIterator.records,MeasuredPolynomialFold.encodeTerm,
+      List.map_map,Function.comp_def] using hout'
+  · simpa only [List.length_map,Nat.mul_one,G,B,factors] using hadm
 
 /-- The mathematical factor list and selection flag use the existing
 prepared clause receipt, with no independent clause algebra. -/
