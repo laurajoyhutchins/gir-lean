@@ -160,6 +160,7 @@ import GIR.Complexity.Machine.AddressMismatch
 import GIR.Complexity.Machine.RetrievalSelection
 import GIR.Complexity.Machine.RetrievalCursorReload
 import GIR.Complexity.Machine.AdviceConstant
+import GIR.Complexity.Machine.AdviceBucketEnvelope
 import GIR.Complexity.Machine.AdviceMaskGuard
 import GIR.Complexity.Machine.AdviceContributionMachine
 import GIR.Complexity.Machine.RetrievalCandidateMachine
