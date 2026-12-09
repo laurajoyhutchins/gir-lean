@@ -162,3 +162,5 @@ import GIR.Complexity.Parameters.ReusedSchedulePrefix
 import GIR.Complexity.Machine.RawInputDFS
 import GIR.Complexity.Parameters.PhysicalScheduleBank
 import GIR.Complexity.Machine.ParameterBankPlacement
+import GIR.Complexity.Machine.LeafReduction
+import GIR.Complexity.Machine.LeafMultiplicity
