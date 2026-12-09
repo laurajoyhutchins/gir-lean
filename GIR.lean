@@ -152,5 +152,6 @@ import GIR.Complexity.Machine.RetrievalCutoff
 import GIR.Complexity.Machine.RetrievalCutoffParity
 import GIR.Complexity.Machine.SignedRetrieval
 import GIR.Complexity.Machine.CanonicalTermFrame
+import GIR.Complexity.Machine.RetrievalTerm
 
 /-! Public import root. No final ETH theorem is asserted. -/
