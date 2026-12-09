@@ -105,51 +105,66 @@ theorem loop_eval (xs : List Bool) (B : Nat)
     (h : LoopReady xs rs eta gamma accepted d) :
     ∃ t e, t ≤ rs.length*(B+1)+1 ∧ Eval loop t d e ∧
       LoopReady xs [] [] [] (accepted && allPass xs rs eta gamma) e := by
-  let target := accepted && allPass xs rs eta gamma
-  let R : List CheckRow → Data → Prop := fun rows a =>
-    ∃ es gs ok, es.length = rows.length ∧ gs.length = rows.length ∧
-      (∀ r ∈ rows, r ∈ rs) ∧ (∀ e ∈ es, e ∈ eta) ∧ (∀ g ∈ gs, g ∈ gamma) ∧
-      LoopReady xs rows es gs ok a ∧
-      (ok && allPass xs rows es gs) = target
-  have guard : ∀ rows a, R rows a → a.regs 15 = !rows.isEmpty := by
-    rintro rows a ⟨es,gs,ok,_,_,_,_,_,hr,_⟩
-    exact hr.guard
-  have advance : ∀ r rows a, R (r::rows) a →
-      ∃ t next, t + (rows.length*(B+1)+1) + 1 ≤ (r::rows).length*(B+1)+1 ∧
-        Eval rowCommand t a next ∧ R rows next := by
-    rintro r rows a ⟨es,gs,ok,hes,hgs,hrs,heta,hgamma,hr,htarget⟩
-    cases es with
-    | nil => simp at hes
-    | cons e es =>
-      cases gs with
-      | nil => simp at hgs
-      | cons g gs =>
-        have hv := valid r (hrs r (by simp))
-        obtain ⟨t,next,ht,hbody,hready⟩ :=
-          contract r rows e g es gs ok a (hrs r (by simp))
-            (heta e (by simp)) (hgamma g (by simp)) hv.1 hv.2 hr
-        refine ⟨t,next,?_,hbody,es,gs,ok && rowPass xs r e g,?_,?_,?_,?_,?_,hready,?_⟩
-        · simp only [List.length_cons,Nat.succ_mul]
-          omega
-        · simpa using hes
-        · simpa using hgs
-        · intro q hq
-          exact hrs q (by simp [hq])
-        · intro q hq
-          exact heta q (by simp [hq])
-        · intro q hq
-          exact hgamma q (by simp [hq])
-        · simpa [allPass,Bool.and_assoc] using htarget
-  obtain ⟨t,next,ht,hloop,hfinal⟩ :=
-    measuredList 15 rowCommand (fun rows => rows.length*(B+1)+1)
-      R guard advance (by simp) rs d ⟨eta,gamma,accepted,he,hg,
-        fun _ hmem => hmem,fun _ hmem => hmem,fun _ hmem => hmem,h,rfl⟩
-  obtain ⟨es,gs,ok,hes,hgs,_,_,_,hr,htarget⟩ := hfinal
-  have he' : es = [] := List.length_eq_zero_iff.mp (by simpa using hes)
-  have hg' : gs = [] := List.length_eq_zero_iff.mp (by simpa using hgs)
-  subst es; subst gs
-  have hok : ok = target := by simpa [allPass] using htarget
-  exact ⟨t,next,ht,hloop,hok ▸ hr⟩
+  let triples := rs.zip (eta.zip gamma)
+  obtain ⟨hr,hea,hga⟩ := alignedZip3 rs eta gamma he hg
+  have hlen : triples.length = rs.length := by
+    have hh := congrArg List.length hr
+    simpa [triples] using hh
+  let observe := fun a : Data => a.regs 11
+  let pass := fun t : CheckRow × Nat × Nat => rowPass xs t.1 t.2.1 t.2.2
+  let admitted := fun (ts : List (CheckRow × Nat × Nat)) (a : Data) =>
+    (∀ t ∈ ts, t ∈ triples) ∧
+      LoopReady xs (ts.map Prod.fst) (ts.map fun t => t.2.1)
+        (ts.map fun t => t.2.2) (observe a) a
+  have initial : admitted triples d := by
+    refine ⟨fun _ ht => ht,?_⟩
+    change LoopReady xs (triples.map Prod.fst) (triples.map fun t => t.2.1)
+      (triples.map fun t => t.2.2) (d.regs 11) d
+    rw [hr,hea,hga,h.accepted_eq]
+    exact h
+  have guard : ∀ ts a, admitted ts a → a.regs 15 = !ts.isEmpty := by
+    intro ts a ha
+    have hguard := ha.2.guard
+    cases ts <;> exact hguard
+  have advance : ∀ t ts a, admitted (t::ts) a →
+      ∃ n next, n + (ts.length*(B+1)+1) + 1 ≤ (t::ts).length*(B+1)+1 ∧
+        Eval rowCommand n a next ∧ admitted ts next ∧
+        observe next = (observe a && pass t) := by
+    intro t ts a ha
+    have ht := ha.1 t (by simp)
+    have hm : t.1 ∈ rs := by
+      rw [← hr]
+      exact List.mem_map.mpr ⟨t,ht,rfl⟩
+    have hme : t.2.1 ∈ eta := by
+      rw [← hea]
+      exact List.mem_map.mpr ⟨t,ht,rfl⟩
+    have hmg : t.2.2 ∈ gamma := by
+      rw [← hga]
+      exact List.mem_map.mpr ⟨t,ht,rfl⟩
+    obtain ⟨n,next,hn,hbody,hready⟩ :=
+      contract t.1 (ts.map Prod.fst) t.2.1 t.2.2
+        (ts.map fun t => t.2.1) (ts.map fun t => t.2.2)
+        (observe a) a hm hme hmg (valid t.1 hm).1 (valid t.1 hm).2 ha.2
+    refine ⟨n,next,?_,hbody,⟨fun q hq => ha.1 q (by simp [hq]),?_⟩,hready.accepted_eq⟩
+    · simp only [List.length_cons,Nat.succ_mul]
+      omega
+    · change LoopReady xs (ts.map Prod.fst) (ts.map fun t => t.2.1)
+        (ts.map fun t => t.2.2) (next.regs 11) next
+      rw [hready.accepted_eq]
+      exact hready
+  obtain ⟨n,next,hn,hloop,hfinal,hvalue⟩ :=
+    measuredListFold 15 rowCommand (fun ts => ts.length*(B+1)+1)
+      admitted observe (fun ok t => ok && pass t) guard advance (by simp)
+      triples d initial
+  rw [hlen] at hn
+  have hok : next.regs 11 = (accepted && allPass xs rs eta gamma) := by
+    change next.regs 11 = _
+    rw [foldl_and_all] at hvalue
+    simpa [observe,pass,triples,allPass,h.accepted_eq] using hvalue
+  refine ⟨n,next,hn,hloop,?_⟩
+  have hready : LoopReady xs [] [] [] (next.regs 11) next := hfinal.2
+  rw [← hok]
+  exact hready
 
 #print axioms loop_eval
 end GIR.Complexity.ProducerLocalCheckLoop
