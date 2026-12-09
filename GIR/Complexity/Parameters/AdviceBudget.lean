@@ -2,7 +2,7 @@ import GIR.Complexity.Enumeration.EnumerationAccounting
 import GIR.Complexity.Geography.EnumeratedAdviceBounds
 import GIR.Geography.AdviceEnumeration
 import GIR.Geography.OccupiedCodec
-import Mathlib.Tactic
+import Lean.Elab.Tactic.Omega
 
 /-! The enumeration budget must hold for every legal advice vector,
 including vectors not induced by any global assignment. -/

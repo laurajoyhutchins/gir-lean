@@ -1,6 +1,8 @@
 import GIR.Complexity.Machine.ScheduledStreamInput
 import GIR.Complexity.Composition.UniformTerminalDensity
-import Mathlib.Tactic
+import Lean.Elab.Tactic.Omega
+import Mathlib.Tactic.GCongr
+import Mathlib.Tactic.Ring
 
 /-! Coarse polynomial overhead at the actual scheduled stream boundary.
 

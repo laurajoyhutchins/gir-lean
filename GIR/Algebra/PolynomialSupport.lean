@@ -1,5 +1,5 @@
 import GIR.Algebra.PolynomialSupportCore
-import Mathlib.Tactic
+import Lean.Elab.Tactic.Omega
 import Mathlib.Data.Finset.Card
 import Mathlib.Data.Fintype.Pi
 
