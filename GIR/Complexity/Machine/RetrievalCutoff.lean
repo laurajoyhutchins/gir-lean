@@ -13,7 +13,7 @@ open BitProgram StructuredCalls BinaryArithmetic GIR.RobustRetrieval
 open BinomialCountedLoop (Data Code)
 open RetrievalMaskDistance (scanState)
 set_option maxHeartbeats 800000
-set_option maxRecDepth 4096
+set_option maxRecDepth 8192
 
 def regs : Fin 4 → Fin 8 := ![0,1,2,3]
 def stacksPort : Fin 3 → Fin 16 := ![15,4,5]
@@ -110,7 +110,8 @@ theorem magnitude_eval (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
     have hb := hw.trans (BinomialInputPreparation.totalBound_cubic (r-1) d (by omega))
     have hb' : w ≤ 2400*(s.length+2)^3 :=
       hb.trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) 3))
-    refine ⟨_,out,?_,StructuredCalls.compiled_halt_trace he 5 0,?_⟩
+    have htrace := StructuredCalls.compiled_halt_trace he 5 0
+    refine ⟨_,out,?_,htrace,?_⟩
     · unfold timeBound
       nlinarith [Nat.zero_le s.length, Nat.zero_le (s.length*s.length),
         Nat.zero_le (s.length*s.length*s.length)]
@@ -124,7 +125,8 @@ theorem magnitude_eval (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
     have hbranch : Eval selectMagnitude 1 out out := .ite_true hflag' (.base (.skip _))
     have he : Eval command (u+(v+1)) (scanState rs s t 0 d) out :=
       .seq (.base hs) (.seq hc' hbranch)
-    refine ⟨_,out,?_,StructuredCalls.compiled_halt_trace he 5 0,?_⟩
+    have htrace := StructuredCalls.compiled_halt_trace he 5 0
+    refine ⟨_,out,?_,htrace,?_⟩
     · unfold timeBound
       nlinarith [Nat.zero_le s.length, Nat.zero_le (s.length*s.length),
         Nat.zero_le (s.length*s.length*s.length)]

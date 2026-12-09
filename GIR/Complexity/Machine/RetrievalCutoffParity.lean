@@ -68,7 +68,7 @@ theorem loop_eval (rs : Fin 4 → Bool) (x y : Nat) :
       (show (ready rs (x+1) y).regs 1 = true by rw [ready_flag]; simp) he hl
     rw [show y+1+x = y+(x+1) by omega] at h
     refine ⟨rf,?_,?_⟩
-    · have ht : 1 + (4 + (5*x+1)) = 5*(x+1)+1 := by omega
+    · have ht : 4 + (5*x+1) + 1 = 5*(x+1)+1 := by omega
       rw [← ht]
       exact h
     · rw [hpar,hflip]
@@ -106,7 +106,7 @@ theorem command_eval (rs : Fin 4 → Bool) (d : Nat) :
     fin_cases i <;> simp [a,ready,data,StackRoutines.transferStacks,Function.update]
   rw [hs] at hrestore
   change Trace (StackRoutines.transferProgram (1 : Fin 3) 0 (0 : Fin 4) 1)
-    (3*d+3) (a.withPC (some (StackRoutines.transferProgram 1 0 0 1).entry))
+    (3*d+3) (a.withPC (some (StackRoutines.transferProgram (1 : Fin 3) 0 (0 : Fin 4) 1).entry))
     ((data rr d 0).withPC none) at hrestore
   have hr : Eval restore (3*d+3) a (data rr d 0) := .call _ hrestore
   have hsign : rr 3 = decide (d%2=0) := by
