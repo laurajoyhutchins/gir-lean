@@ -166,18 +166,53 @@ theorem archiveLoop_eval (ms : List Nat) (k : Nat) (out : List Bool) (d : State 
     ∃ t next, t ≤ archiveLoopSteps ms k ∧ Eval archiveLoop t d next ∧
       ArchiveReady [] k (radixWords (expandedRadices ms.reverse k) ++ out) next ∧
       ArchiveRegs d next := by
-  induction ms generalizing out d with
-  | nil =>
-    refine ⟨1,d,by simp [archiveLoopSteps],.while_false (by simpa using hg),?_,?_⟩
-    · exact h
-    · intro i _ _; rfl
-  | cons m ms ih =>
-    obtain ⟨u,a,hu,he,ha,hga,hr⟩ := archiveBlock_eval m k ms out d h
-    obtain ⟨v,next,hv,hw,hn,hf⟩ := ih _ a ha hga
-    refine ⟨u+v+1,next,?_,.while_true (by simpa using hg) he hw,?_,hr.trans hf⟩
-    · simp only [archiveLoopSteps,List.map_cons,List.sum_cons] at hv ⊢
-      omega
-    · simpa [expandedRadices,List.reverse_cons,List.flatMap_append,radixWords,List.append_assoc] using hn
+  let cursorStep : List Nat × List Bool → List Nat × List Bool := fun c =>
+    match c.1 with
+    | [] => c
+    | m::ms => (ms,radixWords (List.replicate k (m+1)) ++ c.2)
+  let running : List Nat × List Bool → Bool := fun c => !c.1.isEmpty
+  let budget : Nat → (List Nat × List Bool) → Nat := fun _ c => archiveLoopSteps c.1 k
+  let R : (List Nat × List Bool) → State 4 6 → Prop := fun c e =>
+    ArchiveReady c.1 k c.2 e ∧ e.regs 1 = running c ∧ ArchiveRegs d e
+  have advance : ∀ j c e, running c = true → R c e →
+      ∃ t next, t + budget j (cursorStep c) + 1 ≤ budget (j+1) c ∧
+        Eval archiveBlock t e next ∧ R (cursorStep c) next := by
+    rintro j ⟨xs,o⟩ e hrun ⟨hready,_,hframe⟩
+    cases xs with
+    | nil => simp [running] at hrun
+    | cons m xs =>
+      obtain ⟨t,next,ht,he,hnext,hg',hf⟩ := archiveBlock_eval m k xs o e hready
+      refine ⟨t,next,?_,he,?_⟩
+      · simp only [budget,cursorStep,archiveLoopSteps,List.map_cons,List.sum_cons]
+        omega
+      · exact ⟨hnext,hg',hframe.trans hf⟩
+  let final : List Nat × List Bool :=
+    ([],radixWords (expandedRadices ms.reverse k) ++ out)
+  have walk : ∀ (P : Nat → (List Nat × List Bool) → Prop),
+      P 0 final →
+      (∀ j c, running c = true → P j (cursorStep c) → P (j+1) c) →
+      P ms.length (ms,out) := by
+    intro P h0 hs
+    have aux : ∀ (xs : List Nat) (o : List Bool),
+        P 0 ([],radixWords (expandedRadices xs.reverse k) ++ o) → P xs.length (xs,o) := by
+      intro xs
+      induction xs with
+      | nil =>
+        intro o ho
+        simpa [expandedRadices,radixWords] using ho
+      | cons m xs ih =>
+        intro o ho
+        apply hs xs.length (m::xs,o)
+        · rfl
+        · change P xs.length (xs,radixWords (List.replicate k (m+1)) ++ o)
+          apply ih
+          simpa [expandedRadices,List.reverse_cons,List.flatMap_append,radixWords,List.append_assoc] using ho
+    exact aux ms out h0
+  obtain ⟨t,next,ht,he,hfinal⟩ :=
+    measuredWalkBudget cursorStep running 1 archiveBlock budget R
+      (fun _ _ hr => hr.2.1) advance ms.length (ms,out) final d walk rfl
+      (by simp [budget,final,archiveLoopSteps]) ⟨h,hg,fun _ _ _ => rfl⟩
+  exact ⟨t,next,ht,he,hfinal.1,hfinal.2.2⟩
 
 /-- Start with reversed block lengths and an unmodified unary key count.
 Finish with the canonical ordered archive; the block input is consumed,
