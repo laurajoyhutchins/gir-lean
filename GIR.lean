@@ -142,6 +142,11 @@ import GIR.Complexity.Asymptotics.BinomialResetBudget
 import GIR.Complexity.Machine.BinomialStepBoundary
 import GIR.Complexity.Polynomial.PrefixPolynomialStorage
 
+import GIR.Complexity.Representation.FlatExponentKey
+import GIR.Complexity.Composition.GlobalRuntime
+import GIR.Complexity.Asymptotics.GlobalRuntimeArithmetic
+import GIR.Complexity.Machine.InsertionRecordSplice
+
 import GIR.Complexity.Machine.OccurrenceGroupProducer
 import GIR.Complexity.Machine.OccurrenceProducer
 import GIR.Complexity.Machine.OccurrenceReductionFixtures
@@ -149,7 +154,6 @@ import GIR.Complexity.Machine.OccurrenceReductionMachine
 import GIR.Complexity.Parameters.PhysicalParameterWidths
 import GIR.Complexity.Asymptotics.PhysicalWordArithmetic
 import GIR.Complexity.Machine.AmbientHeader
-
 import GIR.Complexity.Parameters.ParameterWord
 import GIR.Complexity.Parameters.ParameterSelection
 import GIR.Complexity.Parameters.ReusedSchedulePrefix
