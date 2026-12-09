@@ -6,10 +6,37 @@ polynomial representation, or particular producer ports. -/
 namespace GIR.Complexity.ProducerControl
 open OAI.Algorithms.SubexponentialSAT StructuredCalls
 
+/-- A finite, ordered walk of any deterministic guarded cursor. The
+same constructors, concatenation and elimination rule serve both DFS
+controllers; their different traversal orders are proved separately. -/
+inductive FiniteCursorWalk {α : Sort*} (step : α → α) (running : α → Bool) :
+    Nat → α → α → Prop
+  | nil (c) : FiniteCursorWalk step running 0 c c
+  | cons {n c d} : running c = true → FiniteCursorWalk step running n (step c) d →
+      FiniteCursorWalk step running (n+1) c d
+
+theorem FiniteCursorWalk.trans {α : Sort*} {step : α → α} {running : α → Bool}
+    {n m : Nat} {a b c : α}
+    (h : FiniteCursorWalk step running n a b)
+    (k : FiniteCursorWalk step running m b c) :
+    FiniteCursorWalk step running (n+m) a c := by
+  induction h with
+  | nil => simpa using k
+  | @cons n a b hg ht ih =>
+    simpa only [Nat.succ_add] using FiniteCursorWalk.cons hg (ih k)
+
+theorem FiniteCursorWalk.inductFrom {α : Sort*} {step : α → α} {running : α → Bool}
+    {n : Nat} {a b : α} (h : FiniteCursorWalk step running n a b)
+    (P : Nat → α → Prop) (h0 : P 0 b)
+    (hs : ∀ k c, running c = true → P k (step c) → P (k+1) c) : P n a := by
+  induction h with
+  | nil => exact h0
+  | cons hg _ ih => exact hs _ _ hg (ih h0)
+
 /-- Single finite composition induction. Body and loop certificates may
 carry time alone, or time together with a prefix-space invariant. The
 only semantic loop rules used here are supplied by finish and prepend. -/
-theorem measuredWalkCertificate {α : Type*} {r s : Nat}
+theorem measuredWalkCertificate {α : Sort*} {r s : Nat}
     (step : α → α) (running : α → Bool) (budget : Nat → α → Nat)
     (R : α → State r s → Prop)
     (Body Loop : Nat → State r s → State r s → Prop)
@@ -35,7 +62,7 @@ theorem measuredWalkCertificate {α : Type*} {r s : Nat}
 
 /-- Time-only specialization. The callback pays for the actual body and
 guard from a residual budget, with the final false guard charged once. -/
-theorem measuredWalkBudget {α : Type*} {r s : Nat}
+theorem measuredWalkBudget {α : Sort*} {r s : Nat}
     (step : α → α) (running : α → Bool)
     (test : Fin r) (body : Cmd r s) (budget : Nat → α → Nat)
     (R : α → State r s → Prop)
@@ -56,7 +83,7 @@ theorem measuredWalkBudget {α : Type*} {r s : Nat}
     baseBudget initial
 
 /-- Constant body cost is the existing special case of the budget theorem. -/
-theorem measuredWalk {α : Type*} {r s : Nat}
+theorem measuredWalk {α : Sort*} {r s : Nat}
     (step : α → α) (running : α → Bool)
     (test : Fin r) (body : Cmd r s) (bound : Nat)
     (R : α → State r s → Prop)
@@ -89,16 +116,14 @@ theorem measuredList {α : Type*} {r s : Nat}
     (baseBudget : 1 ≤ budget []) (xs : List α) (d : State r s)
     (initial : R xs d) :
     ∃ t next, t ≤ budget xs ∧ Eval (.while test body) t d next ∧ R [] next := by
-  have walk : ∀ (ys : List α) (P : Nat → List α → Prop),
-      P 0 [] →
-      (∀ k ys, (!ys.isEmpty) = true → P k ys.tail → P (k+1) ys) →
-      P ys.length ys := by
-    intro ys P h0 hs
+  have walk : ∀ ys : List α,
+      FiniteCursorWalk List.tail (fun ys => !ys.isEmpty) ys.length ys [] := by
+    intro ys
     induction ys with
-    | nil => exact h0
-    | cons y ys ih => exact hs ys.length (y::ys) rfl ih
+    | nil => exact .nil []
+    | cons y ys ih => exact .cons rfl ih
   refine measuredWalkBudget List.tail (fun ys => !ys.isEmpty) test body
-    (fun _ ys => budget ys) R guard ?_ xs.length xs [] d (walk xs) rfl baseBudget initial
+    (fun _ ys => budget ys) R guard ?_ xs.length xs [] d (walk xs).inductFrom rfl baseBudget initial
   intro k ys e hrun hR
   cases ys with
   | nil => simp at hrun
@@ -197,7 +222,7 @@ theorem PeakEval.while_true {r s : Nat} {S n m : Nat} {test : Fin r} {body : Cmd
 
 /-- Time AND live space through the same finite composition theorem.
 Space is a shared maximum, not a sum over the number of iterations. -/
-theorem measuredWalkBudgetPeak {α : Type*} {r s : Nat}
+theorem measuredWalkBudgetPeak {α : Sort*} {r s : Nat}
     (step : α → α) (running : α → Bool)
     (test : Fin r) (body : Cmd r s) (budget : Nat → α → Nat) (S : Nat)
     (R : α → State r s → Prop)
