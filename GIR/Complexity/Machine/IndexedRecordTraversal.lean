@@ -46,6 +46,39 @@ theorem body_eval {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r s
     exact RecordPrograms.pop_list_eval p middle (rest) suffix false true
   exact hreader.seq (hcallback.seq hbranch)
 
+/-- Compose the actual parser, a certified callback and the next-tag
+branch. Only the reader's local time is used as a space allowance. -/
+theorem body_peak_eval {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r s)
+    (bits : List Bool) (rest : List (List Bool)) (suffix : List Bool)
+    (a middle : State r s) (n S : Nat)
+    (hreaderSpace : stackBits (RecordPrograms.afterTag p a (bits::rest) suffix).stacks+
+      (6*bits.length+4) ≤ S)
+    (hcallback : ProducerControl.PeakEval S callback n
+      (RecordPrograms.state p a false true false (Encoding.encodeList id rest ++ suffix) bits.reverse)
+      (RecordPrograms.state p middle false true false (Encoding.encodeList id rest ++ suffix) [])) :
+    ProducerControl.PeakEval (S+2) (RecordPrograms.body p callback) (6*bits.length+4+(n+2))
+      (RecordPrograms.afterTag p a (bits::rest) suffix)
+      (RecordPrograms.afterTag p middle rest suffix) := by
+  let tail := Encoding.encodeList id rest ++ suffix
+  have hreader : Eval (RecordPrograms.reader p) (6*bits.length+4)
+      (RecordPrograms.afterTag p a (bits::rest) suffix)
+      (RecordPrograms.state p a false true false tail bits.reverse) := by
+    simpa [RecordPrograms.afterTag,tail] using
+      RecordPrograms.reader_eval p a bits tail [] true true false
+  have hbranch : Eval
+      (.ite p.found (RecordPrograms.atom (.set p.tag false))
+        (RecordPrograms.atom (.pop p.source p.tag p.present))) 2
+      (RecordPrograms.state p middle false true false tail [])
+      (RecordPrograms.afterTag p middle rest suffix) := by
+    apply Eval.ite_false (by simp)
+    exact RecordPrograms.pop_list_eval p middle rest suffix false true
+  have hr := ProducerControl.PeakEval.of_eval hreader (S := S+2) (by omega)
+  have he : stackBits (RecordPrograms.state p middle false true false tail []).stacks ≤ S := by
+    obtain ⟨ht,hs⟩ := hcallback.compiled_halt p.source p.payload
+    exact hs (n+1) _ le_rfl ht
+  have hb := ProducerControl.PeakEval.of_eval hbranch (S := S+2) (by omega)
+  exact hr.seq ((hcallback.mono (by omega)).seq hb)
+
 /-- Every real record is read exactly once. Unlike a state-only callback
 contract, induction passes the reduced remaining-input resource to the
 next visit. The original fixed parser/loop is used unchanged. -/
@@ -308,6 +341,57 @@ theorem loop_fold_peak_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback 
   have hb := body_eval p callback (payload e) (es.map payload) suffix a middle n hcallback
   have hr := room e es a ha
   exact ⟨_,middle,by omega,hmid,hv,ProducerControl.PeakEval.of_eval hb (by omega)⟩
+
+/-- Admit certified bodies using original record membership and an
+initial archive bound, without exposing either invariant to consumers. -/
+theorem loop_fold_certified_uniform_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r s)
+    (payload : α → List Bool) (cost : α → Nat)
+    (admitted : List α → State r s → Prop) (observe : State r s → β)
+    (update : β → α → β) (suffix : List Bool) (W S : Nat)
+    (workspace_bound : ∀ es a, admitted es a → stackBits (workspace p a).stacks ≤ W)
+    (entries : List α) (base : State r s) (h : admitted entries base)
+    (safeBudget : W+(Encoding.encodeList id (entries.map payload)).length+suffix.length ≤ S)
+    (contract : ∀ e es a, admitted (e::es) a → e ∈ entries →
+      (Encoding.encodeList id ((e::es).map payload)).length ≤
+        (Encoding.encodeList id (entries.map payload)).length →
+      ∃ n next, n ≤ 6*(payload e).length+cost e+6 ∧ admitted es next ∧
+        observe next = update (observe a) e ∧
+        ProducerControl.PeakEval S (RecordPrograms.body p callback) n
+          (RecordPrograms.afterTag p a ((e::es).map payload) suffix)
+          (RecordPrograms.afterTag p next (es.map payload) suffix)) :
+    ∃ n next, n ≤ 1+budget payload cost entries ∧ admitted [] next ∧
+      observe next = entries.foldl update (observe base) ∧
+      ProducerControl.PeakEval S (RecordPrograms.loop p callback) n
+        (RecordPrograms.afterTag p base (entries.map payload) suffix)
+        (RecordPrograms.state p next false true false suffix []) := by
+  let L := (Encoding.encodeList id (entries.map payload)).length
+  let R := fun es a => admitted es a ∧
+    (∀ e ∈ es, e ∈ entries) ∧ (Encoding.encodeList id (es.map payload)).length ≤ L
+  have hs : ∀ es a, R es a →
+      stackBits (RecordPrograms.afterTag p a (es.map payload) suffix).stacks ≤ S := by
+    intro es a ha
+    have hw := workspace_bound es a ha.1
+    have hf := afterTag_space_le p (workspace p a) (es.map payload) suffix
+    rw [afterTag_workspace] at hf
+    have hl := ha.2.2
+    change W+L+suffix.length ≤ S at safeBudget
+    omega
+  have hc : ∀ e es a, R (e::es) a →
+      ∃ n next, n ≤ 6*(payload e).length+cost e+6 ∧ R es next ∧
+        observe next = update (observe a) e ∧
+        ProducerControl.PeakEval S (RecordPrograms.body p callback) n
+          (RecordPrograms.afterTag p a ((e::es).map payload) suffix)
+          (RecordPrograms.afterTag p next (es.map payload) suffix) := by
+    intro e es a ha
+    obtain ⟨n,next,hn,hnext,hv,he⟩ := contract e es a ha.1 (ha.2.1 e (by simp)) ha.2.2
+    have hl := ha.2.2
+    change (Encoding.encodeList id ((e::es).map payload)).length ≤ L at hl
+    simp only [List.map_cons,Encoding.encodeList,List.length_cons,List.length_append,id_eq] at hl
+    exact ⟨n,next,hn,⟨hnext,fun x hx => ha.2.1 x (by simp [hx]),by omega⟩,hv,he⟩
+  obtain ⟨n,next,hn,ha,hv,he⟩ :=
+    loop_fold_certified_run p callback payload cost R observe update suffix S hc hs
+      entries base ⟨h,fun _ hx => hx,le_rfl⟩
+  exact ⟨n,next,hn,ha.1,hv,he⟩
 
 /-- A bound on the nonframing workspace and the largest admitted
 single visit suffices for the whole list. Membership and encoded suffix
