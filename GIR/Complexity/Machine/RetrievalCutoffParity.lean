@@ -124,8 +124,12 @@ theorem command_eval (rs : Fin 4 → Bool) (d : Nat) :
   have hem : Eval emit 1 (data rr d 0) (result rr d (decide (d%2=0))) := by
     rw [← hout]
     exact .base (.atom _ _)
-  have h := Eval.seq hstart (Eval.seq (.base hl) (Eval.seq hr hem))
-  exact ⟨rr,by convert h using 1 <;> omega⟩
+  have h : Eval command (2+((5*d+1)+((3*d+3)+1))) (data rs d 0)
+      (result rr d (decide (d%2=0))) :=
+    Eval.seq hstart (Eval.seq (.base hl) (Eval.seq hr hem))
+  have ht : 2+((5*d+1)+((3*d+3)+1)) = 8*d+7 := by omega
+  rw [ht] at h
+  exact ⟨rr,h⟩
 
 def program := StructuredCalls.compiled command 0 2
 
