@@ -34,21 +34,22 @@ function retrieval(k,t){
   return {k,t,r,L,B,h};
 }
 
-function padding(K,L,refined){
+function padding(K,L,refined,loadBalanced=false){
+  if(loadBalanced){const discrepancy=(K&(K-1n))===0n?6n:9n;return 3n*K+K*K*(discrepancy+L);}
   const W=1n+(K+1n)+(K+1n)*(K+2n)/2n;
   return 3n*K+K*K*(refined?W:3n*(1n+K+K*K+K*K*K))+K*K*L;
 }
 
-function certificate(p,g,{refined=false,extraBits=0,extraDegree=0}={}){
+function certificate(p,g,{refined=false,loadBalanced=false,extraBits=0,extraDegree=0}={}){
   if(!Number.isSafeInteger(g)||g<2||g>1024||!Number.isSafeInteger(extraBits)||extraBits<0||!Number.isSafeInteger(extraDegree)||extraDegree<0)throw Error("invalid g or overhead");
   const {k,t,r,L,B,h}=p,G=BigInt(g),K0=BigInt(k),u=2*k;
   // Rate = 6 B/L + 3 ceil(k H(t/k))/k + 1/g.
   const den=L*K0*G,num=6n*B*K0*G+3n*BigInt(h)*L*G+L*K0;
-  const base={g,k,r,t,packetToCapacity:ratio(B,L),locality:t/k,entropyUpper:h/k,rateUpper:ratio(num,den),refined,extraBits,extraDegree};
+  const base={g,k,r,t,packetToCapacity:ratio(B,L),locality:t/k,entropyUpper:h/k,rateUpper:ratio(num,den),refined,loadBalanced,extraBits,extraDegree};
   if(num>=den)return {...base,status:"rate-not-certified-below-one"};
-  const K=G**BigInt(u),C0=padding(K,L,refined);
+  const K=G**BigInt(u),C0=padding(K,L,refined,loadBalanced);
   // Standard radix order has slack K; balanced shear has slack <=1.
-  const clusterSlack=refined?1n:K;
+  const clusterSlack=refined||loadBalanced?1n:K;
   const offset=ceilDiv(2n*B*C0,L)+clusterSlack+BigInt(ceilLog2(BigInt(u)*G));
   const margin=den-num;
   let e=Math.max(1,ceilLog2(C0));
@@ -72,7 +73,8 @@ function sweep(){
     if(first===null){rows.push({k,t,status:"no certified g <=64"});continue;}
     for(let g=first;g<=Math.min(64,first+2);g++){
       const standard=certificate(p,g),refined=certificate(p,g,{refined:true});
-      rows.push({k,t,g,standard,refined});
+      const loadBalanced=certificate(p,g,{loadBalanced:true});
+      rows.push({k,t,g,standard,refined,loadBalanced});
     }
   }
   return rows;
@@ -105,6 +107,10 @@ function selfTestCrossover(){
   const G=8n,K=G**16384n,C0=padding(K,p.L,true),den=p.L*8192n*G,num=6n*p.B*8192n*G+3n*BigInt(p.h)*p.L*G+p.L*8192n;
   const offset=ceilDiv(2n*p.B*C0,p.L)+1n+BigInt(ceilLog2(16384n*G));
   for(let j=0;j<=10;j++)assert((den-num)*(1n<<BigInt(c.dyadicThresholdExponent+j))>den*(offset+BigInt(c.dyadicThresholdExponent+j+3+100)+100n*BigInt(c.dyadicThresholdExponent+j+2)),"dyadic certificate");
+  const direct=certificate(p,8,{loadBalanced:true,extraBits:100,extraDegree:100});
+  const directC=padding(K,p.L,false,true),directOffset=ceilDiv(2n*p.B*directC,p.L)+1n+BigInt(ceilLog2(16384n*G));
+  for(let j=0;j<=10;j++)assert((den-num)*(1n<<BigInt(direct.dyadicThresholdExponent+j))>den*(directOffset+BigInt(direct.dyadicThresholdExponent+j+3+100)+100n*BigInt(direct.dyadicThresholdExponent+j+2)),"direct dyadic certificate");
+  assert(direct.dyadicThresholdExponent<c.dyadicThresholdExponent,"direct placement improvement");
   return "passed integer-log minimality, entropy rounding, weighted-type counts, and dyadic inequality checks";
 }
 export {retrieval,certificate,sweep,selfTestCrossover};
@@ -115,6 +121,6 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  else{
   const [k,t,g,c=0,d=0]=args.map(Number);
   const p=retrieval(k,t);
-  console.log(JSON.stringify([certificate(p,g,{extraBits:c,extraDegree:d}),certificate(p,g,{refined:true,extraBits:c,extraDegree:d})],null,2));
+  console.log(JSON.stringify([certificate(p,g,{extraBits:c,extraDegree:d}),certificate(p,g,{refined:true,extraBits:c,extraDegree:d}),certificate(p,g,{loadBalanced:true,extraBits:c,extraDegree:d})],null,2));
  }
 }
