@@ -52,7 +52,7 @@ def widthCost (p : Prepared) (axis color : Nat) : Nat :=
   4+RecordPrograms.budget (fun bits => 20*(bits.length+(binaryNat color).length+1)+5)
     (ProducerClusterWidth.coordinateRecords p axis)
 def allowance (p : Prepared) (axis color old : Nat) : Nat :=
-  columnCost p axis+digitCost color+widthCost p axis+4*old+14*width p axis color+19
+  columnCost p axis+digitCost color+widthCost p axis color+4*old+14*width p axis color+19
 
 structure Ready (p : Prepared) (axis color old : Nat) (d : Data) : Prop where
   rows : d.stacks 0 = encodeRecords (ProducerCoordinateColumn.preparedRows p)

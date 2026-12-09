@@ -168,7 +168,7 @@ def columnCheck (rows : List (List Nat)) (axis : Nat) : Bool :=
       else if i = 7 then ProgramEncoding.encodeRecords [] else []⟩
   let f := runFor p 30000 c
   f.pc.isNone && f.stacks 0 == ProgramEncoding.encodeRecords
-    (rows.map fun row => binary row[axis]!) &&
+    (rows.map fun row => binary (row[axis]!)) &&
     f.stacks 1 == [] && f.stacks 2 == radixWord axis &&
     f.stacks 3 == [] && f.stacks 4 == [] && f.stacks 5 == [] &&
     f.stacks 6 == [] && f.stacks 7 == []
