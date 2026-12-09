@@ -214,7 +214,41 @@ function test(start=1,end=12){
  }
  return result;
 }
-export {build,plan,execute,choosePlan,test,checkFixture};
+
+function* slots(u,k,start=0,mask=0n){
+ if(!k){yield mask;return;}
+ for(let i=start;i<=u-k;i++)yield* slots(u,k-1,i+1,mask|(1n<<BigInt(i)));
+}
+function denseBlock(k=4){
+ if(!Number.isSafeInteger(k)||k<1||k>5)throw Error("dense fixture size");
+ const u=2*k,ss=[...slots(u,k)],n=ss.length;
+ const vars=ss.map(S=>Array.from({length:u},(_,a)=>Number((S>>BigInt(a))&1n)));
+ const b={left:Array(u).fill(0),right:Array(u).fill(1),slots:ss.map((S,v)=>({v,S,y:vars[v].map(x=>1-x),id:v}))};
+ const p={n,u,g:2,k,r:0,M:n,vars,blocks:[b]};
+ const clauses=ss.map((_,v)=>[v+1]),order=Array.from({length:u},(_,a)=>a);
+ // This is ONLY axis zero's owned observation, not the full CNF count.
+ const caps=Array(u).fill(n*u);caps[0]=0;
+ const m=n/2,expected=Array.from({length:m+1},(_,j)=>choose(m,j)*BigInt(j)**BigInt(m)).reduce((a,b)=>a+b,0n)**2n;
+ const plans={};
+ for(const policy of ["boolean","hint","projected"]){
+  const net=build(p,clauses,0,caps,order,{policy}),cert=plan(net);
+  plans[policy]={peak:cert.peak,work:cert.work,stats:net.stats};
+  if(policy==="projected"){
+   const out=execute(net,cert,{maxCandidates:65536,maxWork:50000000});
+   if(out.status!=="computed"||out.value!==expected)throw Error("dense owned contribution "+out.reason);
+   plans[policy].execution=out.stats;
+  }
+ }
+ return {k,n,sideSize:m,expected,plans};
+}
+function weightedMultiHint(){
+ const ss=[3n,5n,9n,6n,10n,12n],vs=[0,0,1,1,2,2],z=[0,0,0,0];
+ const p={n:3,u:4,g:2,k:2,r:1,vars:[z,z,z],blocks:[{left:z,right:z,slots:ss.map((S,id)=>({v:vs[id],S,y:z,id}))}],cutoff:0,M:6};
+ return checkFixture(p,[[1],[-1],[2],[2],[-3],[3]]);
+}
+
+export {build,plan,execute,choosePlan,test,checkFixture,denseBlock,weightedMultiHint};
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- console.log(test(Number(process.argv[2]||1),Number(process.argv[3]||12)));
+ const args=process.argv.slice(2),result=args[0]==="--dense"?denseBlock(Number(args[1]||4)):args[0]==="--weighted"?weightedMultiHint():test(Number(args[0]||1),Number(args[1]||12));
+ console.log(JSON.stringify(result,(_,v)=>typeof v==="bigint"?v.toString():v,2));
 }
