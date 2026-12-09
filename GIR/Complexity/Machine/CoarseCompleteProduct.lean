@@ -3,7 +3,7 @@ import GIR.Complexity.Machine.CoarsePairSimulation
 import GIR.Complexity.Asymptotics.CoarsePrefixArithmetic
 import GIR.Complexity.Asymptotics.CoarseProductArithmetic
 import GIR.Algebra.PolynomialSupport
-import Mathlib.Tactic
+import Mathlib.Tactic.Ring
 
 /-! Coarse bound on the actual complete serialized sparse multiplication
 command. Both operands are physically present at its input boundary.

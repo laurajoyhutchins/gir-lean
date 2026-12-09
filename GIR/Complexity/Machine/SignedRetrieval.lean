@@ -1,7 +1,7 @@
 import GIR.Complexity.Machine.RetrievalCutoff
 import GIR.Complexity.Machine.RetrievalCutoffParity
 import OAI.Algorithms.SubexponentialSAT.ProgramStateFrames
-import Mathlib.Tactic
+import Mathlib.Tactic.FinCases
 
 /-! Signed retrieval coefficient on real mask/cutoff words. Parity uses
 separate registers and scratch, retains the cutoff for the binomial

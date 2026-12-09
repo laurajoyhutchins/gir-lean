@@ -1,6 +1,7 @@
 import GIR.Complexity.Machine.CoarseSimulation
 import GIR.Complexity.Machine.MeasuredPairInsertion
-import Mathlib.Tactic
+import Mathlib.Tactic.GCongr
+import Mathlib.Tactic.Ring
 
 /-! Bridge the actual measured signed term-pair product and sparse
 insertion to the common polynomial macro allowance. No new arithmetic
