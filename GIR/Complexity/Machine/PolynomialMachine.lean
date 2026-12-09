@@ -233,6 +233,58 @@ theorem loop_eval (cap : List Bool) (axis K : Nat) (ws : List TermWords)
   refine ⟨t,next,ht,hfinal,?_,he⟩
   simpa [ownedScanFold,List.foldl_map,update] using hvalue
 
+/-- Only the persistent cap, axis cursor and two magnitude buckets
+remain outside the overwritten record ports at a loop boundary. -/
+theorem workspace_bits_le (cap : List Bool) (axis K : Nat) (ws : List TermWords)
+    (d : Data) (h : bounded cap axis K ws d) :
+    stackBits (IndexedRecordTraversal.workspace ports d).stacks ≤
+      cap.length+(axis+1)+2*(K+1) := by
+  obtain ⟨h5,h6,hclean⟩ := h.1
+  have hwidth := bucket_width cap axis K ws d h
+  have h7 : (d.stacks 7).length ≤ K+1 := (Nat.le_max_left _ _).trans hwidth
+  have h8 : (d.stacks 8).length ≤ K+1 := (Nat.le_max_right _ _).trans hwidth
+  have h2 := hclean 2 (by decide)
+  have h3 := hclean 3 (by decide)
+  have h4 := hclean 4 (by decide)
+  have h9 := hclean 9 (by decide)
+  have h10 := hclean 10 (by decide)
+  have h11 := hclean 11 (by decide)
+  simp [stackBits,Fin.sum_univ_succ,IndexedRecordTraversal.workspace,RecordPrograms.state,
+    ports,h2,h3,h4,h5,h6,h9,h10,h11]
+  omega
+
+/-- Exact polynomial scan, with peak space charged to the largest visit
+rather than the sum of all term callback times. -/
+theorem loop_peak_eval (cap : List Bool) (axis K : Nat) (ws : List TermWords)
+    (base : Data) (h : bounded cap axis K ws base) (suffix : List Bool) :
+    let C := IndexedRecordTraversal.peakVisit TermWords.payload (fun w => TermMachine.cost cap axis w (K+1)) ws
+    let S := cap.length+(axis+1)+2*(K+1)+(Encoding.encodeList id (ws.map TermWords.payload)).length+suffix.length+C
+    ∃ t next, t ≤ 1+budget cap axis K ws ∧ bounded cap axis K [] next ∧
+      totals next = ownedScanFold (toNat cap) axis (ws.map TermWords.term) (totals base) ∧
+      ProducerControl.PeakEval S (RecordPrograms.loop ports TermMachine.command) t
+        (RecordPrograms.afterTag ports base (ws.map TermWords.payload) suffix)
+        (RecordPrograms.state ports next false true false suffix []) := by
+  dsimp only
+  let update := fun (a : SignedTotals) (w : TermWords) =>
+    if ownerScan (toNat cap) axis w.term.1 then a.addInt w.term.2 else a
+  let cost := fun w : TermWords => TermMachine.cost cap axis w (K+1)
+  have contract : IndexedRecordTraversal.FoldContract ports TermMachine.command
+      TermWords.payload cost (bounded cap axis K) totals update suffix := by
+    intro w rest a ha
+    let tail := Encoding.encodeList id (rest.map TermWords.payload) ++ suffix
+    obtain ⟨n,middle,hn,hm,hv,hcallback⟩ :=
+      callback_eval cap axis K w rest a ha tail
+    rw [termStep_payload] at hv
+    exact ⟨n,middle,hn,hm,(Option.some.inj hv).symm,hcallback⟩
+  obtain ⟨t,next,ht,hfinal,hvalue,he⟩ :=
+    IndexedRecordTraversal.loop_fold_peak_uniform_run ports TermMachine.command TermWords.payload cost
+      (bounded cap axis K) totals update suffix (cap.length+(axis+1)+2*(K+1))
+      (IndexedRecordTraversal.peakVisit TermWords.payload cost ws) contract
+      (workspace_bits_le cap axis K) ws base h
+      (IndexedRecordTraversal.visit_le_peakVisit TermWords.payload cost ws)
+  refine ⟨t,next,ht,hfinal,?_,he⟩
+  simpa [ownedScanFold,List.foldl_map,update] using hvalue
+
 /-- No callback premise remains: this is the actual finite polynomial
 iterator with all record decoding and contribution calls charged. -/
 theorem command_eval (cap : List Bool) (axis K : Nat) (ws : List TermWords)
