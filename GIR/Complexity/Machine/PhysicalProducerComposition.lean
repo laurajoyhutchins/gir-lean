@@ -1,3 +1,4 @@
+import GIR.Complexity.Machine.ProducerProductUnit
 import GIR.Complexity.Machine.ProducerRowReset
 import GIR.Complexity.Machine.ProducerLayoutAudit
 import GIR.Complexity.Machine.PhysicalRetrievalFactor
@@ -176,13 +177,65 @@ theorem resetAt_eval (ro so : Nat) (hr : ro+68 ≤ 280) (hs : so+52 ≤ 224)
 
 #print axioms resetAt_eval
 
+/-- Shared width archive 222 belongs to prepared producer input.
+223, 220 and 221 are disposable scratch; 277 is the unit sign register.
+The only intentional overlap with either arithmetic row is its output
+accumulator (0 for outer, 115 for inner). -/
+def unitRegs : Fin 4 → Fin 280 := ![274,275,276,277]
+def unitStacks (dst : Fin 224) : Fin 5 → Fin 224 := ![222,223,220,221,dst]
+def outerUnit : Code := liftCommand ProducerProductUnit.command 0 4 unitRegs (unitStacks 0)
+def innerUnit : Code := liftCommand ProducerProductUnit.command 0 4 unitRegs (unitStacks 115)
+
+theorem unitRegs_inj : Function.Injective unitRegs := by decide
+theorem outerUnitStacks_inj : Function.Injective (unitStacks 0) := by decide
+theorem innerUnitStacks_inj : Function.Injective (unitStacks 115) := by decide
+
+/-- Lift the measured unit generator without altering any surrounding
+controller frames, row scratch or other input archive. -/
+theorem unit_on_ports (dst : Fin 224) (hdst : Function.Injective (unitStacks dst))
+    (W : Nat) (d : Data)
+    (hwidth : d.stacks 222 = List.replicate W true)
+    (h223 : d.stacks 223 = []) (h220 : d.stacks 220 = [])
+    (h221 : d.stacks 221 = []) (hacc : d.stacks dst = encodeRecords []) :
+    ∃ t e, Eval (liftCommand ProducerProductUnit.command 0 4 unitRegs (unitStacks dst)) t d e ∧
+      t ≤ 49*W+70 ∧
+      e.stacks 222 = d.stacks 222 ∧ e.stacks 223 = [] ∧
+      e.stacks 220 = [] ∧ e.stacks 221 = [] ∧
+      e.stacks dst = encodeRecords ((GIR.Algebra.scalar W 1).map MeasuredPolynomialFold.encodeTerm) ∧
+      (∀ i, (∀ j, unitStacks dst j ≠ i) → e.stacks i = d.stacks i) ∧
+      (∀ i, (∀ j, unitRegs j ≠ i) → e.regs i = d.regs i) := by
+  let u := projectState unitRegs (unitStacks dst) d
+  obtain ⟨n,z,hz,hn,h0,h1,h2,h3,h4⟩ :=
+    ProducerProductUnit.command_eval W u hwidth h223 h220 h221 hacc
+  let e := embedState unitRegs (unitStacks dst) d z
+  have he := eval_liftCommand_from_state ProducerProductUnit.command 0 4
+    unitRegs (unitStacks dst) d unitRegs_inj hdst hz
+  refine ⟨n+1,e,he,by omega,?_,?_,?_,?_,?_,?_,?_⟩
+  · exact (embedState_stack unitRegs (unitStacks dst) d z hdst 0).trans h0
+  · exact (embedState_stack unitRegs (unitStacks dst) d z hdst 1).trans h1
+  · exact (embedState_stack unitRegs (unitStacks dst) d z hdst 2).trans h2
+  · exact (embedState_stack unitRegs (unitStacks dst) d z hdst 3).trans h3
+  · exact (embedState_stack unitRegs (unitStacks dst) d z hdst 4).trans h4
+  · intro i hi
+    apply embedState_stack_frame
+    rintro ⟨j,hj⟩
+    exact hi j hj
+  · intro i hi
+    apply embedState_register_frame
+    rintro ⟨j,hj⟩
+    exact hi j hj
+
+#print axioms unit_on_ports
+
 /-- Fixed missing code blocks. All are called from the actual same machine
 state. In particular prepareCandidate must load the physical coefficient and
 mismatch words, normalizeFactor must collision-merge and include the advice
 constant into the canonical word at 193, and beginInner must load the actual
-factor radices and prepare the inner unit after the fixed row reset. beginBatch prepares the
-outer unit after the fixed row reset; beginCluster loads the local assignment
-width and controls after the fixed signed-zero row reset.
+factor radices after fixed reset and runtime unit generation; beginBatch prepares the
+batch services after fixed reset and unit generation; beginCluster loads the
+local assignment width and controls after the fixed signed-zero row reset.
+The prepared producer entry must load and preserve unary width on port 222.
+The two unit commands are concrete and no longer delegated to services.
 The proof must discharge exact ordered-prefix contracts for these services. -/
 structure Services where
   beginBatch : Code
@@ -213,14 +266,14 @@ def visitFactor (s : Services) : Code :=
 
 def visitAssignment (s : Services) : Code :=
   .seq s.assignmentGuard (.ite accepted
-    (ProducerControl.seqs [initializeArchive 219,resetInner,s.beginInner,
+    (ProducerControl.seqs [initializeArchive 219,resetInner,innerUnit,s.beginInner,
       ProducerControl.choices factor (visitFactor s),restoreInner,
       clusterStep,s.afterAssignment])
     (.base .skip))
 
 def enumerate (s : Services) : Code :=
   ProducerControl.producer eta axis gamma mask color assignment
-    (ProducerControl.seqs [initializeArchive 218,resetOuter,s.beginBatch])
+    (ProducerControl.seqs [initializeArchive 218,resetOuter,outerUnit,s.beginBatch])
     (ProducerControl.seqs [resetCluster,s.beginCluster]) (visitAssignment s)
     (ProducerControl.seqs [appendOuter,s.afterCluster])
     (ProducerControl.seqs [restoreOuter,appendBatch,s.afterBatch])
