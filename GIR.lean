@@ -146,4 +146,6 @@ import GIR.Complexity.BinomialCountedLoop
 
 import GIR.Complexity.BinomialInputPreparation
 
+import GIR.Complexity.RetrievalMaskDistance
+
 /-! Public import root. No final ETH theorem is asserted. -/
