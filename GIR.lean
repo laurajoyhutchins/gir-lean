@@ -160,3 +160,4 @@ import GIR.Complexity.Parameters.ReusedSchedulePrefix
 
 /-! Public import root. No final ETH theorem is asserted. -/
 import GIR.Complexity.Machine.RawInputDFS
+import GIR.Complexity.Parameters.PhysicalScheduleBank
