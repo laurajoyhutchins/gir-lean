@@ -19,6 +19,7 @@ import GIR.SAT.OccurrenceBounds
 import GIR.SAT.OccurrenceMultiplicity
 import GIR.Counting.ModelCountEquality
 import GIR.Counting.AxisIndependentPolynomial
+import GIR.Counting.FunctionalContract
 import GIR.Counting.CoefficientSum
 import GIR.Results.ExactLeaf
 
