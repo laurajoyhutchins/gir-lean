@@ -285,7 +285,7 @@ traversal. The polynomial degree is fixed; the exponent is sublinear. -/
 theorem uniform_producerDimension (C : Nat) :
     ∃ K : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
       ∀ n N, N ≤ C*(scheduleScale n)^4*n →
-      ∀ f : Formula, f.length ≤ 2*N+1 →
+      ∀ f : GIR.CNF.Formula, f.length ≤ 2*N+1 →
         producerDimension (scheduleRate n) N f ≤ K*(n+3)^75*2^(H n) := by
   obtain ⟨H,hH,h⟩ := uniform_totalOverhead_rate C
   let A := 2000*(3*C+5124)^5
