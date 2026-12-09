@@ -58,16 +58,20 @@ theorem observe_scalar (w : Exponent → Int) (u : Nat) (z : Int) :
   rw [scalar,observe_insert]
   simp [observe]
 
-private theorem observe_mulRow (w : Exponent → Int) (e : Exponent)
+/-- Signed readout of a row for any insertion preserving the chosen observation. -/
+theorem observe_row_of_insert (w : Exponent → Int)
+    (ins : Exponent → Int → Poly → Poly)
+    (hins : ∀ e z p, observe w (ins e z p) = z*w e + observe w p)
+    (e : Exponent)
     (c : Int) (q acc : Poly) :
     observe w (q.foldl (fun a (f,v) =>
-      insertTerm (List.zipWith (·+·) e f) (c*v) a) acc) =
+      ins (List.zipWith (·+·) e f) (c*v) a) acc) =
       observe w acc + c*observe (fun f => w (List.zipWith (·+·) e f)) q := by
   induction q generalizing acc with
   | nil => simp [observe]
   | cons a q ih =>
     rcases a with ⟨f,v⟩
-    simp only [List.foldl_cons,ih,observe_insert]
+    simp only [List.foldl_cons,ih,hins]
     change (c*v)*w (List.zipWith (·+·) e f)+observe w acc+
       c*observe (fun f => w (List.zipWith (·+·) e f)) q =
         observe w acc+c*(v*w (List.zipWith (·+·) e f)+
@@ -75,16 +79,20 @@ private theorem observe_mulRow (w : Exponent → Int) (e : Exponent)
     rw [Int.mul_add,Int.mul_assoc]
     omega
 
-private theorem observe_mulFold (w : Exponent → Int) (p q acc : Poly) :
+/-- Readout of all completed rows, with an arbitrary initial accumulator. -/
+theorem observe_rows_of_insert (w : Exponent → Int)
+    (ins : Exponent → Int → Poly → Poly)
+    (hins : ∀ e z p, observe w (ins e z p) = z*w e + observe w p)
+    (p q acc : Poly) :
     observe w (p.foldl (fun a (e,c) => q.foldl
-      (fun b (f,v) => insertTerm (List.zipWith (·+·) e f) (c*v) b) a) acc) =
+      (fun b (f,v) => ins (List.zipWith (·+·) e f) (c*v) b) a) acc) =
       observe w acc + observe (fun e => observe
         (fun f => w (List.zipWith (·+·) e f)) q) p := by
   induction p generalizing acc with
   | nil => simp [observe]
   | cons a p ih =>
     rcases a with ⟨e,c⟩
-    simp only [List.foldl_cons,ih,observe_mulRow]
+    simp only [List.foldl_cons,ih,observe_row_of_insert w ins hins]
     change observe w acc+c*observe (fun f => w (List.zipWith (·+·) e f)) q+
       observe (fun e => observe (fun f => w (List.zipWith (·+·) e f)) q) p =
         observe w acc+(c*observe (fun f => w (List.zipWith (·+·) e f)) q+
@@ -97,7 +105,7 @@ theorem observe_mul (w : Exponent → Int) (p q : Poly) :
     observe w (mul p q) =
       observe (fun e => observe (fun f => w (List.zipWith (·+·) e f)) q) p := by
   unfold mul
-  rw [observe_mulFold]
+  rw [observe_rows_of_insert w insertTerm (observe_insert w)]
   simp [observe]
 
 theorem coeff_mul (p q : Poly) (e : Exponent) :

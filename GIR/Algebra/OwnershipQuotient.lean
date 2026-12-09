@@ -98,41 +98,11 @@ theorem quotientInsert_observe (c a : Nat) (w : Exponent → Int)
   | some k =>
     simp [quotientInsert,h,observe_insert,liftWeight,ownerKey_idem c a e k h]
 
-private theorem quotientRow_observe (c a : Nat) (w : Exponent → Int)
-    (e : Exponent) (v : Int) (q acc : Poly) :
-    observe (liftWeight c a w) (q.foldl (fun b (f,z) =>
-      quotientInsert c a (List.zipWith (·+·) e f) (v*z) b) acc) =
-    observe (liftWeight c a w) acc + v * observe
-      (fun f => liftWeight c a w (List.zipWith (·+·) e f)) q := by
-  induction q generalizing acc with
-  | nil => simp [observe]
-  | cons t q ih =>
-    rcases t with ⟨f,z⟩
-    simp only [List.foldl_cons,ih,quotientInsert_observe]
-    change (v*z)*liftWeight c a w (List.zipWith (·+·) e f) + observe (liftWeight c a w) acc + v * observe (fun f => liftWeight c a w (List.zipWith (·+·) e f)) q =
-      observe (liftWeight c a w) acc + v*(z*liftWeight c a w (List.zipWith (·+·) e f) + observe (fun f => liftWeight c a w (List.zipWith (·+·) e f)) q)
-    rw [Int.mul_add,Int.mul_assoc]
-    omega
-
-private theorem quotientFold_observe (c a : Nat) (w : Exponent → Int)
-    (p q acc : Poly) :
-    observe (liftWeight c a w) (p.foldl (fun b (e,v) => q.foldl (fun d (f,z) =>
-      quotientInsert c a (List.zipWith (·+·) e f) (v*z) d) b) acc) =
-    observe (liftWeight c a w) acc + observe (fun e => observe
-      (fun f => liftWeight c a w (List.zipWith (·+·) e f)) q) p := by
-  induction p generalizing acc with
-  | nil => simp [observe]
-  | cons t p ih =>
-    rcases t with ⟨e,v⟩
-    simp only [List.foldl_cons,ih,quotientRow_observe]
-    change observe (liftWeight c a w) acc + v*observe (fun f => liftWeight c a w (List.zipWith (·+·) e f)) q + observe (fun e => observe (fun f => liftWeight c a w (List.zipWith (·+·) e f)) q) p =
-      observe (liftWeight c a w) acc + (v*observe (fun f => liftWeight c a w (List.zipWith (·+·) e f)) q + observe (fun e => observe (fun f => liftWeight c a w (List.zipWith (·+·) e f)) q) p)
-    omega
-
 theorem quotientMul_observe (c a : Nat) (w : Exponent → Int) (p q : Poly) :
     observe (liftWeight c a w) (quotientMul c a p q) =
       observe (liftWeight c a w) (mul p q) := by
-  rw [quotientMul,quotientFold_observe,observe_mul]
+  rw [quotientMul, observe_rows_of_insert (liftWeight c a w) (quotientInsert c a)
+    (quotientInsert_observe c a w), observe_mul]
   simp [observe]
 
 private def optionWeight (w : Exponent → Int) : Option Exponent → Int

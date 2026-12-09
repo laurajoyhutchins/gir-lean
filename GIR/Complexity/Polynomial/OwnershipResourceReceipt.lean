@@ -81,10 +81,7 @@ theorem ownerMulReceipt_bound (c a : Nat) (p q : Poly) :
     (by simp [OwnerStorage]) (fun t _ acc ha => ownerRowReceipt_bound c a t.1 t.2 q acc ha)
 
 def ownerStructuralCharges (c a : Nat) : AlgebraCharges Poly :=
-  ⟨0, fun w z => (ownerInsertReceipt c a (List.replicate w 0) z []).2,
-    fun e z p => (ownerInsertReceipt c a e z p).2,
-    fun p q => (addReceipt p q).2, List.length,
-    fun p q => (ownerMulReceipt c a p q).2, List.length⟩
+  structuralCharges (ownerInsertReceipt c a) (ownerMulReceipt c a)
 
 /-- A single uniform structural charge ceiling on legal operands. The
 extra terms cover all primitives even in the empty-domain boundary. -/
@@ -137,39 +134,15 @@ theorem ownerContraction_charge_le (s : Scheme I H) (eta gamma : H) (axis cap : 
     ownerChargeCeiling cap axis * (contractionReceipt (ownerAlgebra cap axis) (ownerStructuralCharges cap axis) s eta gamma axis m).calls.total at h
   rwa [contractionReceipt_calls] at h
 
-/-- Compute the value and the structural charge in one replay of each primitive. -/
+/-- Same structural replay as the native sparse backend. -/
 def ownerReplayAlgebra (c a : Nat) : MarkedAlgebra (AlgebraReceipt Poly) :=
-  ⟨AlgebraReceipt.leaf List.length [] {zeros := 1} 0,
-    fun w z =>
-      let r := ownerInsertReceipt c a (List.replicate w 0) z []
-      AlgebraReceipt.leaf List.length r.1 {constants := 1} r.2,
-    fun e z p =>
-      let r := ownerInsertReceipt c a e z p.value
-      AlgebraReceipt.unary List.length p r.1 {inserts := 1} r.2,
-    fun p q =>
-      let r := addReceipt p.value q.value
-      AlgebraReceipt.binary List.length p q r.1 {adds := 1} r.2,
-    fun p => AlgebraReceipt.unary List.length p (neg p.value) {negs := 1} p.value.length,
-    fun p q =>
-      let r := ownerMulReceipt c a p.value q.value
-      AlgebraReceipt.binary List.length p q r.1 {muls := 1} r.2⟩
+  structuralReplayAlgebra (ownerInsertReceipt c a) (ownerMulReceipt c a)
 
 theorem ownerReplay_interpretation (c a : Nat) :
-    Interpretation (ownerReplayAlgebra c a) (receiptAlgebra (ownerAlgebra c a) (ownerStructuralCharges c a)) Eq := by
-  constructor
-  · rfl
-  · intro w z
-    simp [ownerReplayAlgebra,receiptAlgebra,ownerStructuralCharges,ownerAlgebra,ownerInsertReceipt_value]
-  · intro e z p q h
-    subst q
-    simp [ownerReplayAlgebra,receiptAlgebra,ownerStructuralCharges,ownerAlgebra,ownerInsertReceipt_value]
-  · intro p q r s hp hr
-    subst q; subst s
-    simp [ownerReplayAlgebra,receiptAlgebra,ownerStructuralCharges,ownerAlgebra,addReceipt_value]
-  · intro p q h; subst q; rfl
-  · intro p q r s hp hr
-    subst q; subst s
-    simp [ownerReplayAlgebra,receiptAlgebra,ownerStructuralCharges,ownerAlgebra,ownerMulReceipt_value]
+    Interpretation (ownerReplayAlgebra c a) (receiptAlgebra (ownerAlgebra c a) (ownerStructuralCharges c a)) Eq :=
+  structuralReplay_interpretation (ownerInsertReceipt c a) (ownerMulReceipt c a)
+    (quotientInsert c a) (quotientMul c a)
+    (ownerInsertReceipt_value c a) (ownerMulReceipt_value c a)
 
 theorem ownerReplayContraction_eq (s : Scheme I H) (eta gamma : H) (axis cap : Nat) (m : Mask) :
     contractionWith (ownerReplayAlgebra cap axis) s eta gamma axis m =
