@@ -67,17 +67,52 @@ theorem eight_le (R S leaf : Nat) (ss : List Stage)
   Nat.le_trans (nested_le R S leaf ss hR hS hl h)
     (Nat.mul_le_mul_left S (Nat.pow_le_pow_right (by omega) hlen))
 
+/-- The existing stage type already supports distinct node and work bounds. -/
+def StagesLE : List Stage → List Stage → Prop
+  | [], [] => True
+  | a::as, b::bs => (a.nodes ≤ b.nodes ∧ a.surcharge ≤ b.surcharge ∧
+      a.localWork ≤ b.localWork) ∧ StagesLE as bs
+  | _, _ => False
+
+theorem nested_mono (xs ys : List Stage) (leaf leaf' : Nat)
+    (hl : leaf ≤ leaf') (h : StagesLE xs ys) :
+    nested xs leaf ≤ nested ys leaf' := by
+  induction xs generalizing ys with
+  | nil =>
+    cases ys with
+    | nil => exact hl
+    | cons b bs => exact False.elim h
+  | cons a as ih =>
+    cases ys with
+    | nil => exact False.elim h
+    | cons b bs =>
+      rcases h with ⟨⟨hn,hs,hw⟩,ht⟩
+      simp only [nested, Stage.charge]
+      exact Nat.add_le_add (Nat.add_le_add
+        (Nat.mul_le_mul (Nat.mul_le_mul_left 2 hn) (Nat.add_le_add (ih bs ht) hs))
+        (Nat.le_refl 3)) hw
+
+/-- D must be fixed independently of input size for a fixed-degree lift. -/
+theorem fixed_depth_polynomial (R K p D leaf : Nat) (ss : List Stage)
+    (hR : 1 ≤ R) (hK : 1 ≤ K) (hl : leaf ≤ K*R^p)
+    (h : ∀ s ∈ ss, Admitted R (K*R^p) s) (hlen : ss.length ≤ D) :
+    nested ss leaf ≤ (K*8^D)*R^(p+D) := by
+  have hS : 1 ≤ K*R^p := Nat.mul_pos (by omega) (Nat.pow_pos (by omega))
+  calc
+    _ ≤ (K*R^p)*(8*R)^ss.length := nested_le R (K*R^p) leaf ss hR hS hl h
+    _ ≤ (K*R^p)*(8*R)^D := Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by omega) hlen)
+    _ = (K*8^D)*R^(p+D) := by rw [Nat.mul_pow,Nat.pow_add]; ac_rfl
+
 theorem polynomial_le (R K p leaf : Nat) (ss : List Stage)
     (hR : 1 ≤ R) (hK : 1 ≤ K) (hl : leaf ≤ K*R^p)
     (h : ∀ s ∈ ss, Admitted R (K*R^p) s) (hlen : ss.length ≤ 8) :
-    nested ss leaf ≤ (K*8^8)*R^(p+8) := by
-  have hS : 1 ≤ K*R^p := Nat.mul_pos (by omega) (Nat.pow_pos (by omega))
-  calc
-    _ ≤ (K*R^p)*(8*R)^8 := eight_le R (K*R^p) leaf ss hR hS hl h hlen
-    _ = (K*8^8)*R^(p+8) := by rw [Nat.mul_pow,Nat.pow_add]; ac_rfl
+    nested ss leaf ≤ (K*8^8)*R^(p+8) :=
+  fixed_depth_polynomial R K p 8 leaf ss hR hK hl h hlen
 
 #print axioms stage_le
 #print axioms nested_le
 #print axioms eight_le
+#print axioms nested_mono
+#print axioms fixed_depth_polynomial
 #print axioms polynomial_le
 end GIR.Complexity.NestedExecutionArithmetic
