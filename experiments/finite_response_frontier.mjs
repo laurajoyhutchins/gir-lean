@@ -1,6 +1,7 @@
 // Exact weighted future-response frontier for the first-owner zero-cutoff scalar quotient.
 // Each state retains partial values of live linear response forms, not independent hints.
 // Experimental, signed integer weights, explicit refusal caps; not a uniform time theorem.
+import {integerRowBasis} from "./finite_projected_lattice.mjs";
 import {pathToFileURL} from "node:url";
 function pc(x){let z=0;while(x){x&=x-1n;z++;}return z;}
 
@@ -79,8 +80,8 @@ function chooseOrder(vars,factors,forms){
  return order;
 }
 
-function runComponent(problem,group,{maxStates=100000,maxTransitions=2000000,maxKeyCells=2000000,ordering="greedy",batch=true}={}){
- const {forms}=problem,{vars,factors}=group,stats={peakStates:1,peakLive:0,transitions:0,batches:0,variables:vars.length,closedFactors:0};
+function runComponent(problem,group,{maxStates=100000,maxTransitions=2000000,maxKeyCells=2000000,ordering="greedy",batch=true,compress=true,basisLimits={maxCells:200000,maxBits:128}}={}){
+ const {forms}=problem,{vars,factors}=group,stats={peakStates:1,peakLive:0,peakEncoded:0,peakKeyCells:0,basisStages:0,basisRefusals:0,transitions:0,batches:0,variables:vars.length,closedFactors:0};
  const fail=reason=>({status:"excluded",reason,stats});
  if(!factors.length)return {status:"computed",value:1n<<BigInt(vars.length),stats};
  const used=[...new Set(factors.flatMap(f=>f.map(l=>l.form)))].sort((a,b)=>a-b);
@@ -92,23 +93,34 @@ function runComponent(problem,group,{maxStates=100000,maxTransitions=2000000,max
  for(let i=0;i<groups.length;i++)for(let j=0;j<used.length;j++)if(groups[i].col[j]){last.set(used[j],i);if(!first.has(used[j]))first.set(used[j],i);}
  const close=Array.from({length:groups.length},()=>[]),lastConsumer=new Map();
  for(const f of factors){const t=Math.max(...f.map(l=>last.get(l.form)??-1));if(t<0)throw Error("constant factor not removed");close[t].push(f);for(const l of f)lastConsumer.set(l.form,Math.max(lastConsumer.get(l.form)??-1,t));}
- let old=[],dp=new Map([["",1n]]);
+ let old=[],oldCodec=null,dp=new Map([["",1n]]);
+ const dot=(row,x)=>row.reduce((z,c,j)=>z+c*x[j],0n);
  for(let i=0;i<groups.length;i++){
   const g=groups[i],m=g.vars.length,active=used.filter(j=>(first.get(j)??Infinity)<=i&&(lastConsumer.get(j)??-1)>=i),next=active.filter(j=>lastConsumer.get(j)>i),oldIndex=new Map(old.map((j,k)=>[j,k])),idx=new Map(active.map((j,k)=>[j,k])),cols=new Map(used.map((j,k)=>[j,g.col[k]]));
   stats.batches++;stats.peakLive=Math.max(stats.peakLive,active.length);
   const chooseWeights=Array.from({length:m+1},(_,h)=>choose(m,h)),out=new Map();
+  let codec=null;
+  if(compress&&next.length){
+   const matrix=next.map(j=>groups.slice(0,i+1).map(g=>g.col[used.indexOf(j)]));
+   const f=integerRowBasis(matrix,{...basisLimits,track:true});
+   if(f.status==="factored"&&f.rank<next.length){codec=f;stats.basisStages++;}
+   else if(f.status!=="factored")stats.basisRefusals++;
+  }
+  const width=codec?codec.rank:next.length;
+  stats.peakEncoded=Math.max(stats.peakEncoded,width);
   for(const [key,w] of dp){
-   const prev=key===""?[]:key.split(",").map(BigInt);
+   const encoded=key===""?[]:key.split(",").map(BigInt),prev=oldCodec?oldCodec.coordinates.map(r=>dot(r,encoded)):encoded;
    for(let h=0;h<=m;h++){
     if(++stats.transitions>maxTransitions)return fail("transition cap");
     const z=active.map(j=>(oldIndex.has(j)?prev[oldIndex.get(j)]:0n)+BigInt(h)*cols.get(j));
     let weight=w*chooseWeights[h];
     for(const f of close[i]){let product=1n;for(const l of f){const x=idx.has(l.form)?z[idx.get(l.form)]:0n;product*=l.positive?1n-x:x;}weight*=1n-product;if(!weight)break;}
-    if(weight){const k=next.map(j=>z[idx.get(j)]).join(","),v=(out.get(k)||0n)+weight;if(v)out.set(k,v);else out.delete(k);}
-    if(out.size>maxStates||out.size*Math.max(1,next.length)>maxKeyCells)return fail("state/key cap");
+    if(weight){const live=next.map(j=>z[idx.get(j)]),k=(codec?codec.transform.map(r=>dot(r,live)):live).join(","),v=(out.get(k)||0n)+weight;if(v)out.set(k,v);else out.delete(k);}
+    stats.peakStates=Math.max(stats.peakStates,out.size);stats.peakKeyCells=Math.max(stats.peakKeyCells,out.size*Math.max(1,width));
+    if(out.size>maxStates||out.size*Math.max(1,width)>maxKeyCells)return fail("state/key cap");
    }
   }
-  stats.closedFactors+=close[i].length;stats.peakStates=Math.max(stats.peakStates,out.size);old=next;dp=out;
+  stats.closedFactors+=close[i].length;stats.peakStates=Math.max(stats.peakStates,out.size);old=next;oldCodec=codec;dp=out;
  }
  if(old.length)throw Error("nonempty final frontier");
  return {status:"computed",value:dp.get("")||0n,stats};
@@ -117,12 +129,12 @@ function runComponent(problem,group,{maxStates=100000,maxTransitions=2000000,max
 function contract(n,clauses,options={}){
  for(const name of ["maxStates","maxTransitions","maxKeyCells"])if(options[name]!==undefined&&(!Number.isSafeInteger(options[name])||options[name]<1))throw Error("limits");
  const p=canonicalProblem(n,clauses),{groups,constant}=components(p);
- let value=constant,stats={components:groups.length,forms:p.forms.length,peakStates:1,peakLive:0,transitions:0,batches:0,closedFactors:0};
+ let value=constant,stats={components:groups.length,forms:p.forms.length,peakStates:1,peakLive:0,peakEncoded:0,peakKeyCells:0,basisStages:0,basisRefusals:0,transitions:0,batches:0,closedFactors:0};
  if(!constant)return {status:"computed",value:0n,stats};
  for(const group of groups){
   const r=runComponent(p,group,options);
-  for(const k of ["peakStates","peakLive"])stats[k]=Math.max(stats[k],r.stats[k]);
-  for(const k of ["transitions","batches","closedFactors"])stats[k]+=r.stats[k];
+  for(const k of ["peakStates","peakLive","peakEncoded","peakKeyCells"])stats[k]=Math.max(stats[k],r.stats[k]);
+  for(const k of ["transitions","batches","closedFactors","basisStages","basisRefusals"])stats[k]+=r.stats[k];
   if(r.status!=="computed")return {status:"excluded",reason:r.reason,stats};
   value*=r.value;
  }
@@ -144,8 +156,8 @@ function test(){
   let st=seed;const rnd=n=>{st=(Math.imul(st,1664525)+1013904223)>>>0;return(st>>>8)%n;};
   const n=1+rnd(8),clauses=Array.from({length:rnd(6)},()=>Array.from({length:rnd(4)},()=>({positive:!!rnd(2),row:new Map(Array.from({length:n},(_,v)=>[v,BigInt(rnd(5)-2)]).filter(([,x])=>x))})));
   const expected=brute(n,clauses);if(expected<0n)signed++;
-  for(const batch of [false,true])for(const ordering of ["greedy","input"]){
-   const out=contract(n,clauses,{batch,ordering});if(out.status!=="computed"||out.value!==expected)throw Error("signed frontier "+seed);checks++;
+  for(const batch of [false,true])for(const ordering of ["greedy","input"])for(const compress of [false,true]){
+   const out=contract(n,clauses,{batch,ordering,compress});if(out.status!=="computed"||out.value!==expected)throw Error("signed frontier "+seed);checks++;
   }cases++;
  }
  // Two equal columns must carry binomial multiplicities, including unused bits.
