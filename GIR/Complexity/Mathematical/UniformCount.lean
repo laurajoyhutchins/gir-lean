@@ -1,4 +1,6 @@
 import GIR.Complexity.Mathematical.Section46
+import GIR.Complexity.Mathematical.EnumerationEnvelope
+import GIR.Complexity.EnumerationPrefixes
 import GIR.Complexity.CoarseStreamEnvelope
 import GIR.Complexity.ScheduledDFS
 import GIR.Results.ExactSparsification
@@ -9,11 +11,12 @@ allowance, and the actual count-preserving sparsification traversal.
 This is a charge theorem for the actual completed traversal, not yet
 a complete bit-time refinement of the geographic producer. -/
 namespace GIR.Complexity.Mathematical.UniformCount
-open GIR.Counting GIR.Embedding GIR.Sparsification
+open GIR.Counting GIR.Embedding GIR.RobustRetrieval GIR.Sparsification
 open GIR.Sparsification.Traversal GIR.Sparsification.Totality
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open SparseCountProgram Section46 PreparedBatchProduction
+open ScheduledBatchVolume BatchVolumeArithmetic
 
 private theorem nonempty_rows_le (F : List (List α))
     (h : ∀ D ∈ F, D ≠ []) : F.length ≤ (F.map List.length).sum := by
@@ -87,6 +90,70 @@ def consumerAllowance (r N : Nat) (f : Formula) : Nat :=
   ScheduledStreamInput.inputBound 1 r r N f +
     ScheduledStreamInput.timeBound 1 r r N f +
     234*scheduledBucketExponent 1 r r N f+365
+
+/-- The two nested advice trees, the axis loop and the mask recursion.
+The outer collector's batch-emission charge is separate. -/
+def enumerationCharge (r N : Nat) (f : Formula) : Nat :=
+  let s := preparedView (scheduledPrepared 1 r r N f)
+  prefixVisits (domainCard s.domains) (adviceNodeCount s.domains)
+    s.width (maskNodeCount s.incidences.length (scheduledCap 1 r r N))
+
+theorem enumerationCharge_le (r N : Nat) (f : Formula)
+    (hr : 3 ≤ r) (hv : validGraph N (f.map (List.map Prod.fst)) = true) :
+    enumerationCharge r N f ≤ (5*N+4)*batchCount 1 r r N f := by
+  let p := scheduledPrepared 1 r r N f
+  let s := preparedView p
+  let cap := scheduledCap 1 r r N
+  have hs := scheduled_scheme 1 r r N f (by decide) (by omega) (by omega) hv
+  have hpacket := hs.budget (fun _ => false)
+  rw [encodePreparedAdvice_length] at hpacket
+  change r*(p.blocks.length*(p.keys.length*packetWidth p.placement.k)) ≤ 1*N at hpacket
+  have hr1 : 1 ≤ r := by omega
+  have hpacket1 : 1 ≤ packetWidth p.placement.k := by unfold packetWidth; omega
+  have hd : p.blocks.length*p.keys.length ≤ N := by
+    calc
+      _ = 1*(p.blocks.length*(p.keys.length*1)) := by simp
+      _ ≤ r*(p.blocks.length*(p.keys.length*packetWidth p.placement.k)) :=
+        Nat.mul_le_mul hr1 (Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ hpacket1))
+      _ ≤ N := by simpa only [Nat.one_mul] using hpacket
+  have hD : 1 ≤ domainCard s.domains := domainCard_pos _ (hintDomains_nonempty p)
+  have hw : 1 ≤ s.width := by
+    change 1 ≤ 2*p.placement.k
+    rw [hs.dimensions.2]
+    have hk := scheduled_k_pos r (by omega)
+    omega
+  have hK : 1 ≤ maskLeafCount s.incidences.length cap := maskLeafCount_pos _ _
+  have hJ : adviceNodeCount s.domains ≤ (N+1)*domainCard s.domains :=
+    (preparedAdviceNodeCount_le p).trans
+      (Nat.mul_le_mul_right _ (Nat.add_le_add_right hd 1))
+  have he : s.incidences.length ≤ 3*N := scheduled_incidenceCount_le 1 r r N f hv
+  have hV : maskNodeCount s.incidences.length cap ≤ (3*N+1)*maskLeafCount s.incidences.length cap :=
+    (maskNodeCount_le _ _).trans (Nat.mul_le_mul_right _ (Nat.add_le_add_right he 1))
+  have h := prefixVisits_le _ _ _ _ _ N (3*N) hD hw hK hJ hV
+  change enumerationCharge r N f ≤ (2*(N+1)+3*N+2)*batchCount 1 r r N f at h
+  rw [show 2*(N+1)+3*N+2 = 5*N+4 by omega] at h
+  exact h
+
+theorem batchCount_le_consumerAllowance (r N : Nat) (f : Formula) :
+    batchCount 1 r r N f ≤ consumerAllowance r N f := by
+  let s := preparedView (scheduledPrepared 1 r r N f)
+  let J := batchCount 1 r r N f
+  let P := batchPayload s.width (coordinateWidth 1 r r N f)
+    (scheduledBucketExponent 1 r r N f+1) (supportBound 1 r r N f)
+  have h : J ≤ (2*P+2)*J := by
+    simpa only [Nat.one_mul] using Nat.mul_le_mul_right J (show 1 ≤ 2*P+2 by omega)
+  change J ≤ upperExponent (scheduledCap 1 r r N)+3+
+    (1+(2*P+2)*J)+ScheduledStreamInput.timeBound 1 r r N f+
+      234*scheduledBucketExponent 1 r r N f+365
+  omega
+
+/-- Prefix work has a polynomial multiplier of the already bounded stream
+allowance, rather than a new exponential factor. -/
+theorem enumerationCharge_le_consumer (r N : Nat) (f : Formula)
+    (hr : 3 ≤ r) (hv : validGraph N (f.map (List.map Prod.fst)) = true) :
+    enumerationCharge r N f ≤ (5*N+4)*consumerAllowance r N f :=
+  (enumerationCharge_le r N f hr hv).trans
+    (Nat.mul_le_mul_left _ (batchCount_le_consumerAllowance r N f))
 
 /-- A finite polynomial bound on the physical numeric dimensions of
 every terminal admitted under the coupled schedule. -/
@@ -302,6 +369,8 @@ theorem uniform_charged_count :
         show (2:Nat)^(J n+H n) = 2^(J n)*2^(H n) by rw [Nat.pow_add]]
       ac_rfl
 
+#print axioms enumerationCharge_le
+#print axioms enumerationCharge_le_consumer
 #print axioms normalized_rows_le
 #print axioms reduced_terminal_rows_le
 #print axioms terminal_dimensions
