@@ -188,10 +188,11 @@ theorem tallyFold (xs : List Bool) (ids : List Nat) (acc : List Bool) :
   induction ids generalizing acc with
   | nil => rfl
   | cons j js ih =>
+    simp only [List.map_cons, List.foldl_cons, indexOf_radix, List.countP_cons]
     cases h : xs[j]! with
-    | false => simp [ih,indexOf_radix,h]
+    | false => simp only [Bool.false_eq_true, ite_false, Nat.add_zero]; exact ih acc
     | true =>
-      simp [ih,indexOf_radix,h]
+      simp only [ite_true, ih]
       rw [List.replicate_succ',List.append_assoc]
       rfl
 

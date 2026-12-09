@@ -115,7 +115,7 @@ theorem prepare_eval (a : Data) (xs ys : List Nat) (axis : Nat) (remote assignme
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) c hc34
   have hdtime : Eval copyCursor (10*bs.length+14) c d := by
-    simpa [hc35,hc33,hc22,Nat.add_assoc] using hd
+    simpa [copyCursor,hc35,hc33,hc22,Nat.add_assoc] using hd
   have hd33 : d.stacks 33 = bs := by simp [hds,hc22]
   have hd32 : d.stacks 32 = List.replicate axis true := by simp [hds,hc32]
   have hd22 : d.stacks 22 = bs.reverse := by simp [hds,hc22]
@@ -151,7 +151,9 @@ theorem prepare_eval (a : Data) (xs ys : List Nat) (axis : Nat) (remote assignme
     have hne : i ≠ 33 := by intro h; rw [h] at hi; omega
     exact (StackRoutines.clearStacks_frame 33 i e.stacks hne).trans
       (selection_stack_frame d q i hi)
-  refine ⟨_,b,hc.seq (hdtime.seq (he.seq hb)),by omega,?_,?_,?_,?_,?_⟩
+  refine ⟨_,b,hc.seq (hdtime.seq (he.seq hb)),?_,?_,?_,?_,?_,?_⟩
+  · change (n+1)+((10*bs.length+14)+((4*axis+6+1)+(2*(e.stacks 33).length+3))) ≤ AddressMismatch.allowance xs ys+12*bs.length+4*axis+31
+    omega
   · exact (hframestack 22 (by decide)).trans hd22
   · change readRegs e.regs 29 30 none 20 = _
     rw [StackRoutines.readRegs_frame _ _ _ _ _ (by decide) (by decide)]
@@ -171,6 +173,7 @@ theorem prepare_eval (a : Data) (xs ys : List Nat) (axis : Nat) (remote assignme
     exact address_stack_frame a w _ (Or.inl hlt) hne
   · intro i hi
     have hlt : (producerRegs i).val < 20 := by
+      change i.val < 20
       have hne : i.val ≠ 20 := fun h => hi (Fin.ext h)
       omega
     have h29 : producerRegs i ≠ 29 := by intro h; rw [h] at hlt; omega
@@ -194,17 +197,23 @@ theorem prepare_eval (a : Data) (xs ys : List Nat) (axis : Nat) (remote assignme
       · exact hj33 hk.symm
     rcases hcases with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
     · rw [frame 26 (by decide) (by decide),hds]
-      simpa using (embedState_stack addressRegs addressStacks a w addressStacks_inj 1).trans (hwclean 1 (by decide))
+      change c.stacks (addressStacks 1) = []
+      exact (embedState_stack addressRegs addressStacks a w addressStacks_inj 1).trans (hwclean 1 (by decide))
     · rw [frame 27 (by decide) (by decide),hds]
-      simpa using (embedState_stack addressRegs addressStacks a w addressStacks_inj 2).trans (hwclean 2 (by decide))
+      change c.stacks (addressStacks 2) = []
+      exact (embedState_stack addressRegs addressStacks a w addressStacks_inj 2).trans (hwclean 2 (by decide))
     · rw [frame 28 (by decide) (by decide),hds]
-      simpa using (embedState_stack addressRegs addressStacks a w addressStacks_inj 3).trans (hwclean 3 (by decide))
+      change c.stacks (addressStacks 3) = []
+      exact (embedState_stack addressRegs addressStacks a w addressStacks_inj 3).trans (hwclean 3 (by decide))
     · rw [frame 29 (by decide) (by decide),hds]
-      simpa using (embedState_stack addressRegs addressStacks a w addressStacks_inj 4).trans (hwclean 4 (by decide))
+      change c.stacks (addressStacks 4) = []
+      exact (embedState_stack addressRegs addressStacks a w addressStacks_inj 4).trans (hwclean 4 (by decide))
     · rw [frame 30 (by decide) (by decide),hds]
-      simpa using (embedState_stack addressRegs addressStacks a w addressStacks_inj 5).trans (hwclean 5 (by decide))
+      change c.stacks (addressStacks 5) = []
+      exact (embedState_stack addressRegs addressStacks a w addressStacks_inj 5).trans (hwclean 5 (by decide))
     · rw [frame 31 (by decide) (by decide),hds]
-      simpa using (embedState_stack addressRegs addressStacks a w addressStacks_inj 6).trans (hwclean 6 (by decide))
+      change c.stacks (addressStacks 6) = []
+      exact (embedState_stack addressRegs addressStacks a w addressStacks_inj 6).trans (hwclean 6 (by decide))
     · exact (StackRoutines.clearStacks_frame 33 32 e.stacks (by decide)).trans
         ((embedState_stack selectionRegs selectionStacks d q selectionStacks_inj 0).trans hq0)
     · exact StackRoutines.clearStacks_src 33 e.stacks
@@ -273,7 +282,11 @@ theorem command_eval (a : Data) (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
   let b := embedState producerRegs producerStacks p q
   have hb := eval_liftCommand_from_state PhysicalRetrievalFactor.command 5 24
     producerRegs producerStacks p producerRegs_inj producerStacks_inj hq
-  refine ⟨n+(m+1),b,hp.seq hb,by omega,?_,?_,?_,?_,?_,?_⟩
+  refine ⟨n+(m+1),b,hp.seq hb,?_,?_,?_,?_,?_,?_,?_⟩
+  · change n+(m+1) ≤ AddressMismatch.allowance xs ys+2700*(s.length+2)^3+21*bs.length+4*axis+8*payload.length+55
+    change n ≤ AddressMismatch.allowance xs ys+12*bs.length+4*axis+31 at hn
+    change m ≤ 2700*(s.length+2)^3+9*bs.length+8*payload.length+23 at hm
+    omega
   · exact (embedState_stack producerRegs producerStacks p q producerStacks_inj 24).trans hq24
   · exact (embedState_stack producerRegs producerStacks p q producerStacks_inj 21).trans hq21
   · exact (embedState_stack producerRegs producerStacks p q producerStacks_inj 22).trans hq22
