@@ -81,9 +81,10 @@ def command : Code := .seq scalarGate (.seq candidateCall collisionCall)
 theorem candidate_register_frame (a : Data) (b : RetrievalCandidateTraversal.Data) (i : Fin 75) :
     (collisionView (embedState candidateRegs candidateStacks a b)).regs i =
       (collisionView a).regs i := by
-  apply embedState_register_frame
+  change (embedState candidateRegs candidateStacks a b).regs (collisionRegs i) = a.regs (collisionRegs i)
+  apply embedState_register_frame candidateRegs candidateStacks a b (collisionRegs i)
   rintro ⟨j,hj⟩
-  have h := congrArg Fin.val hj
+  have h := congrArg (fun x : Fin 142 => x.val) hj
   change 75+j.val = i.val at h
   omega
 
@@ -91,11 +92,12 @@ theorem candidate_stack_frame (a : Data) (b : RetrievalCandidateTraversal.Data)
     (i : Fin 57) (hi : i ≠ 55) :
     (collisionView (embedState candidateRegs candidateStacks a b)).stacks i =
       (collisionView a).stacks i := by
-  apply embedState_stack_frame
+  change (embedState candidateRegs candidateStacks a b).stacks (collisionStacks i) = a.stacks (collisionStacks i)
+  apply embedState_stack_frame candidateRegs candidateStacks a b (collisionStacks i)
   rintro ⟨j,hj⟩
   by_cases h : j = 24
   · subst j
-    exact hi (Fin.ext (congrArg Fin.val hj).symm)
+    exact hi (Fin.ext (show i.val = 55 from (congrArg (fun x : Fin 123 => x.val) hj).symm))
   · have hv := congrArg Fin.val hj
     change (candidateStacks j).val = i.val at hv
     simp [candidateStacks,h] at hv
@@ -104,9 +106,10 @@ theorem candidate_stack_frame (a : Data) (b : RetrievalCandidateTraversal.Data)
 theorem scalar_register_frame (a : Data) (b : AdviceScalarRecordBridge.Data) (i : Fin 75) :
     (collisionView (embedState scalarRegs scalarStacks a b)).regs i =
       (collisionView a).regs i := by
-  apply embedState_register_frame
+  change (embedState scalarRegs scalarStacks a b).regs (collisionRegs i) = a.regs (collisionRegs i)
+  apply embedState_register_frame scalarRegs scalarStacks a b (collisionRegs i)
   rintro ⟨j,hj⟩
-  have h := congrArg Fin.val hj
+  have h := congrArg (fun x : Fin 142 => x.val) hj
   change 117+j.val = i.val at h
   omega
 
@@ -114,11 +117,12 @@ theorem scalar_stack_frame (a : Data) (b : AdviceScalarRecordBridge.Data)
     (i : Fin 57) (hi : i ≠ 0) :
     (collisionView (embedState scalarRegs scalarStacks a b)).stacks i =
       (collisionView a).stacks i := by
-  apply embedState_stack_frame
+  change (embedState scalarRegs scalarStacks a b).stacks (collisionStacks i) = a.stacks (collisionStacks i)
+  apply embedState_stack_frame scalarRegs scalarStacks a b (collisionStacks i)
   rintro ⟨j,hj⟩
   by_cases h : j = 17
   · subst j
-    exact hi (Fin.ext (congrArg Fin.val hj).symm)
+    exact hi (Fin.ext (show i.val = 0 from (congrArg (fun x : Fin 123 => x.val) hj).symm))
   · have hv := congrArg Fin.val hj
     change (scalarStacks j).val = i.val at hv
     simp [scalarStacks,h] at hv
@@ -221,7 +225,7 @@ theorem scalar_eval
       (∀ i : Fin 57, i ≠ 0 → (collisionView b).stacks i = (collisionView a).stacks i) := by
   cases remote with
   | true =>
-    refine ⟨1,a,Eval.ite_true hremote (Eval.base (.skip a)),by decide,?_,rfl,rfl,?_⟩
+    refine ⟨1,a,Eval.ite_true hremote (Eval.base (.skip a)),by simp,?_,rfl,rfl,?_⟩
     · change (scalarView a).stacks 17 = _
       simpa [scalar,insertTerm,InsertionRecordIterator.records] using h17
     · intros; rfl
@@ -256,7 +260,7 @@ theorem ready_frame (a b : RetrievalCollisionFold.Data) (p : Poly)
     change b.stacks (Fin.castAdd 5 i) = a.stacks (Fin.castAdd 5 i)
     apply hf
     · intro h
-      exact hi (Fin.ext (congrArg Fin.val h))
+      exact hi (Fin.ext (show i.val = 0 from congrArg (fun x : Fin 57 => x.val) h))
     · intro h
       have hv := congrArg Fin.val h
       change i.val = 55 at hv
@@ -266,7 +270,7 @@ theorem ready_frame (a b : RetrievalCollisionFold.Data) (p : Poly)
         (PairReplay.view (RetrievalCollisionFold.rowView a)).stacks i := by
     apply keep
     intro h
-    exact hi (Fin.ext (congrArg Fin.val h))
+    exact hi (Fin.ext (show i.val = 0 from congrArg (fun x : Fin 52 => x.val) h))
   refine ⟨⟨h0,(pairKeep 10 (by decide)).trans h10,?_,
     (pairKeep 36 (by decide)).trans h36,?_⟩,
     (keep 35 (by decide)).trans h35,(keep 24 (by decide)).trans h24,
@@ -378,7 +382,9 @@ theorem command_eval
     collisionRegs collisionStacks e collisionRegs_inj collisionStacks_inj hk
   have hv : collisionView b = out :=
     projectState_embed collisionRegs collisionStacks e out collisionRegs_inj collisionStacks_inj
-  refine ⟨n+(m+(k+1)),b,next,hc.seq (he.seq hb),by omega,hnext,?_,?_,?_,?_,?_,?_⟩
+  refine ⟨n+(m+(k+1)),b,next,hc.seq (he.seq hb),?_,hnext,?_,?_,?_,?_,?_,?_⟩
+  · dsimp [q] at hbound
+    omega
   · rw [hv,hrow,hframe 51 (by decide) (by decide)]
   · rw [hv,hout52,hframe 52 (by decide) (by decide)]
   · rw [hv,hout53]
