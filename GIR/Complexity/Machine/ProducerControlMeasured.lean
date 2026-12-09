@@ -8,6 +8,34 @@ namespace GIR.Complexity.ProducerControl
 open OAI.Algorithms.SubexponentialSAT
 open StructuredCalls GIR.Counting
 
+/-- One finite execution principle. The walk certifies traversal and termination;
+the callback establishes the next representation and pays for the body and guard
+from a remaining budget. The budget may depend on the remaining cursor, not
+just on the number of iterations. -/
+theorem measuredWalkBudget {α : Type} {r s : Nat}
+    (step : α → α) (running : α → Bool)
+    (test : Fin r) (body : Cmd r s) (budget : Nat → α → Nat)
+    (R : α → State r s → Prop)
+    (guard : ∀ c d, R c d → d.regs test = running c)
+    (advance : ∀ k c d, running c = true → R c d →
+      ∃ t next, t + budget k (step c) + 1 ≤ budget (k+1) c ∧
+        Eval body t d next ∧ R (step c) next)
+    (n : Nat) (a b : α) (d : State r s)
+    (walk : ∀ (P : Nat → α → Prop),
+      P 0 b → (∀ k c, running c = true → P k (step c) → P (k+1) c) → P n a)
+    (stop : running b = false) (baseBudget : 1 ≤ budget 0 b)
+    (initial : R a d) :
+    ∃ t next, t ≤ budget n a ∧ Eval (.while test body) t d next ∧ R b next := by
+  apply walk (fun k c => ∀ d, R c d → ∃ t next,
+      t ≤ budget k c ∧ Eval (.while test body) t d next ∧ R b next) _ _ d initial
+  · intro e he
+    exact ⟨1,e,baseBudget,.while_false ((guard b e he).trans stop),he⟩
+  · intro k c hc ih e he
+    obtain ⟨u,m,hu,hm,hr⟩ := advance k c e hc he
+    obtain ⟨v,next,hv,hn,hfinal⟩ := ih m hr
+    exact ⟨u+v+1,next,by omega,.while_true ((guard c e he).trans hc) hm hn,hfinal⟩
+
+/-- Constant body cost is the existing special case of the budget theorem. -/
 theorem measuredWalk {α : Type} {r s : Nat}
     (step : α → α) (running : α → Bool)
     (test : Fin r) (body : Cmd r s) (bound : Nat)
@@ -20,16 +48,13 @@ theorem measuredWalk {α : Type} {r s : Nat}
       P 0 b → (∀ k c, running c = true → P k (step c) → P (k+1) c) → P n a)
     (stop : running b = false) (initial : R a d) :
     ∃ t next, t ≤ n*(bound+1)+1 ∧ Eval (.while test body) t d next ∧ R b next := by
-  apply walk (fun k c => ∀ d, R c d → ∃ t next,
-      t ≤ k*(bound+1)+1 ∧ Eval (.while test body) t d next ∧ R b next) _ _ d initial
-  · intro e he
-    exact ⟨1,e,by simp,.while_false ((guard b e he).trans stop),he⟩
-  · intro k c hc ih e he
-    obtain ⟨u,m,hu,hm,hr⟩ := advance c e hc he
-    obtain ⟨v,next,hv,hn,hfinal⟩ := ih m hr
-    refine ⟨u+v+1,next,?_,.while_true ((guard c e he).trans hc) hm hn,hfinal⟩
-    rw [Nat.succ_mul]
-    omega
+  apply measuredWalkBudget step running test body (fun k _ => k*(bound+1)+1)
+    R guard _ n a b d walk stop (by simp) initial
+  intro k c e hc he
+  obtain ⟨u,m,hu,hm,hr⟩ := advance c e hc he
+  refine ⟨u,m,?_,hm,hr⟩
+  rw [Nat.succ_mul]
+  omega
 
 theorem MaskWalk.inductFrom {f : List Bool → β → β} {n a b}
     (h : MaskWalk f n a b) (P : Nat → MaskCursor β → Prop)
@@ -86,6 +111,7 @@ theorem choice_loop_eval {r s : Nat} (p : Ports r s) (leaf : Cmd r s)
     (ChoiceRep p A) (fun _ _ h => h.1) advance _ _ _ d
     (choice_root f ds z).inductFrom rfl initial
 
+#print axioms measuredWalkBudget
 #print axioms measuredWalk
 #print axioms mask_loop_eval
 #print axioms choice_loop_eval
