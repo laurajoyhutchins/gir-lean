@@ -306,6 +306,29 @@ theorem loop_fold_peak_uniform_run {r s : Nat} (p : RecordPrograms.Ports r s) (c
       entries base ⟨h,fun _ hx => hx,le_rfl⟩
   exact ⟨n,next,hn,ha.1,hv,he⟩
 
+/-- Both physical setup instructions precede the bounded loop. The
+additional two-bit allowance is local, not proportional to traversal
+time. This is also valid for the empty record list. -/
+theorem setup_peak {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r s)
+    (records : List (List Bool)) (suffix : List Bool) (base next : State r s)
+    (v pr f : Bool) (S n : Nat)
+    (hstart : stackBits (RecordPrograms.state p base v pr f
+      (Encoding.encodeList id records ++ suffix) []).stacks ≤ S)
+    (hloop : ProducerControl.PeakEval S (RecordPrograms.loop p callback) n
+      (RecordPrograms.afterTag p base records suffix)
+      (RecordPrograms.state p next false true false suffix [])) :
+    ProducerControl.PeakEval (S+2) (RecordPrograms.iterate p callback) (1+(1+n))
+      (RecordPrograms.state p base v pr f (Encoding.encodeList id records ++ suffix) [])
+      (RecordPrograms.state p next false true false suffix []) := by
+  have h₁ := RecordPrograms.set_found_eval p base v pr f false
+    (Encoding.encodeList id records ++ suffix) []
+  have h₂ := RecordPrograms.pop_list_eval p base records suffix v pr
+  have hmid : stackBits (RecordPrograms.state p base v pr false
+      (Encoding.encodeList id records ++ suffix) []).stacks ≤ S := hstart
+  have hp₁ := ProducerControl.PeakEval.of_eval h₁ (S := S+2) (by omega)
+  have hp₂ := ProducerControl.PeakEval.of_eval h₂ (S := S+2) (by omega)
+  exact hp₁.seq (hp₂.seq (hloop.mono (by omega)))
+
 /-- Full framed fold, including the two setup instructions. -/
 theorem iterate_fold_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r s)
     (payload : α → List Bool) (cost : α → Nat)
