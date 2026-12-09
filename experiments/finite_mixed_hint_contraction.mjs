@@ -1,5 +1,6 @@
 // Mixed compact-hint/Boolean factor network in the ownership quotient.
 // Experimental reference; exact finite domains, no Lean or bit-time qualification.
+import {projectedBasis} from "./finite_projected_lattice.mjs";
 import {algebra} from "./finite_structured_contraction.mjs";
 import {layout} from "./finite_interface_width.mjs";
 import {reference,remoteFixture} from "./finite_hierarchical_contraction.mjs";
@@ -7,11 +8,11 @@ import {regularFixture} from "./practical_resource_gate.mjs";
 import {pathToFileURL} from "node:url";
 function pc(x){let n=0;while(x){x&=x-1n;n++;}return n;}
 function choose(n,k){let z=1n;for(let i=1;i<=k;i++)z=z*BigInt(n-i+1)/BigInt(i);return z;}
-function build(p,clauses,axis,caps,order,{policy="hybrid",threshold=4,maxHintRequests=100000,blockPolicies=null}={}){
- if(!["boolean","hint","hybrid","projected"].includes(policy)||!Number.isSafeInteger(threshold)||threshold<1)throw Error("policy");
+function build(p,clauses,axis,caps,order,{policy="hybrid",threshold=4,maxHintRequests=100000,blockPolicies=null,basisLimits={maxCells:200000,maxBits:128,maxWeight:4096}}={}){
+ if(!["boolean","hint","hybrid","projected","basis"].includes(policy)||!Number.isSafeInteger(threshold)||threshold<1)throw Error("policy");
  const A=algebra(caps,axis,order),domains=Array.from({length:p.n},()=>[0,1]),factors=[],byId=new Map(),cache=new Map();
  const zero=Array(p.u).fill(0),neg=q=>new Map([...q].map(([k,c])=>[k,-c]));
- let hintBlocks=0,booleanBlocks=0,projectedBlocks=0,hintRequests=0,sharedSums=0,maxDomain=2,projectedGroups=0;
+ let hintBlocks=0,booleanBlocks=0,projectedBlocks=0,hintRequests=0,sharedSums=0,maxDomain=2,projectedGroups=0,basisBlocks=0,basisRefusals=0,basisRank=0,basisScalarRows=0;
  function alloc(d){if(!d.length)throw Error("empty domain");maxDomain=Math.max(maxDomain,d.length);domains.push(d);return domains.length-1;}
  function factor(vars,evalRow,kind){factors.push({vars:[...new Set(vars)].sort((a,b)=>a-b),evalRow,kind});}
  function sumLabel(counts){
@@ -27,10 +28,10 @@ function build(p,clauses,axis,caps,order,{policy="hybrid",threshold=4,maxHintReq
   }return old;
  }
  function add(row,v,q){const z=A.add(row.get(v)||A.zero(),q);if(z.size)row.set(v,z);else row.delete(v);}
- if(blockPolicies!==null&&(blockPolicies.length!==p.blocks.length||blockPolicies.some(x=>!["boolean","hint","projected"].includes(x))))throw Error("block policies");
+ if(blockPolicies!==null&&(blockPolicies.length!==p.blocks.length||blockPolicies.some(x=>!["boolean","hint","projected","basis"].includes(x))))throw Error("block policies");
  for(let bi=0;bi<p.blocks.length;bi++){
   const b=p.blocks[bi],mode=blockPolicies?.[bi]??(policy==="hybrid"?(new Set(b.slots.map(t=>t.v)).size>=threshold?"hint":"boolean"):policy),useHint=mode==="hint";
-  if(useHint)hintBlocks++;else if(mode==="projected")projectedBlocks++;else booleanBlocks++;
+  if(useHint)hintBlocks++;else if(mode==="projected")projectedBlocks++;else if(mode==="basis")basisBlocks++;else booleanBlocks++;
   const hints=new Map();
   function hint(U){
    if(hints.has(U))return hints.get(U);
@@ -38,6 +39,7 @@ function build(p,clauses,axis,caps,order,{policy="hybrid",threshold=4,maxHintReq
    const counts=new Map();for(const z of b.slots)if(!(z.S&U))counts.set(z.v,(counts.get(z.v)||0)+1);
    const h=sumLabel(counts);hints.set(U,h);return h;
   }
+  const pending=[];
   for(const t of b.slots){
    if(byId.has(t.id))throw Error("duplicate incidence");
    const row=new Map();
@@ -65,6 +67,21 @@ function build(p,clauses,axis,caps,order,{policy="hybrid",threshold=4,maxHintReq
      add(row,h.v,new Map([...q].map(([k,c])=>[k,c*BigInt(h.weight)])));
     }
    }
+   pending.push({t,row});
+  }
+  if(mode==="basis"){
+   const f=projectedBasis(pending.map(x=>x.row),basisLimits);
+   if(f.status==="factored"){
+    basisRank+=f.rank;basisScalarRows+=f.scalarRows;
+    const labels=f.basis.map(sumLabel);
+    for(let i=0;i<pending.length;i++){
+     const row=new Map();
+     for(const [j,q] of f.rows[i]){const h=labels[j];if(!h)throw Error("empty basis form");add(row,h.v,new Map([...q].map(([k,c])=>[k,c*BigInt(h.weight)])));}
+     pending[i].row=row;
+    }
+   }else basisRefusals++; // exact Boolean row fallback, no factorization claim
+  }
+  for(const {t,row} of pending){
    const local=new Map(),remote=new Map();
    for(const [v,q] of row){const l=A.zero(),r=A.zero();for(const [k,c] of q){const d=Number(k.split(",").at(-1));if(d===0)l.set(k,c);else if(d===1)r.set(k,c);else throw Error("degree");}if(l.size)local.set(v,l);if(r.size)remote.set(v,r);}
    byId.set(t.id,{target:t.v,local,remote});
@@ -86,7 +103,7 @@ function build(p,clauses,axis,caps,order,{policy="hybrid",threshold=4,maxHintReq
  }
  if(id!==byId.size)throw Error("incidence count");
  const used=new Set(factors.flatMap(f=>f.vars));for(let v=0;v<domains.length;v++)if(!used.has(v))factor([v],()=>A.unit(),"free");
- return {A,domains,factors,stats:{hintBlocks,booleanBlocks,projectedBlocks,projectedGroups,hintRequests,sharedSums,maxDomain,auxiliaries:domains.length-p.n}};
+ return {A,domains,factors,stats:{hintBlocks,booleanBlocks,projectedBlocks,projectedGroups,basisBlocks,basisRefusals,basisRank,basisScalarRows,hintRequests,sharedSums,maxDomain,auxiliaries:domains.length-p.n}};
 }
 const cardinality=(vs,ds)=>vs.reduce((z,v)=>z*BigInt(ds[v].length),1n);
 function plan(net,order=null){
@@ -161,11 +178,11 @@ function choosePlan(p,clauses,axis,caps,order,{maxTrials=32,maxCandidates=65536,
    best={modes:[...modes],net,cert,admitted};return true;
   }return false;
  }
- for(const mode of ["boolean","projected","hint"])trial(p.blocks.map(()=>mode));
+ for(const mode of ["boolean","projected","hint","basis"])trial(p.blocks.map(()=>mode));
  // One bounded coordinate-descent pass from the best homogeneous representation.
  for(let i=0;i<p.blocks.length&&trials<maxTrials;i++){
   if(new Set(p.blocks[i].slots.map(t=>t.v)).size<2)continue;
-  for(const mode of ["boolean","projected","hint"]){
+  for(const mode of ["boolean","projected","hint","basis"]){
    const modes=[...best.modes];modes[i]=mode;trial(modes);
   }
  }
@@ -177,7 +194,7 @@ function checkFixture(p,clauses){
  for(let m=0;m<2**p.n;m++)if(clauses.every(c=>c.some(l=>Boolean((m>>(Math.abs(l)-1))&1)===(l>0))))brute++;
  for(const axis of order){
   const ref=reference(p,clauses,axis,caps,order,algebra);
-  const candidates=["boolean","hint","projected","hybrid"].map(policy=>{const net=build(p,clauses,axis,caps,order,{policy});return {net,cert:plan(net)};});
+  const candidates=["boolean","hint","projected","hybrid","basis"].map(policy=>{const net=build(p,clauses,axis,caps,order,{policy});return {net,cert:plan(net)};});
   const best=choosePlan(p,clauses,axis,caps,order,{maxTrials:8});
   candidates.push(best);
   for(const {net,cert} of candidates){
@@ -189,7 +206,7 @@ function checkFixture(p,clauses){
    checks++;
   }
   if(best.modes.some(x=>x!=="boolean"))selectedPolicies++;
-  if(candidates.slice(0,3).some(x=>x.cert.work<best.cert.work))throw Error("selection regression");
+  if([candidates[0],candidates[1],candidates[2],candidates[4]].some(x=>x.cert.work<best.cert.work))throw Error("selection regression");
   total+=algebra(caps,axis,order).observe(ref);
  }
  if(total!==brute)throw Error("count identity");
@@ -230,10 +247,10 @@ function denseBlock(k=4){
  const caps=Array(u).fill(n*u);caps[0]=0;
  const m=n/2,expected=Array.from({length:m+1},(_,j)=>choose(m,j)*BigInt(j)**BigInt(m)).reduce((a,b)=>a+b,0n)**2n;
  const plans={};
- for(const policy of ["boolean","hint","projected"]){
+ for(const policy of ["boolean","hint","projected","basis"]){
   const net=build(p,clauses,0,caps,order,{policy}),cert=plan(net);
   plans[policy]={peak:cert.peak,work:cert.work,stats:net.stats};
-  if(policy==="projected"){
+  if(policy==="projected"||policy==="basis"){
    const out=execute(net,cert,{maxCandidates:65536,maxWork:50000000});
    if(out.status!=="computed"||out.value!==expected)throw Error("dense owned contribution "+out.reason);
    plans[policy].execution=out.stats;
