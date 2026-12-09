@@ -1,4 +1,5 @@
 import GIR.Algebra.CoefficientAlgebra
+import GIR.Foundations.ResourceFold
 
 /-! Physical coefficient mass for GIR's actual sparse signed list.
 This adapts the represented-product induction from the historical research
@@ -38,19 +39,37 @@ theorem coefficientMass_insert (e : Exponent) (c : Int) (p : Poly) :
       · simp [insertTerm, coefficientMass, hz] <;> omega
     · simp [insertTerm, coefficientMass, h] <;> omega
 
-theorem coefficientMass_add (p q : Poly) :
-    coefficientMass (add p q) ≤ coefficientMass p + coefficientMass q := by
-  unfold add
-  induction q generalizing p with
+/-- Every occurrence contributes its absolute coefficient once, at any
+nonnegative scale. -/
+theorem coefficientMass_scaledSum (q : Poly) (k : Nat) :
+    (q.map fun t => k * t.2.natAbs).sum = k * coefficientMass q := by
+  induction q with
   | nil => simp [coefficientMass]
   | cons t q ih =>
     rcases t with ⟨e,c⟩
-    simp only [List.foldl_cons, coefficientMass]
-    have h₁ := ih (insertTerm e c p)
-    have h₂ := coefficientMass_insert e c p
-    calc
-      _ ≤ coefficientMass (insertTerm e c p) + coefficientMass q := h₁
-      _ ≤ _ := by omega
+    simp [coefficientMass, Nat.mul_add, ih]
+
+/-- Shared bound for a fold whose step charges at most a scaled coefficient.
+Applies to arbitrary accumulator types and to every shortened input list. -/
+theorem coefficientMass_fold_charge (mass : A → Nat) (step : A → (Exponent × Int) → A)
+    (q : Poly) (acc : A) (k : Nat)
+    (hstep : ∀ a t, mass (step a t) ≤ mass a + k * t.2.natAbs) :
+    mass (q.foldl step acc) ≤ mass acc + k * coefficientMass q := by
+  have h := GIR.ResourceAlgebra.foldl_preserves GIR.ResourceAlgebra.natAdd
+    q step (fun t => k * t.2.natAbs) (fun a n => mass a ≤ n)
+    acc (mass acc) (Nat.le_refl _)
+    (fun t _ a n ha => Nat.le_trans (hstep a t) (Nat.add_le_add_right ha _))
+  change mass (q.foldl step acc) ≤ mass acc +
+    GIR.ResourceAlgebra.natAdd.total (fun t => k * t.2.natAbs) q at h
+  rwa [GIR.ResourceAlgebra.total_natAdd, coefficientMass_scaledSum] at h
+
+theorem coefficientMass_add (p q : Poly) :
+    coefficientMass (add p q) ≤ coefficientMass p + coefficientMass q := by
+  have h := coefficientMass_fold_charge coefficientMass
+    (fun acc t => insertTerm t.1 t.2 acc) q p 1 (by
+      intro acc t
+      simpa [Nat.add_comm] using coefficientMass_insert t.1 t.2 acc)
+  simpa [add] using h
 
 theorem coefficientMass_neg (p : Poly) :
     coefficientMass (neg p) = coefficientMass p := by
@@ -65,42 +84,45 @@ theorem coefficientMass_scalar (u : Nat) (z : Int) :
     coefficientMass (scalar u z) = z.natAbs := by
   by_cases h : z = 0 <;> simp [scalar, insertTerm, coefficientMass, h]
 
-/-- Bound the intermediate accumulator after any row or row prefix. -/
+/-- One signed insertion law suffices for both native and projected products.
+The result covers arbitrary row prefixes and arbitrary initial accumulators. -/
+theorem coefficientMass_row_of_insert (ins : Exponent → Int → Poly → Poly)
+    (hins : ∀ e z p, coefficientMass (ins e z p) ≤ z.natAbs + coefficientMass p)
+    (e : Exponent) (c : Int) (q acc : Poly) :
+    coefficientMass (q.foldl (fun a (f,v) =>
+      ins (List.zipWith (·+·) e f) (c*v) a) acc) ≤
+      coefficientMass acc + c.natAbs * coefficientMass q := by
+  apply coefficientMass_fold_charge
+  intro a t
+  rcases t with ⟨f,v⟩
+  simpa [Int.natAbs_mul, Nat.add_comm] using hins (List.zipWith (·+·) e f) (c*v) a
+
+/-- Complete rows accumulate the same mass budget; no new nested induction. -/
+theorem coefficientMass_rows_of_insert (ins : Exponent → Int → Poly → Poly)
+    (hins : ∀ e z p, coefficientMass (ins e z p) ≤ z.natAbs + coefficientMass p)
+    (p q acc : Poly) :
+    coefficientMass (p.foldl (fun a (e,c) =>
+      q.foldl (fun b (f,v) => ins (List.zipWith (·+·) e f) (c*v) b) a) acc) ≤
+      coefficientMass acc + coefficientMass p * coefficientMass q := by
+  have h := coefficientMass_fold_charge coefficientMass
+    (fun a (e,c) => q.foldl (fun b (f,v) =>
+      ins (List.zipWith (·+·) e f) (c*v) b) a) p acc (coefficientMass q) (by
+      intro a t
+      rcases t with ⟨e,c⟩
+      simpa [Nat.mul_comm] using coefficientMass_row_of_insert ins hins e c q a)
+  simpa [Nat.mul_comm] using h
+
 theorem coefficientMass_mulRow (e : Exponent) (c : Int) (q acc : Poly) :
     coefficientMass (q.foldl (fun a (f,v) =>
       insertTerm (List.zipWith (·+·) e f) (c*v) a) acc) ≤
-      coefficientMass acc + c.natAbs * coefficientMass q := by
-  induction q generalizing acc with
-  | nil => simp [coefficientMass]
-  | cons t q ih =>
-    rcases t with ⟨f,v⟩
-    simp only [List.foldl_cons, coefficientMass, Nat.mul_add]
-    have h₁ := ih (insertTerm (List.zipWith (·+·) e f) (c*v) acc)
-    have h₂ := coefficientMass_insert (List.zipWith (·+·) e f) (c*v) acc
-    rw [Int.natAbs_mul] at h₂
-    calc
-      _ ≤ coefficientMass (insertTerm (List.zipWith (·+·) e f) (c*v) acc) +
-          c.natAbs * coefficientMass q := h₁
-      _ ≤ _ := by omega
+      coefficientMass acc + c.natAbs * coefficientMass q :=
+  coefficientMass_row_of_insert insertTerm coefficientMass_insert e c q acc
 
-/-- Bound the intermediate accumulator after any number of complete rows. -/
 theorem coefficientMass_mulFold (p q acc : Poly) :
     coefficientMass (p.foldl (fun a (e,c) =>
       q.foldl (fun b (f,v) => insertTerm (List.zipWith (·+·) e f) (c*v) b) a) acc) ≤
-      coefficientMass acc + coefficientMass p * coefficientMass q := by
-  induction p generalizing acc with
-  | nil => simp [coefficientMass]
-  | cons t p ih =>
-    rcases t with ⟨e,c⟩
-    simp only [List.foldl_cons, coefficientMass, Nat.add_mul]
-    have h₁ := ih (q.foldl (fun b (f,v) =>
-      insertTerm (List.zipWith (·+·) e f) (c*v) b) acc)
-    have h₂ := coefficientMass_mulRow e c q acc
-    calc
-      _ ≤ coefficientMass (q.foldl (fun b (f,v) =>
-          insertTerm (List.zipWith (·+·) e f) (c*v) b) acc) +
-            coefficientMass p * coefficientMass q := h₁
-      _ ≤ _ := by omega
+      coefficientMass acc + coefficientMass p * coefficientMass q :=
+  coefficientMass_rows_of_insert insertTerm coefficientMass_insert p q acc
 
 theorem coefficientMass_mul (p q : Poly) :
     coefficientMass (mul p q) ≤ coefficientMass p * coefficientMass q := by
@@ -109,15 +131,13 @@ theorem coefficientMass_mul (p q : Poly) :
 theorem coefficientMass_productFold (ps : List Poly) (acc : Poly) :
     coefficientMass (ps.foldl mul acc) ≤
       coefficientMass acc * (ps.map coefficientMass).prod := by
-  induction ps generalizing acc with
-  | nil => simp
-  | cons p ps ih =>
-    simp only [List.foldl_cons, List.map_cons, List.prod_cons]
-    calc
-      _ ≤ coefficientMass (mul acc p) * (ps.map coefficientMass).prod := ih _
-      _ ≤ (coefficientMass acc * coefficientMass p) * (ps.map coefficientMass).prod :=
-        Nat.mul_le_mul_right _ (coefficientMass_mul acc p)
-      _ = _ := Nat.mul_assoc _ _ _
+  have h := GIR.ResourceAlgebra.foldl_preserves GIR.ResourceAlgebra.natMul
+    ps mul coefficientMass (fun p n => coefficientMass p ≤ n)
+    acc (coefficientMass acc) (Nat.le_refl _)
+    (fun p _ a n ha => Nat.le_trans (coefficientMass_mul a p) (Nat.mul_le_mul_right _ ha))
+  change coefficientMass (ps.foldl mul acc) ≤ coefficientMass acc *
+    GIR.ResourceAlgebra.natMul.total coefficientMass ps at h
+  rwa [GIR.ResourceAlgebra.total_natMul] at h
 
 theorem coefficientMass_product (u : Nat) (ps : List Poly) :
     coefficientMass (product u ps) ≤ (ps.map coefficientMass).prod := by
@@ -172,6 +192,8 @@ example : coefficientMass (insertTerm [1] (-7) [([1],7)]) = 0 := by decide
 example : coefficientMass (mul [([1],-3),([2],2)] [([0],-4)]) = 20 := by decide
 example : coefficientMass (product 1 [[([0],1),([1],1)],[([0],1),([1],-1)]]) = 2 := by decide
 
+#print axioms coefficientMass_fold_charge
+#print axioms coefficientMass_rows_of_insert
 #print axioms coefficientMass_insert
 #print axioms coefficientMass_add
 #print axioms coefficientMass_neg

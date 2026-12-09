@@ -7,6 +7,28 @@ import GIR.Foundations.FiniteSums
 The result counts list occurrences, including repeated keys and negative coefficients. -/
 namespace GIR.Algebra
 
+/-- Storage-level support admission. Every occurrence (including repeated keys
+and zero coefficients) has the geographic width, meets the global total-degree
+budget, and has an eligible first owner. No normalization is assumed. -/
+def AdmissiblePolynomialSupport (width cap : Nat) (p : Poly) : Prop :=
+  ∀ t ∈ p, t.1.length = width ∧ t.1.sum ≤ width * cap ∧
+    ∃ axis, owner cap t.1 = some axis ∧ axis < width ∧ t.1[axis]! ≤ cap
+
+theorem degreeBounds_admissibleSupport {w a cap lo : Nat} {p : Poly}
+    (hp : DegreeBounds w a (w*cap) lo p) (hw : 0 < w) :
+    AdmissiblePolynomialSupport w cap p := by
+  intro t ht
+  exact ⟨(hp t ht).1, (hp t ht).2.1, degreeBounds_owner_exists hp hw t ht⟩
+
+/-- Ownership coverage is the only part of admission needed for summing
+arbitrary occurrence-weighted observations. -/
+theorem AdmissiblePolynomialSupport.ownerCoverage {w cap : Nat} {p : Poly}
+    (hp : AdmissiblePolynomialSupport w cap p) :
+    ∀ t ∈ p, ∃ a, owner cap t.1 = some a ∧ a < w := by
+  intro t ht
+  obtain ⟨a, ha, haw, _⟩ := (hp t ht).2.2
+  exact ⟨a, ha, haw⟩
+
 /-- A stored occurrence cannot appear in two distinct owner filters. -/
 theorem owner_filters_disjoint (cap i j : Nat) (p : Poly) (hij : i ≠ j) :
     ∀ t ∈ p.filter (fun (e,_) => owner cap e == some i),
@@ -33,18 +55,15 @@ theorem sum_ownerFilters_eq_atOne (cap u : Nat) (p : Poly)
     ((List.range u).map fun i => ((p.filter (fun (e,_) => owner cap e == some i)).map Prod.snd).sum).sum = atOne p :=
   sum_ownerFilters_eq_weightedSum cap u p Prod.snd h
 
-/-- The admitted degree bound is enough for exhaustive ownership. -/
-theorem sum_ownedCoefficients_eq_atOne_of_degreeBounds {w a cap lo : Nat} {p : Poly}
-    (hp : DegreeBounds w a (w*cap) lo p) (hw : 0 < w) :
+/-- Ownership recovery from semantic support, without an axis degree window. -/
+theorem sum_ownedCoefficients_eq_atOne_of_admissibleSupport {w cap : Nat} {p : Poly}
+    (hp : AdmissiblePolynomialSupport w cap p) :
     ((List.range w).map fun i => ((p.filter (fun (e,_) => owner cap e == some i)).map Prod.snd).sum).sum = atOne p :=
-  sum_ownerFilters_eq_atOne cap w p (fun t ht => by
-    obtain ⟨i,hi,hil,_⟩ := degreeBounds_owner_exists hp hw t ht
-    exact ⟨i,hi,hil⟩)
+  sum_ownerFilters_eq_atOne cap w p hp.ownerCoverage
 
 #print axioms owner_filters_disjoint
 #print axioms sum_ownerFilters_eq_weightedSum
 #print axioms sum_ownerFilters_eq_atOne
-#print axioms sum_ownedCoefficients_eq_atOne_of_degreeBounds
 
 /-! Recovery across coefficient-equivalent representations of a common polynomial. -/
 
@@ -52,22 +71,19 @@ theorem atOne_congr_of_polyEq {p q : Poly} (h : PolyEq p q) :
     atOne p = atOne q := by
   simpa [observe,atOne] using h (fun _ => 1)
 
-/-- Every coefficient observation, including a single coefficient, is the
-sum of the observations of the disjoint owner filters. -/
-theorem sum_ownerFilterObservations_eq_observe {w a cap lo : Nat} {p : Poly}
-    (hp : DegreeBounds w a (w*cap) lo p) (hw : 0 < w) (weight : Exponent → Int) :
+/-- Every coefficient observation partitions over admitted support. -/
+theorem sum_ownerFilterObservations_eq_observe_of_admissibleSupport {w cap : Nat} {p : Poly}
+    (hp : AdmissiblePolynomialSupport w cap p) (weight : Exponent → Int) :
     ((List.range w).map fun i =>
       observe weight (p.filter fun (e,_) => owner cap e == some i)).sum = observe weight p :=
-  sum_ownerFilters_eq_weightedSum cap w p (fun (e,c) => c * weight e) (fun t ht => by
-    obtain ⟨i,hi,hil,_⟩ := degreeBounds_owner_exists hp hw t ht
-    exact ⟨i,hi,hil⟩)
+  sum_ownerFilters_eq_weightedSum cap w p (fun (e,c) => c * weight e) hp.ownerCoverage
 
 /-- Each axis may use a different representation, provided it is
-coefficient-equivalent to the common reference. The degree bound is
+coefficient-equivalent to the common reference. Support admission is
 required on only one representative; no assumption on the storage
 normalization of the reference or the other representations is needed. -/
-theorem sum_ownedSum_eq_atOne_of_polyEq {w a cap lo : Nat} {p r : Poly}
-    (hp : DegreeBounds w a (w*cap) lo p) (hw : 0 < w)
+theorem sum_ownedSum_eq_atOne_of_admissibleSupport {w cap : Nat} {p r : Poly}
+    (hp : AdmissiblePolynomialSupport w cap p)
     (hpr : PolyEq p r) (q : Nat → Poly)
     (hq : ∀ i < w, PolyEq (q i) r) :
     ((List.range w).map fun i => ownedSum cap i (q i)).sum = atOne r := by
@@ -77,11 +93,15 @@ theorem sum_ownedSum_eq_atOne_of_polyEq {w a cap lo : Nat} {p r : Poly}
       apply List.map_congr_left
       intro i hi
       exact ownedSum_congr _ _ (polyEq_trans (hq i (List.mem_range.mp hi)) (polyEq_symm hpr))
-    _ = atOne p := sum_ownedCoefficients_eq_atOne_of_degreeBounds hp hw
+    _ = atOne p := sum_ownedCoefficients_eq_atOne_of_admissibleSupport hp
     _ = atOne r := atOne_congr_of_polyEq hpr
 
+#print axioms degreeBounds_admissibleSupport
+#print axioms AdmissiblePolynomialSupport.ownerCoverage
+#print axioms sum_ownedCoefficients_eq_atOne_of_admissibleSupport
+#print axioms sum_ownerFilterObservations_eq_observe_of_admissibleSupport
+#print axioms sum_ownedSum_eq_atOne_of_admissibleSupport
+
 #print axioms atOne_congr_of_polyEq
-#print axioms sum_ownerFilterObservations_eq_observe
-#print axioms sum_ownedSum_eq_atOne_of_polyEq
 
 end GIR.Algebra

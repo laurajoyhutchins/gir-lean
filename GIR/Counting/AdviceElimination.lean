@@ -1,4 +1,5 @@
 import GIR.Counting.GlobalContraction
+import GIR.Scheme.FunctionalContract
 
 open GIR.Scheme
 
@@ -48,29 +49,6 @@ theorem sum_indicator_eq_of_nodup [DecidableEq α] (xs : List α) (x : α) (v : 
     · have hne : y ≠ x := fun he => h.1 (he.symm ▸ ht)
       simp [hne,ih h.2 ht]
 
-/-- Exactly one flat pair passes the checks, even if unpack is not
-globally injective. The genuine eta has the uniqueness supplied by the
-contract, and gamma is unique among the enumerated passing vectors. -/
-theorem exists_acceptedAdvicePair_iff_eq (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
-    (h : SchemeValid s n cap f) (axis : Nat) (ha : axis < s.width)
-    (x : Nat → Bool) :
-    ∃ eta₀ ∈ adviceVectors s.domains, ∃ gamma₀ ∈ adviceVectors s.domains,
-      s.unpack eta₀ = s.advice x ∧
-      ∀ eta ∈ adviceVectors s.domains, ∀ gamma ∈ adviceVectors s.domains,
-        checksAll s (s.unpack eta) (s.unpack gamma) axis x = true ↔
-          eta = eta₀ ∧ gamma = gamma₀ := by
-  obtain ⟨e,he,heq,heu⟩ := h.adviceUnique x
-  obtain ⟨g,hg,hcheck,hgu⟩ := h.splitExistsUnique x axis ha e he heq
-  refine ⟨e,he,g,hg,heq,?_⟩
-  intro eta heta gamma hgamma
-  constructor
-  · intro hc
-    have he' := heu eta heta (h.splitSound x axis ha eta heta gamma hgamma hc)
-    subst eta
-    exact ⟨rfl,hgu gamma hgamma hc⟩
-  · rintro ⟨rfl,rfl⟩
-    exact hcheck
-
 theorem ownedSum_sum_advice_eq_genuineWord (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (axis : Nat) (ha : axis < s.width)
     (selection : Mask) (x : Nat → Bool) :
@@ -78,7 +56,15 @@ theorem ownedSum_sum_advice_eq_genuineWord (s : Scheme I H) (n cap : Nat) (f : G
       ((adviceVectors s.domains).map fun gamma =>
         ownedSum cap axis (globalChecked s (s.unpack eta) (s.unpack gamma) axis selection x)).sum).sum =
       ownedSum cap axis (globalUnchecked s (s.advice x) axis selection x) := by
-  obtain ⟨e,he,g,hg,heq,hiff⟩ := exists_acceptedAdvicePair_iff_eq s n cap f h axis ha x
+  obtain ⟨e, g, ⟨he, hg, hcheck⟩, heq, hu⟩ := h.uniqueAcceptedAdvicePair axis ha x
+  have hiff (eta : List Int) (heta : eta ∈ adviceVectors s.domains)
+      (gamma : List Int) (hgamma : gamma ∈ adviceVectors s.domains) :
+      checksAll s (s.unpack eta) (s.unpack gamma) axis x = true ↔ eta = e ∧ gamma = g := by
+    constructor
+    · intro hc
+      exact hu eta gamma ⟨heta, hgamma, hc⟩
+    · rintro ⟨rfl, rfl⟩
+      exact hcheck
   let v := ownedSum cap axis (globalUnchecked s (s.advice x) axis selection x)
   have he' : ((adviceVectors s.domains).map fun eta =>
       ((adviceVectors s.domains).map fun gamma =>
@@ -151,7 +137,6 @@ theorem schemeContract_sum_advice_eq_genuineAssignmentSum (s : Scheme I H) (n ca
   intro w _
   exact ownedSum_sum_advice_eq_genuineWord s n cap f h axis ha selection (wordAssignment s w)
 
-#print axioms exists_acceptedAdvicePair_iff_eq
 #print axioms int_sum_swap
 #print axioms sum_indicator_eq_of_nodup
 #print axioms ownedSum_sum_advice_eq_genuineWord

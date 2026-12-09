@@ -223,6 +223,63 @@ theorem sumPrefix_encoded_le (u D B C : Nat) (emit : α → Option Poly)
   simp only [coefficientMass,Nat.zero_add] at hmass
   exact hmass.trans (hprod.trans hm)
 
+/-- Support and mass admission at the actual next admitted assignment.
+The prefix includes rejected assignments but they make no contribution.
+Charge the pending polynomial BEFORE cancellation, not just the mass
+of the resulting accumulator. -/
+theorem sumNext_admission (u D B C : Nat) (emit : α → Option Poly)
+    (pre : List α) (x : α) (rest : List α) (q : Poly)
+    (h : ∀ y ∈ pre++x::rest, ∀ p, emit y = some p →
+      KeysWithin (BoundedKey u D) p ∧ coefficientMass p ≤ C)
+    (hx : emit x = some q)
+    (hm : (pre++x::rest).length*C ≤ 2^B) :
+    let a := sumPrefix emit pre pre.length
+    KeysWithin (BoundedKey u D) a ∧ (keys a).Nodup ∧
+      KeysWithin (BoundedKey u D) q ∧ coefficientMass a+coefficientMass q ≤ 2^B := by
+  dsimp only
+  have hpre : ∀ y ∈ pre, ∀ p, emit y = some p →
+      KeysWithin (BoundedKey u D) p ∧ coefficientMass p ≤ C :=
+    fun y hy p he => h y (List.mem_append.mpr (Or.inl hy)) p he
+  have hq := h x (List.mem_append.mpr (Or.inr (by simp))) q hx
+  unfold sumPrefix
+  rw [List.take_length]
+  have hk : KeysWithin (BoundedKey u D)
+      (pre.foldl (fun a y => match emit y with
+        | none => a
+        | some p => add a p) []) ∧
+      (keys (pre.foldl (fun a y => match emit y with
+        | none => a
+        | some p => add a p) [])).Nodup := by
+    apply foldl_preserves _ (fun a => KeysWithin (BoundedKey u D) a ∧ (keys a).Nodup)
+    · simp [KeysWithin,keys]
+    · intro y hy a ha
+      cases he : emit y with
+      | none => exact ha
+      | some p =>
+        exact ⟨keysWithin_add _ _ _ ha.1 (hpre y hy p he).1,
+          keys_add_nodup _ _ ha.2⟩
+  have ha := sumFold_mass emit pre [] C (fun y hy p he => (hpre y hy p he).2)
+  simp only [coefficientMass,Nat.zero_add] at ha
+  have hn : pre.length+1 ≤ (pre++x::rest).length := by
+    simp only [List.length_append,List.length_cons]
+    omega
+  have htotal := (Nat.mul_le_mul_right C hn).trans hm
+  rw [Nat.add_mul,Nat.one_mul] at htotal
+  exact ⟨hk.1,hk.2,hq.1,(Nat.add_le_add ha hq.2).trans htotal⟩
+
+/-- The actual optional fold, without evaluating an emitted polynomial
+for a rejected assignment. This equality identifies the controller's
+running accumulator and the already existing storage theorem. -/
+theorem sumPrefix_all (emit : α → Option Poly) (xs : List α) :
+    sumPrefix emit xs xs.length =
+      xs.foldl (fun a x => match emit x with
+        | none => a
+        | some p => add a p) [] := by
+  simp [sumPrefix]
+
+#print axioms sumNext_admission
+#print axioms sumPrefix_all
+
 #print axioms encodedPolys_length_le
 #print axioms sumPrefix_encoded_le
 #print axioms mass_append

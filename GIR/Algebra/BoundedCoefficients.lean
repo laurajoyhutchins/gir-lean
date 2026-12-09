@@ -1,4 +1,4 @@
-import GIR.Algebra.OwnershipQuotient
+import GIR.Algebra.OwnershipIndex
 import GIR.Algebra.CoefficientAlgebra
 
 /-! Exact coefficient semantics of the bounded ownership quotient. -/
@@ -10,7 +10,7 @@ abbrev Table (c a : Nat) := Fin (cells c a) → Int
 
 /-- Pull back a bounded-table observation along the absorbing projection. -/
 def pull (c a : Nat) (w : Nat → Int) (e : Exponent) : Int :=
-  match project c a e with
+  match ownerKey c a e with
   | none => 0
   | some p => w (index c a p)
 
@@ -42,11 +42,11 @@ theorem pull_mul (c a : Nat) (w : Nat → Int) (e f : Exponent) :
       pull c a (fun i => pull c a (fun j => (cellProduct c a i j).elim 0 w) f) e := by
   unfold pull
   rw [project_add]
-  cases he : project c a e <;> cases hf : project c a f <;> simp
+  cases he : ownerKey c a e <;> cases hf : ownerKey c a f <;> simp
   rename_i p q
   unfold cellProduct
-  rw [show decode c a (index c a p) = p from decode_index c a p (project_idem c a e p he),
-      show decode c a (index c a q) = q from decode_index c a q (project_idem c a f q hf)]
+  rw [show decode c a (index c a p) = p from decode_index c a p (ownerKey_idem c a e p he),
+      show decode c a (index c a q) = q from decode_index c a q (ownerKey_idem c a f q hf)]
   cases combine c a p q <;> rfl
 
 private theorem observe_zero (p : Poly) : observe (fun _ => 0) p = 0 := by
@@ -64,7 +64,7 @@ theorem projected_mul_observe (c a : Nat) (w : Nat → Int) (p q : Poly) :
   rw [observe_mul]
   apply observe_congr
   intro e
-  cases he : project c a e with
+  cases he : ownerKey c a e with
   | none =>
     have hz : ∀ f, pull c a w (List.zipWith (·+·) e f) = 0 := by
       intro f
@@ -128,7 +128,7 @@ theorem dense_observe (c a : Nat) (p : Poly) (w : Nat → Int) :
     observe (pull c a w) p = cellSum (cells c a) (fun i => w i * read c a (dense c a p) i) := by
   have h : ∀ e, pull c a w e = cellSum (cells c a) (fun i => w i * pull c a (fun j => if j = i then 1 else 0) e) := by
     intro e
-    cases hp : project c a e with
+    cases hp : ownerKey c a e with
     | none =>
       simp only [pull, hp, Int.mul_zero]
       exact (cellSum_zero _).symm
@@ -173,14 +173,14 @@ theorem cells_base_le (c a : Nat) : c+1 ≤ cells c a := by
     exact Nat.le_trans ih (Nat.le_mul_of_pos_left _ (by omega))
 
 theorem project_owned_index (c a : Nat) (e : Exponent) :
-    ((project c a e).any (fun p => decide (cells c a - (c+1) ≤ index c a p))) = (owner c e == some a) := by
+    ((ownerKey c a e).any (fun p => decide (cells c a - (c+1) ≤ index c a p))) = (owner c e == some a) := by
   rw [owner_findIdx]
   induction a generalizing e with
   | zero =>
     cases e with
     | nil => rfl
     | cons x xs =>
-      by_cases hx : x ≤ c <;> simp [project, cells, List.findIdx?_cons, hx]
+      by_cases hx : x ≤ c <;> simp [ownerKey, cells, List.findIdx?_cons, hx]
   | succ a ih =>
     cases e with
     | nil => rfl
@@ -189,12 +189,12 @@ theorem project_owned_index (c a : Nat) (e : Exponent) :
       have hmul : (c+1)*cells c a + cells c a = (c+2)*cells c a := by
         rw [Nat.mul_comm (c+2), Nat.mul_succ, Nat.mul_comm (cells c a) (c+1)]
       have h := ih xs
-      cases hp : project c a xs with
+      cases hp : ownerKey c a xs with
       | none =>
         simp [hp] at h
         by_cases hx : x ≤ c
-        · simp [project, hp, List.findIdx?_cons, hx]
-        · cases hf : xs.findIdx? (fun d => d ≤ c) <;> simp [hf] at h <;> simp [project, List.findIdx?_cons, *]
+        · simp [ownerKey, hp, List.findIdx?_cons, hx]
+        · cases hf : xs.findIdx? (fun d => d ≤ c) <;> simp [hf] at h <;> simp [ownerKey, List.findIdx?_cons, *]
       | some p =>
         have hi := project_index_lt c a xs p hp
         by_cases hx : x ≤ c
@@ -202,11 +202,11 @@ theorem project_owned_index (c a : Nat) (e : Exponent) :
           have hle := Nat.mul_le_mul_right (cells c a) (show x+1 ≤ c+1 by omega)
           rw [Nat.add_mul, Nat.one_mul] at hle
           have hlt : ¬ (c+2)*cells c a ≤ x*cells c a + index c a p + (c+1) := by omega
-          simp [project, hp, List.findIdx?_cons, hx, hmin, cells, index, hlt]
+          simp [ownerKey, hp, List.findIdx?_cons, hx, hmin, cells, index, hlt]
         · have hmin : min (c+1) x = c+1 := Nat.min_eq_left (by omega)
           have he : ((c+2)*cells c a - (c+1) ≤ (c+1)*cells c a + index c a p) ↔
             cells c a - (c+1) ≤ index c a p := by omega
-          simp only [project, hp, Option.map_some, Option.any_some, index, cells, hmin, he]
+          simp only [ownerKey, hp, Option.map_some, Option.any_some, index, cells, hmin, he]
           simp [hp] at h
           cases hf : xs.findIdx? (fun d => d ≤ c) <;> simp [hf] at h <;> simp [List.findIdx?_cons, *]
 
@@ -239,7 +239,7 @@ theorem dense_owned (c a : Nat) (p : Poly) : ownedTable c a (dense c a p) = owne
   apply observe_congr
   intro e
   have h := project_owned_index c a e
-  cases hp : project c a e with
+  cases hp : ownerKey c a e with
   | none => simp [hp] at h; simp [pull, hp, h]
   | some r =>
     simp only [hp, Option.any_some] at h

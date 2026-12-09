@@ -1,4 +1,6 @@
 import GIR.Algebra.CoefficientOwner
+import GIR.Foundations.FiniteSums
+import GIR.Foundations.ResourceFold
 
 /-! Support invariants for the actual sparse signed polynomial operations.
 No positivity or canonical-key assumption is required. -/
@@ -41,14 +43,9 @@ theorem storedExponentsSatisfy_insert {P : Exponent → Prop} (e : Exponent) (c 
 
 theorem storedExponentsSatisfy_add {P : Exponent → Prop} (p q : Poly)
     (hp : StoredExponentsSatisfy P p) (hq : StoredExponentsSatisfy P q) : StoredExponentsSatisfy P (add p q) := by
-  unfold add
-  induction q generalizing p with
-  | nil => exact hp
-  | cons t q ih =>
-    rcases t with ⟨e,c⟩
-    simp only [List.foldl_cons]
-    exact ih _ (storedExponentsSatisfy_insert e c p (hq (e,c) (by simp)) hp)
-      (fun t ht => hq t (by simp [ht]))
+  exact GIR.foldl_preserves (StoredExponentsSatisfy P)
+    (fun acc t => insertTerm t.1 t.2 acc) q p hp
+    (fun acc t ht ha => storedExponentsSatisfy_insert t.1 t.2 acc (hq t ht) ha)
 
 theorem storedExponentsSatisfy_neg {P : Exponent → Prop} (p : Poly)
     (hp : StoredExponentsSatisfy P p) : StoredExponentsSatisfy P (neg p) := by
@@ -60,36 +57,58 @@ theorem storedExponentsSatisfy_scalar {P : Exponent → Prop} (u : Nat) (c : Int
     (h : P (List.replicate u 0)) : StoredExponentsSatisfy P (scalar u c) :=
   storedExponentsSatisfy_insert _ _ _ h (storedExponentsSatisfy_nil P)
 
-private theorem supported_mulRow {P Q : Exponent → Prop} (e : Exponent)
-    (c : Int) (q acc : Poly) (hq : StoredExponentsSatisfy P q) (ha : StoredExponentsSatisfy Q acc)
-    (h : ∀ f, P f → Q (List.zipWith (·+·) e f)) :
-    StoredExponentsSatisfy Q (q.foldl (fun a (f,v) => insertTerm (List.zipWith (·+·) e f) (c*v) a) acc) := by
-  induction q generalizing acc with
-  | nil => exact ha
-  | cons t q ih =>
-    rcases t with ⟨f,v⟩
-    simp only [List.foldl_cons]
-    exact ih _ (fun t ht => hq t (by simp [ht]))
-      (storedExponentsSatisfy_insert _ _ _ (h f (hq (f,v) (by simp))) ha)
-
-private theorem supported_mulFold {P Q R : Exponent → Prop} (p q acc : Poly)
-    (hp : StoredExponentsSatisfy P p) (hq : StoredExponentsSatisfy Q q) (ha : StoredExponentsSatisfy R acc)
-    (h : ∀ e f, P e → Q f → R (List.zipWith (·+·) e f)) :
-    StoredExponentsSatisfy R (p.foldl (fun a (e,c) => q.foldl
-      (fun b (f,v) => insertTerm (List.zipWith (·+·) e f) (c*v) b) a) acc) := by
-  induction p generalizing acc with
-  | nil => exact ha
-  | cons t p ih =>
-    rcases t with ⟨e,c⟩
-    simp only [List.foldl_cons]
-    exact ih _ (fun t ht => hp t (by simp [ht]))
-      (supported_mulRow e c q acc hq ha (fun f hf => h e f (hp (e,c) (by simp)) hf))
-
 theorem storedExponentsSatisfy_mul {P Q R : Exponent → Prop} (p q : Poly)
     (hp : StoredExponentsSatisfy P p) (hq : StoredExponentsSatisfy Q q)
     (h : ∀ e f, P e → Q f → R (List.zipWith (·+·) e f)) :
     StoredExponentsSatisfy R (mul p q) :=
-  supported_mulFold p q [] hp hq (storedExponentsSatisfy_nil R) h
+  productRows_preserves insertTerm (StoredExponentsSatisfy R) p q []
+    (storedExponentsSatisfy_nil R)
+    (fun t ht u hu b hb => storedExponentsSatisfy_insert _ _ _
+      (h t.1 u.1 (hp t ht) (hq u hu)) hb)
+
+/-- One occurrence-preserving fold invariant for any exponent predicate. -/
+theorem storedExponentsSatisfy_fold {P : Exponent → Prop}
+    (f : Poly → α → Poly) (xs : List α) (acc : Poly)
+    (ha : StoredExponentsSatisfy P acc)
+    (hf : ∀ a, StoredExponentsSatisfy P a → ∀ x ∈ xs,
+      StoredExponentsSatisfy P (f a x)) :
+    StoredExponentsSatisfy P (xs.foldl f acc) := by
+  exact GIR.foldl_preserves (StoredExponentsSatisfy P) f xs acc ha
+    (fun p x hx hp => hf p hp x hx)
+
+/-- Width is the specialization of stored support to the exponent length. -/
+def WidthOK (u : Nat) (p : Poly) : Prop :=
+  StoredExponentsSatisfy (fun e => e.length = u) p
+
+theorem width_scalar (u : Nat) (z : Int) : WidthOK u (scalar u z) :=
+  storedExponentsSatisfy_scalar u z (by simp)
+
+theorem width_add (u : Nat) (p q : Poly) (hp : WidthOK u p) (hq : WidthOK u q) :
+    WidthOK u (add p q) :=
+  storedExponentsSatisfy_add p q hp hq
+
+theorem width_neg (u : Nat) (p : Poly) (hp : WidthOK u p) : WidthOK u (neg p) :=
+  storedExponentsSatisfy_neg p hp
+
+theorem width_mul (u : Nat) (p q : Poly) (hp : WidthOK u p) (hq : WidthOK u q) :
+    WidthOK u (mul p q) := by
+  unfold WidthOK
+  refine storedExponentsSatisfy_mul (R := fun e => e.length = u) p q hp hq ?_
+  intro e f he hf
+  simp [List.length_zipWith, he, hf]
+
+theorem width_fold_product (u : Nat) (ps : List Poly) (a : Poly) (ha : WidthOK u a)
+    (hp : ∀ p ∈ ps, WidthOK u p) : WidthOK u (ps.foldl mul a) :=
+  storedExponentsSatisfy_fold mul ps a ha (fun acc hacc p hp' =>
+    width_mul u acc p hacc (hp p hp'))
+
+theorem width_product (u : Nat) (ps : List Poly) (h : ∀ p ∈ ps, WidthOK u p) :
+    WidthOK u (product u ps) :=
+  width_fold_product u ps (scalar u 1) (width_scalar u 1) h
+
+#print axioms storedExponentsSatisfy_fold
+#print axioms width_mul
+#print axioms width_product
 
 /-- Equal widths prevent zipWith from silently dropping coordinates. -/
 theorem exponent_zipAdd_sum_eq (e f : Exponent) (h : e.length = f.length) :
@@ -118,6 +137,11 @@ def DegreeBounds (width axis totalUpper axisLower : Nat) (p : Poly) : Prop :=
   StoredExponentsSatisfy (fun e => e.length = width ∧ e.sum ≤ totalUpper ∧
     (axis < width → axisLower ≤ e[axis]!)) p
 
+/-- Forget numerical bounds without proving width a second time. -/
+theorem degreeBounds_width {w a hi lo : Nat} {p : Poly}
+    (hp : DegreeBounds w a hi lo p) : WidthOK w p :=
+  storedExponentsSatisfy_mono hp (fun _ h => h.1)
+
 theorem degreeBounds_nil (w a hi lo : Nat) : DegreeBounds w a hi lo [] :=
   storedExponentsSatisfy_nil _
 
@@ -134,14 +158,11 @@ theorem degreeBounds_fold_add_if (w a hi lo : Nat) (xs : List α) (f : α → Po
     (ok : α → Bool) (acc : Poly) (ha : DegreeBounds w a hi lo acc)
     (hf : ∀ x ∈ xs, DegreeBounds w a hi lo (f x)) :
     DegreeBounds w a hi lo (xs.foldl (fun p x => if ok x then add p (f x) else p) acc) := by
-  induction xs generalizing acc with
-  | nil => exact ha
-  | cons x xs ih =>
-    simp only [List.foldl_cons]
-    apply ih _ _ (fun y hy => hf y (by simp [hy]))
-    split
-    · exact degreeBounds_add _ _ ha (hf x (by simp))
-    · exact ha
+  apply storedExponentsSatisfy_fold _ xs acc ha
+  intro p hp x hx
+  split
+  · exact degreeBounds_add _ _ hp (hf x hx)
+  · exact hp
 
 /-- Finite sums preserve a shared degree window, including the empty sum. -/
 theorem degreeBounds_sumPolys {w a hi lo : Nat} (ps : List Poly)
@@ -171,26 +192,46 @@ theorem degreeBounds_mul {w a h₁ h₂ l₁ l₂ : Nat} (p q : Poly)
     have hlf := hf.2.2 ha
     omega
 
-/-- Product over factors carrying individual degree windows. Annotation is
-proof-only; the executable still uses the original list of polynomials. -/
-private theorem degreeWindow_fold (w a : Nat) (fs : List (Poly × Nat × Nat))
-    (p : Poly) (hi lo : Nat) (hp : DegreeBounds w a hi lo p)
-    (hf : ∀ t ∈ fs, DegreeBounds w a t.2.1 t.2.2 t.1) :
-    DegreeBounds w a (hi+(fs.map fun t => t.2.1).sum) (lo+(fs.map fun t => t.2.2).sum)
-      ((fs.map Prod.fst).foldl mul p) := by
-  induction fs generalizing p hi lo with
-  | nil => simpa using hp
-  | cons t fs ih =>
-    have ht := hf t (by simp)
-    have hr := ih (mul p t.1) (hi+t.2.1) (lo+t.2.2) (degreeBounds_mul p t.1 hp ht)
-      (fun s hs => hf s (by simp [hs]))
-    simpa [Nat.add_assoc] using hr
+/-- Extend an arbitrary product accumulator by a mapped list of factors,
+charging the two degree bounds independently, once per occurrence. -/
+theorem degreeBounds_fold_map (w a : Nat) (xs : List α) (f : α → Poly)
+    (upper lower : α → Nat) (p : Poly) (hi lo : Nat)
+    (hp : DegreeBounds w a hi lo p)
+    (hf : ∀ x ∈ xs, DegreeBounds w a (upper x) (lower x) (f x)) :
+    DegreeBounds w a (hi + (xs.map upper).sum) (lo + (xs.map lower).sum)
+      ((xs.map f).foldl mul p) := by
+  rw [List.foldl_map]
+  have h := GIR.ResourceAlgebra.foldl_preserves
+    (GIR.ResourceAlgebra.natAdd.product GIR.ResourceAlgebra.natAdd)
+    xs (fun acc x => mul acc (f x)) (fun x => (upper x, lower x))
+    (fun acc q => DegreeBounds w a q.1 q.2 acc) p (hi, lo) hp
+    (fun x hx acc q ha => degreeBounds_mul acc (f x) ha (hf x hx))
+  simpa only [GIR.ResourceAlgebra.total_product, GIR.ResourceAlgebra.total_natAdd,
+    GIR.ResourceAlgebra.product, GIR.ResourceAlgebra.natAdd] using h
 
-theorem degreeBounds_product (w a : Nat) (fs : List (Poly × Nat × Nat))
-    (hf : ∀ t ∈ fs, DegreeBounds w a t.2.1 t.2.2 t.1) :
-    DegreeBounds w a ((fs.map fun t => t.2.1).sum) ((fs.map fun t => t.2.2).sum)
-      (product w (fs.map Prod.fst)) := by
-  simpa [product] using degreeWindow_fold w a fs (scalar w 1) 0 0 (degreeBounds_scalar w a 1) hf
+/-- Canonical mapped product theorem. No auxiliary annotated polynomial list. -/
+theorem degreeBounds_product_map (w a : Nat) (xs : List α) (f : α → Poly)
+    (upper lower : α → Nat)
+    (hf : ∀ x ∈ xs, DegreeBounds w a (upper x) (lower x) (f x)) :
+    DegreeBounds w a (xs.map upper).sum (xs.map lower).sum (product w (xs.map f)) := by
+  simpa [product] using degreeBounds_fold_map w a xs f upper lower
+    (scalar w 1) 0 0 (degreeBounds_scalar w a 1) hf
+
+/-- Concatenate two differently typed domains without constructing a
+tagged or annotated list of polynomials. -/
+theorem degreeBounds_product_append (w a : Nat) (xs : List α) (ys : List β)
+    (f : α → Poly) (g : β → Poly) (hi lo : α → Nat) (hj lj : β → Nat)
+    (hf : ∀ x ∈ xs, DegreeBounds w a (hi x) (lo x) (f x))
+    (hg : ∀ y ∈ ys, DegreeBounds w a (hj y) (lj y) (g y)) :
+    DegreeBounds w a ((xs.map hi).sum + (ys.map hj).sum)
+      ((xs.map lo).sum + (ys.map lj).sum) (product w (xs.map f ++ ys.map g)) := by
+  unfold product
+  rw [List.foldl_append]
+  exact degreeBounds_fold_map w a ys g hj lj _ _ _
+    (degreeBounds_product_map w a xs f hi lo hf) hg
+
+#print axioms degreeBounds_fold_map
+#print axioms degreeBounds_product_append
 
 /-- Every stored term has an owner once the aggregate budget is discharged. -/
 theorem degreeBounds_owner_exists {w a cap lo : Nat} {p : Poly}
@@ -230,7 +271,7 @@ theorem ownerFilter_eq_nil_of_axisDegree_gt_cap {w a hi lo cap : Nat} {p : Poly}
 #print axioms exponent_zipAdd_axis_eq
 #print axioms degreeBounds_scalar
 #print axioms degreeBounds_mul
-#print axioms degreeBounds_product
+#print axioms degreeBounds_product_map
 
 
 end GIR.Algebra

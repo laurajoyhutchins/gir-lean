@@ -1,4 +1,5 @@
 import GIR.Algebra.CoefficientScatter
+import GIR.Foundations.ResourceFold
 
 /-! Resource bounds for the actual dense scatter. These bound magnitudes at
 partial accumulators, not just final coefficients after cancellation. -/
@@ -58,28 +59,49 @@ theorem scatterStep_mass (xs : Array Int) (target : Option Nat) (z : Int) :
     _ = _ + natSum xs.size (fun i => if target = some i then z.natAbs else 0) := natSum_add _ _ _
     _ ≤ _ := Nat.add_le_add_left (natSum_delta_le _ _ _) _
 
+/-- Remaining absolute contribution is a potential for each actual descending
+inner-loop update. Cancellation cannot invalidate the reservation. -/
+theorem scatterRow_budget_step (c a : Nat) (right : Array Int) (i : Nat) (v : Int)
+    (j : Nat) (acc : Array Int) :
+    arrayMass (scatterStep acc (cellProduct c a i j) (v * arrayRead right j)) +
+      v.natAbs * natSum j (fun k => (arrayRead right k).natAbs) ≤
+    arrayMass acc + v.natAbs * natSum (j+1) (fun k => (arrayRead right k).natAbs) := by
+  have h := scatterStep_mass acc (cellProduct c a i j) (v * arrayRead right j)
+  rw [Int.natAbs_mul] at h
+  simp only [natSum, Nat.mul_add]
+  omega
+
 /-- Absolute mass spent by a complete or shortened row. -/
 theorem scatterRow_mass (c a : Nat) (right : Array Int) (i : Nat) (v : Int) (n : Nat) (acc : Array Int) :
     arrayMass (scatterRow c a right i v n acc) ≤ arrayMass acc + v.natAbs * natSum n (fun j => (arrayRead right j).natAbs) := by
-  induction n generalizing acc with
-  | zero => simp [scatterRow, natSum]
-  | succ n ih =>
-    simp only [scatterRow, natSum, Nat.mul_add]
-    have h := ih (scatterStep acc (cellProduct c a i n) (v * arrayRead right n))
-    have hs := scatterStep_mass acc (cellProduct c a i n) (v * arrayRead right n)
-    rw [Int.natAbs_mul] at hs
-    omega
+  apply GIR.descending_mass_bound
+    (scatterRow c a right i v)
+    (fun j xs => scatterStep xs (cellProduct c a i j) (v * arrayRead right j))
+    (fun _ => rfl) (fun _ _ => rfl)
+    arrayMass (fun j => v.natAbs * natSum j (fun k => (arrayRead right k).natAbs))
+    (by simp [natSum])
+  exact scatterRow_budget_step c a right i v
+
+/-- Complete-row potential, compatible with the inner-loop reservation. -/
+theorem scatterRows_budget_step (c a : Nat) (left right : Array Int) (i : Nat) (acc : Array Int) :
+    arrayMass (scatterRow c a right i (arrayRead left i) (cells c a) acc) +
+      natSum i (fun k => (arrayRead left k).natAbs) * natSum (cells c a) (fun k => (arrayRead right k).natAbs) ≤
+    arrayMass acc + natSum (i+1) (fun k => (arrayRead left k).natAbs) * natSum (cells c a) (fun k => (arrayRead right k).natAbs) := by
+  have h := scatterRow_mass c a right i (arrayRead left i) (cells c a) acc
+  simp only [natSum, Nat.add_mul]
+  omega
 
 theorem scatterRows_mass (c a : Nat) (left right : Array Int) (n : Nat) (acc : Array Int) :
     arrayMass (scatterRows c a left right n acc) ≤ arrayMass acc +
       natSum n (fun i => (arrayRead left i).natAbs) * natSum (cells c a) (fun j => (arrayRead right j).natAbs) := by
-  induction n generalizing acc with
-  | zero => simp [scatterRows, natSum]
-  | succ n ih =>
-    simp only [scatterRows, natSum, Nat.add_mul]
-    have h := ih (scatterRow c a right n (arrayRead left n) (cells c a) acc)
-    have hs := scatterRow_mass c a right n (arrayRead left n) (cells c a) acc
-    omega
+  apply GIR.descending_mass_bound
+    (scatterRows c a left right)
+    (fun i xs => scatterRow c a right i (arrayRead left i) (cells c a) xs)
+    (fun _ => rfl) (fun _ _ => rfl)
+    arrayMass (fun i => natSum i (fun k => (arrayRead left k).natAbs) *
+      natSum (cells c a) (fun k => (arrayRead right k).natAbs))
+    (by simp [natSum])
+  exact scatterRows_budget_step c a left right
 
 theorem natSum_cell_le (n : Nat) (f : Nat → Nat) (i : Nat) (h : i < n) :
     f i ≤ natSum n f := by
@@ -127,27 +149,6 @@ theorem scatter_mass (c a : Nat) (left right : Array Int)
   rw [hleft, hright]
   exact h
 
-/-- Remaining absolute contribution is a potential for each actual descending
-inner-loop update. Cancellation cannot invalidate the reservation. -/
-theorem scatterRow_budget_step (c a : Nat) (right : Array Int) (i : Nat) (v : Int)
-    (j : Nat) (acc : Array Int) :
-    arrayMass (scatterStep acc (cellProduct c a i j) (v * arrayRead right j)) +
-      v.natAbs * natSum j (fun k => (arrayRead right k).natAbs) ≤
-    arrayMass acc + v.natAbs * natSum (j+1) (fun k => (arrayRead right k).natAbs) := by
-  have h := scatterStep_mass acc (cellProduct c a i j) (v * arrayRead right j)
-  rw [Int.natAbs_mul] at h
-  simp only [natSum, Nat.mul_add]
-  omega
-
-/-- Complete-row potential, compatible with the inner-loop reservation. -/
-theorem scatterRows_budget_step (c a : Nat) (left right : Array Int) (i : Nat) (acc : Array Int) :
-    arrayMass (scatterRow c a right i (arrayRead left i) (cells c a) acc) +
-      natSum i (fun k => (arrayRead left k).natAbs) * natSum (cells c a) (fun k => (arrayRead right k).natAbs) ≤
-    arrayMass acc + natSum (i+1) (fun k => (arrayRead left k).natAbs) * natSum (cells c a) (fun k => (arrayRead right k).natAbs) := by
-  have h := scatterRow_mass c a right i (arrayRead left i) (cells c a) acc
-  simp only [natSum, Nat.add_mul]
-  omega
-
 private theorem natSum_cast (n : Nat) (f : Nat → Nat) :
     (Int.ofNat (natSum n f)) = cellSum n (fun i => Int.ofNat (f i)) := by
   induction n with
@@ -168,7 +169,7 @@ theorem mass_observation (c a : Nat) (xs : Array Int) (p : Poly)
   refine ⟨pull c a sign, ?_, ?_⟩
   · intro e
     unfold pull
-    cases project c a e <;> simp [sign] <;> split <;> decide
+    cases ownerKey c a e <;> simp [sign] <;> split <;> decide
   · have hm : Int.ofNat (arrayMass xs) = observe (pull c a sign) p := by
       rw [dense_observe]
       unfold arrayMass

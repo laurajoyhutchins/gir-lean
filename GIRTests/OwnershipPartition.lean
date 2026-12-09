@@ -16,11 +16,10 @@ example : DegreeBounds 2 0 2 0 signedPoly := by
   rcases ht with rfl | rfl | rfl | rfl <;> decide
 example : ((List.range 2).map fun i =>
     ((signedPoly.filter fun (e,_) => owner 1 e == some i).map Prod.snd).sum).sum = atOne signedPoly := by
-  apply sum_ownedCoefficients_eq_atOne_of_degreeBounds (a := 0) (lo := 0)
-  · intro t ht
-    simp [signedPoly] at ht
-    rcases ht with rfl | rfl | rfl | rfl <;> decide
-  · decide
+  apply sum_ownedCoefficients_eq_atOne_of_admissibleSupport
+  intro t ht
+  simp [signedPoly] at ht
+  rcases ht with rfl | rfl | rfl | rfl <;> first | exact ⟨by decide, by decide, 0, by decide, by decide, by decide⟩ | exact ⟨by decide, by decide, 1, by decide, by decide, by decide⟩
 
 -- A budget violation is not silently claimed to be covered by the theorem.
 example : owner 1 [2,2] = none := by decide

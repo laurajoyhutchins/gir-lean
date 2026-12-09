@@ -1,3 +1,4 @@
+/-! Public import root. No final ETH theorem is asserted. -/
 import GIR.CNF.Semantics
 import GIR.Geography.Certification
 import GIR.Geography.SplitAdviceSoundness
@@ -8,7 +9,6 @@ import GIR.Geography.AdviceEnumeration
 import GIR.Scheme.Validity
 import GIR.Counting.AdviceElimination
 import GIR.Counting.GlobalMarkedExpansion
-import GIR.Counting.ConcreteLocality
 import GIR.Counting.Scheduled
 import GIR.Results.BoundedOccurrence
 import GIR.Results.ScheduledOccurrence
@@ -21,9 +21,7 @@ import GIR.Counting.ModelCountEquality
 import GIR.Counting.AxisIndependentPolynomial
 import GIR.Counting.CoefficientSum
 import GIR.Results.ExactLeaf
-
 import GIR.Results.ExactSparsification
-
 import GIR.Complexity.Enumeration.EnumerationAccounting
 import GIR.Complexity.Enumeration.MaskBound
 import GIR.Complexity.Representation.SignedArithmetic
@@ -35,7 +33,6 @@ import GIR.Complexity.Polynomial.ProductAccounting
 import GIR.Algebra.PolynomialMass
 import GIR.Algebra.PolynomialSupport
 import GIR.Complexity.Polynomial.PolynomialSupportBounds
-import GIR.Algebra.PolynomialSupport
 import GIR.Complexity.Polynomial.ContractionBounds
 import GIR.Complexity.Geography.RetrievalCoefficientBounds
 import GIR.Complexity.Polynomial.ClusterCoefficientMass
@@ -101,7 +98,6 @@ import GIR.Complexity.Machine.InsertionKeyMachine
 import GIR.Complexity.Machine.ProducerFrameMachine
 import GIR.Complexity.Representation.ProducerFramingBudget
 import GIR.Complexity.Machine.ScheduledCountOutput
-
 import GIR.Complexity.Composition.MultiplicityBoundary
 import GIR.Complexity.Machine.MultiplicityCompiled
 import GIR.Complexity.Machine.MultiplicityMachine
@@ -110,7 +106,6 @@ import GIR.Complexity.Asymptotics.UniformBatchRate
 import GIR.Complexity.Composition.UniformTerminalDensity
 import GIR.Complexity.Composition.UnusedHeaderBoundary
 import GIR.Complexity.Machine.UnusedHeaderMachine
-
 import GIR.RobustRetrieval.Coefficient
 import GIR.Complexity.Polynomial.ClauseStructuralCost
 import GIR.Complexity.Geography.CoefficientWork
@@ -123,9 +118,7 @@ import GIR.Complexity.Polynomial.PreparedFactorBounds
 import GIR.Complexity.Polynomial.ScheduledClusterEnvelope
 import GIR.Complexity.Polynomial.ScheduledClusterProduction
 import GIR.Complexity.Machine.ScheduledDFS
-
 import GIR.Complexity.Composition.UniformCount
-
 import GIR.Complexity.Representation.SmallDivisor
 import GIR.Complexity.Machine.UnaryCancelMachine
 import GIR.Complexity.Machine.UnaryCancelTrace
@@ -141,12 +134,10 @@ import GIR.Complexity.Machine.BinomialMachineStep
 import GIR.Complexity.Asymptotics.BinomialResetBudget
 import GIR.Complexity.Machine.BinomialStepBoundary
 import GIR.Complexity.Polynomial.PrefixPolynomialStorage
-
 import GIR.Complexity.Representation.FlatExponentKey
 import GIR.Complexity.Composition.GlobalRuntime
 import GIR.Complexity.Asymptotics.GlobalRuntimeArithmetic
 import GIR.Complexity.Machine.InsertionRecordSplice
-
 import GIR.Complexity.Machine.PreloadedOccurrenceLeaf
 import GIR.Complexity.Machine.ProducerCoefficientAddition
 import GIR.Complexity.Machine.ProducerCoefficientCanonical
@@ -155,7 +146,6 @@ import GIR.Complexity.Machine.InsertionCoefficientRouting
 import GIR.Complexity.Machine.InsertionRecordInspection
 import GIR.Complexity.Machine.InsertionRecordDispatch
 import GIR.Complexity.Machine.InsertionRecordIterator
-
 import GIR.Complexity.Machine.InsertionReplacement
 import GIR.Complexity.Machine.InsertionTerminal
 import GIR.Complexity.Machine.InsertionScan
@@ -183,7 +173,6 @@ import GIR.Complexity.Machine.OrderedInnerContract
 import GIR.Complexity.Machine.OrderedPolynomialFold
 import GIR.Complexity.Machine.PrefixAdmission
 import GIR.Complexity.Machine.FramedPolynomialRow
-
 import GIR.Complexity.Composition.CoarseStreamEnvelope
 import GIR.Complexity.Mathematical.EnumerationEnvelope
 import GIR.Complexity.Mathematical.PowerEnvelope
@@ -192,22 +181,18 @@ import GIR.Complexity.Mathematical.UniformCount
 import GIR.Complexity.Machine.CoarseSimulation
 import GIR.Complexity.Asymptotics.CoarseSimulationArithmetic
 import GIR.Complexity.Machine.CoarseSimulationBlocks
-
 import GIR.Complexity.Mathematical.ProducerResources
 import GIR.Complexity.Machine.ProducerBatchAppend
 import GIR.Complexity.Machine.ProducerBatchLink
 import GIR.Complexity.Machine.ProducerAxisWord
 import GIR.Complexity.Machine.ProducerAxisBatchLink
-
 import GIR.Complexity.Mathematical.UniformResourceEnvelope
-
 import GIR.Complexity.Mathematical.ScheduledBatchFraming
 import GIR.Complexity.Mathematical.NestedExecutionArithmetic
 import GIR.Complexity.Mathematical.ScheduledExecutionEnvelope
 import GIR.Complexity.Mathematical.ScheduledControllerResources
 import GIR.Complexity.Mathematical.PhysicalServiceArithmetic
 import GIR.Complexity.Machine.PhysicalGeographicLeaf
-
 import GIR.Complexity.Machine.OccurrenceGroupProducer
 import GIR.Complexity.Machine.OccurrenceProducer
 import GIR.Complexity.Machine.OccurrenceReductionFixtures
@@ -227,9 +212,118 @@ import GIR.Complexity.Machine.RawScheduledOccurrenceDFS
 import GIR.Complexity.Machine.RegisterDFSLayout
 import GIR.Complexity.Machine.RegisterDFSMain
 import GIR.Complexity.Machine.RegisterDFSProducerABI
-
 import GIR.Complexity.Machine.RetrievalMaskDistance
 import GIR.Complexity.Machine.RetrievalCutoff
 import GIR.Complexity.Machine.RetrievalCutoffParity
-
-/-! Public import root. No final ETH theorem is asserted. -/
+import GIR.Counting.FunctionalContract
+import GIR.Counting.ZeroCapScalar
+import GIR.Counting.DenseContract
+import GIR.Complexity.Machine.ProducerChoiceExecution
+import GIR.Complexity.Machine.ProducerControl
+import GIR.Complexity.Machine.ProducerControlBridge
+import GIR.Complexity.Machine.ProducerControlFixtures
+import GIR.Complexity.Machine.ProducerControlMeasured
+import GIR.Complexity.Machine.ProducerControlTraversal
+import GIR.Complexity.Machine.ProducerMaskExecution
+import GIR.Complexity.Asymptotics.CoarsePrefixArithmetic
+import GIR.Complexity.Asymptotics.CoarseProductArithmetic
+import GIR.Complexity.Asymptotics.CoarseRowArithmetic
+import GIR.Complexity.Asymptotics.SignedClusterArithmetic
+import GIR.Complexity.Machine.ClusterAssignmentAdmission
+import GIR.Complexity.Machine.ClusterProductRouting
+import GIR.Complexity.Machine.CoarseCompleteProduct
+import GIR.Complexity.Machine.CoarseFactorPrefix
+import GIR.Complexity.Machine.CoarsePairPrefix
+import GIR.Complexity.Machine.CoarsePairSimulation
+import GIR.Complexity.Machine.CoarseRowBudget
+import GIR.Complexity.Machine.FactorListAdmission
+import GIR.Complexity.Machine.FactorListFold
+import GIR.Complexity.Machine.MeasuredPolynomialAccumulation
+import GIR.Complexity.Machine.MeasuredPolynomialProduct
+import GIR.Complexity.Machine.ProductFactorStep
+import GIR.Complexity.Machine.ProductHandoff
+import GIR.Complexity.Machine.ScheduledClusterStep
+import GIR.Complexity.Machine.ScheduledFactorFold
+import GIR.Complexity.Machine.SignedAccumulationRuntime
+import GIR.Complexity.Machine.SignedClusterBudget
+import GIR.Complexity.Machine.SignedClusterHandoff
+import GIR.Complexity.Machine.SignedUnitRecord
+import GIR.Complexity.Machine.AddressMismatch
+import GIR.Complexity.Machine.AdviceConstant
+import GIR.Complexity.Machine.AdviceMaskGuard
+import GIR.Complexity.Machine.CanonicalTermFrame
+import GIR.Complexity.Machine.PhysicalRetrievalFactor
+import GIR.Complexity.Machine.RetrievalCoordinates
+import GIR.Complexity.Machine.RetrievalCursorReload
+import GIR.Complexity.Machine.RetrievalFactorEmission
+import GIR.Complexity.Machine.RetrievalSelection
+import GIR.Complexity.Machine.RetrievalTerm
+import GIR.Complexity.Machine.SignedRetrieval
+import GIR.Complexity.Machine.FactorArchiveAppend
+import GIR.Complexity.Machine.ProducerLayoutAudit
+import GIR.Complexity.Machine.ProducerRowReset
+import GIR.Complexity.Machine.ProducerProductUnit
+import GIR.Complexity.Machine.ProducerInputLoad
+import GIR.Complexity.Machine.PhysicalProducerComposition
+import GIR.Complexity.Machine.ProducerAdviceArchive
+import GIR.Complexity.Machine.ProducerArchiveCopy
+import GIR.Complexity.Machine.ProducerClusterAdmission
+import GIR.Complexity.Machine.ProducerClusterWidth
+import GIR.Complexity.Machine.ProducerControllerAdmission
+import GIR.Complexity.Machine.ProducerCoordinateColumn
+import GIR.Complexity.Machine.ProducerDigitQuery
+import GIR.Complexity.Machine.ProducerFrameComposition
+import GIR.Complexity.Machine.ProducerIndexedRecord
+import GIR.Complexity.Machine.ProducerLayout
+import GIR.Complexity.Machine.ProducerServiceComposition
+import GIR.Complexity.Machine.ProducerStages
+import GIR.Complexity.Machine.ProducerUnaryRepeat
+import GIR.Complexity.Machine.ClusterAssignmentController
+import GIR.Complexity.Machine.ClusterLifecycle
+import GIR.Complexity.Machine.ClusterProducerReset
+import GIR.Complexity.Machine.OrderedAssignmentExecution
+import GIR.Complexity.Machine.AccumulatorCanonical
+import GIR.Complexity.Machine.AdviceBucketEnvelope
+import GIR.Complexity.Machine.AdviceContributionMachine
+import GIR.Complexity.Machine.AdviceTableTraversal
+import GIR.Complexity.Machine.IndexedRecordTraversal
+import GIR.Complexity.Machine.ProducerFieldLoader
+import GIR.Complexity.Machine.RetrievalCandidateMachine
+import GIR.Complexity.Machine.RetrievalCandidateTraversal
+import GIR.Complexity.Machine.RetrievalFactorFold
+import GIR.RobustRetrieval.Constant
+import GIR.Complexity.Machine.ProducerClusterReplay
+import GIR.Complexity.Machine.ProducerAssignmentGuard
+import GIR.Complexity.Machine.ProducerAssignmentGuardExecution
+import GIR.Complexity.Machine.ProducerAssignmentWord
+import GIR.Complexity.Machine.ProducerLocalCheckBridge
+import GIR.Complexity.Machine.ProducerLocalCheckExecution
+import GIR.Complexity.Machine.ProducerLocalCheckLoad
+import GIR.Complexity.Machine.ProducerLocalCheckLoop
+import GIR.Complexity.Machine.ProducerLocalCheckPair
+import GIR.Complexity.Machine.ProducerLocalCheckResources
+import GIR.Complexity.Machine.ProducerLocalCheckRow
+import GIR.Complexity.Machine.ProducerLocalCheckSpec
+import GIR.Complexity.Machine.ProducerLocalCheckTally
+import GIR.Complexity.Machine.ProducerTruthLookup
+import GIR.Complexity.Machine.ClusterLifecycleBoundary
+import GIR.Complexity.Machine.ClusterUnitArchive
+import GIR.Complexity.Machine.AdviceScalarFinalization
+import GIR.Complexity.Machine.AdviceScalarRecord
+import GIR.Complexity.Machine.AdviceScalarRecordBridge
+import GIR.Complexity.Machine.AdviceTableBudget
+import GIR.Complexity.Machine.AdviceTableFinalization
+import GIR.Complexity.Machine.AdviceTableFinalizationBridge
+import GIR.Complexity.Machine.AdviceTableRecordLoading
+import GIR.Complexity.Machine.ProducerWorkspaceReset
+import GIR.Complexity.Machine.RetrievalCandidateWorkspace
+import GIR.Complexity.Machine.ScalarTermFrame
+import GIR.Complexity.Machine.SparseScalarRecord
+import GIR.Complexity.Machine.ZeroExponentFrame
+import GIR.Complexity.Representation.AddressMismatchSpec
+import GIR.Complexity.Machine.ProducerCheckRowFrame
+import GIR.Complexity.Machine.ProducerSelectorBlock
+import GIR.Complexity.Machine.ProducerSelectorBlockLoad
+import GIR.Complexity.Machine.ProducerSelectorMask
+import GIR.Complexity.Machine.ProducerSelectorRoute
+import GIR.Complexity.Machine.ProducerSelectorFlags

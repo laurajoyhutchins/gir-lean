@@ -1,0 +1,162 @@
+import Lean
+
+/-! Ordered finite resource composition. The law is independent of the
+machine model and of any particular interpretation of the resources. -/
+namespace GIR
+
+/-- A single relational finite traversal principle. The callback need only
+preserve the relation on the actual list domain; occurrences are not deduplicated. -/
+theorem foldl_related (R : A → B → Prop) (f : A → X → A) (g : B → X → B)
+    (xs : List X) (p : A) (q : B) (h : R p q)
+    (step : ∀ a b x, x ∈ xs → R a b → R (f a x) (g b x)) :
+    R (xs.foldl f p) (xs.foldl g q) := by
+  induction xs generalizing p q with
+  | nil => exact h
+  | cons x xs ih =>
+    exact ih _ _ (step p q x (by simp) h)
+      (fun a b y hy => step a b y (List.mem_cons_of_mem _ hy))
+
+/-- Unary preservation is the relational fold with the second state ignored. -/
+theorem foldl_preserves (Q : A → Prop) (step : A → X → A)
+    (xs : List X) (acc : A) (ha : Q acc)
+    (h : ∀ a x, x ∈ xs → Q a → Q (step a x)) :
+    Q (xs.foldl step acc) :=
+  foldl_related (fun a _ : A => Q a) step step xs acc acc ha
+    (fun a _ x hx hp => h a x hx hp)
+
+#print axioms foldl_related
+#print axioms foldl_preserves
+
+/-- A descending finite loop preserves an indexed relation. The equations
+bind the proof to the actual executable loop, not a separately replayed list.
+The invariant may reserve resources for the unprocessed indices. -/
+theorem descending_preserves (loop : Nat → A → A) (step : Nat → A → A)
+    (zero : ∀ a, loop 0 a = a)
+    (succ : ∀ n a, loop (n+1) a = loop n (step n a))
+    (P : Nat → A → Prop) (preserve : ∀ n a, P (n+1) a → P n (step n a))
+    (n : Nat) (a : A) (h : P n a) : P 0 (loop n a) := by
+  induction n generalizing a with
+  | zero => simpa only [zero] using h
+  | succ n ih =>
+    rw [succ]
+    exact ih _ (preserve n a h)
+
+/-- Additive remaining-budget specialization; covers arbitrary initial
+states and any descending prefix length, including zero. -/
+theorem descending_mass_bound (loop : Nat → A → A) (step : Nat → A → A)
+    (zero : ∀ a, loop 0 a = a)
+    (succ : ∀ n a, loop (n+1) a = loop n (step n a))
+    (mass : A → Nat) (budget : Nat → Nat) (hzero : budget 0 = 0)
+    (hstep : ∀ n a, mass (step n a) + budget n ≤ mass a + budget (n+1))
+    (n : Nat) (a : A) : mass (loop n a) ≤ mass a + budget n := by
+  have h := descending_preserves loop step zero succ
+    (fun j x => mass x + budget j ≤ mass a + budget n)
+    (fun j x hx => Nat.le_trans (hstep j x) hx) n a (Nat.le_refl _)
+  simpa only [hzero, Nat.add_zero] using h
+
+#print axioms descending_preserves
+#print axioms descending_mass_bound
+
+structure ResourceAlgebra (R : Type) where
+  unit : R
+  combine : R → R → R
+  assoc : ∀ x y z, combine (combine x y) z = combine x (combine y z)
+  leftIdentity : ∀ x, combine unit x = x
+  rightIdentity : ∀ x, combine x unit = x
+
+namespace ResourceAlgebra
+
+/-- Compose charges in traversal order, including repeated occurrences. -/
+def total (a : ResourceAlgebra R) (charge : α → R) (xs : List α) : R :=
+  xs.foldr (fun x r => a.combine (charge x) r) a.unit
+
+/-- The state invariant is independent of the resource algebra. Each step
+must certify its own charge; the theorem does not assert a physical cost model. -/
+theorem foldl_preserves (a : ResourceAlgebra R) (xs : List α)
+    (step : σ → α → σ) (charge : α → R) (inv : σ → R → Prop)
+    (init : σ) (r : R) (hinit : inv init r)
+    (hstep : ∀ x ∈ xs, ∀ s q, inv s q →
+      inv (step s x) (a.combine q (charge x))) :
+    inv (xs.foldl step init) (a.combine r (a.total charge xs)) := by
+  induction xs generalizing init r with
+  | nil => simpa [total, a.rightIdentity] using hinit
+  | cons x xs ih =>
+    have hx := hstep x (by simp) init r hinit
+    have ht := ih (step init x) (a.combine r (charge x)) hx
+      (fun y hy s q hs => hstep y (by simp [hy]) s q hs)
+    simpa [total, a.assoc] using ht
+
+def natAdd : ResourceAlgebra Nat where
+  unit := 0
+  combine := Nat.add
+  assoc := Nat.add_assoc
+  leftIdentity := Nat.zero_add
+  rightIdentity := Nat.add_zero
+
+def natMul : ResourceAlgebra Nat where
+  unit := 1
+  combine := Nat.mul
+  assoc := Nat.mul_assoc
+  leftIdentity := Nat.one_mul
+  rightIdentity := Nat.mul_one
+
+def natMax : ResourceAlgebra Nat where
+  unit := 0
+  combine := max
+  assoc := Nat.max_assoc
+  leftIdentity := by intro n; exact Nat.zero_max n
+  rightIdentity := by intro n; exact Nat.max_zero n
+
+/-- Independent resources can have different composition laws. -/
+def product (a : ResourceAlgebra R) (b : ResourceAlgebra S) :
+    ResourceAlgebra (R × S) where
+  unit := (a.unit, b.unit)
+  combine := fun x y => (a.combine x.1 y.1, b.combine x.2 y.2)
+  assoc := by intros; simp only [a.assoc, b.assoc]
+  leftIdentity := by intro x; cases x; simp only [a.leftIdentity, b.leftIdentity]
+  rightIdentity := by intro x; cases x; simp only [a.rightIdentity, b.rightIdentity]
+
+theorem total_product (a : ResourceAlgebra R) (b : ResourceAlgebra S)
+    (charge : α → R × S) (xs : List α) :
+    (a.product b).total charge xs =
+      (a.total (fun x => (charge x).1) xs, b.total (fun x => (charge x).2) xs) := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    change (a.product b).combine (charge x) ((a.product b).total charge xs) =
+      (a.combine (charge x).1 (a.total (fun y => (charge y).1) xs),
+        b.combine (charge x).2 (b.total (fun y => (charge y).2) xs))
+    rw [ih] <;> rfl
+
+theorem total_natAdd (charge : α → Nat) (xs : List α) :
+    natAdd.total charge xs = (xs.map charge).sum := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    change charge x + natAdd.total charge xs = charge x + (xs.map charge).sum
+    rw [ih]
+
+theorem total_natMul (charge : α → Nat) (xs : List α) :
+    natMul.total charge xs = (xs.map charge).prod := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    change charge x * natMul.total charge xs = charge x * (xs.map charge).prod
+    rw [ih]
+
+theorem total_natMax (charge : α → Nat) (xs : List α) :
+    natMax.total charge xs = (xs.map charge).foldr max 0 := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    change max (charge x) (natMax.total charge xs) =
+      max (charge x) ((xs.map charge).foldr max 0)
+    rw [ih]
+
+#print axioms foldl_preserves
+#print axioms total_product
+#print axioms total_natAdd
+#print axioms total_natMax
+
+end ResourceAlgebra
+end GIR

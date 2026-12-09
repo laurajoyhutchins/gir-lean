@@ -107,12 +107,6 @@ theorem fold_product (u : Nat) (ps : List Poly) (a : Poly) (ha : WidthOK u a) :
   have hu := polyEq_trans (polyEq_mul_comm a (scalar u 1)) (one_mul_equiv_of_width u a ha)
   exact polyEq_trans (fold_mul_congr ps _ _ (polyEq_symm hu)) (fold_assoc ps a (scalar u 1))
 
-private theorem width_fold_product (u : Nat) (ps : List Poly) (a : Poly) (ha : WidthOK u a)
-    (hp : ∀ p ∈ ps, WidthOK u p) : WidthOK u (ps.foldl mul a) := by
-  induction ps generalizing a with
-  | nil => exact ha
-  | cons p ps ih => exact ih _ (width_mul u a p ha (hp p (by simp))) (fun p hp' => hp p (by simp [hp']))
-
 theorem product_flatten (u : Nat) (ps : List (List Poly)) (hp : ∀ p ∈ ps, ∀ q ∈ p, WidthOK u q) :
     PolyEq (product u ps.flatten) (product u (ps.map (product u))) := by
   have aux (a : Poly) (ha : WidthOK u a) : PolyEq (ps.flatten.foldl mul a) ((ps.map (product u)).foldl mul a) := by

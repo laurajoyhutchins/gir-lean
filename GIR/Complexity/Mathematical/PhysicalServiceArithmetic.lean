@@ -63,12 +63,17 @@ def charges (c : ServiceCounts) (u : ServiceCosts) : List ServiceCharge :=
 
 def reserveCounts : ServiceCounts := ⟨1,1,1,1,1,16,16,16,1,1⟩
 
-/-- Numeric compatibility only: reserveCounts is not a measured count. -/
+/-- Complete escaped factor-list archive: at most R records of at most A
+bits each, plus the terminator. This is not a bound on a whole batch stream. -/
+def factorArchiveVolume (A R : Nat) : Nat := 1+(2*A+2)*R
+
+/-- The numerical reserve uses a full factor-list restoration charge.
+reserveCounts is not a measured count. -/
 def reserveCosts (R : Nat) : ServiceCosts :=
   let A := 1000*(R+3)^5
   ⟨PhysicalServiceArithmetic.foldCoefficient*(R+3)^11,6*A+8,
     PhysicalServiceArithmetic.signedCoefficient*(R+3)^8,104*A+165,
-    49*R+70,9*A+8,8*A+11,10*A+3,
+    49*R+70,9*A+8,8*A+11,10*factorArchiveVolume A R+3,
     2700*(R+2)^3+9*R+8*A+24,20*A+10*(R+1)+16⟩
 
 theorem reserve_charge_sum (u : ServiceCosts) :
@@ -104,16 +109,24 @@ theorem allowance_le (R : Nat) (hR : 1 ≤ R) :
         (Nat.pow_le_pow_right hx (show 1 ≤ 11 by decide))
     exact Nat.le_trans (show R ≤ X by dsimp [X]; omega) h
   have ha : A ≤ 1000*X^11 := Nat.mul_le_mul_left 1000 h5
+  have hAR : A*R ≤ 1000*X^11 := by
+    calc
+      _ ≤ A*X := Nat.mul_le_mul_left A (by dsimp [X]; omega)
+      _ = 1000*X^6 := by dsimp only [A]; rw [Nat.pow_succ X 5, Nat.mul_assoc]
+      _ ≤ _ := Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hx (by decide))
+  have hvol : (2*A+2)*R ≤ 2002*X^11 := by
+    rw [Nat.add_mul, Nat.mul_assoc]
+    omega
   have hs := Nat.mul_le_mul_left signedCoefficient h8
   have hm : allowance R ≤
       (foldCoefficient+signedCoefficient+1000000)*X^11 := by
     rw [allowance, reserve_charge_sum]
-    simp only [reserveCosts]
+    simp only [reserveCosts,factorArchiveVolume]
     change foldCoefficient*X^11+(6*A+8)+signedCoefficient*X^8+
       (104*A+165)+(49*R+70)+16*(9*A+8)+16*(8*A+11)+
-      16*(10*A+3)+(2700*(R+2)^3+9*R+8*A+24)+
+      16*(10*(1+(2*A+2)*R)+3)+(2700*(R+2)^3+9*R+8*A+24)+
       (20*A+10*(R+1)+16) ≤ _
-    rw [Nat.add_mul,Nat.add_mul]
+    rw [Nat.add_mul (foldCoefficient+signedCoefficient) 1000000, Nat.add_mul foldCoefficient signedCoefficient]
     omega
   have hX : X ≤ 4*R := by dsimp [X]; omega
   calc

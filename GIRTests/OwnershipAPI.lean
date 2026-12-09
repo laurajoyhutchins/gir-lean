@@ -6,7 +6,7 @@ open GIR.Algebra
 namespace GIRTests
 open GIR.Counting
 
-#check sum_ownedSum_eq_atOne_of_polyEq
+#check sum_ownedSum_eq_atOne_of_admissibleSupport
 #check schemeContractProduct_ownerPartition_of_valid
 #check schemeContract_eq_zero_of_weight_gt_cap
 #check foldMasks_schemeContract_eq_fullSum

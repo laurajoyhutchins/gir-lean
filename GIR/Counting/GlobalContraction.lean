@@ -1,5 +1,6 @@
 import GIR.Counting.AssignmentMultiplicity
 import GIR.Counting.GenericExpansion
+import GIR.Scheme.FunctionalContract
 
 open GIR.Scheme
 
@@ -30,7 +31,7 @@ theorem schemeContributions_map (s : Scheme I H) (eta gamma : H) (axis color : N
         checkedFactor s eta gamma axis color selected
           (readBits (schemeClusterVars s axis color) bits)) := rfl
 
-private theorem zip_mem_left (xs : List α) (ys : List β) (z : α × β)
+theorem zip_left_mem (xs : List α) (ys : List β) (z : α × β)
     (h : z ∈ xs.zip ys) : z.1 ∈ xs := by
   induction xs generalizing ys with
   | nil => simp at h
@@ -53,7 +54,7 @@ theorem checkedClusterFactor_eq_of_clusterAgree (s : Scheme I H) (n cap : Nat) (
       checkedFactor s eta gamma axis color (s.incidences.zip selection) y := by
   let selected := s.incidences.zip selection
   have hi : ∀ z ∈ selected, z.1 ∈ s.incidences :=
-    fun z hz => zip_mem_left _ _ z hz
+    fun z hz => zip_left_mem _ _ z hz
   unfold checkedFactor
   rw [h.localCheckCongr eta gamma axis color x y ha hc hx]
   by_cases hc' : s.localChecks eta gamma axis color y
@@ -69,21 +70,8 @@ theorem checkedClusterFactor_eq_of_clusterAgree (s : Scheme I H) (n cap : Nat) (
       have he := beq_iff_eq.mp (List.mem_filter.mp hr).2
       apply schemeClausePart_congr
       intro z hz hrow
-      apply schemeLinearPart_congr
-      intro t ht hpart
-      apply hx t.varId
-      · rw [h.dimensions.1]
-        exact h.termIndices z.1 (hi z hz) t ht
-      · have hm := (h.markers z.1 (hi z hz) t ht).2 axis ha
-        have hz0 : t.degree[axis]! = 0 := by simpa using hpart
-        rw [hz0] at hm
-        have hbeq : (s.predicates[(s.edge z.1).1]![axis]! ==
-            s.variables[t.varId]![axis]!) = true := by
-          split at hm
-          · assumption
-          · omega
-        have hloc := beq_iff_eq.mp hbeq
-        rw [← hloc,hrow,he]
+      apply schemeLinearPart_eq_of_clusterAgree s h eta axis ha false z.1 (hi z hz) x y
+      simpa [hrow,he] using hx
     have hr : (selected.filter fun (i,b) => b &&
         s.variables[(s.edge i).2]![axis]! == color).map
           (fun (i,_) => schemeLinearPart s eta axis true i x) =
@@ -95,19 +83,8 @@ theorem checkedClusterFactor_eq_of_clusterAgree (s : Scheme I H) (n cap : Nat) (
       have hh := List.mem_filter.mp hz
       have he := beq_iff_eq.mp (Bool.and_eq_true_iff.mp hh.2).2
       change schemeLinearPart s eta axis true i x = schemeLinearPart s eta axis true i y
-      apply schemeLinearPart_congr
-      intro t ht hpart
-      have hinc := hi (i,b) hh.1
-      apply hx t.varId
-      · rw [h.dimensions.1]
-        exact h.termIndices i hinc t ht
-      · rcases h.twoLocal i hinc t ht axis ha with hlocal | hremote
-        · have hm := (h.markers i hinc t ht).2 axis ha
-          rw [hlocal] at hm
-          simp only [BEq.rfl,ite_true] at hm
-          rw [hm] at hpart
-          contradiction
-        · rw [hremote,he]
+      apply schemeLinearPart_eq_of_clusterAgree s h eta axis ha true i (hi (i,b) hh.1) x y
+      simpa [he] using hx
     change product s.width (_ ++ _) = product s.width (_ ++ _)
     rw [hl,hr]
   · simp [hc']

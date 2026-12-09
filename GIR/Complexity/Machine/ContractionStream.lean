@@ -1,5 +1,6 @@
 import GIR.Complexity.Representation.BatchRecordModel
 import GIR.Complexity.Machine.ContractionBatch
+import GIR.Complexity.Machine.IndexedRecordTraversal
 
 /-! A fixed outer record iterator. Each batch carries its runtime axis
 and complete polynomial. This consumes a preloaded stream; a generator of
@@ -127,31 +128,23 @@ theorem loop_eval (cap : List Bool) (K : Nat) (bs : List Batch) (base : Data)
       Eval (RecordPrograms.loop ports callback) t
         (RecordPrograms.afterTag ports base (bs.map Batch.payload) suffix)
         (RecordPrograms.state ports next false true false suffix []) := by
-  induction bs generalizing base with
-  | nil =>
-    refine ⟨1,base,by simp [budget],hi,by simp,?_⟩
-    apply Eval.while_false
-    simp [RecordPrograms.afterTag]
-  | cons b bs ih =>
-    let rest := bs.map Batch.payload
-    let tail := Encoding.encodeList id rest ++ suffix
-    obtain ⟨n,middle,hn,hm,hv,hcb⟩ := callback_eval cap K b bs base hi tail
-    have hreader : Eval (RecordPrograms.reader ports) (6*b.payload.length+4)
-        (RecordPrograms.afterTag ports base (b.payload::rest) suffix)
-        (RecordPrograms.state ports base false true false tail b.payload.reverse) := by
-      simpa [RecordPrograms.afterTag,tail] using RecordPrograms.reader_eval ports base b.payload tail [] true true false
-    have hguard : (RecordPrograms.afterTag ports base (b.payload::rest) suffix).regs ports.tag = true := by simp [RecordPrograms.afterTag]
-    have hbranch : Eval (.ite ports.found (RecordPrograms.atom (.set ports.tag false))
-        (RecordPrograms.atom (.pop ports.source ports.tag ports.present))) 2
-        (RecordPrograms.state ports middle false true false tail [])
-        (RecordPrograms.afterTag ports middle rest suffix) := by
-      apply Eval.ite_false (by simp)
-      exact RecordPrograms.pop_list_eval ports middle rest suffix false true
-    obtain ⟨m,next,ht,htb,hfold,hrest⟩ := ih middle hm
-    have hrun := Eval.while_true hguard (hreader.seq (hcb.seq hbranch)) hrest
-    refine ⟨_,next,?_,htb,?_,hrun⟩
-    · simp only [budget,List.map_cons,List.sum_cons] at *; omega
-    · rw [hfold,hv,List.map_cons,List.sum_cons]; omega
+  let update := fun (a : Int) (b : Batch) => a+b.value (toNat cap)
+  let observe := fun a : Data => (totals a).value
+  have contract : IndexedRecordTraversal.FoldContract ports callback Batch.payload
+      (callbackBudget cap K) (bounded cap K) observe update suffix := by
+    intro b rest a ha
+    let tail := Encoding.encodeList id (rest.map Batch.payload) ++ suffix
+    exact callback_eval cap K b rest a ha tail
+  obtain ⟨t,next,ht,hfinal,hvalue,he⟩ :=
+    IndexedRecordTraversal.loop_fold_run ports callback Batch.payload (callbackBudget cap K)
+      (bounded cap K) observe update suffix contract bs base hi
+  have sum_fold : bs.foldl update (observe base) =
+      observe base+(bs.map (Batch.value (toNat cap))).sum := by
+    dsimp only [update]
+    rw [← List.foldl_map,List.sum_eq_foldr,List.foldl_eq_apply_foldr]
+
+  rw [sum_fold] at hvalue
+  exact ⟨t,next,ht,hfinal,hvalue,he⟩
 
 theorem command_eval (cap : List Bool) (K : Nat) (bs : List Batch) (base : Data)
     (hi : bounded cap K bs base) (suffix : List Bool) (v pr f : Bool) :
@@ -177,9 +170,14 @@ theorem program_execution (cap : List Bool) (K : Nat) (bs : List Batch) (base : 
         dataBits c ≤ dataBits (start.withPC (some program.entry : Option (Fin (StructuredCalls.size command+1))))+4+budget cap K bs := by
   dsimp only
   obtain ⟨t,next,ht,hb,hv,he⟩ := command_eval cap K bs base hi suffix v pr f
-  refine ⟨t+1,next,by omega,hb,hv,compiled_halt_trace he 12 7,?_⟩
-  intro k c hk htrace
-  have h := trace_dataBits program htrace
+  obtain ⟨htrace,hspace⟩ := ProducerControl.eval_halt_prefix_space he ht 12 7
+  refine ⟨t+1,next,by omega,hb,hv,htrace,?_⟩
+  intro k c hk hc
+  have hs := hspace k c hk hc
+  change dataBits c ≤ stackBits ((RecordPrograms.state ports base v pr f
+    (encodeRecords (bs.map Batch.payload) ++ suffix) []).stacks) + (3+budget cap K bs)+1 at hs
+  change dataBits c ≤ stackBits ((RecordPrograms.state ports base v pr f
+    (encodeRecords (bs.map Batch.payload) ++ suffix) []).stacks) + 4+budget cap K bs
   omega
 
 #print axioms state_local

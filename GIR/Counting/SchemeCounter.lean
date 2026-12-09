@@ -58,17 +58,42 @@ def schemeContract (s : Scheme I H) (eta gamma : H) (axis cap : Nat)
     schemeClusterSum s eta gamma axis color selected)
   ((prod.filter fun (e,_) => owner cap e == some axis).map Prod.snd).sum
 
-/-- Actual geographic algorithm, with explicit parameters. No global
-    assignment enumeration, no default count on failed admission. -/
-def countWithScheme (s : Scheme I H) (cap : Nat) : Int :=
+/-- The common streamed traversal. The axes, mask visitor and contraction
+are explicit so a specialization changes only the relevant boundary.
+No Cartesian product of advice or masks is allocated by this traversal. -/
+def countWithTraversal (s : Scheme I H) (axes : List Nat)
+    (visitMasks : (Mask → Int → Int) → Int → Int)
+    (contract : H → H → Nat → Mask → Int) : Int :=
   let domains := s.domains
   let unpackHints := s.unpack
   foldChoices (fun etaFlat sum =>
     let eta := unpackHints etaFlat
-    (List.range (s.width)).foldl (fun sum axis =>
+    axes.foldl (fun sum axis =>
       foldChoices (fun gammaFlat sum =>
         let gamma := unpackHints gammaFlat
-        foldMasks (fun mask sum => sum + schemeContract s eta gamma axis cap mask)
-          s.incidences.length cap [] sum) domains [] sum) sum) domains [] 0
+        visitMasks (fun mask sum => sum + contract eta gamma axis mask) sum)
+        domains [] sum) sum) domains [] 0
+
+/-- Standard bounded-mask traversal, shared by all contraction backends. -/
+abbrev countWithContraction (s : Scheme I H) (axes : List Nat) (cap : Nat)
+    (contract : H → H → Nat → Mask → Int) : Int :=
+  countWithTraversal s axes
+    (fun f z => foldMasks f s.incidences.length cap [] z) contract
+
+/-- Pointwise replacement of a contraction leaves the entire count unchanged. -/
+theorem countWithContraction_congr (s : Scheme I H) (axes : List Nat) (cap : Nat)
+    (p q : H → H → Nat → Mask → Int)
+    (h : ∀ eta gamma axis m, p eta gamma axis m = q eta gamma axis m) :
+    countWithContraction s axes cap p = countWithContraction s axes cap q :=
+  congrArg (countWithContraction s axes cap) (funext fun eta =>
+    funext fun gamma => funext fun axis => funext fun m => h eta gamma axis m)
+
+/-- Actual geographic algorithm, with explicit parameters. No global
+    assignment enumeration, no default count on failed admission. -/
+def countWithScheme (s : Scheme I H) (cap : Nat) : Int :=
+  countWithContraction s (List.range s.width) cap
+    (fun eta gamma axis mask => schemeContract s eta gamma axis cap mask)
+
+#print axioms countWithContraction_congr
 
 end GIR.Counting

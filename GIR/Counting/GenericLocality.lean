@@ -1,4 +1,5 @@
 import GIR.Counting.SchemeCounter
+import GIR.Scheme.FunctionalContract
 
 open GIR.Scheme
 
@@ -122,10 +123,6 @@ theorem schemeSplit_join (s : Scheme I H) (axis color : Nat) (bs : Nat → Mask)
   rw [he]
   exact readBits_roundtrip _ _ (schemeClusterVars_nodup _ _ _) ((mem_words _ _).mp hb)
 
-/-- Agreement is required only on the designated cluster. -/
-def schemeAgreeOn (s : Scheme I H) (axis color : Nat) (x y : Nat → Bool) : Prop :=
-  ∀ j, s.variables[j]![axis]! = color → x j = y j
-
 theorem schemeLinearPart_congr (s : Scheme I H) (eta : H) (axis : Nat)
     (remote : Bool) (i : I) (x y : Nat → Bool)
     (h : ∀ t ∈ s.terms i, (t.degree[axis]! != 0) = remote → x t.varId = y t.varId) :
@@ -155,36 +152,19 @@ theorem schemeLinearPart_congr (s : Scheme I H) (eta : H) (axis : Nat)
   dsimp only
   exact aux _ _ h
 
-/-- Exact equality, stronger than coefficient equivalence, on the
-    reader's cluster whenever the marker coordinates are faithful. -/
-theorem schemeLinearPart_local (s : Scheme I H) (eta : H) (axis : Nat)
-    (i : I) (x y : Nat → Bool)
-    (hm : ∀ t ∈ s.terms i, t.degree[axis]! = 0 ↔
-      s.variables[t.varId]![axis]! = s.predicates[(s.edge i).1]![axis]!)
-    (h : schemeAgreeOn s axis s.predicates[(s.edge i).1]![axis]! x y) :
-    schemeLinearPart s eta axis false i x = schemeLinearPart s eta axis false i y := by
+/-- Both local and remote factors depend only on their designated finite cluster.
+The result is exact equality of the actual polynomial lists. -/
+theorem schemeLinearPart_eq_of_clusterAgree (s : Scheme I H) (h : SchemeValid s n cap f)
+    (eta : H) (axis : Nat) (ha : axis < s.width) (remote : Bool)
+    (i : I) (hi : i ∈ s.incidences) (x y : Nat → Bool)
+    (hx : clusterAgree s axis
+      (if remote then s.variables[(s.edge i).2]![axis]!
+       else s.predicates[(s.edge i).1]![axis]!) x y) :
+    schemeLinearPart s eta axis remote i x = schemeLinearPart s eta axis remote i y := by
   apply schemeLinearPart_congr
-  intro t ht hr
-  apply h
-  apply (hm t ht).mp
-  simpa using hr
-
-theorem schemeLinearPart_remote (s : Scheme I H) (eta : H) (axis : Nat)
-    (i : I) (x y : Nat → Bool)
-    (hm : ∀ t ∈ s.terms i, t.degree[axis]! = 0 ↔
-      s.variables[t.varId]![axis]! = s.predicates[(s.edge i).1]![axis]!)
-    (hs : ∀ t ∈ s.terms i,
-      s.variables[t.varId]![axis]! = s.predicates[(s.edge i).1]![axis]! ∨
-      s.variables[t.varId]![axis]! = s.variables[(s.edge i).2]![axis]!)
-    (h : schemeAgreeOn s axis s.variables[(s.edge i).2]![axis]! x y) :
-    schemeLinearPart s eta axis true i x = schemeLinearPart s eta axis true i y := by
-  apply schemeLinearPart_congr
-  intro t ht hr
-  apply h
-  rcases hs t ht with hlocal | hremote
-  · have hz := (hm t ht).mpr hlocal
-    simp [hz] at hr
-  · exact hremote
+  intro t ht hp
+  obtain ⟨hj, hc⟩ := h.termCluster i hi t ht axis ha remote hp
+  exact hx t.varId hj hc
 
 theorem schemeClausePart_congr (s : Scheme I H) (eta : H) (axis row : Nat)
     (selected : List (I × Bool)) (x y : Nat → Bool)
@@ -220,8 +200,7 @@ theorem schemeClausePart_congr (s : Scheme I H) (eta : H) (axis row : Nat)
 #print axioms schemeJoin_split
 #print axioms schemeSplit_join
 #print axioms schemeLinearPart_congr
-#print axioms schemeLinearPart_local
-#print axioms schemeLinearPart_remote
+#print axioms schemeLinearPart_eq_of_clusterAgree
 #print axioms schemeClausePart_congr
 
 end GIR.Counting
