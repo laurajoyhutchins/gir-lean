@@ -47,7 +47,7 @@ theorem execution :
         M.length ≤ K*(n+5)^3 →
         LeafMultiplicity.ReducedContract (n := n) M (K*(n+5)^3)
           producer producerTime bound) →
-      ∃ M visits t e,
+      ∃ (M : List Bool) (visits t : Nat) (e : Data),
         M.length ≤ K*(n+5)^3 ∧
         t ≤ runtimeBound F K visits M.length producerTime bound ∧
         Trace (program producer) t

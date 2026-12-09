@@ -56,8 +56,8 @@ theorem clamp_eval (r : Regs) (w : List Bool) :
     have hrep : Eval replaceSmall (2*w.length+3+4) (state r3 W)
         (state rf (inputWords [true,true])) := by
       simpa [replaceSmall,W0,hW0] using h4.seq h5
-    refine ⟨_,rf,[true,true],?_,?_,by simp; omega,?_⟩
-    · have he := Eval.ite_true hflag hrep
+    refine ⟨7*w.length+5+(4+(10*max w.length 2+6+((2*w.length+3+4)+1))),rf,[true,true],?_,?_,by simp,?_⟩
+    · have he := Eval.ite_true (no := .base .skip) hflag hrep
       exact h1.seq (h2.seq (h3.seq he))
     · rw [Nat.max_eq_left (by omega : toNat w ≤ 3)]
       decide
@@ -67,8 +67,8 @@ theorem clamp_eval (r : Regs) (w : List Bool) :
       cases h : r3 0
       · rfl
       · exact False.elim (hsmall (hval.mp h))
-    refine ⟨_,r3,w,?_,?_,by omega,?_⟩
-    · exact h1.seq (h2.seq (h3.seq (Eval.ite_false hflag (Eval.base (StructuredProgram.Eval.skip _)))))
+    refine ⟨7*w.length+5+(4+(10*max w.length 2+6+1)),r3,w,?_,?_,by omega,?_⟩
+    · exact h1.seq (h2.seq (h3.seq (Eval.ite_false (yes := replaceSmall) hflag (Eval.base (StructuredProgram.Eval.skip _)))))
     · exact (Nat.max_eq_right (by omega : 3 ≤ toNat w)).symm
     · have hmax : max w.length 2 ≤ w.length+2 := max_le (by omega) (by omega)
       omega
@@ -77,12 +77,12 @@ theorem clamp_eval (r : Regs) (w : List Bool) :
 ports. Only the three local registers need to start at zero. -/
 def prefixProgram := compiled reusedLogPrefix 0 0
 
-def prefix : Cmd 8 32 :=
+def logPrefix : Cmd 8 32 :=
   .call (ProgramLinking.liftProgram prefixProgram logRegisters (logStacks 0))
 
 theorem prefix_eval (r : Regs) (w : List Bool)
     (hr : ∀ i : Fin 3, r (logRegisters i) = false) :
-    ∃ t l, Eval prefix t (state r (inputWords w)) (state r (inputWords l)) ∧
+    ∃ t l, Eval logPrefix t (state r (inputWords w)) (state r (inputWords l)) ∧
       toNat l = ((toNat w+2).log2).log2 ∧
       l.length ≤ w.length+2 ∧ t ≤ 32*(w.length+3)^2+1 := by
   obtain ⟨l,t,hval,hlen,ht,he⟩ := reusedLogPrefix_eval w
@@ -95,8 +95,10 @@ theorem prefix_eval (r : Regs) (w : List Bool)
     · funext i
       fin_cases i
       · exact state_port r W 0
-      · exact state_work r W _ (by decide)
-      · exact state_work r W _ (by decide)
+      · change (state r W).stacks (work 2 (by decide) 0) = []
+        exact state_work r W _ (work_lower_bound 2 (by decide) 0)
+      · change (state r W).stacks (work 2 (by decide) 1) = []
+        exact state_work r W _ (work_lower_bound 2 (by decide) 1)
   have htrace := compiled_halt_trace he 0 0
   have hc := eval_call_from_state prefixProgram logRegisters (logStacks 0)
       (state r W) logRegisters_injective (logStacks_injective 0)
@@ -112,7 +114,8 @@ theorem prefix_eval (r : Regs) (w : List Bool)
       rfl
     · intro i
       fin_cases i
-      · exact Function.update_self _ _ _
+      · change Function.update (state r W).stacks (port 0) l (port 0) = l
+        exact Function.update_self _ _ _
       · change Function.update (state r W).stacks (port 0) l (work 2 (by decide) 0) = []
         rw [Function.update_of_ne (work_ne_port 2 (by decide) 0 0)]
         exact state_work r W _ (by decide)
@@ -131,7 +134,7 @@ theorem prefix_eval (r : Regs) (w : List Bool)
   exact ⟨t+1,l,hc,by simpa only [CounterPrograms.value_eq_toNat] using hval,hlen,by omega⟩
 
 def command : Cmd 8 32 :=
-  .seq resetLogRegisters (.seq prefix (.seq clamp (SparseBudgetProgram.command 3)))
+  .seq resetLogRegisters (.seq logPrefix (.seq clamp (SparseBudgetProgram.command 3)))
 
 /-- One fixed bank command from the binary ambient dimension to the actual
 threshold and dimension words. A uniform cubic allowance includes the

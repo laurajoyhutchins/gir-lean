@@ -37,12 +37,11 @@ theorem reusedLogPrefix_eval (w : List Bool) :
   have hvw2 : value w2 = value w+2 := by
     dsimp [w2,w1]
     rw [value_increment,value_increment]
-    omega
   have hc1 := rippleCost_le true w
   have hc2 := rippleCost_le true w1
   have hb1 := ht1.trans (Floor.logBound_mono hlen2)
   have hb2 := ht2.trans (Floor.logBound_mono (hl1.trans hlen2))
-  refine ⟨l2,_,?_,hl2.trans (hl1.trans hlen2),?_,?_⟩
+  refine ⟨l2,rippleCost true w+1+(rippleCost true w1+1+(t1+t2)),?_,hl2.trans (hl1.trans hlen2),?_,?_⟩
   · rw [hv2,hv1,hvw2]
   · exact (show rippleCost true w+1+(rippleCost true w1+1+(t1+t2)) ≤
       (8*w.length+8)+(8*(w.length+1)+8)+2*((w.length+2)*(8*(w.length+2)+16)+12) by
