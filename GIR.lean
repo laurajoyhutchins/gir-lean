@@ -220,6 +220,7 @@ import GIR.Complexity.Machine.ScheduledClusterStep
 import GIR.Complexity.Machine.ClusterProducerReset
 import GIR.Complexity.Machine.ClusterUnitArchive
 import GIR.Complexity.Machine.ClusterLifecycleBoundary
+import GIR.Complexity.Machine.ClusterEntry
 import GIR.Complexity.Machine.ClusterLifecycle
 import GIR.Complexity.Machine.ProducerControl
 import GIR.Complexity.Machine.ProducerControlTraversal
