@@ -66,8 +66,7 @@ theorem total_product (a : ResourceAlgebra R) (b : ResourceAlgebra S)
     change (a.product b).combine (charge x) ((a.product b).total charge xs) =
       (a.combine (charge x).1 (a.total (fun y => (charge y).1) xs),
         b.combine (charge x).2 (b.total (fun y => (charge y).2) xs))
-    rw [ih]
-    rfl
+    rw [ih] <;> rfl
 
 theorem total_natAdd (charge : α → Nat) (xs : List α) :
     natAdd.total charge xs = (xs.map charge).sum := by
