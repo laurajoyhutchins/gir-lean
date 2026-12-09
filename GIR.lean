@@ -166,5 +166,6 @@ import GIR.Complexity.Machine.ProducerAxisBatchLink
 import GIR.Complexity.Mathematical.UniformResourceEnvelope
 
 import GIR.Complexity.Mathematical.ScheduledBatchFraming
+import GIR.Complexity.Mathematical.NestedExecutionArithmetic
 
 /-! Public import root. No final ETH theorem is asserted. -/
