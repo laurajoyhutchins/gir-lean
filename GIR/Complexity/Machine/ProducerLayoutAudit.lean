@@ -7,14 +7,14 @@ def outerR : List Nat := List.range 74
 def clusterR : List Nat := (List.range 145).map (74+·)
 def retrievalR : List Nat := (List.range 21).map (219+·)
 def controlR : List Nat := (List.range 32).map (240+·)
-def serviceR : List Nat := [272,273,274,275,276,277]
+def serviceR : List Nat := [272,273,274,275,276,277,278]
 def outerS : List Nat := List.range 60
 def clusterS : List Nat := (List.range 109).map (60+·)
 def retrievalS : List Nat := (List.range 26).map (169+·)
 def controllerS : List Nat := (List.range 23).map (195+·)
 def archiveS : List Nat := [218,219,220,221,222,223]
 theorem registers_disjoint : (outerR ++ clusterR ++ retrievalR ++ controlR ++ serviceR).Nodup := by
-  rw [show outerR ++ clusterR ++ retrievalR ++ controlR ++ serviceR = List.range 278 by decide]
+  rw [show outerR ++ clusterR ++ retrievalR ++ controlR ++ serviceR = List.range 279 by decide]
   exact List.nodup_range
 theorem stacks_disjoint : (outerS ++ clusterS ++ retrievalS ++ controllerS ++ archiveS).Nodup := by
   rw [show outerS ++ clusterS ++ retrievalS ++ controllerS ++ archiveS = List.range 224 by decide]
