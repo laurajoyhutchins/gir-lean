@@ -13,29 +13,14 @@ theorem ownerInsert_mass (c a : Nat) (e : Exponent) (z : Int) (p : Poly) :
 theorem ownerRow_mass (c a : Nat) (e : Exponent) (z : Int) (q acc : Poly) :
     coefficientMass (q.foldl (fun b t =>
       quotientInsert c a (List.zipWith (·+·) e t.1) (z*t.2) b) acc) ≤
-      coefficientMass acc + z.natAbs*coefficientMass q := by
-  induction q generalizing acc with
-  | nil => simp [coefficientMass]
-  | cons t q ih =>
-    rcases t with ⟨f,v⟩
-    simp only [List.foldl_cons,coefficientMass,Nat.mul_add]
-    have h := ih (quotientInsert c a (List.zipWith (·+·) e f) (z*v) acc)
-    have hi := ownerInsert_mass c a (List.zipWith (·+·) e f) (z*v) acc
-    rw [Int.natAbs_mul] at hi
-    omega
+      coefficientMass acc + z.natAbs*coefficientMass q :=
+  coefficientMass_row_of_insert (quotientInsert c a) (ownerInsert_mass c a) e z q acc
 
 theorem ownerFold_mass (c a : Nat) (p q acc : Poly) :
     coefficientMass (p.foldl (fun b t => q.foldl (fun d v =>
       quotientInsert c a (List.zipWith (·+·) t.1 v.1) (t.2*v.2) d) b) acc) ≤
-      coefficientMass acc + coefficientMass p*coefficientMass q := by
-  induction p generalizing acc with
-  | nil => simp [coefficientMass]
-  | cons t p ih =>
-    rcases t with ⟨e,z⟩
-    simp only [List.foldl_cons,coefficientMass,Nat.add_mul]
-    have h := ih (q.foldl (fun d t => quotientInsert c a (List.zipWith (·+·) e t.1) (z*t.2) d) acc)
-    have hr := ownerRow_mass c a e z q acc
-    omega
+      coefficientMass acc + coefficientMass p*coefficientMass q :=
+  coefficientMass_rows_of_insert (quotientInsert c a) (ownerInsert_mass c a) p q acc
 
 theorem ownerMul_mass (c a : Nat) (p q : Poly) :
     coefficientMass (quotientMul c a p q) ≤ coefficientMass p*coefficientMass q := by

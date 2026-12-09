@@ -54,6 +54,13 @@ def natAdd : ResourceAlgebra Nat where
   leftIdentity := Nat.zero_add
   rightIdentity := Nat.add_zero
 
+def natMul : ResourceAlgebra Nat where
+  unit := 1
+  combine := Nat.mul
+  assoc := Nat.mul_assoc
+  leftIdentity := Nat.one_mul
+  rightIdentity := Nat.mul_one
+
 def natMax : ResourceAlgebra Nat where
   unit := 0
   combine := max
@@ -88,6 +95,14 @@ theorem total_natAdd (charge : α → Nat) (xs : List α) :
   | nil => rfl
   | cons x xs ih =>
     change charge x + natAdd.total charge xs = charge x + (xs.map charge).sum
+    rw [ih]
+
+theorem total_natMul (charge : α → Nat) (xs : List α) :
+    natMul.total charge xs = (xs.map charge).prod := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    change charge x * natMul.total charge xs = charge x * (xs.map charge).prod
     rw [ih]
 
 theorem total_natMax (charge : α → Nat) (xs : List α) :
