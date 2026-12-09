@@ -165,24 +165,27 @@ theorem command_eval (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
       hw.trans ((BinomialInputPreparation.totalBound_cubic (r-1) d (by omega)).trans
         (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) 3)))
     refine ⟨_,z,?_,hall,?_,(lift_side e out 17 (by decide)).trans hclear⟩
-    · nlinarith [Nat.zero_le s.length,Nat.zero_le (s.length*s.length),
-        Nat.zero_le (s.length*s.length*s.length)]
+    · have hpow : s.length+2 ≤ (s.length+2)^3 := by
+        simpa only [Nat.pow_one] using Nat.pow_le_pow_right (by omega : 0 < s.length+2) (by decide : 1 ≤ 3)
+      omega
     · unfold decoded
       rw [lift_side e out 16 (by decide),hsign]
       change (if decide (d%2=0) then -(toNat (z.stacks 0) : Int)
         else (toNat (z.stacks 0) : Int)) = GIR.Linear.coefficient s t d
       rw [show z.stacks 0 = out.stacks 0 from embedState_stack regs stacks e out stacks_inj 0,
-        RetrievalCutoffParity.sign_decode, GIR.Linear.coefficient_signed_magnitude s t d]
+        RetrievalCutoffParity.sign_decode]
       have hm : toNat (out.stacks 0) = (GIR.Linear.coefficient s t d).natAbs := by
         rw [hcoef,habs]
         simp [hl,show d < miss s t from hd,statsRun_correct,r]
       rw [hm]
+      exact (GIR.Linear.coefficient_signed_magnitude s t d).symm
   · have hf : c.regs 3 = true := by rw [hflag']; simp [show r ≤ d by omega]
     have hall : Eval command ((u+1)+((v+1)+1)) a c :=
       .seq hb (.seq hce (.ite_true hf (.base (.skip _))))
     refine ⟨_,c,?_,hall,?_,h17⟩
-    · nlinarith [Nat.zero_le s.length,Nat.zero_le (s.length*s.length),
-        Nat.zero_le (s.length*s.length*s.length)]
+    · have hpow : s.length+2 ≤ (s.length+2)^3 := by
+        simpa only [Nat.pow_one] using Nat.pow_le_pow_right (by omega : 0 < s.length+2) (by decide : 1 ≤ 3)
+      omega
     · have hzero : c.stacks 0 = [] := by
         exact congrArg (fun z : RetrievalMaskDistance.Data => z.stacks 0) hcv
       simp [decoded,h16,hzero,GIR.Linear.coefficient,GIR.Linear.distanceCoefficient,hl,
