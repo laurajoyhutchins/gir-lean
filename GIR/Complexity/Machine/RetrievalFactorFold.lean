@@ -52,12 +52,19 @@ theorem rawTerms_selected (p : Placement) (d : Nat) (s : Slot) (b : List Slot)
   | cons t b ih =>
     let c := GIR.Linear.coefficient s.mask t.mask d
     let e := mismatches p.predicates[s.edge.1]! p.variables[t.edge.2]!
-    by_cases h : c = 0
-    · simpa [rawTerms,occupiedTerms,selectedTerms,c,h] using ih
-    · cases hs : ((e[axis]! != 0) == remote) && x t.edge.2 <;>
-        simpa [rawTerms,occupiedTerms,selectedTerms,active,c,e,h,hs] using
-          congrArg (fun q : Poly =>
-            if ((e[axis]! != 0) == remote) && x t.edge.2 then (e,c)::q else q) ih
+    by_cases hc : c = 0
+    · simpa [rawTerms,occupiedTerms,selectedTerms,c,hc] using ih
+    · have hraw : rawTerms p d s (t::b) axis remote x =
+          (if ((e[axis]! != 0) == remote) && x t.edge.2 then (e,c)::rawTerms p d s b axis remote x
+           else rawTerms p d s b axis remote x) := by
+        by_cases hs : (((e[axis]! != 0) == remote) && x t.edge.2) = true <;>
+          simp [rawTerms,c,e,hc,hs]
+      have hocc : occupiedTerms p d (t::b) s =
+          ⟨t.edge.2,c,e⟩ :: occupiedTerms p d b s := by
+        simp [occupiedTerms,c,e,hc]
+      rw [hraw,hocc]
+      by_cases hs : (((e[axis]! != 0) == remote) && x t.edge.2) = true <;>
+        simp [selectedTerms,active,hs,← selectedTerms,← ih]
 
 /-- Sparse collision merging with the scalar advice constant as initial
 accumulator is exactly the original prepared linear factor, not merely
