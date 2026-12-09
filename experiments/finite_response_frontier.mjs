@@ -1,6 +1,9 @@
 // Exact weighted future-response frontier for the first-owner zero-cutoff scalar quotient.
 // Each state retains partial values of live linear response forms, not independent hints.
 // Experimental, signed integer weights, explicit refusal caps; not a uniform time theorem.
+import {algebra} from "./finite_structured_contraction.mjs";
+import {layout} from "./finite_interface_width.mjs";
+import {reference,remoteFixture} from "./finite_hierarchical_contraction.mjs";
 import {integerRowBasis} from "./finite_projected_lattice.mjs";
 import {pathToFileURL} from "node:url";
 function pc(x){let z=0;while(x){x&=x-1n;z++;}return z;}
@@ -167,5 +170,50 @@ function test(){
  if(refusal.status!=="excluded")throw Error("cap");
  return {cases,checks,signed};
 }
-export {projectedRows,canonicalProblem,contract,brute,test};
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)console.log(test());
+
+function occupiedTest(){
+ let checks=0,nonzeroRemoteFixture=0;
+ for(let seed=1;seed<=60;seed++){
+  let p,cs;
+  if(seed<=20)({p,clauses:cs}=remoteFixture(seed));
+  else{
+   let st=seed;const rnd=n=>{st=(Math.imul(st,1664525)+1013904223)>>>0;return(st>>>8)%n;};
+   const n=3+rnd(5),g=2+rnd(3),k=1+rnd(2),r=rnd(k),pool=Array.from({length:n},(_,i)=>i+1).flatMap(v=>[v,v,v]);cs=[];
+   while(pool.length&&cs.length<8){let c=[];for(let j=0,jj=1+rnd(3);j<jj&&pool.length;j++){let v=pool.splice(rnd(pool.length),1)[0];c.push(rnd(2)?v:-v);}cs.push(c);}
+   p=layout(n,cs,g,k,r,["type","plurality","spread"][seed%3]);
+  }
+  for(let axis=0;axis<p.u;axis++){
+   const order=[axis,...Array.from({length:p.u},(_,i)=>i).filter(a=>a!==axis)],caps=Array(p.u).fill(p.M*p.u);caps[axis]=0;
+   const ref=algebra(caps,axis,order).observe(reference(p,cs,axis,caps,order,algebra)),rows=projectedRows(p,cs,axis);
+   for(const compress of [false,true]){
+    const out=contract(p.n,rows,{compress});
+    if(out.status!=="computed"||out.value!==ref)throw Error("occupied mismatch "+seed+" "+axis);
+    checks++;
+   }
+   if(seed<=20&&ref!==0n)nonzeroRemoteFixture++;
+  }
+ }return {checks,nonzeroRemoteFixture};
+}
+function* masks(u,k,start=0,x=0n){if(!k){yield x;return;}for(let i=start;i<=u-k;i++)yield* masks(u,k-1,i+1,x|(1n<<BigInt(i)));}
+function benchmark(){
+ const results=[];
+ for(const [k,r] of [[3,0],[3,1],[4,0],[4,1],[4,2],[5,0]]){
+  const u=2*k,ss=[...masks(u,k)],n=ss.length,vars=ss.map(S=>Array.from({length:u},(_,a)=>Number((S>>BigInt(a))&1n)));
+  const p={n,u,g:2,k,r,M:n,vars,blocks:[{left:Array(u).fill(0),right:Array(u).fill(1),slots:ss.map((S,v)=>({v,S,y:vars[v].map(x=>1-x),id:v}))}]};
+  const rows=projectedRows(p,ss.map((_,i)=>[i+1]),0),result={k,r,n};
+  for(const compress of [false,true]){
+   const out=contract(n,rows,{ordering:"input",maxStates:20000,maxKeyCells:300000,maxTransitions:200000,compress});
+   let checked=false;
+   if(out.status==="computed"&&r===0){const m=n/2;let z=0n;for(let j=0;j<=m;j++)z+=choose(m,j)*BigInt(j)**BigInt(m);if(out.value!==z*z)throw Error("dense response");checked=true;}
+   if(out.status==="computed"&&n<=20){if(out.value!==brute(n,rows))throw Error("brute response");checked=true;}
+   result[compress?"compressed":"plain"]={...out,checked};
+  }
+  results.push(result);
+ }return results;
+}
+
+export {projectedRows,canonicalProblem,contract,brute,test,occupiedTest,benchmark};
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+ const arg=process.argv[2],result=arg==="--occupied"?occupiedTest():arg==="--bench"?benchmark():test();
+ console.log(JSON.stringify(result,(_,v)=>typeof v==="bigint"?v.toString():v,2));
+}
