@@ -16,6 +16,7 @@ open GIR.Sparsification.Traversal GIR.Sparsification.Totality
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open SparseCountProgram Section46 PreparedBatchProduction
+open DisjointBranch
 open ScheduledBatchVolume BatchVolumeArithmetic
 
 private theorem nonempty_rows_le (F : List (List α))
@@ -181,8 +182,41 @@ theorem terminal_dimension_polynomial (C n N m : Nat)
     exact (Nat.pow_le_pow_left hs 5).trans (Nat.pow_le_pow_right hx (by decide))
   have hpos : 1 ≤ X^15 := Nat.one_le_pow _ _ hx
   have h3 : (3*C)*X^15 = 3*(C*X^15) := by rw [Nat.mul_assoc]
+  change N+m+scheduleWidth n+scheduleRate n+2 ≤ (3*C+5124)*X^15
   rw [Nat.add_mul,h3]
   omega
+
+-- Isolate algebra from dependent geographic terms and large literal powers.
+-- This avoids reduction of actual preparations while normalizing products.
+private theorem mul_power_factor (a b x d e : Nat) :
+    a*(b*x^d)^e = (a*b^e)*x^(d*e) := by
+  rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_assoc]
+
+private theorem combine_power_product (a b x d e y : Nat) :
+    (a*x^d)*(b*x^e*y) = (a*b)*x^(d+e)*y := by
+  rw [Nat.pow_add]
+  ac_rfl
+
+private theorem combine_charge (a x y : Nat) :
+    x*y+a*x*y = (a+1)*x*y := by
+  rw [Nat.add_mul,Nat.one_mul,Nat.add_mul]
+  exact Nat.add_comm _ _
+
+private theorem add_charge (a b : Nat) : a*b+b = (a+1)*b := by
+  rw [Nat.add_mul,Nat.one_mul]
+
+private theorem reassociate_charges (a b c d : Nat) :
+    a+b+c+d = (a+b)+(c+d) := by omega
+
+private theorem absorb_one (a x y : Nat) (h : 1 ≤ x*y) :
+    1+a*x*y ≤ (a+1)*x*y := by
+  rw [Nat.add_mul,Nat.one_mul,Nat.add_mul]
+  omega
+
+private theorem compose_charge (a b x d e i j : Nat) :
+    (a*x^d*2^i)*(b*x^e*2^j) = (a*b)*x^(d+e)*2^(i+j) := by
+  rw [Nat.pow_add,Nat.pow_add]
+  ac_rfl
 
 /-- Explicit terminal charges, including a separately verified upper
 bound for consuming the generated canonical stream. The input-volume
@@ -194,6 +228,8 @@ def geographicCharge (n : Nat) (F : SAT.CNF (Fin n)) : Nat :=
     ((scheduledBatchReceipts 1 r r t.n t.formula).map Prod.snd).sum+
     enumerationCharge r t.n t.formula+consumerAllowance r t.n t.formula
 
+set_option maxHeartbeats 2000000 in
+set_option maxRecDepth 4096 in
 theorem geographicCharge_uniform :
     ∃ K : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
       ∀ n (F : SAT.CNF (Fin n)), SAT.WidthAtMost 3 F →
@@ -219,9 +255,7 @@ theorem geographicCharge_uniform :
     calc
       _ ≤ 3000*2000^5*((3*C+5124)*X^15)^25 :=
         Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hW 25)
-      _ = _ := by
-        unfold K
-        rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_assoc]
+      _ = K*X^375 := mul_power_factor (3000*2000^5) (3*C+5124) X 15 25
   have hCons' := hCons.trans (Nat.mul_le_mul_right (2^(B n)) hpow)
   have henum := enumerationCharge_le_consumer r t.n t.formula (scheduleRate_ge n) hv
   have hNC : t.n ≤ (3*C+5124)*X^15 := by
@@ -241,10 +275,10 @@ theorem geographicCharge_uniform :
     calc
       _ ≤ (5*t.n+4)*consumerAllowance r t.n t.formula+consumerAllowance r t.n t.formula :=
         Nat.add_le_add_right henum _
-      _ = (5*t.n+5)*consumerAllowance r t.n t.formula := by
-        rw [show 5*t.n+5 = (5*t.n+4)+1 by omega,Nat.add_mul,Nat.one_mul]
+      _ = (5*t.n+5)*consumerAllowance r t.n t.formula :=
+        add_charge (5*t.n+4) (consumerAllowance r t.n t.formula)
       _ ≤ (Q*X^15)*(K*X^375*2^(B n)) := Nat.mul_le_mul hfactor hCons'
-      _ = _ := by rw [show X^390 = X^15*X^375 from (Nat.pow_add X 15 375).symm]; ac_rfl
+      _ = (Q*K)*X^390*2^(B n) := combine_power_product Q K X 15 375 (2^(B n))
   have h1 : 2^(A n) ≤ 2^(A n+B n) := Nat.pow_le_pow_right (by decide) (by omega)
   have h2 : 2^(B n) ≤ 2^(A n+B n) := Nat.pow_le_pow_right (by decide) (by omega)
   have hX : 1 ≤ X^390 := Nat.one_le_pow _ _ (by dsimp [X]; omega)
@@ -260,12 +294,11 @@ theorem geographicCharge_uniform :
   calc
     _ = (preparationVisits r t.n t.formula+
         ((scheduledBatchReceipts 1 r r t.n t.formula).map Prod.snd).sum)+
-        (enumerationCharge r t.n t.formula+consumerAllowance r t.n t.formula) := by ac_rfl
+        (enumerationCharge r t.n t.formula+consumerAllowance r t.n t.formula) :=
+          reassociate_charges _ _ _ _
     _ ≤ X^390*2^(A n+B n)+(Q*K)*X^390*2^(A n+B n) :=
       Nat.add_le_add hProd' (hConsEnum.trans (Nat.mul_le_mul_left _ h2))
-    _ = _ := by
-      rw [Nat.add_mul (Q*K) 1 (X^390),Nat.one_mul,Nat.add_mul]
-      ac_rfl
+    _ = (Q*K+1)*X^390*2^(A n+B n) := combine_charge (Q*K) (X^390) (2^(A n+B n))
 
 /-- A terminal bypasses the geographic service for the two trivial cases
 handled by terminalRun. One outer visit is charged in either branch. -/
@@ -334,13 +367,15 @@ private theorem stateCharge_bound (n : Nat) (root : SAT.CNF (Fin n))
 same actual completed traversal and its admitted terminal callbacks.
 The polynomial prefactor combines the existing DFS visit bound with
 the fixed-degree terminal allowance. No cost is inferred from rootFuel. -/
+set_option maxHeartbeats 2000000 in
+set_option maxRecDepth 4096 in
 theorem uniform_charged_count :
     ∃ K : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
       ∀ n (F : RawCNF n), (∀ C ∈ F, C.length ≤ 3) →
         let r := scheduleRate n
         let M := scheduleThreshold n
         let leaf := terminalRun (scheduledSetLeaf (n:=n) 1 r r)
-        let root := normalize (ExecCNF.formulaSet F)
+        let root := DisjointBranch.normalize (ExecCNF.formulaSet F)
         ∃ v W : Nat,
           scheduledSparseRun M 1 r r F = some (rawCount F) ∧
           ChargedVisits M leaf (stateCharge n) (initial root) v (rawCount F) W ∧
@@ -352,7 +387,7 @@ theorem uniform_charged_count :
   let r := scheduleRate n
   let M := scheduleThreshold n
   let leaf := terminalRun (scheduledSetLeaf (n:=n) 1 r r)
-  let root := normalize (ExecCNF.formulaSet F)
+  let root := DisjointBranch.normalize (ExecCNF.formulaSet F)
   let σ : ℚ := 1/(scheduleScale n : ℚ)
   have hs : 0 < scheduleScale n := by have := scheduleScale_ge n; omega
   have hσ : 0 < σ := by unfold σ; positivity
@@ -373,7 +408,7 @@ theorem uniform_charged_count :
   have hv := hvisit n v hRate'
   have hc : CompleteAtWidth M 3 leaf := scheduledTerminal_exact_at_width M 1 r r hr.1 hr.2.1 hr.2.2
   have hroot : SAT.WidthAtMost 3 root :=
-    widthAtMost_of_subset (normalize_subset _) (formulaSet_width_le F hw)
+    widthAtMost_of_subset (DisjointBranch.normalize_subset _) (formulaSet_width_le F hw)
   have hd : ∀ e ∈ (initial root).pending, Descendant M root e.depth e.formula := by
     intro e he
     simp only [initial,List.mem_singleton] at he
@@ -385,18 +420,14 @@ theorem uniform_charged_count :
   refine ⟨v,W,hex,hW,?_⟩
   have hp : 1 ≤ (n+3)^390*2^(H n) :=
     Nat.mul_pos (Nat.pow_pos (by omega)) (Nat.two_pow_pos _)
-  have hP : 1+P ≤ (A+1)*(n+3)^390*2^(H n) := by
-    unfold P
-    rw [Nat.add_mul,Nat.one_mul,Nat.add_mul]
-    omega
+  have hP : 1+P ≤ (A+1)*(n+3)^390*2^(H n) :=
+    absorb_one A ((n+3)^390) (2^(H n)) hp
   calc
     _ ≤ v*(1+P) := hb
     _ ≤ (B*(n+3)^6*2^(J n))*((A+1)*(n+3)^390*2^(H n)) :=
       Nat.mul_le_mul hv hP
-    _ = _ := by
-      rw [show (n+3)^396 = (n+3)^6*(n+3)^390 from (Nat.pow_add (n+3) 6 390).symm,
-        show (2:Nat)^(J n+H n) = 2^(J n)*2^(H n) by rw [Nat.pow_add]]
-      ac_rfl
+    _ = (B*(A+1))*(n+3)^396*2^(J n+H n) :=
+      compose_charge B (A+1) (n+3) 6 390 (J n) (H n)
 
 #print axioms enumerationCharge_le
 #print axioms enumerationCharge_le_consumer
