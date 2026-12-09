@@ -142,4 +142,9 @@ import GIR.Complexity.Asymptotics.BinomialResetBudget
 import GIR.Complexity.Machine.BinomialStepBoundary
 import GIR.Complexity.Polynomial.PrefixPolynomialStorage
 
+import GIR.Complexity.Representation.FlatExponentKey
+import GIR.Complexity.Composition.GlobalRuntime
+import GIR.Complexity.Asymptotics.GlobalRuntimeArithmetic
+import GIR.Complexity.Machine.InsertionRecordSplice
+
 /-! Public import root. No final ETH theorem is asserted. -/
