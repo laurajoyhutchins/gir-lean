@@ -170,6 +170,7 @@ import GIR.Complexity.Machine.RetrievalFactorFold
 
 import GIR.Complexity.Machine.ProducerFieldLoader
 import GIR.Complexity.Machine.RetrievalCandidateTraversal
+import GIR.Complexity.Machine.AdviceTableRecordLoading
 import GIR.Complexity.Machine.AdviceTableTraversal
 
 /-! Public import root. No final ETH theorem is asserted. -/
