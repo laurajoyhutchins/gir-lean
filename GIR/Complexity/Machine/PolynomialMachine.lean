@@ -1,6 +1,6 @@
 import GIR.Complexity.Representation.BatchRecordModel
 import GIR.Complexity.Machine.TermMachine
-import GIR.Complexity.Machine.MeasuredIteration
+import GIR.Complexity.Machine.IndexedRecordTraversal
 import OAI.Algorithms.SubexponentialSAT.BitProgramSpace
 
 /-! Whole-polynomial execution: the width bound uses the absolute mass of
@@ -217,45 +217,34 @@ theorem loop_eval (cap : List Bool) (axis K : Nat) (ws : List TermWords)
         (RecordPrograms.afterTag ports base (ws.map TermWords.payload) suffix)
         (RecordPrograms.state ports next false true false suffix []) := by
   let target := ownedScanFold (toNat cap) axis (ws.map TermWords.term) (totals base)
-  let R : List TermWords → Data → Prop := fun rest d =>
-    ∃ a, bounded cap axis K rest a ∧
-      d = RecordPrograms.afterTag ports a (rest.map TermWords.payload) suffix ∧
+  let R : List TermWords → Data → Prop := fun rest a =>
+    bounded cap axis K rest a ∧
       ownedScanFold (toNat cap) axis (rest.map TermWords.term) (totals a) = target
-  have guard : ∀ rest d, R rest d → d.regs ports.tag = !rest.isEmpty := by
-    rintro rest d ⟨a,_,rfl,_⟩
-    cases rest <;> simp [RecordPrograms.afterTag]
-  have advance : ∀ w rest d, R (w::rest) d →
-      ∃ t next, t + (1+budget cap axis K rest) + 1 ≤ 1+budget cap axis K (w::rest) ∧
-        Eval (RecordPrograms.body ports TermMachine.command) t d next ∧ R rest next := by
-    rintro w rest d ⟨a,ha,rfl,hfold⟩
-    let records := rest.map TermWords.payload
-    let tail := Encoding.encodeList id records ++ suffix
-    obtain ⟨n,middle,hn,hm,hv,hcallback⟩ := callback_eval cap axis K w rest a ha tail
-    have hreader : Eval (RecordPrograms.reader ports) (6*w.payload.length+4)
-        (RecordPrograms.afterTag ports a (w.payload::records) suffix)
-        (RecordPrograms.state ports a false true false tail w.payload.reverse) := by
-      simpa [RecordPrograms.afterTag,tail] using RecordPrograms.reader_eval ports a w.payload tail [] true true false
-    have hbranch : Eval (.ite ports.found (RecordPrograms.atom (.set ports.tag false))
-        (RecordPrograms.atom (.pop ports.source ports.tag ports.present))) 2
-        (RecordPrograms.state ports middle false true false tail [])
-        (RecordPrograms.afterTag ports middle records suffix) := by
-      apply Eval.ite_false (by simp)
-      exact RecordPrograms.pop_list_eval ports middle records suffix false true
-    refine ⟨_,_,?_,hreader.seq (hcallback.seq hbranch),middle,hm,rfl,?_⟩
-    · simp only [budget,List.map_cons,List.sum_cons] at *
-      omega
-    · rw [termStep_payload] at hv
-      have hmid := Option.some.inj hv
-      rw [← hmid]
-      exact hfold
-  obtain ⟨t,next,ht,he,hfinal⟩ :=
-    ProducerControl.measuredList ports.tag (RecordPrograms.body ports TermMachine.command)
-      (fun rest => 1+budget cap axis K rest) R guard advance (by simp [budget])
-      ws (RecordPrograms.afterTag ports base (ws.map TermWords.payload) suffix)
-      ⟨base,h,rfl,rfl⟩
-  obtain ⟨a,ha,ha',hfold⟩ := hfinal
-  rw [ha'] at he
-  exact ⟨t,a,ht,ha,hfold,he⟩
+  let cost := fun w : TermWords => TermMachine.cost cap axis w (K+1)
+  have contract : IndexedRecordTraversal.Contract ports TermMachine.command
+      TermWords.payload cost R suffix := by
+    intro w rest a ha
+    let tail := Encoding.encodeList id (rest.map TermWords.payload) ++ suffix
+    obtain ⟨n,middle,hn,hm,hv,hcallback⟩ :=
+      callback_eval cap axis K w rest a ha.1 tail
+    refine ⟨n,middle,hn,⟨hm,?_⟩,hcallback⟩
+    rw [termStep_payload] at hv
+    have hmid := Option.some.inj hv
+    rw [← hmid]
+    exact ha.2
+  have hbudget : IndexedRecordTraversal.budget TermWords.payload cost ws =
+      budget cap axis K ws := by
+    induction ws with
+    | nil => rfl
+    | cons w rest ih =>
+      simp only [IndexedRecordTraversal.budget,budget,List.map_cons,List.sum_cons,cost]
+      rw [ih]
+      rfl
+  obtain ⟨t,next,ht,hfinal,he⟩ :=
+    IndexedRecordTraversal.loop_run ports TermMachine.command TermWords.payload cost
+      R suffix contract ws base ⟨h,rfl⟩
+  rw [hbudget] at ht
+  exact ⟨t,next,ht,hfinal.1,hfinal.2,he⟩
 
 /-- No callback premise remains: this is the actual finite polynomial
 iterator with all record decoding and contribution calls charged. -/
