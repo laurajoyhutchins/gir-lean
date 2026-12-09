@@ -1,10 +1,12 @@
 import GIR.Complexity.Machine.LeafReduction
+import GIR.Complexity.Asymptotics.LeafBudgetArithmetic
 
 /-! Count the reduced physical formula, then restore unused-variable
 multiplicity on the actual native leaf output port. The reduced-count
 command remains the sole producer/consumer integration premise. -/
 namespace GIR.Complexity.LeafMultiplicity
 open OAI.Algorithms.SubexponentialSAT
+open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls SparseDFSProgram SparseDFSRefinement DFSVisit
 open GIR.SAT.Occurrence
@@ -221,6 +223,40 @@ theorem leaf_contract {n : Nat} (threshold : List Bool) (parameterBound : Nat)
     have hne : i ≠ 263 := by intro h; subst i; simp at hi
     exact (hdone.persistent i hi).trans ((hframe i hhigh hne).trans (hpa.frame i hhigh))
 
+/-- A single width-three bound suffices for every normalized leaf,
+without enumerating those leaves or relying on terminal density for
+the polynomial-time preparation itself. -/
+def inputBudget (n : Nat) : Nat := n+1+SparseCountProgram.formulaBound n 3
+def preparationBudget (n : Nat) : Nat := LeafBudgetArithmetic.reductionCost (inputBudget n)
+
+theorem normalized_input_bound {n : Nat} (F : RawCNF n) (hv : Valid 3 F) :
+    LeafReduction.inputLength F ≤ inputBudget n ∧ (reduce n (source F)).n ≤ inputBudget n := by
+  have hb := SparseCountProgram.encodeBody_length_le F 3 hv.literal_nodup
+    hv.clause_nodup (formulaSet_width_le F hv.width)
+  have hm := OccurrenceProducer.rawBody_counts_le F
+  rw [← LeafReduction.rawBody_eq F] at hm
+  have hdim : (reduce n (source F)).n = F.flatten.length := by
+    simp [reduce,source,GIR.SAT.Sparsification.toGIR,List.length_flatten,List.map_map,Function.comp_def]
+  rw [hdim]
+  unfold LeafReduction.inputLength inputBudget
+  rw [Encoding.length_encodeNat]
+  omega
+
+theorem leaf_contract_of_budget {n : Nat} (threshold : List Bool) (parameterBound : Nat)
+    (producer : Code) (producerTime space : Nat)
+    (hproducer : ReducedContract (n := n) threshold parameterBound producer producerTime space)
+    (hspace : inputBudget n+preparationBudget n ≤ space) :
+    LeafContract (n := n) 3 threshold parameterBound (leaf producer)
+      (preparationBudget n+(2*space+3)*producerScratch.length+producerTime+
+        3*(2*space+3)+13*n+27) space := by
+  apply leaf_contract threshold parameterBound producer producerTime (preparationBudget n) space hproducer
+  intro F hv _
+  obtain ⟨hL,hm⟩ := normalized_input_bound F hv
+  have hn : n ≤ inputBudget n := by unfold inputBudget; omega
+  exact LeafBudgetArithmetic.preparation_room hn hL hm hspace
+
+#print axioms normalized_input_bound
+#print axioms leaf_contract_of_budget
 #print axioms restored_count
 #print axioms reduced_count_width
 #print axioms execution
