@@ -232,5 +232,7 @@ import GIR.Complexity.Machine.RetrievalCollisionFold
 
 import GIR.Complexity.Machine.RetrievalFactorProducer
 import GIR.Complexity.Machine.RetrievalFactorAdmission
+import GIR.Complexity.Machine.ProducerFieldSequence
+import GIR.Complexity.Machine.RetrievalFactorPacket
 
 /-! Public import root. No final ETH theorem is asserted. -/
