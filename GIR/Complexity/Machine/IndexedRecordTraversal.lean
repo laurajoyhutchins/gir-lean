@@ -20,6 +20,32 @@ abbrev Contract {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r s)
         (RecordPrograms.state p next false true false
           (Encoding.encodeList id (es.map payload) ++ suffix) [])
 
+/-- The physical framing work surrounding one successful callback is
+proved once, for both time and peak-space consumers. -/
+theorem body_eval {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r s)
+    (bits : List Bool) (rest : List (List Bool)) (suffix : List Bool)
+    (a middle : State r s) (n : Nat)
+    (hcallback : Eval callback n
+      (RecordPrograms.state p a false true false (Encoding.encodeList id rest ++ suffix) bits.reverse)
+      (RecordPrograms.state p middle false true false (Encoding.encodeList id rest ++ suffix) [])) :
+    Eval (RecordPrograms.body p callback) (6*bits.length+4+(n+2))
+      (RecordPrograms.afterTag p a (bits::rest) suffix)
+      (RecordPrograms.afterTag p middle rest suffix) := by
+  let tail := Encoding.encodeList id rest ++ suffix
+  have hreader : Eval (RecordPrograms.reader p) (6*bits.length+4)
+      (RecordPrograms.afterTag p a (bits::rest) suffix)
+      (RecordPrograms.state p a false true false tail bits.reverse) := by
+    simpa [RecordPrograms.afterTag,tail] using
+      RecordPrograms.reader_eval p a bits tail [] true true false
+  have hbranch : Eval
+      (.ite p.found (RecordPrograms.atom (.set p.tag false))
+        (RecordPrograms.atom (.pop p.source p.tag p.present))) 2
+      (RecordPrograms.state p middle false true false tail [])
+      (RecordPrograms.afterTag p middle (rest) suffix) := by
+    apply Eval.ite_false (by simp)
+    exact RecordPrograms.pop_list_eval p middle (rest) suffix false true
+  exact hreader.seq (hcallback.seq hbranch)
+
 /-- Every real record is read exactly once. Unlike a state-only callback
 contract, induction passes the reduced remaining-input resource to the
 next visit. The original fixed parser/loop is used unchanged. -/
@@ -44,19 +70,8 @@ theorem loop_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r s)
     let bits := payload e
     let tail := Encoding.encodeList id (es.map payload) ++ suffix
     obtain ⟨n,middle,hn,hmid,hcallback⟩ := contract e es a ha
-    have hreader : Eval (RecordPrograms.reader p) (6*bits.length+4)
-        (RecordPrograms.afterTag p a (bits::es.map payload) suffix)
-        (RecordPrograms.state p a false true false tail bits.reverse) := by
-      simpa [RecordPrograms.afterTag,tail] using
-        RecordPrograms.reader_eval p a bits tail [] true true false
-    have hbranch : Eval
-        (.ite p.found (RecordPrograms.atom (.set p.tag false))
-          (RecordPrograms.atom (.pop p.source p.tag p.present))) 2
-        (RecordPrograms.state p middle false true false tail [])
-        (RecordPrograms.afterTag p middle (es.map payload) suffix) := by
-      apply Eval.ite_false (by simp)
-      exact RecordPrograms.pop_list_eval p middle (es.map payload) suffix false true
-    refine ⟨_,_,?_,hreader.seq (hcallback.seq hbranch),middle,hmid,rfl⟩
+    have hbody := body_eval p callback bits (es.map payload) suffix a middle n hcallback
+    refine ⟨_,_,?_,hbody,middle,hmid,rfl⟩
     simp only [budget_cons]
     change (6*(payload e).length+4+(n+2))+(1+budget payload cost es)+1 ≤ _
     omega
@@ -84,6 +99,49 @@ theorem iterate_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r
   refine ⟨1+(1+n),next,by omega,hnext,?_⟩
   exact Eval.seq (RecordPrograms.set_found_eval p base v pr f false _ [])
     (Eval.seq (RecordPrograms.pop_list_eval p base (entries.map payload) suffix v pr) hloop)
+
+/-- Each visit has a local resource envelope. This bounds live space by
+the largest admitted body allowance, rather than the sum of callback
+times over the entire scan. The callback itself is still physically run. -/
+theorem loop_peak_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r s)
+    (payload : α → List Bool) (cost : α → Nat)
+    (invariant : List α → State r s → Prop) (suffix : List Bool) (S : Nat)
+    (contract : Contract p callback payload cost invariant suffix)
+    (safe : ∀ es a, invariant es a →
+      stackBits (RecordPrograms.afterTag p a (es.map payload) suffix).stacks ≤ S)
+    (room : ∀ e es a, invariant (e::es) a →
+      stackBits (RecordPrograms.afterTag p a ((e::es).map payload) suffix).stacks +
+        (6*(payload e).length+cost e+6) ≤ S)
+    (entries : List α) (base : State r s) (h : invariant entries base) :
+    ∃ n next, n ≤ 1+budget payload cost entries ∧ invariant [] next ∧
+      ProducerControl.PeakEval S (RecordPrograms.loop p callback) n
+        (RecordPrograms.afterTag p base (entries.map payload) suffix)
+        (RecordPrograms.state p next false true false suffix []) := by
+  let R : List α → State r s → Prop := fun es d =>
+    ∃ a, invariant es a ∧ d = RecordPrograms.afterTag p a (es.map payload) suffix
+  have guard : ∀ es d, R es d → d.regs p.tag = !es.isEmpty := by
+    rintro es d ⟨a,_,rfl⟩
+    cases es <;> simp [RecordPrograms.afterTag]
+  have hs : ∀ es d, R es d → stackBits d.stacks ≤ S := by
+    rintro es d ⟨a,ha,rfl⟩
+    exact safe es a ha
+  have advance : ∀ e es d, R (e::es) d →
+      ∃ n next, n + (1+budget payload cost es) + 1 ≤ 1+budget payload cost (e::es) ∧
+        ProducerControl.PeakEval S (RecordPrograms.body p callback) n d next ∧ R es next := by
+    rintro e es d ⟨a,ha,rfl⟩
+    obtain ⟨n,middle,hn,hmid,hcallback⟩ := contract e es a ha
+    have hb := body_eval p callback (payload e) (es.map payload) suffix a middle n hcallback
+    have hr := room e es a ha
+    refine ⟨_,_,?_,ProducerControl.PeakEval.of_eval hb ?_,middle,hmid,rfl⟩
+    · simp only [budget_cons]
+      omega
+    · omega
+  obtain ⟨n,next,hn,he,hfinal⟩ :=
+    ProducerControl.measuredListPeak p.tag (RecordPrograms.body p callback)
+      (fun es => 1+budget payload cost es) S R guard hs advance (by simp)
+      entries (RecordPrograms.afterTag p base (entries.map payload) suffix) ⟨base,h,rfl⟩
+  obtain ⟨a,ha,rfl⟩ := hfinal
+  exact ⟨n,a,hn,ha,he⟩
 
 /-- Ordered accumulator contract: admission remains a property of the
 remaining records; the callback proves only the one-record transition. -/
