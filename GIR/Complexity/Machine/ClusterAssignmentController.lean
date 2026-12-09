@@ -319,7 +319,7 @@ theorem scheduled_eval {R S : Nat} (r N : Nat) (f : GIR.CNF.Formula)
   obtain ⟨t,e,ht,hev,hout,hp,hn,hc,hh⟩ :=
     command_eval s (s.unpack eta) (s.unpack gamma) axis color s.width M mask
       check prepare B P hStable hleaf d down running hinitial
-  have hsum : B+11 = C+F+ClusterLifecycle.allowance M+13 := by dsimp [B]; omega
+  have hsum : B+11 = C+F+ClusterLifecycle.allowance M+13 := rfl
   change t ≤ (2*maskNodeCount n n)*(B+11)+3 at ht
   rw [hsum] at ht
   exact ⟨t,e,ht,hev,hout,hp,hn,hc,hh⟩
