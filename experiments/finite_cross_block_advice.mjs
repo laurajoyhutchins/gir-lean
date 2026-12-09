@@ -63,6 +63,22 @@ function solveCluster(edges,columns,{maxStates=4096,maxSeparator=4,maxSeparatorC
   return {count,exact,tagged,components:groups.length,largest,variables:vars.length};
 }
 
+function binaryRank(rows){
+ const columns=new Map(),pivots=new Map();
+ for(const row of rows){
+  let x=0n;
+  for(const [v,m] of row){
+   if(!columns.has(v))columns.set(v,columns.size);
+   if(m%2)x^=1n<<BigInt(columns.get(v));
+  }
+  while(x){
+   const p=x&-x;
+   if(pivots.has(p))x^=pivots.get(p);else{pivots.set(p,x);break;}
+  }
+ }
+ return pivots.size;
+}
+
 function crossAxis(blocks,addresses,g,u,r,a,limits={}){
   const {maxStates=4096,maxSeparator=4,maxSeparatorCandidates=64,maxCells=200000}=limits;
   for(const [key,x,min] of [["maxStates",maxStates,1],["maxSeparator",maxSeparator,0],["maxSeparatorCandidates",maxSeparatorCandidates,0],["maxCells",maxCells,0]])if(!Number.isSafeInteger(x)||x<min)throw Error("invalid "+key);
@@ -94,7 +110,7 @@ function crossAxis(blocks,addresses,g,u,r,a,limits={}){
       let mass=0;for(const [v,m] of row){cols.set(v,(cols.get(v)||0n)+BigInt(m)*radix);mass+=m;}
       radix*=BigInt(mass+1);edges.push([...row.keys()]);
     }
-    clusters.push({...solveCluster(edges,cols,{maxStates,maxSeparator,maxSeparatorCandidates},stats),coordinateBits:(radix-1n).toString(2).length,rows:rows.length});
+    clusters.push({...solveCluster(edges,cols,{maxStates,maxSeparator,maxSeparatorCandidates},stats),rankLower:binaryRank(rows),coordinateBits:(radix-1n).toString(2).length,rows:rows.length});
   }
   return {status:"estimated",clusters,global:product(clusters.map(c=>c.count)),cells,stats};
 }
@@ -139,6 +155,7 @@ function selfTestCross(){
     }
     let ans=crossAxis(blocks,addresses,g,u,r,a,{maxStates:64});
     ok(ans.global===BigInt(image.size),"global image");
+    ok(ans.clusters.every(c=>(1n<<BigInt(c.rankLower))<=c.count),"binary rank lower");
     ok(ans.clusters.every((c,s)=>c.count===BigInt(local[s].size)&&c.tagged===0),"cluster image");
     let low=crossAxis(blocks,addresses,g,u,r,a,{maxStates:1,maxSeparator:0});
     ok(low.global>=ans.global&&low.global<=1n<<BigInt(n),"witness fallback");
@@ -147,4 +164,4 @@ function selfTestCross(){
   }
   return "passed "+cases+" cross-block/conditioned cases against Boolean images or witness bounds";
 }
-export {crossAxis,selfTestCross};
+export {crossAxis,selfTestCross,binaryRank};
