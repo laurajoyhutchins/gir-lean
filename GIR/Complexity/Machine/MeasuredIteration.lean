@@ -6,10 +6,35 @@ polynomial representation, or particular producer ports. -/
 namespace GIR.Complexity.ProducerControl
 open OAI.Algorithms.SubexponentialSAT StructuredCalls
 
-/-- One finite execution principle. The walk certifies traversal and termination;
-the callback establishes the next representation and pays for the body and guard
-from a remaining budget. The budget may depend on the remaining cursor, not
-just on the number of iterations. -/
+/-- Single finite composition induction. Body and loop certificates may
+carry time alone, or time together with a prefix-space invariant. The
+only semantic loop rules used here are supplied by finish and prepend. -/
+theorem measuredWalkCertificate {α : Type} {r s : Nat}
+    (step : α → α) (running : α → Bool) (budget : Nat → α → Nat)
+    (R : α → State r s → Prop)
+    (Body Loop : Nat → State r s → State r s → Prop)
+    (advance : ∀ k c d, running c = true → R c d →
+      ∃ t next, t + budget k (step c) + 1 ≤ budget (k+1) c ∧
+        Body t d next ∧ R (step c) next)
+    (n : Nat) (a b : α) (d : State r s)
+    (walk : ∀ (P : Nat → α → Prop),
+      P 0 b → (∀ k c, running c = true → P k (step c) → P (k+1) c) → P n a)
+    (finish : ∀ e, R b e → Loop 1 e e)
+    (prepend : ∀ c e u m v next, running c = true → R c e →
+      Body u e m → Loop v m next → Loop (u+v+1) e next)
+    (baseBudget : 1 ≤ budget 0 b) (initial : R a d) :
+    ∃ t next, t ≤ budget n a ∧ Loop t d next ∧ R b next := by
+  apply walk (fun k c => ∀ d, R c d → ∃ t next,
+      t ≤ budget k c ∧ Loop t d next ∧ R b next) _ _ d initial
+  · intro e he
+    exact ⟨1,e,baseBudget,finish e he,he⟩
+  · intro k c hc ih e he
+    obtain ⟨u,m,hu,hm,hr⟩ := advance k c e hc he
+    obtain ⟨v,next,hv,hn,hfinal⟩ := ih m hr
+    exact ⟨u+v+1,next,by omega,prepend c e u m v next hc he hm hn,hfinal⟩
+
+/-- Time-only specialization. The callback pays for the actual body and
+guard from a residual budget, with the final false guard charged once. -/
 theorem measuredWalkBudget {α : Type} {r s : Nat}
     (step : α → α) (running : α → Bool)
     (test : Fin r) (body : Cmd r s) (budget : Nat → α → Nat)
@@ -23,15 +48,12 @@ theorem measuredWalkBudget {α : Type} {r s : Nat}
       P 0 b → (∀ k c, running c = true → P k (step c) → P (k+1) c) → P n a)
     (stop : running b = false) (baseBudget : 1 ≤ budget 0 b)
     (initial : R a d) :
-    ∃ t next, t ≤ budget n a ∧ Eval (.while test body) t d next ∧ R b next := by
-  apply walk (fun k c => ∀ d, R c d → ∃ t next,
-      t ≤ budget k c ∧ Eval (.while test body) t d next ∧ R b next) _ _ d initial
-  · intro e he
-    exact ⟨1,e,baseBudget,.while_false ((guard b e he).trans stop),he⟩
-  · intro k c hc ih e he
-    obtain ⟨u,m,hu,hm,hr⟩ := advance k c e hc he
-    obtain ⟨v,next,hv,hn,hfinal⟩ := ih m hr
-    exact ⟨u+v+1,next,by omega,.while_true ((guard c e he).trans hc) hm hn,hfinal⟩
+    ∃ t next, t ≤ budget n a ∧ Eval (.while test body) t d next ∧ R b next :=
+  measuredWalkCertificate step running budget R (Eval body) (Eval (.while test body))
+    advance n a b d walk
+    (fun e he => .while_false ((guard b e he).trans stop))
+    (fun c e _ _ _ _ hc he hb hw => .while_true ((guard c e he).trans hc) hb hw)
+    baseBudget initial
 
 /-- Constant body cost is the existing special case of the budget theorem. -/
 theorem measuredWalk {α : Type} {r s : Nat}
@@ -82,6 +104,143 @@ theorem measuredList {α : Type} {r s : Nat}
   | nil => simp at hrun
   | cons y ys => exact advance y ys e hR
 
+/-- A physical instruction trace in which every visited configuration,
+including both endpoints, fits the SAME live stack-bit allowance. -/
+inductive SpaceTrace {r s l : Nat} (p : BitProgram.Program r s l) (S : Nat) :
+    Nat → BitProgram.Cfg r s l → BitProgram.Cfg r s l → Prop
+  | refl (a : BitProgram.Cfg r s l) (ha : BitProgram.dataBits a ≤ S) :
+      SpaceTrace p S 0 a a
+  | cons {n a b c} (ha : BitProgram.dataBits a ≤ S)
+      (hs : BitProgram.step p a = some b) (ht : SpaceTrace p S n b c) :
+      SpaceTrace p S (n+1) a c
+
+theorem SpaceTrace.trans {r s l : Nat} {p : BitProgram.Program r s l} {S n m : Nat}
+    {a b c : BitProgram.Cfg r s l}
+    (h : SpaceTrace p S n a b) (g : SpaceTrace p S m b c) :
+    SpaceTrace p S (n+m) a c := by
+  induction h with
+  | refl _ _ => simpa using g
+  | @cons n a b c ha hs ht ih =>
+    simpa only [Nat.add_right_comm n 1 m] using SpaceTrace.cons ha hs (ih g)
+
+theorem SpaceTrace.of_trace {r s l : Nat} {p : BitProgram.Program r s l} {S n : Nat}
+    {a b : BitProgram.Cfg r s l} (h : BitProgram.Trace p n a b)
+    (bound : BitProgram.dataBits a+n ≤ S) : SpaceTrace p S n a b := by
+  induction h with
+  | refl a => exact .refl a (by omega)
+  | cons hs ht ih =>
+    have hstep := BitProgram.step_dataBits p hs
+    exact .cons (by omega) hs (ih (by omega))
+
+/-- Determinism identifies every actual execution prefix with the
+corresponding prefix of the bounded physical trace. -/
+theorem SpaceTrace.prefix_le {r s l : Nat} {p : BitProgram.Program r s l} {S n k : Nat}
+    {a b c : BitProgram.Cfg r s l} (h : SpaceTrace p S n a b)
+    (pre : BitProgram.Trace p k a c) (hk : k ≤ n) :
+    BitProgram.dataBits c ≤ S := by
+  induction pre generalizing n b with
+  | refl a =>
+    cases h with
+    | refl _ ha => exact ha
+    | cons ha _ _ => exact ha
+  | @cons k a x c hs ht ih =>
+    cases h with
+    | refl _ _ => omega
+    | @cons n a y b ha hs' ht' =>
+      have eq : x = y := Option.some.inj (hs.symm.trans hs')
+      subst y
+      exact ih ht' (by omega)
+
+/-- The bound concerns actual linked instructions, including instructions
+inside calls. Quantifying over a correct link allows nested commands to
+compose without charging a fresh full-program allocation. -/
+def PeakEval {r s : Nat} (S : Nat) (cmd : Cmd r s) (n : Nat)
+    (a b : State r s) : Prop :=
+  Eval cmd n a b ∧
+    ∀ {l : Nat} (p : BitProgram.Program r s l) (embed : Site cmd → Fin l)
+      (exit : Fin l), (∀ q, p.code (embed q) = code cmd embed exit q) →
+      SpaceTrace p S n (a.withPC (some (entry cmd embed exit))) (b.withPC (some exit))
+
+/-- Convenient conservative local certificate: the actual body may add
+at most one bit per physical instruction. Stronger service-specific
+certificates can prove PeakEval directly. -/
+theorem PeakEval.of_eval {r s : Nat} {S n : Nat} {cmd : Cmd r s}
+    {a b : State r s} (h : Eval cmd n a b)
+    (bound : BitProgram.stackBits a.stacks+n ≤ S) : PeakEval S cmd n a b := by
+  refine ⟨h,?_⟩
+  intro l p embed exit hcode
+  apply SpaceTrace.of_trace (eval_trace h p embed exit hcode)
+  exact bound
+
+theorem PeakEval.while_false {r s : Nat} {S : Nat} {test : Fin r} {body : Cmd r s}
+    {a : State r s} (ht : a.regs test = false)
+    (ha : BitProgram.stackBits a.stacks ≤ S) :
+    PeakEval S (.while test body) 1 a a := by
+  refine ⟨.while_false ht,?_⟩
+  intro l p embed exit hcode
+  refine .cons ha ?_ (.refl _ ha)
+  simp [BitProgram.step, StructuredProgram.State.withPC, entry, hcode none, code,
+    BitProgram.execInstr, ht]
+
+theorem PeakEval.while_true {r s : Nat} {S n m : Nat} {test : Fin r} {body : Cmd r s}
+    {a b c : State r s} (ht : a.regs test = true)
+    (ha : BitProgram.stackBits a.stacks ≤ S)
+    (hb : PeakEval S body n a b) (hw : PeakEval S (.while test body) m b c) :
+    PeakEval S (.while test body) (n+m+1) a c := by
+  refine ⟨.while_true ht hb.1 hw.1,?_⟩
+  intro l p embed exit hcode
+  apply SpaceTrace.cons ha ?_
+    ((hb.2 p (embed ∘ some) (embed none) (fun q => hcode (some q))).trans
+      (hw.2 p embed exit hcode))
+  simp [BitProgram.step, StructuredProgram.State.withPC, entry, hcode none, code,
+    BitProgram.execInstr, ht]
+
+/-- Time AND live space through the same finite composition theorem.
+Space is a shared maximum, not a sum over the number of iterations. -/
+theorem measuredWalkBudgetPeak {α : Type} {r s : Nat}
+    (step : α → α) (running : α → Bool)
+    (test : Fin r) (body : Cmd r s) (budget : Nat → α → Nat) (S : Nat)
+    (R : α → State r s → Prop)
+    (guard : ∀ c d, R c d → d.regs test = running c)
+    (safe : ∀ c d, R c d → BitProgram.stackBits d.stacks ≤ S)
+    (advance : ∀ k c d, running c = true → R c d →
+      ∃ t next, t + budget k (step c) + 1 ≤ budget (k+1) c ∧
+        PeakEval S body t d next ∧ R (step c) next)
+    (n : Nat) (a b : α) (d : State r s)
+    (walk : ∀ (P : Nat → α → Prop),
+      P 0 b → (∀ k c, running c = true → P k (step c) → P (k+1) c) → P n a)
+    (stop : running b = false) (baseBudget : 1 ≤ budget 0 b)
+    (initial : R a d) :
+    ∃ t next, t ≤ budget n a ∧ PeakEval S (.while test body) t d next ∧ R b next :=
+  measuredWalkCertificate step running budget R (PeakEval S body) (PeakEval S (.while test body))
+    advance n a b d walk
+    (fun e he => PeakEval.while_false ((guard b e he).trans stop) (safe b e he))
+    (fun c e _ _ _ _ hc he hb hw =>
+      PeakEval.while_true ((guard c e he).trans hc) (safe c e he) hb hw)
+    baseBudget initial
+
+/-- Link the bounded command to its standalone instruction table and
+retain the peak bound through the final physical halt. -/
+theorem PeakEval.compiled_halt {r s : Nat} {cmd : Cmd r s} {S n : Nat}
+    {a b : State r s} (h : PeakEval S cmd n a b)
+    (input output : Fin s) :
+    let p := compiled cmd input output
+    BitProgram.Trace p (n+1) (a.withPC (some p.entry)) (b.withPC none) ∧
+      ∀ k c, k ≤ n+1 → BitProgram.Trace p k (a.withPC (some p.entry)) c →
+        BitProgram.dataBits c ≤ S := by
+  dsimp only
+  let p := compiled cmd input output
+  have tr := h.2 p (siteAddress cmd) (exitAddress cmd) (compiled_site cmd input output)
+  have hb := tr.prefix_le (compiled_trace h.1 input output) le_rfl
+  have hhalt : SpaceTrace p S 1 (b.withPC (some (exitAddress cmd))) (b.withPC none) := by
+    refine .cons hb ?_ (.refl _ hb)
+    rw [BitProgram.step]
+    simp only [StructuredProgram.State.withPC, Option.map_some]
+    rw [compiled_exit]
+    rfl
+  have hall := tr.trans hhalt
+  exact ⟨compiled_halt_trace h.1 input output, fun k c hk hc => hall.prefix_le hc hk⟩
+
 /-- Every prefix of a compiled terminating run has a concrete stack-bit
 bound. This is a conservative bound (total elapsed instruction allowance);
 it counts the actual intermediate stack states, not only endpoints. -/
@@ -99,6 +258,10 @@ theorem eval_halt_prefix_space {r s : Nat} {cmd : Cmd r s} {n T : Nat}
   change BitProgram.dataBits c ≤ BitProgram.stackBits a.stacks + k at hs
   omega
 
+#print axioms measuredWalkCertificate
+#print axioms measuredWalkBudgetPeak
+#print axioms PeakEval.compiled_halt
+#print axioms SpaceTrace.prefix_le
 #print axioms measuredWalkBudget
 #print axioms measuredWalk
 #print axioms measuredList
