@@ -83,10 +83,13 @@ theorem command_eval (W D E B M : Nat) (old p q : Poly) (d : Data)
       (a.regs 67) (encodeRecords (p.map encodeTerm)) []) e at he
   rw [hself] at he
   rw [records_eq] at hout
-  exact ⟨j+k,e,hj.seq he,Nat.add_le_add hcost (hk.time_le (by
+  have hpos : 1 ≤ productResourceAllowance M := by
     unfold productResourceAllowance
-    positivity) |>.trans (by simp)),ready_finished q (mul p q) next hready,
-    by simp [e,PairReplay.outer],hout⟩
+    positivity
+  have hktime : k ≤ productResourceAllowance M := by
+    simpa only [Nat.one_mul] using hk.time_le hpos
+  exact ⟨j+k,e,hj.seq he,Nat.add_le_add hcost hktime,
+    ready_finished q (mul p q) next hready,by simp [e,PairReplay.outer],hout⟩
 
 #print axioms records_eq
 #print axioms ready_finished
