@@ -139,6 +139,44 @@ theorem command_eval (W : Nat) (d : Data)
   · rw [scalar_one]
     exact embedState_stack writeRegs writeStacks c out writeStacks_inj 2
 
+/-- Unit initialization changes only the row's accumulator word. The
+actual measured multiplication readiness predicate follows from the
+reset invariant and the physical frame theorem, without re-encoding
+the state or assuming that scratch remains empty. -/
+theorem ready_after_unit (W : Nat) (a e : PairReplay.Data)
+    (hready : MeasuredPolynomialProduct.ready [] a [])
+    (h0 : e.stacks 0 = encodeRecords ((scalar W 1).map encodeTerm))
+    (hframe : ∀ i : Fin 52, i ≠ 0 → e.stacks i = a.stacks i) :
+    MeasuredPolynomialProduct.ready [] e (scalar W 1) := by
+  rcases hready with ⟨⟨_,h10,hlo,h36,hhi⟩,h35,h24,h46,h47,h48,h49,h50⟩
+  have hv (i : Fin 46) (hi : i ≠ 0) :
+      (PairReplay.view e).stacks i = (PairReplay.view a).stacks i := by
+    change e.stacks (PairReplay.stackMap i) = a.stacks (PairReplay.stackMap i)
+    apply hframe
+    intro h
+    apply hi
+    exact Fin.ext (congrArg Fin.val h)
+  refine ⟨⟨?_,?_,?_,?_,?_⟩,?_,?_,?_,?_,?_,?_,?_⟩
+  · change e.stacks 0 = encodeRecords (InsertionRecordIterator.records (scalar W 1))
+    rw [h0]
+    simp [InsertionRecordIterator.records,encodeTerm,List.map_map,Function.comp_def]
+  · rw [hv 10 (by decide)]; exact h10
+  · intro i hi h0' h10'
+    rw [hv i h0']; exact hlo i hi h0' h10'
+  · rw [hv 36 (by decide)]; exact h36
+  · intro i hi h24' h35' h36'
+    have hn : i ≠ 0 := by intro h; subst i; omega
+    rw [hv i hn]; exact hhi i hi h24' h35' h36'
+  · rw [hframe 35 (by decide)]; exact h35
+  · rw [hframe 24 (by decide)]; exact h24
+  · rw [hframe 46 (by decide)]; exact h46
+  · rw [hframe 47 (by decide)]; exact h47
+  · rw [hframe 48 (by decide)]; exact h48
+  · rw [hframe 49 (by decide)]; exact h49
+  · rw [hframe 50 (by decide)]; exact h50
+
+#print axioms ready_after_unit
+
 #print axioms scalar_one
 #print axioms unit_length
 #print axioms copyWidth_eval
