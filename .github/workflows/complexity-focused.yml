@@ -42,7 +42,7 @@ jobs:
         run: |
           set -o pipefail
           case "${GITHUB_HEAD_REF:-}" in
-            integration/signed-retrieval-coefficient) targets=(GIR.Complexity.Machine.SignedRetrieval GIR.Complexity.Machine.CanonicalTermFrame) ;;
+            integration/signed-retrieval-coefficient) targets=(GIR.Complexity.Machine.SignedRetrieval GIR.Complexity.Machine.CanonicalTermFrame GIR.Complexity.Machine.RetrievalTerm) ;;
             proof/complexity-enumeration) targets=(GIR.Complexity.Enumeration.EnumerationAccounting) ;;
             proof/complexity-incidence-partition) targets=(GIR.Complexity.Geography.IncidencePartition) ;;
             proof/complexity-degree) targets=(GIR.Complexity.Polynomial.PolynomialSupportBounds) ;;
