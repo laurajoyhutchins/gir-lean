@@ -87,7 +87,8 @@ theorem peekBlock_eval (ms : List Nat) (k : Nat) (out : List Bool) (d : State 4 
       next.regs 1 = !ms.isEmpty ∧ ArchiveRegs d next := by
   let next := (StructuredProgram.Atom.peek 3 0 1).eval d
   refine ⟨next,arAtom _ _,?_,?_,?_⟩
-  · exact h
+  · rcases h with ⟨hc,hr,ho,hb,hk,ht⟩
+    constructor <;> simp (config := {zetaDelta := true}) [StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,StructuredProgram.State.ofCfg,execInstr,readRegs,hc,hr,ho,hb,hk,ht]
   · have hb := h.blocks
     cases ms with
     | nil => simp (config := {zetaDelta := true}) [StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,StructuredProgram.State.ofCfg,execInstr,readRegs,radixWords,hb]
@@ -169,7 +170,7 @@ theorem archiveLoop_eval (ms : List Nat) (k : Nat) (out : List Bool) (d : State 
   | nil =>
     refine ⟨1,d,by simp [archiveLoopSteps],.while_false (by simpa using hg),?_,?_⟩
     · exact h
-    · intros; rfl
+    · intro i _ _; rfl
   | cons m ms ih =>
     obtain ⟨u,a,hu,he,ha,hga,hr⟩ := archiveBlock_eval m k ms out d h
     obtain ⟨v,next,hv,hw,hn,hf⟩ := ih _ a ha hga
@@ -204,7 +205,9 @@ theorem expandedRadices_blocks (bs : List (List α)) (ks : List γ) :
   have hc (x : Nat) : List.replicate ks.length x = ks.map (fun _ => x) := by
     induction ks with
     | nil => rfl
-    | cons k ks ih => simp [List.replicate_succ,ih]
+    | cons k ks ih =>
+      change x :: List.replicate ks.length x = x :: ks.map (fun _ => x)
+      exact congrArg (List.cons x) ih
   induction bs with
   | nil => rfl
   | cons b bs ih =>
