@@ -411,32 +411,21 @@ theorem loop_fold_peak_uniform_run {r s : Nat} (p : RecordPrograms.Ports r s) (c
         (RecordPrograms.afterTag p base (entries.map payload) suffix)
         (RecordPrograms.state p next false true false suffix []) := by
   let L := (Encoding.encodeList id (entries.map payload)).length
-  let R := fun es a => admitted es a ∧
-    (∀ e ∈ es, e ∈ entries) ∧ (Encoding.encodeList id (es.map payload)).length ≤ L
-  have hc : FoldContract p callback payload cost R observe update suffix := by
-    intro e es a ha
-    obtain ⟨n,next,hn,hnext,hv,he⟩ := contract e es a ha.1
-    have hl := ha.2.2
-    change (Encoding.encodeList id ((e::es).map payload)).length ≤ L at hl
-    simp only [List.map_cons,Encoding.encodeList,List.length_cons,List.length_append,id_eq] at hl
-    exact ⟨n,next,hn,⟨hnext,fun x hx => ha.2.1 x (by simp [hx]),by omega⟩,hv,he⟩
-  have hs : ∀ es a, R es a →
-      stackBits (RecordPrograms.afterTag p a (es.map payload) suffix).stacks ≤ W+L+suffix.length := by
-    intro es a ha
-    have hw := workspace_bound es a ha.1
-    have hf := afterTag_space_le p (workspace p a) (es.map payload) suffix
-    rw [afterTag_workspace] at hf
-    have hl := ha.2.2
+  let S := W+L+suffix.length+C
+  apply loop_fold_certified_uniform_run p callback payload cost admitted observe update suffix
+    W S workspace_bound entries base h (by dsimp [S]; omega)
+  intro e es a ha hmem hlen
+  obtain ⟨n,next,hn,hnext,hv,he⟩ := contract e es a ha
+  have hw := workspace_bound (e::es) a ha
+  have hf := afterTag_space_le p (workspace p a) ((e::es).map payload) suffix
+  rw [afterTag_workspace] at hf
+  have hvisit := visit_bound e hmem
+  have hb := body_eval p callback (payload e) (es.map payload) suffix a next n he
+  have hspace : stackBits (RecordPrograms.afterTag p a ((e::es).map payload) suffix).stacks+
+      (6*(payload e).length+4+(n+2)) ≤ S := by
+    dsimp [S,L]
     omega
-  obtain ⟨n,next,hn,ha,hv,he⟩ :=
-    loop_fold_peak_run p callback payload cost R observe update suffix (W+L+suffix.length+C) hc
-      (fun es a ha => (hs es a ha).trans (by omega))
-      (fun e es a ha => by
-        have ht := hs (e::es) a ha
-        have hv := visit_bound e (ha.2.1 e (by simp))
-        omega)
-      entries base ⟨h,fun _ hx => hx,le_rfl⟩
-  exact ⟨n,next,hn,ha.1,hv,he⟩
+  exact ⟨_,next,by omega,hnext,hv,ProducerControl.PeakEval.of_eval hb hspace⟩
 
 /-- Both physical setup instructions precede the bounded loop. The
 additional two-bit allowance is local, not proportional to traversal
