@@ -1,4 +1,5 @@
 import GIR.Complexity.Machine.RetrievalFactorFold
+import GIR.Complexity.Machine.IndexedRecordTraversal
 import GIR.Complexity.Machine.ProducerFieldLoader
 import GIR.Complexity.Machine.RetrievalCandidateWorkspace
 
@@ -120,15 +121,8 @@ theorem traversal_eval (records : List (List Bool)) (suffix : List Bool)
       Eval command n
         (RecordPrograms.state outer base v p f (encodeRecords records++suffix) [])
         (RecordPrograms.state outer next false true false suffix []) := by
-  obtain ⟨n,next,hn,hi,hvis,he⟩ := RecordPrograms.iterate_run_with_on
-    outer callback (fun _ => false) cost invariant effect validPayload hcontract
-    records suffix base hrecords hb v p f
-  have hany : records.any (fun _ => false) = false := by
-    induction records <;> simp_all
-  have hunread : RecordPrograms.unread (fun _ => false) records suffix = suffix := by
-    induction records <;> simp_all [RecordPrograms.unread]
-  rw [hany,hunread] at he
-  exact ⟨n,next,hn,hi,hvis,he⟩
+  exact IndexedRecordTraversal.iterate_visits_run outer callback cost invariant effect
+    validPayload hcontract records suffix base hrecords hb v p f
 
 /-- The exact reverse collector effect follows from the ordered traversal,
 with no permutation or duplicate-removal assumption. -/
