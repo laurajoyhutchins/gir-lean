@@ -517,6 +517,34 @@ theorem signedAdd_eval (regs : Fin 11 → Bool) (sx sy : Bool) (xs ys : List Boo
   rw [hw] at hb
   omega
 
+/-- The signed machine consumes and produces the existing canonical cell
+codec. The fit premise is discharged by scatterOperands_fit. -/
+theorem signedAdd_encoded_eval (regs : Fin 11 → Bool) (w : Nat) (x y : Int)
+    (hfit : x.natAbs+y.natAbs < 2^w) :
+    ∃ t rf, Eval signedAdd t
+      (arithmeticInput regs (GIR.Complexity.FixedCoefficientTape.encodeCell w x)
+        (GIR.Complexity.FixedCoefficientTape.encodeCell w y))
+      (arithmeticResult rf (GIR.Complexity.FixedCoefficientTape.encodeCell w (x+y)).reverse) ∧
+      t ≤ 60*w+57 := by
+  have hx : x.natAbs < 2^w := by omega
+  have hy : y.natAbs < 2^w := by omega
+  let xs := GIR.Complexity.encodeCoord w x.natAbs
+  let ys := GIR.Complexity.encodeCoord w y.natAbs
+  have hlx : xs.length = w := GIR.Complexity.encodeCoord_length _ _
+  have hly : ys.length = w := GIR.Complexity.encodeCoord_length _ _
+  have hvx : toNat xs = x.natAbs := by
+    rw [← decodeCoord_eq_toNat]
+    exact GIR.Complexity.decode_encodeCoord _ _ hx
+  have hvy : toNat ys = y.natAbs := by
+    rw [← decodeCoord_eq_toNat]
+    exact GIR.Complexity.decode_encodeCoord _ _ hy
+  obtain ⟨t,rf,he,ht⟩ := signedAdd_eval regs (decide (x < 0)) (decide (y < 0))
+    xs ys (hlx.trans hly.symm) (by rw [hlx,hvx,hvy]; exact hfit)
+  rw [hlx,hvx,hvy,signed_encoded,signed_encoded] at he
+  rw [hlx] at ht
+  exact ⟨t,rf,he,ht⟩
+
+#print axioms signedAdd_encoded_eval
 #print axioms subtractMagnitude_eval
 #print axioms magnitude_eval
 #print axioms signedAdd_eval
