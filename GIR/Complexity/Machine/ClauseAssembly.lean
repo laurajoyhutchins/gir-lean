@@ -1,81 +1,105 @@
 import GIR.Complexity.Machine.PolynomialAffine
 import GIR.Complexity.Machine.MachineComposition
-import GIR.Complexity.Machine.PolynomialAssemblyAdmission
+import GIR.Complexity.Machine.LiteralProducer
 import GIR.Complexity.Polynomial.ClauseStructuralCost
 
 /-! Final clause assembly. The product accumulator is directly aliased
 with the affine input archive, and the unary width is shared. All other
-affine scratch ports and controls are private. The clause factor collector
-must have been produced in the original incidence order. -/
+affine scratch ports and controls are private. Each literal is produced
+and multiplied during one traversal of the ordered input packets. -/
 namespace GIR.Complexity.ClauseAssembly
 open GIR.Algebra GIR.Geography GIR.Scheme GIR.RobustRetrieval
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls ProgramEncoding
-open PolynomialAssembly.Fold (word collectorView ready step collectorCommand)
+open PolynomialAssembly.Fold (word)
 set_option maxHeartbeats 3000000
 set_option maxRecDepth 4096
 
-abbrev Data := StructuredProgram.State 152 115
-abbrev Code := Cmd 152 115
-def productRegs : Fin 80 → Fin 152 := Fin.castAdd 72
-def productStacks : Fin 60 → Fin 115 := Fin.castAdd 55
-def affineAliases (i : Fin 55) : Option (Fin 60) :=
-  if i = 49 then some 0 else if i = 52 then some 52 else none
-def affineRegs : Fin 72 → Fin 152 := MachineComposition.registers
-def affineStacks : Fin 55 → Fin 115 := MachineComposition.stackMap affineAliases
-theorem productRegs_inj : Function.Injective productRegs := Fin.castAdd_injective 80 72
-theorem productStacks_inj : Function.Injective productStacks := Fin.castAdd_injective 60 55
+abbrev Data := StructuredProgram.State 297 239
+abbrev Code := Cmd 297 239
+def productRegs : Fin 225 → Fin 297 := Fin.castAdd 72
+def productStacks : Fin 184 → Fin 239 := Fin.castAdd 55
+def affineAliases (i : Fin 55) : Option (Fin 184) :=
+  if i = 49 then some (RetrievalAssembly.assemblyStacks 0)
+  else if i = 52 then some (RetrievalAssembly.assemblyStacks 52) else none
+def affineRegs : Fin 72 → Fin 297 := MachineComposition.registers
+def affineStacks : Fin 55 → Fin 239 := MachineComposition.stackMap affineAliases
+theorem productRegs_inj : Function.Injective productRegs := Fin.castAdd_injective 225 72
+theorem productStacks_inj : Function.Injective productStacks := Fin.castAdd_injective 184 55
 theorem affineRegs_inj : Function.Injective affineRegs := MachineComposition.registers_inj
 theorem affineStacks_inj : Function.Injective affineStacks := by
   apply MachineComposition.stackMap_inj
   intro i j k hi hj
+  have hd : RetrievalAssembly.assemblyStacks 0 ≠ RetrievalAssembly.assemblyStacks 52 :=
+    fun h => (by decide : (0 : Fin 58) ≠ 52) (RetrievalAssembly.assemblyStacks_inj h)
   by_cases h : i = 49 <;> by_cases h' : j = 49 <;>
-    by_cases h2 : i = 52 <;> by_cases h2' : j = 52 <;> simp_all [affineAliases] <;> omega
+    by_cases h2 : i = 52 <;> by_cases h2' : j = 52 <;> simp_all [affineAliases]
 
 def productView (a : Data) := projectState productRegs productStacks a
 def affineView (a : Data) := projectState affineRegs affineStacks a
-def multiplyFactors : Code := liftCommand (collectorCommand true) 58 0 productRegs productStacks
+def multiplyFactors : Code := liftCommand (RetrievalAssembly.commandWith LiteralProducer.command true)
+  123 (RetrievalAssembly.assemblyStacks 0) productRegs productStacks
 def finalize : Code := liftCommand PolynomialAssembly.affine 49 0 affineRegs affineStacks
 def command : Code := .seq multiplyFactors finalize
 
-/-- No host-side product is substituted between the commands. The only
-product archive given at entry is the reverse list of actual literal
-factors, and the affine source is the physical output of multiplication. -/
-theorem command_eval (W D A : Nat) (selected : Bool) (factors : List Poly)
-    (hf : ∀ p ∈ factors, KeysWithin (BoundedKey W D) p ∧
-      (keys p).Nodup ∧ coefficientMass p ≤ 2^A)
+/-- Exact execution from prepared literal packets, with no intermediate
+factor collector. The selected flag still comes from the prepared
+clause header; generating that header is an upstream obligation. -/
+theorem command_eval (g k n d H : Nat) (f : GIR.CNF.Formula)
+    (hg : 0 < g) (hcolor : g ≤ 2^H)
+    (hv : validGraph n (f.map (List.map Prod.fst)) = true)
+    (jobs : List LiteralProducer.Job)
+    (hjobs : ∀ j ∈ jobs, RetrievalFactorStream.admittedJob
+      (prepare (place g k n (f.map (List.map Prod.fst))) d f) n k (LiteralProducer.localJob j))
     (a : Data)
-    (hready : ready W (collectorView (productView a)) (scalar W 1))
-    (hrev : (productView a).stacks 58 = encodeRecords (factors.map word).reverse)
-    (h55 : (productView a).stacks 55 = encodeRecords [])
-    (h56 : (productView a).stacks 56 = []) (h59 : (productView a).stacks 59 = [])
-    (hc : (affineView a).regs 70 = !selected)
+    (hready : RetrievalAssembly.invariant (2*k) (productView a) (scalar (2*k) 1))
+    (hsrc : let p := prepare (place g k n (f.map (List.map Prod.fst))) d f
+      (productView a).stacks 123 = encodeRecords (jobs.map (LiteralProducer.jobPayload k p)))
+    (hpayload : (productView a).stacks 124 = [])
+    (hc : (affineView a).regs 70 = !(jobs.any LiteralProducer.Job.selected))
     (hs : (affineView a).regs 71 = true)
     (hclean : ∀ i : Fin 55, i ≠ 49 → i ≠ 52 → (affineView a).stacks i = []) :
-    let G := factors.length*D
-    let B := A*factors.length
-    let H := BatchVolumeArithmetic.upperExponent G
-    let U := PolynomialAssembly.Fold.uniformVisit true H W B G D B
-      ((G+1)^W) ((D+1)^W) (PolynomialAssembly.Fold.archiveBound W G B)
-      (PolynomialAssembly.Fold.archiveBound W D A)
+    let p := prepare (place g k n (f.map (List.map Prod.fst))) d f
+    let W := 2*k
+    let A := 4*k+2
+    let factors := jobs.map (LiteralProducer.jobValue k p)
+    let G := jobs.length
+    let B := A*jobs.length
+    let U := PolynomialAssembly.Fold.uniformVisit true
+      (BatchVolumeArithmetic.upperExponent G) W B G 1 B
+      ((G+1)^W) (2^W) (PolynomialAssembly.Fold.archiveBound W G B)
+      (PolynomialAssembly.Fold.archiveBound W 1 A)
     ∃ t b, Eval command t a b ∧
-      t ≤ 10*(encodeRecords (factors.map word)).length+7+
-        MeasuredPolynomialFold.budget word (fun _ => U) factors+
-        PolynomialAssembly.constantAllowance W (!selected)+6+
+      t ≤ 5+MeasuredPolynomialFold.budget (LiteralProducer.jobPayload k p)
+        (fun j => RetrievalAssembly.visitAllowance (LiteralProducer.jobPayload k p j)
+          (LiteralProducer.jobValue k p j) (LiteralProducer.jobCost k H p j) U) jobs+
+        PolynomialAssembly.constantAllowance W (!(jobs.any LiteralProducer.Job.selected))+6+
         SignedAccumulationRuntime.allowance W G (B+1) (product W factors).length ∧
-      (affineView b).stacks 0 = word (PolynomialAssembly.clauseValue W selected factors) := by
-  let G := factors.length*D
-  let B := A*factors.length
-  let H := BatchVolumeArithmetic.upperExponent G
-  let U := PolynomialAssembly.Fold.uniformVisit true H W B G D B
-    ((G+1)^W) ((D+1)^W) (PolynomialAssembly.Fold.archiveBound W G B)
-    (PolynomialAssembly.Fold.archiveBound W D A)
-  obtain ⟨n,z,he,hn,hout,hw,_⟩ :=
-    PolynomialAssembly.Fold.collectorCommand_eval true H W B G D B factors (scalar W 1)
-      (fun _ => U) (fun pre q rest h =>
-        PolynomialAssembly.Fold.product_prefix_uniform W D A factors hf pre q rest h)
-      (productView a) hready hrev h55 h56 h59
+      (affineView b).stacks 0 =
+        word (PolynomialAssembly.clauseValue W (jobs.any LiteralProducer.Job.selected) factors) := by
+  let p := prepare (place g k n (f.map (List.map Prod.fst))) d f
+  let W := 2*k
+  let A := 4*k+2
+  let factors := jobs.map (LiteralProducer.jobValue k p)
+  let G := jobs.length
+  let B := A*jobs.length
+  let selected := jobs.any LiteralProducer.Job.selected
+  let base := productView a
+  have hf : ∀ q ∈ factors, KeysWithin (BoundedKey W 1) q ∧
+      (keys q).Nodup ∧ coefficientMass q ≤ 2^A := by
+    intro q hq
+    obtain ⟨j,hj,rfl⟩ := List.mem_map.mp hq
+    have h := LiteralProducer.placed_job_eval g k n d H f hg hcolor hv j (hjobs j hj)
+    exact ⟨h.1,h.2.1,h.2.2.1⟩
+  obtain ⟨t,z,he,hn,hout,_,_⟩ :=
+    LiteralProducer.placed_product_eval g k n d H f hg hcolor hv jobs hjobs
+      base hready [] (base.regs 145) (base.regs 146) (base.regs 147)
+  have hself := RecordPrograms.state_eq_self RetrievalAssembly.outer base
+    (base.regs 145) (base.regs 146) (base.regs 147)
+    (encodeRecords (jobs.map (LiteralProducer.jobPayload k p))++[]) []
+    rfl rfl rfl (by simpa using hsrc) hpayload
+  rw [hself] at he
   let c := embedState productRegs productStacks a z
   have hframe (i : Fin 55) (h49 : i ≠ 49) (h52 : i ≠ 52) :
       (affineView c).stacks i = (affineView a).stacks i :=
@@ -85,16 +109,18 @@ theorem command_eval (W D A : Nat) (selected : Bool) (factors : List Poly)
     MachineComposition.register_frame productRegs productStacks affineRegs affineStacks a z i
       (MachineComposition.registers_frame i)
   have hinput : (affineView c).stacks 49 = word (product W factors) := by
+    change (projectState affineRegs affineStacks (embedState productRegs productStacks a z)).stacks 49 = _
     rw [MachineComposition.stack_shared productRegs productStacks affineRegs affineStacks
-      a z productStacks_inj 49 0 (by decide)]
-    simpa [step,product] using hout
+      a z productStacks_inj 49 (RetrievalAssembly.assemblyStacks 0) (by decide)]
+    exact hout.2.1
   have hwidth : (affineView c).stacks 52 = List.replicate W true :=
     (MachineComposition.stack_shared productRegs productStacks affineRegs affineStacks
-      a z productStacks_inj 52 52 (by decide)).trans hw
-  have hq := product_support W D factors (fun p hp => (hf p hp).1)
+      a z productStacks_inj 52 (RetrievalAssembly.assemblyStacks 52) (by decide)).trans hout.2.2.1
+  have hq : KeysWithin (BoundedKey W G) (product W factors) := by
+    simpa [G,factors] using (product_support W 1 factors (fun p hp => (hf p hp).1))
   have hm : coefficientMass (product W factors) ≤ 2^B := by
     apply (coefficientMass_product W factors).trans
-    simpa only [B,Nat.pow_mul] using
+    simpa only [B,factors,List.length_map,Nat.pow_mul] using
       (prod_le_pow factors coefficientMass (2^A) (fun p hp => (hf p hp).2.2))
   have hmass : coefficientMass (scalar W (PolynomialAssembly.constantBit (!selected)))+
       coefficientMass (product W factors) ≤ 2^(B+1) := by
@@ -106,10 +132,11 @@ theorem command_eval (W D A : Nat) (selected : Bool) (factors : List Poly)
       hwidth ((hreg 70).trans hc) ((hreg 71).trans hs) hinput
       (fun i h49 h52 => (hframe i h49 h52).trans (hclean i h49 h52)) hq hmass
   obtain ⟨hrun,hview⟩ := MachineComposition.seq_eval
-    (collectorCommand true) PolynomialAssembly.affine 58 0 49 0
+    (RetrievalAssembly.commandWith LiteralProducer.command true) PolynomialAssembly.affine
+    123 (RetrievalAssembly.assemblyStacks 0) 49 0
     productRegs productStacks affineRegs affineStacks
     productRegs_inj productStacks_inj affineRegs_inj affineStacks_inj
-    a z d n m he hd
+    a z d t m he hd
   refine ⟨_,_,hrun,by omega,?_⟩
   change (projectState affineRegs affineStacks _).stacks 0 = _
   rw [hview]
