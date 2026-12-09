@@ -1,5 +1,6 @@
 import GIR.Complexity.Representation.BatchRecordModel
 import GIR.Complexity.Machine.TermMachine
+import GIR.Complexity.Machine.MeasuredIteration
 import OAI.Algorithms.SubexponentialSAT.BitProgramSpace
 
 /-! Whole-polynomial execution: the width bound uses the absolute mass of
@@ -215,36 +216,46 @@ theorem loop_eval (cap : List Bool) (axis K : Nat) (ws : List TermWords)
       Eval (RecordPrograms.loop ports TermMachine.command) t
         (RecordPrograms.afterTag ports base (ws.map TermWords.payload) suffix)
         (RecordPrograms.state ports next false true false suffix []) := by
-  induction ws generalizing base with
-  | nil =>
-    refine ⟨1,base,by simp [budget],h,rfl,?_⟩
-    apply Eval.while_false
-    simp [RecordPrograms.afterTag]
-  | cons w ws ih =>
-    let rest := ws.map TermWords.payload
-    let tail := Encoding.encodeList id rest ++ suffix
-    obtain ⟨n,middle,hn,hm,hv,hcallback⟩ := callback_eval cap axis K w ws base h tail
+  let target := ownedScanFold (toNat cap) axis (ws.map TermWords.term) (totals base)
+  let R : List TermWords → Data → Prop := fun rest d =>
+    ∃ a, bounded cap axis K rest a ∧
+      d = RecordPrograms.afterTag ports a (rest.map TermWords.payload) suffix ∧
+      ownedScanFold (toNat cap) axis (rest.map TermWords.term) (totals a) = target
+  have guard : ∀ rest d, R rest d → d.regs ports.tag = !rest.isEmpty := by
+    rintro rest d ⟨a,_,rfl,_⟩
+    cases rest <;> simp [RecordPrograms.afterTag]
+  have advance : ∀ w rest d, R (w::rest) d →
+      ∃ t next, t + (1+budget cap axis K rest) + 1 ≤ 1+budget cap axis K (w::rest) ∧
+        Eval (RecordPrograms.body ports TermMachine.command) t d next ∧ R rest next := by
+    rintro w rest d ⟨a,ha,rfl,hfold⟩
+    let records := rest.map TermWords.payload
+    let tail := Encoding.encodeList id records ++ suffix
+    obtain ⟨n,middle,hn,hm,hv,hcallback⟩ := callback_eval cap axis K w rest a ha tail
     have hreader : Eval (RecordPrograms.reader ports) (6*w.payload.length+4)
-        (RecordPrograms.afterTag ports base (w.payload::rest) suffix)
-        (RecordPrograms.state ports base false true false tail w.payload.reverse) := by
-      simpa [RecordPrograms.afterTag,tail] using RecordPrograms.reader_eval ports base w.payload tail [] true true false
-    have hguard : (RecordPrograms.afterTag ports base (w.payload::rest) suffix).regs ports.tag = true := by
-      simp [RecordPrograms.afterTag]
+        (RecordPrograms.afterTag ports a (w.payload::records) suffix)
+        (RecordPrograms.state ports a false true false tail w.payload.reverse) := by
+      simpa [RecordPrograms.afterTag,tail] using RecordPrograms.reader_eval ports a w.payload tail [] true true false
     have hbranch : Eval (.ite ports.found (RecordPrograms.atom (.set ports.tag false))
         (RecordPrograms.atom (.pop ports.source ports.tag ports.present))) 2
         (RecordPrograms.state ports middle false true false tail [])
-        (RecordPrograms.afterTag ports middle rest suffix) := by
+        (RecordPrograms.afterTag ports middle records suffix) := by
       apply Eval.ite_false (by simp)
-      exact RecordPrograms.pop_list_eval ports middle rest suffix false true
-    obtain ⟨m,next,ht,htb,hfold,hrest⟩ := ih middle hm
-    have hrun := Eval.while_true hguard (hreader.seq (hcallback.seq hbranch)) hrest
-    refine ⟨_,next,?_,htb,?_,hrun⟩
+      exact RecordPrograms.pop_list_eval ports middle records suffix false true
+    refine ⟨_,_,?_,hreader.seq (hcallback.seq hbranch),middle,hm,rfl,?_⟩
     · simp only [budget,List.map_cons,List.sum_cons] at *
       omega
     · rw [termStep_payload] at hv
       have hmid := Option.some.inj hv
-      rw [hfold,← hmid]
-      rfl
+      rw [← hmid]
+      exact hfold
+  obtain ⟨t,next,ht,he,hfinal⟩ :=
+    ProducerControl.measuredList ports.tag (RecordPrograms.body ports TermMachine.command)
+      (fun rest => 1+budget cap axis K rest) R guard advance (by simp [budget])
+      ws (RecordPrograms.afterTag ports base (ws.map TermWords.payload) suffix)
+      ⟨base,h,rfl,rfl⟩
+  obtain ⟨a,ha,ha',hfold⟩ := hfinal
+  rw [ha'] at he
+  exact ⟨t,a,ht,ha,hfold,he⟩
 
 /-- No callback premise remains: this is the actual finite polynomial
 iterator with all record decoding and contribution calls charged. -/
