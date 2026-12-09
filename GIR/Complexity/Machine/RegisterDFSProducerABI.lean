@@ -1,5 +1,5 @@
 import GIR.Complexity.Machine.RegisterDFSMain
-import GIR.Complexity.Machine.RegisterDFSProducerFrame
+import GIR.Complexity.Machine.RegisterDFSProducerReady
 
 /-! The reduced producer's local finite-machine contract and its
 physical relocation into the actual DFS leaf. No preloaded semantic
@@ -11,22 +11,6 @@ open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls SparseDFSRefinement
 open GIR.SAT.Occurrence
-
-structure LocalProducerReady {r S n : Nat} (hS : 6 ≤ S)
-    (threshold : List Bool) (parameterBound : Nat) (F : RawCNF n)
-    (a : StructuredProgram.State r S) : Prop where
-  formula : a.stacks (producerSlot hS 0) =
-    OccurrenceReductionMachine.encodeFormula (reduce n (LeafMultiplicity.source F)).formula
-  occurrence : a.stacks (producerSlot hS 1) =
-    List.replicate (2*(reduce n (LeafMultiplicity.source F)).n) true
-  thresholdWord : a.stacks (producerSlot hS 2) = threshold
-  dimension : BinaryArithmetic.toNat (a.stacks (producerSlot hS 3)) =
-    4 * BinaryArithmetic.toNat threshold ^ (3 - 1)
-  ambient : BinaryArithmetic.toNat (a.stacks (producerSlot hS 4)) = n
-  dimensionWidth : (a.stacks (producerSlot hS 3)).length ≤ parameterBound
-  ambientWidth : (a.stacks (producerSlot hS 4)).length ≤ n + 1
-  outputEmpty : a.stacks (producerSlot hS 5) = []
-  scratch : ∀ i, 6 ≤ i.val → a.stacks i = []
 
 /-- The producer is a fixed actual instruction table, with a complete
 halted trace and a space bound on every prefix of that trace. The
@@ -40,7 +24,7 @@ structure LocalProducerContract {r S l n : Nat} (hS : 6 ≤ S)
     SparsePriority.select (ExecCNF.formulaSet F) (BinaryArithmetic.toNat threshold) = none →
     LocalProducerReady hS threshold parameterBound F a →
     (∀ i, (a.stacks i).length ≤ space) →
-    ∃ t e, t ≤ time ∧
+    ∃ (t : Nat) (e : StructuredProgram.State r S), t ≤ time ∧
       Trace p t (a.withPC (some p.entry)) (e.withPC none) ∧
       (∀ j q, j ≤ t → Trace p j (a.withPC (some p.entry)) q →
         ∀ i, (q.stacks i).length ≤ space) ∧
@@ -63,39 +47,9 @@ theorem reducedContract_of_local {R r S l n : Nat} (hR : 80 ≤ R)
   intro F original d hv hr ht hp hbound
   let ports := producerStackWindow S hmax
   let a := projectState reg ports d
-  have hslot (i : Fin S) : a.stacks i = d.stacks (ports i) := rfl
-  have hhigh (i : Fin 1220) (hi : 256 ≤ i.val) : d.stacks i = original.stacks i :=
-    hp.frame i hi
-  have hready : LocalProducerReady hmin threshold parameterBound F a := by
-    constructor
-    · rw [hslot,show ports (producerSlot hmin 0) = 95 from producer_slot0 hmin hmax]
-      exact hp.formula
-    · rw [hslot,show ports (producerSlot hmin 1) = 66 from producer_slot1 hmin hmax]
-      exact hp.dimension
-    · rw [hslot,show ports (producerSlot hmin 2) = 259 from producer_slot2 hmin hmax,
-        hhigh 259 (by decide)]
-      exact hr.threshold
-    · rw [hslot,show ports (producerSlot hmin 3) = 264 from producer_slot3 hmin hmax,
-        hhigh 264 (by decide)]
-      exact hr.dimension
-    · rw [hslot,show ports (producerSlot hmin 4) = 267 from producer_slot4 hmin hmax,
-        hhigh 267 (by decide)]
-      exact hr.ambient
-    · rw [hslot,show ports (producerSlot hmin 3) = 264 from producer_slot3 hmin hmax,
-        hhigh 264 (by decide)]
-      exact hr.occurrence_length
-    · rw [hslot,show ports (producerSlot hmin 4) = 267 from producer_slot4 hmin hmax,
-        hhigh 267 (by decide)]
-      exact hr.dimension_length
-    · rw [hslot,show ports (producerSlot hmin 5) = 263 from producer_slot5 hmin hmax,
-        hhigh 263 (by decide)]
-      exact hr.leaf_empty
-    · intro i hi
-      have hval : (ports i).val = i.val+100 := producerPortValue_scratch hi
-      have hlow : (ports i).val < 256 := by rw [hval]; have := i.isLt; omega
-      rw [hslot]
-      apply hp.scratch _ hlow
-      all_goals intro he; have he' := congrArg Fin.val he; rw [hval] at he'; omega
+  have hready : LocalProducerReady hmin threshold parameterBound F a :=
+    producer_ready hR hmin hmax threshold parameterBound F original d reg hp
+      hr.threshold hr.dimension hr.ambient hr.occurrence_length hr.dimension_length hr.leaf_empty
   obtain ⟨t,b,htb,htrace,hprefix,hout,hparams⟩ :=
     hlocal.execution F a hv ht hready (fun i => hbound (ports i))
   obtain ⟨e,he,heout,hemarker,heframe,_⟩ :=
