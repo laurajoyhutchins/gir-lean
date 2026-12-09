@@ -157,5 +157,6 @@ import GIR.Complexity.OrderedInnerContract
 import GIR.Complexity.PrefixPolynomialStorage
 import GIR.Complexity.PrefixAdmission
 import GIR.Complexity.FramedPolynomialRow
+import GIR.Complexity.MeasuredPolynomialProduct
 
 /-! Public import root. No final ETH theorem is asserted. -/
