@@ -1,4 +1,5 @@
 import GIR.Complexity.Machine.AdviceTableRecordLoading
+import GIR.Complexity.Representation.BatchRecordModel
 
 /-! Exact measured advice-table traversal on typed, mass-admitted records. -/
 namespace GIR.Complexity.AdviceTableTraversal
@@ -113,20 +114,28 @@ theorem outer_state_clean_output (r : Fin 21 → Bool) (a : SignedTotals) (s : M
       simp_all [controls]
   rw [he]
 
-/-- The scan of unconsumed records and the canonical current buckets must
-recover the same fixed result. A consumable mass invariant pays for the
-next physical callback. -/
-def invariant (s : Mask) (B : Nat) (target : SignedTotals)
+/-- Observe both canonical buckets, not merely their signed difference. -/
+def observe (d : Data) : SignedTotals :=
+  ⟨BinaryArithmetic.toNat (d.stacks 0),BinaryArithmetic.toNat (d.stacks 1)⟩
+
+theorem observe_clean (r : Fin 21 → Bool) (a : SignedTotals) (s : Mask)
+    (tail bits : List Bool) : observe (clean r a s tail bits) = a := by
+  cases a
+  simp [observe,clean,work,BatchRecordModel.binaryNat_toNat]
+
+/-- Admission tracks canonical buckets and the consumable mass budget.
+The exact scan result is supplied by the common fold theorem. -/
+def admitted (s : Mask) (B : Nat)
     (entries : List (Mask × Int)) (base : Data) : Prop :=
-  ∃ r a, base = clean r a s [] [] ∧ scan s a entries = target ∧
+  ∃ r a, base = clean r a s [] [] ∧
     a.positive+a.negative+mass entries ≤ 2^B ∧
     (∀ e ∈ entries, e.1.length = s.length)
 
-theorem contract (s : Mask) (B : Nat) (target : SignedTotals) (suffix : List Bool) :
-    IndexedRecordTraversal.Contract outer callback payload (callbackCost s.length B)
-      (invariant s B target) suffix := by
+theorem contract (s : Mask) (B : Nat) (suffix : List Bool) :
+    IndexedRecordTraversal.FoldContract outer callback payload (callbackCost s.length B)
+      (admitted s B) observe (step s) suffix := by
   intro e es base h
-  obtain ⟨r,a,rfl,hscan,hmass,hw⟩ := h
+  obtain ⟨r,a,rfl,hmass,hw⟩ := h
   obtain ⟨ha,hz⟩ := head_admission a e es B hmass
   let tail := Encoding.encodeList id (es.map payload) ++ suffix
   let q := controls r false true false
@@ -136,16 +145,16 @@ theorem contract (s : Mask) (B : Nat) (target : SignedTotals) (suffix : List Boo
   have hp : p 19 = true := (hctrl 19 (by decide)).trans (by simp [q,controls])
   have hf : p 20 = false := (hctrl 20 (by decide)).trans (by simp [q,controls])
   let next := clean p (step s a e) s [] []
-  refine ⟨n,next,hn,?_,?_⟩
-  · refine ⟨p,step s a e,rfl,hscan,(remaining_step s a e es).trans hmass,?_⟩
+  refine ⟨n,next,hn,?_,?_,?_⟩
+  · refine ⟨p,step s a e,rfl,(remaining_step s a e es).trans hmass,?_⟩
     intro e' he'
     exact hw e' (by simp [he'])
+  · simp [next,observe_clean]
   · rw [outer_state_clean,show RecordPrograms.state outer next false true false tail [] = clean p (step s a e) s tail [] from outer_state_clean_output p _ s tail [] ht hp hf]
     exact he
 
 /-- Unconditional full traversal for typed, mass-admitted serialized input.
-Only the actual preloaded query, canonical buckets, and framed list are
-required; no abstract callback admission is a premise. -/
+Both buckets follow the exact ordered fold; no abstract callback remains. -/
 theorem typed_traversal_eval (s : Mask) (B : Nat) (a : SignedTotals)
     (entries : List (Mask × Int)) (r : Fin 21 → Bool) (suffix : List Bool)
     (hmass : a.positive+a.negative+mass entries ≤ 2^B)
@@ -155,14 +164,14 @@ theorem typed_traversal_eval (s : Mask) (B : Nat) (a : SignedTotals)
         (RecordPrograms.state outer (clean r a s [] []) v p f
           (Encoding.encodeList id (entries.map payload) ++ suffix) [])
         (RecordPrograms.state outer (clean q (scan s a entries) s [] []) false true false suffix []) := by
-  let target := scan s a entries
-  have hi : invariant s B target entries (clean r a s [] []) := ⟨r,a,rfl,rfl,hmass,hw⟩
-  obtain ⟨n,next,hn,hnext,he⟩ := IndexedRecordTraversal.iterate_run outer callback payload
-    (callbackCost s.length B) (invariant s B target) suffix (contract s B target suffix)
+  have hi : admitted s B entries (clean r a s [] []) := ⟨r,a,rfl,hmass,hw⟩
+  obtain ⟨n,next,hn,hnext,hvalue,he⟩ := IndexedRecordTraversal.iterate_fold_run outer callback payload
+    (callbackCost s.length B) (admitted s B) observe (step s) suffix (contract s B suffix)
     entries (clean r a s [] []) hi v p f
-  obtain ⟨q,b,hbase,hb,_,_⟩ := hnext
-  change b = target at hb
-  rw [hbase,hb] at he
+  obtain ⟨q,b,hbase,_,_⟩ := hnext
+  rw [hbase,observe_clean,observe_clean] at hvalue
+  change b = scan s a entries at hvalue
+  rw [hbase,hvalue] at he
   exact ⟨n,q,hn,he⟩
 
 /-- The public low-order advice enumeration is admitted by key width;
@@ -194,6 +203,7 @@ theorem advice_constant_eval (s : Mask) (d B : Nat) (vs : List Int)
 #print axioms unpack_eval
 #print axioms callback_eval
 #print axioms outer_state_clean
+#print axioms observe_clean
 #print axioms contract
 #print axioms typed_traversal_eval
 #print axioms advice_constant_eval
