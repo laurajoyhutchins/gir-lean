@@ -1,4 +1,5 @@
-import GIR.Complexity.Machine.ProducerOrderedAssignments
+import GIR.Complexity.Machine.OrderedAssignmentExecution
+import GIR.Complexity.Machine.ClusterLifecycle
 import GIR.Complexity.Machine.PhysicalProducerComposition
 
 /-! Link the ordered controller callback to the actual guarded assignment
@@ -30,33 +31,26 @@ theorem visitAssignment_accepted_eval (s : Services) (d m e : Data) (t u : Nat)
   unfold visitAssignment
   exact hg.seq (Eval.ite_true ht he)
 
-theorem prefix_sum_snoc (emit : List Bool → Option Poly) (pre : Visited) (w : List Bool) :
-    sumPrefix emit (recordVisit w pre) (recordVisit w pre).length =
-      match emit w with
-      | none => sumPrefix emit pre pre.length
-      | some q => add (sumPrefix emit pre pre.length) q := by
-  simp only [recordVisit,sumPrefix_all,List.foldl_append,List.foldl_cons,List.foldl_nil]
-
 /-- The physical signed accumulator is related to the exact source prefix,
 not to an arbitrary partial sum or an independently generated polynomial. -/
 def ClusterPrefix (emit : List Bool → Option Poly) (R : Poly → Data → Prop)
-    (pre : Visited) (d : Data) : Prop :=
+    (pre : List (List Bool)) (d : Data) : Prop :=
   R (sumPrefix emit pre pre.length) d
 
 theorem rejected_prefix (emit : List Bool → Option Poly) (R : Poly → Data → Prop)
-    (pre : Visited) (w : List Bool) (d : Data) (h : emit w = none)
+    (pre : List (List Bool)) (w : List Bool) (d : Data) (h : emit w = none)
     (hr : ClusterPrefix emit R pre d) :
-    ClusterPrefix emit R (recordVisit w pre) d := by
+    ClusterPrefix emit R (appendAssignment w pre) d := by
   unfold ClusterPrefix
-  rw [prefix_sum_snoc,h]
+  rw [appendAssignment,ClusterLifecycle.next_prefix,h]
   exact hr
 
 theorem accepted_prefix (emit : List Bool → Option Poly) (R : Poly → Data → Prop)
-    (pre : Visited) (w : List Bool) (q : Poly) (d : Data) (h : emit w = some q)
+    (pre : List (List Bool)) (w : List Bool) (q : Poly) (d : Data) (h : emit w = some q)
     (hr : R (add (sumPrefix emit pre pre.length) q) d) :
-    ClusterPrefix emit R (recordVisit w pre) d := by
+    ClusterPrefix emit R (appendAssignment w pre) d := by
   unfold ClusterPrefix
-  rw [prefix_sum_snoc,h]
+  rw [appendAssignment,ClusterLifecycle.next_prefix,h]
   exact hr
 
 theorem assignment_valid : Valid assignment := by constructor <;> decide
@@ -67,16 +61,16 @@ trace is demanded. The remaining premises are the actual guard result,
 preserved controller frame, and accepted arithmetic trace; no semantic
 callback or freely chosen machine cost appears in the conclusion. -/
 theorem visitAssignment_ordered_contract (s : Services)
-    (A : Visited → Data → Prop) (G E : Nat) (all : Visited)
+    (A : List (List Bool) → Data → Prop) (G E : Nat) (all : List (List Bool))
     (service : ∀ cap rev pre rest d, all = pre ++ rev.reverse :: rest →
       MaskRep assignment A ⟨0,cap,rev,true,true,pre⟩ d →
       ∃ t m, t ≤ G ∧ Eval s.assignmentGuard t d m ∧
         ((m.regs accepted = false ∧
-          MaskRep assignment A ⟨0,cap,rev,true,true,recordVisit rev.reverse pre⟩ m) ∨
+          MaskRep assignment A ⟨0,cap,rev,true,true,appendAssignment rev.reverse pre⟩ m) ∨
          (m.regs accepted = true ∧ ∃ u e, u ≤ E ∧ Eval (acceptedBody s) u m e ∧
-          MaskRep assignment A ⟨0,cap,rev,true,true,recordVisit rev.reverse pre⟩ e))) :
-    OrderedAssignmentContract assignment (visitAssignment s) A (G+E+1) all := by
-  intro cap rev pre rest d hsplit hd
+          MaskRep assignment A ⟨0,cap,rev,true,true,appendAssignment rev.reverse pre⟩ e))) :
+    OrderedLeafContract assignment (visitAssignment s) A (G+E+1) all := by
+  intro pre rev rest cap d hsplit hd
   obtain ⟨t,m,ht,hg,hbranches⟩ := service cap rev pre rest d hsplit hd
   rcases hbranches with ⟨hf,hm⟩ | ⟨hf,u,e,hu,he,hm⟩
   · exact ⟨t+1,m,by omega,visitAssignment_rejected_eval s d m t hg hf,hm⟩
@@ -84,7 +78,6 @@ theorem visitAssignment_ordered_contract (s : Services)
 
 #print axioms visitAssignment_rejected_eval
 #print axioms visitAssignment_accepted_eval
-#print axioms prefix_sum_snoc
 #print axioms rejected_prefix
 #print axioms accepted_prefix
 #print axioms assignment_valid

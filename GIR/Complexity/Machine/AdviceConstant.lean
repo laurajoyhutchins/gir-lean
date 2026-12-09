@@ -1,5 +1,4 @@
-import GIR.Geography.PreparedRetrieval
-import GIR.Complexity.Machine.RetrievalCursorReload
+import GIR.RobustRetrieval.Constant
 
 /-! The local advice constant can be evaluated by a single scan of the
 transmitted low-order keys. The proof may refer to all binary words;
@@ -80,8 +79,7 @@ theorem signedFold_words (s : Mask) (f : Mask → Int) :
 
 private theorem contribution_zero (s u : Mask) :
     contribution s u 0 = 0 := by
-  unfold contribution paritySign
-  split <;> split <;> simp
+  simp [contribution,paritySign]
 
 private theorem filtered_sum (s : Mask) (d : Nat) (ks : List Mask) (f : Mask → Int) :
     (ks.map (fun u => contribution s u (if weight u ≤ d then f u else 0))).sum =
@@ -118,8 +116,9 @@ private theorem lookup_zip (ks : List Mask) (vs : List Int)
         intro u hu
         have hne : k ≠ u := fun h => hn'.1 (h ▸ hu)
         simp [lookup,hne]
-      simp only [List.map_cons,lookup,if_true]
-      rw [hmap,ih vs hn'.2 (by simpa using hl)]
+      rw [List.map_cons]
+      have hk : lookup (k::ks) (v::vs) k = v := by simp [lookup]
+      rw [hk,hmap,ih vs hn'.2 (by simpa using hl)]
 
 private theorem zip_map_sum (s : Mask) (ks : List Mask) (f : Mask → Int) :
     scan s ks (ks.map f) = (ks.map (fun u => contribution s u (f u))).sum := by
@@ -139,6 +138,72 @@ theorem scan_exact (s : Mask) (d : Nat) (vs : List Int)
   have hh := zip_map_sum s ks (lookup ks vs)
   rw [hv] at hh
   exact hh
+
+/-- The physical advice scan may consume the entries in public key order,
+with the signed accumulator carried between visits. -/
+def accumulate (s : Mask) (a : Int) (entries : List (Mask × Int)) : Int :=
+  entries.foldl (fun acc e => acc + contribution s e.1 e.2) a
+
+theorem accumulate_eq (s : Mask) (a : Int) (entries : List (Mask × Int)) :
+    accumulate s a entries = a + (entries.map (fun e => contribution s e.1 e.2)).sum := by
+  induction entries generalizing a with
+  | nil => simp [accumulate]
+  | cons e es ih =>
+    change accumulate s (a + contribution s e.1 e.2) es = _
+    rw [ih]
+    simp only [List.map_cons,List.sum_cons]
+    omega
+
+theorem accumulate_exact (s : Mask) (d : Nat) (vs : List Int)
+    (hl : (hintKeys s.length d).length = vs.length) :
+    accumulate s 0 ((hintKeys s.length d).zip vs) =
+      GIR.Linear.constant s d (lookup (hintKeys s.length d) vs) := by
+  rw [accumulate_eq,Int.zero_add]
+  exact scan_exact s d vs hl
+
+theorem contribution_mass (s u : Mask) (z : Int) :
+    (contribution s u z).natAbs ≤ z.natAbs := by
+  unfold contribution paritySign
+  split
+  · split <;> simp
+  · simp
+
+def mass (entries : List (Mask × Int)) : Nat :=
+  (entries.map fun e => e.2.natAbs).sum
+
+theorem mass_take_le (entries : List (Mask × Int)) (n : Nat) :
+    mass (entries.take n) ≤ mass entries := by
+  induction entries generalizing n with
+  | nil => simp [mass]
+  | cons e es ih =>
+    cases n with
+    | zero => simp [mass]
+    | succ n =>
+      have h := ih n
+      simp only [List.take_succ_cons,mass,List.map_cons,List.sum_cons] at h ⊢
+      omega
+
+theorem accumulate_mass (s : Mask) (a : Int) (entries : List (Mask × Int)) :
+    (accumulate s a entries).natAbs ≤ a.natAbs + mass entries := by
+  induction entries generalizing a with
+  | nil => simp [accumulate,mass]
+  | cons e es ih =>
+    change (accumulate s (a+contribution s e.1 e.2) es).natAbs ≤ _
+    have h := ih (a+contribution s e.1 e.2)
+    have h' := Int.natAbs_add_le a (contribution s e.1 e.2)
+    have h'' := contribution_mass s e.1 e.2
+    simp only [mass,List.map_cons,List.sum_cons] at h ⊢
+    omega
+
+theorem prefix_mass (s : Mask) (entries : List (Mask × Int)) (n : Nat) :
+    (accumulate s 0 (entries.take n)).natAbs ≤ mass entries := by
+  have h := accumulate_mass s 0 (entries.take n)
+  have h' := mass_take_le entries n
+  simp at h
+  omega
+
+#print axioms accumulate_exact
+#print axioms prefix_mass
 
 example : scan [true,false] [[false,false],[true,false]] [7,3] = 4 := by decide
 example : scan [false,true] [[false,false],[true,false]] [7,3] = 7 := by decide

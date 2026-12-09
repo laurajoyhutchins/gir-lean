@@ -91,12 +91,9 @@ theorem loop_eval (r : Fin 4 → Bool) (src : List Bool) (acc : List (List Bool)
     obtain ⟨f,hf⟩ := ih q (binaryNat (degree b)::acc)
     have hg : (ready r (b::bs) (encodeRecords acc)).regs 1 = true := rfl
     have h := Eval.while_true hg hq hf
-    simpa [loop,words,List.reverse_cons,List.map_append,List.append_assoc,
-      Nat.mul_succ,Nat.add_assoc,Nat.add_comm,Nat.add_left_comm] using
-      (show ∃ f, Eval loop (8+(9*bs.length+1)+1)
-        (ready r (b::bs) (encodeRecords acc))
-        (ready f [] (encodeRecords (words bs.reverse ++
-          binaryNat (degree b)::acc))) from ⟨f,h⟩)
+    refine ⟨f,?_⟩
+    rw [show 9*(b::bs).length+1 = 8+(9*bs.length+1)+1 by simp; omega]
+    simpa [loop,words,List.reverse_cons,List.map_append,List.append_assoc] using h
 
 theorem command_eval (r : Fin 4 → Bool) (bs : List Bool) :
     ∃ q, Eval command (9*bs.length+4) (state r bs.reverse [])
@@ -105,10 +102,9 @@ theorem command_eval (r : Fin 4 → Bool) (bs : List Bool) :
   obtain ⟨q,hq⟩ := loop_eval a bs.reverse []
   have hp := peek_eval a bs.reverse [false]
   have h := ha.seq (hp.seq hq)
-  simpa [command,List.reverse_reverse,Nat.add_assoc,Nat.add_comm,Nat.add_left_comm]
-    using (show ∃ q, Eval command (2+(1+(9*bs.reverse.length+1)))
-      (state r bs.reverse [])
-      (ready q [] (encodeRecords (words bs.reverse.reverse ++ []))) from ⟨q,h⟩)
+  refine ⟨q,?_⟩
+  rw [show 9*bs.length+4 = 2+(1+(9*bs.reverse.length+1)) by simp; omega]
+  simpa [command,List.reverse_reverse] using h
 
 theorem words_degree (bs : List Bool) :
     words bs = (bs.map degree).map binaryNat := by

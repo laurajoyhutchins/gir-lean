@@ -81,12 +81,17 @@ theorem route_eval (d : Data) (h51 : d.stacks 51 = []) (h108 : d.stacks 108 = []
     rw [StackRoutines.readRegs_frame a.regs 143 144 i none h143 h144]
     exact StackRoutines.readRegs_frame d.regs 143 144 i none h143 h144
 
+/-- After routing, the producer retains all of its physical state
+except for the consumed output word. -/
+def consumed (d : StructuredProgram.State 71 53) : StructuredProgram.State 71 53 :=
+  ⟨d.regs,Function.update d.stacks 0 []⟩
+
 def produceAndRoute (producer : Cmd 71 53) : Code :=
   .seq (liftCommand producer 52 0 prodRegs prodStacks) route
 
 def staged (d : SignedAccumulationRuntime.Data) (q : Poly) :
     SignedAccumulationRuntime.Data :=
-  { d with stacks := Function.update d.stacks 51 (SignedClusterHandoff.encode q) }
+  ⟨d.regs,Function.update d.stacks 51 (SignedClusterHandoff.encode q)⟩
 
 /-- Exact physical producer-to-accumulator handoff. The producer output
 is consumed, both scratch stacks are empty, and all accumulator ports
@@ -98,7 +103,8 @@ theorem produceAndRoute_eval (producer : Cmd 71 53) (d : Data)
     (h51 : d.stacks 51 = []) (h108 : d.stacks 108 = []) :
     ∃ e, Eval (produceAndRoute producer)
       (t+1+(6*(SignedClusterHandoff.encode q).length+6)) d e ∧
-      accView e = staged (accView d) q ∧ e.stacks 55 = [] ∧ e.stacks 108 = [] := by
+      accView e = staged (accView d) q ∧ e.stacks 55 = [] ∧ e.stacks 108 = [] ∧
+      prodView e = consumed out := by
   let a := embedState prodRegs prodStacks d out
   have ha := eval_liftCommand_from_state producer 52 0 prodRegs prodStacks d
     prodRegs_inj prodStacks_inj hp
@@ -121,7 +127,37 @@ theorem produceAndRoute_eval (producer : Cmd 71 53) (d : Data)
     ((hs 51 (Or.inl (by decide))).trans h51)
     ((hs 108 (Or.inr (by decide))).trans h108)
   rw [ha55] at he hstage
-  refine ⟨e,ha.seq he,?_,h55,hscratch⟩
+  have hprodView : prodView e = consumed out := by
+    apply congrArg₂ StructuredProgram.State.mk
+    · funext i
+      change e.regs (prodRegs i) = out.regs i
+      have hi : (prodRegs i).val < 143 := by
+        change 72+i.val < 143
+        omega
+      rw [hregs _ (by intro h; rw [h] at hi; omega)
+        (by intro h; rw [h] at hi; omega)]
+      exact embedState_register prodRegs prodStacks d out prodRegs_inj i
+    · funext i
+      change e.stacks (prodStacks i) = Function.update out.stacks 0 [] i
+      by_cases hi : i = 0
+      · subst i
+        rw [Function.update_self]
+        exact h55
+      · have hv : 55 ≤ (prodStacks i).val ∧ (prodStacks i).val < 108 := by
+          change 55 ≤ 55+i.val ∧ 55+i.val < 108
+          omega
+        have hn : prodStacks i ≠ 55 := by
+          intro h
+          apply hi
+          apply Fin.ext
+          have hh := congrArg Fin.val h
+          change 55+i.val = 55 at hh
+          omega
+        rw [Function.update_of_ne hi,hframe _
+          (by intro h; rw [h] at hv; omega) hn
+          (by intro h; rw [h] at hv; omega)]
+        exact embedState_stack prodRegs prodStacks d out prodStacks_inj i
+  refine ⟨e,ha.seq he,?_,h55,hscratch,hprodView⟩
   apply congrArg₂ StructuredProgram.State.mk
   · funext i
     change e.regs (accRegs i) = d.regs (accRegs i)
@@ -140,7 +176,7 @@ theorem produceAndRoute_eval (producer : Cmd 71 53) (d : Data)
       have hn : accStacks i ≠ 51 := by
         intro h
         apply hi
-        exact Fin.ext (congrArg Fin.val h)
+        exact Fin.ext (congrArg (fun j : Fin 109 => j.val) h)
       rw [Function.update_of_ne hi, hframe _ hn
         (by intro h; rw [h] at hv; omega)
         (by intro h; rw [h] at hv; omega)]
@@ -178,12 +214,13 @@ theorem command_eval (producer : Cmd 71 53) (d : Data)
         RecordPrograms.state PairReplay.outer next false true false [] [] ∧
       (accView e).stacks 52 = (accView d).stacks 52 ∧
       (accView e).stacks 53 = [] ∧ (accView e).stacks 54 = [] ∧
-      e.stacks 55 = [] ∧ e.stacks 108 = [] := by
-  obtain ⟨a,ha,hav,ha55,ha108⟩ := produceAndRoute_eval producer d q t out hprod hout h51 h108
+      e.stacks 55 = [] ∧ e.stacks 108 = [] ∧ prodView e = consumed out := by
+  obtain ⟨a,ha,hav,ha55,ha108,havProd⟩ := produceAndRoute_eval producer d q t out hprod hout h51 h108
   have hf (i : Fin 55) (hi : i ≠ 51) : (accView a).stacks i = (accView d).stacks i := by
     simpa [staged,hi] using congrArg (fun b : SignedAccumulationRuntime.Data => b.stacks i) hav
-  have hr : (accView a).regs = (accView d).regs :=
-    congrArg (fun b : SignedAccumulationRuntime.Data => b.regs) hav
+  have hr : (accView a).regs = (accView d).regs := by
+    rw [hav]
+    rfl
   have hstage : (accView a).stacks 51 = SignedClusterHandoff.encode q := by
     simpa [staged] using congrArg (fun b : SignedAccumulationRuntime.Data => b.stacks 51) hav
   have h49 : (accView d).stacks 49 = SignedClusterHandoff.encode old := hd.2.2.2.2.2.2.1
@@ -207,9 +244,20 @@ theorem command_eval (producer : Cmd 71 53) (d : Data)
     have hh : (accStacks j).val < 55 := j.isLt
     rw [hj] at hh
     omega
+  have hprodFrame : prodView e = prodView a := by
+    apply congrArg₂ StructuredProgram.State.mk
+    · funext i
+      apply embedState_register_frame
+      rintro ⟨j,hj⟩
+      have hh : (accRegs j).val < 72 := j.isLt
+      rw [hj] at hh
+      change 72+i.val < 72 at hh
+      omega
+    · funext i
+      exact hframe (prodStacks i) (by change 55 ≤ 55+i.val; omega)
   rw [SignedClusterHandoff.scaled_one] at hnext
   refine ⟨_,e,next,ha.seq he,?_,hnext,?_,?_,?_,?_,
-    (hframe 55 (by decide)).trans ha55,(hframe 108 (by decide)).trans ha108⟩
+    (hframe 55 (by decide)).trans ha55,(hframe 108 (by decide)).trans ha108,hprodFrame.trans havProd⟩
   · omega
   · rw [hev]; exact hview
   · rw [hev]; exact hb52.trans (hf 52 (by decide))

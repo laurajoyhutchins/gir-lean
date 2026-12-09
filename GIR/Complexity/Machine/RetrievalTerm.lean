@@ -33,7 +33,7 @@ def readSign : Code := .base (.atom (.pop 16 15 8))
 def frame : Code := liftCommand CanonicalTermFrame.command 0 4 termRegs termStacks
 def command : Code := .seq retrieve (.seq readSign frame)
 
-def initial (rs : Fin 8 → Bool) (s t : Mask) (d : Nat) (key : List Bool) : Data :=
+noncomputable def initial (rs : Fin 8 → Bool) (s t : Mask) (d : Nat) (key : List Bool) : Data :=
   embedState retrieveRegs retrieveStacks
     ⟨fun _ => false,Function.update (fun _ => []) 21 key⟩
     (SignedRetrieval.initial rs s t d)

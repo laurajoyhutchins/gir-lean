@@ -174,7 +174,6 @@ import GIR.Complexity.Machine.ProducerControlFixtures
 import GIR.Complexity.Machine.ProducerControlMeasured
 import GIR.Complexity.Machine.ProducerControlTraversal
 import GIR.Complexity.Machine.ProducerMaskExecution
-import GIR.Complexity.Machine.ProducerOrderedAssignments
 import GIR.Complexity.Asymptotics.CoarsePrefixArithmetic
 import GIR.Complexity.Asymptotics.CoarseProductArithmetic
 import GIR.Complexity.Asymptotics.CoarseRowArithmetic
@@ -253,6 +252,33 @@ import GIR.Complexity.Machine.ProducerRowReset
 import GIR.Complexity.Machine.ProducerProductUnit
 import GIR.Complexity.Machine.ProducerInputLoad
 import GIR.Complexity.Machine.PhysicalProducerComposition
+import GIR.Complexity.Machine.ProducerAdviceArchive
+import GIR.Complexity.Machine.ProducerArchiveCopy
+import GIR.Complexity.Machine.ProducerClusterAdmission
+import GIR.Complexity.Machine.ProducerClusterWidth
+import GIR.Complexity.Machine.ProducerControllerAdmission
+import GIR.Complexity.Machine.ProducerCoordinateColumn
+import GIR.Complexity.Machine.ProducerDigitQuery
+import GIR.Complexity.Machine.ProducerFrameComposition
+import GIR.Complexity.Machine.ProducerIndexedRecord
+import GIR.Complexity.Machine.ProducerLayout
+import GIR.Complexity.Machine.ProducerServiceComposition
+import GIR.Complexity.Machine.ProducerStages
+import GIR.Complexity.Machine.ProducerUnaryRepeat
+import GIR.Complexity.Machine.ClusterAssignmentController
+import GIR.Complexity.Machine.ClusterLifecycle
+import GIR.Complexity.Machine.ClusterProducerReset
+import GIR.Complexity.Machine.OrderedAssignmentExecution
+import GIR.Complexity.Machine.AccumulatorCanonical
+import GIR.Complexity.Machine.AdviceBucketEnvelope
+import GIR.Complexity.Machine.AdviceContributionMachine
+import GIR.Complexity.Machine.AdviceTableTraversal
+import GIR.Complexity.Machine.IndexedRecordTraversal
+import GIR.Complexity.Machine.ProducerFieldLoader
+import GIR.Complexity.Machine.RetrievalCandidateMachine
+import GIR.Complexity.Machine.RetrievalCandidateTraversal
+import GIR.Complexity.Machine.RetrievalFactorFold
+import GIR.RobustRetrieval.Constant
 import GIR.Complexity.Machine.ProducerAssignmentContract
 
 /-! Public import root. No final ETH theorem is asserted. -/
