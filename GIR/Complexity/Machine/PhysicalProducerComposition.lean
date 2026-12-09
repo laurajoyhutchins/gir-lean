@@ -1,0 +1,219 @@
+import GIR.Complexity.Machine.PhysicalRetrievalFactor
+import GIR.Complexity.Machine.ScheduledClusterStep
+import GIR.Complexity.Machine.ScheduledFactorFold
+import GIR.Complexity.Machine.ProducerControlBridge
+import GIR.Complexity.Machine.FactorArchiveAppend
+import GIR.Complexity.Machine.ProducerAxisBatchLink
+
+/-! Single static producer control graph. The existing physical retrieval,
+inner factor fold, signed cluster update, outer factor fold, archive writers,
+axis conversion and batch writer are linked by fixed physical ports.
+
+Services are fixed commands, not semantic callbacks. Their implementation and
+ordered-prefix Eval contracts are the remaining construction obligations.
+This file is a composition boundary, not an assertion that arbitrary services
+compute GIR, nor an end-to-end complexity theorem. -/
+namespace GIR.Complexity.PhysicalProducerComposition
+open OAI.Algorithms.SubexponentialSAT
+open BitProgram StructuredCalls ProgramEncoding
+open ProducerControl (Ports)
+open SubexpNormalizeProgram (filterState)
+open ContractionBatch (Batch)
+
+abbrev Data := State 280 224
+abbrev Code := Cmd 280 224
+
+def outerRegs : Fin 74 → Fin 280 := Fin.castAdd 206
+def outerStacks : Fin 60 → Fin 224 := Fin.castAdd 164
+def clusterRegs (i : Fin 145) : Fin 280 := ⟨74+i.val,by omega⟩
+def clusterStacks (i : Fin 109) : Fin 224 := ⟨60+i.val,by omega⟩
+def retrievalRegs (i : Fin 21) : Fin 280 := ⟨219+i.val,by omega⟩
+def retrievalStacks (i : Fin 26) : Fin 224 := ⟨169+i.val,by omega⟩
+def frameRegs : Fin 3 → Fin 280 := ![274,275,276]
+def innerAppendStacks : Fin 4 → Fin 224 := ![193,220,219,221]
+def outerAppendStacks : Fin 4 → Fin 224 := ![60,220,218,221]
+def innerRestoreStacks : Fin 4 → Fin 224 := ![219,220,167,221]
+def outerRestoreStacks : Fin 4 → Fin 224 := ![218,220,52,221]
+def finalStacks : Fin 57 → Fin 224 := Fin.castAdd 167
+
+theorem outerRegs_inj : Function.Injective outerRegs := Fin.castAdd_injective 74 206
+theorem outerStacks_inj : Function.Injective outerStacks := Fin.castAdd_injective 60 164
+theorem clusterRegs_inj : Function.Injective clusterRegs := by
+  intro i j h; apply Fin.ext
+  have hh := congrArg Fin.val h
+  change 74+i.val = 74+j.val at hh
+  omega
+theorem clusterStacks_inj : Function.Injective clusterStacks := by
+  intro i j h; apply Fin.ext
+  have hh := congrArg Fin.val h
+  change 60+i.val = 60+j.val at hh
+  omega
+theorem retrievalRegs_inj : Function.Injective retrievalRegs := by
+  intro i j h; apply Fin.ext
+  have hh := congrArg Fin.val h
+  change 219+i.val = 219+j.val at hh
+  omega
+theorem retrievalStacks_inj : Function.Injective retrievalStacks := by
+  intro i j h; apply Fin.ext
+  have hh := congrArg Fin.val h
+  change 169+i.val = 169+j.val at hh
+  omega
+theorem frameRegs_inj : Function.Injective frameRegs := by decide
+theorem innerAppendStacks_inj : Function.Injective innerAppendStacks := by decide
+theorem outerAppendStacks_inj : Function.Injective outerAppendStacks := by decide
+theorem innerRestoreStacks_inj : Function.Injective innerRestoreStacks := by decide
+theorem outerRestoreStacks_inj : Function.Injective outerRestoreStacks := by decide
+theorem finalStacks_inj : Function.Injective finalStacks := Fin.castAdd_injective 57 167
+
+def eta : Ports 280 224 := ⟨240,241,242,243,195,196,197⟩
+def axis : Ports 280 224 := ⟨244,245,246,247,198,199,57⟩
+def gamma : Ports 280 224 := ⟨248,249,250,251,200,201,202⟩
+def mask : Ports 280 224 := ⟨252,253,254,255,203,204,205⟩
+def color : Ports 280 224 := ⟨256,257,258,259,206,207,208⟩
+def assignment : Ports 280 224 := ⟨260,261,262,263,209,210,211⟩
+def factor : Ports 280 224 := ⟨264,265,266,267,212,213,214⟩
+def candidate : Ports 280 224 := ⟨268,269,270,271,215,216,217⟩
+
+/-- Runtime service flags. They are set by physical code, never by a host
+decision on mathematical advice or assignments. -/
+def accepted : Fin 280 := 272
+def retrievalKind : Fin 280 := 273
+
+def atom (a : StructuredProgram.Atom 280 224) : Code := .base (.atom a)
+
+def initializeArchive (dst : Fin 224) : Code :=
+  .seq (atom (.set 274 false)) (atom (.push dst 274))
+
+def retrievalTerm : Code :=
+  liftCommand PhysicalRetrievalFactor.command 0 24 retrievalRegs retrievalStacks
+
+def clusterStep : Code :=
+  liftCommand ScheduledClusterStep.command 107 0 clusterRegs clusterStacks
+
+def appendInner : Code :=
+  liftCommand FactorArchiveAppend.command 0 2 frameRegs innerAppendStacks
+
+def appendOuter : Code :=
+  liftCommand FactorArchiveAppend.command 0 2 frameRegs outerAppendStacks
+
+def restoreInner : Code :=
+  liftCommand ProducerBatchLink.finishLocal 0 2 frameRegs innerRestoreStacks
+
+def restoreOuter : Code :=
+  liftCommand ProducerBatchLink.finishLocal 0 2 frameRegs outerRestoreStacks
+
+def appendBatch : Code :=
+  liftCommand (ProducerAxisBatchLink.command FactorListFold.command)
+    52 53 outerRegs outerStacks
+
+def finishStream : Code :=
+  liftCommand ProducerBatchLink.finish 53 56 outerRegs finalStacks
+
+/-- Fixed missing code blocks. All are called from the actual same machine
+state. In particular prepareCandidate must load the physical coefficient and
+mismatch words, normalizeFactor must collision-merge and include the advice
+constant into the canonical word at 193, and beginInner must load the actual
+factor radices and prepare the inner unit. beginBatch prepares the outer unit;
+beginCluster prepares the signed zero accumulator and local assignment width.
+The proof must discharge exact ordered-prefix contracts for these services. -/
+structure Services where
+  beginBatch : Code
+  beginCluster : Code
+  assignmentGuard : Code
+  beginInner : Code
+  prepareFactor : Code
+  beginRetrieval : Code
+  prepareCandidate : Code
+  afterCandidate : Code
+  normalizeFactor : Code
+  predicateFactor : Code
+  afterFactor : Code
+  afterAssignment : Code
+  afterCluster : Code
+  afterBatch : Code
+
+def visitCandidate (s : Services) : Code :=
+  ProducerControl.seqs [s.prepareCandidate,retrievalTerm,s.afterCandidate]
+
+def visitFactor (s : Services) : Code :=
+  ProducerControl.seqs [s.prepareFactor,
+    .ite retrievalKind
+      (ProducerControl.seqs [s.beginRetrieval,
+        ProducerControl.choices candidate (visitCandidate s),s.normalizeFactor])
+      s.predicateFactor,
+    appendInner,s.afterFactor]
+
+def visitAssignment (s : Services) : Code :=
+  .seq s.assignmentGuard (.ite accepted
+    (ProducerControl.seqs [initializeArchive 219,s.beginInner,
+      ProducerControl.choices factor (visitFactor s),restoreInner,
+      clusterStep,s.afterAssignment])
+    (.base .skip))
+
+def enumerate (s : Services) : Code :=
+  ProducerControl.producer eta axis gamma mask color assignment
+    (ProducerControl.seqs [initializeArchive 218,s.beginBatch])
+    s.beginCluster (visitAssignment s)
+    (ProducerControl.seqs [appendOuter,s.afterCluster])
+    (ProducerControl.seqs [restoreOuter,appendBatch,s.afterBatch])
+
+/-- With fixed physical services this is one fixed finite instruction table,
+independent of the instance size and the schedule rate. -/
+def command (s : Services) : Code :=
+  ProducerControl.seqs [initializeArchive 53,enumerate s,finishStream]
+
+def compiledProducer (s : Services) := compiled (command s) 0 56
+
+/-- The intentional shared physical boundaries. -/
+theorem sharedPorts :
+    axis.path = outerStacks 57 ∧
+    retrievalStacks 24 = innerAppendStacks 0 ∧
+    clusterStacks 0 = outerAppendStacks 0 ∧
+    innerAppendStacks 2 = innerRestoreStacks 0 ∧
+    outerAppendStacks 2 = outerRestoreStacks 0 ∧
+    innerRestoreStacks 2 = clusterStacks (ClusterProductRouting.prodStacks 52) ∧
+    outerRestoreStacks 2 = outerStacks 52 ∧
+    finalStacks 56 = outerStacks 56 := by decide
+
+/-- A genuine archive append witness, for either physical polynomial handoff.
+This theorem consumes the actual word and does not introduce a semantic
+state assignment between the producer and its archive. -/
+theorem append_on_ports (st : Fin 4 → Fin 224) (hst : Function.Injective st)
+    (d : Data) (bits work : List Bool) (acc : List (List Bool))
+    (h0 : d.stacks (st 0) = bits) (h1 : d.stacks (st 1) = work)
+    (h2 : d.stacks (st 2) = encodeRecords acc) (h3 : d.stacks (st 3) = []) :
+    ∃ e, Eval (liftCommand FactorArchiveAppend.command 0 2 frameRegs st)
+        (3*bits.length+3+ProducerFramingBudget.recordWriteSteps bits+1) d e ∧
+      e.stacks (st 0) = [] ∧ e.stacks (st 1) = work ∧
+      e.stacks (st 2) = encodeRecords (bits::acc) ∧ e.stacks (st 3) = [] ∧
+      (∀ i, (∀ j, st j ≠ i) → e.stacks i = d.stacks i) ∧
+      (∀ i, (∀ j, frameRegs j ≠ i) → e.regs i = d.regs i) := by
+  let v := d.regs (frameRegs 0)
+  let p := d.regs (frameRegs 1)
+  let flag := d.regs (frameRegs 2)
+  have hp : projectState frameRegs st d = filterState v p flag bits work (encodeRecords acc) [] := by
+    apply congrArg₂ StructuredProgram.State.mk
+    · funext i; fin_cases i <;> rfl
+    · funext i; fin_cases i <;> first | exact h0 | exact h1 | exact h2 | exact h3
+  let out := filterState true false flag [] work (encodeRecords (bits::acc)) []
+  let e := embedState frameRegs st d out
+  have h := FactorArchiveAppend.command_eval bits work acc v p flag
+  rw [← hp] at h
+  refine ⟨e,eval_liftCommand_from_state FactorArchiveAppend.command 0 2 frameRegs st d
+    frameRegs_inj hst h,?_,?_,?_,?_,?_,?_⟩
+  · exact embedState_stack frameRegs st d out hst 0
+  · exact embedState_stack frameRegs st d out hst 1
+  · exact embedState_stack frameRegs st d out hst 2
+  · exact embedState_stack frameRegs st d out hst 3
+  · intro i hi
+    apply embedState_stack_frame
+    rintro ⟨j,hj⟩
+    exact hi j hj
+  · intro i hi
+    apply embedState_register_frame
+    rintro ⟨j,hj⟩
+    exact hi j hj
+
+#print axioms sharedPorts
+#print axioms append_on_ports
+end GIR.Complexity.PhysicalProducerComposition

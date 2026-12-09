@@ -167,8 +167,6 @@ import GIR.Complexity.Mathematical.UniformResourceEnvelope
 
 import GIR.Complexity.Mathematical.ScheduledBatchFraming
 
-/-! Public import root. No final ETH theorem is asserted. -/
-
 import GIR.Complexity.Machine.ProducerChoiceExecution
 import GIR.Complexity.Machine.ProducerControl
 import GIR.Complexity.Machine.ProducerControlBridge
@@ -249,3 +247,6 @@ import GIR.Complexity.Machine.RetrievalSelection
 import GIR.Complexity.Machine.RetrievalTerm
 import GIR.Complexity.Machine.SignedRetrieval
 import GIR.Complexity.Machine.FactorArchiveAppend
+import GIR.Complexity.Machine.PhysicalProducerComposition
+
+/-! Public import root. No final ETH theorem is asserted. -/
