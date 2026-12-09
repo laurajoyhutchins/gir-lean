@@ -56,7 +56,7 @@ theorem unit_length (W : Nat) : (encodeTerm (unit W 1)).length = 4*W+5 := by
   have hs : (List.replicate W (1 : Nat)).sum = W := by
     induction W with
     | zero => rfl
-    | succ n ih => simp [List.replicate_succ,ih]
+    | succ n ih => simp [List.replicate_succ,ih,Nat.add_comm]
   have hz : (binaryNat 0).length = 1 := by decide
   have ho : (binaryNat 1).length = 1 := by decide
   unfold encodeTerm
@@ -155,11 +155,11 @@ theorem ready_after_unit (W : Nat) (a e : PairReplay.Data)
     apply hframe
     intro h
     apply hi
-    exact Fin.ext (congrArg Fin.val h)
+    exact Fin.ext (congrArg (fun j : Fin 52 => j.val) h)
   refine ⟨⟨?_,?_,?_,?_,?_⟩,?_,?_,?_,?_,?_,?_,?_⟩
   · change e.stacks 0 = encodeRecords (InsertionRecordIterator.records (scalar W 1))
     rw [h0]
-    simp [InsertionRecordIterator.records,encodeTerm,List.map_map,Function.comp_def]
+    rfl
   · rw [hv 10 (by decide)]; exact h10
   · intro i hi h0' h10'
     rw [hv i h0']; exact hlo i hi h0' h10'

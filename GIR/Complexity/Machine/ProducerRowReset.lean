@@ -115,7 +115,7 @@ theorem seedMany_eval (ps : List (Fin 52)) (d : Data) :
   | nil => exact .base (.skip d)
   | cons p ps ih =>
     have h := (seedOne_eval p d).seq (ih (seededOne p d))
-    simpa [seedMany,seededMany,List.length_cons,Nat.mul_succ,Nat.add_comm] using h
+    simpa [seedMany,seededMany,List.length_cons,Nat.mul_succ] using h
 
 theorem seededMany_stack (ps : List (Fin 52)) (hd : ps.Nodup) (d : Data) (i : Fin 52) :
     (seededMany ps d).stacks i = if i ∈ ps then false::d.stacks i else d.stacks i := by
@@ -154,10 +154,10 @@ theorem reset_ready (d : Data) :
     change (resetState d).stacks (PairReplay.stackMap i) = []
     rw [h]
     have hn : ¬ PairReplay.stackMap i ∈ terminators := by
-      simp only [terminators,List.mem_cons,List.mem_singleton]
+      simp only [terminators,List.mem_cons,List.not_mem_nil,or_false]
       rintro (he|he|he|he)
-      · exact h0' (Fin.ext (congrArg Fin.val he))
-      · exact h10' (Fin.ext (congrArg Fin.val he))
+      · exact h0' (Fin.ext (congrArg (fun j : Fin 52 => j.val) he))
+      · exact h10' (Fin.ext (congrArg (fun j : Fin 52 => j.val) he))
       · have hh := congrArg Fin.val he
         change i.val = 36 at hh
         omega
@@ -170,7 +170,7 @@ theorem reset_ready (d : Data) :
     change (resetState d).stacks (PairReplay.stackMap i) = []
     rw [h]
     have hn : ¬ PairReplay.stackMap i ∈ terminators := by
-      simp only [terminators,List.mem_cons,List.mem_singleton]
+      simp only [terminators,List.mem_cons,List.not_mem_nil,or_false]
       rintro (he|he|he|he)
       · have hh := congrArg Fin.val he
         change i.val = 0 at hh
@@ -178,7 +178,7 @@ theorem reset_ready (d : Data) :
       · have hh := congrArg Fin.val he
         change i.val = 10 at hh
         omega
-      · exact h36' (Fin.ext (congrArg Fin.val he))
+      · exact h36' (Fin.ext (congrArg (fun j : Fin 52 => j.val) he))
       · have hh := congrArg Fin.val he
         change i.val = 49 at hh
         have hb := i.isLt
