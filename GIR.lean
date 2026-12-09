@@ -160,6 +160,9 @@ import GIR.Complexity.Machine.ProducerControlTraversal
 import GIR.Complexity.Machine.ProducerControlMeasured
 import GIR.Complexity.Machine.ProducerMaskExecution
 import GIR.Complexity.Machine.ProducerChoiceExecution
+import GIR.Complexity.Machine.ProducerControlBridge
+import GIR.Complexity.Machine.ProducerUnaryRepeat
+import GIR.Complexity.Machine.ProducerArchiveCopy
 import GIR.Complexity.Machine.ProducerControlFixtures
 
 /-! Public import root. No final ETH theorem is asserted. -/
