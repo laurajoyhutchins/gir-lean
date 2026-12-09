@@ -310,5 +310,6 @@ import GIR.Complexity.Machine.ZeroExponentFrame
 import GIR.Complexity.Representation.AddressMismatchSpec
 import GIR.Complexity.Mathematical.NestedExecutionArithmetic
 import GIR.Complexity.Mathematical.ScheduledExecutionEnvelope
+import GIR.Complexity.Machine.ProducerCheckRowFrame
 
 /-! Public import root. No final ETH theorem is asserted. -/
