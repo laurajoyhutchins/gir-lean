@@ -1,3 +1,4 @@
+import GIR.Complexity.Machine.RetrievalFactorFold
 import GIR.Complexity.Machine.ProducerFieldLoader
 
 /-! The fixed candidate-record traversal. The outer list contains physical

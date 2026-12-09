@@ -136,7 +136,8 @@ theorem coordinates_eval (a : Data) (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
         change b.stacks (coordStacks 1) = _
         rw [embedState_stack coordRegs coordStacks a z coordStacks_inj 1]
         change encodeRecords (RetrievalCoordinates.words bs) = _
-        rw [initial_key,RetrievalCoordinates.words_degree]
+        rw [RetrievalCoordinates.words_degree]
+        exact (initial_key rs s t d (encodeRecords ((bs.map RetrievalCoordinates.degree).map binaryNat))).symm
       · change b.stacks (termStacks i) = _
         have h21 : termStacks i ≠ 21 := by
           intro h
@@ -211,7 +212,8 @@ theorem command_eval (a : Data) (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
       fin_cases i
       · rfl
       · rfl
-      · exact hqR.trans (by rw [hp8,hp20])
+      · change q.regs 8 = keep
+        exact hqR.trans (by rw [hp8,hp20])
     · funext i
       fin_cases i
       · exact (congrFun hqS 21).trans hp21
@@ -227,8 +229,10 @@ theorem command_eval (a : Data) (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
   let out := embedState emitRegs emitStacks q f
   have hf := eval_liftCommand_from_state RetrievalFactorEmission.command 0 2
     emitRegs emitStacks q emitRegs_inj emitStacks_inj he
-  refine ⟨(9*bs.length+5)+((u+1)+(1+(v+1))),out,by omega,
+  refine ⟨(9*bs.length+5)+((u+1)+(1+(v+1))),out,?_,
     hbRun.seq (hp.seq (hq.seq hf)),?_,?_,?_,?_,?_⟩
+  · change (9*bs.length+5)+((u+1)+(1+(v+1))) ≤ 2700*(s.length+2)^3+9*bs.length+8*payload.length+23
+    omega
   · exact embedState_stack emitRegs emitStacks q f emitStacks_inj 2
   · exact embedState_stack emitRegs emitStacks q f emitStacks_inj 0
   · have hframe : ¬ ∃ j, emitStacks j = 22 := by decide
@@ -254,7 +258,10 @@ theorem payload_width (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
       bs.length := by
     induction bs with
     | nil => rfl
-    | cons b bs ih => cases b <;> simp [RetrievalCoordinates.degree, ih]
+    | cons b bs ih =>
+      simp only [List.map_cons,List.sum_cons,List.length_cons]
+      rw [ih]
+      cases b <;> change 1+bs.length = bs.length+1 <;> omega
   rw [TermWords.payload_length]
   change 2*(binaryNat (GIR.Linear.coefficient s t d).natAbs).length +
     2*(((bs.map RetrievalCoordinates.degree).map binaryNat).map List.length).sum +
