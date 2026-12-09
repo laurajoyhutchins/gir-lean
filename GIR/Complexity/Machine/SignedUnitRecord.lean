@@ -149,12 +149,19 @@ theorem command_eval (W : Nat) (z : Int) (d : Data)
       (MeasuredPolynomialAccumulation.unit W z)) := by
     rw [hcs,Function.update_self,hb1,hb3,har 3 (by decide),hs]
     simp [MeasuredPolynomialFold.encodeTerm,MeasuredPolynomialAccumulation.unit,
-      termWords,TermWords.payload,hz]
+      termWords,TermWords.payload,hz] <;> rfl
   have hlen : (c.stacks 1).length = 4*W+5 := by
-    rw [hc1]
-    unfold MeasuredPolynomialFold.encodeTerm
-    rw [TermWords.payload_length]
-    simp [MeasuredPolynomialAccumulation.unit,termWords,hz]
+    have hs : (List.replicate W (1 : Nat)).sum = W := by
+      induction W with
+      | zero => rfl
+      | succ W ih =>
+        simp only [List.replicate_succ,List.sum_cons,ih]
+        omega
+    have hzero : (binaryNat 0).length = 1 := by decide
+    have hone : (Encoding.frame (binaryNat 1)).length = 3 := by decide
+    rw [hcs,Function.update_self,hb1]
+    simp only [List.length_cons,List.length_append,hone,encodeRecords_length,
+      List.map_replicate,List.length_replicate,hzero,hs]
     omega
   obtain ⟨e,he,hes⟩ := reverse_eval c hc2
   refine ⟨_,e,ha.seq (hb.seq (hc.seq he)),?_,?_,?_,?_⟩
@@ -163,6 +170,7 @@ theorem command_eval (W : Nat) (z : Int) (d : Data)
     have hone : (Encoding.frame (binaryNat 1)).length = 3 := by decide
     rw [hzero,hone]
     unfold allowance
+    simp only [List.length_cons,List.length_nil,Nat.zero_add]
     omega
   · simp [hes,hcs,hb0]
   · simp [hes]
