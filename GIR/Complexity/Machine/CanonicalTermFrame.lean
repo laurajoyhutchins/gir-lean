@@ -66,8 +66,11 @@ theorem normalize_eval (d : Data) (h1 : d.stacks 1 = []) (h2 : d.stacks 2 = []) 
   refine ⟨t,e,he,ht,?_,?_⟩
   · funext i
     fin_cases i
-    · have h := embedState_stack normRegs normStacks d b normStacks.injective 0
-      simpa [b,CanonicalWordProgram.state,CounterPrograms.value_eq_toNat,normStacks] using h
+    · change (embedState normRegs normStacks d b).stacks (normStacks 0) =
+        binaryNat (toNat (d.stacks 0))
+      rw [embedState_stack normRegs normStacks d b normStacks.injective 0]
+      change binaryNat (CounterPrograms.value (d.stacks 0)) = binaryNat (toNat (d.stacks 0))
+      rw [CounterPrograms.value_eq_toNat]
     · exact (embedState_stack normRegs normStacks d b normStacks.injective 1).trans h1.symm
     · exact (embedState_stack normRegs normStacks d b normStacks.injective 2).trans h2.symm
     · exact embedState_stack_frame normRegs normStacks d b 3 (by decide)
