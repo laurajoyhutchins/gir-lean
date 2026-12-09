@@ -92,7 +92,7 @@ theorem command_eval (axis : Nat) (v p flag : Bool) :
   rw [hd] at hr
   have h := hc.seq (hr.seq (replace_eval (digitWord axis) (List.replicate axis true) flag))
   rw [show 7*(axis+1)+5+(3*(axis+1)+3+3) = 10*(axis+1)+11 by omega] at h
-  simpa [List.replicate_succ] using h
+  simpa [command,List.replicate_succ] using h
 
 /-- The exact writer archive required by ProducerBatchAppend, not an
 alternative serialization. -/
