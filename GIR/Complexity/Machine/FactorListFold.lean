@@ -19,7 +19,7 @@ abbrev Pair := Poly × Poly
 def regs : Fin 68 → Fin 71 := Fin.castAdd 3
 def stackMap : Fin 52 → Fin 53 := Fin.castAdd 1
 theorem regs_inj : Function.Injective regs := Fin.castAdd_injective 68 3
-theorem stackMap_inj : Function.Injective stackMap := Fin.castAdd_injective 52 1
+theorem stacks_inj : Function.Injective stackMap := Fin.castAdd_injective 52 1
 def view (d : Data) := projectState regs stackMap d
 
 def ports : RecordPrograms.Ports 71 53 where
