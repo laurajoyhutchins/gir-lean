@@ -204,6 +204,7 @@ import GIR.Complexity.Machine.CoarseRowBudget
 import GIR.Complexity.Machine.CoarseCompleteProduct
 import GIR.Complexity.Asymptotics.CoarseProductArithmetic
 import GIR.Complexity.Machine.FactorListFold
+import GIR.Complexity.Machine.FactorListAdmission
 import GIR.Complexity.Machine.ProductFactorStep
 import GIR.Complexity.Machine.ProductHandoff
 
