@@ -42,6 +42,7 @@ jobs:
         run: |
           set -o pipefail
           case "${GITHUB_HEAD_REF:-}" in
+            proof/physical-producer-control) targets=(GIR.Complexity.Machine.ProducerControlFixtures) ;;
             integration/canonical-producer-resources) targets=(GIR.Complexity.Mathematical.ProducerResources GIR.Complexity.Machine.ProducerBatchAppend) ;;
             proof/complexity-enumeration) targets=(GIR.Complexity.Enumeration.EnumerationAccounting) ;;
             proof/complexity-incidence-partition) targets=(GIR.Complexity.Geography.IncidencePartition) ;;
