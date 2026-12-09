@@ -128,6 +128,29 @@ theorem afterTag_space_le {r s : Nat} (p : RecordPrograms.Ports r s) (a : State 
     simp only [List.length_append,List.length_nil,Nat.add_zero] at h
     omega
 
+/-- Only the two overwritten framing ports are cleared in this
+proof-side state. No additional physical allocation is implied. -/
+def workspace {r s : Nat} (p : RecordPrograms.Ports r s) (a : State r s) : State r s :=
+  RecordPrograms.state p a false true false [] []
+
+theorem state_workspace {r s : Nat} (p : RecordPrograms.Ports r s) (a : State r s)
+    (v pr f : Bool) (src out : List Bool) :
+    RecordPrograms.state p (workspace p a) v pr f src out =
+      RecordPrograms.state p a v pr f src out := by
+  apply congrArg₂ StructuredProgram.State.mk
+  · funext i
+    by_cases ht : i = p.tag <;> by_cases hp : i = p.present <;> by_cases hf : i = p.found <;>
+      simp_all [workspace,RecordPrograms.state,Function.update_apply]
+  · funext i
+    by_cases hs : i = p.source <;> by_cases ho : i = p.payload <;>
+      simp_all [workspace,RecordPrograms.state,Function.update_apply]
+
+theorem afterTag_workspace {r s : Nat} (p : RecordPrograms.Ports r s) (a : State r s)
+    (records : List (List Bool)) (suffix : List Bool) :
+    RecordPrograms.afterTag p (workspace p a) records suffix =
+      RecordPrograms.afterTag p a records suffix := by
+  cases records <;> simp only [RecordPrograms.afterTag,state_workspace]
+
 /-- Each visit has a local resource envelope. This bounds live space by
 the largest admitted body allowance, rather than the sum of callback
 times over the entire scan. The callback itself is still physically run. -/
@@ -238,6 +261,51 @@ theorem loop_fold_peak_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback 
       entries base ⟨h,rfl⟩
   exact ⟨n,next,hn,hfinal.1,hfinal.2,he⟩
 
+/-- A bound on the nonframing workspace and the largest admitted
+single visit suffices for the whole list. Membership and encoded suffix
+length are maintained once here, not by individual consumers. -/
+theorem loop_fold_peak_uniform_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r s)
+    (payload : α → List Bool) (cost : α → Nat)
+    (admitted : List α → State r s → Prop) (observe : State r s → β)
+    (update : β → α → β) (suffix : List Bool) (W C : Nat)
+    (contract : FoldContract p callback payload cost admitted observe update suffix)
+    (workspace_bound : ∀ es a, admitted es a → stackBits (workspace p a).stacks ≤ W)
+    (entries : List α) (base : State r s) (h : admitted entries base)
+    (visit_bound : ∀ e ∈ entries, 6*(payload e).length+cost e+6 ≤ C) :
+    ∃ n next, n ≤ 1+budget payload cost entries ∧ admitted [] next ∧
+      observe next = entries.foldl update (observe base) ∧
+      ProducerControl.PeakEval (W+(Encoding.encodeList id (entries.map payload)).length+suffix.length+C)
+        (RecordPrograms.loop p callback) n
+        (RecordPrograms.afterTag p base (entries.map payload) suffix)
+        (RecordPrograms.state p next false true false suffix []) := by
+  let L := (Encoding.encodeList id (entries.map payload)).length
+  let R := fun es a => admitted es a ∧
+    (∀ e ∈ es, e ∈ entries) ∧ (Encoding.encodeList id (es.map payload)).length ≤ L
+  have hc : FoldContract p callback payload cost R observe update suffix := by
+    intro e es a ha
+    obtain ⟨n,next,hn,hnext,hv,he⟩ := contract e es a ha.1
+    have hl := ha.2.2
+    change (Encoding.encodeList id ((e::es).map payload)).length ≤ L at hl
+    simp only [List.map_cons,Encoding.encodeList,List.length_cons,List.length_append,id_eq] at hl
+    exact ⟨n,next,hn,⟨hnext,fun x hx => ha.2.1 x (by simp [hx]),by omega⟩,hv,he⟩
+  have hs : ∀ es a, R es a →
+      stackBits (RecordPrograms.afterTag p a (es.map payload) suffix).stacks ≤ W+L+suffix.length := by
+    intro es a ha
+    have hw := workspace_bound es a ha.1
+    have hf := afterTag_space_le p (workspace p a) (es.map payload) suffix
+    rw [afterTag_workspace] at hf
+    have hl := ha.2.2
+    omega
+  obtain ⟨n,next,hn,ha,hv,he⟩ :=
+    loop_fold_peak_run p callback payload cost R observe update suffix (W+L+suffix.length+C) hc
+      (fun es a ha => (hs es a ha).trans (by omega))
+      (fun e es a ha => by
+        have ht := hs (e::es) a ha
+        have hv := visit_bound e (ha.2.1 e (by simp))
+        omega)
+      entries base ⟨h,fun _ hx => hx,le_rfl⟩
+  exact ⟨n,next,hn,ha.1,hv,he⟩
+
 /-- Full framed fold, including the two setup instructions. -/
 theorem iterate_fold_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r s)
     (payload : α → List Bool) (cost : α → Nat)
@@ -295,6 +363,7 @@ theorem iterate_visits_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback 
   rw [vendor_budget] at hn
   exact ⟨n,next,hn,ha.1,ha.2.2 next (.nil next),by simpa only [List.map_id] using he⟩
 
+#print axioms loop_fold_peak_uniform_run
 #print axioms loop_fold_peak_run
 #print axioms loop_peak_run
 #print axioms loop_fold_run
