@@ -61,24 +61,6 @@ theorem sum_partition (xs : List α) (ks : List Nat) (key : α → Option Nat)
     rw [hh,sum_map_add,sum_single ks k (f x) hn hk,hr]
     rfl
 
-/-- An indexed fold accumulates two independent additive resources.
-The invariant is arbitrary; charges are attached to list occurrences rather
-than distinct values, and the traversal is the original fold. -/
-theorem foldl_accumulate_bounds (xs : List α) (step : σ → α → σ)
-    (upper lower : α → Nat) (inv : σ → Nat → Nat → Prop)
-    (init : σ) (hi lo : Nat) (hinit : inv init hi lo)
-    (hstep : ∀ x ∈ xs, ∀ s h l, inv s h l →
-      inv (step s x) (h + upper x) (l + lower x)) :
-    inv (xs.foldl step init) (hi + (xs.map upper).sum) (lo + (xs.map lower).sum) := by
-  induction xs generalizing init hi lo with
-  | nil => simpa using hinit
-  | cons x xs ih =>
-    have hx := hstep x (by simp) init hi lo hinit
-    have ht := ih (step init x) (hi + upper x) (lo + lower x) hx
-      (fun y hy s h l hs => hstep y (by simp [hy]) s h l hs)
-    simpa [Nat.add_assoc] using ht
-
-#print axioms foldl_accumulate_bounds
 #print axioms sum_map_add
 #print axioms sum_map_zero
 #print axioms sum_partition

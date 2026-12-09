@@ -1,0 +1,95 @@
+import Lean
+
+/-! Ordered finite resource composition. The law is independent of the
+machine model and of any particular interpretation of the resources. -/
+namespace GIR
+
+structure ResourceAlgebra (R : Type) where
+  unit : R
+  combine : R → R → R
+  assoc : ∀ x y z, combine (combine x y) z = combine x (combine y z)
+  leftIdentity : ∀ x, combine unit x = x
+  rightIdentity : ∀ x, combine x unit = x
+
+namespace ResourceAlgebra
+
+/-- Compose charges in traversal order, including repeated occurrences. -/
+def total (a : ResourceAlgebra R) (charge : α → R) (xs : List α) : R :=
+  xs.foldr (fun x r => a.combine (charge x) r) a.unit
+
+/-- The state invariant is independent of the resource algebra. Each step
+must certify its own charge; the theorem does not assert a physical cost model. -/
+theorem foldl_preserves (a : ResourceAlgebra R) (xs : List α)
+    (step : σ → α → σ) (charge : α → R) (inv : σ → R → Prop)
+    (init : σ) (r : R) (hinit : inv init r)
+    (hstep : ∀ x ∈ xs, ∀ s q, inv s q →
+      inv (step s x) (a.combine q (charge x))) :
+    inv (xs.foldl step init) (a.combine r (a.total charge xs)) := by
+  induction xs generalizing init r with
+  | nil => simpa [total, a.rightIdentity] using hinit
+  | cons x xs ih =>
+    have hx := hstep x (by simp) init r hinit
+    have ht := ih (step init x) (a.combine r (charge x)) hx
+      (fun y hy s q hs => hstep y (by simp [hy]) s q hs)
+    simpa [total, a.assoc] using ht
+
+def natAdd : ResourceAlgebra Nat where
+  unit := 0
+  combine := Nat.add
+  assoc := Nat.add_assoc
+  leftIdentity := Nat.zero_add
+  rightIdentity := Nat.add_zero
+
+def natMax : ResourceAlgebra Nat where
+  unit := 0
+  combine := max
+  assoc := Nat.max_assoc
+  leftIdentity := by intro n; exact Nat.zero_max n
+  rightIdentity := by intro n; exact Nat.max_zero n
+
+/-- Independent resources can have different composition laws. -/
+def product (a : ResourceAlgebra R) (b : ResourceAlgebra S) :
+    ResourceAlgebra (R × S) where
+  unit := (a.unit, b.unit)
+  combine := fun x y => (a.combine x.1 y.1, b.combine x.2 y.2)
+  assoc := by intros; simp only [a.assoc, b.assoc]
+  leftIdentity := by intro x; cases x; simp only [a.leftIdentity, b.leftIdentity]
+  rightIdentity := by intro x; cases x; simp only [a.rightIdentity, b.rightIdentity]
+
+theorem total_product (a : ResourceAlgebra R) (b : ResourceAlgebra S)
+    (charge : α → R × S) (xs : List α) :
+    (a.product b).total charge xs =
+      (a.total (fun x => (charge x).1) xs, b.total (fun x => (charge x).2) xs) := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    change (a.product b).combine (charge x) ((a.product b).total charge xs) =
+      (a.combine (charge x).1 (a.total (fun y => (charge y).1) xs),
+        b.combine (charge x).2 (b.total (fun y => (charge y).2) xs))
+    rw [ih]
+    rfl
+
+theorem total_natAdd (charge : α → Nat) (xs : List α) :
+    natAdd.total charge xs = (xs.map charge).sum := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    change charge x + natAdd.total charge xs = charge x + (xs.map charge).sum
+    rw [ih]
+
+theorem total_natMax (charge : α → Nat) (xs : List α) :
+    natMax.total charge xs = (xs.map charge).foldr max 0 := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    change max (charge x) (natMax.total charge xs) =
+      max (charge x) ((xs.map charge).foldr max 0)
+    rw [ih]
+
+#print axioms foldl_preserves
+#print axioms total_product
+#print axioms total_natAdd
+#print axioms total_natMax
+
+end ResourceAlgebra
+end GIR

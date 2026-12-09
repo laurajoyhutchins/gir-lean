@@ -1,5 +1,6 @@
 import GIR.Algebra.CoefficientOwner
 import GIR.Foundations.FiniteSums
+import GIR.Foundations.ResourceFold
 
 /-! Support invariants for the actual sparse signed polynomial operations.
 No positivity or canonical-key assumption is required. -/
@@ -230,9 +231,12 @@ theorem degreeBounds_fold_map (w a : Nat) (xs : List α) (f : α → Poly)
     DegreeBounds w a (hi + (xs.map upper).sum) (lo + (xs.map lower).sum)
       ((xs.map f).foldl mul p) := by
   rw [List.foldl_map]
-  exact GIR.FiniteSums.foldl_accumulate_bounds xs (fun acc x => mul acc (f x))
-    upper lower (fun acc h l => DegreeBounds w a h l acc) p hi lo hp
-    (fun x hx acc h l ha => degreeBounds_mul acc (f x) ha (hf x hx))
+  have h := GIR.ResourceAlgebra.foldl_preserves
+    (GIR.ResourceAlgebra.natAdd.product GIR.ResourceAlgebra.natAdd)
+    xs (fun acc x => mul acc (f x)) (fun x => (upper x, lower x))
+    (fun acc q => DegreeBounds w a q.1 q.2 acc) p (hi, lo) hp
+    (fun x hx acc q ha => degreeBounds_mul acc (f x) ha (hf x hx))
+  simpa only [GIR.ResourceAlgebra.total_product, GIR.ResourceAlgebra.total_natAdd] using h
 
 /-- Canonical mapped product theorem. No auxiliary annotated polynomial list. -/
 theorem degreeBounds_product_map (w a : Nat) (xs : List α) (f : α → Poly)

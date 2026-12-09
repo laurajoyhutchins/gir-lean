@@ -41,4 +41,19 @@ example : DegreeBounds 2 0 4 2 (product 2 ([[([1,1],-3)], [([1,1],-3)]] : List P
     rcases hp with rfl | rfl <;> simp [DegreeBounds, StoredExponentsSatisfy]
   exact degreeBounds_product_map 2 0 _ id (fun _ => 2) (fun _ => 1) h
 
+-- Additive time and peak workspace compose differently, with the same fold.
+example (xs : List (Nat × Nat)) (init : Nat × Nat) :
+    xs.foldl (fun s x => (s.1 + x.1, max s.2 x.2)) init =
+      (init.1 + (xs.map Prod.fst).sum, max init.2 ((xs.map Prod.snd).foldr max 0)) := by
+  have h := GIR.ResourceAlgebra.foldl_preserves
+    (GIR.ResourceAlgebra.natAdd.product GIR.ResourceAlgebra.natMax)
+    xs (fun (s : Nat × Nat) x => (s.1 + x.1, max s.2 x.2)) id
+    (fun s q => s = q) init init rfl
+    (fun x _ s q hs => by subst s; rfl)
+  simpa only [GIR.ResourceAlgebra.total_product, GIR.ResourceAlgebra.total_natAdd,
+    GIR.ResourceAlgebra.total_natMax] using h
+
+example : (GIR.ResourceAlgebra.natAdd.product GIR.ResourceAlgebra.natMax).total
+    id [(3, 5), (3, 5), (2, 1)] = (8, 5) := by decide
+
 end GIRTests
