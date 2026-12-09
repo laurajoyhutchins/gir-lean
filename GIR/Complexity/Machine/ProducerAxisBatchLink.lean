@@ -50,7 +50,7 @@ theorem prepare_eval (d : Data) (b : Batch)
   refine ⟨e,?_,?_,?_,?_,?_,?_,?_⟩
   · have h := eval_liftCommand_from_state ProducerAxisWord.command 0 2
       batchRegs axisStacks d batchRegs_inj axisStacks_inj he
-    convert h using 1 <;> omega
+    simpa only [prepare, Nat.add_assoc] using h
   · exact embedState_stack batchRegs axisStacks d z axisStacks_inj 2
   · exact (embedState_stack batchRegs axisStacks d z axisStacks_inj 0).trans hd.symm
   · exact embedState_stack batchRegs axisStacks d z axisStacks_inj 1
@@ -61,9 +61,8 @@ theorem prepare_eval (d : Data) (b : Batch)
     rcases hi with h | h
     · have hl : 55 ≤ (axisStacks j).val := by fin_cases j <;> decide
       rw [hj] at hl; omega
-    · subst i
-      have hn : ∀ j : Fin 4, axisStacks j ≠ 56 := by decide
-      exact hn j hj
+    · have hn : ∀ j : Fin 4, axisStacks j ≠ 56 := by decide
+      exact hn j (hj.trans h)
   · intro i hi
     apply embedState_register_frame
     rintro ⟨j,hj⟩
