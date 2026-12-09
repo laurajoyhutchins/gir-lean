@@ -173,7 +173,7 @@ def sumPrefix (emit : α → Option Poly) (xs : List α) (i : Nat) : Poly :=
     | none => a
     | some p => add a p) []
 
-private theorem sumFold_mass (emit : α → Option Poly) (xs : List α)
+theorem sumFold_mass (emit : α → Option Poly) (xs : List α)
     (acc : Poly) (C : Nat)
     (h : ∀ x ∈ xs, ∀ p, emit x = some p → coefficientMass p ≤ C) :
     coefficientMass (xs.foldl (fun a x => match emit x with
