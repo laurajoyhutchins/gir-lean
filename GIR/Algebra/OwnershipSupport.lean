@@ -2,6 +2,9 @@ import GIR.Algebra.OwnershipQuotient
 
 namespace GIR.Algebra
 
+/-- Cardinality of the bounded ownership key universe. -/
+abbrev ownerSlots (c a : Nat) := (c+1)*(c+2)^a
+
 /-- Exact finite universe of projected ownership keys. -/
 def ownerKeys (c : Nat) : Nat → List Exponent
   | 0 => (List.range (c+1)).map (fun d => [d])
