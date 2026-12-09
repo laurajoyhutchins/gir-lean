@@ -87,19 +87,19 @@ theorem terminal_dimensions :
     reduced_terminal_rows_le raw (canonicalRaw_clause_nodup F),
     GIR.SAT.Occurrence.reduce_validGraph n (toGIR raw) (canonicalRaw_validInput F hw)⟩
 
-def consumerAllowance (r N : Nat) (f : Formula) : Nat :=
+def consumerAllowance (r N : Nat) (f : GIR.CNF.Formula) : Nat :=
   ScheduledStreamInput.inputBound 1 r r N f +
     ScheduledStreamInput.timeBound 1 r r N f +
     234*scheduledBucketExponent 1 r r N f+365
 
 /-- The two nested advice trees, the axis loop and the mask recursion.
 The outer collector's batch-emission charge is separate. -/
-def enumerationCharge (r N : Nat) (f : Formula) : Nat :=
+def enumerationCharge (r N : Nat) (f : GIR.CNF.Formula) : Nat :=
   let s := preparedView (scheduledPrepared 1 r r N f)
   prefixVisits (domainCard s.domains) (adviceNodeCount s.domains)
     s.width (maskNodeCount s.incidences.length (scheduledCap 1 r r N))
 
-theorem enumerationCharge_le (r N : Nat) (f : Formula)
+theorem enumerationCharge_le (r N : Nat) (f : GIR.CNF.Formula)
     (hr : 3 ≤ r) (hv : validGraph N (f.map (List.map Prod.fst)) = true) :
     enumerationCharge r N f ≤ (5*N+4)*batchCount 1 r r N f := by
   let p := scheduledPrepared 1 r r N f
@@ -135,7 +135,7 @@ theorem enumerationCharge_le (r N : Nat) (f : Formula)
   rw [show 2*(N+1)+3*N+2 = 5*N+4 by omega] at h
   exact h
 
-theorem batchCount_le_consumerAllowance (r N : Nat) (f : Formula) :
+theorem batchCount_le_consumerAllowance (r N : Nat) (f : GIR.CNF.Formula) :
     batchCount 1 r r N f ≤ consumerAllowance r N f := by
   let s := preparedView (scheduledPrepared 1 r r N f)
   let J := batchCount 1 r r N f
@@ -150,7 +150,7 @@ theorem batchCount_le_consumerAllowance (r N : Nat) (f : Formula) :
 
 /-- Prefix work has a polynomial multiplier of the already bounded stream
 allowance, rather than a new exponential factor. -/
-theorem enumerationCharge_le_consumer (r N : Nat) (f : Formula)
+theorem enumerationCharge_le_consumer (r N : Nat) (f : GIR.CNF.Formula)
     (hr : 3 ≤ r) (hv : validGraph N (f.map (List.map Prod.fst)) = true) :
     enumerationCharge r N f ≤ (5*N+4)*consumerAllowance r N f :=
   (enumerationCharge_le r N f hr hv).trans
