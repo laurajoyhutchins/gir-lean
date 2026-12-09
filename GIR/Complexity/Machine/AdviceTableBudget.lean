@@ -77,7 +77,7 @@ theorem typed_loop_peak_eval (s : Mask) (B : Nat) (a : SignedTotals)
     intro e he
     have hm : e.2.natAbs ≤ mass entries := by
       unfold mass
-      exact List.single_le_sum (fun x _ => Nat.zero_le x) (List.mem_map.mpr ⟨e,he,rfl⟩)
+      exact List.single_le_sum (fun x _ => Nat.zero_le x) e.2.natAbs (List.mem_map.mpr ⟨e,he,rfl⟩)
     have hc := visit_cost_le s.length B e (hw e he) (by omega)
     omega
   obtain ⟨n,next,hn,hnext,hv,he⟩ :=

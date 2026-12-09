@@ -207,8 +207,6 @@ theorem callback_eval (cap : List Bool) (axis K : Nat) (w : TermWords) (ws : Lis
   · simpa only [d,state_totals] using hv
   · rw [hout]; exact he
 
-/-- The existing record loop, with a remaining-list indexed invariant.
-Each iteration reduces the mass still available to subsequent callbacks. -/
 /-- Only the persistent cap, axis cursor and two magnitude buckets
 remain outside the overwritten record ports at a loop boundary. -/
 theorem workspace_bits_le (cap : List Bool) (axis K : Nat) (ws : List TermWords)
@@ -273,8 +271,6 @@ theorem loop_eval (cap : List Bool) (axis K : Nat) (ws : List TermWords)
   obtain ⟨t,next,ht,hfinal,hvalue,he⟩ := loop_peak_eval cap axis K ws base h suffix
   exact ⟨t,next,ht,hfinal,hvalue,he.1⟩
 
-/-- No callback premise remains: this is the actual finite polynomial
-iterator with all record decoding and contribution calls charged. -/
 /-- Persistent workspace, framed input and the maximum local term
 allowance bound the full polynomial command, including setup. -/
 def peakBudget (cap : List Bool) (axis K : Nat) (ws : List TermWords) (suffix : List Bool) : Nat :=
