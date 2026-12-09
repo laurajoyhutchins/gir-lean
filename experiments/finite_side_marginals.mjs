@@ -9,7 +9,7 @@ function pc(x){let n=0;while(x){x&=x-1n;n++;}return n;}
 
 function* subsets(bits,r,start=0,x=0n){if(!r){yield x;return;}for(let i=start;i<=bits.length-r;i++)yield* subsets(bits,r-1,i+1,x|bits[i]);}
 
-function sideMeasurements(p,b,axis,{single=false,maxCells=200000,maxWeight=4096,maxBits=128}={}){
+function sideMeasurements(p,b,axis,{single=false,reduced=false,maxCells=200000,maxWeight=4096,maxBits=128}={}){
  if(b.left[axis]===b.right[axis])return {status:"excluded",reason:"coincident labels"};
  if(!Number.isSafeInteger(p.k)||p.k<1||p.u!==2*p.k||p.r<0||p.r>=p.k||axis<0||axis>=p.u)throw Error("parameters");
  const bit=1n<<BigInt(axis),bits=Array.from({length:p.u},(_,a)=>1n<<BigInt(a)).filter(x=>x!==bit),forms=[],rows=new Map(),scales=new Map();
@@ -24,8 +24,16 @@ function sideMeasurements(p,b,axis,{single=false,maxCells=200000,maxWeight=4096,
   const count=levels.reduce((z,j)=>z+choose(p.u-1,j),0n);
   if(count*BigInt(ts.length)>BigInt(maxCells-cells))return {status:"excluded",reason:"measurement cells"};
   cells+=Number(count)*ts.length;
+  // At r=1, sum of all singleton disjointness hints is c times
+  // the total hint. Omit one coordinate without dividing.
+  let omit=0n;
+  if(reduced&&!single&&p.r===1){
+   let best=-1;
+   for(const V of bits){const w=ts.filter(t=>!(V&t.S)).length;if(w>best){best=w;omit=V;}}
+  }
   const local=[];
   for(const j of levels)for(const V of subsets(bits,j)){
+   if(V===omit&&omit!==0n)continue;
    const weights=new Map();
    for(const t of ts)if(!(V&t.S))weights.set(t.v,(weights.get(t.v)||0)+1);
    if(!weights.size)continue;
@@ -37,6 +45,7 @@ function sideMeasurements(p,b,axis,{single=false,maxCells=200000,maxWeight=4096,
    for(const {V,index} of local){
     let a=0n;
     if(single){const m=pc(S&V);for(let j=0;j<=m;j++)a+=(j%2?-1n:1n)*choose(m,j)*(D/div[j]);}
+    else if(omit!==0n&&(S&omit))a=V===0n?1n-BigInt(c):(V&S)?0n:1n;
     else if((V&S)===V)a=pc(V)%2?-1n:1n;
     if(a){if((a<0n?-a:a).toString(2).length>maxBits)return {status:"excluded",reason:"decoder bits"};row.set(index,a);}
    }
@@ -60,8 +69,8 @@ function test(){
   const u=2*k,ss=[...subsets(Array.from({length:u},(_,i)=>1n<<BigInt(i)),k)];
   for(let axis=0;axis<u;axis++)for(let variant=0;variant<3;variant++){
    const b={left:Array(u).fill(0),right:Array(u).fill(1),slots:ss.filter((_,i)=>variant!==1||i%3!==0).map((S,i)=>({S,v:variant===2?i%3:i,id:i}))};
-   for(const single of [false,true]){
-    const f=sideMeasurements({k,r,u},b,axis,{single});
+   for(const [single,reduced] of [[false,false],[true,false],...(r===1?[[false,true]]:[])]){
+    const f=sideMeasurements({k,r,u},b,axis,{single,reduced});
     if(f.status!=="factored")throw Error("test refusal");
     cases++;rows+=f.rows.size;scaled+=[...f.scales.values()].filter(x=>x>1n).length;
    }
