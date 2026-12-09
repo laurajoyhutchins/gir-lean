@@ -267,7 +267,7 @@ theorem reloadAssignments_eval {r s : Nat} (p : Ports r s) (v : Valid p)
   have ha' := stable z d a ho ha
   obtain ⟨next,hf,hready,hsrc,htmp,hout⟩ := loadAssignments_eval p v src tmp
     hsr hsb hst htr htb n A stable z a hs' hr hb' hp' ht' ha'
-  rw [hn,hb,hp,List.length_replicate,List.length_replicate,List.length_nil] at he
+  simp only [hn,hb,hp,List.length_replicate,List.length_nil] at he
   have hh := he.seq hf
   have hcost : 2*(old+old+0)+9+(14*n+10) = 4*old+14*n+19 := by omega
   rw [hcost] at hh
