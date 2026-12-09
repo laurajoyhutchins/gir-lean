@@ -157,4 +157,7 @@ import GIR.Complexity.Machine.CoarseSimulation
 import GIR.Complexity.Asymptotics.CoarseSimulationArithmetic
 import GIR.Complexity.Machine.CoarseSimulationBlocks
 
+import GIR.Complexity.Mathematical.ProducerResources
+import GIR.Complexity.Machine.ProducerBatchAppend
+
 /-! Public import root. No final ETH theorem is asserted. -/
