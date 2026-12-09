@@ -32,12 +32,17 @@ def ports (R S : Nat) : Ports (150+R) (113+S) :=
   ⟨⟨146,by omega⟩,⟨147,by omega⟩,⟨148,by omega⟩,⟨149,by omega⟩,
     ⟨110,by omega⟩,⟨111,by omega⟩,⟨112,by omega⟩⟩
 theorem ports_valid (R S : Nat) : Valid (ports R S) := by
-  constructor <;> decide
+  constructor <;> intro h <;> have hh := congrArg Fin.val h <;> simp [ports] at hh
 
 def accepted (R S : Nat) : Code R S :=
   liftCommand ClusterLifecycle.accepted 0 0 (regs R) (stackMap S)
+def visitWith {R S : Nat} (check prepare : Code R S)
+    (coreCommand : ClusterProducerReset.Code) : Code R S :=
+  .seq check (.ite (flag R)
+    (.seq prepare (liftCommand coreCommand 0 0 (regs R) (stackMap S))) (.base .skip))
+
 def visit {R S : Nat} (check prepare : Code R S) : Code R S :=
-  .seq check (.ite (flag R) (.seq prepare (accepted R S)) (.base .skip))
+  visitWith check prepare ClusterLifecycle.accepted
 def command {R S : Nat} (check prepare : Code R S) : Code R S :=
   assignments (ports R S) (visit check prepare)
 
@@ -80,6 +85,94 @@ theorem boundary_stable {R S : Nat} (W M : Nat) (emit : Mask → Option Poly)
         omega
   exact ⟨by rw [hv]; exact ha.1,hP a b h ha.2⟩
 
+/-- Compose actual check, preparation and arithmetic traces at the next
+ordered leaf. The predicate Q describes the live prepared source and is
+consumed by the accepted execution; it is not an execution oracle. -/
+theorem leaf_contract_from_execution {R S : Nat} (W M : Nat)
+    (emit : Mask → Option Poly) (admitted : Mask → Bool) (ws : List Mask)
+    (check prepare : Code R S) (coreCommand : ClusterProducerReset.Code)
+    (C F L : Nat) (P : Data R S → Prop) (Q : Mask → Data R S → Prop)
+    (hP : ServiceFrame P)
+    (hReject : ∀ bits, admitted bits = false → emit bits = none) :
+    let A := Boundary W M emit P
+    let Ap := Prepared W M emit P
+    (∀ seen path rest cap d, ws = seen++path.reverse::rest →
+      MaskRep (ports R S) A ⟨0,cap,path,true,true,seen⟩ d →
+      ∃ n e, n ≤ C ∧ Eval check n d e ∧
+        MaskRep (ports R S) A ⟨0,cap,path,true,true,seen⟩ e ∧
+        e.regs (flag R) = admitted path.reverse) →
+    (∀ seen path rest cap d, ws = seen++path.reverse::rest →
+      admitted path.reverse = true →
+      MaskRep (ports R S) A ⟨0,cap,path,true,true,seen⟩ d →
+      ∃ n e, n ≤ F ∧ Eval prepare n d e ∧
+        MaskRep (ports R S) Ap ⟨0,cap,path,true,true,seen⟩ e ∧ Q path.reverse e) →
+    (∀ seen bits rest (d : Data R S), ws = seen++bits::rest →
+      admitted bits = true → Prepared W M emit P seen d → Q bits d →
+      ∃ t out, Eval coreCommand t (view d) out ∧ t ≤ L ∧
+        ClusterLifecycle.boundary W M
+          (sumPrefix emit (seen++[bits]) (seen++[bits]).length) out) →
+    OrderedLeafContract (ports R S) (visitWith check prepare coreCommand) A
+      (C+F+L+2) ws := by
+  dsimp only
+  let A := Boundary W M emit P
+  let Ap := Prepared W M emit P
+  intro hcheck hprepare hexecute seen path rest cap d hsplit hd
+  obtain ⟨c,a,hc,hea,ha,hflag⟩ := hcheck seen path rest cap d hsplit hd
+  by_cases hg : admitted path.reverse = true
+  · obtain ⟨p,b,hp,heb,hb,hsource⟩ := hprepare seen path rest cap a hsplit hg ha
+    obtain ⟨t,out,ht,htcost,hout⟩ := hexecute seen path.reverse rest b
+      hsplit hg hb.2.2.2.2.2 hsource
+    let e := embedState (regs R) (stackMap S) b out
+    have he' := eval_liftCommand_from_state coreCommand 0 0
+      (regs R) (stackMap S) b (regs_inj R) (stackMap_inj S) ht
+    have hview : view e = out :=
+      projectState_embed (regs R) (stackMap S) b out (regs_inj R) (stackMap_inj S)
+    have hregs (i : Fin (150+R)) (hi : 145 ≤ i.val) : e.regs i = b.regs i := by
+      apply embedState_register_frame
+      rintro ⟨j,hj⟩
+      have hh := congrArg (fun v : Fin (150+R) => v.val) hj
+      change j.val = i.val at hh
+      omega
+    have hstacks (i : Fin (113+S)) (hi : 110 ≤ i.val) : e.stacks i = b.stacks i := by
+      apply embedState_stack_frame
+      rintro ⟨j,hj⟩
+      have hh := congrArg (fun v : Fin (113+S) => v.val) hj
+      change j.val = i.val at hh
+      omega
+    have hA : A (appendAssignment path.reverse seen) e := by
+      change ClusterLifecycle.boundary W M
+        (sumPrefix emit (seen++[path.reverse]) (seen++[path.reverse]).length) (view e) ∧ P e
+      rw [hview]
+      exact ⟨hout,hP b e hregs hstacks hb.2.2.2.2.2.2⟩
+    have hflag' : a.regs (flag R) = true := hflag.trans hg
+    have hbranch : Eval (.ite (flag R)
+        (.seq prepare (liftCommand coreCommand 0 0 (regs R) (stackMap S))) (.base .skip))
+        (p+(t+1)+1) a e := .ite_true hflag' (heb.seq he')
+    refine ⟨c+(p+(t+1)+1),e,by omega,hea.seq hbranch,?_⟩
+    rcases hb with ⟨hR,hD,hN,hC,hPath,_⟩
+    exact ⟨(hregs _ (by change 145 ≤ 149; decide)).trans hR,
+      (hregs _ (by change 145 ≤ 148; decide)).trans hD,
+      (hstacks _ (by change 110 ≤ 110; decide)).trans hN,
+      (hstacks _ (by change 110 ≤ 111; decide)).trans hC,
+      (hstacks _ (by change 110 ≤ 112; decide)).trans hPath,hA⟩
+  · have hfalse : admitted path.reverse = false := by
+      cases h : admitted path.reverse
+      · rfl
+      · exact False.elim (hg h)
+    have hemit : emit path.reverse = none := hReject _ hfalse
+    have hbranch : Eval (.ite (flag R)
+        (.seq prepare (liftCommand coreCommand 0 0 (regs R) (stackMap S))) (.base .skip)) 1 a a :=
+      .ite_false (hflag.trans hfalse) (.base (.skip _))
+    rcases ha with ⟨hR,hD,hN,hC,hPath,hA⟩
+    have hA' : A (appendAssignment path.reverse seen) a := by
+      change ClusterLifecycle.boundary W M
+        (sumPrefix emit (seen++[path.reverse]) (seen++[path.reverse]).length) (view a) ∧ P a
+      rw [ClusterLifecycle.next_prefix,hemit]
+      exact hA
+    exact ⟨c+1,a,by omega,hea.seq hbranch,⟨hR,hD,hN,hC,hPath,hA'⟩⟩
+
+#print axioms leaf_contract_from_execution
+
 /-- One concrete controller leaf. The two service obligations require
 actual physical execution and exact checked/serialized output on the
 same live state and actual assignment path. They preserve all enclosing
@@ -117,60 +210,24 @@ theorem leaf_contract {R S : Nat} (r N : Nat) (f : GIR.CNF.Formula)
   let s := preparedView (scheduledPrepared 1 r r N f)
   let emit := emission s (s.unpack eta) (s.unpack gamma) axis color mask
   let M := producerDimension r N f
-  let A := Boundary s.width M emit P
-  let Ap := Prepared s.width M emit P
-  intro hcheck hprepare seen path rest cap d hsplit hd
-  obtain ⟨c,a,hc,hea,ha,hflag⟩ := hcheck seen path rest cap d hsplit hd
-  let x := clusterAssignment s axis color path.reverse
-  by_cases hg : s.localChecks (s.unpack eta) (s.unpack gamma) axis color x = true
-  · obtain ⟨p,b,hp,heb,hb,hsource⟩ := hprepare seen path rest cap a hsplit hg ha
-    obtain ⟨t,out,ht,htcost,hout⟩ := ClusterLifecycle.accepted_eval r N f hr hv
-      eta gamma he axis color mask seen path.reverse rest (view b) hsplit hg hb.2.2.2.2.2.1 hsource
-    let e := embedState (regs R) (stackMap S) b out
-    have he' := eval_liftCommand_from_state ClusterLifecycle.accepted 0 0
-      (regs R) (stackMap S) b (regs_inj R) (stackMap_inj S) ht
-    have hview : view e = out :=
-      projectState_embed (regs R) (stackMap S) b out (regs_inj R) (stackMap_inj S)
-    have hregs (i : Fin (150+R)) (hi : 145 ≤ i.val) : e.regs i = b.regs i := by
-      apply embedState_register_frame
-      rintro ⟨j,hj⟩
-      have hh := congrArg (fun v : Fin (150+R) => v.val) hj
-      change j.val = i.val at hh
-      omega
-    have hstacks (i : Fin (113+S)) (hi : 110 ≤ i.val) : e.stacks i = b.stacks i := by
-      apply embedState_stack_frame
-      rintro ⟨j,hj⟩
-      have hh := congrArg (fun v : Fin (113+S) => v.val) hj
-      change j.val = i.val at hh
-      omega
-    have hA : A (appendAssignment path.reverse seen) e := by
-      change ClusterLifecycle.boundary s.width M
-        (sumPrefix emit (seen++[path.reverse]) (seen++[path.reverse]).length) (view e) ∧ P e
-      rw [hview]
-      exact ⟨hout,hP b e hregs hstacks hb.2.2.2.2.2.2⟩
-    have hflag' : a.regs (flag R) = true := hflag.trans hg
-    have hbranch : Eval (.ite (flag R) (.seq prepare (accepted R S)) (.base .skip))
-        (p+(t+1)+1) a e := .ite_true hflag' (heb.seq he')
-    refine ⟨c+(p+(t+1)+1),e,by omega,hea.seq hbranch,?_⟩
-    rcases hb with ⟨hR,hD,hN,hC,hPath,_⟩
-    exact ⟨(hregs _ (by decide)).trans hR,(hregs _ (by decide)).trans hD,
-      (hstacks _ (by decide)).trans hN,(hstacks _ (by decide)).trans hC,
-      (hstacks _ (by decide)).trans hPath,hA⟩
-  · have hfalse : s.localChecks (s.unpack eta) (s.unpack gamma) axis color x = false := by
-      cases h : s.localChecks (s.unpack eta) (s.unpack gamma) axis color x
-      · rfl
-      · exact False.elim (hg h)
-    have hemit : emit path.reverse = none := by
-      simp [emit,emission,x,hfalse]
-    have hbranch : Eval (.ite (flag R) (.seq prepare (accepted R S)) (.base .skip)) 1 a a :=
-      .ite_false (hflag.trans hfalse) (.base (.skip _))
-    rcases ha with ⟨hR,hD,hN,hC,hPath,hA⟩
-    have hA' : A (appendAssignment path.reverse seen) a := by
-      change ClusterLifecycle.boundary s.width M
-        (sumPrefix emit (seen++[path.reverse]) (seen++[path.reverse]).length) (view a) ∧ P a
-      rw [ClusterLifecycle.next_prefix,hemit]
-      exact hA
-    exact ⟨c+1,a,by omega,hea.seq hbranch,⟨hR,hD,hN,hC,hPath,hA'⟩⟩
+  let admitted := fun bits => s.localChecks (s.unpack eta) (s.unpack gamma)
+    axis color (clusterAssignment s axis color bits)
+  let Q := fun (bits : Mask) (d : Data R S) => (view d).stacks 107 = encodeRecords
+    ((clusterFactors s (s.unpack eta) axis color (s.incidences.zip mask)
+      (clusterAssignment s axis color bits)).map FactorListFold.encode)
+  intro hcheck hprepare
+  have hReject (bits : Mask) (h : admitted bits = false) : emit bits = none := by
+    change (if admitted bits then some (product s.width
+      (clusterFactors s (s.unpack eta) axis color (s.incidences.zip mask)
+        (clusterAssignment s axis color bits))) else none) = none
+    rw [h]
+    rfl
+  apply leaf_contract_from_execution s.width M emit admitted (assignmentWords s axis color)
+    check prepare ClusterLifecycle.accepted C F (ClusterLifecycle.allowance M) P Q hP
+      hReject hcheck hprepare
+  intro seen bits rest d hsplit haccepted hready hsource
+  exact ClusterLifecycle.accepted_eval r N f hr hv eta gamma he axis color mask
+    seen bits rest (view d) hsplit haccepted hready.1 hsource
 
 /-- Complete assignment-controller execution with an exact final
 cluster polynomial, including all repeated reseeding and rejected
