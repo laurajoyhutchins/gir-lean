@@ -28,6 +28,7 @@ theorem next_prefix (emit : Mask → Option Poly) (pre : List Mask) (bits : Mask
       | none => sumPrefix emit pre pre.length
       | some q => add (sumPrefix emit pre pre.length) q := by
   simp only [sumPrefix_all,List.foldl_append,List.foldl_cons,List.foldl_nil]
+  rfl
 
 /-- The obsolete right operand is an actual earlier factor or the
 empty initial archive. Both it and the once-loaded scalar fit in the
@@ -163,6 +164,7 @@ theorem allowance_polynomial (M : Nat) :
   let Z := M+3
   have hz : 0 < Z := by dsimp [Z]; omega
   have hf := FactorListFold.foldBudget_polynomial M
+  change FactorListFold.foldBudget M ≤ (17025+30000*31^5)*Z^11 at hf
   have ha := FactorListFold.archiveAllowance_polynomial M
   have h5 : Z^5 ≤ Z^11 := Nat.pow_le_pow_right hz (by decide)
   have h8 : Z^8 ≤ Z^11 := Nat.pow_le_pow_right hz (by decide)
