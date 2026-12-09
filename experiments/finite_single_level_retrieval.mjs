@@ -23,6 +23,17 @@ function scaledCoefficients(k,r){
  return {scale,coefficients};
 }
 
+function scaledCoefficientsFast(k,r){
+ const divisors=Array.from({length:r+1},(_,j)=>choose(k-j,r-j));
+ const scale=divisors.reduce(lcm,1n),coefficients=[scale/divisors[0]];
+ for(let m=0;m<r;m++){
+  const numerator=-coefficients[m]*BigInt(k-r+m),denominator=BigInt(r-m);
+  if(numerator%denominator!==0n)throw Error("coefficient divisibility");
+  coefficients.push(numerator/denominator);
+ }
+ return {scale,coefficients};
+}
+
 function popcount(x){let s=0;while(x){x&=x-1n;s++;}return s;}
 
 function* slots(n,k,start=0,mask=0n){if(k===0){yield mask;return;}for(let i=start;i<=n-k;i++)yield* slots(n,k-1,i+1,mask|(1n<<BigInt(i)));}
@@ -35,6 +46,8 @@ function selfTestSingleLevel(){
  let cases=0,slotPairs=0,booleanCases=0;
  for(let k=1;k<=5;k++)for(let r=0;r<k;r++){
   const p=parameters(k,r),{scale,coefficients}=scaledCoefficients(k,r),masks=[...slots(2*k,k)],keys=[...slots(2*k,r)];
+  const fast=scaledCoefficientsFast(k,r);
+  if(fast.scale!==scale||coefficients.some((c,j)=>c!==fast.coefficients[j]))throw Error("fast coefficients");
   if(BigInt(keys.length)!==p.H||BigInt(masks.length)!==p.L)throw Error("cardinality");
   for(const V of keys){const c=masks.filter(T=>!(T&V)).length;if(BigInt(c)!==p.maxHint||BigInt(c)>=1n<<BigInt(p.width))throw Error("width");}
   for(const S of masks)for(const T of masks){
@@ -60,4 +73,4 @@ function selfTestSingleLevel(){
  }
  return {parameterCases:cases,slotPairs,booleanRecoveries:booleanCases};
 }
-export {parameters,scaledCoefficients,selfTestSingleLevel};
+export {parameters,scaledCoefficients,scaledCoefficientsFast,selfTestSingleLevel};
