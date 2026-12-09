@@ -1,4 +1,5 @@
 import GIR.Complexity.Machine.RetrievalFactorPacket
+import GIR.Complexity.Machine.ArchiveTransfer
 import GIR.Complexity.Machine.ProducerFrameMachine
 import GIR.Complexity.Machine.ProducerWorkspaceReset
 
@@ -61,24 +62,6 @@ def command : Code := RecordPrograms.iterate outer callback
 
 /-- Both transfer calls use the same exact stack and register frame.
 No second input-specific or output-specific transfer proof is needed. -/
-private theorem transfer_eval (src dst : Fin 126) (hne : src ≠ dst)
-    (a : Data) (bits : List Bool) (hsrc : a.stacks src = bits.reverse)
-    (hdst : a.stacks dst = []) :
-    ∃ b, Eval (.call (StackRoutines.transferProgram src dst 142 143))
-        (3*bits.length+3) a b ∧
-      b.stacks src = [] ∧ b.stacks dst = bits ∧
-      (∀ i, i ≠ src → i ≠ dst → b.stacks i = a.stacks i) ∧
-      (∀ j, j ≠ 142 → j ≠ 143 → b.regs j = a.regs j) := by
-  let b : Data := ⟨readRegs a.regs 142 143 none,StackRoutines.transferStacks src dst a.stacks⟩
-  have ht := ListRegisterProgram.transfer_run src dst (142 : Fin 148) 143 hne
-    (by decide) a.regs a.stacks
-  rw [hsrc,List.length_reverse] at ht
-  refine ⟨b,.call _ ht,StackRoutines.transferStacks_src _ _ _ hne,?_,?_,?_⟩
-  · change (StackRoutines.transferStacks src dst a.stacks) dst = bits
-    rw [StackRoutines.transferStacks_dst,hsrc,hdst,List.reverse_reverse,List.append_nil]
-  · exact fun i hi hj => StackRoutines.transferStacks_frame src dst i a.stacks hi hj
-  · exact fun j hi hj => StackRoutines.readRegs_frame _ _ _ _ _ hi hj
-
 private theorem output_transfer_eval (a : Data) (bits : List Bool)
     (h0 : a.stacks 0 = bits) (h124 : a.stacks 124 = []) :
     ∃ b, Eval takeOutput (3*bits.length+3) a b ∧
@@ -86,7 +69,7 @@ private theorem output_transfer_eval (a : Data) (bits : List Bool)
       (∀ i, i ≠ 0 → i ≠ 124 → b.stacks i = a.stacks i) ∧
       (∀ j, j ≠ 142 → j ≠ 143 → b.regs j = a.regs j) := by
   obtain ⟨b,he,hs,hd,hf,hr⟩ :=
-    transfer_eval 0 124 (by decide) a bits.reverse (by simpa using h0) h124
+    ArchiveTransfer.reverse_eval 0 124 142 143 (by decide) (by decide) a bits.reverse (by simpa using h0) h124
   exact ⟨b,by simpa [takeOutput] using he,hs,hd,hf,hr⟩
 
 /-- Exact writer invocation on the reserved outer ports. -/
@@ -158,7 +141,7 @@ theorem callback_eval (input output : List Bool) (T : Nat) (a : Data)
       b.stacks 125 = true::(Encoding.frame output++out) ∧
       b.regs 145 = false ∧ b.regs 146 = true ∧ b.regs 147 = false := by
   obtain ⟨c,hc,hc124,hc81,hcf,hcr⟩ :=
-    transfer_eval 124 81 (by decide) a input hpacket (hclean 81)
+    ArchiveTransfer.reverse_eval 124 81 142 143 (by decide) (by decide) a input hpacket (hclean 81)
   let localState := projectState factorRegs factorStacks c
   have hlocal : ∀ i : Fin 123, i ≠ 81 → localState.stacks i = [] := by
     intro i hi
@@ -209,7 +192,7 @@ theorem callback_eval (input output : List Bool) (T : Nat) (a : Data)
     exact (hbr j h1 h2).trans ((hvr j hj).trans
       ((hur j h1 h2).trans ((hfreg j (by omega)).trans (hcr j h1 h2))))
   have hzlen (i : Fin 123) : (z.stacks i).length ≤ input.length+t+1 := by
-    have h := RetrievalCandidateTraversal.trace_stack_growth
+    have h := RetrievalCandidateWorkspace.trace_stack_growth
       (compiled packetCommand 81 0) (compiled_halt_trace hz 81 0) i
     change (z.stacks i).length ≤ (localState.stacks i).length+(t+1) at h
     by_cases hi : i = 81
