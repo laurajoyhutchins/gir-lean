@@ -64,7 +64,7 @@ theorem direct_scheme_valid (g k n : Nat) (f : GIR.CNF.Formula)
     refine ⟨gamma,hga,hc,?_⟩
     intro other ho _
     exact (hd other ho).trans (hd gamma hga).symm
-  · intro x axis _ eta gamma he _ _
+  · intro x axis _ eta he gamma _ _
     have h := hd eta he
     subst eta
     rfl
