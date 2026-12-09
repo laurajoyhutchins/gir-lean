@@ -174,6 +174,7 @@ import GIR.Complexity.Machine.ProducerControlFixtures
 import GIR.Complexity.Machine.ProducerControlMeasured
 import GIR.Complexity.Machine.ProducerControlTraversal
 import GIR.Complexity.Machine.ProducerMaskExecution
+import GIR.Complexity.Machine.ProducerOrderedAssignments
 import GIR.Complexity.Asymptotics.CoarsePrefixArithmetic
 import GIR.Complexity.Asymptotics.CoarseProductArithmetic
 import GIR.Complexity.Asymptotics.CoarseRowArithmetic
