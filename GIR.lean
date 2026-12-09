@@ -152,5 +152,6 @@ import GIR.Complexity.TermProductRouting
 import GIR.Complexity.MeasuredPairInsertion
 import GIR.Complexity.CoarsePairSimulation
 import GIR.Complexity.CoarsePairPrefix
+import GIR.Complexity.CoarseRowBudget
 
 /-! Public import root. No final ETH theorem is asserted. -/
