@@ -1,4 +1,9 @@
 import OAI.Algorithms.SubexponentialSAT.LeanCompat
+import Mathlib.RingTheory.AdjoinRoot
+import Mathlib.Algebra.Polynomial.Lifts
+import Mathlib.Data.ZMod.QuotientRing
+import Mathlib.SetTheory.Cardinal.Finite
+import Mathlib.LinearAlgebra.Dimension.Free
 
 namespace OAI.Algorithms
 

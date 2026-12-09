@@ -1,5 +1,7 @@
 import OAI.Algorithms.SubexponentialSAT.LeanCompat
 import OAI.Algorithms.SubexponentialSAT.SAT
+import Mathlib.Tactic.Ring
+import Mathlib.Data.Finset.Sort
 
 namespace OAI.Algorithms
 

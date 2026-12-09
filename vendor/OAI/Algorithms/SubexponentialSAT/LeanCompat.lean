@@ -1,4 +1,6 @@
-import Mathlib
+import Mathlib.Data.List.FinRange
+import Mathlib.Logic.Function.Basic
+import Mathlib.Data.Nat.Log
 
 universe u v
 

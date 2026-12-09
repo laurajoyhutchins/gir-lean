@@ -25,7 +25,9 @@ def group(m):
 
 deps = {}
 for module, path in modules.items():
-    imports = re.findall(r"^import\s+([\w.]+)", path.read_text(), re.M)
+    imports = re.findall(r"^\s*(?:(?:public|private|meta)\s+)*import\s+(?:all\s+)?([\w.]+)", path.read_text(), re.M)
+    if "Mathlib" in imports:
+        raise SystemExit(f"Root Mathlib import: {module}")
     deps[module] = []
     if module == "GIR" and any(d.startswith("GIR.Papers.") for d in imports):
         raise SystemExit("The public core must not import the paper correspondence layer")
