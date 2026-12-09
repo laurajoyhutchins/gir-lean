@@ -69,23 +69,19 @@ theorem repeatLoop_eval {r s : Nat} (p : Ports r s) (hv : p.value ≠ p.present)
       obtain ⟨next,hp,hg',hn',ha'⟩ := repeatPop_eval p hv A stable m (f a) q hq hqa
       refine ⟨u+1,next,by omega,.seq he hp,?_⟩
       exact ⟨hg',hn',ha'⟩
-  have walk : ∀ (P : Nat → (PProd Nat β) → Prop),
-      P 0 ⟨0,repeatApply f n z⟩ →
-      (∀ k c, running c = true → P k (cursorStep c) → P (k+1) c) → P n ⟨n,z⟩ := by
-    intro P h0 hs
-    have aux : ∀ (m : Nat) (a : β), P 0 ⟨0,repeatApply f m a⟩ → P m ⟨m,a⟩ := by
-      intro m
-      induction m with
-      | zero => intro a ha; exact ha
-      | succ m ih =>
-        intro a ha
-        apply hs m ⟨m+1,a⟩
-        · simp [running]
-        · exact ih (f a) ha
-    exact aux n z h0
+  have walk : ∀ (m : Nat) (a : β),
+      FiniteCursorWalk cursorStep running m ⟨m,a⟩ ⟨0,repeatApply f m a⟩ := by
+    intro m
+    induction m with
+    | zero => intro a; exact .nil _
+    | succ m ih =>
+      intro a
+      apply FiniteCursorWalk.cons
+      · simp [running]
+      · exact ih (f a)
   obtain ⟨t,next,ht,he,hfinal⟩ :=
     measuredWalk cursorStep running p.present (repeatBody p service) (B+1)
-      R (fun _ _ h => h.1) advance n ⟨n,z⟩ ⟨0,repeatApply f n z⟩ d walk
+      R (fun _ _ h => h.1) advance n ⟨n,z⟩ ⟨0,repeatApply f n z⟩ d (walk n z).inductFrom
       rfl ⟨hg,hn,ha⟩
   exact ⟨t,next,ht,he,hfinal.1,hfinal.2.1,hfinal.2.2⟩
 
