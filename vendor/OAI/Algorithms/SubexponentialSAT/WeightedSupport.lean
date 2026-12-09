@@ -1,4 +1,9 @@
 import OAI.Algorithms.SubexponentialSAT.LeanCompat
+import Mathlib.Algebra.MvPolynomial.Degrees
+import Mathlib.Algebra.MvPolynomial.Eval
+import Mathlib.Algebra.Polynomial.Eval.Defs
+import Mathlib.Algebra.Polynomial.BigOperators
+import Mathlib.Algebra.MonoidAlgebra.Support
 
 namespace OAI.Algorithms
 

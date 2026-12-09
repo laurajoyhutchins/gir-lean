@@ -24,7 +24,9 @@ def group(m):
 
 deps = {}
 for module, path in modules.items():
-    imports = re.findall(r"^import\s+([\w.]+)", path.read_text(), re.M)
+    imports = re.findall(r"^\s*(?:(?:public|private|meta)\s+)*import\s+(?:all\s+)?([\w.]+)", path.read_text(), re.M)
+    if "Mathlib" in imports:
+        raise SystemExit(f"Root Mathlib import: {module}")
     deps[module] = []
     for dep in imports:
         if dep.startswith("OAI.") and not (module.startswith("GIR.SAT.Sparsification") or module.startswith("GIR.Complexity.")):
