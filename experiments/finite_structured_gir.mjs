@@ -4,9 +4,25 @@
 // Selection bits are scoped only to the two clusters touched by a remote incidence.
 import {pathToFileURL} from "node:url";
 import {algebra,eliminate,coversDegree} from "./finite_structured_contraction.mjs";
+function prefixCount(n,c){
+ let t=1n,z=1n;
+ for(let j=1;j<=Math.min(n,c);j++){t=t*BigInt(n-j+1)/BigInt(j);z+=t;}
+ return z;
+}
+
+function* localMasks(n,c){
+ const word=Array(n).fill("0");
+ function* visit(start,left){
+  yield word.join("");
+  if(!left)return;
+  for(let j=start;j<n;j++){word[j]="1";yield* visit(j+1,left-1);word[j]="0";}
+ }
+ yield* visit(0,Math.min(n,c));
+}
+
 function buildAxis(input,caps,axis,order,limits,algebra,eliminate){
  const {addresses,predicates,g,adviceLocal}=input,u=caps.length,n=addresses.length;
- const {maxLocalScope=16,maxLocalVariables=20,maxLocalVisits=1000000,maxTableEntries=1048576}=limits||{};
+ const {maxLocalScope=256,maxLocalVariables=20,maxLocalVisits=1000000,maxTableEntries=1048576}=limits||{};
  const A=algebra(caps,axis,order),clusters=Array.from({length:g},()=>({vs:[],preds:[],remote:[],scope:new Set()}));
  for(let v=0;v<n;v++)clusters[addresses[v][axis]].vs.push(v);
  let id=0;
@@ -35,13 +51,12 @@ function buildAxis(input,caps,axis,order,limits,algebra,eliminate){
  for(let s=0;s<g;s++){
   const cl=clusters[s],scope=[...cl.scope].sort((a,b)=>a-b);
   maxScope=Math.max(maxScope,scope.length);
-  if(scope.length>maxLocalScope||cl.vs.length>maxLocalVariables||scope.length+cl.vs.length>52)return {status:"excluded",reason:"local scope cap",visits,maxScope};
-  const masks=2**scope.length,assignments=2**cl.vs.length;
-  if(visits+masks*assignments>maxLocalVisits)return {status:"excluded",reason:"local visit cap",visits,maxScope};
+  if(scope.length>maxLocalScope||cl.vs.length>maxLocalVariables||cl.vs.length>52)return {status:"excluded",reason:"local scope cap",visits,maxScope};
+  const masks=prefixCount(scope.length,caps[axis]),assignments=2**cl.vs.length;
+  if(BigInt(visits)+masks*BigInt(assignments)>BigInt(maxLocalVisits))return {status:"excluded",reason:"local visit cap",visits,maxScope};
   const rows=new Map(),x=new Uint8Array(n),loc=new Map(scope.map((v,i)=>[v,i]));
-  for(let m=0;m<masks;m++){
-   const selected=e=>e.remote.length&&Math.floor(m/2**loc.get(e.id))%2===1;
-   const key=scope.map((_,i)=>String(Math.floor(m/2**i)%2)).join("");
+  for(const key of localMasks(scope.length,caps[axis])){
+   const selected=e=>e.remote.length&&key[loc.get(e.id)]==="1";
    let sum=A.zero();
    for(let y=0;y<assignments;y++){
     visits++;
@@ -98,6 +113,9 @@ function degreeBound(input){
 
 function selfTestGIR(algebra,eliminate,coversDegree){
  let cases=0,owned=0;
+ for(let n=0;n<=9;n++)for(let c=0;c<=n;c++){
+  const m=[...localMasks(n,c)];if(BigInt(m.length)!==prefixCount(n,c)||new Set(m).size!==m.length||m.some(x=>x.length!==n||[...x].filter(y=>y==="1").length>c))throw Error("local prefix masks");
+ }
  for(let seed=1;seed<=80;seed++){
   let st=seed;function rnd(n){st=(Math.imul(st,1664525)+1013904223)>>>0;return (st>>>8)%n;}
   const n=2+2*rnd(3),u=2+rnd(2),g=2+rnd(2);
@@ -134,7 +152,7 @@ function chain(n,algebra,eliminate){
  if(out.status!=="computed"||out.value!==y)throw Error("chain count");
  return {n,count:out.value,globalMasks:1n<<BigInt(n-1),localVisits:out.visits,stats:out.stats,maxScope:out.maxScope};
 }
-export {buildAxis,referenceAxis,degreeBound,selfTestGIR,chain};
+export {buildAxis,referenceAxis,degreeBound,selfTestGIR,chain,localMasks,prefixCount};
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const result=process.argv[2]==="--chain"?chain(Number(process.argv[3]||64),algebra,eliminate):selfTestGIR(algebra,eliminate,coversDegree);
  console.log(JSON.stringify(result,(_,v)=>typeof v==="bigint"?v.toString():v,2));
