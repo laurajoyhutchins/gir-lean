@@ -1,0 +1,31 @@
+name: Pinned source tree export
+on:
+  push:
+    branches: [verification/source-tree-export-fdcd270]
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fdcd270e9294936e90dbd73e6dd7b6aaec438c16
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = fdcd270e9294936e90dbd73e6dd7b6aaec438c16
+          test "$(git rev-parse HEAD^{tree})" = d80a5b276f08835b54be8e46c0a8052356000dfe
+          mkdir -p "$RUNNER_TEMP/source-export"
+          git archive --format=tar HEAD > "$RUNNER_TEMP/source-export/source.tar"
+          git ls-tree -r -z HEAD > "$RUNNER_TEMP/source-export/tree.ls-tree"
+          git rev-parse HEAD HEAD^{tree} > "$RUNNER_TEMP/source-export/revision.txt"
+          cd "$RUNNER_TEMP/source-export"
+          sha256sum source.tar tree.ls-tree revision.txt > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gir-source-fdcd270
+          path: ${{ runner.temp }}/source-export/
+          retention-days: 1
+          if-no-files-found: error
