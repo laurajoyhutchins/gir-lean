@@ -92,8 +92,12 @@ theorem terminal_append_and_restore_le (n : Nat)
   have h := scheduled_append_and_restore_le r t.n t.formula
     (scheduleRate_ge n) hv steps hsteps
   have hc : UniformCount.consumerAllowance r t.n t.formula ≤ terminalEnvelope n F := by
-    unfold terminalEnvelope UniformCount.geographicCharge
-    dsimp only
+    change UniformCount.consumerAllowance r t.n t.formula ≤
+      (preparationVisits r t.n t.formula +
+        ((scheduledBatchReceipts 1 r r t.n t.formula).map Prod.snd).sum +
+        UniformCount.enumerationCharge r t.n t.formula +
+        UniformCount.consumerAllowance r t.n t.formula) +
+        ProducerResources.producerDimension r t.n t.formula + 1
     omega
   exact h.trans (Nat.mul_le_mul_left _ hc)
 
