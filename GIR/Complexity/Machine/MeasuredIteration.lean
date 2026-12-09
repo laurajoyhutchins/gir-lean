@@ -291,6 +291,58 @@ theorem PeakEval.while_true {r s : Nat} {S n m : Nat} {test : Fin r} {body : Cmd
   simp [BitProgram.step, StructuredProgram.State.withPC, entry, hcode none, code,
     BitProgram.execInstr, ht]
 
+/-- Sequencing preserves a common live-space budget. -/
+theorem PeakEval.seq {r s : Nat} {S n m : Nat} {first second : Cmd r s}
+    {a b c : State r s} (hf : PeakEval S first n a b)
+    (hs : PeakEval S second m b c) : PeakEval S (.seq first second) (n+m) a c := by
+  refine ⟨.seq hf.1 hs.1,?_⟩
+  intro l p embed exit hcode
+  exact (hf.2 p (embed ∘ Sum.inl) (entry second (embed ∘ Sum.inr) exit)
+    (fun q => hcode (.inl q))).trans
+    (hs.2 p (embed ∘ Sum.inr) exit (fun q => hcode (.inr q)))
+
+theorem PeakEval.ite_true {r s : Nat} {S n : Nat} {test : Fin r} {yes no : Cmd r s}
+    {a b : State r s} (ht : a.regs test = true)
+    (ha : BitProgram.stackBits a.stacks ≤ S) (he : PeakEval S yes n a b) :
+    PeakEval S (.ite test yes no) (n+1) a b := by
+  refine ⟨.ite_true ht he.1,?_⟩
+  intro l p embed exit hcode
+  apply SpaceTrace.cons ha ?_
+    (he.2 p (fun q => embed (some (.inl q))) exit (fun q => hcode (some (.inl q))))
+  simp [BitProgram.step, StructuredProgram.State.withPC, entry, hcode none, code,
+    BitProgram.execInstr, ht]
+
+theorem PeakEval.ite_false {r s : Nat} {S n : Nat} {test : Fin r} {yes no : Cmd r s}
+    {a b : State r s} (ht : a.regs test = false)
+    (ha : BitProgram.stackBits a.stacks ≤ S) (he : PeakEval S no n a b) :
+    PeakEval S (.ite test yes no) (n+1) a b := by
+  refine ⟨.ite_false ht he.1,?_⟩
+  intro l p embed exit hcode
+  apply SpaceTrace.cons ha ?_
+    (he.2 p (fun q => embed (some (.inr q))) exit (fun q => hcode (some (.inr q))))
+  simp [BitProgram.step, StructuredProgram.State.withPC, entry, hcode none, code,
+    BitProgram.execInstr, ht]
+
+theorem SpaceTrace.mono {r s l : Nat} {p : BitProgram.Program r s l} {S T n : Nat}
+    {a b : BitProgram.Cfg r s l} (h : SpaceTrace p S n a b) (hle : S ≤ T) :
+    SpaceTrace p T n a b := by
+  induction h with
+  | refl a ha => exact .refl a (ha.trans hle)
+  | cons ha hs _ ih => exact .cons (ha.trans hle) hs ih
+
+theorem PeakEval.mono {r s : Nat} {S T n : Nat} {cmd : Cmd r s}
+    {a b : State r s} (h : PeakEval S cmd n a b) (hle : S ≤ T) :
+    PeakEval T cmd n a b := by
+  refine ⟨h.1,?_⟩
+  intro l p embed exit hcode
+  exact (h.2 p embed exit hcode).mono hle
+
+theorem PeakEval.seq_max {r s : Nat} {S T n m : Nat} {first second : Cmd r s}
+    {a b c : State r s} (hf : PeakEval S first n a b)
+    (hs : PeakEval T second m b c) :
+    PeakEval (max S T) (.seq first second) (n+m) a c :=
+  (hf.mono (Nat.le_max_left _ _)).seq (hs.mono (Nat.le_max_right _ _))
+
 /-- Time AND live space through the same finite composition theorem.
 Space is a shared maximum, not a sum over the number of iterations. -/
 theorem measuredWalkBudgetPeak {α : Sort*} {r s : Nat}
