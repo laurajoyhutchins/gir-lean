@@ -1,3 +1,4 @@
+import GIR.Algebra.CanonicalPolynomial
 import GIR.Complexity.Machine.PolynomialAssembly
 import GIR.Complexity.Machine.RetrievalFactorProducer
 
@@ -156,6 +157,48 @@ theorem affine_eval (W D B : Nat) (flag : Bool) (sign : Int) (q : Poly) (a : Dat
       (fun i h0 h49 _ h52 => hz i h0 h49 h52)
       (scalar_support W D _) (scalar_keys_nodup W _) hq hm
   exact ⟨t+u,b,he.seq hu,by omega,hout,hwidth.trans h52⟩
+
+
+/-- The exact scheme clause output, retaining original factor order. -/
+def clauseValue (W : Nat) (selected : Bool) (factors : List Poly) : Poly :=
+  let p := neg (product W factors)
+  if selected then p else add (scalar W 1) p
+
+theorem clause_affine_value (W : Nat) (selected : Bool) (factors : List Poly) :
+    add (scalar W (constantBit (!selected)))
+      (MeasuredPolynomialAccumulation.scaled (-1) (product W factors)) =
+      clauseValue W selected factors := by
+  rw [scaled_negative]
+  cases selected
+  · rfl
+  · change add (scalar W 0) (neg (product W factors)) = neg (product W factors)
+    rw [show scalar W 0 = [] by simp [scalar,insertTerm]]
+    exact add_empty_neg_product W factors
+
+/-- The fixed affine command realizes both clause signs. Selection is a
+physical register; the negative-only branch is exact as a sparse list,
+not just extensionally equal as a polynomial. -/
+theorem clauseFinalize_eval (W D B : Nat) (selected : Bool) (factors : List Poly)
+    (a : Data)
+    (hw : a.stacks 52 = List.replicate W true)
+    (hc : a.regs 70 = !selected) (hs : a.regs 71 = true)
+    (hqword : a.stacks 49 = encodeRecords ((product W factors).map encodeTerm))
+    (hzero : ∀ i : Fin 55, i ≠ 49 → i ≠ 52 → a.stacks i = [])
+    (hq : KeysWithin (BoundedKey W D) (product W factors))
+    (hm : coefficientMass (scalar W (constantBit (!selected)))+
+      coefficientMass (product W factors) ≤ 2^B) :
+    ∃ n b, Eval affine n a b ∧
+      n ≤ constantAllowance W (!selected)+6+
+        SignedAccumulationRuntime.allowance W D B (product W factors).length ∧
+      b.stacks 0 = encodeRecords (InsertionRecordIterator.records (clauseValue W selected factors)) ∧
+      b.stacks 52 = a.stacks 52 := by
+  obtain ⟨n,b,he,hn,hout,hwidth⟩ :=
+    affine_eval W D B (!selected) (-1) (product W factors) a hw hc
+      (by simpa using hs) (by decide) hqword hzero hq hm
+  rw [clause_affine_value] at hout
+  exact ⟨n,b,he,hn,hout,hwidth⟩
+
+#print axioms clauseFinalize_eval
 
 #print axioms seedConstant_eval
 #print axioms affine_eval
