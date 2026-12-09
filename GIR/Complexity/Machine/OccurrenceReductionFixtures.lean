@@ -6,7 +6,7 @@ empty rows, unused variables, singleton groups and directed cycles.
 The reference reducer is used only by the fixtures. -/
 namespace GIR.Complexity.OccurrenceReductionFixtures
 open OAI.Algorithms.SubexponentialSAT
-open GIR.Counting GIR.Algebra GIR.Scheme
+open GIR.CNF
 
 def expected (n : Nat) (rows : List (List Nat)) :
     List Bool × List Bool × List Bool × List Bool :=
