@@ -1,4 +1,5 @@
-import GIR.Complexity.Composition.VendoredOperationalContracts
+import GIR.Complexity.Machine.RegisterDFSCore
+import OAI.Algorithms.SubexponentialSAT.ListRegisterProgram
 import OAI.Algorithms.SubexponentialSAT.CounterPrograms
 
 /-! Recover the runtime ambient dimension from the retained unary DFS
@@ -6,8 +7,12 @@ header. The existing finite length counter supplies the binary word.
 No value-dependent program or proof-only binary encoding is introduced. -/
 namespace GIR.Complexity.AmbientHeader
 open OAI.Algorithms.SubexponentialSAT
-open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
-open BitProgram StructuredCalls SparseDFSProgram DFSVisit
+open BitProgram StructuredCalls
+open GIR.Complexity.RegisterDFS (BoundedEval)
+
+private abbrev Data := RegisterDFS.Data 80
+private abbrev Code := RegisterDFS.Code 80
+private def registers (r : Nat) (hr : r ≤ 80) : Fin r ↪ Fin 80 := Fin.castLEEmb hr
 
 def copyHeader : Code := .call (StackRoutines.copyProgram 258 0 1 0 1)
 

@@ -1,6 +1,5 @@
 import GIR.Complexity.Machine.RegisterDFSMain
-import GIR.Complexity.Machine.RegisterDFSProducerLayout
-import GIR.Complexity.Machine.RegisterDFSLayout
+import GIR.Complexity.Machine.RegisterDFSProducerFrame
 
 /-! The reduced producer's local finite-machine contract and its
 physical relocation into the actual DFS leaf. No preloaded semantic
@@ -12,22 +11,6 @@ open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls SparseDFSRefinement
 open GIR.SAT.Occurrence
-
-def producerSlot {S : Nat} (h : 6 ≤ S) (i : Fin 6) : Fin S :=
-  Fin.castLE h i
-
-@[simp] theorem producer_slot0 {S : Nat} (h : 6 ≤ S) (hS : S ≤ 156) :
-    producerStackWindow S hS (producerSlot h 0) = 95 := rfl
-@[simp] theorem producer_slot1 {S : Nat} (h : 6 ≤ S) (hS : S ≤ 156) :
-    producerStackWindow S hS (producerSlot h 1) = 66 := rfl
-@[simp] theorem producer_slot2 {S : Nat} (h : 6 ≤ S) (hS : S ≤ 156) :
-    producerStackWindow S hS (producerSlot h 2) = 259 := rfl
-@[simp] theorem producer_slot3 {S : Nat} (h : 6 ≤ S) (hS : S ≤ 156) :
-    producerStackWindow S hS (producerSlot h 3) = 264 := rfl
-@[simp] theorem producer_slot4 {S : Nat} (h : 6 ≤ S) (hS : S ≤ 156) :
-    producerStackWindow S hS (producerSlot h 4) = 267 := rfl
-@[simp] theorem producer_slot5 {S : Nat} (h : 6 ≤ S) (hS : S ≤ 156) :
-    producerStackWindow S hS (producerSlot h 5) = 263 := rfl
 
 structure LocalProducerReady {r S n : Nat} (hS : 6 ≤ S)
     (threshold : List Bool) (parameterBound : Nat) (F : RawCNF n)
@@ -64,10 +47,6 @@ structure LocalProducerContract {r S l n : Nat} (hS : 6 ≤ S)
       e.stacks (producerSlot hS 5) = binaryNat (LeafMultiplicity.reducedCount F) ∧
       (∀ i ∈ ([producerSlot hS 2,producerSlot hS 3,producerSlot hS 4] : List (Fin S)),
         e.stacks i = a.stacks i)
-
-def localProducer {R r S l : Nat} (p : Program r S l)
-    (reg : Fin r ↪ Fin R) (hS : S ≤ 156) : Code R :=
-  .call (ProgramLinking.liftProgram p reg (producerStackWindow S hS))
 
 /-- The local finite producer suffices for the global wide-leaf contract.
 The marker and all unmapped high ports are framed by the actual relocation
@@ -119,35 +98,10 @@ theorem reducedContract_of_local {R r S l n : Nat} (hR : 80 ≤ R)
       all_goals intro he; have he' := congrArg Fin.val he; rw [hval] at he'; omega
   obtain ⟨t,b,htb,htrace,hprefix,hout,hparams⟩ :=
     hlocal.execution F a hv ht hready (fun i => hbound (ports i))
-  let e := embedState reg ports d b
-  have he : BoundedEval (localProducer p reg hmax) t d e space :=
-    bounded_call p reg ports d b htrace hprefix hbound
-  refine ⟨t,e,htb,he,?_,?_,?_⟩
-  · rw [← show ports (producerSlot hmin 5) = 263 from producer_slot5 hmin hmax]
-    exact (embedState_stack reg ports d b ports.injective _).trans hout
-  · apply embedState_stack_frame
-    rintro ⟨i,hi⟩
-    exact producerStackWindow_marker hmax i hi
-  · intro i hi hne
-    by_cases hex : ∃ j, ports j = i
-    · obtain ⟨j,rfl⟩ := hex
-      rw [show e.stacks (ports j) = b.stacks j from
-        embedState_stack reg ports d b ports.injective j]
-      change b.stacks j = a.stacks j
-      apply hparams j
-      rcases producerStackWindow_range hmax j with hlow | h2 | h3 | h4 | h5
-      · omega
-      · have hj := ports.injective
-          (h2.trans (producer_slot2 hmin hmax).symm)
-        simp [hj]
-      · have hj := ports.injective
-          (h3.trans (producer_slot3 hmin hmax).symm)
-        simp [hj]
-      · have hj := ports.injective
-          (h4.trans (producer_slot4 hmin hmax).symm)
-        simp [hj]
-      · exact (hne h5).elim
-    · exact embedState_stack_frame reg ports d b i hex
+  obtain ⟨e,he,heout,hemarker,heframe,_⟩ :=
+    producer_call_frame hmin hmax p reg d b (binaryNat (LeafMultiplicity.reducedCount F))
+      htrace hprefix hbound hout hparams
+  exact ⟨t,e,htb,he,heout,hemarker,heframe⟩
 
 /-- The concrete bank capacity selected for producer integration. -/
 def integrationProducer {l : Nat} (p : Program 145 109 l) : Code 256 :=

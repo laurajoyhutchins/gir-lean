@@ -2,6 +2,7 @@ import GIR.Complexity.Machine.RawInputDFS
 import GIR.Complexity.Machine.OccurrenceReductionMachine
 import GIR.SAT.Sparsification.CountTransport
 import OAI.Algorithms.SubexponentialSAT.RegisterResetProgram
+import GIR.Complexity.Machine.RegisterDFSCore
 
 /-! Native DFS leaf input routing. The ambient header and raw body are
 copied by finite commands. The reducer is called in a disjoint low bank;
@@ -25,23 +26,8 @@ theorem lifted_call {r s l t bound : Nat}
     (hframe : ∀ i, (d.stacks i).length ≤ bound) :
     BoundedEval (.call (ProgramLinking.liftProgram p reg ports)) t d
       (embedState reg ports d b) bound := by
-  have he := eval_call_from_state p reg ports d reg.injective ports.injective ht
-  refine ⟨he,?_⟩
-  have hs := StructuredSpace.liftProgram_stack_bound p reg ports
-    (d.withPC none) reg.injective ports.injective ht hlocal hframe
-  have hs' := eval_call_lifted p reg ports d reg.injective ports.injective ht
-  cases hs' with
-  | call routine htrace =>
-    have htrace' := htrace
-    rw [embedState_project reg ports d reg.injective ports.injective] at htrace'
-    apply StructuredSpace.call_stack_bound (ProgramLinking.liftProgram p reg ports)
-      (compiled (.call (ProgramLinking.liftProgram p reg ports)) 256 256)
-      (siteAddress (.call (ProgramLinking.liftProgram p reg ports)))
-      (exitAddress (.call (ProgramLinking.liftProgram p reg ports)))
-      (compiled_site (.call (ProgramLinking.liftProgram p reg ports)) 256 256) htrace'
-    simpa [ProgramLinking.embedCfg, ProgramLinking.relocatePc, embedState,
-      StructuredProgram.State.withPC, embedState_project reg ports d reg.injective ports.injective]
-      using hs
+  have h := GIR.Complexity.RegisterDFS.bounded_call p reg ports d b ht hlocal hframe
+  exact ⟨h.eval,h.space⟩
 
 def copyAt (ports : Fin 3 ↪ Fin 1220) : Code :=
   .call (ProgramLinking.liftProgram (StackRoutines.copyProgram (0 : Fin 3) 1 2
