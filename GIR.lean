@@ -156,5 +156,13 @@ import GIR.Complexity.Machine.RetrievalTerm
 import GIR.Complexity.Machine.RetrievalCoordinates
 import GIR.Complexity.Machine.RetrievalFactorEmission
 import GIR.Complexity.Machine.PhysicalRetrievalFactor
+import GIR.Complexity.Machine.AddressMismatch
+import GIR.Complexity.Machine.RetrievalSelection
+import GIR.Complexity.Machine.RetrievalCursorReload
+import GIR.Complexity.Machine.AdviceConstant
+import GIR.Complexity.Machine.AdviceMaskGuard
+import GIR.Complexity.Machine.AdviceContributionMachine
+import GIR.Complexity.Machine.RetrievalCandidateMachine
+import GIR.Complexity.Machine.RetrievalFactorFold
 
 /-! Public import root. No final ETH theorem is asserted. -/
