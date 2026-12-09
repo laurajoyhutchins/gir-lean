@@ -124,7 +124,7 @@ theorem rows_length (p : Prepared) (axis color : Nat) :
       (bs.flatMap fun b => p.keys.map fun u => row b u axis color).length =
         bs.length*p.keys.length := by
     induction bs with
-    | nil => rfl
+    | nil => simp
     | cons b bs ih =>
       simp only [List.flatMap_cons,List.length_append,List.length_map,List.length_cons,Nat.succ_mul]
       omega
