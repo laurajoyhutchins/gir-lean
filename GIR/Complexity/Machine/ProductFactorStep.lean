@@ -30,7 +30,7 @@ theorem ready_finished (q a : Poly) (d : Data)
   have hf (i : Fin 52) (h : i ≠ 51) : e.stacks i = d.stacks i := by
     by_cases h' : i = 46
     · subst i
-      simpa [e,PairReplay.outer] using h46.symm
+      exact (RecordPrograms.state_payload PairReplay.outer d false true false [] []).trans h46.symm
     · exact RecordPrograms.state_stack_frame PairReplay.outer d false true false [] [] i h h'
   have hv : (PairReplay.view e).stacks = (PairReplay.view d).stacks := by
     funext i
@@ -84,12 +84,15 @@ theorem command_eval (W D E B M : Nat) (old p q : Poly) (d : Data)
   rw [hself] at he
   rw [records_eq] at hout
   have hpos : 1 ≤ productResourceAllowance M := by
-    unfold productResourceAllowance
-    positivity
+    have h : 0 < productResourceAllowance M := by
+      unfold productResourceAllowance
+      positivity
+    omega
   have hktime : k ≤ productResourceAllowance M := by
     simpa only [Nat.one_mul] using hk.time_le hpos
   exact ⟨j+k,e,hj.seq he,Nat.add_le_add hcost hktime,
-    ready_finished q (mul p q) next hready,by simp [e,PairReplay.outer],hout⟩
+    ready_finished q (mul p q) next hready,
+    RecordPrograms.state_source PairReplay.outer next false true false [] [],hout⟩
 
 #print axioms records_eq
 #print axioms ready_finished
