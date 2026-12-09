@@ -239,9 +239,9 @@ theorem inputWidth_le (H W C : Nat) (xs : List Nat) (c : Int)
   have hw' := Nat.mul_le_mul_left (2*(H+1)+2) hw
   have he : (termWords binaryNat (xs,c)).payload.length =
       2*(binaryNat c.natAbs).length+2+(InsertionKeyMachine.keyPayload xs).length := by
-    simp only [TermWords.payload,List.length_cons,List.length_append,
-      Encoding.length_frame,InsertionKeyMachine.termWords_key,termWords]
-    change _ = _
+    change (decide (c < 0) :: (Encoding.frame (binaryNat c.natAbs) ++
+      InsertionKeyMachine.keyPayload xs)).length = _
+    simp only [List.length_cons,List.length_append,Encoding.length_frame]
     omega
   rw [he]
   unfold inputWidth
@@ -256,7 +256,7 @@ theorem productKeyWidth_le (H W : Nat) (xs ys : List Nat)
   have hmul := Nat.mul_le_mul_left (H+2) hw
   have hmul' := Nat.mul_le_mul_left (2*(H+2)+2) hw
   unfold InsertionKeyMachine.keyPayload
-  rw [encodeRecords_length,hlen']
+  rw [ProgramEncoding.encodeRecords_length,hlen']
   have he : (2*(H+2)+2)*xs.length = 2*((H+2)*xs.length)+2*xs.length := by ring
   rw [he] at hmul'
   omega
