@@ -9,7 +9,7 @@ is on stack 4 and its sign is register 12. Incoming magnitude/sign are
 stack 12/register 24. Output magnitude/sign are stack 13/register 25.
 All arithmetic scratch has a fixed allocation. -/
 namespace GIR.Complexity.InsertionCoefficientRouting
-open GIR.Counting GIR.Algebra GIR.Scheme
+open GIR.Algebra
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls BinaryArithmetic
