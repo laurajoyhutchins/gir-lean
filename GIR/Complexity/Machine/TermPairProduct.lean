@@ -90,23 +90,11 @@ theorem canonicalCoefficient (d : ProducerCoefficientMachine.Data)
         (binaryNat (BinaryArithmetic.toNat (d.stacks 0)*BinaryArithmetic.toNat (d.stacks 1))) ∧
       e.regs 10 = ((d.regs 8).xor (d.regs 9) &&
         decide (BinaryArithmetic.toNat (d.stacks 0)*BinaryArithmetic.toNat (d.stacks 1) ≠ 0)) := by
-  obtain ⟨t,a,w,ha,ht,hv,hl,hs,h8,h9⟩ :=
-    ProducerCoefficientMachine.magnitudeMul_eval d hr
-  have h3 : a.stacks 3 = [] := by simp [hs,hr 3 (by decide)]
-  have h4 : a.stacks 4 = [] := by simp [hs,hr 4 (by decide)]
-  have hw : a.stacks 2 = w := by simp [hs]
-  obtain ⟨u,b,hb,hu,hbs,hb8,hb9⟩ := ProducerCoefficientMachine.normalize_eval a h3 h4
-  let m := BinaryArithmetic.toNat (d.stacks 0)*BinaryArithmetic.toNat (d.stacks 1)
-  have hbword : b.stacks 2 = binaryNat m := by simp [hbs,hw,hv,m]
-  obtain ⟨e,he,hes,hsign,_,_⟩ := ProducerCoefficientMachine.signProduct_eval b m hbword
-  refine ⟨t+u+6,e,?_,?_,?_,?_⟩
-  · simpa only [ProducerCoefficientMachine.command,Nat.add_assoc] using ha.seq (hb.seq he)
-  · rw [hw] at hu
-    unfold coefficientBudget
-    omega
-  · rw [hes,hbs,hw,hv,hs]
-    simp
-  · rw [hsign,hb8,hb9,h8,h9]
+  obtain ⟨t,e,he,ht,hs,_,_,_,hsign⟩ :=
+    ProducerCoefficientMachine.command_eval_canonical d hr
+  refine ⟨t,e,he,?_,hs,hsign⟩
+  unfold coefficientBudget
+  omega
 
 /-- Compose the actual key and coefficient machines. The input is split
 into canonical coordinate records and preloaded signed magnitudes.
