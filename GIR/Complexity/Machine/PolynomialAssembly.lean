@@ -59,13 +59,13 @@ theorem pushFalse_eval (ports : List (Fin 55)) (a : Data)
       · simp [hj]
 
 /-- The parser controls are shared by product and signed accumulation. -/
-def initialize (ports : List (Fin 55)) : Code :=
+def seedWorkspace (ports : List (Fin 55)) : Code :=
   .seq (ProducerWorkspaceReset.setFalse [65,67,68])
     (.seq (atom (.set 66 true)) (pushFalse ports))
 
-theorem initialize_eval (ports : List (Fin 55)) (a : Data)
+theorem seedWorkspace_eval (ports : List (Fin 55)) (a : Data)
     (hnd : ports.Nodup) (hclean : ∀ i ∈ ports, a.stacks i = []) :
-    ∃ b, Eval (initialize ports) (4+ports.length) a b ∧
+    ∃ b, Eval (seedWorkspace ports) (4+ports.length) a b ∧
       (∀ i, b.stacks i = if i ∈ ports then [false] else a.stacks i) ∧
       b.regs 65 = false ∧ b.regs 66 = true ∧ b.regs 67 = false ∧
       (∀ j : Fin 72, j ≠ 65 → j ≠ 66 → j ≠ 67 → j ≠ 68 →
@@ -117,7 +117,7 @@ theorem ready_of_archives (p q : Poly) (a : Data)
           (by decide) (by decide) (by decide))
 
 
-def multiply : Code := .seq (initialize [0,10,36])
+def multiply : Code := .seq (seedWorkspace [0,10,36])
   (liftCommand MeasuredPolynomialProduct.command 51 0 rowRegs rowStacks)
 
 /-- Inputs are already physical archives. The only newly generated
@@ -134,7 +134,7 @@ theorem multiply_eval (H W C D E B : Nat) (p q : Poly) (a : Data)
       n ≤ 8+MeasuredPolynomialProduct.productAllowance H W C D E B p.length q.length ∧
       b.stacks 0 = encodeRecords (InsertionRecordIterator.records (mul p q)) ∧
       b.stacks 52 = a.stacks 52 := by
-  obtain ⟨c,hc,hcs,h65,h66,h67,_⟩ := initialize_eval [0,10,36] a (by decide) (by
+  obtain ⟨c,hc,hcs,h65,h66,h67,_⟩ := seedWorkspace_eval [0,10,36] a (by decide) (by
     intro i hi
     simp at hi
     rcases hi with rfl | rfl | rfl <;> exact hzero _ (by decide) (by decide) (by decide))
@@ -173,7 +173,7 @@ theorem multiply_eval (H W C D E B : Nat) (p q : Poly) (a : Data)
 /-- The signed accumulator is the other assembly operation. Its left
 archive is already sparse and canonical; only control stacks are seeded.
 Sign is a physical register, not an assumed semantic arithmetic result. -/
-def accumulate : Code := .seq (initialize [10,36]) SignedAccumulationRuntime.command
+def accumulate : Code := .seq (seedWorkspace [10,36]) SignedAccumulationRuntime.command
 
 theorem accumulate_eval (W D B : Nat) (sign : Int) (p q : Poly) (a : Data)
     (hsign : sign.natAbs = 1) (hs : a.regs 71 = decide (sign < 0))
@@ -189,7 +189,7 @@ theorem accumulate_eval (W D B : Nat) (sign : Int) (p q : Poly) (a : Data)
       b.stacks 0 = encodeRecords (InsertionRecordIterator.records
         (add p (MeasuredPolynomialAccumulation.scaled sign q))) ∧
       b.stacks 52 = a.stacks 52 := by
-  obtain ⟨c,hc,hcs,h65,h66,h67,hcr⟩ := initialize_eval [10,36] a (by decide) (by
+  obtain ⟨c,hc,hcs,h65,h66,h67,hcr⟩ := seedWorkspace_eval [10,36] a (by decide) (by
     intro i hi
     simp at hi
     rcases hi with rfl | rfl <;> exact hzero _ (by decide) (by decide) (by decide) (by decide))
@@ -241,7 +241,7 @@ theorem complement_eval (W D B : Nat) (q : Poly) (a : Data)
       b.stacks 0 = encodeRecords (InsertionRecordIterator.records (add (scalar W 1) (neg q))) ∧
       b.stacks 52 = a.stacks 52 := by
   obtain ⟨n,b,he,hn,hout,h52⟩ :=
-    accumulate_eval W D B (-1) (scalar W 1) q a (by decide) hs hpword hqword hw hzero
+    accumulate_eval W D B (-1) (scalar W 1) q a (by decide) (by simpa using hs) hpword hqword hw hzero
       (scalar_support W D _) (scalar_keys_nodup W _) hq hm
   rw [scaled_negative] at hout
   exact ⟨n,b,he,hn,hout,h52⟩
