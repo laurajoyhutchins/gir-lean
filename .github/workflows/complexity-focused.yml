@@ -42,7 +42,7 @@ jobs:
         run: |
           set -o pipefail
           case "${GITHUB_HEAD_REF:-}" in
-            proof/coarse-complete-product) targets=(GIR.Complexity.CoarseCompleteProduct GIR.Complexity.ProductHandoff GIR.Complexity.ProductFactorStep) ;;
+            proof/coarse-complete-product) targets=(GIR.Complexity.CoarseCompleteProduct GIR.Complexity.ProductHandoff GIR.Complexity.ProductFactorStep GIR.Complexity.FactorListFold) ;;
             proof/complexity-enumeration) targets=(GIR.Complexity.EnumerationAccounting) ;;
             proof/complexity-incidence-partition) targets=(GIR.Complexity.IncidencePartition) ;;
             proof/complexity-degree) targets=(GIR.Complexity.DegreeAccounting) ;;
