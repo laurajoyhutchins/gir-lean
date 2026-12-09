@@ -58,16 +58,32 @@ theorem schemeClauseValue_eq_atOne (s : Scheme I H) (eta : H)
       atOne (schemeClausePart s eta axis row selected x) := by
   unfold schemeClauseValue schemeClausePart
   dsimp only
-  simp only [schemeLinearValue_eq_atOne]
-  split
-  all_goals
-    simp only [add_atOne,atOne_neg,scalar_atOne,product_atOne,List.map_map]
-    congr 2
-    apply List.map_congr_left
-    intro z _
+  have hf (z : I × Bool) :
+      (if z.2 then (if s.positive z.1 then -1 else 1) else
+        let l := schemeLinearValue s eta axis false z.1 x
+        if s.positive z.1 then 1 + -l else l) =
+      atOne (if z.2 then scalar s.width (if s.positive z.1 then -1 else 1) else
+        let l := schemeLinearPart s eta axis false z.1 x
+        if s.positive z.1 then add (scalar s.width 1) (neg l) else l) := by
     rcases z with ⟨i,b⟩
     cases b <;> cases hp : s.positive i <;>
-      simp [hp,Function.comp_def,scalar_atOne,add_atOne,atOne_neg]
+      simp [hp,scalar_atOne,add_atOne,atOne_neg,schemeLinearValue_eq_atOne]
+  simp only [add_atOne,atOne_neg,scalar_atOne,product_atOne,List.map_map]
+  have hmap :
+      ((selected.filter (fun e => (s.edge e.1).1 == row)).map (fun (i,b) =>
+        if b then (if s.positive i then -1 else 1) else
+          let l := schemeLinearValue s eta axis false i x
+          if s.positive i then 1 + -l else l)) =
+      ((selected.filter (fun e => (s.edge e.1).1 == row)).map
+        (atOne ∘ (fun (i,b) =>
+          if b then scalar s.width (if s.positive i then -1 else 1) else
+            let l := schemeLinearPart s eta axis false i x
+            if s.positive i then add (scalar s.width 1) (neg l) else l))) := by
+    apply List.map_congr_left
+    intro z _
+    exact hf z
+  rw [hmap]
+  split <;> simp [*,add_atOne,atOne_neg,scalar_atOne,product_atOne,List.map_map]
 
 def schemeClusterValue (s : Scheme I H) (eta gamma : H) (axis color : Nat)
     (selected : List (I × Bool)) : Int :=
@@ -94,8 +110,8 @@ private theorem fold_atOne (ws : List α) (ok : α → Bool)
   | cons w ws ih =>
     simp only [List.foldl_cons]
     cases h : ok w
-    · simpa only [h,Bool.false_eq_true,if_false] using ih acc
-    · simpa only [h,if_true,add_atOne] using ih (add acc (term w))
+    · simpa [h] using ih acc
+    · simpa [h,add_atOne] using ih (add acc (term w))
 
 theorem schemeClusterValue_eq_atOne (s : Scheme I H) (eta gamma : H)
     (axis color : Nat) (selected : List (I × Bool)) :
@@ -103,23 +119,26 @@ theorem schemeClusterValue_eq_atOne (s : Scheme I H) (eta gamma : H)
       atOne (schemeClusterSum s eta gamma axis color selected) := by
   unfold schemeClusterValue schemeClusterSum
   dsimp only
-  simp only [schemeClauseValue_eq_atOne,schemeLinearValue_eq_atOne]
-  simpa only [atOne, List.map_nil,List.sum_nil] using
-    (show (words ((List.range s.variables.length).filter fun j =>
-        s.variables[j]![axis]! == color).length).foldl
-        (fun acc bits =>
-          let x := fun j => (((List.range s.variables.length).filter fun j =>
-            s.variables[j]![axis]! == color).zip bits).any (fun (v,b) => v == j && b)
-          if s.localChecks eta gamma axis color x then
-            acc + atOne (product s.width
-              (((List.range s.predicates.length).filter fun i =>
-                s.predicates[i]![axis]! == color).map fun i =>
-                  schemeClausePart s eta axis i selected x) ++
-                ((selected.filter fun (i,b) => b &&
-                  s.variables[(s.edge i).2]![axis]! == color).map fun (i,_) =>
-                    schemeLinearPart s eta axis true i x)))
-          else acc) (atOne []) = _ from
-      fold_atOne _ _ _ [])
+  let vars := (List.range s.variables.length).filter fun j => s.variables[j]![axis]! == color
+  let rows := (List.range s.predicates.length).filter fun i => s.predicates[i]![axis]! == color
+  let rs := selected.filter fun (i,b) => b && s.variables[(s.edge i).2]![axis]! == color
+  let assign := fun (bits : Mask) j => (vars.zip bits).any (fun (v,b) => v == j && b)
+  let test := fun bits => s.localChecks eta gamma axis color (assign bits)
+  let p := fun bits => product s.width
+    ((rows.map fun i => schemeClausePart s eta axis i selected (assign bits)) ++
+      (rs.map fun (i,_) => schemeLinearPart s eta axis true i (assign bits)))
+  let v := fun bits => ((rows.map fun i => schemeClauseValue s eta axis i selected (assign bits)) ++
+      (rs.map fun (i,_) => schemeLinearValue s eta axis true i (assign bits))).prod
+  have hv (bits : Mask) : v bits = atOne (p bits) := by
+    simp only [v,p,product_atOne,List.map_append,List.map_map,Function.comp_def,
+      schemeClauseValue_eq_atOne,schemeLinearValue_eq_atOne]
+    <;> rfl
+  change (words vars.length).foldl (fun acc bits =>
+    if test bits then acc + v bits else acc) 0 =
+    atOne ((words vars.length).foldl (fun acc bits =>
+      if test bits then add acc (p bits) else acc) [])
+  simp only [hv]
+  exact fold_atOne (words vars.length) test p []
 
 def schemeContractValue (s : Scheme I H) (eta gamma : H)
     (axis : Nat) (selection : Mask) : Int :=
