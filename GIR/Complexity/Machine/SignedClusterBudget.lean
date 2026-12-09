@@ -75,7 +75,8 @@ theorem scaled_one (q : Poly) : MeasuredPolynomialAccumulation.scaled 1 q = q :=
   | nil => rfl
   | cons t ts ih =>
     rcases t with ⟨e,c⟩
-    simp [MeasuredPolynomialAccumulation.scaled, List.map_cons, ← ih]
+    change (e,1*c) :: MeasuredPolynomialAccumulation.scaled 1 ts = (e,c) :: ts
+    rw [Int.one_mul,ih]
 
 #print axioms allowance_le
 #print axioms bounded_command_eval
