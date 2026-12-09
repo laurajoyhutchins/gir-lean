@@ -161,5 +161,6 @@ import GIR.Complexity.MeasuredPolynomialProduct
 import GIR.Complexity.CoarseCompleteProduct
 import GIR.Complexity.ProductHandoff
 import GIR.Complexity.ProductFactorStep
+import GIR.Complexity.FactorListFold
 
 /-! Public import root. No final ETH theorem is asserted. -/
