@@ -77,6 +77,9 @@ jobs:
             proof/binomial-small-divisor) targets=(GIR.Complexity.Machine.BinomialMachineReset GIR.Complexity.Machine.BinomialCounterAdvance GIR.Complexity.Machine.DivisionTrace GIR.Complexity.Machine.UnaryCancelTrace) ;;
             proof/binomial-counted-loop) targets=(GIR.Complexity.Machine.BinomialCountedLoop) ;;
             proof/binomial-input-preparation) targets=(GIR.Complexity.Machine.BinomialInputPreparation) ;;
+            proof/signed-cluster-resource-bound) targets=(GIR.Complexity.Asymptotics.SignedClusterArithmetic GIR.Complexity.Machine.SignedClusterBudget) ;;
+            proof/signed-cluster-archive-handoff) targets=(GIR.Complexity.Machine.SignedClusterHandoff) ;;
+            proof/measured-signed-accumulation-runtime) targets=(GIR.Complexity.Machine.SignedAccumulationRuntime) ;;
             proof/measured-signed-unit-record) targets=(GIR.Complexity.Machine.SignedUnitRecord) ;;
             proof/measured-signed-polynomial-accumulation) targets=(GIR.Complexity.Machine.MeasuredPolynomialAccumulation) ;;
             *) targets=(GIR.Foundations.FiniteSearch GIR.Algebra.RepresentedSum GIR.Algebra.PolynomialSupport GIR.Complexity.Polynomial.ProductAccounting GIR.Complexity.Geography.RetrievalCoefficientBounds)
