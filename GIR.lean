@@ -142,4 +142,6 @@ import GIR.Complexity.UnaryCancelMachine
 import GIR.Complexity.UnaryCancelTrace
 import GIR.Complexity.UnaryDoubleMachine
 
+import GIR.Complexity.BinomialCountedLoop
+
 /-! Public import root. No final ETH theorem is asserted. -/
