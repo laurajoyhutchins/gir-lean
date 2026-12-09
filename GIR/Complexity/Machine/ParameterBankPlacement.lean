@@ -98,13 +98,14 @@ theorem execution :
         embedState_stack regs bankPorts a out bankPorts.injective j]
       fin_cases j <;> first
         | exact False.elim (h32 rfl)
-        | omega
+        | exact False.elim ((by decide : ¬ (259 : Fin 1220).val < 256) hi)
+        | exact False.elim ((by decide : ¬ (264 : Fin 1220).val < 256) hi)
         | rfl
     · exact (embedState_stack_frame regs bankPorts a out i h).trans
         ((haframe i h32).trans (hlow i hi))
   let e : Data := ⟨readRegs b.regs 0 1 none, Function.update b.stacks 32 []⟩
   have hclear : Eval clearScale (2*s.length+3) b e := by
-    have h := ListRegisterProgram.clear_run 32 0 1 (by decide) b.regs b.stacks
+    have h := ListRegisterProgram.clear_run 32 0 1 b.regs b.stacks
     rw [hb32] at h
     exact Eval.call _ h
   have htime : 7*w.length+5+(t+1+(2*s.length+3)) ≤ (3*K+20)*(n+5)^3 := by
