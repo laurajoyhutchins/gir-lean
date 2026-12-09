@@ -1,0 +1,230 @@
+import GIR.Complexity.Machine.RetrievalFactorProducer
+import GIR.Complexity.Geography.EnumeratedAdviceBounds
+import GIR.Complexity.Polynomial.PolynomialSupportBounds
+
+/-! Admission of the physical factor producer BEFORE cancellation.
+Bounding only the final sparse polynomial cannot justify the raw
+collision accumulator or the advice buckets. All visits, including
+duplicate keys and opposite signed contributions, are charged. -/
+namespace GIR.Complexity.RetrievalFactorProducer
+open GIR.Algebra GIR.Geography GIR.Scheme GIR.RobustRetrieval
+open RetrievalCandidateTraversal (Candidate candidates term admitted preparedWordBound emissionCost)
+set_option maxHeartbeats 1000000
+
+private theorem sum_bound {A : Type} (xs : List A) (f : A → Nat) (M : Nat)
+    (h : ∀ a ∈ xs, f a ≤ M) : (xs.map f).sum ≤ xs.length*M := by
+  induction xs with
+  | nil => simp
+  | cons a xs ih =>
+    have ha := h a (by simp)
+    have ht := ih (fun t ht => h t (List.mem_cons_of_mem _ ht))
+    simp only [List.map_cons,List.sum_cons,List.length_cons,Nat.add_mul,Nat.one_mul]
+    omega
+
+/-- Every emitted record retains the precise coefficient and mismatch
+vector of one candidate. This does not assert uniqueness of its key. -/
+theorem term_origin (s : Mask) (d : Nat) (xs : List Nat) (axis : Nat)
+    (remote : Bool) (x : Nat → Bool) (entries : List Candidate) (z : Exponent × Int)
+    (hz : z ∈ entries.filterMap (term s d xs axis remote x)) :
+    ∃ t ∈ entries, z = (mismatches xs t.address,GIR.Linear.coefficient s t.mask d) := by
+  obtain ⟨t,ht,he⟩ := List.mem_filterMap.mp hz
+  refine ⟨t,ht,?_⟩
+  unfold term at he
+  dsimp only at he
+  split at he
+  · contradiction
+  · split at he
+    · exact (Option.some.inj he).symm
+    · contradiction
+
+theorem mismatch_coordinate_bound (xs ys : List Nat) (e : Nat)
+    (he : e ∈ mismatches xs ys) : e ≤ 1 := by
+  induction xs generalizing ys with
+  | nil => simp [mismatches] at he
+  | cons a xs ih =>
+    cases ys with
+    | nil => simp [mismatches] at he
+    | cons b ys =>
+      simp only [mismatches,List.zipWith_cons_cons,List.mem_cons] at he
+      rcases he with h | h
+      · rw [h]
+        split <;> decide
+      · exact ih ys h
+
+theorem raw_keys (s : Mask) (d : Nat) (xs : List Nat) (axis : Nat)
+    (remote : Bool) (x : Nat → Bool) (entries : List Candidate)
+    (hw : ∀ t ∈ entries, t.address.length = xs.length) :
+    KeysWithin (BoundedKey xs.length 1) (entries.filterMap (term s d xs axis remote x)) := by
+  intro e he
+  obtain ⟨z,hz,rfl⟩ := List.mem_map.mp he
+  obtain ⟨t,ht,rfl⟩ := term_origin s d xs axis remote x entries z hz
+  exact ⟨mismatches_length xs t.address (hw t ht).symm,
+    fun j hj => mismatch_coordinate_bound xs t.address j hj⟩
+
+/-- Raw coefficient mass, not the mass after add has merged collisions. -/
+theorem raw_mass (s : Mask) (d : Nat) (xs : List Nat) (axis : Nat)
+    (remote : Bool) (x : Nat → Bool) (entries : List Candidate) :
+    coefficientMass (entries.filterMap (term s d xs axis remote x)) ≤
+      entries.length*2^(weight s-1) := by
+  let q := entries.filterMap (term s d xs axis remote x)
+  have h : ∀ z ∈ q, z.2.natAbs ≤ 2^(weight s-1) := by
+    intro z hz
+    obtain ⟨t,_,rfl⟩ := term_origin s d xs axis remote x entries z hz
+    exact GIR.Linear.coefficient_abs_le_weight s t.mask d
+  have hm := sum_bound q (fun z => z.2.natAbs) (2^(weight s-1)) h
+  have hl : q.length ≤ entries.length := List.length_filterMap_le _ _
+  exact hm.trans (Nat.mul_le_mul_right _ hl)
+
+/-- The signed advice buckets scan the entire transmitted table, even
+though only submasks can contribute. Charge every serialized entry. -/
+theorem advice_table_mass (s : Mask) (d : Nat) (vs : List Int) (M : Nat)
+    (hv : ∀ z ∈ vs, z.natAbs ≤ M) :
+    AdviceConstant.mass ((hintKeys s.length d).zip vs) ≤
+      (hintKeys s.length d).length*M := by
+  let ks := hintKeys s.length d
+  let es := ks.zip vs
+  have h : ∀ e ∈ es, e.2.natAbs ≤ M := by
+    intro e he
+    exact hv _ (List.of_mem_zip he).2
+  have hm := sum_bound es (fun z => z.2.natAbs) M h
+  have hl : es.length ≤ ks.length := by simp [es]
+  exact hm.trans (Nat.mul_le_mul_right _ hl)
+
+private theorem words_count (n : Nat) : (words n).length = 2^n := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp [words,ih,Nat.pow_succ,Nat.mul_two]
+
+theorem hint_count_le (n d : Nat) : (hintKeys n d).length ≤ 2^n := by
+  unfold hintKeys
+  rw [← words_count]
+  exact List.length_filter_le _ _
+
+/-- One common arithmetic bit budget pays for the complete advice table
+and the unmerged factor, uniformly for all admitted advice assignments.
+The raw factor alone has the tighter 3k+1 budget. -/
+theorem placed_raw_admission (k W d : Nat) (s : Mask) (xs : List Nat)
+    (axis : Nat) (remote : Bool) (x : Nat → Bool) (entries : List Candidate)
+    (vs : List Int) (hs : s.length = 2*k) (hweight : weight s = k)
+    (hw : xs.length = W)
+    (haddr : ∀ t ∈ entries, t.address.length = W)
+    (hcount : entries.length ≤ 2^(2*k))
+    (hvs : ∀ z ∈ vs, z.natAbs ≤ 2^(2*k)) :
+    let z := GIR.Linear.constant s d (lookup (hintKeys s.length d) vs)
+    let p := scalar W (if remote then 0 else z)
+    let q := entries.filterMap (term s d xs axis remote x)
+    KeysWithin (BoundedKey W 1) p ∧ (keys p).Nodup ∧
+    KeysWithin (BoundedKey W 1) q ∧
+    coefficientMass p + coefficientMass q ≤ 2^(3*k+1) ∧
+    AdviceConstant.mass ((hintKeys s.length d).zip vs) ≤ 2^(4*k) := by
+  dsimp only
+  refine ⟨scalar_support W 1 _,scalar_keys_nodup W _,?_,?_,?_⟩
+  · rw [← hw]
+    exact raw_keys s d xs axis remote x entries (fun t ht => (haddr t ht).trans hw.symm)
+  · have hc := retrievalConstant_abs_le_weight s d (hintKeys s.length d) vs
+      (2^(2*k)) hvs
+    have hq := raw_mass s d xs axis remote x entries
+    rw [hweight] at hc hq
+    have hp : coefficientMass (scalar W (if remote then 0 else
+        GIR.Linear.constant s d (lookup (hintKeys s.length d) vs))) ≤ 2^k*2^(2*k) := by
+      rw [coefficientMass_scalar]
+      cases remote <;> simp_all
+    exact (Nat.add_le_add hp hq).trans
+      (weighted_linear_budget k (2^(2*k)) entries.length (Nat.le_refl _) hcount)
+  · have h := advice_table_mass s d vs (2^(2*k)) hvs
+    have hl := hint_count_le s.length d
+    rw [hs] at hl
+    calc
+      _ ≤ (hintKeys s.length d).length*2^(2*k) := h
+      _ ≤ 2^(2*k)*2^(2*k) := Nat.mul_le_mul_right _ hl
+      _ = 2^(4*k) := by rw [← Nat.pow_add]; congr 1; omega
+
+/-- A safe scratch envelope is the sum of all visit-local requirements.
+It is an explicit finite input expression, not a postulated bound on the
+machine. A later schedule theorem may replace it by a smaller uniform
+maximum or parameter-only upper bound. -/
+def scratchEnvelope (s : Mask) (d : Nat) (xs : List Nat) (axis : Nat)
+    (entries : List Candidate) : Nat :=
+  (entries.map fun t => preparedWordBound s d xs axis t+emissionCost s d xs axis t).sum
+
+private theorem member_sum_le (xs : List Nat) (v : Nat) (hv : v ∈ xs) : v ≤ xs.sum := by
+  induction xs with
+  | nil => simp at hv
+  | cons a xs ih =>
+    rcases List.mem_cons.mp hv with rfl | hv
+    · simp
+    · have h := ih hv
+      simp only [List.sum_cons]
+      omega
+
+theorem scratch_admission (s : Mask) (d : Nat) (xs : List Nat) (axis : Nat)
+    (assignment : List Bool) (entries : List Candidate)
+    (h : ∀ t ∈ entries, t.varId < assignment.length ∧
+      s.length = t.mask.length ∧ xs.length = t.address.length ∧
+      axis < (PhysicalRetrievalFactor.mismatchBits xs t.address).length) :
+    ∀ t ∈ entries, admitted (scratchEnvelope s d xs axis entries) s d xs axis assignment t := by
+  intro t ht
+  obtain ⟨hi,hm,ha,haxis⟩ := h t ht
+  refine ⟨hi,hm,ha,haxis,?_⟩
+  exact member_sum_le _ _ (List.mem_map.mpr ⟨t,ht,rfl⟩)
+
+/-- The actual occupied-copy candidate domain supplies index admission,
+mask width, and both address widths from the existing placement theorem.
+No assumption about which coefficients will be zero is needed. -/
+theorem placed_candidate_geometry (g k n d axis : Nat) (rows : List (List Nat))
+    (hg : 0 < g) (hv : validGraph n rows = true) (ha : axis < 2*k)
+    (b : List Slot) (hb : b ∈ copies (place g k n rows))
+    (s : Slot) (hs : s ∈ b) (assignment : List Bool) (hx : assignment.length = n) :
+    let p := place g k n rows
+    let xs := p.predicates[s.edge.1]!
+    let es := candidates p b
+    s.mask.length = 2*k ∧ weight s.mask = k ∧ xs.length = 2*k ∧
+      (∀ t ∈ es, t.address.length = 2*k) ∧
+      es.length ≤ 2^(2*k) ∧
+      (∀ t ∈ es, admitted (scratchEnvelope s.mask d xs axis es)
+        s.mask d xs axis assignment t) := by
+  let p := place g k n rows
+  let xs := p.predicates[s.edge.1]!
+  let es := candidates p b
+  have hslot (t : Slot) (ht : t ∈ b) : t ∈ p.slots :=
+    (copies_cover_slot p t).mpr ⟨b,hb,ht⟩
+  have hedge (t : Slot) (ht : t ∈ b) : t.edge ∈ edges rows := by
+    rw [← place_edges g k n rows]
+    exact List.mem_map.mpr ⟨t,hslot t ht,rfl⟩
+  have hmask (t : Slot) (ht : t ∈ b) : t.mask.length = 2*k ∧ weight t.mask = k :=
+    (mem_addresses k t.mask).mp (place_mask_mem g k n rows t (hslot t ht))
+  have hswidth : xs.length = 2*k :=
+    (pair_valid g (2*k) n rows hg hv s.edge (hedge s hs)).2.1
+  have htwidth (t : Slot) (ht : t ∈ b) : p.variables[t.edge.2]!.length = 2*k :=
+    (pair_valid g (2*k) n rows hg hv t.edge (hedge t ht)).1.1
+  have hcapacity := place_copy_capacity g k n rows hg hv b hb
+  rw [databaseSizeRun_eq] at hcapacity
+  refine ⟨(hmask s hs).1,(hmask s hs).2,hswidth,?_,?_,?_⟩
+  · intro t ht
+    obtain ⟨u,hu,rfl⟩ := List.mem_map.mp ht
+    exact htwidth u hu
+  · change (b.map _).length ≤ _
+    rw [List.length_map]
+    exact hcapacity.trans (addresses_length_bound k)
+  · apply scratch_admission
+    intro t ht
+    obtain ⟨u,hu,rfl⟩ := List.mem_map.mp ht
+    refine ⟨?_,(hmask s hs).1.trans (hmask u hu).1.symm,
+      hswidth.trans (htwidth u hu).symm,?_⟩
+    · rw [hx]
+      exact (edge_indices n rows hv u.edge (hedge u hu)).2
+    · change axis < (PhysicalRetrievalFactor.mismatchBits xs p.variables[u.edge.2]!).length
+      rw [← show (mismatches xs p.variables[u.edge.2]!).length =
+        (PhysicalRetrievalFactor.mismatchBits xs p.variables[u.edge.2]!).length from by
+        rw [← PhysicalRetrievalFactor.mismatch_degree,List.length_map]]
+      rw [mismatches_length _ _ (hswidth.trans (htwidth u hu).symm),hswidth]
+      exact ha
+
+#print axioms term_origin
+#print axioms raw_keys
+#print axioms raw_mass
+#print axioms advice_table_mass
+#print axioms placed_raw_admission
+#print axioms scratch_admission
+#print axioms placed_candidate_geometry
+end GIR.Complexity.RetrievalFactorProducer
