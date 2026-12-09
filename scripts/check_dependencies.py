@@ -16,6 +16,7 @@ allowed = {
     "Counting": {"Counting", "Scheme", "Geography", "RobustRetrieval", "Algebra", "CNF", "Foundations"},
     "SAT": {"SAT", "CNF", "Foundations", "Algebra"},
     "Complexity": {"Complexity", "SAT", "Counting", "Geography", "Scheme", "RobustRetrieval", "Algebra", "CNF", "Foundations", "Results"},
+    "Papers": {None, "Papers", "Complexity", "Results", "SAT", "Counting", "Geography", "Scheme", "RobustRetrieval", "Algebra", "CNF", "Foundations"},
     "Results": {"Results", "Scheme", "SAT", "Counting", "Geography", "RobustRetrieval", "Algebra", "CNF", "Foundations"},
 }
 def group(m):
@@ -26,6 +27,8 @@ deps = {}
 for module, path in modules.items():
     imports = re.findall(r"^import\s+([\w.]+)", path.read_text(), re.M)
     deps[module] = []
+    if module == "GIR" and any(d.startswith("GIR.Papers.") for d in imports):
+        raise SystemExit("The public core must not import the paper correspondence layer")
     for dep in imports:
         if dep.startswith("OAI.") and not (module.startswith("GIR.SAT.Sparsification") or module.startswith("GIR.Complexity.")):
             raise SystemExit(f"Unapproved vendored dependency: {module} -> {dep}")

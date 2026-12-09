@@ -33,6 +33,7 @@ The default build includes exact disjoint counting sparsification and its pinned
 - `GIR/RobustRetrieval/`, `GIR/Geography/`: concrete retrieval constructions.
 - `GIR/Scheme/`, `GIR/Counting/`: executable interface and generic counting argument.
 - `GIR/SAT/`, `GIR/Results/`: exact counting sparsification, occurrence reduction and composition.
+- `GIR/Papers/MazorPass2026/`: optional paper-order references; see [the paper correspondence index](blueprint/mazor-pass.md).
 - `GIR/Complexity/`: quantitative traversal, parameter-selection and machine-resource contracts.
 - `vendor/`: locally checked-in mathematical support, with immutable source identities and attribution.
 - `GIRTests/`: executable differential fixtures.
