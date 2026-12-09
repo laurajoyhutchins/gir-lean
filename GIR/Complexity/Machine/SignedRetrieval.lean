@@ -112,14 +112,15 @@ def decoded (a : Data) : Int :=
 
 /-- Both branches are executed by a fixed linked command. The parity
 cost is bounded by the mask width, even for unbounded supplied d. -/
-theorem command_eval_fields (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
+theorem command_eval_fields_sign (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
     (hl : s.length = t.length) :
     ∃ u out, u ≤ 2600*(s.length+2)^3 ∧
       Eval command u (initial rs s t d) out ∧
       decoded out = GIR.Linear.coefficient s t d ∧ out.stacks 17 = [] ∧
       toNat (out.stacks 0) = (GIR.Linear.coefficient s t d).natAbs ∧
       (out.stacks 16).headD false = decide (GIR.Linear.coefficient s t d < 0) ∧
-      (out.stacks 0).length ≤ s.length := by
+      (out.stacks 0).length ≤ s.length ∧
+      (! (out.stacks 16).isEmpty) = decide (GIR.Linear.coefficient s t d ≠ 0) := by
   let a := initial rs s t d
   let r := miss s t
   obtain ⟨u,ra,hu,hs⟩ := RetrievalMaskDistance.scan_eval rs s t d hl
@@ -180,7 +181,7 @@ theorem command_eval_fields (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
       unfold GIR.Linear.tailSign at hsign
       by_cases h : d%2=0 <;> simp only [h,if_true,if_false] at hsign <;>
         simp [h,show (GIR.Linear.coefficient s t d < 0) ↔ d%2=0 by omega]
-    refine ⟨_,z,?_,hall,?_,(lift_side e out 17 (by decide)).trans hclear,?_,?_,?_⟩
+    refine ⟨_,z,?_,hall,?_,(lift_side e out 17 (by decide)).trans hclear,?_,?_,?_,?_⟩
     · have hpow : s.length+2 ≤ (s.length+2)^3 := by
         simpa only [Nat.pow_one] using Nat.pow_le_pow_right (by omega : 0 < s.length+2) (by decide : 1 ≤ 3)
       omega
@@ -195,6 +196,7 @@ theorem command_eval_fields (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
     · rw [hmword]; exact hm
     · rw [hsword]; exact hneg
     · rw [hmword]; omega
+    · simp [hsword,hnonzero]
   · have hf : c.regs 3 = true := by rw [hflag']; simp [show r ≤ d by omega]
     have hall : Eval command ((u+1)+((v+1)+1)) a c :=
       .seq hb (.seq hce (.ite_true hf (.base (.skip _))))
@@ -203,7 +205,7 @@ theorem command_eval_fields (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
     have hz : GIR.Linear.coefficient s t d = 0 := by
       by_contra hn
       exact hd ((GIR.Linear.coefficient_nonzero_iff s t d).mp hn).2
-    refine ⟨_,c,?_,hall,?_,h17,?_,?_,?_⟩
+    refine ⟨_,c,?_,hall,?_,h17,?_,?_,?_,?_⟩
     · have hpow : s.length+2 ≤ (s.length+2)^3 := by
         simpa only [Nat.pow_one] using Nat.pow_le_pow_right (by omega : 0 < s.length+2) (by decide : 1 ≤ 3)
       omega
@@ -211,6 +213,18 @@ theorem command_eval_fields (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
     · simp [hzero,hz]
     · simp [h16,hz]
     · simp [hzero]
+    · simp [h16,hz]
+
+theorem command_eval_fields (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
+    (hl : s.length = t.length) :
+    ∃ u out, u ≤ 2600*(s.length+2)^3 ∧
+      Eval command u (initial rs s t d) out ∧
+      decoded out = GIR.Linear.coefficient s t d ∧ out.stacks 17 = [] ∧
+      toNat (out.stacks 0) = (GIR.Linear.coefficient s t d).natAbs ∧
+      (out.stacks 16).headD false = decide (GIR.Linear.coefficient s t d < 0) ∧
+      (out.stacks 0).length ≤ s.length := by
+  obtain ⟨u,out,hu,he,hv,h17,hm,hs,hw,_⟩ := command_eval_fields_sign rs s t d hl
+  exact ⟨u,out,hu,he,hv,h17,hm,hs,hw⟩
 
 theorem command_eval (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
     (hl : s.length = t.length) :
@@ -220,6 +234,7 @@ theorem command_eval (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
   obtain ⟨u,out,ht,he,hv,h17,_,_,_⟩ := command_eval_fields rs s t d hl
   exact ⟨u,out,ht,he,hv,h17⟩
 
+#print axioms command_eval_fields_sign
 #print axioms command_eval_fields
 #print axioms parity_eval
 #print axioms command_eval
