@@ -353,7 +353,9 @@ theorem releaseMembership_eval (d : Data) :
 state. In particular prepareCandidate must load the physical coefficient and
 mismatch words, normalizeFactor must collision-merge and include the advice
 constant into the canonical word at 193, and beginInner must load the actual
-factor radices after fixed reset and runtime unit generation; beginBatch prepares the
+factor radices after fixed arithmetic and controller reset and runtime unit generation;
+beginRetrieval loads candidate radices after the fixed candidate controller reset;
+beginBatch prepares the
 batch services after fixed reset and unit generation; clusterAdmission loads the
 local assignment width and controls after the fixed signed-zero row reset.
 The polynomial width is physically copied to the signed row, and the
@@ -462,6 +464,37 @@ theorem releaseGuardWords_eval (d : Data) :
 #print axioms guardAliases
 #print axioms assignmentGuard_eval
 
+/-- The factor and retrieval-candidate cardinalities change with the live
+assignment and factor. Their completed choice traversals restore the old
+radix archive rather than leaving an empty controller. Clear all three
+controller words by the existing measured command before loading new
+radices. No other controller, arithmetic or archive port is touched. -/
+def resetFactorController : Code := ProducerControl.clearController factor
+def resetCandidateController : Code := ProducerControl.clearController candidate
+
+theorem factorController_valid : ProducerControl.Valid factor := by
+  constructor <;> decide
+
+theorem candidateController_valid : ProducerControl.Valid candidate := by
+  constructor <;> decide
+
+theorem resetFactorController_eval (d : Data) :
+    ∃ e, Eval resetFactorController
+      (2*((d.stacks 212).length+(d.stacks 213).length+(d.stacks 214).length)+9) d e ∧
+      e.stacks 212 = [] ∧ e.stacks 213 = [] ∧ e.stacks 214 = [] ∧
+      ProducerControl.Outside factor d e := by
+  exact ProducerControl.clearController_eval factor factorController_valid d
+
+theorem resetCandidateController_eval (d : Data) :
+    ∃ e, Eval resetCandidateController
+      (2*((d.stacks 215).length+(d.stacks 216).length+(d.stacks 217).length)+9) d e ∧
+      e.stacks 215 = [] ∧ e.stacks 216 = [] ∧ e.stacks 217 = [] ∧
+      ProducerControl.Outside candidate d e := by
+  exact ProducerControl.clearController_eval candidate candidateController_valid d
+
+#print axioms resetFactorController_eval
+#print axioms resetCandidateController_eval
+
 structure Services where
   beginBatch : Code
   prepareChecks : Code
@@ -483,14 +516,14 @@ def visitCandidate (s : Services) : Code :=
 def visitFactor (s : Services) : Code :=
   ProducerControl.seqs [s.prepareFactor,
     .ite retrievalKind
-      (ProducerControl.seqs [s.beginRetrieval,
+      (ProducerControl.seqs [resetCandidateController,s.beginRetrieval,
         ProducerControl.choices candidate (visitCandidate s),s.normalizeFactor])
       s.predicateFactor,
     appendInner,s.afterFactor]
 
 def visitAssignment (s : Services) : Code :=
   .seq assignmentGuard (.ite accepted
-    (ProducerControl.seqs [initializeArchive 219,resetInner,innerUnit,s.beginInner,
+    (ProducerControl.seqs [initializeArchive 219,resetInner,innerUnit,resetFactorController,s.beginInner,
       ProducerControl.choices factor (visitFactor s),restoreInner,
       clusterStep,s.afterAssignment])
     (.base .skip))
