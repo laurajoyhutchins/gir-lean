@@ -68,8 +68,8 @@ theorem linearWith_related (h : Interpretation a b R) (s : Scheme I H) (eta : H)
   apply fold_related R
   · intro p q t hp
     by_cases ht : ((t.degree[axis]! != 0) == remote && x t.varId) = true
-    · simpa only [ht, if_true] using h.insert t.degree t.coefficient p q hp
-    · simpa only [ht, if_false] using hp
+    · simpa only [ht, ite_true] using h.insert t.degree t.coefficient p q hp
+    · simpa only [ht, Bool.false_eq_true, ite_false] using hp
   · exact h.constant _ _
 
 theorem clauseFactorWith_related (h : Interpretation a b R) (s : Scheme I H)
@@ -79,12 +79,12 @@ theorem clauseFactorWith_related (h : Interpretation a b R) (s : Scheme I H)
   unfold clauseFactorWith
   dsimp only
   by_cases hs : selected = true
-  · simpa only [hs, if_true] using h.constant s.width (if s.positive i then -1 else 1)
-  · simp only [hs, if_false]
+  · simpa only [hs, ite_true] using h.constant s.width (if s.positive i then -1 else 1)
+  · simp only [hs, Bool.false_eq_true, ite_false]
     have hl := linearWith_related h s eta axis false i x
     by_cases hp : s.positive i = true
-    · simpa only [hp, if_true] using h.add _ _ _ _ (h.constant s.width 1) (h.neg _ _ hl)
-    · simpa only [hp, if_false] using hl
+    · simpa only [hp, ite_true] using h.add _ _ _ _ (h.constant s.width 1) (h.neg _ _ hl)
+    · simpa only [hp, Bool.false_eq_true, ite_false] using hl
 
 theorem clauseWith_related (h : Interpretation a b R) (s : Scheme I H) (eta : H)
     (axis row : Nat) (selected : List (I × Bool)) (x : Nat → Bool) :
@@ -98,8 +98,8 @@ theorem clauseWith_related (h : Interpretation a b R) (s : Scheme I H) (eta : H)
     (clauseFactorWith_related h s eta axis x))
   change R (if ins.any Prod.snd then _ else _) (if ins.any Prod.snd then _ else _)
   by_cases ht : ins.any Prod.snd = true
-  · simpa only [ht, if_true] using hv
-  · simpa only [ht, if_false] using h.add _ _ _ _ (h.constant s.width 1) hv
+  · simpa only [ht, ite_true] using hv
+  · simpa only [ht, Bool.false_eq_true, ite_false] using h.add _ _ _ _ (h.constant s.width 1) hv
 
 theorem clusterStepWith_related (h : Interpretation a b R) (s : Scheme I H)
     (eta gamma : H) (axis color : Nat) (selected : List (I × Bool))
@@ -120,8 +120,8 @@ theorem clusterStepWith_related (h : Interpretation a b R) (s : Scheme I H)
   change R (if s.localChecks eta gamma axis color x then _ else _)
     (if s.localChecks eta gamma axis color x then _ else _)
   by_cases ht : s.localChecks eta gamma axis color x = true
-  · simpa only [ht, if_true] using h.add _ _ _ _ hp hv
-  · simpa only [ht, if_false] using hp
+  · simpa only [ht, ite_true] using h.add _ _ _ _ hp hv
+  · simpa only [ht, Bool.false_eq_true, ite_false] using hp
 
 theorem clusterWith_related (h : Interpretation a b R) (s : Scheme I H)
     (eta gamma : H) (axis color : Nat) (selected : List (I × Bool)) :
