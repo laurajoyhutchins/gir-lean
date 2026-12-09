@@ -55,7 +55,7 @@ theorem rawTerms_selected (p : Placement) (d : Nat) (s : Slot) (b : List Slot)
     · simp only [hc,if_true]
       exact ih
     · simp only [hc,if_false,selectedTerms,List.filterMap_cons,active] at ih ⊢
-      rw [ih]
+      rw [ih] <;> rfl
 
 /-- Sparse collision merging with the scalar advice constant as initial
 accumulator is exactly the original prepared linear factor, not merely
