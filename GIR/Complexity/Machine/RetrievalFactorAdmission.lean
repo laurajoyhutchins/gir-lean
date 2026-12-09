@@ -9,6 +9,9 @@ duplicate keys and opposite signed contributions, are charged. -/
 namespace GIR.Complexity.RetrievalFactorProducer
 open GIR.Algebra GIR.Geography GIR.Scheme GIR.RobustRetrieval
 open RetrievalCandidateTraversal (Candidate candidates term admitted preparedWordBound emissionCost)
+open OAI.Algorithms.SubexponentialSAT
+open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
+open BitProgram StructuredCalls ProgramEncoding
 set_option maxHeartbeats 1000000
 
 private theorem sum_bound {A : Type} (xs : List A) (f : A → Nat) (M : Nat)
@@ -313,6 +316,124 @@ theorem placed_incidence_admission (g k n d axis : Nat) (f : GIR.CNF.Formula)
 
 #print axioms unpack_row_width
 #print axioms placed_incidence_admission
+
+
+/-- Bounds use physical binary coordinate widths rather than numerical
+color magnitudes or the size of the growing output accumulator. -/
+def keyBound (W H : Nat) := 1+(2*H+2)*W
+
+def emissionBound (W H : Nat) :=
+  60*(W*H)+52*W+2700*(W+2)^3+21*W+4*W+
+    8*(2*(W+1)+4*W+3)+56
+
+def uniformScratch (W H d : Nat) :=
+  3*W+d+2*keyBound W H+emissionBound W H
+
+theorem visit_uniform_bounds (W H d axis : Nat) (s : Mask) (xs : List Nat)
+    (t : Candidate) (hs : s.length = W) (ht : t.mask.length = W)
+    (hx : xs.length = W) (hy : t.address.length = W) (ha : axis < W)
+    (hxb : ∀ j ∈ xs, (binaryNat j).length ≤ H)
+    (hyb : ∀ j ∈ t.address, (binaryNat j).length ≤ H) :
+    emissionCost s d xs axis t ≤ emissionBound W H ∧
+      preparedWordBound s d xs axis t+emissionCost s d xs axis t ≤ uniformScratch W H d := by
+  have hkx := InsertionKeyMachine.keyPayload_length xs H hxb
+  have hky := InsertionKeyMachine.keyPayload_length t.address H hyb
+  rw [hx] at hkx
+  rw [hy] at hky
+  have hsx := sum_bound xs (fun j => (binaryNat j).length) H hxb
+  have hsy := sum_bound t.address (fun j => (binaryNat j).length) H hyb
+  rw [hx] at hsx
+  rw [hy] at hsy
+  let bs := PhysicalRetrievalFactor.mismatchBits xs t.address
+  have hbs : bs.length = W := by
+    change (PhysicalRetrievalFactor.mismatchBits xs t.address).length = W
+    unfold PhysicalRetrievalFactor.mismatchBits
+    simp [hx,hy]
+  have hpay := PhysicalRetrievalFactor.payload_width (fun _ => false) s t.mask d
+    (hs.trans ht.symm) bs
+  change (termWords binaryNat ((PhysicalRetrievalFactor.mismatchBits xs t.address).map
+    RetrievalCoordinates.degree,GIR.Linear.coefficient s t.mask d)).payload.length ≤ _ at hpay
+  rw [PhysicalRetrievalFactor.mismatch_degree,hs,hbs] at hpay
+  have hpay' : (RetrievalFactorFold.payload (mismatches xs t.address,
+    GIR.Linear.coefficient s t.mask d)).length ≤ 2*(W+1)+4*W+3 := hpay
+  have hcost : emissionCost s d xs axis t ≤ emissionBound W H := by
+    simp only [emissionCost,AddressMismatch.allowance,emissionBound,hs,hx]
+    change (PhysicalRetrievalFactor.mismatchBits xs t.address).length = W at hbs
+    rw [hbs]
+    omega
+  refine ⟨hcost,?_⟩
+  unfold uniformScratch preparedWordBound keyBound
+  rw [hs,ht]
+  omega
+
+def candidatePayloadBound (W H n : Nat) :=
+  2*(W+keyBound W H+n)+7
+
+theorem candidate_payload_bound (W H n : Nat) (t : Candidate)
+    (hm : t.mask.length = W) (ha : t.address.length = W)
+    (hi : t.varId < n) (hb : ∀ j ∈ t.address, (binaryNat j).length ≤ H) :
+    t.payload.length ≤ candidatePayloadBound W H n := by
+  have hk := InsertionKeyMachine.keyPayload_length t.address H hb
+  rw [ha] at hk
+  rw [Candidate.payload,encodeRecords_length]
+  simp only [List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,List.length_cons,
+    List.length_nil,List.length_replicate,hm]
+  unfold candidatePayloadBound keyBound
+  omega
+
+/-- Full parser plus callback cost for one visit, including real unary
+index scanning and assignment archive restoration. Scratch is independent
+of n; the assignment traversal contributes only linearly in n. -/
+def uniformVisitCost (W H d n : Nat) :=
+  6*candidatePayloadBound W H n+
+    (2*(RetrievalCandidateTraversal.workPorts.length*uniformScratch W H d)+125+
+     7*(W+d+keyBound W H+W+n)+40+
+     3*candidatePayloadBound W H n+
+     9*(W+keyBound W H+n)+28+4*n+12+2*n+emissionBound W H)+7
+
+theorem uniform_visit_admission (W H d axis : Nat) (s : Mask) (xs : List Nat)
+    (assignment : List Bool) (t : Candidate)
+    (hs : s.length = W) (ht : t.mask.length = W)
+    (hx : xs.length = W) (hy : t.address.length = W) (ha : axis < W)
+    (hi : t.varId < assignment.length)
+    (hxb : ∀ j ∈ xs, (binaryNat j).length ≤ H)
+    (hyb : ∀ j ∈ t.address, (binaryNat j).length ≤ H) :
+    admitted (uniformScratch W H d) s d xs axis assignment t ∧
+    6*t.payload.length+
+      RetrievalCandidateTraversal.callbackCost (uniformScratch W H d)
+        s d xs axis assignment t+7 ≤ uniformVisitCost W H d assignment.length := by
+  obtain ⟨hcost,hwork⟩ := visit_uniform_bounds W H d axis s xs t hs ht hx hy ha hxb hyb
+  have hbs : (PhysicalRetrievalFactor.mismatchBits xs t.address).length = W := by
+    simp [PhysicalRetrievalFactor.mismatchBits,hx,hy]
+  refine ⟨⟨hi,hs.trans ht.symm,hx.trans hy.symm,by rw [hbs]; exact ha,hwork⟩,?_⟩
+  have hkx := InsertionKeyMachine.keyPayload_length xs H hxb
+  have hky := InsertionKeyMachine.keyPayload_length t.address H hyb
+  rw [hx] at hkx
+  rw [hy] at hky
+  have hpay := candidate_payload_bound W H assignment.length t ht hy hi hyb
+  have hdrop : (assignment.drop (t.varId+1)).length ≤ assignment.length := by
+    simp [List.length_drop]
+  unfold RetrievalCandidateTraversal.callbackCost uniformVisitCost
+  rw [hs,ht]
+  change (InsertionKeyMachine.keyPayload xs).length ≤ keyBound W H at hkx
+  change (InsertionKeyMachine.keyPayload t.address).length ≤ keyBound W H at hky
+  omega
+
+theorem indexed_budget_uniform (entries : List Candidate) (cost : Candidate → Nat) (V : Nat)
+    (h : ∀ t ∈ entries, 6*t.payload.length+cost t+7 ≤ V) :
+    IndexedRecordTraversal.budget Candidate.payload cost entries ≤ entries.length*V := by
+  induction entries with
+  | nil => simp [IndexedRecordTraversal.budget]
+  | cons t ts ih =>
+    have ht := h t (by simp)
+    have hts := ih (fun u hu => h u (List.mem_cons_of_mem _ hu))
+    simp only [IndexedRecordTraversal.budget,List.length_cons,Nat.add_mul,Nat.one_mul]
+    omega
+
+#print axioms visit_uniform_bounds
+#print axioms candidate_payload_bound
+#print axioms uniform_visit_admission
+#print axioms indexed_budget_uniform
 
 #print axioms term_origin
 #print axioms raw_keys
