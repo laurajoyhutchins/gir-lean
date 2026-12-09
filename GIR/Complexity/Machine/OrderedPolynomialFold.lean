@@ -8,15 +8,15 @@ record iterator and introduces no new machine instructions. -/
 namespace GIR.Complexity.OrderedPolynomialFold
 open OAI.Algorithms.SubexponentialSAT
 open BitProgram StructuredCalls ProgramEncoding
-open MeasuredPolynomialFold (State budget)
+open MeasuredPolynomialFold (budget)
 
 def PrefixContract {r s : Nat} {A C : Type}
     (p : RecordPrograms.Ports r s) (callback : Cmd r s)
     (encode : A → List Bool) (step : C → A → C)
-    (rel : State r s → C → Prop) (cost : A → Nat)
+    (rel : MeasuredPolynomialFold.State r s → C → Prop) (cost : A → Nat)
     (items : List A) (initial : C) : Prop :=
   ∀ (pre : List A) (x : A) (rest : List A), items = pre ++ x::rest →
-    ∀ (base : State r s) (tail : List Bool), rel base (pre.foldl step initial) →
+    ∀ (base : MeasuredPolynomialFold.State r s) (tail : List Bool), rel base (pre.foldl step initial) →
       ∃ n next, n ≤ cost x ∧ rel next (step (pre.foldl step initial) x) ∧
         Eval callback n
           (RecordPrograms.state p base false true false tail (encode x).reverse)
@@ -25,11 +25,11 @@ def PrefixContract {r s : Nat} {A C : Type}
 theorem loop_eval {r s : Nat} {A C : Type}
     (p : RecordPrograms.Ports r s) (callback : Cmd r s)
     (encode : A → List Bool) (step : C → A → C)
-    (rel : State r s → C → Prop) (cost : A → Nat)
+    (rel : MeasuredPolynomialFold.State r s → C → Prop) (cost : A → Nat)
     (items : List A) (initial : C)
     (h : PrefixContract p callback encode step rel cost items initial)
     (pre remaining : List A) (hsplit : items = pre ++ remaining)
-    (suffix : List Bool) (base : State r s)
+    (suffix : List Bool) (base : MeasuredPolynomialFold.State r s)
     (ha : rel base (pre.foldl step initial)) :
     ∃ n next, n ≤ 1+budget encode cost remaining ∧
       rel next (items.foldl step initial) ∧
@@ -73,10 +73,10 @@ theorem loop_eval {r s : Nat} {A C : Type}
 theorem iterate_eval {r s : Nat} {A C : Type}
     (p : RecordPrograms.Ports r s) (callback : Cmd r s)
     (encode : A → List Bool) (step : C → A → C)
-    (rel : State r s → C → Prop) (cost : A → Nat)
+    (rel : MeasuredPolynomialFold.State r s → C → Prop) (cost : A → Nat)
     (items : List A) (initial : C)
     (h : PrefixContract p callback encode step rel cost items initial)
-    (suffix : List Bool) (base : State r s) (ha : rel base initial)
+    (suffix : List Bool) (base : MeasuredPolynomialFold.State r s) (ha : rel base initial)
     (v pr f : Bool) :
     ∃ n next, n ≤ 3+budget encode cost items ∧ rel next (items.foldl step initial) ∧
       Eval (RecordPrograms.iterate p callback) n
