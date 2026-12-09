@@ -249,6 +249,7 @@ import GIR.Complexity.Machine.SignedRetrieval
 import GIR.Complexity.Machine.FactorArchiveAppend
 import GIR.Complexity.Machine.ProducerLayoutAudit
 import GIR.Complexity.Machine.ProducerRowReset
+import GIR.Complexity.Machine.ProducerProductUnit
 import GIR.Complexity.Machine.PhysicalProducerComposition
 
 /-! Public import root. No final ETH theorem is asserted. -/
