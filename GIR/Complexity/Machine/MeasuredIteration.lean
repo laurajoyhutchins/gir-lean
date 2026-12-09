@@ -91,7 +91,7 @@ theorem measuredList {α : Type} {r s : Nat}
     ∃ t next, t ≤ budget xs ∧ Eval (.while test body) t d next ∧ R [] next := by
   have walk : ∀ (ys : List α) (P : Nat → List α → Prop),
       P 0 [] →
-      (∀ k ys, !ys.isEmpty = true → P k ys.tail → P (k+1) ys) →
+      (∀ k ys, (!ys.isEmpty) = true → P k ys.tail → P (k+1) ys) →
       P ys.length ys := by
     intro ys P h0 hs
     induction ys with
