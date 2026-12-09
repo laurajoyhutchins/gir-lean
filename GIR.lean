@@ -147,4 +147,14 @@ import GIR.Complexity.Composition.GlobalRuntime
 import GIR.Complexity.Asymptotics.GlobalRuntimeArithmetic
 import GIR.Complexity.Machine.InsertionRecordSplice
 
+import GIR.Complexity.Composition.CoarseStreamEnvelope
+import GIR.Complexity.Mathematical.EnumerationEnvelope
+import GIR.Complexity.Mathematical.PowerEnvelope
+import GIR.Complexity.Mathematical.Section46
+import GIR.Complexity.Mathematical.UniformCount
+
+import GIR.Complexity.Machine.CoarseSimulation
+import GIR.Complexity.Asymptotics.CoarseSimulationArithmetic
+import GIR.Complexity.Machine.CoarseSimulationBlocks
+
 /-! Public import root. No final ETH theorem is asserted. -/
