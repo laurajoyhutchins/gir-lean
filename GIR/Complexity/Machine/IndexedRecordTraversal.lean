@@ -123,6 +123,63 @@ theorem loop_fold_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd
     loop_run p callback payload cost R suffix hc entries base ⟨h,rfl⟩
   exact ⟨n,next,hn,hfinal.1,hfinal.2,he⟩
 
+/-- Full framed fold, including the two setup instructions. -/
+theorem iterate_fold_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r s)
+    (payload : α → List Bool) (cost : α → Nat)
+    (admitted : List α → State r s → Prop) (observe : State r s → β)
+    (update : β → α → β) (suffix : List Bool)
+    (contract : FoldContract p callback payload cost admitted observe update suffix)
+    (entries : List α) (base : State r s) (h : admitted entries base) (v pr f : Bool) :
+    ∃ n next, n ≤ 3+budget payload cost entries ∧ admitted [] next ∧
+      observe next = entries.foldl update (observe base) ∧
+      Eval (RecordPrograms.iterate p callback) n
+        (RecordPrograms.state p base v pr f (Encoding.encodeList id (entries.map payload) ++ suffix) [])
+        (RecordPrograms.state p next false true false suffix []) := by
+  obtain ⟨n,next,hn,ha,hv,he⟩ := loop_fold_run p callback payload cost admitted observe update suffix
+    contract entries base h
+  exact ⟨1+(1+n),next,by omega,ha,hv,Eval.seq (RecordPrograms.set_found_eval p base v pr f false _ [])
+    (Eval.seq (RecordPrograms.pop_list_eval p base (entries.map payload) suffix v pr) he)⟩
+
+/-- Compatibility of the immutable vendored record budget with the
+canonical GIR budget, proved once at the vendor boundary. -/
+theorem vendor_budget (cost : List Bool → Nat) (records : List (List Bool)) :
+    budget id cost records = RecordPrograms.budget cost records := by
+  induction records with
+  | nil => rfl
+  | cons bits rest ih => simp only [budget_cons,id_eq,RecordPrograms.budget,ih]
+
+/-- Full visitation without a hit/early-exit path. The continuation
+invariant retains the exact ordered relational effects, even when they
+are not described by a deterministic accumulator. -/
+theorem iterate_visits_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r s)
+    (cost : List Bool → Nat) (invariant : State r s → Prop)
+    (effect : List Bool → State r s → State r s → Prop) (validPayload : List Bool → Prop)
+    (contract : RecordPrograms.CallbackContractWithOn p callback (fun _ => false)
+      cost invariant effect validPayload)
+    (records : List (List Bool)) (suffix : List Bool) (base : State r s)
+    (valid : ∀ bits ∈ records, validPayload bits) (h : invariant base) (v pr f : Bool) :
+    ∃ n next, n ≤ 3+RecordPrograms.budget cost records ∧ invariant next ∧
+      RecordPrograms.Visits (fun _ => false) effect records base next ∧
+      Eval (RecordPrograms.iterate p callback) n
+        (RecordPrograms.state p base v pr f (Encoding.encodeList id records ++ suffix) [])
+        (RecordPrograms.state p next false true false suffix []) := by
+  let R : List (List Bool) → State r s → Prop := fun rest a =>
+    invariant a ∧ (∀ bits ∈ rest, validPayload bits) ∧
+      ∀ z, RecordPrograms.Visits (fun _ => false) effect rest a z →
+        RecordPrograms.Visits (fun _ => false) effect records base z
+  have hc : Contract p callback id cost R suffix := by
+    intro bits rest a ha
+    obtain ⟨n,next,hn,hi,hstep,he⟩ := contract bits
+      (Encoding.encodeList id rest ++ suffix) a (ha.2.1 bits (by simp)) ha.1
+    refine ⟨n,next,hn,⟨hi,fun b hb => ha.2.1 b (by simp [hb]),?_⟩,?_⟩
+    · intro z hz
+      exact ha.2.2 z (.miss rfl hstep hz)
+    · simpa only [List.map_id,id_eq] using he
+  obtain ⟨n,next,hn,ha,he⟩ := iterate_run p callback id cost R suffix hc records base
+    ⟨h,valid,fun _ hz => hz⟩ v pr f
+  rw [vendor_budget] at hn
+  exact ⟨n,next,hn,ha.1,ha.2.2 next (.nil next),by simpa only [List.map_id] using he⟩
+
 #print axioms loop_fold_run
 #print axioms loop_run
 #print axioms iterate_run
