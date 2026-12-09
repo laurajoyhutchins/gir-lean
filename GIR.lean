@@ -150,4 +150,6 @@ import GIR.Complexity.RetrievalMaskDistance
 
 import GIR.Complexity.RetrievalCutoff
 
+import GIR.Complexity.RetrievalCutoffParity
+
 /-! Public import root. No final ETH theorem is asserted. -/
