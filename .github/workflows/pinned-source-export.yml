@@ -1,0 +1,32 @@
+name: Pinned source tree export
+on:
+  push:
+    branches: [verification/source-tree-export-537e19a]
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 537e19a3faed6e62353ca1349de520415fba65d8
+          persist-credentials: false
+      - name: Verify and archive exact tracked tree
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 537e19a3faed6e62353ca1349de520415fba65d8
+          test "$(git rev-parse HEAD^{tree})" = b2a0986be1097acb3d407e236b2ace20551eb55d
+          mkdir -p "$RUNNER_TEMP/source-export"
+          git archive --format=tar HEAD > "$RUNNER_TEMP/source-export/source.tar"
+          git ls-tree -r -z HEAD > "$RUNNER_TEMP/source-export/tree.ls-tree"
+          git rev-parse HEAD HEAD^{tree} > "$RUNNER_TEMP/source-export/revision.txt"
+          cd "$RUNNER_TEMP/source-export"
+          sha256sum source.tar tree.ls-tree revision.txt > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gir-source-537e19a
+          path: ${{ runner.temp }}/source-export/
+          retention-days: 1
+          if-no-files-found: error
