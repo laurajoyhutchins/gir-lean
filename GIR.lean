@@ -154,5 +154,7 @@ import GIR.Complexity.PairReplay
 import GIR.Complexity.InnerFoldContract
 import GIR.Complexity.OrderedPolynomialFold
 import GIR.Complexity.OrderedInnerContract
+import GIR.Complexity.PrefixPolynomialStorage
+import GIR.Complexity.PrefixAdmission
 
 /-! Public import root. No final ETH theorem is asserted. -/
