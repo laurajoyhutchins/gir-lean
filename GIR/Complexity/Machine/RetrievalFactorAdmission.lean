@@ -377,38 +377,38 @@ theorem placed_incidence_admission (g k n d axis H : Nat) (f : GIR.CNF.Formula)
     let p := place g k n (f.map (List.map Prod.fst))
     let prep := prepare p d f
     let hints := unpack prep.keys.length prep.blocks.length eta
-    ∃ b ∈ copies p, ∃ s ∈ b,
-      let xs := p.predicates[s.edge.1]!
-      let es := candidates p b
-      let vs := hints[i.copy]!
-      i.mask = s.mask ∧ i.terms = occupiedTerms p d b s ∧
-      prep.keys = hintKeys s.mask.length d ∧
-      (hintKeys s.mask.length d).length = vs.length ∧
-      (∀ v ∈ vs, v.natAbs ≤ 2^(2*k)) ∧
-      (∀ t ∈ es, admitted (uniformScratch (2*k) (H+1) d)
-        s.mask d xs axis assignment t) ∧
-      IndexedRecordTraversal.budget Candidate.payload
-        (RetrievalCandidateTraversal.callbackCost (uniformScratch (2*k) (H+1) d)
-          s.mask d xs axis assignment) es ≤
-          2^(2*k)*uniformVisitCost (2*k) (H+1) d n ∧
-      (∀ remote : Bool,
-        let z := GIR.Linear.constant s.mask d (lookup (hintKeys s.mask.length d) vs)
-        let a := scalar (2*k) (if remote then 0 else z)
-        let q := es.filterMap (term s.mask d xs axis remote (fun j => assignment[j]!))
-        KeysWithin (BoundedKey (2*k) 1) a ∧ (keys a).Nodup ∧
-        KeysWithin (BoundedKey (2*k) 1) q ∧
-        coefficientMass a+coefficientMass q ≤ 2^(4*k+1) ∧
-        AdviceConstant.mass ((hintKeys s.mask.length d).zip vs) ≤ 2^(4*k+1) ∧
-        add a q = linearPart prep hints axis remote i (fun j => assignment[j]!)) := by
+    let xs := p.predicates[i.edge.1]!
+    let es := candidates p prep.blocks[i.copy]!
+    let vs := hints[i.copy]!
+    (hintKeys i.mask.length d).length = vs.length ∧
+    (∀ t ∈ es, admitted (uniformScratch (2*k) (H+1) d)
+      i.mask d xs axis assignment t) ∧
+    IndexedRecordTraversal.budget Candidate.payload
+      (RetrievalCandidateTraversal.callbackCost (uniformScratch (2*k) (H+1) d)
+        i.mask d xs axis assignment) es ≤
+        2^(2*k)*uniformVisitCost (2*k) (H+1) d n ∧
+    (∀ remote : Bool,
+      let z := GIR.Linear.constant i.mask d (lookup (hintKeys i.mask.length d) vs)
+      let a := scalar (2*k) (if remote then 0 else z)
+      let q := es.filterMap (term i.mask d xs axis remote (fun j => assignment[j]!))
+      KeysWithin (BoundedKey (2*k) 1) q ∧
+      coefficientMass a+coefficientMass q ≤ 2^(4*k+1) ∧
+      AdviceConstant.mass ((hintKeys i.mask.length d).zip vs) ≤ 2^(4*k+1) ∧
+      add a q = linearPart prep hints axis remote i (fun j => assignment[j]!)) := by
   let p := place g k n (f.map (List.map Prod.fst))
   let prep := prepare p d f
   let hints := unpack prep.keys.length prep.blocks.length eta
   change i ∈ (copies p).zipIdx.flatMap
     (fun z => z.1.map (preparedSlot p d f z.2 z.1)) at hi
-  obtain ⟨b,hb,j,hj,s,hs,hir,_⟩ := GIR.IndexedBlocks.flatMap_origin
-    (copies p) (preparedSlot p d f) (fun _ => (0 : Nat)) i hi
+  obtain ⟨b,hb,j,hj,s,hs,hir,hblock⟩ := GIR.IndexedBlocks.flatMap_origin
+    (copies p) (preparedSlot p d f) (fun b : List Slot => b) i hi
   have hcopy : i.copy = j := by rw [hir]; rfl
   have hmask : i.mask = s.mask := by rw [hir]; rfl
+  have hedge : i.edge = s.edge := by rw [hir]; rfl
+  have hbcopy : prep.blocks[i.copy]! = b := by
+    rw [hcopy]
+    change (copies p)[j]! = b
+    simpa only [List.map_id_fun] using hblock
   have hterms : i.terms = occupiedTerms p d b s := by rw [hir]; rfl
   obtain ⟨hswidth,hsweight,hxs,haddr,hcount,hadm,hbudget⟩ :=
     placed_uniform_budget g k n d axis H (f.map (List.map Prod.fst))
@@ -424,14 +424,16 @@ theorem placed_incidence_admission (g k n d axis H : Nat) (f : GIR.CNF.Formula)
   have hvs : ∀ v ∈ hints[i.copy]!, v.natAbs ≤ 2^(2*k) :=
     enumerated_advice_row_bound prep eta he (2^(2*k)) i.copy
       (place_hintDomains_capacity g k n d f hg hv)
-  refine ⟨b,hb,s,hs,hmask,hterms,hkeys,?_,hvs,hadm,hbudget,?_⟩
+  dsimp only
+  rw [hmask,hedge,hbcopy]
+  refine ⟨?_,hadm,hbudget,?_⟩
   · rw [← hkeys,hrow]
   · intro remote
     obtain ⟨hp,hn,hq,hm,hadvice⟩ :=
       placed_raw_admission k (2*k) d s.mask p.predicates[s.edge.1]! axis remote
         (fun j => assignment[j]!) (candidates p b) hints[i.copy]!
         hswidth hsweight hxs haddr hcount hvs
-    refine ⟨hp,hn,hq,?_,?_,?_⟩
+    refine ⟨hq,?_,?_,?_⟩
     · exact hm.trans (Nat.pow_le_pow_right (by decide) (by omega))
     · exact hadvice.trans (Nat.pow_le_pow_right (by decide) (by omega))
     · exact prepared_factor_value prep hints axis remote i assignment s b hmask hterms hkeys
