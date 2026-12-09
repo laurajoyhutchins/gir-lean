@@ -83,10 +83,11 @@ private theorem rows_read (c a : Nat) (left right : Array Int) (n : Nat) (acc : 
 private theorem read_arrayTable (c a : Nat) (xs : Array Int) (i : Nat) (h : i < cells c a) :
     read c a (arrayTable c a xs) i = arrayRead xs i := by simp [read, h, arrayTable]
 
-private theorem sum_congr (n : Nat) (f g : Nat → Int) (h : ∀ i < n, f i = g i) : cellSum n f = cellSum n g := by
-  induction n with
-  | zero => rfl
-  | succ n ih => simp only [cellSum]; rw [ih (fun i hi => h i (by omega)), h n (by omega)]
+private theorem arrayRead_replicate_zero (n i : Nat) (h : i < n) :
+    arrayRead (Array.replicate n 0) i = 0 := by
+  unfold arrayRead
+  rw [Array.getElem?_eq_getElem (by simpa using h), Array.getElem_replicate]
+  rfl
 
 /-- The actual mutable-array-style scatter agrees with the independently
 proved gather specification, with no key or nonzero-coefficient invariant. -/
@@ -97,16 +98,12 @@ theorem scatter_correct (c a : Nat) (left right : Array Int) :
   unfold scatter convolve
   have hk : k.val < (Array.replicate (cells c a) (0 : Int)).size := by simp
   rw [rows_read c a left right (cells c a) _ k.val hk]
-  have hz : arrayRead (Array.replicate (cells c a) (0 : Int)) k.val = 0 := by
-    unfold arrayRead
-    rw [Array.getElem?_eq_getElem (by simp), Array.getElem_replicate]
-    rfl
-  rw [hz, Int.zero_add]
-  apply sum_congr
+  rw [arrayRead_replicate_zero _ _ k.isLt, Int.zero_add]
+  apply cellSum_congr
   intro i hi
   rw [read_arrayTable _ _ _ _ hi]
   apply congrArg (fun z => arrayRead left i * z)
-  apply sum_congr
+  apply cellSum_congr
   intro j hj
   rw [read_arrayTable _ _ _ _ hj]
 
@@ -180,11 +177,7 @@ theorem pack_correct (c a : Nat) (p : Poly) : arrayTable c a (pack c a p) = dens
   have hk : k.val < (Array.replicate (cells c a) (0 : Int)).size := by simp
   unfold pack
   rw [packFold_read _ _ _ _ _ hk]
-  have hz : arrayRead (Array.replicate (cells c a) (0 : Int)) k.val = 0 := by
-    unfold arrayRead
-    rw [Array.getElem?_eq_getElem hk, Array.getElem_replicate]
-    rfl
-  rw [hz, Int.zero_add]
+  rw [arrayRead_replicate_zero _ _ k.isLt, Int.zero_add]
   rfl
 
 theorem scatter_pack_correct (c a : Nat) (p q : Poly) :

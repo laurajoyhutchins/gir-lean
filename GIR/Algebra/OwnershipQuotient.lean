@@ -113,52 +113,61 @@ theorem project_idem (c a : Nat) (e p : List Nat) (h : project c a e = some p) :
         subst p
         simp [project, ih xs q hp]
 
+/-- Mixed-radix decoding, with the current coordinate as the least significant digit. -/
+def decode (c : Nat) : Nat → Nat → List Nat
+  | 0, i => [i]
+  | a+1, i => i / cells c a :: decode c a (i % cells c a)
+
+theorem decode_valid (c a i : Nat) (h : i < cells c a) :
+    project c a (decode c a i) = some (decode c a i) := by
+  induction a generalizing i with
+  | zero =>
+    simp [cells] at h
+    simp [decode, project, show i ≤ c by omega]
+  | succ a ih =>
+    have hm := Nat.mod_lt i (cells_pos c a)
+    have hd : i / cells c a < c+2 := (Nat.div_lt_iff_lt_mul (cells_pos c a)).2 h
+    simp [decode, project, ih _ hm, Nat.min_eq_right (show i / cells c a ≤ c+1 by omega)]
+
+theorem index_decode (c a i : Nat) (h : i < cells c a) :
+    index c a (decode c a i) = i := by
+  induction a generalizing i with
+  | zero => rfl
+  | succ a ih =>
+    simp only [decode, index, ih _ (Nat.mod_lt i (cells_pos c a))]
+    rw [Nat.mul_comm, Nat.div_add_mod]
+
+theorem decode_index (c a : Nat) (p : List Nat) (h : project c a p = some p) :
+    decode c a (index c a p) = p := by
+  induction a generalizing p with
+  | zero =>
+    cases p with
+    | nil => simp [project] at h
+    | cons x xs =>
+      by_cases hx : x ≤ c
+      · simp [project, hx] at h
+        simp [decode, index, ← h]
+      · simp [project, hx] at h
+  | succ a ih =>
+    cases p with
+    | nil => simp [project] at h
+    | cons x xs =>
+      cases hp : project c a xs with
+      | none => simp [project, hp] at h
+      | some q =>
+        simp [project, hp] at h
+        obtain ⟨_, hxs⟩ := h
+        subst q
+        have hx := project_index_lt c a xs xs hp
+        simp only [decode, index]
+        rw [Nat.mul_comm x, Nat.mul_add_div (cells_pos c a), Nat.div_eq_of_lt hx,
+          Nat.add_zero, Nat.mul_add_mod, Nat.mod_eq_of_lt hx, ih xs hp]
+
+/-- Injectivity is a consequence of the inverse, not a separate induction. -/
 theorem index_injective (c a : Nat) (p q : List Nat)
     (hp : project c a p = some p) (hq : project c a q = some q)
     (he : index c a p = index c a q) : p = q := by
-  induction a generalizing p q with
-  | zero =>
-    cases p with
-    | nil => simp [project] at hp
-    | cons x xs =>
-      cases q with
-      | nil => simp [project] at hq
-      | cons y ys =>
-        by_cases hx : x ≤ c <;> by_cases hy : y ≤ c <;>
-          simp [project, hx, hy] at hp hq
-        simp [index] at he
-        simp_all
-  | succ a ih =>
-    cases p with
-    | nil => simp [project] at hp
-    | cons x xs =>
-      cases q with
-      | nil => simp [project] at hq
-      | cons y ys =>
-        cases hpx : project c a xs with
-        | none => simp [project, hpx] at hp
-        | some px =>
-          cases hqy : project c a ys with
-          | none => simp [project, hqy] at hq
-          | some qy =>
-            simp [project, hpx] at hp
-            simp [project, hqy] at hq
-            obtain ⟨_, hxs⟩ := hp
-            obtain ⟨_, hys⟩ := hq
-            subst px
-            subst qy
-            have hx := project_index_lt c a xs xs hpx
-            have hy := project_index_lt c a ys ys hqy
-            have hmod := congrArg (fun n : Nat => n % cells c a) he
-            simp only [index] at hmod
-            rw [Nat.mul_comm x, Nat.mul_comm y, Nat.mul_add_mod, Nat.mul_add_mod,
-              Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy] at hmod
-            have hdiv := congrArg (fun n : Nat => n / cells c a) he
-            simp only [index] at hdiv
-            rw [Nat.mul_comm x, Nat.mul_comm y, Nat.mul_add_div (cells_pos c a),
-              Nat.mul_add_div (cells_pos c a), Nat.div_eq_of_lt hx, Nat.div_eq_of_lt hy,
-              Nat.add_zero, Nat.add_zero] at hdiv
-            rw [hdiv, ih xs ys hpx hqy hmod]
+  rw [← decode_index c a p hp, ← decode_index c a q hq, he]
 
 /-- A cap bounded by a linear function of the terminal size gives the
 rectangular allocation bound used by the uniform envelope. -/
@@ -185,6 +194,9 @@ example : index 2 1 [3,2] = 11 := by decide
 
 #print axioms cells_le_rectangular
 #print axioms scheduled_large_cap_le
+#print axioms decode_valid
+#print axioms index_decode
+#print axioms decode_index
 #print axioms index_injective
 
 #print axioms cells_formula

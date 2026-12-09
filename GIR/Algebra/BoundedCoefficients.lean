@@ -4,36 +4,6 @@ import GIR.Algebra.CoefficientAlgebra
 /-! Exact coefficient semantics of the bounded ownership quotient. -/
 namespace GIR.Algebra.OwnershipQuotient
 
-/-- Mixed-radix decoding, with the current coordinate as the least significant digit. -/
-def decode (c : Nat) : Nat → Nat → List Nat
-  | 0, i => [i]
-  | a+1, i => i / cells c a :: decode c a (i % cells c a)
-
-theorem decode_valid (c a i : Nat) (h : i < cells c a) :
-    project c a (decode c a i) = some (decode c a i) := by
-  induction a generalizing i with
-  | zero =>
-    simp [cells] at h
-    simp [decode, project, show i ≤ c by omega]
-  | succ a ih =>
-    have hm := Nat.mod_lt i (cells_pos c a)
-    have hd : i / cells c a < c+2 := (Nat.div_lt_iff_lt_mul (cells_pos c a)).2 h
-    simp [decode, project, ih _ hm, Nat.min_eq_right (show i / cells c a ≤ c+1 by omega)]
-
-theorem index_decode (c a i : Nat) (h : i < cells c a) :
-    index c a (decode c a i) = i := by
-  induction a generalizing i with
-  | zero => rfl
-  | succ a ih =>
-    simp only [decode, index, ih _ (Nat.mod_lt i (cells_pos c a))]
-    rw [Nat.mul_comm, Nat.div_add_mod]
-
-theorem decode_index (c a : Nat) (p : List Nat) (h : project c a p = some p) :
-    decode c a (index c a p) = p := by
-  have hi := project_index_lt c a p p h
-  apply index_injective c a _ _ (decode_valid c a _ hi) h
-  exact index_decode c a _ hi
-
 /-- No exponent keys are stored. Entries outside the finite index range are
 zero by construction; the function is a semantic table, not a machine tape. -/
 abbrev Table (c a : Nat) := Fin (cells c a) → Int
@@ -105,6 +75,14 @@ theorem pull_mul (c a : Nat) (w : Nat → Int) (e f : Exponent) :
       show decode c a (index c a q) = q from decode_index c a q (project_idem c a f q hf)]
   cases combine c a p q <;> rfl
 
+private theorem observe_zero (p : Poly) : observe (fun _ => 0) p = 0 := by
+  induction p with
+  | nil => rfl
+  | cons t p ih =>
+    rcases t with ⟨e,z⟩
+    change z*0 + observe (fun _ => 0) p = 0
+    rw [Int.mul_zero, Int.zero_add, ih]
+
 /-- Convolution identity before finite summation is regrouped into table cells. -/
 theorem projected_mul_observe (c a : Nat) (w : Nat → Int) (p q : Poly) :
     observe (pull c a w) (mul p q) =
@@ -119,12 +97,7 @@ theorem projected_mul_observe (c a : Nat) (w : Nat → Int) (p q : Poly) :
       rw [pull_mul]
       simp [pull, he]
     rw [show pull c a (fun i => observe (pull c a (fun j => (cellProduct c a i j).elim 0 w)) q) e = 0 by simp [pull, he]]
-    induction q with
-    | nil => rfl
-    | cons t q ih =>
-      rcases t with ⟨f,v⟩
-      change v * pull c a w (List.zipWith (·+·) e f) + observe (fun f => pull c a w (List.zipWith (·+·) e f)) q = 0
-      rw [hz, Int.mul_zero, Int.zero_add, ih]
+    rw [observe_congr q _ (fun _ => 0) hz, observe_zero]
   | some r =>
     change _ = pull c a (fun i => observe (pull c a (fun j => (cellProduct c a i j).elim 0 w)) q) e
     rw [show pull c a (fun i => observe (pull c a (fun j => (cellProduct c a i j).elim 0 w)) q) e =
@@ -139,20 +112,12 @@ index casts. All actual visits below are strictly within the table. -/
 def read (c a : Nat) (t : Table c a) (i : Nat) : Int :=
   if h : i < cells c a then t ⟨i,h⟩ else 0
 
-private theorem observe_zero (p : Poly) : observe (fun _ => 0) p = 0 := by
-  induction p with
-  | nil => rfl
-  | cons t p ih =>
-    rcases t with ⟨e,z⟩
-    change z*0 + observe (fun _ => 0) p = 0
-    rw [Int.mul_zero, Int.zero_add, ih]
-
 /-- A common finite iteration specification. -/
 def cellSum : Nat → (Nat → Int) → Int
   | 0, _ => 0
   | n+1, f => cellSum n f + f n
 
-private theorem cellSum_congr (n : Nat) (f g : Nat → Int)
+theorem cellSum_congr (n : Nat) (f g : Nat → Int)
     (h : ∀ i < n, f i = g i) : cellSum n f = cellSum n g := by
   induction n with
   | zero => rfl
@@ -242,30 +207,12 @@ theorem dense_owned (c a : Nat) (p : Poly) : ownedTable c a (dense c a p) = owne
     simp only [hp, Option.any_some] at h
     simp [pull, hp, decode_index c a r (project_idem c a e r hp), h]
 
-/-- Product folding reuses the single binary refinement. The seed is the
-projection of the original scalar, even for a malformed zero-width input. -/
-theorem dense_fold_mul (c a : Nat) (ps : List Poly) (p : Poly) :
-    dense c a (ps.foldl mul p) =
-      (ps.map (dense c a)).foldl (convolve c a) (dense c a p) := by
-  induction ps generalizing p with
-  | nil => rfl
-  | cons q qs ih =>
-    simp only [List.foldl_cons, List.map_cons, ih, dense_mul]
-
-theorem owned_product (c a u : Nat) (ps : List Poly) :
-    ownedTable c a ((ps.map (dense c a)).foldl (convolve c a) (dense c a (scalar u 1))) =
-      ownedSum c a (product u ps) := by
-  rw [← dense_fold_mul, dense_owned, product]
-
 example : dense 2 1 [([7,2,0],3),([4,2,100],-3)] ⟨11,by decide⟩ = 0 := by decide
 example : ownedTable 2 1 (dense 2 1 [([3,2,8],-5),([1,1,0],9),([9,3,0],8)]) = -5 := by decide
 example : ownedTable 2 1 (convolve 2 1 (dense 2 1 [([2,1],3)]) (dense 2 1 [([1,1],-2)])) = -6 := by decide
 example : ownedTable 2 1 (convolve 2 1 (dense 2 1 [([3,2],3)]) (dense 2 1 [([0,1],-2)])) = 0 := by decide
 example : ownedTable 0 0 (dense 0 0 [([0,17],4),([1,0],9),([],8)]) = 4 := by decide
 
-#print axioms decode_valid
-#print axioms index_decode
-#print axioms decode_index
 #print axioms dense_add
 #print axioms dense_neg
 #print axioms dense_scalar
@@ -276,7 +223,5 @@ example : ownedTable 0 0 (dense 0 0 [([0,17],4),([1,0],9),([],8)]) = 4 := by dec
 #print axioms dense_observe
 #print axioms dense_mul
 #print axioms dense_owned
-#print axioms dense_fold_mul
-#print axioms owned_product
 
 end GIR.Algebra.OwnershipQuotient
