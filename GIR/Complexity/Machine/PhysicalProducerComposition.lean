@@ -10,6 +10,8 @@ import GIR.Complexity.Machine.ScheduledFactorFold
 import GIR.Complexity.Machine.ProducerControlBridge
 import GIR.Complexity.Machine.FactorArchiveAppend
 import GIR.Complexity.Machine.ProducerAxisBatchLink
+import GIR.Complexity.Machine.ProducerFieldLoader
+import GIR.Complexity.Mathematical.PhysicalServiceArithmetic
 
 /-! Single static producer control graph. The existing physical retrieval,
 inner factor fold, signed cluster update, outer factor fold, archive writers,
@@ -89,6 +91,31 @@ def atom (a : StructuredProgram.Atom 280 224) : Code := .base (.atom a)
 
 def initializeArchive (dst : Fin 224) : Code :=
   .seq (atom (.set 274 false)) (atom (.push dst 274))
+
+/-- Seed the actual empty archive with its one-bit terminator.
+An occupied archive is not silently discarded. -/
+theorem initializeArchive_eval (dst : Fin 224) (d : Data)
+    (hempty : d.stacks dst = []) :
+    ∃ e, Eval (initializeArchive dst) 2 d e ∧
+      e.stacks dst = encodeRecords [] ∧
+      (∀ i : Fin 224, i ≠ dst → e.stacks i = d.stacks i) ∧
+      e.regs 274 = false ∧
+      (∀ i : Fin 280, i ≠ 274 → e.regs i = d.regs i) := by
+  let a := (StructuredProgram.Atom.set (s:=224) (274 : Fin 280) false).eval d
+  let e := (StructuredProgram.Atom.push dst (274 : Fin 280)).eval a
+  refine ⟨e,.seq (.base (.atom _ _)) (.base (.atom _ _)),?_,?_,?_,?_⟩
+  · simp [e,a,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
+      StructuredProgram.State.ofCfg,execInstr,hempty,Encoding.encodeList]
+  · intro i hi
+    simp [e,a,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
+      StructuredProgram.State.ofCfg,execInstr,hi]
+  · simp [e,a,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
+      StructuredProgram.State.ofCfg,execInstr]
+  · intro i hi
+    simp [e,a,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
+      StructuredProgram.State.ofCfg,execInstr,hi]
+
+#print axioms initializeArchive_eval
 
 def retrievalTerm : Code :=
   liftCommand PhysicalRetrievalFactor.command 0 24 retrievalRegs retrievalStacks
@@ -414,6 +441,24 @@ def releaseGuardWords : Code :=
   ProducerControl.seqs [.call (StackRoutines.clearProgram 55 274 275),
     releaseMembership,.call (StackRoutines.clearProgram 59 274 275)]
 
+/-- The existing three clear calls, with no semantic reset and no hidden
+cost for the incoming words. All other stack and control ports are framed. -/
+theorem releaseGuardWords_eval (d : Data) :
+    ∃ t e, Eval releaseGuardWords t d e ∧
+      t ≤ 2*((d.stacks 55).length+(d.stacks 58).length+(d.stacks 59).length)+9 ∧
+      (∀ i : Fin 224, e.stacks i =
+        if i ∈ ([55,58,59] : List (Fin 224)) then [] else d.stacks i) ∧
+      (∀ i : Fin 280, i ≠ 274 → i ≠ 275 → e.regs i = d.regs i) := by
+  obtain ⟨n,e,h,hn,hs,hr⟩ := ProducerFieldLoader.clearMany_eval
+    (274 : Fin 280) 275 ([55,58,59] : List (Fin 224)) d
+  refine ⟨n,e,h,?_,?_,hr⟩
+  · simp only [List.map_cons,List.sum_cons,List.map_nil,List.sum_nil,Nat.add_zero] at hn
+    omega
+  · intro i
+    rw [hs,ProducerFieldLoader.clearManyStacks_apply]
+
+#print axioms releaseGuardWords_eval
+
 #print axioms guardAliases
 #print axioms assignmentGuard_eval
 
@@ -554,6 +599,33 @@ theorem restore_on_ports (st : Fin 4 → Fin 224) (hst : Function.Injective st)
     rintro ⟨j,hj⟩
     exact hi j hj
 
+/-- Restore an entire admitted factor archive on the actual inner or outer
+ports. Its cost is dominated by the restoration entry of the common
+service reserve, not by the size of just one polynomial. The hypotheses
+are the physical archive representation and the count/width admissions. -/
+theorem restore_factor_archive_eval (st : Fin 4 → Fin 224) (hst : Function.Injective st)
+    (R : Nat) (d : Data) (fs : List (List Bool)) (work : List Bool)
+    (hcount : fs.length ≤ R)
+    (hwidth : ∀ bits ∈ fs, bits.length ≤ 1000*(R+3)^5)
+    (h0 : d.stacks (st 0) = encodeRecords fs.reverse) (h1 : d.stacks (st 1) = work)
+    (h2 : d.stacks (st 2) = []) (h3 : d.stacks (st 3) = []) :
+    ∃ t e, t ≤ (Mathematical.PhysicalServiceArithmetic.reserveCosts R).restoration ∧
+      Eval (liftCommand ProducerBatchLink.finishLocal 0 2 frameRegs st) t d e ∧
+      e.stacks (st 0) = [] ∧ e.stacks (st 1) = work ∧
+      e.stacks (st 2) = encodeRecords fs ∧ e.stacks (st 3) = [] ∧
+      (∀ i, (∀ j, st j ≠ i) → e.stacks i = d.stacks i) ∧
+      (∀ i, (∀ j, frameRegs j ≠ i) → e.regs i = d.regs i) := by
+  obtain ⟨t,e,ht,he,hs0,hs1,hs2,hs3,hst',hr⟩ :=
+    restore_on_ports st hst d fs work h0 h1 h2 h3
+  let A := 1000*(R+3)^5
+  have hlen := encodeRecords_length_le fs A hwidth
+  have hvol : (encodeRecords fs).length ≤
+      Mathematical.PhysicalServiceArithmetic.factorArchiveVolume A R :=
+    Nat.le_trans hlen (Nat.add_le_add_left (Nat.mul_le_mul_left (2*A+2) hcount) 1)
+  exact ⟨t,e,Nat.le_trans ht (Nat.add_le_add_right (Nat.mul_le_mul_left 10 hvol) 3),
+    he,hs0,hs1,hs2,hs3,hst',hr⟩
+
+#print axioms restore_factor_archive_eval
 #print axioms restore_on_ports
 
 #print axioms sharedPorts
