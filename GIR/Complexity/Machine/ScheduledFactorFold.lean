@@ -8,6 +8,7 @@ to be an instruction of the machine. -/
 namespace GIR.Complexity.FactorListFold
 open GIR.Algebra GIR.Counting GIR.Scheme GIR.Geography GIR.RobustRetrieval
 open OAI.Algorithms.SubexponentialSAT
+open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open StructuredCalls ProgramEncoding
 open GIR.Complexity.Mathematical.ProducerResources
 open CoarseSimulation
@@ -73,7 +74,9 @@ theorem scheduled_inner_eval (r N : Nat) (f : GIR.CNF.Formula)
   obtain ⟨hlen,hf⟩ := scheduled_inner_factors r N f hr hv eta he axis color mask x
   obtain ⟨t,next,ht,hn,heval,hout⟩ :=
     admitted_command_eval s.width D b F G M fs base hbase hlen hf hd
-      ((show b*F ≤ M from (Nat.mul_comm F b ▸ hm).trans hB))
+      (calc b*F = F*b := Nat.mul_comm _ _
+            _ ≤ scheduledBucketExponent 1 r r N f := hm
+            _ ≤ M := hB)
       hw hh hs v pr flag
   exact ⟨t,next,ht.trans (Nat.add_le_add_left (Nat.mul_le_mul_left _ hF) 3),
     hn,heval,hout⟩
@@ -109,7 +112,9 @@ theorem scheduled_outer_eval (r N : Nat) (f : GIR.CNF.Formula)
   obtain ⟨hlen,hf⟩ := scheduled_outer_factors r N f hr hv eta gamma he axis mask
   obtain ⟨t,next,ht,hn,heval,hout⟩ :=
     admitted_command_eval s.width D b F G M fs base hbase hlen.le hf hd
-      ((show b*F ≤ M from (Nat.mul_comm F b ▸ hm).trans hB))
+      (calc b*F = F*b := Nat.mul_comm _ _
+            _ ≤ scheduledBucketExponent 1 r r N f := hm
+            _ ≤ M := hB)
       hw hh hs v pr flag
   exact ⟨t,next,ht.trans (Nat.add_le_add_left (Nat.mul_le_mul_left _ hF) 3),
     hn,heval,hout⟩
