@@ -131,6 +131,13 @@ theorem reverse_eval (d : Data) (h2 : d.stacks 2 = []) :
 
 def allowance (W : Nat) := 22*W+29
 
+private theorem replicate_ones_sum (W : Nat) : (List.replicate W (1 : Nat)).sum = W := by
+  induction W with
+  | zero => rfl
+  | succ W ih =>
+    simp only [List.replicate_succ,List.sum_cons,ih]
+    omega
+
 theorem command_eval (W : Nat) (z : Int) (d : Data)
     (hz : z.natAbs = 1) (hs : d.regs 3 = decide (z < 0))
     (h0 : d.stacks 0 = List.replicate W true)
@@ -151,12 +158,7 @@ theorem command_eval (W : Nat) (z : Int) (d : Data)
     simp [MeasuredPolynomialFold.encodeTerm,MeasuredPolynomialAccumulation.unit,
       termWords,TermWords.payload,hz] <;> rfl
   have hlen : (c.stacks 1).length = 4*W+5 := by
-    have hs : (List.replicate W (1 : Nat)).sum = W := by
-      induction W with
-      | zero => rfl
-      | succ W ih =>
-        simp only [List.replicate_succ,List.sum_cons,ih]
-        omega
+    have hs := replicate_ones_sum W
     have hzero : (binaryNat 0).length = 1 := by decide
     have hone : (Encoding.frame (binaryNat 1)).length = 3 := by decide
     rw [hcs,Function.update_self,hb1]
