@@ -109,17 +109,11 @@ theorem encodedScatter_refines (w : Nat) (xs : Array Int) (target : Option Nat) 
     have hi := ht i rfl
     have hfit := scatterOperands_fit xs i w z hi h
     have hlist : i < xs.toList.length := by simpa using hi
-    let pre := xs.toList.take i
-    let post := xs.toList.drop (i+1)
-    have hp : pre.length = i := by simp [pre, Nat.min_eq_left (by omega : i ≤ xs.size)]
     have hval : xs.toList[i] = arrayRead xs i := by
       rw [Array.getElem_toList]
       simp [arrayRead, Array.getElem?_eq_getElem hi]
-    have hs : pre ++ xs.toList[i]::post = xs.toList := by
-      rw [show xs.toList[i]::post = xs.toList.drop i from List.getElem_cons_drop hlist]
-      exact List.take_append_drop _ _
-    have hc := cellBits_at w pre post xs.toList[i]
-    rw [hp,hs,hval] at hc
+    have hc := cellBits_index w i xs.toList hlist
+    rw [hval] at hc
     simp only [encodedScatter]
     rw [hc,sumCell_encode w _ _ hfit.1 hfit.2.1,scatter_write w i xs z hi]
 

@@ -76,18 +76,22 @@ theorem replace_correct (w : Nat) (pre post : List Int) (z v : Int) :
   rfl
 
 /-- Decompose any admitted numeric cell index into its unique prefix and tail. -/
-theorem read_index (w i : Nat) (xs : List Int) (hi : i < xs.length)
-    (hz : xs[i].natAbs < 2^w) :
-    decodeCell (cellBits w i (encodeTable w xs)) = xs[i] := by
+theorem cellBits_index (w i : Nat) (xs : List Int) (hi : i < xs.length) :
+    cellBits w i (encodeTable w xs) = encodeCell w xs[i] := by
   let pre := xs.take i
   let post := xs.drop (i+1)
   have hp : pre.length = i := by simp [pre, Nat.min_eq_left (by omega : i ≤ xs.length)]
   have hs : pre ++ xs[i]::post = xs := by
     rw [show xs[i]::post = xs.drop i from List.getElem_cons_drop hi]
     exact List.take_append_drop _ _
-  have h := read_correct w pre post xs[i] hz
+  have h := cellBits_at w pre post xs[i]
   rw [hp, hs] at h
   exact h
+
+theorem read_index (w i : Nat) (xs : List Int) (hi : i < xs.length)
+    (hz : xs[i].natAbs < 2^w) :
+    decodeCell (cellBits w i (encodeTable w xs)) = xs[i] := by
+  rw [cellBits_index w i xs hi, decodeCell_encode _ _ hz]
 
 theorem replace_index (w i : Nat) (xs : List Int) (v : Int) (hi : i < xs.length) :
     replaceBits w i (encodeTable w xs) (encodeCell w v) = encodeTable w (xs.set i v) := by
