@@ -1,5 +1,6 @@
 import GIR.Complexity.Machine.RetrievalCutoff
 import GIR.Complexity.Machine.RetrievalCutoffParity
+import OAI.Algorithms.SubexponentialSAT.ProgramStateFrames
 import Mathlib.Tactic
 
 /-! Signed retrieval coefficient on real mask/cutoff words. Parity uses
@@ -111,11 +112,14 @@ def decoded (a : Data) : Int :=
 
 /-- Both branches are executed by a fixed linked command. The parity
 cost is bounded by the mask width, even for unbounded supplied d. -/
-theorem command_eval (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
+theorem command_eval_fields (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
     (hl : s.length = t.length) :
     ∃ u out, u ≤ 2600*(s.length+2)^3 ∧
       Eval command u (initial rs s t d) out ∧
-      decoded out = GIR.Linear.coefficient s t d ∧ out.stacks 17 = [] := by
+      decoded out = GIR.Linear.coefficient s t d ∧ out.stacks 17 = [] ∧
+      toNat (out.stacks 0) = (GIR.Linear.coefficient s t d).natAbs ∧
+      (out.stacks 16).headD false = decide (GIR.Linear.coefficient s t d < 0) ∧
+      (out.stacks 0).length ≤ s.length := by
   let a := initial rs s t d
   let r := miss s t
   obtain ⟨u,ra,hu,hs⟩ := RetrievalMaskDistance.scan_eval rs s t d hl
@@ -151,8 +155,8 @@ theorem command_eval (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
     have hpos : r = (r-1)+1 := by omega
     have hdrop := RetrievalMaskDistance.dropOne_eval rb (r-1) d
     rw [← hpos] at hdrop
-    obtain ⟨w,out,hw,htrace,hcoef,_,_⟩ :=
-      BinomialInputPreparation.program_eval (readRegs rb 0 1 (some true)) (r-1) d (by omega)
+    obtain ⟨w,out,hw,htrace,hcoef,_,_,hwidth⟩ :=
+      BinomialInputPreparation.program_eval_width (readRegs rb 0 1 (some true)) (r-1) d (by omega)
     have hrun : Eval RetrievalCutoff.nonzero (1+w) (view e) out := by
       rw [hev,hcv']
       exact .seq (.base hdrop) (.call _ htrace)
@@ -164,7 +168,19 @@ theorem command_eval (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
     have hw' : w ≤ 2400*(s.length+2)^3 :=
       hw.trans ((BinomialInputPreparation.totalBound_cubic (r-1) d (by omega)).trans
         (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) 3)))
-    refine ⟨_,z,?_,hall,?_,(lift_side e out 17 (by decide)).trans hclear⟩
+    have hm : toNat (out.stacks 0) = (GIR.Linear.coefficient s t d).natAbs := by
+      rw [hcoef,habs]
+      simp [hl,show d < miss s t from hd,statsRun_correct,r]
+    have hmword : z.stacks 0 = out.stacks 0 := embedState_stack regs stacks e out stacks_inj 0
+    have hsword : z.stacks 16 = [decide (d%2=0)] := (lift_side e out 16 (by decide)).trans hsign
+    have hnonzero : GIR.Linear.coefficient s t d ≠ 0 :=
+      (GIR.Linear.coefficient_nonzero_iff s t d).mpr ⟨hl,hd⟩
+    have hneg : decide (d%2=0) = decide (GIR.Linear.coefficient s t d < 0) := by
+      have hsign := GIR.Linear.coefficient_signed_magnitude s t d
+      unfold GIR.Linear.tailSign at hsign
+      by_cases h : d%2=0 <;> simp only [h,if_true,if_false] at hsign <;>
+        simp [h,show (GIR.Linear.coefficient s t d < 0) ↔ d%2=0 by omega]
+    refine ⟨_,z,?_,hall,?_,(lift_side e out 17 (by decide)).trans hclear,?_,?_,?_⟩
     · have hpow : s.length+2 ≤ (s.length+2)^3 := by
         simpa only [Nat.pow_one] using Nat.pow_le_pow_right (by omega : 0 < s.length+2) (by decide : 1 ≤ 3)
       omega
@@ -174,23 +190,37 @@ theorem command_eval (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
         else (toNat (z.stacks 0) : Int)) = GIR.Linear.coefficient s t d
       rw [show z.stacks 0 = out.stacks 0 from embedState_stack regs stacks e out stacks_inj 0,
         RetrievalCutoffParity.sign_decode]
-      have hm : toNat (out.stacks 0) = (GIR.Linear.coefficient s t d).natAbs := by
-        rw [hcoef,habs]
-        simp [hl,show d < miss s t from hd,statsRun_correct,r]
       rw [hm]
       exact (GIR.Linear.coefficient_signed_magnitude s t d).symm
+    · rw [hmword]; exact hm
+    · rw [hsword]; exact hneg
+    · rw [hmword]; omega
   · have hf : c.regs 3 = true := by rw [hflag']; simp [show r ≤ d by omega]
     have hall : Eval command ((u+1)+((v+1)+1)) a c :=
       .seq hb (.seq hce (.ite_true hf (.base (.skip _))))
-    refine ⟨_,c,?_,hall,?_,h17⟩
+    have hzero : c.stacks 0 = [] := by
+      exact congrArg (fun z : RetrievalMaskDistance.Data => z.stacks 0) hcv
+    have hz : GIR.Linear.coefficient s t d = 0 := by
+      by_contra hn
+      exact hd ((GIR.Linear.coefficient_nonzero_iff s t d).mp hn).2
+    refine ⟨_,c,?_,hall,?_,h17,?_,?_,?_⟩
     · have hpow : s.length+2 ≤ (s.length+2)^3 := by
         simpa only [Nat.pow_one] using Nat.pow_le_pow_right (by omega : 0 < s.length+2) (by decide : 1 ≤ 3)
       omega
-    · have hzero : c.stacks 0 = [] := by
-        exact congrArg (fun z : RetrievalMaskDistance.Data => z.stacks 0) hcv
-      simp [decoded,h16,hzero,GIR.Linear.coefficient,GIR.Linear.distanceCoefficient,hl,
-        show miss s t ≤ d by omega]
+    · simp [decoded,h16,hzero,hz]
+    · simp [hzero,hz]
+    · simp [h16,hz]
+    · simp [hzero]
 
+theorem command_eval (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
+    (hl : s.length = t.length) :
+    ∃ u out, u ≤ 2600*(s.length+2)^3 ∧
+      Eval command u (initial rs s t d) out ∧
+      decoded out = GIR.Linear.coefficient s t d ∧ out.stacks 17 = [] := by
+  obtain ⟨u,out,ht,he,hv,h17,_,_,_⟩ := command_eval_fields rs s t d hl
+  exact ⟨u,out,ht,he,hv,h17⟩
+
+#print axioms command_eval_fields
 #print axioms parity_eval
 #print axioms command_eval
 end GIR.Complexity.SignedRetrieval
