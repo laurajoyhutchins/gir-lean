@@ -8,7 +8,7 @@ record iterator and introduces no new machine instructions. -/
 namespace GIR.Complexity.OrderedPolynomialFold
 open OAI.Algorithms.SubexponentialSAT
 open BitProgram StructuredCalls ProgramEncoding
-open MeasuredPolynomialFold (State budget)
+open MeasuredPolynomialFold (budget)
 
 def PrefixContract {r s : Nat} {A C : Type}
     (p : RecordPrograms.Ports r s) (callback : Cmd r s)
