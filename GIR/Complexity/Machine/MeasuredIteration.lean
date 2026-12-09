@@ -9,7 +9,7 @@ open OAI.Algorithms.SubexponentialSAT StructuredCalls
 /-- Single finite composition induction. Body and loop certificates may
 carry time alone, or time together with a prefix-space invariant. The
 only semantic loop rules used here are supplied by finish and prepend. -/
-theorem measuredWalkCertificate {α : Type} {r s : Nat}
+theorem measuredWalkCertificate {α : Type*} {r s : Nat}
     (step : α → α) (running : α → Bool) (budget : Nat → α → Nat)
     (R : α → State r s → Prop)
     (Body Loop : Nat → State r s → State r s → Prop)
@@ -35,7 +35,7 @@ theorem measuredWalkCertificate {α : Type} {r s : Nat}
 
 /-- Time-only specialization. The callback pays for the actual body and
 guard from a residual budget, with the final false guard charged once. -/
-theorem measuredWalkBudget {α : Type} {r s : Nat}
+theorem measuredWalkBudget {α : Type*} {r s : Nat}
     (step : α → α) (running : α → Bool)
     (test : Fin r) (body : Cmd r s) (budget : Nat → α → Nat)
     (R : α → State r s → Prop)
@@ -56,7 +56,7 @@ theorem measuredWalkBudget {α : Type} {r s : Nat}
     baseBudget initial
 
 /-- Constant body cost is the existing special case of the budget theorem. -/
-theorem measuredWalk {α : Type} {r s : Nat}
+theorem measuredWalk {α : Type*} {r s : Nat}
     (step : α → α) (running : α → Bool)
     (test : Fin r) (body : Cmd r s) (bound : Nat)
     (R : α → State r s → Prop)
@@ -79,7 +79,7 @@ theorem measuredWalk {α : Type} {r s : Nat}
 
 /-- Common specialization for an ordered, non-short-circuiting list scan.
 The list is a mathematical cursor, not an executable allocation. -/
-theorem measuredList {α : Type} {r s : Nat}
+theorem measuredList {α : Type*} {r s : Nat}
     (test : Fin r) (body : Cmd r s) (budget : List α → Nat)
     (R : List α → State r s → Prop)
     (guard : ∀ xs d, R xs d → d.regs test = !xs.isEmpty)
@@ -197,7 +197,7 @@ theorem PeakEval.while_true {r s : Nat} {S n m : Nat} {test : Fin r} {body : Cmd
 
 /-- Time AND live space through the same finite composition theorem.
 Space is a shared maximum, not a sum over the number of iterations. -/
-theorem measuredWalkBudgetPeak {α : Type} {r s : Nat}
+theorem measuredWalkBudgetPeak {α : Type*} {r s : Nat}
     (step : α → α) (running : α → Bool)
     (test : Fin r) (body : Cmd r s) (budget : Nat → α → Nat) (S : Nat)
     (R : α → State r s → Prop)
