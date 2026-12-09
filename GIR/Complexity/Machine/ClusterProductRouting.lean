@@ -84,14 +84,14 @@ theorem route_eval (d : Data) (h51 : d.stacks 51 = []) (h108 : d.stacks 108 = []
 /-- After routing, the producer retains all of its physical state
 except for the consumed output word. -/
 def consumed (d : StructuredProgram.State 71 53) : StructuredProgram.State 71 53 :=
-  { d with stacks := Function.update d.stacks 0 [] }
+  ⟨d.regs,Function.update d.stacks 0 []⟩
 
 def produceAndRoute (producer : Cmd 71 53) : Code :=
   .seq (liftCommand producer 52 0 prodRegs prodStacks) route
 
 def staged (d : SignedAccumulationRuntime.Data) (q : Poly) :
     SignedAccumulationRuntime.Data :=
-  { d with stacks := Function.update d.stacks 51 (SignedClusterHandoff.encode q) }
+  ⟨d.regs,Function.update d.stacks 51 (SignedClusterHandoff.encode q)⟩
 
 /-- Exact physical producer-to-accumulator handoff. The producer output
 is consumed, both scratch stacks are empty, and all accumulator ports
@@ -176,7 +176,7 @@ theorem produceAndRoute_eval (producer : Cmd 71 53) (d : Data)
       have hn : accStacks i ≠ 51 := by
         intro h
         apply hi
-        exact Fin.ext (congrArg Fin.val h)
+        exact Fin.ext (congrArg (fun j : Fin 109 => j.val) h)
       rw [Function.update_of_ne hi, hframe _ hn
         (by intro h; rw [h] at hv; omega)
         (by intro h; rw [h] at hv; omega)]

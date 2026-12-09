@@ -106,7 +106,7 @@ theorem ordered_walk_eval {r s : Nat} (p : Ports r s) (v : Valid p) (leaf : Cmd 
     exact ⟨1,d,by simp,.while_false (hd.1.trans hstop),hd⟩
   | @cons n c b hg tail ih =>
     obtain ⟨u,m,hu,he,hm⟩ := ordered_body_eval p v leaf A stable B ws contract c b n tail hend d hg hd
-    obtain ⟨t,next,ht,hr,hn⟩ := ih m hm
+    obtain ⟨t,next,ht,hr,hn⟩ := ih hend hstop m hm
     refine ⟨u+t+1,next,?_,.while_true (hd.1.trans hg) he hr,hn⟩
     rw [Nat.succ_mul]
     omega
