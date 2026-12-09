@@ -136,5 +136,19 @@ import GIR.Complexity.InsertionFinish
 import GIR.Complexity.InsertionReset
 import GIR.Complexity.MeasuredInsertion
 import GIR.Complexity.InsertionResources
+import GIR.Complexity.CoordinateAddition
+import GIR.Complexity.CoordinatePairReader
+import GIR.Complexity.CoordinatePairWriter
+import GIR.Complexity.CoordinateVectorLoop
+import GIR.Complexity.CoordinateVectorOutput
+import GIR.Complexity.CoordinateVectorResources
+import GIR.Complexity.MeasuredPolynomialFold
+import GIR.Complexity.PolynomialRowReplay
+import GIR.Complexity.TermPairInput
+import GIR.Complexity.TermPairProduct
+import GIR.Complexity.TermProductPreparation
+import GIR.Complexity.TermProductReset
+import GIR.Complexity.TermProductRouting
+import GIR.Complexity.MeasuredPairInsertion
 
 /-! Public import root. No final ETH theorem is asserted. -/
