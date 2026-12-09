@@ -209,5 +209,81 @@ theorem prepare_eval (a : Data) (xs ys : List Nat) (axis : Nat) (remote assignme
     · rw [frame 35 (by decide) (by decide),hds]
       simp
 
+
+/-- One admitted candidate, starting from physical canonical addresses
+rather than a supplied mismatch vector or selection flag. -/
+theorem command_eval (a : Data) (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
+    (hl : s.length = t.length) (xs ys : List Nat) (axis : Nat) (remote assignment : Bool)
+    (hlen : xs.length = ys.length)
+    (haxis : axis < (PhysicalRetrievalFactor.mismatchBits xs ys).length)
+    (ha : AddressMismatch.ready (projectState addressRegs addressStacks a) xs ys [])
+    (h32 : a.stacks 32 = List.replicate axis true)
+    (h33 : a.stacks 33 = []) (h34 : a.stacks 34 = []) (h35 : a.stacks 35 = [])
+    (hr : a.regs 32 = remote) (hx : a.regs 33 = assignment)
+    (ht : PhysicalRetrievalFactor.termView (view a) = RetrievalTerm.initial rs s t d [])
+    (acc : List (List Bool)) (h23 : a.stacks 23 = [])
+    (h24 : a.stacks 24 = encodeRecords acc) (h25 : a.stacks 25 = []) :
+    let bs := PhysicalRetrievalFactor.mismatchBits xs ys
+    let c := GIR.Linear.coefficient s t d
+    let payload := (termWords binaryNat (GIR.Geography.mismatches xs ys,c)).payload
+    ∃ n b, Eval command n a b ∧
+      n ≤ AddressMismatch.allowance xs ys+2700*(s.length+2)^3+
+        21*bs.length+4*axis+8*payload.length+55 ∧
+      b.stacks 24 = encodeRecords
+        (RetrievalFactorEmission.consIf
+          (decide (c ≠ 0) && (decide (bs[axis]! = remote) && assignment)) payload acc) ∧
+      b.stacks 21 = [] ∧ b.stacks 22 = [] ∧ b.stacks 23 = [] ∧ b.stacks 25 = [] ∧
+      (∀ i : Fin 36, 26 ≤ i.val → b.stacks i = []) := by
+  let bs := PhysicalRetrievalFactor.mismatchBits xs ys
+  let c := GIR.Linear.coefficient s t d
+  let payload := (termWords binaryNat (GIR.Geography.mismatches xs ys,c)).payload
+  obtain ⟨n,p,hp,hn,hp22,hp20,hps,hpr,hpc⟩ :=
+    prepare_eval a xs ys axis remote assignment hlen haxis ha h32 h33 h34 h35 hr hx
+  have ht' : PhysicalRetrievalFactor.termView (view p) = RetrievalTerm.initial rs s t d [] := by
+    rw [← ht]
+    apply congrArg₂ StructuredProgram.State.mk
+    · funext i
+      change (view p).regs (PhysicalRetrievalFactor.termRegs i) =
+        (view a).regs (PhysicalRetrievalFactor.termRegs i)
+      apply hpr
+      intro h
+      have hlt : (PhysicalRetrievalFactor.termRegs i).val < 16 := i.isLt
+      rw [h] at hlt
+      omega
+    · funext i
+      change (view p).stacks (PhysicalRetrievalFactor.termStacks i) =
+        (view a).stacks (PhysicalRetrievalFactor.termStacks i)
+      apply hps
+      intro h
+      have hlt : (PhysicalRetrievalFactor.termStacks i).val < 22 := i.isLt
+      rw [h] at hlt
+      omega
+  obtain ⟨m,q,hm,hq,hq24,hq21,hq22,hq23,hq25⟩ :=
+    PhysicalRetrievalFactor.command_eval (view p) rs s t d hl bs
+      (decide (bs[axis]! = remote) && assignment) acc ht' hp22 hp20
+      ((hps 23 (by decide)).trans h23) ((hps 24 (by decide)).trans h24)
+      ((hps 25 (by decide)).trans h25)
+  have hkey : bs.map RetrievalCoordinates.degree = GIR.Geography.mismatches xs ys :=
+    PhysicalRetrievalFactor.mismatch_degree xs ys
+  rw [hkey] at hm hq24
+  let b := embedState producerRegs producerStacks p q
+  have hb := eval_liftCommand_from_state PhysicalRetrievalFactor.command 5 24
+    producerRegs producerStacks p producerRegs_inj producerStacks_inj hq
+  refine ⟨n+(m+1),b,hp.seq hb,by omega,?_,?_,?_,?_,?_,?_⟩
+  · exact (embedState_stack producerRegs producerStacks p q producerStacks_inj 24).trans hq24
+  · exact (embedState_stack producerRegs producerStacks p q producerStacks_inj 21).trans hq21
+  · exact (embedState_stack producerRegs producerStacks p q producerStacks_inj 22).trans hq22
+  · exact (embedState_stack producerRegs producerStacks p q producerStacks_inj 23).trans hq23
+  · exact (embedState_stack producerRegs producerStacks p q producerStacks_inj 25).trans hq25
+  · intro i hi
+    have hne : ¬ ∃ j, producerStacks j = i := by
+      rintro ⟨j,hj⟩
+      have hj' : (producerStacks j).val < 26 := j.isLt
+      rw [hj] at hj'
+      omega
+    exact (embedState_stack_frame producerRegs producerStacks p q i hne).trans (hpc i hi)
+
+#print axioms command_eval
+
 #print axioms prepare_eval
 end GIR.Complexity.RetrievalCandidateMachine
