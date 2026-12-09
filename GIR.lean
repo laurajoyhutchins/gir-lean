@@ -152,5 +152,7 @@ import GIR.Complexity.TermProductRouting
 import GIR.Complexity.MeasuredPairInsertion
 import GIR.Complexity.PairReplay
 import GIR.Complexity.InnerFoldContract
+import GIR.Complexity.OrderedPolynomialFold
+import GIR.Complexity.OrderedInnerContract
 
 /-! Public import root. No final ETH theorem is asserted. -/
