@@ -1,4 +1,3 @@
-import GIR.Complexity.Machine.PhysicalProducerComposition
 import GIR.Complexity.Machine.ScheduledCountOutput
 
 /-! The producer output is the actual consumer input port. The consumer
@@ -189,6 +188,37 @@ theorem command_eval (producer : Cmd 280 224)
     consumerRegs consumerStacks seeded consumerRegs_inj consumerStacks_inj hvEval
   refine ⟨(t+1)+(22+(v+1)),e,hprod.seq (hseedLift.seq hcons),by omega,?_⟩
   exact (embedState_stack consumerRegs consumerStacks seeded z consumerStacks_inj 4).trans hz
+
+/-- The actual compiled leaf halts with the exact canonical count.
+Every intermediate configuration is charged to the initial physical
+stack volume plus the actual measured trace length. -/
+theorem execution (producer : Cmd 280 224)
+    (a b g n : Nat) (f : GIR.CNF.Formula)
+    (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
+    (hv : validGraph n (f.map (List.map Prod.fst)) = true)
+    (d : Data) (t : Nat) (out : State 280 224)
+    (hp : Eval producer t (producerView d) out)
+    (hout : out.stacks 56 = ScheduledStreamInput.source a b g n f)
+    (hcap : (consumerView d).stacks 5 = binaryNat (scheduledCap a b g n))
+    (hscratch : ∀ i, i ≠ 5 → i ≠ 12 → (consumerView d).stacks i = []) :
+    ∃ u e, Trace (program producer) u
+        (d.withPC (some (program producer).entry)) (e.withPC none) ∧
+      u ≤ t+ScheduledStreamInput.timeBound a b g n f+
+        234*scheduledBucketExponent a b g n f+389 ∧
+      e.stacks 228 = binaryNat (GIR.CNF.modelCount n f) ∧
+      ∀ j c, j ≤ u → Trace (program producer) j
+        (d.withPC (some (program producer).entry)) c →
+        dataBits c ≤ stackBits d.stacks+t+ScheduledStreamInput.timeBound a b g n f+
+          234*scheduledBucketExponent a b g n f+389 := by
+  obtain ⟨u,e,he,hu,hcount⟩ :=
+    command_eval producer a b g n f ha hab hg hv d t out hp hout hcap hscratch
+  refine ⟨u+1,e,compiled_halt_trace he 0 228,by omega,hcount,?_⟩
+  intro j c hj htrace
+  have hs := trace_dataBits (program producer) htrace
+  change dataBits c ≤ stackBits d.stacks+j at hs
+  omega
+
+#print axioms execution
 
 #print axioms clearRegs_eval
 #print axioms seedLocal_eval
