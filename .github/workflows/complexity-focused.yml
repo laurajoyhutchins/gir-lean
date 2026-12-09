@@ -73,6 +73,10 @@ jobs:
             proof/complexity-qualified-uniform-multiplicity) targets=(GIR.Complexity.Composition.UniformTerminalDensity GIR.Complexity.Machine.MultiplicityCompiled GIR.Complexity.Composition.UnusedHeaderBoundary GIR.Complexity.Composition.MultiplicityBoundary GIR.Complexity.Machine.ScheduledCountOutput) ;;
             proof/complexity-qualified-construction-integration) targets=(GIR.Complexity.Representation.PreparedBatchProduction GIR.Complexity.Composition.UniformTerminalDensity) ;;
             proof/complexity-scheduled-dfs-visits) targets=(GIR.Complexity.Machine.ScheduledDFS) ;;
+            proof/complexity-prefix-polynomial-storage) targets=(GIR.Complexity.Polynomial.PrefixPolynomialStorage) ;;
+            proof/binomial-small-divisor) targets=(GIR.Complexity.Machine.BinomialMachineReset GIR.Complexity.Machine.BinomialCounterAdvance GIR.Complexity.Machine.DivisionTrace GIR.Complexity.Machine.UnaryCancelTrace) ;;
+            proof/binomial-counted-loop) targets=(GIR.Complexity.Machine.BinomialCountedLoop) ;;
+            proof/binomial-input-preparation) targets=(GIR.Complexity.Machine.BinomialInputPreparation) ;;
             *) targets=(GIR.Foundations.FiniteSearch GIR.Algebra.RepresentedSum GIR.Algebra.PolynomialSupport GIR.Complexity.Polynomial.ProductAccounting GIR.Complexity.Geography.RetrievalCoefficientBounds)
                while IFS= read -r m; do
                  if [[ -f "$m" ]]; then m="${m%.lean}"; targets+=("${m//\//.}"); fi
