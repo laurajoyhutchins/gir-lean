@@ -23,13 +23,13 @@ abbrev commonAllowance (X : Nat) : Nat := localAllowance 3000 5 X
 /-- The already measured geographic consumer needs no new cost proof.
 Its actual input, time and prefix-space envelope is bounded by a fifth
 power of the six resource dimensions. The output count is exact. -/
-theorem consumer_block (a b g N X : Nat) (f : Formula)
+theorem consumer_block (a b g N X : Nat) (f : GIR.CNF.Formula)
     (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
     (hv : validGraph N (f.map (List.map Prod.fst)) = true)
     (hX : CoarseStreamEnvelope.common a b g N f+1 ≤ X) :
     ∃ t e, MacroCmd.Run (commonAllowance X) (.block ScheduledCountOutput.command)
       1 t (ScheduledStreamInput.initial a b g N f) e ∧
-      e.stacks 4 = binaryNat (cnfCount N f) := by
+      e.stacks 4 = binaryNat (GIR.CNF.cnfCount N f) := by
   obtain ⟨t,e,he,ht,hout⟩ := ScheduledCountOutput.command_eval a b g N f ha hab hg hv
   have h := CoarseStreamEnvelope.scheduled_preloaded_le a b g N f
   have ht' : t ≤ 3000*(CoarseStreamEnvelope.common a b g N f+1)^5 := by omega
