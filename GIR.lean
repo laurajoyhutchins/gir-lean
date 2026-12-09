@@ -73,6 +73,7 @@ import GIR.Complexity.Representation.BucketPrefixes
 import GIR.Complexity.Representation.BatchCoefficientMassBounds
 import GIR.Complexity.Machine.SignedRefinement
 import GIR.Complexity.Machine.GeographicAccumulator
+import GIR.Complexity.Machine.AccumulatorCanonical
 import GIR.Complexity.Machine.AccumulatorExecution
 import GIR.Complexity.Representation.FinalizationBudget
 import GIR.Complexity.Machine.FinalizerPorts
@@ -161,6 +162,7 @@ import GIR.Complexity.Machine.RetrievalSelection
 import GIR.Complexity.Machine.RetrievalCursorReload
 import GIR.Complexity.Machine.AdviceConstant
 import GIR.Complexity.Machine.AdviceBucketEnvelope
+import GIR.Complexity.Machine.IndexedRecordTraversal
 import GIR.Complexity.Machine.AdviceMaskGuard
 import GIR.Complexity.Machine.AdviceContributionMachine
 import GIR.Complexity.Machine.RetrievalCandidateMachine
