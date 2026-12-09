@@ -1,5 +1,6 @@
 import GIR.Counting.SchemeCounter
 import GIR.Scheme.AdviceDomain
+import GIR.Scheme.FunctionalContract
 
 open GIR.Scheme
 
@@ -53,14 +54,11 @@ theorem accepted_advice_pair_unique (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.
       ∀ e ∈ adviceVectors s.domains, ∀ g ∈ adviceVectors s.domains,
         checksAll s (s.unpack e) (s.unpack g) axis x = true →
         e = eta ∧ g = gamma := by
-  obtain ⟨eta, he, had, hu⟩ := h.adviceUnique x
-  obtain ⟨gamma, hg, hc, hgu⟩ := h.splitExistsUnique x axis ha eta he had
+  obtain ⟨eta, gamma, ⟨he, hg, hc⟩, _, hu⟩ :=
+    h.uniqueAcceptedAdvicePair axis ha x
   refine ⟨eta, he, gamma, hg, hc, ?_⟩
   intro e hem g hgm hcheck
-  have hdec := h.splitSound x axis ha e hem g hgm hcheck
-  have heq := hu e hem hdec
-  subst e
-  exact ⟨rfl, hgu g hgm hcheck⟩
+  exact hu e g ⟨hem, hgm, hcheck⟩
 
 #print axioms foldChoices_exact
 #print axioms foldChoices_from_empty

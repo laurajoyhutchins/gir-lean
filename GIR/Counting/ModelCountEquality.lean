@@ -1,4 +1,4 @@
-import GIR.Counting.AxisIndependentPolynomial
+import GIR.Counting.FunctionalContract
 import GIR.CNF.Semantics
 
 open GIR.Scheme
@@ -18,11 +18,11 @@ private theorem markedUnsatisfied_atOne (s : Scheme I H) (n cap : Nat) (f : GIR.
     (i : I) (hi : i ∈ s.incidences) (x : Nat → Bool) :
     atOne (markedUnsatisfied s (s.advice x) a i x) =
       if x (s.edge i).2 == s.positive i then 0 else 1 := by
-  have hd := h.exactDecode x i hi a ha
   have he : atOne (markedDecoder s (s.advice x) a i x) =
-      (if x (s.edge i).2 then 1 else 0) := by
-    rw [markedDecoder,add_atOne]
-    exact hd
+      (if x (s.edge i).2 then 1 else 0) :=
+    (atOne_congr_of_polyEq
+      (markedDecoder_equiv_common s (s.advice x) a i x)).trans
+      (exactCommonDecode_of_valid h x i hi)
   cases hp : s.positive i <;> cases hx : x (s.edge i).2 <;>
     simp [markedUnsatisfied,hp,hx,add_atOne,scalar_atOne,atOne_neg_exact,he]
 
