@@ -147,12 +147,48 @@ import GIR.Complexity.Composition.GlobalRuntime
 import GIR.Complexity.Asymptotics.GlobalRuntimeArithmetic
 import GIR.Complexity.Machine.InsertionRecordSplice
 
+import GIR.Complexity.Machine.PreloadedOccurrenceLeaf
+import GIR.Complexity.Machine.ProducerCoefficientAddition
+import GIR.Complexity.Machine.ProducerCoefficientCanonical
+import GIR.Complexity.Machine.ProducerCoefficientMachine
+import GIR.Complexity.Machine.InsertionCoefficientRouting
+import GIR.Complexity.Machine.InsertionRecordInspection
+import GIR.Complexity.Machine.InsertionRecordDispatch
+import GIR.Complexity.Machine.InsertionRecordIterator
+
+import GIR.Complexity.Machine.InsertionReplacement
+import GIR.Complexity.Machine.InsertionTerminal
+import GIR.Complexity.Machine.InsertionScan
+import GIR.Complexity.Machine.InsertionFinish
+import GIR.Complexity.Machine.InsertionReset
+import GIR.Complexity.Machine.InsertionResources
+import GIR.Complexity.Machine.MeasuredInsertion
+import GIR.Complexity.Machine.CoordinateAddition
+import GIR.Complexity.Machine.CoordinatePairReader
+import GIR.Complexity.Machine.CoordinatePairWriter
+import GIR.Complexity.Machine.CoordinateVectorLoop
+import GIR.Complexity.Machine.CoordinateVectorOutput
+import GIR.Complexity.Machine.CoordinateVectorResources
+import GIR.Complexity.Machine.TermPairInput
+import GIR.Complexity.Machine.TermPairProduct
+import GIR.Complexity.Machine.TermProductPreparation
+import GIR.Complexity.Machine.TermProductReset
+import GIR.Complexity.Machine.TermProductRouting
+import GIR.Complexity.Machine.MeasuredPairInsertion
+import GIR.Complexity.Machine.MeasuredPolynomialFold
+import GIR.Complexity.Machine.PolynomialRowReplay
+import GIR.Complexity.Machine.PairReplay
+import GIR.Complexity.Machine.InnerFoldContract
+import GIR.Complexity.Machine.OrderedInnerContract
+import GIR.Complexity.Machine.OrderedPolynomialFold
+import GIR.Complexity.Machine.PrefixAdmission
+import GIR.Complexity.Machine.FramedPolynomialRow
+
 import GIR.Complexity.Composition.CoarseStreamEnvelope
 import GIR.Complexity.Mathematical.EnumerationEnvelope
 import GIR.Complexity.Mathematical.PowerEnvelope
 import GIR.Complexity.Mathematical.Section46
 import GIR.Complexity.Mathematical.UniformCount
-
 import GIR.Complexity.Machine.CoarseSimulation
 import GIR.Complexity.Asymptotics.CoarseSimulationArithmetic
 import GIR.Complexity.Machine.CoarseSimulationBlocks
