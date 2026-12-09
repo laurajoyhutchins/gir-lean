@@ -10,7 +10,7 @@ open GIR.Algebra GIR.Geography GIR.RobustRetrieval
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls ProgramEncoding
-open SubexpNormalizeProgram (filterState reverseRecordsCmd reverseRecords_eval reverseRecords_budget)
+
 
 def active (axis : Nat) (remote : Bool) (x : Nat → Bool) (t : GIR.Scheme.LinearTerm) : Bool :=
   ((t.degree[axis]! != 0) == remote) && x t.varId
@@ -81,23 +81,6 @@ theorem occupied_linearPart_exact (p : Prepared) (eta : Hints) (axis : Nat)
 def payload (t : Exponent × Int) : List Bool := (termWords binaryNat t).payload
 def records (q : Poly) : List (List Bool) := q.map payload
 
-/-- Runtime restoration of original visit order from the reverse-cons
-producer. The actual writer/reader reversal is charged, and the same
-canonical records are handed to the sparse insertion fold. -/
-theorem restoreOrder_eval (q : Poly) (suffix work : List Bool) (v p f : Bool) :
-    ∃ n ≤ 10*(encodeRecords (records q)).length,
-      Eval reverseRecordsCmd n
-        (filterState v p f (encodeRecords (records q).reverse ++ suffix) work
-          (encodeRecords []) [])
-        (filterState false true false suffix work (encodeRecords (records q)) []) := by
-  obtain ⟨n,hn,he⟩ := reverseRecords_eval (records q).reverse [] suffix work v p f
-  refine ⟨n,?_,?_⟩
-  · rw [reverseRecords_budget] at hn
-    have hl := encodeRecords_length (records q)
-    simp only [List.map_reverse,List.sum_reverse,List.length_reverse] at hn
-    omega
-  · simpa using he
-
 /-- Duplicate keys and signed cancellation are genuine obligations.
 A reverse record order must not be silently identified with exact add. -/
 example : add [] [([0],3),([1],5),([0],-3)] = [([1],5)] := by decide
@@ -108,5 +91,4 @@ example : add (scalar 1 3) [([0],-3),([1],2),([1],4)] = [([1],6)] := by decide
 #print axioms rawTerms_selected
 #print axioms linearPart_exact
 #print axioms occupied_linearPart_exact
-#print axioms restoreOrder_eval
 end GIR.Complexity.RetrievalFactorFold
