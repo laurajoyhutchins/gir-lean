@@ -124,13 +124,13 @@ theorem ready_next (old p q : Poly) (d : Data)
     omega
   · refine ⟨⟨?_,?_,?_,?_,?_⟩,?_,?_,?_,?_,?_,?_,?_⟩
     · change e.stacks 0 = encodeRecords (InsertionRecordIterator.records [])
-      simp [hs,InsertionRecordIterator.records,encodeRecords]
+      simpa only [InsertionRecordIterator.records,List.map_nil,encodeRecords] using (show e.stacks 0 = [false] by simp [hs])
     · exact (hf 10 (by decide) (by decide) (by decide)).trans h10
     · intro i hi hi0 hi10
       change e.stacks (PairReplay.stackMap i) = []
       have hv : (PairReplay.stackMap i).val < 46 := i.isLt
       have hz : PairReplay.stackMap i ≠ 0 := by
-        intro h; apply hi0; exact Fin.ext (congrArg Fin.val h)
+        intro h; apply hi0; apply Fin.ext; exact congrArg (fun x : Fin 52 => x.val) h
       have h49i : PairReplay.stackMap i ≠ 49 := by intro h; rw [h] at hv; omega
       have h51i : PairReplay.stackMap i ≠ 51 := by intro h; rw [h] at hv; omega
       exact (hf _ hz h49i h51i).trans (hlo i hi hi0 hi10)
