@@ -240,5 +240,6 @@ import GIR.Complexity.Machine.PolynomialAssemblyCollector
 import GIR.Complexity.Machine.PolynomialAssemblyAdmission
 import GIR.Complexity.Machine.RetrievalFactorPacket
 import GIR.Complexity.Machine.RetrievalFactorStream
+import GIR.Complexity.Machine.RetrievalAssembly
 
 /-! Public import root. No final ETH theorem is asserted. -/

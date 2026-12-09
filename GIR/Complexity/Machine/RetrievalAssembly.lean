@@ -37,7 +37,8 @@ theorem assemblyStacks_inj : Function.Injective assemblyStacks := by
   have hi := i.isLt
   have hj := j.isLt
   unfold assemblyStacks at hh
-  split at hh <;> split at hh <;> simp_all <;> omega
+  repeat' first | split at hh
+  all_goals simp_all <;> omega
 
 theorem sharedPort : assemblyStacks 58 = streamStacks 125 := by decide
 
