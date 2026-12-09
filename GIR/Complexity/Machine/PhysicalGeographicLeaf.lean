@@ -201,7 +201,7 @@ theorem execution (producer : Cmd 280 224)
     (hout : out.stacks 56 = ScheduledStreamInput.source a b g n f)
     (hcap : (consumerView d).stacks 5 = binaryNat (scheduledCap a b g n))
     (hscratch : ∀ i, i ≠ 5 → i ≠ 12 → (consumerView d).stacks i = []) :
-    ∃ u e, Trace (program producer) u
+    ∃ (u : Nat) (e : Data), Trace (program producer) u
         (d.withPC (some (program producer).entry)) (e.withPC none) ∧
       u ≤ t+ScheduledStreamInput.timeBound a b g n f+
         234*scheduledBucketExponent a b g n f+389 ∧
