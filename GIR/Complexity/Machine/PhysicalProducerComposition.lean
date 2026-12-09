@@ -354,12 +354,14 @@ theorem releaseMembership_eval (d : Data) :
 /-- Fixed missing code blocks. All are called from the actual same machine
 state. In particular prepareCandidate must load the physical coefficient and
 mismatch words, normalizeFactor must collision-merge and include the advice
-constant into the canonical word at 193, and beginInner must generate the actual
-ordered factor descriptors (GIR.Counting.factorDescriptors) on stack 168 after
-fixed arithmetic/controller reset and runtime unit generation. admitFactorsFromArchive
-copies and counts those records into the factor controller, preserving 168.
-The factor services must preserve 168 until the traversal completes; it is
-cleared before the cluster handoff reuses the routing scratch;
+constant into the canonical word at 193. prepareDescriptors generates the
+actual ordered factor descriptors (GIR.Counting.factorDescriptors) on stack 56
+once per cluster and selection, before enumerating assignments.
+admitFactorsFromArchive copies and counts the records once into the factor
+controller. Every assignment service preserves the archive and the factor
+controller's root words outside its factor traversal. choices_eval restores
+those root words on return. Port 56 is cleared at cluster exit, before the
+outer batch writer and final stream restoration;
 beginRetrieval loads candidate radices after the fixed candidate controller reset;
 beginBatch prepares the
 batch services after fixed reset and unit generation; clusterAdmission loads the
@@ -470,11 +472,10 @@ theorem releaseGuardWords_eval (d : Data) :
 #print axioms guardAliases
 #print axioms assignmentGuard_eval
 
-/-- The factor and retrieval-candidate cardinalities change with the live
-assignment and factor. Their completed choice traversals restore the old
-radix archive rather than leaving an empty controller. Clear all three
-controller words by the existing measured command before loading new
-radices. No other controller, arithmetic or archive port is touched. -/
+/-- Factor cardinality changes with the cluster and selection, not with
+assignment bits. Retrieval-candidate cardinality can change with the factor.
+Completed choice traversals restore their radix archive. Clear the three
+controller words only at the corresponding new-domain boundary. -/
 def resetFactorController : Code := ProducerControl.clearController factor
 def resetCandidateController : Code := ProducerControl.clearController candidate
 
@@ -550,41 +551,41 @@ theorem admitFactors_eval (records : List (List Bool)) (d : Data)
 
 #print axioms admitFactors_eval
 
-/-- The original descriptor archive occupies the idle cluster routing
-scratch 168 until the factor traversal ends. Copy it to disposable 220
+/-- The descriptor archive occupies the idle final-output port 56 for
+one cluster. Copy it to disposable 220
 with the already measured preserving copy; the counter consumes only
 that copy. The original remains available for indexed factor reads. -/
-def copyFactorDescriptors : Code := ProducerControl.copyWord factor 168 220 221
+def copyFactorDescriptors : Code := ProducerControl.copyWord factor 56 220 221
 
 def admitFactorsFromArchive : Code := .seq copyFactorDescriptors admitFactors
 
 theorem admitFactorsFromArchive_eval (records : List (List Bool)) (d : Data)
-    (hs : d.stacks 168 = encodeRecords records) (hcopy : d.stacks 220 = [])
+    (hs : d.stacks 56 = encodeRecords records) (hcopy : d.stacks 220 = [])
     (hp : d.stacks 221 = []) (hr : d.stacks 212 = [])
     (hb : d.stacks 213 = []) (hpath : d.stacks 214 = []) :
     ∃ t e, Eval admitFactorsFromArchive t d e ∧
       t ≤ 7*(encodeRecords records).length+11+
         8*(records.map List.length).sum+12*records.length ∧
       ProducerControl.ChoiceReady factor (fun (_ : Unit) _ => True) [records.length] () e ∧
-      e.stacks 168 = encodeRecords records ∧ e.stacks 220 = [] ∧ e.stacks 221 = [] ∧
+      e.stacks 56 = encodeRecords records ∧ e.stacks 220 = [] ∧ e.stacks 221 = [] ∧
       (∀ i, i ≠ 212 → i ≠ 220 → i ≠ 221 → e.stacks i = d.stacks i) ∧
       (∀ i, i ≠ factor.value → i ≠ factor.present →
         (∀ j, factorRadixRegs j ≠ i) → e.regs i = d.regs i) := by
-  let a := ProducerControl.copyWordResult factor 168 220 d
-  have hc := ProducerControl.copyWord_eval factor 168 220 221
+  let a := ProducerControl.copyWordResult factor 56 220 d
+  have hc := ProducerControl.copyWord_eval factor 56 220 221
     (by decide) (by decide) (by decide) factorController_valid.vp d hp
   rw [hs] at hc
   have h220 : a.stacks 220 = encodeRecords records := by
-    change (ProducerControl.copyWordResult factor 168 220 d).stacks 220 = _
+    change (ProducerControl.copyWordResult factor 56 220 d).stacks 220 = _
     rw [ProducerControl.copyWord_output,hs,hcopy,List.append_nil]
   have hf (i : Fin 224) (hi : i ≠ 220) : a.stacks i = d.stacks i :=
-    ProducerControl.copyWord_stack_frame factor 168 220 i d hi
+    ProducerControl.copyWord_stack_frame factor 56 220 i d hi
   obtain ⟨t,e,he,ht,hready,h220',h221',hframe,hregs⟩ :=
     admitFactors_eval records a h220 ((hf 221 (by decide)).trans hp)
       ((hf 212 (by decide)).trans hr) ((hf 213 (by decide)).trans hb)
       ((hf 214 (by decide)).trans hpath)
   refine ⟨_,e,hc.seq he,by omega,hready,?_,h220',h221',?_,?_⟩
-  · exact (hframe 168 (by decide)).trans ((hf 168 (by decide)).trans hs)
+  · exact (hframe 56 (by decide)).trans ((hf 56 (by decide)).trans hs)
   · intro i h212 h220 h221
     apply Eq.trans (hframe i ?_) (hf i h220)
     intro j
@@ -593,29 +594,52 @@ theorem admitFactorsFromArchive_eval (records : List (List Bool)) (d : Data)
     · exact Ne.symm h221
     · exact Ne.symm h212
   · intro i hv hp h
-    exact (hregs i h).trans (ProducerControl.copyWord_register_frame factor 168 220 d i hv hp)
+    exact (hregs i h).trans (ProducerControl.copyWord_register_frame factor 56 220 d i hv hp)
 
-/-- Return the borrowed routing scratch before the signed cluster handoff. -/
-def releaseFactorDescriptors : Code := .call (StackRoutines.clearProgram 168 274 275)
+/-- Return the borrowed final-output port at cluster exit. -/
+def releaseFactorDescriptors : Code := .call (StackRoutines.clearProgram 56 274 275)
 
 theorem releaseFactorDescriptors_eval (d : Data) :
-    ∃ e, Eval releaseFactorDescriptors (2*(d.stacks 168).length+3) d e ∧
-      e.stacks 168 = [] ∧
-      (∀ i, i ≠ 168 → e.stacks i = d.stacks i) ∧
+    ∃ e, Eval releaseFactorDescriptors (2*(d.stacks 56).length+3) d e ∧
+      e.stacks 56 = [] ∧
+      (∀ i, i ≠ 56 → e.stacks i = d.stacks i) ∧
       (∀ i, i ≠ 274 → i ≠ 275 → e.regs i = d.regs i) := by
-  let e : Data := ⟨readRegs d.regs 274 275 none,StackRoutines.clearStacks 168 d.stacks⟩
-  exact ⟨e,.call _ (ListRegisterProgram.clear_run 168 274 275 d.regs d.stacks),
-    StackRoutines.clearStacks_src 168 d.stacks,
-    fun i hi => StackRoutines.clearStacks_frame 168 i d.stacks hi,
+  let e : Data := ⟨readRegs d.regs 274 275 none,StackRoutines.clearStacks 56 d.stacks⟩
+  exact ⟨e,.call _ (ListRegisterProgram.clear_run 56 274 275 d.regs d.stacks),
+    StackRoutines.clearStacks_src 56 d.stacks,
+    fun i hi => StackRoutines.clearStacks_frame 56 i d.stacks hi,
     fun i h1 h2 => StackRoutines.readRegs_frame d.regs 274 275 i none h1 h2⟩
 
 #print axioms admitFactorsFromArchive_eval
 #print axioms releaseFactorDescriptors_eval
 
+/-- The archive and restored factor-root words are outside the fixed
+assignment-body components. Variable services still owe their actual
+frame contracts; this is an allocation check, not a claim about those
+services or a new traversal proof. -/
+set_option maxHeartbeats 2000000 in
+theorem descriptorLifetime_ports :
+    (∀ j, clusterStacks j ≠ 56 ∧ clusterStacks j ≠ 212 ∧
+      clusterStacks j ≠ 213 ∧ clusterStacks j ≠ 214) ∧
+    (∀ j, retrievalStacks j ≠ 56 ∧ retrievalStacks j ≠ 212 ∧
+      retrievalStacks j ≠ 213 ∧ retrievalStacks j ≠ 214) ∧
+    (∀ j, guardStacks j ≠ 56 ∧ guardStacks j ≠ 212 ∧
+      guardStacks j ≠ 213 ∧ guardStacks j ≠ 214) ∧
+    (∀ j, rowStacks 115 (by decide) j ≠ 56 ∧ rowStacks 115 (by decide) j ≠ 212 ∧
+      rowStacks 115 (by decide) j ≠ 213 ∧ rowStacks 115 (by decide) j ≠ 214) ∧
+    (∀ j, unitStacks 115 j ≠ 56 ∧ unitStacks 115 j ≠ 212 ∧
+      unitStacks 115 j ≠ 213 ∧ unitStacks 115 j ≠ 214) ∧
+    (∀ j, innerAppendStacks j ≠ 56 ∧ innerAppendStacks j ≠ 212 ∧
+      innerAppendStacks j ≠ 213 ∧ innerAppendStacks j ≠ 214) ∧
+    (∀ j, innerRestoreStacks j ≠ 56 ∧ innerRestoreStacks j ≠ 212 ∧
+      innerRestoreStacks j ≠ 213 ∧ innerRestoreStacks j ≠ 214) := by decide
+
+#print axioms descriptorLifetime_ports
+
 structure Services where
   beginBatch : Code
   prepareChecks : Code
-  beginInner : Code
+  prepareDescriptors : Code
   prepareFactor : Code
   beginRetrieval : Code
   prepareCandidate : Code
@@ -640,16 +664,17 @@ def visitFactor (s : Services) : Code :=
 
 def visitAssignment (s : Services) : Code :=
   .seq assignmentGuard (.ite accepted
-    (ProducerControl.seqs [initializeArchive 219,resetInner,innerUnit,resetFactorController,s.beginInner,admitFactorsFromArchive,
-      ProducerControl.choices factor (visitFactor s),releaseFactorDescriptors,restoreInner,
+    (ProducerControl.seqs [initializeArchive 219,resetInner,innerUnit,
+      ProducerControl.choices factor (visitFactor s),restoreInner,
       clusterStep,s.afterAssignment])
     (.base .skip))
 
 def enumerate (s : Services) : Code :=
   ProducerControl.producer eta axis gamma mask color assignment
     (ProducerControl.seqs [initializeArchive 218,resetOuter,outerUnit,s.beginBatch])
-    (ProducerControl.seqs [resetCluster,ProducerInputLoad.clusterWidth,seedSignedControls,clusterAdmission,s.prepareChecks]) (visitAssignment s)
-    (ProducerControl.seqs [appendOuter,s.afterCluster,releaseGuardWords])
+    (ProducerControl.seqs [resetCluster,ProducerInputLoad.clusterWidth,seedSignedControls,clusterAdmission,s.prepareChecks,
+      resetFactorController,s.prepareDescriptors,admitFactorsFromArchive]) (visitAssignment s)
+    (ProducerControl.seqs [releaseFactorDescriptors,appendOuter,s.afterCluster,releaseGuardWords])
     (ProducerControl.seqs [restoreOuter,appendBatch,s.afterBatch])
 
 /-- With fixed physical services this is one fixed finite instruction table,
