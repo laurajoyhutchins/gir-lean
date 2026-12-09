@@ -4,7 +4,7 @@ import GIR.Complexity.Machine.OrderedPolynomialFold
 actual prefix, so finite mass estimates do not need to be closed under
 arbitrary repeated insertions. -/
 namespace GIR.Complexity.InnerFoldContract
-open GIR.Counting GIR.Algebra GIR.Scheme
+open GIR.Algebra
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls ProgramEncoding

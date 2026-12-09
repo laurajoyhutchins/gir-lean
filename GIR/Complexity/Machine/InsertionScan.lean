@@ -6,7 +6,7 @@ qualified first-match iterator operates on its existing low ports.
 The exhausted iterator consumes the false terminator; seed it again
 with two actual instructions, only on a miss. -/
 namespace GIR.Complexity.InsertionScan
-open GIR.Counting GIR.Algebra GIR.Scheme
+open GIR.Algebra
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls ProgramEncoding

@@ -6,7 +6,7 @@ import GIR.Complexity.Machine.MeasuredPolynomialFold
 operand. Product preparation and insertion use disjoint physical
 workspaces, joined by the exact key, magnitude and sign ports. -/
 namespace GIR.Complexity.MeasuredPairInsertion
-open GIR.Counting GIR.Algebra GIR.Scheme
+open GIR.Algebra
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls ProgramEncoding

@@ -6,7 +6,7 @@ cursor using actual stack instructions. The existing typed iterator
 then consumes that copy. Outer record ports must be framed by the
 eventual pair callback; they are not assumed to be free storage. -/
 namespace GIR.Complexity.PolynomialRowReplay
-open GIR.Counting GIR.Algebra GIR.Scheme
+open GIR.Algebra
 open OAI.Algorithms.SubexponentialSAT
 open BitProgram StructuredCalls ProgramEncoding
 open MeasuredPolynomialFold (Term encodeTerm pairStep rowStep StepContract)

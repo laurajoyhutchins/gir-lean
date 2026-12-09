@@ -6,7 +6,7 @@ closed under the row's insertions and imply the numeric resource
 hypotheses. A later prefix admission proof can specialize it to the
 reachable accumulators rather than assuming every polynomial is small. -/
 namespace GIR.Complexity.InnerFoldContract
-open GIR.Counting GIR.Algebra GIR.Scheme
+open GIR.Algebra
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls ProgramEncoding

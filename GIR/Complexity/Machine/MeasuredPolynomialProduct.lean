@@ -4,7 +4,7 @@ import GIR.Complexity.Machine.FramedPolynomialRow
 left archive, and return the outer iterator's empty payload and controls.
 The right archive and canonical accumulated polynomial remain live. -/
 namespace GIR.Complexity.MeasuredPolynomialProduct
-open GIR.Counting GIR.Algebra GIR.Scheme
+open GIR.Algebra
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls ProgramEncoding BatchVolumeArithmetic
