@@ -50,7 +50,8 @@ theorem scaled_mass (z : Int) (q : Poly) (hz : z.natAbs = 1) :
   | nil => rfl
   | cons t q ih =>
     rcases t with ⟨e,c⟩
-    simp [scaled,coefficientMass,Int.natAbs_mul,hz,← scaled,ih]
+    change (z*c).natAbs + coefficientMass (scaled z q) = c.natAbs + coefficientMass q
+    rw [Int.natAbs_mul,hz,Nat.one_mul,ih]
 
 theorem prefix_bounds (W D B : Nat) (z : Int) (p q pre : Poly)
     (hz : z.natAbs = 1) (hp : KeysWithin (BoundedKey W D) p)
@@ -147,7 +148,7 @@ theorem command_eval (W D B : Nat) (z : Int) (p q : Poly) (base : Data)
     exact TermProductPreparation.inputWidth_le H W B t.1 t.2 (Nat.le_of_eq hwt) hxt hct
   obtain ⟨n,e,ht,he,hrun⟩ := MeasuredPolynomialProduct.row_eval H W B B L K
     ((D+1)^W) A (unit W z) q p base hbase tail (Nat.le_of_eq hw)
-      hx hc hA hu hwidth (prefix_bounds W D B z p q · hz hp hn hq hm)
+      hx hc hA hu hwidth (fun pre v rest hs => prefix_bounds W D B z p q pre hz hp hn hq hm v rest hs)
   rw [row_value W z q p (fun t ht => (hterms t ht).1)] at he
   exact ⟨n,e,ht,he,hrun⟩
 
