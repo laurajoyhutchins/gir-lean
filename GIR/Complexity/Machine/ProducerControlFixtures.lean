@@ -1,4 +1,4 @@
-import GIR.Complexity.Machine.ProducerChoiceExecution
+import GIR.Complexity.Machine.ProducerArchiveCopy
 
 /-! Diagnostic fixtures run the actual compiled fixed instruction table.
 Fuel is only a test termination guard; it is not a machine cost theorem. -/
