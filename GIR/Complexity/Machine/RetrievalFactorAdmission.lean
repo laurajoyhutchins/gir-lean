@@ -131,10 +131,11 @@ theorem placed_raw_admission (k W d : Nat) (s : Mask) (xs : List Nat)
       (weighted_linear_budget k (2^(2*k)) entries.length (Nat.le_refl _) hcount)
   · have h := advice_table_mass s d vs (2^(2*k)) hvs
     have hl := hint_count_le s.length d
-    rw [hs] at hl
+    have hl' : (hintKeys s.length d).length ≤ 2^(2*k) := by
+      simpa only [hs] using hl
     calc
       _ ≤ (hintKeys s.length d).length*2^(2*k) := h
-      _ ≤ 2^(2*k)*2^(2*k) := Nat.mul_le_mul_right _ hl
+      _ ≤ 2^(2*k)*2^(2*k) := Nat.mul_le_mul_right _ hl'
       _ = 2^(4*k) := by rw [← Nat.pow_add]; congr 1; omega
 
 /-- The actual occupied-copy candidate domain supplies index admission,
