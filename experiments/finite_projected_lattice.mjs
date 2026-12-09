@@ -55,11 +55,12 @@ function verifyFactorization(rows,basis,coordinates){
 }
 
 function projectedBasis(rawRows,{maxCells=200000,maxBits=128,maxWeight=100000}={}){
+ if(!Number.isSafeInteger(maxWeight)||maxWeight<1||!Number.isSafeInteger(maxCells)||maxCells<1)throw Error("invalid projected basis limits");
  const vs=[...new Set(rawRows.flatMap(row=>[...row.keys()]))].sort((a,b)=>a-b);
  const ids=[],rows=[];
  for(let i=0;i<rawRows.length;i++){
   const row=rawRows[i],keys=[...new Set([...row.values()].flatMap(p=>[...p.keys()]))].sort();
-  for(const key of keys){ids.push({i,key});rows.push(vs.map(v=>row.get(v)?.get(key)||0n));}
+  for(const key of keys){if((rows.length+1)*vs.length>maxCells)return {status:"excluded",reason:"matrix cap"};ids.push({i,key});rows.push(vs.map(v=>row.get(v)?.get(key)||0n));}
  }
  if(!rows.length)return {status:"factored",basis:[],rows:rawRows.map(()=>new Map()),rank:0,scalarRows:0};
  const f=integerRowBasis(rows,{maxCells,maxBits});if(f.status!=="factored")return f;
@@ -89,5 +90,30 @@ function selfTestBasis(){
  if(integerRowBasis([[1n,2n]],{maxCells:1}).status!=="excluded")throw Error("cap");
  return {cases,checks};
 }
-export {integerRowBasis,verifyFactorization,projectedBasis,selfTestBasis};
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)console.log(selfTestBasis());
+
+function* masks(u,k,start=0,x=0n){if(!k){yield x;return;}for(let i=start;i<=u-k;i++)yield* masks(u,k-1,i+1,x|(1n<<BigInt(i)));}
+function pc(x){let n=0;while(x){x&=x-1n;n++;}return n;}
+function choose(n,j){if(j<0||j>n)return 0n;let x=1n;for(let i=1;i<=j;i++)x=x*BigInt(n-i+1)/BigInt(i);return x;}
+function firstAxisRankTests(){
+ const results=[];
+ for(let k=1;k<=4;k++){
+  const ss=[...masks(2*k,k)];
+  for(let r=0;r<k;r++){
+   const rows=ss.map(S=>ss.map(T=>((S^T)&1n)?0n:S===T?1n:pc(S&~T)<=r?0n:(r%2?-1n:1n)*choose(pc(S&~T)-1,r)));
+   // Independent actual alternating prefix on the same-side entries.
+   for(let i=0;i<ss.length;i++)for(let j=0;j<ss.length;j++){
+    const S=ss[i],T=ss[j];let h=0n;
+    for(let U=S;;U=(U-1n)&S){if(pc(U)<=r&&!(U&T))h+=pc(U)%2?-1n:1n;if(!U)break;}
+    const c=((S^T)&1n)?(S===T?1n:0n):h;
+    if(rows[i][j]!==c)throw Error("first-axis coefficient");
+   }
+   const f=integerRowBasis(rows),upper=2n*choose(2*k-1,r);
+   if(f.status!=="factored"||BigInt(f.rank)>upper)throw Error("rank bound");
+   results.push({k,r,capacity:ss.length,rank:f.rank,upper:Number(upper)});
+  }
+ }
+ return results;
+}
+
+export {integerRowBasis,verifyFactorization,projectedBasis,selfTestBasis,firstAxisRankTests};
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)console.log(process.argv[2]==="--first-axis"?firstAxisRankTests():selfTestBasis());
