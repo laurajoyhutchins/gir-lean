@@ -44,14 +44,13 @@ theorem measuredWalkCertificate {α : Sort*} {r s : Nat}
       ∃ t next, t + budget k (step c) + 1 ≤ budget (k+1) c ∧
         Body t d next ∧ R (step c) next)
     (n : Nat) (a b : α) (d : State r s)
-    (walk : ∀ (P : Nat → α → Prop),
-      P 0 b → (∀ k c, running c = true → P k (step c) → P (k+1) c) → P n a)
+    (walk : FiniteCursorWalk step running n a b)
     (finish : ∀ e, R b e → Loop 1 e e)
     (prepend : ∀ c e u m v next, running c = true → R c e →
       Body u e m → Loop v m next → Loop (u+v+1) e next)
     (baseBudget : 1 ≤ budget 0 b) (initial : R a d) :
     ∃ t next, t ≤ budget n a ∧ Loop t d next ∧ R b next := by
-  apply walk (fun k c => ∀ d, R c d → ∃ t next,
+  apply walk.inductFrom (fun k c => ∀ d, R c d → ∃ t next,
       t ≤ budget k c ∧ Loop t d next ∧ R b next) _ _ d initial
   · intro e he
     exact ⟨1,e,baseBudget,finish e he,he⟩
@@ -71,8 +70,7 @@ theorem measuredWalkBudget {α : Sort*} {r s : Nat}
       ∃ t next, t + budget k (step c) + 1 ≤ budget (k+1) c ∧
         Eval body t d next ∧ R (step c) next)
     (n : Nat) (a b : α) (d : State r s)
-    (walk : ∀ (P : Nat → α → Prop),
-      P 0 b → (∀ k c, running c = true → P k (step c) → P (k+1) c) → P n a)
+    (walk : FiniteCursorWalk step running n a b)
     (stop : running b = false) (baseBudget : 1 ≤ budget 0 b)
     (initial : R a d) :
     ∃ t next, t ≤ budget n a ∧ Eval (.while test body) t d next ∧ R b next :=
@@ -91,8 +89,7 @@ theorem measuredWalk {α : Sort*} {r s : Nat}
     (advance : ∀ c d, running c = true → R c d →
       ∃ t next, t ≤ bound ∧ Eval body t d next ∧ R (step c) next)
     (n : Nat) (a b : α) (d : State r s)
-    (walk : ∀ (P : Nat → α → Prop),
-      P 0 b → (∀ k c, running c = true → P k (step c) → P (k+1) c) → P n a)
+    (walk : FiniteCursorWalk step running n a b)
     (stop : running b = false) (initial : R a d) :
     ∃ t next, t ≤ n*(bound+1)+1 ∧ Eval (.while test body) t d next ∧ R b next := by
   apply measuredWalkBudget step running test body (fun k _ => k*(bound+1)+1)
@@ -123,7 +120,7 @@ theorem measuredList {α : Type*} {r s : Nat}
     | nil => exact .nil []
     | cons y ys ih => exact .cons rfl ih
   refine measuredWalkBudget List.tail (fun ys => !ys.isEmpty) test body
-    (fun _ ys => budget ys) R guard ?_ xs.length xs [] d (walk xs).inductFrom rfl baseBudget initial
+    (fun _ ys => budget ys) R guard ?_ xs.length xs [] d (walk xs) rfl baseBudget initial
   intro k ys e hrun hR
   cases ys with
   | nil => simp at hrun
@@ -232,8 +229,7 @@ theorem measuredWalkBudgetPeak {α : Sort*} {r s : Nat}
       ∃ t next, t + budget k (step c) + 1 ≤ budget (k+1) c ∧
         PeakEval S body t d next ∧ R (step c) next)
     (n : Nat) (a b : α) (d : State r s)
-    (walk : ∀ (P : Nat → α → Prop),
-      P 0 b → (∀ k c, running c = true → P k (step c) → P (k+1) c) → P n a)
+    (walk : FiniteCursorWalk step running n a b)
     (stop : running b = false) (baseBudget : 1 ≤ budget 0 b)
     (initial : R a d) :
     ∃ t next, t ≤ budget n a ∧ PeakEval S (.while test body) t d next ∧ R b next :=
