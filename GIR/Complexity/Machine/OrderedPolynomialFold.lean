@@ -1,4 +1,5 @@
 import GIR.Complexity.Machine.InnerFoldContract
+import GIR.Complexity.Machine.IndexedRecordTraversal
 
 /-! The ordinary StepContract requires closure under arbitrary repetitions
 of any member of the input list. A finite coefficient mass allowance need
@@ -36,39 +37,30 @@ theorem loop_eval {r s : Nat} {A C : Type}
       Eval (RecordPrograms.loop p callback) n
         (RecordPrograms.afterTag p base (remaining.map encode) suffix)
         (RecordPrograms.state p next false true false suffix []) := by
-  induction remaining generalizing pre base with
-  | nil =>
-    refine ⟨1,base,by simp [budget],?_,?_⟩
-    · rw [hsplit,List.append_nil]
-      exact ha
-    · apply Eval.while_false
-      simp [RecordPrograms.afterTag]
-  | cons x xs ih =>
-    let tail := encodeRecords (xs.map encode) ++ suffix
-    obtain ⟨n,middle,hn,hm,hcb⟩ := h pre x xs hsplit base tail ha
-    have hread : Eval (RecordPrograms.reader p) (6*(encode x).length+4)
-        (RecordPrograms.afterTag p base ((x::xs).map encode) suffix)
-        (RecordPrograms.state p base false true false tail (encode x).reverse) := by
-      simpa [RecordPrograms.afterTag,tail] using
-        RecordPrograms.reader_eval p base (encode x) tail [] true true false
-    have hbranch : Eval
-        (.ite p.found (RecordPrograms.atom (.set p.tag false))
-          (RecordPrograms.atom (.pop p.source p.tag p.present))) 2
-        (RecordPrograms.state p middle false true false tail [])
-        (RecordPrograms.afterTag p middle (xs.map encode) suffix) := by
-      apply Eval.ite_false (by simp)
-      exact RecordPrograms.pop_list_eval p middle (xs.map encode) suffix false true
-    have hsplit' : items = (pre++[x])++xs := by
-      simpa [List.append_assoc] using hsplit
-    have hm' : rel middle ((pre++[x]).foldl step initial) := by
-      simpa [List.foldl_append] using hm
-    obtain ⟨m,next,hmb,hnext,hloop⟩ := ih (pre++[x]) hsplit' middle hm'
-    have hguard : (RecordPrograms.afterTag p base ((x::xs).map encode) suffix).regs p.tag = true := by
-      simp [RecordPrograms.afterTag]
-    refine ⟨(6*(encode x).length+4+(n+2))+m+1,next,?_,hnext,?_⟩
-    · simp only [budget]
-      omega
-    · exact Eval.while_true hguard (hread.seq (hcb.seq hbranch)) hloop
+  let invariant (todo : List A) (d : MeasuredPolynomialFold.State r s) : Prop :=
+    ∃ done, items = done ++ todo ∧ rel d (done.foldl step initial)
+  have hc : IndexedRecordTraversal.Contract p callback encode cost invariant suffix := by
+    intro x rest d hd
+    obtain ⟨done,hs,hr⟩ := hd
+    obtain ⟨n,next,hn,hrel,he⟩ := h done x rest hs d
+      (encodeRecords (rest.map encode) ++ suffix) hr
+    refine ⟨n,next,hn,⟨done++[x],?_,?_⟩,he⟩
+    · simpa [List.append_assoc] using hs
+    · simpa [List.foldl_append] using hrel
+  obtain ⟨n,next,hn,hnext,he⟩ :=
+    IndexedRecordTraversal.loop_run p callback encode cost invariant suffix hc
+      remaining base ⟨pre,hsplit,ha⟩
+  obtain ⟨done,hd,hr⟩ := hnext
+  have hd' : items = done := by simpa using hd
+  refine ⟨n,next,?_,?_,he⟩
+  · have hbudget : IndexedRecordTraversal.budget encode cost remaining =
+        budget encode cost remaining := by
+      induction remaining with
+      | nil => rfl
+      | cons x xs ih =>
+        simp only [IndexedRecordTraversal.budget,budget,ih]
+    simpa only [hbudget] using hn
+  · rw [hd']; exact hr
 
 theorem iterate_eval {r s : Nat} {A C : Type}
     (p : RecordPrograms.Ports r s) (callback : Cmd r s)
