@@ -138,7 +138,7 @@ theorem command_eval (W D B : Nat) (p q : Poly) (a : Data)
       (rowView d).stacks i = (rowView a).stacks i := by
     apply hframe
     intro h; apply hi
-    exact Fin.ext (congrArg Fin.val h)
+    exact Fin.ext (show i.val = 49 from congrArg Fin.val h)
   have hrow49 : (rowView d).stacks 49 = encodeRecords (records q) :=
     (congrFun hds 49).trans hc49
   have hpair : (PairReplay.view (rowView d)).stacks = (PairReplay.view (rowView a)).stacks := by
@@ -164,7 +164,7 @@ theorem command_eval (W D B : Nat) (p q : Poly) (a : Data)
     exact (hdr (accRegs i) hh).trans (congrFun hcr i)
   obtain ⟨m,e,next,he,hm',hnext,hv,h52,h53',h54'⟩ :=
     SignedAccumulationRuntime.command_eval W D B 1 p q (view d) hready
-      (by decide) (by simpa using hsgn)
+      (by decide) (by change d.regs 71 = decide ((1 : Int) < 0); simpa using hsgn)
       ((hframe 52 (by decide)).trans hw)
       ((hframe 53 (by decide)).trans h53)
       ((hframe 54 (by decide)).trans h54)
