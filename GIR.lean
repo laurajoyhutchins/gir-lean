@@ -147,4 +147,13 @@ import GIR.Complexity.Composition.GlobalRuntime
 import GIR.Complexity.Asymptotics.GlobalRuntimeArithmetic
 import GIR.Complexity.Machine.InsertionRecordSplice
 
+import GIR.Complexity.Machine.PreloadedOccurrenceLeaf
+import GIR.Complexity.Machine.ProducerCoefficientAddition
+import GIR.Complexity.Machine.ProducerCoefficientCanonical
+import GIR.Complexity.Machine.ProducerCoefficientMachine
+import GIR.Complexity.Machine.InsertionCoefficientRouting
+import GIR.Complexity.Machine.InsertionRecordInspection
+import GIR.Complexity.Machine.InsertionRecordDispatch
+import GIR.Complexity.Machine.InsertionRecordIterator
+
 /-! Public import root. No final ETH theorem is asserted. -/
