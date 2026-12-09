@@ -35,22 +35,22 @@ def compare : Code := lifted RetrievalCutoff.compare
 def nonzero : Code := .seq parity (lifted RetrievalCutoff.nonzero)
 def command : Code := .seq scan (.seq compare (.ite 3 (.base .skip) nonzero))
 
-def initial (rs : Fin 8 → Bool) (s t : Mask) (d : Nat) : Data :=
+noncomputable def initial (rs : Fin 8 → Bool) (s t : Mask) (d : Nat) : Data :=
   embedState regs stackMap ⟨fun _ => false,fun _ => []⟩
     (RetrievalMaskDistance.scanState rs s t 0 d)
 
-theorem view_embed (frame : Data) (a : RetrievalMaskDistance.Data) :
+theorem view_embed (frame : Data) (a : BinomialCountedLoop.Data) :
     view (embedState regs stackMap frame a) = a := by
   apply congrArg₂ StructuredProgram.State.mk
   · funext i; exact embedState_register regs stackMap frame a regs_inj i
   · funext i; exact embedState_stack regs stackMap frame a stacks_inj i
 
-theorem lift_eval (c : Cmd 8 16) (frame : Data) (t : Nat) (a : RetrievalMaskDistance.Data)
+theorem lift_eval (c : Cmd 8 16) (frame : Data) (t : Nat) (a : BinomialCountedLoop.Data)
     (h : Eval c t (view frame) a) :
     Eval (lifted c) (t+1) frame (embedState regs stackMap frame a) :=
   eval_liftCommand_from_state c 5 0 regs stackMap frame regs_inj stacks_inj h
 
-theorem lift_side (frame : Data) (a : RetrievalMaskDistance.Data) (i : Fin 18)
+theorem lift_side (frame : Data) (a : BinomialCountedLoop.Data) (i : Fin 18)
     (hi : 16 ≤ i.val) :
     (embedState regs stackMap frame a).stacks i = frame.stacks i := by
   apply embedState_stack_frame
@@ -59,7 +59,7 @@ theorem lift_side (frame : Data) (a : RetrievalMaskDistance.Data) (i : Fin 18)
   rw [hj] at hv
   omega
 
-/-- Parity modifies only its disjoint registers and two spare stackMap;
+/-- Parity modifies only its disjoint registers and two spare stacks;
 the shared cutoff word is restored by the actual parity program. -/
 theorem parity_eval (frame : Data) (d : Nat)
     (hd : frame.stacks 15 = List.replicate d true)
@@ -151,7 +151,7 @@ theorem command_eval_fields_sign (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
   · have hcv' : view c = RetrievalMaskDistance.scanState rb [] [] r d := by
       simpa only [hd,ite_true] using hcv
     have hcut : c.stacks 15 = List.replicate d true := by
-      exact congrArg (fun z : RetrievalMaskDistance.Data => z.stacks 15) hcv'
+      exact congrArg (fun z : BinomialCountedLoop.Data => z.stacks 15) hcv'
     obtain ⟨e,he,hev,hsign,hclear⟩ := parity_eval c d hcut h16 h17
     have hpos : r = (r-1)+1 := by omega
     have hdrop := RetrievalMaskDistance.dropOne_eval rb (r-1) d
@@ -201,7 +201,7 @@ theorem command_eval_fields_sign (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
     have hall : Eval command ((u+1)+((v+1)+1)) a c :=
       .seq hb (.seq hce (.ite_true hf (.base (.skip _))))
     have hzero : c.stacks 0 = [] := by
-      exact congrArg (fun z : RetrievalMaskDistance.Data => z.stacks 0) hcv
+      exact congrArg (fun z : BinomialCountedLoop.Data => z.stacks 0) hcv
     have hz : GIR.Linear.coefficient s t d = 0 := by
       by_contra hn
       exact hd ((GIR.Linear.coefficient_nonzero_iff s t d).mp hn).2
