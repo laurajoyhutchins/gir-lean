@@ -77,5 +77,64 @@ theorem producer_ready {R r S n : Nat} (hR : 80 ≤ R)
     apply hp.scratch _ hlow
     all_goals intro he; have he' := congrArg Fin.val he; rw [hval] at he'; omega
 
+/-- A numerical bound for all physical input words. Every other local
+stack is empty by the charged producer admission. -/
+def producerInputBits {n : Nat} (F : RawCNF n) (threshold : List Bool)
+    (parameterBound : Nat) : Nat :=
+  (OccurrenceReductionMachine.encodeFormula (reduce n (LeafMultiplicity.source F)).formula).length +
+    2*(reduce n (LeafMultiplicity.source F)).n + threshold.length + parameterBound + n+1
+
+/-- The bound is independent of the incoming register values. A fixed
+number of local stacks contributes only a constant multiplicative factor. -/
+theorem producer_ready_bits {r S n : Nat} {hS : 6 ≤ S}
+    {threshold : List Bool} {parameterBound : Nat} {F : RawCNF n}
+    {a : StructuredProgram.State r S}
+    (h : LocalProducerReady hS threshold parameterBound F a) :
+    stackBits a.stacks ≤ S * producerInputBits F threshold parameterBound := by
+  have hslot (j : Fin 6) : (a.stacks (producerSlot hS j)).length ≤ producerInputBits F threshold parameterBound := by
+    unfold producerInputBits
+    have hj : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 := by omega
+    rcases hj with h0 | h1 | h2 | h3 | h4 | h5
+    · rw [h0,h.formula]; omega
+    · rw [h1,h.occurrence,List.length_replicate]; omega
+    · rw [h2,h.thresholdWord]; omega
+    · rw [h3]; have hw := h.dimensionWidth; omega
+    · rw [h4]; have hw := h.ambientWidth; omega
+    · rw [h5,h.outputEmpty,List.length_nil]; omega
+  have hlength (i : Fin S) : (a.stacks i).length ≤ producerInputBits F threshold parameterBound := by
+    by_cases hi : 6 ≤ i.val
+    · rw [h.scratch i hi, List.length_nil]
+      exact Nat.zero_le _
+    · let j : Fin 6 := ⟨i.val, by omega⟩
+      have he : i = producerSlot hS j := Fin.ext rfl
+      rw [he]
+      exact hslot j
+  unfold stackBits
+  calc
+    _ ≤ ∑ _i : Fin S, producerInputBits F threshold parameterBound :=
+      Finset.sum_le_sum (fun i _ => hlength i)
+    _ = _ := by simp
+
+/-- A measured time allowance suffices for a loose every-prefix space
+certificate. This is the actual physical trace-growth theorem: one
+instruction can allocate at most one new stack bit. -/
+theorem producer_prefix_space {r S l n time space : Nat} {hS : 6 ≤ S}
+    {threshold : List Bool} {parameterBound : Nat} {F : RawCNF n}
+    {a : StructuredProgram.State r S} (p : Program r S l)
+    (h : LocalProducerReady hS threshold parameterBound F a)
+    (hroom : S * producerInputBits F threshold parameterBound + time ≤ space) :
+    ∀ j q, j ≤ time → Trace p j (a.withPC (some p.entry)) q →
+      ∀ i, (q.stacks i).length ≤ space := by
+  intro j q hj hq i
+  have hb := producer_ready_bits h
+  have hg := trace_dataBits p hq
+  change stackBits q.stacks ≤ stackBits a.stacks + j at hg
+  have hi : (q.stacks i).length ≤ stackBits q.stacks :=
+    Finset.single_le_sum (fun k _ => Nat.zero_le ((q.stacks k).length)) (Finset.mem_univ i)
+  omega
+
+#print axioms producer_ready_bits
+#print axioms producer_prefix_space
+
 #print axioms producer_ready
 end GIR.Complexity.RegisterDFS
