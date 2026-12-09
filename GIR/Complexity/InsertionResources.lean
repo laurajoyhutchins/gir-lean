@@ -23,6 +23,8 @@ theorem search_bounds (k : Exponent) (rev p : Poly) :
     by_cases h : k = f
     · subst f
       simp [search]
+      intros a b hab
+      exact Or.inl hab
     · have ⟨hlen,hm,hv⟩ := ih ((f,v)::rev)
       simp only [search,h,ite_false]
       refine ⟨by simp only [List.length_cons] at hlen ⊢; omega,?_,?_⟩
@@ -56,7 +58,8 @@ theorem scanBudget_le (k : Exponent) (H L K : Nat) (ws : List (List Bool))
     have h := hw w (by simp)
     have ht := ih (fun u hu => hw u (List.mem_cons_of_mem _ hu))
     rw [RecordPrograms.budget,List.length_cons,Nat.mul_succ]
-    unfold InsertionRecordIterator.cost
+    change 6*w.length + (60*(w.length+(InsertionKeyMachine.keyPayload k).length+H+1)+20)+7+
+      RecordPrograms.budget (InsertionRecordIterator.cost k H) ws ≤ _
     omega
 
 def recordWidth (L N : Nat) : Nat := 1+(2*L+2)*N
@@ -98,7 +101,10 @@ theorem workBudget_le (k : Exponent) (c : Int) (C L K N : Nat) (p : Poly)
     simp only [List.length_cons,List.length_append,Encoding.length_frame]
     dsimp [H]
     omega
-  have hrevlen : result.1.length ≤ N := by simp only [List.length_nil,Nat.zero_add] at hlen; omega
+  have hrevlen : result.1.length ≤ N := by
+    change (search k [] p).1.length ≤ N
+    simp only [List.length_nil,Nat.zero_add] at hlen
+    exact hlen.trans hN
   have hrev := records_width result.1 L (by
     intro t ht
     rcases hm t ht with h | h
