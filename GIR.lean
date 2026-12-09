@@ -193,3 +193,4 @@ import GIR.Complexity.Machine.SignedAccumulationRuntime
 import GIR.Complexity.Machine.SignedClusterHandoff
 import GIR.Complexity.Asymptotics.SignedClusterArithmetic
 import GIR.Complexity.Machine.SignedClusterBudget
+import GIR.Complexity.Machine.ClusterProductRouting
