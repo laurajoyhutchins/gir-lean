@@ -113,15 +113,9 @@ private theorem storage_quotientInsert {c a : Nat} (e : Exponent) (v : Int) (p :
 
 private theorem storage_add {c a : Nat} (p q : Poly) (hp : OwnerStorage c a p)
     (hq : OwnerStorage c a q) : OwnerStorage c a (add p q) := by
-  unfold add
-  induction q generalizing p with
-  | nil => exact hp
-  | cons t q ih =>
-    simp only [List.foldl_cons]
-    apply ih
-    · exact ownerStorage_insert t.1 t.2 p (hq.2 t (by simp)) hp
-    · refine ⟨?_,fun z hz => hq.2 z (by simp [hz])⟩
-      exact (List.nodup_cons.mp hq.1).2
+  exact GIR.foldl_preserves (OwnerStorage c a)
+    (fun acc t => insertTerm t.1 t.2 acc) q p hp
+    (fun acc t ht ha => ownerStorage_insert t.1 t.2 acc (hq.2 t ht) ha)
 
 private theorem storage_neg {c a : Nat} (p : Poly) (hp : OwnerStorage c a p) :
     OwnerStorage c a (neg p) := by
@@ -131,22 +125,10 @@ private theorem storage_neg {c a : Nat} (p : Poly) (hp : OwnerStorage c a p) :
     obtain ⟨z,hz,rfl⟩ := List.mem_map.mp ht
     exact hp.2 z hz
 
-private theorem storage_fold {c a : Nat} (xs : List α) (f : Poly → α → Poly)
-    (h : ∀ p x, OwnerStorage c a p → OwnerStorage c a (f p x)) (p : Poly)
-    (hp : OwnerStorage c a p) : OwnerStorage c a (xs.foldl f p) := by
-  induction xs generalizing p with
-  | nil => exact hp
-  | cons x xs ih => exact ih _ (h p x hp)
-
-private theorem storage_mul (c a : Nat) (p q : Poly) : OwnerStorage c a (quotientMul c a p q) := by
-  unfold quotientMul
-  apply storage_fold
-  · intro acc t ht
-    apply storage_fold
-    · intro b z hb
-      exact storage_quotientInsert _ _ _ hb
-    · exact ht
-  · exact storage_zero c a
+private theorem storage_mul (c a : Nat) (p q : Poly) : OwnerStorage c a (quotientMul c a p q) :=
+  productRows_preserves (quotientInsert c a) (OwnerStorage c a) p q []
+    (storage_zero c a) (fun t _ u _ b hb =>
+      storage_quotientInsert _ _ _ hb)
 
 theorem ownerStorage_interpretation (c a : Nat) :
     Interpretation sparseAlgebra (ownerAlgebra c a) (fun _ p => OwnerStorage c a p) := by

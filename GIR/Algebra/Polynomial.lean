@@ -1,4 +1,4 @@
-import Lean
+import GIR.Foundations.ResourceFold
 
 /-! Sparse signed polynomial operations and first-low-coordinate ownership, independent of retrieval. -/
 namespace GIR.Algebra
@@ -28,6 +28,19 @@ abbrev productRow (ins : Exponent → Int → A → A)
 abbrev productRows (ins : Exponent → Int → A → A)
     (p q : Poly) (acc : A) : A :=
   p.foldl (fun b (e,c) => productRow ins e c q b) acc
+
+/-- Preserve any accumulator invariant over the actual pair traversal.
+Only insertion on pairs that occur in the two input lists is required. -/
+theorem productRows_preserves (ins : Exponent → Int → A → A)
+    (Q : A → Prop) (p q : Poly) (acc : A) (ha : Q acc)
+    (h : ∀ t ∈ p, ∀ u ∈ q, ∀ b, Q b →
+      Q (productStep ins t.1 t.2 b u)) :
+    Q (productRows ins p q acc) := by
+  apply GIR.foldl_preserves Q _ p acc ha
+  intro b t ht hb
+  rcases t with ⟨e,c⟩
+  exact GIR.foldl_preserves Q (productStep ins e c) q b hb
+    (fun a u hu ha => h (e,c) ht u hu a ha)
 
 def mul (p q : Poly) : Poly := productRows insertTerm p q []
 /-- Finite signed polynomial sum; used in coefficient-level proof specifications. -/
@@ -80,6 +93,7 @@ theorem owner_exists_of_totalDegree_le (cap : Nat) (e : Exponent)
     rw [Nat.mul_add, Nat.mul_one] at hlower
     omega
 
+#print axioms productRows_preserves
 #print axioms owner_exists_of_totalDegree_le
 
 

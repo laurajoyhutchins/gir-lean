@@ -16,7 +16,16 @@ theorem foldl_related (R : A → B → Prop) (f : A → X → A) (g : B → X �
     exact ih _ _ (step p q x (by simp) h)
       (fun a b y hy => step a b y (List.mem_cons_of_mem _ hy))
 
+/-- Unary preservation is the relational fold with the second state ignored. -/
+theorem foldl_preserves (Q : A → Prop) (step : A → X → A)
+    (xs : List X) (acc : A) (ha : Q acc)
+    (h : ∀ a x, x ∈ xs → Q a → Q (step a x)) :
+    Q (xs.foldl step acc) :=
+  foldl_related (fun a _ : A => Q a) step step xs acc acc ha
+    (fun a _ x hx hp => h a x hx hp)
+
 #print axioms foldl_related
+#print axioms foldl_preserves
 
 /-- A descending finite loop preserves an indexed relation. The equations
 bind the proof to the actual executable loop, not a separately replayed list.

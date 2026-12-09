@@ -43,14 +43,9 @@ theorem storedExponentsSatisfy_insert {P : Exponent → Prop} (e : Exponent) (c 
 
 theorem storedExponentsSatisfy_add {P : Exponent → Prop} (p q : Poly)
     (hp : StoredExponentsSatisfy P p) (hq : StoredExponentsSatisfy P q) : StoredExponentsSatisfy P (add p q) := by
-  unfold add
-  induction q generalizing p with
-  | nil => exact hp
-  | cons t q ih =>
-    rcases t with ⟨e,c⟩
-    simp only [List.foldl_cons]
-    exact ih _ (storedExponentsSatisfy_insert e c p (hq (e,c) (by simp)) hp)
-      (fun t ht => hq t (by simp [ht]))
+  exact GIR.foldl_preserves (StoredExponentsSatisfy P)
+    (fun acc t => insertTerm t.1 t.2 acc) q p hp
+    (fun acc t ht ha => storedExponentsSatisfy_insert t.1 t.2 acc (hq t ht) ha)
 
 theorem storedExponentsSatisfy_neg {P : Exponent → Prop} (p : Poly)
     (hp : StoredExponentsSatisfy P p) : StoredExponentsSatisfy P (neg p) := by
@@ -62,36 +57,14 @@ theorem storedExponentsSatisfy_scalar {P : Exponent → Prop} (u : Nat) (c : Int
     (h : P (List.replicate u 0)) : StoredExponentsSatisfy P (scalar u c) :=
   storedExponentsSatisfy_insert _ _ _ h (storedExponentsSatisfy_nil P)
 
-private theorem supported_mulRow {P Q : Exponent → Prop} (e : Exponent)
-    (c : Int) (q acc : Poly) (hq : StoredExponentsSatisfy P q) (ha : StoredExponentsSatisfy Q acc)
-    (h : ∀ f, P f → Q (List.zipWith (·+·) e f)) :
-    StoredExponentsSatisfy Q (q.foldl (fun a (f,v) => insertTerm (List.zipWith (·+·) e f) (c*v) a) acc) := by
-  induction q generalizing acc with
-  | nil => exact ha
-  | cons t q ih =>
-    rcases t with ⟨f,v⟩
-    simp only [List.foldl_cons]
-    exact ih _ (fun t ht => hq t (by simp [ht]))
-      (storedExponentsSatisfy_insert _ _ _ (h f (hq (f,v) (by simp))) ha)
-
-private theorem supported_mulFold {P Q R : Exponent → Prop} (p q acc : Poly)
-    (hp : StoredExponentsSatisfy P p) (hq : StoredExponentsSatisfy Q q) (ha : StoredExponentsSatisfy R acc)
-    (h : ∀ e f, P e → Q f → R (List.zipWith (·+·) e f)) :
-    StoredExponentsSatisfy R (p.foldl (fun a (e,c) => q.foldl
-      (fun b (f,v) => insertTerm (List.zipWith (·+·) e f) (c*v) b) a) acc) := by
-  induction p generalizing acc with
-  | nil => exact ha
-  | cons t p ih =>
-    rcases t with ⟨e,c⟩
-    simp only [List.foldl_cons]
-    exact ih _ (fun t ht => hp t (by simp [ht]))
-      (supported_mulRow e c q acc hq ha (fun f hf => h e f (hp (e,c) (by simp)) hf))
-
 theorem storedExponentsSatisfy_mul {P Q R : Exponent → Prop} (p q : Poly)
     (hp : StoredExponentsSatisfy P p) (hq : StoredExponentsSatisfy Q q)
     (h : ∀ e f, P e → Q f → R (List.zipWith (·+·) e f)) :
     StoredExponentsSatisfy R (mul p q) :=
-  supported_mulFold p q [] hp hq (storedExponentsSatisfy_nil R) h
+  productRows_preserves insertTerm (StoredExponentsSatisfy R) p q []
+    (storedExponentsSatisfy_nil R)
+    (fun t ht u hu b hb => storedExponentsSatisfy_insert _ _ _
+      (h t.1 u.1 (hp t ht) (hq u hu)) hb)
 
 /-- One occurrence-preserving fold invariant for any exponent predicate. -/
 theorem storedExponentsSatisfy_fold {P : Exponent → Prop}
@@ -100,8 +73,8 @@ theorem storedExponentsSatisfy_fold {P : Exponent → Prop}
     (hf : ∀ a, StoredExponentsSatisfy P a → ∀ x ∈ xs,
       StoredExponentsSatisfy P (f a x)) :
     StoredExponentsSatisfy P (xs.foldl f acc) := by
-  exact GIR.foldl_related (fun p _ : Poly => StoredExponentsSatisfy P p)
-    f f xs acc acc ha (fun p _ x hx hp => hf p hp x hx)
+  exact GIR.foldl_preserves (StoredExponentsSatisfy P) f xs acc ha
+    (fun p x hx hp => hf p hp x hx)
 
 /-- Width is the specialization of stored support to the exponent length. -/
 def WidthOK (u : Nat) (p : Poly) : Prop :=
