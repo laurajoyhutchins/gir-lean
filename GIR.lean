@@ -216,3 +216,5 @@ import GIR.Complexity.Mathematical.ProducerResources
 import GIR.Complexity.Machine.ScheduledFactorFold
 import GIR.Complexity.Machine.ProductFactorStep
 import GIR.Complexity.Machine.ProductHandoff
+import GIR.Complexity.Machine.ClusterAssignmentAdmission
+import GIR.Complexity.Machine.ScheduledClusterStep
