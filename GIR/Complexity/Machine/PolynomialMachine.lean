@@ -216,30 +216,22 @@ theorem loop_eval (cap : List Bool) (axis K : Nat) (ws : List TermWords)
       Eval (RecordPrograms.loop ports TermMachine.command) t
         (RecordPrograms.afterTag ports base (ws.map TermWords.payload) suffix)
         (RecordPrograms.state ports next false true false suffix []) := by
-  let target := ownedScanFold (toNat cap) axis (ws.map TermWords.term) (totals base)
-  let R : List TermWords → Data → Prop := fun rest a =>
-    bounded cap axis K rest a ∧
-      ownedScanFold (toNat cap) axis (rest.map TermWords.term) (totals a) = target
+  let update := fun (a : SignedTotals) (w : TermWords) =>
+    if ownerScan (toNat cap) axis w.term.1 then a.addInt w.term.2 else a
   let cost := fun w : TermWords => TermMachine.cost cap axis w (K+1)
-  have contract : IndexedRecordTraversal.Contract ports TermMachine.command
-      TermWords.payload cost R suffix := by
+  have contract : IndexedRecordTraversal.FoldContract ports TermMachine.command
+      TermWords.payload cost (bounded cap axis K) totals update suffix := by
     intro w rest a ha
     let tail := Encoding.encodeList id (rest.map TermWords.payload) ++ suffix
     obtain ⟨n,middle,hn,hm,hv,hcallback⟩ :=
-      callback_eval cap axis K w rest a ha.1 tail
-    refine ⟨n,middle,hn,⟨hm,?_⟩,hcallback⟩
+      callback_eval cap axis K w rest a ha tail
     rw [termStep_payload] at hv
-    have hmid := Option.some.inj hv
-    rw [← hmid]
-    exact ha.2
-  have hbudget : IndexedRecordTraversal.budget TermWords.payload cost ws =
-      budget cap axis K ws :=
-    IndexedRecordTraversal.budget_eq_sum TermWords.payload cost ws
-  obtain ⟨t,next,ht,hfinal,he⟩ :=
-    IndexedRecordTraversal.loop_run ports TermMachine.command TermWords.payload cost
-      R suffix contract ws base ⟨h,rfl⟩
-  rw [hbudget] at ht
-  exact ⟨t,next,ht,hfinal.1,hfinal.2,he⟩
+    exact ⟨n,middle,hn,hm,(Option.some.inj hv).symm,hcallback⟩
+  obtain ⟨t,next,ht,hfinal,hvalue,he⟩ :=
+    IndexedRecordTraversal.loop_fold_run ports TermMachine.command TermWords.payload cost
+      (bounded cap axis K) totals update suffix contract ws base h
+  refine ⟨t,next,ht,hfinal,?_,he⟩
+  simpa [ownedScanFold,List.foldl_map,update] using hvalue
 
 /-- No callback premise remains: this is the actual finite polynomial
 iterator with all record decoding and contribution calls charged. -/
