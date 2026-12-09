@@ -150,4 +150,8 @@ import GIR.Complexity.Parameters.PhysicalParameterWidths
 import GIR.Complexity.Asymptotics.PhysicalWordArithmetic
 import GIR.Complexity.Machine.AmbientHeader
 
+import GIR.Complexity.Parameters.ParameterWord
+import GIR.Complexity.Parameters.ParameterSelection
+import GIR.Complexity.Parameters.ReusedSchedulePrefix
+
 /-! Public import root. No final ETH theorem is asserted. -/
