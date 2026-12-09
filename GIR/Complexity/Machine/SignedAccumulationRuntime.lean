@@ -166,11 +166,10 @@ theorem command_eval (W D B : Nat) (z : Int) (p q : Poly) (d : Data)
     have hh := congrArg (fun j : Fin 55 => j.val) hj
     change j.val = i.val at hh
     omega
-  refine ⟨_,e,next,?_,?_,hnext,?_,
+  refine ⟨n+(m+1),e,next,?_,?_,hnext,?_,
     (hf 52 (by decide)).trans hb52,(hf 53 (by decide)).trans hb53,
     (hf 54 (by decide)).trans hb54⟩
-  · have h := hb.seq he
-    exact h
+  · exact hb.seq he
   · unfold allowance
     omega
   · exact projectState_embed rowRegs rowStacks b out rowRegs_inj rowStacks_inj
