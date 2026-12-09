@@ -178,6 +178,7 @@ theorem cellAccess_eval (service : Code) (regs after : Fin 2 → Bool)
       (closed zeroRegs (encodeTable w (pre++v::post)) 0 0) := by
   have h := access_eval service regs after (encodeTable w pre) (encodeCell w z)
     (encodeCell w v) (encodeTable w post) t (by simp) hs
+  simp only [encodeTable_length,encodeCell_length] at h
   simpa [encodeTable,List.flatMap_append,List.append_assoc,Nat.add_mul,Nat.one_mul] using h
 
 /-- A uniform charge for the access overhead only. It covers the farthest
