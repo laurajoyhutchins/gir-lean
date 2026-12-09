@@ -1,5 +1,7 @@
 import GIR.Counting.DegreeAccounting
 
+open GIR.Algebra
+
 namespace GIRTests
 open GIR.Counting
 

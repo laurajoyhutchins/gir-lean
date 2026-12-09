@@ -3,7 +3,7 @@ import Mathlib.Tactic
 import Mathlib.Data.Finset.Card
 import Mathlib.Data.Fintype.Pi
 
-namespace GIR.Counting
+namespace GIR.Algebra
 
 /-- Convert a finite universe of possible keys to a bound on the physical
 list, without counting repeated or cancelled monomials as extra slots. -/
@@ -76,4 +76,4 @@ theorem mul_bounded_support_length_le (u D E : Nat) (p q : Poly)
 #print axioms keysWithin_mul_bounded
 #print axioms support_length_le
 
-end GIR.Counting
+end GIR.Algebra

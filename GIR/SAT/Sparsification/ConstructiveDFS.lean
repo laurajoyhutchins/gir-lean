@@ -5,12 +5,12 @@ Adapted from the historical MIT-licensed constructive DFS source (see vendor/SOU
 # Constructive disjoint counting frontier
 
 Use the original Appendix A priority and disjoint children. Only terminal
-nodes invoke the lower-level counting callback. The semantic SAT.count
+nodes invoke the lower-level counting callback. The semantic OAI.Algorithms.SubexponentialSAT.SAT.count
 appears in proofs, never in the executable traversal. Refusal and exhausted
 fuel are distinct from a count of zero.
 -/
 
-namespace GIR.Sparsification.Traversal
+namespace GIR.SAT.Sparsification.Traversal
 
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
@@ -127,13 +127,13 @@ theorem runFuel_complete (M : ℕ) (hM : 2 ≤ M)
 
 /-- Public bounded execution starts with the original normalized formula.
     The input's declared ambient variable dimension is never compacted. -/
-def countRun (M fuel : ℕ) (leaf : CNF (Fin n) → Option ℕ)
+def countGeographicWithParameters (M fuel : ℕ) (leaf : CNF (Fin n) → Option ℕ)
     (F : CNF (Fin n)) : Option ℕ :=
   runFuel M leaf fuel (initial (normalize F))
 
 theorem countRun_sound (M fuel : ℕ) (leaf : CNF (Fin n) → Option ℕ)
     (hs : Sound M leaf) (F : CNF (Fin n)) (c : ℕ)
-    (h : countRun M fuel leaf F = some c) : c = count F := by
+    (h : countGeographicWithParameters M fuel leaf F = some c) : c = count F := by
   have he := runFuel_sound M leaf hs fuel (initial (normalize F)) c h
   simpa [mass_initial, count_normalize] using he
 
@@ -141,8 +141,8 @@ theorem countRun_complete (M : ℕ) (hM : 2 ≤ M)
     (leaf : CNF (Fin n) → Option ℕ) (hc : Complete M leaf)
     (F : CNF (Fin n)) (fuel : ℕ)
     (hf : potential (initial (normalize F)) ≤ fuel) :
-    countRun M fuel leaf F = some (count F) := by
-  unfold countRun
+    countGeographicWithParameters M fuel leaf F = some (count F) := by
+  unfold countGeographicWithParameters
   simpa [mass_initial, count_normalize] using
     runFuel_complete M hM leaf hc fuel (initial (normalize F)) hf
 
@@ -153,4 +153,4 @@ theorem countRun_complete (M : ℕ) (hM : 2 ≤ M)
 #print axioms countRun_sound
 #print axioms countRun_complete
 
-end GIR.Sparsification.Traversal
+end GIR.SAT.Sparsification.Traversal

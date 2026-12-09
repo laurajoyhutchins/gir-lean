@@ -1,6 +1,10 @@
 import GIR.Counting.GenericExpansion
 import GIR.Counting.CoefficientAlgebra
 
+open GIR.Geography
+
+open GIR.Algebra
+
 /-! Compatibility specialization of the generic expansion. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval

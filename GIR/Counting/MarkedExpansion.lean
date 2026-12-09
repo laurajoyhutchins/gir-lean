@@ -1,5 +1,9 @@
 import GIR.Counting.GenericExpansion
 
+open GIR.Scheme
+
+open GIR.Algebra
+
 /-! Coefficientwise marked-clause expansion. All mask lists in this file
 are proof specifications; the counting engine is unchanged. -/
 namespace GIR.Counting.MarkedExpansion
@@ -156,11 +160,6 @@ theorem schemeMarkedClause_equiv_sum_selectedClauses (s : Scheme I H) (eta : H) 
 #print axioms observe_product_map_congr
 #print axioms markedUnsatisfied_equiv_add_branches
 #print axioms schemeMarkedClause_equiv_sum_selectedClauses
-
-/-- Compatibility names for concurrently developed milestone branches. -/
-abbrev constantOnce := @sum_emptySelectionConstant
-abbrev unsatisfiedBranches_correct := @markedUnsatisfied_equiv_add_branches
-abbrev schemeMarkedClause_expansion := @schemeMarkedClause_equiv_sum_selectedClauses
 
 
 end GIR.Counting.MarkedExpansion

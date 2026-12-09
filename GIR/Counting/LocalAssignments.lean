@@ -1,9 +1,11 @@
 import GIR.Counting.ClusterExpansion
 import GIR.Counting.GenericLocality
 
+open GIR.Algebra
+
 /-! Concrete compatibility lemmas. -/
 namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+open GIR.RobustRetrieval GIR.Geography
 
 def clusterVars (p : Prepared) (axis color : Nat) : List Nat :=
   (List.range p.placement.variables.length).filter fun j =>

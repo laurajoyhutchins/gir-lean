@@ -3,25 +3,24 @@ import GIR.SAT.OccurrenceNumbering
 
 /-! Structural bounds for the actual occurrence reduction. All degrees count
 literal positions, not distinct clauses or distinct signed literals. -/
-namespace GIR.Reduction
-open GIR.Counting
+namespace GIR.SAT.Occurrence
 
 /-- Variable IDs in all literal positions, in row order. -/
-def occurrenceIds (f : Formula) : List Nat := f.flatten.map Prod.fst
+def occurrenceIds (f : GIR.CNF.Formula) : List Nat := f.flatten.map Prod.fst
 
 /-- A variable's degree counts all literal positions, with multiplicity. -/
-def occurrenceDegree (f : Formula) (j : Nat) : Nat := (occurrenceIds f).count j
+def occurrenceDegree (f : GIR.CNF.Formula) (j : Nat) : Nat := (occurrenceIds f).count j
 
-private theorem occurrenceIds_append (f g : Formula) :
+private theorem occurrenceIds_append (f g : GIR.CNF.Formula) :
     occurrenceIds (f ++ g) = occurrenceIds f ++ occurrenceIds g := by
   simp [occurrenceIds, List.flatten_append]
 
-private theorem occurrenceIds_cons (r : List Literal) (f : Formula) :
+private theorem occurrenceIds_cons (r : List GIR.CNF.Literal) (f : GIR.CNF.Formula) :
     occurrenceIds (r :: f) = r.map Prod.fst ++ occurrenceIds f := by
   simp [occurrenceIds, List.flatten_cons]
 
 /-- Membership in a row supplies a sublist of the full occurrence list. -/
-private theorem rowIds_sublist (f : Formula) (r : List Literal) (hr : r ∈ f) :
+private theorem rowIds_sublist (f : GIR.CNF.Formula) (r : List GIR.CNF.Literal) (hr : r ∈ f) :
     (r.map Prod.fst).Sublist (occurrenceIds f) := by
   induction f with
   | nil => simp at hr
@@ -61,7 +60,7 @@ private theorem groups_length_le (orig vs : List Nat) (hv : vs.Nodup) :
     exact List.mem_range.mpr h
   simpa using (groups_nodup orig vs hv).length_le_of_subset hs
 
-private def pairClauses (ps : List (Nat × Nat)) : Formula :=
+private def pairClauses (ps : List (Nat × Nat)) : GIR.CNF.Formula :=
   ps.map fun (j,k) => [(j,false),(k,true)]
 
 private theorem pairClauses_degree (ps : List (Nat × Nat)) (j : Nat) :
@@ -153,7 +152,7 @@ private theorem cycles_occurrences_le (orig vs : List Nat) :
 
 /-- Every reduced variable occurs at most three times, even without validity
 of the source. One original position and at most two cycle positions. -/
-theorem reduce_degree_le (n : Nat) (f : Formula) (j : Nat) :
+theorem reduce_degree_le (n : Nat) (f : GIR.CNF.Formula) (j : Nat) :
     occurrenceDegree (reduce n f).formula j ≤ 3 := by
   rw [reduce_formula_copyGroups, List.flatMap_map]
   unfold occurrenceDegree
@@ -168,17 +167,17 @@ theorem reduce_degree_le (n : Nat) (f : Formula) (j : Nat) :
   unfold occurrenceDegree at hcycles
   omega
 
-private theorem numberedRows_length (f : Formula) (i : Nat) : (numberRows f i).length = f.length := by
+private theorem numberedRows_length (f : GIR.CNF.Formula) (i : Nat) : (numberRows f i).length = f.length := by
   have h := congrArg List.length (numberRows_rowLengths f i)
   simpa only [List.length_map] using h
 
 /-- Number of fresh variables equals the original occurrence count. -/
-theorem reduce_variable_count (n : Nat) (f : Formula) : (reduce n f).n = f.flatten.length := by
+theorem reduce_variable_count (n : Nat) (f : GIR.CNF.Formula) : (reduce n f).n = f.flatten.length := by
   simp only [reduce, List.length_map]
 
 /-- The number of added clauses is at most the number of source literals.
 Empty source clauses are retained, so the bound includes the original rows. -/
-theorem reduce_clause_count_le (n : Nat) (f : Formula) :
+theorem reduce_clause_count_le (n : Nat) (f : GIR.CNF.Formula) :
     (reduce n f).formula.length ≤ f.length + f.flatten.length := by
   rw [reduce_formula_copyGroups, List.flatMap_map, List.length_append, numberedRows_length]
   have h := cycles_length_le (reduce n f).originals (List.range n)
@@ -186,8 +185,8 @@ theorem reduce_clause_count_le (n : Nat) (f : Formula) :
   have ho : (reduce n f).originals.length = f.flatten.length := by simp only [reduce, List.length_map]
   omega
 
-/-- Literal-position overhead is at most a factor of three. -/
-theorem reduce_literal_count_le (n : Nat) (f : Formula) :
+/-- GIR.CNF.Literal-position overhead is at most a factor of three. -/
+theorem reduce_literal_count_le (n : Nat) (f : GIR.CNF.Formula) :
     (reduce n f).formula.flatten.length ≤ 3 * f.flatten.length := by
   have hs : (occurrenceIds (numberRows f 0)).length = f.flatten.length := by
     rw [occurrenceIds, numberRows_indices, List.length_range']
@@ -199,7 +198,7 @@ theorem reduce_literal_count_le (n : Nat) (f : Formula) :
   omega
 
 
-private theorem cycle_row_shape (ids : List Nat) (r : List Literal) (hr : r ∈ cycle ids) :
+private theorem cycle_row_shape (ids : List Nat) (r : List GIR.CNF.Literal) (hr : r ∈ cycle ids) :
     ∃ a b, a ∈ ids ∧ b ∈ ids ∧ r = [(a,false),(b,true)] := by
   cases ids with
   | nil => simp [cycle] at hr
@@ -232,7 +231,7 @@ private theorem path_pairs_distinct (a z : Nat) (ids : List Nat)
     · exact ih b (List.nodup_cons.mp hn).2 (fun h => hz (List.mem_cons_of_mem _ h)) p hp
 
 /-- The wraparound edge does not introduce a repeated variable within a row. -/
-theorem cycle_row_nodup (ids : List Nat) (hn : ids.Nodup) (r : List Literal)
+theorem cycle_row_nodup (ids : List Nat) (hn : ids.Nodup) (r : List GIR.CNF.Literal)
     (hr : r ∈ cycle ids) : (r.map Prod.fst).Nodup := by
   cases ids with
   | nil => simp [cycle] at hr
@@ -250,7 +249,7 @@ theorem cycle_row_nodup (ids : List Nat) (hn : ids.Nodup) (r : List Literal)
       simpa using hd
 
 /-- Numbering preserves each source row width. The added rows have width two. -/
-theorem reduce_width_le (n : Nat) (f : Formula) (hv : validInput n f = true) :
+theorem reduce_width_le (n : Nat) (f : GIR.CNF.Formula) (hv : validInput n f = true) :
     ∀ r ∈ (reduce n f).formula, r.length ≤ 3 := by
   intro r hr
   rw [reduce_formula_copyGroups, List.mem_append] at hr
@@ -267,7 +266,7 @@ theorem reduce_width_le (n : Nat) (f : Formula) (hv : validInput n f = true) :
 
 /-- Every reduced row has pairwise distinct variable IDs, as required by
 simple incidence graph admission. -/
-theorem reduce_rows_nodup (n : Nat) (f : Formula) :
+theorem reduce_rows_nodup (n : Nat) (f : GIR.CNF.Formula) :
     ∀ r ∈ (reduce n f).formula, (r.map Prod.fst).Nodup := by
   intro r hr
   rw [reduce_formula_copyGroups, List.mem_append] at hr
@@ -280,7 +279,7 @@ theorem reduce_rows_nodup (n : Nat) (f : Formula) :
     exact cycle_row_nodup _ (copyGroup_nodup _ _) _ hr
 
 /-- All reduced variable IDs are in the declared range. -/
-theorem reduce_rows_in_range (n : Nat) (f : Formula) :
+theorem reduce_rows_in_range (n : Nat) (f : GIR.CNF.Formula) :
     ∀ r ∈ (reduce n f).formula, ∀ j ∈ r.map Prod.fst, j < (reduce n f).n := by
   intro r hr j hj
   rw [reduce_formula_copyGroups, List.mem_append] at hr
@@ -299,7 +298,7 @@ theorem reduce_rows_in_range (n : Nat) (f : Formula) :
     exact hi
 
 /-- Complete structural contract, independent of any geographic construction. -/
-theorem occurrence_structural_bounds (n : Nat) (f : Formula) (hv : validInput n f = true) :
+theorem occurrence_structural_bounds (n : Nat) (f : GIR.CNF.Formula) (hv : validInput n f = true) :
     (reduce n f).n = f.flatten.length ∧
     (reduce n f).formula.length ≤ f.length + f.flatten.length ∧
     (reduce n f).formula.flatten.length ≤ 3 * f.flatten.length ∧
@@ -311,7 +310,7 @@ theorem occurrence_structural_bounds (n : Nat) (f : Formula) (hv : validInput n 
       reduce_rows_nodup n f r hr, reduce_rows_in_range n f r hr⟩⟩
 
 /-- Exact semantic and structural specification of the existing reduction. -/
-theorem occurrence_reduction_correct (n : Nat) (f : Formula) (hv : validInput n f = true) :
+theorem occurrence_reduction_correct (n : Nat) (f : GIR.CNF.Formula) (hv : validInput n f = true) :
     (models n f).length = 2^(reduce n f).unused *
       (models (reduce n f).n (reduce n f).formula).length ∧
     (reduce n f).n = f.flatten.length ∧
@@ -337,4 +336,4 @@ theorem occurrence_reduction_correct (n : Nat) (f : Formula) (hv : validInput n 
 #print axioms reduce_rows_in_range
 #print axioms occurrence_structural_bounds
 #print axioms occurrence_reduction_correct
-end GIR.Reduction
+end GIR.SAT.Occurrence

@@ -32,9 +32,9 @@ Use stable semantic labels and standard dependency annotations. Mark open obliga
 
 The blueprint links selected declarations in the public Lean import closure. A link identifies a formal counterpart or component, not necessarily an identical statement. No theorem is marked fully formalized merely because a related declaration exists. See [formal correspondence](correspondence.md) for the scope of each link. After `lake build`, run `python3 blueprint/checks/check_declarations.py` to check declaration resolution and inspect axiom dependencies.
 
-The robust retrieval chapter develops integer-linear identities, occupied-block restriction and an explicit rational parameter choice. The geographic chapter explains their composition via coordinate swaps; the all-input placement and global advice budget are established as written mathematical arguments. Executable correspondence and uniform bit complexity remain open integration obligations.
+The robust retrieval and geographic chapters develop the concrete construction. The counting chapter states the now-qualified generic and scheduled exactness results. The reductions and uniform-algorithm chapters distinguish exact counting and the fixed executable traversal from machine-time analysis.
 
-The complexity chapter bounds signed coefficient widths, sparse-list work, fixed-parameter enumeration and gives a conditional effective uniform scheduler. A common-machine cost refinement and executable counting sparsification remain open.
+The complexity chapter retains the source-level cost analysis and conditional uniformization argument. A uniform finite-machine bit-cost proof for the fixed-schedule executable remains open. Exact-revision status and pending integration are recorded in the correspondence ledger.
 
 See [mathematical verification boundaries](verification.md) for the review checklist and independent finite algebraic checks.
 

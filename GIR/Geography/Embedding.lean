@@ -1,7 +1,7 @@
 import GIR.RobustRetrieval.AdviceBound
 
 /-! Mazor--Pass Section 5.1: deterministic incidence placement. -/
-namespace GIR.Embedding
+namespace GIR.Geography
 open GIR.RobustRetrieval
 
 abbrev Address := List Nat
@@ -227,4 +227,4 @@ example : unrank 4 2 5 = [true,true,false,false] := by decide
 #print axioms unrank_injective
 #print axioms globalBudget_bound
 #print axioms compatible_far
-end GIR.Embedding
+end GIR.Geography

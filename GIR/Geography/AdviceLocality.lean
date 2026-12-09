@@ -1,10 +1,12 @@
 import GIR.Geography.FiniteLocality
 import GIR.Geography.PreparedSupport
 
+open GIR.Scheme
+
 /-! The actual side-specific consistency checks depend only on variables
 in the cluster performing the check. -/
-namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+namespace GIR.Geography
+open GIR.RobustRetrieval
 
 private theorem all_congr_mem (xs : List α) (p q : α → Bool)
     (h : ∀ x ∈ xs, p x = q x) : xs.all p = xs.all q := by
@@ -31,7 +33,7 @@ theorem hintVector_side_congr (keys : List Mask) (b : List Slot)
       simp [hn]
   rw [hf]
 
-theorem place_checks_congr (g k n d : Nat) (f : Formula)
+theorem place_checks_congr (g k n d : Nat) (f : GIR.CNF.Formula)
     (hg : 2 ≤ g) (hk : 0 < k)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true)
     (eta gamma : Hints) (axis color : Nat) (ha : axis < 2*k)
@@ -105,7 +107,7 @@ theorem place_checks_congr (g k n d : Nat) (f : Formula)
       · rw [hr hright]
       · simp only [bypass _ hright, Bool.true_or]
 
-theorem scheduled_checks_congr (a b g n : Nat) (f : Formula)
+theorem scheduled_checks_congr (a b g n : Nat) (f : GIR.CNF.Formula)
     (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
     let s := preparedView (scheduledPrepared a b g n f)
@@ -127,4 +129,4 @@ theorem scheduled_checks_congr (a b g n : Nat) (f : Formula)
 #print axioms place_checks_congr
 #print axioms scheduled_checks_congr
 
-end GIR.Counting
+end GIR.Geography

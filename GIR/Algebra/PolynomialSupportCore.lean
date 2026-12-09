@@ -2,7 +2,7 @@ import GIR.Algebra.Polynomial
 
 /-! Physical support invariants for the actual insert-and-merge algorithm.
 The invariants apply to the stored list, not just its semantic coefficients. -/
-namespace GIR.Counting
+namespace GIR.Algebra
 
 def keys (p : Poly) : List Exponent := p.map Prod.fst
 
@@ -223,4 +223,4 @@ theorem bounded_support_length_core (u D : Nat) (p : Poly)
 #print axioms boundedKeyList_length
 #print axioms boundedKey_mem_list
 #print axioms bounded_support_length_core
-end GIR.Counting
+end GIR.Algebra

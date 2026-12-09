@@ -1,8 +1,8 @@
 import GIR.Geography.AdviceContract
 
 /-! Fixed-width serialization of the actual occupied advice vectors. -/
-namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+namespace GIR.Geography
+open GIR.RobustRetrieval
 open GIR.Foundations
 
 /-- Encode the actual values, not the unused database slots. -/
@@ -80,7 +80,7 @@ theorem preparedAdvice_codec (p : Prepared) (x : Nat → Bool)
   · rw [← hl]
     exact decodeHint_roundtrip _ _ (hintVector_bounded _ _ _ _ (hcap b hb))
 
-theorem place_preparedAdvice_codec (g k n d : Nat) (f : Formula) (hg : 0 < g)
+theorem place_preparedAdvice_codec (g k n d : Nat) (f : GIR.CNF.Formula) (hg : 0 < g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) (x : Nat → Bool) :
     let p := prepare (place g k n (f.map (List.map Prod.fst))) d f
     ∀ v ∈ preparedAdvice p x,
@@ -121,7 +121,7 @@ theorem encodePreparedAdvice_length (p : Prepared) (x : Nat → Bool) :
   encode_blocks_length _ _ _ _
 
 /-- The earlier padding theorem bounds the actual serialized payload. -/
-theorem place_advice_packet_budget (a b g k n d : Nat) (f : Formula)
+theorem place_advice_packet_budget (a b g k n d : Nat) (f : GIR.CNF.Formula)
     (x : Nat → Bool)
     (h : globalBudgetOK n d a b (place g k n (f.map (List.map Prod.fst))) = true) :
     b * (encodePreparedAdvice (prepare (place g k n (f.map (List.map Prod.fst))) d f) x).length
@@ -129,12 +129,12 @@ theorem place_advice_packet_budget (a b g k n d : Nat) (f : Formula)
   rw [encodePreparedAdvice_length]
   exact globalBudget_bound n d a b (place g k n (f.map (List.map Prod.fst))) h
 
-theorem direct_packet_zero (g k n : Nat) (f : Formula) (x : Nat → Bool) :
+theorem direct_packet_zero (g k n : Nat) (f : GIR.CNF.Formula) (x : Nat → Bool) :
     encodePreparedAdvice (directPrepared g k n f) x = [] := by
   rw [encodePreparedAdvice,direct_advice_actual]
   rfl
 
-theorem direct_advice_codec (g k n : Nat) (f : Formula) (x : Nat → Bool) :
+theorem direct_advice_codec (g k n : Nat) (f : GIR.CNF.Formula) (x : Nat → Bool) :
     ∀ v ∈ preparedAdvice (directPrepared g k n f) x,
       decodeHint k 0 (encodeHint k v) = some v := by
   intro v hv
@@ -157,4 +157,4 @@ example : decodeHint 1 0 [] = some [] := by decide
 #print axioms direct_packet_zero
 #print axioms direct_advice_codec
 
-end GIR.Counting
+end GIR.Geography

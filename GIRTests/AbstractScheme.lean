@@ -1,12 +1,14 @@
-import GIR.Counting.Algorithm
-import GIR.CSP.Instance
+import GIR.Counting.SchemeCounter
+import GIR.CNF.Syntax
+
+open GIR.Scheme
 
 /-! Independent no-RIR specialization of the abstract engine. This direct
 scheme is a tiny correctness fixture, not a subexponential construction. -/
 namespace GIRTests
 open GIR.Counting
 
-def directFixture (n : Nat) (f : Formula) : Scheme (Nat × Nat × Bool) Unit where
+def directFixture (n : Nat) (f : GIR.CNF.Formula) : Scheme (Nat × Nat × Bool) Unit where
   width := 1
   colors := 1
   variables := List.replicate n [0]
@@ -22,11 +24,11 @@ def directFixture (n : Nat) (f : Formula) : Scheme (Nat × Nat × Bool) Unit whe
   advice := fun _ => ()
 
 #eval do
-  let cases : List (Nat × Formula × Int) :=
+  let cases : List (Nat × GIR.CNF.Formula × Int) :=
     [(0,[],1),(0,[[]],0),(2,[],4),(2,[[(0,true),(1,true)]],3),
       (1,[[(0,true)],[(0,false)]],0),(2,[[(0,false)],[(1,true)]],1)]
   for (n,f,expected) in cases do
-    let got := countScheme (directFixture n f) 0
+    let got := countWithScheme (directFixture n f) 0
     if got != expected then
       throw (IO.userError s!"abstract engine: {repr f}: {got} != {expected}")
   IO.println "six independent no-RIR scheme fixtures passed"

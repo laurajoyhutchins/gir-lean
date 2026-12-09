@@ -1,6 +1,10 @@
 import GIR.Counting.FactorOrder
 import GIR.Counting.GlobalContraction
 
+open GIR.Scheme
+
+open GIR.Algebra
+
 /-! Relate the actual cluster order to a single occurrence-preserving
 list of clause factors and selected remote factors. -/
 namespace GIR.Counting.MarkedExpansion
@@ -41,7 +45,7 @@ theorem uncheckedFactor_bucket (s : Scheme I H) (eta : H) (axis color : Nat)
   rw [List.filter_append,List.map_append,filter_tag_map,filter_tag_map,List.filter_filter]
   simp only [Bool.and_comm]
 
-theorem clausePart_width (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem clausePart_width (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis row : Nat) (selected : List (I × Bool))
     (x : Nat → Bool) (hs : ∀ z ∈ selected, z.1 ∈ s.incidences) :
     WidthOK s.width (schemeClausePart s eta axis row selected x) := by
@@ -64,7 +68,7 @@ theorem clausePart_width (s : Scheme I H) (n cap : Nat) (f : Formula)
   · exact width_neg _ _ hw
   · exact width_add _ _ _ (width_scalar _ _) (width_neg _ _ hw)
 
-private theorem rowColor_bound (s : Scheme I H) (n cap : Nat) (f : Formula)
+private theorem rowColor_bound (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (axis row : Nat) (ha : axis < s.width) (hr : row < s.predicates.length) :
     s.predicates[row]![axis]! < s.colors := by
   have hm : s.predicates[row]! ∈ s.predicates := by
@@ -75,7 +79,7 @@ private theorem rowColor_bound (s : Scheme I H) (n cap : Nat) (f : Formula)
   rw [getElem!_pos (s.predicates[row]!) axis hi]
   exact hv.2 _ (List.getElem_mem hi)
 
-private theorem coloredFactors_valid (s : Scheme I H) (n cap : Nat) (f : Formula)
+private theorem coloredFactors_valid (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (ha : axis < s.width)
     (selected : List (I × Bool)) (x : Nat → Bool) (hs : ∀ z ∈ selected, z.1 ∈ s.incidences) :
     ∀ z ∈ coloredFactors s eta axis selected x, z.1 < s.colors ∧ WidthOK s.width z.2 := by
@@ -94,7 +98,7 @@ private theorem coloredFactors_valid (s : Scheme I H) (n cap : Nat) (f : Formula
 
 /-- The exact product of the actual unchecked cluster factors agrees
 coefficientwise with the ungrouped list, even if factor occurrences repeat. -/
-theorem clusterProduct_equiv_ungroupedProduct (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem clusterProduct_equiv_ungroupedProduct (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (ha : axis < s.width)
     (selected : List (I × Bool)) (x : Nat → Bool) (hs : ∀ z ∈ selected, z.1 ∈ s.incidences) :
     PolyEq (product s.width ((List.range s.colors).map fun c =>
@@ -139,7 +143,7 @@ theorem zip_left_mem (xs : List α) (ys : List β) (z : α × β)
       · rw [h]; simp
       · exact List.mem_cons_of_mem _ (ih ys h)
 
-theorem globalUnchecked_equiv_ungroupedProduct (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem globalUnchecked_equiv_ungroupedProduct (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (ha : axis < s.width)
     (selection : Mask) (x : Nat → Bool) :
     PolyEq (globalUnchecked s eta axis selection x)
@@ -149,10 +153,6 @@ theorem globalUnchecked_equiv_ungroupedProduct (s : Scheme I H) (n cap : Nat) (f
 #print axioms uncheckedFactor_bucket
 #print axioms clusterProduct_equiv_ungroupedProduct
 #print axioms globalUnchecked_equiv_ungroupedProduct
-
-/-- Compatibility names for concurrently developed milestone branches. -/
-abbrev clusterProduct_flat := @clusterProduct_equiv_ungroupedProduct
-abbrev globalUnchecked_flat := @globalUnchecked_equiv_ungroupedProduct
 
 
 end GIR.Counting.MarkedExpansion

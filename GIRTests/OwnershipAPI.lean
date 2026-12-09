@@ -1,5 +1,7 @@
 import GIR
 
+open GIR.Algebra
+
 /-! Smoke test the public import surface, not the filesystem replay order. -/
 namespace GIRTests
 open GIR.Counting

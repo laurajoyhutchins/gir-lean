@@ -17,7 +17,7 @@ Prove the first-low-coordinate partition for finite exponent vectors under the t
 
 ## Qualified theorem inventory
 
-| Requirement | Declarations (in `GIR.Counting`) |
+| Requirement | Declarations (in `GIR.Algebra` or `GIR.Counting`, according to mathematical ownership) |
 | --- | --- |
 | Inclusive owner and unique least index | `owner_exists_of_totalDegree_le`, `owner_eq_some_implies_firstEligible`, `owner_exists_leastEligible_of_totalDegree_le` |
 | Sparse support and degrees | `degreeBounds_mul`, `degreeBounds_product`, `schemeLinearPart_degreeBounds` |
@@ -63,10 +63,9 @@ Canonical names follow [the shared proof conventions](../proof-conventions.md).
 exponents; `OwnershipPartition` includes coefficient-equivalent recovery.
 `DegreeAccounting` combines incidence, clause, cluster and valid-contraction
 bounds. `SelectionTruncation` and `MaskEnumeration` retain independent
-roles. Previous module imports and declaration names are compatibility shims
-until dependent milestones migrate. The earlier CI receipt predates this
-refactor; the new candidate must be qualified independently. No shared namespace
-migration, changes to runtime operators, or strengthened proof hypotheses.
+roles. Legacy import-only modules and declaration aliases are removed; consumers
+must import the canonical modules and use the canonical declarations directly. The earlier CI receipt predates this
+refactor; the new candidate must be qualified independently. The original review did not migrate shared namespaces, change runtime operators, or strengthen proof hypotheses. Subsequent semantic refactors place algebra declarations in `GIR.Algebra`; the historical receipt below retains its original meaning.
 
 ## Integrated review receipt
 

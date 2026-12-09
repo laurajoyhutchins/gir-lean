@@ -2,7 +2,7 @@ import GIR.SAT.Sparsification.ConstructiveDFS
 
 /-! Candidate sharp visit transfer, conditional on the historical callback
 completeness predicate. This is not a finite-machine runtime bound. -/
-namespace GIR.Sparsification.Traversal
+namespace GIR.SAT.Sparsification.Traversal
 
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
@@ -69,4 +69,4 @@ theorem exists_callback_finished_visit_bound (F : RawCNF n) (k : Nat) (σ : ℚ)
 #print axioms runFuel_of_finished
 #print axioms exists_callback_finished_visit_bound
 
-end GIR.Sparsification.Traversal
+end GIR.SAT.Sparsification.Traversal
