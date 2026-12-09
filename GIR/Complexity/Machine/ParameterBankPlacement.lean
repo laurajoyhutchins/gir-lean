@@ -181,7 +181,7 @@ theorem raw_execution :
       (∀ M : List Bool, BinaryArithmetic.toNat M = scheduleThreshold n →
         M.length ≤ K*(n+5)^3 →
         LeafContract (n := n) 3 M (K*(n+5)^3) leaf leafTime bound) →
-      ∃ M visits t e, M.length ≤ K*(n+5)^3 ∧
+      ∃ (M : List Bool) (visits t : Nat) (e : Data), M.length ≤ K*(n+5)^3 ∧
         t ≤ RawInputDFS.preparationTime F + K*(n+5)^3 +
           (3300 * ((SparseCountProgram.encodeBody F).length + 1)^2 +
             (8 * SparseCountProgram.formulaBound n 3 + 16 +

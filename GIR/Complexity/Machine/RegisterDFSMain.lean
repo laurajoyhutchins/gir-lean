@@ -46,7 +46,7 @@ theorem execution (hR : 80 ≤ R) :
         M.length ≤ K*(n+5)^3 →
         ReducedContract (n := n) hR M (K*(n+5)^3)
           producer producerTime bound) →
-      ∃ M visits t e,
+      ∃ (M : List Bool) (visits t : Nat) (e : Data R),
         M.length ≤ K*(n+5)^3 ∧
         t ≤ runtimeBound F K visits M.length producerTime bound ∧
         Trace (program hR producer) t
