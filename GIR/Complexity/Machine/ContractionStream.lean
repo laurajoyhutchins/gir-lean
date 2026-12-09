@@ -248,31 +248,59 @@ theorem callback_eval (cap : List Bool) (K : Nat) (b : Batch) (bs : List Batch) 
   obtain ⟨t,e,ht,hb,hv,he⟩ := callback_peak_eval cap K b bs base hi tail
   exact ⟨t,e,ht,hb,hv,he.1⟩
 
-/-- The outer stream peak depends on the largest single batch visit,
-not the sum of the execution times of all batches. -/
+/-- The stream peak charges the largest batch's nested space certificate,
+not the total execution time of that batch or of the stream. -/
 theorem loop_peak_eval (cap : List Bool) (K : Nat) (bs : List Batch) (base : Data)
     (hi : bounded cap K bs base) (suffix : List Bool) :
-    let C := IndexedRecordTraversal.peakVisit Batch.payload (callbackBudget cap K) bs
-    let S := cap.length+2*(K+1)+(Encoding.encodeList id (bs.map Batch.payload)).length+suffix.length+C
+    let C := IndexedRecordTraversal.peakVisit Batch.payload (batchPeakExtra cap K) bs
+    let S := cap.length+2*(K+1)+2*(Encoding.encodeList id (bs.map Batch.payload)).length+2*suffix.length+C+2
     ∃ t next, t ≤ 1+budget cap K bs ∧ bounded cap K [] next ∧
       (totals next).value = (totals base).value+(bs.map (Batch.value (toNat cap))).sum ∧
       ProducerControl.PeakEval S (RecordPrograms.loop ports callback) t
         (RecordPrograms.afterTag ports base (bs.map Batch.payload) suffix)
         (RecordPrograms.state ports next false true false suffix []) := by
   dsimp only
+  let W := cap.length+2*(K+1)
+  let L := (Encoding.encodeList id (bs.map Batch.payload)).length
+  let C := IndexedRecordTraversal.peakVisit Batch.payload (batchPeakExtra cap K) bs
+  let S := W+2*L+2*suffix.length+C
   let update := fun (a : Int) (b : Batch) => a+b.value (toNat cap)
   let observe := fun a : Data => (totals a).value
-  have contract : IndexedRecordTraversal.FoldContract ports callback Batch.payload
-      (callbackBudget cap K) (bounded cap K) observe update suffix := by
-    intro b rest a ha
-    let tail := Encoding.encodeList id (rest.map Batch.payload) ++ suffix
-    exact callback_eval cap K b rest a ha tail
+  have safeBudget : W+L+suffix.length ≤ S+2 := by
+    dsimp [S]
+    omega
   obtain ⟨t,next,ht,hfinal,hvalue,he⟩ :=
-    IndexedRecordTraversal.loop_fold_peak_uniform_run ports callback Batch.payload (callbackBudget cap K)
-      (bounded cap K) observe update suffix (cap.length+2*(K+1))
-      (IndexedRecordTraversal.peakVisit Batch.payload (callbackBudget cap K) bs)
-      contract (workspace_bits_le cap K) bs base hi
-      (IndexedRecordTraversal.visit_le_peakVisit Batch.payload (callbackBudget cap K) bs)
+    IndexedRecordTraversal.loop_fold_certified_uniform_run ports callback Batch.payload
+      (callbackBudget cap K) (bounded cap K) observe update suffix W (S+2)
+      (workspace_bits_le cap K) bs base hi safeBudget (by
+        intro b rest a ha hmem hlen
+        let tail := Encoding.encodeList id (rest.map Batch.payload) ++ suffix
+        obtain ⟨n,middle,hn,hm,hv,hcallback⟩ := callback_peak_eval cap K b rest a ha tail
+        have hvisit := IndexedRecordTraversal.visit_le_peakVisit Batch.payload (batchPeakExtra cap K) bs b hmem
+        change 6*b.payload.length+batchPeakExtra cap K b+6 ≤ C at hvisit
+        change (Encoding.encodeList id ((b::rest).map Batch.payload)).length ≤ L at hlen
+        have htail : tail.length ≤ L+suffix.length := by
+          simp only [List.map_cons,Encoding.encodeList,List.length_cons,List.length_append,id_eq] at hlen
+          dsimp [tail]
+          rw [List.length_append]
+          omega
+        have hw := workspace_bits_le cap K (b::rest) a ha
+        change stackBits (IndexedRecordTraversal.workspace ports a).stacks ≤ W at hw
+        have hf := IndexedRecordTraversal.afterTag_space_le ports
+          (IndexedRecordTraversal.workspace ports a) ((b::rest).map Batch.payload) suffix
+        rw [IndexedRecordTraversal.afterTag_workspace] at hf
+        have hr : stackBits (RecordPrograms.afterTag ports a ((b::rest).map Batch.payload) suffix).stacks+
+            (6*b.payload.length+4) ≤ S := by
+          dsimp [S]
+          omega
+        have hc : callbackPeakBudget cap K b tail ≤ S := by
+          unfold callbackPeakBudget
+          change W+2*tail.length+batchPeakExtra cap K b ≤ S
+          dsimp [S]
+          omega
+        have hp := IndexedRecordTraversal.body_peak_eval ports callback b.payload
+          (rest.map Batch.payload) suffix a middle n S hr (hcallback.mono hc)
+        exact ⟨_,middle,by omega,hm,hv,hp⟩)
   have sum_fold : bs.foldl update (observe base) =
       observe base+(bs.map (Batch.value (toNat cap))).sum := by
     dsimp only [update]
