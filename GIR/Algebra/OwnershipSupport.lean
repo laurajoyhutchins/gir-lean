@@ -1,5 +1,6 @@
 import GIR.Algebra.OwnershipInterpretation
 import GIR.Foundations.FiniteSums
+import GIR.Algebra.PolynomialSupportCore
 
 namespace GIR.Algebra
 
@@ -47,55 +48,16 @@ theorem ownerKey_mem (c a : Nat) (e k : Exponent) (h : GIR.Algebra.OwnershipQuot
 def OwnerStorage (c a : Nat) (p : Poly) : Prop :=
   (p.map Prod.fst).Nodup ∧ ∀ t ∈ p, t.1 ∈ ownerKeys c a
 
-private theorem insert_keys_subset (e : Exponent) (v : Int) (p : Poly) :
-    ∀ k ∈ (insertTerm e v p).map Prod.fst, k = e ∨ k ∈ p.map Prod.fst := by
-  induction p with
-  | nil => by_cases hv : v = 0 <;> simp [insertTerm,hv]
-  | cons t p ih =>
-    rcases t with ⟨f,z⟩
-    by_cases he : e = f
-    · subst f
-      by_cases hz : v+z = 0 <;> simp only [insertTerm,beq_self_eq_true,ite_true,beq_iff_eq,hz,ite_false,List.map_cons,List.mem_cons]
-      · intro k hk; exact Or.inr (Or.inr hk)
-      · intro k hk
-        rcases hk with rfl | hk
-        · exact Or.inl rfl
-        · exact Or.inr (Or.inr hk)
-    · simp only [insertTerm,beq_iff_eq,he,ite_false,List.map_cons,List.mem_cons]
-      intro k hk
-      rcases hk with rfl | hk
-      · exact Or.inr (Or.inl rfl)
-      · rcases ih k hk with h | h
-        · exact Or.inl h
-        · exact Or.inr (Or.inr h)
-
-private theorem insert_nodup (e : Exponent) (v : Int) (p : Poly)
-    (h : (p.map Prod.fst).Nodup) : ((insertTerm e v p).map Prod.fst).Nodup := by
-  induction p with
-  | nil => by_cases hv : v = 0 <;> simp [insertTerm,hv]
-  | cons t p ih =>
-    rcases t with ⟨f,z⟩
-    simp only [List.map_cons, List.nodup_cons] at h
-    by_cases he : e = f
-    · subst f
-      by_cases hz : v+z = 0 <;> simp [insertTerm,hz,h]
-    · simp only [insertTerm,beq_iff_eq,he,ite_false,List.map_cons,List.nodup_cons]
-      refine ⟨?_,ih h.2⟩
-      intro hf
-      rcases insert_keys_subset e v p f hf with hfe | hf
-      · exact he hfe.symm
-      · exact h.1 hf
-
 theorem ownerStorage_insert {c a : Nat} (e : Exponent) (v : Int) (p : Poly)
     (he : e ∈ ownerKeys c a) (hp : OwnerStorage c a p) : OwnerStorage c a (insertTerm e v p) := by
-  refine ⟨insert_nodup e v p hp.1,?_⟩
+  refine ⟨keys_insert_nodup e v p hp.1, ?_⟩
+  have hwithin : KeysWithin (fun k => k ∈ ownerKeys c a) p := by
+    intro k hk
+    obtain ⟨t,ht,rfl⟩ := List.mem_map.mp hk
+    exact hp.2 t ht
   intro t ht
-  have hk := insert_keys_subset e v p t.1 (List.mem_map.mpr ⟨t,ht,rfl⟩)
-  rcases hk with h | h
-  · simpa [h] using he
-  · obtain ⟨q,hq,heq⟩ := List.mem_map.mp h
-    rw [← heq]
-    exact hp.2 q hq
+  exact keysWithin_insert (fun k => k ∈ ownerKeys c a) e v p he hwithin t.1
+    (List.mem_map.mpr ⟨t,ht,rfl⟩)
 
 private theorem storage_zero (c a : Nat) : OwnerStorage c a [] := by
   simp [OwnerStorage]
