@@ -206,10 +206,9 @@ theorem prepared_loop_eval (p : Prepared) (axis color : Nat)
       e.stacks 9 = radixWord axis ∧ e.stacks 12 = (binaryNat color).reverse := by
   obtain ⟨t,e,ht,he,hr⟩ := loop_eval axis color contract (inputs p) [] d valid h
   refine ⟨t,e,ht,he,?_,hr.axisWord,hr.colorWord⟩
-  simpa [inputRows,ProducerLocalCheckSpec.archive,List.append_nil] using
-    (hr.archive.trans (congrArg encodeRecords (by
-      change (inputRows p axis color).reverse.flatMap ProducerLocalCheckSpec.CheckRow.fields++[] = _
-      rw [inputRows_eq,List.append_nil])))
+  unfold ProducerLocalCheckSpec.archive
+  rw [← inputRows_eq p axis color]
+  simpa only [List.append_nil] using hr.archive
 
 #print axioms inputRows_eq
 #print axioms label_pick

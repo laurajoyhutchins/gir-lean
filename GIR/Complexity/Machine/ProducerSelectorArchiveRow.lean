@@ -284,7 +284,7 @@ theorem row_eval (axis color : Nat) : RowContract axis color := by
   obtain ⟨c,hc,cf⟩ := initWord_eval 4 b1
   obtain ⟨m,hm,mf⟩ := initWord_eval 5 c
   have mi : ProducerSelectorBlock.Invariant u axis (projectState blockRegs blockStacks m) := by
-    constructor
+    refine ⟨?_,?_,?_,?_,?_,?_⟩
     · simp [projectState,blockStacks,mf,cf,bf,af]
     · simpa [projectState,blockStacks,mf,cf,bf,af] using h.axisWord
     · intro i hi
@@ -362,4 +362,79 @@ theorem row_eval (axis color : Nat) : RowContract axis color := by
           execInstr,readRegs,y17,rest,fields,Encoding.encodeList]
 
 #print axioms row_eval
+
+structure Input (axis color : Nat) (rs : List (List Slot × Mask)) (d : Data) : Prop where
+  source : d.stacks 17 = encodeRecords (rs.flatMap fun (b,u) => fields b u)
+  axisWord : d.stacks 9 = radixWord axis
+  colorWord : d.stacks 12 = (binaryNat color).reverse
+  archive : d.stacks 14 = []
+  workspace : ∀ i ∈ work, d.stacks i = []
+
+/-- The complete constructor includes initialization, every row, and
+consumption of the terminal record marker. No row-service assumption
+is left in this execution theorem. -/
+theorem command_eval (axis color : Nat) (rs : List (List Slot × Mask)) (d : Data)
+    (valid : ∀ bu ∈ rs, Admitted axis bu.1 bu.2) (h : Input axis color rs d) :
+    ∃ t e, t ≤ scanCost axis color rs+4 ∧ Eval command t d e ∧
+      e.stacks 14 = encodeRecords ((rs.map fun (b,u) =>
+        ProducerLocalCheckSpec.row b u axis color).reverse.flatMap ProducerLocalCheckSpec.CheckRow.fields) ∧
+      e.stacks 9 = radixWord axis ∧ e.stacks 12 = (binaryNat color).reverse ∧
+      e.stacks 17 = [] ∧ (∀ i ∈ work, e.stacks i = []) := by
+  obtain ⟨a,ha,af⟩ := initWord_eval 14 d
+  let b := (StructuredProgram.Atom.peek (17 : Fin 20) (18 : Fin 19) 16).eval a
+  have hb : Eval peek 1 a b := .base (.atom _ _)
+  have bf (i : Fin 20) : b.stacks i = a.stacks i := rfl
+  have a17 : a.stacks 17 = encodeRecords (rs.flatMap fun (b,u) => fields b u) := by
+    rw [af]; exact h.source
+  have hguard : b.regs 18 = !rs.isEmpty := by
+    cases rs with
+    | nil =>
+      simp [b,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,StructuredProgram.State.ofCfg,
+        execInstr,readRegs,a17,Encoding.encodeList]
+    | cons bu rs =>
+      obtain ⟨bb,uu⟩ := bu
+      simp [b,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,StructuredProgram.State.ofCfg,
+        execInstr,readRegs,a17,fields,Encoding.encodeList]
+  have hready : Ready axis color rs [] b := by
+    constructor
+    · exact (bf 17).trans a17
+    · rw [bf,af]; exact h.axisWord
+    · rw [bf,af]; exact h.colorWord
+    · rw [bf,af]; simp [h.archive,Encoding.encodeList]
+    · intro i hi
+      have hne : i ≠ 14 := by intro he; subst i; simp [work] at hi
+      rw [bf,af,if_neg hne]
+      exact h.workspace i hi
+    · exact hguard
+  obtain ⟨u,m,hu,hm,hr⟩ := loop_eval axis color (row_eval axis color) rs [] b valid hready
+  let e := (StructuredProgram.Atom.pop (17 : Fin 20) (15 : Fin 19) 16).eval m
+  have he : Eval (atom (.pop 17 15 16)) 1 m e := .base (.atom _ _)
+  have hlast : m.stacks 17 = [false] := hr.source
+  have ef (i : Fin 20) (hi : i ≠ 17) : e.stacks i = m.stacks i := by
+    simp [e,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,StructuredProgram.State.ofCfg,execInstr,hi]
+  refine ⟨2+(1+(u+(1+0))),e,by omega,ha.seq (hb.seq (hm.seq (he.seq (.base (.skip _))))),?_,?_,?_,?_,?_⟩
+  · simpa only [List.append_nil] using (ef 14 (by decide)).trans hr.archive
+  · exact (ef 9 (by decide)).trans hr.axisWord
+  · exact (ef 12 (by decide)).trans hr.colorWord
+  · simp [e,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,StructuredProgram.State.ofCfg,execInstr,hlast]
+  · intro i hi
+    have hne : i ≠ 17 := by intro he; subst i; simp [work] at hi
+    exact (ef i hne).trans (hr.workspace i hi)
+
+theorem prepared_command_eval (p : Prepared) (axis color : Nat) (d : Data)
+    (valid : ∀ bu ∈ inputs p, Admitted axis bu.1 bu.2)
+    (h : Input axis color (inputs p) d) :
+    ∃ t e, t ≤ scanCost axis color (inputs p)+4 ∧ Eval command t d e ∧
+      e.stacks 14 = ProducerLocalCheckSpec.archive p axis color ∧
+      e.stacks 9 = radixWord axis ∧ e.stacks 12 = (binaryNat color).reverse ∧
+      e.stacks 17 = [] ∧ (∀ i ∈ work, e.stacks i = []) := by
+  obtain ⟨t,e,ht,he,ha,hax,hc,hs,hw⟩ := command_eval axis color (inputs p) d valid h
+  refine ⟨t,e,ht,he,?_,hax,hc,hs,hw⟩
+  unfold ProducerLocalCheckSpec.archive
+  rw [← inputRows_eq p axis color]
+  exact ha
+
+#print axioms command_eval
+#print axioms prepared_command_eval
+
 end GIR.Complexity.ProducerSelectorArchive
