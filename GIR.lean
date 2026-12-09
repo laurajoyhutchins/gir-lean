@@ -182,6 +182,7 @@ import GIR.Complexity.Machine.ProducerLocalCheckSpec
 import GIR.Complexity.Machine.ProducerLocalCheckPair
 import GIR.Complexity.Machine.ProducerLocalCheckLoop
 import GIR.Complexity.Machine.ProducerLocalCheckLoad
+import GIR.Complexity.Machine.ProducerLocalCheckRow
 import GIR.Complexity.Machine.ProducerAssignmentGuard
 import GIR.Complexity.Machine.ProducerControlFixtures
 
