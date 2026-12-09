@@ -336,4 +336,91 @@ theorem scan_eval (axis : Nat) (rows acc : List (List Bool)) (suffix : List Bool
 #print axioms rowCommand_eval
 #print axioms callback_contract
 #print axioms scan_eval
+
+def restoreRegs : Fin 3 → Fin 8 := Fin.castAdd 5
+def restoreStacks : Fin 4 → Fin 8 := ![7,2,0,1]
+theorem restoreRegs_inj : Function.Injective restoreRegs := Fin.castAdd_injective 3 5
+theorem restoreStacks_inj : Function.Injective restoreStacks := by decide
+
+def atom (a : StructuredProgram.Atom 8 8) : Code := .base (.atom a)
+
+def restore : Code := .seq (atom (.set 0 false))
+  (.seq (atom (.push 0 0)) (liftCommand reverseRecordsCmd 0 2 restoreRegs restoreStacks))
+
+/-- Restore order into the consumed input port. Its new terminator is
+written by actual instructions, not silently supplied by the semantics. -/
+theorem restore_eval (axis : Nat) (records : List (List Bool)) (d : Data)
+    (h0 : d.stacks 0 = []) (h1 : d.stacks 1 = []) (hi : Invariant axis d)
+    (h7 : d.stacks 7 = encodeRecords records.reverse) :
+    ∃ t next, t ≤ 11*(records.map List.length).sum+19*records.length+6 ∧
+      Eval restore t d next ∧ next.stacks 0 = encodeRecords records ∧
+      next.stacks 1 = [] ∧ Invariant axis next ∧ next.stacks 7 = [] := by
+  let a := (StructuredProgram.Atom.set (s:=8) (0 : Fin 8) false).eval d
+  let b := (StructuredProgram.Atom.push (0 : Fin 8) (0 : Fin 8)).eval a
+  have hset : Eval (atom (.set 0 false)) 1 d a := .base (.atom _ _)
+  have hpush : Eval (atom (.push 0 0)) 1 a b := .base (.atom _ _)
+  have hb0 : b.stacks 0 = encodeRecords [] := by
+    simp [b,a,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
+      StructuredProgram.State.ofCfg,execInstr,h0,Encoding.encodeList]
+  have bf (i : Fin 8) (h : i ≠ 0) : b.stacks i = d.stacks i := by
+    simp [b,a,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
+      StructuredProgram.State.ofCfg,execInstr,h]
+  let v := b.regs 0
+  let p := b.regs 1
+  let f := b.regs 2
+  have hp : projectState restoreRegs restoreStacks b =
+      filterState v p f (encodeRecords records.reverse ++ []) (radixWord axis) (encodeRecords []) [] := by
+    apply congrArg₂ StructuredProgram.State.mk
+    · funext i; fin_cases i <;> rfl
+    · funext i
+      fin_cases i
+      · simpa using (bf 7 (by decide)).trans h7
+      · exact (bf 2 (by decide)).trans hi.1
+      · exact hb0
+      · exact (bf 1 (by decide)).trans h1
+  obtain ⟨u,hu,he⟩ := reverseRecords_eval records.reverse [] [] (radixWord axis) v p f
+  rw [← hp] at he
+  let out := filterState false true false [] (radixWord axis)
+    (encodeRecords (records.reverse.reverse++[])) []
+  let next := embedState restoreRegs restoreStacks b out
+  have hr := eval_liftCommand_from_state reverseRecordsCmd 0 2 restoreRegs restoreStacks b
+    restoreRegs_inj restoreStacks_inj he
+  have hf (i : Fin 8) (hn : ∀ j, restoreStacks j ≠ i) : next.stacks i = d.stacks i := by
+    have h : next.stacks i = b.stacks i := by
+      apply embedState_stack_frame
+      rintro ⟨j,hj⟩
+      exact hn j hj
+    exact h.trans (bf i (fun he => hn 2 (by simpa using he.symm)))
+  refine ⟨1+(1+(u+1)),next,?_,hset.seq (hpush.seq hr),?_,?_,?_,?_⟩
+  · rw [reverseRecords_budget] at hu
+    simp only [List.map_reverse,List.sum_reverse,List.length_reverse] at hu
+    omega
+  · have h := embedState_stack restoreRegs restoreStacks b out restoreStacks_inj 2
+    simpa [out,filterState] using h
+  · exact embedState_stack restoreRegs restoreStacks b out restoreStacks_inj 3
+  · exact ⟨embedState_stack restoreRegs restoreStacks b out restoreStacks_inj 1,
+      (hf 3 (by decide)).trans hi.2.1,(hf 4 (by decide)).trans hi.2.2.1,
+      (hf 5 (by decide)).trans hi.2.2.2.1,(hf 6 (by decide)).trans hi.2.2.2.2⟩
+  · exact embedState_stack restoreRegs restoreStacks b out restoreStacks_inj 0
+
+def command : Code := .seq scan restore
+
+theorem command_eval (axis : Nat) (rows : List (List Bool)) (d : Data)
+    (hs : d.stacks 0 = encodeRecords rows)
+    (hp : d.stacks 1 = []) (hi : Invariant axis d)
+    (ho : d.stacks 7 = encodeRecords [])
+    (valid : ∀ bits ∈ rows, ValidRow axis bits) :
+    ∃ t next, t ≤ 3+RecordPrograms.budget (rowCost axis) rows+
+      (11*((rows.map (pick axis)).map List.length).sum+19*rows.length+6) ∧
+      Eval command t d next ∧ next.stacks 0 = encodeRecords (rows.map (pick axis)) ∧
+      next.stacks 1 = [] ∧ Invariant axis next ∧ next.stacks 7 = [] := by
+  obtain ⟨u,a,hu,he,h0,h1,ha,h7⟩ := scan_eval axis rows [] [] d
+    (by simpa using hs) hp hi ho valid
+  simp only [List.append_nil] at h7
+  obtain ⟨v,next,hv,hf,hn0,hn1,hn,hn7⟩ := restore_eval axis (rows.map (pick axis)) a h0 h1 ha h7
+  simp only [List.length_map] at hv
+  exact ⟨u+v,next,by omega,he.seq hf,hn0,hn1,hn,hn7⟩
+
+#print axioms restore_eval
+#print axioms command_eval
 end GIR.Complexity.ProducerCoordinateColumn
