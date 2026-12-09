@@ -483,15 +483,15 @@ theorem collect_physical (s : Mask) (d : Nat) (xs : List Nat) (axis : Nat)
   have he : (mismatches xs t.address)[axis]! = RetrievalCoordinates.degree bs[axis]! := by
     rw [← hkey]
     change (bs.map RetrievalCoordinates.degree)[axis]! = _
-    rw [getElem!_pos _ _ (by simpa using haxis),getElem!_pos _ _ haxis,List.getElem_map]
+    rw [getElem!_pos (bs.map RetrievalCoordinates.degree) axis (by simpa using haxis),
+      getElem!_pos bs axis haxis,List.getElem_map]
   change RetrievalFactorEmission.consIf
     (decide (GIR.Linear.coefficient s t.mask d ≠ 0) &&
       (decide (bs[axis]! = remote) && assignment[t.varId]!)) _ _ = _
-  unfold collect term
-  rw [he]
+  simp only [collect,term,he]
   by_cases hc : GIR.Linear.coefficient s t.mask d = 0 <;>
     cases hb : bs[axis]! <;> cases remote <;> cases hx : assignment[t.varId]! <;>
-    simp [RetrievalFactorEmission.consIf,RetrievalCoordinates.degree,hc,hb,hx]
+    (try simp only [hb,hx]) <;> simp [RetrievalFactorEmission.consIf,RetrievalCoordinates.degree,hc]
 
 theorem collect_fold (s : Mask) (d : Nat) (xs : List Nat) (axis : Nat)
     (remote : Bool) (assignment : List Bool) (entries : List Candidate)
@@ -505,7 +505,8 @@ theorem collect_fold (s : Mask) (d : Nat) (xs : List Nat) (axis : Nat)
     simp only [List.foldl_cons]
     rw [ih]
     cases h : term s d xs axis remote (fun i => assignment[i]!) t <;>
-      simp [collect,RetrievalFactorFold.records,h,List.append_assoc]
+      simp only [collect,RetrievalFactorFold.records,List.filterMap_cons,h,List.map_cons,
+        List.reverse_cons,List.append_assoc,List.singleton_append]
 
 def invariant (W : Nat) (s : Mask) (d : Nat) (xs : List Nat) (axis : Nat)
     (remote : Bool) (assignment : List Bool) (target : List (List Bool))
@@ -540,7 +541,8 @@ theorem contract (W : Nat) (s : Mask) (d : Nat) (xs : List Nat) (axis : Nat)
   have hbound : n ≤ callbackCost W s d xs axis assignment t := by
     have hwb := workBits_le a W hw
     unfold preparationCost archiveCost at hn
-    rw [h36,h37,h38,h39,h40,List.length_replicate,List.length_replicate] at hn
+    rw [h36,h37,h38,h39,h40] at hn
+    simp only [List.length_replicate] at hn
     unfold callbackCost Candidate.payload
     omega
   have hnew : frame W s d xs axis remote assignment b :=
@@ -594,7 +596,10 @@ theorem typed_traversal_eval (W : Nat) (s : Mask) (d : Nat) (xs : List Nat) (axi
     (contract W s d xs axis remote assignment target suffix) entries base hinv v p f
   obtain ⟨hframe,⟨out,hout,ht⟩,_⟩ := hnext
   change out = target at ht
-  rw [ht,collect_fold] at hout
+  rw [ht] at hout
+  change next.stacks 24 = encodeRecords (entries.foldl
+    (collect s d xs axis remote assignment) acc) at hout
+  rw [collect_fold] at hout
   exact ⟨n,next,hn,he,hframe,hout⟩
 
 #print axioms collect_physical
