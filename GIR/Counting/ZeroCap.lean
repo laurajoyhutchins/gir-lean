@@ -55,7 +55,7 @@ theorem schemeContract_zero_cap_later_axis (s : Scheme I H)
   have hd := schemeContractProduct_degreeBounds_of_valid s h eta gamma axis m ha hm
   have hz := zeroCap_ownedSum h.width_pos (show DegreeBounds s.width axis 0 (weight m) _ from by
     simpa using hd)
-  simpa [schemeContract, ownedSum, show axis ≠ 0 by omega] using hz
+  simpa [schemeContract_unfold, ownedSum, show axis ≠ 0 by omega] using hz
 
 /-- Keep the same full/split advice and bounded mask folds; visit only
 axis zero. For a valid zero-cap scheme the mask fold has a single leaf. -/

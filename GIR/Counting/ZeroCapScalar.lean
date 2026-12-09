@@ -13,7 +13,7 @@ theorem scalarContraction_eq_zeroCap (s : Scheme I H) (h : SchemeValid s n 0 f)
   have hd := schemeContractProduct_degreeBounds_of_valid s h eta gamma 0 m h.width_pos hm
   have hz := zeroCap_ownedSum h.width_pos (show DegreeBounds s.width 0 0 (weight m) _ from by
     simpa using hd)
-  simpa [schemeContract, ownedSum] using hz.symm
+  simpa [schemeContract_unfold, ownedSum] using hz.symm
 
 /-- Scalar-only first-axis counter. Preserve the streamed advice traversal.
 At cap zero there is exactly one selection, the all-false mask. -/

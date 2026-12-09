@@ -50,7 +50,7 @@ theorem schemeLinearPart_degreeBounds (s : Scheme I H) (eta : H) (axis : Nat)
   let lo : Nat := if remote then 1 else 0
   have hterms : ∀ t ∈ s.terms i, t.degree.length = s.width ∧ t.degree.sum ≤ hi :=
     fun t ht => ⟨hw t ht,term_totalDegree_le_incidenceMaxTotalDegree s i t ht⟩
-  unfold schemeLinearPart
+  simp only [schemeLinearPart_unfold]
   dsimp only
   change DegreeBounds s.width axis hi lo _
   have hinit : DegreeBounds s.width axis hi lo
@@ -307,7 +307,7 @@ theorem schemeContract_eq_zero_of_weight_gt_cap (s : Scheme I H) (h : SchemeVali
     (ha : axis < s.width) (hm : m.length = s.incidences.length) (hc : cap < weight m) :
     schemeContract s eta gamma axis cap m = 0 := by
   have hd := schemeContractProduct_degreeBounds_of_valid s h eta gamma axis m ha hm
-  unfold schemeContract
+  simp only [schemeContract_unfold]
   dsimp only
   rw [ownerFilter_eq_nil_of_axisDegree_gt_cap hd ha hc]
   rfl
