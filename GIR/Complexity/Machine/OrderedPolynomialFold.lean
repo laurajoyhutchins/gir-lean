@@ -23,6 +23,13 @@ def PrefixContract {r s : Nat} {A C : Type}
           (RecordPrograms.state p base false true false tail (encode x).reverse)
           (RecordPrograms.state p next false true false tail [])
 
+private theorem budget_eq {A : Type} (encode : A → List Bool) (cost : A → Nat)
+    (xs : List A) : IndexedRecordTraversal.budget encode cost xs = budget encode cost xs := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    simp only [IndexedRecordTraversal.budget,MeasuredPolynomialFold.budget,ih]
+
 theorem loop_eval {r s : Nat} {A C : Type}
     (p : RecordPrograms.Ports r s) (callback : Cmd r s)
     (encode : A → List Bool) (step : C → A → C)
@@ -53,13 +60,7 @@ theorem loop_eval {r s : Nat} {A C : Type}
   obtain ⟨done,hd,hr⟩ := hnext
   have hd' : items = done := by simpa using hd
   refine ⟨n,next,?_,?_,he⟩
-  · have hbudget : IndexedRecordTraversal.budget encode cost remaining =
-        budget encode cost remaining := by
-      induction remaining with
-      | nil => rfl
-      | cons x xs ih =>
-        simp only [IndexedRecordTraversal.budget,budget,ih]
-    simpa only [hbudget] using hn
+  · simpa only [budget_eq encode cost remaining] using hn
   · rw [hd']; exact hr
 
 theorem iterate_eval {r s : Nat} {A C : Type}

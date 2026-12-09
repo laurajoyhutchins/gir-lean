@@ -1,5 +1,6 @@
 import GIR.Complexity.Machine.ProducerFieldLoader
 import GIR.Complexity.Machine.ProducerFrameMachine
+import OAI.Algorithms.SubexponentialSAT.ProgramStateFrames
 
 /-! Shared physical archive relocation. Two reversals preserve the exact
 forward encoding; a single reversal loads a parser payload. -/

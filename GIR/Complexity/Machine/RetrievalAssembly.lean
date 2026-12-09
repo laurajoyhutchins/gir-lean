@@ -61,12 +61,17 @@ def outer : RecordPrograms.Ports 225 184 where
   found_ne_present := by decide
   source_ne_payload := by decide
 
-def produce : Code :=
-  liftCommand RetrievalFactorStream.produceOne 124 124 streamRegs streamStacks
+def produceWith (kernel : RetrievalFactorProducer.Code) : Code :=
+  liftCommand (RetrievalFactorStream.produceOneWith kernel) 124 124 streamRegs streamStacks
+abbrev produce : Code := produceWith RetrievalFactorProducer.packetCommand
 def consume (mode : Bool) : Code :=
   liftCommand (PolynomialAssembly.Fold.callback mode) 56 0 assemblyRegs assemblyStacks
-def callback (mode : Bool) : Code := .seq produce (consume mode)
-def command (mode : Bool) : Code := RecordPrograms.iterate outer (callback mode)
+def callbackWith (kernel : RetrievalFactorProducer.Code) (mode : Bool) : Code :=
+  .seq (produceWith kernel) (consume mode)
+def commandWith (kernel : RetrievalFactorProducer.Code) (mode : Bool) : Code :=
+  RecordPrograms.iterate outer (callbackWith kernel mode)
+abbrev callback := callbackWith RetrievalFactorProducer.packetCommand
+abbrev command := commandWith RetrievalFactorProducer.packetCommand
 
 def invariant (W : Nat) (a : Data) (p : Poly) : Prop :=
   RetrievalFactorStream.clean (streamView a) ∧ ready W (assemblyView a) p
@@ -77,21 +82,21 @@ def visitAllowance (input : List Bool) (q : Poly) (T U : Nat) : Nat :=
 /-- One physical packet-to-accumulator update. The input parser controls
 and unread packet source survive both calls. The producer and arithmetic
 workspaces are restored without ever serializing a collection. -/
-theorem callback_eval (mode : Bool) (H W C D E B : Nat)
+theorem callbackWith_eval (kernel : RetrievalFactorProducer.Code) (mode : Bool) (H W C D E B : Nat)
     (input : List Bool) (p q : Poly) (T U : Nat) (a : Data)
     (hr : invariant W a p) (hp : a.stacks 124 = input.reverse)
     (ha : admitted mode H W C D E B p q)
     (hu : visitCost mode H W C D E B p q ≤ U)
     (hfactor : ∀ b : RetrievalFactorProducer.Data, b.stacks 81 = input →
       (∀ i : Fin 123, i ≠ 81 → b.stacks i = []) →
-      ∃ n z, Eval RetrievalFactorProducer.packetCommand n b z ∧
+      ∃ n z, Eval kernel n b z ∧
         n ≤ T ∧ z.stacks 0 = word q) :
-    ∃ n b, Eval (callback mode) n a b ∧ n ≤ visitAllowance input q T U ∧
+    ∃ n b, Eval (callbackWith kernel mode) n a b ∧ n ≤ visitAllowance input q T U ∧
       invariant W b (step mode p q) ∧ b.stacks 123 = a.stacks 123 ∧
       b.stacks 124 = [] ∧ (∀ j : Fin 148, 145 ≤ j.val →
         b.regs (streamRegs j) = a.regs (streamRegs j)) := by
   obtain ⟨t,z,he,ht,hclean,hpayload,hframe,hctrl⟩ :=
-    RetrievalFactorStream.produceOne_eval input (word q) T (streamView a)
+    RetrievalFactorStream.produceOneWith_eval kernel input (word q) T (streamView a)
       hr.1 hp hfactor
   let c := embedState streamRegs streamStacks a z
   have hf (i : Fin 58) (hi : i ≠ 56) :
@@ -113,7 +118,7 @@ theorem callback_eval (mode : Bool) (H W C D E B : Nat)
       (assemblyView c) hready hq ha
   let b := embedState assemblyRegs assemblyStacks c y
   obtain ⟨hb,hview⟩ := MachineComposition.seq_eval
-    RetrievalFactorStream.produceOne (PolynomialAssembly.Fold.callback mode)
+    (RetrievalFactorStream.produceOneWith kernel) (PolynomialAssembly.Fold.callback mode)
     124 124 56 0 streamRegs streamStacks assemblyRegs assemblyStacks
     streamRegs_inj streamStacks_inj assemblyRegs_inj assemblyStacks_inj
     a z y t u he hy
@@ -181,12 +186,12 @@ theorem invariant_state (W : Nat) (a : Data) (p : Poly) (v pr f : Bool)
 
 /-- The existing ordered-prefix iterator directly folds geographic jobs,
 rather than first constructing the list of their polynomial outputs. -/
-theorem fold_eval {Job : Type} (mode : Bool) (H W C D E B U : Nat)
+theorem fold_eval {Job : Type} (kernel : RetrievalFactorProducer.Code) (mode : Bool) (H W C D E B U : Nat)
     (jobs : List Job) (payload : Job → List Bool) (factor : Job → Poly)
     (cost : Job → Nat) (initial : Poly)
     (hfactor : ∀ j ∈ jobs, ∀ a : RetrievalFactorProducer.Data,
       a.stacks 81 = payload j → (∀ i : Fin 123, i ≠ 81 → a.stacks i = []) →
-      ∃ t z, Eval RetrievalFactorProducer.packetCommand t a z ∧
+      ∃ t z, Eval kernel t a z ∧
         t ≤ cost j ∧ z.stacks 0 = word (factor j))
     (hadm : ∀ pre j rest, jobs = pre++j::rest →
       admitted mode H W C D E B
@@ -194,7 +199,7 @@ theorem fold_eval {Job : Type} (mode : Bool) (H W C D E B U : Nat)
       visitCost mode H W C D E B
         (pre.foldl (fun p x => step mode p (factor x)) initial) (factor j) ≤ U)
     (a : Data) (hr : invariant W a initial) (suffix : List Bool) (v pr f : Bool) :
-    ∃ n b, Eval (command mode) n
+    ∃ n b, Eval (commandWith kernel mode) n
         (RecordPrograms.state outer a v pr f (encodeRecords (jobs.map payload)++suffix) []) b ∧
       n ≤ 3+MeasuredPolynomialFold.budget payload
         (fun j => visitAllowance (payload j) (factor j) (cost j) U) jobs ∧
@@ -202,14 +207,14 @@ theorem fold_eval {Job : Type} (mode : Bool) (H W C D E B U : Nat)
       b.stacks 123 = suffix ∧ b.stacks 124 = [] := by
   let advance := fun p j => step mode p (factor j)
   let allowance := fun j => visitAllowance (payload j) (factor j) (cost j) U
-  have hc : OrderedPolynomialFold.PrefixContract outer (callback mode)
+  have hc : OrderedPolynomialFold.PrefixContract outer (callbackWith kernel mode)
       payload advance (invariant W) allowance jobs initial := by
     intro pre j rest hsplit base tail hb
     let d := RecordPrograms.state outer base false true false tail (payload j).reverse
     have hmem : j ∈ jobs := by rw [hsplit]; simp
     obtain ⟨ha,hu⟩ := hadm pre j rest hsplit
     obtain ⟨t,z,he,ht,hz,hsrc,hpay,hregs⟩ :=
-      callback_eval mode H W C D E B (payload j) _ (factor j) (cost j) U d
+      callbackWith_eval kernel mode H W C D E B (payload j) _ (factor j) (cost j) U d
         (invariant_state W base _ false true false tail (payload j).reverse hb)
         (RecordPrograms.state_payload _ _ _ _ _ _ _) ha hu (hfactor j hmem)
     refine ⟨t,z,ht,hz,?_⟩
@@ -219,7 +224,7 @@ theorem fold_eval {Job : Type} (mode : Bool) (H W C D E B U : Nat)
       ((hregs 147 (by decide)).trans (RecordPrograms.state_found _ _ _ _ _ _ _))
       (hsrc.trans (RecordPrograms.state_source _ _ _ _ _ _ _)) hpay]
     exact he
-  obtain ⟨n,next,hn,hnext,he⟩ := OrderedPolynomialFold.iterate_eval outer (callback mode)
+  obtain ⟨n,next,hn,hnext,he⟩ := OrderedPolynomialFold.iterate_eval outer (callbackWith kernel mode)
     payload advance (invariant W) allowance jobs initial hc suffix a hr v pr f
   let b := RecordPrograms.state outer next false true false suffix []
   exact ⟨n,b,he,hn,invariant_state W next _ false true false suffix [] hnext,
@@ -270,7 +275,7 @@ theorem placed_eval (mode : Bool) (g k n d J H W C D E B U : Nat)
     obtain ⟨t,z,he,ht,hout⟩ := RetrievalFactorStream.placed_job_eval g k n d J f
       hg hcolor hv j (hjobs j hj) base hs hz
     exact ⟨t,z,he,ht,hout.trans (jobResult_word p j)⟩
-  obtain ⟨t,b,he,ht,hb,hs,hpay⟩ := fold_eval mode H W C D E B U jobs
+  obtain ⟨t,b,he,ht,hb,hs,hpay⟩ := fold_eval RetrievalFactorProducer.packetCommand mode H W C D E B U jobs
     (RetrievalFactorStream.jobPayload p) (jobPoly p) (RetrievalFactorStream.jobCost k J p)
     initial hfactor hadm a hr [] (a.regs 145) (a.regs 146) (a.regs 147)
   rw [RecordPrograms.state_eq_self outer a (a.regs 145) (a.regs 146) (a.regs 147)
@@ -278,7 +283,7 @@ theorem placed_eval (mode : Bool) (g k n d J H W C D E B U : Nat)
     rfl rfl rfl (by simpa using hsrc) hpayload] at he
   exact ⟨t,b,he,ht,by simpa only [List.foldl_map] using hb,hs,hpay⟩
 
-#print axioms callback_eval
+#print axioms callbackWith_eval
 #print axioms fold_eval
 #print axioms placed_eval
 end GIR.Complexity.RetrievalAssembly

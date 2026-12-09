@@ -53,11 +53,15 @@ theorem privatePorts_mem (i : Fin 126) : i ∈ privatePorts ↔ i.val < 123 := b
 
 def clean (a : Data) : Prop := ∀ i : Fin 123, a.stacks (factorStacks i) = []
 def load : Code := .call (StackRoutines.transferProgram 124 81 142 143)
-def runFactor : Code := liftCommand packetCommand 81 0 factorRegs factorStacks
+def runFactorWith (kernel : RetrievalFactorProducer.Code) : Code :=
+  liftCommand kernel 81 0 factorRegs factorStacks
+abbrev runFactor : Code := runFactorWith packetCommand
 def takeOutput : Code := .call (StackRoutines.transferProgram 0 124 142 143)
 def emit : Code := liftCommand ProducerFrameMachine.recordCons 3 2 writerRegs writerStacks
 def reset : Code := ProducerFieldLoader.clearMany 142 143 privatePorts
-def produceOne : Code := .seq load (.seq runFactor (.seq takeOutput reset))
+def produceOneWith (kernel : RetrievalFactorProducer.Code) : Code :=
+  .seq load (.seq (runFactorWith kernel) (.seq takeOutput reset))
+abbrev produceOne : Code := produceOneWith packetCommand
 def callback : Code := .seq produceOne emit
 def command : Code := RecordPrograms.iterate outer callback
 
@@ -135,12 +139,12 @@ def visitAllowance (input output : List Bool) (T : Nat) : Nat :=
 already in the reverse-word representation expected by an arithmetic
 callback. Reset before handing off, and preserve every outer port
 except the payload. -/
-theorem produceOne_eval (input output : List Bool) (T : Nat) (a : Data)
+theorem produceOneWith_eval (kernel : RetrievalFactorProducer.Code) (input output : List Bool) (T : Nat) (a : Data)
     (hclean : clean a) (hpacket : a.stacks 124 = input.reverse)
     (hfactor : ∀ b : RetrievalFactorProducer.Data, b.stacks 81 = input →
       (∀ i : Fin 123, i ≠ 81 → b.stacks i = []) →
-      ∃ t c, Eval packetCommand t b c ∧ t ≤ T ∧ c.stacks 0 = output) :
-    ∃ n b, Eval produceOne n a b ∧ n ≤ produceAllowance input output T ∧
+      ∃ t c, Eval kernel t b c ∧ t ≤ T ∧ c.stacks 0 = output) :
+    ∃ n b, Eval (produceOneWith kernel) n a b ∧ n ≤ produceAllowance input output T ∧
       clean b ∧ b.stacks 124 = output.reverse ∧
       (∀ i : Fin 126, 123 ≤ i.val → i ≠ 124 → b.stacks i = a.stacks i) ∧
       (∀ j : Fin 148, 145 ≤ j.val → b.regs j = a.regs j) := by
@@ -155,7 +159,7 @@ theorem produceOne_eval (input output : List Bool) (T : Nat) (a : Data)
       (hclean i)
   obtain ⟨t,z,hz,ht,hz0⟩ := hfactor localState hc81 hlocal
   let e := embedState factorRegs factorStacks c z
-  have he := eval_liftCommand_from_state packetCommand 81 0
+  have he := eval_liftCommand_from_state kernel 81 0
     factorRegs factorStacks c factorRegs_inj factorStacks_inj hz
   have hfstack (i : Fin 126) (hi : 123 ≤ i.val) : e.stacks i = c.stacks i := by
     apply embedState_stack_frame factorRegs factorStacks c z i
@@ -185,7 +189,7 @@ theorem produceOne_eval (input output : List Bool) (T : Nat) (a : Data)
     exact fun h => (Nat.not_lt.mpr hi) ((privatePorts_mem i).mp h)
   have hzlen (i : Fin 123) : (z.stacks i).length ≤ input.length+t+1 := by
     have h := RetrievalCandidateTraversal.trace_stack_growth
-      (compiled packetCommand 81 0) (compiled_halt_trace hz 81 0) i
+      (compiled kernel 81 0) (compiled_halt_trace hz 81 0) i
     change (z.stacks i).length ≤ (localState.stacks i).length+(t+1) at h
     by_cases hi : i = 81
     · subst i
@@ -223,6 +227,17 @@ theorem produceOne_eval (input output : List Bool) (T : Nat) (a : Data)
     have h2 : j ≠ 143 := by intro h; subst j; omega
     exact (hbr j h1 h2).trans ((hur j h1 h2).trans
       ((hfreg j (by omega)).trans (hcr j h1 h2)))
+
+theorem produceOne_eval (input output : List Bool) (T : Nat) (a : Data)
+    (hclean : clean a) (hpacket : a.stacks 124 = input.reverse)
+    (hfactor : ∀ b : RetrievalFactorProducer.Data, b.stacks 81 = input →
+      (∀ i : Fin 123, i ≠ 81 → b.stacks i = []) →
+      ∃ t c, Eval packetCommand t b c ∧ t ≤ T ∧ c.stacks 0 = output) :
+    ∃ n b, Eval produceOne n a b ∧ n ≤ produceAllowance input output T ∧
+      clean b ∧ b.stacks 124 = output.reverse ∧
+      (∀ i : Fin 126, 123 ≤ i.val → i ≠ 124 → b.stacks i = a.stacks i) ∧
+      (∀ j : Fin 148, 145 ≤ j.val → b.regs j = a.regs j) :=
+  produceOneWith_eval packetCommand input output T a hclean hpacket hfactor
 
 /-- Standalone collection is now just one specialization of the
 single-factor producer. No second producer execution proof. -/
@@ -421,6 +436,7 @@ theorem placed_stream_eval (g k n d H : Nat) (f : GIR.CNF.Formula)
 
 #print axioms placed_stream_eval
 
+#print axioms produceOneWith_eval
 #print axioms produceOne_eval
 #print axioms callback_eval
 #print axioms stream_eval
