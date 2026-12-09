@@ -156,7 +156,7 @@ theorem command_eval (p : Prepared) (axis color old : Nat) (d : Data)
     (cf 15 (by decide)).trans ((bf 15 (by decide)).trans ((af 15 (by decide)).trans h.path))
   obtain ⟨next,hr,hready,hsrc,htmp,hout⟩ := reloadAssignments_eval assignment assignment_valid 11 12
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    old (width p axis color) (fun (_ : Unit) _ => True) (by intros; trivial) () c
+    old (width p axis color) (fun (_ : Unit) _ => True) (fun _ _ _ _ _ => True.intro) () c
     c11 c13 c14 c15 c12 trivial
   have htrace := hcol.seq (hdigit.seq (hwidth.seq hr))
   refine ⟨_,next,?_,htrace,?_,hsrc,hready,?_,?_,htmp⟩

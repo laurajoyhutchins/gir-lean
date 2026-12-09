@@ -279,5 +279,6 @@ import GIR.Complexity.Machine.RetrievalCandidateMachine
 import GIR.Complexity.Machine.RetrievalCandidateTraversal
 import GIR.Complexity.Machine.RetrievalFactorFold
 import GIR.RobustRetrieval.Constant
+import GIR.Complexity.Machine.ProducerClusterReplay
 
 /-! Public import root. No final ETH theorem is asserted. -/

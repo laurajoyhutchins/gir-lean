@@ -1,3 +1,4 @@
+import GIR.Complexity.Machine.ProducerClusterReplay
 import GIR.Complexity.Machine.ProducerInputLoad
 import GIR.Complexity.Machine.ProducerProductUnit
 import GIR.Complexity.Machine.ProducerRowReset
@@ -261,12 +262,71 @@ theorem seedSignedControls_eval (d : Data) :
 
 #print axioms seedSignedControls_eval
 
+/-- The prepared row archive is kept in the batch writer's framed work
+port 54. Before each cluster, reuse the idle inner row scratch at
+115--126. The membership word lives on 58 until the end of the cluster;
+the live axis/color paths and assignment controller have exact aliases.
+The next resetInner clears all disposable row words before arithmetic. -/
+def admissionRegs : Fin 12 → Fin 280 :=
+  ![146,147,148,149,150,151,152,153,260,261,262,263]
+def admissionStacks : Fin 19 → Fin 224 :=
+  ![115,116,117,118,119,120,121,122,123,124,58,125,126,209,210,211,54,57,208]
+theorem admissionRegs_inj : Function.Injective admissionRegs := by decide
+theorem admissionStacks_inj : Function.Injective admissionStacks := by decide
+
+def clusterAdmission : Code := ProducerClusterReplay.beginCluster admissionRegs admissionStacks
+
+theorem admissionAssignment : ProducerClusterReplay.assignmentAt admissionRegs admissionStacks = assignment := by rfl
+
+/-- No semantic local-width or membership-mask preload. The worker's
+actual replay computes these from the preserved prepared rows and live
+axis/color digits. The exact old counter width is proof-side only. -/
+theorem clusterAdmission_eval (p : GIR.Geography.Prepared) (a c old : Nat) (d : Data)
+    (ha : ∀ row ∈ p.placement.variables, a < row.length)
+    (h : ProducerClusterReplay.Ready p a c old (projectState admissionRegs admissionStacks d)) :
+    ∃ t e, Eval clusterAdmission t d e ∧
+      t ≤ ProducerClusterReplay.preparationCost (projectState admissionRegs admissionStacks d)+
+        ProducerClusterAdmission.allowance p a c old+2 ∧
+      e.stacks 58 = ProducerClusterAdmission.membership p a c ∧
+      e.stacks 125 = List.replicate (ProducerClusterAdmission.width p a c) true ∧
+      ProducerControl.MaskReady assignment (fun (_ : Unit) _ => True)
+        (ProducerClusterAdmission.width p a c) (ProducerClusterAdmission.width p a c) () e ∧
+      e.stacks 54 = d.stacks 54 ∧ e.stacks 57 = d.stacks 57 ∧
+      e.stacks 208 = d.stacks 208 ∧
+      (∀ i, (∀ j, admissionStacks j ≠ i) → e.stacks i = d.stacks i) ∧
+      (∀ i, (∀ j, admissionRegs j ≠ i) → e.regs i = d.regs i) := by
+  have he := ProducerClusterReplay.beginCluster_eval admissionRegs admissionStacks
+    admissionRegs_inj admissionStacks_inj p a c old d ha h
+  rw [admissionAssignment] at he
+  exact he
+
+/-- Membership is only live during a cluster. Physically clear it before
+the axis-framing service uses this port as scratch. -/
+def releaseMembership : Code := .call (StackRoutines.clearProgram 58 274 275)
+
+theorem releaseMembership_eval (d : Data) :
+    ∃ e, Eval releaseMembership (2*(d.stacks 58).length+3) d e ∧
+      e.stacks 58 = [] ∧
+      (∀ i, i ≠ 58 → e.stacks i = d.stacks i) ∧
+      (∀ i, i ≠ 274 → i ≠ 275 → e.regs i = d.regs i) := by
+  let e : Data := ⟨readRegs d.regs 274 275 none,StackRoutines.clearStacks 58 d.stacks⟩
+  refine ⟨e,.call _ (ListRegisterProgram.clear_run 58 274 275 d.regs d.stacks),?_,?_,?_⟩
+  · simp [e,StackRoutines.clearStacks]
+  · intro i hi
+    exact StackRoutines.clearStacks_frame 58 i d.stacks hi
+  · intro i hi hj
+    simp [e,readRegs,hi,hj]
+
+#print axioms admissionAssignment
+#print axioms clusterAdmission_eval
+#print axioms releaseMembership_eval
+
 /-- Fixed missing code blocks. All are called from the actual same machine
 state. In particular prepareCandidate must load the physical coefficient and
 mismatch words, normalizeFactor must collision-merge and include the advice
 constant into the canonical word at 193, and beginInner must load the actual
 factor radices after fixed reset and runtime unit generation; beginBatch prepares the
-batch services after fixed reset and unit generation; beginCluster loads the
+batch services after fixed reset and unit generation; clusterAdmission loads the
 local assignment width and controls after the fixed signed-zero row reset.
 The polynomial width is physically copied to the signed row, and the
 assignment cap is copied from the actual local assignment-width cursor.
@@ -275,7 +335,6 @@ The two unit commands are concrete and no longer delegated to services.
 The proof must discharge exact ordered-prefix contracts for these services. -/
 structure Services where
   beginBatch : Code
-  beginCluster : Code
   assignmentGuard : Code
   beginInner : Code
   prepareFactor : Code
@@ -310,8 +369,8 @@ def visitAssignment (s : Services) : Code :=
 def enumerate (s : Services) : Code :=
   ProducerControl.producer eta axis gamma mask color assignment
     (ProducerControl.seqs [initializeArchive 218,resetOuter,outerUnit,s.beginBatch])
-    (ProducerControl.seqs [resetCluster,ProducerInputLoad.clusterWidth,seedSignedControls,s.beginCluster,ProducerInputLoad.assignmentCap]) (visitAssignment s)
-    (ProducerControl.seqs [appendOuter,s.afterCluster])
+    (ProducerControl.seqs [resetCluster,ProducerInputLoad.clusterWidth,seedSignedControls,clusterAdmission]) (visitAssignment s)
+    (ProducerControl.seqs [appendOuter,s.afterCluster,releaseMembership])
     (ProducerControl.seqs [restoreOuter,appendBatch,s.afterBatch])
 
 /-- With fixed physical services this is one fixed finite instruction table,
