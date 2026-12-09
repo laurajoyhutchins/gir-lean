@@ -157,6 +157,7 @@ import GIR.Complexity.Machine.ProducerBatchAppend
 
 import GIR.Complexity.Machine.ProducerControl
 import GIR.Complexity.Machine.ProducerControlTraversal
+import GIR.Complexity.Machine.ProducerControlMeasured
 import GIR.Complexity.Machine.ProducerControlFixtures
 
 /-! Public import root. No final ETH theorem is asserted. -/
