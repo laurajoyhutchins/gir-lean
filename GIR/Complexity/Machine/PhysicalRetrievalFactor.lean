@@ -237,6 +237,59 @@ theorem command_eval (a : Data) (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
   · exact embedState_stack emitRegs emitStacks q f emitStacks_inj 3
   · exact embedState_stack emitRegs emitStacks q f emitStacks_inj 1
 
+
+/-- The size of the actual canonical record is linear in both widths.
+The magnitude bound is inherited from the actual coefficient execution,
+not inferred from a free numerical-size oracle. -/
+theorem payload_width (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
+    (hl : s.length = t.length) (bs : List Bool) :
+    (termWords binaryNat (bs.map RetrievalCoordinates.degree,
+      GIR.Linear.coefficient s t d)).payload.length ≤
+      2*(s.length+1)+4*bs.length+3 := by
+  obtain ⟨u,z,_,_,_,_,hm,_,hw,_⟩ :=
+    SignedRetrieval.command_eval_fields_sign rs s t d hl
+  have hmag := CanonicalTermFrame.normalized_width (z.stacks 0)
+  rw [hm] at hmag
+  have hcoord : (((bs.map RetrievalCoordinates.degree).map binaryNat).map List.length).sum =
+      bs.length := by
+    induction bs with
+    | nil => rfl
+    | cons b bs ih => cases b <;> simp [RetrievalCoordinates.degree, ih]
+  rw [TermWords.payload_length]
+  change 2*(binaryNat (GIR.Linear.coefficient s t d).natAbs).length +
+    2*(((bs.map RetrievalCoordinates.degree).map binaryNat).map List.length).sum +
+    2*((bs.map RetrievalCoordinates.degree).map binaryNat).length+3 ≤ _
+  rw [hcoord,List.length_map,List.length_map]
+  omega
+
+/-- The coordinate representation agrees with the existing geography
+definition, including its zip truncation convention. This theorem does
+not assert that the address comparison has itself been executed. -/
+def mismatchBits (x y : List Nat) : List Bool :=
+  List.zipWith (fun a b => !(a == b)) x y
+
+theorem mismatch_degree (x y : List Nat) :
+    (mismatchBits x y).map RetrievalCoordinates.degree = GIR.Geography.mismatches x y := by
+  induction x generalizing y with
+  | nil => rfl
+  | cons a x ih =>
+    cases y with
+    | nil => rfl
+    | cons b y =>
+      by_cases h : a = b <;>
+        simp [mismatchBits,GIR.Geography.mismatches,RetrievalCoordinates.degree,h,
+          ← ih y]
+
+/-- The original canonical term parser recovers the exact coefficient and
+key. No alternate polynomial record schema is introduced. -/
+theorem payload_roundtrip (e : Exponent) (c : Int) :
+    (termWords binaryNat (e,c)).term = (e,c) :=
+  termWords_term binaryNat BatchRecordModel.binaryNat_toNat (e,c)
+
+#print axioms payload_width
+#print axioms mismatch_degree
+#print axioms payload_roundtrip
+
 #print axioms coordinates_eval
 #print axioms select_eval
 #print axioms command_eval
