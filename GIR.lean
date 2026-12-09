@@ -241,6 +241,8 @@ import GIR.Complexity.Machine.ClauseAssembly
 import GIR.Complexity.Machine.PolynomialAssemblyFold
 import GIR.Complexity.Machine.PolynomialAssemblyAdmission
 import GIR.Complexity.Machine.RetrievalFactorPacket
+import GIR.Complexity.Machine.PacketProducer
+import GIR.Complexity.Machine.FusedPolynomialProducer
 import GIR.Complexity.Machine.RetrievalFactorStream
 import GIR.Complexity.Machine.MachineComposition
 import GIR.Complexity.Machine.RetrievalAssembly
