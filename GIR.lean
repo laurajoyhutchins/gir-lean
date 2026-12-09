@@ -175,6 +175,7 @@ import GIR.Complexity.Machine.RetrievalCandidateWorkspace
 import GIR.Complexity.Machine.RetrievalCandidateArchive
 import GIR.Complexity.Machine.RetrievalCandidateUnpack
 import GIR.Complexity.Machine.RetrievalCandidateAssignment
+import GIR.Complexity.Machine.RetrievalCandidatePreparation
 import GIR.Complexity.Machine.RetrievalCandidateTraversal
 import GIR.Complexity.Machine.AdviceTableRecordLoading
 import GIR.Complexity.Machine.AdviceTableTraversal

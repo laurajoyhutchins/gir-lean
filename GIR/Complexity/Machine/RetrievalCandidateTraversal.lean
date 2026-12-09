@@ -4,6 +4,7 @@ import GIR.Complexity.Machine.RetrievalCandidateWorkspace
 import GIR.Complexity.Machine.RetrievalCandidateArchive
 import GIR.Complexity.Machine.RetrievalCandidateUnpack
 import GIR.Complexity.Machine.RetrievalCandidateAssignment
+import GIR.Complexity.Machine.RetrievalCandidatePreparation
 
 /-! The fixed candidate-record traversal. The outer list contains physical
 records with three fields: mask bits, canonical address word, and unary
@@ -67,7 +68,7 @@ def emit : Code :=
   liftCommand RetrievalCandidateMachine.command 5 24 coreRegs coreStacks
 
 def callback : Code :=
-  .seq reset (.seq restore (.seq unpack (.seq assignmentLookup emit)))
+  .seq prepareRecord emit
 
 def command : Code := RecordPrograms.iterate outer callback
 
