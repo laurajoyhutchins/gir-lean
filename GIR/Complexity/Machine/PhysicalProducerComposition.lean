@@ -11,6 +11,7 @@ import GIR.Complexity.Machine.ProducerControlBridge
 import GIR.Complexity.Machine.FactorArchiveAppend
 import GIR.Complexity.Machine.ProducerAxisBatchLink
 import GIR.Complexity.Machine.ProducerFieldLoader
+import GIR.Complexity.Machine.ProducerIndexedRecord
 import GIR.Complexity.Mathematical.PhysicalServiceArithmetic
 
 /-! Single static producer control graph. The existing physical retrieval,
@@ -352,8 +353,10 @@ theorem releaseMembership_eval (d : Data) :
 /-- Fixed missing code blocks. All are called from the actual same machine
 state. In particular prepareCandidate must load the physical coefficient and
 mismatch words, normalizeFactor must collision-merge and include the advice
-constant into the canonical word at 193, and beginInner must load the actual
-factor radices after fixed arithmetic and controller reset and runtime unit generation;
+constant into the canonical word at 193, and beginInner must generate the actual
+ordered factor descriptors and leave a disposable encoded copy on 220 after
+fixed arithmetic/controller reset and runtime unit generation. admitFactors
+counts those records directly into the factor controller;
 beginRetrieval loads candidate radices after the fixed candidate controller reset;
 beginBatch prepares the
 batch services after fixed reset and unit generation; clusterAdmission loads the
@@ -495,6 +498,55 @@ theorem resetCandidateController_eval (d : Data) :
 #print axioms resetFactorController_eval
 #print axioms resetCandidateController_eval
 
+/-- Count the disposable factor-descriptor archive directly into the
+factor controller's remaining radix. The original descriptor archive
+must survive elsewhere for the indexed factor service. The two shared
+archive scratch stacks are empty again before factor execution. -/
+def factorRadixRegs : Fin 5 → Fin 280 := ![274,275,276,277,278]
+def factorRadixStacks : Fin 3 → Fin 224 := ![220,221,212]
+theorem factorRadixRegs_inj : Function.Injective factorRadixRegs := by decide
+theorem factorRadixStacks_inj : Function.Injective factorRadixStacks := by decide
+
+def admitFactors : Code :=
+  liftCommand ProducerIndexedRecord.countRadix 0 2 factorRadixRegs factorRadixStacks
+
+theorem admitFactors_eval (records : List (List Bool)) (d : Data)
+    (hs : d.stacks 220 = encodeRecords records)
+    (hp : d.stacks 221 = []) (hr : d.stacks 212 = [])
+    (hb : d.stacks 213 = []) (hpath : d.stacks 214 = []) :
+    ∃ t e, Eval admitFactors t d e ∧
+      t ≤ 6+8*(records.map List.length).sum+12*records.length ∧
+      ProducerControl.ChoiceReady factor (fun (_ : Unit) _ => True) [records.length] () e ∧
+      e.stacks 220 = [] ∧ e.stacks 221 = [] ∧
+      (∀ i, (∀ j, factorRadixStacks j ≠ i) → e.stacks i = d.stacks i) ∧
+      (∀ i, (∀ j, factorRadixRegs j ≠ i) → e.regs i = d.regs i) := by
+  let v := projectState factorRadixRegs factorRadixStacks d
+  obtain ⟨n,z,he,hn,h0,h1,h2⟩ :=
+    ProducerIndexedRecord.countRadix_eval records [] v
+      (by simpa [v,projectState,factorRadixStacks] using hs) hp hr
+  let e := embedState factorRadixRegs factorRadixStacks d z
+  have hstack (i : Fin 3) : e.stacks (factorRadixStacks i) = z.stacks i :=
+    embedState_stack factorRadixRegs factorRadixStacks d z factorRadixStacks_inj i
+  have hframe (i : Fin 224) (h : ∀ j, factorRadixStacks j ≠ i) :
+      e.stacks i = d.stacks i := by
+    apply embedState_stack_frame
+    rintro ⟨j,hj⟩
+    exact h j hj
+  refine ⟨n+1,e,eval_liftCommand_from_state ProducerIndexedRecord.countRadix 0 2
+    factorRadixRegs factorRadixStacks d factorRadixRegs_inj factorRadixStacks_inj he,
+    by omega,?_,(hstack 0).trans h0,(hstack 1).trans h1,hframe,?_⟩
+  · refine ⟨e.regs factor.down,e.regs factor.running,rfl,rfl,?_,?_,?_,trivial⟩
+    · change e.stacks 212 = ProducerControl.radixWords [records.length]
+      simpa [ProducerControl.radixWords] using (hstack 2).trans h2
+    · exact (hframe 213 (by decide)).trans hb
+    · exact (hframe 214 (by decide)).trans hpath
+  · intro i hi
+    apply embedState_register_frame
+    rintro ⟨j,hj⟩
+    exact hi j hj
+
+#print axioms admitFactors_eval
+
 structure Services where
   beginBatch : Code
   prepareChecks : Code
@@ -523,7 +575,7 @@ def visitFactor (s : Services) : Code :=
 
 def visitAssignment (s : Services) : Code :=
   .seq assignmentGuard (.ite accepted
-    (ProducerControl.seqs [initializeArchive 219,resetInner,innerUnit,resetFactorController,s.beginInner,
+    (ProducerControl.seqs [initializeArchive 219,resetInner,innerUnit,resetFactorController,s.beginInner,admitFactors,
       ProducerControl.choices factor (visitFactor s),restoreInner,
       clusterStep,s.afterAssignment])
     (.base .skip))
