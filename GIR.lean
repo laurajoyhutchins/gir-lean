@@ -164,6 +164,10 @@ import GIR.Complexity.Machine.ProducerControlBridge
 import GIR.Complexity.Machine.ProducerUnaryRepeat
 import GIR.Complexity.Machine.ProducerArchiveCopy
 import GIR.Complexity.Machine.ProducerAdviceArchive
+import GIR.Complexity.Machine.ProducerServiceComposition
+import GIR.Complexity.Machine.ProducerFrameComposition
+import GIR.Complexity.Machine.ProducerStages
+import GIR.Complexity.Machine.ProducerLayout
 import GIR.Complexity.Machine.ProducerControlFixtures
 
 /-! Public import root. No final ETH theorem is asserted. -/
