@@ -1,3 +1,4 @@
+import GIR.Geography.PreparedRetrieval
 import GIR.Complexity.Machine.RetrievalCandidateMachine
 
 /-! Exact ordered linear-factor specification for the producer.
