@@ -100,6 +100,34 @@ theorem iterate_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r
   exact Eval.seq (RecordPrograms.set_found_eval p base v pr f false _ [])
     (Eval.seq (RecordPrograms.pop_list_eval p base (entries.map payload) suffix v pr) hloop)
 
+/-- Framing can only add the two explicitly supplied words to the
+existing live stack allowance (overwritten words are not charged twice). -/
+theorem state_space_le {r s : Nat} (p : RecordPrograms.Ports r s) (a : State r s)
+    (v pr f : Bool) (src out : List Bool) :
+    stackBits (RecordPrograms.state p a v pr f src out).stacks ≤
+      stackBits a.stacks + src.length + out.length := by
+  have h₁ := stackBits_update a.stacks p.source src
+  have h₂ := stackBits_update (Function.update a.stacks p.source src) p.payload out
+  change stackBits (Function.update (Function.update a.stacks p.source src) p.payload out) ≤ _
+  omega
+
+theorem afterTag_space_le {r s : Nat} (p : RecordPrograms.Ports r s) (a : State r s)
+    (records : List (List Bool)) (suffix : List Bool) :
+    stackBits (RecordPrograms.afterTag p a records suffix).stacks ≤
+      stackBits a.stacks + (Encoding.encodeList id records).length + suffix.length := by
+  cases records with
+  | nil =>
+    have h := state_space_le p a false true false suffix []
+    simp only [RecordPrograms.afterTag,Encoding.encodeList,List.length_cons,List.length_nil] 
+    simp only [List.length_nil,Nat.add_zero] at h
+    omega
+  | cons bits rest =>
+    have h := state_space_le p a true true false
+      (Encoding.frame bits ++ (Encoding.encodeList id rest ++ suffix)) []
+    simp only [RecordPrograms.afterTag,Encoding.encodeList,List.length_cons,List.length_append,id_eq]
+    simp only [List.length_append,List.length_nil,Nat.add_zero] at h
+    omega
+
 /-- Each visit has a local resource envelope. This bounds live space by
 the largest admitted body allowance, rather than the sum of callback
 times over the entire scan. The callback itself is still physically run. -/
@@ -181,6 +209,35 @@ theorem loop_fold_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd
     loop_run p callback payload cost R suffix hc entries base ⟨h,rfl⟩
   exact ⟨n,next,hn,hfinal.1,hfinal.2,he⟩
 
+/-- Exact fold with a maximum per-visit physical space allowance. -/
+theorem loop_fold_peak_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r s)
+    (payload : α → List Bool) (cost : α → Nat)
+    (admitted : List α → State r s → Prop) (observe : State r s → β)
+    (update : β → α → β) (suffix : List Bool) (S : Nat)
+    (contract : FoldContract p callback payload cost admitted observe update suffix)
+    (safe : ∀ es a, admitted es a →
+      stackBits (RecordPrograms.afterTag p a (es.map payload) suffix).stacks ≤ S)
+    (room : ∀ e es a, admitted (e::es) a →
+      stackBits (RecordPrograms.afterTag p a ((e::es).map payload) suffix).stacks +
+        (6*(payload e).length+cost e+6) ≤ S)
+    (entries : List α) (base : State r s) (h : admitted entries base) :
+    ∃ n next, n ≤ 1+budget payload cost entries ∧ admitted [] next ∧
+      observe next = entries.foldl update (observe base) ∧
+      ProducerControl.PeakEval S (RecordPrograms.loop p callback) n
+        (RecordPrograms.afterTag p base (entries.map payload) suffix)
+        (RecordPrograms.state p next false true false suffix []) := by
+  let target := entries.foldl update (observe base)
+  let R := ProducerControl.FoldInvariant admitted observe update target
+  have hc : Contract p callback payload cost R suffix := by
+    intro e es a ha
+    obtain ⟨n,next,hn,hnext,hvalue,he⟩ := contract e es a ha.1
+    exact ⟨n,next,hn,ProducerControl.FoldInvariant.advance admitted observe update target e es a next ha hnext hvalue,he⟩
+  obtain ⟨n,next,hn,hfinal,he⟩ :=
+    loop_peak_run p callback payload cost R suffix S hc
+      (fun es a ha => safe es a ha.1) (fun e es a ha => room e es a ha.1)
+      entries base ⟨h,rfl⟩
+  exact ⟨n,next,hn,hfinal.1,hfinal.2,he⟩
+
 /-- Full framed fold, including the two setup instructions. -/
 theorem iterate_fold_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r s)
     (payload : α → List Bool) (cost : α → Nat)
@@ -238,6 +295,8 @@ theorem iterate_visits_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback 
   rw [vendor_budget] at hn
   exact ⟨n,next,hn,ha.1,ha.2.2 next (.nil next),by simpa only [List.map_id] using he⟩
 
+#print axioms loop_fold_peak_run
+#print axioms loop_peak_run
 #print axioms loop_fold_run
 #print axioms loop_run
 #print axioms iterate_run
