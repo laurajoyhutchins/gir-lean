@@ -282,10 +282,15 @@ theorem program_execution (cap : List Bool) (axis K : Nat) (ws : List TermWords)
         dataBits c ≤ dataBits (start.withPC (some program.entry : Option (Fin (StructuredCalls.size command+1)))) + 4+budget cap axis K ws := by
   dsimp only
   obtain ⟨t,next,ht,hb,hval,he⟩ := command_eval cap axis K ws base h suffix v pr f
-  refine ⟨t+1,next,by omega,hb,?_,compiled_halt_trace he 0 7,?_⟩
+  obtain ⟨htrace,hspace⟩ := ProducerControl.eval_halt_prefix_space he ht 0 7
+  refine ⟨t+1,next,by omega,hb,?_,htrace,?_⟩
   · rw [hval,ownedScanFold_value]
-  · intro k c hk htrace
-    have hs := trace_dataBits program htrace
+  · intro k c hk hc
+    have hs := hspace k c hk hc
+    change dataBits c ≤ stackBits ((RecordPrograms.state ports base v pr f
+      (encodeRecords (ws.map TermWords.payload) ++ suffix) []).stacks) + (3+budget cap axis K ws)+1 at hs
+    change dataBits c ≤ stackBits ((RecordPrograms.state ports base v pr f
+      (encodeRecords (ws.map TermWords.payload) ++ suffix) []).stacks) + 4+budget cap axis K ws
     omega
 
 #print axioms accumulator_canonical
