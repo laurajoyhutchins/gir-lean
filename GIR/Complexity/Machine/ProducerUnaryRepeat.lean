@@ -81,7 +81,7 @@ theorem repeatLoop_eval {r s : Nat} (p : Ports r s) (hv : p.value ≠ p.present)
       · exact ih (f a)
   obtain ⟨t,next,ht,he,hfinal⟩ :=
     measuredWalk cursorStep running p.present (repeatBody p service) (B+1)
-      R (fun _ _ h => h.1) advance n ⟨n,z⟩ ⟨0,repeatApply f n z⟩ d (walk n z).inductFrom
+      R (fun _ _ h => h.1) advance n ⟨n,z⟩ ⟨0,repeatApply f n z⟩ d (walk n z) 
       rfl ⟨hg,hn,ha⟩
   exact ⟨t,next,ht,he,hfinal.1,hfinal.2.1,hfinal.2.2⟩
 
