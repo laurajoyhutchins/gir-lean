@@ -164,7 +164,7 @@ theorem command_eval_fields_sign (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
     let z := embedState regs stackMap e out
     have hz := lift_eval RetrievalCutoff.nonzero e (1+w) out hrun
     have hf : c.regs 3 = false := by rw [hflag']; simp [show ¬ r ≤ d by omega]
-    have hall : Eval command ((u+1)+((v+1)+(1+((8*d+8)+((1+w)+1))))) a z :=
+    have hall : Eval command ((u+1)+((v+1)+(((8*d+8)+((1+w)+1))+1))) a z :=
       .seq hb (.seq hce (.ite_false hf (.seq he hz)))
     have hw' : w ≤ 2400*(s.length+2)^3 :=
       hw.trans ((BinomialInputPreparation.totalBound_cubic (r-1) d (by omega)).trans

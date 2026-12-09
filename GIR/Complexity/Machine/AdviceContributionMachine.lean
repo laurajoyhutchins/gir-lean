@@ -1,5 +1,7 @@
 import GIR.Complexity.Machine.AdviceMaskGuard
 import GIR.Complexity.Machine.AccumulatorExecution
+import OAI.Algorithms.SubexponentialSAT.ProgramStateFrames
+import OAI.Algorithms.SubexponentialSAT.ListRegisterProgram
 
 /-! Physically add one advice-table entry to the signed buckets. The two
 masks are loaded words and the advice magnitude/sign are actual machine
@@ -20,7 +22,7 @@ def accRegs : Fin 8 → Fin 15 := Fin.natAdd 7
 def accStacks : Fin 4 → Fin 6 := Fin.castAdd 2
 theorem guardRegs_inj : Function.Injective guardRegs := Fin.castAdd_injective 7 8
 theorem guardStacks_inj : Function.Injective guardStacks := by decide
-theorem accRegs_inj : Function.Injective accRegs := Fin.natAdd_injective 7
+theorem accRegs_inj : Function.Injective accRegs := Fin.natAdd_injective 7 8
 theorem accStacks_inj : Function.Injective accStacks := Fin.castAdd_injective 4 2
 
 def guard : Code := liftCommand (.base AdviceMaskGuard.command) 0 0 guardRegs guardStacks
