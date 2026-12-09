@@ -20,5 +20,19 @@ theorem schemeContractOwned_eq (s : Scheme I H) (eta gamma : H)
   rw [contractionWith_sparse] at he
   exact he.symm
 
+/-- Preserve all three streamed enumeration loops. -/
+def countWithSchemeOwned (s : Scheme I H) (cap : Nat) : Int :=
+  foldChoices (fun etaFlat sum =>
+    (List.range s.width).foldl (fun sum axis =>
+      foldChoices (fun gammaFlat sum =>
+        foldMasks (fun mask sum => sum + schemeContractOwned s (s.unpack etaFlat)
+          (s.unpack gammaFlat) axis cap mask) s.incidences.length cap [] sum)
+        s.domains [] sum) sum) s.domains [] 0
+
+theorem countWithSchemeOwned_eq (s : Scheme I H) (cap : Nat) :
+    countWithSchemeOwned s cap = countWithScheme s cap := by
+  simp only [countWithSchemeOwned,countWithScheme,schemeContractOwned_eq]
+
 #print axioms schemeContractOwned_eq
+#print axioms countWithSchemeOwned_eq
 end GIR.Counting
