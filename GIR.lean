@@ -142,4 +142,8 @@ import GIR.Complexity.Asymptotics.BinomialResetBudget
 import GIR.Complexity.Machine.BinomialStepBoundary
 import GIR.Complexity.Polynomial.PrefixPolynomialStorage
 
+import GIR.Complexity.Machine.RetrievalMaskDistance
+import GIR.Complexity.Machine.RetrievalCutoff
+import GIR.Complexity.Machine.RetrievalCutoffParity
+
 /-! Public import root. No final ETH theorem is asserted. -/
