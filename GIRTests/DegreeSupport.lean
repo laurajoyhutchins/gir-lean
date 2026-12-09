@@ -26,4 +26,8 @@ example : DegreeBounds 2 0 4 2 (product 2 [[([1,0],-3)],[([1,2],2)]]) := by
     rcases ht with rfl | rfl <;> simp [DegreeBounds,StoredExponentsSatisfy]
   exact degreeBounds_product 2 0 _ h
 
+-- Width is the projection of the same structural support invariant.
+example {w a hi lo : Nat} {p : Poly} (h : DegreeBounds w a hi lo p) : WidthOK w p :=
+  degreeBounds_width h
+
 end GIRTests

@@ -91,6 +91,53 @@ theorem storedExponentsSatisfy_mul {P Q R : Exponent → Prop} (p q : Poly)
     StoredExponentsSatisfy R (mul p q) :=
   supported_mulFold p q [] hp hq (storedExponentsSatisfy_nil R) h
 
+/-- One occurrence-preserving fold invariant for any exponent predicate. -/
+theorem storedExponentsSatisfy_fold {P : Exponent → Prop}
+    (f : Poly → α → Poly) (xs : List α) (acc : Poly)
+    (ha : StoredExponentsSatisfy P acc)
+    (hf : ∀ a, StoredExponentsSatisfy P a → ∀ x ∈ xs,
+      StoredExponentsSatisfy P (f a x)) :
+    StoredExponentsSatisfy P (xs.foldl f acc) := by
+  induction xs generalizing acc with
+  | nil => exact ha
+  | cons x xs ih =>
+    apply ih _ (hf acc ha x (by simp))
+    intro a ha y hy
+    exact hf a ha y (by simp [hy])
+
+/-- Width is the specialization of stored support to the exponent length. -/
+def WidthOK (u : Nat) (p : Poly) : Prop :=
+  StoredExponentsSatisfy (fun e => e.length = u) p
+
+theorem width_scalar (u : Nat) (z : Int) : WidthOK u (scalar u z) :=
+  storedExponentsSatisfy_scalar u z (by simp)
+
+theorem width_add (u : Nat) (p q : Poly) (hp : WidthOK u p) (hq : WidthOK u q) :
+    WidthOK u (add p q) :=
+  storedExponentsSatisfy_add p q hp hq
+
+theorem width_neg (u : Nat) (p : Poly) (hp : WidthOK u p) : WidthOK u (neg p) :=
+  storedExponentsSatisfy_neg p hp
+
+theorem width_mul (u : Nat) (p q : Poly) (hp : WidthOK u p) (hq : WidthOK u q) :
+    WidthOK u (mul p q) := by
+  apply storedExponentsSatisfy_mul p q hp hq
+  intro e f he hf
+  simp [List.length_zipWith, he, hf]
+
+theorem width_fold_product (u : Nat) (ps : List Poly) (a : Poly) (ha : WidthOK u a)
+    (hp : ∀ p ∈ ps, WidthOK u p) : WidthOK u (ps.foldl mul a) :=
+  storedExponentsSatisfy_fold mul ps a ha (fun acc hacc p hp' =>
+    width_mul u acc p hacc (hp p hp'))
+
+theorem width_product (u : Nat) (ps : List Poly) (h : ∀ p ∈ ps, WidthOK u p) :
+    WidthOK u (product u ps) :=
+  width_fold_product u ps (scalar u 1) (width_scalar u 1) h
+
+#print axioms storedExponentsSatisfy_fold
+#print axioms width_mul
+#print axioms width_product
+
 /-- Equal widths prevent zipWith from silently dropping coordinates. -/
 theorem exponent_zipAdd_sum_eq (e f : Exponent) (h : e.length = f.length) :
     (List.zipWith (·+·) e f).sum = e.sum + f.sum := by
@@ -118,6 +165,11 @@ def DegreeBounds (width axis totalUpper axisLower : Nat) (p : Poly) : Prop :=
   StoredExponentsSatisfy (fun e => e.length = width ∧ e.sum ≤ totalUpper ∧
     (axis < width → axisLower ≤ e[axis]!)) p
 
+/-- Forget numerical bounds without proving width a second time. -/
+theorem degreeBounds_width {w a hi lo : Nat} {p : Poly}
+    (hp : DegreeBounds w a hi lo p) : WidthOK w p :=
+  storedExponentsSatisfy_mono hp (fun _ h => h.1)
+
 theorem degreeBounds_nil (w a hi lo : Nat) : DegreeBounds w a hi lo [] :=
   storedExponentsSatisfy_nil _
 
@@ -134,14 +186,11 @@ theorem degreeBounds_fold_add_if (w a hi lo : Nat) (xs : List α) (f : α → Po
     (ok : α → Bool) (acc : Poly) (ha : DegreeBounds w a hi lo acc)
     (hf : ∀ x ∈ xs, DegreeBounds w a hi lo (f x)) :
     DegreeBounds w a hi lo (xs.foldl (fun p x => if ok x then add p (f x) else p) acc) := by
-  induction xs generalizing acc with
-  | nil => exact ha
-  | cons x xs ih =>
-    simp only [List.foldl_cons]
-    apply ih _ _ (fun y hy => hf y (by simp [hy]))
-    split
-    · exact degreeBounds_add _ _ ha (hf x (by simp))
-    · exact ha
+  apply storedExponentsSatisfy_fold _ xs acc ha
+  intro p hp x hx
+  split
+  · exact degreeBounds_add _ _ hp (hf x hx)
+  · exact hp
 
 /-- Finite sums preserve a shared degree window, including the empty sum. -/
 theorem degreeBounds_sumPolys {w a hi lo : Nat} (ps : List Poly)

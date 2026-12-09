@@ -50,34 +50,27 @@ theorem schemeLinearPart_degreeBounds (s : Scheme I H) (eta : H) (axis : Nat)
   let lo : Nat := if remote then 1 else 0
   have hterms : ∀ t ∈ s.terms i, t.degree.length = s.width ∧ t.degree.sum ≤ hi :=
     fun t ht => ⟨hw t ht,term_totalDegree_le_incidenceMaxTotalDegree s i t ht⟩
-  have aux (ts : List LinearTerm) (acc : Poly)
-      (ht : ∀ t ∈ ts, t.degree.length = s.width ∧ t.degree.sum ≤ hi)
-      (ha : DegreeBounds s.width axis hi lo acc) :
-      DegreeBounds s.width axis hi lo (ts.foldl (fun acc t =>
-        if (t.degree[axis]! != 0) == remote && x t.varId then
-          insertTerm t.degree t.coefficient acc else acc) acc) := by
-    induction ts generalizing acc with
-    | nil => exact ha
-    | cons t ts ih =>
-      simp only [List.foldl_cons]
-      apply ih _ (fun v hv => ht v (by simp [hv]))
-      split
-      · rename_i h
-        have hb := ht t (by simp)
-        apply storedExponentsSatisfy_insert _ _ _ _ ha
-        refine ⟨hb.1,hb.2,?_⟩
-        intro _
-        cases hr : remote
-        · simp [lo,hr]
-        · have hn : t.degree[axis]! ≠ 0 := by simpa [hr] using (Bool.and_eq_true_iff.mp h).1
-          simp only [lo,hr,ite_true]; exact Nat.one_le_iff_ne_zero.mpr hn
-      · exact ha
   unfold schemeLinearPart
   dsimp only
-  apply aux _ _ hterms
-  cases hr : remote
-  · simpa [lo,hr] using degreeBounds_mono (degreeBounds_scalar s.width axis (s.adviceConstant eta i)) (Nat.zero_le hi) (Nat.le_refl 0)
-  · simpa [scalar,insertTerm,hr,lo] using degreeBounds_nil s.width axis hi 1
+  change DegreeBounds s.width axis hi lo _
+  have hinit : DegreeBounds s.width axis hi lo
+      (scalar s.width (if remote then 0 else s.adviceConstant eta i)) := by
+    cases hr : remote
+    · simpa [lo,hr] using degreeBounds_mono (degreeBounds_scalar s.width axis (s.adviceConstant eta i)) (Nat.zero_le hi) (Nat.le_refl 0)
+    · simpa [scalar,insertTerm,hr,lo] using degreeBounds_nil s.width axis hi 1
+  apply storedExponentsSatisfy_fold _ _ _ hinit
+  intro acc ha t ht
+  split
+  · rename_i h
+    have hb := hterms t ht
+    apply storedExponentsSatisfy_insert _ _ _ _ ha
+    refine ⟨hb.1,hb.2,?_⟩
+    intro _
+    cases hr : remote
+    · simp [lo,hr]
+    · have hn : t.degree[axis]! ≠ 0 := by simpa [hr] using (Bool.and_eq_true_iff.mp h).1
+      simp only [lo,hr,ite_true]; exact Nat.one_le_iff_ne_zero.mpr hn
+  · exact ha
 
 #print axioms term_totalDegree_le_incidenceMaxTotalDegree
 #print axioms schemeLinearPart_degreeBounds
