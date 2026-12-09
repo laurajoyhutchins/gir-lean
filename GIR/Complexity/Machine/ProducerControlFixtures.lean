@@ -2,6 +2,8 @@ import GIR.Complexity.Machine.ProducerAdviceArchive
 import GIR.Complexity.Machine.ProducerLayout
 import GIR.Complexity.Machine.ProducerControllerAdmission
 import GIR.Complexity.Machine.ProducerClusterWidth
+import GIR.Complexity.Machine.ProducerDigitQuery
+import GIR.Complexity.Machine.ProducerIndexedRecord
 
 /-! Diagnostic fixtures run the actual compiled fixed instruction table.
 Fuel is only a test termination guard; it is not a machine cost theorem. -/
@@ -123,5 +125,35 @@ def clusterWidthCheck (labels : List Nat) (color : Nat) : Bool :=
 #guard clusterWidthCheck [7,7,0,2,7] 7
 #guard clusterWidthCheck [0,1,2] 6
 #guard clusterWidthCheck [3,3,3,3] 3
+
+def digitQueryCheck (n : Nat) : Bool :=
+  let p := compiled GIR.Complexity.ProducerDigitQuery.command 0 0
+  let c : BitProgram.Cfg 3 3 _ := ⟨some p.entry,fun _ => true,
+    fun i => if i = 0 then radixWord n else []⟩
+  let f := runFor p 20000 c
+  f.pc.isNone &&
+    f.stacks 0 == (SqrtLogSpace.DisjointReuse.binaryNat n).reverse &&
+    f.stacks 1 == [] && f.stacks 2 == []
+
+#guard digitQueryCheck 0
+#guard digitQueryCheck 1
+#guard digitQueryCheck 2
+#guard digitQueryCheck 7
+#guard digitQueryCheck 16
+
+def indexedCheck (pre : List (List Bool)) (selected : List Bool)
+    (rest : List (List Bool)) : Bool :=
+  let p := compiled GIR.Complexity.ProducerIndexedRecord.command 0 1
+  let c : BitProgram.Cfg 5 3 _ := ⟨some p.entry,fun _ => true,
+    fun i => if i = 0 then ProgramEncoding.encodeRecords (pre++selected::rest)
+      else if i = 2 then radixWord pre.length else []⟩
+  let f := runFor p 20000 c
+  f.pc.isNone && f.stacks 0 == ProgramEncoding.encodeRecords rest &&
+    f.stacks 1 == selected.reverse && f.stacks 2 == []
+
+#guard indexedCheck [] [false,true] [[true]]
+#guard indexedCheck [[]] [] [[false,true]]
+#guard indexedCheck [[true,false],[],[true,true]] [false,false,true] []
+#guard indexedCheck [[false],[true,true]] [true,false] [[true],[]]
 
 end GIR.Complexity.ProducerControl.Fixtures
