@@ -73,7 +73,9 @@ theorem reset_eval (d : Data) (h55 : d.stacks 55 = []) (h108 : d.stacks 108 = []
   rw [hc109] at hv
   refine ⟨e,?_,?_,?_,?_,?_,?_⟩
   · have ht := ha.seq (hb.seq (hc.seq (hv.seq he)))
-    convert ht using 1 <;> omega
+    rw [show 2*(d.stacks 104).length+7*(d.stacks 109).length+11 =
+      (2*(d.stacks 104).length+3)+(1+(1+((7*(d.stacks 109).length+5)+1))) by omega]
+    exact ht
   · rw [hes]; simp
   · rw [hes]; simp
   · intro i hi hj
