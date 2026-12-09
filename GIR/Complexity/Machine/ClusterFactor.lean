@@ -24,7 +24,7 @@ def value (k : Nat) (p : Prepared) : Job → Poly
   | .clause js => ClausePacket.jobValue k p js
   | .remote j => RetrievalAssembly.jobPoly p (remoteJob j)
 def cost (k H : Nat) (p : Prepared) : Job → Nat
-  | .clause js => 2+ClausePacket.jobCost k H p js
+  | .clause js => 3+ClausePacket.jobCost k H p js
   | .remote j => 3+RetrievalFactorStream.jobCost k H p (remoteJob j)
 
 def remoteRegs : Fin 142 → Fin 297 := Fin.castAdd 155
@@ -110,6 +110,102 @@ theorem product_eval (W D A : Nat) (js : List Job)
     (suffix : List Bool) (v pr found : Bool) :=
   FusedPolynomialProducer.product_eval command ClausePacket.inputPort ClausePacket.outputPort
     W D A js packet factor budget hkernel hf a ha suffix v pr found
+
+
+def admittedJob (p : Prepared) (n k D : Nat) : Job → Prop
+  | .clause js => js.length ≤ D ∧
+      ∀ j ∈ js, RetrievalFactorStream.admittedJob p n k (LiteralProducer.localJob j)
+  | .remote j => 1 ≤ D ∧ RetrievalFactorStream.admittedJob p n k (remoteJob j)
+
+theorem placed_job_eval (g k n d H D : Nat) (f : GIR.CNF.Formula)
+    (hg : 0 < g) (hcolor : g ≤ 2^H)
+    (hv : validGraph n (f.map (List.map Prod.fst)) = true) (j : Job)
+    (hj : admittedJob (prepare (place g k n (f.map (List.map Prod.fst))) d f) n k D j) :
+    let p := prepare (place g k n (f.map (List.map Prod.fst))) d f
+    KeysWithin (BoundedKey (2*k) D) (value k p j) ∧
+      (keys (value k p j)).Nodup ∧ coefficientMass (value k p j) ≤ 2^((4*k+2)*D+1) ∧
+      (∀ a : Data, a.stacks ClausePacket.inputPort = payload k p j →
+        (∀ i : Fin 239, i ≠ ClausePacket.inputPort → a.stacks i = []) →
+        ∃ t b, Eval command t a b ∧ t ≤ cost k H p j ∧
+          b.stacks ClausePacket.outputPort = word (value k p j)) := by
+  let p := prepare (place g k n (f.map (List.map Prod.fst))) d f
+  cases j with
+  | clause js =>
+    obtain ⟨hsize,hjs⟩ := hj
+    obtain ⟨hk,hn,hm⟩ := ClausePacket.jobValue_admitted g k n d H f hg hcolor hv js hjs
+    refine ⟨?_,hn,hm.trans (Nat.pow_le_pow_right (by decide)
+      (Nat.add_le_add_right (Nat.mul_le_mul_left (4*k+2) hsize) 1)),?_⟩
+    · intro e he
+      have h := hk e he
+      exact ⟨h.1,fun x hx => (h.2 x hx).trans hsize⟩
+    · intro a hs hz
+      have h := command_eval false (ClausePacket.jobPayload k p js) (ClausePacket.jobValue k p js)
+        (ClausePacket.jobCost k H p js) a hs hz (by
+          intro _ b hb hc
+          obtain ⟨t,z,he,ht,hout,_,_,_⟩ := ClausePacket.placed_job_eval g k n d H f
+            hg hcolor hv js hjs b hb hc
+          exact ⟨t,z,he,ht,hout⟩) (by intro h; contradiction)
+      simpa [cost,p,value,Nat.add_comm] using h
+  | remote j =>
+    obtain ⟨hsize,hj⟩ := hj
+    let l := remoteJob j
+    have hjob := hj
+    obtain ⟨hi,ha,hx,he⟩ := hj
+    obtain ⟨_,_,_,hside⟩ := RetrievalFactorProducer.placed_incidence_admission
+      g k n d l.axis H f hg hcolor hv ha l.assignment hx l.advice he l.incidence hi
+    obtain ⟨hq,hm,_,hv'⟩ := hside true
+    let terms := (RetrievalCandidateTraversal.candidates p.placement p.blocks[l.incidence.copy]!).filterMap
+      (RetrievalCandidateTraversal.term l.incidence.mask d p.placement.predicates[l.incidence.edge.1]!
+        l.axis true (fun v => l.assignment[v]!))
+    have hvalue : add (scalar (2*k) 0) terms = RetrievalAssembly.jobPoly p l := by
+      simpa only [RetrievalAssembly.jobPoly,l,remoteJob,if_true,terms] using hv'
+    have hkey : KeysWithin (BoundedKey (2*k) 1) (RetrievalAssembly.jobPoly p l) := by
+      rw [← hvalue]
+      exact keysWithin_add _ _ _ (scalar_support _ _ _) hq
+    have hnodup : (keys (RetrievalAssembly.jobPoly p l)).Nodup := by
+      rw [← hvalue]
+      exact keys_add_nodup _ _ (scalar_keys_nodup _ _)
+    have hmass : coefficientMass (RetrievalAssembly.jobPoly p l) ≤ 2^(4*k+1) := by
+      rw [← hvalue]
+      exact (coefficientMass_add _ _).trans (by simpa only [if_true,terms] using hm)
+    refine ⟨?_,hnodup,hmass.trans (Nat.pow_le_pow_right (by decide) ?_),?_⟩
+    · intro e he
+      have h := hkey e he
+      exact ⟨h.1,fun x hx => (h.2 x hx).trans hsize⟩
+    · have h := Nat.mul_le_mul_left (4*k+2) hsize
+      simp only [Nat.mul_one] at h
+      omega
+    · intro a hs hz
+      have h := command_eval true (RetrievalFactorStream.jobPayload p l)
+        (RetrievalAssembly.jobPoly p l) (RetrievalFactorStream.jobCost k H p l) a hs hz
+        (by intro h; contradiction) (by
+          intro _ b hb hc
+          obtain ⟨t,z,he,ht,hout⟩ := RetrievalFactorStream.placed_job_eval g k n d H f
+            hg hcolor hv l hjob b hb hc
+          exact ⟨t,z,he,ht,hout.trans (RetrievalAssembly.jobResult_word p l)⟩)
+      simpa [cost,p,l,value,Nat.add_comm] using h
+
+/-- Complete cluster factor multiplication, in the prescribed
+clause-then-remote order. Only packet preparation and admission remain
+as inputs; no factor polynomial is preloaded. -/
+theorem placed_product_eval (g k n d H D : Nat) (f : GIR.CNF.Formula)
+    (hg : 0 < g) (hcolor : g ≤ 2^H)
+    (hv : validGraph n (f.map (List.map Prod.fst)) = true)
+    (js : List Job)
+    (hj : ∀ j ∈ js, admittedJob (prepare (place g k n (f.map (List.map Prod.fst))) d f) n k D j)
+    (a : FusedPolynomialProducer.Data 297 239)
+    (ha : FusedPolynomialProducer.invariant (2*k) a (scalar (2*k) 1))
+    (suffix : List Bool) (v pr found : Bool) :=
+  let p := prepare (place g k n (f.map (List.map Prod.fst))) d f
+  FusedPolynomialProducer.product_eval command ClausePacket.inputPort ClausePacket.outputPort
+    (2*k) D ((4*k+2)*D+1) js (payload k p) (value k p) (cost k H p)
+    (fun j hj' => (placed_job_eval g k n d H D f hg hcolor hv j (hj j hj')).2.2.2)
+    (fun j hj' =>
+      let h := placed_job_eval g k n d H D f hg hcolor hv j (hj j hj')
+      ⟨h.1,h.2.1,h.2.2.1⟩) a ha suffix v pr found
+
+#print axioms placed_job_eval
+#print axioms placed_product_eval
 
 #print axioms command_eval
 #print axioms jobs_value
