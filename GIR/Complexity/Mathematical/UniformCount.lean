@@ -1,0 +1,313 @@
+import GIR.Complexity.Mathematical.Section46
+import GIR.Complexity.CoarseStreamEnvelope
+import GIR.Complexity.ScheduledDFS
+import GIR.Results.ExactSparsification
+
+/-! Paper-level uniform composition of the explicitly charged geographic
+construction and contraction visits, the proved preloaded consumer
+allowance, and the actual count-preserving sparsification traversal.
+This is a charge theorem for the actual completed traversal, not yet
+a complete bit-time refinement of the geographic producer. -/
+namespace GIR.Complexity.Mathematical.UniformCount
+open GIR.Counting GIR.Embedding GIR.Sparsification
+open GIR.Sparsification.Traversal GIR.Sparsification.Totality
+open OAI.Algorithms.SubexponentialSAT
+open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
+open SparseCountProgram Section46 PreparedBatchProduction
+
+private theorem nonempty_rows_le (F : List (List α))
+    (h : ∀ D ∈ F, D ≠ []) : F.length ≤ (F.map List.length).sum := by
+  induction F with
+  | nil => simp
+  | cons D F ih =>
+    have hD : 1 ≤ D.length := by
+      cases D with
+      | nil => exact False.elim (h [] (by simp) rfl)
+      | cons x xs => simp
+    have ht := ih (fun E hE => h E (List.mem_cons_of_mem _ hE))
+    simp only [List.length_cons,List.map_cons,List.sum_cons]
+    omega
+
+theorem normalized_rows_le {n : Nat} (F : RawCNF n)
+    (hF : (F.map ExecCNF.clauseSet).Nodup) :
+    F.length ≤ (F.map List.length).sum+1 := by
+  induction F with
+  | nil => simp
+  | cons D F ih =>
+    have h := List.nodup_cons.mp
+      (show (ExecCNF.clauseSet D :: F.map ExecCNF.clauseSet).Nodup from hF)
+    by_cases hd : D = []
+    · subst D
+      have ht := nonempty_rows_le F (by
+        intro E he he'
+        subst E
+        exact h.1 (List.mem_map.mpr ⟨[],he,rfl⟩))
+      simp only [List.length_cons,List.map_cons,List.sum_cons,List.length_nil]
+      omega
+    · have hD : 1 ≤ D.length := by
+        cases D with
+        | nil => exact False.elim (hd rfl)
+        | cons x xs => simp
+      have ht := ih h.2
+      simp only [List.length_cons,List.map_cons,List.sum_cons]
+      omega
+
+theorem reduced_terminal_rows_le {n : Nat} (F : RawCNF n)
+    (hF : (F.map ExecCNF.clauseSet).Nodup) :
+    (GIR.Reduction.reduce n (toGIR F)).formula.length ≤
+      2*(GIR.Reduction.reduce n (toGIR F)).n+1 := by
+  have h := GIR.Reduction.reduce_clause_count_le n (toGIR F)
+  have hm := GIR.Reduction.reduce_variable_count n (toGIR F)
+  have hf := normalized_rows_le F hF
+  have hl : (toGIR F).length = F.length := by simp [toGIR]
+  rw [← toGIR_flatten_length F] at hf
+  omega
+
+/-- The coupled terminal size bound applies to the real canonical
+serialization used by scheduledSetLeaf. -/
+theorem terminal_dimensions :
+    ∃ C : Nat, ∀ n (F : SAT.CNF (Fin n)), SAT.WidthAtMost 3 F →
+      SparsePriority.select F (scheduleThreshold n) = none →
+      let t := GIR.Reduction.reduce n (toGIR (canonicalRaw F))
+      t.n ≤ C*(scheduleScale n)^4*n ∧
+        t.formula.length ≤ 2*t.n+1 ∧
+        validGraph t.n (t.formula.map (List.map Prod.fst)) = true := by
+  obtain ⟨C,hC⟩ := uniform_terminal_density
+  refine ⟨C,fun n F hw ht => ?_⟩
+  let raw := canonicalRaw F
+  have hsel : SparsePriority.select (ExecCNF.formulaSet raw) (scheduleThreshold n) = none := by
+    rw [canonicalRaw_set F]
+    exact ht
+  exact ⟨hC n raw (canonicalRaw_literal_nodup F) (canonicalRaw_clause_nodup F)
+      (canonicalRaw_width F 3 hw) hsel,
+    reduced_terminal_rows_le raw (canonicalRaw_clause_nodup F),
+    GIR.Reduction.reduce_validGraph n (toGIR raw) (canonicalRaw_validInput F hw)⟩
+
+def consumerAllowance (r N : Nat) (f : Formula) : Nat :=
+  ScheduledStreamInput.inputBound 1 r r N f +
+    ScheduledStreamInput.timeBound 1 r r N f +
+    234*scheduledBucketExponent 1 r r N f+365
+
+/-- A finite polynomial bound on the physical numeric dimensions of
+every terminal admitted under the coupled schedule. -/
+theorem terminal_dimension_polynomial (C n N m : Nat)
+    (hN : N ≤ C*(scheduleScale n)^4*n) (hm : m ≤ 2*N+1) :
+    N+m+scheduleWidth n+scheduleRate n+2 ≤ (3*C+5124)*(n+3)^15 := by
+  let X := n+3
+  let s := scheduleScale n
+  have hx : 0 < X := by dsimp [X]; omega
+  have hs : s ≤ X := by
+    have h := (Nat.log2_le_self ((n+2).log2)).trans (Nat.log2_le_self (n+2))
+    unfold s scheduleScale X
+    exact max_le (by omega) (by omega)
+  have hn : n ≤ X := by dsimp [X]; omega
+  have hN' : N ≤ C*X^15 := by
+    calc
+      _ ≤ C*s^4*n := hN
+      _ ≤ C*X^4*X := Nat.mul_le_mul (Nat.mul_le_mul_left C (Nat.pow_le_pow_left hs 4)) hn
+      _ = C*X^5 := by rw [show X^5 = X^4*X by rfl,Nat.mul_assoc]
+      _ ≤ C*X^15 := Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hx (by decide))
+  have hk : scheduleWidth n ≤ 5120*X^15 :=
+    (scheduleWidth_le n).trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hs 15))
+  have hr : scheduleRate n ≤ X^15 := by
+    change s^5 ≤ X^15
+    exact (Nat.pow_le_pow_left hs 5).trans (Nat.pow_le_pow_right hx (by decide))
+  have hpos : 1 ≤ X^15 := Nat.one_le_pow _ _ hx
+  have h3 : (3*C)*X^15 = 3*(C*X^15) := by rw [Nat.mul_assoc]
+  rw [Nat.add_mul,h3]
+  omega
+
+/-- Explicit terminal charges, including a separately verified upper
+bound for consuming the generated canonical stream. The input-volume
+charge is retained; constructing the physical stream is not assumed free. -/
+def geographicCharge (n : Nat) (F : SAT.CNF (Fin n)) : Nat :=
+  let t := GIR.Reduction.reduce n (toGIR (canonicalRaw F))
+  let r := scheduleRate n
+  preparationVisits r t.n t.formula+
+    ((scheduledBatchReceipts 1 r r t.n t.formula).map Prod.snd).sum+
+    consumerAllowance r t.n t.formula
+
+theorem geographicCharge_uniform :
+    ∃ K : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
+      ∀ n (F : SAT.CNF (Fin n)), SAT.WidthAtMost 3 F →
+        SparsePriority.select F (scheduleThreshold n) = none →
+        geographicCharge n F ≤ K*(n+3)^375*2^(H n) := by
+  obtain ⟨C,hC⟩ := terminal_dimensions
+  obtain ⟨A,hA,ha⟩ := uniform_totalVisits C
+  obtain ⟨B,hB,hb⟩ := CoarseStreamEnvelope.uniform_preloaded_rate C
+  let K := 3000*2000^5*(3*C+5124)^25
+  refine ⟨K+1,fun n => A n+B n,sublinearExponent_add hA hB,?_⟩
+  intro n F hw ht
+  let t := GIR.Reduction.reduce n (toGIR (canonicalRaw F))
+  let r := scheduleRate n
+  let X := n+3
+  let W := t.n+t.formula.length+scheduleWidth n+r+2
+  obtain ⟨hN,hm,hv⟩ := hC n F hw ht
+  have hProd := ha n t.n hN t.formula hm hv
+  have hCons := hb n t.n hN t.formula hv
+  change consumerAllowance r t.n t.formula ≤ 3000*2000^5*W^25*2^(B n) at hCons
+  have hW : W ≤ (3*C+5124)*X^15 := terminal_dimension_polynomial C n t.n t.formula.length hN hm
+  have hpow : 3000*2000^5*W^25 ≤ K*X^375 := by
+    calc
+      _ ≤ 3000*2000^5*((3*C+5124)*X^15)^25 :=
+        Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hW 25)
+      _ = _ := by
+        unfold K
+        rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_assoc]
+  have hCons' := hCons.trans (Nat.mul_le_mul_right (2^(B n)) hpow)
+  have h1 : 2^(A n) ≤ 2^(A n+B n) := Nat.pow_le_pow_right (by decide) (by omega)
+  have h2 : 2^(B n) ≤ 2^(A n+B n) := Nat.pow_le_pow_right (by decide) (by omega)
+  have hX : 1 ≤ X^375 := Nat.one_le_pow _ _ (by dsimp [X]; omega)
+  have hProd' : preparationVisits r t.n t.formula+
+      ((scheduledBatchReceipts 1 r r t.n t.formula).map Prod.snd).sum ≤
+        X^375*2^(A n+B n) := by
+    apply hProd.trans
+    simpa only [Nat.one_mul] using Nat.mul_le_mul hX h1
+  change preparationVisits r t.n t.formula+
+      ((scheduledBatchReceipts 1 r r t.n t.formula).map Prod.snd).sum+
+      consumerAllowance r t.n t.formula ≤ (K+1)*X^375*2^(A n+B n)
+  calc
+    _ ≤ X^375*2^(A n+B n)+K*X^375*2^(A n+B n) :=
+      Nat.add_le_add hProd' (hCons'.trans (Nat.mul_le_mul_left _ h2))
+    _ = _ := by rw [Nat.add_mul,Nat.one_mul,Nat.add_mul]; ac_rfl
+
+/-- A terminal bypasses the geographic service for the two trivial cases
+handled by terminalRun. One outer visit is charged in either branch. -/
+def stateCharge (n : Nat) (s : State n) : Nat :=
+  match s.pending with
+  | [] => 0
+  | node::_ =>
+    match SparsePriority.select node.formula (scheduleThreshold n) with
+    | some _ => 1
+    | none => 1 + if node.formula = ∅ ∨ n = 0 then 0 else geographicCharge n node.formula
+
+/-- Charge the actual successful callback-bearing traversal. The
+relation is proof-only: it neither repeats a count during execution
+nor changes the selector, callback, or early stopping rule. -/
+inductive ChargedVisits {n : Nat} (M : Nat) (leaf : SAT.CNF (Fin n) → Option Nat)
+    (charge : State n → Nat) : State n → Nat → Nat → Nat → Prop
+  | done (s : State n) (hp : s.pending = []) :
+      ChargedVisits M leaf charge s 0 s.total 0
+  | next {s u : State n} {t c W : Nat} (hne : s.pending ≠ [])
+      (hs : stepRun M leaf s = some u)
+      (ht : ChargedVisits M leaf charge u t c W) :
+      ChargedVisits M leaf charge s (t+1) c (charge s+W)
+
+theorem completedVisits_charged {n : Nat} {M : Nat}
+    {leaf : SAT.CNF (Fin n) → Option Nat} {s : State n} {v c : Nat}
+    (h : CompletedVisits M leaf s v c) (root : SAT.CNF (Fin n))
+    (hw : SAT.WidthAtMost 3 root) (hc : CompleteAtWidth M 3 leaf)
+    (hd : ∀ e ∈ s.pending, Descendant M root e.depth e.formula)
+    (charge : State n → Nat) (B : Nat)
+    (hcharge : ∀ u : State n,
+      (∀ e ∈ u.pending, Descendant M root e.depth e.formula) → charge u ≤ B) :
+    ∃ W, ChargedVisits M leaf charge s v c W ∧ W ≤ v*B := by
+  induction h with
+  | done s hp => exact ⟨0,.done s hp,by simp⟩
+  | @next s u t c hne hs ht ih =>
+    have hstep := stepRun_complete_reachable M 3 leaf hc root hw s hd
+    have hu : u = step M s := Option.some.inj (hs.symm.trans hstep)
+    have hdu : ∀ e ∈ u.pending, Descendant M root e.depth e.formula := by
+      rw [hu]
+      exact step_descendant M root s hd
+    obtain ⟨W,hW,hb⟩ := ih hdu
+    refine ⟨charge s+W,.next hne hs hW,?_⟩
+    have hh := Nat.add_le_add (hcharge s hd) hb
+    simpa only [Nat.add_mul,Nat.one_mul,Nat.add_comm] using hh
+
+private theorem stateCharge_bound (n : Nat) (root : SAT.CNF (Fin n))
+    (hw : SAT.WidthAtMost 3 root)
+    (B : Nat) (hB : ∀ F : SAT.CNF (Fin n), SAT.WidthAtMost 3 F →
+      SparsePriority.select F (scheduleThreshold n) = none → geographicCharge n F ≤ B)
+    (s : State n) (hd : ∀ e ∈ s.pending,
+      Descendant (scheduleThreshold n) root e.depth e.formula) :
+    stateCharge n s ≤ 1+B := by
+  unfold stateCharge
+  split
+  · omega
+  · rename_i node rest hp
+    have hnode : Descendant (scheduleThreshold n) root node.depth node.formula :=
+      hd node (by rw [hp]; simp)
+    split
+    · omega
+    · rename_i ht
+      have h := hB node.formula (hnode.widthAtMost hw) ht
+      split <;> omega
+
+/-- Exact result and a uniform subexponential aggregate charge, on the
+same actual completed traversal and its admitted terminal callbacks.
+The polynomial prefactor combines the existing DFS visit bound with
+the fixed-degree terminal allowance. No cost is inferred from rootFuel. -/
+theorem uniform_charged_count :
+    ∃ K : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
+      ∀ n (F : RawCNF n), (∀ C ∈ F, C.length ≤ 3) →
+        let r := scheduleRate n
+        let M := scheduleThreshold n
+        let leaf := terminalRun (scheduledSetLeaf (n:=n) 1 r r)
+        let root := normalize (ExecCNF.formulaSet F)
+        ∃ v W : Nat,
+          scheduledSparseRun M 1 r r F = some (rawCount F) ∧
+          ChargedVisits M leaf (stateCharge n) (initial root) v (rawCount F) W ∧
+          W ≤ K*(n+3)^381*2^(H n) := by
+  obtain ⟨A,H,hH,hterminal⟩ := geographicCharge_uniform
+  obtain ⟨B,J,hJ,hvisit⟩ := ScheduledDFS.uniform_visit_envelope
+  refine ⟨B*(A+1),fun n => J n+H n,sublinearExponent_add hJ hH,?_⟩
+  intro n F hw
+  let r := scheduleRate n
+  let M := scheduleThreshold n
+  let leaf := terminalRun (scheduledSetLeaf (n:=n) 1 r r)
+  let root := normalize (ExecCNF.formulaSet F)
+  let σ : ℚ := 1/(scheduleScale n : ℚ)
+  have hs : 0 < scheduleScale n := by have := scheduleScale_ge n; omega
+  have hσ : 0 < σ := by unfold σ; positivity
+  have hM : SparseBudget.chooseForSigma 3 σ hσ = M :=
+    SparseBudget.chooseForSigma_reciprocal 3 (scheduleScale n) hs hσ
+  have hr := schedule_parameters_valid n
+  obtain ⟨v,hex,hfuel,hTrace,hRate⟩ :=
+    scheduledSparseRun_actual_visit_bound F σ hσ hw 1 r r hr.1 hr.2.1 hr.2.2
+  dsimp only at hex hfuel hTrace hRate
+  rw [hM] at hex hTrace hRate
+  have hRate' : (v : ℝ) ≤
+      ((SparseCharging.depthConstant 3 M*n+1 : Nat) : ℝ)^2 *
+        (2:ℝ)^((n:ℝ)/scheduleScale n) := by
+    have he : (σ:ℝ)*(n:ℝ) = (n:ℝ)/scheduleScale n := by
+      simp [σ,div_eq_mul_inv,mul_comm]
+    rw [he] at hRate
+    exact hRate
+  have hv := hvisit n v hRate'
+  have hc : CompleteAtWidth M 3 leaf := scheduledTerminal_exact_at_width M 1 r r hr.1 hr.2.1 hr.2.2
+  have hroot : SAT.WidthAtMost 3 root :=
+    widthAtMost_of_subset (normalize_subset _) (formulaSet_width_le F hw)
+  have hd : ∀ e ∈ (initial root).pending, Descendant M root e.depth e.formula := by
+    intro e he
+    simp only [initial,List.mem_singleton] at he
+    subst e
+    exact .root
+  let P := A*(n+3)^375*2^(H n)
+  obtain ⟨W,hW,hb⟩ := completedVisits_charged hTrace root hroot hc hd
+    (stateCharge n) (1+P) (stateCharge_bound n root hroot P (hterminal n))
+  refine ⟨v,W,hex,hW,?_⟩
+  have hp : 1 ≤ (n+3)^375*2^(H n) :=
+    Nat.mul_pos (Nat.pow_pos (by omega)) (Nat.two_pow_pos _)
+  have hP : 1+P ≤ (A+1)*(n+3)^375*2^(H n) := by
+    unfold P
+    rw [Nat.add_mul,Nat.one_mul,Nat.add_mul]
+    omega
+  calc
+    _ ≤ v*(1+P) := hb
+    _ ≤ (B*(n+3)^6*2^(J n))*((A+1)*(n+3)^375*2^(H n)) :=
+      Nat.mul_le_mul hv hP
+    _ = _ := by
+      rw [show (n+3)^381 = (n+3)^6*(n+3)^375 by rw [← Nat.pow_add],
+        show (2:Nat)^(J n+H n) = 2^(J n)*2^(H n) by rw [Nat.pow_add]]
+      ac_rfl
+
+#print axioms normalized_rows_le
+#print axioms reduced_terminal_rows_le
+#print axioms terminal_dimensions
+#print axioms terminal_dimension_polynomial
+#print axioms geographicCharge_uniform
+#print axioms completedVisits_charged
+#print axioms stateCharge_bound
+#print axioms uniform_charged_count
+end GIR.Complexity.Mathematical.UniformCount
