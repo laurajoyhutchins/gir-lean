@@ -153,5 +153,8 @@ import GIR.Complexity.Machine.RetrievalCutoffParity
 import GIR.Complexity.Machine.SignedRetrieval
 import GIR.Complexity.Machine.CanonicalTermFrame
 import GIR.Complexity.Machine.RetrievalTerm
+import GIR.Complexity.Machine.RetrievalCoordinates
+import GIR.Complexity.Machine.RetrievalFactorEmission
+import GIR.Complexity.Machine.PhysicalRetrievalFactor
 
 /-! Public import root. No final ETH theorem is asserted. -/
