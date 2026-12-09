@@ -1,0 +1,214 @@
+import GIR.Complexity.Machine.ClusterLifecycle
+import GIR.Complexity.Machine.OrderedAssignmentExecution
+
+/-! The actual assignment controller, with an admitted branch consisting
+of physical factor preparation, the fixed multiplication/accumulation
+machine and charged reset. A rejected assignment executes only the
+physical check and the branch guard. The check and preparation services
+are fixed Cmd values, with actual Eval contracts supplied by the
+geographic producer. They are not atomic semantic callbacks. -/
+namespace GIR.Complexity.ClusterAssignmentController
+open GIR.Counting GIR.Algebra GIR.Scheme GIR.Geography GIR.RobustRetrieval
+open OAI.Algorithms.SubexponentialSAT
+open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
+open BitProgram StructuredCalls ProgramEncoding
+open PreparedBatchProduction Mathematical.ProducerResources
+open PrefixPolynomialStorage ClusterAssignmentAdmission ProducerControl
+
+abbrev Data (R S : Nat) := StructuredProgram.State (150+R) (113+S)
+abbrev Code (R S : Nat) := Cmd (150+R) (113+S)
+
+def regs (R : Nat) (i : Fin 145) : Fin (150+R) := ⟨i.val,by omega⟩
+def stackMap (S : Nat) (i : Fin 110) : Fin (113+S) := ⟨i.val,by omega⟩
+theorem regs_inj (R : Nat) : Function.Injective (regs R) :=
+  fun _ _ h => Fin.ext (congrArg (fun j : Fin (150+R) => j.val) h)
+theorem stackMap_inj (S : Nat) : Function.Injective (stackMap S) :=
+  fun _ _ h => Fin.ext (congrArg (fun j : Fin (113+S) => j.val) h)
+def view {R S : Nat} (d : Data R S) : ClusterProducerReset.Data :=
+  projectState (regs R) (stackMap S) d
+
+def flag (R : Nat) : Fin (150+R) := ⟨145,by omega⟩
+def ports (R S : Nat) : Ports (150+R) (113+S) :=
+  ⟨⟨146,by omega⟩,⟨147,by omega⟩,⟨148,by omega⟩,⟨149,by omega⟩,
+    ⟨110,by omega⟩,⟨111,by omega⟩,⟨112,by omega⟩⟩
+theorem ports_valid (R S : Nat) : Valid (ports R S) := by
+  constructor <;> decide
+
+def accepted (R S : Nat) : Code R S :=
+  liftCommand ClusterLifecycle.accepted 0 0 (regs R) (stackMap S)
+def visit {R S : Nat} (check prepare : Code R S) : Code R S :=
+  .seq check (.ite (flag R) (.seq prepare (accepted R S)) (.base .skip))
+def command {R S : Nat} (check prepare : Code R S) : Code R S :=
+  assignments (ports R S) (visit check prepare)
+
+def Boundary {R S : Nat} (W M : Nat) (emit : Mask → Option Poly)
+    (P : Data R S → Prop) (seen : List Mask) (d : Data R S) : Prop :=
+  ClusterLifecycle.boundary W M (sumPrefix emit seen seen.length) (view d) ∧ P d
+
+def Prepared {R S : Nat} (W M : Nat) (emit : Mask → Option Poly)
+    (P : Data R S → Prop) (seen : List Mask) (d : Data R S) : Prop :=
+  ClusterLifecycle.ready W M (sumPrefix emit seen seen.length) (view d) ∧ P d
+
+/-- Additional source archives live outside the arithmetic workspace.
+This frame assumption states exactly which physical data the services
+need to retain, independently of the cluster sum or proof-side history. -/
+def ServiceFrame {R S : Nat} (P : Data R S → Prop) : Prop :=
+  ∀ a b, (∀ i : Fin (150+R), 145 ≤ i.val → b.regs i = a.regs i) →
+    (∀ i : Fin (113+S), 110 ≤ i.val → b.stacks i = a.stacks i) →
+    P a → P b
+
+theorem boundary_stable {R S : Nat} (W M : Nat) (emit : Mask → Option Poly)
+    (P : Data R S → Prop)
+    (hP : ∀ a b, Outside (ports R S) a b → P a → P b) :
+    Stable (ports R S) (Boundary W M emit P) := by
+  intro z a b h ha
+  have hv : view b = view a := by
+    apply congrArg₂ StructuredProgram.State.mk
+    · funext i
+      change b.regs (regs R i) = a.regs (regs R i)
+      apply h.1 <;> intro hh
+      all_goals
+        have hval := congrArg (fun j : Fin (150+R) => j.val) hh
+        simp [regs,ports] at hval
+        omega
+    · funext i
+      change b.stacks (stackMap S i) = a.stacks (stackMap S i)
+      apply h.2 <;> intro hh
+      all_goals
+        have hval := congrArg (fun j : Fin (113+S) => j.val) hh
+        simp [stackMap,ports] at hval
+        omega
+  exact ⟨hv ▸ ha.1,hP a b h ha.2⟩
+
+/-- One concrete controller leaf. The two service obligations require
+actual physical execution and exact checked/serialized output on the
+same live state and actual assignment path. They preserve all enclosing
+controller ports and the arithmetic boundary. -/
+theorem leaf_contract {R S : Nat} (r N : Nat) (f : GIR.CNF.Formula)
+    (hr : 3 ≤ r) (hv : validGraph N (f.map (List.map Prod.fst)) = true)
+    (eta gamma : List Int)
+    (he : eta ∈ adviceVectors (preparedView (scheduledPrepared 1 r r N f)).domains)
+    (axis color : Nat) (mask : Mask)
+    (check prepare : Code R S) (C F : Nat) (P : Data R S → Prop)
+    (hP : ServiceFrame P) :
+    let s := preparedView (scheduledPrepared 1 r r N f)
+    let emit := emission s (s.unpack eta) (s.unpack gamma) axis color mask
+    let M := producerDimension r N f
+    let A := Boundary s.width M emit P
+    let Ap := Prepared s.width M emit P
+    (∀ seen path rest cap d, assignmentWords s axis color = seen++path.reverse::rest →
+      MaskRep (ports R S) A ⟨0,cap,path,true,true,seen⟩ d →
+      ∃ n e, n ≤ C ∧ Eval check n d e ∧
+        MaskRep (ports R S) A ⟨0,cap,path,true,true,seen⟩ e ∧
+        e.regs (flag R) = s.localChecks (s.unpack eta) (s.unpack gamma) axis color
+          (clusterAssignment s axis color path.reverse)) →
+    (∀ seen path rest cap d, assignmentWords s axis color = seen++path.reverse::rest →
+      s.localChecks (s.unpack eta) (s.unpack gamma) axis color
+        (clusterAssignment s axis color path.reverse) = true →
+      MaskRep (ports R S) A ⟨0,cap,path,true,true,seen⟩ d →
+      ∃ n e, n ≤ F ∧ Eval prepare n d e ∧
+        MaskRep (ports R S) Ap ⟨0,cap,path,true,true,seen⟩ e ∧
+        (view e).stacks 107 = encodeRecords
+          ((clusterFactors s (s.unpack eta) axis color (s.incidences.zip mask)
+            (clusterAssignment s axis color path.reverse)).map FactorListFold.encode)) →
+    OrderedLeafContract (ports R S) (visit check prepare) A
+      (C+F+ClusterLifecycle.allowance M+2) (assignmentWords s axis color) := by
+  dsimp only
+  let s := preparedView (scheduledPrepared 1 r r N f)
+  let emit := emission s (s.unpack eta) (s.unpack gamma) axis color mask
+  let M := producerDimension r N f
+  let A := Boundary s.width M emit P
+  let Ap := Prepared s.width M emit P
+  intro hcheck hprepare seen path rest cap d hsplit hd
+  obtain ⟨c,a,hc,hea,ha,hflag⟩ := hcheck seen path rest cap d hsplit hd
+  let x := clusterAssignment s axis color path.reverse
+  by_cases hg : s.localChecks (s.unpack eta) (s.unpack gamma) axis color x = true
+  · obtain ⟨p,b,hp,heb,hb,hsource⟩ := hprepare seen path rest cap a hsplit hg ha
+    obtain ⟨t,out,ht,htcost,hout⟩ := ClusterLifecycle.accepted_eval r N f hr hv
+      eta gamma he axis color mask seen path.reverse rest (view b) hsplit hg hb.2.2.2.2.2.1 hsource
+    let e := embedState (regs R) (stackMap S) b out
+    have he' := eval_liftCommand_from_state ClusterLifecycle.accepted 0 0
+      (regs R) (stackMap S) b (regs_inj R) (stackMap_inj S) ht
+    have hview : view e = out :=
+      projectState_embed (regs R) (stackMap S) b out (regs_inj R) (stackMap_inj S)
+    have hregs (i : Fin (150+R)) (hi : 145 ≤ i.val) : e.regs i = b.regs i := by
+      apply embedState_register_frame
+      rintro ⟨j,hj⟩
+      have hh := congrArg (fun v : Fin (150+R) => v.val) hj
+      change j.val = i.val at hh
+      omega
+    have hstacks (i : Fin (113+S)) (hi : 110 ≤ i.val) : e.stacks i = b.stacks i := by
+      apply embedState_stack_frame
+      rintro ⟨j,hj⟩
+      have hh := congrArg (fun v : Fin (113+S) => v.val) hj
+      change j.val = i.val at hh
+      omega
+    have hA : A (appendAssignment path.reverse seen) e := by
+      change ClusterLifecycle.boundary s.width M
+        (sumPrefix emit (seen++[path.reverse]) (seen++[path.reverse]).length) (view e) ∧ P e
+      rw [hview]
+      exact ⟨hout,hP b e hregs hstacks hb.2.2.2.2.2.2⟩
+    have hflag' : a.regs (flag R) = true := hflag.trans hg
+    have hbranch : Eval (.ite (flag R) (.seq prepare (accepted R S)) (.base .skip))
+        (p+(t+1)+1) a e := .ite_true hflag' (heb.seq he')
+    refine ⟨c+(p+(t+1)+1),e,by omega,hea.seq hbranch,?_⟩
+    rcases hb with ⟨hR,hD,hN,hC,hPath,_⟩
+    exact ⟨(hregs _ (by decide)).trans hR,(hregs _ (by decide)).trans hD,
+      (hstacks _ (by decide)).trans hN,(hstacks _ (by decide)).trans hC,
+      (hstacks _ (by decide)).trans hPath,hA⟩
+  · have hfalse : s.localChecks (s.unpack eta) (s.unpack gamma) axis color x = false := by
+      cases h : s.localChecks (s.unpack eta) (s.unpack gamma) axis color x
+      · rfl
+      · exact False.elim (hg h)
+    have hemit : emit path.reverse = none := by
+      simp [emit,emission,x,hfalse]
+    have hbranch : Eval (.ite (flag R) (.seq prepare (accepted R S)) (.base .skip)) 1 a a :=
+      .ite_false (hflag.trans hfalse) (.base (.skip _))
+    rcases ha with ⟨hR,hD,hN,hC,hPath,hA⟩
+    have hA' : A (appendAssignment path.reverse seen) a := by
+      change ClusterLifecycle.boundary s.width M
+        (sumPrefix emit (seen++[path.reverse]) (seen++[path.reverse]).length) (view a) ∧ P a
+      rw [ClusterLifecycle.next_prefix,hemit]
+      exact hA
+    exact ⟨c+1,a,by omega,hea.seq hbranch,⟨hR,hD,hN,hC,hPath,hA'⟩⟩
+
+/-- Complete assignment-controller execution with an exact final
+cluster polynomial, including all repeated reseeding and rejected
+assignment branches. The remaining caller obligations are the measured
+physical check and factor producer service contracts above. -/
+theorem command_eval {R S : Nat} (s : Scheme I H) (eta gamma : H)
+    (axis color W M : Nat) (mask : Mask)
+    (check prepare : Code R S) (B : Nat) (P : Data R S → Prop)
+    (hP : ∀ a b, Outside (ports R S) a b → P a → P b)
+    (contract : OrderedLeafContract (ports R S) (visit check prepare)
+      (Boundary W M (emission s eta gamma axis color mask) P) B
+      (assignmentWords s axis color))
+    (d : Data R S) (down running : Bool)
+    (initial : MaskRep (ports R S) (Boundary W M (emission s eta gamma axis color mask) P)
+      ⟨((List.range s.variables.length).filter (fun j => s.variables[j]![axis]! == color)).length,
+       ((List.range s.variables.length).filter (fun j => s.variables[j]![axis]! == color)).length,
+       [],down,running,[]⟩ d) :
+    let n := ((List.range s.variables.length).filter (fun j => s.variables[j]![axis]! == color)).length
+    ∃ t e, t ≤ (2*maskNodeCount n n)*(B+11)+3 ∧
+      Eval (command check prepare) t d e ∧
+      ClusterLifecycle.boundary W M (schemeClusterSum s eta gamma axis color
+        (s.incidences.zip mask)) (view e) ∧ P e ∧
+      e.stacks (ports R S).remaining = List.replicate n true ∧
+      e.stacks (ports R S).budget = List.replicate n true ∧
+      e.stacks (ports R S).path = [] := by
+  dsimp only
+  let n := ((List.range s.variables.length).filter (fun j => s.variables[j]![axis]! == color)).length
+  obtain ⟨t,e,ht,he,hR,hD,hN,hC,hPath,hA⟩ := ordered_assignments_eval
+    (ports R S) (ports_valid R S) (visit check prepare)
+    (Boundary W M (emission s eta gamma axis color mask) P)
+    (boundary_stable W M _ P hP) B n contract d down running initial
+  change Boundary W M (emission s eta gamma axis color mask) P
+    (assignmentWords s axis color) e at hA
+  unfold Boundary at hA
+  rw [full_sum] at hA
+  exact ⟨t,e,ht,he,hA.1,hA.2,hN,hC,hPath⟩
+
+#print axioms boundary_stable
+#print axioms leaf_contract
+#print axioms command_eval
+end GIR.Complexity.ClusterAssignmentController
