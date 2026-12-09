@@ -191,13 +191,75 @@ theorem dense_mul (c a : Nat) (p q : Poly) :
   intro j _
   cases cellProduct c a i j <;> simp [Int.mul_comm] <;> rfl
 
-/-- Observation of the first-owner block without the original exponent keys. -/
+theorem cells_base_le (c a : Nat) : c+1 ≤ cells c a := by
+  induction a with
+  | zero => exact Nat.le_refl _
+  | succ a ih =>
+    simp only [cells]
+    exact Nat.le_trans ih (Nat.le_mul_of_pos_left _ (by omega))
+
+theorem owned_decode_iff (c a i : Nat) (hi : i < cells c a) :
+    ownedKey c a (decode c a i) = true ↔ cells c a - (c+1) ≤ i := by
+  induction a generalizing i with
+  | zero => simp [ownedKey, decode, cells] at hi ⊢; omega
+  | succ a ih =>
+    have hpos := cells_pos c a
+    have hm := Nat.mod_lt i hpos
+    have hd : i / cells c a < c+2 := (Nat.div_lt_iff_lt_mul hpos).2 hi
+    have hb := cells_base_le c a
+    have hsplit := Nat.div_add_mod i (cells c a)
+    have hmul : cells c a*(c+1) + cells c a = (c+2)*cells c a := by
+      rw [Nat.mul_comm (c+2)]; exact (Nat.mul_succ (cells c a) (c+1)).symm
+    simp only [decode, ownedKey, Bool.and_eq_true, beq_iff_eq, ih _ hm, cells]
+    constructor
+    · rintro ⟨h,hr⟩
+      rw [h] at hsplit
+      rw [← hmul]
+      omega
+    · intro h
+      have hq : i / cells c a = c+1 := by
+        by_cases hn : i / cells c a = c+1
+        · exact hn
+        · have hle : i / cells c a + 1 ≤ c+1 := by omega
+          have hx := Nat.mul_le_mul_left (cells c a) hle
+          rw [Nat.mul_add, Nat.mul_one] at hx
+          omega
+      rw [hq] at hsplit
+      rw [← hmul] at h
+      exact ⟨hq, by omega⟩
+
+private theorem cellSum_suffix (b n : Nat) (f : Nat → Int) :
+    cellSum (b+n) (fun i => if b ≤ i then f i else 0) =
+      cellSum n (fun i => f (b+i)) := by
+  induction n with
+  | zero =>
+    simp only [Nat.add_zero, cellSum]
+    rw [cellSum_congr b _ (fun _ => 0) (by intro i hi; simp [show ¬ b ≤ i by omega]), cellSum_zero]
+  | succ n ih =>
+    rw [Nat.add_succ, cellSum, ih, cellSum]
+    simp
+
+/-- Read only the final contiguous block of c+1 owned coefficients. -/
 def ownedTable (c a : Nat) (t : Table c a) : Int :=
-  cellSum (cells c a) (fun i => (if ownedKey c a (decode c a i) then 1 else 0) * read c a t i)
+  cellSum (c+1) (fun i => read c a t (cells c a - (c+1)+i))
 
 theorem dense_owned (c a : Nat) (p : Poly) : ownedTable c a (dense c a p) = ownedSum c a p := by
   unfold ownedTable
-  rw [← dense_observe, ownedSum_observe]
+  let b := cells c a - (c+1)
+  have hb : b+(c+1) = cells c a := Nat.sub_add_cancel (cells_base_le c a)
+  rw [← cellSum_suffix b (c+1), hb]
+  have hscan : cellSum (cells c a) (fun i => if b ≤ i then read c a (dense c a p) i else 0) =
+      cellSum (cells c a) (fun i => (if ownedKey c a (decode c a i) then 1 else 0) * read c a (dense c a p) i) := by
+    apply cellSum_congr
+    intro i hi
+    have h := owned_decode_iff c a i hi
+    by_cases hbi : b ≤ i
+    · have ht : ownedKey c a (decode c a i) = true := h.mpr hbi
+      simp [hbi, ht]
+    · have ht : ownedKey c a (decode c a i) = false := by
+        cases he : ownedKey c a (decode c a i) <;> simp_all [b]
+      simp [hbi, ht]
+  rw [hscan, ← dense_observe, ownedSum_observe]
   apply observe_congr
   intro e
   have h := project_owned c a e
@@ -222,6 +284,7 @@ example : ownedTable 0 0 (dense 0 0 [([0,17],4),([1,0],9),([],8)]) = 4 := by dec
 #print axioms projected_mul_observe
 #print axioms dense_observe
 #print axioms dense_mul
+#print axioms owned_decode_iff
 #print axioms dense_owned
 
 end GIR.Algebra.OwnershipQuotient
