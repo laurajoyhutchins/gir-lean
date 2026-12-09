@@ -6,7 +6,7 @@ raw masks, addresses, assignment and advice records; it contains no
 retrieval coefficient, selected term, or final polynomial. The two
 unused global stack slots are the packet source and reader scratch. -/
 namespace GIR.Complexity.RetrievalFactorProducer
-open GIR.Algebra GIR.Geography GIR.RobustRetrieval
+open GIR.Algebra GIR.Geography GIR.RobustRetrieval GIR.Scheme
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls ProgramEncoding
@@ -169,13 +169,7 @@ theorem packetCommand_eval
       (fun i => assignment[i]!))
     ∃ n b next, Eval packetCommand n a b ∧
       n ≤ ProducerFieldLoader.loadCost (packetFields s d W xs axis remote assignment entries vs)+5+
-        ((if remote then 1 else 5+((hintKeys s.length d).zip vs).length*
-          (42*s.length+60*B+289)+AdviceTableTraversal.finalizerCost B+
-          1+AdviceScalarRecordBridge.allowance W z) +
-          (4+IndexedRecordTraversal.budget Candidate.payload
-            (RetrievalCandidateTraversal.callbackCost S s d xs axis assignment) entries) +
-          (10*(encodeRecords (RetrievalCollisionFold.records q)).length+4+
-            SignedAccumulationRuntime.allowance W 1 B q.length)) ∧
+        factorAllowance S W 1 B d s xs axis remote assignment entries vs z q ∧
       MeasuredPolynomialProduct.ready q next (add p q) ∧
       RetrievalCollisionFold.rowView (collisionView b) =
         RecordPrograms.state PairReplay.outer next false true false [] [] ∧
@@ -263,6 +257,77 @@ theorem packetCommand_eval
   have htail : (collisionView c).stacks 51 = [] := hzero 51 (by decide) (by decide)
   rw [htail] at hrow
   exact ⟨_,b,next,hc.seq he,by omega,hout,hrow,hwidth.trans h52⟩
+
+
+/-- Exact packet selected by the incidence's own copy and edge indices.
+This is a reference serialization of prepared input, not an uncharged
+implementation of the upstream CNF-to-packet generator. -/
+def incidencePacket (p : Prepared) (eta : Hints) (i : Incidence) (axis : Nat)
+    (remote : Bool) (assignment : List Bool) : List Bool :=
+  packet i.mask p.d (2*p.placement.k) p.placement.predicates[i.edge.1]! axis remote
+    assignment (RetrievalCandidateTraversal.candidates p.placement p.blocks[i.copy]!) eta[i.copy]!
+
+/-- Public geographic factor boundary. The actual packet command
+consumes the canonical serialized incidence and produces its exact sparse
+linear factor on stack zero. All semantic arithmetic and candidate
+admission hypotheses follow from placement and enumerated advice. The
+input is still a prepared packet; constructing it from raw CNF is separate. -/
+theorem placed_packet_eval (g k n d axis H : Nat) (f : GIR.CNF.Formula)
+    (hg : 0 < g) (hcolor : g ≤ 2^H)
+    (hv : validGraph n (f.map (List.map Prod.fst)) = true)
+    (ha : axis < 2*k) (assignment : List Bool) (hx : assignment.length = n)
+    (eta : List Int)
+    (he : eta ∈ adviceVectors
+      (hintDomains (prepare (place g k n (f.map (List.map Prod.fst))) d f)))
+    (i : Incidence)
+    (hi : i ∈ (prepare (place g k n (f.map (List.map Prod.fst))) d f).incidences)
+    (remote : Bool) (a : Data) (suffix : List Bool)
+    (hsrc : let prep := prepare (place g k n (f.map (List.map Prod.fst))) d f
+      a.stacks 81 = incidencePacket prep
+        (unpack prep.keys.length prep.blocks.length eta) i axis remote assignment ++ suffix)
+    (hclean : ∀ j : Fin 123, j ≠ 81 → a.stacks j = []) :
+    let p := place g k n (f.map (List.map Prod.fst))
+    let prep := prepare p d f
+    let hints := unpack prep.keys.length prep.blocks.length eta
+    let xs := p.predicates[i.edge.1]!
+    let es := RetrievalCandidateTraversal.candidates p prep.blocks[i.copy]!
+    let vs := hints[i.copy]!
+    let z := GIR.Linear.constant i.mask d (lookup (hintKeys i.mask.length d) vs)
+    let q := es.filterMap (RetrievalCandidateTraversal.term i.mask d xs axis remote
+      (fun j => assignment[j]!))
+    ∃ t b, Eval packetCommand t a b ∧
+      t ≤ ProducerFieldLoader.loadCost (packetFields i.mask d (2*k) xs axis remote assignment es vs)+5+
+        factorAllowance (uniformScratch (2*k) (H+1) d) (2*k) 1 (4*k+1) d
+          i.mask xs axis remote assignment es vs z q ∧
+      b.stacks 0 = encodeRecords (InsertionRecordIterator.records
+        (linearPart prep hints axis remote i (fun j => assignment[j]!))) ∧
+      b.stacks 52 = List.replicate (2*k) true := by
+  let p := place g k n (f.map (List.map Prod.fst))
+  let prep := prepare p d f
+  let hints := unpack prep.keys.length prep.blocks.length eta
+  let xs := p.predicates[i.edge.1]!
+  let es := RetrievalCandidateTraversal.candidates p prep.blocks[i.copy]!
+  let vs := hints[i.copy]!
+  obtain ⟨hl,hadm,_,hside⟩ :=
+    placed_incidence_admission g k n d axis H f hg hcolor hv ha assignment hx eta he i hi
+  obtain ⟨hq,hm,hadvice,hvalue⟩ := hside remote
+  have hpacket : a.stacks 81 =
+      packet i.mask d (2*k) xs axis remote assignment es vs ++ suffix := hsrc
+  obtain ⟨t,b,next,hrun,ht,hready,hrow,hw⟩ :=
+    packetCommand_eval (uniformScratch (2*k) (H+1) d) (2*k) (4*k+1) d
+      i.mask xs axis remote assignment es vs a suffix hpacket hclean hadm hl hadvice hq hm
+  refine ⟨t,b,hrun,ht,?_,hw⟩
+  have h0 := congrArg (fun x : PairReplay.Data => x.stacks 0) hrow
+  have hframe := RecordPrograms.state_stack_frame PairReplay.outer next false true false
+    [] [] 0 (by decide) (by decide)
+  have hout := h0.trans hframe
+  change b.stacks 0 = next.stacks 0 at hout
+  rw [hout]
+  have hp := hready.1.1
+  change next.stacks 0 = _ at hp
+  rw [hp,hvalue]
+
+#print axioms placed_packet_eval
 
 #print axioms packetCommand_eval
 

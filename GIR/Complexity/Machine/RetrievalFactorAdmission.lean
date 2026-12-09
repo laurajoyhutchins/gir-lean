@@ -408,7 +408,7 @@ theorem placed_incidence_admission (g k n d axis H : Nat) (f : GIR.CNF.Formula)
   have hbcopy : prep.blocks[i.copy]! = b := by
     rw [hcopy]
     change (copies p)[j]! = b
-    simpa only [List.map_id_fun] using hblock
+    simpa using hblock
   have hterms : i.terms = occupiedTerms p d b s := by rw [hir]; rfl
   obtain ⟨hswidth,hsweight,hxs,haddr,hcount,hadm,hbudget⟩ :=
     placed_uniform_budget g k n d axis H (f.map (List.map Prod.fst))

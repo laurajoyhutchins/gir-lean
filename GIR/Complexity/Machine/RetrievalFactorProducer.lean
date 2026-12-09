@@ -284,6 +284,20 @@ theorem ready_frame (a b : RetrievalCollisionFold.Data) (p : Poly)
     exact (pairKeep i hne).trans (hhi i hi h24' h35' h36')
 
 
+/-- Single resource expression for the three physical stages, including
+both lifted calls and the scalar gate. Reused unchanged at the packet
+boundary so no second independently maintained cost formula is needed. -/
+def factorAllowance (S W D B d : Nat) (s : Mask) (xs : List Nat) (axis : Nat)
+    (remote : Bool) (assignment : List Bool) (entries : List Candidate) (vs : List Int)
+    (z : Int) (q : Poly) : Nat :=
+  (if remote then 1 else 5+((hintKeys s.length d).zip vs).length*
+    (42*s.length+60*B+289)+AdviceTableTraversal.finalizerCost B+
+    1+AdviceScalarRecordBridge.allowance W z) +
+    (4+IndexedRecordTraversal.budget Candidate.payload
+      (RetrievalCandidateTraversal.callbackCost S s d xs axis assignment) entries) +
+    (10*(encodeRecords (RetrievalCollisionFold.records q)).length+4+
+      SignedAccumulationRuntime.allowance W D B q.length)
+
 /-- Composition on actual preloaded archives. There are no intermediate
 callback or execution hypotheses. Admission still includes the serialized
 input correspondence, a uniform scratch budget, bounded keys, and total
@@ -331,13 +345,7 @@ theorem command_eval
     let q := entries.filterMap (RetrievalCandidateTraversal.term s d xs axis remote
       (fun i => assignment[i]!))
     ∃ n b next, Eval command n a b ∧
-      n ≤ (if remote then 1 else 5+((hintKeys s.length d).zip vs).length*
-        (42*s.length+60*B+289)+AdviceTableTraversal.finalizerCost B+
-        1+AdviceScalarRecordBridge.allowance W z) +
-        (4+IndexedRecordTraversal.budget Candidate.payload
-          (RetrievalCandidateTraversal.callbackCost S s d xs axis assignment) entries) +
-        (10*(encodeRecords (RetrievalCollisionFold.records q)).length+4+
-          SignedAccumulationRuntime.allowance W D B q.length) ∧
+      n ≤ factorAllowance S W D B d s xs axis remote assignment entries vs z q ∧
       MeasuredPolynomialProduct.ready q next (add p q) ∧
       RetrievalCollisionFold.rowView (collisionView b) =
         RecordPrograms.state PairReplay.outer next false true false ((collisionView a).stacks 51) [] ∧
@@ -383,7 +391,8 @@ theorem command_eval
   have hv : collisionView b = out :=
     projectState_embed collisionRegs collisionStacks e out collisionRegs_inj collisionStacks_inj
   refine ⟨n+(m+(k+1)),b,next,hc.seq (he.seq hb),?_,hnext,?_,?_,?_,?_,?_,?_⟩
-  · dsimp [q] at hbound
+  · unfold factorAllowance
+    dsimp [q] at hbound
     omega
   · rw [hv,hrow,hframe 51 (by decide) (by decide)]
   · rw [hv,hout52,hframe 52 (by decide) (by decide)]
