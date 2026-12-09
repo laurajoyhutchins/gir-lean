@@ -4,6 +4,7 @@ import GIR.Complexity.Machine.ProducerControllerAdmission
 import GIR.Complexity.Machine.ProducerClusterWidth
 import GIR.Complexity.Machine.ProducerDigitQuery
 import GIR.Complexity.Machine.ProducerIndexedRecord
+import GIR.Complexity.Machine.ProducerCoordinateColumn
 
 /-! Diagnostic fixtures run the actual compiled fixed instruction table.
 Fuel is only a test termination guard; it is not a machine cost theorem. -/
@@ -155,5 +156,25 @@ def indexedCheck (pre : List (List Bool)) (selected : List Bool)
 #guard indexedCheck [[]] [] [[false,true]]
 #guard indexedCheck [[true,false],[],[true,true]] [false,false,true] []
 #guard indexedCheck [[false],[true,true]] [true,false] [[true],[]]
+
+def columnCheck (rows : List (List Nat)) (axis : Nat) : Bool :=
+  let binary := SqrtLogSpace.DisjointReuse.binaryNat
+  let p := compiled GIR.Complexity.ProducerCoordinateColumn.command 0 0
+  let c : BitProgram.Cfg 8 8 _ := ⟨some p.entry,fun _ => true,
+    fun i => if i = 0 then ProgramEncoding.encodeRecords
+      (rows.map fun row => ProgramEncoding.encodeRecords (row.map binary))
+      else if i = 2 then radixWord axis
+      else if i = 7 then ProgramEncoding.encodeRecords [] else []⟩
+  let f := runFor p 30000 c
+  f.pc.isNone && f.stacks 0 == ProgramEncoding.encodeRecords
+    (rows.map fun row => binary row[axis]!) &&
+    f.stacks 1 == [] && f.stacks 2 == radixWord axis &&
+    f.stacks 3 == [] && f.stacks 4 == [] && f.stacks 5 == [] &&
+    f.stacks 6 == [] && f.stacks 7 == []
+
+#guard columnCheck [] 0
+#guard columnCheck [[1,2],[4,8],[0,3]] 0
+#guard columnCheck [[1,2],[4,8],[0,3]] 1
+#guard columnCheck [[9,0,4],[1,1,1],[7,6,2]] 2
 
 end GIR.Complexity.ProducerControl.Fixtures

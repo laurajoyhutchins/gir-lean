@@ -172,6 +172,7 @@ import GIR.Complexity.Machine.ProducerControllerAdmission
 import GIR.Complexity.Machine.ProducerClusterWidth
 import GIR.Complexity.Machine.ProducerDigitQuery
 import GIR.Complexity.Machine.ProducerIndexedRecord
+import GIR.Complexity.Machine.ProducerCoordinateColumn
 import GIR.Complexity.Machine.ProducerControlFixtures
 
 /-! Public import root. No final ETH theorem is asserted. -/
