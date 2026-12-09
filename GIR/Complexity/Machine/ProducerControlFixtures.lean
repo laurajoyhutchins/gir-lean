@@ -11,6 +11,7 @@ import GIR.Complexity.Machine.ProducerAssignmentGuardExecution
 import GIR.Complexity.Machine.ProducerLocalCheckResources
 import GIR.Complexity.Machine.ProducerSelectorBlockLoad
 import GIR.Complexity.Machine.ProducerSelectorReplay
+import GIR.Complexity.Machine.PhysicalProducerComposition
 
 /-! Diagnostic fixtures run the actual compiled fixed instruction table.
 Fuel is only a test termination guard; it is not a machine cost theorem. -/
@@ -264,5 +265,41 @@ def selectorRight : Slot := ⟨(0,1),0,([0,1],[0,2]),[true,false]⟩
 #guard selectorCheck [([selectorLeft,selectorLeft,selectorRight],[false,false])] 0 0
 #guard selectorCheck [([selectorLeft,selectorRight],[true,false]),
   ([],[false,false]),([selectorLeft,selectorRight],[false,true])] 1 2
+
+
+/-- The real cluster preparation, physical assignment enumeration and
+guard are run as one fixed command on the convergence layout. Only the
+unfiltered source and controller inputs are supplied. The observed
+Boolean sequence is compared with the independent source check. -/
+def clusterGuardCheck (p : Prepared) (a c : Nat) (es gs : List Nat) : Bool :=
+  let visit : Cmd 280 224 := .seq PhysicalProducerComposition.assignmentGuard
+    (.base (.atom (.push 53 PhysicalProducerComposition.accepted)))
+  let cmd := .seq PhysicalProducerComposition.clusterAdmissionChecks
+    (assignments PhysicalProducerComposition.assignment visit)
+  let program := compiled cmd 54 53
+  let input : Fin 224 → List Bool := fun i =>
+    if i = 54 then ProgramEncoding.encodeRecords (GIR.Complexity.ProducerCoordinateColumn.preparedRows p)
+    else if i = 56 then GIR.Complexity.ProducerSelectorArchive.source p
+    else if i = 57 then radixWord a else if i = 208 then radixWord c
+    else if i = 197 then radixWords es.reverse else if i = 202 then radixWords gs.reverse
+    else []
+  let state : BitProgram.Cfg 280 224 _ := ⟨some program.entry,fun _ => false,input⟩
+  let result := runFor program 100000 state
+  let members := p.placement.variables.map fun x => x[a]! == c
+  let expected := (words (members.countP id)).map fun bits =>
+    let truth := GIR.Complexity.ProducerAssignmentWord.dense members bits
+    localChecks p (unpack p.keys.length p.blocks.length (es.map Int.ofNat))
+      (unpack p.keys.length p.blocks.length (gs.map Int.ofNat)) a c (fun j => truth[j]!)
+  result.pc.isNone && result.stacks 53 == expected.reverse &&
+    result.stacks 56 == input 56 && result.stacks 57 == input 57 &&
+    result.stacks 197 == input 197 && result.stacks 202 == input 202
+
+def clusterGuardFixture : Prepared :=
+  ⟨⟨3,1,[[0,1],[0,2]],[[0,1]],[selectorLeft,selectorRight]⟩,
+    [[false,false]],[[selectorLeft,selectorLeft,selectorRight]],[],1⟩
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 8000000 in
+#guard clusterGuardCheck clusterGuardFixture 0 0 [2] [2]
 
 end GIR.Complexity.ProducerControl.Fixtures

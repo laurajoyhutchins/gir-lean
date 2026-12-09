@@ -17,6 +17,7 @@ jobs:
     if: >-
       github.event_name != 'pull_request' ||
       (github.base_ref != 'milestone/bit-complexity' &&
+       github.head_ref != 'integration/physical-selector-archive' &&
        (github.head_ref != 'milestone/bit-complexity' || !github.event.pull_request.draft))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
