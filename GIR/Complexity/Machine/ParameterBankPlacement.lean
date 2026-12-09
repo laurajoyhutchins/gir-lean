@@ -7,7 +7,7 @@ DFS ports. The schedule scratch is physically cleared after the call. -/
 namespace GIR.Complexity.ParameterBankPlacement
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
-open BitProgram StructuredCalls SparseDFSProgram DFSVisit
+open BitProgram StructuredCalls SparseDFSProgram SparseDFSRefinement DFSVisit
 open GIR.Complexity.ScheduledDFS
 
 def bankPorts : Fin 32 ↪ Fin 1220 where
