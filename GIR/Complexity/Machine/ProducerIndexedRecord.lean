@@ -149,6 +149,105 @@ theorem command_eval (pre : List (List Bool)) (selected : List Bool)
   obtain ⟨next,hr,hn0,hn1,hn2,_,_⟩ := readNext_eval b selected _ hb0' hb1
   exact ⟨next,he.seq (hloop.seq hr),hn0,hn1,hn2.trans hb2⟩
 
+/-- Count an actual record list on its disposable traversal copy.
+The payload is discarded by the existing clear routine; one true mark
+is emitted per record. The parser's tag/present/found controls are
+preserved by the callback, so the existing iterator visits every record.
+Stack 2 is the unary count consumed by loadSingleton. -/
+def countRecord : Code :=
+  .seq (.call (StackRoutines.clearProgram 1 3 4))
+    (.seq (atom (.set 3 true)) (atom (.push 2 3)))
+
+def countRecords : Code := RecordPrograms.iterate ports countRecord
+
+def CountEffect (_ : List Bool) (a b : Data) : Prop :=
+  b.stacks 2 = true :: a.stacks 2
+
+private theorem countRecord_contract :
+    RecordPrograms.CallbackContractWith ports countRecord (fun _ => false)
+      (fun bits => 2*bits.length+5) (fun _ => True) CountEffect := by
+  intro bits tail base _
+  let d := RecordPrograms.state ports base false true false tail bits.reverse
+  let m : Data := ⟨readRegs d.regs 3 4 none,StackRoutines.clearStacks 1 d.stacks⟩
+  let a := (StructuredProgram.Atom.set (3 : Fin 5) true).eval m
+  let next := (StructuredProgram.Atom.push (2 : Fin 3) (3 : Fin 5)).eval a
+  have hc := ListRegisterProgram.clear_run (r:=5) (s:=3) 1 3 4 d.regs d.stacks
+  have hl : (d.stacks 1).length = bits.length := by
+    change (RecordPrograms.state ports base false true false tail bits.reverse).stacks ports.payload |>.length = _
+    rw [RecordPrograms.state_payload,List.length_reverse]
+  rw [hl] at hc
+  have he : Eval (.call (StackRoutines.clearProgram 1 3 4))
+      (2*bits.length+3) d m := .call _ hc
+  have hs : Eval (atom (.set 3 true)) 1 m a := .base (.atom _ _)
+  have hp : Eval (atom (.push 2 3)) 1 a next := .base (.atom _ _)
+  have hself : RecordPrograms.state ports next false true false tail [] = next := by
+    apply RecordPrograms.state_eq_self <;>
+      simp [next,a,m,d,ports,RecordPrograms.state,StructuredProgram.Atom.eval,
+        StructuredProgram.Atom.instr,StructuredProgram.State.ofCfg,execInstr,
+        readRegs,StackRoutines.clearStacks]
+  have hcount : CountEffect bits base next := by
+    simp [CountEffect,next,a,m,d,ports,RecordPrograms.state,StructuredProgram.Atom.eval,
+      StructuredProgram.Atom.instr,StructuredProgram.State.ofCfg,execInstr,
+      readRegs,StackRoutines.clearStacks]
+  refine ⟨2*bits.length+5,next,Nat.le_refl _,trivial,hcount,?_⟩
+  rw [hself,show 2*bits.length+5 = (2*bits.length+3)+(1+1) by omega]
+  exact he.seq (hs.seq hp)
+
+private theorem countVisits (records : List (List Bool)) (base next : Data)
+    (h : RecordPrograms.Visits (fun _ => false) CountEffect records base next) :
+    next.stacks 2 = List.replicate records.length true ++ base.stacks 2 := by
+  induction h with
+  | nil => rfl
+  | hit ht _ => cases ht
+  | miss _ he _ ih =>
+    rw [ih,he]
+    simp [List.replicate_succ',List.append_assoc]
+
+private theorem countBudget (records : List (List Bool)) :
+    RecordPrograms.budget (fun bits => 2*bits.length+5) records =
+      8*(records.map List.length).sum+12*records.length := by
+  induction records with
+  | nil => rfl
+  | cons b bs ih =>
+    simp only [RecordPrograms.budget,List.map_cons,List.sum_cons,List.length_cons,ih]
+    omega
+
+/-- No precomputed cardinality or radix word: the unary count is built
+by actual parsing and writes. The original archive must be retained by
+the caller using the existing preserving copy, if it is needed again. -/
+theorem countRecords_eval (records : List (List Bool)) (suffix : List Bool) (d : Data)
+    (hs : d.stacks 0 = encodeRecords records ++ suffix)
+    (hp : d.stacks 1 = []) :
+    ∃ n next, Eval countRecords n d next ∧
+      n ≤ 3+8*(records.map List.length).sum+12*records.length ∧
+      next.stacks 0 = suffix ∧ next.stacks 1 = [] ∧
+      next.stacks 2 = List.replicate records.length true ++ d.stacks 2 := by
+  obtain ⟨n,b,hn,_,hv,he⟩ := RecordPrograms.iterate_run_with ports countRecord
+    (fun _ => false) (fun bits => 2*bits.length+5) (fun _ => True)
+    CountEffect countRecord_contract records suffix d trivial
+      (d.regs 0) (d.regs 1) (d.regs 2)
+  have hself := RecordPrograms.state_eq_self ports d (d.regs 0) (d.regs 1) (d.regs 2)
+    (encodeRecords records ++ suffix) [] rfl rfl rfl hs hp
+  change Eval countRecords n
+    (RecordPrograms.state ports d (d.regs 0) (d.regs 1) (d.regs 2)
+      (encodeRecords records ++ suffix) []) _ at he
+  rw [hself] at he
+  let next := RecordPrograms.state ports b false true (records.any (fun _ => false))
+    (RecordPrograms.unread (fun _ => false) records suffix) []
+  have hu : RecordPrograms.unread (fun _ => false) records suffix = suffix := by
+    induction records with
+    | nil => rfl
+    | cons bits rest ih => simpa [RecordPrograms.unread] using ih
+  refine ⟨n,next,he,?_,?_,?_,?_⟩
+  · rw [countBudget] at hn; omega
+  · change next.stacks ports.source = _
+    rw [RecordPrograms.state_source,hu]
+  · exact RecordPrograms.state_payload ports b _ _ _ _ _
+  · exact (RecordPrograms.state_stack_frame ports b _ _ _ _ _ 2 (by decide) (by decide)).trans
+      (countVisits records d b hv)
+
+#print axioms countRecords_eval
+
 #print axioms readNext_eval
 #print axioms skipLoop_eval
 #print axioms command_eval
