@@ -166,50 +166,48 @@ theorem archiveLoop_eval (ms : List Nat) (k : Nat) (out : List Bool) (d : State 
     ∃ t next, t ≤ archiveLoopSteps ms k ∧ Eval archiveLoop t d next ∧
       ArchiveReady [] k (radixWords (expandedRadices ms.reverse k) ++ out) next ∧
       ArchiveRegs d next := by
-  let cursorStep : List Nat × List Bool → List Nat × List Bool := fun c =>
-    match c.1 with
-    | [] => c
-    | m::ms => (ms,radixWords (List.replicate k (m+1)) ++ c.2)
-  let running : List Nat × List Bool → Bool := fun c => !c.1.isEmpty
-  let budget : Nat → (List Nat × List Bool) → Nat := fun _ c => archiveLoopSteps c.1 k
-  let R : (List Nat × List Bool) → State 4 6 → Prop := fun c e =>
-    ArchiveReady c.1 k c.2 e ∧ e.regs 1 = running c ∧ ArchiveRegs d e
-  have advance : ∀ j c e, running c = true → R c e →
-      ∃ t next, t + budget j (cursorStep c) + 1 ≤ budget (j+1) c ∧
-        Eval archiveBlock t e next ∧ R (cursorStep c) next := by
-    rintro j ⟨xs,o⟩ e hrun ⟨hready,_,hframe⟩
-    cases xs with
-    | nil => simp [running] at hrun
-    | cons m xs =>
-      obtain ⟨t,next,ht,he,hnext,hg',hf⟩ := archiveBlock_eval m k xs o e hready
-      refine ⟨t,next,?_,he,?_⟩
-      · simp only [budget,cursorStep,archiveLoopSteps,List.map_cons,List.sum_cons]
-        omega
-      · exact ⟨hnext,hg',hframe.trans hf⟩
-  let final : List Nat × List Bool :=
-    ([],radixWords (expandedRadices ms.reverse k) ++ out)
-  have walk : ∀ (xs : List Nat) (o : List Bool),
-      FiniteCursorWalk cursorStep running xs.length (xs,o)
-        ([],radixWords (expandedRadices xs.reverse k) ++ o) := by
+  let observe := fun a : State 4 6 => a.stacks 2
+  let update := fun o m => radixWords (List.replicate k (m+1)) ++ o
+  let admitted := fun xs a =>
+    ArchiveReady xs k (observe a) a ∧ a.regs 1 = !xs.isEmpty ∧ ArchiveRegs d a
+  have initial : admitted ms d := by
+    refine ⟨?_,hg,fun _ _ _ => rfl⟩
+    change ArchiveReady ms k (d.stacks 2) d
+    rw [h.output]
+    exact h
+  have advance : ∀ m xs a, admitted (m::xs) a →
+      ∃ t next, t + archiveLoopSteps xs k + 1 ≤ archiveLoopSteps (m::xs) k ∧
+        Eval archiveBlock t a next ∧ admitted xs next ∧
+        observe next = update (observe a) m := by
+    intro m xs a ha
+    obtain ⟨t,next,ht,he,hnext,hg',hf⟩ := archiveBlock_eval m k xs (observe a) a ha.1
+    refine ⟨t,next,?_,he,⟨?_,hg',ha.2.2.trans hf⟩,hnext.output⟩
+    · simp only [archiveLoopSteps,List.map_cons,List.sum_cons]
+      omega
+    · change ArchiveReady xs k (next.stacks 2) next
+      rw [hnext.output]
+      exact hnext
+  obtain ⟨t,next,ht,he,hfinal,hvalue⟩ :=
+    measuredListFold 1 archiveBlock (fun xs => archiveLoopSteps xs k)
+      admitted observe update (fun _ _ ha => ha.2.1)
+      advance (by simp [archiveLoopSteps]) ms d initial
+  have fold_archive : ∀ (xs : List Nat) (o : List Bool),
+      xs.foldl update o = radixWords (expandedRadices xs.reverse k) ++ o := by
     intro xs
     induction xs with
-    | nil =>
-      intro o
-      simpa [expandedRadices,radixWords] using
-        (FiniteCursorWalk.nil (step := cursorStep) (running := running) ([],o))
+    | nil => intro o; simp [expandedRadices,radixWords]
     | cons m xs ih =>
       intro o
-      apply FiniteCursorWalk.cons rfl
-      change FiniteCursorWalk cursorStep running xs.length
-        (xs,radixWords (List.replicate k (m+1)) ++ o)
-        ([],radixWords (expandedRadices (m::xs).reverse k) ++ o)
-      simpa [expandedRadices,List.reverse_cons,List.flatMap_append,radixWords,List.append_assoc] using
-        ih (radixWords (List.replicate k (m+1)) ++ o)
-  obtain ⟨t,next,ht,he,hfinal⟩ :=
-    measuredWalkBudget cursorStep running 1 archiveBlock budget R
-      (fun _ _ hr => hr.2.1) advance ms.length (ms,out) final d (walk ms out) rfl
-      (by simp [budget,final,archiveLoopSteps]) ⟨h,hg,fun _ _ _ => rfl⟩
-  exact ⟨t,next,ht,he,hfinal.1,hfinal.2.2⟩
+      rw [List.foldl_cons,ih]
+      simp [update,expandedRadices,List.reverse_cons,List.flatMap_append,radixWords,List.append_assoc]
+  have hv : next.stacks 2 = radixWords (expandedRadices ms.reverse k) ++ out := by
+    change next.stacks 2 = _
+    rw [fold_archive] at hvalue
+    simpa [observe,h.output] using hvalue
+  refine ⟨t,next,ht,he,?_,hfinal.2.2⟩
+  have hr : ArchiveReady [] k (next.stacks 2) next := hfinal.1
+  rw [← hv]
+  exact hr
 
 /-- Start with reversed block lengths and an unmodified unary key count.
 Finish with the canonical ordered archive; the block input is consumed,
