@@ -1,5 +1,6 @@
 import GIR.Complexity.Representation.BatchRecordModel
 import GIR.Complexity.Machine.ContractionBatch
+import GIR.Complexity.Machine.IndexedRecordTraversal
 
 /-! A fixed outer record iterator. Each batch carries its runtime axis
 and complete polynomial. This consumes a preloaded stream; a generator of
@@ -127,31 +128,39 @@ theorem loop_eval (cap : List Bool) (K : Nat) (bs : List Batch) (base : Data)
       Eval (RecordPrograms.loop ports callback) t
         (RecordPrograms.afterTag ports base (bs.map Batch.payload) suffix)
         (RecordPrograms.state ports next false true false suffix []) := by
-  induction bs generalizing base with
-  | nil =>
-    refine ⟨1,base,by simp [budget],hi,by simp,?_⟩
-    apply Eval.while_false
-    simp [RecordPrograms.afterTag]
-  | cons b bs ih =>
-    let rest := bs.map Batch.payload
-    let tail := Encoding.encodeList id rest ++ suffix
-    obtain ⟨n,middle,hn,hm,hv,hcb⟩ := callback_eval cap K b bs base hi tail
-    have hreader : Eval (RecordPrograms.reader ports) (6*b.payload.length+4)
-        (RecordPrograms.afterTag ports base (b.payload::rest) suffix)
-        (RecordPrograms.state ports base false true false tail b.payload.reverse) := by
-      simpa [RecordPrograms.afterTag,tail] using RecordPrograms.reader_eval ports base b.payload tail [] true true false
-    have hguard : (RecordPrograms.afterTag ports base (b.payload::rest) suffix).regs ports.tag = true := by simp [RecordPrograms.afterTag]
-    have hbranch : Eval (.ite ports.found (RecordPrograms.atom (.set ports.tag false))
-        (RecordPrograms.atom (.pop ports.source ports.tag ports.present))) 2
-        (RecordPrograms.state ports middle false true false tail [])
-        (RecordPrograms.afterTag ports middle rest suffix) := by
-      apply Eval.ite_false (by simp)
-      exact RecordPrograms.pop_list_eval ports middle rest suffix false true
-    obtain ⟨m,next,ht,htb,hfold,hrest⟩ := ih middle hm
-    have hrun := Eval.while_true hguard (hreader.seq (hcb.seq hbranch)) hrest
-    refine ⟨_,next,?_,htb,?_,hrun⟩
-    · simp only [budget,List.map_cons,List.sum_cons] at *; omega
-    · rw [hfold,hv,List.map_cons,List.sum_cons]; omega
+  let target := (totals base).value+(bs.map (Batch.value (toNat cap))).sum
+  let R : List Batch → Data → Prop := fun rest a =>
+    bounded cap K rest a ∧
+      (totals a).value+(rest.map (Batch.value (toNat cap))).sum = target
+  have contract : IndexedRecordTraversal.Contract ports callback Batch.payload
+      (callbackBudget cap K) R suffix := by
+    intro b rest a ha
+    let tail := Encoding.encodeList id (rest.map Batch.payload) ++ suffix
+    obtain ⟨n,middle,hn,hm,hv,hcb⟩ := callback_eval cap K b rest a ha.1 tail
+    refine ⟨n,middle,hn,⟨hm,?_⟩,hcb⟩
+    have htarget := ha.2
+    change (totals a).value+((b::rest).map (Batch.value (toNat cap))).sum = target at htarget
+    simp only [List.map_cons,List.sum_cons] at htarget
+    change (totals middle).value+(rest.map (Batch.value (toNat cap))).sum = target
+    omega
+  have hbudget : ∀ rest : List Batch,
+      IndexedRecordTraversal.budget Batch.payload (callbackBudget cap K) rest = budget cap K rest := by
+    intro rest
+    induction rest with
+    | nil => rfl
+    | cons b rest ih =>
+      change (6*b.payload.length+callbackBudget cap K b+7) +
+        IndexedRecordTraversal.budget Batch.payload (callbackBudget cap K) rest =
+        (6*b.payload.length+callbackBudget cap K b+7) + budget cap K rest
+      rw [ih]
+  obtain ⟨t,next,ht,hfinal,he⟩ :=
+    IndexedRecordTraversal.loop_run ports callback Batch.payload (callbackBudget cap K)
+      R suffix contract bs base ⟨hi,rfl⟩
+  rw [hbudget bs] at ht
+  have hv := hfinal.2
+  change (totals next).value+([] : List Int).sum = target at hv
+  simp only [List.sum_nil,add_zero] at hv
+  exact ⟨t,next,ht,hfinal.1,hv,he⟩
 
 theorem command_eval (cap : List Bool) (K : Nat) (bs : List Batch) (base : Data)
     (hi : bounded cap K bs base) (suffix : List Bool) (v pr f : Bool) :
