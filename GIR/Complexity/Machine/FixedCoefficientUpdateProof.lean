@@ -170,12 +170,16 @@ theorem finish_eval (regs : Fin 11 → Bool) (mag : List Bool) :
     omega
   have hl : (d.stacks zeroPorts.counter).length = mag.length := by
     simp [d,arithmeticResult,zeroPorts]
+  have hports : (CounterForPrograms.stackPorts zeroPorts : Fin 2 → Fin 6) = ![0,3] := by
+    funext i
+    fin_cases i <;> rfl
+  rw [hl] at hz
   have hz' : Eval (.call (ProgramLinking.liftProgram CounterPrograms.zeroProgram
       (Fin.castAdd 8) ![0,3])) (8*mag.length+6) d a := by
-    simpa [zeroPorts,CounterForPrograms.stackPorts,hl] using hz
+    simpa only [CounterForPrograms.zeroCmd, hports, zeroPorts] using hz
   cases hc : CounterPrograms.isZero mag with
   | false =>
-    have hf : a.regs 2 = false := hflag.trans hc
+    have hf : a.regs 2 = false := by simpa [hc] using hflag
     have hb : Eval (.ite 2 (arithmeticAtom (.set 8 false)) (.base .skip)) 1 a a :=
       .ite_false hf (.base (.skip _))
     obtain ⟨rf,hr⟩ := restoreSign_eval a.regs mag
@@ -184,7 +188,7 @@ theorem finish_eval (regs : Fin 11 → Bool) (mag : List Bool) :
     simpa [finish,hc] using Eval.seq hz' (Eval.seq hb hr)
   | true =>
     let b := (StructuredProgram.Atom.set 8 false : StructuredProgram.Atom 11 6).eval a
-    have hf : a.regs 2 = true := hflag.trans hc
+    have hf : a.regs 2 = true := by simpa [hc] using hflag
     have hb : Eval (.ite 2 (arithmeticAtom (.set 8 false)) (.base .skip)) 2 a b :=
       .ite_true hf (atom_eval (.set 8 false) a)
     have hba : b = arithmeticResult b.regs mag.reverse := by
@@ -199,6 +203,132 @@ theorem finish_eval (regs : Fin 11 → Bool) (mag : List Bool) :
     refine ⟨(8*mag.length+6)+(2+(6*mag.length+10)),rf,?_,by omega⟩
     simpa [finish,hc] using Eval.seq hz' (Eval.seq hb hr)
 
+/-- Register eight and nine lie outside the recovered unsigned arithmetic
+subroutine's register ports. -/
+private theorem arithmeticRegs_inj : Function.Injective arithmeticRegs :=
+  Fin.castAdd_injective 8 3
+
+private theorem arithmeticRegs_outside (i : Fin 11) (hi : 8 ≤ i.val) :
+    ¬ ∃ j, arithmeticRegs j = i := by
+  rintro ⟨j,hj⟩
+  have hv := congrArg Fin.val hj
+  simp [arithmeticRegs] at hv
+  omega
+
+private def addPorts : Fin 3 → Fin 6 := ![2,1,0]
+
+/-- Execute the existing unsigned adder with initial carry zero, consume
+both operands, and preserve the saved sign. -/
+theorem addMagnitude_eval (regs : Fin 11 → Bool) (xs ys : List Bool) :
+    ∃ t rf, Eval addMagnitude t (arithmeticOperands regs xs ys)
+      (arithmeticResult rf (add xs ys).reverse) ∧
+      rf 8 = regs 8 ∧ t ≤ 10*(max xs.length ys.length+1)+1 := by
+  let d := arithmeticOperands regs xs ys
+  let a := (StructuredProgram.Atom.set 0 false : StructuredProgram.Atom 11 6).eval d
+  have ha : a.regs 0 = false := by
+    simp [a,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
+      StructuredProgram.State.ofCfg,execInstr]
+  have hs : a.stacks = d.stacks := rfl
+  have hp : Function.Injective addPorts := by decide
+  have hc : (a.regs ∘ arithmeticRegs) 0 = false := ha
+  have hproj : projectState arithmeticRegs addPorts a =
+      (⟨a.regs ∘ arithmeticRegs,BinaryPrograms.Add.stackState xs ys []⟩ :
+        StructuredProgram.State 8 3) := by
+    apply congrArg₂ StructuredProgram.State.mk rfl
+    funext i
+    fin_cases i <;> simp [projectState,addPorts,hs,d,arithmeticOperands]
+  obtain ⟨rr,⟨t,ht,hr⟩⟩ :=
+    BinaryPrograms.Add.run (a.regs ∘ arithmeticRegs) xs ys []
+  let b : StructuredProgram.State 8 3 :=
+    ⟨rr,BinaryPrograms.Add.stackState [] [] (add xs ys).reverse⟩
+  have htrace : Trace BinaryPrograms.Add.program t
+      ((projectState arithmeticRegs addPorts a).withPC (some BinaryPrograms.Add.program.entry))
+      (b.withPC none) := by
+    rw [hproj]
+    simpa [b,BinaryPrograms.Add.cfg,StructuredProgram.State.withPC,hc,add] using hr
+  let e := embedState arithmeticRegs addPorts a b
+  have hrun := eval_call_from_state BinaryPrograms.Add.program arithmeticRegs addPorts a
+    arithmeticRegs_inj hp htrace
+  have he : e = arithmeticResult e.regs (add xs ys).reverse := by
+    apply congrArg₂ StructuredProgram.State.mk rfl
+    funext i
+    fin_cases i
+    · exact embedState_stack arithmeticRegs addPorts a b hp 2
+    · exact embedState_stack arithmeticRegs addPorts a b hp 1
+    · exact embedState_stack arithmeticRegs addPorts a b hp 0
+    all_goals
+      have hframe := embedState_stack_frame arithmeticRegs addPorts a b _ (by decide)
+      simpa [e,hs,d,arithmeticOperands,arithmeticResult] using hframe
+  have hsign : e.regs 8 = regs 8 := by
+    rw [show e.regs 8 = a.regs 8 from embedState_register_frame arithmeticRegs
+      addPorts a b 8 (arithmeticRegs_outside 8 (by decide))]
+    simp [a,d,arithmeticOperands,StructuredProgram.Atom.eval,
+      StructuredProgram.Atom.instr,StructuredProgram.State.ofCfg,execInstr]
+  have h := Eval.seq (atom_eval (.set 0 false) d) hrun
+  change Eval addMagnitude (1+t) d e at h
+  rw [he] at h
+  exact ⟨1+t,e.regs,h,hsign,by omega⟩
+
+private theorem copy_eval (src dst : Fin 6) (d : AData)
+    (hd : src ≠ dst) (hs : src ≠ 5) (ht : (5 : Fin 6) ≠ dst)
+    (hc : d.stacks 5 = []) :
+    Eval (copyAt src dst) (7*(d.stacks src).length+5) d
+      ⟨readRegs d.regs 0 1 none,StackRoutines.copyStacks src dst d.stacks⟩ :=
+  .call _ (ListRegisterProgram.copy_run src dst 5 0 1 hd hs ht (by decide)
+    d.regs d.stacks hc)
+
+private def comparePorts : Fin 2 → Fin 6 := ![3,4]
+
+/-- Execute the comparison on copies; the two original operands and
+their signs survive for the subsequent subtraction. -/
+theorem compareMagnitude_eval (regs : Fin 11 → Bool) (xs ys : List Bool) :
+    ∃ rf, Eval compareMagnitude
+      ((7*xs.length+5)+(7*ys.length+5)+(10*max xs.length ys.length+6))
+      (arithmeticOperands regs xs ys) (arithmeticOperands rf xs ys) ∧
+      (rf 0 = true ↔ toNat xs < toNat ys) ∧ rf 8 = regs 8 ∧ rf 9 = regs 9 := by
+  let d := arithmeticOperands regs xs ys
+  let a : AData := ⟨readRegs d.regs 0 1 none,StackRoutines.copyStacks 2 3 d.stacks⟩
+  let b : AData := ⟨readRegs a.regs 0 1 none,StackRoutines.copyStacks 1 4 a.stacks⟩
+  have h1 := copy_eval 2 3 d (by decide) (by decide) (by decide) rfl
+  have h2 := copy_eval 1 4 a (by decide) (by decide) (by decide) (by rfl)
+  have hp : Function.Injective comparePorts := by decide
+  obtain ⟨e,he,hcmp,hreg,hframe,hclear⟩ :=
+    OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.BinaryCompareProgram.compare_call
+      arithmeticRegs comparePorts arithmeticRegs_inj hp b
+  have hxs : b.stacks (comparePorts 0) = xs := by
+    simp [b,a,d,comparePorts,arithmeticOperands,StackRoutines.copyStacks]
+  have hys : b.stacks (comparePorts 1) = ys := by
+    simp [b,a,d,comparePorts,arithmeticOperands,StackRoutines.copyStacks]
+  rw [hxs,hys] at hcmp
+  have hbl : (b.stacks (comparePorts 0)).length = xs.length := congrArg List.length hxs
+  have hbr : (b.stacks (comparePorts 1)).length = ys.length := congrArg List.length hys
+  rw [hbl,hbr] at he
+  have h0 : (d.stacks 2).length = xs.length := rfl
+  have h1' : (a.stacks 1).length = ys.length := rfl
+  rw [h0] at h1
+  rw [h1'] at h2
+  have hend : e = arithmeticOperands e.regs xs ys := by
+    apply congrArg₂ StructuredProgram.State.mk rfl
+    funext i
+    fin_cases i
+    · rw [hframe 0 (by decide)]; rfl
+    · rw [hframe 1 (by decide)]; rfl
+    · rw [hframe 2 (by decide)]; rfl
+    · exact hclear 0
+    · exact hclear 1
+    · rw [hframe 5 (by decide)]; rfl
+  have h8 := hreg 8 (arithmeticRegs_outside 8 (by decide))
+  have h9 := hreg 9 (arithmeticRegs_outside 9 (by decide))
+  have h := Eval.seq h1 (Eval.seq h2 he)
+  change Eval compareMagnitude _ d e at h
+  rw [hend] at h
+  refine ⟨e.regs,?_,hcmp,?_,?_⟩
+  · simpa only [Nat.add_assoc] using h
+  · simpa [b,a,d,arithmeticOperands,readRegs] using h8
+  · simpa [b,a,d,arithmeticOperands,readRegs] using h9
+
+#print axioms addMagnitude_eval
+#print axioms compareMagnitude_eval
 #print axioms addCarry_width
 #print axioms subtract_value
 #print axioms isZero_reverse
