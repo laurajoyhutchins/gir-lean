@@ -112,6 +112,9 @@ function plan(net,order=null){
  return {order:seq,initial,peak,work};
 }
 function execute(net,certificate,{maxCandidates=65536,maxWork=2000000,maxTerms=2000000}={}){
+ for(const cap of [maxCandidates,maxWork,maxTerms])if(!Number.isSafeInteger(cap)||cap<1)throw Error("invalid cap");
+ const replay=plan(net,certificate.order);
+ if(replay.peak!==certificate.peak||replay.initial!==certificate.initial||replay.work!==certificate.work)throw Error("certificate mismatch");
  const {A,domains,factors}=net,stats={initialEvaluations:0,matchedPairs:0,peakRows:0,peakTerms:0,eliminated:0};
  const fail=reason=>({status:"excluded",reason,stats});
  if(certificate.peak>BigInt(maxCandidates)||certificate.initial>BigInt(maxCandidates)||certificate.work>BigInt(maxWork))return fail("plan candidate cap");
@@ -146,15 +149,16 @@ function execute(net,certificate,{maxCandidates=65536,maxWork=2000000,maxTerms=2
  let p=A.unit();for(const f of fs){if(f.vars.length)throw Error("incomplete plan");p=A.mul(p,f.rows.get("")||A.zero());}
  return {status:"computed",value:A.observe(p),polynomial:p,stats};
 }
-function choosePlan(p,clauses,axis,caps,order,{maxTrials=32}={}){
- if(!Number.isSafeInteger(maxTrials)||maxTrials<1)throw Error("trial cap");
+function choosePlan(p,clauses,axis,caps,order,{maxTrials=32,maxCandidates=65536,maxWork=2000000}={}){
+ if([maxTrials,maxCandidates,maxWork].some(x=>!Number.isSafeInteger(x)||x<1))throw Error("trial cap");
  let best=null,trials=0,seen=new Set();
  function trial(modes){
   if(trials>=maxTrials||seen.has(modes.join(",")))return false;
   seen.add(modes.join(","));trials++;
   const net=build(p,clauses,axis,caps,order,{blockPolicies:modes}),cert=plan(net);
-  if(!best||cert.work<best.cert.work||(cert.work===best.cert.work&&cert.peak<best.cert.peak)){
-   best={modes:[...modes],net,cert};return true;
+  const admitted=cert.work<=BigInt(maxWork)&&cert.peak<=BigInt(maxCandidates)&&cert.initial<=BigInt(maxCandidates);
+  if(!best||(admitted&&!best.admitted)||(admitted===best.admitted&&(cert.work<best.cert.work||(cert.work===best.cert.work&&cert.peak<best.cert.peak)))){
+   best={modes:[...modes],net,cert,admitted};return true;
   }return false;
  }
  for(const mode of ["boolean","projected","hint"])trial(p.blocks.map(()=>mode));
@@ -167,4 +171,50 @@ function choosePlan(p,clauses,axis,caps,order,{maxTrials=32}={}){
  }
  return {...best,trials};
 }
-export {build,plan,execute,choosePlan};
+function checkFixture(p,clauses){
+ const caps=Array(p.u).fill(p.cutoff),order=Array.from({length:p.u},(_,i)=>p.u-1-i);
+ let total=0n,brute=0n,checks=0,remote=0,nonbinary=0,mixed=0,selectedPolicies=0;
+ for(let m=0;m<2**p.n;m++)if(clauses.every(c=>c.some(l=>Boolean((m>>(Math.abs(l)-1))&1)===(l>0))))brute++;
+ for(const axis of order){
+  const ref=reference(p,clauses,axis,caps,order,algebra);
+  const candidates=["boolean","hint","projected","hybrid"].map(policy=>{const net=build(p,clauses,axis,caps,order,{policy});return {net,cert:plan(net)};});
+  const best=choosePlan(p,clauses,axis,caps,order,{maxTrials:8});
+  candidates.push(best);
+  for(const {net,cert} of candidates){
+   const out=execute(net,cert);
+   if(out.status!=="computed"||out.polynomial.size!==ref.size||[...ref].some(([k,v])=>out.polynomial.get(k)!==v))throw Error("coefficient identity "+axis+" "+out.reason);
+   if(net.stats.maxDomain>2)nonbinary++;
+   if(net.stats.hintBlocks&&net.stats.booleanBlocks)mixed++;
+   if(net.factors.some(f=>f.kind==="remote-literal"))remote++;
+   checks++;
+  }
+  if(best.modes.some(x=>x!=="boolean"))selectedPolicies++;
+  if(candidates.slice(0,3).some(x=>x.cert.work<best.cert.work))throw Error("selection regression");
+  total+=algebra(caps,axis,order).observe(ref);
+ }
+ if(total!==brute)throw Error("count identity");
+ return {checks,remote,nonbinary,mixed,selectedPolicies};
+}
+function test(start=1,end=12){
+ let result={formulas:0,checks:0,remote:0,nonbinary:0,mixed:0,selectedPolicies:0};
+ for(let seed=start;seed<=end;seed++){
+  let p,clauses;
+  if(seed<=2){
+   ({p,clauses}=remoteFixture(seed));
+   const t={...p.blocks[0].slots[0],id:p.M};
+   p={...p,M:p.M+1,blocks:[...p.blocks,{left:p.blocks[0].left,right:p.blocks[0].right,slots:[t]}]};
+   clauses=[...clauses,[seed%2?1:-1]];
+  }else{
+   let st=seed;const rnd=n=>{st=(Math.imul(st,1664525)+1013904223)>>>0;return(st>>>8)%n;};
+   const n=3+rnd(4),g=2+rnd(3),k=1+rnd(2),r=rnd(k),pool=Array.from({length:n},(_,i)=>i+1).flatMap(v=>[v,v,v]);clauses=[];
+   while(pool.length&&clauses.length<5){const c=[];for(let j=0,jj=1+rnd(3);j<jj&&pool.length;j++){const v=pool.splice(rnd(pool.length),1)[0];c.push(rnd(2)?v:-v);}clauses.push(c);}if(seed%7===0)clauses.push([]);
+   p=layout(n,clauses,g,k,r,["type","plurality","spread"][seed%3]);
+  }
+  const q=checkFixture(p,clauses);for(const [k,v] of Object.entries(q))result[k]+=v;result.formulas++;
+ }
+ return result;
+}
+export {build,plan,execute,choosePlan,test,checkFixture};
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+ console.log(test(Number(process.argv[2]||1),Number(process.argv[3]||12)));
+}
