@@ -38,7 +38,7 @@ theorem state_ready (t : Term) (a : Poly) (d : Data)
       36 (by decide) (by decide)).trans h36
   · intro i hi h24 h35' h36'
     have hn : PairReplay.stackMap i ≠ 24 := by
-      intro he; apply h24; apply Fin.ext; exact congrArg Fin.val he
+      intro he; apply h24; apply Fin.ext; have hh := congrArg (fun j : Fin 52 => j.val) he; exact hh
     have hn' : PairReplay.stackMap i ≠ 48 := by
       intro he
       have hv := congrArg Fin.val he
