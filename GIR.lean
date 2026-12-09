@@ -188,6 +188,8 @@ import GIR.Complexity.Machine.ProducerLocalCheckExecution
 import GIR.Complexity.Machine.ProducerAssignmentGuard
 import GIR.Complexity.Machine.ProducerAssignmentGuardExecution
 import GIR.Complexity.Machine.ProducerLocalCheckResources
+import GIR.Complexity.Machine.ProducerSelectorMask
+import GIR.Complexity.Machine.ProducerSelectorRoute
 import GIR.Complexity.Machine.ProducerControlFixtures
 
 /-! Public import root. No final ETH theorem is asserted. -/
