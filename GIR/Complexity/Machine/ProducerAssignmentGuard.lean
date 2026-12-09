@@ -1,4 +1,4 @@
-import GIR.Complexity.Machine.ProducerLocalCheckLoop
+import GIR.Complexity.Machine.ProducerLocalCheckExecution
 import GIR.Complexity.Machine.ProducerServiceComposition
 
 /-! Actual assignmentGuard for the arithmetic producer. All five source
@@ -14,9 +14,13 @@ abbrev Data := State 16 20
 abbrev Code := Cmd 16 20
 
 def ports : Ports 16 20 := ⟨13,14,12,15,0,1,3⟩
-def clearWork : Code :=
-  seqs ((List.range 15).map fun i =>
-    .call (StackRoutines.clearProgram (Fin.ofNat 20 i) 13 14))
+def workPorts : List (Fin 20) := [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14]
+
+def clearWords : List (Fin 20) → Code
+  | [] => .base .skip
+  | i::is => .seq (.call (StackRoutines.clearProgram i 13 14)) (clearWords is)
+
+def clearWork : Code := clearWords workPorts
 def copy (src dst : Fin 20) : Code := copyWord ports src dst 12
 
 def expandRegs : Fin 4 → Fin 16 := Fin.castAdd 12
@@ -33,9 +37,11 @@ def checks : Code := liftCommand ProducerLocalCheckLoop.command 11 3 checkRegs c
 /-- Sources are external, read-only, and never generated from a
 mathematical callback. The inner guard sees precisely the current
 assignment path and the currently selected advice pair. -/
+def copyInputs : Code :=
+  seqs [copy 15 0,copy 16 1,copy 17 11,copy 18 13,copy 19 14]
+
 def command : Code :=
-  seqs [clearWork,copy 15 0,copy 16 1,expand,
-    copy 17 11,copy 18 13,copy 19 14,checks]
+  seqs [clearWork,copyInputs,expand,checks]
 
 def assignmentGuard {R S : Nat} (rs : Fin 16 → Fin R) (st : Fin 20 → Fin S) : Cmd R S :=
   liftCommand command 15 3 rs st
