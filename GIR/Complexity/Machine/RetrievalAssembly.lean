@@ -1,4 +1,5 @@
 import GIR.Complexity.Machine.RetrievalFactorStream
+import GIR.Complexity.Machine.MachineComposition
 import GIR.Complexity.Machine.PolynomialAssemblyAdmission
 
 /-! A fixed linked retrieval/assembly pipeline. The retrieval stream's
@@ -80,15 +81,10 @@ theorem linked_eval (mode : Bool) (H W C D E B : Nat)
         MeasuredPolynomialFold.budget word (fun _ => U) items ∧
       (assemblyView b).stacks 0 = word (items.foldl (step mode) initial) := by
   let c := embedState streamRegs streamStacks a z
-  have hc : Eval produce (t+1) a c :=
-    eval_liftCommand_from_state RetrievalFactorStream.command 123 125
-      streamRegs streamStacks a streamRegs_inj streamStacks_inj hproduce
   have hframe (i : Fin 60) (hi : i ≠ 58) :
-      (assemblyView c).stacks i = (assemblyView a).stacks i := by
-    change c.stacks (assemblyStacks i) = a.stacks (assemblyStacks i)
-    apply embedState_stack_frame streamRegs streamStacks a z (assemblyStacks i)
-    rintro ⟨j,hj⟩
-    exact disjointStack i hi j hj.symm
+      (assemblyView c).stacks i = (assemblyView a).stacks i :=
+    MachineComposition.stack_frame streamRegs streamStacks assemblyRegs assemblyStacks
+      a z i (disjointStack i hi)
   have hfold (i : Fin 58) :
       (collectorView (assemblyView c)).stacks i =
         (collectorView (assemblyView a)).stacks i := by
@@ -102,21 +98,23 @@ theorem linked_eval (mode : Bool) (H W C D E B : Nat)
     exact ⟨(hfold 0).trans hready.1,(hfold 52).trans hready.2.1,
       (hfold 57).trans hready.2.2.1,
       fun i hi => (hfold i).trans (hready.2.2.2 i hi)⟩
-  have hrev : (assemblyView c).stacks 58 = encodeRecords (items.map word).reverse := by
-    change c.stacks (assemblyStacks 58) = _
-    rw [sharedPort,embedState_stack streamRegs streamStacks a z streamStacks_inj 125]
-    exact hcollector
+  have hrev : (assemblyView c).stacks 58 = encodeRecords (items.map word).reverse :=
+    (MachineComposition.stack_shared streamRegs streamStacks assemblyRegs assemblyStacks
+      a z streamStacks_inj 58 125 sharedPort).trans hcollector
   obtain ⟨u,d,hd,hu,hout,_,_⟩ :=
     PolynomialAssembly.Fold.collectorCommand_eval mode H W C D E B items initial
       (fun _ => U) hadm (assemblyView c) hr hrev
       ((hframe 55 (by decide)).trans h55) ((hframe 56 (by decide)).trans h56)
       ((hframe 59 (by decide)).trans h59)
-  let b := embedState assemblyRegs assemblyStacks c d
-  have hb : Eval (assemble mode) (u+1) c b :=
-    eval_liftCommand_from_state (collectorCommand mode) 58 0
-      assemblyRegs assemblyStacks c assemblyRegs_inj assemblyStacks_inj hd
-  refine ⟨_,b,hc.seq hb,by omega,?_⟩
-  exact (embedState_stack assemblyRegs assemblyStacks c d assemblyStacks_inj 0).trans hout
+  obtain ⟨he,houtView⟩ := MachineComposition.seq_eval
+    RetrievalFactorStream.command (collectorCommand mode) 123 125 58 0
+    streamRegs streamStacks assemblyRegs assemblyStacks
+    streamRegs_inj streamStacks_inj assemblyRegs_inj assemblyStacks_inj
+    a z d t u hproduce hd
+  refine ⟨_,_,he,by omega,?_⟩
+  change (projectState assemblyRegs assemblyStacks _).stacks 0 = _
+  rw [houtView]
+  exact hout
 
 def jobPoly (p : Prepared) (j : RetrievalFactorStream.Job) : Poly :=
   linearPart p (RetrievalFactorStream.jobHints p j) j.axis j.remote j.incidence

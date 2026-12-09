@@ -232,19 +232,8 @@ theorem callback_eval (mode : Bool) (H W C D E B : Nat) (p q : Poly)
     rw [← hj,embedState_stack regs stacks c y stacks_inj j]
     have hl := hlen j
     omega
-  have hsum : ∀ ps : List (Fin 58), (∀ i ∈ ps, i ∈ scratchPorts) →
-      (ps.map fun i => 2*(d.stacks i).length+3).sum ≤ ps.length*
-        (2*((word p).length+(word q).length+W+arithmeticCost mode H W C D E B p q+1)+3) := by
-    intro ps
-    induction ps with
-    | nil => simp
-    | cons i is ih =>
-      intro hh
-      have hi := hwork i (hh i (by simp))
-      have hrest := ih (fun j hj => hh j (List.mem_cons_of_mem _ hj))
-      simp only [List.map_cons,List.sum_cons,List.length_cons,Nat.add_mul,Nat.one_mul]
-      omega
-  have hbnd := hsum scratchPorts (by intros; assumption)
+  have hbnd := ProducerWorkspaceReset.clearCost_le scratchPorts d
+    ((word p).length+(word q).length+W+arithmeticCost mode H W C D E B p q+1) hwork
   have hcard : scratchPorts.length ≤ 55 := by
     unfold scratchPorts
     rw [List.length_map]

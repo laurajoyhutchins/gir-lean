@@ -1,0 +1,70 @@
+import OAI.Algorithms.SubexponentialSAT.ProgramStateFrames
+
+/-! Shared-port composition of fixed physical commands.
+The caller specifies the local port embeddings and the semantic handoff.
+Each local command is compiled and linked once, and the two return
+instructions are included in the exact composition cost. -/
+namespace GIR.Complexity.MachineComposition
+open OAI.Algorithms.SubexponentialSAT
+open BitProgram StructuredCalls
+
+theorem stack_shared {r s R S u v : Nat}
+    (ar : Fin r → Fin R) (ast : Fin s → Fin S)
+    (br : Fin u → Fin R) (bst : Fin v → Fin S)
+    (a : State R S) (z : State r s)
+    (ha : Function.Injective ast) (i : Fin v) (j : Fin s)
+    (h : bst i = ast j) :
+    (projectState br bst (embedState ar ast a z)).stacks i = z.stacks j := by
+  change (embedState ar ast a z).stacks (bst i) = _
+  rw [h]
+  exact embedState_stack ar ast a z ha j
+
+theorem stack_frame {r s R S u v : Nat}
+    (ar : Fin r → Fin R) (ast : Fin s → Fin S)
+    (br : Fin u → Fin R) (bst : Fin v → Fin S)
+    (a : State R S) (z : State r s) (i : Fin v)
+    (h : ∀ j, bst i ≠ ast j) :
+    (projectState br bst (embedState ar ast a z)).stacks i =
+      (projectState br bst a).stacks i := by
+  change (embedState ar ast a z).stacks (bst i) = a.stacks (bst i)
+  apply embedState_stack_frame ar ast a z (bst i)
+  rintro ⟨j,hj⟩
+  exact h j hj.symm
+
+theorem register_frame {r s R S u v : Nat}
+    (ar : Fin r → Fin R) (ast : Fin s → Fin S)
+    (br : Fin u → Fin R) (bst : Fin v → Fin S)
+    (a : State R S) (z : State r s) (i : Fin u)
+    (h : ∀ j, br i ≠ ar j) :
+    (projectState br bst (embedState ar ast a z)).regs i =
+      (projectState br bst a).regs i := by
+  change (embedState ar ast a z).regs (br i) = a.regs (br i)
+  apply embedState_register_frame ar ast a z (br i)
+  rintro ⟨j,hj⟩
+  exact h j hj.symm
+
+/-- Sequential composition with exact shared-port handoff. The second
+execution starts in the actual projected result of the first, not a
+separately supplied ideal state. -/
+theorem seq_eval {r s u v R S : Nat}
+    (first : Cmd r s) (second : Cmd u v)
+    (ai ao : Fin s) (bi bo : Fin v)
+    (ar : Fin r → Fin R) (ast : Fin s → Fin S)
+    (br : Fin u → Fin R) (bst : Fin v → Fin S)
+    (har : Function.Injective ar) (has : Function.Injective ast)
+    (hbr : Function.Injective br) (hbs : Function.Injective bst)
+    (a : State R S) (z : State r s) (y : State u v) (n m : Nat)
+    (ha : Eval first n (projectState ar ast a) z)
+    (hb : Eval second m (projectState br bst (embedState ar ast a z)) y) :
+    let b := embedState br bst (embedState ar ast a z) y
+    Eval (.seq (liftCommand first ai ao ar ast) (liftCommand second bi bo br bst))
+      (n+1+(m+1)) a b ∧ projectState br bst b = y := by
+  exact ⟨(eval_liftCommand_from_state first ai ao ar ast a har has ha).seq
+    (eval_liftCommand_from_state second bi bo br bst _ hbr hbs hb),
+    projectState_embed br bst _ y hbr hbs⟩
+
+#print axioms seq_eval
+#print axioms stack_shared
+#print axioms stack_frame
+#print axioms register_frame
+end GIR.Complexity.MachineComposition

@@ -214,21 +214,10 @@ theorem callback_eval (input output : List Bool) (T : Nat) (a : Data)
         omega
       rw [huf _ h0 h124,embedState_stack factorRegs factorStacks c z factorStacks_inj i]
       exact (hzlen i).trans (by omega)
-  have hsum : ∀ ps : List (Fin 126), (∀ i ∈ ps, i.val < 123) →
-      (ps.map fun i => 2*(v.stacks i).length+3).sum ≤
-        ps.length*(2*(input.length+T+1)+3) := by
-    intro ps
-    induction ps with
-    | nil => simp
-    | cons i is ih =>
-      intro h
-      have hi := h i (by simp)
-      have hl := hvlen ⟨i.val,hi⟩
-      change (v.stacks i).length ≤ _ at hl
-      have hs := ih (fun j hj => h j (List.mem_cons_of_mem _ hj))
-      simp only [List.map_cons,List.sum_cons,List.length_cons,Nat.add_mul,Nat.one_mul]
-      omega
-  have hbound := hsum privatePorts (fun i hi => (privatePorts_mem i).mp hi)
+  have hbound := ProducerWorkspaceReset.clearCost_le privatePorts v (input.length+T+1) (by
+    intro i hi
+    have hl := hvlen ⟨i.val,(privatePorts_mem i).mp hi⟩
+    exact hl)
   have hplen : privatePorts.length = 123 := by simp [privatePorts]
   rw [hplen] at hbound
   refine ⟨_,b,hc.seq (he.seq (hu.seq (hv.seq hb))),?_,hclean',

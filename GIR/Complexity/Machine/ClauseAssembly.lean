@@ -1,4 +1,5 @@
 import GIR.Complexity.Machine.PolynomialAffine
+import GIR.Complexity.Machine.MachineComposition
 import GIR.Complexity.Machine.PolynomialAssemblyAdmission
 import GIR.Complexity.Polynomial.ClauseStructuralCost
 
@@ -82,33 +83,28 @@ theorem command_eval (W D A : Nat) (selected : Bool) (factors : List Poly)
         PolynomialAssembly.Fold.product_prefix_uniform W D A factors hf pre q rest h)
       (productView a) hready hrev h55 h56 h59
   let c := embedState productRegs productStacks a z
-  have hrun : Eval multiplyFactors (n+1) a c :=
-    eval_liftCommand_from_state (collectorCommand true) 58 0
-      productRegs productStacks a productRegs_inj productStacks_inj he
   have hframe (i : Fin 55) (h49 : i ≠ 49) (h52 : i ≠ 52) :
       (affineView c).stacks i = (affineView a).stacks i := by
-    change c.stacks (affineStacks i) = a.stacks (affineStacks i)
-    apply embedState_stack_frame productRegs productStacks a z (affineStacks i)
-    rintro ⟨j,hj⟩
+    apply MachineComposition.stack_frame productRegs productStacks affineRegs affineStacks a z i
+    intro j hj
     have hv := congrArg (fun x : Fin 115 => x.val) hj
     have hj' := j.isLt
     simp [productStacks,affineStacks,h49,h52] at hv
     omega
   have hreg (i : Fin 72) : (affineView c).regs i = (affineView a).regs i := by
-    change c.regs (affineRegs i) = a.regs (affineRegs i)
-    apply embedState_register_frame productRegs productStacks a z (affineRegs i)
-    rintro ⟨j,hj⟩
+    apply MachineComposition.register_frame productRegs productStacks affineRegs affineStacks a z i
+    intro j hj
     have hv := congrArg (fun x : Fin 152 => x.val) hj
     have hj' := j.isLt
-    change j.val = 80+i.val at hv
+    change 80+i.val = j.val at hv
     omega
   have hinput : (affineView c).stacks 49 = word (product W factors) := by
-    change c.stacks (productStacks 0) = _
-    rw [embedState_stack productRegs productStacks a z productStacks_inj 0]
+    rw [MachineComposition.stack_shared productRegs productStacks affineRegs affineStacks
+      a z productStacks_inj 49 0 (by decide)]
     simpa [step,product] using hout
-  have hwidth : (affineView c).stacks 52 = List.replicate W true := by
-    change c.stacks (productStacks 52) = _
-    exact (embedState_stack productRegs productStacks a z productStacks_inj 52).trans hw
+  have hwidth : (affineView c).stacks 52 = List.replicate W true :=
+    (MachineComposition.stack_shared productRegs productStacks affineRegs affineStacks
+      a z productStacks_inj 52 52 (by decide)).trans hw
   have hq := product_support W D factors (fun p hp => (hf p hp).1)
   have hm : coefficientMass (product W factors) ≤ 2^B := by
     apply (coefficientMass_product W factors).trans
@@ -123,14 +119,16 @@ theorem command_eval (W D A : Nat) (selected : Bool) (factors : List Poly)
     PolynomialAssembly.clauseFinalize_eval W G (B+1) selected factors (affineView c)
       hwidth ((hreg 70).trans hc) ((hreg 71).trans hs) hinput
       (fun i h49 h52 => (hframe i h49 h52).trans (hclean i h49 h52)) hq hmass
-  let b := embedState affineRegs affineStacks c d
-  have hb : Eval finalize (m+1) c b :=
-    eval_liftCommand_from_state PolynomialAssembly.affine 49 0
-      affineRegs affineStacks c affineRegs_inj affineStacks_inj hd
-  refine ⟨_,b,hrun.seq hb,by omega,?_⟩
-  exact (embedState_stack affineRegs affineStacks c d affineStacks_inj 0).trans
-    (by simpa only [word,InsertionRecordIterator.records,MeasuredPolynomialFold.encodeTerm,
-      List.map_map,Function.comp_def] using hout')
+  obtain ⟨hrun,hview⟩ := MachineComposition.seq_eval
+    (collectorCommand true) PolynomialAssembly.affine 58 0 49 0
+    productRegs productStacks affineRegs affineStacks
+    productRegs_inj productStacks_inj affineRegs_inj affineStacks_inj
+    a z d n m he hd
+  refine ⟨_,_,hrun,by omega,?_⟩
+  change (projectState affineRegs affineStacks _).stacks 0 = _
+  rw [hview]
+  simpa only [word,InsertionRecordIterator.records,MeasuredPolynomialFold.encodeTerm,
+    List.map_map,Function.comp_def] using hout'
 
 /-- The mathematical factor list and selection flag use the existing
 prepared clause receipt, with no independent clause algebra. -/

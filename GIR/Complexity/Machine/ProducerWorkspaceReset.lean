@@ -50,6 +50,20 @@ theorem command_eval {r s : Nat} (value present : Fin r)
   · intro j hj; rw [hbr]; simp [hj]
   · intro j hj hv hp; rw [hbr]; simpa [hj] using hcr j hv hp
 
+/-- Uniform cleanup charge for any selected list of scratch ports.
+Only these ports enter the allowance, never the unread input or output. -/
+theorem clearCost_le {r s : Nat} (ports : List (Fin s)) (a : State r s) (L : Nat)
+    (h : ∀ i ∈ ports, (a.stacks i).length ≤ L) :
+    (ports.map (fun i => 2*(a.stacks i).length+3)).sum ≤ ports.length*(2*L+3) := by
+  induction ports with
+  | nil => simp
+  | cons i is ih =>
+    have hi := h i (by simp)
+    have ht := ih (fun j hj => h j (List.mem_cons_of_mem _ hj))
+    simp only [List.map_cons,List.sum_cons,List.length_cons,Nat.add_mul,Nat.one_mul]
+    omega
+
+#print axioms clearCost_le
 #print axioms setFalse_eval
 #print axioms command_eval
 end GIR.Complexity.ProducerWorkspaceReset
