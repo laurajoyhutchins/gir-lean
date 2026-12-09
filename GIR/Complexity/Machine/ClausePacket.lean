@@ -55,8 +55,8 @@ def control : Code := .seq (atom (.pop inputPort 0 1))
     (.seq (atom (.set (ClauseAssembly.affineRegs 71) true))
       (atom (.set (seedRegs 70) true))))
 def seed : Code := liftCommand PolynomialAssembly.seedConstant 52 0 seedRegs seedStacks
-def prepare : Code := .seq load (.seq control seed)
-def command : Code := .seq prepare ClauseAssembly.command
+def prepareCommand : Code := .seq load (.seq control seed)
+def command : Code := .seq prepareCommand ClauseAssembly.command
 
 def preparationAllowance (W : Nat) (selected : Bool) (literals : List (List Bool)) : Nat :=
   ProducerFieldLoader.loadCost (fields W selected literals)+5+
@@ -128,7 +128,7 @@ non-seed ports are framed, including the loaded literal stream. -/
 theorem prepare_eval (W : Nat) (selected : Bool) (literals : List (List Bool)) (a : Data)
     (hsrc : a.stacks inputPort = packet W selected literals)
     (hclean : ∀ i : Fin 239, i ≠ inputPort → a.stacks i = []) :
-    ∃ n b, Eval prepare n a b ∧ n ≤ preparationAllowance W selected literals ∧
+    ∃ n b, Eval prepareCommand n a b ∧ n ≤ preparationAllowance W selected literals ∧
       RetrievalAssembly.invariant W (ClauseAssembly.productView b) (scalar W 1) ∧
       (ClauseAssembly.productView b).stacks 123 = encodeRecords literals ∧
       (ClauseAssembly.productView b).stacks 124 = [] ∧
@@ -214,6 +214,85 @@ theorem prepare_eval (W : Nat) (selected : Bool) (literals : List (List Bool)) (
     apply hz'
     · intro h; have hv := congrArg Fin.val h; omega
     · intro h; have hv := congrArg Fin.val h; omega
+
+
+def jobPayload (k : Nat) (p : Prepared) (jobs : List LiteralProducer.Job) : List Bool :=
+  packet (2*k) (jobs.any LiteralProducer.Job.selected) (jobs.map (LiteralProducer.jobPayload k p))
+
+def jobValue (k : Nat) (p : Prepared) (jobs : List LiteralProducer.Job) : Poly :=
+  PolynomialAssembly.clauseValue (2*k) (jobs.any LiteralProducer.Job.selected)
+    (jobs.map (LiteralProducer.jobValue k p))
+
+def jobCost (k H : Nat) (p : Prepared) (jobs : List LiteralProducer.Job) : Nat :=
+  let W := 2*k
+  let A := 4*k+2
+  let G := jobs.length
+  let B := A*G
+  let factors := jobs.map (LiteralProducer.jobValue k p)
+  let U := PolynomialAssembly.Fold.uniformVisit true
+    (BatchVolumeArithmetic.upperExponent G) W B G 1 B
+    ((G+1)^W) (2^W) (PolynomialAssembly.Fold.archiveBound W G B)
+    (PolynomialAssembly.Fold.archiveBound W 1 A)
+  preparationAllowance W (jobs.any LiteralProducer.Job.selected)
+    (jobs.map (LiteralProducer.jobPayload k p))+
+  (5+MeasuredPolynomialFold.budget (LiteralProducer.jobPayload k p)
+    (fun j => RetrievalAssembly.visitAllowance (LiteralProducer.jobPayload k p j)
+      (LiteralProducer.jobValue k p j) (LiteralProducer.jobCost k H p j) U) jobs+
+    PolynomialAssembly.constantAllowance W (!(jobs.any LiteralProducer.Job.selected))+6+
+    SignedAccumulationRuntime.allowance W G (B+1) (product W factors).length)
+
+/-- The complete clause kernel starts with only its serialized input.
+There is no host-provided polynomial or preinitialized accumulator. -/
+theorem placed_job_eval (g k n d H : Nat) (f : GIR.CNF.Formula)
+    (hg : 0 < g) (hcolor : g ≤ 2^H)
+    (hv : validGraph n (f.map (List.map Prod.fst)) = true)
+    (jobs : List LiteralProducer.Job)
+    (hjobs : ∀ j ∈ jobs, RetrievalFactorStream.admittedJob
+      (prepare (place g k n (f.map (List.map Prod.fst))) d f) n k (LiteralProducer.localJob j))
+    (a : Data)
+    (hs : a.stacks inputPort = jobPayload k
+      (prepare (place g k n (f.map (List.map Prod.fst))) d f) jobs)
+    (hz : ∀ i : Fin 239, i ≠ inputPort → a.stacks i = []) :
+    let p := prepare (place g k n (f.map (List.map Prod.fst))) d f
+    ∃ t b, Eval command t a b ∧ t ≤ jobCost k H p jobs ∧
+      b.stacks outputPort = word (jobValue k p jobs) ∧
+      KeysWithin (BoundedKey (2*k) jobs.length) (jobValue k p jobs) ∧
+      (keys (jobValue k p jobs)).Nodup ∧
+      coefficientMass (jobValue k p jobs) ≤ 2^((4*k+2)*jobs.length+1) := by
+  let p := prepare (place g k n (f.map (List.map Prod.fst))) d f
+  obtain ⟨t,c,he,ht,hr,hsrc,hpay,hc,hsgn,hclean⟩ :=
+    prepare_eval (2*k) (jobs.any LiteralProducer.Job.selected)
+      (jobs.map (LiteralProducer.jobPayload k p)) a hs hz
+  obtain ⟨u,b,hb,hu,hout,hkey,hn,hm⟩ := ClauseAssembly.command_eval
+    g k n d H f hg hcolor hv jobs hjobs c hr hsrc hpay hc hsgn hclean
+  exact ⟨t+u,b,he.seq hb,by unfold jobCost; omega,hout,hkey,hn,hm⟩
+
+/-- The algebraic output admission is independent of the machine's
+initial state, allowing the cluster product to choose one envelope
+before any of its clauses are run. -/
+theorem jobValue_admitted (g k n d H : Nat) (f : GIR.CNF.Formula)
+    (hg : 0 < g) (hcolor : g ≤ 2^H)
+    (hv : validGraph n (f.map (List.map Prod.fst)) = true)
+    (jobs : List LiteralProducer.Job)
+    (hjobs : ∀ j ∈ jobs, RetrievalFactorStream.admittedJob
+      (prepare (place g k n (f.map (List.map Prod.fst))) d f) n k (LiteralProducer.localJob j)) :
+    let p := prepare (place g k n (f.map (List.map Prod.fst))) d f
+    KeysWithin (BoundedKey (2*k) jobs.length) (jobValue k p jobs) ∧
+      (keys (jobValue k p jobs)).Nodup ∧
+      coefficientMass (jobValue k p jobs) ≤ 2^((4*k+2)*jobs.length+1) := by
+  let p := prepare (place g k n (f.map (List.map Prod.fst))) d f
+  let fs := jobs.map (LiteralProducer.jobValue k p)
+  have hf : ∀ q ∈ fs, KeysWithin (BoundedKey (2*k) 1) q ∧ coefficientMass q ≤ 2^(4*k+2) := by
+    intro q hq
+    obtain ⟨j,hj,rfl⟩ := List.mem_map.mp hq
+    have h := LiteralProducer.placed_job_eval g k n d H f hg hcolor hv j (hjobs j hj)
+    exact ⟨h.1,h.2.2.1⟩
+  simpa only [jobValue,fs,List.length_map,Nat.mul_one] using
+    PolynomialAssembly.Fold.clause_output_admission (2*k) 1 (4*k+2)
+      (jobs.any LiteralProducer.Job.selected) fs hf
+
+#print axioms placed_job_eval
+#print axioms jobValue_admitted
 
 #print axioms prepare_eval
 end GIR.Complexity.ClausePacket
