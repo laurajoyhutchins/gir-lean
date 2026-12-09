@@ -138,7 +138,7 @@ theorem finishLocal_eval (bs : List Batch) (work : List Bool) (v p flag : Bool) 
       (filterState false p flag src work (encodeRecords []) []) := by
     apply Eval.base
     simpa [a,filterState,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
-      StructuredProgram.State.ofCfg,execInstr,SubexpPostfixControl.quadruple,encodeRecords] using
+      StructuredProgram.State.ofCfg,execInstr,SubexpPostfixControl.quadruple,encodeRecords,Encoding.encodeList] using
       StructuredProgram.Eval.atom (.push (2 : Fin 4) (0 : Fin 3)) a
   obtain ⟨u,hu,hr⟩ := ProducerFrameMachine.restoreBatchOrder_eval bs [] work false p flag
   rw [List.append_nil] at hr
