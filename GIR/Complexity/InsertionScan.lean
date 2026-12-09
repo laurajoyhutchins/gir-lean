@@ -85,7 +85,8 @@ theorem command_eval (k : Exponent) (H : Nat) (p : Poly) (d : Data)
       out.stacks 10 = encodeRecords (records result.1) ∧
       retained k result.2 (view out) ∧
       (∀ i : Fin 24, 12 ≤ i.val → out.stacks i = d.stacks i) ∧
-      (∀ i : Fin 32, 16 ≤ i.val → i ≠ 29 → out.regs i = d.regs i) := by
+      (∀ i : Fin 32, 16 ≤ i.val → i ≠ 29 → out.regs i = d.regs i) ∧
+      out.stacks 7 = (InsertionKeyMachine.keyPayload k).reverse := by
   dsimp only
   let a := view d
   have hstart : RecordPrograms.state InsertionRecordIterator.ports a
@@ -98,7 +99,7 @@ theorem command_eval (k : Exponent) (H : Nat) (p : Poly) (d : Data)
       rw [List.append_nil]
       exact h0
     · exact h1
-  obtain ⟨n,b,hn,hcost,_,hf,hb0,hb10,hret⟩ :=
+  obtain ⟨n,b,hn,hcost,hbi,hf,hb0,hb10,hret⟩ :=
     InsertionRecordIterator.exact_execution k H p a hi hp h10 h4 []
       (a.regs 0) (a.regs 1) (a.regs 4)
   rw [hstart] at hn
@@ -111,7 +112,7 @@ theorem command_eval (k : Exponent) (H : Nat) (p : Poly) (d : Data)
     (embedState_stack regs stackMap d b stacks_inj 0).trans hb0
   obtain ⟨m,out,hm,hmb,ho0,hos,hor⟩ := restore_eval z (search k [] p).2 hz4 hz0
   have hview : view z = b := projectState_embed regs stackMap d b regs_inj stacks_inj
-  refine ⟨n+1+m,out,hz.seq hm,by omega,?_,ho0,?_,?_,?_,?_⟩
+  refine ⟨n+1+m,out,hz.seq hm,by omega,?_,ho0,?_,?_,?_,?_,?_⟩
   · exact (hor 4 (by decide)).trans hz4
   · exact (hos 10 (by decide)).trans
       ((embedState_stack regs stackMap d b stacks_inj 10).trans hb10)
@@ -144,6 +145,9 @@ theorem command_eval (k : Exponent) (H : Nat) (p : Poly) (d : Data)
     have hv := congrArg Fin.val hj
     change j.val = i.val at hv
     omega
+
+  · exact (hos 7 (by decide)).trans
+      ((embedState_stack regs stackMap d b stacks_inj 7).trans hbi.2.2.2.2.2.1)
 
 #print axioms seed_eval
 #print axioms restore_eval

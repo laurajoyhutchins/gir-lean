@@ -132,5 +132,8 @@ import GIR.Complexity.InsertionRecordInspection
 import GIR.Complexity.InsertionRecordDispatch
 import GIR.Complexity.InsertionRecordIterator
 import GIR.Complexity.InsertionScan
+import GIR.Complexity.InsertionFinish
+import GIR.Complexity.InsertionReset
+import GIR.Complexity.MeasuredInsertion
 
 /-! Public import root. No final ETH theorem is asserted. -/
