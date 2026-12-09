@@ -375,7 +375,7 @@ theorem uniform_charged_count :
         let r := scheduleRate n
         let M := scheduleThreshold n
         let leaf := terminalRun (scheduledSetLeaf (n:=n) 1 r r)
-        let root := DisjointBranch.normalize (ExecCNF.formulaSet F)
+        let root := SAT.normalize (ExecCNF.formulaSet F)
         ∃ v W : Nat,
           scheduledSparseRun M 1 r r F = some (rawCount F) ∧
           ChargedVisits M leaf (stateCharge n) (initial root) v (rawCount F) W ∧
@@ -387,7 +387,7 @@ theorem uniform_charged_count :
   let r := scheduleRate n
   let M := scheduleThreshold n
   let leaf := terminalRun (scheduledSetLeaf (n:=n) 1 r r)
-  let root := DisjointBranch.normalize (ExecCNF.formulaSet F)
+  let root := SAT.normalize (ExecCNF.formulaSet F)
   let σ : ℚ := 1/(scheduleScale n : ℚ)
   have hs : 0 < scheduleScale n := by have := scheduleScale_ge n; omega
   have hσ : 0 < σ := by unfold σ; positivity
@@ -408,7 +408,7 @@ theorem uniform_charged_count :
   have hv := hvisit n v hRate'
   have hc : CompleteAtWidth M 3 leaf := scheduledTerminal_exact_at_width M 1 r r hr.1 hr.2.1 hr.2.2
   have hroot : SAT.WidthAtMost 3 root :=
-    widthAtMost_of_subset (DisjointBranch.normalize_subset _) (formulaSet_width_le F hw)
+    SAT.widthAtMost_of_subset (SAT.normalize_subset _) (formulaSet_width_le F hw)
   have hd : ∀ e ∈ (initial root).pending, Descendant M root e.depth e.formula := by
     intro e he
     simp only [initial,List.mem_singleton] at he
