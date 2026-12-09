@@ -76,6 +76,19 @@ def reserveCosts (R : Nat) : ServiceCosts :=
     49*R+70,9*A+8,8*A+11,10*factorArchiveVolume A R+3,
     2700*(R+2)^3+9*R+8*A+24,20*A+10*(R+1)+16⟩
 
+/-- A mixed-radix readmission clears three old cursor words, then copies
+one new archive. It uses two reload reserves, not one; invocation counts
+remain an obligation of the actual enclosing stage. -/
+theorem choiceReadmission_le (R oldRemaining oldBudget oldPath radixLength : Nat)
+    (hr : oldRemaining ≤ 1000*(R+3)^5) (hb : oldBudget ≤ 1000*(R+3)^5)
+    (hp : oldPath ≤ 1000*(R+3)^5) (hn : radixLength ≤ 1000*(R+3)^5) :
+    2*(oldRemaining+oldBudget+oldPath)+9+(7*radixLength+5) ≤
+      2*(reserveCosts R).reload := by
+  change _ ≤ 2*(9*(1000*(R+3)^5)+8)
+  omega
+
+#print axioms choiceReadmission_le
+
 theorem reserve_charge_sum (u : ServiceCosts) :
     serviceTotal (charges reserveCounts u) =
       u.fold+u.handoff+u.signedAdd+u.reset+u.unit+
