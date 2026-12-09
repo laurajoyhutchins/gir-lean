@@ -1,4 +1,5 @@
 import GIR.Complexity.Machine.ProducerAssignmentGuardExecution
+import GIR.Complexity.Machine.ProducerSelectorReplay
 import GIR.Complexity.Machine.ProducerClusterReplay
 import GIR.Complexity.Machine.ProducerInputLoad
 import GIR.Complexity.Machine.ProducerProductUnit
@@ -462,9 +463,83 @@ theorem releaseGuardWords_eval (d : Data) :
 #print axioms guardAliases
 #print axioms assignmentGuard_eval
 
+
+/-- Idle inner arithmetic ports provide selector workspace. Stack 56
+holds the immutable unfiltered source until final stream production.
+Stack 123 is the actual reversed binary color left by clusterAdmission;
+stack 57 is the live unary axis, and stack 59 is the guard archive. -/
+def selectorRegs (i : Fin 19) : Fin 280 := ⟨146+i.val,by have := i.isLt; omega⟩
+def selectorStacks : Fin 21 → Fin 224 :=
+  ![115,116,117,118,119,120,121,122,124,57,126,127,123,128,59,
+    129,130,131,132,133,56]
+theorem selectorRegs_inj : Function.Injective selectorRegs := by
+  intro i j hij
+  apply Fin.ext
+  have h := congrArg Fin.val hij
+  change 146+i.val = 146+j.val at h
+  omega
+theorem selectorStacks_inj : Function.Injective selectorStacks := by decide
+
+def prepareChecks : Code :=
+  liftCommand ProducerSelectorReplay.command 20 14 selectorRegs selectorStacks
+
+theorem selectorAliases :
+    selectorStacks 9 = axis.path ∧ selectorStacks 12 = admissionStacks 8 ∧
+    selectorStacks 14 = guardStacks 17 ∧ selectorStacks 20 = 56 := by decide
+
+/-- The constructor is fixed; the guard archive is its actual output,
+not a supplied service result. The source and live controller words
+remain available for every subsequent cluster. -/
+theorem prepareChecks_eval (p : GIR.Geography.Prepared) (a c : Nat) (d : Data)
+    (valid : ∀ bu ∈ ProducerSelectorArchive.inputs p, ProducerSelectorArchive.Admitted a bu.1 bu.2)
+    (h : ProducerSelectorReplay.Ready p a c (projectState selectorRegs selectorStacks d)) :
+    ∃ t e, t ≤ ProducerSelectorReplay.allowance p a c (projectState selectorRegs selectorStacks d)+1 ∧
+      Eval prepareChecks t d e ∧
+      e.stacks 59 = ProducerLocalCheckSpec.archive p a c ∧
+      e.stacks 57 = d.stacks 57 ∧ e.stacks 123 = d.stacks 123 ∧ e.stacks 56 = d.stacks 56 ∧
+      (∀ i, (∀ j, selectorStacks j ≠ i) → e.stacks i = d.stacks i) ∧
+      (∀ i, (∀ j, selectorRegs j ≠ i) → e.regs i = d.regs i) := by
+  obtain ⟨t,z,ht,hz,z14,z9,z12,z20,_,_⟩ :=
+    ProducerSelectorReplay.command_eval p a c (projectState selectorRegs selectorStacks d) valid h
+  let e := embedState selectorRegs selectorStacks d z
+  have hs (i : Fin 21) : e.stacks (selectorStacks i) = z.stacks i :=
+    embedState_stack selectorRegs selectorStacks d z selectorStacks_inj i
+  refine ⟨t+1,e,by omega,eval_liftCommand_from_state ProducerSelectorReplay.command 20 14
+    selectorRegs selectorStacks d selectorRegs_inj selectorStacks_inj hz,
+    (hs 14).trans z14,(hs 9).trans z9,(hs 12).trans z12,(hs 20).trans z20,?_,?_⟩
+  · intro i hi
+    apply embedState_stack_frame
+    rintro ⟨j,hj⟩
+    exact hi j hj
+  · intro i hi
+    apply embedState_register_frame
+    rintro ⟨j,hj⟩
+    exact hi j hj
+
+/-- The source archive lives on the final-output port during enumeration.
+Its cleanup is an actual measured instruction sequence before final
+stream construction. -/
+def releaseSelectorSource : Code := .call (StackRoutines.clearProgram 56 274 275)
+
+theorem releaseSelectorSource_eval (d : Data) :
+    ∃ e, Eval releaseSelectorSource (2*(d.stacks 56).length+3) d e ∧
+      e.stacks 56 = [] ∧
+      (∀ i, i ≠ 56 → e.stacks i = d.stacks i) ∧
+      (∀ i, i ≠ 274 → i ≠ 275 → e.regs i = d.regs i) := by
+  let e : Data := ⟨readRegs d.regs 274 275 none,StackRoutines.clearStacks 56 d.stacks⟩
+  refine ⟨e,.call _ (ListRegisterProgram.clear_run 56 274 275 d.regs d.stacks),?_,?_,?_⟩
+  · exact StackRoutines.clearStacks_src 56 d.stacks
+  · intro i hi
+    exact StackRoutines.clearStacks_frame 56 i d.stacks hi
+  · intro i hi hj
+    exact StackRoutines.readRegs_frame d.regs 274 275 i none hi hj
+
+#print axioms selectorAliases
+#print axioms prepareChecks_eval
+#print axioms releaseSelectorSource_eval
+
 structure Services where
   beginBatch : Code
-  prepareChecks : Code
   beginInner : Code
   prepareFactor : Code
   beginRetrieval : Code
@@ -498,14 +573,14 @@ def visitAssignment (s : Services) : Code :=
 def enumerate (s : Services) : Code :=
   ProducerControl.producer eta axis gamma mask color assignment
     (ProducerControl.seqs [initializeArchive 218,resetOuter,outerUnit,s.beginBatch])
-    (ProducerControl.seqs [resetCluster,ProducerInputLoad.clusterWidth,seedSignedControls,clusterAdmission,s.prepareChecks]) (visitAssignment s)
+    (ProducerControl.seqs [resetCluster,ProducerInputLoad.clusterWidth,seedSignedControls,clusterAdmission,prepareChecks]) (visitAssignment s)
     (ProducerControl.seqs [appendOuter,s.afterCluster,releaseGuardWords])
     (ProducerControl.seqs [restoreOuter,appendBatch,s.afterBatch])
 
 /-- With fixed physical services this is one fixed finite instruction table,
 independent of the instance size and the schedule rate. -/
 def command (s : Services) : Code :=
-  ProducerControl.seqs [initializeArchive 53,enumerate s,finishStream]
+  ProducerControl.seqs [initializeArchive 53,enumerate s,releaseSelectorSource,finishStream]
 
 def compiledProducer (s : Services) := compiled (command s) 0 56
 
