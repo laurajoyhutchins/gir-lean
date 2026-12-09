@@ -103,10 +103,10 @@ theorem seedConstant_eval (W : Nat) (flag : Bool) (a : Data)
     fin_cases j <;> decide
   have hf49 : b.stacks 49 = a.stacks 49 := by
     rw [hframe 49 (by decide),hstack]
-    exact hcf 49 (by decide)
+    simpa using hcf 49 (by decide)
   have hf52 : b.stacks 52 = a.stacks 52 := by
     rw [hframe 52 (by decide),hstack]
-    exact hcf 52 (by decide)
+    simpa using hcf 52 (by decide)
   have hf71 : b.regs 71 = a.regs 71 := by
     exact (embedState_register_frame seedRegs seedStacks d z 71 (by decide)).trans h71
   have hzero (i : Fin 55) (h0 : i ≠ 0) (h49 : i ≠ 49) (h52 : i ≠ 52) :
@@ -125,8 +125,8 @@ theorem seedConstant_eval (W : Nat) (flag : Bool) (a : Data)
       rw [hframe i hi,hstack,if_neg h0,if_neg h46,hcf i h53]
       exact hz i h49 h52
   refine ⟨_,b,hc.seq (hd.seq he'),?_,?_,hf49,hf52,hf71,hzero⟩
-  · rw [hw,List.length_replicate]
-    unfold constantAllowance
+  · unfold constantAllowance
+    simp only [hw,List.length_replicate]
     omega
   · rw [← RetrievalFactorProducer.scalar_records]
     exact embedState_stack seedRegs seedStacks d z seedStacks_inj 5

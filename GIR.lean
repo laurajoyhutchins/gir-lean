@@ -235,6 +235,7 @@ import GIR.Complexity.Machine.RetrievalFactorAdmission
 import GIR.Complexity.Machine.ProducerFieldSequence
 import GIR.Complexity.Machine.ArchiveTransfer
 import GIR.Complexity.Machine.PolynomialAssembly
+import GIR.Complexity.Machine.PolynomialAffine
 import GIR.Complexity.Machine.PolynomialAssemblyFold
 import GIR.Complexity.Machine.PolynomialAssemblyCollector
 import GIR.Complexity.Machine.PolynomialAssemblyAdmission
