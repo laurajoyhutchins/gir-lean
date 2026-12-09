@@ -1,4 +1,5 @@
-import GIR.Complexity.Machine.ScheduledClusterStep
+import GIR.Complexity.Machine.FactorListFold
+import GIR.Complexity.Machine.ClusterProductRouting
 
 /-! Reuse the same fixed factor-fold workspace after each assignment.
 The previous product has been consumed by ClusterProductRouting. The

@@ -101,8 +101,9 @@ theorem accepted_eval (r N : Nat) (f : GIR.CNF.Formula)
   intro hsplit hcheck hprod hsource hacc hold h51 h108 hsign hwidth h53 h54 h65 h66 h67
   have hq : emission s (s.unpack eta) (s.unpack gamma) axis color mask bits = some q := by
     change s.localChecks (s.unpack eta) (s.unpack gamma) axis color x = true at hcheck
-    simp only [emission, ← x, hcheck, if_true, Option.some.injEq]
-    rfl
+    change (if s.localChecks (s.unpack eta) (s.unpack gamma) axis color x
+      then some q else none) = some q
+    exact if_pos hcheck
   obtain ⟨hp,hn,hqk,hqn,hm⟩ :=
     scheduled_next_admission r N f hr hv eta gamma he axis color mask pre bits rest q hsplit hq
   obtain ⟨hw,hh,hb,hs,_,_,_,_,_,hc⟩ := producer_dimensions r N f hr hv

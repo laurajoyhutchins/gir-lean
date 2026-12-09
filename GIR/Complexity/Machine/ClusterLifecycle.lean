@@ -1,4 +1,5 @@
 import GIR.Complexity.Machine.ClusterProducerReset
+import GIR.Complexity.Machine.ScheduledClusterStep
 
 /-! At assignment boundaries the factor producer is reseeded and the
 cluster sum survives. Factor generation may fill only the source list
@@ -74,11 +75,7 @@ theorem reset_archives (r N : Nat) (f : GIR.CNF.Formula)
       omega
     · obtain ⟨hk,hn,hmass⟩ := hf _ h
       have hpos : 1 ≤ F := by
-        have hne : fs ≠ [] := List.ne_nil_of_mem h
-        have hlen' : 1 ≤ fs.length := by cases hfs : fs with
-          | nil => exact False.elim (hne hfs)
-          | cons a as => simp
-        omega
+        exact Nat.le_trans (List.length_pos_of_mem h) hlen
       have hd' : D ≤ G := by
         have hh' := Nat.mul_le_mul_right D hpos
         simp only [Nat.one_mul] at hh'
@@ -190,7 +187,10 @@ theorem accepted_eval (r N : Nat) (f : GIR.CNF.Formula)
     rw [hrow]
     exact hready'
   have hq : emit bits = some q := by
-    simp [emit,emission,hcheck,x,q,fs]
+    change s.localChecks (s.unpack eta) (s.unpack gamma) axis color x = true at hcheck
+    change (if s.localChecks (s.unpack eta) (s.unpack gamma) axis color x
+      then some q else none) = some q
+    exact if_pos hcheck
   obtain ⟨_,_,hqk,hqn,hmass⟩ :=
     scheduled_next_admission r N f hr hv eta gamma he axis color mask pre bits rest q hsplit hq
   obtain ⟨hw,hh,hB,hs,_,_,_,_,_,hc⟩ := producer_dimensions r N f hr hv
@@ -236,10 +236,11 @@ theorem accepted_eval (r N : Nat) (f : GIR.CNF.Formula)
     rw [haccStacks,hav]
     exact h54'
   refine ⟨t+1+u,e,ha.seq hu,?_,?_⟩
-  · unfold allowance
-    change t ≤ ScheduledClusterStep.allowance M at htcost
+  · change t ≤ ScheduledClusterStep.allowance M at htcost
+    change t+1+u ≤ ScheduledClusterStep.allowance M+9*A+12
     omega
-  · rw [next_prefix,hq]
+  · change boundary s.width M (sumPrefix emit (pre++[bits]) (pre++[bits]).length) e
+    rw [next_prefix,hq]
     exact ⟨⟨hprod',⟨q,hacc',hlength⟩,h51',h108'',hwidth',he53,he54,
       h65',h66',h67',hsign',h109'.trans (ha109.trans hunit)⟩,hsource'⟩
 
