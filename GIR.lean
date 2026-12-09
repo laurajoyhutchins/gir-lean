@@ -151,5 +151,6 @@ import GIR.Complexity.TermProductReset
 import GIR.Complexity.TermProductRouting
 import GIR.Complexity.MeasuredPairInsertion
 import GIR.Complexity.PairReplay
+import GIR.Complexity.InnerFoldContract
 
 /-! Public import root. No final ETH theorem is asserted. -/
