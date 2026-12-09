@@ -40,7 +40,7 @@ theorem canonical_fields (z : Int) (m : Nat) (neg : Bool)
       intro hm
       exact Bool.noConfusion (hz hm)
     have hp : (0 : Int) < (m : Int) := by omega
-    simp [show -(m : Int) < 0 by omega]
+    simp [show 0 < m by omega]
 
 /-- Fixed executable finalization, including sign initialization.
 The endpoint contains the exact canonical magnitude and sign of the
