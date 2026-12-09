@@ -174,7 +174,7 @@ theorem signProduct_eval (d : Data) (m : Nat) (hw : d.stacks 2 = binaryNat m) :
 /-- Actual signed product on preloaded operands, with canonical output,
 preserved sources and empty work stacks. This is the multiplication
 callback for a future measured polynomial insertion/product loop. -/
-theorem command_eval (d : Data) (hr : ready d) :
+theorem command_eval_canonical (d : Data) (hr : ready d) :
     ∃ (t : Nat) (e : Data), Eval command t d e ∧
       t ≤ 100*((d.stacks 0).length+(d.stacks 1).length+1)^2+
         17*((d.stacks 0).length+(d.stacks 1).length+1)+36 ∧
@@ -182,7 +182,9 @@ theorem command_eval (d : Data) (hr : ready d) :
         (binaryNat (BinaryArithmetic.toNat (d.stacks 0)*BinaryArithmetic.toNat (d.stacks 1))) ∧
       signedValue (e.regs 10) (e.stacks 2) =
         signedValue (d.regs 8) (d.stacks 0)*signedValue (d.regs 9) (d.stacks 1) ∧
-      e.regs 8 = d.regs 8 ∧ e.regs 9 = d.regs 9 := by
+      e.regs 8 = d.regs 8 ∧ e.regs 9 = d.regs 9 ∧
+      e.regs 10 = ((d.regs 8).xor (d.regs 9) &&
+        decide (BinaryArithmetic.toNat (d.stacks 0)*BinaryArithmetic.toNat (d.stacks 1) ≠ 0)) := by
   obtain ⟨t,a,w,ha,ht,hv,hl,hs,h8,h9⟩ := magnitudeMul_eval d hr
   have h3 : a.stacks 3 = [] := by simp [hs,hr 3 (by decide)]
   have h4 : a.stacks 4 = [] := by simp [hs,hr 4 (by decide)]
@@ -192,7 +194,7 @@ theorem command_eval (d : Data) (hr : ready d) :
   have hbword : b.stacks 2 = binaryNat m := by simp [hbs,hw,hv,m]
   obtain ⟨e,he,hes,hsign,he8,he9⟩ := signProduct_eval b m hbword
   have heword : e.stacks 2 = binaryNat m := by rw [hes,hbword]
-  refine ⟨t+u+6,e,?_,?_,?_,?_,he8.trans (hb8.trans h8),he9.trans (hb9.trans h9)⟩
+  refine ⟨t+u+6,e,?_,?_,?_,?_,he8.trans (hb8.trans h8),he9.trans (hb9.trans h9),?_⟩
   · simpa only [command,Nat.add_assoc] using ha.seq (hb.seq he)
   · rw [hw] at hu
     omega
@@ -206,9 +208,24 @@ theorem command_eval (d : Data) (hr : ready d) :
       rcases Nat.mul_eq_zero.mp hz with h | h <;> simp [m, h]
     · simp only [hm,ne_eq,not_false_eq_true,decide_true,Bool.and_true]
       cases h8' : d.regs 8 <;> cases h9' : d.regs 9 <;> simp [m,h8',h9'] <;> ring
+  · rw [hsign,hb8,hb9,h8,h9]
+
+/-- The signed-value contract is the projection of the canonical command trace. -/
+theorem command_eval (d : Data) (hr : ready d) :
+    ∃ (t : Nat) (e : Data), Eval command t d e ∧
+      t ≤ 100*((d.stacks 0).length+(d.stacks 1).length+1)^2+
+        17*((d.stacks 0).length+(d.stacks 1).length+1)+36 ∧
+      e.stacks = Function.update d.stacks 2
+        (binaryNat (BinaryArithmetic.toNat (d.stacks 0)*BinaryArithmetic.toNat (d.stacks 1))) ∧
+      signedValue (e.regs 10) (e.stacks 2) =
+        signedValue (d.regs 8) (d.stacks 0)*signedValue (d.regs 9) (d.stacks 1) ∧
+      e.regs 8 = d.regs 8 ∧ e.regs 9 = d.regs 9 := by
+  obtain ⟨t,e,he,ht,hs,hv,h8,h9,_⟩ := command_eval_canonical d hr
+  exact ⟨t,e,he,ht,hs,hv,h8,h9⟩
 
 #print axioms magnitudeMul_eval
 #print axioms normalize_eval
 #print axioms signProduct_eval
+#print axioms command_eval_canonical
 #print axioms command_eval
 end GIR.Complexity.ProducerCoefficientMachine
