@@ -4,6 +4,7 @@
 // Experimental; no Lean or operational time qualification.
 import {pathToFileURL} from "node:url";
 import {layout} from "./finite_interface_width.mjs";
+import {regularFixture} from "./practical_resource_gate.mjs";
 import {algebra} from "./finite_structured_contraction.mjs";
 function choose(n,j){if(j<0||j>n)return 0n;j=Math.min(j,n-j);let z=1n;for(let i=1;i<=j;i++)z=z*BigInt(n-i+1)/BigInt(i);return z;}
 
@@ -195,5 +196,44 @@ function selfTest(layout,algebra){
  }
  return {formulas,axes,remoteAxes,nonfirstNonzero,comparisons,peakRows:peak};
 }
-export {descriptors,planScopes,execute,reference,remoteFixture,selfTest};
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)console.log(selfTest(layout,algebra));
+
+function benchmark(layout,algebra,regularFixture,n=1000){
+ const results=[];
+ for(const seed of [42,123]){
+  const clauses=regularFixture(n,seed);
+  for(const g of [32,64,128]){
+   const p=layout(n,clauses,g,1,0,"plurality"),caps=Array(p.u).fill(p.cutoff);
+   const row={seed,g,cutoff:p.cutoff};
+   for(const mode of ["direct","split"]){
+    const d=descriptors(p,clauses,0,caps,[0,1],algebra,{mode}),plan=planScopes(d.descs.map(x=>x.vars));
+    row[mode]={initial:Math.max(0,...d.descs.map(x=>x.vars.length)),peak:plan.peak,auxiliaries:d.auxiliaries,work:plan.work};
+   }
+   row.plainCNFPeak=planScopes(clauses.map(c=>[...new Set(c.map(l=>Math.abs(l)-1))])).peak;
+   results.push(row);
+  }
+ }
+ return results;
+}
+function chainBenchmark(layout,algebra,n=1000){
+ if(!Number.isSafeInteger(n)||n<1||n>10000)throw Error("chain size");
+ const clauses=Array.from({length:n-1},(_,i)=>[i+1,i+2]),p=layout(n,clauses,64,1,0,"plurality");
+ const caps=Array(p.u).fill(p.cutoff),order=caps.map((_,i)=>i),results=[];
+ let a=1n,b=2n;for(let i=1;i<n;i++){const c=a+b;a=b;b=c;}
+ for(const mode of ["direct","split"]){
+  let value=0n,axes=[];
+  for(const axis of order){
+   const d=descriptors(p,clauses,axis,caps,order,algebra,{mode}),plan=planScopes(d.descs.map(x=>x.vars)),out=execute(d.descs,d.A,plan);
+   if(out.status!=="computed")throw Error("chain excluded: "+out.reason);
+   value+=out.value;axes.push({axis,peak:plan.peak,...out.stats});
+  }
+  if(value!==b)throw Error("chain count");
+  results.push({mode,axes,count:value});
+ }
+ return {n,cutoff:p.cutoff,results};
+}
+
+export {descriptors,planScopes,execute,reference,remoteFixture,selfTest,benchmark,chainBenchmark};
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+ const args=process.argv.slice(2),result=args[0]==="--benchmark"?benchmark(layout,algebra,regularFixture,Number(args[1]||1000)):args[0]==="--chain"?chainBenchmark(layout,algebra,Number(args[1]||1000)):selfTest(layout,algebra);
+ console.log(JSON.stringify(result,(_,v)=>typeof v==="bigint"?v.toString():v,2));
+}
