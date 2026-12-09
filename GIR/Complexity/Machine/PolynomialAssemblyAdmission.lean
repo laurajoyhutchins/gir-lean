@@ -107,6 +107,90 @@ theorem sum_prefix_admission (W D M B : Nat) (items : List Poly)
       _ ≤ _ := hm
   exact ⟨hk.1,hq.1,hk.2,htotal⟩
 
+
+/-- A single finite envelope for every visit, including physical movement
+and cleanup. The arithmetic machines use only operand record counts
+and the fixed bit-width parameters. -/
+def uniformVisit (mode : Bool) (H W C D E B P Q L R : Nat) : Nat :=
+  let T := if mode then 8+MeasuredPolynomialProduct.productAllowance H W C D E B P Q
+    else 6+SignedAccumulationRuntime.allowance W D B Q
+  3*R+6*L+10+(T+1)+55*(2*(L+R+W+T+1)+3)
+
+theorem visitCost_le_uniform (mode : Bool) (H W C D E B P Q L R : Nat)
+    (p q : Poly) (hp : p.length ≤ P) (hq : q.length ≤ Q)
+    (hl : (word p).length ≤ L) (hr : (word q).length ≤ R) :
+    visitCost mode H W C D E B p q ≤ uniformVisit mode H W C D E B P Q L R := by
+  let T := if mode then 8+MeasuredPolynomialProduct.productAllowance H W C D E B P Q
+    else 6+SignedAccumulationRuntime.allowance W D B Q
+  have ht : arithmeticCost mode H W C D E B p q ≤ T := by
+    cases mode
+    · unfold arithmeticCost T SignedAccumulationRuntime.allowance
+      simp only [Bool.false_eq_true,if_false,MeasuredPolynomialAccumulation.allowance,
+        MeasuredPolynomialProduct.rowAllowance]
+      gcongr
+    · unfold arithmeticCost T
+      simp only [if_true,MeasuredPolynomialProduct.productAllowance,
+        MeasuredPolynomialProduct.rowAllowance]
+      gcongr
+  unfold visitCost uniformVisit
+  change 3*(word q).length+6*(word p).length+10+
+    (arithmeticCost mode H W C D E B p q+1)+
+    55*(2*((word p).length+(word q).length+W+
+      arithmeticCost mode H W C D E B p q+1)+3) ≤
+    3*R+6*L+10+(T+1)+55*(2*(L+R+W+T+1)+3)
+  omega
+
+/-- Existing encoded-storage envelope, with no second physical-word
+size definition maintained by the assembly module. -/
+def archiveBound (W D B : Nat) : Nat :=
+  1+(2*termPayload W (upperExponent D+1) (B+1)+2)*(D+1)^W
+
+theorem word_length_le (W D B : Nat) (p : Poly)
+    (hk : KeysWithin (BoundedKey W D) p) (hn : (keys p).Nodup)
+    (hm : coefficientMass p ≤ 2^B) :
+    (word p).length ≤ archiveBound W D B := by
+  simpa only [word,MeasuredPolynomialFold.encodeTerm,PrefixPolynomialStorage.encodedPoly,
+    List.map_map,Function.comp_def,archiveBound] using
+    PrefixPolynomialStorage.encodedPoly_length_le W D B p hk hn hm
+
+/-- Product visit bound uses the support and mass of the actual prefix,
+not of the final product. This also covers a later zero factor. -/
+theorem product_prefix_uniform (W D A : Nat) (items : List Poly)
+    (hf : ∀ p ∈ items, KeysWithin (BoundedKey W D) p ∧
+      (keys p).Nodup ∧ coefficientMass p ≤ 2^A)
+    (pre : List Poly) (q : Poly) (rest : List Poly) (hs : items = pre++q::rest) :
+    let G := items.length*D
+    let B := A*items.length
+    let H := upperExponent G
+    let U := uniformVisit true H W B G D B ((G+1)^W) ((D+1)^W)
+      (archiveBound W G B) (archiveBound W D A)
+    admitted true H W B G D B (pre.foldl (step true) (scalar W 1)) q ∧
+      visitCost true H W B G D B (pre.foldl (step true) (scalar W 1)) q ≤ U := by
+  let G := items.length*D
+  let B := A*items.length
+  have ha := product_prefix_admission W D A items
+    (fun p hp => ⟨(hf p hp).1,(hf p hp).2.2⟩) pre q rest hs
+  change admitted true (upperExponent G) W B G D B (product W pre) q at ha
+  have hq := hf q (by rw [hs]; simp)
+  have hpn := product_keys_nodup W pre
+  have hpre (p : Poly) (hp : p ∈ pre) : coefficientMass p ≤ 2^A :=
+    (hf p (by rw [hs]; exact List.mem_append.mpr (Or.inl hp))).2.2
+  have hm : coefficientMass (product W pre) ≤ 2^B := by
+    have h := (coefficientMass_product W pre).trans
+      (prod_le_pow pre coefficientMass (2^A) hpre)
+    rw [← Nat.pow_mul] at h
+    have hl : pre.length ≤ items.length := by rw [hs,List.length_append]; omega
+    exact h.trans (Nat.pow_le_pow_right (by decide) (Nat.mul_le_mul_left A hl))
+  refine ⟨ha,?_⟩
+  exact visitCost_le_uniform _ _ _ _ _ _ _ _ _ _ _ _ _
+    (bounded_support_length_le W G _ hpn ha.1)
+    (bounded_support_length_le W D _ hq.2.1 hq.1)
+    (word_length_le W G B _ ha.1 hpn hm)
+    (word_length_le W D A q hq.1 hq.2.1 hq.2.2)
+
+#print axioms visitCost_le_uniform
+#print axioms product_prefix_uniform
+
 #print axioms product_prefix_admission
 #print axioms sum_prefix_admission
 end GIR.Complexity.PolynomialAssembly.Fold
