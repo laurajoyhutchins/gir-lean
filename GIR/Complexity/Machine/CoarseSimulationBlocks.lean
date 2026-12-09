@@ -29,7 +29,7 @@ theorem consumer_block (a b g N X : Nat) (f : GIR.CNF.Formula)
     (hX : CoarseStreamEnvelope.common a b g N f+1 ≤ X) :
     ∃ t e, MacroCmd.Run (commonAllowance X) (.block ScheduledCountOutput.command)
       1 t (ScheduledStreamInput.initial a b g N f) e ∧
-      e.stacks 4 = binaryNat (GIR.CNF.cnfCount N f) := by
+      e.stacks 4 = binaryNat (GIR.CNF.modelCount N f) := by
   obtain ⟨t,e,he,ht,hout⟩ := ScheduledCountOutput.command_eval a b g N f ha hab hg hv
   have h := CoarseStreamEnvelope.scheduled_preloaded_le a b g N f
   have ht' : t ≤ 3000*(CoarseStreamEnvelope.common a b g N f+1)^5 := by omega
