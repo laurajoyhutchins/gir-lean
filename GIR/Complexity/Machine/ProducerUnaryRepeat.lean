@@ -53,9 +53,9 @@ theorem repeatLoop_eval {r s : Nat} (p : Ports r s) (hv : p.value ≠ p.present)
     (hn : d.stacks p.remaining = List.replicate (n-1) true) (ha : A z d) :
     ∃ t next, t ≤ n*(B+2)+1 ∧ Eval (repeatLoop p service) t d next ∧
       next.regs p.present = false ∧ next.stacks p.remaining = [] ∧ A (repeatApply f n z) next := by
-  let cursorStep : Nat × β → Nat × β := fun c => (c.1-1, f c.2)
-  let running : Nat × β → Bool := fun c => decide (0 < c.1)
-  let R : Nat × β → State r s → Prop := fun c e =>
+  let cursorStep : PProd Nat β → PProd Nat β := fun c => ⟨c.1-1, f c.2⟩
+  let running : PProd Nat β → Bool := fun c => decide (0 < c.1)
+  let R : PProd Nat β → State r s → Prop := fun c e =>
     e.regs p.present = running c ∧
     e.stacks p.remaining = List.replicate (c.1-1) true ∧ A c.2 e
   have advance : ∀ c e, running c = true → R c e →
@@ -69,23 +69,23 @@ theorem repeatLoop_eval {r s : Nat} (p : Ports r s) (hv : p.value ≠ p.present)
       obtain ⟨next,hp,hg',hn',ha'⟩ := repeatPop_eval p hv A stable m (f a) q hq hqa
       refine ⟨u+1,next,by omega,.seq he hp,?_⟩
       exact ⟨hg',hn',ha'⟩
-  have walk : ∀ (P : Nat → (Nat × β) → Prop),
-      P 0 (0,repeatApply f n z) →
-      (∀ k c, running c = true → P k (cursorStep c) → P (k+1) c) → P n (n,z) := by
+  have walk : ∀ (P : Nat → (PProd Nat β) → Prop),
+      P 0 ⟨0,repeatApply f n z⟩ →
+      (∀ k c, running c = true → P k (cursorStep c) → P (k+1) c) → P n ⟨n,z⟩ := by
     intro P h0 hs
-    have aux : ∀ (m : Nat) (a : β), P 0 (0,repeatApply f m a) → P m (m,a) := by
+    have aux : ∀ (m : Nat) (a : β), P 0 ⟨0,repeatApply f m a⟩ → P m ⟨m,a⟩ := by
       intro m
       induction m with
       | zero => intro a ha; exact ha
       | succ m ih =>
         intro a ha
-        apply hs m (m+1,a)
+        apply hs m ⟨m+1,a⟩
         · simp [running]
         · exact ih (f a) ha
     exact aux n z h0
   obtain ⟨t,next,ht,he,hfinal⟩ :=
     measuredWalk cursorStep running p.present (repeatBody p service) (B+1)
-      R (fun _ _ h => h.1) advance n (n,z) (0,repeatApply f n z) d walk
+      R (fun _ _ h => h.1) advance n ⟨n,z⟩ ⟨0,repeatApply f n z⟩ d walk
       rfl ⟨hg,hn,ha⟩
   exact ⟨t,next,ht,he,hfinal.1,hfinal.2.1,hfinal.2.2⟩
 
