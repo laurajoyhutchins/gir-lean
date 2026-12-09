@@ -79,7 +79,11 @@ theorem accepted_eval (r N : Nat) (f : GIR.CNF.Formula)
         RecordPrograms.state PairReplay.outer next false true false [] [] ∧
       (accView e).stacks 52 = (accView d).stacks 52 ∧
       (accView e).stacks 53 = [] ∧ (accView e).stacks 54 = [] ∧
-      e.stacks 55 = [] ∧ e.stacks 108 = [] := by
+      e.stacks 55 = [] ∧ e.stacks 108 = [] ∧
+      ∃ prodEnd, FactorListFold.relation prodEnd
+        (fs.foldl FactorListFold.step ([],scalar s.width 1)) ∧
+      prodView e = ClusterProductRouting.consumed
+        (RecordPrograms.state FactorListFold.ports prodEnd false true false [] []) := by
   dsimp only
   let s := preparedView (scheduledPrepared 1 r r N f)
   let x := clusterAssignment s axis color bits
@@ -111,7 +115,7 @@ theorem accepted_eval (r N : Nat) (f : GIR.CNF.Formula)
     omega
   have harch : (SignedClusterHandoff.encode q).length ≤ A :=
     FactorListFold.archive_le s.width G B G M q hqk hqn hmass (Nat.le_refl _) hw hh hB hs
-  obtain ⟨t,next,ht,_,hev,hout⟩ :=
+  obtain ⟨t,next,ht,hprodEnd,hev,hout⟩ :=
     FactorListFold.scheduled_inner_eval r N f hr hv eta he axis color mask x
       (prodView d) hprod ((prodView d).regs 68) ((prodView d).regs 69) ((prodView d).regs 70)
   have hself : RecordPrograms.state FactorListFold.ports (prodView d)
@@ -129,13 +133,13 @@ theorem accepted_eval (r N : Nat) (f : GIR.CNF.Formula)
       SignedClusterHandoff.encode q := by
     exact (RecordPrograms.state_stack_frame FactorListFold.ports next false true false [] []
       0 (by decide) (by decide)).trans hout
-  obtain ⟨n,e,a,hnrun,hncost,hready,hview,h52',h53',h54',h55',h108'⟩ :=
+  obtain ⟨n,e,a,hnrun,hncost,hready,hview,h52',h53',h54',h55',h108',hprodFrame⟩ :=
     ClusterProductRouting.command_eval FactorListFold.command d s.width G B A old p q t
       (RecordPrograms.state FactorListFold.ports next false true false [] [])
       hev hout' h51 h108 hacc hold harch hsign hwidth h53 h54 h65 h66 h67 hp hn hqk hm
   have hqsize := bounded_support_length_le s.width G q hqn hqk
   have hcost := signed_budget s.width G B q.length M hw hh hB hs hqsize
-  refine ⟨n,e,a,hnrun,?_,hready,hview,h52',h53',h54',h55',h108'⟩
+  refine ⟨n,e,a,hnrun,?_,hready,hview,h52',h53',h54',h55',h108',⟨next,hprodEnd,hprodFrame⟩⟩
   unfold allowance
   change n ≤ t+6*A+8+SignedClusterHandoff.allowance s.width G B A q.length at hncost
   change n ≤ FactorListFold.foldBudget M+6*A+8+SignedClusterHandoff.resourceAllowance M
