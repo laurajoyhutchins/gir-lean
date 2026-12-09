@@ -9,20 +9,6 @@ namespace GIR.Complexity.ProducerControl
 open OAI.Algorithms.SubexponentialSAT
 open StructuredCalls GIR.Counting
 
-theorem MaskWalk.inductFrom {f : List Bool → β → β} {n a b}
-    (h : MaskWalk f n a b) (P : Nat → MaskCursor β → Prop)
-    (h0 : P 0 b) (hs : ∀ k c, c.running = true → P k (maskStep f c) → P (k+1) c) : P n a := by
-  induction h with
-  | nil => exact h0
-  | cons hg _ ih => exact hs _ _ hg (ih h0)
-
-theorem ChoiceWalk.inductFrom {f : List Nat → β → β} {n a b}
-    (h : ChoiceWalk f n a b) (P : Nat → ChoiceCursor β → Prop)
-    (h0 : P 0 b) (hs : ∀ k c, c.running = true → P k (choiceStep f c) → P (k+1) c) : P n a := by
-  induction h with
-  | nil => exact h0
-  | cons hg _ ih => exact hs _ _ hg (ih h0)
-
 /-- Physical mask ports plus a caller-chosen accumulator frame relation.
 No arbitrary interpretation of the depth, budget, or path is allowed. -/
 def MaskRep {r s : Nat} (p : Ports r s) (A : β → State r s → Prop)
