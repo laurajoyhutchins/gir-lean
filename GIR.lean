@@ -162,4 +162,6 @@ import GIR.Complexity.Machine.ProducerBatchAppend
 
 import GIR.Complexity.Mathematical.UniformResourceEnvelope
 
+import GIR.Complexity.Mathematical.ScheduledBatchFraming
+
 /-! Public import root. No final ETH theorem is asserted. -/
