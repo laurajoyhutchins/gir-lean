@@ -1,3 +1,4 @@
+import OAI.Algorithms.SubexponentialSAT.StructuredProgram
 import GIR.Complexity.Machine.AdviceConstant
 
 /-! One actual bit scan of an advice key and query mask. Register 4
