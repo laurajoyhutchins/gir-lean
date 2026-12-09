@@ -433,7 +433,7 @@ theorem preparationVisits_le (r N : Nat) (f : Formula)
         (prepareReceipt (place r k N rows) (universalD 1 (4*r)) f).2)+
         (N+f.length+(edges rows).length+1) := by ac_rfl
       _ ≤ P+(5*X+1) := Nat.add_le_add hsum hbase
-      _ = _ := by rw [Nat.add_assoc]
+      _ = P+5*X+1 := (Nat.add_assoc P (5*X) 1).symm
 
 theorem preparationOverhead_polynomial (r : Nat) :
     PolynomiallyBounded (preparationOverhead r) := by
@@ -548,7 +548,7 @@ theorem uniform_totalOverhead_rate (C : Nat) :
       have hlog : 1 ≤ (n+2).log2 := (Nat.le_log2 (by omega)).2 (by omega)
       dsimp [P]
       omega
-    have h4 : 4 ≤ 2^P := Nat.pow_le_pow_right (by decide) hP2
+    have h4 : 4 ≤ 2^P := Nat.pow_le_pow_right (by decide : 0 < (2:Nat)) hP2
     unfold s scheduleScale
     exact max_le (by omega) (h.trans hn)
   rw [totalOverhead_expr]
@@ -588,7 +588,7 @@ theorem uniform_totalVisits (C : Nat) :
         _ = n*(C*s^4)*1 := by simp only [Nat.mul_one]; ac_rfl
         _ ≤ n*(C*s^4)*(s.log2+1) := Nat.mul_le_mul_left _ (by omega)
         _ = _ := by rw [Nat.mul_assoc]
-    have hd := Nat.div_le_div_right (hN.trans h1)
+    have hd := Nat.div_le_div_right (c:=r) (hN.trans h1)
     change N/r ≤ (n*(C*s^4*(s.log2+1)))/r at hd
     change N/r ≤ (n*(C*s^4*(s.log2+1)))/r+1
     omega
@@ -606,7 +606,7 @@ theorem uniform_totalVisits (C : Nat) :
     _ ≤ totalOverhead r (N+f.length+1)*2^(schemeSlack r k+exponent N r (scheduleLogFactor n)) := h
     _ ≤ 2^(G n)*2^(S n+(J n+A n)) :=
       Nat.mul_le_mul (hg n N hN f hf) (Nat.pow_le_pow_right (by decide) hE)
-    _ = _ := by rw [Nat.pow_add]
+    _ = 2^(G n+(S n+(J n+A n))) := (Nat.pow_add 2 (G n) (S n+(J n+A n))).symm
 
 #print axioms totalOverhead_expr
 #print axioms totalVisits_le
