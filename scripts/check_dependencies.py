@@ -34,7 +34,9 @@ for module, path in modules.items():
 
 deps = {}
 for module, path in modules.items():
-    imports = re.findall(r"^import\s+([\w.]+)", path.read_text(), re.M)
+    imports = re.findall(r"^\s*(?:(?:public|private|meta)\s+)*import\s+(?:all\s+)?([\w.]+)", path.read_text(), re.M)
+    if "Mathlib" in imports:
+        raise SystemExit(f"Root Mathlib import: {module}")
     if "Mathlib.Tactic" in imports:
         raise SystemExit(f"Umbrella tactic import: {module}; import specific tactics instead")
     deps[module] = []
