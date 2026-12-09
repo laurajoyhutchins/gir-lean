@@ -171,11 +171,12 @@ def totalBound (n d : Nat) : Nat :=
 /-- The actual halted trace includes every preparation instruction.
 No factor encoding or arithmetic seed is assumed in the starting state.
 The two unary parameter words are the input boundary. -/
-theorem program_eval (regs : Fin 8 → Bool) (n d : Nat) (hd : d ≤ n) :
+theorem program_eval_width (regs : Fin 8 → Bool) (n d : Nat) (hd : d ≤ n) :
     ∃ (t : Nat) (out : Data), t ≤ totalBound n d ∧
       Trace program t ((rawState regs n d).withPC (some program.entry)) (out.withPC none) ∧
       toNat (out.stacks 0) = (statsRun n d).1 ∧
-      toNat (out.stacks 2) = (statsRun n d).2 ∧ out.stacks 15 = [] := by
+      toNat (out.stacks 2) = (statsRun n d).2 ∧ out.stacks 15 = [] ∧
+      (out.stacks 0).length ≤ n+1 := by
   obtain ⟨t,rs,f,ht,hp,hf,hw⟩ := prepare_eval regs n d
   have hi : BinomialWord.valid n 0 ⟨[true],[true]⟩ := by
     refine ⟨rfl,rfl,?_,?_⟩ <;> change 1 ≤ n+1 <;> omega
@@ -185,12 +186,21 @@ theorem program_eval (regs : Fin 8 → Bool) (n d : Nat) (hd : d ≤ n) :
   have hpeek := BinomialCountedLoop.peek_eval rs [true] f [true] 1 d
   have he := Eval.seq hp (Eval.seq hpeek hl)
   have htrace := StructuredCalls.compiled_halt_trace he 4 2
-  refine ⟨t+(1+u)+1,_,?_,htrace,?_,?_,rfl⟩
+  refine ⟨t+(1+u)+1,_,?_,htrace,?_,?_,rfl,?_⟩
   · unfold totalBound BinomialCountedLoop.timeBound; omega
   · change toNat c' = (statsRun n d).1
     simpa only [Nat.zero_add] using hv.1
   · change toNat a' = (statsRun n d).2
     simpa only [Nat.zero_add] using hv.2.1
+  · exact hv.2.2.1
+
+theorem program_eval (regs : Fin 8 → Bool) (n d : Nat) (hd : d ≤ n) :
+    ∃ (t : Nat) (out : Data), t ≤ totalBound n d ∧
+      Trace program t ((rawState regs n d).withPC (some program.entry)) (out.withPC none) ∧
+      toNat (out.stacks 0) = (statsRun n d).1 ∧
+      toNat (out.stacks 2) = (statsRun n d).2 ∧ out.stacks 15 = [] := by
+  obtain ⟨t,out,ht,he,hc,ha,hclear,_⟩ := program_eval_width regs n d hd
+  exact ⟨t,out,ht,he,hc,ha,hclear⟩
 
 /-- A generous uniform cubic bound, including parameter conversion,
 initialization, loop control and final halt. -/
@@ -207,6 +217,7 @@ theorem totalBound_cubic (n d : Nat) (hd : d ≤ n) :
 #print axioms loadLoop_eval
 #print axioms seed_eval
 #print axioms prepare_eval
+#print axioms program_eval_width
 #print axioms program_eval
 #print axioms totalBound_cubic
 end GIR.Complexity.BinomialInputPreparation

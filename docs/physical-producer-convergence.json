@@ -1,0 +1,418 @@
+{
+  "base": "cc5c1ac09624ce52daa92df6f948b5c15fdbb965",
+  "heads": {
+    "control": "4710512dd35d81474d326828aace67def6900e2c",
+    "arithmetic": "6b652939b758cb9d0e12796d7a4c824010a4e022",
+    "retrieval": "9e0dce7e0956fe5385bac186850b1b5761666c63"
+  },
+  "added": [
+    {
+      "path": "GIR/Complexity/Machine/ProducerChoiceExecution.lean",
+      "sha": "0fa1c520a9cb8bd79fb0fd50bb15d5b0c173a89d",
+      "source": "control"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerControl.lean",
+      "sha": "b480028bddd9f483f59c02eba58c854b05b554ce",
+      "source": "control"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerControlBridge.lean",
+      "sha": "9c8b664dda034e82da40d79627da57082241aaae",
+      "source": "control"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerControlFixtures.lean",
+      "sha": "8598d3f861670f24f7f09e845c57a0e2d6d58c5c",
+      "source": "control"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerControlMeasured.lean",
+      "sha": "67f7ac20631a08143223c45d1be25a6d70c5554a",
+      "source": "control"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerControlTraversal.lean",
+      "sha": "f73601e0bd9411a2952eba3771972c8e3f030057",
+      "source": "control"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerMaskExecution.lean",
+      "sha": "4a9f677d7d4e8a4aeb61d87d7866825aa675d7bb",
+      "source": "control"
+    },
+    {
+      "path": "GIR/Complexity/Asymptotics/CoarsePrefixArithmetic.lean",
+      "sha": "a2e82a5993dac413938d5d56ce2bfc397d6d107c",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Asymptotics/CoarseProductArithmetic.lean",
+      "sha": "1ccd59d71096bd60583043cf95e5181778a2e278",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Asymptotics/CoarseRowArithmetic.lean",
+      "sha": "b843431986561aa518300e0ef6650cef39755bcf",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Asymptotics/SignedClusterArithmetic.lean",
+      "sha": "3bc9e6c95f4444a2298b63740a4525eb1569b8e2",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ClusterAssignmentAdmission.lean",
+      "sha": "cff797a7692d10913169c09dcfe1424a7d7be515",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ClusterProductRouting.lean",
+      "sha": "1057f9842cf0424525a4ba1bd1d306ac743c1df3",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/CoarseCompleteProduct.lean",
+      "sha": "6553de0b29870c0f18468225b4e4c69e7fc5f62e",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/CoarseFactorPrefix.lean",
+      "sha": "155fe9c42c5c4b0f6fb53c84534acd2b189fcdb5",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/CoarsePairPrefix.lean",
+      "sha": "2dcd8207a38cb079a86a153280c085144e6a41d4",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/CoarsePairSimulation.lean",
+      "sha": "52b6eaa8ead8462edcfcfad269e1eb3a5d85c052",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/CoarseRowBudget.lean",
+      "sha": "e4e66c549d4ff3857199a4bef767cfde0f831c31",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/CoordinateAddition.lean",
+      "sha": "1b23e2229c5f22d4f961e2386d98724824d6cd1e",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/CoordinatePairReader.lean",
+      "sha": "351d3cae99d56315eda36285fe658a3536bb7b2c",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/CoordinatePairWriter.lean",
+      "sha": "c0ac484f7b7d3ee501051d6370266122e120c835",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/CoordinateVectorLoop.lean",
+      "sha": "9d766d84f9ebbcc9cd5663c2a7615a89966324d4",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/CoordinateVectorOutput.lean",
+      "sha": "613cf5ad65bf1ba1db6ac5e3454cc1608a81a0d0",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/CoordinateVectorResources.lean",
+      "sha": "600885ce40827d1430f3c0b84ea2ec97c79ef753",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/FactorListAdmission.lean",
+      "sha": "dd361d7adeca7aa9ce7769a2138307bddcdbfc17",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/FactorListFold.lean",
+      "sha": "74bc57f3ca2e71d7c2c94214b77a5d0de0f1d3a5",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/FramedPolynomialRow.lean",
+      "sha": "3af46c3f2179cd4a609910f77f820d52233dc8f1",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/InnerFoldContract.lean",
+      "sha": "408039af5f3fb97b6ba7658341be56efb5ef55c4",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/InsertionCoefficientRouting.lean",
+      "sha": "6c7a6143c76fec95e24b7d834117a574becee967",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/InsertionFinish.lean",
+      "sha": "594b051cac3b9215b5b0aaa12138949ea5f5d18e",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/InsertionRecordDispatch.lean",
+      "sha": "65b6b8517f357a03a0f13e3ea3dd06d1d6a878d4",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/InsertionRecordInspection.lean",
+      "sha": "c33282333576d58fcda04ae5289a9dedec643e91",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/InsertionRecordIterator.lean",
+      "sha": "15296b92e7764e4097120b3f7c0d6e60dfae5820",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/InsertionReplacement.lean",
+      "sha": "91dad9d7449d2f65a217aa31955dba368c60cd6b",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/InsertionReset.lean",
+      "sha": "109d8453396c176f84121832ae58385006727257",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/InsertionResources.lean",
+      "sha": "d93542e336b66694a2e919bcd96684769b8739d5",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/InsertionScan.lean",
+      "sha": "3608f679cd27ba5997531d3c3a34610d8569d34d",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/InsertionTerminal.lean",
+      "sha": "67930deccb70cb07acd5b266cfb9be60c5832cba",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/MeasuredInsertion.lean",
+      "sha": "25544f2df90f13bdfb134339c1651c65959c5250",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/MeasuredPairInsertion.lean",
+      "sha": "a84b6270558c09280a4309a872e7783c9919ad2b",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/MeasuredPolynomialAccumulation.lean",
+      "sha": "ff38d7288d8b9efbb27448f924fca05c23a9b3ed",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/MeasuredPolynomialFold.lean",
+      "sha": "90b8187f196db6064e976a267b82dca06e82d678",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/MeasuredPolynomialProduct.lean",
+      "sha": "3b4e61add8ed6166fe56131f11abf51015171f69",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/OrderedInnerContract.lean",
+      "sha": "9054e23d73c26945b1ce7ac64cc590ab401768bd",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/OrderedPolynomialFold.lean",
+      "sha": "3e96c90fdcd3efa98c99dffecfd4e872f5acf97c",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/PairReplay.lean",
+      "sha": "7d2bcc63df6fe7d85e0c7eb5a1e2370ff8d8c210",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/PolynomialRowReplay.lean",
+      "sha": "46ed8c87c1923a5255b6a9632cd4df05e3eb587b",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/PrefixAdmission.lean",
+      "sha": "24383f00f12f503dd29e899c1c68bcab815af5bf",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/PreloadedOccurrenceLeaf.lean",
+      "sha": "19ec491e248b73a9b075abb3e522cb6068c36aa2",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerCoefficientAddition.lean",
+      "sha": "b994177577bce4c87794321dc0c0e1cb35d2e30b",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerCoefficientCanonical.lean",
+      "sha": "a8c395bef34d35c6a552bfec959710a4049d6f6c",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerCoefficientMachine.lean",
+      "sha": "b71c495163cce142007980f1aa5c7c38fb256a80",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProductFactorStep.lean",
+      "sha": "758c8ad92ab47d2947da823c8eb28274a5add150",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProductHandoff.lean",
+      "sha": "5bc5ca7873199a31d93ab5c6fba2eef35621d86d",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ScheduledClusterStep.lean",
+      "sha": "cf673a21891724851ee3b06821cd91169ddd6a7f",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ScheduledFactorFold.lean",
+      "sha": "dcfe159078b112918f79908ae1ba14f89c9b736a",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/SignedAccumulationRuntime.lean",
+      "sha": "f60a039ded1b65405e19191f30ea675b9c3fadd7",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/SignedClusterBudget.lean",
+      "sha": "af98a0004a9bf0d9f8a8845683cd3e44e5dbc311",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/SignedClusterHandoff.lean",
+      "sha": "21daf0cbc15608a4e75d79d7c6c342fbb529e19a",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/SignedUnitRecord.lean",
+      "sha": "76843a840090e528f50dca028bc8de14849e8909",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/TermPairInput.lean",
+      "sha": "75b0aa7d889f150f6aa0f4dbe5b50d924aa4274f",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/TermPairProduct.lean",
+      "sha": "26deb5384af4d9d40a77b1807a5682f3a51d163d",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/TermProductPreparation.lean",
+      "sha": "fa5145c32e50585453929c2c638dbff8c813ec3b",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/TermProductReset.lean",
+      "sha": "848ce88884b6c6d665f09054c02279454dc55e01",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/TermProductRouting.lean",
+      "sha": "6bd49864eed5d2259babf955c121eb2d426e9641",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/AddressMismatch.lean",
+      "sha": "9d6307f545ca6accd7ee875e301c956f21e58b47",
+      "source": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/AdviceConstant.lean",
+      "sha": "505d8b43376a8bca23c8772c74c148dc5eaf1fca",
+      "source": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/AdviceMaskGuard.lean",
+      "sha": "0629dec9944351333bb14790b1bf992f93841b53",
+      "source": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/CanonicalTermFrame.lean",
+      "sha": "4f8cd422ea36319a80ea466421a7ace141c7fc8f",
+      "source": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/PhysicalRetrievalFactor.lean",
+      "sha": "7be8e27d8010df5af733b6feaee07bf07cbf4471",
+      "source": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/RetrievalCoordinates.lean",
+      "sha": "93374b78be06422388dd2b20b7922ca6f388d50b",
+      "source": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/RetrievalCursorReload.lean",
+      "sha": "a4fd329ae800d227a15e7e6018479f7ed56e8522",
+      "source": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/RetrievalCutoff.lean",
+      "sha": "5b6ebd4a8379b63fb976e27dc4ca8f5af390d428",
+      "source": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/RetrievalCutoffParity.lean",
+      "sha": "ab9768056e094a4ba71ecc66914d2a5f611fad3c",
+      "source": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/RetrievalFactorEmission.lean",
+      "sha": "abef35ffb7243c275f2e0ac1a94a8d31f38cf060",
+      "source": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/RetrievalMaskDistance.lean",
+      "sha": "0b49c555c8f209934e81e7a87d0f98707b9b8a39",
+      "source": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/RetrievalSelection.lean",
+      "sha": "4b943702b64ff4ada9511d9486e7f971f313524a",
+      "source": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/RetrievalTerm.lean",
+      "sha": "7641e77e76476258215f2cbee6fffecdb6578c2b",
+      "source": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/SignedRetrieval.lean",
+      "sha": "1263a215085dd3a3d5b726e3b84dab575c333dbb",
+      "source": "retrieval"
+    }
+  ],
+  "changed": [
+    {
+      "path": "GIR/Complexity/Polynomial/PrefixPolynomialStorage.lean",
+      "sha": "1b0aa43b7cc42b10e2a96a7ac6e5ae1aeea01c13",
+      "source": "arithmetic"
+    },
+    {
+      "path": "GIR/Complexity/Machine/BinomialInputPreparation.lean",
+      "sha": "9cf9a8962925d479850cce3f66491509ea29bb98",
+      "source": "retrieval"
+    }
+  ],
+  "qualification": "candidate union; unchanged canonical mathematical modules; replay all selected sources before admission"
+}
