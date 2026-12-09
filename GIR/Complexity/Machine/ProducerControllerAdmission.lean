@@ -173,4 +173,106 @@ theorem loadAssignments_eval {r s : Nat} (p : Ports r s) (v : Valid p)
 #print axioms loadSingleton_eval
 #print axioms loadMasks_eval
 #print axioms loadAssignments_eval
+
+/-- Release a completed controller before admitting a different width.
+The three words are cleared by real calls, including their empty reads
+and halt transitions. Enclosing controller and arithmetic ports survive. -/
+def clearController {r s : Nat} (p : Ports r s) : Cmd r s :=
+  .seq (.call (StackRoutines.clearProgram p.remaining p.value p.present))
+    (.seq (.call (StackRoutines.clearProgram p.budget p.value p.present))
+      (.call (StackRoutines.clearProgram p.path p.value p.present)))
+
+private def clearedWord {r s : Nat} (p : Ports r s) (src : Fin s) (d : State r s) : State r s :=
+  ⟨readRegs d.regs p.value p.present none,StackRoutines.clearStacks src d.stacks⟩
+
+private theorem clearedWord_eval {r s : Nat} (p : Ports r s) (src : Fin s) (d : State r s) :
+    Eval (.call (StackRoutines.clearProgram src p.value p.present))
+      (2*(d.stacks src).length+3) d (clearedWord p src d) :=
+  .call _ (ListRegisterProgram.clear_run src p.value p.present d.regs d.stacks)
+
+private theorem clearedWord_stack {r s : Nat} (p : Ports r s) (src i : Fin s)
+    (d : State r s) (h : i ≠ src) : (clearedWord p src d).stacks i = d.stacks i :=
+  StackRoutines.clearStacks_frame src i d.stacks h
+
+private theorem clearedWord_empty {r s : Nat} (p : Ports r s) (src : Fin s) (d : State r s) :
+    (clearedWord p src d).stacks src = [] :=
+  StackRoutines.clearStacks_src src d.stacks
+
+private theorem clearedWord_outside {r s : Nat} (p : Ports r s) (src : Fin s)
+    (d : State r s) (h : src = p.remaining ∨ src = p.budget ∨ src = p.path) :
+    Outside p d (clearedWord p src d) := by
+  constructor
+  · intro i hv hp _ _
+    exact StackRoutines.readRegs_frame d.regs p.value p.present i none hv hp
+  · intro i hn hb hp
+    apply clearedWord_stack
+    rcases h with hr|hr|hr
+    · simpa only [hr] using hn
+    · simpa only [hr] using hb
+    · simpa only [hr] using hp
+
+theorem clearController_eval {r s : Nat} (p : Ports r s) (v : Valid p) (d : State r s) :
+    ∃ next, Eval (clearController p)
+      (2*((d.stacks p.remaining).length+(d.stacks p.budget).length+
+        (d.stacks p.path).length)+9) d next ∧
+      next.stacks p.remaining = [] ∧ next.stacks p.budget = [] ∧
+      next.stacks p.path = [] ∧ Outside p d next := by
+  let a := clearedWord p p.remaining d
+  let b := clearedWord p p.budget a
+  let next := clearedWord p p.path b
+  have h1 := clearedWord_eval p p.remaining d
+  have h2 := clearedWord_eval p p.budget a
+  have h3 := clearedWord_eval p p.path b
+  have hb : a.stacks p.budget = d.stacks p.budget :=
+    clearedWord_stack p p.remaining p.budget d v.rb.symm
+  have hp : b.stacks p.path = d.stacks p.path :=
+    (clearedWord_stack p p.budget p.path a v.bp.symm).trans
+      (clearedWord_stack p p.remaining p.path d v.rp.symm)
+  rw [hb] at h2
+  rw [hp] at h3
+  have h := h1.seq (h2.seq h3)
+  have hcost : (2*(d.stacks p.remaining).length+3)+
+      ((2*(d.stacks p.budget).length+3)+(2*(d.stacks p.path).length+3)) =
+      2*((d.stacks p.remaining).length+(d.stacks p.budget).length+
+        (d.stacks p.path).length)+9 := by omega
+  rw [hcost] at h
+  refine ⟨next,h,?_,?_,clearedWord_empty p p.path b,?_⟩
+  · exact (clearedWord_stack p p.path p.remaining b v.rp).trans
+      ((clearedWord_stack p p.budget p.remaining a v.rb).trans (clearedWord_empty p p.remaining d))
+  · exact (clearedWord_stack p p.path p.budget b v.bp).trans (clearedWord_empty p p.budget a)
+  · exact (clearedWord_outside p p.remaining d (Or.inl rfl)).trans
+      ((clearedWord_outside p p.budget a (Or.inr (Or.inl rfl))).trans
+        (clearedWord_outside p p.path b (Or.inr (Or.inr rfl))))
+
+/-- Reseed a completed assignment controller at a new cluster width.
+The old width words are explicitly charged and consumed. -/
+def reloadAssignments {r s : Nat} (p : Ports r s) (src tmp : Fin s) : Cmd r s :=
+  .seq (clearController p) (loadAssignments p src tmp)
+
+theorem reloadAssignments_eval {r s : Nat} (p : Ports r s) (v : Valid p)
+    (src tmp : Fin s) (hsr : src ≠ p.remaining) (hsb : src ≠ p.budget)
+    (hsp : src ≠ p.path) (hst : src ≠ tmp)
+    (htr : tmp ≠ p.remaining) (htb : tmp ≠ p.budget) (htp : tmp ≠ p.path)
+    (old n : Nat) (A : β → State r s → Prop) (stable : Stable p A) (z : β)
+    (d : State r s) (hs : d.stacks src = List.replicate n true)
+    (hn : d.stacks p.remaining = List.replicate old true)
+    (hb : d.stacks p.budget = List.replicate old true)
+    (hp : d.stacks p.path = []) (ht : d.stacks tmp = []) (ha : A z d) :
+    ∃ next, Eval (reloadAssignments p src tmp) (4*old+14*n+19) d next ∧
+      MaskReady p A n n z next ∧ next.stacks src = List.replicate n true ∧
+      next.stacks tmp = [] ∧ Outside p d next := by
+  obtain ⟨a,he,hr,hb',hp',ho⟩ := clearController_eval p v d
+  have hs' := (ho.2 src hsr hsb hsp).trans hs
+  have ht' := (ho.2 tmp htr htb htp).trans ht
+  have ha' := stable z d a ho ha
+  obtain ⟨next,hf,hready,hsrc,htmp,hout⟩ := loadAssignments_eval p v src tmp
+    hsr hsb hst htr htb n A stable z a hs' hr hb' hp' ht' ha'
+  rw [hn,hb,hp,List.length_replicate,List.length_replicate,List.length_nil] at he
+  have hh := he.seq hf
+  have hcost : 2*(old+old+0)+9+(14*n+10) = 4*old+14*n+19 := by omega
+  rw [hcost] at hh
+  exact ⟨next,hh,hready,hsrc,htmp,ho.trans hout⟩
+
+#print axioms clearController_eval
+#print axioms reloadAssignments_eval
 end GIR.Complexity.ProducerControl
