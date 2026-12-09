@@ -1,5 +1,6 @@
 import GIR.Complexity.Machine.ProducerIndexedRecord
 import GIR.Complexity.Machine.ProducerArchiveCopy
+import GIR.Complexity.Machine.ProducerClusterWidth
 import GIR.Complexity.Machine.ProducerFrameMachine
 import OAI.Algorithms.SubexponentialSAT.ProgramStateFrames
 
@@ -423,4 +424,69 @@ theorem command_eval (axis : Nat) (rows : List (List Bool)) (d : Data)
 
 #print axioms restore_eval
 #print axioms command_eval
+
+open GIR.Geography
+open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
+
+/-- Canonical nested address archive, with every address and its
+coordinates in the actual prepared variable-ID order. -/
+def preparedRows (p : Prepared) : List (List Bool) :=
+  p.placement.variables.map (fun addr => encodeRecords (addr.map binaryNat))
+
+theorem valid_encoded (xs : List (List Bool)) (axis : Nat) (h : axis < xs.length) :
+    ValidRow axis (encodeRecords xs) := by
+  refine ⟨xs.take axis,xs[axis],xs.drop (axis+1),?_,?_⟩
+  · simp [List.length_take,Nat.min_eq_left (Nat.le_of_lt h)]
+  · congr 1
+    rw [← List.drop_eq_getElem_cons h,List.take_append_drop]
+
+theorem pick_encoded_at (xs : List (List Bool)) (axis : Nat) (h : axis < xs.length) :
+    pick axis (encodeRecords xs) = xs[axis] := by
+  unfold pick
+  rw [readRecords_encodeRecords]
+  simp only [Option.map_some,Option.getD_some]
+  rw [List.drop_eq_getElem_cons h]
+  rfl
+
+theorem prepared_valid (p : Prepared) (axis : Nat)
+    (h : ∀ a ∈ p.placement.variables, axis < a.length) :
+    ∀ bits ∈ preparedRows p, ValidRow axis bits := by
+  intro bits hb
+  obtain ⟨a,ha,rfl⟩ := List.mem_map.mp hb
+  apply valid_encoded
+  simpa using h a ha
+
+theorem prepared_pick_eq (p : Prepared) (axis : Nat)
+    (h : ∀ a ∈ p.placement.variables, axis < a.length) :
+    (preparedRows p).map (pick axis) = ProducerClusterWidth.coordinateRecords p axis := by
+  unfold preparedRows ProducerClusterWidth.coordinateRecords
+  rw [List.map_map]
+  apply List.map_congr_left
+  intro a ha
+  have haxis := h a ha
+  have hmap : axis < (a.map binaryNat).length := by simpa using haxis
+  change pick axis (encodeRecords (a.map binaryNat)) = binaryNat a[axis]!
+  rw [pick_encoded_at _ _ hmap,List.getElem_map,getElem!_pos _ _ haxis]
+
+/-- The output of the real row-major scan is precisely the input archive
+expected by the real cluster-width comparison scan. All coordinates are
+required to exist at the selected axis, as they do for admitted placement. -/
+theorem prepared_command_eval (p : Prepared) (axis : Nat) (d : Data)
+    (hadmit : ∀ a ∈ p.placement.variables, axis < a.length)
+    (hs : d.stacks 0 = encodeRecords (preparedRows p))
+    (hp : d.stacks 1 = []) (hi : Invariant axis d)
+    (ho : d.stacks 7 = encodeRecords []) :
+    ∃ t next, t ≤ 3+RecordPrograms.budget (rowCost axis) (preparedRows p)+
+      (11*((ProducerClusterWidth.coordinateRecords p axis).map List.length).sum+
+        19*(preparedRows p).length+6) ∧
+      Eval command t d next ∧
+      next.stacks 0 = encodeRecords (ProducerClusterWidth.coordinateRecords p axis) ∧
+      next.stacks 1 = [] ∧ Invariant axis next ∧ next.stacks 7 = [] := by
+  obtain ⟨t,next,ht,he,h0,h1,hinv,h7⟩ :=
+    command_eval axis (preparedRows p) d hs hp hi ho (prepared_valid p axis hadmit)
+  rw [prepared_pick_eq p axis hadmit] at ht h0
+  exact ⟨t,next,ht,he,h0,h1,hinv,h7⟩
+
+#print axioms prepared_pick_eq
+#print axioms prepared_command_eval
 end GIR.Complexity.ProducerCoordinateColumn
