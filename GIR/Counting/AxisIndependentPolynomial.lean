@@ -34,9 +34,13 @@ private theorem observe_split_fold (w : Exponent → Int) (ts : List LinearTerm)
     by_cases hd : t.degree[axis]?.getD 0 = 0 <;> cases hx : x t.varId <;>
       simp [List.getElem!_eq_getElem?_getD,hd,hx,observe_insert] <;> omega
 
-theorem markedDecoder_full (s : Scheme I H) (eta : H) (axis : Nat) (i : I) (x : Nat → Bool) :
+/-- The unsplit marked decoder uses the same signed term fold on every axis. -/
+def commonMarkedDecoder (s : Scheme I H) (eta : H) (i : I) (x : Nat → Bool) : Poly :=
+  fullFold (s.terms i) x (scalar s.width (s.adviceConstant eta i))
+
+theorem markedDecoder_equiv_common (s : Scheme I H) (eta : H) (axis : Nat) (i : I) (x : Nat → Bool) :
     PolyEq (markedDecoder s eta axis i x)
-      (fullFold (s.terms i) x (scalar s.width (s.adviceConstant eta i))) := by
+      (commonMarkedDecoder s eta i x) := by
   intro w
   unfold markedDecoder
   rw [observe_add]
@@ -47,7 +51,7 @@ theorem markedDecoder_full (s : Scheme I H) (eta : H) (axis : Nat) (i : I) (x : 
 theorem markedDecoder_axis_independent (s : Scheme I H) (eta : H)
     (a b : Nat) (i : I) (x : Nat → Bool) :
     PolyEq (markedDecoder s eta a i x) (markedDecoder s eta b i x) :=
-  polyEq_trans (markedDecoder_full s eta a i x) (polyEq_symm (markedDecoder_full s eta b i x))
+  polyEq_trans (markedDecoder_equiv_common s eta a i x) (polyEq_symm (markedDecoder_equiv_common s eta b i x))
 
 private theorem markedUnsatisfied_axis_independent (s : Scheme I H) (eta : H)
     (a b : Nat) (i : I) (x : Nat → Bool) :
@@ -169,7 +173,7 @@ theorem countWithScheme_eq_sum_markedReferenceAtOne (s : Scheme I H) (n cap : Na
   intro w _
   exact markedReference_recover s n cap f h (s.advice (wordAssignment s w)) (wordAssignment s w)
 
-#print axioms markedDecoder_full
+#print axioms markedDecoder_equiv_common
 #print axioms markedReference_equiv_of_axis
 #print axioms markedReference_degreeBounds
 #print axioms markedReference_admissibleSupport
