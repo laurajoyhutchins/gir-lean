@@ -65,12 +65,11 @@ theorem linearWith_related (h : Interpretation a b R) (s : Scheme I H) (eta : H)
     R (linearWith a s eta axis remote i x) (linearWith b s eta axis remote i x) := by
   unfold linearWith
   dsimp only
-  apply fold_related R
-  · intro p q t hp
-    by_cases ht : ((t.degree[axis]! != 0) == remote && x t.varId) = true
-    · simpa only [ht, ite_true] using h.insert t.degree t.coefficient p q hp
-    · simpa only [ht, Bool.false_eq_true, ite_false] using hp
-  · exact h.constant _ _
+  apply GIR.foldl_related R _ _ _ _ _ (h.constant _ _)
+  intro p q t _ hp
+  by_cases ht : ((t.degree[axis]! != 0) == remote && x t.varId) = true
+  · simpa only [ht, ite_true] using h.insert t.degree t.coefficient p q hp
+  · simpa only [ht, Bool.false_eq_true, ite_false] using hp
 
 theorem clauseFactorWith_related (h : Interpretation a b R) (s : Scheme I H)
     (eta : H) (axis : Nat) (x : Nat → Bool) (z : I × Bool) :
@@ -129,10 +128,9 @@ theorem clusterWith_related (h : Interpretation a b R) (s : Scheme I H)
       (clusterWith b s eta gamma axis color selected) := by
   unfold clusterWith
   dsimp only
-  apply fold_related R
-  · intro p q bits hp
-    exact clusterStepWith_related h s eta gamma axis color selected _ _ _ p q bits hp
-  · exact h.zero
+  apply GIR.foldl_related R _ _ _ _ _ h.zero
+  intro p q bits _ hp
+  exact clusterStepWith_related h s eta gamma axis color selected _ _ _ p q bits hp
 
 /-- The reusable compositional interpretation theorem. No assumptions on
 admission or ownership are necessary for this unobserved construction. -/

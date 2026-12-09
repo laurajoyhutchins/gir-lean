@@ -4,6 +4,20 @@ import Lean
 machine model and of any particular interpretation of the resources. -/
 namespace GIR
 
+/-- A single relational finite traversal principle. The callback need only
+preserve the relation on the actual list domain; occurrences are not deduplicated. -/
+theorem foldl_related (R : A → B → Prop) (f : A → X → A) (g : B → X → B)
+    (xs : List X) (p : A) (q : B) (h : R p q)
+    (step : ∀ a b x, x ∈ xs → R a b → R (f a x) (g b x)) :
+    R (xs.foldl f p) (xs.foldl g q) := by
+  induction xs generalizing p q with
+  | nil => exact h
+  | cons x xs ih =>
+    exact ih _ _ (step p q x (by simp) h)
+      (fun a b y hy => step a b y (List.mem_cons_of_mem _ hy))
+
+#print axioms foldl_related
+
 structure ResourceAlgebra (R : Type) where
   unit : R
   combine : R → R → R

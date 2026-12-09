@@ -11,20 +11,9 @@ theorem scalarContraction_eq_zeroCap (s : Scheme I H) (h : SchemeValid s n 0 f)
     contractionWith scalarAlgebra s eta gamma 0 m = schemeContract s eta gamma 0 0 m := by
   rw [← contractionWith_scalar]
   have hd := schemeContractProduct_degreeBounds_of_valid s h eta gamma 0 m h.width_pos hm
-  unfold schemeContract
-  dsimp only
-  have hf : (product s.width ((List.range s.colors).map fun color =>
-      schemeClusterSum s eta gamma 0 color (s.incidences.zip m))).filter
-        (fun (e,_) => owner 0 e == some 0) =
-      product s.width ((List.range s.colors).map fun color =>
-        schemeClusterSum s eta gamma 0 color (s.incidences.zip m)) := by
-    apply List.filter_eq_self.mpr
-    intro t ht
-    have hb := hd t ht
-    simp [zero_degree_owner t.1 (by simpa [hb.1] using h.width_pos)
-      (by simpa using hb.2.1)]
-  rw [hf]
-  rfl
+  have hz := zeroCap_ownedSum h.width_pos (show DegreeBounds s.width 0 0 (weight m) _ from by
+    simpa using hd)
+  simpa [schemeContract, ownedSum] using hz.symm
 
 /-- Scalar-only first-axis counter. Preserve the streamed advice traversal.
 At cap zero there is exactly one selection, the all-false mask. -/

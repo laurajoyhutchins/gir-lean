@@ -153,15 +153,6 @@ theorem cellProduct_lt (c a i j k : Nat) (h : cellProduct c a i j = some k) : k 
     exact project_index_lt _ _ _ _ hp
 
 /-- One compositional fold theorem for all factor and assignment traversals. -/
-theorem fold_refines {α β γ : Type} (R : β → γ → Prop)
-    (f : β → α → β) (g : γ → α → γ) (xs : List α) (p : β) (q : γ)
-    (h : R p q) (step : ∀ p q x, x ∈ xs → R p q → R (f p x) (g q x)) :
-    R (xs.foldl f p) (xs.foldl g q) := by
-  induction xs generalizing p q with
-  | nil => exact h
-  | cons x xs ih =>
-    exact ih _ _ (step p q x (by simp) h) (fun p q y hy => step p q y (List.mem_cons_of_mem _ hy))
-
 def zeroArray (c a : Nat) : Array Int := Array.replicate (cells c a) 0
 
 def Refines (c a : Nat) (xs : Array Int) (p : Poly) : Prop :=
@@ -227,24 +218,6 @@ theorem mul_refines (c a : Nat) (xs ys : Array Int) (p q : Poly)
     (hp : Refines c a xs p) (hq : Refines c a ys q) : Refines c a (scatter c a xs ys) (mul p q) := by
   exact ⟨scatter_size _ _ _ _, by rw [scatter_correct, hp.2, hq.2, dense_mul]⟩
 
-/-- Product over already dense factors; no sparse packing in this path. -/
-def productArray (c a u : Nat) (ps : List (Array Int)) : Array Int :=
-  ps.foldl (scatter c a) (scalarArray c a u 1)
-
-theorem productFold_refines {α : Type} (c a : Nat) (xs : List α)
-    (f : α → Array Int) (g : α → Poly) (p : Array Int) (q : Poly)
-    (seed : Refines c a p q) (h : ∀ x ∈ xs, Refines c a (f x) (g x)) :
-    Refines c a ((xs.map f).foldl (scatter c a) p) ((xs.map g).foldl mul q) := by
-  rw [List.foldl_map, List.foldl_map]
-  apply fold_refines (Refines c a) _ _ _ _ _ seed
-  intro p q x hx hr
-  exact mul_refines _ _ _ _ _ _ hr (h x hx)
-
-theorem product_refines {α : Type} (c a u : Nat) (xs : List α)
-    (f : α → Array Int) (g : α → Poly) (h : ∀ x ∈ xs, Refines c a (f x) (g x)) :
-    Refines c a (productArray c a u (xs.map f)) (product u (xs.map g)) :=
-  productFold_refines c a xs f g _ _ (scalar_refines c a u 1) h
-
 example : scatter 1 0 #[2,3] #[4,-2] = #[8,8] := by decide
 example : scatter 1 0 #[0,3] #[0,-2] = #[0,0] := by decide
 example : scatter 0 0 #[7] #[-3] = #[-21] := by decide
@@ -261,7 +234,6 @@ example : (countedScatter 2 1 #[] #[]).2 = 144 := by decide
 #print axioms add_refines
 #print axioms neg_refines
 #print axioms mul_refines
-#print axioms product_refines
 /-- The actual array scatter operations form an interpretation of marked syntax. -/
 def denseArrayAlgebra (c a : Nat) : MarkedAlgebra (Array Int) :=
   ⟨zeroArray c a, scalarArray c a,

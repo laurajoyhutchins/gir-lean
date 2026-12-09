@@ -100,12 +100,8 @@ theorem storedExponentsSatisfy_fold {P : Exponent → Prop}
     (hf : ∀ a, StoredExponentsSatisfy P a → ∀ x ∈ xs,
       StoredExponentsSatisfy P (f a x)) :
     StoredExponentsSatisfy P (xs.foldl f acc) := by
-  induction xs generalizing acc with
-  | nil => exact ha
-  | cons x xs ih =>
-    apply ih _ (hf acc ha x (by simp))
-    intro a ha y hy
-    exact hf a ha y (by simp [hy])
+  exact GIR.foldl_related (fun p _ : Poly => StoredExponentsSatisfy P p)
+    f f xs acc acc ha (fun p _ x hx hp => hf p hp x hx)
 
 /-- Width is the specialization of stored support to the exponent length. -/
 def WidthOK (u : Nat) (p : Poly) : Prop :=
