@@ -1,5 +1,6 @@
 import GIR.Complexity.Machine.RetrievalFactorFold
 import GIR.Complexity.Machine.ProducerFieldLoader
+import GIR.Complexity.Machine.ProducerWorkspaceReset
 
 /-! The fixed candidate-record traversal. The outer list contains physical
 records with three fields: mask bits, canonical address word, and unary
@@ -83,9 +84,7 @@ def workPorts : List (Fin 48) :=
 
 def resetRegs : List (Fin 42) := [8,9,10,11,12,13,14,15]
 
-def setFalse : List (Fin 42) → Code
-  | [] => .base .skip
-  | i::is => .seq (RecordPrograms.atom (.set i false)) (setFalse is)
+def setFalse : List (Fin 42) → Code := ProducerWorkspaceReset.setFalse
 
 def reset : Code :=
   .seq (ProducerFieldLoader.clearMany 34 35 workPorts) (setFalse resetRegs)

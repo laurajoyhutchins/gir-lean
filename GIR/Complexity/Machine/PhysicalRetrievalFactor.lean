@@ -1,3 +1,4 @@
+import GIR.Complexity.Representation.AddressMismatchSpec
 import GIR.Complexity.Machine.RetrievalCoordinates
 import GIR.Complexity.Machine.RetrievalFactorEmission
 
@@ -272,9 +273,6 @@ theorem payload_width (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
 /-- The coordinate representation agrees with the existing geography
 definition, including its zip truncation convention. This theorem does
 not assert that the address comparison has itself been executed. -/
-def mismatchBits (x y : List Nat) : List Bool :=
-  List.zipWith (fun a b => !(a == b)) x y
-
 theorem mismatch_degree (x y : List Nat) :
     (mismatchBits x y).map RetrievalCoordinates.degree = GIR.Geography.mismatches x y := by
   induction x generalizing y with

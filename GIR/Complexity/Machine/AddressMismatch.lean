@@ -1,5 +1,7 @@
 import GIR.Complexity.Machine.InsertionKeyMachine
-import GIR.Complexity.Machine.PhysicalRetrievalFactor
+import GIR.Complexity.Representation.AddressMismatchSpec
+import OAI.Algorithms.SubexponentialSAT.ProgramStateFrames
+import OAI.Algorithms.SubexponentialSAT.ListRegisterProgram
 
 /-! A paired address-coordinate comparison. Addresses use the same
 canonical binary record format as exponent keys. Each actual frame reader
