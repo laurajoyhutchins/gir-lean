@@ -1,4 +1,5 @@
 import GIR.Complexity.Machine.OccurrenceReductionTraversal
+import GIR.Complexity.Composition.UnusedHeaderBoundary
 
 namespace GIR.Complexity.OccurrenceReductionMachine
 open OAI.Algorithms.SubexponentialSAT
@@ -10,7 +11,7 @@ open OccurrenceProducer (state10 rawRow originalWord numberedRows)
 /-! Semantic boundary: identify the physically emitted records with the
 already established occurrence reduction, rather than prove a different
 reducer correct. -/
-open GIR.Counting GIR.Algebra GIR.Scheme
+open GIR.CNF
 
 def sourceFormula {n : Nat} (F : List (List (OAI.Algorithms.SubexponentialSAT.SAT.Literal (Fin n)))) : Formula :=
   F.map (List.map fun l => (l.variable.val,l.positive))
@@ -237,7 +238,7 @@ theorem reduction_trace_prefix {n : Nat} (F : List (List (OAI.Algorithms.Subexpo
     let f := sourceFormula F
     let d := inputState n (Encoding.encodeList rawRow F)
     let L := (Encoding.encodeNat n).length+(Encoding.encodeList rawRow F).length
-    ∃ t e, t ≤ 3000*(L+1)^4+1 ∧
+    ∃ (t : Nat) (e : Data), t ≤ 3000*(L+1)^4+1 ∧
       Trace program t (d.withPC (some program.entry)) (e.withPC none) ∧
       e.stacks 31 = encodeFormula (GIR.SAT.Occurrence.reduce n f).formula ∧
       e.stacks 22 = UnusedHeaderBoundary.markers n f++[false] ∧

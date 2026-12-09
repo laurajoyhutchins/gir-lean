@@ -107,7 +107,8 @@ theorem visitVariable_eval (d : Data) (words acc : List (List Bool)) (j k B : Na
       [emitGroup,mark 12,nextVariableTag] hpRun htail
   refine ⟨_,e,?_,hall,?_,?_,?_,?_,?_,?_,?_,?_⟩
   · have hcoef : 60*(2*(2*B+1)+4)+1 ≤ 361*(B+1) := by omega
-    have hcost := Nat.mul_le_mul hcoef hgl
+    have hgl' : group.length ≤ words.length := hgl
+    have hcost := Nat.mul_le_mul hcoef hgl'
     simp only [Nat.mul_add,Nat.add_mul,Nat.mul_one,Nat.mul_assoc] at *
     omega
   · simpa [e,poppedVariableTag,c,pushed,group] using hb9
@@ -186,9 +187,10 @@ theorem variableLoop_eval (d : Data) (words acc : List (List Bool)) (j k B : Nat
     obtain ⟨t,a,hta,ha,ha9,ha22,ha10,ha12,ha11,ha8,has,haf⟩ :=
       visitVariable_eval d words acc j k B (by omega) hl hw horig hq hheader hrows hs
     obtain ⟨u,e,htu,he,he9,he22,he10,he12,he11,he8,hes,hef⟩ :=
-      ih a (j+1) acc' (by omega) ha10 ha12 ha11 ha8 ha9 has
+      ih a acc' (j+1) (by omega) ha10 ha12 ha11 ha8 ha9 has
     refine ⟨t+u+1,e,?_,Eval.while_true ht ha he,?_,?_,he10,?_,he11,he8,hes,?_⟩
-    · simp only [Nat.mul_succ]; omega
+    · rw [Nat.mul_succ (1100*(B+1)*(words.length+1)+1) k]
+      omega
     · simpa only [variableCycles,List.reverse_append,List.append_assoc,acc',group] using he9
     · rw [he22,ha22]
       by_cases h : group.isEmpty

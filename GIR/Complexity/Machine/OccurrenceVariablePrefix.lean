@@ -187,7 +187,7 @@ theorem groupWords_sizes (query : List Bool) (words : List (List Bool))
         simp only [List.length_cons] at hi
         omega
       · exact h.2 u hu
-    · simp only [groupWords,hm,if_neg,List.length_cons]
+    · simp only [groupWords,hm,ite_false,List.length_cons]
       exact ⟨by omega,h.2⟩
 
 theorem listLength_sum_le (words : List (List Bool)) (B : Nat)
@@ -290,7 +290,7 @@ theorem variablePrefix_eval (d : Data) (words : List (List Bool)) (j B : Nat)
     simp [z,y,x,pushed,cleared,clearStacks,hws,hvf 21 (by decide) (by decide) (by decide) (by decide) (by decide),hs 21 (by decide)]
   have hz17 : z.stacks 17 = [] := by simp [z,y,x,pushed,cleared,clearStacks,hws,hv17]
   obtain ⟨tr,e,htr,he,hes,her⟩ := reverseAt_eval groupReversePorts z group.reverse [] []
-    (by simpa only [List.append_nil] using hz19)
+    (by change z.stacks 19 = Encoding.encodeList id group.reverse ++ []; simpa only [List.append_nil] using hz19)
     hz21 hz17
   change e.stacks = Function.update (Function.update z.stacks 19 []) 21
     (Encoding.encodeList id (group.reverse.reverse++[])) at hes
@@ -319,7 +319,7 @@ theorem variablePrefix_eval (d : Data) (words : List (List Bool)) (j B : Nat)
     simp [z,y,x,pushed,cleared,readRegs,h0,h1,hwr k hk,
       v,u,c,moved,b,a,copied]
   have h12 : a.stacks 12 = query := by simp [a,copied,copyStacks,hq,query]
-  have hb17 : b.stacks 17 = query := by simp [b,copied,copyStacks,h12,a,hs 17 (by decide)]
+  have hb17 : b.stacks 17 = query := by simp [b,copied,copyStacks,h12,a,hs 17 (by decide),hq,query]
   have hw15 : w.stacks 15 = query.reverse := by simp [hws,hv15]
   have hx18 : x.stacks 18 = Encoding.encodeNat (2*words.length) := by
     simp [x,cleared,clearStacks,hws]
@@ -338,9 +338,5 @@ theorem variablePrefix_eval (d : Data) (words : List (List Bool)) (j B : Nat)
 
 #print axioms variablePrefix_eval
 
-
-/-- Concatenation of fixed command lists preserves the actual execution
-and its exact step sum. This avoids recompiling or changing visitVariable
-merely to accommodate the proof's grouping. -/
 
 end GIR.Complexity.OccurrenceReductionMachine
