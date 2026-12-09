@@ -170,6 +170,47 @@ theorem execution :
   · simpa [scheduleThreshold,hscale] using hm
   · simpa using hB
 
+/-- Physical returned widths, obtained from the very same execution and
+the source trace-growth theorem, not the value of either parameter. -/
+theorem execution_widths :
+    ∃ K : Nat, ∀ n (w : List Bool) (r : Regs), toNat w = n → w.length ≤ n →
+      ∃ t rf s M B, Eval command t (state r (inputWords w))
+          (state rf (SparseBudgetProgram.outputWords s M B)) ∧
+        t ≤ K*(n+5)^3 ∧ toNat s = scheduleScale n ∧
+        toNat M = scheduleThreshold n ∧ toNat B = 4*toNat M^2 ∧
+        s.length ≤ K*(n+5)^3 ∧ M.length ≤ K*(n+5)^3 ∧ B.length ≤ K*(n+5)^3 := by
+  obtain ⟨K,hK⟩ := execution
+  refine ⟨K+1,?_⟩
+  intro n w r hn hw
+  obtain ⟨t,rf,s,M,B,he,ht,hs,hm,hB⟩ := hK n w r hn hw
+  have hinit : stackBits (state r (inputWords w)).stacks = w.length := by
+    classical
+    unfold stackBits
+    have h (i : Fin 32) : ((state r (inputWords w)).stacks i).length =
+        if i = 0 then w.length else 0 := by
+      fin_cases i <;> simp [state,inputWords,SparseBudgetProgram.inputWords]
+    simp only [h, Finset.sum_ite_eq', Finset.mem_univ, if_true]
+  have hg := trace_dataBits (compiled command 0 1) (compiled_trace he 0 1)
+  change stackBits (state rf (SparseBudgetProgram.outputWords s M B)).stacks ≤
+    stackBits (state r (inputWords w)).stacks + t at hg
+  rw [hinit] at hg
+  have hn' : n ≤ (n+5)^3 :=
+    (show n ≤ n+5 by omega).trans (Nat.le_self_pow (by decide) _)
+  have hbound (i : Fin 32) :
+      ((state rf (SparseBudgetProgram.outputWords s M B)).stacks i).length ≤ (K+1)*(n+5)^3 := by
+    have hi : ((state rf (SparseBudgetProgram.outputWords s M B)).stacks i).length ≤
+        stackBits (state rf (SparseBudgetProgram.outputWords s M B)).stacks :=
+      Finset.single_le_sum (fun j _ => Nat.zero_le
+        (((state rf (SparseBudgetProgram.outputWords s M B)).stacks j).length))
+        (Finset.mem_univ i)
+    rw [Nat.add_mul, Nat.one_mul]
+    omega
+  refine ⟨t,rf,s,M,B,he,ht.trans (Nat.mul_le_mul_right _ (Nat.le_succ K)),hs,hm,hB,?_,?_,?_⟩
+  · simpa [SparseBudgetProgram.outputWords] using hbound (port 0)
+  · simpa [SparseBudgetProgram.outputWords] using hbound (port 1)
+  · simpa [SparseBudgetProgram.outputWords] using hbound (port 2)
+
+#print axioms execution_widths
 #print axioms prefix_eval
 #print axioms clamp_eval
 #print axioms execution
