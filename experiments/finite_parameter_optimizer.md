@@ -196,3 +196,102 @@ variables) against a direct tuple-image oracle, conservative fallback
 checks, and 27 screens against exhaustive cutoff search. The independent
 reference sweep reproduces the earlier Cartesian results. The integrated
 Node CLI and Lean correspondence have not been qualified in this session.
+
+## Cross-block cluster images, separator witnesses and assignment buckets
+
+For fixed axis a, each individual split-advice row belongs to precisely
+one cluster. Combine all rows across all blocks with that same cluster
+into a local map J[a,s] on the cluster's Boolean cube. The joint split
+vector is a concatenation of these maps. Its exact attainable image
+therefore factors into a product over clusters. Given a joint split
+vector, reconstruct each full hint by adding its two sides; the local
+tests enforce exactly the split vector, including when both sides of
+a block lie in the same cluster. Every assignment has exactly one
+joint split vector. Thus summing over these vectors instead of the
+independent blockwise compatible pairs preserves the split-advice
+identity and does not require a nonlocal test.
+
+Within a cluster, a row-variable bipartite support graph decomposes
+into connected components. Their image sizes multiply. Mixed-radix
+subset-sum DP counts the image of each component (identical columns
+are grouped by multiplicity). The state cap is enforced during
+insertion. If a component exceeds the cap, try removing an articulation
+variable and recursively count the residual components. Condition on
+the removed variable's Boolean value, carried as an explicit witness
+tag. Because the map is linear, the conditional residual image is a
+translation independent of the tag; its size is unchanged. The tagged
+domain has size 2 times the product of the residual sizes. Tags are
+part of the candidate identity and must be checked by local indicators;
+merely concatenating translated untagged domains would duplicate
+assignments. If no separator is found or the recursion budget is
+exhausted, use the full Boolean assignment of the remaining component
+as a witness label. These fallbacks count a larger *tagged* domain,
+not the original untagged image, and are not free to enumerate.
+
+Let Q[a,s] be the number of local labels (split vector plus any
+witness tags); Q[a]=product_s Q[a,s]. Every local assignment gives
+exactly one label, so Q[a,s]<=2^n[a,s], even with witness fallback.
+The cross-block traversal visit count is D*sum_a Q[a]*E[a].
+There is a second opportunity: partition local assignments once into
+buckets by their local label. Across all global labels, each cluster's
+assignments are visited once for each combination of other cluster
+labels, for the count
+
+  V_bucket = D * sum_a sum_s 2^n[a,s] * product_{t!=s} Q[a,t].
+
+The bucket objective additionally charges sum_a E[a] assignment
+indexing visits. This is still not total preparation or bit cost:
+bucket memory, computing and comparing labels, reconstructing advice,
+selection, factor evaluation, sparse polynomials, and materialization
+of tagged domains are excluded. Factors can depend on other labels
+through full advice, so the local assignment visits cannot in general
+be further cached solely by their own label. All these are prospective
+traversal variants, not changes to the Lean counting engine.
+
+Use `--ring 30 cross` or `--ring 30 bucket` (or JSON search objective
+cross/bucket). The experimental helper reports DP transitions, peak
+states, aborted computations, separator trials, component sizes,
+witness counts and hint-cell counts. The cell cap is per axis;
+state and separator budgets are per component/path, not total-work
+guarantees. A cell-cap exclusion is not a mathematical infeasibility
+certificate. An exact flag on the returned local count refers to the
+chosen witness-labelled domain; a positive tag count means this may
+exceed the original image. No index codec, tag iterator or bucket
+construction has been qualified against Lean.
+
+### Independent cross-block reference sweep
+
+A separate reference implementation used component image DP capped
+at 4096 states and full Boolean witness fallback (no separator search).
+Same 60 configurations per size as before. The winning configurations
+did not use witnesses or hit the image cap. These results are not a
+claim that the integrated separator search has been executed end to end.
+
+| n | joint minimum log2 visits | cross minimum | bucket minimum (incl. indexing) |
+|---:|---:|---:|---:|
+| 12 | 26.01 | 18.00 | 14.02237 |
+| 30 | 62.32 | 40.58496 | 32.00004 |
+| 60 | 122.32 | 78.00 | 62.00000 |
+| 120 | 298.00 | 153.00 | 122.00 |
+| 300 | 837.58 | 378.00 | 302.00 |
+
+Cross minima use g=4,k=1,r=0, balanced ordering; bucket minima
+use g=2,k=1,r=0, balanced ordering. All have cutoff zero.
+No crossover: the bucket minimum approaches four times 2^n in
+assignment visits. If every local label map is injective, Q[a,s]
+equals 2^n[a,s], and each cluster contributes exactly 2^n visits
+per selection for that axis. Compression has exposed the actual
+information burden rather than an artificial Cartesian blowup.
+The next useful task is to search for placements/retrieval schemes
+whose advice maps genuinely lose information while retaining the
+required direct-read locality and acceptable selection count. Also
+when total marker degree is zero, only the first axis can own a
+monomial, so skipping the other axes is a potential separate
+correctness-preserving optimization.
+
+Cross helper tests: 80 synthetic local-side fixtures against the
+exact Boolean image, including repeated variables and shared blocks,
+plus 24 bounded-state chain tests and their untagged image checks.
+Locality, empty-side handling, witness bounds and cap exclusions were
+checked in the JavaScript runtime before serialization. The integrated
+Node CLI and the Lean correspondence remain unqualified.
