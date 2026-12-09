@@ -173,7 +173,7 @@ private theorem countRecord_contract :
   let next := (StructuredProgram.Atom.push (2 : Fin 3) (3 : Fin 5)).eval a
   have hc := ListRegisterProgram.clear_run (r:=5) (s:=3) 1 3 4 d.regs d.stacks
   have hl : (d.stacks 1).length = bits.length := by
-    change (RecordPrograms.state ports base false true false tail bits.reverse).stacks ports.payload |>.length = _
+    change ((RecordPrograms.state ports base false true false tail bits.reverse).stacks ports.payload).length = _
     rw [RecordPrograms.state_payload,List.length_reverse]
   rw [hl] at hc
   have he : Eval (.call (StackRoutines.clearProgram 1 3 4))
@@ -247,6 +247,40 @@ theorem countRecords_eval (records : List (List Bool)) (suffix : List Bool) (d :
       (countVisits records d b hv)
 
 #print axioms countRecords_eval
+
+/-- Seed the actual delimiter and prepend one mark per parsed record.
+The generated word is directly the singleton radix archive consumed by
+loadChoices; no separately supplied count or length word is necessary. -/
+def countRadix : Code :=
+  .seq (atom (.set 3 false)) (.seq (atom (.push 2 3)) countRecords)
+
+theorem countRadix_eval (records : List (List Bool)) (suffix : List Bool) (d : Data)
+    (hs : d.stacks 0 = encodeRecords records ++ suffix)
+    (hp : d.stacks 1 = []) (hc : d.stacks 2 = []) :
+    ∃ n next, Eval countRadix n d next ∧
+      n ≤ 5+8*(records.map List.length).sum+12*records.length ∧
+      next.stacks 0 = suffix ∧ next.stacks 1 = [] ∧
+      next.stacks 2 = radixWord records.length := by
+  let a := (StructuredProgram.Atom.set (3 : Fin 5) false).eval d
+  let b := (StructuredProgram.Atom.push (2 : Fin 3) (3 : Fin 5)).eval a
+  have ha : Eval (atom (.set 3 false)) 1 d a := .base (.atom _ _)
+  have hb : Eval (atom (.push 2 3)) 1 a b := .base (.atom _ _)
+  have h0 : b.stacks 0 = d.stacks 0 := by
+    simp [b,a,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
+      StructuredProgram.State.ofCfg,execInstr]
+  have h1 : b.stacks 1 = d.stacks 1 := by
+    simp [b,a,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
+      StructuredProgram.State.ofCfg,execInstr]
+  have h2 : b.stacks 2 = [false] := by
+    simp [b,a,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
+      StructuredProgram.State.ofCfg,execInstr,hc]
+  obtain ⟨n,next,he,hn,hn0,hn1,hn2⟩ :=
+    countRecords_eval records suffix b (h0.trans hs) (h1.trans hp)
+  refine ⟨1+(1+n),next,ha.seq (hb.seq he),by omega,hn0,hn1,?_⟩
+  simpa [radixWord,h2] using hn2
+
+#print axioms countRadix_eval
+
 
 #print axioms readNext_eval
 #print axioms skipLoop_eval
