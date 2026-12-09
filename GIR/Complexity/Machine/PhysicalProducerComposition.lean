@@ -228,6 +228,39 @@ theorem unit_on_ports (dst : Fin 224) (hdst : Function.Injective (unitStacks dst
 
 #print axioms unit_on_ports
 
+/-- The signed row's record reader and positive unit-sign control are
+initialized by four actual writes. These are the exact local 65, 66,
+67 and 71 controls required by ScheduledClusterStep.accepted_eval. -/
+def seedSignedControls : Code :=
+  .seq (atom (.set 139 false))
+    (.seq (atom (.set 140 true))
+      (.seq (atom (.set 141 false)) (atom (.set 145 false))))
+
+theorem seedSignedControls_eval (d : Data) :
+    ∃ e, Eval seedSignedControls 4 d e ∧
+      e.stacks = d.stacks ∧ e.regs 139 = false ∧ e.regs 140 = true ∧
+      e.regs 141 = false ∧ e.regs 145 = false ∧
+      (∀ i : Fin 280, i ≠ 139 → i ≠ 140 → i ≠ 141 → i ≠ 145 →
+        e.regs i = d.regs i) := by
+  let a := (StructuredProgram.Atom.set (139 : Fin 280) false).eval d
+  let b := (StructuredProgram.Atom.set (140 : Fin 280) true).eval a
+  let c := (StructuredProgram.Atom.set (141 : Fin 280) false).eval b
+  let e := (StructuredProgram.Atom.set (145 : Fin 280) false).eval c
+  have ha : Eval (atom (.set 139 false)) 1 d a := .base (.atom _ _)
+  have hb : Eval (atom (.set 140 true)) 1 a b := .base (.atom _ _)
+  have hc : Eval (atom (.set 141 false)) 1 b c := .base (.atom _ _)
+  have he : Eval (atom (.set 145 false)) 1 c e := .base (.atom _ _)
+  refine ⟨e,ha.seq (hb.seq (hc.seq he)),rfl,?_,?_,?_,?_,?_⟩
+  all_goals
+    first
+    | simp [e,c,b,a,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
+        StructuredProgram.State.ofCfg,execInstr]
+    | intro i h1 h2 h3 h4
+      simp [e,c,b,a,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
+        StructuredProgram.State.ofCfg,execInstr,h1,h2,h3,h4]
+
+#print axioms seedSignedControls_eval
+
 /-- Fixed missing code blocks. All are called from the actual same machine
 state. In particular prepareCandidate must load the physical coefficient and
 mismatch words, normalizeFactor must collision-merge and include the advice
@@ -277,7 +310,7 @@ def visitAssignment (s : Services) : Code :=
 def enumerate (s : Services) : Code :=
   ProducerControl.producer eta axis gamma mask color assignment
     (ProducerControl.seqs [initializeArchive 218,resetOuter,outerUnit,s.beginBatch])
-    (ProducerControl.seqs [resetCluster,ProducerInputLoad.clusterWidth,s.beginCluster,ProducerInputLoad.assignmentCap]) (visitAssignment s)
+    (ProducerControl.seqs [resetCluster,ProducerInputLoad.clusterWidth,seedSignedControls,s.beginCluster,ProducerInputLoad.assignmentCap]) (visitAssignment s)
     (ProducerControl.seqs [appendOuter,s.afterCluster])
     (ProducerControl.seqs [restoreOuter,appendBatch,s.afterBatch])
 
