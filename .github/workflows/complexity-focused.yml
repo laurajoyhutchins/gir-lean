@@ -42,7 +42,7 @@ jobs:
         run: |
           set -o pipefail
           case "${GITHUB_HEAD_REF:-}" in
-            proof/shared-measured-iteration) targets=(GIR.Complexity.Machine.MeasuredIteration GIR.Complexity.Machine.IndexedRecordTraversal GIR.Complexity.Machine.PolynomialMachine GIR.Complexity.Machine.ContractionStream GIR.Complexity.Machine.ProducerUnaryRepeat GIR.Complexity.Machine.ProducerAdviceArchive) ;;
+            proof/shared-measured-iteration) targets=(GIR.Complexity.Machine.MeasuredIteration GIR.Complexity.Machine.IndexedRecordTraversal GIR.Complexity.Machine.PolynomialMachine GIR.Complexity.Machine.ContractionStream GIR.Complexity.Machine.ProducerUnaryRepeat GIR.Complexity.Machine.ProducerAdviceArchive GIR.Complexity.Machine.ProducerLocalCheckExecution) ;;
             proof/physical-producer-control) targets=(GIR.Complexity.Machine.ProducerControlFixtures) ;;
             integration/canonical-producer-resources) targets=(GIR.Complexity.Mathematical.ProducerResources GIR.Complexity.Machine.ProducerBatchAppend) ;;
             proof/complexity-enumeration) targets=(GIR.Complexity.Enumeration.EnumerationAccounting) ;;
