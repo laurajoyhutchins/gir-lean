@@ -129,7 +129,7 @@ theorem command_eval (H W C D L K N A : Nat) (t u : Term) (p : Poly) (d : Data)
       exact h36
     · intro i hi h24 h35' h36'
       change a.stacks (stackMap i) = []
-      rw [has,Function.update_of_ne (by intro h; apply h35'; apply Fin.ext; exact congrArg Fin.val h)]
+      rw [has,Function.update_of_ne (by intro h; apply h35'; apply Fin.ext; have hh := congrArg (fun j : Fin 52 => j.val) h; exact hh)]
       exact hhi i hi h24 h35' h36'
   have ha35 : (view a).stacks 35 = (termWords binaryNat t).payload.reverse := by
     change a.stacks 35 = _
