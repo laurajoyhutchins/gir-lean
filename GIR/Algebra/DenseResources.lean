@@ -169,7 +169,7 @@ theorem mass_observation (c a : Nat) (xs : Array Int) (p : Poly)
   refine ⟨pull c a sign, ?_, ?_⟩
   · intro e
     unfold pull
-    cases ownerKey c a e <;> simp [sign] <;> split <;> decide
+    cases project c a e <;> simp [sign] <;> split <;> decide
   · have hm : Int.ofNat (arrayMass xs) = observe (pull c a sign) p := by
       rw [dense_observe]
       unfold arrayMass

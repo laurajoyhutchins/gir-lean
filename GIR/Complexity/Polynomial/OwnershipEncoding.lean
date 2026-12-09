@@ -45,14 +45,14 @@ theorem ownerStorage_cells (c a b B : Nat) (p : Poly) (hp : OwnerStorage c a p) 
 encoded comparison receipt. Projection, encoding construction, signed
 arithmetic and copying are still outside this receipt. -/
 def encodedOwnerInsert (c a b : Nat) (e : Exponent) (z : Int) (p : Poly) : Poly × Nat :=
-  match ownerKey c a e with
+  match GIR.Algebra.OwnershipQuotient.project c a e with
   | none => (p,0)
   | some k => encodedInsertReceipt b k z p
 
 theorem encodedOwnerInsert_value (c a b : Nat) (e : Exponent) (z : Int) (p : Poly)
     (hp : OwnerStorage c a p) (hb : c+1 < 2^b) :
     (encodedOwnerInsert c a b e z p).1 = quotientInsert c a e z p := by
-  cases h : ownerKey c a e with
+  cases h : GIR.Algebra.OwnershipQuotient.project c a e with
   | none => simp [encodedOwnerInsert,quotientInsert,h]
   | some k =>
     simp only [encodedOwnerInsert,quotientInsert,h]
@@ -71,7 +71,7 @@ theorem encodedOwnerInsert_bound (c a b : Nat) (e : Exponent) (z : Int) (p : Pol
   refine ⟨?_,?_⟩
   · rw [encodedOwnerInsert_value c a b e z p hp hb]
     exact (ownerStorage_interpretation c a).insert e z [] p hp
-  · cases h : ownerKey c a e with
+  · cases h : GIR.Algebra.OwnershipQuotient.project c a e with
     | none => simp [encodedOwnerInsert,h]
     | some k =>
       simp only [encodedOwnerInsert,h]

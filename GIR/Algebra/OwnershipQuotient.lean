@@ -1,220 +1,209 @@
-import GIR.Algebra.Interpretation
-import GIR.Algebra.CoefficientAlgebra
-import GIR.Algebra.CoefficientOwner
+import Lean
 
-namespace GIR.Algebra
+namespace GIR.Algebra.OwnershipQuotient
 
-/-- Keep the current coordinate, saturate earlier coordinates, forget later
-ones. An absent or overweight current coordinate is absorbing zero. -/
-def ownerKey (c : Nat) : Nat → Exponent → Option Exponent
+/-- Earlier coordinates saturate, the current coordinate truncates, and the
+remaining suffix is forgotten. A missing or overweight current digit is zero. -/
+def project (c : Nat) : Nat → List Nat → Option (List Nat)
   | _, [] => none
-  | 0, d :: _ => if d ≤ c then some [d] else none
-  | a+1, d :: ds => (ownerKey c a ds).map (min (c+1) d :: ·)
+  | 0, x :: _ => if x ≤ c then some [x] else none
+  | a+1, x :: xs => (project c a xs).map (fun ys => min (c+1) x :: ys)
 
-def keyMul (c a : Nat) (p q : Option Exponent) : Option Exponent :=
-  match p, q with
-  | some e, some f => ownerKey c a (List.zipWith (·+·) e f)
-  | _, _ => none
+def combine (c a : Nat) (x y : List Nat) : Option (List Nat) :=
+  project c a (List.zipWith (·+·) x y)
 
-private theorem saturate_add (k x y : Nat) :
-    min k (min k x + min k y) = min k (x+y) := by omega
+theorem saturate_add (t x y : Nat) :
+    min t (min t x + min t y) = min t (x+y) := by
+  omega
 
-theorem ownerKey_mul (c a : Nat) (e f : Exponent) :
-    ownerKey c a (List.zipWith (·+·) e f) =
-      keyMul c a (ownerKey c a e) (ownerKey c a f) := by
-  induction a generalizing e f with
+theorem project_add (c a : Nat) (x y : List Nat) :
+    project c a (List.zipWith (·+·) x y) =
+      (project c a x).bind (fun p => (project c a y).bind (combine c a p)) := by
+  induction a generalizing x y with
+  | zero =>
+    cases x with
+    | nil => rfl
+    | cons x xs =>
+      cases y with
+      | nil => by_cases h : x ≤ c <;> simp [project, h]
+      | cons y ys =>
+        by_cases hx : x ≤ c <;> by_cases hy : y ≤ c <;> by_cases hxy : x+y ≤ c <;>
+          simp [project, combine, hx, hy, hxy] <;> omega
+  | succ a ih =>
+    cases x with
+    | nil => rfl
+    | cons x xs =>
+      cases y with
+      | nil => simp [project]
+      | cons y ys =>
+        simp only [List.zipWith_cons_cons, project]
+        rw [ih]
+        cases hx : project c a xs <;> cases hy : project c a ys <;>
+          simp [combine, project, saturate_add]
+
+/-- Number of cells; the current digit is least significant. -/
+def cells (c : Nat) : Nat → Nat
+  | 0 => c+1
+  | a+1 => (c+2) * cells c a
+
+def index (c : Nat) : Nat → List Nat → Nat
+  | _, [] => 0
+  | 0, x :: _ => x
+  | a+1, x :: xs => x * cells c a + index c a xs
+
+theorem cells_formula (c a : Nat) : cells c a = (c+1)*(c+2)^a := by
+  induction a with
+  | zero => simp [cells]
+  | succ a ih => simp [cells, ih, Nat.pow_succ, Nat.mul_comm, Nat.mul_left_comm]
+
+theorem cells_pos (c a : Nat) : 0 < cells c a := by
+  induction a with
+  | zero => simp [cells]
+  | succ a ih => exact Nat.mul_pos (by omega) ih
+
+theorem project_index_lt (c a : Nat) (e p : List Nat)
+    (h : project c a e = some p) : index c a p < cells c a := by
+  induction a generalizing e p with
   | zero =>
     cases e with
-    | nil => cases f <;> rfl
+    | nil => simp [project] at h
     | cons x xs =>
-      cases f with
-      | nil => simp [ownerKey,keyMul]
-      | cons y ys =>
-        by_cases hx : x ≤ c <;> by_cases hy : y ≤ c <;>
-          by_cases hxy : x+y ≤ c <;> simp [ownerKey,keyMul,hx,hy,hxy] <;> omega
+      by_cases hx : x ≤ c
+      · simp [project, hx] at h
+        subst p
+        simp [index, cells]; omega
+      · simp [project, hx] at h
   | succ a ih =>
     cases e with
-    | nil => cases f <;> rfl
+    | nil => simp [project] at h
     | cons x xs =>
-      cases f with
-      | nil => simp [ownerKey,keyMul]
-      | cons y ys =>
-        have h := ih xs ys
-        cases hx : ownerKey c a xs <;> cases hy : ownerKey c a ys <;>
-          simp [ownerKey,keyMul,hx,hy] at h ⊢ <;> rw [h] <;>
-          simp [saturate_add]
-
-theorem ownerKey_idem (c a : Nat) (e k : Exponent) (h : ownerKey c a e = some k) :
-    ownerKey c a k = some k := by
-  induction a generalizing e k with
-  | zero =>
-    cases e with
-    | nil => simp [ownerKey] at h
-    | cons d ds =>
-      by_cases hd : d ≤ c <;> simp [ownerKey,hd] at h
-      subst k
-      simp [ownerKey,hd]
-  | succ a ih =>
-    cases e with
-    | nil => simp [ownerKey] at h
-    | cons d ds =>
-      cases ht : ownerKey c a ds with
-      | none => simp [ownerKey,ht] at h
-      | some t =>
-        simp [ownerKey,ht] at h
-        subst k
-        simp [ownerKey,ih ds t ht]
-
-/-- Pull back a coefficient functional, with the discarded class worth zero. -/
-def liftWeight (c a : Nat) (w : Exponent → Int) (e : Exponent) : Int :=
-  match ownerKey c a e with
-  | none => 0
-  | some k => w k
-
-def quotientInsert (c a : Nat) (e : Exponent) (v : Int) (p : Poly) : Poly :=
-  match ownerKey c a e with
-  | none => p
-  | some k => insertTerm k v p
-
-def quotientMul (c a : Nat) (p q : Poly) : Poly :=
-  productRows (quotientInsert c a) p q []
-
-def ownerAlgebra (c a : Nat) : MarkedAlgebra Poly :=
-  ⟨[], fun w z => quotientInsert c a (List.replicate w 0) z [],
-    quotientInsert c a, add, neg, quotientMul c a⟩
-
-/-- Equality for every projected observation. Allows arbitrary list order,
-signed cancellation, and duplicate keys. -/
-def OwnerEq (c a : Nat) (p q : Poly) : Prop :=
-  ∀ w, observe (liftWeight c a w) p = observe (liftWeight c a w) q
-
-theorem quotientInsert_observe (c a : Nat) (w : Exponent → Int)
-    (e : Exponent) (v : Int) (p : Poly) :
-    observe (liftWeight c a w) (quotientInsert c a e v p) =
-      v * liftWeight c a w e + observe (liftWeight c a w) p := by
-  cases h : ownerKey c a e with
-  | none => simp [quotientInsert,liftWeight,h]
-  | some k =>
-    simp [quotientInsert,h,observe_insert,liftWeight,ownerKey_idem c a e k h]
-
-theorem quotientMul_observe (c a : Nat) (w : Exponent → Int) (p q : Poly) :
-    observe (liftWeight c a w) (quotientMul c a p q) =
-      observe (liftWeight c a w) (mul p q) := by
-  rw [quotientMul, productRows, productRow, productStep, observe_rows_of_insert (liftWeight c a w) (quotientInsert c a)
-    (quotientInsert_observe c a w), observe_mul]
-  simp [observe]
-
-private def optionWeight (w : Exponent → Int) : Option Exponent → Int
-  | none => 0
-  | some e => w e
-
-private theorem lift_right (c a : Nat) (w : Exponent → Int) (e f : Exponent) :
-    liftWeight c a w (List.zipWith (·+·) e f) =
-      liftWeight c a (fun k => optionWeight w (keyMul c a (ownerKey c a e) (some k))) f := by
-  unfold liftWeight
-  rw [ownerKey_mul]
-  cases h : ownerKey c a f <;> cases he : ownerKey c a e <;> rfl
-
-private theorem lift_left (c a : Nat) (w : Exponent → Int) (e f : Exponent) :
-    liftWeight c a w (List.zipWith (·+·) e f) =
-      liftWeight c a (fun k => optionWeight w (keyMul c a (some k) (ownerKey c a f))) e := by
-  unfold liftWeight
-  rw [ownerKey_mul]
-  cases h : ownerKey c a f <;> cases he : ownerKey c a e <;> rfl
-
-theorem ownerEq_mul {c a : Nat} {p q r s : Poly} (hp : OwnerEq c a p q)
-    (hr : OwnerEq c a r s) : OwnerEq c a (mul p r) (mul q s) := by
-  intro w
-  rw [observe_mul, observe_mul]
-  calc
-    _ = observe (fun e => observe (fun f => liftWeight c a w (List.zipWith (·+·) e f)) s) p := by
-      apply observe_congr
-      intro e
-      simp only [lift_right c a w e]
-      exact hr _
-    _ = _ := by
-      rw [observe_swap p s, observe_swap q s]
-      apply observe_congr
-      intro f
-      simp only [lift_left c a w (f := f)]
-      exact hp _
-
-theorem sparse_owner_interpretation (c a : Nat) :
-    Interpretation sparseAlgebra (ownerAlgebra c a) (OwnerEq c a) := by
-  constructor
-  · intro w; rfl
-  · intro u z w
-    change observe (liftWeight c a w) (scalar u z) =
-      observe (liftWeight c a w) (quotientInsert c a (List.replicate u 0) z [])
-    rw [observe_scalar, quotientInsert_observe]
-    simp [observe]
-  · intro e z p q hp w
-    change observe (liftWeight c a w) (insertTerm e z p) =
-      observe (liftWeight c a w) (quotientInsert c a e z q)
-    rw [observe_insert, quotientInsert_observe, hp w]
-  · intro p q r s hp hr w
-    change observe (liftWeight c a w) (add p r) = observe (liftWeight c a w) (add q s)
-    rw [observe_add, observe_add, hp w, hr w]
-  · intro p q hp w
-    change observe (liftWeight c a w) (neg p) = observe (liftWeight c a w) (neg q)
-    rw [observe_neg, observe_neg, hp w]
-  · intro p q r s hp hr w
-    change observe (liftWeight c a w) (mul p r) = observe (liftWeight c a w) (quotientMul c a q s)
-    rw [quotientMul_observe]
-    exact ownerEq_mul hp hr w
-
-private theorem key_firstEligible (c a : Nat) (e : Exponent) (j : Nat) :
-    (match ownerKey c a e with
-      | none => False
-      | some k => firstEligibleAxisFrom c k j = some (j+a)) ↔
-      firstEligibleAxisFrom c e j = some (j+a) := by
-  induction a generalizing e j with
-  | zero =>
-    cases e with
-    | nil => simp [ownerKey,firstEligibleAxisFrom]
-    | cons d ds =>
-      by_cases hd : d ≤ c
-      · simp [ownerKey,firstEligibleAxisFrom,hd]
-      · simp [ownerKey,firstEligibleAxisFrom,hd]
-        intro h
-        have hb := (firstEligibleAxisFrom_eq_some_bounds c ds (j+1) j h).1
+      cases hp : project c a xs with
+      | none => simp [project, hp] at h
+      | some q =>
+        simp [project, hp] at h
+        subst p
+        have hq := ih xs q hp
+        have hm : min (c+1) x + 1 ≤ c+2 := by omega
+        have hmul := Nat.mul_le_mul_right (cells c a) hm
+        rw [Nat.add_mul, Nat.one_mul] at hmul
+        simp only [index, cells]
         omega
+
+/-- Reprojection is idempotent on successful keys. -/
+theorem project_idem (c a : Nat) (e p : List Nat) (h : project c a e = some p) :
+    project c a p = some p := by
+  induction a generalizing e p with
+  | zero =>
+    cases e with
+    | nil => simp [project] at h
+    | cons x xs =>
+      by_cases hx : x ≤ c
+      · simp [project, hx] at h
+        subst p
+        simp [project, hx]
+      · simp [project, hx] at h
   | succ a ih =>
     cases e with
-    | nil => simp [ownerKey,firstEligibleAxisFrom]
-    | cons d ds =>
-      have hm : min (c+1) d ≤ c ↔ d ≤ c := by omega
-      have hj : j+(a+1) = (j+1)+a := by omega
-      have hn : j ≠ j+1+a := by omega
-      have h := ih ds (j+1)
-      cases ht : ownerKey c a ds <;>
-        by_cases hd : d ≤ c <;>
-        simp [ownerKey,ht,firstEligibleAxisFrom,hm,hd,hn,hj] at h ⊢ <;>
-        (first | exact h | omega)
+    | nil => simp [project] at h
+    | cons x xs =>
+      cases hp : project c a xs with
+      | none => simp [project, hp] at h
+      | some q =>
+        simp [project, hp] at h
+        subst p
+        simp [project, ih xs q hp]
 
-theorem liftWeight_owner (c a : Nat) (e : Exponent) :
-    liftWeight c a (fun k => if owner c k == some a then 1 else 0) e =
-      (if owner c e == some a then 1 else 0) := by
-  have h := key_firstEligible c a e 0
-  simp only [Nat.zero_add, ← owner_eq_firstEligibleAxisFrom] at h
-  cases hk : ownerKey c a e with
-  | none =>
-    have hn : owner c e ≠ some a := by simpa [hk] using h.symm
-    simp [liftWeight,hk,hn]
-  | some k =>
-    have he : owner c k = some a ↔ owner c e = some a := by simpa [hk] using h
-    simp [liftWeight,hk,he]
+/-- Mixed-radix decoding, with the current coordinate as the least significant digit. -/
+def decode (c : Nat) : Nat → Nat → List Nat
+  | 0, i => [i]
+  | a+1, i => i / cells c a :: decode c a (i % cells c a)
 
-theorem ownerEq_ownedSum {c a : Nat} {p q : Poly} (h : OwnerEq c a p q) :
-    ownedSum c a p = ownedSum c a q := by
-  rw [ownedSum_observe,ownedSum_observe]
-  have h' := h (fun k => if owner c k == some a then 1 else 0)
-  have hw : liftWeight c a (fun k => if owner c k == some a then 1 else 0) =
-      (fun e => if owner c e == some a then 1 else 0) := funext (liftWeight_owner c a)
-  rw [hw] at h'
-  exact h'
+theorem decode_valid (c a i : Nat) (h : i < cells c a) :
+    project c a (decode c a i) = some (decode c a i) := by
+  induction a generalizing i with
+  | zero =>
+    simp [cells] at h
+    simp [decode, project, show i ≤ c by omega]
+  | succ a ih =>
+    have hm := Nat.mod_lt i (cells_pos c a)
+    have hd : i / cells c a < c+2 := (Nat.div_lt_iff_lt_mul (cells_pos c a)).2 h
+    simp [decode, project, ih _ hm, Nat.min_eq_right (show i / cells c a ≤ c+1 by omega)]
 
-#print axioms ownerKey_mul
-#print axioms sparse_owner_interpretation
-#print axioms ownerEq_ownedSum
-end GIR.Algebra
+theorem index_decode (c a i : Nat) (h : i < cells c a) :
+    index c a (decode c a i) = i := by
+  induction a generalizing i with
+  | zero => rfl
+  | succ a ih =>
+    simp only [decode, index, ih _ (Nat.mod_lt i (cells_pos c a))]
+    rw [Nat.mul_comm, Nat.div_add_mod]
+
+theorem decode_index (c a : Nat) (p : List Nat) (h : project c a p = some p) :
+    decode c a (index c a p) = p := by
+  induction a generalizing p with
+  | zero =>
+    cases p with
+    | nil => simp [project] at h
+    | cons x xs =>
+      by_cases hx : x ≤ c
+      · simp [project, hx] at h
+        simp [decode, index, ← h]
+      · simp [project, hx] at h
+  | succ a ih =>
+    cases p with
+    | nil => simp [project] at h
+    | cons x xs =>
+      cases hp : project c a xs with
+      | none => simp [project, hp] at h
+      | some q =>
+        simp [project, hp] at h
+        obtain ⟨_, hxs⟩ := h
+        subst q
+        have hx := project_index_lt c a xs xs hp
+        simp only [decode, index]
+        rw [Nat.mul_comm x, Nat.mul_add_div (cells_pos c a), Nat.div_eq_of_lt hx,
+          Nat.add_zero, Nat.mul_add_mod, Nat.mod_eq_of_lt hx, ih xs hp]
+
+/-- Injectivity is a consequence of the inverse, not a separate induction. -/
+theorem index_injective (c a : Nat) (p q : List Nat)
+    (hp : project c a p = some p) (hq : project c a q = some q)
+    (he : index c a p = index c a q) : p = q := by
+  rw [← decode_index c a p hp, ← decode_index c a q hq, he]
+
+/-- A cap bounded by a linear function of the terminal size gives the
+rectangular allocation bound used by the uniform envelope. -/
+theorem cells_le_rectangular (c a u n : Nat) (hc : c ≤ 3*n) (ha : a < u) :
+    cells c a ≤ (3*n+2)^u := by
+  rw [cells_formula]
+  calc
+    _ ≤ (3*n+2)*(3*n+2)^a :=
+      Nat.mul_le_mul (by omega) (Nat.pow_le_pow_left (by omega) a)
+    _ = (3*n+2)^(a+1) := by rw [Nat.pow_succ, Nat.mul_comm]
+    _ ≤ (3*n+2)^u := Nat.pow_le_pow_right (by omega) (by omega)
+
+theorem scheduled_large_cap_le (a b n : Nat) (h : a ≤ b) : 3*a*n/b ≤ 3*n := by
+  apply Nat.div_le_of_le_mul
+  calc
+    3*a*n = a*(3*n) := by ac_rfl
+    _ ≤ b*(3*n) := Nat.mul_le_mul_right _ h
+
+example : project 2 1 [9,2,100] = some [3,2] := by decide
+example : project 2 1 [9,3,100] = none := by decide
+example : combine 2 1 [3,1] [2,1] = some [3,2] := by decide
+example : combine 2 1 [3,2] [0,1] = none := by decide
+example : index 2 1 [3,2] = 11 := by decide
+
+#print axioms cells_le_rectangular
+#print axioms scheduled_large_cap_le
+#print axioms decode_valid
+#print axioms index_decode
+#print axioms decode_index
+#print axioms index_injective
+
+#print axioms cells_formula
+#print axioms project_index_lt
+#print axioms project_idem
+
+#print axioms saturate_add
+#print axioms project_add
+
+end GIR.Algebra.OwnershipQuotient

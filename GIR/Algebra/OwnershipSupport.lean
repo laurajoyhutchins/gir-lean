@@ -1,4 +1,4 @@
-import GIR.Algebra.OwnershipQuotient
+import GIR.Algebra.OwnershipInterpretation
 import GIR.Foundations.FiniteSums
 
 namespace GIR.Algebra
@@ -20,24 +20,24 @@ theorem ownerKeys_length (c a : Nat) :
       List.length_range, ih, Nat.pow_succ]
     ac_rfl
 
-theorem ownerKey_mem (c a : Nat) (e k : Exponent) (h : ownerKey c a e = some k) :
+theorem ownerKey_mem (c a : Nat) (e k : Exponent) (h : GIR.Algebra.OwnershipQuotient.project c a e = some k) :
     k ∈ ownerKeys c a := by
   induction a generalizing e k with
   | zero =>
     cases e with
-    | nil => simp [ownerKey] at h
+    | nil => simp [GIR.Algebra.OwnershipQuotient.project] at h
     | cons d ds =>
-      by_cases hd : d ≤ c <;> simp [ownerKey,hd] at h
+      by_cases hd : d ≤ c <;> simp [GIR.Algebra.OwnershipQuotient.project,hd] at h
       subst k
       exact List.mem_map.mpr ⟨d,List.mem_range.mpr (by omega),rfl⟩
   | succ a ih =>
     cases e with
-    | nil => simp [ownerKey] at h
+    | nil => simp [GIR.Algebra.OwnershipQuotient.project] at h
     | cons d ds =>
-      cases ht : ownerKey c a ds with
-      | none => simp [ownerKey,ht] at h
+      cases ht : GIR.Algebra.OwnershipQuotient.project c a ds with
+      | none => simp [GIR.Algebra.OwnershipQuotient.project,ht] at h
       | some t =>
-        simp [ownerKey,ht] at h
+        simp [GIR.Algebra.OwnershipQuotient.project,ht] at h
         subst k
         apply List.mem_flatMap.mpr
         refine ⟨min (c+1) d,List.mem_range.mpr (by omega),?_⟩
@@ -102,7 +102,7 @@ private theorem storage_zero (c a : Nat) : OwnerStorage c a [] := by
 
 private theorem storage_quotientInsert {c a : Nat} (e : Exponent) (v : Int) (p : Poly)
     (hp : OwnerStorage c a p) : OwnerStorage c a (quotientInsert c a e v p) := by
-  cases h : ownerKey c a e with
+  cases h : GIR.Algebra.OwnershipQuotient.project c a e with
   | none => simpa [quotientInsert,h] using hp
   | some k => simpa [quotientInsert,h] using ownerStorage_insert k v p (ownerKey_mem c a e k h) hp
 

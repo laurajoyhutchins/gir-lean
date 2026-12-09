@@ -204,12 +204,12 @@ theorem countedScatter_eq (c a : Nat) (left right : Array Int) :
 
 /-- Directly accumulate projected sparse terms in a fixed array. -/
 def scatterTerm (c a : Nat) (acc : Array Int) (t : Exponent × Int) : Array Int :=
-  scatterStep acc ((ownerKey c a t.1).map (index c a)) t.2
+  scatterStep acc ((project c a t.1).map (index c a)) t.2
 
 /-- Successful targets are physically in range; no admitted update is lost. -/
 theorem cellProduct_lt (c a i j k : Nat) (h : cellProduct c a i j = some k) : k < cells c a := by
   unfold cellProduct combine at h
-  cases hp : ownerKey c a (List.zipWith (·+·) (decode c a i) (decode c a j)) with
+  cases hp : project c a (List.zipWith (·+·) (decode c a i) (decode c a j)) with
   | none => simp [hp] at h
   | some p =>
     simp [hp] at h
@@ -237,7 +237,7 @@ theorem term_refines (c a : Nat) (xs : Array Int) (p : Poly) (e : Exponent) (z :
   have hv := congrFun h.2 k
   change arrayRead xs k.val = observe (pull c a (fun j => if j = k.val then 1 else 0)) p at hv
   rw [hv]
-  cases hp : ownerKey c a e with
+  cases hp : project c a e with
   | none => simp [hp, pull]
   | some r => by_cases hr : index c a r = k.val <;> simp [hp, pull, hr] <;> omega
 

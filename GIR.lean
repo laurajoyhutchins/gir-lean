@@ -19,6 +19,7 @@ import GIR.SAT.OccurrenceBounds
 import GIR.SAT.OccurrenceMultiplicity
 import GIR.Counting.ModelCountEquality
 import GIR.Counting.AxisIndependentPolynomial
+import GIR.Counting.OwnershipQuotient
 import GIR.Counting.CoefficientSum
 import GIR.Results.ExactLeaf
 import GIR.Results.ExactSparsification
