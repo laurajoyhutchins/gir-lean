@@ -11,6 +11,7 @@
 // Split left side uses slot bit zero. Actual domains are independent coordinate intervals.
 // Excluded candidates are NOT proved infeasible when excluded by evaluation limits.
 import { readFileSync } from "node:fs";
+import { screen, jointBlock, selfTestJoint } from "./finite_advice_domains.mjs";
 import { pathToFileURL } from "node:url";
 function choose(n,j) {
   if(j<0||j>n)return 0n;
@@ -52,7 +53,7 @@ function popcount(x){let n=0;while(x){x&=x-1n;n++;}return n;}
 
 function direct(k,r,S,T){let m=popcount(S&~T);return m<=r?0n:(r%2===0?-1n:1n)*choose(m-1,r);}
 
-function estimate(n,clauses,{g,k,r,order="balanced",maxHintVisits=2000000,maxPairVisits=2000000,adviceBits=null,maxCluster=null}){
+function estimate(n,clauses,{g,k,r,order="balanced",maxHintVisits=2000000,maxPairVisits=2000000,adviceBits=null,maxCluster=null,maxJointStates=4096,maxJointPairs=65536,maxJointCells=200000}){
   const M=validate(n,clauses);
   if(!Number.isSafeInteger(g)||g<2||g>128||!Number.isSafeInteger(k)||k<1||k>64||!Number.isSafeInteger(r)||r<0||r>=k||!["balanced","radix"].includes(order))throw Error("invalid parameters");
   if(!Number.isSafeInteger(maxHintVisits)||maxHintVisits<0||!Number.isSafeInteger(maxPairVisits)||maxPairVisits<0|| (adviceBits!==null&&(!Number.isSafeInteger(adviceBits)||adviceBits<0))||(maxCluster!==null&&(!Number.isSafeInteger(maxCluster)||maxCluster<0)))throw Error("invalid limits");
@@ -84,6 +85,7 @@ function estimate(n,clauses,{g,k,r,order="balanced",maxHintVisits=2000000,maxPai
   let pairVisits=0n;for(const b of blocks.values())pairVisits+=BigInt(b.length)**2n;
   if(pairVisits>BigInt(maxPairVisits))return reject("pair visit limit");
   let A=1n,B=Array(u).fill(1n),bits=0n,splitBits=Array(u).fill(0n),hintCount=0n,sumDegree=0n,maxDegree=0,nonzeroTerms=0n,remoteCounts=Array(u).fill(0);
+  let jointA=1n,jointPairs=Array(u).fill(1n),jointFullExact=true,jointPairExact=Array(u).fill(true),jointPacketBits=0n;
   for(const b of blocks.values()){
     if(new Set(b.map(t=>t.S)).size!==b.length)throw Error("slot collision");
     let hints=new Map();
@@ -95,6 +97,10 @@ function estimate(n,clauses,{g,k,r,order="balanced",maxHintVisits=2000000,maxPai
         for(let a=0;a<u;a++)if(!((t.S>>BigInt(a))&1n))h.left[a]++;
       }
     }
+    const j=jointBlock(b,hints,u,r,{maxJointStates,maxJointPairs,maxJointCells});
+    jointA*=j.full; jointFullExact&&=j.fullExact;
+    if(j.encodedBits!==null)jointPacketBits+=BigInt(j.encodedBits);
+    for(let a=0;a<u;a++){jointPairs[a]*=j.pairs[a];jointPairExact[a]&&=j.exact[a];}
     for(const h of hints.values()){
       hintCount++;A*=BigInt(h.full+1);bits+=BigInt(width(h.full));
       for(let a=0;a<u;a++){B[a]*=BigInt(h.left[a]+1);splitBits[a]+=BigInt(width(h.left[a]));}
@@ -121,18 +127,22 @@ function estimate(n,clauses,{g,k,r,order="balanced",maxHintVisits=2000000,maxPai
   const E=load.map(row=>row.reduce((s,v)=>s+(1n<<BigInt(v)),0n));
   const visits=A*D*B.reduce((s,b,a)=>s+b*E[a],0n);
   const prunedVisits=A*B.reduce((s,b,a)=>s+b*E[a]*prefix(remoteCounts[a],cutoff),0n);
-  return {...base,status:"estimated",n,M,types:types.size,pairs:pairs.size,blocks:blocks.size,pairVisits,hintCount,bits,splitBits,A,B,maxLoad,load,sumDegree,maxDegree,nonzeroTerms,remoteCounts,cutoff,D,E,visits,prunedVisits,log2Visits:log2(visits),log2RelativeToAssignments:log2(visits)-n};
+  const jointVisits=D*jointPairs.reduce((s,b,a)=>s+b*E[a],0n);
+  const jointPrunedVisits=jointPairs.reduce((s,b,a)=>s+b*E[a]*prefix(remoteCounts[a],cutoff),0n);
+  return {...base,status:"estimated",jointA,jointPairs,jointFullExact,jointPairExact,jointPacketBits:jointFullExact?jointPacketBits:null,jointVisits,jointPrunedVisits,log2JointVisits:log2(jointVisits),n,M,types:types.size,pairs:pairs.size,blocks:blocks.size,pairVisits,hintCount,bits,splitBits,A,B,maxLoad,load,sumDegree,maxDegree,nonzeroTerms,remoteCounts,cutoff,D,E,visits,prunedVisits,log2Visits:log2(visits),log2RelativeToAssignments:log2(visits)-n};
 }
 
-function optimize(n,clauses,{gs=[2,3,4],ks=[1,2,3,4,5,6],orders=["balanced","radix"],...limits}={}){
-  validate(n,clauses);let candidates=[],excluded=[],best=null;
+function optimize(n,clauses,{gs=[2,3,4],ks=[1,2,3,4,5,6],orders=["balanced","radix"],objective="cartesian",...limits}={}){
+  validate(n,clauses);if(!["cartesian","joint"].includes(objective))throw Error("invalid objective");
+  const score=c=>objective==="joint"?c.jointVisits:c.visits;
+  let candidates=[],excluded=[],best=null;
   for(const g of gs)for(const k of ks)for(const order of orders)for(let r=0;r<k;r++){
     let c=estimate(n,clauses,{g,k,r,order,...limits});
     if(c.status==="excluded"){excluded.push(c);continue;}
     candidates.push(c);
-    if(!best||c.visits<best.visits)best=c;
+    if(!best||score(c)<score(best))best=c;
   }
-  return {objective:"unpruned local assignment visits; not bit cost",best,candidates,excluded};
+  return {objective:objective+" unpruned local assignment visit bound; not bit cost",best,candidates,excluded};
 }
 
 function fixture(n){return Array.from({length:n},(_,i)=>[i+1,(i+1)%n+1,(i+2)%n+1]);}
@@ -155,6 +165,8 @@ function selfTest(){
     check(c.B.every((b,a)=>b<=1n<<c.splitBits[a]),"split codec");
     check(c.sumDegree<=BigInt(c.u*c.cutoff),"support gate");
     check(c.prunedVisits<=c.visits,"pruning bound");
+    check(c.jointA<=c.A&&c.jointVisits<=c.visits,"joint compression bound");
+    check(c.jointPrunedVisits<=c.jointVisits,"joint pruning bound");
   }
   const z=estimate(0,[],{g:2,k:1,r:0});check(z.A===1n&&z.D===1n&&z.visits===4n,"empty convention");
   const p=estimate(3,fixture(3),{g:2,k:2,r:1,maxHintVisits:0});check(p.status==="excluded","limit exclusion");
@@ -164,9 +176,13 @@ function selfTest(){
 export { estimate, optimize, selfTest };
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   const args=process.argv.slice(2);
-  if(args[0]==="--test")console.log(selfTest());
+  if(args[0]==="--test"){console.log(selfTest());console.log(selfTestJoint());}
+  else if(args[0]==="--screen"){
+    const p=Number(args[1]),q=Number(args[2]),ks=args.slice(3).map(Number);
+    console.log(JSON.stringify(ks.map(k=>screen(k,p,q)),null,2));
+  }
   else {
-    const input=args[0]==="--ring"?{n:Number(args[1]),clauses:fixture(Number(args[1]))}:JSON.parse(readFileSync(args[0],"utf8"));
+    const input=args[0]==="--ring"?{n:Number(args[1]),clauses:fixture(Number(args[1])),search:{objective:args[2]||"cartesian"}}:JSON.parse(readFileSync(args[0],"utf8"));
     console.log(JSON.stringify(optimize(input.n,input.clauses,input.search),(_,v)=>typeof v==="bigint"?v.toString():v,2));
   }
 }
