@@ -228,4 +228,8 @@ import GIR.Complexity.Machine.RegisterDFSLayout
 import GIR.Complexity.Machine.RegisterDFSMain
 import GIR.Complexity.Machine.RegisterDFSProducerABI
 
+import GIR.Complexity.Machine.RetrievalMaskDistance
+import GIR.Complexity.Machine.RetrievalCutoff
+import GIR.Complexity.Machine.RetrievalCutoffParity
+
 /-! Public import root. No final ETH theorem is asserted. -/
