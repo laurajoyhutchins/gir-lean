@@ -139,17 +139,38 @@ theorem command_eval (W D B : Nat) (z : Int) (p q : Poly) (d : Data)
   have hproj : view b = RecordPrograms.state PairReplay.outer (view d)
       false true false (d.stacks 51) w := by
     apply congrArg₂ StructuredProgram.State.mk
-    · rw [hr]
+    · change (view b).regs = (RecordPrograms.state PairReplay.outer (view d)
+          false true false (d.stacks 51) w).regs
+      rw [hr]
       funext i
-      by_cases h1 : i = 65 <;> by_cases h2 : i = 66 <;> by_cases h3 : i = 67 <;>
-        simp_all [RecordPrograms.state,PairReplay.outer,view,projectState,rowRegs]
+      by_cases h1 : i = 65
+      · subst i
+        exact h65.trans (RecordPrograms.state_tag PairReplay.outer (view d)
+          false true false (d.stacks 51) w).symm
+      · by_cases h2 : i = 66
+        · subst i
+          exact h66.trans (RecordPrograms.state_present PairReplay.outer (view d)
+            false true false (d.stacks 51) w).symm
+        · by_cases h3 : i = 67
+          · subst i
+            exact h67.trans (RecordPrograms.state_found PairReplay.outer (view d)
+              false true false (d.stacks 51) w).symm
+          · exact (RecordPrograms.state_register_frame PairReplay.outer (view d)
+              false true false (d.stacks 51) w i h1 h2 h3).symm
     · funext i
+      change (view b).stacks i = (RecordPrograms.state PairReplay.outer (view d)
+        false true false (d.stacks 51) w).stacks i
       by_cases hi : i = 46
       · subst i
-        exact hb46
+        exact hb46.trans (RecordPrograms.state_payload PairReplay.outer (view d)
+          false true false (d.stacks 51) w).symm
       · rw [hframe i hi]
-        by_cases h51 : i = 51 <;>
-          simp_all [RecordPrograms.state,PairReplay.outer,view,projectState,rowStacks]
+        by_cases h51 : i = 51
+        · subst i
+          exact (RecordPrograms.state_source PairReplay.outer (view d)
+            false true false (d.stacks 51) w).symm
+        · exact (RecordPrograms.state_stack_frame PairReplay.outer (view d)
+            false true false (d.stacks 51) w i h51 hi).symm
   obtain ⟨m,next,hmn,hnext,hrow⟩ :=
     MeasuredPolynomialAccumulation.command_eval W D B z p q (view d)
       hbase hz hp hn hq hm (d.stacks 51)
@@ -164,7 +185,7 @@ theorem command_eval (W D B : Nat) (z : Int) (p q : Poly) (d : Data)
     have hh := congrArg (fun j : Fin 55 => j.val) hj
     change j.val = i.val at hh
     omega
-  refine ⟨_,e,next,?_,?_,hnext,?_,
+  refine ⟨n+(m+1),e,next,?_,?_,hnext,?_,
     (hf 52 (by decide)).trans hb52,(hf 53 (by decide)).trans hb53,
     (hf 54 (by decide)).trans hb54⟩
   · have h := hb.seq he
