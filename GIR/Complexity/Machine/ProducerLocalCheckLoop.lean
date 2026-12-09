@@ -52,7 +52,9 @@ def pair : Code := liftCommand ProducerLocalCheckPair.command 0 3 pairRegs pairS
 
 def peek : Code := atom (.peek 11 15 14)
 def rowCommand : Code :=
-  seqs [loadFlags,loadArchive 0,loadArchive 1,loadDigit 13 10,loadDigit 14 9,pair,peek]
+  seqs [loadFlags,loadArchive 0,loadArchive 1,loadDigit 13 10,loadDigit 14 9,pair,
+    .call (StackRoutines.clearProgram 9 13 14),
+    .call (StackRoutines.clearProgram 10 13 14),peek]
 
 def loop : Code := .while 15 rowCommand
 def command : Code := seqs [atom (.set 11 true),peek,loop,atom (.pop 11 13 14)]
@@ -74,15 +76,17 @@ structure LoopReady (xs : List Bool) (rs : List CheckRow) (eta gamma : List Nat)
   gamma : d.stacks 14 = radixWords gamma
   assignment : d.stacks 3 = xs
   payload : d.stacks 12 = []
-  workspace : ∀ i : Fin 15, i.val < 9 → i ≠ 3 → d.stacks i = []
+  workspace : ∀ i : Fin 15, i.val < 11 → i ≠ 3 → d.stacks i = []
   accepted_eq : d.regs 11 = accepted
   guard : d.regs 15 = !rs.isEmpty
 
 /-- One actual loop-body proof must include parsing the three record
 fields and consuming the two live advice digits. This is not a semantic
 advance function: it requires Eval of the fixed rowCommand. -/
-def RowContract (xs : List Bool) (B : Nat) : Prop :=
+def RowContract (xs : List Bool) (B : Nat)
+    (rows : List CheckRow) (etas gammas : List Nat) : Prop :=
   ∀ r rs eta gamma es gs accepted d,
+    r ∈ rows → eta ∈ etas → gamma ∈ gammas →
     (∀ j ∈ r.leftIds, j < xs.length) →
     (∀ j ∈ r.rightIds, j < xs.length) →
     LoopReady xs (r::rs) (eta::es) (gamma::gs) accepted d →
@@ -91,8 +95,9 @@ def RowContract (xs : List Bool) (B : Nat) : Prop :=
 
 /-- All keys are checked in the exact same order as the physical advice
 paths. No early termination or accidental truncation of either vector. -/
-theorem loop_eval (xs : List Bool) (B : Nat) (contract : RowContract xs B)
+theorem loop_eval (xs : List Bool) (B : Nat)
     (rs : List CheckRow) (eta gamma : List Nat) (accepted : Bool) (d : Data)
+    (contract : RowContract xs B rs eta gamma)
     (he : eta.length = rs.length) (hg : gamma.length = rs.length)
     (valid : ∀ r ∈ rs, (∀ j ∈ r.leftIds, j < xs.length) ∧
       (∀ j ∈ r.rightIds, j < xs.length))
@@ -115,9 +120,12 @@ theorem loop_eval (xs : List Bool) (B : Nat) (contract : RowContract xs B)
       | cons g gs =>
         have hv := valid r (by simp)
         obtain ⟨u,m,hu,hm,hready⟩ :=
-          contract r rs e g es gs accepted d hv.1 hv.2 h
+          contract r rs e g es gs accepted d (by simp) (by simp) (by simp) hv.1 hv.2 h
         obtain ⟨v,next,hv',hf,hfinal⟩ := ih es gs
-          (accepted && rowPass xs r e g) m (by simpa using he) (by simpa using hg)
+          (accepted && rowPass xs r e g) m
+          (fun r' rs' e' g' es' gs' a' d' hr he hg hl hr' hd =>
+            contract r' rs' e' g' es' gs' a' d' (by simp [hr]) (by simp [he]) (by simp [hg]) hl hr' hd)
+          (by simpa using he) (by simpa using hg)
           (fun q hq => valid q (by simp [hq])) hready
         have ht : d.regs 15 = true := by simpa using h.guard
         refine ⟨u+v+1,next,?_,.while_true ht hm hf,?_⟩
