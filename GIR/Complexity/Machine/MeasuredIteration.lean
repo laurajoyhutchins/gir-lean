@@ -460,12 +460,9 @@ theorem eval_halt_prefix_space {r s : Nat} {cmd : Cmd r s} {n T : Nat}
     BitProgram.Trace p (n+1) (a.withPC (some p.entry)) (b.withPC none) ∧
       ∀ k c, k ≤ n+1 → BitProgram.Trace p k (a.withPC (some p.entry)) c →
         BitProgram.dataBits c ≤ BitProgram.stackBits a.stacks + T+1 := by
-  dsimp only
-  refine ⟨compiled_halt_trace h input output,?_⟩
-  intro k c hk htrace
-  have hs := BitProgram.trace_dataBits (compiled cmd input output) htrace
-  change BitProgram.dataBits c ≤ BitProgram.stackBits a.stacks + k at hs
-  omega
+  have hp : PeakEval (BitProgram.stackBits a.stacks + T+1) cmd n a b :=
+    PeakEval.of_eval h (by omega)
+  exact hp.compiled_halt input output
 
 #print axioms measuredWalkCertificate
 #print axioms measuredWalkBudgetPeak
