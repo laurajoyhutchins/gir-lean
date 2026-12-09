@@ -1,4 +1,5 @@
 import GIR.Complexity.Machine.ProducerLocalCheckPair
+import GIR.Complexity.Machine.MeasuredIteration
 
 /-! Fixed scan of all block/key checks. Input fields are three consecutive
 records per key: the two active-side flags, left occurrence indices,
@@ -104,34 +105,51 @@ theorem loop_eval (xs : List Bool) (B : Nat)
     (h : LoopReady xs rs eta gamma accepted d) :
     ∃ t e, t ≤ rs.length*(B+1)+1 ∧ Eval loop t d e ∧
       LoopReady xs [] [] [] (accepted && allPass xs rs eta gamma) e := by
-  induction rs generalizing eta gamma accepted d with
-  | nil =>
-    have he' : eta = [] := List.length_eq_zero_iff.mp (by simpa using he)
-    have hg' : gamma = [] := List.length_eq_zero_iff.mp (by simpa using hg)
-    subst eta; subst gamma
-    have hf : d.regs 15 = false := by simpa using h.guard
-    exact ⟨1,d,by simp,.while_false hf,by simpa [allPass] using h⟩
-  | cons r rs ih =>
-    cases eta with
-    | nil => simp at he
+  let target := accepted && allPass xs rs eta gamma
+  let R : List CheckRow → Data → Prop := fun rows a =>
+    ∃ es gs ok, es.length = rows.length ∧ gs.length = rows.length ∧
+      (∀ r ∈ rows, r ∈ rs) ∧ (∀ e ∈ es, e ∈ eta) ∧ (∀ g ∈ gs, g ∈ gamma) ∧
+      LoopReady xs rows es gs ok a ∧
+      (ok && allPass xs rows es gs) = target
+  have guard : ∀ rows a, R rows a → a.regs 15 = !rows.isEmpty := by
+    rintro rows a ⟨es,gs,ok,_,_,_,_,_,hr,_⟩
+    exact hr.guard
+  have advance : ∀ r rows a, R (r::rows) a →
+      ∃ t next, t + (rows.length*(B+1)+1) + 1 ≤ (r::rows).length*(B+1)+1 ∧
+        Eval rowCommand t a next ∧ R rows next := by
+    rintro r rows a ⟨es,gs,ok,hes,hgs,hrs,heta,hgamma,hr,htarget⟩
+    cases es with
+    | nil => simp at hes
     | cons e es =>
-      cases gamma with
-      | nil => simp at hg
+      cases gs with
+      | nil => simp at hgs
       | cons g gs =>
-        have hv := valid r (by simp)
-        obtain ⟨u,m,hu,hm,hready⟩ :=
-          contract r rs e g es gs accepted d (by simp) (by simp) (by simp) hv.1 hv.2 h
-        obtain ⟨v,next,hv',hf,hfinal⟩ := ih es gs
-          (accepted && rowPass xs r e g) m
-          (fun r' rs' e' g' es' gs' a' d' hr he hg hl hr' hd =>
-            contract r' rs' e' g' es' gs' a' d' (by simp [hr]) (by simp [he]) (by simp [hg]) hl hr' hd)
-          (by simpa using he) (by simpa using hg)
-          (fun q hq => valid q (by simp [hq])) hready
-        have ht : d.regs 15 = true := by simpa using h.guard
-        refine ⟨u+v+1,next,?_,.while_true ht hm hf,?_⟩
+        have hv := valid r (hrs r (by simp))
+        obtain ⟨t,next,ht,hbody,hready⟩ :=
+          contract r rows e g es gs ok a (hrs r (by simp))
+            (heta e (by simp)) (hgamma g (by simp)) hv.1 hv.2 hr
+        refine ⟨t,next,?_,hbody,es,gs,ok && rowPass xs r e g,?_,?_,?_,?_,?_,hready,?_⟩
         · simp only [List.length_cons,Nat.succ_mul]
           omega
-        · simpa [allPass,Bool.and_assoc] using hfinal
+        · simpa using hes
+        · simpa using hgs
+        · intro q hq
+          exact hrs q (by simp [hq])
+        · intro q hq
+          exact heta q (by simp [hq])
+        · intro q hq
+          exact hgamma q (by simp [hq])
+        · simpa [allPass,Bool.and_assoc] using htarget
+  obtain ⟨t,next,ht,hloop,hfinal⟩ :=
+    measuredList 15 rowCommand (fun rows => rows.length*(B+1)+1)
+      R guard advance (by simp) rs d ⟨eta,gamma,accepted,he,hg,
+        fun _ hmem => hmem,fun _ hmem => hmem,fun _ hmem => hmem,h,rfl⟩
+  obtain ⟨es,gs,ok,hes,hgs,_,_,_,hr,htarget⟩ := hfinal
+  have he' : es = [] := List.length_eq_zero_iff.mp (by simpa using hes)
+  have hg' : gs = [] := List.length_eq_zero_iff.mp (by simpa using hgs)
+  subst es; subst gs
+  have hok : ok = target := by simpa [allPass] using htarget
+  exact ⟨t,next,ht,hloop,hok ▸ hr⟩
 
 #print axioms loop_eval
 end GIR.Complexity.ProducerLocalCheckLoop
