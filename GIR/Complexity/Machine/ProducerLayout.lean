@@ -111,8 +111,7 @@ theorem preparedPhysicalBatchFold_eq (p : Prepared) (cap : Nat) :
         GIR.Complexity.SchemeBatches.makeBatch s (s.unpack eta) (s.unpack gamma) axis mask :: acc) [] =
       GIR.Complexity.SchemeBatches.batchesRev s cap := by
   dsimp only
-  rw [physicalBatchFold_eq,advice_domains]
-  rfl
+  rw [physicalBatchFold_eq,advice_domains] <;> rfl
 
 /-- Fixed controller layout, appended to the five caller-linked services. -/
 def fixedProducer (r s : Nat)
