@@ -42,7 +42,7 @@ jobs:
         run: |
           set -o pipefail
           case "${GITHUB_HEAD_REF:-}" in
-            proof/uniform-producer-resources) targets=(GIR.Complexity.Mathematical.ProducerResources) ;;
+            proof/uniform-producer-resources) targets=(GIR.Complexity.Mathematical.ProducerResources GIR.Complexity.ProducerBatchAppend) ;;
             proof/mathematical-section-4-6) targets=(GIR.Complexity.Mathematical.PowerEnvelope GIR.Complexity.Mathematical.Section46 GIR.Complexity.CoarseStreamEnvelope GIR.Complexity.Mathematical.UniformCount) ;;
             proof/complexity-enumeration) targets=(GIR.Complexity.EnumerationAccounting) ;;
             proof/complexity-incidence-partition) targets=(GIR.Complexity.IncidencePartition) ;;
