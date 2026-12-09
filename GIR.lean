@@ -319,3 +319,5 @@ import GIR.Complexity.Machine.ProducerSelectorFlags
 import GIR.Complexity.Machine.PhysicalGeographicLeaf
 
 /-! Public import root. No final ETH theorem is asserted. -/
+import GIR.Complexity.Mathematical.ScheduledControllerResources
+import GIR.Complexity.Mathematical.PhysicalServiceArithmetic
