@@ -84,7 +84,7 @@ theorem loadPacket_eval (s : Mask) (d W : Nat) (xs : List Nat) (axis : Nat)
     exact List.mem_map.mpr ⟨e,he,rfl⟩
   obtain ⟨b,he,hs,hp,hfields,hframe,_⟩ :=
     ProducerFieldLoader.loadFields_eval loaderPorts fs a suffix hsrc
-      (hclean 122 (by decide)) (hports ▸ packetPorts_nodup)
+      (hclean 122 (by decide)) (by rw [hports]; exact packetPorts_nodup)
       hdis (fun e he => hclean e.1 (hdis e he).1)
   rw [hports] at he
   refine ⟨b,he,hs,hp,hfields,?_⟩
@@ -142,6 +142,129 @@ theorem preparePacket_eval (s : Mask) (d W : Nat) (xs : List Nat) (axis : Nat)
   · intro i hi hnot
     have hne : i ≠ 121 := by intro h; apply hnot; simp [h,packetPorts]
     exact (hframe i hi hne).trans (hzero i hi hnot)
+
+
+/-- Bind the exact loader endpoint to all three existing machine
+interfaces. The source packet, not an existential preloaded polynomial,
+supplies the initial archives and empty sparse representation. -/
+theorem packetCommand_eval
+    (S W B d : Nat) (s : Mask) (xs : List Nat) (axis : Nat)
+    (remote : Bool) (assignment : List Bool) (entries : List Candidate)
+    (vs : List Int) (a : Data) (suffix : List Bool)
+    (hsrc : a.stacks 81 = packet s d W xs axis remote assignment entries vs ++ suffix)
+    (hclean : ∀ i : Fin 123, i ≠ 81 → a.stacks i = [])
+    (hadm : ∀ t ∈ entries, RetrievalCandidateTraversal.admitted S s d xs axis assignment t)
+    (hl : (hintKeys s.length d).length = vs.length)
+    (hadviceMass : AdviceConstant.mass ((hintKeys s.length d).zip vs) ≤ 2^B)
+    (hq : KeysWithin (BoundedKey W 1)
+      (entries.filterMap (RetrievalCandidateTraversal.term s d xs axis remote
+        (fun i => assignment[i]!))))
+    (hm : coefficientMass (scalar W (if remote then 0 else GIR.Linear.constant s d
+      (lookup (hintKeys s.length d) vs))) +
+      coefficientMass (entries.filterMap (RetrievalCandidateTraversal.term s d xs axis remote
+        (fun i => assignment[i]!))) ≤ 2^B) :
+    let z := GIR.Linear.constant s d (lookup (hintKeys s.length d) vs)
+    let p := scalar W (if remote then 0 else z)
+    let q := entries.filterMap (RetrievalCandidateTraversal.term s d xs axis remote
+      (fun i => assignment[i]!))
+    ∃ n b next, Eval packetCommand n a b ∧
+      n ≤ ProducerFieldLoader.loadCost (packetFields s d W xs axis remote assignment entries vs)+5+
+        ((if remote then 1 else 5+((hintKeys s.length d).zip vs).length*
+          (42*s.length+60*B+289)+AdviceTableTraversal.finalizerCost B+
+          1+AdviceScalarRecordBridge.allowance W z) +
+          (4+IndexedRecordTraversal.budget Candidate.payload
+            (RetrievalCandidateTraversal.callbackCost S s d xs axis assignment) entries) +
+          (10*(encodeRecords (RetrievalCollisionFold.records q)).length+4+
+            SignedAccumulationRuntime.allowance W 1 B q.length)) ∧
+      MeasuredPolynomialProduct.ready q next (add p q) ∧
+      RetrievalCollisionFold.rowView (collisionView b) =
+        RecordPrograms.state PairReplay.outer next false true false [] [] ∧
+      (collisionView b).stacks 52 = List.replicate W true := by
+  obtain ⟨c,hc,_,h121,hfields,hzero,hremote,h65,h66,h67⟩ :=
+    preparePacket_eval s d W xs axis remote assignment entries vs a suffix hsrc hclean
+  have field (j : Fin 123) (bits : List Bool)
+      (hj : (j,bits) ∈ packetFields s d W xs axis remote assignment entries vs)
+      (hne : j ≠ 121) : c.stacks j = bits := hfields (j,bits) hj hne
+  have h0 : c.stacks 0 = [false] := field 0 _ (by simp [packetFields]) (by decide)
+  have h10 : c.stacks 10 = [false] := field 10 _ (by simp [packetFields]) (by decide)
+  have h36 : c.stacks 36 = [false] := field 36 _ (by simp [packetFields]) (by decide)
+  have h49 : c.stacks 49 = [false] := field 49 _ (by simp [packetFields]) (by decide)
+  have h52 : c.stacks 52 = List.replicate W true := field 52 _ (by simp [packetFields]) (by decide)
+  have h55 : c.stacks 55 = [false] := field 55 _ (by simp [packetFields]) (by decide)
+  have h93 : c.stacks 93 = s := field 93 _ (by simp [packetFields]) (by decide)
+  have h94 : c.stacks 94 = List.replicate d true := field 94 _ (by simp [packetFields]) (by decide)
+  have h95 : c.stacks 95 = InsertionKeyMachine.keyPayload xs :=
+    field 95 _ (by simp [packetFields]) (by decide)
+  have h96 : c.stacks 96 = List.replicate axis true := field 96 _ (by simp [packetFields]) (by decide)
+  have h97 : c.stacks 97 = assignment := field 97 _ (by simp [packetFields]) (by decide)
+  have h101 : c.stacks 101 = encodeRecords (entries.map Candidate.payload) :=
+    field 101 _ (by simp [packetFields]) (by decide)
+  have h105 : c.stacks 105 = [false] := field 105 _ (by simp [packetFields]) (by decide)
+  have h106 : c.stacks 106 = [false] := field 106 _ (by simp [packetFields]) (by decide)
+  have h111 : c.stacks 111 = s := field 111 _ (by simp [packetFields]) (by decide)
+  have h112 : c.stacks 112 = encodeRecords (AdviceTableTraversal.records (hintKeys s.length d) vs) :=
+    field 112 _ (by simp [packetFields]) (by decide)
+  have h118 : c.stacks 118 = List.replicate W true := field 118 _ (by simp [packetFields]) (by decide)
+  let base := candidateView c
+  let av := AdviceScalarRecordBridge.adviceView (scalarView c)
+  have hframe : RetrievalCandidateTraversal.frame S s d xs axis remote assignment base := by
+    refine ⟨h93,h94,h95,h96,h97,hzero 100 (by decide) (by decide),hremote,?_⟩
+    intro j hj
+    have hwork : base.stacks j = [] := by
+      fin_cases j <;> simp [RetrievalCandidateTraversal.workPorts] at hj <;>
+        (change c.stacks _ = []; exact hzero _ (by decide) (by decide))
+    simp [hwork]
+  have hstart : candidateView c = RecordPrograms.state RetrievalCandidateTraversal.outer
+      base (base.regs 37) (base.regs 38) (base.regs 39)
+        (encodeRecords (entries.map Candidate.payload)++[]) [] := by
+    symm
+    apply RecordPrograms.state_eq_self
+    · rfl
+    · rfl
+    · rfl
+    · simpa only [List.append_nil] using h101
+    · exact hzero 102 (by decide) (by decide)
+  have hadvice : av = RecordPrograms.state AdviceTableTraversal.outer
+      (AdviceTableTraversal.clean av.regs ⟨0,0⟩ s [] [])
+      (av.regs 18) (av.regs 19) (av.regs 20)
+      (encodeRecords (AdviceTableTraversal.records (hintKeys s.length d) vs)++[]) [] := by
+    apply congrArg₂ StructuredProgram.State.mk
+    · funext j
+      fin_cases j <;> simp [RecordPrograms.state,AdviceTableTraversal.outer,
+        AdviceTableTraversal.clean,AdviceTableTraversal.work]
+    · funext j
+      fin_cases j <;> simp [RecordPrograms.state,AdviceTableTraversal.outer,
+        AdviceTableTraversal.clean,AdviceTableTraversal.work] <;>
+        first
+        | exact h105
+        | exact h106
+        | exact h111
+        | exact h112
+        | exact hzero _ (by decide) (by decide)
+  have hready : MeasuredPolynomialProduct.ready [] (RetrievalCollisionFold.rowView (collisionView c)) [] := by
+    refine ⟨⟨h0,h10,?_,h36,?_⟩,
+      hzero 35 (by decide) (by decide),hzero 24 (by decide) (by decide),
+      hzero 46 (by decide) (by decide),hzero 47 (by decide) (by decide),
+      hzero 48 (by decide) (by decide),h49,hzero 50 (by decide) (by decide)⟩
+    · intro j hj hne hne'
+      fin_cases j <;> simp at hj hne hne' <;>
+        (change c.stacks _ = []; exact hzero _ (by decide) (by decide))
+    · intro j hj hne hne' hne''
+      fin_cases j <;> simp at hj hne hne' hne'' <;>
+        (change c.stacks _ = []; exact hzero _ (by decide) (by decide))
+  obtain ⟨n,b,next,he,hn,hout,hrow,hwidth,_,_,_,_⟩ :=
+    command_eval S W 1 B d s xs axis remote assignment entries vs av.regs base [] []
+      (base.regs 37) (base.regs 38) (base.regs 39) (av.regs 18) (av.regs 19) (av.regs 20)
+      c hstart hframe h55 hadm hl hadviceMass hadvice h118
+      (hzero 119 (by decide) (by decide)) (hzero 120 (by decide) (by decide)) h121
+      hready h52 (hzero 53 (by decide) (by decide)) (hzero 54 (by decide) (by decide))
+      (hzero 56 (by decide) (by decide)) h65 h66 h67
+      (scalar_support W 1 _) (scalar_keys_nodup W _) hq hm
+  have htail : (collisionView c).stacks 51 = [] := hzero 51 (by decide) (by decide)
+  rw [htail] at hrow
+  exact ⟨_,b,next,hc.seq he,by omega,hout,hrow,hwidth.trans h52⟩
+
+#print axioms packetCommand_eval
 
 #print axioms loadPacket_eval
 #print axioms finishLoad_eval
