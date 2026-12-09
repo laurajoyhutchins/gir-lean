@@ -7,7 +7,7 @@ canonical replacement magnitude (13), unread suffix (0), and reversed
 replacement payload (22) are precisely the ports produced by the other
 P07 components. No extra serialization or transfer is performed. -/
 namespace GIR.Complexity.InsertionTerminal
-open GIR.Counting GIR.Algebra GIR.Scheme
+open GIR.Algebra
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls ProgramEncoding

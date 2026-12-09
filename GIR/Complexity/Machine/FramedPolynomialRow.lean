@@ -4,7 +4,7 @@ import GIR.Complexity.Machine.PrefixAdmission
 row. The archive and its cursor cannot be silently changed by the
 existential state returned by the generic ordered fold. -/
 namespace GIR.Complexity.InnerFoldContract
-open GIR.Counting GIR.Algebra GIR.Scheme
+open GIR.Algebra
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls ProgramEncoding

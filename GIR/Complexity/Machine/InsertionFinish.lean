@@ -4,7 +4,7 @@ import GIR.Complexity.Machine.InsertionScan
 matching magnitude/sign or the exhausted cursor determines the sum;
 the replacement and splice operate on the resulting physical ports. -/
 namespace GIR.Complexity.InsertionFinish
-open GIR.Counting GIR.Algebra GIR.Scheme
+open GIR.Algebra
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls ProgramEncoding

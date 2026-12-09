@@ -5,7 +5,7 @@ import GIR.Complexity.Machine.OrderedInnerContract
 hypotheses of the actual ordered pair callback. Bounds are measured
 against the complete input mass, not the possibly cancelled output. -/
 namespace GIR.Complexity.PrefixAdmission
-open GIR.Counting GIR.Algebra GIR.Scheme
+open GIR.Algebra
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open ProgramEncoding BatchVolume BatchVolumeArithmetic

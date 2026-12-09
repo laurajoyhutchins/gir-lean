@@ -8,7 +8,7 @@ malformed records is presumed. The accumulator relation can carry the
 actual sparse representation, support and coefficient mass bounds.
 This module isolates the iterator induction from P07's callback proof. -/
 namespace GIR.Complexity.MeasuredPolynomialFold
-open GIR.Counting GIR.Algebra GIR.Scheme
+open GIR.Algebra
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls ProgramEncoding
