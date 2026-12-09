@@ -1,5 +1,6 @@
 // Mixed compact-hint/Boolean factor network in the ownership quotient.
 // Experimental reference; exact finite domains, no Lean or bit-time qualification.
+import {sideMeasurements} from "./finite_side_marginals.mjs";
 import {projectedBasis} from "./finite_projected_lattice.mjs";
 import {algebra} from "./finite_structured_contraction.mjs";
 import {layout} from "./finite_interface_width.mjs";
@@ -9,10 +10,11 @@ import {pathToFileURL} from "node:url";
 function pc(x){let n=0;while(x){x&=x-1n;n++;}return n;}
 function choose(n,k){let z=1n;for(let i=1;i<=k;i++)z=z*BigInt(n-i+1)/BigInt(i);return z;}
 function build(p,clauses,axis,caps,order,{policy="hybrid",threshold=4,maxHintRequests=100000,blockPolicies=null,basisLimits={maxCells:200000,maxBits:128,maxWeight:4096}}={}){
- if(!["boolean","hint","hybrid","projected","basis"].includes(policy)||!Number.isSafeInteger(threshold)||threshold<1)throw Error("policy");
+ if(!["boolean","hint","hybrid","projected","basis","marginal","single"].includes(policy)||!Number.isSafeInteger(threshold)||threshold<1)throw Error("policy");
  const A=algebra(caps,axis,order),domains=Array.from({length:p.n},()=>[0,1]),factors=[],byId=new Map(),cache=new Map();
  const zero=Array(p.u).fill(0),neg=q=>new Map([...q].map(([k,c])=>[k,-c]));
- let hintBlocks=0,booleanBlocks=0,projectedBlocks=0,hintRequests=0,sharedSums=0,maxDomain=2,projectedGroups=0,basisBlocks=0,basisRefusals=0,basisRank=0,basisScalarRows=0;
+ let hintBlocks=0,booleanBlocks=0,projectedBlocks=0,hintRequests=0,sharedSums=0,maxDomain=2,projectedGroups=0,basisBlocks=0,basisRefusals=0,basisRank=0,basisScalarRows=0,marginalBlocks=0,marginalRefusals=0,marginalForms=0,scaledRows=0;
+ let globalScale=1n;
  function alloc(d){if(!d.length)throw Error("empty domain");maxDomain=Math.max(maxDomain,d.length);domains.push(d);return domains.length-1;}
  function factor(vars,evalRow,kind){factors.push({vars:[...new Set(vars)].sort((a,b)=>a-b),evalRow,kind});}
  function sumLabel(counts){
@@ -28,10 +30,10 @@ function build(p,clauses,axis,caps,order,{policy="hybrid",threshold=4,maxHintReq
   }return old;
  }
  function add(row,v,q){const z=A.add(row.get(v)||A.zero(),q);if(z.size)row.set(v,z);else row.delete(v);}
- if(blockPolicies!==null&&(blockPolicies.length!==p.blocks.length||blockPolicies.some(x=>!["boolean","hint","projected","basis"].includes(x))))throw Error("block policies");
+ if(blockPolicies!==null&&(blockPolicies.length!==p.blocks.length||blockPolicies.some(x=>!["boolean","hint","projected","basis","marginal","single"].includes(x))))throw Error("block policies");
  for(let bi=0;bi<p.blocks.length;bi++){
   const b=p.blocks[bi],mode=blockPolicies?.[bi]??(policy==="hybrid"?(new Set(b.slots.map(t=>t.v)).size>=threshold?"hint":"boolean"):policy),useHint=mode==="hint";
-  if(useHint)hintBlocks++;else if(mode==="projected")projectedBlocks++;else if(mode==="basis")basisBlocks++;else booleanBlocks++;
+  if(useHint)hintBlocks++;else if(mode==="projected")projectedBlocks++;else if(mode==="basis")basisBlocks++;else if(mode==="marginal"||mode==="single")marginalBlocks++;else booleanBlocks++;
   const hints=new Map();
   function hint(U){
    if(hints.has(U))return hints.get(U);
@@ -67,7 +69,7 @@ function build(p,clauses,axis,caps,order,{policy="hybrid",threshold=4,maxHintReq
      add(row,h.v,new Map([...q].map(([k,c])=>[k,c*BigInt(h.weight)])));
     }
    }
-   pending.push({t,row});
+   pending.push({t,row,scale:1n});
   }
   if(mode==="basis"){
    const f=projectedBasis(pending.map(x=>x.row),basisLimits);
@@ -81,29 +83,49 @@ function build(p,clauses,axis,caps,order,{policy="hybrid",threshold=4,maxHintReq
     }
    }else basisRefusals++; // exact Boolean row fallback, no factorization claim
   }
-  for(const {t,row} of pending){
+  if(mode==="marginal"||mode==="single"){
+   const f=axis===order[0]&&caps[axis]===0?sideMeasurements(p,b,axis,{...basisLimits,single:mode==="single"}):{status:"excluded",reason:"not first zero-cutoff axis"};
+   if(f.status==="factored"){
+    // Check against the actual projected rows before constructing any labels.
+    for(const item of pending){
+     const D=f.scales.get(item.t.id),got=new Map();
+     for(const [j,a] of f.rows.get(item.t.id))for(const [v,w] of f.forms[j])add(got,v,A.project(zero,a*BigInt(w)));
+     const want=new Map([...item.row].map(([v,q])=>[v,new Map([...q].map(([k,c])=>[k,c*D]))]));
+     if(got.size!==want.size||[...want].some(([v,q])=>got.get(v)?.size!==q.size||[...q].some(([k,c])=>got.get(v)?.get(k)!==c)))throw Error("projected marginal certificate");
+    }
+    marginalForms+=f.forms.length;
+    const labels=f.forms.map(sumLabel);
+    for(const item of pending){
+     const row=new Map();
+     for(const [j,a] of f.rows.get(item.t.id)){const h=labels[j];if(!h)throw Error("empty marginal");add(row,h.v,A.project(zero,a*BigInt(h.weight)));}
+     item.row=row;item.scale=f.scales.get(item.t.id);if(item.scale!==1n)scaledRows++;
+    }
+   }else marginalRefusals++;
+  }
+  for(const {t,row,scale} of pending){
    const local=new Map(),remote=new Map();
    for(const [v,q] of row){const l=A.zero(),r=A.zero();for(const [k,c] of q){const d=Number(k.split(",").at(-1));if(d===0)l.set(k,c);else if(d===1)r.set(k,c);else throw Error("degree");}if(l.size)local.set(v,l);if(r.size)remote.set(v,r);}
-   byId.set(t.id,{target:t.v,local,remote});
+   byId.set(t.id,{target:t.v,local,remote,scale});
   }
  }
  function linear(row,x){let z=A.zero();for(const [v,q] of row){const a=BigInt(x(v));if(a)z=A.add(z,new Map([...q].map(([k,c])=>[k,c*a])));}return z;}
  let id=0;
  for(const c of clauses){
-  const b=alloc([0,1]);factor([b],x=>x(b)?neg(A.unit()):A.unit(),"clause-switch");
+  const clauseScale=c.reduce((z,_,j)=>z*byId.get(id+j).scale,1n);globalScale*=clauseScale;
+  const b=alloc([0,1]);factor([b],x=>x(b)?neg(A.unit()):A.project(zero,clauseScale),"clause-switch");
   for(const lit of c){
    const t=byId.get(id++);if(!t||t.target!==Math.abs(lit)-1)throw Error("incidence identity");
    const j=t.remote.size?alloc([0,1]):null;
    factor([b,...(j===null?[]:[j]),...t.local.keys()],x=>{
     const selected=j!==null&&x(j);if(!x(b))return selected?A.zero():A.unit();if(selected)return A.unit();
-    const z=linear(t.local,x);return lit>0?A.add(A.unit(),neg(z)):z;
+    const z=linear(t.local,x);return lit>0?A.add(A.project(zero,t.scale),neg(z)):z;
    },"local-literal");
    if(j!==null)factor([j,...t.remote.keys()],x=>{if(!x(j))return A.unit();const z=linear(t.remote,x);return lit>0?neg(z):z;},"remote-literal");
   }
  }
  if(id!==byId.size)throw Error("incidence count");
  const used=new Set(factors.flatMap(f=>f.vars));for(let v=0;v<domains.length;v++)if(!used.has(v))factor([v],()=>A.unit(),"free");
- return {A,domains,factors,stats:{hintBlocks,booleanBlocks,projectedBlocks,projectedGroups,basisBlocks,basisRefusals,basisRank,basisScalarRows,hintRequests,sharedSums,maxDomain,auxiliaries:domains.length-p.n}};
+ return {A,domains,factors,globalScale,stats:{hintBlocks,booleanBlocks,projectedBlocks,projectedGroups,basisBlocks,basisRefusals,basisRank,basisScalarRows,marginalBlocks,marginalRefusals,marginalForms,scaledRows,hintRequests,sharedSums,maxDomain,auxiliaries:domains.length-p.n}};
 }
 const cardinality=(vs,ds)=>vs.reduce((z,v)=>z*BigInt(ds[v].length),1n);
 function plan(net,order=null){
@@ -164,6 +186,8 @@ function execute(net,certificate,{maxCandidates=65536,maxWork=2000000,maxTerms=2
   const q={vars:f.vars.filter(x=>x!==v),rows};if(!check(q))return fail("projection cap");fs.push(q);stats.eliminated++;
  }
  let p=A.unit();for(const f of fs){if(f.vars.length)throw Error("incomplete plan");p=A.mul(p,f.rows.get("")||A.zero());}
+ const D=net.globalScale??1n;
+ if(D!==1n){for(const [k,c] of p){if(c%D)throw Error("inexact polynomial unscale");p.set(k,c/D);}}
  return {status:"computed",value:A.observe(p),polynomial:p,stats};
 }
 function choosePlan(p,clauses,axis,caps,order,{maxTrials=32,maxCandidates=65536,maxWork=2000000}={}){
@@ -178,11 +202,11 @@ function choosePlan(p,clauses,axis,caps,order,{maxTrials=32,maxCandidates=65536,
    best={modes:[...modes],net,cert,admitted};return true;
   }return false;
  }
- for(const mode of ["boolean","projected","hint","basis"])trial(p.blocks.map(()=>mode));
+ for(const mode of ["boolean","projected","hint","basis","marginal","single"])trial(p.blocks.map(()=>mode));
  // One bounded coordinate-descent pass from the best homogeneous representation.
  for(let i=0;i<p.blocks.length&&trials<maxTrials;i++){
   if(new Set(p.blocks[i].slots.map(t=>t.v)).size<2)continue;
-  for(const mode of ["boolean","projected","hint","basis"]){
+  for(const mode of ["boolean","projected","hint","basis","marginal","single"]){
    const modes=[...best.modes];modes[i]=mode;trial(modes);
   }
  }
@@ -194,7 +218,7 @@ function checkFixture(p,clauses){
  for(let m=0;m<2**p.n;m++)if(clauses.every(c=>c.some(l=>Boolean((m>>(Math.abs(l)-1))&1)===(l>0))))brute++;
  for(const axis of order){
   const ref=reference(p,clauses,axis,caps,order,algebra);
-  const candidates=["boolean","hint","projected","hybrid","basis"].map(policy=>{const net=build(p,clauses,axis,caps,order,{policy});return {net,cert:plan(net)};});
+  const candidates=["boolean","hint","projected","hybrid","basis","marginal","single"].map(policy=>{const net=build(p,clauses,axis,caps,order,{policy});return {net,cert:plan(net)};});
   const best=choosePlan(p,clauses,axis,caps,order,{maxTrials:8});
   candidates.push(best);
   for(const {net,cert} of candidates){
@@ -206,7 +230,7 @@ function checkFixture(p,clauses){
    checks++;
   }
   if(best.modes.some(x=>x!=="boolean"))selectedPolicies++;
-  if([candidates[0],candidates[1],candidates[2],candidates[4]].some(x=>x.cert.work<best.cert.work))throw Error("selection regression");
+  if([candidates[0],candidates[1],candidates[2],candidates[4],candidates[5],candidates[6]].some(x=>x.cert.work<best.cert.work))throw Error("selection regression");
   total+=algebra(caps,axis,order).observe(ref);
  }
  if(total!==brute)throw Error("count identity");
