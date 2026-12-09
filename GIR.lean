@@ -175,6 +175,13 @@ import GIR.Complexity.Machine.ProducerIndexedRecord
 import GIR.Complexity.Machine.ProducerCoordinateColumn
 import GIR.Complexity.Machine.ProducerClusterAdmission
 import GIR.Complexity.Machine.ProducerClusterReplay
+import GIR.Complexity.Machine.ProducerAssignmentWord
+import GIR.Complexity.Machine.ProducerTruthLookup
+import GIR.Complexity.Machine.ProducerLocalCheckTally
+import GIR.Complexity.Machine.ProducerLocalCheckSpec
+import GIR.Complexity.Machine.ProducerLocalCheckPair
+import GIR.Complexity.Machine.ProducerLocalCheckLoop
+import GIR.Complexity.Machine.ProducerAssignmentGuard
 import GIR.Complexity.Machine.ProducerControlFixtures
 
 /-! Public import root. No final ETH theorem is asserted. -/
