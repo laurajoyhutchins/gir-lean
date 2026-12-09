@@ -207,7 +207,7 @@ theorem archiveLoop_eval (ms : List Nat) (k : Nat) (out : List Bool) (d : State 
         ih (radixWords (List.replicate k (m+1)) ++ o)
   obtain ⟨t,next,ht,he,hfinal⟩ :=
     measuredWalkBudget cursorStep running 1 archiveBlock budget R
-      (fun _ _ hr => hr.2.1) advance ms.length (ms,out) final d (walk ms out).inductFrom rfl
+      (fun _ _ hr => hr.2.1) advance ms.length (ms,out) final d (walk ms out) rfl
       (by simp [budget,final,archiveLoopSteps]) ⟨h,hg,fun _ _ _ => rfl⟩
   exact ⟨t,next,ht,he,hfinal.1,hfinal.2.2⟩
 
