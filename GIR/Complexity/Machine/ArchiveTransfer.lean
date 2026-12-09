@@ -1,4 +1,5 @@
 import GIR.Complexity.Machine.ProducerFieldLoader
+import GIR.Complexity.Machine.ProducerFrameMachine
 
 /-! Shared physical archive relocation. Two reversals preserve the exact
 forward encoding; a single reversal loads a parser payload. -/
@@ -56,6 +57,34 @@ theorem forward_eval {r s : Nat} (src tmp dst : Fin s) (value present : Fin r)
     exact (hbf i ht hd).trans (hcf i hs ht)
   · intro j hv hp
     exact (hbr j hv hp).trans (hcr j hv hp)
+
+
+open ProgramEncoding
+open SubexpNormalizeProgram (filterState reverseRecordsCmd reverseRecords_eval reverseRecords_budget)
+
+/-- Restore a reverse-cons collector at a caller-chosen physical source and
+destination. The existing qualified record reversal is lifted once. Every
+unmapped stack/register is framed by the shared embedState theorems. -/
+theorem restoreRecords_eval {r s : Nat} (regs : Fin 3 → Fin r)
+    (ports : Fin 4 → Fin s) (hr : Function.Injective regs) (hs : Function.Injective ports)
+    (a : State r s) (records : List (List Bool)) (suffix work : List Bool)
+    (v p f : Bool)
+    (hstart : projectState regs ports a =
+      filterState v p f (encodeRecords records.reverse++suffix) work (encodeRecords []) []) :
+    ∃ n, n ≤ 10*(encodeRecords records).length+1 ∧
+      Eval (liftCommand reverseRecordsCmd 0 2 regs ports) n a
+        (embedState regs ports a (filterState false true false suffix work
+          (encodeRecords records) [])) := by
+  obtain ⟨n,hn,he⟩ := reverseRecords_eval records.reverse [] suffix work v p f
+  simp only [List.reverse_reverse,List.append_nil] at he
+  rw [← hstart] at he
+  have hrun := eval_liftCommand_from_state reverseRecordsCmd 0 2 regs ports a hr hs he
+  have hlen := encodeRecords_length records
+  rw [reverseRecords_budget] at hn
+  simp only [List.map_reverse,List.sum_reverse,List.length_reverse] at hn
+  exact ⟨n+1,by omega,hrun⟩
+
+#print axioms restoreRecords_eval
 
 #print axioms reverse_eval
 #print axioms forward_eval

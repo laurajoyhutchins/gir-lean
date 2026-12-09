@@ -1,5 +1,5 @@
 import GIR.Complexity.Machine.SignedAccumulationRuntime
-import GIR.Complexity.Machine.ProducerFrameMachine
+import GIR.Complexity.Machine.ArchiveTransfer
 
 /-! Consume a reverse-cons list of raw retrieval records, restore original
 visit order on the actual right archive, then use the existing signed
@@ -50,17 +50,11 @@ theorem restore_eval (a : Data) (q : Poly)
     apply congrArg₂ StructuredProgram.State.mk
     · funext i; fin_cases i <;> rfl
     · funext i; fin_cases i <;> first | exact h55 | exact h54 | exact h49 | exact h56
-  obtain ⟨n,hn,he⟩ := reverseRecords_eval (records q).reverse [] [] [] v p f
-  simp only [List.append_nil,List.reverse_reverse] at he
-  rw [← hstart] at he
   let z := filterState false true false [] [] (encodeRecords (records q)) []
   let b := embedState orderRegs orderStacks a z
-  have hb := eval_liftCommand_from_state reverseRecordsCmd 0 2 orderRegs orderStacks
-    a orderRegs_inj orderStacks_inj he
-  have hlen := encodeRecords_length (records q)
-  rw [reverseRecords_budget] at hn
-  simp only [List.map_reverse,List.sum_reverse,List.length_reverse] at hn
-  refine ⟨n+1,b,hb,by omega,?_,?_,?_,?_,?_⟩
+  obtain ⟨n,hn,hb⟩ := ArchiveTransfer.restoreRecords_eval orderRegs orderStacks
+    orderRegs_inj orderStacks_inj a (records q) [] [] v p f (by simpa using hstart)
+  refine ⟨n,b,hb,hn,?_,?_,?_,?_,?_⟩
   · exact embedState_stack orderRegs orderStacks a z orderStacks_inj 2
   · exact embedState_stack orderRegs orderStacks a z orderStacks_inj 0
   · exact embedState_stack orderRegs orderStacks a z orderStacks_inj 3
