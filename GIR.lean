@@ -252,5 +252,6 @@ import GIR.Complexity.Machine.ProducerRowReset
 import GIR.Complexity.Machine.ProducerProductUnit
 import GIR.Complexity.Machine.ProducerInputLoad
 import GIR.Complexity.Machine.PhysicalProducerComposition
+import GIR.Complexity.Machine.PhysicalGeographicLeaf
 
 /-! Public import root. No final ETH theorem is asserted. -/

@@ -43,7 +43,8 @@ jobs:
           set -o pipefail
           case "${GITHUB_HEAD_REF:-}" in
             integration/scheduled-batch-framing-envelope) targets=(GIR.Complexity.Mathematical.ScheduledBatchFraming) ;;
-          integration/physical-producer-convergence) targets=(GIR.Complexity.Machine.PhysicalRetrievalFactor GIR.Complexity.Machine.ScheduledClusterStep GIR.Complexity.Machine.ScheduledFactorFold GIR.Complexity.Machine.ProducerControlBridge GIR.Complexity.Machine.FactorArchiveAppend GIR.Complexity.Machine.ProducerAxisBatchLink GIR.Complexity.Machine.ProducerRowReset GIR.Complexity.Machine.ProducerProductUnit GIR.Complexity.Machine.ProducerInputLoad GIR.Complexity.Machine.PhysicalProducerComposition) ;;
+          integration/physical-geographic-leaf) targets=(GIR.Complexity.Machine.PhysicalGeographicLeaf) ;;
+            integration/physical-producer-convergence) targets=(GIR.Complexity.Machine.PhysicalRetrievalFactor GIR.Complexity.Machine.ScheduledClusterStep GIR.Complexity.Machine.ScheduledFactorFold GIR.Complexity.Machine.ProducerControlBridge GIR.Complexity.Machine.FactorArchiveAppend GIR.Complexity.Machine.ProducerAxisBatchLink GIR.Complexity.Machine.ProducerRowReset GIR.Complexity.Machine.ProducerProductUnit GIR.Complexity.Machine.ProducerInputLoad GIR.Complexity.Machine.PhysicalProducerComposition) ;;
             integration/physical-producer-batch-link) targets=(GIR.Complexity.Machine.ProducerBatchLink GIR.Complexity.Machine.ProducerAxisWord GIR.Complexity.Machine.ProducerAxisBatchLink) ;;
             integration/uniform-producer-consumer-envelope) targets=(GIR.Complexity.Mathematical.UniformResourceEnvelope GIR.Complexity.Machine.ProducerBatchAppend) ;;
             integration/canonical-producer-resources) targets=(GIR.Complexity.Mathematical.ProducerResources GIR.Complexity.Machine.ProducerBatchAppend) ;;
