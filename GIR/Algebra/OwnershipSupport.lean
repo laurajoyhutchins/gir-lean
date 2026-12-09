@@ -88,7 +88,7 @@ private theorem insert_nodup (e : Exponent) (v : Int) (p : Poly)
       · exact he hfe.symm
       · exact h.1 hf
 
-private theorem storage_insert {c a : Nat} (e : Exponent) (v : Int) (p : Poly)
+theorem ownerStorage_insert {c a : Nat} (e : Exponent) (v : Int) (p : Poly)
     (he : e ∈ ownerKeys c a) (hp : OwnerStorage c a p) : OwnerStorage c a (insertTerm e v p) := by
   refine ⟨insert_nodup e v p hp.1,?_⟩
   intro t ht
@@ -106,7 +106,7 @@ private theorem storage_quotientInsert {c a : Nat} (e : Exponent) (v : Int) (p :
     (hp : OwnerStorage c a p) : OwnerStorage c a (quotientInsert c a e v p) := by
   cases h : ownerKey c a e with
   | none => simpa [quotientInsert,h] using hp
-  | some k => simpa [quotientInsert,h] using storage_insert k v p (ownerKey_mem c a e k h) hp
+  | some k => simpa [quotientInsert,h] using ownerStorage_insert k v p (ownerKey_mem c a e k h) hp
 
 private theorem storage_add {c a : Nat} (p q : Poly) (hp : OwnerStorage c a p)
     (hq : OwnerStorage c a q) : OwnerStorage c a (add p q) := by
@@ -116,7 +116,7 @@ private theorem storage_add {c a : Nat} (p q : Poly) (hp : OwnerStorage c a p)
   | cons t q ih =>
     simp only [List.foldl_cons]
     apply ih
-    · exact storage_insert t.1 t.2 p (hq.2 t (by simp)) hp
+    · exact ownerStorage_insert t.1 t.2 p (hq.2 t (by simp)) hp
     · refine ⟨?_,fun z hz => hq.2 z (by simp [hz])⟩
       exact (List.nodup_cons.mp hq.1).2
 
