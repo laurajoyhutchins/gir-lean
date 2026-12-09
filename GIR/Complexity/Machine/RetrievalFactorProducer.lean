@@ -282,6 +282,137 @@ theorem ready_frame (a b : RetrievalCollisionFold.Data) (p : Poly)
     have hne : i ≠ 0 := by intro h; subst i; contradiction
     exact (pairKeep i hne).trans (hhi i hi h24' h35' h36')
 
+
+/-- Composition on actual preloaded archives. There are no intermediate
+callback or execution hypotheses. Admission still includes the serialized
+input correspondence, a uniform scratch budget, bounded keys, and total
+signed mass; the caller must discharge these from its prepared input. -/
+theorem command_eval
+    (S W D B d : Nat) (s : Mask) (xs : List Nat) (axis : Nat)
+    (remote : Bool) (assignment : List Bool) (entries : List Candidate)
+    (vs : List Int) (r : Fin 21 → Bool)
+    (base : RetrievalCandidateTraversal.Data) (candidateSuffix adviceSuffix : List Bool)
+    (v pr f av ap af : Bool) (a : Data)
+    (hstart : candidateView a = RecordPrograms.state RetrievalCandidateTraversal.outer
+      base v pr f (encodeRecords (entries.map Candidate.payload)++candidateSuffix) [])
+    (hf : RetrievalCandidateTraversal.frame S s d xs axis remote assignment base)
+    (hacc : base.stacks 24 = encodeRecords [])
+    (hadm : ∀ t ∈ entries, RetrievalCandidateTraversal.admitted S s d xs axis assignment t)
+    (hl : (hintKeys s.length d).length = vs.length)
+    (hadviceMass : AdviceConstant.mass ((hintKeys s.length d).zip vs) ≤ 2^B)
+    (hadvice : AdviceScalarRecordBridge.adviceView (scalarView a) =
+      RecordPrograms.state AdviceTableTraversal.outer
+        (AdviceTableTraversal.clean r ⟨0,0⟩ s [] []) av ap af
+        (encodeRecords (AdviceTableTraversal.records (hintKeys s.length d) vs)++adviceSuffix) [])
+    (h13 : (scalarView a).stacks 13 = List.replicate W true)
+    (h14 : (scalarView a).stacks 14 = []) (h15 : (scalarView a).stacks 15 = [])
+    (h16 : (scalarView a).stacks 16 = [])
+    (hbase : MeasuredPolynomialProduct.ready [] (RetrievalCollisionFold.rowView (collisionView a)) [])
+    (h52 : (collisionView a).stacks 52 = List.replicate W true)
+    (h53 : (collisionView a).stacks 53 = []) (h54 : (collisionView a).stacks 54 = [])
+    (h56 : (collisionView a).stacks 56 = [])
+    (h65 : (collisionView a).regs 65 = false)
+    (h66 : (collisionView a).regs 66 = true)
+    (h67 : (collisionView a).regs 67 = false)
+    (hp : KeysWithin (BoundedKey W D)
+      (scalar W (if remote then 0 else GIR.Linear.constant s d (lookup (hintKeys s.length d) vs))))
+    (hnodup : (keys (scalar W (if remote then 0 else GIR.Linear.constant s d
+      (lookup (hintKeys s.length d) vs)))).Nodup)
+    (hq : KeysWithin (BoundedKey W D)
+      (entries.filterMap (RetrievalCandidateTraversal.term s d xs axis remote
+        (fun i => assignment[i]!))))
+    (hm : coefficientMass (scalar W (if remote then 0 else GIR.Linear.constant s d
+      (lookup (hintKeys s.length d) vs))) +
+      coefficientMass (entries.filterMap (RetrievalCandidateTraversal.term s d xs axis remote
+        (fun i => assignment[i]!))) ≤ 2^B) :
+    let z := GIR.Linear.constant s d (lookup (hintKeys s.length d) vs)
+    let p := scalar W (if remote then 0 else z)
+    let q := entries.filterMap (RetrievalCandidateTraversal.term s d xs axis remote
+      (fun i => assignment[i]!))
+    ∃ n b next, Eval command n a b ∧
+      n ≤ (if remote then 1 else 5+((hintKeys s.length d).zip vs).length*
+        (42*s.length+60*B+289)+AdviceTableTraversal.finalizerCost B+
+        1+AdviceScalarRecordBridge.allowance W z) +
+        (4+IndexedRecordTraversal.budget Candidate.payload
+          (RetrievalCandidateTraversal.callbackCost S s d xs axis assignment) entries) +
+        (10*(encodeRecords (RetrievalCollisionFold.records q)).length+4+
+          SignedAccumulationRuntime.allowance W D B q.length) ∧
+      MeasuredPolynomialProduct.ready q next (add p q) ∧
+      RetrievalCollisionFold.rowView (collisionView b) =
+        RecordPrograms.state PairReplay.outer next false true false ((collisionView a).stacks 51) [] ∧
+      (collisionView b).stacks 52 = (collisionView a).stacks 52 ∧
+      (collisionView b).stacks 53 = [] ∧ (collisionView b).stacks 54 = [] ∧
+      (collisionView b).stacks 55 = [] ∧ (collisionView b).stacks 56 = [] := by
+  let z := GIR.Linear.constant s d (lookup (hintKeys s.length d) vs)
+  let p := scalar W (if remote then 0 else z)
+  let q := entries.filterMap (RetrievalCandidateTraversal.term s d xs axis remote
+    (fun i => assignment[i]!))
+  have hremote : a.regs (candidateRegs 32) = remote := by
+    change (candidateView a).regs 32 = remote
+    rw [hstart]
+    exact (RecordPrograms.state_register_frame RetrievalCandidateTraversal.outer base v pr f
+      (encodeRecords (entries.map Candidate.payload)++candidateSuffix) [] 32
+      (by decide) (by decide) (by decide)).trans hf.2.2.2.2.2.2.1
+  have h17 : (scalarView a).stacks 17 = encodeRecords [] := hbase.1.1
+  obtain ⟨n,c,hc,hn,hc0,hcv,hcr,hcs⟩ :=
+    scalar_eval s d B W vs r adviceSuffix av ap af remote a hremote hl hadviceMass
+      hadvice h13 h14 h15 h16 h17
+  obtain ⟨m,e,he,hm',he55,her,hes⟩ :=
+    candidate_eval S s d xs axis remote assignment entries base candidateSuffix
+      v pr f c (hcv.trans hstart) hf hacc hadm
+  have he0 : (collisionView e).stacks 0 = encodeRecords (InsertionRecordIterator.records p) :=
+    (hes 0 (by decide)).trans hc0
+  have hframe (i : Fin 57) (hi : i ≠ 0) (hj : i ≠ 55) :
+      (collisionView e).stacks i = (collisionView a).stacks i :=
+    (hes i hj).trans (hcs i hi)
+  have hreg : (collisionView e).regs = (collisionView a).regs := her.trans hcr
+  have hready := ready_frame (collisionView a) (collisionView e) p hbase he0 hframe
+  obtain ⟨k,out,next,hk,hbound,hnext,hrow,hout52,hout53,hout54,hout55,hout56⟩ :=
+    RetrievalCollisionFold.command_eval W D B p q (collisionView e) hready he55
+      ((hframe 54 (by decide) (by decide)).trans h54)
+      ((hframe 56 (by decide) (by decide)).trans h56)
+      ((hframe 52 (by decide) (by decide)).trans h52)
+      ((hframe 53 (by decide) (by decide)).trans h53)
+      ((congrFun hreg 65).trans h65)
+      ((congrFun hreg 66).trans h66)
+      ((congrFun hreg 67).trans h67) hp hnodup hq hm
+  let b := embedState collisionRegs collisionStacks e out
+  have hb := eval_liftCommand_from_state RetrievalCollisionFold.command 55 0
+    collisionRegs collisionStacks e collisionRegs_inj collisionStacks_inj hk
+  have hv : collisionView b = out :=
+    projectState_embed collisionRegs collisionStacks e out collisionRegs_inj collisionStacks_inj
+  refine ⟨n+(m+(k+1)),b,next,hc.seq (he.seq hb),by omega,hnext,?_,?_,?_,?_,?_,?_⟩
+  · rw [hv,hrow,hframe 51 (by decide) (by decide)]
+  · rw [hv,hout52,hframe 52 (by decide) (by decide)]
+  · rw [hv,hout53]
+  · rw [hv,hout54]
+  · rw [hv,hout55]
+  · rw [hv,hout56]
+
+/-- Instantiation of the mathematical factor expression: the collector
+contains each original occupied-slot term and the advice scalar is present
+only for the local side. The collision fold computes the exact sparse list,
+not a permutation or a value only at the all-ones evaluation point. -/
+theorem prepared_factor_value (p : Prepared) (eta : Hints) (axis : Nat)
+    (remote : Bool) (i : Incidence) (assignment : List Bool) (s : Slot) (b : List Slot)
+    (hmask : i.mask = s.mask)
+    (hterms : i.terms = occupiedTerms p.placement p.d b s)
+    (hkeys : p.keys = hintKeys s.mask.length p.d) :
+    let z := GIR.Linear.constant s.mask p.d
+      (lookup (hintKeys s.mask.length p.d) eta[i.copy]!)
+    let q := (RetrievalCandidateTraversal.candidates p.placement b).filterMap
+      (RetrievalCandidateTraversal.term s.mask p.d p.placement.predicates[s.edge.1]!
+        axis remote (fun j => assignment[j]!))
+    add (scalar (2*p.placement.k) (if remote then 0 else z)) q =
+      linearPart p eta axis remote i (fun j => assignment[j]!) := by
+  dsimp only
+  rw [RetrievalCandidateTraversal.candidates_terms]
+  rw [RetrievalFactorFold.occupied_linearPart_exact p eta axis remote i _ s b hterms]
+  rw [hmask,hkeys]
+
+#print axioms command_eval
+#print axioms prepared_factor_value
+
 #print axioms candidate_eval
 #print axioms scalar_eval
 #print axioms ready_frame
