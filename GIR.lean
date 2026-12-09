@@ -160,4 +160,6 @@ import GIR.Complexity.Machine.CoarseSimulationBlocks
 import GIR.Complexity.Mathematical.ProducerResources
 import GIR.Complexity.Machine.ProducerBatchAppend
 
+import GIR.Complexity.Mathematical.UniformResourceEnvelope
+
 /-! Public import root. No final ETH theorem is asserted. -/
