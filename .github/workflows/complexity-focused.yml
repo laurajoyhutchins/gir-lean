@@ -42,7 +42,7 @@ jobs:
         run: |
           set -o pipefail
           case "${GITHUB_HEAD_REF:-}" in
-            proof/coarse-pair-simulation) targets=(GIR.Complexity.CoarsePairSimulation GIR.Complexity.CoarsePairPrefix) ;;
+            proof/coarse-pair-simulation) targets=(GIR.Complexity.CoarsePairSimulation GIR.Complexity.CoarsePairPrefix GIR.Complexity.CoarseRowArithmetic GIR.Complexity.CoarseRowBudget) ;;
             proof/complexity-enumeration) targets=(GIR.Complexity.EnumerationAccounting) ;;
             proof/complexity-incidence-partition) targets=(GIR.Complexity.IncidencePartition) ;;
             proof/complexity-degree) targets=(GIR.Complexity.DegreeAccounting) ;;
