@@ -1,6 +1,6 @@
 import GIR.Complexity.CoarseSimulationArithmetic
 import GIR.Complexity.UniformGrowth
-import OAI.Algorithms.SubexponentialSAT.StructuredProgram
+import OAI.Algorithms.SubexponentialSAT.StructuredCalls
 
 /-! Coarse simulation via the existing finite Boolean-stack language.
 
@@ -12,7 +12,7 @@ can be applied to GIR. Guards and final halt are charged explicitly. -/
 namespace GIR.Complexity.CoarseSimulation
 
 open OAI.Algorithms.SubexponentialSAT
-open StructuredProgram
+open StructuredCalls
 
 /-- Static macro partition of the existing executable syntax. -/
 inductive MacroCmd (r s : Nat) where
@@ -25,7 +25,7 @@ inductive MacroCmd (r s : Nat) where
 namespace MacroCmd
 
 def lower {r s : Nat} : MacroCmd r s → Cmd r s
-  | .skip => .skip
+  | .skip => .base .skip
   | .block code => code
   | .seq a b => .seq (lower a) (lower b)
   | .ite test a b => .ite test (lower a) (lower b)
@@ -59,7 +59,7 @@ inductive Run {r s : Nat} (P : Nat) :
 theorem Run.eval {r s P v t : Nat} {c : MacroCmd r s} {a b : State r s}
     (h : Run P c v t a b) : Eval c.lower t a b := by
   induction h with
-  | skip a => exact .skip a
+  | skip a => exact .base (.skip a)
   | block h _ => exact h
   | seq _ _ ihx ihy => exact .seq ihx ihy
   | ite_true hg _ ih => exact .ite_true hg ih
@@ -103,7 +103,7 @@ theorem Run.primitive_polynomial {r s C d X v t : Nat}
   have ht := h.time_le hP
   have hbound : t+1 ≤ (C+2)*(X+v)^(d+1) :=
     (Nat.add_le_add_right ht 1).trans (macro_cost_le C d X v hX)
-  have hrun := StructuredProgram.primitive_execution h.eval input output
+  have hrun := StructuredCalls.primitive_execution h.eval input output
   apply Computation.RunsIn.mono hrun
   change BitProgram.primitiveOverhead p*(t+1) ≤
     (BitProgram.primitiveOverhead p*(C+2))*(X+v)^(d+1)
