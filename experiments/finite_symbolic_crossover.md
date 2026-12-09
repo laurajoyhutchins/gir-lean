@@ -154,3 +154,115 @@ for K<=8, and exact dyadic inequalities through ten doublings on
 a representative configuration with hypothetical overhead.
 The sweep executed on the same definitions. Node CLI and Lean
 qualification remain pending.
+
+## Direct incidence-load balancing (third placement envelope)
+
+The preceding type-count term is not intrinsic to the retrieval
+identity. Use balanced variable addresses as before, and write
+A[v,i] for the multiplicity of variable address v in predicate i.
+Each column has nonnegative integer entries summing to at most three.
+We need only balance the row loads over predicate addresses.
+
+For a split of q colors into p and q-p colors, start each predicate
+coordinate at p/q. While fractional coordinates remain, preserve the
+row sums for rows whose total fractional multiplicity is greater
+than three. If F is the number of fractional coordinates, these
+rows number strictly less than F, since the total fractional
+multiplicity over all rows is at most 3F. Therefore a nonzero rational
+null direction exists. Move along it until a fractional coordinate
+hits zero or one. Integral coordinates never move. A row that is
+no longer preserved has at most three units of fractional weight
+remaining, so its eventual rounding error relative to the initial
+fractional row sum is at most three. The same holds for a row never
+preserved. This proves a constructive weighted split discrepancy
+bound, including repeated incidences.
+
+Recursively split the color ranges as evenly as possible. The error
+at each step is the inherited error multiplied by that child's
+fraction of colors plus an error of magnitude at most three.
+Each fraction is at most 2/3, or exactly 1/2 when the original
+K is a power of two. Hence each final row/color load differs from
+its global row average by at most D=9, or D=6 for power-of-two K.
+No predicate-type count enters this argument. Empty predicate
+sets can be skipped. No constraint in the two-local retrieval
+argument requires the original type-cyclic predicate placement
+once the requisite incidence-pair capacity has been proved.
+
+Since each variable-address population is at most ceil(n/K)
+and variable incidence degree is at most three,
+
+    P(v,w) <= 3 ceil(n/K)/K + D
+    RL <= 3n + C_direct
+    C_direct = 3K + K^2 (D+L).
+
+Use the same collision-free block construction, advice fraction,
+marker cutoff, balanced cluster slack 1, and rational rate as
+in the preceding certificate. The K^4 term is eliminated entirely.
+The residual K^2 L term is the full-block allocation padding,
+not a lower bound on the actual occupied-block cost.
+
+The alternative simpler greedy allocator assigns a predicate to a
+color where all its incident rows remain below ceil(3 rowTotal/K)+2.
+For each row, a forbidden color already has load at least
+ceil(3 rowTotal/K), and fewer than K/3 colors can be forbidden
+before placing this predicate. At most three distinct rows are
+affected, so some color is available. This proves a weaker leading
+capacity bound 9n rather than 3n; its crossover rate is not
+certified by the direct-load certificate.
+
+The new reference implementation uses exact BigInt fraction
+arithmetic and an integer nullspace computation. It explicitly
+checks directions, rounding discrepancies and final loads.
+It is deliberately dense and has a step cap. Its preparation
+cost and denominator/temporary widths have not been qualified.
+The estimator now accepts JSON search option
+`"placements":["type","load","greedy"]`; the default remains type.
+The load option has a configurable predicate cap (default 256)
+and assigns distinct colors directly when K >= predicate count.
+Neither alternative has been integrated into the Lean counter.
+The symbolic certificate specifically assumes load balancing plus
+the balanced shear address ordering.
+
+### Threshold results
+
+An independent Python BigInt calculation checked all 45 previously
+rate-feasible configurations and a finer approximate screen with
+24 exact finalist checks. The finer screen used k=3000..24000
+in steps of 32, t/k in approximately [0.015,0.085],
+g<=64, and integer k refinements within 64 below / 32 above
+the best coarse candidate for each g<=32. Approximate binomial
+CDFs and entropy only selected candidates; final feasibility and
+threshold decisions were exact. The eight leading approximate
+candidates were added to the reproducible JavaScript sweep grid.
+
+| configuration | rate upper | sufficient exponent e for n>=2^e |
+|---|---:|---:|
+| previous standard placement, k=7168,t=356,g=8 | 0.9967230982 | 215043 |
+| previous weighted-type placement, same configuration | 0.9967230982 | 172032 |
+| direct load placement, same configuration | 0.9967230982 | 100346 |
+| direct load, k=7086,t=353,g=8 | 0.9999753426 | 99205 |
+| direct load, k=7087,t=353,g=8 | 0.9999045693 | 99217 |
+| direct load, k=6761,t=345,g=9 | 0.9999536195 | 99250 |
+
+The best finer-screen threshold is 2^99205, approximately 10^29863.68.
+Its margin is very small; it is a bound for local assignment visits
+and cannot establish a full-time crossover. It is not globally optimal.
+The baseline grid threshold improves by a factor 2^71686
+at identical parameters. The extra improvement comes from tuning
+k,t,g near the rate boundary, not from a different counting algorithm.
+
+```sh
+node experiments/finite_symbolic_crossover.mjs 7086 353 8
+node experiments/finite_parameter_optimizer.mjs --test
+```
+
+The direct-load rounding helper was tested in a JavaScript runtime
+before serialization: 240 weighted incidence fixtures, 2,851
+rounding steps, including repeated variable addresses and
+non-power-of-two color counts. The largest observed denominator
+had five bits; this is not a universal denominator bound.
+The Python threshold calculation checked exact inequalities.
+The integrated Node modules and Lean statements have not been
+qualified. The next priority is the remaining allocation padding
+and actual preparation/operational resource bounds, not further
+micro-tuning near a vanishing rate margin.
