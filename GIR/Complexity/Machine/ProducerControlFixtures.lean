@@ -1,4 +1,4 @@
-import GIR.Complexity.Machine.ProducerControl
+import GIR.Complexity.Machine.ProducerControlTraversal
 
 /-! Diagnostic fixtures run the actual compiled fixed instruction table.
 Fuel is only a test termination guard; it is not a machine cost theorem. -/
@@ -34,7 +34,7 @@ def runFor {r s l : Nat} (p : BitProgram.Program r s l) :
 
 def check (cmd : Cmd 4 5) (a b out : List Bool) (fuel : Nat) : Bool :=
   let p := compiled cmd 0 4
-  let c : BitProgram.Cfg 4 5 := ⟨some p.entry, fun _ => false,
+  let c : BitProgram.Cfg 4 5 _ := ⟨some p.entry, fun _ => false,
     fun i => if i = 0 then a else if i = 1 then b else []⟩
   let f := runFor p fuel c
   f.pc.isNone && !f.regs 3 &&
