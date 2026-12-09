@@ -73,7 +73,8 @@ theorem foldl_recordVisit (ws pre : Visited) :
   induction ws generalizing pre with
   | nil => simp
   | cons w ws ih =>
-    simp only [List.foldl_cons,ih,recordVisit,List.append_assoc,List.singleton_append]
+    rw [List.foldl_cons,ih]
+    simp [recordVisit,List.append_assoc]
 
 theorem assignment_visits (n : Nat) :
     foldMasks recordVisit n n [] [] = words n := by
