@@ -43,9 +43,8 @@ theorem prefix_pair_block (u D E B : Nat)
   let M := H+u+B+L+K+N
   have hmem : (xs,c) ∈ P := by simp [P]
   have hmem' : (ys,v) ∈ q := by
-    apply List.mem_of_mem_take (i:=j+1)
-    rw [hnext]
-    simp
+    have ht : (ys,v) ∈ q.take (j+1) := by rw [hnext]; simp
+    exact List.mem_of_mem_take ht
   have hx := hp xs (List.mem_map.mpr ⟨(xs,c),hmem,rfl⟩)
   have hy := hq ys (List.mem_map.mpr ⟨(ys,v),hmem',rfl⟩)
   have hlen : xs.length = ys.length := hx.1.trans hy.1.symm
@@ -83,9 +82,7 @@ theorem prefix_pair_block (u D E B : Nat)
     (by dsimp [M]; omega) (by rfl)
   have hstep : rowPrefix done xs c q (j+1) =
       insertTerm (List.zipWith (·+·) xs ys) (c*v) a := by
-    unfold rowPrefix
-    rw [hnext,List.foldl_append]
-    rfl
+    simp only [a,rowPrefix,hnext,List.foldl_append,List.foldl_cons,List.foldl_nil]
   exact ⟨t,e,he,hstep.symm ▸ hrdy,h24,h35⟩
 
 #print axioms prefix_pair_block
