@@ -12,6 +12,7 @@ import GIR.Complexity.Machine.FactorArchiveAppend
 import GIR.Complexity.Machine.ProducerAxisBatchLink
 import GIR.Complexity.Machine.ProducerFieldLoader
 import GIR.Complexity.Machine.ProducerIndexedRecord
+import GIR.Counting.FactorDescriptors
 import GIR.Complexity.Mathematical.PhysicalServiceArithmetic
 
 /-! Single static producer control graph. The existing physical retrieval,
@@ -354,9 +355,11 @@ theorem releaseMembership_eval (d : Data) :
 state. In particular prepareCandidate must load the physical coefficient and
 mismatch words, normalizeFactor must collision-merge and include the advice
 constant into the canonical word at 193, and beginInner must generate the actual
-ordered factor descriptors and leave a disposable encoded copy on 220 after
-fixed arithmetic/controller reset and runtime unit generation. admitFactors
-counts those records directly into the factor controller;
+ordered factor descriptors (GIR.Counting.factorDescriptors) on stack 168 after
+fixed arithmetic/controller reset and runtime unit generation. admitFactorsFromArchive
+copies and counts those records into the factor controller, preserving 168.
+The factor services must preserve 168 until the traversal completes; it is
+cleared before the cluster handoff reuses the routing scratch;
 beginRetrieval loads candidate radices after the fixed candidate controller reset;
 beginBatch prepares the
 batch services after fixed reset and unit generation; clusterAdmission loads the
@@ -547,6 +550,68 @@ theorem admitFactors_eval (records : List (List Bool)) (d : Data)
 
 #print axioms admitFactors_eval
 
+/-- The original descriptor archive occupies the idle cluster routing
+scratch 168 until the factor traversal ends. Copy it to disposable 220
+with the already measured preserving copy; the counter consumes only
+that copy. The original remains available for indexed factor reads. -/
+def copyFactorDescriptors : Code := ProducerControl.copyWord factor 168 220 221
+
+def admitFactorsFromArchive : Code := .seq copyFactorDescriptors admitFactors
+
+theorem admitFactorsFromArchive_eval (records : List (List Bool)) (d : Data)
+    (hs : d.stacks 168 = encodeRecords records) (hcopy : d.stacks 220 = [])
+    (hp : d.stacks 221 = []) (hr : d.stacks 212 = [])
+    (hb : d.stacks 213 = []) (hpath : d.stacks 214 = []) :
+    ∃ t e, Eval admitFactorsFromArchive t d e ∧
+      t ≤ 7*(encodeRecords records).length+11+
+        8*(records.map List.length).sum+12*records.length ∧
+      ProducerControl.ChoiceReady factor (fun (_ : Unit) _ => True) [records.length] () e ∧
+      e.stacks 168 = encodeRecords records ∧ e.stacks 220 = [] ∧ e.stacks 221 = [] ∧
+      (∀ i, i ≠ 212 → i ≠ 220 → i ≠ 221 → e.stacks i = d.stacks i) ∧
+      (∀ i, i ≠ factor.value → i ≠ factor.present →
+        (∀ j, factorRadixRegs j ≠ i) → e.regs i = d.regs i) := by
+  let a := ProducerControl.copyWordResult factor 168 220 d
+  have hc := ProducerControl.copyWord_eval factor 168 220 221
+    (by decide) (by decide) (by decide) factorController_valid.vp d hp
+  rw [hs] at hc
+  have h220 : a.stacks 220 = encodeRecords records := by
+    change (ProducerControl.copyWordResult factor 168 220 d).stacks 220 = _
+    rw [ProducerControl.copyWord_output,hs,hcopy,List.append_nil]
+  have hf (i : Fin 224) (hi : i ≠ 220) : a.stacks i = d.stacks i :=
+    ProducerControl.copyWord_stack_frame factor 168 220 i d hi
+  obtain ⟨t,e,he,ht,hready,h220',h221',hframe,hregs⟩ :=
+    admitFactors_eval records a h220 ((hf 221 (by decide)).trans hp)
+      ((hf 212 (by decide)).trans hr) ((hf 213 (by decide)).trans hb)
+      ((hf 214 (by decide)).trans hpath)
+  refine ⟨_,e,hc.seq he,by omega,hready,?_,h220',h221',?_,?_⟩
+  · exact (hframe 168 (by decide)).trans ((hf 168 (by decide)).trans hs)
+  · intro i h212 h220 h221
+    apply Eq.trans (hframe i ?_) (hf i h220)
+    intro j
+    fin_cases j
+    · exact Ne.symm h220
+    · exact Ne.symm h221
+    · exact Ne.symm h212
+  · intro i hv hp h
+    exact (hregs i h).trans (ProducerControl.copyWord_register_frame factor 168 220 d i hv hp)
+
+/-- Return the borrowed routing scratch before the signed cluster handoff. -/
+def releaseFactorDescriptors : Code := .call (StackRoutines.clearProgram 168 274 275)
+
+theorem releaseFactorDescriptors_eval (d : Data) :
+    ∃ e, Eval releaseFactorDescriptors (2*(d.stacks 168).length+3) d e ∧
+      e.stacks 168 = [] ∧
+      (∀ i, i ≠ 168 → e.stacks i = d.stacks i) ∧
+      (∀ i, i ≠ 274 → i ≠ 275 → e.regs i = d.regs i) := by
+  let e : Data := ⟨readRegs d.regs 274 275 none,StackRoutines.clearStacks 168 d.stacks⟩
+  exact ⟨e,.call _ (ListRegisterProgram.clear_run 168 274 275 d.regs d.stacks),
+    StackRoutines.clearStacks_src 168 d.stacks,
+    fun i hi => StackRoutines.clearStacks_frame 168 i d.stacks hi,
+    fun i h1 h2 => StackRoutines.readRegs_frame d.regs 274 275 i none h1 h2⟩
+
+#print axioms admitFactorsFromArchive_eval
+#print axioms releaseFactorDescriptors_eval
+
 structure Services where
   beginBatch : Code
   prepareChecks : Code
@@ -575,8 +640,8 @@ def visitFactor (s : Services) : Code :=
 
 def visitAssignment (s : Services) : Code :=
   .seq assignmentGuard (.ite accepted
-    (ProducerControl.seqs [initializeArchive 219,resetInner,innerUnit,resetFactorController,s.beginInner,admitFactors,
-      ProducerControl.choices factor (visitFactor s),restoreInner,
+    (ProducerControl.seqs [initializeArchive 219,resetInner,innerUnit,resetFactorController,s.beginInner,admitFactorsFromArchive,
+      ProducerControl.choices factor (visitFactor s),releaseFactorDescriptors,restoreInner,
       clusterStep,s.afterAssignment])
     (.base .skip))
 
