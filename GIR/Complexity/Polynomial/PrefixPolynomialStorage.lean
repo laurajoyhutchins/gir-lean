@@ -7,7 +7,7 @@ boundaries. The mass envelope uses the full operands, never the final
 cancelled result. Raw instruction prefixes inside an insertion machine
 still require its operational trace contract. -/
 namespace GIR.Complexity.PrefixPolynomialStorage
-open GIR.Counting
+open GIR.Algebra
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open ProgramEncoding BatchVolume BatchVolumeArithmetic
