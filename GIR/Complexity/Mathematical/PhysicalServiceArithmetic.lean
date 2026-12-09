@@ -9,18 +9,80 @@ namespace GIR.Complexity.Mathematical.PhysicalServiceArithmetic
 def foldCoefficient : Nat := 17025+30000*31^5
 def signedCoefficient : Nat := 8000+11000*31^4
 
-/-- The charge for a conservative fixed collection of component calls
-within one stage. No factor of R for traversal multiplicity is hidden
-here; that is accounted for by NestedExecutionArithmetic. -/
-def allowance (R : Nat) : Nat :=
+/-- Separate invocation multiplicity from the maximum cost per invocation. -/
+structure ServiceCharge where
+  calls : Nat
+  unitCost : Nat
+
+def ServiceCharge.cost (s : ServiceCharge) : Nat := s.calls*s.unitCost
+
+def serviceTotal (ss : List ServiceCharge) : Nat := (ss.map ServiceCharge.cost).sum
+
+theorem serviceTotal_le (ss : List ServiceCharge) (R : Nat)
+    (h : ∀ s ∈ ss, s.unitCost ≤ R) :
+    serviceTotal ss ≤ (ss.map ServiceCharge.calls).sum*R := by
+  induction ss with
+  | nil => simp [serviceTotal]
+  | cons s ss ih =>
+    have hs := Nat.mul_le_mul_left s.calls (h s (by simp))
+    have ht := ih (fun t ht => h t (List.mem_cons_of_mem _ ht))
+    simp only [serviceTotal, List.map_cons, List.sum_cons, Nat.add_mul] at ht ⊢
+    exact Nat.add_le_add hs ht
+
+/-- Preserve each service's own bound. The three lifecycle counts need
+not be equal, and framing and other local work have independent costs. -/
+structure ServiceCounts where
+  folds : Nat
+  handoffs : Nat
+  signedAdds : Nat
+  resets : Nat
+  units : Nat
+  reloads : Nat
+  appends : Nat
+  restorations : Nat
+  retrievals : Nat
+  frames : Nat
+
+structure ServiceCosts where
+  fold : Nat
+  handoff : Nat
+  signedAdd : Nat
+  reset : Nat
+  unit : Nat
+  reload : Nat
+  append : Nat
+  restoration : Nat
+  retrieval : Nat
+  frame : Nat
+
+def charges (c : ServiceCounts) (u : ServiceCosts) : List ServiceCharge :=
+  [⟨c.folds,u.fold⟩,⟨c.handoffs,u.handoff⟩,⟨c.signedAdds,u.signedAdd⟩,
+   ⟨c.resets,u.reset⟩,⟨c.units,u.unit⟩,⟨c.reloads,u.reload⟩,
+   ⟨c.appends,u.append⟩,⟨c.restorations,u.restoration⟩,
+   ⟨c.retrievals,u.retrieval⟩,⟨c.frames,u.frame⟩]
+
+def reserveCounts : ServiceCounts := ⟨1,1,1,1,1,16,16,16,1,1⟩
+
+/-- Numeric compatibility only: reserveCounts is not a measured count. -/
+def reserveCosts (R : Nat) : ServiceCosts :=
   let A := 1000*(R+3)^5
-  foldCoefficient*(R+3)^11 +
-  6*A+8+signedCoefficient*(R+3)^8 +
-  (104*A+165) + (49*R+70) +
-  16*(9*A+8) + 16*(8*A+11) +
-  16*(10*A+3) +
-  2700*(R+2)^3+9*R+8*A+24 +
-  20*A+10*(R+1)+16
+  ⟨PhysicalServiceArithmetic.foldCoefficient*(R+3)^11,6*A+8,
+    PhysicalServiceArithmetic.signedCoefficient*(R+3)^8,104*A+165,
+    49*R+70,9*A+8,8*A+11,10*A+3,
+    2700*(R+2)^3+9*R+8*A+24,20*A+10*(R+1)+16⟩
+
+theorem reserve_charge_sum (u : ServiceCosts) :
+    serviceTotal (charges reserveCounts u) =
+      u.fold+u.handoff+u.signedAdd+u.reset+u.unit+
+      16*u.reload+16*u.append+16*u.restoration+u.retrieval+u.frame := by
+  simp only [serviceTotal, charges, reserveCounts, ServiceCharge.cost,
+    List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.one_mul,
+    Nat.add_zero]
+  omega
+
+/-- Conservative numerical specialization; reserve counts are not measured. -/
+def allowance (R : Nat) : Nat :=
+  serviceTotal (charges reserveCounts (reserveCosts R))
 
 def coefficient : Nat :=
   (foldCoefficient+signedCoefficient+1000000)*4^11
@@ -45,10 +107,12 @@ theorem allowance_le (R : Nat) (hR : 1 ≤ R) :
   have hs := Nat.mul_le_mul_left signedCoefficient h8
   have hm : allowance R ≤
       (foldCoefficient+signedCoefficient+1000000)*X^11 := by
-    change foldCoefficient*X^11+6*A+8+signedCoefficient*X^8+
+    rw [allowance, reserve_charge_sum]
+    simp only [reserveCosts]
+    change foldCoefficient*X^11+(6*A+8)+signedCoefficient*X^8+
       (104*A+165)+(49*R+70)+16*(9*A+8)+16*(8*A+11)+
-      16*(10*A+3)+2700*(R+2)^3+9*R+8*A+24+
-      20*A+10*(R+1)+16 ≤ _
+      16*(10*A+3)+(2700*(R+2)^3+9*R+8*A+24)+
+      (20*A+10*(R+1)+16) ≤ _
     rw [Nat.add_mul,Nat.add_mul]
     omega
   have hX : X ≤ 4*R := by dsimp [X]; omega
@@ -62,6 +126,8 @@ theorem allowance_le (R : Nat) (hR : 1 ≤ R) :
 
 theorem coefficient_pos : 1 ≤ coefficient := by decide
 
+#print axioms serviceTotal_le
+#print axioms reserve_charge_sum
 #print axioms allowance_le
 #print axioms coefficient_pos
 end GIR.Complexity.Mathematical.PhysicalServiceArithmetic
