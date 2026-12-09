@@ -61,6 +61,49 @@ theorem sum_partition (xs : List α) (ks : List Nat) (key : α → Option Nat)
     rw [hh,sum_map_add,sum_single ks k (f x) hn hk,hr]
     rfl
 
+/-- Filtering is weighting by the indicator of the selected occurrences. -/
+theorem sum_filter_weight (xs : List α) (keep : α → Bool) (f : α → β) :
+    ((xs.filter keep).map f).sum =
+      (xs.map fun x => if keep x then f x else 0).sum := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    cases h : keep x <;> simp [h, ih, Std.LawfulLeftIdentity.left_id]
+
+/-- Total keys are the special case of the existing optional-key partition. -/
+theorem sum_partition_total (xs : List α) (ks : List Nat) (key : α → Nat)
+    (f : α → β) (hn : ks.Nodup) (hm : ∀ x ∈ xs, key x ∈ ks) :
+    (ks.map fun j => ((xs.filter fun x => key x == j).map f).sum).sum = (xs.map f).sum := by
+  simpa using sum_partition xs ks (fun x => some (key x)) f hn
+    (fun x hx => ⟨key x, hm x hx, rfl⟩)
+
+/-- Partition only the selected occurrences, retaining arbitrary weights. -/
+theorem sum_partition_filtered (xs : List α) (ks : List Nat) (keep : α → Bool)
+    (key : α → Nat) (f : α → β) (hn : ks.Nodup)
+    (hm : ∀ x ∈ xs.filter keep, key x ∈ ks) :
+    (ks.map fun j => ((xs.filter fun x => keep x && key x == j).map f).sum).sum =
+      ((xs.filter keep).map f).sum := by
+  have he : ∀ j : Nat,
+      xs.filter (fun x => keep x && key x == j) =
+        (xs.filter keep).filter (fun x => key x == j) := by
+    intro j
+    simp only [List.filter_filter]
+    congr 1
+    funext x
+    simp [Bool.and_comm]
+  calc
+    _ = (ks.map fun j => (((xs.filter keep).filter fun x => key x == j).map f).sum).sum := by
+      simp only [he]
+    _ = _ := sum_partition_total (xs.filter keep) ks key f hn hm
+
+theorem sum_const_nat (xs : List α) (n : Nat) :
+    (xs.map fun _ => n).sum = xs.length * n := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih => simp [ih, Nat.add_mul, Nat.add_comm]
+
+#print axioms sum_partition_filtered
+#print axioms sum_filter_weight
 #print axioms sum_map_add
 #print axioms sum_map_zero
 #print axioms sum_partition

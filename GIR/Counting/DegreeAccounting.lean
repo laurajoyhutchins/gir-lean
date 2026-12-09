@@ -135,11 +135,6 @@ def clusterDegreeBound (s : Scheme I H) (axis color : Nat) (selected : List (I �
   ((clusterPredicateRows s axis color).map fun row => clauseDegreeBound s row selected).sum +
     ((clusterSelectedRemoteIncidences s axis color selected).map fun z => incidenceMaxTotalDegree s z.1).sum
 
-private theorem sum_one_map (xs : List α) : (xs.map fun _ => (1 : Nat)).sum = xs.length := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp [ih]; omega
-
 /-- Local assignment summation does not change the degree window. -/
 theorem schemeClusterSum_degreeBounds (s : Scheme I H) (eta gamma : H) (axis color : Nat)
     (selected : List (I × Bool))
@@ -167,21 +162,20 @@ theorem schemeClusterSum_degreeBounds (s : Scheme I H) (eta gamma : H) (axis col
     exact schemeLinearPart_degreeBounds s eta axis true z.1 (assignment bits) (hw z (List.mem_filter.mp hz).1)
   have h := degreeBounds_product_append s.width axis rows remotes _ _ (fun i => clauseDegreeBound s i selected)
     (fun _ => 0) (fun z => incidenceMaxTotalDegree s z.1) (fun _ => 1) hp hq
-  rw [GIR.FiniteSums.sum_map_zero,sum_one_map,Nat.zero_add] at h
+  rw [GIR.FiniteSums.sum_map_zero,GIR.FiniteSums.sum_const_nat,Nat.mul_one,Nat.zero_add] at h
   exact h
 
-private theorem sum_partition (xs : List α) (ks : List Nat) (key : α → Nat)
-    (f : α → Nat) (hn : ks.Nodup) (hm : ∀ x ∈ xs, key x ∈ ks) :
-    (ks.map fun j => ((xs.filter fun x => key x == j).map f).sum).sum = (xs.map f).sum := by
-  simpa using GIR.FiniteSums.sum_partition xs ks (fun x => some (key x)) f hn
-    (fun x hx => ⟨key x, hm x hx, rfl⟩)
-
-private theorem sum_filter_remote (xs : List (I × Bool)) (s : Scheme I H) :
-    ((xs.filter Prod.snd).map fun z => incidenceMaxTotalDegree s z.1).sum =
-      (xs.map (selectedIncidenceDegree s)).sum := by
-  induction xs with
-  | nil => rfl
-  | cons z xs ih => rcases z with ⟨i,b⟩; cases b <;> simp [selectedIncidenceDegree,ih]
+/-- The same weighted remote partition covers the degree budget (incidence
+weight) and selected occurrence count (unit weight). -/
+theorem sum_cluster_selectedRemote (s : Scheme I H) (axis : Nat) (xs : List (I × Bool))
+    (cost : I × Bool → Nat)
+    (hv : ∀ z ∈ xs, s.variables[(s.edge z.1).2]![axis]! < s.colors) :
+    ((List.range s.colors).map fun c =>
+      ((clusterSelectedRemoteIncidences s axis c xs).map cost).sum).sum =
+      ((xs.filter Prod.snd).map cost).sum := by
+  exact GIR.FiniteSums.sum_partition_filtered xs (List.range s.colors) Prod.snd
+    (fun z => s.variables[(s.edge z.1).2]![axis]!) cost List.nodup_range
+    (fun z hz => List.mem_range.mpr (hv z (List.mem_filter.mp hz).1))
 
 private theorem sum_budget_split (xs : List (I × Bool)) (s : Scheme I H) :
     (xs.map (unselectedIncidenceDegree s)).sum + (xs.map (selectedIncidenceDegree s)).sum =
@@ -201,43 +195,24 @@ private theorem sum_cluster_budget (s : Scheme I H) (axis : Nat) (xs : List (I �
       (xs.map fun z => incidenceMaxTotalDegree s z.1).sum := by
   unfold clusterDegreeBound clusterPredicateRows
   rw [GIR.FiniteSums.sum_map_add]
-  rw [sum_partition (List.range s.predicates.length) (List.range s.colors)
+  rw [GIR.FiniteSums.sum_partition_total (List.range s.predicates.length) (List.range s.colors)
     (fun row => s.predicates[row]![axis]!) (fun row => clauseDegreeBound s row xs)
     List.nodup_range (fun row h => List.mem_range.mpr (hc row (List.mem_range.mp h)))]
   unfold clauseDegreeBound clauseIncidenceChoices
-  rw [sum_partition xs (List.range s.predicates.length) (fun z => (s.edge z.1).1)
+  rw [GIR.FiniteSums.sum_partition_total xs (List.range s.predicates.length) (fun z => (s.edge z.1).1)
     (unselectedIncidenceDegree s) List.nodup_range (fun z hz => List.mem_range.mpr (hr z hz))]
-  have he : (List.range s.colors).map (fun c => ((clusterSelectedRemoteIncidences s axis c xs).map fun z => incidenceMaxTotalDegree s z.1).sum) =
-      (List.range s.colors).map (fun c => (((xs.filter Prod.snd).filter fun z => s.variables[(s.edge z.1).2]![axis]! == c).map fun z => incidenceMaxTotalDegree s z.1).sum) := by
-    apply List.map_congr_left
-    intro c _
-    simp only [clusterSelectedRemoteIncidences,List.filter_filter]
-    congr 3
-    funext z
-    rcases z with ⟨i,b⟩
-    simp [Bool.and_comm]
-  rw [he,sum_partition (xs.filter Prod.snd) (List.range s.colors)
-    (fun z => s.variables[(s.edge z.1).2]![axis]!) (fun z => incidenceMaxTotalDegree s z.1)
-    List.nodup_range (fun z hz => List.mem_range.mpr (hv z (List.mem_filter.mp hz).1)),sum_filter_remote,sum_budget_split]
+  rw [sum_cluster_selectedRemote s axis xs _ hv,
+    GIR.FiniteSums.sum_filter_weight]
+  exact sum_budget_split xs s
 
 private theorem sum_cluster_remote_count (s : Scheme I H) (axis : Nat) (xs : List (I × Bool))
     (hv : ∀ z ∈ xs, s.variables[(s.edge z.1).2]![axis]! < s.colors) :
     ((List.range s.colors).map fun c => (clusterSelectedRemoteIncidences s axis c xs).length).sum =
       (xs.filter Prod.snd).length := by
-  have he : (List.range s.colors).map (fun c => (clusterSelectedRemoteIncidences s axis c xs).length) =
-      (List.range s.colors).map (fun c => (((xs.filter Prod.snd).filter fun z => s.variables[(s.edge z.1).2]![axis]! == c).map fun _ => 1).sum) := by
-    apply List.map_congr_left
-    intro c _
-    rw [sum_one_map]
-    congr 1
-    simp only [clusterSelectedRemoteIncidences,List.filter_filter]
-    congr 1
-    funext z
-    rcases z with ⟨i,b⟩
-    simp [Bool.and_comm]
-  rw [he,sum_partition (xs.filter Prod.snd) (List.range s.colors)
-    (fun z => s.variables[(s.edge z.1).2]![axis]!) (fun _ => 1)
-    List.nodup_range (fun z hz => List.mem_range.mpr (hv z (List.mem_filter.mp hz).1)),sum_one_map]
+  have h := sum_cluster_selectedRemote s axis xs (fun _ => 1) hv
+  simpa only [GIR.FiniteSums.sum_const_nat, Nat.mul_one] using h
+
+#print axioms sum_cluster_selectedRemote
 
 /-- The actual product over all clusters charges each incidence budget once
 and each selected remote occurrence once, without distinctness assumptions. -/

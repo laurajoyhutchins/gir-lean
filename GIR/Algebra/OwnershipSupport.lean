@@ -1,4 +1,5 @@
 import GIR.Algebra.OwnershipQuotient
+import GIR.Foundations.FiniteSums
 
 namespace GIR.Algebra
 
@@ -10,18 +11,12 @@ def ownerKeys (c : Nat) : Nat → List Exponent
   | 0 => (List.range (c+1)).map (fun d => [d])
   | a+1 => (List.range (c+2)).flatMap (fun d => (ownerKeys c a).map (d :: ·))
 
-private theorem sum_const_map (xs : List α) (n : Nat) :
-    (xs.map (fun _ => n)).sum = xs.length * n := by
-  induction xs with
-  | nil => simp
-  | cons x xs ih => simp [ih, Nat.add_mul, Nat.add_comm]
-
 theorem ownerKeys_length (c a : Nat) :
     (ownerKeys c a).length = (c+1)*(c+2)^a := by
   induction a with
   | zero => simp [ownerKeys]
   | succ a ih =>
-    simp only [ownerKeys, List.length_flatMap, List.length_map, sum_const_map,
+    simp only [ownerKeys, List.length_flatMap, List.length_map, GIR.FiniteSums.sum_const_nat,
       List.length_range, ih, Nat.pow_succ]
     ac_rfl
 
