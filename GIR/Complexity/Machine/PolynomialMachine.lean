@@ -275,6 +275,38 @@ theorem loop_eval (cap : List Bool) (axis K : Nat) (ws : List TermWords)
 
 /-- No callback premise remains: this is the actual finite polynomial
 iterator with all record decoding and contribution calls charged. -/
+/-- Persistent workspace, framed input and the maximum local term
+allowance bound the full polynomial command, including setup. -/
+def peakBudget (cap : List Bool) (axis K : Nat) (ws : List TermWords) (suffix : List Bool) : Nat :=
+  cap.length+(axis+1)+2*(K+1)+(Encoding.encodeList id (ws.map TermWords.payload)).length+
+    suffix.length+IndexedRecordTraversal.peakVisit TermWords.payload
+      (fun w => TermMachine.cost cap axis w (K+1)) ws+2
+
+theorem command_peak_eval (cap : List Bool) (axis K : Nat) (ws : List TermWords)
+    (base : Data) (h : bounded cap axis K ws base) (suffix : List Bool)
+    (v pr f : Bool) :
+    ∃ t next, t ≤ 3+budget cap axis K ws ∧ bounded cap axis K [] next ∧
+      totals next = ownedScanFold (toNat cap) axis (ws.map TermWords.term) (totals base) ∧
+      ProducerControl.PeakEval (peakBudget cap axis K ws suffix) command t
+        (RecordPrograms.state ports base v pr f (encodeRecords (ws.map TermWords.payload) ++ suffix) [])
+        (RecordPrograms.state ports next false true false suffix []) := by
+  obtain ⟨t,next,ht,hb,hval,hloop⟩ := loop_peak_eval cap axis K ws base h suffix
+  let L := (Encoding.encodeList id (ws.map TermWords.payload)).length
+  let C := IndexedRecordTraversal.peakVisit TermWords.payload (fun w => TermMachine.cost cap axis w (K+1)) ws
+  let S := cap.length+(axis+1)+2*(K+1)+L+suffix.length+C
+  have hw := workspace_bits_le cap axis K ws base h
+  have hf := IndexedRecordTraversal.state_space_le ports (IndexedRecordTraversal.workspace ports base)
+    v pr f (Encoding.encodeList id (ws.map TermWords.payload) ++ suffix) []
+  rw [IndexedRecordTraversal.state_workspace] at hf
+  simp only [List.length_append,List.length_nil,Nat.add_zero] at hf
+  have hstart : stackBits (RecordPrograms.state ports base v pr f
+      (Encoding.encodeList id (ws.map TermWords.payload) ++ suffix) []).stacks ≤ S := by
+    dsimp [S,L]
+    omega
+  exact ⟨1+(1+t),next,by omega,hb,hval,
+    IndexedRecordTraversal.setup_peak ports TermMachine.command (ws.map TermWords.payload)
+      suffix base next v pr f S t hstart hloop⟩
+
 theorem command_eval (cap : List Bool) (axis K : Nat) (ws : List TermWords)
     (base : Data) (h : bounded cap axis K ws base) (suffix : List Bool)
     (v pr f : Bool) :
@@ -283,10 +315,8 @@ theorem command_eval (cap : List Bool) (axis K : Nat) (ws : List TermWords)
       Eval command t
         (RecordPrograms.state ports base v pr f (encodeRecords (ws.map TermWords.payload) ++ suffix) [])
         (RecordPrograms.state ports next false true false suffix []) := by
-  obtain ⟨t,next,ht,hb,hval,hloop⟩ := loop_eval cap axis K ws base h suffix
-  refine ⟨1+(1+t),next,by omega,hb,hval,?_⟩
-  exact Eval.seq (RecordPrograms.set_found_eval ports base v pr f false _ [])
-    (Eval.seq (RecordPrograms.pop_list_eval ports base (ws.map TermWords.payload) suffix v pr) hloop)
+  obtain ⟨t,next,ht,hb,hval,he⟩ := command_peak_eval cap axis K ws base h suffix v pr f
+  exact ⟨t,next,ht,hb,hval,he.1⟩
 
 def program := compiled command 0 7
 
