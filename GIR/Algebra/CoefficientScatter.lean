@@ -142,48 +142,6 @@ theorem countedScatter_eq (c a : Nat) (left right : Array Int) :
 def scatterTerm (c a : Nat) (acc : Array Int) (t : Exponent × Int) : Array Int :=
   scatterStep acc ((project c a t.1).map (index c a)) t.2
 
-def pack (c a : Nat) (p : Poly) : Array Int :=
-  p.foldl (scatterTerm c a) (Array.replicate (cells c a) 0)
-
-private theorem packFold_size (c a : Nat) (p : Poly) (acc : Array Int) :
-    (p.foldl (scatterTerm c a) acc).size = acc.size := by
-  induction p generalizing acc with
-  | nil => rfl
-  | cons t p ih => simp [ih, scatterTerm, scatterStep_size]
-
-theorem pack_size (c a : Nat) (p : Poly) : (pack c a p).size = cells c a := by
-  simp [pack, packFold_size]
-
-private theorem packFold_read (c a : Nat) (p : Poly) (acc : Array Int) (k : Nat) (h : k < acc.size) :
-    arrayRead (p.foldl (scatterTerm c a) acc) k = arrayRead acc k +
-      observe (pull c a (fun j => if j = k then 1 else 0)) p := by
-  induction p generalizing acc with
-  | nil => simp [observe]
-  | cons t p ih =>
-    rcases t with ⟨e,z⟩
-    simp only [List.foldl_cons]
-    rw [ih _ (by simpa [scatterTerm, scatterStep_size] using h)]
-    unfold scatterTerm
-    rw [scatterStep_read _ _ _ _ h]
-    change _ = arrayRead acc k + (z * pull c a (fun j => if j = k then 1 else 0) e +
-      observe (pull c a (fun j => if j = k then 1 else 0)) p)
-    cases hp : project c a e with
-    | none => simp [hp, pull]
-    | some r => by_cases hr : index c a r = k <;> simp [hp, pull, hr] <;> omega
-
-theorem pack_correct (c a : Nat) (p : Poly) : arrayTable c a (pack c a p) = dense c a p := by
-  funext k
-  change arrayRead (pack c a p) k.val = dense c a p k
-  have hk : k.val < (Array.replicate (cells c a) (0 : Int)).size := by simp
-  unfold pack
-  rw [packFold_read _ _ _ _ _ hk]
-  rw [arrayRead_replicate_zero _ _ k.isLt, Int.zero_add]
-  rfl
-
-theorem scatter_pack_correct (c a : Nat) (p q : Poly) :
-    arrayTable c a (scatter c a (pack c a p) (pack c a q)) = dense c a (mul p q) := by
-  rw [scatter_correct, pack_correct, pack_correct, dense_mul]
-
 /-- Successful targets are physically in range; no admitted update is lost. -/
 theorem cellProduct_lt (c a i j k : Nat) (h : cellProduct c a i j = some k) : k < cells c a := by
   unfold cellProduct combine at h
@@ -194,41 +152,114 @@ theorem cellProduct_lt (c a i j k : Nat) (h : cellProduct c a i j = some k) : k 
     rw [← h]
     exact project_index_lt _ _ _ _ hp
 
-/-- Preserve the original product seed and factor order. -/
-def scatterProduct (c a u : Nat) (ps : List Poly) : Array Int :=
-  ps.foldl (fun acc p => scatter c a acc (pack c a p)) (pack c a (scalar u 1))
-
-private theorem scatterFold_correct (c a : Nat) (ps : List Poly) (p : Poly) (acc : Array Int)
-    (h : arrayTable c a acc = dense c a p) :
-    arrayTable c a (ps.foldl (fun x q => scatter c a x (pack c a q)) acc) = dense c a (ps.foldl mul p) := by
-  induction ps generalizing acc p with
+/-- One compositional fold theorem for all factor and assignment traversals. -/
+theorem fold_refines {α β γ : Type} (R : β → γ → Prop)
+    (f : β → α → β) (g : γ → α → γ) (xs : List α) (p : β) (q : γ)
+    (h : R p q) (step : ∀ p q x, x ∈ xs → R p q → R (f p x) (g q x)) :
+    R (xs.foldl f p) (xs.foldl g q) := by
+  induction xs generalizing p q with
   | nil => exact h
-  | cons q qs ih =>
-    simp only [List.foldl_cons]
-    apply ih
-    rw [scatter_correct, h, pack_correct, dense_mul]
+  | cons x xs ih =>
+    exact ih _ _ (step p q x (by simp) h) (fun p q y hy => step p q y (List.mem_cons_of_mem _ hy))
 
-theorem scatterProduct_correct (c a u : Nat) (ps : List Poly) :
-    arrayTable c a (scatterProduct c a u ps) = dense c a (product u ps) :=
-  scatterFold_correct c a ps _ _ (pack_correct c a _)
+def zeroArray (c a : Nat) : Array Int := Array.replicate (cells c a) 0
 
-theorem scatterProduct_owned (c a u : Nat) (ps : List Poly) :
-    ownedTable c a (arrayTable c a (scatterProduct c a u ps)) = ownedSum c a (product u ps) := by
-  rw [scatterProduct_correct, dense_owned]
+def Refines (c a : Nat) (xs : Array Int) (p : Poly) : Prop :=
+  xs.size = cells c a ∧ arrayTable c a xs = dense c a p
+
+theorem zero_refines (c a : Nat) : Refines c a (zeroArray c a) [] := by
+  refine ⟨by simp [zeroArray], ?_⟩
+  funext k
+  exact arrayRead_replicate_zero _ _ k.isLt
+
+theorem term_refines (c a : Nat) (xs : Array Int) (p : Poly) (e : Exponent) (z : Int)
+    (h : Refines c a xs p) : Refines c a (scatterTerm c a xs (e,z)) (insertTerm e z p) := by
+  refine ⟨by rw [scatterTerm, scatterStep_size, h.1], ?_⟩
+  funext k
+  change arrayRead (scatterTerm c a xs (e,z)) k.val = observe (pull c a (fun j => if j = k.val then 1 else 0)) (insertTerm e z p)
+  unfold scatterTerm
+  rw [scatterStep_read _ _ _ _ (by rw [h.1]; exact k.isLt), observe_insert]
+  have hv := congrFun h.2 k
+  change arrayRead xs k.val = observe (pull c a (fun j => if j = k.val then 1 else 0)) p at hv
+  rw [hv]
+  cases hp : project c a e with
+  | none => simp [hp, pull]
+  | some r => by_cases hr : index c a r = k.val <;> simp [hp, pull, hr] <;> omega
+
+def scalarArray (c a u : Nat) (z : Int) : Array Int :=
+  scatterTerm c a (zeroArray c a) (List.replicate u 0,z)
+
+theorem scalar_refines (c a u : Nat) (z : Int) : Refines c a (scalarArray c a u z) (scalar u z) :=
+  term_refines _ _ _ _ _ _ (zero_refines c a)
+
+def addArray (c a : Nat) (xs ys : Array Int) : Array Int :=
+  Array.ofFn (n := cells c a) fun i => arrayRead xs i.val + arrayRead ys i.val
+
+def negArray (c a : Nat) (xs : Array Int) : Array Int :=
+  Array.ofFn (n := cells c a) fun i => -arrayRead xs i.val
+
+private theorem arrayTable_ofFn (c a : Nat) (f : Table c a) : arrayTable c a (Array.ofFn f) = f := by
+  funext i
+  unfold arrayTable arrayRead
+  rw [Array.getElem?_eq_getElem (by simp), Array.getElem_ofFn]
+  rfl
+
+theorem add_refines (c a : Nat) (xs ys : Array Int) (p q : Poly)
+    (hp : Refines c a xs p) (hq : Refines c a ys q) : Refines c a (addArray c a xs ys) (add p q) := by
+  refine ⟨by simp [addArray], ?_⟩
+  unfold addArray
+  rw [arrayTable_ofFn]
+  funext i
+  rw [dense_add]
+  change arrayTable c a xs i + arrayTable c a ys i = _
+  rw [hp.2, hq.2]
+
+theorem neg_refines (c a : Nat) (xs : Array Int) (p : Poly)
+    (hp : Refines c a xs p) : Refines c a (negArray c a xs) (neg p) := by
+  refine ⟨by simp [negArray], ?_⟩
+  unfold negArray
+  rw [arrayTable_ofFn]
+  funext i
+  rw [dense_neg]
+  exact congrArg Neg.neg (congrFun hp.2 i)
+
+theorem mul_refines (c a : Nat) (xs ys : Array Int) (p q : Poly)
+    (hp : Refines c a xs p) (hq : Refines c a ys q) : Refines c a (scatter c a xs ys) (mul p q) := by
+  exact ⟨scatter_size _ _ _ _, by rw [scatter_correct, hp.2, hq.2, dense_mul]⟩
+
+/-- Product over already dense factors; no sparse packing in this path. -/
+def productArray (c a u : Nat) (ps : List (Array Int)) : Array Int :=
+  ps.foldl (scatter c a) (scalarArray c a u 1)
+
+theorem productFold_refines {α : Type} (c a : Nat) (xs : List α)
+    (f : α → Array Int) (g : α → Poly) (p : Array Int) (q : Poly)
+    (seed : Refines c a p q) (h : ∀ x ∈ xs, Refines c a (f x) (g x)) :
+    Refines c a ((xs.map f).foldl (scatter c a) p) ((xs.map g).foldl mul q) := by
+  rw [List.foldl_map, List.foldl_map]
+  apply fold_refines (Refines c a) _ _ _ _ _ seed
+  intro p q x hx hr
+  exact mul_refines _ _ _ _ _ _ hr (h x hx)
+
+theorem product_refines {α : Type} (c a u : Nat) (xs : List α)
+    (f : α → Array Int) (g : α → Poly) (h : ∀ x ∈ xs, Refines c a (f x) (g x)) :
+    Refines c a (productArray c a u (xs.map f)) (product u (xs.map g)) :=
+  productFold_refines c a xs f g _ _ (scalar_refines c a u 1) h
 
 example : scatter 1 0 #[2,3] #[4,-2] = #[8,8] := by decide
 example : scatter 1 0 #[0,3] #[0,-2] = #[0,0] := by decide
 example : scatter 0 0 #[7] #[-3] = #[-21] := by decide
-example : pack 2 1 [([3,2,0],7),([9,2,100],-7),([3,3],19)] = Array.replicate 12 0 := by decide
+example : ([([3,2,0],7),([9,2,100],-7),([3,3],19)] : Poly).foldl
+    (scatterTerm 2 1) (zeroArray 2 1) = Array.replicate 12 0 := by decide
 example : (countedScatter 2 1 #[] #[]).2 = 144 := by decide
 
 #print axioms scatter_size
 #print axioms scatter_correct
 #print axioms countedScatter_eq
-#print axioms pack_size
-#print axioms pack_correct
-#print axioms scatter_pack_correct
 #print axioms cellProduct_lt
-#print axioms scatterProduct_correct
-#print axioms scatterProduct_owned
+#print axioms term_refines
+#print axioms scalar_refines
+#print axioms add_refines
+#print axioms neg_refines
+#print axioms mul_refines
+#print axioms product_refines
 end GIR.Algebra.OwnershipQuotient
