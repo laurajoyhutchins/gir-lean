@@ -128,6 +128,8 @@ import GIR.Complexity.PreparedContractProduction
 import GIR.Complexity.PreparedBatchProduction
 
 import GIR.Complexity.ScheduledDFS
+import GIR.Complexity.CoarseSimulationArithmetic
+import GIR.Complexity.CoarseSimulation
 
 import GIR.Complexity.BinomialCounterAdvance
 import GIR.Complexity.BinomialMachineReset
