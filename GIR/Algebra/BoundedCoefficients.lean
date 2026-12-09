@@ -33,32 +33,6 @@ theorem owner_findIdx (c : Nat) (e : Exponent) :
     owner c e = e.findIdx? (fun d => d ≤ c) := by
   simpa [owner] using (List.findIdx?_eq_fst_find?_zipIdx (xs := e) (p := fun d => decide (d ≤ c))).symm
 
-def ownedKey (c : Nat) : Nat → List Nat → Bool
-  | _, [] => false
-  | 0, x :: _ => x ≤ c
-  | a+1, x :: xs => (x == c+1) && ownedKey c a xs
-
-theorem project_owned (c a : Nat) (e : Exponent) :
-    ((project c a e).any (ownedKey c a)) = (owner c e == some a) := by
-  rw [owner_findIdx]
-  induction a generalizing e with
-  | zero =>
-    cases e with
-    | nil => rfl
-    | cons x xs =>
-      by_cases hx : x ≤ c <;> simp [project, ownedKey, List.findIdx?_cons, hx]
-  | succ a ih =>
-    cases e with
-    | nil => rfl
-    | cons x xs =>
-      simp only [project, List.findIdx?_cons]
-      by_cases hx : x ≤ c
-      · cases project c a xs <;> simp [ownedKey, hx, Nat.min_eq_right (show x ≤ c+1 by omega), show x ≠ c+1 by omega]
-      · have hs : min (c+1) x = c+1 := Nat.min_eq_left (by omega)
-        have hi := ih xs
-        cases hf : xs.findIdx? (fun d => d ≤ c) <;>
-          cases hp : project c a xs <;> simp [hp, hf, ownedKey, hx, hs] at hi ⊢ <;> exact hi
-
 /-- Indexed multiplication of two quotient basis cells. -/
 def cellProduct (c a i j : Nat) : Option Nat :=
   (combine c a (decode c a i) (decode c a j)).map (index c a)
@@ -198,35 +172,43 @@ theorem cells_base_le (c a : Nat) : c+1 ≤ cells c a := by
     simp only [cells]
     exact Nat.le_trans ih (Nat.le_mul_of_pos_left _ (by omega))
 
-theorem owned_decode_iff (c a i : Nat) (hi : i < cells c a) :
-    ownedKey c a (decode c a i) = true ↔ cells c a - (c+1) ≤ i := by
-  induction a generalizing i with
-  | zero => simp [ownedKey, decode, cells] at hi ⊢; omega
+theorem project_owned_index (c a : Nat) (e : Exponent) :
+    ((project c a e).any (fun p => decide (cells c a - (c+1) ≤ index c a p))) = (owner c e == some a) := by
+  rw [owner_findIdx]
+  induction a generalizing e with
+  | zero =>
+    cases e with
+    | nil => rfl
+    | cons x xs =>
+      by_cases hx : x ≤ c <;> simp [project, cells, List.findIdx?_cons, hx]
   | succ a ih =>
-    have hpos := cells_pos c a
-    have hm := Nat.mod_lt i hpos
-    have hd : i / cells c a < c+2 := (Nat.div_lt_iff_lt_mul hpos).2 hi
-    have hb := cells_base_le c a
-    have hsplit := Nat.div_add_mod i (cells c a)
-    have hmul : cells c a*(c+1) + cells c a = (c+2)*cells c a := by
-      rw [Nat.mul_comm (c+2)]; exact (Nat.mul_succ (cells c a) (c+1)).symm
-    simp only [decode, ownedKey, Bool.and_eq_true, beq_iff_eq, ih _ hm, cells]
-    constructor
-    · rintro ⟨h,hr⟩
-      rw [h] at hsplit
-      rw [← hmul]
-      omega
-    · intro h
-      have hq : i / cells c a = c+1 := by
-        by_cases hn : i / cells c a = c+1
-        · exact hn
-        · have hle : i / cells c a + 1 ≤ c+1 := by omega
-          have hx := Nat.mul_le_mul_left (cells c a) hle
-          rw [Nat.mul_add, Nat.mul_one] at hx
-          omega
-      rw [hq] at hsplit
-      rw [← hmul] at h
-      exact ⟨hq, by omega⟩
+    cases e with
+    | nil => rfl
+    | cons x xs =>
+      have hb := cells_base_le c a
+      have hmul : (c+1)*cells c a + cells c a = (c+2)*cells c a := by
+        rw [Nat.mul_comm (c+2), Nat.mul_succ, Nat.mul_comm (cells c a) (c+1)]
+      have h := ih xs
+      cases hp : project c a xs with
+      | none =>
+        simp [hp] at h
+        by_cases hx : x ≤ c
+        · simp [project, hp, List.findIdx?_cons, hx]
+        · cases hf : xs.findIdx? (fun d => d ≤ c) <;> simp [hf] at h <;> simp [project, List.findIdx?_cons, *]
+      | some p =>
+        have hi := project_index_lt c a xs p hp
+        by_cases hx : x ≤ c
+        · have hmin : min (c+1) x = x := Nat.min_eq_right (by omega)
+          have hle := Nat.mul_le_mul_right (cells c a) (show x+1 ≤ c+1 by omega)
+          rw [Nat.add_mul, Nat.one_mul] at hle
+          have hlt : ¬ (c+2)*cells c a ≤ x*cells c a + index c a p + (c+1) := by omega
+          simp [project, hp, List.findIdx?_cons, hx, hmin, cells, index, hlt]
+        · have hmin : min (c+1) x = c+1 := Nat.min_eq_left (by omega)
+          have he : ((c+2)*cells c a - (c+1) ≤ (c+1)*cells c a + index c a p) ↔
+            cells c a - (c+1) ≤ index c a p := by omega
+          simp only [project, hp, Option.map_some, Option.any_some, index, cells, hmin, he]
+          simp [hp] at h
+          cases hf : xs.findIdx? (fun d => d ≤ c) <;> simp [hf] at h <;> simp [List.findIdx?_cons, *]
 
 private theorem cellSum_suffix (b n : Nat) (f : Nat → Int) :
     cellSum (b+n) (fun i => if b ≤ i then f i else 0) =
@@ -248,26 +230,20 @@ theorem dense_owned (c a : Nat) (p : Poly) : ownedTable c a (dense c a p) = owne
   let b := cells c a - (c+1)
   have hb : b+(c+1) = cells c a := Nat.sub_add_cancel (cells_base_le c a)
   rw [← cellSum_suffix b (c+1), hb]
-  have hscan : cellSum (cells c a) (fun i => if b ≤ i then read c a (dense c a p) i else 0) =
-      cellSum (cells c a) (fun i => (if ownedKey c a (decode c a i) then 1 else 0) * read c a (dense c a p) i) := by
+  have hweight : cellSum (cells c a) (fun i => if b ≤ i then read c a (dense c a p) i else 0) =
+      cellSum (cells c a) (fun i => (if b ≤ i then 1 else 0) * read c a (dense c a p) i) := by
     apply cellSum_congr
-    intro i hi
-    have h := owned_decode_iff c a i hi
-    by_cases hbi : b ≤ i
-    · have ht : ownedKey c a (decode c a i) = true := h.mpr hbi
-      simp [hbi, ht]
-    · have ht : ownedKey c a (decode c a i) = false := by
-        cases he : ownedKey c a (decode c a i) <;> simp_all [b]
-      simp [hbi, ht]
-  rw [hscan, ← dense_observe, ownedSum_observe]
+    intro i _
+    split <;> simp
+  rw [hweight, ← dense_observe, ownedSum_observe]
   apply observe_congr
   intro e
-  have h := project_owned c a e
+  have h := project_owned_index c a e
   cases hp : project c a e with
   | none => simp [hp] at h; simp [pull, hp, h]
   | some r =>
     simp only [hp, Option.any_some] at h
-    simp [pull, hp, decode_index c a r (project_idem c a e r hp), h]
+    simp [pull, hp, b, ← h]
 
 example : dense 2 1 [([7,2,0],3),([4,2,100],-3)] ⟨11,by decide⟩ = 0 := by decide
 example : ownedTable 2 1 (dense 2 1 [([3,2,8],-5),([1,1,0],9),([9,3,0],8)]) = -5 := by decide
@@ -279,12 +255,11 @@ example : ownedTable 0 0 (dense 0 0 [([0,17],4),([1,0],9),([],8)]) = 4 := by dec
 #print axioms dense_neg
 #print axioms dense_scalar
 #print axioms owner_findIdx
-#print axioms project_owned
 #print axioms pull_mul
 #print axioms projected_mul_observe
 #print axioms dense_observe
 #print axioms dense_mul
-#print axioms owned_decode_iff
+#print axioms project_owned_index
 #print axioms dense_owned
 
 end GIR.Algebra.OwnershipQuotient
