@@ -24,7 +24,9 @@ example : DegreeBounds 2 0 4 2 (product 2 [[([1,0],-3)],[([1,2],2)]]) := by
     intro t ht
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
     rcases ht with rfl | rfl <;> simp [DegreeBounds,StoredExponentsSatisfy]
-  exact degreeBounds_product 2 0 _ h
+  exact degreeBounds_product_map 2 0
+    ([([([1,0],-3)],1,1),([([1,2],2)],3,1)] : List (Poly × Nat × Nat))
+    Prod.fst (fun t => t.2.1) (fun t => t.2.2) h
 
 -- Width is the projection of the same structural support invariant.
 example {w a hi lo : Nat} {p : Poly} (h : DegreeBounds w a hi lo p) : WidthOK w p :=

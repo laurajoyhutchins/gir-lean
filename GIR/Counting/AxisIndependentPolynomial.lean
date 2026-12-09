@@ -75,17 +75,6 @@ theorem markedReference_equiv_of_axis (s : Scheme I H) (eta : H)
   rw [observe_product_map_congr v (rowIncidences s row) _ _
     (fun i _ => markedUnsatisfied_axis_independent s eta a b i x)]
 
-private theorem product_degree_map (w a : Nat) (xs : List α) (p : α → Poly)
-    (hi : α → Nat) (h : ∀ t ∈ xs, DegreeBounds w a (hi t) 0 (p t)) :
-    DegreeBounds w a (xs.map hi).sum 0 (product w (xs.map p)) := by
-  let fs := xs.map fun t => (p t,hi t,(0 : Nat))
-  have hf : ∀ t ∈ fs, DegreeBounds w a t.2.1 t.2.2 t.1 := by
-    intro t ht
-    obtain ⟨v,hv,rfl⟩ := List.mem_map.mp ht
-    exact h v hv
-  have hz : (xs.map (fun _ => (0 : Nat))).sum = 0 := by induction xs <;> simp_all
-  simpa [fs,List.map_map,Function.comp_def,hz] using degreeBounds_product w a fs hf
-
 private theorem markedUnsatisfied_degree (s : Scheme I H) (eta : H) (a : Nat)
     (i : I) (x : Nat → Bool)
     (hw : ∀ t ∈ s.terms i, t.degree.length = s.width) :
@@ -114,16 +103,18 @@ theorem markedReference_degreeBounds (s : Scheme I H) (n cap : Nat) (f : GIR.CNF
   let cost := fun row => ((rowIncidences s row).map (incidenceMaxTotalDegree s)).sum
   have hrow (row : Nat) :
       DegreeBounds s.width a (cost row) 0 (schemeMarkedClause s eta a row x) := by
-    have hp := product_degree_map s.width a (rowIncidences s row)
-      (fun i => markedUnsatisfied s eta a i x) (incidenceMaxTotalDegree s)
+    have hp := degreeBounds_product_map s.width a (rowIncidences s row)
+      (fun i => markedUnsatisfied s eta a i x) (incidenceMaxTotalDegree s) (fun _ => 0)
       (fun i hi => markedUnsatisfied_degree s eta a i x
         (fun t ht => (h.wellFormedGeographicExponent i (List.mem_filter.mp hi).1 t ht).1))
+    rw [GIR.FiniteSums.sum_map_zero] at hp
     unfold schemeMarkedClause
     exact degreeBounds_add _ _
       (degreeBounds_mono (degreeBounds_scalar s.width a 1) (Nat.zero_le _) (Nat.le_refl _))
       (degreeBounds_neg _ hp)
-  have hp := product_degree_map s.width a (List.range s.predicates.length)
-    (fun row => schemeMarkedClause s eta a row x) cost (fun row _ => hrow row)
+  have hp := degreeBounds_product_map s.width a (List.range s.predicates.length)
+    (fun row => schemeMarkedClause s eta a row x) cost (fun _ => 0) (fun row _ => hrow row)
+  rw [GIR.FiniteSums.sum_map_zero] at hp
   have hperm := groupByKey_perm_of_coverage (fun i => (s.edge i).1) (List.range s.predicates.length)
     s.incidences List.nodup_range (fun i hi => List.mem_range.mpr (by
       rw [h.dimensions.2]

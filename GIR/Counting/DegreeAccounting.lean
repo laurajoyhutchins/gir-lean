@@ -78,17 +78,6 @@ theorem schemeLinearPart_degreeBounds (s : Scheme I H) (eta : H) (axis : Nat)
 
 /-! Clause and cluster accounting. -/
 
-private theorem window_product_map (w a : Nat) (xs : List α)
-    (f : α → Poly) (hi lo : α → Nat)
-    (h : ∀ x ∈ xs, DegreeBounds w a (hi x) (lo x) (f x)) :
-    DegreeBounds w a (xs.map hi).sum (xs.map lo).sum (product w (xs.map f)) := by
-  let fs := xs.map fun x => (f x, hi x, lo x)
-  have hf : ∀ t ∈ fs, DegreeBounds w a t.2.1 t.2.2 t.1 := by
-    intro t ht
-    obtain ⟨x,hx,rfl⟩ := List.mem_map.mp ht
-    exact h x hx
-  simpa [fs,List.map_map,Function.comp_def] using degreeBounds_product w a fs hf
-
 def unselectedIncidenceDegree (s : Scheme I H) (z : I × Bool) : Nat :=
   if z.2 then 0 else incidenceMaxTotalDegree s z.1
 
@@ -126,7 +115,7 @@ theorem schemeClausePart_degreeBounds (s : Scheme I H) (eta : H) (axis row : Nat
       split
       · exact degreeBounds_add _ _ (degreeBounds_mono (degreeBounds_scalar s.width axis 1) (Nat.zero_le _) (Nat.le_refl _)) (degreeBounds_neg _ hl')
       · exact hl'
-  have hp := window_product_map s.width axis ins f (unselectedIncidenceDegree s) (fun _ => 0) hf
+  have hp := degreeBounds_product_map s.width axis ins f (unselectedIncidenceDegree s) (fun _ => 0) hf
   rw [GIR.FiniteSums.sum_map_zero] at hp
   have hn := degreeBounds_neg _ hp
   change DegreeBounds s.width axis (ins.map (unselectedIncidenceDegree s)).sum 0
@@ -150,23 +139,6 @@ private theorem sum_one_map (xs : List α) : (xs.map fun _ => (1 : Nat)).sum = x
   induction xs with
   | nil => rfl
   | cons x xs ih => simp [ih]; omega
-
-/-- Product window for heterogeneous clause and remote lists. -/
-private theorem window_product_two (w a : Nat) (ps : List α) (qs : List β)
-    (f : α → Poly) (g : β → Poly) (hi lo : α → Nat) (hj lj : β → Nat)
-    (hp : ∀ x ∈ ps, DegreeBounds w a (hi x) (lo x) (f x))
-    (hq : ∀ x ∈ qs, DegreeBounds w a (hj x) (lj x) (g x)) :
-    DegreeBounds w a ((ps.map hi).sum + (qs.map hj).sum)
-      ((ps.map lo).sum + (qs.map lj).sum) (product w (ps.map f ++ qs.map g)) := by
-  let fs := (ps.map fun x => (f x,hi x,lo x)) ++ (qs.map fun x => (g x,hj x,lj x))
-  have h : ∀ t ∈ fs, DegreeBounds w a t.2.1 t.2.2 t.1 := by
-    intro t ht
-    rcases List.mem_append.mp ht with ht | ht
-    · obtain ⟨x,hx,rfl⟩ := List.mem_map.mp ht
-      exact hp x hx
-    · obtain ⟨x,hx,rfl⟩ := List.mem_map.mp ht
-      exact hq x hx
-  simpa [fs,List.map_map,Function.comp_def] using degreeBounds_product w a fs h
 
 /-- Local assignment summation does not change the degree window. -/
 theorem schemeClusterSum_degreeBounds (s : Scheme I H) (eta gamma : H) (axis color : Nat)
@@ -193,7 +165,7 @@ theorem schemeClusterSum_degreeBounds (s : Scheme I H) (eta gamma : H) (axis col
       (schemeLinearPart s eta axis true z.1 (assignment bits)) := by
     intro z hz
     exact schemeLinearPart_degreeBounds s eta axis true z.1 (assignment bits) (hw z (List.mem_filter.mp hz).1)
-  have h := window_product_two s.width axis rows remotes _ _ (fun i => clauseDegreeBound s i selected)
+  have h := degreeBounds_product_append s.width axis rows remotes _ _ (fun i => clauseDegreeBound s i selected)
     (fun _ => 0) (fun z => incidenceMaxTotalDegree s z.1) (fun _ => 1) hp hq
   rw [GIR.FiniteSums.sum_map_zero,sum_one_map,Nat.zero_add] at h
   exact h
@@ -278,7 +250,7 @@ theorem schemeContractProduct_degreeBounds (s : Scheme I H) (eta gamma : H) (axi
     DegreeBounds s.width axis (selected.map fun z => incidenceMaxTotalDegree s z.1).sum
       (selected.filter Prod.snd).length
       (product s.width ((List.range s.colors).map fun color => schemeClusterSum s eta gamma axis color selected)) := by
-  have h := window_product_map s.width axis (List.range s.colors)
+  have h := degreeBounds_product_map s.width axis (List.range s.colors)
     (fun color => schemeClusterSum s eta gamma axis color selected)
     (fun color => clusterDegreeBound s axis color selected)
     (fun color => (clusterSelectedRemoteIncidences s axis color selected).length)

@@ -12,7 +12,7 @@ example : owner 0 [1, 1] = none := by decide
 example : ownedSum 1 0 [([1, 0], -3), ([2, 0], 5)] = -3 := by decide
 
 #check GIR.Algebra.PolyEq
-#check GIR.Algebra.degreeBounds_product
+#check GIR.Algebra.degreeBounds_product_map
 #check GIR.Algebra.sum_ownedSum_eq_atOne_of_admissibleSupport
 
 end GIRTests.Algebra

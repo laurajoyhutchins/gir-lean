@@ -1,4 +1,5 @@
 import GIR.Algebra.CoefficientOwner
+import GIR.Foundations.FiniteSums
 
 /-! Support invariants for the actual sparse signed polynomial operations.
 No positivity or canonical-key assumption is required. -/
@@ -220,26 +221,42 @@ theorem degreeBounds_mul {w a h₁ h₂ l₁ l₂ : Nat} (p q : Poly)
     have hlf := hf.2.2 ha
     omega
 
-/-- Product over factors carrying individual degree windows. Annotation is
-proof-only; the executable still uses the original list of polynomials. -/
-private theorem degreeWindow_fold (w a : Nat) (fs : List (Poly × Nat × Nat))
-    (p : Poly) (hi lo : Nat) (hp : DegreeBounds w a hi lo p)
-    (hf : ∀ t ∈ fs, DegreeBounds w a t.2.1 t.2.2 t.1) :
-    DegreeBounds w a (hi+(fs.map fun t => t.2.1).sum) (lo+(fs.map fun t => t.2.2).sum)
-      ((fs.map Prod.fst).foldl mul p) := by
-  induction fs generalizing p hi lo with
-  | nil => simpa using hp
-  | cons t fs ih =>
-    have ht := hf t (by simp)
-    have hr := ih (mul p t.1) (hi+t.2.1) (lo+t.2.2) (degreeBounds_mul p t.1 hp ht)
-      (fun s hs => hf s (by simp [hs]))
-    simpa [Nat.add_assoc] using hr
+/-- Extend an arbitrary product accumulator by a mapped list of factors,
+charging the two degree bounds independently, once per occurrence. -/
+theorem degreeBounds_fold_map (w a : Nat) (xs : List α) (f : α → Poly)
+    (upper lower : α → Nat) (p : Poly) (hi lo : Nat)
+    (hp : DegreeBounds w a hi lo p)
+    (hf : ∀ x ∈ xs, DegreeBounds w a (upper x) (lower x) (f x)) :
+    DegreeBounds w a (hi + (xs.map upper).sum) (lo + (xs.map lower).sum)
+      ((xs.map f).foldl mul p) := by
+  rw [List.foldl_map]
+  exact GIR.FiniteSums.foldl_accumulate_bounds xs (fun acc x => mul acc (f x))
+    upper lower (fun acc h l => DegreeBounds w a h l acc) p hi lo hp
+    (fun x hx acc h l ha => degreeBounds_mul acc (f x) ha (hf x hx))
 
-theorem degreeBounds_product (w a : Nat) (fs : List (Poly × Nat × Nat))
-    (hf : ∀ t ∈ fs, DegreeBounds w a t.2.1 t.2.2 t.1) :
-    DegreeBounds w a ((fs.map fun t => t.2.1).sum) ((fs.map fun t => t.2.2).sum)
-      (product w (fs.map Prod.fst)) := by
-  simpa [product] using degreeWindow_fold w a fs (scalar w 1) 0 0 (degreeBounds_scalar w a 1) hf
+/-- Canonical mapped product theorem. No auxiliary annotated polynomial list. -/
+theorem degreeBounds_product_map (w a : Nat) (xs : List α) (f : α → Poly)
+    (upper lower : α → Nat)
+    (hf : ∀ x ∈ xs, DegreeBounds w a (upper x) (lower x) (f x)) :
+    DegreeBounds w a (xs.map upper).sum (xs.map lower).sum (product w (xs.map f)) := by
+  simpa [product] using degreeBounds_fold_map w a xs f upper lower
+    (scalar w 1) 0 0 (degreeBounds_scalar w a 1) hf
+
+/-- Concatenate two differently typed domains without constructing a
+tagged or annotated list of polynomials. -/
+theorem degreeBounds_product_append (w a : Nat) (xs : List α) (ys : List β)
+    (f : α → Poly) (g : β → Poly) (hi lo : α → Nat) (hj lj : β → Nat)
+    (hf : ∀ x ∈ xs, DegreeBounds w a (hi x) (lo x) (f x))
+    (hg : ∀ y ∈ ys, DegreeBounds w a (hj y) (lj y) (g y)) :
+    DegreeBounds w a ((xs.map hi).sum + (ys.map hj).sum)
+      ((xs.map lo).sum + (ys.map lj).sum) (product w (xs.map f ++ ys.map g)) := by
+  unfold product
+  rw [List.foldl_append]
+  exact degreeBounds_fold_map w a ys g hj lj _ _ _
+    (degreeBounds_product_map w a xs f hi lo hf) hg
+
+#print axioms degreeBounds_fold_map
+#print axioms degreeBounds_product_append
 
 /-- Every stored term has an owner once the aggregate budget is discharged. -/
 theorem degreeBounds_owner_exists {w a cap lo : Nat} {p : Poly}
@@ -279,7 +296,7 @@ theorem ownerFilter_eq_nil_of_axisDegree_gt_cap {w a hi lo cap : Nat} {p : Poly}
 #print axioms exponent_zipAdd_axis_eq
 #print axioms degreeBounds_scalar
 #print axioms degreeBounds_mul
-#print axioms degreeBounds_product
+#print axioms degreeBounds_product_map
 
 
 end GIR.Algebra
