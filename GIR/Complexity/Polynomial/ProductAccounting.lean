@@ -1,6 +1,6 @@
 /- Port of original MIT-licensed research: QueryStreamConstructiveLeaf.lean, revision 446b4bdc36340eea298111b1ce37e304cf19ae95, blob e29755a00ef470edde3fa8a0cf564fc4743247c1. See docs/milestones/prior-research.md. -/
 import GIR.Algebra.Evaluation
-import Mathlib.Tactic
+import Lean.Elab.Tactic.Omega
 
 /-! Adapt the historical represented product receipt to the actual left fold
 used by GIR.Algebra.product. The callback's receipt is a parameter, not

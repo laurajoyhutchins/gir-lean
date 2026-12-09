@@ -1,7 +1,7 @@
 import GIR.Complexity.Polynomial.ClusterStructuralCost
 import GIR.Counting.DegreeAccounting
 import GIR.Geography.Certification
-import Mathlib.Tactic
+import Lean.Elab.Tactic.Omega
 
 /-! Discharge the cluster-receipt factor premises using the existing
 native total-degree certificate. No separate marker axiom, cost oracle,

@@ -1,7 +1,7 @@
 import GIR.Complexity.Polynomial.ContractionCoefficientMass
 import GIR.Complexity.Polynomial.ClusterCoefficientMass
 import GIR.RobustRetrieval.RobustRetrievalPacket
-import Mathlib.Tactic
+import Lean.Elab.Tactic.Omega
 
 namespace GIR.Complexity
 open GIR.Counting GIR.Algebra GIR.Scheme GIR.RobustRetrieval

@@ -1,6 +1,6 @@
 import GIR.Complexity.Polynomial.ProductAccounting
 import GIR.Algebra.PolynomialSupport
-import Mathlib.Tactic
+import Lean.Elab.Tactic.Omega
 
 /-! Exact replay of the physical sparse-list insertion and nested product
 loops. The receipt counts visited insertion nodes and fold transitions.

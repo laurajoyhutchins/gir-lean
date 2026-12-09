@@ -35,6 +35,8 @@ for module, path in modules.items():
 deps = {}
 for module, path in modules.items():
     imports = re.findall(r"^import\s+([\w.]+)", path.read_text(), re.M)
+    if "Mathlib.Tactic" in imports:
+        raise SystemExit(f"Umbrella tactic import: {module}; import specific tactics instead")
     deps[module] = []
     for dep in imports:
         if dep.startswith("OAI.") and not (module.startswith("GIR.SAT.Sparsification") or module.startswith("GIR.Complexity.")):

@@ -1,7 +1,7 @@
 import GIR.Complexity.Polynomial.PolynomialOperations
 import GIR.Complexity.Polynomial.PolynomialSupportBounds
 import GIR.Algebra.PolynomialSupport
-import Mathlib.Tactic
+import Lean.Elab.Tactic.Omega
 
 /-! Compose the actual metered multiplication over the entire factor list.
 The running degree bound reserves the degree of every unprocessed factor.

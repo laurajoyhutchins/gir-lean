@@ -3,7 +3,8 @@ import GIR.Complexity.Parameters.AdviceBudget
 import GIR.Complexity.Geography.RetrievalCoefficientBounds
 import GIR.Complexity.Polynomial.ClusterCoefficientMass
 import GIR.RobustRetrieval.RobustRetrievalPacket
-import Mathlib.Tactic
+import Lean.Elab.Tactic.Omega
+import Mathlib.Tactic.Ring
 
 /-! Magnitude of the actual nested signed accumulator. All premises about
 contractions concern only enumerated flat advice; no bound on arbitrary
