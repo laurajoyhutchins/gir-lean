@@ -1,6 +1,6 @@
 import GIR.SAT.Sparsification.ReachableWidth
 
-namespace GIR.Sparsification.Traversal
+namespace GIR.SAT.Sparsification.Traversal
 
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SAT
@@ -64,4 +64,4 @@ theorem CompletedVisits.unique {M : Nat} {leaf : CNF (Fin n) → Option Nat}
 
 #print axioms runFuel_completedVisits
 #print axioms CompletedVisits.unique
-end GIR.Sparsification.Traversal
+end GIR.SAT.Sparsification.Traversal

@@ -1,7 +1,7 @@
 import Lean
 
 /-! Sparse signed polynomial operations and first-low-coordinate ownership, independent of retrieval. -/
-namespace GIR.Counting
+namespace GIR.Algebra
 
 abbrev Exponent := List Nat
 abbrev Poly := List (Exponent × Int)
@@ -70,7 +70,4 @@ theorem owner_exists_of_totalDegree_le (cap : Nat) (e : Exponent)
 #print axioms owner_exists_of_totalDegree_le
 
 
-/-! Compatibility names for active dependent milestones. Use canonical names in new proofs. -/
-abbrev owner_exists := @owner_exists_of_totalDegree_le
-
-end GIR.Counting
+end GIR.Algebra

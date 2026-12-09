@@ -1,6 +1,8 @@
 import GIR.Counting.RemoteFactorRegrouping
 import GIR.Counting.AssignmentMultiplicity
 
+open GIR.Algebra
+
 /-! Multiplicity-preserving grouping and binary selection reindexing.
 Neither requires a decidable equality on incidence identifiers. -/
 namespace GIR.Counting.MarkedExpansion
@@ -229,11 +231,6 @@ theorem filter_flatten_bucketChoices_eq (key : α → Nat) (ks : List Nat) (xs :
         _ = bs := ih bs hn'.2 hh.2
 
 #print axioms filter_flatten_bucketChoices_eq
-
-/-- Compatibility names for concurrently developed milestone branches. -/
-abbrev bucket_perm := @groupByKey_perm_of_coverage
-abbrev taggedMasks_fst := @map_fst_eq_of_mem_taggedMasks
-abbrev bucketChoices_project := @filter_flatten_bucketChoices_eq
 
 
 end GIR.Counting.MarkedExpansion

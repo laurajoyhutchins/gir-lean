@@ -59,3 +59,7 @@ lake build GIR GIRTests
 python3 blueprint/checks/check_declarations.py
 bash scripts/check.sh
 ```
+
+## Fixed-schedule exact counter
+
+The qualified #76 functional counter (full run 47935122377, original head cf0a570c50aecfea257a9da7d92e755817826f81) is ported in #66 to `GIR/Complexity/Composition/UniformCount.lean`. It reuses `scheduleScale`, `scheduleRate`, and `scheduleThreshold`; the reciprocal selector equality is explicit. All existing #10 functional results are already present in #134. New combined kernel qualification is required. This is not a proof of the measured leaf or end-to-end bit complexity.

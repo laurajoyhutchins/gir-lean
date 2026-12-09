@@ -2,11 +2,13 @@ import GIR.Geography.AdviceEnumeration
 import GIR.Geography.PreparedRetrieval
 import GIR.Foundations.IndexedBlocks
 
+open GIR.Scheme
+
 /-! Concrete advice witnesses and completeness of the actual local checks.
 These laws concern the executable hintVector, hintDomains, unpack and
 localChecks, including zero-width advice. -/
-namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+namespace GIR.Geography
+open GIR.RobustRetrieval
 
 private theorem filter_split_length (b : List Slot) (q side : Slot → Bool) :
     (b.filter (fun t => !side t && q t)).length +
@@ -174,4 +176,4 @@ theorem concrete_split_exists (p : Prepared) (axis : Nat) (x : Nat → Bool)
 #print axioms concrete_full_advice_unique
 #print axioms concrete_split_exists
 
-end GIR.Counting
+end GIR.Geography

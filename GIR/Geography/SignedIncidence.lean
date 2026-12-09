@@ -2,8 +2,8 @@ import GIR.Geography.SchemeCorrespondence
 import GIR.Geography.FiniteLocality
 
 /-! Signed incidence conservation, including multiplicity. -/
-namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+namespace GIR.Geography
+open GIR.RobustRetrieval
 
 private theorem key_nodup [BEq α] [LawfulBEq α] (xs : List α) : xs.eraseDups.Nodup := by
   cases xs with
@@ -63,15 +63,15 @@ theorem copies_flatten_perm (p : Placement) : (copies p).flatten.Perm p.slots :=
 
 abbrev SignedIncidence := Nat × Nat × Bool
 
-def signedEdge (f : Formula) (e : Edge) : SignedIncidence :=
+def signedEdge (f : GIR.CNF.Formula) (e : Edge) : SignedIncidence :=
   (e.1,e.2,((f[e.1]!).find? (fun l => l.1 == e.2)).map Prod.snd |>.getD false)
 
 def signedIncidence (i : Incidence) : SignedIncidence := (i.edge.1,i.edge.2,i.positive)
 
-def signedFormula (f : Formula) : List SignedIncidence :=
+def signedFormula (f : GIR.CNF.Formula) : List SignedIncidence :=
   f.zipIdx.flatMap fun (row,r) => row.map fun (j,b) => (r,j,b)
 
-private theorem prepared_signed_aux (p : Placement) (d : Nat) (f : Formula)
+private theorem prepared_signed_aux (p : Placement) (d : Nat) (f : GIR.CNF.Formula)
     (bs : List (List Slot)) (start : Nat) :
     ((bs.zipIdx start).flatMap (fun z => z.1.map (preparedSlot p d f z.2 z.1))).map
       signedIncidence = bs.flatten.map (fun s => signedEdge f s.edge) := by
@@ -82,7 +82,7 @@ private theorem prepared_signed_aux (p : Placement) (d : Nat) (f : Formula)
       List.map_map,ih]
     rfl
 
-theorem prepared_signed_perm (p : Placement) (d : Nat) (f : Formula) :
+theorem prepared_signed_perm (p : Placement) (d : Nat) (f : GIR.CNF.Formula) :
     ((prepare p d f).incidences.map signedIncidence).Perm
       (p.slots.map (fun s => signedEdge f s.edge)) := by
   have h : (prepare p d f).incidences.map signedIncidence =
@@ -91,7 +91,7 @@ theorem prepared_signed_perm (p : Placement) (d : Nat) (f : Formula) :
   rw [h]
   exact (copies_flatten_perm p).map _
 
-private theorem find_literal_unique (row : List Literal) (l : Literal)
+private theorem find_literal_unique (row : List GIR.CNF.Literal) (l : GIR.CNF.Literal)
     (hl : l ∈ row) (hn : (row.map Prod.fst).Nodup) :
     row.find? (fun z => z.1 == l.1) = some l := by
   induction row with
@@ -108,7 +108,7 @@ private theorem find_literal_unique (row : List Literal) (l : Literal)
       have hb : (a.1 == l.1) = false := by simpa using hne
       simp [List.find?,hb,ih ht hn'.2]
 
-private theorem unsigned_edges_aux (f : Formula) (start : Nat) :
+private theorem unsigned_edges_aux (f : GIR.CNF.Formula) (start : Nat) :
     ((f.map (List.map Prod.fst)).zipIdx start).flatMap (fun z => z.1.map (fun j => (z.2,j))) =
       (f.zipIdx start).flatMap (fun z => z.1.map (fun l => (z.2,l.1))) := by
   induction f generalizing start with
@@ -117,7 +117,7 @@ private theorem unsigned_edges_aux (f : Formula) (start : Nat) :
     simp only [List.map_cons,List.zipIdx_cons,List.flatMap_cons,List.map_map,ih]
     rfl
 
-theorem signed_edges_exact (n : Nat) (f : Formula)
+theorem signed_edges_exact (n : Nat) (f : GIR.CNF.Formula)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
     (edges (f.map (List.map Prod.fst))).map (signedEdge f) = signedFormula f := by
   unfold edges signedFormula
@@ -141,7 +141,7 @@ theorem signed_edges_exact (n : Nat) (f : Formula)
     simp [Function.comp_def,signedEdge,hget,find_literal_unique _ _ hl hn]
   exact congrArg List.flatten hmap
 
-theorem direct_signed_exact (g k n : Nat) (f : Formula) :
+theorem direct_signed_exact (g k n : Nat) (f : GIR.CNF.Formula) :
     ((directPrepared g k n f).incidences.map signedIncidence) = signedFormula f := by
   unfold directPrepared signedFormula
   dsimp only
@@ -156,7 +156,7 @@ theorem direct_signed_exact (g k n : Nat) (f : Formula) :
     rfl
   exact congrArg List.flatten hmap
 
-theorem scheduled_signed_incidence (a b g n : Nat) (f : Formula)
+theorem scheduled_signed_incidence (a b g n : Nat) (f : GIR.CNF.Formula)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
     let s := preparedView (scheduledPrepared a b g n f)
     (s.incidences.map fun i => ((s.edge i).1,(s.edge i).2,s.positive i)).Perm
@@ -186,4 +186,4 @@ theorem scheduled_signed_incidence (a b g n : Nat) (f : Formula)
 #print axioms direct_signed_exact
 #print axioms scheduled_signed_incidence
 
-end GIR.Counting
+end GIR.Geography

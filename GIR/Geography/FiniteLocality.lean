@@ -1,10 +1,14 @@
 import GIR.Geography.SchemeCorrespondence
 import GIR.Geography.PreparedView
-import GIR.Scheme.Contract
+import GIR.Scheme.Validity
+
+open GIR.Scheme
+
+open GIR.Algebra
 
 /-! Concrete finite geometric correctness properties. -/
-namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+namespace GIR.Geography
+open GIR.RobustRetrieval
 
 theorem mismatches_coordinate (x y : Address) (axis : Nat)
     (hx : axis < x.length) (hy : axis < y.length) :
@@ -31,7 +35,7 @@ structure FiniteLocality (p : Prepared) (n m : Nat) : Prop where
     t.degree[axis]! = (if p.placement.predicates[i.edge.1]![axis]! ==
       p.placement.variables[t.varId]![axis]! then 0 else 1)
 
-theorem place_finite_locality (g k n d : Nat) (f : Formula) (hg : 0 < g)
+theorem place_finite_locality (g k n d : Nat) (f : GIR.CNF.Formula) (hg : 0 < g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
     FiniteLocality (prepare (place g k n (f.map (List.map Prod.fst))) d f) n f.length := by
   let rows := f.map (List.map Prod.fst)
@@ -78,7 +82,7 @@ theorem place_finite_locality (g k n d : Nat) (f : Formula) (hg : 0 < g)
       rw [hw]
       exact ha
 
-theorem direct_finite_locality (g k n : Nat) (f : Formula) (hg : 0 < g)
+theorem direct_finite_locality (g k n : Nat) (f : GIR.CNF.Formula) (hg : 0 < g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
     FiniteLocality (directPrepared g k n f) n f.length := by
   let p := directPrepared g k n f
@@ -125,7 +129,7 @@ theorem direct_finite_locality (g k n : Nat) (f : Formula) (hg : 0 < g)
       GIR.IndexedBlocks.get_replicate _ _ _ ha]
     rfl
 
-theorem scheduled_finite_locality (a b g n : Nat) (f : Formula) (hg : 0 < g)
+theorem scheduled_finite_locality (a b g n : Nat) (f : GIR.CNF.Formula) (hg : 0 < g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
     FiniteLocality (scheduledPrepared a b g n f) n f.length := by
   unfold scheduledPrepared
@@ -139,7 +143,7 @@ set_option maxHeartbeats 2000000 in
 /-- All already established dimensions, endpoint bounds, marker fidelity,
 two-locality, exact Boolean retrieval and degree budget are exposed to
 the generic interface. Incidence multiplicity and advice fibres are separate. -/
-theorem scheduled_view_properties (a b g n : Nat) (f : Formula)
+theorem scheduled_view_properties (a b g n : Nat) (f : GIR.CNF.Formula)
     (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
     let p := scheduledPrepared a b g n f
@@ -201,4 +205,4 @@ theorem scheduled_view_properties (a b g n : Nat) (f : Formula)
 #print axioms scheduled_finite_locality
 #print axioms scheduled_view_properties
 
-end GIR.Counting
+end GIR.Geography

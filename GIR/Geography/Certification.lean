@@ -3,16 +3,18 @@ import GIR.Geography.SplitAdviceSoundness
 import GIR.Geography.AdviceMultiplicity
 import GIR.Geography.SignedIncidence
 
+open GIR.Scheme
+
 /-! Certification of the actual scheduled prepared view against the
 complete abstract functional contract. -/
-namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+namespace GIR.Geography
+open GIR.RobustRetrieval
 
 set_option maxHeartbeats 2000000 in
 /-- All sixteen functional obligations are proved about the same
 executable scheduled scheme, including the exact enumerated advice fibres
 and the permutation of signed incidences. -/
-theorem scheduled_scheme_valid (a b g n : Nat) (f : Formula)
+theorem scheduled_scheme_valid (a b g n : Nat) (f : GIR.CNF.Formula)
     (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
     SchemeValid (preparedView (scheduledPrepared a b g n f)) n
@@ -39,4 +41,4 @@ theorem scheduled_scheme_valid (a b g n : Nat) (f : Formula)
 
 #print axioms scheduled_scheme_valid
 
-end GIR.Counting
+end GIR.Geography

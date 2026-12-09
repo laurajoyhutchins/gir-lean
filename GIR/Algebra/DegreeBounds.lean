@@ -2,7 +2,7 @@ import GIR.Algebra.CoefficientOwner
 
 /-! Support invariants for the actual sparse signed polynomial operations.
 No positivity or canonical-key assumption is required. -/
-namespace GIR.Counting
+namespace GIR.Algebra
 
 /-- Predicate on every stored exponent, including zero coefficients and repeated keys. -/
 def StoredExponentsSatisfy (P : Exponent → Prop) (p : Poly) : Prop :=
@@ -233,30 +233,4 @@ theorem ownerFilter_eq_nil_of_axisDegree_gt_cap {w a hi lo cap : Nat} {p : Poly}
 #print axioms degreeBounds_product
 
 
-/-! Compatibility names for active dependent milestones. Use canonical names in new proofs. -/
-abbrev Supported := @StoredExponentsSatisfy
-abbrev supported_nil := @storedExponentsSatisfy_nil
-abbrev supported_mono := @storedExponentsSatisfy_mono
-abbrev supported_insert := @storedExponentsSatisfy_insert
-abbrev supported_add := @storedExponentsSatisfy_add
-abbrev supported_neg := @storedExponentsSatisfy_neg
-abbrev supported_scalar := @storedExponentsSatisfy_scalar
-abbrev supported_mul := @storedExponentsSatisfy_mul
-abbrev exponent_sum_zip := @exponent_zipAdd_sum_eq
-abbrev exponent_axis_zip := @exponent_zipAdd_axis_eq
-abbrev DegreeWindow (width axis upper lower : Nat) (p : Poly) :=
-  DegreeBounds width axis upper lower p
-abbrev degreeWindow_nil := @degreeBounds_nil
-abbrev degreeWindow_mono := @degreeBounds_mono
-abbrev degreeWindow_add := @degreeBounds_add
-abbrev degreeWindow_fold_add_if := @degreeBounds_fold_add_if
-abbrev degreeWindow_sumPolys := @degreeBounds_sumPolys
-abbrev degreeWindow_neg := @degreeBounds_neg
-abbrev degreeWindow_scalar := @degreeBounds_scalar
-abbrev degreeWindow_mul := @degreeBounds_mul
-abbrev degreeWindow_product := @degreeBounds_product
-abbrev degreeWindow_owner_exists := @degreeBounds_owner_exists
-abbrev degreeWindow_owner_excluded := @owner_ne_of_axisDegree_gt_cap
-abbrev degreeWindow_filter_empty := @ownerFilter_eq_nil_of_axisDegree_gt_cap
-
-end GIR.Counting
+end GIR.Algebra

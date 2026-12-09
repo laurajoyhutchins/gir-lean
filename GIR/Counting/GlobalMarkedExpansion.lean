@@ -1,5 +1,9 @@
 import GIR.Counting.WholeInputExpansion
 
+open GIR.Scheme
+
+open GIR.Algebra
+
 /-! Final coefficientwise connection of the reference to the actual
 unchecked cluster product, with occurrence multiplicity intact. -/
 namespace GIR.Counting.MarkedExpansion
@@ -29,7 +33,7 @@ private theorem rowRemoteFactors_filter (s : Scheme I H) (eta : H) (axis row : N
 
 /-- The per-row remote factors flatten to exactly the selected incidence
 occurrences, including equal incidence values at distinct positions. -/
-theorem rowRemoteProduct_equiv_incidenceProduct (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem rowRemoteProduct_equiv_incidenceProduct (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (x : Nat → Bool)
     (zs : List (I × Bool)) (hs : ∀ z ∈ zs, z.1 ∈ s.incidences) :
     PolyEq (product s.width ((List.range s.predicates.length).map fun row =>
@@ -68,7 +72,7 @@ theorem rowRemoteProduct_equiv_incidenceProduct (s : Scheme I H) (n cap : Nat) (
 
 /-- All selected rows factor into the actual clause parts and remote
 factors, without changing their total marked coefficient contribution. -/
-theorem selectedRowsProduct_equiv_ungroupedProduct (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem selectedRowsProduct_equiv_ungroupedProduct (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (x : Nat → Bool)
     (zs : List (I × Bool)) (hs : ∀ z ∈ zs, z.1 ∈ s.incidences) :
     PolyEq (selectedRowsProduct s eta axis x zs) (flatSelectedProduct s eta axis zs x) := by
@@ -117,7 +121,7 @@ theorem selectedRowsProduct_equiv_ungroupedProduct (s : Scheme I H) (n cap : Nat
 /-- Entire marked reference equals the sum of actual unchecked geographic
 products for every full-width occurrence selection. No owner filter or
 weight truncation is imposed here; those are separate obligations. -/
-theorem markedReference_equiv_sum_globalUnchecked (s : Scheme I H) (n cap : Nat) (f : Formula)
+theorem markedReference_equiv_sum_globalUnchecked (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (ha : axis < s.width)
     (x : Nat → Bool) :
     PolyEq (schemeMarkedReference s eta axis x)
@@ -133,11 +137,6 @@ theorem markedReference_equiv_sum_globalUnchecked (s : Scheme I H) (n cap : Nat)
 #print axioms rowRemoteProduct_equiv_incidenceProduct
 #print axioms selectedRowsProduct_equiv_ungroupedProduct
 #print axioms markedReference_equiv_sum_globalUnchecked
-
-/-- Compatibility names for concurrently developed milestone branches. -/
-abbrev markedReference_globalExpansion := @markedReference_equiv_sum_globalUnchecked
-abbrev rowRemoteProduct_flat := @rowRemoteProduct_equiv_incidenceProduct
-abbrev selectedRows_flat := @selectedRowsProduct_equiv_ungroupedProduct
 
 
 end GIR.Counting.MarkedExpansion

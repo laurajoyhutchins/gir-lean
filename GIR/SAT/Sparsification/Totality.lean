@@ -6,13 +6,13 @@ import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.EncodingBounds
 The original potential supplies the stopping bound; no user-selected fuel,
 arbitrary count on refusal, or exhaustive assignment fallback is introduced. -/
 
-namespace GIR.Sparsification.Totality
+namespace GIR.SAT.Sparsification.Totality
 
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open OAI.Algorithms.SubexponentialSAT.SAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace (count_empty count_zero_variables)
-open DisjointBranch SparseCountProgram GIR.Sparsification.Traversal
+open DisjointBranch SparseCountProgram GIR.SAT.Sparsification.Traversal
 
 variable {n : ℕ}
 
@@ -57,7 +57,7 @@ def rootFuel (F : CNF (Fin n)) : ℕ :=
 
 def countAutoRun (M : ℕ) (query : CNF (Fin n) → Option ℕ)
     (F : CNF (Fin n)) : Option ℕ :=
-  countRun M (rootFuel F) (terminalRun query) F
+  countGeographicWithParameters M (rootFuel F) (terminalRun query) F
 
 theorem countAutoRun_sound (M : ℕ) (query : CNF (Fin n) → Option ℕ)
     (h : ∀ F, F ≠ ∅ → 0 < n → SparsePriority.select F M = none →
@@ -99,4 +99,4 @@ example : terminalRun (n := 0) (fun _ => none) ∅ = some 1 := by decide
 #print axioms countAutoRun_complete
 #print axioms countSATWith_correct
 
-end GIR.Sparsification.Totality
+end GIR.SAT.Sparsification.Totality

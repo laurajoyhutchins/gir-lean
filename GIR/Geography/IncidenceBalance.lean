@@ -1,7 +1,7 @@
 import GIR.Geography.PlacementBalance
 
 /-! Weighted reader-type loads for the actual cyclic incidence placement. -/
-namespace GIR.Embedding
+namespace GIR.Geography
 
 private theorem sum_add (xs : List α) (f h : α → Nat) :
     (xs.map fun x => f x + h x).sum = (xs.map f).sum + (xs.map h).sum := by
@@ -429,4 +429,4 @@ example : (edges [[0,1],[1,0]]).countP (fun e => e.2 == 0) = 2 := by decide
 #print axioms edge_pair_load_bound
 #print axioms place_edges
 #print axioms place_peak_bound
-end GIR.Embedding
+end GIR.Geography

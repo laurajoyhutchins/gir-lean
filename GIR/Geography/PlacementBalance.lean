@@ -1,7 +1,7 @@
 import GIR.Geography.Embedding
 
 /-! Balance facts for the exact cyclic placement used by place. -/
-namespace GIR.Embedding
+namespace GIR.Geography
 
 theorem digits_length (g u j : Nat) : (digits g u j).length = u := by
   induction u generalizing j with
@@ -312,4 +312,4 @@ example : ([0,1,0,0,1,0] : List Nat).zipIdx.countP (fun z => z.1 == 0 &&
 #print axioms place_cluster_bound
 #print axioms pred_type_scaled_bound
 
-end GIR.Embedding
+end GIR.Geography
