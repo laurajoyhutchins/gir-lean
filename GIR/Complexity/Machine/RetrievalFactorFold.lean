@@ -62,9 +62,9 @@ theorem rawTerms_selected (p : Placement) (d : Nat) (s : Slot) (b : List Slot)
       have hocc : occupiedTerms p d (t::b) s =
           ⟨t.edge.2,c,e⟩ :: occupiedTerms p d b s := by
         simp [occupiedTerms,c,e,hc]
-      rw [hraw,hocc]
-      by_cases hs : (((e[axis]! != 0) == remote) && x t.edge.2) = true <;>
-        simp [selectedTerms,active,hs,← selectedTerms,← ih]
+      rw [hraw,hocc,ih]
+      simp only [selectedTerms,List.filterMap_cons,active]
+      split <;> simp_all only [Bool.false_eq_true, if_false, if_true]
 
 /-- Sparse collision merging with the scalar advice constant as initial
 accumulator is exactly the original prepared linear factor, not merely
