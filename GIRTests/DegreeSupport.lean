@@ -32,4 +32,13 @@ example : DegreeBounds 2 0 4 2 (product 2 [[([1,0],-3)],[([1,2],2)]]) := by
 example {w a hi lo : Nat} {p : Poly} (h : DegreeBounds w a hi lo p) : WidthOK w p :=
   degreeBounds_width h
 
+-- Repeated factors are charged separately, even if their values coincide.
+example : DegreeBounds 2 0 4 2 (product 2 ([[([1,1],-3)], [([1,1],-3)]] : List Poly)) := by
+  have h : ∀ p ∈ ([[([1,1],-3)], [([1,1],-3)]] : List Poly),
+      DegreeBounds 2 0 2 1 p := by
+    intro p hp
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl <;> simp [DegreeBounds, StoredExponentsSatisfy]
+  exact degreeBounds_product_map 2 0 _ id (fun _ => 2) (fun _ => 1) h
+
 end GIRTests

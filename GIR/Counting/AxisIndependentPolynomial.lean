@@ -91,12 +91,6 @@ private theorem markedUnsatisfied_degree (s : Scheme I H) (eta : H) (a : Nat)
       (degreeBounds_neg _ hd)
   · exact hd
 
-private theorem sum_flatMap_nat (xs : List α) (ys : α → List β) (v : β → Nat) :
-    ((xs.flatMap ys).map v).sum = (xs.map fun x => ((ys x).map v).sum).sum := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp [List.flatMap_cons,List.map_append,List.sum_append,ih]
-
 theorem markedReference_degreeBounds (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (a : Nat) (x : Nat → Bool) :
     DegreeBounds s.width a (s.width*cap) 0 (schemeMarkedReference s eta a x) := by
@@ -115,21 +109,14 @@ theorem markedReference_degreeBounds (s : Scheme I H) (n cap : Nat) (f : GIR.CNF
   have hp := degreeBounds_product_map s.width a (List.range s.predicates.length)
     (fun row => schemeMarkedClause s eta a row x) cost (fun _ => 0) (fun row _ => hrow row)
   rw [GIR.FiniteSums.sum_map_zero] at hp
-  have hperm := groupByKey_perm_of_coverage (fun i => (s.edge i).1) (List.range s.predicates.length)
-    s.incidences List.nodup_range (fun i hi => List.mem_range.mpr (by
-      rw [h.dimensions.2]
-      exact (h.endpoints i hi).1))
   have he : ((List.range s.predicates.length).map cost).sum =
       (s.incidences.map (incidenceMaxTotalDegree s)).sum := by
     unfold cost rowIncidences
-    rw [← sum_flatMap_nat]
-    have sum_perm (xs ys : List Nat) (hp : xs.Perm ys) : xs.sum = ys.sum := by
-      induction hp with
-      | nil => rfl
-      | cons a _ ih => simp [ih]
-      | swap a b l => simp only [List.sum_cons]; omega
-      | trans _ _ h1 h2 => exact h1.trans h2
-    exact sum_perm _ _ (hperm.map (incidenceMaxTotalDegree s))
+    simpa using GIR.FiniteSums.sum_partition s.incidences (List.range s.predicates.length)
+      (fun i => some (s.edge i).1) (incidenceMaxTotalDegree s) List.nodup_range
+      (fun i hi => ⟨(s.edge i).1, List.mem_range.mpr (by
+        rw [h.dimensions.2]
+        exact (h.endpoints i hi).1), rfl⟩)
   apply degreeBounds_mono hp
   · rw [he]
     exact h.degreeBudget
