@@ -1,3 +1,4 @@
+import GIR.Complexity.Machine.ProducerAssignmentGuardExecution
 import GIR.Complexity.Machine.ProducerClusterReplay
 import GIR.Complexity.Machine.ProducerInputLoad
 import GIR.Complexity.Machine.ProducerProductUnit
@@ -333,9 +334,92 @@ assignment cap is copied from the actual local assignment-width cursor.
 The prepared producer entry must load and preserve unary width on port 222.
 The two unit commands are concrete and no longer delegated to services.
 The proof must discharge exact ordered-prefix contracts for these services. -/
+/-- Reuse the idle inner multiplication bank while evaluating local
+checks. Preserve the dense truth word at 55 across resetInner, and
+retain the selected check-row archive at 59 across all assignments.
+Both are cleared at cluster exit before the axis writer reuses them. -/
+def guardRegs : Fin 16 → Fin 280 :=
+  ![146,147,148,149,150,151,152,153,154,155,156,272,157,158,159,160]
+def guardStacks : Fin 20 → Fin 224 :=
+  ![115,116,117,55,118,119,120,121,122,123,124,125,126,127,128,
+    58,211,59,197,202]
+theorem guardRegs_inj : Function.Injective guardRegs := by decide
+theorem guardStacks_inj : Function.Injective guardStacks := by decide
+
+def assignmentGuard : Code :=
+  ProducerAssignmentGuard.assignmentGuard guardRegs guardStacks
+
+theorem guardAliases :
+    ProducerAssignmentGuard.acceptedAt guardRegs = accepted ∧
+    guardStacks 15 = 58 ∧ guardStacks 16 = assignment.path ∧
+    guardStacks 17 = 59 ∧ guardStacks 18 = eta.path ∧
+    guardStacks 19 = gamma.path ∧ guardStacks 3 = 55 := by decide
+
+/-- Relocated physical guard, preserving all outer controller ports and
+the running signed cluster sum. The selected check-row archive is
+still an explicit prepared-service input, not computed by this guard.
+The accepted flag is the original prepared localChecks value. -/
+theorem assignmentGuard_eval (p : GIR.Geography.Prepared) (a c : Nat)
+    (members bits : List Bool) (es gs : List Nat) (d : Data)
+    (hlen : bits.length = members.countP id)
+    (he : es.length = p.blocks.length*p.keys.length)
+    (hg : gs.length = p.blocks.length*p.keys.length)
+    (valid : ∀ r ∈ ProducerLocalCheckSpec.rows p a c,
+      (∀ j ∈ r.leftIds, j < members.length) ∧ (∀ j ∈ r.rightIds, j < members.length))
+    (h : ProducerAssignmentGuard.Input members bits (ProducerLocalCheckSpec.rows p a c)
+      es.reverse gs.reverse (projectState guardRegs guardStacks d)) :
+    let truth := ProducerAssignmentWord.dense members bits
+    ∃ t e, Eval assignmentGuard t d e ∧
+      t ≤ ProducerAssignmentGuard.allowance members truth (ProducerLocalCheckSpec.rows p a c)
+        es.reverse gs.reverse (projectState guardRegs guardStacks d)+1 ∧
+      e.regs accepted = GIR.Geography.localChecks p
+        (GIR.Geography.unpack p.keys.length p.blocks.length (es.map Int.ofNat))
+        (GIR.Geography.unpack p.keys.length p.blocks.length (gs.map Int.ofNat))
+        a c (fun j => truth[j]!) ∧
+      e.stacks 55 = truth ∧
+      e.stacks 58 = d.stacks 58 ∧ e.stacks 211 = d.stacks 211 ∧
+      e.stacks 59 = d.stacks 59 ∧ e.stacks 197 = d.stacks 197 ∧
+      e.stacks 202 = d.stacks 202 ∧
+      (∀ i, (∀ j, guardStacks j ≠ i) → e.stacks i = d.stacks i) ∧
+      (∀ i, (∀ j, guardRegs j ≠ i) → e.regs i = d.regs i) := by
+  dsimp only
+  obtain ⟨u,z,hu,hez,hflag,htruth,hf⟩ :=
+    ProducerAssignmentGuard.prepared_command_eval p a c members bits es gs
+      (projectState guardRegs guardStacks d) hlen he hg valid h
+  let e := embedState guardRegs guardStacks d z
+  have hs (i : Fin 20) : e.stacks (guardStacks i) = z.stacks i :=
+    embedState_stack guardRegs guardStacks d z guardStacks_inj i
+  have hr (i : Fin 16) : e.regs (guardRegs i) = z.regs i :=
+    embedState_register guardRegs guardStacks d z guardRegs_inj i
+  have hsrc (i : Fin 20) (hi : 15 ≤ i.val) :
+      e.stacks (guardStacks i) = d.stacks (guardStacks i) :=
+    (hs i).trans (hf i hi)
+  refine ⟨u+1,e,eval_liftCommand_from_state ProducerAssignmentGuard.command
+    15 3 guardRegs guardStacks d guardRegs_inj guardStacks_inj hez,
+    by omega,(hr 11).trans hflag,(hs 3).trans htruth,
+    hsrc 15 (by decide),hsrc 16 (by decide),hsrc 17 (by decide),
+    hsrc 18 (by decide),hsrc 19 (by decide),?_,?_⟩
+  · intro i hi
+    apply embedState_stack_frame
+    rintro ⟨j,hj⟩
+    exact hi j hj
+  · intro i hi
+    apply embedState_register_frame
+    rintro ⟨j,hj⟩
+    exact hi j hj
+
+/-- Clear the three cluster-lived words before the outer axis writer.
+All clearing costs are charged by the individual clearProgram traces. -/
+def releaseGuardWords : Code :=
+  ProducerControl.seqs [.call (StackRoutines.clearProgram 55 274 275),
+    releaseMembership,.call (StackRoutines.clearProgram 59 274 275)]
+
+#print axioms guardAliases
+#print axioms assignmentGuard_eval
+
 structure Services where
   beginBatch : Code
-  assignmentGuard : Code
+  prepareChecks : Code
   beginInner : Code
   prepareFactor : Code
   beginRetrieval : Code
@@ -360,7 +444,7 @@ def visitFactor (s : Services) : Code :=
     appendInner,s.afterFactor]
 
 def visitAssignment (s : Services) : Code :=
-  .seq s.assignmentGuard (.ite accepted
+  .seq assignmentGuard (.ite accepted
     (ProducerControl.seqs [initializeArchive 219,resetInner,innerUnit,s.beginInner,
       ProducerControl.choices factor (visitFactor s),restoreInner,
       clusterStep,s.afterAssignment])
@@ -369,8 +453,8 @@ def visitAssignment (s : Services) : Code :=
 def enumerate (s : Services) : Code :=
   ProducerControl.producer eta axis gamma mask color assignment
     (ProducerControl.seqs [initializeArchive 218,resetOuter,outerUnit,s.beginBatch])
-    (ProducerControl.seqs [resetCluster,ProducerInputLoad.clusterWidth,seedSignedControls,clusterAdmission]) (visitAssignment s)
-    (ProducerControl.seqs [appendOuter,s.afterCluster,releaseMembership])
+    (ProducerControl.seqs [resetCluster,ProducerInputLoad.clusterWidth,seedSignedControls,clusterAdmission,s.prepareChecks]) (visitAssignment s)
+    (ProducerControl.seqs [appendOuter,s.afterCluster,releaseGuardWords])
     (ProducerControl.seqs [restoreOuter,appendBatch,s.afterBatch])
 
 /-- With fixed physical services this is one fixed finite instruction table,
