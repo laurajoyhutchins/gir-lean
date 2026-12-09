@@ -151,8 +151,11 @@ private theorem widthFold (query : List Bool) (records : List (List Bool)) (acc 
   induction records generalizing acc with
   | nil => rfl
   | cons b bs ih =>
-    by_cases h : b = query <;>
-      simp [ih,h,List.replicate_succ',List.append_assoc,Nat.add_comm]
+    by_cases h : b = query
+    · simp [ih,h]
+      rw [List.replicate_succ',List.append_assoc]
+      rfl
+    · simp [ih,h]
 
 /-- Physical full scan, producing the mask in reverse order, the exact
 unary count, and retaining the runtime color query. -/
