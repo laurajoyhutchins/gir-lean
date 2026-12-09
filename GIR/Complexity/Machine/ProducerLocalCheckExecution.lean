@@ -30,8 +30,8 @@ private theorem le_foldMax (xs : List Nat) (a : Nat) (h : a ∈ xs) (z : Nat) :
         induction ys generalizing n with
         | nil => exact Nat.le_refl _
         | cons y ys ih =>
-          exact (Nat.le_max_left _ _).trans (ih (max n y))
-      exact (Nat.le_max_right _ _).trans (hh xs (max z a))
+          exact Nat.le_trans (Nat.le_max_left _ _) (ih (max n y))
+      exact Nat.le_trans (Nat.le_max_right _ _) (hh xs (max z a))
     · exact ih h (max z x)
 
 theorem rowCost_le_budget (xs : List Bool) (rs : List CheckRow) (es gs : List Nat)
