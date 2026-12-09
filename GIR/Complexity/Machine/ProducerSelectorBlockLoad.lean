@@ -1,4 +1,5 @@
 import GIR.Complexity.Machine.ProducerSelectorBlock
+import GIR.Complexity.Machine.ProducerClusterWidth
 
 /-! Measured loading of an unfiltered slot record. All the copies are
 from the actual current key/axis sources, and no predicate is computed
@@ -172,8 +173,7 @@ theorem slotCost_le (u : Mask) (axis : Nat) (s : Slot) :
   have hp : (payload s).length = 2*(s.mask.length+(s.edge.2+1))+5 := by
     unfold payload
     rw [encodeRecords_length]
-    simp [radixWord]
-    omega
+    simp [radixWord] <;> omega
   unfold slotCost loadCost cost
   rw [hp]
   omega
@@ -334,5 +334,37 @@ theorem command_eval (u : Mask) (axis : Nat) (block : List Slot)
 
 #print axioms callback_contract
 #print axioms command_eval
+
+
+/-! The occupied-block flags are just a two-element instance of the
+already qualified physical coordinate scan. No new equality routine,
+and no precomputed activation Boolean, is required. The reversed
+output is exactly the payload order required by the frame writer. -/
+open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
+
+theorem occupiedFlags_eval (left right color : Nat)
+    (d : ProducerClusterWidth.Data)
+    (hs : d.stacks 0 = encodeRecords [binaryNat left,binaryNat right])
+    (hp : d.stacks 1 = [])
+    (hq : ProducerClusterWidth.Invariant (binaryNat color) d)
+    (hf : d.stacks 5 = []) :
+    ∃ t e, t ≤ 3+RecordPrograms.budget
+        (fun bits => 20*(bits.length+(binaryNat color).length+1)+5)
+        [binaryNat left,binaryNat right] ∧
+      Eval ProducerClusterWidth.command t d e ∧
+      e.stacks 0 = [] ∧ e.stacks 1 = [] ∧
+      ProducerClusterWidth.Invariant (binaryNat color) e ∧
+      e.stacks 5 = [color == right,color == left] := by
+  obtain ⟨t,e,ht,he,e0,e1,ei,ef,_⟩ :=
+    ProducerClusterWidth.command_eval (binaryNat color)
+      [binaryNat left,binaryNat right] [] d (by simpa using hs) hp hq
+  have hcmp (a : Nat) :
+      decide (binaryNat a = binaryNat color) = (color == a) := by
+    apply Bool.eq_iff_iff.mpr
+    simp [ProducerClusterWidth.binary_eq,eq_comm]
+  refine ⟨t,e,ht,he,e0,e1,ei,?_⟩
+  simpa [hf,hcmp] using ef
+
+#print axioms occupiedFlags_eval
 
 end GIR.Complexity.ProducerSelectorBlock
