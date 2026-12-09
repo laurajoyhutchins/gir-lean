@@ -1,3 +1,4 @@
+import GIR.Complexity.Mathematical.PowerEnvelope
 import GIR.Complexity.PreparedBatchProduction
 import GIR.Complexity.PrepareReceipt
 import GIR.Complexity.UniformBatchRate
@@ -409,7 +410,7 @@ theorem preparationVisits_le (r N : Nat) (f : Formula)
       (prepareReceipt (place r k N rows) (universalD 1 (4*r)) f).2+
       N+f.length+(edges rows).length+1) ≤ P+5*X+1
   split
-  · omega
+  · exact hbase.trans (by rw [Nat.add_assoc]; exact Nat.le_add_left _ _)
   · have hp := predicateColorsReceipt_scans r (2*k) rows
     have hp' : (predicateColorsReceipt r (2*k) rows).2 ≤ X*X := by
       apply hp.trans
@@ -427,7 +428,12 @@ theorem preparationVisits_le (r N : Nat) (f : Formula)
       (placementSlotReceipt r k N rows).2+
       (prepareReceipt (place r k N rows) (universalD 1 (4*r)) f).2 ≤ P :=
       Nat.add_le_add (Nat.add_le_add hp' hs') ht'
-    omega
+    calc
+      _ = ((predicateColorsReceipt r (2*k) rows).2+(placementSlotReceipt r k N rows).2+
+        (prepareReceipt (place r k N rows) (universalD 1 (4*r)) f).2)+
+        (N+f.length+(edges rows).length+1) := by ac_rfl
+      _ ≤ P+(5*X+1) := Nat.add_le_add hsum hbase
+      _ = _ := by rw [Nat.add_assoc]
 
 theorem preparationOverhead_polynomial (r : Nat) :
     PolynomiallyBounded (preparationOverhead r) := by
@@ -469,273 +475,143 @@ theorem section46_with_preparation (q : Nat) (hq : 0 < q) :
     _ ≤ A*(X+1)^(b+d)*E+C*(X+1)^(b+d)*E := Nat.add_le_add h1' h2
     _ = _ := by change _ = (A+C)*(X+1)^(b+d)*E; rw [Nat.add_mul,Nat.add_mul]
 
-/-- Power majorants compose without introducing formula-dependent constants.
-The base is at least two. Charging one additional exponent for addition
-is intentionally much weaker than the paper's optimized estimate. -/
-private theorem power_add_bound (Z a b i j : Nat) (hZ : 2 ≤ Z)
-    (ha : a ≤ Z^i) (hb : b ≤ Z^j) : a+b ≤ Z^(i+j+1) := by
-  have hz : 0 < Z := by omega
-  have h1 := ha.trans (Nat.pow_le_pow_right hz (show i ≤ i+j by omega))
-  have h2 := hb.trans (Nat.pow_le_pow_right hz (show j ≤ i+j by omega))
-  calc
-    a+b ≤ Z^(i+j)+Z^(i+j) := Nat.add_le_add h1 h2
-    _ = Z^(i+j)*2 := by ring
-    _ ≤ Z^(i+j)*Z := Nat.mul_le_mul_left _ hZ
-    _ = _ := by rw [Nat.pow_succ]
+/-- Absorb the axis factor, mask rounding, and measured preparation into
+a single explicit non-assignment overhead. -/
+def totalOverhead (r X : Nat) : Nat :=
+  preparationOverhead r X+(3*X+1)*(2*universalK (4*r))*overhead r X
 
-private theorem power_mul_bound (Z a b i j : Nat)
-    (ha : a ≤ Z^i) (hb : b ≤ Z^j) : a*b ≤ Z^(i+j) := by
-  rw [Nat.pow_add]
-  exact Nat.mul_le_mul ha hb
+theorem totalOverhead_expr (r X : Nat) :
+    totalOverhead r X =
+      BudgetExpr.eval (BudgetExpr.totalExpr r (2*universalK (4*r))
+        (schemeSlack r (universalK (4*r))) (2^(2*universalK (4*r)))
+        (databaseSizeRun (universalK (4*r))) X) := by
+  rfl
 
-private theorem power_pow_bound (Z a i j : Nat) (ha : a ≤ Z^i) :
-    a^j ≤ Z^(i*j) := by
-  rw [Nat.pow_mul]
-  exact Nat.pow_le_pow_left ha j
+/-- Actual charged preparation plus production at fixed parameters.
+The outer assignment exponent is retained rather than hidden in a
+parameter-dependent polynomial constant. -/
+theorem totalVisits_le (r L N : Nat) (f : Formula)
+    (hr : 3 ≤ r) (hbase : 4*r ≤ 2^L)
+    (hv : validGraph N (f.map (List.map Prod.fst)) = true) :
+    preparationVisits r N f+
+      ((scheduledBatchReceipts 1 r r N f).map Prod.snd).sum ≤
+        totalOverhead r (N+f.length+1) *
+          2^(schemeSlack r (universalK (4*r))+exponent N r L) := by
+  let X := N+f.length+1
+  let u := 2*universalK (4*r)
+  let S := schemeSlack r (universalK (4*r))
+  let E := exponent N r L
+  let P := (3*X+1)*u
+  have hX : N ≤ X := by dsimp [X]; omega
+  have hP : (3*N/r+1)*u ≤ P := by
+    have hd := (Nat.div_le_self (3*N) r).trans (Nat.mul_le_mul_left 3 hX)
+    exact Nat.mul_le_mul_right u (Nat.add_le_add_right hd 1)
+  have hc : ((scheduledBatchReceipts 1 r r N f).map Prod.snd).sum ≤
+      P*overhead r X*2^(S+E) := by
+    have h := section46_receipt_bound r L N f hr hbase hv
+    change _ ≤ ((3*N/r+1)*u)*overhead r X*2^S*2^E at h
+    calc
+      _ ≤ ((3*N/r+1)*u)*overhead r X*2^S*2^E := h
+      _ ≤ P*overhead r X*2^S*2^E :=
+        Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ hP))
+      _ = P*overhead r X*2^(S+E) := by rw [Nat.pow_add, Nat.mul_assoc]
+  have hp : preparationVisits r N f ≤ preparationOverhead r X*2^(S+E) :=
+    (preparationVisits_le r N f hr hv).trans (by
+      simpa only [Nat.mul_one] using
+        Nat.mul_le_mul_left (preparationOverhead r X) (show 1 ≤ 2^(S+E) by have := Nat.two_pow_pos (S+E); omega))
+  change _ ≤ (preparationOverhead r X+P*overhead r X)*2^(S+E)
+  rw [Nat.add_mul]
+  exact Nat.add_le_add hp hc
 
-set_option maxHeartbeats 2000000 in
-/-- Uniform (rather than fixed-parameter) overhead. Every input to the
-numeric expression is bounded by the same explicit base; its exponent
-is linear in the number of coordinates. This is the needed distinction
-between Theorem 1 and the uniformity argument in Remark 9. -/
-theorem overhead_uniform_power (r X Z : Nat)
-    (hZ : 4 ≤ Z)
-    (hX : X ≤ Z)
-    (hr : r ≤ Z)
-    (hu : 2*universalK (4*r) ≤ Z)
-    (hS : schemeSlack r (universalK (4*r)) ≤ Z)
-    (hQ : 2^(2*universalK (4*r)) ≤ Z) :
-    overhead r X ≤ Z^(3000*(2*universalK (4*r)+1)) := by
-  let k := universalK (4*r)
-  let u := 2*k
-  have hT : databaseSizeRun k ≤ Z :=
-    ((statsRun_bounds (2*k) k).1).trans hQ
-  let B := X+schemeSlack r k
-  let F := 4*X
-  let K := (F*(u*(3*X))+1)^u
-  let O := (r*(F*(u*(3*X)))+1)^u
-  let Q := 2^u
-  let E := 3*X
-  let U := (E+1)^u
-  let l := (Q+2)*Q+1+(Q+2)*databaseSizeRun k
-  let v := l+Q+(Q+2)*Q+1
-  let c := E+v*E+(((U+2)*U+1)*U+1)*E+U+E+(U+2)*U+1
-  let extra := 2*Q*(3*X)+(3*X+1)+(X*c+E*l)
-  have hZ2 : 2 ≤ Z := by omega
-  have hZpos : 0 < Z := by omega
-  have h1 : 1 ≤ Z^1 := by simpa using (show 1 ≤ Z by omega)
-  have h2 : 2 ≤ Z^1 := by simpa using hZ2
-  have h3 : 3 ≤ Z^1 := by simpa using (show 3 ≤ Z by omega)
-  have h4 : 4 ≤ Z^1 := by simpa using hZ
-  have hx1 : X ≤ Z^1 := by simpa using hX
-  have hr1 : r ≤ Z^1 := by simpa using hr
-  have hu1 : u ≤ Z^1 := by simpa [u,k] using hu
-  have hs1 : schemeSlack r k ≤ Z^1 := by simpa [k] using hS
-  have hq1 : Q ≤ Z^1 := by simpa [Q,u,k] using hQ
-  have ht1 : databaseSizeRun k ≤ Z^1 := by simpa using hT
-  have hb : B ≤ Z^3 := power_add_bound Z _ _ 1 1 hZ2 hx1 hs1
-  have hf : F ≤ Z^2 := power_mul_bound Z _ _ 1 1 h4 hx1
-  have he : E ≤ Z^2 := power_mul_bound Z _ _ 1 1 h3 hx1
-  have hD : F*(u*(3*X)) ≤ Z^5 :=
-    power_mul_bound Z _ _ 2 3 hf (power_mul_bound Z _ _ 1 2 hu1 he)
-  have hK : K ≤ Z^(7*u) :=
-    power_pow_bound Z _ 7 u (power_add_bound Z _ _ 5 1 hZ2 hD h1)
-  have hO : O ≤ Z^(8*u) :=
-    power_pow_bound Z _ 8 u (power_add_bound Z _ _ 6 1 hZ2
-      (power_mul_bound Z _ _ 1 5 hr1 hD) h1)
-  have hU : U ≤ Z^(4*u) :=
-    power_pow_bound Z _ 4 u (power_add_bound Z _ _ 2 1 hZ2 he h1)
-  have hQ2 : Q+2 ≤ Z^3 := power_add_bound Z _ _ 1 1 hZ2 hq1 h2
-  have hl1 : (Q+2)*Q ≤ Z^4 := power_mul_bound Z _ _ 3 1 hQ2 hq1
-  have hl : l ≤ Z^11 := power_add_bound Z _ _ 6 4 hZ2
-    (power_add_bound Z _ _ 4 1 hZ2 hl1 h1)
-    (power_mul_bound Z _ _ 3 1 hQ2 ht1)
-  have hv : v ≤ Z^20 := power_add_bound Z _ _ 18 1 hZ2
-    (power_add_bound Z _ _ 13 4 hZ2
-      (power_add_bound Z _ _ 11 1 hZ2 hl hq1) hl1) h1
-  -- Treat all intermediate support dimensions alike. The numerical
-  -- constants here are deliberately overestimates.
-  let A := 8*u+21
-  have hlift (a i : Nat) (ha : a ≤ Z^i) (hi : i ≤ A) : a ≤ Z^A :=
-    ha.trans (Nat.pow_le_pow_right hZpos hi)
-  have hUa : U ≤ Z^A := hlift _ _ hU (by dsimp [A]; omega)
-  have hKa : K ≤ Z^A := hlift _ _ hK (by dsimp [A]; omega)
-  have hOa : O ≤ Z^A := hlift _ _ hO (by dsimp [A]; omega)
-  have hva : v ≤ Z^A := hlift _ _ hv (by dsimp [A]; omega)
-  have hla : l ≤ Z^A := hlift _ _ hl (by dsimp [A]; omega)
-  have hea : E ≤ Z^A := hlift _ _ he (by dsimp [A]; omega)
-  have hfa : F ≤ Z^A := hlift _ _ hf (by dsimp [A]; omega)
-  have hba : B ≤ Z^A := hlift _ _ hb (by dsimp [A]; omega)
-  have hxa : X ≤ Z^A := hlift _ _ hx1 (by dsimp [A]; omega)
-  have hra : r ≤ Z^A := hlift _ _ hr1 (by dsimp [A]; omega)
-  have hqa : Q ≤ Z^A := hlift _ _ hq1 (by dsimp [A]; omega)
-  have h1a : 1 ≤ Z^A := hlift _ _ h1 (by dsimp [A]; omega)
-  have h2a : 2 ≤ Z^A := hlift _ _ h2 (by dsimp [A]; omega)
-  -- Each addition/multiplication contributes at most a fixed multiple of A.
-  have hadd {a b i j : Nat} (ha : a ≤ Z^(i*A)) (hb : b ≤ Z^(j*A)) :
-      a+b ≤ Z^((i+j+1)*A) := by
-    apply (power_add_bound Z _ _ _ _ hZ2 ha hb).trans
-    apply Nat.pow_le_pow_right hZpos
-    rw [Nat.add_mul,Nat.add_mul,Nat.one_mul]
-    have : 1 ≤ A := by dsimp [A]; omega
-    omega
-  have hmul {a b i j : Nat} (ha : a ≤ Z^(i*A)) (hb : b ≤ Z^(j*A)) :
-      a*b ≤ Z^((i+j)*A) := by
-    rw [Nat.add_mul]
-    exact power_mul_bound Z _ _ _ _ ha hb
-  have hU' : U ≤ Z^(1*A) := by simpa only [Nat.one_mul] using hUa
-  have hK' : K ≤ Z^(1*A) := by simpa only [Nat.one_mul] using hKa
-  have hO' : O ≤ Z^(1*A) := by simpa only [Nat.one_mul] using hOa
-  have hv' : v ≤ Z^(1*A) := by simpa only [Nat.one_mul] using hva
-  have hl' : l ≤ Z^(1*A) := by simpa only [Nat.one_mul] using hla
-  have he' : E ≤ Z^(1*A) := by simpa only [Nat.one_mul] using hea
-  have hf' : F ≤ Z^(1*A) := by simpa only [Nat.one_mul] using hfa
-  have hb' : B ≤ Z^(1*A) := by simpa only [Nat.one_mul] using hba
-  have hx' : X ≤ Z^(1*A) := by simpa only [Nat.one_mul] using hxa
-  have hr' : r ≤ Z^(1*A) := by simpa only [Nat.one_mul] using hra
-  have hq' : Q ≤ Z^(1*A) := by simpa only [Nat.one_mul] using hqa
-  have h1' : 1 ≤ Z^(1*A) := by simpa only [Nat.one_mul] using h1a
-  have h2' : 2 ≤ Z^(1*A) := by simpa only [Nat.one_mul] using h2a
-  have cubic {x : Nat} (hx : x ≤ Z^(1*A)) :
-      (((x+2)*x+1)*x+1) ≤ Z^(9*A) :=
-    hadd (hmul (hadd (hmul (hadd hx h2') hx) h1') hx) h1'
-  have hc : c ≤ Z^(26*A) := by
-    unfold c
-    exact hadd (hadd (hadd (hadd (hadd (hadd he' (hmul hv' he'))
-      (hmul (cubic hU') he')) hU') he') (hmul (hadd hU' h2') hU')) h1'
-  have hextra : extra ≤ Z^(38*A) := by
-    unfold extra
-    exact hadd (hadd (hmul (hmul h2' hq') he') (hadd he' h1'))
-      (hadd (hmul hx' hc) (hmul he' hl'))
-  have hout : overhead r X ≤ Z^(100*A) := by
-    change r*(2*(2*B+1)+(((K+2)*K+1)*K+1)*F+
-      (K+2)*K+2+extra)+(((O+2)*O+1)*O+1)*r+r+O+1 ≤ _
-    have h := hadd (hadd (hadd (hadd
-      (hmul hr' (hadd (hadd (hadd (hadd (hmul h2' (hadd (hmul h2' hb') h1'))
-        (hmul (cubic hK') hf')) (hmul (hadd hK' h2') hK')) h2') hextra))
-      (hmul (cubic hO') hr')) hr') hO') h1'
-    apply h.trans
-    apply Nat.pow_le_pow_right hZpos
-    omega
-  apply hout.trans
-  apply Nat.pow_le_pow_right hZpos
-  change 100*A ≤ 3000*(u+1)
-  unfold A
-  omega
-
-set_option maxHeartbeats 2000000 in
-/-- A common explicit uniform base. The ambient variable count selects
-the schedule; the reduced terminal size does not select it again. -/
-theorem uniform_overhead_rate (C : Nat) :
+/-- All setup, mask rounding and polynomial support overheads have a
+common uniform subexponential majorant. The power-expression proof
+reduces this calculation to core Nat inequalities; no analytic
+asymptotics are hidden in an existential degree. -/
+theorem uniform_totalOverhead_rate (C : Nat) :
     ∃ H : Nat → Nat, SublinearExponent H ∧
       ∀ n N, N ≤ C*(scheduleScale n)^4*n →
       ∀ f : Formula, f.length ≤ 2*N+1 →
-        overhead (scheduleRate n) (N+f.length+1) ≤ 2^(H n) := by
-  let D := 60000+upperExponent (3*C+2)+5
-  let A := D*3000*10241
-  refine ⟨fun n => A*(growthScale n)^35*((n+2).log2+1),
-    logarithmic_support_sublinear A 35,?_⟩
+        totalOverhead (scheduleRate n) (N+f.length+1) ≤ 2^(H n) := by
+  refine ⟨fun n => BudgetExpr.uniformCoefficient C*(growthScale n)^35*((n+2).log2+1),
+    logarithmic_support_sublinear (BudgetExpr.uniformCoefficient C) 35,?_⟩
   intro n N hN f hf
   let s := scheduleScale n
   let r := scheduleRate n
   let k := scheduleWidth n
-  let u := 2*k
   let P := (n+2).log2+1
-  let z := D*s^20*P
-  let Z := 2^z
   have hs3 : 3 ≤ s := scheduleScale_ge n
   have hP : 1 ≤ P := by dsimp [P]; omega
-  have hs20 : 1 ≤ s^20 := Nat.one_le_pow _ _ (by omega)
-  have hs15 : 1 ≤ s^15 := Nat.one_le_pow _ _ (by omega)
   have hn : n+2 ≤ 2^P := le_two_pow_upperExponent (n+2)
   have hsP : s ≤ 2^P := by
-    have h := Nat.log2_le_self (n+2)
-    have h' := Nat.log2_le_self ((n+2).log2)
+    have h := (Nat.log2_le_self ((n+2).log2)).trans (Nat.log2_le_self (n+2))
     have hP2 : 2 ≤ P := by
       have hlog : 1 ≤ (n+2).log2 := (Nat.le_log2 (by omega)).2 (by omega)
-      dsimp [P]; omega
+      dsimp [P]
+      omega
     have h4 : 4 ≤ 2^P := Nat.pow_le_pow_right (by decide) hP2
     unfold s scheduleScale
-    exact max_le (by omega) (by omega)
-  have hnP : n ≤ 2^P := by omega
-  have hNp : N ≤ C*(2^P)^5 := by
-    calc
-      _ ≤ C*s^4*n := hN
-      _ ≤ C*(2^P)^4*(2^P) := Nat.mul_le_mul
-        (Nat.mul_le_mul_left C (Nat.pow_le_pow_left hsP 4)) hnP
-      _ = _ := by rw [Nat.pow_succ]; ac_rfl
-  have hpow : 1 ≤ (2^P)^5 := Nat.one_le_pow _ _ (Nat.two_pow_pos P)
-  have hX : N+f.length+1 ≤ (3*C+2)*(2^P)^5 := by
-    have h := Nat.mul_le_mul_left 3 hNp
-    have h2 := Nat.mul_le_mul_left 2 hpow
-    rw [Nat.mul_one] at h2
-    rw [Nat.add_mul,Nat.mul_assoc]
-    omega
-  have hXp : N+f.length+1 ≤ 2^(upperExponent (3*C+2)+P*5) := by
-    calc
-      _ ≤ (3*C+2)*(2^P)^5 := hX
-      _ ≤ 2^(upperExponent (3*C+2))*(2^P)^5 :=
-        Nat.mul_le_mul_right _ (le_two_pow_upperExponent (3*C+2))
-      _ = _ := by
-        rw [show (2:Nat)^(upperExponent (3*C+2)+P*5) =
-          2^(upperExponent (3*C+2))*(2^P)^5 by rw [Nat.pow_add,Nat.pow_mul]]
-  have hz : 60000*s^20+upperExponent (3*C+2)+5*P ≤ z := by
-    have h1 : 60000*s^20 ≤ 60000*s^20*P := by
-      simpa only [Nat.mul_one] using Nat.mul_le_mul_left (60000*s^20) hP
-    have h2 : upperExponent (3*C+2) ≤ upperExponent (3*C+2)*s^20*P := by
-      have h := Nat.mul_le_mul hs20 hP
-      simp only [Nat.one_mul] at h
-      simpa only [Nat.mul_one,Nat.mul_assoc] using
-        Nat.mul_le_mul_left (upperExponent (3*C+2)) h
-    have h3 : 5*P ≤ 5*s^20*P := by
-      have h := Nat.mul_le_mul_left 5 hs20
-      simp only [Nat.mul_one] at h
-      exact Nat.mul_le_mul_right P h
-    have he : z = 60000*s^20*P+upperExponent (3*C+2)*s^20*P+5*s^20*P := by
-      unfold z D
-      ring
-    omega
-  have hk : k ≤ 5120*s^15 := scheduleWidth_le n
-  have hu : u ≤ 10240*s^15 := by unfold u; omega
-  have hpow15 : s^15 ≤ s^20 := Nat.pow_le_pow_right (by omega) (by decide)
-  have huz : u ≤ z := by
-    have hh : u ≤ 10240*s^20 := hu.trans (Nat.mul_le_mul_left _ hpow15)
-    omega
-  have hrz : r ≤ z := by
-    have h : r ≤ s^20 := by
-      change s^5 ≤ s^20
-      exact Nat.pow_le_pow_right (by omega) (by decide)
-    omega
-  have hz4 : 2 ≤ z := by omega
-  have hZ : 4 ≤ Z := Nat.pow_le_pow_right (by decide) hz4
-  have hZr : r ≤ Z := hrz.trans (Nat.le_of_lt Nat.lt_two_pow_self)
-  have hZu : u ≤ Z := huz.trans (Nat.le_of_lt Nat.lt_two_pow_self)
-  have hZQ : 2^u ≤ Z := Nat.pow_le_pow_right (by decide) huz
-  have hslack := scheduledSlack_le n
-  have hZS : schemeSlack r k ≤ Z := hslack.trans
-    (Nat.pow_le_pow_right (by decide) (by omega))
-  have hZX : N+f.length+1 ≤ Z := hXp.trans
-    (Nat.pow_le_pow_right (by decide) (by omega))
-  have h := overhead_uniform_power r (N+f.length+1) Z hZ hZX hZr hZu hZS hZQ
-  have hwidth : 3000*(u+1) ≤ 3000*10241*s^15 := by
-    have hh : u+1 ≤ 10241*s^15 := by omega
-    calc
-      _ ≤ 3000*(10241*s^15) := Nat.mul_le_mul_left _ hh
-      _ = _ := by ring
-  change overhead r (N+f.length+1) ≤ 2^(A*s^35*P)
-  calc
-    _ ≤ Z^(3000*(u+1)) := h
-    _ ≤ Z^(3000*10241*s^15) := Nat.pow_le_pow_right (Nat.two_pow_pos z) hwidth
-    _ = _ := by
-      change (2^(D*s^20*P))^(3000*10241*s^15) = _
-      rw [← Nat.pow_mul]
-      congr 1
-      unfold A
-      rw [show s^35 = s^20*s^15 by rw [← Nat.pow_add]]
-      ac_rfl
+    exact max_le (by omega) (h.trans hn)
+  rw [totalOverhead_expr]
+  exact BudgetExpr.totalExpr_uniform n s r k (schemeSlack r k) (databaseSizeRun k)
+    C N f.length P hs3 hP (by omega) hsP rfl (scheduleWidth_le n)
+    (scheduledSlack_le n) (statsRun_bounds (2*k) k).1 hN hf
 
-#print axioms uniform_overhead_rate
-#print axioms overhead_uniform_power
+/-- The concrete scheduled geographic producer, including charged setup,
+has a single sublinear exponent for all terminals in the density envelope.
+The schedule is selected from ambient n, not terminal N. -/
+theorem uniform_totalVisits (C : Nat) :
+    ∃ H : Nat → Nat, SublinearExponent H ∧
+      ∀ n N, N ≤ C*(scheduleScale n)^4*n →
+      ∀ f : Formula, f.length ≤ 2*N+1 →
+        validGraph N (f.map (List.map Prod.fst)) = true →
+          let r := scheduleRate n
+          preparationVisits r N f+
+            ((scheduledBatchReceipts 1 r r N f).map Prod.snd).sum ≤ 2^(H n) := by
+  obtain ⟨G,hG,hg⟩ := uniform_totalOverhead_rate C
+  let J := fun n => n*((23*C)*(growthScale n)^4*((growthScale n).log2+1))/(growthScale n)^5+1
+  let A := fun n => n*(C*(growthScale n)^4*((growthScale n).log2+1))/(growthScale n)^5+1
+  let S := fun n => 2^(5+51200*(growthScale n)^20)
+  have hJ : SublinearExponent J := scheduled_principal_sublinear (23*C)
+  have hA : SublinearExponent A := scheduled_principal_sublinear C
+  have hS : SublinearExponent S := scheduled_slack_envelope_sublinear
+  refine ⟨fun n => G n+(S n+(J n+A n)),
+    sublinearExponent_add hG (sublinearExponent_add hS (sublinearExponent_add hJ hA)),?_⟩
+  intro n N hN f hf hv
+  let r := scheduleRate n
+  let s := scheduleScale n
+  let k := scheduleWidth n
+  have hbatch : batchRateExponent N r (scheduleLogFactor n) ≤ J n :=
+    batchRateExponent_uniform_le n N C hN
+  have hcluster : N/r ≤ A n := by
+    have h1 : C*s^4*n ≤ n*(C*s^4*(s.log2+1)) := by
+      calc
+        _ = n*(C*s^4)*1 := by simp only [Nat.mul_one]; ac_rfl
+        _ ≤ n*(C*s^4)*(s.log2+1) := Nat.mul_le_mul_left _ (by omega)
+        _ = _ := by rw [Nat.mul_assoc]
+    have hd := Nat.div_le_div_right (hN.trans h1)
+    change N/r ≤ (n*(C*s^4*(s.log2+1)))/r at hd
+    change N/r ≤ (n*(C*s^4*(s.log2+1)))/r+1
+    omega
+  have hslack : schemeSlack r k ≤ S n := scheduledSlack_le n
+  have hE : schemeSlack r k+exponent N r (scheduleLogFactor n) ≤
+      S n+(J n+A n) := by
+    unfold exponent
+    exact Nat.add_le_add hslack (Nat.add_le_add hbatch hcluster)
+  have h := totalVisits_le r (scheduleLogFactor n) N f
+    (scheduleRate_ge n) (schedule_mask_base_le n) hv
+  change preparationVisits r N f+
+    ((scheduledBatchReceipts 1 r r N f).map Prod.snd).sum ≤
+      2^(G n+(S n+(J n+A n)))
+  calc
+    _ ≤ totalOverhead r (N+f.length+1)*2^(schemeSlack r k+exponent N r (scheduleLogFactor n)) := h
+    _ ≤ 2^(G n)*2^(S n+(J n+A n)) :=
+      Nat.mul_le_mul (hg n N hN f hf) (Nat.pow_le_pow_right (by decide) hE)
+    _ = _ := by rw [Nat.pow_add]
+
+#print axioms totalOverhead_expr
+#print axioms totalVisits_le
+#print axioms uniform_totalOverhead_rate
+#print axioms uniform_totalVisits
 #print axioms preparationVisits_le
 #print axioms preparationOverhead_polynomial
 #print axioms section46_with_preparation
