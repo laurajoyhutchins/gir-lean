@@ -135,9 +135,93 @@ theorem admission_le (p : Prepared) (axis color old R A : Nat)
   have htotal' : (60*R+140)*A+60*A ≤ (80*R+200)*A := by
     rw [← Nat.add_mul]
     exact Nat.mul_le_mul_right _ (by omega)
-  have h8 := Nat.mul_le_mul_left 8 hcolor2
-  rw [← Nat.mul_assoc,← Nat.mul_assoc] at h8
+  have h8 : 8*color*color ≤ 8*R*R := by
+    simpa only [Nat.mul_assoc] using Nat.mul_le_mul_left 8 hcolor2
   omega
+
+/-- Charge the actual initial workspace cleanup, not just the fresh
+row archive. The thirteen disposable words and three source words
+are bounded at the entry of this command. -/
+theorem replayPreparation_le (d : ProducerClusterReplay.Data) (A : Nat)
+    (hs : ∀ i, (d.stacks i).length ≤ A) :
+    ProducerClusterReplay.preparationCost d ≤ 47*A+56 := by
+  have h := BatchVolumeArithmetic.sum_le_count_mul
+    ProducerClusterReplay.scratchPorts
+    (fun i => 2*(d.stacks i).length+3) (2*A+3)
+    (by intro i _; have := hs i; omega)
+  change _ ≤ 13*(2*A+3) at h
+  have h16 := hs 16
+  have h17 := hs 17
+  have h18 := hs 18
+  unfold ProducerClusterReplay.preparationCost
+  omega
+
+/-- Compose the bound with the actual measured replay command, retaining
+the exact cluster membership and assignment readiness conclusion. -/
+theorem replay_bounded (p : Prepared) (axis color old R A : Nat)
+    (d : ProducerClusterReplay.Data)
+    (ha : ∀ row ∈ p.placement.variables, axis < row.length)
+    (haxis : axis ≤ R) (hcolor : color ≤ R) (hold : old ≤ R)
+    (hwidth : ProducerClusterAdmission.width p axis color ≤ R)
+    (h : ProducerClusterReplay.Ready p axis color old d)
+    (hs : ∀ i, (d.stacks i).length ≤ A) :
+    ∃ t e, Eval ProducerClusterReplay.command t d e ∧
+      t ≤ (80*R+247)*A+8*R*R+100*R+157 ∧
+      e.stacks 10 = ProducerClusterAdmission.membership p axis color ∧
+      e.stacks 11 = List.replicate (ProducerClusterAdmission.width p axis color) true ∧
+      ProducerControl.MaskReady ProducerClusterReplay.assignment
+        (fun (_ : Unit) _ => True)
+        (ProducerClusterAdmission.width p axis color)
+        (ProducerClusterAdmission.width p axis color) () e ∧
+      e.stacks 16 = d.stacks 16 ∧ e.stacks 17 = d.stacks 17 ∧ e.stacks 18 = d.stacks 18 := by
+  have hrows := hs 16
+  rw [h.rows] at hrows
+  have hc := admission_le p axis color old R A ha haxis hcolor hold hwidth hrows
+  have hp := replayPreparation_le d A hs
+  obtain ⟨t,e,he,ht,hm,hw,hr,h16,h17,h18⟩ :=
+    ProducerClusterReplay.command_eval p axis color old d ha h
+  have hmul : (80*R+247)*A = (80*R+200)*A+47*A := by
+    rw [← Nat.add_mul]
+  refine ⟨t,e,he,?_,hm,hw,hr,h16,h17,h18⟩
+  rw [hmul]
+  omega
+
+/-- The physical local replay is degree six in a common reserve when
+the old workspace words satisfy the archive-size allowance. One extra
+step covers the enclosing compiled lift. -/
+theorem replay_allowance_polynomial (R A : Nat) (hR : 1 ≤ R)
+    (hA : A ≤ 1000*(R+3)^5) :
+    (80*R+247)*A+8*R*R+100*R+158 ≤ 400000*4^6*R^6 := by
+  let X := R+3
+  have hx : 0 < X := by dsimp [X]; omega
+  have h1 : 1 ≤ X := by omega
+  have hR' : R ≤ X := by dsimp [X]; omega
+  have hcoef : 80*R+247 ≤ 327*X := by omega
+  have hm := Nat.mul_le_mul hcoef hA
+  have hm' : (80*R+247)*A ≤ 327000*X^6 := by
+    calc
+      _ ≤ (327*X)*(1000*X^5) := hm
+      _ = _ := by rw [show X^6 = X^5*X by rfl]; ac_rfl
+  have h2 : X^2 ≤ X^6 := Nat.pow_le_pow_right hx (by decide)
+  have hR2 : R*R ≤ X^2 := by
+    rw [Nat.pow_two]
+    exact Nat.mul_le_mul hR' hR'
+  have hX6 : X ≤ X^6 := by
+    simpa only [Nat.pow_one] using Nat.pow_le_pow_right hx (show 1 ≤ 6 by decide)
+  have hpos : 1 ≤ X^6 := Nat.one_le_pow _ _ hx
+  have h8 : 8*R*R ≤ 8*X^6 := by
+    simpa only [Nat.mul_assoc] using Nat.mul_le_mul_left 8 (hR2.trans h2)
+  have h100 : 100*R ≤ 100*X^6 := Nat.mul_le_mul_left 100 (hR'.trans hX6)
+  have ht : (80*R+247)*A+8*R*R+100*R+158 ≤ 400000*X^6 := by omega
+  have hX : X ≤ 4*R := by dsimp [X]; omega
+  calc
+    _ ≤ 400000*X^6 := ht
+    _ ≤ 400000*(4*R)^6 := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hX 6)
+    _ = _ := by rw [Nat.mul_pow,← Nat.mul_assoc]
+
+#print axioms replayPreparation_le
+#print axioms replay_bounded
+#print axioms replay_allowance_polynomial
 
 #print axioms coordinateVolume_le
 #print axioms queryLength_le
