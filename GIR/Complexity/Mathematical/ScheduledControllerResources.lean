@@ -1,4 +1,5 @@
 import GIR.Complexity.Mathematical.ScheduledExecutionEnvelope
+import GIR.Complexity.Mathematical.PhysicalServiceArithmetic
 
 /-! Actual scheduled controller dimensions, independently of any
 unimplemented services. The two advice controllers use the same
@@ -349,6 +350,24 @@ theorem budget_uniform (K p : Nat) (hK : 1 ≤ K) (hp : 1 ≤ p) :
   obtain ⟨_,_,hv⟩ := hC n F hw ht
   exact (budget_polynomial (scheduleRate n) t.n t.formula K p
     (scheduleRate_ge n) hv hK hp).trans (hA n F hw ht)
+
+/-- Instantiation at degree eleven for the explicitly enumerated local
+numerical allowance. Not yet an execution theorem for the complete
+producer: uncovered services must be proved bounded separately. -/
+theorem exposedServiceBudget_uniform :
+    ∃ A : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
+      ∀ n (F : OAI.Algorithms.SubexponentialSAT.SAT.CNF (Fin n)),
+        OAI.Algorithms.SubexponentialSAT.SAT.WidthAtMost 3 F →
+        SparsePriority.select F (scheduleThreshold n) = none →
+        let t := GIR.SAT.Occurrence.reduce n (toGIR (canonicalRaw F))
+        let r := scheduleRate n
+        budget r t.n t.formula
+          (PhysicalServiceArithmetic.coefficient*(reserve r t.n t.formula)^11) ≤
+          A*(n+3)^7410*2^(H n) := by
+  exact budget_uniform PhysicalServiceArithmetic.coefficient 11
+    PhysicalServiceArithmetic.coefficient_pos (by decide)
+
+#print axioms exposedServiceBudget_uniform
 
 #print axioms stages_admitted
 #print axioms budget_polynomial
