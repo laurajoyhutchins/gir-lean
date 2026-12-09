@@ -38,8 +38,15 @@ jobs:
           echo '47bf4bbd78f70c2e9670598ab7124d92b6efb7330ff33e5fbb4030f6fd72e4e4  lean.tar.zst' | sha256sum -c
           tar --zstd -xf lean.tar.zst
           echo "$RUNNER_TEMP/lean-4.34.1-linux/bin" >> "$GITHUB_PATH"
-      - name: Restore pinned Mathlib build cache
-        run: lake exe cache get
+      - name: Restore required pinned Mathlib build cache
+        run: |
+          set -euo pipefail
+          roots=$(python3 scripts/mathlib_imports.py)
+          mapfile -t modules <<< "$roots"
+          printf 'Requested Mathlib roots: %s\n' "${modules[*]}"
+          if ! lake exe cache get "${modules[@]}"; then
+            echo '::warning::Some cache objects are unavailable; mandatory Lake build will rebuild missing dependencies.'
+          fi
       - name: Restore qualified incremental Lake artifacts
         id: gir-cache
         uses: actions/cache/restore@v5
