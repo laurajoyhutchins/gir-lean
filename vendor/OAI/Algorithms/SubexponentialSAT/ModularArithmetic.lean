@@ -1,7 +1,7 @@
+import Mathlib.Tactic.Linarith
 import OAI.Algorithms.SubexponentialSAT.LeanCompat
 import OAI.Algorithms.SubexponentialSAT.BinaryArithmetic
 import OAI.Algorithms.SubexponentialSAT.Computation
-import OAI.Algorithms.SubexponentialSAT.NilpotentDefect
 
 namespace OAI.Algorithms
 
@@ -430,87 +430,6 @@ theorem mulModRun_count (m xs ys : List Bool) (B : ℕ)
     Nat.mul_le_mul (by omega) (by omega)
   simp only [mulModRun, List.length_append, List.length_map]
   nlinarith
-
-/-! An explicit finite ring expression for geometric correction. Its
-operation-node count is a ring-operation bound, separately from bit costs. -/
-
-inductive RingExpr where
-  | inputA
-  | inputB
-  | zero
-  | one
-  | add (left right : RingExpr)
-  | sub (left right : RingExpr)
-  | mul (left right : RingExpr)
-
-def RingExpr.eval {R : Type*} [CommRing R] (a b : R) : RingExpr → R
-  | .inputA => a
-  | .inputB => b
-  | .zero => 0
-  | .one => 1
-  | .add left right => left.eval a b + right.eval a b
-  | .sub left right => left.eval a b - right.eval a b
-  | .mul left right => left.eval a b * right.eval a b
-
-def RingExpr.operations : RingExpr → ℕ
-  | .inputA | .inputB | .zero | .one => 0
-  | .add left right | .sub left right | .mul left right =>
-      left.operations + right.operations + 1
-
-def RingExpr.multiplications : RingExpr → ℕ
-  | .inputA | .inputB | .zero | .one => 0
-  | .add left right | .sub left right => left.multiplications + right.multiplications
-  | .mul left right => left.multiplications + right.multiplications + 1
-
-def errorExpr : RingExpr := .sub .one (.mul .inputA .inputB)
-
-/-- Horner evaluation avoids separately constructing all the powers. -/
-def geometricExpr : ℕ → RingExpr
-  | 0 => .zero
-  | n + 1 => .add (.mul errorExpr (geometricExpr n)) .one
-
-def inverseExpr (μ : ℕ) : RingExpr := .mul .inputB (geometricExpr μ)
-
-theorem geometricExpr_eval {R : Type*} [CommRing R] (a b : R) (μ : ℕ) :
-    (geometricExpr μ).eval a b =
-      ∑ j ∈ Finset.range μ, (1 - a * b) ^ j := by
-  induction μ with
-  | zero => simp [geometricExpr, RingExpr.eval]
-  | succ μ ih =>
-    simp only [geometricExpr, RingExpr.eval, errorExpr, ih, geom_sum_succ]
-
-theorem inverseExpr_eval {R : Type*} [CommRing R] (a b : R) (μ : ℕ) :
-    (inverseExpr μ).eval a b = SubexponentialSAT.NilpotentDefect.geometricInverse a b μ := by
-  simp [inverseExpr, RingExpr.eval, geometricExpr_eval,
-    SubexponentialSAT.NilpotentDefect.geometricInverse]
-
-theorem inverseExpr_correct {R : Type*} [CommRing R] (a b : R) (μ : ℕ)
-    (hnil : (1 - a * b) ^ μ = 0) :
-    a * (inverseExpr μ).eval a b = 1 := by
-  rw [inverseExpr_eval]
-  exact SubexponentialSAT.NilpotentDefect.mul_geometricInverse a b μ hnil
-
-theorem geometricExpr_operations (μ : ℕ) :
-    (geometricExpr μ).operations = 4 * μ := by
-  induction μ with
-  | zero => rfl
-  | succ μ ih => simp [geometricExpr, RingExpr.operations, errorExpr, ih]; omega
-
-theorem geometricExpr_multiplications (μ : ℕ) :
-    (geometricExpr μ).multiplications = 2 * μ := by
-  induction μ with
-  | zero => rfl
-  | succ μ ih => simp [geometricExpr, RingExpr.multiplications, errorExpr, ih]; omega
-
-/-- The explicit inverse expression uses exactly 4μ+1 ring operations. -/
-theorem inverseExpr_operations (μ : ℕ) :
-    (inverseExpr μ).operations = 4 * μ + 1 := by
-  simp [inverseExpr, RingExpr.operations, geometricExpr_operations]
-
-/-- Of those operations, exactly 2μ+1 are multiplications. -/
-theorem inverseExpr_multiplications (μ : ℕ) :
-    (inverseExpr μ).multiplications = 2 * μ + 1 := by
-  simp [inverseExpr, RingExpr.multiplications, geometricExpr_multiplications]
 
 end SubexponentialSAT.ModularArithmetic
 
