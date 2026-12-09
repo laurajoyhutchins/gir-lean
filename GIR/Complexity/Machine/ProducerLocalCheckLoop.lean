@@ -57,9 +57,7 @@ def rowCommand : Code :=
 def loop : Code := .while 15 rowCommand
 def command : Code := seqs [atom (.set 11 true),peek,loop,atom (.pop 11 13 14)]
 
-def fields (r : CheckRow) : List (List Bool) :=
-  [[r.left,r.right],encodeRecords (r.leftIds.map radixWord),
-    encodeRecords (r.rightIds.map radixWord)]
+abbrev fields := CheckRow.fields
 
 def archive (rs : List CheckRow) : List Bool := encodeRecords (rs.flatMap fields)
 

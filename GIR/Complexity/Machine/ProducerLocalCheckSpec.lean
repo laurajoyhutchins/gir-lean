@@ -102,12 +102,12 @@ paths, including the entries belonging to empty blocks. -/
 def rows (p : Prepared) (axis color : Nat) : List CheckRow :=
   (p.blocks.flatMap fun b => p.keys.map fun u => row b u axis color).reverse
 
-def CheckRow.payload (r : CheckRow) : List Bool :=
-  encodeRecords [[r.left,r.right],encodeRecords (r.leftIds.map radixWord),
+def CheckRow.fields (r : CheckRow) : List (List Bool) :=
+  [[r.left,r.right],encodeRecords (r.leftIds.map radixWord),
     encodeRecords (r.rightIds.map radixWord)]
 
 def archive (p : Prepared) (axis color : Nat) : List Bool :=
-  encodeRecords ((rows p axis color).map CheckRow.payload)
+  encodeRecords ((rows p axis color).flatMap CheckRow.fields)
 
 /-- Exact mathematical bound on the selector length before any
 assignment is enumerated. It charges repeated slot occurrences. -/

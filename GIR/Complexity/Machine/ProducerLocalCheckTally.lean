@@ -148,8 +148,6 @@ theorem callback_contract (xs : List Bool) :
       (RecordPrograms.state_found ports base false true false tail (radixWord j).reverse)))
   have hl : (radixWord j).length = j+1 := by simp [radixWord]
   have hdrop : (xs.drop (j+1)).length ≤ xs.length := by simp
-  have htrace := ha.seq (hb.seq (hc.seq hm))
-  simp only [d2,af 1 (by decide),d1,List.length_reverse,c3] at htrace
   cases hval : xs[j]! with
   | false =>
     have hlast : Eval addTruth 1 m m := .ite_false (mbit.trans hval) (.base (.skip _))

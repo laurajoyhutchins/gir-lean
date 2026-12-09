@@ -188,16 +188,15 @@ theorem command_eval (xs : List Bool) (li ri : List Nat) (eta gamma : Nat) (d : 
   obtain ⟨u,b,he,hu,b0,b2,bi,b7,bf,br⟩ := tallyAt_eval leftStacks leftStacks_inj xs li a hl
     ((af 0 (by decide)).trans h.left) ((af 2 (by decide)).trans h.payload) ai
   have b7' : b.stacks 7 = List.replicate (count xs li) true := by
-    rw [show b.stacks 7 = _ from b7,af 7 (by decide),h.leftTally,List.append_nil]
-    rfl
+    simpa [count,af 7 (by decide),h.leftTally] using b7
   have bi' : ProducerLocalCheckTally.Invariant xs (projectState tallyRegs rightStacks b) :=
     ⟨bi.1,bi.2.1,bi.2.2.1,bi.2.2.2⟩
   obtain ⟨v,c,hc,hv,c1,c2,ci,c8,cf,cr⟩ := tallyAt_eval rightStacks rightStacks_inj xs ri b hr
     ((bf 1 (by decide)).trans ((af 1 (by decide)).trans h.right)) b2 bi'
   have c8' : c.stacks 8 = List.replicate (gamma+count xs ri) true := by
-    rw [show c.stacks 8 = _ from c8,bf 8 (by decide),a8,← List.replicate_add]
-    unfold count
-    rw [Nat.add_comm]
+    have hh : b.stacks 8 = List.replicate gamma true := (bf 8 (by decide)).trans a8
+    rw [hh,← List.replicate_add] at c8
+    simpa [count,Nat.add_comm] using c8
   have c7 : c.stacks 7 = List.replicate (count xs li) true := (cf 7 (by decide)).trans b7'
   have c9 : c.stacks 9 = List.replicate gamma true :=
     (cf 9 (by decide)).trans ((bf 9 (by decide)).trans ((af 9 (by decide)).trans h.gamma))
