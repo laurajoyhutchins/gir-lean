@@ -14,7 +14,7 @@ open ScheduledDFS (rawInputWord outerSpace)
 
 variable {R : Nat}
 
-def command (hR : 80 ≤ R) (producer : Code R) : Code :=
+def command (hR : 80 ≤ R) (producer : Code R) : Code R :=
   rawCommand hR (occurrenceLeaf hR producer)
 
 def program (hR : 80 ≤ R) (producer : Code R) := compiled (command hR producer) 256 256
