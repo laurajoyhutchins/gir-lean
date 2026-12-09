@@ -343,6 +343,45 @@ theorem PeakEval.seq_max {r s : Nat} {S T n m : Nat} {first second : Cmd r s}
     PeakEval (max S T) (.seq first second) (n+m) a c :=
   (hf.mono (Nat.le_max_left _ _)).seq (hs.mono (Nat.le_max_right _ _))
 
+/-- Lift a bounded physical trace through the same instruction relocation
+used by StructuredCalls. The caller must account for its live frame;
+relabeling alone cannot justify a larger-port space bound. -/
+theorem SpaceTrace.relocate {r s l R S L : Nat}
+    (p : BitProgram.Program r s l) (q : BitProgram.Program R S L)
+    (register : Fin r → Fin R) (stack : Fin s → Fin S)
+    (label : Fin l → Fin L) (returnPc : Option (Fin L))
+    (frame : BitProgram.Cfg R S L)
+    (hregister : Function.Injective register) (hstack : Function.Injective stack)
+    (hcode : ProgramLinking.CodeEmbedding p q register stack label returnPc)
+    {B T n : Nat} {a b : BitProgram.Cfg r s l}
+    (h : SpaceTrace p B n a b)
+    (bound : ∀ c : BitProgram.Cfg r s l, BitProgram.dataBits c ≤ B →
+      BitProgram.dataBits (ProgramLinking.embedCfg register stack label returnPc frame c) ≤ T) :
+    SpaceTrace q T n
+      (ProgramLinking.embedCfg register stack label returnPc frame a)
+      (ProgramLinking.embedCfg register stack label returnPc frame b) := by
+  induction h with
+  | refl a ha => exact .refl _ (bound a ha)
+  | cons ha hs _ ih =>
+    exact .cons (bound _ ha)
+      (ProgramLinking.relocate_step p q register stack label returnPc frame hregister hstack hcode hs) ih
+
+/-- A same-port call preserves the callee's measured peak, including its
+return instruction. Larger-port calls must additionally charge the frame. -/
+theorem PeakEval.call {r s l : Nat} {routine : BitProgram.Program r s l}
+    {S n : Nat} {a b : State r s}
+    (h : BitProgram.Trace routine n (a.withPC (some routine.entry)) (b.withPC none))
+    (hs : SpaceTrace routine S n (a.withPC (some routine.entry)) (b.withPC none)) :
+    PeakEval S (.call routine) n a b := by
+  refine ⟨.call _ h,?_⟩
+  intro L p embed exit hcode
+  have hr := hs.relocate routine p id id embed (some exit)
+    (a.withPC (some (embed routine.entry))) Function.injective_id Function.injective_id hcode
+    (T := S) (fun c hc => by
+      simpa [BitProgram.dataBits,ProgramLinking.embedCfg] using hc)
+  simpa [ProgramLinking.embedCfg,ProgramLinking.relocatePc,
+    StructuredProgram.State.withPC,entry] using hr
+
 /-- Time AND live space through the same finite composition theorem.
 Space is a shared maximum, not a sum over the number of iterations. -/
 theorem measuredWalkBudgetPeak {α : Sort*} {r s : Nat}
