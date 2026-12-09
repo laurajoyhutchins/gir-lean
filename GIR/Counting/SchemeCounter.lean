@@ -58,9 +58,9 @@ def schemeContract (s : Scheme I H) (eta gamma : H) (axis cap : Nat)
     schemeClusterSum s eta gamma axis color selected)
   ((prod.filter fun (e,_) => owner cap e == some axis).map Prod.snd).sum
 
-/-- Actual geographic algorithm, with explicit parameters. No global
-    assignment enumeration, no default count on failed admission. -/
-def countWithScheme (s : Scheme I H) (cap : Nat) : Int :=
+/-- One geographic traversal, shared by the reference and dense contraction. -/
+abbrev countWithContraction (s : Scheme I H) (cap : Nat)
+    (contract : H → H → Nat → Nat → Mask → Int) : Int :=
   let domains := s.domains
   let unpackHints := s.unpack
   foldChoices (fun etaFlat sum =>
@@ -68,7 +68,11 @@ def countWithScheme (s : Scheme I H) (cap : Nat) : Int :=
     (List.range (s.width)).foldl (fun sum axis =>
       foldChoices (fun gammaFlat sum =>
         let gamma := unpackHints gammaFlat
-        foldMasks (fun mask sum => sum + schemeContract s eta gamma axis cap mask)
+        foldMasks (fun mask sum => sum + contract eta gamma axis cap mask)
           s.incidences.length cap [] sum) domains [] sum) sum) domains [] 0
+
+/-- Reference geographic count. -/
+def countWithScheme (s : Scheme I H) (cap : Nat) : Int :=
+  countWithContraction s cap (schemeContract s)
 
 end GIR.Counting

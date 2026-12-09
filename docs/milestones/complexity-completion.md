@@ -62,16 +62,16 @@ or number of PRs is not progress toward the final theorem.
 | C02 | Actual unused-variable header cancellation and canonical count shift | F01 | ADMITTED | #125, full 48084822580; integrated via #133, full 48090670407. Header and marker inputs are preloaded. full=f039648406850b1e2e4c6a33deeafb416090e445@48123534569 |
 | C03 | One actual preloaded occurrence leaf composes C01 and C02, exact count and measured trace | C01,C02 | QUALIFIED | PreloadedOccurrenceLeaf.execution, #130 full 48090438841; staged #136. full=197653346c92e128530954a82eb8ca87e27e8b84@48090438841 |
 | B01 | Structural geographic construction receipts project to actual batches, with visit bounds | F01 | ADMITTED | PreparedBatchProduction.scheduledBatchReceipts_value and scheduledBatchReceipts_charge; #118 full 48125109045, merged at 42f33a67f82faaab2e669ef26635914a49a54d75. Does not charge complete physical bit operations. full=88ff360270af8eabd1947e420d09dcd514a717de@48125109045 |
-| P01 | Canonical key equality and record framing on actual finite ports | — | ADMITTED | #117 qualified producer primitives; InsertionKeyMachine.compareKey_eval, ProducerFrameMachine.termHeader_eval. full=f039648406850b1e2e4c6a33deeafb416090e445@48123534569 |
+| P01 | Fixed-width dense coefficient storage, mixed-radix addressing and actual measured offset/open/close ports | — | FOCUSED | #239 focused bb3c321b311611eb0bad4454cff3053e6f6807ab@48429293347 verifies offset and access; exact cutover replay pending. Historical sparse key/record qualification retained in Git history, not a requirement of dense insertion. |
 | P02 | Actual signed coefficient product/addition, canonical magnitude and sign, explicit bit cost | — | QUALIFIED | #132 28ef0a396766b7970801e3ce411b9f18f35b19fb full 48092648862; staged #136. full=28ef0a396766b7970801e3ce411b9f18f35b19fb@48092648862 |
-| P03 | Actual record inspection and hit/miss dispatch, preserves query/source and scratch invariant | P01 | CANDIDATE | #137 focused 48126220688 failed only on iterator payload-length arithmetic; repaired; synchronized at 13fb2ccf4c7a3ffc76626b37363356e595a60192. Replay required. |
-| P04 | Fixed iterator stops at first matching key and returns exact inspected reversed prefix, matching coefficient and unread suffix | P03 | CANDIDATE | #137 InsertionRecordIterator.exact_execution candidate identifies reversed inspected prefix, retained coefficient and exact unread source (consumed terminator on exhaustion). Combined replay 48134075237/48134075238 pending. |
-| P05 | Actual canonical coefficient routing from match/exhausted search | P02,P04 | CANDIDATE | #139 48b4caec7385a40208d8036e79c10d4b0c218262, focused 48126738574 failed; parser naming and positivity repaired; subsequent alias and squared budget normalization repaired at 816c5fd4264df28ab8183a8381771ba3b787f1ae; port adapter only, not yet integrated into search. |
-| P06 | Actual replacement payload creation and cancellation/splice on shared ports, including suffix orientation and scratch cleanup | P01,P05 | OPEN | #135 terminal splice fully qualified 48125242095 on dd516836c2c01e0b1f0b87fbd1b0cbea79ed4330. Requires measured transfer/reframing and correct exhausted suffix. |
-| P07 | One fixed measured insertTerm command on serialized input/output; exact equality to native insertTerm including first-match semantics, zero, duplicate keys and no-match | P04,P05,P06 | BLOCKED | Compose existing commands without a free serializer, semantic branch decision, or hidden reset. |
-| P08 | Measured coordinate-vector addition and coefficient pair product; nested polynomial fold uses P07, with support/mass/width and per-operation bounds | P02,P07 | OPEN | Need actual coordinate record traversal, arithmetic, truncation and nested fold, not scanMul equality alone. |
-| P09 | Measured local factor/cluster polynomial generation and contraction, including actual retrieval checks and sums | B01,P08 | OPEN | Reuse structural receipts; qualify actual finite-machine loops for decoder, factors, assignment visits and cluster products. |
-| P10 | Measured batch/advice/mask/axis/cluster traversal and emitted record stream, exactly equals scheduledBatches encoding | B01,P09 | OPEN | Must charge advice and mask enumeration, counters, indexes, storage and framing; no preloaded contraction stream. |
+| P03 | Actual mixed-radix target computation and routing, including discarded products, preserving frame | P01 | OPEN | Qualify physical project/combine/index and route none without a host decision. No sparse record inspection. |
+| P04 | Actual numeric cell offset and measured open/close, preserving untouched cells | P03 | FOCUSED | #239 verified local offset/access service for admitted address; actual target routing and cutover integration pending. |
+| P05 | Actual fixed-width signed coefficient addition, width and canonical zero, measured trace | P02,P04 | CANDIDATE | FixedCoefficientUpdateProof.signedAdd_eval and signedAdd_encoded_eval; focused qualification pending. |
+| P06 | Actual linked dense update restores table, consumes contribution, preserves frame and all-prefix space | P01,P05 | CANDIDATE | FixedCoefficientUpdateLink.scatter_execution and updateAllowance_le written; focused kernel qualification and prefix-space contract pending. |
+| P07 | One fixed measured insertion command implementing scatterStep on the bounded coefficient table, with actual target routing and resource reservation | P04,P05,P06 | BLOCKED | Complete physical producer callback and measured target/index/contribution construction. No sparse key search, record splice or zero deletion required. |
+| P08 | Measured dense pair-scatter convolution; actual mixed-radix cell product and coefficient multiplication; nested iteration uses P07 with intermediate mass/width bounds | P02,P07 | OPEN | Reuse scatter_correct, scatter_mass, and existing measured iterator; no sparse support-uniqueness proof. |
+| P09 | Measured dense factor/cluster generation and contraction, including actual retrieval checks and contiguous owned-suffix sum | B01,P08 | OPEN | DenseContract gives functional refinement; qualify physical factor and assignment loops and suffix summation. |
+| P10 | Measured advice/mask/axis/cluster traversal and direct signed accumulation, exactly equals scheduled geographic count | B01,P09 | OPEN | countWithSchemeDense_eq is the functional boundary; physical direct accumulation must replace the current stream before C01 and L01 are revised. |
 | R01 | Actual raw-input parsing and occurrence-copy preparation, used markers, declared n, and graph data on machine ports | F01 | OPEN | Source reduction functional theorem is not an executable preparation bound. Handle empty clauses and unused variables. |
 | R02 | Actual coupled parameter selection and geographic placement/advice construction on runtime words, with bit costs | R01,B01 | OPEN | Charge parameter setup, placement scans, all allocations, advice setup and encoding; no external parameter or prepared-view oracle. |
 | L01 | One fixed leaf program from raw admitted terminal CNF to exact canonical original count, measured time and all-prefix space | C03,P10,R01,R02 | BLOCKED | Compose actual raw preparation, production, consumption and multiplicity; input cannot include precomputed batches or headers. |
@@ -86,11 +86,11 @@ or number of PRs is not progress toward the final theorem.
 ## Next work, ordered by dependency leverage
 
 1. **Qualify and admit existing packets:** #118 (B01) is admitted; #136 (C03/P02) full replay was cancelled, retry combined qualification;
-   #135 (part of P06). Resolve #137 inspection/dispatch/iterator failures
-   before further feature growth, and qualify #139 independently.
-2. **Close P07**, not merely another adapter. One real serialized insertion
-   execution is the acceptance unit. Explicitly prove the exact reversed
-   prefix/unread suffix semantics from the ordered Visits result.
+   Preserve historical #135/#137/#139 sparse receipts in Git history; they are
+   not required by the proposed dense cutover. Qualify #239's actual update.
+2. **Close P07**, not merely another adapter. One real dense scatter insertion
+   execution is the acceptance unit. Prove numeric target preparation, exact
+   table replacement and resource reservation using the linked command.
 3. **Close P08–P10** in order. Reuse the existing qualified structural
    envelopes and producer primitives. A measured nested product is the
    next acceptance unit after insertion.

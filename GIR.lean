@@ -63,7 +63,6 @@ import GIR.Complexity.Representation.OwnedScanFold
 import GIR.Complexity.Geography.PreparedIncidenceSizes
 import GIR.Complexity.Parameters.ScheduledIncidenceBounds
 import GIR.Complexity.Enumeration.TraversalProjection
-import GIR.Complexity.Polynomial.InsertionCursor
 import GIR.Complexity.Parameters.ScheduledSupport
 import GIR.Complexity.Representation.NestedSignedTotals
 import GIR.Complexity.Enumeration.BatchTraversal
@@ -97,7 +96,6 @@ import GIR.Complexity.Machine.ScheduledStreamExecution
 import GIR.Complexity.Machine.CountOutputMachine
 import GIR.Complexity.Machine.CountOutputTape
 import GIR.Complexity.Polynomial.FactorCheckStructuralCost
-import GIR.Complexity.Machine.InsertionKeyMachine
 import GIR.Complexity.Machine.ProducerFrameMachine
 import GIR.Complexity.Representation.ProducerFramingBudget
 import GIR.Complexity.Machine.ScheduledCountOutput
@@ -142,10 +140,8 @@ import GIR.Complexity.Asymptotics.BinomialResetBudget
 import GIR.Complexity.Machine.BinomialStepBoundary
 import GIR.Complexity.Polynomial.PrefixPolynomialStorage
 
-import GIR.Complexity.Representation.FlatExponentKey
 import GIR.Complexity.Composition.GlobalRuntime
 import GIR.Complexity.Asymptotics.GlobalRuntimeArithmetic
-import GIR.Complexity.Machine.InsertionRecordSplice
 
 import GIR.Complexity.Composition.CoarseStreamEnvelope
 import GIR.Complexity.Mathematical.EnumerationEnvelope
@@ -171,5 +167,8 @@ import GIR.Complexity.Mathematical.ScheduledExecutionEnvelope
 import GIR.Complexity.Mathematical.ScheduledControllerResources
 import GIR.Complexity.Mathematical.PhysicalServiceArithmetic
 import GIR.Complexity.Machine.PhysicalGeographicLeaf
+import GIR.Counting.DenseContract
+import GIR.Complexity.Mathematical.DenseProducerResources
+import GIR.Complexity.Machine.FixedCoefficientUpdateLink
 
 /-! Public import root. No final ETH theorem is asserted. -/

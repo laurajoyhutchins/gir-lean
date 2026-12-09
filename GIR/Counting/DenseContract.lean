@@ -110,6 +110,18 @@ theorem schemeContractDense_eq (s : Scheme I H) (eta gamma : H) (axis cap : Nat)
     intro color _; exact schemeClusterDense_refines s eta gamma axis cap color (s.incidences.zip selection))).2, dense_owned]
   rfl
 
+/-- Actual dense geographic count: each contraction contributes directly
+    to the signed accumulator, with no sparse polynomial or batch stream. -/
+def countWithSchemeDense (s : Scheme I H) (cap : Nat) : Int :=
+  countWithContraction s cap (schemeContractDense s)
+
+theorem countWithSchemeDense_eq (s : Scheme I H) (cap : Nat) :
+    countWithSchemeDense s cap = countWithScheme s cap := by
+  have h : schemeContractDense s = schemeContract s := by
+    funext eta gamma axis c mask
+    exact schemeContractDense_eq s eta gamma axis c mask
+  exact congrArg (countWithContraction s cap) h
+
 /-- Small two-axis, two-color fixture with signed collisions, remote markers,
 and an advice constant. The oracle is the unchanged sparse contraction. -/
 private def fixture : Scheme Nat Unit where
@@ -133,10 +145,14 @@ private def fixture : Scheme Nat Unit where
       for mask in words 2 do
         if schemeContractDense fixture () () axis cap mask != schemeContract fixture () () axis cap mask then
           throw (IO.userError "dense contraction differential fixture failed")
-  IO.println "24 direct dense contraction differential fixtures passed"
+  for cap in List.range 3 do
+    if countWithSchemeDense fixture cap != countWithScheme fixture cap then
+      throw (IO.userError "dense count differential fixture failed")
+  IO.println "24 direct dense contraction and 3 direct dense count fixtures passed"
 
 #print axioms schemeLinearDense_refines
 #print axioms schemeClauseDense_refines
 #print axioms schemeClusterDense_refines
 #print axioms schemeContractDense_eq
+#print axioms countWithSchemeDense_eq
 end GIR.Counting
