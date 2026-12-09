@@ -456,7 +456,8 @@ theorem magnitude_eval (regs : Fin 11 → Bool) (sx sy : Bool) (xs ys : List Boo
       have hw : mag.length = xs.length :=
         (ModularArithmetic.subCarry_length false ys xs hl.symm).trans hl.symm
       have hv : toNat mag = toNat ys - toNat xs := subtract_value ys xs hl.symm (by omega)
-      have h := Eval.seq hcmp (Eval.ite_true hbranch he)
+      have h : Eval subtractOrdered _ (arithmeticOperands regs xs ys)
+          (arithmeticResult rf mag.reverse) := Eval.seq hcmp (Eval.ite_true hbranch he)
       have hh : Eval (.ite 10 subtractOrdered addMagnitude) _ _ _ := .ite_true htest h
       refine ⟨_,rf,mag,hh,hw,?_,?_,?_⟩
       · simp [sumMagnitude,hsame,hless,hv]
@@ -470,7 +471,8 @@ theorem magnitude_eval (regs : Fin 11 → Bool) (sx sy : Bool) (xs ys : List Boo
       let mag := (ModularArithmetic.subCarry false xs ys).1
       have hw : mag.length = xs.length := ModularArithmetic.subCarry_length false xs ys hl
       have hv : toNat mag = toNat xs - toNat ys := subtract_value xs ys hl (by omega)
-      have h := Eval.seq hcmp (Eval.ite_false hbranch he)
+      have h : Eval subtractOrdered _ (arithmeticOperands regs xs ys)
+          (arithmeticResult rf mag.reverse) := Eval.seq hcmp (Eval.ite_false hbranch he)
       have hh : Eval (.ite 10 subtractOrdered addMagnitude) _ _ _ := .ite_true htest h
       refine ⟨_,rf,mag,hh,hw,?_,?_,?_⟩
       · simp [sumMagnitude,hsame,hless,hv]
