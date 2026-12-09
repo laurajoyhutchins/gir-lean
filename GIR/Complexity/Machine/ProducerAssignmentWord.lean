@@ -1,5 +1,4 @@
 import GIR.Complexity.Machine.ProducerClusterReplay
-import GIR.Counting.LocalAssignments
 
 /-! Expand a copied reverse cluster membership word and a copied reverse
 assignment path to a dense Boolean word in variable-ID order. A false
