@@ -87,8 +87,8 @@ theorem callback_contract (query : List Bool) :
     eval_liftCommand_from_state ExecCNFMembership.callback 1 4 id eqStacks d
       Function.injective_id eqStacks_inj he
   have hmatch : mid.regs 4 = decide (bits = query) := by
-    change (embedState id eqStacks d e).regs 4 = _
-    rw [embedState_register id eqStacks d e Function.injective_id 4,heq,h1,h2]
+    have hreg : mid.regs 4 = e.regs 4 := embedState_register id eqStacks d e Function.injective_id 4
+    rw [hreg,heq,h1,h2]
     simp
   have hm0 : mid.stacks 0 = tail := (embedState_stack id eqStacks d e eqStacks_inj 0).trans (e0.trans h0)
   have hm1 : mid.stacks 1 = [] := (embedState_stack id eqStacks d e eqStacks_inj 1).trans e1
@@ -117,7 +117,7 @@ theorem callback_contract (query : List Bool) :
       apply RecordPrograms.state_eq_self <;>
         simp [ports,next,b,a,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
           StructuredProgram.State.ofCfg,execInstr,hm0,hm1,htag,hpresent]
-    refine ⟨t+1+(1+(2+1)),next,by omega,?_,?_,?_⟩
+    refine ⟨t+1+(1+(2+1)),next,by dsimp only; omega,?_,?_,?_⟩
     · simp [Invariant,next,b,a,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
         StructuredProgram.State.ofCfg,execInstr,hm2,hm3,hm4]
     · simp [Effect,next,b,a,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
@@ -133,7 +133,7 @@ theorem callback_contract (query : List Bool) :
       apply RecordPrograms.state_eq_self <;>
         simp [ports,next,a,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
           StructuredProgram.State.ofCfg,execInstr,hm0,hm1,htag,hpresent]
-    refine ⟨t+1+(1+(1+1)),next,by omega,?_,?_,?_⟩
+    refine ⟨t+1+(1+(1+1)),next,by dsimp only; omega,?_,?_,?_⟩
     · simp [Invariant,next,a,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
         StructuredProgram.State.ofCfg,execInstr,hm2,hm3,hm4]
     · simp [Effect,next,a,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
