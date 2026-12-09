@@ -230,4 +230,6 @@ import GIR.Complexity.Machine.SignedUnitRecord
 import GIR.Complexity.Machine.SignedAccumulationRuntime
 import GIR.Complexity.Machine.RetrievalCollisionFold
 
+import GIR.Complexity.Machine.RetrievalFactorProducer
+
 /-! Public import root. No final ETH theorem is asserted. -/
