@@ -196,6 +196,115 @@ theorem pair_eval (a : Data) (x y : Nat) (xs ys : List Nat) (acc : List Bool)
     · simpa [StackRoutines.clearStacks] using
         (embedState_stack regs stacks c w stacks_inj 4).trans hw4
 
+
+def peek : Code := atom (.peek 5 7 6)
+def body : Code := .seq pair peek
+def loop : Code := .while 7 body
+def finish : Code := .seq (atom (.pop 5 7 6)) (atom (.pop 6 7 6))
+def command : Code := .seq peek (.seq loop finish)
+
+def allowance (xs ys : List Nat) : Nat :=
+  30*((xs.map fun n => (binaryNat n).length).sum+
+      (ys.map fun n => (binaryNat n).length).sum)+52*xs.length
+
+theorem peek_eval (a : Data) (xs ys : List Nat) (acc : List Bool)
+    (ha : ready a xs ys acc) :
+    ∃ b, Eval peek 1 a b ∧ ready b xs ys acc ∧
+      b.regs 7 = !xs.isEmpty := by
+  let b := (StructuredProgram.Atom.peek (5 : Fin 7) (7 : Fin 8) 6).eval a
+  have hs : b.stacks = a.stacks := rfl
+  have hb : b.regs 7 = !xs.isEmpty := by
+    obtain ⟨h5,_,_,_⟩ := ha
+    cases xs <;> simp [b,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
+      StructuredProgram.State.ofCfg,execInstr,readRegs,h5,
+      InsertionKeyMachine.keyPayload,Encoding.encodeList]
+  exact ⟨b,.base (.atom _ _),by simpa [ready,hs] using ha,hb⟩
+
+theorem loop_eval (a : Data) (xs ys : List Nat) (acc : List Bool)
+    (hlen : xs.length = ys.length) (ha : ready a xs ys acc)
+    (hg : a.regs 7 = !xs.isEmpty) :
+    ∃ n b, Eval loop n a b ∧ n ≤ allowance xs ys+1 ∧
+      ready b [] [] ((PhysicalRetrievalFactor.mismatchBits xs ys).reverse++acc) := by
+  induction xs generalizing ys a acc with
+  | nil =>
+    cases ys with
+    | nil =>
+      refine ⟨1,a,?_,by simp [allowance],?_⟩
+      · exact Eval.while_false (by simpa using hg)
+      · simpa [PhysicalRetrievalFactor.mismatchBits] using ha
+    | cons y ys => simp at hlen
+  | cons x xs ih =>
+    cases ys with
+    | nil => simp at hlen
+    | cons y ys =>
+      obtain ⟨n,b,hb,hn,hbr⟩ := pair_eval a x y xs ys acc ha
+      obtain ⟨c,hc,hcr,hcg⟩ := peek_eval b xs ys _ hbr
+      obtain ⟨m,d,hd,hm,hdr⟩ := ih c ys (decide (x ≠ y)::acc)
+        (by simpa using hlen) hcr hcg
+      have hguard : a.regs 7 = true := by simpa using hg
+      have he : Eval loop ((n+1)+m+1) a d :=
+        Eval.while_true hguard (hb.seq hc) hd
+      refine ⟨_,d,he,?_,?_⟩
+      · unfold allowance at hm ⊢
+        simp only [List.map_cons,List.sum_cons,List.length_cons]
+        omega
+      · have hbit : !(x == y) = decide (x ≠ y) := by
+          by_cases h : x = y <;> simp [h]
+        simpa [PhysicalRetrievalFactor.mismatchBits,hbit,List.reverse_cons,
+          List.append_assoc] using hdr
+
+theorem finish_eval (a : Data) (acc : List Bool) (ha : ready a [] [] acc) :
+    ∃ b, Eval finish 2 a b ∧ b.stacks 5 = [] ∧ b.stacks 6 = [] ∧
+      b.stacks 0 = acc ∧ (∀ i : Fin 7, 0 < i.val → i.val < 5 → b.stacks i = []) := by
+  obtain ⟨h5,h6,h0,hc⟩ := ha
+  change a.stacks 5 = [false] at h5
+  change a.stacks 6 = [false] at h6
+  let d := (StructuredProgram.Atom.pop (5 : Fin 7) (7 : Fin 8) 6).eval a
+  let b := (StructuredProgram.Atom.pop (6 : Fin 7) (7 : Fin 8) 6).eval d
+  have hst : b.stacks = Function.update (Function.update a.stacks 5 []) 6 [] := by
+    funext i
+    by_cases h5' : i = 5 <;> by_cases h6' : i = 6 <;>
+      simp [b,d,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
+        StructuredProgram.State.ofCfg,execInstr,h5,h6,h5',h6']
+  refine ⟨b,(Eval.base (StructuredProgram.Eval.atom _ a)).seq
+    (Eval.base (StructuredProgram.Eval.atom _ d)),?_,?_,?_,?_⟩
+  · simp [hst]
+  · simp [hst]
+  · simp [hst,h0]
+  · intro i hi hj
+    have h5' : i ≠ 5 := by intro h; subst i; omega
+    have h6' : i ≠ 6 := by intro h; subst i; omega
+    simp [hst,h5',h6',hc i hi hj]
+
+/-- Full address traversal with no supplied mismatch cursor. Both source
+words, their terminators, and all local scratch are consumed. -/
+theorem command_eval (a : Data) (xs ys : List Nat) (hlen : xs.length = ys.length)
+    (ha : ready a xs ys []) :
+    ∃ n b, Eval command n a b ∧ n ≤ allowance xs ys+4 ∧
+      b.stacks 0 = (PhysicalRetrievalFactor.mismatchBits xs ys).reverse ∧
+      (∀ i : Fin 7, i ≠ 0 → b.stacks i = []) := by
+  obtain ⟨p,hp,hpr,hpg⟩ := peek_eval a xs ys [] ha
+  obtain ⟨n,q,hq,hn,hqr⟩ := loop_eval p xs ys [] hlen hpr hpg
+  simp only [List.append_nil] at hqr
+  obtain ⟨b,hb,h5,h6,h0,hc⟩ := finish_eval q _ hqr
+  refine ⟨1+(n+2),b,hp.seq (hq.seq hb),by omega,h0,?_⟩
+  intro i hi
+  have h : 0 < i.val := by
+    by_contra h
+    apply hi
+    exact Fin.ext (by omega)
+  by_cases hj : i.val < 5
+  · exact hc i h hj
+  · have h' : i = 5 ∨ i = 6 := by omega
+    rcases h' with rfl|rfl
+    · exact h5
+    · exact h6
+
+#print axioms peek_eval
+#print axioms loop_eval
+#print axioms finish_eval
+#print axioms command_eval
+
 #print axioms readOne
 #print axioms pair_eval
 end GIR.Complexity.AddressMismatch
