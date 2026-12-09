@@ -59,7 +59,7 @@ def finish : ArithmeticCode :=
   .seq (.call (ProgramLinking.liftProgram CounterPrograms.zeroProgram
     (Fin.castAdd 8) ![0,3]))
     (.seq (.ite 2 (arithmeticAtom (.set 8 false)) (.base .skip))
-      (arithmeticAtom (.push 0 8)))
+      (.seq (transferAt 0 3) (.seq (arithmeticAtom (.push 3 8)) (transferAt 3 0)))))
 
 def signedAdd : ArithmeticCode :=
   .seq unpack (.seq (.ite 10 subtractOrdered addMagnitude) finish)
