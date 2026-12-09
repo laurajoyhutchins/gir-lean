@@ -159,14 +159,14 @@ theorem callback_eval (input output : List Bool) (T : Nat) (a : Data)
       b.regs 145 = false ∧ b.regs 146 = true ∧ b.regs 147 = false := by
   obtain ⟨c,hc,hc124,hc81,hcf,hcr⟩ :=
     transfer_eval 124 81 (by decide) a input hpacket (hclean 81)
-  let local := projectState factorRegs factorStacks c
-  have hlocal : ∀ i : Fin 123, i ≠ 81 → local.stacks i = [] := by
+  let localState := projectState factorRegs factorStacks c
+  have hlocal : ∀ i : Fin 123, i ≠ 81 → localState.stacks i = [] := by
     intro i hi
     exact (hcf (factorStacks i)
       (by intro h; have := congrArg (fun j : Fin 126 => j.val) h; have := i.isLt; omega)
       (by intro h; exact hi (factorStacks_inj (show factorStacks i = factorStacks 81 from h)))).trans
       (hclean i)
-  obtain ⟨t,z,hz,ht,hz0⟩ := hfactor local hc81 hlocal
+  obtain ⟨t,z,hz,ht,hz0⟩ := hfactor localState hc81 hlocal
   let e := embedState factorRegs factorStacks c z
   have he := eval_liftCommand_from_state packetCommand 81 0
     factorRegs factorStacks c factorRegs_inj factorStacks_inj hz
@@ -211,10 +211,10 @@ theorem callback_eval (input output : List Bool) (T : Nat) (a : Data)
   have hzlen (i : Fin 123) : (z.stacks i).length ≤ input.length+t+1 := by
     have h := RetrievalCandidateTraversal.trace_stack_growth
       (compiled packetCommand 81 0) (compiled_halt_trace hz 81 0) i
-    change (z.stacks i).length ≤ (local.stacks i).length+(t+1) at h
+    change (z.stacks i).length ≤ (localState.stacks i).length+(t+1) at h
     by_cases hi : i = 81
     · subst i
-      rw [show local.stacks 81 = input from hc81] at h
+      rw [show localState.stacks 81 = input from hc81] at h
       omega
     · rw [hlocal i hi] at h
       simp at h
@@ -334,6 +334,77 @@ theorem stream_eval {Job : Type} (jobs : List Job)
       omega
   · rw [RecordPrograms.state_stack_frame outer next false true false suffix []
       125 (by decide) (by decide),ha,hd']
+
+
+/-- Each job selects one actual prepared incidence and assignment. No
+precomputed coefficient or polynomial is present in the input packet. -/
+structure Job where
+  incidence : Incidence
+  axis : Nat
+  remote : Bool
+  assignment : List Bool
+  advice : List Int
+
+def jobHints (p : Prepared) (j : Job) : Hints :=
+  unpack p.keys.length p.blocks.length j.advice
+
+def jobPayload (p : Prepared) (j : Job) : List Bool :=
+  RetrievalFactorProducer.incidencePacket p (jobHints p j) j.incidence
+    j.axis j.remote j.assignment
+
+def jobResult (p : Prepared) (j : Job) : List Bool :=
+  encodeRecords (InsertionRecordIterator.records
+    (linearPart p (jobHints p j) j.axis j.remote j.incidence (fun l => j.assignment[l]!)))
+
+def jobCost (k H : Nat) (p : Prepared) (j : Job) : Nat :=
+  let i := j.incidence
+  let xs := p.placement.predicates[i.edge.1]!
+  let es := RetrievalCandidateTraversal.candidates p.placement p.blocks[i.copy]!
+  let vs := (jobHints p j)[i.copy]!
+  let z := GIR.Linear.constant i.mask p.d (lookup (hintKeys i.mask.length p.d) vs)
+  let q := es.filterMap (RetrievalCandidateTraversal.term i.mask p.d xs j.axis j.remote
+    (fun l => j.assignment[l]!))
+  ProducerFieldLoader.loadCost
+    (RetrievalFactorProducer.packetFields i.mask p.d (2*k) xs j.axis j.remote j.assignment es vs)+5+
+    RetrievalFactorProducer.factorAllowance
+      (RetrievalFactorProducer.uniformScratch (2*k) (H+1) p.d)
+      (2*k) 1 (4*k+1) p.d i.mask xs j.axis j.remote j.assignment es vs z q
+
+def admittedJob (p : Prepared) (n k : Nat) (j : Job) : Prop :=
+  j.incidence ∈ p.incidences ∧ j.axis < 2*k ∧ j.assignment.length = n ∧
+    j.advice ∈ adviceVectors (hintDomains p)
+
+/-- Concrete instantiation of the iterator, not an assumed implementation
+of the mathematical polynomial generator. Admitted jobs are processed
+with the existing fixed packet command and its derived geographic contract. -/
+theorem placed_stream_eval (g k n d H : Nat) (f : GIR.CNF.Formula)
+    (hg : 0 < g) (hcolor : g ≤ 2^H)
+    (hv : validGraph n (f.map (List.map Prod.fst)) = true)
+    (jobs : List Job) (hjobs : ∀ j ∈ jobs,
+      admittedJob (prepare (place g k n (f.map (List.map Prod.fst))) d f) n k j)
+    (a : Data) (suffix : List Bool) (hclean : clean a)
+    (hacc : a.stacks 125 = encodeRecords []) (v pr found : Bool) :
+    let p := prepare (place g k n (f.map (List.map Prod.fst))) d f
+    ∃ t b, Eval command t
+      (RecordPrograms.state outer a v pr found
+        (encodeRecords (jobs.map (jobPayload p))++suffix) []) b ∧
+      t ≤ 3+IndexedRecordTraversal.budget (jobPayload p)
+        (fun j => visitAllowance (jobPayload p j) (jobResult p j) (jobCost k H p j)) jobs ∧
+      clean b ∧ b.stacks 123 = suffix ∧ b.stacks 124 = [] ∧
+      b.stacks 125 = encodeRecords (jobs.map (jobResult p)).reverse := by
+  let p := prepare (place g k n (f.map (List.map Prod.fst))) d f
+  apply stream_eval jobs (jobPayload p) (jobResult p) (jobCost k H p) _ a suffix hclean hacc v pr found
+  intro j hj base hsrc hz
+  obtain ⟨hi,ha,hx,he⟩ := hjobs j hj
+  have hs : base.stacks 81 = RetrievalFactorProducer.incidencePacket p
+      (jobHints p j) j.incidence j.axis j.remote j.assignment ++ [] := by
+    simpa [jobPayload] using hsrc
+  obtain ⟨t,b,ht,hcost,hout,_⟩ :=
+    RetrievalFactorProducer.placed_packet_eval g k n d j.axis H f hg hcolor hv
+      ha j.assignment hx j.advice he j.incidence hi j.remote base [] hs hz
+  exact ⟨t,b,ht,hcost,hout⟩
+
+#print axioms placed_stream_eval
 
 #print axioms callback_eval
 #print axioms stream_eval
