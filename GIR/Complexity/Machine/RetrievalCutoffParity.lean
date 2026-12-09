@@ -1,4 +1,5 @@
 import OAI.Algorithms.SubexponentialSAT.CounterForPrograms
+import OAI.Algorithms.SubexponentialSAT.ListRegisterProgram
 import GIR.RobustRetrieval.Coefficient
 
 /-! Source-preserving unary parity subroutine. On the nonzero retrieval
@@ -67,7 +68,9 @@ theorem loop_eval (rs : Fin 4 → Bool) (x y : Nat) :
       (show (ready rs (x+1) y).regs 1 = true by rw [ready_flag]; simp) he hl
     rw [show y+1+x = y+(x+1) by omega] at h
     refine ⟨rf,?_,?_⟩
-    · simpa only [Nat.mul_succ,Nat.add_assoc,Nat.add_left_comm,Nat.add_comm] using h
+    · have ht : 1 + (4 + (5*x+1)) = 5*(x+1)+1 := by omega
+      rw [← ht]
+      exact h
     · rw [hpar,hflip]
       by_cases hx : x % 2 = 0
       · have hs : (x+1)%2 ≠ 0 := by omega
@@ -130,7 +133,7 @@ theorem program_eval (rs : Fin 4 → Bool) (d : Nat) :
       ((data rs d 0).withPC (some program.entry))
       ((result rf d (decide (d%2=0))).withPC none) := by
   obtain ⟨rf,h⟩ := command_eval rs d
-  exact ⟨rf,by simpa only [Nat.add_assoc] using StructuredCalls.compiled_halt_trace h 0 2⟩
+  exact ⟨rf,by simpa only [program] using StructuredCalls.compiled_halt_trace h 0 2⟩
 
 theorem sign_decode (d z : Nat) :
     (if decide (d%2=0) then -(z : Int) else (z : Int)) = GIR.Linear.tailSign d z := by

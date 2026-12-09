@@ -12,7 +12,8 @@ open OAI.Algorithms.SubexponentialSAT
 open BitProgram StructuredCalls BinaryArithmetic GIR.RobustRetrieval
 open BinomialCountedLoop (Data Code)
 open RetrievalMaskDistance (scanState)
-set_option maxHeartbeats 400000
+set_option maxHeartbeats 800000
+set_option maxRecDepth 4096
 
 def regs : Fin 4 → Fin 8 := ![0,1,2,3]
 def stacksPort : Fin 3 → Fin 16 := ![15,4,5]
