@@ -3,6 +3,7 @@ import GIR.Complexity.Machine.OccurrenceFormula
 namespace GIR.Complexity.OccurrenceProducer
 open OAI.Algorithms.SubexponentialSAT
 open BitProgram CounterPrograms StructuredCalls StackRoutines
+open SubexpNormalizeProgram (reverseRecords_budget)
 
 /-! One coarse shared envelope for the measured numbering/row traversal.
 B simultaneously bounds the ambient dimension and the last occurrence index.

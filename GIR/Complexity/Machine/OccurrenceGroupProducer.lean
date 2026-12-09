@@ -13,7 +13,10 @@ abbrev Data := StructuredProgram.State 8 8
 abbrev Code := Cmd 8 8
 
 def state (rs : Fin 8 → Bool) (source payload query copy tmp index acc scratch : List Bool) :
-    Data := ⟨rs, ![source,payload,query,copy,tmp,index,acc,scratch]⟩
+    Data := ⟨rs, fun j =>
+    if j = 0 then source else if j = 1 then payload else if j = 2 then query else
+    if j = 3 then copy else if j = 4 then tmp else if j = 5 then index else
+    if j = 6 then acc else scratch⟩
 
 private def cmpRegs : Fin 7 ↪ Fin 8 := Fin.castLEEmb (by decide)
 private def cmpStacks : Fin 5 ↪ Fin 8 := Fin.castLEEmb (by decide)
@@ -70,12 +73,13 @@ private theorem readField_eval (rs : Fin 8 → Bool)
     apply congrArg₂ StructuredProgram.State.mk
     · rfl
     · funext j; fin_cases j
-      · exact embedState_stack _ _ _ _ parserStacks.injective 0
-      · exact embedState_stack _ _ _ _ parserStacks.injective 1
+      · exact embedState_stack parserRegs parserStacks a bl parserStacks.injective 0
+      · exact embedState_stack parserRegs parserStacks a bl parserStacks.injective 1
       all_goals
-        apply embedState_stack_frame
+        apply embedState_stack_frame parserRegs parserStacks a bl
         rintro ⟨j,hj⟩
         fin_cases j <;> contradiction
+  change Eval readField _ a e at h
   rw [he] at h
   exact ⟨rf,h⟩
 
@@ -97,21 +101,22 @@ private theorem compare_eval (rs : Fin 8 → Bool)
     apply congrArg₂ StructuredProgram.State.mk
     · rfl
     · funext j; fin_cases j
-      · exact (embedState_stack _ _ _ _ cmpStacks.injective 0).trans hsource
-      · exact (embedState_stack _ _ _ _ cmpStacks.injective 1).trans hpayload
-      · exact (embedState_stack _ _ _ _ cmpStacks.injective 2).trans hquery
-      · exact (embedState_stack _ _ _ _ cmpStacks.injective 3).trans hcopy
-      · exact (embedState_stack _ _ _ _ cmpStacks.injective 4).trans htmp
+      · exact (embedState_stack cmpRegs cmpStacks a b cmpStacks.injective 0).trans hsource
+      · exact (embedState_stack cmpRegs cmpStacks a b cmpStacks.injective 1).trans hpayload
+      · exact (embedState_stack cmpRegs cmpStacks a b cmpStacks.injective 2).trans hquery
+      · exact (embedState_stack cmpRegs cmpStacks a b cmpStacks.injective 3).trans hcopy
+      · exact (embedState_stack cmpRegs cmpStacks a b cmpStacks.injective 4).trans htmp
       all_goals
-        apply embedState_stack_frame
+        apply embedState_stack_frame cmpRegs cmpStacks a b
         rintro ⟨j,hj⟩
         fin_cases j <;> contradiction
   have hcall := eval_call_from_state (compiled ExecCNFMembership.callback 0 1)
     cmpRegs cmpStacks a cmpRegs.injective cmpStacks.injective htrace
+  change Eval compare _ a e at hcall
   rw [he] at hcall
   refine ⟨t+1,rf,?_,hcall,?_⟩
   · exact Nat.add_le_add_right ht 1
-  · exact (embedState_register _ _ _ _ cmpRegs.injective 4).trans hans
+  · exact (embedState_register cmpRegs cmpStacks a b cmpRegs.injective 4).trans hans
 
 set_option maxHeartbeats 2000000 in
 private theorem emitIndex_eval (rs : Fin 8 → Bool)
@@ -149,16 +154,17 @@ private theorem emitIndex_eval (rs : Fin 8 → Bool)
     apply congrArg₂ StructuredProgram.State.mk
     · rfl
     · funext j; fin_cases j
-      · apply embedState_stack_frame; rintro ⟨j,hj⟩; fin_cases j <;> contradiction
-      · apply embedState_stack_frame; rintro ⟨j,hj⟩; fin_cases j <;> contradiction
-      · apply embedState_stack_frame; rintro ⟨j,hj⟩; fin_cases j <;> contradiction
-      · apply embedState_stack_frame; rintro ⟨j,hj⟩; fin_cases j <;> contradiction
-      · exact embedState_stack _ _ _ _ emitStacks.injective 3
-      · exact embedState_stack _ _ _ _ emitStacks.injective 1
-      · exact embedState_stack _ _ _ _ emitStacks.injective 2
-      · exact embedState_stack _ _ _ _ emitStacks.injective 0
+      · apply embedState_stack_frame emitRegs emitStacks b bl; rintro ⟨j,hj⟩; fin_cases j <;> contradiction
+      · apply embedState_stack_frame emitRegs emitStacks b bl; rintro ⟨j,hj⟩; fin_cases j <;> contradiction
+      · apply embedState_stack_frame emitRegs emitStacks b bl; rintro ⟨j,hj⟩; fin_cases j <;> contradiction
+      · apply embedState_stack_frame emitRegs emitStacks b bl; rintro ⟨j,hj⟩; fin_cases j <;> contradiction
+      · exact embedState_stack emitRegs emitStacks b bl emitStacks.injective 3
+      · exact embedState_stack emitRegs emitStacks b bl emitStacks.injective 1
+      · exact embedState_stack emitRegs emitStacks b bl emitStacks.injective 2
+      · exact embedState_stack emitRegs emitStacks b bl emitStacks.injective 0
   have hcall := eval_call_from_state (compiled OccurrenceProducer.emitWord 0 2)
     emitRegs emitStacks b emitRegs.injective emitStacks.injective ht
+  change Eval (.call (ProgramLinking.liftProgram (compiled OccurrenceProducer.emitWord 0 2) emitRegs emitStacks)) _ b e at hcall
   rw [he] at hcall
   exact ⟨rf,hc.seq hcall⟩
 
@@ -213,7 +219,7 @@ theorem visit_eval (rs : Fin 8 → Bool) (word query tail acc : List Bool) (i : 
     have hcond := Eval.ite_true (test := (4 : Fin 8)) (no := .base .skip) htrue he
     have ha := advanceIndex_eval r3 tail query.reverse index (true::(Encoding.frame index++acc))
     rw [hi] at ha
-    refine ⟨_,_,?_,?_⟩
+    refine ⟨6*word.length+4+(t+((7*index.length+5+(3*index.length+3+(5*index.length+7)+1)+1)+3)),Function.update r3 0 true,?_,?_⟩
     · unfold visitCost; simp only [List.length_reverse,hlen] at *; omega
     · simpa only [visit,hmatch,if_pos] using hr.seq (hc.seq (hcond.seq ha))
   · have hfalse : r2 4 = false := by
@@ -224,9 +230,9 @@ theorem visit_eval (rs : Fin 8 → Bool) (word query tail acc : List Bool) (i : 
       Eval.ite_false hfalse (Eval.base (.skip _))
     have ha := advanceIndex_eval r2 tail query.reverse index acc
     rw [hi] at ha
-    refine ⟨_,_,?_,?_⟩
+    refine ⟨6*word.length+4+(t+(1+3)),Function.update r2 0 true,?_,?_⟩
     · unfold visitCost; simp only [List.length_reverse] at *; omega
-    · simpa only [visit,hmatch,if_neg] using hr.seq (hc.seq (hcond.seq ha))
+    · simpa only [visit,hmatch,if_neg,ite_false] using hr.seq (hc.seq (hcond.seq ha))
 
 #print axioms visit_eval
 
@@ -297,7 +303,7 @@ private theorem scanLoop_eval (words : List (List Bool)) (query suffix : List Bo
       | nil => exact popTag_eval r1 false suffix _ _ _
       | cons a as =>
         simpa only [tail,cursor,List.isEmpty_cons,Bool.not_false,Encoding.encodeList,
-          List.cons_append,List.append_assoc,r2] using
+          List.cons_append,List.append_assoc,r2,id_eq] using
           popTag_eval r1 true (Encoding.frame a++Encoding.encodeList id as++suffix) _ _ _
     obtain ⟨u,rf,hu,hl⟩ := ih (i+1) r2 hr2 acc'
     have htag' : rs 5 = true := htag
@@ -307,9 +313,9 @@ private theorem scanLoop_eval (words : List (List Bool)) (query suffix : List Bo
     · have hi : i+1+ws.length = i+(w::ws).length := by simp; omega
       rw [hi] at he
       by_cases h : w = query
-      · simpa only [scanLoop,cursor,tail,groupWords,h,if_pos,List.reverse_cons,
+      · simpa only [scanLoop,cursor,tail,groupWords,h,if_pos,ite_true,List.reverse_cons,
           List.append_assoc,List.singleton_append,acc'] using he
-      · simpa only [scanLoop,cursor,tail,groupWords,h,if_neg,acc'] using he
+      · simpa only [scanLoop,cursor,tail,groupWords,h,if_neg,ite_false,acc',List.append_assoc] using he
 
 /-- Full group scan consumes a copy of the original-ID list, preserving
 the runtime query and producing exactly the selected occurrence records.
@@ -333,7 +339,7 @@ theorem scan_eval (words : List (List Bool)) (query suffix : List Bool)
     | nil => exact popTag_eval rs false suffix _ _ _
     | cons w ws =>
       simpa only [cursor,List.isEmpty_cons,Bool.not_false,Encoding.encodeList,
-        List.cons_append,List.append_assoc,r] using
+        List.cons_append,List.append_assoc,r,id_eq] using
         popTag_eval rs true (Encoding.frame w++Encoding.encodeList id ws++suffix) _ _ _
   obtain ⟨t,rf,ht,he⟩ := scanLoop_eval words query suffix i r hr acc
   exact ⟨1+t,rf,by omega,hp.seq he⟩
