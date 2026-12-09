@@ -11,19 +11,19 @@ open BitProgram StructuredCalls
 /-- Private second-component ports occupy the appended range. Only
 explicit aliases may refer to first-component ports. Unused reserved
 slots avoid compaction and its associated dependent arithmetic. -/
-def stackMap {s v : Nat} (alias : Fin v → Option (Fin s)) (i : Fin v) : Fin (s+v) :=
-  match alias i with
+def stackMap {s v : Nat} (aliases : Fin v → Option (Fin s)) (i : Fin v) : Fin (s+v) :=
+  match aliases i with
   | some j => ⟨j.val, by omega⟩
   | none => ⟨s+i.val, by omega⟩
 
-theorem stackMap_inj {s v : Nat} (alias : Fin v → Option (Fin s))
-    (h : ∀ i j k, alias i = some k → alias j = some k → i = j) :
-    Function.Injective (stackMap alias) := by
+theorem stackMap_inj {s v : Nat} (aliases : Fin v → Option (Fin s))
+    (h : ∀ i j k, aliases i = some k → aliases j = some k → i = j) :
+    Function.Injective (stackMap aliases) := by
   intro i j he
   have hv := congrArg (fun x : Fin (s+v) => x.val) he
-  cases hi : alias i with
+  cases hi : aliases i with
   | none =>
-    cases hj : alias j with
+    cases hj : aliases j with
     | none =>
       simp [stackMap,hi,hj] at hv
       exact Fin.ext (by omega)
@@ -32,7 +32,7 @@ theorem stackMap_inj {s v : Nat} (alias : Fin v → Option (Fin s))
       simp [stackMap,hi,hj] at hv
       omega
   | some k =>
-    cases hj : alias j with
+    cases hj : aliases j with
     | none =>
       have hk := k.isLt
       simp [stackMap,hi,hj] at hv
@@ -42,18 +42,18 @@ theorem stackMap_inj {s v : Nat} (alias : Fin v → Option (Fin s))
       subst l
       exact h i j k hi hj
 
-theorem stackMap_frame {s v : Nat} (alias : Fin v → Option (Fin s))
-    (i : Fin v) (hi : alias i = none) (j : Fin s) :
-    stackMap alias i ≠ Fin.castAdd v j := by
+theorem stackMap_frame {s v : Nat} (aliases : Fin v → Option (Fin s))
+    (i : Fin v) (hi : aliases i = none) (j : Fin s) :
+    stackMap aliases i ≠ Fin.castAdd v j := by
   intro h
   have hv := congrArg (fun x : Fin (s+v) => x.val) h
   have hj := j.isLt
   simp [stackMap,hi] at hv
   omega
 
-theorem stackMap_shared {s v : Nat} (alias : Fin v → Option (Fin s))
-    (i : Fin v) (j : Fin s) (hi : alias i = some j) :
-    stackMap alias i = Fin.castAdd v j := by
+theorem stackMap_shared {s v : Nat} (aliases : Fin v → Option (Fin s))
+    (i : Fin v) (j : Fin s) (hi : aliases i = some j) :
+    stackMap aliases i = Fin.castAdd v j := by
   apply Fin.ext
   simp [stackMap,hi]
 
