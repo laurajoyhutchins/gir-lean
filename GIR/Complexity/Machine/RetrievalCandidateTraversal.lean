@@ -1,6 +1,9 @@
 import GIR.Complexity.Machine.RetrievalFactorFold
 import GIR.Complexity.Machine.ProducerFieldLoader
 import GIR.Complexity.Machine.RetrievalCandidateWorkspace
+import GIR.Complexity.Machine.RetrievalCandidateArchive
+import GIR.Complexity.Machine.RetrievalCandidateUnpack
+import GIR.Complexity.Machine.RetrievalCandidateAssignment
 
 /-! The fixed candidate-record traversal. The outer list contains physical
 records with three fields: mask bits, canonical address word, and unary
@@ -46,12 +49,8 @@ theorem candidates_terms (p : Placement) (d : Nat) (s : Slot) (b : List Slot)
 
 def coreRegs : Fin 34 → Fin 42 := Fin.castAdd 8
 def coreStacks : Fin 36 → Fin 48 := Fin.castAdd 12
-def assignmentRegs : Fin 6 → Fin 42 := ![34,35,33,36,40,41]
-def assignmentStacks : Fin 2 → Fin 48 := ![47,46]
 theorem coreRegs_inj : Function.Injective coreRegs := Fin.castAdd_injective 34 8
 theorem coreStacks_inj : Function.Injective coreStacks := Fin.castAdd_injective 36 12
-theorem assignmentRegs_inj : Function.Injective assignmentRegs := by decide
-theorem assignmentStacks_inj : Function.Injective assignmentStacks := by decide
 
 def outer : RecordPrograms.Ports 42 48 where
   tag := 37
@@ -63,39 +62,6 @@ def outer : RecordPrograms.Ports 42 48 where
   found_ne_tag := by decide
   found_ne_present := by decide
   source_ne_payload := by decide
-
-def field : RecordPrograms.Ports 42 48 where
-  tag := 34
-  present := 35
-  found := 36
-  source := 41
-  payload := 42
-  tag_ne_present := by decide
-  found_ne_tag := by decide
-  found_ne_present := by decide
-  source_ne_payload := by decide
-
-/-- The archives are query mask, unary cutoff, predicate address, axis,
-and assignment, respectively. The accumulator on 24 is never cleared. -/
-def restore : Code :=
-  .seq (RetrievalCursorReload.reload 36 5 43 34 35)
-  (.seq (RetrievalCursorReload.reload 37 15 43 34 35)
-  (.seq (RetrievalCursorReload.reload 38 30 43 34 35)
-  (.seq (RetrievalCursorReload.reload 39 32 43 34 35)
-        (RetrievalCursorReload.reload 40 46 43 34 35))))
-
-def unpack : Code :=
-  .seq (.call (StackRoutines.transferProgram 45 41 34 35))
-  (.seq (ProducerFieldLoader.readField field 6)
-  (.seq (ProducerFieldLoader.readField field 31)
-  (.seq (ProducerFieldLoader.readField field 47)
-    (RecordPrograms.atom (.pop 41 34 35)))))
-
-def assignmentLookup : Code :=
-  .seq (RecordPrograms.atom (.set 40 true))
-  (.seq (RecordPrograms.atom (.set 41 true))
-  (.seq (liftCommand (.base RetrievalSelection.command) 0 1 assignmentRegs assignmentStacks)
-        (.call (StackRoutines.clearProgram 46 34 35))))
 
 def emit : Code :=
   liftCommand RetrievalCandidateMachine.command 5 24 coreRegs coreStacks

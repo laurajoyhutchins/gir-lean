@@ -172,6 +172,9 @@ import GIR.Complexity.Machine.RetrievalFactorFold
 import GIR.Complexity.Machine.ProducerFieldLoader
 import GIR.Complexity.Machine.ProducerWorkspaceReset
 import GIR.Complexity.Machine.RetrievalCandidateWorkspace
+import GIR.Complexity.Machine.RetrievalCandidateArchive
+import GIR.Complexity.Machine.RetrievalCandidateUnpack
+import GIR.Complexity.Machine.RetrievalCandidateAssignment
 import GIR.Complexity.Machine.RetrievalCandidateTraversal
 import GIR.Complexity.Machine.AdviceTableRecordLoading
 import GIR.Complexity.Machine.AdviceTableTraversal
