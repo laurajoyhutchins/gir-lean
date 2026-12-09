@@ -168,5 +168,6 @@ import GIR.Complexity.Mathematical.UniformResourceEnvelope
 import GIR.Complexity.Mathematical.ScheduledBatchFraming
 import GIR.Complexity.Mathematical.NestedExecutionArithmetic
 import GIR.Complexity.Mathematical.ScheduledExecutionEnvelope
+import GIR.Complexity.Mathematical.ScheduledControllerResources
 
 /-! Public import root. No final ETH theorem is asserted. -/
