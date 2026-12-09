@@ -1,5 +1,4 @@
-import GIR.Geography.PreparedRetrieval
-import GIR.Complexity.Machine.RetrievalCursorReload
+import GIR.RobustRetrieval.Linear
 
 /-! The local advice constant can be evaluated by a single scan of the
 transmitted low-order keys. The proof may refer to all binary words;
@@ -80,8 +79,7 @@ theorem signedFold_words (s : Mask) (f : Mask → Int) :
 
 private theorem contribution_zero (s u : Mask) :
     contribution s u 0 = 0 := by
-  unfold contribution paritySign
-  split <;> split <;> simp
+  simp [contribution,paritySign]
 
 private theorem filtered_sum (s : Mask) (d : Nat) (ks : List Mask) (f : Mask → Int) :
     (ks.map (fun u => contribution s u (if weight u ≤ d then f u else 0))).sum =
@@ -118,8 +116,9 @@ private theorem lookup_zip (ks : List Mask) (vs : List Int)
         intro u hu
         have hne : k ≠ u := fun h => hn'.1 (h ▸ hu)
         simp [lookup,hne]
-      simp only [List.map_cons,lookup,if_true]
-      rw [hmap,ih vs hn'.2 (by simpa using hl)]
+      rw [List.map_cons]
+      have hk : lookup (k::ks) (v::vs) k = v := by simp [lookup]
+      rw [hk,hmap,ih vs hn'.2 (by simpa using hl)]
 
 private theorem zip_map_sum (s : Mask) (ks : List Mask) (f : Mask → Int) :
     scan s ks (ks.map f) = (ks.map (fun u => contribution s u (f u))).sum := by
