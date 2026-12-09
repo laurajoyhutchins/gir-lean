@@ -57,7 +57,8 @@ def runFactor : Code := liftCommand packetCommand 81 0 factorRegs factorStacks
 def takeOutput : Code := .call (StackRoutines.transferProgram 0 124 142 143)
 def emit : Code := liftCommand ProducerFrameMachine.recordCons 3 2 writerRegs writerStacks
 def reset : Code := ProducerFieldLoader.clearMany 142 143 privatePorts
-def callback : Code := .seq load (.seq runFactor (.seq takeOutput (.seq emit reset)))
+def produceOne : Code := .seq load (.seq runFactor (.seq takeOutput reset))
+def callback : Code := .seq produceOne emit
 def command : Code := RecordPrograms.iterate outer callback
 
 /-- Both transfer calls use the same exact stack and register frame.
@@ -123,23 +124,26 @@ private theorem emit_eval (a : Data) (bits out : List Bool)
 /-- The local exact execution theorem suffices to qualify a stream
 callback. Cleanup charges actual finite-bit growth, never the size of the
 unread source or the accumulated output stream. -/
-def visitAllowance (input output : List Bool) (T : Nat) : Nat :=
-  3*input.length+3+(T+1)+(3*output.length+3)+(5*output.length+8)+
+def produceAllowance (input output : List Bool) (T : Nat) : Nat :=
+  3*input.length+3+(T+1)+(3*output.length+3)+
     123*(2*(input.length+T+1)+3)
 
-theorem callback_eval (input output : List Bool) (T : Nat) (a : Data)
-    (src out : List Bool)
-    (hclean : clean a)
-    (hsource : a.stacks 123 = src) (hpacket : a.stacks 124 = input.reverse)
-    (hout : a.stacks 125 = out)
-    (htag : a.regs 145 = false) (hpres : a.regs 146 = true) (hfound : a.regs 147 = false)
+def visitAllowance (input output : List Bool) (T : Nat) : Nat :=
+  produceAllowance input output T+5*output.length+8
+
+/-- One factor, without collection or record framing. The result is
+already in the reverse-word representation expected by an arithmetic
+callback. Reset before handing off, and preserve every outer port
+except the payload. -/
+theorem produceOne_eval (input output : List Bool) (T : Nat) (a : Data)
+    (hclean : clean a) (hpacket : a.stacks 124 = input.reverse)
     (hfactor : ∀ b : RetrievalFactorProducer.Data, b.stacks 81 = input →
       (∀ i : Fin 123, i ≠ 81 → b.stacks i = []) →
       ∃ t c, Eval packetCommand t b c ∧ t ≤ T ∧ c.stacks 0 = output) :
-    ∃ n b, Eval callback n a b ∧ n ≤ visitAllowance input output T ∧
-      clean b ∧ b.stacks 123 = src ∧ b.stacks 124 = [] ∧
-      b.stacks 125 = true::(Encoding.frame output++out) ∧
-      b.regs 145 = false ∧ b.regs 146 = true ∧ b.regs 147 = false := by
+    ∃ n b, Eval produceOne n a b ∧ n ≤ produceAllowance input output T ∧
+      clean b ∧ b.stacks 124 = output.reverse ∧
+      (∀ i : Fin 126, 123 ≤ i.val → i ≠ 124 → b.stacks i = a.stacks i) ∧
+      (∀ j : Fin 148, 145 ≤ j.val → b.regs j = a.regs j) := by
   obtain ⟨c,hc,hc124,hc81,hcf,hcr⟩ :=
     ArchiveTransfer.reverse_eval 124 81 142 143 (by decide) (by decide) a input hpacket (hclean 81)
   let localState := projectState factorRegs factorStacks c
@@ -171,26 +175,14 @@ theorem callback_eval (input output : List Bool) (T : Nat) (a : Data)
     (embedState_stack factorRegs factorStacks c z factorStacks_inj 0).trans hz0
   obtain ⟨u,hu,hu0,hu124,huf,hur⟩ :=
     output_transfer_eval e output he0 ((hfstack 124 (by decide)).trans hc124)
-  have huout : u.stacks 125 = out :=
-    (huf 125 (by decide) (by decide)).trans
-      ((hfstack 125 (by decide)).trans ((hcf 125 (by decide) (by decide)).trans hout))
-  obtain ⟨v,hv,hvout,hv124,hvsrc,hvr,hvf⟩ := emit_eval u output out hu124 huout
-  obtain ⟨w,b,hb,hw,hbs,hbr⟩ := ProducerFieldLoader.clearMany_eval 142 143 privatePorts v
+  obtain ⟨w,b,hb,hw,hbs,hbr⟩ := ProducerFieldLoader.clearMany_eval 142 143 privatePorts u
   have hclean' : clean b := by
     intro i
     rw [hbs,ProducerFieldLoader.clearManyStacks_apply,
       if_pos ((privatePorts_mem _).mpr i.isLt)]
-  have hkeep (i : Fin 126) (hi : 123 ≤ i.val) : b.stacks i = v.stacks i := by
+  have hkeep (i : Fin 126) (hi : 123 ≤ i.val) : b.stacks i = u.stacks i := by
     rw [hbs,ProducerFieldLoader.clearManyStacks_apply,if_neg]
     exact fun h => (Nat.not_lt.mpr hi) ((privatePorts_mem i).mp h)
-  have hsrc : v.stacks 123 = src :=
-    hvsrc.trans ((huf 123 (by decide) (by decide)).trans
-      ((hfstack 123 (by decide)).trans ((hcf 123 (by decide) (by decide)).trans hsource)))
-  have hctrl (j : Fin 148) (hj : 145 ≤ j.val) : b.regs j = a.regs j := by
-    have h1 : j ≠ 142 := by intro h; subst j; contradiction
-    have h2 : j ≠ 143 := by intro h; subst j; contradiction
-    exact (hbr j h1 h2).trans ((hvr j hj).trans
-      ((hur j h1 h2).trans ((hfreg j (by omega)).trans (hcr j h1 h2))))
   have hzlen (i : Fin 123) : (z.stacks i).length ≤ input.length+t+1 := by
     have h := RetrievalCandidateTraversal.trace_stack_growth
       (compiled packetCommand 81 0) (compiled_halt_trace hz 81 0) i
@@ -202,8 +194,7 @@ theorem callback_eval (input output : List Bool) (T : Nat) (a : Data)
     · rw [hlocal i hi] at h
       simp at h
       omega
-  have hvlen (i : Fin 123) : (v.stacks (factorStacks i)).length ≤ input.length+T+1 := by
-    rw [hvf i]
+  have hvlen (i : Fin 123) : (u.stacks (factorStacks i)).length ≤ input.length+T+1 := by
     by_cases hi : i = 0
     · subst i; rw [hu0]; simp
     · have h0 : factorStacks i ≠ 0 := fun h => hi (factorStacks_inj h)
@@ -214,18 +205,52 @@ theorem callback_eval (input output : List Bool) (T : Nat) (a : Data)
         omega
       rw [huf _ h0 h124,embedState_stack factorRegs factorStacks c z factorStacks_inj i]
       exact (hzlen i).trans (by omega)
-  have hbound := ProducerWorkspaceReset.clearCost_le privatePorts v (input.length+T+1) (by
+  have hbound := ProducerWorkspaceReset.clearCost_le privatePorts u (input.length+T+1) (by
     intro i hi
     have hl := hvlen ⟨i.val,(privatePorts_mem i).mp hi⟩
     exact hl)
   have hplen : privatePorts.length = 123 := by simp [privatePorts]
   rw [hplen] at hbound
-  refine ⟨_,b,hc.seq (he.seq (hu.seq (hv.seq hb))),?_,hclean',
-    (hkeep 123 (by decide)).trans hsrc,(hkeep 124 (by decide)).trans hv124,
-    (hkeep 125 (by decide)).trans hvout,(hctrl 145 (by decide)).trans htag,
-    (hctrl 146 (by decide)).trans hpres,(hctrl 147 (by decide)).trans hfound⟩
-  unfold visitAllowance
-  omega
+  refine ⟨_,b,hc.seq (he.seq (hu.seq hb)),?_,hclean',
+    (hkeep 124 (by decide)).trans hu124,?_,?_⟩
+  · unfold produceAllowance
+    omega
+  · intro i hi hne
+    exact (hkeep i hi).trans ((huf i (by intro h; subst i; omega) hne).trans
+      ((hfstack i hi).trans (hcf i hne (by intro h; subst i; omega))))
+  · intro j hj
+    have h1 : j ≠ 142 := by intro h; subst j; omega
+    have h2 : j ≠ 143 := by intro h; subst j; omega
+    exact (hbr j h1 h2).trans ((hur j h1 h2).trans
+      ((hfreg j (by omega)).trans (hcr j h1 h2)))
+
+/-- Standalone collection is now just one specialization of the
+single-factor producer. No second producer execution proof. -/
+theorem callback_eval (input output : List Bool) (T : Nat) (a : Data)
+    (src out : List Bool)
+    (hclean : clean a)
+    (hsource : a.stacks 123 = src) (hpacket : a.stacks 124 = input.reverse)
+    (hout : a.stacks 125 = out)
+    (htag : a.regs 145 = false) (hpres : a.regs 146 = true) (hfound : a.regs 147 = false)
+    (hfactor : ∀ b : RetrievalFactorProducer.Data, b.stacks 81 = input →
+      (∀ i : Fin 123, i ≠ 81 → b.stacks i = []) →
+      ∃ t c, Eval packetCommand t b c ∧ t ≤ T ∧ c.stacks 0 = output) :
+    ∃ n b, Eval callback n a b ∧ n ≤ visitAllowance input output T ∧
+      clean b ∧ b.stacks 123 = src ∧ b.stacks 124 = [] ∧
+      b.stacks 125 = true::(Encoding.frame output++out) ∧
+      b.regs 145 = false ∧ b.regs 146 = true ∧ b.regs 147 = false := by
+  obtain ⟨n,c,he,hn,hc,hp,hframe,hregs⟩ :=
+    produceOne_eval input output T a hclean hpacket hfactor
+  obtain ⟨b,hb,ho,hpay,hsrc,hr,hprivate⟩ := emit_eval c output out hp
+    ((hframe 125 (by decide) (by decide)).trans hout)
+  refine ⟨_,b,he.seq hb,?_,?_,hsrc.trans ((hframe 123 (by decide) (by decide)).trans hsource),
+    hpay,ho,(hr 145 (by decide)).trans ((hregs 145 (by decide)).trans htag),
+    (hr 146 (by decide)).trans ((hregs 146 (by decide)).trans hpres),
+    (hr 147 (by decide)).trans ((hregs 147 (by decide)).trans hfound)⟩
+  · unfold visitAllowance
+    omega
+  · intro i
+    exact (hprivate i).trans (hc i)
 
 /-- A record-stream contract is derived from the actual packet execution
 theorem, using the existing remaining-input iterator. The collector is
@@ -346,6 +371,31 @@ def admittedJob (p : Prepared) (n k : Nat) (j : Job) : Prop :=
   j.incidence ∈ p.incidences ∧ j.axis < 2*k ∧ j.assignment.length = n ∧
     j.advice ∈ adviceVectors (hintDomains p)
 
+/-- The geographic packet execution contract is independent of how its
+output is consumed. Both the standalone stream and the fused fold use it. -/
+theorem placed_job_eval (g k n d H : Nat) (f : GIR.CNF.Formula)
+    (hg : 0 < g) (hcolor : g ≤ 2^H)
+    (hv : validGraph n (f.map (List.map Prod.fst)) = true)
+    (j : Job)
+    (hj : admittedJob (prepare (place g k n (f.map (List.map Prod.fst))) d f) n k j)
+    (base : RetrievalFactorProducer.Data)
+    (hsrc : base.stacks 81 = jobPayload
+      (prepare (place g k n (f.map (List.map Prod.fst))) d f) j)
+    (hz : ∀ i : Fin 123, i ≠ 81 → base.stacks i = []) :
+    let p := prepare (place g k n (f.map (List.map Prod.fst))) d f
+    ∃ t b, Eval packetCommand t base b ∧ t ≤ jobCost k H p j ∧
+      b.stacks 0 = jobResult p j := by
+  let p := prepare (place g k n (f.map (List.map Prod.fst))) d f
+  obtain ⟨hi,ha,hx,he⟩ := hj
+  have hs : base.stacks 81 = RetrievalFactorProducer.incidencePacket p
+      (jobHints p j) j.incidence j.axis j.remote j.assignment ++ [] := by
+    simpa [jobPayload] using hsrc
+  obtain ⟨t,b,ht,hcost,hout,_⟩ :=
+    RetrievalFactorProducer.placed_packet_eval g k n d j.axis H f hg hcolor hv
+      ha j.assignment hx j.advice he j.incidence hi j.remote base [] hs hz
+  exact ⟨t,b,ht,hcost,hout⟩
+
+
 /-- Concrete instantiation of the iterator, not an assumed implementation
 of the mathematical polynomial generator. Admitted jobs are processed
 with the existing fixed packet command and its derived geographic contract. -/
@@ -367,17 +417,11 @@ theorem placed_stream_eval (g k n d H : Nat) (f : GIR.CNF.Formula)
   let p := prepare (place g k n (f.map (List.map Prod.fst))) d f
   apply stream_eval jobs (jobPayload p) (jobResult p) (jobCost k H p) _ a suffix hclean hacc v pr found
   intro j hj base hsrc hz
-  obtain ⟨hi,ha,hx,he⟩ := hjobs j hj
-  have hs : base.stacks 81 = RetrievalFactorProducer.incidencePacket p
-      (jobHints p j) j.incidence j.axis j.remote j.assignment ++ [] := by
-    simpa [jobPayload] using hsrc
-  obtain ⟨t,b,ht,hcost,hout,_⟩ :=
-    RetrievalFactorProducer.placed_packet_eval g k n d j.axis H f hg hcolor hv
-      ha j.assignment hx j.advice he j.incidence hi j.remote base [] hs hz
-  exact ⟨t,b,ht,hcost,hout⟩
+  exact placed_job_eval g k n d H f hg hcolor hv j (hjobs j hj) base hsrc hz
 
 #print axioms placed_stream_eval
 
+#print axioms produceOne_eval
 #print axioms callback_eval
 #print axioms stream_eval
 end GIR.Complexity.RetrievalFactorStream
