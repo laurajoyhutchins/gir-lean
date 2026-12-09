@@ -19,6 +19,47 @@ theorem SchemeValid.wellFormedGeographicExponent {s : Scheme I H}
     WellFormedGeographicExponent s i t :=
   h.markers i hi t ht
 
+/-- Every coordinate of a valid address belongs to the color domain. -/
+theorem SchemeValid.addressCoordinateBound {s : Scheme I H} {n cap : Nat}
+    {f : GIR.CNF.Formula} (h : SchemeValid s n cap f)
+    (a : List Nat) (hm : a ∈ s.variables ++ s.predicates)
+    (axis : Nat) (ha : axis < s.width) : a[axis]! < s.colors := by
+  have hh := h.addresses a hm
+  have hl : axis < a.length := by simpa [hh.1] using ha
+  rw [getElem!_pos a axis hl]
+  exact hh.2 _ (List.getElem_mem hl)
+
+/-- A zero marker selects the predicate cluster; a nonzero marker selects
+the variable endpoint cluster. These are derived, not new locality axioms. -/
+theorem SchemeValid.termCluster {s : Scheme I H} {n cap : Nat}
+    {f : GIR.CNF.Formula} (h : SchemeValid s n cap f)
+    (i : I) (hi : i ∈ s.incidences) (t : LinearTerm) (ht : t ∈ s.terms i)
+    (axis : Nat) (ha : axis < s.width) (remote : Bool)
+    (hpart : (t.degree[axis]! != 0) = remote) :
+    t.varId < s.variables.length ∧
+      s.variables[t.varId]![axis]! =
+        (if remote then s.variables[(s.edge i).2]![axis]!
+         else s.predicates[(s.edge i).1]![axis]!) := by
+  refine ⟨by rw [h.dimensions.1]; exact h.termIndices i hi t ht, ?_⟩
+  have hm := (h.wellFormedGeographicExponent i hi t ht).2 axis ha
+  cases remote with
+  | false =>
+    have hz : t.degree[axis]! = 0 := by simpa using hpart
+    rw [hz] at hm
+    have hb : (s.predicates[(s.edge i).1]![axis]! ==
+        s.variables[t.varId]![axis]!) = true := by
+      split at hm
+      · assumption
+      · omega
+    simpa using (beq_iff_eq.mp hb).symm
+  | true =>
+    rcases h.twoLocal i hi t ht axis ha with hlocal | hremote
+    · rw [hlocal] at hm
+      simp only [BEq.rfl,ite_true] at hm
+      rw [hm] at hpart
+      contradiction
+    · simpa using hremote
+
 /-- Acceptance is a predicate on the actual flat encodings, not on their
 decoded values. Membership does not by itself imply single enumeration. -/
 def AcceptedEncodedAdvicePair (s : Scheme I H) (axis : Nat)
@@ -49,6 +90,8 @@ theorem SchemeValid.uniqueAcceptedAdvicePair {s : Scheme I H}
   subst eta'
   exact ⟨rfl, hsplit gamma' hgamma' hcheck'⟩
 
+#print axioms SchemeValid.addressCoordinateBound
+#print axioms SchemeValid.termCluster
 #print axioms SchemeValid.wellFormedGeographicExponent
 #print axioms SchemeValid.uniqueAcceptedAdvicePair
 

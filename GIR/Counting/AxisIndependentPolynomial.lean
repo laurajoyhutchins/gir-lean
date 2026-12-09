@@ -1,6 +1,7 @@
 import GIR.Counting.CoefficientSum
 import GIR.Algebra.OwnershipPartition
 import GIR.Counting.DegreeAccounting
+import GIR.Scheme.FunctionalContract
 
 open GIR.Scheme
 
@@ -116,7 +117,7 @@ theorem markedReference_degreeBounds (s : Scheme I H) (n cap : Nat) (f : GIR.CNF
     have hp := product_degree_map s.width a (rowIncidences s row)
       (fun i => markedUnsatisfied s eta a i x) (incidenceMaxTotalDegree s)
       (fun i hi => markedUnsatisfied_degree s eta a i x
-        (fun t ht => (h.markers i (List.mem_filter.mp hi).1 t ht).1))
+        (fun t ht => (h.wellFormedGeographicExponent i (List.mem_filter.mp hi).1 t ht).1))
     unfold schemeMarkedClause
     exact degreeBounds_add _ _
       (degreeBounds_mono (degreeBounds_scalar s.width a 1) (Nat.zero_le _) (Nat.le_refl _))

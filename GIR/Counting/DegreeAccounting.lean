@@ -1,7 +1,7 @@
 import GIR.Algebra.DegreeBounds
 import GIR.Algebra.OwnershipPartition
 import GIR.Counting.SchemeCounter
-import GIR.Scheme.Validity
+import GIR.Scheme.FunctionalContract
 import GIR.Foundations.FiniteSums
 
 open GIR.Scheme
@@ -318,14 +318,6 @@ private theorem zip_selected_count (xs : List I) (m : Mask)
     _ = ((xs.zip m).map Prod.snd).countP id := by rw [List.countP_map]; rfl
     _ = weight m := by rw [h,weight_count]
 
-private theorem address_axis_lt (s : Scheme I H) (h : SchemeValid s n cap f)
-    (a : List Nat) (hm : a ∈ s.variables ++ s.predicates) (axis : Nat)
-    (ha : axis < s.width) : a[axis]! < s.colors := by
-  have hh := h.addresses a hm
-  have hl : axis < a.length := by simpa [hh.1] using ha
-  rw [getElem!_pos a axis hl]
-  exact hh.2 _ (List.getElem_mem hl)
-
 /-- Every stored exponent in the actual cluster contraction satisfies both
     the global admitted total degree budget and the mask-weight lower bound. -/
 theorem schemeContractProduct_degreeBounds_of_valid (s : Scheme I H) (h : SchemeValid s n cap f)
@@ -337,14 +329,14 @@ theorem schemeContractProduct_degreeBounds_of_valid (s : Scheme I H) (h : Scheme
   let xs := s.incidences.zip m
   have hi : ∀ z ∈ xs, z.1 ∈ s.incidences := selected_mem_incidence s m hm
   have hw : ∀ z ∈ xs, ∀ t ∈ s.terms z.1, t.degree.length = s.width :=
-    fun z hz t ht => (h.markers z.1 (hi z hz) t ht).1
+    fun z hz t ht => (h.wellFormedGeographicExponent z.1 (hi z hz) t ht).1
   have hr : ∀ z ∈ xs, (s.edge z.1).1 < s.predicates.length := by
     intro z hz
     rw [h.dimensions.2]
     exact (h.endpoints z.1 (hi z hz)).1
   have hc : ∀ row < s.predicates.length, s.predicates[row]![axis]! < s.colors := by
     intro row hrow
-    apply address_axis_lt s h _ _ axis ha
+    apply h.addressCoordinateBound _ _ axis ha
     apply List.mem_append_right
     rw [getElem!_pos s.predicates row hrow]
     exact List.getElem_mem hrow
@@ -353,7 +345,7 @@ theorem schemeContractProduct_degreeBounds_of_valid (s : Scheme I H) (h : Scheme
     have hb : (s.edge z.1).2 < s.variables.length := by
       rw [h.dimensions.1]
       exact (h.endpoints z.1 (hi z hz)).2
-    apply address_axis_lt s h _ _ axis ha
+    apply h.addressCoordinateBound _ _ axis ha
     apply List.mem_append_left
     rw [getElem!_pos s.variables (s.edge z.1).2 hb]
     exact List.getElem_mem hb
