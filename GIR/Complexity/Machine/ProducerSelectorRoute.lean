@@ -202,7 +202,9 @@ theorem reverseFold (b : List Slot) (u : Mask) (axis : Nat) (l r : List Nat) :
   | cons s b ih =>
     rw [List.reverse_cons,List.foldl_append,ih]
     cases hd : disjoint u s.mask <;> cases hs : s.mask[axis]! <;>
-      simp [step,ProducerLocalCheckSpec.ids,hd,hs]
+      simp only [List.foldl_cons,List.foldl_nil,step,ProducerLocalCheckSpec.ids,List.filter_cons,hd,hs,
+        Bool.false_beq,Bool.true_beq,Bool.and_false,Bool.and_true,Bool.false_eq_true,
+        Bool.not_false,Bool.not_true,ite_true,ite_false,List.map_cons,List.cons_append]
 
 #print axioms emit_eval
 #print axioms route_eval
