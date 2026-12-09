@@ -27,7 +27,7 @@ def reserve (r N : Nat) (f : GIR.CNF.Formula) : Nat :=
 
 theorem reserve_pos (r N : Nat) (f : GIR.CNF.Formula) : 1 ≤ reserve r N f := by
   unfold reserve
-  omega
+  exact Nat.mul_pos (by decide : 0 < 16) (Nat.zero_lt_succ _)
 
 /-- Sum of the physical radix lengths is bounded by the node count
 when each actual domain is nonempty. No product-cardinality estimate
@@ -154,6 +154,7 @@ theorem scheduled_bounds (r N : Nat) (f : GIR.CNF.Formula)
   let B := 2^(clusterBound 1 r r N)
   let R := reserve r N f
   have hR : R = 16*(E+C+M+B+1) := rfl
+  have hB : 1 ≤ B := Nat.one_le_pow _ _ (by decide)
   have ⟨hJ,hV⟩ := prefix_nodes_le r N f hr hv
   change adviceNodeCount s.domains ≤ E at hJ
   change maskNodeCount s.incidences.length (scheduledCap 1 r r N) ≤ E at hV
@@ -277,6 +278,7 @@ theorem stages_admitted (r N : Nat) (f : GIR.CNF.Formula) (S : Nat)
   let C := UniformCount.consumerAllowance r N f
   let B := 2^(clusterBound 1 r r N)
   have hR : R = 16*(E+C+M+B+1) := rfl
+  have hB : 1 ≤ B := Nat.one_le_pow _ _ (by decide)
   have hs := scheduled_bounds r N f hr hv
   have hnum := numericDimension_le r N f
   change 3*N+1 ≤ M at hnum
