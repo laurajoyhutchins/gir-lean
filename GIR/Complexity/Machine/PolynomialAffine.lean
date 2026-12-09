@@ -25,24 +25,31 @@ theorem seedStacks_inj : Function.Injective seedStacks := by decide
 def constantBit (b : Bool) : Int := if b then 1 else 0
 
 def seedHeader : Code :=
-  .seq (atom (.set 65 false))
-    (.seq (atom (.push 46 70)) (atom (.push 0 65)))
+  .seq (atom (.set 64 false))
+    (.seq (atom (.push 46 70)) (atom (.push 0 64)))
 
-def seedConstant : Code :=
+def seedSignedConstant : Code :=
   .seq SignedAccumulationRuntime.copyWidth
     (.seq seedHeader (liftCommand SparseScalarRecord.command 0 5 seedRegs seedStacks))
 
-def constantAllowance (W : Nat) (b : Bool) : Nat :=
-  7*W+5+3+1+10*W+8*(binaryNat (constantBit b).natAbs).length+
-    8*(ScalarTermFrame.payload W (constantBit b)).length+38
+def signedBit (b negative : Bool) : Int :=
+  if b then (if negative then -1 else 1) else 0
+
+def signedConstantAllowance (W : Nat) (b negative : Bool) : Nat :=
+  7*W+5+3+1+10*W+8*(binaryNat (signedBit b negative).natAbs).length+
+    8*(ScalarTermFrame.payload W (signedBit b negative)).length+38
+
+def seedConstant : Code := .seq (atom (.set 65 false)) seedSignedConstant
+def constantAllowance (W : Nat) (b : Bool) : Nat := 1+signedConstantAllowance W b false
 
 /-- No serialized scalar polynomial is assumed at the affine boundary.
 Only its one-bit value and the original width archive are inputs. -/
-theorem seedConstant_eval (W : Nat) (flag : Bool) (a : Data)
+theorem seedSignedConstant_eval (W : Nat) (flag negative : Bool) (a : Data)
     (hw : a.stacks 52 = List.replicate W true) (hb : a.regs 70 = flag)
+    (hnegative : a.regs 65 = decide (signedBit flag negative < 0))
     (hz : ∀ i : Fin 55, i ≠ 49 → i ≠ 52 → a.stacks i = []) :
-    ∃ n b, Eval seedConstant n a b ∧ n ≤ constantAllowance W flag ∧
-      b.stacks 0 = encodeRecords (InsertionRecordIterator.records (scalar W (constantBit flag))) ∧
+    ∃ n b, Eval seedSignedConstant n a b ∧ n ≤ signedConstantAllowance W flag negative ∧
+      b.stacks 0 = encodeRecords (InsertionRecordIterator.records (scalar W (signedBit flag negative))) ∧
       b.stacks 49 = a.stacks 49 ∧ b.stacks 52 = a.stacks 52 ∧
       b.regs 71 = a.regs 71 ∧
       (∀ i : Fin 55, i ≠ 0 → i ≠ 49 → i ≠ 52 → b.stacks i = []) := by
@@ -57,9 +64,9 @@ theorem seedConstant_eval (W : Nat) (flag : Bool) (a : Data)
   have hc71 : c.regs 71 = a.regs 71 := by
     rw [hcr]
     exact StackRoutines.readRegs_frame a.regs 68 69 71 none (by decide) (by decide)
-  let u := (StructuredProgram.Atom.set (65 : Fin 72) false : StructuredProgram.Atom 72 55).eval c
+  let u := (StructuredProgram.Atom.set (64 : Fin 72) false : StructuredProgram.Atom 72 55).eval c
   let v := (StructuredProgram.Atom.push (46 : Fin 55) (70 : Fin 72)).eval u
-  let d := (StructuredProgram.Atom.push (0 : Fin 55) (65 : Fin 72)).eval v
+  let d := (StructuredProgram.Atom.push (0 : Fin 55) (64 : Fin 72)).eval v
   have hd : Eval seedHeader 3 c d :=
     (Eval.base (.atom _ _)).seq ((Eval.base (.atom _ _)).seq (Eval.base (.atom _ _)))
   have hstack (i : Fin 55) : d.stacks i =
@@ -71,28 +78,31 @@ theorem seedConstant_eval (W : Nat) (flag : Bool) (a : Data)
     by_cases h : i = 0 <;> by_cases h' : i = 46 <;>
       simp_all [d,v,u,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
         StructuredProgram.State.ofCfg,execInstr]
-  have h65 : d.regs 65 = false := rfl
+  have h65 : d.regs 65 = decide (signedBit flag negative < 0) := by
+    change c.regs 65 = _
+    rw [hcr]
+    exact (StackRoutines.readRegs_frame a.regs 68 69 65 none (by decide) (by decide)).trans hnegative
   have h71 : d.regs 71 = a.regs 71 := hc71
   let r := (projectState seedRegs seedStacks d).regs
   have hstart : projectState seedRegs seedStacks d =
       SparseScalarRecord.state r (List.replicate W true) []
-        (binaryNat (constantBit flag).natAbs) [] [] (encodeRecords []) := by
+        (binaryNat (signedBit flag negative).natAbs) [] [] (encodeRecords []) := by
     apply congrArg₂ StructuredProgram.State.mk
     · rfl
     · funext i
       change d.stacks (seedStacks i) = _
       rw [hstack]
       fin_cases i <;>
-        simp [seedStacks,SparseScalarRecord.state,hc53,hcf,constantBit] <;>
+        simp [seedStacks,SparseScalarRecord.state,hc53,hcf,signedBit] <;>
         first | rfl | exact hz _ (by decide) (by decide) |
-          (cases flag <;> decide)
-  have hsign : r 3 = decide (constantBit flag < 0) := by
+          (cases flag <;> cases negative <;> decide)
+  have hsign : r 3 = decide (signedBit flag negative < 0) := by
     change d.regs 65 = _
-    rw [h65]; cases flag <;> decide
-  obtain ⟨r',t,he,ht⟩ := SparseScalarRecord.command_eval W (constantBit flag) r [] [] hsign
+    exact h65
+  obtain ⟨r',t,he,ht⟩ := SparseScalarRecord.command_eval W (signedBit flag negative) r [] [] hsign
   rw [← hstart] at he
   let z := SparseScalarRecord.state r' [] [] [] [] []
-    (encodeRecords (SparseScalarRecord.append W (constantBit flag) []))
+    (encodeRecords (SparseScalarRecord.append W (signedBit flag negative) []))
   let b := embedState seedRegs seedStacks d z
   have he' := eval_liftCommand_from_state SparseScalarRecord.command 0 5
     seedRegs seedStacks d seedRegs_inj seedStacks_inj he
@@ -126,11 +136,34 @@ theorem seedConstant_eval (W : Nat) (flag : Bool) (a : Data)
       rw [hframe i hi,hstack,if_neg h0,if_neg h46,hcf i h53]
       exact hz i h49 h52
   refine ⟨_,b,hc.seq (hd.seq he'),?_,?_,hf49,hf52,hf71,hzero⟩
-  · unfold constantAllowance
+  · unfold signedConstantAllowance
     simp only [hw,List.length_replicate]
     omega
   · rw [← RetrievalFactorProducer.scalar_records]
     exact embedState_stack seedRegs seedStacks d z seedStacks_inj 5
+
+theorem seedConstant_eval (W : Nat) (flag : Bool) (a : Data)
+    (hw : a.stacks 52 = List.replicate W true) (hb : a.regs 70 = flag)
+    (hz : ∀ i : Fin 55, i ≠ 49 → i ≠ 52 → a.stacks i = []) :
+    ∃ n b, Eval seedConstant n a b ∧ n ≤ constantAllowance W flag ∧
+      b.stacks 0 = encodeRecords (InsertionRecordIterator.records (scalar W (constantBit flag))) ∧
+      b.stacks 49 = a.stacks 49 ∧ b.stacks 52 = a.stacks 52 ∧
+      b.regs 71 = a.regs 71 ∧
+      (∀ i : Fin 55, i ≠ 0 → i ≠ 49 → i ≠ 52 → b.stacks i = []) := by
+  let c : Data := ⟨Function.update a.regs 65 false,a.stacks⟩
+  have hc : Eval (atom (.set 65 false)) 1 a c := .base (.atom _ _)
+  have hsgn : c.regs 65 = decide (signedBit flag false < 0) := by
+    change Function.update a.regs 65 false 65 = _
+    cases flag <;> simp [signedBit]
+  have hb' : c.regs 70 = flag := by
+    change Function.update a.regs 65 false 70 = _
+    simpa using hb
+  obtain ⟨n,b,he,hn,h0,h49,h52,h71,hclean⟩ :=
+    seedSignedConstant_eval W flag false c hw hb' hsgn hz
+  have hconst : signedBit flag false = constantBit flag := by cases flag <;> rfl
+  rw [hconst] at h0
+  refine ⟨1+n,b,hc.seq he,by unfold constantAllowance; omega,h0,h49,h52,?_,hclean⟩
+  simpa [c] using h71
 
 def affine : Code := .seq seedConstant accumulate
 
@@ -200,6 +233,7 @@ theorem clauseFinalize_eval (W D B : Nat) (selected : Bool) (factors : List Poly
 
 #print axioms clauseFinalize_eval
 
+#print axioms seedSignedConstant_eval
 #print axioms seedConstant_eval
 #print axioms affine_eval
 end GIR.Complexity.PolynomialAssembly
