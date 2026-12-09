@@ -8,6 +8,7 @@ namespace GIR.Complexity.FixedCoefficientUpdate
 open OAI.Algorithms.SubexponentialSAT
 open StructuredCalls BitProgram
 open BinaryArithmetic
+open GIR.Complexity.FixedCoefficientArithmetic
 
 theorem addCarry_width (c : Bool) (xs ys : List Bool) (hl : xs.length = ys.length)
     (hf : toNat xs + toNat ys + bitVal c < 2^xs.length) :
@@ -327,6 +328,196 @@ theorem compareMagnitude_eval (regs : Fin 11 → Bool) (xs ys : List Bool) :
   · simpa [b,a,d,arithmeticOperands,readRegs] using h8
   · simpa [b,a,d,arithmeticOperands,readRegs] using h9
 
+/-- The fixed unsigned subtraction is called with the larger operand on
+its left port. Its result is reversed once into the common output port. -/
+theorem subtractMagnitude_eval (rightLarger : Bool) (regs : Fin 11 → Bool)
+    (xs ys : List Bool) (hl : xs.length = ys.length) :
+    let big := if rightLarger then ys else xs
+    let small := if rightLarger then xs else ys
+    let mag := (ModularArithmetic.subCarry false big small).1
+    ∃ t rf, Eval (subtractMagnitude rightLarger) t
+      (arithmeticOperands regs xs ys) (arithmeticResult rf mag.reverse) ∧
+      rf 8 = (if rightLarger then regs 9 else regs 8) ∧
+      t ≤ 18*xs.length+11 := by
+  dsimp only
+  let d := arithmeticOperands regs xs ys
+  let a := if rightLarger then
+    (StructuredProgram.Atom.copy 8 9 : StructuredProgram.Atom 11 6).eval d else d
+  let b := (StructuredProgram.Atom.set 0 false : StructuredProgram.Atom 11 6).eval a
+  let left : Fin 6 := if rightLarger then 1 else 2
+  let right : Fin 6 := if rightLarger then 2 else 1
+  let ports : Fin 3 → Fin 6 := ![left,right,3]
+  let big := if rightLarger then ys else xs
+  let small := if rightLarger then xs else ys
+  let mag := (ModularArithmetic.subCarry false big small).1
+  have hp : Function.Injective ports := by cases rightLarger <;> decide
+  have hchoose : Eval (if rightLarger then arithmeticAtom (.copy 8 9) else .base .skip)
+      (if rightLarger then 1 else 0) d a := by
+    cases rightLarger
+    · exact .base (.skip _)
+    · exact atom_eval (.copy 8 9) d
+  have hs : b.stacks = d.stacks := by cases rightLarger <;> rfl
+  have hc : (b.regs ∘ arithmeticRegs) 0 = false := by
+    simp [b,arithmeticRegs,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
+      StructuredProgram.State.ofCfg,execInstr]
+  have hsign : b.regs 8 = (if rightLarger then regs 9 else regs 8) := by
+    cases rightLarger <;> simp [b,a,d,arithmeticOperands,StructuredProgram.Atom.eval,
+      StructuredProgram.Atom.instr,StructuredProgram.State.ofCfg,execInstr]
+  have hproj : projectState arithmeticRegs ports b =
+      (⟨b.regs ∘ arithmeticRegs,ModularPrograms.operandStacks big small []⟩ :
+        StructuredProgram.State 8 3) := by
+    apply congrArg₂ StructuredProgram.State.mk rfl
+    funext i
+    fin_cases i <;> cases rightLarger <;>
+      simp [projectState,ports,left,right,big,small,hs,d,arithmeticOperands,
+        ModularPrograms.operandStacks]
+  have hlen : big.length = small.length := by
+    cases rightLarger <;> simp [big,small,hl]
+  have hbig : big.length = xs.length := by cases rightLarger <;> simp [big,hl]
+  obtain ⟨rr,hr,_⟩ := ModularPrograms.subtractLE_correct
+    (b.regs ∘ arithmeticRegs) big small hlen
+  let out : StructuredProgram.State 8 3 :=
+    ⟨rr,ModularPrograms.operandStacks mag [] []⟩
+  have htrace : Trace ModularPrograms.subtractLEProgram (15*big.length+6)
+      ((projectState arithmeticRegs ports b).withPC (some ModularPrograms.subtractLEProgram.entry))
+      (out.withPC none) := by
+    rw [hproj]
+    simpa [out,mag,hc,StructuredProgram.State.withPC] using hr
+  let e := embedState arithmeticRegs ports b out
+  have hrun := eval_call_from_state ModularPrograms.subtractLEProgram arithmeticRegs ports b
+    arithmeticRegs_inj hp htrace
+  have heleft : e.stacks left = mag := embedState_stack arithmeticRegs ports b out hp 0
+  have heright : e.stacks right = [] := embedState_stack arithmeticRegs ports b out hp 1
+  have he3 : e.stacks 3 = [] := embedState_stack arithmeticRegs ports b out hp 2
+  have he0 : e.stacks 0 = [] := by
+    rw [show e.stacks 0 = b.stacks 0 from embedState_stack_frame arithmeticRegs ports b out 0
+      (by cases rightLarger <;> decide), hs]
+    rfl
+  have he4 : e.stacks 4 = [] := by
+    rw [show e.stacks 4 = b.stacks 4 from embedState_stack_frame arithmeticRegs ports b out 4
+      (by cases rightLarger <;> decide), hs]
+    rfl
+  have he5 : e.stacks 5 = [] := by
+    rw [show e.stacks 5 = b.stacks 5 from embedState_stack_frame arithmeticRegs ports b out 5
+      (by cases rightLarger <;> decide), hs]
+    rfl
+  let z : AData := ⟨readRegs e.regs 0 1 none,StackRoutines.transferStacks left 0 e.stacks⟩
+  have hz := transfer_eval left 0 e (by cases rightLarger <;> decide)
+  have hmaglen : mag.length = xs.length :=
+    (ModularArithmetic.subCarry_length false big small hlen).trans hbig
+  rw [heleft,hmaglen] at hz
+  have hzstate : z = arithmeticResult z.regs mag.reverse := by
+    apply congrArg₂ StructuredProgram.State.mk rfl
+    funext i
+    fin_cases i <;> cases rightLarger <;>
+      simp_all [z,left,right,arithmeticResult,StackRoutines.transferStacks]
+  have hzsign : z.regs 8 = (if rightLarger then regs 9 else regs 8) := by
+    have he8 := embedState_register_frame arithmeticRegs ports b out 8
+      (arithmeticRegs_outside 8 (by decide))
+    simpa [z,readRegs,e,he8] using hsign
+  rw [hbig] at hrun
+  have h := Eval.seq hchoose (Eval.seq (atom_eval (.set 0 false) a) (Eval.seq hrun hz))
+  change Eval (subtractMagnitude rightLarger) _ d z at h
+  rw [hzstate] at h
+  refine ⟨_,z.regs,h,hzsign,?_⟩
+  cases rightLarger <;> simp <;> omega
+
+/-- The two signs are supplied separately from the magnitude bits.
+This is the single magnitude-service contract used by final restoration. -/
+theorem magnitude_eval (regs : Fin 11 → Bool) (sx sy : Bool) (xs ys : List Bool)
+    (hl : xs.length = ys.length)
+    (hf : toNat xs + toNat ys < 2^xs.length)
+    (hx : regs 8 = sx) (hy : regs 9 = sy) (hs : regs 10 = (sx ^^ sy)) :
+    ∃ t rf mag,
+      Eval (.ite 10 subtractOrdered addMagnitude) t (arithmeticOperands regs xs ys)
+        (arithmeticResult rf mag.reverse) ∧
+      mag.length = xs.length ∧
+      toNat mag = GIR.Complexity.FixedCoefficientArithmetic.sumMagnitude sx sy (toNat xs) (toNat ys) ∧
+      rf 8 = (if sx = sy then sx else if toNat xs < toNat ys then sy else sx) ∧
+      t ≤ 43*xs.length+30 := by
+  by_cases hsame : sx = sy
+  · have htest : regs 10 = false := by rw [hs,hsame]; cases sy <;> rfl
+    obtain ⟨t,rf,he,hsg,ht⟩ := addMagnitude_eval regs xs ys
+    have hw : (add xs ys).length = xs.length :=
+      addCarry_width false xs ys hl (by simpa using hf)
+    rw [← hl, Nat.max_self] at ht
+    refine ⟨t+1,rf,add xs ys,.ite_false htest he,hw,?_,?_,by omega⟩
+    · simp [sumMagnitude,hsame]
+    · simpa [hsame,hx] using hsg
+  · have htest : regs 10 = true := by
+      rw [hs]
+      cases sx <;> cases sy <;> simp_all
+    obtain ⟨rr,hcmp,hlt,h8,h9⟩ := compareMagnitude_eval regs xs ys
+    by_cases hless : toNat xs < toNat ys
+    · have hbranch : rr 0 = true := hlt.mpr hless
+      obtain ⟨t,rf,he,hsg,ht⟩ := subtractMagnitude_eval true rr xs ys hl
+      dsimp at he hsg
+      let mag := (ModularArithmetic.subCarry false ys xs).1
+      have hw : mag.length = xs.length :=
+        (ModularArithmetic.subCarry_length false ys xs hl.symm).trans hl.symm
+      have hv : toNat mag = toNat ys - toNat xs := subtract_value ys xs hl.symm (by omega)
+      have h := Eval.seq hcmp (Eval.ite_true hbranch he)
+      have hh : Eval (.ite 10 subtractOrdered addMagnitude) _ _ _ := .ite_true htest h
+      refine ⟨_,rf,mag,hh,hw,?_,?_,?_⟩
+      · simp [sumMagnitude,hsame,hless,hv]
+      · simpa [hsame,hless,h9,hy] using hsg
+      · rw [← hl, Nat.max_self]
+        omega
+    · have hbranch : rr 0 = false := by
+        cases h : rr 0 <;> simp_all
+      obtain ⟨t,rf,he,hsg,ht⟩ := subtractMagnitude_eval false rr xs ys hl
+      dsimp at he hsg
+      let mag := (ModularArithmetic.subCarry false xs ys).1
+      have hw : mag.length = xs.length := ModularArithmetic.subCarry_length false xs ys hl
+      have hv : toNat mag = toNat xs - toNat ys := subtract_value xs ys hl (by omega)
+      have h := Eval.seq hcmp (Eval.ite_false hbranch he)
+      have hh : Eval (.ite 10 subtractOrdered addMagnitude) _ _ _ := .ite_true htest h
+      refine ⟨_,rf,mag,hh,hw,?_,?_,?_⟩
+      · simp [sumMagnitude,hsame,hless,hv]
+      · simpa [hsame,hless,h8,hx] using hsg
+      · rw [← hl, Nat.max_self]
+        omega
+
+private theorem decodeCoord_eq_toNat (xs : List Bool) :
+    GIR.Complexity.decodeCoord xs = toNat xs := by
+  induction xs with
+  | nil => rfl
+  | cons b bs ih =>
+    cases b <;> simp [GIR.Complexity.decodeCoord,ih]
+
+/-- Complete signed-cell arithmetic trace, with the exact width admitted
+by the existing coefficient mass reservation. There is no free arithmetic
+callback in this theorem. -/
+theorem signedAdd_eval (regs : Fin 11 → Bool) (sx sy : Bool) (xs ys : List Bool)
+    (hl : xs.length = ys.length) (hf : toNat xs + toNat ys < 2^xs.length) :
+    ∃ t rf, Eval signedAdd t (arithmeticInput regs (sx::xs) (sy::ys))
+      (arithmeticResult rf
+        (GIR.Complexity.FixedCoefficientTape.encodeCell xs.length
+          (GIR.Complexity.FixedCoefficientArithmetic.signed sx (toNat xs) +
+           GIR.Complexity.FixedCoefficientArithmetic.signed sy (toNat ys))).reverse) ∧
+      t ≤ 60*xs.length+57 := by
+  obtain ⟨r,hu,hx,hy,hs⟩ := unpack_eval regs sx sy xs ys
+  obtain ⟨t,r',mag,hm,hw,hv,hsg,ht⟩ := magnitude_eval r sx sy xs ys hl hf hx hy hs
+  obtain ⟨u,rf,hf',hb⟩ := finish_eval r' mag
+  have hz : CounterPrograms.isZero mag = decide
+      (sumMagnitude sx sy (toNat xs) (toNat ys) = 0) := by
+    apply Bool.eq_iff_iff.mpr
+    rw [CounterPrograms.isZero_eq_true_iff,CounterPrograms.value_eq_toNat,hv,decide_eq_true_eq]
+  have hsign : (if CounterPrograms.isZero mag then false else r' 8) =
+      sumSign sx sy (toNat xs) (toNat ys) := by
+    rw [hz,hsg]
+    simp [sumSign]
+  have henc := finishCell_refines xs.length sx sy (toNat xs) (toNat ys) mag hw
+    (by rw [decodeCoord_eq_toNat,hv])
+  rw [hsign,henc] at hf'
+  have h := Eval.seq hu (Eval.seq hm hf')
+  refine ⟨_,rf,h,?_⟩
+  rw [hw] at hb
+  omega
+
+#print axioms subtractMagnitude_eval
+#print axioms magnitude_eval
+#print axioms signedAdd_eval
 #print axioms addMagnitude_eval
 #print axioms compareMagnitude_eval
 #print axioms addCarry_width
