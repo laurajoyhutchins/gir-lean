@@ -124,7 +124,8 @@ theorem ready_next (old p q : Poly) (d : Data)
     omega
   · refine ⟨⟨?_,?_,?_,?_,?_⟩,?_,?_,?_,?_,?_,?_,?_⟩
     · change e.stacks 0 = encodeRecords (InsertionRecordIterator.records [])
-      simpa only [InsertionRecordIterator.records,List.map_nil,encodeRecords] using (show e.stacks 0 = [false] by simp [hs])
+      change e.stacks 0 = [false]
+      exact congrFun hs 0
     · exact (hf 10 (by decide) (by decide) (by decide)).trans h10
     · intro i hi hi0 hi10
       change e.stacks (PairReplay.stackMap i) = []
