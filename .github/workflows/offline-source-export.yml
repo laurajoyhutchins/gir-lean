@@ -1,0 +1,32 @@
+name: Export pinned GIR source for offline verification
+on:
+  push:
+    branches: [transfer/shared-iteration-f0b6d32]
+    paths: ['.github/workflows/offline-source-export.yml']
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f0b6d3231608c307fa943c546a1f2481f69750c5
+          persist-credentials: false
+      - name: Export exact source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = f0b6d3231608c307fa943c546a1f2481f69750c5
+          mkdir -p "$RUNNER_TEMP/source"
+          git archive --format=tar HEAD > "$RUNNER_TEMP/source/gir-source.tar"
+          git ls-tree -r HEAD > "$RUNNER_TEMP/source/tree.txt"
+          git rev-parse HEAD HEAD^{tree} > "$RUNNER_TEMP/source/revision.txt"
+          cd "$RUNNER_TEMP/source"
+          sha256sum gir-source.tar tree.txt revision.txt > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gir-source-f0b6d32
+          path: ${{ runner.temp }}/source/
+          retention-days: 1
+          if-no-files-found: error
