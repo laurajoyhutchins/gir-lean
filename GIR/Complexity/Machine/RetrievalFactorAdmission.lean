@@ -76,6 +76,7 @@ theorem raw_mass (s : Mask) (d : Nat) (xs : List Nat) (axis : Nat)
     exact GIR.Linear.coefficient_abs_le_weight s t.mask d
   have hm := sum_bound q (fun z => z.2.natAbs) (2^(weight s-1)) h
   have hl : q.length ≤ entries.length := List.length_filterMap_le _ _
+  rw [coefficientMass_eq_sum_natAbs]
   exact hm.trans (Nat.mul_le_mul_right _ hl)
 
 /-- The signed advice buckets scan the entire transmitted table, even
@@ -429,6 +430,57 @@ theorem indexed_budget_uniform (entries : List Candidate) (cost : Candidate → 
     have hts := ih (fun u hu => h u (List.mem_cons_of_mem _ hu))
     simp only [IndexedRecordTraversal.budget,List.length_cons,Nat.add_mul,Nat.one_mul]
     omega
+
+
+/-- Instantiate the width-based resource envelope on the actual occupied
+copy, charging canonical binary addresses and the entire assignment archive.
+The number of callbacks is bounded by the existing placement capacity. -/
+theorem placed_uniform_budget (g k n d axis H : Nat) (rows : List (List Nat))
+    (hg : 0 < g) (hcolor : g ≤ 2^H)
+    (hv : validGraph n rows = true) (ha : axis < 2*k)
+    (b : List Slot) (hb : b ∈ copies (place g k n rows))
+    (s : Slot) (hs : s ∈ b) (assignment : List Bool) (hx : assignment.length = n) :
+    let p := place g k n rows
+    let xs := p.predicates[s.edge.1]!
+    let es := candidates p b
+    let S := uniformScratch (2*k) (H+1) d
+    (∀ t ∈ es, admitted S s.mask d xs axis assignment t) ∧
+    IndexedRecordTraversal.budget Candidate.payload
+      (RetrievalCandidateTraversal.callbackCost S s.mask d xs axis assignment) es ≤
+        2^(2*k)*uniformVisitCost (2*k) (H+1) d n := by
+  let p := place g k n rows
+  let xs := p.predicates[s.edge.1]!
+  let es := candidates p b
+  let S := uniformScratch (2*k) (H+1) d
+  obtain ⟨hswidth,_,hxs,haddr,hcount,hadm⟩ :=
+    placed_candidate_geometry g k n d axis rows hg hv ha b hb s hs assignment hx
+  have hedge (u : Slot) (hu : u ∈ b) : u.edge ∈ edges rows := by
+    have hslot : u ∈ p.slots := (copies_cover_slot p u).mpr ⟨b,hb,hu⟩
+    rw [← place_edges g k n rows]
+    exact List.mem_map.mpr ⟨u,hslot,rfl⟩
+  have hxb : ∀ j ∈ xs, (binaryNat j).length ≤ H+1 := by
+    intro j hj
+    have h := (pair_valid g (2*k) n rows hg hv s.edge (hedge s hs)).2.2 j hj
+    exact binaryNat_length_le ((Nat.le_of_lt h).trans hcolor)
+  have hall (t : Candidate) (ht : t ∈ es) :
+      admitted S s.mask d xs axis assignment t ∧
+      6*t.payload.length+
+        RetrievalCandidateTraversal.callbackCost S s.mask d xs axis assignment t+7 ≤
+          uniformVisitCost (2*k) (H+1) d n := by
+    obtain ⟨hi,hm,_,_,_⟩ := hadm t ht
+    have hyb : ∀ j ∈ t.address, (binaryNat j).length ≤ H+1 := by
+      obtain ⟨u,hu,rfl⟩ := List.mem_map.mp ht
+      intro j hj
+      have h := (pair_valid g (2*k) n rows hg hv u.edge (hedge u hu)).1.2 j hj
+      exact binaryNat_length_le ((Nat.le_of_lt h).trans hcolor)
+    have h := uniform_visit_admission (2*k) (H+1) d axis s.mask xs assignment t
+      hswidth (hm.symm.trans hswidth) hxs (haddr t ht) ha hi hxb hyb
+    simpa only [hx] using h
+  refine ⟨fun t ht => (hall t ht).1,?_⟩
+  exact (indexed_budget_uniform es _ _ (fun t ht => (hall t ht).2)).trans
+    (Nat.mul_le_mul_right _ hcount)
+
+#print axioms placed_uniform_budget
 
 #print axioms visit_uniform_bounds
 #print axioms candidate_payload_bound
