@@ -77,7 +77,12 @@ theorem command_eval (d : Data) (h48 : d.stacks 48 = []) (h51 : d.stacks 51 = []
   rw [h48',List.length_reverse] at hz
   refine ⟨e,?_,?_⟩
   · have ht := ha.seq (hb.seq (hc.seq (hz.seq he)))
-    convert ht using 1 <;> omega
+    have htime : (2*(d.stacks 49).length+3)+(3*(d.stacks 46).length+3)+
+        (3*(d.stacks 0).length+3)+(3*(d.stacks 0).length+3)+2 =
+        (2*(d.stacks 49).length+3)+((3*(d.stacks 46).length+3)+
+          ((3*(d.stacks 0).length+3)+((3*(d.stacks 0).length+3)+2))) := by omega
+    rw [htime]
+    exact ht
   · rw [hes]
     funext i
     fin_cases i <;> simp [z,c,b,a,moved,cleared,StackRoutines.transferStacks,
@@ -114,7 +119,7 @@ theorem ready_next (old p q : Poly) (d : Data)
     fin_cases i <;> simp [staged,h0',h46]
   have hf (i : Fin 52) (h0i : i ≠ 0) (h49i : i ≠ 49) (h51i : i ≠ 51) :
       e.stacks i = d.stacks i := by simp [hs,h0i,h49i,h51i]
-  refine ⟨_,he,?_,?_,?_⟩
+  refine ⟨_,e,he,?_,?_,?_⟩
   · simp [staged,h49,h0']
     omega
   · refine ⟨⟨?_,?_,?_,?_,?_⟩,?_,?_,?_,?_,?_,?_,?_⟩
