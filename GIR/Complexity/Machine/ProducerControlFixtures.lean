@@ -5,6 +5,7 @@ import GIR.Complexity.Machine.ProducerClusterWidth
 import GIR.Complexity.Machine.ProducerDigitQuery
 import GIR.Complexity.Machine.ProducerIndexedRecord
 import GIR.Complexity.Machine.ProducerCoordinateColumn
+import GIR.Complexity.Machine.ProducerClusterAdmission
 
 /-! Diagnostic fixtures run the actual compiled fixed instruction table.
 Fuel is only a test termination guard; it is not a machine cost theorem. -/
@@ -176,5 +177,29 @@ def columnCheck (rows : List (List Nat)) (axis : Nat) : Bool :=
 #guard columnCheck [[1,2],[4,8],[0,3]] 0
 #guard columnCheck [[1,2],[4,8],[0,3]] 1
 #guard columnCheck [[9,0,4],[1,1,1],[7,6,2]] 2
+
+/-- The only new diagnostic boundary is the integrated service:
+address archive + copied live digits + previous assignment counters. -/
+def clusterAdmissionCheck (rows : List (List Nat)) (axis color old : Nat) : Bool :=
+  let binary := SqrtLogSpace.DisjointReuse.binaryNat
+  let p := compiled GIR.Complexity.ProducerClusterAdmission.command 0 11
+  let c : BitProgram.Cfg 12 16 _ := ⟨some p.entry,fun _ => true,
+    fun i => if i = 0 then ProgramEncoding.encodeRecords
+      (rows.map fun row => ProgramEncoding.encodeRecords (row.map binary))
+      else if i = 2 then radixWord axis
+      else if i = 7 then ProgramEncoding.encodeRecords []
+      else if i = 8 then radixWord color
+      else if i = 13 || i = 14 then List.replicate old true else []⟩
+  let f := runFor p 50000 c
+  let mask := rows.map fun row => row[axis]! == color
+  let w := List.replicate (mask.countP id) true
+  f.pc.isNone && f.stacks 10 == mask.reverse && f.stacks 11 == w &&
+    f.stacks 13 == w && f.stacks 14 == w && f.stacks 15 == [] &&
+    f.stacks 2 == radixWord axis && f.stacks 8 == (binary color).reverse &&
+    f.stacks 12 == []
+
+#guard clusterAdmissionCheck [] 0 0 4
+#guard clusterAdmissionCheck [[1,2],[4,2],[0,3]] 1 2 5
+#guard clusterAdmissionCheck [[1,2],[4,2],[0,3]] 0 0 0
 
 end GIR.Complexity.ProducerControl.Fixtures

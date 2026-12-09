@@ -46,8 +46,8 @@ structure RowReady (payload : List Bool) (axis : Nat) (acc : List Bool) (d : Row
   scratch : d.stacks 5 = []
   output : d.stacks 6 = acc
 
-/-- Exact measured selection and emission of one address coordinate. -/
 set_option maxHeartbeats 2000000 in
+/-- Exact measured selection and emission of one address coordinate. -/
 theorem rowCommand_eval (pre : List (List Bool)) (selected : List Bool)
     (rest : List (List Bool)) (acc : List Bool) (d : RowData)
     (h : RowReady (encodeRecords (pre++selected::rest)) pre.length acc d) :
@@ -85,7 +85,7 @@ theorem rowCommand_eval (pre : List (List Bool)) (selected : List Bool)
     (ProducerControl.copyWord_stack_frame rowPorts 1 4 3 a (by decide)).trans a3
   let bv := projectState id selectStacks b
   obtain ⟨cv,hsel,c0,c1,c2⟩ := ProducerIndexedRecord.command_eval pre selected rest [] bv
-    (by simpa using b2) b3 b4
+    (by change b.stacks 2 = _; simpa using b2) b3 b4
   let c := embedState id selectStacks b cv
   have hs := eval_liftCommand_from_state ProducerIndexedRecord.command 0 1 id selectStacks b
     Function.injective_id selectStacks_inj hsel
@@ -375,7 +375,8 @@ theorem restore_eval (axis : Nat) (records : List (List Bool)) (d : Data)
     · funext i; fin_cases i <;> rfl
     · funext i
       fin_cases i
-      · simpa using (bf 7 (by decide)).trans h7
+      · change b.stacks 7 = _
+        simpa using (bf 7 (by decide)).trans h7
       · exact (bf 2 (by decide)).trans hi.1
       · exact hb0
       · exact (bf 1 (by decide)).trans h1
@@ -391,13 +392,14 @@ theorem restore_eval (axis : Nat) (records : List (List Bool)) (d : Data)
       apply embedState_stack_frame
       rintro ⟨j,hj⟩
       exact hn j hj
-    exact h.trans (bf i (fun he => hn 2 (by simpa using he.symm)))
+    exact h.trans (bf i (fun he => hn 2 (by change (0 : Fin 8) = i; exact he.symm)))
   refine ⟨1+(1+(u+1)),next,?_,hset.seq (hpush.seq hr),?_,?_,?_,?_⟩
   · rw [reverseRecords_budget] at hu
     simp only [List.map_reverse,List.sum_reverse,List.length_reverse] at hu
     omega
   · have h := embedState_stack restoreRegs restoreStacks b out restoreStacks_inj 2
-    simpa [out,filterState] using h
+    change next.stacks (restoreStacks 2) = _
+    exact h.trans (by simp [out,filterState])
   · exact embedState_stack restoreRegs restoreStacks b out restoreStacks_inj 3
   · exact ⟨embedState_stack restoreRegs restoreStacks b out restoreStacks_inj 1,
       (hf 3 (by decide)).trans hi.2.1,(hf 4 (by decide)).trans hi.2.2.1,
@@ -465,8 +467,9 @@ theorem prepared_pick_eq (p : Prepared) (axis : Nat)
   intro a ha
   have haxis := h a ha
   have hmap : axis < (a.map binaryNat).length := by simpa using haxis
-  change pick axis (encodeRecords (a.map binaryNat)) = binaryNat a[axis]!
-  rw [pick_encoded_at _ _ hmap,List.getElem_map,getElem!_pos _ _ haxis]
+  change pick axis (encodeRecords (a.map binaryNat)) = binaryNat (a[axis]!)
+  rw [pick_encoded_at _ _ hmap,List.getElem_map]
+  exact congrArg binaryNat (getElem!_pos a axis haxis).symm
 
 /-- The output of the real row-major scan is precisely the input archive
 expected by the real cluster-width comparison scan. All coordinates are
