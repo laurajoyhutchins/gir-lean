@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,12 +12,12 @@ concurrency:
   cancel-in-progress: true
 jobs:
   kernel:
-    # Only explicitly scoped children use the independent focused gate.
-    # PR #8 and every ordinary pull request retain full qualification.
+    # Qualify the milestone when ready, on main, or on explicit dispatch.
+    # Direct milestone children use the changed-target focused qualification.
     if: >-
       github.event_name != 'pull_request' ||
-      github.base_ref != 'milestone/bit-complexity' ||
-      !contains(fromJSON('["proof/complexity-enumeration","proof/complexity-incidence-partition","proof/complexity-degree","proof/complexity-mask-bound","proof/complexity-signed-arithmetic","proof/complexity-advice-budget","proof/complexity-nested-visits","proof/complexity-polynomial-operations","proof/complexity-outer-magnitude","proof/complexity-uniform-parameters","proof/complexity-scheduled-budgets","proof/complexity-accumulator-magnitude","proof/complexity-construction-visits","proof/complexity-placement-scans","proof/complexity-enumeration-prefixes","proof/complexity-product-receipts","proof/complexity-concrete-magnitude","proof/complexity-prepare-receipt","proof/complexity-cluster-receipts","proof/complexity-cluster-factor-budgets"]'), github.head_ref)
+      (github.base_ref != 'milestone/bit-complexity' &&
+       (github.head_ref != 'milestone/bit-complexity' || !github.event.pull_request.draft))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

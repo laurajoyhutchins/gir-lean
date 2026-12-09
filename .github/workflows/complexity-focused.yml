@@ -4,9 +4,14 @@ on:
     branches: [main]
   pull_request:
     paths:
-      - 'GIR/Algebra/**'
-      - 'GIR/Complexity/**'
-      - 'GIR/Foundations/Finite*.lean'
+      - 'GIR/**'
+      - 'GIR.lean'
+      - 'GIRTests/**'
+      - 'GIRTests.lean'
+      - 'vendor/**'
+      - 'scripts/**'
+      - 'lean-toolchain'
+      - '.github/workflows/kernel.yml'
       - '.github/workflows/complexity-focused.yml'
       - 'lakefile.lean'
       - 'lake-manifest.json'
@@ -24,10 +29,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
       - name: Verify mathematical dependency boundaries
         run: |
           python3 scripts/check_vendor.py
           python3 scripts/check_dependencies.py
+          python3 scripts/test_replay.py
       - name: Restore pinned Lean toolchain
         run: |
           set -euo pipefail
@@ -40,7 +47,59 @@ jobs:
         run: lake exe cache get
       - name: Check scoped proof targets
         run: |
-          set -o pipefail
+          set -euo pipefail
+          if [[ "${GITHUB_EVENT_NAME:-}" == pull_request && "${GITHUB_BASE_REF:-}" == milestone/bit-complexity ]]; then
+            # GitHub's PR merge checkout: compare the candidate to its base parent.
+            # Additive umbrella imports are checked as individual targets.
+            selected="$(python3 - <<'PY'
+          import re
+          import subprocess
+          
+          def git(*args):
+              return subprocess.check_output(['git', *args], text=True)
+          
+          changes = git('diff', '--name-status', '--no-renames', 'HEAD^1', 'HEAD').splitlines()
+          targets = set()
+          broad = False
+          for change in changes:
+              status, path = change.split('\t', 1)
+              if path in {'lean-toolchain', 'lakefile.lean', 'lake-manifest.json'} or path.startswith(('vendor/', 'scripts/', '.github/workflows/')):
+                  broad = True
+              elif path in {'GIR.lean', 'GIRTests.lean'}:
+                  if status != 'M':
+                      broad = True
+                      continue
+                  for line in git('diff', '--unified=0', 'HEAD^1', 'HEAD', '--', path).splitlines():
+                      if line.startswith(('+++', '---')):
+                          continue
+                      if line.startswith('-'):
+                          broad = True
+                      elif line.startswith('+'):
+                          m = re.fullmatch(r'\+import\s+([A-Za-z0-9_.]+)\s*', line)
+                          if m:
+                              targets.add(m[1])
+                          elif line[1:].strip():
+                              broad = True
+              elif path.endswith('.lean') and path.startswith(('GIR/', 'GIRTests/')):
+                  if status == 'D':
+                      broad = True
+                  else:
+                      targets.add(path[:-5].replace('/', '.'))
+          if broad:
+              targets = {'GIR', 'GIRTests'}
+          print('\n'.join(sorted(targets)))
+          PY
+            )"
+            if [[ -z "$selected" ]]; then
+              echo "No changed Lean targets; dependency and replay-script checks passed."
+              exit 0
+            fi
+            mapfile -t targets <<< "$selected"
+            printf 'Focused targets: %s\n' "${targets[@]}"
+            lake build "${targets[@]}" 2>&1 | tee "$RUNNER_TEMP/complexity.log"
+            python3 scripts/check_axioms.py "$RUNNER_TEMP/complexity.log"
+            exit 0
+          fi
           case "${GITHUB_HEAD_REF:-}" in
             integration/scheduled-batch-framing-envelope) targets=(GIR.Complexity.Mathematical.ScheduledBatchFraming) ;;
           integration/physical-producer-batch-link) targets=(GIR.Complexity.Machine.ProducerBatchLink GIR.Complexity.Machine.ProducerAxisWord GIR.Complexity.Machine.ProducerAxisBatchLink) ;;
