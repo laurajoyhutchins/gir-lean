@@ -178,7 +178,7 @@ theorem ordered_mask_walk_eval {r s : Nat} (p : Ports r s) (v : Valid p)
       rw [← hall]
       exact maskWalk_prefix tail
     obtain ⟨u,m,hu,he,hm⟩ := ordered_mask_body_eval p v leaf A stable B all contract c d hg initial hprefix
-    obtain ⟨w,out,hw,hr,hend⟩ := ih m hm
+    obtain ⟨w,out,hw,hr,hend⟩ := ih hstop hall m hm
     refine ⟨u+w+1,out,?_,Eval.while_true (initial.1.trans hg) he hr,hend⟩
     rw [Nat.succ_mul]
     omega

@@ -115,7 +115,8 @@ theorem seedMany_eval (ps : List (Fin 52)) (d : Data) :
   | nil => exact .base (.skip d)
   | cons p ps ih =>
     have h := (seedOne_eval p d).seq (ih (seededOne p d))
-    simpa [seedMany,seededMany,List.length_cons,Nat.mul_succ] using h
+    rw [show 2*(p::ps).length = 2+2*ps.length by simp only [List.length_cons]; omega]
+    exact h
 
 theorem seededMany_stack (ps : List (Fin 52)) (hd : ps.Nodup) (d : Data) (i : Fin 52) :
     (seededMany ps d).stacks i = if i ∈ ps then false::d.stacks i else d.stacks i := by
