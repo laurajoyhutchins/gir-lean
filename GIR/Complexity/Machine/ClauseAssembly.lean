@@ -9,6 +9,7 @@ must have been produced in the original incidence order. -/
 namespace GIR.Complexity.ClauseAssembly
 open GIR.Algebra GIR.Geography GIR.Scheme GIR.RobustRetrieval
 open OAI.Algorithms.SubexponentialSAT
+open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls ProgramEncoding
 open PolynomialAssembly.Fold (word collectorView ready step collectorCommand)
 set_option maxHeartbeats 3000000
