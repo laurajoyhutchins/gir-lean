@@ -3,7 +3,9 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 concurrency:
@@ -11,12 +13,12 @@ concurrency:
   cancel-in-progress: true
 jobs:
   kernel:
-    # Only explicitly scoped children use the independent focused gate.
-    # PR #8 and every ordinary pull request retain full qualification.
+    # Qualify the milestone when ready, on main, or on explicit dispatch.
+    # Direct milestone children use the changed-target focused qualification.
     if: >-
       github.event_name != 'pull_request' ||
-      github.base_ref != 'milestone/bit-complexity' ||
-      !contains(fromJSON('["proof/complexity-enumeration","proof/complexity-incidence-partition","proof/complexity-degree","proof/complexity-mask-bound","proof/complexity-signed-arithmetic","proof/complexity-advice-budget","proof/complexity-nested-visits","proof/complexity-polynomial-operations","proof/complexity-outer-magnitude","proof/complexity-uniform-parameters","proof/complexity-scheduled-budgets","proof/complexity-accumulator-magnitude","proof/complexity-construction-visits","proof/complexity-placement-scans","proof/complexity-enumeration-prefixes","proof/complexity-product-receipts","proof/complexity-concrete-magnitude","proof/complexity-prepare-receipt","proof/complexity-cluster-receipts","proof/complexity-cluster-factor-budgets"]'), github.head_ref)
+      (github.base_ref != 'milestone/bit-complexity' &&
+       (github.head_ref != 'milestone/bit-complexity' || !github.event.pull_request.draft))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -27,6 +29,7 @@ jobs:
         run: |
           python3 scripts/check_vendor.py
           python3 scripts/check_dependencies.py
+          python3 scripts/test_replay.py
       - name: Restore pinned Lean toolchain
         run: |
           set -euo pipefail
@@ -35,17 +38,40 @@ jobs:
           echo '47bf4bbd78f70c2e9670598ab7124d92b6efb7330ff33e5fbb4030f6fd72e4e4  lean.tar.zst' | sha256sum -c
           tar --zstd -xf lean.tar.zst
           echo "$RUNNER_TEMP/lean-4.34.1-linux/bin" >> "$GITHUB_PATH"
-      - name: Restore pinned Mathlib build cache
-        run: lake exe cache get
+      - name: Restore required pinned Mathlib build cache
+        run: |
+          set -euo pipefail
+          roots=$(python3 scripts/mathlib_imports.py)
+          mapfile -t modules <<< "$roots"
+          printf 'Requested Mathlib roots: %s\n' "${modules[*]}"
+          if ! lake exe cache get "${modules[@]}"; then
+            echo '::warning::Some cache objects are unavailable; mandatory Lake build will rebuild missing dependencies.'
+          fi
+      - name: Restore qualified incremental Lake artifacts
+        id: gir-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: .lake/build
+          key: gir-build-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}
+          restore-keys: |
+            gir-build-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**') }}-
       - name: Build standalone Lake package
         run: |
           set -o pipefail
-          lake build GIR GIRTests 2>&1 | tee "$RUNNER_TEMP/gir-build.log"
+          lake --rehash build GIR GIRTests 2>&1 | tee "$RUNNER_TEMP/gir-build.log"
           git diff --exit-code -- lake-manifest.json
       - name: Qualify blueprint declaration links
         run: python3 blueprint/checks/check_declarations.py
       - name: Replay kernel checks and differential fixtures
+        env:
+          GIR_REPLAY_JOBS: '2'
         run: |
           set -o pipefail
           bash scripts/check.sh 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
           python3 scripts/check_axioms.py "$RUNNER_TEMP/gir-build.log" "$RUNNER_TEMP/gir-replay.log"
+      - name: Save qualified incremental Lake artifacts
+        if: success() && steps.gir-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: .lake/build
+          key: ${{ steps.gir-cache.outputs.cache-primary-key }}

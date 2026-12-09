@@ -1,6 +1,10 @@
 import GIR.Complexity.Enumeration.MaskBound
 import GIR.RobustRetrieval.RobustRetrievalPacket
-import Mathlib.Tactic
+import Lean.Elab.Tactic.Omega
+import Mathlib.Tactic.FieldSimp
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
 
 /-! Count the actual nested loop domains of countWithScheme. These receipts
 replace only the contraction callback with a charge; they do not claim

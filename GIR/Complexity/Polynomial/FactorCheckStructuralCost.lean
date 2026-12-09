@@ -1,6 +1,7 @@
 import GIR.Complexity.Polynomial.ClusterStructuralCost
 import GIR.Complexity.Geography.PreparationStructuralCost
-import Mathlib.Tactic
+import Lean.Elab.Tactic.Omega
+import Mathlib.Tactic.Ring
 
 /-! Meter actual decoder and hint-check subroutines. Charges distinguish
 retrieval nodes, key comparisons, candidate scans and sparse insertions;

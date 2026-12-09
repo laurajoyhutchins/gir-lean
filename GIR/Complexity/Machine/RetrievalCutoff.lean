@@ -113,8 +113,10 @@ theorem magnitude_eval (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
     have htrace := StructuredCalls.compiled_halt_trace he 5 0
     refine ⟨_,out,?_,htrace,?_⟩
     · unfold timeBound
-      nlinarith [Nat.zero_le s.length, Nat.zero_le (s.length*s.length),
-        Nat.zero_le (s.length*s.length*s.length)]
+      have hpow : s.length+2 ≤ (s.length+2)^3 := by
+        simpa only [Nat.pow_one] using
+          (Nat.pow_le_pow_right (show 0 < s.length+2 by omega) (show 1 ≤ 3 by decide))
+      omega
     · rw [hq,habs]
       have hd' : d < miss s t := hd
       simp [hl,hd',statsRun_correct,r]
@@ -128,8 +130,10 @@ theorem magnitude_eval (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
     have htrace := StructuredCalls.compiled_halt_trace he 5 0
     refine ⟨_,out,?_,htrace,?_⟩
     · unfold timeBound
-      nlinarith [Nat.zero_le s.length, Nat.zero_le (s.length*s.length),
-        Nat.zero_le (s.length*s.length*s.length)]
+      have hpow : s.length+2 ≤ (s.length+2)^3 := by
+        simpa only [Nat.pow_one] using
+          (Nat.pow_le_pow_right (show 0 < s.length+2 by omega) (show 1 ≤ 3 by decide))
+      omega
     · rw [habs]
       have hd' : ¬ d < miss s t := hd
       simp [hl,hd',out,scanState]

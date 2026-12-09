@@ -1,13 +1,28 @@
 """Check the local proof-support closure and exact source hashes, offline."""
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 vendor = root / "vendor"
-spec = json.loads((vendor / "SOURCES.json").read_text())["upstream"]
-expected = spec["modules"]
+manifest = json.loads((vendor / "SOURCES.json").read_text())
+spec = manifest["upstream"]
+original = spec["modules"]
+pruned = manifest.get("prunedModules", {})
+all_patches = manifest.get("localPatches", {})
+extractions = manifest.get("localExtractions", {})
+if not (set(pruned) | set(all_patches) | set(extractions)) <= set(original):
+    raise SystemExit("Vendor provenance references an unknown upstream source")
+if set(extractions) & (set(all_patches) | set(pruned)):
+    raise SystemExit("An extracted source cannot also be patched or pruned")
+for path, record in pruned.items():
+    if (record["originalBlob"] != original[path] or
+            record["lastActiveBlob"] != all_patches.get(path, {}).get("patchedBlob", original[path])):
+        raise SystemExit(f"Pruned vendor provenance mismatch: {path}")
+expected = {path: sha for path, sha in original.items() if path not in pruned}
+patches = {path: patch for path, patch in all_patches.items() if path in expected}
 actual = {p.relative_to(root).as_posix() for p in (vendor / "OAI").rglob("*.lean")}
 if actual != set(expected):
     raise SystemExit(f"Vendor inventory mismatch: {actual ^ set(expected)}")
@@ -21,9 +36,44 @@ def module(path):
 deps = {}
 for path, sha in expected.items():
     data = (root / path).read_bytes()
-    if blob(data) != sha:
+    if path in extractions:
+        record = extractions[path]
+        archive = root / record["archive"]
+        if (archive.parent != vendor / "provenance" or
+                archive.name != Path(path).name + ".txt"):
+            raise SystemExit(f"Invalid extraction archive path: {path}")
+        source = archive.read_bytes()
+        if blob(source) != sha or record["originalBlob"] != sha:
+            raise SystemExit(f"Extraction original byte mismatch: {path}")
+        lines = source.splitlines(keepends=True)
+        retained = []
+        previous = 0
+        for start, end in record["retainedLineRanges"]:
+            if not previous < start <= end <= len(lines):
+                raise SystemExit(f"Invalid retained line range: {path}")
+            retained.extend(lines[start - 1:end])
+            previous = end
+        additional = record["additionalImports"]
+        if any(not re.fullmatch(r"Mathlib\.[A-Za-z0-9_.]+", name) for name in additional):
+            raise SystemExit(f"Invalid additional extraction import: {path}")
+        header = "".join(f"import {name}\n" for name in additional).encode()
+        if data != header + b"".join(retained) or blob(data) != record["extractedBlob"]:
+            raise SystemExit(f"Extracted vendor byte mismatch: {path}")
+    elif path in patches:
+        patch = patches[path]
+        before = patch["originalHeader"].encode()
+        after = patch["replacementHeader"].encode()
+        if (patch["kind"] != "import-header" or patch["originalBlob"] != sha
+                or blob(data) != patch["patchedBlob"] or not data.startswith(after)
+                or not re.fullmatch(rb"(?:import [A-Za-z0-9_.]+\n)+", before)
+                or not re.fullmatch(rb"(?:import [A-Za-z0-9_.]+\n)+", after)
+                or blob(before + data[len(after):]) != sha):
+            raise SystemExit(f"Invalid recorded import-only vendor patch: {path}")
+    elif blob(data) != sha:
         raise SystemExit(f"Vendor byte mismatch: {path}")
-    imports = re.findall(r"^\s*(?:public\s+)?import\s+([A-Za-z0-9_.]+)", data.decode(), re.M)
+    imports = re.findall(r"^\s*(?:(?:public|private|meta)\s+)*import\s+(?:all\s+)?([A-Za-z0-9_.]+)", data.decode(), re.M)
+    if "Mathlib" in imports:
+        raise SystemExit(f"Root Mathlib import: {path}")
     if any(x.split(".")[0] not in {"OAI", "Mathlib", "Lean", "Std", "Init", "Batteries", "Aesop", "Qq"} for x in imports):
         raise SystemExit(f"Unexpected import family: {path}")
     deps[module(path)] = {x for x in imports if x.startswith("OAI.")}
@@ -45,4 +95,17 @@ if seen != set(deps):
 declared = set(re.findall(r"^import\s+([A-Za-z0-9_.]+)", (vendor / "OAI.lean").read_text(), re.M))
 if declared != seen:
     raise SystemExit("Vendor import root differs from manifest")
-print(f"Verified {len(expected)} pinned vendor blobs and exact import closure")
+# Check every direct local consumer, not just the historical vendor roots.
+from mathlib_imports import imports as parse_imports
+for directory, children, files in os.walk(root):
+    children[:] = [name for name in children
+                   if name not in {".git", ".lake", ".venv", "__pycache__"}
+                   and Path(directory, name) != vendor]
+    for name in files:
+        if not name.endswith(".lean"):
+            continue
+        path = Path(directory, name)
+        for dep in parse_imports(path.read_text()):
+            if dep.startswith("OAI.") and dep not in seen:
+                raise SystemExit(f"Missing vendor dependency: {path} -> {dep}")
+print(f"Verified {len(expected)} active vendor modules ({len(patches)} import patches, {len(extractions)} exact source extractions), {len(pruned)} pruned modules, and exact import closure")

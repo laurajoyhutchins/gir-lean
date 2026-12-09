@@ -192,5 +192,246 @@
       "destination": "GIR/Complexity/ProductAccounting.lean",
       "kind": "adapted product receipt, left fold"
     }
-  ]
+  ],
+  "localPatches": {
+    "vendor/OAI/Algorithms/SubexponentialSAT/LeanCompat.lean": {
+      "kind": "import-header",
+      "originalBlob": "5cc5966acfe65c8ef4ca5c8a4726d9a0a8fa1bdd",
+      "patchedBlob": "8b575109a9ceb5ecfea9e4b05988f0683f1e372e",
+      "originalHeader": "import Mathlib\n",
+      "replacementHeader": "import Mathlib.Data.List.FinRange\nimport Mathlib.Logic.Function.Basic\nimport Mathlib.Data.Nat.Log\n",
+      "reason": "Remove root Mathlib import; retain all six compatibility declarations and their proofs verbatim."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/BooleanPacking.lean": {
+      "kind": "import-header",
+      "originalBlob": "48f735f44cb3326437472fb3d7b844e82ad1e0e2",
+      "patchedBlob": "b4509db5146897f81ca42a42a97848d0fbc9905d",
+      "originalHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\n",
+      "replacementHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\nimport Mathlib.Data.Fintype.BigOperators\nimport Mathlib.Logic.Equiv.Fin.Basic\nimport Mathlib.Data.ZMod.Basic\n",
+      "reason": "Restore explicit dependencies exposed by local Lean 4.34.1 replay after removal of root Mathlib import."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/BranchTree.lean": {
+      "kind": "import-header",
+      "originalBlob": "a79ab46301100ccd2d28ee0b8d7e2b34a25cbad5",
+      "patchedBlob": "c2348078e654dcd8ff1a3fbac684ef1a7acf8f54",
+      "originalHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\nimport OAI.Algorithms.SubexponentialSAT.SparsificationConstants\n",
+      "replacementHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\nimport OAI.Algorithms.SubexponentialSAT.SparsificationConstants\nimport Mathlib.Analysis.Complex.ExponentialBounds\n",
+      "reason": "Restore explicit dependencies exposed by local Lean 4.34.1 replay after removal of root Mathlib import."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/Computation.lean": {
+      "kind": "import-header",
+      "originalBlob": "032cb278c5044f238432458b09e9ee3122d96354",
+      "patchedBlob": "c7c1d227567eee394d9beb3d812ddca10b98ec5d",
+      "originalHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\nimport OAI.Algorithms.SubexponentialSAT.Encoding\n",
+      "replacementHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\nimport OAI.Algorithms.SubexponentialSAT.Encoding\nimport Mathlib.Computability.TuringMachine.Computable\nimport Mathlib.Analysis.SpecialFunctions.Pow.Real\nimport Mathlib.Tactic.NormNum\nimport Mathlib.Tactic.Positivity\n",
+      "reason": "Restore explicit dependencies exposed by local Lean 4.34.1 replay after removal of root Mathlib import."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/CosetCardinality.lean": {
+      "kind": "import-header",
+      "originalBlob": "59e8daeba74af65c7ba583817d7f51db6df5b09c",
+      "patchedBlob": "425c6a457ff68f7a0cd5f125ea5c0eef224f530d",
+      "originalHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\n",
+      "replacementHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\nimport Mathlib.LinearAlgebra.FiniteDimensional.Lemmas\nimport Mathlib.LinearAlgebra.Dimension.Free\nimport Mathlib.SetTheory.Cardinal.Finite\nimport Mathlib.Data.Fintype.BigOperators\n",
+      "reason": "Restore explicit dependencies exposed by local Lean 4.34.1 replay after removal of root Mathlib import."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/CosetInvariance.lean": {
+      "kind": "import-header",
+      "originalBlob": "91bf5029f07db506996a175779e54e7ab98e8620",
+      "patchedBlob": "687aaf597ae0c5c496a39982c96eae039e8d653d",
+      "originalHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\n",
+      "replacementHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\nimport Mathlib.LinearAlgebra.Quotient.Basic\nimport Mathlib.RingTheory.Ideal.Operations\nimport Mathlib.Algebra.Algebra.Basic\nimport Mathlib.Algebra.BigOperators.Ring.Finset\nimport Mathlib.RingTheory.Ideal.Maps\n",
+      "reason": "Restore explicit dependencies exposed by local Lean 4.34.1 replay after removal of root Mathlib import."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/Encoding.lean": {
+      "kind": "import-header",
+      "originalBlob": "684229598d06d381ae27e4ca70421a46786deeca",
+      "patchedBlob": "bab12bed68e63982354002c7daa81f462e7beb1a",
+      "originalHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\nimport OAI.Algorithms.SubexponentialSAT.SAT\n",
+      "replacementHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\nimport OAI.Algorithms.SubexponentialSAT.SAT\nimport Mathlib.Tactic.Ring\nimport Mathlib.Data.Finset.Sort\n",
+      "reason": "Restore explicit dependencies exposed by local Lean 4.34.1 replay after removal of root Mathlib import."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/JetCRT.lean": {
+      "kind": "import-header",
+      "originalBlob": "cb1084ea3f4bb978a0afadbaa4cf35478257ab46",
+      "patchedBlob": "028b2f789080aee6abd24a21dc6214bda73a9cf2",
+      "originalHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\n",
+      "replacementHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\nimport Mathlib.Algebra.Polynomial.RingDivision\nimport Mathlib.Algebra.Polynomial.BigOperators\nimport Mathlib.RingTheory.Ideal.Quotient.Operations\nimport Mathlib.RingTheory.Ideal.Operations\nimport Mathlib.Algebra.BigOperators.Ring.Finset\n",
+      "reason": "Restore explicit dependencies exposed by local Lean 4.34.1 replay after removal of root Mathlib import."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/LiftRing.lean": {
+      "kind": "import-header",
+      "originalBlob": "89a178121884b54065c68ab1e755391b5a1f8d89",
+      "patchedBlob": "03466ad87675605dc8bbaf688e86e2c07dfb8311",
+      "originalHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\n",
+      "replacementHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\nimport Mathlib.RingTheory.AdjoinRoot\nimport Mathlib.Algebra.Polynomial.Lifts\nimport Mathlib.Data.ZMod.QuotientRing\nimport Mathlib.SetTheory.Cardinal.Finite\nimport Mathlib.LinearAlgebra.Dimension.Free\n",
+      "reason": "Restore explicit dependencies exposed by local Lean 4.34.1 replay after removal of root Mathlib import."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/MonomialCount.lean": {
+      "kind": "import-header",
+      "originalBlob": "fd68ffe86a44a7ea59717be4e9bc5f140bba4392",
+      "patchedBlob": "f166c1958a1ea159adf400772ec39f403b8ddc47",
+      "originalHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\n",
+      "replacementHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\nimport Mathlib.Data.Finsupp.Multiset\nimport Mathlib.Data.Sym.Card\nimport Mathlib.Algebra.BigOperators.Fin\nimport Mathlib.Data.Nat.Choose.Bounds\n",
+      "reason": "Restore explicit dependencies exposed by local Lean 4.34.1 replay after removal of root Mathlib import."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/NilpotentDefect.lean": {
+      "kind": "import-header",
+      "originalBlob": "b4f4759b4ff329cc67beddf7b1b91f665925d978",
+      "patchedBlob": "26be4ceed5b0c058bd12658afa19ac1cd814de1c",
+      "originalHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\nimport OAI.Algorithms.SubexponentialSAT.WeightedSupport\nimport OAI.Algorithms.SubexponentialSAT.LiftRing\n",
+      "replacementHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\nimport OAI.Algorithms.SubexponentialSAT.WeightedSupport\nimport OAI.Algorithms.SubexponentialSAT.LiftRing\nimport Mathlib.Algebra.Field.ZMod\n",
+      "reason": "Restore explicit dependencies exposed by local Lean 4.34.1 replay after removal of root Mathlib import."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ParameterOrder.lean": {
+      "kind": "import-header",
+      "originalBlob": "a4bf555acb301b7df7ae9000bf8fa84857ca2470",
+      "patchedBlob": "1af4a4b1d6d235f3edc5e467220ba27b456c05b9",
+      "originalHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\n",
+      "replacementHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\nimport Mathlib.Computability.Partrec\nimport Mathlib.Data.Nat.Prime.Infinite\nimport Mathlib.Order.Filter.AtTopBot.Basic\n",
+      "reason": "Restore explicit dependencies exposed by local Lean 4.34.1 replay after removal of root Mathlib import."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SAT.lean": {
+      "kind": "import-header",
+      "originalBlob": "14dcfd0c910a08b005354da1fa66fbdac3ae7192",
+      "patchedBlob": "57c0095555374d368279b7438073cf01a2fd80e5",
+      "originalHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\n",
+      "replacementHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\nimport Mathlib.Data.Fintype.BigOperators\nimport Mathlib.Data.Finset.Lattice.Fold\n",
+      "reason": "Restore explicit dependencies exposed by local Lean 4.34.1 replay after removal of root Mathlib import."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SparsificationConstants.lean": {
+      "kind": "import-header",
+      "originalBlob": "f05aa092ec12c6dc92d8aae3f8c177165b6b24f3",
+      "patchedBlob": "f27652e73d2527edaf37aa36da888d8462aeab68",
+      "originalHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\nimport OAI.Algorithms.SubexponentialSAT.ParameterOrder\n",
+      "replacementHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\nimport OAI.Algorithms.SubexponentialSAT.ParameterOrder\nimport Mathlib.Analysis.SpecialFunctions.Log.Base\nimport Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics\nimport Mathlib.Algebra.Order.BigOperators.Group.Finset\nimport Mathlib.Algebra.BigOperators.Ring.Finset\nimport Mathlib.Tactic.Ring\nimport Mathlib.Tactic.Linarith\nimport Mathlib.Tactic.NormNum\nimport Mathlib.Tactic.Positivity\n",
+      "reason": "Restore explicit dependencies exposed by local Lean 4.34.1 replay after removal of root Mathlib import."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SunflowerBranch.lean": {
+      "kind": "import-header",
+      "originalBlob": "951ad788c0949d13e32cca903112d902a0862219",
+      "patchedBlob": "388d85e76597ad059ee5890b51c238f9f75680fc",
+      "originalHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\nimport OAI.Algorithms.SubexponentialSAT.SAT\n",
+      "replacementHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\nimport OAI.Algorithms.SubexponentialSAT.SAT\nimport Mathlib.Algebra.Order.BigOperators.Group.Finset\n",
+      "reason": "Restore explicit dependencies exposed by local Lean 4.34.1 replay after removal of root Mathlib import."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/WeightedSupport.lean": {
+      "kind": "import-header",
+      "originalBlob": "3d724a4762bc07d4644ca50f484d8b5f0c0c7291",
+      "patchedBlob": "7f12bb6f20ab379d57105bc4edf4d5e75b7bea61",
+      "originalHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\n",
+      "replacementHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\nimport Mathlib.Algebra.MvPolynomial.Degrees\nimport Mathlib.Algebra.MvPolynomial.Eval\nimport Mathlib.Algebra.Polynomial.Eval.Defs\nimport Mathlib.Algebra.Polynomial.BigOperators\nimport Mathlib.Algebra.MonoidAlgebra.Support\n",
+      "reason": "Restore explicit dependencies exposed by local Lean 4.34.1 replay after removal of root Mathlib import."
+    }
+  },
+  "prunedModules": {
+    "vendor/OAI/Algorithms/SubexponentialSAT/CosetCardinality.lean": {
+      "originalBlob": "59e8daeba74af65c7ba583817d7f51db6df5b09c",
+      "lastActiveBlob": "425c6a457ff68f7a0cd5f125ea5c0eef224f530d",
+      "reason": "Unreachable after restricting Algorithm and ModularArithmetic to the declarations used by GIR."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/CosetInvariance.lean": {
+      "originalBlob": "91bf5029f07db506996a175779e54e7ab98e8620",
+      "lastActiveBlob": "687aaf597ae0c5c496a39982c96eae039e8d653d",
+      "reason": "Unreachable after restricting Algorithm and ModularArithmetic to the declarations used by GIR."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/JetCRT.lean": {
+      "originalBlob": "cb1084ea3f4bb978a0afadbaa4cf35478257ab46",
+      "lastActiveBlob": "028b2f789080aee6abd24a21dc6214bda73a9cf2",
+      "reason": "Unreachable after restricting Algorithm and ModularArithmetic to the declarations used by GIR."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/LiftRing.lean": {
+      "originalBlob": "89a178121884b54065c68ab1e755391b5a1f8d89",
+      "lastActiveBlob": "03466ad87675605dc8bbaf688e86e2c07dfb8311",
+      "reason": "Unreachable after restricting Algorithm and ModularArithmetic to the declarations used by GIR."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/Moments.lean": {
+      "originalBlob": "94070d8fc8e700976236b6c440ba59df2172950e",
+      "lastActiveBlob": "94070d8fc8e700976236b6c440ba59df2172950e",
+      "reason": "Unreachable after restricting Algorithm and ModularArithmetic to the declarations used by GIR."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/MonomialCount.lean": {
+      "originalBlob": "fd68ffe86a44a7ea59717be4e9bc5f140bba4392",
+      "lastActiveBlob": "f166c1958a1ea159adf400772ec39f403b8ddc47",
+      "reason": "Unreachable after restricting Algorithm and ModularArithmetic to the declarations used by GIR."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/NilpotentDefect.lean": {
+      "originalBlob": "b4f4759b4ff329cc67beddf7b1b91f665925d978",
+      "lastActiveBlob": "26be4ceed5b0c058bd12658afa19ac1cd814de1c",
+      "reason": "Unreachable after restricting Algorithm and ModularArithmetic to the declarations used by GIR."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/Separation.lean": {
+      "originalBlob": "0443ce80614501bb0be8b7906d328324d2bd659e",
+      "lastActiveBlob": "0443ce80614501bb0be8b7906d328324d2bd659e",
+      "reason": "Unreachable after restricting Algorithm and ModularArithmetic to the declarations used by GIR."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SymbolicCost.lean": {
+      "originalBlob": "f82f15a1f6ebcf1a7f8dabd8f0f65d3cb73e94cd",
+      "lastActiveBlob": "f82f15a1f6ebcf1a7f8dabd8f0f65d3cb73e94cd",
+      "reason": "Unreachable after restricting Algorithm and ModularArithmetic to the declarations used by GIR."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/Truncation.lean": {
+      "originalBlob": "8937e2e093b5c340e0ea511573c0c90d41547872",
+      "lastActiveBlob": "8937e2e093b5c340e0ea511573c0c90d41547872",
+      "reason": "Unreachable after restricting Algorithm and ModularArithmetic to the declarations used by GIR."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/WeightedSupport.lean": {
+      "originalBlob": "3d724a4762bc07d4644ca50f484d8b5f0c0c7291",
+      "lastActiveBlob": "7f12bb6f20ab379d57105bc4edf4d5e75b7bea61",
+      "reason": "Unreachable after restricting Algorithm and ModularArithmetic to the declarations used by GIR."
+    }
+  },
+  "localExtractions": {
+    "vendor/OAI/Algorithms/SubexponentialSAT/Algorithm.lean": {
+      "originalBlob": "52f4a8a1ceaad484b64faca8338b30e19f9dafa3",
+      "extractedBlob": "d383b48493e7e3f2916e0947827505260764fb18",
+      "archive": "vendor/provenance/Algorithm.lean.txt",
+      "retainedLineRanges": [
+        [
+          8,
+          9
+        ],
+        [
+          21,
+          22
+        ],
+        [
+          25,
+          26
+        ],
+        [
+          163,
+          168
+        ],
+        [
+          1073,
+          1075
+        ]
+      ],
+      "additionalImports": [],
+      "reason": "Keep only the original postfix instruction inductive and namespace; the dispatcher is its only consumer."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ModularArithmetic.lean": {
+      "originalBlob": "f9038a3cfb8bfa6c097314dcc3054016f3776f57",
+      "extractedBlob": "de64de2c210972db40fa67e10c4a1456314be3e1",
+      "archive": "vendor/provenance/ModularArithmetic.lean.txt",
+      "retainedLineRanges": [
+        [
+          1,
+          3
+        ],
+        [
+          5,
+          433
+        ],
+        [
+          515,
+          517
+        ]
+      ],
+      "additionalImports": [
+        "Mathlib.Tactic.Linarith"
+      ],
+      "reason": "Keep finite binary modular arithmetic and its actual event bounds; remove the unrelated geometric ring-expression suffix."
+    }
+  }
 }

@@ -1,7 +1,7 @@
 import GIR.Complexity.Geography.PreparedCoefficientWork
 import GIR.Complexity.Parameters.AdviceBudget
 import GIR.Complexity.Parameters.UniformParameters
-import Mathlib.Tactic
+import Lean.Elab.Tactic.Omega
 
 /-! Resource receipts for the actual preparation primitives. Counts
 recursive calls and inspected candidates, not arbitrary-precision division,
