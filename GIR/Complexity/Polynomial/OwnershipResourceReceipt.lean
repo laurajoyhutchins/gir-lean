@@ -8,13 +8,13 @@ open GIR.Algebra GIR.Counting GIR.Scheme GIR.RobustRetrieval
 /-- Structural replay of projected insertion. Discard has no insertion
 visits; projection, comparisons and coefficient arithmetic are uncharged. -/
 def ownerInsertReceipt (c a : Nat) (e : Exponent) (z : Int) (p : Poly) : Poly × Nat :=
-  match ownerKey c a e with
+  match GIR.Algebra.OwnershipQuotient.project c a e with
   | none => (p,0)
   | some k => insertReceipt k z p
 
 theorem ownerInsertReceipt_value (c a : Nat) (e : Exponent) (z : Int) (p : Poly) :
     (ownerInsertReceipt c a e z p).1 = quotientInsert c a e z p := by
-  cases h : ownerKey c a e <;> simp [ownerInsertReceipt,quotientInsert,h,insertReceipt_value]
+  cases h : GIR.Algebra.OwnershipQuotient.project c a e <;> simp [ownerInsertReceipt,quotientInsert,h,insertReceipt_value]
 
 theorem ownerInsertReceipt_bound (c a : Nat) (e : Exponent) (z : Int) (p : Poly)
     (hp : OwnerStorage c a p) :
@@ -23,7 +23,7 @@ theorem ownerInsertReceipt_bound (c a : Nat) (e : Exponent) (z : Int) (p : Poly)
   refine ⟨?_,?_⟩
   · rw [ownerInsertReceipt_value]
     exact (ownerStorage_interpretation c a).insert e z [] p hp
-  · cases h : ownerKey c a e with
+  · cases h : GIR.Algebra.OwnershipQuotient.project c a e with
     | none => simp [ownerInsertReceipt,h]
     | some k =>
       simp only [ownerInsertReceipt,h]

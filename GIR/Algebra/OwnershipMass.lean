@@ -1,4 +1,4 @@
-import GIR.Algebra.OwnershipQuotient
+import GIR.Algebra.OwnershipInterpretation
 import GIR.Algebra.ResourceInterpretation
 
 namespace GIR.Algebra
@@ -6,7 +6,7 @@ namespace GIR.Algebra
 /-- Discarding an over-cap term cannot increase absolute coefficient mass. -/
 theorem ownerInsert_mass (c a : Nat) (e : Exponent) (z : Int) (p : Poly) :
     coefficientMass (quotientInsert c a e z p) ≤ z.natAbs + coefficientMass p := by
-  cases h : ownerKey c a e with
+  cases h : GIR.Algebra.OwnershipQuotient.project c a e with
   | none => simp [quotientInsert,h]
   | some k => simpa [quotientInsert,h] using coefficientMass_insert k z p
 

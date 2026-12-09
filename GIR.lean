@@ -21,6 +21,7 @@ import GIR.Counting.AxisIndependentPolynomial
 import GIR.Counting.FunctionalContract
 import GIR.Counting.ZeroCapScalar
 import GIR.Counting.DenseContract
+import GIR.Counting.OwnershipQuotient
 import GIR.Counting.CoefficientSum
 import GIR.Results.ExactLeaf
 
