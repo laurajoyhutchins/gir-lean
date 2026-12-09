@@ -80,7 +80,7 @@ private theorem row_read (c a : Nat) (right : Array Int) (i : Nat) (v : Int) (n 
     (fun j xs => k < xs.size ∧ arrayRead xs k + budget j = arrayRead acc k + budget n)
     (by
       intro j xs hx
-      refine ⟨by rwa [scatterStep_size], ?_⟩
+      refine ⟨by rw [scatterStep_size]; exact hx.1, ?_⟩
       rw [scatterStep_read _ _ _ _ hx.1]
       have he := hx.2
       dsimp [budget] at he ⊢
@@ -103,8 +103,8 @@ private theorem rows_read (c a : Nat) (left right : Array Int) (n : Nat) (acc : 
     (fun i xs => k < xs.size ∧ arrayRead xs k + budget i = arrayRead acc k + budget n)
     (by
       intro i xs hx
-      refine ⟨by rwa [scatterRow_size], ?_⟩
-      rw [row_read _ _ _ _ _ _ _ hx.1]
+      refine ⟨by rw [scatterRow_size]; exact hx.1, ?_⟩
+      rw [row_read _ _ _ _ _ _ _ _ hx.1]
       have he := hx.2
       dsimp [budget] at he ⊢
       simp only [cellSum] at he
