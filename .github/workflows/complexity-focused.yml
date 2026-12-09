@@ -74,6 +74,7 @@ jobs:
             proof/complexity-qualified-leaf-arithmetic) targets=(GIR.Complexity.PreloadedOccurrenceLeaf GIR.Complexity.ProducerCoefficientCanonical GIR.Complexity.UniformTerminalDensity) ;;
             proof/complexity-insertion-coefficient-routing) targets=(GIR.Complexity.InsertionCoefficientRouting) ;;
             proof/complexity-insertion-replacement) targets=(GIR.Complexity.InsertionReplacement) ;;
+            proof/complexity-prefix-admission) targets=(GIR.Complexity.PrefixAdmission) ;;
             proof/complexity-ordered-fold) targets=(GIR.Complexity.OrderedPolynomialFold GIR.Complexity.OrderedInnerContract) ;;
             proof/complexity-inner-fold-contract) targets=(GIR.Complexity.InnerFoldContract) ;;
             proof/complexity-pair-replay) targets=(GIR.Complexity.PairReplay) ;;
