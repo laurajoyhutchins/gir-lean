@@ -154,6 +154,167 @@ theorem scheduled_outer_factors (r N : Nat) (f : Formula)
   exact ⟨h.1,h.2,cluster_mass s (s.unpack eta) (s.unpack gamma) axis color mask _
     (fun x i hi remote => scheduled_enumerated_linear_mass 1 r r N f (by omega) hv eta he i hi axis remote x)⟩
 
+/-- Rectangular support for every intermediate inner and outer product.
+This is the larger producer universe already present in Section 4.6,
+not the consumer's final filtered support. -/
+def producerDegree (r N : Nat) (f : Formula) : Nat :=
+  r*(4*(N+f.length+1)*((2*universalK (4*r))*(3*(N+f.length+1))))
+
+def producerDimension (r N : Nat) (f : Formula) : Nat :=
+  totalOverhead r (N+f.length+1)+
+    2000*(N+f.length+universalK (4*r)+r+2)^5
+
+/-- All four independent dimensions needed by the coarse pair and
+multiplication allowances; the two nested factor lists reserve their
+degree and mass within this same envelope. -/
+set_option maxHeartbeats 2000000 in
+theorem producer_dimensions (r N : Nat) (f : Formula)
+    (hr : 3 ≤ r) (hv : validGraph N (f.map (List.map Prod.fst)) = true) :
+    let s := preparedView (scheduledPrepared 1 r r N f)
+    let cap := scheduledCap 1 r r N
+    let F := s.predicates.length+s.incidences.length
+    let G := producerDegree r N f
+    let M := producerDimension r N f
+    let b := 3*universalK (4*r)+1
+    s.width ≤ M ∧ upperExponent G ≤ M ∧
+      scheduledBucketExponent 1 r r N f ≤ M ∧
+      (G+1)^s.width ≤ M ∧
+      F ≤ M ∧ s.colors ≤ M ∧
+      F*(s.width*cap) ≤ G ∧ s.colors*(F*(s.width*cap)) ≤ G ∧
+      F*factorExponent s b ≤ scheduledBucketExponent 1 r r N f ∧
+      s.colors*colorExponent s b ≤ scheduledBucketExponent 1 r r N f := by
+  dsimp only
+  let s := preparedView (scheduledPrepared 1 r r N f)
+  let k := universalK (4*r)
+  let X := N+f.length+1
+  let Y := N+f.length+k+r+2
+  let G := producerDegree r N f
+  let M := producerDimension r N f
+  let F := s.predicates.length+s.incidences.length
+  let cap := scheduledCap 1 r r N
+  let b := 3*k+1
+  let B := scheduledBucketExponent 1 r r N f
+  have hs := scheduled_scheme 1 r r N f (by decide) (by omega) (by omega) hv
+  have hs' := scheduled_scheme_valid 1 r r N f (by decide) (by omega) (by omega) hv
+  have hw : s.width = 2*k := by
+    change 2*(scheduledPrepared 1 r r N f).placement.k = 2*k
+    rw [hs.dimensions.2]
+  have hcolors : s.colors = r := hs.dimensions.1
+  have hN : s.variables.length = N := hs'.dimensions.1
+  have hpred : s.predicates.length = f.length := hs'.dimensions.2
+  have hi : s.incidences.length ≤ 3*N := scheduled_incidenceCount_le 1 r r N f hv
+  have hF : F ≤ 4*X := by dsimp only [F,X]; omega
+  have hcap : cap ≤ 3*N := by
+    unfold cap scheduledCap
+    split
+    · omega
+    · simpa only [Nat.mul_one] using Nat.div_le_self (3*N) r
+  have hcap' : cap ≤ 3*X := by dsimp only [X]; omega
+  have hG : s.colors*(F*(s.width*cap)) ≤ G := by
+    rw [hcolors,hw]
+    unfold G producerDegree
+    change r*(F*(2*k*cap)) ≤ r*(4*X*(2*k*(3*X)))
+    exact Nat.mul_le_mul_left _ (Nat.mul_le_mul hF (Nat.mul_le_mul_left _ hcap'))
+  have hinner : F*(s.width*cap) ≤ G := by
+    apply Nat.le_trans _ hG
+    rw [hcolors]
+    simpa only [Nat.one_mul] using
+      Nat.mul_le_mul_right (F*(s.width*cap)) (show 1 ≤ r by omega)
+  have hsupport : (G+1)^s.width ≤ M := by
+    rw [hw]
+    have h : (G+1)^(2*k) ≤ overhead r X := by
+      unfold G producerDegree overhead
+      dsimp only [X,k]
+      omega
+    have h1 : 1 ≤ (3*X+1)*(2*k) := by
+      have hk := scheduled_k_pos r (by omega)
+      have hpos : 0 < (3*X+1)*(2*k) := Nat.mul_pos (by omega) (by omega)
+      omega
+    have h2 : overhead r X ≤ (3*X+1)*(2*k)*overhead r X := by
+      simpa only [Nat.one_mul] using Nat.mul_le_mul_right (overhead r X) h1
+    change _ ≤ totalOverhead r X+2000*Y^5
+    unfold totalOverhead
+    omega
+  have hy : 0 < Y := by dsimp [Y]; omega
+  have hY1 : Y ≤ Y^5 := by
+    simpa only [Nat.pow_one] using Nat.pow_le_pow_right hy (by decide : 1 ≤ 5)
+  have hY4 : Y^4 ≤ Y^5 := Nat.pow_le_pow_right hy (by decide)
+  have hp5 : 1 ≤ Y^5 := Nat.one_le_pow _ _ hy
+  have hX : X ≤ Y := by dsimp [X,Y]; omega
+  have hk : k ≤ Y := by dsimp [Y]; omega
+  have hR : r ≤ Y := by dsimp [Y]; omega
+  have hGnum : G ≤ 24*Y^4 := by
+    unfold G producerDegree
+    change r*(4*X*(2*k*(3*X))) ≤ _
+    calc
+      _ ≤ Y*(4*Y*(2*Y*(3*Y))) := by gcongr
+      _ = _ := by ring
+  have hlog := CoarseStreamEnvelope.upperExponent_le_succ G
+  have hpow := Nat.mul_le_mul_left 24 hY4
+  have hnum := CoarseStreamEnvelope.numeric_dimensions_le N r f hr hv
+  change (upperExponent cap+1)+s.width+coordinateWidth 1 r r N f+(B+1) ≤ 1000*Y^5 at hnum
+  have hM : M = totalOverhead r X+2000*Y^5 := rfl
+  have hcon : s.colors*colorExponent s b ≤ B := by
+    change s.colors*colorExponent s b ≤
+      2*upperExponent ((s.domains.map List.length).prod)+
+        upperExponent (maskLeafCount s.incidences.length cap)+upperExponent s.width+
+        scheduledContractionExponent 1 r r N f
+    have he : s.colors*colorExponent s b = scheduledContractionExponent 1 r r N f := by
+      rfl
+    rw [he]
+    omega
+  have hmass : F*factorExponent s b ≤ B := by
+    have hh : F*factorExponent s b ≤ colorExponent s b := by
+      unfold F colorExponent
+      rw [Nat.mul_comm (s.predicates.length+s.incidences.length)]
+      omega
+    have hc : colorExponent s b ≤ s.colors*colorExponent s b := by
+      rw [hcolors]
+      simpa only [Nat.one_mul] using
+        Nat.mul_le_mul_right (colorExponent s b) (show 1 ≤ r by omega)
+    exact hh.trans (hc.trans hcon)
+  change s.width ≤ M ∧ upperExponent G ≤ M ∧ B ≤ M ∧
+    (G+1)^s.width ≤ M ∧ F ≤ M ∧ s.colors ≤ M ∧
+    F*(s.width*cap) ≤ G ∧ s.colors*(F*(s.width*cap)) ≤ G ∧
+    F*factorExponent s b ≤ B ∧ s.colors*colorExponent s b ≤ B
+  exact ⟨by omega,by omega,by omega,hsupport,by omega,by omega,hinner,hG,hmass,hcon⟩
+
+/-- The entire producer resource envelope is uniform on all reduced
+terminals, using the same ambient schedule as the exact counting
+traversal. The polynomial degree is fixed; the exponent is sublinear. -/
+theorem uniform_producerDimension (C : Nat) :
+    ∃ K : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
+      ∀ n N, N ≤ C*(scheduleScale n)^4*n →
+      ∀ f : Formula, f.length ≤ 2*N+1 →
+        producerDimension (scheduleRate n) N f ≤ K*(n+3)^75*2^(H n) := by
+  obtain ⟨H,hH,h⟩ := uniform_totalOverhead_rate C
+  let A := 2000*(3*C+5124)^5
+  refine ⟨A+1,H,hH,?_⟩
+  intro n N hN f hf
+  let Y := N+f.length+scheduleWidth n+scheduleRate n+2
+  let X := n+3
+  have hY : Y ≤ (3*C+5124)*X^15 :=
+    UniformCount.terminal_dimension_polynomial C n N f.length hN hf
+  have hp : 2000*Y^5 ≤ A*X^75 := by
+    calc
+      _ ≤ 2000*((3*C+5124)*X^15)^5 := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hY 5)
+      _ = _ := by unfold A; rw [Nat.mul_pow,← Nat.pow_mul,Nat.mul_assoc]
+  have hE : 1 ≤ 2^(H n) := Nat.two_pow_pos _
+  have hX : 1 ≤ X^75 := Nat.one_le_pow _ _ (by dsimp [X]; omega)
+  have hp' : 2000*Y^5 ≤ A*X^75*2^(H n) := hp.trans (by
+    simpa only [Nat.mul_one] using Nat.mul_le_mul_left (A*X^75) hE)
+  have hO := h n N hN f hf
+  change totalOverhead (scheduleRate n) (N+f.length+1)+2000*Y^5 ≤
+    (A+1)*X^75*2^(H n)
+  calc
+    _ ≤ 2^(H n)+A*X^75*2^(H n) := Nat.add_le_add hO hp'
+    _ ≤ X^75*2^(H n)+A*X^75*2^(H n) := by
+      apply Nat.add_le_add_right
+      simpa only [Nat.one_mul] using Nat.mul_le_mul_right (2^(H n)) hX
+    _ = _ := by rw [Nat.add_mul,Nat.one_mul,Nat.add_mul,Nat.add_comm]
+
+#print axioms producer_dimensions
+#print axioms uniform_producerDimension
 #print axioms factor_mass
 #print axioms cluster_mass
 #print axioms scheduled_inner_factors
