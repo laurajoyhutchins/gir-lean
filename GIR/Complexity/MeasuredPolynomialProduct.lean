@@ -7,7 +7,7 @@ namespace GIR.Complexity.MeasuredPolynomialProduct
 open GIR.Counting
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
-open BitProgram StructuredCalls ProgramEncoding
+open BitProgram StructuredCalls ProgramEncoding BatchVolumeArithmetic
 open MeasuredPolynomialFold (Term encodeTerm pairStep rowStep)
 open PairReplay (Data Code)
 
@@ -145,4 +145,105 @@ theorem row_eval (H W C D L K N A : Nat) (t : Term) (q a : Poly)
 #print axioms clearLeft_eval
 #print axioms outer_start
 #print axioms row_eval
+
+/-- The uniform product allowance counts every outer parser, replay,
+inner pair, cleanup and guard. Width parameters bound the operands;
+the accumulator's coefficient bound comes from the full input mass. -/
+def pairAllowance (H W C D E B : Nat) : Nat :=
+  PairReplay.allowance H W C B
+    (BatchVolumeArithmetic.termPayload W (upperExponent (D+E)+1) (B+1))
+    (1+(2*(H+2)+2)*W) ((D+E+1)^W)
+    (TermProductPreparation.inputWidth H W C)
+
+def productAllowance (H W C D E B P Q : Nat) : Nat :=
+  3+(6*TermProductPreparation.inputWidth H W C+
+    rowAllowance (TermProductPreparation.inputWidth H W C)
+      (pairAllowance H W C D E B) Q+7)*P
+
+theorem outer_contract (H W C D E B : Nat) (p q : Poly)
+    (hp : KeysWithin (BoundedKey W D) p)
+    (hq : KeysWithin (BoundedKey W E) q)
+    (hm : coefficientMass p*coefficientMass q ≤ 2^B)
+    (hinput : ∀ t ∈ p++q, t.1.length = W ∧
+      (∀ x ∈ t.1, x ≤ 2^H) ∧ t.2.natAbs ≤ 2^C) :
+    OrderedPolynomialFold.PrefixContract PairReplay.outer row encodeTerm (rowStep q)
+      (ready q) (fun _ => rowAllowance (TermProductPreparation.inputWidth H W C)
+        (pairAllowance H W C D E B) q.length) p [] := by
+  intro done t rest hsplit base tail hbase
+  have ht : t ∈ p := by rw [hsplit]; simp
+  obtain ⟨hlen,hx,hc⟩ := hinput t (List.mem_append.mpr (Or.inl ht))
+  let A := TermProductPreparation.inputWidth H W C
+  let L := BatchVolumeArithmetic.termPayload W (upperExponent (D+E)+1) (B+1)
+  let K := 1+(2*(H+2)+2)*W
+  let N := (D+E+1)^W
+  have hA : (encodeTerm t).length ≤ A :=
+    TermProductPreparation.inputWidth_le H W C t.1 t.2 (Nat.le_of_eq hlen) hx hc
+  have hu : ∀ v ∈ q, t.1.length = v.1.length ∧
+      (∀ y ∈ v.1, y ≤ 2^H) ∧ v.2.natAbs ≤ 2^C ∧
+      (t.2*v.2).natAbs ≤ 2^B ∧
+      (InsertionKeyMachine.keyPayload (List.zipWith (·+·) t.1 v.1)).length ≤ K := by
+    intro v hv
+    obtain ⟨hvl,hvy,hvc⟩ := hinput v (List.mem_append.mpr (Or.inr hv))
+    have hlen' := hlen.trans hvl.symm
+    refine ⟨hlen',hvy,hvc,?_,?_⟩
+    · rw [Int.natAbs_mul]
+      exact (Nat.mul_le_mul (storedCoefficient_le_mass p t.1 t.2 ht)
+        (storedCoefficient_le_mass q v.1 v.2 hv)).trans hm
+    · exact TermProductPreparation.productKeyWidth_le H W t.1 v.1 hlen'
+        (Nat.le_of_eq hlen) hx hvy
+  have hwidth : ∀ v ∈ q, (encodeTerm v).length ≤ A := by
+    intro v hv
+    obtain ⟨hvl,hvy,hvc⟩ := hinput v (List.mem_append.mpr (Or.inr hv))
+    exact TermProductPreparation.inputWidth_le H W C v.1 v.2 (Nat.le_of_eq hvl) hvy hvc
+  have hpre : ∀ pre v suffix, q = pre++v::suffix →
+      (∀ x ∈ pre.foldl (pairStep t) (mul done q), x.2.natAbs ≤ 2^B) ∧
+      (∀ x ∈ pre.foldl (pairStep t) (mul done q), (encodeTerm x).length ≤ L) ∧
+      (pre.foldl (pairStep t) (mul done q)).length ≤ N := by
+    intro pre v suffix hs
+    rw [hsplit] at hp hm
+    exact PrefixAdmission.ordered_prefix_bounds W D E B done rest t q hp hq hm pre v suffix hs
+  change ready q base (mul done q) at hbase
+  exact row_eval H W C B L K N A t q (mul done q) base hbase tail
+    (Nat.le_of_eq hlen) hx hc hA hu hwidth hpre
+
+/-- Complete actual polynomial multiplication on the two serialized
+inputs. The right archive is preserved; the left cursor is consumed.
+There is no abstract arithmetic callback or unbounded prefix premise. -/
+theorem command_eval (H W C D E B : Nat) (p q : Poly) (base : Data)
+    (hbase : ready q base [])
+    (hp : KeysWithin (BoundedKey W D) p)
+    (hq : KeysWithin (BoundedKey W E) q)
+    (hm : coefficientMass p*coefficientMass q ≤ 2^B)
+    (hinput : ∀ t ∈ p++q, t.1.length = W ∧
+      (∀ x ∈ t.1, x ≤ 2^H) ∧ t.2.natAbs ≤ 2^C)
+    (v pr f : Bool) :
+    ∃ n next, n ≤ productAllowance H W C D E B p.length q.length ∧
+      ready q next (mul p q) ∧
+      Eval command n
+        (RecordPrograms.state PairReplay.outer base v pr f (encodeRecords (p.map encodeTerm)) [])
+        (RecordPrograms.state PairReplay.outer next false true false [] []) ∧
+      (RecordPrograms.state PairReplay.outer next false true false [] []).stacks 0 =
+        encodeRecords (InsertionRecordIterator.records (mul p q)) := by
+  let A := TermProductPreparation.inputWidth H W C
+  let R := rowAllowance A (pairAllowance H W C D E B) q.length
+  have h := outer_contract H W C D E B p q hp hq hm hinput
+  obtain ⟨n,next,hn,hr,he⟩ :=
+    OrderedPolynomialFold.iterate_eval PairReplay.outer row encodeTerm (rowStep q)
+      (ready q) (fun _ => R) p [] h [] base hbase v pr f
+  rw [List.append_nil] at he
+  have hwidth : ∀ t ∈ p, (encodeTerm t).length ≤ A := by
+    intro t ht
+    obtain ⟨hlen,hx,hc⟩ := hinput t (List.mem_append.mpr (Or.inl ht))
+    exact TermProductPreparation.inputWidth_le H W C t.1 t.2 (Nat.le_of_eq hlen) hx hc
+  have hb := MeasuredPolynomialFold.budget_le encodeTerm (fun _ : Term => R) p A R
+    hwidth (by intros; rfl)
+  change ready q next (mul p q) at hr
+  refine ⟨n,next,?_,hr,he,?_⟩
+  · change n ≤ 3+(6*A+R+7)*p.length
+    omega
+  · exact (RecordPrograms.state_stack_frame PairReplay.outer next false true false [] []
+      0 (by decide) (by decide)).trans hr.1.1
+
+#print axioms outer_contract
+#print axioms command_eval
 end GIR.Complexity.MeasuredPolynomialProduct
