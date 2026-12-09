@@ -13,7 +13,7 @@ open PreparedBatchProduction
 
 def assignmentWords (s : Scheme I H) (axis color : Nat) : List Mask :=
   words ((List.range s.variables.length).filter
-    (fun j => s.variables[j]![axis]! == color)).length
+    (fun j => (s.variables[j]!)[axis]! == color)).length
 
 def emission (s : Scheme I H) (eta gamma : H) (axis color : Nat)
     (mask : Mask) (bits : Mask) : Option Poly :=
@@ -40,8 +40,13 @@ theorem full_sum (s : Scheme I H) (eta gamma : H) (axis color : Nat) (mask : Mas
     funext a bits
     by_cases h : s.localChecks eta gamma axis color (clusterAssignment s axis color bits) = true <;>
       simp [emission,h]
-  rw [he]
-  rfl
+  calc
+    _ = (assignmentWords s axis color).foldl
+        (fun a bits => if s.localChecks eta gamma axis color (clusterAssignment s axis color bits) then
+          add a (product s.width (clusterFactors s eta axis color (s.incidences.zip mask)
+            (clusterAssignment s axis color bits))) else a) [] :=
+      congrArg (fun fn : Poly → Mask → Poly => (assignmentWords s axis color).foldl fn []) he
+    _ = _ := rfl
 
 /-- Actual assignment products satisfy the producer rectangle and the
 absolute coefficient mass reserve, including an empty factor list. -/
@@ -118,15 +123,16 @@ theorem scheduled_next_admission (r N : Nat) (f : GIR.CNF.Formula)
         (keys p).Nodup ∧ coefficientMass p ≤ C :=
     scheduled_emission_resources r N f hr hv eta gamma he axis color mask w p hp
   have hm : (pre++bits::rest).length*C ≤ 2^(colorExponent s b) := by
+    change assignmentWords s axis color = pre++bits::rest at hsplit
     rw [← hsplit]
     unfold assignmentWords
     rw [words_length]
     let k := ((List.range s.variables.length).filter
-      (fun j => s.variables[j]![axis]! == color)).length
+      (fun j => (s.variables[j]!)[axis]! == color)).length
     have hk : k ≤ s.variables.length := by
       dsimp [k]
       simpa using List.length_filter_le
-        (fun j => s.variables[j]![axis]! == color) (List.range s.variables.length)
+        (fun j => (s.variables[j]!)[axis]! == color) (List.range s.variables.length)
     change 2^k * 2^(factorExponent s b*F) ≤ 2^(colorExponent s b)
     rw [← Nat.pow_add]
     apply Nat.pow_le_pow_right (by decide)

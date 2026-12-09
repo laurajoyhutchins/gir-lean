@@ -70,9 +70,8 @@ theorem prepared_advice_fold (p : Prepared) (f : List Int → β → β) (z : β
     foldChoices (fun w a => f (w.map Int.ofNat) a)
       ((adviceRadices p).map List.range) [] z =
       foldChoices f (hintDomains p) [] z := by
-  rw [choice_map_fold]
-  simpa only [List.map_map,Function.comp_def] using
-    congrArg (fun ds => foldChoices f ds [] z) (advice_domains p)
+  simpa only [List.map_map,Function.comp_def,List.map_nil,advice_domains] using
+    choice_map_fold Int.ofNat f ((adviceRadices p).map List.range) [] z
 
 theorem adviceRadices_pos (p : Prepared) : ∀ m ∈ adviceRadices p, 0 < m := by
   intro m hm

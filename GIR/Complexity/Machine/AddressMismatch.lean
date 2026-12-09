@@ -16,9 +16,9 @@ abbrev Data := StructuredProgram.State 8 7
 abbrev Code := Cmd 8 7
 
 def regs : Fin 7 → Fin 8 := Fin.castAdd 1
-def stacks : Fin 5 → Fin 7 := Fin.castAdd 2
+def stackMap : Fin 5 → Fin 7 := Fin.castAdd 2
 theorem regs_inj : Function.Injective regs := Fin.castAdd_injective 7 1
-theorem stacks_inj : Function.Injective stacks := Fin.castAdd_injective 5 2
+theorem stacks_inj : Function.Injective stackMap := Fin.castAdd_injective 5 2
 
 def left : RecordPrograms.Ports 8 7 where
   tag := 5
@@ -39,7 +39,7 @@ def right : RecordPrograms.Ports 8 7 := { left with
 def atom (a : StructuredProgram.Atom 8 7) : Code := .base (.atom a)
 def readLeft : Code := .seq (atom (.pop 5 5 6)) (RecordPrograms.reader left)
 def readRight : Code := .seq (atom (.pop 6 5 6)) (RecordPrograms.reader right)
-def compare : Code := liftCommand ExecCNFMembership.callback 1 4 regs stacks
+def compare : Code := liftCommand ExecCNFMembership.callback 1 4 regs stackMap
 def clearQuery : Code := .call (StackRoutines.clearProgram 2 0 1)
 def emit : Code := .seq (atom (.bnot 4 4)) (atom (.push 0 4))
 def pair : Code := .seq readLeft (.seq readRight (.seq compare (.seq clearQuery emit)))
@@ -105,10 +105,10 @@ theorem emit_eval (a : Data) :
       StructuredProgram.State.ofCfg,execInstr,hi]
 
 theorem compare_frame (a : Data) (b : ExecCNFMembership.Data) (i : Fin 7)
-    (hi : 5 ≤ i.val) : (embedState regs stacks a b).stacks i = a.stacks i := by
+    (hi : 5 ≤ i.val) : (embedState regs stackMap a b).stacks i = a.stacks i := by
   apply embedState_stack_frame
   rintro ⟨j,hj⟩
-  have h : (stacks j).val < 5 := j.isLt
+  have h : (stackMap j).val < 5 := j.isLt
   rw [hj] at h
   omega
 
@@ -128,7 +128,7 @@ theorem pair_eval (a : Data) (x y : Nat) (xs ys : List Nat) (acc : List Bool)
   obtain ⟨c,hc,hc6,hc2,hcf⟩ := readOne right b (binaryNat y)
     (InsertionKeyMachine.keyPayload ys) h6'
     ((hbf 2 (by decide) (by decide)).trans (hclean 2 (by decide) (by decide)))
-  let z := projectState regs stacks c
+  let z := projectState regs stackMap c
   have hz1 : z.stacks 1 = (binaryNat x).reverse :=
     (hcf 1 (by decide) (by decide)).trans hb1
   have hz2 : z.stacks 2 = (binaryNat y).reverse := hc2
@@ -145,11 +145,11 @@ theorem pair_eval (a : Data) (x y : Nat) (xs ys : List Nat) (acc : List Bool)
   have heq : w.regs 4 = decide (x = y) := by
     simp only [reverse_binaryNat_eq] at hanswer
     exact hanswer
-  let d := embedState regs stacks c w
+  let d := embedState regs stackMap c w
   have hd := eval_liftCommand_from_state ExecCNFMembership.callback 1 4
-    regs stacks c regs_inj stacks_inj hw
+    regs stackMap c regs_inj stacks_inj hw
   have hd2 : d.stacks 2 = (binaryNat y).reverse :=
-    (embedState_stack regs stacks c w stacks_inj 2).trans (hw2.trans hz2)
+    (embedState_stack regs stackMap c w stacks_inj 2).trans (hw2.trans hz2)
   let e : Data := ⟨readRegs d.regs 0 1 none,StackRoutines.clearStacks 2 d.stacks⟩
   have hclear : Eval clearQuery (2*(binaryNat y).length+3) d e := by
     have h := ListRegisterProgram.clear_run (2 : Fin 7) (0 : Fin 8) 1 d.regs d.stacks
@@ -157,10 +157,10 @@ theorem pair_eval (a : Data) (x y : Nat) (xs ys : List Nat) (acc : List Bool)
     exact .call _ h
   have he4 : e.regs 4 = decide (x = y) := by
     change d.regs 4 = _
-    exact (embedState_register regs stacks c w regs_inj 4).trans heq
+    exact (embedState_register regs stackMap c w regs_inj 4).trans heq
   obtain ⟨f,hf,hf0,hff⟩ := emit_eval e
   have h0' : d.stacks 0 = acc :=
-    (embedState_stack regs stacks c w stacks_inj 0).trans
+    (embedState_stack regs stackMap c w stacks_inj 0).trans
       (hw0.trans ((hcf 0 (by decide) (by decide)).trans
         ((hbf 0 (by decide) (by decide)).trans h0)))
   have hcost : (6*(binaryNat x).length+5)+
@@ -189,12 +189,12 @@ theorem pair_eval (a : Data) (x y : Nat) (xs ys : List Nat) (acc : List Bool)
     have hcases : i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 := by omega
     rcases hcases with rfl|rfl|rfl|rfl
     · simpa [StackRoutines.clearStacks] using
-        (embedState_stack regs stacks c w stacks_inj 1).trans hw1
+        (embedState_stack regs stackMap c w stacks_inj 1).trans hw1
     · simp [StackRoutines.clearStacks]
     · simpa [StackRoutines.clearStacks] using
-        (embedState_stack regs stacks c w stacks_inj 3).trans hw3
+        (embedState_stack regs stackMap c w stacks_inj 3).trans hw3
     · simpa [StackRoutines.clearStacks] using
-        (embedState_stack regs stacks c w stacks_inj 4).trans hw4
+        (embedState_stack regs stackMap c w stacks_inj 4).trans hw4
 
 
 def peek : Code := atom (.peek 5 7 6)

@@ -46,8 +46,15 @@ theorem archive_le (W D B G M : Nat) (p : Poly)
       (hd.trans (le_two_pow_upperExponent G))).trans (by omega)
   have hsupport : (D+1)^W ≤ M :=
     (Nat.pow_le_pow_left (by omega) W).trans hs
-  unfold archiveAllowance termPayload coordinateFrame
-  gcongr <;> omega
+  have hpayload : termPayload W (upperExponent D+1) (B+1) ≤
+      termPayload (M+2) (M+2) (M+2) := by
+    unfold termPayload coordinateFrame
+    have hcoord : 2*W*(upperExponent D+1+1) ≤ 2*(M+2)*(M+2+1) :=
+      Nat.mul_le_mul (by omega) (by omega)
+    omega
+  unfold archiveAllowance
+  exact Nat.add_le_add_left
+    (Nat.mul_le_mul (by omega) (hsupport.trans (by omega))) 1
 
 theorem fold_first_mem (fs : List Poly) (initial : Pair) :
     (fs.foldl step initial).1 = initial.1 ∨
@@ -56,7 +63,7 @@ theorem fold_first_mem (fs : List Poly) (initial : Pair) :
   | nil => exact Or.inl rfl
   | cons q qs ih =>
     rcases ih (step initial q) with h | h
-    · exact Or.inr (by simp [h,step])
+    · exact Or.inr (List.mem_cons.mpr (Or.inl h))
     · exact Or.inr (List.mem_cons_of_mem _ h)
 
 /-- The initial right archive is empty; the initial accumulator is the

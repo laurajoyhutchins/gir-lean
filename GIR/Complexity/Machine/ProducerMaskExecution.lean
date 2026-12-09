@@ -208,12 +208,13 @@ def MaskLeafContract {r s : Nat} (p : Ports r s) (leaf : Cmd r s)
       MaskRep p A ⟨0,cap,pre,true,true,f pre.reverse z⟩ next
 
 set_option maxHeartbeats 1000000 in
-theorem mask_leaf_eval {r s : Nat} (p : Ports r s) (v : Valid p) (leaf : Cmd r s)
+theorem mask_leaf_at_eval {r s : Nat} (p : Ports r s) (v : Valid p) (leaf : Cmd r s)
     (f : List Bool → β → β) (A : β → State r s → Prop) (stable : Stable p A)
-    (B N C : Nat) (contract : MaskLeafContract p leaf f A B N C)
-    (cap : Nat) (pre : List Bool) (z : β) (d : State r s)
-    (h : MaskRep p A ⟨0,cap,pre,true,true,z⟩ d)
-    (had : MaskAdmitted N C (⟨0,cap,pre,true,true,z⟩ : MaskCursor β)) :
+    (B cap : Nat) (pre : List Bool) (z : β)
+    (contract : ∀ d, MaskRep p A ⟨0,cap,pre,true,true,z⟩ d →
+      ∃ t next, t ≤ B ∧ Eval leaf t d next ∧
+        MaskRep p A ⟨0,cap,pre,true,true,f pre.reverse z⟩ next)
+    (d : State r s) (h : MaskRep p A ⟨0,cap,pre,true,true,z⟩ d) :
     ∃ t next, t ≤ B+10 ∧ Eval (maskBody p leaf) t d next ∧
       MaskRep p A (maskStep f ⟨0,cap,pre,true,true,z⟩) next := by
   rcases v with ⟨hvp,hvd,hvr,hpd,hpr,hdr,hrb,hrp,hbp⟩
@@ -229,7 +230,7 @@ theorem mask_leaf_eval {r s : Nat} (p : Ports r s) (v : Valid p) (leaf : Cmd r s
       ctl_simp
     · intro i hn hc hp
       ctl_simp
-  obtain ⟨u,m,hu,he,hm⟩ := contract cap pre z d1 (by simpa [MaskAdmitted] using had.1) had.2 hi
+  obtain ⟨u,m,hu,he,hm⟩ := contract d1 hi
   let next := (StructuredProgram.Atom.set p.down false).eval m
   have hseq : Eval (seqs [leaf, atom (.set p.down false)]) (u+1) d1 next :=
     .seq he (.seq (atom_eval _ _) (skip_eval _))
@@ -248,6 +249,18 @@ theorem mask_leaf_eval {r s : Nat} (p : Ports r s) (v : Valid p) (leaf : Cmd r s
     ctl_simp
   · intro i hn hc hp
     ctl_simp
+
+/-- Original unrestricted leaf theorem, recovered as a special case. -/
+theorem mask_leaf_eval {r s : Nat} (p : Ports r s) (v : Valid p) (leaf : Cmd r s)
+    (f : List Bool → β → β) (A : β → State r s → Prop) (stable : Stable p A)
+    (B N C : Nat) (contract : MaskLeafContract p leaf f A B N C)
+    (cap : Nat) (pre : List Bool) (z : β) (d : State r s)
+    (h : MaskRep p A ⟨0,cap,pre,true,true,z⟩ d)
+    (had : MaskAdmitted N C (⟨0,cap,pre,true,true,z⟩ : MaskCursor β)) :
+    ∃ t next, t ≤ B+10 ∧ Eval (maskBody p leaf) t d next ∧
+      MaskRep p A (maskStep f ⟨0,cap,pre,true,true,z⟩) next := by
+  exact mask_leaf_at_eval p v leaf f A stable B cap pre z
+    (fun a ha => contract cap pre z a (by simpa [MaskAdmitted] using had.1) had.2 ha) d h
 
 theorem mask_body_eval {r s : Nat} (p : Ports r s) (v : Valid p) (leaf : Cmd r s)
     (f : List Bool → β → β) (A : β → State r s → Prop) (stable : Stable p A)

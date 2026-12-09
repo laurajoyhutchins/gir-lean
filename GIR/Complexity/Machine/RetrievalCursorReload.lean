@@ -1,4 +1,5 @@
-import GIR.Complexity.Machine.RetrievalSelection
+import OAI.Algorithms.SubexponentialSAT.StructuredCalls
+import OAI.Algorithms.SubexponentialSAT.ListRegisterProgram
 
 /-! Actual archive replay, including cleanup of a previous destination.
 The source and temporary stack are distinct from the destination. The
@@ -47,9 +48,7 @@ theorem reload_eval {r s : Nat} (src dst tmp : Fin s) (value present : Fin r)
     · simp [b,c,StackRoutines.copyStacks,StackRoutines.clearStacks,hi]
   · exact StackRoutines.readRegs_reset _ _ _ _
 
-/-- A reverse copy is produced by a preserving copy followed by a physical
-transfer. This retains the original reverse mismatch word for the producer
-while supplying a forward cursor for axis selection. -/
+/-- A reverse copy retains the original word. -/
 def reverseCopy {r s : Nat} (src dst tmp buf : Fin s) (value present : Fin r) : Cmd r s :=
   .seq (reload src buf tmp value present)
     (.seq (.call (StackRoutines.clearProgram dst value present))
