@@ -94,14 +94,9 @@ theorem advice_table_mass (s : Mask) (d : Nat) (vs : List Int) (M : Nat)
   have hl : es.length ≤ ks.length := by simp [es]
   exact hm.trans (Nat.mul_le_mul_right _ hl)
 
-private theorem words_count (n : Nat) : (words n).length = 2^n := by
-  induction n with
-  | zero => rfl
-  | succ n ih => simp [words,ih,Nat.pow_succ,Nat.mul_two]
-
 theorem hint_count_le (n d : Nat) : (hintKeys n d).length ≤ 2^n := by
   unfold hintKeys
-  rw [← words_count]
+  rw [← GIR.RobustRetrieval.words_length]
   exact List.length_filter_le _ _
 
 /-- One common arithmetic bit budget pays for the complete advice table
@@ -117,12 +112,11 @@ theorem placed_raw_admission (k W d : Nat) (s : Mask) (xs : List Nat)
     let z := GIR.Linear.constant s d (lookup (hintKeys s.length d) vs)
     let p := scalar W (if remote then 0 else z)
     let q := entries.filterMap (term s d xs axis remote x)
-    KeysWithin (BoundedKey W 1) p ∧ (keys p).Nodup ∧
     KeysWithin (BoundedKey W 1) q ∧
     coefficientMass p + coefficientMass q ≤ 2^(3*k+1) ∧
     AdviceConstant.mass ((hintKeys s.length d).zip vs) ≤ 2^(4*k) := by
   dsimp only
-  refine ⟨scalar_support W 1 _,scalar_keys_nodup W _,?_,?_,?_⟩
+  refine ⟨?_,?_,?_⟩
   · rw [← hw]
     exact raw_keys s d xs axis remote x entries (fun t ht => (haddr t ht).trans hw.symm)
   · have hc := retrievalConstant_abs_le_weight s d (hintKeys s.length d) vs
@@ -429,7 +423,7 @@ theorem placed_incidence_admission (g k n d axis H : Nat) (f : GIR.CNF.Formula)
   refine ⟨?_,hadm,hbudget,?_⟩
   · rw [← hkeys,hrow]
   · intro remote
-    obtain ⟨hp,hn,hq,hm,hadvice⟩ :=
+    obtain ⟨hq,hm,hadvice⟩ :=
       placed_raw_admission k (2*k) d s.mask p.predicates[s.edge.1]! axis remote
         (fun j => assignment[j]!) (candidates p b) hints[i.copy]!
         hswidth hsweight hxs haddr hcount hvs

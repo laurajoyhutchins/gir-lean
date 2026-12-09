@@ -418,9 +418,7 @@ theorem prepared_factor_value (p : Prepared) (eta : Hints) (axis : Nat)
     add (scalar (2*p.placement.k) (if remote then 0 else z)) q =
       linearPart p eta axis remote i (fun j => assignment[j]!) := by
   dsimp only
-  rw [RetrievalCandidateTraversal.candidates_terms]
-  rw [RetrievalFactorFold.occupied_linearPart_exact p eta axis remote i _ s b hterms]
-  rw [hmask,hkeys]
+  rw [RetrievalCandidateTraversal.candidates_terms,RetrievalFactorFold.linearPart_exact,hterms,hmask,hkeys]
 
 #print axioms command_eval
 #print axioms prepared_factor_value

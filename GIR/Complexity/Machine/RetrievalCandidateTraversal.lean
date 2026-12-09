@@ -41,13 +41,13 @@ def term (s : Mask) (d : Nat) (pred : List Nat) (axis : Nat) (remote : Bool)
 theorem candidates_terms (p : Placement) (d : Nat) (s : Slot) (b : List Slot)
     (axis : Nat) (remote : Bool) (x : Nat → Bool) :
     (candidates p b).filterMap (term s.mask d p.predicates[s.edge.1]! axis remote x) =
-      RetrievalFactorFold.rawTerms p d s b axis remote x := by
-  induction b with
-  | nil => rfl
-  | cons t b ih =>
-    simp only [candidates,List.map_cons,List.filterMap_cons,term,
-      RetrievalFactorFold.rawTerms] at ih ⊢
-    rw [ih]
+      RetrievalFactorFold.selectedTerms axis remote x (occupiedTerms p d b s) := by
+  unfold candidates RetrievalFactorFold.selectedTerms occupiedTerms
+  rw [List.filterMap_map,List.filterMap_filterMap]
+  congr 1
+  funext t
+  simp only [Function.comp_def,term,RetrievalFactorFold.active]
+  split <;> rfl
 
 def coreRegs : Fin 34 → Fin 42 := Fin.castAdd 8
 def coreStacks : Fin 36 → Fin 48 := Fin.castAdd 12
