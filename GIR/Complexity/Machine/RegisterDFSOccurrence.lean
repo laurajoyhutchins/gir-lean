@@ -69,7 +69,7 @@ theorem occurrence_leaf_contract {n : Nat} (hR : 80 ≤ R)
     LeafMultiplicity.execution F (project hR b) space hv.width hbheader
       hbmarkers hcount hc.final_bound hrestore
   let e := install hR b e0
-  have he' := lift_bounded hR b e0 he hc.final_bound
+  have he' := lift_bounded hR b e0 ⟨he.eval,he.space⟩ hc.final_bound
   refine ⟨tp+1+(tc+(tm+1)),?_,e,hp'.seq (hc.seq he'),?_⟩
   · unfold leafTime
     omega

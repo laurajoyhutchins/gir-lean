@@ -1,3 +1,4 @@
+import GIR.SAT.Sparsification.RawInputValidity
 import GIR.SAT.Sparsification.Density
 import OAI.Algorithms.SubexponentialSAT.ExecQuantitativeSparsify
 
@@ -41,21 +42,6 @@ theorem canonicalRaw_clause_nodup (F : OAI.Algorithms.SubexponentialSAT.SAT.CNF 
   rw [he]
   simp [ExecQuantitativeSparsify.orderedClauses]
 
-/-- The GIR input guard succeeds for typed width-three syntax.
-Every literal is in the original declared ambient variable range. -/
-theorem toGIR_validInput (F : RawCNF n) (hw : ∀ C ∈ F, C.length ≤ 3) :
-    GIR.SAT.Occurrence.validInput n (toGIR F) = true := by
-  unfold GIR.SAT.Occurrence.validInput
-  apply List.all_eq_true.mpr
-  intro C hC
-  obtain ⟨D, hD, rfl⟩ := List.mem_map.mp hC
-  rw [Bool.and_eq_true]
-  constructor
-  · simpa only [List.length_map, decide_eq_true_eq] using hw D hD
-  · apply List.all_eq_true.mpr
-    intro l hl
-    obtain ⟨v, _, rfl⟩ := List.mem_map.mp hl
-    simpa only [decide_eq_true_eq] using v.variable.isLt
 
 theorem canonicalRaw_validInput (F : OAI.Algorithms.SubexponentialSAT.SAT.CNF (Fin n))
     (hw : OAI.Algorithms.SubexponentialSAT.SAT.WidthAtMost 3 F) :

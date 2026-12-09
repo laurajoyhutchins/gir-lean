@@ -1,3 +1,4 @@
+import GIR.Complexity.Machine.LeafRestore
 import GIR.Complexity.Machine.LeafReduction
 import GIR.Complexity.Asymptotics.LeafBudgetArithmetic
 
@@ -11,128 +12,12 @@ open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls SparseDFSProgram SparseDFSRefinement DFSVisit
 open GIR.SAT.Occurrence
 
-def source {n : Nat} (F : RawCNF n) : GIR.CNF.Formula :=
-  GIR.SAT.Sparsification.toGIR F
-
-def reducedCount {n : Nat} (F : RawCNF n) : Nat :=
-  GIR.CNF.modelCount (reduce n (source F)).n (reduce n (source F)).formula
-
-/-- This is a specification equality, not evaluation of the reference
-enumerator by any machine command. -/
-theorem restored_count {n : Nat} (F : RawCNF n) (hv : ∀ C ∈ F, C.length ≤ 3) :
-    2^(reduce n (source F)).unused * reducedCount F = rawCount F := by
-  rw [GIR.SAT.Sparsification.rawCount_eq_listModelCount]
-  exact (oracle_eq_unusedFactor_mul_reducedOracle n (source F)
-    (GIR.SAT.Sparsification.toGIR_validInput F hv)).symm
-
-theorem reduced_count_width {n : Nat} (F : RawCNF n) :
-    (binaryNat (reducedCount F)).length ≤ (reduce n (source F)).n+1 := by
-  apply binaryNat_length_le
-  unfold reducedCount GIR.CNF.modelCount
-  rw [← words_length (reduce n (source F)).n]
-  exact List.length_filter_le _ _
-
-def clearPortsList : List (Fin 1220) := [30,63,96]
-def clearScratch : Code := clearPorts clearPortsList
-
-def copyPorts : Fin 3 ↪ Fin 1220 where
-  toFun := ![258,96,63]
-  inj' := by decide
-
-def restorePorts : Fin 3 ↪ Fin 1220 where
-  toFun := ![96,86,263]
-  inj' := by decide
-
-def restoreProgram := compiled MeasuredMultiplicity.command 0 2
-
-def restore : Code := .call (ProgramLinking.liftProgram restoreProgram
-  (registers 4 (by decide)) restorePorts)
-
-def command : Code :=
-  .seq clearScratch (.seq (LeafReduction.copyAt copyPorts) restore)
-
-/-- A reduced count is already on the native leaf port. Physical header
-copy and marker cancellation now restore the count without modifying
-the original header or any other persistent port. -/
-theorem execution {n : Nat} (F : RawCNF n) (d : Data) (bound : Nat)
-    (hv : ∀ C ∈ F, C.length ≤ 3)
-    (hheader : d.stacks 258 = Encoding.encodeNat n)
-    (hmarkers : d.stacks 86 = UnusedHeaderBoundary.markers n (source F)++[false])
-    (hcount : d.stacks 263 = binaryNat (reducedCount F))
-    (hbound : ∀ i, (d.stacks i).length ≤ bound)
-    (hroom : 8*n+(reduce n (source F)).n+20 ≤ bound) :
-    ∃ t e, t ≤ 3*(2*bound+3)+13*n+27 ∧
-      BoundedEval command t d e bound ∧ LeafDone F d e := by
-  obtain ⟨tc,htc,a,ha,hclear,hframe,habound⟩ :=
-    clearPorts_eval clearPortsList d bound hbound
-  have hca : BoundedEval clearScratch tc d a bound :=
-    ⟨ha,SparseDFSResource.clearPorts_space clearPortsList ha hbound⟩
-  have ha258 : a.stacks 258 = Encoding.encodeNat n :=
-    (hframe 258 (by decide)).trans hheader
-  have hcopyroom : 8*(a.stacks 258).length+5 ≤ bound := by
-    rw [ha258,Encoding.length_encodeNat]
-    omega
-  obtain ⟨b,hb,hb96,hbf⟩ :=
-    LeafReduction.copyAt_execution copyPorts a bound (hclear 96 (by decide))
-      (hclear 63 (by decide)) habound hcopyroom
-  let reg := registers 4 (by decide)
-  let p := projectState reg restorePorts b
-  have hp0 : p.stacks 0 = List.replicate n true ++ false :: [] := by
-    rw [show p.stacks 0 = b.stacks 96 from rfl,hb96,ha258]
-    rfl
-  have hp1 : p.stacks 1 = UnusedHeaderBoundary.markers n (source F) ++ false :: [] :=
-    (hbf 86 (by decide)).trans ((hframe 86 (by decide)).trans hmarkers)
-  have hp2 : p.stacks 2 = binaryNat (reducedCount F) :=
-    (hbf 263 (by decide)).trans ((hframe 263 (by decide)).trans hcount)
-  have hvalid : validInput n (source F) = true :=
-    GIR.SAT.Sparsification.toGIR_validInput F hv
-  obtain ⟨u,q,hu,hq,hq0,hq1,hq2⟩ :=
-    MeasuredMultiplicity.execution n (source F) (reducedCount F) p [] [] hvalid hp0 hp1 hp2
-  have ht := compiled_halt_trace hq 0 2
-  have hpart := UnusedHeaderBoundary.markers_partition n (source F) hvalid
-  have hlen := reduced_count_width F
-  have hbits : dataBits (p.withPC (some restoreProgram.entry)) ≤
-      2*n+(reduce n (source F)).n+3 := by
-    change stackBits p.stacks ≤ _
-    simp only [stackBits,Fin.sum_univ_succ,hp0,hp1,hp2,List.length_append,
-      List.length_replicate,List.length_cons,List.length_nil]
-    omega
-  have hlocal : ∀ j c, j ≤ u+1 →
-      Trace restoreProgram j (p.withPC (some restoreProgram.entry)) c →
-      ∀ i, (c.stacks i).length ≤ bound := by
-    intro j c hj hc i
-    exact (StructuredSpace.local_stack_bound restoreProgram hbits j c hj hc i).trans (by omega)
-  let e := embedState reg restorePorts b q
-  have he : BoundedEval restore (u+1) b e bound :=
-    LeafReduction.lifted_call restoreProgram reg restorePorts b q ht hlocal hb.final_bound
-  refine ⟨tc+(7*(a.stacks 258).length+5+(u+1)),e,?_,
-    hca.seq (hb.seq he),?_⟩
-  · rw [ha258,Encoding.length_encodeNat]
-    simp [clearPortsList] at htc
-    omega
-  · constructor
-    · rw [show e.stacks 263 = q.stacks 2 from
-        embedState_stack reg restorePorts b q restorePorts.injective 2,hq2,restored_count F hv]
-    · exact (embedState_stack_frame reg restorePorts b q 30 (by decide)).trans
-        ((hbf 30 (by decide)).trans (hclear 30 (by decide)))
-    · intro i hi
-      have hnot : ¬ ∃ j, restorePorts j = i := by
-        rintro ⟨j,rfl⟩
-        fin_cases j <;> simp [restorePorts] at hi
-      have h96 : i ≠ 96 := by intro h; subst i; simp at hi
-      have hcl : i ∉ clearPortsList := by
-        intro hc
-        simp [clearPortsList] at hc
-        rcases hc with rfl | rfl | rfl <;> simp at hi
-      exact (embedState_stack_frame reg restorePorts b q i hnot).trans
-        ((hbf i h96).trans (hframe i hcl))
-
 /-- Clear every low port except the three actual reducer outputs. This
 is a charged machine operation, not a proof-state reset. -/
 def producerScratch : List (Fin 1220) :=
-  lowPorts.filter (fun i => i != 66 && i != 86 && i != 95)
+  LeafCleanup.lowPorts.filter (fun i => i != 66 && i != 86 && i != 95)
 
-def prepare : Code := .seq LeafReduction.command (clearPorts producerScratch)
+def prepare : Code := .seq LeafReduction.command (LeafCleanup.clearPorts producerScratch)
 
 structure Prepared {n : Nat} (F : RawCNF n) (original d : Data) : Prop where
   formula : d.stacks 95 = OccurrenceReductionMachine.encodeFormula (reduce n (source F)).formula
@@ -151,10 +36,10 @@ theorem prepare_execution {n : Nat} (F : RawCNF n) (d : Data) (bound : Nat)
       BoundedEval prepare t d e bound ∧ Prepared F d e := by
   obtain ⟨tr,a,htr,ha,hf,hm,hd,hframe⟩ :=
     LeafReduction.execution F d bound hbody hheader hlow hbound hroom
-  obtain ⟨tc,htc,e,he,hclear,hpreserve,_⟩ :=
-    clearPorts_eval producerScratch a bound ha.final_bound
-  have hc : BoundedEval (clearPorts producerScratch) tc a e bound :=
-    ⟨he,SparseDFSResource.clearPorts_space producerScratch he ha.final_bound⟩
+  obtain ⟨tc,htc,e,hc0,hclear,hpreserve⟩ :=
+    LeafCleanup.clearPorts_bounded producerScratch a bound ha.final_bound
+  have hc : BoundedEval (LeafCleanup.clearPorts producerScratch) tc a e bound :=
+    ⟨hc0.eval,hc0.space⟩
   refine ⟨tr+tc,e,by omega,ha.seq hc,?_⟩
   constructor
   · exact (hpreserve 95 (by simp [producerScratch])).trans hf
@@ -162,11 +47,11 @@ theorem prepare_execution {n : Nat} (F : RawCNF n) (d : Data) (bound : Nat)
   · exact (hpreserve 66 (by simp [producerScratch])).trans hd
   · intro i hi h66 h86 h95
     apply hclear
-    simp [producerScratch,mem_lowPorts,hi,h66,h86,h95]
+    simp [producerScratch,LeafCleanup.mem_lowPorts,hi,h66,h86,h95]
   · intro i hi
     have hn : i ∉ producerScratch := by
       intro h
-      have hh := (mem_lowPorts i).mp (List.mem_filter.mp h).1
+      have hh := (LeafCleanup.mem_lowPorts i).mp (List.mem_filter.mp h).1
       omega
     exact (hpreserve i hn).trans (hframe i hi)
 
@@ -212,7 +97,8 @@ theorem leaf_contract {n : Nat} (threshold : List Bool) (parameterBound : Nat)
     (hframe 258 (by decide) (by decide)).trans ((hpa.frame 258 (by decide)).trans hr.header)
   obtain ⟨tm,e,htm,he,hdone⟩ := execution F b space hv.width hbheader
     (hm.trans hpa.markers) hcount hc.final_bound hrestore
-  refine ⟨tp+(tc+tm),by omega,e,hp.seq (hc.seq he),?_⟩
+  have he' : BoundedEval command tm b e space := ⟨he.eval,he.space⟩
+  refine ⟨tp+(tc+tm),by omega,e,hp.seq (hc.seq he'),?_⟩
   constructor
   · exact hdone.count
   · exact hdone.scratch
