@@ -36,16 +36,13 @@ theorem schemeContractDense_eq (s : Scheme I H) (eta gamma : H) (axis cap : Nat)
   rfl
 
 def countWithSchemeDense (s : Scheme I H) (cap : Nat) : Int :=
-  foldChoices (fun etaFlat sum =>
-    (List.range s.width).foldl (fun sum axis =>
-      foldChoices (fun gammaFlat sum =>
-        foldMasks (fun mask sum => sum + schemeContractDense s (s.unpack etaFlat)
-          (s.unpack gammaFlat) axis cap mask) s.incidences.length cap [] sum)
-        s.domains [] sum) sum) s.domains [] 0
+  countWithContraction s (List.range s.width) cap
+    (fun eta gamma axis mask => schemeContractDense s eta gamma axis cap mask)
 
 theorem countWithSchemeDense_eq (s : Scheme I H) (cap : Nat) :
     countWithSchemeDense s cap = countWithScheme s cap := by
-  simp only [countWithSchemeDense,countWithScheme,schemeContractDense_eq]
+  exact countWithContraction_congr s (List.range s.width) cap _ _
+    (fun eta gamma axis mask => schemeContractDense_eq s eta gamma axis cap mask)
 
 /-- Small two-axis, two-color fixture with signed collisions, remote markers,
 and an advice constant. The oracle is the unchanged sparse contraction. -/

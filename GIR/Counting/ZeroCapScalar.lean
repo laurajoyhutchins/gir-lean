@@ -18,11 +18,9 @@ theorem scalarContraction_eq_zeroCap (s : Scheme I H) (h : SchemeValid s n 0 f)
 /-- Scalar-only first-axis counter. Preserve the streamed advice traversal.
 At cap zero there is exactly one selection, the all-false mask. -/
 def countWithSchemeZeroCapScalar (s : Scheme I H) : Int :=
-  foldChoices (fun etaFlat sum =>
-    foldChoices (fun gammaFlat sum =>
-      sum + contractionWith scalarAlgebra s (s.unpack etaFlat) (s.unpack gammaFlat) 0
-        (List.replicate s.incidences.length false)) s.domains [] sum)
-    s.domains [] 0
+  countWithTraversal s [0]
+    (fun f z => f (List.replicate s.incidences.length false) z)
+    (fun eta gamma axis mask => contractionWith scalarAlgebra s eta gamma axis mask)
 
 private theorem boundedMasks_zero (n : Nat) :
     boundedWeightMasks n 0 = [List.replicate n false] := by
@@ -34,7 +32,9 @@ theorem countWithSchemeZeroCapScalar_eq (s : Scheme I H) (n : Nat)
     (f : GIR.CNF.Formula) (h : SchemeValid s n 0 f) :
     countWithSchemeZeroCapScalar s = countWithScheme s 0 := by
   rw [← countWithSchemeZeroCap_eq s n f h]
-  unfold countWithSchemeZeroCapScalar countWithSchemeZeroCap
+  unfold countWithSchemeZeroCapScalar countWithSchemeZeroCap countWithContraction countWithTraversal
+  dsimp only
+  simp only [List.foldl_cons,List.foldl_nil]
   apply congrArg (fun g : List Int → Int → Int => foldChoices g s.domains [] 0)
   funext etaFlat z
   apply congrArg (fun g : List Int → Int → Int => foldChoices g s.domains [] z)

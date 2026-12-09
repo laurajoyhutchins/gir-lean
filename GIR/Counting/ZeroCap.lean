@@ -60,19 +60,17 @@ theorem schemeContract_zero_cap_later_axis (s : Scheme I H)
 /-- Keep the same full/split advice and bounded mask folds; visit only
 axis zero. For a valid zero-cap scheme the mask fold has a single leaf. -/
 def countWithSchemeZeroCap (s : Scheme I H) : Int :=
-  foldChoices (fun etaFlat sum =>
-    foldChoices (fun gammaFlat sum =>
-      foldMasks (fun mask sum => sum + schemeContract s (s.unpack etaFlat)
-        (s.unpack gammaFlat) 0 0 mask) s.incidences.length 0 [] sum)
-      s.domains [] sum) s.domains [] 0
+  countWithContraction s [0] 0
+    (fun eta gamma axis mask => schemeContract s eta gamma axis 0 mask)
 
 /-- The optimized function is equal to the existing counter on precisely
 the existing zero-cap validity domain. No oracle is called at runtime. -/
 theorem countWithSchemeZeroCap_eq (s : Scheme I H) (n : Nat)
     (f : GIR.CNF.Formula) (h : SchemeValid s n 0 f) :
     countWithSchemeZeroCap s = countWithScheme s 0 := by
-  unfold countWithSchemeZeroCap countWithScheme
+  unfold countWithSchemeZeroCap countWithScheme countWithContraction countWithTraversal
   dsimp only
+  simp only [List.foldl_cons,List.foldl_nil]
   have haxis (etaFlat : List Int) (axis : Nat) (ha : axis < s.width)
       (hpos : 0 < axis) (z : Int) :
       foldChoices (fun gammaFlat sum =>
