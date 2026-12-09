@@ -1,4 +1,5 @@
 import GIR.Complexity.Machine.ProducerControl
+import GIR.Complexity.Machine.MeasuredIteration
 
 /-! Proof-side loop-boundary projection. No runtime tree or work list is
 constructed. The actual bit-instruction refinement of each body transition
@@ -26,33 +27,6 @@ def maskStep (f : List Bool → β → β) (c : MaskCursor β) : MaskCursor β :
     | false::pre => match c.cap with
       | 0 => { c with remaining := c.remaining+1, path := pre }
       | cap+1 => { c with cap := cap, path := true::pre, down := true }
-
-/-- A finite, ordered walk of any deterministic guarded cursor. The
-same constructors, concatenation and elimination rule serve both DFS
-controllers; their different traversal orders are proved separately. -/
-inductive FiniteCursorWalk {α : Type*} (step : α → α) (running : α → Bool) :
-    Nat → α → α → Prop
-  | nil (c) : FiniteCursorWalk step running 0 c c
-  | cons {n c d} : running c = true → FiniteCursorWalk step running n (step c) d →
-      FiniteCursorWalk step running (n+1) c d
-
-theorem FiniteCursorWalk.trans {α : Type*} {step : α → α} {running : α → Bool}
-    {n m : Nat} {a b c : α}
-    (h : FiniteCursorWalk step running n a b)
-    (k : FiniteCursorWalk step running m b c) :
-    FiniteCursorWalk step running (n+m) a c := by
-  induction h with
-  | nil => simpa using k
-  | @cons n a b hg ht ih =>
-    simpa only [Nat.succ_add] using FiniteCursorWalk.cons hg (ih k)
-
-theorem FiniteCursorWalk.inductFrom {α : Type*} {step : α → α} {running : α → Bool}
-    {n : Nat} {a b : α} (h : FiniteCursorWalk step running n a b)
-    (P : Nat → α → Prop) (h0 : P 0 b)
-    (hs : ∀ k c, running c = true → P k (step c) → P (k+1) c) : P n a := by
-  induction h with
-  | nil => exact h0
-  | cons hg _ ih => exact hs _ _ hg (ih h0)
 
 abbrev MaskWalk (f : List Bool → β → β) :=
   FiniteCursorWalk (maskStep f) MaskCursor.running
@@ -101,8 +75,6 @@ theorem mask_root (f : List Bool → β → β) (n cap : Nat) (z : β) :
   rw [← ht]
   exact hw.trans stop
 
-#print axioms FiniteCursorWalk.trans
-#print axioms FiniteCursorWalk.inductFrom
 #print axioms mask_subtree
 #print axioms mask_root
 
