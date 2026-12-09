@@ -91,6 +91,32 @@ theorem initialize_eval (ports : List (Fin 55)) (a : Data)
     rw [hbr,hdr,hcr]
     simp [h65,h66,h67,h68]
 
+/-- A single archive-to-arithmetic readiness theorem serves both
+operations. Marker and scratch conventions are checked in one place. -/
+theorem ready_of_archives (p q : Poly) (a : Data)
+    (h0 : a.stacks 0 = encodeRecords (InsertionRecordIterator.records p))
+    (h10 : a.stacks 10 = [false]) (h36 : a.stacks 36 = [false])
+    (h49 : a.stacks 49 = encodeRecords (q.map encodeTerm))
+    (hzero : ∀ i : Fin 55, i ≠ 0 → i ≠ 10 → i ≠ 36 →
+      i ≠ 49 → i ≠ 51 → i ≠ 52 → a.stacks i = []) :
+    MeasuredPolynomialProduct.ready q (view a) p := by
+    refine ⟨⟨h0,h10,?_,h36,?_⟩,
+      hzero 35 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
+      hzero 24 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
+      hzero 46 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
+      hzero 47 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
+      hzero 48 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
+      h49,hzero 50 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)⟩
+    · intro i hi h0 h10
+      fin_cases i <;> simp at hi h0 h10 <;>
+        (change a.stacks _ = []; exact hzero _ (by decide) (by decide) (by decide)
+          (by decide) (by decide) (by decide))
+    · intro i hi h24 h35 h36
+      fin_cases i <;> simp at hi h24 h35 h36 <;>
+        (change a.stacks _ = []; exact hzero _ (by decide) (by decide) (by decide)
+          (by decide) (by decide) (by decide))
+
+
 def multiply : Code := .seq (initialize [0,10,36])
   (liftCommand MeasuredPolynomialProduct.command 51 0 rowRegs rowStacks)
 
@@ -123,22 +149,7 @@ theorem multiply_eval (H W C D E B : Nat) (p q : Poly) (a : Data)
     rw [hcs]; simpa using hqword
   have h51 : c.stacks 51 = encodeRecords (p.map encodeTerm) := by
     rw [hcs]; simpa using hpword
-  have hready : MeasuredPolynomialProduct.ready q (view c) [] := by
-    refine ⟨⟨h0,h10,?_,h36,?_⟩,
-      hz 35 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-      hz 24 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-      hz 46 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-      hz 47 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-      hz 48 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-      h49,hz 50 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)⟩
-    · intro i hi h0 h10
-      fin_cases i <;> simp at hi h0 h10 <;>
-        (change c.stacks _ = []; exact hz _ (by decide) (by decide) (by decide)
-          (by decide) (by decide) (by decide))
-    · intro i hi h24 h35 h36
-      fin_cases i <;> simp at hi h24 h35 h36 <;>
-        (change c.stacks _ = []; exact hz _ (by decide) (by decide) (by decide)
-          (by decide) (by decide) (by decide))
+  have hready := ready_of_archives [] q c h0 h10 h36 h49 hz
   have hself := RecordPrograms.state_eq_self PairReplay.outer (view c) false true false
     (encodeRecords (p.map encodeTerm)) [] h65 h66 h67 h51
     (hz 46 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
@@ -186,27 +197,13 @@ theorem accumulate_eval (W D B : Nat) (sign : Int) (p q : Poly) (a : Data)
       (h49 : i ≠ 49) (h51 : i ≠ 51) (h52 : i ≠ 52) : c.stacks i = [] := by
     rw [hcs]
     simpa [h10,h36] using hzero i h0 h49 h51 h52
-  have hready : MeasuredPolynomialProduct.ready q (view c) p := by
-    refine ⟨⟨?_,?_,?_,?_,?_⟩,?_,?_,?_,?_,?_,?_,?_⟩
-    · change c.stacks 0 = _
-      rw [hcs]; simpa using hpword
-    · change c.stacks 10 = [false]; rw [hcs]; decide
-    · intro i hi h0 h10
-      fin_cases i <;> simp at hi h0 h10 <;>
-        (change c.stacks _ = []; exact hz _ (by decide) (by decide) (by decide)
-          (by decide) (by decide) (by decide))
-    · change c.stacks 36 = [false]; rw [hcs]; decide
-    · intro i hi h24 h35 h36
-      fin_cases i <;> simp at hi h24 h35 h36 <;>
-        (change c.stacks _ = []; exact hz _ (by decide) (by decide) (by decide)
-          (by decide) (by decide) (by decide))
-    · exact hz 35 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    · exact hz 24 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    · exact hz 46 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    · exact hz 47 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    · exact hz 48 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    · change c.stacks 49 = _; rw [hcs]; simpa using hqword
-    · exact hz 50 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+  have h0 : c.stacks 0 = encodeRecords (InsertionRecordIterator.records p) := by
+    rw [hcs]; simpa using hpword
+  have h10 : c.stacks 10 = [false] := by rw [hcs]; decide
+  have h36 : c.stacks 36 = [false] := by rw [hcs]; decide
+  have h49 : c.stacks 49 = encodeRecords (q.map encodeTerm) := by
+    rw [hcs]; simpa using hqword
+  have hready := ready_of_archives p q c h0 h10 h36 h49 hz
   have hc52 : c.stacks 52 = a.stacks 52 := by rw [hcs]; rfl
   obtain ⟨t,b,next,he,ht,hnext,hrow,h52,_,_⟩ :=
     SignedAccumulationRuntime.command_eval W D B sign p q c hready hsign
