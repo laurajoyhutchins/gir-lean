@@ -233,7 +233,9 @@ import GIR.Complexity.Machine.RetrievalCollisionFold
 import GIR.Complexity.Machine.RetrievalFactorProducer
 import GIR.Complexity.Machine.RetrievalFactorAdmission
 import GIR.Complexity.Machine.ProducerFieldSequence
+import GIR.Complexity.Machine.ArchiveTransfer
 import GIR.Complexity.Machine.PolynomialAssembly
+import GIR.Complexity.Machine.PolynomialAssemblyFold
 import GIR.Complexity.Machine.RetrievalFactorPacket
 import GIR.Complexity.Machine.RetrievalFactorStream
 

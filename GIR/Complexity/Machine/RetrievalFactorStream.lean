@@ -192,7 +192,7 @@ theorem callback_eval (input output : List Bool) (T : Nat) (a : Data)
     exact (hbr j h1 h2).trans ((hvr j hj).trans
       ((hur j h1 h2).trans ((hfreg j (by omega)).trans (hcr j h1 h2))))
   have hzlen (i : Fin 123) : (z.stacks i).length ≤ input.length+t+1 := by
-    have h := RetrievalCandidateWorkspace.trace_stack_growth
+    have h := RetrievalCandidateTraversal.trace_stack_growth
       (compiled packetCommand 81 0) (compiled_halt_trace hz 81 0) i
     change (z.stacks i).length ≤ (localState.stacks i).length+(t+1) at h
     by_cases hi : i = 81
