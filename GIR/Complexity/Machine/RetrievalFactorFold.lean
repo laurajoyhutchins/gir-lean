@@ -50,14 +50,12 @@ theorem rawTerms_selected (p : Placement) (d : Nat) (s : Slot) (b : List Slot)
   induction b with
   | nil => rfl
   | cons t b ih =>
-    let c := GIR.Linear.coefficient s.mask t.mask d
-    let e := mismatches p.predicates[s.edge.1]! p.variables[t.edge.2]!
-    by_cases h : c = 0
-    · simpa [rawTerms,occupiedTerms,selectedTerms,c,h] using ih
-    · cases hs : ((e[axis]! != 0) == remote) && x t.edge.2 <;>
-        simpa [rawTerms,occupiedTerms,selectedTerms,active,c,e,h,hs] using
-          congrArg (fun q : Poly =>
-            if ((e[axis]! != 0) == remote) && x t.edge.2 then (e,c)::q else q) ih
+    simp only [rawTerms,occupiedTerms,List.filterMap_cons,beq_iff_eq] at ih ⊢
+    by_cases hc : GIR.Linear.coefficient s.mask t.mask d = 0
+    · simp only [hc,if_true]
+      exact ih
+    · simp only [hc,if_false,selectedTerms,List.filterMap_cons,active] at ih ⊢
+      rw [ih]
 
 /-- Sparse collision merging with the scalar advice constant as initial
 accumulator is exactly the original prepared linear factor, not merely
