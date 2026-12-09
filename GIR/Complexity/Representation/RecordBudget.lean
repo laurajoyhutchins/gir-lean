@@ -29,6 +29,6 @@ theorem visit_le_peakVisit (payload : α → List Bool) (cost : α → Nat)
     change _ ≤ max (6*(payload x).length+cost x+6) (peakVisit payload cost xs)
     rcases he with rfl | he
     · exact Nat.le_max_left _ _
-    · exact (ih he).trans (Nat.le_max_right _ _)
+    · exact Nat.le_trans (ih he) (Nat.le_max_right _ _)
 
 end GIR.Complexity.IndexedRecordTraversal
