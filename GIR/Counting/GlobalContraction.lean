@@ -70,12 +70,8 @@ theorem checkedClusterFactor_eq_of_clusterAgree (s : Scheme I H) (n cap : Nat) (
       have he := beq_iff_eq.mp (List.mem_filter.mp hr).2
       apply schemeClausePart_congr
       intro z hz hrow
-      apply schemeLinearPart_congr
-      intro t ht hpart
-      obtain ⟨hj, hloc⟩ := h.termCluster z.1 (hi z hz) t ht axis ha false hpart
-      apply hx t.varId hj
-      simp only [Bool.false_eq_true, ite_false] at hloc
-      rw [hloc,hrow,he]
+      apply schemeLinearPart_eq_of_clusterAgree s h eta axis ha false z.1 (hi z hz) x y
+      simpa [hrow,he] using hx
     have hr : (selected.filter fun (i,b) => b &&
         s.variables[(s.edge i).2]![axis]! == color).map
           (fun (i,_) => schemeLinearPart s eta axis true i x) =
@@ -87,13 +83,8 @@ theorem checkedClusterFactor_eq_of_clusterAgree (s : Scheme I H) (n cap : Nat) (
       have hh := List.mem_filter.mp hz
       have he := beq_iff_eq.mp (Bool.and_eq_true_iff.mp hh.2).2
       change schemeLinearPart s eta axis true i x = schemeLinearPart s eta axis true i y
-      apply schemeLinearPart_congr
-      intro t ht hpart
-      have hinc := hi (i,b) hh.1
-      obtain ⟨hj, hloc⟩ := h.termCluster i hinc t ht axis ha true hpart
-      apply hx t.varId hj
-      simp only [ite_true] at hloc
-      rw [hloc,he]
+      apply schemeLinearPart_eq_of_clusterAgree s h eta axis ha true i (hi (i,b) hh.1) x y
+      simpa [he] using hx
     change product s.width (_ ++ _) = product s.width (_ ++ _)
     rw [hl,hr]
   · simp [hc']

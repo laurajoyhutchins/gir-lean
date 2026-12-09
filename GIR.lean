@@ -8,7 +8,7 @@ import GIR.Geography.AdviceEnumeration
 import GIR.Scheme.Validity
 import GIR.Counting.AdviceElimination
 import GIR.Counting.GlobalMarkedExpansion
-import GIR.Counting.ConcreteLocality
+import GIR.Counting.ClusterExpansion
 import GIR.Counting.Scheduled
 import GIR.Results.BoundedOccurrence
 import GIR.Results.ScheduledOccurrence
