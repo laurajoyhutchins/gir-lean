@@ -1,4 +1,4 @@
-/-! Public import root. No final ETH theorem is asserted. -/
+/- Public import root. No final ETH theorem is asserted. -/
 import GIR.CNF.Semantics
 import GIR.Geography.Certification
 import GIR.Geography.SplitAdviceSoundness

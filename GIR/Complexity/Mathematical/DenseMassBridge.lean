@@ -1,16 +1,10 @@
 import GIR.Algebra.DenseResources
-import GIR.Algebra.PolynomialMass
+import GIR.Counting.ResourceInterpretation
 import GIR.Counting.DenseContract
 
 /-! Reuse the reference mass bound for the actual dense factor producer. -/
 namespace GIR.Algebra.OwnershipQuotient
 open GIR.Counting GIR.Scheme GIR.RobustRetrieval
-
-theorem refines_mass_le (c a : Nat) (xs : Array Int) (p : Poly)
-    (h : Refines c a xs p) : arrayMass xs ≤ coefficientMass p := by
-  obtain ⟨w,hw,he⟩ := mass_observation c a xs p h
-  rw [← he]
-  exact observe_natAbs_le_mass w p hw
 
 theorem refines_cell_fits (c a : Nat) (xs : Array Int) (p : Poly)
     (h : Refines c a xs p) (B i : Nat) (hb : coefficientMass p ≤ 2^B)
@@ -33,7 +27,23 @@ theorem clusterDense_mass_le (s : Scheme I H) (eta gamma : H) (axis cap color : 
       coefficientMass (schemeClusterSum s eta gamma axis color sel) :=
   refines_mass_le _ _ _ _ (schemeClusterDense_refines s eta gamma axis cap color sel)
 
-#print axioms refines_mass_le
+/-- Both representations use the same complete-contraction mass majorant.
+This is a final-value bound; local prefix mass and physical workspace remain
+separate obligations. -/
+theorem contractionDense_mass_le_summary (s : Scheme I H) (eta gamma : H)
+    (axis cap : Nat) (m : Mask) :
+    arrayMass (contractionWith (denseArrayAlgebra cap axis) s eta gamma axis m) ≤
+      contractionMassSummary s eta gamma axis m := by
+  have h := contractionWith_related (sparse_denseArray_interpretation cap axis)
+    s eta gamma axis m
+  change Refines cap axis
+    (contractionWith (denseArrayAlgebra cap axis) s eta gamma axis m)
+    (contractionWith sparseAlgebra s eta gamma axis m) at h
+  exact Nat.le_trans (refines_mass_le _ _ _ _ h) (by
+    rw [contractionWith_sparse]
+    exact contractionMassSummary_sound s eta gamma axis m)
+
+#print axioms contractionDense_mass_le_summary
 #print axioms refines_cell_fits
 #print axioms fixedCellStorage_le
 #print axioms clusterDense_mass_le

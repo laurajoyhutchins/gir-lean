@@ -1,5 +1,6 @@
 import GIR.Algebra.CoefficientScatter
 import GIR.Foundations.ResourceFold
+import GIR.Algebra.PolynomialMass
 
 /-! Resource bounds for the actual dense scatter. These bound magnitudes at
 partial accumulators, not just final coefficients after cancellation. -/
@@ -188,6 +189,12 @@ theorem mass_observation (c a : Nat) (xs : Array Int) (p : Poly)
     rw [← hm]
     rfl
 
+theorem refines_mass_le (c a : Nat) (xs : Array Int) (p : Poly)
+    (h : Refines c a xs p) : arrayMass xs ≤ coefficientMass p := by
+  obtain ⟨w,hw,he⟩ := mass_observation c a xs p h
+  rw [← he]
+  exact observe_natAbs_le_mass w p hw
+
 /-- Existing rectangular producer envelopes can bound dense allocation
 without a new asymptotic argument. G is the old degree reserve. -/
 theorem cells_le_existing_envelope (c a u n G M : Nat)
@@ -215,6 +222,7 @@ theorem cells_le_producer_rectangle (c axis u n m r k M : Nat)
   omega
 
 #print axioms mass_observation
+#print axioms refines_mass_le
 #print axioms scatter_mass
 #print axioms coefficient_fits
 #print axioms scatterRow_budget_step
