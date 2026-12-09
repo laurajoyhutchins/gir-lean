@@ -16,15 +16,20 @@ function* masks(u,k,start=0,m=0n){if(!k){yield m;return;}for(let i=start;i<=u-k;
 
 function popcount(x){let z=0;while(x){x&=x-1n;z++;}return z;}
 
-function layout(n,clauses,g,k,r){
+function layout(n,clauses,g,k,r,placement="type"){
  if(!Number.isSafeInteger(n)||n<0||!Number.isSafeInteger(g)||g<2||g>256||!Number.isSafeInteger(k)||k<1||k>6||!Number.isSafeInteger(r)||r<0||r>=k)throw Error("invalid parameters");
+ if(!["type","plurality","spread"].includes(placement))throw Error("invalid placement");
  const u=2*k,L=choose(u,k),vars=Array.from({length:n},(_,i)=>address(i,g,u)),types=new Map(),pairs=new Map(),blocks=new Map(),slots=[...masks(u,k)];
- let degree=0,load=new Uint8Array(n),M=0;
+ let degree=0,load=new Uint8Array(n),M=0,ci=0;
  for(const clause of clauses){
   if(clause.length>3)throw Error("width");
   const ids=clause.map(l=>{if(!Number.isSafeInteger(l)||!l||Math.abs(l)>n)throw Error("literal");let v=Math.abs(l)-1;if(++load[v]>3)throw Error("occurrence");return v;});
   const type=ids.map(v=>vars[v].join(",")).sort().join(";"),rank=types.get(type)||0;types.set(type,rank+1);
-  const y=address(rank,g,u);
+  const y=placement==="type"?address(rank,g,u):placement==="spread"?address(ci,g,u):Array.from({length:u},(_,a)=>{
+    const counts=new Map();for(const v of ids){const c=vars[v][a];counts.set(c,(counts.get(c)||0)+1);}
+    return [...counts].sort((x,z)=>z[1]-x[1]||((x[0]-ci%g+g)%g)-((z[0]-ci%g+g)%g))[0]?.[0]??0;
+   });
+   ci++;
   for(const v of ids){
    let x=vars[v],key=x.join(",")+";"+y.join(","),i=pairs.get(key)||0;pairs.set(key,i+1);
    const S=slots[Number(BigInt(i)%L)],left=[],right=[];
@@ -47,7 +52,7 @@ function layout(n,clauses,g,k,r){
    degree+=d;
   }
  }
- return {n,g,k,r,u,M,vars,blocks:[...blocks.values()],degree,cutoff:Math.ceil(degree/u)};
+ return {n,g,k,r,placement,u,M,vars,blocks:[...blocks.values()],degree,cutoff:Math.ceil(degree/u)};
 }
 
 function interfaces(p,axis){
@@ -66,12 +71,12 @@ function interfaces(p,axis){
   // surjective representation of the actual side hint image, not its minimum size.
   // Tags must be checked in the local fibre, exactly one per assignment.
   const bits=side[0].size+side[1].size;
-  if(a===z){if(remote)throw Error("same-cluster remote");local[a].bits+=bits;continue;}
+  if(a===z){if(remote)throw Error("same-cluster remote");continue;}
   const key=a+":"+z;
-  if(!edges.has(key))edges.set(key,{a,z,bits:0,remote:0,blocks:0});
-  const e=edges.get(key);e.bits+=bits;e.remote+=remote;e.blocks++;
+  if(!edges.has(key))edges.set(key,{a,z,bits:0,remote:0,blocks:0,tags:new Set()});
+  const e=edges.get(key);for(const v of side[0])e.tags.add(v);for(const v of side[1])e.tags.add(v);e.bits=e.tags.size;e.remote+=remote;e.blocks++;
  }
- return {g:p.g,axis,edges:[...edges.values()],local,cutoff:p.cutoff};
+ return {g:p.g,axis,edges:[...edges.values()].map(({tags,...e})=>({...e,tags:[...tags]})),local,varColors:p.vars.map(v=>v[axis]),cutoff:p.cutoff};
 }
 
 function bound(bits,remote,cutoff){return (1n<<BigInt(bits))*prefix(remote,cutoff);}
@@ -80,10 +85,11 @@ function evaluatePlan(net,plan){
  const {g,edges,local,cutoff}=net;
  const groups=new Map(Array.from({length:g},(_,i)=>[i,new Set([i])]));
  const incident=S=>edges.filter(e=>S.has(e.a)!==S.has(e.z));
- const costs=es=>({bits:es.reduce((s,e)=>s+e.bits,0),remote:es.reduce((s,e)=>s+e.remote,0)});
+ const costs=es=>({bits:es.every(e=>Array.isArray(e.tags))?new Set(es.flatMap(e=>e.tags)).size:es.reduce((s,e)=>s+e.bits,0),remote:es.reduce((s,e)=>s+e.remote,0)});
  const weight=es=>{const x=costs(es);return bound(x.bits,x.remote,cutoff);};
  let peak=1n,joinPeak=1n,initial=1n,localWork=0n;
- for(let i=0;i<g;i++){let c=costs(incident(groups.get(i))),w=bound(c.bits,c.remote,cutoff);if(w>initial)initial=w;if(w>peak)peak=w;localWork+=w*(1n<<BigInt(local[i].bits+local[i].variables));}
+ for(let i=0;i<g;i++){let es=incident(groups.get(i)),c=costs(es),w=bound(c.bits,c.remote,cutoff);if(w>initial)initial=w;if(w>peak)peak=w;const ownTags=new Set(es.flatMap(e=>(e.tags||[])).filter(v=>net.varColors?.[v]===i)).size;
+   localWork+=(w>>BigInt(ownTags))*(1n<<BigInt(local[i].bits+local[i].variables));}
  let steps=[];
  function pair(a,b){
   const A=groups.get(a),B=groups.get(b);
@@ -125,7 +131,7 @@ function selfTest(){
  for(let seed=1;seed<=60;seed++){
   let st=seed;function rnd(n){st=(Math.imul(st,1664525)+1013904223)>>>0;return (st>>>8)%n;}
   const n=3+rnd(9),g=2+rnd(5),k=1+rnd(3),r=rnd(k),cs=Array.from({length:n},(_,i)=>[i+1,(i+1)%n+1,(i+2)%n+1]);
-  const p=layout(n,cs,g,k,r);
+  const p=layout(n,cs,g,k,r,["type","plurality","spread"][seed%3]);
   for(let a=0;a<p.u;a++){
    const net=interfaces(p,a),q=evaluatePlan(net),check=evaluatePlan(net,q.steps);
    assert(q.peak===check.peak&&q.joinPeak===check.joinPeak,"certificate replay");
@@ -138,13 +144,13 @@ function selfTest(){
 }
 function sweep(n=1000,seed=42){
  const cs=regularFixture(n,seed),rows=[];
- for(const g of [32,64,128])for(const k of [1,2,3])for(const r of [...new Set([0,k-1])]){
-  const p=layout(n,cs,g,k,r),axes=[];
+ for(const g of [32,64,128])for(const k of [1,2,3])for(const r of [...new Set([0,k-1])])for(const placement of ["type","plurality","spread"]){
+  const p=layout(n,cs,g,k,r,placement),axes=[];
   for(let a=0;a<p.u;a++){
    const net=interfaces(p,a),plan=evaluatePlan(net);
    axes.push({a,edges:net.edges.length,tagBits:net.edges.reduce((s,e)=>s+e.bits,0),remote:net.edges.reduce((s,e)=>s+e.remote,0),...plan});
   }
-  rows.push({g,k,r,cutoff:p.cutoff,axes});
+  rows.push({g,k,r,placement,cutoff:p.cutoff,axes});
  }
  return rows;
 }
