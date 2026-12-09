@@ -121,8 +121,10 @@ theorem scan_eval (regs : Fin 8 → Bool) (s t : Mask) (d : Nat)
     ∃ u rf, u ≤ 7*s.length+2 ∧
       Eval scan u (scanState regs s t 0 d) (scanState rf [] [] (miss s t) d) := by
   obtain ⟨u,rf,hu,he⟩ := loop_eval regs s t 0 d hl
-  exact ⟨1+u,readRegs rf 0 1 none,by omega,.seq (peek_eval regs s t 0 d) (by
-    simpa only [Nat.zero_add] using he)⟩
+  rw [Nat.zero_add] at he
+  change Eval loop u (ready regs s t 0 d)
+    (scanState (readRegs rf 0 1 none) [] [] (miss s t) d) at he
+  exact ⟨1+u,readRegs rf 0 1 none,by omega,.seq (peek_eval regs s t 0 d) he⟩
 
 /-- Positive distance can be decremented by consuming one unary token.
 The resulting state is exactly the existing arithmetic loader input. -/
