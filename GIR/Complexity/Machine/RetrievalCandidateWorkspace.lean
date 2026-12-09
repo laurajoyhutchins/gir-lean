@@ -50,6 +50,61 @@ theorem reset_eval (a : Data) :
   rw [reset_allowance] at hn
   exact ⟨n,b,he,hn,hs,hr,hf⟩
 
+
+/-- Each concrete bit instruction grows any one stack by at most one bit.
+This is a per-port bound: the growing output archive cannot inflate the
+scratch-space allowance. -/
+theorem instr_stack_growth {r s l : Nat} (instr : Instr r s l) (a : Cfg r s l) (j : Fin s) :
+    ((execInstr instr a).stacks j).length ≤ (a.stacks j).length+1 := by
+  cases instr <;> simp only [execInstr] <;> try omega
+  · rename_i k src next
+    by_cases h : j = k
+    · subst j; simp
+    · rw [Function.update_of_ne h]; omega
+  · rename_i k value present next
+    by_cases h : j = k
+    · subst j; simp [List.length_tail]
+      omega
+    · rw [Function.update_of_ne h]; omega
+
+theorem step_stack_growth {r s l : Nat} (p : Program r s l) {a b : Cfg r s l}
+    (h : step p a = some b) (j : Fin s) :
+    (b.stacks j).length ≤ (a.stacks j).length+1 := by
+  cases hp : a.pc with
+  | none => simp [step,hp] at h
+  | some label =>
+    simp [step,hp] at h
+    rw [← h]
+    exact instr_stack_growth _ _ _
+
+theorem trace_stack_growth {r s l : Nat} (p : Program r s l) {a b : Cfg r s l} {n : Nat}
+    (h : Trace p n a b) (j : Fin s) :
+    (b.stacks j).length ≤ (a.stacks j).length+n := by
+  induction h with
+  | refl a => simp
+  | cons hs ht ih =>
+    have hstep := step_stack_growth p hs j
+    omega
+
+theorem workBits_le (a : Data) (W : Nat)
+    (h : ∀ j ∈ workPorts, (a.stacks j).length ≤ W) :
+    workBits a ≤ workPorts.length*W := by
+  have aux : ∀ l : List (Fin 48), (∀ j ∈ l, (a.stacks j).length ≤ W) →
+      (l.map (fun j => (a.stacks j).length)).sum ≤ l.length*W := by
+    intro l
+    induction l with
+    | nil => simp
+    | cons j js ih =>
+      intro hj
+      have hj0 := hj j (by simp)
+      have hs := ih (fun i hi => hj i (by simp [hi]))
+      simp only [List.map_cons,List.sum_cons,List.length_cons,Nat.add_mul,Nat.one_mul]
+      omega
+  exact aux workPorts h
+
+#print axioms trace_stack_growth
+#print axioms workBits_le
+
 #print axioms reset_allowance
 #print axioms reset_eval
 end GIR.Complexity.RetrievalCandidateTraversal
