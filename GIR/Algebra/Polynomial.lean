@@ -27,6 +27,11 @@ def product (u : Nat) (ps : List Poly) : Poly := ps.foldl mul (scalar u 1)
 def owner (cap : Nat) (e : Exponent) : Option Nat :=
   (e.zipIdx.find? (fun (d,_) => d ≤ cap)).map Prod.snd
 
+/-- Canonical owner as a first-match index, shared by physical representations. -/
+theorem owner_eq_findIdx (cap : Nat) (e : Exponent) :
+    owner cap e = e.findIdx? (fun d => d ≤ cap) := by
+  simpa [owner] using (List.findIdx?_eq_fst_find?_zipIdx (xs := e) (p := fun d => decide (d ≤ cap))).symm
+
 private theorem sum_lower_of_all_gt (cap : Nat) (e : Exponent)
     (h : ∀ d ∈ e, cap < d) : e.length * (cap + 1) ≤ e.sum := by
   induction e with
@@ -67,6 +72,7 @@ theorem owner_exists_of_totalDegree_le (cap : Nat) (e : Exponent)
     rw [Nat.mul_add, Nat.mul_one] at hlower
     omega
 
+#print axioms owner_eq_findIdx
 #print axioms owner_exists_of_totalDegree_le
 
 

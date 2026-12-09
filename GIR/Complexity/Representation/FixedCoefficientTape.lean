@@ -1,47 +1,23 @@
 import GIR.Algebra.DenseResources
+import GIR.Foundations.FixedWidthBinary
 
 /-! Flat sign-magnitude coefficient cells. Width and index are runtime data;
 there are no exponent keys, separators, or variable-length records. -/
 namespace GIR.Complexity.FixedCoefficientTape
 
-/-- Little-endian fixed width magnitude. The caller proves that it fits. -/
-def magnitudeBits : Nat → Nat → List Bool
-  | 0, _ => []
-  | w+1, n => (n % 2 == 1) :: magnitudeBits w (n/2)
-
-def magnitudeValue : List Bool → Nat
-  | [] => 0
-  | b::bs => b.toNat + 2*magnitudeValue bs
-
-theorem magnitudeBits_length (w n : Nat) : (magnitudeBits w n).length = w := by
-  induction w generalizing n with
-  | zero => rfl
-  | succ w ih => simp [magnitudeBits, ih]
-
-theorem magnitudeBits_value (w n : Nat) (h : n < 2^w) :
-    magnitudeValue (magnitudeBits w n) = n := by
-  induction w generalizing n with
-  | zero => have hn : n = 0 := by simp at h; omega
-            simp [hn, magnitudeBits, magnitudeValue]
-  | succ w ih =>
-    have hd : n/2 < 2^w := (Nat.div_lt_iff_lt_mul (by decide)).2 (by simpa [Nat.pow_succ] using h)
-    simp only [magnitudeBits, magnitudeValue, ih _ hd]
-    have hm := Nat.mod_add_div n 2
-    rcases Nat.mod_two_eq_zero_or_one n with he | he <;> simp [he, Bool.toNat] at hm ⊢ <;> omega
-
 def encodeCell (w : Nat) (z : Int) : List Bool :=
-  decide (z < 0) :: magnitudeBits w z.natAbs
+  decide (z < 0) :: encodeCoord w z.natAbs
 
 def decodeCell : List Bool → Int
   | [] => 0
-  | s::bs => if s then -(magnitudeValue bs : Int) else (magnitudeValue bs : Int)
+  | s::bs => if s then -(decodeCoord bs : Int) else (decodeCoord bs : Int)
 
 @[simp] theorem encodeCell_length (w : Nat) (z : Int) : (encodeCell w z).length = w+1 := by
-  simp [encodeCell, magnitudeBits_length]
+  simp [encodeCell, encodeCoord_length]
 
 theorem decodeCell_encode (w : Nat) (z : Int) (h : z.natAbs < 2^w) :
     decodeCell (encodeCell w z) = z := by
-  simp only [encodeCell, decodeCell, magnitudeBits_value _ _ h, decide_eq_true_eq]
+  simp only [encodeCell, decodeCell, decode_encodeCoord _ _ h, decide_eq_true_eq]
   split
   · rw [Int.ofNat_natAbs_of_nonpos (by omega)]; omega
   · exact Int.ofNat_natAbs_of_nonneg (by omega)
@@ -163,7 +139,6 @@ example : encodeTable 3 [0,-3,5] = [false,false,false,false,true,true,true,false
 example : decodeCell (cellBits 3 1 (encodeTable 3 [0,-3,5])) = -3 := by decide
 example : replaceBits 3 1 (encodeTable 3 [0,-3,5]) (encodeCell 3 0) = encodeTable 3 [0,0,5] := by decide
 
-#print axioms magnitudeBits_value
 #print axioms decodeCell_encode
 #print axioms encodeTable_length
 #print axioms read_correct

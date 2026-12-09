@@ -10,10 +10,6 @@ def ownerScan (cap axis : Nat) (e : Exponent) : Bool :=
   !(e.take axis).any (fun d => d ≤ cap) &&
     (e[axis]?.any (fun d => d ≤ cap))
 
-theorem owner_eq_findIdx (cap : Nat) (e : Exponent) :
-    owner cap e = e.findIdx? (fun d => d ≤ cap) := by
-  simpa [owner] using (List.findIdx?_eq_fst_find?_zipIdx (xs := e) (p := fun d => decide (d ≤ cap))).symm
-
 theorem ownerScan_correct (cap axis : Nat) (e : Exponent) :
     ownerScan cap axis e = true ↔ owner cap e = some axis := by
   rw [owner_eq_findIdx]
@@ -39,7 +35,6 @@ example : ownerScan 2 2 [3,2,0] = false := by decide
 example : ownerScan 0 2 [1,1] = false := by decide
 example : ownerScan 0 0 [] = false := by decide
 
-#print axioms owner_eq_findIdx
 #print axioms ownerScan_correct
 #print axioms ownerScan_beq
 end GIR.Complexity

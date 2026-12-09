@@ -28,11 +28,6 @@ theorem dense_scalar (c a u : Nat) (z : Int) (i : Fin (cells c a)) :
     dense c a (scalar u z) i = z * pull c a (fun j => if j = i.val then 1 else 0) (List.replicate u 0) :=
   observe_scalar _ _ _
 
-/-- Reuse the canonical owner search, rather than introduce a new owner rule. -/
-theorem owner_findIdx (c : Nat) (e : Exponent) :
-    owner c e = e.findIdx? (fun d => d ≤ c) := by
-  simpa [owner] using (List.findIdx?_eq_fst_find?_zipIdx (xs := e) (p := fun d => decide (d ≤ c))).symm
-
 /-- Indexed multiplication of two quotient basis cells. -/
 def cellProduct (c a i j : Nat) : Option Nat :=
   (combine c a (decode c a i) (decode c a j)).map (index c a)
@@ -174,7 +169,7 @@ theorem cells_base_le (c a : Nat) : c+1 ≤ cells c a := by
 
 theorem project_owned_index (c a : Nat) (e : Exponent) :
     ((project c a e).any (fun p => decide (cells c a - (c+1) ≤ index c a p))) = (owner c e == some a) := by
-  rw [owner_findIdx]
+  rw [owner_eq_findIdx]
   induction a generalizing e with
   | zero =>
     cases e with
@@ -254,7 +249,6 @@ example : ownedTable 0 0 (dense 0 0 [([0,17],4),([1,0],9),([],8)]) = 4 := by dec
 #print axioms dense_add
 #print axioms dense_neg
 #print axioms dense_scalar
-#print axioms owner_findIdx
 #print axioms pull_mul
 #print axioms projected_mul_observe
 #print axioms dense_observe
