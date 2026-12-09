@@ -5,7 +5,7 @@ import {retrieval} from "./finite_symbolic_crossover.mjs";
 import {selfTestOrbit} from "./finite_orbit_allocation.mjs";
 function ceilDiv(a,b){return (a+b-1n)/b;}
 
-function ceilLog(x){if(x<1n)throw Error("positive integer");return (x-1n).toString(2).length;}
+function ceilLog(x){if(x<1n)throw Error("positive integer");return x===1n?0:(x-1n).toString(2).length;}
 
 function log2(x){let s=Math.max(0,x.toString(2).length-53);return Math.log2(Number(x>>BigInt(s)))+s;}
 
