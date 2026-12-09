@@ -12,6 +12,7 @@
 // Excluded candidates are NOT proved infeasible when excluded by evaluation limits.
 import { readFileSync } from "node:fs";
 import { screen, jointBlock, selfTestJoint } from "./finite_advice_domains.mjs";
+import { crossAxis, selfTestCross } from "./finite_cross_block_advice.mjs";
 import { pathToFileURL } from "node:url";
 function choose(n,j) {
   if(j<0||j>n)return 0n;
@@ -53,7 +54,7 @@ function popcount(x){let n=0;while(x){x&=x-1n;n++;}return n;}
 
 function direct(k,r,S,T){let m=popcount(S&~T);return m<=r?0n:(r%2===0?-1n:1n)*choose(m-1,r);}
 
-function estimate(n,clauses,{g,k,r,order="balanced",maxHintVisits=2000000,maxPairVisits=2000000,adviceBits=null,maxCluster=null,maxJointStates=4096,maxJointPairs=65536,maxJointCells=200000}){
+function estimate(n,clauses,{g,k,r,order="balanced",maxHintVisits=2000000,maxPairVisits=2000000,adviceBits=null,maxCluster=null,maxJointStates=4096,maxJointPairs=65536,maxJointCells=200000,cross=false,crossLimits={}}){
   const M=validate(n,clauses);
   if(!Number.isSafeInteger(g)||g<2||g>128||!Number.isSafeInteger(k)||k<1||k>64||!Number.isSafeInteger(r)||r<0||r>=k||!["balanced","radix"].includes(order))throw Error("invalid parameters");
   if(!Number.isSafeInteger(maxHintVisits)||maxHintVisits<0||!Number.isSafeInteger(maxPairVisits)||maxPairVisits<0|| (adviceBits!==null&&(!Number.isSafeInteger(adviceBits)||adviceBits<0))||(maxCluster!==null&&(!Number.isSafeInteger(maxCluster)||maxCluster<0)))throw Error("invalid limits");
@@ -129,20 +130,34 @@ function estimate(n,clauses,{g,k,r,order="balanced",maxHintVisits=2000000,maxPai
   const prunedVisits=A*B.reduce((s,b,a)=>s+b*E[a]*prefix(remoteCounts[a],cutoff),0n);
   const jointVisits=D*jointPairs.reduce((s,b,a)=>s+b*E[a],0n);
   const jointPrunedVisits=jointPairs.reduce((s,b,a)=>s+b*E[a]*prefix(remoteCounts[a],cutoff),0n);
-  return {...base,status:"estimated",jointA,jointPairs,jointFullExact,jointPairExact,jointPacketBits:jointFullExact?jointPacketBits:null,jointVisits,jointPrunedVisits,log2JointVisits:log2(jointVisits),n,M,types:types.size,pairs:pairs.size,blocks:blocks.size,pairVisits,hintCount,bits,splitBits,A,B,maxLoad,load,sumDegree,maxDegree,nonzeroTerms,remoteCounts,cutoff,D,E,visits,prunedVisits,log2Visits:log2(visits),log2RelativeToAssignments:log2(visits)-n};
+  let crossResult=null;
+  if(cross){
+    const axes=[];let crossVisits=0n,bucketVisits=0n,bucketPreparationVisits=0n;
+    for(let a=0;a<u;a++){
+      const x=crossAxis([...blocks.values()],vars,g,u,r,a,crossLimits);
+      if(x.status==="excluded"){crossResult={status:"excluded",axis:a,reason:x.reason};break;}
+      if(x.clusters.some((c,s)=>c.count>(1n<<BigInt(load[a][s]))))throw Error("cross-domain exceeds Boolean cube");
+      const bucket=load[a].reduce((z,v,s)=>z+(1n<<BigInt(v))*(x.global/x.clusters[s].count),0n);
+      crossVisits+=x.global*E[a];bucketVisits+=bucket;bucketPreparationVisits+=E[a];
+      axes.push({...x,bucket});
+    }
+    if(crossResult===null)crossResult={status:"estimated",axes,visits:D*crossVisits,bucketVisits:D*bucketVisits,bucketPreparationVisits,log2Visits:log2(D*crossVisits),log2BucketVisits:log2(D*bucketVisits)};
+  }
+  return {...base,status:"estimated",crossResult,jointA,jointPairs,jointFullExact,jointPairExact,jointPacketBits:jointFullExact?jointPacketBits:null,jointVisits,jointPrunedVisits,log2JointVisits:log2(jointVisits),n,M,types:types.size,pairs:pairs.size,blocks:blocks.size,pairVisits,hintCount,bits,splitBits,A,B,maxLoad,load,sumDegree,maxDegree,nonzeroTerms,remoteCounts,cutoff,D,E,visits,prunedVisits,log2Visits:log2(visits),log2RelativeToAssignments:log2(visits)-n};
 }
 
 function optimize(n,clauses,{gs=[2,3,4],ks=[1,2,3,4,5,6],orders=["balanced","radix"],objective="cartesian",...limits}={}){
-  validate(n,clauses);if(!["cartesian","joint"].includes(objective))throw Error("invalid objective");
-  const score=c=>objective==="joint"?c.jointVisits:c.visits;
+  validate(n,clauses);if(!["cartesian","joint","cross","bucket"].includes(objective))throw Error("invalid objective");
+  const score=c=>objective==="joint"?c.jointVisits:objective==="cross"?c.crossResult.visits:objective==="bucket"?c.crossResult.bucketVisits+c.crossResult.bucketPreparationVisits:c.visits;
   let candidates=[],excluded=[],best=null;
   for(const g of gs)for(const k of ks)for(const order of orders)for(let r=0;r<k;r++){
-    let c=estimate(n,clauses,{g,k,r,order,...limits});
+    let c=estimate(n,clauses,{g,k,r,order,...limits,cross:limits.cross||["cross","bucket"].includes(objective)});
     if(c.status==="excluded"){excluded.push(c);continue;}
+    if(["cross","bucket"].includes(objective)&&c.crossResult.status==="excluded"){excluded.push({...c,status:"excluded",reason:c.crossResult.reason});continue;}
     candidates.push(c);
     if(!best||score(c)<score(best))best=c;
   }
-  return {objective:objective+" unpruned local assignment visit bound; not bit cost",best,candidates,excluded};
+  return {objective:objective+" local assignment visit model (bucket includes assignment indexing); not bit cost",best,candidates,excluded};
 }
 
 function fixture(n){return Array.from({length:n},(_,i)=>[i+1,(i+1)%n+1,(i+2)%n+1]);}
@@ -157,7 +172,7 @@ function selfTest(){
     }
   }
   for(const n of [0,1,3,9,20]){
-    const c=estimate(n,fixture(n),{g:3,k:2,r:1});
+    const c=estimate(n,fixture(n),{g:3,k:2,r:1,cross:true});
     check(c.status==="estimated","fixture accepted");
     check(c.load.every(row=>row.reduce((a,b)=>a+b,0)===n),"cluster partition");
     check(c.load.every(row=>Math.max(...row)-Math.min(...row)<=1),"balanced placement");
@@ -167,6 +182,9 @@ function selfTest(){
     check(c.prunedVisits<=c.visits,"pruning bound");
     check(c.jointA<=c.A&&c.jointVisits<=c.visits,"joint compression bound");
     check(c.jointPrunedVisits<=c.jointVisits,"joint pruning bound");
+    check(c.crossResult.status==="estimated","cross domain");
+    check(c.crossResult.bucketVisits<=c.crossResult.visits,"bucket visits");
+    check(c.crossResult.axes.every((x,a)=>x.global<=1n<<BigInt(n)),"cross Boolean bound");
   }
   const z=estimate(0,[],{g:2,k:1,r:0});check(z.A===1n&&z.D===1n&&z.visits===4n,"empty convention");
   const p=estimate(3,fixture(3),{g:2,k:2,r:1,maxHintVisits:0});check(p.status==="excluded","limit exclusion");
@@ -176,7 +194,7 @@ function selfTest(){
 export { estimate, optimize, selfTest };
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   const args=process.argv.slice(2);
-  if(args[0]==="--test"){console.log(selfTest());console.log(selfTestJoint());}
+  if(args[0]==="--test"){console.log(selfTest());console.log(selfTestJoint());console.log(selfTestCross());}
   else if(args[0]==="--screen"){
     const p=Number(args[1]),q=Number(args[2]),ks=args.slice(3).map(Number);
     console.log(JSON.stringify(ks.map(k=>screen(k,p,q)),null,2));
