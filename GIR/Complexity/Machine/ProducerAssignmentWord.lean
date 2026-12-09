@@ -36,7 +36,13 @@ def ready (r : Fin 4 → Bool) (members bits out : List Bool) : Data :=
 
 theorem readMember_eval (r : Fin 4 → Bool) (members bits out : List Bool) :
     Eval readMember 1 (state r members bits out) (ready r members bits out) := by
-  cases members <;> exact .base (.atom _ _)
+  have he : (StructuredProgram.Atom.pop (0 : Fin 3) (0 : Fin 4) 1).eval (state r members bits out) =
+      ready r members bits out := by
+    apply congrArg₂ StructuredProgram.State.mk
+    · rfl
+    · funext i; fin_cases i <;> rfl
+  rw [← he]
+  exact .base (.atom _ _)
 
 theorem falseBody_eval (r : Fin 4 → Bool) (ms bs out : List Bool) :
     ∃ q, Eval body 4 (ready r (false::ms) bs out) (ready q ms bs (false::out)) := by
@@ -85,7 +91,8 @@ theorem loop_eval (r : Fin 4 → Bool) (members bits out : List Bool)
       obtain ⟨z,he⟩ := ih q bits (false::out) hl
       refine ⟨z,?_⟩
       have he' := Eval.while_true (by rfl : (ready r (false::ms) bits out).regs 1 = true) hb he
-      convert he' using 1 <;> simp [expand] <;> omega
+      rw [show 5*(false::ms).length+1 = 4+(5*ms.length+1)+1 by simp; omega]
+      exact he'
     | true =>
       cases bits with
       | nil => simp at h
@@ -95,7 +102,8 @@ theorem loop_eval (r : Fin 4 → Bool) (members bits out : List Bool)
         obtain ⟨z,he⟩ := ih q bs (v::out) hl
         refine ⟨z,?_⟩
         have he' := Eval.while_true (by rfl : (ready r (true::ms) (v::bs) out).regs 1 = true) hb he
-        convert he' using 1 <;> simp [expand] <;> omega
+        rw [show 5*(true::ms).length+1 = 4+(5*ms.length+1)+1 by simp; omega]
+        exact he'
 
 theorem command_eval (r : Fin 4 → Bool) (members bits : List Bool)
     (h : bits.length = members.countP id) :
@@ -175,7 +183,8 @@ theorem reversed_command_eval (r : Fin 4 → Bool) (ms bs : List Bool)
       (state r ms.reverse bs.reverse []) (ready q [] [] (dense ms bs)) := by
   have hr : bs.reverse.length = ms.reverse.countP id := by simpa using h
   obtain ⟨q,he⟩ := command_eval r ms.reverse bs.reverse hr
-  simpa only [List.length_reverse,expand_reversed ms bs h] using Exists.intro q he
+  rw [List.length_reverse,expand_reversed ms bs h] at he
+  exact ⟨q,he⟩
 
 #print axioms command_eval
 #print axioms expand_reversed

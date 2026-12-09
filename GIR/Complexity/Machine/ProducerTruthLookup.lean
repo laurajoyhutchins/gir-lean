@@ -23,11 +23,23 @@ def ready (r : Fin 4 → Bool) (xs ix : List Bool) : Data :=
 
 theorem readIndex_eval (r : Fin 4 → Bool) (xs ix : List Bool) :
     Eval readIndex 1 (state r xs ix) (ready r xs ix) := by
-  cases ix <;> exact .base (.atom _ _)
+  have he : (StructuredProgram.Atom.pop (1 : Fin 2) (0 : Fin 4) 1).eval (state r xs ix) =
+      ready r xs ix := by
+    apply congrArg₂ StructuredProgram.State.mk
+    · rfl
+    · funext i; fin_cases i <;> rfl
+  rw [← he]
+  exact .base (.atom _ _)
 
 theorem readBit_eval (r : Fin 4 → Bool) (v : Bool) (xs ix : List Bool) :
-    Eval readBit 1 (state r (v::xs) ix) (state (readRegs r 2 3 (some v)) xs ix) :=
-  .base (.atom _ _)
+    Eval readBit 1 (state r (v::xs) ix) (state (readRegs r 2 3 (some v)) xs ix) := by
+  have he : (StructuredProgram.Atom.pop (0 : Fin 2) (2 : Fin 4) 3).eval (state r (v::xs) ix) =
+      state (readRegs r 2 3 (some v)) xs ix := by
+    apply congrArg₂ StructuredProgram.State.mk
+    · rfl
+    · funext i; fin_cases i <;> rfl
+  rw [← he]
+  exact .base (.atom _ _)
 
 theorem loop_eval (r : Fin 4 → Bool) (pre xs : List Bool) :
     ∃ q, Eval loop (3*pre.length+1)

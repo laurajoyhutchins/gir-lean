@@ -311,5 +311,9 @@ import GIR.Complexity.Representation.AddressMismatchSpec
 import GIR.Complexity.Mathematical.NestedExecutionArithmetic
 import GIR.Complexity.Mathematical.ScheduledExecutionEnvelope
 import GIR.Complexity.Machine.ProducerCheckRowFrame
+import GIR.Complexity.Machine.ProducerSelectorBlock
+import GIR.Complexity.Machine.ProducerSelectorBlockLoad
+import GIR.Complexity.Machine.ProducerSelectorMask
+import GIR.Complexity.Machine.ProducerSelectorRoute
 
 /-! Public import root. No final ETH theorem is asserted. -/
