@@ -99,9 +99,9 @@ theorem loadSingleton_eval {r s : Nat} (p : Ports r s) (v : Valid p)
     · rw [copyWord_output,hbs,hbn]
       simp [radixWords,radixWord]
     · exact (copyWord_stack_frame p src p.remaining p.budget b v.rb.symm).trans (by
-        simp (config := {zetaDelta := true}) [StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,StructuredProgram.State.ofCfg,execInstr,Function.update_same,Function.update_noteq,v.rb.symm,hb])
+        simp (config := {zetaDelta := true}) [StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,StructuredProgram.State.ofCfg,execInstr,Function.update_same,Function.update_noteq,v.rb.symm,hb,radixWords])
     · exact (copyWord_stack_frame p src p.remaining p.path b v.rp.symm).trans (by
-        simp (config := {zetaDelta := true}) [StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,StructuredProgram.State.ofCfg,execInstr,Function.update_same,Function.update_noteq,v.rp.symm,hp])
+        simp (config := {zetaDelta := true}) [StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,StructuredProgram.State.ofCfg,execInstr,Function.update_same,Function.update_noteq,v.rp.symm,hp,radixWords])
   · exact (copyWord_stack_frame p src p.remaining src b hsr).trans hbs
   · exact (copyWord_stack_frame p src p.remaining tmp b htr).trans hbt
 

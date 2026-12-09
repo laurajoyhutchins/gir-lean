@@ -1,6 +1,7 @@
 import GIR.Complexity.Machine.ProducerAdviceArchive
 import GIR.Complexity.Machine.ProducerLayout
 import GIR.Complexity.Machine.ProducerControllerAdmission
+import GIR.Complexity.Machine.ProducerClusterWidth
 
 /-! Diagnostic fixtures run the actual compiled fixed instruction table.
 Fuel is only a test termination guard; it is not a machine cost theorem. -/
@@ -104,5 +105,23 @@ def admissionCheck (cmd : Cmd 4 5) (source : List Bool)
 #guard admissionCheck (loadAssignments ports 3 4) [] [] []
 #guard admissionCheck (loadAssignments ports 3 4) (List.replicate 6 true)
   (List.replicate 6 true) (List.replicate 6 true)
+
+def clusterWidthCheck (labels : List Nat) (color : Nat) : Bool :=
+  let binary := OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.binaryNat
+  let p := compiled GIR.Complexity.ProducerClusterWidth.command 0 6
+  let c : BitProgram.Cfg 7 7 _ := ⟨some p.entry,fun _ => false,
+    fun i => if i = 0 then ProgramEncoding.encodeRecords (labels.map binary)
+      else if i = 2 then (binary color).reverse else []⟩
+  let f := runFor p 20000 c
+  f.pc.isNone && f.stacks 0 == [] && f.stacks 1 == [] &&
+    f.stacks 2 == (binary color).reverse && f.stacks 3 == [] && f.stacks 4 == [] &&
+    f.stacks 5 == (labels.map (· == color)).reverse &&
+    f.stacks 6 == List.replicate (labels.countP (· == color)) true
+
+#guard clusterWidthCheck [] 0
+#guard clusterWidthCheck [0,1,2,0,3] 0
+#guard clusterWidthCheck [7,7,0,2,7] 7
+#guard clusterWidthCheck [0,1,2] 6
+#guard clusterWidthCheck [3,3,3,3] 3
 
 end GIR.Complexity.ProducerControl.Fixtures

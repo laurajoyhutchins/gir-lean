@@ -11,6 +11,7 @@ separate, explicitly charged input-preparation obligation. -/
 namespace GIR.Complexity.ProducerClusterWidth
 open OAI.Algorithms.SubexponentialSAT
 open BitProgram StructuredCalls ProgramEncoding GIR.Geography GIR.Counting
+open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 
 abbrev Data := State 7 7
 abbrev Code := Cmd 7 7
@@ -79,7 +80,7 @@ theorem callback_contract (query : List Bool) :
     ExecCNFMembership.callback_eval view h3 h4
   have h1 : view.stacks 1 = bits.reverse := RecordPrograms.state_payload ports base _ _ _ _ _
   have h0 : view.stacks 0 = tail := RecordPrograms.state_source ports base _ _ _ _ _
-  rw [h1,h2,List.length_reverse,List.length_reverse] at ht
+  simp only [h1,h2,List.length_reverse] at ht
   let mid := embedState id eqStacks d e
   have hm : Eval compare (t+1) d mid :=
     eval_liftCommand_from_state ExecCNFMembership.callback 1 4 id eqStacks d
@@ -197,9 +198,9 @@ theorem command_eval (query : List Bool) (records : List (List Bool)) (suffix : 
 /-- The selected-axis archive contains coordinates, not membership bits
 or a precomputed cluster width. -/
 def coordinateRecords (p : GIR.Geography.Prepared) (axis : Nat) : List (List Bool) :=
-  p.placement.variables.map (fun address => BatchRecordModel.binaryNat address[axis]!)
+  p.placement.variables.map (fun address => binaryNat address[axis]!)
 
-theorem binary_eq (a b : Nat) : BatchRecordModel.binaryNat a = BatchRecordModel.binaryNat b ↔ a = b := by
+theorem binary_eq (a b : Nat) : binaryNat a = binaryNat b ↔ a = b := by
   constructor
   · intro h
     have hv := congrArg BinaryArithmetic.toNat h
@@ -207,7 +208,7 @@ theorem binary_eq (a b : Nat) : BatchRecordModel.binaryNat a = BatchRecordModel.
   · intro h; rw [h]
 
 theorem coordinateCount_eq (p : GIR.Geography.Prepared) (axis color : Nat) :
-    (coordinateRecords p axis).countP (fun bits => decide (bits = BatchRecordModel.binaryNat color)) =
+    (coordinateRecords p axis).countP (fun bits => decide (bits = binaryNat color)) =
       GIR.Complexity.clusterVariableCount (preparedView p) axis color := by
   rw [GIR.Complexity.clusterVariableCount_eq_countP]
   unfold coordinateRecords
@@ -218,19 +219,19 @@ theorem coordinateCount_eq (p : GIR.Geography.Prepared) (axis color : Nat) :
 
 theorem prepared_command_eval (p : GIR.Geography.Prepared) (axis color : Nat) (d : Data)
     (hs : d.stacks 0 = encodeRecords (coordinateRecords p axis))
-    (hp : d.stacks 1 = []) (hq : Invariant (BatchRecordModel.binaryNat color) d)
+    (hp : d.stacks 1 = []) (hq : Invariant (binaryNat color) d)
     (hm : d.stacks 5 = []) (hw : d.stacks 6 = []) :
     ∃ t next, t ≤ 3+RecordPrograms.budget
-      (fun bits => 20*(bits.length+(BatchRecordModel.binaryNat color).length+1)+5) (coordinateRecords p axis) ∧
+      (fun bits => 20*(bits.length+(binaryNat color).length+1)+5) (coordinateRecords p axis) ∧
       Eval command t d next ∧ next.stacks 0 = [] ∧ next.stacks 1 = [] ∧
-      Invariant (BatchRecordModel.binaryNat color) next ∧
+      Invariant (binaryNat color) next ∧
       next.stacks 5 = ((p.placement.variables.map fun addr => addr[axis]! == color)).reverse ∧
       next.stacks 6 = List.replicate (GIR.Complexity.clusterVariableCount (preparedView p) axis color) true := by
   obtain ⟨t,next,ht,he,h0,h1,hi,hmask,hwidth⟩ :=
-    command_eval (BatchRecordModel.binaryNat color) (coordinateRecords p axis) [] d
+    command_eval (binaryNat color) (coordinateRecords p axis) [] d
       (by simpa using hs) hp hq
   rw [coordinateCount_eq,hw,List.append_nil] at hwidth
-  refine ⟨t,next,ht,he,h0,h1,hi,?_,hwidth⟩
+  refine ⟨t,next,ht,he,by simpa using h0,h1,hi,?_,hwidth⟩
   rw [hmask,hm,List.append_nil]
   simp [coordinateRecords,List.map_map,Function.comp_def,binary_eq,beq_iff_eq]
 

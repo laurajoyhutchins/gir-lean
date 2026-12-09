@@ -169,6 +169,7 @@ import GIR.Complexity.Machine.ProducerFrameComposition
 import GIR.Complexity.Machine.ProducerStages
 import GIR.Complexity.Machine.ProducerLayout
 import GIR.Complexity.Machine.ProducerControllerAdmission
+import GIR.Complexity.Machine.ProducerClusterWidth
 import GIR.Complexity.Machine.ProducerControlFixtures
 
 /-! Public import root. No final ETH theorem is asserted. -/
