@@ -235,6 +235,125 @@ theorem reservePolynomial_uniform (K p : Nat) :
     _ = (K*16^p)*(executionEnvelope n F)^p := by rw [Nat.mul_pow,Nat.mul_assoc]
     _ ≤ _ := hA n F hw ht
 
+open GIR.Complexity.NestedExecutionArithmetic
+
+/-- Fixed worst-case stage list for the actual eight-layer controller
+nest. Each localWork allowance represents all work outside the child
+controller, including resets, archive copies and branch dispatch.
+The factor and occupied-slot radices vary across visits, so use their
+proved maximum dimensions, not the radix of an arbitrarily chosen visit.
+Any extra internal enumeration in a service is charged to localWork. -/
+def stages (r N : Nat) (f : GIR.CNF.Formula) (localWork : Nat) : List Stage :=
+  let s := preparedView (scheduledPrepared 1 r r N f)
+  let F := s.predicates.length+s.incidences.length
+  let advice := Stage.mk (adviceNodeCount s.domains)
+    (3*(s.domains.map List.length).sum+13) localWork
+  let singleton := fun m => Stage.mk (1+m) (3*m+13) localWork
+  [advice, singleton s.width, advice,
+    ⟨maskNodeCount s.incidences.length (scheduledCap 1 r r N),11,localWork⟩,
+    singleton s.colors,
+    ⟨2*2^(clusterBound 1 r r N),11,localWork⟩,
+    singleton F, singleton (3*N)]
+
+def budget (r N : Nat) (f : GIR.CNF.Formula) (localWork : Nat) : Nat :=
+  nested (stages r N f localWork) localWork
+
+theorem stages_length (r N : Nat) (f : GIR.CNF.Formula) (L : Nat) :
+    (stages r N f L).length = 8 := rfl
+
+/-- All numeric stage maxima, including the unpruned assignment reserve,
+are covered by the same reserve. The local allowance is an explicit
+hypothesis, not an assumed executable service. -/
+theorem stages_admitted (r N : Nat) (f : GIR.CNF.Formula) (S : Nat)
+    (hr : 3 ≤ r) (hv : validGraph N (f.map (List.map Prod.fst)) = true)
+    (hS : reserve r N f ≤ S) :
+    ∀ st ∈ stages r N f S, Admitted (reserve r N f) S st := by
+  let p := scheduledPrepared 1 r r N f
+  let s := preparedView p
+  let R := reserve r N f
+  let M := ProducerResources.producerDimension r N f
+  let E := UniformCount.enumerationCharge r N f
+  let C := UniformCount.consumerAllowance r N f
+  let B := 2^(clusterBound 1 r r N)
+  have hR : R = 16*(E+C+M+B+1) := rfl
+  have hs := scheduled_bounds r N f hr hv
+  have hnum := numericDimension_le r N f
+  change 3*N+1 ≤ M at hnum
+  have hassign : 2*B ≤ R := by omega
+  have hslots : 1+3*N ≤ R ∧ 3*(3*N)+13 ≤ R := by omega
+  have hF := hs.factorLoop (s.predicates.length+s.incidences.length) (by rfl)
+  have hadvice : Admitted R S ⟨adviceNodeCount s.domains,
+      3*(s.domains.map List.length).sum+13,S⟩ :=
+    ⟨hs.adviceNodes,hs.adviceSurcharge.trans hS,Nat.le_refl _⟩
+  have haxis : Admitted R S ⟨1+s.width,3*s.width+13,S⟩ :=
+    ⟨hs.axisNodes,hs.axisSurcharge.trans hS,Nat.le_refl _⟩
+  have hmask : Admitted R S ⟨maskNodeCount s.incidences.length
+      (scheduledCap 1 r r N),11,S⟩ :=
+    ⟨hs.maskNodes,hs.maskSurcharge.trans hS,Nat.le_refl _⟩
+  have hcolor : Admitted R S ⟨1+s.colors,3*s.colors+13,S⟩ :=
+    ⟨hs.colorNodes,hs.colorSurcharge.trans hS,Nat.le_refl _⟩
+  have hassignment : Admitted R S ⟨2*B,11,S⟩ :=
+    ⟨hassign,hs.maskSurcharge.trans hS,Nat.le_refl _⟩
+  have hfactor : Admitted R S ⟨1+(s.predicates.length+s.incidences.length),
+      3*(s.predicates.length+s.incidences.length)+13,S⟩ :=
+    ⟨hF.1,hF.2.trans hS,Nat.le_refl _⟩
+  have hcand : Admitted R S ⟨1+3*N,3*(3*N)+13,S⟩ :=
+    ⟨hslots.1,hslots.2.trans hS,Nat.le_refl _⟩
+  intro st hm
+  simp only [stages,List.mem_cons,List.not_mem_nil,or_false] at hm
+  rcases hm with h|h|h|h|h|h|h|h <;> subst st
+  · exact hadvice
+  · exact haxis
+  · exact hadvice
+  · exact hmask
+  · exact hcolor
+  · exact hassignment
+  · exact hfactor
+  · exact hcand
+
+/-- The explicit scheduled eight-layer numerical budget. A proof that
+the closed producer's Eval is dominated by this budget still requires
+the concrete service contracts; no such trace is constructed here. -/
+theorem budget_polynomial (r N : Nat) (f : GIR.CNF.Formula) (K p : Nat)
+    (hr : 3 ≤ r) (hv : validGraph N (f.map (List.map Prod.fst)) = true)
+    (hK : 1 ≤ K) (hp : 1 ≤ p) :
+    budget r N f (K*(reserve r N f)^p) ≤
+      (K*8^8)*(reserve r N f)^(p+8) := by
+  let R := reserve r N f
+  let S := K*R^p
+  have hR := reserve_pos r N f
+  have hpow : R ≤ R^p := by
+    have h := Nat.pow_le_pow_right (by omega : 0 < R) hp
+    simpa only [Nat.pow_one] using h
+  have hS : R ≤ S := hpow.trans (by
+    simpa only [Nat.one_mul] using Nat.mul_le_mul_right (R^p) hK)
+  exact polynomial_le R K p S (stages r N f S) hR hK (Nat.le_refl _)
+    (stages_admitted r N f S hr hv hS) (by rw [stages_length])
+
+/-- The scheduled controller budget inherits a uniform subexponential
+rate with no new parameter-dependent polynomial exponent. -/
+theorem budget_uniform (K p : Nat) (hK : 1 ≤ K) (hp : 1 ≤ p) :
+    ∃ A : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
+      ∀ n (F : OAI.Algorithms.SubexponentialSAT.SAT.CNF (Fin n)),
+        OAI.Algorithms.SubexponentialSAT.SAT.WidthAtMost 3 F →
+        SparsePriority.select F (scheduleThreshold n) = none →
+        let t := GIR.SAT.Occurrence.reduce n (toGIR (canonicalRaw F))
+        let r := scheduleRate n
+        budget r t.n t.formula (K*(reserve r t.n t.formula)^p) ≤
+          A*(n+3)^(390*(p+8))*2^(H n) := by
+  obtain ⟨A,H,hH,hA⟩ := reservePolynomial_uniform (K*8^8) (p+8)
+  obtain ⟨C,hC⟩ := UniformCount.terminal_dimensions
+  refine ⟨A,H,hH,?_⟩
+  intro n F hw ht
+  let t := GIR.SAT.Occurrence.reduce n (toGIR (canonicalRaw F))
+  obtain ⟨_,_,hv⟩ := hC n F hw ht
+  exact (budget_polynomial (scheduleRate n) t.n t.formula K p
+    (scheduleRate_ge n) hv hK hp).trans (hA n F hw ht)
+
+#print axioms stages_admitted
+#print axioms budget_polynomial
+#print axioms budget_uniform
+
 #print axioms adviceRadixSum_le
 #print axioms adviceDomainCount_le_sum
 #print axioms numericDimension_le
