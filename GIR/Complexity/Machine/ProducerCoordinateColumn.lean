@@ -1,4 +1,5 @@
 import GIR.Complexity.Machine.ProducerIndexedRecord
+import GIR.Complexity.Machine.ProducerArchiveCopy
 import GIR.Complexity.Machine.ProducerFrameMachine
 import OAI.Algorithms.SubexponentialSAT.ProgramStateFrames
 
@@ -164,5 +165,175 @@ theorem rowCommand_eval (pre : List (List Bool)) (selected : List Bool)
   · exact (nf 5 (by decide)).trans ((ef 5 (by decide)).trans c5')
   · exact embedState_stack writerRegs writerStacks e out writerStacks_inj 2
 
+
+abbrev Data := State 8 8
+abbrev Code := Cmd 8 8
+
+def ports : RecordPrograms.Ports 8 8 where
+  tag := 5
+  present := 6
+  found := 7
+  source := 0
+  payload := 1
+  tag_ne_present := by decide
+  found_ne_tag := by decide
+  found_ne_present := by decide
+  source_ne_payload := by decide
+
+def rowRegs : Fin 5 → Fin 8 := Fin.castAdd 3
+def rowStacks : Fin 7 → Fin 8 := Fin.succ
+theorem rowRegs_inj : Function.Injective rowRegs := Fin.castAdd_injective 5 3
+theorem rowStacks_inj : Function.Injective rowStacks := Fin.succ_injective 7
+
+def callback : Code := liftCommand rowCommand 0 6 rowRegs rowStacks
+
+def Invariant (axis : Nat) (d : Data) : Prop :=
+  d.stacks 2 = radixWord axis ∧ d.stacks 3 = [] ∧ d.stacks 4 = [] ∧
+  d.stacks 5 = [] ∧ d.stacks 6 = []
+
+/-- Pure specification of the selected coordinate, used only in the
+callback proof. The executable command uses the index stack. -/
+def pick (axis : Nat) (bits : List Bool) : List Bool :=
+  ((readRecords bits).map (fun p => (p.1.drop axis).headD [])).getD []
+
+theorem pick_encoded (pre : List (List Bool)) (selected : List Bool)
+    (rest : List (List Bool)) :
+    pick pre.length (encodeRecords (pre++selected::rest)) = selected := by
+  simp [pick]
+
+def ValidRow (axis : Nat) (bits : List Bool) : Prop :=
+  ∃ (pre : List (List Bool)) (selected : List Bool) (rest : List (List Bool)),
+    pre.length = axis ∧ bits = encodeRecords (pre++selected::rest)
+
+def Effect (axis : Nat) (bits : List Bool) (a b : Data) : Prop :=
+  b.stacks 7 = true::(Encoding.frame (pick axis bits) ++ a.stacks 7)
+
+def rowCost (axis : Nat) (bits : List Bool) : Nat := 40*(bits.length+axis+1)+41
+
+theorem callback_contract (axis : Nat) :
+    RecordPrograms.CallbackContractWithOn ports callback (fun _ => false)
+      (rowCost axis) (Invariant axis) (Effect axis) (ValidRow axis) := by
+  intro bits tail base valid inv
+  obtain ⟨pre,selected,rest,hpre,rfl⟩ := valid
+  subst axis
+  let payload := encodeRecords (pre++selected::rest)
+  let d := RecordPrograms.state ports base false true false tail payload.reverse
+  let view := projectState rowRegs rowStacks d
+  have frame (i : Fin 8) (h0 : i ≠ 0) (h1 : i ≠ 1) :
+      d.stacks i = base.stacks i :=
+    RecordPrograms.state_stack_frame ports base false true false tail payload.reverse i h0 h1
+  rcases inv with ⟨h2,h3,h4,h5,h6⟩
+  have ready : RowReady payload pre.length (base.stacks 7) view := by
+    constructor
+    · exact RecordPrograms.state_payload ports base false true false tail payload.reverse
+    · exact (frame 2 (by decide) (by decide)).trans h2
+    · exact (frame 3 (by decide) (by decide)).trans h3
+    · exact (frame 4 (by decide) (by decide)).trans h4
+    · exact (frame 5 (by decide) (by decide)).trans h5
+    · exact (frame 6 (by decide) (by decide)).trans h6
+    · exact frame 7 (by decide) (by decide)
+  obtain ⟨t,e,ht,he,e0,e1,e2,e3,e4,e5,e6⟩ :=
+    rowCommand_eval pre selected rest (base.stacks 7) view ready
+  let next := embedState rowRegs rowStacks d e
+  have hrun := eval_liftCommand_from_state rowCommand 0 6 rowRegs rowStacks d
+    rowRegs_inj rowStacks_inj he
+  have nf (i : Fin 7) : next.stacks (rowStacks i) = e.stacks i :=
+    embedState_stack rowRegs rowStacks d e rowStacks_inj i
+  have n0 : next.stacks 0 = tail := by
+    have h : next.stacks 0 = d.stacks 0 := by
+      apply embedState_stack_frame
+      rintro ⟨j,hj⟩
+      exact (Fin.succ_ne_zero j) hj
+    exact h.trans (RecordPrograms.state_source ports base false true false tail payload.reverse)
+  have nr (i : Fin 8) (hi : ∀ j, rowRegs j ≠ i) : next.regs i = d.regs i := by
+    apply embedState_register_frame
+    rintro ⟨j,hj⟩
+    exact hi j hj
+  have hself : RecordPrograms.state ports next false true false tail [] = next := by
+    apply RecordPrograms.state_eq_self
+    · exact (nr 5 (by decide)).trans (RecordPrograms.state_tag ports base false true false tail payload.reverse)
+    · exact (nr 6 (by decide)).trans (RecordPrograms.state_present ports base false true false tail payload.reverse)
+    · exact (nr 7 (by decide)).trans (RecordPrograms.state_found ports base false true false tail payload.reverse)
+    · exact n0
+    · exact (nf 0).trans e0
+  refine ⟨t+1,next,?_,?_,?_,?_⟩
+  · unfold rowCost
+    omega
+  · exact ⟨(nf 1).trans e1,(nf 2).trans e2,(nf 3).trans e3,(nf 4).trans e4,(nf 5).trans e5⟩
+  · unfold Effect
+    rw [pick_encoded]
+    exact (nf 6).trans e6
+  · change Eval callback (t+1) d (RecordPrograms.state ports next false true false tail [])
+    rw [hself]
+    exact hrun
+
+def scan : Code := RecordPrograms.iterate ports callback
+
+private theorem unread_false (rs : List (List Bool)) (suffix : List Bool) :
+    RecordPrograms.unread (fun _ => false) rs suffix = suffix := by
+  induction rs with
+  | nil => rfl
+  | cons b bs ih => simpa [RecordPrograms.unread] using ih
+
+private theorem pickFold (axis : Nat) (rs acc : List (List Bool)) :
+    rs.foldl (fun a bits => pick axis bits :: a) acc =
+      (rs.map (pick axis)).reverse ++ acc := by
+  induction rs generalizing acc with
+  | nil => rfl
+  | cons b bs ih => simp [ih,List.reverse_cons,List.append_assoc]
+
+private theorem prependFold (axis : Nat) (rs acc : List (List Bool)) :
+    rs.foldl (fun a bits => true::(Encoding.frame (pick axis bits) ++ a))
+      (encodeRecords acc) = encodeRecords ((rs.map (pick axis)).reverse++acc) := by
+  induction rs generalizing acc with
+  | nil => rfl
+  | cons b bs ih =>
+    change bs.foldl (fun a bits => true::(Encoding.frame (pick axis bits)++a))
+      (encodeRecords (pick axis b::acc)) = _
+    rw [ih]
+    simp [List.reverse_cons,List.append_assoc]
+
+/-- Every row is visited; no callback can stop the iterator early.
+The selected records are accumulated in reverse order, ready for the
+existing linear record-order restoration command. -/
+theorem scan_eval (axis : Nat) (rows acc : List (List Bool)) (suffix : List Bool)
+    (d : Data) (hs : d.stacks 0 = encodeRecords rows++suffix)
+    (hp : d.stacks 1 = []) (hi : Invariant axis d)
+    (ho : d.stacks 7 = encodeRecords acc)
+    (valid : ∀ bits ∈ rows, ValidRow axis bits) :
+    ∃ t next, t ≤ 3+RecordPrograms.budget (rowCost axis) rows ∧
+      Eval scan t d next ∧ next.stacks 0 = suffix ∧ next.stacks 1 = [] ∧
+      Invariant axis next ∧
+      next.stacks 7 = encodeRecords ((rows.map (pick axis)).reverse++acc) := by
+  obtain ⟨t,base,ht,hbase,hvis,he⟩ :=
+    RecordPrograms.iterate_run_with_on ports callback (fun _ => false) (rowCost axis)
+      (Invariant axis) (Effect axis) (ValidRow axis) (callback_contract axis)
+      rows suffix d valid hi (d.regs 5) (d.regs 6) (d.regs 7)
+  have hself := RecordPrograms.state_eq_self ports d (d.regs 5) (d.regs 6) (d.regs 7)
+    (encodeRecords rows++suffix) [] rfl rfl rfl hs hp
+  rw [hself] at he
+  let next := RecordPrograms.state ports base false true
+    (rows.any fun _ => false) (RecordPrograms.unread (fun _ => false) rows suffix) []
+  have hout := hvis.fold_of_false (fun _ _ => rfl) (fun a => a.stacks 7)
+    (fun a bits => true::(Encoding.frame (pick axis bits)++a)) (fun _ _ _ h => h)
+  rw [ho,prependFold] at hout
+  have frame (i : Fin 8) (h0 : i ≠ 0) (h1 : i ≠ 1) :
+      next.stacks i = base.stacks i :=
+    RecordPrograms.state_stack_frame ports base false true
+      (rows.any fun _ => false) (RecordPrograms.unread (fun _ => false) rows suffix) [] i h0 h1
+  refine ⟨t,next,ht,he,?_,?_,?_,?_⟩
+  · change (RecordPrograms.state ports base false true _ _ []).stacks ports.source = _
+    rw [RecordPrograms.state_source,unread_false]
+  · exact RecordPrograms.state_payload ports base _ _ _ _ _
+  · rcases hbase with ⟨h2,h3,h4,h5,h6⟩
+    exact ⟨(frame 2 (by decide) (by decide)).trans h2,
+      (frame 3 (by decide) (by decide)).trans h3,
+      (frame 4 (by decide) (by decide)).trans h4,
+      (frame 5 (by decide) (by decide)).trans h5,
+      (frame 6 (by decide) (by decide)).trans h6⟩
+  · exact (frame 7 (by decide) (by decide)).trans hout
+
 #print axioms rowCommand_eval
+#print axioms callback_contract
+#print axioms scan_eval
 end GIR.Complexity.ProducerCoordinateColumn
