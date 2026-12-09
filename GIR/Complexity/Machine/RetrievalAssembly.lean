@@ -15,43 +15,28 @@ open PolynomialAssembly.Fold (CollectorData collectorView ready word step admitt
 set_option maxHeartbeats 4000000
 set_option maxRecDepth 4096
 
-abbrev Data := StructuredProgram.State 228 185
-abbrev Code := Cmd 228 185
+abbrev Data := StructuredProgram.State 228 186
+abbrev Code := Cmd 228 186
 def streamRegs : Fin 148 → Fin 228 := Fin.castAdd 80
-def streamStacks : Fin 126 → Fin 185 := Fin.castAdd 59
-def assemblyRegs (i : Fin 80) : Fin 228 := ⟨148+i.val,by omega⟩
-def assemblyStacks (i : Fin 60) : Fin 185 :=
-  if h : i.val = 58 then 125 else
-  if h' : i.val = 59 then 184 else ⟨126+i.val,by have := i.isLt; omega⟩
+def streamStacks : Fin 126 → Fin 186 := Fin.castAdd 60
+def assemblyAliases (i : Fin 60) : Option (Fin 126) :=
+  if i = 58 then some 125 else none
+def assemblyRegs : Fin 80 → Fin 228 := MachineComposition.registers
+def assemblyStacks : Fin 60 → Fin 186 := MachineComposition.stackMap assemblyAliases
 theorem streamRegs_inj : Function.Injective streamRegs := Fin.castAdd_injective 148 80
-theorem streamStacks_inj : Function.Injective streamStacks := Fin.castAdd_injective 126 59
-theorem assemblyRegs_inj : Function.Injective assemblyRegs := by
-  intro i j h
-  apply Fin.ext
-  have hh := congrArg (fun x : Fin 228 => x.val) h
-  change 148+i.val = 148+j.val at hh
-  omega
+theorem streamStacks_inj : Function.Injective streamStacks := Fin.castAdd_injective 126 60
+theorem assemblyRegs_inj : Function.Injective assemblyRegs := MachineComposition.registers_inj
 theorem assemblyStacks_inj : Function.Injective assemblyStacks := by
-  intro i j h
-  apply Fin.ext
-  have hh := congrArg (fun x : Fin 185 => x.val) h
-  have hi := i.isLt
-  have hj := j.isLt
-  unfold assemblyStacks at hh
-  repeat' first | split at hh
-  all_goals simp_all <;> omega
+  apply MachineComposition.stackMap_inj
+  intro i j k hi hj
+  by_cases h : i = 58 <;> by_cases h' : j = 58 <;> simp_all [assemblyAliases]
 
-theorem sharedPort : assemblyStacks 58 = streamStacks 125 := by decide
+theorem sharedPort : assemblyStacks 58 = streamStacks 125 :=
+  MachineComposition.stackMap_shared assemblyAliases 58 125 (by decide)
 
 theorem disjointStack (i : Fin 60) (hi : i ≠ 58) (j : Fin 126) :
-    assemblyStacks i ≠ streamStacks j := by
-  intro h
-  have hh := congrArg (fun x : Fin 185 => x.val) h
-  have hj := j.isLt
-  have hiv : i.val ≠ 58 := fun h => hi (Fin.ext h)
-  unfold assemblyStacks at hh
-  simp only [hiv,dif_neg] at hh
-  split at hh <;> simp_all <;> omega
+    assemblyStacks i ≠ streamStacks j :=
+  MachineComposition.stackMap_frame assemblyAliases i (by simp [assemblyAliases,hi]) j
 
 def streamView (a : Data) := projectState streamRegs streamStacks a
 def assemblyView (a : Data) := projectState assemblyRegs assemblyStacks a

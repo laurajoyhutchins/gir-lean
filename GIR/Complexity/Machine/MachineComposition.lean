@@ -8,6 +8,72 @@ namespace GIR.Complexity.MachineComposition
 open OAI.Algorithms.SubexponentialSAT
 open BitProgram StructuredCalls
 
+/-- Private second-component ports occupy the appended range. Only
+explicit aliases may refer to first-component ports. Unused reserved
+slots avoid compaction and its associated dependent arithmetic. -/
+def stackMap {s v : Nat} (alias : Fin v → Option (Fin s)) (i : Fin v) : Fin (s+v) :=
+  match alias i with
+  | some j => ⟨j.val, by omega⟩
+  | none => ⟨s+i.val, by omega⟩
+
+theorem stackMap_inj {s v : Nat} (alias : Fin v → Option (Fin s))
+    (h : ∀ i j k, alias i = some k → alias j = some k → i = j) :
+    Function.Injective (stackMap alias) := by
+  intro i j he
+  have hv := congrArg (fun x : Fin (s+v) => x.val) he
+  cases hi : alias i with
+  | none =>
+    cases hj : alias j with
+    | none =>
+      simp [stackMap,hi,hj] at hv
+      exact Fin.ext (by omega)
+    | some k =>
+      have hk := k.isLt
+      simp [stackMap,hi,hj] at hv
+      omega
+  | some k =>
+    cases hj : alias j with
+    | none =>
+      have hk := k.isLt
+      simp [stackMap,hi,hj] at hv
+      omega
+    | some l =>
+      have hkl : k = l := Fin.ext (by simpa [stackMap,hi,hj] using hv)
+      subst l
+      exact h i j k hi hj
+
+theorem stackMap_frame {s v : Nat} (alias : Fin v → Option (Fin s))
+    (i : Fin v) (hi : alias i = none) (j : Fin s) :
+    stackMap alias i ≠ Fin.castAdd v j := by
+  intro h
+  have hv := congrArg (fun x : Fin (s+v) => x.val) h
+  have hj := j.isLt
+  simp [stackMap,hi] at hv
+  omega
+
+theorem stackMap_shared {s v : Nat} (alias : Fin v → Option (Fin s))
+    (i : Fin v) (j : Fin s) (hi : alias i = some j) :
+    stackMap alias i = Fin.castAdd v j := by
+  apply Fin.ext
+  simp [stackMap,hi]
+
+def registers {r u : Nat} (i : Fin u) : Fin (r+u) := ⟨r+i.val,by omega⟩
+
+theorem registers_inj {r u : Nat} : Function.Injective (@registers r u) := by
+  intro i j h
+  apply Fin.ext
+  have h' := congrArg (fun x : Fin (r+u) => x.val) h
+  change r+i.val = r+j.val at h'
+  omega
+
+theorem registers_frame {r u : Nat} (i : Fin u) (j : Fin r) :
+    @registers r u i ≠ Fin.castAdd u j := by
+  intro h
+  have hv := congrArg (fun x : Fin (r+u) => x.val) h
+  have hj := j.isLt
+  change r+i.val = j.val at hv
+  omega
+
 theorem stack_shared {r s R S u v : Nat}
     (ar : Fin r → Fin R) (ast : Fin s → Fin S)
     (br : Fin u → Fin R) (bst : Fin v → Fin S)
@@ -63,6 +129,8 @@ theorem seq_eval {r s u v R S : Nat}
     (eval_liftCommand_from_state second bi bo br bst _ hbr hbs hb),
     projectState_embed br bst _ y hbr hbs⟩
 
+#print axioms stackMap_inj
+#print axioms stackMap_frame
 #print axioms seq_eval
 #print axioms stack_shared
 #print axioms stack_frame

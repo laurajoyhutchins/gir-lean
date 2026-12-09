@@ -20,24 +20,18 @@ abbrev Data := StructuredProgram.State 152 115
 abbrev Code := Cmd 152 115
 def productRegs : Fin 80 → Fin 152 := Fin.castAdd 72
 def productStacks : Fin 60 → Fin 115 := Fin.castAdd 55
-def affineRegs (i : Fin 72) : Fin 152 := ⟨80+i.val,by omega⟩
-def affineStacks (i : Fin 55) : Fin 115 :=
-  if i = 49 then 0 else if i = 52 then 52 else ⟨60+i.val,by omega⟩
+def affineAliases (i : Fin 55) : Option (Fin 60) :=
+  if i = 49 then some 0 else if i = 52 then some 52 else none
+def affineRegs : Fin 72 → Fin 152 := MachineComposition.registers
+def affineStacks : Fin 55 → Fin 115 := MachineComposition.stackMap affineAliases
 theorem productRegs_inj : Function.Injective productRegs := Fin.castAdd_injective 80 72
 theorem productStacks_inj : Function.Injective productStacks := Fin.castAdd_injective 60 55
-theorem affineRegs_inj : Function.Injective affineRegs := by
-  intro i j h
-  apply Fin.ext
-  have hv := congrArg (fun x : Fin 152 => x.val) h
-  change 80+i.val = 80+j.val at hv
-  omega
+theorem affineRegs_inj : Function.Injective affineRegs := MachineComposition.registers_inj
 theorem affineStacks_inj : Function.Injective affineStacks := by
-  intro i j h
-  apply Fin.ext
-  have hv := congrArg (fun x : Fin 115 => x.val) h
-  by_cases hi : i = 49 <;> by_cases hj : j = 49 <;>
-    by_cases hi' : i = 52 <;> by_cases hj' : j = 52 <;>
-    simp_all [affineStacks] <;> omega
+  apply MachineComposition.stackMap_inj
+  intro i j k hi hj
+  by_cases h : i = 49 <;> by_cases h' : j = 49 <;>
+    by_cases h2 : i = 52 <;> by_cases h2' : j = 52 <;> simp_all [affineAliases] <;> omega
 
 def productView (a : Data) := projectState productRegs productStacks a
 def affineView (a : Data) := projectState affineRegs affineStacks a
@@ -84,20 +78,12 @@ theorem command_eval (W D A : Nat) (selected : Bool) (factors : List Poly)
       (productView a) hready hrev h55 h56 h59
   let c := embedState productRegs productStacks a z
   have hframe (i : Fin 55) (h49 : i ≠ 49) (h52 : i ≠ 52) :
-      (affineView c).stacks i = (affineView a).stacks i := by
-    apply MachineComposition.stack_frame productRegs productStacks affineRegs affineStacks a z i
-    intro j hj
-    have hv := congrArg (fun x : Fin 115 => x.val) hj
-    have hj' := j.isLt
-    simp [productStacks,affineStacks,h49,h52] at hv
-    omega
-  have hreg (i : Fin 72) : (affineView c).regs i = (affineView a).regs i := by
-    apply MachineComposition.register_frame productRegs productStacks affineRegs affineStacks a z i
-    intro j hj
-    have hv := congrArg (fun x : Fin 152 => x.val) hj
-    have hj' := j.isLt
-    change 80+i.val = j.val at hv
-    omega
+      (affineView c).stacks i = (affineView a).stacks i :=
+    MachineComposition.stack_frame productRegs productStacks affineRegs affineStacks a z i
+      (MachineComposition.stackMap_frame affineAliases i (by simp [affineAliases,h49,h52]))
+  have hreg (i : Fin 72) : (affineView c).regs i = (affineView a).regs i :=
+    MachineComposition.register_frame productRegs productStacks affineRegs affineStacks a z i
+      (MachineComposition.registers_frame i)
   have hinput : (affineView c).stacks 49 = word (product W factors) := by
     rw [MachineComposition.stack_shared productRegs productStacks affineRegs affineStacks
       a z productStacks_inj 49 0 (by decide)]
