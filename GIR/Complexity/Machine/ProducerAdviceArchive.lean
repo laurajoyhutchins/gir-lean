@@ -188,29 +188,26 @@ theorem archiveLoop_eval (ms : List Nat) (k : Nat) (out : List Bool) (d : State 
       · exact ⟨hnext,hg',hframe.trans hf⟩
   let final : List Nat × List Bool :=
     ([],radixWords (expandedRadices ms.reverse k) ++ out)
-  have walk : ∀ (P : Nat → (List Nat × List Bool) → Prop),
-      P 0 final →
-      (∀ j c, running c = true → P j (cursorStep c) → P (j+1) c) →
-      P ms.length (ms,out) := by
-    intro P h0 hs
-    have aux : ∀ (xs : List Nat) (o : List Bool),
-        P 0 ([],radixWords (expandedRadices xs.reverse k) ++ o) → P xs.length (xs,o) := by
-      intro xs
-      induction xs with
-      | nil =>
-        intro o ho
-        simpa [expandedRadices,radixWords] using ho
-      | cons m xs ih =>
-        intro o ho
-        apply hs xs.length (m::xs,o)
-        · rfl
-        · change P xs.length (xs,radixWords (List.replicate k (m+1)) ++ o)
-          apply ih
-          simpa [expandedRadices,List.reverse_cons,List.flatMap_append,radixWords,List.append_assoc] using ho
-    exact aux ms out h0
+  have walk : ∀ (xs : List Nat) (o : List Bool),
+      FiniteCursorWalk cursorStep running xs.length (xs,o)
+        ([],radixWords (expandedRadices xs.reverse k) ++ o) := by
+    intro xs
+    induction xs with
+    | nil =>
+      intro o
+      simpa [expandedRadices,radixWords] using
+        (FiniteCursorWalk.nil (step := cursorStep) (running := running) ([],o))
+    | cons m xs ih =>
+      intro o
+      apply FiniteCursorWalk.cons rfl
+      change FiniteCursorWalk cursorStep running xs.length
+        (xs,radixWords (List.replicate k (m+1)) ++ o)
+        ([],radixWords (expandedRadices (m::xs).reverse k) ++ o)
+      simpa [expandedRadices,List.reverse_cons,List.flatMap_append,radixWords,List.append_assoc] using
+        ih (radixWords (List.replicate k (m+1)) ++ o)
   obtain ⟨t,next,ht,he,hfinal⟩ :=
     measuredWalkBudget cursorStep running 1 archiveBlock budget R
-      (fun _ _ hr => hr.2.1) advance ms.length (ms,out) final d walk rfl
+      (fun _ _ hr => hr.2.1) advance ms.length (ms,out) final d (walk ms out).inductFrom rfl
       (by simp [budget,final,archiveLoopSteps]) ⟨h,hg,fun _ _ _ => rfl⟩
   exact ⟨t,next,ht,he,hfinal.1,hfinal.2.2⟩
 
