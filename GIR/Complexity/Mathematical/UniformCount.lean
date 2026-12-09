@@ -363,12 +363,12 @@ private theorem stateCharge_bound (n : Nat) (root : SAT.CNF (Fin n))
       have h := hB node.formula (hnode.widthAtMost hw) ht
       split <;> omega
 
+set_option maxHeartbeats 2000000 in
+set_option maxRecDepth 4096 in
 /-- Exact result and a uniform subexponential aggregate charge, on the
 same actual completed traversal and its admitted terminal callbacks.
 The polynomial prefactor combines the existing DFS visit bound with
 the fixed-degree terminal allowance. No cost is inferred from rootFuel. -/
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4096 in
 theorem uniform_charged_count :
     ∃ K : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
       ∀ n (F : RawCNF n), (∀ C ∈ F, C.length ≤ 3) →
@@ -396,7 +396,6 @@ theorem uniform_charged_count :
   have hr := schedule_parameters_valid n
   obtain ⟨v,hex,hfuel,hTrace,hRate⟩ :=
     scheduledSparseRun_actual_visit_bound F σ hσ hw 1 r r hr.1 hr.2.1 hr.2.2
-  dsimp only at hex hfuel hTrace hRate
   rw [hM] at hex hTrace hRate
   have hRate' : (v : ℝ) ≤
       ((SparseCharging.depthConstant 3 M*n+1 : Nat) : ℝ)^2 *
