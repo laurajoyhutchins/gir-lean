@@ -220,6 +220,100 @@ theorem placed_candidate_geometry (g k n d axis : Nat) (rows : List (List Nat))
       rw [mismatches_length _ _ (hswidth.trans (htwidth u hu).symm),hswidth]
       exact ha
 
+
+/-- Every indexed row of the exact fixed-width advice decoder has the
+transmitted key width. Empty rows are permitted when the width is zero. -/
+theorem unpack_row_width (W N j : Nat) (eta : List Int)
+    (hlen : eta.length = N*W) (hj : j < N) :
+    ((unpack W N eta)[j]!).length = W := by
+  induction N generalizing j eta with
+  | zero => omega
+  | succ N ih =>
+    have htake : (eta.take W).length = W := by
+      rw [List.length_take,hlen,Nat.succ_mul]
+      omega
+    have hdrop : (eta.drop W).length = N*W := by
+      rw [List.length_drop,hlen,Nat.succ_mul]
+      omega
+    cases j with
+    | zero => simpa [unpack] using htake
+    | succ j =>
+      have hh := ih j (eta.drop W) hdrop (by omega)
+      simpa [unpack] using hh
+
+/-- The structural incidence and advice premises of the physical factor
+producer are supplied by the actual placement and advice enumeration.
+This concerns the geographic branch; directPrepared has a different
+construction and is not silently included in this statement. -/
+theorem placed_incidence_admission (g k n d axis : Nat) (f : GIR.CNF.Formula)
+    (hg : 0 < g) (hv : validGraph n (f.map (List.map Prod.fst)) = true)
+    (ha : axis < 2*k) (assignment : List Bool) (hx : assignment.length = n)
+    (eta : List Int)
+    (he : eta ∈ adviceVectors
+      (hintDomains (prepare (place g k n (f.map (List.map Prod.fst))) d f)))
+    (i : Incidence)
+    (hi : i ∈ (prepare (place g k n (f.map (List.map Prod.fst))) d f).incidences) :
+    let p := place g k n (f.map (List.map Prod.fst))
+    let prep := prepare p d f
+    let hints := unpack prep.keys.length prep.blocks.length eta
+    ∃ b ∈ copies p, ∃ s ∈ b,
+      let xs := p.predicates[s.edge.1]!
+      let es := candidates p b
+      let vs := hints[i.copy]!
+      i.mask = s.mask ∧ i.terms = occupiedTerms p d b s ∧
+      prep.keys = hintKeys s.mask.length d ∧
+      (hintKeys s.mask.length d).length = vs.length ∧
+      (∀ v ∈ vs, v.natAbs ≤ 2^(2*k)) ∧
+      (∀ t ∈ es, admitted (scratchEnvelope s.mask d xs axis es)
+        s.mask d xs axis assignment t) ∧
+      (∀ remote : Bool,
+        let z := GIR.Linear.constant s.mask d (lookup (hintKeys s.mask.length d) vs)
+        let a := scalar (2*k) (if remote then 0 else z)
+        let q := es.filterMap (term s.mask d xs axis remote (fun j => assignment[j]!))
+        KeysWithin (BoundedKey (2*k) 1) a ∧ (keys a).Nodup ∧
+        KeysWithin (BoundedKey (2*k) 1) q ∧
+        coefficientMass a+coefficientMass q ≤ 2^(4*k+1) ∧
+        AdviceConstant.mass ((hintKeys s.mask.length d).zip vs) ≤ 2^(4*k+1) ∧
+        add a q = linearPart prep hints axis remote i (fun j => assignment[j]!)) := by
+  let p := place g k n (f.map (List.map Prod.fst))
+  let prep := prepare p d f
+  let hints := unpack prep.keys.length prep.blocks.length eta
+  change i ∈ (copies p).zipIdx.flatMap
+    (fun z => z.1.map (preparedSlot p d f z.2 z.1)) at hi
+  obtain ⟨b,hb,j,hj,s,hs,hir,_⟩ := GIR.IndexedBlocks.flatMap_origin
+    (copies p) (preparedSlot p d f) (fun _ => (0 : Nat)) i hi
+  have hcopy : i.copy = j := by rw [hir]; rfl
+  have hmask : i.mask = s.mask := by rw [hir]; rfl
+  have hterms : i.terms = occupiedTerms p d b s := by rw [hir]; rfl
+  obtain ⟨hswidth,hsweight,hxs,haddr,hcount,hadm⟩ :=
+    placed_candidate_geometry g k n d axis (f.map (List.map Prod.fst))
+      hg hv ha b hb s hs assignment hx
+  have hkeys : prep.keys = hintKeys s.mask.length d := by
+    change hintKeys (2*k) d = _
+    rw [hswidth]
+  have hlen : eta.length = prep.blocks.length*prep.keys.length := by
+    rw [adviceVectors_width _ _ he,hintDomains_width]
+  have hrow : (hints[i.copy]!).length = prep.keys.length :=
+    unpack_row_width prep.keys.length prep.blocks.length i.copy eta hlen
+      (by rw [hcopy]; exact hj)
+  have hvs : ∀ v ∈ hints[i.copy]!, v.natAbs ≤ 2^(2*k) :=
+    enumerated_advice_row_bound prep eta he (2^(2*k)) i.copy
+      (place_hintDomains_capacity g k n d f hg hv)
+  refine ⟨b,hb,s,hs,hmask,hterms,hkeys,?_,hvs,hadm,?_⟩
+  · rw [← hkeys,hrow]
+  · intro remote
+    obtain ⟨hp,hn,hq,hm,hadvice⟩ :=
+      placed_raw_admission k (2*k) d s.mask p.predicates[s.edge.1]! axis remote
+        (fun j => assignment[j]!) (candidates p b) hints[i.copy]!
+        hswidth hsweight hxs haddr hcount hvs
+    refine ⟨hp,hn,hq,?_,?_,?_⟩
+    · exact hm.trans (Nat.pow_le_pow_right (by decide) (by omega))
+    · exact hadvice.trans (Nat.pow_le_pow_right (by decide) (by omega))
+    · exact prepared_factor_value prep hints axis remote i assignment s b hmask hterms hkeys
+
+#print axioms unpack_row_width
+#print axioms placed_incidence_admission
+
 #print axioms term_origin
 #print axioms raw_keys
 #print axioms raw_mass
