@@ -1,0 +1,67 @@
+import GIR.Complexity.Machine.ProducerControl
+
+/-! Diagnostic fixtures run the actual compiled fixed instruction table.
+Fuel is only a test termination guard; it is not a machine cost theorem. -/
+namespace GIR.Complexity.ProducerControl.Fixtures
+open OAI.Algorithms.SubexponentialSAT
+open StructuredCalls
+open GIR.Counting GIR.RobustRetrieval
+
+def ports : Ports 4 5 := ⟨0,1,2,3,0,1,2⟩
+
+/-- Copy the live reversed path to a framed output record and restore it
+with real pops and pushes. No semantic callback is used in these tests. -/
+def collect : Cmd 4 5 :=
+  seqs [atom (.set 0 false), atom (.push 4 0),
+    atom (.pop 2 0 1),
+    .while 1 (seqs [atom (.push 3 0), atom (.pop 2 0 1)]),
+    atom (.pop 3 0 1),
+    .while 1 (seqs [atom (.push 2 0), atom (.push 4 0),
+      atom (.set 0 true), atom (.push 4 0), atom (.pop 3 0 1)])]
+
+def framePath (w : List Bool) : List Bool :=
+  w.flatMap (fun b => [true,b]) ++ [false]
+
+def expected (ws : List (List Bool)) : List Bool :=
+  ws.reverse.flatMap framePath
+
+def runFor {r s l : Nat} (p : BitProgram.Program r s l) :
+    Nat → BitProgram.Cfg r s l → BitProgram.Cfg r s l
+  | 0,c => c
+  | n+1,c => match BitProgram.step p c with
+    | none => c
+    | some next => runFor p n next
+
+def check (cmd : Cmd 4 5) (a b out : List Bool) (fuel : Nat) : Bool :=
+  let p := compiled cmd 0 4
+  let c : BitProgram.Cfg 4 5 := ⟨some p.entry, fun _ => false,
+    fun i => if i = 0 then a else if i = 1 then b else []⟩
+  let f := runFor p fuel c
+  f.pc.isNone && !f.regs 3 &&
+    f.stacks 0 == a && f.stacks 1 == b &&
+    f.stacks 2 == [] && f.stacks 3 == [] && f.stacks 4 == out
+
+def maskCheck (n cap : Nat) : Bool :=
+  check (masks ports collect) (List.replicate n true) (List.replicate cap true)
+    (expected ((boundedWeightMasks n cap).map List.reverse)) 10000
+
+def choiceCheck (ds : List Nat) : Bool :=
+  let ws := foldChoices (fun w acc => radixWords w.reverse :: acc)
+    (ds.map List.range) [] []
+  check (choices ports collect) (radixWords ds) []
+    (ws.flatMap framePath) 10000
+
+#guard maskCheck 0 0
+#guard maskCheck 0 3
+#guard maskCheck 5 0
+#guard maskCheck 5 2
+#guard maskCheck 4 7
+#guard maskCheck 4 4
+#guard choiceCheck []
+#guard choiceCheck [0]
+#guard choiceCheck [2,0,3]
+#guard choiceCheck [1,1,1]
+#guard choiceCheck [2,3,2]
+#guard choiceCheck [3,1,2]
+
+end GIR.Complexity.ProducerControl.Fixtures
