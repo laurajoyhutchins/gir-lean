@@ -129,6 +129,8 @@ import GIR.Complexity.PreparedBatchProduction
 import GIR.Complexity.Mathematical.Section46
 import GIR.Complexity.CoarseStreamEnvelope
 import GIR.Complexity.Mathematical.UniformCount
+import GIR.Complexity.Mathematical.ProducerResources
+import GIR.Complexity.ProducerBatchAppend
 
 import GIR.Complexity.ScheduledDFS
 
