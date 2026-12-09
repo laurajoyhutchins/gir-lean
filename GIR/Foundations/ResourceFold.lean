@@ -18,6 +18,36 @@ theorem foldl_related (R : A → B → Prop) (f : A → X → A) (g : B → X �
 
 #print axioms foldl_related
 
+/-- A descending finite loop preserves an indexed relation. The equations
+bind the proof to the actual executable loop, not a separately replayed list.
+The invariant may reserve resources for the unprocessed indices. -/
+theorem descending_preserves (loop : Nat → A → A) (step : Nat → A → A)
+    (zero : ∀ a, loop 0 a = a)
+    (succ : ∀ n a, loop (n+1) a = loop n (step n a))
+    (P : Nat → A → Prop) (preserve : ∀ n a, P (n+1) a → P n (step n a))
+    (n : Nat) (a : A) (h : P n a) : P 0 (loop n a) := by
+  induction n generalizing a with
+  | zero => simpa only [zero] using h
+  | succ n ih =>
+    rw [succ]
+    exact ih _ (preserve n a h)
+
+/-- Additive remaining-budget specialization; covers arbitrary initial
+states and any descending prefix length, including zero. -/
+theorem descending_mass_bound (loop : Nat → A → A) (step : Nat → A → A)
+    (zero : ∀ a, loop 0 a = a)
+    (succ : ∀ n a, loop (n+1) a = loop n (step n a))
+    (mass : A → Nat) (budget : Nat → Nat) (hzero : budget 0 = 0)
+    (hstep : ∀ n a, mass (step n a) + budget n ≤ mass a + budget (n+1))
+    (n : Nat) (a : A) : mass (loop n a) ≤ mass a + budget n := by
+  have h := descending_preserves loop step zero succ
+    (fun j x => mass x + budget j ≤ mass a + budget n)
+    (fun j x hx => Nat.le_trans (hstep j x) hx) n a (Nat.le_refl _)
+  simpa only [hzero, Nat.add_zero] using h
+
+#print axioms descending_preserves
+#print axioms descending_mass_bound
+
 structure ResourceAlgebra (R : Type) where
   unit : R
   combine : R → R → R

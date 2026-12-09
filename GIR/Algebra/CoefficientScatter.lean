@@ -1,4 +1,5 @@
 import GIR.Algebra.BoundedCoefficients
+import GIR.Foundations.ResourceFold
 
 /-! Executable array scatter. This is a host array implementation, not yet
 an operational refinement to the fixed Boolean-stack machine. -/
@@ -44,15 +45,22 @@ def scatter (c a : Nat) (left right : Array Int) : Array Int :=
 
 theorem scatterRow_size (c a : Nat) (right : Array Int) (i : Nat) (v : Int) (n : Nat) (acc : Array Int) :
     (scatterRow c a right i v n acc).size = acc.size := by
-  induction n generalizing acc with
-  | zero => rfl
-  | succ n ih => simp [scatterRow, ih, scatterStep_size]
+  exact GIR.descending_preserves
+    (scatterRow c a right i v)
+    (fun j xs => scatterStep xs (cellProduct c a i j) (v * arrayRead right j))
+    (fun _ => rfl) (fun _ _ => rfl)
+    (fun _ xs => xs.size = acc.size)
+    (fun _ xs h => (scatterStep_size xs _ _).trans h) n acc rfl
 
 theorem scatterRows_size (c a : Nat) (left right : Array Int) (n : Nat) (acc : Array Int) :
     (scatterRows c a left right n acc).size = acc.size := by
-  induction n generalizing acc with
-  | zero => rfl
-  | succ n ih => simp [scatterRows, ih, scatterRow_size]
+  exact GIR.descending_preserves
+    (scatterRows c a left right)
+    (fun i xs => scatterRow c a right i (arrayRead left i) (cells c a) xs)
+    (fun _ => rfl) (fun _ _ => rfl)
+    (fun _ xs => xs.size = acc.size)
+    (fun i xs h => (scatterRow_size c a right i (arrayRead left i) (cells c a) xs).trans h)
+    n acc rfl
 
 theorem scatter_size (c a : Nat) (left right : Array Int) : (scatter c a left right).size = cells c a := by
   simp [scatter, scatterRows_size]
