@@ -114,15 +114,11 @@ theorem loop_fold_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd
         (RecordPrograms.afterTag p base (entries.map payload) suffix)
         (RecordPrograms.state p next false true false suffix []) := by
   let target := entries.foldl update (observe base)
-  let R : List α → State r s → Prop := fun es a =>
-    admitted es a ∧ es.foldl update (observe a) = target
+  let R := ProducerControl.FoldInvariant admitted observe update target
   have hc : Contract p callback payload cost R suffix := by
     intro e es a ha
     obtain ⟨n,next,hn,hnext,hvalue,he⟩ := contract e es a ha.1
-    refine ⟨n,next,hn,⟨hnext,?_⟩,he⟩
-    change es.foldl update (observe next) = target
-    rw [hvalue]
-    exact ha.2
+    exact ⟨n,next,hn,ProducerControl.FoldInvariant.advance admitted observe update target e es a next ha hnext hvalue,he⟩
   obtain ⟨n,next,hn,hfinal,he⟩ :=
     loop_run p callback payload cost R suffix hc entries base ⟨h,rfl⟩
   exact ⟨n,next,hn,hfinal.1,hfinal.2,he⟩
