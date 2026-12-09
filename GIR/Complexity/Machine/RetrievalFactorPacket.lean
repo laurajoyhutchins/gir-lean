@@ -1,5 +1,6 @@
 import GIR.Complexity.Machine.RetrievalFactorAdmission
 import GIR.Complexity.Machine.ProducerFieldSequence
+import GIR.Complexity.Machine.PolynomialAssembly
 
 /-! Prepared packet -> actual factor machine ports. The packet contains
 raw masks, addresses, assignment and advice records; it contains no
@@ -236,16 +237,17 @@ theorem packetCommand_eval
         | exact h112
         | exact hzero _ (by decide) (by decide)
   have hready : MeasuredPolynomialProduct.ready [] (RetrievalCollisionFold.rowView (collisionView c)) [] := by
-    refine ⟨⟨h0,h10,?_,h36,?_⟩,
-      hzero 35 (by decide) (by decide),hzero 24 (by decide) (by decide),
-      hzero 46 (by decide) (by decide),hzero 47 (by decide) (by decide),
-      hzero 48 (by decide) (by decide),h49,hzero 50 (by decide) (by decide)⟩
-    · intro j hj hne hne'
-      fin_cases j <;> simp at hj hne hne' <;>
-        (change c.stacks _ = []; exact hzero _ (by decide) (by decide))
-    · intro j hj hne hne' hne''
-      fin_cases j <;> simp at hj hne hne' hne'' <;>
-        (change c.stacks _ = []; exact hzero _ (by decide) (by decide))
+    apply PolynomialAssembly.ready_of_archives [] [] (RetrievalCollisionFold.view (collisionView c))
+      h0 h10 h36 h49
+    intro j h0 h10 h36 h49 h51 h52
+    change c.stacks (collisionStacks (RetrievalCollisionFold.accStacks j)) = []
+    apply hzero
+    · intro h
+      have hv := congrArg (fun x : Fin 123 => x.val) h
+      have hj := j.isLt
+      omega
+    · intro h
+      fin_cases j <;> simp [collisionStacks,RetrievalCollisionFold.accStacks,packetPorts] at h h0 h10 h36 h49 h51 h52
   obtain ⟨n,b,next,he,hn,hout,hrow,hwidth,_,_,_,_⟩ :=
     command_eval S W 1 B d s xs axis remote assignment entries vs av.regs base [] []
       (base.regs 37) (base.regs 38) (base.regs 39) (av.regs 18) (av.regs 19) (av.regs 20)

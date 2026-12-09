@@ -217,6 +217,37 @@ theorem accumulate_eval (W D B : Nat) (sign : Int) (p q : Poly) (a : Data)
   exact h.trans ((RecordPrograms.state_stack_frame PairReplay.outer next false true false
     (c.stacks 51) [] 0 (by decide) (by decide)).trans hnext.1.1)
 
+
+/-- The same signed accumulation operation handles local literal
+complement, final clause complement, and cluster summation. The unit
+initial accumulator, where required, must be physically supplied. -/
+theorem scaled_negative (q : Poly) : MeasuredPolynomialAccumulation.scaled (-1) q = neg q := by
+  unfold MeasuredPolynomialAccumulation.scaled neg
+  apply List.map_congr_left
+  intro t _
+  rcases t with ⟨e,z⟩
+  simp
+
+theorem complement_eval (W D B : Nat) (q : Poly) (a : Data)
+    (hs : a.regs 71 = true)
+    (hpword : a.stacks 0 = encodeRecords (InsertionRecordIterator.records (scalar W 1)))
+    (hqword : a.stacks 49 = encodeRecords (q.map encodeTerm))
+    (hw : a.stacks 52 = List.replicate W true)
+    (hzero : ∀ i : Fin 55, i ≠ 0 → i ≠ 49 → i ≠ 51 → i ≠ 52 → a.stacks i = [])
+    (hq : KeysWithin (BoundedKey W D) q)
+    (hm : coefficientMass (scalar W 1)+coefficientMass q ≤ 2^B) :
+    ∃ n b, Eval accumulate n a b ∧
+      n ≤ 6+SignedAccumulationRuntime.allowance W D B q.length ∧
+      b.stacks 0 = encodeRecords (InsertionRecordIterator.records (add (scalar W 1) (neg q))) ∧
+      b.stacks 52 = a.stacks 52 := by
+  obtain ⟨n,b,he,hn,hout,h52⟩ :=
+    accumulate_eval W D B (-1) (scalar W 1) q a (by decide) hs hpword hqword hw hzero
+      (scalar_support W D _) (scalar_keys_nodup W _) hq hm
+  rw [scaled_negative] at hout
+  exact ⟨n,b,he,hn,hout,h52⟩
+
+#print axioms complement_eval
+
 #print axioms multiply_eval
 #print axioms accumulate_eval
 end GIR.Complexity.PolynomialAssembly
