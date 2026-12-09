@@ -191,6 +191,7 @@ import GIR.Complexity.Machine.ProducerLocalCheckResources
 import GIR.Complexity.Machine.ProducerSelectorMask
 import GIR.Complexity.Machine.ProducerSelectorRoute
 import GIR.Complexity.Machine.ProducerSelectorBlock
+import GIR.Complexity.Machine.ProducerSelectorBlockLoad
 import GIR.Complexity.Machine.ProducerControlFixtures
 
 /-! Public import root. No final ETH theorem is asserted. -/
