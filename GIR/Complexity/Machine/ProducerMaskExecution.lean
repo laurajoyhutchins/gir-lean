@@ -327,7 +327,7 @@ theorem masks_eval {r s : Nat} (p : Ports r s) (v : Valid p) (leaf : Cmd r s)
     exact ⟨t,next,ht,he,hh,maskStep_admitted f n cap c hr.2⟩
   obtain ⟨u,next,hu,he,hr⟩ := measuredWalk (maskStep f) MaskCursor.running p.running
     (maskBody p leaf) (B+10) R (fun _ _ h => h.1.1) adv _ _ _ m
-    (mask_root f n cap z).inductFrom rfl had
+    (mask_root f n cap z) rfl had
   refine ⟨2+u,next,?_,.seq hi he,hr.1⟩
   change u ≤ (2*maskNodeCount n cap)*(B+11)+1 at hu
   omega
