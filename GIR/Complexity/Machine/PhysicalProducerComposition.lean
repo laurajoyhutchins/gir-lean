@@ -1,3 +1,4 @@
+import GIR.Complexity.Machine.ProducerLayoutAudit
 import GIR.Complexity.Machine.PhysicalRetrievalFactor
 import GIR.Complexity.Machine.ScheduledClusterStep
 import GIR.Complexity.Machine.ScheduledFactorFold
@@ -213,6 +214,48 @@ theorem append_on_ports (st : Fin 4 → Fin 224) (hst : Function.Injective st)
     apply embedState_register_frame
     rintro ⟨j,hj⟩
     exact hi j hj
+
+
+/-- The factor list consumed by the fixed multiplication command is
+produced by the measured order-restoration call itself, with the destination
+terminator written by the actual two-instruction prefix. -/
+theorem restore_on_ports (st : Fin 4 → Fin 224) (hst : Function.Injective st)
+    (d : Data) (fs : List (List Bool)) (work : List Bool)
+    (h0 : d.stacks (st 0) = encodeRecords fs.reverse) (h1 : d.stacks (st 1) = work)
+    (h2 : d.stacks (st 2) = []) (h3 : d.stacks (st 3) = []) :
+    ∃ t e, t ≤ 10*(encodeRecords fs).length+3 ∧
+      Eval (liftCommand ProducerBatchLink.finishLocal 0 2 frameRegs st) t d e ∧
+      e.stacks (st 0) = [] ∧ e.stacks (st 1) = work ∧
+      e.stacks (st 2) = encodeRecords fs ∧ e.stacks (st 3) = [] ∧
+      (∀ i, (∀ j, st j ≠ i) → e.stacks i = d.stacks i) ∧
+      (∀ i, (∀ j, frameRegs j ≠ i) → e.regs i = d.regs i) := by
+  let v := d.regs (frameRegs 0)
+  let p := d.regs (frameRegs 1)
+  let flag := d.regs (frameRegs 2)
+  have hp : projectState frameRegs st d = filterState v p flag (encodeRecords fs.reverse) work [] [] := by
+    apply congrArg₂ StructuredProgram.State.mk
+    · funext i; fin_cases i <;> rfl
+    · funext i; fin_cases i <;> first | exact h0 | exact h1 | exact h2 | exact h3
+  obtain ⟨u,hu,h⟩ := FactorArchiveAppend.restore_initialized_eval fs work v p flag
+  rw [← hp] at h
+  let out := filterState false true false [] work (encodeRecords fs) []
+  let e := embedState frameRegs st d out
+  refine ⟨u+1,e,by omega,eval_liftCommand_from_state ProducerBatchLink.finishLocal 0 2 frameRegs st d
+    frameRegs_inj hst h,?_,?_,?_,?_,?_,?_⟩
+  · exact embedState_stack frameRegs st d out hst 0
+  · exact embedState_stack frameRegs st d out hst 1
+  · exact embedState_stack frameRegs st d out hst 2
+  · exact embedState_stack frameRegs st d out hst 3
+  · intro i hi
+    apply embedState_stack_frame
+    rintro ⟨j,hj⟩
+    exact hi j hj
+  · intro i hi
+    apply embedState_register_frame
+    rintro ⟨j,hj⟩
+    exact hi j hj
+
+#print axioms restore_on_ports
 
 #print axioms sharedPorts
 #print axioms append_on_ports

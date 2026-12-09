@@ -1,4 +1,5 @@
 import GIR.Complexity.Machine.ProducerFrameMachine
+import GIR.Complexity.Machine.ProducerBatchLink
 import OAI.Algorithms.SubexponentialSAT.ListRegisterProgram
 
 /-! Physically append a canonical polynomial word to the reverse factor
@@ -57,6 +58,39 @@ theorem restore_eval (fs : List (List Bool)) (suffix work : List Bool) (v p flag
     simp only [List.map_reverse,List.sum_reverse,List.length_reverse] at hn
     omega
   · simpa using he
+
+
+/-- Initialize the destination terminator physically and restore a reverse
+factor archive to source visitation order. This is the same finite command
+as the batch-stream finalizer, but its theorem is over arbitrary factor
+record words rather than Batch. -/
+theorem restore_initialized_eval (fs : List (List Bool)) (work : List Bool)
+    (v p flag : Bool) :
+    ∃ steps ≤ 10*(encodeRecords fs).length+2,
+      Eval ProducerBatchLink.finishLocal steps
+        (filterState v p flag (encodeRecords fs.reverse) work [] [])
+        (filterState false true false [] work (encodeRecords fs) []) := by
+  let src := encodeRecords fs.reverse
+  let d := filterState v p flag src work [] []
+  have hset : Eval (.base (.atom (.set (0 : Fin 3) false))) 1 d
+      (filterState false p flag src work [] []) := by
+    apply Eval.base
+    simpa [d,filterState,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
+      StructuredProgram.State.ofCfg,execInstr,SubexpPostfixControl.triple] using
+      StructuredProgram.Eval.atom (.set (0 : Fin 3) false) d
+  let a := filterState false p flag src work [] []
+  have hpush : Eval (.base (.atom (.push (2 : Fin 4) (0 : Fin 3)))) 1 a
+      (filterState false p flag src work (encodeRecords []) []) := by
+    apply Eval.base
+    simpa [a,filterState,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
+      StructuredProgram.State.ofCfg,execInstr,SubexpPostfixControl.quadruple,
+      encodeRecords,Encoding.encodeList] using
+      StructuredProgram.Eval.atom (.push (2 : Fin 4) (0 : Fin 3)) a
+  obtain ⟨u,hu,hr⟩ := restore_eval fs [] work false p flag
+  rw [List.append_nil] at hr
+  exact ⟨1+(1+u),by omega,hset.seq (hpush.seq hr)⟩
+
+#print axioms restore_initialized_eval
 
 #print axioms reverseWord_eval
 #print axioms command_eval
