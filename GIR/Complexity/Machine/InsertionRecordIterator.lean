@@ -5,7 +5,7 @@ The callback is fixed: clear an old magnitude, inspect the current term,
 dispatch on the comparison flag, restore iterator controls. The bound on
 the retained magnitude is part of the invariant, not an uncharged reset. -/
 namespace GIR.Complexity.InsertionRecordIterator
-open GIR.Counting GIR.Algebra GIR.Scheme
+open GIR.Algebra
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls ProgramEncoding BinaryArithmetic
