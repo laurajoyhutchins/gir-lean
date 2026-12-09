@@ -42,41 +42,34 @@ theorem ownerAddReceipt_bound (c a : Nat) (p q : Poly)
   · exact Nat.le_trans (insertReceipt_cost_le _ _ _) (Nat.add_le_add_right (ownerStorage_length ha) 1)
 
 def ownerRowReceipt (c a : Nat) (e : Exponent) (z : Int) (q acc : Poly) : Poly × Nat :=
-  foldReceipt (fun b t => ownerInsertReceipt c a (List.zipWith (·+·) e t.1) (z*t.2) b) acc q
+  productRowReceipt (ownerInsertReceipt c a) e z q acc
 
 theorem ownerRowReceipt_value (c a : Nat) (e : Exponent) (z : Int) (q acc : Poly) :
     (ownerRowReceipt c a e z q acc).1 = q.foldl (fun b (f,v) =>
       quotientInsert c a (List.zipWith (·+·) e f) (z*v) b) acc :=
-  by
-    unfold ownerRowReceipt
-    apply foldReceipt_value
-    intro b t
-    rcases t with ⟨f,v⟩
-    exact ownerInsertReceipt_value c a _ _ b
+  productRowReceipt_value (ownerInsertReceipt c a) (quotientInsert c a)
+    (ownerInsertReceipt_value c a) e z q acc
 
 theorem ownerRowReceipt_bound (c a : Nat) (e : Exponent) (z : Int) (q acc : Poly)
     (ha : OwnerStorage c a acc) :
     OwnerStorage c a (ownerRowReceipt c a e z q acc).1 ∧
       (ownerRowReceipt c a e z q acc).2 ≤ (ownerSlots c a+2)*q.length := by
-  unfold ownerRowReceipt
+  unfold ownerRowReceipt productRowReceipt
   exact foldReceipt_invariant_cost _ (OwnerStorage c a) (ownerSlots c a+1) acc q ha
     (fun t _ b hb => ownerInsertReceipt_bound c a _ _ b hb)
 
 def ownerMulReceipt (c a : Nat) (p q : Poly) : Poly × Nat :=
-  foldReceipt (fun acc t => ownerRowReceipt c a t.1 t.2 q acc) [] p
+  productRowsReceipt (ownerInsertReceipt c a) p q []
 
 theorem ownerMulReceipt_value (c a : Nat) (p q : Poly) :
-    (ownerMulReceipt c a p q).1 = quotientMul c a p q := by
-  unfold ownerMulReceipt quotientMul
-  apply foldReceipt_value
-  intro acc t
-  rcases t with ⟨e,z⟩
-  exact ownerRowReceipt_value c a e z q acc
+    (ownerMulReceipt c a p q).1 = quotientMul c a p q :=
+  productRowsReceipt_value (ownerInsertReceipt c a) (quotientInsert c a)
+    (ownerInsertReceipt_value c a) p q []
 
 theorem ownerMulReceipt_bound (c a : Nat) (p q : Poly) :
     OwnerStorage c a (ownerMulReceipt c a p q).1 ∧
       (ownerMulReceipt c a p q).2 ≤ ((ownerSlots c a+2)*q.length+1)*p.length := by
-  unfold ownerMulReceipt
+  unfold ownerMulReceipt productRowsReceipt
   exact foldReceipt_invariant_cost _ (OwnerStorage c a) ((ownerSlots c a+2)*q.length) [] p
     (by simp [OwnerStorage]) (fun t _ acc ha => ownerRowReceipt_bound c a t.1 t.2 q acc ha)
 

@@ -77,8 +77,7 @@ def quotientInsert (c a : Nat) (e : Exponent) (v : Int) (p : Poly) : Poly :=
   | some k => insertTerm k v p
 
 def quotientMul (c a : Nat) (p q : Poly) : Poly :=
-  p.foldl (fun acc (e,v) => q.foldl (fun b (f,z) =>
-    quotientInsert c a (List.zipWith (·+·) e f) (v*z) b) acc) []
+  productRows (quotientInsert c a) p q []
 
 def ownerAlgebra (c a : Nat) : MarkedAlgebra Poly :=
   ⟨[], fun w z => quotientInsert c a (List.replicate w 0) z [],
@@ -101,7 +100,7 @@ theorem quotientInsert_observe (c a : Nat) (w : Exponent → Int)
 theorem quotientMul_observe (c a : Nat) (w : Exponent → Int) (p q : Poly) :
     observe (liftWeight c a w) (quotientMul c a p q) =
       observe (liftWeight c a w) (mul p q) := by
-  rw [quotientMul, observe_rows_of_insert (liftWeight c a w) (quotientInsert c a)
+  rw [quotientMul, productRows, productRow, productStep, observe_rows_of_insert (liftWeight c a w) (quotientInsert c a)
     (quotientInsert_observe c a w), observe_mul]
   simp [observe]
 

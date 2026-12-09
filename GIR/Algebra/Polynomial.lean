@@ -15,8 +15,21 @@ def insertTerm (e : Exponent) (c : Int) : Poly → Poly
 def add (p q : Poly) : Poly := q.foldl (fun acc (e,c) => insertTerm e c acc) p
 def neg (p : Poly) : Poly := p.map fun (e,c) => (e,-c)
 def scalar (u : Nat) (z : Int) : Poly := insertTerm (List.replicate u 0) z []
-def mul (p q : Poly) : Poly := p.foldl (fun acc (e,c) =>
-  q.foldl (fun acc (f,v) => insertTerm (List.zipWith (·+·) e f) (c*v) acc) acc) []
+/-- The exact pair contribution, shared by unmetered and metered multiplication. -/
+def productStep (ins : Exponent → Int → A → B)
+    (e : Exponent) (c : Int) (acc : A) (t : Exponent × Int) : B :=
+  ins (List.zipWith (·+·) e t.1) (c*t.2) acc
+
+/-- Row and outer traversal preserve the original occurrence order. -/
+abbrev productRow (ins : Exponent → Int → A → A)
+    (e : Exponent) (c : Int) (q : Poly) (acc : A) : A :=
+  q.foldl (productStep ins e c) acc
+
+abbrev productRows (ins : Exponent → Int → A → A)
+    (p q : Poly) (acc : A) : A :=
+  p.foldl (fun b (e,c) => productRow ins e c q b) acc
+
+def mul (p q : Poly) : Poly := productRows insertTerm p q []
 /-- Finite signed polynomial sum; used in coefficient-level proof specifications. -/
 def sumPolys (ps : List Poly) : Poly := ps.foldl add []
 

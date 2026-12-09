@@ -104,7 +104,7 @@ theorem observe_rows_of_insert (w : Exponent → Int)
 theorem observe_mul (w : Exponent → Int) (p q : Poly) :
     observe w (mul p q) =
       observe (fun e => observe (fun f => w (List.zipWith (·+·) e f)) q) p := by
-  unfold mul
+  unfold mul productRows productRow productStep
   rw [observe_rows_of_insert w insertTerm (observe_insert w)]
   simp [observe]
 
