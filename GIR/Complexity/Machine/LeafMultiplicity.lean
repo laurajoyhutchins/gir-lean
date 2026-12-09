@@ -1,3 +1,5 @@
+import GIR.Complexity.Machine.LeafPreparationBudget
+import GIR.Complexity.Machine.RawInputDFS
 import GIR.Complexity.Machine.LeafRestore
 import GIR.Complexity.Machine.LeafReduction
 import GIR.Complexity.Asymptotics.LeafBudgetArithmetic
@@ -11,49 +13,6 @@ open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls SparseDFSProgram SparseDFSRefinement DFSVisit
 open GIR.SAT.Occurrence
-
-/-- Clear every low port except the three actual reducer outputs. This
-is a charged machine operation, not a proof-state reset. -/
-def producerScratch : List (Fin 1220) :=
-  LeafCleanup.lowPorts.filter (fun i => i != 66 && i != 86 && i != 95)
-
-def prepare : Code := .seq LeafReduction.command (LeafCleanup.clearPorts producerScratch)
-
-structure Prepared {n : Nat} (F : RawCNF n) (original d : Data) : Prop where
-  formula : d.stacks 95 = OccurrenceReductionMachine.encodeFormula (reduce n (source F)).formula
-  markers : d.stacks 86 = UnusedHeaderBoundary.markers n (source F) ++ [false]
-  dimension : d.stacks 66 = List.replicate (2*(reduce n (source F)).n) true
-  scratch : ∀ i, i.val < 256 → i ≠ 66 → i ≠ 86 → i ≠ 95 → d.stacks i = []
-  frame : ∀ i, 256 ≤ i.val → d.stacks i = original.stacks i
-
-theorem prepare_execution {n : Nat} (F : RawCNF n) (d : Data) (bound : Nat)
-    (hbody : d.stacks 265 = SparseCountProgram.encodeBody F)
-    (hheader : d.stacks 258 = Encoding.encodeNat n)
-    (hlow : ∀ i, i.val < 256 → d.stacks i = [])
-    (hbound : ∀ i, (d.stacks i).length ≤ bound)
-    (hroom : LeafReduction.inputLength F+LeafReduction.allowance F ≤ bound) :
-    ∃ t e, t ≤ LeafReduction.allowance F+(2*bound+3)*producerScratch.length ∧
-      BoundedEval prepare t d e bound ∧ Prepared F d e := by
-  obtain ⟨tr,a,htr,ha,hf,hm,hd,hframe⟩ :=
-    LeafReduction.execution F d bound hbody hheader hlow hbound hroom
-  obtain ⟨tc,htc,e,hc0,hclear,hpreserve⟩ :=
-    LeafCleanup.clearPorts_bounded producerScratch a bound ha.final_bound
-  have hc : BoundedEval (LeafCleanup.clearPorts producerScratch) tc a e bound :=
-    ⟨hc0.eval,hc0.space⟩
-  refine ⟨tr+tc,e,by omega,ha.seq hc,?_⟩
-  constructor
-  · exact (hpreserve 95 (by simp [producerScratch])).trans hf
-  · exact (hpreserve 86 (by simp [producerScratch])).trans hm
-  · exact (hpreserve 66 (by simp [producerScratch])).trans hd
-  · intro i hi h66 h86 h95
-    apply hclear
-    simp [producerScratch,LeafCleanup.mem_lowPorts,hi,h66,h86,h95]
-  · intro i hi
-    have hn : i ∉ producerScratch := by
-      intro h
-      have hh := (LeafCleanup.mem_lowPorts i).mp (List.mem_filter.mp h).1
-      omega
-    exact (hpreserve i hn).trans (hframe i hi)
 
 /-- Explicit contract for the remaining producer/consumer worker:
 execute on the actual reduced bytes in ports 95 and 66; retain marker
@@ -98,7 +57,8 @@ theorem leaf_contract {n : Nat} (threshold : List Bool) (parameterBound : Nat)
   obtain ⟨tm,e,htm,he,hdone⟩ := execution F b space hv.width hbheader
     (hm.trans hpa.markers) hcount hc.final_bound hrestore
   have he' : BoundedEval command tm b e space := ⟨he.eval,he.space⟩
-  refine ⟨tp+(tc+tm),by omega,e,hp.seq (hc.seq he'),?_⟩
+  have hp' : BoundedEval prepare tp d a space := ⟨hp.eval,hp.space⟩
+  refine ⟨tp+(tc+tm),by omega,e,hp'.seq (hc.seq he'),?_⟩
   constructor
   · exact hdone.count
   · exact hdone.scratch
@@ -109,24 +69,9 @@ theorem leaf_contract {n : Nat} (threshold : List Bool) (parameterBound : Nat)
     have hne : i ≠ 263 := by intro h; subst i; simp at hi
     exact (hdone.persistent i hi).trans ((hframe i hhigh hne).trans (hpa.frame i hhigh))
 
-/-- A single width-three bound suffices for every normalized leaf,
-without enumerating those leaves or relying on terminal density for
-the polynomial-time preparation itself. -/
-def inputBudget (n : Nat) : Nat := n+1+SparseCountProgram.formulaBound n 3
-def preparationBudget (n : Nat) : Nat := LeafBudgetArithmetic.reductionCost (inputBudget n)
-
 theorem normalized_input_bound {n : Nat} (F : RawCNF n) (hv : Valid 3 F) :
-    LeafReduction.inputLength F ≤ inputBudget n ∧ (reduce n (source F)).n ≤ inputBudget n := by
-  have hb := SparseCountProgram.encodeBody_length_le F 3 hv.literal_nodup
-    hv.clause_nodup (formulaSet_width_le F hv.width)
-  have hm := OccurrenceProducer.rawBody_counts_le F
-  rw [← LeafReduction.rawBody_eq F] at hm
-  have hdim : (reduce n (source F)).n = F.flatten.length := by
-    simp [reduce,source,GIR.SAT.Sparsification.toGIR,List.length_flatten,List.map_map,Function.comp_def]
-  rw [hdim]
-  unfold LeafReduction.inputLength inputBudget
-  rw [Encoding.length_encodeNat]
-  omega
+    LeafReduction.inputLength F ≤ inputBudget n ∧ (reduce n (source F)).n ≤ inputBudget n :=
+  normalized_input_bound_of_raw F hv.width hv.literal_nodup hv.clause_nodup
 
 theorem leaf_contract_of_budget {n : Nat} (threshold : List Bool) (parameterBound : Nat)
     (producer : Code) (producerTime space : Nat)

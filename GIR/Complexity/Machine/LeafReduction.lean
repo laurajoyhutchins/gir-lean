@@ -1,7 +1,7 @@
 import GIR.Complexity.Machine.LeafCopy
-import GIR.Complexity.Machine.RawInputDFS
+import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseCountProgram
 import GIR.Complexity.Machine.OccurrenceReductionMachine
-import GIR.SAT.Sparsification.CountTransport
+import GIR.SAT.Sparsification.Bridge
 import OAI.Algorithms.SubexponentialSAT.RegisterResetProgram
 import GIR.Complexity.Machine.RegisterDFSCore
 
@@ -13,7 +13,12 @@ namespace GIR.Complexity.LeafReduction
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
-open BitProgram StructuredCalls SparseDFSProgram DFSVisit
+open BitProgram StructuredCalls
+open GIR.Complexity.RegisterDFS (BoundedEval bounded_call)
+
+private abbrev Data := RegisterDFS.Data 80
+private abbrev Code := RegisterDFS.Code 80
+private def registers (r : Nat) (hr : r ≤ 80) : Fin r ↪ Fin 80 := Fin.castLEEmb hr
 
 /-- Generic native leaf call with a proof of local prefix space and a
 separate unchanged caller-frame bound. -/
@@ -33,7 +38,12 @@ theorem lifted_call {r s l t bound : Nat}
 
 def reducerPorts : Fin 32 ↪ Fin 1220 where
   toFun i := ⟨i.val+64,by omega⟩
-  inj' := by intro i j h; apply Fin.ext; have := congrArg Fin.val h; omega
+  inj' := by
+    intro i j h
+    apply Fin.ext
+    have hv := congrArg Fin.val h
+    change i.val+64 = j.val+64 at hv
+    omega
 
 def bodyPorts : Fin 3 ↪ Fin 1220 where
   toFun := ![265,71,63]
@@ -99,7 +109,7 @@ theorem execution {n : Nat} (F : RawCNF n) (d : Data) (bound : Nat)
       (∀ i, 256 ≤ i.val → e.stacks i = d.stacks i) := by
   have hroom1 : 8*(d.stacks 265).length+5 ≤ bound := by
     rw [hbody]
-    unfold inputLength allowance at hroom
+    unfold allowance inputLength at hroom
     omega
   obtain ⟨a,ha,ha71,haf⟩ := copyAt_execution bodyPorts d bound
     (hlow 71 (by decide)) (hlow 63 (by decide)) hbound hroom1
@@ -107,7 +117,7 @@ theorem execution {n : Nat} (F : RawCNF n) (d : Data) (bound : Nat)
     (haf 258 (by decide)).trans hheader
   have hroom2 : 8*(a.stacks 258).length+5 ≤ bound := by
     rw [ha258]
-    unfold inputLength allowance at hroom
+    unfold allowance inputLength at hroom
     omega
   obtain ⟨b,hb,hb75,hbf⟩ := copyAt_execution headerPorts a bound
     ((haf 75 (by decide)).trans (hlow 75 (by decide)))
@@ -128,9 +138,15 @@ theorem execution {n : Nat} (F : RawCNF n) (d : Data) (bound : Nat)
       · subst i
         exact hb75.trans ha258
       have hne71 : reducerPorts i ≠ 71 := by
-        intro h; apply h7; apply Fin.ext; have := congrArg Fin.val h; omega
+        intro h; apply h7; apply Fin.ext
+        have hv := congrArg Fin.val h
+        change i.val+64 = 71 at hv
+        omega
       have hne75 : reducerPorts i ≠ 75 := by
-        intro h; apply h11; apply Fin.ext; have := congrArg Fin.val h; omega
+        intro h; apply h11; apply Fin.ext
+        have hv := congrArg Fin.val h
+        change i.val+64 = 75 at hv
+        omega
       have hlow' : (reducerPorts i).val < 256 := by
         change i.val+64 < 256
         omega
@@ -145,8 +161,8 @@ theorem execution {n : Nat} (F : RawCNF n) (d : Data) (bound : Nat)
   have htrace := compiled_halt_trace hreducer 7 31
   have hbits : dataBits (p.withPC (some reducerProgram.entry)) = L := by
     change stackBits p.stacks = _
-    have hh : p.stacks = start.stacks :=
-      congrArg StructuredProgram.State.stacks hstart
+    have hh0 := congrArg (fun x : StructuredProgram.State 12 32 => x.stacks) hstart
+    have hh : p.stacks = start.stacks := hh0
     rw [hh]
     unfold stackBits
     have hs (j : Fin 32) : (start.stacks j).length =
@@ -176,7 +192,8 @@ theorem execution {n : Nat} (F : RawCNF n) (d : Data) (bound : Nat)
     GIR.Complexity.RegisterDFS.bounded_call reducerProgram reg reducerPorts b out htrace hlocal hb.final_bound
   have hwhole := ha.seq (hb.seq hrun)
   refine ⟨_,e,?_,⟨hwhole.eval,hwhole.space⟩,?_,?_,?_,?_⟩
-  · rw [hbody,ha258]
+  · change 7*(d.stacks 265).length+5+(7*(a.stacks 258).length+5+(12+u+1)) ≤ allowance F
+    rw [hbody,ha258]
     unfold allowance
     change 7*(SparseCountProgram.encodeBody F).length+5+
       (7*(Encoding.encodeNat n).length+5+(12+u+1)) ≤
