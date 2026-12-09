@@ -283,6 +283,61 @@ theorem placed_eval (mode : Bool) (g k n d J H W C D E B U : Nat)
     rfl rfl rfl (by simpa using hsrc) hpayload] at he
   exact ⟨t,b,he,ht,by simpa only [List.foldl_map] using hb,hs,hpay⟩
 
+
+/-- Uniform product specialization of the fused loop. This is shared
+by literal products and cluster clause products. The only producer
+assumption is an actual execution of the fixed packet kernel, with its
+measured cost and exact output. -/
+theorem product_eval {Job : Type} (kernel : RetrievalFactorProducer.Code)
+    (W D A : Nat) (jobs : List Job) (payload : Job → List Bool)
+    (factor : Job → Poly) (cost : Job → Nat)
+    (hfactor : ∀ j ∈ jobs, ∀ a : RetrievalFactorProducer.Data,
+      a.stacks 81 = payload j → (∀ i : Fin 123, i ≠ 81 → a.stacks i = []) →
+      ∃ t z, Eval kernel t a z ∧ t ≤ cost j ∧ z.stacks 0 = word (factor j))
+    (hf : ∀ j ∈ jobs, KeysWithin (BoundedKey W D) (factor j) ∧
+      (keys (factor j)).Nodup ∧ coefficientMass (factor j) ≤ 2^A)
+    (a : Data) (hr : invariant W a (scalar W 1))
+    (suffix : List Bool) (v pr found : Bool) :
+    let G := jobs.length*D
+    let B := A*jobs.length
+    let H := BatchVolumeArithmetic.upperExponent G
+    let U := PolynomialAssembly.Fold.uniformVisit true H W B G D B
+      ((G+1)^W) ((D+1)^W) (PolynomialAssembly.Fold.archiveBound W G B)
+      (PolynomialAssembly.Fold.archiveBound W D A)
+    ∃ n b, Eval (commandWith kernel true) n
+        (RecordPrograms.state outer a v pr found (encodeRecords (jobs.map payload)++suffix) []) b ∧
+      n ≤ 3+MeasuredPolynomialFold.budget payload
+        (fun j => visitAllowance (payload j) (factor j) (cost j) U) jobs ∧
+      invariant W b (product W (jobs.map factor)) ∧
+      b.stacks 123 = suffix ∧ b.stacks 124 = [] := by
+  let G := jobs.length*D
+  let B := A*jobs.length
+  let H := BatchVolumeArithmetic.upperExponent G
+  let U := PolynomialAssembly.Fold.uniformVisit true H W B G D B
+    ((G+1)^W) ((D+1)^W) (PolynomialAssembly.Fold.archiveBound W G B)
+    (PolynomialAssembly.Fold.archiveBound W D A)
+  have hitems : ∀ p ∈ jobs.map factor, KeysWithin (BoundedKey W D) p ∧
+      (keys p).Nodup ∧ coefficientMass p ≤ 2^A := by
+    intro p hp
+    obtain ⟨j,hj,rfl⟩ := List.mem_map.mp hp
+    exact hf j hj
+  have hadm : ∀ pre j rest, jobs = pre++j::rest →
+      admitted true H W B G D B
+        (pre.foldl (fun p x => step true p (factor x)) (scalar W 1)) (factor j) ∧
+      visitCost true H W B G D B
+        (pre.foldl (fun p x => step true p (factor x)) (scalar W 1)) (factor j) ≤ U := by
+    intro pre j rest h
+    have hm : jobs.map factor = pre.map factor ++ factor j :: rest.map factor := by
+      rw [h,List.map_append,List.map_cons]
+    have hp := PolynomialAssembly.Fold.product_prefix_uniform W D A (jobs.map factor)
+      hitems (pre.map factor) (factor j) (rest.map factor) hm
+    simpa only [List.length_map,List.foldl_map,G,B,H,U] using hp
+  obtain ⟨n,b,he,hn,hb,hs,hp⟩ := fold_eval kernel true H W B G D B U jobs payload
+    factor cost (scalar W 1) hfactor hadm a hr suffix v pr found
+  exact ⟨n,b,he,hn,by simpa only [product,List.foldl_map,step,if_true] using hb,hs,hp⟩
+
+#print axioms product_eval
+
 #print axioms callbackWith_eval
 #print axioms fold_eval
 #print axioms placed_eval
