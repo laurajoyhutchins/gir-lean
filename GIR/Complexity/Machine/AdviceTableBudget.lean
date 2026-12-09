@@ -64,51 +64,28 @@ theorem typed_loop_peak_eval (s : Mask) (B : Nat) (a : SignedTotals)
         (RecordPrograms.state outer (clean q (AdviceBucketEnvelope.scan s a entries) s [] [])
           false true false suffix []) := by
   dsimp only
-  let L := (Encoding.encodeList id (entries.map payload)).length
-  let S := 2*(B+1)+s.length+L+suffix.length+(42*s.length+60*B+289)
-  let R := fun es d => admitted s B es d ∧
-    (Encoding.encodeList id (es.map payload)).length ≤ L
-  have initial : R entries (clean r a s [] []) := ⟨⟨r,a,rfl,hmass,hw⟩,le_rfl⟩
-  have hc : IndexedRecordTraversal.FoldContract outer callback payload
-      (callbackCost s.length B) R observe (AdviceBucketEnvelope.step s) suffix := by
-    intro e es d hd
-    obtain ⟨n,next,hn,ha,hv,he⟩ := contract s B suffix e es d hd.1
-    have hlen := hd.2
-    change (Encoding.encodeList id ((e::es).map payload)).length ≤ L at hlen
-    simp only [List.map_cons,Encoding.encodeList,List.length_cons,List.length_append,id_eq] at hlen
-    exact ⟨n,next,hn,⟨ha,by omega⟩,hv,he⟩
-  have hsize : ∀ es d, R es d →
-      stackBits (RecordPrograms.afterTag outer d (es.map payload) suffix).stacks ≤
-        2*(B+1)+s.length+L+suffix.length := by
+  have hi : admitted s B entries (clean r a s [] []) := ⟨r,a,rfl,hmass,hw⟩
+  have workspace_bound : ∀ es d, admitted s B es d →
+      stackBits (IndexedRecordTraversal.workspace outer d).stacks ≤ 2*(B+1)+s.length := by
     intro es d hd
-    obtain ⟨q,b,rfl,hb,_⟩ := hd.1
-    have hb' := clean_stackBits_le q b s [] [] B (by omega)
-    have hf := IndexedRecordTraversal.afterTag_space_le outer (clean q b s [] []) (es.map payload) suffix
-    have hlen := hd.2
-    simp only [List.length_nil,Nat.add_zero] at hb'
-    omega
-  have safe : ∀ es d, R es d →
-      stackBits (RecordPrograms.afterTag outer d (es.map payload) suffix).stacks ≤ S := by
-    intro es d hd
-    have hs := hsize es d hd
-    dsimp [S]
-    omega
-  have room : ∀ e es d, R (e::es) d →
-      stackBits (RecordPrograms.afterTag outer d ((e::es).map payload) suffix).stacks +
-        (6*(payload e).length+callbackCost s.length B e+6) ≤ S := by
-    intro e es d hd
-    have hs := hsize (e::es) d hd
-    obtain ⟨q,b,_,hb,hwidth⟩ := hd.1
-    have hm : e.2.natAbs ≤ 2^B := by
-      simp only [AdviceConstant.mass,List.map_cons,List.sum_cons] at hb
-      omega
-    have hcost := visit_cost_le s.length B e (hwidth e (by simp)) hm
-    dsimp [S]
+    obtain ⟨q,b,rfl,hb,_⟩ := hd
+    have hf := clean_stackBits_le (controls q false true false) b s [] [] B (by omega)
+    rw [IndexedRecordTraversal.workspace,outer_state_clean]
+    simpa using hf
+  have visit_bound : ∀ e ∈ entries, 6*(payload e).length+callbackCost s.length B e+6 ≤
+      42*s.length+60*B+289 := by
+    intro e he
+    have hm : e.2.natAbs ≤ mass entries := by
+      unfold mass
+      exact List.single_le_sum (fun x _ => Nat.zero_le x) (List.mem_map.mpr ⟨e,he,rfl⟩)
+    have hc := visit_cost_le s.length B e (hw e he) (by omega)
     omega
   obtain ⟨n,next,hn,hnext,hv,he⟩ :=
-    IndexedRecordTraversal.loop_fold_peak_run outer callback payload (callbackCost s.length B)
-      R observe (AdviceBucketEnvelope.step s) suffix S hc safe room entries (clean r a s [] []) initial
-  obtain ⟨q,b,hbase,_,_⟩ := hnext.1
+    IndexedRecordTraversal.loop_fold_peak_uniform_run outer callback payload (callbackCost s.length B)
+      (admitted s B) observe (AdviceBucketEnvelope.step s) suffix
+      (2*(B+1)+s.length) (42*s.length+60*B+289)
+      (contract s B suffix) workspace_bound entries (clean r a s [] []) hi visit_bound
+  obtain ⟨q,b,hbase,_,_⟩ := hnext
   rw [hbase,observe_clean,observe_clean] at hv
   change b = AdviceBucketEnvelope.scan s a entries at hv
   rw [hbase,hv] at he
