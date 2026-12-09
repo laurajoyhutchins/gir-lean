@@ -154,15 +154,16 @@ theorem afterTag_workspace {r s : Nat} (p : RecordPrograms.Ports r s) (a : State
 /-- Each visit has a local resource envelope. This bounds live space by
 the largest admitted body allowance, rather than the sum of callback
 times over the entire scan. The callback itself is still physically run. -/
-theorem loop_peak_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r s)
+theorem loop_certified_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r s)
     (payload : α → List Bool) (cost : α → Nat)
     (invariant : List α → State r s → Prop) (suffix : List Bool) (S : Nat)
-    (contract : Contract p callback payload cost invariant suffix)
+    (contract : ∀ e es a, invariant (e::es) a →
+      ∃ n next, n ≤ 6*(payload e).length+cost e+6 ∧ invariant es next ∧
+        ProducerControl.PeakEval S (RecordPrograms.body p callback) n
+          (RecordPrograms.afterTag p a ((e::es).map payload) suffix)
+          (RecordPrograms.afterTag p next (es.map payload) suffix))
     (safe : ∀ es a, invariant es a →
       stackBits (RecordPrograms.afterTag p a (es.map payload) suffix).stacks ≤ S)
-    (room : ∀ e es a, invariant (e::es) a →
-      stackBits (RecordPrograms.afterTag p a ((e::es).map payload) suffix).stacks +
-        (6*(payload e).length+cost e+6) ≤ S)
     (entries : List α) (base : State r s) (h : invariant entries base) :
     ∃ n next, n ≤ 1+budget payload cost entries ∧ invariant [] next ∧
       ProducerControl.PeakEval S (RecordPrograms.loop p callback) n
@@ -180,19 +181,37 @@ theorem loop_peak_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd
       ∃ n next, n + (1+budget payload cost es) + 1 ≤ 1+budget payload cost (e::es) ∧
         ProducerControl.PeakEval S (RecordPrograms.body p callback) n d next ∧ R es next := by
     rintro e es d ⟨a,ha,rfl⟩
-    obtain ⟨n,middle,hn,hmid,hcallback⟩ := contract e es a ha
-    have hb := body_eval p callback (payload e) (es.map payload) suffix a middle n hcallback
-    have hr := room e es a ha
-    refine ⟨_,_,?_,ProducerControl.PeakEval.of_eval hb ?_,middle,hmid,rfl⟩
-    · simp only [budget_cons]
-      omega
-    · omega
+    obtain ⟨n,middle,hn,hmid,hbody⟩ := contract e es a ha
+    refine ⟨n,_,?_,hbody,middle,hmid,rfl⟩
+    simp only [budget_cons]
+    omega
   obtain ⟨n,next,hn,he,hfinal⟩ :=
     ProducerControl.measuredListPeak p.tag (RecordPrograms.body p callback)
       (fun es => 1+budget payload cost es) S R guard hs advance (by simp)
       entries (RecordPrograms.afterTag p base (entries.map payload) suffix) ⟨base,h,rfl⟩
   obtain ⟨a,ha,rfl⟩ := hfinal
   exact ⟨n,a,hn,ha,he⟩
+
+theorem loop_peak_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r s)
+    (payload : α → List Bool) (cost : α → Nat)
+    (invariant : List α → State r s → Prop) (suffix : List Bool) (S : Nat)
+    (contract : Contract p callback payload cost invariant suffix)
+    (safe : ∀ es a, invariant es a →
+      stackBits (RecordPrograms.afterTag p a (es.map payload) suffix).stacks ≤ S)
+    (room : ∀ e es a, invariant (e::es) a →
+      stackBits (RecordPrograms.afterTag p a ((e::es).map payload) suffix).stacks +
+        (6*(payload e).length+cost e+6) ≤ S)
+    (entries : List α) (base : State r s) (h : invariant entries base) :
+    ∃ n next, n ≤ 1+budget payload cost entries ∧ invariant [] next ∧
+      ProducerControl.PeakEval S (RecordPrograms.loop p callback) n
+        (RecordPrograms.afterTag p base (entries.map payload) suffix)
+        (RecordPrograms.state p next false true false suffix []) := by
+  apply loop_certified_run p callback payload cost invariant suffix S _ safe entries base h
+  intro e es a ha
+  obtain ⟨n,middle,hn,hmid,hcallback⟩ := contract e es a ha
+  have hb := body_eval p callback (payload e) (es.map payload) suffix a middle n hcallback
+  have hr := room e es a ha
+  exact ⟨_,middle,by omega,hmid,ProducerControl.PeakEval.of_eval hb (by omega)⟩
 
 /-- Ordered accumulator contract: admission remains a property of the
 remaining records; the callback proves only the one-record transition. -/
@@ -233,6 +252,40 @@ theorem loop_fold_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd
   exact ⟨n,next,hn,hfinal.1,hfinal.2,he⟩
 
 /-- Exact fold with a maximum per-visit physical space allowance. -/
+theorem loop_fold_certified_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r s)
+    (payload : α → List Bool) (cost : α → Nat)
+    (admitted : List α → State r s → Prop) (observe : State r s → β)
+    (update : β → α → β) (suffix : List Bool) (S : Nat)
+    (contract : ∀ e es a, admitted (e::es) a →
+      ∃ n next, n ≤ 6*(payload e).length+cost e+6 ∧ admitted es next ∧
+        observe next = update (observe a) e ∧
+        ProducerControl.PeakEval S (RecordPrograms.body p callback) n
+          (RecordPrograms.afterTag p a ((e::es).map payload) suffix)
+          (RecordPrograms.afterTag p next (es.map payload) suffix))
+    (safe : ∀ es a, admitted es a →
+      stackBits (RecordPrograms.afterTag p a (es.map payload) suffix).stacks ≤ S)
+    (entries : List α) (base : State r s) (h : admitted entries base) :
+    ∃ n next, n ≤ 1+budget payload cost entries ∧ admitted [] next ∧
+      observe next = entries.foldl update (observe base) ∧
+      ProducerControl.PeakEval S (RecordPrograms.loop p callback) n
+        (RecordPrograms.afterTag p base (entries.map payload) suffix)
+        (RecordPrograms.state p next false true false suffix []) := by
+  let target := entries.foldl update (observe base)
+  let R := ProducerControl.FoldInvariant admitted observe update target
+  have hc : ∀ e es a, R (e::es) a →
+      ∃ n next, n ≤ 6*(payload e).length+cost e+6 ∧ R es next ∧
+        ProducerControl.PeakEval S (RecordPrograms.body p callback) n
+          (RecordPrograms.afterTag p a ((e::es).map payload) suffix)
+          (RecordPrograms.afterTag p next (es.map payload) suffix) := by
+    intro e es a ha
+    obtain ⟨n,next,hn,hnext,hvalue,he⟩ := contract e es a ha.1
+    exact ⟨n,next,hn,ProducerControl.FoldInvariant.advance admitted observe update target e es a next ha hnext hvalue,he⟩
+  obtain ⟨n,next,hn,hfinal,he⟩ :=
+    loop_certified_run p callback payload cost R suffix S hc
+      (fun es a ha => safe es a ha.1)
+      entries base ⟨h,rfl⟩
+  exact ⟨n,next,hn,hfinal.1,hfinal.2,he⟩
+
 theorem loop_fold_peak_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r s)
     (payload : α → List Bool) (cost : α → Nat)
     (admitted : List α → State r s → Prop) (observe : State r s → β)
@@ -249,17 +302,12 @@ theorem loop_fold_peak_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback 
       ProducerControl.PeakEval S (RecordPrograms.loop p callback) n
         (RecordPrograms.afterTag p base (entries.map payload) suffix)
         (RecordPrograms.state p next false true false suffix []) := by
-  let target := entries.foldl update (observe base)
-  let R := ProducerControl.FoldInvariant admitted observe update target
-  have hc : Contract p callback payload cost R suffix := by
-    intro e es a ha
-    obtain ⟨n,next,hn,hnext,hvalue,he⟩ := contract e es a ha.1
-    exact ⟨n,next,hn,ProducerControl.FoldInvariant.advance admitted observe update target e es a next ha hnext hvalue,he⟩
-  obtain ⟨n,next,hn,hfinal,he⟩ :=
-    loop_peak_run p callback payload cost R suffix S hc
-      (fun es a ha => safe es a ha.1) (fun e es a ha => room e es a ha.1)
-      entries base ⟨h,rfl⟩
-  exact ⟨n,next,hn,hfinal.1,hfinal.2,he⟩
+  apply loop_fold_certified_run p callback payload cost admitted observe update suffix S _ safe entries base h
+  intro e es a ha
+  obtain ⟨n,middle,hn,hmid,hv,hcallback⟩ := contract e es a ha
+  have hb := body_eval p callback (payload e) (es.map payload) suffix a middle n hcallback
+  have hr := room e es a ha
+  exact ⟨_,middle,by omega,hmid,hv,ProducerControl.PeakEval.of_eval hb (by omega)⟩
 
 /-- A bound on the nonframing workspace and the largest admitted
 single visit suffices for the whole list. Membership and encoded suffix
