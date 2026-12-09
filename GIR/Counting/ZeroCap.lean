@@ -100,7 +100,7 @@ theorem countWithSchemeZeroCap_eq (s : Scheme I H) (n : Nat)
     | succ w ih =>
       rw [List.range_succ,List.foldl_append,ih (by omega)]
       simp only [List.foldl_cons,List.foldl_nil]
-      exact haxis etaFlat (w+1) hw (step 0 z)
+      exact haxis etaFlat (w+1) hw (by omega) (step 0 z)
   have hw := h.width_pos
   cases he : s.width with
   | zero => omega
