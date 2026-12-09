@@ -9,7 +9,7 @@ namespace GIR.Complexity.Mathematical.ProducerResources
 open GIR.Counting GIR.Embedding GIR.RobustRetrieval
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
-open PreparedBatchProduction Section46
+open PreparedBatchProduction Section46 ScheduledBatchVolume
 
 private theorem zip_mem_left (xs : List α) (ys : List Bool) (z : α × Bool)
     (hz : z ∈ xs.zip ys) : z.1 ∈ xs := by
@@ -164,10 +164,10 @@ def producerDimension (r N : Nat) (f : Formula) : Nat :=
   totalOverhead r (N+f.length+1)+
     2000*(N+f.length+universalK (4*r)+r+2)^5
 
+set_option maxHeartbeats 2000000 in
 /-- All four independent dimensions needed by the coarse pair and
 multiplication allowances; the two nested factor lists reserve their
 degree and mass within this same envelope. -/
-set_option maxHeartbeats 2000000 in
 theorem producer_dimensions (r N : Nat) (f : Formula)
     (hr : 3 ≤ r) (hv : validGraph N (f.map (List.map Prod.fst)) = true) :
     let s := preparedView (scheduledPrepared 1 r r N f)
@@ -233,8 +233,7 @@ theorem producer_dimensions (r N : Nat) (f : Formula)
     have h2 : overhead r X ≤ (3*X+1)*(2*k)*overhead r X := by
       simpa only [Nat.one_mul] using Nat.mul_le_mul_right (overhead r X) h1
     change _ ≤ totalOverhead r X+2000*Y^5
-    unfold totalOverhead
-    omega
+    exact h.trans (h2.trans (Nat.le_trans (Nat.le_add_left _ _) (Nat.le_add_right _ _)))
   have hy : 0 < Y := by dsimp [Y]; omega
   have hY1 : Y ≤ Y^5 := by
     simpa only [Nat.pow_one] using Nat.pow_le_pow_right hy (by decide : 1 ≤ 5)
@@ -277,6 +276,7 @@ theorem producer_dimensions (r N : Nat) (f : Formula)
     (G+1)^s.width ≤ M ∧ F ≤ M ∧ s.colors ≤ M ∧
     F*(s.width*cap) ≤ G ∧ s.colors*(F*(s.width*cap)) ≤ G ∧
     F*factorExponent s b ≤ B ∧ s.colors*colorExponent s b ≤ B
+  have hFnum : F ≤ 4*Y := hF.trans (Nat.mul_le_mul_left 4 hX)
   exact ⟨by omega,by omega,by omega,hsupport,by omega,by omega,hinner,hG,hmass,hcon⟩
 
 /-- The entire producer resource envelope is uniform on all reduced
