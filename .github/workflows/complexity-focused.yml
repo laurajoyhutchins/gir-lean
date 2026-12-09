@@ -43,6 +43,7 @@ jobs:
           set -o pipefail
           case "${GITHUB_HEAD_REF:-}" in
             integration/scheduled-batch-framing-envelope) targets=(GIR.Complexity.Mathematical.ScheduledBatchFraming) ;;
+          integration/physical-producer-batch-link) targets=(GIR.Complexity.Machine.ProducerBatchLink) ;;
             integration/uniform-producer-consumer-envelope) targets=(GIR.Complexity.Mathematical.UniformResourceEnvelope GIR.Complexity.Machine.ProducerBatchAppend) ;;
             integration/canonical-producer-resources) targets=(GIR.Complexity.Mathematical.ProducerResources GIR.Complexity.Machine.ProducerBatchAppend) ;;
             proof/complexity-enumeration) targets=(GIR.Complexity.Enumeration.EnumerationAccounting) ;;

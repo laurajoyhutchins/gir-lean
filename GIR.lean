@@ -159,6 +159,7 @@ import GIR.Complexity.Machine.CoarseSimulationBlocks
 
 import GIR.Complexity.Mathematical.ProducerResources
 import GIR.Complexity.Machine.ProducerBatchAppend
+import GIR.Complexity.Machine.ProducerBatchLink
 
 import GIR.Complexity.Mathematical.UniformResourceEnvelope
 
