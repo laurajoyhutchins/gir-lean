@@ -10,7 +10,7 @@ import {pathToFileURL} from "node:url";
 function pc(x){let n=0;while(x){x&=x-1n;n++;}return n;}
 function choose(n,k){let z=1n;for(let i=1;i<=k;i++)z=z*BigInt(n-i+1)/BigInt(i);return z;}
 function build(p,clauses,axis,caps,order,{policy="hybrid",threshold=4,maxHintRequests=100000,blockPolicies=null,basisLimits={maxCells:200000,maxBits:128,maxWeight:4096}}={}){
- if(!["boolean","hint","hybrid","projected","basis","marginal","single"].includes(policy)||!Number.isSafeInteger(threshold)||threshold<1)throw Error("policy");
+ if(!["boolean","hint","hybrid","projected","basis","marginal","single","reduced"].includes(policy)||!Number.isSafeInteger(threshold)||threshold<1)throw Error("policy");
  const A=algebra(caps,axis,order),domains=Array.from({length:p.n},()=>[0,1]),factors=[],byId=new Map(),cache=new Map();
  const zero=Array(p.u).fill(0),neg=q=>new Map([...q].map(([k,c])=>[k,-c]));
  let hintBlocks=0,booleanBlocks=0,projectedBlocks=0,hintRequests=0,sharedSums=0,maxDomain=2,projectedGroups=0,basisBlocks=0,basisRefusals=0,basisRank=0,basisScalarRows=0,marginalBlocks=0,marginalRefusals=0,marginalForms=0,scaledRows=0;
@@ -30,10 +30,10 @@ function build(p,clauses,axis,caps,order,{policy="hybrid",threshold=4,maxHintReq
   }return old;
  }
  function add(row,v,q){const z=A.add(row.get(v)||A.zero(),q);if(z.size)row.set(v,z);else row.delete(v);}
- if(blockPolicies!==null&&(blockPolicies.length!==p.blocks.length||blockPolicies.some(x=>!["boolean","hint","projected","basis","marginal","single"].includes(x))))throw Error("block policies");
+ if(blockPolicies!==null&&(blockPolicies.length!==p.blocks.length||blockPolicies.some(x=>!["boolean","hint","projected","basis","marginal","single","reduced"].includes(x))))throw Error("block policies");
  for(let bi=0;bi<p.blocks.length;bi++){
   const b=p.blocks[bi],mode=blockPolicies?.[bi]??(policy==="hybrid"?(new Set(b.slots.map(t=>t.v)).size>=threshold?"hint":"boolean"):policy),useHint=mode==="hint";
-  if(useHint)hintBlocks++;else if(mode==="projected")projectedBlocks++;else if(mode==="basis")basisBlocks++;else if(mode==="marginal"||mode==="single")marginalBlocks++;else booleanBlocks++;
+  if(useHint)hintBlocks++;else if(mode==="projected")projectedBlocks++;else if(mode==="basis")basisBlocks++;else if(mode==="marginal"||mode==="single"||mode==="reduced")marginalBlocks++;else booleanBlocks++;
   const hints=new Map();
   function hint(U){
    if(hints.has(U))return hints.get(U);
@@ -83,8 +83,8 @@ function build(p,clauses,axis,caps,order,{policy="hybrid",threshold=4,maxHintReq
     }
    }else basisRefusals++; // exact Boolean row fallback, no factorization claim
   }
-  if(mode==="marginal"||mode==="single"){
-   const f=axis===order[0]&&caps[axis]===0?sideMeasurements(p,b,axis,{...basisLimits,single:mode==="single"}):{status:"excluded",reason:"not first zero-cutoff axis"};
+  if(mode==="marginal"||mode==="single"||mode==="reduced"){
+   const f=axis===order[0]&&caps[axis]===0?sideMeasurements(p,b,axis,{...basisLimits,single:mode==="single",reduced:mode==="reduced"}):{status:"excluded",reason:"not first zero-cutoff axis"};
    if(f.status==="factored"){
     // Check against the actual projected rows before constructing any labels.
     for(const item of pending){
@@ -202,11 +202,11 @@ function choosePlan(p,clauses,axis,caps,order,{maxTrials=32,maxCandidates=65536,
    best={modes:[...modes],net,cert,admitted};return true;
   }return false;
  }
- for(const mode of ["boolean","projected","hint","basis","marginal","single"])trial(p.blocks.map(()=>mode));
+ for(const mode of ["boolean","projected","hint","basis","marginal","single","reduced"])trial(p.blocks.map(()=>mode));
  // One bounded coordinate-descent pass from the best homogeneous representation.
  for(let i=0;i<p.blocks.length&&trials<maxTrials;i++){
   if(new Set(p.blocks[i].slots.map(t=>t.v)).size<2)continue;
-  for(const mode of ["boolean","projected","hint","basis","marginal","single"]){
+  for(const mode of ["boolean","projected","hint","basis","marginal","single","reduced"]){
    const modes=[...best.modes];modes[i]=mode;trial(modes);
   }
  }
@@ -218,7 +218,7 @@ function checkFixture(p,clauses){
  for(let m=0;m<2**p.n;m++)if(clauses.every(c=>c.some(l=>Boolean((m>>(Math.abs(l)-1))&1)===(l>0))))brute++;
  for(const axis of order){
   const ref=reference(p,clauses,axis,caps,order,algebra);
-  const candidates=["boolean","hint","projected","hybrid","basis","marginal","single"].map(policy=>{const net=build(p,clauses,axis,caps,order,{policy});return {net,cert:plan(net)};});
+  const candidates=["boolean","hint","projected","hybrid","basis","marginal","single","reduced"].map(policy=>{const net=build(p,clauses,axis,caps,order,{policy});return {net,cert:plan(net)};});
   const best=choosePlan(p,clauses,axis,caps,order,{maxTrials:8});
   candidates.push(best);
   for(const {net,cert} of candidates){
@@ -230,7 +230,7 @@ function checkFixture(p,clauses){
    checks++;
   }
   if(best.modes.some(x=>x!=="boolean"))selectedPolicies++;
-  if([candidates[0],candidates[1],candidates[2],candidates[4],candidates[5],candidates[6]].some(x=>x.cert.work<best.cert.work))throw Error("selection regression");
+  if([candidates[0],candidates[1],candidates[2],candidates[4],candidates[5],candidates[6],candidates[7]].some(x=>x.cert.work<best.cert.work))throw Error("selection regression");
   total+=algebra(caps,axis,order).observe(ref);
  }
  if(total!==brute)throw Error("count identity");
@@ -311,8 +311,49 @@ function basisRefusalTest(){
  return {refused:net.stats.basisRefusals,correct:true};
 }
 
-export {build,plan,execute,choosePlan,test,checkFixture,denseBlock,weightedMultiHint,rankBench,basisRefusalTest};
+
+function marginalFixture(seed){
+ const u=6,k=3,r=1,ss=[7n,11n,19n,14n,22n,26n],n=ss.length,vars=ss.map(S=>Array.from({length:u},(_,a)=>Number((S>>BigInt(a))&1n)));
+ const blocks=Array.from({length:2},(_,j)=>({left:Array(u).fill(0),right:Array(u).fill(1),slots:ss.map((S,v)=>({v,S,y:vars[v].map(x=>1-x),id:2*v+j}))}));
+ const clauses=ss.map((_,v)=>[(v+1)*(seed&(1<<v)?-1:1),(v+1)*(seed&(1<<((v+1)%n))?-1:1)]);
+ return {p:{n,u,k,r,g:2,M:n*2,vars,blocks},clauses};
+}
+function marginalTest(){
+ let checks=0,scaled=0,nonzeroScaled=0,fullCounts=0,plans=[];
+ for(let seed=1;seed<=6;seed++){
+  const {p,clauses}=marginalFixture(seed),order=Array.from({length:p.u},(_,a)=>a),caps=Array(p.u).fill(0);caps[1]=p.M*p.u;
+  let sum=0n;
+  for(const axis of (seed===1?order:[0])){
+   const r=reference(p,clauses,axis,caps,order,algebra);
+   for(const policy of ["marginal","single","reduced"]){
+    const net=build(p,clauses,axis,caps,order,{policy}),q=plan(net),out=execute(net,q);
+    if(out.status!=="computed"||out.polynomial.size!==r.size||[...r].some(([k,v])=>out.polynomial.get(k)!==v))throw Error("marginal coefficient mismatch");
+    checks++;if(net.globalScale>1n)scaled++;if(net.globalScale>1n&&out.value!==0n)nonzeroScaled++;
+    if(seed===1&&axis===0)plans.push({policy,scale:net.globalScale,peak:q.peak,work:q.work,forms:net.stats.marginalForms,value:out.value});
+   }
+   sum+=algebra(caps,axis,order).observe(r);
+  }
+  if(seed===1){let brute=0n;for(let m=0;m<2**p.n;m++)if(clauses.every(c=>c.some(l=>Boolean((m>>(Math.abs(l)-1))&1)===(l>0))))brute++;if(sum!==brute)throw Error("full count");fullCounts++;}
+ }
+ return {checks,scaled,nonzeroScaled,fullCounts,plans};
+}
+function marginalBench(){
+ const results=[];
+ for(const [k,r] of [[3,1],[4,0],[4,1],[4,2]]){
+  const u=2*k,ss=[...slots(u,k)],n=ss.length,vars=ss.map(S=>Array.from({length:u},(_,a)=>Number((S>>BigInt(a))&1n)));
+  const p={n,u,g:2,k,r,M:n,vars,blocks:[{left:Array(u).fill(0),right:Array(u).fill(1),slots:ss.map((S,v)=>({v,S,y:vars[v].map(x=>1-x),id:v}))}]};
+  const cs=ss.map((_,i)=>[i+1]),order=Array.from({length:u},(_,i)=>i),caps=Array(u).fill(n*u);caps[0]=0;
+  const row={k,r,n};
+  for(const policy of ["boolean","projected","basis","marginal","reduced","single"]){
+   const net=build(p,cs,0,caps,order,{policy}),q=plan(net);
+   row[policy]={peak:q.peak,work:q.work,forms:net.stats.marginalForms,scaleBits:net.globalScale.toString(2).length,maxDomain:net.stats.maxDomain};
+  }results.push(row);
+ }
+ return results;
+}
+
+export {build,plan,execute,choosePlan,test,checkFixture,denseBlock,weightedMultiHint,rankBench,basisRefusalTest,marginalTest,marginalBench};
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- const args=process.argv.slice(2),result=args[0]==="--rank"?rankBench():args[0]==="--refusal"?basisRefusalTest():args[0]==="--dense"?denseBlock(Number(args[1]||4)):args[0]==="--weighted"?weightedMultiHint():test(Number(args[0]||1),Number(args[1]||12));
+ const args=process.argv.slice(2),result=args[0]==="--marginal-test"?marginalTest():args[0]==="--marginal-bench"?marginalBench():args[0]==="--rank"?rankBench():args[0]==="--refusal"?basisRefusalTest():args[0]==="--dense"?denseBlock(Number(args[1]||4)):args[0]==="--weighted"?weightedMultiHint():test(Number(args[0]||1),Number(args[1]||12));
  console.log(JSON.stringify(result,(_,v)=>typeof v==="bigint"?v.toString():v,2));
 }
