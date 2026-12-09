@@ -334,7 +334,7 @@ theorem callback_eval (a : Data) (s : Mask) (d : Nat) (xs : List Nat)
   have he := eval_liftCommand_from_state RetrievalCandidateMachine.command 5 24
     coreRegs coreStacks c coreRegs_inj coreStacks_inj hq
   refine ⟨n+(m+1),b,hc.seq he,?_,?_,?_,?_,?_,?_⟩
-  · unfold emissionCost
+  · simp only [emissionCost]
     change m ≤ AddressMismatch.allowance xs t.address+2700*(s.length+2)^3+
       21*(PhysicalRetrievalFactor.mismatchBits xs t.address).length+4*axis+
       8*(RetrievalFactorFold.payload (mismatches xs t.address,
@@ -366,7 +366,7 @@ theorem callback_eval (a : Data) (s : Mask) (d : Nat) (xs : List Nat)
       fin_cases j <;> simp [workPorts] at hj <;>
         simp [preparedStacks,preparedWordBound,h36,h37,h38,h39] <;> omega
     have htime : m+1 ≤ emissionCost s d xs axis t := by
-      unfold emissionCost
+      simp only [emissionCost]
       change m ≤ AddressMismatch.allowance xs t.address+2700*(s.length+2)^3+
         21*(PhysicalRetrievalFactor.mismatchBits xs t.address).length+4*axis+
         8*(RetrievalFactorFold.payload (mismatches xs t.address,
