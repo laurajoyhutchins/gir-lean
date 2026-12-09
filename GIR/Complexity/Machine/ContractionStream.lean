@@ -143,20 +143,13 @@ theorem loop_eval (cap : List Bool) (K : Nat) (bs : List Batch) (base : Data)
     simp only [List.map_cons,List.sum_cons] at htarget
     change (totals middle).value+(rest.map (Batch.value (toNat cap))).sum = target
     omega
-  have hbudget : ∀ rest : List Batch,
-      IndexedRecordTraversal.budget Batch.payload (callbackBudget cap K) rest = budget cap K rest := by
-    intro rest
-    induction rest with
-    | nil => rfl
-    | cons b rest ih =>
-      change (6*b.payload.length+callbackBudget cap K b+7) +
-        IndexedRecordTraversal.budget Batch.payload (callbackBudget cap K) rest =
-        (6*b.payload.length+callbackBudget cap K b+7) + budget cap K rest
-      rw [ih]
+  have hbudget : IndexedRecordTraversal.budget Batch.payload (callbackBudget cap K) bs =
+      budget cap K bs :=
+    IndexedRecordTraversal.budget_eq_sum Batch.payload (callbackBudget cap K) bs
   obtain ⟨t,next,ht,hfinal,he⟩ :=
     IndexedRecordTraversal.loop_run ports callback Batch.payload (callbackBudget cap K)
       R suffix contract bs base ⟨hi,rfl⟩
-  rw [hbudget bs] at ht
+  rw [hbudget] at ht
   have hv := hfinal.2
   change (totals next).value+([] : List Int).sum = target at hv
   simp only [List.sum_nil,add_zero] at hv
