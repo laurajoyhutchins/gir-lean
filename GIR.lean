@@ -190,3 +190,4 @@ import GIR.Complexity.Machine.MeasuredPolynomialProduct
 import GIR.Complexity.Machine.MeasuredPolynomialAccumulation
 import GIR.Complexity.Machine.SignedUnitRecord
 import GIR.Complexity.Machine.SignedAccumulationRuntime
+import GIR.Complexity.Machine.RetrievalCollisionFold
