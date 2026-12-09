@@ -7,6 +7,9 @@ import GIR.Complexity.Machine.ProducerIndexedRecord
 import GIR.Complexity.Machine.ProducerCoordinateColumn
 import GIR.Complexity.Machine.ProducerClusterAdmission
 import GIR.Complexity.Machine.ProducerAssignmentGuard
+import GIR.Complexity.Machine.ProducerAssignmentGuardExecution
+import GIR.Complexity.Machine.ProducerLocalCheckResources
+import GIR.Complexity.Machine.ProducerSelectorBlockLoad
 
 /-! Diagnostic fixtures run the actual compiled fixed instruction table.
 Fuel is only a test termination guard; it is not a machine cost theorem. -/
