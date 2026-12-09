@@ -146,6 +146,16 @@ theorem lift_bounded {R t B : Nat} {c : SparseDFSProgram.Code}
   rw [hself, max_self] at hspace
   exact hspace
 
+/-- The source's initial-prefix bound includes every unchanged stack,
+so the wide call needs no additional storage premise. -/
+theorem lift_bounded_of_source {R t B : Nat} {c : SparseDFSProgram.Code}
+    (h : 80 ≤ R) (d : Data R) (b : SparseDFSProgram.Data)
+    (he : DFSVisit.BoundedEval c t (project h d) b B) :
+    BoundedEval (lift h c) (t+1) d (install h d b) B := by
+  apply lift_bounded h d b he
+  intro i
+  exact he.space 0 _ (Nat.zero_le _) (.refl _) i
+
 /-- A genuine routine from any register/stack bank fits in the wider
 controller when given fixed injective assignments. This version is used
 for new producer commands and charges the actual source trace. -/
