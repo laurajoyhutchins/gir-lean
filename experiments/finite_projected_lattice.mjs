@@ -9,12 +9,12 @@ function egcd(a,b){
  return [x,a<0n?-s:s,b<0n?-t:t];
 }
 
-function integerRowBasis(rows,{maxCells=200000,maxBits=128}={}){
+function integerRowBasis(rows,{maxCells=200000,maxBits=128,track=false}={}){
  if(!Number.isSafeInteger(maxCells)||maxCells<1||!Number.isSafeInteger(maxBits)||maxBits<1)throw Error("invalid limits");
  const m=rows.length,n=m?rows[0].length:0;
  if(rows.some(r=>r.length!==n||r.some(x=>typeof x!=="bigint")))throw Error("matrix");
- if(m*n>maxCells)return {status:"excluded",reason:"matrix cap"};
- const A=rows.map(r=>[...r]),pivots=[];
+ if(m*n+(track?m*m:0)>maxCells)return {status:"excluded",reason:"matrix cap"};
+ const A=rows.map(r=>[...r]),pivots=[],T=track?Array.from({length:m},(_,i)=>Array.from({length:m},(_,j)=>i===j?1n:0n)):null;
  function check(r){return r.every(x=>(x<0n?-x:x).toString(2).length<=maxBits);}
  if(A.some(r=>!check(r)))return {status:"excluded",reason:"input coefficient cap"};
  let i=0;
@@ -22,14 +22,15 @@ function integerRowBasis(rows,{maxCells=200000,maxBits=128}={}){
   let p=-1;
   for(let h=i;h<m;h++)if(A[h][j]!==0n&&(p<0||(A[h][j]<0n?-A[h][j]:A[h][j])<(A[p][j]<0n?-A[p][j]:A[p][j])))p=h;
   if(p<0)continue;
-  [A[i],A[p]]=[A[p],A[i]];
+  [A[i],A[p]]=[A[p],A[i]];if(T)[T[i],T[p]]=[T[p],T[i]];
   for(let h=i+1;h<m;h++)if(A[h][j]){
    const a=A[i][j],b=A[h][j],[g,s,t]=egcd(a,b),r=A[i],q=A[h];
    A[i]=r.map((x,k)=>s*x+t*q[k]);A[h]=r.map((x,k)=>(-b/g)*x+(a/g)*q[k]);
+   if(T){const r=T[i],q=T[h];T[i]=r.map((x,k)=>s*x+t*q[k]);T[h]=r.map((x,k)=>(-b/g)*x+(a/g)*q[k]);if(!check(T[i])||!check(T[h]))return {status:"excluded",reason:"transform coefficient cap"};}
    if(!check(A[i])||!check(A[h]))return {status:"excluded",reason:"intermediate coefficient cap"};
    if(A[i][j]!==g||A[h][j]!==0n)throw Error("pivot invariant");
   }
-  if(A[i][j]<0n)A[i]=A[i].map(x=>-x);
+  if(A[i][j]<0n){A[i]=A[i].map(x=>-x);if(T)T[i]=T[i].map(x=>-x);}
   pivots.push(j);i++;
  }
  const basis=A.slice(0,i);
@@ -46,7 +47,9 @@ function integerRowBasis(rows,{maxCells=200000,maxBits=128}={}){
   coordinates.push(cs);
  }
  if(!verifyFactorization(rows,basis,coordinates))throw Error("factorization certificate");
- return {status:"factored",basis,coordinates,pivots,rank:i};
+ const transform=T?T.slice(0,i):undefined;
+ if(transform&&i&&!verifyFactorization(basis,rows,transform))throw Error("transform certificate");
+ return {status:"factored",basis,coordinates,pivots,rank:i,transform};
 }
 
 function verifyFactorization(rows,basis,coordinates){
@@ -80,8 +83,8 @@ function selfTestBasis(){
   let st=seed;const rnd=n=>{st=(Math.imul(st,1664525)+1013904223)>>>0;return(st>>>8)%n;};
   const n=1+rnd(8),d=1+rnd(4),m=1+rnd(10),B=Array.from({length:d},()=>Array.from({length:n},()=>BigInt(rnd(9)-4))),U=Array.from({length:m},()=>Array.from({length:d},()=>BigInt(rnd(7)-3)));
   const rows=U.map(r=>Array.from({length:n},(_,j)=>r.reduce((s,c,k)=>s+c*B[k][j],0n)));
-  const f=integerRowBasis(rows);
-  if(f.status!=="factored"||f.rank>d||!verifyFactorization(rows,f.basis,f.coordinates))throw Error("matrix identity");
+  const f=integerRowBasis(rows,{track:true});
+  if(f.status!=="factored"||f.rank>d||!verifyFactorization(rows,f.basis,f.coordinates)||(f.rank&&!verifyFactorization(f.basis,rows,f.transform)))throw Error("matrix identity");
   const bad=f.coordinates.map(r=>[...r]);if(f.rank){bad[0][0]++;if(verifyFactorization(rows,f.basis,bad))throw Error("mutation accepted");}
   cases++;checks+=m*n;
  }
