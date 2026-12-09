@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,9 +12,12 @@ concurrency:
   cancel-in-progress: true
 jobs:
   kernel:
-    # Full qualification at the milestone merge, on main, or on explicit dispatch.
+    # Qualify the milestone when ready, on main, or on explicit dispatch.
     # Direct milestone children use the changed-target focused qualification.
-    if: github.event_name != 'pull_request' || github.base_ref != 'milestone/bit-complexity'
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.base_ref != 'milestone/bit-complexity' &&
+       (github.head_ref != 'milestone/bit-complexity' || !github.event.pull_request.draft))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
