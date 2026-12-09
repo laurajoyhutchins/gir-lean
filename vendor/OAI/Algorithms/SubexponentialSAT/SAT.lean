@@ -1,4 +1,6 @@
 import OAI.Algorithms.SubexponentialSAT.LeanCompat
+import Mathlib.Data.Fintype.BigOperators
+import Mathlib.Data.Finset.Lattice.Fold
 
 namespace OAI.Algorithms
 

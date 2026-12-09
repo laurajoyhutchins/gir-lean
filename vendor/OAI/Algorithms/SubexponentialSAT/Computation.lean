@@ -1,5 +1,9 @@
 import OAI.Algorithms.SubexponentialSAT.LeanCompat
 import OAI.Algorithms.SubexponentialSAT.Encoding
+import Mathlib.Computability.TuringMachine.Computable
+import Mathlib.Analysis.SpecialFunctions.Pow.Real
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Positivity
 
 namespace OAI.Algorithms
 

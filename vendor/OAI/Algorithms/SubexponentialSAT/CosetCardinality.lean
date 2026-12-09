@@ -1,4 +1,8 @@
 import OAI.Algorithms.SubexponentialSAT.LeanCompat
+import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
+import Mathlib.LinearAlgebra.Dimension.Free
+import Mathlib.SetTheory.Cardinal.Finite
+import Mathlib.Data.Fintype.BigOperators
 
 namespace OAI.Algorithms
 

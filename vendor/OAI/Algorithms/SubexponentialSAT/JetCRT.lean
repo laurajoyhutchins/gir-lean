@@ -1,4 +1,9 @@
 import OAI.Algorithms.SubexponentialSAT.LeanCompat
+import Mathlib.Algebra.Polynomial.RingDivision
+import Mathlib.Algebra.Polynomial.BigOperators
+import Mathlib.RingTheory.Ideal.Quotient.Operations
+import Mathlib.RingTheory.Ideal.Operations
+import Mathlib.Algebra.BigOperators.Ring.Finset
 
 namespace OAI.Algorithms
 
