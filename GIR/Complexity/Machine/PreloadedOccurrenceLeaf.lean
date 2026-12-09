@@ -173,7 +173,7 @@ theorem command_eval (a b g n : Nat) (f : GIR.CNF.Formula)
   have hbudget := UnusedHeaderBoundary.two_stage_budget n f hv
   change u ≤ 6*(reduce n f).unused+8 at hu
   have hcount : GIR.CNF.modelCount n f = 2^r.unused*GIR.CNF.modelCount r.n r.formula := by
-    simpa only [modelCount_eq_oracle] using occurrence_oracle_count_preserving n f hv
+    simpa only [modelCount_eq_oracle] using oracle_eq_unusedFactor_mul_reducedOracle n f hv
   refine ⟨t+(v+u),e,hd.seq (hx.seq he),?_,?_⟩
   · omega
   · rwa [hcount]
