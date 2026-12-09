@@ -158,7 +158,6 @@ import GIR.Complexity.Parameters.ParameterWord
 import GIR.Complexity.Parameters.ParameterSelection
 import GIR.Complexity.Parameters.ReusedSchedulePrefix
 
-/-! Public import root. No final ETH theorem is asserted. -/
 import GIR.Complexity.Machine.RawInputDFS
 import GIR.Complexity.Parameters.PhysicalScheduleBank
 import GIR.Complexity.Machine.ParameterBankPlacement
@@ -168,3 +167,5 @@ import GIR.Complexity.Machine.RawScheduledOccurrenceDFS
 import GIR.Complexity.Machine.RegisterDFSLayout
 import GIR.Complexity.Machine.RegisterDFSMain
 import GIR.Complexity.Machine.RegisterDFSProducerABI
+
+/-! Public import root. No final ETH theorem is asserted. -/
