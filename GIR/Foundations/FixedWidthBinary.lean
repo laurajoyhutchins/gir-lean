@@ -27,6 +27,25 @@ theorem decode_encodeCoord (b n : Nat) (h : n < 2^b) :
     simp only [encodeCoord, decodeCoord, ih _ hd]
     split <;> simp_all <;> omega
 
+theorem encode_decodeCoord (xs : List Bool) : encodeCoord xs.length (decodeCoord xs) = xs := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    cases x
+    · change ((0 + 2*decodeCoord xs) % 2 == 1) :: encodeCoord xs.length ((0+2*decodeCoord xs)/2) = false::xs
+      rw [show (0+2*decodeCoord xs)%2 = 0 by omega, show (0+2*decodeCoord xs)/2 = decodeCoord xs by omega, ih]
+      rfl
+    · change ((1 + 2*decodeCoord xs) % 2 == 1) :: encodeCoord xs.length ((1+2*decodeCoord xs)/2) = true::xs
+      rw [show (1+2*decodeCoord xs)%2 = 1 by omega, show (1+2*decodeCoord xs)/2 = decodeCoord xs by omega, ih]
+      rfl
+
+theorem word_eq_of_width_value (w : Nat) (xs : List Bool) (n : Nat)
+    (hw : xs.length = w) (hv : decodeCoord xs = n) :
+    xs = encodeCoord w n := by
+  rw [← hw, ← hv, encode_decodeCoord]
+
+#print axioms encode_decodeCoord
+#print axioms word_eq_of_width_value
 #print axioms encodeCoord_length
 #print axioms decode_encodeCoord
 end GIR.Complexity

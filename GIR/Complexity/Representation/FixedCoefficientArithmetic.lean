@@ -37,18 +37,15 @@ theorem sumSign_eq (sx sy : Bool) (x y : Nat) :
       simp [sumSign,hz] at h
     simp [show 0 < sumMagnitude sx sy x y by omega]
 
-theorem encode_decodeCoord (xs : List Bool) : encodeCoord xs.length (decodeCoord xs) = xs := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih =>
-    cases x
-    · change ((0 + 2*decodeCoord xs) % 2 == 1) :: encodeCoord xs.length ((0+2*decodeCoord xs)/2) = false::xs
-      rw [show (0+2*decodeCoord xs)%2 = 0 by omega, show (0+2*decodeCoord xs)/2 = decodeCoord xs by omega, ih]
-      rfl
-    · change ((1 + 2*decodeCoord xs) % 2 == 1) :: encodeCoord xs.length ((1+2*decodeCoord xs)/2) = true::xs
-      rw [show (1+2*decodeCoord xs)%2 = 1 by omega, show (1+2*decodeCoord xs)/2 = decodeCoord xs by omega, ih]
-      rfl
-
+/-- The final physical magnitude word need not carry a second proof of
+canonicality. Width and value determine it completely. -/
+theorem finishCell_refines (w : Nat) (sx sy : Bool) (x y : Nat)
+    (mag : List Bool) (hwidth : mag.length = w)
+    (hvalue : decodeCoord mag = sumMagnitude sx sy x y) :
+    (sumSign sx sy x y :: mag).reverse =
+      (encodeCell w (signed sx x + signed sy y)).reverse := by
+  rw [word_eq_of_width_value w mag _ hwidth hvalue]
+  simp only [encodeCell, sumMagnitude_eq, sumSign_eq]
 
 /-- The already-qualified scatter reservation guarantees space for the
 old coefficient, the contribution, and the new coefficient. -/
@@ -119,7 +116,7 @@ theorem encodedScatter_refines (w : Nat) (xs : Array Int) (target : Option Nat) 
 
 #print axioms sumCell_encode
 #print axioms encodedScatter_refines
-#print axioms encode_decodeCoord
+#print axioms finishCell_refines
 #print axioms sum_spec
 #print axioms sumMagnitude_eq
 #print axioms sumSign_eq
