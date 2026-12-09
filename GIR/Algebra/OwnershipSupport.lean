@@ -1,5 +1,4 @@
 import GIR.Algebra.OwnershipInterpretation
-import GIR.Foundations.FiniteSums
 import GIR.Algebra.PolynomialSupportCore
 
 namespace GIR.Algebra
@@ -7,42 +6,28 @@ namespace GIR.Algebra
 /-- Cardinality of the bounded ownership key universe. -/
 abbrev ownerSlots (c a : Nat) := (c+1)*(c+2)^a
 
-/-- Exact finite universe of projected ownership keys. -/
-def ownerKeys (c : Nat) : Nat → List Exponent
-  | 0 => (List.range (c+1)).map (fun d => [d])
-  | a+1 => (List.range (c+2)).flatMap (fun d => (ownerKeys c a).map (d :: ·))
+/-- Enumerate the exact finite key universe in canonical mixed-radix order. -/
+def ownerKeys (c a : Nat) : List Exponent :=
+  (List.range (OwnershipQuotient.cells c a)).map (OwnershipQuotient.decode c a)
 
 theorem ownerKeys_length (c a : Nat) :
     (ownerKeys c a).length = (c+1)*(c+2)^a := by
-  induction a with
-  | zero => simp [ownerKeys]
-  | succ a ih =>
-    simp only [ownerKeys, List.length_flatMap, List.length_map, GIR.FiniteSums.sum_const_nat,
-      List.length_range, ih, Nat.pow_succ]
-    ac_rfl
+  simp [ownerKeys, OwnershipQuotient.cells_formula]
 
-theorem ownerKey_mem (c a : Nat) (e k : Exponent) (h : GIR.Algebra.OwnershipQuotient.project c a e = some k) :
-    k ∈ ownerKeys c a := by
-  induction a generalizing e k with
-  | zero =>
-    cases e with
-    | nil => simp [GIR.Algebra.OwnershipQuotient.project] at h
-    | cons d ds =>
-      by_cases hd : d ≤ c <;> simp [GIR.Algebra.OwnershipQuotient.project,hd] at h
-      subst k
-      exact List.mem_map.mpr ⟨d,List.mem_range.mpr (by omega),rfl⟩
-  | succ a ih =>
-    cases e with
-    | nil => simp [GIR.Algebra.OwnershipQuotient.project] at h
-    | cons d ds =>
-      cases ht : GIR.Algebra.OwnershipQuotient.project c a ds with
-      | none => simp [GIR.Algebra.OwnershipQuotient.project,ht] at h
-      | some t =>
-        simp [GIR.Algebra.OwnershipQuotient.project,ht] at h
-        subst k
-        apply List.mem_flatMap.mpr
-        refine ⟨min (c+1) d,List.mem_range.mpr (by omega),?_⟩
-        exact List.mem_map.mpr ⟨t,ih ds t ht,rfl⟩
+theorem ownerKeys_mem_iff (c a : Nat) (k : Exponent) :
+    k ∈ ownerKeys c a ↔ OwnershipQuotient.project c a k = some k := by
+  constructor
+  · intro hk
+    obtain ⟨i,hi,rfl⟩ := List.mem_map.mp hk
+    exact OwnershipQuotient.decode_valid c a i (List.mem_range.mp hi)
+  · intro hk
+    exact List.mem_map.mpr ⟨OwnershipQuotient.index c a k,
+      List.mem_range.mpr (OwnershipQuotient.project_index_lt c a k k hk),
+      OwnershipQuotient.decode_index c a k hk⟩
+
+theorem ownerKey_mem (c a : Nat) (e k : Exponent)
+    (h : OwnershipQuotient.project c a e = some k) : k ∈ ownerKeys c a :=
+  (ownerKeys_mem_iff c a k).2 (OwnershipQuotient.project_idem c a e k h)
 
 /-- All stored keys are legal and unique, even before the final observation. -/
 def OwnerStorage (c a : Nat) (p : Poly) : Prop :=
@@ -106,6 +91,7 @@ theorem ownerStorage_length {c a : Nat} {p : Poly} (h : OwnerStorage c a p) :
   have hb := h.1.length_le_of_subset hs
   simpa [ownerKeys_length] using hb
 
+#print axioms ownerKeys_mem_iff
 #print axioms ownerStorage_interpretation
 #print axioms ownerStorage_length
 end GIR.Algebra

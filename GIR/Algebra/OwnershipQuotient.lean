@@ -129,6 +129,27 @@ theorem decode_valid (c a i : Nat) (h : i < cells c a) :
     have hd : i / cells c a < c+2 := (Nat.div_lt_iff_lt_mul (cells_pos c a)).2 h
     simp [decode, project, ih _ hm, Nat.min_eq_right (show i / cells c a ≤ c+1 by omega)]
 
+/-- Every legal index decodes to one digit per retained coordinate. -/
+theorem decode_shape (c a i : Nat) (hi : i < cells c a) :
+    (decode c a i).length = a+1 ∧ ∀ n ∈ decode c a i, n ≤ c+1 := by
+  induction a generalizing i with
+  | zero =>
+    simp only [cells] at hi
+    simp only [decode, List.length_cons, List.length_nil, Nat.zero_add,
+      List.mem_singleton, forall_eq, true_and]
+    omega
+  | succ a ih =>
+    have ht := ih (i % cells c a) (Nat.mod_lt i (cells_pos c a))
+    have hd : i / cells c a < c+2 :=
+      (Nat.div_lt_iff_lt_mul (cells_pos c a)).2 hi
+    constructor
+    · simp only [decode, List.length_cons, ht.1]
+    · intro n hn
+      simp only [decode, List.mem_cons] at hn
+      rcases hn with rfl | hn
+      · omega
+      · exact ht.2 n hn
+
 theorem index_decode (c a i : Nat) (h : i < cells c a) :
     index c a (decode c a i) = i := by
   induction a generalizing i with
@@ -195,6 +216,7 @@ example : index 2 1 [3,2] = 11 := by decide
 #print axioms cells_le_rectangular
 #print axioms scheduled_large_cap_le
 #print axioms decode_valid
+#print axioms decode_shape
 #print axioms index_decode
 #print axioms decode_index
 #print axioms index_injective

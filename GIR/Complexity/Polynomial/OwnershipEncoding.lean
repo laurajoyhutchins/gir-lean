@@ -8,22 +8,8 @@ open GIR.Algebra GIR.Counting GIR.Scheme GIR.RobustRetrieval
 /-- The retained key has exactly a+1 coordinates, each at most c+1. -/
 theorem ownerKeys_shape (c a : Nat) (k : Exponent) (hk : k ∈ ownerKeys c a) :
     k.length = a+1 ∧ ∀ n ∈ k, n ≤ c+1 := by
-  induction a generalizing k with
-  | zero =>
-    obtain ⟨d,hd,rfl⟩ := List.mem_map.mp hk
-    have h := List.mem_range.mp hd
-    simp; omega
-  | succ a ih =>
-    obtain ⟨d,hd,hk⟩ := List.mem_flatMap.mp hk
-    obtain ⟨t,ht,rfl⟩ := List.mem_map.mp hk
-    have h := ih t ht
-    have hd' := List.mem_range.mp hd
-    constructor
-    · simp [h.1,Nat.add_comm]
-    · intro n hn
-      rcases List.mem_cons.mp hn with rfl | hn
-      · omega
-      · exact h.2 n hn
+  obtain ⟨i,hi,rfl⟩ := List.mem_map.mp hk
+  exact OwnershipQuotient.decode_shape c a i (List.mem_range.mp hi)
 
 /-- The original #8 encoder is lossless for legal quotient operands whose
 coefficient mass fits the supplied magnitude width. -/
