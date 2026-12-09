@@ -181,12 +181,11 @@ theorem command_eval (producer : Cmd 71 53) (d : Data)
       e.stacks 55 = [] ∧ e.stacks 108 = [] := by
   obtain ⟨a,ha,hav,ha55,ha108⟩ := produceAndRoute_eval producer d q t out hprod hout h51 h108
   have hf (i : Fin 55) (hi : i ≠ 51) : (accView a).stacks i = (accView d).stacks i := by
-    rw [hav]
-    exact Function.update_of_ne hi
-  have hr : (accView a).regs = (accView d).regs := by rw [hav]; rfl
+    simpa [staged,hi] using congrArg (fun b : SignedAccumulationRuntime.Data => b.stacks i) hav
+  have hr : (accView a).regs = (accView d).regs :=
+    congrArg (fun b : SignedAccumulationRuntime.Data => b.regs) hav
   have hstage : (accView a).stacks 51 = SignedClusterHandoff.encode q := by
-    rw [hav]
-    exact Function.update_self _ _ _
+    simpa [staged] using congrArg (fun b : SignedAccumulationRuntime.Data => b.stacks 51) hav
   have h49 : (accView d).stacks 49 = SignedClusterHandoff.encode old := hd.2.2.2.2.2.2.1
   have hready := SignedClusterHandoff.ready_after_load old p old (accView d) (accView a) hd
     ((hf 49 (by decide)).trans h49) (fun i _ hi => hf i hi)
