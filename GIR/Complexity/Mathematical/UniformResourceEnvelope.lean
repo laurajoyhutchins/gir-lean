@@ -6,8 +6,12 @@ trace theorem for an unimplemented producer. -/
 namespace GIR.Complexity.Mathematical.UniformResourceEnvelope
 open GIR.Counting GIR.Algebra GIR.Scheme GIR.Geography GIR.RobustRetrieval
 open GIR.SAT.Sparsification
+open GIR.SAT.Sparsification.Traversal GIR.SAT.Sparsification.Totality
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
+open SparseCountProgram Section46 PreparedBatchProduction
+open DisjointBranch
+open ScheduledBatchVolume BatchVolumeArithmetic
 
 def terminalEnvelope (n : Nat) (F : SAT.CNF (Fin n)) : Nat :=
   let t := GIR.SAT.Occurrence.reduce n (toGIR (canonicalRaw F))
