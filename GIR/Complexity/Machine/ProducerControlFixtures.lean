@@ -10,6 +10,7 @@ import GIR.Complexity.Machine.ProducerAssignmentGuard
 import GIR.Complexity.Machine.ProducerAssignmentGuardExecution
 import GIR.Complexity.Machine.ProducerLocalCheckResources
 import GIR.Complexity.Machine.ProducerSelectorBlockLoad
+import GIR.Complexity.Machine.ProducerSelectorReplay
 
 /-! Diagnostic fixtures run the actual compiled fixed instruction table.
 Fuel is only a test termination guard; it is not a machine cost theorem. -/
@@ -230,5 +231,38 @@ def guardCheck (members bits : List Bool)
   [⟨true,true,[0,0,1],[2]⟩] [3] [2] false
 #guard guardCheck [true] [true]
   [⟨true,false,[0],[]⟩,⟨false,false,[],[]⟩] [0,0] [0,0] false
+
+
+open GIR.Geography
+
+/-- Run the actual selector constructor on unfiltered row records.
+The expected result is the source specification, not a second call
+to the implementation. Duplicate IDs, both side flags and row order
+are checked independently of the existing guard fixtures. -/
+def selectorCheck (rs : List (List Slot × Mask)) (axis color : Nat) : Bool :=
+  let program := compiled GIR.Complexity.ProducerSelectorArchive.command 17 14
+  let binary := SqrtLogSpace.DisjointReuse.binaryNat
+  let input : Fin 20 → List Bool := fun i =>
+    if i = 17 then ProgramEncoding.encodeRecords (rs.flatMap fun (b,u) =>
+      GIR.Complexity.ProducerSelectorArchive.fields b u)
+    else if i = 9 then radixWord axis
+    else if i = 12 then (binary color).reverse else []
+  let c : BitProgram.Cfg 19 20 _ := ⟨some program.entry,fun _ => false,input⟩
+  let f := runFor program 50000 c
+  let expected := ProgramEncoding.encodeRecords
+    ((rs.map fun (b,u) => GIR.Complexity.ProducerLocalCheckSpec.row b u axis color).reverse.flatMap
+      GIR.Complexity.ProducerLocalCheckSpec.CheckRow.fields)
+  f.pc.isNone && f.stacks 14 == expected && f.stacks 17 == [] &&
+    f.stacks 9 == input 9 && f.stacks 12 == input 12 &&
+    GIR.Complexity.ProducerSelectorArchive.work.all (fun i => f.stacks i == [])
+
+def selectorLeft : Slot := ⟨(0,0),0,([0,1],[0,2]),[false,true]⟩
+def selectorRight : Slot := ⟨(0,1),0,([0,1],[0,2]),[true,false]⟩
+
+#guard selectorCheck [] 0 0
+#guard selectorCheck [([],[false,false])] 0 0
+#guard selectorCheck [([selectorLeft,selectorLeft,selectorRight],[false,false])] 0 0
+#guard selectorCheck [([selectorLeft,selectorRight],[true,false]),
+  ([],[false,false]),([selectorLeft,selectorRight],[false,true])] 1 2
 
 end GIR.Complexity.ProducerControl.Fixtures

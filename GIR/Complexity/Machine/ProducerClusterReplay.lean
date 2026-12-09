@@ -190,9 +190,10 @@ theorem command_eval (p : Prepared) (axis color old : Nat) (d : Data)
       e.stacks 11 = List.replicate (ProducerClusterAdmission.width p axis color) true ∧
       MaskReady assignment (fun (_ : Unit) _ => True)
         (ProducerClusterAdmission.width p axis color) (ProducerClusterAdmission.width p axis color) () e ∧
-      e.stacks 16 = d.stacks 16 ∧ e.stacks 17 = d.stacks 17 ∧ e.stacks 18 = d.stacks 18 := by
+      e.stacks 16 = d.stacks 16 ∧ e.stacks 17 = d.stacks 17 ∧ e.stacks 18 = d.stacks 18 ∧
+      e.stacks 8 = (binaryNat color).reverse := by
   obtain ⟨u,a,he,hu,ha,hframe⟩ := prepare_eval p axis color old d h
-  obtain ⟨v,b,hv,hb,hm,hw,hready,_,_,_⟩ :=
+  obtain ⟨v,b,hv,hb,hm,hw,hready,_,hcolor,_⟩ :=
     ProducerClusterAdmission.command_eval p axis color old (projectState id localStacks a) hadmit ha
   let e := embedState id localStacks a b
   have hf := eval_liftCommand_from_state ProducerClusterAdmission.command 0 11 id localStacks a
@@ -210,7 +211,7 @@ theorem command_eval (p : Prepared) (axis color old : Nat) (d : Data)
       omega
     exact h'.trans (hframe i (by omega))
   refine ⟨_,e,he.seq hf,by omega,(hs 10).trans hm,(hs 11).trans hw,?_,
-    hout 16 (by decide),hout 17 (by decide),hout 18 (by decide)⟩
+    hout 16 (by decide),hout 17 (by decide),hout 18 (by decide),(hs 8).trans hcolor⟩
   obtain ⟨down,running,hR,hD,hN,hC,hP,_⟩ := hready
   exact ⟨down,running,(hr 11).trans hR,(hr 10).trans hD,
     (hs 13).trans hN,(hs 14).trans hC,(hs 15).trans hP,trivial⟩
@@ -237,9 +238,10 @@ theorem beginCluster_eval {R S : Nat} (rs : Fin 12 → Fin R) (st : Fin 19 → F
         (ProducerClusterAdmission.width p axis color) (ProducerClusterAdmission.width p axis color) () e ∧
       e.stacks (st 16) = d.stacks (st 16) ∧ e.stacks (st 17) = d.stacks (st 17) ∧
       e.stacks (st 18) = d.stacks (st 18) ∧
+      e.stacks (st 8) = (binaryNat color).reverse ∧
       (∀ i, (∀ j, st j ≠ i) → e.stacks i = d.stacks i) ∧
       (∀ i, (∀ j, rs j ≠ i) → e.regs i = d.regs i) := by
-  obtain ⟨t,b,he,ht,hm,hw,hready,h16,h17,h18⟩ :=
+  obtain ⟨t,b,he,ht,hm,hw,hready,h16,h17,h18,hcolor⟩ :=
     command_eval p axis color old (projectState rs st d) hadmit h
   let e := embedState rs st d b
   have hs (i : Fin 19) : e.stacks (st i) = b.stacks i :=
@@ -248,7 +250,7 @@ theorem beginCluster_eval {R S : Nat} (rs : Fin 12 → Fin R) (st : Fin 19 → F
     embedState_register rs st d b hri i
   refine ⟨t+1,e,eval_liftCommand_from_state command 16 11 rs st d hri hsi he,
     by omega,(hs 10).trans hm,(hs 11).trans hw,?_,
-    (hs 16).trans h16,(hs 17).trans h17,(hs 18).trans h18,?_,?_⟩
+    (hs 16).trans h16,(hs 17).trans h17,(hs 18).trans h18,(hs 8).trans hcolor,?_,?_⟩
   · obtain ⟨down,running,hR,hD,hN,hC,hP,_⟩ := hready
     exact ⟨down,running,(hr 11).trans hR,(hr 10).trans hD,
       (hs 13).trans hN,(hs 14).trans hC,(hs 15).trans hP,trivial⟩

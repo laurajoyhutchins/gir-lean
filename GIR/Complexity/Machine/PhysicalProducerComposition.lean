@@ -322,6 +322,7 @@ theorem clusterAdmission_eval (p : GIR.Geography.Prepared) (a c old : Nat) (d : 
         (ProducerClusterAdmission.width p a c) (ProducerClusterAdmission.width p a c) () e ∧
       e.stacks 54 = d.stacks 54 ∧ e.stacks 57 = d.stacks 57 ∧
       e.stacks 208 = d.stacks 208 ∧
+      e.stacks 123 = (SqrtLogSpace.DisjointReuse.binaryNat c).reverse ∧
       (∀ i, (∀ j, admissionStacks j ≠ i) → e.stacks i = d.stacks i) ∧
       (∀ i, (∀ j, admissionRegs j ≠ i) → e.regs i = d.regs i) := by
   have he := ProducerClusterReplay.beginCluster_eval admissionRegs admissionStacks
@@ -538,6 +539,45 @@ theorem releaseSelectorSource_eval (d : Data) :
 #print axioms prepareChecks_eval
 #print axioms releaseSelectorSource_eval
 
+
+def clusterAdmissionChecks : Code := .seq clusterAdmission prepareChecks
+
+/-- The binary color is the output of the actual cluster-admission
+command. The selected check archive is the output of the actual
+selector constructor. No semantic reset is inserted between them. -/
+theorem clusterAdmissionChecks_eval (p : GIR.Geography.Prepared) (a c old : Nat) (d : Data)
+    (ha : ∀ row ∈ p.placement.variables, a < row.length)
+    (valid : ∀ bu ∈ ProducerSelectorArchive.inputs p, ProducerSelectorArchive.Admitted a bu.1 bu.2)
+    (h : ProducerClusterReplay.Ready p a c old (projectState admissionRegs admissionStacks d))
+    (hsource : d.stacks 56 = ProducerSelectorArchive.source p) :
+    ∃ u v m e, Eval clusterAdmission u d m ∧ Eval prepareChecks v m e ∧
+      Eval clusterAdmissionChecks (u+v) d e ∧
+      u ≤ ProducerClusterReplay.preparationCost (projectState admissionRegs admissionStacks d)+
+        ProducerClusterAdmission.allowance p a c old+2 ∧
+      v ≤ ProducerSelectorReplay.allowance p a c (projectState selectorRegs selectorStacks m)+1 ∧
+      e.stacks 58 = ProducerClusterAdmission.membership p a c ∧
+      e.stacks 59 = ProducerLocalCheckSpec.archive p a c ∧
+      ProducerControl.MaskReady assignment (fun (_ : Unit) _ => True)
+        (ProducerClusterAdmission.width p a c) (ProducerClusterAdmission.width p a c) () e ∧
+      e.stacks 54 = d.stacks 54 ∧ e.stacks 56 = d.stacks 56 ∧
+      e.stacks 57 = d.stacks 57 ∧ e.stacks 208 = d.stacks 208 := by
+  obtain ⟨u,m,hm,hu,m58,_,mready,m54,m57,m208,mcolor,mf,_⟩ :=
+    clusterAdmission_eval p a c old d ha h
+  have m56 : m.stacks 56 = d.stacks 56 := mf 56 (by decide)
+  have ready : ProducerSelectorReplay.Ready p a c (projectState selectorRegs selectorStacks m) :=
+    ⟨m56.trans hsource,m57.trans h.axis,mcolor⟩
+  obtain ⟨v,e,hv,he,e59,e57,_,e56,ef,er⟩ := prepareChecks_eval p a c m valid ready
+  refine ⟨u,v,m,e,hm,he,hm.seq he,hu,hv,
+    (ef 58 (by decide)).trans m58,e59,?_,
+    (ef 54 (by decide)).trans m54,e56.trans m56,e57.trans m57,
+    (ef 208 (by decide)).trans m208⟩
+  obtain ⟨down,running,hR,hD,hN,hC,hP,_⟩ := mready
+  exact ⟨down,running,(er 263 (by decide)).trans hR,(er 262 (by decide)).trans hD,
+    (ef 209 (by decide)).trans hN,(ef 210 (by decide)).trans hC,
+    (ef 211 (by decide)).trans hP,trivial⟩
+
+#print axioms clusterAdmissionChecks_eval
+
 structure Services where
   beginBatch : Code
   beginInner : Code
@@ -573,7 +613,7 @@ def visitAssignment (s : Services) : Code :=
 def enumerate (s : Services) : Code :=
   ProducerControl.producer eta axis gamma mask color assignment
     (ProducerControl.seqs [initializeArchive 218,resetOuter,outerUnit,s.beginBatch])
-    (ProducerControl.seqs [resetCluster,ProducerInputLoad.clusterWidth,seedSignedControls,clusterAdmission,prepareChecks]) (visitAssignment s)
+    (ProducerControl.seqs [resetCluster,ProducerInputLoad.clusterWidth,seedSignedControls,clusterAdmissionChecks]) (visitAssignment s)
     (ProducerControl.seqs [appendOuter,s.afterCluster,releaseGuardWords])
     (ProducerControl.seqs [restoreOuter,appendBatch,s.afterBatch])
 
