@@ -13,6 +13,7 @@
 import { readFileSync } from "node:fs";
 import { screen, jointBlock, selfTestJoint } from "./finite_advice_domains.mjs";
 import { crossAxis, selfTestCross } from "./finite_cross_block_advice.mjs";
+import { balancePredicates, greedyBalance, selfTestPlacement } from "./finite_load_balance.mjs";
 import { pathToFileURL } from "node:url";
 function choose(n,j) {
   if(j<0||j>n)return 0n;
@@ -54,12 +55,13 @@ function popcount(x){let n=0;while(x){x&=x-1n;n++;}return n;}
 
 function direct(k,r,S,T){let m=popcount(S&~T);return m<=r?0n:(r%2===0?-1n:1n)*choose(m-1,r);}
 
-function estimate(n,clauses,{g,k,r,order="balanced",maxHintVisits=2000000,maxPairVisits=2000000,adviceBits=null,maxCluster=null,maxJointStates=4096,maxJointPairs=65536,maxJointCells=200000,cross=false,crossLimits={}}){
+function estimate(n,clauses,{g,k,r,order="balanced",maxHintVisits=2000000,maxPairVisits=2000000,adviceBits=null,maxCluster=null,maxJointStates=4096,maxJointPairs=65536,maxJointCells=200000,cross=false,crossLimits={},placement="type",maxLoadBalancePredicates=256}){
   const M=validate(n,clauses);
   if(!Number.isSafeInteger(g)||g<2||g>128||!Number.isSafeInteger(k)||k<1||k>64||!Number.isSafeInteger(r)||r<0||r>=k||!["balanced","radix"].includes(order))throw Error("invalid parameters");
   if(!Number.isSafeInteger(maxHintVisits)||maxHintVisits<0||!Number.isSafeInteger(maxPairVisits)||maxPairVisits<0|| (adviceBits!==null&&(!Number.isSafeInteger(adviceBits)||adviceBits<0))||(maxCluster!==null&&(!Number.isSafeInteger(maxCluster)||maxCluster<0)))throw Error("invalid limits");
+  if(!["type","load","greedy"].includes(placement)||!Number.isSafeInteger(maxLoadBalancePredicates)||maxLoadBalancePredicates<0)throw Error("invalid placement settings");
   const u=2*k,K=BigInt(g)**BigInt(u),L=choose(u,k),fullHints=prefix(u,r);
-  const base={g,k,r,order,u,K,L,fullHints,fullPacketBits:BigInt(u+1)*fullHints};
+  const base={g,k,r,order,placement,u,K,L,fullHints,fullPacketBits:BigInt(u+1)*fullHints};
   const reject=(reason)=>({...base,status:"excluded",reason});
   if(BigInt(M)*prefix(k,r)>BigInt(maxHintVisits))return reject("hint visit limit");
   if(BigInt(n+clauses.length)*BigInt(u)>10000000n)return reject("address cell limit");
@@ -70,10 +72,20 @@ function estimate(n,clauses,{g,k,r,order="balanced",maxHintVisits=2000000,maxPai
   for(const v of vars)for(let a=0;a<u;a++)load[a][v[a]]++;
   let maxLoad=Math.max(...load.flat());
   if(maxCluster!==null&&maxLoad>maxCluster)return reject("cluster capacity");
-  for(const c of clauses){
-    const ids=c.map(l=>Math.abs(l)-1),type=ids.map(i=>vars[i].join(",")).sort().join(";");
+  let colors=null,balanceStats=null;
+  if(placement!=="type"){
+    if(K>=BigInt(clauses.length))colors=clauses.map((_,i)=>i);
+    else{
+      if(placement==="load"&&clauses.length>maxLoadBalancePredicates)return reject("load balancing predicate limit");
+      const predicates=clauses.map(c=>c.map(l=>vars[Math.abs(l)-1].join(",")));
+      if(placement==="load"){const b=balancePredicates(predicates,Number(K));colors=b.colors;balanceStats=b.stats;}
+      else colors=greedyBalance(predicates,Number(K));
+    }
+  }
+  for(let ci=0;ci<clauses.length;ci++){
+    const c=clauses[ci],ids=c.map(l=>Math.abs(l)-1),type=ids.map(i=>vars[i].join(",")).sort().join(";");
     const rank=types.get(type)||0;types.set(type,rank+1);
-    const y=address(rank,g,u,order);
+    const y=address(colors?colors[ci]:rank,g,u,order);
     for(const v of ids){
       const x=vars[v],pair=x.join(",")+";"+y.join(","),i=pairs.get(pair)||0;pairs.set(pair,i+1);
       const copy=BigInt(i)/L,S=slotAt(Number(BigInt(i)%L)),left=[],right=[];
@@ -83,6 +95,7 @@ function estimate(n,clauses,{g,k,r,order="balanced",maxHintVisits=2000000,maxPai
       blocks.get(key).push({v,y,S});
     }
   }
+  let maxPairLoad=0;for(const p of pairs.values())maxPairLoad=Math.max(maxPairLoad,p);
   let pairVisits=0n;for(const b of blocks.values())pairVisits+=BigInt(b.length)**2n;
   if(pairVisits>BigInt(maxPairVisits))return reject("pair visit limit");
   let A=1n,B=Array(u).fill(1n),bits=0n,splitBits=Array(u).fill(0n),hintCount=0n,sumDegree=0n,maxDegree=0,nonzeroTerms=0n,remoteCounts=Array(u).fill(0);
@@ -143,15 +156,15 @@ function estimate(n,clauses,{g,k,r,order="balanced",maxHintVisits=2000000,maxPai
     }
     if(crossResult===null)crossResult={status:"estimated",axes,visits:D*crossVisits,bucketVisits:D*bucketVisits,bucketPreparationVisits,log2Visits:log2(D*crossVisits),log2BucketVisits:log2(D*bucketVisits)};
   }
-  return {...base,status:"estimated",crossResult,jointA,jointPairs,jointFullExact,jointPairExact,jointPacketBits:jointFullExact?jointPacketBits:null,jointVisits,jointPrunedVisits,log2JointVisits:log2(jointVisits),n,M,types:types.size,pairs:pairs.size,blocks:blocks.size,pairVisits,hintCount,bits,splitBits,A,B,maxLoad,load,sumDegree,maxDegree,nonzeroTerms,remoteCounts,cutoff,D,E,visits,prunedVisits,log2Visits:log2(visits),log2RelativeToAssignments:log2(visits)-n};
+  return {...base,status:"estimated",maxPairLoad,balanceStats,crossResult,jointA,jointPairs,jointFullExact,jointPairExact,jointPacketBits:jointFullExact?jointPacketBits:null,jointVisits,jointPrunedVisits,log2JointVisits:log2(jointVisits),n,M,types:types.size,pairs:pairs.size,blocks:blocks.size,pairVisits,hintCount,bits,splitBits,A,B,maxLoad,load,sumDegree,maxDegree,nonzeroTerms,remoteCounts,cutoff,D,E,visits,prunedVisits,log2Visits:log2(visits),log2RelativeToAssignments:log2(visits)-n};
 }
 
-function optimize(n,clauses,{gs=[2,3,4],ks=[1,2,3,4,5,6],orders=["balanced","radix"],objective="cartesian",...limits}={}){
+function optimize(n,clauses,{gs=[2,3,4],ks=[1,2,3,4,5,6],orders=["balanced","radix"],placements=["type"],objective="cartesian",...limits}={}){
   validate(n,clauses);if(!["cartesian","joint","cross","bucket"].includes(objective))throw Error("invalid objective");
   const score=c=>objective==="joint"?c.jointVisits:objective==="cross"?c.crossResult.visits:objective==="bucket"?c.crossResult.bucketVisits+c.crossResult.bucketPreparationVisits:c.visits;
   let candidates=[],excluded=[],best=null;
-  for(const g of gs)for(const k of ks)for(const order of orders)for(let r=0;r<k;r++){
-    let c=estimate(n,clauses,{g,k,r,order,...limits,cross:limits.cross||["cross","bucket"].includes(objective)});
+  for(const g of gs)for(const k of ks)for(const order of orders)for(const placement of placements)for(let r=0;r<k;r++){
+    let c=estimate(n,clauses,{g,k,r,order,placement,...limits,cross:limits.cross||["cross","bucket"].includes(objective)});
     if(c.status==="excluded"){excluded.push(c);continue;}
     if(["cross","bucket"].includes(objective)&&c.crossResult.status==="excluded"){excluded.push({...c,status:"excluded",reason:c.crossResult.reason});continue;}
     candidates.push(c);
@@ -186,6 +199,7 @@ function selfTest(){
     check(c.crossResult.bucketVisits<=c.crossResult.visits,"bucket visits");
     check(c.crossResult.axes.every((x,a)=>x.global<=1n<<BigInt(n)),"cross Boolean bound");
   }
+  for(const placement of ["load","greedy"]){const p=estimate(20,fixture(20),{g:2,k:1,r:0,placement});check(p.status==="estimated","alternative placement");}
   const z=estimate(0,[],{g:2,k:1,r:0});check(z.A===1n&&z.D===1n&&z.visits===4n,"empty convention");
   const p=estimate(3,fixture(3),{g:2,k:2,r:1,maxHintVisits:0});check(p.status==="excluded","limit exclusion");
   const o=optimize(12,fixture(12),{gs:[2,3],ks:[1,2]});check(o.candidates.every(c=>c.visits>=o.best.visits),"minimum");
@@ -194,7 +208,7 @@ function selfTest(){
 export { estimate, optimize, selfTest };
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   const args=process.argv.slice(2);
-  if(args[0]==="--test"){console.log(selfTest());console.log(selfTestJoint());console.log(selfTestCross());}
+  if(args[0]==="--test"){console.log(selfTest());console.log(selfTestJoint());console.log(selfTestCross());console.log(selfTestPlacement());}
   else if(args[0]==="--screen"){
     const p=Number(args[1]),q=Number(args[2]),ks=args.slice(3).map(Number);
     console.log(JSON.stringify(ks.map(k=>screen(k,p,q)),null,2));
