@@ -1,4 +1,4 @@
-import GIR.Complexity.Machine.ProducerArchiveCopy
+import GIR.Complexity.Machine.ProducerAdviceArchive
 
 /-! Diagnostic fixtures run the actual compiled fixed instruction table.
 Fuel is only a test termination guard; it is not a machine cost theorem. -/
@@ -63,5 +63,23 @@ def choiceCheck (ds : List Nat) : Bool :=
 #guard choiceCheck [1,1,1]
 #guard choiceCheck [2,3,2]
 #guard choiceCheck [3,1,2]
+
+/-- Exercise the real block scan and linked copy/clear programs, including
+empty blocks and zero keys. Only the compact input is supplied. -/
+def archiveCheck (ms : List Nat) (k : Nat) : Bool :=
+  let p := compiled adviceArchive 3 2
+  let c : BitProgram.Cfg 4 6 _ := ⟨some p.entry, fun i => i == 2 || i == 3,
+    fun i => if i = 3 then radixWords ms.reverse else if i = 4 then List.replicate k true else []⟩
+  let f := runFor p 20000 c
+  f.pc.isNone && f.regs 2 && f.regs 3 &&
+    f.stacks 0 == [] && f.stacks 1 == [] && f.stacks 2 == radixWords (expandedRadices ms k) &&
+    f.stacks 3 == [] && f.stacks 4 == List.replicate k true && f.stacks 5 == []
+
+#guard archiveCheck [] 0
+#guard archiveCheck [] 3
+#guard archiveCheck [0] 2
+#guard archiveCheck [2,0,3] 0
+#guard archiveCheck [2,0,3] 1
+#guard archiveCheck [3,1,4,0] 5
 
 end GIR.Complexity.ProducerControl.Fixtures
