@@ -18,7 +18,7 @@ structure Ports (r s : Nat) where
   running : Fin r
   remaining : Fin s
   budget : Fin s
-  prefix : Fin s
+  path : Fin s
 
 def atom {r s : Nat} (a : StructuredProgram.Atom r s) : Cmd r s :=
   .base (.atom a)
@@ -35,7 +35,7 @@ stack of true bits; prefix has the most recent coordinate on top. -/
 def maskDown {r s : Nat} (p : Ports r s) (leaf : Cmd r s) : Cmd r s :=
   seqs [atom (.pop p.remaining p.value p.present),
     .ite p.present
-      (seqs [atom (.set p.value false), atom (.push p.prefix p.value)])
+      (seqs [atom (.set p.value false), atom (.push p.path p.value)])
       (seqs [leaf, atom (.set p.down false)])]
 
 /-- After a false child, take its true sibling only if the remaining
@@ -43,14 +43,14 @@ weight allowance is nonzero. Leaving a true child restores the allowance.
 Leaving either child restores one unary depth marker. -/
 def maskUp {r s : Nat} (p : Ports r s) : Cmd r s :=
   let restoreDepth := seqs [atom (.set p.value true), atom (.push p.remaining p.value)]
-  seqs [atom (.pop p.prefix p.value p.present),
+  seqs [atom (.pop p.path p.value p.present),
     .ite p.present
       (.ite p.value
         (seqs [restoreDepth, atom (.push p.budget p.value)])
         (seqs [atom (.peek p.budget p.value p.present),
           .ite p.present
             (seqs [atom (.pop p.budget p.value p.present),
-              atom (.set p.value true), atom (.push p.prefix p.value),
+              atom (.set p.value true), atom (.push p.path p.value),
               atom (.set p.down true)])
             restoreDepth]))
       (atom (.set p.running false))]
@@ -74,7 +74,7 @@ def radixWords (ms : List Nat) : List Bool := ms.flatMap radixWord
 marks into a frame, leaving the zero digit on the prefix stack. -/
 def choiceEnter {r s : Nat} (p : Ports r s) : Cmd r s :=
   seqs [atom (.set p.value false), atom (.push p.budget p.value),
-    atom (.push p.prefix p.value),
+    atom (.push p.path p.value),
     atom (.pop p.remaining p.value p.present),
     .while p.value (seqs [atom (.push p.budget p.value),
       atom (.pop p.remaining p.value p.present)])]
@@ -93,15 +93,15 @@ The exhausted frame delimiter has already been removed. -/
 def choiceRestore {r s : Nat} (p : Ports r s) : Cmd r s :=
   seqs [atom (.set p.value false), atom (.push p.remaining p.value),
     atom (.set p.value true), atom (.push p.remaining p.value),
-    atom (.pop p.prefix p.value p.present),
+    atom (.pop p.path p.value p.present),
     .while p.value (seqs [atom (.push p.remaining p.value),
-      atom (.pop p.prefix p.value p.present)])]
+      atom (.pop p.path p.value p.present)])]
 
 def choiceUp {r s : Nat} (p : Ports r s) : Cmd r s :=
   seqs [atom (.pop p.budget p.value p.present),
     .ite p.present
       (.ite p.value
-        (seqs [atom (.push p.prefix p.value), atom (.set p.down true)])
+        (seqs [atom (.push p.path p.value), atom (.set p.down true)])
         (choiceRestore p))
       (atom (.set p.running false))]
 
