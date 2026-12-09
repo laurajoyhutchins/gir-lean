@@ -78,15 +78,15 @@ theorem seedWorkspace_eval (ports : List (Fin 55)) (a : Data)
   have hdr (j : Fin 72) : d.regs j = if j = 66 then true else c.regs j := by
     by_cases h : j = 66 <;> simp [d,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
       StructuredProgram.State.ofCfg,execInstr,h]
-  have h68 : d.regs 68 = false := by rw [hdr,hcr]; decide
+  have h68 : d.regs 68 = false := by rw [hdr,hcr]; simp
   obtain ⟨b,hb,hbr,hbs⟩ := pushFalse_eval ports d h68 hnd (by
     intro i hi; rw [hds]; exact hclean i hi)
   refine ⟨b,?_,?_,?_,?_,?_,?_⟩
-  · exact hc.seq (hd.seq hb)
+  · simpa only [seedWorkspace,List.length_cons,List.length_nil,Nat.reduceAdd,Nat.add_assoc] using hc.seq (hd.seq hb)
   · intro i; rw [hbs,hds]
-  · rw [hbr,hdr,hcr]; decide
-  · rw [hbr,hdr]; decide
-  · rw [hbr,hdr,hcr]; decide
+  · rw [hbr,hdr,hcr]; simp
+  · rw [hbr,hdr]; simp
+  · rw [hbr,hdr,hcr]; simp
   · intro j h65 h66 h67 h68
     rw [hbr,hdr,hcr]
     simp [h65,h66,h67,h68]
@@ -138,9 +138,9 @@ theorem multiply_eval (H W C D E B : Nat) (p q : Poly) (a : Data)
     intro i hi
     simp at hi
     rcases hi with rfl | rfl | rfl <;> exact hzero _ (by decide) (by decide) (by decide))
-  have h0 : c.stacks 0 = [false] := by rw [hcs]; decide
-  have h10 : c.stacks 10 = [false] := by rw [hcs]; decide
-  have h36 : c.stacks 36 = [false] := by rw [hcs]; decide
+  have h0 : c.stacks 0 = [false] := by rw [hcs]; simp
+  have h10 : c.stacks 10 = [false] := by rw [hcs]; simp
+  have h36 : c.stacks 36 = [false] := by rw [hcs]; simp
   have hz (i : Fin 55) (h0 : i ≠ 0) (h10 : i ≠ 10) (h36 : i ≠ 36)
       (h49 : i ≠ 49) (h51 : i ≠ 51) (h52 : i ≠ 52) : c.stacks i = [] := by
     rw [hcs]
@@ -161,12 +161,13 @@ theorem multiply_eval (H W C D E B : Nat) (p q : Poly) (a : Data)
   let b := embedState rowRegs rowStacks c z
   have hb := eval_liftCommand_from_state MeasuredPolynomialProduct.command 51 0
     rowRegs rowStacks c rowRegs_inj rowStacks_inj he
-  refine ⟨_,b,hc.seq hb,by omega,?_,?_⟩
+  refine ⟨_,b,hc.seq hb,by simp only [List.length_cons,List.length_nil] ; omega,?_,?_⟩
   · exact (embedState_stack rowRegs rowStacks c z rowStacks_inj 0).trans hout
   · have hframe := embedState_stack_frame rowRegs rowStacks c z 52 (by
       rintro ⟨i,hi⟩
       have h := congrArg (fun x : Fin 55 => x.val) hi
       have hil := i.isLt
+      change i.val = 52 at h
       omega)
     exact hframe.trans (by rw [hcs]; rfl)
 
@@ -199,8 +200,8 @@ theorem accumulate_eval (W D B : Nat) (sign : Int) (p q : Poly) (a : Data)
     simpa [h10,h36] using hzero i h0 h49 h51 h52
   have h0 : c.stacks 0 = encodeRecords (InsertionRecordIterator.records p) := by
     rw [hcs]; simpa using hpword
-  have h10 : c.stacks 10 = [false] := by rw [hcs]; decide
-  have h36 : c.stacks 36 = [false] := by rw [hcs]; decide
+  have h10 : c.stacks 10 = [false] := by rw [hcs]; simp
+  have h36 : c.stacks 36 = [false] := by rw [hcs]; simp
   have h49 : c.stacks 49 = encodeRecords (q.map encodeTerm) := by
     rw [hcs]; simpa using hqword
   have hready := ready_of_archives p q c h0 h10 h36 h49 hz
@@ -212,7 +213,7 @@ theorem accumulate_eval (W D B : Nat) (sign : Int) (p q : Poly) (a : Data)
       (hz 53 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
       (hz 54 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
       h65 h66 h67 hp hn hq hm
-  refine ⟨_,b,hc.seq he,by omega,?_,h52.trans hc52⟩
+  refine ⟨_,b,hc.seq he,by simp only [List.length_cons,List.length_nil]; omega,?_,h52.trans hc52⟩
   have h := congrArg (fun x : PairReplay.Data => x.stacks 0) hrow
   exact h.trans ((RecordPrograms.state_stack_frame PairReplay.outer next false true false
     (c.stacks 51) [] 0 (by decide) (by decide)).trans hnext.1.1)
