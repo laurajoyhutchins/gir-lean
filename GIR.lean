@@ -153,4 +153,8 @@ import GIR.Complexity.Mathematical.PowerEnvelope
 import GIR.Complexity.Mathematical.Section46
 import GIR.Complexity.Mathematical.UniformCount
 
+import GIR.Complexity.Machine.CoarseSimulation
+import GIR.Complexity.Asymptotics.CoarseSimulationArithmetic
+import GIR.Complexity.Machine.CoarseSimulationBlocks
+
 /-! Public import root. No final ETH theorem is asserted. -/
