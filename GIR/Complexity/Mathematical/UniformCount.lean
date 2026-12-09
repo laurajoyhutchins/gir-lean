@@ -192,18 +192,19 @@ def geographicCharge (n : Nat) (F : SAT.CNF (Fin n)) : Nat :=
   let r := scheduleRate n
   preparationVisits r t.n t.formula+
     ((scheduledBatchReceipts 1 r r t.n t.formula).map Prod.snd).sum+
-    consumerAllowance r t.n t.formula
+    enumerationCharge r t.n t.formula+consumerAllowance r t.n t.formula
 
 theorem geographicCharge_uniform :
     ∃ K : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
       ∀ n (F : SAT.CNF (Fin n)), SAT.WidthAtMost 3 F →
         SparsePriority.select F (scheduleThreshold n) = none →
-        geographicCharge n F ≤ K*(n+3)^375*2^(H n) := by
+        geographicCharge n F ≤ K*(n+3)^390*2^(H n) := by
   obtain ⟨C,hC⟩ := terminal_dimensions
   obtain ⟨A,hA,ha⟩ := uniform_totalVisits C
   obtain ⟨B,hB,hb⟩ := CoarseStreamEnvelope.uniform_preloaded_rate C
   let K := 3000*2000^5*(3*C+5124)^25
-  refine ⟨K+1,fun n => A n+B n,sublinearExponent_add hA hB,?_⟩
+  let Q := 5*(3*C+5124)+5
+  refine ⟨Q*K+1,fun n => A n+B n,sublinearExponent_add hA hB,?_⟩
   intro n F hw ht
   let t := GIR.Reduction.reduce n (toGIR (canonicalRaw F))
   let r := scheduleRate n
@@ -222,21 +223,49 @@ theorem geographicCharge_uniform :
         unfold K
         rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_assoc]
   have hCons' := hCons.trans (Nat.mul_le_mul_right (2^(B n)) hpow)
+  have henum := enumerationCharge_le_consumer r t.n t.formula (scheduleRate_ge n) hv
+  have hNC : t.n ≤ (3*C+5124)*X^15 := by
+    apply Nat.le_trans _ hW
+    unfold W
+    omega
+  have hX15 : 1 ≤ X^15 := Nat.one_le_pow _ _ (by dsimp [X]; omega)
+  have hfactor : 5*t.n+5 ≤ Q*X^15 := by
+    have hm := Nat.mul_le_mul_left 5 hNC
+    have h5 : 5 ≤ 5*X^15 := by
+      simpa only [Nat.mul_one] using Nat.mul_le_mul_left 5 hX15
+    unfold Q
+    rw [Nat.add_mul,Nat.mul_assoc]
+    omega
+  have hConsEnum : enumerationCharge r t.n t.formula+consumerAllowance r t.n t.formula ≤
+      (Q*K)*X^390*2^(B n) := by
+    calc
+      _ ≤ (5*t.n+4)*consumerAllowance r t.n t.formula+consumerAllowance r t.n t.formula :=
+        Nat.add_le_add_right henum _
+      _ = (5*t.n+5)*consumerAllowance r t.n t.formula := by
+        rw [show 5*t.n+5 = (5*t.n+4)+1 by omega,Nat.add_mul,Nat.one_mul]
+      _ ≤ (Q*X^15)*(K*X^375*2^(B n)) := Nat.mul_le_mul hfactor hCons'
+      _ = _ := by rw [show X^390 = X^15*X^375 from (Nat.pow_add X 15 375).symm]; ac_rfl
   have h1 : 2^(A n) ≤ 2^(A n+B n) := Nat.pow_le_pow_right (by decide) (by omega)
   have h2 : 2^(B n) ≤ 2^(A n+B n) := Nat.pow_le_pow_right (by decide) (by omega)
-  have hX : 1 ≤ X^375 := Nat.one_le_pow _ _ (by dsimp [X]; omega)
+  have hX : 1 ≤ X^390 := Nat.one_le_pow _ _ (by dsimp [X]; omega)
   have hProd' : preparationVisits r t.n t.formula+
       ((scheduledBatchReceipts 1 r r t.n t.formula).map Prod.snd).sum ≤
-        X^375*2^(A n+B n) := by
+        X^390*2^(A n+B n) := by
     apply hProd.trans
     simpa only [Nat.one_mul] using Nat.mul_le_mul hX h1
   change preparationVisits r t.n t.formula+
       ((scheduledBatchReceipts 1 r r t.n t.formula).map Prod.snd).sum+
-      consumerAllowance r t.n t.formula ≤ (K+1)*X^375*2^(A n+B n)
+      enumerationCharge r t.n t.formula+consumerAllowance r t.n t.formula ≤
+        (Q*K+1)*X^390*2^(A n+B n)
   calc
-    _ ≤ X^375*2^(A n+B n)+K*X^375*2^(A n+B n) :=
-      Nat.add_le_add hProd' (hCons'.trans (Nat.mul_le_mul_left _ h2))
-    _ = _ := by rw [Nat.add_mul,Nat.one_mul,Nat.add_mul]; ac_rfl
+    _ = (preparationVisits r t.n t.formula+
+        ((scheduledBatchReceipts 1 r r t.n t.formula).map Prod.snd).sum)+
+        (enumerationCharge r t.n t.formula+consumerAllowance r t.n t.formula) := by ac_rfl
+    _ ≤ X^390*2^(A n+B n)+(Q*K)*X^390*2^(A n+B n) :=
+      Nat.add_le_add hProd' (hConsEnum.trans (Nat.mul_le_mul_left _ h2))
+    _ = _ := by
+      rw [Nat.add_mul (Q*K) 1 (X^390),Nat.one_mul,Nat.add_mul]
+      ac_rfl
 
 /-- A terminal bypasses the geographic service for the two trivial cases
 handled by terminalRun. One outer visit is charged in either branch. -/
@@ -315,7 +344,7 @@ theorem uniform_charged_count :
         ∃ v W : Nat,
           scheduledSparseRun M 1 r r F = some (rawCount F) ∧
           ChargedVisits M leaf (stateCharge n) (initial root) v (rawCount F) W ∧
-          W ≤ K*(n+3)^381*2^(H n) := by
+          W ≤ K*(n+3)^396*2^(H n) := by
   obtain ⟨A,H,hH,hterminal⟩ := geographicCharge_uniform
   obtain ⟨B,J,hJ,hvisit⟩ := ScheduledDFS.uniform_visit_envelope
   refine ⟨B*(A+1),fun n => J n+H n,sublinearExponent_add hJ hH,?_⟩
@@ -350,22 +379,22 @@ theorem uniform_charged_count :
     simp only [initial,List.mem_singleton] at he
     subst e
     exact .root
-  let P := A*(n+3)^375*2^(H n)
+  let P := A*(n+3)^390*2^(H n)
   obtain ⟨W,hW,hb⟩ := completedVisits_charged hTrace root hroot hc hd
     (stateCharge n) (1+P) (stateCharge_bound n root hroot P (hterminal n))
   refine ⟨v,W,hex,hW,?_⟩
-  have hp : 1 ≤ (n+3)^375*2^(H n) :=
+  have hp : 1 ≤ (n+3)^390*2^(H n) :=
     Nat.mul_pos (Nat.pow_pos (by omega)) (Nat.two_pow_pos _)
-  have hP : 1+P ≤ (A+1)*(n+3)^375*2^(H n) := by
+  have hP : 1+P ≤ (A+1)*(n+3)^390*2^(H n) := by
     unfold P
     rw [Nat.add_mul,Nat.one_mul,Nat.add_mul]
     omega
   calc
     _ ≤ v*(1+P) := hb
-    _ ≤ (B*(n+3)^6*2^(J n))*((A+1)*(n+3)^375*2^(H n)) :=
+    _ ≤ (B*(n+3)^6*2^(J n))*((A+1)*(n+3)^390*2^(H n)) :=
       Nat.mul_le_mul hv hP
     _ = _ := by
-      rw [show (n+3)^381 = (n+3)^6*(n+3)^375 by rw [← Nat.pow_add],
+      rw [show (n+3)^396 = (n+3)^6*(n+3)^390 from (Nat.pow_add (n+3) 6 390).symm,
         show (2:Nat)^(J n+H n) = 2^(J n)*2^(H n) by rw [Nat.pow_add]]
       ac_rfl
 
