@@ -1,5 +1,5 @@
 import GIR.Complexity.Parameters.ScheduledBudgets
-import Mathlib.Tactic
+import Lean.Elab.Tactic.Omega
 
 /-! Physical scan receipts for the actual placement rank searches and
 occupied-copy filters. A predicate test may itself involve address

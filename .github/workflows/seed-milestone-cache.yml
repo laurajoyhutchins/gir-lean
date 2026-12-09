@@ -1,0 +1,17 @@
+name: Seed milestone Lake cache
+on:
+  push:
+    branches: [milestone/bit-complexity]
+    paths:
+      - 'lean-toolchain'
+      - 'lakefile.lean'
+      - 'lake-manifest.json'
+      - 'vendor/**'
+      - 'scripts/**'
+      - '.github/workflows/kernel.yml'
+      - '.github/workflows/seed-milestone-cache.yml'
+permissions:
+  contents: read
+jobs:
+  qualify-and-seed:
+    uses: ./.github/workflows/kernel.yml

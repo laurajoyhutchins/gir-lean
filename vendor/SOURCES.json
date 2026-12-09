@@ -322,5 +322,116 @@
       "replacementHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\nimport Mathlib.Algebra.MvPolynomial.Degrees\nimport Mathlib.Algebra.MvPolynomial.Eval\nimport Mathlib.Algebra.Polynomial.Eval.Defs\nimport Mathlib.Algebra.Polynomial.BigOperators\nimport Mathlib.Algebra.MonoidAlgebra.Support\n",
       "reason": "Restore explicit dependencies exposed by local Lean 4.34.1 replay after removal of root Mathlib import."
     }
+  },
+  "prunedModules": {
+    "vendor/OAI/Algorithms/SubexponentialSAT/CosetCardinality.lean": {
+      "originalBlob": "59e8daeba74af65c7ba583817d7f51db6df5b09c",
+      "lastActiveBlob": "425c6a457ff68f7a0cd5f125ea5c0eef224f530d",
+      "reason": "Unreachable after restricting Algorithm and ModularArithmetic to the declarations used by GIR."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/CosetInvariance.lean": {
+      "originalBlob": "91bf5029f07db506996a175779e54e7ab98e8620",
+      "lastActiveBlob": "687aaf597ae0c5c496a39982c96eae039e8d653d",
+      "reason": "Unreachable after restricting Algorithm and ModularArithmetic to the declarations used by GIR."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/JetCRT.lean": {
+      "originalBlob": "cb1084ea3f4bb978a0afadbaa4cf35478257ab46",
+      "lastActiveBlob": "028b2f789080aee6abd24a21dc6214bda73a9cf2",
+      "reason": "Unreachable after restricting Algorithm and ModularArithmetic to the declarations used by GIR."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/LiftRing.lean": {
+      "originalBlob": "89a178121884b54065c68ab1e755391b5a1f8d89",
+      "lastActiveBlob": "03466ad87675605dc8bbaf688e86e2c07dfb8311",
+      "reason": "Unreachable after restricting Algorithm and ModularArithmetic to the declarations used by GIR."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/Moments.lean": {
+      "originalBlob": "94070d8fc8e700976236b6c440ba59df2172950e",
+      "lastActiveBlob": "94070d8fc8e700976236b6c440ba59df2172950e",
+      "reason": "Unreachable after restricting Algorithm and ModularArithmetic to the declarations used by GIR."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/MonomialCount.lean": {
+      "originalBlob": "fd68ffe86a44a7ea59717be4e9bc5f140bba4392",
+      "lastActiveBlob": "f166c1958a1ea159adf400772ec39f403b8ddc47",
+      "reason": "Unreachable after restricting Algorithm and ModularArithmetic to the declarations used by GIR."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/NilpotentDefect.lean": {
+      "originalBlob": "b4f4759b4ff329cc67beddf7b1b91f665925d978",
+      "lastActiveBlob": "26be4ceed5b0c058bd12658afa19ac1cd814de1c",
+      "reason": "Unreachable after restricting Algorithm and ModularArithmetic to the declarations used by GIR."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/Separation.lean": {
+      "originalBlob": "0443ce80614501bb0be8b7906d328324d2bd659e",
+      "lastActiveBlob": "0443ce80614501bb0be8b7906d328324d2bd659e",
+      "reason": "Unreachable after restricting Algorithm and ModularArithmetic to the declarations used by GIR."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SymbolicCost.lean": {
+      "originalBlob": "f82f15a1f6ebcf1a7f8dabd8f0f65d3cb73e94cd",
+      "lastActiveBlob": "f82f15a1f6ebcf1a7f8dabd8f0f65d3cb73e94cd",
+      "reason": "Unreachable after restricting Algorithm and ModularArithmetic to the declarations used by GIR."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/Truncation.lean": {
+      "originalBlob": "8937e2e093b5c340e0ea511573c0c90d41547872",
+      "lastActiveBlob": "8937e2e093b5c340e0ea511573c0c90d41547872",
+      "reason": "Unreachable after restricting Algorithm and ModularArithmetic to the declarations used by GIR."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/WeightedSupport.lean": {
+      "originalBlob": "3d724a4762bc07d4644ca50f484d8b5f0c0c7291",
+      "lastActiveBlob": "7f12bb6f20ab379d57105bc4edf4d5e75b7bea61",
+      "reason": "Unreachable after restricting Algorithm and ModularArithmetic to the declarations used by GIR."
+    }
+  },
+  "localExtractions": {
+    "vendor/OAI/Algorithms/SubexponentialSAT/Algorithm.lean": {
+      "originalBlob": "52f4a8a1ceaad484b64faca8338b30e19f9dafa3",
+      "extractedBlob": "d383b48493e7e3f2916e0947827505260764fb18",
+      "archive": "vendor/provenance/Algorithm.lean.txt",
+      "retainedLineRanges": [
+        [
+          8,
+          9
+        ],
+        [
+          21,
+          22
+        ],
+        [
+          25,
+          26
+        ],
+        [
+          163,
+          168
+        ],
+        [
+          1073,
+          1075
+        ]
+      ],
+      "additionalImports": [],
+      "reason": "Keep only the original postfix instruction inductive and namespace; the dispatcher is its only consumer."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ModularArithmetic.lean": {
+      "originalBlob": "f9038a3cfb8bfa6c097314dcc3054016f3776f57",
+      "extractedBlob": "de64de2c210972db40fa67e10c4a1456314be3e1",
+      "archive": "vendor/provenance/ModularArithmetic.lean.txt",
+      "retainedLineRanges": [
+        [
+          1,
+          3
+        ],
+        [
+          5,
+          433
+        ],
+        [
+          515,
+          517
+        ]
+      ],
+      "additionalImports": [
+        "Mathlib.Tactic.Linarith"
+      ],
+      "reason": "Keep finite binary modular arithmetic and its actual event bounds; remove the unrelated geometric ring-expression suffix."
+    }
   }
 }

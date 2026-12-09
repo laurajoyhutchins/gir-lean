@@ -1,5 +1,6 @@
 import OAI.Algorithms.SubexponentialSAT.BinaryArithmetic
-import Mathlib.Tactic
+import Lean.Elab.Tactic.Omega
+import Mathlib.Tactic.Ring
 
 /-! A missing arithmetic primitive for the actual signed polynomial
 representation. Subtraction traverses paired little-endian bits once;

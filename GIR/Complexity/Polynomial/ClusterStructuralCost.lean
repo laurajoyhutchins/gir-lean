@@ -1,6 +1,7 @@
 import GIR.Complexity.Polynomial.ProductStructuralCost
 import GIR.Complexity.Polynomial.ConcreteMagnitude
-import Mathlib.Tactic
+import Lean.Elab.Tactic.Omega
+import Mathlib.Tactic.Linarith
 
 /-! Value-preserving structural receipts for materialized assignment
 words, cluster polynomial accumulation, and the outer contraction.

@@ -1,6 +1,6 @@
 import GIR.Complexity.Representation.ScheduledBatchVolume
 import GIR.Algebra.PolynomialSupport
-import Mathlib.Tactic
+import Lean.Elab.Tactic.Omega
 
 /-! Storage of actual canonical term records at sparse-product loop
 boundaries. The mass envelope uses the full operands, never the final

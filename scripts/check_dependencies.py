@@ -1,6 +1,7 @@
 """Validate mathematical import boundaries and emit a complete topological replay order."""
 from pathlib import Path
 import re
+import json
 import sys
 
 root = Path(__file__).resolve().parents[1]
@@ -37,6 +38,8 @@ for module, path in modules.items():
     imports = re.findall(r"^\s*(?:(?:public|private|meta)\s+)*import\s+(?:all\s+)?([\w.]+)", path.read_text(), re.M)
     if "Mathlib" in imports:
         raise SystemExit(f"Root Mathlib import: {module}")
+    if "Mathlib.Tactic" in imports:
+        raise SystemExit(f"Umbrella tactic import: {module}; import specific tactics instead")
     deps[module] = []
     for dep in imports:
         if dep.startswith("OAI.") and not (module.startswith("GIR.SAT.Sparsification") or module.startswith("GIR.Complexity.")):
@@ -85,7 +88,9 @@ for m in ("GIR.Counting.SchemeCounter", "GIR.Counting.GenericExpansion", "GIR.Co
     for d in closure(m):
         if group(d) not in {"Counting", "Scheme", "Algebra", "CNF", "Foundations"}:
             raise SystemExit(f"Construction-dependent generic engine: {m} -> {d}")
-if "--order" in sys.argv:
+if "--graph" in sys.argv:
+    print(json.dumps(deps, sort_keys=True))
+elif "--order" in sys.argv:
     print("\n".join(m.replace(".", "/") for m in order))
 else:
     print(f"Validated dependency boundaries for {len(modules)} modules")

@@ -1,7 +1,8 @@
 import GIR.Complexity.Machine.BinomialStepBoundary
 import GIR.Complexity.Machine.DivisionTrace
 import OAI.Algorithms.SubexponentialSAT.ArithmeticCalls
-import Mathlib.Tactic
+import Lean.Elab.Tactic.Omega
+import Mathlib.Tactic.FinCases
 
 /-! Fixed-port composition for a single preloaded consecutive binomial
 update. The vendor multiplier/adder preserve their sources. A measured
