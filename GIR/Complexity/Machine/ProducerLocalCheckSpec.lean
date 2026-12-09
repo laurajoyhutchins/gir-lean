@@ -19,12 +19,13 @@ def tally (xs : List Nat) (x : Nat → Bool) : Nat := xs.countP x
 theorem tally_eq (b : List Slot) (u : Mask) (axis : Nat) (right : Bool) (x : Nat → Bool) :
     tally (ids b u axis right) x =
       (b.filter (fun t => (t.mask[axis]! == right) && disjoint u t.mask && x t.edge.2)).length := by
-  induction b with
-  | nil => rfl
-  | cons t b ih =>
-    cases hmask : (t.mask[axis]! == right) <;> cases hd : disjoint u t.mask <;>
-      cases hx : x t.edge.2 <;>
-      simp [ids,tally,List.filter_cons,hmask,hd,hx] at ih ⊢ <;> omega
+  unfold tally ids
+  rw [List.countP_map,List.countP_eq_length_filter,List.filter_filter]
+  congr 1
+  apply List.filter_congr
+  intro t _
+  simp only [Function.comp_apply]
+  cases (t.mask[axis]! == right) <;> cases disjoint u t.mask <;> cases x t.edge.2 <;> rfl
 
 theorem left_eq (b : List Slot) (u : Mask) (axis : Nat) (x : Nat → Bool) :
     tally (ids b u axis false) x =
@@ -71,9 +72,17 @@ theorem blockCheck_eq (keys : List Mask) (b : List Slot) (axis : Nat) (left righ
         have he' : eta.length = keys.length := by simpa using he
         have hg' : gamma.length = keys.length := by simpa using hg
         have h := ih eta gamma he' hg'
-        simp only [blockCheck,List.zip_cons_cons,List.all_cons,keyCheck,left_eq,right_eq,
-          hintVector,List.map_cons,List.zipWith_cons_cons,List.beq_cons] at h ⊢
-        cases left <;> cases right <;> simp_all [Bool.and_assoc,Bool.and_left_comm,Bool.and_comm]
+        change (keyCheck b u axis left right e g x && blockCheck keys b axis left right eta gamma x) = _
+        rw [h]
+        simp only [keyCheck,left_eq,right_eq,hintVector,List.map_cons,List.zipWith_cons_cons]
+        cases left <;> cases right <;> apply Bool.eq_iff_iff.mpr <;>
+          simp only [Bool.not_false,Bool.not_true,Bool.true_or,Bool.false_or,Bool.true_and,Bool.and_true,
+            Bool.and_eq_true,beq_iff_eq,List.cons.injEq] <;> try rfl
+        constructor
+        · rintro ⟨⟨a,b⟩,c,d⟩
+          exact ⟨⟨a,c⟩,b,d⟩
+        · rintro ⟨⟨a,c⟩,b,d⟩
+          exact ⟨⟨a,b⟩,c,d⟩
 
 structure CheckRow where
   left : Bool
@@ -111,11 +120,15 @@ theorem rows_length (p : Prepared) (axis color : Nat) :
     (rows p axis color).length = p.blocks.length*p.keys.length := by
   unfold rows
   rw [List.length_reverse]
-  induction p.blocks with
-  | nil => rfl
-  | cons b bs ih =>
-    simp only [List.flatMap_cons,List.length_append,List.length_map,List.length_cons,Nat.succ_mul]
-    omega
+  have h (bs : List (List Slot)) :
+      (bs.flatMap fun b => p.keys.map fun u => row b u axis color).length =
+        bs.length*p.keys.length := by
+    induction bs with
+    | nil => rfl
+    | cons b bs ih =>
+      simp only [List.flatMap_cons,List.length_append,List.length_map,List.length_cons,Nat.succ_mul]
+      omega
+  exact h p.blocks
 
 #print axioms tally_eq
 #print axioms blockCheck_eq
