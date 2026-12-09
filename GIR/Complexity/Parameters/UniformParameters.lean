@@ -1,6 +1,7 @@
 import GIR.Geography.UnifiedScheme
 import GIR.Complexity.Parameters.Scale
-import Mathlib.Tactic
+import Lean.Elab.Tactic.Omega
+import Mathlib.Tactic.Ring
 
 /-! Explicit, graph-independent resource envelopes for the coupled
 parameter schedule. These estimates deliberately trade constants for

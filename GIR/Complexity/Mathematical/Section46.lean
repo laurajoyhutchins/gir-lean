@@ -3,7 +3,9 @@ import GIR.Complexity.Representation.PreparedBatchProduction
 import GIR.Complexity.Geography.PreparationStructuralCost
 import GIR.Complexity.Asymptotics.UniformBatchRate
 import GIR.Results.ExactLeaf
-import Mathlib.Tactic
+import Lean.Elab.Tactic.Omega
+import Mathlib.Tactic.GCongr
+import Mathlib.Tactic.Ring
 
 /-! Mazor--Pass, ECCC TR26-347, Section 4.6 (p. 11).
 https://eccc.weizmann.ac.il/report/2026/347/

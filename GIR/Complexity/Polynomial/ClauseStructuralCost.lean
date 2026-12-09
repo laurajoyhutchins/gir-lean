@@ -1,5 +1,5 @@
 import GIR.Complexity.Polynomial.FactorCheckStructuralCost
-import Mathlib.Tactic
+import Lean.Elab.Tactic.Omega
 
 /-! Compose decoder receipts through the actual clause factor list.
 Structural charges account for signed retrieval, insertions, products

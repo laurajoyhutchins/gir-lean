@@ -1,4 +1,7 @@
 import OAI.Algorithms.SubexponentialSAT.LeanCompat
+import Mathlib.Data.Fintype.BigOperators
+import Mathlib.Logic.Equiv.Fin.Basic
+import Mathlib.Data.ZMod.Basic
 
 namespace OAI.Algorithms
 

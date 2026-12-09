@@ -1,7 +1,7 @@
 import GIR.Complexity.Polynomial.OuterMagnitude
 import GIR.Geography.SchemeCorrespondence
 import GIR.Geography.UnifiedScheme
-import Mathlib.Tactic
+import Lean.Elab.Tactic.Omega
 
 /-! Discharge abstract visit-budget premises for the actual scheduled
 prepared scheme. Both executable branches are included. No construction

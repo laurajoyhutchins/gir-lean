@@ -1,5 +1,6 @@
 import GIR.Complexity.Parameters.ScheduledBudgets
-import Mathlib.Tactic
+import Lean.Elab.Tactic.Omega
+import Mathlib.Tactic.Ring
 
 /-! Exact node counts for the streamed advice traversal, including
 internal nodes and leaves. Nonemptiness is proved for the actual hint

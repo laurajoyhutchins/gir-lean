@@ -1,5 +1,6 @@
 import OAI.Algorithms.SubexponentialSAT.LeanCompat
 import OAI.Algorithms.SubexponentialSAT.SAT
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
 namespace OAI.Algorithms
 

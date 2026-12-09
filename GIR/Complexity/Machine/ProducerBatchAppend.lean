@@ -1,6 +1,7 @@
 import GIR.Complexity.Machine.ProducerFrameMachine
 import OAI.Algorithms.SubexponentialSAT.ListRegisterProgram
-import Mathlib.Tactic
+import Lean.Elab.Tactic.Omega
+import Mathlib.Tactic.FinCases
 
 /-! Actual batch append. The completed contraction polynomial is on
 stack 2, the reversed unary axis word on stack 3, and the accumulated

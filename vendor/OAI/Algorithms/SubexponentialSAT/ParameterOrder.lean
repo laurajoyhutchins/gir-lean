@@ -1,4 +1,7 @@
 import OAI.Algorithms.SubexponentialSAT.LeanCompat
+import Mathlib.Computability.Partrec
+import Mathlib.Data.Nat.Prime.Infinite
+import Mathlib.Order.Filter.AtTopBot.Basic
 
 namespace OAI.Algorithms
 
