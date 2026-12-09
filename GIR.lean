@@ -186,7 +186,6 @@ import GIR.Complexity.Machine.FramedPolynomialRow
 
 import GIR.Complexity.Machine.MeasuredPolynomialProduct
 
-/-! Public import root. No final ETH theorem is asserted. -/
 import GIR.Complexity.Machine.MeasuredPolynomialAccumulation
 import GIR.Complexity.Machine.SignedUnitRecord
 import GIR.Complexity.Machine.SignedAccumulationRuntime
@@ -226,3 +225,5 @@ import GIR.Complexity.Machine.ProducerControlMeasured
 import GIR.Complexity.Machine.ProducerMaskExecution
 import GIR.Complexity.Machine.OrderedAssignmentExecution
 import GIR.Complexity.Machine.ClusterAssignmentController
+
+/-! Public import root. No final ETH theorem is asserted. -/
