@@ -192,5 +192,15 @@
       "destination": "GIR/Complexity/ProductAccounting.lean",
       "kind": "adapted product receipt, left fold"
     }
-  ]
+  ],
+  "localPatches": {
+    "vendor/OAI/Algorithms/SubexponentialSAT/LeanCompat.lean": {
+      "kind": "import-header",
+      "originalBlob": "5cc5966acfe65c8ef4ca5c8a4726d9a0a8fa1bdd",
+      "patchedBlob": "8b575109a9ceb5ecfea9e4b05988f0683f1e372e",
+      "originalHeader": "import Mathlib\n",
+      "replacementHeader": "import Mathlib.Data.List.FinRange\nimport Mathlib.Logic.Function.Basic\nimport Mathlib.Data.Nat.Log\n",
+      "reason": "Remove root Mathlib import; retain all six compatibility declarations and their proofs verbatim."
+    }
+  }
 }
