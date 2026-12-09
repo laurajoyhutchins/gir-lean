@@ -239,7 +239,10 @@ import GIR.Algebra.CanonicalPolynomial
 import GIR.Complexity.Machine.PolynomialAffine
 import GIR.Complexity.Machine.ClauseAssembly
 import GIR.Complexity.Machine.ClausePacket
-import GIR.Complexity.Machine.ClusterClauseProduct
+import GIR.Complexity.Machine.ClusterFactor
+import GIR.Complexity.Machine.LocalHintEquation
+import GIR.Complexity.Machine.LocalChecksMachine
+import GIR.Complexity.Machine.GuardedAssignment
 import GIR.Complexity.Machine.PolynomialAssemblyFold
 import GIR.Complexity.Machine.PolynomialAssemblyAdmission
 import GIR.Complexity.Machine.RetrievalFactorPacket

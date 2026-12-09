@@ -82,7 +82,12 @@ theorem seedWorkspace_eval (ports : List (Fin 55)) (a : Data)
   obtain ⟨b,hb,hbr,hbs⟩ := pushFalse_eval ports d h68 hnd (by
     intro i hi; rw [hds]; exact hclean i hi)
   refine ⟨b,?_,?_,?_,?_,?_,?_⟩
-  · simpa only [seedWorkspace,List.length_cons,List.length_nil,Nat.reduceAdd,Nat.add_assoc] using hc.seq (hd.seq hb)
+  · have he := hc.seq (hd.seq hb)
+    have hcost : ([65,67,68] : List (Fin 72)).length + (1+ports.length) = 4+ports.length := by
+      simp only [List.length_cons,List.length_nil]
+      omega
+    rw [hcost] at he
+    exact he
   · intro i; rw [hbs,hds]
   · rw [hbr,hdr,hcr]; simp
   · rw [hbr,hdr]; simp

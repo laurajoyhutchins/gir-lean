@@ -173,7 +173,7 @@ theorem command_eval (e : Equation) (a : Data)
     rcases hf with rfl | rfl <;> decide
   obtain ⟨c,hc,_,_,hfields,hframe,_⟩ :=
     ProducerFieldLoader.loadFields_eval loader fs a [] (by simpa [payload,fs,fields] using hs)
-      (hz 6 (by decide)) (by decide) hd (fun f hf => hz f.1 (hd f hf).1)
+      (hz 6 (by decide)) (by change ([0,2] : List (Fin 7)).Nodup; decide) hd (fun f hf => hz f.1 (hd f hf).1)
   have h0 : c.stacks 0 = e.left := hfields _ (by simp [fs,fields])
   have h2 : c.stacks 2 = e.right := hfields _ (by simp [fs,fields])
   have h1 : c.stacks 1 = [] :=

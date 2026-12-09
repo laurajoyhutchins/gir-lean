@@ -94,8 +94,7 @@ theorem reject_eval (a : Data) (h : a.regs decision = false) :
     rw [hs,ProducerFieldLoader.clearManyStacks_apply]
     simp
   have hflag : c.regs decision = false := by
-    rw [hr]
-    simpa [decision,checkRegs,MachineComposition.registers] using h
+    exact (hr decision (by decide) (by decide)).trans h
   let b := (StructuredProgram.Atom.push outputPort decision).eval c
   have hb : Eval (.base (.atom (.push outputPort decision))) 1 c b := .base (.atom _ _)
   refine ⟨t+1,b,he.seq hb,?_,?_⟩
