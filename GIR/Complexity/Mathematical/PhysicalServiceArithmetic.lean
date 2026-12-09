@@ -34,13 +34,13 @@ theorem allowance_le (R : Nat) (hR : 1 ≤ R) :
   have h5 : X^5 ≤ X^11 := Nat.pow_le_pow_right hx (by decide)
   have h8 : X^8 ≤ X^11 := Nat.pow_le_pow_right hx (by decide)
   have h3 : (R+2)^3 ≤ X^11 :=
-    (Nat.pow_le_pow_left (by dsimp [X]; omega) 3).trans
+    Nat.le_trans (Nat.pow_le_pow_left (show R+2 ≤ X by dsimp [X]; omega) 3)
       (Nat.pow_le_pow_right hx (by decide))
   have hR' : R ≤ X^11 := by
     have h : X ≤ X^11 := by
       simpa only [Nat.pow_one] using
         (Nat.pow_le_pow_right hx (show 1 ≤ 11 by decide))
-    exact (show R ≤ X by dsimp [X]; omega).trans h
+    exact Nat.le_trans (show R ≤ X by dsimp [X]; omega) h
   have ha : A ≤ 1000*X^11 := Nat.mul_le_mul_left 1000 h5
   have hs := Nat.mul_le_mul_left signedCoefficient h8
   have hm : allowance R ≤
