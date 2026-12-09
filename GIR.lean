@@ -201,4 +201,13 @@ import GIR.Complexity.Machine.CoarsePairSimulation
 import GIR.Complexity.Asymptotics.CoarseRowArithmetic
 import GIR.Complexity.Machine.CoarseRowBudget
 
+import GIR.Complexity.Machine.CoarseCompleteProduct
+import GIR.Complexity.Asymptotics.CoarseProductArithmetic
+import GIR.Complexity.Machine.FactorListFold
+import GIR.Complexity.Machine.FactorListAdmission
+import GIR.Complexity.Mathematical.ProducerResources
+import GIR.Complexity.Machine.ScheduledFactorFold
+import GIR.Complexity.Machine.ProductFactorStep
+import GIR.Complexity.Machine.ProductHandoff
+
 /-! Public import root. No final ETH theorem is asserted. -/
