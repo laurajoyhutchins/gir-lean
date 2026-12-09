@@ -218,6 +218,7 @@ import GIR.Complexity.Machine.ProductHandoff
 import GIR.Complexity.Machine.ClusterAssignmentAdmission
 import GIR.Complexity.Machine.ScheduledClusterStep
 import GIR.Complexity.Machine.ClusterProducerReset
+import GIR.Complexity.Machine.ClusterLifecycleBoundary
 import GIR.Complexity.Machine.ClusterLifecycle
 import GIR.Complexity.Machine.ProducerControl
 import GIR.Complexity.Machine.ProducerControlTraversal
