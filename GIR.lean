@@ -152,5 +152,7 @@ import GIR.Complexity.Mathematical.EnumerationEnvelope
 import GIR.Complexity.Mathematical.PowerEnvelope
 import GIR.Complexity.Mathematical.Section46
 import GIR.Complexity.Mathematical.UniformCount
+import GIR.Complexity.Mathematical.ProducerResources
+import GIR.Complexity.Machine.ProducerBatchAppend
 
 /-! Public import root. No final ETH theorem is asserted. -/
