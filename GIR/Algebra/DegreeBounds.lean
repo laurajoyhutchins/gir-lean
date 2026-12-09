@@ -92,7 +92,8 @@ theorem width_neg (u : Nat) (p : Poly) (hp : WidthOK u p) : WidthOK u (neg p) :=
 
 theorem width_mul (u : Nat) (p q : Poly) (hp : WidthOK u p) (hq : WidthOK u q) :
     WidthOK u (mul p q) := by
-  apply storedExponentsSatisfy_mul p q hp hq
+  unfold WidthOK
+  refine storedExponentsSatisfy_mul (R := fun e => e.length = u) p q hp hq ?_
   intro e f he hf
   simp [List.length_zipWith, he, hf]
 
@@ -205,7 +206,8 @@ theorem degreeBounds_fold_map (w a : Nat) (xs : List α) (f : α → Poly)
     xs (fun acc x => mul acc (f x)) (fun x => (upper x, lower x))
     (fun acc q => DegreeBounds w a q.1 q.2 acc) p (hi, lo) hp
     (fun x hx acc q ha => degreeBounds_mul acc (f x) ha (hf x hx))
-  simpa only [GIR.ResourceAlgebra.total_product, GIR.ResourceAlgebra.total_natAdd] using h
+  simpa only [GIR.ResourceAlgebra.total_product, GIR.ResourceAlgebra.total_natAdd,
+    GIR.ResourceAlgebra.product, GIR.ResourceAlgebra.natAdd] using h
 
 /-- Canonical mapped product theorem. No auxiliary annotated polynomial list. -/
 theorem degreeBounds_product_map (w a : Nat) (xs : List α) (f : α → Poly)
