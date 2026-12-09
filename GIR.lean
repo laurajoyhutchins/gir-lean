@@ -319,6 +319,7 @@ import GIR.Complexity.Machine.ProducerSelectorFlags
 import GIR.Complexity.Machine.ProducerSelectorArchive
 import GIR.Complexity.Machine.ProducerSelectorArchiveRow
 import GIR.Complexity.Machine.ProducerSelectorReplay
+import GIR.Complexity.Machine.ProducerSelectorSourceBounds
 import GIR.Complexity.Machine.PhysicalGeographicLeaf
 
 /-! Public import root. No final ETH theorem is asserted. -/

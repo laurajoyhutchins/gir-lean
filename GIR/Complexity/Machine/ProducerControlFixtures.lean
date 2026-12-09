@@ -11,6 +11,7 @@ import GIR.Complexity.Machine.ProducerAssignmentGuardExecution
 import GIR.Complexity.Machine.ProducerLocalCheckResources
 import GIR.Complexity.Machine.ProducerSelectorBlockLoad
 import GIR.Complexity.Machine.ProducerSelectorReplay
+import GIR.Complexity.Machine.ProducerSelectorSourceBounds
 import GIR.Complexity.Machine.PhysicalProducerComposition
 
 /-! Diagnostic fixtures run the actual compiled fixed instruction table.
