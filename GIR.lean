@@ -170,5 +170,6 @@ import GIR.Complexity.Mathematical.NestedExecutionArithmetic
 import GIR.Complexity.Mathematical.ScheduledExecutionEnvelope
 import GIR.Complexity.Mathematical.ScheduledControllerResources
 import GIR.Complexity.Mathematical.PhysicalServiceArithmetic
+import GIR.Complexity.Mathematical.ParameterizedCost
 
 /-! Public import root. No final ETH theorem is asserted. -/
