@@ -171,6 +171,35 @@ theorem measuredListFold {α β : Type*} {r s : Nat}
       hstep baseBudget xs d ⟨initial,rfl⟩
   exact ⟨t,next,ht,he,hfinal.1,hfinal.2⟩
 
+/-- An aligned triple scan recovers every input exactly, not a truncated
+prefix. The length equalities are required before any scan is admitted. -/
+theorem alignedZip3 {α : Type u} {β : Type v} {γ : Type w}
+    (xs : List α) (ys : List β) (zs : List γ)
+    (hy : ys.length = xs.length) (hz : zs.length = xs.length) :
+    let ts := xs.zip (ys.zip zs)
+    ts.map Prod.fst = xs ∧ ts.map (fun t => t.2.1) = ys ∧ ts.map (fun t => t.2.2) = zs := by
+  induction xs generalizing ys zs with
+  | nil =>
+    have hy' : ys = [] := List.length_eq_zero_iff.mp (by simpa using hy)
+    have hz' : zs = [] := List.length_eq_zero_iff.mp (by simpa using hz)
+    subst ys; subst zs
+    exact ⟨rfl,rfl,rfl⟩
+  | cons x xs ih =>
+    cases ys with
+    | nil => simp at hy
+    | cons y ys =>
+      cases zs with
+      | nil => simp at hz
+      | cons z zs =>
+        obtain ⟨h₁,h₂,h₃⟩ := ih ys zs (by simpa using hy) (by simpa using hz)
+        exact ⟨congrArg (List.cons x) h₁,congrArg (List.cons y) h₂,congrArg (List.cons z) h₃⟩
+
+theorem foldl_and_all {α : Type u} (p : α → Bool) (xs : List α) (b : Bool) :
+    xs.foldl (fun a x => a && p x) b = (b && xs.all p) := by
+  induction xs generalizing b with
+  | nil => simp
+  | cons x xs ih => simp [List.foldl_cons,ih,Bool.and_assoc]
+
 /-- A physical instruction trace in which every visited configuration,
 including both endpoints, fits the SAME live stack-bit allowance. -/
 inductive SpaceTrace {r s l : Nat} (p : BitProgram.Program r s l) (S : Nat) :
