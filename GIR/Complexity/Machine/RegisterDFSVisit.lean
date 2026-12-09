@@ -95,8 +95,7 @@ theorem body_refinement (hR : 80 ≤ R) {k : Nat} (threshold : List Bool) (leaf 
     lift_bounded hR a b0 (by simpa only [a,project_install] using select0) popEval.final_bound
   have highFrame (i : Fin 1220) (hi : 256 ≤ i.val) (hic : i ≠ 265) (hip : i ≠ 257) :
       b0.stacks i = d.stacks i := by
-    rw [hsf i (by intro h; subst i; omega) (by intro h; subst i; omega), hpf i hic hip]
-    rfl
+    exact (hsf i (by intro h; subst i; omega) (by intro h; subst i; omega)).trans (hpf i hic hip)
   have bPending : b0.stacks 257 = pendingBytes rest :=
     (hsf 257 (by decide) (by decide)).trans hpending
   have bCurrent : b0.stacks 265 = SparseCountProgram.encodeBody node.formula :=
