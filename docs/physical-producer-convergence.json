@@ -414,5 +414,32 @@
       "source": "retrieval"
     }
   ],
-  "qualification": "candidate union; unchanged canonical mathematical modules; replay all selected sources before admission"
+  "qualification": "candidate union; unchanged canonical mathematical modules; replay all selected sources before admission",
+  "postConvergenceArithmetic": {
+    "sourceMilestone": "7429562c8719c14ca640320e8f6256586b9c6dcd",
+    "previousHead": "31e44234b352d6ae51e04d9c05c2ec00f0c343f1",
+    "verification": "Lean 4.34.1 exact standalone imports; 16 standard axiom audits; no changed theorem statements or machine code",
+    "files": [
+      {
+        "path": "GIR/Complexity/Asymptotics/CoarseSimulationArithmetic.lean",
+        "old": "3cddf291e6136364a3733c9af3a6423664620d89",
+        "new": "d317c49de207571cb36a41d7837f4230f358f48c"
+      },
+      {
+        "path": "GIR/Complexity/Asymptotics/CoarseRowArithmetic.lean",
+        "old": "b843431986561aa518300e0ef6650cef39755bcf",
+        "new": "99d7a43c85588886d685e8949debdc39ef52de6a"
+      },
+      {
+        "path": "GIR/Complexity/Asymptotics/CoarseProductArithmetic.lean",
+        "old": "1ccd59d71096bd60583043cf95e5181778a2e278",
+        "new": "0c0716619b5eeb309a8315d344729aa95a6687c5"
+      },
+      {
+        "path": "GIR/Complexity/Asymptotics/SignedClusterArithmetic.lean",
+        "old": "3bc9e6c95f4444a2298b63740a4525eb1569b8e2",
+        "new": "aa2a7be95fd0b84052d62b14bd23d4f7a92daa47"
+      }
+    ]
+  }
 }
