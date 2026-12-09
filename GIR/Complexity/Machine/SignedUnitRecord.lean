@@ -101,4 +101,74 @@ theorem coordinates_eval (W : Nat) (d : Data)
 #print axioms pushWord_eval
 #print axioms loop_eval
 #print axioms coordinates_eval
+
+def seed : Code := pushWord [false]
+def header : Code := .seq (pushWord (Encoding.frame (binaryNat 1)))
+  (RecordPrograms.atom (.push 1 3))
+def reverse : Code := .call (StackRoutines.transferProgram 1 2 0 1)
+def command : Code := .seq seed (.seq coordinates (.seq header reverse))
+
+theorem header_eval (d : Data) :
+    ∃ e, Eval header (2*(Encoding.frame (binaryNat 1)).length+1) d e ∧
+      e.stacks = Function.update d.stacks 1
+        (d.regs 3 :: (Encoding.frame (binaryNat 1) ++ d.stacks 1)) := by
+  obtain ⟨a,ha,has,har⟩ := pushWord_eval (Encoding.frame (binaryNat 1)) d
+  let e := (StructuredProgram.Atom.push (1 : Fin 3) (3 : Fin 4)).eval a
+  refine ⟨e,ha.seq (Eval.base (StructuredProgram.Eval.atom _ a)),?_⟩
+  funext i
+  by_cases hi : i = 1 <;>
+    simp [e,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
+      StructuredProgram.State.ofCfg,execInstr,has,har 3 (by decide),hi]
+
+theorem reverse_eval (d : Data) (h2 : d.stacks 2 = []) :
+    ∃ e, Eval reverse (3*(d.stacks 1).length+3) d e ∧
+      e.stacks = Function.update (Function.update d.stacks 1 []) 2 (d.stacks 1).reverse := by
+  let e : Data := ⟨readRegs d.regs 0 1 none,StackRoutines.transferStacks 1 2 d.stacks⟩
+  refine ⟨e,.call _ (ListRegisterProgram.transfer_run 1 2 0 1
+    (by decide) (by decide) d.regs d.stacks),?_⟩
+  funext i
+  fin_cases i <;> simp [e,StackRoutines.transferStacks,h2]
+
+def allowance (W : Nat) := 22*W+29
+
+theorem command_eval (W : Nat) (z : Int) (d : Data)
+    (hz : z.natAbs = 1) (hs : d.regs 3 = decide (z < 0))
+    (h0 : d.stacks 0 = List.replicate W true)
+    (h1 : d.stacks 1 = []) (h2 : d.stacks 2 = []) :
+    ∃ n e, Eval command n d e ∧ n ≤ allowance W ∧
+      e.stacks 0 = [] ∧ e.stacks 1 = [] ∧
+      e.stacks 2 = (MeasuredPolynomialFold.encodeTerm
+        (MeasuredPolynomialAccumulation.unit W z)).reverse := by
+  obtain ⟨a,ha,has,har⟩ := pushWord_eval [false] d
+  have ha0 : a.stacks 0 = List.replicate W true := by simp [has,h0]
+  have ha1 : a.stacks 1 = [false] := by simp [has,h1]
+  obtain ⟨b,hb,hb0,hb1,hb2,hb3⟩ := coordinates_eval W a ha0 ha1
+  obtain ⟨c,hc,hcs⟩ := header_eval b
+  have hc2 : c.stacks 2 = [] := by simp [hcs,hb2,has,h2]
+  have hc1 : c.stacks 1 = (MeasuredPolynomialFold.encodeTerm
+      (MeasuredPolynomialAccumulation.unit W z)) := by
+    rw [hcs,Function.update_self,hb1,hb3,har 3 (by decide),hs]
+    simp [MeasuredPolynomialFold.encodeTerm,MeasuredPolynomialAccumulation.unit,
+      termWords,TermWords.payload,hz]
+  have hlen : (c.stacks 1).length = 4*W+5 := by
+    rw [hc1]
+    unfold MeasuredPolynomialFold.encodeTerm
+    rw [TermWords.payload_length]
+    simp [MeasuredPolynomialAccumulation.unit,termWords,hz]
+    omega
+  obtain ⟨e,he,hes⟩ := reverse_eval c hc2
+  refine ⟨_,e,ha.seq (hb.seq (hc.seq he)),?_,?_,?_,?_⟩
+  · rw [hlen]
+    have hzero : zeroRecord.length = 4 := by decide
+    have hone : (Encoding.frame (binaryNat 1)).length = 3 := by decide
+    rw [hzero,hone]
+    unfold allowance
+    omega
+  · simp [hes,hcs,hb0]
+  · simp [hes]
+  · simp [hes,hc1]
+
+#print axioms header_eval
+#print axioms reverse_eval
+#print axioms command_eval
 end GIR.Complexity.SignedUnitRecord
