@@ -44,16 +44,6 @@ theorem schemeContract_zero_cap_later_axis (s : Scheme I H)
   rw [hf]
   rfl
 
-private theorem foldl_later_axes (g : Nat → Int → Int) (xs : List Nat)
-    (h : ∀ a ∈ xs, ∀ z, g a z = z) (z : Int) :
-    xs.foldl (fun acc a => g a acc) z = z := by
-  induction xs generalizing z with
-  | nil => rfl
-  | cons a xs ih =>
-    simp only [List.foldl_cons]
-    rw [h a (by simp)]
-    exact ih (fun a ha => h a (by simp [ha])) z
-
 /-- Keep the same full/split advice and bounded mask folds; visit only
 axis zero. For a valid zero-cap scheme the mask fold has a single leaf. -/
 def countWithSchemeZeroCap (s : Scheme I H) : Int :=
@@ -95,42 +85,28 @@ theorem countWithSchemeZeroCap_eq (s : Scheme I H) (n : Nat)
         exact GIR.FiniteSums.sum_map_zero _
       rw [hz,Int.add_zero]
       exact ih z
-  rw [foldChoices_from_empty,foldChoices_from_empty]
-  apply congrArg (fun g : Int → List Int → Int => (adviceVectors s.domains).foldl g 0)
-  funext z etaFlat
+  apply congrArg (fun g : List Int → Int → Int => foldChoices g s.domains [] 0)
+  funext etaFlat z
   let step := fun axis sum =>
     foldChoices (fun gammaFlat sum =>
       foldMasks (fun mask sum => sum + schemeContract s (s.unpack etaFlat)
         (s.unpack gammaFlat) axis 0 mask) s.incidences.length 0 [] sum)
         s.domains [] sum
   change step 0 z = (List.range s.width).foldl (fun acc a => step a acc) z
-  cases hw : List.range s.width with
-  | nil =>
-    have hl := congrArg List.length hw
-    simp at hl
-    omega
-  | cons a xs =>
-    have hhead : a = 0 := by
-      cases hwidth : s.width with
-      | zero => omega
-      | succ w =>
-        have hh : (List.range s.width).head? = some 0 := by
-          rw [hwidth]
-          simp [List.range_succ]
-        rw [hw] at hh
-        simpa using hh
-    subst a
-    simp only [List.foldl_cons]
+  have hf (w : Nat) (hw : w < s.width) :
+      (List.range (w+1)).foldl (fun acc a => step a acc) z = step 0 z := by
+    induction w with
+    | zero => rfl
+    | succ w ih =>
+      rw [List.range_succ,List.foldl_append,ih (by omega)]
+      simp only [List.foldl_cons,List.foldl_nil]
+      exact haxis etaFlat (w+1) hw (step 0 z)
+  have hw := h.width_pos
+  cases he : s.width with
+  | zero => omega
+  | succ w =>
     symm
-    apply foldl_later_axes step xs _ (step 0 z)
-    intro a ha acc
-    have hm : a ∈ List.range s.width := by rw [hw]; exact List.mem_cons_of_mem _ ha
-    have hn : a ≠ 0 := by
-      have hnd : (0 :: xs).Nodup := hw ▸ List.nodup_range
-      intro he
-      subst a
-      exact (List.nodup_cons.mp hnd).1 ha
-    exact haxis etaFlat a (List.mem_range.mp hm) (by omega) acc
+    exact hf w (by omega)
 
 #print axioms zero_degree_owner
 #print axioms schemeContract_zero_cap_later_axis
