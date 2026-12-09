@@ -22,6 +22,16 @@ def group(m):
     parts = m.split(".")
     return parts[1] if parts[0] == "GIR" and len(parts) > 1 else None
 
+# Enforce the completed complexity module layout. Do not reintroduce flat
+# modules or old namespace shims to make legacy branches compile.
+complexity_owners = {"Asymptotics", "Composition", "Enumeration", "Geography", "Machine", "Mathematical", "Parameters", "Polynomial", "Representation"}
+for module, path in modules.items():
+    parts = module.split(".")
+    if parts[:2] == ["GIR", "Complexity"] and (len(parts) < 4 or parts[2] not in complexity_owners):
+        raise SystemExit(f"Noncanonical complexity module: {module}")
+    if re.search(r"^\s*(?:namespace|open)\s+(?:GIR\.(?:Reduction|Sparsification|Embedding))(?:\b|\.)", path.read_text(), re.M):
+        raise SystemExit(f"Retired GIR namespace in {module}")
+
 deps = {}
 for module, path in modules.items():
     imports = re.findall(r"^import\s+([\w.]+)", path.read_text(), re.M)
