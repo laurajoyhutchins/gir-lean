@@ -244,6 +244,32 @@ theorem clearController_eval {r s : Nat} (p : Ports r s) (v : Valid p) (d : Stat
       ((clearedWord_outside p p.budget a (Or.inr (Or.inl rfl))).trans
         (clearedWord_outside p p.path b (Or.inr (Or.inr rfl))))
 
+/-- Readmit a mixed-radix controller after a previous invocation. The
+old cursor words are actually cleared, then the new runtime archive is
+copied without consuming its source. This is precisely the two existing
+commands, not an additional traversal or a semantic state reset. -/
+theorem clear_loadChoices_eval {r s : Nat} (p : Ports r s) (v : Valid p)
+    (src tmp : Fin s) (hsr : src ≠ p.remaining) (hsb : src ≠ p.budget)
+    (hsp : src ≠ p.path) (hst : src ≠ tmp)
+    (htr : tmp ≠ p.remaining) (htb : tmp ≠ p.budget) (htp : tmp ≠ p.path)
+    (ds : List Nat) (A : β → State r s → Prop) (stable : Stable p A) (z : β)
+    (d : State r s) (hs : d.stacks src = radixWords ds)
+    (ht : d.stacks tmp = []) (ha : A z d) :
+    ∃ next, Eval (.seq (clearController p) (loadChoices p src tmp))
+        (2*((d.stacks p.remaining).length+(d.stacks p.budget).length+
+          (d.stacks p.path).length)+9+(7*(ds.sum+ds.length)+5)) d next ∧
+      ChoiceReady p A ds z next ∧ next.stacks src = radixWords ds ∧
+      next.stacks tmp = [] ∧ Outside p d next := by
+  obtain ⟨a,he,hr,hb,hp,ho⟩ := clearController_eval p v d
+  have hs' := (ho.2 src hsr hsb hsp).trans hs
+  have ht' := (ho.2 tmp htr htb htp).trans ht
+  have ha' := stable z d a ho ha
+  obtain ⟨next,hf,hready,hsrc,htmp,hout⟩ := loadChoices_eval p v src tmp
+    hsr hst htr ds A stable z a hs' hr hb hp ht' ha'
+  exact ⟨next,he.seq hf,hready,hsrc,htmp,ho.trans hout⟩
+
+#print axioms clear_loadChoices_eval
+
 /-- Reseed a completed assignment controller at a new cluster width.
 The old width words are explicitly charged and consumed. -/
 def reloadAssignments {r s : Nat} (p : Ports r s) (src tmp : Fin s) : Cmd r s :=
