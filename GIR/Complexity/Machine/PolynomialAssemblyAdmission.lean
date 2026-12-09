@@ -1,4 +1,5 @@
 import GIR.Complexity.Machine.PolynomialAssemblyFold
+import GIR.Complexity.Machine.PolynomialAffine
 import GIR.Complexity.Polynomial.ClusterCoefficientMass
 import GIR.Complexity.Polynomial.PrefixPolynomialStorage
 import GIR.Complexity.Polynomial.PolynomialSupportBounds
@@ -182,11 +183,81 @@ theorem product_prefix_uniform (W D A : Nat) (items : List Poly)
     have hl : pre.length ≤ items.length := by rw [hs,List.length_append]; omega
     exact h.trans (Nat.pow_le_pow_right (by decide) (Nat.mul_le_mul_left A hl))
   refine ⟨ha,?_⟩
-  exact visitCost_le_uniform _ _ _ _ _ _ _ _ _ _ _ _ _
+  exact visitCost_le_uniform true (upperExponent G) W B G D B ((G+1)^W) ((D+1)^W)
+    (archiveBound W G B) (archiveBound W D A) (product W pre) q
     (bounded_support_length_le W G _ hpn ha.1)
     (bounded_support_length_le W D _ hq.2.1 hq.1)
     (word_length_le W G B _ ha.1 hpn hm)
     (word_length_le W D A q hq.1 hq.2.1 hq.2.2)
+
+/-- Uniform resource admission for an ordered signed sum. The mass
+bound applies before cancellation, and the support and encoded lengths
+are derived from the same envelope used for products. -/
+theorem sum_prefix_uniform (W D A B : Nat) (items : List Poly)
+    (hf : ∀ p ∈ items, KeysWithin (BoundedKey W D) p ∧
+      (keys p).Nodup ∧ coefficientMass p ≤ 2^A)
+    (hm : items.length * 2^A ≤ 2^B)
+    (pre : List Poly) (q : Poly) (rest : List Poly) (hs : items = pre++q::rest) :
+    let H := upperExponent D
+    let U := uniformVisit false H W B D D B ((D+1)^W) ((D+1)^W)
+      (archiveBound W D B) (archiveBound W D A)
+    admitted false H W B D D B (pre.foldl (step false) []) q ∧
+      visitCost false H W B D D B (pre.foldl (step false) []) q ≤ U := by
+  let p := pre.foldl (step false) []
+  have ha := sum_prefix_admission W D (2^A) B items
+    (fun q hq => ⟨(hf q hq).1,(hf q hq).2.2⟩) hm pre q rest hs
+  have hq := hf q (by rw [hs]; simp)
+  change KeysWithin (BoundedKey W D) p ∧ KeysWithin (BoundedKey W D) q ∧
+    (keys p).Nodup ∧ coefficientMass p+coefficientMass q ≤ 2^B at ha
+  have hp : coefficientMass p ≤ 2^B := by omega
+  refine ⟨ha,?_⟩
+  exact visitCost_le_uniform false (upperExponent D) W B D D B
+    ((D+1)^W) ((D+1)^W) (archiveBound W D B) (archiveBound W D A) p q
+    (bounded_support_length_le W D p ha.2.2.1 ha.1)
+    (bounded_support_length_le W D q hq.2.1 hq.1)
+    (word_length_le W D B p ha.1 ha.2.2.1 hp)
+    (word_length_le W D A q hq.1 hq.2.1 hq.2.2)
+
+/-- A single envelope for the output of a finalized clause. Both
+selection branches preserve the same support bound; adding a unit
+costs at most one extra coefficient-mass bit. -/
+theorem clause_output_admission (W D A : Nat) (selected : Bool) (items : List Poly)
+    (hf : ∀ p ∈ items, KeysWithin (BoundedKey W D) p ∧ coefficientMass p ≤ 2^A) :
+    let G := items.length*D
+    let B := A*items.length+1
+    let q := PolynomialAssembly.clauseValue W selected items
+    KeysWithin (BoundedKey W G) q ∧ (keys q).Nodup ∧ coefficientMass q ≤ 2^B := by
+  let G := items.length*D
+  let B := A*items.length
+  let p := product W items
+  have hk : KeysWithin (BoundedKey W G) p := product_support W D items (fun q hq => (hf q hq).1)
+  have hn : (keys p).Nodup := product_keys_nodup W items
+  have hmass : coefficientMass p ≤ 2^B := by
+    apply (coefficientMass_product W items).trans
+    simpa only [B,Nat.pow_mul] using
+      (prod_le_pow items coefficientMass (2^A) (fun q hq => (hf q hq).2))
+  have hneg : (keys (neg p)).Nodup := by
+    simpa [keys,neg,List.map_map,Function.comp_def] using hn
+  have hpos : 0 < (2:Nat)^B := by positivity
+  cases selected
+  · change KeysWithin (BoundedKey W G) (add (scalar W 1) (neg p)) ∧
+      (keys (add (scalar W 1) (neg p))).Nodup ∧
+      coefficientMass (add (scalar W 1) (neg p)) ≤ 2^(B+1)
+    refine ⟨keysWithin_add _ _ _ (scalar_support W G 1) (neg_support _ _ hk),
+      keys_add_nodup _ _ (scalar_keys_nodup W 1),?_⟩
+    have h := coefficientMass_add (scalar W 1) (neg p)
+    rw [coefficientMass_scalar,coefficientMass_neg] at h
+    norm_num at h
+    rw [Nat.pow_succ]
+    omega
+  · change KeysWithin (BoundedKey W G) (neg p) ∧ (keys (neg p)).Nodup ∧
+      coefficientMass (neg p) ≤ 2^(B+1)
+    refine ⟨neg_support _ _ hk,hneg,?_⟩
+    rw [coefficientMass_neg,Nat.pow_succ]
+    omega
+
+#print axioms sum_prefix_uniform
+#print axioms clause_output_admission
 
 #print axioms visitCost_le_uniform
 #print axioms product_prefix_uniform
