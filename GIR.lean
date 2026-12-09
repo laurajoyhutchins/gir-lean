@@ -172,5 +172,12 @@ import GIR.Complexity.Machine.ProducerFieldLoader
 import GIR.Complexity.Machine.RetrievalCandidateTraversal
 import GIR.Complexity.Machine.AdviceTableRecordLoading
 import GIR.Complexity.Machine.AdviceTableTraversal
+import GIR.Complexity.Machine.ProducerCoefficientMachine
+import GIR.Complexity.Machine.ProducerCoefficientAddition
+import GIR.Complexity.Machine.ProducerCoefficientCanonical
+import GIR.Complexity.Machine.AdviceScalarFinalization
+import GIR.Complexity.Machine.AdviceTableBudget
+import GIR.Complexity.Machine.AdviceTableFinalizationBridge
+import GIR.Complexity.Machine.AdviceTableFinalization
 
 /-! Public import root. No final ETH theorem is asserted. -/
