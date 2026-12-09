@@ -53,19 +53,42 @@ theorem repeatLoop_eval {r s : Nat} (p : Ports r s) (hv : p.value ≠ p.present)
     (hn : d.stacks p.remaining = List.replicate (n-1) true) (ha : A z d) :
     ∃ t next, t ≤ n*(B+2)+1 ∧ Eval (repeatLoop p service) t d next ∧
       next.regs p.present = false ∧ next.stacks p.remaining = [] ∧ A (repeatApply f n z) next := by
-  induction n generalizing z d with
-  | zero =>
-    have hg' : d.regs p.present = false := by simpa using hg
-    exact ⟨1,d,by simp,.while_false hg',hg',by simpa using hn,ha⟩
-  | succ n ih =>
-    have hg' : d.regs p.present = true := by simpa using hg
-    have hn' : d.stacks p.remaining = List.replicate n true := by simpa using hn
-    obtain ⟨u,m,hu,he,hm,hA⟩ := step n z d hn' ha
-    obtain ⟨q,hp,hgq,hnq,haq⟩ := repeatPop_eval p hv A stable n (f z) m hm hA
-    obtain ⟨v,next,hv',hr,hgf,hn',ha'⟩ := ih (f z) q hgq hnq haq
-    refine ⟨u+1+v+1,next,?_,.while_true hg' (.seq he hp) hr,hgf,hn',?_⟩
-    · rw [Nat.succ_mul]; omega
-    · simpa [repeatApply] using ha'
+  let cursorStep : Nat × β → Nat × β := fun c => (c.1-1, f c.2)
+  let running : Nat × β → Bool := fun c => decide (0 < c.1)
+  let R : Nat × β → State r s → Prop := fun c e =>
+    e.regs p.present = running c ∧
+    e.stacks p.remaining = List.replicate (c.1-1) true ∧ A c.2 e
+  have advance : ∀ c e, running c = true → R c e →
+      ∃ t next, t ≤ B+1 ∧ Eval (repeatBody p service) t e next ∧ R (cursorStep c) next := by
+    rintro ⟨m,a⟩ e hrun ⟨_,hm,hA⟩
+    cases m with
+    | zero => simp [running] at hrun
+    | succ m =>
+      have hm' : e.stacks p.remaining = List.replicate m true := by simpa using hm
+      obtain ⟨u,q,hu,he,hq,hqa⟩ := step m a e hm' hA
+      obtain ⟨next,hp,hg',hn',ha'⟩ := repeatPop_eval p hv A stable m (f a) q hq hqa
+      refine ⟨u+1,next,by omega,.seq he hp,?_⟩
+      exact ⟨hg',hn',ha'⟩
+  have walk : ∀ (P : Nat → (Nat × β) → Prop),
+      P 0 (0,repeatApply f n z) →
+      (∀ k c, running c = true → P k (cursorStep c) → P (k+1) c) → P n (n,z) := by
+    intro P h0 hs
+    have aux : ∀ (m : Nat) (a : β), P 0 (0,repeatApply f m a) → P m (m,a) := by
+      intro m
+      induction m with
+      | zero => intro a ha; exact ha
+      | succ m ih =>
+        intro a ha
+        apply hs m (m+1,a)
+        · simp [running]
+        · exact ih (f a) ha
+    exact aux n z h0
+  obtain ⟨t,next,ht,he,hfinal⟩ :=
+    measuredWalk cursorStep running p.present (repeatBody p service) (B+1)
+      R (fun _ _ h => h.1) advance n (n,z) (0,repeatApply f n z) d walk
+      rfl ⟨hg,hn,ha⟩
+  exact ⟨t,next,ht,he,hfinal.1,hfinal.2.1,hfinal.2.2⟩
+
 
 theorem repeatUnary_eval {r s : Nat} (p : Ports r s) (hv : p.value ≠ p.present)
     (service : Cmd r s) (f : β → β) (A : β → State r s → Prop) (stable : RepeatStable p A)
