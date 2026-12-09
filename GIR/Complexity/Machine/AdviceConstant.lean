@@ -1,4 +1,4 @@
-import GIR.RobustRetrieval.Linear
+import GIR.RobustRetrieval.Constant
 
 /-! The local advice constant can be evaluated by a single scan of the
 transmitted low-order keys. The proof may refer to all binary words;

@@ -1,11 +1,9 @@
 import GIR.RobustRetrieval.Coefficient
+import GIR.RobustRetrieval.Constant
 
 /-! Integer linear operators for the occupied-copy RIR. -/
 namespace GIR.Linear
 open GIR.RobustRetrieval
-
-def constant (s : Mask) (d : Nat) (advice : Mask → Int) : Int :=
-  signedFold s fun u => if weight u ≤ d then advice u else 0
 
 theorem fold_mul (s : Mask) (f : Mask → Int) (z : Int) :
     signedFold s (fun u => f u*z) = signedFold s f*z := by
