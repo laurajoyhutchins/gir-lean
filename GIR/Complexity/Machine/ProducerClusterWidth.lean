@@ -1,6 +1,7 @@
 import GIR.Complexity.Machine.ProducerControllerAdmission
 import GIR.Complexity.Representation.BatchRecordModel
 import OAI.Algorithms.SubexponentialSAT.ExecCNFMembership
+import OAI.Algorithms.SubexponentialSAT.ProgramStateFrames
 
 /-! Scan the actual coordinate records of one axis in variable-ID order.
 The existing verified word equality is the comparison, not a semantic
@@ -176,10 +177,11 @@ theorem command_eval (query : List Bool) (records : List (List Bool)) (suffix : 
   have hi := RecordPrograms.state_eq_self ports d (d.regs 5) (d.regs 6) (d.regs 4)
     (Encoding.encodeList id records ++ suffix) [] rfl rfl rfl hs' hp
   rw [hi] at he
-  have hu : RecordPrograms.unread (fun _ => false) records suffix = suffix := by
-    induction records with
+  have hu' (rs : List (List Bool)) : RecordPrograms.unread (fun _ => false) rs suffix = suffix := by
+    induction rs with
     | nil => rfl
     | cons b bs ih => simpa [RecordPrograms.unread] using ih
+  have hu := hu' records
   have hm := hvis.fold_of_false (fun _ _ => rfl) (fun a => a.stacks 5)
     (fun a bits => decide (bits = query)::a) (fun _ _ _ h => h.1)
   have hw := hvis.fold_of_false (fun _ _ => rfl) (fun a => a.stacks 6)
@@ -187,7 +189,8 @@ theorem command_eval (query : List Bool) (records : List (List Bool)) (suffix : 
   let next := RecordPrograms.state ports base false true
     (records.any fun _ => false) (RecordPrograms.unread (fun _ => false) records suffix) []
   refine ⟨t,next,ht,he,?_,?_,?_,?_,?_⟩
-  · rw [RecordPrograms.state_source,hu]
+  · change (RecordPrograms.state ports base false true _ _ []).stacks ports.source = suffix
+    rw [RecordPrograms.state_source,hu]
   · exact RecordPrograms.state_payload ports base _ _ _ _ _
   · rcases hbase with ⟨a,b,c⟩
     exact ⟨(RecordPrograms.state_stack_frame ports base _ _ _ _ _ 2 (by decide) (by decide)).trans a,
@@ -218,7 +221,8 @@ theorem coordinateCount_eq (p : GIR.Geography.Prepared) (axis color : Nat) :
   rw [List.countP_map]
   congr 1
   funext addr
-  simp [Function.comp_def,binary_eq,beq_iff_eq]
+  simp [Function.comp_def,binary_eq]
+  by_cases h : addr[axis]! = color <;> simp [h,beq_iff_eq]
 
 theorem prepared_command_eval (p : GIR.Geography.Prepared) (axis color : Nat) (d : Data)
     (hs : d.stacks 0 = encodeRecords (coordinateRecords p axis))
@@ -236,7 +240,9 @@ theorem prepared_command_eval (p : GIR.Geography.Prepared) (axis color : Nat) (d
   rw [coordinateCount_eq,hw,List.append_nil] at hwidth
   refine ⟨t,next,ht,he,by simpa using h0,h1,hi,?_,hwidth⟩
   rw [hmask,hm,List.append_nil]
-  simp [coordinateRecords,List.map_map,Function.comp_def,binary_eq,beq_iff_eq]
+  simp [coordinateRecords,List.map_map,Function.comp_def,binary_eq]
+  intro a _
+  by_cases h : a[axis]! = color <;> simp [h,beq_iff_eq]
 
 #print axioms callback_contract
 #print axioms command_eval
