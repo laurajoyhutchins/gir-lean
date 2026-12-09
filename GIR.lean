@@ -167,3 +167,4 @@ import GIR.Complexity.Machine.LeafMultiplicity
 import GIR.Complexity.Machine.RawScheduledOccurrenceDFS
 import GIR.Complexity.Machine.RegisterDFSLayout
 import GIR.Complexity.Machine.RegisterDFSMain
+import GIR.Complexity.Machine.RegisterDFSProducerABI
