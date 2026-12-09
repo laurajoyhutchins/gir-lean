@@ -152,6 +152,11 @@ import GIR.Complexity.Mathematical.EnumerationEnvelope
 import GIR.Complexity.Mathematical.PowerEnvelope
 import GIR.Complexity.Mathematical.Section46
 import GIR.Complexity.Mathematical.UniformCount
+
+import GIR.Complexity.Machine.CoarseSimulation
+import GIR.Complexity.Asymptotics.CoarseSimulationArithmetic
+import GIR.Complexity.Machine.CoarseSimulationBlocks
+
 import GIR.Complexity.Mathematical.ProducerResources
 import GIR.Complexity.Machine.ProducerBatchAppend
 
