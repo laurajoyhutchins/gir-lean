@@ -93,7 +93,8 @@ theorem prepare_eval (a : Data) (xs ys : List Nat) (axis : Nat) (remote assignme
       b.regs 20 = (decide (bs[axis]! = remote) && assignment) ∧
       (∀ i : Fin 26, i ≠ 22 → (view b).stacks i = (view a).stacks i) ∧
       (∀ i : Fin 21, i ≠ 20 → (view b).regs i = (view a).regs i) ∧
-      (∀ i : Fin 36, 26 ≤ i.val → b.stacks i = []) := by
+      (∀ i : Fin 36, 26 ≤ i.val → b.stacks i = []) ∧
+      b.regs 32 = a.regs 32 := by
   let bs := PhysicalRetrievalFactor.mismatchBits xs ys
   obtain ⟨n,w,hw,hn,hw0,hwclean⟩ :=
     AddressMismatch.command_eval (projectState addressRegs addressStacks a) xs ys hlen ha
@@ -133,7 +134,7 @@ theorem prepare_eval (a : Data) (xs ys : List Nat) (axis : Nat) (remote assignme
     change d.regs 33 = _
     rw [hdr,StackRoutines.readRegs_frame _ _ _ _ _ (by decide) (by decide)]
     exact (address_reg_frame a w 33 (Or.inr (by decide))).trans hx
-  obtain ⟨q,hq,hqsel,hq0,hq1,_,_⟩ := RetrievalSelection.command_eval r axis bs haxis
+  obtain ⟨q,hq,hqsel,hq0,hq1,hq4,_⟩ := RetrievalSelection.command_eval r axis bs haxis
   have hq' : Eval (.base RetrievalSelection.command) (4*axis+6)
       (projectState selectionRegs selectionStacks d) q := by
     rw [hview]; exact .base hq
@@ -151,7 +152,7 @@ theorem prepare_eval (a : Data) (xs ys : List Nat) (axis : Nat) (remote assignme
     have hne : i ≠ 33 := by intro h; rw [h] at hi; omega
     exact (StackRoutines.clearStacks_frame 33 i e.stacks hne).trans
       (selection_stack_frame d q i hi)
-  refine ⟨_,b,hc.seq (hdtime.seq (he.seq hb)),?_,?_,?_,?_,?_,?_⟩
+  refine ⟨_,b,hc.seq (hdtime.seq (he.seq hb)),?_,?_,?_,?_,?_,?_,?_⟩
   · change (n+1)+((10*bs.length+14)+((4*axis+6+1)+(2*(e.stacks 33).length+3))) ≤ AddressMismatch.allowance xs ys+12*bs.length+4*axis+31
     omega
   · exact (hframestack 22 (by decide)).trans hd22
@@ -222,6 +223,11 @@ theorem prepare_eval (a : Data) (xs ys : List Nat) (axis : Nat) (remote assignme
     · rw [frame 35 (by decide) (by decide),hds]
       simp
 
+  · change readRegs e.regs 29 30 none 32 = a.regs 32
+    rw [StackRoutines.readRegs_frame _ _ _ _ _ (by decide) (by decide)]
+    change e.regs (selectionRegs 4) = a.regs 32
+    rw [embedState_register selectionRegs selectionStacks d q selectionRegs_inj 4]
+    exact hq4.trans (hr4.trans hr.symm)
 
 /-- One admitted candidate, starting from physical canonical addresses
 rather than a supplied mismatch vector or selection flag. -/
@@ -246,11 +252,12 @@ theorem command_eval (a : Data) (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
         (RetrievalFactorEmission.consIf
           (decide (c ≠ 0) && (decide (bs[axis]! = remote) && assignment)) payload acc) ∧
       b.stacks 21 = [] ∧ b.stacks 22 = [] ∧ b.stacks 23 = [] ∧ b.stacks 25 = [] ∧
-      (∀ i : Fin 36, 26 ≤ i.val → b.stacks i = []) := by
+      (∀ i : Fin 36, 26 ≤ i.val → b.stacks i = []) ∧
+      b.regs 32 = a.regs 32 := by
   let bs := PhysicalRetrievalFactor.mismatchBits xs ys
   let c := GIR.Linear.coefficient s t d
   let payload := (termWords binaryNat (GIR.Geography.mismatches xs ys,c)).payload
-  obtain ⟨n,p,hp,hn,hp22,hp20,hps,hpr,hpc⟩ :=
+  obtain ⟨n,p,hp,hn,hp22,hp20,hps,hpr,hpc,hpRemote⟩ :=
     prepare_eval a xs ys axis remote assignment hlen haxis ha h32 h33 h34 h35 hr hx
   have ht' : PhysicalRetrievalFactor.termView (view p) = RetrievalTerm.initial rs s t d [] := by
     rw [← ht]
@@ -282,7 +289,7 @@ theorem command_eval (a : Data) (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
   let b := embedState producerRegs producerStacks p q
   have hb := eval_liftCommand_from_state PhysicalRetrievalFactor.command 5 24
     producerRegs producerStacks p producerRegs_inj producerStacks_inj hq
-  refine ⟨n+(m+1),b,hp.seq hb,?_,?_,?_,?_,?_,?_,?_⟩
+  refine ⟨n+(m+1),b,hp.seq hb,?_,?_,?_,?_,?_,?_,?_,?_⟩
   · change n+(m+1) ≤ AddressMismatch.allowance xs ys+2700*(s.length+2)^3+21*bs.length+4*axis+8*payload.length+55
     change n ≤ AddressMismatch.allowance xs ys+12*bs.length+4*axis+31 at hn
     change m ≤ 2700*(s.length+2)^3+9*bs.length+8*payload.length+23 at hm
@@ -299,6 +306,9 @@ theorem command_eval (a : Data) (rs : Fin 8 → Bool) (s t : Mask) (d : Nat)
       rw [hj] at hj'
       omega
     exact (embedState_stack_frame producerRegs producerStacks p q i hne).trans (hpc i hi)
+
+  · exact (embedState_register_frame producerRegs producerStacks p q 32 (by decide)).trans
+      hpRemote
 
 #print axioms command_eval
 
