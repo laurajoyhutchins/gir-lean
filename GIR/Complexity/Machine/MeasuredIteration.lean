@@ -428,15 +428,13 @@ theorem measuredListPeak {α : Type u} {r s : Nat}
   | nil => simp at hrun
   | cons y ys => exact advance y ys e hR
 
-/-- Link the bounded command to its standalone instruction table and
-retain the peak bound through the final physical halt. -/
-theorem PeakEval.compiled_halt {r s : Nat} {cmd : Cmd r s} {S n : Nat}
+/-- Preserve the bounded trace itself, including the return/halt
+instruction, so a caller can relocate it with explicit frame accounting. -/
+theorem PeakEval.compiled_space {r s : Nat} {cmd : Cmd r s} {S n : Nat}
     {a b : State r s} (h : PeakEval S cmd n a b)
     (input output : Fin s) :
     let p := compiled cmd input output
-    BitProgram.Trace p (n+1) (a.withPC (some p.entry)) (b.withPC none) ∧
-      ∀ k c, k ≤ n+1 → BitProgram.Trace p k (a.withPC (some p.entry)) c →
-        BitProgram.dataBits c ≤ S := by
+    SpaceTrace p S (n+1) (a.withPC (some p.entry)) (b.withPC none) := by
   dsimp only
   let p := compiled cmd input output
   have tr := h.2 p (siteAddress cmd) (exitAddress cmd) (compiled_site cmd input output)
@@ -447,7 +445,19 @@ theorem PeakEval.compiled_halt {r s : Nat} {cmd : Cmd r s} {S n : Nat}
     simp only [StructuredProgram.State.withPC, Option.map_some]
     rw [compiled_exit]
     rfl
-  have hall := tr.trans hhalt
+  exact tr.trans hhalt
+
+/-- Link the bounded command to its standalone instruction table and
+retain the peak bound through the final physical halt. -/
+theorem PeakEval.compiled_halt {r s : Nat} {cmd : Cmd r s} {S n : Nat}
+    {a b : State r s} (h : PeakEval S cmd n a b)
+    (input output : Fin s) :
+    let p := compiled cmd input output
+    BitProgram.Trace p (n+1) (a.withPC (some p.entry)) (b.withPC none) ∧
+      ∀ k c, k ≤ n+1 → BitProgram.Trace p k (a.withPC (some p.entry)) c →
+        BitProgram.dataBits c ≤ S := by
+  dsimp only
+  have hall := h.compiled_space input output
   exact ⟨compiled_halt_trace h.1 input output, fun k c hk hc => hall.prefix_le hc hk⟩
 
 /-- Every prefix of a compiled terminating run has a concrete stack-bit
