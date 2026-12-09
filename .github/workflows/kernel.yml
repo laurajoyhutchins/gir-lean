@@ -27,6 +27,7 @@ jobs:
         run: |
           python3 scripts/check_vendor.py
           python3 scripts/check_dependencies.py
+          python3 scripts/test_replay.py
       - name: Restore pinned Lean toolchain
         run: |
           set -euo pipefail
@@ -44,15 +45,31 @@ jobs:
           if ! lake exe cache get "${modules[@]}"; then
             echo '::warning::Some cache objects are unavailable; mandatory Lake build will rebuild missing dependencies.'
           fi
+      - name: Restore qualified incremental Lake artifacts
+        id: gir-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: .lake/build
+          key: gir-build-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}
+          restore-keys: |
+            gir-build-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**') }}-
       - name: Build standalone Lake package
         run: |
           set -o pipefail
-          lake build GIR GIRTests 2>&1 | tee "$RUNNER_TEMP/gir-build.log"
+          lake --rehash build GIR GIRTests 2>&1 | tee "$RUNNER_TEMP/gir-build.log"
           git diff --exit-code -- lake-manifest.json
       - name: Qualify blueprint declaration links
         run: python3 blueprint/checks/check_declarations.py
       - name: Replay kernel checks and differential fixtures
+        env:
+          GIR_REPLAY_JOBS: '2'
         run: |
           set -o pipefail
           bash scripts/check.sh 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
           python3 scripts/check_axioms.py "$RUNNER_TEMP/gir-build.log" "$RUNNER_TEMP/gir-replay.log"
+      - name: Save qualified incremental Lake artifacts
+        if: success() && steps.gir-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: .lake/build
+          key: ${{ steps.gir-cache.outputs.cache-primary-key }}

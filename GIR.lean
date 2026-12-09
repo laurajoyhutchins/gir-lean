@@ -159,9 +159,17 @@ import GIR.Complexity.Machine.CoarseSimulationBlocks
 
 import GIR.Complexity.Mathematical.ProducerResources
 import GIR.Complexity.Machine.ProducerBatchAppend
+import GIR.Complexity.Machine.ProducerBatchLink
+import GIR.Complexity.Machine.ProducerAxisWord
+import GIR.Complexity.Machine.ProducerAxisBatchLink
 
 import GIR.Complexity.Mathematical.UniformResourceEnvelope
 
 import GIR.Complexity.Mathematical.ScheduledBatchFraming
+import GIR.Complexity.Mathematical.NestedExecutionArithmetic
+import GIR.Complexity.Mathematical.ScheduledExecutionEnvelope
+import GIR.Complexity.Mathematical.ScheduledControllerResources
+import GIR.Complexity.Mathematical.PhysicalServiceArithmetic
+import GIR.Complexity.Machine.PhysicalGeographicLeaf
 
 /-! Public import root. No final ETH theorem is asserted. -/
