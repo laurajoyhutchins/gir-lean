@@ -179,5 +179,8 @@ import GIR.Complexity.Machine.AdviceScalarFinalization
 import GIR.Complexity.Machine.AdviceTableBudget
 import GIR.Complexity.Machine.AdviceTableFinalizationBridge
 import GIR.Complexity.Machine.AdviceTableFinalization
+import GIR.Complexity.Machine.ZeroExponentFrame
+import GIR.Complexity.Machine.ScalarTermFrame
+import GIR.Complexity.Machine.SparseScalarRecord
 
 /-! Public import root. No final ETH theorem is asserted. -/
