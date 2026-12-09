@@ -159,5 +159,6 @@ import GIR.Complexity.PrefixAdmission
 import GIR.Complexity.FramedPolynomialRow
 import GIR.Complexity.MeasuredPolynomialProduct
 import GIR.Complexity.CoarseCompleteProduct
+import GIR.Complexity.ProductHandoff
 
 /-! Public import root. No final ETH theorem is asserted. -/
