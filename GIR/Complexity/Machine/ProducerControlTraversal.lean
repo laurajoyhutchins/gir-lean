@@ -27,20 +27,35 @@ def maskStep (f : List Bool → β → β) (c : MaskCursor β) : MaskCursor β :
       | 0 => { c with remaining := c.remaining+1, path := pre }
       | cap+1 => { c with cap := cap, path := true::pre, down := true }
 
-inductive MaskWalk (f : List Bool → β → β) : Nat → MaskCursor β → MaskCursor β → Prop
-  | nil (c) : MaskWalk f 0 c c
-  | cons {n c d} : c.running = true → MaskWalk f n (maskStep f c) d → MaskWalk f (n+1) c d
+/-- A finite, ordered walk of any deterministic guarded cursor. The
+same constructors, concatenation and elimination rule serve both DFS
+controllers; their different traversal orders are proved separately. -/
+inductive FiniteCursorWalk {α : Type*} (step : α → α) (running : α → Bool) :
+    Nat → α → α → Prop
+  | nil (c) : FiniteCursorWalk step running 0 c c
+  | cons {n c d} : running c = true → FiniteCursorWalk step running n (step c) d →
+      FiniteCursorWalk step running (n+1) c d
 
-theorem MaskWalk.trans {f : List Bool → β → β} {n m a b c}
-    (h : MaskWalk f n a b) (k : MaskWalk f m b c) : MaskWalk f (n+m) a c := by
+theorem FiniteCursorWalk.trans {α : Type*} {step : α → α} {running : α → Bool}
+    {n m : Nat} {a b c : α}
+    (h : FiniteCursorWalk step running n a b)
+    (k : FiniteCursorWalk step running m b c) :
+    FiniteCursorWalk step running (n+m) a c := by
   induction h with
   | nil => simpa using k
   | @cons n a b hg ht ih =>
-    simpa only [Nat.succ_add] using MaskWalk.cons hg (ih k)
+    simpa only [Nat.succ_add] using FiniteCursorWalk.cons hg (ih k)
 
-theorem MaskWalk.one (f : List Bool → β → β) (c : MaskCursor β)
-    (h : c.running = true) : MaskWalk f 1 c (maskStep f c) :=
-  .cons h (.nil _)
+theorem FiniteCursorWalk.inductFrom {α : Type*} {step : α → α} {running : α → Bool}
+    {n : Nat} {a b : α} (h : FiniteCursorWalk step running n a b)
+    (P : Nat → α → Prop) (h0 : P 0 b)
+    (hs : ∀ k c, running c = true → P k (step c) → P (k+1) c) : P n a := by
+  induction h with
+  | nil => exact h0
+  | cons hg _ ih => exact hs _ _ hg (ih h0)
+
+abbrev MaskWalk (f : List Bool → β → β) :=
+  FiniteCursorWalk (maskStep f) MaskCursor.running
 
 /-- A complete subtree returns to its parent boundary, with the same
 width, cap, and reversed prefix, and the exact ordered callback fold. -/
@@ -86,7 +101,8 @@ theorem mask_root (f : List Bool → β → β) (n cap : Nat) (z : β) :
   rw [← ht]
   exact hw.trans stop
 
-#print axioms MaskWalk.trans
+#print axioms FiniteCursorWalk.trans
+#print axioms FiniteCursorWalk.inductFrom
 #print axioms mask_subtree
 #print axioms mask_root
 
@@ -111,15 +127,8 @@ def choiceStep (f : List Nat → β → β) (c : ChoiceCursor β) : ChoiceCursor
     | (m+1)::bs,d::pre => {c with budget := m::bs, digits := (d+1)::pre, down := true}
     | _,[] => {c with running := false}
 
-inductive ChoiceWalk (f : List Nat → β → β) : Nat → ChoiceCursor β → ChoiceCursor β → Prop
-  | nil (c) : ChoiceWalk f 0 c c
-  | cons {n c d} : c.running = true → ChoiceWalk f n (choiceStep f c) d → ChoiceWalk f (n+1) c d
-
-theorem ChoiceWalk.trans {f : List Nat → β → β} {n m a b c}
-    (h : ChoiceWalk f n a b) (k : ChoiceWalk f m b c) : ChoiceWalk f (n+m) a c := by
-  induction h with
-  | nil => simpa using k
-  | @cons n a b hg ht ih => simpa only [Nat.succ_add] using ChoiceWalk.cons hg (ih k)
+abbrev ChoiceWalk (f : List Nat → β → β) :=
+  FiniteCursorWalk (choiceStep f) ChoiceCursor.running
 
 def choiceNodes : List Nat → Nat
   | [] => 1
