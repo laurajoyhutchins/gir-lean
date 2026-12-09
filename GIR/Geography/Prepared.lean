@@ -1,11 +1,15 @@
-import GIR.CSP.Instance
-import GIR.Scheme.Executable
+import GIR.CNF.Syntax
+import GIR.Scheme.Definition
 import GIR.Geography.Embedding
 import GIR.RobustRetrieval.Linear
 
+open GIR.Scheme
+
+open GIR.Algebra
+
 /-! Executable prepared retrieval, advice domains, split checks and support. No counting algorithm is imported. -/
-namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+namespace GIR.Geography
+open GIR.RobustRetrieval
 
 def mismatches (x y : Address) : Exponent := List.zipWith (fun a b => if a == b then 0 else 1) x y
 
@@ -25,7 +29,7 @@ structure Prepared where
   d : Nat
   deriving Repr
 
-def prepare (p : Placement) (d : Nat) (f : Formula) : Prepared :=
+def prepare (p : Placement) (d : Nat) (f : GIR.CNF.Formula) : Prepared :=
   let bs := copies p
   let ins := bs.zipIdx.flatMap fun (b,i) => b.map fun s =>
     let pred := p.predicates[s.edge.1]!
@@ -66,4 +70,4 @@ def supportOK (p : Prepared) (cap : Nat) : Bool :=
   (p.incidences.map (fun i => (i.terms.map (fun t => t.degree.sum)).foldl max 0)).sum ≤
     (2*p.placement.k)*cap
 
-end GIR.Counting
+end GIR.Geography

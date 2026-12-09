@@ -1,8 +1,12 @@
 import GIR.Algebra.DegreeBounds
 import GIR.Algebra.OwnershipPartition
-import GIR.Counting.Algorithm
-import GIR.Scheme.Contract
+import GIR.Counting.SchemeCounter
+import GIR.Scheme.Validity
 import GIR.Foundations.FiniteSums
+
+open GIR.Scheme
+
+open GIR.Algebra
 
 /-! Total-degree upper bounds and selected-axis lower bounds through the actual
     decoder, clause, cluster and contraction operations. Incidence occurrences
@@ -78,11 +82,6 @@ theorem schemeLinearPart_degreeBounds (s : Scheme I H) (eta : H) (axis : Nat)
 #print axioms term_totalDegree_le_incidenceMaxTotalDegree
 #print axioms schemeLinearPart_degreeBounds
 
-
-/-! Compatibility names for active dependent milestones. Use canonical names in new proofs. -/
-abbrev incidenceDegreeBudget := @incidenceMaxTotalDegree
-abbrev incidenceDegreeBudget_le := @term_totalDegree_le_incidenceMaxTotalDegree
-abbrev schemeLinearPart_degreeWindow := @schemeLinearPart_degreeBounds
 
 /-! Clause and cluster accounting. -/
 
@@ -298,18 +297,6 @@ theorem schemeContractProduct_degreeBounds (s : Scheme I H) (eta gamma : H) (axi
 #print axioms schemeClusterSum_degreeBounds
 #print axioms schemeContractProduct_degreeBounds
 
-/-! Compatibility names for active dependent milestones. Use canonical names in new proofs. -/
-abbrev localBudget := @unselectedIncidenceDegree
-abbrev remoteBudget := @selectedIncidenceDegree
-abbrev clauseEntries := @clauseIncidenceChoices
-abbrev clauseBudget := @clauseDegreeBound
-abbrev schemeClausePart_degreeWindow := @schemeClausePart_degreeBounds
-abbrev clusterRows := @clusterPredicateRows
-abbrev clusterRemotes := @clusterSelectedRemoteIncidences
-abbrev clusterBudget := @clusterDegreeBound
-abbrev schemeClusterSum_degreeWindow := @schemeClusterSum_degreeBounds
-abbrev schemeContractProduct_degreeWindow := @schemeContractProduct_degreeBounds
-
 /-! Discharge the degree bounds from scheme validity. -/
 
 private theorem selected_mem_incidence (s : Scheme I H) (m : Mask)
@@ -396,10 +383,6 @@ theorem schemeContract_eq_zero_of_weight_gt_cap (s : Scheme I H) (h : SchemeVali
 #print axioms schemeContractProduct_degreeBounds_of_valid
 #print axioms schemeContract_eq_zero_of_weight_gt_cap
 
-/-! Compatibility names for active dependent milestones. Use canonical names in new proofs. -/
-abbrev schemeValid_contract_degreeWindow := @schemeContractProduct_degreeBounds_of_valid
-abbrev schemeContract_highWeight_zero := @schemeContract_eq_zero_of_weight_gt_cap
-
 /-! Ownership partition of the actual contraction product. -/
 
 theorem schemeContractProduct_ownerPartition_of_valid (s : Scheme I H) (h : SchemeValid s n cap f)
@@ -412,8 +395,5 @@ theorem schemeContractProduct_ownerPartition_of_valid (s : Scheme I H) (h : Sche
   sum_ownedCoefficients_eq_atOne_of_degreeBounds (schemeContractProduct_degreeBounds_of_valid s h eta gamma axis m ha hm) h.width_pos
 
 #print axioms schemeContractProduct_ownerPartition_of_valid
-
-/-! Compatibility names for active dependent milestones. Use canonical names in new proofs. -/
-abbrev schemeValid_contract_owner_partition := @schemeContractProduct_ownerPartition_of_valid
 
 end GIR.Counting

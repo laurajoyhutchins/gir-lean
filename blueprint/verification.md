@@ -12,8 +12,8 @@ This is a review of the written mathematical development, not an independent Lea
 | Ownership | Coefficients, not individual terms, are reconstructed by the first qualifying axis. The support inequality is strict at \(u(\kappa+1)\). |
 | Signed arithmetic | Mass bounds account for cancellation, partial insertions and the signed outer sum. No unit-cost integer assumption is justified. |
 | Complexity | The fixed-rate envelope is an argument for a binary-integer list model. An actual finite-alphabet cost semantics, effective constants for the actual program, and implementation refinement are not established by this review. |
-| Reductions | The occurrence-copy identity accounts for unused variables. Disjoint sparsifier correctness and effective resource bounds still need to be integrated. |
-| Uniformity | The schedule lemma is conditional on effective certified bounds on one common machine. It is not a proof that the current scheduled counter is uniformly subexponential. |
+| Reductions | The occurrence-copy identity and graph admission are qualified and merged. Disjoint sparsification exactness and sharp visit accounting are merged in #10; machine-resource bounds remain open. |
+| Uniformity | The explicit fixed-schedule exact counter passed pinned kernel qualification on #76. The earlier schedule lemma is conditional on effective certified bounds on one common machine. Neither establishes the bit complexity of the fixed-schedule counter. |
 
 ## Finite checks
 
@@ -30,10 +30,6 @@ machine costs, and are not substitutes for proofs.
 
 ## Remaining interfaces
 
-The formalization must match the precise mathematical statements, including
-the actual preparation and enumerators, list coefficient semantics, locality
-of local checks and remote factors, and the nonnegative count theorem.
-Do not mark the abstract theorem or the general uniform theorem as a
-verified executable result merely because an associated declaration exists.
+The generic and concrete functional results are established in #9 and #11, including actual preparation, locality, signed coefficient semantics and nonnegative exactness. Review the final integrated branch before marking further nodes as qualified. The remaining mathematical and verification work is uniform cost accounting, including representation, parameters, allocation, integer operations and finite-machine realization. Do not infer a time theorem from declaration resolution or functional correctness.
 Bibliographic priority and the precise earlier preprint metadata require a
 separate source review.

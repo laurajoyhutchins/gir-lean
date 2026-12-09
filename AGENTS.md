@@ -8,3 +8,18 @@
 - Submit narrow changes with actual kernel checks, axiom dependencies, exact repository revision and reproducible commands.
 - Distinguish candidate statements, written arguments, kernel-checked theorems, finite experiments and end-to-end qualification.
 - Do not claim an ETH refutation before proving and independently verifying all required obligations.
+
+## Attribution and source recovery
+
+- Treat original research contributed by the repository owner as native GIR research, including recovered and adapted mathematical results, executable constructions, proofs and tests. Use GIR's mathematical vocabulary and module structure; do not require access to another research repository to understand or build GIR.
+- Cite published mathematical results at the point of use, including Mazor and Pass for the underlying construction. Distinguish their results from GIR's independent contributions.
+- For vendored or adapted third-party software and formal proofs, preserve all applicable copyright, license and attribution notices. Record the upstream repository, exact revision, source paths, imported declarations and substantive modifications; maintain NOTICE and applicable license texts. Do not relabel third-party material as original GIR research merely because it was recovered through another project.
+- Check redistribution rights and license compatibility before importing content. Keep original contributions under the repository license and honor upstream terms for imported material.
+- Retain internal migration provenance and verification evidence for reproducibility. Do not publish private repository identifiers, private source links or internal migration records without authorization. Public provenance for third-party material must remain sufficient to locate the upstream sources.
+- Requalify adapted proofs against GIR's actual definitions, pinned toolchain and permitted axioms. A historical merge or passing test is not a new kernel verification receipt.
+
+## Canonical architecture cutover
+
+- Use the canonical layout from #134 (or its qualified successor on milestone/bit-complexity) for new proof work. While the migration is qualifying, do not add proof modules to the legacy flat layout; migrate existing branch deltas onto the corresponding canonical integration branch instead.
+- Complexity modules must have an explicit owner directory: Asymptotics, Composition, Enumeration, Geography, Machine, Mathematical, Parameters, Polynomial or Representation. No flat modules or compatibility shims. Use the canonical GIR.Algebra, GIR.Geography and GIR.SAT namespaces for moved definitions; retain GIR.Counting for the generic counting engine.
+- Keep each original branch until the canonical replacement has passed both kernel/axiom and focused checks and all unique contributions are accounted for. Close superseded PRs with links to the replacement and pinned source commits. Never change theorem statements to satisfy a rename.

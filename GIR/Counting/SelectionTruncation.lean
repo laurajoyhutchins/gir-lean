@@ -1,6 +1,10 @@
 import GIR.Counting.DegreeAccounting
 import GIR.Counting.MaskEnumeration
 
+open GIR.Scheme
+
+open GIR.Algebra
+
 /-! Replace the full selection sum by the actual bounded streaming fold. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval
@@ -58,9 +62,5 @@ theorem foldMasks_schemeContract_eq_fullSum (s : Scheme I H) (h : SchemeValid s 
 
 #print axioms boundedWeightMasks_eq_filter_words
 #print axioms foldMasks_schemeContract_eq_fullSum
-
-/-! Compatibility names for active dependent milestones. Use canonical names in new proofs. -/
-abbrev lowMasks_filter_words := @boundedWeightMasks_eq_filter_words
-abbrev schemeContract_foldMasks_full := @foldMasks_schemeContract_eq_fullSum
 
 end GIR.Counting

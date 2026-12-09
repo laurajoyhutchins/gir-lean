@@ -1,12 +1,14 @@
 import GIR.Geography.OccupiedCodec
 
+open GIR.Algebra
+
 /-! Functional scheme contract on the executable Prepared representation.
     Construction time and coefficient-level counting are separate. -/
-namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+namespace GIR.Geography
+open GIR.RobustRetrieval
 
 /-- Both branches select the same prepared objects as scheduledRun. -/
-def scheduledPrepared (a b g n : Nat) (f : Formula) : Prepared :=
+def scheduledPrepared (a b g n : Nat) (f : GIR.CNF.Formula) : Prepared :=
   let k := universalK (4*b)
   if n < paddingThreshold g k then directPrepared g k n f
   else prepare (place g k n (f.map (List.map Prod.fst))) (universalD a (4*b)) f
@@ -50,7 +52,7 @@ theorem scheduled_k_pos (b : Nat) (hb : 0 < b) : 0 < universalK (4*b) := by
   apply Nat.mul_pos (by decide)
   omega
 
-theorem direct_scheme (a b g k n : Nat) (f : Formula)
+theorem direct_scheme (a b g k n : Nat) (f : GIR.CNF.Formula)
     (hg : 2 ≤ g) (hn : n ≤ paddingThreshold g k) :
     PreparedSchemeValid (directPrepared g k n f) a b g k n (schemeSlack g k) 0 := by
   constructor
@@ -81,7 +83,7 @@ theorem direct_scheme (a b g k n : Nat) (f : Formula)
     rw [direct_packet_zero]
     simp
 
-theorem large_scheme (a b g n : Nat) (f : Formula)
+theorem large_scheme (a b g n : Nat) (f : GIR.CNF.Formula)
     (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true)
     (hn : paddingThreshold g (universalK (4*b)) ≤ n) :
@@ -126,7 +128,7 @@ theorem large_scheme (a b g n : Nat) (f : Formula)
 
 /-- A single constructive functional contract for all valid finite inputs.
     The parameter-dependent constant is independent of the graph. -/
-theorem scheduled_scheme (a b g n : Nat) (f : Formula)
+theorem scheduled_scheme (a b g n : Nat) (f : GIR.CNF.Formula)
     (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
     PreparedSchemeValid (scheduledPrepared a b g n f) a b g (universalK (4*b)) n
@@ -142,4 +144,4 @@ theorem scheduled_scheme (a b g n : Nat) (f : Formula)
 #print axioms large_scheme
 #print axioms scheduled_scheme
 
-end GIR.Counting
+end GIR.Geography

@@ -9,3 +9,7 @@ Begin with the [mathematical blueprint](blueprint/README.md). Contributions shou
 - Submit focused pull requests with reproducible checks. Discuss changes to shared mathematical interfaces.
 
 See the [repository README](README.md) for Lean build instructions. Cite [Mazor and Pass](https://eccc.weizmann.ac.il/report/2026/347/) for the underlying construction.
+
+## Attribution
+
+Original research contributed by the repository owner is native GIR research. Cite the published mathematical results on which it builds. Preserve all applicable attribution, copyright and license notices for imported or adapted third-party material, and record its pinned source revision and modifications. See [NOTICE](NOTICE) and the [source recovery policy](AGENTS.md#attribution-and-source-recovery).

@@ -9,18 +9,28 @@ modules = {".".join(p.relative_to(root).with_suffix("").parts): p for p in files
 allowed = {
     "Foundations": {"Foundations"},
     "Algebra": {"Algebra", "Foundations"},
-    "CSP": {"CSP", "Foundations"},
+    "CNF": {"CNF", "Foundations"},
     "RobustRetrieval": {"RobustRetrieval", "Foundations", "Algebra"},
-    "Scheme": {"Scheme", "Algebra", "CSP", "Foundations"},
-    "Geography": {"Geography", "Scheme", "RobustRetrieval", "Algebra", "CSP", "Foundations"},
-    "Counting": {"Counting", "Scheme", "Geography", "RobustRetrieval", "Algebra", "CSP", "Foundations"},
-    "SAT": {"SAT", "CSP", "Foundations", "Algebra"},
-    "Complexity": {"Complexity", "SAT", "Counting", "Geography", "Scheme", "RobustRetrieval", "Algebra", "CSP", "Foundations", "Results"},
-    "Results": {"Results", "Scheme", "SAT", "Counting", "Geography", "RobustRetrieval", "Algebra", "CSP", "Foundations"},
+    "Scheme": {"Scheme", "Algebra", "CNF", "Foundations"},
+    "Geography": {"Geography", "Scheme", "RobustRetrieval", "Algebra", "CNF", "Foundations"},
+    "Counting": {"Counting", "Scheme", "Geography", "RobustRetrieval", "Algebra", "CNF", "Foundations"},
+    "SAT": {"SAT", "CNF", "Foundations", "Algebra"},
+    "Complexity": {"Complexity", "SAT", "Counting", "Geography", "Scheme", "RobustRetrieval", "Algebra", "CNF", "Foundations", "Results"},
+    "Results": {"Results", "Scheme", "SAT", "Counting", "Geography", "RobustRetrieval", "Algebra", "CNF", "Foundations"},
 }
 def group(m):
     parts = m.split(".")
     return parts[1] if parts[0] == "GIR" and len(parts) > 1 else None
+
+# Enforce the completed complexity module layout. Do not reintroduce flat
+# modules or old namespace shims to make legacy branches compile.
+complexity_owners = {"Asymptotics", "Composition", "Enumeration", "Geography", "Machine", "Mathematical", "Parameters", "Polynomial", "Representation"}
+for module, path in modules.items():
+    parts = module.split(".")
+    if parts[:2] == ["GIR", "Complexity"] and (len(parts) < 4 or parts[2] not in complexity_owners):
+        raise SystemExit(f"Noncanonical complexity module: {module}")
+    if re.search(r"^\s*(?:namespace|open)\s+(?:GIR\.(?:Reduction|Sparsification|Embedding))(?:\b|\.)", path.read_text(), re.M):
+        raise SystemExit(f"Retired GIR namespace in {module}")
 
 deps = {}
 for module, path in modules.items():
@@ -69,9 +79,9 @@ for m in modules:
         for d in closure(m):
             if group(d) not in allowed[g]:
                 raise SystemExit(f"Forbidden dependency: {m} -> {d}")
-for m in ("GIR.Counting.Algorithm", "GIR.Counting.GenericExpansion", "GIR.Counting.GenericLocality", "GIR.Counting.AdviceEnumeration", "GIRTests.AbstractScheme"):
+for m in ("GIR.Counting.SchemeCounter", "GIR.Counting.GenericExpansion", "GIR.Counting.GenericLocality", "GIR.Counting.AdviceEnumeration", "GIRTests.AbstractScheme"):
     for d in closure(m):
-        if group(d) not in {"Counting", "Scheme", "Algebra", "CSP", "Foundations"}:
+        if group(d) not in {"Counting", "Scheme", "Algebra", "CNF", "Foundations"}:
             raise SystemExit(f"Construction-dependent generic engine: {m} -> {d}")
 if "--order" in sys.argv:
     print("\n".join(m.replace(".", "/") for m in order))

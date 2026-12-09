@@ -1,4 +1,8 @@
-import GIR.Counting.Correctness
+import GIR.Counting.ModelCountEquality
+
+open GIR.Scheme
+
+open GIR.Algebra
 
 /-! A deliberately non-first-owner end-to-end fixture, independent of
 geographic construction. Both positive unit clauses use marker [1,0],
@@ -21,13 +25,13 @@ private def twoUnitScheme : Scheme Nat Unit where
   localChecks := fun _ _ _ _ _ => true
   advice := fun _ => ()
 
-private def f : Formula := [[(0,true)],[(1,true)]]
+private def f : GIR.CNF.Formula := [[(0,true)],[(1,true)]]
 
 example : owner 1 [2,0] = some 1 := by decide
-example : countScheme twoUnitScheme 1 = 1 := by decide
-example : countScheme twoUnitScheme 1 = (cnfCount 2 f : Int) := by decide
-example : cnfCount 0 [] = 1 := by decide
-example : cnfCount 0 [[]] = 0 := by decide
-example : cnfCount 4 [[(0,true),(0,false)]] = 16 := by decide
+example : countWithScheme twoUnitScheme 1 = 1 := by decide
+example : countWithScheme twoUnitScheme 1 = (GIR.CNF.modelCount 2 f : Int) := by decide
+example : GIR.CNF.modelCount 0 [] = 1 := by decide
+example : GIR.CNF.modelCount 0 [[]] = 0 := by decide
+example : GIR.CNF.modelCount 4 [[(0,true),(0,false)]] = 16 := by decide
 
 end GIRTests

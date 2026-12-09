@@ -1,9 +1,9 @@
 import GIR.SAT.OccurrenceMultiplicity
 
 namespace GIRTests.OccurrenceMultiplicity
-open GIR.Counting GIR.Reduction
+open GIR.SAT.Occurrence
 
-private def countIdentity (n : Nat) (f : Formula) : Bool :=
+private def countIdentity (n : Nat) (f : GIR.CNF.Formula) : Bool :=
   (models n f).length == 2^(reduce n f).unused * (models (reduce n f).n (reduce n f).formula).length
 
 example : (models 0 []).length = 1 := by decide

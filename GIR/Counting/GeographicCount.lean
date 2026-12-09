@@ -1,9 +1,13 @@
 import GIR.Geography.PreparedView
-import GIR.Counting.Algorithm
+import GIR.Counting.SchemeCounter
+
+open GIR.Scheme
+
+open GIR.Algebra
 
 /-! Section 4 geographic counting on the prepared representation. All arithmetic is exact. -/
 namespace GIR.Counting
-open GIR.RobustRetrieval GIR.Embedding
+open GIR.RobustRetrieval GIR.Geography
 
 /-- A clause's polynomial is 1 minus its unsatisfied-literal product.
     Selecting remote incidences differentiates that product once at each
@@ -64,7 +68,7 @@ theorem schemeContract_prepared (p : Prepared) (eta gamma : Hints) (axis cap : N
 
 /-- The actual scheduled entry points now execute the scheme-parametric engine. -/
 def countPrepared (p : Prepared) (cap : Nat) : Int :=
-  countScheme (preparedView p) cap
+  countWithScheme (preparedView p) cap
 
 /-- Exact definitional correspondence to the pre-extraction counting loop. -/
 theorem countPrepared_original (p : Prepared) (cap : Nat) :
@@ -87,7 +91,7 @@ theorem countPrepared_original (p : Prepared) (cap : Nat) :
 
 /-- Finite-parameter executable gate. `cap` must cover the marker-degree
     average; this is checked using the actual coefficients, not guessed. -/
-def countRun (g k d cap n : Nat) (f : Formula) : Option Nat := do
+def countGeographicWithParameters (g k d cap n : Nat) (f : GIR.CNF.Formula) : Option Nat := do
   let rows := f.map (List.map Prod.fst)
   if !validGraph n rows || d ≥ k then none else
   let p := place g k n rows
@@ -100,7 +104,7 @@ def countRun (g k d cap n : Nat) (f : Formula) : Option Nat := do
 /-- The asymptotic route uses the theorem's rational delta and g, checks
     actual advice padding, and rejects a failed admission without a fallback.
     The explicit witness may be enormous; this is not a practical scheduler. -/
-def admittedRun (a b g n : Nat) (f : Formula) : Option Nat := do
+def countGeographicAdmitted (a b g n : Nat) (f : GIR.CNF.Formula) : Option Nat := do
   if !(0 < a && 2*a < b && 2 ≤ g) then none else
   let k := universalK (4*b)
   let d := universalD a (4*b)
@@ -116,14 +120,14 @@ def admittedRun (a b g n : Nat) (f : Formula) : Option Nat := do
     let z := countPrepared prep cap
     if z < 0 then none else some z.toNat
 
-/-- Independent tiny-input oracle for tests only; never used by countRun. -/
-def oracle (n : Nat) (f : Formula) : Nat :=
+/-- Independent tiny-input oracle for tests only; never used by countGeographicWithParameters. -/
+def oracle (n : Nat) (f : GIR.CNF.Formula) : Nat :=
   ((words n).filter fun x => f.all fun row => row.any fun (j,b) => x[j]! == b).length
 
-#eval countRun 2 1 0 1 2 [[(0,true),(1,true)]]
-#eval countRun 2 1 0 2 2 [[(0,true)],[(1,false)]]
-#eval countRun 2 1 0 0 2 []
-#eval countRun 2 1 0 0 1 [[]]
-#eval countRun 2 1 0 2 2 [[(0,true),(1,true)],[(0,false),(1,false)]]
+#eval countGeographicWithParameters 2 1 0 1 2 [[(0,true),(1,true)]]
+#eval countGeographicWithParameters 2 1 0 2 2 [[(0,true)],[(1,false)]]
+#eval countGeographicWithParameters 2 1 0 0 2 []
+#eval countGeographicWithParameters 2 1 0 0 1 [[]]
+#eval countGeographicWithParameters 2 1 0 2 2 [[(0,true),(1,true)],[(0,false),(1,false)]]
 
 end GIR.Counting
