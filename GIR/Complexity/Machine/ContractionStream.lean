@@ -122,31 +122,6 @@ theorem callback_eval (cap : List Bool) (K : Nat) (b : Batch) (bs : List Batch) 
   · rw [heTot,hcv,haTot]
   · rw [hout]; exact ha.seq he
 
-theorem loop_eval (cap : List Bool) (K : Nat) (bs : List Batch) (base : Data)
-    (hi : bounded cap K bs base) (suffix : List Bool) :
-    ∃ t next, t ≤ 1+budget cap K bs ∧ bounded cap K [] next ∧
-      (totals next).value = (totals base).value+(bs.map (Batch.value (toNat cap))).sum ∧
-      Eval (RecordPrograms.loop ports callback) t
-        (RecordPrograms.afterTag ports base (bs.map Batch.payload) suffix)
-        (RecordPrograms.state ports next false true false suffix []) := by
-  let update := fun (a : Int) (b : Batch) => a+b.value (toNat cap)
-  let observe := fun a : Data => (totals a).value
-  have contract : IndexedRecordTraversal.FoldContract ports callback Batch.payload
-      (callbackBudget cap K) (bounded cap K) observe update suffix := by
-    intro b rest a ha
-    let tail := Encoding.encodeList id (rest.map Batch.payload) ++ suffix
-    exact callback_eval cap K b rest a ha tail
-  obtain ⟨t,next,ht,hfinal,hvalue,he⟩ :=
-    IndexedRecordTraversal.loop_fold_run ports callback Batch.payload (callbackBudget cap K)
-      (bounded cap K) observe update suffix contract bs base hi
-  have sum_fold : bs.foldl update (observe base) =
-      observe base+(bs.map (Batch.value (toNat cap))).sum := by
-    dsimp only [update]
-    rw [← List.foldl_map,List.sum_eq_foldr,List.foldl_eq_apply_foldr]
-
-  rw [sum_fold] at hvalue
-  exact ⟨t,next,ht,hfinal,hvalue,he⟩
-
 /-- The framed stream retains only the cap and the two canonical
 magnitude buckets at a batch boundary. -/
 theorem workspace_bits_le (cap : List Bool) (K : Nat) (bs : List Batch)
@@ -216,6 +191,18 @@ theorem loop_peak_eval (cap : List Bool) (K : Nat) (bs : List Batch) (base : Dat
 
   rw [sum_fold] at hvalue
   exact ⟨t,next,ht,hfinal,hvalue,he⟩
+
+theorem loop_eval (cap : List Bool) (K : Nat) (bs : List Batch) (base : Data)
+    (hi : bounded cap K bs base) (suffix : List Bool) :
+    ∃ t next, t ≤ 1+budget cap K bs ∧ bounded cap K [] next ∧
+      (totals next).value = (totals base).value+(bs.map (Batch.value (toNat cap))).sum ∧
+      Eval (RecordPrograms.loop ports callback) t
+        (RecordPrograms.afterTag ports base (bs.map Batch.payload) suffix)
+        (RecordPrograms.state ports next false true false suffix []) := by
+
+  obtain ⟨t,next,ht,hfinal,hvalue,he⟩ := loop_peak_eval cap K bs base hi suffix
+  exact ⟨t,next,ht,hfinal,hvalue,he.1⟩
+
 
 theorem command_eval (cap : List Bool) (K : Nat) (bs : List Batch) (base : Data)
     (hi : bounded cap K bs base) (suffix : List Bool) (v pr f : Bool) :
