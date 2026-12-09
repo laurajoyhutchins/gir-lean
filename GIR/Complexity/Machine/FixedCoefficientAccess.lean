@@ -18,8 +18,8 @@ abbrev Code := Cmd 2 5
 
 def zeroRegs : Fin 2 → Bool := fun _ => false
 
-def data (regs : Fin 2 → Bool) (tape offset prefix width cell : List Bool) : Data :=
-  ⟨regs, ![tape,offset,prefix,width,cell]⟩
+def data (regs : Fin 2 → Bool) (tape offset pre width cell : List Bool) : Data :=
+  ⟨regs, ![tape,offset,pre,width,cell]⟩
 
 def closed (regs : Fin 2 → Bool) (tape : List Bool) (p w : Nat) : Data :=
   data regs tape (List.replicate p true) [] (List.replicate w true) []

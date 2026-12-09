@@ -20,7 +20,7 @@ def ready (cap : List Bool) (axis : Nat) (d : Data) : Prop :=
 theorem select_exact (cap : List Bool) (axis : Nat) (w : TermWords) :
     decide (w.coordinates.findIdx? (OwnerRecords.low cap) = some axis) =
       ownerScan (toNat cap) axis w.term.1 := by
-  rw [ownerScan_beq,owner_eq_findIdx]
+  rw [ownerScan_beq,GIR.Algebra.owner_eq_findIdx]
   simp only [TermWords.term,List.findIdx?_map,Function.comp_def]
   change decide (w.coordinates.findIdx? (OwnerRecords.low cap) = some axis) = (w.coordinates.findIdx? (OwnerRecords.low cap) == some axis)
   apply Bool.eq_iff_iff.mpr
