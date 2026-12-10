@@ -307,6 +307,37 @@ theorem updateAllowance_le (i w L M : Nat) (hi : i < M+1)
   rw [Nat.pow_two]
   omega
 
+/-- Apply the existing compiled update to an admitted convolution pair.
+Target computation and coefficient multiplication must still be lowered
+by the producer; this theorem charges only the concrete update service.
+A discarded destination is a semantic no-op, not an execution claim. -/
+theorem pair_update_execution (regs : Fin 11 → Bool) (w c a : Nat)
+    (right : Array Int) (i : Nat) (v : Int) (j : Nat) (acc : Array Int)
+    (k : Nat) (idx : List Bool) (hd : acc.size = cells c a)
+    (hk : cellProduct c a i j = some k)
+    (hidx : CounterPrograms.value idx = k)
+    (hreserve : arrayMass acc + v.natAbs *
+      natSum (j+1) (fun l => (arrayRead right l).natAbs) < 2^w) :
+    ∃ t rf rest, Trace program t
+      ((start regs w acc.toList (v * arrayRead right j) idx).withPC (some program.entry))
+      ((result rf w (pairScatter c a right i v j acc).toList rest).withPC none) ∧
+      CounterPrograms.value rest = 0 ∧ rest.length = idx.length ∧
+      t ≤ updateAllowance k w idx.length+1 ∧
+      (pairScatter c a right i v j acc).size = cells c a ∧
+      arrayMass (pairScatter c a right i v j acc) +
+        v.natAbs * natSum j (fun l => (arrayRead right l).natAbs) < 2^w := by
+  obtain ⟨hrange,hfit,hsize,hnext⟩ :=
+    pairScatter_service_admitted c a right i v j w acc hd hreserve
+  obtain ⟨t,rf,rest,ht,hzero,hlen,hcost⟩ :=
+    scatter_execution regs w acc k (v * arrayRead right j) idx (hrange k hk) hidx hfit
+  have hpair : pairScatter c a right i v j acc =
+      scatterStep acc (some k) (v * arrayRead right j) := by
+    simp only [pairScatter,hk]
+  rw [← hpair] at ht
+  exact ⟨t,rf,rest,ht,hzero,hlen,hcost,hsize,hnext⟩
+
+#print axioms pair_update_execution
+
 #print axioms scatter_execution
 #print axioms updateAllowance_le
 #print axioms prepareOffset_eval
