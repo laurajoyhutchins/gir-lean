@@ -115,3 +115,17 @@ that the separately developed dense quotient is already compiled.
 Multiplication, variable-length products, retrieval, enumeration and raw
 input preparation still need the actual executable resource certificates.
 Focused verification remains pending.
+
+## Pairwise polynomial multiplication (candidate)
+
+PolyTMultiplication constructs exactly the Cartesian pair terms in the
+original nested fold order, then reuses the addition certificate. The
+indexed exponent zip runs over min of the operand list lengths (unary
+witness from the actual list), not a binary-magnitude range. This is a
+local polynomial-time certificate in encoded operand length; arbitrary
+products still require the existing GIR prefix size/degree/mass bounds.
+The pair list is a polynomial-size intermediate, not a new canonical
+representation. Its cost is charged by PolyT, rather than hidden in
+host evaluation. Qualification is pending. Run 48559958719 verified
+PolyTOwnedFold; host map transport, batch arithmetic and insertion
+elaboration fixes were applied on the concurrently synchronized base.

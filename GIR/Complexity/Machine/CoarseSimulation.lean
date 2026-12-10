@@ -114,13 +114,8 @@ end MacroCmd
 
 /-- Fixed multiplier closure of the existing integer o(n) definition. -/
 theorem scale_sublinear (k : Nat) {H : Nat → Nat} (hH : SublinearExponent H) :
-    SublinearExponent (fun n => H n*k) := by
-  intro q
-  obtain ⟨N,hN⟩ := hH (q*k)
-  refine ⟨N,fun n hn => ?_⟩
-  calc
-    q*(H n*k) = (q*k)*H n := by ac_rfl
-    _ ≤ n := hN n hn
+    SublinearExponent (fun n => H n*k) :=
+  by simpa only [Nat.mul_comm] using sublinearExponent_mul k hH
 
 /-- Uniform simulation on a single fixed macro partition. An admitted run
 must provide actual measured block invocations on the same input/output

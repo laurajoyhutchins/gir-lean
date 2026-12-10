@@ -70,37 +70,21 @@ private theorem masks_transport (m : β → γ) (f : Mask → β → β) (g : Ma
     simp only [foldMasks]
     split <;> simp only [ih]
 
-/-- Map the output of the existing collector by changing only its emitter.
-The original traversal, including its order, remains unchanged. -/
-theorem batches_map (s : Scheme I H) (cap : Nat) (m : Batch → β) :
-    (batches s cap).map m =
-      (foldChoices (fun etaFlat acc =>
-        (List.range s.width).foldl (fun acc axis =>
-          foldChoices (fun gammaFlat acc =>
-            foldMasks (fun mask acc =>
-              m (makeBatch s (s.unpack etaFlat) (s.unpack gammaFlat) axis mask) :: acc)
-              s.incidences.length cap [] acc) s.domains [] acc) acc) s.domains [] []).reverse := by
-  unfold batches batchesRev
-  rw [List.map_reverse]
-  congr 1
-  apply choices_transport
-  intro etaFlat acc
-  apply foldl_transport
-  intro a axis
-  apply choices_transport
-  intro gammaFlat z
-  apply masks_transport
-  intro mask bs
-  rfl
-
-#print axioms batches_map
-
 private def sumValues (cap : Nat) (bs : List Batch) : Int := (bs.map (Batch.value cap)).sum
 
-theorem batchesRev_value (s : Scheme I H) (cap : Nat) :
-    sumValues cap (batchesRev s cap) = countWithScheme s cap := by
-  unfold batchesRev countWithScheme
-  apply choices_transport
+/-- A collector's value is independent of its output representation. -/
+theorem collectedRev_values (s : Scheme I H) (cap : Nat)
+    (emit : H → H → Nat → Mask → β) (value : β → Int)
+    (h : ∀ eta gamma axis mask,
+      value (emit eta gamma axis mask) = schemeContract s eta gamma axis cap mask) :
+    ((foldChoices (fun etaFlat acc =>
+      (List.range s.width).foldl (fun acc axis =>
+        foldChoices (fun gammaFlat acc =>
+          foldMasks (fun mask acc => emit (s.unpack etaFlat) (s.unpack gammaFlat) axis mask :: acc)
+            s.incidences.length cap [] acc) s.domains [] acc) acc) s.domains [] []).map value).sum =
+      countWithScheme s cap := by
+  unfold countWithScheme
+  apply choices_transport (m := fun bs : List β => (bs.map value).sum)
   intro etaFlat acc
   apply foldl_transport
   intro a axis
@@ -108,8 +92,15 @@ theorem batchesRev_value (s : Scheme I H) (cap : Nat) :
   intro gammaFlat z
   apply masks_transport
   intro mask bs
-  simp only [sumValues,List.map_cons,List.sum_cons,makeBatch_value]
+  simp only [List.map_cons,List.sum_cons,h]
   omega
+
+theorem batchesRev_value (s : Scheme I H) (cap : Nat) :
+    sumValues cap (batchesRev s cap) = countWithScheme s cap :=
+  collectedRev_values s cap (makeBatch s) (Batch.value cap)
+    (fun eta gamma axis mask => makeBatch_value s eta gamma axis cap mask)
+
+#print axioms collectedRev_values
 
 theorem batches_value (s : Scheme I H) (cap : Nat) :
     ((batches s cap).map (Batch.value cap)).sum = countWithScheme s cap := by
