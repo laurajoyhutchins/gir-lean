@@ -154,6 +154,80 @@ def sourceWord (p : Prepared) (eta gamma : List Int) (axis color : Nat)
   encodeRecords ((jobs p eta gamma axis color selection).map
     (AssignmentPacket.jobPayload p.placement.k p))
 
+
+/-- The job admission follows from zip membership, axis admission,
+and enumerated advice. No separate per-packet correctness assertion. -/
+theorem retrieval_admitted (p : Prepared) (axis : Nat) (remote : Bool)
+    (assignment : List Bool) (eta : List Int) (i : Incidence)
+    (hi : i ∈ p.incidences) (ha : axis < 2*p.placement.k)
+    (hx : assignment.length = p.placement.variables.length)
+    (he : eta ∈ adviceVectors (hintDomains p)) :
+    RetrievalFactorStream.admittedJob p p.placement.variables.length p.placement.k
+      (retrievalJob axis remote assignment eta i) :=
+  ⟨hi,ha,hx,he⟩
+
+/-- A conservative uniform envelope counts all selected slots, even
+when only some belong to the current cluster. The sharper balance
+bounds can replace this envelope independently of packet exactness. -/
+theorem factorJobs_admitted (p : Prepared) (eta : List Int) (axis color : Nat)
+    (selection : Mask) (assignment : List Bool)
+    (ha : axis < 2*p.placement.k) (hx : assignment.length = p.placement.variables.length)
+    (he : eta ∈ adviceVectors (hintDomains p)) :
+    ∀ j ∈ factorJobs p eta axis color (p.incidences.zip selection) assignment,
+      ClusterFactor.admittedJob p p.placement.variables.length p.placement.k
+        (p.incidences.length+1) j := by
+  intro j hj
+  unfold factorJobs at hj
+  simp only [List.mem_append,List.mem_map] at hj
+  rcases hj with ⟨row,hrow,rfl⟩ | ⟨z,hz,rfl⟩
+  · change (clauseJobs axis row assignment eta (p.incidences.zip selection)).length ≤
+      p.incidences.length+1 ∧ _
+    refine ⟨?_,?_⟩
+    · simp only [clauseJobs,List.length_map]
+      have hf := List.length_filter_le (fun z : Incidence × Bool => z.1.edge.1 == row)
+        (p.incidences.zip selection)
+      rw [List.length_zip] at hf
+      omega
+    · intro l hl
+      obtain ⟨z,hz,rfl⟩ := List.mem_map.mp hl
+      have hi := zip_left p.incidences selection z (List.mem_filter.mp hz).1
+      exact retrieval_admitted p axis false assignment eta z.1 hi ha hx he
+  · change 1 ≤ p.incidences.length+1 ∧
+      RetrievalFactorStream.admittedJob p p.placement.variables.length p.placement.k
+        (retrievalJob axis true assignment eta z.1)
+    exact ⟨by omega,retrieval_admitted p axis true assignment eta z.1
+      (zip_left p.incidences selection z (List.mem_filter.mp hz).1) ha hx he⟩
+
+theorem factorJobs_length_le (p : Prepared) (eta : List Int) (axis color : Nat)
+    (selection : Mask) (assignment : List Bool) :
+    (factorJobs p eta axis color (p.incidences.zip selection) assignment).length ≤
+      p.placement.predicates.length+p.incidences.length := by
+  simp only [factorJobs,List.length_append,List.length_map]
+  have hl := List.length_filter_le
+    (fun row => p.placement.predicates[row]![axis]! == color)
+    (List.range p.placement.predicates.length)
+  have hr := List.length_filter_le
+    (fun z : Incidence × Bool => z.2 && p.placement.variables[z.1.edge.2]![axis]! == color)
+    (p.incidences.zip selection)
+  rw [List.length_range] at hl
+  rw [List.length_zip] at hr
+  omega
+
+theorem jobs_admitted (p : Prepared) (eta gamma : List Int) (axis color : Nat)
+    (selection : Mask) (ha : axis < 2*p.placement.k)
+    (he : eta ∈ adviceVectors (hintDomains p)) :
+    ∀ j ∈ jobs p eta gamma axis color selection,
+      j.factors.length ≤ p.placement.predicates.length+p.incidences.length ∧
+      ∀ l ∈ j.factors, ClusterFactor.admittedJob p p.placement.variables.length
+        p.placement.k (p.incidences.length+1) l := by
+  intro j hj
+  obtain ⟨bits,hbits,rfl⟩ := List.mem_map.mp hj
+  exact ⟨factorJobs_length_le p eta axis color selection (assignmentWord p axis color bits),
+    factorJobs_admitted p eta axis color selection (assignmentWord p axis color bits)
+      ha (assignmentWord_length p axis color bits) he⟩
+
+#print axioms jobs_admitted
+
 #print axioms assignmentWord_exact
 #print axioms clause_value
 #print axioms factor_values
