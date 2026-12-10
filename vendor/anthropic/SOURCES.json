@@ -4,7 +4,7 @@
   "license": "Apache-2.0",
   "upstreamLean": "v4.33.1",
   "upstreamMathlib": "0df444a360eaa60ab8c11dca51a86af692955474",
-  "status": "unmodified source snapshot; target-toolchain qualification pending",
+  "status": "Pinned source snapshot with recorded Lean 4.34.1 compatibility patches; qualification pending",
   "files": [
     {
       "path": "vendor/anthropic/Groundwork/Net/Defs.lean",
@@ -180,6 +180,15 @@
       "path": "vendor/anthropic/ToTuring/TM/Tree.lean",
       "source": "eth/proof/machines/ToTuring/TM/Tree.lean",
       "gitBlob": "83de5b643c92ae007a072696609a0ae6b0dc3a76"
+    }
+  ],
+  "localPatches": [
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/List1.lean",
+      "originalBlob": "dc1d65dff00dc97127ca540aabe195d646915c5e",
+      "archive": "vendor/anthropic/provenance/List1.lean.txt",
+      "description": "Rewrite the foldr induction hypothesis before simp changes Bool.cond to ite in filter and find? proofs. No statements or executable definitions changed.",
+      "patchedBlob": "75bfec0eef4c91233113d057a0320c9395b1bd4a"
     }
   ]
 }
