@@ -221,7 +221,6 @@ import GIR.Complexity.Machine.ProducerControlTraversal
 import GIR.Complexity.Machine.ProducerMaskExecution
 import GIR.Complexity.Asymptotics.CoarsePrefixArithmetic
 import GIR.Complexity.Asymptotics.CoarseProductArithmetic
-import GIR.Complexity.Asymptotics.CoarseRowArithmetic
 import GIR.Complexity.Asymptotics.SignedClusterArithmetic
 import GIR.Complexity.Machine.ClusterAssignmentAdmission
 import GIR.Complexity.Machine.ClusterProductRouting
@@ -229,7 +228,6 @@ import GIR.Complexity.Machine.CoarseCompleteProduct
 import GIR.Complexity.Machine.CoarseFactorPrefix
 import GIR.Complexity.Machine.CoarsePairPrefix
 import GIR.Complexity.Machine.CoarsePairSimulation
-import GIR.Complexity.Machine.CoarseRowBudget
 import GIR.Complexity.Machine.FactorListAdmission
 import GIR.Complexity.Machine.FactorListFold
 import GIR.Complexity.Machine.MeasuredPolynomialAccumulation
@@ -272,10 +270,7 @@ import GIR.Complexity.Machine.ProducerLayout
 import GIR.Complexity.Machine.ProducerServiceComposition
 import GIR.Complexity.Machine.ProducerStages
 import GIR.Complexity.Machine.ProducerUnaryRepeat
-import GIR.Complexity.Machine.ClusterAssignmentController
-import GIR.Complexity.Machine.ClusterLifecycle
 import GIR.Complexity.Machine.ClusterProducerReset
-import GIR.Complexity.Machine.OrderedAssignmentExecution
 import GIR.Complexity.Machine.AccumulatorCanonical
 import GIR.Complexity.Machine.AdviceBucketEnvelope
 import GIR.Complexity.Machine.AdviceContributionMachine
@@ -283,7 +278,6 @@ import GIR.Complexity.Machine.AdviceTableTraversal
 import GIR.Complexity.Machine.IndexedRecordTraversal
 import GIR.Complexity.Machine.ProducerFieldLoader
 import GIR.Complexity.Machine.RetrievalCandidateMachine
-import GIR.Complexity.Machine.RetrievalCandidateTraversal
 import GIR.Complexity.Machine.RetrievalFactorFold
 import GIR.RobustRetrieval.Constant
 import GIR.Complexity.Machine.ProducerClusterReplay
@@ -303,12 +297,8 @@ import GIR.Complexity.Machine.ProducerTruthLookup
 import GIR.Complexity.Machine.ClusterLifecycleBoundary
 import GIR.Complexity.Machine.AdviceScalarFinalization
 import GIR.Complexity.Machine.AdviceTableBudget
-import GIR.Complexity.Machine.AdviceTableFinalization
-import GIR.Complexity.Machine.AdviceTableFinalizationBridge
 import GIR.Complexity.Machine.AdviceTableRecordLoading
 import GIR.Complexity.Machine.ProducerWorkspaceReset
-import GIR.Complexity.Machine.RetrievalCandidateWorkspace
 import GIR.Complexity.Machine.ScalarTermFrame
-import GIR.Complexity.Machine.SparseScalarRecord
 import GIR.Complexity.Machine.ZeroExponentFrame
 import GIR.Complexity.Representation.AddressMismatchSpec
