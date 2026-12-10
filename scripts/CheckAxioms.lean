@@ -12,7 +12,10 @@ run_cmd do
     match env.getModuleIdxFor? name with
     | some idx =>
       let moduleName := env.header.moduleNames[idx.toNat]!
-      if (`GIR).isPrefixOf moduleName || (`GIRTests).isPrefixOf moduleName then acc.push name else acc
+      if (#[`GIR, `GIRTests, `ToTuring, `StepMachines, `Groundwork, `AnthropicProbe,
+            `GIRHostSize, `GIRHostTerminal, `GIRHostResult, `GIRSignedFold,
+            `StepMachineStatements, `NetworkStatements, `ThreeSatStatement] : Array Name).any
+            (fun pfx => pfx.isPrefixOf moduleName) then acc.push name else acc
     | none => acc) (#[] : Array Name)
   if names.isEmpty then
     throwError "No GIR declarations found for axiom qualification"
@@ -21,5 +24,6 @@ run_cmd do
     let unexpected := axs.filter fun ax => !allowed.contains ax
     unless unexpected.isEmpty do
       throwError m!"Unauthorized axioms in {name}: {unexpected}"
-    IO.println s!"Axiom audit: {name}: {axs}"
+    let axNames := String.intercalate ", " (axs.toList.map toString)
+    IO.println s!"Axiom audit: {name} depends on axioms: [{axNames}]"
   logInfo m!"Qualified {names.size} repository declarations against the foundational axiom allowlist"
