@@ -1,8 +1,8 @@
-import GIR.Complexity.Representation.PolyTOwnedFold
+import GIR.Complexity.Representation.PolyTBatchConsumer
 import GIR.Complexity.Representation.SchemeBatches
 
-/-! The existing typed contraction batches, consumed using PolyT's
-bounded list fold. Producing them from raw CNF is a separate obligation. -/
+/-! Adapt existing GIR batch records to the shared typed consumer.
+Do not reimplement the consumer or its resource invariant. -/
 namespace GIR.Complexity.PolyTBatchFold
 open Groundwork GIR.Algebra PolyTOwnedFold PolyTSignedTotals
 open ContractionBatch (Batch)
@@ -54,83 +54,60 @@ theorem decodeBatch_poly : PolyT decodeBatch := by
   have hf : PolyT f := PolyT.prodMk (by fun_prop) hm
   exact PolyT.of_wd hf (fun b : Batch => (b.axis,b.terms)) (fun _ => rfl) (fun _ => rfl)
 
-/-- Each term contributes its encoded length, including signed cancellation.
-No bound on the numeric magnitude is required to apply the fold theorem. -/
-theorem ownedScanFold_len (cap axis : Nat) (p : Poly) (a : SignedTotals) :
-    len (ownedScanFold cap axis p a) ≤ len a + 2*len p := by
-  induction p generalizing a with
-  | nil => simp [ownedScanFold]
-  | cons t ts ih =>
-    change len (ownedScanFold cap axis ts
-      (if ownerScan cap axis t.1 then a.addInt t.2 else a)) ≤ _
-    rw [len_cons]
-    have ht : len t = len t.1 + len t.2 + 2 := len_pair _ _
-    cases h : ownerScan cap axis t.1
-    · simp only [h, Bool.false_eq_true, ite_false]
-      have hi := ih a
-      omega
-    · simp only [h, ite_true]
-      have hi := ih (a.addInt t.2)
-      have hs := addInt_len a t.2
-      omega
-
-def batchStep (cap : Nat) (a : SignedTotals) (b : Batch) : SignedTotals :=
-  ownedScanFold cap b.axis (b.terms.map TermWords.term) a
-
-def batchFold (cap : Nat) (bs : List Batch) (a : SignedTotals) : SignedTotals :=
-  bs.foldl (batchStep cap) a
-
 abbrev BatchInput := Nat × List Batch × SignedTotals
 
-theorem batchStep_poly :
-    PolyT (fun p : BatchInput × SignedTotals × Batch =>
-      batchStep p.1.1 p.2.1 p.2.2) := by
-  have hd : PolyT (fun p : BatchInput × SignedTotals × Batch => decodeBatch p.2.2) :=
-    PolyT.comp decodeBatch_poly (by fun_prop)
-  have hf : PolyT (fun p : BatchInput × SignedTotals × Batch =>
-      (p.1.1, (decodeBatch p.2.2).1, (decodeBatch p.2.2).2, p.2.1)) :=
-    PolyT.prodMk (by fun_prop)
-      (PolyT.prodMk hd.fst (PolyT.prodMk hd.snd (by fun_prop)))
-  exact (PolyT.comp ownedScanFold_poly hf).congr (fun _ => rfl)
+/-- The existing encoded fields are decoded, in order, with the imported
+map theorem. The parent consumer is the only accumulation algorithm. -/
+def typedInput (p : BatchInput) : PolyTBatchConsumer.Input :=
+  (p.1, p.2.1.map decodeBatch, p.2.2)
 
-theorem batchFold_poly :
-    PolyT (fun p : BatchInput => batchFold p.1 p.2.1 p.2.2) := by
-  obtain ⟨t, ht, hm, hb⟩ := PolyT.len_bound decodeBatch_poly
-  unfold batchFold
-  refine PolyT.foldl_add (g := fun (p : BatchInput) a b => batchStep p.1 a b)
-    (by fun_prop) (by fun_prop) batchStep_poly
-    ⟨fun n => 2*t n, (PB.const 2).mul ht, ?_⟩
-  intro p a b h
-  have hmem := len_le_of_mem h
-  have htail : len p.2.1 ≤ len p.2 := by rw [len_pair]; omega
-  have hinput : len p.2 ≤ len p := by rw [len_pair]; omega
-  have hdec := (hb b).trans (hm (hmem.trans (htail.trans hinput)))
-  rw [decodeBatch, len_pair] at hdec
-  exact (ownedScanFold_len p.1 b.axis (b.terms.map TermWords.term) a).trans
-    (Nat.add_le_add_left (Nat.mul_le_mul_left 2 (by omega)) _)
+theorem typedInput_poly : PolyT typedInput := by
+  have hm : PolyT (fun p : BatchInput => p.2.1.map decodeBatch) :=
+    PolyT.map (f := fun (_ : BatchInput) b => decodeBatch b)
+      (PolyT.comp decodeBatch_poly (by fun_prop)) (by fun_prop)
+  exact PolyT.prodMk (by fun_prop) (PolyT.prodMk hm (by fun_prop))
 
-/-- Exact old batch semantics, retaining every ordered batch and term. -/
-theorem batchFold_value (cap : Nat) (bs : List Batch) (a : SignedTotals) :
-    (batchFold cap bs a).value = a.value + (bs.map (Batch.value cap)).sum := by
-  induction bs generalizing a with
-  | nil => simp [batchFold]
-  | cons b bs ih =>
-    change (batchFold cap bs (batchStep cap a b)).value = _
-    rw [ih, batchStep, ownedScanFold_value]
-    simp only [Batch.value, List.map_cons, List.sum_cons]
-    omega
+theorem consume_records_poly :
+    PolyT (fun p : BatchInput =>
+      PolyTBatchConsumer.consume p.1 (p.2.1.map decodeBatch) p.2.2) :=
+  PolyT.comp PolyTBatchConsumer.consume_poly typedInput_poly
 
-theorem batchFold_scheme (s : GIR.Scheme.Scheme I H) (cap : Nat) :
-    (batchFold cap (SchemeBatches.batches s cap) ⟨0,0⟩).value =
-      GIR.Counting.countWithScheme s cap := by
-  rw [batchFold_value, SchemeBatches.batches_value]
+theorem count_records_poly :
+    PolyT (fun p : BatchInput =>
+      PolyTBatchConsumer.finalize
+        (PolyTBatchConsumer.consume p.1 (p.2.1.map decodeBatch) p.2.2)) :=
+  PolyT.comp PolyTBatchConsumer.count_poly typedInput_poly
+
+/-- Same complete ordered batch list and ownership sum, by the
+parent's already defined semantic theorem. -/
+theorem consume_records_value (cap : Nat) (bs : List Batch) (a : SignedTotals) :
+    (PolyTBatchConsumer.consume cap (bs.map decodeBatch) a).value =
+      a.value + (bs.map (Batch.value cap)).sum := by
+  rw [PolyTBatchConsumer.consume_value, List.map_map]
+  rfl
+
+theorem consume_scheme (s : GIR.Scheme.Scheme I H) (cap : Nat) :
+    (PolyTBatchConsumer.consume cap ((SchemeBatches.batches s cap).map decodeBatch)
+      ⟨0,0⟩).value = GIR.Counting.countWithScheme s cap := by
+  rw [consume_records_value, SchemeBatches.batches_value]
   simp [SignedTotals.value]
+
+/-- The actual generated batch's typed view is just its contraction
+polynomial, so the producer can emit the typed pair directly without
+performing the legacy binary-field serialization and decoding. -/
+theorem decode_makeBatch (s : GIR.Scheme.Scheme I H) (eta gamma : H)
+    (axis : Nat) (mask : GIR.RobustRetrieval.Mask) :
+    decodeBatch (SchemeBatches.makeBatch s eta gamma axis mask) =
+      (axis, SchemeBatches.contractPoly s eta gamma axis mask) := by
+  change (axis, ((SchemeBatches.makeBatch s eta gamma axis mask).terms.map TermWords.term)) = _
+  rw [SchemeBatches.makeBatch_terms]
 
 #print axioms term_poly
 #print axioms decodeBatch_poly
-#print axioms ownedScanFold_len
-#print axioms batchStep_poly
-#print axioms batchFold_poly
-#print axioms batchFold_value
-#print axioms batchFold_scheme
+#print axioms typedInput_poly
+#print axioms consume_records_poly
+#print axioms count_records_poly
+#print axioms consume_records_value
+#print axioms consume_scheme
+#print axioms decode_makeBatch
 end GIR.Complexity.PolyTBatchFold

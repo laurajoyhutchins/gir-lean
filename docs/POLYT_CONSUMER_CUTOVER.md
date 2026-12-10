@@ -70,3 +70,18 @@ output host because its Lake root was absent; this was corrected in
 747ab3e6c66e0b0abe2c0d6ce91f9d58b3a32a59. The latest ownership fold
 candidate is c201f7b. At this audit, focused run 48557213363 was in
 progress. No old machine modules have been removed.
+
+## Typed consumer candidate
+
+PolyTBatchConsumer adds an outer bounded fold over axis/poly pairs,
+reusing the certified owned-fold candidate for each actual batch.
+The accumulator growth is bounded by a quadratic in the encoded batch
+length, and the natural finalizer uses existing subtraction and the
+explicit global nonnegativity theorem. The value theorem describes
+all batches, not a prefiltered contribution list. Mapping the actual
+scheduled producer to this typed interface and proving its generation
+cost remain outstanding. The new module is included in focused checks;
+no physical modules removed. Previous run 48557213363 failed on host
+and ownership proof elaboration, addressed in deff9254; the original
+signed scalar fold compiled. Neither this patch nor the repairs are
+qualified yet.
