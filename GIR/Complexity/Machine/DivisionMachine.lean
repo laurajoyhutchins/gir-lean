@@ -226,20 +226,6 @@ theorem command_eval (regs : Fin 4 → Bool) (den : List Unit) (xs : List Bool) 
 
 /-- Expose the actual output stacks, with numerical division and modulus.
 The divisor is positive; malformed or zero-divisor input is not admitted. -/
-theorem command_value (regs : Fin 4 → Bool) (den : List Unit) (xs : List Bool) (hd : 0 < den.length) :
-    ∃ t out, t ≤ xs.length*(19*den.length+17)+2 ∧
-      Eval command t (frame (data regs 0 den.length 0) xs.reverse []) out ∧
-      decodeCoord (out.stacks 4) = decodeCoord xs / den.length ∧
-      out.stacks 0 = List.replicate (decodeCoord xs % den.length) true ∧
-      out.stacks 1 = List.replicate den.length true ∧ out.stacks 2 = [] ∧ out.stacks 3 = [] := by
-  obtain ⟨t,rs,ht,he⟩ := command_eval regs den xs hd
-  have hv := SmallDivisor.divide_value den xs hd
-  rw [← SmallDivisor.divide_projection] at he
-  refine ⟨t,_,ht,he,?_,?_,rfl,rfl,rfl⟩
-  · exact hv.1
-  · change List.replicate (SmallDivisor.divide den xs).remainder.length true = _
-    rw [hv.2]
-
 /-- Exact fixed-width quotient from the existing measured division.
 The binary dividend and positive unary divisor are the admitted operands;
 the backend is responsible for loading and orientation. Both quotient
@@ -261,6 +247,22 @@ theorem command_encoded (regs : Fin 4 → Bool) (den : List Unit) (xs : List Boo
       (decodeCoord xs / den.length) hs.2.2.1 hv.1
   · change List.replicate (SmallDivisor.divide den xs).remainder.length true = _
     rw [hv.2]
+
+theorem command_value (regs : Fin 4 → Bool) (den : List Unit) (xs : List Bool) (hd : 0 < den.length) :
+    ∃ t out, t ≤ xs.length*(19*den.length+17)+2 ∧
+      Eval command t (frame (data regs 0 den.length 0) xs.reverse []) out ∧
+      decodeCoord (out.stacks 4) = decodeCoord xs / den.length ∧
+      out.stacks 0 = List.replicate (decodeCoord xs % den.length) true ∧
+      out.stacks 1 = List.replicate den.length true ∧ out.stacks 2 = [] ∧ out.stacks 3 = [] := by
+  obtain ⟨t,out,ht,he,hq,hr,hy,hz,hi⟩ := command_encoded regs den xs hd
+  have hv := SmallDivisor.divide_value den xs hd
+  have hs := SmallDivisor.divide_spec den xs hd
+  dsimp only at hs
+  have hword : encodeCoord xs.length (decodeCoord xs / den.length) =
+      (SmallDivisor.divide den xs).quotient :=
+    (word_eq_of_width_value _ _ _ hs.2.2.1 hv.1).symm
+  rw [hword] at hq
+  exact ⟨t,out,ht,he,hq.trans hv.1,hr,hy,hz,hi⟩
 
 #print axioms command_encoded
 

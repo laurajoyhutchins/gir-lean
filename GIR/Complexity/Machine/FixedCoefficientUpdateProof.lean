@@ -551,6 +551,89 @@ theorem signedAdd_encoded_eval (regs : Fin 11 → Bool) (w : Nat) (x y : Int)
   rw [hlx] at ht
   exact ⟨t,rf,he,ht⟩
 
+/-- Width-directed padding is exactly the existing fixed-width codec,
+even when the raw product contains surplus high zero bits. No
+normalization pass is needed to identify its low-width result. -/
+open GIR.Complexity in
+theorem padTo_encoded (shape word : List Bool) :
+    ModularArithmetic.padTo shape word =
+      GIR.Complexity.encodeCoord shape.length (GIR.Complexity.decodeCoord word) := by
+  induction shape generalizing word with
+  | nil => rfl
+  | cons a shape ih =>
+    cases word with
+    | nil => simp [ModularArithmetic.padTo, encodeCoord, decodeCoord, ih]
+    | cons b bs =>
+      cases b
+      · change false :: ModularArithmetic.padTo shape bs =
+          ((0+2*decodeCoord bs)%2 == 1) :: encodeCoord shape.length ((0+2*decodeCoord bs)/2)
+        rw [ih, show (0+2*decodeCoord bs)%2 = 0 by omega,
+          show (0+2*decodeCoord bs)/2 = decodeCoord bs by omega]
+        rfl
+      · change true :: ModularArithmetic.padTo shape bs =
+          ((1+2*decodeCoord bs)%2 == 1) :: encodeCoord shape.length ((1+2*decodeCoord bs)/2)
+        rw [ih, show (1+2*decodeCoord bs)%2 = 1 by omega,
+          show (1+2*decodeCoord bs)/2 = decodeCoord bs by omega]
+        rfl
+
+/-- The existing width-directed program consumes the shape and at most
+that many input bits. Expose its actual residual input instead of
+requiring the raw multiplication word to be canonical. No new machine
+or storage allocation is introduced. The caller must clear any residual
+scratch using the shared clear routine. -/
+theorem padding_prefix_trace (regs : Fin 8 → Bool) (shape word output : List Bool) :
+    ∃ rf, Trace ModularPrograms.paddingProgram (4*shape.length+3)
+      (ModularPrograms.paddingCfg (some 0) regs shape word output)
+      (ModularPrograms.paddingCfg none rf [] (word.drop shape.length)
+        ((ModularArithmetic.padTo shape word).reverse++output)) ∧
+      rf 0 = regs 0 := by
+  induction shape generalizing regs word output with
+  | nil =>
+    have hstack : Function.update (ModularPrograms.operandStacks [] word output)
+        (0 : Fin 3) [] = ModularPrograms.operandStacks [] word output := by
+      funext i
+      fin_cases i <;> simp [ModularPrograms.operandStacks]
+    refine ⟨readRegs regs 1 3 none,?_,by simp [readRegs]⟩
+    apply OAI.Algorithms.SubexponentialSAT.Computation.Trace.of_iterate
+    simp [Function.iterate_succ_apply, step, ModularPrograms.paddingProgram, execInstr,
+      ModularPrograms.paddingCfg, readRegs, hstack, ModularArithmetic.padTo,
+      Function.update_apply]
+  | cons bit shape ih =>
+    cases word with
+    | nil =>
+      obtain ⟨rf,hr,hreg⟩ := ih (ModularPrograms.paddingRegs regs bit []) [] (false::output)
+      have h := (ModularPrograms.padding_round regs bit shape [] output).trans hr
+      refine ⟨rf,?_,?_⟩
+      · convert h using 1 <;> simp [ModularArithmetic.padTo,List.reverse_cons,List.append_assoc] <;> omega
+      · simpa [ModularPrograms.paddingRegs,readRegs] using hreg
+    | cons b word =>
+      obtain ⟨rf,hr,hreg⟩ :=
+        ih (ModularPrograms.paddingRegs regs bit (b::word)) word (b::output)
+      have h := (ModularPrograms.padding_round regs bit shape (b::word) output).trans hr
+      refine ⟨rf,?_,?_⟩
+      · convert h using 1 <;> simp [ModularArithmetic.padTo,List.reverse_cons,List.append_assoc] <;> omega
+      · simpa [ModularPrograms.paddingRegs,readRegs] using hreg
+
+/-- Exact signed-product magnitude endpoint of the existing padding
+program. The high residual bits are outside the result and are not
+silently treated as cleared. The existing mass reservation prevents
+significant-bit loss. -/
+theorem product_padding_trace (regs : Fin 8 → Bool) (shape word : List Bool)
+    (x y : Nat) (hvalue : toNat word = x*y) (hfit : x*y < 2^shape.length) :
+    ∃ rf, Trace ModularPrograms.paddingProgram (4*shape.length+3)
+      (ModularPrograms.paddingCfg (some 0) regs shape word [])
+      (ModularPrograms.paddingCfg none rf [] (word.drop shape.length)
+        (GIR.Complexity.encodeCoord shape.length (x*y)).reverse) ∧
+      GIR.Complexity.decodeCoord (GIR.Complexity.encodeCoord shape.length (x*y)) = x*y ∧
+      rf 0 = regs 0 := by
+  obtain ⟨rf,he,hr⟩ := padding_prefix_trace regs shape word []
+  rw [padTo_encoded, decodeCoord_eq_toNat, hvalue, List.append_nil] at he
+  exact ⟨rf,he,GIR.Complexity.decode_encodeCoord _ _ hfit,hr⟩
+
+#print axioms padTo_encoded
+#print axioms padding_prefix_trace
+#print axioms product_padding_trace
+
 #print axioms signedAdd_encoded_eval
 #print axioms subtractMagnitude_eval
 #print axioms magnitude_eval
