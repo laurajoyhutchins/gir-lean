@@ -51,16 +51,24 @@ theorem lifted_bits (a : Data) (q : TermHeaderMachine.Data) :
     stackBits (embedState regs stackMap a q).stacks =
       stackBits q.stacks+(a.stacks 12).length+(a.stacks 13).length := by
   have h (i : Fin 12) : (embedState regs stackMap a q).stacks (stackMap i) = q.stacks i :=
-    embedState_stack regs stackMap a q (Fin.castAdd_injective 12 2)
+    embedState_stack regs stackMap a q (Fin.castAdd_injective 12 2) i
   have h12 := embedState_stack_frame regs stackMap a q 12 (by decide)
   have h13 := embedState_stack_frame regs stackMap a q 13 (by decide)
   unfold stackBits
-  rw [Fin.sum_univ_add]
-  congr 1
-  · apply Finset.sum_congr rfl
+  rw [Fin.sum_univ_add (a := 12) (b := 2)]
+  have hinner : (∑ i : Fin 12, ((embedState regs stackMap a q).stacks (Fin.castAdd 2 i)).length) =
+      ∑ i : Fin 12, (q.stacks i).length := by
+    apply Finset.sum_congr rfl
     intro i _
     exact congrArg List.length (h i)
-  · simp [Fin.sum_univ_succ,h12,h13]
+  rw [hinner]
+  have houter : (∑ i : Fin 2, ((embedState regs stackMap a q).stacks (Fin.natAdd 12 i)).length) =
+      (a.stacks 12).length+(a.stacks 13).length := by
+    simp only [Fin.sum_univ_succ,Fin.sum_univ_zero,add_zero]
+    change ((embedState regs stackMap a q).stacks 12).length+
+      ((embedState regs stackMap a q).stacks 13).length = _
+    rw [h12,h13]
+  rw [houter,Nat.add_assoc]
 
 /-- The framed stream retains only the cap and the two canonical
 magnitude buckets at a batch boundary. -/
@@ -196,12 +204,10 @@ theorem callback_peak_eval (cap : List Bool) (K : Nat) (b : Batch) (bs : List Ba
       (e.withPC none) := by
     simpa [ProgramLinking.embedCfg,ProgramLinking.relocatePc,StructuredProgram.State.withPC,
       ProgramLinking.liftProgram,embedState,e] using hlift
-  have hcall := ProducerControl.PeakEval.call
-    (by
-      simpa [hself,ProgramLinking.liftProgram] using
-        ProgramLinking.liftProgram_trace ContractionBatch.program regs stackMap (a.withPC none)
-          (Fin.castAdd_injective 16 3) (Fin.castAdd_injective 12 2) htrace)
-    (by simpa [hself,ProgramLinking.liftProgram] using hlift')
+  rw [hself] at hlift'
+  have hcall : ProducerControl.PeakEval
+      (ContractionBatch.peakBudget cap K b (localState a)+tail.length) callBatch t a e :=
+    ProducerControl.PeakEval.call hlift'.trace hlift'
   have hmove := ProducerControl.PeakEval.of_eval ha
     (S := stackBits d.stacks+(3*b.payload.length+3)) (by omega)
   have hw := workspace_bits_le cap K (b::bs) base hi
@@ -211,8 +217,7 @@ theorem callback_peak_eval (cap : List Bool) (K : Nat) (b : Batch) (bs : List Ba
   change stackBits d.stacks ≤ _ at hdSpace
   rw [List.length_reverse] at hdSpace
   have haSpace : stackBits a.stacks ≤ stackBits d.stacks+(3*b.payload.length+3) := by
-    obtain ⟨ht',hs'⟩ := hmove.compiled_halt 13 0
-    exact hs' _ _ le_rfl ht'
+    exact hmove.end_le 13 0
   have hsum := lifted_bits a (localState a)
   rw [hself] at hsum
   have hlocalSpace : stackBits (localState a).stacks ≤ stackBits d.stacks+(3*b.payload.length+3) := by omega

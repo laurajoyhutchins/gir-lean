@@ -212,6 +212,21 @@ inductive SpaceTrace {r s l : Nat} (p : BitProgram.Program r s l) (S : Nat) :
       (hs : BitProgram.step p a = some b) (ht : SpaceTrace p S n b c) :
       SpaceTrace p S (n+1) a c
 
+/-- Forget only the resource annotation, retaining the identical trace. -/
+theorem SpaceTrace.trace {r s l : Nat} {p : BitProgram.Program r s l} {S n : Nat}
+    {a b : BitProgram.Cfg r s l} (h : SpaceTrace p S n a b) :
+    BitProgram.Trace p n a b := by
+  induction h with
+  | refl a _ => exact .refl a
+  | cons _ hs _ ih => exact .cons hs ih
+
+theorem SpaceTrace.end_le {r s l : Nat} {p : BitProgram.Program r s l} {S n : Nat}
+    {a b : BitProgram.Cfg r s l} (h : SpaceTrace p S n a b) :
+    BitProgram.dataBits b ≤ S := by
+  induction h with
+  | refl _ hb => exact hb
+  | cons _ _ _ ih => exact ih
+
 theorem SpaceTrace.trans {r s l : Nat} {p : BitProgram.Program r s l} {S n m : Nat}
     {a b c : BitProgram.Cfg r s l}
     (h : SpaceTrace p S n a b) (g : SpaceTrace p S m b c) :
@@ -459,6 +474,12 @@ theorem PeakEval.compiled_halt {r s : Nat} {cmd : Cmd r s} {S n : Nat}
   dsimp only
   have hall := h.compiled_space input output
   exact ⟨compiled_halt_trace h.1 input output, fun k c hk hc => hall.prefix_le hc hk⟩
+
+/-- The endpoint bound avoids re-elaborating a large compiled instruction table. -/
+theorem PeakEval.end_le {r s : Nat} {cmd : Cmd r s} {S n : Nat}
+    {a b : State r s} (h : PeakEval S cmd n a b) (input output : Fin s) :
+    BitProgram.stackBits b.stacks ≤ S :=
+  (h.compiled_space input output).end_le
 
 /-- Every prefix of a compiled terminating run has a concrete stack-bit
 bound. This is a conservative bound (total elapsed instruction allowance);
