@@ -245,6 +245,7 @@ import GIR.Complexity.Machine.LocalChecksMachine
 import GIR.Complexity.Machine.GuardedAssignment
 import GIR.Complexity.Machine.FusedProductInitialization
 import GIR.Complexity.Machine.AssignmentPacket
+import GIR.Complexity.Machine.GeographicAssignmentJobs
 import GIR.Complexity.Machine.PolynomialAssemblyFold
 import GIR.Complexity.Machine.PolynomialAssemblyAdmission
 import GIR.Complexity.Machine.RetrievalFactorPacket
