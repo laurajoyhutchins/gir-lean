@@ -73,7 +73,6 @@ import GIR.Complexity.Machine.SignedRefinement
 import GIR.Complexity.Machine.GeographicAccumulator
 import GIR.Complexity.Machine.AccumulatorExecution
 import GIR.Complexity.Representation.FinalizationBudget
-import GIR.Complexity.Machine.FinalizerPorts
 import GIR.Complexity.Representation.BatchRecordModel
 import GIR.Complexity.Representation.SchemeBatches
 import GIR.Complexity.Representation.ScheduledBatchMass
@@ -302,10 +301,7 @@ import GIR.Complexity.Machine.ProducerLocalCheckSpec
 import GIR.Complexity.Machine.ProducerLocalCheckTally
 import GIR.Complexity.Machine.ProducerTruthLookup
 import GIR.Complexity.Machine.ClusterLifecycleBoundary
-import GIR.Complexity.Machine.ClusterUnitArchive
 import GIR.Complexity.Machine.AdviceScalarFinalization
-import GIR.Complexity.Machine.AdviceScalarRecord
-import GIR.Complexity.Machine.AdviceScalarRecordBridge
 import GIR.Complexity.Machine.AdviceTableBudget
 import GIR.Complexity.Machine.AdviceTableFinalization
 import GIR.Complexity.Machine.AdviceTableFinalizationBridge
