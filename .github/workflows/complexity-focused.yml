@@ -51,6 +51,7 @@ jobs:
             echo "build=false" >> "$GITHUB_OUTPUT"
           else
             echo "build=true" >> "$GITHUB_OUTPUT"
+            printf 'targets_hash=%s\n' "$(sha256sum "$RUNNER_TEMP/gir-targets" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           fi
       - name: Restore pinned Lean toolchain
         if: steps.scope.outputs.build == 'true'
@@ -61,14 +62,42 @@ jobs:
           echo '47bf4bbd78f70c2e9670598ab7124d92b6efb7330ff33e5fbb4030f6fd72e4e4  lean.tar.zst' | sha256sum -c
           tar --zstd -xf lean.tar.zst
           echo "$RUNNER_TEMP/lean-4.34.1-linux/bin" >> "$GITHUB_PATH"
-      - name: Restore pinned Mathlib build cache
+      - name: Restore required pinned Mathlib build cache
         if: steps.scope.outputs.build == 'true'
-        run: lake exe cache get
+        run: |
+          set -euo pipefail
+          roots=$(python3 scripts/mathlib_imports.py)
+          mapfile -t modules <<< "$roots"
+          printf 'Requested Mathlib roots: %s\n' "${modules[@]}"
+          if ! lake exe cache get "${modules[@]}"; then
+            echo '::warning::Some cache objects are unavailable; mandatory Lake build will rebuild missing dependencies.'
+          fi
+      - name: Restore qualified focused Lake artifacts
+        if: steps.scope.outputs.build == 'true'
+        id: gir-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: .lake/build
+          key: gir-focused-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/CheckAxioms.lean', 'scripts/check_axioms.py') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-${{ steps.scope.outputs.targets_hash }}
+          restore-keys: |
+            gir-focused-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/CheckAxioms.lean', 'scripts/check_axioms.py') }}-
       - name: Check scoped proof targets
         if: steps.scope.outputs.build == 'true'
         run: |
           set -euo pipefail
           mapfile -t targets < "$RUNNER_TEMP/gir-targets"
           printf 'Focused targets: %s\n' "${targets[@]}"
-          lake build "${targets[@]}" 2>&1 | tee "$RUNNER_TEMP/complexity.log"
-          python3 scripts/check_axioms.py "$RUNNER_TEMP/complexity.log"
+          lake --rehash build "${targets[@]}" 2>&1 | tee "$RUNNER_TEMP/complexity.log"
+          git diff --exit-code -- lake-manifest.json
+          # Re-audit the imported environment even when Lake reports cache hits.
+          audit="$RUNNER_TEMP/FocusedAxioms.lean"
+          printf 'import %s\n' "${targets[@]}" > "$audit"
+          cat scripts/CheckAxioms.lean >> "$audit"
+          lake env lean "$audit" 2>&1 | tee "$RUNNER_TEMP/focused-axioms.log"
+          python3 scripts/check_axioms.py "$RUNNER_TEMP/complexity.log" "$RUNNER_TEMP/focused-axioms.log"
+      - name: Save qualified focused Lake artifacts
+        if: success() && steps.scope.outputs.build == 'true' && steps.gir-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: .lake/build
+          key: ${{ steps.gir-cache.outputs.cache-primary-key }}
