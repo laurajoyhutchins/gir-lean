@@ -1,13 +1,11 @@
 import GIR.Complexity.Machine.CoarseSimulation
 import GIR.Complexity.Composition.CoarseStreamEnvelope
 import GIR.Complexity.Polynomial.PrefixPolynomialStorage
-import GIR.Complexity.Machine.ScheduledCountOutput
 import GIR.Complexity.Machine.BinomialInputPreparation
 
 /-! First concrete blocks of the coarse simulation. These are the existing
-measured commands, with their exact output statements unchanged. The
-stream block begins with a preloaded stream; it does not generate that
-stream. The binomial block begins with actual unary parameter words. -/
+measured binomial command and the independent polynomial storage bound.
+Typed consumer execution is certified separately by PolyTScheduledConsumer. -/
 namespace GIR.Complexity.CoarseSimulation
 
 open OAI.Algorithms.SubexponentialSAT
@@ -16,27 +14,8 @@ open GIR.Counting GIR.Algebra GIR.Scheme GIR.Geography GIR.RobustRetrieval
 open BatchVolumeArithmetic PrefixPolynomialStorage
 open StructuredCalls
 
-/-- Use a single allowance for both of the currently admitted blocks.
-Further blocks can enlarge the fixed degree or coefficient. -/
+/-- Allowance for the remaining measured binomial block. -/
 abbrev commonAllowance (X : Nat) : Nat := localAllowance 3000 5 X
-
-/-- The already measured geographic consumer needs no new cost proof.
-Its actual input, time and prefix-space envelope is bounded by a fifth
-power of the six resource dimensions. The output count is exact. -/
-theorem consumer_block (a b g N X : Nat) (f : GIR.CNF.Formula)
-    (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
-    (hv : validGraph N (f.map (List.map Prod.fst)) = true)
-    (hX : CoarseStreamEnvelope.common a b g N f+1 ≤ X) :
-    ∃ t e, MacroCmd.Run (commonAllowance X) (.block ScheduledCountOutput.command)
-      1 t (ScheduledStreamInput.initial a b g N f) e ∧
-      e.stacks 4 = binaryNat (GIR.CNF.modelCount N f) := by
-  obtain ⟨t,e,he,ht,hout⟩ := ScheduledCountOutput.command_eval a b g N f ha hab hg hv
-  have h := CoarseStreamEnvelope.scheduled_preloaded_le a b g N f
-  have ht' : t ≤ 3000*(CoarseStreamEnvelope.common a b g N f+1)^5 := by omega
-  have hb := ht'.trans (Nat.mul_le_mul_left 3000 (Nat.pow_le_pow_left hX 5))
-  refine ⟨t,e,.block he ?_,hout⟩
-  change t ≤ 3000*X^5+1
-  omega
 
 /-- The fixed binomial loader/loop is an actual linked call. Its halt is
 included in the trace and becomes the return jump under compilation. -/
@@ -85,7 +64,6 @@ theorem live_polynomials_le (u D B R M : Nat) (ps : List Poly)
     Nat.add_le_add_left hprod 1
   exact h0.trans (hstream.trans (CoarseStreamEnvelope.volume_le u H L S R M hu hD hB hS hRM))
 
-#print axioms consumer_block
 #print axioms binomial_block
 #print axioms live_polynomials_le
 end GIR.Complexity.CoarseSimulation

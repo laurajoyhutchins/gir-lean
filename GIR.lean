@@ -90,14 +90,12 @@ import GIR.Complexity.Machine.TermMachine
 import GIR.Complexity.Machine.PolynomialMachine
 import GIR.Complexity.Machine.ContractionBatch
 import GIR.Complexity.Machine.ContractionStream
-import GIR.Complexity.Machine.ScheduledStreamExecution
 import GIR.Complexity.Machine.CountOutputMachine
 import GIR.Complexity.Machine.CountOutputTape
 import GIR.Complexity.Polynomial.FactorCheckStructuralCost
 import GIR.Complexity.Machine.InsertionKeyMachine
 import GIR.Complexity.Machine.ProducerFrameMachine
 import GIR.Complexity.Representation.ProducerFramingBudget
-import GIR.Complexity.Machine.ScheduledCountOutput
 import GIR.Complexity.Composition.MultiplicityBoundary
 import GIR.Complexity.Machine.MultiplicityCompiled
 import GIR.Complexity.Machine.MultiplicityMachine
@@ -138,7 +136,6 @@ import GIR.Complexity.Representation.FlatExponentKey
 import GIR.Complexity.Composition.GlobalRuntime
 import GIR.Complexity.Asymptotics.GlobalRuntimeArithmetic
 import GIR.Complexity.Machine.InsertionRecordSplice
-import GIR.Complexity.Machine.PreloadedOccurrenceLeaf
 import GIR.Complexity.Machine.ProducerCoefficientAddition
 import GIR.Complexity.Machine.ProducerCoefficientCanonical
 import GIR.Complexity.Machine.ProducerCoefficientMachine
@@ -192,7 +189,6 @@ import GIR.Complexity.Mathematical.NestedExecutionArithmetic
 import GIR.Complexity.Mathematical.ScheduledExecutionEnvelope
 import GIR.Complexity.Mathematical.ScheduledControllerResources
 import GIR.Complexity.Mathematical.PhysicalServiceArithmetic
-import GIR.Complexity.Machine.PhysicalGeographicLeaf
 import GIR.Complexity.Machine.OccurrenceGroupProducer
 import GIR.Complexity.Machine.OccurrenceProducer
 import GIR.Complexity.Machine.OccurrenceReductionFixtures
