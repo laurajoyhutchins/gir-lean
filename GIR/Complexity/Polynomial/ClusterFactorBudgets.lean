@@ -61,8 +61,7 @@ theorem degreeBounds_keysWithin {u axis D lo : Nat} {p : Poly}
 theorem schemeClausePart_keys_nodup (s : Scheme I H) (eta : H) (axis row : Nat)
     (selected : List (I × Bool)) (x : Nat → Bool) :
     (keys (schemeClausePart s eta axis row selected x)).Nodup := by
-  unfold schemeClausePart
-  dsimp only
+  simp only [schemeClausePart_unfold]
   split
   · simpa [keys,neg,List.map_map,Function.comp_def] using
       product_keys_nodup s.width

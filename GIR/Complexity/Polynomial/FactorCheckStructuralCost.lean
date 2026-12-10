@@ -102,7 +102,8 @@ theorem preparedLinearReceipt_value (p : Prepared) (eta : Hints) (axis : Nat)
     (remote : Bool) (i : Incidence) (x : Nat → Bool) :
     (preparedLinearReceipt p eta axis remote i x).1 =
       schemeLinearPart (preparedView p) eta axis remote i x := by
-  unfold preparedLinearReceipt schemeLinearPart
+  unfold preparedLinearReceipt
+  rw [schemeLinearPart_unfold]
   dsimp only
   have he : ∀ (a : Poly) (t : LinearTerm),
       (if (t.degree[axis]! != 0) == remote && x t.varId then
