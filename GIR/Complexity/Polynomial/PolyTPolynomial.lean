@@ -42,7 +42,7 @@ theorem misses_poly : PolyT (fun p : Exponent × Term => misses p.1 p.2) := by
 theorem insert_poly :
     PolyT (fun p : InsertInput => insertTerm p.1 p.2.1 p.2.2) := by
   have hm : PolyT (fun p : InsertInput × Term => misses p.1.1 p.2) :=
-    PolyT.comp misses_poly (by fun_prop)
+    PolyT.comp (g := fun p : InsertInput × Term => (p.1.1,p.2)) misses_poly (by fun_prop)
   have hl : PolyT (fun p : InsertInput => p.2.2) := by fun_prop
   have hpre : PolyT (fun p : InsertInput => p.2.2.takeWhile (misses p.1)) :=
     PolyT.takeWhile hm hl
@@ -57,7 +57,8 @@ theorem insert_poly :
     fun_prop
   have hf : PolyT (fun p : InsertInput =>
       finishInsert p.1 p.2.1 (p.2.2.dropWhile (misses p.1))) :=
-    PolyT.listCases hsuf hn hc
+    PolyT.listCases (f := fun (p : InsertInput) (t : Term) (r : Poly) =>
+      if p.2.1+t.2 = 0 then r else (p.1,p.2.1+t.2)::r) hsuf hn hc
   exact (PolyT.append hpre hf).congr (fun p => (insert_split _ _ _).symm)
 
 /-- The size of an insertion is bounded by the old polynomial and
@@ -68,6 +69,7 @@ theorem insert_len (e : Exponent) (c : Int) (p : Poly) :
   | nil =>
     by_cases h : c = 0
     · simp [insertTerm,h]
+      omega
     · simp only [insertTerm,h,beq_iff_eq,ite_false,len_cons]
       omega
   | cons t ts ih =>
@@ -97,9 +99,13 @@ theorem add_poly : PolyT (fun p : Poly × Poly => GIR.Algebra.add p.1 p.2) := by
     have hp : len p.2 ≤ len (p.1,p.2) := by
       rw [len_pair]
       omega
+    have hp' : len p.2 ≤ len p := by
+      rcases p with ⟨p,q⟩
+      exact hp
     have hg := insert_len t.1 t.2 a
     have he : (t.1,t.2) = t := Prod.eta _
     rw [he] at hg
+    change len (insertTerm t.1 t.2 a) ≤ len a + (len p + 2)
     exact hg.trans (by omega)
 
 #print axioms insert_split

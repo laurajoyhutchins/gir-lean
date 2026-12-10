@@ -28,7 +28,7 @@ def prog (Pi Ps Po Pr : Fr) : FrIO :=
     Pr.io).seq clearMarker
 
 /-- Same machine, with its existing work stack as the output stack. -/
-def tmOf (H : FrIO) : FinTM2 :=
+abbrev tmOf (H : FrIO) : FinTM2 :=
   { Host.tmOf H with k₁ := some .main }
 
 theorem haltList_tmOf (H : FrIO) (y : List Sym) :
@@ -43,8 +43,10 @@ theorem haltList_tmOf (H : FrIO) (y : List Sym) :
 
 theorem outputs {H : FrIO} {x : List Bool} {y : List Sym} {t : ℕ}
     (h : H.Within (withIO x (st [] [] [] [])) t
-      (withIO [] (st y [] [] []))) :
-    Nonempty (TM2OutputsInTime (tmOf H) x (some y) t) := by
+      (withIO [] (st y [] [] []))) {x' : List Bool} {y' : List Sym}
+    (hx : x' = x) (hy : y' = y) :
+    Nonempty (TM2OutputsInTime (tmOf H) x' (some y') t) := by
+  subst x' y'
   obtain ⟨n, hn, hr⟩ := h
   refine ⟨⟨⟨n, ?_⟩, hn⟩⟩
   have e := hr.iterate
@@ -127,13 +129,13 @@ theorem exists_tm_result {β : Type} [Enc β]
     have he : c*(T+1)*(n+1)^c = T*(c*(n+1)^c)+c*(n+1)^c := by ring
     change Nonempty (TM2OutputsInTime (ResultHost.tmOf (ResultHost.prog Pi Ps Po Pr))
       (x.map id) (some ((wd (some b)).map id)) (c*(T+1)*(n+1)^c))
-    simp only [List.map_id]
-    apply ResultHost.outputs (h.mono ?_)
+    refine ResultHost.outputs (h.mono ?_) (List.map_id x) (List.map_id (wd (some b)))
     rw [he]
     dsimp [Q] at hq
     dsimp [G,K] at hG hm hq
-    rw [len_bools] at gi ⊢
-    dsimp [n] at *
+    have hlen := len_bools x
+    have hinit' := hL (M.init x) hi
+    dsimp [n, L] at *
     omega
 
 #print axioms exists_tm_result

@@ -69,7 +69,8 @@ theorem consume_poly :
     have h := batch_growth p.1 b a
     have hle : len b+4 ≤ len p+4 := by omega
     have hpow := Nat.pow_le_pow_left hle 2
-    omega
+    change len (ownedScanFold p.1 b.1 b.2 a) ≤ len a + (len p+4)^2
+    exact h.trans (Nat.add_le_add_left hpow _)
 
 /-- Finalization is natural subtraction, not an assertion that every
 individual contraction has nonnegative value. -/
