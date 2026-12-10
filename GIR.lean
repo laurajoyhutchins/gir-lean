@@ -316,8 +316,3 @@ import GIR.Complexity.Machine.ScalarTermFrame
 import GIR.Complexity.Machine.SparseScalarRecord
 import GIR.Complexity.Machine.ZeroExponentFrame
 import GIR.Complexity.Representation.AddressMismatchSpec
-import GIR.Complexity.Machine.ProducerCheckRowFrame
-import GIR.Complexity.Machine.ProducerSelectorBlock
-import GIR.Complexity.Machine.ProducerSelectorMask
-import GIR.Complexity.Machine.ProducerSelectorRoute
-import GIR.Complexity.Machine.ProducerSelectorFlags
