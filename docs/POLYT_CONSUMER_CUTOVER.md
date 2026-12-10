@@ -100,3 +100,18 @@ made that count_poly certifies scheduledInput or raw-CNF generation.
 A certified typed producer and uniform encoded-size/transition envelope
 remain required. Focused qualification pending, including fixes for
 representation elaboration in run 48558255858.
+
+## First producer algebra certificates (candidate)
+
+PolyTPolynomial proves that the original sparse insertion is a first-match
+prefix/suffix split plus a constant number of typed operations, including
+zero cancellation and repeated input keys. Imported takeWhile, dropWhile,
+listCases, append and signed arithmetic give a candidate PolyT certificate.
+The existing polynomial addition is then a bounded fold, with encoded
+length growth charged per input term. Negation is a certified map.
+No physical insertion modules or new polynomial representations are added.
+This covers the sparse producer's original operations; it is not a claim
+that the separately developed dense quotient is already compiled.
+Multiplication, variable-length products, retrieval, enumeration and raw
+input preparation still need the actual executable resource certificates.
+Focused verification remains pending.
