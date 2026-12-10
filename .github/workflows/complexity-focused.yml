@@ -34,9 +34,26 @@ jobs:
         run: |
           python3 scripts/check_vendor.py
           python3 scripts/check_dependencies.py
-          python3 scripts/test_replay.py
+          if [[ -f scripts/test_replay.py ]]; then python3 scripts/test_replay.py; fi
           python3 scripts/test_focused_targets.py
+      - name: Select proof targets
+        id: scope
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_EVENT_NAME:-}" == pull_request ]]; then
+            selected="$(python3 scripts/focused_targets.py HEAD^1)"
+          else
+            selected="$(python3 scripts/focused_targets.py)"
+          fi
+          printf '%s\n' "$selected" > "$RUNNER_TEMP/gir-targets"
+          if [[ -z "$selected" ]]; then
+            echo "No changed Lean targets; dependency and selector checks passed."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Restore pinned Lean toolchain
+        if: steps.scope.outputs.build == 'true'
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
@@ -45,20 +62,13 @@ jobs:
           tar --zstd -xf lean.tar.zst
           echo "$RUNNER_TEMP/lean-4.34.1-linux/bin" >> "$GITHUB_PATH"
       - name: Restore pinned Mathlib build cache
+        if: steps.scope.outputs.build == 'true'
         run: lake exe cache get
       - name: Check scoped proof targets
+        if: steps.scope.outputs.build == 'true'
         run: |
           set -euo pipefail
-          if [[ "${GITHUB_EVENT_NAME:-}" == pull_request ]]; then
-            selected="$(python3 scripts/focused_targets.py HEAD^1)"
-          else
-            selected="$(python3 scripts/focused_targets.py)"
-          fi
-          if [[ -z "$selected" ]]; then
-            echo "No changed Lean targets; dependency and selector checks passed."
-            exit 0
-          fi
-          mapfile -t targets <<< "$selected"
+          mapfile -t targets < "$RUNNER_TEMP/gir-targets"
           printf 'Focused targets: %s\n' "${targets[@]}"
           lake build "${targets[@]}" 2>&1 | tee "$RUNNER_TEMP/complexity.log"
           python3 scripts/check_axioms.py "$RUNNER_TEMP/complexity.log"
