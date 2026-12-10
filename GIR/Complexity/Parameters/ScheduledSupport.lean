@@ -76,7 +76,7 @@ theorem upperExponent_le_of_le_pow (x B : Nat) (h : x ≤ 2^B) :
     unfold upperExponent
     omega
 
-/-- The scheduled dimensions retain their existing declaration names;
+/- The scheduled dimensions retain their existing declaration names;
 these are the original definitions, not aliases or compatibility shims.
 Both consumer representations import this mathematical module. -/
 namespace ScheduledBatchVolume

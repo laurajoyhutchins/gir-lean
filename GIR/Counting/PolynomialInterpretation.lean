@@ -1,60 +1,11 @@
 import GIR.Algebra.Interpretation
 import GIR.Counting.SchemeCounter
 
-/-! A single parameterized decoder, clause, cluster and contraction.
-The sparse specialization is definitionally the existing construction.
-The relation theorem transfers every stage without duplicating a proof for
-each backend. This module makes no change to the canonical counter. -/
+/-! Compositional correctness of the canonical marked construction.
+Each algebra supplies only its primitive preservation laws. -/
 namespace GIR.Counting
 open GIR.Algebra GIR.Scheme GIR.RobustRetrieval
 
-def linearWith (a : MarkedAlgebra A) (s : Scheme I H) (eta : H)
-    (axis : Nat) (remote : Bool) (i : I) (x : Nat → Bool) : A :=
-  let c := if remote then 0 else s.adviceConstant eta i
-  (s.terms i).foldl (fun acc t =>
-    if (t.degree[axis]! != 0) == remote && x t.varId then
-      a.insert t.degree t.coefficient acc else acc) (a.constant s.width c)
-
-def clauseFactorWith (a : MarkedAlgebra A) (s : Scheme I H) (eta : H)
-    (axis : Nat) (x : Nat → Bool) (z : I × Bool) : A :=
-  match z with
-  | (i,b) =>
-    if b then a.constant s.width (if s.positive i then -1 else 1) else
-      let l := linearWith a s eta axis false i x
-      if s.positive i then a.add (a.constant s.width 1) (a.neg l) else l
-
-def clauseWith (a : MarkedAlgebra A) (s : Scheme I H) (eta : H)
-    (axis row : Nat) (selected : List (I × Bool)) (x : Nat → Bool) : A :=
-  let ins := selected.filter (fun e => (s.edge e.1).1 == row)
-  let v := a.neg (a.product s.width (ins.map (clauseFactorWith a s eta axis x)))
-  if ins.any Prod.snd then v else a.add (a.constant s.width 1) v
-
-def clusterStepWith (a : MarkedAlgebra A) (s : Scheme I H) (eta gamma : H)
-    (axis color : Nat) (selected : List (I × Bool))
-    (vars rows : List Nat) (remotes : List (I × Bool)) (acc : A) (bits : Mask) : A :=
-  let assignment := fun j => (vars.zip bits).any (fun (v,b) => v == j && b)
-  if s.localChecks eta gamma axis color assignment then
-    let locals := rows.map fun i => clauseWith a s eta axis i selected assignment
-    let rs := remotes.map fun (i,_) => linearWith a s eta axis true i assignment
-    a.add acc (a.product s.width (locals ++ rs))
-  else acc
-
-def clusterWith (a : MarkedAlgebra A) (s : Scheme I H) (eta gamma : H)
-    (axis color : Nat) (selected : List (I × Bool)) : A :=
-  let vars := (List.range s.variables.length).filter fun j =>
-    s.variables[j]![axis]! == color
-  let rows := (List.range s.predicates.length).filter fun i =>
-    s.predicates[i]![axis]! == color
-  let remotes := selected.filter fun (i,b) => b &&
-    s.variables[(s.edge i).2]![axis]! == color
-  (words vars.length).foldl (clusterStepWith a s eta gamma axis color selected vars rows remotes)
-    a.zero
-
-/-- The unobserved contraction; ownership is intentionally external. -/
-def contractionWith (a : MarkedAlgebra A) (s : Scheme I H) (eta gamma : H)
-    (axis : Nat) (selection : Mask) : A :=
-  a.product s.width ((List.range s.colors).map fun color =>
-    clusterWith a s eta gamma axis color (s.incidences.zip selection))
 
 section
 variable {a : MarkedAlgebra A} {b : MarkedAlgebra B}

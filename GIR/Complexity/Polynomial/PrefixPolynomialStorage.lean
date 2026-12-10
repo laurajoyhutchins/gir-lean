@@ -13,19 +13,12 @@ open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open ProgramEncoding BatchVolume BatchVolumeArithmetic
 
 theorem mass_append (p q : Poly) :
-    coefficientMass (p++q) = coefficientMass p+coefficientMass q := by
-  induction p with
-  | nil => simp [coefficientMass]
-  | cons t p ih =>
-    rcases t with ⟨e,c⟩
-    simp only [List.cons_append,coefficientMass,ih]
-    omega
+    coefficientMass (p++q) = coefficientMass p+coefficientMass q :=
+  coefficientMass_append p q
 
 theorem mass_take_le (p : Poly) (i : Nat) :
-    coefficientMass (p.take i) ≤ coefficientMass p := by
-  have h := mass_append (p.take i) (p.drop i)
-  rw [List.take_append_drop] at h
-  omega
+    coefficientMass (p.take i) ≤ coefficientMass p :=
+  coefficientMass_take_le p i
 
 private theorem take_keysWithin (p : Poly) (i : Nat) (P : Exponent → Prop)
     (h : KeysWithin P p) : KeysWithin P (p.take i) := by
@@ -43,20 +36,8 @@ def rowPrefix (done : Poly) (e : Exponent) (c : Int) (q : Poly) (j : Nat) : Poly
 theorem rowPrefix_mass (done rest : Poly) (e : Exponent) (c : Int)
     (q : Poly) (j : Nat) :
     coefficientMass (rowPrefix done e c q j) ≤
-      coefficientMass (done++(e,c)::rest)*coefficientMass q := by
-  unfold rowPrefix
-  calc
-    _ ≤ coefficientMass (mul done q)+c.natAbs*coefficientMass (q.take j) :=
-      coefficientMass_mulRow _ _ _ _
-    _ ≤ coefficientMass done*coefficientMass q+c.natAbs*coefficientMass q :=
-      Nat.add_le_add (coefficientMass_mul done q)
-        (Nat.mul_le_mul_left _ (mass_take_le q j))
-    _ = (coefficientMass done+c.natAbs)*coefficientMass q := by rw [Nat.add_mul]
-    _ ≤ _ := by
-      rw [mass_append]
-      simp only [coefficientMass]
-      apply Nat.mul_le_mul_right
-      omega
+      coefficientMass (done++(e,c)::rest)*coefficientMass q :=
+  coefficientMass_partial_row_of_insert insertTerm coefficientMass_insert done q rest e c j
 
 theorem rowPrefix_support (u D E : Nat) (done rest : Poly)
     (e : Exponent) (c : Int) (q : Poly) (j : Nat)
@@ -205,9 +186,9 @@ theorem sumPrefix_encoded_le (u D B C : Nat) (emit : α → Option Poly)
   have hk : KeysWithin (BoundedKey u D) (sumPrefix emit xs i) ∧
       (keys (sumPrefix emit xs i)).Nodup := by
     unfold sumPrefix
-    apply foldl_preserves _ (fun a => KeysWithin (BoundedKey u D) a ∧ (keys a).Nodup)
+    apply GIR.foldl_preserves (fun a => KeysWithin (BoundedKey u D) a ∧ (keys a).Nodup) _
     · simp [KeysWithin,keys]
-    · intro x hx a ha
+    · intro a x hx ha
       cases he : emit x with
       | none => exact ha
       | some p =>
@@ -250,9 +231,9 @@ theorem sumNext_admission (u D B C : Nat) (emit : α → Option Poly)
       (keys (pre.foldl (fun a y => match emit y with
         | none => a
         | some p => add a p) [])).Nodup := by
-    apply foldl_preserves _ (fun a => KeysWithin (BoundedKey u D) a ∧ (keys a).Nodup)
+    apply GIR.foldl_preserves (fun a => KeysWithin (BoundedKey u D) a ∧ (keys a).Nodup) _
     · simp [KeysWithin,keys]
-    · intro y hy a ha
+    · intro a y hy ha
       cases he : emit y with
       | none => exact ha
       | some p =>

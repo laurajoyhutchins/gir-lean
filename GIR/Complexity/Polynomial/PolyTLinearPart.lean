@@ -58,8 +58,8 @@ theorem linearFold_poly :
   · exact PolyT.comp (g := fun p : Input × Poly × MarkedTerm =>
       (p.1.1,p.2.1,p.2.2)) step_poly (by fun_prop)
   · intro p a t ht
-    have hm := len_le_of_mem ht
     rcases p with ⟨c,a₀,ts⟩
+    have hm : len t ≤ len ts := len_le_of_mem ht
     have hsize : len ts ≤ len (c,a₀,ts) := by
       rw [len_pair c (a₀,ts), len_pair a₀ ts]
       omega
@@ -77,8 +77,9 @@ theorem linearFold_eq_scheme (s : Scheme I H) (eta : H) (axis : Nat)
       (scalar s.width (if remote then 0 else s.adviceConstant eta i))
       ((s.terms i).map encodeTerm) =
     schemeLinearPart s eta axis remote i (fun j => bits.getD j false) := by
-  unfold linearFold schemeLinearPart
-  rw [List.foldl_map]
+  unfold linearFold
+  rw [schemeLinearPart_unfold, List.foldl_map]
+  dsimp only
   generalize s.terms i = ts at hdegree ⊢
   generalize scalar s.width (if remote then 0 else s.adviceConstant eta i) = a
   induction ts generalizing a with

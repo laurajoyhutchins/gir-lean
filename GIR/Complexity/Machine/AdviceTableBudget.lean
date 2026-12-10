@@ -36,7 +36,7 @@ theorem budget_le (W B : Nat) (entries : List (Mask × Int))
     have hes : mass es ≤ 2^B := by unfold mass; omega
     have hc := visit_cost_le W B e (hw e (by simp)) he
     have ht := ih (fun e he => hw e (by simp [he])) hes
-    simp only [IndexedRecordTraversal.budget,List.length_cons,Nat.add_mul,Nat.one_mul]
+    simp only [IndexedRecordTraversal.budget_cons,List.length_cons,Nat.add_mul,Nat.one_mul]
     omega
 
 #print axioms payload_length

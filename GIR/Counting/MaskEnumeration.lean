@@ -89,6 +89,15 @@ theorem foldMasks_eq_boundedWeightMasks_sum (f : Mask → Int) (n cap : Nat) (z 
   rw [foldMasks_eq_boundedWeightMasks_foldl]
   simpa using foldl_int_sum (boundedWeightMasks n cap) f z
 
+/-- At cap zero the actual traversal has exactly one all-false extension. -/
+theorem foldMasks_zero (f : Mask → β → β) (n : Nat) (acc : Mask) (z : β) :
+    foldMasks f n 0 acc z = f (acc.reverse ++ List.replicate n false) z := by
+  induction n generalizing acc with
+  | zero => simp [foldMasks]
+  | succ n ih =>
+    simp [foldMasks, ih, List.reverse_cons, List.append_assoc, List.replicate_succ]
+
+#print axioms foldMasks_zero
 #print axioms foldMasks_eq_boundedWeightMasks_foldl
 #print axioms boundedWeightMasks_mem_iff
 #print axioms boundedWeightMasks_nodup

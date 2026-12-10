@@ -8,22 +8,8 @@ open GIR.Algebra GIR.Counting GIR.Scheme GIR.RobustRetrieval
 /-- The retained key has exactly a+1 coordinates, each at most c+1. -/
 theorem ownerKeys_shape (c a : Nat) (k : Exponent) (hk : k ∈ ownerKeys c a) :
     k.length = a+1 ∧ ∀ n ∈ k, n ≤ c+1 := by
-  induction a generalizing k with
-  | zero =>
-    obtain ⟨d,hd,rfl⟩ := List.mem_map.mp hk
-    have h := List.mem_range.mp hd
-    simp; omega
-  | succ a ih =>
-    obtain ⟨d,hd,hk⟩ := List.mem_flatMap.mp hk
-    obtain ⟨t,ht,rfl⟩ := List.mem_map.mp hk
-    have h := ih t ht
-    have hd' := List.mem_range.mp hd
-    constructor
-    · simp [h.1,Nat.add_comm]
-    · intro n hn
-      rcases List.mem_cons.mp hn with rfl | hn
-      · omega
-      · exact h.2 n hn
+  obtain ⟨i,hi,rfl⟩ := List.mem_map.mp hk
+  exact OwnershipQuotient.decode_shape c a i (List.mem_range.mp hi)
 
 /-- The original #8 encoder is lossless for legal quotient operands whose
 coefficient mass fits the supplied magnitude width. -/
@@ -45,14 +31,14 @@ theorem ownerStorage_cells (c a b B : Nat) (p : Poly) (hp : OwnerStorage c a p) 
 encoded comparison receipt. Projection, encoding construction, signed
 arithmetic and copying are still outside this receipt. -/
 def encodedOwnerInsert (c a b : Nat) (e : Exponent) (z : Int) (p : Poly) : Poly × Nat :=
-  match ownerKey c a e with
+  match GIR.Algebra.OwnershipQuotient.project c a e with
   | none => (p,0)
   | some k => encodedInsertReceipt b k z p
 
 theorem encodedOwnerInsert_value (c a b : Nat) (e : Exponent) (z : Int) (p : Poly)
     (hp : OwnerStorage c a p) (hb : c+1 < 2^b) :
     (encodedOwnerInsert c a b e z p).1 = quotientInsert c a e z p := by
-  cases h : ownerKey c a e with
+  cases h : GIR.Algebra.OwnershipQuotient.project c a e with
   | none => simp [encodedOwnerInsert,quotientInsert,h]
   | some k =>
     simp only [encodedOwnerInsert,quotientInsert,h]
@@ -71,7 +57,7 @@ theorem encodedOwnerInsert_bound (c a b : Nat) (e : Exponent) (z : Int) (p : Pol
   refine ⟨?_,?_⟩
   · rw [encodedOwnerInsert_value c a b e z p hp hb]
     exact (ownerStorage_interpretation c a).insert e z [] p hp
-  · cases h : ownerKey c a e with
+  · cases h : GIR.Algebra.OwnershipQuotient.project c a e with
     | none => simp [encodedOwnerInsert,h]
     | some k =>
       simp only [encodedOwnerInsert,h]
