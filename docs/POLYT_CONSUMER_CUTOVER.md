@@ -85,3 +85,18 @@ no physical modules removed. Previous run 48557213363 failed on host
 and ownership proof elaboration, addressed in deff9254; the original
 signed scalar fold compiled. Neither this patch nor the repairs are
 qualified yet.
+
+## Actual scheduled-batch connection (candidate)
+
+PolyTScheduledConsumer projects each existing scheduled batch to its
+axis and exact typed polynomial. typed_makeBatch reuses makeBatch_terms;
+consume_batches_value reuses the typed fold's algebraic theorem.
+The scheduled value and natural count theorems use scheduled_batches_value,
+scheduledTotals_value and the existing geographic correctness theorem,
+without importing ScheduledCountOutput or its machine dependencies.
+This is functional transport: scheduledInput still includes construction
+of the entire batch collection and the termWords conversion. No claim is
+made that count_poly certifies scheduledInput or raw-CNF generation.
+A certified typed producer and uniform encoded-size/transition envelope
+remain required. Focused qualification pending, including fixes for
+representation elaboration in run 48558255858.
