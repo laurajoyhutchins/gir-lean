@@ -231,7 +231,6 @@ import GIR.Complexity.Machine.MeasuredPolynomialAccumulation
 import GIR.Complexity.Machine.MeasuredPolynomialProduct
 import GIR.Complexity.Machine.ProductFactorStep
 import GIR.Complexity.Machine.ProductHandoff
-import GIR.Complexity.Machine.ScheduledClusterStep
 import GIR.Complexity.Machine.ScheduledFactorFold
 import GIR.Complexity.Machine.SignedAccumulationRuntime
 import GIR.Complexity.Machine.SignedClusterBudget
@@ -246,7 +245,6 @@ import GIR.Complexity.Machine.RetrievalCursorReload
 import GIR.Complexity.Machine.RetrievalFactorEmission
 import GIR.Complexity.Machine.RetrievalTerm
 import GIR.Complexity.Machine.SignedRetrieval
-import GIR.Complexity.Machine.ProducerProductUnit
 import GIR.Complexity.Machine.ProducerAdviceArchive
 import GIR.Complexity.Machine.ProducerArchiveCopy
 import GIR.Complexity.Machine.ProducerClusterAdmission
@@ -282,8 +280,6 @@ import GIR.Complexity.Machine.ProducerLocalCheckRow
 import GIR.Complexity.Machine.ProducerLocalCheckSpec
 import GIR.Complexity.Machine.ProducerLocalCheckTally
 import GIR.Complexity.Machine.ProducerTruthLookup
-import GIR.Complexity.Machine.AdviceScalarFinalization
-import GIR.Complexity.Machine.AdviceTableBudget
 import GIR.Complexity.Machine.AdviceTableRecordLoading
 import GIR.Complexity.Machine.ZeroExponentFrame
 import GIR.Complexity.Representation.AddressMismatchSpec
