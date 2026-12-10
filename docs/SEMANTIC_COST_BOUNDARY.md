@@ -59,3 +59,14 @@ external backend supersedes manual machine plumbing. Keep existing
 qualified machine proofs and active integration branches intact.
 Full kernel qualification is a milestone gate; focused proof and axiom
 checks are the development gate.
+
+## First host adaptation (candidate)
+
+GIRHostSize.lean generalizes the existing host theorem to a bound
+c*(T+1)*(inputLength+S+1)^c for arbitrary reachable state size S,
+with the identical host program and Boolean output. It changes only the
+polynomial accounting, reusing all machine traces. Natural output and
+actual GIR transition certificates are still outstanding.
+The focused workflow now selects AnthropicProbe for this research branch;
+full replay remains required at readiness. Earlier broad focused replay
+failed on unrelated GIR modules and did not check the probe.

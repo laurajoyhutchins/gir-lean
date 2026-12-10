@@ -2,7 +2,7 @@ import ToTuring.Lib.Int
 import ToTuring.Lib.List3
 import ToTuring.Lib.Table
 import ToTuring.Poly.IsPoly
-import ToTuring.Machine.Host
+import GIRHostSize
 
 /-! Isolated compatibility probe. No GIR runtime or counting claim. -/
 namespace GIR.AnthropicProbe
@@ -17,7 +17,9 @@ theorem signedMul : PolyT (fun p : Int × Int => p.1 * p.2) := by
 #check PolyT.foldl
 #check IsPolyT.foldWhile_step
 #check exists_tm
+#check exists_tm_size
 #print axioms signedAdd
 #print axioms signedMul
 #print axioms exists_tm
+#print axioms exists_tm_size
 end GIR.AnthropicProbe
