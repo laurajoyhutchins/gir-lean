@@ -22,6 +22,19 @@ sequential composition requires the exact same intermediate boundary.
 The binomial adapter requires preloaded unary arguments and does not
 establish a general ABI or a raw-input preparation theorem.
 
+## Shared measured loop
+
+CostedPlan.whilePlan specializes the existing measuredWalkCertificate to
+MacroCmd.Run, counting visits while existentially retaining actual native
+time. It composes a single fixed body, an actual register guard, a finite
+ordered cursor walk, a residual visit budget, and a terminal false guard.
+Its output boundary explicitly records termination. No additional loop
+induction or physical semantics is defined. The physical peak-space
+adapter remains separate; the time/visit certificate alone does not
+establish a tight live-space bound. The next migration must instantiate
+this interface for an existing concrete iterator before retiring its
+older composition wrapper.
+
 ## Cutover criteria
 
 1. Define shared representations of signed binary integers, Boolean vectors,
