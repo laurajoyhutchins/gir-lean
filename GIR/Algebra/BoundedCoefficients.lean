@@ -28,9 +28,23 @@ theorem dense_scalar (c a u : Nat) (z : Int) (i : Fin (cells c a)) :
     dense c a (scalar u z) i = z * pull c a (fun j => if j = i.val then 1 else 0) (List.replicate u 0) :=
   observe_scalar _ _ _
 
-/-- Indexed multiplication of two quotient basis cells. -/
-def cellProduct (c a i j : Nat) : Option Nat :=
-  (combine c a (decode c a i) (decode c a j)).map (index c a)
+/-- Indexed multiplication without materializing exponent lists. -/
+def cellProduct (c : Nat) : Nat → Nat → Nat → Option Nat
+  | 0, i, j => if i+j ≤ c then some (i+j) else none
+  | a+1, i, j =>
+    (cellProduct c a (i % cells c a) (j % cells c a)).map fun k =>
+      min (c+1) (i / cells c a + j / cells c a) * cells c a + k
+
+theorem cellProduct_decode (c a i j : Nat) :
+    cellProduct c a i j = (combine c a (decode c a i) (decode c a j)).map (index c a) := by
+  induction a generalizing i j with
+  | zero => by_cases h : i+j ≤ c <;> simp [cellProduct, combine, decode, project, index, h]
+  | succ a ih =>
+    simp only [cellProduct, decode, combine, List.zipWith_cons_cons, project]
+    rw [ih]
+    unfold combine
+    cases project c a (List.zipWith (·+·) (decode c a (i % cells c a)) (decode c a (j % cells c a))) <;> rfl
+
 
 theorem pull_mul (c a : Nat) (w : Nat → Int) (e f : Exponent) :
     pull c a w (List.zipWith (·+·) e f) =
@@ -39,7 +53,7 @@ theorem pull_mul (c a : Nat) (w : Nat → Int) (e f : Exponent) :
   rw [project_add]
   cases he : project c a e <;> cases hf : project c a f <;> simp
   rename_i p q
-  unfold cellProduct
+  rw [cellProduct_decode]
   rw [show decode c a (index c a p) = p from decode_index c a p (project_idem c a e p he),
       show decode c a (index c a q) = q from decode_index c a q (project_idem c a f q hf)]
   cases combine c a p q <;> rfl
@@ -249,6 +263,7 @@ example : ownedTable 0 0 (dense 0 0 [([0,17],4),([1,0],9),([],8)]) = 4 := by dec
 #print axioms dense_add
 #print axioms dense_neg
 #print axioms dense_scalar
+#print axioms cellProduct_decode
 #print axioms pull_mul
 #print axioms projected_mul_observe
 #print axioms dense_observe

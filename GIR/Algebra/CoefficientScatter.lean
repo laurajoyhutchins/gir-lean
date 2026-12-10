@@ -144,7 +144,8 @@ def scatterTerm (c a : Nat) (acc : Array Int) (t : Exponent × Int) : Array Int 
 
 /-- Successful targets are physically in range; no admitted update is lost. -/
 theorem cellProduct_lt (c a i j k : Nat) (h : cellProduct c a i j = some k) : k < cells c a := by
-  unfold cellProduct combine at h
+  rw [cellProduct_decode] at h
+  unfold combine at h
   cases hp : project c a (List.zipWith (·+·) (decode c a i) (decode c a j)) with
   | none => simp [hp] at h
   | some p =>
