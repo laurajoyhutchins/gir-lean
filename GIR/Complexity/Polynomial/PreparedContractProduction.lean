@@ -64,7 +64,8 @@ theorem clusterSum_support (s : Scheme I H) (hs : SchemeValid s n cap f)
     split
     · exact ⟨keysWithin_add _ _ _ ha.1 hp,keys_add_nodup _ _ ha.2⟩
     · exact ha
-  have h := foldl_preserves step Q (words (clusterVariableCount s axis color)) [] hbase hstep
+  have h := GIR.foldl_preserves Q step (words (clusterVariableCount s axis color)) [] hbase
+    (fun acc bits hb ha => hstep bits hb acc ha)
   rw [← clusterPolynomialReceipt_value]
   simp only [clusterPolynomialReceipt,wordsReceipt_value]
   rw [foldReceipt_value _ _ (clusterStepReceipt_value s eta gamma axis color sel)]

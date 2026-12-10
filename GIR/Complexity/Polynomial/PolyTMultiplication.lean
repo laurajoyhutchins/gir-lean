@@ -7,9 +7,9 @@ that needs the existing GIR intermediate-support and coefficient bounds. -/
 namespace GIR.Complexity.PolyTMultiplication
 open Groundwork GIR.Algebra PolyTPolynomial
 
+set_option maxHeartbeats 4000000 in
 /-- Indexing only a list-length bounded range avoids any iteration
 over the numeric magnitude of a binary input. -/
-set_option maxHeartbeats 1000000 in
 theorem exponentAdd_poly :
     PolyT (fun p : Exponent × Exponent => List.zipWith (·+·) p.1 p.2) := by
   have hn : Unary (fun p : Exponent × Exponent =>
@@ -60,7 +60,7 @@ theorem mul_eq_pairTerms (p q : Poly) :
     induction p generalizing a with
     | nil => rfl
     | cons t ts ih =>
-      simp only [productRows, List.foldl_cons]
+      change productRows insertTerm ts q (productRow insertTerm t.1 t.2 q a) = _
       rw [ih (productRow insertTerm t.1 t.2 q a)]
       unfold pairTerms
       rw [show (t::ts).product q = q.map (Prod.mk t) ++ ts.product q by rfl]

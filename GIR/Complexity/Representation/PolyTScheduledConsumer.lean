@@ -1,6 +1,7 @@
 import GIR.Complexity.Representation.PolyTBatchConsumer
 import GIR.Complexity.Representation.ScheduledBatchMass
 import GIR.Counting.ModelCountEquality
+import GIR.Geography.Certification
 
 /-! Bind the typed consumer to the real geographic batch collector.
 This is a functional boundary theorem, not a certificate of producer

@@ -78,7 +78,7 @@ theorem batch_cost_le (C W H K S : Nat) (cap : List Bool) (b : Batch)
     (batch_length_le W H (K+1) S b h) (by simpa [costs] using h.2.1) hcost
   unfold ContractionStream.callbackBudget ContractionBatch.budget PolynomialMachine.budget
     IndexedRecordTraversal.budget
-  dsimp [costs] at hb
+  dsimp [costs] at hb ⊢
   omega
 
 theorem stream_cost_le (C W H K S J : Nat) (cap : List Bool) (bs : List Batch)

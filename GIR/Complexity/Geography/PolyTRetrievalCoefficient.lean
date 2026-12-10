@@ -33,8 +33,7 @@ theorem missFold_eq (s t : Mask) (a : Nat) :
     | cons c t =>
       simp only [List.foldl_cons, missStep, List.tail_cons, List.headD_cons]
       rw [ih]
-      simp only [miss]
-      omega
+      cases b <;> cases c <;> simp [miss] <;> omega
 
 theorem miss_poly : PolyT (fun p : Masks => miss p.1 p.2) := by
   have h : PolyT (fun p : Masks => p.1.foldl missStep (p.2,0)) := by
@@ -116,9 +115,11 @@ theorem boundedStats_poly :
     have h2 := (Nat.size_le_size hb.2).trans hs
     have hl : p.1.length ≤ len p := by
       rcases p with ⟨s,t,d⟩
+      change s.length ≤ len (s,t,d)
       rw [len_pair s (t,d),len_bools]
       omega
     rw [← Prod.eta (stats (top p) (min k (min p.2.2 p.1.length))), len_pair, len_nat, len_nat]
+    dsimp only
     omega
   exact hf.congr fun p => by
     rw [statsFold_eq, stats_correct, statsRun_correct]
@@ -151,7 +152,9 @@ theorem coefficient_poly :
         unfold distance at hd
         omega
       have hn : ¬ miss p.1 p.2.1 ≤ p.2.2 := by unfold distance at hd; omega
-      simp [GIR.Linear.coefficient,GIR.Linear.distanceCoefficient,hl,hd,hn,top,distance,Nat.min_eq_left hm]
+      have hd' : p.2.2 < miss p.1 p.2.1 := hd
+      have hm' : p.2.2 ≤ p.2.1.length := hl ▸ hm
+      simp [GIR.Linear.coefficient,GIR.Linear.distanceCoefficient,hl,hd',hn,top,distance,Nat.min_eq_left hm,Nat.min_eq_left hm']
     · have hn : miss p.1 p.2.1 ≤ p.2.2 := by unfold distance at hd; omega
       simp [GIR.Linear.coefficient,GIR.Linear.distanceCoefficient,hl,hd,hn]
   · simp [GIR.Linear.coefficient,hl]
