@@ -42,7 +42,10 @@ jobs:
           fi
       - name: Prepare pinned Lean environment
         if: steps.scope.outputs.build == 'true'
+        id: setup
         uses: ./.github/actions/setup-lean
+        with:
+          restore-dependencies: 'true'
       - name: Restore qualified focused Lake artifacts
         if: steps.scope.outputs.build == 'true'
         id: gir-cache
@@ -72,3 +75,9 @@ jobs:
         with:
           path: .lake/build
           key: ${{ steps.gir-cache.outputs.cache-primary-key }}
+      - name: Save qualified pinned dependencies
+        if: success() && steps.scope.outputs.build == 'true' && steps.setup.outputs.dependency-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: .lake/packages
+          key: ${{ steps.setup.outputs.dependency-key }}

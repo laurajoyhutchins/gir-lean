@@ -29,6 +29,7 @@ jobs:
           python3 scripts/check_vendor.py
           python3 scripts/check_dependencies.py
       - name: Prepare pinned Lean environment
+        id: setup
         uses: ./.github/actions/setup-lean
       - name: Build standalone Lake package
         run: |
@@ -50,3 +51,9 @@ jobs:
         with:
           path: .lake/build
           key: gir-focused-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/CheckAxioms.lean', 'scripts/check_axioms.py') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-full
+      - name: Seed pinned dependency cache from fully qualified main
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v5
+        with:
+          path: .lake/packages
+          key: ${{ steps.setup.outputs.dependency-key }}

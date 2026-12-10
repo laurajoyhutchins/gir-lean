@@ -1,5 +1,16 @@
 name: Pinned Lean and Mathlib
 description: Restore checksum-verified Lean and scoped pinned Mathlib objects
+inputs:
+  restore-dependencies:
+    description: Restore dependency worktrees and compiled artifacts for incremental jobs
+    default: 'false'
+outputs:
+  dependency-key:
+    description: Exact dependency cache key for a successful qualification
+    value: ${{ steps.dep-key.outputs.key }}
+  dependency-hit:
+    description: Whether the exact dependency cache was restored
+    value: ${{ steps.dep-cache.outputs.cache-hit }}
 runs:
   using: composite
   steps:
@@ -28,6 +39,31 @@ runs:
       with:
         path: ~/.cache/gir/lean.tar.zst
         key: ${{ steps.lean-cache.outputs.cache-primary-key }}
+    - name: Compute pinned dependency cache key
+      id: dep-key
+      shell: bash
+      env:
+        PLATFORM: ${{ runner.os }}-${{ runner.arch }}
+        LOCK: ${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.lean') }}
+      run: |
+        set -euo pipefail
+        roots=$(python3 scripts/mathlib_imports.py)
+        digest=$(printf '%s\n' "$roots" | sha256sum | cut -d' ' -f1)
+        echo "key=gir-deps-v1-$PLATFORM-$LOCK-$digest" >> "$GITHUB_OUTPUT"
+        echo "prefix=gir-deps-v1-$PLATFORM-$LOCK-" >> "$GITHUB_OUTPUT"
+    - name: Restore pinned dependency worktrees and build objects
+      if: inputs.restore-dependencies == 'true'
+      id: dep-cache
+      uses: actions/cache/restore@v5
+      with:
+        path: .lake/packages
+        key: ${{ steps.dep-key.outputs.key }}
+        restore-keys: |
+          ${{ steps.dep-key.outputs.prefix }}
+    - name: Validate restored dependency source revisions
+      if: inputs.restore-dependencies == 'true' && steps.dep-cache.outputs.cache-matched-key != ''
+      shell: bash
+      run: python3 scripts/check_dependency_cache.py
     - name: Restore required pinned Mathlib build cache
       shell: bash
       run: |
@@ -38,3 +74,4 @@ runs:
         if ! lake exe cache get "${modules[@]}"; then
           echo '::warning::Some cache objects are unavailable; mandatory Lake build will rebuild missing dependencies.'
         fi
+        python3 scripts/check_dependency_cache.py
