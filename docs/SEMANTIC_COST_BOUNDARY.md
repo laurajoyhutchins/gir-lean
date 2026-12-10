@@ -120,3 +120,19 @@ algebraic theorem. This is one real accumulator callback, not the full
 ownership-filtered traversal; the latter still requires a certificate
 for owner and a prefix representation-size bound. The module is not
 imported by the default GIR root. The focused research target includes it.
+
+## Ownership-filtered accumulation (candidate)
+
+The focused run 48478540466 kernel-checked the original signed accumulator
+callback and both typed terminal-state lemmas. The failure was the
+missing GIRHostResult Lake registration after a concurrent signed-fold
+probe change; both roots are now registered.
+
+PolyTOwnedFold certifies ownerScan via the existing list take/drop/any
+and comparison primitives, the actual signed accumulator callback, and
+the original ownedScanFold with PolyT.foldl_add. The length bound grows
+only with the input coefficient encoding; every term is visited, with
+no precomputed ownership flag. ownedScanFold_eq transfers the certificate
+to the original ownedTotals. The new proof is a candidate pending
+focused qualification; it does not establish producer generation or
+end-to-end uniform counting.
