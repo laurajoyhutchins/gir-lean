@@ -120,68 +120,194 @@ theorem extract_eval (regs : Fin 8 → Bool) (pos neg tail : List Bool)
   refine ⟨e.regs,?_,hsign⟩
   simpa [word,width,d,Nat.mul_add,Nat.add_assoc,Nat.add_comm,Nat.add_left_comm] using h
 
-/-- One fixed-width cell is consumed and its signed contribution added
-to the global positive/negative buckets. This invokes the exact same
-qualified accumulator as the old stream consumer. -/
-theorem cell_eval (regs : Fin 8 → Bool) (pos neg tail : List Bool)
-    (w : Nat) (z : Int) (hz : z.natAbs < 2^w) :
-    ∃ t e, Eval cell t (ready regs pos neg (encodeCell w z++tail) w) e ∧
-      t ≤ 15*(w+1)+12+33*(max (max pos.length neg.length) w+1)+33 ∧
-      e.stacks 4 = tail ∧ e.stacks 5 = List.replicate (w+1) true ∧
-      (∀ i : Fin 8, i ∈ ([2,3,6,7] : List (Fin 8)) → e.stacks i = []) ∧
-      (GeographicAccumulator.totals (projectState id accPorts e)).value =
-        (GeographicAccumulator.totals (projectState id accPorts (ready regs pos neg (encodeCell w z++tail) w))).value+z := by
+open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
+
+/-- Generalize the old canonical accumulator boundary to padded incoming
+magnitudes. The existing call already handles these without a parser. -/
+private theorem paddedAccumulator_eval (d : GeographicAccumulator.Data)
+    (a : SignedTotals) (m : Nat)
+    (hp : d.stacks 0 = binaryNat a.positive)
+    (hn : d.stacks 1 = binaryNat a.negative)
+    (hm : CounterPrograms.value (d.stacks 2) = m)
+    (hc : d.stacks 3 = []) :
+    ∃ t e, Eval GeographicAccumulator.command t d e ∧
+      t ≤ 33*(max (max (d.stacks 0).length (d.stacks 1).length)
+        (d.stacks 2).length+1)+32 ∧
+      e.stacks 0 = binaryNat (a.push (d.regs 7) m).positive ∧
+      e.stacks 1 = binaryNat (a.push (d.regs 7) m).negative ∧
+      e.stacks 2 = [] ∧ e.stacks 3 = [] := by
+  cases h : d.regs 7 with
+  | false =>
+    obtain ⟨t,e,he,ht,h0,h1,h2,h3⟩ :=
+      GeographicAccumulator.callBucket_eval false d hc
+    change t ≤ 33*(max (d.stacks 0).length (d.stacks 2).length+1)+31 at ht
+    change e.stacks 0 = binaryNat (CounterPrograms.value (d.stacks 0)+CounterPrograms.value (d.stacks 2)) at h0
+    change e.stacks 1 = d.stacks 1 at h1
+    have hb : max (d.stacks 0).length (d.stacks 2).length ≤
+        max (max (d.stacks 0).length (d.stacks 1).length) (d.stacks 2).length := by omega
+    refine ⟨t+1,e,.ite_false h he,by omega,?_,?_,h2,h3⟩
+    · simpa [SignedTotals.push,h,hp,hm,GeographicAccumulator.binaryNat_value] using h0
+    · simpa [SignedTotals.push,h,hn] using h1
+  | true =>
+    obtain ⟨t,e,he,ht,h1,h0,h2,h3⟩ :=
+      GeographicAccumulator.callBucket_eval true d hc
+    change t ≤ 33*(max (d.stacks 1).length (d.stacks 2).length+1)+31 at ht
+    change e.stacks 1 = binaryNat (CounterPrograms.value (d.stacks 1)+CounterPrograms.value (d.stacks 2)) at h1
+    change e.stacks 0 = d.stacks 0 at h0
+    have hb : max (d.stacks 1).length (d.stacks 2).length ≤
+        max (max (d.stacks 0).length (d.stacks 1).length) (d.stacks 2).length := by omega
+    refine ⟨t+1,e,.ite_true h he,by omega,?_,?_,h2,h3⟩
+    · simpa [SignedTotals.push,h,hp] using h0
+    · simpa [SignedTotals.push,h,hn,hm,GeographicAccumulator.binaryNat_value] using h1
+
+def bucketState (regs : Fin 8 → Bool) (a : SignedTotals) (tape : List Bool) (w : Nat) : Data :=
+  ready regs (binaryNat a.positive) (binaryNat a.negative) tape w
+
+def cellBudget (w B : Nat) : Nat :=
+  15*(w+1)+12+33*(max (B+1) w+1)+33
+
+private theorem codec_value (bs : List Bool) :
+    CounterPrograms.value bs = GIR.Complexity.decodeCoord bs := by
+  rw [CounterPrograms.value_eq_toNat]
+  induction bs with
+  | nil => rfl
+  | cons b bs ih => cases b <;> simp [GIR.Complexity.decodeCoord,ih]
+
+/-- Direct bucket accumulation, including the canonical output words.
+The only mass premise is the existing two-bucket absolute budget. -/
+theorem cell_canonical (regs : Fin 8 → Bool) (a : SignedTotals)
+    (tail : List Bool) (w B : Nat) (z : Int)
+    (hz : z.natAbs < 2^w) (hB : a.positive+a.negative ≤ 2^B) :
+    ∃ t rf, Eval cell t (bucketState regs a (encodeCell w z++tail) w)
+      (bucketState rf (a.addInt z) tail w) ∧ t ≤ cellBudget w B := by
   let mag := GIR.Complexity.encodeCoord w z.natAbs
   let sign := decide (z < 0)
   have hw : mag.length = w := GIR.Complexity.encodeCoord_length _ _
-  obtain ⟨rf,he,hsg⟩ := extract_eval regs pos neg tail sign mag
+  obtain ⟨rf,he,hsg⟩ := extract_eval regs (binaryNat a.positive) (binaryNat a.negative)
+    tail sign mag
   rw [hw] at he
-  let d := state rf pos neg mag [] tail (List.replicate (w+1) true) [] []
-  let a := projectState id accPorts d
-  obtain ⟨t,b,hb,ht,hv,h2,h3⟩ := GeographicAccumulator.command_eval a (by rfl)
+  let d := state rf (binaryNat a.positive) (binaryNat a.negative)
+    mag [] tail (List.replicate (w+1) true) [] []
+  let localIn := projectState id accPorts d
+  have hm : CounterPrograms.value (localIn.stacks 2) = z.natAbs := by
+    change CounterPrograms.value mag = z.natAbs
+    rw [codec_value]
+    exact GIR.Complexity.decode_encodeCoord _ _ hz
+  obtain ⟨t,b,hb,ht,h0,h1,h2,h3⟩ :=
+    paddedAccumulator_eval localIn a z.natAbs rfl rfl hm rfl
+  have hsign : localIn.regs 7 = sign := hsg
+  rw [hsign] at h0 h1
   let e := embedState id accPorts d b
-  have ha := eval_liftCommand_from_state GeographicAccumulator.command 0 0 id accPorts
+  have hacc := eval_liftCommand_from_state GeographicAccumulator.command 0 0 id accPorts
     d Function.injective_id accPorts_inj hb
-  have hs : projectState id accPorts e = b := by
-    apply congrArg₂ StructuredProgram.State.mk
-    · funext i; exact embedState_register id accPorts d b Function.injective_id i
-    · funext i; exact embedState_stack id accPorts d b accPorts_inj i
-  have h4 : e.stacks 4 = tail := (embedState_stack_frame id accPorts d b 4 (by decide)).trans rfl
-  have h5 : e.stacks 5 = List.replicate (w+1) true :=
-    (embedState_stack_frame id accPorts d b 5 (by decide)).trans rfl
-  have hl : (a.stacks 2).length = w := hw
-  have ht' : t ≤ 33*(max (max pos.length neg.length) w+1)+32 := by
-    change t ≤ 33*(max (max pos.length neg.length) mag.length+1)+32 at ht
-    rwa [hw] at ht
-  have hword : CounterPrograms.value mag = z.natAbs := by
-    rw [CounterPrograms.value_eq_toNat]
-    have hd : GIR.Complexity.decodeCoord mag = z.natAbs :=
-      GIR.Complexity.decode_encodeCoord _ _ hz
-    have hcodec (bs : List Bool) : BinaryArithmetic.toNat bs = GIR.Complexity.decodeCoord bs := by
-      induction bs with
-      | nil => rfl
-      | cons bit bs ih => cases bit <;> simp [GIR.Complexity.decodeCoord,ih]
-    rw [hcodec,hd]
-  have hvalue := congrArg SignedTotals.value hv
-  rw [SignedTotals.push_value] at hvalue
-  have hsign : a.regs 7 = sign := hsg
-  have hmag : CounterPrograms.value (a.stacks 2) = z.natAbs := hword
-  rw [hsign,hmag] at hvalue
-  have hz' : (if sign then -(z.natAbs : Int) else (z.natAbs : Int)) = z := by
-    cases z <;> simp [sign]
-  rw [hz'] at hvalue
-  have h := Eval.seq he ha
-  change Eval cell _ (ready regs pos neg (encodeCell w z++tail) w) e at h
-  refine ⟨_,e,h,by omega,h4,h5,?_,?_⟩
-  · intro i hi
-    simp only [List.mem_cons,List.not_mem_nil,or_false] at hi
-    rcases hi with rfl | rfl | rfl | rfl
+  have hshape : e = bucketState e.regs (a.addInt z) tail w := by
+    apply congrArg₂ StructuredProgram.State.mk rfl
+    funext i
+    fin_cases i
+    · exact (embedState_stack id accPorts d b accPorts_inj 0).trans h0
+    · exact (embedState_stack id accPorts d b accPorts_inj 1).trans h1
     · exact (embedState_stack id accPorts d b accPorts_inj 2).trans h2
     · exact (embedState_stack id accPorts d b accPorts_inj 3).trans h3
+    · exact (embedState_stack_frame id accPorts d b 4 (by decide)).trans rfl
+    · exact (embedState_stack_frame id accPorts d b 5 (by decide)).trans rfl
     · exact (embedState_stack_frame id accPorts d b 6 (by decide)).trans rfl
     · exact (embedState_stack_frame id accPorts d b 7 (by decide)).trans rfl
-  · rw [hs,hvalue]
-    rfl
+  rw [hshape] at hacc
+  have hpl : (binaryNat a.positive).length ≤ B+1 :=
+    binaryNat_length_le (by omega)
+  have hnl : (binaryNat a.negative).length ≤ B+1 :=
+    binaryNat_length_le (by omega)
+  change t ≤ 33*(max (max (binaryNat a.positive).length (binaryNat a.negative).length)
+      mag.length+1)+32 at ht
+  rw [hw] at ht
+  have hmax : max (max (binaryNat a.positive).length (binaryNat a.negative).length) w ≤
+      max (B+1) w := by omega
+  refine ⟨_,e.regs,Eval.seq he hacc,?_⟩
+  unfold cellBudget
+  omega
+
+/-- The peek is one physical instruction. Only the presence bit is the
+outer loop guard; coefficient zeros are ordinary data. -/
+private theorem testTape_eval (regs : Fin 8 → Bool) (a : SignedTotals)
+    (tape : List Bool) (w : Nat) :
+    Eval testTape 1 (bucketState regs a tape w)
+      (bucketState (readRegs regs 0 1 tape.head?) a tape w) := by
+  exact .base (.atom _ _)
+
+def loopRegs (regs : Fin 8 → Bool) (tape : List Bool) : Fin 8 → Bool :=
+  readRegs regs 0 1 tape.head?
+
+def accumulateCells (a : SignedTotals) (xs : List Int) : SignedTotals :=
+  xs.foldl SignedTotals.addInt a
+
+theorem accumulateCells_value (a : SignedTotals) (xs : List Int) :
+    (accumulateCells a xs).value = a.value+xs.sum := by
+  induction xs generalizing a with
+  | nil => simp [accumulateCells]
+  | cons x xs ih =>
+    change (accumulateCells (a.addInt x) xs).value = a.value + (x+xs.sum)
+    rw [ih,SignedTotals.addInt_value]
+    omega
+
+/-- One complete suffix loop, with no per-term ownership query.
+The absolute reserve includes all unread contributions. -/
+theorem loop_eval (regs : Fin 8 → Bool) (a : SignedTotals) (xs : List Int)
+    (w B : Nat) (hfit : ∀ z ∈ xs, z.natAbs < 2^w)
+    (hmass : a.positive+a.negative+(xs.map Int.natAbs).sum ≤ 2^B) :
+    ∃ t rf, Eval (.while 1 (.seq cell testTape)) t
+      (bucketState (loopRegs regs (encodeTable w xs)) a (encodeTable w xs) w)
+      (bucketState rf (accumulateCells a xs) [] w) ∧
+      t ≤ (cellBudget w B+2)*xs.length+1 := by
+  induction xs generalizing a regs with
+  | nil =>
+    refine ⟨1,loopRegs regs [],.while_false ?_,by simp⟩
+    simp [bucketState,ready,state,loopRegs,encodeTable,readRegs]
+  | cons z xs ih =>
+    let tape := encodeTable w (z::xs)
+    have htape : tape = encodeCell w z++encodeTable w xs := rfl
+    have htest : (bucketState (loopRegs regs tape) a tape w).regs 1 = true := by
+      simp [bucketState,ready,state,loopRegs,htape,encodeCell,readRegs]
+    have ha : a.positive+a.negative ≤ 2^B := by omega
+    obtain ⟨t,rf,hc,ht⟩ :=
+      cell_canonical (loopRegs regs tape) a (encodeTable w xs) w B z
+        (hfit z (by simp)) ha
+    have hnext : (a.addInt z).positive+(a.addInt z).negative+
+        (xs.map Int.natAbs).sum ≤ 2^B := by
+      have h := SignedTotals.push_mass a (decide (z < 0)) z.natAbs
+      change (a.addInt z).positive+(a.addInt z).negative = _ at h
+      simp only [List.map_cons,List.sum_cons] at hmass
+      omega
+    obtain ⟨u,s,hu,huc⟩ := ih (regs := rf) (a := a.addInt z)
+      (fun v hv => hfit v (by simp [hv])) hnext
+    have hbody := Eval.seq hc (testTape_eval rf (a.addInt z) (encodeTable w xs) w)
+    have hloop := Eval.while_true htest hbody hu
+    refine ⟨_,s,hloop,?_⟩
+    simp only [List.length_cons,Nat.mul_succ]
+    omega
+
+/-- Actual compiled direct readout of all admitted cells. Both time and
+every physical trace prefix are bounded; the tape and width are supplied
+by the producer, not generated by the theorem. -/
+theorem execution (regs : Fin 8 → Bool) (a : SignedTotals) (xs : List Int)
+    (w B : Nat) (hfit : ∀ z ∈ xs, z.natAbs < 2^w)
+    (hmass : a.positive+a.negative+(xs.map Int.natAbs).sum ≤ 2^B) :
+    ∃ t rf, Trace program t
+      ((bucketState regs a (encodeTable w xs) w).withPC (some program.entry))
+      ((bucketState rf (accumulateCells a xs) [] w).withPC none) ∧
+      t ≤ (cellBudget w B+2)*xs.length+3 ∧
+      (accumulateCells a xs).value = a.value+xs.sum ∧
+      ∀ j c, j ≤ t → Trace program j
+        ((bucketState regs a (encodeTable w xs) w).withPC (some program.entry)) c →
+        dataBits c ≤ stackBits (bucketState regs a (encodeTable w xs) w).stacks+
+          (cellBudget w B+2)*xs.length+3 := by
+  obtain ⟨t,rf,he,ht⟩ := loop_eval regs a xs w B hfit hmass
+  have h := Eval.seq (testTape_eval regs a (encodeTable w xs) w) he
+  refine ⟨1+t+1,rf,compiled_halt_trace h 4 0,by omega,
+    accumulateCells_value a xs,?_⟩
+  intro j c hj hc
+  have hs := trace_dataBits program hc
+  change dataBits c ≤ stackBits (bucketState regs a (encodeTable w xs) w).stacks+j at hs
+  omega
 
 /-- All actual configurations of the compiled readout are bounded by
 the initially allocated tape plus the measured trace length. This
@@ -197,6 +323,9 @@ theorem prefix_space (d : Data) (n : Nat) (e : Data)
   omega
 
 #print axioms extract_eval
-#print axioms cell_eval
+#print axioms cell_canonical
+#print axioms accumulateCells_value
+#print axioms loop_eval
+#print axioms execution
 #print axioms prefix_space
 end GIR.Complexity.DenseOwnedReadout
