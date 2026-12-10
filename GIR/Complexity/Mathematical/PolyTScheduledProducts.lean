@@ -1,5 +1,6 @@
 import GIR.Complexity.Polynomial.PolyTBoundedProduct
 import GIR.Complexity.Mathematical.ProducerResources
+import GIR.Counting.FactorDescriptors
 
 /-! Scheduled product prefixes fit a fixed polynomial in the already
 proved producer dimension. No new asymptotic estimate or physical
@@ -9,6 +10,55 @@ open Groundwork GIR.Counting GIR.Algebra GIR.Scheme GIR.Geography GIR.RobustRetr
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open ProducerResources PolyTBoundedProduct
+
+/-- The recovered semantic descriptor traversal evaluates to exactly the
+existing ordered cluster factors. Keep this bridge downstream of counting. -/
+theorem factorDescriptors_clusterFactors (s : Scheme I H) (eta : H) (axis color : Nat)
+    (selected : List (I × Bool)) (x : Nat → Bool) :
+    (factorDescriptors s axis color selected).map (factorDescriptorValue s eta axis selected x) =
+      (GIR.Complexity.clusterFactors s eta axis color selected x).map some := by
+  simpa only [GIR.Complexity.clusterFactors] using
+    factorDescriptors_values s eta axis color selected x
+
+/-- Typed row bound recovered from #221's row dimensions, using the
+compiler's existing binary-natural/list encoding rather than its old archive. -/
+theorem prepared_rows_len (p : Prepared) (N W C : Nat)
+    (hn : p.placement.variables.length ≤ N)
+    (hw : ∀ row ∈ p.placement.variables, row.length ≤ W)
+    (hc : ∀ row ∈ p.placement.variables, ∀ c ∈ row, Nat.size c ≤ C) :
+    len p.placement.variables ≤ N*(W*(3*C+4)+4)+2 := by
+  have hrow : ∀ row ∈ p.placement.variables, len row + 2 ≤ W*(3*C+4)+4 := by
+    intro row hr
+    have h := list_len_bound row (3*C+4) (by
+      intro c hm
+      have hs := hc row hr c hm
+      rw [len_nat]
+      omega)
+    have hm := Nat.mul_le_mul_right (3*C+4) (hw row hr)
+    omega
+  exact (list_len_bound _ _ hrow).trans
+    (Nat.add_le_add_right (Nat.mul_le_mul_right _ hn) 2)
+
+/-- Selected coordinates retain the actual row order; their encoded size
+is bounded directly by the same coordinate widths and row count. -/
+theorem prepared_column_len (p : Prepared) (axis N C : Nat)
+    (hn : p.placement.variables.length ≤ N)
+    (ha : ∀ row ∈ p.placement.variables, axis < row.length)
+    (hc : ∀ row ∈ p.placement.variables, ∀ c ∈ row, Nat.size c ≤ C) :
+    len (p.placement.variables.map fun row => row[axis]!) ≤ N*(3*C+4)+2 := by
+  have h := list_len_bound (p.placement.variables.map fun row => row[axis]!) (3*C+4) (by
+    intro c hm
+    obtain ⟨row,hr,rfl⟩ := List.mem_map.mp hm
+    have hi := ha row hr
+    have hs := hc row hr row[axis] (List.getElem_mem hi)
+    rw [getElem!_pos row axis hi, len_nat]
+    omega)
+  rw [List.length_map] at h
+  exact h.trans (Nat.add_le_add_right (Nat.mul_le_mul_right _ hn) 2)
+
+#print axioms factorDescriptors_clusterFactors
+#print axioms prepared_rows_len
+#print axioms prepared_column_len
 
 def prefixBudget (M : Nat) : Nat :=
   M * (M * (3*(M+1)+4) + 3*M + 16) + 2
