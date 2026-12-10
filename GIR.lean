@@ -1,4 +1,4 @@
-/-! Public import root. No final ETH theorem is asserted. -/
+/- Public import root. No final ETH theorem is asserted. -/
 import GIR.CNF.Semantics
 import GIR.Geography.Certification
 import GIR.Geography.SplitAdviceSoundness
@@ -19,6 +19,7 @@ import GIR.SAT.OccurrenceBounds
 import GIR.SAT.OccurrenceMultiplicity
 import GIR.Counting.ModelCountEquality
 import GIR.Counting.AxisIndependentPolynomial
+import GIR.Counting.OwnershipQuotient
 import GIR.Counting.CoefficientSum
 import GIR.Results.ExactLeaf
 import GIR.Results.ExactSparsification

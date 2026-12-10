@@ -1,4 +1,4 @@
-import GIR.Algebra.OwnershipQuotient
+import GIR.Algebra.OwnershipInterpretation
 import GIR.Counting.PolynomialInterpretation
 
 namespace GIR.Counting

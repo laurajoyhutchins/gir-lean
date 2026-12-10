@@ -58,7 +58,7 @@ theorem schemeLinearPart_mass (s : Scheme I H) (eta : H) (axis : Nat)
     coefficientMass (schemeLinearPart s eta axis remote i x) ≤
       (if remote then 0 else (s.adviceConstant eta i).natAbs) +
         ((s.terms i).map fun t => t.coefficient.natAbs).sum := by
-  unfold schemeLinearPart
+  simp only [schemeLinearPart_unfold]
   have h := linearFold_mass (s.terms i) axis remote x
     (scalar s.width (if remote then 0 else s.adviceConstant eta i))
   cases remote <;> simpa [coefficientMass_scalar] using h
