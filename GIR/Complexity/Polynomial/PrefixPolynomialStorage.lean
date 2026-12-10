@@ -186,9 +186,9 @@ theorem sumPrefix_encoded_le (u D B C : Nat) (emit : α → Option Poly)
   have hk : KeysWithin (BoundedKey u D) (sumPrefix emit xs i) ∧
       (keys (sumPrefix emit xs i)).Nodup := by
     unfold sumPrefix
-    apply foldl_preserves _ (fun a => KeysWithin (BoundedKey u D) a ∧ (keys a).Nodup)
+    apply GIR.foldl_preserves (fun a => KeysWithin (BoundedKey u D) a ∧ (keys a).Nodup) _
     · simp [KeysWithin,keys]
-    · intro x hx a ha
+    · intro a x hx ha
       cases he : emit x with
       | none => exact ha
       | some p =>
@@ -231,9 +231,9 @@ theorem sumNext_admission (u D B C : Nat) (emit : α → Option Poly)
       (keys (pre.foldl (fun a y => match emit y with
         | none => a
         | some p => add a p) [])).Nodup := by
-    apply foldl_preserves _ (fun a => KeysWithin (BoundedKey u D) a ∧ (keys a).Nodup)
+    apply GIR.foldl_preserves (fun a => KeysWithin (BoundedKey u D) a ∧ (keys a).Nodup) _
     · simp [KeysWithin,keys]
-    · intro y hy a ha
+    · intro a y hy ha
       cases he : emit y with
       | none => exact ha
       | some p =>
