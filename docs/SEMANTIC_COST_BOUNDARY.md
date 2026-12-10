@@ -109,3 +109,14 @@ The earlier focused run 48441020491 did build GIRHostSize and report
 only propext, Classical.choice, Quot.sound for exists_tm_size. The
 full probe failed on two upstream list proof scripts and the terminal
 adapter; compatibility repairs are recorded separately.
+
+## First native GIR operation (candidate)
+
+PolyTSignedTotals.addInt_poly uses PolyT.of_wd to transfer a certificate
+for the ordinary pair-of-naturals encoding to the actual existing GIR
+SignedTotals.addInt operation. Its sign test, magnitude and natural
+addition are imported primitives. addInt_exact reuses the original GIR
+algebraic theorem. This is one real accumulator callback, not the full
+ownership-filtered traversal; the latter still requires a certificate
+for owner and a prefix representation-size bound. The module is not
+imported by the default GIR root. The focused research target includes it.
