@@ -60,6 +60,78 @@ theorem prepared_column_len (p : Prepared) (axis N C : Nat)
 #print axioms prepared_rows_len
 #print axioms prepared_column_len
 
+/-- Typed selector dimensions recovered from #233. Charge each actual
+slot occurrence, not deduplicated variable IDs. No block/key archive
+is generated or assumed preloaded. -/
+def selectorMaskBound (W : Nat) : Nat :=
+  W*(max (len true) (len false)+2)+2
+
+theorem selector_mask_len (u : Mask) (W : Nat) (hw : u.length ≤ W) :
+    len u ≤ selectorMaskBound W := by
+  have h := list_len_bound u (max (len true) (len false)+2) (by
+    intro v _
+    cases v
+    · exact Nat.add_le_add_right (Nat.le_max_right _ _) _
+    · exact Nat.add_le_add_right (Nat.le_max_left _ _) _)
+  exact h.trans (Nat.add_le_add_right (Nat.mul_le_mul_right _ hw) 2)
+
+/-- The guard reads the mask and variable ID of every slot in its
+original order. V is the binary width of the ID, not its unary value. -/
+theorem selector_slots_len (b : List Slot) (W V B : Nat)
+    (hb : b.length ≤ B)
+    (hs : ∀ s ∈ b, s.mask.length ≤ W ∧ Nat.size s.edge.2 ≤ V) :
+    len (b.map fun s => (s.mask,s.edge.2)) ≤
+      B*(selectorMaskBound W+3*V+10)+2 := by
+  have h := list_len_bound (b.map fun s => (s.mask,s.edge.2))
+    (selectorMaskBound W+3*V+10) (by
+      intro t ht
+      obtain ⟨s,hm,rfl⟩ := List.mem_map.mp ht
+      have hm' := selector_mask_len s.mask W (hs s hm).1
+      have hv := (hs s hm).2
+      rw [len_pair,len_nat]
+      omega)
+  rw [List.length_map] at h
+  exact h.trans (Nat.add_le_add_right (Nat.mul_le_mul_right _ hb) 2)
+
+/-- Only the first slot supplies the two labels used by localChecks.
+The empty block contributes no label pair. Bound the actual projection,
+without duplicating the labels at every slot or every key. -/
+theorem selector_labels_len (b : List Slot) (W C : Nat)
+    (hs : ∀ s ∈ b, s.labels.1.length ≤ W ∧ s.labels.2.length ≤ W ∧
+      (∀ c ∈ s.labels.1, Nat.size c ≤ C) ∧
+      (∀ c ∈ s.labels.2, Nat.size c ≤ C)) :
+    len ((b.take 1).map Slot.labels) ≤ 2*(W*(3*C+4)+2)+10 := by
+  have address (a : List Nat) (ha : a.length ≤ W)
+      (hc : ∀ c ∈ a, Nat.size c ≤ C) : len a ≤ W*(3*C+4)+2 := by
+    have h := list_len_bound a (3*C+4) (by
+      intro c hm
+      have hc' := hc c hm
+      rw [len_nat]
+      omega)
+    exact h.trans (Nat.add_le_add_right (Nat.mul_le_mul_right _ ha) 2)
+  cases b with
+  | nil =>
+    simp only [List.take_nil,List.map_nil,len_nil]
+    omega
+  | cons s bs =>
+    obtain ⟨hl,hr,hcl,hcr⟩ := hs s (by simp)
+    have h₁ := address s.labels.1 hl hcl
+    have h₂ := address s.labels.2 hr hcr
+    change len [s.labels] ≤ _
+    rw [len_cons,len_pair,len_nil]
+    omega
+
+/-- Preserve the original block/key multiplicity. This is the existing
+semantic domain count, not a new materialized Cartesian product. -/
+theorem selector_visits (p : Prepared) :
+    (hintDomains p).length = p.blocks.length*p.keys.length :=
+  hintDomains_width p
+
+#print axioms selector_mask_len
+#print axioms selector_slots_len
+#print axioms selector_labels_len
+#print axioms selector_visits
+
 def prefixBudget (M : Nat) : Nat :=
   M * (M * (3*(M+1)+4) + 3*M + 16) + 2
 
