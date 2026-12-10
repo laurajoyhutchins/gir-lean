@@ -39,11 +39,15 @@ theorem comparisons_le (e : Exponent) (p : Poly) : comparisons e p ≤ p.length 
     by_cases h : e = f <;> simp [comparisons,h] <;> omega
 
 /-- Multiplication can reuse this exact insertion at every nested fold. -/
-def scanMul (p q : Poly) : Poly := p.foldl (fun acc (e,c) =>
-  q.foldl (fun acc (f,v) => scan (List.zipWith (·+·) e f) (c*v) [] acc) acc) []
+def scanMul (p q : Poly) : Poly :=
+  productRows (fun e c acc => scan e c [] acc) p q []
 
 theorem scanMul_value (p q : Poly) : scanMul p q = mul p q := by
-  simp [scanMul,mul,productRows,productRow,productStep,insert_value]
+  have h : (fun e c acc => scan e c [] acc) = insertTerm := by
+    funext e c acc
+    exact insert_value e c acc
+  unfold scanMul mul
+  rw [h]
 
 example : scan [1] 3 [] [([2],7),([1],-3),([1],9)] = [([2],7),([1],9)] := by decide
 example : scan [1] 0 [] [([2],7)] = [([2],7)] := by decide
