@@ -52,8 +52,9 @@ def select(changes, read_old, read_new, probe_exists, deleted_importers):
     for status, path in changes:
         if path.startswith(OPTIONAL):
             if path.endswith(".lean"):
-                targets.add("AnthropicProbe") if probe_exists else None
-                if not probe_exists:
+                if probe_exists:
+                    targets.add("AnthropicProbe")
+                else:
                     broad = True
         elif path == "lakefile.lean":
             if status == "M" and probe_exists and lake_core(read_old(path)) == lake_core(read_new(path)):
@@ -67,7 +68,7 @@ def select(changes, read_old, read_new, probe_exists, deleted_importers):
         elif path.startswith(("scripts/", ".github/workflows/")):
             broad = True
         elif path in ROOTS:
-            old = umbrella(read_old(path)) if status == "M" else None
+            old = umbrella(read_old(path).replace("/-!", "/-")) if status == "M" else None
             new = umbrella(read_new(path)) if status == "M" else None
             if old is None or new is None or not old <= new:
                 broad = True
@@ -108,9 +109,8 @@ def main():
         pattern = re.compile(r"\bimport\s+(?:all\s+)?(?:" +
                              "|".join(re.escape(x) for x in sorted(deleted)) +
                              r")(?![A-Za-z0-9_.])")
-        return [str(p.relative_to(ROOT)) for p in ROOT.rglob("*.lean")
-                if ".lake" not in p.parts and ".git" not in p.parts
-                and pattern.search(p.read_text())]
+        return [p for p in git("ls-files", "-z", "*.lean").split("\0")
+                if p and (ROOT / p).is_file() and pattern.search((ROOT / p).read_text())]
     targets = select(changes, lambda p: git("show", f"{base}:{p}"),
                      lambda p: (ROOT / p).read_text(), probe_exists, importers)
     print("\n".join(targets))

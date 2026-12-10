@@ -17,6 +17,11 @@ class FocusedTargets(unittest.TestCase):
             {"GIR.lean": "import GIR.A\n"},
             {"GIR.lean": "import GIR.A\nimport GIR.B\n"}), ["GIR.B"])
 
+    def test_repaired_root_comment(self):
+        self.assertEqual(self.targets([("M", "GIR.lean")],
+            {"GIR.lean": "/-! Old header -/\nimport GIR.A\n"},
+            {"GIR.lean": "/- New header -/\nimport GIR.A\nimport GIR.B\n"}), ["GIR.B"])
+
     def test_root_removal(self):
         self.assertEqual(self.targets([("M", "GIR.lean")],
             {"GIR.lean": "import GIR.A\n"},
