@@ -109,6 +109,7 @@ import GIR.RobustRetrieval.Coefficient
 import GIR.Complexity.Polynomial.ClauseStructuralCost
 import GIR.Complexity.Geography.CoefficientWork
 import GIR.Complexity.Asymptotics.DFSResourceArithmetic
+import GIR.Complexity.Asymptotics.ScheduledVisitBounds
 import GIR.Complexity.Representation.PreparedBatchProduction
 import GIR.Complexity.Polynomial.PreparedClusterProduction
 import GIR.Complexity.Geography.PreparedCoefficientWork
