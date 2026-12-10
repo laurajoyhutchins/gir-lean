@@ -35,6 +35,7 @@ private theorem accessRegs_inj : Function.Injective accessRegs :=
 
 /-- Exact stack vector after the offset loop. The binary counter has
 been consumed to zero, but its original bit width is preserved. -/
+set_option maxHeartbeats 2000000 in
 theorem prepareOffset_eval (regs : Fin 11 → Bool) (w i : Nat)
     (tape incoming idx : List Bool) (hi : CounterPrograms.value idx = i) :
     ∃ t rf rest,
@@ -213,10 +214,15 @@ theorem command_eval (regs : Fin 11 → Bool) (w : Nat) (pre post : List Int)
   obtain ⟨rf,hc⟩ := closeCell_eval_link s' p new q rest
   rw [hl,hn] at hc
   have h := Eval.seq hp (Eval.seq hs (Eval.seq ha hc))
-  refine ⟨_,rf,rest,?_,hz,hr,?_⟩
-  · simpa only [start,result,htab,htab',inc] using h
-  · unfold updateAllowance
-    omega
+  let bits := pre.length*(w+1)+(w+1)
+  let total := t+(5*bits+7+(u+(3*bits+7)))
+  have htotal : Eval command total (start regs w (pre++z::post) v idx)
+      (result rf w (pre++(z+v)::post) rest) := by
+    simpa only [start,result,htab,htab',inc,total,bits] using h
+  refine ⟨total,rf,rest,htotal,hz,hr,?_⟩
+  unfold updateAllowance total bits
+  rw [show (pre.length+1)*(w+1) = pre.length*(w+1)+(w+1) by simp [Nat.add_mul]]
+  omega
 
 /-- Compiled trace of the actual fixed linked program. -/
 theorem program_execution (regs : Fin 11 → Bool) (w : Nat) (pre post : List Int)
