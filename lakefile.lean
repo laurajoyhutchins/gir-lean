@@ -15,3 +15,10 @@ lean_lib OAI where
 lean_lib GIR
 
 lean_lib GIRTests
+
+/-- Optional reuse experiment; not a default target. -/
+lean_lib AnthropicProbe where
+  srcDir := "vendor/anthropic"
+  roots := #[`AnthropicProbe, `ToTuring, `StepMachines, `Groundwork, `StepMachineStatements, `NetworkStatements, `ThreeSatStatement]
+  globs := #[.one `AnthropicProbe]
+  leanOptions := #[⟨`autoImplicit, false⟩, ⟨`relaxedAutoImplicit, false⟩]

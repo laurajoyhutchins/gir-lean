@@ -1,0 +1,185 @@
+{
+  "upstream": "https://github.com/anthropics/formal-math",
+  "revision": "6bb031d7ecd6f25331359cd20e5d4333f389da9b",
+  "license": "Apache-2.0",
+  "upstreamLean": "v4.33.1",
+  "upstreamMathlib": "0df444a360eaa60ab8c11dca51a86af692955474",
+  "status": "unmodified source snapshot; target-toolchain qualification pending",
+  "files": [
+    {
+      "path": "vendor/anthropic/Groundwork/Net/Defs.lean",
+      "source": "eth/proof/networks/Groundwork/Net/Defs.lean",
+      "gitBlob": "e927df137cf9c335d46656ae57c20bb96ace178d"
+    },
+    {
+      "path": "vendor/anthropic/NetworkStatements.lean",
+      "source": "eth/proof/statements/NetworkStatements.lean",
+      "gitBlob": "c5e5cb37c94abf32abdcbaa63698939c0ce81da3"
+    },
+    {
+      "path": "vendor/anthropic/StepMachineStatements.lean",
+      "source": "eth/proof/statements/StepMachineStatements.lean",
+      "gitBlob": "30a1272b9de23707476bdefc8e28b070b0ce7ab7"
+    },
+    {
+      "path": "vendor/anthropic/StepMachines/Prog/Chunks.lean",
+      "source": "eth/proof/machines/StepMachines/Prog/Chunks.lean",
+      "gitBlob": "2ab3e7e9d6bd0bf471d56e322e6cd4f2c800dd19"
+    },
+    {
+      "path": "vendor/anthropic/StepMachines/Prog/Range.lean",
+      "source": "eth/proof/machines/StepMachines/Prog/Range.lean",
+      "gitBlob": "1b54d07dbd1e21ef1cffed92f9f3c296157b04ce"
+    },
+    {
+      "path": "vendor/anthropic/StepMachines/Prog/Stepped.lean",
+      "source": "eth/proof/machines/StepMachines/Prog/Stepped.lean",
+      "gitBlob": "00c3a89e9e5d3c1fc0b0171908ace4209c29c983"
+    },
+    {
+      "path": "vendor/anthropic/ThreeSatStatement.lean",
+      "source": "eth/proof/statements/ThreeSatStatement.lean",
+      "gitBlob": "83b93a0bc6c13dcad3b2271a96043bf7e1beb3b6"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Bound.lean",
+      "source": "eth/proof/machines/ToTuring/Bound.lean",
+      "gitBlob": "6ba5402da109da0b2bf708d27e7ce0a442074922"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Closure/Basic.lean",
+      "source": "eth/proof/machines/ToTuring/Closure/Basic.lean",
+      "gitBlob": "db6a648e16fe55f42628bae5463bc14d0eaeaff9"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Closure/Cases.lean",
+      "source": "eth/proof/machines/ToTuring/Closure/Cases.lean",
+      "gitBlob": "826b13ae38da2064a34ccd8cdad39fa12481659c"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Closure/Fold.lean",
+      "source": "eth/proof/machines/ToTuring/Closure/Fold.lean",
+      "gitBlob": "a066a3fe908b6408810cb4922b294b210f149de9"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Enc.lean",
+      "source": "eth/proof/machines/ToTuring/Enc.lean",
+      "gitBlob": "79d5b5ee29919b667fbd9c4c13b7df7f1ac67e49"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/EncLemmas.lean",
+      "source": "eth/proof/machines/ToTuring/EncLemmas.lean",
+      "gitBlob": "c6f00e5f2b8adf6e140582d0a075ca49f90f3029"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/Bool.lean",
+      "source": "eth/proof/machines/ToTuring/Lib/Bool.lean",
+      "gitBlob": "2ef2d556bfc1d14e3f973832a4b6d64167b32adc"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/Int.lean",
+      "source": "eth/proof/machines/ToTuring/Lib/Int.lean",
+      "gitBlob": "54bb051a40ef6d280ddea9b5afb3fd98556b9478"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/List1.lean",
+      "source": "eth/proof/machines/ToTuring/Lib/List1.lean",
+      "gitBlob": "dc1d65dff00dc97127ca540aabe195d646915c5e"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/List1b.lean",
+      "source": "eth/proof/machines/ToTuring/Lib/List1b.lean",
+      "gitBlob": "555736e0b6b3bf5902f8989236867d579fcaa028"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/List2.lean",
+      "source": "eth/proof/machines/ToTuring/Lib/List2.lean",
+      "gitBlob": "3957a2374a6cf88fb808c2fc3b34bf2dc4a156c7"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/List3.lean",
+      "source": "eth/proof/machines/ToTuring/Lib/List3.lean",
+      "gitBlob": "d88b0f0cef625fc3a0260a5c6193fd171a553566"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/Nat1.lean",
+      "source": "eth/proof/machines/ToTuring/Lib/Nat1.lean",
+      "gitBlob": "0394df48b890544f55fbc5b8eadc7751e24dc0ce"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/Nat1b.lean",
+      "source": "eth/proof/machines/ToTuring/Lib/Nat1b.lean",
+      "gitBlob": "7e580117110c0ff6d62c941d86ed3aaa2a276265"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/Nat2.lean",
+      "source": "eth/proof/machines/ToTuring/Lib/Nat2.lean",
+      "gitBlob": "f0713cd2ba11d1f9c5f96fb1ab4ff2fce04b8dca"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/Table.lean",
+      "source": "eth/proof/machines/ToTuring/Lib/Table.lean",
+      "gitBlob": "fb71c653d85db63ba76c43be0d529e6c5a9eddd3"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/Unary.lean",
+      "source": "eth/proof/machines/ToTuring/Lib/Unary.lean",
+      "gitBlob": "1ab5fee7ba72b5e261b8fe6d94e900ad64c50f62"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Machine/Host.lean",
+      "source": "eth/proof/machines/ToTuring/Machine/Host.lean",
+      "gitBlob": "5a832eb10cbd0ac3f1f2b142bd4e7972d653ae51"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Machine/Lift.lean",
+      "source": "eth/proof/machines/ToTuring/Machine/Lift.lean",
+      "gitBlob": "025223a56a6ecaf2eb7471e7ab30b50f15166d8f"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Poly/IsPoly.lean",
+      "source": "eth/proof/machines/ToTuring/Poly/IsPoly.lean",
+      "gitBlob": "62947b8e58187711f01595daee48c4aaf8e9715b"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/PolyT.lean",
+      "source": "eth/proof/machines/ToTuring/PolyT.lean",
+      "gitBlob": "930a8baf352cab6a466081b9bfb846172cbef832"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/TM/Frag.lean",
+      "source": "eth/proof/machines/ToTuring/TM/Frag.lean",
+      "gitBlob": "8b1025a6039178e133c72bbf8ca03d1ee6852d08"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/TM/Move.lean",
+      "source": "eth/proof/machines/ToTuring/TM/Move.lean",
+      "gitBlob": "c6af4c0582808cebd214c492814d87639cd1bdd5"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/TM/Ops.lean",
+      "source": "eth/proof/machines/ToTuring/TM/Ops.lean",
+      "gitBlob": "0533348d84500c9a4f9d117fd21221967cd5768f"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/TM/Rename.lean",
+      "source": "eth/proof/machines/ToTuring/TM/Rename.lean",
+      "gitBlob": "c3e572a31d4f44013eb4707b724ece3425119ae7"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/TM/Run.lean",
+      "source": "eth/proof/machines/ToTuring/TM/Run.lean",
+      "gitBlob": "733c33018cfa886de2b694a4389d21a44403338f"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/TM/Stacks.lean",
+      "source": "eth/proof/machines/ToTuring/TM/Stacks.lean",
+      "gitBlob": "2c7559448914c18e1e2b68e242d545da7d900ae7"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/TM/Tree.lean",
+      "source": "eth/proof/machines/ToTuring/TM/Tree.lean",
+      "gitBlob": "83de5b643c92ae007a072696609a0ae6b0dc3a76"
+    }
+  ]
+}

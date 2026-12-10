@@ -1,70 +1,61 @@
-# Semantic cost boundary (candidate)
+# Reuse-first semantic complexity boundary
 
-Base: #244, e7342ad19d973e9176298bf8a01d9426983eb2e5.
+PR #247 is redirected to qualify existing infrastructure instead of
+extending its unqualified bespoke CostedPlan prototype (removed from
+the branch, preserved in Git history).
 
-The proof of GIR should specify executable operations, their mathematical
-semantics and their size-sensitive resource bounds. It should not assign
-registers, restore workspaces, or choose the physical instruction sequence
-for each mathematical operation.
+## Imported experiment
 
-## First step
+35 unchanged Lean modules from Anthropic formal-math
+6bb031d7ecd6f25331359cd20e5d4333f389da9b under vendor/anthropic.
+The original license and notice are retained. SOURCES.json records
+each source path and Git blob. The module paths are preserved; the
+isolated optional Lake target does not enter the default GIR build.
+The original toolchain is Lean 4.33.1, Mathlib
+0df444a360eaa60ab8c11dca51a86af692955474; GIR uses 4.34.1,
+d13f23b723b8a846827a245b89c10fc7d3f11612.
+Do not change GIR's toolchain to accommodate this probe.
 
-CostedPlan.Plan packages a fixed macro, a typed semantic function, a source
-visit bound, and a refinement proof for every state satisfying its input
-representation contract. CostedPlan.compose links actual output to actual
-input with a single generic proof. CostedPlan.primitive uses the existing
-CoarseSimulation compiler and polynomial simulation bound. The binomial
-adapter reuses binomial_block without adding arithmetic instructions.
+Run: lake build AnthropicProbe
+The probe exercises fun_prop for signed arithmetic, imports list/table
+and stepped computation support, and audits key axioms. This is a
+candidate target; it has not been kernel checked on the GIR toolchain.
 
-This is a narrow interface prototype, not an automatic compiler for Lean.
-In particular, physical layouts are still chosen by backend adapters;
-sequential composition requires the exact same intermediate boundary.
-The binomial adapter requires preloaded unary arguments and does not
-establish a general ABI or a raw-input preparation theorem.
+## Reuse mapping
 
-## Cutover criteria
+- ToTuring.PolyT / Closure: typed functions, composition, cases,
+  bounded folds with a resource invariant.
+- Lib: binary naturals, integers, Boolean and list operations, tables.
+- Poly.IsPoly: stepped init/step/out polynomial-time certificates.
+- Machine.Host: construction of one fixed Mathlib machine from those
+  certificates; no manually allocated GIR-specific registers.
 
-1. Define shared representations of signed binary integers, Boolean vectors,
-   bounded arrays/records and list cursors. Treat encoding size and operand
-   width as mathematical proof obligations, but keep port assignments and
-   framing in the backend.
-2. Lift the shared measured iteration machinery (#229) to semantic
-   boundaries, including the actual ordered-prefix invariant and loop
-   guard. Charge guards, copying, allocation and cleanup, and do not
-   replace enumeration with a host oracle.
-3. Provide hygienic layout allocation, generic framing/relocation and
-   scoped temporaries. Prove these once against the same finite-alphabet
-   backend. Keep static code and polynomial overhead independent of
-   the input-selected GIR parameters.
-4. Adapt already qualified arithmetic, retrieval and dense coefficient
-   operations. Use the canonical ownership quotient and dense work where
-   the convergence branches select them; do not revive obsolete sparse
-   insertion services.
-5. Express raw input preparation, sparsification, occurrence reduction,
-   geographic generation and accumulation as semantic plans, with
-   a checked relation to the existing total exact computation. Bound
-   every reachable resource dimension and all actual primitive visits.
-6. Apply the coarse uniform simulation theorem to one fixed compiled
-   program with actual encoded inputs and outputs. No preloaded stream,
-   uncharged preparation, free cost function, oracle or external fuel.
+The import closure still contains upstream paper-level statements
+and a network definitions module. Keep them isolated; do not rely on
+upstream paper-specific correctness theorems as GIR assumptions.
 
-## Retirement rule
+## Actual remaining adaptation
 
-Do not delete qualified physical proofs simply because they are low-level.
-Reuse the generic backend theorems; retire GIR-specific framing, relocation,
-controller reset and exact trace arithmetic only after replacement
-contracts preserve exact output, termination and the uniform resource
-bound. In particular #215 and #242 identify desirable eventual reductions
-in manual port plumbing, not deletions authorized by this prototype.
+Host.exists_tm restricts reachable state size to polynomial in input
+length and the result to Bool. Generalize the existing host bound to
+a polynomial in both encoded input length and reachable state size,
+times the number of abstract steps, and generalize the output epilogue
+to an encoded natural count. Prove the bound for the same fixed machine
+and all admitted inputs; account for representation size, copying,
+initialization, output and all intermediate states. An existence theorem
+must witness one finite machine independent of input and selected
+parameters. Do not claim executable extraction from PolyT (a Prop)
+without additional work: the high-level GIR program remains the actual
+executable whose refinement must be demonstrated.
 
-The first migration target is a small arithmetic/collection pipeline, then
-one measured iterator, before changing the full geographic producer.
-Do not fork the active #206/#244 or dense cutover workers.
+Then certify a small GIR fold against PolyT, using coefficient-width
+and prefix invariants already in GIR. Reuse measured iteration #229 and
+existing uniform envelopes for the actual stepped execution. No preloaded
+contraction stream, unit-cost unbounded primitive, external fuel or
+reference counting oracle may close the final bound.
 
-## Qualification
-
-The two candidate Lean modules must receive a focused kernel check and
-axiom audit on the pinned Lean toolchain. They are not wired into the
-public import root until focused qualification. Full kernel replay is
-the milestone gate; this prototype does not assert a verified new
-end-to-end runtime theorem.
+Only after this vertical slice qualifies should we decide whether the
+external backend supersedes manual machine plumbing. Keep existing
+qualified machine proofs and active integration branches intact.
+Full kernel qualification is a milestone gate; focused proof and axiom
+checks are the development gate.
