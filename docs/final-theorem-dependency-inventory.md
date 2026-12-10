@@ -45,3 +45,74 @@ The tool is a candidate until exact pinned Lean replay succeeds. No counts or qu
 ## Focused local regression (2026-12-10)
 
 Restored the three library compiler archive parts and verified `PARTS.sha256`; Lean 4.34.1, commit `5045d0056413266e57c625dcd7c365b10e377c52`. The audit source matched Git blob `5d4aa0a7e88781ae3ebd0edf8b8e0d1fac96a206`. `python3 scripts/test_declaration_closure.py` passed locally (1 test, 3.768 seconds; test SHA256 `3cad78187872d5f2d0a597a357ee7f51f153be3c5842ba7d52f9875fd0498b4d`). The regression substitutes only the imports and roots of the actual audit, builds a synthetic imported GIR module and checks proof-only references, opaque values, constructors, recursors, deduplicated closure counts, axiom reports and rejection of a missing root. It is not a replay of the three project roots. The original focused run 48609654310 was cancelled; full milestone run 48609653592 was skipped. No actual GIR closure counts or qualification receipts are claimed. Run the real inventory after its imported modules qualify; no new CI workflow or manual full replay is introduced.
+
+## Pinned source import audit (2026-12-10)
+
+Source revision: `5b5bd1d82e6871c754e7a1d487bf68d6819fe1ea` (this PR before this documentation update).
+Recursive Git tree was untruncated. There were 486 GIR modules below GIR/.
+The union of local import closures of the three root modules was fetched
+completely (177 modules, zero failed blob requests), with import syntax
+matched as in scripts/check_dependencies.py. These counts include the root
+module, exclude external modules and are not elaborated declaration counts.
+
+| Root module | Local modules | GIR.Complexity.Machine modules |
+| --- | ---: | ---: |
+| Composition.UniformCount | 132 | 0 |
+| Mathematical.UniformResourceEnvelope | 169 | 4 |
+| Representation.PolyTScheduledConsumer | 95 | 0 |
+| Intersection of all three | 88 | 0 |
+| Union | 177 | 4 |
+
+309 GIR modules lie outside this provisional module union. That is not an
+unused-declaration count, nor authorization for deletion. The missing
+end-to-end producer/host and acceptance roots can enlarge the union.
+
+### Concrete extraction targets
+
+1. **Visit arithmetic independent of the DFS implementation.**
+   Mathematical/UniformCount imports Machine/ScheduledDFS for the
+   uniform_visit_envelope result; Mathematical/UniformResourceEnvelope
+   also uses that result. ScheduledDFS contains four pure bound lemmas:
+   visitExponent_sublinear, rounded_visit_bound, visitPrefactor_polynomial,
+   uniform_visit_envelope. Their prerequisites include
+   scheduled_sparse_rate_sublinear (Asymptotics/UniformGrowth),
+   scheduleThreshold_quadratic (Composition/UniformTerminalDensity) and
+   depthConstant_three (Composition/VendoredOperationalContracts).
+   Extract the last arithmetic fact to a mathematical owner using the
+   original SparseCharging definition, then move the four bound lemmas
+   together. Preserve declaration names and proof bodies if possible; no
+   alias or second proof. Leave execution declarations in ScheduledDFS.
+   Remove the import of Machine/ScheduledDFS from mathematical consumers
+   only after exact focused replay, and audit reverse dependencies.
+   This is a candidate route to severing ScheduledDFS, RawInputLoader
+   and RegisterDFSCore from the mathematical envelope's local import
+   closure. Do not claim that its current legacy execution callers
+   have been replaced.
+
+2. **Separate the rate from the serialized consumer allowance.**
+   Mathematical/UniformCount.consumerAllowance uses
+   ScheduledStreamInput.inputBound and timeBound. Its
+   geographicCharge_uniform invokes CoarseStreamEnvelope.uniform_preloaded_rate.
+   CoarseStreamEnvelope also owns representation-independent results
+   (fixed_power_sublinear, numeric_dimensions_le, upperExponent_le_succ)
+   used by ProducerResources and UniformResourceEnvelope. Move these
+   generic facts to their appropriate mathematical owners without
+   re-proving them; preserve existing legacy rate theorems for their
+   live callers. The typed route already has scheduledInput_len and
+   scheduled_consumer_execution and does not import a GIR machine module.
+   Connect its actual generation and consumption to the mathematical
+   support/mass/visit envelope before retiring the serialized route.
+
+3. **Keep the existing uniform composition.**
+   ProducerResources.uniform_producerDimension already gives one
+   sublinear exponent and a fixed polynomial bound; the aggregate
+   uniform_polynomial_charged_count already absorbs arbitrary fixed
+   polynomial overhead. Reuse these theorems, rather than proving a
+   new asymptotic bound per compiler operation. A charge domination
+   theorem for the actual raw-input computation is still required.
+
+The other active worker heads were unchanged by this audit. At inspection,
+#256 focused run 48634972063 was in progress, #251 and #244 latest focused
+runs had been cancelled, and #253's focused run had failed. Thus no
+project-wide elaborated declaration inventory or fresh qualification is
+asserted. No Lean source was changed for these extraction suggestions.
