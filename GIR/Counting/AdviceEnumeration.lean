@@ -42,6 +42,20 @@ theorem foldChoices_from_empty (f : List Int → β → β) (ds : List (List Int
     foldChoices f ds [] z = (adviceVectors ds).foldl (fun a eta => f eta a) z := by
   simpa using foldChoices_exact f ds [] z
 
+/-- An identity callback leaves the streamed Cartesian traversal unchanged. -/
+theorem foldChoices_id (f : List α → β → β) (ds : List (List α)) (prefixRev : List α) (z : β)
+    (h : ∀ a b, f a b = b) : foldChoices f ds prefixRev z = z := by
+  induction ds generalizing prefixRev z with
+  | nil => exact h _ _
+  | cons dom rest ih =>
+    simp only [foldChoices]
+    induction dom generalizing z with
+    | nil => rfl
+    | cons v dom hd =>
+      rw [List.foldl_cons, ih]
+      exact hd z
+
+#print axioms foldChoices_id
 #print axioms foldChoices_exact
 #print axioms foldChoices_from_empty
 
