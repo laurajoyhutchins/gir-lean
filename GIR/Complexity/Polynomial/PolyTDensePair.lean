@@ -74,7 +74,13 @@ values, not a host target oracle. -/
 theorem target_digit_poly :
     PolyT (fun p : Nat × Nat × Nat × Nat × Nat =>
       min (p.1+1) (p.2.2.1 / p.2.1 + p.2.2.2.1 / p.2.1) * p.2.1 + p.2.2.2.2) := by
-  fun_prop
+  let T := Nat × Nat × Nat × Nat × Nat
+  have hc : PolyT (fun p : T => p.1+1) := by fun_prop
+  have hi : PolyT (fun p : T => p.2.2.1 / p.2.1) := by fun_prop
+  have hj : PolyT (fun p : T => p.2.2.2.1 / p.2.1) := by fun_prop
+  have hw : PolyT (fun p : T => p.2.1) := by fun_prop
+  have hk : PolyT (fun p : T => p.2.2.2.2) := by fun_prop
+  exact PolyT.add (PolyT.mul (PolyT.min' hc (PolyT.add hi hj)) hw) hk
 
 theorem target_remainder_poly :
     PolyT (fun p : Nat × Nat × Nat =>

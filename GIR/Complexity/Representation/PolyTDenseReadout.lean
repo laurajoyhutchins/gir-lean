@@ -8,21 +8,9 @@ The existing dense contraction refinement supplies the table shape. -/
 namespace GIR.Complexity.PolyTDenseReadout
 open Groundwork PolyTSignedTotals PolyTOwnedFold
 
-def foldCoefficients (xs : List Int) (a : SignedTotals) : SignedTotals :=
-  xs.foldl (fun acc z => acc.addInt z) a
-
-theorem foldCoefficients_value (xs : List Int) (a : SignedTotals) :
-    (foldCoefficients xs a).value = a.value + xs.sum := by
-  induction xs generalizing a with
-  | nil => simp [foldCoefficients]
-  | cons z zs ih =>
-    change (foldCoefficients zs (a.addInt z)).value = a.value + (z :: zs).sum
-    rw [ih, SignedTotals.addInt_value, List.sum_cons]
-    omega
-
-theorem foldCoefficients_poly :
-    PolyT (fun p : List Int × SignedTotals => foldCoefficients p.1 p.2) := by
-  unfold foldCoefficients
+theorem accumulateCells_poly :
+    PolyT (fun p : List Int × SignedTotals => accumulateCells p.2 p.1) := by
+  unfold accumulateCells
   refine PolyT.foldl_add
     (g := fun (_ : List Int × SignedTotals) (a : SignedTotals) (z : Int) => a.addInt z)
     (by fun_prop) (by fun_prop) ?_
@@ -34,16 +22,17 @@ theorem foldCoefficients_poly :
     have hm := len_le_of_mem hz
     have hi := encoded_fst_le p.1 p.2
     have hs := addInt_len a z
+    change len (a.addInt z) ≤ len a + (len p+4)
     omega
 
 /-- Read only the final cap+1 entries, in increasing index order.
 No ownership flags, exponent keys or uncharged integer accumulation. -/
 def ownedSuffix (cap : Nat) (xs : List Int) (a : SignedTotals) : SignedTotals :=
-  foldCoefficients (xs.drop (xs.length - (cap+1))) a
+  accumulateCells a (xs.drop (xs.length - (cap+1)))
 
 theorem ownedSuffix_value (cap : Nat) (xs : List Int) (a : SignedTotals) :
     (ownedSuffix cap xs a).value = a.value + (xs.drop (xs.length - (cap+1))).sum :=
-  foldCoefficients_value _ _
+  accumulateCells_value _ _
 
 theorem ownedSuffix_poly :
     PolyT (fun p : Nat × List Int × SignedTotals => ownedSuffix p.1 p.2.1 p.2.2) := by
@@ -51,7 +40,7 @@ theorem ownedSuffix_poly :
   exact PolyT.comp
     (g := fun p : Nat × List Int × SignedTotals =>
       (p.2.1.drop (p.2.1.length - (p.1+1)),p.2.2))
-    foldCoefficients_poly (by fun_prop)
+    accumulateCells_poly (by fun_prop)
 
 open GIR.Algebra.OwnershipQuotient
 
@@ -107,7 +96,7 @@ theorem ownedSuffix_array_value (cap axis : Nat) (xs : Array Int)
   apply cellSum_congr
   intro i hi
   have hk : cells cap axis - (cap+1) + i < cells cap axis := by omega
-  simp [read, hk, arrayTable, arrayRead, List.getD_eq_getElem?_getD]
+  simp [GIR.Algebra.OwnershipQuotient.read, hk, arrayTable, arrayRead, List.getD_eq_getElem?_getD]
 
 /-- Direct typed readout of the canonical streamed contraction, linked
 to its existing sparse reference observation by the common refinement. -/
@@ -125,8 +114,7 @@ example : (ownedSuffix 1 [9, -7, 2, -3] ⟨0,0⟩).value = -1 := by decide
 example : (ownedSuffix 0 [4, -2, 0] ⟨2,1⟩).value = 1 := by decide
 example : (ownedSuffix 3 [] ⟨2,5⟩).value = -3 := by decide
 
-#print axioms foldCoefficients_value
-#print axioms foldCoefficients_poly
+#print axioms accumulateCells_poly
 #print axioms ownedSuffix_poly
 #print axioms ownedSuffix_array_value
 #print axioms ownedSuffix_contract_value

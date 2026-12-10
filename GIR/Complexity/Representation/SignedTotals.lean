@@ -32,6 +32,19 @@ theorem SignedTotals.push_mass (s : SignedTotals) (neg : Bool) (m : Nat) :
     (s.push neg m).positive+(s.push neg m).negative = s.positive+s.negative+m := by
   cases neg <;> simp [SignedTotals.push] <;> omega
 
+/-- Shared representation-level signed coefficient fold, independent of the machine. -/
+def accumulateCells (a : SignedTotals) (xs : List Int) : SignedTotals :=
+  xs.foldl SignedTotals.addInt a
+
+theorem accumulateCells_value (a : SignedTotals) (xs : List Int) :
+    (accumulateCells a xs).value = a.value+xs.sum := by
+  induction xs generalizing a with
+  | nil => simp [accumulateCells]
+  | cons x xs ih =>
+    change (accumulateCells (a.addInt x) xs).value = a.value + (x+xs.sum)
+    rw [ih,SignedTotals.addInt_value]
+    omega
+
 def ownedTotals (cap axis : Nat) (p : Poly) (s : SignedTotals) : SignedTotals :=
   p.foldl (fun acc t => if owner cap t.1 == some axis then acc.addInt t.2 else acc) s
 
@@ -74,6 +87,7 @@ example : (ownedTotals 0 0 [([0],-5),([0],5)] ⟨0,0⟩).value = 0 := by decide
 #print axioms SignedTotals.push_value
 #print axioms SignedTotals.addInt_value
 #print axioms SignedTotals.push_mass
+#print axioms accumulateCells_value
 #print axioms ownedTotals_value
 #print axioms ownedTotals_mass
 end GIR.Complexity
