@@ -8,6 +8,7 @@ on:
       - 'lake-manifest.json'
       - 'vendor/**'
       - 'scripts/**'
+      - '.github/actions/setup-lean/**'
       - '.github/workflows/kernel.yml'
       - '.github/workflows/seed-milestone-cache.yml'
 permissions:

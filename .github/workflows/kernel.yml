@@ -47,8 +47,8 @@ jobs:
           set -o pipefail
           bash scripts/check.sh 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
           python3 scripts/check_axioms.py "$RUNNER_TEMP/gir-build.log" "$RUNNER_TEMP/gir-replay.log"
-      - name: Seed incremental cache from fully qualified main
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Seed incremental cache from fully qualified branch
+        if: success() && github.event_name == 'push'
         uses: actions/cache/save@v5
         with:
           path: .lake/build

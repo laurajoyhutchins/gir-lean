@@ -11,7 +11,7 @@
   the full check; never treat a skipped run or an earlier SHA as qualification.
 - Full qualification starts with a clean GIR build; it does not restore project
   artifacts. It retains the independent replay and transitive axiom audit.
-  Successful main runs seed the same incremental cache family used by PRs.
+  Successful main and trusted milestone push runs seed the same incremental cache family used by PRs.
 - The shared setup verifies the pinned Lean release checksum even on a cache hit
   and requests only pinned Mathlib import roots. Lake rehashes project sources
   on incremental builds; cache artifacts are not final proof certificates.
