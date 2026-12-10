@@ -192,7 +192,6 @@ import GIR.Complexity.Mathematical.ScheduledControllerResources
 import GIR.Complexity.Mathematical.PhysicalServiceArithmetic
 import GIR.Complexity.Machine.OccurrenceGroupProducer
 import GIR.Complexity.Machine.OccurrenceProducer
-import GIR.Complexity.Machine.OccurrenceReductionFixtures
 import GIR.Complexity.Machine.OccurrenceReductionMachine
 import GIR.Complexity.Parameters.PhysicalParameterWidths
 import GIR.Complexity.Asymptotics.PhysicalWordArithmetic
@@ -218,7 +217,6 @@ import GIR.Counting.DenseContract
 import GIR.Complexity.Machine.ProducerChoiceExecution
 import GIR.Complexity.Machine.ProducerControl
 import GIR.Complexity.Machine.ProducerControlBridge
-import GIR.Complexity.Machine.ProducerControlFixtures
 import GIR.Complexity.Machine.ProducerControlMeasured
 import GIR.Complexity.Machine.ProducerControlTraversal
 import GIR.Complexity.Machine.ProducerMaskExecution

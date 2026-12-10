@@ -12,3 +12,5 @@ import GIRTests.Geography
 import GIRTests.CountingInterface
 import GIRTests.ExactLeaf
 import GIRTests.RegisterDFSCore
+import GIR.Complexity.Machine.OccurrenceReductionFixtures
+import GIR.Complexity.Machine.ProducerControlFixtures
