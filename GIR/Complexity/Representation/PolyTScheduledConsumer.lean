@@ -17,7 +17,7 @@ open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 
 def typedBatches (s : Scheme I H) (cap : Nat) : List PolyTBatchConsumer.Batch :=
   BatchMassEnvelope.collect s cap (fun eta gamma axis mask =>
-    (axis, SchemeBatches.contractPoly s eta gamma axis mask))
+    (axis, GIR.Complexity.contractPoly s eta gamma axis mask))
 
 theorem typedBatches_value (s : Scheme I H) (cap : Nat) :
     ((typedBatches s cap).map (fun b =>
@@ -25,7 +25,7 @@ theorem typedBatches_value (s : Scheme I H) (cap : Nat) :
       countWithScheme s cap := by
   unfold typedBatches BatchMassEnvelope.collect
   rw [List.map_reverse,List.sum_reverse]
-  exact SchemeBatches.collectedRev_values s cap _ _ (fun eta gamma axis mask => rfl)
+  exact BatchMassEnvelope.collectedRev_values s cap _ _ (fun eta gamma axis mask => rfl)
 
 def scheduledInput (a b g n : Nat) (f : GIR.CNF.Formula) : PolyTBatchConsumer.Input :=
   (scheduledCap a b g n,
@@ -132,9 +132,9 @@ private theorem scheduled_batch_len (a b g n : Nat) (f : GIR.CNF.Formula)
   change ∀ v ∈ typedBatches s cap, _
   unfold typedBatches BatchMassEnvelope.collect BatchMassEnvelope.collectRev
   apply BatchTraversal.traversal_all s cap (fun eta gamma axis mask =>
-    (axis, SchemeBatches.contractPoly s eta gamma axis mask))
+    (axis, GIR.Complexity.contractPoly s eta gamma axis mask))
   intro eta heta gamma hgamma axis haxis mask hmask
-  let p := SchemeBatches.contractPoly s (s.unpack eta) (s.unpack gamma) axis mask
+  let p := GIR.Complexity.contractPoly s (s.unpack eta) (s.unpack gamma) axis mask
   have hsupport : KeysWithin (BoundedKey s.width (s.width*cap)) p ∧
       (keys p).Nodup ∧ p.length ≤ (s.width*cap+1)^s.width :=
     scheme_contract_physical_support s n cap f hs _ _ axis mask haxis hmask
@@ -179,5 +179,39 @@ theorem scheduledInput_len (a b g n : Nat) (f : GIR.CNF.Formula)
 
 #print axioms batch_len_le
 #print axioms scheduledInput_len
+
+/-- A single compiler-supplied fragment computes the exact count for
+every admitted scheduled typed input, with a fixed polynomial time bound
+in the existing mathematical dimensions. This is the replacement for
+the preloaded serialized-stream consumer certificate, not a claim that
+the input has been produced from raw CNF within that time. -/
+theorem scheduled_consumer_execution :
+    ∃ (P : Groundwork.TM.Fr) (c : Nat),
+      ∀ a b g n (f : GIR.CNF.Formula),
+        0 < a → 2*a < b → 2 ≤ g →
+        validGraph n (f.map (List.map Prod.fst)) = true →
+        let x := scheduledInput a b g n f
+        let L := inputLenBound (upperExponent (scheduledCap a b g n)+1)
+          (preparedView (scheduledPrepared a b g n f)).width
+          (coordinateWidth a b g n f) (scheduledBucketExponent a b g n f+1)
+          (supportBound a b g n f) (batchCount a b g n f)
+        ∀ M A B N : List Groundwork.Sym,
+          P.Within (Groundwork.TM.st (wd x ++ M) A B N) (c*(L+1)^c)
+            (Groundwork.TM.st (wd (GIR.CNF.modelCount n f) ++ M) A B N) := by
+  obtain ⟨P,c,hP,_⟩ := PolyTBatchConsumer.count_poly
+  refine ⟨P,c,?_⟩
+  intro a b g n f ha hab hg hv
+  dsimp only
+  intro M A B N
+  have h := hP (scheduledInput a b g n f) M A B N
+  have he := scheduled_consume_exact a b g n f ha hab hg hv
+  dsimp only at he
+  rw [he] at h
+  have hL := scheduledInput_len a b g n f ha hab hg hv
+  obtain ⟨steps,ht,hr⟩ := h
+  exact ⟨steps, ht.trans
+    (Nat.mul_le_mul_left c (Nat.pow_le_pow_left (Nat.add_le_add_right hL 1) c)), hr⟩
+
+#print axioms scheduled_consumer_execution
 
 end GIR.Complexity.PolyTScheduledConsumer

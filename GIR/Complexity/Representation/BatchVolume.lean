@@ -77,6 +77,7 @@ theorem batch_cost_le (C W H K S : Nat) (cap : List Bool) (b : Batch)
   have hb := batch_allowance_le C W H (K+1) S b.axis b.payload.length costs h.1
     (batch_length_le W H (K+1) S b h) (by simpa [costs] using h.2.1) hcost
   unfold ContractionStream.callbackBudget ContractionBatch.budget PolynomialMachine.budget
+    IndexedRecordTraversal.budget
   dsimp [costs] at hb
   omega
 

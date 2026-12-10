@@ -156,3 +156,33 @@ Run 48561606497 built GIRHostResult and PolyTBatchConsumer. Remaining
 insertion, shared algebra support and mass errors were patched in dcc0216;
 preexisting GlobalContraction and DegreeBounds failures also block the
 full scheduled dependency chain. New proofs pending focused checks.
+
+## Linear factor term fold (candidate)
+
+PolyTLinearPart certifies the actual marked linear decoder term update
+and bounded term fold with finite assignment data and the existing
+insertion certificate. The initial scalar and retrieval term list are
+explicit supplied inputs, so this does not certify their production.
+The functional transport uses the actual schemeLinearPart term order
+and a stated coordinate-read equality. Valid geographic width discharges
+that equality at scheduled axes. No function-valued decoder oracle is
+assumed by the certificate. Run 48562941282 compiled PolyTPolynomial,
+PolynomialSupportBounds, GIRHostResult and PolyTBatchConsumer, with the
+standard axiom set. Shared upstream proof elaboration and multiplication
+repairs are in 5003f73. The new candidate awaits focused verification.
+
+
+## Legacy execution retirement on #251
+
+Delete ScheduledStreamExecution, ScheduledCountOutput, PreloadedOccurrenceLeaf,
+and PhysicalGeographicLeaf, plus CoarseSimulationBlocks.consumer_block.
+The old leaf wrappers depended on the retired serialized consumer and fixed
+stack layouts. Keep the independent binomial block and polynomial-storage
+bound. Remove the deleted modules from the GIR root. The focused selector
+checks deleted-module importers; root removal triggers its broader build.
+The previous receipts remain historical evidence, not active acceptance
+certificates. C01 is now a candidate typed fragment, C03 open for typed
+multiplicity. No claim that the new path has passed kernel checks or that
+raw input generation, output encoding and the uniform machine theorem
+are complete. Other physical producer and record utilities remain live
+and are not covered by this execution-declaration retirement.
