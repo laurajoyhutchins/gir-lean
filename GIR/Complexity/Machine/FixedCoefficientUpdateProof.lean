@@ -251,6 +251,7 @@ theorem addMagnitude_eval (regs : Fin 11 → Bool) (xs ys : List Bool) :
       (b.withPC none) := by
     rw [hproj]
     have hc' : a.regs (arithmeticRegs 0) = false := hc
+    change Trace BinaryPrograms.Add.program t ((⟨a.regs ∘ arithmeticRegs, BinaryPrograms.Add.stackState xs ys []⟩ : StructuredProgram.State 8 3).withPC (some 0)) (b.withPC none)
     simpa [b,BinaryPrograms.Add.cfg,StructuredProgram.State.withPC,hc',add] using hr
   let e := embedState arithmeticRegs addPorts a b
   have hrun := eval_call_from_state BinaryPrograms.Add.program arithmeticRegs addPorts a
