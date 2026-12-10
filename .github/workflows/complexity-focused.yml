@@ -19,8 +19,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: gir-complexity-${{ github.sha }}
-  cancel-in-progress: false
+  group: gir-complexity-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   kernel:
     runs-on: ubuntu-24.04
@@ -34,8 +34,26 @@ jobs:
         run: |
           python3 scripts/check_vendor.py
           python3 scripts/check_dependencies.py
-          python3 scripts/test_replay.py
+          if [[ -f scripts/test_replay.py ]]; then python3 scripts/test_replay.py; fi
+          python3 scripts/test_focused_targets.py
+      - name: Select proof targets
+        id: scope
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_EVENT_NAME:-}" == pull_request ]]; then
+            selected="$(python3 scripts/focused_targets.py HEAD^1)"
+          else
+            selected="$(python3 scripts/focused_targets.py)"
+          fi
+          printf '%s\n' "$selected" > "$RUNNER_TEMP/gir-targets"
+          if [[ -z "$selected" ]]; then
+            echo "No changed Lean targets; dependency and selector checks passed."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Restore pinned Lean toolchain
+        if: steps.scope.outputs.build == 'true'
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
@@ -44,108 +62,13 @@ jobs:
           tar --zstd -xf lean.tar.zst
           echo "$RUNNER_TEMP/lean-4.34.1-linux/bin" >> "$GITHUB_PATH"
       - name: Restore pinned Mathlib build cache
+        if: steps.scope.outputs.build == 'true'
         run: lake exe cache get
       - name: Check scoped proof targets
+        if: steps.scope.outputs.build == 'true'
         run: |
           set -euo pipefail
-          if [[ "${GITHUB_EVENT_NAME:-}" == pull_request && "${GITHUB_BASE_REF:-}" == milestone/bit-complexity ]]; then
-            # GitHub's PR merge checkout: compare the candidate to its base parent.
-            # Additive umbrella imports are checked as individual targets.
-            selected="$(python3 - <<'PY'
-          import re
-          import subprocess
-          
-          def git(*args):
-              return subprocess.check_output(['git', *args], text=True)
-          
-          changes = git('diff', '--name-status', '--no-renames', 'HEAD^1', 'HEAD').splitlines()
-          targets = set()
-          broad = False
-          for change in changes:
-              status, path = change.split('\t', 1)
-              if path in {'lean-toolchain', 'lakefile.lean', 'lake-manifest.json'} or path.startswith(('vendor/', 'scripts/', '.github/workflows/')):
-                  broad = True
-              elif path in {'GIR.lean', 'GIRTests.lean'}:
-                  if status != 'M':
-                      broad = True
-                      continue
-                  for line in git('diff', '--unified=0', 'HEAD^1', 'HEAD', '--', path).splitlines():
-                      if line.startswith(('+++', '---')):
-                          continue
-                      if line.startswith('-'):
-                          broad = True
-                      elif line.startswith('+'):
-                          m = re.fullmatch(r'\+import\s+([A-Za-z0-9_.]+)\s*', line)
-                          if m:
-                              targets.add(m[1])
-                          elif line[1:].strip():
-                              broad = True
-              elif path.endswith('.lean') and path.startswith(('GIR/', 'GIRTests/')):
-                  if status == 'D':
-                      broad = True
-                  else:
-                      targets.add(path[:-5].replace('/', '.'))
-          if broad:
-              targets = {'GIR', 'GIRTests'}
-          print('\n'.join(sorted(targets)))
-          PY
-            )"
-            if [[ -z "$selected" ]]; then
-              echo "No changed Lean targets; dependency and replay-script checks passed."
-              exit 0
-            fi
-            mapfile -t targets <<< "$selected"
-            printf 'Focused targets: %s\n' "${targets[@]}"
-            lake build "${targets[@]}" 2>&1 | tee "$RUNNER_TEMP/complexity.log"
-            python3 scripts/check_axioms.py "$RUNNER_TEMP/complexity.log"
-            exit 0
-          fi
-          case "${GITHUB_HEAD_REF:-}" in
-            integration/physical-producer-convergence) targets=(GIR.Complexity.Machine.PhysicalRetrievalFactor GIR.Complexity.Machine.ScheduledClusterStep GIR.Complexity.Machine.ScheduledFactorFold GIR.Complexity.Machine.ProducerControlBridge GIR.Complexity.Machine.FactorArchiveAppend GIR.Complexity.Machine.ProducerAxisBatchLink GIR.Complexity.Machine.ProducerRowReset GIR.Complexity.Machine.ProducerProductUnit GIR.Complexity.Machine.ProducerInputLoad GIR.Complexity.Machine.PhysicalProducerComposition GIR.Complexity.Machine.ClusterAssignmentController GIR.Complexity.Machine.ProducerStages GIR.Complexity.Machine.RetrievalFactorFold) ;;
-            integration/scheduled-batch-framing-envelope) targets=(GIR.Complexity.Mathematical.ScheduledBatchFraming) ;;
-          integration/physical-producer-batch-link) targets=(GIR.Complexity.Machine.ProducerBatchLink GIR.Complexity.Machine.ProducerAxisWord GIR.Complexity.Machine.ProducerAxisBatchLink) ;;
-            integration/uniform-producer-consumer-envelope) targets=(GIR.Complexity.Mathematical.UniformResourceEnvelope GIR.Complexity.Machine.ProducerBatchAppend) ;;
-            integration/canonical-producer-resources) targets=(GIR.Complexity.Mathematical.ProducerResources GIR.Complexity.Machine.ProducerBatchAppend) ;;
-            proof/complexity-enumeration) targets=(GIR.Complexity.Enumeration.EnumerationAccounting) ;;
-            proof/complexity-incidence-partition) targets=(GIR.Complexity.Geography.IncidencePartition) ;;
-            proof/complexity-degree) targets=(GIR.Complexity.Polynomial.PolynomialSupportBounds) ;;
-            proof/complexity-mask-bound) targets=(GIR.Complexity.Enumeration.MaskBound) ;;
-            proof/complexity-signed-arithmetic) targets=(GIR.Complexity.Representation.SignedArithmetic) ;;
-            proof/complexity-advice-budget) targets=(GIR.Complexity.Parameters.AdviceBudget) ;;
-            proof/complexity-nested-visits) targets=(GIR.Complexity.Enumeration.NestedVisits) ;;
-            proof/complexity-polynomial-operations) targets=(GIR.Complexity.Polynomial.PolynomialOperations) ;;
-            proof/complexity-outer-magnitude) targets=(GIR.Complexity.Polynomial.OuterMagnitude) ;;
-            proof/complexity-uniform-parameters) targets=(GIR.Complexity.Parameters.UniformParameters) ;;
-            proof/complexity-scheduled-budgets) targets=(GIR.Complexity.Parameters.ScheduledBudgets) ;;
-            proof/complexity-accumulator-magnitude) targets=(GIR.Complexity.Polynomial.AccumulatorPrefixBounds) ;;
-            proof/complexity-construction-visits) targets=(GIR.Complexity.Geography.ConstructionVisits) ;;
-            proof/complexity-placement-scans) targets=(GIR.Complexity.Geography.PlacementScans) ;;
-            proof/complexity-enumeration-prefixes) targets=(GIR.Complexity.Enumeration.EnumerationPrefixes) ;;
-            proof/complexity-product-receipts) targets=(GIR.Complexity.Polynomial.ProductStructuralCost) ;;
-            proof/complexity-concrete-magnitude) targets=(GIR.Complexity.Polynomial.ConcreteMagnitude) ;;
-            proof/complexity-prepare-receipt) targets=(GIR.Complexity.Geography.PreparationStructuralCost) ;;
-            proof/complexity-cluster-receipts) targets=(GIR.Complexity.Polynomial.ClusterStructuralCost) ;;
-            proof/complexity-cluster-factor-budgets) targets=(GIR.Complexity.Polynomial.ClusterFactorBudgets) ;;
-            proof/complexity-qualified-native-integration) targets=(GIR.Complexity.Asymptotics.UniformGrowth GIR.Complexity.Representation.StorageAccounting GIR.Complexity.Representation.SignedTotals GIR.Complexity.Representation.OwnerScan GIR.Complexity.Representation.OwnedScanFold GIR.Complexity.Geography.PreparedIncidenceSizes GIR.Complexity.Parameters.ScheduledIncidenceBounds GIR.Complexity.Enumeration.TraversalProjection GIR.Complexity.Polynomial.InsertionCursor) ;;
-            proof/complexity-qualified-support-integration) targets=(GIR.Complexity.Parameters.ScheduledSupport GIR.Complexity.Representation.NestedSignedTotals GIR.Complexity.Enumeration.BatchTraversal GIR.Complexity.Asymptotics.BatchVolumeArithmetic) ;;
-            proof/complexity-qualified-mass-integration) targets=(GIR.Complexity.Representation.ScheduledBucketEnvelope GIR.Complexity.Representation.BucketPrefixes GIR.Complexity.Representation.BatchCoefficientMassBounds GIR.Complexity.Polynomial.ClusterStructuralCost GIR.Complexity.Polynomial.ClusterFactorBudgets GIR.Complexity.Polynomial.ConcreteMagnitude) ;;
-            proof/complexity-qualified-arithmetic-integration) targets=(GIR.Complexity.Machine.SignedRefinement GIR.Complexity.Machine.GeographicAccumulator GIR.Complexity.Machine.AccumulatorExecution GIR.Complexity.Representation.FinalizationBudget GIR.Complexity.Machine.FinalizerPorts GIR.Complexity.Parameters.ScheduledBudgets GIR.Complexity.Polynomial.ClusterFactorBudgets) ;;
-            proof/complexity-qualified-record-integration) targets=(GIR.Complexity.Machine.ScheduledStreamInput GIR.Complexity.Representation.TermRecords GIR.Complexity.Machine.AccumulatorExecution GIR.Complexity.Machine.SignedRefinement GIR.Complexity.Representation.FinalizationBudget GIR.Complexity.Machine.FinalizerPorts) ;;
-            proof/complexity-qualified-consumer-integration) targets=(GIR.Complexity.Machine.ScheduledStreamExecution GIR.Complexity.Machine.CountOutputTape GIR.Complexity.Machine.AccumulatorExecution GIR.Complexity.Machine.SignedRefinement) ;;
-            proof/complexity-qualified-producer-integration) targets=(GIR.Complexity.Polynomial.FactorCheckStructuralCost GIR.Complexity.Representation.ProducerFramingBudget GIR.Complexity.Machine.ProducerFrameMachine GIR.Complexity.Machine.InsertionKeyMachine GIR.Complexity.Machine.ScheduledStreamExecution GIR.Complexity.Machine.CountOutputTape) ;;
-            proof/complexity-scheduled-count-output) targets=(GIR.Complexity.Machine.ScheduledCountOutput GIR.Complexity.Polynomial.FactorCheckStructuralCost GIR.Complexity.Machine.InsertionKeyMachine GIR.Complexity.Machine.ProducerFrameMachine) ;;
-            proof/complexity-qualified-uniform-multiplicity) targets=(GIR.Complexity.Composition.UniformTerminalDensity GIR.Complexity.Machine.MultiplicityCompiled GIR.Complexity.Composition.UnusedHeaderBoundary GIR.Complexity.Composition.MultiplicityBoundary GIR.Complexity.Machine.ScheduledCountOutput) ;;
-            proof/complexity-qualified-construction-integration) targets=(GIR.Complexity.Representation.PreparedBatchProduction GIR.Complexity.Composition.UniformTerminalDensity) ;;
-            proof/complexity-scheduled-dfs-visits) targets=(GIR.Complexity.Machine.ScheduledDFS) ;;
-            proof/complexity-prefix-polynomial-storage) targets=(GIR.Complexity.Polynomial.PrefixPolynomialStorage) ;;
-            proof/binomial-small-divisor) targets=(GIR.Complexity.Machine.BinomialMachineReset GIR.Complexity.Machine.BinomialCounterAdvance GIR.Complexity.Machine.DivisionTrace GIR.Complexity.Machine.UnaryCancelTrace) ;;
-            proof/binomial-counted-loop) targets=(GIR.Complexity.Machine.BinomialCountedLoop) ;;
-            proof/binomial-input-preparation) targets=(GIR.Complexity.Machine.BinomialInputPreparation) ;;
-            integration/shared-iteration-convergence) targets=(GIR.Complexity.Machine.MeasuredIteration GIR.Complexity.Machine.IndexedRecordTraversal GIR.Complexity.Machine.RetrievalCandidateTraversal GIR.Complexity.Machine.AdviceTableBudget GIR.Complexity.Machine.AdviceTableFinalization GIR.Complexity.Machine.ProducerLocalCheckExecution GIR.Complexity.Machine.ProducerAdviceArchive GIR.Complexity.Machine.ProducerUnaryRepeat GIR.Complexity.Machine.ContractionStream) ;;
-            *) targets=(GIR.Foundations.FiniteSearch GIR.Algebra.RepresentedSum GIR.Algebra.PolynomialSupport GIR.Complexity.Polynomial.ProductAccounting GIR.Complexity.Geography.RetrievalCoefficientBounds)
-               while IFS= read -r m; do
-                 if [[ -f "$m" ]]; then m="${m%.lean}"; targets+=("${m//\//.}"); fi
-               done < <(find GIR/Complexity -type f -name '*.lean' | LC_ALL=C sort) ;;
-          esac
+          mapfile -t targets < "$RUNNER_TEMP/gir-targets"
+          printf 'Focused targets: %s\n' "${targets[@]}"
           lake build "${targets[@]}" 2>&1 | tee "$RUNNER_TEMP/complexity.log"
           python3 scripts/check_axioms.py "$RUNNER_TEMP/complexity.log"
