@@ -42,7 +42,7 @@ private theorem fold_growth (cap axis : Nat) (p : Poly) (a : SignedTotals)
 
 theorem batch_growth (cap : Nat) (b : Batch) (a : SignedTotals) :
     len (ownedScanFold cap b.1 b.2 a) ≤ len a + (len b + 4)^2 := by
-  have hpoly : len b.2 ≤ len b := by rw [len_pair]; omega
+  have hpoly : len b.2 ≤ len b := encoded_snd_le b.1 b.2
   have h := fold_growth cap b.1 b.2 a (len b+4) (by
     intro t ht
     have hm := len_le_of_mem ht
@@ -65,9 +65,7 @@ theorem consume_poly :
   · intro p a b hb
     have hm := len_le_of_mem hb
     have hp : len p.2.1 ≤ len p := by
-      calc
-        len p.2.1 ≤ len p.2 := by rw [len_pair]; omega
-        _ ≤ len p := by rw [len_pair]; omega
+      exact (encoded_fst_le p.2.1 p.2.2).trans (encoded_snd_le p.1 p.2)
     have h := batch_growth p.1 b a
     have hle : len b+4 ≤ len p+4 := by omega
     have hpow := Nat.pow_le_pow_left hle 2

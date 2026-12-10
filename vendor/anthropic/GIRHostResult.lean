@@ -95,13 +95,18 @@ theorem exists_tm_result {β : Type} [Enc β]
       omega
     obtain ⟨s',hs',hout,hloop⟩ :=
       terminalLoop_within M hS hO mS mO hL hr
+    letI : Enc (terminalMarker M).σ := IsPolyT.enc (M := M)
     have h1 := prologue_within x
     have h2 := within_io ((hI x [] [] [] []).seq
       (look_within (M := terminalMarker M) hO (M.init x) [] [] [] [])) []
-    rw [List.append_nil] at h2
+    simp only [List.append_nil] at h2
     have h3 := within_io (hR s' [] [] [] []) [true]
     rw [hout] at h3
     simp only [List.append_nil] at h3 hloop
+    change Frag.Within (mainLoop Ps Po)
+      (withIO [] (st (wd ((terminalMarker M).out (M.init x)) ++ wd (M.init x)) [] [] []))
+      (T * (1 + (tS (L n) + (3 * L n + 3 + tO (L n)))) + 1)
+      (withIO [true] (st (wd s') [] [] [])) at hloop
     have h4 := ResultHost.clearMarker_within (wd (some b))
     have h := (((h1.seq h2).seq hloop).seq h3).seq h4
     have hi : size (M.init x) ≤ S := by
