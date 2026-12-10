@@ -24,7 +24,7 @@ abbrev terminalMarker {β : Type} (M : Stepped (List Bool) β) :
 
 theorem terminalMarker_poly {β : Type} [Enc β]
     (M : Stepped (List Bool) β) [IsPolyT M] :
-    PolyT (terminalMarker M).out := by
+    PolyT (fun s : M.σ => (terminalMarker M).out s) := by
   change PolyT (fun s : M.σ => (M.out s).elim (none : Option Bool) (fun _ => some true))
   exact PolyT.optionElim (IsPolyT.out (M := M))
     (PolyT.const none) (PolyT.const (some true))

@@ -79,7 +79,9 @@ it. -/
       omega
   exact h.congr fun x => by induction l x with
     | nil => rfl
-    | cons e r ih => cases hfe : f x e <;> simp [ih, hfe]
+    | cons e r ih =>
+      rw [List.foldr_cons, ih]
+      cases hfe : f x e <;> simp [hfe]
 
 /-- The list without its longest prefix whose elements pass a test. -/
 @[fun_prop] theorem dropWhile {f : α → β → Bool} {l : α → List β} (hf : PolyT fun p : α × β => f p.1 p.2) (hl : PolyT l) :

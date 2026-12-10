@@ -189,6 +189,13 @@
       "archive": "vendor/anthropic/provenance/List1.lean.txt",
       "description": "Rewrite the foldr induction hypothesis before simp changes Bool.cond to ite in filter and find? proofs. No statements or executable definitions changed.",
       "patchedBlob": "75bfec0eef4c91233113d057a0320c9395b1bd4a"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/List3.lean",
+      "originalBlob": "d88b0f0cef625fc3a0260a5c6193fd171a553566",
+      "patchedBlob": "3005609ef44d7d61ddeded2ec15b1a5ebcdae342",
+      "archive": "vendor/anthropic/provenance/List3.lean.txt",
+      "description": "Rewrite foldr induction hypothesis before simp normalizes Bool.cond in takeWhile. No statements or executable definitions changed."
     }
   ]
 }
