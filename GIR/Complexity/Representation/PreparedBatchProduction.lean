@@ -114,7 +114,7 @@ theorem scheduledBatchReceipts_value (a b g n : Nat) (f : GIR.CNF.Formula) :
   unfold scheduledBatchReceipts ScheduledBatchMass.scheduledBatches
     BatchMassEnvelope.collect SchemeBatches.batches
   rw [List.map_reverse]
-  unfold BatchMassEnvelope.collectRev SchemeBatches.batchesRev
+  unfold SchemeBatches.batchesRev BatchMassEnvelope.collectRev
   rw [TraversalProjection.reverseCollector_project]
   simp only [batchReceipt_value]
 
