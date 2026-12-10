@@ -1,12 +1,28 @@
 """Regression checks for the branch-independent focused selector."""
 import unittest
-from focused_targets import select
+from focused_targets import select, affected_consumers
 
 
 class FocusedTargets(unittest.TestCase):
     def targets(self, changes, old=None, new=None, probe=False, importers=()):
         return select(changes, (old or {}).__getitem__, (new or {}).__getitem__,
                       probe, lambda deleted: importers)
+
+    def test_reverse_dependencies(self):
+        sources = {
+            "GIR.A": "def x := 1\n",
+            "GIR.B": "import GIR.A\ndef y := x\n",
+            "GIR": "import GIR.B\n",
+            "GIRTests.C": "import GIR\nexample : True := trivial\n",
+            "GIR.D": "def z := 3\n",
+        }
+        self.assertEqual(affected_consumers(["GIR.A"], sources),
+                         ["GIR.A", "GIR.B", "GIRTests.C"])
+        self.assertEqual(affected_consumers(["GIR.D"], sources), ["GIR.D"])
+
+    def test_setup_action_change(self):
+        self.assertEqual(self.targets([("M", ".github/actions/setup-lean/action.yml")]),
+                         ["GIR", "GIRTests"])
 
     def test_stacked_change(self):
         self.assertEqual(self.targets([("M", "GIR/Algebra/PolynomialMass.lean")]),
@@ -45,7 +61,7 @@ class FocusedTargets(unittest.TestCase):
 
     def test_workflow_and_proof(self):
         self.assertEqual(self.targets([("M", ".github/workflows/complexity-focused.yml"),
-                         ("M", "GIR/A.lean")]), ["GIR.A"])
+                         ("M", "GIR/A.lean")]), ["GIR", "GIR.A", "GIRTests"])
 
 
 if __name__ == "__main__":
