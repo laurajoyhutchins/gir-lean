@@ -94,20 +94,36 @@ theorem schemeClusterDense_refines (s : Scheme I H) (eta gamma : H) (axis cap co
     · rintro ⟨i,b⟩ _; exact schemeLinearDense_refines _ _ _ _ _ _ _
   · exact h
 
+/-- Produce exactly the bounded contraction table consumed by the readout.
+Fold cluster factors as they are generated; do not materialize a list of
+dense factor tables or a serialized contraction polynomial. -/
+def schemeContractTable (s : Scheme I H) (eta gamma : H) (axis cap : Nat)
+    (selection : Mask) : Array Int :=
+  let selected := s.incidences.zip selection
+  (List.range s.colors).foldl (fun acc color =>
+    scatter cap axis acc (schemeClusterDense s eta gamma axis cap color selected))
+    (scalarArray cap axis s.width 1)
+
+theorem schemeContractTable_refines (s : Scheme I H) (eta gamma : H) (axis cap : Nat)
+    (selection : Mask) :
+    Refines cap axis (schemeContractTable s eta gamma axis cap selection)
+      (product s.width ((List.range s.colors).map fun color =>
+        schemeClusterSum s eta gamma axis color (s.incidences.zip selection))) := by
+  have h := product_refines cap axis s.width (List.range s.colors)
+    (fun color => schemeClusterDense s eta gamma axis cap color (s.incidences.zip selection))
+    (fun color => schemeClusterSum s eta gamma axis color (s.incidences.zip selection))
+    (by intro color _; exact schemeClusterDense_refines s eta gamma axis cap color
+      (s.incidences.zip selection))
+  simpa only [schemeContractTable,productArray,List.foldl_map] using h
+
 def schemeContractDense (s : Scheme I H) (eta gamma : H) (axis cap : Nat)
     (selection : Mask) : Int :=
-  let selected := s.incidences.zip selection
-  let factors := (List.range s.colors).map fun color =>
-    schemeClusterDense s eta gamma axis cap color selected
-  ownedTable cap axis (arrayTable cap axis (productArray cap axis s.width factors))
+  ownedTable cap axis (arrayTable cap axis (schemeContractTable s eta gamma axis cap selection))
 
 theorem schemeContractDense_eq (s : Scheme I H) (eta gamma : H) (axis cap : Nat)
-    (selection : Mask) :
-    schemeContractDense s eta gamma axis cap selection = schemeContract s eta gamma axis cap selection := by
+    (selection : Mask) : schemeContractDense s eta gamma axis cap selection = schemeContract s eta gamma axis cap selection := by
   unfold schemeContractDense schemeContract
-  dsimp only
-  rw [(product_refines cap axis s.width (List.range s.colors) _ _ (by
-    intro color _; exact schemeClusterDense_refines s eta gamma axis cap color (s.incidences.zip selection))).2, dense_owned]
+  rw [(schemeContractTable_refines s eta gamma axis cap selection).2,dense_owned]
   rfl
 
 /-- Actual dense geographic count: each contraction contributes directly
@@ -153,6 +169,7 @@ private def fixture : Scheme Nat Unit where
 #print axioms schemeLinearDense_refines
 #print axioms schemeClauseDense_refines
 #print axioms schemeClusterDense_refines
+#print axioms schemeContractTable_refines
 #print axioms schemeContractDense_eq
 #print axioms countWithSchemeDense_eq
 end GIR.Counting

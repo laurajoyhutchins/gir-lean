@@ -53,6 +53,62 @@ theorem scheduled_dense_cluster_mass (r N : Nat) (f : GIR.CNF.Formula)
   exact Nat.le_trans (clusterDense_mass_le s (s.unpack eta) (s.unpack gamma) axis
       (scheduledCap 1 r r N) color (s.incidences.zip mask)) (h.2 _ hm).2.2
 
+/-- The actual full dense contraction table inherits the existing
+mathematical contraction mass bound, before ownership or cancellation.
+No batch encoding or serialized-stream mass premise is needed. -/
+theorem scheduled_dense_contract_mass (r N : Nat) (f : GIR.CNF.Formula)
+    (hr : 3 ≤ r) (hv : validGraph N (f.map (List.map Prod.fst)) = true)
+    (eta gamma : List Int)
+    (he : eta ∈ adviceVectors (preparedView (scheduledPrepared 1 r r N f)).domains)
+    (axis : Nat) (mask : Mask) :
+    let s := preparedView (scheduledPrepared 1 r r N f)
+    let cap := scheduledCap 1 r r N
+    let xs := schemeContractTable s (s.unpack eta) (s.unpack gamma) axis cap mask
+    xs.size = cells cap axis ∧
+      arrayMass xs ≤ contractionMassBudget s (2^(3*universalK (4*r)+1)) ∧
+      arrayMass xs ≤ 2^(scheduledContractionExponent 1 r r N f) := by
+  dsimp only
+  let s := preparedView (scheduledPrepared 1 r r N f)
+  let cap := scheduledCap 1 r r N
+  have h := schemeContractTable_refines s (s.unpack eta) (s.unpack gamma) axis cap mask
+  have hm := (refines_mass_le _ _ _ _ h).trans
+    (scheduled_contract_polynomial_mass 1 r r N f (by omega) hv eta gamma he axis mask)
+  exact ⟨h.1,hm,hm.trans (scheduled_contraction_exponent 1 r r N f)⟩
+
+/-- The mathematical table output satisfies the fixed-width readout's
+size and strict fit premises under the common producer dimension.
+Prior signed bucket mass plus the unread table mass is still a
+consumable invariant of the outer traversal, not a free premise
+established by the table generator. -/
+theorem scheduled_dense_table_admitted (r N : Nat) (f : GIR.CNF.Formula)
+    (hr : 3 ≤ r) (hv : validGraph N (f.map (List.map Prod.fst)) = true)
+    (eta gamma : List Int)
+    (he : eta ∈ adviceVectors (preparedView (scheduledPrepared 1 r r N f)).domains)
+    (axis : Nat) (ha : axis < (preparedView (scheduledPrepared 1 r r N f)).width)
+    (mask : Mask) :
+    let s := preparedView (scheduledPrepared 1 r r N f)
+    let cap := scheduledCap 1 r r N
+    let xs := schemeContractTable s (s.unpack eta) (s.unpack gamma) axis cap mask
+    let B := scheduledBucketExponent 1 r r N f
+    let M := producerDimension r N f
+    xs.size = cells cap axis ∧ arrayMass xs < 2^(B+1) ∧
+      cells cap axis ≤ M ∧ B+2 ≤ M+2 ∧
+      ownedTable cap axis (arrayTable cap axis xs) =
+        schemeContract s (s.unpack eta) (s.unpack gamma) axis cap mask := by
+  dsimp only
+  have h := scheduled_dense_contract_mass r N f hr hv eta gamma he axis mask
+  have hd := scheduled_dense_dimensions r N f hr hv axis ha
+  dsimp only at h hd
+  have hb : scheduledContractionExponent 1 r r N f ≤ scheduledBucketExponent 1 r r N f := by
+    unfold scheduledBucketExponent
+    omega
+  have hm := h.2.2.trans (Nat.pow_le_pow_right (by decide : 0 < (2 : Nat)) hb)
+  have hp := Nat.two_pow_pos (scheduledBucketExponent 1 r r N f)
+  refine ⟨h.1,?_,hd.1,by omega,?_⟩
+  · rw [Nat.pow_succ]
+    omega
+  · exact schemeContractDense_eq _ _ _ _ _ _
+
 /-- The same sublinear exponent and fixed polynomial envelope already
 proved for the producer dimension also bounds the dense dimensions.
 No new schedule or rate-dependent machine is introduced. -/
@@ -78,5 +134,7 @@ theorem uniform_dense_dimensions (C : Nat) :
 
 #print axioms scheduled_dense_dimensions
 #print axioms scheduled_dense_cluster_mass
+#print axioms scheduled_dense_contract_mass
+#print axioms scheduled_dense_table_admitted
 #print axioms uniform_dense_dimensions
 end GIR.Complexity.Mathematical.DenseProducerResources
