@@ -180,4 +180,38 @@ theorem scheduledInput_len (a b g n : Nat) (f : GIR.CNF.Formula)
 #print axioms batch_len_le
 #print axioms scheduledInput_len
 
+/-- A single compiler-supplied fragment computes the exact count for
+every admitted scheduled typed input, with a fixed polynomial time bound
+in the existing mathematical dimensions. This is the replacement for
+the preloaded serialized-stream consumer certificate, not a claim that
+the input has been produced from raw CNF within that time. -/
+theorem scheduled_consumer_execution :
+    ∃ (P : Groundwork.TM.Fr) (c : Nat),
+      ∀ a b g n (f : GIR.CNF.Formula),
+        0 < a → 2*a < b → 2 ≤ g →
+        validGraph n (f.map (List.map Prod.fst)) = true →
+        let x := scheduledInput a b g n f
+        let L := inputLenBound (upperExponent (scheduledCap a b g n)+1)
+          (preparedView (scheduledPrepared a b g n f)).width
+          (coordinateWidth a b g n f) (scheduledBucketExponent a b g n f+1)
+          (supportBound a b g n f) (batchCount a b g n f)
+        ∀ M A B N : List Groundwork.Sym,
+          P.Within (Groundwork.TM.st (wd x ++ M) A B N) (c*(L+1)^c)
+            (Groundwork.TM.st (wd (GIR.CNF.modelCount n f) ++ M) A B N) := by
+  obtain ⟨P,c,hP,_⟩ := PolyTBatchConsumer.count_poly
+  refine ⟨P,c,?_⟩
+  intro a b g n f ha hab hg hv
+  dsimp only
+  intro M A B N
+  have h := hP (scheduledInput a b g n f) M A B N
+  have he := scheduled_consume_exact a b g n f ha hab hg hv
+  dsimp only at he
+  rw [he] at h
+  have hL := scheduledInput_len a b g n f ha hab hg hv
+  obtain ⟨steps,ht,hr⟩ := h
+  exact ⟨steps, ht.trans
+    (Nat.mul_le_mul_left c (Nat.pow_le_pow_left (Nat.add_le_add_right hL 1) c)), hr⟩
+
+#print axioms scheduled_consumer_execution
+
 end GIR.Complexity.PolyTScheduledConsumer
