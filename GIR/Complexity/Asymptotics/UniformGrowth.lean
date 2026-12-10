@@ -241,4 +241,65 @@ theorem scheduled_combined_envelope_sublinear (C D d : Nat) :
 #print axioms scheduled_principal_sublinear
 #print axioms scheduled_sparse_rate_sublinear
 #print axioms scheduled_combined_envelope_sublinear
+/-- Multiplication by any fixed constant preserves the integer o(n) rate. -/
+theorem sublinearExponent_mul (k : Nat) {H : Nat → Nat}
+    (hH : SublinearExponent H) : SublinearExponent (fun n => k*H n) := by
+  intro q
+  obtain ⟨N,hN⟩ := hH (q*k)
+  exact ⟨N,fun n hn => by simpa only [Nat.mul_assoc] using hN n hn⟩
+
+private theorem member_le_sum (xs : List Nat) (x : Nat) (hx : x ∈ xs) : x ≤ xs.sum := by
+  induction xs with
+  | nil => simp at hx
+  | cons y ys ih =>
+    rw [List.sum_cons]
+    rcases List.mem_cons.mp hx with h | h
+    · omega
+    · have hh := ih h
+      omega
+
+/-- Turn the integer o(n) exponent into the final rational-rate envelope.
+The finite prefix contributes one constant, independent of the input.
+This does not require monotonicity of H or a computable rate witness. -/
+theorem sublinearExponent_rational {H : Nat → Nat} (hH : SublinearExponent H)
+    (p q : Nat) (hp : 0 < p) (hq : 0 < q) :
+    ∃ B : Nat, ∀ n, H n ≤ B+(p*n+q-1)/q := by
+  obtain ⟨N,hN⟩ := hH q
+  refine ⟨((List.range N).map H).sum,?_⟩
+  intro n
+  by_cases hn : N ≤ n
+  · have hh := hN n hn
+    have hm : n ≤ p*n := by
+      simpa only [Nat.one_mul] using Nat.mul_le_mul_right n hp
+    have hd : H n ≤ (p*n+q-1)/q := by
+      apply (Nat.le_div_iff_mul_le hq).2
+      rw [Nat.mul_comm (H n) q]
+      omega
+    omega
+  · have hm : H n ∈ (List.range N).map H :=
+      List.mem_map.mpr ⟨n,List.mem_range.mpr (by omega),rfl⟩
+    have hh := member_le_sum _ _ hm
+    exact Nat.le_trans hh (Nat.le_add_right _ _)
+
+/-- A single resource envelope in the ambient dimension and encoded input
+length implies every rational-rate bound in the acceptance statement.
+The input-length hypothesis is satisfied by encodings with a unary header.
+No bound on repeated clauses in the raw input is needed. -/
+theorem sublinearEnvelope_rational (K d : Nat) {H : Nat → Nat}
+    (hH : SublinearExponent H) (p q : Nat) (hp : 0 < p) (hq : 0 < q) :
+    ∃ C : Nat, 0 < C ∧ ∀ n L : Nat, n ≤ L →
+      K*(n+L+3)^d*2^(H n) ≤ C*(L+1)^d*2^((p*n+q-1)/q) := by
+  obtain ⟨B,hB⟩ := sublinearExponent_rational hH p q hp hq
+  refine ⟨(K+1)*3^d*2^B,Nat.mul_pos (Nat.mul_pos (by omega) (Nat.pow_pos (by decide))) (Nat.two_pow_pos _),?_⟩
+  intro n L hn
+  have hx : n+L+3 ≤ 3*(L+1) := by omega
+  calc
+    _ ≤ (K+1)*(3*(L+1))^d*2^(B+(p*n+q-1)/q) :=
+      Nat.mul_le_mul (Nat.mul_le_mul (by omega) (Nat.pow_le_pow_left hx _))
+        (Nat.pow_le_pow_right (by decide) (hB n))
+    _ = _ := by rw [Nat.mul_pow,Nat.pow_add]; ac_rfl
+
+#print axioms sublinearExponent_mul
+#print axioms sublinearExponent_rational
+#print axioms sublinearEnvelope_rational
 end GIR.Complexity
