@@ -122,7 +122,8 @@ theorem preparedClauseReceipt_value (p : Prepared) (eta : Hints) (axis row : Nat
     (selected : List (Incidence × Bool)) (x : Nat → Bool) :
     (preparedClauseReceipt p eta axis row selected x).1 =
       schemeClausePart (preparedView p) eta axis row selected x := by
-  unfold preparedClauseReceipt schemeClausePart
+  unfold preparedClauseReceipt
+  rw [schemeClausePart_unfold]
   dsimp only
   simp only [filterReceipt_exact,List.map_map,Function.comp_def,literalFactorReceipt_value,
     physicalProductReceipt_value,addReceipt_value]
