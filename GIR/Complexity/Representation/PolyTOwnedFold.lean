@@ -65,7 +65,8 @@ theorem callback_poly :
       p.2.1.addInt p.2.2.2) :=
     PolyT.comp (g := fun p : Input × SignedTotals × Term =>
       (p.2.1, p.2.2.2)) addInt_poly (by fun_prop)
-  exact PolyT.ite' hc ha (by fun_prop)
+  exact (PolyT.cond' hc ha (by fun_prop)).congr (fun p => by
+    cases ownerScan p.1.1 p.1.2.1 p.2.2.1 <;> rfl)
 
 /-- Imported bounded fold theorem applied to the exact existing GIR fold.
 Prefix growth is charged in encoded input length, not integer magnitude.
@@ -82,8 +83,10 @@ theorem ownedScanFold_poly :
   have hmem := len_le_of_mem ht
   rw [len_pair] at hmem
   have hinput : len p.2.2.1 ≤ len p := by
-    rw [len_pair, len_pair, len_pair]
-    omega
+    calc
+      len p.2.2.1 ≤ len p.2.2 := by rw [len_pair]; omega
+      _ ≤ len p.2 := by rw [len_pair]; omega
+      _ ≤ len p := by rw [len_pair]; omega
   have hstep := addInt_len a t.2
   cases h : ownerScan p.1 p.2.1 t.1 <;> simp [h] <;> omega
 

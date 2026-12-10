@@ -21,7 +21,7 @@ def clearMarker : FrIO := Frag.ofStmt (.pop none (fun _ _ => none) .halt)
 theorem clearMarker_within (w : List Sym) :
     clearMarker.Within (withIO [true] (st w [] [] [])) 1
       (withIO [] (st w [] [] [])) :=
-  ⟨1, le_rfl, Frag.ofStmt_runs rfl⟩
+  ⟨1, le_rfl, Frag.ofStmt_runs (by simp [TM2.stepAux, clearMarker])⟩
 
 def prog (Pi Ps Po Pr : Fr) : FrIO :=
   (((prologue.seq (Pi.seq (look Po)).io).seq (mainLoop Ps Po)).seq
@@ -50,7 +50,7 @@ theorem outputs {H : FrIO} {x : List Bool} {y : List Sym} {t : ℕ}
   have e := hr.iterate
   have hi : initList (tmOf H) x = ⟨some H.entry, none, withIO x (st [] [] [] [])⟩ :=
     Host.initList_tmOf H x
-  rw [← hi, ← haltList_tmOf H y] at e
+  rw [hi, show Option.map (haltList (tmOf H)) (some y) = some (haltList (tmOf H) y) from rfl, haltList_tmOf H y]
   exact e
 
 end ResultHost
@@ -78,9 +78,9 @@ theorem exists_tm_result {β : Type} [Enc β]
   have pK : PB K := (((PB.const 3).mul pL).add (PB.const 3)).add (pO.comp pL)
   have pG : PB G := (PB.const 1).add ((pS.comp pL).add pK)
   have pQ : PB Q :=
-    ((((((PB.const 4).mul PB.id').add (PB.const 3)).add
-      ((pI.comp (((PB.const 3).mul PB.id').add (PB.const 2))).add pK)).add
-      (PB.const 1)).add (pR.comp pL)).add (PB.const 1)).add pG
+    let pA := (((PB.const 4).mul PB.id').add (PB.const 3)).add
+      ((pI.comp (((PB.const 3).mul PB.id').add (PB.const 2))).add pK)
+    (((pA.add (PB.const 1)).add (pR.comp pL)).add (PB.const 1)).add pG
   obtain ⟨c,hc⟩ := pQ
   refine ⟨⟨ResultHost.tmOf (ResultHost.prog Pi Ps Po Pr), Equiv.refl _, Equiv.refl _⟩,
     c, fun k => ?_, fun x T S b hr => ?_⟩
@@ -127,6 +127,8 @@ theorem exists_tm_result {β : Type} [Enc β]
     rw [he]
     dsimp [Q] at hq
     dsimp [G,K] at hG hm hq
+    rw [len_bools] at gi ⊢
+    dsimp [n] at *
     omega
 
 #print axioms exists_tm_result
