@@ -14,7 +14,7 @@ open TM Turing Host
 
 /-- Reuse the Boolean host loop for any encoded result type. Only its
 completion marker is Boolean; the original result remains in the state. -/
-def terminalMarker {β : Type} (M : Stepped (List Bool) β) :
+abbrev terminalMarker {β : Type} (M : Stepped (List Bool) β) :
     Stepped (List Bool) Bool where
   σ := M.σ
   sz := M.sz
@@ -70,6 +70,8 @@ theorem terminalLoop_within {β : Type} (M : Stepped (List Bool) β)
       have e : (t + 1) * (1 + (tS L + (3 * L + 3 + tO L))) =
           t * (1 + (tS L + (3 * L + 3 + tO L))) +
             (1 + (tS L + (3 * L + 3 + tO L))) := Nat.succ_mul _ _
+      have hm' : m ≤ tS (len s) + (3 * len (M.step s) + 3 + tO (len (M.step s))) := hm
+      rw [e]
       omega
     · have hnone : (terminalMarker M).out s = none := by
         simp [terminalMarker, ho]
