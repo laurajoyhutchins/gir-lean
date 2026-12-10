@@ -46,6 +46,7 @@ theorem keep_poly : PolyT (fun p : Query × SlotData => keep p.1 p.2) := by
 def keyCount (q : Query) (slots : List SlotData) : Int :=
   ((slots.filter (keep q)).length : Int)
 
+set_option maxHeartbeats 2000000 in
 theorem keyCount_poly : PolyT (fun p : Query × List SlotData => keyCount p.1 p.2) := by
   have hf : PolyT (fun p : (Query × List SlotData) × SlotData => keep p.1.1 p.2) :=
     PolyT.comp (g := fun p : (Query × List SlotData) × SlotData => (p.1.1,p.2))
@@ -53,7 +54,9 @@ theorem keyCount_poly : PolyT (fun p : Query × List SlotData => keyCount p.1 p.
   have hl : PolyT (fun p : Query × List SlotData => p.2.filter (keep p.1)) :=
     PolyT.filter (f := fun p s => keep p.1 s) hf (by fun_prop)
   have hn : PolyT (fun xs : List SlotData => xs.length) := by fun_prop
-  exact PolyT.natCast (PolyT.comp hn hl)
+  have hc : PolyT (fun p : Query × List SlotData => (p.2.filter (keep p.1)).length) :=
+    PolyT.comp (g := fun p : Query × List SlotData => p.2.filter (keep p.1)) hn hl
+  exact PolyT.natCast hc
 
 abbrev VectorInput := List Mask × Nat × Bool × List Bool × List SlotData
 
