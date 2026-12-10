@@ -57,8 +57,9 @@ theorem insert_poly :
     fun_prop
   have hf : PolyT (fun p : InsertInput =>
       finishInsert p.1 p.2.1 (p.2.2.dropWhile (misses p.1))) :=
-    PolyT.listCases (f := fun (p : InsertInput) (t : Term) (r : Poly) =>
-      if p.2.1+t.2 = 0 then r else (p.1,p.2.1+t.2)::r) hsuf hn hc
+    (PolyT.listCases (f := fun (p : InsertInput) (t : Term) (r : Poly) =>
+      if p.2.1+t.2 = 0 then r else (p.1,p.2.1+t.2)::r) hsuf hn hc).congr
+      (fun p => by cases p.2.2.dropWhile (misses p.1) <;> rfl)
   exact (PolyT.append hpre hf).congr (fun p => (insert_split _ _ _).symm)
 
 /-- The size of an insertion is bounded by the old polynomial and
