@@ -50,7 +50,7 @@ theorem product_support (u D : Nat) (ps : List Poly)
 theorem product_keys_nodup (u : Nat) (ps : List Poly) :
     (keys (product u ps)).Nodup := by
   unfold product
-  apply foldl_preserves mul (fun p => (keys p).Nodup) ps (scalar u 1)
+  apply GIR.Algebra.foldl_preserves mul (fun p => (keys p).Nodup) ps (scalar u 1)
     (scalar_keys_nodup u 1)
   intro p _ a _
   exact keys_mul_nodup a p
@@ -69,7 +69,8 @@ theorem schemeLinearPart_support (s : Scheme I H) (eta : H) (axis : Nat)
     KeysWithin (BoundedKey s.width D)
       (schemeLinearPart s eta axis remote i x) := by
   unfold schemeLinearPart
-  apply foldl_preserves _ (KeysWithin (BoundedKey s.width D))
+  dsimp only
+  apply GIR.Algebra.foldl_preserves _ (KeysWithin (BoundedKey s.width D))
     (s.terms i) _ (scalar_support s.width D _)
   intro t ht a ha
   split
@@ -80,7 +81,8 @@ theorem schemeLinearPart_keys_nodup (s : Scheme I H) (eta : H) (axis : Nat)
     (remote : Bool) (i : I) (x : Nat → Bool) :
     (keys (schemeLinearPart s eta axis remote i x)).Nodup := by
   unfold schemeLinearPart
-  apply foldl_preserves _ (fun a => (keys a).Nodup)
+  dsimp only
+  apply GIR.Algebra.foldl_preserves _ (fun a => (keys a).Nodup)
     (s.terms i) _ (scalar_keys_nodup s.width _)
   intro t _ a ha
   split

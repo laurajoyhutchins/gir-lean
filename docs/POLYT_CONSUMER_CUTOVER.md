@@ -129,3 +129,30 @@ representation. Its cost is charged by PolyT, rather than hidden in
 host evaluation. Qualification is pending. Run 48559958719 verified
 PolyTOwnedFold; host map transport, batch arithmetic and insertion
 elaboration fixes were applied on the concurrently synchronized base.
+
+## Bounded products (candidate)
+
+PolyTBoundedProduct bridges the existing product support and absolute
+coefficient mass theorems to the imported tree-word encoding. It charges
+binary coordinate width, coefficient bit width, list framing, and actual
+support for every factor prefix. product_poly_of_envelope applies the
+existing PolyT.foldl closure with an explicit polynomial bound in local
+encoded input length. It deliberately does not claim that arbitrary
+variable-length products are polynomial-time or that the original CNF
+length alone bounds all intermediate polynomials. Scheduled producer
+instantiation must discharge the factor generation and prefix envelope
+premises using the existing uniform resource bounds. Qualification pending.
+
+## Scheduled product prefixes (candidate)
+
+PolyTScheduledProducts instantiates the generic prefix bound for both
+actual scheduled inner cluster factors and outer color factors. It uses
+producer_dimensions, scheduled_inner_factors and scheduled_outer_factors.
+The same cubic prefixBudget M bounds encoded storage on both paths; M
+is the existing producerDimension. Its polynomial closure is explicit.
+This is a value-size bridge, not an execution theorem: factor production,
+initialization and the measured transition schedule remain to be certified.
+Run 48561606497 built GIRHostResult and PolyTBatchConsumer. Remaining
+insertion, shared algebra support and mass errors were patched in dcc0216;
+preexisting GlobalContraction and DegreeBounds failures also block the
+full scheduled dependency chain. New proofs pending focused checks.

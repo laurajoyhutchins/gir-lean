@@ -1,5 +1,7 @@
 import GIR.Complexity.Representation.PolyTBatchConsumer
-import GIR.Complexity.Representation.ScheduledBatchVolume
+import GIR.Complexity.Parameters.ScheduledSupport
+import GIR.Complexity.Enumeration.BatchTraversal
+import GIR.Complexity.Representation.BatchCoefficientMassBounds
 import GIR.Counting.ModelCountEquality
 
 /-! Bind the typed consumer to the real geographic batch collector.

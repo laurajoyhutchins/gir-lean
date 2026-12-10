@@ -1,4 +1,5 @@
 import GIR.Complexity.Polynomial.ScheduledCoefficientMass
+import GIR.Complexity.Parameters.ScheduledSupport
 import GIR.Complexity.Asymptotics.CoefficientMassExponent
 
 /-! Connect the qualified concrete scheduled preparation to the actual nested
@@ -51,14 +52,6 @@ theorem scheduledTotals_exponent_of_rates (a b g n : Nat) (f : GIR.CNF.Formula)
   Nat.le_trans (scheduledTotals_mass a b g n f hg hv)
     (product_exponent _ _ _ _ d v w _ hD hV hW (scheduled_contraction_exponent a b g n f))
 
-/-- A zero-safe upper exponent; evaluated only as a mathematical bound. -/
-def upperExponent (x : Nat) : Nat := x.log2+1
-
-theorem le_two_pow_upperExponent (x : Nat) : x ≤ 2^(upperExponent x) := by
-  by_cases hx : x = 0
-  · subst x; simp [upperExponent]
-  · exact Nat.le_of_lt ((Nat.log2_lt hx).mp (Nat.lt_succ_self _))
-
 def scheduledBucketExponent (a b g n : Nat) (f : GIR.CNF.Formula) : Nat :=
   let s := preparedView (scheduledPrepared a b g n f)
   2*upperExponent ((s.domains.map List.length).prod) +
@@ -74,16 +67,6 @@ theorem scheduledTotals_exponent (a b g n : Nat) (f : GIR.CNF.Formula)
   unfold scheduledBucketExponent
   apply scheduledTotals_exponent_of_rates a b g n f hg hv
   all_goals exact le_two_pow_upperExponent _
-
-theorem upperExponent_le_of_le_pow (x B : Nat) (h : x ≤ 2^B) :
-    upperExponent x ≤ B+1 := by
-  by_cases hx : x = 0
-  · subst x; simp [upperExponent]
-  · have hpos := Nat.two_pow_pos B
-    have hlt : x < 2^(B+1) := by rw [Nat.pow_succ]; omega
-    have hlog := (Nat.log2_lt hx).mpr hlt
-    unfold upperExponent
-    omega
 
 /-- The zero-safe numerical binary widths of both actual buckets. This
 is not a proof that the machine has already constructed canonical words. -/
@@ -121,9 +104,7 @@ example : upperExponent 7 = 3 := by decide
 #print axioms scheduledTotals_mass
 #print axioms scheduled_contraction_exponent
 #print axioms scheduledTotals_exponent_of_rates
-#print axioms le_two_pow_upperExponent
 #print axioms scheduledTotals_exponent
-#print axioms upperExponent_le_of_le_pow
 #print axioms scheduledTotals_numeric_width
 #print axioms scheduled_finalizer_allowance
 end GIR.Complexity
