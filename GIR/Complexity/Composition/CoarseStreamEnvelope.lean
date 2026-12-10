@@ -89,11 +89,8 @@ theorem scheduled_preloaded_le (a b g n : Nat) (f : GIR.CNF.Formula) :
 The resource premise is explicit and must be discharged on all inputs. -/
 theorem fixed_power_sublinear (k : Nat) (E : Nat → Nat)
     (hE : SublinearExponent E) :
-    SublinearExponent (fun n => k*E n) := by
-  intro q
-  obtain ⟨N,hN⟩ := hE (q*k)
-  refine ⟨N, fun n hn => ?_⟩
-  simpa [Nat.mul_assoc] using hN n hn
+    SublinearExponent (fun n => k*E n) :=
+  sublinearExponent_mul k hE
 
 theorem polynomial_overhead_le (A M E p K : Nat)
     (h : M+1 ≤ A*2^E) :
