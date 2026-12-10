@@ -1,4 +1,4 @@
-import GIR.Complexity.Polynomial.ClusterStructuralCost
+import GIR.Counting.SchemeCounter
 
 -- Semantic portion recovered from #242; no unary payload or physical archive.
 
@@ -66,16 +66,7 @@ theorem factorDescriptors_length_le (s : Scheme I H) (axis color : Nat)
   exact Nat.add_le_add h₁ h₂
 
 
-/-- Connect the recovered descriptors to the already-existing actual factor list.
-No second polynomial implementation is introduced. -/
-theorem factorDescriptors_clusterFactors (s : Scheme I H) (eta : H) (axis color : Nat)
-    (selected : List (I × Bool)) (x : Nat → Bool) :
-    (factorDescriptors s axis color selected).map (factorDescriptorValue s eta axis selected x) =
-      (GIR.Complexity.clusterFactors s eta axis color selected x).map some := by
-  simpa only [GIR.Complexity.clusterFactors] using
-    factorDescriptors_values s eta axis color selected x
 
 #print axioms factorDescriptors_values
 #print axioms factorDescriptors_length_le
-#print axioms factorDescriptors_clusterFactors
 end GIR.Counting
