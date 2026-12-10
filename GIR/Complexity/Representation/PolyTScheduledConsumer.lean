@@ -13,8 +13,6 @@ namespace GIR.Complexity.PolyTScheduledConsumer
 
 open GIR.Counting GIR.Algebra GIR.Scheme GIR.Geography GIR.RobustRetrieval
 open Groundwork ScheduledBatchVolume PolyTBatchConsumer
-open OAI.Algorithms.SubexponentialSAT
-open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 
 def typedBatches (s : Scheme I H) (cap : Nat) : List PolyTBatchConsumer.Batch :=
   BatchMassEnvelope.collect s cap (fun eta gamma axis mask =>
@@ -97,7 +95,8 @@ private theorem term_len_le (W H B : Nat) (t : Exponent × Int)
   rcases t with ⟨e,c⟩
   rw [len_pair,len_int]
   unfold termLenBound
-  dsimp only at he hb hp
+  change len e ≤ e.length*(3*H+4)+2 at he
+  dsimp only at hb hp
   omega
 
 theorem batch_len_le (W H B S : Nat) (b : PolyTBatchConsumer.Batch)
@@ -196,7 +195,7 @@ theorem scheduled_consumer_execution :
           (preparedView (scheduledPrepared a b g n f)).width
           (coordinateWidth a b g n f) (scheduledBucketExponent a b g n f+1)
           (supportBound a b g n f) (batchCount a b g n f)
-        ∀ M A B N : List Groundwork.Sym,
+        ∀ M A B N : List Groundwork.TM.Sym,
           P.Within (Groundwork.TM.st (wd x ++ M) A B N) (c*(L+1)^c)
             (Groundwork.TM.st (wd (GIR.CNF.modelCount n f) ++ M) A B N) := by
   obtain ⟨P,c,hP,_⟩ := PolyTBatchConsumer.count_poly

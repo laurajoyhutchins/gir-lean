@@ -116,7 +116,7 @@ theorem scheduledBatchReceipts_value (a b g n : Nat) (f : GIR.CNF.Formula) :
   rw [List.map_reverse]
   unfold BatchMassEnvelope.collectRev SchemeBatches.batchesRev
   rw [TraversalProjection.reverseCollector_project]
-  simp only [batchReceipt_value]
+  simp only [batchReceipt_value, BatchMassEnvelope.collectRev]
 
 /-- Complete physical contraction and term-emission visit sum. Uses
 the actual enumerated advice domains, masks and axes, not an oracle. -/
