@@ -12,11 +12,6 @@ The contraction mass hypothesis is restricted to enumerated advice. -/
 namespace GIR.Complexity
 open GIR.Counting GIR.Algebra GIR.Scheme GIR.RobustRetrieval
 
-/-- The very same physical product computed by schemeContract. -/
-def contractPoly (s : Scheme I H) (eta gamma : H) (axis : Nat) (mask : Mask) : Poly :=
-  product s.width ((List.range s.colors).map fun color =>
-    schemeClusterSum s eta gamma axis color (s.incidences.zip mask))
-
 def totalMass (a : SignedTotals) : Nat := a.positive+a.negative
 
 /-- One contraction adds precisely its owned coefficients to the two buckets. -/

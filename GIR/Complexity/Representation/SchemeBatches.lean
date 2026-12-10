@@ -11,11 +11,6 @@ open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open ContractionBatch (Batch)
 
-/-- The exact polynomial whose owner-filtered sum is `schemeContract`. -/
-def contractPoly (s : Scheme I H) (eta gamma : H) (axis : Nat) (selection : Mask) : Poly :=
-  let selected := s.incidences.zip selection
-  product s.width ((List.range s.colors).map fun color => schemeClusterSum s eta gamma axis color selected)
-
 def makeBatch (s : Scheme I H) (eta gamma : H) (axis : Nat) (mask : Mask) : Batch :=
   ⟨axis,(contractPoly s eta gamma axis mask).map (termWords binaryNat)⟩
 
