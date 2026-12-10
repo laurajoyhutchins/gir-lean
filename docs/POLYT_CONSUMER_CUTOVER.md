@@ -142,3 +142,17 @@ variable-length products are polynomial-time or that the original CNF
 length alone bounds all intermediate polynomials. Scheduled producer
 instantiation must discharge the factor generation and prefix envelope
 premises using the existing uniform resource bounds. Qualification pending.
+
+## Scheduled product prefixes (candidate)
+
+PolyTScheduledProducts instantiates the generic prefix bound for both
+actual scheduled inner cluster factors and outer color factors. It uses
+producer_dimensions, scheduled_inner_factors and scheduled_outer_factors.
+The same cubic prefixBudget M bounds encoded storage on both paths; M
+is the existing producerDimension. Its polynomial closure is explicit.
+This is a value-size bridge, not an execution theorem: factor production,
+initialization and the measured transition schedule remain to be certified.
+Run 48561606497 built GIRHostResult and PolyTBatchConsumer. Remaining
+insertion, shared algebra support and mass errors were patched in dcc0216;
+preexisting GlobalContraction and DegreeBounds failures also block the
+full scheduled dependency chain. New proofs pending focused checks.
