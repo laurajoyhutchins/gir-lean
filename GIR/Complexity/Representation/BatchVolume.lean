@@ -76,9 +76,8 @@ theorem batch_cost_le (C W H K S : Nat) (cap : List Bool) (b : Batch)
     exact term_cost_le C W H K cap b.axis w hc h.1 (h.2.2 w hw)
   have hb := batch_allowance_le C W H (K+1) S b.axis b.payload.length costs h.1
     (batch_length_le W H (K+1) S b h) (by simpa [costs] using h.2.1) hcost
-  unfold ContractionStream.callbackBudget ContractionBatch.budget PolynomialMachine.budget
-    IndexedRecordTraversal.budget
-  dsimp [costs] at hb
+  unfold ContractionStream.callbackBudget ContractionBatch.budget PolynomialMachine.budget IndexedRecordTraversal.budget
+  dsimp [costs] at hb ⊢
   omega
 
 theorem stream_cost_le (C W H K S J : Nat) (cap : List Bool) (bs : List Batch)

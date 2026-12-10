@@ -7,19 +7,20 @@ that needs the existing GIR intermediate-support and coefficient bounds. -/
 namespace GIR.Complexity.PolyTMultiplication
 open Groundwork GIR.Algebra PolyTPolynomial
 
+set_option maxHeartbeats 4000000 in
 /-- Indexing only a list-length bounded range avoids any iteration
 over the numeric magnitude of a binary input. -/
-set_option maxHeartbeats 1000000 in
 theorem exponentAdd_poly :
     PolyT (fun p : Exponent × Exponent => List.zipWith (·+·) p.1 p.2) := by
   have hn : Unary (fun p : Exponent × Exponent =>
       min p.1.length p.2.length) :=
     Unary.of_le (Unary.of_length (w := fun p : Exponent × Exponent => p.1) (by fun_prop))
       (by fun_prop) (fun p => Nat.min_le_left _ _)
-  have hr := PolyT.range hn
+  have hr : PolyT (fun p : Exponent × Exponent => List.range (min p.1.length p.2.length)) := PolyT.range hn
   have hm : PolyT (fun q : (Exponent × Exponent) × Nat =>
       q.1.1.getD q.2 0 + q.1.2.getD q.2 0) := by fun_prop
-  refine (PolyT.map hm hr).congr fun p => ?_
+  refine (PolyT.map (f := fun (p : Exponent × Exponent) (i : Nat) =>
+    p.1.getD i 0 + p.2.getD i 0) hm hr).congr fun p => ?_
   apply List.ext_getElem
   · simp [List.length_zipWith]
   · intro i hi hj
@@ -60,12 +61,13 @@ theorem mul_eq_pairTerms (p q : Poly) :
     induction p generalizing a with
     | nil => rfl
     | cons t ts ih =>
-      simp only [productRows, List.foldl_cons]
+      change productRows insertTerm ts q (productRow insertTerm t.1 t.2 q a) = _
       rw [ih (productRow insertTerm t.1 t.2 q a)]
       unfold pairTerms
       rw [show (t::ts).product q = q.map (Prod.mk t) ++ ts.product q by rfl]
       simp only [List.map_append, GIR.Algebra.add, List.foldl_append,
         List.foldl_map, Function.comp_def, productRow, productStep, pairTerm]
+      rfl
   exact h []
 
 /-- Compose the polynomial-size pair list and the certified addition.
