@@ -27,12 +27,18 @@ theorem scatterStep_read (xs : Array Int) (target : Option Nat) (k : Nat) (v : I
     rw [Array.getElem?_modify, Array.getElem?_eq_getElem h]
     by_cases hj : j = k <;> simp [hj]
 
+/-- One semantic convolution operation: route a pair and add its product.
+The left coefficient is loaded once by the row controller. -/
+def pairScatter (c a : Nat) (right : Array Int) (i : Nat) (v : Int)
+    (j : Nat) (acc : Array Int) : Array Int :=
+  scatterStep acc (cellProduct c a i j) (v * arrayRead right j)
+
 /-- Tail-recursive descending loop. Each pair is visited once; no output
 coefficient loop is nested around it. -/
 def scatterRow (c a : Nat) (right : Array Int) (i : Nat) (v : Int) : Nat → Array Int → Array Int
   | 0, acc => acc
   | j+1, acc => scatterRow c a right i v j
-      (scatterStep acc (cellProduct c a i j) (v * arrayRead right j))
+      (pairScatter c a right i v j acc)
 
 def scatterRows (c a : Nat) (left right : Array Int) : Nat → Array Int → Array Int
   | 0, acc => acc
@@ -46,7 +52,7 @@ theorem scatterRow_size (c a : Nat) (right : Array Int) (i : Nat) (v : Int) (n :
     (scatterRow c a right i v n acc).size = acc.size := by
   induction n generalizing acc with
   | zero => rfl
-  | succ n ih => simp [scatterRow, ih, scatterStep_size]
+  | succ n ih => simp [scatterRow, ih, pairScatter, scatterStep_size]
 
 theorem scatterRows_size (c a : Nat) (left right : Array Int) (n : Nat) (acc : Array Int) :
     (scatterRows c a left right n acc).size = acc.size := by
@@ -64,7 +70,7 @@ private theorem row_read (c a : Nat) (right : Array Int) (i : Nat) (v : Int) (n 
   induction n generalizing acc with
   | zero => simp [scatterRow, cellSum]
   | succ n ih =>
-    simp only [scatterRow, cellSum]
+    simp only [scatterRow, cellSum, pairScatter]
     rw [ih _ (by rwa [scatterStep_size]), scatterStep_read _ _ _ _ h, Int.mul_add]
     by_cases he : cellProduct c a i n = some k <;> simp [he] <;> omega
 
@@ -111,7 +117,7 @@ theorem scatter_correct (c a : Nat) (left right : Array Int) :
 def countedRow (c a : Nat) (right : Array Int) (i : Nat) (v : Int) : Nat → Array Int × Nat → Array Int × Nat
   | 0, acc => acc
   | j+1, (acc,t) => countedRow c a right i v j
-      (scatterStep acc (cellProduct c a i j) (v * arrayRead right j), t+1)
+      (pairScatter c a right i v j acc, t+1)
 
 def countedRows (c a : Nat) (left right : Array Int) : Nat → Array Int × Nat → Array Int × Nat
   | 0, acc => acc

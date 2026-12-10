@@ -64,7 +64,7 @@ theorem scatterRow_mass (c a : Nat) (right : Array Int) (i : Nat) (v : Int) (n :
   induction n generalizing acc with
   | zero => simp [scatterRow, natSum]
   | succ n ih =>
-    simp only [scatterRow, natSum, Nat.mul_add]
+    simp only [scatterRow, pairScatter, natSum, Nat.mul_add]
     have h := ih (scatterStep acc (cellProduct c a i n) (v * arrayRead right n))
     have hs := scatterStep_mass acc (cellProduct c a i n) (v * arrayRead right n)
     rw [Int.natAbs_mul] at hs
@@ -131,13 +131,47 @@ theorem scatter_mass (c a : Nat) (left right : Array Int)
 inner-loop update. Cancellation cannot invalidate the reservation. -/
 theorem scatterRow_budget_step (c a : Nat) (right : Array Int) (i : Nat) (v : Int)
     (j : Nat) (acc : Array Int) :
-    arrayMass (scatterStep acc (cellProduct c a i j) (v * arrayRead right j)) +
+    arrayMass (pairScatter c a right i v j acc) +
       v.natAbs * natSum j (fun k => (arrayRead right k).natAbs) ≤
     arrayMass acc + v.natAbs * natSum (j+1) (fun k => (arrayRead right k).natAbs) := by
   have h := scatterStep_mass acc (cellProduct c a i j) (v * arrayRead right j)
   rw [Int.natAbs_mul] at h
+  unfold pairScatter
   simp only [natSum, Nat.mul_add]
   omega
+
+/-- A row's remaining absolute contribution simultaneously pays for the
+incoming product, the update, and the next row invariant. -/
+theorem pairScatter_admitted (c a : Nat) (right : Array Int) (i : Nat) (v : Int)
+    (j w : Nat) (acc : Array Int)
+    (h : arrayMass acc + v.natAbs * natSum (j+1) (fun k => (arrayRead right k).natAbs) < 2^w) :
+    arrayMass acc + (v * arrayRead right j).natAbs < 2^w ∧
+    arrayMass (pairScatter c a right i v j acc) +
+      v.natAbs * natSum j (fun k => (arrayRead right k).natAbs) < 2^w := by
+  refine ⟨?_, Nat.lt_of_le_of_lt (scatterRow_budget_step c a right i v j acc) h⟩
+  rw [Int.natAbs_mul]
+  simp only [natSum, Nat.mul_add] at h
+  omega
+
+/-- The exact premises of the backend update and the next row invariant.
+No separate per-coefficient overflow proof is needed in the controller. -/
+theorem pairScatter_service_admitted (c a : Nat) (right : Array Int) (i : Nat) (v : Int)
+    (j w : Nat) (acc : Array Int) (hd : acc.size = cells c a)
+    (h : arrayMass acc + v.natAbs * natSum (j+1) (fun k => (arrayRead right k).natAbs) < 2^w) :
+    (∀ k, cellProduct c a i j = some k → k < acc.size) ∧
+    arrayMass acc + (v * arrayRead right j).natAbs < 2^w ∧
+    (pairScatter c a right i v j acc).size = cells c a ∧
+    arrayMass (pairScatter c a right i v j acc) +
+      v.natAbs * natSum j (fun k => (arrayRead right k).natAbs) < 2^w := by
+  obtain ⟨hfit,hnext⟩ := pairScatter_admitted c a right i v j w acc h
+  refine ⟨?_,hfit,?_,hnext⟩
+  · intro k hk
+    rw [hd]
+    exact cellProduct_lt c a i j k hk
+  · exact (scatterStep_size acc (cellProduct c a i j) (v * arrayRead right j)).trans hd
+
+#print axioms pairScatter_admitted
+#print axioms pairScatter_service_admitted
 
 /-- Complete-row potential, compatible with the inner-loop reservation. -/
 theorem scatterRows_budget_step (c a : Nat) (left right : Array Int) (i : Nat) (acc : Array Int) :
