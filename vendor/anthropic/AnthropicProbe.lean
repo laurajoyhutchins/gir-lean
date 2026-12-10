@@ -4,6 +4,7 @@ import ToTuring.Lib.Table
 import ToTuring.Poly.IsPoly
 import GIRHostSize
 import GIRHostTerminal
+import GIRHostResult
 import GIRSignedFold
 
 /-! Isolated compatibility probe. No GIR runtime or counting claim. -/
@@ -22,6 +23,7 @@ theorem signedMul : PolyT (fun p : Int × Int => p.1 * p.2) := by
 #check exists_tm_size
 #check terminalMarker_poly
 #check terminalLoop_within
+#check exists_tm_result
 #print axioms signedAdd
 #print axioms signedMul
 #print axioms exists_tm

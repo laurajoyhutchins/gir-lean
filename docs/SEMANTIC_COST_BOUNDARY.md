@@ -93,3 +93,19 @@ certifies the ordered readout using the actual input list; each increment
 of encoded accumulator length is at most the encoded input length. This
 is a small scalar readout, not ownership or geographic contraction. It
 must pass the isolated probe before the next vertical slice is attempted.
+
+## Result host (candidate)
+
+GIRHostResult.lean connects the existing PolyT out fragment to the
+retained terminal state. It designates the existing main stack as the
+output stack and clears the Boolean marker in one generic step. The
+result encoding is wd (some b) over the finite Sym alphabet; for Nat
+this is the existing framed binary representation. No GIR-specific
+arithmetic or serialization code is introduced. The result theorem
+retains the arbitrary-state-size bound and quantifies one fixed machine
+before all inputs and run parameters. Kernel qualification pending.
+
+The earlier focused run 48441020491 did build GIRHostSize and report
+only propext, Classical.choice, Quot.sound for exists_tm_size. The
+full probe failed on two upstream list proof scripts and the terminal
+adapter; compatibility repairs are recorded separately.
