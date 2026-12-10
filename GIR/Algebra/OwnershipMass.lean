@@ -1,4 +1,4 @@
-import GIR.Algebra.OwnershipQuotient
+import GIR.Algebra.OwnershipInterpretation
 import GIR.Algebra.ResourceInterpretation
 
 namespace GIR.Algebra
@@ -6,7 +6,7 @@ namespace GIR.Algebra
 /-- Discarding an over-cap term cannot increase absolute coefficient mass. -/
 theorem ownerInsert_mass (c a : Nat) (e : Exponent) (z : Int) (p : Poly) :
     coefficientMass (quotientInsert c a e z p) ≤ z.natAbs + coefficientMass p := by
-  cases h : ownerKey c a e with
+  cases h : GIR.Algebra.OwnershipQuotient.project c a e with
   | none => simp [quotientInsert,h]
   | some k => simpa [quotientInsert,h] using coefficientMass_insert k z p
 
@@ -42,28 +42,14 @@ theorem owner_mass_interpretation (c a : Nat) :
   · intro p n q m hp hq
     exact Nat.le_trans (ownerMul_mass c a p q) (Nat.mul_le_mul hp hq)
 
-private theorem mass_append (p q : Poly) : coefficientMass (p++q) = coefficientMass p + coefficientMass q := by
-  induction p with
-  | nil => simp [coefficientMass]
-  | cons t p ih => rcases t with ⟨e,z⟩; simp [coefficientMass,ih,Nat.add_assoc]
-
-private theorem mass_take (p : Poly) (j : Nat) : coefficientMass (p.take j) ≤ coefficientMass p := by
-  have h := mass_append (p.take j) (p.drop j)
-  rw [List.take_append_drop] at h
-  omega
-
 /-- Every intermediate prefix of a row, including a partially processed
 outer fold. The current row is charged separately from completed rows. -/
 theorem ownerMul_partial_row_mass (c a : Nat) (p q rest : Poly) (e : Exponent) (z : Int)
     (j : Nat) :
     coefficientMass ((q.take j).foldl (fun b t =>
       quotientInsert c a (List.zipWith (·+·) e t.1) (z*t.2) b)
-      (quotientMul c a p q)) ≤ coefficientMass (p ++ (e,z)::rest)*coefficientMass q := by
-  have hr := ownerRow_mass c a e z (q.take j) (quotientMul c a p q)
-  have hm := ownerMul_mass c a p q
-  have ht := Nat.mul_le_mul_left z.natAbs (mass_take q j)
-  rw [mass_append,coefficientMass,Nat.add_mul,Nat.add_mul]
-  omega
+      (quotientMul c a p q)) ≤ coefficientMass (p ++ (e,z)::rest)*coefficientMass q :=
+  coefficientMass_partial_row_of_insert (quotientInsert c a) (ownerInsert_mass c a) p q rest e z j
 
 /-- A coefficient of the partially accumulated row fits a magnitude slot
 whenever the full unsigned mass budget fits that slot. -/
@@ -79,7 +65,7 @@ theorem ownerMul_partial_row_width (c a : Nat) (p q rest : Poly) (e : Exponent) 
 /-- Prefix of native addition, including the initial accumulator. -/
 theorem add_prefix_mass (p q : Poly) (j : Nat) :
     coefficientMass (add p (q.take j)) ≤ coefficientMass p + coefficientMass q :=
-  Nat.le_trans (coefficientMass_add p (q.take j)) (Nat.add_le_add_left (mass_take q j) _)
+  Nat.le_trans (coefficientMass_add p (q.take j)) (Nat.add_le_add_left (coefficientMass_take_le q j) _)
 
 #print axioms owner_mass_interpretation
 #print axioms ownerMul_partial_row_width

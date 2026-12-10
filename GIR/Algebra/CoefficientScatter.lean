@@ -1,5 +1,6 @@
 import GIR.Algebra.BoundedCoefficients
 import GIR.Foundations.ResourceFold
+import GIR.Algebra.Interpretation
 
 /-! Executable array scatter. This is a host array implementation, not yet
 an operational refinement to the fixed Boolean-stack machine. -/
@@ -169,7 +170,7 @@ theorem countedRow_eq (c a : Nat) (right : Array Int) (i : Nat) (v : Int) (n : N
       rw [show z+1+j = z+(j+1) by omega]
       exact hp)
     n (acc,t) rfl
-  simpa [scatterRow] using h
+  simpa only [scatterRow, Nat.add_zero] using h
 
 theorem countedRows_eq (c a : Nat) (left right : Array Int) (n : Nat) (acc : Array Int) (t : Nat) :
     countedRows c a left right n (acc,t) = (scatterRows c a left right n acc, t+n*cells c a) := by
@@ -192,7 +193,7 @@ theorem countedRows_eq (c a : Nat) (left right : Array Int) (n : Nat) (acc : Arr
         rw [Nat.add_mul]; simp; omega]
       exact hp)
     n (acc,t) rfl
-  simpa [scatterRows] using h
+  simpa only [scatterRows, Nat.zero_mul, Nat.add_zero] using h
 
 def countedScatter (c a : Nat) (left right : Array Int) : Array Int × Nat :=
   countedRows c a left right (cells c a) (Array.replicate (cells c a) 0,0)
@@ -204,12 +205,12 @@ theorem countedScatter_eq (c a : Nat) (left right : Array Int) :
 
 /-- Directly accumulate projected sparse terms in a fixed array. -/
 def scatterTerm (c a : Nat) (acc : Array Int) (t : Exponent × Int) : Array Int :=
-  scatterStep acc ((ownerKey c a t.1).map (index c a)) t.2
+  scatterStep acc ((project c a t.1).map (index c a)) t.2
 
 /-- Successful targets are physically in range; no admitted update is lost. -/
 theorem cellProduct_lt (c a i j k : Nat) (h : cellProduct c a i j = some k) : k < cells c a := by
   unfold cellProduct combine at h
-  cases hp : ownerKey c a (List.zipWith (·+·) (decode c a i) (decode c a j)) with
+  cases hp : project c a (List.zipWith (·+·) (decode c a i) (decode c a j)) with
   | none => simp [hp] at h
   | some p =>
     simp [hp] at h
@@ -237,7 +238,7 @@ theorem term_refines (c a : Nat) (xs : Array Int) (p : Poly) (e : Exponent) (z :
   have hv := congrFun h.2 k
   change arrayRead xs k.val = observe (pull c a (fun j => if j = k.val then 1 else 0)) p at hv
   rw [hv]
-  cases hp : ownerKey c a e with
+  cases hp : project c a e with
   | none => simp [hp, pull]
   | some r => by_cases hr : index c a r = k.val <;> simp [hp, pull, hr] <;> omega
 
