@@ -377,6 +377,65 @@ theorem table_execution (regs : Fin 8 → Bool) (a : SignedTotals)
     (encodeTable w owned) w).stacks+j at hs
   omega
 
+/-- The array producer supplies one complete bounded coefficient table.
+Its existing mass reservation discharges the readout's width and
+remaining-contribution conditions. The initial unary prefix offset is
+still an explicit input to this service, not free preparation. -/
+theorem owned_execution (regs : Fin 8 → Bool) (a : SignedTotals)
+    (c axis w B : Nat) (xs : Array Int) (hsize : xs.size = cells c axis)
+    (hfit : arrayMass xs < 2^w)
+    (hmass : a.positive+a.negative+arrayMass xs ≤ 2^B) :
+    let b := cells c axis-(c+1)
+    let start := state regs (binaryNat a.positive) (binaryNat a.negative) [] []
+      (encodeTable w xs.toList) (List.replicate (w+1) true)
+      (List.replicate (b*(w+1)) true) []
+    ∃ t rf, Trace tableProgram t (start.withPC (some tableProgram.entry))
+      ((bucketState rf (accumulateCells a (ownedSuffix c axis xs)) [] w).withPC none) ∧
+      t ≤ 7*(b*(w+1))+(cellBudget w B+2)*(c+1)+9 ∧
+      (accumulateCells a (ownedSuffix c axis xs)).value =
+        a.value+ownedTable c axis (arrayTable c axis xs) ∧
+      ∀ j cfg, j ≤ t → Trace tableProgram j (start.withPC (some tableProgram.entry)) cfg →
+        dataBits cfg ≤ stackBits start.stacks+
+          7*(b*(w+1))+(cellBudget w B+2)*(c+1)+9 := by
+  dsimp only
+  let b := cells c axis-(c+1)
+  let pre := xs.toList.take b
+  let owned := ownedSuffix c axis xs
+  have hpre : pre.length = b := by
+    simp [pre,b,hsize,Nat.min_eq_left (Nat.sub_le _ _)]
+  have howned : owned.length = c+1 := ownedSuffix_length c axis xs hsize
+  have hsplit : pre++owned = xs.toList := List.take_append_drop _ _
+  have hmag : ∀ z ∈ owned, z.natAbs < 2^w := by
+    intro z hz
+    have hz' : z ∈ xs.toList := List.mem_of_mem_drop hz
+    obtain ⟨i,hi,he⟩ := List.mem_iff_getElem.mp hz'
+    have hidx : i < xs.size := by simpa using hi
+    have hv : arrayRead xs i = z := by
+      unfold arrayRead
+      rw [Array.getElem?_eq_getElem hidx, Option.getD_some, ← Array.getElem_toList hi,he]
+    rw [← hv]
+    exact coefficient_fits xs i w hidx hfit
+  have hm := ownedSuffix_mass c axis xs
+  have hbudget : a.positive+a.negative+(owned.map Int.natAbs).sum ≤ 2^B := by
+    change a.positive+a.negative+((ownedSuffix c axis xs).map Int.natAbs).sum ≤ _
+    omega
+  obtain ⟨t,rf,htrace,hcost,hv,hspace⟩ :=
+    table_execution regs a pre owned w B hmag hbudget
+  have henc : encodeTable w pre++encodeTable w owned = encodeTable w xs.toList := by
+    rw [← hsplit]
+    simp [encodeTable,List.flatMap_append]
+  have hstart : prefixState regs a (encodeTable w pre) (encodeTable w owned) w =
+      state regs (binaryNat a.positive) (binaryNat a.negative) [] []
+        (encodeTable w xs.toList) (List.replicate (w+1) true)
+        (List.replicate (b*(w+1)) true) [] := by
+    simp only [prefixState,henc,encodeTable_length,hpre]
+  rw [hstart] at htrace hspace
+  rw [hpre,howned] at hcost hspace
+  rw [ownedSuffix_value c axis xs hsize] at hv
+  exact ⟨t,rf,htrace,hcost,hv,hspace⟩
+
+#print axioms owned_execution
+
 #print axioms discardPrefix_eval
 #print axioms table_execution
 #print axioms extract_eval

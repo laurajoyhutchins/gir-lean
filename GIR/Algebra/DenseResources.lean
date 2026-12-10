@@ -227,4 +227,67 @@ theorem cells_le_producer_rectangle (c axis u n m r k M : Nat)
 example : arrayMass (scatter 1 0 #[2,3] #[4,-2]) = 16 := by decide
 example : arrayMass (scatter 1 0 #[0,3] #[0,-2]) = 0 := by decide
 example : arrayMass (scatterStep #[7,-4] (some 0) (-7)) = 4 := by decide
+/-- Readout needs only the contiguous suffix of the bounded array. -/
+def ownedSuffix (c a : Nat) (xs : Array Int) : List Int :=
+  xs.toList.drop (cells c a-(c+1))
+
+private theorem list_take_sum (xs : List Int) (n : Nat) (h : n ≤ xs.length) :
+    (xs.take n).sum = cellSum n (fun i => (xs[i]?).getD 0) := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [List.take_succ_eq_append_getElem (by omega), List.sum_append, ih (by omega), cellSum, List.getElem?_eq_getElem (by omega)]
+    simp
+
+private theorem list_suffix_sum (xs : List Int) (b n : Nat) (h : b+n = xs.length) :
+    (xs.drop b).sum = cellSum n (fun i => (xs[b+i]?).getD 0) := by
+  have hl : (xs.drop b).length = n := by simp; omega
+  have he := list_take_sum (xs.drop b) n (by omega)
+  rw [List.take_of_length_le (by omega : (xs.drop b).length ≤ n)] at he
+  simpa only [List.getElem?_drop] using he
+
+theorem ownedSuffix_length (c a : Nat) (xs : Array Int) (h : xs.size = cells c a) :
+    (ownedSuffix c a xs).length = c+1 := by
+  have hb := cells_base_le c a
+  simp [ownedSuffix,h]
+  omega
+
+theorem ownedSuffix_value (c a : Nat) (xs : Array Int) (h : xs.size = cells c a) :
+    (ownedSuffix c a xs).sum = ownedTable c a (arrayTable c a xs) := by
+  let b := cells c a-(c+1)
+  have hb : b+(c+1) = cells c a := Nat.sub_add_cancel (cells_base_le c a)
+  have ht : b+(c+1) = xs.toList.length := by simpa [h] using hb
+  unfold ownedSuffix ownedTable
+  rw [list_suffix_sum _ b (c+1) ht]
+  apply cellSum_congr
+  intro i hi
+  have hidx : b+i < cells c a := by omega
+  simp [read,hidx,arrayTable,arrayRead,b]
+
+private theorem list_take_mass (xs : List Int) (n : Nat) (h : n ≤ xs.length) :
+    ((xs.take n).map Int.natAbs).sum = natSum n (fun i => ((xs[i]?).getD 0).natAbs) := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [List.take_succ_eq_append_getElem (by omega), List.map_append, List.sum_append, ih (by omega), natSum, List.getElem?_eq_getElem (by omega)]
+    simp
+
+theorem arrayMass_toList (xs : Array Int) : (xs.toList.map Int.natAbs).sum = arrayMass xs := by
+  have h := list_take_mass xs.toList xs.size (by simp)
+  rw [List.take_of_length_le (by simp : xs.toList.length ≤ xs.size)] at h
+  simpa [arrayMass,arrayRead] using h
+
+theorem ownedSuffix_mass (c a : Nat) (xs : Array Int) :
+    ((ownedSuffix c a xs).map Int.natAbs).sum ≤ arrayMass xs := by
+  rw [← arrayMass_toList]
+  have h := congrArg (fun l : List Int => (l.map Int.natAbs).sum) (List.take_append_drop (cells c a-(c+1)) xs.toList)
+  simp only [List.map_append,List.sum_append] at h
+  unfold ownedSuffix
+  omega
+
+#print axioms ownedSuffix_length
+#print axioms ownedSuffix_value
+#print axioms arrayMass_toList
+#print axioms ownedSuffix_mass
+
 end GIR.Algebra.OwnershipQuotient
