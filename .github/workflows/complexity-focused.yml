@@ -141,6 +141,7 @@ jobs:
             proof/binomial-small-divisor) targets=(GIR.Complexity.Machine.BinomialMachineReset GIR.Complexity.Machine.BinomialCounterAdvance GIR.Complexity.Machine.DivisionTrace GIR.Complexity.Machine.UnaryCancelTrace) ;;
             proof/binomial-counted-loop) targets=(GIR.Complexity.Machine.BinomialCountedLoop) ;;
             proof/binomial-input-preparation) targets=(GIR.Complexity.Machine.BinomialInputPreparation) ;;
+            integration/shared-iteration-convergence) targets=(GIR.Complexity.Machine.MeasuredIteration GIR.Complexity.Machine.IndexedRecordTraversal GIR.Complexity.Machine.RetrievalCandidateTraversal GIR.Complexity.Machine.AdviceTableBudget GIR.Complexity.Machine.AdviceTableFinalization GIR.Complexity.Machine.ProducerLocalCheckExecution GIR.Complexity.Machine.ProducerAdviceArchive GIR.Complexity.Machine.ProducerUnaryRepeat GIR.Complexity.Machine.ContractionStream) ;;
             *) targets=(GIR.Foundations.FiniteSearch GIR.Algebra.RepresentedSum GIR.Algebra.PolynomialSupport GIR.Complexity.Polynomial.ProductAccounting GIR.Complexity.Geography.RetrievalCoefficientBounds)
                while IFS= read -r m; do
                  if [[ -f "$m" ]]; then m="${m%.lean}"; targets+=("${m//\//.}"); fi

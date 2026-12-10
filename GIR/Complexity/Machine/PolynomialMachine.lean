@@ -1,5 +1,6 @@
 import GIR.Complexity.Representation.BatchRecordModel
 import GIR.Complexity.Machine.TermMachine
+import GIR.Complexity.Machine.IndexedRecordTraversal
 import OAI.Algorithms.SubexponentialSAT.BitProgramSpace
 
 /-! Whole-polynomial execution: the width bound uses the absolute mass of
@@ -206,8 +207,59 @@ theorem callback_eval (cap : List Bool) (axis K : Nat) (w : TermWords) (ws : Lis
   · simpa only [d,state_totals] using hv
   · rw [hout]; exact he
 
-/-- The existing record loop, with a remaining-list indexed invariant.
-Each iteration reduces the mass still available to subsequent callbacks. -/
+/-- Only the persistent cap, axis cursor and two magnitude buckets
+remain outside the overwritten record ports at a loop boundary. -/
+theorem workspace_bits_le (cap : List Bool) (axis K : Nat) (ws : List TermWords)
+    (d : Data) (h : bounded cap axis K ws d) :
+    stackBits (IndexedRecordTraversal.workspace ports d).stacks ≤
+      cap.length+(axis+1)+2*(K+1) := by
+  obtain ⟨h5,h6,hclean⟩ := h.1
+  have hwidth := bucket_width cap axis K ws d h
+  have h7 : (d.stacks 7).length ≤ K+1 := (Nat.le_max_left _ _).trans hwidth
+  have h8 : (d.stacks 8).length ≤ K+1 := (Nat.le_max_right _ _).trans hwidth
+  have h2 := hclean 2 (by decide)
+  have h3 := hclean 3 (by decide)
+  have h4 := hclean 4 (by decide)
+  have h9 := hclean 9 (by decide)
+  have h10 := hclean 10 (by decide)
+  have h11 := hclean 11 (by decide)
+  simp [stackBits,Fin.sum_univ_succ,IndexedRecordTraversal.workspace,RecordPrograms.state,
+    ports,h2,h3,h4,h5,h6,h9,h10,h11]
+  omega
+
+/-- Exact polynomial scan, with peak space charged to the largest visit
+rather than the sum of all term callback times. -/
+theorem loop_peak_eval (cap : List Bool) (axis K : Nat) (ws : List TermWords)
+    (base : Data) (h : bounded cap axis K ws base) (suffix : List Bool) :
+    let C := IndexedRecordTraversal.peakVisit TermWords.payload (fun w => TermMachine.cost cap axis w (K+1)) ws
+    let S := cap.length+(axis+1)+2*(K+1)+(Encoding.encodeList id (ws.map TermWords.payload)).length+suffix.length+C
+    ∃ t next, t ≤ 1+budget cap axis K ws ∧ bounded cap axis K [] next ∧
+      totals next = ownedScanFold (toNat cap) axis (ws.map TermWords.term) (totals base) ∧
+      ProducerControl.PeakEval S (RecordPrograms.loop ports TermMachine.command) t
+        (RecordPrograms.afterTag ports base (ws.map TermWords.payload) suffix)
+        (RecordPrograms.state ports next false true false suffix []) := by
+  dsimp only
+  let update := fun (a : SignedTotals) (w : TermWords) =>
+    if ownerScan (toNat cap) axis w.term.1 then a.addInt w.term.2 else a
+  let cost := fun w : TermWords => TermMachine.cost cap axis w (K+1)
+  have contract : IndexedRecordTraversal.FoldContract ports TermMachine.command
+      TermWords.payload cost (bounded cap axis K) totals update suffix := by
+    intro w rest a ha
+    let tail := Encoding.encodeList id (rest.map TermWords.payload) ++ suffix
+    obtain ⟨n,middle,hn,hm,hv,hcallback⟩ :=
+      callback_eval cap axis K w rest a ha tail
+    rw [termStep_payload] at hv
+    exact ⟨n,middle,hn,hm,(Option.some.inj hv).symm,hcallback⟩
+  obtain ⟨t,next,ht,hfinal,hvalue,he⟩ :=
+    IndexedRecordTraversal.loop_fold_peak_uniform_run ports TermMachine.command TermWords.payload cost
+      (bounded cap axis K) totals update suffix (cap.length+(axis+1)+2*(K+1))
+      (IndexedRecordTraversal.peakVisit TermWords.payload cost ws) contract
+      (workspace_bits_le cap axis K) ws base h
+      (IndexedRecordTraversal.visit_le_peakVisit TermWords.payload cost ws)
+  refine ⟨t,next,ht,hfinal,?_,he⟩
+  simpa [ownedScanFold,List.foldl_map,update] using hvalue
+
+
 theorem loop_eval (cap : List Bool) (axis K : Nat) (ws : List TermWords)
     (base : Data) (h : bounded cap axis K ws base) (suffix : List Bool) :
     ∃ t next, t ≤ 1+budget cap axis K ws ∧ bounded cap axis K [] next ∧
@@ -215,39 +267,42 @@ theorem loop_eval (cap : List Bool) (axis K : Nat) (ws : List TermWords)
       Eval (RecordPrograms.loop ports TermMachine.command) t
         (RecordPrograms.afterTag ports base (ws.map TermWords.payload) suffix)
         (RecordPrograms.state ports next false true false suffix []) := by
-  induction ws generalizing base with
-  | nil =>
-    refine ⟨1,base,by simp [budget],h,rfl,?_⟩
-    apply Eval.while_false
-    simp [RecordPrograms.afterTag]
-  | cons w ws ih =>
-    let rest := ws.map TermWords.payload
-    let tail := Encoding.encodeList id rest ++ suffix
-    obtain ⟨n,middle,hn,hm,hv,hcallback⟩ := callback_eval cap axis K w ws base h tail
-    have hreader : Eval (RecordPrograms.reader ports) (6*w.payload.length+4)
-        (RecordPrograms.afterTag ports base (w.payload::rest) suffix)
-        (RecordPrograms.state ports base false true false tail w.payload.reverse) := by
-      simpa [RecordPrograms.afterTag,tail] using RecordPrograms.reader_eval ports base w.payload tail [] true true false
-    have hguard : (RecordPrograms.afterTag ports base (w.payload::rest) suffix).regs ports.tag = true := by
-      simp [RecordPrograms.afterTag]
-    have hbranch : Eval (.ite ports.found (RecordPrograms.atom (.set ports.tag false))
-        (RecordPrograms.atom (.pop ports.source ports.tag ports.present))) 2
-        (RecordPrograms.state ports middle false true false tail [])
-        (RecordPrograms.afterTag ports middle rest suffix) := by
-      apply Eval.ite_false (by simp)
-      exact RecordPrograms.pop_list_eval ports middle rest suffix false true
-    obtain ⟨m,next,ht,htb,hfold,hrest⟩ := ih middle hm
-    have hrun := Eval.while_true hguard (hreader.seq (hcallback.seq hbranch)) hrest
-    refine ⟨_,next,?_,htb,?_,hrun⟩
-    · simp only [budget,List.map_cons,List.sum_cons] at *
-      omega
-    · rw [termStep_payload] at hv
-      have hmid := Option.some.inj hv
-      rw [hfold,← hmid]
-      rfl
 
-/-- No callback premise remains: this is the actual finite polynomial
-iterator with all record decoding and contribution calls charged. -/
+  obtain ⟨t,next,ht,hfinal,hvalue,he⟩ := loop_peak_eval cap axis K ws base h suffix
+  exact ⟨t,next,ht,hfinal,hvalue,he.1⟩
+
+/-- Persistent workspace, framed input and the maximum local term
+allowance bound the full polynomial command, including setup. -/
+def peakBudget (cap : List Bool) (axis K : Nat) (ws : List TermWords) (suffix : List Bool) : Nat :=
+  cap.length+(axis+1)+2*(K+1)+(Encoding.encodeList id (ws.map TermWords.payload)).length+
+    suffix.length+IndexedRecordTraversal.peakVisit TermWords.payload
+      (fun w => TermMachine.cost cap axis w (K+1)) ws+2
+
+theorem command_peak_eval (cap : List Bool) (axis K : Nat) (ws : List TermWords)
+    (base : Data) (h : bounded cap axis K ws base) (suffix : List Bool)
+    (v pr f : Bool) :
+    ∃ t next, t ≤ 3+budget cap axis K ws ∧ bounded cap axis K [] next ∧
+      totals next = ownedScanFold (toNat cap) axis (ws.map TermWords.term) (totals base) ∧
+      ProducerControl.PeakEval (peakBudget cap axis K ws suffix) command t
+        (RecordPrograms.state ports base v pr f (encodeRecords (ws.map TermWords.payload) ++ suffix) [])
+        (RecordPrograms.state ports next false true false suffix []) := by
+  obtain ⟨t,next,ht,hb,hval,hloop⟩ := loop_peak_eval cap axis K ws base h suffix
+  let L := (Encoding.encodeList id (ws.map TermWords.payload)).length
+  let C := IndexedRecordTraversal.peakVisit TermWords.payload (fun w => TermMachine.cost cap axis w (K+1)) ws
+  let S := cap.length+(axis+1)+2*(K+1)+L+suffix.length+C
+  have hw := workspace_bits_le cap axis K ws base h
+  have hf := IndexedRecordTraversal.state_space_le ports (IndexedRecordTraversal.workspace ports base)
+    v pr f (Encoding.encodeList id (ws.map TermWords.payload) ++ suffix) []
+  rw [IndexedRecordTraversal.state_workspace] at hf
+  simp only [List.length_append,List.length_nil,Nat.add_zero] at hf
+  have hstart : stackBits (RecordPrograms.state ports base v pr f
+      (Encoding.encodeList id (ws.map TermWords.payload) ++ suffix) []).stacks ≤ S := by
+    dsimp [S,L]
+    omega
+  exact ⟨1+(1+t),next,by omega,hb,hval,
+    IndexedRecordTraversal.setup_peak ports TermMachine.command (ws.map TermWords.payload)
+      suffix base next v pr f S t hstart hloop⟩
+
 theorem command_eval (cap : List Bool) (axis K : Nat) (ws : List TermWords)
     (base : Data) (h : bounded cap axis K ws base) (suffix : List Bool)
     (v pr f : Bool) :
@@ -256,10 +311,8 @@ theorem command_eval (cap : List Bool) (axis K : Nat) (ws : List TermWords)
       Eval command t
         (RecordPrograms.state ports base v pr f (encodeRecords (ws.map TermWords.payload) ++ suffix) [])
         (RecordPrograms.state ports next false true false suffix []) := by
-  obtain ⟨t,next,ht,hb,hval,hloop⟩ := loop_eval cap axis K ws base h suffix
-  refine ⟨1+(1+t),next,by omega,hb,hval,?_⟩
-  exact Eval.seq (RecordPrograms.set_found_eval ports base v pr f false _ [])
-    (Eval.seq (RecordPrograms.pop_list_eval ports base (ws.map TermWords.payload) suffix v pr) hloop)
+  obtain ⟨t,next,ht,hb,hval,he⟩ := command_peak_eval cap axis K ws base h suffix v pr f
+  exact ⟨t,next,ht,hb,hval,he.1⟩
 
 def program := compiled command 0 7
 
@@ -279,10 +332,15 @@ theorem program_execution (cap : List Bool) (axis K : Nat) (ws : List TermWords)
         dataBits c ≤ dataBits (start.withPC (some program.entry : Option (Fin (StructuredCalls.size command+1)))) + 4+budget cap axis K ws := by
   dsimp only
   obtain ⟨t,next,ht,hb,hval,he⟩ := command_eval cap axis K ws base h suffix v pr f
-  refine ⟨t+1,next,by omega,hb,?_,compiled_halt_trace he 0 7,?_⟩
+  obtain ⟨htrace,hspace⟩ := ProducerControl.eval_halt_prefix_space he ht 0 7
+  refine ⟨t+1,next,by omega,hb,?_,htrace,?_⟩
   · rw [hval,ownedScanFold_value]
-  · intro k c hk htrace
-    have hs := trace_dataBits program htrace
+  · intro k c hk hc
+    have hs := hspace k c hk hc
+    change dataBits c ≤ stackBits ((RecordPrograms.state ports base v pr f
+      (encodeRecords (ws.map TermWords.payload) ++ suffix) []).stacks) + (3+budget cap axis K ws)+1 at hs
+    change dataBits c ≤ stackBits ((RecordPrograms.state ports base v pr f
+      (encodeRecords (ws.map TermWords.payload) ++ suffix) []).stacks) + 4+budget cap axis K ws
     omega
 
 #print axioms accumulator_canonical

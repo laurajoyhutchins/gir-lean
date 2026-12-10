@@ -50,14 +50,15 @@ theorem rawTerms_selected (p : Placement) (d : Nat) (s : Slot) (b : List Slot)
   induction b with
   | nil => rfl
   | cons t b ih =>
-    let c := GIR.Linear.coefficient s.mask t.mask d
-    let e := mismatches p.predicates[s.edge.1]! p.variables[t.edge.2]!
-    by_cases h : c = 0
-    · simpa [rawTerms,occupiedTerms,selectedTerms,c,h] using ih
-    · cases hs : ((e[axis]! != 0) == remote) && x t.edge.2 <;>
-        simpa [rawTerms,occupiedTerms,selectedTerms,active,c,e,h,hs] using
-          congrArg (fun q : Poly =>
-            if ((e[axis]! != 0) == remote) && x t.edge.2 then (e,c)::q else q) ih
+    by_cases hc : (GIR.Linear.coefficient s.mask t.mask d == 0) = true
+    · simpa only [rawTerms,occupiedTerms,List.filterMap_cons,hc,ite_true] using ih
+    · by_cases hs : (((mismatches p.predicates[s.edge.1]! p.variables[t.edge.2]!)[axis]! != 0) == remote && x t.edge.2) = true
+      · simpa only [rawTerms,occupiedTerms,selectedTerms,active,List.filterMap_cons,
+          hc,hs,Bool.false_eq_true,ite_false,ite_true] using
+          congrArg (List.cons (mismatches p.predicates[s.edge.1]! p.variables[t.edge.2]!,
+            GIR.Linear.coefficient s.mask t.mask d)) ih
+      · simpa only [rawTerms,occupiedTerms,selectedTerms,active,List.filterMap_cons,
+          hc,hs,Bool.false_eq_true,ite_false] using ih
 
 /-- Sparse collision merging with the scalar advice constant as initial
 accumulator is exactly the original prepared linear factor, not merely

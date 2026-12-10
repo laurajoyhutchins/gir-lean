@@ -1,11 +1,13 @@
 import GIR.Complexity.Representation.BatchRecordModel
 import GIR.Complexity.Machine.ContractionBatch
+import GIR.Complexity.Machine.IndexedRecordTraversal
 
 /-! A fixed outer record iterator. Each batch carries its runtime axis
 and complete polynomial. This consumes a preloaded stream; a generator of
 GIR contractions must still be supplied by the geographic algorithm. -/
 namespace GIR.Complexity.ContractionStream
 open OAI.Algorithms.SubexponentialSAT
+open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open BitProgram StructuredCalls BinaryArithmetic ProgramEncoding
 open ContractionBatch (Batch)
 open PolynomialMachine (mass)
@@ -43,11 +45,83 @@ theorem state_local (d : Data) (v pr f : Bool) (src out : List Bool) :
   · funext i; fin_cases i <;> simp [regs,ports,RecordPrograms.state]
   · funext i; fin_cases i <;> simp [stackMap,ports,RecordPrograms.state]
 
-theorem callback_eval (cap : List Bool) (K : Nat) (b : Batch) (bs : List Batch) (base : Data)
+/-- The two noncallee stacks are the exact additional space of a
+lifted batch. The port map is inclusion, not a copying operation. -/
+theorem lifted_bits (a : Data) (q : TermHeaderMachine.Data) :
+    stackBits (embedState regs stackMap a q).stacks =
+      stackBits q.stacks+(a.stacks 12).length+(a.stacks 13).length := by
+  have h (i : Fin 12) : (embedState regs stackMap a q).stacks (stackMap i) = q.stacks i :=
+    embedState_stack regs stackMap a q (Fin.castAdd_injective 12 2) i
+  have h12 := embedState_stack_frame regs stackMap a q 12 (by decide)
+  have h13 := embedState_stack_frame regs stackMap a q 13 (by decide)
+  unfold stackBits
+  rw [Fin.sum_univ_add (a := 12) (b := 2)]
+  have hinner : (∑ i : Fin 12, ((embedState regs stackMap a q).stacks (Fin.castAdd 2 i)).length) =
+      ∑ i : Fin 12, (q.stacks i).length := by
+    apply Finset.sum_congr rfl
+    intro i _
+    exact congrArg List.length (h i)
+  rw [hinner]
+  have houter : (∑ i : Fin 2, ((embedState regs stackMap a q).stacks (Fin.natAdd 12 i)).length) =
+      (a.stacks 12).length+(a.stacks 13).length := by
+    simp only [Fin.sum_univ_succ,Fin.sum_univ_zero,add_zero]
+    change ((embedState regs stackMap a q).stacks 12).length+
+      ((embedState regs stackMap a q).stacks 13).length = _
+    rw [h12,h13]
+  rw [houter,Nat.add_assoc]
+
+/-- The framed stream retains only the cap and the two canonical
+magnitude buckets at a batch boundary. -/
+theorem workspace_bits_le (cap : List Bool) (K : Nat) (bs : List Batch)
+    (d : Data) (h : bounded cap K bs d) :
+    stackBits (IndexedRecordTraversal.workspace ports d).stacks ≤ cap.length+2*(K+1) := by
+  have hr := h.1.1
+  have h0 := h.1.2
+  have h5 : d.stacks 5 = cap := hr.1
+  obtain ⟨hp,hn⟩ := (PolynomialMachine.canonical_iff (localState d)).mp hr.2.1
+  have hp' : (totals d).positive ≤ 2^K := by
+    have hm := h.2
+    unfold mass at hm
+    omega
+  have hn' : (totals d).negative ≤ 2^K := by
+    have hm := h.2
+    unfold mass at hm
+    omega
+  have h7 : (d.stacks 7).length ≤ K+1 := by
+    change ((localState d).stacks 7).length ≤ K+1
+    rw [hp]
+    exact binaryNat_length_le hp'
+  have h8 : (d.stacks 8).length ≤ K+1 := by
+    change ((localState d).stacks 8).length ≤ K+1
+    rw [hn]
+    exact binaryNat_length_le hn'
+  have h1 : d.stacks 1 = [] := hr.2.2 1 (by decide)
+  have h2 : d.stacks 2 = [] := hr.2.2 2 (by decide)
+  have h3 : d.stacks 3 = [] := hr.2.2 3 (by decide)
+  have h4 : d.stacks 4 = [] := hr.2.2 4 (by decide)
+  have h6 : d.stacks 6 = [] := hr.2.2 6 (by decide)
+  have h9 : d.stacks 9 = [] := hr.2.2 9 (by decide)
+  have h10 : d.stacks 10 = [] := hr.2.2 10 (by decide)
+  have h11 : d.stacks 11 = [] := hr.2.2 11 (by decide)
+  simp [stackBits,Fin.sum_univ_succ,IndexedRecordTraversal.workspace,RecordPrograms.state,
+    ports,h0,h1,h2,h3,h4,h5,h6,h9,h10,h11]
+  omega
+
+/-- A batch's local allowance depends on its encoding, axis operations
+and inner polynomial peak, not on its total execution time. -/
+def batchPeakExtra (cap : List Bool) (K : Nat) (b : Batch) : Nat :=
+  4*b.payload.length+3+(6*b.axisWord.length+4)+
+    PolynomialMachine.peakBudget cap b.axis K b.terms []+(2*(b.axis+1)+3)
+
+def callbackPeakBudget (cap : List Bool) (K : Nat) (b : Batch) (tail : List Bool) : Nat :=
+  cap.length+2*(K+1)+2*tail.length+batchPeakExtra cap K b
+
+theorem callback_peak_eval (cap : List Bool) (K : Nat) (b : Batch) (bs : List Batch) (base : Data)
     (hi : bounded cap K (b::bs) base) (tail : List Bool) :
     ∃ t e, t ≤ callbackBudget cap K b ∧ bounded cap K bs e ∧
       (totals e).value = (totals base).value+b.value (toNat cap) ∧
-      Eval callback t (RecordPrograms.state ports base false true false tail b.payload.reverse)
+      ProducerControl.PeakEval (callbackPeakBudget cap K b tail)
+        callback t (RecordPrograms.state ports base false true false tail b.payload.reverse)
         (RecordPrograms.state ports e false true false tail []) := by
   let d := RecordPrograms.state ports base false true false tail b.payload.reverse
   have hdLocal : localState d = localState base := state_local _ _ _ _ _ _
@@ -78,7 +152,7 @@ theorem callback_eval (cap : List Bool) (K : Nat) (b : Batch) (bs : List Batch) 
     have h := hi.2
     change mass (totals base)+(b.mass+remaining bs) ≤ 2^K at h
     omega
-  obtain ⟨t,c,htrace,ht,hc,hc0,hcm,hcv⟩ := ContractionBatch.program_execution cap K b (localState a) haReady ha0 hm
+  obtain ⟨t,c,hpeak,htrace,ht,hc,hc0,hcm,hcv⟩ := ContractionBatch.program_peak_execution cap K b (localState a) haReady ha0 hm
   let e := embedState regs stackMap a c
   have hself : embedState regs stackMap a (localState a) = a := by
     apply embedState_eq_of_ports regs stackMap a a (localState a) (Fin.castAdd_injective 16 3) (Fin.castAdd_injective 12 2) <;> intros <;> rfl
@@ -110,6 +184,56 @@ theorem callback_eval (cap : List Bool) (K : Nat) (b : Batch) (bs : List Batch) 
     · change e.stacks 13 = []
       rw [embedState_stack_frame regs stackMap a c 13 (by decide)]
       simp [a,StackRoutines.transferStacks]
+  have htail : a.stacks 12 = tail := by
+    simp [a,StackRoutines.transferStacks,d,ports,RecordPrograms.state]
+  have hpacket' : a.stacks 13 = [] := by simp [a,StackRoutines.transferStacks]
+  have hlift := hpeak.relocate ContractionBatch.program
+    (ProgramLinking.liftProgram ContractionBatch.program regs stackMap)
+    regs stackMap id none (a.withPC none)
+    (Fin.castAdd_injective 16 3) (Fin.castAdd_injective 12 2) (fun _ => rfl)
+    (T := ContractionBatch.peakBudget cap K b (localState a)+tail.length)
+    (fun q hq => by
+      change stackBits (embedState regs stackMap a (StructuredProgram.State.ofCfg q)).stacks ≤ _
+      rw [lifted_bits,htail,hpacket']
+      simp only [List.length_nil,Nat.add_zero]
+      exact Nat.add_le_add_right hq _)
+  have hlift' : ProducerControl.SpaceTrace
+      (ProgramLinking.liftProgram ContractionBatch.program regs stackMap)
+      (ContractionBatch.peakBudget cap K b (localState a)+tail.length) t
+      ((embedState regs stackMap a (localState a)).withPC (some ContractionBatch.program.entry))
+      (e.withPC none) := by
+    simpa [ProgramLinking.embedCfg,ProgramLinking.relocatePc,StructuredProgram.State.withPC,
+      ProgramLinking.liftProgram,embedState,e] using hlift
+  rw [hself] at hlift'
+  have hcall : ProducerControl.PeakEval
+      (ContractionBatch.peakBudget cap K b (localState a)+tail.length) callBatch t a e :=
+    ProducerControl.PeakEval.call hlift'.trace hlift'
+  have hmove := ProducerControl.PeakEval.of_eval ha
+    (S := stackBits d.stacks+(3*b.payload.length+3)) (by omega)
+  have hw := workspace_bits_le cap K (b::bs) base hi
+  have hdSpace := IndexedRecordTraversal.state_space_le ports
+    (IndexedRecordTraversal.workspace ports base) false true false tail b.payload.reverse
+  rw [IndexedRecordTraversal.state_workspace] at hdSpace
+  change stackBits d.stacks ≤ _ at hdSpace
+  rw [List.length_reverse] at hdSpace
+  have haSpace : stackBits a.stacks ≤ stackBits d.stacks+(3*b.payload.length+3) := by
+    exact hmove.end_le 13 0
+  have hsum := lifted_bits a (localState a)
+  rw [hself] at hsum
+  have hlocalSpace : stackBits (localState a).stacks ≤ stackBits d.stacks+(3*b.payload.length+3) := by omega
+  have hbudget : max (stackBits d.stacks+(3*b.payload.length+3))
+      (ContractionBatch.peakBudget cap K b (localState a)+tail.length) ≤
+      callbackPeakBudget cap K b tail := by
+    unfold callbackPeakBudget batchPeakExtra ContractionBatch.peakBudget
+    apply max_le
+    · omega
+    · by_cases hle : stackBits (localState a).stacks+(6*b.axisWord.length+4) ≤
+          PolynomialMachine.peakBudget cap b.axis K b.terms []+(2*(b.axis+1)+3)
+      · rw [max_eq_right hle]
+        omega
+      · rw [max_eq_left (by omega : PolynomialMachine.peakBudget cap b.axis K b.terms []+(2*(b.axis+1)+3) ≤
+          stackBits (localState a).stacks+(6*b.axisWord.length+4))]
+        omega
   refine ⟨3*b.payload.length+3+t,e,?_,⟨heReady,?_⟩,?_,?_⟩
   · unfold callbackBudget; omega
   · rw [heTot]
@@ -118,7 +242,77 @@ theorem callback_eval (cap : List Bool) (K : Nat) (b : Batch) (bs : List Batch) 
     change mass (totals base)+(b.mass+remaining bs) ≤ 2^K at h
     omega
   · rw [heTot,hcv,haTot]
-  · rw [hout]; exact ha.seq he
+  · rw [hout]; exact (hmove.seq_max hcall).mono hbudget
+
+theorem callback_eval (cap : List Bool) (K : Nat) (b : Batch) (bs : List Batch) (base : Data)
+    (hi : bounded cap K (b::bs) base) (tail : List Bool) :
+    ∃ t e, t ≤ callbackBudget cap K b ∧ bounded cap K bs e ∧
+      (totals e).value = (totals base).value+b.value (toNat cap) ∧
+      Eval callback t (RecordPrograms.state ports base false true false tail b.payload.reverse)
+        (RecordPrograms.state ports e false true false tail []) := by
+  obtain ⟨t,e,ht,hb,hv,he⟩ := callback_peak_eval cap K b bs base hi tail
+  exact ⟨t,e,ht,hb,hv,he.1⟩
+
+/-- The stream peak charges the largest batch's nested space certificate,
+not the total execution time of that batch or of the stream. -/
+theorem loop_peak_eval (cap : List Bool) (K : Nat) (bs : List Batch) (base : Data)
+    (hi : bounded cap K bs base) (suffix : List Bool) :
+    let C := IndexedRecordTraversal.peakVisit Batch.payload (batchPeakExtra cap K) bs
+    let S := cap.length+2*(K+1)+2*(Encoding.encodeList id (bs.map Batch.payload)).length+2*suffix.length+C+2
+    ∃ t next, t ≤ 1+budget cap K bs ∧ bounded cap K [] next ∧
+      (totals next).value = (totals base).value+(bs.map (Batch.value (toNat cap))).sum ∧
+      ProducerControl.PeakEval S (RecordPrograms.loop ports callback) t
+        (RecordPrograms.afterTag ports base (bs.map Batch.payload) suffix)
+        (RecordPrograms.state ports next false true false suffix []) := by
+  dsimp only
+  let W := cap.length+2*(K+1)
+  let L := (Encoding.encodeList id (bs.map Batch.payload)).length
+  let C := IndexedRecordTraversal.peakVisit Batch.payload (batchPeakExtra cap K) bs
+  let S := W+2*L+2*suffix.length+C
+  let update := fun (a : Int) (b : Batch) => a+b.value (toNat cap)
+  let observe := fun a : Data => (totals a).value
+  have safeBudget : W+L+suffix.length ≤ S+2 := by
+    dsimp [S]
+    omega
+  obtain ⟨t,next,ht,hfinal,hvalue,he⟩ :=
+    IndexedRecordTraversal.loop_fold_certified_uniform_run ports callback Batch.payload
+      (callbackBudget cap K) (bounded cap K) observe update suffix W (S+2)
+      (workspace_bits_le cap K) bs base hi safeBudget (by
+        intro b rest a ha hmem hlen
+        let tail := Encoding.encodeList id (rest.map Batch.payload) ++ suffix
+        obtain ⟨n,middle,hn,hm,hv,hcallback⟩ := callback_peak_eval cap K b rest a ha tail
+        have hvisit := IndexedRecordTraversal.visit_le_peakVisit Batch.payload (batchPeakExtra cap K) bs b hmem
+        change 6*b.payload.length+batchPeakExtra cap K b+6 ≤ C at hvisit
+        change (Encoding.encodeList id ((b::rest).map Batch.payload)).length ≤ L at hlen
+        have htail : tail.length ≤ L+suffix.length := by
+          simp only [List.map_cons,Encoding.encodeList,List.length_cons,List.length_append,id_eq] at hlen
+          dsimp [tail]
+          rw [List.length_append]
+          omega
+        have hw := workspace_bits_le cap K (b::rest) a ha
+        change stackBits (IndexedRecordTraversal.workspace ports a).stacks ≤ W at hw
+        have hf := IndexedRecordTraversal.afterTag_space_le ports
+          (IndexedRecordTraversal.workspace ports a) ((b::rest).map Batch.payload) suffix
+        rw [IndexedRecordTraversal.afterTag_workspace] at hf
+        have hr : stackBits (RecordPrograms.afterTag ports a ((b::rest).map Batch.payload) suffix).stacks+
+            (6*b.payload.length+4) ≤ S := by
+          dsimp [S]
+          omega
+        have hc : callbackPeakBudget cap K b tail ≤ S := by
+          unfold callbackPeakBudget
+          change W+2*tail.length+batchPeakExtra cap K b ≤ S
+          dsimp [S]
+          omega
+        have hp := IndexedRecordTraversal.body_peak_eval ports callback b.payload
+          (rest.map Batch.payload) suffix a middle n S hr (hcallback.mono hc)
+        exact ⟨_,middle,by omega,hm,hv,hp⟩)
+  have sum_fold : bs.foldl update (observe base) =
+      observe base+(bs.map (Batch.value (toNat cap))).sum := by
+    dsimp only [update]
+    rw [← List.foldl_map,List.sum_eq_foldr,List.foldl_eq_apply_foldr]
+
+  rw [sum_fold] at hvalue
+  exact ⟨t,next,ht,hfinal,hvalue,he⟩
 
 theorem loop_eval (cap : List Bool) (K : Nat) (bs : List Batch) (base : Data)
     (hi : bounded cap K bs base) (suffix : List Bool) :
@@ -127,31 +321,10 @@ theorem loop_eval (cap : List Bool) (K : Nat) (bs : List Batch) (base : Data)
       Eval (RecordPrograms.loop ports callback) t
         (RecordPrograms.afterTag ports base (bs.map Batch.payload) suffix)
         (RecordPrograms.state ports next false true false suffix []) := by
-  induction bs generalizing base with
-  | nil =>
-    refine ⟨1,base,by simp [budget],hi,by simp,?_⟩
-    apply Eval.while_false
-    simp [RecordPrograms.afterTag]
-  | cons b bs ih =>
-    let rest := bs.map Batch.payload
-    let tail := Encoding.encodeList id rest ++ suffix
-    obtain ⟨n,middle,hn,hm,hv,hcb⟩ := callback_eval cap K b bs base hi tail
-    have hreader : Eval (RecordPrograms.reader ports) (6*b.payload.length+4)
-        (RecordPrograms.afterTag ports base (b.payload::rest) suffix)
-        (RecordPrograms.state ports base false true false tail b.payload.reverse) := by
-      simpa [RecordPrograms.afterTag,tail] using RecordPrograms.reader_eval ports base b.payload tail [] true true false
-    have hguard : (RecordPrograms.afterTag ports base (b.payload::rest) suffix).regs ports.tag = true := by simp [RecordPrograms.afterTag]
-    have hbranch : Eval (.ite ports.found (RecordPrograms.atom (.set ports.tag false))
-        (RecordPrograms.atom (.pop ports.source ports.tag ports.present))) 2
-        (RecordPrograms.state ports middle false true false tail [])
-        (RecordPrograms.afterTag ports middle rest suffix) := by
-      apply Eval.ite_false (by simp)
-      exact RecordPrograms.pop_list_eval ports middle rest suffix false true
-    obtain ⟨m,next,ht,htb,hfold,hrest⟩ := ih middle hm
-    have hrun := Eval.while_true hguard (hreader.seq (hcb.seq hbranch)) hrest
-    refine ⟨_,next,?_,htb,?_,hrun⟩
-    · simp only [budget,List.map_cons,List.sum_cons] at *; omega
-    · rw [hfold,hv,List.map_cons,List.sum_cons]; omega
+
+  obtain ⟨t,next,ht,hfinal,hvalue,he⟩ := loop_peak_eval cap K bs base hi suffix
+  exact ⟨t,next,ht,hfinal,hvalue,he.1⟩
+
 
 theorem command_eval (cap : List Bool) (K : Nat) (bs : List Batch) (base : Data)
     (hi : bounded cap K bs base) (suffix : List Bool) (v pr f : Bool) :
@@ -177,9 +350,14 @@ theorem program_execution (cap : List Bool) (K : Nat) (bs : List Batch) (base : 
         dataBits c ≤ dataBits (start.withPC (some program.entry : Option (Fin (StructuredCalls.size command+1))))+4+budget cap K bs := by
   dsimp only
   obtain ⟨t,next,ht,hb,hv,he⟩ := command_eval cap K bs base hi suffix v pr f
-  refine ⟨t+1,next,by omega,hb,hv,compiled_halt_trace he 12 7,?_⟩
-  intro k c hk htrace
-  have h := trace_dataBits program htrace
+  obtain ⟨htrace,hspace⟩ := ProducerControl.eval_halt_prefix_space he ht 12 7
+  refine ⟨t+1,next,by omega,hb,hv,htrace,?_⟩
+  intro k c hk hc
+  have hs := hspace k c hk hc
+  change dataBits c ≤ stackBits ((RecordPrograms.state ports base v pr f
+    (encodeRecords (bs.map Batch.payload) ++ suffix) []).stacks) + (3+budget cap K bs)+1 at hs
+  change dataBits c ≤ stackBits ((RecordPrograms.state ports base v pr f
+    (encodeRecords (bs.map Batch.payload) ++ suffix) []).stacks) + 4+budget cap K bs
   omega
 
 #print axioms state_local

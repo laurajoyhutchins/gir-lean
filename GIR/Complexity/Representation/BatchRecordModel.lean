@@ -1,4 +1,5 @@
 import GIR.Complexity.Representation.SignedTotals
+import GIR.Complexity.Representation.RecordBudget
 import OAI.Algorithms.SubexponentialSAT.ProgramEncoding
 import OAI.Algorithms.SubexponentialSAT.BinaryArithmetic
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.CountModel
@@ -72,7 +73,7 @@ def mass (s : SignedTotals) : Nat := s.positive+s.negative
 def remainingMass (ws : List TermWords) : Nat := (ws.map (fun w => w.term.2.natAbs)).sum
 
 def budget (cap : List Bool) (axis K : Nat) (ws : List TermWords) : Nat :=
-  (ws.map (fun w => 6*w.payload.length+TermMachine.cost cap axis w (K+1)+7)).sum
+  IndexedRecordTraversal.budget TermWords.payload (fun w => TermMachine.cost cap axis w (K+1)) ws
 end PolynomialMachine
 
 namespace ContractionBatch
@@ -101,7 +102,7 @@ def remaining (bs : List Batch) : Nat := (bs.map Batch.mass).sum
 def callbackBudget (cap : List Bool) (K : Nat) (b : Batch) : Nat :=
   3*b.payload.length+4+ContractionBatch.budget cap K b
 def budget (cap : List Bool) (K : Nat) (bs : List Batch) : Nat :=
-  (bs.map fun b => 6*b.payload.length+callbackBudget cap K b+7).sum
+  IndexedRecordTraversal.budget Batch.payload (callbackBudget cap K) bs
 end ContractionStream
 
 #print axioms TermWords.payload_length

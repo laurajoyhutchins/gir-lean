@@ -27,10 +27,16 @@ def ready (cap : List Bool) (d : Data) : Prop :=
 
 def clearAxis : Code := .call (StackRoutines.clearProgram 6 0 1)
 def command : Code := .seq (RecordPrograms.reader ports) (.seq PolynomialMachine.command clearAxis)
-theorem command_eval (cap : List Bool) (K : Nat) (b : Batch) (d : Data)
+/-- Nested batch space is the maximum of the axis-reader footprint and
+the inner polynomial peak plus its local axis cleanup allowance. -/
+def peakBudget (cap : List Bool) (K : Nat) (b : Batch) (d : Data) : Nat :=
+  max (stackBits d.stacks+(6*b.axisWord.length+4))
+    (PolynomialMachine.peakBudget cap b.axis K b.terms []+(2*(b.axis+1)+3))
+
+theorem command_peak_eval (cap : List Bool) (K : Nat) (b : Batch) (d : Data)
     (hr : ready cap d) (hp : d.stacks 0 = b.payload)
     (hm : mass (totals d)+b.mass ≤ 2^K) :
-    ∃ t e, Eval command t d e ∧ t ≤ budget cap K b ∧ ready cap e ∧
+    ∃ t e, ProducerControl.PeakEval (peakBudget cap K b d) command t d e ∧ t ≤ budget cap K b ∧ ready cap e ∧
       e.stacks 0 = [] ∧ mass (totals e) ≤ mass (totals d)+b.mass ∧
       (totals e).value = (totals d).value+b.value (toNat cap) := by
   let stream := encodeRecords (b.terms.map TermWords.payload)
@@ -63,7 +69,7 @@ theorem command_eval (cap : List Bool) (K : Nat) (b : Batch) (d : Data)
     · rfl
     · change a.stacks 0 = stream++[]; simpa using ha0
     · exact ha1
-  obtain ⟨u,next,hu,hnext,hval,hp⟩ := PolynomialMachine.command_eval cap b.axis K b.terms a haBound [] (a.regs 13) (a.regs 14) (a.regs 15)
+  obtain ⟨u,next,hu,hnext,hval,hp⟩ := PolynomialMachine.command_peak_eval cap b.axis K b.terms a haBound [] (a.regs 13) (a.regs 14) (a.regs 15)
   rw [hs] at hp
   let c := RecordPrograms.state PolynomialMachine.ports next false true false [] []
   have hcBound := PolynomialMachine.state_bounded cap b.axis K [] next hnext false true false [] []
@@ -79,7 +85,17 @@ theorem command_eval (cap : List Bool) (K : Nat) (b : Batch) (d : Data)
   have heTot : totals e = totals c := by
     simp [totals,TermContributionMachine.restrict,TermContributionMachine.stackMap,GeographicAccumulator.totals,Function.comp_def,he7,he8]
   have hcReady := hcBound.1
-  refine ⟨_,e,ha.seq (hp.seq he),?_,?_,?_,?_,?_⟩
+  have hread := ProducerControl.PeakEval.of_eval ha
+    (S := stackBits d.stacks+(6*b.axisWord.length+4)) (by omega)
+  have hclearStart : stackBits c.stacks ≤ PolynomialMachine.peakBudget cap b.axis K b.terms [] := by
+    obtain ⟨_,hspace⟩ := hp.compiled_halt 0 7
+    have hh := hspace (u+1) (c.withPC none) le_rfl (compiled_halt_trace hp.1 0 7)
+    exact hh
+  have hclear := ProducerControl.PeakEval.of_eval he
+    (S := PolynomialMachine.peakBudget cap b.axis K b.terms []+(2*(b.axis+1)+3)) (by omega)
+  have hpoly := hp.mono (show PolynomialMachine.peakBudget cap b.axis K b.terms [] ≤
+      PolynomialMachine.peakBudget cap b.axis K b.terms []+(2*(b.axis+1)+3) by omega)
+  refine ⟨_,e,hread.seq_max (hpoly.seq hclear),?_,?_,?_,?_,?_⟩
   · unfold budget Batch.axisWord at *
     simp only [List.length_replicate]
     omega
@@ -103,7 +119,31 @@ theorem command_eval (cap : List Bool) (K : Nat) (b : Batch) (d : Data)
   · rw [heTot,hcTot,ownedScanFold_value]
     rfl
 
+theorem command_eval (cap : List Bool) (K : Nat) (b : Batch) (d : Data)
+    (hr : ready cap d) (hp : d.stacks 0 = b.payload)
+    (hm : mass (totals d)+b.mass ≤ 2^K) :
+    ∃ t e, Eval command t d e ∧ t ≤ budget cap K b ∧ ready cap e ∧
+      e.stacks 0 = [] ∧ mass (totals e) ≤ mass (totals d)+b.mass ∧
+      (totals e).value = (totals d).value+b.value (toNat cap) := by
+  obtain ⟨t,e,he,ht,hr',h0,hmass,hval⟩ := command_peak_eval cap K b d hr hp hm
+  exact ⟨t,e,he.1,ht,hr',h0,hmass,hval⟩
+
 def program := compiled command 0 7
+
+/-- The bounded physical batch trace survives compilation and the halt
+instruction, and can be lifted into the outer stream with a frame. -/
+theorem program_peak_execution (cap : List Bool) (K : Nat) (b : Batch) (d : Data)
+    (hr : ready cap d) (hp : d.stacks 0 = b.payload)
+    (hm : mass (totals d)+b.mass ≤ 2^K) :
+    ∃ t e, ProducerControl.SpaceTrace program (peakBudget cap K b d) t
+        (d.withPC (some program.entry)) (e.withPC none) ∧
+      Trace program t (d.withPC (some program.entry)) (e.withPC none) ∧
+      t ≤ budget cap K b+1 ∧ ready cap e ∧ e.stacks 0 = [] ∧
+      mass (totals e) ≤ mass (totals d)+b.mass ∧
+      (totals e).value = (totals d).value+b.value (toNat cap) := by
+  obtain ⟨t,e,he,ht,hready,h0,hmass,hval⟩ := command_peak_eval cap K b d hr hp hm
+  exact ⟨t+1,e,he.compiled_space 0 7,compiled_halt_trace he.1 0 7,
+    by omega,hready,h0,hmass,hval⟩
 
 theorem program_execution (cap : List Bool) (K : Nat) (b : Batch) (d : Data)
     (hr : ready cap d) (hp : d.stacks 0 = b.payload)
@@ -112,9 +152,11 @@ theorem program_execution (cap : List Bool) (K : Nat) (b : Batch) (d : Data)
       t ≤ budget cap K b+1 ∧ ready cap e ∧ e.stacks 0 = [] ∧
       mass (totals e) ≤ mass (totals d)+b.mass ∧
       (totals e).value = (totals d).value+b.value (toNat cap) := by
-  obtain ⟨t,e,he,ht,hready,h0,hmass,hval⟩ := command_eval cap K b d hr hp hm
-  exact ⟨t+1,e,compiled_halt_trace he 0 7,by omega,hready,h0,hmass,hval⟩
+  obtain ⟨t,e,_,ht,hn,hready,h0,hmass,hval⟩ := program_peak_execution cap K b d hr hp hm
+  exact ⟨t,e,ht,hn,hready,h0,hmass,hval⟩
 
 #print axioms command_eval
+#print axioms command_peak_eval
+#print axioms program_peak_execution
 #print axioms program_execution
 end GIR.Complexity.ContractionBatch

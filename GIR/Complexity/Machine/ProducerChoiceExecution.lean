@@ -465,7 +465,7 @@ theorem choices_eval {r s : Nat} (p : Ports r s) (v : Valid p) (leaf : Cmd r s)
     exact ⟨t,next,ht,he,hh,choiceStep_admitted f ds c hr.2⟩
   obtain ⟨u,next,hu,he,hr⟩ := measuredWalk (choiceStep f) ChoiceCursor.running p.running
     (choiceBody p leaf) (B+3*ds.sum+12) R (fun _ _ h => h.1.1) adv _ _ _ m
-    (choice_root f ds z).inductFrom rfl had
+    (choice_root f ds z) rfl had
   refine ⟨2+u,next,?_,.seq hi he,hr.1⟩
   change u ≤ (2*choiceNodes ds)*(B+3*ds.sum+13)+1 at hu
   omega
