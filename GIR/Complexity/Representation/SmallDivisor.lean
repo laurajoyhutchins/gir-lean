@@ -1,4 +1,4 @@
-import GIR.Complexity.Representation.StorageAccounting
+import GIR.Foundations.FixedWidthBinary
 import GIR.Complexity.Geography.CoefficientWork
 
 /-! Binary long division by a positive unary divisor. In the retrieval

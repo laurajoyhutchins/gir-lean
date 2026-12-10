@@ -240,6 +240,30 @@ theorem command_value (regs : Fin 4 → Bool) (den : List Unit) (xs : List Bool)
   · change List.replicate (SmallDivisor.divide den xs).remainder.length true = _
     rw [hv.2]
 
+/-- Exact fixed-width quotient from the existing measured division.
+The binary dividend and positive unary divisor are the admitted operands;
+the backend is responsible for loading and orientation. Both quotient
+and remainder are returned by the same command, not two divisions. -/
+theorem command_encoded (regs : Fin 4 → Bool) (den : List Unit) (xs : List Bool)
+    (hd : 0 < den.length) :
+    ∃ t out, t ≤ xs.length*(19*den.length+17)+2 ∧
+      Eval command t (frame (data regs 0 den.length 0) xs.reverse []) out ∧
+      out.stacks 4 = encodeCoord xs.length (decodeCoord xs / den.length) ∧
+      out.stacks 0 = List.replicate (decodeCoord xs % den.length) true ∧
+      out.stacks 1 = List.replicate den.length true ∧ out.stacks 2 = [] ∧ out.stacks 3 = [] := by
+  obtain ⟨t,rs,ht,he⟩ := command_eval regs den xs hd
+  have hv := SmallDivisor.divide_value den xs hd
+  have hs := SmallDivisor.divide_spec den xs hd
+  dsimp only at hs
+  rw [← SmallDivisor.divide_projection] at he
+  refine ⟨t,_,ht,he,?_,?_,rfl,rfl,rfl⟩
+  · exact word_eq_of_width_value xs.length (SmallDivisor.divide den xs).quotient
+      (decodeCoord xs / den.length) hs.2.2.1 hv.1
+  · change List.replicate (SmallDivisor.divide den xs).remainder.length true = _
+    rw [hv.2]
+
+#print axioms command_encoded
+
 #print axioms command_value
 #print axioms widen_eval
 #print axioms loop_eval

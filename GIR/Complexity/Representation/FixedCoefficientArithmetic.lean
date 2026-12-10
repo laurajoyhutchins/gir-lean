@@ -47,6 +47,48 @@ theorem finishCell_refines (w : Nat) (sx sy : Bool) (x y : Nat)
   rw [word_eq_of_width_value w mag _ hwidth hvalue]
   simp only [encodeCell, sumMagnitude_eq, sumSign_eq]
 
+/-- The unsigned multiplication backend supplies only the magnitude.
+Normalize the sign exactly once, including a zero product. -/
+def productSign (sx sy : Bool) (m : Nat) : Bool := (m != 0) && (sx ^^ sy)
+
+theorem productMagnitude_eq (sx sy : Bool) (x y : Nat) :
+    (signed sx x * signed sy y).natAbs = x*y := by
+  rw [Int.natAbs_mul]
+  cases sx <;> cases sy <;> simp [signed]
+
+theorem productSign_eq (sx sy : Bool) (x y : Nat) :
+    productSign sx sy (x*y) = decide (signed sx x * signed sy y < 0) := by
+  cases sx <;> cases sy <;> by_cases h : x*y = 0 <;>
+    simp [productSign,signed,Int.mul_neg,Int.neg_mul,← Int.natCast_mul,Nat.pos_iff_ne_zero,h]
+
+/-- Exact endpoint for a multiplication service after the existing
+canonicalization and fixed-width padding operations. No independent
+proof of the result's bit encoding is necessary. -/
+theorem finishProduct_refines (w : Nat) (sx sy : Bool) (x y : Nat)
+    (mag : List Bool) (hwidth : mag.length = w)
+    (hvalue : decodeCoord mag = x*y) :
+    productSign sx sy (x*y) :: mag = encodeCell w (signed sx x * signed sy y) := by
+  rw [word_eq_of_width_value w mag _ hwidth hvalue]
+  simp only [encodeCell, productMagnitude_eq, productSign_eq]
+
+#print axioms productMagnitude_eq
+#print axioms productSign_eq
+#print axioms finishProduct_refines
+
+#eval do
+  let mut count := 0
+  for w in List.range 5 do
+    for x in List.range (2^w) do
+      for y in List.range (2^w) do
+        if x*y < 2^w then
+          for sx in [false,true] do
+            for sy in [false,true] do
+              let mag := encodeCoord w (x*y)
+              if productSign sx sy (x*y) :: mag != encodeCell w (signed sx x * signed sy y) then
+                throw (IO.userError "signed product endpoint mismatch")
+              count := count+1
+  IO.println s!"{count} signed product endpoint fixtures passed"
+
 /-- The already-qualified scatter reservation guarantees space for the
 old coefficient, the contribution, and the new coefficient. -/
 theorem scatterOperands_fit (xs : Array Int) (i w : Nat) (z : Int)
