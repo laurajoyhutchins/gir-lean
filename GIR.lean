@@ -170,5 +170,6 @@ import GIR.Complexity.Machine.PhysicalGeographicLeaf
 import GIR.Counting.DenseContract
 import GIR.Complexity.Mathematical.DenseProducerResources
 import GIR.Complexity.Machine.FixedCoefficientUpdateLink
+import GIR.Complexity.Machine.DenseOwnedReadout
 
 /-! Public import root. No final ETH theorem is asserted. -/
