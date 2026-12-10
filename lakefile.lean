@@ -20,5 +20,7 @@ lean_lib GIRTests
 lean_lib AnthropicProbe where
   srcDir := "vendor/anthropic"
   roots := #[`AnthropicProbe, `GIRHostSize, `ToTuring, `StepMachines, `Groundwork, `StepMachineStatements, `NetworkStatements, `ThreeSatStatement]
-  globs := #[.one `AnthropicProbe]
+  globs := #[.one `AnthropicProbe, .one `GIRHostSize, .submodules `ToTuring,
+    .submodules `StepMachines, .submodules `Groundwork, .one `StepMachineStatements,
+    .one `NetworkStatements, .one `ThreeSatStatement]
   leanOptions := #[⟨`autoImplicit, false⟩, ⟨`relaxedAutoImplicit, false⟩]
