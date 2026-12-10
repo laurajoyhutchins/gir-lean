@@ -190,3 +190,48 @@ e5970dfdc51f2f3c5eab00447aa04cbdae2a0802. See the review comments
 and [#258](https://github.com/laurajoyhutchins/gir-lean/pull/258#issuecomment-7599376354).
 No Lean declarations, milestone acceptance gates, ledger statuses,
 or qualification receipts are changed by this documentation.
+
+## Qualification and integration follow-up (2026-12-10)
+
+The earlier source import counts are pinned historical observations, not
+a claim that the current canonical dense path has the same closure.
+The two mathematical extraction PRs preserve all 17 relocated declaration
+bodies and names. Their combined source closure removes local imports of
+GIR.Complexity.Machine from the three historical audit roots. This does
+not establish semantic independence from the serialized numerical model
+or an actual compiled declaration closure.
+
+- #259 original head a0c4e47f: focused run 48636969434 built
+  ScheduledVisitBounds, VendoredOperationalContracts and ScheduledDFS.
+  All six relocated theorem axiom reports contain only propext,
+  Classical.choice and/or Quot.sound. The broader run failed in
+  PreparedBatchProduction.lean:113 (unchanged parent blob 1736e82c);
+  the full log axiom checker did not execute.
+- #260 original head ba6101fa: focused run 48637864180 succeeded;
+  662 transitive axiom reports checked. That run does not cover all
+  #259 targets or qualify a new machine.
+- Both were synchronized with #251 at 9ec6797f, including the existing
+  PreparedBatchProduction repair and typed consumer fixes.
+  New heads e0283d26 (#259) and 1933f54b (#260) have automatic focused
+  runs 48643814713 and 48643823332, in progress at observation.
+- At #244 4f83602a, five pre-extraction source files match exactly;
+  two new asymptotics modules can be adopted by blob. Preserve
+  canonical changes in GIR.lean and ScheduledBatchVolume.lean by
+  adding just the imports and relocated allowance definitions.
+  See [integration handoff](https://github.com/laurajoyhutchins/gir-lean/pull/244#issuecomment-7599996442).
+- #258 4bc32aa2: dense readout length proof and dense pair elaboration
+  errors block the current convolution build. See
+  [decoded CI diagnostics](https://github.com/laurajoyhutchins/gir-lean/pull/258#issuecomment-7599894792).
+  These are not proof of correctness or incorrectness of the overall
+  GIR complexity claim.
+- #262 passed both focused and full qualification and was merged into
+  main by its own integration session. Its qualification does not
+  transfer to other heads.
+
+The exact-head declaration inventory still needs execution against
+the actual compiled roots. No usable build artifact was returned by
+the inspected workflow artifact listings. The isolated Lean regression
+is not a substitute. Keep the audit read-only and do not promote
+milestone ledger status. This synchronization imports only the two
+existing #251 repair files and updates this document; no independently
+modified mathematical declarations.
