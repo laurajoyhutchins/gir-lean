@@ -104,7 +104,7 @@ theorem scheduled_dense_table_admitted (r N : Nat) (f : GIR.CNF.Formula)
     omega
   have hm := h.2.2.trans (Nat.pow_le_pow_right (by decide : 0 < (2 : Nat)) hb)
   have hp := Nat.two_pow_pos (scheduledBucketExponent 1 r r N f)
-  refine ⟨h.1,?_,hd.1,by omega,?_⟩
+  refine ⟨h.1,?_,hd.1,Nat.add_le_add_right hd.2.1 2,?_⟩
   · rw [Nat.pow_succ]
     omega
   · exact schemeContractDense_eq _ _ _ _ _ _
