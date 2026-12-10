@@ -97,6 +97,7 @@ theorem unpack_eval (regs : Fin 11 → Bool) (sx sy : Bool) (xs ys : List Bool) 
       StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
       StructuredProgram.State.ofCfg,execInstr,readRegs,StackRoutines.transferStacks]
   have hl : (d.stacks 0).length = xs.length+1 := by simp [d,arithmeticInput]
+  change Eval unpack _ d e at h
   rw [hl,he] at h
   refine ⟨e.regs,?_,?_,?_,?_⟩
   · change Eval unpack _ d _
@@ -129,6 +130,7 @@ private theorem restoreSign_eval (regs : Fin 11 → Bool) (mag : List Bool) :
   have hb : (b.stacks 3).length = mag.length+1 := by
     simp [b,a,d,arithmeticResult,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
       StructuredProgram.State.ofCfg,execInstr,readRegs,StackRoutines.transferStacks]
+  change Eval (.seq (transferAt 0 3) (.seq (arithmeticAtom (.push 3 8)) (transferAt 3 0))) _ d e at h
   rw [hd,hb,he] at h
   refine ⟨e.regs,?_⟩
   rw [show 6*mag.length+10 = (3*mag.length+3)+(1+(3*(mag.length+1)+3)) by omega]
@@ -177,7 +179,9 @@ theorem finish_eval (regs : Fin 11 → Bool) (mag : List Bool) :
   rw [hl] at hz
   have hz' : Eval (.call (ProgramLinking.liftProgram CounterPrograms.zeroProgram
       (Fin.castAdd 8) ![0,3])) (8*mag.length+6) d a := by
-    simpa only [CounterForPrograms.zeroCmd, hports, zeroPorts] using hz
+    change Eval (.call (ProgramLinking.liftProgram CounterPrograms.zeroProgram (zeroPorts.register : Fin 3 → Fin 11) (CounterForPrograms.stackPorts zeroPorts : Fin 2 → Fin 6))) _ _ _ at hz
+    rw [hports] at hz
+    exact hz
   cases hc : CounterPrograms.isZero mag with
   | false =>
     have hf : a.regs 2 = false := by simpa [hc] using hflag
@@ -195,7 +199,7 @@ theorem finish_eval (regs : Fin 11 → Bool) (mag : List Bool) :
     have hba : b = arithmeticResult b.regs mag.reverse := by
       apply congrArg₂ StructuredProgram.State.mk rfl
       simpa [b,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
-        StructuredProgram.State.ofCfg,execInstr] using hst
+        StructuredProgram.State.ofCfg,execInstr,d,arithmeticResult] using hst
     have hbs : b.regs 8 = false := by
       simp [b,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
         StructuredProgram.State.ofCfg,execInstr]
@@ -246,7 +250,8 @@ theorem addMagnitude_eval (regs : Fin 11 → Bool) (xs ys : List Bool) :
       ((projectState arithmeticRegs addPorts a).withPC (some BinaryPrograms.Add.program.entry))
       (b.withPC none) := by
     rw [hproj]
-    simpa [b,BinaryPrograms.Add.cfg,StructuredProgram.State.withPC,hc,add] using hr
+    have hc' : a.regs (arithmeticRegs 0) = false := hc
+    simpa [b,BinaryPrograms.Add.cfg,StructuredProgram.State.withPC,hc',add] using hr
   let e := embedState arithmeticRegs addPorts a b
   have hrun := eval_call_from_state BinaryPrograms.Add.program arithmeticRegs addPorts a
     arithmeticRegs_inj hp htrace
@@ -257,9 +262,9 @@ theorem addMagnitude_eval (regs : Fin 11 → Bool) (xs ys : List Bool) :
     · exact embedState_stack arithmeticRegs addPorts a b hp 2
     · exact embedState_stack arithmeticRegs addPorts a b hp 1
     · exact embedState_stack arithmeticRegs addPorts a b hp 0
-    all_goals
-      have hframe := embedState_stack_frame arithmeticRegs addPorts a b _ (by decide)
-      simpa [e,hs,d,arithmeticOperands,arithmeticResult] using hframe
+    · exact (embedState_stack_frame arithmeticRegs addPorts a b 3 (by decide)).trans rfl
+    · exact (embedState_stack_frame arithmeticRegs addPorts a b 4 (by decide)).trans rfl
+    · exact (embedState_stack_frame arithmeticRegs addPorts a b 5 (by decide)).trans rfl
   have hsign : e.regs 8 = regs 8 := by
     rw [show e.regs 8 = a.regs 8 from embedState_register_frame arithmeticRegs
       addPorts a b 8 (arithmeticRegs_outside 8 (by decide))]
@@ -312,12 +317,12 @@ theorem compareMagnitude_eval (regs : Fin 11 → Bool) (xs ys : List Bool) :
     apply congrArg₂ StructuredProgram.State.mk rfl
     funext i
     fin_cases i
-    · rw [hframe 0 (by decide)]; rfl
-    · rw [hframe 1 (by decide)]; rfl
-    · rw [hframe 2 (by decide)]; rfl
+    · exact (hframe 0 (by decide)).trans rfl
+    · exact (hframe 1 (by decide)).trans rfl
+    · exact (hframe 2 (by decide)).trans rfl
     · exact hclear 0
     · exact hclear 1
-    · rw [hframe 5 (by decide)]; rfl
+    · exact (hframe 5 (by decide)).trans rfl
   have h8 := hreg 8 (arithmeticRegs_outside 8 (by decide))
   have h9 := hreg 9 (arithmeticRegs_outside 9 (by decide))
   have h := Eval.seq h1 (Eval.seq h2 he)
@@ -382,7 +387,8 @@ theorem subtractMagnitude_eval (rightLarger : Bool) (regs : Fin 11 → Bool)
       ((projectState arithmeticRegs ports b).withPC (some ModularPrograms.subtractLEProgram.entry))
       (out.withPC none) := by
     rw [hproj]
-    simpa [out,mag,hc,StructuredProgram.State.withPC] using hr
+    have hc' : b.regs (arithmeticRegs 0) = false := hc
+    simpa [out,mag,hc',StructuredProgram.State.withPC] using hr
   let e := embedState arithmeticRegs ports b out
   have hrun := eval_call_from_state ModularPrograms.subtractLEProgram arithmeticRegs ports b
     arithmeticRegs_inj hp htrace
