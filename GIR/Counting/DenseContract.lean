@@ -18,21 +18,40 @@ theorem schemeClusterDense_refines (s : Scheme I H) (eta gamma : H) (axis cap co
   exact clusterWith_related (sparse_denseArray_interpretation cap axis)
     s eta gamma axis color selected
 
+/-- Stream the cluster factors directly into the bounded ownership table.
+The factor construction is still the common MarkedAlgebra specialization. -/
+def schemeContractTable (s : Scheme I H) (eta gamma : H) (axis cap : Nat)
+    (selection : Mask) : Array Int :=
+  (List.range s.colors).foldl (fun acc color =>
+    scatter cap axis acc (schemeClusterDense s eta gamma axis cap color
+      (s.incidences.zip selection))) (scalarArray cap axis s.width 1)
+
+theorem schemeContractTable_eq (s : Scheme I H) (eta gamma : H)
+    (axis cap : Nat) (selection : Mask) :
+    schemeContractTable s eta gamma axis cap selection =
+      contractionWith (denseArrayAlgebra cap axis) s eta gamma axis selection := by
+  simp only [schemeContractTable, contractionWith, MarkedAlgebra.product,
+    List.foldl_map, schemeClusterDense, denseArrayAlgebra]
+
+theorem schemeContractTable_refines (s : Scheme I H) (eta gamma : H) (axis cap : Nat)
+    (selection : Mask) :
+    Refines cap axis (schemeContractTable s eta gamma axis cap selection)
+      (contractionWith sparseAlgebra s eta gamma axis selection) := by
+  rw [schemeContractTable_eq]
+  exact contractionWith_related (sparse_denseArray_interpretation cap axis)
+    s eta gamma axis selection
+
 def schemeContractDense (s : Scheme I H) (eta gamma : H) (axis cap : Nat)
     (selection : Mask) : Int :=
   ownedTable cap axis (arrayTable cap axis
-    (contractionWith (denseArrayAlgebra cap axis) s eta gamma axis selection))
+    (schemeContractTable s eta gamma axis cap selection))
 
 theorem schemeContractDense_eq (s : Scheme I H) (eta gamma : H) (axis cap : Nat)
     (selection : Mask) : schemeContractDense s eta gamma axis cap selection =
       schemeContract s eta gamma axis cap selection := by
-  have h := contractionWith_related (sparse_denseArray_interpretation cap axis)
-    s eta gamma axis selection
-  change Refines cap axis
-    (contractionWith (denseArrayAlgebra cap axis) s eta gamma axis selection)
-    (contractionWith sparseAlgebra s eta gamma axis selection) at h
   unfold schemeContractDense
-  rw [h.2, dense_owned, contractionWith_sparse]
+  rw [(schemeContractTable_refines s eta gamma axis cap selection).2,
+    dense_owned, contractionWith_sparse]
   rfl
 
 def countWithSchemeDense (s : Scheme I H) (cap : Nat) : Int :=
@@ -70,6 +89,8 @@ private def fixture : Scheme Nat Unit where
   IO.println "24 direct dense contraction differential fixtures passed"
 
 #print axioms schemeClusterDense_refines
+#print axioms schemeContractTable_eq
+#print axioms schemeContractTable_refines
 #print axioms schemeContractDense_eq
 #print axioms countWithSchemeDense_eq
 end GIR.Counting
