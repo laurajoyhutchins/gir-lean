@@ -71,7 +71,6 @@ import GIR.Complexity.Representation.BucketPrefixes
 import GIR.Complexity.Representation.BatchCoefficientMassBounds
 import GIR.Complexity.Machine.SignedRefinement
 import GIR.Complexity.Machine.GeographicAccumulator
-import GIR.Complexity.Machine.AccumulatorExecution
 import GIR.Complexity.Representation.FinalizationBudget
 import GIR.Complexity.Representation.BatchRecordModel
 import GIR.Complexity.Representation.SchemeBatches
@@ -177,7 +176,6 @@ import GIR.Complexity.Mathematical.Section46
 import GIR.Complexity.Mathematical.UniformCount
 import GIR.Complexity.Machine.CoarseSimulation
 import GIR.Complexity.Asymptotics.CoarseSimulationArithmetic
-import GIR.Complexity.Machine.CoarseSimulationBlocks
 import GIR.Complexity.Mathematical.ProducerResources
 import GIR.Complexity.Machine.ProducerBatchAppend
 import GIR.Complexity.Machine.ProducerBatchLink
@@ -256,7 +254,6 @@ import GIR.Complexity.Machine.ProducerLayoutAudit
 import GIR.Complexity.Machine.ProducerRowReset
 import GIR.Complexity.Machine.ProducerProductUnit
 import GIR.Complexity.Machine.ProducerInputLoad
-import GIR.Complexity.Machine.PhysicalProducerComposition
 import GIR.Complexity.Machine.ProducerAdviceArchive
 import GIR.Complexity.Machine.ProducerArchiveCopy
 import GIR.Complexity.Machine.ProducerClusterAdmission
@@ -277,8 +274,6 @@ import GIR.Complexity.Machine.AdviceContributionMachine
 import GIR.Complexity.Machine.AdviceTableTraversal
 import GIR.Complexity.Machine.IndexedRecordTraversal
 import GIR.Complexity.Machine.ProducerFieldLoader
-import GIR.Complexity.Machine.RetrievalCandidateMachine
-import GIR.Complexity.Machine.RetrievalFactorFold
 import GIR.RobustRetrieval.Constant
 import GIR.Complexity.Machine.ProducerClusterReplay
 import GIR.Complexity.Machine.ProducerAssignmentGuard
