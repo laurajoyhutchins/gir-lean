@@ -178,7 +178,6 @@ import GIR.Complexity.Machine.CoarseSimulation
 import GIR.Complexity.Asymptotics.CoarseSimulationArithmetic
 import GIR.Complexity.Mathematical.ProducerResources
 import GIR.Complexity.Machine.ProducerBatchAppend
-import GIR.Complexity.Machine.ProducerBatchLink
 import GIR.Complexity.Mathematical.UniformResourceEnvelope
 import GIR.Complexity.Mathematical.ScheduledBatchFraming
 import GIR.Complexity.Mathematical.NestedExecutionArithmetic
@@ -237,10 +236,6 @@ import GIR.Complexity.Machine.SignedClusterHandoff
 import GIR.Complexity.Machine.SignedUnitRecord
 import GIR.Complexity.Machine.AdviceConstant
 import GIR.Complexity.Machine.AdviceMaskGuard
-import GIR.Complexity.Machine.CanonicalTermFrame
-import GIR.Complexity.Machine.RetrievalCursorReload
-import GIR.Complexity.Machine.RetrievalTerm
-import GIR.Complexity.Machine.SignedRetrieval
 import GIR.Complexity.Machine.ProducerAdviceArchive
 import GIR.Complexity.Machine.ProducerArchiveCopy
 import GIR.Complexity.Machine.ProducerClusterAdmission
@@ -256,9 +251,7 @@ import GIR.Complexity.Machine.ProducerStages
 import GIR.Complexity.Machine.ProducerUnaryRepeat
 import GIR.Complexity.Machine.AccumulatorCanonical
 import GIR.Complexity.Machine.AdviceBucketEnvelope
-import GIR.Complexity.Machine.AdviceContributionMachine
 import GIR.Complexity.Machine.IndexedRecordTraversal
-import GIR.Complexity.Machine.ProducerFieldLoader
 import GIR.RobustRetrieval.Constant
 import GIR.Complexity.Machine.ProducerClusterReplay
 import GIR.Complexity.Machine.ProducerAssignmentGuard
@@ -274,5 +267,4 @@ import GIR.Complexity.Machine.ProducerLocalCheckRow
 import GIR.Complexity.Machine.ProducerLocalCheckSpec
 import GIR.Complexity.Machine.ProducerLocalCheckTally
 import GIR.Complexity.Machine.ProducerTruthLookup
-import GIR.Complexity.Machine.AdviceTableRecordLoading
 import GIR.Complexity.Representation.AddressMismatchSpec
