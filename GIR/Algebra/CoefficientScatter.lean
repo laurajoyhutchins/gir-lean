@@ -1,4 +1,5 @@
 import GIR.Algebra.BoundedCoefficients
+import GIR.Algebra.DensePairUpdate
 import GIR.Foundations.ResourceFold
 import GIR.Algebra.Interpretation
 
@@ -29,12 +30,31 @@ theorem scatterStep_read (xs : Array Int) (target : Option Nat) (k : Nat) (v : I
     rw [Array.getElem?_modify, Array.getElem?_eq_getElem h]
     by_cases hj : j = k <;> simp [hj]
 
+/-- One semantic convolution operation: route a pair and add its product.
+The left coefficient is loaded once by the row controller. -/
+def pairScatter (c a : Nat) (right : Array Int) (i : Nat) (v : Int)
+    (j : Nat) (acc : Array Int) : Array Int :=
+  scatterStep acc (cellProduct c a i j) (v * arrayRead right j)
+
+/-- The compiler-facing list operation is the exact observation of
+the actual convolution update, including out-of-range and dropped targets. -/
+theorem pairScatter_toList (c a : Nat) (right : Array Int) (i : Nat) (v : Int)
+    (j : Nat) (acc : Array Int) :
+    (pairScatter c a right i v j acc).toList =
+      GIR.Algebra.DensePairUpdate.applyPair (cellProduct c a i j) v
+        (arrayRead right j) acc.toList := by
+  unfold pairScatter
+  cases h : cellProduct c a i j <;>
+    simp [scatterStep,GIR.Algebra.DensePairUpdate.applyPair,Array.toList_modify,h]
+
+#print axioms pairScatter_toList
+
 /-- Tail-recursive descending loop. Each pair is visited once; no output
 coefficient loop is nested around it. -/
 def scatterRow (c a : Nat) (right : Array Int) (i : Nat) (v : Int) : Nat → Array Int → Array Int
   | 0, acc => acc
   | j+1, acc => scatterRow c a right i v j
-      (scatterStep acc (cellProduct c a i j) (v * arrayRead right j))
+      (pairScatter c a right i v j acc)
 
 def scatterRows (c a : Nat) (left right : Array Int) : Nat → Array Int → Array Int
   | 0, acc => acc
