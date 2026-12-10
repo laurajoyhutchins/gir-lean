@@ -116,3 +116,77 @@ The other active worker heads were unchanged by this audit. At inspection,
 runs had been cancelled, and #253's focused run had failed. Thus no
 project-wide elaborated declaration inventory or fresh qualification is
 asserted. No Lean source was changed for these extraction suggestions.
+
+## Acceptance hierarchy and integration ownership (2026-12-10)
+
+This records the reviewed order of work, not a new acceptance specification.
+The original milestone #12 and the stronger provisional
+`GIR.Contract.V1.Accepts` are distinct; neither is edited or declared
+satisfied here. The candidate contract remains subject to explicit review.
+
+### First target: the existing #12 mathematical milestone
+
+Prove one fixed finite-alphabet machine that computes the exact model
+count on every encoded finite width-at-most-three CNF, including empty
+clauses, repeated literals/clauses, and unused declared variables. Its
+input and output encodings must be fixed, with a proved semantic link
+to the raw-CNF count; the same executable must satisfy both correctness
+and worst-case time. For every positive rational p/q there must exist
+constants C,d independent of the input, with time bounded by
+C*(L+1)^d*2^ceil(p*n/q), where n is the original declared variable
+count and L the actual encoded input length. The machine must be
+selected before p,q and the input. No external fuel, supplied
+preparation, reference count oracle, or hidden parameter-dependent
+program is allowed. The resulting exact count implies a decision
+procedure after a charged zero test and the standard model-count
+positivity equivalence.
+
+Use the already available `Stepped.Runs` and `IsPolyT` interfaces and
+`Groundwork.exists_tm_result`, rather than a new compiler. Supply
+actual T and S bounds on all runs (including initialization,
+intermediate state, termination and output), then absorb the fixed
+host overhead c*(T+1)*(L+S+1)^c. Use the existing
+`ScheduledExecutionEnvelope.executionPolynomial_uniform` /
+`ScheduledControllerResources.reservePolynomial_uniform` for the
+cluster assignment reserve; do not silently substitute the smaller
+terminal charge. Reuse `sublinearEnvelope_rational` for the conversion
+to all rational rates. The internal schedule is already selected from
+the original n, so a second budgeted-restart uniformizer is not part of
+this path. The older restart notes in research/contract/UNIFORMIZATION.md
+are historical proposals, not implementation requirements for #12.
+
+### Subsequent refinement targets, if retained
+
+| Additional requirement | Required evidence |
+| --- | --- |
+| All work alphabets Boolean | Fixed-block alphabet simulation and endpoint correspondence to the restricted FinTM2 Program, with fixed overhead. Existing StackAdapter terminal proof covers a single Boolean and targets a primitive tape machine, not arbitrary-length count output. |
+| Unframed canonical binary Nat output | Certified output conversion from the host result word, including orientation, framing removal, zero representation and cleanup. |
+| Exactness on arbitrary-width CNF | A deterministic parsimonious reduction with unique auxiliary extensions, actual preprocessing execution and identity on width-three inputs, or another qualified exact method. No general-width subexponential claim in the original n. |
+
+These are separate refinements of the same mathematical objective,
+not alternative backends. Keep the stronger provisional predicate
+unchanged; do not claim it follows from the first target alone.
+If the final reviewed contract retains the extra requirements, it
+remains open until they are established. A finite-alphabet theorem
+does not certify a Boolean-stack machine by definition.
+
+### Session boundaries
+
+#258 owns canonical dense PolyT execution and resource composition
+(current observed head c37ec4069d6ef4b97e9ff4c75cea0a4ca3e3cbcb).
+#12 owns the final theorem and acceptance; #244 owns full qualification.
+#251/#253/#254 own their existing typed production/traversal work;
+#257 owns legacy deletion experiments. #256 is read-only theorem
+dependency and complexity review. #259/#260 are limited source
+relocations; their static source checks do not qualify a new machine.
+Do not introduce a competing producer, scheduler, compiler or deletion
+branch. Review the evolving canonical head before recommending any
+further changes.
+
+The primary source review was performed against #258 at
+ec59db13a6b82dbd7a181552ff0e88eb1c20e830 and #12 at
+e5970dfdc51f2f3c5eab00447aa04cbdae2a0802. See the review comments
+[#12](https://github.com/laurajoyhutchins/gir-lean/pull/12#issuecomment-7599376001)
+and [#258](https://github.com/laurajoyhutchins/gir-lean/pull/258#issuecomment-7599376354).
+No Lean declarations, milestone acceptance gates, ledger statuses,
+or qualification receipts are changed by this documentation.
