@@ -2,6 +2,7 @@ import GIR.Complexity.Representation.SignedTotals
 import GIR.Counting.AdviceEnumeration
 import GIR.Algebra.PolynomialMass
 import GIR.Foundations.ResourceFold
+import GIR.Complexity.Enumeration.TraversalProjection
 
 /-! Adapt the projection/callback-weight pattern of NestedReceipt (#97)
 to the actual two-bucket accumulator. Charge every physical coefficient,
@@ -35,32 +36,6 @@ theorem contractTotals_mass (s : Scheme I H) (cap axis : Nat) (eta gamma : H)
   simpa only [coefficientMass_eq_sum_natAbs, totalMass, contractTotals] using
     (ownedTotals_mass cap axis (contractPoly s eta gamma axis mask) a)
 
-private theorem foldl_project (xs : List α) (f : β → α → β) (g : γ → α → γ)
-    (project : β → γ) (z : β) (h : ∀ a x, project (f a x) = g (project a) x) :
-    project (xs.foldl f z) = xs.foldl g (project z) := by
-  induction xs generalizing z with
-  | nil => rfl
-  | cons x xs ih => simp only [List.foldl_cons, ih, h]
-
-private theorem choices_project (ds : List (List α)) (rev : List α)
-    (f : List α → β → β) (g : List α → γ → γ) (project : β → γ) (z : β)
-    (h : ∀ a x, project (f x a) = g x (project a)) :
-    project (foldChoices f ds rev z) = foldChoices g ds rev (project z) := by
-  induction ds generalizing rev z with
-  | nil => exact h z rev.reverse
-  | cons dom ds ih =>
-    simp only [foldChoices]
-    exact foldl_project dom _ _ project z (fun a v => ih (v::rev) a)
-
-private theorem masks_project (n cap : Nat) (rev : Mask)
-    (f : Mask → β → β) (g : Mask → γ → γ) (project : β → γ) (z : β)
-    (h : ∀ a x, project (f x a) = g x (project a)) :
-    project (foldMasks f n cap rev z) = foldMasks g n cap rev (project z) := by
-  induction n generalizing cap rev z with
-  | zero => exact h z rev.reverse
-  | succ n ih =>
-    by_cases hc : cap = 0 <;> simp [foldMasks,hc,ih]
-
 /-- Actual counting nest with the same traversal order and ownership test. -/
 def countSchemeTotalsFrom (s : Scheme I H) (cap : Nat) (a : SignedTotals) : SignedTotals :=
   foldChoices (fun etaFlat total =>
@@ -79,28 +54,22 @@ theorem countSchemeTotals_value (s : Scheme I H) (cap : Nat) :
     (countSchemeTotals s cap).value = countWithScheme s cap := by
   unfold countSchemeTotals countSchemeTotalsFrom countWithScheme
   change SignedTotals.value (foldChoices _ _ [] ⟨0,0⟩) = _
-  apply choices_project
-  intro a eta
-  apply foldl_project
+  apply TraversalProjection.choices_project
+  intro eta a
+  apply TraversalProjection.foldl_project
   intro z axis
-  apply choices_project
-  intro v gamma
-  apply masks_project
-  intro w mask
+  apply TraversalProjection.choices_project
+  intro gamma v
+  apply TraversalProjection.masks_project
+  intro mask w
   exact contractTotals_value _ _ _ _ _ _ _
-
-private theorem foldl_growth (xs : List α) (step : β → α → β)
-    (cost : β → Nat) (z : β) (C : Nat)
-    (h : ∀ x ∈ xs, ∀ a, cost (step a x) ≤ cost a+C) :
-    cost (xs.foldl step z) ≤ cost z+xs.length*C :=
-  GIR.ResourceAlgebra.uniform_growth xs step cost z C h
 
 private theorem choices_growth (ds : List (List Int))
     (step : List Int → β → β) (cost : β → Nat) (z : β) (C : Nat)
     (h : ∀ x ∈ adviceVectors ds, ∀ a, cost (step x a) ≤ cost a+C) :
     cost (foldChoices step ds [] z) ≤ cost z+(adviceVectors ds).length*C := by
   rw [foldChoices_from_empty]
-  exact foldl_growth _ _ _ _ _ h
+  exact GIR.ResourceAlgebra.uniform_growth _ _ _ _ _ h
 
 /-- Number of visits to the actual bounded-mask callback, not an alternate
 mask enumeration. The existing maskLeafCount theorem identifies this. -/
@@ -173,7 +142,7 @@ theorem nestedCallback_growth (s : Scheme I H) (cap C : Nat) (a : β)
     (List.range s.width).foldl (fun b axis => middle eta axis b) z
   have ho (eta : List Int) (he : eta ∈ adviceVectors s.domains) (z : β) :
       cost (outer eta z) ≤ cost z+s.width*(D*(V*C)) := by
-    have hh := foldl_growth (List.range s.width)
+    have hh := GIR.ResourceAlgebra.uniform_growth (List.range s.width)
       (fun b axis => middle eta axis b) cost z (D*(V*C))
       (fun axis ha b => hm eta he axis (List.mem_range.mp ha) b)
     simpa [outer] using hh
