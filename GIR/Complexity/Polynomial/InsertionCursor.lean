@@ -43,7 +43,7 @@ def scanMul (p q : Poly) : Poly := p.foldl (fun acc (e,c) =>
   q.foldl (fun acc (f,v) => scan (List.zipWith (·+·) e f) (c*v) [] acc) acc) []
 
 theorem scanMul_value (p q : Poly) : scanMul p q = mul p q := by
-  simp [scanMul,mul,insert_value]
+  simp [scanMul,mul,productRows,productRow,productStep,insert_value]
 
 example : scan [1] 3 [] [([2],7),([1],-3),([1],9)] = [([2],7),([1],9)] := by decide
 example : scan [1] 0 [] [([2],7)] = [([2],7)] := by decide

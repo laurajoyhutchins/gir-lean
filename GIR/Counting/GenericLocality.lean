@@ -149,7 +149,6 @@ theorem schemeLinearPart_congr (s : Scheme I H) (eta : H) (axis : Nat)
         rw [he]
         exact ih acc ht
   simp only [schemeLinearPart_unfold]
-  dsimp only
   exact aux _ _ h
 
 /-- Both local and remote factors depend only on their designated finite cluster.
@@ -172,7 +171,6 @@ theorem schemeClausePart_congr (s : Scheme I H) (eta : H) (axis row : Nat)
       schemeLinearPart s eta axis false z.1 x = schemeLinearPart s eta axis false z.1 y) :
     schemeClausePart s eta axis row selected x = schemeClausePart s eta axis row selected y := by
   simp only [schemeClausePart_unfold]
-  dsimp only
   have he : ((selected.filter fun e => (s.edge e.1).1 == row).map fun (i,b) =>
       if b then scalar (s.width) (if s.positive i then -1 else 1) else
         let l := schemeLinearPart s eta axis false i x

@@ -1,5 +1,6 @@
 import GIR.Algebra.BoundedCoefficients
 import GIR.Foundations.ResourceFold
+import GIR.Algebra.Interpretation
 
 /-! Executable array scatter. This is a host array implementation, not yet
 an operational refinement to the fixed Boolean-stack machine. -/
@@ -169,7 +170,7 @@ theorem countedRow_eq (c a : Nat) (right : Array Int) (i : Nat) (v : Int) (n : N
       rw [show z+1+j = z+(j+1) by omega]
       exact hp)
     n (acc,t) rfl
-  simpa [scatterRow] using h
+  simpa only [scatterRow, Nat.add_zero] using h
 
 theorem countedRows_eq (c a : Nat) (left right : Array Int) (n : Nat) (acc : Array Int) (t : Nat) :
     countedRows c a left right n (acc,t) = (scatterRows c a left right n acc, t+n*cells c a) := by
@@ -192,7 +193,7 @@ theorem countedRows_eq (c a : Nat) (left right : Array Int) (n : Nat) (acc : Arr
         rw [Nat.add_mul]; simp; omega]
       exact hp)
     n (acc,t) rfl
-  simpa [scatterRows] using h
+  simpa only [scatterRows, Nat.zero_mul, Nat.add_zero] using h
 
 def countedScatter (c a : Nat) (left right : Array Int) : Array Int × Nat :=
   countedRows c a left right (cells c a) (Array.replicate (cells c a) 0,0)
