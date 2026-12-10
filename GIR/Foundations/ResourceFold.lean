@@ -27,6 +27,32 @@ theorem foldl_preserves (Q : A → Prop) (step : A → X → A)
 #print axioms foldl_related
 #print axioms foldl_preserves
 
+/-- Preserve an invariant at the actual ordered prefix, rather than assuming
+closure under arbitrary repetitions of admitted elements. The split of the
+original input is available at every step; the prefix exists only in the
+proof, not as a second executable accumulator. Recovered from #213's
+ordered assignment admission, independently of the physical controller. -/
+theorem foldl_prefix_preserves (P : List X → A → Prop) (step : A → X → A)
+    (xs : List X) (init : A) (hinit : P [] init)
+    (hstep : ∀ pre x rest a, xs = pre ++ x :: rest →
+      P pre a → P (pre ++ [x]) (step a x)) :
+    P xs (xs.foldl step init) := by
+  have walk (rest : List X) : ∀ (pre : List X) (a : A),
+      xs = pre ++ rest → P pre a → P xs (rest.foldl step a) := by
+    induction rest with
+    | nil =>
+      intro pre a he ha
+      simp only [List.append_nil] at he
+      simpa only [he, List.foldl_nil] using ha
+    | cons x rest ih =>
+      intro pre a he ha
+      have hs : xs = (pre ++ [x]) ++ rest := by
+        simpa only [List.append_assoc, List.singleton_append] using he
+      exact ih (pre ++ [x]) (step a x) hs (hstep pre x rest a he ha)
+  exact walk xs [] init rfl hinit
+
+#print axioms foldl_prefix_preserves
+
 /-- A descending finite loop preserves an indexed relation. The equations
 bind the proof to the actual executable loop, not a separately replayed list.
 The invariant may reserve resources for the unprocessed indices. -/
