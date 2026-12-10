@@ -226,6 +226,91 @@ theorem jobs_admitted (p : Prepared) (eta gamma : List Int) (axis color : Nat)
     factorJobs_admitted p eta axis color selection (assignmentWord p axis color bits)
       ha (assignmentWord_length p axis color bits) he⟩
 
+
+def factorDegree (p : Prepared) : Nat := p.incidences.length+1
+def factorCount (p : Prepared) : Nat := p.placement.predicates.length+p.incidences.length
+def assignmentMassBits (p : Prepared) : Nat :=
+  ((4*p.placement.k+2)*factorDegree p+1)*factorCount p
+def clusterMassBits (p : Prepared) (axis color : Nat) : Nat :=
+  assignmentMassBits p + clusterVariableCount (preparedView p) axis color
+def assignmentCost (k H D : Nat) (p : Prepared) (j : AssignmentPacket.Job) : Nat :=
+  AssignmentPacket.prepCost k p j+7+
+    MeasuredPolynomialFold.budget LocalHintEquation.payload LocalChecksMachine.cost j.equations+
+    AssignmentPacket.productCost k H D p j+
+    2*(PolynomialAssembly.Fold.word (scalar (2*k) 1)).length+4
+
+def sumAllowance (p : Prepared) (H : Nat) (eta gamma : List Int)
+    (axis color : Nat) (selection : Mask) : Nat :=
+  let k := p.placement.k
+  let W := 2*k
+  let D := factorDegree p
+  let G := factorCount p*D
+  let A := assignmentMassBits p
+  let B := clusterMassBits p axis color
+  let U := PolynomialAssembly.Fold.uniformVisit false
+    (BatchVolumeArithmetic.upperExponent G) W B G G B ((G+1)^W) ((G+1)^W)
+    (PolynomialAssembly.Fold.archiveBound W G B) (PolynomialAssembly.Fold.archiveBound W G A)
+  3+MeasuredPolynomialFold.budget (AssignmentPacket.jobPayload k p)
+    (fun j => FusedPolynomialProducer.visitAllowance 310 (AssignmentPacket.jobPayload k p j)
+      (AssignmentPacket.jobValue k p j) (assignmentCost k H D p j) U)
+    (jobs p eta gamma axis color selection)
+
+/-- Concrete placed cluster execution from the canonical serialized
+source. This is not an upstream generation theorem: sourceWord still
+has to be produced by a measured machine starting from the raw CNF. -/
+theorem placed_cluster_eval (g k n d H : Nat) (f : GIR.CNF.Formula)
+    (hg : 0 < g) (hcolor : g ≤ 2^H)
+    (hv : validGraph n (f.map (List.map Prod.fst)) = true)
+    (eta gamma : List Int) (axis color : Nat) (selection : Mask)
+    (ha : axis < 2*k)
+    (he : eta ∈ adviceVectors (hintDomains (prepare (place g k n (f.map (List.map Prod.fst))) d f)))
+    (a : FusedPolynomialProducer.Data 394 310)
+    (hr : FusedPolynomialProducer.invariant (2*k) a [])
+    (suffix : List Bool) (v pr found : Bool) :
+    let p := prepare (place g k n (f.map (List.map Prod.fst))) d f
+    ∃ t b, Eval (FusedPolynomialProducer.commandWith AssignmentPacket.command
+        AssignmentPacket.inputPort GuardedAssignment.outputPort false) t
+      (RecordPrograms.state (FusedPolynomialProducer.outer 394 310) a v pr found
+        (sourceWord p eta gamma axis color selection++suffix) []) b ∧
+      t ≤ sumAllowance p H eta gamma axis color selection ∧
+      FusedPolynomialProducer.invariant (2*k) b
+        (schemeClusterSum (preparedView p) (hints p eta) (hints p gamma) axis color
+          (p.incidences.zip selection)) ∧
+      b.stacks (FusedPolynomialProducer.source 310) = suffix ∧
+      b.stacks (FusedPolynomialProducer.payload 310) = [] := by
+  let p := prepare (place g k n (f.map (List.map Prod.fst))) d f
+  let js := jobs p eta gamma axis color selection
+  have hk : p.placement.k = k := rfl
+  have hn : p.placement.variables.length = n := by
+    simp [p,prepare,place]
+  have hj := jobs_admitted p eta gamma axis color selection (by simpa only [hk] using ha) he
+  have hsize : ∀ j ∈ js, j.factors.length ≤ factorCount p := fun j hj' => (hj j hj').1
+  have hadm : ∀ j ∈ js, ∀ l ∈ j.factors, ClusterFactor.admittedJob p n k (factorDegree p) l := by
+    intro j hj' l hl
+    simpa only [hn,hk,factorDegree] using (hj j hj').2 l hl
+  have hm : js.length*2^(((4*k+2)*factorDegree p+1)*factorCount p) ≤
+      2^(clusterMassBits p axis color) := by
+    rw [show js.length = 2^(clusterVariableCount (preparedView p) axis color) from jobs_length _ _ _ _ _ _]
+    simp only [clusterMassBits,assignmentMassBits,hk,Nat.pow_add]
+    exact Nat.le_of_eq (Nat.mul_comm _ _)
+  obtain ⟨t,b,he',ht,hb,hs,hpay⟩ :=
+    AssignmentPacket.placed_sum_eval g k n d H (factorDegree p) (factorCount p)
+      (clusterMassBits p axis color) f hg hcolor hv js hsize hadm hm a hr suffix v pr found
+  have hval :
+      (js.map (AssignmentPacket.jobValue k p)).foldl add [] =
+        schemeClusterSum (preparedView p) (hints p eta) (hints p gamma) axis color
+          (p.incidences.zip selection) := by
+    simpa only [hk] using jobs_value p eta gamma axis color selection
+  change FusedPolynomialProducer.invariant (2*k) b
+    ((js.map (AssignmentPacket.jobValue k p)).foldl add []) at hb
+  rw [hval] at hb
+  refine ⟨t,b,?_,?_,hb,hs,hpay⟩
+  · simpa only [sourceWord,hk,js,AssignmentPacket.command] using he'
+  · simpa only [sumAllowance,assignmentCost,assignmentMassBits,hk,js,
+      AssignmentPacket.jobValue] using ht
+
+#print axioms placed_cluster_eval
+
 #print axioms jobs_admitted
 
 #print axioms assignmentWord_exact
