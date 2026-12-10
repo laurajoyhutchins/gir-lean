@@ -267,6 +267,7 @@ def prefixState (regs : Fin 8 → Bool) (a : SignedTotals)
   state regs (binaryNat a.positive) (binaryNat a.negative) [] [] (pre++tail)
     (List.replicate (w+1) true) (List.replicate pre.length true) []
 
+set_option maxHeartbeats 2000000 in
 theorem discardPrefix_eval (regs : Fin 8 → Bool) (a : SignedTotals)
     (pre tail : List Bool) (w : Nat) :
     ∃ rf, Eval discardPrefix (7*pre.length+6)

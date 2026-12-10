@@ -551,10 +551,10 @@ theorem signedAdd_encoded_eval (regs : Fin 11 → Bool) (w : Nat) (x y : Int)
   rw [hlx] at ht
   exact ⟨t,rf,he,ht⟩
 
+open GIR.Complexity in
 /-- Width-directed padding is exactly the existing fixed-width codec,
 even when the raw product contains surplus high zero bits. No
 normalization pass is needed to identify its low-width result. -/
-open GIR.Complexity in
 theorem padTo_encoded (shape word : List Bool) :
     ModularArithmetic.padTo shape word =
       GIR.Complexity.encodeCoord shape.length (GIR.Complexity.decodeCoord word) := by

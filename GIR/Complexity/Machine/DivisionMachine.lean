@@ -224,8 +224,6 @@ theorem command_eval (regs : Fin 4 → Bool) (den : List Unit) (xs : List Bool) 
   have hp := peek_eval regs 0 den.length xs.reverse []
   exact ⟨1+t,rs,by simp at ht; omega,Eval.seq hp he⟩
 
-/-- Expose the actual output stacks, with numerical division and modulus.
-The divisor is positive; malformed or zero-divisor input is not admitted. -/
 /-- Exact fixed-width quotient from the existing measured division.
 The binary dividend and positive unary divisor are the admitted operands;
 the backend is responsible for loading and orientation. Both quotient
@@ -262,7 +260,7 @@ theorem command_value (regs : Fin 4 → Bool) (den : List Unit) (xs : List Bool)
       (SmallDivisor.divide den xs).quotient :=
     (word_eq_of_width_value _ _ _ hs.2.2.1 hv.1).symm
   rw [hword] at hq
-  exact ⟨t,out,ht,he,hq.trans hv.1,hr,hy,hz,hi⟩
+  exact ⟨t,out,ht,he,(congrArg decodeCoord hq).trans hv.1,hr,hy,hz,hi⟩
 
 #print axioms command_encoded
 

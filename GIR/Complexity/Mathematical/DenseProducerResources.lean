@@ -101,7 +101,8 @@ theorem scheduled_dense_table_admitted (r N : Nat) (f : GIR.CNF.Formula)
   dsimp only at h hd
   have hb : scheduledContractionExponent 1 r r N f ≤ scheduledBucketExponent 1 r r N f := by
     unfold scheduledBucketExponent
-    omega
+    dsimp only
+    exact Nat.le_add_left _ _
   have hm := h.2.2.trans (Nat.pow_le_pow_right (by decide : 0 < (2 : Nat)) hb)
   have hp := Nat.two_pow_pos (scheduledBucketExponent 1 r r N f)
   refine ⟨h.1,?_,hd.1,Nat.add_le_add_right hd.2.1 2,?_⟩
