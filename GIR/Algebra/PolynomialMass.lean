@@ -24,6 +24,21 @@ theorem coefficientMass_eq_sum_natAbs (p : Poly) :
 
 #print axioms coefficientMass_eq_sum_natAbs
 
+/-- Mass is additive over the actual stored list, without key uniqueness. -/
+theorem coefficientMass_append (p q : Poly) :
+    coefficientMass (p++q) = coefficientMass p + coefficientMass q := by
+  induction p with
+  | nil => simp [coefficientMass]
+  | cons t p ih =>
+    rcases t with ⟨e,z⟩
+    simp [coefficientMass, ih, Nat.add_assoc]
+
+theorem coefficientMass_take_le (p : Poly) (j : Nat) :
+    coefficientMass (p.take j) ≤ coefficientMass p := by
+  have h := coefficientMass_append (p.take j) (p.drop j)
+  rw [List.take_append_drop] at h
+  omega
+
 theorem coefficientMass_insert (e : Exponent) (c : Int) (p : Poly) :
     coefficientMass (insertTerm e c p) ≤ c.natAbs + coefficientMass p := by
   induction p with
@@ -112,6 +127,24 @@ theorem coefficientMass_rows_of_insert (ins : Exponent → Int → Poly → Poly
       simpa [Nat.mul_comm] using coefficientMass_row_of_insert ins hins e c q a)
   simpa [Nat.mul_comm] using h
 
+/-- The actual product prefix has a common mass bound for every insertion
+backend satisfying the same local signed-mass law. -/
+theorem coefficientMass_partial_row_of_insert (ins : Exponent → Int → Poly → Poly)
+    (hins : ∀ e z p, coefficientMass (ins e z p) ≤ z.natAbs + coefficientMass p)
+    (p q rest : Poly) (e : Exponent) (z : Int) (j : Nat) :
+    coefficientMass (productRow ins e z (q.take j) (productRows ins p q [])) ≤
+      coefficientMass (p ++ (e,z)::rest)*coefficientMass q := by
+  have hr := coefficientMass_row_of_insert ins hins e z (q.take j) (productRows ins p q [])
+  have hm := coefficientMass_rows_of_insert ins hins p q []
+  have ht := Nat.mul_le_mul_left z.natAbs (coefficientMass_take_le q j)
+  change coefficientMass (productRow ins e z (q.take j) (productRows ins p q [])) ≤
+    coefficientMass (productRows ins p q []) + z.natAbs*coefficientMass (q.take j) at hr
+  change coefficientMass (productRows ins p q []) ≤
+    coefficientMass [] + coefficientMass p*coefficientMass q at hm
+  simp only [coefficientMass, Nat.zero_add] at hm
+  rw [coefficientMass_append, coefficientMass, Nat.add_mul, Nat.add_mul]
+  omega
+
 theorem coefficientMass_mulRow (e : Exponent) (c : Int) (q acc : Poly) :
     coefficientMass (q.foldl (fun a (f,v) =>
       insertTerm (List.zipWith (·+·) e f) (c*v) a) acc) ≤
@@ -126,10 +159,9 @@ theorem coefficientMass_mulFold (p q acc : Poly) :
 
 theorem coefficientMass_mul (p q : Poly) :
     coefficientMass (mul p q) ≤ coefficientMass p * coefficientMass q := by
-  change coefficientMass (p.foldl (fun a t =>
-    q.foldl (fun b v => insertTerm (List.zipWith (·+·) t.1 v.1)
-      (t.2*v.2) b) a) []) ≤ _
-  simpa only [coefficientMass, Nat.zero_add] using coefficientMass_mulFold p q []
+  have h := coefficientMass_rows_of_insert insertTerm coefficientMass_insert p q []
+  change coefficientMass (mul p q) ≤ coefficientMass [] + coefficientMass p * coefficientMass q at h
+  exact (by simpa only [coefficientMass, Nat.zero_add] using h)
 
 theorem coefficientMass_productFold (ps : List Poly) (acc : Poly) :
     coefficientMass (ps.foldl mul acc) ≤
@@ -197,6 +229,7 @@ example : coefficientMass (product 1 [[([0],1),([1],1)],[([0],1),([1],-1)]]) = 2
 
 #print axioms coefficientMass_fold_charge
 #print axioms coefficientMass_rows_of_insert
+#print axioms coefficientMass_partial_row_of_insert
 #print axioms coefficientMass_insert
 #print axioms coefficientMass_add
 #print axioms coefficientMass_neg

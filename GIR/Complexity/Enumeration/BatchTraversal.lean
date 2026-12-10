@@ -1,4 +1,5 @@
 import GIR.Counting.AdviceEnumeration
+import GIR.Complexity.Enumeration.TraversalProjection
 
 /-! Admission invariant of the actual reverse-cons batch traversal.
 The mask length and advice/axis membership come from the enumerators,
@@ -85,33 +86,6 @@ def collectRev (s : Scheme I H) (cap : Nat) (emit : H → H → Nat → Mask →
 def collect (s : Scheme I H) (cap : Nat) (emit : H → H → Nat → Mask → β) : List β :=
   (collectRev s cap emit).reverse
 
-private theorem foldl_transport (m : β → γ) (f : β → α → β) (g : γ → α → γ)
-    (h : ∀ a x, m (f a x) = g (m a) x) (xs : List α) (z : β) :
-    m (xs.foldl f z) = xs.foldl g (m z) := by
-  induction xs generalizing z with
-  | nil => rfl
-  | cons x xs ih => simp only [List.foldl_cons,ih,h]
-
-private theorem choices_transport (m : β → γ) (f : List α → β → β) (g : List α → γ → γ)
-    (h : ∀ xs a, m (f xs a) = g xs (m a)) (ds : List (List α)) (pre : List α) (z : β) :
-    m (foldChoices f ds pre z) = foldChoices g ds pre (m z) := by
-  induction ds generalizing pre z with
-  | nil => exact h _ _
-  | cons dom rest ih =>
-    simp only [foldChoices]
-    apply foldl_transport
-    intro a v
-    exact ih (v::pre) a
-
-private theorem masks_transport (m : β → γ) (f : Mask → β → β) (g : Mask → γ → γ)
-    (h : ∀ xs a, m (f xs a) = g xs (m a)) (n cap : Nat) (pre : Mask) (z : β) :
-    m (foldMasks f n cap pre z) = foldMasks g n cap pre (m z) := by
-  induction n generalizing cap pre z with
-  | zero => exact h _ _
-  | succ n ih =>
-    simp only [foldMasks]
-    split <;> simp only [ih]
-
 /-- A collector's value is independent of its output representation. -/
 theorem collectedRev_values (s : Scheme I H) (cap : Nat)
     (emit : H → H → Nat → Mask → β) (value : β → Int)
@@ -119,14 +93,14 @@ theorem collectedRev_values (s : Scheme I H) (cap : Nat)
       value (emit eta gamma axis mask) = schemeContract s eta gamma axis cap mask) :
     ((collectRev s cap emit).map value).sum =
       countWithScheme s cap := by
-  unfold collectRev countWithScheme
-  apply choices_transport (m := fun bs : List β => (bs.map value).sum)
+  simp only [collectRev, countWithScheme, countWithContraction, countWithTraversal]
+  apply TraversalProjection.choices_project (m := fun bs : List β => (bs.map value).sum)
   intro etaFlat acc
-  apply foldl_transport
+  apply TraversalProjection.foldl_project (m := fun bs : List β => (bs.map value).sum)
   intro a axis
-  apply choices_transport
+  apply TraversalProjection.choices_project (m := fun bs : List β => (bs.map value).sum)
   intro gammaFlat z
-  apply masks_transport
+  apply TraversalProjection.masks_project (m := fun bs : List β => (bs.map value).sum)
   intro mask bs
   simp only [List.map_cons,List.sum_cons,h]
   omega

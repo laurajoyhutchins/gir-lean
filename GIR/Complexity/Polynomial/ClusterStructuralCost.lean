@@ -185,7 +185,7 @@ theorem contractionPolynomialReceipt_value (s : Scheme I H) (eta gamma : H)
     (axis cap : Nat) (selection : Mask) :
     (contractionPolynomialReceipt s eta gamma axis cap selection).1 =
       schemeContract s eta gamma axis cap selection := by
-  simp [contractionPolynomialReceipt,schemeContract,physicalProductReceipt_value,
+  simp [contractionPolynomialReceipt,schemeContract_unfold,physicalProductReceipt_value,
     List.map_map,Function.comp_def,clusterPolynomialReceipt_value]
 
 #print axioms wordsReceipt_value
