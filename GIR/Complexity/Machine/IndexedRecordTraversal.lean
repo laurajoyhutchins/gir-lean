@@ -225,27 +225,6 @@ theorem loop_certified_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback 
   obtain ⟨a,ha,rfl⟩ := hfinal
   exact ⟨n,a,hn,ha,he⟩
 
-theorem loop_peak_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r s)
-    (payload : α → List Bool) (cost : α → Nat)
-    (invariant : List α → State r s → Prop) (suffix : List Bool) (S : Nat)
-    (contract : Contract p callback payload cost invariant suffix)
-    (safe : ∀ es a, invariant es a →
-      stackBits (RecordPrograms.afterTag p a (es.map payload) suffix).stacks ≤ S)
-    (room : ∀ e es a, invariant (e::es) a →
-      stackBits (RecordPrograms.afterTag p a ((e::es).map payload) suffix).stacks +
-        (6*(payload e).length+cost e+6) ≤ S)
-    (entries : List α) (base : State r s) (h : invariant entries base) :
-    ∃ n next, n ≤ 1+budget payload cost entries ∧ invariant [] next ∧
-      ProducerControl.PeakEval S (RecordPrograms.loop p callback) n
-        (RecordPrograms.afterTag p base (entries.map payload) suffix)
-        (RecordPrograms.state p next false true false suffix []) := by
-  apply loop_certified_run p callback payload cost invariant suffix S _ safe entries base h
-  intro e es a ha
-  obtain ⟨n,middle,hn,hmid,hcallback⟩ := contract e es a ha
-  have hb := body_eval p callback (payload e) (es.map payload) suffix a middle n hcallback
-  have hr := room e es a ha
-  exact ⟨_,middle,by omega,hmid,ProducerControl.PeakEval.of_eval hb (by omega)⟩
-
 /-- Ordered accumulator contract: admission remains a property of the
 remaining records; the callback proves only the one-record transition. -/
 abbrev FoldContract {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r s)
@@ -318,29 +297,6 @@ theorem loop_fold_certified_run {r s : Nat} (p : RecordPrograms.Ports r s) (call
       (fun es a ha => safe es a ha.1)
       entries base ⟨h,rfl⟩
   exact ⟨n,next,hn,hfinal.1,hfinal.2,he⟩
-
-theorem loop_fold_peak_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback : Cmd r s)
-    (payload : α → List Bool) (cost : α → Nat)
-    (admitted : List α → State r s → Prop) (observe : State r s → β)
-    (update : β → α → β) (suffix : List Bool) (S : Nat)
-    (contract : FoldContract p callback payload cost admitted observe update suffix)
-    (safe : ∀ es a, admitted es a →
-      stackBits (RecordPrograms.afterTag p a (es.map payload) suffix).stacks ≤ S)
-    (room : ∀ e es a, admitted (e::es) a →
-      stackBits (RecordPrograms.afterTag p a ((e::es).map payload) suffix).stacks +
-        (6*(payload e).length+cost e+6) ≤ S)
-    (entries : List α) (base : State r s) (h : admitted entries base) :
-    ∃ n next, n ≤ 1+budget payload cost entries ∧ admitted [] next ∧
-      observe next = entries.foldl update (observe base) ∧
-      ProducerControl.PeakEval S (RecordPrograms.loop p callback) n
-        (RecordPrograms.afterTag p base (entries.map payload) suffix)
-        (RecordPrograms.state p next false true false suffix []) := by
-  apply loop_fold_certified_run p callback payload cost admitted observe update suffix S _ safe entries base h
-  intro e es a ha
-  obtain ⟨n,middle,hn,hmid,hv,hcallback⟩ := contract e es a ha
-  have hb := body_eval p callback (payload e) (es.map payload) suffix a middle n hcallback
-  have hr := room e es a ha
-  exact ⟨_,middle,by omega,hmid,hv,ProducerControl.PeakEval.of_eval hb (by omega)⟩
 
 /-- Admit certified bodies using original record membership and an
 initial archive bound, without exposing either invariant to consumers. -/
@@ -508,8 +464,9 @@ theorem iterate_visits_run {r s : Nat} (p : RecordPrograms.Ports r s) (callback 
   exact ⟨n,next,hn,ha.1,ha.2.2 next (.nil next),by simpa only [List.map_id] using he⟩
 
 #print axioms loop_fold_peak_uniform_run
-#print axioms loop_fold_peak_run
-#print axioms loop_peak_run
+#print axioms loop_fold_certified_uniform_run
+#print axioms loop_fold_certified_run
+#print axioms loop_certified_run
 #print axioms loop_fold_run
 #print axioms loop_run
 #print axioms iterate_run
