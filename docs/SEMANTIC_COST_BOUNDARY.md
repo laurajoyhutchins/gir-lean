@@ -70,3 +70,16 @@ actual GIR transition certificates are still outstanding.
 The focused workflow now selects AnthropicProbe for this research branch;
 full replay remains required at readiness. Earlier broad focused replay
 failed on unrelated GIR modules and did not check the probe.
+
+## Exact-output preparation (candidate)
+
+GIRHostTerminal.lean retains the original typed terminal value in the
+existing Boolean completion loop. The completion marker is derived from
+M.out by a reusable PolyT option eliminator. The loop command is unchanged;
+the strengthened trace theorem returns the actual terminal state and its
+exact result. The proposed remaining epilogue is a certified result reader
+on that state and a designated finite-symbol output stack, rather than a
+new GIR binary output program. This still needs a final machine output
+certificate and focused qualification. The first focused attempt failed
+at Lake module registration (unknown ToTuring prefix); the optional target
+now registers all imported module roots.
