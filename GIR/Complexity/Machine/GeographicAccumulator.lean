@@ -97,6 +97,44 @@ theorem command_eval (d : Data) (hclean : d.stacks 3 = []) :
       change e.stacks 0 = d.stacks 0 at h0
       simp [totals,SignedTotals.push,bucket,h0,h1,binaryNat_value]
 
+/-- Generalize the old canonical accumulator boundary to padded incoming
+magnitudes. The existing call already handles these without a parser. -/
+theorem command_padded (d : Data)
+    (a : SignedTotals) (m : Nat)
+    (hp : d.stacks 0 = binaryNat a.positive)
+    (hn : d.stacks 1 = binaryNat a.negative)
+    (hm : CounterPrograms.value (d.stacks 2) = m)
+    (hc : d.stacks 3 = []) :
+    ∃ t e, Eval command t d e ∧
+      t ≤ 33*(max (max (d.stacks 0).length (d.stacks 1).length)
+        (d.stacks 2).length+1)+32 ∧
+      e.stacks 0 = binaryNat (a.push (d.regs 7) m).positive ∧
+      e.stacks 1 = binaryNat (a.push (d.regs 7) m).negative ∧
+      e.stacks 2 = [] ∧ e.stacks 3 = [] := by
+  cases h : d.regs 7 with
+  | false =>
+    obtain ⟨t,e,he,ht,h0,h1,h2,h3⟩ :=
+      callBucket_eval false d hc
+    change t ≤ 33*(max (d.stacks 0).length (d.stacks 2).length+1)+31 at ht
+    change e.stacks 0 = binaryNat (CounterPrograms.value (d.stacks 0)+CounterPrograms.value (d.stacks 2)) at h0
+    change e.stacks 1 = d.stacks 1 at h1
+    have hb : max (d.stacks 0).length (d.stacks 2).length ≤
+        max (max (d.stacks 0).length (d.stacks 1).length) (d.stacks 2).length := by omega
+    refine ⟨t+1,e,.ite_false h he,by omega,?_,?_,h2,h3⟩
+    · simpa [SignedTotals.push,h,hp,hm,binaryNat_value] using h0
+    · simpa [SignedTotals.push,h,hn] using h1
+  | true =>
+    obtain ⟨t,e,he,ht,h1,h0,h2,h3⟩ :=
+      callBucket_eval true d hc
+    change t ≤ 33*(max (d.stacks 1).length (d.stacks 2).length+1)+31 at ht
+    change e.stacks 1 = binaryNat (CounterPrograms.value (d.stacks 1)+CounterPrograms.value (d.stacks 2)) at h1
+    change e.stacks 0 = d.stacks 0 at h0
+    have hb : max (d.stacks 1).length (d.stacks 2).length ≤
+        max (max (d.stacks 0).length (d.stacks 1).length) (d.stacks 2).length := by omega
+    refine ⟨t+1,e,.ite_true h he,by omega,?_,?_,h2,h3⟩
+    · simpa [SignedTotals.push,h,hp] using h0
+    · simpa [SignedTotals.push,h,hn,hm,binaryNat_value] using h1
+
 def program := compiled command 0 0
 
 /-- Actual trace of a single fixed command, for preloaded data. Output is
@@ -113,6 +151,7 @@ theorem program_execution (d : Data) (hclean : d.stacks 3 = []) :
   refine ⟨t+1,e,compiled_halt_trace he 0 0,by omega,?_,h2,h3⟩
   rw [hv,SignedTotals.push_value]
 
+#print axioms command_padded
 #print axioms callBucket_eval
 #print axioms binaryNat_value
 #print axioms command_eval

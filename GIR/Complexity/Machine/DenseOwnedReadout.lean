@@ -122,44 +122,6 @@ theorem extract_eval (regs : Fin 8 → Bool) (pos neg tail : List Bool)
 
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 
-/-- Generalize the old canonical accumulator boundary to padded incoming
-magnitudes. The existing call already handles these without a parser. -/
-private theorem paddedAccumulator_eval (d : GeographicAccumulator.Data)
-    (a : SignedTotals) (m : Nat)
-    (hp : d.stacks 0 = binaryNat a.positive)
-    (hn : d.stacks 1 = binaryNat a.negative)
-    (hm : CounterPrograms.value (d.stacks 2) = m)
-    (hc : d.stacks 3 = []) :
-    ∃ t e, Eval GeographicAccumulator.command t d e ∧
-      t ≤ 33*(max (max (d.stacks 0).length (d.stacks 1).length)
-        (d.stacks 2).length+1)+32 ∧
-      e.stacks 0 = binaryNat (a.push (d.regs 7) m).positive ∧
-      e.stacks 1 = binaryNat (a.push (d.regs 7) m).negative ∧
-      e.stacks 2 = [] ∧ e.stacks 3 = [] := by
-  cases h : d.regs 7 with
-  | false =>
-    obtain ⟨t,e,he,ht,h0,h1,h2,h3⟩ :=
-      GeographicAccumulator.callBucket_eval false d hc
-    change t ≤ 33*(max (d.stacks 0).length (d.stacks 2).length+1)+31 at ht
-    change e.stacks 0 = binaryNat (CounterPrograms.value (d.stacks 0)+CounterPrograms.value (d.stacks 2)) at h0
-    change e.stacks 1 = d.stacks 1 at h1
-    have hb : max (d.stacks 0).length (d.stacks 2).length ≤
-        max (max (d.stacks 0).length (d.stacks 1).length) (d.stacks 2).length := by omega
-    refine ⟨t+1,e,.ite_false h he,by omega,?_,?_,h2,h3⟩
-    · simpa [SignedTotals.push,h,hp,hm,GeographicAccumulator.binaryNat_value] using h0
-    · simpa [SignedTotals.push,h,hn] using h1
-  | true =>
-    obtain ⟨t,e,he,ht,h1,h0,h2,h3⟩ :=
-      GeographicAccumulator.callBucket_eval true d hc
-    change t ≤ 33*(max (d.stacks 1).length (d.stacks 2).length+1)+31 at ht
-    change e.stacks 1 = binaryNat (CounterPrograms.value (d.stacks 1)+CounterPrograms.value (d.stacks 2)) at h1
-    change e.stacks 0 = d.stacks 0 at h0
-    have hb : max (d.stacks 1).length (d.stacks 2).length ≤
-        max (max (d.stacks 0).length (d.stacks 1).length) (d.stacks 2).length := by omega
-    refine ⟨t+1,e,.ite_true h he,by omega,?_,?_,h2,h3⟩
-    · simpa [SignedTotals.push,h,hp] using h0
-    · simpa [SignedTotals.push,h,hn,hm,GeographicAccumulator.binaryNat_value] using h1
-
 def bucketState (regs : Fin 8 → Bool) (a : SignedTotals) (tape : List Bool) (w : Nat) : Data :=
   ready regs (binaryNat a.positive) (binaryNat a.negative) tape w
 
@@ -194,7 +156,7 @@ theorem cell_canonical (regs : Fin 8 → Bool) (a : SignedTotals)
     rw [codec_value]
     exact GIR.Complexity.decode_encodeCoord _ _ hz
   obtain ⟨t,b,hb,ht,h0,h1,h2,h3⟩ :=
-    paddedAccumulator_eval localIn a z.natAbs rfl rfl hm rfl
+    GeographicAccumulator.command_padded localIn a z.natAbs rfl rfl hm rfl
   have hsign : localIn.regs 7 = sign := hsg
   rw [hsign] at h0 h1
   let e := embedState id accPorts d b
@@ -309,23 +271,9 @@ theorem execution (regs : Fin 8 → Bool) (a : SignedTotals) (xs : List Int)
   change dataBits c ≤ stackBits (bucketState regs a (encodeTable w xs) w).stacks+j at hs
   omega
 
-/-- All actual configurations of the compiled readout are bounded by
-the initially allocated tape plus the measured trace length. This
-generic physical bound requires no new record-space induction. -/
-theorem prefix_space (d : Data) (n : Nat) (e : Data)
-    (h : Eval command n d e) :
-    ∀ j c, j ≤ n+1 →
-      Trace program j (d.withPC (some program.entry)) c →
-      dataBits c ≤ stackBits d.stacks+n+1 := by
-  intro j c hj hc
-  have hs := trace_dataBits program hc
-  change dataBits c ≤ stackBits d.stacks+j at hs
-  omega
-
 #print axioms extract_eval
 #print axioms cell_canonical
 #print axioms accumulateCells_value
 #print axioms loop_eval
 #print axioms execution
-#print axioms prefix_space
 end GIR.Complexity.DenseOwnedReadout

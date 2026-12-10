@@ -26,25 +26,10 @@ theorem command_canonical (d : Data) (a : SignedTotals) (m : Nat)
         (d.stacks 2).length+1)+32 ∧
       represents e (a.push (d.regs 7) m) ∧ e.stacks 2 = [] ∧ e.stacks 3 = [] := by
   obtain ⟨hp,hq⟩ := h
-  cases hs : d.regs 7 with
-  | false =>
-    obtain ⟨t,e,he,ht,h0,h1,h2,h3⟩ := callBucket_eval false d hc
-    change t ≤ 33*(max (d.stacks 0).length (d.stacks 2).length+1)+31 at ht
-    change e.stacks 0 = binaryNat (CounterPrograms.value (d.stacks 0)+CounterPrograms.value (d.stacks 2)) at h0
-    change e.stacks 1 = d.stacks 1 at h1
-    have hbound : max (d.stacks 0).length (d.stacks 2).length ≤
-        max (max (d.stacks 0).length (d.stacks 1).length) (d.stacks 2).length := by omega
-    refine ⟨t+1,e,.ite_false hs he,by omega,?_,h2,h3⟩
-    simp [represents,SignedTotals.push,h0,h1,hp,hq,hm,binaryNat_value]
-  | true =>
-    obtain ⟨t,e,he,ht,h1,h0,h2,h3⟩ := callBucket_eval true d hc
-    change t ≤ 33*(max (d.stacks 1).length (d.stacks 2).length+1)+31 at ht
-    change e.stacks 1 = binaryNat (CounterPrograms.value (d.stacks 1)+CounterPrograms.value (d.stacks 2)) at h1
-    change e.stacks 0 = d.stacks 0 at h0
-    have hbound : max (d.stacks 1).length (d.stacks 2).length ≤
-        max (max (d.stacks 0).length (d.stacks 1).length) (d.stacks 2).length := by omega
-    refine ⟨t+1,e,.ite_true hs he,by omega,?_,h2,h3⟩
-    simp [represents,SignedTotals.push,h0,h1,hp,hq,hm,binaryNat_value]
+  have hm' : CounterPrograms.value (d.stacks 2) = m := by
+    rw [hm,binaryNat_value]
+  obtain ⟨t,e,he,ht,h0,h1,h2,h3⟩ := command_padded d a m hp hq hm' hc
+  exact ⟨t,e,he,ht,⟨h0,h1⟩,h2,h3⟩
 
 /-- Charge actual instructions and every local stack bit at every source
 trace prefix, including the carry and normalization phases. -/
