@@ -101,7 +101,7 @@ jobs:
             exit 0
           fi
           case "${GITHUB_HEAD_REF:-}" in
-            research/anthropic-polyt-reuse) targets=(AnthropicProbe GIR.Complexity.Representation.PolyTSignedTotals GIR.Complexity.Representation.PolyTOwnedFold) ;;
+            research/anthropic-polyt-reuse) targets=(AnthropicProbe GIR.Complexity.Representation.PolyTSignedTotals GIR.Complexity.Representation.PolyTOwnedFold GIR.Complexity.Representation.PolyTBatchConsumer) ;;
             integration/physical-producer-convergence) targets=(GIR.Complexity.Machine.PhysicalRetrievalFactor GIR.Complexity.Machine.ScheduledClusterStep GIR.Complexity.Machine.ScheduledFactorFold GIR.Complexity.Machine.ProducerControlBridge GIR.Complexity.Machine.FactorArchiveAppend GIR.Complexity.Machine.ProducerAxisBatchLink GIR.Complexity.Machine.ProducerRowReset GIR.Complexity.Machine.ProducerProductUnit GIR.Complexity.Machine.ProducerInputLoad GIR.Complexity.Machine.PhysicalProducerComposition GIR.Complexity.Machine.ClusterAssignmentController GIR.Complexity.Machine.ProducerStages GIR.Complexity.Machine.RetrievalFactorFold) ;;
             integration/scheduled-batch-framing-envelope) targets=(GIR.Complexity.Mathematical.ScheduledBatchFraming) ;;
           integration/physical-producer-batch-link) targets=(GIR.Complexity.Machine.ProducerBatchLink GIR.Complexity.Machine.ProducerAxisWord GIR.Complexity.Machine.ProducerAxisBatchLink) ;;
