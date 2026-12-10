@@ -3,6 +3,7 @@ import GIR.Counting.AdviceEnumeration
 import GIR.Algebra.PolynomialMass
 import GIR.Foundations.ResourceFold
 import GIR.Complexity.Enumeration.TraversalProjection
+import GIR.Complexity.Enumeration.EnumerationAccounting
 
 /-! Adapt the projection/callback-weight pattern of NestedReceipt (#97)
 to the actual two-bucket accumulator. Charge every physical coefficient,
@@ -75,32 +76,18 @@ private theorem choices_growth (ds : List (List Int))
 mask enumeration. The existing maskLeafCount theorem identifies this. -/
 def maskVisits (n cap : Nat) : Nat := foldMasks (fun _ a => a+1) n cap [] 0
 
-private theorem mask_count (n cap : Nat) (rev : Mask) (z : Nat) :
-    foldMasks (fun _ a => a+1) n cap rev z = z+maskVisits n cap := by
-  induction n generalizing cap rev z with
-  | zero => rfl
-  | succ n ih =>
-    unfold maskVisits
-    by_cases hc : cap = 0 <;> simp [foldMasks,hc,ih,Nat.add_assoc]
-
 private theorem masks_growth (n cap : Nat) (rev : Mask)
     (step : Mask → β → β) (cost : β → Nat) (z : β) (C : Nat)
     (h : ∀ x a, cost (step x a) ≤ cost a+C) :
-    cost (foldMasks step n cap rev z) ≤ cost z+maskVisits n cap*C := by
+    cost (foldMasks step n cap rev z) ≤ cost z+maskLeafCount n cap*C := by
   induction n generalizing cap rev z with
-  | zero => simpa [foldMasks,maskVisits] using h rev.reverse z
+  | zero => simpa [foldMasks,maskLeafCount] using h rev.reverse z
   | succ n ih =>
     have hf := ih cap (false::rev) z
-    have hv : maskVisits (n+1) cap = maskVisits n cap +
-        (if cap = 0 then 0 else maskVisits n (cap-1)) := by
-      change foldMasks (fun _ a => a+1) (n+1) cap [] 0 = _
-      by_cases hc : cap = 0 <;>
-        simp only [foldMasks, beq_iff_eq, hc, ite_true, ite_false, mask_count n, Nat.zero_add, Nat.add_zero]
     by_cases hc : cap = 0
-    · rw [hv]
-      simpa [foldMasks,hc] using hf
+    · simpa [foldMasks,maskLeafCount,hc] using hf
     · have ht := ih (cap-1) (true::rev) (foldMasks step n cap (false::rev) z)
-      simp only [foldMasks,hv,hc,ite_false,Nat.add_mul,beq_iff_eq] 
+      simp only [foldMasks,maskLeafCount,hc,ite_false,Nat.add_mul,beq_iff_eq] 
       omega
 
 /-- Shared cost envelope for the actual advice/axis/mask traversal.
@@ -127,9 +114,10 @@ theorem nestedCallback_growth (s : Scheme I H) (cap C : Nat) (a : β)
       (gamma : List Int) (hg : gamma ∈ adviceVectors s.domains)
       (axis : Nat) (ha : axis < s.width) (z : β) :
       cost (inner eta gamma axis z) ≤ cost z+V*C := by
-    apply masks_growth
-    intro mask b
-    exact h eta he gamma hg axis ha mask b
+    have hh := masks_growth s.incidences.length cap []
+      (fun mask total => step (s.unpack eta) (s.unpack gamma) axis mask total) cost z C
+      (fun mask b => h eta he gamma hg axis ha mask b)
+    simpa only [inner,V,maskVisits,foldMasks_count,Nat.zero_add] using hh
   let middle := fun (eta : List Int) (axis : Nat) (z : β) =>
     foldChoices (fun gamma a => inner eta gamma axis a) s.domains [] z
   have hm (eta : List Int) (he : eta ∈ adviceVectors s.domains)
