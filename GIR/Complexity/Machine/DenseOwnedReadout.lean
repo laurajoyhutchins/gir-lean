@@ -66,7 +66,9 @@ theorem extract_eval (regs : Fin 8 → Bool) (pos neg tail : List Bool)
       (7*(mag.length+1)+5) d a := by
     have h := ListRegisterProgram.copy_run (5 : Fin 8) 6 7 (0 : Fin 8) 1
       (by decide) (by decide) (by decide) (by decide) d.regs d.stacks rfl
-    exact .call _ (by simpa [d,ready,state] using h)
+    have hlen : (d.stacks 5).length = mag.length+1 := by simp [d,ready,state]
+    rw [hlen] at h
+    exact .call _ h
   have hproj : projectState cursorRegs cursorPorts a =
       FixedCoefficientCursor.data (a.regs ∘ cursorRegs) (word++tail) word.length [] := by
     apply congrArg₂ StructuredProgram.State.mk rfl
@@ -91,34 +93,38 @@ theorem extract_eval (regs : Fin 8 → Bool) (pos neg tail : List Bool)
     · exact embedState_stack cursorRegs cursorPorts a localOut cursorPorts_inj 0
     · exact (embedState_stack_frame cursorRegs cursorPorts a localOut 5 (by decide)).trans rfl
     · exact embedState_stack cursorRegs cursorPorts a localOut cursorPorts_inj 1
-    · simpa [localOut,FixedCoefficientCursor.ready,FixedCoefficientCursor.data] using
-        embedState_stack cursorRegs cursorPorts a localOut cursorPorts_inj 2
+    · exact (embedState_stack cursorRegs cursorPorts a localOut cursorPorts_inj 2).trans (by simp [localOut,FixedCoefficientCursor.ready,FixedCoefficientCursor.data])
   change Eval _ (5*word.length+3) a b at h2
   let c : Data := ⟨readRegs b.regs 0 1 none, StackRoutines.transferStacks 7 2 b.stacks⟩
   have h3 : Eval (.call (StackRoutines.transferProgram 7 2 0 1))
       (3*(b.stacks 7).length+3) b c :=
     .call _ (ListRegisterProgram.transfer_run 7 2 0 1 (by decide) (by decide) b.regs b.stacks)
+  have hbst : b.stacks = (state b.regs pos neg [] [] tail width [] word.reverse).stacks := congrArg StructuredProgram.State.stacks hb
   have hc : c = state c.regs pos neg word [] tail width [] [] := by
     apply congrArg₂ StructuredProgram.State.mk rfl
     funext i
-    fin_cases i <;> simp [c,hb,state,StackRoutines.transferStacks]
+    change StackRoutines.transferStacks 7 2 b.stacks i = _
+    rw [hbst]
+    fin_cases i <;> simp [state,StackRoutines.transferStacks]
   let e := (StructuredProgram.Atom.pop 2 7 1 : StructuredProgram.Atom 8 8).eval c
   have h4 : Eval (atom (.pop 2 7 1)) 1 c e := .base (.atom _ _)
+  have hcst : c.stacks = (state c.regs pos neg word [] tail width [] []).stacks := congrArg StructuredProgram.State.stacks hc
   have he : e = state e.regs pos neg mag [] tail width [] [] := by
     apply congrArg₂ StructuredProgram.State.mk rfl
     funext i
-    fin_cases i <;> simp [e,hc,state,word,StructuredProgram.Atom.eval,
+    fin_cases i <;> simp [e,hcst,state,word,StructuredProgram.Atom.eval,
       StructuredProgram.Atom.instr,StructuredProgram.State.ofCfg,execInstr]
   have hsign : e.regs 7 = sign := by
-    simp [e,hc,state,word,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
+    simp [e,hcst,state,word,StructuredProgram.Atom.eval,StructuredProgram.Atom.instr,
       StructuredProgram.State.ofCfg,execInstr,readRegs]
-  have hlen : (b.stacks 7).length = word.length := by rw [hb]; simp [state]
+  have hlen : (b.stacks 7).length = word.length := by rw [hbst]; simp [state]
   rw [hlen] at h3
   have h := Eval.seq h1 (Eval.seq h2 (Eval.seq h3 h4))
   change Eval extract _ d e at h
   rw [he] at h
   refine ⟨e.regs,?_,hsign⟩
-  simpa [word,width,d,Nat.mul_add,Nat.add_assoc,Nat.add_comm,Nat.add_left_comm] using h
+  rw [show 15*(mag.length+1)+12 = (7*(mag.length+1)+5)+(5*word.length+3+(3*word.length+3+1)) by simp [word]; omega]
+  exact h
 
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 
@@ -174,6 +180,7 @@ theorem cell_canonical (regs : Fin 8 → Bool) (a : SignedTotals)
     · exact (embedState_stack_frame id accPorts d b 5 (by decide)).trans rfl
     · exact (embedState_stack_frame id accPorts d b 6 (by decide)).trans rfl
     · exact (embedState_stack_frame id accPorts d b 7 (by decide)).trans rfl
+  change Eval accumulate (t+1) d e at hacc
   rw [hshape] at hacc
   have hpl : (binaryNat a.positive).length ≤ B+1 :=
     binaryNat_length_le (by omega)
