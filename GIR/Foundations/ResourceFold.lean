@@ -179,6 +179,38 @@ theorem total_natMax (charge : α → Nat) (xs : List α) :
       max (charge x) ((xs.map charge).foldr max 0)
     rw [ih]
 
+/-- Additive weighted resource accounting for the actual ordered fold.
+Each occurrence contributes its own bound. This is the callback-weight
+principle recovered from #97, expressed through the shared algebra;
+it makes no claim that an arbitrary charge is a physical bit cost. -/
+theorem weighted_growth (xs : List α) (step : σ → α → σ)
+    (charge : α → Nat) (cost : σ → Nat) (z : σ)
+    (h : ∀ x ∈ xs, ∀ a, cost (step a x) ≤ cost a+charge x) :
+    cost (xs.foldl step z) ≤ cost z+(xs.map charge).sum := by
+  have hg := natAdd.foldl_preserves xs step charge
+    (fun a q => cost a ≤ q) z (cost z) (Nat.le_refl _) (by
+      intro x hx a q ha
+      exact (h x hx a).trans (Nat.add_le_add_right ha (charge x)))
+  change cost (xs.foldl step z) ≤ cost z+natAdd.total charge xs at hg
+  rw [total_natAdd] at hg
+  exact hg
+
+theorem uniform_growth (xs : List α) (step : σ → α → σ)
+    (cost : σ → Nat) (z : σ) (C : Nat)
+    (h : ∀ x ∈ xs, ∀ a, cost (step a x) ≤ cost a+C) :
+    cost (xs.foldl step z) ≤ cost z+xs.length*C := by
+  have hg := weighted_growth xs step (fun _ => C) cost z h
+  have hs (ys : List α) : (ys.map (fun _ => C)).sum = ys.length*C := by
+    induction ys with
+    | nil => simp
+    | cons y ys ih =>
+      simp only [List.map_cons,List.sum_cons,ih,List.length_cons,Nat.succ_mul]
+      omega
+  rwa [hs] at hg
+
+#print axioms weighted_growth
+#print axioms uniform_growth
+
 #print axioms foldl_preserves
 #print axioms total_product
 #print axioms total_natAdd
