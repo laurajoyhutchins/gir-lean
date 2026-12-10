@@ -1,4 +1,5 @@
 import GIR.Algebra.BoundedCoefficients
+import GIR.Algebra.DensePairUpdate
 
 /-! Executable array scatter. This is a host array implementation, not yet
 an operational refinement to the fixed Boolean-stack machine. -/
@@ -32,6 +33,19 @@ The left coefficient is loaded once by the row controller. -/
 def pairScatter (c a : Nat) (right : Array Int) (i : Nat) (v : Int)
     (j : Nat) (acc : Array Int) : Array Int :=
   scatterStep acc (cellProduct c a i j) (v * arrayRead right j)
+
+/-- The compiler-facing list operation is the exact observation of
+the actual convolution update, including out-of-range and dropped targets. -/
+theorem pairScatter_toList (c a : Nat) (right : Array Int) (i : Nat) (v : Int)
+    (j : Nat) (acc : Array Int) :
+    (pairScatter c a right i v j acc).toList =
+      GIR.Algebra.DensePairUpdate.applyPair (cellProduct c a i j) v
+        (arrayRead right j) acc.toList := by
+  unfold pairScatter
+  cases h : cellProduct c a i j <;>
+    simp [scatterStep,GIR.Algebra.DensePairUpdate.applyPair,Array.toList_modify,h]
+
+#print axioms pairScatter_toList
 
 /-- Tail-recursive descending loop. Each pair is visited once; no output
 coefficient loop is nested around it. -/
