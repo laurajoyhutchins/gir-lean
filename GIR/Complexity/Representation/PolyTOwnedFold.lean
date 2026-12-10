@@ -49,6 +49,17 @@ theorem addInt_len (a : SignedTotals) (z : Int) :
     have hp := h a.positive
     omega
 
+/-- Reusable length monotonicity for fields of a typed product. -/
+theorem encoded_fst_le {α β : Type} [Enc α] [Enc β] (a : α) (b : β) :
+    len a ≤ len (a,b) := by
+  rw [len_pair]
+  omega
+
+theorem encoded_snd_le {α β : Type} [Enc α] [Enc β] (a : α) (b : β) :
+    len b ≤ len (a,b) := by
+  rw [len_pair]
+  omega
+
 abbrev Input := Nat × Nat × Poly × SignedTotals
 abbrev Term := Exponent × Int
 
@@ -65,7 +76,8 @@ theorem callback_poly :
       p.2.1.addInt p.2.2.2) :=
     PolyT.comp (g := fun p : Input × SignedTotals × Term =>
       (p.2.1, p.2.2.2)) addInt_poly (by fun_prop)
-  exact (PolyT.cond' hc ha (by fun_prop)).congr (fun p => by
+  have hb : PolyT (fun p : Input × SignedTotals × Term => p.2.1) := by fun_prop
+  exact (PolyT.cond' hc ha hb).congr (fun p => by
     cases ownerScan p.1.1 p.1.2.1 p.2.2.1 <;> rfl)
 
 /-- Imported bounded fold theorem applied to the exact existing GIR fold.
@@ -83,10 +95,8 @@ theorem ownedScanFold_poly :
   have hmem := len_le_of_mem ht
   rw [len_pair] at hmem
   have hinput : len p.2.2.1 ≤ len p := by
-    calc
-      len p.2.2.1 ≤ len p.2.2 := by rw [len_pair]; omega
-      _ ≤ len p.2 := by rw [len_pair]; omega
-      _ ≤ len p := by rw [len_pair]; omega
+    exact (encoded_fst_le p.2.2.1 p.2.2.2).trans
+      ((encoded_snd_le p.2.1 p.2.2).trans (encoded_snd_le p.1 p.2))
   have hstep := addInt_len a t.2
   cases h : ownerScan p.1 p.2.1 t.1 <;> simp [h] <;> omega
 

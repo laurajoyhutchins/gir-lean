@@ -70,6 +70,31 @@ private theorem masks_transport (m : β → γ) (f : Mask → β → β) (g : Ma
     simp only [foldMasks]
     split <;> simp only [ih]
 
+/-- Map the output of the existing collector by changing only its emitter.
+The original traversal, including its order, remains unchanged. -/
+theorem batches_map (s : Scheme I H) (cap : Nat) (m : Batch → β) :
+    (batches s cap).map m =
+      (foldChoices (fun etaFlat acc =>
+        (List.range s.width).foldl (fun acc axis =>
+          foldChoices (fun gammaFlat acc =>
+            foldMasks (fun mask acc =>
+              m (makeBatch s (s.unpack etaFlat) (s.unpack gammaFlat) axis mask) :: acc)
+              s.incidences.length cap [] acc) s.domains [] acc) acc) s.domains [] []).reverse := by
+  unfold batches batchesRev
+  rw [List.map_reverse]
+  congr 1
+  apply choices_transport
+  intro etaFlat acc
+  apply foldl_transport
+  intro a axis
+  apply choices_transport
+  intro gammaFlat z
+  apply masks_transport
+  intro mask bs
+  rfl
+
+#print axioms batches_map
+
 private def sumValues (cap : Nat) (bs : List Batch) : Int := (bs.map (Batch.value cap)).sum
 
 theorem batchesRev_value (s : Scheme I H) (cap : Nat) :
