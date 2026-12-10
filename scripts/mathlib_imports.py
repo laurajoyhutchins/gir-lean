@@ -38,10 +38,12 @@ def imports(source):
 
 def mathlib_roots():
     files = [ROOT / "GIR.lean", ROOT / "GIRTests.lean", ROOT / "vendor" / "OAI.lean"]
-    for directory in ("GIR", "GIRTests", "vendor/OAI"):
+    for directory in ("GIR", "GIRTests", "vendor/OAI", "vendor/anthropic"):
         files.extend((ROOT / directory).rglob("*.lean"))
     roots = set()
     for path in files:
+        if not path.is_file():
+            continue
         for module in imports(path.read_text()):
             if module == "Mathlib":
                 raise SystemExit(f"Forbidden root Mathlib import: {path}")
