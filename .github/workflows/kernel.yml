@@ -59,7 +59,7 @@ jobs:
       - name: Build standalone Lake package
         run: |
           set -o pipefail
-          lake --rehash build GIR GIRTests 2>&1 | tee "$RUNNER_TEMP/gir-build.log"
+          lake --rehash build GIR GIRTests AnthropicProbe 2>&1 | tee "$RUNNER_TEMP/gir-build.log"
           git diff --exit-code -- lake-manifest.json
       - name: Qualify blueprint declaration links
         run: python3 blueprint/checks/check_declarations.py

@@ -18,3 +18,10 @@ applicable Apache-2.0 obligations. This independent research is not an
 official OpenAI distribution.
 
 The selected upstream source closure is checked in under vendor/OAI; exact blob identities and the source of the adapted MIT-licensed historical DFS are recorded in vendor/SOURCES.json. Neither historical research repository is required at build time.
+
+Experimental third-party proof support in vendor/anthropic:
+Anthropic, PBC (2026), formal-math/eth, Apache License 2.0.
+https://github.com/anthropics/formal-math
+Source revision: 6bb031d7ecd6f25331359cd20e5d4333f389da9b
+See vendor/anthropic/LICENSE, NOTICE and SOURCES.json. The imported
+source modules are unchanged and not yet qualified on GIR's toolchain.
