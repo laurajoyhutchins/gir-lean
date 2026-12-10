@@ -112,8 +112,9 @@ theorem schemeContractTable_refines (s : Scheme I H) (eta gamma : H) (axis cap :
   have h := product_refines cap axis s.width (List.range s.colors)
     (fun color => schemeClusterDense s eta gamma axis cap color (s.incidences.zip selection))
     (fun color => schemeClusterSum s eta gamma axis color (s.incidences.zip selection))
-    (by intro color _; exact schemeClusterDense_refines s eta gamma axis cap color
-      (s.incidences.zip selection))
+    (by
+      intro color _
+      exact schemeClusterDense_refines s eta gamma axis cap color (s.incidences.zip selection))
   simpa only [schemeContractTable,productArray,List.foldl_map] using h
 
 def schemeContractDense (s : Scheme I H) (eta gamma : H) (axis cap : Nat)
