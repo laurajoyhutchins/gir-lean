@@ -12,12 +12,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   kernel:
-    # Qualify the milestone when ready, on main, or on explicit dispatch.
-    # Direct milestone children use the changed-target focused qualification.
-    if: >-
-      github.event_name != 'pull_request' ||
-      (github.base_ref != 'milestone/bit-complexity' &&
-       (github.head_ref != 'milestone/bit-complexity' || !github.event.pull_request.draft))
+    # Drafts use focused qualification; readiness is the full integration gate.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
