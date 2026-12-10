@@ -143,6 +143,15 @@ theorem contract (s : Mask) (B : Nat) (target : SignedTotals) (suffix : List Boo
   · rw [outer_state_clean,show RecordPrograms.state outer next false true false tail [] = clean p (step s a e) s tail [] from outer_state_clean_output p _ s tail [] ht hp hf]
     exact he
 
+/-- The existing signed advice callback now has a semantic costed loop
+adapter. The common dimension must cover the concrete per-record bound;
+the parser, callback, control update and terminal guard are unchanged.
+Initial framing is still handled by typed_traversal_eval. -/
+def adviceLoopPlan (s : Mask) (B : Nat) (target : SignedTotals)
+    (suffix : List Bool) (C d : Nat) :=
+  IndexedRecordTraversal.loopPlan outer callback payload (callbackCost s.length B)
+    (invariant s B target) suffix (contract s B target suffix) C d
+
 /-- Unconditional full traversal for typed, mass-admitted serialized input.
 Only the actual preloaded query, canonical buckets, and framed list are
 required; no abstract callback admission is a premise. -/
@@ -195,6 +204,7 @@ theorem advice_constant_eval (s : Mask) (d B : Nat) (vs : List Int)
 #print axioms callback_eval
 #print axioms outer_state_clean
 #print axioms contract
+#print axioms adviceLoopPlan
 #print axioms typed_traversal_eval
 #print axioms advice_constant_eval
 end GIR.Complexity.AdviceTableTraversal

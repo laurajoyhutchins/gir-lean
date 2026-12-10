@@ -66,7 +66,8 @@ read the actual machine state, and every visited callback is a fixed
 certified plan. The residual budget counts callbacks plus all guard tests,
 including the final false guard. No second traversal induction is needed. -/
 def whilePlan {r s C d : Nat} {α : Type} {R : Boundary r s α}
-    (body : Plan C d R R) (test : Fin r) (running : α → Bool)
+    (test : Fin r) (running : α → Bool)
+    (body : Plan C d (fun X a st => R X a st ∧ running a = true) R)
     (steps : α → Nat) (finish : α → α) (budget : Nat → α → Nat)
     (guard : ∀ X a st, R X a st → st.regs test = running a)
     (walk : ∀ X a st, R X a st →
@@ -88,7 +89,7 @@ def whilePlan {r s C d : Nat} {α : Type} {R : Boundary r s α}
         ∃ v next, v + budget k (body.value c) + 1 ≤ budget (k+1) c ∧
           B v e next ∧ R X (body.value c) next := by
       intro k c e hc he
-      obtain ⟨v,t,next,hr,hv,hn⟩ := body.run X c e he
+      obtain ⟨v,t,next,hr,hv,hn⟩ := body.run X c e ⟨he,hc⟩
       exact ⟨v,next,Nat.le_trans
         (Nat.add_le_add_right (Nat.add_le_add_right hv _) _)
         (advanceBudget k c hc),⟨t,hr⟩,hn⟩

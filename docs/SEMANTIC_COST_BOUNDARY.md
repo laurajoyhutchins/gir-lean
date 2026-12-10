@@ -31,9 +31,14 @@ ordered cursor walk, a residual visit budget, and a terminal false guard.
 Its output boundary explicitly records termination. No additional loop
 induction or physical semantics is defined. The physical peak-space
 adapter remains separate; the time/visit certificate alone does not
-establish a tight live-space bound. The next migration must instantiate
-this interface for an existing concrete iterator before retiring its
-older composition wrapper.
+establish a tight live-space bound. IndexedRecordTraversal.loopPlan now instantiates it for the actual framed
+record iterator; AdviceTableTraversal.adviceLoopPlan specializes the
+adapter to the signed advice callback. The existing native exact-time
+theorem and the new macro certificate share body_run, removing duplicate
+parser/callback proof obligations. The old precise native-time theorem
+remains for consumers requiring its tighter sum of local costs. Local
+allowances remain explicit admission obligations. The two initial
+framing operations still require composition at the plan boundary.
 
 ## Cutover criteria
 
