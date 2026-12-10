@@ -156,3 +156,17 @@ Run 48561606497 built GIRHostResult and PolyTBatchConsumer. Remaining
 insertion, shared algebra support and mass errors were patched in dcc0216;
 preexisting GlobalContraction and DegreeBounds failures also block the
 full scheduled dependency chain. New proofs pending focused checks.
+
+## Linear factor term fold (candidate)
+
+PolyTLinearPart certifies the actual marked linear decoder term update
+and bounded term fold with finite assignment data and the existing
+insertion certificate. The initial scalar and retrieval term list are
+explicit supplied inputs, so this does not certify their production.
+The functional transport uses the actual schemeLinearPart term order
+and a stated coordinate-read equality. Valid geographic width discharges
+that equality at scheduled axes. No function-valued decoder oracle is
+assumed by the certificate. Run 48562941282 compiled PolyTPolynomial,
+PolynomialSupportBounds, GIRHostResult and PolyTBatchConsumer, with the
+standard axiom set. Shared upstream proof elaboration and multiplication
+repairs are in 5003f73. The new candidate awaits focused verification.

@@ -1,4 +1,5 @@
 import GIR.Complexity.Representation.ScheduledBucketEnvelope
+import GIR.Complexity.Enumeration.BatchTraversal
 
 /-! Shared physical mass budget for the materialized batch list. The
 collector has the exact reverse-cons traversal of SchemeBatches.batchesRev;
@@ -6,16 +7,6 @@ encoding and framing are supplied by the actual batch implementation.
 This result does not charge the production or serialization of the batches. -/
 namespace GIR.Complexity.BatchMassEnvelope
 open GIR.Counting GIR.Algebra GIR.Scheme GIR.Geography GIR.RobustRetrieval
-
-def collectRev (s : Scheme I H) (cap : Nat) (emit : H → H → Nat → Mask → β) : List β :=
-  foldChoices (fun etaFlat acc =>
-    (List.range s.width).foldl (fun acc axis =>
-      foldChoices (fun gammaFlat acc =>
-        foldMasks (fun mask acc => emit (s.unpack etaFlat) (s.unpack gammaFlat) axis mask :: acc)
-          s.incidences.length cap [] acc) s.domains [] acc) acc) s.domains [] []
-
-def collect (s : Scheme I H) (cap : Nat) (emit : H → H → Nat → Mask → β) : List β :=
-  (collectRev s cap emit).reverse
 
 theorem collect_charge (s : Scheme I H) (cap C : Nat)
     (emit : H → H → Nat → Mask → β) (cost : β → Nat)

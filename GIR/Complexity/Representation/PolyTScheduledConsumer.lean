@@ -17,7 +17,7 @@ open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 
 def typedBatches (s : Scheme I H) (cap : Nat) : List PolyTBatchConsumer.Batch :=
   BatchMassEnvelope.collect s cap (fun eta gamma axis mask =>
-    (axis, SchemeBatches.contractPoly s eta gamma axis mask))
+    (axis, GIR.Complexity.contractPoly s eta gamma axis mask))
 
 theorem typedBatches_value (s : Scheme I H) (cap : Nat) :
     ((typedBatches s cap).map (fun b =>
@@ -25,7 +25,7 @@ theorem typedBatches_value (s : Scheme I H) (cap : Nat) :
       countWithScheme s cap := by
   unfold typedBatches BatchMassEnvelope.collect
   rw [List.map_reverse,List.sum_reverse]
-  exact SchemeBatches.collectedRev_values s cap _ _ (fun eta gamma axis mask => rfl)
+  exact BatchMassEnvelope.collectedRev_values s cap _ _ (fun eta gamma axis mask => rfl)
 
 def scheduledInput (a b g n : Nat) (f : GIR.CNF.Formula) : PolyTBatchConsumer.Input :=
   (scheduledCap a b g n,
@@ -132,9 +132,9 @@ private theorem scheduled_batch_len (a b g n : Nat) (f : GIR.CNF.Formula)
   change ∀ v ∈ typedBatches s cap, _
   unfold typedBatches BatchMassEnvelope.collect BatchMassEnvelope.collectRev
   apply BatchTraversal.traversal_all s cap (fun eta gamma axis mask =>
-    (axis, SchemeBatches.contractPoly s eta gamma axis mask))
+    (axis, GIR.Complexity.contractPoly s eta gamma axis mask))
   intro eta heta gamma hgamma axis haxis mask hmask
-  let p := SchemeBatches.contractPoly s (s.unpack eta) (s.unpack gamma) axis mask
+  let p := GIR.Complexity.contractPoly s (s.unpack eta) (s.unpack gamma) axis mask
   have hsupport : KeysWithin (BoundedKey s.width (s.width*cap)) p ∧
       (keys p).Nodup ∧ p.length ≤ (s.width*cap+1)^s.width :=
     scheme_contract_physical_support s n cap f hs _ _ axis mask haxis hmask

@@ -9,6 +9,7 @@ open Groundwork GIR.Algebra PolyTPolynomial
 
 /-- Indexing only a list-length bounded range avoids any iteration
 over the numeric magnitude of a binary input. -/
+set_option maxHeartbeats 1000000 in
 theorem exponentAdd_poly :
     PolyT (fun p : Exponent × Exponent => List.zipWith (·+·) p.1 p.2) := by
   have hn : Unary (fun p : Exponent × Exponent =>
@@ -60,10 +61,11 @@ theorem mul_eq_pairTerms (p q : Poly) :
     | nil => rfl
     | cons t ts ih =>
       simp only [productRows, List.foldl_cons]
+      rw [ih (productRow insertTerm t.1 t.2 q a)]
+      unfold pairTerms
       rw [show (t::ts).product q = q.map (Prod.mk t) ++ ts.product q by rfl]
-      simp only [pairTerms, List.map_append, GIR.Algebra.add, List.foldl_append,
-        List.foldl_map, Function.comp_def]
-      exact ih (productRow insertTerm t.1 t.2 q a)
+      simp only [List.map_append, GIR.Algebra.add, List.foldl_append,
+        List.foldl_map, Function.comp_def, productRow, productStep, pairTerm]
   exact h []
 
 /-- Compose the polynomial-size pair list and the certified addition.

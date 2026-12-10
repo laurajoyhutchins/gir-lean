@@ -206,8 +206,15 @@ theorem degreeBounds_fold_map (w a : Nat) (xs : List α) (f : α → Poly)
     xs (fun acc x => mul acc (f x)) (fun x => (upper x, lower x))
     (fun acc q => DegreeBounds w a q.1 q.2 acc) p (hi, lo) hp
     (fun x hx acc q ha => degreeBounds_mul acc (f x) ha (hf x hx))
-  simpa only [GIR.ResourceAlgebra.total_product, GIR.ResourceAlgebra.total_natAdd,
-    GIR.ResourceAlgebra.product, GIR.ResourceAlgebra.natAdd] using h
+  change DegreeBounds w a
+    (hi + ((GIR.ResourceAlgebra.natAdd.product GIR.ResourceAlgebra.natAdd).total
+      (fun x => (upper x, lower x)) xs).1)
+    (lo + ((GIR.ResourceAlgebra.natAdd.product GIR.ResourceAlgebra.natAdd).total
+      (fun x => (upper x, lower x)) xs).2)
+    (xs.foldl (fun acc x => mul acc (f x)) p) at h
+  rw [GIR.ResourceAlgebra.total_product, GIR.ResourceAlgebra.total_natAdd,
+    GIR.ResourceAlgebra.total_natAdd] at h
+  exact h
 
 /-- Canonical mapped product theorem. No auxiliary annotated polynomial list. -/
 theorem degreeBounds_product_map (w a : Nat) (xs : List α) (f : α → Poly)

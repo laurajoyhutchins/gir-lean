@@ -126,7 +126,10 @@ theorem coefficientMass_mulFold (p q acc : Poly) :
 
 theorem coefficientMass_mul (p q : Poly) :
     coefficientMass (mul p q) ≤ coefficientMass p * coefficientMass q := by
-  simpa [mul, productRows, productRow, productStep, coefficientMass] using coefficientMass_mulFold p q []
+  change coefficientMass (p.foldl (fun a t =>
+    q.foldl (fun b v => insertTerm (List.zipWith (·+·) t.1 v.1)
+      (t.2*v.2) b) a) []) ≤ _
+  simpa only [coefficientMass, Nat.zero_add] using coefficientMass_mulFold p q []
 
 theorem coefficientMass_productFold (ps : List Poly) (acc : Poly) :
     coefficientMass (ps.foldl mul acc) ≤
