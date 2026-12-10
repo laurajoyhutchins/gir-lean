@@ -4,6 +4,7 @@ import ToTuring.Lib.Table
 import ToTuring.Poly.IsPoly
 import GIRHostSize
 import GIRHostTerminal
+import GIRSignedFold
 
 /-! Isolated compatibility probe. No GIR runtime or counting claim. -/
 namespace GIR.AnthropicProbe

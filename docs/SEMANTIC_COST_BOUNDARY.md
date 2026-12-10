@@ -1,8 +1,8 @@
 # Reuse-first semantic complexity boundary
 
-PR #247 is redirected to qualify existing infrastructure instead of
-extending its unqualified bespoke CostedPlan prototype (removed from
-the branch, preserved in Git history).
+PR #249 qualifies existing infrastructure as a reuse-first alternative
+to the unqualified bespoke CostedPlan prototype in sibling PR #247.
+Retain #247 as a fallback without developing two competing backends.
 
 ## Imported experiment
 
@@ -83,3 +83,13 @@ new GIR binary output program. This still needs a final machine output
 certificate and focused qualification. The first focused attempt failed
 at Lake module registration (unknown ToTuring prefix); the optional target
 now registers all imported module roots.
+
+## First GIR fold (candidate)
+
+GIRSignedFold imports the original GIR.Algebra.Evaluation.atOne function.
+The signed-addition length inequality handles cancellation using absolute
+magnitude bounds and the upstream binary encoding length. PolyT.foldl_add
+certifies the ordered readout using the actual input list; each increment
+of encoded accumulator length is at most the encoded input length. This
+is a small scalar readout, not ownership or geographic contraction. It
+must pass the isolated probe before the next vertical slice is attempted.

@@ -19,8 +19,8 @@ lean_lib GIRTests
 /-- Optional reuse experiment; not a default target. -/
 lean_lib AnthropicProbe where
   srcDir := "vendor/anthropic"
-  roots := #[`AnthropicProbe, `GIRHostSize, `GIRHostTerminal, `ToTuring, `StepMachines, `Groundwork, `StepMachineStatements, `NetworkStatements, `ThreeSatStatement]
-  globs := #[.one `AnthropicProbe, .one `GIRHostSize, .one `GIRHostTerminal, .submodules `ToTuring,
+  roots := #[`AnthropicProbe, `GIRHostSize, `GIRHostTerminal, `GIRSignedFold, `ToTuring, `StepMachines, `Groundwork, `StepMachineStatements, `NetworkStatements, `ThreeSatStatement]
+  globs := #[.one `AnthropicProbe, .one `GIRHostSize, .one `GIRHostTerminal, .one `GIRSignedFold, .submodules `ToTuring,
     .submodules `StepMachines, .submodules `Groundwork, .one `StepMachineStatements,
     .one `NetworkStatements, .one `ThreeSatStatement]
   leanOptions := #[⟨`autoImplicit, false⟩, ⟨`relaxedAutoImplicit, false⟩]
