@@ -190,7 +190,7 @@ theorem weighted_growth (xs : List α) (step : σ → α → σ)
   have hg := natAdd.foldl_preserves xs step charge
     (fun a q => cost a ≤ q) z (cost z) (Nat.le_refl _) (by
       intro x hx a q ha
-      exact (h x hx a).trans (Nat.add_le_add_right ha (charge x)))
+      exact Nat.le_trans (h x hx a) (Nat.add_le_add_right ha (charge x)))
   change cost (xs.foldl step z) ≤ cost z+natAdd.total charge xs at hg
   rw [total_natAdd] at hg
   exact hg
