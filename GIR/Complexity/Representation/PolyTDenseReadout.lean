@@ -83,12 +83,11 @@ private theorem cellSum_drop (xs : List Int) (b n : Nat)
       | succ n =>
         have ht : xs.length = 0+n := by simp at h ⊢; omega
         rw [cellSum_shift]
-        simp only [Nat.zero_add, List.getD_cons_zero, List.getD_cons_succ,
-          List.drop_zero, List.sum_cons]
-        simpa using congrArg (fun z : Int => x+z) (ih 0 n ht)
+        simpa [List.getD_eq_getElem?_getD] using
+          congrArg (fun z : Int => x+z) (ih 0 n ht)
     | succ b =>
       have ht : xs.length = b+n := by simp at h; omega
-      simpa [Nat.succ_add, List.getD_cons_succ] using ih b n ht
+      simpa [Nat.succ_add, List.getD_eq_getElem?_getD] using ih b n ht
 
 /-- The compiler list view reads precisely the existing owned coefficient
 suffix of the bounded table, with no exponent scan or supplied flags. -/
@@ -113,7 +112,7 @@ theorem ownedSuffix_array_value (cap axis : Nat) (xs : Array Int)
 /-- Direct typed readout of the canonical streamed contraction, linked
 to its existing sparse reference observation by the common refinement. -/
 theorem ownedSuffix_contract_value (s : GIR.Scheme.Scheme I H)
-    (eta gamma : H) (axis cap : Nat) (mask : GIR.Counting.Mask)
+    (eta gamma : H) (axis cap : Nat) (mask : GIR.RobustRetrieval.Mask)
     (a : SignedTotals) :
     (ownedSuffix cap (GIR.Counting.schemeContractTable s eta gamma axis cap mask).toList a).value =
       a.value + GIR.Counting.schemeContract s eta gamma axis cap mask := by
