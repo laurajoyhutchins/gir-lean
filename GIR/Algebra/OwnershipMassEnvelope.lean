@@ -54,7 +54,7 @@ theorem peakMass_envelope (a : MarkedAlgebra A) (mass : A → Nat)
     (laws : Interpretation a massAlgebra (fun p n => mass p ≤ n)) :
     Interpretation (peakMassAlgebra a mass) positiveMassAlgebra (PeakEnvelope mass) := by
   constructor
-  · exact ⟨laws.zero, by decide, by decide⟩
+  · exact ⟨laws.zero, Nat.zero_le 1, Nat.le_refl 1⟩
   · intro w z
     exact ⟨laws.constant w z,Nat.le_max_right _ _,Nat.le_max_left _ _⟩
   · intro e z p n h
