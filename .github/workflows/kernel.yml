@@ -13,8 +13,13 @@ concurrency:
   cancel-in-progress: true
 jobs:
   kernel:
-    # Drafts use focused qualification; readiness is the full integration gate.
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    # Stacked compiler/producer PRs use focused checks even when ready.
+    # Full qualification belongs to the consolidated milestone PR, not its children.
+    # Preserve the ordinary full check for other ready PRs and main/reusable runs.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (!github.event.pull_request.draft &&
+       !contains(fromJSON('["integration/functional-physical-milestone","research/anthropic-polyt-reuse","proof/polyt-contraction-batch-consumer","proof/polyt-dense-pair-update","proof/polyt-reuse-cursor-orbits"]'), github.base_ref))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
