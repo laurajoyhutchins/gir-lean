@@ -47,6 +47,39 @@ theorem sparsification_dyadic_budget (n : Nat) :
     _ ≤ 16*(16*scheduleScale n)*scheduleScale n := Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ hlog)
     _ = sparsificationThreshold n := by unfold sparsificationThreshold; rw [Nat.pow_two]; ac_rfl
 
+/-- Exact dyadic numerator for the already selected branching threshold.
+This is proof-side accounting, not a new threshold selector. -/
+def sparseVisitNumerator (n : Nat) : Nat :=
+  16*Nat.clog 2 (4*(4+12*sparsificationThreshold n)*sparsificationThreshold n)
+
+/-- Round the sharper per-variable visit rate upward once, in the original
+ambient dimension. -/
+def sparseVisitExponent (n : Nat) : Nat :=
+  n*sparseVisitNumerator n/sparsificationThreshold n+1
+
+theorem sparseVisitExponent_le (n : Nat) :
+    sparseVisitExponent n ≤ n/scheduleScale n+1 := by
+  let A := sparseVisitNumerator n
+  let M := sparsificationThreshold n
+  let s := scheduleScale n
+  have hM : 0 < M := by have := sparsificationThreshold_ge n; omega
+  have hs : 0 < s := by have := scheduleScale_ge n; omega
+  have hb : A*s ≤ M := sparsification_dyadic_budget n
+  have hdiv : (n*A/M)*M ≤ n*A := Nat.div_mul_le_self _ _
+  have hm : ((n*A/M)*s)*M ≤ n*M := by
+    calc
+      _ = ((n*A/M)*M)*s := by ac_rfl
+      _ ≤ (n*A)*s := Nat.mul_le_mul_right s hdiv
+      _ = n*(A*s) := by ac_rfl
+      _ ≤ n*M := Nat.mul_le_mul_left n hb
+  have h := Nat.le_of_mul_le_mul_right hm hM
+  exact Nat.add_le_add_right ((Nat.le_div_iff_mul_le hs).2 h) 1
+
+theorem sparseVisitExponent_sublinear : SublinearExponent sparseVisitExponent :=
+  sublinearExponent_mono sparseVisitExponent_le scheduled_sparse_rate_sublinear
+
+#print axioms sparseVisitExponent_le
+#print axioms sparseVisitExponent_sublinear
 #print axioms sparsificationThreshold_ge
 #print axioms sparsification_log_argument
 #print axioms sparsification_dyadic_budget
