@@ -28,6 +28,18 @@ Run from the repository root. Outputs are blueprint/print/print.pdf and blueprin
 
 The direct Python dependency is pinned; system and transitive versions are not yet locked.
 
+## Public research site
+
+The landing page presents four resources: the mathematical PDF, the interactive dependency graph, the formal verification guide and the source tree at the exact published revision. After rendering PDF and HTML, assemble a local preview from the repository root:
+
+~~~sh
+python3 blueprint/site/assemble.py --revision "$(git rev-parse HEAD)" \
+  --repository laurajoyhutchins/gir-lean --output /tmp/gir-site
+python3 -m http.server 8000 --directory /tmp/gir-site
+~~~
+
+The output directory must not already exist. The blueprint workflow builds the same site for review and deploys it to GitHub Pages only from main, after a successful manuscript build. Publication is distinct from kernel qualification.
+
 ## Mathematical source
 
 Start at [content.tex](src/content.tex). The PDF and HTML share the same mathematical content; the HTML includes the dependency graph. The layout follows [Lean Blueprint](https://github.com/PatrickMassot/leanblueprint).
