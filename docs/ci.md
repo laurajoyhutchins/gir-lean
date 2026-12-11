@@ -28,3 +28,10 @@
 
 The qualify-full label and required branch checks must be configured by a
 repository administrator if not already available.
+
+Incremental jobs may also restore .lake/packages using a key bound to the lockfile,
+platform, toolchain and Mathlib root set. Restored tracked worktrees are checked
+against the manifest before use; scoped Mathlib retrieval still runs. Full
+qualification never restores this cache, and successful main builds seed it.
+Compare restore and save overhead against the cold clone cost before retaining
+this optimization. Cache hits do not replace the clean qualification boundary.
