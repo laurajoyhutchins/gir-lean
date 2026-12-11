@@ -43,18 +43,6 @@ theorem makeBatch_within (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
       exact binaryNat_length_le
         (Nat.le_trans (he.2 x hx) (le_two_pow_upperExponent (s.width*cap)))
 
-def supportBound (a b g n : Nat) (f : GIR.CNF.Formula) : Nat :=
-  let s := preparedView (scheduledPrepared a b g n f)
-  (s.width*scheduledCap a b g n+1)^s.width
-
-def coordinateWidth (a b g n : Nat) (f : GIR.CNF.Formula) : Nat :=
-  upperExponent ((preparedView (scheduledPrepared a b g n f)).width*scheduledCap a b g n)+1
-
-def batchCount (a b g n : Nat) (f : GIR.CNF.Formula) : Nat :=
-  let s := preparedView (scheduledPrepared a b g n f)
-  ((s.domains.map List.length).prod)^2 *
-    maskLeafCount s.incidences.length (scheduledCap a b g n) * s.width
-
 theorem scheduled_batches_within (a b g n : Nat) (f : GIR.CNF.Formula)
     (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
