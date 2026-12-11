@@ -21,7 +21,8 @@ namespace Groundwork.PolyTWitness
 
 variable {α β γ δ ε : Type} [Enc α] [Enc β] [Enc γ] [Enc δ] [Enc ε]
 
-def of_bits {f : α → ℕ} (hf : PolyTWitness fun x => Nat.bits (f x)) : PolyTWitness f := hf
+def of_bits {f : α → ℕ} (hf : PolyTWitness fun x => Nat.bits (f x)) : PolyTWitness f :=
+  of_wd hf id (fun _ => rfl) (fun _ => rfl)
 
 def bitsTrim' {w : α → List Bool} (hw : PolyTWitness w) : PolyTWitness (fun x => PolyT.bitsTrim (w x)) := by
   obtain ⟨t, ht, _, hl⟩ := len_bound hw
@@ -36,7 +37,8 @@ def bitsTrim' {w : α → List Bool} (hw : PolyTWitness w) : PolyTWitness (fun x
   omega
 
 def bits {f : α → ℕ} (hf : PolyTWitness f) :
-    PolyTWitness (fun x => Nat.bits (f x)) := hf
+    PolyTWitness (fun x => Nat.bits (f x)) :=
+  of_wd hf id (fun _ => rfl) (fun _ => rfl)
 
 def ofBits {w : α → List Bool} (hw : PolyTWitness w) :
     PolyTWitness (fun x => (w x).foldr Nat.bit 0) :=
@@ -66,8 +68,9 @@ def bitRun' {φ : Bool × Bool × Bool → Bool × Bool} (hφ : PolyTWitness φ)
 
 def add_aux {f g : α → ℕ} (hf : PolyTWitness f) (hg : PolyTWitness g) : PolyTWitness (fun x => f x + g x) := by
   let hφ : PolyTWitness PolyT.addφ :=
-    prodMk (or' (or' (and' (fst id') (fst (snd id'))) (and' (fst id') (snd (snd id'))))
-      (and' (fst (snd id')) (snd (snd id')))) (xor' (xor' (fst id') (fst (snd id'))) (snd (snd id')))
+    (prodMk (or' (or' (and' (fst id') (fst (snd id'))) (and' (fst id') (snd (snd id'))))
+      (and' (fst (snd id')) (snd (snd id')))) (xor' (xor' (fst id') (fst (snd id'))) (snd (snd id')))).congr
+      (fun p => by rcases p with ⟨a, b, c⟩; cases a <;> cases b <;> cases c <;> rfl)
   let h := bitRun' hφ (L := fun x => false :: (Nat.bits (f x) ++ Nat.bits (g x))) (c := fun _ => false)
     (u := fun x => Nat.bits (f x)) (v := fun x => Nat.bits (g x)) (cons' (const false) (append (bits hf) (bits hg))) (const false) (bits hf) (bits hg)
   exact (bval' (snd h)).congr fun x => PolyT.bval_addRun (f x) (g x)
@@ -75,8 +78,9 @@ def add_aux {f g : α → ℕ} (hf : PolyTWitness f) (hg : PolyTWitness g) : Pol
 def subRun' {f g : α → ℕ} (hf : PolyTWitness f) (hg : PolyTWitness g) :
     PolyTWitness (fun x => PolyT.subRun (f x) (g x)) := by
   let hφ : PolyTWitness PolyT.subφ :=
-    prodMk (or' (and' (not' (fst (snd id'))) (or' (snd (snd id')) (fst id')))
-      (and' (snd (snd id')) (fst id'))) (xor' (xor' (fst id') (fst (snd id'))) (snd (snd id')))
+    (prodMk (or' (and' (not' (fst (snd id'))) (or' (snd (snd id')) (fst id')))
+      (and' (snd (snd id')) (fst id'))) (xor' (xor' (fst id') (fst (snd id'))) (snd (snd id')))).congr
+      (fun p => by rcases p with ⟨a, b, c⟩; cases a <;> cases b <;> cases c <;> rfl)
   exact bitRun' hφ (L := fun x => Nat.bits (f x) ++ Nat.bits (g x)) (c := fun _ => false)
     (u := fun x => Nat.bits (f x)) (v := fun x => Nat.bits (g x)) (append (bits hf) (bits hg))
     (const false) (bits hf) (bits hg)
