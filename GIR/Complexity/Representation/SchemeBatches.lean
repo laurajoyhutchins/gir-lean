@@ -7,8 +7,6 @@ This is a reference collector, not the operational PolyT counting path.
 The reverse accumulator avoids repeated append of the growing batch list. -/
 namespace GIR.Complexity.SchemeBatches
 open GIR.Counting GIR.Algebra GIR.Scheme GIR.RobustRetrieval
-open OAI.Algorithms.SubexponentialSAT
-open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open ContractionBatch (Batch)
 
 def makeBatch (s : Scheme I H) (eta gamma : H) (axis : Nat) (mask : Mask) : Batch :=
