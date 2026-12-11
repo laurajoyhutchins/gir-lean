@@ -13,9 +13,10 @@ namespace GIR.Complexity.ExecutionInjection
 open Groundwork Stepped
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
-open PolyTSparsificationSyntax PolyTDFS
+open PolyTSparsificationSyntax PolyTDFS PolyTScheduledWidth
 open GIR.CNF (Formula)
 open Finset
+open scoped BigOperators
 
 set_option maxHeartbeats 1000000
 
@@ -139,20 +140,19 @@ theorem preorderPath_inj (t : BranchTree.Tree) (i j : Nat)
           simp [preorderPath,hi0,hj0,hiA] at he
       · by_cases hiA : i ≤ A.nodeCount
         · by_cases hjA : j ≤ A.nodeCount
-          · have e : preorderPath A (i-1) = preorderPath A (j-1) :=
-              (List.cons.inj (by simpa only [preorderPath,if_neg hi0,if_neg hj0,
-                if_pos hiA,if_pos hjA] using he)).2
-            have h := ihA (i-1) (j-1) (by omega) (by omega) e
+          · have hcons : false :: preorderPath A (i-1) =
+                false :: preorderPath A (j-1) := by
+              simpa only [preorderPath,if_neg hi0,if_neg hj0,if_pos hiA,if_pos hjA] using he
+            have h := ihA (i-1) (j-1) (by omega) (by omega) (List.cons.inj hcons).2
             omega
           · simp [preorderPath,hi0,hj0,hiA,hjA] at he
         · by_cases hjA : j ≤ A.nodeCount
           · simp [preorderPath,hi0,hj0,hiA,hjA] at he
-          · have e : preorderPath B (i-1-A.nodeCount) =
-                preorderPath B (j-1-A.nodeCount) :=
-              (List.cons.inj (by simpa only [preorderPath,if_neg hi0,if_neg hj0,
-                if_neg hiA,if_neg hjA] using he)).2
+          · have hcons : true :: preorderPath B (i-1-A.nodeCount) =
+                true :: preorderPath B (j-1-A.nodeCount) := by
+              simpa only [preorderPath,if_neg hi0,if_neg hj0,if_neg hiA,if_neg hjA] using he
             have h := ihB (i-1-A.nodeCount) (j-1-A.nodeCount)
-              (by omega) (by omega) e
+              (by omega) (by omega) (List.cons.inj hcons).2
             omega
 
 /-- Compress an occurrence's path by its length and rare right-edge
@@ -235,6 +235,36 @@ theorem concreteDFS_visit_injection {a : Ambient} {f : Formula}
     simpa only [width_three_right] using
       hG.count_true_mul_le hm hv.antichain hv.not_tautological hv.width
 
+/-- Count the ambient address space itself, rather than the number of
+visited nodes. Padding the domain cannot invalidate the injection. -/
+theorem sparseCodes_card_le (D R : Nat) :
+    (sparseCodes D R).card ≤
+      (D+1) * ∑ r ∈ Finset.range (R+1), D.choose r := by
+  simp only [sparseCodes,Finset.card_product,Finset.card_range]
+  exact Nat.mul_le_mul_left _ (BranchTree.card_positionSets_le D R)
+
+/-- Separate combinatorial count for the actual DFS orbit. No call to
+the aggregate visit or uniform run resource theorem. -/
+theorem concreteDFS_visit_cardinality {a : Ambient} {f : Formula}
+    {F : TFormula a.length} (hr : represented f F)
+    (hw : SAT.WidthAtMost 3 F) :
+    let D := (4+12*sparsificationThreshold a.length)*a.length
+    let R := 16*a.length/sparsificationThreshold a.length
+    ∃ xs : List Visit, Orbit PolyTDFS.next (PolyTDFS.start (a,f)) xs ∧
+      xs.length ≤ (D+1) * ∑ r ∈ Finset.range (R+1), D.choose r := by
+  dsimp only
+  obtain ⟨xs,ho,code,hinj,hmem⟩ := concreteDFS_visit_injection hr hw
+  let D := (4+12*sparsificationThreshold a.length)*a.length
+  let R := 16*a.length/sparsificationThreshold a.length
+  let e : Fin xs.length → {c // c ∈ sparseCodes D R} :=
+    fun i => ⟨code i,hmem i⟩
+  have he : Function.Injective e := fun i j h => hinj (congrArg Subtype.val h)
+  have hc : xs.length ≤ (sparseCodes D R).card := by
+    simpa using Fintype.card_le_of_injective e he
+  exact ⟨xs,ho,hc.trans (sparseCodes_card_le D R)⟩
+
+#print axioms sparseCodes_card_le
+#print axioms concreteDFS_visit_cardinality
 #print axioms ExactTrace.unique
 #print axioms exponential_execution_impossible
 #print axioms exactTrace_no_exponential
