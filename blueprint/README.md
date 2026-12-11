@@ -6,6 +6,8 @@ An independent computational treatment and formalization of the argument of [Noa
 
 The frozen final theorem was locally kernel-replayed on 11 December 2026. Independent reproduction and public proof-source integration are distinct steps. See the [reviewer guide](../docs/REVIEW.md) for the exact contract and evidence boundary.
 
+The research was conducted with substantial assistance from OpenAI's GPT models and supplementary mathematical feedback from Anthropic's Claude Opus 5.5. The manuscript's introduction includes a dedicated AI-assistance disclosure, separate from citations to the labs' formal proof infrastructure and from kernel qualification.
+
 ## Build
 
 On Debian or Ubuntu, install TeX Live, latexmk, Graphviz and its development headers:
