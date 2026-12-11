@@ -38,7 +38,7 @@ python3 blueprint/site/assemble.py --revision "$(git rev-parse HEAD)" \
 python3 -m http.server 8000 --directory /tmp/gir-site
 ~~~
 
-The output directory must not already exist. The blueprint workflow builds the same site for review and deploys it to GitHub Pages only from main, after a successful manuscript build. Publication is distinct from kernel qualification.
+The landing page uses a compact single-column phone layout, a two-column tablet/desktop layout and an HTML reading option alongside the PDF. The published blueprint adds responsive styles, preserves the full interactive graph, and links back to the theorem text as a small-screen alternative. The output directory must not already exist. The blueprint workflow builds the same site for review and deploys it to GitHub Pages only from main, after a successful manuscript build. Publication is distinct from kernel qualification.
 
 ## Mathematical source
 
