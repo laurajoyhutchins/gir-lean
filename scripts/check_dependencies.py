@@ -25,7 +25,7 @@ def group(m):
 
 # Enforce the completed complexity module layout. Do not reintroduce flat
 # modules or old namespace shims to make legacy branches compile.
-complexity_owners = {"Asymptotics", "Composition", "Enumeration", "Geography", "Machine", "Mathematical", "Parameters", "Polynomial", "Representation"}
+complexity_owners = {"Asymptotics", "Composition", "Enumeration", "Geography", "Mathematical", "Parameters", "Polynomial", "Representation"}
 for module, path in modules.items():
     parts = module.split(".")
     if parts[:2] == ["GIR", "Complexity"] and (len(parts) < 4 or parts[2] not in complexity_owners):
@@ -94,12 +94,19 @@ for m in ("GIR.Counting.SchemeCounter", "GIR.Counting.GenericExpansion", "GIR.Co
 
 # The public mathematical/typed proof may use the generic vendored compiler,
 # but must not depend on the retired hand-written GIR machine implementations.
-# Keep the full repository dependency/replay graph intact for legacy review.
+# Retired manual machine implementations must not be reintroduced into the repository.
 legacy_machine_dependencies = sorted(d for d in closure("GIR")
                                      if d.startswith("GIR.Complexity.Machine."))
 if legacy_machine_dependencies:
     raise SystemExit("Manual machine refinement in public proof closure: "
                      + ", ".join(legacy_machine_dependencies))
+
+# All maintained test modules must be registered, directly or transitively,
+# in the active test root. Historical unregistered fixtures belong in Git history.
+unregistered_tests = sorted(m for m in modules
+                            if m.startswith("GIRTests.") and m not in closure("GIRTests"))
+if unregistered_tests:
+    raise SystemExit("Unregistered test modules: " + ", ".join(unregistered_tests))
 
 if "--graph" in sys.argv:
     print(json.dumps(deps, sort_keys=True))
