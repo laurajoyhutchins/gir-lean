@@ -17,6 +17,7 @@ import GIRTests.PolyTDenseTraversal
 import GIRTests.PolyTLeafReduction
 import GIRTests.PolyTAssignmentCompiler
 import GIRTests.PolyTPreparedResource
+import GIRTests.PolyTWitness
 
 /- Supplemental mathematical results retained for full verification, not
    re-exported through the public acceptance entry point. UniformCount
