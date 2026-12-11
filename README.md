@@ -15,7 +15,20 @@ GIR.Complexity.PolyTFinalTheorem.theMachine_accepts :
 
 It asserts one fixed finite Boolean-stack program that returns the exact model count of every finite CNF and, on all width-at-most-three CNFs with `n` declared variables and encoding length `L`, has worst-case time bounded by `C * (L+1)^d * 2^ceil(p*n/q)` for every positive rational rate `p/q`. The program is selected before the rate. This implies a deterministic subexponential 3-SAT decision algorithm if the formalization and machine-model correspondence are sound.
 
-**Evidence boundary:** the recorded local replay covered 229 modules and reported only the foundational axioms `propext`, `Classical.choice`, and `Quot.sound` for the final theorem and named machine. The historical receipt identifies the original frozen closure. This integration includes that theorem and six additive source repairs for repository consumers; those six files differ from the original 229-blob manifest. The integrated revision requires its own clean hosted replay and independent mathematical review; neither is established by the historical receipt. See [the integration record](docs/verification/main-integration-review.md). See the [frozen proof record](docs/REVIEW.md#frozen-evidence) for hashes and replay details.
+**Qualification status (11 December 2026):** the final acceptance theorem has passed both a local Lean kernel replay and hosted compilation. Full integrated-repository qualification remains pending; the acceptance branch is [PR #258](https://github.com/laurajoyhutchins/gir-lean/pull/258), not the previously qualified `main` revision.
+
+| Evidence | Result |
+| --- | --- |
+| Local frozen proof replay | 229 source modules; final theorem and named machine depend only on `propext`, `Classical.choice`, and `Quot.sound`. |
+| [Hosted build of the integrated theorem](https://github.com/laurajoyhutchins/gir-lean/actions/runs/48850207126) | Final theorem and public `GIR` root compiled; the same three axioms were reported for the theorem and machine. The overall job failed in a legacy selector-loader module and later received a runner shutdown signal. |
+| [Clean qualification after legacy loader removal](https://github.com/laurajoyhutchins/gir-lean/actions/runs/48860166680) | In progress at the time of this record. The removal preserves the frozen acceptance contract, proof sources and fixture cases. |
+| Independent mathematical review | Not yet established. |
+
+**Evidence boundary:** six source blobs in the integrated branch differ from the original 229-blob local replay manifest. The local receipt is historical evidence, not an exact-head certificate for the integrated branch. The later selector-loader removal changes none of those 229 paths. See [the integration record](docs/verification/main-integration-review.md) and [the frozen proof record](docs/REVIEW.md#frozen-evidence).
+
+The project distinguishes a kernel-checked theorem from full repository qualification and from independent validation of its mathematical specification and interpretation. It does not claim that external review has established a refutation of ETH.
+
+The [independent execution-injection certificate (PR #267)](https://github.com/laurajoyhutchins/gir-lean/pull/267) is a separate candidate derivation of the runtime bound for the same machine, not an additional premise of the canonical theorem. It is not yet qualified and shares the underlying mathematical resource inequalities and certified lowering.
 
 ## Mathematical argument
 
@@ -34,7 +47,7 @@ The repository pins Lean 4.34.1 and Mathlib. On an integrated source revision, i
 
 ~~~sh
 lake exe cache get
-lake build
+lake build GIR GIRTests
 bash scripts/check.sh
 ~~~
 
