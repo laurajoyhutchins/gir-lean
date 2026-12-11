@@ -2,9 +2,9 @@ import GIR.Complexity.Polynomial.PreparedContractProduction
 import GIR.Complexity.Representation.ScheduledBatchMass
 import GIR.Complexity.Enumeration.TraversalProjection
 
-/-! Attach the contraction receipt to the actual record collector.
+/-! Attach the contraction receipt to the typed batch collector.
 The charge includes one emission visit per physical term, but does NOT
-charge binaryNat conversion, framing copies, indexing or bit arithmetic.
+charge indexing or bit arithmetic.
 The receipt is not a finite-machine program. -/
 namespace GIR.Complexity.PreparedBatchProduction
 open GIR.Counting GIR.Algebra GIR.Scheme GIR.RobustRetrieval GIR.Geography
@@ -14,7 +14,7 @@ open ContractionBatch (Batch)
 def batchReceipt (p : Prepared) (eta gamma : Hints)
     (axis : Nat) (mask : Mask) : Batch × Nat :=
   let out := contractReceipt p eta gamma axis mask
-  (⟨axis,out.1.map (termWords binaryNat)⟩,out.2+out.1.length+1)
+  (⟨axis,out.1⟩,out.2+out.1.length+1)
 
 theorem batchReceipt_value (p : Prepared) (eta gamma : Hints)
     (axis : Nat) (mask : Mask) :

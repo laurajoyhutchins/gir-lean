@@ -6,7 +6,7 @@ import GIR.Complexity.Asymptotics.ScheduledVisitBounds
 import GIR.Results.ExactSparsification
 
 /-! Paper-level uniform composition of the explicitly charged geographic
-construction and contraction visits, the proved preloaded consumer
+construction and contraction visits, the mathematical dimension
 allowance, and the actual count-preserving sparsification traversal.
 This is a charge theorem for the actual completed traversal, not yet
 a complete bit-time refinement of the geographic producer. -/
@@ -17,7 +17,7 @@ open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open SparseCountProgram Section46 PreparedBatchProduction
 open DisjointBranch
-open ScheduledBatchVolume BatchVolumeArithmetic
+open ScheduledBatchVolume
 
 private theorem nonempty_rows_le (F : List (List α))
     (h : ∀ D ∈ F, D ≠ []) : F.length ≤ (F.map List.length).sum := by
@@ -87,10 +87,8 @@ theorem terminal_dimensions :
     reduced_terminal_rows_le raw (canonicalRaw_clause_nodup F),
     GIR.SAT.Occurrence.reduce_validGraph n (toGIR raw) (canonicalRaw_validInput F hw)⟩
 
-def consumerAllowance (r N : Nat) (f : GIR.CNF.Formula) : Nat :=
-  ScheduledStreamInput.inputBound 1 r r N f +
-    ScheduledStreamInput.timeBound 1 r r N f +
-    234*scheduledBucketExponent 1 r r N f+365
+def dimensionAllowance (r N : Nat) (f : GIR.CNF.Formula) : Nat :=
+  CoarseStreamEnvelope.dimensionAllowance 1 r r N f
 
 /-- The two nested advice trees, the axis loop and the mask recursion.
 The outer collector's batch-emission charge is separate. -/
@@ -135,26 +133,18 @@ theorem enumerationCharge_le (r N : Nat) (f : GIR.CNF.Formula)
   rw [show 2*(N+1)+3*N+2 = 5*N+4 by omega] at h
   exact h
 
-theorem batchCount_le_consumerAllowance (r N : Nat) (f : GIR.CNF.Formula) :
-    batchCount 1 r r N f ≤ consumerAllowance r N f := by
-  let s := preparedView (scheduledPrepared 1 r r N f)
-  let J := batchCount 1 r r N f
-  let P := batchPayload s.width (coordinateWidth 1 r r N f)
-    (scheduledBucketExponent 1 r r N f+1) (supportBound 1 r r N f)
-  have h : J ≤ (2*P+2)*J := by
-    simpa only [Nat.one_mul] using Nat.mul_le_mul_right J (show 1 ≤ 2*P+2 by omega)
-  change J ≤ upperExponent (scheduledCap 1 r r N)+3+
-    (1+(2*P+2)*J)+ScheduledStreamInput.timeBound 1 r r N f+
-      234*scheduledBucketExponent 1 r r N f+365
+theorem batchCount_le_dimensionAllowance (r N : Nat) (f : GIR.CNF.Formula) :
+    batchCount 1 r r N f ≤ dimensionAllowance r N f := by
+  unfold dimensionAllowance CoarseStreamEnvelope.dimensionAllowance CoarseStreamEnvelope.common
   omega
 
-/-- Prefix work has a polynomial multiplier of the already bounded stream
+/-- Prefix work has a polynomial multiplier of the already bounded dimension
 allowance, rather than a new exponential factor. -/
-theorem enumerationCharge_le_consumer (r N : Nat) (f : GIR.CNF.Formula)
+theorem enumerationCharge_le_dimensions (r N : Nat) (f : GIR.CNF.Formula)
     (hr : 3 ≤ r) (hv : validGraph N (f.map (List.map Prod.fst)) = true) :
-    enumerationCharge r N f ≤ (5*N+4)*consumerAllowance r N f :=
+    enumerationCharge r N f ≤ (5*N+4)*dimensionAllowance r N f :=
   (enumerationCharge_le r N f hr hv).trans
-    (Nat.mul_le_mul_left _ (batchCount_le_consumerAllowance r N f))
+    (Nat.mul_le_mul_left _ (batchCount_le_dimensionAllowance r N f))
 
 /-- A finite polynomial bound on the physical numeric dimensions of
 every terminal admitted under the coupled schedule. -/
@@ -219,14 +209,14 @@ private theorem compose_charge (a b x d e i j : Nat) :
   ac_rfl
 
 /-- Explicit terminal charges, including a separately verified upper
-bound for consuming the generated canonical stream. The input-volume
-charge is retained; constructing the physical stream is not assumed free. -/
+bound for the mathematical dimensions. This is not an operational runtime
+bound; the canonical PolyT execution theorem supplies that separately. -/
 def geographicCharge (n : Nat) (F : OAI.Algorithms.SubexponentialSAT.SAT.CNF (Fin n)) : Nat :=
   let t := GIR.SAT.Occurrence.reduce n (toGIR (canonicalRaw F))
   let r := scheduleRate n
   preparationVisits r t.n t.formula+
     ((scheduledBatchReceipts 1 r r t.n t.formula).map Prod.snd).sum+
-    enumerationCharge r t.n t.formula+consumerAllowance r t.n t.formula
+    enumerationCharge r t.n t.formula+dimensionAllowance r t.n t.formula
 
 set_option maxHeartbeats 2000000 in
 set_option maxRecDepth 4096 in
@@ -237,7 +227,7 @@ theorem geographicCharge_uniform :
         geographicCharge n F ≤ K*(n+3)^390*2^(H n) := by
   obtain ⟨C,hC⟩ := terminal_dimensions
   obtain ⟨A,hA,ha⟩ := uniform_totalVisits C
-  obtain ⟨B,hB,hb⟩ := CoarseStreamEnvelope.uniform_preloaded_rate C
+  obtain ⟨B,hB,hb⟩ := CoarseStreamEnvelope.uniform_dimension_rate C
   let K := 3000*2000^5*(3*C+5124)^25
   let Q := 5*(3*C+5124)+5
   refine ⟨Q*K+1,fun n => A n+B n,sublinearExponent_add hA hB,?_⟩
@@ -249,7 +239,11 @@ theorem geographicCharge_uniform :
   obtain ⟨hN,hm,hv⟩ := hC n F hw ht
   have hProd := ha n t.n hN t.formula hm hv
   have hCons := hb n t.n hN t.formula hv
-  change consumerAllowance r t.n t.formula ≤ 3000*2000^5*W^25*2^(B n) at hCons
+  change dimensionAllowance r t.n t.formula ≤ 2000*W^5*2^(B n) at hCons
+  have hWpos : 1 ≤ W := by unfold W; omega
+  have hsmall : 2000*W^5 ≤ 3000*2000^5*W^25 := by
+    exact Nat.mul_le_mul (by decide) (Nat.pow_le_pow_right hWpos (by decide))
+  have hCons := hCons.trans (Nat.mul_le_mul_right (2^(B n)) hsmall)
   have hW : W ≤ (3*C+5124)*X^15 := terminal_dimension_polynomial C n t.n t.formula.length hN hm
   have hpow : 3000*2000^5*W^25 ≤ K*X^375 := by
     calc
@@ -257,7 +251,7 @@ theorem geographicCharge_uniform :
         Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hW 25)
       _ = K*X^375 := mul_power_factor (3000*2000^5) (3*C+5124) X 15 25
   have hCons' := hCons.trans (Nat.mul_le_mul_right (2^(B n)) hpow)
-  have henum := enumerationCharge_le_consumer r t.n t.formula (scheduleRate_ge n) hv
+  have henum := enumerationCharge_le_dimensions r t.n t.formula (scheduleRate_ge n) hv
   have hNC : t.n ≤ (3*C+5124)*X^15 := by
     apply Nat.le_trans _ hW
     unfold W
@@ -270,13 +264,13 @@ theorem geographicCharge_uniform :
     unfold Q
     rw [Nat.add_mul,Nat.mul_assoc]
     omega
-  have hConsEnum : enumerationCharge r t.n t.formula+consumerAllowance r t.n t.formula ≤
+  have hConsEnum : enumerationCharge r t.n t.formula+dimensionAllowance r t.n t.formula ≤
       (Q*K)*X^390*2^(B n) := by
     calc
-      _ ≤ (5*t.n+4)*consumerAllowance r t.n t.formula+consumerAllowance r t.n t.formula :=
+      _ ≤ (5*t.n+4)*dimensionAllowance r t.n t.formula+dimensionAllowance r t.n t.formula :=
         Nat.add_le_add_right henum _
-      _ = (5*t.n+5)*consumerAllowance r t.n t.formula :=
-        add_charge (5*t.n+4) (consumerAllowance r t.n t.formula)
+      _ = (5*t.n+5)*dimensionAllowance r t.n t.formula :=
+        add_charge (5*t.n+4) (dimensionAllowance r t.n t.formula)
       _ ≤ (Q*X^15)*(K*X^375*2^(B n)) := Nat.mul_le_mul hfactor hCons'
       _ = (Q*K)*X^390*2^(B n) := combine_power_product Q K X 15 375 (2^(B n))
   have h1 : 2^(A n) ≤ 2^(A n+B n) := Nat.pow_le_pow_right (by decide) (by omega)
@@ -289,12 +283,12 @@ theorem geographicCharge_uniform :
     simpa only [Nat.one_mul] using Nat.mul_le_mul hX h1
   change preparationVisits r t.n t.formula+
       ((scheduledBatchReceipts 1 r r t.n t.formula).map Prod.snd).sum+
-      enumerationCharge r t.n t.formula+consumerAllowance r t.n t.formula ≤
+      enumerationCharge r t.n t.formula+dimensionAllowance r t.n t.formula ≤
         (Q*K+1)*X^390*2^(A n+B n)
   calc
     _ = (preparationVisits r t.n t.formula+
         ((scheduledBatchReceipts 1 r r t.n t.formula).map Prod.snd).sum)+
-        (enumerationCharge r t.n t.formula+consumerAllowance r t.n t.formula) :=
+        (enumerationCharge r t.n t.formula+dimensionAllowance r t.n t.formula) :=
           reassociate_charges _ _ _ _
     _ ≤ X^390*2^(A n+B n)+(Q*K)*X^390*2^(A n+B n) :=
       Nat.add_le_add hProd' (hConsEnum.trans (Nat.mul_le_mul_left _ h2))
@@ -429,7 +423,7 @@ theorem uniform_charged_count :
       compose_charge B (A+1) (n+3) 6 390 (J n) (H n)
 
 #print axioms enumerationCharge_le
-#print axioms enumerationCharge_le_consumer
+#print axioms enumerationCharge_le_dimensions
 #print axioms normalized_rows_le
 #print axioms reduced_terminal_rows_le
 #print axioms terminal_dimensions

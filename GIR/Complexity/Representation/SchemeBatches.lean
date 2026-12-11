@@ -1,9 +1,9 @@
 import GIR.Counting.SchemeCounter
 import GIR.Complexity.Enumeration.BatchTraversal
-import GIR.Complexity.Representation.BatchRecordModel
+import GIR.Complexity.Representation.ContractionBatch
 
-/-! Bind the preloaded contraction stream to the actual geographic enumeration.
-This is an executable source-level generator, not its finite-machine cost proof.
+/-! Bind typed contraction batches to the mathematical geographic enumeration.
+This is a reference collector, not the operational PolyT counting path.
 The reverse accumulator avoids repeated append of the growing batch list. -/
 namespace GIR.Complexity.SchemeBatches
 open GIR.Counting GIR.Algebra GIR.Scheme GIR.RobustRetrieval
@@ -12,21 +12,16 @@ open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open ContractionBatch (Batch)
 
 def makeBatch (s : Scheme I H) (eta gamma : H) (axis : Nat) (mask : Mask) : Batch :=
-  ⟨axis,(contractPoly s eta gamma axis mask).map (termWords binaryNat)⟩
+  ⟨axis,contractPoly s eta gamma axis mask⟩
 
 theorem makeBatch_terms (s : Scheme I H) (eta gamma : H) (axis : Nat) (mask : Mask) :
-    ((makeBatch s eta gamma axis mask).terms.map TermWords.term) = contractPoly s eta gamma axis mask := by
-  unfold makeBatch
-  simp only [List.map_map, Function.comp_def, termWords_term binaryNat BatchRecordModel.binaryNat_toNat]
-  exact List.map_id _
+    (makeBatch s eta gamma axis mask).terms = contractPoly s eta gamma axis mask := rfl
 
 theorem makeBatch_value (s : Scheme I H) (eta gamma : H) (axis cap : Nat) (mask : Mask) :
     (makeBatch s eta gamma axis mask).value cap = schemeContract s eta gamma axis cap mask := by
-  unfold ContractionBatch.Batch.value
-  rw [makeBatch_terms]
   rfl
 
-/-- Specialize the common collector to the existing physical consumer. -/
+/-- Specialize the common collector to typed batches. -/
 def batchesRev (s : Scheme I H) (cap : Nat) : List Batch :=
   BatchMassEnvelope.collectRev s cap (makeBatch s)
 

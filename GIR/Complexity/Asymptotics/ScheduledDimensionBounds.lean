@@ -1,5 +1,5 @@
 import GIR.Complexity.Composition.UniformTerminalDensity
-import GIR.Complexity.Representation.ScheduledBatchVolume
+import GIR.Complexity.Representation.ScheduledBucketEnvelope
 import Lean.Elab.Tactic.Omega
 import Mathlib.Tactic.GCongr
 import Mathlib.Tactic.Ring
@@ -10,7 +10,7 @@ namespace GIR.Complexity.CoarseStreamEnvelope
 open GIR.Counting GIR.Algebra GIR.Scheme GIR.Geography GIR.RobustRetrieval GIR.SAT.Occurrence GIR.SAT.Sparsification
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
-open BatchVolumeArithmetic ScheduledBatchVolume
+open ScheduledBatchVolume
 
 /-- One shared envelope for all six actual scheduled resource dimensions.
 No premise about generating a stream is hidden in this definition. -/
