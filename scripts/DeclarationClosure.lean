@@ -19,7 +19,13 @@ private def auditRoots : Array Name := #[
   `GIR.Complexity.Mathematical.UniformResourceEnvelope.terminalPolynomial_uniform,
   `GIR.Complexity.PolyTContractionRun.machine_runs_dimension_bound,
   `GIR.Complexity.PolyTDenseTraversal.preparedCounter_runs_dimension_bound,
-  `GIR.Complexity.PolyTDenseTraversal.preparedCounter_runs_physical_bound
+  `GIR.Complexity.PolyTDenseTraversal.preparedCounter_runs_physical_bound,
+  `GIR.Complexity.PolyTLeafRun.concreteLeafCompiler,
+  `GIR.Complexity.PolyTLeafRun.reduced_validGraph,
+  `GIR.Complexity.PolyTDenseTraversal.structuralExponent_sublinear,
+  `GIR.Complexity.PolyTDenseTraversal.scheduled_radices_prod,
+  `GIR.Complexity.PolyTDenseTraversal.scheduled_physical_dimensions,
+  `GIR.Complexity.PolyTDenseTraversal.uniform_physical_dimensions
 ]
 
 private def owner (env : Environment) (n : Name) : Option Name :=

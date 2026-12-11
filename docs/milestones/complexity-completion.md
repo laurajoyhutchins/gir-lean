@@ -6,7 +6,7 @@ Scope: #8, #244 and #258. The proof route is the actual typed executable and the
 
 <!-- integration: BLOCKED -->
 
-The v8 assignment compiler is integrated, but combined-head qualification and the actual uniform resource/acceptance theorems remain outstanding. The candidate V1 contract in [FrozenContract.lean](../../research/contract/FrozenContract.lean) is unchanged. The public proof root rejects dependencies on hand-written GIR machine modules.
+The concrete typed leaf compiler and its scheduled uniform numerical envelope are integrated. Combined-head qualification, concrete leaf run/resource composition, DFS and final acceptance remain outstanding. The candidate V1 contract in [FrozenContract.lean](../../research/contract/FrozenContract.lean) is unchanged. The public proof root rejects dependencies on hand-written GIR machine modules.
 
 ## Completion graph
 
@@ -19,8 +19,8 @@ Use ADMITTED only with exact-head full replay evidence and admitted prerequisite
 | U01 | Fixed computable schedule, terminal density and mathematical subexponential envelope | F02 | CANDIDATE | terminalPolynomial_uniform and scheduled dimension and visit bounds; combined qualification. |
 | R01 | Actual typed occurrence reduction and scheduled preparation from terminal input | F01 | CANDIDATE | PolyTOccurrenceRun and PolyTPreparationRun.runs_uniform; no preloaded hints or tables. |
 | P09 | Actual typed assignment, cluster and color contraction, exact result and compiler certificate | F01 | CANDIDATE | assignmentStep_poly, contractionCompiler, preparedCounterCompiler, runs_exact; v8 source replay. |
-| U02 | Actual contraction and prepared-body resources; uniform scheduled numerical envelope | P09,U01 | OPEN | v9 supplies `machine_runs_dimension_bound` and `preparedCounter_runs_physical_bound`, including every reachable state. Remaining: prove `PhysicalDimensions` on actual scheduled reduced terminal outputs with a uniform sublinear exponent, and transport the key invariants and reduced model-count identity. |
-| L01 | Exact typed leaf with actual uniform step and reachable-state bounds | R01,P09,U01,U02 | BLOCKED | v9 discharges ContractRuns through the prepared-body dimension theorem. Instantiate DenseRunBound using the uniform scheduled envelope and existing exact-count identity, then runs_uniform. |
+| U02 | Actual contraction and prepared-body resources; uniform scheduled numerical envelope | P09,U01 | CANDIDATE | `machine_runs_dimension_bound`, `preparedCounter_runs_physical_bound`, `scheduled_physical_dimensions` and `uniform_physical_dimensions` establish actual run bounds and the uniform numerical allowance on admitted preparation inputs. Combined qualification remains required. |
+| L01 | Exact typed leaf with actual uniform step and reachable-state bounds | R01,P09,U01,U02 | BLOCKED | `concreteLeafCompiler` installs the actual prepared counter and `reduced_validGraph` establishes graph admission. Transport scheduled key invariants and the reduced model-count identity, apply the v9 polynomial run bound to the v10 numerical envelope, instantiate `DenseRunBound` and `runs_uniform`. |
 | D01 | Actual normalized stepped DFS, parameter selection, branch selection, exact terminal admission and visits | F02,U01 | OPEN | Reuse the functional traversal, sharp visit theorem and generic typed compiler. Charge input parsing and normalization; no manually assigned stacks. |
 | D02 | Full exact stepped counting computation with the real leaf callback and uniform time/state bounds | L01,D01 | BLOCKED | Compose the actual DFS and leaf; include all reachable states, input-size polynomial prefactors and signed/count accumulation. |
 | A01 | Generic host/compiler and frozen Boolean-stack canonical answer interface | — | OPEN | Reuse uniform_host_result and exists_tm_result. Transport the finite working alphabet and framed output to V1. A generic compiler boundary, not separate GIR operation proofs. |

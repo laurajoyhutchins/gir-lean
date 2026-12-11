@@ -51,3 +51,4 @@ import GIR.Complexity.Composition.PolyTLeafCompiler
 import GIR.Complexity.Composition.PolyTLeafResources
 import GIR.Complexity.Composition.PolyTUniformHost
 import GIR.Complexity.Composition.PolyTPreparedDimensions
+import GIR.Complexity.Composition.PolyTScheduledResource
