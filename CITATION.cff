@@ -1,8 +1,36 @@
 cff-version: 1.2.0
-message: "Please cite the original Mazor–Pass paper when using the mathematical construction."
+message: "Cite Mazor and Pass for the algorithm, OpenAI and Anthropic for the reused Lean infrastructure, and this repository for the GIR-specific formalization. See NOTICE for licenses and exact provenance."
 title: "Geographic information retrieval in Lean"
 type: software
 authors:
   - name: "GIR Lean contributors"
 repository-code: "https://github.com/laurajoyhutchins/gir-lean"
-license: MIT
+references:
+  - type: report
+    authors:
+      - family-names: Mazor
+        given-names: Noam
+      - family-names: Pass
+        given-names: Rafael
+    title: "Counting from Geographic Information Retrieval: An Elementary Refutation of ETH"
+    year: 2026
+    institution:
+      name: "Electronic Colloquium on Computational Complexity"
+    number: "TR26-347"
+    url: "https://eccc.weizmann.ac.il/report/2026/347/"
+  - type: software
+    authors:
+      - name: OpenAI
+    title: "OpenAI math: SubexponentialSAT Lean formalization"
+    year: 2026
+    commit: "4eaee87548250b2682affda7d05d947c05554bae"
+    repository-code: "https://github.com/openai/math"
+    license: Apache-2.0
+  - type: software
+    authors:
+      - name: Anthropic
+    title: "Anthropic formal-math: ETH Lean formalization"
+    year: 2026
+    commit: "6bb031d7ecd6f25331359cd20e5d4333f389da9b"
+    repository-code: "https://github.com/anthropics/formal-math"
+    license: Apache-2.0
