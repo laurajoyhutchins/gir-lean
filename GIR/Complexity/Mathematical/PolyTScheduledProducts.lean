@@ -119,6 +119,8 @@ theorem selector_labels_len (b : List Slot) (W C : Nat)
     have h₂ := address s.labels.2 hr hcr
     change len [s.labels] ≤ _
     rw [len_cons,len_pair,len_nil]
+    change len s.3.1 ≤ W*(3*C+4)+2 at h₁
+    change len s.3.2 ≤ W*(3*C+4)+2 at h₂
     omega
 
 /-- Preserve the original block/key multiplicity. This is the existing
