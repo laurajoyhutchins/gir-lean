@@ -377,9 +377,10 @@ Each factor depends only on the variables in its assigned cluster.
 \label{prop:advice}
 \uses{prop:retrieval,lem:advice-factorization,lem:formal-advice-traversal}
 \lean{GIR.Geography.scheduled_split_sound,GIR.Geography.scheduled_split_unique}
-For the admitted scheduled scheme, the finite candidate domains and
-split tests supply the unique genuine split witness for each full advice
-and compatible assignment. The split soundness and uniqueness statements
+For an admitted scheduled scheme, an accepted pair of full and split
+candidates must decode to the assignment's true full advice. For each
+axis and each candidate decoding to that true advice, there exists exactly
+one accepted split candidate. The split soundness and uniqueness statements
 are used by the counting-facing scheme validity theorem; the Cartesian
 fold and injective unpacking below are its traversal components.
 The number of candidates and the encoded sizes of the actual

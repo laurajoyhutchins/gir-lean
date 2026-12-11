@@ -174,11 +174,12 @@ coefficients times database values equals the target value.
 \end{lemma}
 \begin{proof}
 This is the finite-list form of subset cancellation with the
-advice split. The formal declaration uses the signed subset
-fold rather than the closed-form binomial coefficient.
+advice split. The recovery proof follows the signed subset cancellation identity.
+In the frozen implementation the coefficient is computed by distance,
+and its binomial closed form is proved below.
 \end{proof}
 
-The frozen proof includes \texttt{GIR.RobustRetrieval.coefficient\_closed}
+The frozen proof includes \texttt{GIR.Linear.coefficient\_closed}
 and the polynomial-time certificate \texttt{coefficient\_poly} in
 \texttt{PolyTRetrievalCoefficient.lean} for the concrete signed coefficient.
 The earlier signed subset fold remains the reference identity.
@@ -250,6 +251,6 @@ theorem and the integer distance theorem, respectively.
 The schedule uses only integer arithmetic and has
 \(k=O(q^2\log q)\). Its dependence is on the denominator, not
 only on the value of \(p/q\). It is conservative and should not
-be interpreted as a practical database size. Nor is the proof
-a bit-cost bound for enumerating the database, producing hints,
-or decoding packets.
+be interpreted as a practical database size. The resource bounds
+for the growing schedule, key enumeration and concrete preparation
+are established separately in Section~\ref{sec:uniform-dimensions}.

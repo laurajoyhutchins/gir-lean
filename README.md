@@ -13,7 +13,7 @@ GIR.Complexity.PolyTFinalTheorem.theMachine_accepts :
   GIR.Contract.V1.Accepts GIR.Complexity.PolyTFinalTheorem.theMachine
 ~~~
 
-It asserts one fixed finite Boolean-stack program that returns the exact model count of every finite CNF and, on all width-at-most-three CNFs with (n) declared variables and encoding length (L), has worst-case time bounded by `C * (L+1)^d * 2^ceil(p*n/q)` for every positive rational rate `p/q`. The program is selected before the rate. This implies a deterministic subexponential 3-SAT decision algorithm if the formalization and machine-model correspondence are sound.
+It asserts one fixed finite Boolean-stack program that returns the exact model count of every finite CNF and, on all width-at-most-three CNFs with `n` declared variables and encoding length `L`, has worst-case time bounded by `C * (L+1)^d * 2^ceil(p*n/q)` for every positive rational rate `p/q`. The program is selected before the rate. This implies a deterministic subexponential 3-SAT decision algorithm if the formalization and machine-model correspondence are sound.
 
 **Evidence boundary:** the recorded local replay covered 229 modules and reported only the foundational axioms `propext`, `Classical.choice`, and `Quot.sound` for the final theorem and named machine. The archived closure is newer than the historical main-branch integration ledger. This documentation change does not itself import the proof, reproduce its kernel check on GitHub, or establish independent acceptance of the complexity claim. See the [frozen proof record](docs/REVIEW.md#frozen-evidence) for hashes and replay details.
 
