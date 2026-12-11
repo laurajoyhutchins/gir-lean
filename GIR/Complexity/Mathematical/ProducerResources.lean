@@ -151,7 +151,7 @@ theorem scheduled_outer_factors (r N : Nat) (f : GIR.CNF.Formula)
   refine ⟨by simp,?_⟩
   intro p hp
   obtain ⟨color,_,rfl⟩ := List.mem_map.mp hp
-  have h := clusterSum_support s hs (s.unpack eta) (s.unpack gamma) axis color mask
+  have h := PreparedBatchProduction.clusterSum_support s hs (s.unpack eta) (s.unpack gamma) axis color mask
   exact ⟨h.1,h.2,cluster_mass s (s.unpack eta) (s.unpack gamma) axis color mask _
     (fun x i hi remote => scheduled_enumerated_linear_mass 1 r r N f (by omega) hv eta he i hi axis remote x)⟩
 
@@ -313,7 +313,7 @@ theorem uniform_producer_support (C : Nat) :
         hY.trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hXpow _))
       _ ≤ 2^U*(2^(P+1))^15 :=
         Nat.mul_le_mul_right _ (le_two_pow_upperExponent _)
-      _ = _ := by rw [Nat.pow_add, Nat.mul_comm 15 (P+1), Nat.pow_mul]
+      _ = _ := by rw [← Nat.pow_mul, ← Nat.pow_add, Nat.mul_comm (P+1) 15]
   have hG : G ≤ 24*Y^4 := producerDegree_le r N f
   have hYpos : 0 < Y := by dsimp [Y]; omega
   have hY4 : 1 ≤ Y^4 := Nat.one_le_pow _ _ hYpos
@@ -325,7 +325,7 @@ theorem uniform_producer_support (C : Nat) :
         Nat.mul_le_mul (by decide) (Nat.pow_le_pow_left hYpow _)
       _ = _ := by
         unfold E
-        rw [Nat.pow_add, Nat.mul_comm 4 (U+15*(P+1)), Nat.pow_mul]
+        rw [← Nat.pow_mul, ← Nat.pow_add, Nat.mul_comm (U+15*(P+1)) 4]
   have hUP : U ≤ U*P := by
     simpa only [Nat.mul_one] using Nat.mul_le_mul_left U hP
   have hE : E ≤ (5+4*(U+30))*P := by
