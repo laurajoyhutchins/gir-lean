@@ -43,12 +43,14 @@ def replay (P : Fr) (input : List Sym) (fuel : Nat) : Option (List Sym) :=
 #guard replay pair.fragment (wd false) 1000 == some (wd (false, true))
 #guard replay projection.fragment (wd false) 1000 == some (wd false)
 
+private def requireReplay (ok : Bool) : IO Unit := do
+  unless ok do
+    throw (IO.userError "PolyT witness replay mismatch or fuel exhausted")
+
 -- Force compilation of the data, independently of proof reduction.
 #eval identity.exponent ()
 -- Deliberately do not force the conservative bound of composed fragments.
-#eval do
-  unless (replay projection.fragment (wd false) 1000 == some (wd false)) do
-    throw (IO.userError "PolyT witness replay mismatch or fuel exhausted")
+#eval requireReplay (replay projection.fragment (wd false) 1000 == some (wd false))
 
 def branchWitness : PolyTWitness (fun x : Bool => bif x then false else true) :=
   PolyTWitness.cond' identity (PolyTWitness.const false) constant
@@ -65,9 +67,7 @@ def foldWitness : PolyTWitness (fun x : Bool =>
 #guard replay branchWitness.fragment (wd false) 10000 == some (wd true)
 #guard replay branchWitness.fragment (wd true) 10000 == some (wd false)
 #guard replay foldWitness.fragment (wd false) 100000 == some (wd true)
-#eval do
-  unless (replay foldWitness.fragment (wd true) 100000 == some (wd true)) do
-    throw (IO.userError "PolyT witness replay mismatch or fuel exhausted")
+#eval requireReplay (replay foldWitness.fragment (wd true) 100000 == some (wd true))
 
 def addWitness : PolyTWitness (fun p : Nat × Nat => p.1 + p.2) :=
   PolyTWitness.add (PolyTWitness.fst PolyTWitness.id') (PolyTWitness.snd PolyTWitness.id')
@@ -75,11 +75,7 @@ def addWitness : PolyTWitness (fun p : Nat × Nat => p.1 + p.2) :=
 def listReverseWitness : PolyTWitness (fun xs : List Bool => xs.reverse) :=
   PolyTWitness.reverse PolyTWitness.id'
 
-#eval do
-  unless (replay listReverseWitness.fragment (wd ([false, true] : List Bool)) 100000 == some (wd ([true, false] : List Bool))) do
-    throw (IO.userError "PolyT witness replay mismatch or fuel exhausted")
-#eval do
-  unless (replay addWitness.fragment (wd ((2, 3) : Nat × Nat)) 1000000 == some (wd (5 : Nat))) do
-    throw (IO.userError "PolyT witness replay mismatch or fuel exhausted")
+#eval requireReplay (replay listReverseWitness.fragment (wd ([false, true] : List Bool)) 100000 == some (wd ([true, false] : List Bool)))
+#eval requireReplay (replay addWitness.fragment (wd ((2, 3) : Nat × Nat)) 1000000 == some (wd (5 : Nat)))
 
 end GIRTests.PolyTWitness
