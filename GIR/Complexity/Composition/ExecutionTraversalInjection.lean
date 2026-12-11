@@ -23,7 +23,7 @@ theorem traceCode_mono {α β : Type} {M : Stepped α β} {a : α} {B C : Nat}
   refine ⟨xs,b,ht,fun i => ⟨(code i).val, (code i).isLt.trans_le hBC⟩,?_⟩
   intro i j he
   apply hi
-  exact Fin.ext (congrArg Fin.val he)
+  exact Fin.ext (congrArg (fun k : Fin C => k.val) he)
 
 theorem exactTrace_guard {α β : Type} (select : α → Option β) (D : Stepped β Int)
     {s : D.σ} {xs : List D.σ} {b : Int} (h : ExactTrace D s xs b) :
@@ -52,10 +52,10 @@ theorem guard_traceCode {α β : Type} (select : α → Option β)
         ((select a).map D.init) (xs.map some) v
       rw [he]
       exact exactTrace_guard select D ht
-    · exact fun i => code ⟨i.val,by simpa using i.isLt⟩
+    · exact fun i => code (Fin.cast (List.length_map) i)
     · intro i j hij
-      apply Fin.ext
-      exact congrArg Fin.val (hi hij)
+      have hcast := hi hij
+      exact Fin.ext (congrArg (fun k : Fin xs.length => k.val) hcast)
 
 /-- Exact guard and controller handoff accounting. The product address
 is (cursor occurrence, local transition offset including the handoff).
@@ -105,16 +105,22 @@ theorem contextLoop_traceCode {α β τ : Type} [HasSize α] [HasSize τ]
   have ha : Function.Injective address := by
     intro i j he
     have hh := blockCode_injective bs (B+1) hb he
-    exact Fin.ext (congrArg Fin.val hh)
+    exact Fin.ext (congrArg (fun k : Fin bs.sum => k.val) hh)
   let e := Fintype.equivFin (Fin bs.length × Fin (B+1))
   have hc : ∃ code : Fin zs.length → Fin (xs.length*(B+1)),
       Function.Injective code := by
-    have he : Function.Injective (fun i => e (address i)) :=
-      e.injective.comp ha
-    simpa [Fintype.card_prod,bs,ys] using
-      (show ∃ code : Fin zs.length →
-        Fin (Fintype.card (Fin bs.length × Fin (B+1))), Function.Injective code from
-          ⟨fun i => e (address i),he⟩)
+    have hcard : Fintype.card (Fin bs.length × Fin (B+1)) =
+        xs.length * (B+1) := by
+      rw [Fintype.card_prod, Fintype.card_fin, Fintype.card_fin]
+      have hlen' : bs.length = xs.length := by
+        dsimp [bs,ys]
+        simp only [List.length_map]
+      rw [hlen']
+    refine ⟨fun i => Fin.cast hcard (e (address i)),?_⟩
+    intro i j hij
+    apply ha
+    apply e.injective
+    exact Fin.ext (congrArg (fun k : Fin (xs.length*(B+1)) => k.val) hij)
   exact ⟨zs,ys.foldl (fun z p => z+v p) 0,hz,hc⟩
 
 /-- Instantiate every mask cursor visit, including the internal nodes and
