@@ -76,29 +76,51 @@ theorem addReceipt_value (p q : Poly) :
     (addReceipt p q).1 = add p q := by
   exact foldReceipt_value _ _ (fun a t => insertReceipt_value t.1 t.2 a) p q
 
-/-- One row of the actual multiplication fold. The coordinate addition
-and coefficient multiplication are the original unmetered operations;
-this receipt bounds the number of occasions on which they execute. -/
+/-- The structural meter uses the same signed pair update as the
+unmetered product. One fold-transition charge is retained at each level. -/
+abbrev productRowReceipt (ins : Exponent → Int → Poly → Poly × Nat)
+    (e : Exponent) (c : Int) (q acc : Poly) : Poly × Nat :=
+  foldReceipt (productStep ins e c) acc q
+
+abbrev productRowsReceipt (ins : Exponent → Int → Poly → Poly × Nat)
+    (p q acc : Poly) : Poly × Nat :=
+  foldReceipt (fun b t => productRowReceipt ins t.1 t.2 q b) acc p
+
+theorem productRowReceipt_value
+    (ins : Exponent → Int → Poly → Poly × Nat)
+    (f : Exponent → Int → Poly → Poly)
+    (h : ∀ e z p, (ins e z p).1 = f e z p)
+    (e : Exponent) (c : Int) (q acc : Poly) :
+    (productRowReceipt ins e c q acc).1 = productRow f e c q acc :=
+  foldReceipt_value _ _ (fun b t => h _ _ b) acc q
+
+theorem productRowsReceipt_value
+    (ins : Exponent → Int → Poly → Poly × Nat)
+    (f : Exponent → Int → Poly → Poly)
+    (h : ∀ e z p, (ins e z p).1 = f e z p)
+    (p q acc : Poly) :
+    (productRowsReceipt ins p q acc).1 = productRows f p q acc := by
+  apply foldReceipt_value
+  intro b t
+  rcases t with ⟨e,c⟩
+  exact productRowReceipt_value ins f h e c q b
+
 def mulRowReceipt (e : Exponent) (c : Int) (q acc : Poly) : Poly × Nat :=
-  foldReceipt (fun a t => insertReceipt (List.zipWith (·+·) e t.1) (c*t.2) a) acc q
+  productRowReceipt insertReceipt e c q acc
 
 theorem mulRowReceipt_value (e : Exponent) (c : Int) (q acc : Poly) :
     (mulRowReceipt e c q acc).1 =
       q.foldl (fun a (f,v) => insertTerm (List.zipWith (·+·) e f) (c*v) a) acc :=
-  foldReceipt_value _ _ (fun a t => insertReceipt_value _ _ _) acc q
+  productRowReceipt_value insertReceipt insertTerm insertReceipt_value e c q acc
 
 def mulReceipt (p q : Poly) : Poly × Nat :=
-  foldReceipt (fun a t => mulRowReceipt t.1 t.2 q a) [] p
+  productRowsReceipt insertReceipt p q []
 
 theorem mulReceipt_value (p q : Poly) :
-    (mulReceipt p q).1 = mul p q := by
-  unfold mulReceipt mul
-  apply foldReceipt_value
-  intro a t
-  rcases t with ⟨e,c⟩
-  exact mulRowReceipt_value e c q a
+    (mulReceipt p q).1 = mul p q :=
+  productRowsReceipt_value insertReceipt insertTerm insertReceipt_value p q []
 
-
+#print axioms productRowsReceipt_value
 #print axioms insertReceipt_value
 #print axioms foldReceipt_invariant_cost
 #print axioms addReceipt_value

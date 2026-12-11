@@ -11,3 +11,8 @@ import GIRTests.Geography
 
 import GIRTests.CountingInterface
 import GIRTests.ExactLeaf
+import GIRTests.PolyTContractionCompiler
+import GIRTests.PolyTDenseTraversal
+import GIRTests.PolyTLeafReduction
+import GIRTests.PolyTAssignmentCompiler
+import GIRTests.PolyTPreparedResource

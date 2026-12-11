@@ -1,35 +1,32 @@
 # Mathematical verification boundary
 
-This is a review of the written mathematical development, not an independent Lean proof audit or a claim of novelty. The active mathematical source is the blueprint. The following checklist separates the abstract argument from its executable realization.
+The manuscript describes the frozen final proof. Local replay is evidence that its formal theorem was accepted by the pinned kernel, not independent review of the mathematical specification or a qualification of a different revision.
 
-| Boundary | Assessment |
+The [reviewer guide](../docs/REVIEW.md) identifies the exact acceptance statement, proof artifact, replay and source map. A reviewer should in particular check:
+
+| Boundary | Question |
 | --- | --- |
-| Constant-weight retrieval | The alternating binomial coefficient and exactness identities agree with the signed subset decoder formula. |
-| Geographic composition | Swap locality, allocation, weighted predicate-type loads and padded capacity are established in the written argument. |
-| Admission | The scheduled cutoff must bound the sum of actual per-incidence maxima by \(u\kappa\), not merely ensure the strict ownership inequality. The blueprint now proves the stronger bound. |
-| Advice | Partition incidence slots, not necessarily distinct global variables. Both split checks apply if cluster labels coincide. Candidate domains must contain partial values and have no duplicate enumeration. |
-| Marked contraction | A remote factor in the executable already carries its axis marker; the mathematical expansion factors it out only for analysis. Do not multiply by the marker twice. |
-| Ownership | Coefficients, not individual terms, are reconstructed by the first qualifying axis. The support inequality is strict at \(u(\kappa+1)\). |
-| Signed arithmetic | Mass bounds account for cancellation, partial insertions and the signed outer sum. No unit-cost integer assumption is justified. |
-| Complexity | The fixed-rate envelope is an argument for a binary-integer list model. An actual finite-alphabet cost semantics, effective constants for the actual program, and implementation refinement are not established by this review. |
-| Reductions | The occurrence-copy identity and graph admission are qualified and merged. Disjoint sparsification exactness and sharp visit accounting are merged in #10; machine-resource bounds remain open. |
-| Uniformity | The explicit fixed-schedule exact counter passed pinned kernel qualification on #76. The earlier schedule lemma is conditional on effective certified bounds on one common machine. Neither establishes the bit complexity of the fixed-schedule counter. |
+| Robust retrieval | Are the signed coefficients and locality of the occupied restriction correct? |
+| Geographic placement | Do swap locality, cyclic balance, allocation and advice budgets hold for the actual admitted graph? |
+| Admission and advice | Does the total degree bound suffice for ownership? Are the full/split domains duplicate-free, complete and sound? |
+| Marked contraction | Does the axis-independent reference polynomial give the same coefficients and satisfaction value? Is every marker counted once? |
+| Ownership quotient | Does saturating earlier coordinates and truncating the current one preserve the coefficients assigned to that axis, including signed cancellation? |
+| Sparsification and occurrence reduction | Do terminal scores sum to the raw count, including empty cases and declared unused variables? Is the reduced size bounded in the original ambient dimension? |
+| Uniform physical dimensions | Is each materialized list, cursor, cluster assignment domain and dense cell allocation charged at the actual growing parameters? |
+| Operational cost | Is the encoded state measure related to finite words? Are all reachable states bounded and the actual initialization, step and output certified? |
+| Acceptance | Is the frozen contract unchanged, the same finite machine chosen before the rate, and the exact output required on all finite CNF? |
+| External consequence | Is the finite-stack simulation and ordinary explicit input-encoding conversion polynomial with a fixed exponent? |
 
 ## Finite checks
 
-Run `python3 blueprint/checks/audit_identities.py` from the repository root.
-This independent exact-integer checker compares a full-assignment marked reference
-with the cluster contraction on tiny two-slot retrieval instances. It also
-checks the closed-form RIR coefficient against the alternating sum for all
-constant-weight pairs with half-width 1 through 5 and every permitted cutoff.
-The checks exercise negative coefficients, coincident cluster labels,
-and ownership by an axis other than the first. The final sum is compared
-to direct Boolean counting. These fixtures do not exercise the Lean
-executable, general graph placement, production parameter schedule, or
-machine costs, and are not substitutes for proofs.
+Run:
 
-## Remaining interfaces
+~~~sh
+python3 blueprint/checks/audit_identities.py
+~~~
 
-The generic and concrete functional results are established in #9 and #11, including actual preparation, locality, signed coefficient semantics and nonnegative exactness. Review the final integrated branch before marking further nodes as qualified. The remaining mathematical and verification work is uniform cost accounting, including representation, parameters, allocation, integer operations and finite-machine realization. Do not infer a time theorem from declaration resolution or functional correctness.
-Bibliographic priority and the precise earlier preprint metadata require a
-separate source review.
+The exact-integer checker compares full-assignment marked references with cluster contraction on small two-slot instances and compares closed-form retrieval coefficients with alternating sums for constant-weight pairs of half-width 1 through 5. These fixtures exercise negative coefficients, coincident cluster labels and ownership beyond the first axis. They are not universal proofs or a test of the entire final counter.
+
+## Qualification
+
+The [historical verification checklist](https://github.com/laurajoyhutchins/gir-lean/blob/45e34cd01f6c69f7e538338e8f59bb05f59e24f6/blueprint/verification.md) records the pre-acceptance audit. For current claims, independently replay the frozen closure and compare the exact statements, axioms and dependency identities. The public source integration, independent replay, extraction and empirical performance remain separately tracked.

@@ -20,10 +20,10 @@ Prove the first-low-coordinate partition for finite exponent vectors under the t
 | Requirement | Declarations (in `GIR.Algebra` or `GIR.Counting`, according to mathematical ownership) |
 | --- | --- |
 | Inclusive owner and unique least index | `owner_exists_of_totalDegree_le`, `owner_eq_some_implies_firstEligible`, `owner_exists_leastEligible_of_totalDegree_le` |
-| Sparse support and degrees | `degreeBounds_mul`, `degreeBounds_product`, `schemeLinearPart_degreeBounds` |
+| Sparse support and degrees | `degreeBounds_mul`, `degreeBounds_product_map`, `schemeLinearPart_degreeBounds` |
 | Exact occurrence accounting and degree budget | `schemeClausePart_degreeBounds`, `schemeClusterSum_degreeBounds`, `schemeContractProduct_degreeBounds_of_valid` |
 | Structural exclusion and streaming equality | `ownerFilter_eq_nil_of_axisDegree_gt_cap`, `schemeContract_eq_zero_of_weight_gt_cap`, `foldMasks_schemeContract_eq_fullSum` |
-| Signed partition and coefficientwise recovery | `owner_filters_disjoint`, `sum_ownerFilters_eq_weightedSum`, `sum_ownerFilterObservations_eq_observe`, `schemeContractProduct_ownerPartition_of_valid`, `sum_ownedSum_eq_atOne_of_polyEq` |
+| Signed partition and coefficientwise recovery | `owner_filters_disjoint`, `sum_ownerFilters_eq_weightedSum`, `sum_ownerFilterObservations_eq_observe_of_admissibleSupport`, `schemeContractProduct_ownerPartition_of_valid`, `sum_ownedSum_eq_atOne_of_admissibleSupport` |
 
 All five child PRs (#15, #22, #26, #29, #30) were integrated. The
 [combined qualification run 47891035120](https://github.com/laurajoyhutchins/gir-lean/actions/runs/47891035120)

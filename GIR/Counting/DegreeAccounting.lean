@@ -73,11 +73,10 @@ theorem schemeLinearPart_degreeBounds (s : Scheme I H) (eta : H) (axis : Nat)
           simp only [lo,hr,ite_true]; exact Nat.one_le_iff_ne_zero.mpr hn
       · exact ha
   unfold schemeLinearPart
-  dsimp only
   apply aux _ _ hterms
   cases hr : remote
-  · simpa [lo,hr] using degreeBounds_mono (degreeBounds_scalar s.width axis (s.adviceConstant eta i)) (Nat.zero_le hi) (Nat.le_refl 0)
-  · simpa [scalar,insertTerm,hr,lo] using degreeBounds_nil s.width axis hi 1
+  · simpa [sparseAlgebra,lo,hr] using degreeBounds_mono (degreeBounds_scalar s.width axis (s.adviceConstant eta i)) (Nat.zero_le hi) (Nat.le_refl 0)
+  · simpa [sparseAlgebra,scalar,insertTerm,hr,lo] using degreeBounds_nil s.width axis hi 1
 
 #print axioms term_totalDegree_le_incidenceMaxTotalDegree
 #print axioms schemeLinearPart_degreeBounds
@@ -375,8 +374,7 @@ theorem schemeContract_eq_zero_of_weight_gt_cap (s : Scheme I H) (h : SchemeVali
     (ha : axis < s.width) (hm : m.length = s.incidences.length) (hc : cap < weight m) :
     schemeContract s eta gamma axis cap m = 0 := by
   have hd := schemeContractProduct_degreeBounds_of_valid s h eta gamma axis m ha hm
-  unfold schemeContract
-  dsimp only
+  simp only [schemeContract_unfold]
   rw [ownerFilter_eq_nil_of_axisDegree_gt_cap hd ha hc]
   rfl
 

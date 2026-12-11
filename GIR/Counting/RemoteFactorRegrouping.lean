@@ -178,7 +178,6 @@ theorem width_linearPart (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (i : I) (hi : i ∈ s.incidences) (x : Nat → Bool) :
     WidthOK s.width (schemeLinearPart s eta axis remote i x) := by
   unfold schemeLinearPart
-  dsimp only
   apply width_fold _ _ _ (width_scalar _ _)
   intro a ha t ht
   split

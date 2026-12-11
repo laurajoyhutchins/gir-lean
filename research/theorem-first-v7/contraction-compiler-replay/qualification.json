@@ -1,0 +1,1847 @@
+{
+  "toolchain": "Lean 4.34.1",
+  "v6_replay": "PASS 136 visited, 92 built",
+  "new_sources": {
+    "GIR/Complexity/Composition/PolyTContractionAllocation.lean": "fec38750ec83c99a10a7da0760a7e208e98208da18695367fd235e944aaa583a",
+    "GIR/Complexity/Polynomial/PolyTDenseProduct.lean": "8bb16c201f21374e142dd15e7faa15fba7fc79ef503d21174a6314c4b2b06451",
+    "GIR/Complexity/Composition/PolyTContractionCompiler.lean": "7b2238c1e20f1d9c3cb2766c5c8b6084e334d6e14c8046db0f5ee557aef367dd",
+    "GIRTests/PolyTContractionCompiler.lean": "8e3262c73ee637163e74d13c3f2571ebeba5025d80b33b72c7531a30a6b7aeab"
+  },
+  "allowed_axioms": {
+    "GIR.Complexity.PolyTContractionRun.alloc_runs_bounded": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTContractionRun.allocationBudget_le": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "preparedCounterCompiler": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTContractionRun.allocPoly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTContractionRun.clusterPoly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTContractionRun.colorTablePoly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTContractionRun.machinePoly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.ProducerControl.FiniteCursorWalk.project_orbit_fold": [
+      "propext"
+    ],
+    "GIR.Complexity.ProducerControl.mask_walk_orbit": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.ProducerControl.choice_walk_orbit": [
+      "propext"
+    ],
+    "GIR.Complexity.ProducerControl.maskControlNext_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.ProducerControl.choiceControlNext_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.AnthropicProbe.signedAdd_len": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.AnthropicProbe.atOne_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTContextLoop.guard_runs": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTContextLoop.runs": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTContextLoop.machinePoly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Counting.foldMasks_zero": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Counting.foldMasks_eq_boundedWeightMasks_foldl": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Counting.boundedWeightMasks_mem_iff": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Counting.boundedWeightMasks_nodup": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Counting.boundedWeightMasks_count_eq_one": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Counting.foldMasks_eq_boundedWeightMasks_sum": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTTraversal.mask_orbit": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTTraversal.choice_orbit": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTTraversal.masks_runs": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTTraversal.advice_runs": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.cancellation": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.locality_distance": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.decode_correct": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.mem_addresses": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.addresses_nodup": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.decodeTable_correct": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.adviceTable_length": [
+      "propext"
+    ],
+    "GIR.RobustRetrieval.adviceTable_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Foundations.FixedBlocks.flat_length": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Foundations.FixedBlocks.flat_decodeExact": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Foundations.FixedBlocks.decodeExact_flat": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Foundations.FixedBlocks.decode_flat": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Foundations.FixedBlocks.decode_sound": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Foundations.FixedBlocks.decode_none_iff": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.readNat_encode": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.encodeAdvice_length": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.decodeAdvice_encode": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.decodeAdvice_none_iff": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.decodePacket_correct": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.budget_far": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.statsRun_bounds": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.databaseSizeRun_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.adviceSizeRun_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.weight_filter_length": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.hintKeys_length": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.adjacent": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.stats_correct": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.statsRun_correct": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.compactBudgetOK_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.universal_packet_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.parameters_packet_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.parameters_far": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.parameters_nonempty": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.tail_decay": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.budget_polynomial": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.universal_budget": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.RobustRetrieval.universal_advice_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.swap_involution": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.swap_local": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.unrank_length": [
+      "propext"
+    ],
+    "GIR.Geography.unrank_weight": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.unrank_injective": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.globalBudget_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.compatible_far": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Linear.coefficient_abs_le_weight": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Linear.coefficient_abs_le_width": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Linear.coefficient_abs_le_distance": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Linear.coefficient_zero_mismatched": [
+      "propext"
+    ],
+    "GIR.Linear.coefficient_closed": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Linear.coefficient_abs": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Linear.coefficient_nonzero_iff": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Linear.coefficient_signed_magnitude": [
+      "propext"
+    ],
+    "GIR.Linear.coefficient_symmetric": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Linear.coefficient_eq_signedFold": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Linear.decode_linear": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Linear.recover_distance": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Linear.recover_linear": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Linear.hint_split": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTOccupiedCopies.prepare_blocks_eq": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTOccupiedCopies.eraseDups_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTOccupiedCopies.copiesData_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTOccupiedCopies.copiesData_eq": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTRetrievalCoefficient.miss_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTRetrievalCoefficient.boundedStats_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTRetrievalCoefficient.coefficient_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTIncidenceProduction.zipIdx_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTIncidenceProduction.mismatches_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTIncidenceProduction.termData_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTIncidenceProduction.rowData_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTIncidenceProduction.incidencesData_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTIncidenceProduction.rowTerms_eq": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTIncidenceProduction.prepare_incidences_eq": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTPlacementArithmetic.digitsFromWidth_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTPlacementArithmetic.vertexColorFromWidth_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTPlacementArithmetic.binomFromWidth_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTPlacementArithmetic.binomFromWidth_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTPlacementArithmetic.unrankFromWidth_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTPlacementArithmetic.unrankFromWidth_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTSlotAllocation.variablesData_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTSlotAllocation.placementData_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTSlotAllocation.placementData_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTSlotAllocation.sameType_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTSlotAllocation.predicatesData_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTSlotAllocation.predicatesData_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTSlotAllocation.swapData_eq": [
+      "propext"
+    ],
+    "GIR.Complexity.PolyTSlotAllocation.swapData_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTSlotAllocation.edges_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTSlotAllocation.slotsData_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTSlotAllocation.slotsData_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.scheduleScale_ge": [
+      "propext"
+    ],
+    "GIR.Complexity.PolyTScheduledWidth.scale_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTScheduledWidth.scale_unary": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTScheduledWidth.rate_unary": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTScheduledWidth.universalK_unary": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTScheduledWidth.width_unary": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTScheduledWidth.widthList_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTScheduledWidth.cutoff_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTScheduledWidth.scheduledPlacement_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTScheduledWidth.scheduledPlacement_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.polynomial_le_two_pow_eventually": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.scheduleScale_eventually_ge": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.exponential_scale_sublinear": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.sublinearExponent_add": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.scheduled_slack_envelope_sublinear": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.logarithmic_support_sublinear": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.logPolynomial_eventually_le": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.principal_rate_eventually": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.scaledDivision_sublinear": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.scheduled_principal_sublinear": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.scheduled_sparse_rate_sublinear": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.scheduled_combined_envelope_sublinear": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.sublinearExponent_mul": [
+      "propext"
+    ],
+    "GIR.Complexity.sublinearExponent_rational": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.sublinearEnvelope_rational": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTHintKeys.width_bound": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTHintKeys.cutoff_le_width": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTHintKeys.stateBudget_le_pow": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTHintKeys.keyExponent_sublinear": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTHintKeys.scheduledKeys_runs_uniform": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTHintKeys.extend_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTHintKeys.weight_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTHintKeys.selectKeys_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTHintKeys.step_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTHintKeys.out_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTHintKeys.wordCount": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTHintKeys.size_words": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTHintKeys.runs_keys": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.digits_length": [
+      "propext"
+    ],
+    "GIR.Geography.digits_bounded": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.vertexColor_get": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.coordinate_period_count": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.variable_cluster_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.count_rank": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.pred_type_count": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.count_period_ceil": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.digits_injective": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.fullAddress_count_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.pred_type_address_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.place_cluster_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.pred_type_scaled_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.weighted_partition": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.weighted_type_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.pred_type_multiplicity": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.indexed_pair_load_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.edge_pair_count": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.edge_color_count": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.count_full_periods": [
+      "propext"
+    ],
+    "GIR.Geography.fullAddress_count_ceil": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.edge_color_degree_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.edge_pair_load_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.place_edges": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.place_peak_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.listUniverse_length": [
+      "propext"
+    ],
+    "GIR.Geography.listUniverse_complete": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.typeUniverse_length": [
+      "propext"
+    ],
+    "GIR.Geography.predType_mem_universe": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.occurring_types_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.place_global_budget_uniform": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.universal_geographic_admission": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.prefix_count_mono": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.prefix_rank_lt": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.place_slots": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.alloc_mask_length": [
+      "propext"
+    ],
+    "GIR.Geography.alloc_mask_weight": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.alloc_compatible": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.alloc_collision": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.pair_valid": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.place_collision_free": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.place_admitted": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.place_copy_capacity": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.addressUniverse_length": [
+      "propext"
+    ],
+    "GIR.Geography.addressUniverse_complete": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.swap_valid": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.rank_lt_peak": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.block_lt_ceil": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.place_copies_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.place_balance_admitted": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.padding_arithmetic": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.global_budget_of_padding": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.place_global_budget": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.occupied_slot_two_colors": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.occupied_coefficient_distance": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.prepared_term_origin": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.prepared_term_support": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.copies_total_length": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.prepared_length": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.edges_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.support_admitted": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.scheduled_support": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.threshold_covers_rounding": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.universal_prepared_admission": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.copies_nonempty": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.occupied_slot_side": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.occupied_labels_bound": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Occupied.read_missing": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Occupied.read_present": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Occupied.read_sum": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Occupied.count_indicator": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Occupied.filterMap_zero_sum": [
+      "propext"
+    ],
+    "GIR.IndexedBlocks.map_get_of_mem_zipIdx": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.IndexedBlocks.flatMap_origin": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.IndexedBlocks.sum_zero_of_all": [
+      "propext"
+    ],
+    "GIR.IndexedBlocks.max_zero_of_all": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.IndexedBlocks.get_replicate": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.IndexedBlocks.sum_replicate_zero": [
+      "propext"
+    ],
+    "GIR.Geography.hintAt_occupied": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.recover_occupied": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.occupied_advice_lookup": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.linearParts_atOne": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.occupiedTerms_sum": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.prepared_incidence_recover": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.prepare_recover": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.direct_advice_bits_zero": [
+      "propext"
+    ],
+    "GIR.Geography.direct_advice_actual": [
+      "propext"
+    ],
+    "GIR.Geography.direct_incidence_origin": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.direct_support": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.direct_recover": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.direct_cluster_bound": [
+      "propext"
+    ],
+    "GIR.Geography.integerHint_linear": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.integerHint_bool": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.integerHint_two_local": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.lookup_linear": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.adviceTerm_linear": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.integerAdvice_bool": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.integer_recover_occupied": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.integerDecode_bool": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.prepare_integer_recover": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.direct_integer_recover": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.decodeHint_roundtrip": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.decodeHint_reject_length": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.encodeHint_injective": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.hintVector_bounded": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.place_preparedAdvice_codec": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.encodePreparedAdvice_length": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.place_advice_packet_budget": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.direct_packet_zero": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.direct_advice_codec": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.scheduled_k_pos": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Geography.direct_scheme": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.large_scheme": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Geography.scheduled_scheme": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTPreparationRun.runs": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDenseTraversal.axes_runs": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDenseTraversal.choices_size": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDenseTraversal.radices_eq": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDenseTraversal.signedValue_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.DensePairUpdate.applyPair_eq_map": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.cells_le_rectangular": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.scheduled_large_cap_le": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.decode_valid": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.decode_shape": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.index_decode": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.decode_index": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.index_injective": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.cells_formula": [
+      "propext"
+    ],
+    "GIR.Algebra.OwnershipQuotient.project_index_lt": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.project_idem": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.saturate_add": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.project_add": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.observe_insert": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.observe_add": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.observe_neg": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.observe_scalar": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.observe_mul": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.coeff_mul": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.polyEq_add": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.polyEq_mul": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.polyEq_mul_add": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.polyEq_add_mul": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.polyEq_mul_comm": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.polyEq_mul_assoc": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.ownedSum_congr": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.dense_add": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.dense_neg": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.dense_scalar": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.owner_findIdx": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.pull_mul": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.projected_mul_observe": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.dense_observe": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.dense_mul": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.project_owned_index": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.dense_owned": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDensePair.update_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDensePair.row_update_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDensePair.cellProduct_zero": [
+      "propext"
+    ],
+    "GIR.Complexity.PolyTDensePair.cellProduct_succ": [
+      "propext"
+    ],
+    "GIR.Complexity.PolyTDensePair.cells_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDensePair.target_digit_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDensePair.target_remainder_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDensePair.digitFold_value": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDensePair.digitStep_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDensePair.digitStep_len": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDensePair.digitFold_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDensePair.digitFinish_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDensePair.targetFold_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDensePair.radixWeights_range": [
+      "propext"
+    ],
+    "GIR.Complexity.PolyTDensePair.radixWeights_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDensePair.cellProduct_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.pairScatter_toList": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.scatter_size": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.scatter_correct": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.countedScatter_eq": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.cellProduct_lt": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.term_refines": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.scalar_refines": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.add_refines": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.neg_refines": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.mul_refines": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Algebra.OwnershipQuotient.sparse_denseArray_interpretation": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDenseConvolution.applyPair_len": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDenseConvolution.pairUpdate_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDenseConvolution.row_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDenseConvolution.row_len": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDenseConvolution.convolution_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDenseConvolution.convolution_array": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDenseConvolution.scatter_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Counting.contractionWith_related": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Counting.contractionWith_sparse": [
+      "propext"
+    ],
+    "GIR.Counting.contractionWith_scalar": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Counting.schemeClusterDense_refines": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Counting.schemeContractTable_eq": [
+      "propext"
+    ],
+    "GIR.Counting.schemeContractTable_refines": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Counting.schemeContractDense_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Counting.countWithSchemeDense_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTContractionTable.insertTarget_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTContractionTable.algebra_related": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTContractionTable.insertTarget_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTContractionTable.insert_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTContractionTable.scalar_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.SignedTotals.push_value": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.SignedTotals.addInt_value": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.SignedTotals.push_mass": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.accumulateCells_value": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.ownedTotals_value": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.ownedTotals_mass": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTSignedTotals.addInt_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTSignedTotals.addInt_exact": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.owner_eq_findIdx": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.ownerScan_correct": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.ownerScan_beq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.ownedScanFold_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.ownedScanFold_value": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.ownedScanFold_mass": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.ownerCallback_cost": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTOwnedFold.ownerScan_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTOwnedFold.addInt_len": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTOwnedFold.callback_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTOwnedFold.ownedScanFold_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTOwnedFold.ownedTotals_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDenseReadout.accumulateCells_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDenseReadout.ownedSuffix_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDenseReadout.ownedSuffix_array_value": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDenseReadout.ownedSuffix_contract_value": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTAdviceConstant.callback_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTAdviceConstant.callback_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTAdviceConstant.scheduled_keys": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTAdviceConstant.scheduled_adviceConstant_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTAdviceConstant.scan_eq": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTAdviceConstant.subset_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTAdviceConstant.weight_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTAdviceConstant.scan_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTContractionRun.decodePrepared_encode": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTContractionRun.scanView_eq": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTContractionRun.alloc_runs": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTContractionRun.cluster_runs": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTContractionRun.colorTable_runs": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTContractionRun.runs_exact": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDenseTraversal.bodyIsPolyT": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDenseProduct.convolution_mass": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDenseProduct.convolution_length": [
+      "propext",
+      "Quot.sound"
+    ],
+    "GIR.Complexity.PolyTDenseProduct.product_poly": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "new_regression_checks": 4,
+  "conditional_compiler": "preparedCounterCompiler and machinePoly require PolyT assignmentStep",
+  "remaining": [
+    "actual assignmentStep compiler proof (split checks and factor construction)",
+    "scheduled cluster/color prefix time and space bounds; ContractRuns and DenseRunBound",
+    "DFS and V1 lowering; unconditional acceptance"
+  ],
+  "limitations": "No full repository replay or new end-to-end contraction native fixture. No remote changes."
+}

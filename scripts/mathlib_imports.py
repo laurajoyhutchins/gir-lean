@@ -38,7 +38,7 @@ def imports(source):
 
 def mathlib_roots():
     files = [ROOT / "GIR.lean", ROOT / "GIRTests.lean", ROOT / "vendor" / "OAI.lean"]
-    for directory in ("GIR", "GIRTests", "vendor/OAI", "vendor/anthropic"):
+    for directory in ("GIR", "GIRTests", "vendor/OAI", "vendor/anthropic", "research/contract"):
         files.extend((ROOT / directory).rglob("*.lean"))
     roots = set()
     for path in files:

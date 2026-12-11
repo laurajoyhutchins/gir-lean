@@ -19,7 +19,8 @@ jobs:
       contains(github.event.pull_request.labels.*.name, 'qualify-full') ||
       (!github.event.pull_request.draft && github.base_ref == 'main')
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # A clean build plus independent source replay includes the full local compiler.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
@@ -28,6 +29,7 @@ jobs:
         run: |
           python3 scripts/check_vendor.py
           python3 scripts/check_dependencies.py
+          python3 scripts/test_replay.py
       - name: Prepare pinned Lean environment
         uses: ./.github/actions/setup-lean
       - name: Build standalone Lake package
@@ -40,12 +42,14 @@ jobs:
       - name: Qualify blueprint declaration links
         run: python3 blueprint/checks/check_declarations.py
       - name: Replay kernel checks and differential fixtures
+        env:
+          GIR_REPLAY_JOBS: '2'
         run: |
           set -o pipefail
           bash scripts/check.sh 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
           python3 scripts/check_axioms.py "$RUNNER_TEMP/gir-build.log" "$RUNNER_TEMP/gir-replay.log"
-      - name: Seed incremental cache from fully qualified main
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Seed incremental cache from fully qualified branch
+        if: success() && github.event_name == 'push'
         uses: actions/cache/save@v5
         with:
           path: .lake/build

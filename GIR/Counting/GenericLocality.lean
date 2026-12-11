@@ -152,7 +152,6 @@ theorem schemeLinearPart_congr (s : Scheme I H) (eta : H) (axis : Nat)
         rw [he]
         exact ih acc ht
   unfold schemeLinearPart
-  dsimp only
   exact aux _ _ h
 
 /-- Exact equality, stronger than coefficient equivalence, on the
@@ -191,8 +190,7 @@ theorem schemeClausePart_congr (s : Scheme I H) (eta : H) (axis row : Nat)
     (h : ∀ z ∈ selected, (s.edge z.1).1 = row →
       schemeLinearPart s eta axis false z.1 x = schemeLinearPart s eta axis false z.1 y) :
     schemeClausePart s eta axis row selected x = schemeClausePart s eta axis row selected y := by
-  unfold schemeClausePart
-  dsimp only
+  simp only [schemeClausePart_unfold]
   have he : ((selected.filter fun e => (s.edge e.1).1 == row).map fun (i,b) =>
       if b then scalar (s.width) (if s.positive i then -1 else 1) else
         let l := schemeLinearPart s eta axis false i x

@@ -1,0 +1,381 @@
+import GIR.Complexity.Composition.PolyTAssignmentCompiler
+import GIR.Complexity.Composition.PolyTContractionAllocation
+
+/-! Resource accounting of the existing compiled contraction. No reference
+count or proof-side orbit is evaluated by the machine. -/
+namespace GIR.Complexity.PolyTContractionRun
+open Groundwork Groundwork.Stepped GIR.Algebra GIR.Algebra.OwnershipQuotient
+open GIR.Geography GIR.RobustRetrieval GIR.Scheme GIR.Counting
+open PolyTDenseTraversal PolyTContractionTable PolyTPreparationRun
+open PolyTDensePair PolyTTraversal ProducerControl PolyTDenseProduct
+set_option maxHeartbeats 1000000
+set_option maxRecDepth 4096
+
+private theorem table_size_le_len (xs : TableData) : size xs ≤ len xs := by
+  induction xs with
+  | nil => decide
+  | cons x xs ih =>
+    have h := PolyTContextLoop.size_int_le_len x
+    rw [size_cons,len_cons]
+    omega
+
+private theorem mass_encoded (xs : TableData) : mass xs ≤ 2^(len xs) := by
+  induction xs with
+  | nil => simp [len_nil]
+  | cons x xs ih =>
+    have hx : x.natAbs ≤ 2^(len x) := by
+      exact (Nat.le_of_lt (Nat.lt_size_self _)).trans (Nat.pow_le_pow_right (by decide) (by rw [len_int]; omega))
+    have h₁ := hx.trans (Nat.pow_le_pow_right (by decide : 0 < (2:Nat)) (show len x ≤ len x+len xs by omega))
+    have h₂ := ih.trans (Nat.pow_le_pow_right (by decide : 0 < (2:Nat)) (show len xs ≤ len x+len xs by omega))
+    rw [len_cons,Nat.pow_add,mass_cons]
+    change x.natAbs + mass xs ≤ 2^(len x+len xs)*4
+    omega
+
+private theorem mass_zero (n : Nat) : mass (List.replicate n (0:Int)) = 0 := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp [List.replicate_succ,ih]
+
+private theorem mass_add (xs ys : TableData) : mass (add xs ys) ≤ mass xs+mass ys := by
+  induction xs generalizing ys with
+  | nil => simp [PolyTContractionTable.add]
+  | cons x xs ih =>
+    cases ys with
+    | nil => simp [PolyTContractionTable.add]
+    | cons y ys =>
+      have h := Int.natAbs_add_le x y
+      have ht := ih ys
+      change mass ((x+y)::add xs ys) ≤ mass (x::xs)+mass (y::ys)
+      simp only [mass_cons]
+      omega
+
+/-- The increment charged by an assignment can be observed by running
+that *same* transition on a fresh zero buffer. Even a truncated table is
+covered, so this lemma needs no assumption about valid polynomial data. -/
+private theorem mass_add_zero (xs ys : TableData) (n : Nat) (h : xs.length ≤ n) :
+    mass (add xs ys) ≤ mass xs + mass (add (List.replicate n 0) ys) := by
+  induction xs generalizing ys n with
+  | nil => simp [PolyTContractionTable.add]
+  | cons x xs ih =>
+    cases n with
+    | zero => simp at h
+    | succ n =>
+      cases ys with
+      | nil => simp [PolyTContractionTable.add]
+      | cons y ys =>
+        have ht := ih ys n (by simpa using h)
+        have ha := Int.natAbs_add_le x y
+        simp only [List.replicate_succ,PolyTContractionTable.add,List.zipWith_cons_cons,Int.zero_add] at ht ⊢
+        simp only [mass_cons]
+        omega
+
+private theorem add_length_le (xs ys : TableData) : (add xs ys).length ≤ xs.length := by
+  simp [PolyTContractionTable.add]
+
+private theorem assignment_len_le (x : ClusterInput) (z : TableData) (b : Mask) :
+    (assignmentStep x z b).length ≤ z.length := by
+  unfold assignmentStep clusterStepWith tableAlgebra algebra
+  dsimp only
+  split
+  · exact add_length_le _ _
+  · exact le_rfl
+
+private theorem assignment_mass (x : ClusterInput) (z : TableData) (b : Mask) (D : Nat)
+    (hz : z.length ≤ D) :
+    mass (assignmentStep x z b) ≤ mass z + mass (assignmentStep x (List.replicate D 0) b) := by
+  unfold assignmentStep clusterStepWith tableAlgebra algebra
+  dsimp only
+  split
+  · exact mass_add_zero _ _ _ hz
+  · omega
+
+private theorem size_zero (n : Nat) : size (List.replicate n (0:Int)) = 2*n+1 := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [List.replicate_succ,size_cons,ih]
+    have h : size (0:Int) = 1 := rfl
+    omega
+
+private theorem payload_size (p : AssignmentCursor) (b : Mask)
+    (hb : assignmentPayload p = some b) : size b ≤ size p := by
+  unfold assignmentPayload maskPayload at hb
+  split at hb
+  · have he := Option.some.inj hb
+    rw [← he]
+    simp only [size_prod,size_list,List.map_reverse,List.sum_reverse]
+    omega
+  · contradiction
+
+private theorem payload_option_size (p : AssignmentCursor) : size (assignmentPayload p) ≤ size p+1 := by
+  cases h : assignmentPayload p with
+  | none => simp [h]
+  | some b =>
+    have hb := payload_size p b h
+    change size (some b) ≤ _
+    change size b+1 ≤ _
+    omega
+
+/-- Common polynomial bound on the size of the local increment, obtained
+from the actual unconditional compiler certificate on the zero buffer.
+The growing cluster accumulator is deliberately not an input to this bound. -/
+theorem increment_bound : ∃ P : Nat → Nat, PB P ∧ Monotone P ∧
+    ∀ (x : ClusterInput) (b : Mask) D E,
+      size x + size b + size (List.replicate D (0:Int)) ≤ E →
+      mass (assignmentStep x (List.replicate D 0) b) ≤ 2^(P E) := by
+  obtain ⟨t,ht,hm,hb⟩ := PolyT.len_bound PolyTAssignmentFactors.assignmentStep_poly
+  refine ⟨fun n => t (7*n),ht.comp ((PB.const 7).mul PB.id'),fun a b hab => hm (Nat.mul_le_mul_left _ hab),?_⟩
+  intro x b D E h
+  let p : AssignmentInput := (x,List.replicate D 0,b)
+  have hc := Carried.le p
+  have hsize : size p ≤ E := by
+    change size x + (size (List.replicate D (0:Int)) + size b) ≤ E
+    omega
+  have hl : len (assignmentStep x (List.replicate D 0) b) ≤ t (7*E) :=
+    (hb p).trans (hm (by omega))
+  exact (mass_encoded _).trans (Nat.pow_le_pow_right (by decide) hl)
+
+private theorem advance_len (z : TableData) (p : AssignmentCursor) :
+    (assignmentAdvance z p (assignmentPayload p)).length ≤ z.length := by
+  unfold assignmentAdvance
+  cases assignmentPayload p with
+  | none => exact le_rfl
+  | some b => exact assignment_len_le _ _ _
+
+private theorem advance_mass (z : TableData) (p : AssignmentCursor) (D Q : Nat)
+    (hz : z.length ≤ D)
+    (h : ∀ b, assignmentPayload p = some b → mass (assignmentStep p.1 (List.replicate D 0) b) ≤ Q) :
+    mass (assignmentAdvance z p (assignmentPayload p)) ≤ mass z + Q := by
+  unfold assignmentAdvance
+  cases he : assignmentPayload p with
+  | none => simp
+  | some b =>
+    exact (assignment_mass _ _ _ _ hz).trans (Nat.add_le_add_left (h b he) _)
+
+private theorem assignment_prefix (xs : List AssignmentCursor) (z : TableData) (D Q : Nat)
+    (hz : z.length ≤ D)
+    (h : ∀ p ∈ xs, ∀ b, assignmentPayload p = some b → mass (assignmentStep p.1 (List.replicate D 0) b) ≤ Q) :
+    let out := xs.foldl (fun a p => assignmentAdvance a p (assignmentPayload p)) z
+    out.length ≤ D ∧ mass out ≤ mass z+xs.length*Q := by
+  induction xs generalizing z with
+  | nil => simpa using hz
+  | cons p ps ih =>
+    have hl := (advance_len z p).trans hz
+    have hm := advance_mass z p D Q hz (h p (by simp))
+    have ht := ih (assignmentAdvance z p (assignmentPayload p)) hl (fun p hp => h p (by simp [hp]))
+    simp only [List.foldl_cons,List.length_cons,Nat.succ_mul]
+    exact ⟨ht.1,by omega⟩
+
+/-- All live cluster tables have fixed maximal shape and an additive
+mass bound across the *actual* assignment cursor. -/
+theorem cluster_runs_bounded (P : Nat → Nat) (hP : ∀ (x : ClusterInput) (b : Mask) D E,
+      size x + size b + size (List.replicate D (0:Int)) ≤ E →
+      mass (assignmentStep x (List.replicate D 0) b) ≤ 2^(P E))
+    (x : ClusterInput) (D E : Nat)
+    (hz : x.1.2.2 = List.replicate D 0)
+    (hD : D ≤ E)
+    (hX : size x + size (( (vars x).length,(vars x).length,[],true,true) : MaskControl)
+      + 4*(2*maskNodeCount (vars x).length (vars x).length) ≤ E)
+    (hJ : 2*maskNodeCount (vars x).length (vars x).length ≤ E) :
+    cluster.Runs x (2*E) (2*E + D*(3*(P (4*E+1)+E+1)+7)+5) (clusterValue x) ∧
+    (clusterValue x).length ≤ D ∧ mass (clusterValue x) ≤ 2^(P (4*E+1)+E) := by
+  obtain ⟨xs,hl,ho,hp,hsize⟩ := mask_orbit (vars x).length (vars x).length
+  let ys := xs.map (fun c => (x,c))
+  have ho' : Orbit assignmentNext (assignmentStart x) ys := PolyTContextLoop.orbit_context x (fun (_ : ClusterInput) c => maskNextOption c) ho
+  have hL : ys.length ≤ E := by simpa [ys,hl] using hJ
+  have hY : ∀ y ∈ ys, size y ≤ E := by
+    intro y hy
+    obtain ⟨c,hc,rfl⟩ := List.mem_map.mp hy
+    have hs := hsize c hc
+    rw [hl] at hs
+    change size x + size c ≤ E
+    omega
+  let Q := 2^(P (4*E+1))
+  have hinc : ∀ p ∈ ys, ∀ b, assignmentPayload p = some b → mass (assignmentStep p.1 (List.replicate D 0) b) ≤ Q := by
+    intro p hp b hb
+    have hs := hY p hp
+    have hb' := payload_size p b hb
+    have hx : size p.1 ≤ size p := by
+      change size p.1 ≤ size p.1 + size p.2
+      omega
+    apply hP
+    rw [size_zero]
+    omega
+  have hprefix : ∀ l, l <+: ys →
+      let out := l.foldl (fun a p => assignmentAdvance a p (assignmentPayload p)) x.1.2.2
+      out.length ≤ D ∧ mass out ≤ 2^(P (4*E+1)+E) := by
+    intro l h
+    have hl' := h.sublist.length_le.trans hL
+    have hp' := assignment_prefix l x.1.2.2 D Q (by simp [hz]) (fun p hp => hinc p (h.sublist.subset hp))
+    have hzero : mass x.1.2.2 = 0 := by rw [hz,mass_zero]
+    have hmul : l.length*Q ≤ 2^(P (4*E+1)+E) := by
+      rw [Nat.pow_add]
+      exact (Nat.mul_le_mul_right Q (hl'.trans (Nat.le_of_lt Nat.lt_two_pow_self))).trans (by rw [Nat.mul_comm])
+    exact ⟨hp'.1, hp'.2.trans (by rw [hzero,Nat.zero_add]; exact hmul)⟩
+  let B := D*(3*(P (4*E+1)+E+1)+7)+2
+  have hB : ∀ l, l <+: ys → size (l.foldl (fun a p => assignmentAdvance a p (assignmentPayload p)) x.1.2.2) ≤ B := by
+    intro l h
+    have hh := hprefix l h
+    exact (table_size_le_len _).trans ((len_of_mass _ _ hh.2).trans (Nat.add_le_add_right (Nat.mul_le_mul_right _ hh.1) _))
+  have hR : ∀ y ∈ ys, (ofFun assignmentPayload).Runs y 1 (E+2) (assignmentPayload y) := by
+    intro y hy
+    exact (ofFun_runs assignmentPayload y).mono le_rfl (by have h := hY y hy; have h' := payload_option_size y; omega)
+  have hr := foldWhile_runs (M:=ofFun assignmentPayload) (g:=assignmentAdvance) (c₀:=fun x => x.1.2.2)
+    ho' (fun _ => 1) assignmentPayload E B (E+2) hR hY hB
+  have htime : (ys.map (fun _ => 1+1)).sum ≤ 2*E := by
+    rw [List.map_const',List.sum_replicate]
+    change ys.length*2 ≤ 2*E
+    omega
+  have hfinite := cluster_runs x
+  obtain ⟨T,S,he⟩ := hfinite
+  have hEq : ys.foldl (fun a p => assignmentAdvance a p (assignmentPayload p)) x.1.2.2 = clusterValue x := by
+    exact hr.unique he
+  have hf := hprefix ys List.prefix_rfl
+  rw [hEq] at hr hf
+  exact ⟨hr.mono htime (by dsimp [B]; omega),hf⟩
+
+#print axioms increment_bound
+#print axioms cluster_runs_bounded
+
+private theorem initial_shape (x : ColorInput) (D : Nat)
+    (hz : x.2.2 = List.replicate D 0) :
+    (colorInitial x).length = D ∧ mass (colorInitial x) ≤ 1 := by
+  change (PolyTContractionTable.scalar (axis x.1) (scheme x.1).width 1 x.2.2).length = D ∧
+    mass (PolyTContractionTable.scalar (axis x.1) (scheme x.1).width 1 x.2.2) ≤ 1
+  rw [hz]
+  constructor
+  · unfold PolyTContractionTable.scalar
+    split <;> simp [GIR.Algebra.DensePairUpdate.applyPair]
+  · unfold PolyTContractionTable.scalar
+    have h := pair_mass (if axis x.1 < (scheme x.1).width then some 0 else none) 1 1 (List.replicate D 0)
+    simpa [mass_zero] using h
+
+private theorem color_advance_length (x : ClusterInput) (z v : TableData) :
+    (colorAdvance z x v).length = z.length :=
+  convolution_length (cap x.1.1,x.1.2.1,z,v)
+
+private theorem color_advance_mass (x : ClusterInput) (z v : TableData) :
+    mass (colorAdvance z x v) ≤ mass z*mass v :=
+  convolution_mass (cap x.1.1,x.1.2.1,z,v)
+
+private theorem color_prefix (xs : List ClusterInput) (z : TableData) (Q b : Nat)
+    (hz : mass z ≤ 2^b) (h : ∀ y ∈ xs, mass (clusterValue y) ≤ 2^Q) :
+    let out := xs.foldl (fun a y => colorAdvance a y (clusterValue y)) z
+    out.length = z.length ∧ mass out ≤ 2^(b+xs.length*Q) := by
+  induction xs generalizing z b with
+  | nil => simpa using hz
+  | cons y ys ih =>
+    have hm := (color_advance_mass y z (clusterValue y)).trans (Nat.mul_le_mul hz (h y (by simp)))
+    rw [← Nat.pow_add] at hm
+    have ht := ih (colorAdvance z y (clusterValue y)) (b+Q) hm (fun p hp => h p (by simp [hp]))
+    simp only [List.foldl_cons,List.length_cons,Nat.succ_mul]
+    refine ⟨ht.1.trans (color_advance_length _ _ _),?_⟩
+    exact ht.2.trans (Nat.pow_le_pow_right (by decide) (by omega))
+
+/-- The actual color loop and every live coefficient table are bounded
+using the additive assignment mass and multiplicative convolution mass.
+No sparse reference product is needed for the estimate. -/
+theorem color_runs_bounded (P : Nat → Nat) (hP : ∀ (x : ClusterInput) (b : Mask) D E,
+      size x + size b + size (List.replicate D (0:Int)) ≤ E →
+      mass (assignmentStep x (List.replicate D 0) b) ≤ 2^(P E))
+    (x : ColorInput) (D E : Nat) (hOK : BuffersOK x)
+    (hz : x.2.2 = List.replicate D 0) (hD : D ≤ E) (hcolor : colors x ≤ E)
+    (hX : ∀ i ∈ List.range (colors x),
+      let y : ClusterInput := (x,i)
+      size y + size (((vars y).length,(vars y).length,[],true,true) : MaskControl)
+        + 4*(2*maskNodeCount (vars y).length (vars y).length) ≤ E)
+    (hJ : ∀ i ∈ List.range (colors x),
+      let y : ClusterInput := (x,i)
+      2*maskNodeCount (vars y).length (vars y).length ≤ E) :
+    let Q := P (4*E+1)+E
+    let B := D*(3*(Q+1)+7)+2
+    let F := D*(3*(E*Q+1)+7)+2
+    let a := (schemeContractTable (scheme x.1) (eta x.1) (gamma x.1) (axis x.1) (cap x.1) x.1.2).toList
+    colorTable.Runs x (E*(2*E+1)) (E+F+(2*E+B+3)+1) a ∧
+      a.length = D ∧ mass a ≤ 2^(E*Q) := by
+  dsimp only
+  let Q := P (4*E+1)+E
+  let B := D*(3*(Q+1)+7)+2
+  let F := D*(3*(E*Q+1)+7)+2
+  let ys := (List.range (colors x)).map (fun i => (x,i))
+  have ho : Orbit colorNext (colorStart x) ys := PolyTContextLoop.orbit_context x (fun x i => axisNext (colors x) i) (axis_orbit (colors x))
+  have hL : ys.length ≤ E := by simpa [ys] using hcolor
+  have hY : ∀ y ∈ ys, size y ≤ E := by
+    intro y hy
+    obtain ⟨i,hi,rfl⟩ := List.mem_map.mp hy
+    have h := hX i hi
+    dsimp only at h
+    omega
+  have hcluster : ∀ y ∈ ys,
+      cluster.Runs y (2*E) (2*E+B+3) (clusterValue y) ∧ mass (clusterValue y) ≤ 2^Q := by
+    intro y hy
+    obtain ⟨i,hi,rfl⟩ := List.mem_map.mp hy
+    have h := cluster_runs_bounded P hP (x,i) D E hz hD (hX i hi) (hJ i hi)
+    refine ⟨h.1.mono le_rfl (by dsimp [B,Q]; omega),h.2.2⟩
+  have hinit := initial_shape x D hz
+  have hprefix : ∀ l, l <+: ys →
+      let out := l.foldl (fun a y => colorAdvance a y (clusterValue y)) (colorInitial x)
+      out.length = D ∧ mass out ≤ 2^(E*Q) := by
+    intro l hl
+    have h := color_prefix l (colorInitial x) Q 0 (by simpa using hinit.2)
+      (fun y hy => (hcluster y (hl.sublist.subset hy)).2)
+    have hmul := Nat.mul_le_mul_right Q (hl.sublist.length_le.trans hL)
+    exact ⟨h.1.trans hinit.1,h.2.trans (Nat.pow_le_pow_right (by decide) (by omega))⟩
+  have hF : ∀ l, l <+: ys → size (l.foldl (fun a y => colorAdvance a y (clusterValue y)) (colorInitial x)) ≤ F := by
+    intro l hl
+    have h := hprefix l hl
+    have hs := len_of_mass _ _ h.2
+    rw [h.1] at hs
+    exact (table_size_le_len _).trans hs
+  have hr := foldWhile_runs (M:=cluster) (g:=colorAdvance) (c₀:=colorInitial) ho
+    (fun _ => 2*E) clusterValue E F (2*E+B+3) (fun y hy => (hcluster y hy).1) hY hF
+  have ht : (ys.map (fun _ => 2*E+1)).sum ≤ E*(2*E+1) := by
+    rw [List.map_const',List.sum_replicate]
+    change ys.length*(2*E+1) ≤ E*(2*E+1)
+    exact Nat.mul_le_mul_right _ hL
+  obtain ⟨T,S,hfinite⟩ := colorTable_runs x hOK
+  have he := hr.unique hfinite
+  have hf := hprefix ys List.prefix_rfl
+  rw [he] at hr hf
+  exact ⟨hr.mono ht (by dsimp [B,F,Q]; omega),hf⟩
+
+private theorem abs_sum_le_mass (xs : TableData) : xs.sum.natAbs ≤ mass xs := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    have h := Int.natAbs_add_le x xs.sum
+    simp only [List.sum_cons,mass_cons]
+    omega
+
+private theorem mass_drop_le (xs : TableData) (n : Nat) : mass (xs.drop n) ≤ mass xs := by
+  induction xs generalizing n with
+  | nil => simp
+  | cons x xs ih =>
+    cases n with
+    | zero => simp
+    | succ n =>
+      have h := ih n
+      simp only [List.drop_succ_cons,mass_cons]
+      omega
+
+private theorem readout_abs (x : ColorInput) (a : TableData) : (readout (x,a)).natAbs ≤ mass a := by
+  unfold readout
+  rw [PolyTDenseReadout.ownedSuffix_value]
+  change ((0:Int) + (a.drop (a.length-(cap x.1+1))).sum).natAbs ≤ mass a
+  rw [Int.zero_add]
+  exact (abs_sum_le_mass _).trans (mass_drop_le _ _)
+
+theorem readout_len (x : ColorInput) (a : TableData) (b : Nat)
+    (h : mass a ≤ 2^b) : len (readout (x,a)) ≤ 3*(b+1)+5 := by
+  have ha := (readout_abs x a).trans h
+  have hs : Nat.size (readout (x,a)).natAbs ≤ b+1 := by
+    apply Nat.size_le.mpr
+    rw [Nat.pow_succ]
+    have hp : 0 < (2:Nat)^b := Nat.pow_pos (by decide)
+    omega
+  rw [len_int]
+  omega
+
+#print axioms color_runs_bounded
+#print axioms readout_len
+end GIR.Complexity.PolyTContractionRun

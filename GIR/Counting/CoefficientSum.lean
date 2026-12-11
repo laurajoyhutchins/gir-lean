@@ -32,7 +32,8 @@ theorem countWithScheme_eq_fullSelectionSum (s : Scheme I H) (n cap : Nat)
           ((adviceVectors s.domains).map fun gamma =>
             ((words s.incidences.length).map fun m =>
               schemeContract s (s.unpack eta) (s.unpack gamma) axis cap m).sum).sum).sum).sum := by
-  unfold countWithScheme
+  unfold countWithScheme countWithContraction countWithTraversal
+  dsimp only
   rw [foldChoices_from_empty]
   have hstep (eta : List Int) (z : Int) :
       (List.range s.width).foldl (fun acc axis =>

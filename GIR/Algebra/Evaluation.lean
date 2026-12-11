@@ -34,34 +34,32 @@ theorem scalar_atOne (u : Nat) (z : Int) : atOne (scalar u z) = z := by
   simp [atOne]
 
 private theorem mulRow_atOne (e : Exponent) (c : Int) (q acc : Poly) :
-    atOne (q.foldl (fun a (f,v) => insertTerm (List.zipWith (·+·) e f) (c*v) a) acc) =
+    atOne (productRow insertTerm e c q acc) =
       atOne acc+c*atOne q := by
   induction q generalizing acc with
   | nil => simp [atOne]
   | cons a q ih =>
     rcases a with ⟨f,v⟩
-    simp only [List.foldl_cons,ih,insert_atOne]
+    simp only [productRow,List.foldl_cons,ih,productStep,insert_atOne]
     change c*v+atOne acc+c*atOne q = atOne acc+c*(v+atOne q)
     rw [Int.mul_add]
     omega
 
 private theorem mulFold_atOne (p q acc : Poly) :
-    atOne (p.foldl (fun a (e,c) => q.foldl
-      (fun b (f,v) => insertTerm (List.zipWith (·+·) e f) (c*v) b) a) acc) =
+    atOne (productRows insertTerm p q acc) =
       atOne acc+atOne p*atOne q := by
   induction p generalizing acc with
   | nil => simp [atOne]
   | cons a p ih =>
     rcases a with ⟨e,c⟩
-    simp only [List.foldl_cons,ih,mulRow_atOne]
+    simp only [productRows,List.foldl_cons,ih,mulRow_atOne]
     change atOne acc+c*atOne q+atOne p*atOne q = atOne acc+(c+atOne p)*atOne q
     rw [Int.add_mul]
     omega
 
 theorem mul_atOne (p q : Poly) : atOne (mul p q) = atOne p*atOne q := by
-  unfold mul
-  rw [mulFold_atOne]
-  simp [atOne]
+  have h := mulFold_atOne p q []
+  simpa only [mul,atOne,List.map_nil,List.sum_nil,Int.zero_add] using h
 
 private theorem productFold_atOne (ps : List Poly) (acc : Poly) :
     atOne (ps.foldl mul acc) = atOne acc*(ps.map atOne).prod := by

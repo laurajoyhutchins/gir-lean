@@ -1,4 +1,5 @@
 import GIR.Algebra.Evaluation
+import GIR.Foundations.ResourceFold
 
 /-! Operations and relational interpretation for marked polynomials.
 The interface describes executable operations, not a ring instance on raw lists.
@@ -30,29 +31,15 @@ structure Interpretation (a : MarkedAlgebra A) (b : MarkedAlgebra B)
   neg : ∀ p q, R p q → R (a.neg p) (b.neg q)
   mul : ∀ p q p' q', R p q → R p' q' → R (a.mul p p') (b.mul q q')
 
-theorem fold_related (R : A → B → Prop) (f : A → X → A) (g : B → X → B)
-    (step : ∀ a b x, R a b → R (f a x) (g b x))
-    (xs : List X) (a : A) (b : B) (h : R a b) :
-    R (xs.foldl f a) (xs.foldl g b) := by
-  induction xs generalizing a b with
-  | nil => exact h
-  | cons x xs ih =>
-    simp only [List.foldl_cons]
-    apply ih
-    exact step a b x h
-
 theorem fold_map_related (R : A → B → Prop)
     (f : A → A → A) (g : B → B → B)
     (step : ∀ a b c d, R a b → R c d → R (f a c) (g b d))
     (u : X → A) (v : X → B) (hu : ∀ x, R (u x) (v x))
     (xs : List X) (a : A) (b : B) (h : R a b) :
     R ((xs.map u).foldl f a) ((xs.map v).foldl g b) := by
-  induction xs generalizing a b with
-  | nil => exact h
-  | cons x xs ih =>
-    simp only [List.map_cons, List.foldl_cons]
-    apply ih
-    exact step a b (u x) (v x) h (hu x)
+  rw [List.foldl_map, List.foldl_map]
+  exact GIR.foldl_related R (fun p x => f p (u x)) (fun q x => g q (v x))
+    xs a b h (fun p q x _ hp => step p q (u x) (v x) hp (hu x))
 
 def MarkedAlgebra.product (a : MarkedAlgebra A) (w : Nat) (xs : List A) : A :=
   xs.foldl a.mul (a.constant w 1)
@@ -105,7 +92,6 @@ theorem sparse_scalar_interpretation :
     change atOne (mul p p') = q * q'
     rw [mul_atOne, hp, hp']
 
-#print axioms fold_related
 #print axioms product_append_map_related
 #print axioms sparse_scalar_interpretation
 end GIR.Algebra

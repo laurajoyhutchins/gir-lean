@@ -1,0 +1,50 @@
+{
+  "worker": "e051ad674dd59e8a88f83d9078402f66d01f7957",
+  "previous": "2f6eda4de07735d17cd4ed4e391333f1023866df",
+  "sourceChanges": [
+    {
+      "path": "GIR/Complexity/Machine/ProducerAssignmentWord.lean",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f15e49cf7d2d70a257a9d5a6ad05e26377fa7c22"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerControlFixtures.lean",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "bec39ffa6fe7ec49487159fa56fcac391750bb81"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerSelectorBlock.lean",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6cc830bb5860a6631e8ffd2d56cdac77b6f80382"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerSelectorBlockLoad.lean",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8a204eccbbb445c5d3bcabe6e5a8ad3fc0469d69"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerSelectorMask.lean",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f3dcda90ec89679f61153167e07280303b0dbd4f"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerSelectorRoute.lean",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "28a63c4dc9807acf5d3f1810d3877a3a46fe878c"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerTruthLookup.lean",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9d3fa02573c3b9887608bf035e51fb484d6dbbb3"
+    }
+  ],
+  "adaptation": "Forward selector words consumed by existing charged FactorArchiveAppend, preserving row field order.",
+  "qualification": "Pending"
+}

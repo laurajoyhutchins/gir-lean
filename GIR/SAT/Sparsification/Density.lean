@@ -1,5 +1,5 @@
 import GIR.SAT.Sparsification.Bridge
-import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseCountProgram
+import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseBudget
 import GIR.SAT.Reduction
 
 /-! GIR.CNF.Literal-slot bound at the actual GIR occurrence-copy boundary.

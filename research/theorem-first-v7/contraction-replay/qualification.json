@@ -1,0 +1,603 @@
+{
+  "lean": "4.34.1",
+  "upstream_dense_source": "4bc32aa2c53004f42f5222d0673164807e97854f",
+  "focused_dependency_modules": 105,
+  "qualified_regression_fixtures": 24,
+  "audits": [
+    {
+      "theorem": "GIR.Complexity.PolyTDensePair.update_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDensePair.row_update_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDensePair.cellProduct_zero",
+      "axioms": [
+        "propext"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDensePair.cellProduct_succ",
+      "axioms": [
+        "propext"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDensePair.cells_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDensePair.target_digit_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDensePair.target_remainder_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDensePair.digitFold_value",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDensePair.digitStep_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDensePair.digitStep_len",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDensePair.digitFold_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDensePair.digitFinish_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDensePair.targetFold_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDensePair.radixWeights_range",
+      "axioms": [
+        "propext"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDensePair.radixWeights_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDensePair.cellProduct_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Algebra.OwnershipQuotient.pairScatter_toList",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Algebra.OwnershipQuotient.scatter_size",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Algebra.OwnershipQuotient.scatter_correct",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Algebra.OwnershipQuotient.countedScatter_eq",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Algebra.OwnershipQuotient.cellProduct_lt",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Algebra.OwnershipQuotient.term_refines",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Algebra.OwnershipQuotient.scalar_refines",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Algebra.OwnershipQuotient.add_refines",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Algebra.OwnershipQuotient.neg_refines",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Algebra.OwnershipQuotient.mul_refines",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Algebra.OwnershipQuotient.sparse_denseArray_interpretation",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDenseConvolution.applyPair_len",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDenseConvolution.pairUpdate_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDenseConvolution.row_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDenseConvolution.row_len",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDenseConvolution.convolution_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDenseConvolution.convolution_array",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDenseConvolution.scatter_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Counting.contractionWith_related",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Counting.contractionWith_sparse",
+      "axioms": [
+        "propext"
+      ]
+    },
+    {
+      "theorem": "GIR.Counting.contractionWith_scalar",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Counting.schemeClusterDense_refines",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Counting.schemeContractTable_eq",
+      "axioms": [
+        "propext"
+      ]
+    },
+    {
+      "theorem": "GIR.Counting.schemeContractTable_refines",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Counting.schemeContractDense_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Counting.countWithSchemeDense_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTContractionTable.insertTarget_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTContractionTable.algebra_related",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTContractionTable.insertTarget_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTContractionTable.insert_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTContractionTable.scalar_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.SignedTotals.push_value",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.SignedTotals.addInt_value",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.SignedTotals.push_mass",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.accumulateCells_value",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.ownedTotals_value",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.ownedTotals_mass",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTSignedTotals.addInt_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTSignedTotals.addInt_exact",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.owner_eq_findIdx",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.ownerScan_correct",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.ownerScan_beq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.ownedScanFold_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.ownedScanFold_value",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.ownedScanFold_mass",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.ownerCallback_cost",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTOwnedFold.ownerScan_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTOwnedFold.addInt_len",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTOwnedFold.callback_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTOwnedFold.ownedScanFold_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTOwnedFold.ownedTotals_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDenseReadout.accumulateCells_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDenseReadout.ownedSuffix_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDenseReadout.ownedSuffix_array_value",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTDenseReadout.ownedSuffix_contract_value",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTContractionRun.decodePrepared_encode",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTContractionRun.scanView_eq",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTContractionRun.alloc_runs",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTContractionRun.cluster_runs",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTContractionRun.colorTable_runs",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "GIR.Complexity.PolyTContractionRun.runs_exact",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    }
+  ],
+  "run_exact": "PASS",
+  "compiler_for_complete_contraction": "OPEN",
+  "uniform_contraction_resources": "OPEN",
+  "full_repository_qualification": "OPEN",
+  "temporary_transfer_document": "trashed",
+  "remote_mutations": false,
+  "actions_dispatches": false
+}

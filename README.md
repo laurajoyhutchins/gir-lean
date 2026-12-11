@@ -1,44 +1,76 @@
 # Geographic information retrieval in Lean
 
-A constructive formalization of Noam Mazor and Rafael Pass, [Counting from Geographic Information Retrieval: An Elementary Refutation of ETH](https://eccc.weizmann.ac.il/report/2026/347/) (ECCC TR26-347).
+A formalization of Noam Mazor and Rafael Pass, [Counting from Geographic Information Retrieval: An Elementary Refutation of ETH](https://eccc.weizmann.ac.il/report/2026/347/) (ECCC TR26-347).
 
-The research objective is a deterministic executable algorithm that counts satisfying assignments to a finite 3-CNF formula, with a proof of exactness and uniform worst-case subexponential bit complexity for the same computation.
+**Start with the [mathematical manuscript](blueprint/README.md) and the [independent reviewer guide](docs/REVIEW.md).** The paper develops the retrieval identity, geographic placement, marked-polynomial reconstruction, exact reductions, the growing-parameter resource bound and the final finite-machine theorem.
 
-**Status:** ongoing research. This project does not establish a refutation of the Exponential Time Hypothesis.
+## Main result and qualification
 
-## Mathematics
+The frozen proof closure locally replayed on 11 December 2026 contains the declaration
 
-The central argument has three stages:
+~~~lean
+GIR.Complexity.PolyTFinalTheorem.theMachine_accepts :
+  GIR.Contract.V1.Accepts GIR.Complexity.PolyTFinalTheorem.theMachine
+~~~
 
-1. Construct a robust retrieval scheme using constant-weight addresses and signed inclusion-exclusion.
-2. Embed the variable-clause incidence graph geographically, obtaining a bounded-advice two-local retrieval scheme.
-3. Count by factoring marked polynomials into independent cluster contributions and assigning each coefficient to its first qualifying coordinate.
+It asserts one fixed finite Boolean-stack program that returns the exact model count of every finite CNF and, on all width-at-most-three CNFs with `n` declared variables and encoding length `L`, has worst-case time bounded by `C * (L+1)^d * 2^ceil(p*n/q)` for every positive rational rate `p/q`. The program is selected before the rate. This implies a deterministic subexponential 3-SAT decision algorithm if the formalization and machine-model correspondence are sound.
 
-The generic counting theorem (`countWithScheme_eq_modelCount`), concrete scheduled leaf theorem (`countGeographicScheduled_eq_some_oracle`), occurrence reduction, and exact disjoint sparsification are merged. The fixed-schedule total counter is kernel-qualified on #76; see [the formal correspondence ledger](blueprint/correspondence.md) for exact revisions. The remaining research target is a uniform operational bit-cost bound for the same executable. See [the proof roadmap](docs/ROADMAP.md), [mathematical blueprint](blueprint/README.md), and [paper correspondence index](blueprint/mazor-pass.md).
+**Evidence boundary:** the recorded local replay covered 229 modules and reported only the foundational axioms `propext`, `Classical.choice`, and `Quot.sound` for the final theorem and named machine. The historical receipt identifies the original frozen closure. This integration includes that theorem and six additive source repairs for repository consumers; those six files differ from the original 229-blob manifest. The integrated revision requires its own clean hosted replay and independent mathematical review; neither is established by the historical receipt. See [the integration record](docs/verification/main-integration-review.md). See the [frozen proof record](docs/REVIEW.md#frozen-evidence) for hashes and replay details.
+
+## Mathematical argument
+
+1. Signed inclusion-exclusion gives linear retrieval with small advice and distant reads.
+2. Balanced geographic placement makes retrieval two-local in each coordinate.
+3. Expand marked clause polynomials, factor over local clusters, and reconstruct the count using first-eligible coefficient ownership.
+4. Disjoint sparsification and occurrence copying reduce arbitrary width-three input to exact geographic leaves.
+5. An explicit schedule in the original ambient dimension bounds preparation, dense ownership tables, cursor visits and all reachable states.
+6. A certified polynomial-time compiler lowers the same counter to finite Boolean stacks; the final acceptance proof composes exact run witnesses with the actual step bound.
+
+The wide-CNF fallback is used only outside width three. The reference count is a specification, not an oracle in the width-three computation.
 
 ## Build and verify
 
-Install [elan](https://github.com/leanprover/elan). The repository pins Lean 4.34.1.
+The repository pins Lean 4.34.1 and Mathlib. On an integrated source revision, install [elan](https://github.com/leanprover/elan), then run:
 
 ~~~sh
+lake exe cache get
 lake build
 bash scripts/check.sh
 ~~~
 
-The default build includes exact disjoint counting sparsification and its pinned proof support. Its only external mathematical library is pinned Mathlib (with its locked dependencies). The supporting research sources are checked in under `vendor/`; no checkout of another research repository is needed. Run `lake exe cache get` before the first build to obtain the optional Mathlib build cache. GitHub Actions checks the vendored sources and replays the kernel checks for the exact repository revision.
+For the frozen final theorem, use the specific replay and axiom-audit procedure in [docs/REVIEW.md](docs/REVIEW.md). A successful build of an older public root does not qualify the newer frozen closure.
 
-## Repository
+To build the manuscript and its dependency graph, see [blueprint/README.md](blueprint/README.md).
 
-- `GIR/Foundations/`, `GIR/Algebra/`, `GIR/CNF/`: finite objects and mathematical laws.
-- `GIR/RobustRetrieval/`, `GIR/Geography/`: concrete retrieval constructions.
-- `GIR/Scheme/`, `GIR/Counting/`: executable interface and generic counting argument.
-- `GIR/SAT/`, `GIR/Results/`: exact counting sparsification, occurrence reduction and composition.
-- `GIR/Complexity/`: quantitative traversal, parameter-selection and machine-resource contracts.
-- `vendor/`: locally checked-in mathematical support, with immutable source identities and attribution.
-- `GIRTests/`: executable differential fixtures.
-- `docs/`: mathematical overview and open obligations.
-- `experiments/`: independent finite computational checks, not universal proofs.
-- `research/contract/`: candidate operational specification for the final algorithm.
-- `scripts/`: reproducible verification.
+## Source map
 
-Contributions should preserve theorem statements, avoid unproved axioms, and distinguish executable correctness from asymptotic cost. See [AGENTS.md](AGENTS.md). The mathematical construction is credited to Mazor and Pass; applicable software attribution is recorded in [NOTICE](NOTICE).
+| Area | Source |
+| --- | --- |
+| Boolean semantics and counting | `GIR/CNF/`, `GIR/Foundations/` |
+| Signed retrieval and placement | `GIR/RobustRetrieval/`, `GIR/Geography/` |
+| Scheme validity and marked counting | `GIR/Scheme/`, `GIR/Counting/`, `GIR/Algebra/` |
+| Count-preserving reductions | `GIR/SAT/`, `GIR/Results/` |
+| Schedule, physical dimensions, typed counter and lowering | `GIR/Complexity/` (final closure) |
+| Frozen specification and final acceptance | `research/contract/FrozenContract.lean`, `research/contract/FinalAcceptance.lean`, `GIR/Complexity/Composition/PolyTFinalTheorem.lean` (final closure) |
+| Recovered compiler and mathematical support | `vendor/` |
+| Manuscript, theorem correspondence and review | `blueprint/`, `docs/REVIEW.md` |
+
+## Attribution and citation
+
+The geographic information retrieval algorithm is due to **Noam Mazor and Rafael Pass**, [*Counting from Geographic Information Retrieval: An Elementary Refutation of ETH*](https://eccc.weizmann.ac.il/report/2026/347/), ECCC TR26-347, 25 November 2026. This independent formalization does not claim priority for their construction.
+
+**Mathematical foundations.** Our exact sparsification reduction follows the counting version developed by **Holger Dell, Thore Husfeldt, Dániel Marx, Nina Taslaman and Martin Wahlén** ([2014, Appendix A of the preprint](https://arxiv.org/abs/1206.1775)), building on the sparsification lemma of [Impagliazzo, Paturi and Zane (2001)](https://doi.org/10.1006/jcss.2001.1774). The ETH formulation is credited to [Impagliazzo and Paturi (2001)](https://doi.org/10.1006/jcss.2000.1727). The intellectual background of GIR includes [Birk and Kol (1998)](https://doi.org/10.1109/INFCOM.1998.662940), [Bar-Yossef, Birk, Jayram and Kol (2006)](https://research.google/pubs/index-coding-with-side-information/), and [Haviv (2018)](https://doi.org/10.4230/LIPIcs.APPROX-RANDOM.2018.13); these are related-work citations, not extra assumptions of the formal theorem.
+
+The proof also builds on Lean developments released by **OpenAI** ([openai/math](https://github.com/openai/math/tree/4eaee87548250b2682affda7d05d947c05554bae/lean/OAI/Algorithms/SubexponentialSAT), exact disjoint counting sparsification and related arithmetic/resource infrastructure) and **Anthropic** ([anthropics/formal-math](https://github.com/anthropics/formal-math/tree/6bb031d7ecd6f25331359cd20e5d4333f389da9b/eth), notably the `PolyT` certified polynomial-time compilation, `Stepped` execution model and Turing-machine lowering infrastructure used in the frozen acceptance proof). We thank [Leonardo de Moura and Sebastian Ullrich (Lean 4, 2021)](https://doi.org/10.1007/978-3-030-79876-5_37) and [the mathlib Community (2020)](https://doi.org/10.1145/3372885.3373824) for the foundational verification tools.
+
+Please cite the original paper, the upstream formalizations where relevant, and this repository for its GIR-specific formalization. See [CITATION.cff](CITATION.cff), [NOTICE](NOTICE), [OpenAI source provenance](vendor/SOURCES.json), and [Anthropic source provenance](vendor/anthropic/SOURCES.json) for precise credits and licensing.
+
+### AI-assisted research
+
+Laura Hutchins is an electrical engineer and mathematics hobbyist. Recent advances in AI-assisted mathematics using Lean prompted her to try formal mathematical research herself. A particular inspiration was [Levent Alpöge's work with Claude on the Riemann hypothesis and its Dirichlet generalization](https://alpo.ge/remark.pdf), announced on 20 November 2026 with a Lean formalization. That work is credited as inspiration, not a mathematical dependency of GIR.
+
+Hutchins conducted this research with substantial assistance from **OpenAI's GPT models**, the primary AI tools used for mathematical exploration, proof development, Lean implementation, debugging and documentation. **Anthropic's Claude Opus 5.5** provided supplementary feedback, critical examination of proposed arguments and cross-checking of mathematical ideas.
+
+These contributions are separate from the reuse of the labs' published Lean developments. Model-generated feedback is not independent mathematical verification: formal proof checking is performed by Lean's kernel, and independent review of the statements, modeling choices and complexity interpretation remains necessary. The author is responsible for the research claims and their presentation.
+
+See [AGENTS.md](AGENTS.md) for contribution requirements. The project makes no claim of improved asymptotic rate or practical performance.

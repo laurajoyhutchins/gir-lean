@@ -167,4 +167,12 @@ theorem countWithScheme_eq_sum_markedReferenceAtOne (s : Scheme I H) (n cap : Na
 #print axioms markedReference_degreeBounds
 #print axioms markedReference_recover
 #print axioms countWithScheme_eq_sum_markedReferenceAtOne
+/-- The unsplit marked decoder uses the same signed term fold on every axis. -/
+def commonMarkedDecoder (s : Scheme I H) (eta : H) (i : I) (x : Nat → Bool) : Poly :=
+  fullFold (s.terms i) x (scalar s.width (s.adviceConstant eta i))
+
+theorem markedDecoder_equiv_common (s : Scheme I H) (eta : H) (axis : Nat) (i : I) (x : Nat → Bool) :
+    PolyEq (markedDecoder s eta axis i x) (commonMarkedDecoder s eta i x) :=
+  markedDecoder_full s eta axis i x
+
 end GIR.Counting
