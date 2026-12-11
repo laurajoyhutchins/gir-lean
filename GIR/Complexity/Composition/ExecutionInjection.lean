@@ -65,7 +65,7 @@ theorem exponential_execution_impossible (H : Nat → Nat)
   have ht := steps_le_of_injection T (2^(H n)) code hinj
   have ha := hN n (le_trans (le_max_left _ _) hn)
   have hb : q * H n + q * H n ≤ n := by
-    simpa only [Nat.mul_assoc, Nat.two_mul] using ha
+    simpa only [Nat.mul_assoc, Nat.two_mul, Nat.add_mul] using ha
   have hnq : 2*q ≤ n := le_trans (le_max_right _ _) hn
   have hmul : q*(H n+1) ≤ n := by
     rw [Nat.mul_add,Nat.mul_one]
