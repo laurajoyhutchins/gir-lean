@@ -67,7 +67,9 @@ Please cite the original paper, the upstream formalizations where relevant, and 
 
 ### AI-assisted research
 
-Laura Joy Hutchins conducted this research with substantial assistance from **OpenAI's GPT models**, the primary AI tools used for mathematical exploration, proof development, Lean implementation, debugging and documentation. **Anthropic's Claude Opus 5.5** provided supplementary feedback, critical examination of proposed arguments and cross-checking of mathematical ideas.
+Laura Hutchins is an electrical engineer and mathematics hobbyist. Recent advances in AI-assisted mathematics using Lean prompted her to try formal mathematical research herself. A particular inspiration was [Levent Alpöge's work with Claude on the Riemann hypothesis and its Dirichlet generalization](https://alpo.ge/remark.pdf), announced on 20 November 2026 with a Lean formalization. That work is credited as inspiration, not a mathematical dependency of GIR.
+
+Hutchins conducted this research with substantial assistance from **OpenAI's GPT models**, the primary AI tools used for mathematical exploration, proof development, Lean implementation, debugging and documentation. **Anthropic's Claude Opus 5.5** provided supplementary feedback, critical examination of proposed arguments and cross-checking of mathematical ideas.
 
 These contributions are separate from the reuse of the labs' published Lean developments. Model-generated feedback is not independent mathematical verification: formal proof checking is performed by Lean's kernel, and independent review of the statements, modeling choices and complexity interpretation remains necessary. The author is responsible for the research claims and their presentation.
 
