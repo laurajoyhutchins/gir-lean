@@ -1,8 +1,19 @@
-# Geographic information retrieval in Lean
+# Geographic Information Retrieval in Lean
 
-A formalization of Noam Mazor and Rafael Pass, [Counting from Geographic Information Retrieval: An Elementary Refutation of ETH](https://eccc.weizmann.ac.il/report/2026/347/) (ECCC TR26-347).
+**Laura Hutchins · Independent research**
 
-**Start with the [mathematical manuscript](blueprint/README.md) and the [independent reviewer guide](docs/REVIEW.md).** The paper develops the retrieval identity, geographic placement, marked-polynomial reconstruction, exact reductions, the growing-parameter resource bound and the final finite-machine theorem.
+Formalizing the Mazor–Pass counting algorithm and its uniform subexponential complexity argument.
+
+| Research resource | Start here |
+| --- | --- |
+| Mathematical paper | [Readable mathematical argument](blueprint/README.md) |
+| Interactive proof blueprint | [Theorem dependency graph and build instructions](blueprint/README.md#build) |
+| Formal verification | [Final theorem, assumptions and kernel replay](docs/REVIEW.md) |
+| Source code | [Reproducible Lean development](#build-and-verify) · [source map](#source-map) |
+
+The rendered PDF and interactive blueprint are produced by the mathematical blueprint workflow. The [public research landing page](https://laurajoyhutchins.github.io/gir-lean/) will link directly to those rendered artifacts once its first deployment succeeds.
+
+The original algorithm is due to Noam Mazor and Rafael Pass, [Counting from Geographic Information Retrieval: An Elementary Refutation of ETH](https://eccc.weizmann.ac.il/report/2026/347/) (ECCC TR26-347).
 
 ## Main result and qualification
 
