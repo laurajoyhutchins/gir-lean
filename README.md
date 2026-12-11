@@ -11,7 +11,7 @@ Formalizing the Mazor–Pass counting algorithm and its uniform subexponential c
 | Formal verification | [Final theorem, assumptions and kernel replay](docs/REVIEW.md) |
 | Source code | [Reproducible Lean development](#build-and-verify) · [source map](#source-map) |
 
-The rendered PDF and interactive blueprint are produced by the mathematical blueprint workflow. The public landing page will link directly to those rendered artifacts once its first deployment succeeds.
+The rendered PDF and interactive blueprint are produced by the mathematical blueprint workflow. The [public research landing page](https://laurajoyhutchins.github.io/gir-lean/) will link directly to those rendered artifacts once its first deployment succeeds.
 
 The original algorithm is due to Noam Mazor and Rafael Pass, [Counting from Geographic Information Retrieval: An Elementary Refutation of ETH](https://eccc.weizmann.ac.il/report/2026/347/) (ECCC TR26-347).
 
