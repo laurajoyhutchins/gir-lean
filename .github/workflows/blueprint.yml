@@ -39,6 +39,7 @@ jobs:
           if grep -E 'LaTeX Warning: (There were undefined references|Citation .* undefined|Reference .* undefined)|Package .* Warning: Citation .* undefined' blueprint/print/print.log; then exit 1; fi
       - name: Assemble research site
         run: |
+          python3 blueprint/site/test_assemble.py
           python3 blueprint/site/assemble.py --revision "$(git rev-parse HEAD)" --repository "${GITHUB_REPOSITORY}" --output "${RUNNER_TEMP}/gir-site"
       - name: Upload rendered blueprint
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
