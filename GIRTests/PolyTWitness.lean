@@ -1,4 +1,4 @@
-import GIR.Complexity.Composition.PolyTWitnessNat
+import GIR.Complexity.Composition.PolyTWitnessInt
 
 namespace GIRTests.PolyTWitness
 open Groundwork Groundwork.TM Turing
@@ -63,5 +63,19 @@ def listReverseWitness : PolyTWitness (fun xs : List Bool => xs.reverse) :=
 
 #eval replay listReverseWitness.fragment (wd ([false, true] : List Bool)) 100000 == some (wd ([true, false] : List Bool))
 #eval replay addWitness.fragment (wd ((2, 3) : Nat × Nat)) 1000000 == some (wd (5 : Nat))
+
+def mulWitness : PolyTWitness (fun p : Nat × Nat => p.1 * p.2) :=
+  PolyTWitness.mul (PolyTWitness.fst PolyTWitness.id') (PolyTWitness.snd PolyTWitness.id')
+
+def divWitness : PolyTWitness (fun p : Nat × Nat => p.1 / p.2) :=
+  PolyTWitness.div (PolyTWitness.fst PolyTWitness.id') (PolyTWitness.snd PolyTWitness.id')
+
+def signedWitness : PolyTWitness (fun p : Int × Int => p.1 + p.2) :=
+  PolyTWitness.addZ (PolyTWitness.fst PolyTWitness.id') (PolyTWitness.snd PolyTWitness.id')
+
+-- Use native execution and compare against the canonical output words.
+#eval replay mulWitness.fragment (wd ((2, 3) : Nat × Nat)) 10000000 == some (wd (6 : Nat))
+#eval replay divWitness.fragment (wd ((7, 2) : Nat × Nat)) 10000000 == some (wd (3 : Nat))
+#eval replay signedWitness.fragment (wd ((-3, 2) : Int × Int)) 10000000 == some (wd (-1 : Int))
 
 end GIRTests.PolyTWitness
