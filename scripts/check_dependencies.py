@@ -50,6 +50,13 @@ for module, path in modules.items():
                 raise SystemExit(f"Missing local import: {module} -> {dep}")
             deps[module].append(dep)
 
+# The public facade is theorem-first; supplemental proofs belong in the
+# maintained verification root or their actual semantic consumers.
+public_imports = re.findall(r"^\s*(?:(?:public|private|meta)\s+)*import\s+(?:all\s+)?([\w.]+)",
+                            modules["GIR"].read_text(), re.M)
+if public_imports != ["GIR.Complexity.Composition.PolyTFinalTheorem"]:
+    raise SystemExit("Public GIR root must import only the canonical acceptance theorem")
+
 visiting, visited, order = set(), set(), []
 def visit(m):
     if m in visiting:
