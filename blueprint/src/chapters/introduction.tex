@@ -59,7 +59,7 @@ can be simulated on a conventional deterministic multitape Turing machine
 with fixed overhead. Reading the binary result and testing positivity
 then gives a \(2^{o(n)}\operatorname{poly}(L(F)+1)\)-time decision
 algorithm for 3-SAT. Under the standard deterministic ETH formulation
-this contradicts ETH. The mathematical implication is distinct from
+of Impagliazzo and Paturi \cite{IP2001}, this contradicts ETH. The mathematical implication is distinct from
 external validation of the underlying formalization.
 
 \section{How the proof works}
@@ -91,11 +91,21 @@ The underlying construction is due to Mazor and Pass
 \cite{OpenAI2026,Anthropic2026}. Their Theorem 1 concerns bounded-occurrence
 counting, Corollary 11 concerns the number of clauses, and Corollary 12
 gives the decision consequence. Their Sections 2--4 introduce marked
-counting and Section 5 provides retrieval. Index coding with side
-information \cite{BarYossef2006} and minrank \cite{Haviv2018} provide
-context. Counting sparsification \cite{Dell2014} is needed for additive
-model counts; a decision-only disjunction as in \cite{IPZ2001} is not
-sufficient without a disjointness or multiplicity argument.
+counting and Section 5 provides retrieval. The intellectual background
+includes the broadcast-channel index coding problem of Birk and Kol
+\cite{BirkKol1998}, the index coding and minrank theory of Bar-Yossef,
+Birk, Jayram and Kol \cite{BarYossef2006}, and the study of minrank by
+Haviv \cite{Haviv2018}. These are historical and conceptual predecessors,
+not additional black-box assumptions of the formal theorem.
+
+The sparsification lemma of Impagliazzo, Paturi and Zane \cite{IPZ2001}
+is a foundational precursor to our reduction. For exact model counting,
+the relevant strengthening is the counting sparsification lemma of
+Dell, Husfeldt, Marx, Taslaman and Wahl\'en
+\cite[Appendix A]{Dell2014}. A disjunction sufficient for decision
+does not by itself preserve the sum of model counts. Our deterministic
+traversal proves the required disjointness, exact count composition and
+resource bounds using the reused and adapted Lean infrastructure.
 
 We also explicitly credit the reused Lean proof infrastructure. OpenAI's
 \texttt{SubexponentialSAT} development supplies selected counting
@@ -106,8 +116,9 @@ framework, \texttt{Stepped} semantics, encoding libraries and
 Turing-machine lowering used in the frozen acceptance argument
 \cite{AnthropicLean2026}. Both developments are cited at their pinned
 source revisions; exact module provenance, compatibility patches and
-Apache-2.0 notices are recorded in the repository. We thank the Lean
-and Mathlib communities for the verification infrastructure. These
+Apache-2.0 notices are recorded in the repository. We thank Leonardo de Moura and Sebastian Ullrich for Lean 4
+\cite{Lean4}, and the mathlib Community for its mathematical library
+\cite{Mathlib2020}. These
 credits distinguish the mathematical construction from the reusable
 formal machinery and the GIR-specific integration.
 
