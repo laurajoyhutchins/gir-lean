@@ -1,4 +1,4 @@
-import GIR.Complexity.Composition.PolyTWitnessFold
+import GIR.Complexity.Composition.PolyTWitnessNat
 
 namespace GIRTests.PolyTWitness
 open Groundwork Groundwork.TM Turing
@@ -54,5 +54,14 @@ def foldWitness : PolyTWitness (fun x : Bool =>
 #guard replay branchWitness.fragment (wd true) 10000 == some (wd false)
 #guard replay foldWitness.fragment (wd false) 100000 == some (wd true)
 #eval replay foldWitness.fragment (wd true) 100000 == some (wd true)
+
+def addWitness : PolyTWitness (fun p : Nat × Nat => p.1 + p.2) :=
+  PolyTWitness.add (PolyTWitness.fst PolyTWitness.id') (PolyTWitness.snd PolyTWitness.id')
+
+def listReverseWitness : PolyTWitness (fun xs : List Bool => xs.reverse) :=
+  PolyTWitness.reverse PolyTWitness.id'
+
+#eval replay listReverseWitness.fragment (wd ([false, true] : List Bool)) 100000 == some (wd ([true, false] : List Bool))
+#eval replay addWitness.fragment (wd (2, 3 : Nat × Nat)) 1000000 == some (wd (5 : Nat))
 
 end GIRTests.PolyTWitness
