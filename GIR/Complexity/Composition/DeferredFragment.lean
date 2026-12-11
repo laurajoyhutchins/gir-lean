@@ -43,7 +43,11 @@ def seq (P Q : DeferredFrag Γ σ) : DeferredFrag Γ σ where
     | .inr l => place Sum.inr none (Q.m l)
 
 @[simp] theorem force_seq (P Q : DeferredFrag Γ σ) :
-    (P.seq Q).force = P.force.seq Q.force := rfl
+    (P.seq Q).force = P.force.seq Q.force := by
+  cases P
+  cases Q
+  unfold seq force Frag.seq
+  rfl
 
 def ofStmt (q : TM2.Stmt Γ Empty σ) : DeferredFrag Γ σ where
   Λ := Unit
@@ -67,7 +71,11 @@ def branch (q : TM2.Stmt Γ Bool σ) (P Q : DeferredFrag Γ σ) : DeferredFrag �
     | .inr (.inr l) => place (fun l => .inr (.inr l)) none (Q.m l)
 
 @[simp] theorem force_branch (q : TM2.Stmt Γ Bool σ) (P Q : DeferredFrag Γ σ) :
-    (branch q P Q).force = Frag.branch q P.force Q.force := rfl
+    (branch q P Q).force = Frag.branch q P.force Q.force := by
+  cases P
+  cases Q
+  unfold branch force Frag.branch
+  rfl
 
 def loop (q : TM2.Stmt Γ Unit σ) (B : DeferredFrag Γ σ) : DeferredFrag Γ σ where
   Λ := Unit ⊕ B.Λ
@@ -80,7 +88,10 @@ def loop (q : TM2.Stmt Γ Unit σ) (B : DeferredFrag Γ σ) : DeferredFrag Γ σ
     | .inr l => place Sum.inr (some (.inl ())) (B.m l)
 
 @[simp] theorem force_loop (q : TM2.Stmt Γ Unit σ) (B : DeferredFrag Γ σ) :
-    (loop q B).force = Frag.loop q B.force := rfl
+    (loop q B).force = Frag.loop q B.force := by
+  cases B
+  unfold loop force Frag.loop
+  rfl
 
 /-- The transition function does not depend on the enumeration at all. -/
 def step (P : DeferredFrag Γ σ) : TM2.Cfg Γ P.Λ σ → Option (TM2.Cfg Γ P.Λ σ) :=
