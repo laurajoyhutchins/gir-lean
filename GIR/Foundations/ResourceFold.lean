@@ -192,3 +192,18 @@ theorem uniform_growth (xs : List α) (step : σ → α → σ)
 
 end ResourceAlgebra
 end GIR
+
+namespace GIR.ResourceAlgebra
+
+/-- Generic finite list sum bound, including the empty list. -/
+theorem sum_le_count_mul (xs : List α) (f : α → Nat) (C : Nat)
+    (h : ∀ x ∈ xs, f x ≤ C) : (xs.map f).sum ≤ xs.length*C := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+    have hx := h x (by simp)
+    have ht := ih (fun y hy => h y (List.mem_cons_of_mem _ hy))
+    simp only [List.map_cons,List.sum_cons,List.length_cons,Nat.add_mul,Nat.one_mul]
+    omega
+
+end GIR.ResourceAlgebra
