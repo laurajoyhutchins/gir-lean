@@ -117,10 +117,13 @@ theorem selector_labels_len (b : List Slot) (W C : Nat)
     obtain ⟨hl,hr,hcl,hcr⟩ := hs s (by simp)
     have h₁ := address s.labels.1 hl hcl
     have h₂ := address s.labels.2 hr hcr
-    change len [s.labels] ≤ _
-    rw [len_cons,len_pair,len_nil]
-    change len s.3.1 ≤ W*(3*C+4)+2 at h₁
-    change len s.3.2 ≤ W*(3*C+4)+2 at h₂
+    rcases s with ⟨edge, block, ⟨left, right⟩, mask⟩
+    have hleft : len left ≤ W*(3*C+4)+2 := h₁
+    have hright : len right ≤ W*(3*C+4)+2 := h₂
+    change len [(left, right)] ≤ _
+    rw [len_cons, len_pair, len_nil]
+    simp only [Prod.fst, Prod.snd]
+    clear h₁ h₂
     omega
 
 /-- Preserve the original block/key multiplicity. This is the existing
