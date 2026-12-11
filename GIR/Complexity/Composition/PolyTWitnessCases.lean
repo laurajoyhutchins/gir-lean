@@ -13,18 +13,8 @@ variable {α β γ δ ε : Type} [Enc α] [Enc β] [Enc γ] [Enc δ] [Enc ε]
 
 /-- Case distinction on a sum, without context. -/
 def sumCore {f : β → δ} {g : γ → δ} (hf : PolyTWitness f) (hg : PolyTWitness g) : PolyTWitness (fun s : β ⊕ γ => s.elim f g) := by
-  let P := hf.deferred
-  let t := fun n : Nat => hf.exponent () * (n+1)^hf.exponent ()
-  let htp := PBWitness.canonical hf.exponent
-  have htm : Monotone t := (PB.mono_bound (hf.exponent ())).2
-  have hP := hf.runs
-  have hPl := hf.lengthBound
-  let Q := hg.deferred
-  let q := fun n : Nat => hg.exponent () * (n+1)^hg.exponent ()
-  let hqp := PBWitness.canonical hg.exponent
-  have hqm : Monotone q := (PB.mono_bound (hg.exponent ())).2
-  have hQ := hg.runs
-  have hQl := hg.lengthBound
+  obtain ⟨P, t, htp, htm, hP, hPl⟩ := hf.elim
+  obtain ⟨Q, q, hqp, hqm, hQ, hQl⟩ := hg.elim
   -- the tag true stands for inr, so g's fragment Q is the branch of the label true
   refine PolyTWitness.ofDeferred ((DeferredFrag.ofFrag unconsF).seq (DeferredFrag.branch PolyT.tagHead Q P)) (t := fun n => (2 * n + 6) + (t n + q n + 1))
     (s := fun n => t n + q n) ?_ (htp.add hqp) (fun x M A B N => ?_) (fun x => ?_)

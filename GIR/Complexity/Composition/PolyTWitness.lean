@@ -118,16 +118,16 @@ def of {f : α → β} (P : Fr) {t s : Nat → Nat}
 /-- A data-valued view matching the existing PolyT.elim proof interface.
 Both the fragment and the polynomial witness remain computational data. -/
 structure Bounds (f : α → β) where
-  fragment : Fr
+  deferred : DeferredFrag (fun _ : Stk => Sym) (Option Sym)
   time : Nat → Nat
   polynomial : PBWitness time
   monotone : Monotone time
   runs : ∀ (x : α) (M A B N : List Sym),
-    fragment.Within (st (wd x ++ M) A B N) (time (len x)) (st (wd (f x) ++ M) A B N)
+    deferred.force.Within (st (wd x ++ M) A B N) (time (len x)) (st (wd (f x) ++ M) A B N)
   lengthBound : ∀ x, len (f x) ≤ time (len x)
 
 def elim {f : α → β} (w : PolyTWitness f) : Bounds f :=
-  ⟨w.fragment, fun n => w.exponent () * (n + 1) ^ w.exponent (),
+  ⟨w.deferred, fun n => w.exponent () * (n + 1) ^ w.exponent (),
     PBWitness.canonical w.exponent, (PB.mono_bound (w.exponent ())).2, w.runs, w.lengthBound⟩
 
 def congr {f g : α → β} (w : PolyTWitness f) (e : ∀ x, f x = g x) : PolyTWitness g where

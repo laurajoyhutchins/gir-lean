@@ -55,18 +55,8 @@ def const (b : β) : PolyTWitness (fun _ : α => b) :=
     (fun x M A B N => (dropW M A B N x).seq (pushW_within M A B N (wd b))) fun _ => le_rfl
 /-- Run the fragment of g, then that of f. -/
 def comp {f : β → γ} {g : α → β} (hf : PolyTWitness f) (hg : PolyTWitness g) : PolyTWitness (fun x => f (g x)) := by
-  let P := hf.deferred
-  let t := fun n : Nat => hf.exponent () * (n+1)^hf.exponent ()
-  let ht := PBWitness.canonical hf.exponent
-  have mt : Monotone t := (PB.mono_bound (hf.exponent ())).2
-  have hP := hf.runs
-  have lP := hf.lengthBound
-  let Q := hg.deferred
-  let s := fun n : Nat => hg.exponent () * (n+1)^hg.exponent ()
-  let hs := PBWitness.canonical hg.exponent
-  have ms : Monotone s := (PB.mono_bound (hg.exponent ())).2
-  have hQ := hg.runs
-  have lQ := hg.lengthBound
+  obtain ⟨P, t, ht, mt, hP, lP⟩ := hf.elim
+  obtain ⟨Q, s, hs, -, hQ, lQ⟩ := hg.elim
   refine PolyTWitness.ofDeferred (Q.seq P) (t := fun n => s n + t (s n)) (s := fun n => t (s n)) (hs.add (ht.comp hs)) (ht.comp hs)
     (fun x M A B N => ?_) fun x => ?_
   · rw [DeferredFrag.force_seq]
@@ -74,18 +64,8 @@ def comp {f : β → γ} {g : α → β} (hf : PolyTWitness f) (hg : PolyTWitnes
   · exact (lP (g x)).trans (mt (lQ x))
 /-- Duplicate x; f on the copy on top; exchange; g on x, now on top; exchange; make the pair. -/
 def prodMk {f : α → β} {g : α → γ} (hf : PolyTWitness f) (hg : PolyTWitness g) : PolyTWitness (fun x => (f x, g x)) := by
-  let P := hf.deferred
-  let t := fun n : Nat => hf.exponent () * (n+1)^hf.exponent ()
-  let ht := PBWitness.canonical hf.exponent
-  have mt : Monotone t := (PB.mono_bound (hf.exponent ())).2
-  have hP := hf.runs
-  have lP := hf.lengthBound
-  let Q := hg.deferred
-  let s := fun n : Nat => hg.exponent () * (n+1)^hg.exponent ()
-  let hs := PBWitness.canonical hg.exponent
-  have ms : Monotone s := (PB.mono_bound (hg.exponent ())).2
-  have hQ := hg.runs
-  have lQ := hg.lengthBound
+  obtain ⟨P, t, ht, -, hP, lP⟩ := hf.elim
+  obtain ⟨Q, s, hs, -, hQ, lQ⟩ := hg.elim
   refine PolyTWitness.ofDeferred ((((( (DeferredFrag.ofFrag dupF).seq P).seq (DeferredFrag.ofFrag swapF)).seq Q).seq (DeferredFrag.ofFrag swapF)).seq (DeferredFrag.ofFrag consF))
     (t := fun n => (3 * n + 3) + t n + (2 * (t n + n) + 4) + s n + (2 * (s n + t n) + 4) + (2 * (t n + s n) + 6))
     (s := fun n => t n + s n + 2)
