@@ -1,4 +1,5 @@
 import GIR.Complexity.Mathematical.ProducerResources
+import GIR.Complexity.Mathematical.UniformCount
 import GIR.Complexity.Mathematical.UniformResourceArithmetic
 
 /-! Common allowance for the scheduled geographic charges and physical
