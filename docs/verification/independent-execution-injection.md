@@ -18,3 +18,7 @@ The last result uses the existing exact orbit/tree correspondence and rare-branc
 4. Audit the transitive declaration dependencies; no use of `theMachine_accepts`, `concreteCounter_runs_uniform`, `wordCounter_narrow`, or an aggregate time bound to define the encoder.
 
 All statements here are candidates until checked by Lean. No claims of full independent acceptance or hosted qualification are made.
+
+## Prepared traversal composition
+
+`ExecutionTraversalInjection.lean` instantiates the exact trace and block-address construction for the real guarded advice/axis/advice/mask controller. A guard rejecting a cursor visit has an empty body trace but still pays one handoff. For A = twice the advice tree's node count, M = twice the mask tree's node count, w = width and a contraction address domain of size B, the complete prepared traversal has address capacity A*(w*(A*(M*(B+1)+1)+1)+1). The premise is a local contraction trace injection, not a resource envelope for the full traversal. The output map contributes no typed transitions; its bit cost is still a compiler obligation. These are unqualified proof candidates pending CI.
