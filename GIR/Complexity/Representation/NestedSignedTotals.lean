@@ -1,6 +1,7 @@
 import GIR.Complexity.Representation.SignedTotals
 import GIR.Counting.AdviceEnumeration
 import GIR.Algebra.PolynomialMass
+import GIR.Foundations.ResourceFold
 
 /-! Adapt the projection/callback-weight pattern of NestedReceipt (#97)
 to the actual two-bucket accumulator. Charge every physical coefficient,
@@ -91,14 +92,8 @@ theorem countSchemeTotals_value (s : Scheme I H) (cap : Nat) :
 private theorem foldl_growth (xs : List α) (step : β → α → β)
     (cost : β → Nat) (z : β) (C : Nat)
     (h : ∀ x ∈ xs, ∀ a, cost (step a x) ≤ cost a+C) :
-    cost (xs.foldl step z) ≤ cost z+xs.length*C := by
-  induction xs generalizing z with
-  | nil => simp
-  | cons x xs ih =>
-    have hz := h x (by simp) z
-    have ht := ih (step z x) (fun y hy => h y (List.mem_cons_of_mem _ hy))
-    simp only [List.foldl_cons,List.length_cons,Nat.add_mul,Nat.one_mul]
-    omega
+    cost (xs.foldl step z) ≤ cost z+xs.length*C :=
+  GIR.ResourceAlgebra.uniform_growth xs step cost z C h
 
 private theorem choices_growth (ds : List (List Int))
     (step : List Int → β → β) (cost : β → Nat) (z : β) (C : Nat)

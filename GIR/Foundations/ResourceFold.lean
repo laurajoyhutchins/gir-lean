@@ -27,6 +27,32 @@ theorem foldl_preserves (Q : A → Prop) (step : A → X → A)
 #print axioms foldl_related
 #print axioms foldl_preserves
 
+/-- Preserve an invariant at the actual ordered prefix, rather than assuming
+closure under arbitrary repetitions of admitted elements. The split of the
+original input is available at every step; the prefix exists only in the
+proof, not as a second executable accumulator. Recovered from #213's
+ordered assignment admission, independently of the physical controller. -/
+theorem foldl_prefix_preserves (P : List X → A → Prop) (step : A → X → A)
+    (xs : List X) (init : A) (hinit : P [] init)
+    (hstep : ∀ pre x rest a, xs = pre ++ x :: rest →
+      P pre a → P (pre ++ [x]) (step a x)) :
+    P xs (xs.foldl step init) := by
+  have walk (rest : List X) : ∀ (pre : List X) (a : A),
+      xs = pre ++ rest → P pre a → P xs (rest.foldl step a) := by
+    induction rest with
+    | nil =>
+      intro pre a he ha
+      simp only [List.append_nil] at he
+      simpa only [he, List.foldl_nil] using ha
+    | cons x rest ih =>
+      intro pre a he ha
+      have hs : xs = (pre ++ [x]) ++ rest := by
+        simpa only [List.append_assoc, List.singleton_append] using he
+      exact ih (pre ++ [x]) (step a x) hs (hstep pre x rest a he ha)
+  exact walk xs [] init rfl hinit
+
+#print axioms foldl_prefix_preserves
+
 /-- A descending finite loop preserves an indexed relation. The equations
 bind the proof to the actual executable loop, not a separately replayed list.
 The invariant may reserve resources for the unprocessed indices. -/
@@ -152,6 +178,38 @@ theorem total_natMax (charge : α → Nat) (xs : List α) :
     change max (charge x) (natMax.total charge xs) =
       max (charge x) ((xs.map charge).foldr max 0)
     rw [ih]
+
+/-- Additive weighted resource accounting for the actual ordered fold.
+Each occurrence contributes its own bound. This is the callback-weight
+principle recovered from #97, expressed through the shared algebra;
+it makes no claim that an arbitrary charge is a physical bit cost. -/
+theorem weighted_growth (xs : List α) (step : σ → α → σ)
+    (charge : α → Nat) (cost : σ → Nat) (z : σ)
+    (h : ∀ x ∈ xs, ∀ a, cost (step a x) ≤ cost a+charge x) :
+    cost (xs.foldl step z) ≤ cost z+(xs.map charge).sum := by
+  have hg := natAdd.foldl_preserves xs step charge
+    (fun a q => cost a ≤ q) z (cost z) (Nat.le_refl _) (by
+      intro x hx a q ha
+      exact Nat.le_trans (h x hx a) (Nat.add_le_add_right ha (charge x)))
+  change cost (xs.foldl step z) ≤ cost z+natAdd.total charge xs at hg
+  rw [total_natAdd] at hg
+  exact hg
+
+theorem uniform_growth (xs : List α) (step : σ → α → σ)
+    (cost : σ → Nat) (z : σ) (C : Nat)
+    (h : ∀ x ∈ xs, ∀ a, cost (step a x) ≤ cost a+C) :
+    cost (xs.foldl step z) ≤ cost z+xs.length*C := by
+  have hg := weighted_growth xs step (fun _ => C) cost z h
+  have hs (ys : List α) : (ys.map (fun _ => C)).sum = ys.length*C := by
+    induction ys with
+    | nil => simp
+    | cons y ys ih =>
+      simp only [List.map_cons,List.sum_cons,ih,List.length_cons,Nat.succ_mul]
+      omega
+  rwa [hs] at hg
+
+#print axioms weighted_growth
+#print axioms uniform_growth
 
 #print axioms foldl_preserves
 #print axioms total_product

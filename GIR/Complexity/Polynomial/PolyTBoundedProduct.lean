@@ -8,7 +8,7 @@ polynomial factors is NOT asserted to have polynomial-size products. -/
 namespace GIR.Complexity.PolyTBoundedProduct
 open Groundwork GIR.Algebra
 
-private theorem list_len_bound {α : Type} [Enc α] (xs : List α) (B : Nat)
+theorem list_len_bound {α : Type} [Enc α] (xs : List α) (B : Nat)
     (h : ∀ x ∈ xs, len x + 2 ≤ B) :
     len xs ≤ xs.length * B + 2 := by
   induction xs with
