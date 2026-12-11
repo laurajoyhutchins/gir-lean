@@ -172,6 +172,7 @@ import GIR.Complexity.Machine.OrderedInnerContract
 import GIR.Complexity.Machine.OrderedPolynomialFold
 import GIR.Complexity.Machine.PrefixAdmission
 import GIR.Complexity.Machine.FramedPolynomialRow
+import GIR.Complexity.Asymptotics.ScheduledDimensionBounds
 import GIR.Complexity.Composition.CoarseStreamEnvelope
 import GIR.Complexity.Mathematical.EnumerationEnvelope
 import GIR.Complexity.Mathematical.PowerEnvelope

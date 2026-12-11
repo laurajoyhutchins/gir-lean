@@ -95,3 +95,26 @@ theorem scheduled_stream_allowance (a b g n : Nat) (f : GIR.CNF.Formula)
 #print axioms scheduled_stream_length
 #print axioms scheduled_stream_allowance
 end GIR.Complexity.ScheduledBatchVolume
+
+/-! Numerical allowances for the preloaded serialized consumer. The machine
+state and trace proofs remain in ScheduledStreamInput. -/
+namespace GIR.Complexity.ScheduledStreamInput
+open GIR.Counting GIR.Algebra GIR.Scheme GIR.Geography GIR.RobustRetrieval
+open OAI.Algorithms.SubexponentialSAT
+open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
+open ScheduledBatchMass ScheduledBatchVolume BatchVolumeArithmetic
+
+def volumeBound (a b g n : Nat) (f : GIR.CNF.Formula) : Nat :=
+  let s := preparedView (scheduledPrepared a b g n f)
+  streamBits s.width (coordinateWidth a b g n f) (scheduledBucketExponent a b g n f+1)
+    (supportBound a b g n f) (batchCount a b g n f)
+
+def timeBound (a b g n : Nat) (f : GIR.CNF.Formula) : Nat :=
+  let s := preparedView (scheduledPrepared a b g n f)
+  streamAllowance (upperExponent (scheduledCap a b g n)+1) s.width (coordinateWidth a b g n f)
+    (scheduledBucketExponent a b g n f+1) (supportBound a b g n f) (batchCount a b g n f)
+
+def inputBound (a b g n : Nat) (f : GIR.CNF.Formula) : Nat :=
+  upperExponent (scheduledCap a b g n)+3+volumeBound a b g n f
+
+end GIR.Complexity.ScheduledStreamInput

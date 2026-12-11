@@ -45,19 +45,6 @@ theorem initial_bits (a b g n : Nat) (f : GIR.CNF.Formula) :
   rw [base_scratch _ _ (by decide) (by decide) (by decide),base_bits] at h
   simpa [initial] using h
 
-def volumeBound (a b g n : Nat) (f : GIR.CNF.Formula) : Nat :=
-  let s := preparedView (scheduledPrepared a b g n f)
-  streamBits s.width (coordinateWidth a b g n f) (scheduledBucketExponent a b g n f+1)
-    (supportBound a b g n f) (batchCount a b g n f)
-
-def timeBound (a b g n : Nat) (f : GIR.CNF.Formula) : Nat :=
-  let s := preparedView (scheduledPrepared a b g n f)
-  streamAllowance (upperExponent (scheduledCap a b g n)+1) s.width (coordinateWidth a b g n f)
-    (scheduledBucketExponent a b g n f+1) (supportBound a b g n f) (batchCount a b g n f)
-
-def inputBound (a b g n : Nat) (f : GIR.CNF.Formula) : Nat :=
-  upperExponent (scheduledCap a b g n)+3+volumeBound a b g n f
-
 theorem initial_bits_le (a b g n : Nat) (f : GIR.CNF.Formula)
     (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
