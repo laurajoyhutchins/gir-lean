@@ -37,7 +37,6 @@ import GIR.Counting.DenseContract
 import GIR.RobustRetrieval.Constant
 
 /- Uniform mathematical bounds. -/
-import GIR.Complexity.Composition.UniformCount
 import GIR.Complexity.Mathematical.UniformResourceEnvelope
 import GIR.Complexity.Mathematical.PolyTScheduledProducts
 import GIR.Complexity.Asymptotics.ScheduledDimensionBounds

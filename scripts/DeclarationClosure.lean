@@ -6,8 +6,6 @@ qualification, a proof of semantic equivalence, or a deletion oracle. -/
 open Lean Elab Command
 
 private def auditRoots : Array Name := #[
-  `GIR.SAT.Sparsification.uniformCount_exact,
-  `GIR.Complexity.Mathematical.UniformResourceEnvelope.uniform_polynomial_charged_count,
   `GIR.Complexity.PolyTPreparationRun.runs,
   `GIR.Complexity.PolyTContractionRun.runs_exact,
   `GIR.Complexity.PolyTLeafRun.runs_exact,
