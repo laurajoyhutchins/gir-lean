@@ -14,44 +14,11 @@ rejected local checks. -/
 namespace GIR.Complexity
 open GIR.Counting GIR.Algebra GIR.Scheme GIR.RobustRetrieval
 
-def domainCard (ds : List (List α)) : Nat := (ds.map List.length).prod
-
-private theorem foldl_charge_sum (xs : List α) (cost : α → Nat) (z : Nat) :
-    xs.foldl (fun acc x => acc + cost x) z = z + (xs.map cost).sum := by
-  induction xs generalizing z with
-  | nil => simp
-  | cons x xs ih => simp [ih,Nat.add_assoc]
-
 private theorem sum_const (xs : List α) (c : Nat) :
     (xs.map fun _ => c).sum = xs.length*c := by
   induction xs with
   | nil => simp
   | cons x xs ih => simp [ih,Nat.add_mul,Nat.add_comm]
-
-theorem foldChoices_charge (ds : List (List α)) (prefixRev : List α)
-    (z c : Nat) :
-    foldChoices (fun _ a => a+c) ds prefixRev z = z+domainCard ds*c := by
-  induction ds generalizing prefixRev z with
-  | nil => simp [foldChoices,domainCard]
-  | cons dom ds ih =>
-    simp only [foldChoices]
-    have he : (fun (a : Nat) (v : α) =>
-        foldChoices (fun _ b => b+c) ds (v::prefixRev) a) =
-        fun a _ => a+domainCard ds*c := by
-      funext a v
-      exact ih (v::prefixRev) a
-    rw [he,foldl_charge_sum,sum_const]
-    simp [domainCard,Nat.mul_assoc]
-
-theorem foldMasks_charge (n cap : Nat) (prefixRev : Mask) (z c : Nat) :
-    foldMasks (fun _ a => a+c) n cap prefixRev z =
-      z+maskLeafCount n cap*c := by
-  induction n generalizing cap prefixRev z with
-  | zero => simp [foldMasks,maskLeafCount]
-  | succ n ih =>
-    by_cases hc : cap = 0
-    · simp [foldMasks,maskLeafCount,ih,hc]
-    · simp [foldMasks,maskLeafCount,ih,hc,Nat.add_mul,Nat.add_assoc]
 
 /-- Same nested traversal as countWithScheme, with a fixed per-axis charge in
 place of the expensive callback. This exposes exact multiplicity and
@@ -191,8 +158,6 @@ theorem maskLeafCount_padded_rate (E D r : Nat) (hE : E ≤ D)
     field_simp
   exact hmon.trans (by simpa only [he,q] using maskLeafCount_rpow_le D (D/r) hq hqD hc)
 
-#print axioms foldChoices_charge
-#print axioms foldMasks_charge
 #print axioms schemeVisitCharge_exact
 #print axioms schemeContractionVisits_exact
 #print axioms clusterAssignmentVisits_eq
