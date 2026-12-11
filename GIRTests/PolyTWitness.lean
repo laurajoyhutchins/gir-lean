@@ -1,4 +1,4 @@
-import GIR.Complexity.Composition.PolyTWitnessBasic
+import GIR.Complexity.Composition.PolyTWitnessFold
 
 namespace GIRTests.PolyTWitness
 open Groundwork Groundwork.TM Turing
@@ -37,5 +37,22 @@ def replay (P : Fr) (input : List Sym) (fuel : Nat) : Option (List Sym) :=
 #eval identity.exponent
 #eval projection.exponent
 #eval replay projection.fragment (wd false) 1000 == some (wd false)
+
+def branchWitness : PolyTWitness (fun x : Bool => bif x then false else true) :=
+  PolyTWitness.cond' identity (PolyTWitness.const false) constant
+
+def listWitness : PolyTWitness (fun _ : Bool => [false, true]) :=
+  PolyTWitness.const [false, true]
+
+/-- A fixed list and an accumulator updated by the current element. -/
+def foldWitness : PolyTWitness (fun x : Bool =>
+    ([false, true] : List Bool).foldl (fun _ e => e) x) :=
+  PolyTWitness.foldl_add listWitness identity (PolyTWitness.snd (PolyTWitness.snd PolyTWitness.id'))
+    (PBWitness.const 1) (by intro x c e he; simp [len, wd, Enc.toV, code])
+
+#guard replay branchWitness.fragment (wd false) 10000 == some (wd true)
+#guard replay branchWitness.fragment (wd true) 10000 == some (wd false)
+#guard replay foldWitness.fragment (wd false) 100000 == some (wd true)
+#eval replay foldWitness.fragment (wd true) 100000 == some (wd true)
 
 end GIRTests.PolyTWitness

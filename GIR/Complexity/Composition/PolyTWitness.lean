@@ -144,12 +144,11 @@ class IsPolyTWitness {α β : Type} [Enc α] [Enc β] (M : Stepped α β) where
   step : PolyTWitness M.step
   out : PolyTWitness M.out
 
-def IsPolyTWitness.toIsPolyT {α β : Type} [Enc α] [Enc β] {M : Stepped α β}
-    (w : IsPolyTWitness M) : IsPolyT M where
-  enc := w.enc
-  carried := w.carried
-  init := w.init.toPolyT
-  step := w.step.toPolyT
-  out := w.out.toPolyT
+@[instance_reducible] def IsPolyTWitness.toIsPolyT {α β : Type} [Enc α] [Enc β] {M : Stepped α β}
+    (w : IsPolyTWitness M) : IsPolyT M := by
+  letI : Enc M.σ := w.enc
+  letI : Carried M.σ := w.carried
+  exact { enc := w.enc, carried := w.carried,
+    init := w.init.toPolyT, step := w.step.toPolyT, out := w.out.toPolyT }
 
 end Groundwork
