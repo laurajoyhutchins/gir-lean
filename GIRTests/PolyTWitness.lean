@@ -80,11 +80,11 @@ def profileReplay (name : String) (make : Unit → Fr) (input expected : List Sy
     | .halt => "halt"
   let built ← IO.monoMsNow
   IO.println s!"{name}: fragment retrieval and entry lookup={built-start}ms ({entryTag})"
-  let prefix := min fuel 1000
+  let prefixFuel := min fuel 1000
   let rawStart ← IO.monoMsNow
-  let raw := replayCount P input prefix false
+  let raw := replayCount P input prefixFuel false
   let rawEnd ← IO.monoMsNow
-  let fast := replayCount P input prefix true
+  let fast := replayCount P input prefixFuel true
   let fastEnd ← IO.monoMsNow
   unless raw == fast do
     throw (IO.userError s!"{name}: compact/raw prefix disagreement")
