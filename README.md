@@ -55,4 +55,12 @@ To build the manuscript and its dependency graph, see [blueprint/README.md](blue
 | Recovered compiler and mathematical support | `vendor/` |
 | Manuscript, theorem correspondence and review | `blueprint/`, `docs/REVIEW.md` |
 
-The original construction is credited to Mazor and Pass and the recovered proof support is attributed in [NOTICE](NOTICE). See [AGENTS.md](AGENTS.md) for contribution requirements. The project makes no claim of improved asymptotic rate or practical performance.
+## Attribution and citation
+
+The geographic information retrieval algorithm is due to **Noam Mazor and Rafael Pass**, [*Counting from Geographic Information Retrieval: An Elementary Refutation of ETH*](https://eccc.weizmann.ac.il/report/2026/347/), ECCC TR26-347, 25 November 2026. This independent formalization does not claim priority for their construction.
+
+The proof also builds on Lean developments released by **OpenAI** ([openai/math](https://github.com/openai/math/tree/4eaee87548250b2682affda7d05d947c05554bae/lean/OAI/Algorithms/SubexponentialSAT), exact disjoint counting sparsification and related arithmetic/resource infrastructure) and **Anthropic** ([anthropics/formal-math](https://github.com/anthropics/formal-math/tree/6bb031d7ecd6f25331359cd20e5d4333f389da9b/eth), notably the `PolyT` certified polynomial-time compilation, `Stepped` execution model and Turing-machine lowering infrastructure used in the frozen acceptance proof). We thank the Lean and Mathlib communities for the foundational verification tools.
+
+Please cite the original paper, the upstream formalizations where relevant, and this repository for its GIR-specific formalization. See [CITATION.cff](CITATION.cff), [NOTICE](NOTICE), [OpenAI source provenance](vendor/SOURCES.json), and [Anthropic source provenance](vendor/anthropic/SOURCES.json) for precise credits and licensing.
+
+ See [AGENTS.md](AGENTS.md) for contribution requirements. The project makes no claim of improved asymptotic rate or practical performance.
