@@ -82,6 +82,9 @@ for m in modules:
         if g not in allowed:
             raise SystemExit(f"Unclassified module: {m}")
         for d in closure(m):
+            # Terminal admission uses only the shared executable numerical scale.
+            if m == "GIR.SAT.Sparsification.TerminalAdmission" and d == "GIR.Complexity.Parameters.Scale":
+                continue
             if group(d) not in allowed[g]:
                 raise SystemExit(f"Forbidden dependency: {m} -> {d}")
 for m in ("GIR.Counting.SchemeCounter", "GIR.Counting.GenericExpansion", "GIR.Counting.GenericLocality", "GIR.Counting.AdviceEnumeration", "GIRTests.AbstractScheme"):

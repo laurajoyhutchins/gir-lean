@@ -117,8 +117,7 @@ theorem schemeClusterSum_expansion (s : Scheme I H) (eta gamma : H)
     (axis color : Nat) (selected : List (I × Bool)) :
     schemeClusterSum s eta gamma axis color selected =
       sumPolys (schemeContributions s eta gamma axis color selected) := by
-  simp only [schemeClusterSum_unfold]
-  unfold sumPolys schemeContributions
+  unfold schemeClusterSum sumPolys schemeContributions
   exact fold_conditional _ _ _ _
 
 /-- The exact scalar returned by contract is the owned coefficient sum

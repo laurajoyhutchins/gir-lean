@@ -18,8 +18,8 @@ theorem evalRaw_eq (F : CNF) (bits : Word) : evalRaw (raw F) bits = satisfies F 
 
 def tally (r : Raw) (xs : List Word) : Nat := (xs.filter (evalRaw r)).length
 
-theorem tally_exact (F : CNF) : tally (raw F) (assignments F.n) = modelCount F := by
-  unfold tally modelCount
+theorem tally_exact (F : CNF) : tally (raw F) (assignments F.n) = cnfCount F := by
+  unfold tally cnfCount
   congr 1
   apply congrArg (fun f : Word → Bool => (assignments F.n).filter f)
   funext bits
@@ -89,10 +89,10 @@ theorem wide_reaches (r : Raw) (k j : Nat) :
     rw [he]
     exact h.mono le_rfl (le_max_right _ _)
 
-theorem wide_runs (F : CNF) : ∃ S, wide.Runs (raw F) F.n S (modelCount F) := by
+theorem wide_runs (F : CNF) : ∃ S, wide.Runs (raw F) F.n S (cnfCount F) := by
   obtain ⟨S,h⟩ := wide_reaches (raw F) F.n 0
   refine ⟨S,?_⟩
-  change wide.Reaches S (modelCount F) (raw F,F.n,assignments 0) F.n
+  change wide.Reaches S (cnfCount F) (raw F,F.n,assignments 0) F.n
   simpa only [Nat.zero_add,tally_exact] using h
 
 -- Only the width-three computation is a parameter. Parsing, branch selection,
@@ -147,7 +147,7 @@ theorem counter_narrow_runs (body : Stepped Raw Nat) (F : CNF) (hw : width3 F)
   exact left_reaches body h
 
 theorem counter_wide_runs (body : Stepped Raw Nat) (F : CNF) (hw : ¬ width3 F) :
-    ∃ T S, (counter body).Runs (encodeCNF F) T S (modelCount F) := by
+    ∃ T S, (counter body).Runs (encodeCNF F) T S (cnfCount F) := by
   obtain ⟨S,h⟩ := wide_runs F
   have hn : narrow (raw F) = false := by
     cases he : narrow (raw F)
@@ -155,7 +155,7 @@ theorem counter_wide_runs (body : Stepped Raw Nat) (F : CNF) (hw : ¬ width3 F) 
     · exact False.elim (hw ((narrow_exact F).mp he))
   refine ⟨F.n,S+1,?_⟩
   unfold Stepped.Runs
-  change (counter body).Reaches (S+1) (modelCount F) (if narrow (parse (encodeCNF F)) then .inl (body.init (parse (encodeCNF F))) else .inr (wide.init (parse (encodeCNF F)))) F.n
+  change (counter body).Reaches (S+1) (cnfCount F) (if narrow (parse (encodeCNF F)) then .inl (body.init (parse (encodeCNF F))) else .inr (wide.init (parse (encodeCNF F)))) F.n
   rw [parse_exact, hn]
   exact right_reaches body h
 
@@ -168,7 +168,7 @@ theorem accepts_of_body_runs
     (K d c : Nat) (f g : Nat → Nat)
     (hf : SublinearExponent f) (hg : SublinearExponent g)
     (bodyRuns : ∀ F : CNF, width3 F →
-      ∃ T S : Nat, body.Runs (raw F) T S (modelCount F) ∧
+      ∃ T S : Nat, body.Runs (raw F) T S (cnfCount F) ∧
         T ≤ K*(F.n+(encodeCNF F).length+3)^d*2^(f F.n) ∧
         S ≤ K*(F.n+(encodeCNF F).length+3)^d*2^(g F.n))
     (lower : ∀ (F : CNF) (T S b : Nat),

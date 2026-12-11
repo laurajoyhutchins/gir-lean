@@ -43,10 +43,10 @@ theorem assignments_nodup (n : Nat) : (assignments n).Nodup := by
       change List.Disjoint [false::a,true::a] [false::b,true::b]
       simp [List.disjoint_left,hab]
 
-theorem count_eq (F : CNF) : rawCount (girInput F) = modelCount F := by
+theorem count_eq (F : CNF) : rawCount (girInput F) = cnfCount F := by
   classical
   rw [rawCount_eq_listModelCount,input_eq]
-  unfold listModelCount modelCount
+  unfold listModelCount cnfCount
   let p := satisfies F
   have hPred (w : Word) : evalList (fun j => w[j]!) (raw F).2 = p w := by
     change _ = satisfies F w

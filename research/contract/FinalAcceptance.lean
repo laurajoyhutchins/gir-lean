@@ -25,11 +25,11 @@ theorem accepts_of_runs
     (K d c : Nat) (f g : Nat → Nat)
     (hf : SublinearExponent f) (hg : SublinearExponent g)
     (widthThreeRuns : ∀ F : CNF, width3 F →
-      ∃ T S : Nat, counter.Runs (encodeCNF F) T S (modelCount F) ∧
+      ∃ T S : Nat, counter.Runs (encodeCNF F) T S (cnfCount F) ∧
         T ≤ K*(F.n+(encodeCNF F).length+3)^d*2^(f F.n) ∧
         S ≤ K*(F.n+(encodeCNF F).length+3)^d*2^(g F.n))
     (wideRuns : ∀ F : CNF, ¬ width3 F →
-      ∃ T S : Nat, counter.Runs (encodeCNF F) T S (modelCount F))
+      ∃ T S : Nat, counter.Runs (encodeCNF F) T S (cnfCount F))
     (lower : ∀ (F : CNF) (T S b : Nat),
       counter.Runs (encodeCNF F) T S b →
       HaltsWithin theMachine (encodeCNF F) (encodeAnswer b)
@@ -40,9 +40,9 @@ theorem accepts_of_runs
   · intro F _
     by_cases hw : width3 F
     · obtain ⟨T,S,hRun,_,_⟩ := widthThreeRuns F hw
-      exact ⟨_,lower F T S (modelCount F) hRun⟩
+      exact ⟨_,lower F T S (cnfCount F) hRun⟩
     · obtain ⟨T,S,hRun⟩ := wideRuns F hw
-      exact ⟨_,lower F T S (modelCount F) hRun⟩
+      exact ⟨_,lower F T S (cnfCount F) hRun⟩
   · intro p q hp hq
     let D := (d+1)*(c+1)
     let H := fun n => f n+c*g n
@@ -53,7 +53,7 @@ theorem accepts_of_runs
     refine ⟨C,D,hC,?_⟩
     intro F hw
     obtain ⟨T,S,hRun,hT,hS⟩ := widthThreeRuns F hw
-    obtain ⟨run⟩ := lower F T S (modelCount F) hRun
+    obtain ⟨run⟩ := lower F T S (cnfCount F) hRun
     have hBudget := host_bound K d c F.n (encodeCNF F).length T S
       (f F.n) (g F.n) hT hS
     exact ⟨⟨run.toEvalsTo,run.steps_le_m.trans

@@ -1,7 +1,7 @@
 /- Public proof root: exact counting, uniform mathematical resources and
    the actual typed executable. The generic compiler owns machine lowering.
    Legacy manually refined machines are not part of this proof root.
-   No final ETH theorem is asserted. -/
+   The frozen V1 acceptance theorem is imported below. -/
 import GIR.CNF.Semantics
 import GIR.Geography.Certification
 import GIR.Geography.SplitAdviceSoundness
@@ -52,3 +52,4 @@ import GIR.Complexity.Composition.PolyTLeafResources
 import GIR.Complexity.Composition.PolyTUniformHost
 import GIR.Complexity.Composition.PolyTPreparedDimensions
 import GIR.Complexity.Composition.PolyTScheduledResource
+import GIR.Complexity.Composition.PolyTFinalTheorem

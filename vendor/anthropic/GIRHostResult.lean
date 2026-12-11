@@ -57,20 +57,19 @@ theorem outputs {H : FrIO} {x : List Bool} {y : List Sym} {t : ℕ}
 
 end ResultHost
 
-/-- One fixed machine for all runs of a typed computation. The output
-is the existing tree word of its successful result, not a new encoding.
-For Nat, this is the framed binary representation of some b. -/
-theorem exists_tm_result {β : Type} [Enc β]
+/-- Expose the existing result host fragment and its output-length bound, so
+canonical output decoding can be composed with the same verified run. -/
+theorem exists_frag_result {β : Type} [Enc β]
     (M : Stepped (List Bool) β) [IsPolyT M] :
-    ∃ (N : TM2ComputableAux Bool Sym) (c : ℕ), (∀ k, Finite (N.tm.Γ k)) ∧
+    ∃ (P : Host.FrIO) (c : ℕ),
       ∀ (x : List Bool) (T S : ℕ) (b : β), M.Runs x T S b →
-        Nonempty (TM2OutputsInTime N.tm (x.map N.inputAlphabet.invFun)
-          (some ((wd (some b)).map N.outputAlphabet.invFun))
-          (c * (T + 1) * (x.length + S + 1) ^ c)) := by
+        P.Within (withIO x (st [] [] [] [])) (c * (T + 1) * (x.length + S + 1) ^ c)
+          (withIO [] (st (wd (some b)) [] [] [])) ∧
+        (wd (some b)).length ≤ c * (T + 1) * (x.length + S + 1) ^ c := by
   obtain ⟨Pi, tI, pI, mI, hI, -⟩ := (IsPolyT.init (M := M)).elim
   obtain ⟨Ps, tS, pS, mS, hS, -⟩ := (IsPolyT.step (M := M)).elim
   obtain ⟨Po, tO, pO, mO, hO, -⟩ := (terminalMarker_poly M).elim
-  obtain ⟨Pr, tR, pR, mR, hR, -⟩ := (IsPolyT.out (M := M)).elim
+  obtain ⟨Pr, tR, pR, mR, hR, hlenR⟩ := (IsPolyT.out (M := M)).elim
   let L : ℕ → ℕ := fun n => 7 * (n + 2)
   let K : ℕ → ℕ := fun n => 3 * L n + 3 + tO (L n)
   let G : ℕ → ℕ := fun n => 1 + (tS (L n) + K n)
@@ -84,11 +83,7 @@ theorem exists_tm_result {β : Type} [Enc β]
       ((pI.comp (((PB.const 3).mul PB.id').add (PB.const 2))).add pK)
     (((pA.add (PB.const 1)).add (pR.comp pL)).add (PB.const 1)).add pG
   obtain ⟨c,hc⟩ := pQ
-  refine ⟨⟨ResultHost.tmOf (ResultHost.prog Pi Ps Po Pr), Equiv.refl _, Equiv.refl _⟩,
-    c, fun k => ?_, fun x T S b hr => ?_⟩
-  · rcases k with _ | k
-    · exact inferInstanceAs (Finite Bool)
-    · exact inferInstanceAs (Finite Sym)
+  refine ⟨ResultHost.prog Pi Ps Po Pr, c, fun x T S b hr => ?_⟩
   · let n := x.length + S
     have hL : ∀ s : M.σ, size s ≤ S → len s ≤ L n := by
       intro s hs
@@ -127,16 +122,39 @@ theorem exists_tm_result {β : Type} [Enc β]
       omega
     have hm := Nat.mul_le_mul_left T hG
     have he : c*(T+1)*(n+1)^c = T*(c*(n+1)^c)+c*(n+1)^c := by ring
-    change Nonempty (TM2OutputsInTime (ResultHost.tmOf (ResultHost.prog Pi Ps Po Pr))
-      (x.map id) (some ((wd (some b)).map id)) (c*(T+1)*(n+1)^c))
-    refine ResultHost.outputs (h.mono ?_) (List.map_id x) (List.map_id (wd (some b)))
-    rw [he]
-    dsimp [Q] at hq
-    dsimp [G,K] at hG hm hq
-    have hlen := len_bools x
-    have hinit' := hL (M.init x) hi
-    dsimp [n, L] at *
-    omega
+    change (ResultHost.prog Pi Ps Po Pr).Within _ (c*(T+1)*(n+1)^c) _ ∧
+      (wd (some b)).length ≤ c*(T+1)*(n+1)^c
+    refine ⟨h.mono ?_, ?_⟩
+    · rw [he]
+      dsimp [Q] at hq
+      dsimp [G,K] at hG hm hq
+      have hlen := len_bools x
+      have hinit' := hL (M.init x) hi
+      dsimp [n, L] at *
+      omega
+    · have hs := hlenR s'
+      rw [hout] at hs
+      have hz : (wd (some b)).length ≤ tR (L n) := hs.trans gr
+      have hq' : tR (L n) ≤ c*(n+1)^c := by dsimp [Q] at hq; omega
+      rw [he]
+      exact (hz.trans hq').trans (Nat.le_add_left _ _)
 
+/-- The original public finite-alphabet result, obtained from the same fragment. -/
+theorem exists_tm_result {β : Type} [Enc β]
+    (M : Stepped (List Bool) β) [IsPolyT M] :
+    ∃ (N : TM2ComputableAux Bool Sym) (c : ℕ), (∀ k, Finite (N.tm.Γ k)) ∧
+      ∀ (x : List Bool) (T S : ℕ) (b : β), M.Runs x T S b →
+        Nonempty (TM2OutputsInTime N.tm (x.map N.inputAlphabet.invFun)
+          (some ((wd (some b)).map N.outputAlphabet.invFun))
+          (c * (T + 1) * (x.length + S + 1) ^ c)) := by
+  obtain ⟨P,c,hr⟩ := exists_frag_result M
+  refine ⟨⟨ResultHost.tmOf P, Equiv.refl _, Equiv.refl _⟩, c, ?_, ?_⟩
+  · intro k; cases k
+    · exact inferInstanceAs (Finite Bool)
+    · exact inferInstanceAs (Finite Sym)
+  · intro x T S b h
+    exact ResultHost.outputs (hr x T S b h).1 (List.map_id x) (List.map_id (wd (some b)))
+
+#print axioms exists_frag_result
 #print axioms exists_tm_result
 end Groundwork
