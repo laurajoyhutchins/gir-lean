@@ -65,4 +65,10 @@ The proof also builds on Lean developments released by **OpenAI** ([openai/math]
 
 Please cite the original paper, the upstream formalizations where relevant, and this repository for its GIR-specific formalization. See [CITATION.cff](CITATION.cff), [NOTICE](NOTICE), [OpenAI source provenance](vendor/SOURCES.json), and [Anthropic source provenance](vendor/anthropic/SOURCES.json) for precise credits and licensing.
 
+### AI-assisted research
+
+Laura Joy Hutchins conducted this research with substantial assistance from **OpenAI's GPT models**, the primary AI tools used for mathematical exploration, proof development, Lean implementation, debugging and documentation. **Anthropic's Claude Opus 5.5** provided supplementary feedback, critical examination of proposed arguments and cross-checking of mathematical ideas.
+
+These contributions are separate from the reuse of the labs' published Lean developments. Model-generated feedback is not independent mathematical verification: formal proof checking is performed by Lean's kernel, and independent review of the statements, modeling choices and complexity interpretation remains necessary. The author is responsible for the research claims and their presentation.
+
 See [AGENTS.md](AGENTS.md) for contribution requirements. The project makes no claim of improved asymptotic rate or practical performance.
