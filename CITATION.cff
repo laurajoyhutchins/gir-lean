@@ -3,7 +3,8 @@ message: "Cite Mazor and Pass for the algorithm, OpenAI and Anthropic for the re
 title: "Geographic information retrieval in Lean"
 type: software
 authors:
-  - name: "GIR Lean contributors"
+  - family-names: Hutchins
+    given-names: Laura
 repository-code: "https://github.com/laurajoyhutchins/gir-lean"
 references:
   - type: report
