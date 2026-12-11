@@ -63,4 +63,4 @@ The proof also builds on Lean developments released by **OpenAI** ([openai/math]
 
 Please cite the original paper, the upstream formalizations where relevant, and this repository for its GIR-specific formalization. See [CITATION.cff](CITATION.cff), [NOTICE](NOTICE), [OpenAI source provenance](vendor/SOURCES.json), and [Anthropic source provenance](vendor/anthropic/SOURCES.json) for precise credits and licensing.
 
- See [AGENTS.md](AGENTS.md) for contribution requirements. The project makes no claim of improved asymptotic rate or practical performance.
+See [AGENTS.md](AGENTS.md) for contribution requirements. The project makes no claim of improved asymptotic rate or practical performance.
