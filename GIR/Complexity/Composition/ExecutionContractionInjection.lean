@@ -163,7 +163,7 @@ theorem bind_exactTrace {α β γ : Type} [HasSize α]
     rw [ho]
     exact bind_trace_right h'
   | @step s xs b hn ht ih =>
-    obtain ⟨zs,hz,hl⟩ := ih
+    obtain ⟨zs,hz,hl⟩ := ih h'
     refine ⟨.inl (a,s)::zs,?_,by simp only [List.length_cons,hl]; omega⟩
     apply ExactTrace.step rfl
     change ExactTrace (bind M N)
