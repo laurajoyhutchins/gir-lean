@@ -2,6 +2,7 @@
 from collections import deque
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from graphlib import TopologicalSorter
+from mathlib_imports import imports as parse_imports
 import json
 import os
 from pathlib import Path
@@ -36,8 +37,49 @@ def replay_graph(graph, check, jobs):
                 sorter.done(running.pop(future))
 
 
+def project_sources(graph):
+    """Map each local module to its actual source root and Lake options."""
+    sources = {name: (ROOT / (name.replace(".", "/") + ".lean"), ROOT, ())
+               for name in graph}
+
+    def register(path, source_root, options):
+        name = ".".join(path.relative_to(source_root).with_suffix("").parts)
+        if name in sources:
+            raise RuntimeError(f"Duplicate local module: {name}")
+        sources[name] = (path, source_root, options)
+
+    vendor = ROOT / "vendor"
+    oai_options = ("-DautoImplicit=false",)
+    register(vendor / "OAI.lean", vendor, oai_options)
+    for path in sorted((vendor / "OAI").rglob("*.lean")):
+        register(path, vendor, oai_options)
+    for directory, options in (
+        (vendor / "anthropic", ("-DautoImplicit=false", "-DrelaxedAutoImplicit=false")),
+        (ROOT / "research/contract", ()),
+    ):
+        for path in sorted(directory.rglob("*.lean")):
+            register(path, directory, options)
+    return sources
+
+
+def expand_local_graph(graph, sources, extra_roots=()):
+    """Replay local compiler/contract dependencies, even across source roots."""
+    result = {}
+    pending = deque([*graph, *extra_roots])
+    while pending:
+        name = pending.popleft()
+        if name in result:
+            continue
+        source, _, _ = sources[name]
+        deps = set(graph.get(name, ()))
+        deps.update(dep for dep in parse_imports(source.read_text()) if dep in sources)
+        result[name] = sorted(deps)
+        pending.extend(result[name])
+    return result
+
+
 def isolated_env(out, external_path):
-    """Keep pinned external packages and OAI; exclude the root build library."""
+    """Allow pinned external packages, never any prebuilt local artifacts."""
     project_lib = (ROOT / ".lake/build/lib/lean").resolve()
     external = []
     for entry in external_path.split(os.pathsep):
@@ -46,19 +88,11 @@ def isolated_env(out, external_path):
         path = Path(entry).resolve()
         if path == project_lib:
             continue
-        # Fail closed on any additional search path from the root build.
         if path.is_relative_to((ROOT / ".lake/build").resolve()):
             raise RuntimeError(f"Unexpected project build search path: {path}")
         external.append(str(path))
-    # Preserve the existing trust boundary: OAI is source-pinned and
-    # Lake-built; GIR and GIRTests are independently replayed from source.
-    vendor_path = out / "vendor"
-    vendor_path.mkdir()
-    for artifact in project_lib.glob("OAI*"):
-        if artifact.name == "OAI" or artifact.name.startswith("OAI."):
-            (vendor_path / artifact.name).symlink_to(artifact)
     env = dict(os.environ)
-    env["LEAN_PATH"] = os.pathsep.join([str(out), str(vendor_path), *external])
+    env["LEAN_PATH"] = os.pathsep.join([str(out), *external])
     return env
 
 
@@ -69,6 +103,9 @@ def main():
         raise ValueError("GIR_REPLAY_JOBS must be positive")
     graph = json.loads(subprocess.check_output(
         [sys.executable, "scripts/check_dependencies.py", "--graph"], text=True))
+    sources = project_sources(graph)
+    roots = [name for name in ("OAI", "AnthropicProbe") if name in sources]
+    graph = expand_local_graph(graph, sources, roots)
     order = list(TopologicalSorter(graph).static_order())
     external_path = subprocess.check_output(
         ["lake", "env", "printenv", "LEAN_PATH"], text=True).strip()
@@ -82,8 +119,11 @@ def main():
             rel = name.replace(".", "/")
             target = out / (rel + ".olean")
             target.parent.mkdir(parents=True, exist_ok=True)
+            source, source_root, options = sources[name]
+            with lock:
+                print(f"Starting {name}", flush=True)
             result = subprocess.run(
-                ["lean", "-o", str(target), rel + ".lean"], env=env,
+                ["lean", f"--root={source_root}", *options, "-o", str(target), str(source)], env=env,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             with lock:
                 print(f"Checking {name}", flush=True)

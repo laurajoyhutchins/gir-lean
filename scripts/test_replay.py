@@ -1,7 +1,9 @@
 """Scheduler tests: dependencies, bounded concurrency, and fail-closed behavior."""
 import threading
 import unittest
-from replay import replay_graph
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from replay import replay_graph, expand_local_graph
 
 
 class ReplayTests(unittest.TestCase):
@@ -36,6 +38,30 @@ class ReplayTests(unittest.TestCase):
         seen = []
         replay_graph({"A": [], "B": ["A"], "C": ["B"]}, seen.append, 1)
         self.assertEqual(seen, ["A", "B", "C"])
+
+    def test_cross_root_dependencies_replayed(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sources = {}
+            for name, body in {
+                "GIR": "import Contract\n",
+                "Contract": "import Compiler\nimport GIR.Core\n",
+                "Compiler": "import Mathlib.Data.Nat.Basic\n",
+                "GIR.Core": "",
+                "Unused": "",
+            }.items():
+                path = root / (name + ".lean")
+                path.write_text(body)
+                sources[name] = (path, root, ())
+            graph = expand_local_graph({"GIR": [], "GIR.Core": []}, sources)
+            self.assertEqual(graph, {
+                "GIR": ["Contract"], "GIR.Core": [],
+                "Contract": ["Compiler", "GIR.Core"], "Compiler": [],
+            })
+            seen = []
+            replay_graph(graph, seen.append, 1)
+            self.assertLess(seen.index("Compiler"), seen.index("Contract"))
+            self.assertLess(seen.index("Contract"), seen.index("GIR"))
 
     def test_cycle_rejected(self):
         with self.assertRaises(ValueError):

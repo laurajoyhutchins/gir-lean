@@ -14,7 +14,9 @@ run_cmd do
       let moduleName := env.header.moduleNames[idx.toNat]!
       if (#[`GIR, `GIRTests, `ToTuring, `StepMachines, `Groundwork, `AnthropicProbe,
             `GIRHostSize, `GIRHostTerminal, `GIRHostResult, `GIRSignedFold,
-            `StepMachineStatements, `NetworkStatements, `ThreeSatStatement] : Array Name).any
+            `StepMachineStatements, `NetworkStatements, `ThreeSatStatement,
+            `FrozenContract, `ContractInput, `FinalAcceptance, `RawCounter,
+            `ContractGIRBridge, `CounterTests] : Array Name).any
             (fun pfx => pfx.isPrefixOf moduleName) then acc.push name else acc
     | none => acc) (#[] : Array Name)
   if names.isEmpty then

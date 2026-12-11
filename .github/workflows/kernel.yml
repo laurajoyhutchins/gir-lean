@@ -19,7 +19,8 @@ jobs:
       contains(github.event.pull_request.labels.*.name, 'qualify-full') ||
       (!github.event.pull_request.draft && github.base_ref == 'main')
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # A clean build plus independent source replay includes the full local compiler.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
