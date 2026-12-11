@@ -60,8 +60,7 @@ def div {f g : α → ℕ} (hf : PolyTWitness f) (hg : PolyTWitness g) :
 def mod {f g : α → ℕ} (hf : PolyTWitness f) (hg : PolyTWitness g) :
     PolyTWitness (fun x => f x % g x) := by
   let h := divFold hf hg
-  let h' : PolyTWitness (fun x => if g x = 0 then f x else ((Nat.bits (f x)).reverse.foldl (PolyT.divStep (g x)) (0, 0)).2) := by
-    fun_prop
+  let h' : PolyTWitness (fun x => if g x = 0 then f x else ((Nat.bits (f x)).reverse.foldl (PolyT.divStep (g x)) (0, 0)).2) := ite' (decide_eq hg (const 0)) hf (snd h)
   refine h'.congr fun x => ?_
   split_ifs with h0
   · rw [h0, Nat.mod_zero]

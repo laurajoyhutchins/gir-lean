@@ -17,14 +17,14 @@ variable {α β γ δ ε : Type} [Enc α] [Enc β] [Enc γ] [Enc δ] [Enc ε]
 def rep {f : α → ℤ} (hf : PolyTWitness f) : PolyTWitness (fun x => (PolyT.sgn (f x), (f x).natAbs)) :=
   of_wd hf id (fun _ => rfl) fun _ => rfl
 
-def PolyT.sgn' {f : α → ℤ} (hf : PolyTWitness f) : PolyTWitness (fun x => PolyT.sgn (f x)) :=
+def sgn' {f : α → ℤ} (hf : PolyTWitness f) : PolyTWitness (fun x => PolyT.sgn (f x)) :=
   (rep hf).fst
 
 def natAbs {f : α → ℤ} (hf : PolyTWitness f) :
     PolyTWitness (fun x => (f x).natAbs) :=
   (rep hf).snd
 
-def PolyT.mkZ' {s : α → Bool} {n : α → ℕ} (hs : PolyTWitness s) (hn : PolyTWitness n) :
+def mkZ' {s : α → Bool} {n : α → ℕ} (hs : PolyTWitness s) (hn : PolyTWitness n) :
     PolyTWitness (fun x => PolyT.mkZ (s x) (n x)) := by
   let h : PolyTWitness (fun x => (s x && decide (n x ≠ 0), n x)) :=
     prodMk (and' hs (decide_ne hn (const 0))) hn
@@ -36,7 +36,7 @@ def PolyT.mkZ' {s : α → Bool} {n : α → ℕ} (hs : PolyTWitness s) (hn : Po
 
 def natCast {f : α → ℕ} (hf : PolyTWitness f) :
     PolyTWitness (fun x => (f x : ℤ)) :=
-  (PolyT.mkZ' (const false) hf).congr fun _ => rfl
+  (mkZ' (const false) hf).congr fun _ => rfl
 
 def toNat {f : α → ℤ} (hf : PolyTWitness f) :
     PolyTWitness (fun x => (f x).toNat) := by
@@ -75,13 +75,13 @@ def mulZ {f g : α → ℤ} (hf : PolyTWitness f) (hg : PolyTWitness g) :
 
 def decide_ltZ {f g : α → ℤ} (hf : PolyTWitness f) (hg : PolyTWitness g) :
     PolyTWitness (fun x => decide (f x < g x)) :=
-  (PolyT.sgn' (subZ hf hg)).congr fun x => by
+  (sgn' (subZ hf hg)).congr fun x => by
     simp only [PolyT.sgn, decide_eq_decide]
     omega
 
 def decide_leZ {f g : α → ℤ} (hf : PolyTWitness f) (hg : PolyTWitness g) :
     PolyTWitness (fun x => decide (f x ≤ g x)) :=
-  (not' (PolyT.sgn' (subZ hg hf))).congr fun x => by
+  (not' (sgn' (subZ hg hf))).congr fun x => by
     by_cases h : f x ≤ g x
     · have h' : ¬ (g x - f x < 0) := by omega
       simp [PolyT.sgn, h, h']
