@@ -108,6 +108,26 @@ unregistered_tests = sorted(m for m in modules
 if unregistered_tests:
     raise SystemExit("Unregistered test modules: " + ", ".join(unregistered_tests))
 
+# The canonical repository contains the proof closure and explicitly
+# maintained public/verification roots, not disconnected research leftovers.
+# The archived manifest is a historical source inventory, not a hash
+# certificate for current HEAD. Preserve its local GIR modules as roots
+# too because some compiler imports cross Lake source-root boundaries.
+manifest = json.loads((root / "docs/verification/frozen-acceptance-source-manifest.json").read_text())
+acceptance_modules = {
+    item["path"].removesuffix(".lean").replace("/", ".")
+    for item in manifest["sources"] if item["path"].startswith("GIR/")
+}
+missing_acceptance = acceptance_modules - modules.keys()
+if missing_acceptance:
+    raise SystemExit("Missing frozen acceptance modules: " + ", ".join(sorted(missing_acceptance)))
+retained = {"GIR", "GIRTests"} | acceptance_modules
+for m in tuple(retained):
+    retained.update(closure(m))
+orphans = sorted(set(modules) - retained)
+if orphans:
+    raise SystemExit("Disconnected source modules: " + ", ".join(orphans))
+
 if "--graph" in sys.argv:
     print(json.dumps(deps, sort_keys=True))
 elif "--order" in sys.argv:
