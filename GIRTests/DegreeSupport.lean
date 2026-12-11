@@ -51,7 +51,8 @@ example (xs : List (Nat × Nat)) (init : Nat × Nat) :
     (fun s q => s = q) init init rfl
     (fun x _ s q hs => by subst s; rfl)
   simpa only [GIR.ResourceAlgebra.total_product, GIR.ResourceAlgebra.total_natAdd,
-    GIR.ResourceAlgebra.total_natMax] using h
+    GIR.ResourceAlgebra.total_natMax, GIR.ResourceAlgebra.product,
+    GIR.ResourceAlgebra.natAdd, GIR.ResourceAlgebra.natMax, id_eq] using h
 
 example : (GIR.ResourceAlgebra.natAdd.product GIR.ResourceAlgebra.natMax).total
     id [(3, 5), (3, 5), (2, 1)] = (8, 5) := by decide
