@@ -13,17 +13,28 @@ variable {α β γ δ ε : Type} [Enc α] [Enc β] [Enc γ] [Enc δ] [Enc ε]
 
 /-- Case distinction on a sum, without context. -/
 def sumCore {f : β → δ} {g : γ → δ} (hf : PolyTWitness f) (hg : PolyTWitness g) : PolyTWitness (fun s : β ⊕ γ => s.elim f g) := by
-  obtain ⟨P, t, htp, htm, hP, hPl⟩ := hf.elim
-  obtain ⟨Q, q, hqp, hqm, hQ, hQl⟩ := hg.elim
+  let P := hf.deferred
+  let t := fun n : Nat => hf.exponent () * (n+1)^hf.exponent ()
+  let htp := PBWitness.canonical hf.exponent
+  have htm : Monotone t := (PB.mono_bound (hf.exponent ())).2
+  have hP := hf.runs
+  have hPl := hf.lengthBound
+  let Q := hg.deferred
+  let q := fun n : Nat => hg.exponent () * (n+1)^hg.exponent ()
+  let hqp := PBWitness.canonical hg.exponent
+  have hqm : Monotone q := (PB.mono_bound (hg.exponent ())).2
+  have hQ := hg.runs
+  have hQl := hg.lengthBound
   -- the tag true stands for inr, so g's fragment Q is the branch of the label true
-  refine PolyTWitness.of (unconsF.seq (Frag.branch PolyT.tagHead Q P)) (t := fun n => (2 * n + 6) + (t n + q n + 1))
+  refine PolyTWitness.ofDeferred ((DeferredFrag.ofFrag unconsF).seq (DeferredFrag.branch PolyT.tagHead Q P)) (t := fun n => (2 * n + 6) + (t n + q n + 1))
     (s := fun n => t n + q n) ?_ (htp.add hqp) (fun x M A B N => ?_) (fun x => ?_)
   · exact (((PBWitness.const 2).mul PBWitness.id').add (PBWitness.const 6)).add ((htp.add hqp).add (PBWitness.const 1))
-  · cases x with
+  · simp only [DeferredFrag.force_seq, DeferredFrag.force_ofFrag, DeferredFrag.force_branch]
+    cases x with
     | inl y =>
       have hl : len (Sum.inl y : β ⊕ γ) = len y + 3 := by simp [len, wd, Enc.toV, code]
       have c1 := unconsF_within (.bit false) (Enc.toV y) M A B N
-      have c2 := PolyT.within_branch (P := Q) (Q := P) false (PolyT.tagHead_eq false (wd y ++ M) A B N) (hP y M A B N)
+      have c2 := PolyT.within_branch (P := Q.force) (Q := P.force) false (PolyT.tagHead_eq false (wd y ++ M) A B N) (hP y M A B N)
       refine (c1.seq c2).mono ?_
       have h1 : (code (.bit false)).length = 1 := rfl
       have h2 : (code (Enc.toV y)).length = len y := rfl
@@ -33,7 +44,7 @@ def sumCore {f : β → δ} {g : γ → δ} (hf : PolyTWitness f) (hg : PolyTWit
     | inr z =>
       have hl : len (Sum.inr z : β ⊕ γ) = len z + 3 := by simp [len, wd, Enc.toV, code]
       have c1 := unconsF_within (.bit true) (Enc.toV z) M A B N
-      have c2 := PolyT.within_branch (P := Q) (Q := P) true (PolyT.tagHead_eq true (wd z ++ M) A B N) (hQ z M A B N)
+      have c2 := PolyT.within_branch (P := Q.force) (Q := P.force) true (PolyT.tagHead_eq true (wd z ++ M) A B N) (hQ z M A B N)
       refine (c1.seq c2).mono ?_
       have h1 : (code (.bit true)).length = 1 := rfl
       have h2 : (code (Enc.toV z)).length = len z := rfl
