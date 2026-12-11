@@ -2,33 +2,49 @@
 
 **Laura Hutchins · Independent research**
 
-Formalizing the Mazor–Pass counting algorithm and its uniform subexponential complexity argument.
+A Lean 4 formalization of the Mazor–Pass exact counting algorithm, establishing correctness and uniform subexponential complexity in a finite Boolean-stack machine model.
 
 | Research resource | Start here |
 | --- | --- |
 | Mathematical paper | [Readable mathematical argument](blueprint/README.md) |
 | Interactive proof blueprint | [Theorem dependency graph and build instructions](blueprint/README.md#build) |
-| Formal verification | [Final theorem, assumptions and kernel replay](docs/REVIEW.md) |
+| Formal verification | [Final theorem](GIR/Complexity/Composition/PolyTFinalTheorem.lean) · [Exact contract](research/contract/FrozenContract.lean) · [Qualification receipt](docs/verification/hosted-acceptance-qualification.md) · [Reviewer guide](docs/REVIEW.md) |
 | Source code | [Reproducible Lean development](#build-and-verify) · [source map](#source-map) |
 
-The rendered PDF and interactive blueprint are produced by the mathematical blueprint workflow. The [public research landing page](https://laurajoyhutchins.github.io/gir-lean/) will link directly to those rendered artifacts once its first deployment succeeds.
+The [research website](https://laurajoyhutchins.github.io/gir-lean/) provides the rendered paper and interactive proof blueprint when deployed. The mathematical blueprint workflow also produces PDF and HTML artifacts.
 
 The original algorithm is due to Noam Mazor and Rafael Pass, [Counting from Geographic Information Retrieval: An Elementary Refutation of ETH](https://eccc.weizmann.ac.il/report/2026/347/) (ECCC TR26-347).
 
-## Main result and qualification
+## Main theorem
 
-The canonical proof was locally replayed and fully qualified in hosted CI on 11 December 2026, then merged into `main` in [PR #258](https://github.com/laurajoyhutchins/gir-lean/pull/258). Its principal declaration is
+The canonical proof was locally replayed and fully qualified in hosted CI on 11 December 2026, then merged into `main` in [PR #258](https://github.com/laurajoyhutchins/gir-lean/pull/258). The [principal declaration](GIR/Complexity/Composition/PolyTFinalTheorem.lean) is
 
 ~~~lean
 GIR.Complexity.PolyTFinalTheorem.theMachine_accepts :
   GIR.Contract.V1.Accepts GIR.Complexity.PolyTFinalTheorem.theMachine
 ~~~
 
-It asserts one fixed finite Boolean-stack program that returns the exact model count of every finite CNF and, on all width-at-most-three CNFs with `n` declared variables and encoding length `L`, has worst-case time bounded by `C * (L+1)^d * 2^ceil(p*n/q)` for every positive rational rate `p/q`. The program is selected before the rate. This implies a deterministic subexponential 3-SAT decision algorithm if the formalization and machine-model correspondence are sound.
+The [acceptance contract](research/contract/FrozenContract.lean) asserts one fixed finite Boolean-stack program that returns the exact model count of every finite CNF and, on all width-at-most-three CNFs with `n` declared variables and encoding length `L`, has worst-case time bounded by `C * (L+1)^d * 2^ceil(p*n/q)` for every positive rational rate `p/q`. The program is selected before the rate. This implies a deterministic subexponential 3-SAT decision algorithm if the formalization and machine-model correspondence are sound.
 
 **Hosted qualification complete:** [run 48871607288](https://github.com/laurajoyhutchins/gir-lean/actions/runs/48871607288) rebuilt and freshly replayed 449 modules, audited 7,963 repository declarations, checked 10,621 transitive axiom reports and verified 40 blueprint declaration links. Both the named machine and the acceptance theorem depend only on `propext`, `Classical.choice`, and `Quot.sound`. The [merged commit](https://github.com/laurajoyhutchins/gir-lean/commit/16f57c481d212935cb32f63f94a044aa1887599e) has exactly the source tree tested by CI. All four qualification workflows passed.
 
 **Evidence boundary:** the earlier local receipt covered 229 modules; six integrated source blobs differ from that historical manifest. The later hosted replay qualifies the integrated tree rather than rewriting the historical receipt. Independent external mathematical review, including statement and machine-model correspondence, remains outstanding. See the [hosted receipt](docs/verification/hosted-acceptance-qualification.md) and [reviewer guide](docs/REVIEW.md).
+
+## Research status
+
+| Milestone | Status |
+| --- | --- |
+| Exact counting and uniform operational complexity formalization | Complete |
+| Hosted kernel replay and axiom audit | Complete |
+| Canonical source integration | Complete |
+| Independent external mathematical review and reproduction | Outstanding |
+| Concrete finite-machine extraction and benchmarking | Optional future work |
+
+The formal theorem is complete under the stated contract; the conventional ETH consequence still warrants external scrutiny of the mathematical specification and machine-model correspondence. The internal [completion ledger](docs/milestones/complexity-completion.md) tracks evidence and dependencies separately.
+
+## Contribution and proof structure
+
+Mazor and Pass supply the original construction. This work integrates its geographic retrieval and counting argument with an explicit growing-parameter schedule, actual typed counter execution and certified finite-machine lowering, proving both exactness and the uniform bound for the same program. It reuses the cited counting-sparsification and generic compiler developments, rather than claiming a new counting algorithm or a better asymptotic rate.
 
 ## Mathematical argument
 

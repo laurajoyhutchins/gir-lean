@@ -602,22 +602,26 @@ convention does not conceal an exponential preprocessing cost.
 \end{proof}
 
 \section{Formal qualification and limitations}
-The locally replayed declaration is
+The principal kernel-checked declaration is
 \texttt{GIR.Complexity.PolyTFinalTheorem.theMachine\_accepts}.
 The frozen contract SHA-256 is
 \texttt{3392d789ce6dd8abd6afaccf29155ee5f}\allowbreak
 \texttt{5cf3bea633ecf766ecbf823cb0ea83f}.
-The recorded Lean 4.34.1 replay covered 229 source modules,
+The historical local Lean 4.34.1 replay covered 229 source modules,
 including three rebuilt modules and 226 fingerprint-validated
 cached receipts; the subsequent source, dependency and object
 hash audit matched all 229. The final theorem and named machine
 have exactly the foundational axioms \texttt{propext},
 \texttt{Classical.choice}, and \texttt{Quot.sound} in the recorded
 axiom reports. No \texttt{sorryAx} was reported.
-The source closure and pinned dependencies must still be replayed
-independently, and the frozen formal statement independently
-compared to the intended complexity claim. The paper's final
-declaration names refer to that frozen closure, not to declarations
-already present on an older public branch. The repository's
-qualification ledger and reviewer guide identify the precise
-artifact and review boundary.
+The integrated repository subsequently passed a fresh hosted replay
+of 449 modules on 11 December 2026, with 7,963 audited declarations,
+10,621 transitive axiom reports and 40 checked blueprint declaration
+links. The qualified tree was merged unchanged into the main branch.
+The same three foundational axioms were reported for the named
+machine and acceptance theorem. The hosted receipt records the
+precise revision and distinguishes it from the historical local
+replay. Independent external reproduction, mathematical statement
+review and the interpretation of the finite-machine model remain
+outstanding. Link resolution and kernel checking do not alone
+establish equivalence between the manuscript and formal statements.

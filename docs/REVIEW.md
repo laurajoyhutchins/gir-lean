@@ -4,7 +4,9 @@ This is a mathematical reading and reproduction guide, not a claim of independen
 
 ## What to check first
 
-Read the manuscript's introduction, then inspect the frozen contract and final theorem directly. The key quantifier order is
+Start with the [manuscript](../blueprint/README.md), the [exact contract](../research/contract/FrozenContract.lean), the [final theorem](../GIR/Complexity/Composition/PolyTFinalTheorem.lean) and the [hosted qualification receipt](verification/hosted-acceptance-qualification.md). The formal proof and hosted replay are complete; external review of the mathematical interpretation is the next research objective. The contract's historical introductory comment calls it a candidate; its definitions are the unchanged specification used by the final qualified theorem.
+
+The key quantifier order is
 
     ∃ P, ExactOn P allCNF ∧
          ∀ p q > 0, ∃ C > 0, d, ∀ F : width3,
@@ -37,13 +39,21 @@ The paths in this table refer to the frozen proof closure now integrated into ma
 
 The acceptance statement, not an earlier candidate leaf or abstract uniformization lemma, is the final claim. The resource theorem bounds both actual stepped time T and all reachable carried-state sizes S, then charges a fixed compiler overhead c(T+1)(L+S+1)^c. Review the Carried/Enc relation in the vendored compiler and the actual operational runs, including normalization, preparation, dense allocation, signed integer arithmetic and output conversion. This is where an apparently fast source algorithm could otherwise hide an uncharged operation.
 
-## Frozen evidence
+## Independent review priorities
+
+1. **Specification and uniformity:** expand `Accepts`, `ExactOn` and `UniformOn`. Check the quantifier order and that the time bound applies to all width-at-most-three inputs, not only admitted leaves.
+2. **Correctness:** inspect retrieval, coefficient ownership, actual terminal admission and exact count transport. Check empty formulas, signed cancellation and unused variables.
+3. **Cost:** trace the concrete counter's actual runs and carried-state bounds through the growing schedule and generic compiler. Check initialization, dense allocations, signed arithmetic, output and input length.
+4. **Decision consequence:** independently justify polynomial simulation of the fixed Boolean-stack model and standard input-encoding conversion. Kernel acceptance of the stated contract is distinct from formalizing that external simulation.
+5. **Reproduction:** replay the qualified revision below with pinned dependencies and compare the actual theorem type and axioms.
+
+## Historical local evidence
 
 Recorded local qualification: 11 December 2026, Lean 4.34.1 with the pinned offline Mathlib cache. The archive is named gir-frozen-acceptance-proof.zip. Its SHA-256 is
 
     007e10b62faf0a555eafbe38a751d46310868784d531eca3053a97d18a3fc4c9
 
-The archive was retained in the project owner's research library; this documentation-only change does not publish or upload that archive. The integrated source and later hosted receipt are now available in the repository; reproduction of the historical archive itself requires its hash-matching bytes.
+The historical archive is retained in the author's research library and is not distributed here. The integrated source and later hosted receipt are now available in the repository; reproduction of the historical archive itself requires its hash-matching bytes.
 
 | Artifact | SHA-256 |
 | --- | --- |
@@ -75,7 +85,7 @@ Reject non-foundational axioms, sorryAx, changed contracts, missing source ident
 
 On 11 December 2026, [run 48871607288](https://github.com/laurajoyhutchins/gir-lean/actions/runs/48871607288) qualified PR #258 at head `d7f042c3ad3b026b2d5ee2bd737771783e9af2db`, checking out merge candidate `6e1cfd52fa7c7070cfb91fa8c6b208df9fe8541e`. The merged main commit `16f57c481d212935cb32f63f94a044aa1887599e` has the identical Git tree `de7b135cefcf98e7e492f62578111e42fdb28904`. The clean replay covered 449 modules, 7,963 audited repository declarations and 10,621 transitive axiom reports; 40 blueprint links resolved with the allowed foundational axioms. The final theorem and named machine both reported exactly the three permitted axioms. The detailed [hosted receipt](verification/hosted-acceptance-qualification.md) records this evidence separately from the historical local manifest, whose six integration differences are unchanged.
 
-## Outstanding external qualification
+## Remaining external review and optional engineering
 
 - Obtain independent reproduction and review of the integrated specification and proof; hosted CI is not an independent research group's review.
 - Independently compare the stated math with Lean hypotheses, especially the terminal mass bound, actual advice and mask domains, table dimensions, encoded state measure, finite-machine semantics, and uniform quantifiers.
