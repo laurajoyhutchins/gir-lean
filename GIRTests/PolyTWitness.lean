@@ -62,6 +62,6 @@ def listReverseWitness : PolyTWitness (fun xs : List Bool => xs.reverse) :=
   PolyTWitness.reverse PolyTWitness.id'
 
 #eval replay listReverseWitness.fragment (wd ([false, true] : List Bool)) 100000 == some (wd ([true, false] : List Bool))
-#eval replay addWitness.fragment (wd (2, 3 : Nat × Nat)) 1000000 == some (wd (5 : Nat))
+#eval replay addWitness.fragment (wd ((2, 3) : Nat × Nat)) 1000000 == some (wd (5 : Nat))
 
 end GIRTests.PolyTWitness

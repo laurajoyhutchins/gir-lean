@@ -24,7 +24,7 @@ def isEmpty {l : α → List β} (hl : PolyTWitness l) :
 
 def head? {l : α → List β} (hl : PolyTWitness l) :
     PolyTWitness (fun x => (l x).head?) :=
-  (listCases (d := fun _ => none) (f := fun _ e _ => some e) hl (by fun_prop) (by fun_prop)).congr
+  (listCases (d := fun _ => none) (f := fun _ e _ => some e) hl (const none) (some' (fst (snd id')))).congr
     fun x => by cases l x <;> rfl
 
 def headD {l : α → List β} {d : α → β} (hl : PolyTWitness l) (hd : PolyTWitness d) :
@@ -34,7 +34,7 @@ def headD {l : α → List β} {d : α → β} (hl : PolyTWitness l) (hd : PolyT
 
 def tail {l : α → List β} (hl : PolyTWitness l) :
     PolyTWitness (fun x => (l x).tail) :=
-  (listCases (d := fun _ => []) (f := fun _ _ r => r) hl (by fun_prop) (by fun_prop)).congr
+  (listCases (d := fun _ => []) (f := fun _ _ r => r) hl (const []) (snd (snd id'))).congr
     fun x => by cases l x <;> rfl
 
 def getLast? {l : α → List β} (hl : PolyTWitness l) :

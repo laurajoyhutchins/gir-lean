@@ -79,7 +79,7 @@ def foldr {l : α → List ε} {a : α → γ} {g : α → ε → γ → γ} (hl
     {t : Nat → Nat} (ht : PBWitness t)
     (hB : ∀ x (k : ℕ), len (((l x).drop k).foldr (g x) (a x)) ≤ t (len x)) :
     PolyTWitness (fun x => (l x).foldr (g x) (a x)) := by
-  have hg' : PolyTWitness fun p : α × γ × ε => g p.1 p.2.2 p.2.1 :=
+  let hg' : PolyTWitness fun p : α × γ × ε => g p.1 p.2.2 p.2.1 :=
     PolyTWitness.comp (f := fun p : α × ε × γ => g p.1 p.2.1 p.2.2) (g := fun p : α × γ × ε => (p.1, p.2.2, p.2.1)) hg
       (prodMk (fst id') (prodMk (snd (snd id')) (fst (snd id'))))
   let h : PolyTWitness (fun x => (l x).reverse.foldl (fun c e => g x e c) (a x)) := by
@@ -94,7 +94,7 @@ def foldr_add {l : α → List ε} {a : α → γ} {g : α → ε → γ → γ}
     {b : Nat → Nat} (hb : PBWitness b)
     (hB : ∀ x c, ∀ e ∈ l x, len (g x e c) ≤ len c + b (len x)) :
     PolyTWitness (fun x => (l x).foldr (g x) (a x)) := by
-  have hg' : PolyTWitness fun p : α × γ × ε => g p.1 p.2.2 p.2.1 :=
+  let hg' : PolyTWitness fun p : α × γ × ε => g p.1 p.2.2 p.2.1 :=
     PolyTWitness.comp (f := fun p : α × ε × γ => g p.1 p.2.1 p.2.2) (g := fun p : α × γ × ε => (p.1, p.2.2, p.2.1)) hg
       (prodMk (fst id') (prodMk (snd (snd id')) (fst (snd id'))))
   let h : PolyTWitness (fun x => (l x).reverse.foldl (fun c e => g x e c) (a x)) :=
