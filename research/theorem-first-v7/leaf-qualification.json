@@ -1,0 +1,82 @@
+{
+  "lean": "4.34.1",
+  "lean_commit": "5045d0056413266e57c625dcd7c365b10e377c52",
+  "upstream_reference": "4bc32aa2c53004f42f5222d0673164807e97854f",
+  "exact_additional_source_blobs": {
+    "GIR/SAT/Reduction.lean": "4048ba49e948c93773274131592cfcf974bc6745",
+    "GIR/SAT/AssignmentTransport.lean": "de14f0872a76c88c7aac3b3a4279effa8896c6cd",
+    "GIR/SAT/OccurrenceMultiplicity.lean": "4feeb1f6541ea1731f622ed9c28ec3fc384111f7",
+    "GIR/CNF/Syntax.lean": "1a59afe4f8565f8d68ae2c9f38f9b3a78b701442",
+    "GIR/Foundations/BitWords.lean": "a752a91357d75a1c40360cae861921a34618716e"
+  },
+  "new_modules": {
+    "GIR/Complexity/Composition/PolyTOccurrenceRun.lean": "82c531dfeff81e83adda1e67ec4212583579c81d07b102e5737a611544a0377a",
+    "GIR/Complexity/Composition/PolyTLeafRun.lean": "ca6a4dec1d8ce6d639fe32c89ae6a1f2beb6c16f6c1d09df56e85b1e45d8ea43",
+    "GIR/Complexity/Composition/PolyTLeafCompiler.lean": "9a388a59e196106cdb37882e8b4955a712e9ab469c22abdbca6708629c0ebab7",
+    "GIR/Complexity/Composition/PolyTLeafResources.lean": "b56a096e0ae3fc9a027b9e1d5cab04047f2790f6993f15c7468a2269fb843592",
+    "GIRTests/PolyTLeafReduction.lean": "32f26e845c90fc8cf1ec85ec27bdcc3baac2e4bc45dd953a003f76fc86bd01ec"
+  },
+  "successful_logs": [
+    "occurrence-run2.log",
+    "leaf-compiler.log",
+    "leaf-resources2.log",
+    "leaf-tests.log"
+  ],
+  "successful_exit_codes": {
+    "occurrence-run2.status": 0,
+    "leaf-compiler.status": 0,
+    "leaf-resources2.status": 0,
+    "leaf-tests.status": 0
+  },
+  "axiom_reports": {
+    "GIR.Complexity.PolyTOccurrenceRun.numbered_eq": [
+      "Quot.sound",
+      "propext"
+    ],
+    "GIR.Complexity.PolyTOccurrenceRun.reduced_eq": [
+      "Quot.sound",
+      "propext"
+    ],
+    "GIR.Complexity.PolyTOccurrenceRun.reduced_poly": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "GIR.Complexity.PolyTOccurrenceRun.preparationInput_poly": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "GIR.Complexity.PolyTOccurrenceRun.finalize_poly": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "GIR.Complexity.PolyTLeafRun.runs_exact": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "GIR.Complexity.PolyTLeafRun.leafIsPolyT": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "GIR.Complexity.PolyTLeafRun.preparationInput_size": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "GIR.Complexity.PolyTLeafRun.runs_uniform": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ]
+  },
+  "regression_checks": 7,
+  "focused_import_traversal": 105,
+  "whole_repo_qualified": false,
+  "dense_body_implemented": false,
+  "remote_changes": false,
+  "github_actions_dispatched": 0
+}

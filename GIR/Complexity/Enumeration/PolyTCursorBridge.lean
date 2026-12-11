@@ -1,4 +1,4 @@
-import GIR.Complexity.Machine.ProducerControlTraversal
+import GIR.Complexity.Enumeration.CursorTraversal
 import StepMachines.Prog.Stepped
 
 /-! Reuse the existing ordered cursor proofs in the imported stepped

@@ -1,0 +1,263 @@
+import GIR.Complexity.Enumeration.PolyTContextLoop
+import GIR.Counting.MaskEnumeration
+
+/-! The actual choice and bounded-mask controllers are lifted into the
+shared signed stepped fold. The orbit is proof-side only; no Cartesian
+archive, rejected-mask scan or preloaded contraction batch is introduced. -/
+namespace GIR.Complexity.PolyTTraversal
+open Groundwork Groundwork.Stepped GIR.Counting ProducerControl
+open GIR.RobustRetrieval
+set_option maxHeartbeats 500000
+
+private theorem size_nat_inc (n : Nat) : size (n+1) ≤ size n+1 := by
+  have h := PolyT.len_le_of_le_dbl (a:=n+1) (c:=n) (by omega)
+  rw [len_nat,len_nat] at h
+  rw [size_nat,size_nat]
+  omega
+theorem size_nat_mono {n m : Nat} (h : n ≤ m) : size n ≤ size m := by
+  simp only [size_nat]; exact Nat.add_le_add_right (Nat.size_le_size h) 1
+theorem size_cons {α : Type} [HasSize α] (a : α) (xs : List α) :
+    size (a::xs) = size a+size xs+1 := by
+  simp only [size_list,List.map_cons,List.sum_cons]; omega
+
+/-- An all-state bound follows from actual transitions, not the number
+of bits in a guessed encoding of a cursor. -/
+theorem maskNext_size (c : MaskControl) : size (maskControlNext c) ≤ size c+4 := by
+  rw [← maskNext_eq]
+  rcases c with ⟨n,k,p,d,r⟩
+  have hn := size_nat_inc n
+  have hk := size_nat_inc k
+  have hn' := size_nat_mono (Nat.sub_le n 1)
+  have hk' := size_nat_mono (Nat.sub_le k 1)
+  simp only [size_nat] at hn hk hn' hk'
+  by_cases hn0 : n = 0 <;> by_cases hk0 : k = 0 <;> cases d <;> cases p with
+  | nil => simp [maskNext,hn0,hk0,size_prod,size_list] <;> omega
+  | cons b bs => cases b <;> simp [maskNext,hn0,hk0,size_prod,size_list] <;> omega
+
+theorem choiceNext_size (c : ChoiceControl) : size (choiceControlNext c) ≤ size c+5 := by
+  rw [← choiceNext_eq]
+  rcases c with ⟨rs,bs,ds,d,r⟩
+  cases d with
+  | true =>
+    cases rs with
+    | nil => simp [choiceNext,size_prod,size_list]
+    | cons m ms =>
+      have hm := size_nat_mono (Nat.sub_le m 1)
+      by_cases hz : m = 0 <;> simp [choiceNext,hz,size_prod,size_cons,size_nat] at * <;> omega
+  | false =>
+    cases bs with
+    | nil => simp [choiceNext,size_prod,size_list]
+    | cons m ms =>
+      cases ds with
+      | nil => simp [choiceNext,size_prod,size_list]
+      | cons j js =>
+        have hm := size_nat_mono (Nat.sub_le m 1)
+        have hj := size_nat_inc j
+        by_cases hz : m = 0 <;> simp [choiceNext,hz,size_prod,size_cons] at * <;> omega
+
+private theorem orbit_size {τ : Type} [HasSize τ] {next : τ → Option τ}
+    {o : Option τ} {xs : List τ} (h : Orbit next o xs) (K : Nat)
+    (hg : ∀ c c', next c = some c' → size c' ≤ size c+K) :
+    ∀ c ∈ xs, size c ≤ o.elim 0 size + K*xs.length := by
+  induction h with
+  | nil => simp
+  | @cons a as h ih =>
+    intro c hc
+    rcases List.mem_cons.mp hc with rfl | hc
+    · simp
+    · have hh := ih c hc
+      have hs : (next a).elim 0 size ≤ size a+K := by
+        cases he : next a with
+        | none => simp
+        | some b => exact hg a b he
+      simp only [Option.elim_some,List.length_cons,Nat.mul_succ]
+      omega
+
+def maskStart (n cap : Nat) : Option MaskControl := some (n,cap,[],true,true)
+def maskNextOption (c : MaskControl) : Option MaskControl := cursorStart maskControlLive (maskControlNext c)
+def maskPayload (c : MaskControl) : Option Mask :=
+  if c.2.2.2.1 && (c.1 == 0) then some c.2.2.1.reverse else none
+
+def choiceStart (ds : List Nat) : Option ChoiceControl := some (ds,[],[],true,true)
+def choiceNextOption (c : ChoiceControl) : Option ChoiceControl := cursorStart choiceControlLive (choiceControlNext c)
+def choicePayload (c : ChoiceControl) : Option (List Nat) :=
+  if c.2.2.2.1 && c.1.isEmpty then some c.2.2.1.reverse else none
+
+/-- Transport the selected payload list of the actual cursor, without
+allocating that list in the executable. -/
+private theorem collect_option {τ β : Type} (p : τ → Option β) (xs : List τ) (a : List β) :
+    xs.foldl (fun a c => (p c).elim a (fun b => a++[b])) a = a++xs.filterMap p := by
+  induction xs generalizing a with
+  | nil => simp
+  | cons c cs ih =>
+    rw [List.foldl_cons,ih,List.filterMap_cons]
+    cases p c <;> simp [List.append_assoc]
+
+private theorem collect_plain {β : Type} (xs : List β) (a : List β) :
+    xs.foldl (fun a b => a++[b]) a = a++xs := by
+  induction xs generalizing a with
+  | nil => simp
+  | cons b bs ih => simp [ih,List.append_assoc]
+
+/-- General ordered Cartesian list used solely as an induction witness. -/
+def choices {β : Type} : List (List β) → List (List β)
+  | [] => [[]]
+  | dom::ds => dom.flatMap fun d => (choices ds).map (d::·)
+
+theorem choice_fold {β γ : Type} (f : List β → γ → γ) (ds : List (List β))
+    (pre : List β) (z : γ) :
+    foldChoices f ds pre z = (choices ds).foldl (fun a d => f (pre.reverse++d) a) z := by
+  induction ds generalizing pre z with
+  | nil => simp [foldChoices,choices]
+  | cons dom ds ih =>
+    unfold foldChoices choices
+    induction dom generalizing z with
+    | nil => rfl
+    | cons d dom hd =>
+      simp only [List.flatMap_cons,List.foldl_append,List.foldl_cons]
+      rw [hd,ih,List.foldl_map]
+      simp only [List.reverse_cons,List.append_assoc,List.singleton_append]
+
+theorem mask_orbit (n cap : Nat) : ∃ xs : List MaskControl,
+    xs.length = 2*maskNodeCount n cap ∧ Orbit maskNextOption (maskStart n cap) xs ∧
+    xs.filterMap maskPayload = boundedWeightMasks n cap ∧
+    ∀ c ∈ xs, size c ≤ size ((n,cap,[],true,true) : MaskControl)+4*xs.length := by
+  let f := fun (m : Mask) (a : List Mask) => a++[m]
+  have hw := mask_root f n cap []
+  obtain ⟨xs,hl,ho,hv⟩ := mask_walk_orbit f hw rfl
+  change Orbit maskNextOption (maskStart n cap) xs at ho
+  have he : xs.foldl (maskControlUpdate f) [] = xs.filterMap maskPayload := by
+    rw [← List.nil_append (xs.filterMap maskPayload),← collect_option maskPayload xs []]
+    congr 1
+    funext a c
+    unfold maskControlUpdate maskPayload f
+    split <;> rfl
+  change xs.foldl (maskControlUpdate f) [] = foldMasks f n cap [] [] at hv
+  rw [he,foldMasks_eq_boundedWeightMasks_foldl] at hv
+  simp only [List.reverse_nil,List.nil_append,f,collect_plain] at hv
+  refine ⟨xs,hl,ho,hv,?_⟩
+  apply orbit_size ho 4
+  intro c c' hc
+  unfold maskNextOption cursorStart at hc
+  split at hc
+  · cases hc
+    exact maskNext_size c
+  · contradiction
+
+theorem choice_orbit (ds : List Nat) : ∃ xs : List ChoiceControl,
+    xs.length = 2*choiceNodes ds ∧ Orbit choiceNextOption (choiceStart ds) xs ∧
+    xs.filterMap choicePayload = choices (ds.map List.range) ∧
+    ∀ c ∈ xs, size c ≤ size ((ds,[],[],true,true) : ChoiceControl)+5*xs.length := by
+  let f := fun (m : List Nat) (a : List (List Nat)) => a++[m]
+  have hw := choice_root f ds []
+  obtain ⟨xs,hl,ho,hv⟩ := choice_walk_orbit f hw rfl
+  change Orbit choiceNextOption (choiceStart ds) xs at ho
+  have he : xs.foldl (choiceControlUpdate f) [] = xs.filterMap choicePayload := by
+    rw [← List.nil_append (xs.filterMap choicePayload),← collect_option choicePayload xs []]
+    congr 1
+    funext a c
+    unfold choiceControlUpdate choicePayload f
+    split <;> rfl
+  change xs.foldl (choiceControlUpdate f) [] = foldChoices f (ds.map List.range) [] [] at hv
+  rw [he,choice_fold] at hv
+  simp only [List.reverse_nil,List.nil_append,f,collect_plain] at hv
+  refine ⟨xs,hl,ho,hv,?_⟩
+  apply orbit_size ho 5
+  intro c c' hc
+  unfold choiceNextOption cursorStart at hc
+  split at hc
+  · cases hc
+    exact choiceNext_size c
+  · contradiction
+
+variable {α β τ γ : Type}
+
+private theorem fold_filterMap (p : τ → Option γ) (f : γ → Int)
+    (xs : List τ) (z : Int) :
+    xs.foldl (fun a c => a+(p c).elim 0 f) z = (xs.filterMap p).foldl (fun a d => a+f d) z := by
+  induction xs generalizing z with
+  | nil => rfl
+  | cons c cs ih =>
+    rw [List.foldl_cons,List.filterMap_cons]
+    cases p c <;> simp [ih]
+
+/-- All layers of the actual traversal use these contextual machines. -/
+def masks [HasSize α] (n cap : α → Nat) (build : α → Mask → β)
+    (D : Stepped β Int) : Stepped α Int :=
+  PolyTContextLoop.machine (fun a => maskStart (n a) (cap a))
+    (fun _ => maskNextOption) (fun a c => (maskPayload c).map (build a)) D
+
+def advice [HasSize α] (radices : α → List Nat) (build : α → List Nat → β)
+    (D : Stepped β Int) : Stepped α Int :=
+  PolyTContextLoop.machine (fun a => choiceStart (radices a))
+    (fun _ => choiceNextOption) (fun a c => (choicePayload c).map (build a)) D
+
+/-- No callback on a rejected selection; the exact order and multiplicity
+are inherited from the existing mask walk. -/
+theorem masks_runs [HasSize α] (n cap : α → Nat) (build : α → Mask → β)
+    (D : Stepped β Int) (a : α) (v : β → Int) (T S B : Nat)
+    (hD : ∀ m ∈ boundedWeightMasks (n a) (cap a), D.Runs (build a m) T S (v (build a m)))
+    (hB : ∀ m ∈ boundedWeightMasks (n a) (cap a), len (v (build a m)) ≤ B) :
+    let J := 2*maskNodeCount (n a) (cap a)
+    (masks n cap build D).Runs a (J*(T+1))
+      (size a+size ((n a,cap a,[],true,true) : MaskControl)+4*J+(len (0 : Int)+J*(B+len (0 : Int)))+S+2)
+      (foldMasks (fun m z => z+v (build a m)) (n a) (cap a) [] 0) := by
+  obtain ⟨xs,hL,hO,hP,hX⟩ := mask_orbit (n a) (cap a)
+  have hm : ∀ c ∈ xs, ∀ b, (maskPayload c).map (build a) = some b →
+      ∃ m ∈ boundedWeightMasks (n a) (cap a), b = build a m := by
+    intro c hc b hb
+    cases he : maskPayload c with
+    | none => simp [he] at hb
+    | some m =>
+      have h := List.mem_filterMap.mpr ⟨c,hc,he⟩
+      rw [hP] at h
+      exact ⟨m,h,by simpa [he] using hb.symm⟩
+  have hr := PolyTContextLoop.runs (fun a => maskStart (n a) (cap a))
+    (fun _ => maskNextOption) (fun a c => (maskPayload c).map (build a)) D a xs v T S
+    (size ((n a,cap a,[],true,true) : MaskControl)+4*xs.length) B hO hX
+    (fun c hc b hb => by obtain ⟨m,hm,rfl⟩ := hm c hc b hb; exact hD m hm)
+    (fun c hc b hb => by obtain ⟨m,hm,rfl⟩ := hm c hc b hb; exact hB m hm)
+  have he : (fun z c => z+((maskPayload c).map (build a)).elim 0 v) =
+      (fun z c => z+(maskPayload c).elim 0 (fun m => v (build a m))) := by
+    funext z c; cases maskPayload c <;> rfl
+  rw [he,fold_filterMap,hP,hL] at hr
+  rw [foldMasks_eq_boundedWeightMasks_foldl]
+  simp only [List.reverse_nil,List.nil_append]
+  exact hr.mono le_rfl (by omega)
+
+theorem advice_runs [HasSize α] (radices : α → List Nat) (build : α → List Nat → β)
+    (D : Stepped β Int) (a : α) (v : β → Int) (T S B : Nat)
+    (hD : ∀ d ∈ choices ((radices a).map List.range), D.Runs (build a d) T S (v (build a d)))
+    (hB : ∀ d ∈ choices ((radices a).map List.range), len (v (build a d)) ≤ B) :
+    let J := 2*choiceNodes (radices a)
+    (advice radices build D).Runs a (J*(T+1))
+      (size a+size ((radices a,[],[],true,true) : ChoiceControl)+5*J+(len (0 : Int)+J*(B+len (0 : Int)))+S+2)
+      (foldChoices (fun d z => z+v (build a d)) ((radices a).map List.range) [] 0) := by
+  obtain ⟨xs,hL,hO,hP,hX⟩ := choice_orbit (radices a)
+  have hm : ∀ c ∈ xs, ∀ b, (choicePayload c).map (build a) = some b →
+      ∃ d ∈ choices ((radices a).map List.range), b = build a d := by
+    intro c hc b hb
+    cases he : choicePayload c with
+    | none => simp [he] at hb
+    | some d =>
+      have h := List.mem_filterMap.mpr ⟨c,hc,he⟩
+      rw [hP] at h
+      exact ⟨d,h,by simpa [he] using hb.symm⟩
+  have hr := PolyTContextLoop.runs (fun a => choiceStart (radices a))
+    (fun _ => choiceNextOption) (fun a c => (choicePayload c).map (build a)) D a xs v T S
+    (size ((radices a,[],[],true,true) : ChoiceControl)+5*xs.length) B hO hX
+    (fun c hc b hb => by obtain ⟨d,hm,rfl⟩ := hm c hc b hb; exact hD d hm)
+    (fun c hc b hb => by obtain ⟨d,hm,rfl⟩ := hm c hc b hb; exact hB d hm)
+  have he : (fun z c => z+((choicePayload c).map (build a)).elim 0 v) =
+      (fun z c => z+(choicePayload c).elim 0 (fun d => v (build a d))) := by
+    funext z c; cases choicePayload c <;> rfl
+  rw [he,fold_filterMap,hP,hL] at hr
+  rw [choice_fold]
+  simp only [List.reverse_nil,List.nil_append]
+  exact hr.mono le_rfl (by omega)
+
+#print axioms mask_orbit
+#print axioms choice_orbit
+#print axioms masks_runs
+#print axioms advice_runs
+end GIR.Complexity.PolyTTraversal
