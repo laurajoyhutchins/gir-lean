@@ -1,3 +1,4 @@
+import GIRTests.PublicRoot
 import GIRTests.AbstractScheme
 import GIRTests.Geographic
 import GIRTests.GenericCorrectness
