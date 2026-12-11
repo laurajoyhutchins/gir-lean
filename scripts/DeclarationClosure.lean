@@ -4,6 +4,7 @@ import GIR.Complexity.Mathematical.UniformResourceEnvelope
 import GIR.Complexity.Representation.PolyTScheduledConsumer
 import GIR.Complexity.Geography.PolyTPreparationRun
 import GIR.Complexity.Composition.PolyTContractionRun
+import GIR.Complexity.Composition.PolyTAssignmentCompiler
 import GIR.Complexity.Composition.PolyTLeafRun
 import GIR.Complexity.Composition.PolyTUniformHost
 
@@ -18,7 +19,9 @@ private def auditRoots : Array Name := #[
   `GIR.Complexity.PolyTPreparationRun.runs,
   `GIR.Complexity.PolyTContractionRun.runs_exact,
   `GIR.Complexity.PolyTLeafRun.runs_exact,
-  `GIR.Complexity.PolyTUniformHost.uniform_host_result
+  `GIR.Complexity.PolyTUniformHost.uniform_host_result,
+  `GIR.Complexity.PolyTAssignmentFactors.assignmentStep_poly,
+  `GIR.Complexity.PolyTAssignmentFactors.preparedCounterCompiler
 ]
 
 private def owner (env : Environment) (n : Name) : Option Name :=

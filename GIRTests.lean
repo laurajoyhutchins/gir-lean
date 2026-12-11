@@ -17,3 +17,4 @@ import GIR.Complexity.Machine.ProducerControlFixtures
 import GIRTests.PolyTContractionCompiler
 import GIRTests.PolyTDenseTraversal
 import GIRTests.PolyTLeafReduction
+import GIRTests.PolyTAssignmentCompiler

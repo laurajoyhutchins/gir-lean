@@ -1,0 +1,5 @@
+# Typed assignment and contraction compiler
+
+Source: gir-theorem-first-dependencies-v8.zip (SHA-256 `46c13d0d5507ff5ce2f65166be89d524b258e568e76a2adc480cb0585dfbd9eb`). The archive checksum manifest passed. All six assignment source/test blobs match the packet byte-for-byte, including the proof-only hint-vector annotation. Older packet modules were not overwritten. The packet's focused Lean 4.34.1 replay reports five native differential fixtures and only permitted foundational axioms; this is not a new combined-head kernel replay. Full original logs remain in the library archive. The existing test root and declaration inventory now include the assignment compiler.
+
+`assignmentStep_poly` discharges the remaining typed compiler premise for all encoded inputs. `contractionCompiler` and `preparedCounterCompiler` instantiate the original executable machine and prepared counter without further compiler premises. Remaining: uniform cluster/color resource and visit bounds; instantiate ContractRuns and DenseRunBound; leaf/normalized DFS composition; V1 Boolean-stack and canonical output refinement; unconditional acceptance. No change to the contract or execution model.
