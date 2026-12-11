@@ -51,7 +51,7 @@ To build the manuscript and its dependency graph, see [blueprint/README.md](blue
 | Scheme validity and marked counting | `GIR/Scheme/`, `GIR/Counting/`, `GIR/Algebra/` |
 | Count-preserving reductions | `GIR/SAT/`, `GIR/Results/` |
 | Schedule, physical dimensions, typed counter and lowering | `GIR/Complexity/` (final closure) |
-| Frozen specification and final acceptance | `research/contract/FrozenContract.lean`, `GIR/Complexity/Composition/FinalAcceptance.lean`, `GIR/Complexity/Composition/PolyTFinalTheorem.lean` (final closure) |
+| Frozen specification and final acceptance | `research/contract/FrozenContract.lean`, `research/contract/FinalAcceptance.lean`, `GIR/Complexity/Composition/PolyTFinalTheorem.lean` (final closure) |
 | Recovered compiler and mathematical support | `vendor/` |
 | Manuscript, theorem correspondence and review | `blueprint/`, `docs/REVIEW.md` |
 
