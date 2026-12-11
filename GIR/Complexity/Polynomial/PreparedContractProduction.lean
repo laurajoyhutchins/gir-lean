@@ -1,5 +1,5 @@
 import GIR.Complexity.Polynomial.ScheduledClusterEnvelope
-import GIR.Complexity.Representation.SchemeBatches
+import GIR.Counting.SchemeCounter
 import GIR.Complexity.Asymptotics.BatchVolumeArithmetic
 
 /-! Produce the *unfiltered* contraction polynomial using the measured
@@ -23,11 +23,10 @@ def contractReceipt (p : Prepared) (eta gamma : Hints)
 theorem contractReceipt_value (p : Prepared) (eta gamma : Hints)
     (axis : Nat) (mask : Mask) :
     (contractReceipt p eta gamma axis mask).1 =
-      SchemeBatches.contractPoly (preparedView p) eta gamma axis mask := by
-  simp [contractReceipt,clusterReceipts,SchemeBatches.contractPoly,
+      contractPoly (preparedView p) eta gamma axis mask := by
+  simp [contractReceipt,clusterReceipts,contractPoly,
     physicalProductReceipt_value,List.map_map,Function.comp_def,
-    preparedClusterPolynomialReceipt_value]
-  rfl
+    preparedClusterPolynomialReceipt_value] <;> rfl
 
 /-- Reuse the certified support and count of actual assignment factors
 at every cluster accumulation prefix. No inference from final cancellation. -/

@@ -11,7 +11,8 @@ order with the original order within each row. -/
 namespace GIR.Complexity.ProducerCheckRowFrame
 open OAI.Algorithms.SubexponentialSAT
 open BitProgram StructuredCalls ProgramEncoding ProducerFramingBudget
-open ProducerLocalCheckSpec ProducerControl (radixWord)
+open ProducerLocalCheckSpec
+open ProducerControl (radixWord)
 open SubexpNormalizeProgram (filterState)
 
 abbrev Data := State 3 6

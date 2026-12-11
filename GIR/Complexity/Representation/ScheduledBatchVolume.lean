@@ -27,7 +27,7 @@ theorem makeBatch_within (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     scheme_contract_physical_support s n cap f hs eta gamma axis mask ha hm
   obtain ⟨hk,_,hlen⟩ := hsupport
   refine ⟨ha,?_,?_⟩
-  · simpa [SchemeBatches.makeBatch,SchemeBatches.contractPoly,p,contractPoly] using hlen
+  · simpa [SchemeBatches.makeBatch,p,contractPoly] using hlen
   · intro w hw
     change w ∈ p.map (termWords binaryNat) at hw
     obtain ⟨t,ht,rfl⟩ := List.mem_map.mp hw

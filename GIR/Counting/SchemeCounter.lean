@@ -107,6 +107,10 @@ theorem schemeClusterSum_unfold (s : Scheme I H) (eta gamma : H) (axis color : N
         add acc (product u (locals ++ rs))
       else acc) []) := rfl
 
+/-- The unobserved sparse contraction polynomial of the shared algebra. -/
+def contractPoly (s : Scheme I H) (eta gamma : H) (axis : Nat) (mask : Mask) : Poly :=
+  contractionWith sparseAlgebra s eta gamma axis mask
+
 def schemeContract (s : Scheme I H) (eta gamma : H) (axis cap : Nat)
     (selection : Mask) : Int :=
   let prod := contractionWith sparseAlgebra s eta gamma axis selection

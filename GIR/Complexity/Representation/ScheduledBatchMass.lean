@@ -15,7 +15,6 @@ theorem makeBatch_mass (s : Scheme I H) (eta gamma : H) (axis : Nat) (mask : Mas
   change (((SchemeBatches.makeBatch s eta gamma axis mask).terms.map
     ((fun t : Exponent × Int => t.2.natAbs) ∘ TermWords.term)).sum) = _
   rw [← List.map_map, SchemeBatches.makeBatch_terms]
-  rfl
 
 theorem batches_collect (s : Scheme I H) (cap : Nat) :
     SchemeBatches.batches s cap = BatchMassEnvelope.collect s cap (SchemeBatches.makeBatch s) := rfl
