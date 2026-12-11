@@ -1,0 +1,134 @@
+import GIR.Complexity.Composition.ExecutionSparseCapacity
+import GIR.Complexity.Composition.ExecutionLeafUniform
+
+/-! Alternative DFS runtime proof. The actual orbit cardinality comes
+from sparse occurrence codes, and local visit events are composed by
+block/offset injection. Frontier and accumulator size invariants are
+shared with the original proof. -/
+namespace GIR.Complexity.PolyTDFS
+open Groundwork Stepped GIR.CNF PolyTSparsificationSyntax PolyTScheduledWidth ExecutionInjection
+open OAI.Algorithms.SubexponentialSAT
+open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
+set_option maxHeartbeats 1500000
+set_option maxRecDepth 4096
+
+private theorem foldl_score (xs : List Visit) (c : Nat) :
+    xs.foldl (fun a x => a+score x) c = c+(xs.map score).sum := by
+  induction xs generalizing c with
+  | nil => simp
+  | cons x xs ih => simp [ih,Nat.add_assoc]
+
+private theorem prefix_sum_le {xs ys : List Visit} (hp : ys <+: xs) :
+    (ys.map score).sum ≤ (xs.map score).sum := by
+  obtain ⟨zs,rfl⟩ := hp
+  rw [List.map_append,List.sum_append]
+  omega
+
+private theorem accumulator_bound {n : Nat} {F : TFormula n} {xs : List Visit}
+    (hc : (xs.map score).sum = SAT.count F) {ys : List Visit} (hp : ys <+: xs) :
+    size (ys.foldl (fun c x => c+score x) 0) ≤ n+2 := by
+  rw [foldl_score,Nat.zero_add,size_nat]
+  have hs := (prefix_sum_le hp).trans (hc ▸ SAT.count_le F)
+  have ht : (ys.map score).sum < 2^(n+1) := by
+    simp only [Fintype.card_fin] at hs
+    rw [Nat.pow_succ]
+    have := Nat.two_pow_pos n
+    omega
+  have := Nat.size_le.mpr ht
+  omega
+
+/-- One actual executable counter, on represented width-three input, with
+uniform integer sublinear exponent and all-reachable-state size bound. -/
+theorem concreteCounter_runs_via_injection :
+    ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
+      ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
+        (counter PolyTLeafRun.concreteLeaf).Runs (a,f)
+          (K*(a.length+2)^d*2^(H a.length)) (K*(a.length+2)^d*2^(H a.length)) (SAT.count F) := by
+  obtain ⟨K,d,H,hH,hleaf⟩ := PolyTLeafRun.concreteLeaf_runs_via_injection (4*256^2)
+  have hP : PB (fun n => visitPolynomial n + visitSizeBound n + (n+2)) :=
+    PB.add (PB.add visitPolynomial_poly visitSizeBound_poly) (PB.add PB.id' (PB.const 2))
+  obtain ⟨b,hb⟩ := hP
+  let J := (K+2)*(b+2)^d
+  let e := b*d
+  refine ⟨(b+1)*(J+1),b+e,fun n => n/scheduleScale n+1+H n,
+    sublinearExponent_add scheduled_sparse_rate_sublinear hH,?_⟩
+  intro a f F hr hw
+  let n := a.length
+  have hm : 2 ≤ sparsificationThreshold n := by have := sparsificationThreshold_ge n; omega
+  obtain ⟨t,xs,ht,ho,hl,hc,hgood⟩ := start_orbit hr hw hm
+  let V := visitPolynomial n * 2^(n/scheduleScale n+1)
+  let P := visitSizeBound n
+  let B := (K+2)*(P+2)^d*2^(H n)
+  have hV : xs.length ≤ V := scheduled_visit_count_from_injection ht xs.length hl
+  have hsize : ∀ x ∈ xs, size x ≤ P := by
+    intro x hx
+    obtain ⟨hg,hp⟩ := hgood x hx
+    exact goodVisit_size hg (hp.trans (normalized_mass_bound ht.normalized))
+  have hM : ∀ x ∈ xs, (visitMachine PolyTLeafRun.concreteLeaf).Runs x B B (score x) := by
+    intro x hx
+    have hg := (hgood x hx).1
+    have hxP := hsize x hx
+    have hbase : 1 ≤ (P+2)^d*2^(H n) := Nat.mul_pos (Nat.pow_pos (by omega)) (Nat.two_pow_pos _)
+    have hB : K*(P+2)^d*2^(H n)+2 ≤ B := by
+      unfold B
+      rw [Nat.add_mul,Nat.add_mul]
+      have := Nat.mul_le_mul_left 2 hbase
+      exact Nat.add_le_add_left (by simpa only [Nat.mul_one, Nat.mul_assoc] using this) _
+    cases hs : choice x with
+    | some p =>
+      have run := visit_branch_runs PolyTLeafRun.concreteLeaf x hs
+      rw [show score x = 0 by simp [score,hs]]
+      apply run.mono (by omega)
+      change 2 ≤ B
+      omega
+    | none =>
+      obtain ⟨ha,hth,⟨G,hG⟩,_⟩ := hg
+      have ht' : priority (x.2.2.1,sparsificationThreshold a.length) = none := by
+        simpa only [choice,hth] using hs
+      have hA := hG.terminal_admission (a := a) ht'
+      have hh : (leafInput x).1 = a := ha
+      have hA' : GIR.SAT.Occurrence.validInput (leafInput x).1.length (leafInput x).2 = true ∧
+          PolyTLeafRun.TerminalSize (4*256^2) (leafInput x) := by
+        change GIR.SAT.Occurrence.validInput x.1.length x.2.2.1 = true ∧
+          PolyTLeafRun.TerminalSize (4*256^2) (x.1,x.2.2.1)
+        rw [ha]
+        exact hA
+      obtain ⟨T,S,run,hT,hS⟩ := hleaf (leafInput x) hA'.1 hA'.2
+      have hp : size (leafInput x) ≤ P := by
+        unfold leafInput
+        simp only [size_prod] at *
+        omega
+      rw [hh] at hT hS
+      change T ≤ K*(size (leafInput x)+2)^d*2^(H n) at hT
+      change S ≤ K*(size (leafInput x)+2)^d*2^(H n) at hS
+      have hE : K*(size (leafInput x)+2)^d*2^(H n) ≤ K*(P+2)^d*2^(H n) :=
+        Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
+      have run' := visit_leaf_runs PolyTLeafRun.concreteLeaf x hs run
+      have he : (GIR.SAT.Occurrence.models (leafInput x).1.length (leafInput x).2).length = score x := by
+        rw [PolyTLeafRun.occurrence_models_eq_modelCount]
+        simp [score,hs,leafInput]
+      rw [he] at run'
+      exact run'.mono (by omega) (by omega)
+  have hpoly := hb n
+  change visitPolynomial n + visitSizeBound n + (n+2) ≤ b*(n+1)^b at hpoly
+  have hV' : V ≤ b*(n+2)^b*2^(n/scheduleScale n+1) := by
+    apply Nat.mul_le_mul_right
+    have hv : visitPolynomial n ≤ b*(n+1)^b := by omega
+    exact hv.trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
+  have hS' : P+(n+2) ≤ b*(n+2)^b*2^(n/scheduleScale n+1) := by
+    have hp : P+(n+2) ≤ b*(n+1)^b := by change visitSizeBound n + (n+2) ≤ b*(n+1)^b; omega
+    exact hp.trans ((Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _)).trans
+      (Nat.le_mul_of_pos_right _ (Nat.two_pow_pos _)))
+  have hB' : B ≤ J*(n+2)^e*2^(H n) := by
+    exact polynomial_input_envelope (K+2) d b n P (H n) B (by change visitSizeBound n ≤ b*(n+1)^b; omega) le_rfl
+  have hacc : ∀ l, l <+: xs → size (l.foldl (fun c x => c+score x) 0) ≤ n+2 :=
+    fun l hp => accumulator_bound hc hp
+  have run := envelope_foldWhile_address_runs (M := visitMachine PolyTLeafRun.concreteLeaf)
+    (g := fun c _ b => c+b) (c₀ := fun _ => 0) ho score V B P (n+2) hV hM hsize hacc
+    b J b e n (n/scheduleScale n+1) (H n) hV' hB' hS'
+  dsimp only at run
+  rw [foldl_score,Nat.zero_add,hc] at run
+  exact run
+
+#print axioms concreteCounter_runs_via_injection
+end GIR.Complexity.PolyTDFS
