@@ -2,7 +2,7 @@ import GIR.Complexity.Mathematical.Section46
 import GIR.Complexity.Mathematical.EnumerationEnvelope
 import GIR.Complexity.Enumeration.EnumerationPrefixes
 import GIR.Complexity.Composition.CoarseStreamEnvelope
-import GIR.Complexity.Machine.ScheduledDFS
+import GIR.Complexity.Asymptotics.ScheduledVisitBounds
 import GIR.Results.ExactSparsification
 
 /-! Paper-level uniform composition of the explicitly charged geographic

@@ -1,3 +1,4 @@
+import GIR.Complexity.Asymptotics.ScheduledVisitBounds
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseBudgetProgram
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.DFSNative
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.DFSVisit
@@ -25,18 +26,3 @@ open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 #print axioms StackAdapter.adapted_trace
 #print axioms StackAdapter.compiled_execution
 #print axioms BranchTree.choose_le_rpow_real
-
-namespace GIR.Complexity
-
-theorem depthConstant_three (M : Nat) :
-    SparseCharging.depthConstant 3 M = 4 + 12 * M := by
-  simp [SparseCharging.depthConstant, Finset.sum_range_succ]
-  <;> ring
-
-theorem rightConstant_three : SparseCharging.rightConstant 3 = 16 := by
-  norm_num [SparseCharging.rightConstant, Finset.sum_range_succ]
-
-#print axioms depthConstant_three
-#print axioms rightConstant_three
-
-end GIR.Complexity
