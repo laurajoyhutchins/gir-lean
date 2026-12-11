@@ -1,0 +1,25 @@
+BUILD GIR/Complexity/Polynomial/PolyTDenseProduct.lean
+/mnt/data/gir-work/src/GIR/Complexity/Polynomial/PolyTDenseProduct.lean:55:73: warning: This simp argument is unused:
+  List.map_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Function.comp_def, List.getD_cons_zero, List.getD_cons_succ, List.sum_cons]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data/gir-work/src/GIR/Complexity/Polynomial/PolyTDenseProduct.lean:55:87: warning: This simp argument is unused:
+  List.sum_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Function.comp_def, List.getD_cons_zero, List.getD_cons_succ, List.map_cons]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data/gir-work/src/GIR/Complexity/Polynomial/PolyTDenseProduct.lean:151:23: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+/mnt/data/gir-work/src/GIR/Complexity/Polynomial/PolyTDenseProduct.lean:151:35: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+'GIR.Complexity.PolyTDenseProduct.convolution_mass' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTDenseProduct.convolution_length' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.PolyTDenseProduct.product_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+PASS 76 visited 1 built

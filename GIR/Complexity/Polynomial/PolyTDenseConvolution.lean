@@ -21,7 +21,7 @@ private theorem getD_len (xs : List Int) (i : Nat) :
         Option.getD_some, len_cons]; omega
     | succ i =>
       have h := ih i
-      simpa only [List.getD_eq_getElem?_getD, List.getElem?_cons_succ] at h
+      simp only [List.getD_eq_getElem?_getD, List.getElem?_cons_succ] at h
       simp only [List.getD_eq_getElem?_getD, List.getElem?_cons_succ, len_cons]
       omega
 
@@ -91,6 +91,7 @@ theorem pairUpdate_len (p : Context) (i j : Nat) (acc : List Int) :
   rcases p with ⟨c,ws,l,r⟩
   simp only [len_pair] at *
   unfold pairUpdate
+  simp only [Prod.fst,Prod.snd] at *
   omega
 
 def row (p : Context) (i : Nat) (acc : List Int) : List Int :=
@@ -119,8 +120,8 @@ private theorem row_fold_len (p : Context) (i : Nat) (js : List Nat) (acc : List
   | cons j js ih =>
     have h := ih (pairUpdate p i j acc)
     have hs := pairUpdate_len p i j acc
-    simp only [List.foldl_cons, List.length_cons, Nat.succ_mul]
-    omega
+    rw [List.foldl_cons,List.length_cons,Nat.succ_mul]
+    exact h.trans (by omega)
 
 theorem row_len (p : Context) (i : Nat) (acc : List Int) :
     len (row p i acc) ≤ len acc + len p*(len p+2*len (0 : Int)) := by

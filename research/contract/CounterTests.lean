@@ -1,0 +1,28 @@
+import ContractGIRBridge
+open GIR.Contract.V1 Groundwork
+open GIR.Complexity.ContractInput GIR.Complexity.RawCounter
+open GIR.Complexity.ContractGIRBridge
+
+def emptyF : CNF := ⟨0,[]⟩
+def emptyClause : CNF := ⟨0,[[]]⟩
+def narrowF : CNF := ⟨3,[[(0,true),(2,false),(0,true)],[],[(1,false)]]⟩
+def wideF : CNF := ⟨2,[[(0,true),(0,true),(0,true),(0,true)]]⟩
+def wideTaut : CNF := ⟨2,[[(0,true),(0,false),(1,true),(1,true)]]⟩
+def wideEmpty : CNF := ⟨2,[[],[(0,true),(0,false),(1,true),(1,true)]]⟩
+def wideConj : CNF := ⟨3,[[(0,true),(0,true),(1,false),(1,false)],[(0,false)]]⟩
+
+#guard parse (encodeCNF emptyF) == (0,[])
+#guard parse (encodeCNF emptyClause) == (0,[[]])
+#guard parse (encodeCNF narrowF) == (3,[[(0,true),(2,false),(0,true)],[],[(1,false)]])
+#guard parse (encodeCNF wideF) == raw wideF
+#guard parse (encodeCNF wideConj) == raw wideConj
+#guard narrow (parse (encodeCNF narrowF))
+#guard !(narrow (parse (encodeCNF wideF)))
+-- The artificial narrow result tests dispatch only, not GIR correctness.
+def sentinel : Stepped Raw Nat := Stepped.ofFun (fun _ => 17)
+def probe := counter sentinel
+#guard probe.out (probe.run (encodeCNF narrowF) 3) == some 17
+#guard probe.out (probe.run (encodeCNF wideF) 3) == some 2
+#guard probe.out (probe.run (encodeCNF wideTaut) 3) == some 4
+#guard probe.out (probe.run (encodeCNF wideEmpty) 3) == some 0
+#guard probe.out (probe.run (encodeCNF wideConj) 4) == some 2

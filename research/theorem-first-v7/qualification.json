@@ -1,0 +1,327 @@
+{
+  "lean": "4.34.1",
+  "lean_commit": "5045d0056413266e57c625dcd7c365b10e377c52",
+  "contract_commit": "e5970dfdc51f2f3c5eab00447aa04cbdae2a0802",
+  "contract_blob": "bd54042d52ac860bbdb40159af1f77576ea04055",
+  "bridge_commit": "4bc32aa2c53004f42f5222d0673164807e97854f",
+  "bridge_source_blobs": {
+    "vendor/OAI/Algorithms/SubexponentialSAT/LeanCompat.lean": "8b575109a9ceb5ecfea9e4b05988f0683f1e372e",
+    "vendor/OAI/Algorithms/SubexponentialSAT/SAT.lean": "57c0095555374d368279b7438073cf01a2fd80e5",
+    "vendor/OAI/Algorithms/SubexponentialSAT/Encoding.lean": "bab12bed68e63982354002c7daa81f462e7beb1a",
+    "vendor/OAI/Algorithms/SubexponentialSAT/SunflowerBranch.lean": "388d85e76597ad059ee5890b51c238f9f75680fc",
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecCNF.lean": "e60f4d986bbff369b486d42f02bba5227db418cc",
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/CountModel.lean": "a74ca996d6e2ea1b031eeb7511252a0ea7f6bca3",
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/CNFNormalize.lean": "ef06070f3066e2c76aa5bbbcc6ad8f2f7e415a97",
+    "GIR/CNF/Syntax.lean": "1a59afe4f8565f8d68ae2c9f38f9b3a78b701442",
+    "GIR/SAT/Sparsification/Bridge.lean": "b69a0555403f4a4a8a691aa69cce84366113ac88",
+    "GIR/Foundations/BitWords.lean": "a752a91357d75a1c40360cae861921a34618716e",
+    "GIR/SAT/Sparsification/RawModelCount.lean": "7a1d08673a513e60f1b7235403c5b3acd5dba9f6"
+  },
+  "checked_sources": {
+    "RawCounter.lean": "b4ddb08c8a1667afb10c4c026f0eb633d2fedff05ead017b7f973b4defeea1e9",
+    "ContractInput.lean": "5d401bd09fe3036da776ba5dc06b6c41e57f3619c7f465162540b5d5ff554408",
+    "ContractGIRBridge.lean": "47be7d30b70793d1e7280556033426cb067d157a63a2e5194d960009d151d9d5",
+    "FinalAcceptance.lean": "71b3c1e9a69de007220e484d29bbc26869b438398a46f42782da8e819e590abc",
+    "CounterTests.lean": "743af3b1f00b2b79e5bf23306f905b030ee8a003ddea599552cd8237245a8f03"
+  },
+  "regression_guards": 12,
+  "audit": [
+    {
+      "declaration": "Groundwork.terminalMarker_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "Groundwork.terminalLoop_within",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "Groundwork.exists_tm_size",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "Groundwork.exists_tm_result",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.scheduleScale_ge",
+      "axioms": [
+        "propext"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.polynomial_le_two_pow_eventually",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.scheduleScale_eventually_ge",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.exponential_scale_sublinear",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.sublinearExponent_add",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.scheduled_slack_envelope_sublinear",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.logarithmic_support_sublinear",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.logPolynomial_eventually_le",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.principal_rate_eventually",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.scaledDivision_sublinear",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.scheduled_principal_sublinear",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.scheduled_sparse_rate_sublinear",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.scheduled_combined_envelope_sublinear",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.sublinearExponent_mul",
+      "axioms": [
+        "propext"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.sublinearExponent_rational",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.sublinearEnvelope_rational",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.PolyTUniformHost.host_bound",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.PolyTUniformHost.uniform_host_result",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "_private.FinalAcceptance.0.GIR.Complexity.FinalAcceptance.ambient_le_input",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.FinalAcceptance.accepts_of_runs",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.ContractInput.narrow_exact",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.ContractInput.parse_poly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.ContractInput.parse_exact",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.RawCounter.evalRaw_eq",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.RawCounter.widePoly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.RawCounter.counterPoly",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.RawCounter.counter_narrow_runs",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.RawCounter.counter_wide_runs",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.RawCounter.accepts_of_body_runs",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.ContractGIRBridge.input_eq",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.ContractGIRBridge.gir_width",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.ContractGIRBridge.count_eq",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.Complexity.ContractGIRBridge.accepts_of_gir_runs",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.SAT.Sparsification.eval_toGIR",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.SAT.Sparsification.count_toGIR",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "declaration": "GIR.SAT.Sparsification.rawCount_eq_listModelCount",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    }
+  ],
+  "conditional_root": "GIR.Complexity.ContractGIRBridge.accepts_of_gir_runs",
+  "status": "focused local pass; GIR body and Bool-stack lowering remain open",
+  "remote_changes": false,
+  "actions_dispatches": 0
+}

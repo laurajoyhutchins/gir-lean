@@ -20,7 +20,9 @@ theorem accumulateCells_poly :
       addInt_poly (by fun_prop)
   · intro p a z hz
     have hm := len_le_of_mem hz
-    have hi := encoded_fst_le p.1 p.2
+    have hi : len p.1 ≤ len p := by
+      rcases p with ⟨xs,a⟩
+      exact encoded_fst_le xs a
     have hs := addInt_len a z
     change len (a.addInt z) ≤ len a + (len p+4)
     omega

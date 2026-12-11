@@ -1,0 +1,4 @@
+'GIR.Complexity.PolyTContractionRun.allocPoly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTContractionRun.clusterPoly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTContractionRun.colorTablePoly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTContractionRun.machinePoly' depends on axioms: [propext, Classical.choice, Quot.sound]

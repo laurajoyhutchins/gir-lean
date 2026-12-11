@@ -1,0 +1,937 @@
+BUILD vendor/anthropic/ThreeSatStatement.lean
+BUILD vendor/anthropic/NetworkStatements.lean
+BUILD vendor/anthropic/StepMachineStatements.lean
+BUILD vendor/anthropic/StepMachines/Prog/Stepped.lean
+BUILD GIR/Complexity/Enumeration/PolyTCursorBridge.lean
+'GIR.Complexity.ProducerControl.FiniteCursorWalk.project_orbit_fold' depends on axioms: [propext]
+'GIR.Complexity.ProducerControl.mask_walk_orbit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.ProducerControl.choice_walk_orbit' depends on axioms: [propext]
+BUILD vendor/anthropic/ToTuring/TM/Tree.lean
+BUILD vendor/anthropic/ToTuring/Enc.lean
+BUILD vendor/anthropic/ToTuring/TM/Run.lean
+BUILD vendor/anthropic/ToTuring/TM/Frag.lean
+BUILD vendor/anthropic/ToTuring/TM/Rename.lean
+BUILD vendor/anthropic/ToTuring/TM/Stacks.lean
+BUILD vendor/anthropic/ToTuring/TM/Move.lean
+BUILD vendor/anthropic/ToTuring/TM/Ops.lean
+BUILD vendor/anthropic/ToTuring/Bound.lean
+BUILD vendor/anthropic/ToTuring/PolyT.lean
+BUILD vendor/anthropic/ToTuring/EncLemmas.lean
+BUILD vendor/anthropic/ToTuring/Closure/Basic.lean
+BUILD vendor/anthropic/ToTuring/Closure/Cases.lean
+BUILD vendor/anthropic/ToTuring/Closure/Fold.lean
+BUILD vendor/anthropic/ToTuring/Lib/Bool.lean
+BUILD vendor/anthropic/ToTuring/Lib/List1.lean
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/List1.lean:122:17: warning: `cond_true` has been deprecated: Use `Bool.cond_true` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif true then a else b) = a
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif true then a else b) = a
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/List1.lean:196:17: warning: `cond_true` has been deprecated: Use `Bool.cond_true` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif true then a else b) = a
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif true then a else b) = a
+BUILD vendor/anthropic/ToTuring/Lib/List1b.lean
+BUILD vendor/anthropic/ToTuring/Lib/Nat1.lean
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Nat1.lean:82:84: warning: `cond_false` has been deprecated: Use `Bool.cond_false` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif false then a else b) = b
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif false then a else b) = b
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Nat1.lean:285:15: warning: `cond_true` has been deprecated: Use `Bool.cond_true` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif true then a else b) = a
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif true then a else b) = a
+BUILD vendor/anthropic/ToTuring/Lib/Nat1b.lean
+BUILD vendor/anthropic/Groundwork/Net/Defs.lean
+BUILD vendor/anthropic/StepMachines/Prog/Chunks.lean
+/mnt/data/gir-work/src/vendor/anthropic/StepMachines/Prog/Chunks.lean:226:25: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+/mnt/data/gir-work/src/vendor/anthropic/StepMachines/Prog/Chunks.lean:227:25: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+/mnt/data/gir-work/src/vendor/anthropic/StepMachines/Prog/Chunks.lean:230:12: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+/mnt/data/gir-work/src/vendor/anthropic/StepMachines/Prog/Chunks.lean:231:12: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+/mnt/data/gir-work/src/vendor/anthropic/StepMachines/Prog/Chunks.lean:313:8: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+/mnt/data/gir-work/src/vendor/anthropic/StepMachines/Prog/Chunks.lean:314:8: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+BUILD vendor/anthropic/ToTuring/Lib/List2.lean
+BUILD vendor/anthropic/ToTuring/Lib/Nat2.lean
+BUILD vendor/anthropic/ToTuring/Lib/Unary.lean
+BUILD vendor/anthropic/ToTuring/Lib/Int.lean
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:30:22: warning: `cond_false` has been deprecated: Use `Bool.cond_false` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif false then a else b) = b
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif false then a else b) = b
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:36:24: warning: `cond_true` has been deprecated: Use `Bool.cond_true` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif true then a else b) = a
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif true then a else b) = a
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:40:24: warning: `cond_true` has been deprecated: Use `Bool.cond_true` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif true then a else b) = a
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif true then a else b) = a
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:81:75: warning: `cond_true` has been deprecated: Use `Bool.cond_true` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif true then a else b) = a
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif true then a else b) = a
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:81:86: warning: `cond_false` has been deprecated: Use `Bool.cond_false` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif false then a else b) = b
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif false then a else b) = b
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:81:75: warning: `cond_true` has been deprecated: Use `Bool.cond_true` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif true then a else b) = a
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif true then a else b) = a
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:81:86: warning: `cond_false` has been deprecated: Use `Bool.cond_false` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif false then a else b) = b
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif false then a else b) = b
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:89:87: warning: `cond_true` has been deprecated: Use `Bool.cond_true` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif true then a else b) = a
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif true then a else b) = a
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:89:98: warning: `cond_false` has been deprecated: Use `Bool.cond_false` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif false then a else b) = b
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif false then a else b) = b
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:89:87: warning: `cond_true` has been deprecated: Use `Bool.cond_true` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif true then a else b) = a
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif true then a else b) = a
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:89:98: warning: `cond_false` has been deprecated: Use `Bool.cond_false` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif false then a else b) = b
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif false then a else b) = b
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:98:6: warning: `cond_true` has been deprecated: Use `Bool.cond_true` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif true then a else b) = a
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif true then a else b) = a
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:98:17: warning: `cond_false` has been deprecated: Use `Bool.cond_false` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif false then a else b) = b
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif false then a else b) = b
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:98:6: warning: `cond_true` has been deprecated: Use `Bool.cond_true` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif true then a else b) = a
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif true then a else b) = a
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:98:17: warning: `cond_false` has been deprecated: Use `Bool.cond_false` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif false then a else b) = b
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif false then a else b) = b
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:98:6: warning: `cond_true` has been deprecated: Use `Bool.cond_true` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif true then a else b) = a
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif true then a else b) = a
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:98:17: warning: `cond_false` has been deprecated: Use `Bool.cond_false` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif false then a else b) = b
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif false then a else b) = b
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:98:6: warning: `cond_true` has been deprecated: Use `Bool.cond_true` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif true then a else b) = a
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif true then a else b) = a
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:98:17: warning: `cond_false` has been deprecated: Use `Bool.cond_false` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif false then a else b) = b
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif false then a else b) = b
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:98:6: warning: `cond_true` has been deprecated: Use `Bool.cond_true` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif true then a else b) = a
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif true then a else b) = a
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:98:17: warning: `cond_false` has been deprecated: Use `Bool.cond_false` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif false then a else b) = b
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif false then a else b) = b
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:98:6: warning: `cond_true` has been deprecated: Use `Bool.cond_true` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif true then a else b) = a
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif true then a else b) = a
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:98:17: warning: `cond_false` has been deprecated: Use `Bool.cond_false` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif false then a else b) = b
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif false then a else b) = b
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:98:6: warning: `cond_true` has been deprecated: Use `Bool.cond_true` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif true then a else b) = a
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif true then a else b) = a
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:98:17: warning: `cond_false` has been deprecated: Use `Bool.cond_false` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif false then a else b) = b
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif false then a else b) = b
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:98:6: warning: `cond_true` has been deprecated: Use `Bool.cond_true` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif true then a else b) = a
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif true then a else b) = a
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:98:17: warning: `cond_false` has been deprecated: Use `Bool.cond_false` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif false then a else b) = b
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif false then a else b) = b
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:118:6: warning: `cond_true` has been deprecated: Use `Bool.cond_true` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif true then a else b) = a
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif true then a else b) = a
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:118:17: warning: `cond_false` has been deprecated: Use `Bool.cond_false` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif false then a else b) = b
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif false then a else b) = b
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:118:6: warning: `cond_true` has been deprecated: Use `Bool.cond_true` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif true then a else b) = a
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif true then a else b) = a
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:118:17: warning: `cond_false` has been deprecated: Use `Bool.cond_false` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif false then a else b) = b
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif false then a else b) = b
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:118:6: warning: `cond_true` has been deprecated: Use `Bool.cond_true` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif true then a else b) = a
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif true then a else b) = a
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:118:17: warning: `cond_false` has been deprecated: Use `Bool.cond_false` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif false then a else b) = b
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif false then a else b) = b
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:118:6: warning: `cond_true` has been deprecated: Use `Bool.cond_true` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif true then a else b) = a
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif true then a else b) = a
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/Int.lean:118:17: warning: `cond_false` has been deprecated: Use `Bool.cond_false` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif false then a else b) = b
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif false then a else b) = b
+BUILD vendor/anthropic/StepMachines/Prog/Range.lean
+/mnt/data/gir-work/src/vendor/anthropic/StepMachines/Prog/Range.lean:39:16: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+/mnt/data/gir-work/src/vendor/anthropic/StepMachines/Prog/Range.lean:41:8: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+BUILD vendor/anthropic/ToTuring/Poly/IsPoly.lean
+BUILD vendor/anthropic/ToTuring/Lib/List3.lean
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/List3.lean:52:17: warning: `cond_false` has been deprecated: Use `Bool.cond_false` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif false then a else b) = b
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif false then a else b) = b
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/List3.lean:76:17: warning: `cond_false` has been deprecated: Use `Bool.cond_false` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif false then a else b) = b
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif false then a else b) = b
+/mnt/data/gir-work/src/vendor/anthropic/ToTuring/Lib/List3.lean:78:17: warning: `cond_true` has been deprecated: Use `Bool.cond_true` instead
+
+Note: The updated constant has a different type:
+  ∀ {α : Sort u} {a b : α}, (bif true then a else b) = a
+instead of
+  ∀ {α : Sort u_1} (a b : α), (bif true then a else b) = a
+BUILD GIR/Complexity/Enumeration/PolyTCursorControl.lean
+'GIR.Complexity.ProducerControl.maskNext_eq' does not depend on any axioms
+'GIR.Complexity.ProducerControl.maskControlNext_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.ProducerControl.choiceNext_eq' does not depend on any axioms
+'GIR.Complexity.ProducerControl.choiceControlNext_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD vendor/anthropic/GIRSignedFold.lean
+'GIR.AnthropicProbe.signedAdd_len' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.AnthropicProbe.atOne_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Complexity/Enumeration/PolyTContextLoop.lean
+/mnt/data/gir-work/src/GIR/Complexity/Enumeration/PolyTContextLoop.lean:40:0: warning: Definition `GIR.Complexity.PolyTContextLoop.guardPoly` of class type is semireducible. Most type class instances should be instance-reducible, so consider marking this
+definition with `@[instance_reducible]`. If it is intentionally semireducible, this warning can be disabled with `set_option warn.classDefReducibility false`.
+/mnt/data/gir-work/src/GIR/Complexity/Enumeration/PolyTContextLoop.lean:135:0: warning: Definition `GIR.Complexity.PolyTContextLoop.machinePoly` of class type is semireducible. Most type class instances should be instance-reducible, so consider marking this
+definition with `@[instance_reducible]`. If it is intentionally semireducible, this warning can be disabled with `set_option warn.classDefReducibility false`.
+'GIR.Complexity.PolyTContextLoop.guard_runs' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.PolyTContextLoop.runs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTContextLoop.machinePoly' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Counting/MaskEnumeration.lean
+'GIR.Counting.foldMasks_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Counting.foldMasks_eq_boundedWeightMasks_foldl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Counting.boundedWeightMasks_mem_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Counting.boundedWeightMasks_nodup' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Counting.boundedWeightMasks_count_eq_one' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Counting.foldMasks_eq_boundedWeightMasks_sum' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Complexity/Enumeration/PolyTTraversal.lean
+/mnt/data/gir-work/src/GIR/Complexity/Enumeration/PolyTTraversal.lean:46:60: warning: This simp argument is unused:
+  size_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [choiceNext, hz, size_prod, size_nat] at *
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data/gir-work/src/GIR/Complexity/Enumeration/PolyTTraversal.lean:56:62: warning: This simp argument is unused:
+  size_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [choiceNext, hz, size_prod] at *
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data/gir-work/src/GIR/Complexity/Enumeration/PolyTTraversal.lean:46:85: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+'GIR.Complexity.PolyTTraversal.mask_orbit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTTraversal.choice_orbit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTTraversal.masks_runs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTTraversal.advice_runs' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/RobustRetrieval/RobustRetrieval.lean
+'GIR.RobustRetrieval.cancellation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.RobustRetrieval.locality_distance' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.RobustRetrieval.decode_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/RobustRetrieval/RobustRetrievalTable.lean
+'GIR.RobustRetrieval.mem_addresses' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.RobustRetrieval.addresses_nodup' depends on axioms: [propext, Quot.sound]
+'GIR.RobustRetrieval.decodeTable_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.RobustRetrieval.adviceTable_length' depends on axioms: [propext]
+'GIR.RobustRetrieval.adviceTable_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Foundations/FixedBlocks.lean
+'GIR.Foundations.FixedBlocks.flat_length' depends on axioms: [propext, Quot.sound]
+'GIR.Foundations.FixedBlocks.flat_decodeExact' depends on axioms: [propext, Quot.sound]
+'GIR.Foundations.FixedBlocks.decodeExact_flat' depends on axioms: [propext, Quot.sound]
+'GIR.Foundations.FixedBlocks.decode_flat' depends on axioms: [propext, Quot.sound]
+'GIR.Foundations.FixedBlocks.decode_sound' depends on axioms: [propext, Quot.sound]
+'GIR.Foundations.FixedBlocks.decode_none_iff' depends on axioms: [propext, Quot.sound]
+BUILD GIR/RobustRetrieval/RobustRetrievalPacket.lean
+'GIR.RobustRetrieval.readNat_encode' depends on axioms: [propext, Quot.sound]
+'GIR.RobustRetrieval.encodeAdvice_length' depends on axioms: [propext, Quot.sound]
+'GIR.RobustRetrieval.decodeAdvice_encode' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.RobustRetrieval.decodeAdvice_none_iff' depends on axioms: [propext, Quot.sound]
+'GIR.RobustRetrieval.decodePacket_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.RobustRetrieval.budgetOK_spec' does not depend on any axioms
+'GIR.RobustRetrieval.budget_far' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/RobustRetrieval/Binomial.lean
+'GIR.RobustRetrieval.statsRun_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.RobustRetrieval.databaseSizeRun_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.RobustRetrieval.adviceSizeRun_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.RobustRetrieval.weight_filter_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.RobustRetrieval.hintKeys_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.RobustRetrieval.adjacent' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.RobustRetrieval.stats_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.RobustRetrieval.statsRun_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.RobustRetrieval.compactBudgetOK_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/RobustRetrieval/AdviceBound.lean
+'GIR.RobustRetrieval.universal_packet_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.RobustRetrieval.parameters_packet_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.RobustRetrieval.parameters_far' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.RobustRetrieval.parameters_nonempty' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.RobustRetrieval.tail_decay' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.RobustRetrieval.budget_polynomial' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.RobustRetrieval.universal_budget' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.RobustRetrieval.universal_advice_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Geography/Embedding.lean
+true
+true
+'GIR.Geography.swap_involution' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.swap_local' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.unrank_length' depends on axioms: [propext]
+'GIR.Geography.unrank_weight' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.unrank_injective' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.globalBudget_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.compatible_far' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/RobustRetrieval/Coefficient.lean
+'GIR.Linear.coefficient_abs_le_weight' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Linear.coefficient_abs_le_width' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Linear.coefficient_abs_le_distance' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Linear.coefficient_zero_mismatched' depends on axioms: [propext]
+'GIR.Linear.coefficient_closed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Linear.coefficient_abs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Linear.coefficient_nonzero_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Linear.coefficient_signed_magnitude' depends on axioms: [propext]
+'GIR.Linear.coefficient_symmetric' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Linear.coefficient_eq_signedFold' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/RobustRetrieval/Constant.lean
+BUILD GIR/RobustRetrieval/Linear.lean
+'GIR.Linear.decode_linear' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Linear.recover_distance' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Linear.recover_linear' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Linear.hint_split' depends on axioms: [propext, Quot.sound]
+BUILD GIR/Geography/Prepared.lean
+BUILD GIR/Complexity/Geography/PolyTOccupiedCopies.lean
+'GIR.Complexity.PolyTOccupiedCopies.prepare_blocks_eq' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.PolyTOccupiedCopies.eraseDups_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTOccupiedCopies.copiesData_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTOccupiedCopies.copiesData_eq' depends on axioms: [propext, Quot.sound]
+BUILD GIR/Complexity/Geography/PolyTRetrievalCoefficient.lean
+/mnt/data/gir-work/src/GIR/Complexity/Geography/PolyTRetrievalCoefficient.lean:36:42: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+/mnt/data/gir-work/src/GIR/Complexity/Geography/PolyTRetrievalCoefficient.lean:47:41: warning: Unused tactic linter: `omega` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+/mnt/data/gir-work/src/GIR/Complexity/Geography/PolyTRetrievalCoefficient.lean:47:41: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+/mnt/data/gir-work/src/GIR/Complexity/Geography/PolyTRetrievalCoefficient.lean:157:89: warning: This simp argument is unused:
+  Nat.min_eq_left hm
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [GIR.Linear.coefficient, GIR.Linear.distanceCoefficient, hl, hd', hn, top, distance, Nat.min_eq_left hm']
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'GIR.Complexity.PolyTRetrievalCoefficient.miss_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTRetrievalCoefficient.boundedStats_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTRetrievalCoefficient.coefficient_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Complexity/Geography/PolyTIncidenceProduction.lean
+/mnt/data/gir-work/src/GIR/Complexity/Geography/PolyTIncidenceProduction.lean:61:88: warning: This simp argument is unused:
+  h
+
+Hint: Omit it from the simp argument list.
+  [apply] simp
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'GIR.Complexity.PolyTIncidenceProduction.zipIdx_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTIncidenceProduction.mismatches_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTIncidenceProduction.termData_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTIncidenceProduction.rowData_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTIncidenceProduction.incidencesData_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTIncidenceProduction.rowTerms_eq' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.PolyTIncidenceProduction.prepare_incidences_eq' depends on axioms: [propext, Quot.sound]
+BUILD GIR/Complexity/Geography/PolyTPlacementArithmetic.lean
+'GIR.Complexity.PolyTPlacementArithmetic.digitsFromWidth_poly' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'GIR.Complexity.PolyTPlacementArithmetic.vertexColorFromWidth_poly' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'GIR.Complexity.PolyTPlacementArithmetic.binomFromWidth_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTPlacementArithmetic.binomFromWidth_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTPlacementArithmetic.unrankFromWidth_poly' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'GIR.Complexity.PolyTPlacementArithmetic.unrankFromWidth_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Complexity/Geography/PolyTSlotAllocation.lean
+'GIR.Complexity.PolyTSlotAllocation.variablesData_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTSlotAllocation.placementData_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTSlotAllocation.placementData_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTSlotAllocation.sameType_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTSlotAllocation.predicatesData_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTSlotAllocation.predicatesData_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTSlotAllocation.swapData_eq' depends on axioms: [propext]
+'GIR.Complexity.PolyTSlotAllocation.swapData_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTSlotAllocation.edges_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTSlotAllocation.slotsData_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTSlotAllocation.slotsData_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Complexity/Parameters/Scale.lean
+'GIR.Complexity.scheduleScale_ge' depends on axioms: [propext]
+BUILD GIR/Complexity/Geography/PolyTScheduledWidth.lean
+'GIR.Complexity.PolyTScheduledWidth.scale_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTScheduledWidth.scale_unary' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTScheduledWidth.rate_unary' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTScheduledWidth.universalK_unary' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTScheduledWidth.width_unary' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTScheduledWidth.widthList_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTScheduledWidth.cutoff_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTScheduledWidth.scheduledPlacement_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTScheduledWidth.scheduledPlacement_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Complexity/Asymptotics/UniformGrowth.lean
+'GIR.Complexity.polynomial_le_two_pow_eventually' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.scheduleScale_eventually_ge' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.exponential_scale_sublinear' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.sublinearExponent_mono' does not depend on any axioms
+'GIR.Complexity.sublinearExponent_add' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.scheduled_slack_envelope_sublinear' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.logarithmic_support_sublinear' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.logPolynomial_eventually_le' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.principal_rate_eventually' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.scaledDivision_sublinear' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.scheduled_principal_sublinear' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.scheduled_sparse_rate_sublinear' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.scheduled_combined_envelope_sublinear' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.sublinearExponent_mul' depends on axioms: [propext]
+'GIR.Complexity.sublinearExponent_rational' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.sublinearEnvelope_rational' depends on axioms: [propext, Quot.sound]
+BUILD GIR/Complexity/Geography/PolyTHintKeys.lean
+/mnt/data/gir-work/src/GIR/Complexity/Geography/PolyTHintKeys.lean:24:48: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+'GIR.Complexity.PolyTHintKeys.width_bound' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.PolyTHintKeys.cutoff_le_width' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.PolyTHintKeys.stateBudget_le_pow' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTHintKeys.keyExponent_sublinear' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.PolyTHintKeys.scheduledKeys_runs_uniform' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTHintKeys.extend_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTHintKeys.weight_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTHintKeys.selectKeys_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTHintKeys.step_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTHintKeys.out_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTHintKeys.wordCount' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.PolyTHintKeys.size_words' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTHintKeys.runs_keys' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Geography/PlacementBalance.lean
+'GIR.Geography.digits_length' depends on axioms: [propext]
+'GIR.Geography.digits_bounded' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.vertexColor_get' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.coordinate_period_count' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.variable_cluster_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.count_rank' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.pred_type_count' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.count_period_ceil' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.digits_injective' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.fullAddress_count_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.pred_type_address_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+[[0, 0], [1, 0], [0, 0], [0, 1], [1, 1], [0, 0]]
+'GIR.Geography.place_cluster_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.pred_type_scaled_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Geography/IncidenceBalance.lean
+true
+'GIR.Geography.weighted_partition' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.weighted_type_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.pred_type_multiplicity' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.indexed_pair_load_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.edge_pair_count' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.edge_color_count' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.count_full_periods' depends on axioms: [propext]
+'GIR.Geography.fullAddress_count_ceil' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.edge_color_degree_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.edge_pair_load_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.place_edges' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.place_peak_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Geography/PlacementAdmission.lean
+'GIR.Geography.listUniverse_length' depends on axioms: [propext]
+'GIR.Geography.listUniverse_complete' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.typeUniverse_length' depends on axioms: [propext]
+'GIR.Geography.predType_mem_universe' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.occurring_types_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.place_global_budget_uniform' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.universal_geographic_admission' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.prefix_count_mono' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.prefix_rank_lt' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.place_slots' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.alloc_mask_length' depends on axioms: [propext]
+'GIR.Geography.alloc_mask_weight' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.alloc_compatible' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.alloc_collision' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.pair_valid' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.place_collision_free' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.place_admitted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.place_copy_capacity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.addressUniverse_length' depends on axioms: [propext]
+'GIR.Geography.addressUniverse_complete' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.swap_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.rank_lt_peak' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.block_lt_ceil' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.place_copies_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.place_balance_admitted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.padding_arithmetic' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.global_budget_of_padding' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.place_global_budget' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Geography/PreparedSupport.lean
+'GIR.Geography.occupied_slot_two_colors' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.occupied_coefficient_distance' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.prepared_term_origin' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.prepared_term_support' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.copies_total_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.prepared_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.edges_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.support_admitted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.scheduled_support' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.threshold_covers_rounding' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.universal_prepared_admission' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.copies_nonempty' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.occupied_slot_side' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.occupied_labels_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Geography/MarkedRetrieval.lean
+BUILD GIR/Foundations/OccupiedLookup.lean
+'GIR.Occupied.read_missing' depends on axioms: [propext, Quot.sound]
+'GIR.Occupied.read_present' depends on axioms: [propext, Quot.sound]
+'GIR.Occupied.read_sum' depends on axioms: [propext, Quot.sound]
+'GIR.Occupied.count_indicator' depends on axioms: [propext, Quot.sound]
+'GIR.Occupied.filterMap_zero_sum' depends on axioms: [propext]
+BUILD GIR/Foundations/IndexedBlocks.lean
+'GIR.IndexedBlocks.map_get_of_mem_zipIdx' depends on axioms: [propext, Quot.sound]
+'GIR.IndexedBlocks.flatMap_origin' depends on axioms: [propext, Quot.sound]
+'GIR.IndexedBlocks.sum_zero_of_all' depends on axioms: [propext]
+'GIR.IndexedBlocks.max_zero_of_all' depends on axioms: [propext, Quot.sound]
+'GIR.IndexedBlocks.get_replicate' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.IndexedBlocks.sum_replicate_zero' depends on axioms: [propext]
+BUILD GIR/Geography/PreparedRetrieval.lean
+'GIR.Geography.hintAt_occupied' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.recover_occupied' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.occupied_advice_lookup' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.linearParts_atOne' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.occupiedTerms_sum' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.prepared_incidence_recover' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.prepare_recover' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Geography/SmallInstance.lean
+'GIR.Geography.direct_advice_bits_zero' depends on axioms: [propext]
+'GIR.Geography.direct_advice_actual' depends on axioms: [propext]
+'GIR.Geography.direct_incidence_origin' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.direct_support' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.direct_recover' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.direct_cluster_bound' depends on axioms: [propext]
+BUILD GIR/Geography/AdviceContract.lean
+/mnt/data/gir-work/src/GIR/Geography/AdviceContract.lean:23:42: warning: This simp argument is unused:
+  h
+
+Hint: Omit it from the simp argument list.
+  [apply] simp
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data/gir-work/src/GIR/Geography/AdviceContract.lean:33:66: warning: This simp argument is unused:
+  h
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hx]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'GIR.Geography.integerHint_linear' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.integerHint_bool' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.integerHint_two_local' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.lookup_linear' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.adviceTerm_linear' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.integerAdvice_bool' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.integer_recover_occupied' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.integerDecode_bool' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.prepare_integer_recover' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.direct_integer_recover' depends on axioms: [propext, Quot.sound]
+BUILD GIR/Geography/OccupiedCodec.lean
+'GIR.Geography.decodeHint_roundtrip' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.decodeHint_reject_length' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.encodeHint_injective' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.hintVector_bounded' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.place_preparedAdvice_codec' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.encodePreparedAdvice_length' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.place_advice_packet_budget' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.direct_packet_zero' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.direct_advice_codec' depends on axioms: [propext, Quot.sound]
+BUILD GIR/Geography/UnifiedScheme.lean
+'GIR.Geography.scheduled_k_pos' depends on axioms: [propext, Quot.sound]
+'GIR.Geography.direct_scheme' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.large_scheme' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Geography.scheduled_scheme' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Complexity/Geography/PolyTPreparationRun.lean
+'GIR.Complexity.PolyTPreparationRun.runs' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Geography/PreparedView.lean
+BUILD GIR/Complexity/Composition/PolyTDenseTraversal.lean
+/mnt/data/gir-work/src/GIR/Complexity/Composition/PolyTDenseTraversal.lean:69:23: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+/mnt/data/gir-work/src/GIR/Complexity/Composition/PolyTDenseTraversal.lean:71:8: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+/mnt/data/gir-work/src/GIR/Complexity/Composition/PolyTDenseTraversal.lean:69:23: warning: This simp argument is unused:
+  if_pos rfl
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [List.range'_zero]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data/gir-work/src/GIR/Complexity/Composition/PolyTDenseTraversal.lean:77:42: warning: Unused tactic linter: `omega` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+/mnt/data/gir-work/src/GIR/Complexity/Composition/PolyTDenseTraversal.lean:77:42: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+/mnt/data/gir-work/src/GIR/Complexity/Composition/PolyTDenseTraversal.lean:124:42: warning: This simp argument is unused:
+  Function.comp_def
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [List.map_flatMap, List.flatMap_map]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'GIR.Complexity.PolyTDenseTraversal.axes_runs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTDenseTraversal.choices_size' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTDenseTraversal.radices_eq' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.PolyTDenseTraversal.signedValue_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Algebra/DensePairUpdate.lean
+'GIR.Algebra.DensePairUpdate.applyPair_eq_map' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Algebra/OwnershipQuotient.lean
+'GIR.Algebra.OwnershipQuotient.cells_le_rectangular' depends on axioms: [propext, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.scheduled_large_cap_le' depends on axioms: [propext, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.decode_valid' depends on axioms: [propext, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.decode_shape' depends on axioms: [propext, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.index_decode' depends on axioms: [propext, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.decode_index' depends on axioms: [propext, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.index_injective' depends on axioms: [propext, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.cells_formula' depends on axioms: [propext]
+'GIR.Algebra.OwnershipQuotient.project_index_lt' depends on axioms: [propext, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.project_idem' depends on axioms: [propext, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.saturate_add' depends on axioms: [propext, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.project_add' depends on axioms: [propext, Quot.sound]
+BUILD GIR/Algebra/CoefficientAlgebra.lean
+'GIR.Algebra.observe_insert' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Algebra.observe_add' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Algebra.observe_neg' depends on axioms: [propext, Quot.sound]
+'GIR.Algebra.observe_scalar' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Algebra.observe_mul' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Algebra.coeff_mul' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Algebra.polyEq_add' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Algebra.polyEq_mul' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Algebra.polyEq_mul_add' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Algebra.polyEq_add_mul' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Algebra.polyEq_mul_comm' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Algebra.polyEq_mul_assoc' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Algebra.ownedSum_congr' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Algebra/BoundedCoefficients.lean
+'GIR.Algebra.OwnershipQuotient.dense_add' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.dense_neg' depends on axioms: [propext, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.dense_scalar' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.owner_findIdx' depends on axioms: [propext, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.pull_mul' depends on axioms: [propext, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.projected_mul_observe' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.dense_observe' depends on axioms: [propext, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.dense_mul' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.project_owned_index' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.dense_owned' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Complexity/Polynomial/PolyTDensePair.lean
+/mnt/data/gir-work/src/GIR/Complexity/Polynomial/PolyTDensePair.lean:122:12: warning: This simp argument is unused:
+  Nat.add_assoc
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [Nat.add_left_comm, Nat.add_comm]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'GIR.Complexity.PolyTDensePair.update_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTDensePair.row_update_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTDensePair.cellProduct_zero' depends on axioms: [propext]
+'GIR.Complexity.PolyTDensePair.cellProduct_succ' depends on axioms: [propext]
+'GIR.Complexity.PolyTDensePair.cells_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTDensePair.target_digit_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTDensePair.target_remainder_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTDensePair.digitFold_value' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.PolyTDensePair.digitStep_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTDensePair.digitStep_len' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTDensePair.digitFold_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTDensePair.digitFinish_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTDensePair.targetFold_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTDensePair.radixWeights_range' depends on axioms: [propext]
+'GIR.Complexity.PolyTDensePair.radixWeights_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTDensePair.cellProduct_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Algebra/CoefficientScatter.lean
+/mnt/data/gir-work/src/GIR/Algebra/CoefficientScatter.lean:48:80: warning: This simp argument is unused:
+  h
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [scatterStep, GIR.Algebra.DensePairUpdate.applyPair, Array.toList_modify]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'GIR.Algebra.OwnershipQuotient.pairScatter_toList' depends on axioms: [propext, Classical.choice, Quot.sound]
+/mnt/data/gir-work/src/GIR/Algebra/CoefficientScatter.lean:211:17: warning: This simp argument is unused:
+  Prod.fst
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Prod.snd]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data/gir-work/src/GIR/Algebra/CoefficientScatter.lean:211:27: warning: This simp argument is unused:
+  Prod.snd
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Prod.fst]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'GIR.Algebra.OwnershipQuotient.scatter_size' depends on axioms: [propext, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.scatter_correct' depends on axioms: [propext, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.countedScatter_eq' depends on axioms: [propext, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.cellProduct_lt' depends on axioms: [propext, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.term_refines' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.scalar_refines' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.add_refines' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.neg_refines' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.mul_refines' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Algebra.OwnershipQuotient.sparse_denseArray_interpretation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+BUILD GIR/Complexity/Polynomial/PolyTDenseConvolution.lean
+/mnt/data/gir-work/src/GIR/Complexity/Polynomial/PolyTDenseConvolution.lean:24:45: warning: This simp argument is unused:
+  List.getElem?_cons_succ
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [List.getD_eq_getElem?_getD] at h
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data/gir-work/src/GIR/Complexity/Polynomial/PolyTDenseConvolution.lean:94:13: warning: This simp argument is unused:
+  Prod.fst
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Prod.snd] at *
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data/gir-work/src/GIR/Complexity/Polynomial/PolyTDenseConvolution.lean:94:22: warning: This simp argument is unused:
+  Prod.snd
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Prod.fst] at *
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data/gir-work/src/GIR/Complexity/Polynomial/PolyTDenseConvolution.lean:209:13: warning: This simp argument is unused:
+  Prod.snd
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Array.length_toList, hl, hz]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'GIR.Complexity.PolyTDenseConvolution.applyPair_len' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTDenseConvolution.pairUpdate_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTDenseConvolution.row_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTDenseConvolution.row_len' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTDenseConvolution.convolution_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTDenseConvolution.convolution_array' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTDenseConvolution.scatter_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Counting/PolynomialInterpretation.lean
+'GIR.Counting.contractionWith_related' depends on axioms: [propext, Quot.sound]
+'GIR.Counting.contractionWith_sparse' depends on axioms: [propext]
+'GIR.Counting.contractionWith_scalar' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Counting/DenseContract.lean
+24 direct dense contraction differential fixtures passed
+'GIR.Counting.schemeClusterDense_refines' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Counting.schemeContractTable_eq' depends on axioms: [propext]
+'GIR.Counting.schemeContractTable_refines' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Counting.schemeContractDense_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Counting.countWithSchemeDense_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Complexity/Polynomial/PolyTContractionTable.lean
+/mnt/data/gir-work/src/GIR/Complexity/Polynomial/PolyTContractionTable.lean:80:10: warning: This simp argument is unused:
+  h
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [applyPair, scatterStep, Array.toList_modify]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'GIR.Complexity.PolyTContractionTable.insertTarget_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTContractionTable.algebra_related' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTContractionTable.insertTarget_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTContractionTable.insert_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTContractionTable.scalar_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Complexity/Representation/SignedTotals.lean
+'GIR.Complexity.SignedTotals.push_value' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.SignedTotals.addInt_value' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.SignedTotals.push_mass' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.accumulateCells_value' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.ownedTotals_value' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.ownedTotals_mass' depends on axioms: [propext, Quot.sound]
+BUILD GIR/Complexity/Representation/PolyTSignedTotals.lean
+'GIR.Complexity.PolyTSignedTotals.addInt_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTSignedTotals.addInt_exact' depends on axioms: [propext, Quot.sound]
+BUILD GIR/Complexity/Representation/OwnerScan.lean
+'GIR.Complexity.owner_eq_findIdx' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.ownerScan_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.ownerScan_beq' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Complexity/Representation/OwnedScanFold.lean
+'GIR.Complexity.ownedScanFold_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.ownedScanFold_value' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.ownedScanFold_mass' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.ownerCallback_cost' depends on axioms: [propext, Quot.sound]
+BUILD GIR/Complexity/Representation/PolyTOwnedFold.lean
+/mnt/data/gir-work/src/GIR/Complexity/Representation/PolyTOwnedFold.lean:101:46: warning: This simp argument is unused:
+  h
+
+Hint: Omit it from the simp argument list.
+  [apply] simp
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data/gir-work/src/GIR/Complexity/Representation/PolyTOwnedFold.lean:101:49: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+/mnt/data/gir-work/src/GIR/Complexity/Representation/PolyTOwnedFold.lean:105:31: warning: Variable name `p` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _p
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+'GIR.Complexity.PolyTOwnedFold.ownerScan_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTOwnedFold.addInt_len' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTOwnedFold.callback_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTOwnedFold.ownedScanFold_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTOwnedFold.ownedTotals_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Complexity/Representation/PolyTDenseReadout.lean
+'GIR.Complexity.PolyTDenseReadout.accumulateCells_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTDenseReadout.ownedSuffix_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTDenseReadout.ownedSuffix_array_value' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTDenseReadout.ownedSuffix_contract_value' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Complexity/Geography/PolyTAdviceConstant.lean
+'GIR.Complexity.PolyTAdviceConstant.callback_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTAdviceConstant.callback_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTAdviceConstant.scheduled_keys' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTAdviceConstant.scheduled_adviceConstant_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'GIR.Complexity.PolyTAdviceConstant.scan_eq' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.PolyTAdviceConstant.subset_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTAdviceConstant.weight_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTAdviceConstant.scan_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Complexity/Composition/PolyTContractionRun.lean
+/mnt/data/gir-work/src/GIR/Complexity/Composition/PolyTContractionRun.lean:259:28: warning: This simp argument is unused:
+  h
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [ih]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'GIR.Complexity.PolyTContractionRun.decodePrepared_encode' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.PolyTContractionRun.scanView_eq' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.PolyTContractionRun.alloc_runs' depends on axioms: [propext, Quot.sound]
+'GIR.Complexity.PolyTContractionRun.cluster_runs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTContractionRun.colorTable_runs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTContractionRun.runs_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD GIR/Complexity/Composition/PolyTDenseTraversalCompiler.lean
+/mnt/data/gir-work/src/GIR/Complexity/Composition/PolyTDenseTraversalCompiler.lean:23:0: warning: Definition `GIR.Complexity.PolyTDenseTraversal.masksPoly` of class type is semireducible. Most type class instances should be instance-reducible, so consider marking this
+definition with `@[instance_reducible]`. If it is intentionally semireducible, this warning can be disabled with `set_option warn.classDefReducibility false`.
+/mnt/data/gir-work/src/GIR/Complexity/Composition/PolyTDenseTraversalCompiler.lean:34:0: warning: Definition `GIR.Complexity.PolyTDenseTraversal.advicePoly` of class type is semireducible. Most type class instances should be instance-reducible, so consider marking this
+definition with `@[instance_reducible]`. If it is intentionally semireducible, this warning can be disabled with `set_option warn.classDefReducibility false`.
+/mnt/data/gir-work/src/GIR/Complexity/Composition/PolyTDenseTraversalCompiler.lean:45:0: warning: Definition `GIR.Complexity.PolyTDenseTraversal.axesPoly` of class type is semireducible. Most type class instances should be instance-reducible, so consider marking this
+definition with `@[instance_reducible]`. If it is intentionally semireducible, this warning can be disabled with `set_option warn.classDefReducibility false`.
+/mnt/data/gir-work/src/GIR/Complexity/Composition/PolyTDenseTraversalCompiler.lean:67:0: warning: Definition `GIR.Complexity.PolyTDenseTraversal.bodyIsPolyT` of class type is semireducible. Most type class instances should be instance-reducible, so consider marking this
+definition with `@[instance_reducible]`. If it is intentionally semireducible, this warning can be disabled with `set_option warn.classDefReducibility false`.
+'GIR.Complexity.PolyTDenseTraversal.bodyIsPolyT' depends on axioms: [propext, Classical.choice, Quot.sound]
+PASS 136 visited 92 built

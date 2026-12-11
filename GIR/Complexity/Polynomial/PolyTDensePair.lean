@@ -10,6 +10,7 @@ numeric target generation and the outer traversal are not certified
 by this theorem. No register or stack placement is specified here. -/
 namespace GIR.Complexity.PolyTDensePair
 open Groundwork GIR.Algebra.DensePairUpdate
+set_option maxHeartbeats 600000
 
 abbrev Input := Option Nat × Int × Int × List Int
 
@@ -75,11 +76,11 @@ theorem target_digit_poly :
     PolyT (fun p : Nat × Nat × Nat × Nat × Nat =>
       min (p.1+1) (p.2.2.1 / p.2.1 + p.2.2.2.1 / p.2.1) * p.2.1 + p.2.2.2.2) := by
   let T := Nat × Nat × Nat × Nat × Nat
-  have hc : PolyT (fun p : T => p.1+1) := by fun_prop
-  have hi : PolyT (fun p : T => p.2.2.1 / p.2.1) := by fun_prop
-  have hj : PolyT (fun p : T => p.2.2.2.1 / p.2.1) := by fun_prop
-  have hw : PolyT (fun p : T => p.2.1) := by fun_prop
-  have hk : PolyT (fun p : T => p.2.2.2.2) := by fun_prop
+  have hc : PolyT (fun p : T => p.1+1) := PolyT.add PolyT.id'.fst (PolyT.const 1)
+  have hi : PolyT (fun p : T => p.2.2.1 / p.2.1) := PolyT.div PolyT.id'.snd.snd.fst PolyT.id'.snd.fst
+  have hj : PolyT (fun p : T => p.2.2.2.1 / p.2.1) := PolyT.div PolyT.id'.snd.snd.snd.fst PolyT.id'.snd.fst
+  have hw : PolyT (fun p : T => p.2.1) := PolyT.id'.snd.fst
+  have hk : PolyT (fun p : T => p.2.2.2.2) := PolyT.id'.snd.snd.snd.snd
   exact PolyT.add (PolyT.mul (PolyT.min' hc (PolyT.add hi hj)) hw) hk
 
 theorem target_remainder_poly :
@@ -195,19 +196,24 @@ theorem radixWeights_range (c a : Nat) :
   | zero => rfl
   | succ a ih => simp [radixWeights, List.range_succ, ih]
 
+set_option maxHeartbeats 2000000 in
 /-- Weight generation itself is part of the certified computation.
 Clamping the map argument to a unary-bounded axis count makes the power
 certificate total on every encoded callback input, not just visited ones. -/
 theorem radixWeights_poly {α : Type} [Enc α] {c a : α → Nat}
     (hc : PolyT c) (ha : Unary a) :
     PolyT (fun x => radixWeights (c x) (a x)) := by
-  have hr := PolyT.reverse (PolyT.range ha)
-  have hau : Unary (fun p : α × Nat => a p.1) := ha.comp (by fun_prop)
+  have hr : PolyT (fun x : α => (List.range (a x)).reverse) := PolyT.reverse (PolyT.range ha)
+  have hau : Unary (fun p : α × Nat => a p.1) := ha.comp (PolyT.id'.fst : PolyT (fun p : α × Nat => p.1))
+  have hap : PolyT (fun p : α × Nat => a p.1) := hau.poly
+  have hmin : PolyT (fun p : α × Nat => min p.2 (a p.1)) := PolyT.min' PolyT.id'.snd hap
   have hk : Unary (fun p : α × Nat => min p.2 (a p.1)) :=
-    Unary.of_le hau (by fun_prop) (fun p => Nat.min_le_right _ _)
-  have hb : PolyT (fun p : α × Nat => c p.1) := PolyT.comp hc (by fun_prop)
-  have hmap := cells_poly hb hk
-  refine (PolyT.map hmap hr).congr fun x => ?_
+    Unary.of_le hau hmin (fun p => Nat.min_le_right _ _)
+  have hb : PolyT (fun p : α × Nat => c p.1) := PolyT.comp hc PolyT.id'.fst
+  have hmap : PolyT (fun p : α × Nat => cells (c p.1) (min p.2 (a p.1))) := cells_poly hb hk
+  have hm : PolyT (fun x : α => ((List.range (a x)).reverse).map (fun j => cells (c x) (min j (a x)))) :=
+    PolyT.map (f:=fun x j => cells (c x) (min j (a x))) hmap hr
+  refine hm.congr fun x => ?_
   rw [radixWeights_range]
   apply List.map_congr_left
   intro k hk'

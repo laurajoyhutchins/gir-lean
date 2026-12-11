@@ -1,0 +1,179 @@
+{
+  "lean": "4.34.1",
+  "lean_commit": "5045d0056413266e57c625dcd7c365b10e377c52",
+  "upstream_reference": "4bc32aa2c53004f42f5222d0673164807e97854f",
+  "recovered_original_blobs": {
+    "GIR/Complexity/Enumeration/EnumerationAccounting.lean": "183fc85d89443e2fd4060ceab09016093baa5a69",
+    "GIR/Complexity/Enumeration/PolyTCursorBridge.lean": "a7aeb3c42370d98176980dc3f94118bd64cf5ac5",
+    "GIR/Complexity/Machine/ProducerControlTraversal.lean": "746fe94918dad5b45e04a7f6bc92657e178bbb57",
+    "GIR/Complexity/Machine/MeasuredIteration.lean": "32ff299db1f695e9d7b105e17d7c259f30d7fba2",
+    "GIR/Complexity/Machine/ProducerControl.lean": "b480028bddd9f483f59c02eba58c854b05b554ce",
+    "GIR/Counting/SchemeCounter.lean": "23818685ca9f6e9c834292d94c6a8bd22305f13a",
+    "GIR/Counting/MaskEnumeration.lean": "390b115e439d73d9e9729a2146ae7c6e6ec323f0",
+    "GIR/Counting/AdviceEnumeration.lean": "612480bfb932c22f12180bcab1ec920bbf5c54aa"
+  },
+  "source_sha256": {
+    "GIR/Complexity/Enumeration/FiniteCursorWalk.lean": "6366ce3e819ae490c0d125303eb52397cb888ab8dac4b2cfabeb3e03ab88da91",
+    "GIR/Complexity/Enumeration/CursorTraversal.lean": "5b3a6bccf8dbefcb4b5fb5c30abf1500e19da0a83ac0c4a8fb2050fcd9f2fc48",
+    "GIR/Complexity/Enumeration/EnumerationAccounting.lean": "e03cbc631f59b4e66cf2a39020edbd6bd0bd88f3ded39920c18f1e0e47cfd07d",
+    "GIR/Complexity/Enumeration/PolyTCursorBridge.lean": "3f233d1e05a3afbd34ba67ec978b6172d34ee584e80453b7a47b15388e002089",
+    "GIR/Complexity/Enumeration/PolyTCursorControl.lean": "7391b155bbb0da75c4895f12f9bb1d7220ceb1d5bf46c74e0de53fa8284d61a9",
+    "GIR/Complexity/Enumeration/PolyTContextLoop.lean": "ef918236332c0d942880e47a52622126cfdd7786b90bffddeec5f51a803056e7",
+    "GIR/Complexity/Enumeration/PolyTTraversal.lean": "56c2a05bfa9fbec5f43de0a0e4f69b636a990f4c15ce4e2e039fb5941bacb464",
+    "GIR/Complexity/Composition/PolyTDenseTraversal.lean": "69ef12358afdf0af832c6c41e2f30e10c7086980fc1aceac5a4f84b8c5571a43",
+    "GIR/Complexity/Composition/PolyTDenseTraversalCompiler.lean": "6135c1237eeb647e386cfccb57845a95820f8bc68b5b9ee8a801469469baff3a",
+    "GIR/Complexity/Composition/PolyTDenseTraversalResources.lean": "4e63a1b72b15c1266e0510a9b06b7269e0866cfdb0e4a18b2e59499f1f3c0f55",
+    "GIRTests/PolyTDenseTraversal.lean": "52c6144b19cdfca3893b8a0499e8468d49f582556dbeb884b568dd949329ac16"
+  },
+  "focused_replay": "PASS 89; incremental exact source replay, not combined repository qualification",
+  "tests": {
+    "checks": 7,
+    "exit": 0,
+    "scope": "sentinel outer traversal, not real GIR contraction"
+  },
+  "audit_reports": [
+    {
+      "name": "GIR.Counting.countWithContraction_congr",
+      "axioms": "Quot.sound"
+    },
+    {
+      "name": "GIR.Scheme.adviceVectors_width",
+      "axioms": "propext, Quot.sound"
+    },
+    {
+      "name": "GIR.Counting.foldChoices_exact",
+      "axioms": "propext, Quot.sound"
+    },
+    {
+      "name": "GIR.Counting.foldChoices_from_empty",
+      "axioms": "propext, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.foldMasks_count",
+      "axioms": "propext, Classical.choice, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.maskLeafCount_pos",
+      "axioms": "propext, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.maskNodeCount_le",
+      "axioms": "propext, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.foldChoices_count",
+      "axioms": "propext, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.ProducerControl.mask_subtree",
+      "axioms": "propext, Classical.choice, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.ProducerControl.mask_root",
+      "axioms": "propext, Classical.choice, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.ProducerControl.choice_frame",
+      "axioms": "propext, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.ProducerControl.choice_subtree",
+      "axioms": "propext, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.ProducerControl.choice_root",
+      "axioms": "propext, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.ProducerControl.FiniteCursorWalk.project_orbit_fold",
+      "axioms": "propext"
+    },
+    {
+      "name": "GIR.Complexity.ProducerControl.mask_walk_orbit",
+      "axioms": "propext, Classical.choice, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.ProducerControl.choice_walk_orbit",
+      "axioms": "propext"
+    },
+    {
+      "name": "GIR.Complexity.ProducerControl.maskControlNext_poly",
+      "axioms": "propext, Classical.choice, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.ProducerControl.choiceControlNext_poly",
+      "axioms": "propext, Classical.choice, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.PolyTContextLoop.guard_runs",
+      "axioms": "propext, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.PolyTContextLoop.runs",
+      "axioms": "propext, Classical.choice, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.PolyTContextLoop.machinePoly",
+      "axioms": "propext, Classical.choice, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.PolyTTraversal.mask_orbit",
+      "axioms": "propext, Classical.choice, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.PolyTTraversal.choice_orbit",
+      "axioms": "propext, Classical.choice, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.PolyTTraversal.masks_runs",
+      "axioms": "propext, Classical.choice, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.PolyTTraversal.advice_runs",
+      "axioms": "propext, Classical.choice, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.PolyTDenseTraversal.body_runs",
+      "axioms": "propext, Classical.choice, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.PolyTDenseTraversal.body_runs_exact",
+      "axioms": "propext, Classical.choice, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.PolyTDenseTraversal.bodyIsPolyT",
+      "axioms": "propext, Classical.choice, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.PolyTDenseTraversal.axes_runs",
+      "axioms": "propext, Classical.choice, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.PolyTDenseTraversal.choices_size",
+      "axioms": "propext, Classical.choice, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.PolyTDenseTraversal.radices_eq",
+      "axioms": "propext, Quot.sound"
+    },
+    {
+      "name": "GIR.Complexity.PolyTDenseTraversal.signedValue_eq",
+      "axioms": "propext, Classical.choice, Quot.sound"
+    }
+  ],
+  "successful_logs": [
+    "cursor-build.log",
+    "context-loop3.log",
+    "traversal2.log",
+    "dense-resources2.log",
+    "dense-traversal-tests.log",
+    "dense-compiler-verified.log",
+    "dense-traversal-verified.log"
+  ],
+  "remaining": [
+    "concrete single signed contraction with IsPolyT and exact bounded runs",
+    "uniform scheduled envelope instantiation for totalBudget, and exact reduced count transport",
+    "DFS and acceptance lowering",
+    "full combined-head qualification"
+  ]
+}

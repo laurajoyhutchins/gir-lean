@@ -1,0 +1,59 @@
+BUILD GIR/Complexity/Composition/PolyTContractionAllocation.lean
+/mnt/data/gir-work/src/GIR/Complexity/Composition/PolyTContractionAllocation.lean:29:118: warning: This simp argument is unused:
+  Prod.fst
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [size_inr, size_prod, Prod.snd, Nat.mul_zero, Nat.add_zero]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data/gir-work/src/GIR/Complexity/Composition/PolyTContractionAllocation.lean:29:127: warning: This simp argument is unused:
+  Prod.snd
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [size_inr, size_prod, Prod.fst, Nat.mul_zero, Nat.add_zero]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data/gir-work/src/GIR/Complexity/Composition/PolyTContractionAllocation.lean:38:94: warning: This simp argument is unused:
+  Prod.fst
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [size_inr, size_prod, Prod.snd]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data/gir-work/src/GIR/Complexity/Composition/PolyTContractionAllocation.lean:38:103: warning: This simp argument is unused:
+  Prod.snd
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [size_inr, size_prod, Prod.fst]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data/gir-work/src/GIR/Complexity/Composition/PolyTContractionAllocation.lean:63:130: warning: This simp argument is unused:
+  Prod.fst
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [size_inl, size_prod, Prod.snd]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data/gir-work/src/GIR/Complexity/Composition/PolyTContractionAllocation.lean:63:139: warning: This simp argument is unused:
+  Prod.snd
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [size_inl, size_prod, Prod.fst]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data/gir-work/src/GIR/Complexity/Composition/PolyTContractionAllocation.lean:75:132: warning: This simp argument is unused:
+  Prod.fst
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [size_inl, size_prod, Prod.snd]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/data/gir-work/src/GIR/Complexity/Composition/PolyTContractionAllocation.lean:75:141: warning: This simp argument is unused:
+  Prod.snd
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [size_inl, size_prod, Prod.fst]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'GIR.Complexity.PolyTContractionRun.alloc_runs_bounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GIR.Complexity.PolyTContractionRun.allocationBudget_le' depends on axioms: [propext, Classical.choice, Quot.sound]
