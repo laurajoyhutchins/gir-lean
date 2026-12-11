@@ -50,3 +50,4 @@ import GIR.Complexity.Composition.PolyTDenseTraversalResources
 import GIR.Complexity.Composition.PolyTLeafCompiler
 import GIR.Complexity.Composition.PolyTLeafResources
 import GIR.Complexity.Composition.PolyTUniformHost
+import GIR.Complexity.Composition.PolyTPreparedDimensions

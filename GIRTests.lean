@@ -18,3 +18,4 @@ import GIRTests.PolyTContractionCompiler
 import GIRTests.PolyTDenseTraversal
 import GIRTests.PolyTLeafReduction
 import GIRTests.PolyTAssignmentCompiler
+import GIRTests.PolyTPreparedResource
