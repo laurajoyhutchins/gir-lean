@@ -177,7 +177,7 @@ theorem accepts_of_body_runs
         (c*(T+1)*((encodeCNF F).length+S+1)^c)) :
     Accepts theMachine := by
   refine GIR.Complexity.FinalAcceptance.accepts_of_runs
-    (counter body) theMachine (K+1) d c f g hf hg ?_ (counter_wide_runs body) lower
+    (counter body) theMachine (K+1) d c c f g hf hg ?_ (counter_wide_runs body) lower
   intro F hw
   obtain ⟨T,S,hRun,hT,hS⟩ := bodyRuns F hw
   let X := F.n+(encodeCNF F).length+3

@@ -22,7 +22,7 @@ is a concrete execution refinement, not an abstract cost function.
 The width-three and wider-CNF branches use the same counter and program. -/
 theorem accepts_of_runs
     (counter : Stepped Word Nat) (theMachine : Program)
-    (K d c : Nat) (f g : Nat → Nat)
+    (K d a c : Nat) (f g : Nat → Nat)
     (hf : SublinearExponent f) (hg : SublinearExponent g)
     (widthThreeRuns : ∀ F : CNF, width3 F →
       ∃ T S : Nat, counter.Runs (encodeCNF F) T S (cnfCount F) ∧
@@ -33,7 +33,7 @@ theorem accepts_of_runs
     (lower : ∀ (F : CNF) (T S b : Nat),
       counter.Runs (encodeCNF F) T S b →
       HaltsWithin theMachine (encodeCNF F) (encodeAnswer b)
-        (c*(T+1)*((encodeCNF F).length+S+1)^c)) :
+        (a*(T+1)*((encodeCNF F).length+S+1)^c)) :
     Accepts theMachine := by
   classical
   constructor
@@ -49,12 +49,12 @@ theorem accepts_of_runs
     have hH : SublinearExponent H :=
       sublinearExponent_add hf (sublinearExponent_mul c hg)
     obtain ⟨C,hC,hEnvelope⟩ := sublinearEnvelope_rational
-      (c*(K+1)^(c+1)) D hH p q hp hq
+      (a*(K+1)^(c+1)) D hH p q hp hq
     refine ⟨C,D,hC,?_⟩
     intro F hw
     obtain ⟨T,S,hRun,hT,hS⟩ := widthThreeRuns F hw
     obtain ⟨run⟩ := lower F T S (cnfCount F) hRun
-    have hBudget := host_bound K d c F.n (encodeCNF F).length T S
+    have hBudget := host_bound K d a c F.n (encodeCNF F).length T S
       (f F.n) (g F.n) hT hS
     exact ⟨⟨run.toEvalsTo,run.steps_le_m.trans
       (hBudget.trans (hEnvelope F.n (encodeCNF F).length (ambient_le_input F)))⟩⟩
