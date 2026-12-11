@@ -15,8 +15,8 @@ noncomputable def theMachine : Program := Classical.choose concrete_lowering
 
 theorem theMachine_accepts : Accepts theMachine := by
   obtain ⟨c,hlower⟩ := Classical.choose_spec concrete_lowering
-  obtain ⟨K,d,H,hH,hwidth⟩ := wordCounter_narrow
-  exact FinalAcceptance.accepts_of_runs wordCounter theMachine K d c H H hH hH
+  obtain ⟨K,d,H,G,hH,hG,hwidth⟩ := wordCounter_narrow
+  exact FinalAcceptance.accepts_of_runs wordCounter theMachine K d c H G hH hG
     hwidth wordCounter_wide (fun F T S b h => hlower (encodeCNF F) T S b h)
 
 #print axioms theMachine
