@@ -56,6 +56,7 @@ theorem schemeContract_eq_zero_of_degreeSummary (s : Scheme I H) (eta gamma : H)
   have hd := contractionDegreeSummary_certifies s eta gamma axis selection hi (cap+1) hc
   unfold schemeContract
   dsimp only
+  rw [contractionWith_sparse]
   rw [ownerFilter_eq_nil_of_axisDegree_gt_cap hd ha (by omega)]
   rfl
 
