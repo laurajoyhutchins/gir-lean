@@ -42,7 +42,7 @@ version returns \(\modelsat(F)\).
 \end{theorem}
 \begin{proof}
 The actual leaf service is exact by geographic correctness,
-canonical serialization and occurrence multiplicity.
+typed contraction correctness and occurrence multiplicity.
 The reachable-width traversal theorem applies to this service
 and supplies a successful run with fuel \(t\) satisfying the
 sharp bound. Since \(n/s\leq\lfloor n/s\rfloor+1\),
@@ -57,7 +57,7 @@ it is erased in execution and does not supply a fallback count.
 
 The formal counterparts are \texttt{uniformRun\_exact},
 \texttt{uniformCount\_exact}, and \texttt{uniformDecide\_exact}
-in \texttt{GIR.Results.UniformCount}. The proof packet passed
+in \texttt{GIR.Complexity.Composition.UniformCount}. The proof packet passed
 the full pinned kernel and axiom replay at revision
 \texttt{cf0a570c50aecfea257a9da7d92e755817826f81}.
 See the correspondence ledger; public declaration links await
@@ -73,5 +73,6 @@ machine-time result. Each visit can include preparation,
 enumeration, arbitrary-precision arithmetic, list scans and
 allocation. Computing the parameters and fuel, reading the
 raw input, normalizing it, and producing the count all have
-costs. The next chapter concerns the bounds required for
-those operations on the same computation.
+costs. Establish these for the actual typed computation and its reachable
+state sizes; the generic PolyT compiler supplies the machine simulation.
+The next chapter concerns the remaining mathematical resource bounds.

@@ -375,12 +375,16 @@ output and the unused-variable factors must be included.
 \label{prop:bit-cost}
 \uses{prop:retrieval,prop:advice,prop:contraction,thm:fixed-rate,prop:exact-sparsification,thm:uniform-exact}
 \notready
-Qualify the concrete preparation, enumerators, polynomial
-representation and bit-charged operations against one named
-finite-alphabet machine. Derive effective rate envelopes and
-prove the bit cost of the explicit schedule and its actual
-callback-bearing disjoint traversal (Chapter~\ref{chap:uniform-algorithm}). Verify the resulting bound for the same
-executable computation whose correctness is established.
+Bound the actual typed preparation, enumeration, contraction and
+callback-bearing disjoint traversal by a common uniform subexponential
+resource envelope, including the size of every reachable execution state.
+Apply the generic PolyT compiler certificate to the same exact computation;
+its fixed polynomial simulation overhead preserves the uniform rate.
+Only the generic finite-alphabet and canonical-output interface transport
+to the reviewed machine contract remains at the machine level. No separate
+manual refinement of arithmetic, table storage, stack ports or serialized
+batch operations is required. The uniform bound and final acceptance remain
+open until the concrete execution premises and kernel qualification close.
 \end{proposition}
 
 \begin{theorem}[Target counting theorem]

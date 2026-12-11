@@ -88,6 +88,16 @@ for m in ("GIR.Counting.SchemeCounter", "GIR.Counting.GenericExpansion", "GIR.Co
     for d in closure(m):
         if group(d) not in {"Counting", "Scheme", "Algebra", "CNF", "Foundations"}:
             raise SystemExit(f"Construction-dependent generic engine: {m} -> {d}")
+
+# The public mathematical/typed proof may use the generic vendored compiler,
+# but must not depend on the retired hand-written GIR machine implementations.
+# Keep the full repository dependency/replay graph intact for legacy review.
+legacy_machine_dependencies = sorted(d for d in closure("GIR")
+                                     if d.startswith("GIR.Complexity.Machine."))
+if legacy_machine_dependencies:
+    raise SystemExit("Manual machine refinement in public proof closure: "
+                     + ", ".join(legacy_machine_dependencies))
+
 if "--graph" in sys.argv:
     print(json.dumps(deps, sort_keys=True))
 elif "--order" in sys.argv:

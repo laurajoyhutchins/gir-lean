@@ -8,6 +8,20 @@ The existing [acceptance gate](bit-complexity.md) is normative. The
 [review contract](../../research/contract/FrozenContract.lean) is a candidate
 specification, not automatically a frozen or proved theorem.
 
+## Canonical proof route (PolyT cutover)
+
+The active proof on #258 uses the actual typed preparation, dense contraction and leaf computation with the generic PolyT host compiler. The historical hand-written machine milestones below record earlier implementation and qualification evidence; their physical stack, port, record, stream and serialization obligations are **not prerequisites** of the canonical proof. No corresponding mathematical exactness or resource obligation is waived. In particular P01–P08, serialized batch emission P10, C01–C03's preloaded interfaces, and fixed physical register placement are superseded as implementation requirements, not evidence that the replacement is qualified. The original rows remain available for #257's deletion audit; their statuses must not be interpreted as the progress of the typed route.
+
+| Active obligation | Concrete boundary | Status |
+| --- | --- | --- |
+| Exact functional count | `uniformCount_exact` | Existing mathematical result |
+| Actual typed preparation and contraction | `PolyTPreparationRun.runs_uniform`, `assignmentStep_poly`, `preparedCounterCompiler`, `PolyTContractionRun.runs_exact` | Candidate; packet replay, combined qualification required |
+| Actual contraction resources | Uniform bound on each cluster/color traversal and intermediate table/state | Open |
+| Dense body and leaf resources | `ContractRuns`, `DenseRunBound`, `PolyTLeafRun.runs_uniform` | Conditional composition; instantiate actual machine |
+| Normalized exact DFS | Actual stepped counter from the raw typed CNF | Open composition |
+| Generic compiler and interface | `uniform_host_result`, Boolean alphabet and canonical answer transport to frozen V1 | Generic compiler theorem present; final interface transport open |
+| Final acceptance | `Accepts theMachine` on the unchanged contract | Open |
+
 ## Integration health
 
 <!-- integration: BLOCKED -->

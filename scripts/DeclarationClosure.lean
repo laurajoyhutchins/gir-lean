@@ -1,12 +1,5 @@
 import Lean
-import GIR.Complexity.Composition.UniformCount
-import GIR.Complexity.Mathematical.UniformResourceEnvelope
-import GIR.Complexity.Representation.PolyTScheduledConsumer
-import GIR.Complexity.Geography.PolyTPreparationRun
-import GIR.Complexity.Composition.PolyTContractionRun
-import GIR.Complexity.Composition.PolyTAssignmentCompiler
-import GIR.Complexity.Composition.PolyTLeafRun
-import GIR.Complexity.Composition.PolyTUniformHost
+import GIR
 
 /-! Read-only declaration-reference inventory. This is not a kernel
 qualification, a proof of semantic equivalence, or a deletion oracle. -/
@@ -15,13 +8,15 @@ open Lean Elab Command
 private def auditRoots : Array Name := #[
   `GIR.SAT.Sparsification.uniformCount_exact,
   `GIR.Complexity.Mathematical.UniformResourceEnvelope.uniform_polynomial_charged_count,
-  `GIR.Complexity.PolyTScheduledConsumer.scheduled_consumer_execution,
   `GIR.Complexity.PolyTPreparationRun.runs,
   `GIR.Complexity.PolyTContractionRun.runs_exact,
   `GIR.Complexity.PolyTLeafRun.runs_exact,
   `GIR.Complexity.PolyTUniformHost.uniform_host_result,
   `GIR.Complexity.PolyTAssignmentFactors.assignmentStep_poly,
-  `GIR.Complexity.PolyTAssignmentFactors.preparedCounterCompiler
+  `GIR.Complexity.PolyTAssignmentFactors.preparedCounterCompiler,
+  `GIR.Complexity.PolyTDenseTraversal.body_runs_exact,
+  `GIR.Complexity.PolyTLeafRun.runs_uniform,
+  `GIR.Complexity.Mathematical.UniformResourceEnvelope.terminalPolynomial_uniform
 ]
 
 private def owner (env : Environment) (n : Name) : Option Name :=
