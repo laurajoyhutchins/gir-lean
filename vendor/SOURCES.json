@@ -5,15 +5,13 @@
     "license": "Apache-2.0",
     "mathlib": "d13f23b723b8a846827a245b89c10fc7d3f11612",
     "roots": {
+      "lean/OAI/Algorithms/SubexponentialSAT/ExecQuantitativeSparsify.lean": "b20c2936800f976fea1035def1727e85070e4ee9",
       "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/CNFNormalize.lean": "ef06070f3066e2c76aa5bbbcc6ad8f2f7e415a97",
       "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseBudget.lean": "3677753d962ad538efca9704f74d1edbf6578be7",
       "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseCountProgram.lean": "f53823cc760fc6241faffb6f7800d76696d5b7e0",
-      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseBudgetProgram.lean": "5c0c27f4e44abbfdbe07598c9a851411c4b2b249",
-      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/DFSVisit.lean": "8350a7f0c752df4fca1a06cbb19272bf4400d429",
-      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/DFSNative.lean": "9ffff4e3edf8b97e42b34350ccc11b2349d69b0c",
-      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseDFSResource.lean": "c322c1aaf52b6cb66551c3261d4ce2e22c81fba3",
+      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/EncodingBounds.lean": "fcc9b4bb205c796d2352e27e976927ec7791f507",
       "lean/OAI/Algorithms/SubexponentialSAT/BinaryArithmetic.lean": "d0e68bf4bda1c34464e5e25f08e8f51d3ba6f66d",
-      "lean/OAI/Algorithms/SubexponentialSAT/StackAdapter.lean": "a7166cff66c6531db80cc5ea83352aa7bc6f20b7"
+      "lean/OAI/Algorithms/SubexponentialSAT/ProgramEncoding.lean": "813383192a0dedb8f34ad7f4e5f9b86d52a03f0c"
     },
     "modules": {
       "vendor/OAI/Algorithms/SubexponentialSAT/Algorithm.lean": "52f4a8a1ceaad484b64faca8338b30e19f9dafa3",
@@ -147,6 +145,17 @@
       "vendor/OAI/Algorithms/SubexponentialSAT/SymbolicCost.lean": "f82f15a1f6ebcf1a7f8dabd8f0f65d3cb73e94cd",
       "vendor/OAI/Algorithms/SubexponentialSAT/Truncation.lean": "8937e2e093b5c340e0ea511573c0c90d41547872",
       "vendor/OAI/Algorithms/SubexponentialSAT/WeightedSupport.lean": "3d724a4762bc07d4644ca50f484d8b5f0c0c7291"
+    },
+    "historicalRoots": {
+      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/CNFNormalize.lean": "ef06070f3066e2c76aa5bbbcc6ad8f2f7e415a97",
+      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseBudget.lean": "3677753d962ad538efca9704f74d1edbf6578be7",
+      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseCountProgram.lean": "f53823cc760fc6241faffb6f7800d76696d5b7e0",
+      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseBudgetProgram.lean": "5c0c27f4e44abbfdbe07598c9a851411c4b2b249",
+      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/DFSVisit.lean": "8350a7f0c752df4fca1a06cbb19272bf4400d429",
+      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/DFSNative.lean": "9ffff4e3edf8b97e42b34350ccc11b2349d69b0c",
+      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseDFSResource.lean": "c322c1aaf52b6cb66551c3261d4ce2e22c81fba3",
+      "lean/OAI/Algorithms/SubexponentialSAT/BinaryArithmetic.lean": "d0e68bf4bda1c34464e5e25f08e8f51d3ba6f66d",
+      "lean/OAI/Algorithms/SubexponentialSAT/StackAdapter.lean": "a7166cff66c6531db80cc5ea83352aa7bc6f20b7"
     }
   },
   "historical": {
@@ -321,6 +330,14 @@
       "originalHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\n",
       "replacementHeader": "import OAI.Algorithms.SubexponentialSAT.LeanCompat\nimport Mathlib.Algebra.MvPolynomial.Degrees\nimport Mathlib.Algebra.MvPolynomial.Eval\nimport Mathlib.Algebra.Polynomial.Eval.Defs\nimport Mathlib.Algebra.Polynomial.BigOperators\nimport Mathlib.Algebra.MonoidAlgebra.Support\n",
       "reason": "Restore explicit dependencies exposed by local Lean 4.34.1 replay after removal of root Mathlib import."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseCountProgram.lean": {
+      "kind": "import-header",
+      "originalBlob": "f53823cc760fc6241faffb6f7800d76696d5b7e0",
+      "patchedBlob": "a919c18bf84934d4b3a61896b31cc9ff48cfe97c",
+      "originalHeader": "import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.CNFNormalize\nimport OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseBudget\nimport OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseAccumulatorProgram\nimport OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseFrontierProgram\nimport OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseControllerProgram\n",
+      "replacementHeader": "import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.CNFNormalize\nimport OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseBudget\n",
+      "reason": "The reference DFS, selected-path and encoding lemmas only use mathematical sparsification and normalization; the physical frontier/accumulator/controller imports are not part of this reference transition."
     }
   },
   "prunedModules": {
@@ -378,9 +395,573 @@
       "originalBlob": "3d724a4762bc07d4644ca50f484d8b5f0c0c7291",
       "lastActiveBlob": "7f12bb6f20ab379d57105bc4edf4d5e75b7bea61",
       "reason": "Unreachable after restricting Algorithm and ModularArithmetic to the declarations used by GIR."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/Algorithm.lean": {
+      "originalBlob": "52f4a8a1ceaad484b64faca8338b30e19f9dafa3",
+      "lastActiveBlob": "d383b48493e7e3f2916e0947827505260764fb18",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ArithmeticCalls.lean": {
+      "originalBlob": "4e5c301e0758092396fb906727bf83777713580f",
+      "lastActiveBlob": "4e5c301e0758092396fb906727bf83777713580f",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ArithmeticExpressionSupport.lean": {
+      "originalBlob": "56656c9cd92932d858bcda3071c95e45575682bc",
+      "lastActiveBlob": "56656c9cd92932d858bcda3071c95e45575682bc",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/BinaryPrograms.lean": {
+      "originalBlob": "ab8a858c2466aa3879087f825802aa76c7aa768f",
+      "lastActiveBlob": "ab8a858c2466aa3879087f825802aa76c7aa768f",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/BitProgram.lean": {
+      "originalBlob": "b5f18adbb17da725e5401649f6e8b01516a47048",
+      "lastActiveBlob": "b5f18adbb17da725e5401649f6e8b01516a47048",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/BitProgramCompile.lean": {
+      "originalBlob": "fe1972b7e8019e79b4f733042076028e09d55ab8",
+      "lastActiveBlob": "fe1972b7e8019e79b4f733042076028e09d55ab8",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/BitProgramSpace.lean": {
+      "originalBlob": "62c7572d4ef6fe7366c4d231132a6ad36cd504b1",
+      "lastActiveBlob": "62c7572d4ef6fe7366c4d231132a6ad36cd504b1",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/BooleanPacking.lean": {
+      "originalBlob": "48f735f44cb3326437472fb3d7b844e82ad1e0e2",
+      "lastActiveBlob": "b4509db5146897f81ca42a42a97848d0fbc9905d",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/Computation.lean": {
+      "originalBlob": "032cb278c5044f238432458b09e9ee3122d96354",
+      "lastActiveBlob": "c7c1d227567eee394d9beb3d812ddca10b98ec5d",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/CoreMaskProgram.lean": {
+      "originalBlob": "b39dda9dd8f207292b8234cf9fd0bade2bfb5ce7",
+      "lastActiveBlob": "b39dda9dd8f207292b8234cf9fd0bade2bfb5ce7",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/CounterForPrograms.lean": {
+      "originalBlob": "a81a8a0bbb3020f60488d79205a46b515c4ea3a5",
+      "lastActiveBlob": "a81a8a0bbb3020f60488d79205a46b515c4ea3a5",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/CounterPredProgram.lean": {
+      "originalBlob": "33634c0cfc68e02c696771362309734dc7933526",
+      "lastActiveBlob": "33634c0cfc68e02c696771362309734dc7933526",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/CounterPrograms.lean": {
+      "originalBlob": "5e22b28bfa71635b25b35a2e97295ec8705b678c",
+      "lastActiveBlob": "5e22b28bfa71635b25b35a2e97295ec8705b678c",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecBranchControllerSupport.lean": {
+      "originalBlob": "711d631c5263ef31c33fcce4b8a147bf36cb6fe8",
+      "lastActiveBlob": "711d631c5263ef31c33fcce4b8a147bf36cb6fe8",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecCNFCodeTransport.lean": {
+      "originalBlob": "5d1a1946d5d6714a2164b8f891cc627721ef69e9",
+      "lastActiveBlob": "5d1a1946d5d6714a2164b8f891cc627721ef69e9",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecCNFMembership.lean": {
+      "originalBlob": "50e7a70685a6a1132da9a5a1c7ae31a2f59db1df",
+      "lastActiveBlob": "50e7a70685a6a1132da9a5a1c7ae31a2f59db1df",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecCNFRecords.lean": {
+      "originalBlob": "5317538846c5b24f1f53496c9b0d1ac0bfccb7c5",
+      "lastActiveBlob": "5317538846c5b24f1f53496c9b0d1ac0bfccb7c5",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecCNFSemanticHelpers.lean": {
+      "originalBlob": "9b015738a64888087cb4ff9757e629d40db46d84",
+      "lastActiveBlob": "9b015738a64888087cb4ff9757e629d40db46d84",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecCNFSubset.lean": {
+      "originalBlob": "8da2d5592e5c52fedbd724e4ad4fe8b1226bd2a7",
+      "lastActiveBlob": "8da2d5592e5c52fedbd724e4ad4fe8b1226bd2a7",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecClauseCost.lean": {
+      "originalBlob": "51c46718cb695ee49f627e92b1d9b6d4a8a02c46",
+      "lastActiveBlob": "51c46718cb695ee49f627e92b1d9b6d4a8a02c46",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecClauseCost39Lift.lean": {
+      "originalBlob": "5e63716727ed69dd56806971288d60e97952efc5",
+      "lastActiveBlob": "5e63716727ed69dd56806971288d60e97952efc5",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecClauseDedupProgram.lean": {
+      "originalBlob": "aa56072041911f2ba7a6995ec39026e0495cd248",
+      "lastActiveBlob": "aa56072041911f2ba7a6995ec39026e0495cd248",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecClauseFilterReverse.lean": {
+      "originalBlob": "e34fcf8e5e6545d63cf3cf748fa0365f937c2394",
+      "lastActiveBlob": "e34fcf8e5e6545d63cf3cf748fa0365f937c2394",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecClauseFiltersProgram.lean": {
+      "originalBlob": "e342d0b71061aa1592a2779dfa0cb4a3cba92303",
+      "lastActiveBlob": "e342d0b71061aa1592a2779dfa0cb4a3cba92303",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecClauseRelationScan.lean": {
+      "originalBlob": "93acc8df0a368fd9622da096398fc089744a1b86",
+      "lastActiveBlob": "93acc8df0a368fd9622da096398fc089744a1b86",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecClauseRelationScanEncoding.lean": {
+      "originalBlob": "ba4f66761fb9e0607fb89b5c1a568b9e0fa404fa",
+      "lastActiveBlob": "ba4f66761fb9e0607fb89b5c1a568b9e0fa404fa",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecClauseRelationScanPreserve.lean": {
+      "originalBlob": "ec00efddffa997aa08d56b45d7fcade6ce5fac5a",
+      "lastActiveBlob": "ec00efddffa997aa08d56b45d7fcade6ce5fac5a",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecClauseRelationsProgram.lean": {
+      "originalBlob": "a8862641948df4ee03cb862620e57e83f53377cb",
+      "lastActiveBlob": "a8862641948df4ee03cb862620e57e83f53377cb",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecClauseSelfFilterProgram.lean": {
+      "originalBlob": "06d1d8833679a3fd4342e217f72a5f9d46866e42",
+      "lastActiveBlob": "06d1d8833679a3fd4342e217f72a5f9d46866e42",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecCleanLiteralsProgram.lean": {
+      "originalBlob": "113bb3895170816c4b7e5c6dd3581308e37ba5e3",
+      "lastActiveBlob": "113bb3895170816c4b7e5c6dd3581308e37ba5e3",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecCoreChildProgram.lean": {
+      "originalBlob": "d16341ee5a459a57749a8ee42593b68700aa1f4d",
+      "lastActiveBlob": "d16341ee5a459a57749a8ee42593b68700aa1f4d",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecLiteralDedupProgram.lean": {
+      "originalBlob": "ed06095d27e9f739e5febde59da81c0f8bf43523",
+      "lastActiveBlob": "ed06095d27e9f739e5febde59da81c0f8bf43523",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecPetalChildProgram.lean": {
+      "originalBlob": "c1713c64ab21fb332faea8f846719c039e0977b5",
+      "lastActiveBlob": "c1713c64ab21fb332faea8f846719c039e0977b5",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecPetalFamilyProgram.lean": {
+      "originalBlob": "d6f25d5a48ec9e8f82fab8a919bcd0d1a7af1c9d",
+      "lastActiveBlob": "d6f25d5a48ec9e8f82fab8a919bcd0d1a7af1c9d",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecPetalProgram.lean": {
+      "originalBlob": "47bd4b3d6b67a07648a3a0a6f549199aa3fa93bf",
+      "lastActiveBlob": "47bd4b3d6b67a07648a3a0a6f549199aa3fa93bf",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecSparsifyWorklist.lean": {
+      "originalBlob": "2eb73009358e6583628f19c9df2a0871bce0cddc",
+      "lastActiveBlob": "2eb73009358e6583628f19c9df2a0871bce0cddc",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecSunflowerSearch.lean": {
+      "originalBlob": "7f3985ea14724d97b1542749b5e044811336d208",
+      "lastActiveBlob": "7f3985ea14724d97b1542749b5e044811336d208",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecWorklistProgram.lean": {
+      "originalBlob": "da0eefb3787c2c8d20b017a1685212cda6ea68f5",
+      "lastActiveBlob": "da0eefb3787c2c8d20b017a1685212cda6ea68f5",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/FixedParameters.lean": {
+      "originalBlob": "adfd3d9d582264482486e0d5e4e01ef2b7fdd091",
+      "lastActiveBlob": "adfd3d9d582264482486e0d5e4e01ef2b7fdd091",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/FrontendProgram.lean": {
+      "originalBlob": "f475610fae2eddf2fb197c2b98a5acb18b5d60dc",
+      "lastActiveBlob": "f475610fae2eddf2fb197c2b98a5acb18b5d60dc",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ListRegisterProgram.lean": {
+      "originalBlob": "b74b8e2fe657418e17fc685415a3cb2aa8471985",
+      "lastActiveBlob": "b74b8e2fe657418e17fc685415a3cb2aa8471985",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ModularArithmetic.lean": {
+      "originalBlob": "f9038a3cfb8bfa6c097314dcc3054016f3776f57",
+      "lastActiveBlob": "de64de2c210972db40fa67e10c4a1456314be3e1",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ModularPrograms.lean": {
+      "originalBlob": "44ca7c01017e106affae6227a288d4797a339eb7",
+      "lastActiveBlob": "44ca7c01017e106affae6227a288d4797a339eb7",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ParserProgram.lean": {
+      "originalBlob": "9461361e12630b91419b6788ea8d2af4b2de5e9b",
+      "lastActiveBlob": "9461361e12630b91419b6788ea8d2af4b2de5e9b",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/PowerCalls.lean": {
+      "originalBlob": "5a02dc125f137a7b979b759b67718f119acb8639",
+      "lastActiveBlob": "5a02dc125f137a7b979b759b67718f119acb8639",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/PowerPrograms.lean": {
+      "originalBlob": "b87ffa2d30a8c90f4f319b893a71f93731eddd4a",
+      "lastActiveBlob": "b87ffa2d30a8c90f4f319b893a71f93731eddd4a",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ProgramFrames.lean": {
+      "originalBlob": "ad09cc62dd978971b0298998f5d8b24900b45911",
+      "lastActiveBlob": "ad09cc62dd978971b0298998f5d8b24900b45911",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ProgramLinking.lean": {
+      "originalBlob": "a22e92d136bca9fcabc158c45f18ed3b06da18fc",
+      "lastActiveBlob": "a22e92d136bca9fcabc158c45f18ed3b06da18fc",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ProgramLogic.lean": {
+      "originalBlob": "b4e64b8daa19eba5714a23245ccf170baf32c321",
+      "lastActiveBlob": "b4e64b8daa19eba5714a23245ccf170baf32c321",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ProgramStateFrames.lean": {
+      "originalBlob": "aa76e453001977a07651c10d17880f1765e96323",
+      "lastActiveBlob": "aa76e453001977a07651c10d17880f1765e96323",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/QuantitativeBranchTree.lean": {
+      "originalBlob": "7f8eee6a4ba484e4ad84ca9d6c261219ec37af62",
+      "lastActiveBlob": "7f8eee6a4ba484e4ad84ca9d6c261219ec37af62",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/QuantitativeSparsify.lean": {
+      "originalBlob": "957ea9c863e7293ee89247cafe7bed77470f2b1c",
+      "lastActiveBlob": "957ea9c863e7293ee89247cafe7bed77470f2b1c",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/RecordMappedPrograms.lean": {
+      "originalBlob": "d87a450122d87cc62d3243c377403ec43de1fd6a",
+      "lastActiveBlob": "d87a450122d87cc62d3243c377403ec43de1fd6a",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/RecordPrograms.lean": {
+      "originalBlob": "c9df05c33224e16019f3504d37f079f035dd7ac2",
+      "lastActiveBlob": "c9df05c33224e16019f3504d37f079f035dd7ac2",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/RegisterResetProgram.lean": {
+      "originalBlob": "f4286058e24a6d7608d9acd928339c102d99a88d",
+      "lastActiveBlob": "f4286058e24a6d7608d9acd928339c102d99a88d",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SaturatingSubtractionProgram.lean": {
+      "originalBlob": "4376525a78f43c8e07acb60237cb74a2ddd43909",
+      "lastActiveBlob": "4376525a78f43c8e07acb60237cb74a2ddd43909",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SparsificationBudget.lean": {
+      "originalBlob": "56b7d5079ce1a022d8984ebd47740653a2567895",
+      "lastActiveBlob": "56b7d5079ce1a022d8984ebd47740653a2567895",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/Sparsify.lean": {
+      "originalBlob": "4add7d7d5b9ef1116de27c643d8d6715a2f26e36",
+      "lastActiveBlob": "4add7d7d5b9ef1116de27c643d8d6715a2f26e36",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/CountDFS.lean": {
+      "originalBlob": "1beb7393152d71190b706d60d7ea66789a35a164",
+      "lastActiveBlob": "1beb7393152d71190b706d60d7ea66789a35a164",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/BinaryClogProgram.lean": {
+      "originalBlob": "1ef839955ef0a0c1638ca4b4daeb343c6e3e357b",
+      "lastActiveBlob": "1ef839955ef0a0c1638ca4b4daeb343c6e3e357b",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/BinaryCompareProgram.lean": {
+      "originalBlob": "f0cc84c34ec869495bb044e182a034e7cca84493",
+      "lastActiveBlob": "f0cc84c34ec869495bb044e182a034e7cca84493",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/CanonicalWordProgram.lean": {
+      "originalBlob": "e86d3126902ae82849a4b635825cc3ef54dd1035",
+      "lastActiveBlob": "e86d3126902ae82849a4b635825cc3ef54dd1035",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/DFSCompletedTree.lean": {
+      "originalBlob": "8684a592aa6263ab67bdbcb6c658b7e665b11187",
+      "lastActiveBlob": "8684a592aa6263ab67bdbcb6c658b7e665b11187",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/DFSLoop.lean": {
+      "originalBlob": "3bda0d805c6e5cb700176814d02b9ca4e2213142",
+      "lastActiveBlob": "3bda0d805c6e5cb700176814d02b9ca4e2213142",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/DFSNative.lean": {
+      "originalBlob": "9ffff4e3edf8b97e42b34350ccc11b2349d69b0c",
+      "lastActiveBlob": "9ffff4e3edf8b97e42b34350ccc11b2349d69b0c",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/DFSVisit.lean": {
+      "originalBlob": "8350a7f0c752df4fca1a06cbb19272bf4400d429",
+      "lastActiveBlob": "8350a7f0c752df4fca1a06cbb19272bf4400d429",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/NegatedCoreProgram.lean": {
+      "originalBlob": "de6c2620b54cbed517b796b08efe80ae680732fa",
+      "lastActiveBlob": "de6c2620b54cbed517b796b08efe80ae680732fa",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/ParameterBank.lean": {
+      "originalBlob": "7d4a698093d7f5d200ced55823cdd48a7258195f",
+      "lastActiveBlob": "7d4a698093d7f5d200ced55823cdd48a7258195f",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseAccumulatorProgram.lean": {
+      "originalBlob": "cee84957d0c371fbe6f7fd2f9e2a0c975a64732d",
+      "lastActiveBlob": "cee84957d0c371fbe6f7fd2f9e2a0c975a64732d",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseBudgetProgram.lean": {
+      "originalBlob": "5c0c27f4e44abbfdbe07598c9a851411c4b2b249",
+      "lastActiveBlob": "5c0c27f4e44abbfdbe07598c9a851411c4b2b249",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseControllerProgram.lean": {
+      "originalBlob": "26c2af3b43eeabb558e4588cebda6728aead0fcd",
+      "lastActiveBlob": "26c2af3b43eeabb558e4588cebda6728aead0fcd",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseDFSBoundarySpace.lean": {
+      "originalBlob": "71235cd4c0a6cae62e00bdc8a7fbc28021c4c6bb",
+      "lastActiveBlob": "71235cd4c0a6cae62e00bdc8a7fbc28021c4c6bb",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseDFSInvariantSpace.lean": {
+      "originalBlob": "2f3a8148d57e5a0ca02d19dd1fbe9af85e681de6",
+      "lastActiveBlob": "2f3a8148d57e5a0ca02d19dd1fbe9af85e681de6",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseDFSProgram.lean": {
+      "originalBlob": "3fd9fee31c20ddb5815080ee80ed2a5fdac2cd75",
+      "lastActiveBlob": "3fd9fee31c20ddb5815080ee80ed2a5fdac2cd75",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseDFSResource.lean": {
+      "originalBlob": "c322c1aaf52b6cb66551c3261d4ce2e22c81fba3",
+      "lastActiveBlob": "c322c1aaf52b6cb66551c3261d4ce2e22c81fba3",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseFrontierProgram.lean": {
+      "originalBlob": "8a8f1d9541977c28584a18337bcfc9fcb3167f20",
+      "lastActiveBlob": "8a8f1d9541977c28584a18337bcfc9fcb3167f20",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparsePriorityPrimitives.lean": {
+      "originalBlob": "6b1516cd3fe04d7dc0cfb30cb6457bae568618aa",
+      "lastActiveBlob": "6b1516cd3fe04d7dc0cfb30cb6457bae568618aa",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparsePriorityProgram.lean": {
+      "originalBlob": "9f37f3a918c19cccbf2144d6a0a150a3a175ae52",
+      "lastActiveBlob": "9f37f3a918c19cccbf2144d6a0a150a3a175ae52",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseSelectorRefinement.lean": {
+      "originalBlob": "da31354d16c4ed9485cdd83f61ba2010d5761934",
+      "lastActiveBlob": "da31354d16c4ed9485cdd83f61ba2010d5761934",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointSparsifyProgram.lean": {
+      "originalBlob": "48efea3c6b0244d59c5071bd7d2e0a5966665752",
+      "lastActiveBlob": "48efea3c6b0244d59c5071bd7d2e0a5966665752",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/StructuredSpace.lean": {
+      "originalBlob": "739c7134de323b68e292b7fd210bbf38bd216461",
+      "lastActiveBlob": "739c7134de323b68e292b7fd210bbf38bd216461",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/VisitedTape.lean": {
+      "originalBlob": "773e4fcae6fbf93de0660e8d202d8b4d25fe4275",
+      "lastActiveBlob": "773e4fcae6fbf93de0660e8d202d8b4d25fe4275",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/StackAdapter.lean": {
+      "originalBlob": "a7166cff66c6531db80cc5ea83352aa7bc6f20b7",
+      "lastActiveBlob": "a7166cff66c6531db80cc5ea83352aa7bc6f20b7",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/StackCompiler.lean": {
+      "originalBlob": "02c74fd18510ea69992c9cf760b40f17cb823ea5",
+      "lastActiveBlob": "02c74fd18510ea69992c9cf760b40f17cb823ea5",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/StackEncoding.lean": {
+      "originalBlob": "d6a1589139993317766fc8c3bae1a993a52c920f",
+      "lastActiveBlob": "d6a1589139993317766fc8c3bae1a993a52c920f",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/StackMachine.lean": {
+      "originalBlob": "1d2239b388311392f12a7b883cd2bf3757bf916f",
+      "lastActiveBlob": "1d2239b388311392f12a7b883cd2bf3757bf916f",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/StackRoutines.lean": {
+      "originalBlob": "c6a3afd31d575c518aa8af770826f22df703135d",
+      "lastActiveBlob": "c6a3afd31d575c518aa8af770826f22df703135d",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/StructuredCalls.lean": {
+      "originalBlob": "d0e2a152c49ad0f25230591393c322001820b1a3",
+      "lastActiveBlob": "d0e2a152c49ad0f25230591393c322001820b1a3",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/StructuredProgram.lean": {
+      "originalBlob": "523b2db5ddcccb122c4314ac8df28e348c95d1d2",
+      "lastActiveBlob": "523b2db5ddcccb122c4314ac8df28e348c95d1d2",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SubexpFrontend.lean": {
+      "originalBlob": "15e348411ad3d802ae2873b3352f1e13c0bbc66a",
+      "lastActiveBlob": "15e348411ad3d802ae2873b3352f1e13c0bbc66a",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SubexpNegatedQueryProgram.lean": {
+      "originalBlob": "df9ee2e2fd1208a9c5915f077532937391847be8",
+      "lastActiveBlob": "df9ee2e2fd1208a9c5915f077532937391847be8",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SubexpNormalizationPrefixProgram.lean": {
+      "originalBlob": "a384d93bc723c51b7ab9430673a86fa4759b6f3c",
+      "lastActiveBlob": "a384d93bc723c51b7ab9430673a86fa4759b6f3c",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SubexpNormalizationProgram.lean": {
+      "originalBlob": "0d425a55a1d936dda93b1638fad908a51627cee6",
+      "lastActiveBlob": "0d425a55a1d936dda93b1638fad908a51627cee6",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SubexpNormalizeProgram.lean": {
+      "originalBlob": "00adf78419dcacb705c87dd47afe53ee7fac4cbe",
+      "lastActiveBlob": "00adf78419dcacb705c87dd47afe53ee7fac4cbe",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SubexpPostfixControl.lean": {
+      "originalBlob": "9fdbe40568a7c2737fcca09a97094e769eb774d8",
+      "lastActiveBlob": "9fdbe40568a7c2737fcca09a97094e769eb774d8",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SubexpSunflowerProgram.lean": {
+      "originalBlob": "e85b44a213c02f310ee007bf8318b49abfa6cd32",
+      "lastActiveBlob": "e85b44a213c02f310ee007bf8318b49abfa6cd32",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SubexpTautologyFilterProgram.lean": {
+      "originalBlob": "50884940290289fe287192b484bf9b6c1cfee02c",
+      "lastActiveBlob": "50884940290289fe287192b484bf9b6c1cfee02c",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SubexpTautologyProgram.lean": {
+      "originalBlob": "2c9b093c91aaa6516768d99d01321ff20f3bb825",
+      "lastActiveBlob": "2c9b093c91aaa6516768d99d01321ff20f3bb825",
+      "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
     }
   },
   "localExtractions": {
+    "vendor/OAI/Algorithms/SubexponentialSAT/ExecQuantitativeSparsify.lean": {
+      "originalBlob": "b20c2936800f976fea1035def1727e85070e4ee9",
+      "archive": "vendor/provenance/ExecQuantitativeSparsify.lean.txt",
+      "retainedLineRanges": [
+        [
+          5,
+          5
+        ],
+        [
+          16,
+          117
+        ],
+        [
+          161,
+          178
+        ],
+        [
+          428,
+          430
+        ]
+      ],
+      "additionalImports": [
+        "OAI.Algorithms.SubexponentialSAT.Encoding",
+        "OAI.Algorithms.SubexponentialSAT.ExecCNF"
+      ],
+      "reason": "Retain the exact canonical list serializer, code correspondence, length and set lemmas; remove the historical executable decision sparsifier and its machine-dependent resource proofs.",
+      "extractedBlob": "f3ace82d8f731a8388a9ad2126b707df447be2e9"
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/EncodingBounds.lean": {
+      "originalBlob": "fcc9b4bb205c796d2352e27e976927ec7791f507",
+      "archive": "vendor/provenance/EncodingBounds.lean.txt",
+      "retainedLineRanges": [
+        [
+          7,
+          8
+        ],
+        [
+          59,
+          109
+        ]
+      ],
+      "additionalImports": [
+        "OAI.Algorithms.SubexponentialSAT.Encoding",
+        "OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseBudget"
+      ],
+      "reason": "Retain empty/zero-variable count and mathematical encoding-size inequalities; remove the custom binary arithmetic dependency and count-word routines.",
+      "extractedBlob": "db2b39e6099acdd2541dd7c08b7a6a3946e33392"
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/BinaryArithmetic.lean": {
+      "originalBlob": "d0e68bf4bda1c34464e5e25f08e8f51d3ba6f66d",
+      "extractedBlob": "6eb7f534331d275ca351375c62748221e71c9b1e",
+      "archive": "vendor/provenance/BinaryArithmetic.lean.txt",
+      "retainedLineRanges": [
+        [
+          5,
+          5
+        ],
+        [
+          14,
+          136
+        ],
+        [
+          457,
+          459
+        ]
+      ],
+      "additionalImports": [
+        "OAI.Algorithms.SubexponentialSAT.LeanCompat",
+        "Mathlib.Tactic.Ring"
+      ],
+      "reason": "Retain mathematical little-endian data functions and correctness/length lemmas, not machine configurations, traces or event accounting."
+    }
+  },
+  "retiredExtractions": {
     "vendor/OAI/Algorithms/SubexponentialSAT/Algorithm.lean": {
       "originalBlob": "52f4a8a1ceaad484b64faca8338b30e19f9dafa3",
       "extractedBlob": "d383b48493e7e3f2916e0947827505260764fb18",
@@ -408,7 +989,8 @@
         ]
       ],
       "additionalImports": [],
-      "reason": "Keep only the original postfix instruction inductive and namespace; the dispatcher is its only consumer."
+      "reason": "Keep only the original postfix instruction inductive and namespace; the dispatcher is its only consumer.",
+      "retiredFromCommit": "735882047f70b3e7fdfee1cfb1b4b049c0ae8aad"
     },
     "vendor/OAI/Algorithms/SubexponentialSAT/ModularArithmetic.lean": {
       "originalBlob": "f9038a3cfb8bfa6c097314dcc3054016f3776f57",
@@ -431,7 +1013,8 @@
       "additionalImports": [
         "Mathlib.Tactic.Linarith"
       ],
-      "reason": "Keep finite binary modular arithmetic and its actual event bounds; remove the unrelated geometric ring-expression suffix."
+      "reason": "Keep finite binary modular arithmetic and its actual event bounds; remove the unrelated geometric ring-expression suffix.",
+      "retiredFromCommit": "735882047f70b3e7fdfee1cfb1b4b049c0ae8aad"
     }
   }
 }

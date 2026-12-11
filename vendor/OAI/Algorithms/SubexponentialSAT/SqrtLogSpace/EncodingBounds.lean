@@ -1,60 +1,6 @@
-import OAI.Algorithms.SubexponentialSAT.BinaryArithmetic
-import Mathlib.Data.Nat.Digits.Lemmas
-import Mathlib.Data.Nat.Size
-
-/-! Canonical count words and the conversion from encoded length to declared input size. -/
-
+import OAI.Algorithms.SubexponentialSAT.Encoding
+import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseBudget
 namespace OAI.Algorithms.SubexponentialSAT.SqrtLogSpace
-
-private theorem digits_two_eq_map_toNat (a : ℕ) :
-    Nat.digits 2 a = a.bits.map Bool.toNat := by
-  rw [Nat.digits_two_eq_bits]
-  induction a.bits with
-  | nil => rfl
-  | cons b bits ih => cases b <;> simp_all
-
-/-- Least-significant-bit-first binary, retaining one false bit for zero. -/
-def countWord (a : ℕ) : List Bool := if a = 0 then [false] else a.bits
-
-@[simp] theorem countWord_zero : countWord 0 = [false] := rfl
-
-@[simp] theorem countWord_decode (a : ℕ) :
-    Nat.ofDigits 2 ((countWord a).map Bool.toNat) = a := by
-  by_cases h : a = 0
-  · subst a
-    rfl
-  · rw [countWord, ite_eq_right h, ← digits_two_eq_map_toNat]
-    exact Nat.ofDigits_digits 2 a
-
-@[simp] theorem countWord_toNat (a : ℕ) : BinaryArithmetic.toNat (countWord a) = a := by
-  have h (word : List Bool) :
-      BinaryArithmetic.toNat word = Nat.ofDigits 2 (word.map Bool.toNat) := by
-    induction word with
-    | nil => rfl
-    | cons b word ih =>
-        cases b <;> simp [BinaryArithmetic.toNat, BinaryArithmetic.bitVal, ih,
-          Nat.ofDigits]
-  rw [h, countWord_decode]
-
-theorem powerWord_countWord (n : ℕ) :
-    List.replicate n false ++ [true] = countWord (2 ^ n) := by
-  rw [countWord, ite_eq_right (pow_ne_zero _ (by decide : (2 : ℕ) ≠ 0))]
-  induction n with
-  | zero => simp
-  | succ n ih =>
-      rw [pow_succ', Nat.bit0_bits _ (pow_ne_zero _ (by decide : (2 : ℕ) ≠ 0))]
-      simpa [List.replicate_succ] using congrArg (List.cons false) ih
-
-theorem countWord_length_le {a n : ℕ} (ha : a ≤ 2 ^ n) :
-    (countWord a).length ≤ n + 1 := by
-  by_cases h : a = 0
-  · simp [countWord, h]
-  · simpa only [countWord, ite_eq_right h, Nat.size_eq_bits_len, Nat.size_pow] using
-      Nat.size_le_size ha
-
-theorem countWord_count_length {n : ℕ} (F : SAT.CNF (Fin n)) :
-    (countWord (SAT.count F)).length ≤ n + 1 :=
-  countWord_length_le (by simpa using SAT.count_le F)
 
 @[simp] theorem count_empty (n : ℕ) : SAT.count (∅ : SAT.CNF (Fin n)) = 2 ^ n := by
   simp [SAT.count, SAT.satisfyingAssignments, SAT.Assignment]

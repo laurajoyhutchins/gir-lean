@@ -26,7 +26,11 @@ theorem canonicalRaw_count (F : OAI.Algorithms.SubexponentialSAT.SAT.CNF (Fin n)
 theorem canonicalRaw_width (F : OAI.Algorithms.SubexponentialSAT.SAT.CNF (Fin n)) (k : Nat)
     (hw : OAI.Algorithms.SubexponentialSAT.SAT.WidthAtMost k F) :
     ∀ C ∈ canonicalRaw F, C.length ≤ k :=
-  ExecQuantitativeSparsify.formulaList_width F k hw
+  by
+    intro C hC
+    obtain ⟨D, hD, rfl⟩ := List.mem_map.mp hC
+    simpa only [ExecQuantitativeSparsify.literalList_length] using
+      hw D ((ExecQuantitativeSparsify.mem_orderedClauses F D).mp hD)
 
 theorem canonicalRaw_literal_nodup (F : OAI.Algorithms.SubexponentialSAT.SAT.CNF (Fin n)) :
     ∀ C ∈ canonicalRaw F, C.Nodup := by

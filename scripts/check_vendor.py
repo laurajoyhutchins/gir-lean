@@ -13,13 +13,20 @@ original = spec["modules"]
 pruned = manifest.get("prunedModules", {})
 all_patches = manifest.get("localPatches", {})
 extractions = manifest.get("localExtractions", {})
-if not (set(pruned) | set(all_patches) | set(extractions)) <= set(original):
+retired_extractions = manifest.get("retiredExtractions", {})
+if not (set(pruned) | set(all_patches) | set(extractions) | set(retired_extractions)) <= set(original):
     raise SystemExit("Vendor provenance references an unknown upstream source")
 if set(extractions) & (set(all_patches) | set(pruned)):
     raise SystemExit("An extracted source cannot also be patched or pruned")
+if not set(retired_extractions) <= set(pruned) or set(retired_extractions) & (set(extractions) | set(all_patches)):
+    raise SystemExit("Retired extraction must name a pruned source only")
 for path, record in pruned.items():
-    if (record["originalBlob"] != original[path] or
-            record["lastActiveBlob"] != all_patches.get(path, {}).get("patchedBlob", original[path])):
+    retired = retired_extractions.get(path)
+    if retired is not None and (retired["originalBlob"] != original[path] or
+            not re.fullmatch(r"[0-9a-f]{40}", retired["retiredFromCommit"])):
+        raise SystemExit(f"Retired extraction provenance mismatch: {path}")
+    last = retired["extractedBlob"] if retired else all_patches.get(path, {}).get("patchedBlob", original[path])
+    if (record["originalBlob"] != original[path] or record["lastActiveBlob"] != last):
         raise SystemExit(f"Pruned vendor provenance mismatch: {path}")
 expected = {path: sha for path, sha in original.items() if path not in pruned}
 patches = {path: patch for path, patch in all_patches.items() if path in expected}
@@ -54,7 +61,8 @@ for path, sha in expected.items():
             retained.extend(lines[start - 1:end])
             previous = end
         additional = record["additionalImports"]
-        if any(not re.fullmatch(r"Mathlib\.[A-Za-z0-9_.]+", name) for name in additional):
+        if any(not re.fullmatch(r"Mathlib\.[A-Za-z0-9_.]+", name)
+               and name not in {module(p) for p in expected} for name in additional):
             raise SystemExit(f"Invalid additional extraction import: {path}")
         header = "".join(f"import {name}\n" for name in additional).encode()
         if data != header + b"".join(retained) or blob(data) != record["extractedBlob"]:
