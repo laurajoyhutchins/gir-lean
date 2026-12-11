@@ -159,4 +159,8 @@ def countWithScheme (s : Scheme I H) (cap : Nat) : Int :=
 
 #print axioms countWithContraction_congr
 
+/-- The unobserved sparse contraction polynomial of the shared algebra. -/
+def contractPoly (s : Scheme I H) (eta gamma : H) (axis : Nat) (mask : Mask) : Poly :=
+  contractionWith sparseAlgebra s eta gamma axis mask
+
 end GIR.Counting

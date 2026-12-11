@@ -85,4 +85,31 @@ example : foldChoices (fun (_ : List Int) a => a+1) [[1,2],[]] [] 0 = 0 := by de
 #print axioms maskLeafCount_pos
 #print axioms maskNodeCount_le
 #print axioms foldChoices_count
+def domainCard (ds : List (List α)) : Nat := (ds.map List.length).prod
+
+theorem foldChoices_charge (ds : List (List α)) (prefixRev : List α)
+    (z c : Nat) :
+    foldChoices (fun _ a => a+c) ds prefixRev z = z+domainCard ds*c := by
+  induction ds generalizing prefixRev z with
+  | nil => simp [foldChoices,domainCard]
+  | cons dom ds ih =>
+    simp only [foldChoices]
+    have he : (fun (a : Nat) (v : α) =>
+        foldChoices (fun _ b => b+c) ds (v::prefixRev) a) =
+        fun a _ => a+domainCard ds*c := by
+      funext a v
+      exact ih (v::prefixRev) a
+    rw [he,foldl_add_const]
+    simp [domainCard,Nat.mul_assoc]
+
+theorem foldMasks_charge (n cap : Nat) (prefixRev : Mask) (z c : Nat) :
+    foldMasks (fun _ a => a+c) n cap prefixRev z =
+      z+maskLeafCount n cap*c := by
+  induction n generalizing cap prefixRev z with
+  | zero => simp [foldMasks,maskLeafCount]
+  | succ n ih =>
+    by_cases hc : cap = 0
+    · simp [foldMasks,maskLeafCount,ih,hc]
+    · simp [foldMasks,maskLeafCount,ih,hc,Nat.add_mul,Nat.add_assoc]
+
 end GIR.Complexity

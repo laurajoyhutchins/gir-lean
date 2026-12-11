@@ -1,4 +1,5 @@
 import GIR.Algebra.CoefficientOwner
+import GIR.Foundations.ResourceFold
 
 /-! Support invariants for the actual sparse signed polynomial operations.
 No positivity or canonical-key assumption is required. -/
@@ -232,5 +233,95 @@ theorem ownerFilter_eq_nil_of_axisDegree_gt_cap {w a hi lo cap : Nat} {p : Poly}
 #print axioms degreeBounds_mul
 #print axioms degreeBounds_product
 
+
+/-- One occurrence-preserving fold invariant for any exponent predicate. -/
+theorem storedExponentsSatisfy_fold {P : Exponent → Prop}
+    (f : Poly → α → Poly) (xs : List α) (acc : Poly)
+    (ha : StoredExponentsSatisfy P acc)
+    (hf : ∀ a, StoredExponentsSatisfy P a → ∀ x ∈ xs,
+      StoredExponentsSatisfy P (f a x)) :
+    StoredExponentsSatisfy P (xs.foldl f acc) := by
+  exact GIR.foldl_preserves (StoredExponentsSatisfy P) f xs acc ha
+    (fun p x hx hp => hf p hp x hx)
+
+/-- Width is the specialization of stored support to the exponent length. -/
+def WidthOK (u : Nat) (p : Poly) : Prop :=
+  StoredExponentsSatisfy (fun e => e.length = u) p
+
+theorem width_scalar (u : Nat) (z : Int) : WidthOK u (scalar u z) :=
+  storedExponentsSatisfy_scalar u z (by simp)
+
+theorem width_add (u : Nat) (p q : Poly) (hp : WidthOK u p) (hq : WidthOK u q) :
+    WidthOK u (add p q) :=
+  storedExponentsSatisfy_add p q hp hq
+
+theorem width_neg (u : Nat) (p : Poly) (hp : WidthOK u p) : WidthOK u (neg p) :=
+  storedExponentsSatisfy_neg p hp
+
+theorem width_mul (u : Nat) (p q : Poly) (hp : WidthOK u p) (hq : WidthOK u q) :
+    WidthOK u (mul p q) := by
+  unfold WidthOK
+  refine storedExponentsSatisfy_mul (R := fun e => e.length = u) p q hp hq ?_
+  intro e f he hf
+  simp [List.length_zipWith, he, hf]
+
+theorem width_fold_product (u : Nat) (ps : List Poly) (a : Poly) (ha : WidthOK u a)
+    (hp : ∀ p ∈ ps, WidthOK u p) : WidthOK u (ps.foldl mul a) :=
+  storedExponentsSatisfy_fold mul ps a ha (fun acc hacc p hp' =>
+    width_mul u acc p hacc (hp p hp'))
+
+theorem width_product (u : Nat) (ps : List Poly) (h : ∀ p ∈ ps, WidthOK u p) :
+    WidthOK u (product u ps) :=
+  width_fold_product u ps (scalar u 1) (width_scalar u 1) h
+
+#print axioms storedExponentsSatisfy_fold
+#print axioms width_mul
+#print axioms width_product
+
+/-- Forget numerical bounds without proving width a second time. -/
+theorem degreeBounds_width {w a hi lo : Nat} {p : Poly}
+    (hp : DegreeBounds w a hi lo p) : WidthOK w p :=
+  storedExponentsSatisfy_mono hp (fun _ h => h.1)
+
+/-- Extend an arbitrary product accumulator by a mapped list of factors,
+charging the two degree bounds independently, once per occurrence. -/
+theorem degreeBounds_fold_map (w a : Nat) (xs : List α) (f : α → Poly)
+    (upper lower : α → Nat) (p : Poly) (hi lo : Nat)
+    (hp : DegreeBounds w a hi lo p)
+    (hf : ∀ x ∈ xs, DegreeBounds w a (upper x) (lower x) (f x)) :
+    DegreeBounds w a (hi + (xs.map upper).sum) (lo + (xs.map lower).sum)
+      ((xs.map f).foldl mul p) := by
+  rw [List.foldl_map]
+  have h := GIR.ResourceAlgebra.foldl_preserves
+    (GIR.ResourceAlgebra.natAdd.product GIR.ResourceAlgebra.natAdd)
+    xs (fun acc x => mul acc (f x)) (fun x => (upper x, lower x))
+    (fun acc q => DegreeBounds w a q.1 q.2 acc) p (hi, lo) hp
+    (fun x hx acc q ha => degreeBounds_mul acc (f x) ha (hf x hx))
+  simp only [GIR.ResourceAlgebra.total_product, GIR.ResourceAlgebra.total_natAdd] at h
+  exact h
+
+/-- Canonical mapped product theorem. No auxiliary annotated polynomial list. -/
+theorem degreeBounds_product_map (w a : Nat) (xs : List α) (f : α → Poly)
+    (upper lower : α → Nat)
+    (hf : ∀ x ∈ xs, DegreeBounds w a (upper x) (lower x) (f x)) :
+    DegreeBounds w a (xs.map upper).sum (xs.map lower).sum (product w (xs.map f)) := by
+  simpa [product] using degreeBounds_fold_map w a xs f upper lower
+    (scalar w 1) 0 0 (degreeBounds_scalar w a 1) hf
+
+/-- Concatenate two differently typed domains without constructing a
+tagged or annotated list of polynomials. -/
+theorem degreeBounds_product_append (w a : Nat) (xs : List α) (ys : List β)
+    (f : α → Poly) (g : β → Poly) (hi lo : α → Nat) (hj lj : β → Nat)
+    (hf : ∀ x ∈ xs, DegreeBounds w a (hi x) (lo x) (f x))
+    (hg : ∀ y ∈ ys, DegreeBounds w a (hj y) (lj y) (g y)) :
+    DegreeBounds w a ((xs.map hi).sum + (ys.map hj).sum)
+      ((xs.map lo).sum + (ys.map lj).sum) (product w (xs.map f ++ ys.map g)) := by
+  unfold product
+  rw [List.foldl_append]
+  exact degreeBounds_fold_map w a ys g hj lj _ _ _
+    (degreeBounds_product_map w a xs f hi lo hf) hg
+
+#print axioms degreeBounds_fold_map
+#print axioms degreeBounds_product_append
 
 end GIR.Algebra
