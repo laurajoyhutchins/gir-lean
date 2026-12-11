@@ -151,7 +151,11 @@ class IsPolyTWitness {α β : Type} [Enc α] [Enc β] (M : Stepped α β) where
     (w : IsPolyTWitness M) : IsPolyT M := by
   letI : Enc M.σ := w.enc
   letI : Carried M.σ := w.carried
-  exact { enc := w.enc, carried := w.carried,
-    init := w.init.toPolyT, step := w.step.toPolyT, out := w.out.toPolyT }
+  exact {
+    enc := w.enc
+    carried := w.carried
+    init := w.init.toPolyT
+    step := w.step.toPolyT
+    out := w.out.toPolyT }
 
 end Groundwork
