@@ -122,7 +122,6 @@ theorem selector_labels_len (b : List Slot) (W C : Nat)
     have hright : len right ≤ W*(3*C+4)+2 := h₂
     change len [(left, right)] ≤ _
     rw [len_cons, len_pair, len_nil]
-    simp only [Prod.fst, Prod.snd]
     clear h₁ h₂
     omega
 

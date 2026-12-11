@@ -206,7 +206,7 @@ theorem scheduled_consumer_execution :
   intro M A B N
   have h := hP (scheduledInput a b g n f) M A B N
   have he := scheduled_consume_exact a b g n f ha hab hg hv
-  dsimp only at he
+  dsimp only at he h
   rw [he] at h
   have hL := scheduledInput_len a b g n f ha hab hg hv
   obtain ⟨steps,ht,hr⟩ := h

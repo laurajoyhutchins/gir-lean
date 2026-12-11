@@ -1,20 +1,7 @@
 name: GIR focused complexity qualification
 on:
-  push:
-    branches: [main]
   pull_request:
-    paths:
-      - 'GIR/**'
-      - 'GIR.lean'
-      - 'GIRTests/**'
-      - 'GIRTests.lean'
-      - 'vendor/**'
-      - 'scripts/**'
-      - 'lean-toolchain'
-      - '.github/workflows/kernel.yml'
-      - '.github/workflows/complexity-focused.yml'
-      - 'lakefile.lean'
-      - 'lake-manifest.json'
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,7 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           persist-credentials: false
           fetch-depth: 2
@@ -51,24 +38,37 @@ jobs:
             echo "build=false" >> "$GITHUB_OUTPUT"
           else
             echo "build=true" >> "$GITHUB_OUTPUT"
+            printf 'targets_hash=%s\n' "$(sha256sum "$RUNNER_TEMP/gir-targets" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           fi
-      - name: Restore pinned Lean toolchain
+      - name: Prepare pinned Lean environment
         if: steps.scope.outputs.build == 'true'
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP"
-          curl -fsSL --retry 2 -o lean.tar.zst https://github.com/leanprover/lean4/releases/download/v4.34.1/lean-4.34.1-linux.tar.zst
-          echo '47bf4bbd78f70c2e9670598ab7124d92b6efb7330ff33e5fbb4030f6fd72e4e4  lean.tar.zst' | sha256sum -c
-          tar --zstd -xf lean.tar.zst
-          echo "$RUNNER_TEMP/lean-4.34.1-linux/bin" >> "$GITHUB_PATH"
-      - name: Restore pinned Mathlib build cache
+        uses: ./.github/actions/setup-lean
+      - name: Restore qualified focused Lake artifacts
         if: steps.scope.outputs.build == 'true'
-        run: lake exe cache get
+        id: gir-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: .lake/build
+          key: gir-focused-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/CheckAxioms.lean', 'scripts/check_axioms.py') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-${{ steps.scope.outputs.targets_hash }}
+          restore-keys: |
+            gir-focused-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/CheckAxioms.lean', 'scripts/check_axioms.py') }}-
       - name: Check scoped proof targets
         if: steps.scope.outputs.build == 'true'
         run: |
           set -euo pipefail
           mapfile -t targets < "$RUNNER_TEMP/gir-targets"
           printf 'Focused targets: %s\n' "${targets[@]}"
-          lake build "${targets[@]}" 2>&1 | tee "$RUNNER_TEMP/complexity.log"
-          python3 scripts/check_axioms.py "$RUNNER_TEMP/complexity.log"
+          lake --rehash build "${targets[@]}" 2>&1 | tee "$RUNNER_TEMP/complexity.log"
+          git diff --exit-code -- lake-manifest.json
+          # Re-audit the imported environment even when Lake reports cache hits.
+          audit="$RUNNER_TEMP/FocusedAxioms.lean"
+          printf 'import %s\n' "${targets[@]}" > "$audit"
+          cat scripts/CheckAxioms.lean >> "$audit"
+          lake env lean "$audit" 2>&1 | tee "$RUNNER_TEMP/focused-axioms.log"
+          python3 scripts/check_axioms.py "$RUNNER_TEMP/complexity.log" "$RUNNER_TEMP/focused-axioms.log"
+      - name: Save qualified focused Lake artifacts
+        if: success() && steps.scope.outputs.build == 'true' && steps.gir-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: .lake/build
+          key: ${{ steps.gir-cache.outputs.cache-primary-key }}

@@ -65,7 +65,7 @@ private theorem repeatScheme_valid : SchemeValid repeatScheme 1 1 [[(0,true),(0,
     have h : axis < 2 := ha
     have haxis : axis = 0 ∨ axis = 1 := by omega
     rcases haxis with rfl | rfl <;> cases hx : x 0 <;>
-      simp [repeatScheme, schemeLinearPart, scalar, insertTerm, atOne, hx]
+      simp [repeatScheme, schemeLinearPart_unfold, scalar, insertTerm, atOne, hx]
   · intros; rfl
   · decide
   · intro x

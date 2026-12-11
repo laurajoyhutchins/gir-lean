@@ -1,5 +1,6 @@
 """Select focused Lake targets for any stacked PR, without branch-name tables."""
 from pathlib import Path
+from mathlib_imports import imports
 import re
 import subprocess
 import sys
@@ -8,9 +9,6 @@ ROOT = Path(__file__).resolve().parents[1]
 FULL = {"GIR", "GIRTests"}
 ROOTS = {"GIR.lean", "GIRTests.lean"}
 CI_ONLY = {
-    ".github/workflows/complexity-focused.yml",
-    ".github/workflows/kernel.yml",
-    "scripts/focused_targets.py",
     "scripts/test_focused_targets.py",
 }
 OPTIONAL = "vendor/anthropic/"
@@ -65,7 +63,7 @@ def select(changes, read_old, read_new, probe_exists, deleted_importers):
             broad = True
         elif path in CI_ONLY:
             continue
-        elif path.startswith(("scripts/", ".github/workflows/")):
+        elif path.startswith(("scripts/", ".github/workflows/", ".github/actions/")):
             broad = True
         elif path in ROOTS:
             old = umbrella(read_old(path).replace("/-!", "/-")) if status == "M" else None
@@ -94,6 +92,25 @@ def select(changes, read_old, read_new, probe_exists, deleted_importers):
     return sorted(targets)
 
 
+def affected_consumers(targets, sources):
+    """Return affected semantic modules; traverse import-only aggregators."""
+    reverse = {}
+    for name, source in sources.items():
+        for dep in imports(source):
+            reverse.setdefault(dep, set()).add(name)
+    seen = set(targets)
+    todo = list(targets)
+    while todo:
+        for consumer in reverse.get(todo.pop(), ()):
+            if consumer not in seen:
+                seen.add(consumer)
+                todo.append(consumer)
+    return sorted(set(targets) | {
+        name for name in seen - set(targets)
+        if umbrella(sources[name].replace("/-!", "/-").replace("/--", "/-")) is None
+    })
+
+
 def main():
     probe_exists = (ROOT / "vendor/anthropic/AnthropicProbe.lean").is_file()
     if len(sys.argv) != 2:
@@ -113,7 +130,11 @@ def main():
                 if p and (ROOT / p).is_file() and pattern.search((ROOT / p).read_text())]
     targets = select(changes, lambda p: git("show", f"{base}:{p}"),
                      lambda p: (ROOT / p).read_text(), probe_exists, importers)
-    print("\n".join(targets))
+    sources = {module(p): (ROOT / p).read_text()
+               for p in git("ls-files", "-z", "*.lean").split("\0")
+               if p and (p in ROOTS or p.startswith(("GIR/", "GIRTests/")))
+               and (ROOT / p).is_file()}
+    print("\n".join(affected_consumers(targets, sources)))
 
 
 if __name__ == "__main__":
