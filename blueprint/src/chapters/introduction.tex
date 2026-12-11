@@ -1,74 +1,108 @@
 \chapter{Introduction}
 
-This project develops a computational theory of geographic information
-retrieval and exact counting in Lean. Its starting point is the
-construction of Mazor and Pass \cite{MazorPass2026}, rather than a
-new claim to the underlying geographic counting algorithm.
+\section{Abstract}
+We formalize the geographic information retrieval counting construction of
+Mazor and Pass \cite{MazorPass2026} and its counting-preserving reductions
+in Lean 4. We separate the mathematical reconstruction identity, the
+concrete scheduled retrieval construction, the resource analysis of the
+counter, and its realization by a finite Boolean-stack machine. The
+principal result of the frozen formalization is one fixed program that
+counts every finite CNF exactly and, on every formula of width at most
+three, halts in time \(2^{o(n)}\) up to a fixed polynomial in the encoded
+input length. The quantitative argument uses an explicit growing
+parameter schedule and charges both the number of steps and the sizes of
+all intermediate states. A local kernel replay of the frozen proof
+closure was completed on 11 December 2026. Independent replay,
+statement review, and integration of that closure into the public
+repository are separate qualification steps; see the accompanying
+reproducibility record.
 
-For a finite system of Boolean predicates, the central question is
-whether one can replace global enumeration by a collection of
-geographically local sums and reconstruct the exact count from them.
-The original construction answers this question using short public
-advice, linear retrieval, and coordinatewise marked polynomial
-truncations. We formulate those operations as finite mathematical
-interfaces and seek verified implementations of them.
+\section{Principal result}
+For a formula \(F\) with \(n\) declared variables, write
+\(\modelsat(F)=|\{x\in\bits^n:F(x)=1\}|\). The input is an explicit,
+self-delimiting encoding of the ambient dimension and the list of
+clauses, retaining signs, multiplicity and empty clauses.
+Write \(L(F)\) for its bit length.
 
-\section{Relation to prior work}
-
-Mazor and Pass credit the preceding OpenAI and Anthropic preprints
-\cite{OpenAI2026,Anthropic2026}. Their Theorem 1 concerns
-bounded-occurrence counting; their Corollary 11 gives a bound in
-terms of the number of clauses, and Corollary 12 gives a decision
-consequence in terms of the number of variables. Their Remark 9
-also gives a quantitative parameter schedule. The original
-argument is intended to be algorithmic, not merely existential.
-
-Their Sections 2--4 supply the marked-polynomial counting method,
-and Section 5 supplies the retrieval construction. The present
-treatment reorganizes these ingredients around a reusable
-retrieval interface and a coefficientwise correctness theorem.
-This reorganization does not establish priority for the underlying
-mathematical identities.
-
-Index coding with side information \cite{BarYossef2006} and
-minrank constructions \cite{Haviv2018} provide relevant context
-for the retrieval component, as noted in the source paper.
-The counting-preserving reduction uses counting sparsification
-\cite{Dell2014}, rather than treating the decision sparsification
-of \cite{IPZ2001} as an additive identity of model counts.
-
-\section{Research objectives and status}
-
-The mathematical development has three principal interfaces:
+\begin{theorem}[Frozen acceptance theorem]
+\label{thm:principal}
+There exists one deterministic finite Boolean-stack program \(P\)
+such that:
 \begin{enumerate}
-\item A deterministic construction of finite retrieval data with
-exactness, locality, advice and balance guarantees
-(Proposition~\ref{prop:retrieval}).
-\item A general exact contraction identity for any data meeting the
-specified hypotheses (Theorem~\ref{thm:abstract-reconstruction}),
-and a correspondence theorem for the implemented counter
-(Theorem~\ref{thm:counting-correctness}).
-\item A single total counting computation with an explicit parameter
-schedule and counting-preserving reductions
-(Theorem~\ref{thm:uniform-exact}).
-\item A uniform subexponential bit-cost bound for that same
-computation (Theorem~\ref{thm:target}, open).
+\item On every encoded finite CNF \(F\), \(P\) halts with the canonical
+binary representation of \(\modelsat(F)\).
+\item For every pair of positive integers \(p,q\), there are
+integers \(C>0,d\geq0\) such that for every finite CNF \(F\) of width
+at most three, the same program halts with that output within
+\[
+ C(L(F)+1)^d 2^{\lceil pn/q\rceil}
+\]
+steps of the fixed finite-stack operational model.
 \end{enumerate}
+\end{theorem}
+\begin{proof}
+The mathematical and operational proof is developed in the following
+chapters and composed in Theorem~\ref{thm:target}. The frozen Lean
+declaration is
+\begin{center}
+\texttt{GIR.Complexity.PolyTFinalTheorem.theMachine\_accepts}.
+\end{center}
+It has type \texttt{GIR.Contract.V1.Accepts theMachine}.
+The contract is independent of the implementation.
+\end{proof}
 
-The generic scheme correctness theorem and the concrete scheduled
-geographic counting theorem are kernel-qualified and integrated.
-Occurrence-copy multiplicity and graph admission are likewise proved.
-The fixed-schedule exact counting theorem has passed kernel qualification
-on its proof branch; the correspondence ledger records the precise
-revision and integration status. The mathematical development separates
-this functional result from the remaining finite-machine bit-cost
-obligation. The fixed-parameter cost argument and conditional effective
-uniformization lemma are written results, not a qualification of the
-actual machine execution.
+In particular, this is not a family of different programs indexed by
+accuracy, not a bound only on bounded-occurrence instances, and not
+a bound on arithmetic operations with unbounded integers at unit cost.
+For fixed \(P\), its finite transition tables and finite statement trees
+can be simulated on a conventional deterministic multitape Turing machine
+with fixed overhead. Reading the binary result and testing positivity
+then gives a \(2^{o(n)}\operatorname{poly}(L(F)+1)\)-time decision
+algorithm for 3-SAT. Under the standard deterministic ETH formulation
+this contradicts ETH. The mathematical implication is distinct from
+external validation of the underlying formalization.
 
-The intended contribution is a reusable formal theory and an
-auditable implementation of the original construction. Extensions
-to weighted counting, improved retrieval operators, and more
-efficient parameters are research questions, not established
-improvements. We do not claim mathematical priority, a better
-asymptotic bound, or an independently verified refutation of ETH.
+\section{How the proof works}
+The proof begins with a linear identity that retrieves a database entry
+from a small common advice vector and distant reads. A geographic
+placement turns these reads into terms that can be marked by coordinate.
+The clause-satisfaction polynomial is expanded separately along each
+coordinate. Its coefficients have a common reference independent of the
+axis, and their total degree ensures that at least one coordinate is
+eligible for truncation. Assign each coefficient to its first eligible
+coordinate. This permits local sums to be multiplied within an axis,
+without either omitting coefficients or counting them twice.
+
+To deal with arbitrary 3-CNF, use a disjoint sparsification traversal,
+then copy occurrences and impose equality constraints. The former
+preserves the sum of counts, and the latter preserves each assignment
+up to an explicit factor for unused variables. The parameter choices
+are coupled to the original ambient dimension, not the size of an
+individual leaf. The dense polynomial representation retains saturated
+earlier exponents and a truncated current exponent, so the number of
+allocated cells is controlled. Polynomial-time certified operations
+on explicitly carried states are composed into one finite machine.
+The cost proof bounds the actual reachable states, not merely the
+abstract polynomial's number of nonzero coefficients.
+
+\section{Relation to prior work and scope}
+The underlying construction is due to Mazor and Pass
+\cite{MazorPass2026}, building on the OpenAI and Anthropic preprints
+\cite{OpenAI2026,Anthropic2026}. Their Theorem 1 concerns bounded-occurrence
+counting, Corollary 11 concerns the number of clauses, and Corollary 12
+gives the decision consequence. Their Sections 2--4 introduce marked
+counting and Section 5 provides retrieval. Index coding with side
+information \cite{BarYossef2006} and minrank \cite{Haviv2018} provide
+context. Counting sparsification \cite{Dell2014} is needed for additive
+model counts; a decision-only disjunction as in \cite{IPZ2001} is not
+sufficient without a disjointness or multiplicity argument.
+
+Our contribution is the formal mathematical interface, an executable
+realization and a proof of its uniform operational bound. We do not
+claim priority for the original algorithm or a better asymptotic rate.
+The explicit constants are deliberately loose and the result says
+nothing about practical performance. The finite program is named by
+classical choice from a compiler existence theorem; a concrete
+serialized transition table is not included in the frozen replay.
+Existence of a fixed finite program is sufficient for the complexity
+claim, but extraction and benchmarking are distinct engineering tasks.

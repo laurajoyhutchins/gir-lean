@@ -1,78 +1,102 @@
 \chapter{A uniform exact counting algorithm}
 \label{chap:uniform-algorithm}
 
-\section{Parameters selected from the original dimension}
-
-For original ambient dimension \(n\), define the natural number
-\(s=\max(3,\lfloor\log_2\lfloor\log_2(n+2)\rfloor\rfloor)\)
-and the rational rate \(\sigma=1/s\).
-The deterministic sparsification threshold \(M\) is the
-first admissible dyadic threshold at width three and rate
-\(\sigma\), as implemented by \texttt{chooseForSigma}.
-Set the geographic parameters to \(a=1\) and \(b=g=s^5\).
-These satisfy \(0<a\), \(2a<b\), \(2\leq g\).
-All terminal computations use these same parameters, selected
-from the original \(n\), not from the reduced leaf size.
-
-\section{Integral fuel and totality}
-
-Write \(C_3(M)\) for the depth constant of the recovered
-disjoint sparsification traversal. Its sharp visit theorem gives
-a successful callback-bearing run with a transition bound
+\section{The single schedule}
+Let \(n\) be the ambient dimension of the original input, including
+unused variables. Use the integer schedule
 \[
- t\leq (C_3(M)n+1)^2\,2^{n/s}.
+ s=\max(3,\lfloor\log_2\lfloor\log_2(n+2)\rfloor\rfloor),\qquad
+ M_s=256s^2,\qquad r=g=s^5 .
 \]
-Use the integral fuel
+The retrieval parameters are \(a=1,b=r,g=r\), with half-width
 \[
- B(n)=(C_3(M)n+1)^2\,2^{\lfloor n/s\rfloor+1}.
+ k=\operatorname{universalK}(4r)
+   =64(4r)^2(\lfloor\log_2(4r)\rfloor+1).
 \]
-This is computable by natural-number operations and dominates
-the real-valued bound, including at \(n=0\).
-Unlike the earlier conservative potential, it does not require
-exponentiation by the literal mass of the normalized input.
+All parameters are selected from the original ambient dimension once.
+The sparsification threshold is the explicit \(M_s\), not a search for
+an admissible rate and not an externally supplied accuracy.
+The geographic construction has a direct branch for small reduced
+instances, with zero marker cap and no exponential reference-count
+fallback in the width-three domain.
+
+The integer budget
+\[
+ 16s\left\lceil\log_2(4(4+12M_s)M_s)\right\rceil\le M_s
+\]
+follows from \(4(4+12M_s)M_s\le2^{16s}\).
+It permits the recovered width-three disjoint sparsification bound.
+The definitions and this budget are formalized in
+\texttt{GIR.Complexity.Parameters} (modules \texttt{Scale},
+\texttt{SparsificationThreshold}, \texttt{SparsificationSchedule},
+\texttt{UniformParameters}).
+
+\section{The depth-first computation}
+Normalize repeated literals and clauses and remove tautologies without
+changing the declared assignment space. The concrete priority selector
+implements the typed branching relation of the counting sparsifier.
+A depth-first traversal keeps its frontier and accumulates the exact
+count of each terminal. At a branch the two disjoint children account
+for the parent's entire model set. At a terminal the occurrence
+reduction produces a degree-three incidence graph, and its count
+is multiplied by the unused-variable factor
+of Lemma~\ref{lem:occurrence-bijection}. Empty-clause and empty-formula
+cases are covered by the exact semantics, not by an uncharged count
+oracle.
+
+For any normalized terminal reached at this threshold the literal
+mass is at most \(4M_s^2n\), so its reduced ambient dimension \(N\)
+satisfies
+\[
+ N\le C_0s^4n,\qquad C_0=4\cdot256^2.
+\]
+This is the important coupling between sparsification and geography:
+all leaf costs will be bounded in terms of the original \(n\), despite
+the larger reduced dimension. The actual selector's terminal
+admission theorem is \texttt{Normalized.terminal\_admission} in
+\texttt{PolyTDFSLeafAdmission.lean}.
+
+The charged traversal has at most
+\[
+ V(n)=((4+12\cdot256(n+3)^2)n+1)^2
+           2^{\lfloor n/s\rfloor+1}
+\]
+visits. In particular it is not necessary to materialize the entire
+sparsification tree, or to use a fuel value that is exponential in the
+literal mass of the original input. The proof witnesses a tree and its
+orbit to analyze the actual DFS; these witnesses are not additional
+inputs to the program.
 
 \begin{theorem}[Uniform exact counting]
 \label{thm:uniform-exact}
 \uses{prop:exact-sparsification,thm:counting-correctness}
-For every finite raw CNF \(F\) of width at most three on \(n\)
-declared variables, the deterministic computation using the
-above parameters, fuel, and exact scheduled leaf returns
-\(\operatorname{some}(\modelsat(F))\). Its total natural-number
-version returns \(\modelsat(F)\).
+For every finite width-three CNF on its declared variables, the concrete
+scheduled depth-first counter halts and returns \(\modelsat(F)\).
+For a wider CNF the word-level wrapper instead uses a certified
+finite expansion computation. Thus the same word-level counter is
+exact on every well-formed encoded finite CNF.
 \end{theorem}
 \begin{proof}
-The actual leaf service is exact by geographic correctness,
-typed contraction correctness and occurrence multiplicity.
-The reachable-width traversal theorem applies to this service
-and supplies a successful run with fuel \(t\) satisfying the
-sharp bound. Since \(n/s\leq\lfloor n/s\rfloor+1\),
-monotonicity of exponentiation gives \(t\leq B(n)\).
-Induction on the successful run proves that additional fuel
-does not alter its result: a nonempty frontier executes the
-same deterministic step, and an empty frontier returns the
-accumulated total immediately. Thus fuel \(B(n)\) suffices.
-The proof of success permits total extraction from the option;
-it is erased in execution and does not supply a fallback count.
+Disjointness gives an additive identity for the terminal scores.
+For each actual terminal the admission theorem supplies a valid
+reduced graph and the terminal size bound. The concrete leaf
+prepares the scheduled retrieval data, contracts the marked
+polynomials, and applies the occurrence multiplicity. Its result
+equals the terminal score by the counting and occurrence theorems.
+The orbit theorem transports the mathematical branch sequence to the
+list-based DFS, and composition of actual leaf runs along that orbit
+returns the sum of the scores. The word parser preserves the raw
+formula and ambient dimension. The certified wide branch expands
+assignments only when the parsed input fails the width-three test;
+it has no asserted subexponential bound.
 \end{proof}
 
-The formal counterparts are \texttt{uniformRun\_exact},
-\texttt{uniformCount\_exact}, and \texttt{uniformDecide\_exact}
-in \texttt{GIR.Complexity.Composition.UniformCount}. The proof packet passed
-the full pinned kernel and axiom replay at revision
-\texttt{cf0a570c50aecfea257a9da7d92e755817826f81}.
-See the correspondence ledger; public declaration links await
-integration. The decision corollary tests whether the returned
-count is nonzero. It asserts no time bound.
-
-\section{What the visit bound does not prove}
-
-The algorithm is uniform in the sense of using a single
-computable schedule and being functionally exact on all typed
-width-three inputs. This is not yet a uniform subexponential
-machine-time result. Each visit can include preparation,
-enumeration, arbitrary-precision arithmetic, list scans and
-allocation. Computing the parameters and fuel, reading the
-raw input, normalizing it, and producing the count all have
-costs. Establish these for the actual typed computation and its reachable
-state sizes; the generic PolyT compiler supplies the machine simulation.
-The next chapter concerns the remaining mathematical resource bounds.
+The formal run witnesses are given by
+\texttt{concreteCounter\_raw\_runs\_uniform} in
+\texttt{PolyTDFSArtifact.lean} and
+\texttt{wordCounter\_narrow}, \texttt{wordCounter\_wide} in
+\texttt{PolyTContractCounter.lean}. These concern the counter actually
+used at the frozen acceptance boundary. They replace the earlier
+fixed-fuel exactness milestone as the relevant end-to-end interface.
+The next chapter proves why the actual run witnesses have sufficiently
+small step counts and state sizes.

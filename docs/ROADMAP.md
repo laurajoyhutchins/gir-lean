@@ -1,43 +1,15 @@
-# Mathematical roadmap
+# Research and qualification roadmap
 
-The object of study is the exact model count of a finite Boolean formula with a declared number of variables, including variables that do not occur in any clause.
+The mathematical target is the frozen acceptance theorem: exact model counting for arbitrary finite CNF, with a uniform subexponential operational bound on width-three inputs for the same fixed program. The frozen proof was locally kernel-replayed on 11 December 2026.
 
-## 1. Robust retrieval (Theorem 8)
+The [mathematical manuscript](../blueprint/README.md) now follows the complete dependency chain from signed retrieval through the final theorem. See the [reviewer guide](REVIEW.md) for the actual statement and evidence.
 
-Construct constant-weight addresses, signed integer inclusion-exclusion recovery, bounded advice and executable codecs. Prove the decoder reconstructs the requested entry from actual advice and permitted reads.
+## Remaining qualification
 
-## 2. Geographic retrieval (Theorem 6)
+1. Integrate the exact frozen source closure and immutable source manifest into the public repository without altering the frozen specification.
+2. Rebuild and independently replay the integrated revision with pinned Lean/Mathlib. Check the final declaration and named program's axiom reports and dependency identities.
+3. Match active blueprint declaration links to the integrated root; compile the PDF/HTML and check the statement correspondence.
+4. Obtain independent complexity-theory review of the geographic argument, uniform resource bounds and finite-machine/encoding correspondence.
+5. Separately extract a concrete finite program if desired and benchmark. The theorem is about classical existence and asymptotic worst-case cost, not practical running time.
 
-For an admissible incidence graph, construct balanced finite addresses, occupied copies and a two-local retrieval scheme. Establish finite dimensions, signed incidence multiplicity, exact recovery, marker distances, advice size and locality. Account for small instances without using a reference-count fallback.
-
-## 3. Geographic counting
-
-The counting argument should consume an abstract executable scheme, independently of its construction. Prove:
-
-- Advice fibres and split-side checks enumerate each assignment with exactly the required multiplicity.
-- Local assignments form an exact Cartesian decomposition of the global assignment space.
-- Signed marked polynomial expansion and truncation preserve the relevant coefficients.
-- First qualifying coordinate ownership partitions coefficients disjointly and exhaustively.
-- The sum of owned coefficients equals the model count, and the executable result is nonnegative.
-
-## 4. Reductions
-
-Prove the occurrence-copy bijection, literal and clause preservation, size overhead and unused-variable multiplicity. Establish disjoint or otherwise count-preserving sparsification of arbitrary finite 3-CNF.
-
-## 5. Uniform complexity
-
-Choose one computable parameter schedule, bound preparation, advice enumeration, local assignment enumeration, polynomial arithmetic and representation costs, and connect them to a finite-alphabet operational model. Prove correctness, totality and uniform worst-case subexponential time for the same executable artifact.
-
-## Qualification ledger
-
-| Stage | Evidence and status |
-| --- | --- |
-| Robust retrieval and geographic certification | Merged; `scheduled_scheme_valid` (#4). |
-| Universal exact counting | Merged; `countWithScheme_eq_modelCount` (#9). |
-| Occurrence reduction | Merged; `oracle_eq_unusedFactor_mul_reducedOracle`, `reduce_validGraph` (#7). |
-| Scheduled geographic leaf | Merged; `countGeographicScheduled_eq_some_oracle` (#11). |
-| Disjoint counting sparsification | Exactness and terminal-size/visit bounds merged in #10. |
-| One fixed-schedule exact counter | `uniformCount_exact`, qualified on #76, integration pending. |
-| Uniform bit complexity | Open (#8/#12): operational correspondence, growing-parameter bounds and end-to-end machine time. |
-
-See [the formal correspondence ledger](../blueprint/correspondence.md) for exact revisions. Functional totality and DFS visit bounds are not a bit-time theorem. No ETH consequence is asserted.
+The [historical research roadmap](https://github.com/laurajoyhutchins/gir-lean/blob/45e34cd01f6c69f7e538338e8f59bb05f59e24f6/docs/ROADMAP.md) documents the original proof milestones and their earlier integration status. They are not open premises of the frozen theorem.

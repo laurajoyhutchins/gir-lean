@@ -2,9 +2,9 @@
 
 **Constructive Geographic Information Retrieval and Exact Counting**
 
-An independent computational treatment and formalization of the argument of [Noam Mazor and Rafael Pass, ECCC TR26-347 (2026)](https://eccc.weizmann.ac.il/report/2026/347/). The aim is reusable retrieval and contraction theory, an executable counter, and a verified uniform bit-cost theorem. The underlying counting algorithm is attributed to the source paper.
+An independent computational treatment and formalization of the argument of [Noam Mazor and Rafael Pass, ECCC TR26-347 (2026)](https://eccc.weizmann.ac.il/report/2026/347/). The manuscript presents the retrieval and contraction theory, count-preserving reductions, the explicit coupled schedule, and the finite-machine acceptance theorem of the locally replayed frozen proof. The underlying counting algorithm is attributed to the source paper.
 
-This project is in progress and does not establish a refutation of the Exponential Time Hypothesis.
+The frozen final theorem was locally kernel-replayed on 11 December 2026. Independent reproduction and public proof-source integration are distinct steps. See the [reviewer guide](../docs/REVIEW.md) for the exact contract and evidence boundary.
 
 ## Build
 
@@ -34,7 +34,7 @@ The blueprint links selected declarations in the public Lean import closure. A l
 
 The robust retrieval and geographic chapters develop the concrete construction. The counting chapter states the now-qualified generic and scheduled exactness results. The reductions and uniform-algorithm chapters distinguish exact counting and the fixed executable traversal from machine-time analysis.
 
-The complexity chapter retains the source-level cost analysis and conditional uniformization argument. A uniform finite-machine bit-cost proof for the fixed-schedule executable remains open. Exact-revision status and pending integration are recorded in the correspondence ledger.
+The complexity chapter distinguishes the fixed-rate sparse reference analysis from the actual dense ownership quotient, explicit growing-parameter dimensions, reachable-state bounds and the final finite Boolean-stack lowering. The manuscript cites frozen-closure declarations by name without adding active Lean links to an older public import root. Activate and qualify those links only when the exact proof source is integrated.
 
 See [mathematical verification boundaries](verification.md) for the review checklist and independent finite algebraic checks.
 
