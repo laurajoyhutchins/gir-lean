@@ -1,3 +1,4 @@
+import OAI.Algorithms.SubexponentialSAT.BinaryArithmetic
 import OAI.Algorithms.SubexponentialSAT.BranchTree
 import OAI.Algorithms.SubexponentialSAT.Encoding
 import OAI.Algorithms.SubexponentialSAT.ExecCNF
@@ -5,6 +6,7 @@ import OAI.Algorithms.SubexponentialSAT.ExecQuantitativeSparsify
 import OAI.Algorithms.SubexponentialSAT.InsertionInvariant
 import OAI.Algorithms.SubexponentialSAT.LeanCompat
 import OAI.Algorithms.SubexponentialSAT.ParameterOrder
+import OAI.Algorithms.SubexponentialSAT.ProgramEncoding
 import OAI.Algorithms.SubexponentialSAT.RemovalCharging
 import OAI.Algorithms.SubexponentialSAT.SAT
 import OAI.Algorithms.SubexponentialSAT.SparsificationConstants
