@@ -6,7 +6,7 @@ A formalization of Noam Mazor and Rafael Pass, [Counting from Geographic Informa
 
 ## Main result and qualification
 
-The frozen proof closure locally replayed on 11 December 2026 contains the declaration
+The canonical proof was locally replayed and fully qualified in hosted CI on 11 December 2026, then merged into `main` in [PR #258](https://github.com/laurajoyhutchins/gir-lean/pull/258). Its principal declaration is
 
 ~~~lean
 GIR.Complexity.PolyTFinalTheorem.theMachine_accepts :
@@ -15,7 +15,9 @@ GIR.Complexity.PolyTFinalTheorem.theMachine_accepts :
 
 It asserts one fixed finite Boolean-stack program that returns the exact model count of every finite CNF and, on all width-at-most-three CNFs with `n` declared variables and encoding length `L`, has worst-case time bounded by `C * (L+1)^d * 2^ceil(p*n/q)` for every positive rational rate `p/q`. The program is selected before the rate. This implies a deterministic subexponential 3-SAT decision algorithm if the formalization and machine-model correspondence are sound.
 
-**Evidence boundary:** the recorded local replay covered 229 modules and reported only the foundational axioms `propext`, `Classical.choice`, and `Quot.sound` for the final theorem and named machine. The historical receipt identifies the original frozen closure. This integration includes that theorem and six additive source repairs for repository consumers; those six files differ from the original 229-blob manifest. The integrated revision requires its own clean hosted replay and independent mathematical review; neither is established by the historical receipt. See [the integration record](docs/verification/main-integration-review.md). See the [frozen proof record](docs/REVIEW.md#frozen-evidence) for hashes and replay details.
+**Hosted qualification complete:** [run 48871607288](https://github.com/laurajoyhutchins/gir-lean/actions/runs/48871607288) rebuilt and freshly replayed 449 modules, audited 7,963 repository declarations, checked 10,621 transitive axiom reports and verified 40 blueprint declaration links. Both the named machine and the acceptance theorem depend only on `propext`, `Classical.choice`, and `Quot.sound`. The [merged commit](https://github.com/laurajoyhutchins/gir-lean/commit/16f57c481d212935cb32f63f94a044aa1887599e) has exactly the source tree tested by CI. All four qualification workflows passed.
+
+**Evidence boundary:** the earlier local receipt covered 229 modules; six integrated source blobs differ from that historical manifest. The later hosted replay qualifies the integrated tree rather than rewriting the historical receipt. Independent external mathematical review, including statement and machine-model correspondence, remains outstanding. See the [hosted receipt](docs/verification/hosted-acceptance-qualification.md) and [reviewer guide](docs/REVIEW.md).
 
 ## Mathematical argument
 
@@ -38,7 +40,7 @@ lake build
 bash scripts/check.sh
 ~~~
 
-For the frozen final theorem, use the specific replay and axiom-audit procedure in [docs/REVIEW.md](docs/REVIEW.md). A successful build of an older public root does not qualify the newer frozen closure.
+For a fresh replay of the complete integrated source tree, run `bash scripts/check.sh` after building the pinned package. The [reviewer guide](docs/REVIEW.md) distinguishes the historical local replay from the hosted qualification and explains independent reproduction.
 
 To build the manuscript and its dependency graph, see [blueprint/README.md](blueprint/README.md).
 

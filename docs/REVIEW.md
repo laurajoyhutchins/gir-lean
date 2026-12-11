@@ -15,7 +15,7 @@ The actual declaration names a single program P, chosen from a compiler theorem 
 
 ## Mathematical dependency map
 
-The paths in this table refer to the frozen proof closure, not necessarily to the historical main branch. The file extension is .lean. The manuscript supplies the mathematical development; inspect the statements and actual proof dependencies rather than inferring equivalence from similar names.
+The paths in this table refer to the frozen proof closure now integrated into main. The file extension is .lean. The manuscript supplies the mathematical development; inspect the statements and actual proof dependencies rather than inferring equivalence from similar names.
 
 | Question | Source and declaration |
 | --- | --- |
@@ -43,7 +43,7 @@ Recorded local qualification: 11 December 2026, Lean 4.34.1 with the pinned offl
 
     007e10b62faf0a555eafbe38a751d46310868784d531eca3053a97d18a3fc4c9
 
-The archive was retained in the project owner's research library; this documentation-only change does not publish or upload that archive. Public reproduction requires integrating its source closure and making the corresponding receipt available, or providing the hash-matching archive to an independent reviewer.
+The archive was retained in the project owner's research library; this documentation-only change does not publish or upload that archive. The integrated source and later hosted receipt are now available in the repository; reproduction of the historical archive itself requires its hash-matching bytes.
 
 | Artifact | SHA-256 |
 | --- | --- |
@@ -69,11 +69,15 @@ import GIR.Complexity.Composition.PolyTFinalTheorem
 #print axioms GIR.Complexity.PolyTFinalTheorem.theMachine_accepts
 ~~~
 
-Reject non-foundational axioms, sorryAx, changed contracts, missing source identities, or a final theorem with unresolved hypotheses. The existing repository build and declaration-link checker remain useful for the integrated historical root; they are not substitutes for replay of the final closure.
+Reject non-foundational axioms, sorryAx, changed contracts, missing source identities, or a final theorem with unresolved hypotheses. The repository build and declaration-link checker are not substitutes for the fresh source replay; the successful hosted run performed all three.
+
+## Hosted integrated qualification
+
+On 11 December 2026, [run 48871607288](https://github.com/laurajoyhutchins/gir-lean/actions/runs/48871607288) qualified PR #258 at head `d7f042c3ad3b026b2d5ee2bd737771783e9af2db`, checking out merge candidate `6e1cfd52fa7c7070cfb91fa8c6b208df9fe8541e`. The merged main commit `16f57c481d212935cb32f63f94a044aa1887599e` has the identical Git tree `de7b135cefcf98e7e492f62578111e42fdb28904`. The clean replay covered 449 modules, 7,963 audited repository declarations and 10,621 transitive axiom reports; 40 blueprint links resolved with the allowed foundational axioms. The final theorem and named machine both reported exactly the three permitted axioms. The detailed [hosted receipt](verification/hosted-acceptance-qualification.md) records this evidence separately from the historical local manifest, whose six integration differences are unchanged.
 
 ## Outstanding external qualification
 
-- Publish/integrate the precise source closure and manifest without weakening the frozen contract; qualify the exact public commit.
+- Obtain independent reproduction and review of the integrated specification and proof; hosted CI is not an independent research group's review.
 - Independently compare the stated math with Lean hypotheses, especially the terminal mass bound, actual advice and mask domains, table dimensions, encoded state measure, finite-machine semantics, and uniform quantifiers.
 - Independently replay the frozen theorem and inspect its complete axiom dependency set.
 - Extract a concrete finite transition table if desired and perform differential tests and performance measurements. The named program is selected noncomputably via Classical.choose from the proved existence result, not serialized in the archive. This does not invalidate the classical existence statement, but executable extraction is not established by the local theorem receipt.

@@ -1,6 +1,6 @@
 # Mathematical verification boundary
 
-The manuscript describes the frozen final proof. Local replay is evidence that its formal theorem was accepted by the pinned kernel, not independent review of the mathematical specification or a qualification of a different revision.
+The manuscript describes the frozen final proof. Local replay and subsequent successful hosted qualification establish kernel acceptance for their respective source trees. They do not establish independent mathematical review of the specification.
 
 The [reviewer guide](../docs/REVIEW.md) identifies the exact acceptance statement, proof artifact, replay and source map. A reviewer should in particular check:
 
@@ -29,4 +29,4 @@ The exact-integer checker compares full-assignment marked references with cluste
 
 ## Qualification
 
-The [historical verification checklist](https://github.com/laurajoyhutchins/gir-lean/blob/45e34cd01f6c69f7e538338e8f59bb05f59e24f6/blueprint/verification.md) records the pre-acceptance audit. For current claims, independently replay the frozen closure and compare the exact statements, axioms and dependency identities. The public source integration, independent replay, extraction and empirical performance remain separately tracked.
+The [historical verification checklist](https://github.com/laurajoyhutchins/gir-lean/blob/45e34cd01f6c69f7e538338e8f59bb05f59e24f6/blueprint/verification.md) records the pre-acceptance audit. For current claims, independently replay the frozen closure and compare the exact statements, axioms and dependency identities. Public source integration and hosted fresh replay are complete, including 40 active declaration links; see the [hosted receipt](../docs/verification/hosted-acceptance-qualification.md). External reproduction, mathematical review, extraction and empirical performance remain separately tracked.
