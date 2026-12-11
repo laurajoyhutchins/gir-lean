@@ -34,8 +34,8 @@ def replay (P : Fr) (input : List Sym) (fuel : Nat) : Option (List Sym) :=
 #guard replay projection.fragment (wd false) 1000 == some (wd false)
 
 -- Force compilation of the data, independently of proof reduction.
-#eval identity.exponent
-#eval projection.exponent
+#eval identity.exponent ()
+-- Deliberately do not force the conservative bound of composed fragments.
 #eval replay projection.fragment (wd false) 1000 == some (wd false)
 
 def branchWitness : PolyTWitness (fun x : Bool => bif x then false else true) :=
@@ -48,7 +48,7 @@ def listWitness : PolyTWitness (fun _ : Bool => [false, true]) :=
 def foldWitness : PolyTWitness (fun x : Bool =>
     ([false, true] : List Bool).foldl (fun _ e => e) x) :=
   PolyTWitness.foldl_add listWitness identity (PolyTWitness.snd (PolyTWitness.snd PolyTWitness.id'))
-    (PBWitness.const 1) (by intro x c e he; simp [len, wd, Enc.toV, code])
+    (PBWitness.const 1) (by intro x c e he; cases c <;> cases e <;> decide)
 
 #guard replay branchWitness.fragment (wd false) 10000 == some (wd true)
 #guard replay branchWitness.fragment (wd true) 10000 == some (wd false)

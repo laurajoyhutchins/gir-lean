@@ -107,7 +107,7 @@ def listCases {l : α → List β} {d : α → γ} {f : α → β → List β �
 def optionElim {o : α → Option β} {d : α → γ} {f : α → β → γ} (ho : PolyTWitness o) (hd : PolyTWitness d)
     (hf : PolyTWitness fun p : α × β => f p.1 p.2) : PolyTWitness (fun x => (o x).elim (d x) (f x)) := by
   -- an option has the tree of the list of its elements
-  have h1 : PolyTWitness (fun x => (o x).toList) :=
+  let h1 : PolyTWitness (fun x => (o x).toList) :=
     of_wd ho id (fun _ => rfl) (fun x => by show wd (o x).toList = wd (o x); cases o x <;> rfl)
   let h2 : PolyTWitness fun p : α × β × List β => f p.1 p.2.1 :=
     comp (g := fun p : α × β × List β => (p.1, p.2.1)) hf (prodMk (fst id') (fst (snd id')))

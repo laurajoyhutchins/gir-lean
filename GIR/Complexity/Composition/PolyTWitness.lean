@@ -13,30 +13,32 @@ namespace Groundwork
 open TM
 
 structure PBWitness (t : Nat → Nat) where
-  coefficient : Nat
-  le_bound : ∀ n, t n ≤ coefficient * (n + 1) ^ coefficient
+  -- Delay numerical normalization: nested compiler compositions can have enormous bounds.
+  coefficient : Unit → Nat
+  le_bound : ∀ n, t n ≤ coefficient () * (n + 1) ^ coefficient ()
 
 namespace PBWitness
 variable {t s : Nat → Nat}
 
-theorem toPB (w : PBWitness t) : PB t := ⟨w.coefficient, w.le_bound⟩
+theorem toPB (w : PBWitness t) : PB t := ⟨w.coefficient (), w.le_bound⟩
 
 def const (a : Nat) : PBWitness (fun _ => a) :=
-  ⟨a, fun n => Nat.le_mul_of_pos_right _ (Nat.pow_pos (Nat.succ_pos n))⟩
+  ⟨fun _ => a, fun n => Nat.le_mul_of_pos_right _ (Nat.pow_pos (Nat.succ_pos n))⟩
 
 def id' : PBWitness (fun n => n) :=
-  ⟨1, fun n => by simpa using Nat.le_succ n⟩
+  ⟨fun _ => 1, fun n => by simpa using Nat.le_succ n⟩
 
 def add (ht : PBWitness t) (hs : PBWitness s) : PBWitness (fun n => t n + s n) := by
-  refine ⟨ht.coefficient + hs.coefficient, fun n => ?_⟩
+  refine ⟨fun _ => ht.coefficient () + hs.coefficient (), fun n => ?_⟩
   rw [Nat.add_mul]
   exact Nat.add_le_add ((ht.le_bound n).trans (PB.bound_le le_rfl (Nat.le_add_right _ _)))
     ((hs.le_bound n).trans (PB.bound_le le_rfl (Nat.le_add_left _ _)))
 
 def mul (ht : PBWitness t) (hs : PBWitness s) : PBWitness (fun n => t n * s n) := by
-  let c := ht.coefficient
-  let c' := hs.coefficient
-  refine ⟨c * c' + (c + c'), fun n => ?_⟩
+  refine ⟨fun _ => ht.coefficient () * hs.coefficient () +
+    (ht.coefficient () + hs.coefficient ()), fun n => ?_⟩
+  let c := ht.coefficient ()
+  let c' := hs.coefficient ()
   calc
     t n * s n ≤ c * (n + 1) ^ c * (c' * (n + 1) ^ c') :=
       Nat.mul_le_mul (ht.le_bound n) (hs.le_bound n)
@@ -44,9 +46,10 @@ def mul (ht : PBWitness t) (hs : PBWitness s) : PBWitness (fun n => t n * s n) :
     _ ≤ _ := PB.bound_le (Nat.le_add_right _ _) (Nat.le_add_left _ _)
 
 def comp (ht : PBWitness t) (hs : PBWitness s) : PBWitness (fun n => t (s n)) := by
-  let c := ht.coefficient
-  let c' := hs.coefficient
-  refine ⟨c * (c' + 1) ^ c + c' * c, fun n => ?_⟩
+  refine ⟨fun _ => ht.coefficient () * (hs.coefficient () + 1) ^ ht.coefficient () +
+    hs.coefficient () * ht.coefficient (), fun n => ?_⟩
+  let c := ht.coefficient ()
+  let c' := hs.coefficient ()
   calc
     t (s n) ≤ c * (s n + 1) ^ c := ht.le_bound _
     _ ≤ c * (c' * (n + 1) ^ c' + 1) ^ c :=
@@ -54,7 +57,7 @@ def comp (ht : PBWitness t) (hs : PBWitness s) : PBWitness (fun n => t (s n)) :=
     _ ≤ (c * (c' + 1) ^ c) * (n + 1) ^ (c' * c) := PB.bound_comp c c' n
     _ ≤ _ := PB.bound_le (Nat.le_add_right _ _) (Nat.le_add_left _ _)
 
-def canonical (c : Nat) : PBWitness (fun n => c * (n + 1) ^ c) :=
+def canonical (c : Unit → Nat) : PBWitness (fun n => c () * (n + 1) ^ c ()) :=
   ⟨c, fun _ => le_rfl⟩
 
 end PBWitness
@@ -63,23 +66,23 @@ end PBWitness
 output-length guarantees. Unlike PolyT, this structure lives in Type. -/
 structure PolyTWitness {α β : Type} [Enc α] [Enc β] (f : α → β) where
   fragment : Fr
-  exponent : Nat
+  exponent : Unit → Nat
   runs : ∀ (x : α) (M A B N : List Sym),
-    fragment.Within (st (wd x ++ M) A B N) (exponent * (len x + 1) ^ exponent)
+    fragment.Within (st (wd x ++ M) A B N) (exponent () * (len x + 1) ^ exponent ())
       (st (wd (f x) ++ M) A B N)
-  lengthBound : ∀ x, len (f x) ≤ exponent * (len x + 1) ^ exponent
+  lengthBound : ∀ x, len (f x) ≤ exponent () * (len x + 1) ^ exponent ()
 
 /-- A witness can be consumed by the existing polynomial-time proof API. -/
 theorem PolyTWitness.toPolyT {α β : Type} [Enc α] [Enc β] {f : α → β}
     (w : PolyTWitness f) : PolyT f :=
-  ⟨w.fragment, w.exponent, w.runs, w.lengthBound⟩
+  ⟨w.fragment, w.exponent (), w.runs, w.lengthBound⟩
 
 /-- Logical equivalence only; this does not extract data from a proof. -/
 theorem polyT_iff_nonempty_witness {α β : Type} [Enc α] [Enc β] (f : α → β) :
     PolyT f ↔ Nonempty (PolyTWitness f) := by
   constructor
   · rintro ⟨P, c, hr, hl⟩
-    exact ⟨⟨P, c, hr, hl⟩⟩
+    exact ⟨⟨P, fun _ => c, hr, hl⟩⟩
   · rintro ⟨w⟩
     exact w.toPolyT
 
@@ -92,7 +95,7 @@ def of {f : α → β} (P : Fr) {t s : Nat → Nat}
       P.Within (st (wd x ++ M) A B N) (t (len x)) (st (wd (f x) ++ M) A B N))
     (hl : ∀ x, len (f x) ≤ s (len x)) : PolyTWitness f where
   fragment := P
-  exponent := ht.coefficient + hs.coefficient
+  exponent := fun _ => ht.coefficient () + hs.coefficient ()
   runs x M A B N :=
     (h x M A B N).mono ((ht.le_bound _).trans
       (PB.bound_le (Nat.le_add_right _ _) (Nat.le_add_right _ _)))
@@ -111,8 +114,8 @@ structure Bounds (f : α → β) where
   lengthBound : ∀ x, len (f x) ≤ time (len x)
 
 def elim {f : α → β} (w : PolyTWitness f) : Bounds f :=
-  ⟨w.fragment, fun n => w.exponent * (n + 1) ^ w.exponent,
-    PBWitness.canonical w.exponent, (PB.mono_bound w.exponent).2, w.runs, w.lengthBound⟩
+  ⟨w.fragment, fun n => w.exponent () * (n + 1) ^ w.exponent (),
+    PBWitness.canonical w.exponent, (PB.mono_bound (w.exponent ())).2, w.runs, w.lengthBound⟩
 
 def congr {f g : α → β} (w : PolyTWitness f) (e : ∀ x, f x = g x) : PolyTWitness g where
   fragment := w.fragment
