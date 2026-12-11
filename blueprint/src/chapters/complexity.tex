@@ -1,4 +1,6 @@
 \chapter{Uniform complexity}
+\section*{Overview}
+The initial sections explain the fixed-parameter combinatorics and a sparse reference representation. The final sections give the actual growing-parameter dense computation and its verified machine bound. The sparse reference cost is not used as a substitute for the concrete resource theorem.
 \section{Combinatorial work envelope}
 
 \begin{lemma}[Enumeration envelope]
@@ -186,7 +188,7 @@ coefficient width and exponent width times \(J^3\).
 The scan count includes comparisons and list reconstruction;
 a separate bound must charge copying, allocation, and stack use
 in the chosen concrete cost model.
-This is a conservative bound for the actual nested insertion
+This is a conservative bound for the reference nested insertion
 method, not a claim of a fast sparse multiplication routine.
 
 \section{Fixed-parameter complexity}
@@ -290,110 +292,332 @@ bit-charged list machine. It also does not permit silently
 letting \(g,k\) grow with input size while retaining a
 fixed-parameter big-O constant.
 
-\section{Effective uniformization}
 
-\begin{lemma}[Uniform schedule from effective envelopes]
-\label{lem:uniform-schedule}
-Suppose one fixed, parameterized machine has programs indexed
-by \(j\geq1\), all computing the same total function on
-inputs of size parameter \(n\). Assume the parameter generator
-effectively returns a finite configuration and integers
-\(c_j,d_j\geq1\) certifying the bound
+\section{The concrete dense ownership algebra}
+
+For axis \(i\) and cap \(c\), project a monomial exponent vector
+\((e_0,\ldots,e_{u-1})\) to zero if \(e_i>c\); otherwise retain
 \[
- 2^{c_j}(n+2)^{d_j}2^{n/j}
+ (\min(e_0,c+1),\ldots,\min(e_{i-1},c+1),e_i).
 \]
-for that configuration, with respect to one common machine
-and cost convention. Assume its input encoding has length
-polynomial in \(n+2\), with a fixed exponent. The common machine
-must execute the parameterized algorithm at the certified cost,
-including reading the selected configuration. If an interpreter
-is used, its overhead must already be included in the envelopes.
-Then there is one effective scheduler giving a worst-case
-\(2^{o(n)}\) algorithm for the function.
-\end{lemma}
+The suffix after \(i\) is forgotten. Earlier coordinates need only
+remember whether they exceed the cap, while the current coordinate
+must remain exact. Multiplication adds exponents, saturating earlier
+digits again and discarding a term if the current digit exceeds \(c\).
+Because exponents are nonnegative,
+\(\min(t,\min(t,x)+\min(t,y))=\min(t,x+y)\), and a discarded
+current digit cannot become admissible in a product. The resulting
+projection is compatible with multiplication and signed linear
+combination. At readout keep precisely the cells whose earlier
+digits all equal \(c+1\), summing over the current digit. These are
+exactly the monomials owned by axis \(i\).
+
+The dense table has
+\[
+ D(c,i)=(c+1)(c+2)^i
+\]
+cells, with the current digit least significant. The index/decode
+bijection and compatibility are proved in
+\texttt{GIR.Algebra.OwnershipQuotient}, in particular
+\texttt{project\_add} and \texttt{cells\_formula}.
+The quotient, rather than the sparse list bound in the earlier
+sections, is the representation used by the concrete contraction.
+The verified dense operations use signed integer coefficients and
+bounded cursor traversals. They account for allocation of the whole
+table, not just its nonzero support.
+
+\section{Uniform geometric dimensions}
+\label{sec:uniform-dimensions}
+
+Let \(s,r,k,M_s,N\) be as in Chapter~\ref{chap:uniform-algorithm},
+and suppose \(N\le Cs^4n\) for a fixed constant \(C\).
+Use zero-based axis indices. Write
+\[
+\begin{split}
+ P_C(n)&=\left\lfloor\frac{23Cns^4(\lfloor\log_2s\rfloor+1)}
+                                    {s^5}\right\rfloor+1,\\
+ A(n)&=2^{5+51200s^{20}},\\
+ B_C(n)&=(3C+10)10241s^{16}(\lfloor\log_2(n+2)\rfloor+1),\\
+ J_C(n)&=P_C(n)+A(n)+B_C(n),\\
+ Q(n)&=20484s^{15}.
+\end{split}
+\]
+The actual prepared scheme has width \(2k\) and \(r\) colours.
+The following finite bounds apply to the encoded prepared object:
+\begin{enumerate}
+\item There are at most \(3N\) incidences and \(c\le3N\).
+The product of the positive advice radices is at most \(2^{N/r}\).
+This controls both full and split candidate enumeration.
+\item The bounded-mask leaf count is at most
+\((\lfloor3N/r\rfloor+1)2^{P_C(n)}\).
+In the large branch \(c=\lfloor3N/r\rfloor\); in the direct branch
+\(c=0\). One obtains the bound by padding the incidence length to
+\(3N\), bounding the binomial prefix with an integer logarithmic
+allowance \(5(\lfloor\log_2s\rfloor+1)+2\) for \(4r\).
+The traversal has at most twice the number of prefix nodes.
+\item A cluster contains at most \(\lfloor N/r\rfloor+\mathrm{slack}\)
+variables. The placement slack satisfies
+\(\mathrm{slack}\le 17(r^{2k})^5\le A(n)\), using
+\(k\le5120s^{15}\). Thus each cluster width is at most \(J_C(n)\),
+and its assignment cursor visits at most \(2^{4J_C(n)}\) nodes
+including return visits.
+\item For \(i<2k\), every dense table satisfies
+\(D(c,i)\le(3N+2)^{i+1}\le2^{B_C(n)}\).
+Here the bound is on the actual number of allocated cells, not
+the bit length of their count.
+\end{enumerate}
+The bounds are proved in \texttt{PolyTScheduledArithmetic.lean}
+and \texttt{PolyTScheduledDimensions.lean}, including
+\texttt{scheduled\_physical\_dimensions}.
+The bound on positive advice radices also bounds prefix visits by
+twice the product of the radices times one plus their list length.
+The same prefix-extension argument bounds mask and assignment visits.
+
+Preparation explicitly constructs the occupied blocks, retrieval
+coefficients, and advice keys. It is not a polynomial-time
+black box with an uncharged exponential output. The key producer
+extends a list of masks one coordinate at a time; at length \(j\)
+the list has size \((2j+2)2^j+1\) in the carried-state measure.
+Since the width is at most \(10240s^{15}\), \(2^{Q(n)}\) bounds
+the relevant key-production states. The remaining preparation
+operations have fixed polynomial certificates in the explicit
+input and produced keys, including the direct branch, and
+\texttt{PolyTPreparationRun.runs\_uniform} bounds the complete
+preparation run.
+
+More precisely, let \(z\) denote the encoded prepared object and
+\(\operatorname{rad}(z)\) its radix list, and let \(|\cdot|\) now
+denote the compiler's carried-state size. The concrete numerical
+premises for the prepared counter hold with
+\[
+ E=(|z|+|\operatorname{rad}(z)|+7)(2^{4J_C(n)}+1).
+\]
+They bound the total represented input, width, colours, incidences,
+cap and advice/mask visit counts, and bound all cell counts and
+cluster assignment visits. The result \texttt{uniform\_physical\_dimensions}
+charges the sizes of \(z\) and its radix list with the certified
+preparation and radix producers. Thus \(E\) itself is bounded by
+a fixed polynomial in the explicit preparation input size plus
+\(2^{Q(n)+4J_C(n)}\). In particular, a binary encoding of a cap,
+a cluster size or a radix is never substituted for the cost of
+enumerating the corresponding domain.
+
+\section{Actual run bounds}
+
+A stepped computation consists of an initialization, a deterministic
+step function, and a partial output function. The formal relation
+\(\operatorname{Runs}(x,T,S,b)\) witnesses that initialization on \(x\)
+leads to output \(b\) within \(T\) steps and that the carried
+encoding-size measure is at most \(S\) at every visited state.
+The \texttt{IsPolyT} certificate supplies a common polynomial-time
+finite-machine implementation of initialization, transition and
+output, in the encoded arguments. The \texttt{Carried} property
+connects the size measure to the encoding; it is not an arbitrary
+cost assignment.
+
+The prepared counter is certified by
+\texttt{preparedCounter\_runs\_physical\_bound}:
+for an admitted prepared scheme satisfying the key conditions and
+the physical dimensions at budget \(E\), one fixed polynomial
+bounds both \(T\) and \(S\), and the output is the exact
+\texttt{countWithScheme} result converted to a natural number.
+The proof composes the dense allocation and contraction routines
+with signed coefficient accumulation, nested advice and mask
+cursors, cluster assignments, and ownership readout. State bounds
+include intermediate products, signed accumulators, cursor states
+and allocated coefficient data. Fixed polynomial-time certificates
+for arithmetic on the encoded signed integers charge the actual
+integer sizes. A bound only on the final nonnegative result would
+not suffice. The polynomial bound includes the state-size growth
+of partial folds and the number of loop visits.
+
+Let \(x\) denote a terminal input (with original ambient list).
+Occurrence reduction, preparation, dense contraction and the
+multiplicity factor compose into the actual leaf run:
+\[
+ T_{\rm leaf},S_{\rm leaf}
+ \ \le\ K(|x|+2)^d2^{H(n)},\qquad H(n)=o(n).
+\]
+Here \(K,d,H\) are uniform in the terminal and original input
+for the fixed \(C\). This is
+\texttt{PolyTLeafRun.concreteLeaf\_runs\_uniform}, not a claim
+about native Lean evaluation. Its use of prepared dimensions is
+\texttt{concreteDenseRunBound} in
+\texttt{PolyTConcreteLeafResources.lean}.
+
+For the full DFS, all represented visit contexts have a fixed
+polynomial size in \(n+2\) after normalization: at width three
+there are only polynomially many distinct clauses. The initial
+raw input may of course be much longer and its parsing and
+normalization are charged through the input encoding. The visit
+orbit has length at most \(V(n)\); each branch has a certified
+polynomial step and each terminal uses the above certified leaf.
+All terminal scores are nonnegative and their sum is
+\(\modelsat(F)\le2^n\); therefore each prefix accumulator has
+carried size at most \(n+2\).
+The run composition in \texttt{PolyTDFSResources.lean}
+bounds both steps and all reachable-state sizes by a fixed
+polynomial times
+\(2^{\lfloor n/s\rfloor+1+H(n)}\).
+This is not an argument about the cost of an unimplemented callback.
+The actual selector, state, leaf and output are connected through
+\texttt{concreteCounter\_runs\_uniform} and
+\texttt{concreteCounter\_raw\_runs\_uniform}.
+
+\section{Why the exponent is sublinear}
+
+With \(s=\Theta(\log\log n)\), \(s\to\infty\) and
+\[
+ P_C(n)=O(n\log(s)/s)+1=o(n),\quad
+ A(n)=2^{O((\log\log n)^{20})}=n^{o(1)}=o(n),
+ \quad B_C(n)=O((\log\log n)^{16}\log n)=o(n).
+\]
+Also \(Q(n)=o(n)\) and \(\lfloor n/s\rfloor+1=o(n)\).
+Sums and fixed multiples of these exponents are sublinear.
+A fixed polynomial in a bound of the form
+\(\operatorname{poly}(L+n+1)2^{h(n)}\) has the same form,
+with a possibly larger fixed polynomial and a fixed multiple
+of \(h\). Importantly, no polynomial degree depends on \(s\).
+The formal development uses the integer predicate
+\[
+ \operatorname{SublinearExponent}(h)
+ \quad\Longleftrightarrow\quad
+ \forall j\in\N\ \exists n_0\ \forall n\ge n_0:\ jh(n)\le n.
+\]
+The finite inequalities and closure properties are proved in
+\texttt{GIR.Complexity.Asymptotics.UniformGrowth}; in particular
+\texttt{structuralExponent\_sublinear} and
+\texttt{keyExponent\_sublinear} apply to the actual schedule.
+This proves the uniform bound by a single explicit schedule, not by
+choosing a separate machine or using an uncomputed rate certificate.
+
+\section{The frozen input, output and machine contract}
+
+The reference model is the independent file \texttt{FrozenContract.lean}.
+A CNF is a declared natural \(n\) and a list of clauses, each a list
+of pairs in \(\operatorname{Fin}(n)\times\bits\).
+A positive sign bit denotes the unnegated variable. The input word
+consists of the unary encoding \(1^t0\) of \(n\), then of the number
+of clauses, and for each clause its unary length followed by each
+zero-based unary variable index and one sign bit. This preserves
+the raw formula and gives \(n\le L(F)\). The answer is the unsigned
+little-endian binary count, with zero represented by the single bit
+\(0\). The exponential definition of the model count is the
+specification, not a primitive in the width-three computation.
+
+A program has finitely many stacks with alphabet \(\bits\),
+finitely many labels and finitely many local states. Its transition
+at a label is a fixed finite Mathlib \texttt{TM2.Stmt}. The top of
+each stack is the head of its list. A step executes a fixed finite
+statement tree up to the next label; its number of elementary
+stack actions is bounded by a program-dependent constant.
+The predicate \texttt{HaltsWithin} is defined by
+\texttt{TM2OutputsInTime}, from the canonical initial configuration
+to the canonical halted configuration with the specified word.
+It is not externally supplied fuel, a source-level cost estimate,
+or an abstract time oracle.
+
+\begin{proposition}[Uniform operational bound]
+\label{prop:bit-cost}
+\uses{prop:retrieval,prop:advice,prop:contraction,prop:exact-sparsification,thm:uniform-exact}
+There is one fixed finite Boolean-stack program \(P\) such that for
+every width-three input it returns the exact binary count within
+\(K'(L(F)+1)^{d'}2^{h'(n)}\) actual steps, where \(K',d'\)
+are fixed and \(h'(n)=o(n)\). It also returns the exact count on
+wider finite CNFs, without the width-three time bound.
+\end{proposition}
 \begin{proof}
-On input size \(n\), run the sequential parameter generator
-for at most \(n\) machine steps. Retain the completed prefix
-of configurations. Let
-\(s(n)=\lfloor\sqrt n\rfloor\) and
-\(h(n)=\lceil\log_2(n+2)\rceil\).
-Among the completed configurations select the largest index
-satisfying
+The word counter parses the actual unary header into an ambient
+list, rather than expanding a binary dimension for free.
+Its narrow-branch theorem supplies constants \(K,d\) and a
+sublinear \(H\) with actual run witnesses for which
 \[
- c_j+d_jh(n)\leq s(n).
+ T,S\le K(n+L(F)+3)^d2^{H(n)}.
 \]
-If no configuration passes, use the first fixed configuration,
-hardwired once into the machine. The schedule selection and
-bounded generator simulation cost at most a fixed polynomial
-in \(n+2\); the produced configurations have length at most
-the bounded simulation output. For each fixed \(j\), its
-generation finishes after a finite number of steps, and
-\(c_j+d_jh(n)\leq s(n)\) eventually holds.
-Thus the selected index tends to infinity.
-For a selected configuration the certified time is at most
-\(2^{s(n)+n/j}\), apart from the polynomial schedule overhead.
-Its logarithm divided by \(n\) tends to zero. The hardwired
-case occurs only for bounded \(n\).
+The wide branch supplies actual exact run witnesses without
+this bound. The same \texttt{wordCounterCompiler} certificate
+covers both branches.
+
+The general lowering theorem \texttt{exists\_contract\_lower}
+compiles any such fixed certified word counter to a program with
+bound
+\[
+ c(T+1)(L(F)+S+1)^c.
+\]
+The compiler first implements the stepped computation and canonical
+answer conversion, then strips the framing of its encoded output.
+The symbolic stacks are encoded by synchronized Boolean stacks;
+the fixed finite labels, stacks and states are numbered bijectively.
+The output theorem clears the work stacks and produces the canonical
+halting configuration. The extra output and lowering costs are
+included in \(c\). The bound refers to actual runs of the resulting
+finite machine.
+
+For clarity, if \(T\le KX^d2^f\), \(S\le KX^d2^g\)
+with \(X=n+L(F)+3\), then
+\[
+ c(T+1)(L(F)+S+1)^c
+ \le c(K+1)^{c+1}X^{(d+1)(c+1)}2^{f+cg}.
+\]
+This is the integer inequality \texttt{host\_bound}.
+Take \(f=g=H\), absorb \(X\le3(L(F)+1)\) into the
+fixed constant, and use the closure of sublinear exponents
+under fixed multiplication. The compiler chooses the machine
+before any accuracy rate is quantified. The same lowering
+theorem applies to the wide branch's unbounded exact run.
 \end{proof}
 
-The effective-envelope hypothesis matters: a family of
-asymptotic statements with unspecified constants does not
-supply this scheduler. For geographic contraction, the previous
-proofs suggest an effective route by bounding each primitive
-operation and deriving the constants from the actual parameters.
-Choose rational \(\delta\) sufficiently small and integer \(g\)
-sufficiently large that the fixed rate is below the desired
-rate; this can be done using rational upper bounds on the
-entropy function. Include any fixed simulation overhead in
-this choice. Computing the certificates for the source-level
-machine and proving that they bound the executable are separate
-obligations. The schedule itself need not enumerate the huge
-padding universe.
-
-For arbitrary 3-CNF input, a disjoint sparsifier of rate
-\(\epsilon\) producing at most \(2^{\epsilon n}\) branches
-with at most \(C_\epsilon n\) clauses gives at most
-\(3C_\epsilon n\) copied variables per branch.
-A bounded-occurrence counting rate \(\rho\) then gives
-rate at most \(\epsilon+3C_\epsilon\rho\), in addition
-to the sparsification cost. Choose \(\rho\) after
-\(\epsilon,C_\epsilon\) are fixed. To apply the uniform
-schedule lemma, the sparsifier must be effective with
-explicit branch, time and size bounds and disjointness
-on the declared variables. For arbitrary encodings one
-can first scan the input, remove tautological clauses, normalize
-repeated equal literals, remove duplicate clauses, and return zero
-if an empty clause remains, preserving the declared assignment set. The number of
-distinct non-tautological clauses of width at most three
-is polynomial in \(n\); the original input scan costs
-a fixed polynomial in its length. This isolates a
-polynomial-size instance for the schedule, assuming variable
-identifiers are normalized to indices in the declared variable set. The cost of
-output and the unused-variable factors must be included.
-
-\begin{proposition}[Uniform executable bit cost]
-\label{prop:bit-cost}
-\uses{prop:retrieval,prop:advice,prop:contraction,thm:fixed-rate,prop:exact-sparsification,thm:uniform-exact}
-\notready
-Qualify the concrete preparation, enumerators, polynomial
-representation and bit-charged operations against one named
-finite-alphabet machine. Derive effective rate envelopes and
-prove the bit cost of the explicit schedule and its actual
-callback-bearing disjoint traversal (Chapter~\ref{chap:uniform-algorithm}). Verify the resulting bound for the same
-executable computation whose correctness is established.
-\end{proposition}
-
-\begin{theorem}[Target counting theorem]
+\begin{theorem}[Uniform exact counting and decision consequence]
 \label{thm:target}
 \uses{thm:uniform-exact,prop:bit-cost}
-\notready
-The research target is a deterministic total algorithm that returns
-\(\modelsat(F)\) for every 3-CNF formula \(F\) and has uniform
-worst-case bit complexity subexponential in the number of variables
-(up to a polynomial factor in the input encoding length).
+The fixed program of Proposition~\ref{prop:bit-cost} satisfies
+Theorem~\ref{thm:principal}. Consequently 3-SAT has a deterministic
+\(2^{o(n)}\operatorname{poly}(L+1)\)-time decision algorithm
+in the standard finite-tape model, contrary to deterministic ETH.
 \end{theorem}
-The target would imply the corresponding decision algorithm by
-testing whether the count is positive. No such consequence is
-claimed here until the target and required reductions have been verified
-for the same computation.
+\begin{proof}
+For any positive integers \(p,q\), sublinearity gives an eventual
+inequality \(h'(n)\le pn/q\). Enlarge the constant to cover the
+finitely many smaller \(n\); the polynomial in \(L\) handles
+arbitrarily long encodings at every fixed \(n\). This yields
+\(C(L+1)^{d'}2^{\lceil pn/q\rceil}\) with the same program.
+The proof of \texttt{FinalAcceptance.accepts\_of\_runs} is exactly
+this composition of exact run witnesses, the lowering bound,
+and the rational-rate envelope. The final declaration
+\texttt{theMachine\_accepts} discharges every premise using
+\texttt{wordCounter\_narrow}, \texttt{wordCounter\_wide},
+and \texttt{concrete\_lowering}; the program is named by
+\texttt{Classical.choose} from the latter theorem.
 
+For the decision implication, run the fixed counter and accept
+if the returned word represents a positive integer.
+Its output length is at most \(n+1\). A conventional finite-tape
+machine can simulate the fixed Boolean stacks with the heads at
+their tops and the finite transition trees in its finite control.
+Even a fixed polynomial simulation overhead preserves a sublinear
+exponent. Standard explicit encodings of width-three formulas
+can be converted to the frozen unary-index encoding in time
+polynomial in their length and \(n\). Hence the encoded-length
+convention does not conceal an exponential preprocessing cost.
+\end{proof}
+
+\section{Formal qualification and limitations}
+The locally replayed declaration is
+\texttt{GIR.Complexity.PolyTFinalTheorem.theMachine\_accepts}.
+The frozen contract SHA-256 is
+\texttt{3392d789ce6dd8abd6afaccf29155ee5f}\allowbreak
+\texttt{5cf3bea633ecf766ecbf823cb0ea83f}.
+The recorded Lean 4.34.1 replay covered 229 source modules,
+including three rebuilt modules and 226 fingerprint-validated
+cached receipts; the subsequent source, dependency and object
+hash audit matched all 229. The final theorem and named machine
+have exactly the foundational axioms \texttt{propext},
+\texttt{Classical.choice}, and \texttt{Quot.sound} in the recorded
+axiom reports. No \texttt{sorryAx} was reported.
+The source closure and pinned dependencies must still be replayed
+independently, and the frozen formal statement independently
+compared to the intended complexity claim. The paper's final
+declaration names refer to that frozen closure, not to declarations
+already present on an older public branch. The repository's
+qualification ledger and reviewer guide identify the precise
+artifact and review boundary.

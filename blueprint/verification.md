@@ -1,3 +1,7 @@
+# Frozen acceptance review update
+
+The checklist below describes the original written argument and the older integrated proof status. The frozen local proof has since discharged the operational acceptance theorem. See [the independent reviewer guide](../docs/REVIEW.md) for its exact statement, source and receipt identities, review checklist, and limits. Neither this update nor declaration resolution constitutes independent validation.
+
 # Mathematical verification boundary
 
 This is a review of the written mathematical development, not an independent Lean proof audit or a claim of novelty. The active mathematical source is the blueprint. The following checklist separates the abstract argument from its executable realization.

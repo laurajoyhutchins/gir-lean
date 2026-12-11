@@ -1,3 +1,7 @@
+# Frozen acceptance update (11 December 2026)
+
+The following historical ledger describes main-branch integration before the frozen final local replay. The newer frozen closure contains `GIR.Complexity.PolyTFinalTheorem.theMachine_accepts : GIR.Contract.V1.Accepts theMachine`. The [reviewer guide](../docs/REVIEW.md) maps the final proof dependencies, exact source and receipt hashes, and replay procedure. Local acceptance is recorded; public integration and independent qualification are not established by this documentation change. In the historical ledger below, “open” denotes the state of that earlier integrated snapshot, not an unresolved premise in the frozen local theorem.
+
 # Formal correspondence
 
 Historical baseline snapshot: [main at 18590cf](https://github.com/laurajoyhutchins/gir-lean/commit/18590cf67e551d7fa8cc2ce6821629e543270e5b). This historical audit is retained as provenance; the current ledger below supersedes its status. The table distinguishes direct formal counterparts, component proofs, and open composition. No pending milestone branch is treated as merged evidence.

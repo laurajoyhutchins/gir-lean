@@ -178,8 +178,10 @@ advice split. The formal declaration uses the signed subset
 fold rather than the closed-form binomial coefficient.
 \end{proof}
 
-The binomial formula in Theorem~\ref{thm:rir} is not yet
-identified with a formally verified binomial implementation.
+The frozen proof includes \texttt{GIR.RobustRetrieval.coefficient\_closed}
+and the polynomial-time certificate \texttt{coefficient\_poly} in
+\texttt{PolyTRetrievalCoefficient.lean} for the concrete signed coefficient.
+The earlier signed subset fold remains the reference identity.
 
 \section{Finite advice budget}
 

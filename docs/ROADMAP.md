@@ -1,3 +1,7 @@
+# Current research and qualification boundary
+
+The frozen acceptance theorem was locally kernel-replayed on 11 December 2026. The remaining tasks are public source integration, independent fresh replay, semantic/complexity review and (separately) extraction/benchmarking. Read the [manuscript](../blueprint/README.md) and [reviewer guide](REVIEW.md). The roadmap below is retained as the historical decomposition of the work before the final local proof; its open labels are not current assertions about the frozen proof.
+
 # Mathematical roadmap
 
 The object of study is the exact model count of a finite Boolean formula with a declared number of variables, including variables that do not occur in any clause.

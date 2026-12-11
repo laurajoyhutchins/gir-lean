@@ -1,3 +1,7 @@
+# Frozen proof update
+
+The correspondence below is the historical component-level index. The frozen 11 December 2026 local acceptance theorem closes the final uniform exact-counting contract for one fixed machine; see [the reviewer guide](../docs/REVIEW.md) and the manuscript's complexity chapter for the actual schedule and formal source map. The historical open classifications do not assert unresolved premises in the frozen theorem, nor does the frozen acceptance imply literal equivalence to every numbered statement or Remark 9 of the source paper. The final schedule is independently specified and analyzed.
+
 # Mazor–Pass paper correspondence
 
 Source: [ECCC TR26-347](https://eccc.weizmann.ac.il/report/2026/347/), manuscript dated 25 November 2026. Initial semantic baseline: `2287b9b6ce0d56de707248a6ebf08b0cb157e546`. This ledger is a reader-facing index, not a proof of statement equivalence. The paper's order does not control the core mathematical dependency graph.

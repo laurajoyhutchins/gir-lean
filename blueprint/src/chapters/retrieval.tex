@@ -285,17 +285,15 @@ representations must still be controlled.
 \begin{proposition}[Executable constructive retrieval]
 \label{prop:retrieval}
 \uses{thm:geographic-construction,cor:advice-candidates,thm:formal-scheduled-scheme}
-\notready
-Establish correspondence of the actual prepared representation,
-with the all-input construction above and the generic
-counting contract. The scheduled prepared-scheme theorem
-already establishes support admission, recovery and codec
-properties, but does not by itself establish all generic
-incidence, marker, and advice-fibre obligations.
-The mathematical construction and the executable realization
-are separate claims. In particular, an existing verified
-conditional scheme contract must be matched to the precise
-definitions used in the counting theorem.
+\lean{GIR.Geography.scheduled_scheme_valid}
+For a graph admitted by the finite validator and positive parameters
+\(a,b,g\) with \(2a<b\) and \(g\ge2\), the scheduled prepared scheme
+satisfies the generic counting-facing validity contract at its scheduled
+cutoff. This composes prepared recovery, locality, marker admission,
+and the advice-fibre conditions required by the reconstruction theorem.
+The preparation resource bound for the frozen counter is proved
+separately in Chapter~\ref{chap:uniform-algorithm} and
+Section~\ref{sec:uniform-dimensions}.
 \end{proposition}
 
 \section{Concrete formal interface}
@@ -378,12 +376,14 @@ Each factor depends only on the variables in its assigned cluster.
 \begin{proposition}[Executable advice enumeration]
 \label{prop:advice}
 \uses{prop:retrieval,lem:advice-factorization,lem:formal-advice-traversal}
-\notready
-Prove that the concrete enumerator visits each element of its
-finite full and partial candidate domains exactly once, that
-these domains contain the required values, and that its local
-tests implement the indicated split factors.
-Establish bounds on the number and encoded size of candidates.
+\lean{GIR.Geography.scheduled_split_sound,GIR.Geography.scheduled_split_unique}
+For the admitted scheduled scheme, the finite candidate domains and
+split tests supply the unique genuine split witness for each full advice
+and compatible assignment. The split soundness and uniqueness statements
+are used by the counting-facing scheme validity theorem; the Cartesian
+fold and injective unpacking below are its traversal components.
+The number of candidates and the encoded sizes of the actual
+enumeration states are charged in Section~\ref{sec:uniform-dimensions}.
 \end{proposition}
 
 The abstract identity does not require the partial range to equal

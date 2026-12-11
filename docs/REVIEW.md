@@ -1,0 +1,82 @@
+# Independent complexity-theory review
+
+This is a mathematical reading and reproduction guide, not a claim of independent peer review. The manuscript is the primary exposition; this page identifies the exact claim, source locations, and evidence boundary.
+
+## What to check first
+
+Read the manuscript's introduction, then inspect the frozen contract and final theorem directly. The key quantifier order is
+
+    ∃ P, ExactOn P allCNF ∧
+         ∀ p q > 0, ∃ C > 0, d, ∀ F : width3,
+           HaltsWithin P (encodeCNF F) (encodeAnswer (cnfCount F))
+             (C * (length (encodeCNF F)+1)^d * 2^ceil(p*n/q)).
+
+The actual declaration names a single program P, chosen from a compiler theorem independently of p and q. The contract does not require an extracted transition table. The model is deterministic because its step is a function; its fixed statement trees, labels, local state and Boolean-stack alphabet are finite. This rules out a unit-cost unbounded integer machine. Check the finite-machine simulation argument and the encoding translation when deriving the ETH consequence. A poly(input length) factor is explicit. Wider CNF has exactness only.
+
+## Mathematical dependency map
+
+The paths in this table refer to the frozen proof closure, not necessarily to the historical main branch. The file extension is .lean. The manuscript supplies the mathematical development; inspect the statements and actual proof dependencies rather than inferring equivalence from similar names.
+
+| Question | Source and declaration |
+| --- | --- |
+| What problem and time model are specified? | FrozenContract: CNF, encodeCNF, encodeAnswer, Program, HaltsWithin, ExactOn, UniformOn, Accepts |
+| Does signed retrieval recover the requested bit? | GIR/RobustRetrieval/LinearDecoder (locate recover_linear by declaration); Coefficient: coefficient_closed |
+| Does the placement satisfy the complete counting contract? | GIR/Geography/Certification: scheduled_scheme_valid |
+| Is the reconstructed count exact? | GIR/Counting/ModelCountEquality: countWithScheme_eq_modelCount; AxisIndependentPolynomial; CoefficientSum |
+| Does the quotient preserve the owned coefficients? | GIR/Algebra/OwnershipQuotient: project_add, cells_formula, index/decode lemmas |
+| Is occurrence multiplicity correct? | GIR/SAT/OccurrenceMultiplicity: oracle_eq_unusedFactor_mul_reducedOracle |
+| Is the actual terminal admitted and its reduced size bounded? | GIR/Complexity/Composition/PolyTDFSLeafAdmission: Normalized.terminal_admission |
+| What parameters actually run? | GIR/Complexity/Parameters/{Scale,SparsificationThreshold,UniformParameters,SparsificationSchedule} |
+| Is key enumeration and preparation charged? | GIR/Complexity/Geography/{PolyTHintKeys,PolyTPreparationResources}: scheduledKeys_runs_uniform, runs_uniform |
+| Are table allocations and loop counts bounded? | GIR/Complexity/Composition/{PolyTScheduledArithmetic,PolyTScheduledDimensions,PolyTScheduledResource,PolyTPreparedDimensions}: structuralExponent_sublinear, scheduled_physical_dimensions, uniform_physical_dimensions, preparedCounter_runs_physical_bound |
+| Is the concrete leaf, not a hypothetical service, exact and cheap? | GIR/Complexity/Composition/PolyTConcreteLeafResources: concreteLeaf_runs_uniform |
+| Does DFS compose actual terminal runs and bound all reachable states? | GIR/Complexity/Composition/{PolyTDFSResources,PolyTDFSArtifact}: concreteCounter_runs_uniform, concreteCounter_raw_runs_uniform |
+| Do raw encoded inputs reach that exact counter? | GIR/Complexity/Composition/PolyTContractCounter: wordCounter_narrow, wordCounter_wide, wordCounterCompiler |
+| Is the compiler cost charged, including canonical output? | GIR/Complexity/Composition/{PolyTFrozenLowering,PolyTUniformHost,BooleanStackLowering,ContractMachine,PolyTWordOutput}: exists_contract_lower, host_bound |
+| Is the final theorem unconditional? | FinalAcceptance: accepts_of_runs (conditional composition); GIR/Complexity/Composition/PolyTFinalTheorem: concrete_lowering, theMachine_accepts (premises discharged) |
+
+The final proof's only named output is the acceptance statement, not the earlier candidate leaf or abstract uniformization lemmas. The resource theorem bounds both actual stepped time T and all reachable carried-state sizes S, then charges a fixed compiler overhead c(T+1)(L+S+1)^c. Review the Carried/Enc relation in the vendored compiler and the actual operational runs, including normalization, preparation, dense allocation, signed integer arithmetic and output conversion. This is where an apparently fast source algorithm could otherwise hide an uncharged operation.
+
+## Frozen evidence
+
+Recorded local qualification: 11 December 2026, Lean 4.34.1 with the pinned offline Mathlib cache. The archive is named gir-frozen-acceptance-proof.zip. Its SHA-256 is
+
+    007e10b62faf0a555eafbe38a751d46310868784d531eca3053a97d18a3fc4c9
+
+The archive was retained in the project owner's research library; this documentation-only change does not publish or upload that archive. Public reproduction requires integrating its source closure and making the corresponding receipt available, or providing the hash-matching archive to an independent reviewer.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| FrozenContract.lean | 3392d789ce6dd8abd6afaccf29155ee5f5cf3bea633ecf766ecbf823cb0ea83f |
+| GIR/Complexity/Composition/PolyTFinalTheorem.lean | cbe1efc21e382def95f395920c94ad7f4c9a881786061dab48b94f44f3f80c76 |
+| final-source-manifest.json | a181fefff3496055af591eaf1c3a5455f1b15ebf44f0f83b256406e2512e6475 |
+| final-theorem-replay4.log | fe102fc497dbeec16dc6f061d53b3193c9685f2f402fe3491dae085233022a98 |
+
+The frozen contract Git blob is bd54042d52ac860bbdb40159af1f77576ea04055. The recorded replay passed 229 source modules (3 rebuilt; 226 fingerprint-validated cached receipts), with 51 direct external import modules. The post-replay source/dependency/object hash audit matched all 229. Both theMachine and theMachine_accepts reported exactly propext, Classical.choice and Quot.sound, no sorryAx.
+
+The archive contains the replay source tree, logs, build receipts, source manifest and replay helper scripts; it does not contain the Lean runtime or the external compiled Mathlib cache. With the pinned dependencies restored according to the replay environment, the recorded command was:
+
+~~~sh
+python replay.py GIR.Complexity.Composition.PolyTFinalTheorem --jobs 1 --timeout 300
+~~~
+
+For an independent replay, do not trust old compiled local proof objects or cached local receipts as evidence by themselves. Rebuild the local closure in a fresh environment, check dependency identities, inspect the exact contract, and run the equivalent of:
+
+~~~lean
+import GIR.Complexity.Composition.PolyTFinalTheorem
+#check GIR.Complexity.PolyTFinalTheorem.theMachine_accepts
+#print axioms GIR.Complexity.PolyTFinalTheorem.theMachine
+#print axioms GIR.Complexity.PolyTFinalTheorem.theMachine_accepts
+~~~
+
+Reject non-foundational axioms, sorryAx, changed contracts, missing source identities, or a final theorem with unresolved hypotheses. The existing repository build and declaration-link checker remain useful for the integrated historical root; they are not substitutes for replay of the final closure.
+
+## Outstanding external qualification
+
+- Publish/integrate the precise source closure and manifest without weakening the frozen contract; qualify the exact public commit.
+- Independently compare the stated math with Lean hypotheses, especially the terminal mass bound, actual advice and mask domains, table dimensions, encoded state measure, finite-machine semantics, and uniform quantifiers.
+- Independently replay the frozen theorem and inspect its complete axiom dependency set.
+- Extract a concrete finite transition table if desired and perform differential tests and performance measurements. The named program is selected noncomputably via Classical.choose from the proved existence result, not serialized in the archive. This does not invalidate the classical existence statement, but executable extraction is not established by the local theorem receipt.
+- Verify precise bibliographic metadata of the prior preprints and complete an external complexity-theory review before treating the ETH claim as independently established.
+
+No experimental constraint-decomposition extensions, native runtime claims, practical speedups, or unpublished research on stronger constructions are needed for the stated acceptance theorem.
