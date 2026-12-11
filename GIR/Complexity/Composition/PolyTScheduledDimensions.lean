@@ -326,7 +326,7 @@ private theorem physical_of_schedule_bounds (q : PreparedOutput) (C n N : Nat)
   refine ⟨(hD q.2 hc i hi').trans hPow,?_⟩
   intro j hj
   have hcl : clusterWidth q i j ≤ J :=
-    (hCluster i hi j hj).trans ((Nat.add_le_add hP.1 (scheduledSlack_le n)).trans (Nat.le_add_right _ _))
+    (hCluster i hi j hj).trans ((Nat.add_le_add_right hP.1 _).trans (Nat.le_add_right _ _))
   exact ⟨hcl.trans ((Nat.le_of_lt Nat.lt_two_pow_self).trans h2), clusterVisits_bound _ J hJ hcl⟩
 
 private theorem scheduled_width_color (r N : Nat) (f : GIR.CNF.Formula)

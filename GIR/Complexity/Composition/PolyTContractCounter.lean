@@ -83,15 +83,15 @@ theorem wordCounter_wide (F : CNF) (hw : ¬ width3 F) :
   rw [parse_exact, hn]
   exact right_run h
 
-private theorem body_transport (K d : Nat) (H : Nat → Nat)
+private theorem body_transport (K d : Nat) (H G : Nat → Nat)
     (hr : ∀ (a : List Unit) (F : OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.RawCNF a.length),
       (∀ C ∈ F, C.length ≤ 3) →
         concreteCounter.Runs (a,GIR.SAT.Sparsification.toGIR F)
-          (K*(a.length+2)^d*2^(H a.length)) (K*(a.length+2)^d*2^(H a.length))
+          (K*(a.length+2)^d*2^(H a.length)) (K*(a.length+2)^d*2^(G a.length))
           (OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.rawCount F))
     (a : List Unit) (F : CNF) (ha : a.length = F.n) (hw : width3 F) :
     concreteCounter.Runs (a,(raw F).2)
-      (K*(F.n+2)^d*2^(H F.n)) (K*(F.n+2)^d*2^(H F.n)) (cnfCount F) := by
+      (K*(F.n+2)^d*2^(H F.n)) (K*(F.n+2)^d*2^(G F.n)) (cnfCount F) := by
   rcases F with ⟨n,cs⟩
   change a.length = n at ha
   subst n
@@ -99,25 +99,26 @@ private theorem body_transport (K d : Nat) (H : Nat → Nat)
   exact hr a (girInput ⟨a.length,cs⟩) (gir_width _ hw)
 
 -- The typed input is transported only in the proof, not in the executable.
-theorem wordCounter_narrow : ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
+theorem wordCounter_narrow : ∃ K d : Nat, ∃ H G : Nat → Nat, SublinearExponent H ∧ SublinearExponent G ∧
     ∀ F : CNF, width3 F → ∃ T S,
       wordCounter.Runs (encodeCNF F) T S (cnfCount F) ∧
       T ≤ K*(F.n+(encodeCNF F).length+3)^d*2^(H F.n) ∧
-      S ≤ K*(F.n+(encodeCNF F).length+3)^d*2^(H F.n) := by
-  obtain ⟨K,d,H,hH,hr⟩ := concreteCounter_raw_runs_uniform
-  refine ⟨K+1,d,H,hH,?_⟩
+      S ≤ K*(F.n+(encodeCNF F).length+3)^d*2^(G F.n) := by
+  obtain ⟨K,d,H,G,hH,hG,hr⟩ := concreteCounter_raw_runs_uniform
+  refine ⟨K+1,d,H,G,hH,hG,?_⟩
   intro F hw
-  have hbody := body_transport K d H hr (ambient (encodeCNF F)) F (ambient_length F) hw
+  have hbody := body_transport K d H G hr (ambient (encodeCNF F)) F (ambient_length F) hw
   have he : entry (encodeCNF F) = (ambient (encodeCNF F),(raw F).2) := by simp [entry,parse_exact]
   rw [← he] at hbody
   let B := K*(F.n+2)^d*2^(H F.n)
-  refine ⟨B,B+1,?_,?_,?_⟩
+  let S := K*(F.n+2)^d*2^(G F.n)
+  refine ⟨B,S+1,?_,?_,?_⟩
   · change wordCounter.Reaches _ _ (if narrow (parse (encodeCNF F)) then .inl (concreteCounter.init (entry (encodeCNF F))) else .inr (wide.init (parse (encodeCNF F)))) _
     rw [parse_exact, (narrow_exact F).mpr hw]
     exact left_run hbody
   · exact Nat.mul_le_mul_right _ (Nat.mul_le_mul (by omega) (Nat.pow_le_pow_left (by omega) _))
-  · have hp : 1 ≤ (F.n+(encodeCNF F).length+3)^d*2^(H F.n) := Nat.mul_pos (Nat.pow_pos (by omega)) (Nat.two_pow_pos _)
-    have hb : B ≤ K*(F.n+(encodeCNF F).length+3)^d*2^(H F.n) := Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
+  · have hp : 1 ≤ (F.n+(encodeCNF F).length+3)^d*2^(G F.n) := Nat.mul_pos (Nat.pow_pos (by omega)) (Nat.two_pow_pos _)
+    have hb : S ≤ K*(F.n+(encodeCNF F).length+3)^d*2^(G F.n) := Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
     rw [Nat.add_mul, Nat.one_mul, Nat.add_mul]
     omega
 

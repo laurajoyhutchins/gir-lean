@@ -72,16 +72,19 @@ theorem runs_uniform (D : DenseBody) (C : Nat) (hd : DenseRunBound D C) :
   have hQ : PB Q := (PB.const J).mul ((PB.id'.add (PB.const 2)).pow e)
   have hA : PB (fun n => P n+Q n+n+2) := (((hP.add hQ).add PB.id').add (PB.const 2))
   obtain ⟨c,hc⟩ := hA
-  refine ⟨c,c,fun n => H n+G n,sublinearExponent_add hH hG,?_⟩
+  have hmax : SublinearExponent (fun n => max (H n) (G n)) :=
+    sublinearExponent_mono (fun n => max_le (Nat.le_add_right _ _) (Nat.le_add_left _ _))
+      (sublinearExponent_add hH hG)
+  refine ⟨c,c,fun n => max (H n) (G n),hmax,?_⟩
   intro x hv hterminal
   obtain ⟨T,S,hprep,hT,hS⟩ := hp (preparationInput x)
   obtain ⟨U,V,hdense,hU,hV⟩ := hq x hv hterminal
   change T ≤ K*(size (preparationInput x)+2)^d*2^(H x.1.length) at hT
   change S ≤ K*(size (preparationInput x)+2)^d*2^(H x.1.length) at hS
-  let W := 2^(H x.1.length+G x.1.length)
+  let W := 2^(max (H x.1.length) (G x.1.length))
   have h1 : 1 ≤ W := Nat.two_pow_pos _
-  have hH' : 2^(H x.1.length) ≤ W := Nat.pow_le_pow_right (by decide) (Nat.le_add_right _ _)
-  have hG' : 2^(G x.1.length) ≤ W := Nat.pow_le_pow_right (by decide) (Nat.le_add_left _ _)
+  have hH' : 2^(H x.1.length) ≤ W := Nat.pow_le_pow_right (by decide) (Nat.le_max_left _ _)
+  have hG' : 2^(G x.1.length) ≤ W := Nat.pow_le_pow_right (by decide) (Nat.le_max_right _ _)
   have hp' : K*(size (preparationInput x)+2)^d ≤ P (size x) :=
     Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (Nat.add_le_add_right (hsize x) 2) _)
   have hT' := hT.trans (Nat.mul_le_mul hp' hH')

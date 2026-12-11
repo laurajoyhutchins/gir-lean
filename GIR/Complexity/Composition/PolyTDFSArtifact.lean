@@ -14,12 +14,12 @@ abbrev concreteCounter : Stepped Input Nat := counter PolyTLeafRun.concreteLeaf
   exact counterCompiler PolyTLeafRun.concreteLeaf
 
 theorem concreteCounter_raw_runs_uniform :
-    ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
+    ∃ K d : Nat, ∃ H G : Nat → Nat, SublinearExponent H ∧ SublinearExponent G ∧
       ∀ (a : Ambient) (F : RawCNF a.length), (∀ C ∈ F, C.length ≤ 3) →
         concreteCounter.Runs (a,GIR.SAT.Sparsification.toGIR F)
-          (K*(a.length+2)^d*2^(H a.length)) (K*(a.length+2)^d*2^(H a.length)) (rawCount F) := by
-  obtain ⟨K,d,H,hH,hr⟩ := concreteCounter_runs_uniform
-  refine ⟨K,d,H,hH,?_⟩
+          (K*(a.length+2)^d*2^(H a.length)) (K*(a.length+2)^d*2^(G a.length)) (rawCount F) := by
+  obtain ⟨K,d,H,G,hH,hG,hr⟩ := concreteCounter_runs_uniform
+  refine ⟨K,d,H,G,hH,hG,?_⟩
   intro a F hw
   exact hr a (encodeRaw F) (ExecCNF.formulaSet F) (represented_encodeRaw F) (formulaSet_width_le F hw)
 
