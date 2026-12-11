@@ -37,7 +37,9 @@ theorem foldWhile_trace_body {x : τ} {c r : γ} {b : β}
     exact hr
   | @step s xs b hn ht ih =>
     obtain ⟨zs,hlen,hz⟩ := ih hr
-    refine ⟨.inl (x,c,s)::zs,by simp only [List.length_cons,hlen],?_⟩
+    have hlen' : zs.length + 1 = xs.length + 1 + 1 :=
+      congrArg (fun n : Nat => n + 1) hlen
+    refine ⟨.inl (x,c,s)::zs,hlen',?_⟩
     apply ExactTrace.step rfl
     change ExactTrace (foldWhile start nxt M g c₀)
       (match M.out s with
