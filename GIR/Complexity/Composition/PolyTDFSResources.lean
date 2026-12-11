@@ -17,7 +17,7 @@ theorem visitPolynomial_poly : PB visitPolynomial := by
 
 theorem scheduled_visits_le {n : Nat} {f : Formula} {F : TFormula n} {t : BranchTree.Tree}
     (ht : ConcreteDerivation (sparsificationThreshold n) f F t) :
-    t.nodeCount ≤ visitPolynomial n * 2^(n/scheduleScale n+1) := by
+    t.nodeCount ≤ visitPolynomial n * 2^(sparseVisitExponent n) := by
   apply ht.scheduled_visit_bound.trans
   apply Nat.mul_le_mul_right
   unfold visitPolynomial
@@ -66,13 +66,13 @@ theorem concreteCounter_runs_uniform :
   obtain ⟨b,hb⟩ := hP
   let J := (K+2)*(b+2)^d
   let e := b*d
-  refine ⟨(b+1)*(J+1),b+e,fun n => n/scheduleScale n+1+H n,
-    sublinearExponent_add scheduled_sparse_rate_sublinear hH,?_⟩
+  refine ⟨(b+1)*(J+1),b+e,fun n => sparseVisitExponent n+H n,
+    sublinearExponent_add sparseVisitExponent_sublinear hH,?_⟩
   intro a f F hr hw
   let n := a.length
   have hm : 2 ≤ sparsificationThreshold n := by have := sparsificationThreshold_ge n; omega
   obtain ⟨t,xs,ht,ho,hl,hc,hgood⟩ := start_orbit hr hw hm
-  let V := visitPolynomial n * 2^(n/scheduleScale n+1)
+  let V := visitPolynomial n * 2^(sparseVisitExponent n)
   let P := visitSizeBound n
   let B := (K+2)*(P+2)^d*2^(H n)
   have hV : xs.length ≤ V := by rw [hl]; exact scheduled_visits_le ht
@@ -127,11 +127,11 @@ theorem concreteCounter_runs_uniform :
       exact run'.mono (by omega) (by omega)
   have hpoly := hb n
   change visitPolynomial n + visitSizeBound n + (n+2) ≤ b*(n+1)^b at hpoly
-  have hV' : V ≤ b*(n+2)^b*2^(n/scheduleScale n+1) := by
+  have hV' : V ≤ b*(n+2)^b*2^(sparseVisitExponent n) := by
     apply Nat.mul_le_mul_right
     have hv : visitPolynomial n ≤ b*(n+1)^b := by omega
     exact hv.trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
-  have hS' : P+(n+2) ≤ b*(n+2)^b*2^(n/scheduleScale n+1) := by
+  have hS' : P+(n+2) ≤ b*(n+2)^b*2^(sparseVisitExponent n) := by
     have hp : P+(n+2) ≤ b*(n+1)^b := by change visitSizeBound n + (n+2) ≤ b*(n+1)^b; omega
     exact hp.trans ((Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _)).trans
       (Nat.le_mul_of_pos_right _ (Nat.two_pow_pos _)))
@@ -141,7 +141,7 @@ theorem concreteCounter_runs_uniform :
     fun l hp => accumulator_bound hc hp
   have run := envelope_foldWhile_runs (M := visitMachine PolyTLeafRun.concreteLeaf)
     (g := fun c _ b => c+b) (c₀ := fun _ => 0) ho score V B P (n+2) hV hM hsize hacc
-    b J b e n (n/scheduleScale n+1) (H n) hV' hB' hS'
+    b J b e n (sparseVisitExponent n) (H n) hV' hB' hS'
   dsimp only at run
   rw [foldl_score,Nat.zero_add,hc] at run
   exact run
