@@ -1,0 +1,40 @@
+name: Pinned Lean and Mathlib
+description: Restore checksum-verified Lean and scoped pinned Mathlib objects
+runs:
+  using: composite
+  steps:
+    - name: Restore Lean release archive
+      id: lean-cache
+      uses: actions/cache/restore@v5
+      with:
+        path: ~/.cache/gir/lean.tar.zst
+        key: gir-lean-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', '.github/actions/setup-lean/action.yml') }}
+    - name: Install verified Lean
+      shell: bash
+      run: |
+        set -euo pipefail
+        test "$(cat lean-toolchain)" = 'leanprover/lean4:v4.34.1'
+        mkdir -p "$HOME/.cache/gir"
+        archive="$HOME/.cache/gir/lean.tar.zst"
+        if [[ ! -f "$archive" ]]; then
+          curl -fsSL --retry 2 -o "$archive" https://github.com/leanprover/lean4/releases/download/v4.34.1/lean-4.34.1-linux.tar.zst
+        fi
+        echo "47bf4bbd78f70c2e9670598ab7124d92b6efb7330ff33e5fbb4030f6fd72e4e4  $archive" | sha256sum -c
+        tar --zstd -xf "$archive" -C "$RUNNER_TEMP"
+        echo "$RUNNER_TEMP/lean-4.34.1-linux/bin" >> "$GITHUB_PATH"
+    - name: Save verified Lean archive
+      if: steps.lean-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: ~/.cache/gir/lean.tar.zst
+        key: ${{ steps.lean-cache.outputs.cache-primary-key }}
+    - name: Restore required pinned Mathlib build cache
+      shell: bash
+      run: |
+        set -euo pipefail
+        roots=$(python3 scripts/mathlib_imports.py)
+        mapfile -t modules <<< "$roots"
+        printf 'Requested Mathlib roots: %s\n' "${modules[@]}"
+        if ! lake exe cache get "${modules[@]}"; then
+          echo '::warning::Some cache objects are unavailable; mandatory Lake build will rebuild missing dependencies.'
+        fi

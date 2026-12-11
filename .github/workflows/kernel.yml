@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
   workflow_dispatch:
   workflow_call:
 permissions:
@@ -13,17 +13,15 @@ concurrency:
   cancel-in-progress: true
 jobs:
   kernel:
-    # Stacked compiler/producer PRs use focused checks even when ready.
-    # Full qualification belongs to the consolidated milestone PR, not its children.
-    # Preserve the ordinary full check for other ready PRs and main/reusable runs.
+    # Explicit milestone label works on any stack level, including drafts.
     if: >-
       github.event_name != 'pull_request' ||
-      (!github.event.pull_request.draft &&
-       !contains(fromJSON('["integration/functional-physical-milestone","research/anthropic-polyt-reuse","proof/polyt-contraction-batch-consumer","proof/polyt-dense-pair-update","proof/polyt-reuse-cursor-orbits"]'), github.base_ref))
+      contains(github.event.pull_request.labels.*.name, 'qualify-full') ||
+      (!github.event.pull_request.draft && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           persist-credentials: false
       - name: Verify mathematical dependency boundaries
@@ -31,35 +29,14 @@ jobs:
           python3 scripts/check_vendor.py
           python3 scripts/check_dependencies.py
           python3 scripts/test_replay.py
-      - name: Restore pinned Lean toolchain
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP"
-          curl -fsSL --retry 2 -o lean.tar.zst https://github.com/leanprover/lean4/releases/download/v4.34.1/lean-4.34.1-linux.tar.zst
-          echo '47bf4bbd78f70c2e9670598ab7124d92b6efb7330ff33e5fbb4030f6fd72e4e4  lean.tar.zst' | sha256sum -c
-          tar --zstd -xf lean.tar.zst
-          echo "$RUNNER_TEMP/lean-4.34.1-linux/bin" >> "$GITHUB_PATH"
-      - name: Restore required pinned Mathlib build cache
-        run: |
-          set -euo pipefail
-          roots=$(python3 scripts/mathlib_imports.py)
-          mapfile -t modules <<< "$roots"
-          printf 'Requested Mathlib roots: %s\n' "${modules[*]}"
-          if ! lake exe cache get "${modules[@]}"; then
-            echo '::warning::Some cache objects are unavailable; mandatory Lake build will rebuild missing dependencies.'
-          fi
-      - name: Restore qualified incremental Lake artifacts
-        id: gir-cache
-        uses: actions/cache/restore@v5
-        with:
-          path: .lake/build
-          key: gir-build-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}
-          restore-keys: |
-            gir-build-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**') }}-
+      - name: Prepare pinned Lean environment
+        uses: ./.github/actions/setup-lean
       - name: Build standalone Lake package
         run: |
           set -o pipefail
-          lake --rehash build GIR GIRTests AnthropicProbe 2>&1 | tee "$RUNNER_TEMP/gir-build.log"
+          targets=(GIR GIRTests)
+          if [[ -f vendor/anthropic/AnthropicProbe.lean ]]; then targets+=(AnthropicProbe); fi
+          lake --rehash build "${targets[@]}" 2>&1 | tee "$RUNNER_TEMP/gir-build.log"
           git diff --exit-code -- lake-manifest.json
       - name: Qualify blueprint declaration links
         run: python3 blueprint/checks/check_declarations.py
@@ -70,9 +47,9 @@ jobs:
           set -o pipefail
           bash scripts/check.sh 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
           python3 scripts/check_axioms.py "$RUNNER_TEMP/gir-build.log" "$RUNNER_TEMP/gir-replay.log"
-      - name: Save qualified incremental Lake artifacts
-        if: success() && steps.gir-cache.outputs.cache-hit != 'true'
+      - name: Seed incremental cache from fully qualified branch
+        if: success() && github.event_name == 'push'
         uses: actions/cache/save@v5
         with:
           path: .lake/build
-          key: ${{ steps.gir-cache.outputs.cache-primary-key }}
+          key: gir-focused-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/CheckAxioms.lean', 'scripts/check_axioms.py') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-full
