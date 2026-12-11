@@ -41,8 +41,7 @@ def getLast? {l : α → List β} (hl : PolyTWitness l) :
     PolyTWitness (fun x => (l x).getLast?) :=
   (head? (reverse hl)).congr fun x => by simp
 
-/-- One step of the zip: the state holds what is left of the second list and the pairs made so far,
-last pair first. -/
+
 /-- The step of the zip is polynomial-time. -/
 def zipStep_poly : PolyTWitness fun p : (List γ × List (β × γ)) × β => PolyT.zipStep p.1 p.2 :=
   (listCases (l := fun p : (List γ × List (β × γ)) × β => p.1.1) (d := fun p => p.1)
@@ -92,8 +91,7 @@ def optionIsNone {o : α → Option β} (ho : PolyTWitness o) :
   (optionElim (d := fun _ => true) (f := fun _ _ => false) ho (const true) (const false)).congr
     fun x => by cases o x <;> rfl
 
-/-- One step of the comparison of two lists: the state holds "equal so far" and what is left of the
-second list. -/
+
 /-- The step of the comparison is polynomial-time. -/
 def eqStep_poly [DecidableEq β] [EqTWitness β] : PolyTWitness fun p : (Bool × List β) × β => PolyT.eqStep p.1 p.2 :=
   (listCases (l := fun p : (Bool × List β) × β => p.1.2) (d := fun _ => (false, []))
