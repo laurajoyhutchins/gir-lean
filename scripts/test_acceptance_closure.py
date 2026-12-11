@@ -1,0 +1,45 @@
+import tempfile
+from pathlib import Path
+import unittest
+from summarize_acceptance_closure import TAGS, REQUIRED, ACCEPTANCE, read_inventory, summarize
+
+class InventoryTest(unittest.TestCase):
+    def fixture(self):
+        machine = ACCEPTANCE + "theMachine"
+        acc = ACCEPTANCE + "theMachine_accepts"
+        roots = {"machine": machine, "acceptance": acc, "typed": "GIR.Complexity.PolyTContractCounter.wordCounter",
+                 "typed_uniform": "GIR.Complexity.PolyTDFS.concreteCounter_raw_runs_uniform",
+                 "reference_exact": "GIR.Reference.exact", "reference_charge": "GIR.Reference.charge"}
+        decls = REQUIRED | set(roots.values()) | {"GIR.Unused.foo"}
+        rows = ["schema\t2"]
+        for n in sorted(decls):
+            rows.append(f"decl\t{n.rsplit('.', 1)[0]}\t{n}\ttheorem")
+        for tag in sorted(TAGS):
+            ns = REQUIRED if tag == "acceptance" else {roots[tag]}
+            rows += [f"root\t{tag}\t{roots[tag]}"]
+            rows += [f"node\t{tag}\t{n}" for n in sorted(ns)]
+            rows += [f"summary\t{tag}\t{len(ns)}\t{len(ns)}\tpropext"]
+        return "\n".join(rows) + "\n"
+    def test_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "input.tsv"
+            p.write_text(self.fixture())
+            summarize(*read_inventory(p), Path(tmp) / "out")
+            report = (Path(tmp) / "out" / "report.md").read_text()
+            self.assertIn("Reference-only: 2", report)
+            self.assertIn("GIR.Unused", report)
+    def test_missing_root_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "input.tsv"
+            p.write_text(self.fixture().replace("node\tmachine\t" + ACCEPTANCE + "theMachine\n", ""))
+            with self.assertRaises(ValueError):
+                read_inventory(p)
+    def test_unexpected_axiom_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "input.tsv"
+            p.write_text(self.fixture().replace("\tpropext\n", "\tsorryAx\n"))
+            with self.assertRaises(ValueError):
+                read_inventory(p)
+
+if __name__ == "__main__":
+    unittest.main()

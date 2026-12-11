@@ -97,6 +97,33 @@ jobs:
           cat scripts/CheckAxioms.lean >> "$audit"
           lake env lean "$audit" 2>&1 | tee "$RUNNER_TEMP/focused-axioms.log"
           python3 scripts/check_axioms.py "$RUNNER_TEMP/complexity.log" "$RUNNER_TEMP/focused-axioms.log"
+      - name: Select acceptance declaration audit
+        if: steps.scope.outputs.build == 'true'
+        id: acceptance-audit
+        run: |
+          if [[ "${GITHUB_EVENT_NAME:-}" == pull_request ]] && git diff --quiet HEAD^1 HEAD -- scripts/AcceptanceVendorClosure.lean scripts/summarize_acceptance_closure.py scripts/test_acceptance_closure.py; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Audit acceptance declaration closure
+        if: steps.acceptance-audit.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          python3 scripts/test_acceptance_closure.py
+          mkdir -p "$RUNNER_TEMP/acceptance-audit"
+          git rev-parse HEAD > "$RUNNER_TEMP/acceptance-audit/commit.txt"
+          lake env lean scripts/AcceptanceVendorClosure.lean
+          mv acceptance-closure.tsv "$RUNNER_TEMP/acceptance-audit/"
+          python3 scripts/summarize_acceptance_closure.py "$RUNNER_TEMP/acceptance-audit/acceptance-closure.tsv" --out "$RUNNER_TEMP/acceptance-audit"
+          cat "$RUNNER_TEMP/acceptance-audit/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload declaration audit
+        if: steps.acceptance-audit.outputs.run == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: acceptance-declaration-closure
+          path: ${{ runner.temp }}/acceptance-audit
+          if-no-files-found: error
       - name: Save qualified focused Lake artifacts
         if: success() && steps.scope.outputs.build == 'true' && steps.gir-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
