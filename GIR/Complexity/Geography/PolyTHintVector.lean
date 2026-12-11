@@ -52,7 +52,7 @@ theorem keyCount_poly : PolyT (fun p : Query × List SlotData => keyCount p.1 p.
     PolyT.comp (g := fun p : (Query × List SlotData) × SlotData => (p.1.1,p.2))
       keep_poly (by fun_prop)
   have hl : PolyT (fun p : Query × List SlotData => p.2.filter (keep p.1)) :=
-    PolyT.filter (f := fun p s => keep p.1 s) hf (by fun_prop)
+    PolyT.filter (f := fun (p : Query × List SlotData) (s : SlotData) => keep p.1 s) hf (by fun_prop)
   have hn : PolyT (fun xs : List SlotData => xs.length) := by fun_prop
   have hc : PolyT (fun p : Query × List SlotData => (p.2.filter (keep p.1)).length) :=
     PolyT.comp (g := fun p : Query × List SlotData => p.2.filter (keep p.1)) hn hl
