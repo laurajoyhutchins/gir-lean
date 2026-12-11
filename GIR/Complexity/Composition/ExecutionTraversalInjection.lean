@@ -7,7 +7,7 @@ individual contraction's address construction remains a premise.
 No use of ContractRuns, totalBudget, body_runs or the acceptance theorem. -/
 namespace GIR.Complexity.ExecutionInjection
 open Groundwork Stepped
-open PolyTTraversal PolyTDenseTraversal
+open PolyTTraversal PolyTDenseTraversal ProducerControl
 open GIR.Counting GIR.RobustRetrieval
 set_option maxHeartbeats 1000000
 
