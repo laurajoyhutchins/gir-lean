@@ -8,16 +8,46 @@ on:
   workflow_call:
 permissions:
   contents: read
-concurrency:
-  group: gir-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      kernel_required: ${{ steps.classify.outputs.kernel_required }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Test qualification routing
+        run: python3 .github/ci/test_qualification_scope.py
+      - name: Classify complete change set
+        id: classify
+        env:
+          BEFORE: ${{ github.event.before }}
+          QUALIFY_FULL: ${{ contains(github.event.pull_request.labels.*.name, 'qualify-full') }}
+        run: |
+          set -euo pipefail
+          if [[ "$QUALIFY_FULL" == true || "$GITHUB_EVENT_NAME" == workflow_dispatch || "$GITHUB_EVENT_NAME" == workflow_call ]]; then
+            python3 .github/ci/qualification_scope.py --force
+          elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            base="$(git rev-parse --verify HEAD^1 || true)"
+            python3 .github/ci/qualification_scope.py --base "$base"
+          elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            python3 .github/ci/qualification_scope.py --base "$BEFORE"
+          else
+            python3 .github/ci/qualification_scope.py --force
+          fi
   kernel:
-    # Explicit milestone label works on any stack level, including drafts.
+    needs: scope
     if: >-
-      github.event_name != 'pull_request' ||
-      contains(github.event.pull_request.labels.*.name, 'qualify-full') ||
-      (!github.event.pull_request.draft && github.base_ref == 'main')
+      needs.scope.outputs.kernel_required == 'true' &&
+      (github.event_name != 'pull_request' ||
+       contains(github.event.pull_request.labels.*.name, 'qualify-full') ||
+       (!github.event.pull_request.draft && github.base_ref == 'main'))
+    concurrency:
+      group: gir-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-24.04
     # A clean build plus independent source replay includes the full local compiler.
     timeout-minutes: 90

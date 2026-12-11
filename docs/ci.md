@@ -1,14 +1,23 @@
 # Qualification policy
 
-- Every PR update automatically runs source/dependency checks and incremental
-  qualification of changed Lean modules and affected semantic consumers.
-  Documentation-only changes need not install Lean.
-- Full qualification runs on main pushes, ready PRs targeting main, and PRs
-  carrying the qualify-full label (including draft integration milestones).
-  The label is a scheduling request, not proof of correctness.
-- Before merging a milestone, require a successful full run for the current
-  candidate merge commit. Configure main branch protection separately to require
-  the full check; never treat a skipped run or an earlier SHA as qualification.
+- Every PR update and main push first runs a lightweight, fail-closed Git-tree
+  classifier. Documentation, bibliography, site and presentation-only changes
+  do not install Lean or repeat kernel replay. Manuscript edits with unchanged
+  declaration-link sets use the blueprint checks; changed links require Lean.
+- Lean source, build/dependency pins, vendor, kernel execution steps, proof
+  tooling, evidence records and unknown paths require qualification. Routing-only
+  changes run dedicated classifier tests; the existing kernel execution body
+  is compared against the preceding revision. Missing or non-ancestor diff
+  bases force qualification.
+- Full qualification runs on proof-relevant main pushes and ready PRs targeting
+  main. Manual dispatch, reusable qualification calls and the qualify-full
+  label (including draft milestones) override scope filtering. Full and focused
+  Lean jobs retain their existing commands and audits.
+- Before merging a mathematical milestone, require a successful full run for
+  the current candidate merge tree. A presentation-only revision may reuse
+  the earlier proof evidence only when the mathematical inputs are unchanged;
+  a skipped job is not a new qualification receipt. Branch protection must
+  account for the scope decision rather than interpreting a skip as a replay.
 - Full qualification starts with a clean GIR build; it does not restore project
   artifacts. It retains the independent replay and transitive axiom audit.
   Successful main and trusted milestone push runs seed the same incremental cache family used by PRs.
