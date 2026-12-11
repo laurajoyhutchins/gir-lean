@@ -133,4 +133,75 @@ theorem color_traceCode (x : ColorInput) :
 #print axioms cluster_exactTrace
 #print axioms color_exactTrace
 #print axioms color_traceCode
+/-- Exact composition of two actual typed machines, including the
+single transition between phases. -/
+theorem bind_trace_right {α β γ : Type} [HasSize α]
+    {M : Stepped α β} {N : Stepped (α × β) γ}
+    {s : N.σ} {ys : List N.σ} {v : γ}
+    (h : ExactTrace N s ys v) :
+    ExactTrace (bind M N) (.inr s) (ys.map Sum.inr) v := by
+  induction h with
+  | halt ho => exact .halt ho
+  | step hn _ ih => exact .step hn ih
+
+theorem bind_exactTrace {α β γ : Type} [HasSize α]
+    {M : Stepped α β} {N : Stepped (α × β) γ}
+    {a : α} {s : M.σ} {xs : List M.σ} {b : β}
+    {ys : List N.σ} {v : γ}
+    (h : ExactTrace M s xs b) (h' : ExactTrace N (N.init (a,b)) ys v) :
+    ∃ zs : List (bind M N).σ,
+      ExactTrace (bind M N) (.inl (a,s)) zs v ∧
+      zs.length = xs.length+1+ys.length := by
+  induction h with
+  | @halt s b ho =>
+    refine ⟨.inl (a,s) :: ys.map Sum.inr,?_,by simp [Nat.add_comm]⟩
+    apply ExactTrace.step rfl
+    change ExactTrace (bind M N)
+      (match M.out s with
+       | some b => .inr (N.init (a,b))
+       | none => .inl (a,M.step s)) (ys.map Sum.inr) v
+    rw [ho]
+    exact bind_trace_right h'
+  | @step s xs b hn ht ih =>
+    obtain ⟨zs,hz,hl⟩ := ih
+    refine ⟨.inl (a,s)::zs,?_,by simp only [List.length_cons,hl]; omega⟩
+    apply ExactTrace.step rfl
+    change ExactTrace (bind M N)
+      (match M.out s with
+       | some b => .inr (N.init (a,b))
+       | none => .inl (a,M.step s)) zs v
+    rw [hn]
+    exact hz
+
+/-- Radix updates, cell insertions, both bind switches, all color and
+assignment visits, and the one typed readout event. -/
+def contractionAddressCount (x : ContractInput) : Nat :=
+  axis x+1+cells (cap x) (axis x)+1+
+    (colorAddressCount (x,allocationValue x)+1+1)
+
+theorem concreteContraction_exactTrace (x : ContractInput) :
+    ∃ tr : List PolyTContractionRun.machine.σ, ∃ b : Int,
+      ExactTrace PolyTContractionRun.machine
+        (PolyTContractionRun.machine.init x) tr b ∧
+      tr.length = contractionAddressCount x := by
+  obtain ⟨ats,ha,hal⟩ := allocation_exactTrace x
+  let y : ColorInput := (x,allocationValue x)
+  obtain ⟨cs,c,hc,hcl⟩ := color_exactTrace y
+  obtain ⟨rs,hr,hrl⟩ := bind_exactTrace
+    (M:=colorTable) (N:=ofFun readout) (a:=y) hc
+    (ofFun_exactTrace readout (y,c))
+  obtain ⟨zs,hz,hl⟩ := bind_exactTrace
+    (M:=alloc) (N:=afterAlloc) (a:=x) ha hr
+  refine ⟨zs,_,hz,?_⟩
+  simp only [hl,hal,hrl,hcl,List.length_cons,List.length_nil,contractionAddressCount,y]
+
+theorem concreteContraction_traceCode (x : ContractInput) :
+    TraceCode PolyTContractionRun.machine x (contractionAddressCount x) := by
+  obtain ⟨tr,b,ht,hl⟩ := concreteContraction_exactTrace x
+  exact ⟨tr,b,ht,Fin.cast hl,fun i j h => Fin.ext (congrArg Fin.val h)⟩
+
+#print axioms bind_exactTrace
+#print axioms concreteContraction_exactTrace
+#print axioms concreteContraction_traceCode
+
 end GIR.Complexity.ExecutionInjection
