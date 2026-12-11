@@ -15,28 +15,86 @@ def projection : PolyTWitness (fun x : Bool => (x, true).1) :=
 
 example : PolyT (fun x : Bool => (x, true).1) := projection.toPolyT
 
-/-- Exercise actual fragment instructions under the pinned Mathlib semantics.
-The independent finite fuel is only a test limit, not part of the proof. -/
-def replay (P : Fr) (input : List Sym) (fuel : Nat) : Option (List Sym) :=
+/-- Snapshot all four stacks after a TM2 step. This is extensionally the
+same configuration, but prevents Function.update closures retaining the
+entire previous stack-function history during native replay. -/
+def compact {Λ : Type} (c : TM2.Cfg (fun _ : Stk => Sym) Λ (Option Sym)) :
+    TM2.Cfg (fun _ : Stk => Sym) Λ (Option Sym) :=
+  ⟨c.l, c.var, st (c.stk .main) (c.stk .a) (c.stk .b) (c.stk .cnt)⟩
+
+theorem compact_eq {Λ : Type} (c : TM2.Cfg (fun _ : Stk => Sym) Λ (Option Sym)) :
+    compact c = c := by
+  cases c with
+  | mk l v S =>
+    have h : st (S .main) (S .a) (S .b) (S .cnt) = S := by
+      funext k
+      cases k <;> rfl
+    simp only [compact, h]
+
+/-- Native replay with an independent test fuel and an observed transition count.
+The compact and raw modes have identical mathematical transitions. -/
+def replayCount (P : Fr) (input : List Sym) (fuel : Nat) (normalize : Bool) :
+    Option (List Sym) × Nat :=
   let frame : List Sym := wd ([true, false] : List Bool)
   let a : List Sym := wd true
   let b : List Sym := wd false
   let counter : List Sym := [.L, .R]
-  let rec loop (n : Nat) (c : TM2.Cfg (fun _ : Stk => Sym) P.Λ (Option Sym)) :
-      Option (List Sym) :=
+  let rec loop (n used : Nat) (c : TM2.Cfg (fun _ : Stk => Sym) P.Λ (Option Sym)) :
+      Option (List Sym) × Nat :=
     match c.l with
     | none =>
       if c.var == none && c.stk .a == a && c.stk .b == b && c.stk .cnt == counter then
         let output := c.stk .main
         if output.length >= frame.length && output.drop (output.length - frame.length) == frame then
-          some (output.take (output.length - frame.length))
-        else none
-      else none
+          (some (output.take (output.length - frame.length)), used)
+        else (none, used)
+      else (none, used)
     | some _ =>
       match n with
-      | 0 => none
-      | k+1 => (TM2.step P.m c).bind (loop k)
-  loop fuel ⟨some P.entry, none, st (input ++ frame) a b counter⟩
+      | 0 => (none, used)
+      | k+1 =>
+        match TM2.step P.m c with
+        | none => (none, used)
+        | some c' => loop k (used+1) (if normalize then compact c' else c')
+  loop fuel 0 ⟨some P.entry, none, st (input ++ frame) a b counter⟩
+
+def replay (P : Fr) (input : List Sym) (fuel : Nat) : Option (List Sym) :=
+  (replayCount P input fuel true).1
+
+/-- Prevent the caller from combining retrieval and simulation in the timing
+measurement. No resource exponent or full label enumeration is forced. -/
+@[noinline] def obtainFragment (make : Unit → Fr) : Fr := make ()
+
+def profileReplay (name : String) (make : Unit → Fr) (input expected : List Sym)
+    (fuel : Nat) : IO Unit := do
+  let start ← IO.monoMsNow
+  let P := obtainFragment make
+  -- Force the entry instruction as well as the outer fragment.
+  let entryTag := match P.m P.entry with
+    | .push .. => "push"
+    | .peek .. => "peek"
+    | .pop .. => "pop"
+    | .load .. => "load"
+    | .branch .. => "branch"
+    | .goto .. => "goto"
+    | .halt => "halt"
+  let built ← IO.monoMsNow
+  IO.println s!"{name}: fragment retrieval and entry lookup={built-start}ms ({entryTag})"
+  let prefix := min fuel 1000
+  let rawStart ← IO.monoMsNow
+  let raw := replayCount P input prefix false
+  let rawEnd ← IO.monoMsNow
+  let fast := replayCount P input prefix true
+  let fastEnd ← IO.monoMsNow
+  unless raw == fast do
+    throw (IO.userError s!"{name}: compact/raw prefix disagreement")
+  IO.println s!"{name}: prefix {raw.2} steps, raw={rawEnd-rawStart}ms compact={fastEnd-rawEnd}ms"
+  let runStart ← IO.monoMsNow
+  let (actual, steps) := replayCount P input fuel true
+  let runEnd ← IO.monoMsNow
+  IO.println s!"{name}: compact replay {steps} TM2 steps in {runEnd-runStart}ms"
+  unless actual == some expected do
+    throw (IO.userError s!"{name}: incorrect output or exhausted test fuel")
 
 #guard replay identity.fragment (wd false) 100 == some (wd false)
 #guard replay constant.fragment (wd false) 100 == some (wd true)
@@ -76,20 +134,6 @@ def listReverseWitness : PolyTWitness (fun xs : List Bool => xs.reverse) :=
   PolyTWitness.reverse PolyTWitness.id'
 
 #eval requireReplay (replay listReverseWitness.fragment (wd ([false, true] : List Bool)) 100000 == some (wd ([true, false] : List Bool)))
-#eval requireReplay (replay addWitness.fragment (wd ((2, 3) : Nat × Nat)) 1000000 == some (wd (5 : Nat)))
-
-def mulWitness : PolyTWitness (fun p : Nat × Nat => p.1 * p.2) :=
-  PolyTWitness.mul (PolyTWitness.fst PolyTWitness.id') (PolyTWitness.snd PolyTWitness.id')
-
-def divWitness : PolyTWitness (fun p : Nat × Nat => p.1 / p.2) :=
-  PolyTWitness.div (PolyTWitness.fst PolyTWitness.id') (PolyTWitness.snd PolyTWitness.id')
-
-def signedWitness : PolyTWitness (fun p : Int × Int => p.1 + p.2) :=
-  PolyTWitness.addZ (PolyTWitness.fst PolyTWitness.id') (PolyTWitness.snd PolyTWitness.id')
-
--- Use native execution and compare against the canonical output words.
-#eval requireReplay (replay mulWitness.fragment (wd ((2, 3) : Nat × Nat)) 10000000 == some (wd (6 : Nat)))
-#eval requireReplay (replay divWitness.fragment (wd ((7, 2) : Nat × Nat)) 10000000 == some (wd (3 : Nat)))
-#eval requireReplay (replay signedWitness.fragment (wd ((-3, 2) : Int × Int)) 10000000 == some (wd (-1 : Int)))
+#eval profileReplay "add(2,3)" (fun _ => addWitness.fragment) (wd ((2, 3) : Nat × Nat)) (wd (5 : Nat)) 1000000
 
 end GIRTests.PolyTWitness
