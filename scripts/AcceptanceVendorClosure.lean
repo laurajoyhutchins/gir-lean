@@ -65,35 +65,45 @@ run_cmd do
   let mut lines : Array String := #["schema\t2"]
   let catalog := env.constants.fold (fun acc name _ =>
     if internal env name then acc.push name else acc) (#[] : Array Name)
+  let mut catalogSet : Std.HashSet Name := {}
   for n in catalog.qsort Name.lt do
+    catalogSet := catalogSet.insert n
     let some c := env.find? n | throwError m!"Missing catalog declaration: {n}"
     let some m := owner env n | throwError m!"Missing catalog module: {n}"
     lines := lines.push s!"decl\t{m}\t{n}\t{kind c}"
+  let mut adjacency : Std.HashMap Name (Array Name) := {}
   for (tag, root) in auditRoots do
-    unless internal env root do
+    unless catalogSet.contains root do
       throwError m!"Missing repository audit root: {root}"
     lines := lines.push s!"root\t{tag}\t{root}"
     let mut pending := #[root]
-    let mut seen : Std.HashSet Name := {}
+    let mut seen : Std.HashSet Name := ({} : Std.HashSet Name).insert root
     let mut localCount := 0
     while !pending.isEmpty do
       let n := pending.back!
       pending := pending.pop
-      unless seen.contains n do
-        seen := seen.insert n
+      let localNode := catalogSet.contains n
+      if localNode then
+        localCount := localCount + 1
+        lines := lines.push s!"node\t{tag}\t{n}"
+      let mut ds := #[]
+      if let some cached := adjacency.get? n then
+        ds := cached
+      else
         let some c := env.find? n | throwError m!"Missing referenced declaration: {n}"
-        let localNode := internal env n
-        if localNode then
-          localCount := localCount + 1
-          lines := lines.push s!"node\t{tag}\t{n}"
         let mut emitted : Std.HashSet Name := {}
-        for d in (refs c).qsort Name.lt do
+        for d in refs c do
           unless emitted.contains d do
             emitted := emitted.insert d
-            if localNode || internal env d then
-              lines := lines.push s!"edge\t{tag}\t{n}\t{d}"
-            unless seen.contains d do
-              pending := pending.push d
+            ds := ds.push d
+        ds := ds.qsort Name.lt
+        adjacency := adjacency.insert n ds
+      for d in ds do
+        if localNode || catalogSet.contains d then
+          lines := lines.push s!"edge\t{tag}\t{n}\t{d}"
+        unless seen.contains d do
+          seen := seen.insert d
+          pending := pending.push d
     let axs ← Lean.collectAxioms root
     let axNames := String.intercalate "," (axs.toList.map toString)
     lines := lines.push s!"summary\t{tag}\t{localCount}\t{seen.size}\t{axNames}"

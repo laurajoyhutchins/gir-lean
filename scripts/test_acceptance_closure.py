@@ -1,4 +1,6 @@
 import tempfile
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 import unittest
 from summarize_acceptance_closure import TAGS, REQUIRED, ACCEPTANCE, read_inventory, summarize
@@ -24,7 +26,8 @@ class InventoryTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "input.tsv"
             p.write_text(self.fixture())
-            summarize(*read_inventory(p), Path(tmp) / "out")
+            with redirect_stdout(StringIO()):
+                summarize(*read_inventory(p), Path(tmp) / "out")
             report = (Path(tmp) / "out" / "report.md").read_text()
             self.assertIn("Reference-only: 2", report)
             self.assertIn("GIR.Unused", report)

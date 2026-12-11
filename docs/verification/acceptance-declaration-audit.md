@@ -24,3 +24,5 @@ Do not interpret unreachable declarations as dead source: elaborator-only
 instances, tactics, syntax, imported modules, tests, independent checks and
 public results can still require them. The next step is to select an isolated
 candidate, prove or preserve relevant public interfaces and rebuild from source.
+
+The first run passed normal focused checks and 9,693 transitive axiom reports, but timed out during Lean traversal before generating the actual inventory. The audit now memoizes declaration adjacency across roots, deduplicates work when enqueuing, and uses a 30-minute total job budget only when the audit is selected. Qualified build cache is saved before the audit. Synthetic Python test reports are suppressed so their fixture counts cannot be confused with measured results.
