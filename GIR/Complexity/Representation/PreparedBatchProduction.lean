@@ -8,7 +8,6 @@ charge indexing or bit arithmetic.
 The receipt is not a finite-machine program. -/
 namespace GIR.Complexity.PreparedBatchProduction
 open GIR.Counting GIR.Algebra GIR.Scheme GIR.RobustRetrieval GIR.Geography
-open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open ContractionBatch (Batch)
 
 def batchReceipt (p : Prepared) (eta gamma : Hints)
