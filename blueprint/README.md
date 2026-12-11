@@ -2,9 +2,13 @@
 
 **Constructive Geographic Information Retrieval and Exact Counting**
 
-An independent computational treatment and formalization of the argument of [Noam Mazor and Rafael Pass, ECCC TR26-347 (2026)](https://eccc.weizmann.ac.il/report/2026/347/). The manuscript presents the retrieval and contraction theory, count-preserving reductions, the explicit coupled schedule, and the finite-machine acceptance theorem of the locally replayed frozen proof. The underlying counting algorithm is attributed to the source paper.
+An independent computational treatment and formalization of the argument of [Noam Mazor and Rafael Pass, ECCC TR26-347 (2026)](https://eccc.weizmann.ac.il/report/2026/347/). The manuscript presents the retrieval and contraction theory, count-preserving reductions, the explicit coupled schedule, and the finite-machine acceptance theorem of the locally replayed frozen proof. The underlying counting algorithm is attributed to the source paper. The manuscript also credits Dell, Husfeldt, Marx, Taslaman and Wahlén for counting sparsification, Impagliazzo, Paturi and Zane for sparsification, Impagliazzo and Paturi for ETH, the index coding literature, and the OpenAI, Anthropic, Lean and mathlib developments. See the [introduction](src/chapters/introduction.tex) and [bibliography](src/references.bib) for the scope of each contribution.
 
 The frozen final theorem was locally kernel-replayed on 11 December 2026. Independent reproduction and public proof-source integration are distinct steps. See the [reviewer guide](../docs/REVIEW.md) for the exact contract and evidence boundary.
+
+The author, Laura Hutchins, is an electrical engineer and mathematics hobbyist. The project was inspired by recent AI-assisted mathematics in Lean, particularly [Levent Alpöge and Claude's Riemann hypothesis formalization](https://alpo.ge/remark.pdf).
+
+The research was conducted with substantial assistance from OpenAI's GPT models and supplementary mathematical feedback from Anthropic's Claude Opus 5.5. The manuscript's introduction includes a dedicated AI-assistance disclosure, separate from citations to the labs' formal proof infrastructure and from kernel qualification.
 
 ## Build
 

@@ -55,4 +55,22 @@ To build the manuscript and its dependency graph, see [blueprint/README.md](blue
 | Recovered compiler and mathematical support | `vendor/` |
 | Manuscript, theorem correspondence and review | `blueprint/`, `docs/REVIEW.md` |
 
-The original construction is credited to Mazor and Pass and the recovered proof support is attributed in [NOTICE](NOTICE). See [AGENTS.md](AGENTS.md) for contribution requirements. The project makes no claim of improved asymptotic rate or practical performance.
+## Attribution and citation
+
+The geographic information retrieval algorithm is due to **Noam Mazor and Rafael Pass**, [*Counting from Geographic Information Retrieval: An Elementary Refutation of ETH*](https://eccc.weizmann.ac.il/report/2026/347/), ECCC TR26-347, 25 November 2026. This independent formalization does not claim priority for their construction.
+
+**Mathematical foundations.** Our exact sparsification reduction follows the counting version developed by **Holger Dell, Thore Husfeldt, Dániel Marx, Nina Taslaman and Martin Wahlén** ([2014, Appendix A of the preprint](https://arxiv.org/abs/1206.1775)), building on the sparsification lemma of [Impagliazzo, Paturi and Zane (2001)](https://doi.org/10.1006/jcss.2001.1774). The ETH formulation is credited to [Impagliazzo and Paturi (2001)](https://doi.org/10.1006/jcss.2000.1727). The intellectual background of GIR includes [Birk and Kol (1998)](https://doi.org/10.1109/INFCOM.1998.662940), [Bar-Yossef, Birk, Jayram and Kol (2006)](https://research.google/pubs/index-coding-with-side-information/), and [Haviv (2018)](https://doi.org/10.4230/LIPIcs.APPROX-RANDOM.2018.13); these are related-work citations, not extra assumptions of the formal theorem.
+
+The proof also builds on Lean developments released by **OpenAI** ([openai/math](https://github.com/openai/math/tree/4eaee87548250b2682affda7d05d947c05554bae/lean/OAI/Algorithms/SubexponentialSAT), exact disjoint counting sparsification and related arithmetic/resource infrastructure) and **Anthropic** ([anthropics/formal-math](https://github.com/anthropics/formal-math/tree/6bb031d7ecd6f25331359cd20e5d4333f389da9b/eth), notably the `PolyT` certified polynomial-time compilation, `Stepped` execution model and Turing-machine lowering infrastructure used in the frozen acceptance proof). We thank [Leonardo de Moura and Sebastian Ullrich (Lean 4, 2021)](https://doi.org/10.1007/978-3-030-79876-5_37) and [the mathlib Community (2020)](https://doi.org/10.1145/3372885.3373824) for the foundational verification tools.
+
+Please cite the original paper, the upstream formalizations where relevant, and this repository for its GIR-specific formalization. See [CITATION.cff](CITATION.cff), [NOTICE](NOTICE), [OpenAI source provenance](vendor/SOURCES.json), and [Anthropic source provenance](vendor/anthropic/SOURCES.json) for precise credits and licensing.
+
+### AI-assisted research
+
+Laura Hutchins is an electrical engineer and mathematics hobbyist. Recent advances in AI-assisted mathematics using Lean prompted her to try formal mathematical research herself. A particular inspiration was [Levent Alpöge's work with Claude on the Riemann hypothesis and its Dirichlet generalization](https://alpo.ge/remark.pdf), announced on 20 November 2026 with a Lean formalization. That work is credited as inspiration, not a mathematical dependency of GIR.
+
+Hutchins conducted this research with substantial assistance from **OpenAI's GPT models**, the primary AI tools used for mathematical exploration, proof development, Lean implementation, debugging and documentation. **Anthropic's Claude Opus 5.5** provided supplementary feedback, critical examination of proposed arguments and cross-checking of mathematical ideas.
+
+These contributions are separate from the reuse of the labs' published Lean developments. Model-generated feedback is not independent mathematical verification: formal proof checking is performed by Lean's kernel, and independent review of the statements, modeling choices and complexity interpretation remains necessary. The author is responsible for the research claims and their presentation.
+
+See [AGENTS.md](AGENTS.md) for contribution requirements. The project makes no claim of improved asymptotic rate or practical performance.

@@ -52,10 +52,14 @@ assignment of \(F\) appears in precisely one branch. Apply
 the preceding bijection and free-variable factor to each branch.
 \end{proof}
 
-The counting version of sparsification of \cite[Appendix A]{Dell2014}
-is the relevant literature for producing such branches. Ordinary
-decision sparsification \cite{IPZ2001} establishes a disjunction,
-which by itself does not guarantee disjointness.
+The counting sparsification lemma of Dell, Husfeldt, Marx, Taslaman
+and Wahl\'en \cite[Appendix A]{Dell2014} is the mathematical
+precedent for producing such count-preserving branches, building on
+the sparsification lemma of Impagliazzo, Paturi and Zane
+\cite{IPZ2001}. A disjunction alone does not guarantee disjointness.
+Our executable traversal establishes the necessary partition and
+visit bounds using selected Lean results from the OpenAI
+formalization \cite{OpenAILean2026}.
 
 \section{Executable disjoint sparsification}
 
