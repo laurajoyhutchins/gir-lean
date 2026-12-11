@@ -198,10 +198,10 @@ theorem budget_polynomial : ∃ B : Nat → Nat, PB B ∧ ∀ x : Input,
       change size (finish (p,hintKeys (width x.1) (cutoff x.1)))+1 ≤ P n+n+1+D (P n)+F (P n+n)+1
       omega
 
+set_option maxHeartbeats 1000000 in
 /-- Preparation itself has a single uniform subexponential state/step
 bound in the original ambient dimension, polynomial in the explicit input
 size. No schedule-dependent compiler or polynomial degree is selected. -/
-set_option maxHeartbeats 1000000 in
 theorem runs_uniform : ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
     ∀ x : Input, ∃ T S : Nat, machine.Runs x T S (expected x) ∧
       T ≤ K*(size x+2)^d*2^(H x.1.length) ∧
