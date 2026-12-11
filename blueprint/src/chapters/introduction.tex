@@ -97,6 +97,20 @@ context. Counting sparsification \cite{Dell2014} is needed for additive
 model counts; a decision-only disjunction as in \cite{IPZ2001} is not
 sufficient without a disjointness or multiplicity argument.
 
+We also explicitly credit the reused Lean proof infrastructure. OpenAI's
+\texttt{SubexponentialSAT} development supplies selected counting
+sparsification, normalization, and arithmetic and resource-accounting
+lemmas \cite{OpenAILean2026}. Anthropic's \texttt{formal-math/eth}
+development supplies the certified polynomial-time \texttt{PolyT}
+framework, \texttt{Stepped} semantics, encoding libraries and
+Turing-machine lowering used in the frozen acceptance argument
+\cite{AnthropicLean2026}. Both developments are cited at their pinned
+source revisions; exact module provenance, compatibility patches and
+Apache-2.0 notices are recorded in the repository. We thank the Lean
+and Mathlib communities for the verification infrastructure. These
+credits distinguish the mathematical construction from the reusable
+formal machinery and the GIR-specific integration.
+
 Our contribution is the formal mathematical interface, an executable
 realization and a proof of its uniform operational bound. We do not
 claim priority for the original algorithm or a better asymptotic rate.
