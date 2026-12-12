@@ -12,17 +12,14 @@ jobs:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           fetch-depth: 0
-      - name: Export pinned integration refs
+      - name: Export current main and consolidated candidate
         run: |
           set -euo pipefail
-          git fetch --no-tags origin 1bf2e5a71d2361e81e6dc874d22c27c7904e4655:refs/heads/integration-base 3caa3d330f9fbfe0539494c9c5063aea23dfa09f:refs/heads/pr-301 ee43c7a73f790f48d0c75954115d09bf05fd51b9:refs/heads/pr-297 f9185baf27862922833f6256c4275b43ed466932:refs/heads/pr-295 692201e845772a0c3f2c030c138d78c093cc5a85:refs/heads/pr-294 469070bee349168d2bd0d79b31ae599846852da9:refs/heads/pr-291 b90f69a8851db6f3dcb82ad62b60af30f763d41c:refs/heads/pr-285 73fc796ecdf12f544fe0f9c69dd112e30473a558:refs/heads/pr-283 cc2137aa76d3dee675df5ebaf97382497fbcbf71:refs/heads/pr-278 9f54b7c33ac538131121a8ea899f8ad1df957ae8:refs/heads/pr-277 ea2e662dff368d88d3e28dd4b983d8eebc0196f1:refs/heads/pr-276 67a398c508b2ce377c9b2db0dbd07204c1d705de:refs/heads/pr-274 ce396dcd82cc4b54272f20025a89d3a134d6309e:refs/heads/pr-272 ee6cbbc9ccc1d9725958c1a8f52d2c20e7f02284:refs/heads/pr-267 8a1edd776ef4a6dbe11855c6ee0af4e49abf8e81:refs/heads/pr-263
-          git bundle create "$RUNNER_TEMP/gir-integration.bundle" refs/heads/integration-base refs/heads/pr-301 refs/heads/pr-297 refs/heads/pr-295 refs/heads/pr-294 refs/heads/pr-291 refs/heads/pr-285 refs/heads/pr-283 refs/heads/pr-278 refs/heads/pr-277 refs/heads/pr-276 refs/heads/pr-274 refs/heads/pr-272 refs/heads/pr-267 refs/heads/pr-263
-          git bundle verify "$RUNNER_TEMP/gir-integration.bundle"
-          git bundle list-heads "$RUNNER_TEMP/gir-integration.bundle" > "$RUNNER_TEMP/gir-integration-refs.txt"
+          git fetch --no-tags origin 9bd7072364c8eacaa6c560d0a7dc1add082410d1:refs/heads/current-main b4c0c31e1371202c5476226f1bd92807dfb98acc:refs/heads/current-combined
+          git bundle create "$RUNNER_TEMP/gir-reconcile.bundle" refs/heads/current-main refs/heads/current-combined
+          git bundle verify "$RUNNER_TEMP/gir-reconcile.bundle"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: gir-integration-source-only
-          path: |
-            ${{ runner.temp }}/gir-integration.bundle
-            ${{ runner.temp }}/gir-integration-refs.txt
+          name: gir-reconcile-source-only
+          path: ${{ runner.temp }}/gir-reconcile.bundle
           if-no-files-found: error
