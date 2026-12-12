@@ -68,7 +68,7 @@ formalization \cite{OpenAILean2026}.
 \uses{lem:disjoint-count,thm:counting-correctness}
 The width-three sparsification implementation uses deterministic
 disjoint branching, normalization preserving the declared universe,
-canonical terminal serialization, and occurrence reduction.
+typed terminal admission, and occurrence reduction.
 For threshold \(M\geq2\), each terminal formula has a reduced
 variable count at most \(4M^2n\), and its contribution is its
 exact geographic count multiplied by the power of two for unused
@@ -77,9 +77,8 @@ variables. Empty and zero-variable formulas are treated exactly.
 \begin{proof}
 At a branching node the two disjoint children partition the
 satisfying assignments, so the sum of the pending counts and the
-accumulated terminal total is invariant. At a terminal, canonical
-serialization preserves the finite clause set and has no duplicated
-literal or clause slots. The terminal literal-degree bound at width
+accumulated terminal total is invariant. At a terminal, the typed normalization invariant preserves the
+finite clause set and excludes duplicated literal or clause slots. The terminal literal-degree bound at width
 three is \(4M^2\) per variable; summing over the declared variables
 bounds the occurrence allocation. The occurrence-copy bijection
 restores unused-variable multiplicity and guarantees graph admission.
@@ -108,7 +107,7 @@ are fixed.
 \end{proposition}
 \begin{proof}
 The pinned disjoint branch partition preserves frontier mass and
-the width invariant. Canonical serialization preserves the typed
+the width invariant. Typed normalization preserves the represented
 CNF and eliminates duplicate slots. The terminal density bound
 therefore bounds the native occurrence-copy reduction, whose
 exact multiplicity and graph admission are already proved.
