@@ -56,22 +56,19 @@ theorem schemeLinearPart_degreeBounds (s : Scheme I H) (eta : H) (axis : Nat)
       DegreeBounds s.width axis hi lo (ts.foldl (fun acc t =>
         if (t.degree[axis]! != 0) == remote && x t.varId then
           insertTerm t.degree t.coefficient acc else acc) acc) := by
-    induction ts generalizing acc with
-    | nil => exact ha
-    | cons t ts ih =>
-      simp only [List.foldl_cons]
-      apply ih _ (fun v hv => ht v (by simp [hv]))
-      split
-      · rename_i h
-        have hb := ht t (by simp)
-        apply storedExponentsSatisfy_insert _ _ _ _ ha
-        refine ⟨hb.1,hb.2,?_⟩
-        intro _
-        cases hr : remote
-        · simp [lo,hr]
-        · have hn : t.degree[axis]! ≠ 0 := by simpa [hr] using (Bool.and_eq_true_iff.mp h).1
-          simp only [lo,hr,ite_true]; exact Nat.one_le_iff_ne_zero.mpr hn
-      · exact ha
+    apply GIR.foldl_preserves _ _ ts acc ha
+    intro p t ht' hp
+    split
+    · rename_i h
+      have hb := ht t ht'
+      apply storedExponentsSatisfy_insert _ _ _ _ hp
+      refine ⟨hb.1,hb.2,?_⟩
+      intro _
+      cases hr : remote
+      · simp [lo,hr]
+      · have hn : t.degree[axis]! ≠ 0 := by simpa [hr] using (Bool.and_eq_true_iff.mp h).1
+        simp only [lo,hr,ite_true]; exact Nat.one_le_iff_ne_zero.mpr hn
+    · exact hp
   unfold schemeLinearPart
   apply aux _ _ hterms
   cases hr : remote
