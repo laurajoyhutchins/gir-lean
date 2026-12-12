@@ -1,5 +1,6 @@
 import GIR.Counting.RemoteFactorRegrouping
 import GIR.Counting.AssignmentMultiplicity
+import GIR.Foundations.FiniteSums
 
 open GIR.Algebra
 
@@ -7,40 +8,6 @@ open GIR.Algebra
 Neither requires a decidable equality on incidence identifiers. -/
 namespace GIR.Counting.MarkedExpansion
 open GIR.RobustRetrieval ClusterEnumeration
-
-/-- Partition by a finite duplicate-free key list, retaining every occurrence. -/
-theorem groupByKey_perm_of_coverage (key : α → Nat) (ks : List Nat) (xs : List α)
-    (hn : ks.Nodup) (hc : ∀ x ∈ xs, key x ∈ ks) :
-    (ks.flatMap fun k => xs.filter fun x => key x == k).Perm xs := by
-  induction ks generalizing xs with
-  | nil =>
-    cases xs with
-    | nil => rfl
-    | cons x xs => exact False.elim (by simpa using hc x (by simp))
-  | cons k ks ih =>
-    have hn' := List.nodup_cons.mp hn
-    let rest := xs.filter fun x => !(key x == k)
-    have hrest : ∀ x ∈ rest, key x ∈ ks := by
-      intro x hx
-      have hh := List.mem_filter.mp hx
-      have hnkey : key x ≠ k := by simpa using hh.2
-      rcases List.mem_cons.mp (hc x hh.1) with he | he
-      · exact False.elim (hnkey he)
-      · exact he
-    have he : (ks.flatMap fun j => xs.filter fun x => key x == j) =
-        ks.flatMap (fun j => rest.filter fun x => key x == j) := by
-      apply congrArg List.flatten
-      apply List.map_congr_left
-      intro j hj
-      unfold rest
-      rw [List.filter_filter]
-      apply List.filter_congr
-      intro x _
-      by_cases hx : key x = j
-      · simp [hx, show j ≠ k from fun h => hn'.1 (h ▸ hj)]
-      · simp [hx]
-    rw [List.flatMap_cons,he]
-    exact ((ih rest hn'.2 hrest).append_left _).trans (List.filter_append_perm _ _)
 
 def taggedMasks : List α → List (List (α × Bool))
   | [] => [[]]
@@ -126,10 +93,9 @@ theorem product_groupByKey (u : Nat) (key : α → Nat) (ks : List Nat)
     obtain ⟨k,_,rfl⟩ := List.mem_map.mp hp
     obtain ⟨x,hx,rfl⟩ := List.mem_map.mp hq
     exact hw x (List.mem_filter.mp hx).1
-  have he : groups.flatten = (ks.flatMap fun k => xs.filter fun x => key x == k).map p := by
-    simp only [groups, List.flatMap, List.map_flatten, List.map_map, Function.comp_def]
-  have hp : groups.flatten.Perm (xs.map p) :=
-    he ▸ (groupByKey_perm_of_coverage key ks xs hn hc).map p
+  have hp : groups.flatten.Perm (xs.map p) := by
+    simpa [groups] using GIR.FiniteSums.groupedMap_perm
+      (fun x => some (key x)) ks xs p hn (fun x hx => ⟨key x,hc x hx,rfl⟩)
   have hgmap : groups.map (product u) = ks.map (fun k => product u ((xs.filter fun x => key x == k).map p)) := by
     simp only [groups,List.map_map,Function.comp_def]
   rw [← hgmap]
@@ -137,7 +103,6 @@ theorem product_groupByKey (u : Nat) (key : α → Nat) (ks : List Nat)
     (fold_product_perm hp (scalar u 1))
 
 #print axioms product_groupByKey
-#print axioms groupByKey_perm_of_coverage
 #print axioms taggedMasks_words
 #print axioms selectionSum_perm
 #print axioms fold_product_perm

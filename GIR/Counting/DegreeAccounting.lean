@@ -20,19 +20,10 @@ open GIR.RobustRetrieval
 def incidenceMaxTotalDegree (s : Scheme I H) (i : I) : Nat :=
   ((s.terms i).map fun t => t.degree.sum).foldl max 0
 
-private theorem foldl_max_ge (xs : List Nat) (a : Nat) : a ≤ xs.foldl max a := by
-  induction xs generalizing a with
-  | nil => exact Nat.le_refl _
-  | cons x xs ih => exact Nat.le_trans (Nat.le_max_left a x) (ih (max a x))
-
 private theorem foldl_max_mem (xs : List Nat) (a v : Nat) (hv : v ∈ xs) :
     v ≤ xs.foldl max a := by
-  induction xs generalizing a with
-  | nil => simp at hv
-  | cons x xs ih =>
-    rcases List.mem_cons.mp hv with rfl | hv
-    · exact Nat.le_trans (Nat.le_max_right a v) (foldl_max_ge xs _)
-    · exact ih (max a x) hv
+  rw [List.foldl_max_eq_max (List.ne_nil_of_mem hv)]
+  exact Nat.le_trans (List.le_max_of_mem hv) (Nat.le_max_right _ _)
 
 theorem term_totalDegree_le_incidenceMaxTotalDegree (s : Scheme I H) (i : I) (t : LinearTerm)
     (ht : t ∈ s.terms i) : t.degree.sum ≤ incidenceMaxTotalDegree s i :=
@@ -180,9 +171,7 @@ private theorem sum_partition (xs : List α) (ks : List Nat) (key : α → Nat)
 private theorem sum_filter_remote (xs : List (I × Bool)) (s : Scheme I H) :
     ((xs.filter Prod.snd).map fun z => incidenceMaxTotalDegree s z.1).sum =
       (xs.map (selectedIncidenceDegree s)).sum := by
-  induction xs with
-  | nil => rfl
-  | cons z xs ih => rcases z with ⟨i,b⟩; cases b <;> simp [selectedIncidenceDegree,ih]
+  exact GIR.FiniteSums.sum_filter_map xs Prod.snd (fun z => incidenceMaxTotalDegree s z.1)
 
 private theorem sum_budget_split (xs : List (I × Bool)) (s : Scheme I H) :
     (xs.map (unselectedIncidenceDegree s)).sum + (xs.map (selectedIncidenceDegree s)).sum =

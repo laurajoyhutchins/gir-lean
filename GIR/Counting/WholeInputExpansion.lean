@@ -111,8 +111,11 @@ theorem markedReference_equiv_sum_selectedRows (s : Scheme I H) (n cap : Nat) (f
     rw [htag,List.map_map] <;> rfl
   rw [hsum]
   have hp : (cs.flatMap (rowIncidences s)).Perm s.incidences :=
-    groupByKey_perm_of_coverage key cs s.incidences List.nodup_range (fun i hi =>
-      List.mem_range.mpr (by rw [h.dimensions.2]; exact (h.endpoints i hi).1))
+    by
+      change (cs.flatMap (fun row => s.incidences.filter fun i => (s.edge i).1 == row)).Perm s.incidences
+      simpa [key] using GIR.FiniteSums.groupByKey_perm_of_coverage (fun i => some (key i))
+        cs s.incidences List.nodup_range (fun i hi =>
+          ⟨key i,List.mem_range.mpr (by rw [h.dimensions.2]; exact (h.endpoints i hi).1),rfl⟩)
   rw [selectionSum_perm hp (obs w) (fun a b hp => selectedRowsProduct_equiv_of_perm s eta axis x a b hp w)]
   unfold selectionSum
   rw [taggedMasks_words]
