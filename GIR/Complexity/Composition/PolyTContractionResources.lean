@@ -224,7 +224,7 @@ No sparse reference product is needed for the estimate. -/
 theorem color_runs_bounded (P : Nat → Nat) (hP : ∀ (x : ClusterInput) (b : Mask) D E,
       size x + size b + size (List.replicate D (0:Int)) ≤ E →
       mass (assignmentStep x (List.replicate D 0) b) ≤ 2^(P E))
-    (x : ColorInput) (D E : Nat) (hOK : BuffersOK x)
+    (x : ColorInput) (D E : Nat)
     (hz : x.2.2 = List.replicate D 0) (hD : D ≤ E) (hcolor : colors x ≤ E)
     (hX : ∀ i ∈ List.range (colors x),
       let y : ClusterInput := (x,i)
@@ -236,7 +236,7 @@ theorem color_runs_bounded (P : Nat → Nat) (hP : ∀ (x : ClusterInput) (b : M
     let Q := P (4*E+1)+E
     let B := D*(3*(Q+1)+7)+2
     let F := D*(3*(E*Q+1)+7)+2
-    let a := (schemeContractTable (scheme x.1) (eta x.1) (gamma x.1) (axis x.1) (cap x.1) x.1.2).toList
+    let a := colorValue x
     colorTable.Runs x (E*(2*E+1)) (E+F+(2*E+B+3)+1) a ∧
       a.length = D ∧ mass a ≤ 2^(E*Q) := by
   dsimp only
@@ -279,7 +279,7 @@ theorem color_runs_bounded (P : Nat → Nat) (hP : ∀ (x : ClusterInput) (b : M
     rw [List.map_const',List.sum_replicate]
     change ys.length*(2*E+1) ≤ E*(2*E+1)
     exact Nat.mul_le_mul_right _ hL
-  obtain ⟨T,S,hfinite⟩ := colorTable_runs x hOK
+  obtain ⟨T,S,hfinite⟩ := colorTable_runs x
   have he := hr.unique hfinite
   have hf := hprefix ys List.prefix_rfl
   rw [he] at hr hf
