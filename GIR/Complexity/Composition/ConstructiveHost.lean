@@ -243,7 +243,7 @@ def wordCounterNumbered
       if narrow (parse w) then (Sum.inl (concreteCounter.init (entry w)) : concreteCounter.σ ⊕ WideState)
       else .inr (wide.init (parse w)))
     exact (cond' hn (inl' hi) (inr' hw)).congr
-      (fun w => by cases he : narrow (parse w) <;> simp [he])
+      (fun w => by cases he : narrow (parse w) <;> simp [he] <;> rfl)
   · change NumberedPolyTWitness (fun s : concreteCounter.σ ⊕ WideState =>
       s.elim (fun a => (Sum.inl (concreteCounter.step a) : concreteCounter.σ ⊕ WideState))
         (fun b => .inr (wide.step b)))

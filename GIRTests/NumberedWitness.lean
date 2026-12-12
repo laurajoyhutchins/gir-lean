@@ -12,6 +12,34 @@ private def directedW : NumberedPolyTWitness
 
 #eval directedW.labels.count
 
+-- Exercise the actual constant behind the exported decide alias, its
+-- unfolded recursor, and a Boolean conditional on a decidable predicate.
+private def decisionW : NumberedPolyTWitness
+    (fun p : Nat × Nat => decide (p.1 = p.2)) := by
+  numbered_fun
+
+private def unfoldedDecisionW : NumberedPolyTWitness
+    (fun p : Nat × Nat => decide (p.1 = p.2)) := by
+  unfold Decidable.decide
+  numbered_fun
+
+private def conditionalW : NumberedPolyTWitness
+    (fun p : Nat × Nat => if p.1 < p.2 then p.1 else p.2) := by
+  numbered_fun
+
+example : PolyT (fun p : Nat × Nat => decide (p.1 = p.2)) :=
+  decisionW.witness.toPolyT
+
+example : PolyT (fun p : Nat × Nat => decide (p.1 = p.2)) :=
+  unfoldedDecisionW.witness.toPolyT
+
+example : PolyT (fun p : Nat × Nat => if p.1 < p.2 then p.1 else p.2) :=
+  conditionalW.witness.toPolyT
+
+#eval decisionW.labels.count
+#eval unfoldedDecisionW.labels.count
+#eval conditionalW.labels.count
+
 private def additionW : NumberedPolyTWitness (fun p : Nat × Nat => p.1+p.2) :=
   add (fst id') (snd id')
 

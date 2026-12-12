@@ -160,7 +160,7 @@ private def lastArgs (e : Expr) (n : Nat) : Array Expr :=
   let a := e.getAppArgs
   a.extract (a.size-n) a.size
 
-private def decision (p : Expr) : MetaM Expr := mkAppM `decide #[p]
+private def decision (p : Expr) : MetaM Expr := mkAppM ``Decidable.decide #[p]
 
 private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
   if fuel == 0 then throwError "numbered compiler: expression too deep"
@@ -271,7 +271,20 @@ private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
       | `Bool.xor => binary "xor'"
       | `BEq.beq => binary "beq'"
       | `bne => binary "bne'"
-      | `decide => decideOp body.getAppArgs[0]!
+      | ``Decidable.decide => decideOp body.getAppArgs[0]!
+      | `Decidable.rec =>
+        -- The actual core expansion of decide can appear after unfolding a
+        -- client definition. Accept only its canonical Boolean observation;
+        -- arbitrary dependent recursors are not compiler rules.
+        let d := body.getAppArgs.back!
+        let t ← whnf (← inferType d)
+        unless t.getAppFn.isConstOf ``Decidable do
+          throwError "numbered compiler: malformed Decidable.rec {body}"
+        let p := t.getAppArgs[0]!
+        let expected := mkApp2 (mkConst ``Decidable.decide) p d
+        unless ← isDefEq body expected do
+          throwError "numbered compiler: unsupported dependent decision {body}"
+        decideOp p
       | `cond | `Bool.cond => call "cond'" (lastArgs body 3)
       | `ite =>
         let a := body.getAppArgs

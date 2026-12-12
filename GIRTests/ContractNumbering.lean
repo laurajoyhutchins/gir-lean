@@ -1,4 +1,5 @@
 import GIR.Complexity.Composition.ContractMachine
+import ToTuring.Machine.Host
 
 namespace GIRTests.ContractNumbering
 open Groundwork Groundwork.TM Groundwork.TM.ContractMachine Turing GIR.Contract.V1
@@ -10,7 +11,7 @@ private def unitLabels : Unit ≃ Fin 1 where
   right_inv := by intro i; fin_cases i <;> rfl
 
 private def identityProgram : Program :=
-  numberedConstructive Host.skip unitLabels
+  numberedConstructive Groundwork.Host.skip unitLabels
 
 -- These evaluate a genuinely concrete Program rather than a choice-based term.
 #guard identityProgram.stackMax == 9
