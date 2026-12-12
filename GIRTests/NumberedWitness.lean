@@ -1,4 +1,4 @@
-import GIR.Complexity.Composition.NumberedDenseTraversal
+import GIR.Complexity.Composition.NumberedMachine
 import GIR.Complexity.Composition.ConstructiveHost
 
 namespace GIRTests.NumberedWitness
@@ -27,5 +27,9 @@ example : PolyT GIR.Complexity.PolyTOccurrenceRun.preparationInput :=
 
 example : PolyT GIR.Complexity.PolyTPreparationRun.parameters :=
   GIR.Complexity.PolyTPreparationRun.parameters_numbered.witness.toPolyT
+
+-- Do not force the complete transition table during elaboration.
+example : GIR.Contract.V1.Accepts GIR.Complexity.ConstructiveHost.executableMachine :=
+  GIR.Complexity.ConstructiveHost.executableMachine_accepts
 
 end GIRTests.NumberedWitness
