@@ -17,12 +17,14 @@ The original algorithm is due to Noam Mazor and Rafael Pass, [Counting from Geog
 
 ## Main theorem
 
-The canonical proof was locally replayed and fully qualified in hosted CI on 11 December 2026, then merged into `main` in [PR #258](https://github.com/laurajoyhutchins/gir-lean/pull/258). The [principal declaration](GIR/Complexity/Composition/PolyTFinalTheorem.lean) is
+The canonical proof was locally replayed and fully qualified in hosted CI on 11 December 2026, then merged into `main` in [PR #258](https://github.com/laurajoyhutchins/gir-lean/pull/258). The [principal declaration](GIR/Complexity/Composition/PolyTFinalTheorem.lean) states the existence result directly (using the frozen contract namespace):
 
 ~~~lean
-GIR.Complexity.PolyTFinalTheorem.theMachine_accepts :
-  GIR.Contract.V1.Accepts GIR.Complexity.PolyTFinalTheorem.theMachine
+theorem exists_subexponential_countSAT :
+    ∃ M : Program, ExactOn M (fun _ => True) ∧ UniformOn M width3
 ~~~
+
+Its fully qualified name is `GIR.Complexity.PolyTFinalTheorem.exists_subexponential_countSAT`. The witness is `theMachine`, with correctness and uniform complexity certified by `theMachine_accepts`. The existential theorem is a direct consequence of that previously qualified witness; the historical qualification below applies to the earlier named-machine theorem, not a new replay of this declaration.
 
 The [acceptance contract](research/contract/FrozenContract.lean) asserts one fixed finite Boolean-stack program that returns the exact model count of every finite CNF and, on all width-at-most-three CNFs with `n` declared variables and encoding length `L`, has worst-case time bounded by `C * (L+1)^d * 2^ceil(p*n/q)` for every positive rational rate `p/q`. The program is selected before the rate. This implies a deterministic subexponential 3-SAT decision algorithm if the formalization and machine-model correspondence are sound.
 

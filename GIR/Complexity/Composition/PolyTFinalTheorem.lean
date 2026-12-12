@@ -27,6 +27,13 @@ theorem theMachine_accepts : Accepts theMachine := by
     (fun F steps stateSize count hRun => hCompiled (encodeCNF F) steps stateSize count hRun)
 
 #print axioms wordCounter_compiles_with_polynomial_overhead
+/-- A single finite deterministic program counts all finite CNFs exactly
+and runs uniformly subexponentially on all CNFs of width at most three. -/
+theorem exists_subexponential_countSAT :
+    ∃ M : Program, ExactOn M (fun _ => True) ∧ UniformOn M width3 :=
+  ⟨theMachine, theMachine_accepts⟩
+
+#print axioms exists_subexponential_countSAT
 #print axioms theMachine
 #print axioms theMachine_accepts
 end GIR.Complexity.PolyTFinalTheorem

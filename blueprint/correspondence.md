@@ -1,6 +1,11 @@
 # Formal correspondence and qualification
 
-The frozen 11 December 2026 proof closure contains
+The headline theorem (with the frozen contract namespace open) is
+
+    theorem exists_subexponential_countSAT :
+        ∃ M : Program, ExactOn M (fun _ => True) ∧ UniformOn M width3
+
+Its fully qualified name is `GIR.Complexity.PolyTFinalTheorem.exists_subexponential_countSAT`. It follows directly from the named-machine witness and acceptance theorem in the frozen 11 December 2026 proof closure:
 
     GIR.Complexity.PolyTFinalTheorem.theMachine_accepts :
       GIR.Contract.V1.Accepts GIR.Complexity.PolyTFinalTheorem.theMachine
@@ -25,7 +30,7 @@ The manuscript uses mathematical statements with their full hypotheses. The foll
 | Actual exact leaf and DFS | PolyTLeafRun.geographicLeaf_exact_subexponential, PolyTDFS.sparsifiedCounter_exact_subexponential |
 | Raw input counter | PolyTContractCounter.wordCounter_exact_subexponential_on_width3, wordCounter_exact_above_width3 |
 | Operational lowering | PolyTFrozenLowering.exists_compiled_program_with_polynomial_overhead, PolyTUniformHost.host_cost_le |
-| Fixed named machine and uniform acceptance | PolyTFinalTheorem.wordCounter_compiles_with_polynomial_overhead, theMachine_accepts |
+| Fixed named machine and uniform acceptance | PolyTFinalTheorem.wordCounter_compiles_with_polynomial_overhead, theMachine_accepts, exists_subexponential_countSAT |
 
 Abbreviated namespaces above are expanded by the source paths in the reviewer guide. The final acceptance lemma has no undischarged hypotheses. The named machine's definition uses classical choice; an extracted executable is not part of the frozen evidence.
 
