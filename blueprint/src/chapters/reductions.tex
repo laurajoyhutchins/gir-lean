@@ -68,7 +68,7 @@ formalization \cite{OpenAILean2026}.
 \uses{lem:disjoint-count,thm:counting-correctness}
 The width-three sparsification implementation uses deterministic
 disjoint branching, normalization preserving the declared universe,
-canonical terminal serialization, and occurrence reduction.
+typed terminal admission, and occurrence reduction.
 For threshold \(M\geq2\), each terminal formula has a reduced
 variable count at most \(4M^2n\), and its contribution is its
 exact geographic count multiplied by the power of two for unused
@@ -77,9 +77,8 @@ variables. Empty and zero-variable formulas are treated exactly.
 \begin{proof}
 At a branching node the two disjoint children partition the
 satisfying assignments, so the sum of the pending counts and the
-accumulated terminal total is invariant. At a terminal, canonical
-serialization preserves the finite clause set and has no duplicated
-literal or clause slots. The terminal literal-degree bound at width
+accumulated terminal total is invariant. At a terminal, the typed normalization invariant preserves the
+finite clause set and excludes duplicated literal or clause slots. The terminal literal-degree bound at width
 three is \(4M^2\) per variable; summing over the declared variables
 bounds the occurrence allocation. The occurrence-copy bijection
 restores unused-variable multiplicity and guarantees graph admission.
@@ -90,32 +89,33 @@ The traversal stops on an empty frontier and preserves the invariant.
 \begin{proposition}[Exact disjoint counting sparsification]
 \label{prop:exact-sparsification}
 \uses{prop:reduction,thm:counting-correctness}
-\lean{GIR.SAT.Sparsification.countWithSparsification_eq_some_rawCount,GIR.SAT.Sparsification.canonical_terminal_contract,GIR.SAT.Sparsification.countWithSparsification_actual_visit_bound}
+\lean{GIR.Complexity.PolyTDFS.concreteCounter_raw_runs_uniform,GIR.SAT.Sparsification.canonical_terminal_contract,GIR.Complexity.PolyTDFS.scheduled_visits_le}
 For a raw width-at-most-three CNF on \(n\) declared variables,
-\(M\geq2\), and valid scheduled counting parameters, the actual
-deterministic disjoint traversal returns the exact model count.
-At every canonical terminal the occurrence reduction has at most
-\(4M^2n\) variables, admits the bounded-degree graph contract,
-and preserves the count with multiplier \(2^{u}\) for unused
-variables. For positive rational \(\sigma\), choose the upstream
-computable threshold \(M=M(3,\sigma)\). The completed nonidle
-controller visits are at most
+the canonical typed counter returns the exact model count.
+At every canonical terminal with threshold \(M\geq2\), the
+occurrence reduction has at most \(4M^2n\) variables, admits
+the bounded-degree graph contract, and preserves the count
+with multiplier \(2^u\) for unused variables.
+For the internally chosen threshold and schedule scale \(s(n)\),
+the concrete derivation has at most
 \[
- (D(3,M)n+1)^2\,2^{\sigma n},
+ ((4+12\cdot256(n+3)^2)n+1)^2\,2^{\lfloor n/s(n)\rfloor+1}
 \]
-where \(D\) is the upstream depth constant.
+nodes. The typed run has both step and state-size bounds of the
+form \(K(n+2)^d2^{H(n)}\), where \(H\) is sublinear and \(K,d\)
+are fixed.
 \end{proposition}
 \begin{proof}
 The pinned disjoint branch partition preserves frontier mass and
-the width invariant. Canonical serialization preserves the typed
+the width invariant. Typed normalization preserves the represented
 CNF and eliminates duplicate slots. The terminal density bound
 therefore bounds the native occurrence-copy reduction, whose
 exact multiplicity and graph admission are already proved.
-The native scheduled exact-count theorem discharges the leaf
-contract. The upstream rational-rate finished-run bound and
-uniqueness of the completed nonidle trace give the stated visit
-bound for the automatically fueled computation. This is a
-controller-step bound, not a bit-time bound.
+The typed geographic leaf counter discharges the leaf contract.
+The scheduled derivation bound controls the traversal, and the
+typed DFS run theorem composes this bound with the exact leaf
+runs and their state-size bounds. The derivation is a proof
+witness, not an extra input or externally supplied fuel.
+The operational lowering and final uniform machine bound are
+established in the subsequent chapters.
 \end{proof}
-
-The exact sparsification declarations are now integrated in main (\#10). The visit bound is not a machine-time bound.

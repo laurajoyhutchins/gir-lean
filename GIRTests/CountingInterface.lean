@@ -11,7 +11,6 @@ namespace GIRTests
 #check GIR.SAT.Occurrence.countWithOccurrenceReduction
 #check GIR.SAT.Sparsification.countSparsificationLeaf
 #check GIR.SAT.Sparsification.countCanonicalSparsificationLeaf
-#check GIR.SAT.Sparsification.countWithSparsification
 
 example : GIR.Counting.countGeographicScheduled 0 1 2 0 [] = none := by decide
 example : GIR.SAT.Occurrence.countWithOccurrenceReduction 1 3 2 0 [[(0, true)]] = none := by decide

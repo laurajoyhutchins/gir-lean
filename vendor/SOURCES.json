@@ -7,11 +7,7 @@
     "roots": {
       "lean/OAI/Algorithms/SubexponentialSAT/ExecQuantitativeSparsify.lean": "b20c2936800f976fea1035def1727e85070e4ee9",
       "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/CNFNormalize.lean": "ef06070f3066e2c76aa5bbbcc6ad8f2f7e415a97",
-      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseBudget.lean": "3677753d962ad538efca9704f74d1edbf6578be7",
-      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseCountProgram.lean": "f53823cc760fc6241faffb6f7800d76696d5b7e0",
-      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/EncodingBounds.lean": "fcc9b4bb205c796d2352e27e976927ec7791f507",
-      "lean/OAI/Algorithms/SubexponentialSAT/BinaryArithmetic.lean": "d0e68bf4bda1c34464e5e25f08e8f51d3ba6f66d",
-      "lean/OAI/Algorithms/SubexponentialSAT/ProgramEncoding.lean": "813383192a0dedb8f34ad7f4e5f9b86d52a03f0c"
+      "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseBudget.lean": "3677753d962ad538efca9704f74d1edbf6578be7"
     },
     "modules": {
       "vendor/OAI/Algorithms/SubexponentialSAT/Algorithm.lean": "52f4a8a1ceaad484b64faca8338b30e19f9dafa3",
@@ -885,6 +881,26 @@
       "originalBlob": "2c9b093c91aaa6516768d99d01321ff20f3bb825",
       "lastActiveBlob": "2c9b093c91aaa6516768d99d01321ff20f3bb825",
       "reason": "Outside the retained mathematical sparsification/serialization import closure; the canonical PolyT compiler replaces the historical machine path."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/ProgramEncoding.lean": {
+      "originalBlob": "813383192a0dedb8f34ad7f4e5f9b86d52a03f0c",
+      "lastActiveBlob": "813383192a0dedb8f34ad7f4e5f9b86d52a03f0c",
+      "reason": "Typed contraction batches use native exponent/integer pairs; no serialized record codec is needed."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/BinaryArithmetic.lean": {
+      "originalBlob": "d0e68bf4bda1c34464e5e25f08e8f51d3ba6f66d",
+      "lastActiveBlob": "6eb7f534331d275ca351375c62748221e71c9b1e",
+      "reason": "Typed contraction batches use native exponent/integer pairs; no serialized record codec is needed."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseCountProgram.lean": {
+      "originalBlob": "f53823cc760fc6241faffb6f7800d76696d5b7e0",
+      "lastActiveBlob": "a919c18bf84934d4b3a61896b31cc9ff48cfe97c",
+      "reason": "Historical fuel-based DFS retired; #277 declaration audit found no acceptance-reachable declarations in this module."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/EncodingBounds.lean": {
+      "originalBlob": "fcc9b4bb205c796d2352e27e976927ec7791f507",
+      "lastActiveBlob": "db2b39e6099acdd2541dd7c08b7a6a3946e33392",
+      "reason": "Historical fuel-based DFS retired; #277 declaration audit found no acceptance-reachable declarations in this module."
     }
   },
   "localExtractions": {
@@ -915,50 +931,6 @@
       ],
       "reason": "Retain the exact canonical list serializer, code correspondence, length and set lemmas; remove the historical executable decision sparsifier and its machine-dependent resource proofs.",
       "extractedBlob": "f3ace82d8f731a8388a9ad2126b707df447be2e9"
-    },
-    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/EncodingBounds.lean": {
-      "originalBlob": "fcc9b4bb205c796d2352e27e976927ec7791f507",
-      "archive": "vendor/provenance/EncodingBounds.lean.txt",
-      "retainedLineRanges": [
-        [
-          7,
-          8
-        ],
-        [
-          59,
-          109
-        ]
-      ],
-      "additionalImports": [
-        "OAI.Algorithms.SubexponentialSAT.Encoding",
-        "OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseBudget"
-      ],
-      "reason": "Retain empty/zero-variable count and mathematical encoding-size inequalities; remove the custom binary arithmetic dependency and count-word routines.",
-      "extractedBlob": "db2b39e6099acdd2541dd7c08b7a6a3946e33392"
-    },
-    "vendor/OAI/Algorithms/SubexponentialSAT/BinaryArithmetic.lean": {
-      "originalBlob": "d0e68bf4bda1c34464e5e25f08e8f51d3ba6f66d",
-      "extractedBlob": "6eb7f534331d275ca351375c62748221e71c9b1e",
-      "archive": "vendor/provenance/BinaryArithmetic.lean.txt",
-      "retainedLineRanges": [
-        [
-          5,
-          5
-        ],
-        [
-          14,
-          136
-        ],
-        [
-          457,
-          459
-        ]
-      ],
-      "additionalImports": [
-        "OAI.Algorithms.SubexponentialSAT.LeanCompat",
-        "Mathlib.Tactic.Ring"
-      ],
-      "reason": "Retain mathematical little-endian data functions and correctness/length lemmas, not machine configurations, traces or event accounting."
     }
   },
   "retiredExtractions": {
@@ -1015,6 +987,52 @@
       ],
       "reason": "Keep finite binary modular arithmetic and its actual event bounds; remove the unrelated geometric ring-expression suffix.",
       "retiredFromCommit": "735882047f70b3e7fdfee1cfb1b4b049c0ae8aad"
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/BinaryArithmetic.lean": {
+      "originalBlob": "d0e68bf4bda1c34464e5e25f08e8f51d3ba6f66d",
+      "extractedBlob": "6eb7f534331d275ca351375c62748221e71c9b1e",
+      "archive": "vendor/provenance/BinaryArithmetic.lean.txt",
+      "retainedLineRanges": [
+        [
+          5,
+          5
+        ],
+        [
+          14,
+          136
+        ],
+        [
+          457,
+          459
+        ]
+      ],
+      "additionalImports": [
+        "OAI.Algorithms.SubexponentialSAT.LeanCompat",
+        "Mathlib.Tactic.Ring"
+      ],
+      "reason": "Retain mathematical little-endian data functions and correctness/length lemmas, not machine configurations, traces or event accounting.",
+      "retiredFromCommit": "4883e812f942b8fcba6f3f90b8c1bf813e964004"
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/EncodingBounds.lean": {
+      "originalBlob": "fcc9b4bb205c796d2352e27e976927ec7791f507",
+      "archive": "vendor/provenance/EncodingBounds.lean.txt",
+      "retainedLineRanges": [
+        [
+          7,
+          8
+        ],
+        [
+          59,
+          109
+        ]
+      ],
+      "additionalImports": [
+        "OAI.Algorithms.SubexponentialSAT.Encoding",
+        "OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseBudget"
+      ],
+      "reason": "Retain empty/zero-variable count and mathematical encoding-size inequalities; remove the custom binary arithmetic dependency and count-word routines.",
+      "extractedBlob": "db2b39e6099acdd2541dd7c08b7a6a3946e33392",
+      "retiredFromCommit": "6f0873bc1508cb60f827b433dc9b545da4895211"
     }
   }
 }

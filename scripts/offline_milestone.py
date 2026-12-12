@@ -21,8 +21,8 @@ PROFILES = {
     'algebra': ['GIRTests.Algebra'],
     'finite-search': ['GIR.Foundations.FiniteSearch'],
     'exact-leaf': ['GIR.Results.ExactLeaf', 'GIRTests.ExactLeaf'],
-    'sparsification': ['GIR.Results.ExactSparsification', 'GIRTests.Sparsification'],
-    'section46': ['GIR.Complexity.Mathematical.Section46'],
+    'sparsification': ['GIR.Results.ExactSparsification', 'GIRTests.CountingInterface'],
+    'producer-resources': ['GIR.Complexity.Composition.PolyTPreparedDimensions', 'GIRTests.PolyTPreparedResource'],
     'full': ['GIR', 'GIRTests'],
 }
 SIDECARS = ('.olean', '.olean.private', '.olean.server', '.ir', '.ir.sig')

@@ -5,8 +5,14 @@ from collections import Counter, defaultdict
 import csv
 from pathlib import Path
 
-TAGS = {"machine", "acceptance", "typed", "typed_uniform", "reference_exact", "reference_charge"}
 ACCEPTANCE = "GIR.Complexity.PolyTFinalTheorem."
+ROOTS = {
+    "machine": ACCEPTANCE + "theMachine",
+    "acceptance": ACCEPTANCE + "theMachine_accepts",
+    "typed": "GIR.Complexity.PolyTContractCounter.wordCounter",
+    "typed_uniform": "GIR.Complexity.PolyTDFS.concreteCounter_raw_runs_uniform",
+}
+TAGS = set(ROOTS)
 REQUIRED = {
     ACCEPTANCE + "theMachine",
     ACCEPTANCE + "theMachine_accepts",
@@ -32,7 +38,7 @@ def read_inventory(path):
                 continue
             typ, *v = row
             if typ == "schema":
-                require(schema is None and v == ["2"], "unexpected schema")
+                require(schema is None and v == ["3"], "unexpected schema")
                 schema = v[0]
             elif typ == "decl":
                 mod, name, kind = v
@@ -55,8 +61,9 @@ def read_inventory(path):
                 totals[tag] = (int(local), int(total), set(filter(None, axioms.split(","))))
             else:
                 raise ValueError("unknown record: " + typ)
-    require(schema == "2", "missing schema")
+    require(schema == "3", "missing schema")
     require(set(roots) == set(totals) == set(nodes) == TAGS, "incomplete root inventory")
+    require(roots == ROOTS, "unexpected root declaration names")
     require(set(edges) <= TAGS, "unexpected edge tag")
     require(bool(catalog), "empty declaration catalog")
     for tag in TAGS:
@@ -76,7 +83,6 @@ def read_inventory(path):
 
 def summarize(catalog, roots, totals, nodes, out):
     accepted = nodes["acceptance"]
-    reference = nodes["reference_exact"] | nodes["reference_charge"]
     typed = nodes["typed"] | nodes["typed_uniform"]
     require(typed <= accepted, "expected typed algorithm not in acceptance closure")
     modules = defaultdict(set)
@@ -88,21 +94,21 @@ def summarize(catalog, roots, totals, nodes, out):
         w.writerow(["module", "name", "kind", "classification", *sorted(TAGS)])
         for name, (mod, kind) in sorted(catalog.items(), key=lambda p: (p[1][0], p[0])):
             cls = ("machine" if name in nodes["machine"] else "acceptance-only" if name in accepted
-                   else "reference-only" if name in reference else "outside-selected-roots")
+                   else "outside-acceptance")
             w.writerow([mod, name, kind, cls, *(int(name in nodes[t]) for t in sorted(TAGS))])
     with (out / "modules.tsv").open("w", encoding="utf-8", newline="") as f:
         w = csv.writer(f, delimiter="\t", lineterminator="\n")
-        w.writerow(["module", "catalog", "acceptance", "machine", "reference_only", "outside_selected_roots"])
+        w.writerow(["module", "catalog", "acceptance", "machine", "typed", "typed_uniform", "outside_acceptance"])
         for mod, ns in sorted(modules.items()):
             w.writerow([mod, len(ns), len(ns & accepted), len(ns & nodes["machine"]),
-                        len((ns & reference) - accepted), len(ns - (accepted | reference))])
+                        len(ns & nodes["typed"]), len(ns & nodes["typed_uniform"]), len(ns - accepted)])
     outside = sorted(m for m, ns in modules.items() if not ns & accepted)
     zero_gir = [m for m in outside if m.startswith("GIR.")]
     zero_oai = [m for m in outside if m.startswith("OAI.")]
     group = Counter(m.split(".")[0] for m in outside)
     report = ["# Acceptance declaration closure", "",
               "Counts include generated and private declarations in the loaded environment.",
-              "Outside the selected roots means **not reachable in this inventory**, not safe to delete.",
+              "Outside acceptance means **not reachable from the named acceptance theorem**, not safe to delete.",
               "Elaboration, instances, syntax extensions, build targets, tests and public APIs remain separate obligations.",
               "", "| Root | Repository declarations | All reachable declarations |",
               "|---|---:|---:|"]
@@ -111,7 +117,6 @@ def summarize(catalog, roots, totals, nodes, out):
         report.append(f"| {t} | {local} | {total} |")
     report += ["", f"- Catalog: {len(catalog)} declarations across {len(modules)} modules.",
                f"- Acceptance-only (excluding machine closure): {len(accepted - nodes['machine'])}.",
-               f"- Reference-only: {len(reference - accepted)}.",
                f"- Outside acceptance closure: {len(catalog) - len(accepted)} declarations; {len(outside)} modules with zero reachable declarations.",
                f"- Zero-acceptance module groups: {dict(sorted(group.items()))}.",
                "", "## GIR modules with no acceptance-reachable declarations", ""]

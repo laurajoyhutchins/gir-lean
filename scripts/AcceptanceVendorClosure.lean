@@ -14,9 +14,7 @@ private def auditRoots : Array (String × Name) := #[
   ("machine", `GIR.Complexity.PolyTFinalTheorem.theMachine),
   ("acceptance", `GIR.Complexity.PolyTFinalTheorem.theMachine_accepts),
   ("typed", `GIR.Complexity.PolyTContractCounter.wordCounter),
-  ("typed_uniform", `GIR.Complexity.PolyTDFS.concreteCounter_raw_runs_uniform),
-  ("reference_exact", `GIR.SAT.Sparsification.uniformCount_exact),
-  ("reference_charge", `GIR.Complexity.Mathematical.UniformResourceEnvelope.uniform_polynomial_charged_count)
+  ("typed_uniform", `GIR.Complexity.PolyTDFS.concreteCounter_raw_runs_uniform)
 ]
 
 private def owner (env : Environment) (n : Name) : Option Name :=
@@ -62,7 +60,7 @@ set_option maxHeartbeats 0 in
 set_option maxRecDepth 4096 in
 run_cmd do
   let env ← getEnv
-  let mut lines : Array String := #["schema\t2"]
+  let mut lines : Array String := #["schema\t3"]
   let catalog := env.constants.fold (fun acc name _ =>
     if internal env name then acc.push name else acc) (#[] : Array Name)
   let mut catalogSet : Std.HashSet Name := {}
