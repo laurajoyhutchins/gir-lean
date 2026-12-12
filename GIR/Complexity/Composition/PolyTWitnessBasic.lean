@@ -84,6 +84,14 @@ def prodMk {f : α → β} {g : α → γ} (hf : PolyTWitness f) (hg : PolyTWitn
     rw [len_pair]
     omega
 
+/-- Compile a let-binding: compute f once, retain the input and consume the
+result through a context/value pair. In contrast, using hf at each syntactic
+occurrence of f duplicates the machine computation. -/
+def letIn {f : α → β} {k : α → β → γ}
+    (hf : PolyTWitness f) (hk : PolyTWitness (fun p : α × β => k p.1 p.2)) :
+    PolyTWitness (fun x => k x (f x)) :=
+  comp hk (prodMk id' hf)
+
 private def fst0 : PolyTWitness (fun p : β × γ => p.1) := by
   refine PolyTWitness.of ((unconsF.seq swapF).seq dropF) (t := fun n => (2 * n + 6) + (2 * n + 4) + (n + 1)) (s := fun n => n)
     (((pb_lin 2 6 PBWitness.id').add (pb_lin 2 4 PBWitness.id')).add (PBWitness.id'.add (PBWitness.const 1))) PBWitness.id' ?_ ?_

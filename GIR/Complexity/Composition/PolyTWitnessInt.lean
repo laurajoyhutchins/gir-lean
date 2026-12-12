@@ -27,7 +27,7 @@ def natAbs {f : α → ℤ} (hf : PolyTWitness f) :
 def mkZ' {s : α → Bool} {n : α → ℕ} (hs : PolyTWitness s) (hn : PolyTWitness n) :
     PolyTWitness (fun x => PolyT.mkZ (s x) (n x)) := by
   let h : PolyTWitness (fun x => (s x && decide (n x ≠ 0), n x)) :=
-    prodMk (and' hs (decide_ne hn (const 0))) hn
+    comp (prodMk (and' (fst id') (decide_ne (snd id') (const 0))) (snd id')) (prodMk hs hn)
   refine of_wd h id (fun _ => rfl) fun x => ?_
   rw [wd_int]
   change wd (PolyT.sgn (PolyT.mkZ (s x) (n x)), (PolyT.mkZ (s x) (n x)).natAbs) = _

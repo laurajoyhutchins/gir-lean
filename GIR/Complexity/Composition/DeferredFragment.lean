@@ -18,6 +18,11 @@ structure DeferredFrag (Γ : K → Type) (σ : Type) where
 
 namespace DeferredFrag
 
+private theorem frag_eq_same {L : Type} (f g : Fintype L) (e : L)
+    (m n : L → TM2.Stmt Γ L σ) (h : ∀ l, m l = n l) :
+    (⟨L, f, e, m⟩ : Frag Γ σ) = ⟨L, g, e, n⟩ := by
+  rw [Subsingleton.elim f g, funext h]
+
 def force (P : DeferredFrag Γ σ) : Frag Γ σ where
   Λ := P.Λ
   fin := P.finiteLabels ()
@@ -47,7 +52,9 @@ def seq (P Q : DeferredFrag Γ σ) : DeferredFrag Γ σ where
   cases P
   cases Q
   unfold seq force Frag.seq
-  rfl
+  apply frag_eq_same
+  intro l
+  cases l <;> rfl
 
 def ofStmt (q : TM2.Stmt Γ Empty σ) : DeferredFrag Γ σ where
   Λ := Unit
@@ -75,7 +82,9 @@ def branch (q : TM2.Stmt Γ Bool σ) (P Q : DeferredFrag Γ σ) : DeferredFrag �
   cases P
   cases Q
   unfold branch force Frag.branch
-  rfl
+  apply frag_eq_same
+  intro l
+  rcases l with l | (l | l) <;> rfl
 
 def loop (q : TM2.Stmt Γ Unit σ) (B : DeferredFrag Γ σ) : DeferredFrag Γ σ where
   Λ := Unit ⊕ B.Λ
@@ -91,7 +100,9 @@ def loop (q : TM2.Stmt Γ Unit σ) (B : DeferredFrag Γ σ) : DeferredFrag Γ σ
     (loop q B).force = Frag.loop q B.force := by
   cases B
   unfold loop force Frag.loop
-  rfl
+  apply frag_eq_same
+  intro l
+  cases l <;> rfl
 
 /-- The transition function does not depend on the enumeration at all. -/
 def step (P : DeferredFrag Γ σ) : TM2.Cfg Γ P.Λ σ → Option (TM2.Cfg Γ P.Λ σ) :=

@@ -55,13 +55,16 @@ def bitRun' {φ : Bool × Bool × Bool → Bool × Bool} (hφ : PolyTWitness φ)
       let u' := fst (snd state)
       let v' := fst (snd (snd state))
       let r := comp hφ (prodMk (fst state) (prodMk (headD u' (const false)) (headD v' (const false))))
-      exact prodMk (fst r) (prodMk (tail u') (prodMk (tail v') (cons' (snd r) (snd (snd (snd state))))))
+      exact letIn r (prodMk (fst (snd id'))
+        (prodMk (comp (tail u') (fst id'))
+          (prodMk (comp (tail v') (fst id'))
+            (cons' (snd (snd id')) (comp (snd (snd (snd state))) (fst id'))))))
     · intro x s e he
       have hb : ∀ b : Bool, len b = 1 := fun _ => rfl
       obtain ⟨c, u, v, out⟩ := s
       simp only [PolyT.bitStep, len_pair, len_bools, hb, List.length_tail, List.length_cons]
       omega
-  let h2 := prodMk (fst h) (reverse (snd (snd (snd h))))
+  let h2 := comp (prodMk (fst id') (reverse (snd (snd (snd id'))))) h
   refine h2.congr fun x => ?_
   obtain ⟨h1, h2⟩ := PolyT.foldl_bitStep φ (L x) (c x) (u x) (v x) []
   rw [h1, h2]; simp
@@ -71,9 +74,11 @@ def add_aux {f g : α → ℕ} (hf : PolyTWitness f) (hg : PolyTWitness g) : Pol
     (prodMk (or' (or' (and' (fst id') (fst (snd id'))) (and' (fst id') (snd (snd id'))))
       (and' (fst (snd id')) (snd (snd id')))) (xor' (xor' (fst id') (fst (snd id'))) (snd (snd id')))).congr
       (fun p => by rcases p with ⟨a, b, c⟩; cases a <;> cases b <;> cases c <;> rfl)
-  let h := bitRun' hφ (L := fun x => false :: (Nat.bits (f x) ++ Nat.bits (g x))) (c := fun _ => false)
-    (u := fun x => Nat.bits (f x)) (v := fun x => Nat.bits (g x)) (cons' (const false) (append (bits hf) (bits hg))) (const false) (bits hf) (bits hg)
-  exact (bval' (snd h)).congr fun x => PolyT.bval_addRun (f x) (g x)
+  let h := bitRun' hφ (L := fun p : ℕ × ℕ => false :: (Nat.bits p.1 ++ Nat.bits p.2)) (c := fun _ => false)
+    (u := fun p => Nat.bits p.1) (v := fun p => Nat.bits p.2)
+    (cons' (const false) (append (bits (fst id')) (bits (snd id')))) (const false)
+    (bits (fst id')) (bits (snd id'))
+  exact (comp (bval' (snd h)) (prodMk hf hg)).congr fun x => PolyT.bval_addRun (f x) (g x)
 
 def subRun' {f g : α → ℕ} (hf : PolyTWitness f) (hg : PolyTWitness g) :
     PolyTWitness (fun x => PolyT.subRun (f x) (g x)) := by
@@ -81,13 +86,14 @@ def subRun' {f g : α → ℕ} (hf : PolyTWitness f) (hg : PolyTWitness g) :
     (prodMk (or' (and' (not' (fst (snd id'))) (or' (snd (snd id')) (fst id')))
       (and' (snd (snd id')) (fst id'))) (xor' (xor' (fst id') (fst (snd id'))) (snd (snd id')))).congr
       (fun p => by rcases p with ⟨a, b, c⟩; cases a <;> cases b <;> cases c <;> rfl)
-  exact bitRun' hφ (L := fun x => Nat.bits (f x) ++ Nat.bits (g x)) (c := fun _ => false)
-    (u := fun x => Nat.bits (f x)) (v := fun x => Nat.bits (g x)) (append (bits hf) (bits hg))
-    (const false) (bits hf) (bits hg)
+  let h := bitRun' hφ (L := fun p : ℕ × ℕ => Nat.bits p.1 ++ Nat.bits p.2) (c := fun _ => false)
+    (u := fun p => Nat.bits p.1) (v := fun p => Nat.bits p.2)
+    (append (bits (fst id')) (bits (snd id'))) (const false) (bits (fst id')) (bits (snd id'))
+  exact comp h (prodMk hf hg)
 
 def sub_aux {f g : α → ℕ} (hf : PolyTWitness f) (hg : PolyTWitness g) : PolyTWitness (fun x => f x - g x) := by
   let h := subRun' hf hg
-  let h2 : PolyTWitness (fun x => bif (PolyT.subRun (f x) (g x)).1 then 0 else PolyT.bval (PolyT.subRun (f x) (g x)).2) := cond' (fst h) (const 0) (bval' (snd h))
+  let h2 : PolyTWitness (fun x => bif (PolyT.subRun (f x) (g x)).1 then 0 else PolyT.bval (PolyT.subRun (f x) (g x)).2) := comp (cond' (fst id') (const 0) (bval' (snd id'))) h
   refine h2.congr fun x => ?_
   obtain ⟨h1, h3⟩ := PolyT.subRun_spec (f x) (g x)
   cases hc : (PolyT.subRun (f x) (g x)).1
