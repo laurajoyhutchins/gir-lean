@@ -87,8 +87,13 @@ theorem boundedStats_poly :
   have hstep : PolyT (fun p : Input × (Nat × Nat) × Nat =>
       statsStep (top p.1) p.2.1 p.2.2) := by
     have h : PolyT (fun p : Nat × (Nat × Nat) × Nat => statsStep p.1 p.2.1 p.2.2) := by
-      unfold statsStep
-      fun_prop
+      let T := Nat × (Nat × Nat) × Nat
+      have next : PolyT (fun p : T => p.2.1.1 * (p.1-p.2.2) / (p.2.2+1)) :=
+        PolyT.div
+          (PolyT.mul (PolyT.fst (PolyT.fst (PolyT.snd PolyT.id')))
+            (PolyT.sub (PolyT.fst PolyT.id') (PolyT.snd (PolyT.snd PolyT.id'))))
+          (PolyT.add (PolyT.snd (PolyT.snd PolyT.id')) (PolyT.const 1))
+      exact PolyT.prodMk next (PolyT.add (PolyT.snd (PolyT.fst (PolyT.snd PolyT.id'))) next)
     exact PolyT.comp (g := fun p : Input × (Nat × Nat) × Nat => (top p.1,p.2))
       h (PolyT.prodMk hn (by fun_prop))
   have hf : PolyT (fun p : Input =>
