@@ -164,7 +164,8 @@ private theorem assignment_prefix (xs : List AssignmentCursor) (z : TableData) (
     (fun p hp a k ha => ⟨(advance_len a p).trans ha.1,
       (advance_mass a p D Q ha.1 (h p hp)).trans (Nat.add_le_add_right ha.2 Q)⟩)
   change _ ∧ _ ≤ mass z + GIR.ResourceAlgebra.natAdd.total (fun _ => Q) xs at hf
-  simpa only [GIR.ResourceAlgebra.total_natAdd,List.map_const',List.sum_replicate] using hf
+  rw [GIR.ResourceAlgebra.total_natAdd,List.map_const',List.sum_replicate] at hf
+  exact hf
 
 /-- All live cluster tables have fixed maximal shape and an additive
 mass bound across the *actual* assignment cursor. -/
@@ -271,7 +272,8 @@ private theorem color_prefix (xs : List ClusterInput) (z : TableData) (Q b : Nat
       rw [Nat.pow_add]
       exact (color_advance_mass y a (clusterValue y)).trans (Nat.mul_le_mul ha.2 (h y hy)))
   change _ ∧ _ ≤ 2^(b + GIR.ResourceAlgebra.natAdd.total (fun _ => Q) xs) at hf
-  simpa only [GIR.ResourceAlgebra.total_natAdd,List.map_const',List.sum_replicate] using hf
+  rw [GIR.ResourceAlgebra.total_natAdd,List.map_const',List.sum_replicate] at hf
+  exact hf
 
 /-- The actual color loop and every live coefficient table are bounded
 using the additive assignment mass and multiplicative convolution mass.
