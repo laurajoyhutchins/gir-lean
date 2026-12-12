@@ -133,9 +133,10 @@ theorem sublinear_real_bound (K d : Nat) (H : Nat → Nat)
     exact Real.rpow_le_rpow_of_exponent_le one_le_two (hb n)
   push_cast
   rw [← Real.rpow_natCast (2 : ℝ) (H n), ← Real.rpow_natCast (2 : ℝ) B]
-  calc (K : ℝ)*((n : ℝ)+2)^d*(2 : ℝ)^(H n : ℝ)
-    ≤ (K : ℝ)*((c : ℝ)*(2 : ℝ)^(δ/2*n))*((2 : ℝ)^(B : ℝ)*(2 : ℝ)^(δ/2*n)) := by
-      exact mul_le_mul (mul_le_mul_of_nonneg_left (hc n) (by positivity)) hpow
+  calc
+    (K : ℝ)*((n : ℝ)+2)^d*(2 : ℝ)^(H n : ℝ) ≤
+        (K : ℝ)*((c : ℝ)*(2 : ℝ)^(δ/2*n))*((2 : ℝ)^(B : ℝ)*(2 : ℝ)^(δ/2*n)) :=
+      mul_le_mul (mul_le_mul_of_nonneg_left (hc n) (by positivity)) hpow
         (by positivity) (by positivity)
     _ = (K : ℝ)*c*(2 : ℝ)^(B : ℝ)*(2 : ℝ)^(δ*n) := by
       rw [show δ*n = δ/2*n+δ/2*n by ring, Real.rpow_add two_pos]

@@ -76,49 +76,34 @@ theorem exists_standard_decider :
   letI : IsPolyT standardCounter := standardCompiler
   obtain ⟨P,c,hlower⟩ := exists_contract_lower standardCounter
   obtain ⟨K,d,H,hH,hr⟩ := standard_runs
-  let e := d+4
-  let J := K+28
-  refine ⟨P,c*(J+1)^(c+1),(e+1)*(c+1),fun n => H n+c*H n,
+  let D := (d+1)*(c+1)
+  refine ⟨P,c*(K+1)^(c+1)*27^D,4*D,fun n => H n+c*H n,
     sublinearExponent_add hH (sublinearExponent_mul c hH),?_⟩
   intro n φ hφ
+  let L := (Sat3.enc φ).length
   let B := K*(n+2)^d*2^(H n)
   have run := hlower (Sat3.enc φ) B B (decisionValue (cnfCount ⟨n,φ⟩)) (hr n φ hφ)
   rw [decision_answer] at run
   refine ⟨decide (0 < cnfCount ⟨n,φ⟩),by rw [decide_eq_true_iff,count_pos_iff_satisfiable],?_⟩
   obtain ⟨r⟩ := run
   refine ⟨⟨r.toEvalsTo,r.steps_le_m.trans ?_⟩⟩
-  have hL := Decode.length_enc_succ_le hφ
-  have he : (n+2)^d ≤ (n+2)^e := Nat.pow_le_pow_right (by omega) (by unfold e; omega)
-  have he4 : (n+2)^4 ≤ (n+2)^e := Nat.pow_le_pow_right (by omega) (by unfold e; omega)
-  have hB : B ≤ K*(n+2)^e*2^(H n) := Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ he)
-  have hpos : 1 ≤ (n+2)^e*2^(H n) := Nat.mul_pos (Nat.pow_pos (by omega)) (Nat.two_pow_pos _)
-  have hL' : (Sat3.enc φ).length+1 ≤ 25*((n+2)^e*2^(H n)) :=
-    hL.trans (Nat.mul_le_mul_left _ (he4.trans (Nat.le_mul_of_pos_right _ (Nat.two_pow_pos _))))
-  have h1 : B+1 ≤ (J+1)*(n+2)^(e+1)*2^(H n) := by
-    have h := Nat.mul_le_mul_right (2^(H n)) (Nat.mul_le_mul_left (J+1)
-      (Nat.pow_le_pow_right (by omega : 0 < n+2) (Nat.le_succ e)))
-    apply le_trans _ h
-    unfold J
-    rw [show (K+28+1)*(n+2)^e*2^(H n) = K*(n+2)^e*2^(H n)+29*((n+2)^e*2^(H n)) by ring]
-    omega
-  have h2 : (Sat3.enc φ).length+B+1 ≤ (J+1)*(n+2)^(e+1)*2^(H n) := by
-    have h := Nat.mul_le_mul_right (2^(H n)) (Nat.mul_le_mul_left (J+1)
-      (Nat.pow_le_pow_right (by omega : 0 < n+2) (Nat.le_succ e)))
-    apply le_trans _ h
-    unfold J
-    rw [show (K+28+1)*(n+2)^e*2^(H n) = K*(n+2)^e*2^(H n)+29*((n+2)^e*2^(H n)) by ring]
-    omega
-  calc c*(B+1)*((Sat3.enc φ).length+B+1)^c ≤
-      c*((J+1)*(n+2)^(e+1)*2^(H n))*((J+1)*(n+2)^(e+1)*2^(H n))^c :=
-        Nat.mul_le_mul (Nat.mul_le_mul_left _ h1) (Nat.pow_le_pow_left h2 _)
-    _ = _ := by
-      simp only [Nat.mul_pow, ← pow_mul]
-      rw [show (J+1)^(c+1) = (J+1)^c*(J+1) by rw [pow_succ],
-        show (n+2)^((e+1)*(c+1)) = (n+2)^((e+1)*c)*(n+2)^(e+1) by
-          rw [Nat.mul_add, Nat.mul_one, pow_add],
-        show (2:Nat)^(H n+c*H n) = 2^(H n)*2^(H n*c) by
-          rw [Nat.mul_comm c (H n), pow_add]]
-      ac_rfl
+  have hB : B ≤ K*(n+L+3)^d*2^(H n) :=
+    Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
+  have hb := host_bound K d c n L B B (H n) (H n) hB hB
+  have hL : L+1 ≤ 25*(n+2)^4 := Decode.length_enc_succ_le hφ
+  have hn : n+2 ≤ (n+2)^4 := Nat.le_self_pow (by decide) _
+  have hX : n+L+3 ≤ 27*(n+2)^4 := by omega
+  have hpow : (n+L+3)^D ≤ 27^D*(n+2)^(4*D) := by
+    calc
+      _ ≤ (27*(n+2)^4)^D := Nat.pow_le_pow_left hX _
+      _ = _ := by rw [Nat.mul_pow, ← pow_mul]
+  refine hb.trans ?_
+  change c*(K+1)^(c+1)*(n+L+3)^D*2^(H n+c*H n) ≤
+    c*(K+1)^(c+1)*27^D*(n+2)^(4*D)*2^(H n+c*H n)
+  calc
+    _ ≤ c*(K+1)^(c+1)*(27^D*(n+2)^(4*D))*2^(H n+c*H n) :=
+      Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ hpow)
+    _ = _ := by ring
 
 /-- The conventional vendored ETH predicate, unchanged. -/
 theorem eth_is_false : ¬ Sat3.ETH_TM := by
