@@ -83,8 +83,6 @@ def choiceNextOption (c : ChoiceControl) : Option ChoiceControl := cursorStart c
 def choicePayload (c : ChoiceControl) : Option (List Nat) :=
   if c.2.2.2.1 && c.1.isEmpty then some c.2.2.1.reverse else none
 
-/-- Transport the selected payload list of the actual cursor, without
-allocating that list in the executable. -/
 /-- General ordered Cartesian list used solely as an induction witness. -/
 abbrev choices := @GIR.cartesianWords
 
