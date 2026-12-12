@@ -122,7 +122,8 @@ theorem sparsifiedCounter_exact_subexponential :
       have hE : K*(size (leafInput x)+2)^d*2^(H n) ≤ K*(P+2)^d*2^(H n) :=
         Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
       have run' := visit_leaf_runs PolyTLeafRun.geographicLeaf x hs run
-      have he : (GIR.SAT.Occurrence.models (leafInput x).1.length (leafInput x).2).length = score x := by
+      have he : PolyTLeafRun.leafModelCount (leafInput x) = score x := by
+        change (GIR.SAT.Occurrence.models (leafInput x).1.length (leafInput x).2).length = score x
         rw [PolyTLeafRun.occurrence_models_eq_modelCount]
         simp [score,hs,leafInput]
       rw [he] at run'
