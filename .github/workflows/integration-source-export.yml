@@ -15,7 +15,7 @@ jobs:
       - name: Export current main and consolidated candidate
         run: |
           set -euo pipefail
-          git fetch --no-tags origin 9bd7072364c8eacaa6c560d0a7dc1add082410d1:refs/heads/current-main b4c0c31e1371202c5476226f1bd92807dfb98acc:refs/heads/current-combined
+          git fetch --no-tags origin f443845f685dbc91b70d66bc00f76280361974b9:refs/heads/current-main b4c0c31e1371202c5476226f1bd92807dfb98acc:refs/heads/current-combined
           git bundle create "$RUNNER_TEMP/gir-reconcile.bundle" refs/heads/current-main refs/heads/current-combined
           git bundle verify "$RUNNER_TEMP/gir-reconcile.bundle"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
