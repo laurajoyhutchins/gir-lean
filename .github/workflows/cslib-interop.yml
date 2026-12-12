@@ -1,0 +1,45 @@
+name: CSLib ETH interoperability
+on:
+  push:
+    branches: [proof/cslib-eth-interoperability]
+    paths:
+      - 'interop/cslib/**'
+      - '.github/workflows/cslib-interop.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: gir-cslib-interop-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+      - name: Stage independent pinned workspace
+        run: bash interop/cslib/stage.sh "$RUNNER_TEMP/gir-cslib"
+      - name: Install isolated Lean toolchain
+        run: |
+          set -euo pipefail
+          if ! command -v elan >/dev/null; then
+            curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$(cat interop/cslib/lean-toolchain)"
+      - name: Fetch pinned packages and cached Mathlib
+        working-directory: ${{ runner.temp }}/gir-cslib
+        run: |
+          set -euo pipefail
+          lake exe cache get
+          cmp lake-manifest.json "$GITHUB_WORKSPACE/interop/cslib/lake-manifest.json"
+      - name: Build exact cross-library endpoint
+        working-directory: ${{ runner.temp }}/gir-cslib
+        run: |
+          set -euo pipefail
+          lake build GIRCSLib.ETH
+          printf '%s\n' 'import GIRCSLib.ETH' '#check GIR.eth_is_false_cslib' '#print axioms GIR.eth_is_false_cslib' > CheckCSLib.lean
+          lake env lean CheckCSLib.lean | tee "$RUNNER_TEMP/cslib-axioms.log"
+          grep -F "'GIR.eth_is_false_cslib' depends on axioms: [propext, Classical.choice, Quot.sound]" "$RUNNER_TEMP/cslib-axioms.log"
