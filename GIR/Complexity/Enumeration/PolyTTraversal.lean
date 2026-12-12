@@ -85,38 +85,13 @@ def choicePayload (c : ChoiceControl) : Option (List Nat) :=
 
 /-- Transport the selected payload list of the actual cursor, without
 allocating that list in the executable. -/
-private theorem collect_option {τ β : Type} (p : τ → Option β) (xs : List τ) (a : List β) :
-    xs.foldl (fun a c => (p c).elim a (fun b => a++[b])) a = a++xs.filterMap p := by
-  induction xs generalizing a with
-  | nil => simp
-  | cons c cs ih =>
-    rw [List.foldl_cons,ih,List.filterMap_cons]
-    cases p c <;> simp [List.append_assoc]
-
-private theorem collect_plain {β : Type} (xs : List β) (a : List β) :
-    xs.foldl (fun a b => a++[b]) a = a++xs := by
-  induction xs generalizing a with
-  | nil => simp
-  | cons b bs ih => simp [ih,List.append_assoc]
-
 /-- General ordered Cartesian list used solely as an induction witness. -/
-def choices {β : Type} : List (List β) → List (List β)
-  | [] => [[]]
-  | dom::ds => dom.flatMap fun d => (choices ds).map (d::·)
+abbrev choices := @GIR.cartesianWords
 
 theorem choice_fold {β γ : Type} (f : List β → γ → γ) (ds : List (List β))
     (pre : List β) (z : γ) :
-    foldChoices f ds pre z = (choices ds).foldl (fun a d => f (pre.reverse++d) a) z := by
-  induction ds generalizing pre z with
-  | nil => simp [foldChoices,choices]
-  | cons dom ds ih =>
-    unfold foldChoices choices
-    induction dom generalizing z with
-    | nil => rfl
-    | cons d dom hd =>
-      simp only [List.flatMap_cons,List.foldl_append,List.foldl_cons]
-      rw [hd,ih,List.foldl_map]
-      simp only [List.reverse_cons,List.append_assoc,List.singleton_append]
+    foldChoices f ds pre z = (choices ds).foldl (fun a d => f (pre.reverse++d) a) z :=
+  foldChoices_cartesian f ds pre z
 
 theorem mask_orbit (n cap : Nat) : ∃ xs : List MaskControl,
     xs.length = 2*maskNodeCount n cap ∧ Orbit maskNextOption (maskStart n cap) xs ∧
@@ -127,14 +102,14 @@ theorem mask_orbit (n cap : Nat) : ∃ xs : List MaskControl,
   obtain ⟨xs,hl,ho,hv⟩ := mask_walk_orbit f hw rfl
   change Orbit maskNextOption (maskStart n cap) xs at ho
   have he : xs.foldl (maskControlUpdate f) [] = xs.filterMap maskPayload := by
-    rw [← List.nil_append (xs.filterMap maskPayload),← collect_option maskPayload xs []]
+    rw [← List.nil_append (xs.filterMap maskPayload),← GIR.foldl_collect_option maskPayload xs []]
     congr 1
     funext a c
     unfold maskControlUpdate maskPayload f
     split <;> rfl
   change xs.foldl (maskControlUpdate f) [] = foldMasks f n cap [] [] at hv
   rw [he,foldMasks_eq_boundedWeightMasks_foldl] at hv
-  simp only [List.reverse_nil,List.nil_append,f,collect_plain] at hv
+  simp only [List.reverse_nil,List.nil_append,f,GIR.foldl_collect] at hv
   refine ⟨xs,hl,ho,hv,?_⟩
   apply orbit_size ho 4
   intro c c' hc
@@ -153,14 +128,14 @@ theorem choice_orbit (ds : List Nat) : ∃ xs : List ChoiceControl,
   obtain ⟨xs,hl,ho,hv⟩ := choice_walk_orbit f hw rfl
   change Orbit choiceNextOption (choiceStart ds) xs at ho
   have he : xs.foldl (choiceControlUpdate f) [] = xs.filterMap choicePayload := by
-    rw [← List.nil_append (xs.filterMap choicePayload),← collect_option choicePayload xs []]
+    rw [← List.nil_append (xs.filterMap choicePayload),← GIR.foldl_collect_option choicePayload xs []]
     congr 1
     funext a c
     unfold choiceControlUpdate choicePayload f
     split <;> rfl
   change xs.foldl (choiceControlUpdate f) [] = foldChoices f (ds.map List.range) [] [] at hv
   rw [he,choice_fold] at hv
-  simp only [List.reverse_nil,List.nil_append,f,collect_plain] at hv
+  simp only [List.reverse_nil,List.nil_append,f,GIR.foldl_collect] at hv
   refine ⟨xs,hl,ho,hv,?_⟩
   apply orbit_size ho 5
   intro c c' hc
@@ -171,15 +146,6 @@ theorem choice_orbit (ds : List Nat) : ∃ xs : List ChoiceControl,
   · contradiction
 
 variable {α β τ γ : Type}
-
-private theorem fold_filterMap (p : τ → Option γ) (f : γ → Int)
-    (xs : List τ) (z : Int) :
-    xs.foldl (fun a c => a+(p c).elim 0 f) z = (xs.filterMap p).foldl (fun a d => a+f d) z := by
-  induction xs generalizing z with
-  | nil => rfl
-  | cons c cs ih =>
-    rw [List.foldl_cons,List.filterMap_cons]
-    cases p c <;> simp [ih]
 
 /-- All layers of the actual traversal use these contextual machines. -/
 def masks [HasSize α] (n cap : α → Nat) (build : α → Mask → β)
@@ -220,7 +186,7 @@ theorem masks_runs [HasSize α] (n cap : α → Nat) (build : α → Mask → β
   have he : (fun z c => z+((maskPayload c).map (build a)).elim 0 v) =
       (fun z c => z+(maskPayload c).elim 0 (fun m => v (build a m))) := by
     funext z c; cases maskPayload c <;> rfl
-  rw [he,fold_filterMap,hP,hL] at hr
+  rw [he,GIR.foldl_option_sum,hP,hL] at hr
   rw [foldMasks_eq_boundedWeightMasks_foldl]
   simp only [List.reverse_nil,List.nil_append]
   exact hr.mono le_rfl (by omega)
@@ -251,7 +217,7 @@ theorem advice_runs [HasSize α] (radices : α → List Nat) (build : α → Lis
   have he : (fun z c => z+((choicePayload c).map (build a)).elim 0 v) =
       (fun z c => z+(choicePayload c).elim 0 (fun d => v (build a d))) := by
     funext z c; cases choicePayload c <;> rfl
-  rw [he,fold_filterMap,hP,hL] at hr
+  rw [he,GIR.foldl_option_sum,hP,hL] at hr
   rw [choice_fold]
   simp only [List.reverse_nil,List.nil_append]
   exact hr.mono le_rfl (by omega)
