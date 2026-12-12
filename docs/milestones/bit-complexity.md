@@ -22,4 +22,4 @@ Baseline 1913d53389cb8c50bfcf4288574647fdbac1c48c passed full kernel/axiom repla
 
 ## Live coordination
 
-Use the [operational completion ledger](complexity-completion.md) for stable obligation IDs, dependency order, evidence, and the definition of done. Run `python3 scripts/proof_progress.py` for the current dependency report. This document remains the acceptance scope.
+Use the [operational completion ledger](complexity-completion.md) for stable obligation IDs, dependency order, evidence, and the definition of done. Run `python3 scripts/inspect_proof.py progress` for the current dependency report. This document remains the acceptance scope.

@@ -35,10 +35,10 @@ Prioritize #251 and its #253/#254 children for actual typed generation, shared c
 After building the exact imported modules on the pinned Lean toolchain, run:
 
 ```sh
-lake env lean scripts/DeclarationClosure.lean > declaration-closure.tsv
+python3 scripts/inspect_proof.py closure > declaration-closure.tsv
 ```
 
-The script traverses elaborated GIR declaration types and available values (including theorem proofs and opaque values), records constructor and recursor rule references, and emits external-reference edges without expanding external declarations. It reports separate roots, module ownership, internal declaration counts, external boundary counts and Lean's transitive axiom report. It intentionally does not identify unused declarations or assert proof equivalence: non-reachability from these provisional roots is not a deletion criterion. Imports, generated code/runtime attributes, reverse dependencies and external libraries need separate checks; the final root must be added when it exists. Use existing `scripts/check_dependencies.py --graph`, `scripts/proof_progress.py --json`, and the existing full kernel/axiom replay rather than a competing qualification system.
+The script traverses elaborated GIR declaration types and available values (including theorem proofs and opaque values), records constructor and recursor rule references, and emits external-reference edges without expanding external declarations. It reports separate roots, module ownership, internal declaration counts, external boundary counts and Lean's transitive axiom report. It intentionally does not identify unused declarations or assert proof equivalence: non-reachability from these provisional roots is not a deletion criterion. Imports, generated code/runtime attributes, reverse dependencies and external libraries need separate checks; the final root must be added when it exists. Use existing `python3 scripts/inspect_proof.py dependencies`, `python3 scripts/inspect_proof.py progress --json`, and the existing full kernel/axiom replay rather than a competing qualification system.
 
 The tool is a candidate until exact pinned Lean replay succeeds. No counts or qualification status are asserted in this commit.
 

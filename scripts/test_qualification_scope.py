@@ -1,5 +1,5 @@
 import unittest
-from qualification_scope import classify, execution_part, requires_kernel
+from girtools.policy import classify, execution_part, requires_kernel
 
 def decision(paths, before="", after=""):
     return requires_kernel(paths, lambda _: (before, after))

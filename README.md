@@ -66,10 +66,10 @@ The repository pins Lean 4.34.1 and Mathlib. On an integrated source revision, i
 ~~~sh
 lake exe cache get
 lake build
-bash scripts/check.sh
+python3 scripts/verify.py replay
 ~~~
 
-For a fresh replay of the complete integrated source tree, run `bash scripts/check.sh` after building the pinned package. The [reviewer guide](docs/REVIEW.md) distinguishes the historical local replay from the hosted qualification and explains independent reproduction.
+For a fresh replay of the complete integrated source tree, run `python3 scripts/verify.py replay` after building the pinned package. The [reviewer guide](docs/REVIEW.md) distinguishes the historical local replay from the hosted qualification and explains independent reproduction.
 
 To build the manuscript and its dependency graph, see [blueprint/README.md](blueprint/README.md).
 
