@@ -87,30 +87,39 @@ theorem schemeContract_observe (s : Scheme I H) (eta gamma : H) (axis cap : Nat)
           schemeClusterSum s eta gamma axis color (s.incidences.zip selection))) :=
   ownedSum_observe _ _ _
 
-/-- Each element is exactly the contribution of one assignment used by
-    clusterSum, including a zero contribution on failed localChecks. -/
-def schemeContributions (s : Scheme I H) (eta gamma : H) (axis color : Nat)
-    (selected : List (I × Bool)) : List Poly :=
-  let u := s.width
-  let vars := (List.range s.variables.length).filter fun j =>
-    s.variables[j]![axis]! == color
+/-- Ignore advice checks only in the mathematical specification. -/
+def uncheckedFactor (s : Scheme I H) (eta : H) (axis color : Nat)
+    (selected : List (I × Bool)) (x : Nat → Bool) : Poly :=
   let rows := (List.range s.predicates.length).filter fun i =>
     s.predicates[i]![axis]! == color
   let remotes := selected.filter fun (i,b) => b &&
     s.variables[(s.edge i).2]![axis]! == color
+  product (s.width)
+    (rows.map (fun i => schemeClausePart s eta axis i selected x) ++
+      remotes.map (fun (i,_) => schemeLinearPart s eta axis true i x))
+
+/-- The actual cluster factor before summing its local assignments. -/
+def checkedFactor (s : Scheme I H) (eta gamma : H) (axis color : Nat)
+    (selected : List (I × Bool)) (x : Nat → Bool) : Poly :=
+  if s.localChecks eta gamma axis color x then
+    uncheckedFactor s eta axis color selected x
+  else []
+
+/-- Each element is exactly the contribution of one assignment used by
+    clusterSum, including a zero contribution on failed localChecks. -/
+def schemeContributions (s : Scheme I H) (eta gamma : H) (axis color : Nat)
+    (selected : List (I × Bool)) : List Poly :=
+  let vars := (List.range s.variables.length).filter fun j =>
+    s.variables[j]![axis]! == color
   (words vars.length).map fun bits =>
-    let assignment := fun j => (vars.zip bits).any (fun (v,b) => v == j && b)
-    if s.localChecks eta gamma axis color assignment then
-      let locals := rows.map fun i => schemeClausePart s eta axis i selected assignment
-      let rs := remotes.map fun (i,_) => schemeLinearPart s eta axis true i assignment
-      product u (locals ++ rs)
-    else []
+    checkedFactor s eta gamma axis color selected
+      (fun j => (vars.zip bits).any (fun (v,b) => v == j && b))
 
 theorem schemeClusterSum_expansion (s : Scheme I H) (eta gamma : H)
     (axis color : Nat) (selected : List (I × Bool)) :
     schemeClusterSum s eta gamma axis color selected =
       sumPolys (schemeContributions s eta gamma axis color selected) := by
-  unfold schemeClusterSum sumPolys schemeContributions
+  unfold schemeClusterSum sumPolys schemeContributions checkedFactor uncheckedFactor
   exact fold_conditional _ _ _ _
 
 /-- The exact scalar returned by contract is the owned coefficient sum
