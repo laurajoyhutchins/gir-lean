@@ -105,6 +105,9 @@ jobs:
           cat scripts/CheckAxioms.lean >> "$audit"
           lake env lean "$audit" 2>&1 | tee "$RUNNER_TEMP/focused-axioms.log"
           python3 scripts/check_axioms.py "$RUNNER_TEMP/complexity.log" "$RUNNER_TEMP/focused-axioms.log"
+      - name: Run affected executable fixtures
+        if: steps.scope.outputs.build == 'true'
+        run: lake env python3 scripts/run_fixtures.py --targets-file "$RUNNER_TEMP/gir-targets"
       - name: Save qualified focused Lake artifacts
         if: success() && steps.scope.outputs.build == 'true' && steps.gir-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5

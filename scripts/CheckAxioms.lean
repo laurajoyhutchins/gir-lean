@@ -12,7 +12,7 @@ run_cmd do
     match env.getModuleIdxFor? name with
     | some idx =>
       let moduleName := env.header.moduleNames[idx.toNat]!
-      if (#[`GIR, `GIRTests, `ToTuring, `StepMachines, `Groundwork, `AnthropicProbe,
+      if (#[`GIR, `GIRTests, `OAI, `ToTuring, `StepMachines, `Groundwork, `AnthropicProbe,
             `GIRHostSize, `GIRHostTerminal, `GIRHostResult, `GIRSignedFold,
             `StepMachineStatements, `NetworkStatements, `ThreeSatStatement,
             `FrozenContract, `ContractInput, `FinalAcceptance, `RawCounter,
