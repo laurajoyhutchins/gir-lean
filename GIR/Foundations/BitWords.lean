@@ -10,6 +10,11 @@ def weight : Mask → Nat
   | [] => 0
   | b :: bs => (if b then 1 else 0) + weight bs
 
+theorem weight_le_length (s : Mask) : weight s ≤ s.length := by
+  induction s with
+  | nil => decide
+  | cons a s ih => cases a <;> simp [weight] <;> omega
+
 /-- Enumerate all binary words of a given width exactly once. -/
 def words : Nat → List Mask
   | 0 => [[]]
