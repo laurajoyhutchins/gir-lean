@@ -3,6 +3,8 @@ open GIR.Contract.V1 Groundwork
 open GIR.Complexity.ContractInput GIR.Complexity.RawCounter
 open GIR.Complexity.ContractGIRBridge
 
+namespace GIR.Contract.V1.CounterTests
+
 def emptyF : CNF := ⟨0,[]⟩
 def emptyClause : CNF := ⟨0,[[]]⟩
 def narrowF : CNF := ⟨3,[[(0,true),(2,false),(0,true)],[],[(1,false)]]⟩
@@ -50,6 +52,8 @@ def binaryIndexF : CNF := ⟨257,[[(0,true),(1,false),(2,true)],
 #guard encodeCNF ⟨1, [[(0,true)]]⟩ == [true,false,true,false,true,false,false,true]
 #guard encodeAnswer 0 == [false]
 #guard encodeAnswer 6 == [false,true,true]
+
+end GIR.Contract.V1.CounterTests
 
 -- Machine stack orientation checks, maintained in the canonical test module.
 namespace GIR.Contract.V1.Fixtures
