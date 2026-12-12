@@ -12,11 +12,6 @@ observations. No executable loop is replaced by a reference oracle. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval MarkedExpansion ClusterEnumeration
 
-private theorem foldl_additive (xs : List α) (step : Int → α → Int) (v : α → Int)
-    (h : ∀ a ∈ xs, ∀ z, step z a = z + v a) (z : Int) :
-    xs.foldl step z = z + (xs.map v).sum :=
-  GIR.ResourceAlgebra.foldl_observe_sum xs step v id z h
-
 /-- Exact unrolling of the three streamed loops, using the verified
 high-weight-zero theorem for the inner mask fold. -/
 theorem countWithScheme_eq_fullSelectionSum (s : Scheme I H) (n cap : Nat)
@@ -39,14 +34,14 @@ theorem countWithScheme_eq_fullSelectionSum (s : Scheme I H) (n cap : Nat)
         ((adviceVectors s.domains).map fun gamma =>
           ((words s.incidences.length).map fun m =>
             schemeContract s (s.unpack eta) (s.unpack gamma) axis cap m).sum).sum).sum := by
-    apply foldl_additive
+    apply GIR.ResourceAlgebra.foldl_observe_sum _ _ _ id
     intro axis ha acc
     rw [foldChoices_from_empty]
-    apply foldl_additive
+    apply GIR.ResourceAlgebra.foldl_observe_sum _ _ _ id
     intro gamma _ sum
     exact foldMasks_schemeContract_eq_fullSum s h (s.unpack eta) (s.unpack gamma)
       axis (List.mem_range.mp ha) sum
-  have he := foldl_additive (adviceVectors s.domains)
+  have he := GIR.ResourceAlgebra.foldl_observe_sum (adviceVectors s.domains)
     (fun acc eta => (List.range s.width).foldl (fun a axis =>
       foldChoices (fun gamma sum => foldMasks (fun m sum =>
         sum + schemeContract s (s.unpack eta) (s.unpack gamma) axis cap m)
@@ -55,7 +50,7 @@ theorem countWithScheme_eq_fullSelectionSum (s : Scheme I H) (n cap : Nat)
       ((adviceVectors s.domains).map fun gamma =>
         ((words s.incidences.length).map fun m =>
           schemeContract s (s.unpack eta) (s.unpack gamma) axis cap m).sum).sum).sum)
-    (fun eta _ z => hstep eta z) 0
+    id 0 (fun eta _ z => hstep eta z)
   simpa only [Int.zero_add] using he
 
 private theorem sum_swap_three (xs : List α) (ys : List β) (zs : List γ)

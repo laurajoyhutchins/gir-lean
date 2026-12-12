@@ -1,4 +1,4 @@
-import GIR.Counting.AxisIndependentPolynomial
+import GIR.Counting.FunctionalContract
 import GIR.CNF.Semantics
 
 open GIR.Scheme
@@ -10,16 +10,14 @@ specification enumerates assignments solely in the proof, never in countWithSche
 namespace GIR.Counting
 open GIR.RobustRetrieval MarkedExpansion ClusterEnumeration
 
-private theorem markedUnsatisfied_atOne (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
-    (h : SchemeValid s n cap f) (a : Nat) (ha : a < s.width)
+private theorem commonMarkedUnsatisfied_atOne (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
+    (h : SchemeValid s n cap f)
     (i : I) (hi : i ∈ s.incidences) (x : Nat → Bool) :
-    atOne (markedUnsatisfied s (s.advice x) a i x) =
+    atOne (commonMarkedUnsatisfied s (s.advice x) i x) =
       if x (s.edge i).2 == s.positive i then 0 else 1 := by
-  have he : atOne (markedDecoder s (s.advice x) a i x) =
-      (if x (s.edge i).2 then 1 else 0) := by
-    simpa only [markedDecoder,add_atOne] using h.exactDecode x i hi a ha
+  have he := exactCommonDecode_of_valid h x i hi
   cases hp : s.positive i <;> cases hx : x (s.edge i).2 <;>
-    simp [markedUnsatisfied,hp,hx,add_atOne,scalar_atOne,neg_atOne,he]
+    simp [commonMarkedUnsatisfied,hp,hx,add_atOne,scalar_atOne,neg_atOne,he]
 
 private theorem bool_product (xs : List α) (p : α → Bool) :
     (xs.map fun t => if p t then (1 : Int) else 0).prod =
@@ -82,19 +80,19 @@ private theorem row_truth (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     obtain ⟨i,hi,he⟩ := (row_literal_membership s n cap f h row hr l).mpr hl
     exact ⟨i,hi,by simpa [← he] using ht⟩
 
-private theorem markedClause_atOne (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
-    (h : SchemeValid s n cap f) (a row : Nat) (ha : a < s.width)
+private theorem commonMarkedClause_atOne (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
+    (h : SchemeValid s n cap f) (row : Nat)
     (hr : row < f.length) (x : Nat → Bool) :
-    atOne (schemeMarkedClause s (s.advice x) a row x) =
+    atOne (commonMarkedClause s (s.advice x) row x) =
       if f[row]!.any (fun l => x l.1 == l.2) then 1 else 0 := by
-  unfold schemeMarkedClause
+  unfold commonMarkedClause
   rw [add_atOne,scalar_atOne,neg_atOne,product_atOne,List.map_map]
-  have he : ((rowIncidences s row).map (atOne ∘ fun i => markedUnsatisfied s (s.advice x) a i x)) =
+  have he : ((rowIncidences s row).map (atOne ∘ fun i => commonMarkedUnsatisfied s (s.advice x) i x)) =
       (rowIncidences s row).map (fun i => if !(x (s.edge i).2 == s.positive i) then (1 : Int) else 0) := by
     apply List.map_congr_left
     intro i hi
-    change atOne (markedUnsatisfied s (s.advice x) a i x) = _
-    rw [markedUnsatisfied_atOne s n cap f h a ha i (List.mem_filter.mp hi).1 x]
+    change atOne (commonMarkedUnsatisfied s (s.advice x) i x) = _
+    rw [commonMarkedUnsatisfied_atOne s n cap f h i (List.mem_filter.mp hi).1 x]
     cases (x (s.edge i).2 == s.positive i) <;> rfl
   rw [he,bool_product,← List.not_any_eq_all_not, row_truth s n cap f h row hr x]
   cases f[row]!.any (fun l => x l.1 == l.2) <;> decide
@@ -109,18 +107,18 @@ private theorem range_map_get (xs : List α) [Inhabited α] :
 /-- Genuine advice decodes every literal exactly, so evaluation at one
 returns the 0/1 CNF satisfaction indicator, including empty clauses. -/
 theorem markedReference_atOne_eq_satisfactionIndicator (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
-    (h : SchemeValid s n cap f) (a : Nat) (ha : a < s.width) (x : Nat → Bool) :
-    atOne (schemeMarkedReference s (s.advice x) a x) =
+    (h : SchemeValid s n cap f) (x : Nat → Bool) :
+    atOne (commonMarkedReference s (s.advice x) x) =
       if GIR.CNF.satisfiesCNF f x then 1 else 0 := by
-  unfold schemeMarkedReference
+  unfold commonMarkedReference
   rw [product_atOne,List.map_map,h.dimensions.2]
   have he : ((List.range f.length).map (atOne ∘ fun row =>
-      schemeMarkedClause s (s.advice x) a row x)) =
+      commonMarkedClause s (s.advice x) row x)) =
       (List.range f.length).map (fun row => if f[row]!.any (fun l => x l.1 == l.2)
         then (1 : Int) else 0) := by
     apply List.map_congr_left
     intro row hr
-    exact markedClause_atOne s n cap f h a row ha (List.mem_range.mp hr) x
+    exact commonMarkedClause_atOne s n cap f h row (List.mem_range.mp hr) x
   rw [he,bool_product]
   unfold GIR.CNF.satisfiesCNF
   have hh := congrArg (fun rows : GIR.CNF.Formula => rows.all (fun row => row.any (fun l => x l.1 == l.2))) (range_map_get f)
@@ -173,7 +171,7 @@ theorem countWithScheme_eq_modelCount (s : Scheme I H) (n cap : Nat) (f : GIR.CN
       congr 1
       apply List.map_congr_left
       intro w hmem
-      rw [markedReference_atOne_eq_satisfactionIndicator s n cap f h 0 h.width_pos,hw w hmem]
+      rw [markedReference_atOne_eq_satisfactionIndicator s n cap f h,hw w hmem]
     _ = _ := by
       rw [sum_filter_indicator,h.dimensions.1]
       rfl
