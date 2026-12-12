@@ -36,12 +36,19 @@ structure Budget where
 
 def contextBudget (p : PreparedOutput) := size p+2*size (radices p)+size (width p)+4
 
+/-- Shared arithmetic of a guarded cursor fold: visit count, context,
+cursor overhead and the certified child budget. -/
+def cursorBudget (J C R : Nat) (b : Budget) : Budget :=
+  ⟨J*(b.time+1),C+R+sumBudget J b.bits+b.space+2,sumBudget J b.bits⟩
+
 def maskBudget (p : PreparedOutput) (b : Budget) : Budget :=
-  ⟨maskVisits p*(b.time+1), contextBudget p+size ((incidences p,p.2,[],true,true) : MaskControl)+4*maskVisits p+sumBudget (maskVisits p) b.bits+b.space+2, sumBudget (maskVisits p) b.bits⟩
+  cursorBudget (maskVisits p) (contextBudget p+size ((incidences p,p.2,[],true,true) : MaskControl))
+    (4*maskVisits p) b
 def choiceBudget (p : PreparedOutput) (b : Budget) : Budget :=
-  ⟨adviceVisits p*(b.time+1), contextBudget p+size ((radices p,[],[],true,true) : ChoiceControl)+5*adviceVisits p+sumBudget (adviceVisits p) b.bits+b.space+2, sumBudget (adviceVisits p) b.bits⟩
+  cursorBudget (adviceVisits p) (contextBudget p+size ((radices p,[],[],true,true) : ChoiceControl))
+    (5*adviceVisits p) b
 def axisBudget (p : PreparedOutput) (b : Budget) : Budget :=
-  ⟨width p*(b.time+1),contextBudget p+size (width p)+sumBudget (width p) b.bits+b.space+2,sumBudget (width p) b.bits⟩
+  cursorBudget (width p) (contextBudget p+size (width p)) 0 b
 def totalBudget (p : PreparedOutput) (b : Budget) : Budget := choiceBudget p (axisBudget p (choiceBudget p (maskBudget p b)))
 
 def ContractRuns (D : Contraction) (p : PreparedOutput) (v : ContractInput → Int) (b : Budget) : Prop :=
@@ -75,7 +82,7 @@ theorem mask_run (D : Contraction) (p : PreparedOutput) (v : ContractInput → I
   have hs := context_gamma p e he i hi g hg
   refine ⟨hr.mono le_rfl (by
     change size x+size ((incidences p,p.2,[],true,true) : MaskControl)+4*maskVisits p+sumBudget (maskVisits p) b.bits+b.space+2 ≤ contextBudget p+size ((incidences p,p.2,[],true,true) : MaskControl)+4*maskVisits p+sumBudget (maskVisits p) b.bits+b.space+2
-    exact Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add_right hs _) _) _) _) _),?_⟩
+    omega),?_⟩
   unfold maskValue
   rw [foldMasks_eq_boundedWeightMasks_foldl]
   simp only [List.reverse_nil,List.nil_append]
@@ -92,7 +99,7 @@ theorem gamma_run (D : Contraction) (p : PreparedOutput) (v : ContractInput → 
   have hs := context_axis p e he i hi
   refine ⟨hr.mono le_rfl (by
     change size x+size ((radices p,[],[],true,true) : ChoiceControl)+5*adviceVisits p+sumBudget (adviceVisits p) mb.bits+mb.space+2 ≤ contextBudget p+size ((radices p,[],[],true,true) : ChoiceControl)+5*adviceVisits p+sumBudget (adviceVisits p) mb.bits+mb.space+2
-    exact Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add_right hs _) _) _) _) _),?_⟩
+    omega),?_⟩
   unfold gammaValue
   rw [choice_fold]
   simp only [List.reverse_nil,List.nil_append]
@@ -109,7 +116,7 @@ theorem axis_run (D : Contraction) (p : PreparedOutput) (v : ContractInput → I
   have hs := context_eta p e he
   refine ⟨hr.mono le_rfl (by
     change size x+size (width p)+sumBudget (width p) gb.bits+gb.space+2 ≤ contextBudget p+size (width p)+sumBudget (width p) gb.bits+gb.space+2
-    exact Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add_right hs _) _) _) _),?_⟩
+    omega),?_⟩
   exact sum_len (fun i => gammaValue v (x,i)) (List.range (width p)) (width p) gb.bits (by simp) (fun i hi => (gamma_run D p v b h e he i hi).2)
 
 theorem body_runs (D : Contraction) (p : PreparedOutput) (v : ContractInput → Int) (b : Budget)
@@ -121,7 +128,7 @@ theorem body_runs (D : Contraction) (p : PreparedOutput) (v : ContractInput → 
   have hs : size p ≤ contextBudget p := by unfold contextBudget; omega
   exact mapOut_runs (hr.mono le_rfl (by
     change size p+size ((radices p,[],[],true,true) : ChoiceControl)+5*adviceVisits p+sumBudget (adviceVisits p) ab.bits+ab.space+2 ≤ contextBudget p+size ((radices p,[],[],true,true) : ChoiceControl)+5*adviceVisits p+sumBudget (adviceVisits p) ab.bits+ab.space+2
-    exact Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add_right hs _) _) _) _) _))
+    omega))
 
 theorem body_runs_exact (D : Contraction) (p : GIR.Geography.Prepared) (cap : Nat) (b : Budget)
     (h : ContractRuns D (PolyTPreparationRun.encodePrepared p,cap) (specification p cap) b) :

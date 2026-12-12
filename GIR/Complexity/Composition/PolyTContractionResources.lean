@@ -20,22 +20,8 @@ private theorem table_size_le_len (xs : TableData) : size xs ≤ len xs := by
     rw [size_cons,len_cons]
     omega
 
-private theorem mass_encoded (xs : TableData) : mass xs ≤ 2^(len xs) := by
-  induction xs with
-  | nil => simp [len_nil]
-  | cons x xs ih =>
-    have hx : x.natAbs ≤ 2^(len x) := by
-      exact (Nat.le_of_lt (Nat.lt_size_self _)).trans (Nat.pow_le_pow_right (by decide) (by rw [len_int]; omega))
-    have h₁ := hx.trans (Nat.pow_le_pow_right (by decide : 0 < (2:Nat)) (show len x ≤ len x+len xs by omega))
-    have h₂ := ih.trans (Nat.pow_le_pow_right (by decide : 0 < (2:Nat)) (show len xs ≤ len x+len xs by omega))
-    rw [len_cons,Nat.pow_add,mass_cons]
-    change x.natAbs + mass xs ≤ 2^(len x+len xs)*4
-    omega
-
 private theorem mass_zero (n : Nat) : mass (List.replicate n (0:Int)) = 0 := by
-  induction n with
-  | zero => rfl
-  | succ n ih => simp [List.replicate_succ,ih]
+  simp [mass,List.sum_replicate_nat]
 
 /-- The increment charged by an assignment can be observed by running
 that *same* transition on a fresh zero buffer. Even a truncated table is
@@ -121,7 +107,7 @@ theorem increment_bound : ∃ P : Nat → Nat, PB P ∧ Monotone P ∧
     omega
   have hl : len (assignmentStep x (List.replicate D 0) b) ≤ t (7*E) :=
     (hb p).trans (hm (by omega))
-  exact (mass_encoded _).trans (Nat.pow_le_pow_right (by decide) hl)
+  exact (mass_le_pow_len _).trans (Nat.pow_le_pow_right (by decide) hl)
 
 private theorem advance_len (z : TableData) (p : AssignmentCursor) :
     (assignmentAdvance z p (assignmentPayload p)).length ≤ z.length := by
@@ -145,14 +131,11 @@ private theorem assignment_prefix (xs : List AssignmentCursor) (z : TableData) (
     (h : ∀ p ∈ xs, ∀ b, assignmentPayload p = some b → mass (assignmentStep p.1 (List.replicate D 0) b) ≤ Q) :
     let out := xs.foldl (fun a p => assignmentAdvance a p (assignmentPayload p)) z
     out.length ≤ D ∧ mass out ≤ mass z+xs.length*Q := by
-  have hf := GIR.ResourceAlgebra.natAdd.foldl_preserves xs
-    (fun a p => assignmentAdvance a p (assignmentPayload p)) (fun _ => Q)
-    (fun a k => a.length ≤ D ∧ mass a ≤ k) z (mass z) ⟨hz,le_rfl⟩
+  exact GIR.ResourceAlgebra.foldl_uniform_charge xs
+    (fun a p => assignmentAdvance a p (assignmentPayload p))
+    (fun a k => a.length ≤ D ∧ mass a ≤ k) z (mass z) Q ⟨hz,le_rfl⟩
     (fun p hp a k ha => ⟨(advance_len a p).trans ha.1,
       (advance_mass a p D Q ha.1 (h p hp)).trans (Nat.add_le_add_right ha.2 Q)⟩)
-  change _ ∧ _ ≤ mass z + GIR.ResourceAlgebra.natAdd.total (fun _ => Q) xs at hf
-  rw [GIR.ResourceAlgebra.total_natAdd,List.map_const',List.sum_replicate] at hf
-  exact hf
 
 /-- All live cluster tables have fixed maximal shape and an additive
 mass bound across the *actual* assignment cursor. -/
@@ -242,17 +225,14 @@ private theorem color_prefix (xs : List ClusterInput) (z : TableData) (Q b : Nat
     (hz : mass z ≤ 2^b) (h : ∀ y ∈ xs, mass (clusterValue y) ≤ 2^Q) :
     let out := xs.foldl (fun a y => colorAdvance a y (clusterValue y)) z
     out.length = z.length ∧ mass out ≤ 2^(b+xs.length*Q) := by
-  have hf := GIR.ResourceAlgebra.natAdd.foldl_preserves xs
-    (fun a y => colorAdvance a y (clusterValue y)) (fun _ => Q)
-    (fun a k => a.length = z.length ∧ mass a ≤ 2^k) z b ⟨rfl,hz⟩
+  exact GIR.ResourceAlgebra.foldl_uniform_charge xs
+    (fun a y => colorAdvance a y (clusterValue y))
+    (fun a k => a.length = z.length ∧ mass a ≤ 2^k) z b Q ⟨rfl,hz⟩
     (fun y hy a k ha => by
       refine ⟨(convolution_length (cap y.1.1,y.1.2.1,a,clusterValue y)).trans ha.1,?_⟩
       change mass (colorAdvance a y (clusterValue y)) ≤ 2^(k+Q)
       rw [Nat.pow_add]
       exact (convolution_mass (cap y.1.1,y.1.2.1,a,clusterValue y)).trans (Nat.mul_le_mul ha.2 (h y hy)))
-  change _ ∧ _ ≤ 2^(b + GIR.ResourceAlgebra.natAdd.total (fun _ => Q) xs) at hf
-  rw [GIR.ResourceAlgebra.total_natAdd,List.map_const',List.sum_replicate] at hf
-  exact hf
 
 /-- The actual color loop and every live coefficient table are bounded
 using the additive assignment mass and multiplicative convolution mass.
