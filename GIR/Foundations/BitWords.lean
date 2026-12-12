@@ -37,4 +37,11 @@ theorem words_nodup (n : Nat) : (words n).Nodup := by
       obtain ⟨y,_,rfl⟩ := List.mem_map.mp hb
       exact Bool.noConfusion (List.cons.inj he).1
 
+/-- Exact zero-first recurrence for every bounded-weight word domain. -/
+theorem words_filter_weight_le_succ (n cap : Nat) :
+    ((words (n+1)).filter (fun w => weight w ≤ cap)) =
+      ((words n).filter (fun w => weight w ≤ cap)).map (false :: ·) ++
+      if cap == 0 then [] else ((words n).filter (fun w => weight w ≤ cap-1)).map (true :: ·) := by
+  cases cap <;> simp [words,List.filter_map,Function.comp_def,weight,Nat.add_comm 1]
+
 end GIR.RobustRetrieval

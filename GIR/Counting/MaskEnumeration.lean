@@ -23,34 +23,20 @@ theorem foldMasks_eq_boundedWeightMasks_foldl (f : Mask → β → β) (n cap : 
       simp [foldMasks,boundedWeightMasks,ih,List.foldl_map,List.reverse_cons,List.append_assoc]
     · simp [foldMasks,boundedWeightMasks,hc,ih,List.foldl_map,List.reverse_cons,List.append_assoc]
 
+/-- The recursively bounded enumeration is exactly the filtered binary-word list. -/
+theorem boundedWeightMasks_eq_filter_words (n cap : Nat) :
+    boundedWeightMasks n cap = (words n).filter (fun w => weight w ≤ cap) := by
+  induction n generalizing cap with
+  | zero => simp [boundedWeightMasks,words,weight]
+  | succ n ih => simp only [boundedWeightMasks,words_filter_weight_le_succ,ih]
+
 theorem boundedWeightMasks_mem_iff (n cap : Nat) (w : Mask) :
     w ∈ boundedWeightMasks n cap ↔ w.length = n ∧ weight w ≤ cap := by
-  induction n generalizing cap w with
-  | zero => cases w <;> simp [boundedWeightMasks,weight]
-  | succ n ih =>
-    cases w with
-    | nil => simp [boundedWeightMasks]
-    | cons b w =>
-      cases b <;> by_cases hc : cap = 0 <;>
-        simp [boundedWeightMasks,hc,ih,weight] <;> omega
+  simp [boundedWeightMasks_eq_filter_words,mem_words]
 
 theorem boundedWeightMasks_nodup (n cap : Nat) : (boundedWeightMasks n cap).Nodup := by
-  induction n generalizing cap with
-  | zero => simp [boundedWeightMasks]
-  | succ n ih =>
-    have hm (b : Bool) (c : Nat) : ((boundedWeightMasks n c).map (b :: ·)).Nodup := by
-      rw [List.nodup_iff_pairwise_ne,List.pairwise_map]
-      exact (List.nodup_iff_pairwise_ne.mp (ih c)).imp
-        (fun h he => h (List.cons.inj he).2)
-    by_cases hc : cap = 0
-    · simpa [boundedWeightMasks,hc] using hm false cap
-    · simp only [boundedWeightMasks,hc,beq_iff_eq,ite_false]
-      apply List.nodup_append.mpr
-      refine ⟨hm false cap,hm true (cap-1),?_⟩
-      intro a ha b hb he
-      obtain ⟨x,_,rfl⟩ := List.mem_map.mp ha
-      obtain ⟨y,_,rfl⟩ := List.mem_map.mp hb
-      exact Bool.noConfusion (List.cons.inj he).1
+  rw [boundedWeightMasks_eq_filter_words]
+  exact List.Nodup.sublist List.filter_sublist (words_nodup n)
 
 theorem boundedWeightMasks_count_eq_one (n cap : Nat) (w : Mask)
     (hl : w.length = n) (hw : weight w ≤ cap) :
@@ -81,6 +67,7 @@ theorem foldMasks_zero (f : Mask → β → β) (n : Nat) (acc : Mask) (z : β) 
 
 #print axioms foldMasks_zero
 #print axioms foldMasks_eq_boundedWeightMasks_foldl
+#print axioms boundedWeightMasks_eq_filter_words
 #print axioms boundedWeightMasks_mem_iff
 #print axioms boundedWeightMasks_nodup
 #print axioms boundedWeightMasks_count_eq_one
