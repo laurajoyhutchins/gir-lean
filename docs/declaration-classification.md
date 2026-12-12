@@ -30,7 +30,7 @@ From the root:
     python3 scripts/declaration_inventory.py --json > /tmp/gir-declarations.json
     python3 scripts/declaration_inventory.py --check
 
-The script enumerates source commands in GIR and research/contract, including
+The script enumerates source commands in GIR, including the relocated contract and
 their paths, lines, written names, modifiers, and role. The small reviewed
 role table covers the final acceptance theorem and selected retrieval,
 counting, reduction, resource, and specification interfaces. Other proofs
