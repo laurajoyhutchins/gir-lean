@@ -55,7 +55,7 @@ def boundedStats_numbered :
   let hf : NumberedPolyTWitness (fun p : Input =>
       (List.range (min p.2.2 p.1.length)).foldl (statsStep (top p)) (1,1)) := by
     refine NumberedPolyTWitness.foldlBound hr (NumberedPolyTWitness.const (1,1)) hstep
-      ⟨fun n => 6*n+14, ((PBWitness.const 6).mul PB.id').add (PBWitness.const 14), ?_⟩
+      ⟨fun n => 6*n+14, ((PBWitness.const 6).mul PBWitness.id').add (PBWitness.const 14), ?_⟩
     intro p k
     rw [List.take_range, statsFold_eq]
     have hb := statsRun_bounds (top p) (min k (min p.2.2 p.1.length))

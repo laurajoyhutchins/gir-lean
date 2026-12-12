@@ -45,8 +45,9 @@ def Witness.ofNumbered {M : Stepped Word Word} (w : NumberedStepped M) :
     initLabels := w.init.labels, stepLabels := w.step.labels,
     markerLabels := marker.labels, resultLabels := w.out.labels }
 
-def host {M : Stepped Word Word} (w : Witness M) : FrIO :=
-  ResultHost.prog w.init.fragment w.step.fragment w.marker.fragment w.result.fragment
+def host {M : Stepped Word Word} (w : Witness M) : FrIO := by
+  letI : Enc M.σ := w.enc
+  exact ResultHost.prog w.init.fragment w.step.fragment w.marker.fragment w.result.fragment
 
 def hostLabels {M : Stepped Word Word} (w : Witness M) : LabelCode (host w).Λ :=
   LabelCode.resultHost w.initLabels w.stepLabels w.markerLabels w.resultLabels
@@ -221,19 +222,19 @@ def wordCounterNumbered
     (narrowW : NumberedPolyTWitness narrow) : NumberedStepped wordCounter := by
   letI : Enc concreteCounter.σ := concrete.enc
   letI : Carried concreteCounter.σ := concrete.carried
-  letI : Enc wide.σ := fallback.enc
-  letI : Carried wide.σ := fallback.carried
+  letI : Enc WideState := fallback.enc
+  letI : Carried WideState := fallback.carried
   letI : Enc wordCounter.σ := inferInstanceAs (Enc (concreteCounter.σ ⊕ WideState))
   letI : Carried wordCounter.σ := inferInstanceAs (Carried (concreteCounter.σ ⊕ WideState))
   refine { enc := inferInstance, carried := inferInstance, init := ?_, step := ?_, out := ?_ }
   · let hi := comp concrete.init entryW
     let hw := comp fallback.init parseW
-    let hn := comp narrowW parseW
+    let hn : NumberedPolyTWitness (fun w : Word => narrow (parse w)) := comp narrowW parseW
     change NumberedPolyTWitness (fun w : Word =>
       if narrow (parse w) then (Sum.inl (concreteCounter.init (entry w)) : concreteCounter.σ ⊕ WideState)
       else .inr (wide.init (parse w)))
     exact (cond' hn (inl' hi) (inr' hw)).congr
-      (fun w => by cases narrow (parse w) <;> rfl)
+      (fun w => by cases he : narrow (parse w) <;> simp [he])
   · change NumberedPolyTWitness (fun s : concreteCounter.σ ⊕ WideState =>
       s.elim (fun a => (Sum.inl (concreteCounter.step a) : concreteCounter.σ ⊕ WideState))
         (fun b => .inr (wide.step b)))

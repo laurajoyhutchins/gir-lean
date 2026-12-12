@@ -1,6 +1,8 @@
 import GIR.Complexity.Geography.PolyTPreparationResources
 import GIR.Complexity.Composition.NumberedWitnessDerived
 import GIR.Complexity.Composition.NumberedHintKeys
+import GIR.Complexity.Composition.NumberedScheduledWidth
+import GIR.Complexity.Composition.NumberedOccurrenceRun
 import GIR.Complexity.Composition.NumberedSlotAllocation
 import GIR.Complexity.Composition.NumberedIncidenceProduction
 
@@ -15,13 +17,13 @@ set_option maxRecDepth 4096
 
 def parameters_numbered : NumberedPolyTWitness parameters := by
   unfold parameters
-  exact NumberedPolyTWitness.prodMk (NumberedPolyTWitness.comp rate_unary_numbered.unary_poly NumberedPolyTWitness.id'.fst)
+  exact NumberedPolyTWitness.prodMk (NumberedPolyTWitness.comp (unary_poly rate_unary_numbered) NumberedPolyTWitness.id'.fst)
     (NumberedPolyTWitness.prodMk (NumberedPolyTWitness.comp widthList_numbered NumberedPolyTWitness.id'.fst)
       (NumberedPolyTWitness.prodMk (by numbered_fun) (NumberedPolyTWitness.prodMk (by numbered_fun) (NumberedPolyTWitness.comp cutoff_numbered NumberedPolyTWitness.id'.fst))))
 
 def threshold_numbered : NumberedPolyTWitness threshold := by
   let hK : NumberedPolyTWitness (fun p : Params => p.1 ^ p.2.1.length) :=
-    NumberedPolyTWitness.pow_unary_numbered (by numbered_fun) (NumberedPolyTWitness.unary_of_length (by numbered_fun : NumberedPolyTWitness (fun p : Params => p.2.1)))
+    NumberedPolyTWitness.pow_unary (by numbered_fun) (NumberedPolyTWitness.unary_of_length (by numbered_fun : NumberedPolyTWitness (fun p : Params => p.2.1)))
   let hB : NumberedPolyTWitness (fun p : Params => binomFromWidth (p.2.1,p.2.1.length/2)) :=
     NumberedPolyTWitness.comp binomFromWidth_numbered (by numbered_fun)
   exact NumberedPolyTWitness.add (NumberedPolyTWitness.add (NumberedPolyTWitness.mul (NumberedPolyTWitness.const 3) hK)
@@ -89,4 +91,36 @@ def advance_numbered : NumberedPolyTWitness advance := by
   let hl := NumberedPolyTWitness.optionElim (f := fun (p : Active) (keys : List Mask) => (Sum.inr (finish (p.1,keys)) : State)) ho hn hf
   exact NumberedPolyTWitness.sumCore hl (NumberedPolyTWitness.inr' NumberedPolyTWitness.id')
 
+def preparation_numbered : NumberedStepped machine where
+  enc := inferInstanceAs (Enc State)
+  carried := inferInstanceAs (Carried State)
+  init := comp begin_numbered parameters_numbered
+  step := advance_numbered
+  out := sumCore (const (none : Option Output) : NumberedPolyTWitness (fun _ : Active => none)) (some' id')
+
 end GIR.Complexity.PolyTPreparationRun
+
+namespace GIR.Complexity.PolyTLeafRun
+open Groundwork
+
+/-- All occurrence and preparation operations are the original named functions.
+Only the compiler certificate for the dense body remains an input. -/
+def concreteLeaf_numbered (dense : NumberedStepped concreteDense) :
+    NumberedStepped concreteLeaf :=
+  leaf_numbered concreteDense PolyTPreparationRun.preparation_numbered dense
+    PolyTOccurrenceRun.preparationInput_numbered PolyTOccurrenceRun.finalize_numbered
+
+end GIR.Complexity.PolyTLeafRun
+
+namespace GIR.Complexity.ConstructiveHost
+open Groundwork GIR.Contract.V1
+
+def assembleFromDense (dense : NumberedStepped PolyTLeafRun.concreteDense) : Program :=
+  assembleFromLeaf (PolyTLeafRun.concreteLeaf_numbered dense)
+
+theorem assembleFromDense_accepts (dense : NumberedStepped PolyTLeafRun.concreteDense) :
+    Accepts (assembleFromDense dense) :=
+  assembleFromLeaf_accepts (PolyTLeafRun.concreteLeaf_numbered dense)
+
+end GIR.Complexity.ConstructiveHost
+

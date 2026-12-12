@@ -8,7 +8,7 @@ def contains [DecidableEq β] [NumberedEqT β] [BEq β] [LawfulBEq β]
     {b : α → β} {l : α → List β}
     (hb : NumberedPolyTWitness b) (hl : NumberedPolyTWitness l) :
     NumberedPolyTWitness (fun x => (l x).contains (b x)) :=
-  (any (decide_eq (comp hb (fst id')) (snd id')) hl).congr
+  (any (f := fun x e => decide (b x = e)) (decide_eq (comp hb (fst id')) (snd id')) hl).congr
     (fun x => by rw [Bool.eq_iff_iff]; simp)
 
 private theorem range_fold {β : Type} (m : List β) (j : Nat) :

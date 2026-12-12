@@ -40,6 +40,9 @@ def unary_of_length {l : α → List β} (hl : NumberedPolyTWitness l) :
 
 def unary_const (n : Nat) : UnaryWitness (fun _ : α => n) := const _
 
+def unary_comp {A B : Type} [Enc A] [Enc B] {f : A → Nat} {g : B → A}
+    (hf : UnaryWitness f) (hg : NumberedPolyTWitness g) : UnaryWitness (fun x => f (g x)) := comp hf hg
+
 def unary_poly {f : α → Nat} (hf : UnaryWitness f) : NumberedPolyTWitness f :=
   (length hf).congr fun _ => List.length_replicate
 
@@ -106,7 +109,7 @@ def eraseDups [BEq β] [LawfulBEq β] [DecidableEq β] [NumberedEqT β]
     {l : α → List β} (hl : NumberedPolyTWitness l) :
     NumberedPolyTWitness (fun x => (l x).eraseDups) := by
   let step : NumberedPolyTWitness (fun p : List β × β => seenStep p.1 p.2) :=
-    boolIte (any (beq' (snd (fst id')) (snd id')) (fst id'))
+    boolIte (any (f := fun p a => p.2 == a) (beq' (snd (fst id')) (snd id')) (fst id'))
       (fst id') (cons' (snd id') (fst id'))
   let h : NumberedPolyTWitness (fun x => (l x).foldl seenStep []) :=
     foldl_add (g := fun _ => seenStep) hl (const []) (comp step (snd id'))

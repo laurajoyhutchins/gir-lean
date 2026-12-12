@@ -1,4 +1,4 @@
-import GIR.Complexity.Composition.NumberedSparsification
+import GIR.Complexity.Composition.NumberedDenseTraversal
 import GIR.Complexity.Composition.ConstructiveHost
 
 namespace GIRTests.NumberedWitness
@@ -21,5 +21,11 @@ example : PolyT parse := parse_numbered.witness.toPolyT
 example : PolyT narrow := narrow_numbered.witness.toPolyT
 example : PolyT answer := answer_numbered.witness.toPolyT
 #eval answer_numbered.labels.count
+
+example : PolyT GIR.Complexity.PolyTOccurrenceRun.preparationInput :=
+  GIR.Complexity.PolyTOccurrenceRun.preparationInput_numbered.witness.toPolyT
+
+example : PolyT GIR.Complexity.PolyTPreparationRun.parameters :=
+  GIR.Complexity.PolyTPreparationRun.parameters_numbered.witness.toPolyT
 
 end GIRTests.NumberedWitness

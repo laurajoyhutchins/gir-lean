@@ -23,7 +23,7 @@ def binomFromWidth_numbered : NumberedPolyTWitness binomFromWidth := by
   let hf : NumberedPolyTWitness (fun p : BinomInput =>
       (List.range (cutoff p)).foldl (statsStep p.1.length) (1,1)) := by
     refine NumberedPolyTWitness.foldlBound hr (NumberedPolyTWitness.const (1,1)) hstep
-      ⟨fun n => 6*n+12, ((PBWitness.const 6).mul PB.id').add (PBWitness.const 12), ?_⟩
+      ⟨fun n => 6*n+12, ((PBWitness.const 6).mul PBWitness.id').add (PBWitness.const 12), ?_⟩
     intro p k
     rw [List.take_range,statsFold_eq]
     have hb := statsRun_bounds p.1.length (min k (cutoff p))
@@ -90,7 +90,7 @@ def digitsFromWidth_numbered : NumberedPolyTWitness (fun p : DigitsInput => digi
 def vertexColorFromWidth_numbered :
     NumberedPolyTWitness (fun p : DigitsInput => vertexColor p.1 p.2.1.length p.2.2) := by
   let hp : NumberedPolyTWitness (fun p : DigitsInput => p.1 ^ p.2.1.length) :=
-    NumberedPolyTWitness.pow_unary_numbered NumberedPolyTWitness.id'.fst (NumberedPolyTWitness.unary_of_length NumberedPolyTWitness.id'.snd.fst)
+    NumberedPolyTWitness.pow_unary NumberedPolyTWitness.id'.fst (NumberedPolyTWitness.unary_of_length NumberedPolyTWitness.id'.snd.fst)
   let hm : NumberedPolyTWitness (fun p : DigitsInput => p.2.2 % p.1^p.2.1.length) :=
     NumberedPolyTWitness.mod (by numbered_fun) hp
   exact NumberedPolyTWitness.comp (g := fun p : DigitsInput => (p.1,p.2.1,p.2.2 % p.1^p.2.1.length))
