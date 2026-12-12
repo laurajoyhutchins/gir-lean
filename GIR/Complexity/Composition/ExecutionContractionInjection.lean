@@ -71,11 +71,17 @@ theorem allocation_exactTrace (x : ContractInput) :
   simpa [alloc,allocationValue,radixWeights,cells] using
     weights_exactTrace (cap x) (axis x) 0
 
+private theorem cast_injective {m n : Nat} (h : m = n) :
+    Function.Injective (Fin.cast h) := by
+  subst n
+  intro i j hij
+  exact hij
+
 set_option maxHeartbeats 1000000 in
 theorem allocation_traceCode (x : ContractInput) :
     TraceCode alloc x (axis x+1+cells (cap x) (axis x)) := by
   obtain ⟨tr,ht,hl⟩ := allocation_exactTrace x
-  exact ⟨tr,_,ht,Fin.cast hl,fun i j h => Fin.ext (congrArg (fun k : Fin _ => k.val) h)⟩
+  exact ⟨tr,_,ht,Fin.cast hl,cast_injective hl⟩
 
 set_option maxHeartbeats 1000000 in
 /-- Each actual cursor occurrence performs a payload inspection and
@@ -102,7 +108,7 @@ theorem cluster_exactTrace (x : ClusterInput) :
     (List.length_map _).trans hl
   have hsum : (ys.map (fun _ => (2 : Nat))).sum = ys.length*2 := by
     rw [List.map_const',List.sum_replicate]
-    omega
+    rfl
   exact hzlen.trans (hsum.trans (by omega))
 
 set_option maxHeartbeats 1000000 in
@@ -139,7 +145,7 @@ set_option maxHeartbeats 1000000 in
 theorem color_traceCode (x : ColorInput) :
     TraceCode colorTable x (colorAddressCount x) := by
   obtain ⟨tr,b,ht,hl⟩ := color_exactTrace x
-  exact ⟨tr,b,ht,Fin.cast hl,fun i j h => Fin.ext (congrArg (fun k : Fin _ => k.val) h)⟩
+  exact ⟨tr,b,ht,Fin.cast hl,cast_injective hl⟩
 
 #print axioms allocation_exactTrace
 #print axioms allocation_traceCode
@@ -177,8 +183,9 @@ theorem bind_exactTrace {α β γ : Type} [HasSize α]
          | none => .inl (a,M.step s)) (ys.map Sum.inr) v
       rw [ho]
       exact bind_trace_right h'
-    · change (ys.map (Sum.inr : N.σ → (α × M.σ) ⊕ N.σ)).length + 1 = ys.length + 1
-      exact congrArg (fun n : Nat => n + 1) (List.length_map _)
+    · change (ys.map (Sum.inr : N.σ → (α × M.σ) ⊕ N.σ)).length + 1 = 1 + ys.length
+      have hlen : (ys.map (Sum.inr : N.σ → (α × M.σ) ⊕ N.σ)).length = ys.length := List.length_map _
+      omega
   | @step s xs b hn ht ih =>
     obtain ⟨zs,hz,hl⟩ := ih h'
     refine ⟨.inl (a,s)::zs,?_,?_⟩
@@ -224,7 +231,7 @@ set_option maxHeartbeats 1000000 in
 theorem concreteContraction_traceCode (x : ContractInput) :
     TraceCode PolyTContractionRun.machine x (contractionAddressCount x) := by
   obtain ⟨tr,b,ht,hl⟩ := concreteContraction_exactTrace x
-  exact ⟨tr,b,ht,Fin.cast hl,fun i j h => Fin.ext (congrArg (fun k : Fin _ => k.val) h)⟩
+  exact ⟨tr,b,ht,Fin.cast hl,cast_injective hl⟩
 
 #print axioms bind_exactTrace
 #print axioms concreteContraction_exactTrace
