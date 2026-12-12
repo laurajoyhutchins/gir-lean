@@ -2,7 +2,6 @@
 from pathlib import Path
 import re
 import json
-import sys
 import subprocess
 import tempfile
 from .project import ROOT, Project

@@ -22,3 +22,5 @@ python3 scripts/inspect_proof.py statements > statement-inventory.jsonl
 ```
 
 Schema 3 records the full loaded repository catalog, tagged roots, local nodes, edges touching repository declarations, and transitive axiom summaries. Reachability traverses external packages as well; it is not a deletion oracle. The statement JSONL header identifies the Git revision and dirty state. The canonical acceptance names are stored together in `girtools/inspection.py` and must be updated deliberately on theorem renames.
+
+The two reports can also be generated together with `python3 scripts/verify.py reports --out /tmp/gir-declaration-reports`. CI runs this on changes to the inspector or its validation tests (and explicitly forced qualification), in either the focused or full job. Ordinary mathematical edits do not trigger a full declaration export.

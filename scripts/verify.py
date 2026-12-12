@@ -6,7 +6,7 @@ import os
 import tempfile
 from pathlib import Path
 import sys
-from girtools import axioms, boundaries, build, focused, policy, project, replay, fixtures, vendor
+from girtools import acceptance, axioms, boundaries, build, focused, policy, project, replay, fixtures, vendor, inspection
 
 
 def static():
@@ -26,7 +26,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("static", "scope", "targets", "mathlib-roots",
                         "dependency-cache", "fixtures", "replay", "offline",
-                        "build", "focused", "full", "axioms", "inspector-test", "vendor", "boundaries"))
+                        "build", "focused", "full", "axioms", "inspector-test", "vendor", "boundaries", "reports"))
     args, rest = parser.parse_known_args()
     sys.argv[1:] = rest
     commands = {"scope": policy.main, "targets": focused.main,
@@ -39,6 +39,28 @@ def main():
         if rest:
             parser.error("static accepts no arguments")
         static()
+    elif args.command == "reports":
+        options = argparse.ArgumentParser(prog="verify.py reports")
+        options.add_argument("--out", type=Path, required=True)
+        options.add_argument("--already-built", action="store_true")
+        parsed = options.parse_args(rest)
+        output = parsed.out.resolve()
+        output.mkdir(parents=True, exist_ok=True)
+        if not parsed.already_built:
+            build.compile_targets(build.standalone_targets(), output / "report-build.log")
+        from contextlib import redirect_stdout
+        import json
+        metadata = inspection.revision_metadata()
+        (output / "revision.json").write_text(json.dumps(metadata, indent=2) + "\n")
+        with (output / "statement-inventory.jsonl").open("w", encoding="utf-8") as stream:
+            with redirect_stdout(stream):
+                inspection.statement_inventory()
+        inventory = output / "acceptance-closure.tsv"
+        inventory.write_text(inspection.acceptance_inventory(), encoding="utf-8")
+        catalog, roots, totals, nodes = acceptance.read_inventory(inventory)
+        if len(catalog) < 1000:
+            raise ValueError("Incomplete acceptance declaration catalog")
+        acceptance.summarize(catalog, roots, totals, nodes, output)
     elif args.command in {"build", "focused", "full"}:
         options = argparse.ArgumentParser(prog=f"verify.py {args.command}")
         options.add_argument("--log-dir", type=Path)

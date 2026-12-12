@@ -11,6 +11,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       kernel_required: ${{ steps.classify.outputs.kernel_required }}
+      inspection_required: ${{ steps.classify.outputs.inspection_required }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
@@ -47,7 +48,7 @@ jobs:
       group: gir-complexity-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: ${{ needs.scope.outputs.inspection_required == 'true' && 30 || 15 }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
@@ -94,6 +95,19 @@ jobs:
       - name: Check scoped proof targets, axioms and fixtures
         if: steps.scope.outputs.build == 'true'
         run: python3 scripts/verify.py focused --targets-file "$RUNNER_TEMP/gir-targets" --log-dir "$RUNNER_TEMP"
+      - name: Export and validate declaration reports
+        if: steps.scope.outputs.build == 'true' && needs.scope.outputs.inspection_required == 'true'
+        run: |
+          set -euo pipefail
+          python3 scripts/verify.py reports --out "$RUNNER_TEMP/declaration-reports"
+          cat "$RUNNER_TEMP/declaration-reports/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload declaration reports
+        if: steps.scope.outputs.build == 'true' && needs.scope.outputs.inspection_required == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: declaration-reports
+          path: ${{ runner.temp }}/declaration-reports
+          if-no-files-found: error
       - name: Save qualified focused Lake artifacts
         if: success() && steps.scope.outputs.build == 'true' && steps.gir-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5

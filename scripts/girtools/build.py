@@ -54,7 +54,7 @@ def run_logged(args, log):
 
 
 def standalone_targets():
-    targets = ["GIR", "GIRTests"]
+    targets = ["GIR", "GIRTests", "OAI"]
     if (ROOT / "vendor/anthropic/AnthropicProbe.lean").is_file():
         targets.append("AnthropicProbe")
     if (ROOT / "research/contract/CounterTests.lean").is_file():

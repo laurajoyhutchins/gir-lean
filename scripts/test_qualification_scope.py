@@ -1,5 +1,5 @@
 import unittest
-from girtools.policy import classify, execution_part, requires_kernel
+from girtools.policy import classify, execution_part, requires_kernel, inspection_required
 
 def decision(paths, before="", after=""):
     return requires_kernel(paths, lambda _: (before, after))
@@ -29,6 +29,12 @@ class ScopeTests(unittest.TestCase):
         self.assertFalse(decision(path, before, after))
         self.assertTrue(decision(path, before, after.replace("lake build", "echo skip")))
         self.assertTrue(decision(path, before, after.replace("contents: read", "contents: write")))
+    def test_inspection_routing(self):
+        self.assertTrue(inspection_required(["scripts/girtools/inspection.py"]))
+        self.assertTrue(inspection_required(["scripts/girtools/lean/Inspect.lean"]))
+        self.assertFalse(inspection_required(["GIR/CNF/Basic.lean", "README.md"]))
+        self.assertTrue(decision(["scripts/girtools/policy.py"]))
+
     def test_missing_base_is_full(self):
         self.assertTrue(classify("", "HEAD"))
         self.assertTrue(classify("0"*40, "HEAD"))
