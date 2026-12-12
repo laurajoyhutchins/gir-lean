@@ -14,7 +14,7 @@ set_option maxHeartbeats 1000000
 set_option maxRecDepth 4096
 
 private theorem mass_zero (n : Nat) : mass (List.replicate n (0:Int)) = 0 := by
-  simp [mass,List.sum_replicate_nat]
+  simp [mass]
 
 /-- The increment charged by an assignment can be observed by running
 that *same* transition on a fresh zero buffer. Even a truncated table is
@@ -214,7 +214,6 @@ private theorem color_prefix (xs : List ClusterInput) (z : TableData) (Q b : Nat
     (fun a k => a.length = z.length ∧ mass a ≤ 2^k) z b Q ⟨rfl,hz⟩
     (fun y hy a k ha => by
       refine ⟨(convolution_length (cap y.1.1,y.1.2.1,a,clusterValue y)).trans ha.1,?_⟩
-      change mass (colorAdvance a y (clusterValue y)) ≤ 2^(k+Q)
       rw [Nat.pow_add]
       exact (convolution_mass (cap y.1.1,y.1.2.1,a,clusterValue y)).trans (Nat.mul_le_mul ha.2 (h y hy)))
 
