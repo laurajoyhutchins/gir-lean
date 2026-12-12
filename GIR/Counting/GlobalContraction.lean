@@ -47,7 +47,9 @@ theorem checkedClusterFactor_eq_of_clusterAgree (s : Scheme I H) (n cap : Nat) (
       apply schemeLinearPart_congr
       intro t ht hpart
       have ht' := h.termCluster z.1 (hi z hz) t ht axis ha false hpart
-      exact hx t.varId ht'.1 (by simpa [hrow,he] using ht'.2)
+      apply hx t.varId ht'.1
+      have hh : s.variables[t.varId]![axis]! = s.predicates[(s.edge z.1).1]![axis]! := ht'.2
+      rw [hh,hrow,he]
     have hr : (selected.filter fun (i,b) => b &&
         s.variables[(s.edge i).2]![axis]! == color).map
           (fun (i,_) => schemeLinearPart s eta axis true i x) =
@@ -62,7 +64,9 @@ theorem checkedClusterFactor_eq_of_clusterAgree (s : Scheme I H) (n cap : Nat) (
       apply schemeLinearPart_congr
       intro t ht hpart
       have ht' := h.termCluster i (hi (i,b) hh.1) t ht axis ha true hpart
-      exact hx t.varId ht'.1 (by simpa [he] using ht'.2)
+      apply hx t.varId ht'.1
+      have hcluster : s.variables[t.varId]![axis]! = s.variables[(s.edge i).2]![axis]! := ht'.2
+      exact hcluster.trans he
     change product s.width (_ ++ _) = product s.width (_ ++ _)
     rw [hl,hr]
   · simp [hc']

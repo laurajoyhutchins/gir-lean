@@ -127,13 +127,12 @@ theorem product_groupByKey (u : Nat) (key : α → Nat) (ks : List Nat)
     obtain ⟨x,hx,rfl⟩ := List.mem_map.mp hq
     exact hw x (List.mem_filter.mp hx).1
   have he : groups.flatten = (ks.flatMap fun k => xs.filter fun x => key x == k).map p := by
-    unfold groups
-    induction ks with
-    | nil => rfl
-    | cons k ks ih => simp [List.flatMap_cons,List.map_append,ih]
+    simp only [groups, List.flatMap, List.map_flatten, List.map_map, Function.comp_def]
   have hp : groups.flatten.Perm (xs.map p) :=
     he ▸ (groupByKey_perm_of_coverage key ks xs hn hc).map p
-  change PolyEq (product u (groups.map (product u))) (product u (xs.map p))
+  have hgmap : groups.map (product u) = ks.map (fun k => product u ((xs.filter fun x => key x == k).map p)) := by
+    simp only [groups,List.map_map,Function.comp_def]
+  rw [← hgmap]
   exact polyEq_trans (polyEq_symm (product_flatten u groups hg))
     (fold_product_perm hp (scalar u 1))
 
