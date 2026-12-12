@@ -24,3 +24,12 @@
 - Complexity modules must have an explicit owner directory: Asymptotics, Composition, Enumeration, Geography, Mathematical, Parameters, Polynomial or Representation. No flat modules or compatibility shims. Use the canonical GIR.Algebra, GIR.Geography and GIR.SAT namespaces for moved definitions; retain GIR.Counting for the generic counting engine.
 - New sources must belong to the acceptance, public mathematical, or maintained verification import closure. Keep unrelated experiments off the canonical branch; do not import an obsolete module merely to satisfy source inventory checks.
 - Keep each original branch until the canonical replacement has passed both kernel/axiom and focused checks and all unique contributions are accounted for. Close superseded PRs with links to the replacement and pinned source commits. Never change theorem statements to satisfy a rename.
+
+## Declaration classification
+
+- Name declarations by mathematical content, not by proof length or a `lemma_`/`thm_` prefix. Use `theorem` for principal results, propositions and corollaries; use `lemma` for supporting facts where the imported syntax supports it. These are editorial distinctions, not different kernel objects.
+- Keep auxiliary declarations private only after checking downstream dependencies. Do not change visibility merely because a proof is short.
+- Use `def` for specifications, constructions and data-valued certificates; distinguish executable definitions from noncomputable witnesses. A proof-valued certificate may be a theorem. Preserve existing statement types, names, visibility and computational behavior during classification-only edits.
+- Maintain the small reviewed role inventory for principal mathematical interfaces; classify unreviewed declarations as unclassified rather than guessing. Use the blueprint for conventional theorem, proposition, lemma and corollary labels and explicit parent results. Do not add redundant aliases or custom declaration commands.
+- Run `python3 scripts/declaration_inventory.py --check` for the source-level inventory check. It does not replace Lean elaboration, dependency analysis or kernel replay. See [declaration classification](docs/declaration-classification.md).
+- Exclude vendored sources from stylistic changes; retain the frozen contract unchanged.
