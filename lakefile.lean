@@ -30,3 +30,7 @@ lean_lib GIRAcceptanceProbe where
   srcDir := "research/contract"
   roots := #[`FrozenContract, `ContractInput, `FinalAcceptance, `RawCounter, `ContractGIRBridge, `CounterTests]
   globs := #[.one `FrozenContract, .one `ContractInput, .one `FinalAcceptance, .one `RawCounter, .one `ContractGIRBridge, .one `CounterTests]
+
+/-- Native runner for the actual typed GIR counter. -/
+lean_exe gir_count where
+  root := `GIRCount
