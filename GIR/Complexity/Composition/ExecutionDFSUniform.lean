@@ -42,9 +42,9 @@ private theorem countAccumulator_size_le {n : Nat} {F : TFormula n} {xs : List V
   omega
 
 set_option maxHeartbeats 1500000 in
+set_option maxRecDepth 4096 in
 /-- One actual executable counter, on represented width-three input, with
 uniform integer sublinear exponent and all-reachable-state size bound. -/
-set_option maxRecDepth 4096 in
 theorem concreteCounter_runs_via_injection :
     ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
       ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
@@ -104,9 +104,8 @@ theorem concreteCounter_runs_via_injection :
         unfold leafInput
         simp only [size_prod] at *
         omega
-      rw [hh] at hT hS
-      change T ≤ K*(size (leafInput x)+2)^d*2^(H n) at hT
-      change S ≤ K*(size (leafInput x)+2)^d*2^(H n) at hS
+      have hn : (leafInput x).1.length = n := congrArg List.length hh
+      rw [hn] at hT hS
       have hE : K*(size (leafInput x)+2)^d*2^(H n) ≤ K*(P+2)^d*2^(H n) :=
         Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
       have run' := visit_leaf_runs PolyTLeafRun.geographicLeaf x hs run

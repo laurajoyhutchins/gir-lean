@@ -114,8 +114,10 @@ theorem wordCounter_exact_subexponential_on_width3 :
   · change wordCounter.Reaches _ _ (if narrow (parse (encodeCNF F)) then .inl (sparsifiedCounter.init (entry (encodeCNF F))) else .inr (wide.init (parse (encodeCNF F)))) _
     rw [parse_exact, (narrow_exact F).mpr hw]
     exact left_run hbody
-  · exact Nat.mul_le_mul_right _ (Nat.mul_le_mul (by omega) (Nat.pow_le_pow_left (by omega) _))
-  · have hp : 1 ≤ (F.n+(encodeCNF F).length+3)^d*2^(G F.n) := Nat.mul_pos (Nat.pow_pos (by omega)) (Nat.two_pow_pos _)
+  · change B ≤ (K+1)*(F.n+(encodeCNF F).length+3)^d*2^(H F.n)
+    exact Nat.mul_le_mul_right _ (Nat.mul_le_mul (by omega) (Nat.pow_le_pow_left (by omega) _))
+  · change S+1 ≤ (K+1)*(F.n+(encodeCNF F).length+3)^d*2^(G F.n)
+    have hp : 1 ≤ (F.n+(encodeCNF F).length+3)^d*2^(G F.n) := Nat.mul_pos (Nat.pow_pos (by omega)) (Nat.two_pow_pos _)
     have hb : S ≤ K*(F.n+(encodeCNF F).length+3)^d*2^(G F.n) := Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
     rw [Nat.add_mul, Nat.one_mul, Nat.add_mul]
     omega
