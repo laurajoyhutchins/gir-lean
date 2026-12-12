@@ -5,7 +5,7 @@ using Lean core's operation laws rather than an extra dependency. -/
 namespace GIR.FiniteSums
 
 /-- Partition by a covered, duplicate-free key domain, preserving all occurrences. -/
-theorem groupByKey_perm_of_coverage (key : α → Option Nat) (ks : List Nat) (xs : List α)
+theorem groupByKey_perm_of_coverage [BEq κ] [LawfulBEq κ] (key : α → Option κ) (ks : List κ) (xs : List α)
     (hn : ks.Nodup) (hc : ∀ x ∈ xs, ∃ k ∈ ks, key x = some k) :
     (ks.flatMap fun k => xs.filter fun x => key x == some k).Perm xs := by
   induction ks generalizing xs with
@@ -39,7 +39,7 @@ theorem groupByKey_perm_of_coverage (key : α → Option Nat) (ks : List Nat) (x
     exact ((ih rest hn'.2 hrest).append_left _).trans (List.filter_append_perm _ _)
 
 /-- The same partition, followed by an arbitrary occurrence-wise map. -/
-theorem groupedMap_perm (key : α → Option Nat) (ks : List Nat) (xs : List α)
+theorem groupedMap_perm [BEq κ] [LawfulBEq κ] (key : α → Option κ) (ks : List κ) (xs : List α)
     (f : α → γ) (hn : ks.Nodup)
     (hc : ∀ x ∈ xs, ∃ k ∈ ks, key x = some k) :
     ((ks.map fun k => (xs.filter fun x => key x == some k).map f).flatten).Perm
@@ -112,7 +112,7 @@ theorem sum_swap_three (xs : List α) (ys : List γ) (zs : List δ)
 
 /-- Partition by a duplicate-free key domain. Every occurrence retains its
     original weight, including repeated entries and negative weights. -/
-theorem sum_partition (xs : List α) (ks : List Nat) (key : α → Option Nat)
+theorem sum_partition [BEq κ] [LawfulBEq κ] (xs : List α) (ks : List κ) (key : α → Option κ)
     (f : α → β) (hn : ks.Nodup)
     (hm : ∀ x ∈ xs, ∃ k ∈ ks, key x = some k) :
     (ks.map fun j => ((xs.filter fun x => key x == some j).map f).sum).sum = (xs.map f).sum := by
