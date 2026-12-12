@@ -26,7 +26,7 @@ private theorem fill_bounded (n : Nat) (ws : List Nat) (z : TableData) :
     alloc.Reaches (size n + size ws + size z + 2*n+1)
       (ws,List.replicate n 0 ++ z) (.inr (n,ws,z)) n := by
   induction n generalizing z with
-  | zero => exact .halt rfl (by change size ((Sum.inr (0,ws,z)) : AllocationState) ≤ _; simp only [size_inr,size_prod,Prod.fst,Prod.snd,Nat.mul_zero,Nat.add_zero]; omega)
+  | zero => exact .halt rfl (by change size ((Sum.inr (0,ws,z)) : AllocationState) ≤ _; simp only [size_inr,size_prod,Nat.mul_zero,Nat.add_zero]; omega)
   | succ n ih =>
     have h := ih (0::z)
     have hrep : List.replicate n (0 : Int) ++ 0::z = List.replicate (n+1) 0 ++ z := by
@@ -35,7 +35,7 @@ private theorem fill_bounded (n : Nat) (ws : List Nat) (z : TableData) :
     have hn := size_nat_mono (show n ≤ n+1 by omega)
     have hz : size ((0 : Int)::z) = size z+2 := by rw [size_cons]; have h0 : size (0:Int) = 1 := rfl; omega
     apply Reaches.step rfl
-    · change size ((Sum.inr (n+1,ws,z)) : AllocationState) ≤ _; simp only [size_inr,size_prod,Prod.fst,Prod.snd]; omega
+    · change size ((Sum.inr (n+1,ws,z)) : AllocationState) ≤ _; simp only [size_inr,size_prod]; omega
     · apply h.mono le_rfl
       rw [hz]
       omega
@@ -60,7 +60,7 @@ private theorem weight_bounded (c n a : Nat) :
     have hh : alloc.Reaches (allocationBudget c a) _ (.inr (cells c a,radixWeights c a,[])) (cells c a) :=
       h.mono le_rfl (by unfold allocationBudget; omega)
     have hs : alloc.Reaches (allocationBudget c a) _ (.inl (c,0,cells c a,radixWeights c a)) (cells c a+1) :=
-      .step rfl (by change size ((Sum.inl (c,0,cells c a,radixWeights c a)) : AllocationState) ≤ _; simp only [size_inl,size_prod,Prod.fst,Prod.snd]; unfold allocationBudget; have h0 : size (0:Nat) = 1 := rfl; omega) hh
+      .step rfl (by change size ((Sum.inl (c,0,cells c a,radixWeights c a)) : AllocationState) ≤ _; simp only [size_inl,size_prod]; unfold allocationBudget; have h0 : size (0:Nat) = 1 := rfl; omega) hh
     exact hs.mono (by omega) le_rfl
   | succ n ih =>
     have h := ih (a+1)
@@ -72,7 +72,7 @@ private theorem weight_bounded (c n a : Nat) :
     have hb := Nat.mul_le_mul ha (Nat.add_le_add_right hk 1)
     have hs : alloc.Reaches (allocationBudget c (a+(n+1))) _
         (.inl (c,n+1,cells c a,radixWeights c a)) (n+1+cells c (a+(n+1))+1) :=
-      .step rfl (by change size ((Sum.inl (c,n+1,cells c a,radixWeights c a)) : AllocationState) ≤ _; simp only [size_inl,size_prod,Prod.fst,Prod.snd]; unfold allocationBudget; omega) h
+      .step rfl (by change size ((Sum.inl (c,n+1,cells c a,radixWeights c a)) : AllocationState) ≤ _; simp only [size_inl,size_prod]; unfold allocationBudget; omega) h
     exact hs.mono (by omega) le_rfl
 
 /-- The same allocator from v6, now with a concrete step count and

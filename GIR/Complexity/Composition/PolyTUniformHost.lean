@@ -10,11 +10,11 @@ open Groundwork Turing
 
 /-- Both the step count and the largest reachable state may have
 sublinear exponents. A fixed compiler overhead preserves that form. -/
-theorem host_bound (K d c n L T S f g : Nat)
+theorem host_cost_le (K d a c n L T S f g : Nat)
     (hT : T ≤ K*(n+L+3)^d*2^f)
     (hS : S ≤ K*(n+L+3)^d*2^g) :
-    c*(T+1)*(L+S+1)^c ≤
-      c*(K+1)^(c+1)*(n+L+3)^((d+1)*(c+1))*2^(f+c*g) := by
+    a*(T+1)*(L+S+1)^c ≤
+      a*(K+1)^(c+1)*(n+L+3)^((d+1)*(c+1))*2^(f+c*g) := by
   let X := n+L+3
   let A := (K+1)*X^(d+1)
   have hX : 1 ≤ X := by dsimp [X]; omega
@@ -36,9 +36,9 @@ theorem host_bound (K d c n L T S f g : Nat)
   have ht : T+1 ≤ A*2^f := by rw [hAt]; omega
   have hs : L+S+1 ≤ A*2^g := by rw [hAs]; omega
   calc
-    _ ≤ c*(A*2^f)*(A*2^g)^c :=
+    _ ≤ a*(A*2^f)*(A*2^g)^c :=
       Nat.mul_le_mul (Nat.mul_le_mul_left _ ht) (Nat.pow_le_pow_left hs _)
-    _ = c*(K+1)^(c+1)*X^((d+1)*(c+1))*2^(f+c*g) := by
+    _ = a*(K+1)^(c+1)*X^((d+1)*(c+1))*2^(f+c*g) := by
       dsimp [A]
       simp only [Nat.mul_pow, ← pow_mul]
       rw [show (K+1)^(c+1) = (K+1)^c*(K+1) by rw [pow_succ],
@@ -51,7 +51,7 @@ theorem host_bound (K d c n L T S f g : Nat)
 chosen before p/q, for any actual certified stepped counter. The domain
 and result are not changed. This is a compiler composition theorem, not
 a claim that the concrete GIR counter already has an `IsPolyT` instance. -/
-theorem uniform_host_result {β : Type} [Enc β]
+theorem exists_tm_outputsInTime_uniform {β : Type} [Enc β]
     (M : Stepped (List Bool) β) [IsPolyT M]
     (K d : Nat) (f g : Nat → Nat) (hf : SublinearExponent f) (hg : SublinearExponent g) :
     ∃ (N : TM2ComputableAux Bool Groundwork.TM.Sym) (D : Nat),
@@ -74,10 +74,10 @@ theorem uniform_host_result {β : Type} [Enc β]
   refine ⟨C,hC,?_⟩
   intro x n T S b hn hr ht hs
   obtain ⟨run⟩ := hrun x T S b hr
-  have hb := host_bound K d c n x.length T S (f n) (g n) ht hs
+  have hb := host_cost_le K d c c n x.length T S (f n) (g n) ht hs
   have h := hb.trans (hbound n x.length hn)
   exact ⟨⟨run.toEvalsTo,run.steps_le_m.trans h⟩⟩
 
-#print axioms host_bound
-#print axioms uniform_host_result
+#print axioms host_cost_le
+#print axioms exists_tm_outputsInTime_uniform
 end GIR.Complexity.PolyTUniformHost

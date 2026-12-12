@@ -11,6 +11,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       kernel_required: ${{ steps.classify.outputs.kernel_required }}
+      audit_required: ${{ steps.audit.outputs.run }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
@@ -35,6 +36,14 @@ jobs:
           else
             python3 .github/ci/qualification_scope.py --force
           fi
+      - name: Select acceptance declaration audit
+        id: audit
+        run: |
+          if [[ "${GITHUB_EVENT_NAME:-}" == pull_request ]] && git diff --quiet HEAD^1 HEAD -- scripts/AcceptanceVendorClosure.lean scripts/summarize_acceptance_closure.py scripts/test_acceptance_closure.py; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
   kernel:
     needs: scope
     if: needs.scope.outputs.kernel_required == 'true'
@@ -42,7 +51,7 @@ jobs:
       group: gir-complexity-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: ${{ needs.scope.outputs.audit_required == 'true' && 30 || 15 }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
@@ -63,6 +72,9 @@ jobs:
           else
             selected="$(python3 scripts/focused_targets.py)"
           fi
+          if [[ "${{ needs.scope.outputs.audit_required }}" == true ]]; then
+            selected="$(printf '%s\n' "$selected" GIR GIRTests AnthropicProbe | sed '/^$/d' | sort -u)"
+          fi
           printf '%s\n' "$selected" > "$RUNNER_TEMP/gir-targets"
           if [[ -z "$selected" ]]; then
             echo "No changed Lean targets; dependency and selector checks passed."
@@ -73,16 +85,19 @@ jobs:
           fi
       - name: Prepare pinned Lean environment
         if: steps.scope.outputs.build == 'true'
+        id: setup
         uses: ./.github/actions/setup-lean
+        with:
+          restore-dependencies: 'true'
       - name: Restore qualified focused Lake artifacts
         if: steps.scope.outputs.build == 'true'
         id: gir-cache
         uses: actions/cache/restore@v5
         with:
           path: .lake/build
-          key: gir-focused-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/CheckAxioms.lean', 'scripts/check_axioms.py') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-${{ steps.scope.outputs.targets_hash }}
+          key: gir-focused-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'research/contract/**', 'scripts/CheckAxioms.lean', 'scripts/check_axioms.py') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-${{ steps.scope.outputs.targets_hash }}
           restore-keys: |
-            gir-focused-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/CheckAxioms.lean', 'scripts/check_axioms.py') }}-
+            gir-focused-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'research/contract/**', 'scripts/CheckAxioms.lean', 'scripts/check_axioms.py') }}-
       - name: Check scoped proof targets
         if: steps.scope.outputs.build == 'true'
         run: |
@@ -97,9 +112,53 @@ jobs:
           cat scripts/CheckAxioms.lean >> "$audit"
           lake env lean "$audit" 2>&1 | tee "$RUNNER_TEMP/focused-axioms.log"
           python3 scripts/check_axioms.py "$RUNNER_TEMP/complexity.log" "$RUNNER_TEMP/focused-axioms.log"
+      - name: Qualify statement inventory when its exporter changes
+        if: steps.scope.outputs.build == 'true' && github.event_name == 'pull_request'
+        id: statements
+        run: |
+          set -euo pipefail
+          if git diff --quiet HEAD^1 HEAD -- scripts/StatementInventory.lean scripts/statement_inventory.py scripts/test_statement_inventory.py; then
+            exit 0
+          fi
+          python3 scripts/test_statement_inventory.py
+          lake build GIRAcceptanceProbe
+          python3 scripts/statement_inventory.py > "$RUNNER_TEMP/statement-inventory.jsonl"
+          echo "exported=true" >> "$GITHUB_OUTPUT"
+      - name: Upload elaborated statement inventory
+        if: steps.statements.outputs.exported == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: statement-inventory
+          path: ${{ runner.temp }}/statement-inventory.jsonl
+          if-no-files-found: error
       - name: Save qualified focused Lake artifacts
         if: success() && steps.scope.outputs.build == 'true' && steps.gir-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
         with:
           path: .lake/build
           key: ${{ steps.gir-cache.outputs.cache-primary-key }}
+      - name: Save qualified pinned dependencies
+        if: success() && steps.scope.outputs.build == 'true' && steps.setup.outputs.dependency-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: .lake/packages
+          key: ${{ steps.setup.outputs.dependency-key }}
+      - name: Audit acceptance declaration closure
+        if: steps.scope.outputs.build == 'true' && needs.scope.outputs.audit_required == 'true'
+        run: |
+          set -euo pipefail
+          python3 scripts/test_acceptance_closure.py
+          mkdir -p "$RUNNER_TEMP/acceptance-audit"
+          git rev-parse HEAD > "$RUNNER_TEMP/acceptance-audit/commit.txt"
+          time lake env lean scripts/AcceptanceVendorClosure.lean
+          test "$(grep -c '^decl' acceptance-closure.tsv)" -ge 1000
+          mv acceptance-closure.tsv "$RUNNER_TEMP/acceptance-audit/"
+          python3 scripts/summarize_acceptance_closure.py "$RUNNER_TEMP/acceptance-audit/acceptance-closure.tsv" --out "$RUNNER_TEMP/acceptance-audit"
+          cat "$RUNNER_TEMP/acceptance-audit/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload declaration audit
+        if: steps.scope.outputs.build == 'true' && needs.scope.outputs.audit_required == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: acceptance-declaration-closure
+          path: ${{ runner.temp }}/acceptance-audit
+          if-no-files-found: error

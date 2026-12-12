@@ -38,7 +38,7 @@ theorem guard_runs (select : α → Option β) (D : Stepped β Int)
     rw [he]
     exact guard_reaches select D (h b he)
 
-noncomputable def guardPoly [Enc α] [Enc β] (select : α → Option β)
+@[instance_reducible] noncomputable def guardPoly [Enc α] [Enc β] (select : α → Option β)
     (D : Stepped β Int) [IsPolyT D] (hs : PolyT select) : IsPolyT (guard select D) where
   enc := inferInstanceAs (Enc (Option D.σ))
   carried := inferInstanceAs (Carried (Option D.σ))
@@ -128,7 +128,7 @@ theorem runs [HasSize α] [HasSize τ] (start : α → Option τ)
   simp only [ys,List.foldl_map,w] at hr
   exact hr.mono le_rfl (by omega)
 
-noncomputable def machinePoly [Enc α] [Enc β] [Enc τ] [HasSize α] [HasSize τ] [Carried α] [Carried τ]
+@[instance_reducible] noncomputable def machinePoly [Enc α] [Enc β] [Enc τ] [HasSize α] [HasSize τ] [Carried α] [Carried τ]
     (start : α → Option τ) (next : α → τ → Option τ) (select : α → τ → Option β)
     (D : Stepped β Int) [IsPolyT D]
     (hs : PolyT start) (hn : PolyT (fun p : α × τ => next p.1 p.2))

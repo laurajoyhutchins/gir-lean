@@ -37,3 +37,14 @@
 
 The qualify-full label and required branch checks must be configured by a
 repository administrator if not already available.
+
+Incremental jobs may also restore .lake/packages using a key bound to the lockfile,
+platform, toolchain and Mathlib root set. Restored tracked worktrees are checked
+against the manifest before use; scoped Mathlib retrieval still runs. Full
+qualification never restores this cache, and successful main builds seed it.
+Compare restore and save overhead against the cold clone cost before retaining
+this optimization. Cache hits do not replace the clean qualification boundary.
+
+### Dependency checkout cache measurement
+
+[Run 48644264698](https://github.com/laurajoyhutchins/gir-lean/actions/runs/48644264698) measured one paired cold/warm comparison: cold dependency setup through validation about 52 s, warm about 31 s (22.3 s cache restoration), and cold cache save about 9 s. The warm job validated all nine pinned dependency checkouts before and after scoped retrieval and passed focused qualification. This is historical evidence on the tested candidate, not a universal speed guarantee or qualification of the current tree.

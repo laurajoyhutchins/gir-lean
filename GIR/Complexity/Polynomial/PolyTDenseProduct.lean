@@ -52,7 +52,7 @@ private theorem range_mass (xs : TableData) :
   | nil => rfl
   | cons x xs ih =>
     rw [List.length_cons,List.range_succ_eq_map,List.map_cons,List.sum_cons,List.map_map]
-    simp only [Function.comp_def,List.getD_cons_zero,List.getD_cons_succ,List.map_cons,List.sum_cons]
+    simp only [Function.comp_def,List.getD_cons_zero,List.getD_cons_succ]
     rw [ih,mass_cons]
 
 private theorem row_mass (p : Context) (i : Nat) (acc : TableData) :
@@ -148,7 +148,7 @@ private theorem product_mass_pow (c : Nat) (ws : List Nat) (xs : List TableData)
       exact h.trans (Nat.mul_le_mul hz hy)
     have ht := ih (convolution (c,ws,z,y)) (b+q) hm (fun t ht => hx t (by simp [ht]))
     simp only [List.foldl_cons,List.length_cons,Nat.succ_mul]
-    convert ht using 1 <;> congr 1 <;> omega
+    convert ht using 1; congr 1; omega
 
 /-- The actual pure assignment update uses a fold of polynomial-time
 convolutions. The encoded lengths of all prefixes are polynomial, even

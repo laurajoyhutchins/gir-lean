@@ -18,7 +18,7 @@ theorem disjoint_zip (u v : Mask) :
     | nil => rfl
     | cons b v =>
       cases a <;> cases b <;>
-        simp [disjoint, ih, Bool.and_assoc, Bool.and_comm, Bool.and_left_comm]
+        simp [disjoint, ih, Bool.and_comm]
 
 theorem disjoint_poly : PolyT (fun p : Mask × Mask => disjoint p.1 p.2) := by
   have h : PolyT (fun p : Mask × Mask =>
@@ -90,7 +90,7 @@ theorem vector_eq_hintVector (keys : List Mask) (b : List Slot)
     apply List.filter_congr
     intro s hs
     have h := ha s hs
-    simp [keep, Function.comp_def, List.getD_eq_getElem?_getD,
+    simp [keep, List.getD_eq_getElem?_getD,
       List.getElem?_eq_getElem h, getElem!_pos s.mask axis h]
   rw [he]
 

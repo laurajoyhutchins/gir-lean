@@ -6,7 +6,7 @@ Scope: #8, #244 and #258. The proof route is the actual typed executable and the
 
 <!-- integration: CLEAR -->
 
-The canonical typed counter, exact DFS composition, compiler and frozen acceptance theorem are integrated and fully hosted-qualified on 11 December 2026. The merged tree is identical to the qualified candidate. See the [hosted receipt](../verification/hosted-acceptance-qualification.md). The frozen V1 contract is unchanged. External mathematical review is not established by CI.
+The canonical typed counter, exact DFS composition, compiler and frozen acceptance theorem are integrated and fully hosted-qualified on 11 December 2026. The December 11 acceptance merge tree is identical to the qualified candidate; this is historical exact-tree evidence, not a claim that every subsequent revision has been replayed. See the [hosted receipt](../verification/hosted-acceptance-qualification.md). The frozen V1 contract is unchanged. External mathematical review is not established by CI.
 
 ## Completion graph
 

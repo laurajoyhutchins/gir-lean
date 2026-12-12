@@ -32,7 +32,7 @@ private theorem observe_split_fold (w : Exponent → Int) (ts : List LinearTerm)
       observe w (fullFold ts x _)
     apply ih
     by_cases hd : t.degree[axis]?.getD 0 = 0 <;> cases hx : x t.varId <;>
-      simp [List.getElem!_eq_getElem?_getD,hd,hx,observe_insert] <;> omega
+      simp [List.getElem!_eq_getElem?_getD,hd,observe_insert] <;> omega
 
 /-- The common decoder is independent of geographic splitting. -/
 def commonMarkedDecoder (s : Scheme I H) (eta : H) (i : I) (x : Nat → Bool) : Poly :=

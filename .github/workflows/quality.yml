@@ -1,0 +1,30 @@
+name: GIR source quality
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  source-quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Test quality checker
+        run: python3 scripts/test_lean_quality.py
+      - name: Enforce source quality and warning baseline
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            base="$(git rev-parse HEAD^1)"
+          else
+            base="$BEFORE"
+          fi
+          python3 scripts/check_lean_quality.py --base "$base"

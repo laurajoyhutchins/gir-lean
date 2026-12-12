@@ -47,23 +47,34 @@ def TerminalSize (C : Nat) (x : Input) : Prop :=
   let r := reduce x.1.length x.2
   r.n ≤ C*(scheduleScale x.1.length)^4*x.1.length ∧ r.formula.length ≤ 2*r.n+1
 
+/-- Terminal formulas must be valid and satisfy the scheduled size bound. -/
+abbrev AdmittedTerminal (C : Nat) (x : Input) : Prop :=
+  validInput (originalVariableCount x) x.2 = true ∧ TerminalSize C x
+
+/-- Reference count of the original terminal formula. -/
+abbrev leafModelCount (x : Input) : Nat :=
+  (models (originalVariableCount x) x.2).length
+
+/-- Reference count before restoring the unused-variable multiplicity. -/
+abbrev reducedLeafModelCount (x : Input) : Nat :=
+  (models (reduce (originalVariableCount x) x.2).n
+    (reduce (originalVariableCount x) x.2).formula).length
+
+abbrev leafInputBase (x : Input) : Nat := size x + 2
+
+/-- The prepared body counts the reduced formula exactly within the
+same original-input resource envelope used by the complete leaf. -/
 def DenseRunBound (D : DenseBody) (C : Nat) : Prop :=
-  ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
-    ∀ x : Input, validInput x.1.length x.2 = true → TerminalSize C x →
-      ∃ U V : Nat, D.Runs (expected x) U V
-        (models (reduce x.1.length x.2).n (reduce x.1.length x.2).formula).length ∧
-        U ≤ K*(size x+2)^d*2^(H x.1.length) ∧
-        V ≤ K*(size x+2)^d*2^(H x.1.length)
+  ExactSubexponentialOn D (AdmittedTerminal C) expected reducedLeafModelCount
+    originalVariableCount leafInputBase
 
 /-- The full leaf run, from unreduced terminal CNF, inherits a fixed
 polynomial times a sublinear exponential from the dense phase. -/
-theorem runs_uniform (D : DenseBody) (C : Nat) (hd : DenseRunBound D C) :
-    ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
-      ∀ x : Input, validInput x.1.length x.2 = true → TerminalSize C x →
-        ∃ T S : Nat, (machine D).Runs x T S (models x.1.length x.2).length ∧
-          T ≤ K*(size x+2)^d*2^(H x.1.length) ∧
-          S ≤ K*(size x+2)^d*2^(H x.1.length) := by
-  obtain ⟨K,d,H,hH,hp⟩ := PolyTPreparationRun.runs_uniform
+theorem leaf_exact_subexponential_of_dense_bound
+    (D : DenseBody) (C : Nat) (hd : DenseRunBound D C) :
+    ExactSubexponentialOn (machine D) (AdmittedTerminal C) id leafModelCount
+      originalVariableCount leafInputBase := by
+  obtain ⟨K,d,H,hH,hp⟩ := PolyTPreparationRun.preparation_exact_subexponential
   obtain ⟨J,e,G,hG,hq⟩ := hd
   obtain ⟨B,hB,hsize⟩ := preparationInput_size
   let P := fun n : Nat => K*(B n+2)^d
@@ -72,16 +83,20 @@ theorem runs_uniform (D : DenseBody) (C : Nat) (hd : DenseRunBound D C) :
   have hQ : PB Q := (PB.const J).mul ((PB.id'.add (PB.const 2)).pow e)
   have hA : PB (fun n => P n+Q n+n+2) := (((hP.add hQ).add PB.id').add (PB.const 2))
   obtain ⟨c,hc⟩ := hA
-  refine ⟨c,c,fun n => H n+G n,sublinearExponent_add hH hG,?_⟩
-  intro x hv hterminal
+  have hmax : SublinearExponent (fun n => max (H n) (G n)) :=
+    sublinearExponent_mono (fun n => max_le (Nat.le_add_right _ _) (Nat.le_add_left _ _))
+      (sublinearExponent_add hH hG)
+  refine ⟨c,c,fun n => max (H n) (G n),hmax,?_⟩
+  intro x hAdmitted
+  obtain ⟨hv, hterminal⟩ := hAdmitted
   obtain ⟨T,S,hprep,hT,hS⟩ := hp (preparationInput x)
-  obtain ⟨U,V,hdense,hU,hV⟩ := hq x hv hterminal
+  obtain ⟨U,V,hdense,hU,hV⟩ := hq x ⟨hv, hterminal⟩
   change T ≤ K*(size (preparationInput x)+2)^d*2^(H x.1.length) at hT
   change S ≤ K*(size (preparationInput x)+2)^d*2^(H x.1.length) at hS
-  let W := 2^(H x.1.length+G x.1.length)
+  let W := 2^(max (H x.1.length) (G x.1.length))
   have h1 : 1 ≤ W := Nat.two_pow_pos _
-  have hH' : 2^(H x.1.length) ≤ W := Nat.pow_le_pow_right (by decide) (Nat.le_add_right _ _)
-  have hG' : 2^(G x.1.length) ≤ W := Nat.pow_le_pow_right (by decide) (Nat.le_add_left _ _)
+  have hH' : 2^(H x.1.length) ≤ W := Nat.pow_le_pow_right (by decide) (Nat.le_max_left _ _)
+  have hG' : 2^(G x.1.length) ≤ W := Nat.pow_le_pow_right (by decide) (Nat.le_max_right _ _)
   have hp' : K*(size (preparationInput x)+2)^d ≤ P (size x) :=
     Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (Nat.add_le_add_right (hsize x) 2) _)
   have hT' := hT.trans (Nat.mul_le_mul hp' hH')
@@ -91,7 +106,7 @@ theorem runs_uniform (D : DenseBody) (C : Nat) (hd : DenseRunBound D C) :
   have hW := Nat.mul_le_mul_left (size x+2) h1
   have hA' : (P (size x)+Q (size x)+size x+2)*W ≤ c*(size x+2)^c*W := by
     exact Nat.mul_le_mul_right _ ((hc (size x)).trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _)))
-  refine ⟨T+1+U,size x+max S V+1,runs_exact D x hv hprep hdense,?_,?_⟩
+  refine ⟨T+1+U,size x+max S V+1,leaf_returns_modelCount D x hv hprep hdense,?_,?_⟩
   · apply Nat.le_trans _ hA'
     rw [show P (size x)+Q (size x)+size x+2 = P (size x)+Q (size x)+(size x+2) by omega, Nat.add_mul,Nat.add_mul]
     rw [Nat.mul_one] at hW
@@ -103,5 +118,5 @@ theorem runs_uniform (D : DenseBody) (C : Nat) (hd : DenseRunBound D C) :
     omega
 
 #print axioms preparationInput_size
-#print axioms runs_uniform
+#print axioms leaf_exact_subexponential_of_dense_bound
 end GIR.Complexity.PolyTLeafRun

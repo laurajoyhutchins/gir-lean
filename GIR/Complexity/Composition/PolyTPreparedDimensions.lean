@@ -40,13 +40,13 @@ private theorem allocation_result_size {s : alloc.σ} {b : Buffers} {T S : Nat}
       contradiction
     · change (if n=0 then some (ws,z) else none) = some b at ho
       by_cases hn : n=0
-      · rw [if_pos hn] at ho
+      · rw [ite_eq_left hn] at ho
         have he := Option.some.inj ho
         rw [← he]
         change size n+(size ws+size z)+1 ≤ S at hs
         change size ws+size z ≤ S
         omega
-      · rw [if_neg hn] at ho
+      · rw [ite_eq_right hn] at ho
         contradiction
   | step _ _ _ ih => exact ih
 
@@ -119,15 +119,15 @@ theorem traversalDimensions_of_physical (p : PreparedOutput) (E : Nat)
 
 /-- The prepared counter has a fixed polynomial resource bound in
 only its actual scheduled numerical dimensions. -/
-theorem preparedCounter_runs_physical_bound : ∃ F : Nat → Nat, PB F ∧
+theorem preparedCounter_polynomial_in_dimensions : ∃ F : Nat → Nat, PB F ∧
     ∀ (p : GIR.Geography.Prepared) (c E : Nat), p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →
       PhysicalDimensions (PolyTPreparationRun.encodePrepared p,c) E →
       (body PolyTContractionRun.machine).Runs (PolyTPreparationRun.encodePrepared p,c) (F E) (F E)
         (countWithScheme (GIR.Geography.preparedView p) c).toNat := by
-  obtain ⟨F,hF,h⟩ := preparedCounter_runs_dimension_bound
+  obtain ⟨F,hF,h⟩ := preparedCounter_polynomial_in_traversalDimensions
   exact ⟨fun E => F (envelope E),hF.comp envelope_pb,fun p c E hn hk hd =>
     h p c (envelope E) hn hk (traversalDimensions_of_physical _ _ hd)⟩
 
 #print axioms traversalDimensions_of_physical
-#print axioms preparedCounter_runs_physical_bound
+#print axioms preparedCounter_polynomial_in_dimensions
 end GIR.Complexity.PolyTDenseTraversal

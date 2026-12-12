@@ -39,7 +39,8 @@ def replay_graph(graph, check, jobs):
 
 def project_sources(graph):
     """Map each local module to its actual source root and Lake options."""
-    sources = {name: (ROOT / (name.replace(".", "/") + ".lean"), ROOT, ())
+    strict_options = ("-DwarningAsError=true",)
+    sources = {name: (ROOT / (name.replace(".", "/") + ".lean"), ROOT, strict_options)
                for name in graph}
 
     def register(path, source_root, options):
@@ -55,7 +56,7 @@ def project_sources(graph):
         register(path, vendor, oai_options)
     for directory, options in (
         (vendor / "anthropic", ("-DautoImplicit=false", "-DrelaxedAutoImplicit=false")),
-        (ROOT / "research/contract", ()),
+        (ROOT / "research/contract", strict_options),
     ):
         for path in sorted(directory.rglob("*.lean")):
             register(path, directory, options)
@@ -104,7 +105,7 @@ def main():
     graph = json.loads(subprocess.check_output(
         [sys.executable, "scripts/check_dependencies.py", "--graph"], text=True))
     sources = project_sources(graph)
-    roots = [name for name in ("OAI", "AnthropicProbe") if name in sources]
+    roots = [name for name in ("OAI", "AnthropicProbe", "CounterTests") if name in sources]
     graph = expand_local_graph(graph, sources, roots)
     order = list(TopologicalSorter(graph).static_order())
     external_path = subprocess.check_output(

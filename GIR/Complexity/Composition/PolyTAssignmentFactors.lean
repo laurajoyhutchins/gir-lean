@@ -89,7 +89,7 @@ theorem linearData_poly : PolyT linearData := by
   simp only [len_pair] at hm h ⊢
   change len (bif (degree.getD a 0 != 0) == remote && assigned (asgn,v) then
     GIR.Algebra.DensePairUpdate.applyPair (insertTarget c a ws degree) coef 1 acc else acc) ≤ _
-  cases ((degree.getD a 0 != 0) == remote && assigned (asgn,v)) <;> simp only [cond_true,cond_false] <;> omega
+  cases ((degree.getD a 0 != 0) == remote && assigned (asgn,v)) <;> simp only [Bool.cond_true,Bool.cond_false] <;> omega
 
 /-- Exact original marked linear fold, including arbitrary malformed tuple
 inputs in the logical total semantics. -/

@@ -64,12 +64,13 @@ theorem scale_le (n : Nat) : scheduleScale n ≤ n+3 := by
   have h₂ := Nat.log2_le_self (n+2).log2
   omega
 
-theorem goodVisit_size {a : Ambient} {x : Visit} (hg : GoodVisit a (sparsificationThreshold a.length) x)
-    (hp : x.2.2.2.length ≤ 3*clauseCountBound a.length) : size x ≤ visitSizeBound a.length := by
+theorem visitContext_size_le {a : Ambient} {x : Visit} (hg : GoodVisit a (sparsificationThreshold a.length) x)
+    (hp : (Visit.pendingFormulas x).length ≤ 3*clauseCountBound a.length) : size x ≤ visitSizeBound a.length := by
   obtain ⟨ha,hm,⟨F,hF⟩,hrest⟩ := hg
   have hamb : size x.1 ≤ 2*a.length+1 := by
     rw [ha]
-    simpa [Nat.mul_comm] using list_size_bound a 1 (fun u _ => by simp)
+    rw [Nat.mul_comm 2 a.length]
+    exact list_size_bound a 1 (fun _ _ => le_rfl)
   have hth : size x.2.1 ≤ 256*(a.length+3)^2+1 := by
     rw [hm]
     exact (nat_size_bound _).trans (Nat.add_le_add_right (Nat.mul_le_mul_left 256 (Nat.pow_le_pow_left (scale_le _) 2)) 1)
@@ -93,6 +94,6 @@ theorem visitSizeBound_poly : PB visitSizeBound := by
 
 #print axioms normalized_mass_bound
 #print axioms normalized_formula_size
-#print axioms goodVisit_size
+#print axioms visitContext_size_le
 #print axioms visitSizeBound_poly
 end GIR.Complexity.PolyTDFS

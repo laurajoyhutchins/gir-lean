@@ -40,10 +40,10 @@ theorem schedule_real_budget (n : Nat) :
 rounding and a fixed uniform threshold. -/
 theorem ConcreteDerivation.scheduled_visit_bound {n : Nat} {f : Formula} {F : TFormula n} {t : BranchTree.Tree}
     (h : ConcreteDerivation (sparsificationThreshold n) f F t) :
-    t.nodeCount ≤ ( (4+12*sparsificationThreshold n)*n+1)^2 * 2^(n/scheduleScale n+1) := by
+    t.nodeCount ≤ ((4+12*sparsificationThreshold n)*n+1)^2 * 2^(sparseVisitExponent n) := by
   let M := sparsificationThreshold n
   let C := 4+12*M
-  let s := scheduleScale n
+  let A := sparseVisitNumerator n
   have hM : 16 ≤ M := sparsificationThreshold_ge n
   have hM' : 2 ≤ M := by omega
   have hv := h.normalized
@@ -56,20 +56,31 @@ theorem ConcreteDerivation.scheduled_visit_bound {n : Nat} {f : Formula} {F : TF
     obtain ⟨G,hG⟩ := h.selectedPaths p hp
     apply (Nat.le_div_iff_mul_le (by omega)).mpr
     simpa using hG.count_true_mul_le hM' hv.antichain hv.not_tautological hv.width
-  have hr := SparseBudget.nodeCount_le t C 16 n M (1/(s:ℝ)) (by dsimp [C]; omega) (by decide) hM
-    (schedule_real_budget n) hdepth hB
-  have hs : 0 < s := by have := scheduleScale_ge n; omega
-  have hround : (n : ℝ) / s ≤ ((n/s+1 : Nat) : ℝ) := by
-    apply (div_le_iff₀ (by exact_mod_cast hs : (0:ℝ) < s)).mpr
-    exact_mod_cast (show n ≤ (n/s+1)*s by
-      have hm := Nat.mod_lt n hs
-      have hd := Nat.div_add_mod n s
-      rw [Nat.add_mul,Nat.one_mul,Nat.mul_comm (n/s) s]
+  have hMpos : 0 < M := by omega
+  have hMr : (0 : ℝ) < M := by exact_mod_cast hMpos
+  have hceil : Real.logb 2 (4 * ((4+12*M : Nat) : ℝ) * M) ≤
+      (Nat.clog 2 (4*(4+12*M)*M) : ℝ) := by
+    have h := Nat.le_ceil (Real.logb (2 : ℕ) (4*(4+12*M)*M : ℕ))
+    rw [Real.natCeil_logb_natCast 2 (4*(4+12*M)*M)] at h
+    simpa using h
+  have hbudget : (16 : ℝ)/M * Real.logb 2 (4 * (C : ℝ) * M) ≤ (A : ℝ)/M := by
+    rw [div_mul_eq_mul_div]
+    apply div_le_div_of_nonneg_right _ hMr.le
+    have h := mul_le_mul_of_nonneg_left hceil (by norm_num : (0:ℝ) ≤ 16)
+    simpa [A,sparseVisitNumerator,M,C] using h
+  have hr := SparseBudget.nodeCount_le t C 16 n M ((A:ℝ)/M)
+    (by dsimp [C]; omega) (by decide) hM hbudget hdepth hB
+  have hround : ((n*A:Nat):ℝ)/M ≤ ((n*A/M+1:Nat):ℝ) := by
+    apply (div_le_iff₀ hMr).mpr
+    exact_mod_cast (show n*A ≤ (n*A/M+1)*M by
+      have hm := Nat.mod_lt (n*A) hMpos
+      have hd := Nat.div_add_mod (n*A) M
+      rw [Nat.add_mul,Nat.one_mul,Nat.mul_comm (n*A/M) M]
       omega)
-  have hpow : (2 : ℝ)^(1/(s:ℝ)*(n:ℝ)) ≤ (2 : ℝ)^(n/s+1 : Nat) := by
+  have hpow : (2 : ℝ)^((A:ℝ)/M*(n:ℝ)) ≤ (2 : ℝ)^(n*A/M+1 : Nat) := by
     rw [← Real.rpow_natCast]
     apply Real.rpow_le_rpow_of_exponent_le (by norm_num)
-    simpa [div_eq_mul_inv, mul_comm] using hround
+    simpa only [Nat.cast_mul,div_eq_mul_inv,mul_assoc,mul_left_comm,mul_comm] using hround
   have hr' := hr.trans (mul_le_mul_of_nonneg_left hpow (by positivity : 0 ≤ ((C*n+1:Nat):ℝ)^2))
   exact_mod_cast hr'
 

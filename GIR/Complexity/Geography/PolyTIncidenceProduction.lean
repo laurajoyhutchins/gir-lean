@@ -58,7 +58,7 @@ theorem termData_poly : PolyT termData := by
   exact (PolyT.cond' (PolyT.beq' hc (PolyT.const 0)) (PolyT.const none) hsome).congr
     (fun p => by
       unfold termData; dsimp only
-      cases h : GIR.Linear.coefficient p.2.2.1 p.2.2.2.2.2.2.2 p.2.2.2.1 == 0 <;> simp [h])
+      cases h : GIR.Linear.coefficient p.2.2.1 p.2.2.2.2.2.2.2 p.2.2.2.1 == 0 <;> simp)
 
 def rowTerms (p : RowInput) : List TermData :=
   p.2.1.filterMap fun t => termData (p.1.2.1.getD p.2.2.2.1.1 [],p.1.1,p.2.2.2.2.2.2,p.1.2.2.2,t)

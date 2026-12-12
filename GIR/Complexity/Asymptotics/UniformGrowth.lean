@@ -213,7 +213,7 @@ theorem scheduled_principal_sublinear (C : Nat) :
       (Nat.le_trans (scheduleScale_eventually_ge S n hn) (Nat.le_max_right _ _))
 
 /-- The sparsification exponent includes its own rounded reciprocal rate. -/
-theorem scheduled_sparse_rate_sublinear :
+theorem sparsificationExponent_sublinear :
     SublinearExponent (fun n => n/scheduleScale n+1) := by
   have h := scaledDivision_sublinear (fun _ => 1) scheduleScale
     (fun n => by unfold scheduleScale; omega) (by
@@ -233,13 +233,13 @@ theorem scheduled_combined_envelope_sublinear (C D d : Nat) :
       2^(5+51200*(scheduleScale n)^20) + D*(scheduleScale n)^d*((n+2).log2+1)) :=
   sublinearExponent_add
     (sublinearExponent_add
-      (sublinearExponent_add scheduled_sparse_rate_sublinear (scheduled_principal_sublinear C))
+      (sublinearExponent_add sparsificationExponent_sublinear (scheduled_principal_sublinear C))
       scheduled_slack_envelope_sublinear)
     (logarithmic_support_sublinear D d)
 
 #print axioms scaledDivision_sublinear
 #print axioms scheduled_principal_sublinear
-#print axioms scheduled_sparse_rate_sublinear
+#print axioms sparsificationExponent_sublinear
 #print axioms scheduled_combined_envelope_sublinear
 /-- Multiplication by any fixed constant preserves the integer o(n) rate. -/
 theorem sublinearExponent_mul (k : Nat) {H : Nat → Nat}

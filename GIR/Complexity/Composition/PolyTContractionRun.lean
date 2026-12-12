@@ -256,7 +256,7 @@ private theorem optionFold {α β γ : Type} (p : α → Option β) (f : γ → 
   | nil => rfl
   | cons x xs ih =>
     rw [List.foldl_cons,List.filterMap_cons]
-    cases h : p x <;> simp [h,ih]
+    cases h : p x <;> simp [ih]
 
 /-- The actual assignment cursor executes exactly the existing cluster fold.
 This first theorem supplies finite execution, not the final bit-cost bound. -/
@@ -323,7 +323,7 @@ theorem colorTable_runs (x : ColorInput) (h : BuffersOK x) : ∃ T S,
 /-- One concrete contraction, on the exact prepared data produced by
 preparation. The result is the original signed owned coefficient sum.
 No contraction function or cluster table is a premise. -/
-theorem runs_exact (p : Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask)
+theorem contraction_returns_owned_sum (p : Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask)
     (hn : p.keys.Nodup) (hk : ∀ u ∈ p.keys, weight u ≤ p.d) :
     let x : ContractInput := (((((encodePrepared p,c),e),i),g),m)
     ∃ T S, machine.Runs x T S (specification p c x) := by
@@ -355,5 +355,5 @@ theorem runs_exact (p : Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask
 #print axioms alloc_runs
 #print axioms cluster_runs
 #print axioms colorTable_runs
-#print axioms runs_exact
+#print axioms contraction_returns_owned_sum
 end GIR.Complexity.PolyTContractionRun

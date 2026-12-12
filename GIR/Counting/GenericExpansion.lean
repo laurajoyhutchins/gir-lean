@@ -75,7 +75,7 @@ private theorem fold_conditional (xs : List α) (test : α → Bool)
   | nil => rfl
   | cons x xs ih =>
     simp only [List.foldl_cons,List.map_cons]
-    cases h : test x <;> simp only [h,Bool.false_eq_true,ite_false,ite_true]
+    cases h : test x <;> simp only [Bool.false_eq_true,ite_false,ite_true]
     · exact ih acc
     · exact ih (add acc (f x))
 
