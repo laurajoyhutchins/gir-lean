@@ -35,33 +35,22 @@ theorem binom_pos (n j : Nat) (h : j ≤ n) : 0 < binom n j := by
     | zero => simp [binom]
     | succ j => have hj := ih j (by omega); rw [binom]; omega
 
-theorem weight_filter_zero (n : Nat) : ((words n).filter (fun s => weight s == 0)).length = 1 := by
-  induction n with
-  | zero => decide
-  | succ n ih =>
-    simp only [words, List.filter_append, List.length_append, List.filter_map, List.length_map,
-      Function.comp_def, weight, Bool.false_eq_true, ite_false, ite_true,
-      Nat.zero_add, ih]
-    have h : (List.filter (fun a => (1 + weight a) == 0) (words n)) = [] := by
-      apply List.filter_eq_nil_iff.mpr
-      intro a ha
-      simp
-    rw [h]; rfl
-
 theorem weight_filter_length (n j : Nat) :
     ((words n).filter (fun s => weight s == j)).length = binom n j := by
   induction n generalizing j with
   | zero => cases j <;> simp [words, weight, binom]
   | succ n ih =>
+    simp only [words, List.filter_append, List.length_append, List.filter_map, List.length_map,
+      Function.comp_def, weight, Bool.false_eq_true, ite_false, ite_true, Nat.zero_add]
     cases j with
-    | zero => rw [weight_filter_zero, binom_zero]
+    | zero => simp [ih, binom_zero]
     | succ j =>
-      simp only [words, List.filter_append, List.length_append, List.filter_map, List.length_map,
-        Function.comp_def, weight, Bool.false_eq_true, ite_false, ite_true,
-        Nat.zero_add]
       have he : (fun a : Mask => (1 + weight a) == j+1) = (fun a => weight a == j) := by
         funext a; simp [Nat.add_comm 1]
       rw [he, ih, ih, binom, Nat.add_comm]
+
+theorem weight_filter_zero (n : Nat) : ((words n).filter (fun s => weight s == 0)).length = 1 := by
+  rw [weight_filter_length, binom_zero]
 
 theorem binomSum_zero (n : Nat) : binomSum n 0 = 1 := binom_zero n
 

@@ -5,32 +5,6 @@ a derivation of its closed form, not a second executable decoder. -/
 namespace GIR.Linear
 open GIR.RobustRetrieval
 
-private def weightFold : Nat → (Nat → Int) → Int
-  | 0, f => f 0
-  | r+1, f => weightFold r f - weightFold r (fun j => f (1+j))
-
-private theorem weightFold_eq (s t : Mask) (f : Nat → Int)
-    (hl : s.length = t.length) :
-    signedFold s (fun u => if disjoint u t then f (weight u) else 0) =
-      weightFold (miss s t) f := by
-  induction s generalizing t f with
-  | nil =>
-    cases t <;> simp_all [signedFold, disjoint, weight, miss, weightFold]
-  | cons a s ih =>
-    cases t with
-    | nil => simp at hl
-    | cons b t =>
-      have h : s.length = t.length := by simpa using hl
-      cases a <;> cases b
-      · simpa [signedFold, disjoint, weight, miss] using ih t f h
-      · simpa [signedFold, disjoint, weight, miss] using ih t f h
-      · simp only [signedFold, disjoint, Bool.false_and, Bool.not_false,
-          Bool.true_and, weight, Bool.false_eq_true, ite_false, ite_true, Nat.zero_add, miss]
-        rw [ih t f h, ih t (fun j => f (1+j)) h]
-        rw [Nat.add_comm 1 (miss s t)]
-        rfl
-      · simpa [signedFold, disjoint, weight, miss, fold_zero] using ih t f h
-
 private theorem weightFold_one (r : Nat) :
     weightFold (r+1) (fun _ => 1) = 0 :=
   Int.sub_self _
@@ -100,17 +74,7 @@ private theorem subsetCoefficient_zero_mismatched (s t : Mask) (d : Nat)
       have hlen := subset_length u s hu
       cases hd : disjoint u t
       · rfl
-      · have ht : u.length = t.length := by
-          clear hu hlen h
-          induction u generalizing t with
-          | nil => cases t <;> simp_all [disjoint]
-          | cons a u ih =>
-            cases t with
-            | nil => simp [disjoint] at hd
-            | cons b t =>
-              have hh := (Bool.and_eq_true_iff.mp hd).2
-              simp [ih t hh]
-        exact False.elim (h (hlen.symm.trans ht))
+      · exact False.elim (h (hlen.symm.trans (disjoint_length u t hd)))
     simp [hdis]
 
 /-- Total closed-form coefficient, without a reference fallback. -/
