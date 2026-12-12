@@ -26,3 +26,14 @@ def probe := counter sentinel
 #guard probe.out (probe.run (encodeCNF wideTaut) 3) == some 4
 #guard probe.out (probe.run (encodeCNF wideEmpty) 3) == some 0
 #guard probe.out (probe.run (encodeCNF wideConj) 4) == some 2
+
+-- Binary index boundaries, repeated literals, both signs, and empty clauses.
+def binaryIndexF : CNF := ⟨257,[[(0,true),(1,false),(2,true)],
+  [(7,false),(8,true),(15,false)],[(16,true),(255,false),(256,true)],[],
+  [(256,false),(256,true)]]⟩
+#guard binaryIndex 0 == [false]
+#guard binaryIndex 1 == [true,true,false]
+#guard binaryIndex 2 == [true,false,true,true,false]
+#guard (binaryIndex 255).length == 17
+#guard (binaryIndex 256).length == 19
+#guard parse (encodeCNF binaryIndexF) == raw binaryIndexF
