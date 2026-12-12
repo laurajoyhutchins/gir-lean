@@ -92,9 +92,9 @@ it has no asserted subexponential bound.
 \end{proof}
 
 The formal run witnesses are given by
-\texttt{concreteCounter\_raw\_runs\_uniform} in
+\texttt{concreteCounter\_raw\_runs\_uniform\_time\_space} in
 \texttt{PolyTDFSArtifact.lean} and
-\texttt{wordCounter\_narrow}, \texttt{wordCounter\_wide} in
+\texttt{wordCounter\_runs\_uniform\_time\_space\_of\_width3}, \texttt{wordCounter\_runs\_exact\_of\_not\_width3} in
 \texttt{PolyTContractCounter.lean}. These concern the counter actually
 used at the frozen acceptance boundary. They replace the earlier
 fixed-fuel exactness milestone as the relevant end-to-end interface.

@@ -440,9 +440,9 @@ multiplicity factor compose into the actual leaf run:
 \]
 Here \(K,d,H\) are uniform in the terminal and original input
 for the fixed \(C\). This is
-\texttt{PolyTLeafRun.concreteLeaf\_runs\_uniform}, not a claim
+\texttt{PolyTLeafRun.concreteLeaf\_runs\_uniform\_time\_space}, not a claim
 about native Lean evaluation. Its use of prepared dimensions is
-\texttt{concreteDense_run_bound} in
+\texttt{concreteDense\_run\_bound} in
 \texttt{PolyTConcreteLeafResources.lean}.
 
 For the full DFS, all represented visit contexts have a fixed
@@ -461,8 +461,8 @@ polynomial times
 \(2^{\lfloor n/s\rfloor+1+H(n)}\).
 This is not an argument about the cost of an unimplemented callback.
 The actual selector, state, leaf and output are connected through
-\texttt{concreteCounter\_runs\_uniform} and
-\texttt{concreteCounter\_raw\_runs\_uniform}.
+\texttt{concreteCounter\_runs\_uniform\_time\_space} and
+\texttt{concreteCounter\_raw\_runs\_uniform\_time\_space}.
 
 \section{Why the exponent is sublinear}
 
@@ -538,7 +538,7 @@ The wide branch supplies actual exact run witnesses without
 this bound. The same \texttt{wordCounterCompiler} certificate
 covers both branches.
 
-The general lowering theorem \texttt{exists\_contract\_lower}
+The general lowering theorem \texttt{exists\_program\_haltsWithin\_of\_runs}
 compiles any such fixed certified word counter to a program with
 bound
 \[
@@ -559,7 +559,7 @@ with \(X=n+L(F)+3\), then
  c(T+1)(L(F)+S+1)^c
  \le c(K+1)^{c+1}X^{(d+1)(c+1)}2^{f+cg}.
 \]
-This is the integer inequality \texttt{host\_bound}.
+This is the integer inequality \texttt{host\_cost\_le}.
 Take \(f=g=H\), absorb \(X\le3(L(F)+1)\) into the
 fixed constant, and use the closure of sublinear exponents
 under fixed multiplication. The compiler chooses the machine
@@ -585,8 +585,8 @@ The proof of \texttt{FinalAcceptance.accepts\_of\_runs} is exactly
 this composition of exact run witnesses, the lowering bound,
 and the rational-rate envelope. The final declaration
 \texttt{theMachine\_accepts} discharges every premise using
-\texttt{wordCounter\_narrow}, \texttt{wordCounter\_wide},
-and \texttt{concrete\_lowering}; the program is named by
+\texttt{wordCounter\_runs\_uniform\_time\_space\_of\_width3}, \texttt{wordCounter\_runs\_exact\_of\_not\_width3},
+and \texttt{wordCounter\_exists\_program\_haltsWithin}; the program is named by
 \texttt{Classical.choose} from the latter theorem.
 
 For the decision implication, run the fixed counter and accept

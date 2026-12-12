@@ -36,7 +36,7 @@ theorem countWithOccurrenceReduction_eq_some_modelCount_of_graphCount (a b g n :
     (hv : validInput n f = true)
     (hc : ∀ (m : Nat) (q : GIR.CNF.Formula),
       GIR.Geography.validGraph m (q.map (List.map Prod.fst)) = true →
-      countGeographicScheduled a b g m q = some (oracle m q)) :
+      countGeographicScheduled a b g m q = some (GIR.CNF.modelCount m q)) :
     countWithOccurrenceReduction a b g n f = some (GIR.CNF.modelCount n f) :=
   countWithOccurrenceReduction_eq_some_modelCount_of_reducedCount a b g n f hv
     (hc (reduce n f).n (reduce n f).formula (reduce_validGraph n f hv))
