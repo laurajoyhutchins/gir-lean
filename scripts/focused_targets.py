@@ -12,6 +12,7 @@ CI_ONLY = {
     "scripts/test_focused_targets.py",
 }
 OPTIONAL = "vendor/anthropic/"
+CONTRACT = "research/contract/"
 IMPORT = re.compile(r"import\s+([A-Za-z0-9_.]+)\s*")
 COMMENT = re.compile(r"/-(?![!\-]).*?-/|--[^\n]*", re.S)
 
@@ -21,7 +22,7 @@ def git(*args):
 
 
 def module(path):
-    return path.removesuffix(".lean").replace("/", ".")
+    return path.removeprefix(CONTRACT).removesuffix(".lean").replace("/", ".")
 
 
 def umbrella(source):
@@ -72,7 +73,7 @@ def select(changes, read_old, read_new, probe_exists, deleted_importers):
                 broad = True
             else:
                 targets.update(new - old)
-        elif path.endswith(".lean") and path.startswith(("GIR/", "GIRTests/")):
+        elif path.endswith(".lean") and path.startswith(("GIR/", "GIRTests/", CONTRACT)):
             if status == "D":
                 deleted.add(module(path))
             else:
@@ -132,7 +133,7 @@ def main():
                      lambda p: (ROOT / p).read_text(), probe_exists, importers)
     sources = {module(p): (ROOT / p).read_text()
                for p in git("ls-files", "-z", "*.lean").split("\0")
-               if p and (p in ROOTS or p.startswith(("GIR/", "GIRTests/")))
+               if p and (p in ROOTS or p.startswith(("GIR/", "GIRTests/", CONTRACT)))
                and (ROOT / p).is_file()}
     print("\n".join(affected_consumers(targets, sources)))
 
