@@ -43,7 +43,7 @@ def absorb_numbered : NumberedPolyTWitness absorb := by
 
 def normalize_numbered : NumberedPolyTWitness normalize := by
   unfold normalize
-  let h : NumberedPolyTWitness (dedupLast (fun a b : Literal => a == b)) := dedupLast_numbered _ (by fun_prop)
+  let h : NumberedPolyTWitness (dedupLast (fun a b : Literal => a == b)) := dedupLast_numbered _ (beq' (fst id') (snd id'))
   let hm : NumberedPolyTWitness (fun f : Formula => f.map (dedupLast (· == ·))) :=
     NumberedPolyTWitness.map (NumberedPolyTWitness.comp h NumberedPolyTWitness.id'.snd) NumberedPolyTWitness.id'
   exact NumberedPolyTWitness.comp absorb_numbered (NumberedPolyTWitness.filter (NumberedPolyTWitness.not' (NumberedPolyTWitness.comp tautology_numbered NumberedPolyTWitness.id'.snd)) hm)

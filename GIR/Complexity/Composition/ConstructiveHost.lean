@@ -12,7 +12,7 @@ import GIR.Complexity.Composition.NumberedPolyTWitness
 import GIR.Complexity.Composition.PolyTFinalTheorem
 
 namespace GIR.Complexity.ConstructiveHost
-open Groundwork Groundwork.TM Groundwork.TM.Host Turing GIR.Contract.V1 Stepped
+open Groundwork Groundwork.TM Groundwork.Host Turing GIR.Contract.V1 Stepped
 open PolyTContractCounter ContractAnswer
 
 /-- Compiler output for an already named typed machine with word output.

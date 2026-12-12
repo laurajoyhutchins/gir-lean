@@ -2,7 +2,7 @@ import GIR.Complexity.Composition.ConstructiveHost
 import GIR.Complexity.Composition.NumberedPolyTWitness
 
 namespace GIRTests.LabelCode
-open Groundwork.TM Groundwork.TM.LabelCode Turing
+open Groundwork Groundwork.TM Groundwork.TM.LabelCode Turing
 
 private def skip2 : Host.FrIO := Host.skip.seq Host.skip
 private def skip2Labels : LabelCode skip2.Λ := sum unit unit

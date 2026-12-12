@@ -1,7 +1,7 @@
 import GIR.Complexity.Composition.ContractMachine
 
 namespace GIRTests.ContractNumbering
-open Groundwork.TM Groundwork.TM.ContractMachine Turing GIR.Contract.V1
+open Groundwork Groundwork.TM Groundwork.TM.ContractMachine Turing GIR.Contract.V1
 
 private def unitLabels : Unit ≃ Fin 1 where
   toFun _ := 0
