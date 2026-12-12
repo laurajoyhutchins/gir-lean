@@ -21,3 +21,26 @@ if source.count(old) != 1:
     raise RuntimeError("Unexpected SparseCharging.lean induction site")
 charging.write_text(source.replace(old, new))
 print("Applied staged TM.code qualification and strong-induction case rename.")
+
+def replace_once(path, old, new):
+    file = root / path
+    source = file.read_text()
+    if source.count(old) != 1:
+        raise RuntimeError(f"Unexpected compatibility site: {path}")
+    file.write_text(source.replace(old, new))
+
+replace_once(
+    "GIR/Complexity/Composition/PolyTDFSDerivation.lean",
+    "induction r using Nat.strong_induction_on generalizing f F with\n  | h r ih =>",
+    "induction r using Nat.strong_induction_on generalizing f F with\n  | ind r ih =>",
+)
+# Explicitly compose the certified equality and conjunction instead of
+# triggering the new fun_prop's decide elaboration on the branch.
+replace_once(
+    "vendor/anthropic/ToTuring/Lib/List1b.lean",
+    "(f := fun p c r => (p.1.1 && decide (p.2 = c), r)) (by fun_prop) (by fun_prop) (by fun_prop)).congr",
+    """(f := fun p c r => (p.1.1 && decide (p.2 = c), r)) (by fun_prop) (by fun_prop)
+      (prodMk (and' (by fun_prop) (Groundwork.PolyT.decide_eq (by fun_prop) (by fun_prop)))
+        (by fun_prop))).congr""",
+)
+print("Applied list equality proof and DFS induction compatibility fixes.")

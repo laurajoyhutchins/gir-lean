@@ -1,10 +1,5 @@
 name: CSLib ETH interoperability
 on:
-  push:
-    branches: [proof/cslib-eth-interoperability]
-    paths:
-      - 'interop/cslib/**'
-      - '.github/workflows/cslib-interop.yml'
   pull_request:
     branches: [proof/eth-decision-corollary]
     paths:
@@ -14,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: gir-cslib-interop-${{ github.ref }}
+  group: gir-cslib-interop-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 jobs:
   qualify:
