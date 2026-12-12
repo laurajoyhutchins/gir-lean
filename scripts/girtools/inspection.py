@@ -5,6 +5,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import time
 from .project import ROOT, Project
 from .graph import topological_order
 
@@ -90,8 +91,14 @@ def run(mode, imports, modules, roots=(), *, env=None, capture=False):
         entry = Path(tmp) / "Inspect.lean"
         entry.write_text(render(mode, imports, modules, roots))
         command = ["lake", "env", "lean"] if env is None else ["lean"]
+        started = time.monotonic()
+        if capture:
+            print(f"Starting {mode} inspector with {len(imports)} imports", file=sys.stderr, flush=True)
         result = subprocess.run([*command, str(entry)], cwd=ROOT, env=env,
                                 text=True, stdout=subprocess.PIPE if capture else None)
+        if capture:
+            print(f"Finished {mode} inspector in {time.monotonic() - started:.1f}s",
+                  file=sys.stderr, flush=True)
         if result.returncode:
             if capture:
                 # Lean emits diagnostics on stdout; never discard them.

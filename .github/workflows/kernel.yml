@@ -70,6 +70,14 @@ jobs:
         run: python3 scripts/verify.py build --log-dir "$RUNNER_TEMP"
       - name: Qualify blueprint declaration links
         run: python3 blueprint/checks/check_declarations.py
+      - name: Replay kernel checks and differential fixtures
+        env:
+          GIR_REPLAY_JOBS: '2'
+          GIR_BUILD_LOG: ${{ runner.temp }}/gir-build.log
+        run: |
+          set -o pipefail
+          python3 scripts/verify.py replay 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
+          python3 scripts/verify.py axioms "$RUNNER_TEMP/gir-build.log" "$RUNNER_TEMP/gir-replay.log"
       - name: Export and validate declaration reports
         id: reports
         if: needs.scope.outputs.inspection_required == 'true'
@@ -91,14 +99,6 @@ jobs:
           name: incomplete-declaration-reports
           path: ${{ runner.temp }}/declaration-reports
           if-no-files-found: warn
-      - name: Replay kernel checks and differential fixtures
-        env:
-          GIR_REPLAY_JOBS: '2'
-          GIR_BUILD_LOG: ${{ runner.temp }}/gir-build.log
-        run: |
-          set -o pipefail
-          python3 scripts/verify.py replay 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
-          python3 scripts/verify.py axioms "$RUNNER_TEMP/gir-build.log" "$RUNNER_TEMP/gir-replay.log"
       - name: Seed incremental cache from fully qualified branch
         if: success() && github.event_name == 'push'
         uses: actions/cache/save@v5
