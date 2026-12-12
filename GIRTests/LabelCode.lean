@@ -1,0 +1,41 @@
+import GIR.Complexity.Composition.ConstructiveHost
+
+namespace GIRTests.LabelCode
+open Groundwork.TM Groundwork.TM.LabelCode Turing
+
+private def skip2 : Host.FrIO := Host.skip.seq Host.skip
+private def skip2Labels : LabelCode skip2.Λ := sum unit unit
+private def skip2Program := program skip2 skip2Labels
+
+#guard skip2Labels.count == 2
+#guard skip2Labels.equiv (.inl () : skip2.Λ) == 0
+#guard skip2Labels.equiv (.inr () : skip2.Λ) == 1
+#guard skip2Program.labelMax == 1
+#guard prologue.count == 5
+#guard output.count == 4
+
+private def replay : IO Unit := do
+  let P := skip2Program
+  let input := [true, false, true]
+  let c₀ := initList P.toFinTM2 input
+  let some c₁ := TM2.step P.m c₀ | throw (IO.userError "first transition missing")
+  let some c₂ := TM2.step P.m c₁ | throw (IO.userError "second transition missing")
+  unless c₁.l.isSome && c₂.l.isNone && c₂.stk P.outputStack == input do
+    throw (IO.userError "composed label replay mismatch")
+
+#eval replay
+
+-- Compute the size and endpoints of the label tree without materializing
+-- a list of its labels or invoking the classical Fintype equivalence.
+private def labels : (n : Nat) → Type
+  | 0 => Unit
+  | n+1 => labels n ⊕ labels n
+
+private def codes : (n : Nat) → LabelCode (labels n)
+  | 0 => unit
+  | n+1 => let c := codes n; sum c c
+
+#eval (codes 20).count
+#guard (codes 10).count == 1024
+
+end GIRTests.LabelCode
