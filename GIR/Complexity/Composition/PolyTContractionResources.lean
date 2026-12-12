@@ -1,6 +1,7 @@
 import GIR.Complexity.Composition.PolyTAssignmentCompiler
 import GIR.Complexity.Composition.PolyTContractionAllocation
 import GIR.Foundations.ResourceFold
+import GIR.Complexity.Representation.EncodedSize
 
 /-! Resource accounting of the existing compiled contraction. No reference
 count or proof-side orbit is evaluated by the machine. -/
@@ -11,14 +12,6 @@ open PolyTDenseTraversal PolyTContractionTable PolyTPreparationRun
 open PolyTDensePair PolyTTraversal ProducerControl PolyTDenseProduct
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 4096
-
-private theorem table_size_le_len (xs : TableData) : size xs ≤ len xs := by
-  induction xs with
-  | nil => decide
-  | cons x xs ih =>
-    have h := PolyTContextLoop.size_int_le_len x
-    rw [size_cons,len_cons]
-    omega
 
 private theorem mass_zero (n : Nat) : mass (List.replicate n (0:Int)) = 0 := by
   simp [mass,List.sum_replicate_nat]
@@ -63,14 +56,6 @@ private theorem assignment_mass (x : ClusterInput) (z : TableData) (b : Mask) (D
   · exact mass_add_zero _ _ _ hz
   · omega
 
-private theorem size_zero (n : Nat) : size (List.replicate n (0:Int)) = 2*n+1 := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    rw [List.replicate_succ,size_cons,ih]
-    have h : size (0:Int) = 1 := rfl
-    omega
-
 private theorem payload_size (p : AssignmentCursor) (b : Mask)
     (hb : assignmentPayload p = some b) : size b ≤ size p := by
   unfold assignmentPayload maskPayload at hb
@@ -97,16 +82,15 @@ theorem increment_bound : ∃ P : Nat → Nat, PB P ∧ Monotone P ∧
     ∀ (x : ClusterInput) (b : Mask) D E,
       size x + size b + size (List.replicate D (0:Int)) ≤ E →
       mass (assignmentStep x (List.replicate D 0) b) ≤ 2^(P E) := by
-  obtain ⟨t,ht,hm,hb⟩ := PolyT.len_bound PolyTAssignmentFactors.assignmentStep_poly
-  refine ⟨fun n => t (7*n),ht.comp ((PB.const 7).mul PB.id'),fun a b hab => hm (Nat.mul_le_mul_left _ hab),?_⟩
+  obtain ⟨t,ht,hm,hb⟩ := EncodedSize.poly_len_bound PolyTAssignmentFactors.assignmentStep_poly
+  refine ⟨t,ht,hm,?_⟩
   intro x b D E h
   let p : AssignmentInput := (x,List.replicate D 0,b)
-  have hc := Carried.le p
   have hsize : size p ≤ E := by
     change size x + (size (List.replicate D (0:Int)) + size b) ≤ E
     omega
-  have hl : len (assignmentStep x (List.replicate D 0) b) ≤ t (7*E) :=
-    (hb p).trans (hm (by omega))
+  have hl : len (assignmentStep x (List.replicate D 0) b) ≤ t E :=
+    (hb p).trans (hm hsize)
   exact (mass_le_pow_len _).trans (Nat.pow_le_pow_right (by decide) hl)
 
 private theorem advance_len (z : TableData) (p : AssignmentCursor) :
@@ -170,7 +154,7 @@ theorem cluster_runs_bounded (P : Nat → Nat) (hP : ∀ (x : ClusterInput) (b :
       change size p.1 ≤ size p.1 + size p.2
       omega
     apply hP
-    rw [size_zero]
+    rw [EncodedSize.size_zero_ints]
     omega
   have hprefix : ∀ l, l <+: ys →
       let out := l.foldl (fun a p => assignmentAdvance a p (assignmentPayload p)) x.1.2.2
@@ -187,7 +171,7 @@ theorem cluster_runs_bounded (P : Nat → Nat) (hP : ∀ (x : ClusterInput) (b :
   have hB : ∀ l, l <+: ys → size (l.foldl (fun a p => assignmentAdvance a p (assignmentPayload p)) x.1.2.2) ≤ B := by
     intro l h
     have hh := hprefix l h
-    exact (table_size_le_len _).trans ((len_of_mass _ _ hh.2).trans (Nat.add_le_add_right (Nat.mul_le_mul_right _ hh.1) _))
+    exact (EncodedSize.size_le_len _).trans ((len_of_mass _ _ hh.2).trans (Nat.add_le_add_right (Nat.mul_le_mul_right _ hh.1) _))
   have hR : ∀ y ∈ ys, (ofFun assignmentPayload).Runs y 1 (E+2) (assignmentPayload y) := by
     intro y hy
     exact (ofFun_runs assignmentPayload y).mono le_rfl (by have h := hY y hy; have h' := payload_option_size y; omega)
@@ -288,7 +272,7 @@ theorem color_runs_bounded (P : Nat → Nat) (hP : ∀ (x : ClusterInput) (b : M
     have h := hprefix l hl
     have hs := len_of_mass _ _ h.2
     rw [h.1] at hs
-    exact (table_size_le_len _).trans hs
+    exact (EncodedSize.size_le_len _).trans hs
   have hr := foldWhile_runs (M:=cluster) (g:=colorAdvance) (c₀:=colorInitial) ho
     (fun _ => 2*E) clusterValue E F (2*E+B+3) (fun y hy => (hcluster y hy).1) hY hF
   have ht : (ys.map (fun _ => 2*E+1)).sum ≤ E*(2*E+1) := by
