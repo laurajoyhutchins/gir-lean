@@ -63,7 +63,6 @@ theorem size_list_constant {α : Type} [HasSize α] (xs : List α) (B : Nat)
   have hm : xs.map (fun x => size x+1) = xs.map (fun _ => B+1) :=
     List.map_congr_left (fun x hx => by rw [h x hx])
   rw [hm,List.map_const',List.sum_replicate_nat]
-  simp only [Nat.mul_comm]
 
 theorem list_size_bound {α : Type} [HasSize α] (l : List α) (B : Nat)
     (h : ∀ x ∈ l, size x ≤ B) : size l ≤ l.length*(B+1)+1 := by
