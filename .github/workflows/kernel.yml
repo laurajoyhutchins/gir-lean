@@ -29,14 +29,14 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$QUALIFY_FULL" == true || "$GITHUB_EVENT_NAME" == workflow_dispatch || "$GITHUB_EVENT_NAME" == workflow_call ]]; then
-            python3 .github/ci/qualification_scope.py --force
+            python3 scripts/verify.py scope --force
           elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             base="$(git rev-parse --verify HEAD^1 || true)"
-            python3 .github/ci/qualification_scope.py --base "$base"
+            python3 scripts/verify.py scope --base "$base"
           elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            python3 .github/ci/qualification_scope.py --base "$BEFORE"
+            python3 scripts/verify.py scope --base "$BEFORE"
           else
-            python3 .github/ci/qualification_scope.py --force
+            python3 scripts/verify.py scope --force
           fi
   kernel:
     needs: scope
@@ -57,9 +57,7 @@ jobs:
           persist-credentials: false
       - name: Verify mathematical dependency boundaries
         run: |
-          python3 scripts/check_vendor.py
-          python3 scripts/check_dependencies.py
-          python3 scripts/test_replay.py
+          python3 scripts/verify.py static
       - name: Prepare pinned Lean environment
         id: setup
         uses: ./.github/actions/setup-lean
@@ -80,7 +78,7 @@ jobs:
           GIR_BUILD_LOG: ${{ runner.temp }}/gir-build.log
         run: |
           set -o pipefail
-          bash scripts/check.sh 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
+          python3 scripts/verify.py replay 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
           python3 scripts/check_axioms.py "$RUNNER_TEMP/gir-build.log" "$RUNNER_TEMP/gir-replay.log"
       - name: Seed incremental cache from fully qualified branch
         if: success() && github.event_name == 'push'

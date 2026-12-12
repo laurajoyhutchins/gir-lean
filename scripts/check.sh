@@ -2,5 +2,5 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 lean --version
-python3 scripts/check_vendor.py
-python3 scripts/replay.py
+python3 scripts/verify.py static
+exec python3 scripts/verify.py replay

@@ -1,0 +1,119 @@
+"""Canonical logical module inventory and Lean import-header parsing."""
+from dataclasses import dataclass
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[2]
+IMPORT = re.compile(r"(?:(?:public|private|meta)\s+)*import\s+(?:all\s+)?([A-Za-z0-9_.]+)")
+def imports(source):
+    # Lean block comments nest. Strip comments before parsing the module header.
+    depth = 0
+    clean = []
+    i = 0
+    while i < len(source):
+        token = source[i:i+2]
+        if token == "/-":
+            if depth == 0:
+                clean.append(" ")
+            depth += 1
+            i += 2
+        elif token == "-/" and depth:
+            depth -= 1
+            i += 2
+        elif depth:
+            if source[i] == "\n":
+                clean.append("\n")
+            i += 1
+        elif token == "--":
+            end = source.find("\n", i)
+            i = len(source) if end < 0 else end
+        else:
+            clean.append(source[i])
+            i += 1
+    if depth:
+        raise ValueError("Unterminated Lean block comment")
+    for line in "".join(clean).splitlines():
+        line = line.strip()
+        if not line or line in {"module", "prelude"}:
+            continue
+        match = IMPORT.fullmatch(line)
+        if not match:
+            if re.match(r"(?:(?:public|private|meta)\s+)*import\b", line):
+                raise ValueError(f"Unsupported Lean import header: {line}")
+            break
+        yield match.group(1)
+
+
+def module_name(path, source_root=None):
+    path = Path(path)
+    if source_root is not None:
+        path = path.relative_to(source_root)
+    return ".".join(path.with_suffix("").parts)
+
+
+@dataclass(frozen=True)
+class Module:
+    name: str
+    path: Path
+    source_root: Path
+    options: tuple
+    owner: str
+    imports: tuple
+
+
+class Project:
+    def __init__(self, root=ROOT):
+        self.root = Path(root).resolve()
+        self.modules = {}
+        root = self.root
+
+        def register(path, source_root, options, owner):
+            name = module_name(path, source_root)
+            if name in self.modules:
+                raise ValueError(f"Duplicate local module: {name}")
+            if not path.is_file():
+                raise ValueError(f"Missing local module: {path}")
+            self.modules[name] = Module(name, path, source_root, options, owner,
+                                        tuple(imports(path.read_text())))
+
+        for name in ("GIR", "GIRTests"):
+            register(root / (name + ".lean"), root, (), name)
+            for path in sorted((root / name).rglob("*.lean")):
+                register(path, root, (), name)
+        vendor = root / "vendor"
+        oai_options = ("-DautoImplicit=false",)
+        register(vendor / "OAI.lean", vendor, oai_options, "OAI")
+        for path in sorted((vendor / "OAI").rglob("*.lean")):
+            register(path, vendor, oai_options, "OAI")
+        for directory, options, owner in (
+            (vendor / "anthropic", ("-DautoImplicit=false", "-DrelaxedAutoImplicit=false"), "Anthropic"),
+            (root / "research/contract", (), "contract"),
+        ):
+            for path in sorted(directory.rglob("*.lean")):
+                register(path, directory, options, owner)
+
+    def owned(self, *owners):
+        return {name: module for name, module in self.modules.items() if module.owner in owners}
+
+    def graph(self, modules=None):
+        modules = self.modules if modules is None else modules
+        return {name: sorted({dep for dep in mod.imports if dep in modules})
+                for name, mod in modules.items()}
+
+    def mathlib_roots(self):
+        roots = set()
+        for mod in self.modules.values():
+            if "Mathlib" in mod.imports:
+                raise SystemExit(f"Forbidden root Mathlib import: {mod.path}")
+            roots.update(dep for dep in mod.imports if dep.startswith("Mathlib."))
+        if not roots:
+            raise SystemExit("No Mathlib imports found; refusing an unscoped cache request")
+        return sorted(roots)
+
+
+def mathlib_roots():
+    return Project().mathlib_roots()
+
+
+def main():
+    print("\n".join(mathlib_roots()))

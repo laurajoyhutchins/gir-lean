@@ -26,14 +26,14 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$QUALIFY_FULL" == true || "$GITHUB_EVENT_NAME" == workflow_dispatch || "$GITHUB_EVENT_NAME" == workflow_call ]]; then
-            python3 .github/ci/qualification_scope.py --force
+            python3 scripts/verify.py scope --force
           elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             base="$(git rev-parse --verify HEAD^1 || true)"
-            python3 .github/ci/qualification_scope.py --base "$base"
+            python3 scripts/verify.py scope --base "$base"
           elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            python3 .github/ci/qualification_scope.py --base "$BEFORE"
+            python3 scripts/verify.py scope --base "$BEFORE"
           else
-            python3 .github/ci/qualification_scope.py --force
+            python3 scripts/verify.py scope --force
           fi
   kernel:
     needs: scope
@@ -55,18 +55,15 @@ jobs:
           fetch-depth: 2
       - name: Verify mathematical dependency boundaries
         run: |
-          python3 scripts/check_vendor.py
-          python3 scripts/check_dependencies.py
-          if [[ -f scripts/test_replay.py ]]; then python3 scripts/test_replay.py; fi
-          python3 scripts/test_focused_targets.py
+          python3 scripts/verify.py static
       - name: Select proof targets
         id: scope
         run: |
           set -euo pipefail
           if [[ "${GITHUB_EVENT_NAME:-}" == pull_request ]]; then
-            selected="$(python3 scripts/focused_targets.py HEAD^1)"
+            selected="$(python3 scripts/verify.py targets HEAD^1)"
           else
-            selected="$(python3 scripts/focused_targets.py)"
+            selected="$(python3 scripts/verify.py targets)"
           fi
           printf '%s\n' "$selected" > "$RUNNER_TEMP/gir-targets"
           if [[ -z "$selected" ]]; then
@@ -107,7 +104,7 @@ jobs:
           python3 scripts/check_axioms.py "$RUNNER_TEMP/complexity.log" "$RUNNER_TEMP/focused-axioms.log"
       - name: Run affected executable fixtures
         if: steps.scope.outputs.build == 'true'
-        run: lake env python3 scripts/run_fixtures.py --targets-file "$RUNNER_TEMP/gir-targets"
+        run: lake env python3 scripts/verify.py fixtures --targets-file "$RUNNER_TEMP/gir-targets"
       - name: Save qualified focused Lake artifacts
         if: success() && steps.scope.outputs.build == 'true' && steps.gir-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
