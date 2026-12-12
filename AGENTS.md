@@ -27,7 +27,7 @@
 
 ## Declaration classification
 
-- Name declarations by mathematical content, not by proof length or a `lemma_`/`thm_` prefix. Use `theorem` for principal results, propositions and corollaries; use `lemma` for supporting facts where the imported syntax supports it. These are editorial distinctions, not different kernel objects.
+- Name declarations by mathematical content, not by proof length or a `lemma_`/`thm_` prefix. Use the standard `theorem` command for proof declarations, including supporting lemmas, propositions and corollaries. Record their editorial roles separately; do not add imports merely to obtain `lemma` syntax.
 - Keep auxiliary declarations private only after checking downstream dependencies. Do not change visibility merely because a proof is short.
 - Use `def` for specifications, constructions and data-valued certificates; distinguish executable definitions from noncomputable witnesses. A proof-valued certificate may be a theorem. Preserve existing statement types, names, visibility and computational behavior during classification-only edits.
 - Maintain the small reviewed role inventory for principal mathematical interfaces; classify unreviewed declarations as unclassified rather than guessing. Use the blueprint for conventional theorem, proposition, lemma and corollary labels and explicit parent results. Do not add redundant aliases or custom declaration commands.

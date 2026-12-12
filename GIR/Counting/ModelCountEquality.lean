@@ -10,7 +10,7 @@ specification enumerates assignments solely in the proof, never in countWithSche
 namespace GIR.Counting
 open GIR.RobustRetrieval MarkedExpansion ClusterEnumeration
 
-private lemma commonMarkedUnsatisfied_atOne (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
+private theorem commonMarkedUnsatisfied_atOne (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f)
     (i : I) (hi : i ∈ s.incidences) (x : Nat → Bool) :
     atOne (commonMarkedUnsatisfied s (s.advice x) i x) =
@@ -19,7 +19,7 @@ private lemma commonMarkedUnsatisfied_atOne (s : Scheme I H) (n cap : Nat) (f : 
   cases hp : s.positive i <;> cases hx : x (s.edge i).2 <;>
     simp [commonMarkedUnsatisfied,hp,hx,add_atOne,scalar_atOne,neg_atOne,he]
 
-private lemma bool_product (xs : List α) (p : α → Bool) :
+private theorem bool_product (xs : List α) (p : α → Bool) :
     (xs.map fun t => if p t then (1 : Int) else 0).prod =
       if xs.all p then 1 else 0 := by
   induction xs with
@@ -30,7 +30,7 @@ private lemma bool_product (xs : List α) (p : α → Bool) :
 /-- The signed incidence permutation induces exact row-literal membership.
 The original permutation, not just this Boolean corollary, is used in the
 coefficient-level argument. -/
-private lemma row_literal_membership (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
+private theorem row_literal_membership (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (row : Nat) (hr : row < f.length)
     (l : GIR.CNF.Literal) :
     (∃ i ∈ rowIncidences s row, ((s.edge i).2,s.positive i) = l) ↔ l ∈ f[row]! := by
@@ -65,7 +65,7 @@ private lemma row_literal_membership (s : Scheme I H) (n cap : Nat) (f : GIR.CNF
     obtain ⟨i,hi,he⟩ := List.mem_map.mp (hp.mem_iff.mpr hm)
     exact ⟨i,List.mem_filter.mpr ⟨hi,beq_iff_eq.mpr (congrArg Prod.fst he)⟩,congrArg Prod.snd he⟩
 
-private lemma row_truth (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
+private theorem row_truth (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (row : Nat) (hr : row < f.length)
     (x : Nat → Bool) :
     (rowIncidences s row).any (fun i => x (s.edge i).2 == s.positive i) =
@@ -80,7 +80,7 @@ private lemma row_truth (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     obtain ⟨i,hi,he⟩ := (row_literal_membership s n cap f h row hr l).mpr hl
     exact ⟨i,hi,by simpa [← he] using ht⟩
 
-private lemma commonMarkedClause_atOne (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
+private theorem commonMarkedClause_atOne (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (row : Nat)
     (hr : row < f.length) (x : Nat → Bool) :
     atOne (commonMarkedClause s (s.advice x) row x) =
@@ -97,7 +97,7 @@ private lemma commonMarkedClause_atOne (s : Scheme I H) (n cap : Nat) (f : GIR.C
   rw [he,bool_product,← List.not_any_eq_all_not, row_truth s n cap f h row hr x]
   cases f[row]!.any (fun l => x l.1 == l.2) <;> decide
 
-private lemma range_map_get (xs : List α) [Inhabited α] :
+private theorem range_map_get (xs : List α) [Inhabited α] :
     (List.range xs.length).map (fun j => xs[j]!) = xs := by
   apply List.ext_getElem
   · simp
@@ -106,7 +106,7 @@ private lemma range_map_get (xs : List α) [Inhabited α] :
 
 /-- Genuine advice decodes every literal exactly, so evaluation at one
 returns the 0/1 CNF satisfaction indicator, including empty clauses. -/
-lemma markedReference_atOne_eq_satisfactionIndicator (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
+theorem markedReference_atOne_eq_satisfactionIndicator (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (x : Nat → Bool) :
     atOne (commonMarkedReference s (s.advice x) x) =
       if GIR.CNF.satisfiesCNF f x then 1 else 0 := by
@@ -125,7 +125,7 @@ lemma markedReference_atOne_eq_satisfactionIndicator (s : Scheme I H) (n cap : N
   rw [List.all_map] at hh
   exact congrArg (fun b : Bool => if b then (1 : Int) else 0) hh
 
-private lemma wordAssignment_at (s : Scheme I H) (w : Mask)
+private theorem wordAssignment_at (s : Scheme I H) (w : Mask)
     (hw : w ∈ words s.variables.length) (j : Nat) (hj : j < s.variables.length) :
     wordAssignment s w j = w[j]! := by
   have he : (List.range s.variables.length).map (wordAssignment s w) = w :=
@@ -135,7 +135,7 @@ private lemma wordAssignment_at (s : Scheme I H) (w : Mask)
       (get_range_map _ _ _ hj).symm
     _ = w[j]! := by rw [he]
 
-private lemma sum_filter_indicator (xs : List α) (p : α → Bool) :
+private theorem sum_filter_indicator (xs : List α) (p : α → Bool) :
     (xs.map fun v => if p v then (1 : Int) else 0).sum = ((xs.filter p).length : Int) := by
   rw [← GIR.FiniteSums.sum_filter_map xs p (fun _ => (1 : Int))]
   simp [List.map_const',List.sum_replicate_int]

@@ -10,7 +10,7 @@ environments; preserve their semantic labels and `uses` dependencies.
 | Main theorem | Principal unconditional research claim; public theorem with docstring |
 | Theorem | Substantial mathematical result used across the development |
 | Proposition | Intermediate standalone result or composition interface |
-| Lemma | Supporting fact; use lemma syntax when supported |
+| Lemma | Supporting fact; use the standard `theorem` command and record the lemma role |
 | Corollary | Direct consequence; identify the parent in prose or proof |
 | Auxiliary lemma | Local support; retain existing visibility unless dependencies justify changing it |
 | Specification | Predicate or formal contract |
