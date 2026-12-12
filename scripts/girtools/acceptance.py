@@ -184,8 +184,10 @@ def write_pruning_candidates(project, out, catalog=None, nodes=None):
         writer.writerows(rows)
     print("Source inventory: " + str(dict(sorted(Counter(r["category"] for r in rows).items()))))
     for row in rows:
-        if row["category"] == "unregistered-research":
-            print(f"Unregistered research: {row['path']} ({row['direct_consumers']} direct consumers)")
+        if row["category"] in {"unregistered-research", "outside-public-import-closure",
+                               "supplemental-or-test-dependency"}:
+            print(f"Source review: {row['category']} {row['path']} "
+                  f"({row['direct_consumers']} direct consumers; historical={row['historical_manifest']})")
     candidates = [r for r in rows if r["category"] in {"declaration-review",
                   "import-only-or-elaboration-support"} and r["outside_acceptance"]]
     for row in sorted(candidates, key=lambda r: (-r["outside_acceptance"], r["module"]))[:15]:

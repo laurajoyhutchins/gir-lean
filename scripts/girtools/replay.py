@@ -88,11 +88,9 @@ def main():
     if jobs < 1:
         raise ValueError("GIR_REPLAY_JOBS must be positive")
     project = Project()
-    first_party, _ = validate(project)
-    all_edges = project.graph()
-    roots = [name for name in ("OAI", "AnthropicProbe", "CounterTests") if name in project.modules]
-    selected = reachable(all_edges, [*first_party, *roots])
-    graph = {name: all_edges[name] for name in sorted(selected)}
+    validate(project)
+    modules = project.qualification_modules()
+    graph = project.graph(modules)
     order = topological_order(graph)
     external_path = subprocess.check_output(
         ["lake", "env", "printenv", "LEAN_PATH"], text=True).strip()

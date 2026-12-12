@@ -71,6 +71,7 @@ jobs:
       - name: Qualify blueprint declaration links
         run: python3 blueprint/checks/check_declarations.py
       - name: Export and validate declaration reports
+        id: reports
         if: needs.scope.outputs.inspection_required == 'true'
         run: |
           set -euo pipefail
@@ -83,6 +84,13 @@ jobs:
           name: declaration-reports
           path: ${{ runner.temp }}/declaration-reports
           if-no-files-found: error
+      - name: Upload incomplete declaration report diagnostics
+        if: failure() && steps.reports.outcome == 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: incomplete-declaration-reports
+          path: ${{ runner.temp }}/declaration-reports
+          if-no-files-found: warn
       - name: Replay kernel checks and differential fixtures
         env:
           GIR_REPLAY_JOBS: '2'
