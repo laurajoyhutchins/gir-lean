@@ -99,7 +99,7 @@ claim that a renamed declaration already exists.
 | GIR.Counting.countWithScheme_eq_modelCount | Valid-scheme signed count identity | Keep |
 | GIR.Counting.countWithScheme_nonnegative | Nonnegativity under scheme validity | Keep |
 | GIR.Counting.countWithScheme_toNat_eq_modelCount | Natural readout identity | Keep |
-| GIR.Counting.countPrepared_original | Prepared count equals underlying scheme count | countPrepared_eq_countWithScheme (verify orientation) |
+| GIR.Counting.countPrepared_original | Prepared count equals explicit nested advice/axis/mask contraction folds | countPrepared_eq_contractionFold |
 | GIR.Counting.countGeographicScheduled_eq_some_oracle | Scheduled admitted counter exactness | countGeographicScheduled_eq_some_modelCount after semantic consolidation |
 | GIR.Geography.scheduled_scheme_valid | Scheduled construction produces a valid scheme | scheduledScheme_valid or actual subject name after checking type |
 | GIR.SAT.Occurrence.occurrence_count_preserving | Count restoration with unused-variable factor | modelCount_eq_unusedFactor_mul_reducedModelCount |
