@@ -114,8 +114,9 @@ def affected_consumers(targets, sources):
 
 def main():
     probe_exists = (ROOT / "vendor/anthropic/AnthropicProbe.lean").is_file()
+    contract_tests = {"CounterTests"} if (ROOT / CONTRACT / "CounterTests.lean").is_file() else set()
     if len(sys.argv) != 2:
-        print("\n".join(sorted(FULL | ({"AnthropicProbe"} if probe_exists else set()))))
+        print("\n".join(sorted(FULL | contract_tests | ({"AnthropicProbe"} if probe_exists else set()))))
         return
     base = sys.argv[1]
     # --no-renames makes a move an explicit delete plus add.
@@ -135,6 +136,8 @@ def main():
                for p in git("ls-files", "-z", "*.lean").split("\0")
                if p and (p in ROOTS or p.startswith(("GIR/", "GIRTests/", CONTRACT)))
                and (ROOT / p).is_file()}
+    if set(targets) & (FULL | {"AnthropicProbe"}):
+        targets = sorted(set(targets) | contract_tests)
     print("\n".join(affected_consumers(targets, sources)))
 
 
