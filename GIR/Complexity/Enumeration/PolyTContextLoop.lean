@@ -1,6 +1,7 @@
 import GIR.Complexity.Enumeration.PolyTCursorControl
 import GIRSignedFold
 import GIR.Foundations.ResourceFold
+import GIR.Complexity.Representation.EncodedSize
 
 /-! Contextual signed fold of actual stepped subcomputations. The proof-side
 orbit is never part of the live state. Nonleaf cursor visits do not invoke
@@ -81,7 +82,7 @@ theorem fold_add_len {δ : Type} (v : δ → Int) (xs : List δ) (z : Int) (B : 
     (fun x hx a => (GIR.AnthropicProbe.signedAdd_len a (v x)).trans
       (Nat.add_le_add_left (h x hx) (len a)))
 
-theorem size_int_le_len (z : Int) : size z ≤ len z := by rw [size_int,len_int]; omega
+theorem size_int_le_len (z : Int) : size z ≤ len z := EncodedSize.size_le_len z
 
 theorem runs [HasSize α] [HasSize τ] (start : α → Option τ)
     (next : α → τ → Option τ) (select : α → τ → Option β) (D : Stepped β Int)

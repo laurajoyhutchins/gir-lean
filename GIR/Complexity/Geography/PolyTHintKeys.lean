@@ -1,5 +1,6 @@
 import GIR.Complexity.Geography.PolyTScheduledWidth
 import GIR.Complexity.Asymptotics.UniformGrowth
+import GIR.Complexity.Representation.EncodedSize
 
 /-! The actual public mask-key enumeration. The list of all GIR.RobustRetrieval.words is
 not supplied as input or treated as polynomial in binary width. Each
@@ -61,20 +62,8 @@ instance : IsPolyT machine where
   step := step_poly
   out := out_poly
 
-theorem wordCount (j : Nat) : (GIR.RobustRetrieval.words j).length = 2^j := by
-  induction j with
-  | zero => rfl
-  | succ j ih => simp [GIR.RobustRetrieval.words,ih,pow_succ]; omega
-
-private theorem size_units (w : List Unit) : size w = 2*w.length+1 := by
-  induction w with
-  | nil => rfl
-  | cons a w ih => simp [size_list] at ih ⊢; omega
-
-private theorem size_mask (s : Mask) : size s = 2*s.length+1 := by
-  induction s with
-  | nil => rfl
-  | cons b s ih => simp [size_list] at ih ⊢; omega
+theorem wordCount (j : Nat) : (GIR.RobustRetrieval.words j).length = 2^j :=
+  GIR.RobustRetrieval.words_length j
 
 /-- Exact size, in the compiler's existing carried-state measure. -/
 theorem size_words (j : Nat) : size (GIR.RobustRetrieval.words j) = (2*j+2)*2^j+1 := by
@@ -82,7 +71,7 @@ theorem size_words (j : Nat) : size (GIR.RobustRetrieval.words j) = (2*j+2)*2^j+
   have hm : (GIR.RobustRetrieval.words j).map (fun s => size s + 1) = (GIR.RobustRetrieval.words j).map (fun _ => 2*j+2) := by
     apply List.map_congr_left
     intro s hs
-    rw [size_mask,(mem_words j s).mp hs]
+    rw [EncodedSize.size_mask,(mem_words j s).mp hs]
   rw [hm, show (fun _ : Mask => 2*j+2) = Function.const Mask (2*j+2) from rfl,
       List.map_const,List.sum_replicate,wordCount,nsmul_eq_mul,Nat.mul_comm]
   rfl
@@ -94,7 +83,7 @@ theorem state_le (d j : Nat) (w : List Unit) (u : Nat) (h : j+w.length ≤ u) :
   have h₁ : j ≤ u := by omega
   have h₂ := Nat.mul_le_mul (show 2*j+2 ≤ 2*u+2 by omega) (Nat.pow_le_pow_right (by decide : 0 < 2) h₁)
   change size d + (size w + size (GIR.RobustRetrieval.words j)) ≤ stateBudget d u
-  rw [size_nat,size_units,size_words]
+  rw [size_nat,EncodedSize.size_units,size_words]
   unfold stateBudget
   omega
 

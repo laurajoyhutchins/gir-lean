@@ -1,4 +1,5 @@
 import GIR.Complexity.Polynomial.PolyTContractionTable
+import GIR.Foundations.ResourceFold
 
 /-! Polynomial compilation of the product used in the concrete assignment
 transition. Bounds apply even to arbitrary encoded coefficient lists and
@@ -35,17 +36,6 @@ theorem pair_mass (o : Option Nat) (x y : Int) (xs : TableData) :
         simp only [mass_cons]
         omega
 
-private theorem fold_charge {α : Type} (f : TableData → α → TableData) (charge : α → Nat)
-    (xs : List α) (z : TableData) (h : ∀ a v, mass (f a v) ≤ mass a + charge v) :
-    mass (xs.foldl f z) ≤ mass z + (xs.map charge).sum := by
-  induction xs generalizing z with
-  | nil => simp
-  | cons v vs ih =>
-    have ht := ih (f z v)
-    have hv := h z v
-    simp only [List.foldl_cons,List.map_cons,List.sum_cons]
-    omega
-
 private theorem range_mass (xs : TableData) :
     (((List.range xs.length).map (fun i => (xs.getD i 0).natAbs)).sum) = mass xs := by
   induction xs with
@@ -58,32 +48,30 @@ private theorem range_mass (xs : TableData) :
 private theorem row_mass (p : Context) (i : Nat) (acc : TableData) :
     mass (row p i acc) ≤ mass acc + (p.2.2.1.getD i 0).natAbs*mass p.2.2.2 := by
   unfold row
-  have h := fold_charge (fun a j => pairUpdate p i j a)
+  have h := GIR.ResourceAlgebra.weighted_growth (List.range p.2.2.2.length).reverse
+    (fun a j => pairUpdate p i j a)
     (fun j => (p.2.2.1.getD i 0).natAbs*(p.2.2.2.getD j 0).natAbs)
-    (List.range p.2.2.2.length).reverse acc (fun a j => pair_mass _ _ _ _)
+    mass acc (fun j _ a => pair_mass _ _ _ _)
   rw [List.map_reverse,List.sum_reverse,List.sum_map_mul_left,range_mass] at h
   exact h
 
 private theorem mass_zeros (xs : TableData) : mass (xs.map fun _ => (0:Int)) = 0 := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp only [List.map_cons,mass_cons,Int.natAbs_zero,ih,Nat.zero_add]
+  simp [mass,List.map_const',List.sum_replicate_nat]
 
 /-- Exact unsigned mass budget for the actual list convolution, including
 malformed lists and arbitrary supplied radix weights. -/
 theorem convolution_mass (p : Context) : mass (convolution p) ≤ mass p.2.2.1*mass p.2.2.2 := by
   unfold convolution
-  have h := fold_charge (fun a i => row p i a)
-    (fun i => (p.2.2.1.getD i 0).natAbs*mass p.2.2.2)
-    (List.range p.2.2.1.length).reverse (p.2.2.1.map fun _ => (0:Int)) (fun a i => row_mass p i a)
+  have h := GIR.ResourceAlgebra.weighted_growth (List.range p.2.2.1.length).reverse
+    (fun a i => row p i a) (fun i => (p.2.2.1.getD i 0).natAbs*mass p.2.2.2)
+    mass (p.2.2.1.map fun _ => (0:Int)) (fun i _ a => row_mass p i a)
   rw [List.map_reverse,List.sum_reverse,List.sum_map_mul_right,range_mass,mass_zeros,Nat.zero_add] at h
   exact h
 
 private theorem fold_length {α : Type} (f : TableData → α → TableData) (xs : List α) (z : TableData)
-    (h : ∀ a v, (f a v).length = a.length) : (xs.foldl f z).length = z.length := by
-  induction xs generalizing z with
-  | nil => rfl
-  | cons v vs ih => rw [List.foldl_cons,ih,h]
+    (h : ∀ a v, (f a v).length = a.length) : (xs.foldl f z).length = z.length :=
+  GIR.foldl_preserves (fun a => a.length = z.length) f xs z rfl
+    (fun a v _ ha => (h a v).trans ha)
 
 private theorem pair_length (o : Option Nat) (x y : Int) (xs : TableData) :
     (applyPair o x y xs).length = xs.length := by
@@ -97,7 +85,7 @@ theorem convolution_length (p : Context) : (convolution p).length = p.2.2.1.leng
     unfold row
     exact fold_length _ _ _ (fun b j => pair_length _ _ _ _)
 
-private theorem mass_le_pow_len (xs : TableData) : mass xs ≤ 2^(len xs) := by
+theorem mass_le_pow_len (xs : TableData) : mass xs ≤ 2^(len xs) := by
   induction xs with
   | nil => simp [len_nil]
   | cons x xs ih =>
@@ -138,17 +126,12 @@ private theorem product_length (c : Nat) (ws : List Nat) (xs : List TableData) (
 private theorem product_mass_pow (c : Nat) (ws : List Nat) (xs : List TableData) (z : TableData)
     (b q : Nat) (hz : mass z ≤ 2^b) (hx : ∀ y ∈ xs, mass y ≤ 2^q) :
     mass (xs.foldl (fun a y => convolution (c,ws,a,y)) z) ≤ 2^(b+xs.length*q) := by
-  induction xs generalizing z b with
-  | nil => simpa using hz
-  | cons y ys ih =>
-    have hy := hx y (by simp)
-    have h := convolution_mass (c,ws,z,y)
-    have hm : mass (convolution (c,ws,z,y)) ≤ 2^(b+q) := by
+  exact GIR.ResourceAlgebra.foldl_uniform_charge xs
+    (fun a y => convolution (c,ws,a,y)) (fun a k => mass a ≤ 2^k) z b q hz
+    (fun y hy a k ha => by
+      change mass (convolution (c,ws,a,y)) ≤ 2^(k+q)
       rw [Nat.pow_add]
-      exact h.trans (Nat.mul_le_mul hz hy)
-    have ht := ih (convolution (c,ws,z,y)) (b+q) hm (fun t ht => hx t (by simp [ht]))
-    simp only [List.foldl_cons,List.length_cons,Nat.succ_mul]
-    convert ht using 1 <;> congr 1 <;> omega
+      exact (convolution_mass _).trans (Nat.mul_le_mul ha (hx y hy)))
 
 /-- The actual pure assignment update uses a fold of polynomial-time
 convolutions. The encoded lengths of all prefixes are polynomial, even
