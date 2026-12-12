@@ -228,7 +228,7 @@ def coefficientSetoid : Setoid Poly where
   r := PolyEq
   iseqv := ⟨polyEq_refl, polyEq_symm, polyEq_trans⟩
 
-def CoefficientClass := Quotient coefficientSetoid
+abbrev CoefficientClass := Quotient coefficientSetoid
 
 def coefficientClass (p : Poly) : CoefficientClass := Quotient.mk _ p
 
@@ -251,38 +251,35 @@ instance : Add CoefficientClass where
     coefficientClass (add p q) = coefficientClass p + coefficientClass q := rfl
 
 instance : Std.Associative (fun x y : CoefficientClass => x * y) where
-  assoc x y z := by
-    refine Quotient.inductionOn x (fun p => ?_)
-    refine Quotient.inductionOn y (fun q => ?_)
-    refine Quotient.inductionOn z (fun r => ?_)
-    exact Quotient.sound (polyEq_mul_assoc p q r)
+  assoc x y z := Quotient.inductionOn₃ x y z
+    (fun p q r => Quotient.sound (polyEq_mul_assoc p q r))
 
 instance : Std.Commutative (fun x y : CoefficientClass => x * y) where
-  comm x y := by
-    refine Quotient.inductionOn x (fun p => ?_)
-    refine Quotient.inductionOn y (fun q => ?_)
-    exact Quotient.sound (polyEq_mul_comm p q)
+  comm x y := Quotient.inductionOn₂ x y
+    (fun p q => Quotient.sound (polyEq_mul_comm p q))
 
 instance : Std.Associative (fun x y : CoefficientClass => x + y) where
-  assoc x y z := by
-    refine Quotient.inductionOn x (fun p => ?_)
-    refine Quotient.inductionOn y (fun q => ?_)
-    refine Quotient.inductionOn z (fun r => ?_)
-    exact Quotient.sound (polyEq_add_assoc p q r)
+  assoc x y z := Quotient.inductionOn₃ x y z
+    (fun p q r => Quotient.sound (polyEq_add_assoc p q r))
 
 instance : Std.Commutative (fun x y : CoefficientClass => x + y) where
-  comm x y := by
-    refine Quotient.inductionOn x (fun p => ?_)
-    refine Quotient.inductionOn y (fun q => ?_)
-    exact Quotient.sound (polyEq_add_comm p q)
+  comm x y := Quotient.inductionOn₂ x y
+    (fun p q => Quotient.sound (polyEq_add_comm p q))
 
 /-- Distributivity holds without assuming equal exponent widths. -/
 theorem coefficientClass_mul_add (x y z : CoefficientClass) :
-    x * (y + z) = x * y + x * z := by
-  refine Quotient.inductionOn x (fun p => ?_)
-  refine Quotient.inductionOn y (fun q => ?_)
-  refine Quotient.inductionOn z (fun r => ?_)
-  exact Quotient.sound (polyEq_mul_add p q r)
+    x * (y + z) = x * y + x * z :=
+  Quotient.inductionOn₃ x y z (fun p q r => Quotient.sound (polyEq_mul_add p q r))
+
+/-- The physical list fold maps to the ordinary multiplicative fold on
+coefficient classes; this is a proof bridge, not an execution backend. -/
+theorem coefficientClass_foldl_mul (ps : List Poly) (p : Poly) :
+    coefficientClass (ps.foldl mul p) =
+      (ps.map coefficientClass).foldl (· * ·) (coefficientClass p) := by
+  induction ps generalizing p with
+  | nil => rfl
+  | cons q qs ih =>
+    simp only [List.foldl_cons, List.map_cons, ih, coefficientClass_mul]
 
 /-- The exact contract reduction is a linear functional of the product;
     its value is invariant under coefficient-preserving rewrites. -/

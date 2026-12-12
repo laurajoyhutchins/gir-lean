@@ -84,16 +84,10 @@ theorem selectionSum_perm {xs ys : List α} (p : xs.Perm ys)
 
 theorem fold_product_perm {ps qs : List Poly} (hp : ps.Perm qs) (a : Poly) :
     PolyEq (ps.foldl mul a) (qs.foldl mul a) := by
-  induction hp generalizing a with
-  | nil => exact polyEq_refl _
-  | cons p h ih => exact ih (mul a p)
-  | swap p q ps =>
-    simp only [List.foldl_cons]
-    apply fold_mul_congr
-    apply (coefficientClass_eq_iff _ _).mp
-    simp only [coefficientClass_mul]
-    ac_rfl
-  | trans h h' ih ih' => exact polyEq_trans (ih a) (ih' a)
+  apply (coefficientClass_eq_iff _ _).mp
+  simp only [coefficientClass_foldl_mul]
+  exact (hp.map coefficientClass).foldl_eq'
+    (fun x _ y _ z => by ac_rfl) (coefficientClass a)
 
 private theorem fold_assoc (ps : List Poly) (a b : Poly) :
     PolyEq (ps.foldl mul (mul a b)) (mul a (ps.foldl mul b)) := by
