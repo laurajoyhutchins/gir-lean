@@ -128,10 +128,11 @@ claim that a renamed declaration already exists.
 | GIR.Complexity.PolyTUniformHost.uniform_host_result | Generic uniform finite-machine result | Name by actual compiler conclusion, not result |
 | GIR.Complexity.PolyTFrozenLowering.exists_contract_lower | One program and fixed polynomial host overhead for all runs | exists_program_haltsWithin_of_runs |
 | GIR.Complexity.PolyTFinalTheorem.concrete_lowering | Existence of a lowering satisfying the frozen endpoint | wordCounter_exists_program_haltsWithin |
-| GIR.Complexity.PolyTFinalTheorem.theMachine | Fixed classically selected program, not an extracted transition table | Preserve until coordinated public rename |
-| GIR.Complexity.PolyTFinalTheorem.theMachine_accepts | Public frozen acceptance theorem | Preserve until coordinated public rename; consider countSATMachine_accepts |
+| GIR.Complexity.PolyTFinalTheorem.theMachine | Fixed classically selected program, not an extracted transition table | Keep unchanged; canonical named machine |
+| GIR.Complexity.PolyTFinalTheorem.theMachine_accepts | Public frozen acceptance theorem | Keep unchanged; canonical acceptance theorem |
 | GIR.Contract.V1.Accepts | Frozen exactness and uniformity predicate | Keep unchanged |
 
+`theMachine` is the canonical name, not a naming-cleanup candidate.
 The distinction between the public acceptance theorem and the classically
 selected program must remain visible. Naming the program "executable" or
 "extracted" would imply an artifact that the current declaration does not supply.
@@ -142,9 +143,10 @@ selected program must remain visible. Naming the program "executable" or
 2. Consolidate reference semantics and exactness theorem families, checking
    definitional equality and actual reverse references.
 3. Normalize resource and run theorem names after the active proof PRs land.
-4. Rename public roots only in a coordinated change updating GIR imports,
-   blueprint links, README, scripts, and current reviewer-facing documentation.
-   Historical receipts remain tied to the old revision; do not rewrite them.
+4. Preserve the fully qualified public roots `theMachine` and `theMachine_accepts`.
+   Update GIR imports, blueprint links, README, scripts, and reviewer-facing
+   documentation for other renamed declarations. Historical receipts remain
+   tied to the old revision; do not rewrite them.
 5. Use focused builds, declaration link checks and the existing qualification
    process for changed mathematical sources. Do not add compatibility aliases
    just to retain obsolete internal names.
