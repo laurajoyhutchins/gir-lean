@@ -68,10 +68,10 @@ theorem ownedSum_sum_advice_eq_genuineWord (s : Scheme I H) (n cap : Nat) (f : G
     rw [hg']
     by_cases hh : eta = e
     · simp only [hh,true_and,ite_true]
-      simpa only [beq_iff_eq,eq_comm] using GIR.FiniteSums.sum_single _ g v h.adviceNodup hg
+      simpa only [beq_iff_eq, eq_comm (a := g)] using GIR.FiniteSums.sum_single _ g v h.adviceNodup hg
     · simp [hh,GIR.FiniteSums.sum_map_zero]
   rw [he']
-  simpa only [beq_iff_eq,eq_comm] using GIR.FiniteSums.sum_single _ e v h.adviceNodup he
+  simpa only [beq_iff_eq, eq_comm (a := e)] using GIR.FiniteSums.sum_single _ e v h.adviceNodup he
 
 /-- Reindex the actual fixed-axis, fixed-selection contraction sum
 over both flat advice domains. The owner filter is preserved. -/
