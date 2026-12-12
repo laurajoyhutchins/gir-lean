@@ -24,7 +24,7 @@ private theorem answerOut_poly : PolyT (fun b : Option Nat => b.map answer) := b
     change PolyT (fun s : M.σ => (M.out s).map answer)
     exact PolyT.comp answerOut_poly (IsPolyT.out (M := M))
 
-theorem exists_program_haltsWithin_of_runs (M : Stepped Word Nat) [IsPolyT M] :
+theorem exists_compiled_program_with_polynomial_overhead (M : Stepped Word Nat) [IsPolyT M] :
     ∃ (P : Program) (c : Nat), ∀ (x : Word) (T S b : Nat), M.Runs x T S b →
       HaltsWithin P x (encodeAnswer b) (c*(T+1)*(x.length+S+1)^c) := by
   letI := answerCompiler M
@@ -52,5 +52,5 @@ theorem exists_program_haltsWithin_of_runs (M : Stepped Word Nat) [IsPolyT M] :
   rw [hh]
   omega
 
-#print axioms exists_program_haltsWithin_of_runs
+#print axioms exists_compiled_program_with_polynomial_overhead
 end GIR.Complexity.PolyTFrozenLowering

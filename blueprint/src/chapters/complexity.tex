@@ -382,7 +382,7 @@ Since the width is at most \(10240s^{15}\), \(2^{Q(n)}\) bounds
 the relevant key-production states. The remaining preparation
 operations have fixed polynomial certificates in the explicit
 input and produced keys, including the direct branch, and
-\texttt{PolyTPreparationRun.runs\_uniform} bounds the complete
+\texttt{PolyTPreparationRun.preparation\_runs\_uniform} bounds the complete
 preparation run.
 
 More precisely, let \(z\) denote the encoded prepared object and
@@ -394,7 +394,7 @@ premises for the prepared counter hold with
 \]
 They bound the total represented input, width, colours, incidences,
 cap and advice/mask visit counts, and bound all cell counts and
-cluster assignment visits. The result \texttt{uniform\_physical\_dimensions}
+cluster assignment visits. The result \texttt{scheduled\_dimensions\_subexponential}
 charges the sizes of \(z\) and its radix list with the certified
 preparation and radix producers. Thus \(E\) itself is bounded by
 a fixed polynomial in the explicit preparation input size plus
@@ -416,7 +416,7 @@ connects the size measure to the encoding; it is not an arbitrary
 cost assignment.
 
 The prepared counter is certified by
-\texttt{preparedCounter\_runs\_physical\_bound}:
+\texttt{preparedCounter\_polynomial\_in\_dimensions}:
 for an admitted prepared scheme satisfying the key conditions and
 the physical dimensions at budget \(E\), one fixed polynomial
 bounds both \(T\) and \(S\), and the output is the exact
@@ -440,9 +440,9 @@ multiplicity factor compose into the actual leaf run:
 \]
 Here \(K,d,H\) are uniform in the terminal and original input
 for the fixed \(C\). This is
-\texttt{PolyTLeafRun.concreteLeaf\_runs\_uniform\_time\_space}, not a claim
+\texttt{PolyTLeafRun.geographicLeaf\_exact\_subexponential}, not a claim
 about native Lean evaluation. Its use of prepared dimensions is
-\texttt{concreteDense\_run\_bound} in
+\texttt{denseCounter\_exact\_subexponential} in
 \texttt{PolyTConcreteLeafResources.lean}.
 
 For the full DFS, all represented visit contexts have a fixed
@@ -461,8 +461,8 @@ polynomial times
 \(2^{\lfloor n/s\rfloor+1+H(n)}\).
 This is not an argument about the cost of an unimplemented callback.
 The actual selector, state, leaf and output are connected through
-\texttt{concreteCounter\_runs\_uniform\_time\_space} and
-\texttt{concreteCounter\_raw\_runs\_uniform\_time\_space}.
+\texttt{sparsifiedCounter\_exact\_subexponential} and
+\texttt{sparsifiedCounter\_exact\_subexponential\_on\_rawCNF}.
 
 \section{Why the exponent is sublinear}
 
@@ -538,7 +538,7 @@ The wide branch supplies actual exact run witnesses without
 this bound. The same \texttt{wordCounterCompiler} certificate
 covers both branches.
 
-The general lowering theorem \texttt{exists\_program\_haltsWithin\_of\_runs}
+The general lowering theorem \texttt{exists\_compiled\_program\_with\_polynomial\_overhead}
 compiles any such fixed certified word counter to a program with
 bound
 \[
@@ -585,8 +585,8 @@ The proof of \texttt{FinalAcceptance.accepts\_of\_runs} is exactly
 this composition of exact run witnesses, the lowering bound,
 and the rational-rate envelope. The final declaration
 \texttt{theMachine\_accepts} discharges every premise using
-\texttt{wordCounter\_runs\_uniform\_time\_space\_of\_width3}, \texttt{wordCounter\_runs\_exact\_of\_not\_width3},
-and \texttt{wordCounter\_exists\_program\_haltsWithin}; the program is named by
+\texttt{wordCounter\_exact\_subexponential\_on\_width3}, \texttt{wordCounter\_exact\_above\_width3},
+and \texttt{wordCounter\_compiles\_with\_polynomial\_overhead}; the program is named by
 \texttt{Classical.choose} from the latter theorem.
 
 For the decision implication, run the fixed counter and accept

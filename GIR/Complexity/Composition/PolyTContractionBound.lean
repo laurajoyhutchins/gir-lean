@@ -125,7 +125,7 @@ theorem machine_runs_dimension_bound : ∃ B : Nat → Nat, PB B ∧ Monotone B 
     hc.1.mono le_rfl (by change E+(D*(3*(E*Q+1)+7)+2)+(2*E+(D*(3*(Q+1)+7)+2)+3)+1 ≤ _; omega)
   have ha' : alloc.Runs x E E y.2 := hA.mono ht hs
   have hrun := bind_runs ha' (bind_runs hc' hread')
-  obtain ⟨T,S,hex⟩ := runs_exact p c e g i m hn hk
+  obtain ⟨T,S,hex⟩ := contraction_returns_owned_sum p c e g i m hn hk
   have hrun' : machine.Runs x (E+1+(E*(2*E+1)+1+1))
       (max (size x+E) (max (size y+(3*E+F+G+4)) (E+F+R+1)+1)+1) (readout (y,a)) := hrun
   have he := hrun'.unique hex

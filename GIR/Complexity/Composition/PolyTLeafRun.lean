@@ -75,21 +75,21 @@ theorem runs (D : DenseBody) (x : Input) {c T S U V : Nat}
     (machine D).Runs x (T+1+U) (size x+max S V+1) (finalize (x,c)) :=
   preparation_reaches D x hp hd
 
-theorem final_count (x : Input) (hv : validInput x.1.length x.2 = true) :
+theorem finalize_restores_modelCount (x : Input) (hv : validInput x.1.length x.2 = true) :
     finalize (x,(models (reduce x.1.length x.2).n (reduce x.1.length x.2).formula).length) =
       (models x.1.length x.2).length := by
   unfold finalize
   rw [reduced_eq]
   exact (models_length_eq_unusedFactor_mul_reducedLength x.1.length x.2 hv).symm
 
-theorem runs_exact (D : DenseBody) (x : Input) (hv : validInput x.1.length x.2 = true)
+theorem leaf_returns_modelCount (D : DenseBody) (x : Input) (hv : validInput x.1.length x.2 = true)
     {T S U V : Nat} (hp : Prep.Runs (preparationInput x) T S (expected x))
     (hd : D.Runs (expected x) U V
       (models (reduce x.1.length x.2).n (reduce x.1.length x.2).formula).length) :
     (machine D).Runs x (T+1+U) (size x+max S V+1) (models x.1.length x.2).length := by
-  rw [← final_count x hv]
+  rw [← finalize_restores_modelCount x hv]
   exact runs D x hp hd
 
 
-#print axioms runs_exact
+#print axioms leaf_returns_modelCount
 end GIR.Complexity.PolyTLeafRun

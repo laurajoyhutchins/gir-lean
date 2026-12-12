@@ -89,7 +89,7 @@ The traversal stops on an empty frontier and preserves the invariant.
 \begin{proposition}[Exact disjoint counting sparsification]
 \label{prop:exact-sparsification}
 \uses{prop:reduction,thm:counting-correctness}
-\lean{GIR.Complexity.PolyTDFS.concreteCounter_raw_runs_uniform_time_space,GIR.SAT.Sparsification.canonical_terminal_contract,GIR.Complexity.PolyTDFS.scheduled_nodeCount_le}
+\lean{GIR.Complexity.PolyTDFS.sparsifiedCounter_exact_subexponential_on_rawCNF,GIR.SAT.Sparsification.canonical_terminal_reduction_correct_and_bounded,GIR.Complexity.PolyTDFS.scheduled_nodeCount_le}
 For a raw width-at-most-three CNF on \(n\) declared variables,
 the canonical typed counter returns the exact model count.
 At every canonical terminal with threshold \(M\geq2\), the

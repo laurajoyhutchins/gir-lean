@@ -122,7 +122,7 @@ def expected (x : Input) : Output :=
 def budget (x : Input) : Nat :=
   max (size (parameters x)+2^(PolyTHintKeys.keyExponent x.1.length)+1) (size (expected x)+1)
 
-theorem runs (x : Input) :
+theorem preparation_runs (x : Input) :
     machine.Runs x (2^(PolyTHintKeys.keyExponent x.1.length)+1) (budget x) (expected x) := by
   let p := parameters x
   let k := universalK (4*rate x.1)
@@ -151,5 +151,5 @@ theorem runs (x : Input) :
     exact hr
 
 
-#print axioms runs
+#print axioms preparation_runs
 end GIR.Complexity.PolyTPreparationRun

@@ -55,19 +55,19 @@ private theorem accumulator_bound {n : Nat} {F : TFormula n} {xs : List Visit}
 
 /-- One actual executable counter, on represented width-three input, with
 uniform integer sublinear exponent and all-reachable-state size bound. -/
-theorem concreteCounter_runs_uniform_time_space :
+theorem sparsifiedCounter_exact_subexponential :
     ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
       ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
         (counter PolyTLeafRun.concreteLeaf).Runs (a,f)
           (K*(a.length+2)^d*2^(H a.length)) (K*(a.length+2)^d*2^(H a.length)) (SAT.count F) := by
-  obtain ⟨K,d,H,hH,hleaf⟩ := PolyTLeafRun.concreteLeaf_runs_uniform_time_space (4*256^2)
+  obtain ⟨K,d,H,hH,hleaf⟩ := PolyTLeafRun.geographicLeaf_exact_subexponential (4*256^2)
   have hP : PB (fun n => visitPolynomial n + visitSizeBound n + (n+2)) :=
     PB.add (PB.add visitPolynomial_poly visitSizeBound_poly) (PB.add PB.id' (PB.const 2))
   obtain ⟨b,hb⟩ := hP
   let J := (K+2)*(b+2)^d
   let e := b*d
   refine ⟨(b+1)*(J+1),b+e,fun n => n/scheduleScale n+1+H n,
-    sublinearExponent_add scheduled_sparse_rate_sublinear hH,?_⟩
+    sublinearExponent_add sparsificationExponent_sublinear hH,?_⟩
   intro a f F hr hw
   let n := a.length
   have hm : 2 ≤ sparsificationThreshold n := by have := sparsificationThreshold_ge n; omega
@@ -148,5 +148,5 @@ theorem concreteCounter_runs_uniform_time_space :
 
 #print axioms visitPolynomial_poly
 #print axioms scheduled_nodeCount_le
-#print axioms concreteCounter_runs_uniform_time_space
+#print axioms sparsifiedCounter_exact_subexponential
 end GIR.Complexity.PolyTDFS

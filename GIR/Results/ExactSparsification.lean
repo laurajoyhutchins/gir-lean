@@ -20,7 +20,7 @@ theorem countSparsificationLeaf_eq_some_rawCount (a b g : Nat) (F : RawCNF n)
 
 /-- Actual canonical terminal formulas reduce to admitted bounded-degree
 instances of the explicit size bound, with the precise unused multiplier. -/
-theorem canonical_terminal_contract (F : OAI.Algorithms.SubexponentialSAT.SAT.CNF (Fin n)) (M : Nat)
+theorem canonical_terminal_reduction_correct_and_bounded (F : OAI.Algorithms.SubexponentialSAT.SAT.CNF (Fin n)) (M : Nat)
     (hM : 2 ≤ M) (hw : OAI.Algorithms.SubexponentialSAT.SAT.WidthAtMost 3 F)
     (ht : SparsePriority.select F M = none) :
     let r := GIR.SAT.Occurrence.reduce n (toGIR (canonicalRaw F))
@@ -37,6 +37,6 @@ theorem canonical_terminal_contract (F : OAI.Algorithms.SubexponentialSAT.SAT.CN
     (canonicalRaw_validInput F hw)
 
 #print axioms countSparsificationLeaf_eq_some_rawCount
-#print axioms canonical_terminal_contract
+#print axioms canonical_terminal_reduction_correct_and_bounded
 
 end GIR.SAT.Sparsification

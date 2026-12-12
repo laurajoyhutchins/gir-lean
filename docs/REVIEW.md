@@ -26,16 +26,16 @@ The paths in this table refer to the frozen proof closure now integrated into ma
 | Does the placement satisfy the complete counting contract? | GIR/Geography/Certification: scheduledPrepared_schemeValid |
 | Is the reconstructed count exact? | GIR/Counting/ModelCountEquality: countWithScheme_eq_modelCount; AxisIndependentPolynomial; CoefficientSum |
 | Does the quotient preserve the owned coefficients? | GIR/Algebra/OwnershipQuotient: project_add, cells_formula, index/decode lemmas |
-| Is occurrence multiplicity correct? | GIR/SAT/OccurrenceMultiplicity: models_length_eq_unusedFactor_mul_reducedLength; GIR/Complexity/Composition/PolyTLeafRun: final_count, runs_exact |
+| Is occurrence multiplicity correct? | GIR/SAT/OccurrenceMultiplicity: models_length_eq_unusedFactor_mul_reducedLength; GIR/Complexity/Composition/PolyTLeafRun: finalize_restores_modelCount, runs_exact |
 | Is the actual terminal admitted and its reduced size bounded? | GIR/Complexity/Composition/PolyTDFSLeafAdmission: Normalized.terminal_admission |
 | What parameters actually run? | GIR/Complexity/Parameters/{Scale,SparsificationThreshold,UniformParameters,SparsificationSchedule} |
 | Is key enumeration and preparation charged? | GIR/Complexity/Geography/{PolyTHintKeys,PolyTPreparationResources}: scheduledKeys_runs_uniform, runs_uniform |
-| Are table allocations and loop counts bounded? | GIR/Complexity/Composition/{PolyTScheduledArithmetic,PolyTScheduledDimensions,PolyTScheduledResource,PolyTPreparedDimensions}: structuralExponent_sublinear, scheduled_physical_dimensions, uniform_physical_dimensions, preparedCounter_runs_physical_bound |
-| Is the concrete leaf, not a hypothetical service, exact and cheap? | GIR/Complexity/Composition/PolyTConcreteLeafResources: PolyTLeafRun.concreteLeaf_runs_uniform_time_space |
-| Does DFS compose actual terminal runs and bound all reachable states? | GIR/Complexity/Composition/{PolyTDFSResources,PolyTDFSArtifact}: concreteCounter_runs_uniform_time_space, concreteCounter_raw_runs_uniform_time_space |
-| Do raw encoded inputs reach that exact counter? | GIR/Complexity/Composition/PolyTContractCounter: wordCounter_runs_uniform_time_space_of_width3, wordCounter_runs_exact_of_not_width3, wordCounterCompiler |
-| Is the compiler cost charged, including canonical output? | GIR/Complexity/Composition/{PolyTFrozenLowering,PolyTUniformHost,BooleanStackLowering,ContractMachine,PolyTWordOutput}: exists_program_haltsWithin_of_runs, host_cost_le |
-| Is the final theorem unconditional? | FinalAcceptance: accepts_of_runs (conditional composition); GIR/Complexity/Composition/PolyTFinalTheorem: wordCounter_exists_program_haltsWithin, theMachine_accepts (premises discharged) |
+| Are table allocations and loop counts bounded? | GIR/Complexity/Composition/{PolyTScheduledArithmetic,PolyTScheduledDimensions,PolyTScheduledResource,PolyTPreparedDimensions}: structuralExponent_sublinear, scheduled_physical_dimensions, scheduled_dimensions_subexponential, preparedCounter_polynomial_in_dimensions |
+| Is the concrete leaf, not a hypothetical service, exact and cheap? | GIR/Complexity/Composition/PolyTConcreteLeafResources: PolyTLeafRun.geographicLeaf_exact_subexponential |
+| Does DFS compose actual terminal runs and bound all reachable states? | GIR/Complexity/Composition/{PolyTDFSResources,PolyTDFSArtifact}: sparsifiedCounter_exact_subexponential, sparsifiedCounter_exact_subexponential_on_rawCNF |
+| Do raw encoded inputs reach that exact counter? | GIR/Complexity/Composition/PolyTContractCounter: wordCounter_exact_subexponential_on_width3, wordCounter_exact_above_width3, wordCounterCompiler |
+| Is the compiler cost charged, including canonical output? | GIR/Complexity/Composition/{PolyTFrozenLowering,PolyTUniformHost,BooleanStackLowering,ContractMachine,PolyTWordOutput}: exists_compiled_program_with_polynomial_overhead, host_cost_le |
+| Is the final theorem unconditional? | FinalAcceptance: accepts_of_runs (conditional composition); GIR/Complexity/Composition/PolyTFinalTheorem: wordCounter_compiles_with_polynomial_overhead, theMachine_accepts (premises discharged) |
 
 The acceptance statement, not an earlier candidate leaf or abstract uniformization lemma, is the final claim. The resource theorem bounds both actual stepped time T and all reachable carried-state sizes S, then charges a fixed compiler overhead c(T+1)(L+S+1)^c. Review the Carried/Enc relation in the vendored compiler and the actual operational runs, including normalization, preparation, dense allocation, signed integer arithmetic and output conversion. This is where an apparently fast source algorithm could otherwise hide an uncharged operation.
 

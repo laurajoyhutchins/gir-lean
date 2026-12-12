@@ -213,3 +213,37 @@ The focused workflow now qualifies the exporter on a small imported fixture
 and exports the real elaborated inventory only when its tooling changes;
 there is no new standalone workflow or recurring inventory build. The
 actual proof and exporter qualification remain pending until checks pass.
+
+## Second pass: the mathematical backbone
+
+The first pass made the names precise; the second favors short, readable
+mathematical conclusions rather than spelling out every implementation detail
+in the identifier. The statements and proof bodies (apart from references)
+are unchanged. A subexponential name below refers to the original uniform
+bound on actual stepped time and all reachable state sizes, in the declared
+ambient dimension, with the polynomial input-size factor explicit in the type.
+Terminal leaves retain their validity and terminal-size hypotheses.
+
+| Read in mathematical order | Declaration | Meaning |
+| --- | --- | --- |
+| Retrieval | GIR.Linear.recover_linear | Recover the requested bit |
+| Geographic placement | GIR.Geography.scheduledPrepared_schemeValid | Valid scheduled scheme |
+| Reconstruction | GIR.Counting.countWithScheme_eq_modelCount | Exact model count |
+| Reduction | GIR.SAT.Occurrence.modelCount_eq_unusedFactor_mul_reducedModelCount | Restore unused-variable multiplicity |
+| Terminal reduction | GIR.SAT.Sparsification.canonical_terminal_reduction_correct_and_bounded | Count restoration, bounded size, graph admission |
+| Preparation | PolyTPreparationRun.preparation_exact_subexponential | Correct scheduled preparation within uniform resources |
+| Contraction | PolyTContractionRun.contraction_returns_owned_sum | Actual run returns the signed owned coefficient sum |
+| Physical dimensions | PolyTDenseTraversal.scheduled_dimensions_subexponential | Uniform subexponential dimensions of admitted scheduled data |
+| Prepared counting | PolyTDenseTraversal.preparedCounter_polynomial_in_dimensions | Exact scheme count within a polynomial of physical dimensions |
+| Leaf | PolyTLeafRun.geographicLeaf_exact_subexponential | Correct terminal leaf within uniform resources |
+| Sparsification | PolyTDFS.sparsifiedCounter_exact_subexponential | Exact typed width-three count within uniform resources |
+| Encoded width-three input | PolyTContractCounter.wordCounter_exact_subexponential_on_width3 | Exact run, uniform time and state-size bounds |
+| Wider input | PolyTContractCounter.wordCounter_exact_above_width3 | Exact run, no subexponential claim |
+| Lowering | PolyTFrozenLowering.exists_compiled_program_with_polynomial_overhead | One program implementing every run of a certified counter |
+| Fixed program | PolyTFinalTheorem.wordCounter_compiles_with_polynomial_overhead | Specialization to the actual encoded counter |
+| Acceptance | PolyTFinalTheorem.theMachine_accepts | Both frozen properties for the named witness |
+| Headline (separate PR #284) | PolyTFinalTheorem.exists_subexponential_countSAT | Explicit existential statement over the same contract |
+
+No compatibility aliases are introduced. Keep the fully qualified public
+witness and acceptance names unchanged. Historical receipts describe their
+original source revisions. New names require new qualification.

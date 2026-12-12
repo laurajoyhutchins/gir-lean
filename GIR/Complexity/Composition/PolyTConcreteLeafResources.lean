@@ -18,9 +18,9 @@ theorem occurrence_models_eq_modelCount (n : Nat) (f : GIR.CNF.Formula) :
 
 /-- The prepared counter's actual output is the reduced model count, and
 its charge is bounded by the fixed polynomial of physical dimensions. -/
-theorem concreteDense_run_bound (C : Nat) : DenseRunBound concreteDense C := by
-  obtain ⟨K,d,H,hH,hphysical⟩ := PolyTDenseTraversal.uniform_physical_dimensions C
-  obtain ⟨F,hF,hrun⟩ := PolyTDenseTraversal.preparedCounter_runs_physical_bound
+theorem denseCounter_exact_subexponential (C : Nat) : DenseRunBound concreteDense C := by
+  obtain ⟨K,d,H,hH,hphysical⟩ := PolyTDenseTraversal.scheduled_dimensions_subexponential C
+  obtain ⟨F,hF,hrun⟩ := PolyTDenseTraversal.preparedCounter_polynomial_in_dimensions
   obtain ⟨c,hc⟩ := hF
   obtain ⟨B,hB,hsize⟩ := preparationInput_size
   obtain ⟨b,hb⟩ := hB
@@ -68,15 +68,15 @@ theorem concreteDense_run_bound (C : Nat) : DenseRunBound concreteDense C := by
 
 /-- Complete concrete leaf run with uniform subexponential step and
 all-reachable-state size bounds, including preparation and multiplicity. -/
-theorem concreteLeaf_runs_uniform_time_space (C : Nat) :
+theorem geographicLeaf_exact_subexponential (C : Nat) :
     ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
       ∀ x : Input, validInput x.1.length x.2 = true → TerminalSize C x →
         ∃ T S : Nat, concreteLeaf.Runs x T S (models x.1.length x.2).length ∧
           T ≤ K*(size x+2)^d*2^(H x.1.length) ∧
           S ≤ K*(size x+2)^d*2^(H x.1.length) :=
-  runs_uniform concreteDense C (concreteDense_run_bound C)
+  leaf_exact_subexponential_of_dense_bound concreteDense C (denseCounter_exact_subexponential C)
 
 #print axioms occurrence_models_eq_modelCount
-#print axioms concreteDense_run_bound
-#print axioms concreteLeaf_runs_uniform_time_space
+#print axioms denseCounter_exact_subexponential
+#print axioms geographicLeaf_exact_subexponential
 end GIR.Complexity.PolyTLeafRun

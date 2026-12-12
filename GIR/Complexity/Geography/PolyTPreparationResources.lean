@@ -204,7 +204,7 @@ theorem budget_polynomial : ∃ B : Nat → Nat, PB B ∧ ∀ x : Input,
 /-- Preparation itself has a single uniform subexponential state/step
 bound in the original ambient dimension, polynomial in the explicit input
 size. No schedule-dependent compiler or polynomial degree is selected. -/
-theorem runs_uniform : ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
+theorem preparation_exact_subexponential : ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
     ∀ x : Input, ∃ T S : Nat, machine.Runs x T S (expected x) ∧
       T ≤ K*(size x+2)^d*2^(H x.1.length) ∧
       S ≤ K*(size x+2)^d*2^(H x.1.length) := by
@@ -241,10 +241,10 @@ theorem runs_uniform : ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H �
       _ ≤ c*(X*2^E)^c := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hbase _)
       _ ≤ (c+2)*(X*2^E)^d := Nat.mul_le_mul (by omega) (Nat.pow_le_pow_right (by positivity) (by dsimp [d]; omega))
       _ = _ := by rw [Nat.mul_pow,← Nat.pow_mul]; unfold H; rw [Nat.mul_comm E d]; ac_rfl
-  exact ⟨_,_,runs x,hT,hS⟩
+  exact ⟨_,_,preparation_runs x,hT,hS⟩
 
 
 #print axioms advance_poly
 #print axioms preparationIsPolyT
-#print axioms runs_uniform
+#print axioms preparation_exact_subexponential
 end GIR.Complexity.PolyTPreparationRun

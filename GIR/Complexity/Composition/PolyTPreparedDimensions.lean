@@ -119,7 +119,7 @@ theorem traversalDimensions_of_physical (p : PreparedOutput) (E : Nat)
 
 /-- The prepared counter has a fixed polynomial resource bound in
 only its actual scheduled numerical dimensions. -/
-theorem preparedCounter_runs_physical_bound : ∃ F : Nat → Nat, PB F ∧
+theorem preparedCounter_polynomial_in_dimensions : ∃ F : Nat → Nat, PB F ∧
     ∀ (p : GIR.Geography.Prepared) (c E : Nat), p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →
       PhysicalDimensions (PolyTPreparationRun.encodePrepared p,c) E →
       (body PolyTContractionRun.machine).Runs (PolyTPreparationRun.encodePrepared p,c) (F E) (F E)
@@ -129,5 +129,5 @@ theorem preparedCounter_runs_physical_bound : ∃ F : Nat → Nat, PB F ∧
     h p c (envelope E) hn hk (traversalDimensions_of_physical _ _ hd)⟩
 
 #print axioms traversalDimensions_of_physical
-#print axioms preparedCounter_runs_physical_bound
+#print axioms preparedCounter_polynomial_in_dimensions
 end GIR.Complexity.PolyTDenseTraversal

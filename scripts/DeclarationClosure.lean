@@ -6,23 +6,23 @@ qualification, a proof of semantic equivalence, or a deletion oracle. -/
 open Lean Elab Command
 
 private def auditRoots : Array Name := #[
-  `GIR.Complexity.PolyTPreparationRun.runs,
-  `GIR.Complexity.PolyTContractionRun.runs_exact,
-  `GIR.Complexity.PolyTLeafRun.runs_exact,
+  `GIR.Complexity.PolyTPreparationRun.preparation_runs,
+  `GIR.Complexity.PolyTContractionRun.contraction_returns_owned_sum,
+  `GIR.Complexity.PolyTLeafRun.leaf_returns_modelCount,
   `GIR.Complexity.PolyTUniformHost.exists_tm_outputsInTime_uniform,
   `GIR.Complexity.PolyTAssignmentFactors.assignmentStep_poly,
   `GIR.Complexity.PolyTAssignmentFactors.preparedCounterCompiler,
   `GIR.Complexity.PolyTDenseTraversal.body_runs_exact,
-  `GIR.Complexity.PolyTLeafRun.runs_uniform,
+  `GIR.Complexity.PolyTLeafRun.leaf_exact_subexponential_of_dense_bound,
   `GIR.Complexity.PolyTContractionRun.machine_runs_dimension_bound,
   `GIR.Complexity.PolyTDenseTraversal.preparedCounter_runs_dimension_bound,
-  `GIR.Complexity.PolyTDenseTraversal.preparedCounter_runs_physical_bound,
+  `GIR.Complexity.PolyTDenseTraversal.preparedCounter_polynomial_in_dimensions,
   `GIR.Complexity.PolyTLeafRun.concreteLeafCompiler,
   `GIR.Complexity.PolyTLeafRun.reduced_validGraph,
   `GIR.Complexity.PolyTDenseTraversal.structuralExponent_sublinear,
   `GIR.Complexity.PolyTDenseTraversal.scheduled_radices_prod,
   `GIR.Complexity.PolyTDenseTraversal.scheduled_physical_dimensions,
-  `GIR.Complexity.PolyTDenseTraversal.uniform_physical_dimensions
+  `GIR.Complexity.PolyTDenseTraversal.scheduled_dimensions_subexponential
 ]
 
 private def owner (env : Environment) (n : Name) : Option Name :=
