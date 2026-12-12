@@ -5,12 +5,12 @@ import GIR.RobustRetrieval.Constant
 namespace GIR.Linear
 open GIR.RobustRetrieval
 
-theorem fold_mul (s : Mask) (f : Mask → Int) (z : Int) :
+lemma fold_mul (s : Mask) (f : Mask → Int) (z : Int) :
     signedFold s (fun u => f u*z) = signedFold s f*z := by
   simpa [Int.mul_comm,fold_zero] using fold_linear s (fun _ => 0) f z
 
 /-- Finite weighted observations are linear in the observed values. -/
-theorem weightedSum_linear (xs : List α) (w f g : α → Int) (z : Int) :
+lemma weightedSum_linear (xs : List α) (w f g : α → Int) (z : Int) :
     (xs.map fun t => w t * (f t + z * g t)).sum =
       (xs.map fun t => w t * f t).sum + z * (xs.map fun t => w t * g t).sum := by
   induction xs with
@@ -20,7 +20,7 @@ theorem weightedSum_linear (xs : List α) (w f g : α → Int) (z : Int) :
     rw [Int.mul_add,Int.mul_left_comm (w t) z,Int.mul_add]
     omega
 
-theorem decode_linear (db : List Mask) (s : Mask) (d : Nat)
+lemma decode_linear (db : List Mask) (s : Mask) (d : Nat)
     (advice value : Mask → Int) :
     decode db s d (fun u _ => advice u) (fun t _ => value t) =
       constant s d advice + (db.map fun t => coefficient s t d * value t).sum := by
@@ -70,7 +70,7 @@ theorem recover_distance (db : List Mask) (s : Mask) (d : Nat) (value : Mask →
   exact recover_linear db s d value hn hs hw
 
 /-- Split a hint into two disjoint parts, including the case of equal labels. -/
-theorem hint_split (db : List Mask) (value : Mask → Int) (u : Mask) (side : Mask → Bool) :
+lemma hint_split (db : List Mask) (value : Mask → Int) (u : Mask) (side : Mask → Bool) :
     hintAt db value u = hintAt db (fun t => if side t then value t else 0) u +
       hintAt db (fun t => if side t then 0 else value t) u := by
   unfold hintAt
