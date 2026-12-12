@@ -21,7 +21,9 @@ theorem extend_poly : PolyT extend := by
 theorem weight_eq_count (s : Mask) : weight s = s.countP id := by
   induction s with
   | nil => rfl
-  | cons b s ih => cases b <;> (simp [weight,ih]; omega)
+  | cons b s ih =>
+    cases b <;> simp [weight,ih]
+    omega
 
 theorem weight_poly : PolyT weight := by
   exact (PolyT.countP (f := fun (_ : Mask) b => b) (by fun_prop) PolyT.id').congr
