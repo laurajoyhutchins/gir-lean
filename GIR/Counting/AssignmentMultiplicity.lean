@@ -1,5 +1,5 @@
 import GIR.Counting.GenericLocality
-import GIR.Scheme.Validity
+import GIR.Scheme.FunctionalContract
 
 open GIR.Scheme
 
@@ -92,10 +92,7 @@ theorem schemeClusterColor_bound (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.For
   have hm : s.variables[j]! ∈ s.variables := by
     rw [getElem!_pos s.variables j hj]
     exact List.getElem_mem hj
-  have hv := h.addresses _ (List.mem_append_left _ hm)
-  have hi : axis < (s.variables[j]!).length := by omega
-  rw [getElem!_pos (s.variables[j]!) axis hi]
-  exact hv.2 _ (List.getElem_mem hi)
+  exact h.addressCoordinateBound _ (List.mem_append_left _ hm) axis ha
 
 theorem choiceWords_get {α : Type} [Inhabited α] (ds : List (List α))
     (w : List α) (hw : w ∈ choiceWords ds) (i : Nat) (hi : i < ds.length) :

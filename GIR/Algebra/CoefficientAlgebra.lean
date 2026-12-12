@@ -1,4 +1,5 @@
 import GIR.Algebra.Polynomial
+import GIR.Foundations.FiniteSums
 
 /-! Observational coefficient semantics of the actual sparse polynomial
     representation. Equality means equality of coefficients, not list order. -/
@@ -122,14 +123,9 @@ theorem observe_congr (p : Poly) (f g : Exponent → Int) (h : ∀ e, f e = g e)
 
 theorem observe_weight_add (p : Poly) (f g : Exponent → Int) :
     observe (fun e => f e+g e) p = observe f p+observe g p := by
-  induction p with
-  | nil => rfl
-  | cons t p ih =>
-    rcases t with ⟨e,c⟩
-    change c*(f e+g e)+observe (fun e => f e+g e) p =
-      c*f e+observe f p+(c*g e+observe g p)
-    rw [Int.mul_add,ih]
-    omega
+  unfold observe
+  simpa only [Int.mul_add] using GIR.FiniteSums.sum_map_add p
+    (fun t => t.2 * f t.1) (fun t => t.2 * g t.1)
 
 theorem observe_weight_mul (p : Poly) (f : Exponent → Int) (c : Int) :
     observe (fun e => c*f e) p = c*observe f p := by

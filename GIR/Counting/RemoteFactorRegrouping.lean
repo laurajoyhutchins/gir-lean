@@ -1,5 +1,6 @@
 import GIR.Counting.MarkedExpansion
 import GIR.Scheme.Validity
+import GIR.Algebra.DegreeBounds
 
 open GIR.Scheme
 
@@ -9,8 +10,6 @@ open GIR.Algebra
 The operations below are the existing executable sparse polynomial operations. -/
 namespace GIR.Counting.MarkedExpansion
 open GIR.RobustRetrieval
-
-def WidthOK (u : Nat) (p : Poly) : Prop := ∀ t ∈ p, t.1.length = u
 
 private theorem zip_zero (e : Exponent) (u : Nat) (h : e.length = u) :
     List.zipWith (·+·) (List.replicate u 0) e = e := by
@@ -46,14 +45,6 @@ theorem negOne_mul_equiv_neg_of_width (u : Nat) (p : Poly) (hp : WidthOK u p) :
   intro t ht
   rw [zip_zero t.1 u (hp t ht)]
 
-theorem width_scalar (u : Nat) (z : Int) : WidthOK u (scalar u z) := by
-  intro t ht
-  by_cases hz : z = 0
-  · simp [scalar,insertTerm,hz] at ht
-  · simp [scalar,insertTerm,hz] at ht
-    rw [ht]
-    simp
-
 def combinedFactor (p : Poly × Option Poly) : Poly :=
   match p.2 with
   | none => p.1
@@ -69,9 +60,8 @@ private theorem mul_shuffle (a b c d : Poly) :
 
 theorem fold_mul_congr (ps : List Poly) (a b : Poly) (h : PolyEq a b) :
     PolyEq (ps.foldl mul a) (ps.foldl mul b) := by
-  induction ps generalizing a b with
-  | nil => exact h
-  | cons p ps ih => exact ih _ _ (polyEq_mul h (polyEq_refl p))
+  exact GIR.foldl_related PolyEq mul mul ps a b h
+    (fun p q t _ hp => polyEq_mul hp (polyEq_refl t))
 
 private theorem regroupFold (ps : List (Poly × Option Poly)) (a b : Poly) :
     PolyEq ((ps.map combinedFactor).foldl mul (mul a b))
@@ -103,73 +93,8 @@ theorem product_optionalFactors_equiv_separated (u : Nat) (ps : List (Poly × Op
   exact regroupFold ps _ _
 
 theorem width_insert (u : Nat) (e : Exponent) (c : Int) (p : Poly)
-    (he : e.length = u) (hp : WidthOK u p) : WidthOK u (insertTerm e c p) := by
-  induction p with
-  | nil =>
-    intro t ht
-    by_cases hc : c = 0
-    · simp [insertTerm,hc] at ht
-    · simp [insertTerm,hc] at ht
-      rw [ht]
-      exact he
-  | cons a ps ih =>
-    obtain ⟨f,v⟩ := a
-    have hf := hp (f,v) (by simp)
-    have hps : WidthOK u ps := fun t ht => hp t (by simp [ht])
-    intro t ht
-    by_cases h : e = f
-    · subst f
-      by_cases hz : c+v = 0
-      · exact hps t (by simpa [insertTerm,hz] using ht)
-      · have hmem : t = (e,c+v) ∨ t ∈ ps := by simpa [insertTerm,hz] using ht
-        rcases hmem with hmem | hmem
-        · rw [hmem]; exact he
-        · exact hps t hmem
-    · have hmem : t = (f,v) ∨ t ∈ insertTerm e c ps := by simpa [insertTerm,h] using ht
-      rcases hmem with hmem | hmem
-      · rw [hmem]; exact hf
-      · exact ih hps t hmem
-
-private theorem width_fold (f : Poly → α → Poly) (ps : List α) (acc : Poly)
-    (ha : WidthOK u acc) (hf : ∀ a, WidthOK u a → ∀ x ∈ ps, WidthOK u (f a x)) :
-    WidthOK u (ps.foldl f acc) := by
-  induction ps generalizing acc with
-  | nil => exact ha
-  | cons x xs ih =>
-    apply ih _ (hf acc ha x (by simp))
-    intro a ha y hy
-    exact hf a ha y (by simp [hy])
-
-theorem width_add (u : Nat) (p q : Poly) (hp : WidthOK u p) (hq : WidthOK u q) :
-    WidthOK u (add p q) := by
-  unfold add
-  apply width_fold _ _ _ hp
-  intro a ha t ht
-  exact width_insert u t.1 t.2 a (hq t ht) ha
-
-theorem width_neg (u : Nat) (p : Poly) (hp : WidthOK u p) : WidthOK u (neg p) := by
-  intro t ht
-  obtain ⟨v,hv,rfl⟩ := List.mem_map.mp ht
-  exact hp v hv
-
-theorem width_mul (u : Nat) (p q : Poly) (hp : WidthOK u p) (hq : WidthOK u q) :
-    WidthOK u (mul p q) := by
-  unfold mul
-  apply width_fold _ _ _ (by simp [WidthOK])
-  intro a ha t ht
-  obtain ⟨e,c⟩ := t
-  apply width_fold _ _ _ ha
-  intro b hb t ht'
-  obtain ⟨f,v⟩ := t
-  apply width_insert u _ _ _ _ hb
-  rw [List.length_zipWith, hp (e,c) ht, hq (f,v) ht',Nat.min_self]
-
-theorem width_product (u : Nat) (ps : List Poly) (h : ∀ p ∈ ps, WidthOK u p) :
-    WidthOK u (product u ps) := by
-  unfold product
-  apply width_fold _ _ _ (width_scalar u 1)
-  intro a ha p hp
-  exact width_mul u a p ha (h p hp)
+    (he : e.length = u) (hp : WidthOK u p) : WidthOK u (insertTerm e c p) :=
+  storedExponentsSatisfy_insert e c p he hp
 
 /-- Faithful term dimensions are enough; no degree or support assumption
 beyond SchemeValid is needed to justify scalar units in the expansion. -/
@@ -178,8 +103,8 @@ theorem width_linearPart (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (i : I) (hi : i ∈ s.incidences) (x : Nat → Bool) :
     WidthOK s.width (schemeLinearPart s eta axis remote i x) := by
   unfold schemeLinearPart
-  apply width_fold _ _ _ (width_scalar _ _)
-  intro a ha t ht
+  apply GIR.foldl_preserves (WidthOK s.width) _ _ _ (width_scalar _ _)
+  intro a t ht ha
   split
   · exact width_insert _ _ _ _ (h.markers i hi t ht).1 ha
   · exact ha
@@ -188,10 +113,6 @@ theorem width_linearPart (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
 #print axioms negOne_mul_equiv_neg_of_width
 #print axioms product_optionalFactors_equiv_separated
 #print axioms width_insert
-#print axioms width_add
-#print axioms width_neg
-#print axioms width_mul
-#print axioms width_product
 #print axioms width_linearPart
 
 def selectedLocal (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool) (z : I × Bool) : Poly :=
@@ -254,14 +175,8 @@ private theorem selectedBranch_split (s : Scheme I H) (n cap : Nat) (f : GIR.CNF
 
 theorem product_map_congr (u : Nat) (xs : List α) (f g : α → Poly)
     (h : ∀ i ∈ xs, PolyEq (f i) (g i)) : PolyEq (product u (xs.map f)) (product u (xs.map g)) := by
-  have aux (acc : Poly) : PolyEq ((xs.map f).foldl mul acc) ((xs.map g).foldl mul acc) := by
-    induction xs generalizing acc with
-    | nil => exact polyEq_refl _
-    | cons i xs ih =>
-      simp only [List.map_cons,List.foldl_cons]
-      apply polyEq_trans (ih (fun j hj => h j (by simp [hj])) _)
-      exact fold_mul_congr _ _ _ (polyEq_mul (polyEq_refl acc) (h i (by simp)))
-  exact aux _
+  intro w
+  exact observe_product_map_congr w xs f g h (scalar u 1)
 
 private theorem neg_mul_left (a b : Poly) : PolyEq (mul (neg a) b) (neg (mul a b)) := by
   intro w

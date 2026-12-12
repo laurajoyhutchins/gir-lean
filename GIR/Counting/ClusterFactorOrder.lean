@@ -1,5 +1,6 @@
 import GIR.Counting.FactorOrder
 import GIR.Counting.GlobalContraction
+import GIR.Scheme.FunctionalContract
 
 open GIR.Scheme
 
@@ -74,10 +75,7 @@ private theorem rowColor_bound (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formu
   have hm : s.predicates[row]! ∈ s.predicates := by
     rw [getElem!_pos s.predicates row hr]
     exact List.getElem_mem hr
-  have hv := h.addresses _ (List.mem_append_right _ hm)
-  have hi : axis < (s.predicates[row]!).length := by omega
-  rw [getElem!_pos (s.predicates[row]!) axis hi]
-  exact hv.2 _ (List.getElem_mem hi)
+  exact h.addressCoordinateBound _ (List.mem_append_right _ hm) axis ha
 
 private theorem coloredFactors_valid (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (ha : axis < s.width)
