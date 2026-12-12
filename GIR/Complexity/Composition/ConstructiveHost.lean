@@ -207,6 +207,43 @@ theorem accepts_numbered_counter (w : NumberedStepped wordCounter)
     Accepts (program (Witness.ofNumbered (w.mapOut out))) :=
   wordCounter_accepts (Witness.ofNumbered (w.mapOut out))
 
+section Dispatch
+
+open GIR.Complexity.ContractInput GIR.Complexity.RawCounter PolyTDFS
+open NumberedPolyTWitness
+
+/-- The existing wordCounter dispatch, with data-valued branch certificates.
+This is the same input parser, state sum, transition and output as the
+original wordCounterCompiler, not a second counter. -/
+def wordCounterNumbered
+    (concrete : NumberedStepped concreteCounter) (fallback : NumberedStepped wide)
+    (entryW : NumberedPolyTWitness entry) (parseW : NumberedPolyTWitness parse)
+    (narrowW : NumberedPolyTWitness narrow) : NumberedStepped wordCounter := by
+  letI : Enc concreteCounter.σ := concrete.enc
+  letI : Carried concreteCounter.σ := concrete.carried
+  letI : Enc wide.σ := fallback.enc
+  letI : Carried wide.σ := fallback.carried
+  letI : Enc wordCounter.σ := inferInstanceAs (Enc (concreteCounter.σ ⊕ WideState))
+  letI : Carried wordCounter.σ := inferInstanceAs (Carried (concreteCounter.σ ⊕ WideState))
+  refine { enc := inferInstance, carried := inferInstance, init := ?_, step := ?_, out := ?_ }
+  · let hi := comp concrete.init entryW
+    let hw := comp fallback.init parseW
+    let hn := comp narrowW parseW
+    change NumberedPolyTWitness (fun w : Word =>
+      if narrow (parse w) then (Sum.inl (concreteCounter.init (entry w)) : concreteCounter.σ ⊕ WideState)
+      else .inr (wide.init (parse w)))
+    exact (cond' hn (inl' hi) (inr' hw)).congr
+      (fun w => by cases narrow (parse w) <;> rfl)
+  · change NumberedPolyTWitness (fun s : concreteCounter.σ ⊕ WideState =>
+      s.elim (fun a => (Sum.inl (concreteCounter.step a) : concreteCounter.σ ⊕ WideState))
+        (fun b => .inr (wide.step b)))
+    exact sumCore (inl' concrete.step) (inr' fallback.step)
+  · change NumberedPolyTWitness (fun s : concreteCounter.σ ⊕ WideState =>
+      s.elim concreteCounter.out wide.out)
+    exact sumCore concrete.out fallback.out
+
+end Dispatch
+
 #print axioms host_within
 #print axioms program_within
 #print axioms wordCounter_accepts
