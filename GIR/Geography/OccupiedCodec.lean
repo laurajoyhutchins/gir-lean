@@ -105,15 +105,12 @@ private theorem encode_blocks_length (k : Nat) (bs : List (List Slot))
     (keys : List Mask) (x : Nat → Bool) :
     ((bs.map fun b => hintVector keys b x (fun _ => true)).flatMap (encodeHint k)).length =
       bs.length * (keys.length * packetWidth k) := by
-  induction bs with
-  | nil => simp
-  | cons b bs ih =>
-    simp only [List.map_cons,List.flatMap_cons,List.length_append,encodeHint_length,
-      hintVector,List.length_map,List.length_cons,Nat.succ_mul]
-    change keys.length * packetWidth k +
-      ((bs.map fun b => hintVector keys b x (fun _ => true)).flatMap (encodeHint k)).length =
-        bs.length * (keys.length * packetWidth k) + keys.length * packetWidth k
-    rw [ih,Nat.add_comm]
+  have h := flatMap_length_const (bs.map fun b => hintVector keys b x (fun _ => true))
+    (encodeHint k) (keys.length * packetWidth k) (by
+      intro v hv
+      obtain ⟨b,_,rfl⟩ := List.mem_map.mp hv
+      simp [encodeHint_length,hintVector])
+  simpa only [List.length_map] using h
 
 theorem encodePreparedAdvice_length (p : Prepared) (x : Nat → Bool) :
     (encodePreparedAdvice p x).length =
