@@ -1,5 +1,6 @@
 import GIR.Counting.AssignmentMultiplicity
 import GIR.Counting.GenericExpansion
+import GIR.Scheme.FunctionalContract
 
 open GIR.Scheme
 
@@ -9,19 +10,6 @@ open GIR.Algebra
 Expanded lists are proof-only specifications. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval ClusterEnumeration
-
-/-- The actual cluster factor before summing its local assignments. -/
-def checkedFactor (s : Scheme I H) (eta gamma : H) (axis color : Nat)
-    (selected : List (I × Bool)) (x : Nat → Bool) : Poly :=
-  if s.localChecks eta gamma axis color x then
-    let rows := (List.range s.predicates.length).filter fun i =>
-      s.predicates[i]![axis]! == color
-    let remotes := selected.filter fun (i,b) => b &&
-      s.variables[(s.edge i).2]![axis]! == color
-    product (s.width)
-      (rows.map (fun i => schemeClausePart s eta axis i selected x) ++
-        remotes.map (fun (i,_) => schemeLinearPart s eta axis true i x))
-  else []
 
 theorem schemeContributions_map (s : Scheme I H) (eta gamma : H) (axis color : Nat)
     (selected : List (I × Bool)) :
@@ -54,7 +42,7 @@ theorem checkedClusterFactor_eq_of_clusterAgree (s : Scheme I H) (n cap : Nat) (
   let selected := s.incidences.zip selection
   have hi : ∀ z ∈ selected, z.1 ∈ s.incidences :=
     fun z hz => zip_mem_left _ _ z hz
-  unfold checkedFactor
+  unfold checkedFactor uncheckedFactor
   rw [h.localCheckCongr eta gamma axis color x y ha hc hx]
   by_cases hc' : s.localChecks eta gamma axis color y
   · simp only [hc',ite_true]
@@ -71,19 +59,8 @@ theorem checkedClusterFactor_eq_of_clusterAgree (s : Scheme I H) (n cap : Nat) (
       intro z hz hrow
       apply schemeLinearPart_congr
       intro t ht hpart
-      apply hx t.varId
-      · rw [h.dimensions.1]
-        exact h.termIndices z.1 (hi z hz) t ht
-      · have hm := (h.markers z.1 (hi z hz) t ht).2 axis ha
-        have hz0 : t.degree[axis]! = 0 := by simpa using hpart
-        rw [hz0] at hm
-        have hbeq : (s.predicates[(s.edge z.1).1]![axis]! ==
-            s.variables[t.varId]![axis]!) = true := by
-          split at hm
-          · assumption
-          · omega
-        have hloc := beq_iff_eq.mp hbeq
-        rw [← hloc,hrow,he]
+      have ht' := h.termCluster z.1 (hi z hz) t ht axis ha false hpart
+      exact hx t.varId ht'.1 (by simpa [hrow,he] using ht'.2)
     have hr : (selected.filter fun (i,b) => b &&
         s.variables[(s.edge i).2]![axis]! == color).map
           (fun (i,_) => schemeLinearPart s eta axis true i x) =
@@ -97,17 +74,8 @@ theorem checkedClusterFactor_eq_of_clusterAgree (s : Scheme I H) (n cap : Nat) (
       change schemeLinearPart s eta axis true i x = schemeLinearPart s eta axis true i y
       apply schemeLinearPart_congr
       intro t ht hpart
-      have hinc := hi (i,b) hh.1
-      apply hx t.varId
-      · rw [h.dimensions.1]
-        exact h.termIndices i hinc t ht
-      · rcases h.twoLocal i hinc t ht axis ha with hlocal | hremote
-        · have hm := (h.markers i hinc t ht).2 axis ha
-          rw [hlocal] at hm
-          simp only [BEq.rfl,ite_true] at hm
-          rw [hm] at hpart
-          contradiction
-        · rw [hremote,he]
+      have ht' := h.termCluster i (hi (i,b) hh.1) t ht axis ha true hpart
+      exact hx t.varId ht'.1 (by simpa [he] using ht'.2)
     change product s.width (_ ++ _) = product s.width (_ ++ _)
     rw [hl,hr]
   · simp [hc']
@@ -229,17 +197,6 @@ theorem schemeContract_eq_globalAssignmentSum (s : Scheme I H) (n cap : Nat) (f 
 #print axioms clusterAssignmentProduct_eq_globalChecked
 #print axioms schemeContract_eq_globalAssignmentSum
 
-
-/-- Ignore advice checks only in the mathematical specification. -/
-def uncheckedFactor (s : Scheme I H) (eta : H) (axis color : Nat)
-    (selected : List (I × Bool)) (x : Nat → Bool) : Poly :=
-  let rows := (List.range s.predicates.length).filter fun i =>
-    s.predicates[i]![axis]! == color
-  let remotes := selected.filter fun (i,b) => b &&
-    s.variables[(s.edge i).2]![axis]! == color
-  product (s.width)
-    (rows.map (fun i => schemeClausePart s eta axis i selected x) ++
-      remotes.map (fun (i,_) => schemeLinearPart s eta axis true i x))
 
 def globalUnchecked (s : Scheme I H) (eta : H) (axis : Nat)
     (selection : Mask) (x : Nat → Bool) : Poly :=
