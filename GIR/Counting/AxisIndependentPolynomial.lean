@@ -73,13 +73,8 @@ theorem markedReference_equiv_of_axis (s : Scheme I H) (eta : H)
 private theorem product_degree_map (w a : Nat) (xs : List α) (p : α → Poly)
     (hi : α → Nat) (h : ∀ t ∈ xs, DegreeBounds w a (hi t) 0 (p t)) :
     DegreeBounds w a (xs.map hi).sum 0 (product w (xs.map p)) := by
-  let fs := xs.map fun t => (p t,hi t,(0 : Nat))
-  have hf : ∀ t ∈ fs, DegreeBounds w a t.2.1 t.2.2 t.1 := by
-    intro t ht
-    obtain ⟨v,hv,rfl⟩ := List.mem_map.mp ht
-    exact h v hv
-  have hz : (xs.map (fun _ => (0 : Nat))).sum = 0 := by induction xs <;> simp_all
-  simpa [fs,List.map_map,Function.comp_def,hz] using degreeBounds_product w a fs hf
+  simpa only [GIR.FiniteSums.sum_map_zero] using
+    degreeBounds_product_map w a xs p hi (fun _ => 0) h
 
 private theorem markedUnsatisfied_degree (s : Scheme I H) (eta : H) (a : Nat)
     (i : I) (x : Nat → Bool)
