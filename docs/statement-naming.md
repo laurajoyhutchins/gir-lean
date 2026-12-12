@@ -186,3 +186,16 @@ The pinned lexical inventory lists 3101 matching declarations across 270
 first-party source files (test/fixture contract files excluded). It does not
 include generated declarations or guarantee complete parsing of Lean syntax.
 Counts: 2032 theorem, 894 def, 141 abbrev, 27 structure, 4 inductive, 3 class.
+
+## Reconciliation with #282
+
+Main advanced to `77f584a63b46eee354671d6f70d5a7d3d0dcb427` during this
+refactor. All 62 retired Lean files remain deleted; the manuscript and
+acceptance dependency audit incorporate the new main revisions. The source
+catalog was filtered against the reconciled proof tree `915ba9f33f01e93d1ca98b19f63f030098d09b5d`; no
+surviving first-party catalog source file changed during the reconciliation.
+The current tree contains 202 GIR modules below GIR/ and 292 Lean files
+in total. Current lexical inventory: 2582 source declarations
+(136 abbrev, 767 def, 1647 theorem, 26 structure, 3 inductive, 3 class). The earlier
+inventory counts above describe the pre-retirement revision, not current HEAD.
+Kernel qualification remains outstanding.
