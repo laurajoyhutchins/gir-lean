@@ -51,14 +51,31 @@ theorem host_within {M : Stepped Word Word} (w : Witness M) :
       (wd (some b)).length ≤ c * (T + 1) * (x.length + S + 1) ^ c := by
   letI : Enc M.σ := w.enc
   letI : Carried M.σ := w.carried
-  let ⟨Pi, tI, pI', mI, hI, _⟩ := w.init.elim
-  let ⟨Ps, tS, pS', mS, hS, _⟩ := w.step.elim
-  let ⟨Po, tO, pO', mO, hO, _⟩ := w.marker.elim
-  let ⟨Pr, tR, pR', mR, hR, hlenR⟩ := w.result.elim
-  have pI := pI'.toPB
-  have pS := pS'.toPB
-  have pO := pO'.toPB
-  have pR := pR'.toPB
+  let I := w.init.elim
+  let Pi := I.fragment
+  let tI := I.time
+  have pI := I.polynomial.toPB
+  have mI := I.monotone
+  have hI := I.runs
+  let Step := w.step.elim
+  let Ps := Step.fragment
+  let tS := Step.time
+  have pS := Step.polynomial.toPB
+  have mS := Step.monotone
+  have hS := Step.runs
+  let O := w.marker.elim
+  let Po := O.fragment
+  let tO := O.time
+  have pO := O.polynomial.toPB
+  have mO := O.monotone
+  have hO := O.runs
+  let R := w.result.elim
+  let Pr := R.fragment
+  let tR := R.time
+  have pR := R.polynomial.toPB
+  have mR := R.monotone
+  have hR := R.runs
+  have hlenR := R.lengthBound
   let L : ℕ → ℕ := fun n => 7 * (n + 2)
   let K : ℕ → ℕ := fun n => 3 * L n + 3 + tO (L n)
   let G : ℕ → ℕ := fun n => 1 + (tS (L n) + K n)

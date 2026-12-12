@@ -1,4 +1,5 @@
 import GIR.Complexity.Composition.ConstructiveHost
+import GIR.Complexity.Composition.NumberedPolyTWitness
 
 namespace GIRTests.LabelCode
 open Groundwork.TM Groundwork.TM.LabelCode Turing
@@ -37,5 +38,51 @@ private def codes : (n : Nat) → LabelCode (labels n)
 
 #eval (codes 20).count
 #guard (codes 10).count == 1024
+
+open Groundwork GIR.Contract.V1
+
+-- The complete host/output/lowering pipeline on a small concrete typed machine.
+-- This is a compiler fixture, not a replacement counting algorithm.
+private def echo : Stepped Word Word where
+  σ := Word
+  init := id
+  step := id
+  out := some
+
+private def echoInit : NumberedPolyTWitness echo.init := NumberedPolyTWitness.id'
+private def echoStep : NumberedPolyTWitness echo.step := NumberedPolyTWitness.id'
+private def echoMarker : NumberedPolyTWitness (terminalMarker echo).out :=
+  NumberedPolyTWitness.const (some true)
+private def echoResult : NumberedPolyTWitness echo.out :=
+  NumberedPolyTWitness.some' NumberedPolyTWitness.id'
+
+private def echoWitness : GIR.Complexity.ConstructiveHost.Witness echo where
+  enc := inferInstanceAs (Enc Word)
+  carried := inferInstanceAs (Carried Word)
+  init := echoInit.witness
+  step := echoStep.witness
+  marker := echoMarker.witness
+  result := echoResult.witness
+  initLabels := echoInit.labels
+  stepLabels := echoStep.labels
+  markerLabels := echoMarker.labels
+  resultLabels := echoResult.labels
+
+private def echoProgram : Program := GIR.Complexity.ConstructiveHost.program echoWitness
+
+private def execute (P : Program) (fuel : Nat)
+    (c : TM2.Cfg (fun _ : Fin (P.stackMax+1) => Bool)
+      (Fin (P.labelMax+1)) (Fin (P.stateMax+1))) :
+    Option (List Bool) :=
+  if c.l.isNone then some (c.stk P.outputStack) else
+    match fuel with
+    | 0 => none
+    | n+1 => (TM2.step P.m c).bind (execute P n)
+
+#eval show IO Unit from do
+  let P := echoProgram
+  let input := [true, false, true]
+  unless execute P 100000 (initList P.toFinTM2 input) == some input do
+    throw (IO.userError "full constructive host replay mismatch")
 
 end GIRTests.LabelCode
