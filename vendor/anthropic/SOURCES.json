@@ -203,6 +203,13 @@
       "patchedBlob": "1c6dbb7eb52da089bc78058198b8075caf3bcacc",
       "archive": "vendor/anthropic/provenance/Cases.lean.txt",
       "description": "Lean 4.36.0: explicitly qualify TM.code to disambiguate the new root documentation code declaration. The referenced constant, definitions and theorem types are unchanged."
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/List1b.lean",
+      "originalBlob": "555736e0b6b3bf5902f8989236867d579fcaa028",
+      "patchedBlob": "3ad45139a6dec6c2a3d2158d524b6827d763e8a8",
+      "archive": "vendor/anthropic/provenance/List1b.lean.txt",
+      "description": "Lean 4.36.0: replace failing fun_prop inference for equality decision with explicit composition of existing polynomial-time lemmas, mirroring GIR's PolyTWitnessListMore.eqStep_poly. Statement and executable definition unchanged."
     }
   ]
 }
