@@ -80,6 +80,7 @@ theorem mask_run (D : Contraction) (p : PreparedOutput) (v : ContractInput → I
   have hr := masks_runs (fun x : GammaInput => incidences x.1.1.1) (fun x => x.1.1.1.2) Prod.mk D x v b.time b.space b.bits
     (fun m hm => (h e he i hi g hg m hm).1) (fun m hm => (h e he i hi g hg m hm).2)
   have hs := context_gamma p e he i hi g hg
+  change size x ≤ contextBudget p at hs
   refine ⟨hr.mono le_rfl (by
     change size x+size ((incidences p,p.2,[],true,true) : MaskControl)+4*maskVisits p+sumBudget (maskVisits p) b.bits+b.space+2 ≤ contextBudget p+size ((incidences p,p.2,[],true,true) : MaskControl)+4*maskVisits p+sumBudget (maskVisits p) b.bits+b.space+2
     omega),?_⟩
@@ -97,6 +98,7 @@ theorem gamma_run (D : Contraction) (p : PreparedOutput) (v : ContractInput → 
   have hr := advice_runs (fun x : AxisInput => radices x.1.1) Prod.mk (maskBody D) x (maskValue v) mb.time mb.space mb.bits
     (fun g hg => (mask_run D p v b h e he i hi g hg).1) (fun g hg => (mask_run D p v b h e he i hi g hg).2)
   have hs := context_axis p e he i hi
+  change size x ≤ contextBudget p at hs
   refine ⟨hr.mono le_rfl (by
     change size x+size ((radices p,[],[],true,true) : ChoiceControl)+5*adviceVisits p+sumBudget (adviceVisits p) mb.bits+mb.space+2 ≤ contextBudget p+size ((radices p,[],[],true,true) : ChoiceControl)+5*adviceVisits p+sumBudget (adviceVisits p) mb.bits+mb.space+2
     omega),?_⟩
@@ -114,6 +116,7 @@ theorem axis_run (D : Contraction) (p : PreparedOutput) (v : ContractInput → I
   have hr := axes_runs (fun x : EtaInput => width x.1) Prod.mk (gammaBody D) x (gammaValue v) gb.time gb.space gb.bits
     (fun i hi => (gamma_run D p v b h e he i hi).1) (fun i hi => (gamma_run D p v b h e he i hi).2)
   have hs := context_eta p e he
+  change size x ≤ contextBudget p at hs
   refine ⟨hr.mono le_rfl (by
     change size x+size (width p)+sumBudget (width p) gb.bits+gb.space+2 ≤ contextBudget p+size (width p)+sumBudget (width p) gb.bits+gb.space+2
     omega),?_⟩
