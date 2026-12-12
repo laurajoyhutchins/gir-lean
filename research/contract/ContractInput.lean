@@ -8,8 +8,8 @@ namespace GIR.Complexity.ContractInput
 open Groundwork GIR.Contract.V1
 abbrev Literal := Nat × Bool
 abbrev Raw := Nat × List (List Literal)
-abbrev ULiteral := Word × Bool
-abbrev State := Nat × Word × Word × Word × Word × List ULiteral × List (List ULiteral)
+abbrev BufferedLiteral := Word × Bool
+abbrev State := Nat × Word × Word × Word × Word × List BufferedLiteral × List (List BufferedLiteral)
 -- mode, ambient dimension, rows left, literals left, token, reversed row, reversed rows
 -- 3: index marker; 6: index digit; 4: literal sign
 
@@ -121,12 +121,12 @@ theorem parse_poly : PolyT parse := by
   exact PolyT.comp (g := fun w : Word => w.foldl scan initial) hp h
 
 -- Correctness of the scanner on the approved count-delimited format.
-def ulit (l : Literal) : ULiteral := ((binaryAux (Nat.size l.1) l.1).reverse,l.2)
+def bufferLiteral (l : Literal) : BufferedLiteral := ((binaryAux (Nat.size l.1) l.1).reverse,l.2)
 def litWord (l : Literal) : Word := binaryIndex l.1 ++ [l.2]
 def rowWord (c : List Literal) : Word := unary c.length ++ c.flatMap litWord
 
 theorem scan_token (m : Nat) (hm : m = 0 ∨ m = 1 ∨ m = 2)
-    (v : Nat) (n r k t : Word) (c : List ULiteral) (cs : List (List ULiteral)) :
+    (v : Nat) (n r k t : Word) (c : List BufferedLiteral) (cs : List (List BufferedLiteral)) :
     (List.replicate v true).foldl scan (m,n,r,k,t,c,cs) =
       (m,n,r,k,List.replicate v true ++ t,c,cs) := by
   induction v generalizing t with
@@ -188,8 +188,48 @@ theorem binaryIndex_length_le (n : Nat) :
   simp only [List.length_cons,List.length_nil]
   omega
 
-theorem scan_bits (bits : Word) (n r k t : Word) (c : List ULiteral)
-    (cs : List (List ULiteral)) :
+/-- Bound the wire length of the literals of a clause in ambient dimension n. -/
+private theorem encodedLiterals_length_le {n : Nat} (C : List (Fin n × Bool)) :
+    (C.flatMap fun l => binaryIndex l.1.val ++ [signBit l.2]).length ≤
+      C.length * (2 * Nat.size n + 2) := by
+  induction C with
+  | nil => simp
+  | cons l C ih =>
+    have hl : Nat.size l.1.val ≤ Nat.size n :=
+      Nat.size_le.2 (lt_trans l.1.isLt (Nat.lt_size_self n))
+    have hb := binaryIndex_length_le l.1.val
+    simp only [List.flatMap_cons,List.length_append,List.length_cons,List.length_nil,
+      Nat.succ_mul]
+    omega
+
+private theorem encodedRows_length_le {n : Nat} (rows : List (List (Fin n × Bool))) :
+    (rows.flatMap fun C => unary C.length ++
+      C.flatMap fun l => binaryIndex l.1.val ++ [signBit l.2]).length ≤
+      rows.length + (rows.map List.length).sum * (2 * Nat.size n + 3) := by
+  induction rows with
+  | nil => simp
+  | cons C rows ih =>
+    have hc := encodedLiterals_length_le C
+    simp only [List.flatMap_cons,List.length_append,unary,List.length_replicate,
+      List.length_cons,List.length_nil,List.map_cons,List.sum_cons,Nat.add_mul]
+    have he : C.length * (2 * Nat.size n + 3) =
+        C.length * (2 * Nat.size n + 2) + C.length := by
+      rw [show 2 * Nat.size n + 3 = (2 * Nat.size n + 2) + 1 by omega,
+        Nat.mul_add,Nat.mul_one]
+    omega
+
+/-- Total binary-index input size, including the unary structural headers.
+    The literal count includes multiplicity. -/
+theorem encodeCNF_length_le (F : CNF) :
+    (encodeCNF F).length ≤ F.n + 2 + 2 * F.clauses.length +
+      (F.clauses.map List.length).sum * (2 * Nat.size F.n + 3) := by
+  have h := encodedRows_length_le F.clauses
+  simp only [encodeCNF,unary,List.length_append,List.length_replicate,
+    List.length_cons,List.length_nil]
+  omega
+
+theorem scan_bits (bits : Word) (n r k t : Word) (c : List BufferedLiteral)
+    (cs : List (List BufferedLiteral)) :
     (bits.flatMap fun b => [true,b]).foldl scan (3,n,r,k,t,c,cs) =
       (3,n,r,k,bits.reverse ++ t,c,cs) := by
   induction bits generalizing t with
@@ -201,9 +241,9 @@ theorem scan_bits (bits : Word) (n r k t : Word) (c : List ULiteral)
     simp [List.reverse_cons,List.append_assoc]
 
 theorem scan_lits (ls : List Literal) (n r : Word) (hr : r ≠ [])
-    (c : List ULiteral) (cs : List (List ULiteral)) (hne : ls ≠ []) :
+    (c : List BufferedLiteral) (cs : List (List BufferedLiteral)) (hne : ls ≠ []) :
     (ls.flatMap litWord).foldl scan (3,n,r,List.replicate ls.length true,[],c,cs) =
-      (if r.tail.isEmpty then 5 else 2,n,r.tail,[],[],[],((ls.map ulit).reverse ++ c)::cs) := by
+      (if r.tail.isEmpty then 5 else 2,n,r.tail,[],[],[],((ls.map bufferLiteral).reverse ++ c)::cs) := by
   induction ls generalizing c with
   | nil => contradiction
   | cons l ls ih =>
@@ -215,7 +255,7 @@ theorem scan_lits (ls : List Literal) (n r : Word) (hr : r ≠ [])
     change (ls.flatMap litWord).foldl scan
       (scan (scan (3,n,r,true :: List.replicate ls.length true,t,c,cs) false) b) = _
     cases ls with
-    | nil => simp [scan,ulit,t]
+    | nil => simp [scan,bufferLiteral,t]
     | cons l ls =>
       have hs : scan (3,n,r,true :: List.replicate (l :: ls).length true,t,c,cs) false =
         (4,n,r,true :: List.replicate (l :: ls).length true,t,c,cs) := rfl
@@ -223,12 +263,12 @@ theorem scan_lits (ls : List Literal) (n r : Word) (hr : r ≠ [])
       have hs' : scan (4,n,r,true :: List.replicate (l :: ls).length true,t,c,cs) b =
         (3,n,r,List.replicate (l :: ls).length true,[],(t,b)::c,cs) := rfl
       rw [hs',ih _ (by simp)]
-      simp [ulit,t,List.reverse_cons,List.append_assoc]
+      simp [bufferLiteral,t,List.reverse_cons,List.append_assoc]
 
-theorem scan_rows (rows : List (List Literal)) (n : Word) (cs : List (List ULiteral)) :
+theorem scan_rows (rows : List (List Literal)) (n : Word) (cs : List (List BufferedLiteral)) :
     (rows.flatMap rowWord).foldl scan
       (if rows.isEmpty then 5 else 2,n,List.replicate rows.length true,[],[],[],cs) =
-    (5,n,[],[],[],[],(rows.map fun c => (c.map ulit).reverse).reverse ++ cs) := by
+    (5,n,[],[],[],[],(rows.map fun c => (c.map bufferLiteral).reverse).reverse ++ cs) := by
   induction rows generalizing cs with
   | nil => rfl
   | cons c rows ih =>
@@ -265,7 +305,7 @@ theorem parse_raw (n : Nat) (rows : List (List Literal)) :
   have h' : scan (1,List.replicate n true,[],[],List.replicate rows.length true,[],[]) false =
     (if rows.isEmpty then 5 else 2,List.replicate n true,List.replicate rows.length true,[],[],[],[]) := by cases rows <;> rfl
   rw [h',scan_rows]
-  simp [project,ulit,List.map_map,Function.comp_def]
+  simp [project,bufferLiteral,List.map_map,Function.comp_def]
 
 theorem parse_exact (F : CNF) : parse (encodeCNF F) = raw F := by
   have h : encodeCNF F = unary F.n ++ unary (raw F).2.length ++ (raw F).2.flatMap rowWord := by
@@ -276,4 +316,5 @@ theorem parse_exact (F : CNF) : parse (encodeCNF F) = raw F := by
 #print axioms narrow_exact
 #print axioms parse_poly
 #print axioms parse_exact
+#print axioms encodeCNF_length_le
 end GIR.Complexity.ContractInput
