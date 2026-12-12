@@ -35,13 +35,10 @@ theorem observe_insert (w : Exponent → Int) (e : Exponent) (c : Int) (p : Poly
 theorem observe_add (w : Exponent → Int) (p q : Poly) :
     observe w (add p q) = observe w p + observe w q := by
   unfold add
-  induction q generalizing p with
-  | nil => simp [observe]
-  | cons a q ih =>
-    rcases a with ⟨e,c⟩
-    simp only [List.foldl_cons,ih,observe_insert]
-    change c*w e+observe w p+observe w q = observe w p+(c*w e+observe w q)
-    omega
+  exact GIR.ResourceAlgebra.foldl_observe_sum q _ (fun t => t.2*w t.1)
+    (observe w) p (fun t _ acc => by
+      rcases t with ⟨e,c⟩
+      simpa only [Int.add_comm] using observe_insert w e c acc)
 
 theorem observe_neg (w : Exponent → Int) (p : Poly) :
     observe w (neg p) = -observe w p := by
@@ -88,16 +85,11 @@ theorem observe_rows_of_insert (w : Exponent → Int)
       (fun b (f,v) => ins (List.zipWith (·+·) e f) (c*v) b) a) acc) =
       observe w acc + observe (fun e => observe
         (fun f => w (List.zipWith (·+·) e f)) q) p := by
-  induction p generalizing acc with
-  | nil => simp [observe]
-  | cons a p ih =>
-    rcases a with ⟨e,c⟩
-    simp only [List.foldl_cons,ih,observe_row_of_insert w ins hins]
-    change observe w acc+c*observe (fun f => w (List.zipWith (·+·) e f)) q+
-      observe (fun e => observe (fun f => w (List.zipWith (·+·) e f)) q) p =
-        observe w acc+(c*observe (fun f => w (List.zipWith (·+·) e f)) q+
-          observe (fun e => observe (fun f => w (List.zipWith (·+·) e f)) q) p)
-    omega
+  exact GIR.ResourceAlgebra.foldl_observe_sum p _
+    (fun t => t.2 * observe (fun f => w (List.zipWith (·+·) t.1 f)) q)
+    (observe w) acc (fun t _ a => by
+      rcases t with ⟨e,c⟩
+      exact observe_row_of_insert w ins hins e c q a)
 
 /-- The actual multiply implements coefficient convolution for every
     test functional, even when terms cancel or input keys are repeated. -/

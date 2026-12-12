@@ -1,6 +1,6 @@
 # Acceptance declaration audit
 
-The current audit baseline is main after the admitted producer retirement
+The original four-root audit baseline was main after the admitted producer retirement
 (#282, `77f584a63b46eee354671d6f70d5a7d3d0dcb427`). The named machine and acceptance theorem remain
 unchanged. The inventory traverses kernel ConstantInfo types and values,
 including opaque theorem bodies, mutual inductive families, constructors
@@ -8,8 +8,9 @@ and recursor rules, across repository and external packages. It loads GIR,
 GIRTests and AnthropicProbe; this is not an inventory of every source file
 outside those imports. Private and generated declarations are included.
 
-Schema 3 traces four surviving roots: the named machine, final acceptance,
-typed word counter and its uniform DFS certificate. Exact root identities,
+Schema 3 now traces five roots: the named machine, final acceptance,
+public existential theorem, typed word counter and its uniform DFS certificate.
+The public existential root is retained from current main. Exact root identities,
 root inclusion, counts, edge endpoints and the axiom allowlist are checked.
 The earlier reference exactness and charge roots were retired; their
 historical results are preserved below rather than fabricated for main.
@@ -35,6 +36,7 @@ declarations and 129 modules were outside acceptance reachability; 889
 declarations were reference-only. These numbers describe the historical
 environment, not current main. They informed #273, #279 and #282.
 The post-retirement measurements must be generated from the new checkout.
+The earlier four-root focused audit passed in [run 48917569139](https://github.com/laurajoyhutchins/gir-lean/actions/runs/48917569139); this five-root reconciliation requires a new receipt.
 
 ## Reproduction
 

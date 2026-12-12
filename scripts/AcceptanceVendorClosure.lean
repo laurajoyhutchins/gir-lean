@@ -13,6 +13,7 @@ open Lean Elab Command
 private def auditRoots : Array (String × Name) := #[
   ("machine", `GIR.Complexity.PolyTFinalTheorem.theMachine),
   ("acceptance", `GIR.Complexity.PolyTFinalTheorem.theMachine_accepts),
+  ("existence", `GIR.Complexity.PolyTFinalTheorem.exists_subexponential_countSAT),
   ("typed", `GIR.Complexity.PolyTContractCounter.wordCounter),
   ("typed_uniform", `GIR.Complexity.PolyTDFS.concreteCounter_raw_runs_uniform)
 ]

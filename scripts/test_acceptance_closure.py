@@ -13,7 +13,7 @@ class InventoryTest(unittest.TestCase):
         for n in sorted(decls):
             rows.append(f"decl\t{n.rsplit('.', 1)[0]}\t{n}\ttheorem")
         for tag in sorted(TAGS):
-            ns = REQUIRED if tag == "acceptance" else {roots[tag]}
+            ns = REQUIRED | {roots[tag]} if tag in {"acceptance", "existence"} else {roots[tag]}
             rows += [f"root\t{tag}\t{roots[tag]}"]
             rows += [f"node\t{tag}\t{n}" for n in sorted(ns)]
             rows += [f"summary\t{tag}\t{len(ns)}\t{len(ns)}\tpropext"]

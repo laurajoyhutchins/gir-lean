@@ -1,4 +1,5 @@
 import GIR.Foundations.BitWords
+import GIR.Foundations.FiniteSums
 
 /-! Executable robust retrieval, Mazor--Pass, ECCC TR26-347, Theorem 8.
 The integer-linear decoder is restricted to advice and distant data reads.
@@ -48,11 +49,16 @@ theorem fold_zero (s : Mask) : signedFold s (fun _ => 0) = 0 := by
   | nil => rfl
   | cons b s ih => cases b <;> simp [signedFold, ih]
 
-theorem fold_add (s : Mask) (f g : Mask → Int) :
-    signedFold s (fun u => f u + g u) = signedFold s f + signedFold s g := by
+/-- The signed subset fold is a linear functional on its integrand. -/
+theorem fold_linear (s : Mask) (f g : Mask → Int) (z : Int) :
+    signedFold s (fun u => f u + z * g u) = signedFold s f + z * signedFold s g := by
   induction s generalizing f g with
   | nil => rfl
-  | cons b s ih => cases b <;> simp only [signedFold, ih] <;> omega
+  | cons b s ih => cases b <;> simp only [signedFold, ih, Int.mul_sub] <;> omega
+
+theorem fold_add (s : Mask) (f g : Mask → Int) :
+    signedFold s (fun u => f u + g u) = signedFold s f + signedFold s g := by
+  simpa using fold_linear s f g 1
 
 theorem fold_sum (s : Mask) (ts : List α) (f : Mask → α → Int) :
     signedFold s (fun u => (ts.map (f u)).sum) =
@@ -196,25 +202,12 @@ theorem farHint_eq (db : List Mask) (s u : Mask) (d : Nat)
 theorem sum_unique (db : List Mask) (s : Mask) (value : Mask → Int)
     (hn : db.Nodup) (hm : s ∈ db) :
     (db.map fun t => if s = t then value t else 0).sum = value s := by
-  induction db with
-  | nil => simp at hm
-  | cons t db ih =>
-    have hn' := List.nodup_cons.mp hn
-    by_cases he : s = t
-    · subst t
-      have hz : (db.map fun t => if s = t then value t else 0).sum = 0 := by
-        have hmap : (db.map fun t => if s = t then value t else 0) = db.map (fun _ => 0) := by
-          apply List.map_congr_left
-          intro t ht
-          have hne : s ≠ t := fun he => hn'.1 (he ▸ ht)
-          simp [hne]
-        rw [hmap]
-        induction db with
-        | nil => rfl
-        | cons a l ih' => simp_all
-      simp [hz]
-    · have hm' : s ∈ db := by simpa [he] using hm
-      simp [he, ih hn'.2 hm']
+  have he : (db.map fun t => if s = t then value t else 0) =
+      db.map (fun t => if s == t then value s else 0) := by
+    apply List.map_congr_left
+    intro t _
+    by_cases h : s = t <;> simp [h]
+  rw [he,GIR.FiniteSums.sum_single _ _ _ hn hm]
 
 /-- Exact recovery for any duplicate-free database of equal-weight words.
     No access to values at near addresses occurs in decode. -/

@@ -53,8 +53,8 @@ private theorem markedUnsatisfied_axis_independent (s : Scheme I H) (eta : H)
     (a b : Nat) (i : I) (x : Nat → Bool) :
     PolyEq (markedUnsatisfied s eta a i x) (markedUnsatisfied s eta b i x) := by
   intro w
-  have he := markedDecoder_axis_independent s eta a b i x w
-  cases hp : s.positive i <;> simp [markedUnsatisfied,hp,observe_add,observe_neg,he]
+  cases hp : s.positive i <;>
+    simp [markedUnsatisfied,hp,observe_add,observe_neg,markedDecoder_axis_independent s eta a b i x w]
 
 /-- Coordinate splits preserve every coefficient, not just evaluation at one. -/
 theorem markedReference_equiv_of_axis (s : Scheme I H) (eta : H)
@@ -73,13 +73,8 @@ theorem markedReference_equiv_of_axis (s : Scheme I H) (eta : H)
 private theorem product_degree_map (w a : Nat) (xs : List α) (p : α → Poly)
     (hi : α → Nat) (h : ∀ t ∈ xs, DegreeBounds w a (hi t) 0 (p t)) :
     DegreeBounds w a (xs.map hi).sum 0 (product w (xs.map p)) := by
-  let fs := xs.map fun t => (p t,hi t,(0 : Nat))
-  have hf : ∀ t ∈ fs, DegreeBounds w a t.2.1 t.2.2 t.1 := by
-    intro t ht
-    obtain ⟨v,hv,rfl⟩ := List.mem_map.mp ht
-    exact h v hv
-  have hz : (xs.map (fun _ => (0 : Nat))).sum = 0 := by induction xs <;> simp_all
-  simpa [fs,List.map_map,Function.comp_def,hz] using degreeBounds_product w a fs hf
+  simpa only [GIR.FiniteSums.sum_map_zero] using
+    degreeBounds_product_map w a xs p hi (fun _ => 0) h
 
 private theorem markedUnsatisfied_degree (s : Scheme I H) (eta : H) (a : Nat)
     (i : I) (x : Nat → Bool)
@@ -97,12 +92,6 @@ private theorem markedUnsatisfied_degree (s : Scheme I H) (eta : H) (a : Nat)
       (degreeBounds_neg _ hd)
   · exact hd
 
-private theorem sum_flatMap_nat (xs : List α) (ys : α → List β) (v : β → Nat) :
-    ((xs.flatMap ys).map v).sum = (xs.map fun x => ((ys x).map v).sum).sum := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp [List.flatMap_cons,List.map_append,List.sum_append,ih]
-
 theorem markedReference_degreeBounds (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (a : Nat) (x : Nat → Bool) :
     DegreeBounds s.width a (s.width*cap) 0 (schemeMarkedReference s eta a x) := by
@@ -119,25 +108,15 @@ theorem markedReference_degreeBounds (s : Scheme I H) (n cap : Nat) (f : GIR.CNF
       (degreeBounds_neg _ hp)
   have hp := product_degree_map s.width a (List.range s.predicates.length)
     (fun row => schemeMarkedClause s eta a row x) cost (fun row _ => hrow row)
-  have hperm := groupByKey_perm_of_coverage (fun i => (s.edge i).1) (List.range s.predicates.length)
-    s.incidences List.nodup_range (fun i hi => List.mem_range.mpr (by
-      rw [h.dimensions.2]
-      exact (h.endpoints i hi).1))
   have he : ((List.range s.predicates.length).map cost).sum =
       (s.incidences.map (incidenceMaxTotalDegree s)).sum := by
-    unfold cost rowIncidences
-    rw [← sum_flatMap_nat]
-    have sum_perm (xs ys : List Nat) (hp : xs.Perm ys) : xs.sum = ys.sum := by
-      induction hp with
-      | nil => rfl
-      | cons a _ ih => simp [ih]
-      | swap a b l => simp only [List.sum_cons]; omega
-      | trans _ _ h1 h2 => exact h1.trans h2
-    exact sum_perm _ _ (hperm.map (incidenceMaxTotalDegree s))
-  apply degreeBounds_mono hp
-  · rw [he]
-    exact h.degreeBudget
-  · exact Nat.le_refl _
+    simpa [cost, rowIncidences] using GIR.FiniteSums.sum_partition s.incidences
+      (List.range s.predicates.length) (fun i => some (s.edge i).1)
+      (incidenceMaxTotalDegree s) List.nodup_range (fun i hi =>
+        ⟨(s.edge i).1, List.mem_range.mpr (by
+          rw [h.dimensions.2]
+          exact (h.endpoints i hi).1), rfl⟩)
+  exact degreeBounds_mono hp (by rw [he]; exact h.degreeBudget) (Nat.le_refl _)
 
 /-- Every assignment's complete signed owner sum equals evaluation of
 the one common marked reference. -/

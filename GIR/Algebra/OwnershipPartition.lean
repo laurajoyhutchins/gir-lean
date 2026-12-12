@@ -50,7 +50,7 @@ theorem sum_ownedCoefficients_eq_atOne_of_degreeBounds {w a cap lo : Nat} {p : P
 
 theorem atOne_congr_of_polyEq {p q : Poly} (h : PolyEq p q) :
     atOne p = atOne q := by
-  simpa [observe,atOne] using h (fun _ => 1)
+  simpa only [observe_one] using h (fun _ => 1)
 
 /-- Every coefficient observation, including a single coefficient, is the
 sum of the observations of the disjoint owner filters. -/
@@ -62,12 +62,10 @@ theorem sum_ownerFilterObservations_eq_observe {w a cap lo : Nat} {p : Poly}
     obtain ⟨i,hi,hil,_⟩ := degreeBounds_owner_exists hp hw t ht
     exact ⟨i,hi,hil⟩)
 
-/-- Each axis may use a different representation, provided it is
-coefficient-equivalent to the common reference. The degree bound is
-required on only one representative; no assumption on the storage
-normalization of the reference or the other representations is needed. -/
-theorem sum_ownedSum_eq_atOne_of_polyEq {w a cap lo : Nat} {p r : Poly}
-    (hp : DegreeBounds w a (w*cap) lo p) (hw : 0 < w)
+/-- Recovery across coordinate representations uses only exhaustive ownership
+and coefficient equivalence; degree bounds and support are admission routes. -/
+private theorem sum_ownedSum_eq_atOne_of_ownerCoverage {w cap : Nat} {p r : Poly}
+    (hp : ∀ t ∈ p, ∃ i, owner cap t.1 = some i ∧ i < w)
     (hpr : PolyEq p r) (q : Nat → Poly)
     (hq : ∀ i < w, PolyEq (q i) r) :
     ((List.range w).map fun i => ownedSum cap i (q i)).sum = atOne r := by
@@ -77,8 +75,21 @@ theorem sum_ownedSum_eq_atOne_of_polyEq {w a cap lo : Nat} {p r : Poly}
       apply List.map_congr_left
       intro i hi
       exact ownedSum_congr _ _ (polyEq_trans (hq i (List.mem_range.mp hi)) (polyEq_symm hpr))
-    _ = atOne p := sum_ownedCoefficients_eq_atOne_of_degreeBounds hp hw
+    _ = atOne p := sum_ownerFilters_eq_atOne cap w p hp
     _ = atOne r := atOne_congr_of_polyEq hpr
+
+/-- Each axis may use a different representation, provided it is
+coefficient-equivalent to the common reference. The degree bound is
+required on only one representative; no assumption on the storage
+normalization of the reference or the other representations is needed. -/
+theorem sum_ownedSum_eq_atOne_of_polyEq {w a cap lo : Nat} {p r : Poly}
+    (hp : DegreeBounds w a (w*cap) lo p) (hw : 0 < w)
+    (hpr : PolyEq p r) (q : Nat → Poly)
+    (hq : ∀ i < w, PolyEq (q i) r) :
+    ((List.range w).map fun i => ownedSum cap i (q i)).sum = atOne r :=
+  sum_ownedSum_eq_atOne_of_ownerCoverage (fun t ht => by
+    obtain ⟨i,hi,hil,_⟩ := degreeBounds_owner_exists hp hw t ht
+    exact ⟨i,hi,hil⟩) hpr q hq
 
 #print axioms atOne_congr_of_polyEq
 #print axioms sum_ownerFilterObservations_eq_observe
@@ -127,14 +138,7 @@ theorem sum_ownedSum_eq_atOne_of_admissibleSupport {w cap : Nat} {p r : Poly}
     (hp : AdmissiblePolynomialSupport w cap p)
     (hpr : PolyEq p r) (q : Nat → Poly)
     (hq : ∀ i < w, PolyEq (q i) r) :
-    ((List.range w).map fun i => ownedSum cap i (q i)).sum = atOne r := by
-  calc
-    _ = ((List.range w).map fun i => ownedSum cap i p).sum := by
-      congr 1
-      apply List.map_congr_left
-      intro i hi
-      exact ownedSum_congr _ _ (polyEq_trans (hq i (List.mem_range.mp hi)) (polyEq_symm hpr))
-    _ = atOne p := sum_ownedCoefficients_eq_atOne_of_admissibleSupport hp
-    _ = atOne r := atOne_congr_of_polyEq hpr
+    ((List.range w).map fun i => ownedSum cap i (q i)).sum = atOne r :=
+  sum_ownedSum_eq_atOne_of_ownerCoverage hp.ownerCoverage hpr q hq
 
 end GIR.Algebra

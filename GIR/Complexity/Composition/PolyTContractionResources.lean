@@ -1,5 +1,6 @@
 import GIR.Complexity.Composition.PolyTAssignmentCompiler
 import GIR.Complexity.Composition.PolyTContractionAllocation
+import GIR.Foundations.ResourceFold
 
 /-! Resource accounting of the existing compiled contraction. No reference
 count or proof-side orbit is evaluated by the machine. -/
@@ -35,19 +36,6 @@ private theorem mass_zero (n : Nat) : mass (List.replicate n (0:Int)) = 0 := by
   induction n with
   | zero => rfl
   | succ n ih => simp [List.replicate_succ,ih]
-
-private theorem mass_add (xs ys : TableData) : mass (add xs ys) ≤ mass xs+mass ys := by
-  induction xs generalizing ys with
-  | nil => simp [PolyTContractionTable.add]
-  | cons x xs ih =>
-    cases ys with
-    | nil => simp [PolyTContractionTable.add]
-    | cons y ys =>
-      have h := Int.natAbs_add_le x y
-      have ht := ih ys
-      change mass ((x+y)::add xs ys) ≤ mass (x::xs)+mass (y::ys)
-      simp only [mass_cons]
-      omega
 
 /-- The increment charged by an assignment can be observed by running
 that *same* transition on a fresh zero buffer. Even a truncated table is
@@ -157,14 +145,14 @@ private theorem assignment_prefix (xs : List AssignmentCursor) (z : TableData) (
     (h : ∀ p ∈ xs, ∀ b, assignmentPayload p = some b → mass (assignmentStep p.1 (List.replicate D 0) b) ≤ Q) :
     let out := xs.foldl (fun a p => assignmentAdvance a p (assignmentPayload p)) z
     out.length ≤ D ∧ mass out ≤ mass z+xs.length*Q := by
-  induction xs generalizing z with
-  | nil => simpa using hz
-  | cons p ps ih =>
-    have hl := (advance_len z p).trans hz
-    have hm := advance_mass z p D Q hz (h p (by simp))
-    have ht := ih (assignmentAdvance z p (assignmentPayload p)) hl (fun p hp => h p (by simp [hp]))
-    simp only [List.foldl_cons,List.length_cons,Nat.succ_mul]
-    exact ⟨ht.1,by omega⟩
+  have hf := GIR.ResourceAlgebra.natAdd.foldl_preserves xs
+    (fun a p => assignmentAdvance a p (assignmentPayload p)) (fun _ => Q)
+    (fun a k => a.length ≤ D ∧ mass a ≤ k) z (mass z) ⟨hz,le_rfl⟩
+    (fun p hp a k ha => ⟨(advance_len a p).trans ha.1,
+      (advance_mass a p D Q ha.1 (h p hp)).trans (Nat.add_le_add_right ha.2 Q)⟩)
+  change _ ∧ _ ≤ mass z + GIR.ResourceAlgebra.natAdd.total (fun _ => Q) xs at hf
+  rw [GIR.ResourceAlgebra.total_natAdd,List.map_const',List.sum_replicate] at hf
+  exact hf
 
 /-- All live cluster tables have fixed maximal shape and an additive
 mass bound across the *actual* assignment cursor. -/
@@ -250,27 +238,21 @@ private theorem initial_shape (x : ColorInput) (D : Nat)
     have h := pair_mass (if axis x.1 < (scheme x.1).width then some 0 else none) 1 1 (List.replicate D 0)
     simpa [mass_zero] using h
 
-private theorem color_advance_length (x : ClusterInput) (z v : TableData) :
-    (colorAdvance z x v).length = z.length :=
-  convolution_length (cap x.1.1,x.1.2.1,z,v)
-
-private theorem color_advance_mass (x : ClusterInput) (z v : TableData) :
-    mass (colorAdvance z x v) ≤ mass z*mass v :=
-  convolution_mass (cap x.1.1,x.1.2.1,z,v)
-
 private theorem color_prefix (xs : List ClusterInput) (z : TableData) (Q b : Nat)
     (hz : mass z ≤ 2^b) (h : ∀ y ∈ xs, mass (clusterValue y) ≤ 2^Q) :
     let out := xs.foldl (fun a y => colorAdvance a y (clusterValue y)) z
     out.length = z.length ∧ mass out ≤ 2^(b+xs.length*Q) := by
-  induction xs generalizing z b with
-  | nil => simpa using hz
-  | cons y ys ih =>
-    have hm := (color_advance_mass y z (clusterValue y)).trans (Nat.mul_le_mul hz (h y (by simp)))
-    rw [← Nat.pow_add] at hm
-    have ht := ih (colorAdvance z y (clusterValue y)) (b+Q) hm (fun p hp => h p (by simp [hp]))
-    simp only [List.foldl_cons,List.length_cons,Nat.succ_mul]
-    refine ⟨ht.1.trans (color_advance_length _ _ _),?_⟩
-    exact ht.2.trans (Nat.pow_le_pow_right (by decide) (by omega))
+  have hf := GIR.ResourceAlgebra.natAdd.foldl_preserves xs
+    (fun a y => colorAdvance a y (clusterValue y)) (fun _ => Q)
+    (fun a k => a.length = z.length ∧ mass a ≤ 2^k) z b ⟨rfl,hz⟩
+    (fun y hy a k ha => by
+      refine ⟨(convolution_length (cap y.1.1,y.1.2.1,a,clusterValue y)).trans ha.1,?_⟩
+      change mass (colorAdvance a y (clusterValue y)) ≤ 2^(k+Q)
+      rw [Nat.pow_add]
+      exact (convolution_mass (cap y.1.1,y.1.2.1,a,clusterValue y)).trans (Nat.mul_le_mul ha.2 (h y hy)))
+  change _ ∧ _ ≤ 2^(b + GIR.ResourceAlgebra.natAdd.total (fun _ => Q) xs) at hf
+  rw [GIR.ResourceAlgebra.total_natAdd,List.map_const',List.sum_replicate] at hf
+  exact hf
 
 /-- The actual color loop and every live coefficient table are bounded
 using the additive assignment mass and multiplicative convolution mass.

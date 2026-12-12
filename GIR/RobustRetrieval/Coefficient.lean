@@ -32,9 +32,8 @@ private theorem weightFold_eq (s t : Mask) (f : Nat → Int)
       · simpa [signedFold, disjoint, weight, miss, fold_zero] using ih t f h
 
 private theorem weightFold_one (r : Nat) :
-    weightFold (r+1) (fun _ => 1) = 0 := by
-  change weightFold r (fun _ => 1) - weightFold r (fun _ => 1) = 0
-  exact Int.sub_self _
+    weightFold (r+1) (fun _ => 1) = 0 :=
+  Int.sub_self _
 
 private theorem weightFold_tail (r d : Nat) :
     weightFold (r+1) (fun j => if d < j then 1 else 0) =
@@ -59,8 +58,7 @@ private theorem weightFold_tail (r d : Nat) :
       have hshift : (fun j : Nat => if d+1 < 1+j then (1 : Int) else 0) =
           (fun j => if d < j then 1 else 0) := by
         funext j
-        have he : d+1 < 1+j ↔ d < j := by omega
-        simp [he]
+        simp [show d+1 < 1+j ↔ d < j by omega]
       change weightFold (r+1) (fun j => if d+1 < j then 1 else 0) -
         weightFold (r+1) (fun j => if d+1 < 1+j then 1 else 0) = _
       rw [hshift, ih (d+1), ih d]
@@ -80,10 +78,8 @@ theorem tailSign_eq (d : Nat) (z : Int) :
     | succ d ih =>
       rw [Int.pow_succ, ih]
       by_cases h : d % 2 = 0
-      · have h' : (d+1) % 2 ≠ 0 := by omega
-        simp [h, h']
-      · have h' : (d+1) % 2 = 0 := by omega
-        simp [h, h']
+      · simp [h, show (d+1) % 2 ≠ 0 by omega]
+      · simp [h, show (d+1) % 2 = 0 by omega]
   rw [hpow]
   by_cases h : d % 2 = 0 <;> simp [tailSign, h]
 
@@ -206,9 +202,7 @@ theorem coefficient_abs_le_distance (s t : Mask) (d : Nat) :
     (coefficient s t d).natAbs ≤ 2^(miss s t-1) := by
   rw [coefficient_abs]
   split
-  · have h := (statsRun_bounds (miss s t-1) d).1
-    rw [statsRun_correct] at h
-    exact h
+  · simpa only [statsRun_correct] using (statsRun_bounds (miss s t-1) d).1
   · exact Nat.zero_le _
 
 theorem miss_le_weight (s t : Mask) : miss s t ≤ weight s := by

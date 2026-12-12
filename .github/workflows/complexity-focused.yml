@@ -72,6 +72,9 @@ jobs:
           else
             selected="$(python3 scripts/focused_targets.py)"
           fi
+          if [[ "${{ needs.scope.outputs.audit_required }}" == true ]]; then
+            selected="$(printf '%s\n' "$selected" GIR GIRTests AnthropicProbe | sed '/^$/d' | sort -u)"
+          fi
           printf '%s\n' "$selected" > "$RUNNER_TEMP/gir-targets"
           if [[ -z "$selected" ]]; then
             echo "No changed Lean targets; dependency and selector checks passed."

@@ -9,6 +9,7 @@ ACCEPTANCE = "GIR.Complexity.PolyTFinalTheorem."
 ROOTS = {
     "machine": ACCEPTANCE + "theMachine",
     "acceptance": ACCEPTANCE + "theMachine_accepts",
+    "existence": ACCEPTANCE + "exists_subexponential_countSAT",
     "typed": "GIR.Complexity.PolyTContractCounter.wordCounter",
     "typed_uniform": "GIR.Complexity.PolyTDFS.concreteCounter_raw_runs_uniform",
 }
@@ -79,6 +80,7 @@ def read_inventory(path):
     require(REQUIRED <= nodes["acceptance"], "expected acceptance dependencies absent: "
             + ", ".join(sorted(REQUIRED - nodes["acceptance"])))
     require(nodes["machine"] <= nodes["acceptance"], "machine not in acceptance closure")
+    require(nodes["acceptance"] <= nodes["existence"], "acceptance not in existential closure")
     return catalog, roots, totals, nodes
 
 def summarize(catalog, roots, totals, nodes, out):

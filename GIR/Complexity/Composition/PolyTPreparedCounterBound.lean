@@ -28,44 +28,40 @@ private theorem sumBudget_le (J N E : Nat) (hJ : J ≤ E) :
   rw [h]
   exact Nat.add_le_add_left (Nat.mul_le_mul_right _ hJ) _
 
-private theorem maskBudget_within (p : PreparedOutput) (b : Budget) (E N : Nat)
-    (h : TraversalDimensions p E) (hb : Within b N) : Within (maskBudget p b) (liftBudget E N) := by
-  obtain ⟨h,_⟩ := h
+/-- Every cursor layer has the same time and signed-result bounds;
+only the context and per-visit space overhead differ. -/
+private theorem cursorBudget_within (b : Budget) (J C R E N : Nat)
+    (hJ : J ≤ E) (hC : C ≤ E) (hR : R ≤ 5*E) (hb : Within b N) :
+    Within ⟨J*(b.time+1), C+R+sumBudget J b.bits+b.space+2,
+      sumBudget J b.bits⟩ (liftBudget E N) := by
   obtain ⟨hT,hS,hB⟩ := hb
-  have hJ : maskVisits p ≤ E := by omega
-  have hs := sumBudget_le (maskVisits p) b.bits E hJ
+  have hs := sumBudget_le J b.bits E hJ
   have hsum := hs.trans (Nat.add_le_add_left (Nat.mul_le_mul_left E (Nat.add_le_add_right hB 5)) 5)
   have ht := Nat.mul_le_mul hJ (Nat.add_le_add_right hT 1)
-  unfold Within maskBudget liftBudget
+  unfold Within liftBudget
   dsimp only
   simp only [Nat.add_mul,Nat.mul_add,Nat.one_mul,Nat.mul_one] at hsum ht ⊢
   omega
+
+private theorem maskBudget_within (p : PreparedOutput) (b : Budget) (E N : Nat)
+    (h : TraversalDimensions p E) (hb : Within b N) : Within (maskBudget p b) (liftBudget E N) := by
+  obtain ⟨h,_⟩ := h
+  exact cursorBudget_within b (maskVisits p)
+    (contextBudget p+size ((incidences p,p.2,[],true,true) : MaskControl))
+    (4*maskVisits p) E N (by omega) (by omega) (by omega) hb
 
 private theorem choiceBudget_within (p : PreparedOutput) (b : Budget) (E N : Nat)
     (h : TraversalDimensions p E) (hb : Within b N) : Within (choiceBudget p b) (liftBudget E N) := by
   obtain ⟨h,_⟩ := h
-  obtain ⟨hT,hS,hB⟩ := hb
-  have hJ : adviceVisits p ≤ E := by omega
-  have hs := sumBudget_le (adviceVisits p) b.bits E hJ
-  have hsum := hs.trans (Nat.add_le_add_left (Nat.mul_le_mul_left E (Nat.add_le_add_right hB 5)) 5)
-  have ht := Nat.mul_le_mul hJ (Nat.add_le_add_right hT 1)
-  unfold Within choiceBudget liftBudget
-  dsimp only
-  simp only [Nat.add_mul,Nat.mul_add,Nat.one_mul,Nat.mul_one] at hsum ht ⊢
-  omega
+  exact cursorBudget_within b (adviceVisits p)
+    (contextBudget p+size ((radices p,[],[],true,true) : ChoiceControl))
+    (5*adviceVisits p) E N (by omega) (by omega) (by omega) hb
 
 private theorem axisBudget_within (p : PreparedOutput) (b : Budget) (E N : Nat)
     (h : TraversalDimensions p E) (hb : Within b N) : Within (axisBudget p b) (liftBudget E N) := by
   obtain ⟨h,_⟩ := h
-  obtain ⟨hT,hS,hB⟩ := hb
-  have hJ : width p ≤ E := by omega
-  have hs := sumBudget_le (width p) b.bits E hJ
-  have hsum := hs.trans (Nat.add_le_add_left (Nat.mul_le_mul_left E (Nat.add_le_add_right hB 5)) 5)
-  have ht := Nat.mul_le_mul hJ (Nat.add_le_add_right hT 1)
-  unfold Within axisBudget liftBudget
-  dsimp only
-  simp only [Nat.add_mul,Nat.mul_add,Nat.one_mul,Nat.mul_one] at hsum ht ⊢
-  omega
+  exact cursorBudget_within b (width p) (contextBudget p+size (width p))
+    0 E N (by omega) (by omega) (by omega) hb
 
 private def fullBudget (B : Nat → Nat) (E : Nat) : Nat :=
   liftBudget E (liftBudget E (liftBudget E (liftBudget E (B E))))

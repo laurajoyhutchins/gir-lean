@@ -1,5 +1,6 @@
 import GIR.Complexity.Enumeration.PolyTCursorControl
 import GIRSignedFold
+import GIR.Foundations.ResourceFold
 
 /-! Contextual signed fold of actual stepped subcomputations. The proof-side
 orbit is never part of the live state. Nonleaf cursor visits do not invoke
@@ -75,15 +76,10 @@ theorem orbit_context (a : α) (next : α → τ → Option τ) {o : Option τ} 
 
 theorem fold_add_len {δ : Type} (v : δ → Int) (xs : List δ) (z : Int) (B : Nat)
     (h : ∀ x ∈ xs, len (v x) ≤ B) :
-    len (xs.foldl (fun a x => a+v x) z) ≤ len z + xs.length*B := by
-  induction xs generalizing z with
-  | nil => simp
-  | cons x xs ih =>
-    have hp := GIR.AnthropicProbe.signedAdd_len z (v x)
-    have hx := h x (by simp)
-    have ht := ih (z+v x) (fun a ha => h a (by simp [ha]))
-    simp only [List.foldl_cons,List.length_cons,Nat.succ_mul]
-    omega
+    len (xs.foldl (fun a x => a+v x) z) ≤ len z + xs.length*B :=
+  GIR.ResourceAlgebra.uniform_growth xs (fun a x => a+v x) len z B
+    (fun x hx a => (GIR.AnthropicProbe.signedAdd_len a (v x)).trans
+      (Nat.add_le_add_left (h x hx) (len a)))
 
 theorem size_int_le_len (z : Int) : size z ≤ len z := by rw [size_int,len_int]; omega
 

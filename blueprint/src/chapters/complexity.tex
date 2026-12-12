@@ -583,11 +583,13 @@ arbitrarily long encodings at every fixed \(n\). This yields
 \(C(L+1)^{d'}2^{\lceil pn/q\rceil}\) with the same program.
 The proof of \texttt{FinalAcceptance.accepts\_of\_runs} is exactly
 this composition of exact run witnesses, the lowering bound,
-and the rational-rate envelope. The final declaration
+and the rational-rate envelope. The named-witness declaration
 \texttt{theMachine\_accepts} discharges every premise using
 \texttt{wordCounter\_narrow}, \texttt{wordCounter\_wide},
 and \texttt{concrete\_lowering}; the program is named by
 \texttt{Classical.choose} from the latter theorem.
+The headline theorem \texttt{exists\_subexponential\_countSAT}
+then introduces the existential witness and both acceptance properties.
 
 For the decision implication, run the fixed counter and accept
 if the returned word represents a positive integer.
@@ -602,8 +604,10 @@ convention does not conceal an exponential preprocessing cost.
 \end{proof}
 
 \section{Formal qualification and limitations}
-The principal kernel-checked declaration is
-\texttt{GIR.Complexity.PolyTFinalTheorem.theMachine\_accepts}.
+The principal existence declaration is
+\texttt{exists\_subexponential\_countSAT}.
+The historical kernel qualification below concerns its witness theorem,
+\texttt{theMachine\_accepts}, in the same namespace.
 The frozen contract SHA-256 is
 \texttt{3392d789ce6dd8abd6afaccf29155ee5f}\allowbreak
 \texttt{5cf3bea633ecf766ecbf823cb0ea83f}.
