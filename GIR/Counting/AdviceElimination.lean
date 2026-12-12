@@ -11,34 +11,6 @@ No equality or injectivity on the decoded advice type H is assumed. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval ClusterEnumeration
 
-/-- Finite Fubini for signed coefficient sums. -/
-theorem int_sum_swap (xs : List α) (ys : List β) (f : α → β → Int) :
-    (xs.map fun x => (ys.map (f x)).sum).sum =
-      (ys.map fun y => (xs.map fun x => f x y).sum).sum := by
-  induction xs with
-  | nil => simp only [List.map_nil,List.sum_nil]; exact (GIR.FiniteSums.sum_map_zero ys).symm
-  | cons x xs ih =>
-    simp only [List.map_cons,List.sum_cons,ih]
-    rw [GIR.FiniteSums.sum_map_add]
-
-theorem sum_indicator_eq_of_nodup [DecidableEq α] (xs : List α) (x : α) (v : Int)
-    (hn : xs.Nodup) (hx : x ∈ xs) :
-    (xs.map fun y => if y = x then v else 0).sum = v := by
-  induction xs with
-  | nil => simp at hx
-  | cons y ys ih =>
-    have h := List.nodup_cons.mp hn
-    rcases List.mem_cons.mp hx with he | ht
-    · subst y
-      have hz : (ys.map fun y => if y = x then v else 0) = ys.map (fun _ => (0 : Int)) := by
-        apply List.map_congr_left
-        intro z hz
-        have he : z ≠ x := fun h' => h.1 (h' ▸ hz)
-        simp [he]
-      simp [hz,GIR.FiniteSums.sum_map_zero]
-    · have hne : y ≠ x := fun he => h.1 (he.symm ▸ ht)
-      simp [hne,ih h.2 ht]
-
 /-- Exactly one flat pair passes the checks, even if unpack is not
 globally injective. The genuine eta has the uniqueness supplied by the
 contract, and gamma is unique among the enumerated passing vectors. -/
@@ -96,10 +68,10 @@ theorem ownedSum_sum_advice_eq_genuineWord (s : Scheme I H) (n cap : Nat) (f : G
     rw [hg']
     by_cases hh : eta = e
     · simp only [hh,true_and,ite_true]
-      exact sum_indicator_eq_of_nodup _ _ _ h.adviceNodup hg
+      simpa only [eq_comm] using GIR.FiniteSums.sum_single _ g v h.adviceNodup hg
     · simp [hh,GIR.FiniteSums.sum_map_zero]
   rw [he']
-  exact sum_indicator_eq_of_nodup _ _ _ h.adviceNodup he
+  simpa only [eq_comm] using GIR.FiniteSums.sum_single _ e v h.adviceNodup he
 
 /-- Reindex the actual fixed-axis, fixed-selection contraction sum
 over both flat advice domains. The owner filter is preserved. -/
@@ -128,20 +100,13 @@ theorem schemeContract_sum_advice_eq_genuineAssignmentSum (s : Scheme I H) (n ca
   change (ds.map fun eta => (ds.map fun gamma =>
       schemeContract s (s.unpack eta) (s.unpack gamma) axis cap selection).sum).sum = _
   rw [he]
-  have hswap : (ds.map fun eta => (ds.map fun gamma => (ws.map (v eta gamma)).sum).sum) =
-      ds.map (fun eta => (ws.map fun w => (ds.map fun gamma => v eta gamma w).sum).sum) := by
-    apply List.map_congr_left
-    intro eta _
-    exact int_sum_swap ds ws (v eta)
-  rw [hswap,int_sum_swap]
+  rw [GIR.FiniteSums.sum_swap_three ds ds ws v]
   apply congrArg List.sum
   apply List.map_congr_left
   intro w _
   exact ownedSum_sum_advice_eq_genuineWord s n cap f h axis ha selection (wordAssignment s w)
 
 #print axioms exists_acceptedAdvicePair_iff_eq
-#print axioms int_sum_swap
-#print axioms sum_indicator_eq_of_nodup
 #print axioms ownedSum_sum_advice_eq_genuineWord
 #print axioms schemeContract_sum_advice_eq_genuineAssignmentSum
 

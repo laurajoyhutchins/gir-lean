@@ -53,18 +53,6 @@ theorem countWithScheme_eq_fullSelectionSum (s : Scheme I H) (n cap : Nat)
     id 0 (fun eta _ z => hstep eta z)
   simpa only [Int.zero_add] using he
 
-private theorem sum_swap_three (xs : List α) (ys : List β) (zs : List γ)
-    (f : α → β → γ → Int) :
-    (xs.map fun x => (ys.map fun y => (zs.map fun z => f x y z).sum).sum).sum =
-      (zs.map fun z => (xs.map fun x => (ys.map fun y => f x y z).sum).sum).sum := by
-  calc
-    _ = (xs.map fun x => (zs.map fun z => (ys.map fun y => f x y z).sum).sum).sum := by
-      congr 1
-      apply List.map_congr_left
-      intro x _
-      exact int_sum_swap ys zs (f x)
-    _ = _ := int_sum_swap xs zs (fun x z => (ys.map fun y => f x y z).sum)
-
 /-- Remove both enumerated advice fibres and all mask loops, at the
 coefficient observation boundary. Each global assignment appears once. -/
 theorem countWithScheme_eq_sum_ownedMarkedCoefficients (s : Scheme I H) (n cap : Nat)
@@ -85,14 +73,14 @@ theorem countWithScheme_eq_sum_ownedMarkedCoefficients (s : Scheme I H) (n cap :
     ownedSum cap axis (globalUnchecked s (s.advice (wordAssignment s w)) axis m (wordAssignment s w))
   change (D.map fun eta => (A.map fun axis => (D.map fun gamma =>
       (M.map (C axis eta gamma)).sum).sum).sum).sum = _
-  rw [int_sum_swap D A (fun eta axis => (D.map fun gamma => (M.map (C axis eta gamma)).sum).sum)]
+  rw [GIR.FiniteSums.sum_swap D A (fun eta axis => (D.map fun gamma => (M.map (C axis eta gamma)).sum).sum)]
   calc
     _ = (A.map fun axis => (M.map fun m => (D.map fun eta =>
           (D.map fun gamma => C axis eta gamma m).sum).sum).sum).sum := by
       congr 1
       apply List.map_congr_left
       intro axis _
-      exact sum_swap_three D D M (C axis)
+      exact GIR.FiniteSums.sum_swap_three D D M (C axis)
     _ = (A.map fun axis => (M.map fun m => (W.map (U axis m)).sum).sum).sum := by
       congr 1
       apply List.map_congr_left
@@ -105,9 +93,9 @@ theorem countWithScheme_eq_sum_ownedMarkedCoefficients (s : Scheme I H) (n cap :
       congr 1
       apply List.map_congr_left
       intro axis _
-      exact int_sum_swap M W (U axis)
+      exact GIR.FiniteSums.sum_swap M W (U axis)
     _ = (W.map fun w => (A.map fun axis => (M.map fun m => U axis m w).sum).sum).sum :=
-      int_sum_swap A W (fun axis w => (M.map fun m => U axis m w).sum)
+      GIR.FiniteSums.sum_swap A W (fun axis w => (M.map fun m => U axis m w).sum)
     _ = _ := by
       congr 1
       apply List.map_congr_left

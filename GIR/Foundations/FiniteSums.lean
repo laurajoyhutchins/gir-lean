@@ -24,7 +24,7 @@ theorem sum_map_zero (xs : List α) : (xs.map fun _ => (0 : β)).sum = 0 := by
   | cons x xs ih => simp [ih,Std.LawfulLeftIdentity.left_id]
 
 omit [Std.Associative (fun x y : β => x + y)] [Std.Commutative (fun x y : β => x + y)] in
-private theorem sum_single (ks : List Nat) (a : Nat) (v : β)
+theorem sum_single [DecidableEq α] (ks : List α) (a : α) (v : β)
     (hn : ks.Nodup) (hm : a ∈ ks) :
     (ks.map fun i => if a = i then v else 0).sum = v := by
   induction ks with
@@ -41,6 +41,28 @@ private theorem sum_single (ks : List Nat) (a : Nat) (v : β)
       simp [he,sum_map_zero,Std.LawfulRightIdentity.right_id]
     · have hm' : a ∈ ks := by simpa [h] using hm
       simp [h,ih hh.2 hm',Std.LawfulLeftIdentity.left_id]
+
+/-- Finite Fubini for occurrence-preserving sums. -/
+theorem sum_swap (xs : List α) (ys : List γ) (f : α → γ → β) :
+    (xs.map fun x => (ys.map (f x)).sum).sum =
+      (ys.map fun y => (xs.map fun x => f x y).sum).sum := by
+  induction xs with
+  | nil => simp only [List.map_nil,List.sum_nil]; exact (sum_map_zero ys).symm
+  | cons x xs ih =>
+    simp only [List.map_cons,List.sum_cons,ih]
+    rw [sum_map_add]
+
+theorem sum_swap_three (xs : List α) (ys : List γ) (zs : List δ)
+    (f : α → γ → δ → β) :
+    (xs.map fun x => (ys.map fun y => (zs.map fun z => f x y z).sum).sum).sum =
+      (zs.map fun z => (xs.map fun x => (ys.map fun y => f x y z).sum).sum).sum := by
+  calc
+    _ = (xs.map fun x => (zs.map fun z => (ys.map fun y => f x y z).sum).sum).sum := by
+      congr 1
+      apply List.map_congr_left
+      intro x _
+      exact sum_swap ys zs (f x)
+    _ = _ := sum_swap xs zs (fun x z => (ys.map fun y => f x y z).sum)
 
 /-- Partition by a duplicate-free key domain. Every occurrence retains its
     original weight, including repeated entries and negative weights. -/
@@ -63,5 +85,8 @@ theorem sum_partition (xs : List α) (ks : List Nat) (key : α → Option Nat)
 
 #print axioms sum_map_add
 #print axioms sum_map_zero
+#print axioms sum_single
+#print axioms sum_swap
+#print axioms sum_swap_three
 #print axioms sum_partition
 end GIR.FiniteSums
