@@ -17,6 +17,9 @@ theorem insert_atOne (e : Exponent) (c : Int) (p : Poly) :
 theorem add_atOne (p q : Poly) : atOne (add p q) = atOne p+atOne q := by
   simpa only [observe_one] using observe_add (fun _ => 1) p q
 
+theorem neg_atOne (p : Poly) : atOne (neg p) = -atOne p := by
+  simpa only [observe_one] using observe_neg (fun _ => 1) p
+
 theorem scalar_atOne (u : Nat) (z : Int) : atOne (scalar u z) = z := by
   simpa only [observe_one, Int.mul_one] using observe_scalar (fun _ => 1) u z
 
@@ -42,6 +45,7 @@ theorem product_atOne (u : Nat) (ps : List Poly) :
 #print axioms observe_one
 #print axioms insert_atOne
 #print axioms add_atOne
+#print axioms neg_atOne
 #print axioms scalar_atOne
 #print axioms mul_atOne
 #print axioms product_atOne

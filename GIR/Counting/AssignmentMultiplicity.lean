@@ -1,5 +1,5 @@
 import GIR.Counting.GenericLocality
-import GIR.Scheme.Validity
+import GIR.Scheme.FunctionalContract
 
 open GIR.Scheme
 
@@ -71,20 +71,8 @@ theorem choiceWords_nodup (ds : List (List α))
 
 theorem countP_single_of_nodup [BEq α] [LawfulBEq α] (xs : List α) (x : α)
     (hn : xs.Nodup) (hx : x ∈ xs) : xs.countP (fun y => y == x) = 1 := by
-  induction xs with
-  | nil => simp at hx
-  | cons y ys ih =>
-    have h := List.nodup_cons.mp hn
-    rcases List.mem_cons.mp hx with he | ht
-    · subst y
-      have hz : ys.countP (fun y => y == x) = 0 := by
-        apply List.countP_eq_zero.mpr
-        intro z hz
-        have hne : z ≠ x := fun he => h.1 (he ▸ hz)
-        simp [hne]
-      simp [hz]
-    · have hne : y ≠ x := fun he => h.1 (he.symm ▸ ht)
-      simp [hne,ih h.2 ht]
+  rw [← List.count_eq_countP]
+  exact hn.count_of_mem hx
 
 theorem schemeClusterColor_bound (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (axis j : Nat) (ha : axis < s.width)
@@ -92,10 +80,7 @@ theorem schemeClusterColor_bound (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.For
   have hm : s.variables[j]! ∈ s.variables := by
     rw [getElem!_pos s.variables j hj]
     exact List.getElem_mem hj
-  have hv := h.addresses _ (List.mem_append_left _ hm)
-  have hi : axis < (s.variables[j]!).length := by omega
-  rw [getElem!_pos (s.variables[j]!) axis hi]
-  exact hv.2 _ (List.getElem_mem hi)
+  exact h.addressCoordinateBound _ (List.mem_append_left _ hm) axis ha
 
 theorem choiceWords_get {α : Type} [Inhabited α] (ds : List (List α))
     (w : List α) (hw : w ∈ choiceWords ds) (i : Nat) (hi : i < ds.length) :
@@ -228,15 +213,10 @@ theorem split_joinedWord (s : Scheme I H) (axis : Nat) (bs : List Mask)
 
 private theorem nodup_map_inj (xs : List α) (f : α → β) (hn : xs.Nodup)
     (hi : ∀ x ∈ xs, ∀ y ∈ xs, f x = f y → x = y) : (xs.map f).Nodup := by
-  induction xs with
-  | nil => simp
-  | cons x xs ih =>
-    rw [List.map_cons,List.nodup_cons]
-    have hh := List.nodup_cons.mp hn
-    refine ⟨?_,ih hh.2 (fun a ha b hb => hi a (by simp [ha]) b (by simp [hb]))⟩
-    intro hm
-    obtain ⟨y,hy,he⟩ := List.mem_map.mp hm
-    exact hh.1 ((hi y (by simp [hy]) x (by simp) he) ▸ hy)
+  rw [List.nodup_iff_pairwise_ne, List.pairwise_map]
+  apply List.Pairwise.imp_of_mem _ (List.nodup_iff_pairwise_ne.mp hn)
+  intro a b ha hb hab he
+  exact hab (hi a ha b hb he)
 
 theorem joinedWords_nodup (s : Scheme I H) (axis : Nat) :
     ((assignmentChoices s axis).map (joinedWord s axis)).Nodup := by
@@ -264,19 +244,8 @@ theorem joinedAssignments_perm_variableWords (s : Scheme I H) (n cap : Nat) (f :
     (axis : Nat) (ha : axis < s.width) :
     ((assignmentChoices s axis).map (joinedWord s axis)).Perm
       (words s.variables.length) := by
-  apply List.perm_iff_count.mpr
-  intro w
-  rw [List.count_eq_countP,List.count_eq_countP]
-  have hm := joinedWords_mem s n cap f h axis ha w
-  by_cases hw : w ∈ words s.variables.length
-  · rw [countP_single_of_nodup _ _ (joinedWords_nodup s axis) (hm.mpr hw),
-      countP_single_of_nodup _ _ (words_nodup _) hw]
-  · have hz (xs : List Mask) (hn : w ∉ xs) :
-        xs.countP (fun v => v == w) = 0 := by
-      apply List.countP_eq_zero.mpr
-      intro v hv he
-      exact hn ((beq_iff_eq.mp he) ▸ hv)
-    rw [hz _ (fun ht => hw (hm.mp ht)),hz _ hw]
+  exact (List.perm_ext_iff_of_nodup (joinedWords_nodup s axis) (words_nodup _)).mpr
+    (joinedWords_mem s n cap f h axis ha)
 
 /-- Exact multiplicity on the declared global variable domain. -/
 theorem joinedAssignments_perm_globalWords (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)

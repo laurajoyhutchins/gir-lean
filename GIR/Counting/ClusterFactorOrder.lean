@@ -1,5 +1,6 @@
 import GIR.Counting.FactorOrder
 import GIR.Counting.GlobalContraction
+import GIR.Scheme.FunctionalContract
 
 open GIR.Scheme
 
@@ -13,11 +14,8 @@ open GIR.RobustRetrieval ClusterEnumeration
 private theorem filter_tag_map (xs : List α) (key : α → Nat) (p : α → Poly) (c : Nat) :
     ((xs.map fun a => (key a,p a)).filter fun a => a.1 == c).map Prod.snd =
       (xs.filter fun a => key a == c).map p := by
-  induction xs with
-  | nil => rfl
-  | cons a as ih =>
-    simp only [List.map_cons,List.filter_cons]
-    cases h : key a == c <;> simp [h,ih]
+  rw [List.filter_map, List.map_map]
+  rfl
 
 def rowFactors (s : Scheme I H) (eta : H) (axis : Nat) (selected : List (I × Bool))
     (x : Nat → Bool) : List (Nat × Poly) :=
@@ -48,25 +46,9 @@ theorem uncheckedFactor_bucket (s : Scheme I H) (eta : H) (axis color : Nat)
 theorem clausePart_width (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis row : Nat) (selected : List (I × Bool))
     (x : Nat → Bool) (hs : ∀ z ∈ selected, z.1 ∈ s.incidences) :
-    WidthOK s.width (schemeClausePart s eta axis row selected x) := by
-  let ins := selected.filter (fun e => (s.edge e.1).1 == row)
-  have hw : WidthOK s.width (product s.width (ins.map (selectedLocal s eta axis x))) := by
-    apply width_product
-    intro p hp
-    obtain ⟨z,hz,rfl⟩ := List.mem_map.mp hp
-    have hi := hs z (List.mem_filter.mp hz).1
-    unfold selectedLocal
-    split
-    · exact width_scalar _ _
-    · dsimp only
-      split
-      · exact width_add _ _ _ (width_scalar _ _) (width_neg _ _ (width_linearPart s n cap f h eta axis false z.1 hi x))
-      · exact width_linearPart s n cap f h eta axis false z.1 hi x
-  change WidthOK s.width (if ins.any Prod.snd then neg (product s.width (ins.map (selectedLocal s eta axis x)))
-      else add (scalar s.width 1) (neg (product s.width (ins.map (selectedLocal s eta axis x)))))
-  split
-  · exact width_neg _ _ hw
-  · exact width_add _ _ _ (width_scalar _ _) (width_neg _ _ hw)
+    WidthOK s.width (schemeClausePart s eta axis row selected x) :=
+  degreeBounds_width (schemeClausePart_degreeBounds s eta axis row selected x
+    (fun z hz t ht => (h.markers z.1 (hs z hz) t ht).1))
 
 private theorem rowColor_bound (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (axis row : Nat) (ha : axis < s.width) (hr : row < s.predicates.length) :
@@ -74,10 +56,7 @@ private theorem rowColor_bound (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formu
   have hm : s.predicates[row]! ∈ s.predicates := by
     rw [getElem!_pos s.predicates row hr]
     exact List.getElem_mem hr
-  have hv := h.addresses _ (List.mem_append_right _ hm)
-  have hi : axis < (s.predicates[row]!).length := by omega
-  rw [getElem!_pos (s.predicates[row]!) axis hi]
-  exact hv.2 _ (List.getElem_mem hi)
+  exact h.addressCoordinateBound _ (List.mem_append_right _ hm) axis ha
 
 private theorem coloredFactors_valid (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (ha : axis < s.width)
@@ -104,44 +83,21 @@ theorem clusterProduct_equiv_ungroupedProduct (s : Scheme I H) (n cap : Nat) (f 
     PolyEq (product s.width ((List.range s.colors).map fun c =>
       uncheckedFactor s eta axis c selected x)) (flatSelectedProduct s eta axis selected x) := by
   let fs := coloredFactors s eta axis selected x
-  let cs := List.range s.colors
-  let groups := cs.map fun c => (fs.filter fun z => z.1 == c).map Prod.snd
   have hv := coloredFactors_valid s n cap f h eta axis ha selected x hs
-  have hg : ∀ ps ∈ groups, ∀ q ∈ ps, WidthOK s.width q := by
-    intro ps hp q hq
-    obtain ⟨c,_,rfl⟩ := List.mem_map.mp hp
-    obtain ⟨z,hz,rfl⟩ := List.mem_map.mp hq
-    exact (hv z (List.mem_filter.mp hz).1).2
-  have hp := (groupByKey_perm_of_coverage Prod.fst cs fs List.nodup_range
-      (fun z hz => List.mem_range.mpr (hv z hz).1)).map Prod.snd
-  have he : groups.flatten = (cs.flatMap fun c => fs.filter fun z => z.1 == c).map Prod.snd := by
-    unfold groups
-    induction cs with
-    | nil => rfl
-    | cons c cs ih => simp [List.flatMap_cons,List.map_append,ih]
-  have hperm : groups.flatten.Perm (fs.map Prod.snd) := he ▸ hp
-  have he' : ((List.range s.colors).map fun c => uncheckedFactor s eta axis c selected x) =
-      groups.map (product s.width) := by
-    unfold groups cs
-    rw [List.map_map]
+  have he : ((List.range s.colors).map fun c => uncheckedFactor s eta axis c selected x) =
+      (List.range s.colors).map (fun c => product s.width ((fs.filter fun z => z.1 == c).map Prod.snd)) := by
     apply List.map_congr_left
     intro c _
     exact uncheckedFactor_bucket s eta axis c selected x
-  rw [he']
-  apply polyEq_trans (polyEq_symm (product_flatten s.width groups hg))
-  exact fold_product_perm hperm (scalar s.width 1)
+  rw [he]
+  exact product_groupByKey s.width Prod.fst (List.range s.colors) fs Prod.snd
+    List.nodup_range (fun z hz => List.mem_range.mpr (hv z hz).1)
+    (fun z hz => (hv z hz).2)
 
 theorem zip_left_mem (xs : List α) (ys : List β) (z : α × β)
     (hz : z ∈ xs.zip ys) : z.1 ∈ xs := by
-  induction xs generalizing ys with
-  | nil => simp at hz
-  | cons x xs ih =>
-    cases ys with
-    | nil => simp at hz
-    | cons y ys =>
-      rcases List.mem_cons.mp hz with h | h
-      · rw [h]; simp
-      · exact List.mem_cons_of_mem _ (ih ys h)
+  rcases z with ⟨a,b⟩
+  exact (List.of_mem_zip hz).1
 
 theorem globalUnchecked_equiv_ungroupedProduct (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (ha : axis < s.width)

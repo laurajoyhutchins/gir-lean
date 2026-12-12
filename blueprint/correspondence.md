@@ -20,7 +20,7 @@ The manuscript uses mathematical statements with their full hypotheses. The foll
 | --- | --- |
 | Robust linear retrieval | GIR.Linear.recover_linear, recover_distance, coefficient_closed |
 | Prepared scheme and actual advice fibres | GIR.Geography.scheduled_scheme_valid, scheduled_split_sound, scheduled_split_unique |
-| Common reference polynomial and reconstruction | GIR.Counting.markedReference_equiv_of_axis, countWithScheme_eq_modelCount, countWithScheme_toNat_eq_modelCount |
+| Common reference polynomial and reconstruction | GIR.Counting.markedReference_equiv_common, countWithScheme_eq_modelCount, countWithScheme_toNat_eq_modelCount |
 | Dense ownership quotient | GIR.Algebra.OwnershipQuotient.project_add, cells_formula, index_decode, decode_index |
 | Occurrence reduction and multiplicity | GIR.SAT.Occurrence.occurrence_count_preserving; PolyTLeafRun.final_count |
 | Actual normalized terminal and admission | PolyTSparsificationSyntax.Normalized.terminal_admission |

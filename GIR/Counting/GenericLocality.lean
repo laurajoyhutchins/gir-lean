@@ -130,29 +130,15 @@ theorem schemeLinearPart_congr (s : Scheme I H) (eta : H) (axis : Nat)
     (remote : Bool) (i : I) (x y : Nat → Bool)
     (h : ∀ t ∈ s.terms i, (t.degree[axis]! != 0) = remote → x t.varId = y t.varId) :
     schemeLinearPart s eta axis remote i x = schemeLinearPart s eta axis remote i y := by
-  have aux (ts : List LinearTerm) (acc : Poly)
-      (h : ∀ t ∈ ts, (t.degree[axis]! != 0) = remote → x t.varId = y t.varId) :
-      ts.foldl (fun acc t =>
-        if (t.degree[axis]! != 0) == remote && x t.varId then
-          insertTerm t.degree t.coefficient acc else acc) acc =
-      ts.foldl (fun acc t =>
-        if (t.degree[axis]! != 0) == remote && y t.varId then
-          insertTerm t.degree t.coefficient acc else acc) acc := by
-    induction ts generalizing acc with
-    | nil => rfl
-    | cons t ts ih =>
-      have ht : ∀ t ∈ ts, (t.degree[axis]! != 0) = remote → x t.varId = y t.varId :=
-        fun t ht hr => h t (by simp [ht]) hr
-      simp only [List.foldl_cons]
-      by_cases hr : (t.degree[axis]! != 0) = remote
-      · rw [h t (by simp) hr]
-        exact ih _ ht
-      · have he : ((t.degree[axis]! != 0) == remote) = false := by
-          exact Bool.eq_false_iff.mpr (fun h => hr (beq_iff_eq.mp h))
-        rw [he]
-        exact ih acc ht
-  unfold schemeLinearPart
-  exact aux _ _ h
+  unfold schemeLinearPart linearWith
+  apply GIR.foldl_related Eq _ _ _ _ _ rfl
+  intro p q t ht hp
+  subst q
+  by_cases hr : (t.degree[axis]! != 0) = remote
+  · rw [h t ht hr]
+  · have he : ((t.degree[axis]! != 0) == remote) = false :=
+      Bool.eq_false_iff.mpr (fun h => hr (beq_iff_eq.mp h))
+    simp only [he, Bool.false_and, Bool.false_eq_true, ite_false]
 
 /-- Exact equality, stronger than coefficient equivalence, on the
     reader's cluster whenever the marker coordinates are faithful. -/

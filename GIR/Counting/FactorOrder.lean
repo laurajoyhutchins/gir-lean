@@ -84,34 +84,21 @@ theorem selectionSum_perm {xs ys : List α} (p : xs.Perm ys)
 
 theorem fold_product_perm {ps qs : List Poly} (hp : ps.Perm qs) (a : Poly) :
     PolyEq (ps.foldl mul a) (qs.foldl mul a) := by
-  induction hp generalizing a with
-  | nil => exact polyEq_refl _
-  | cons p h ih => exact ih (mul a p)
-  | swap p q ps =>
-    simp only [List.foldl_cons]
-    apply fold_mul_congr
-    exact polyEq_trans (polyEq_mul_assoc a q p)
-      (polyEq_trans (polyEq_mul (polyEq_refl a) (polyEq_mul_comm q p)) (polyEq_symm (polyEq_mul_assoc a p q)))
-  | trans h h' ih ih' => exact polyEq_trans (ih a) (ih' a)
+  apply (coefficientClass_eq_iff _ _).mp
+  simp only [coefficientClass_foldl_mul]
+  exact (hp.map coefficientClass).foldl_eq'
+    (fun x _ y _ z => by ac_rfl) (coefficientClass a)
 
 private theorem fold_assoc (ps : List Poly) (a b : Poly) :
     PolyEq (ps.foldl mul (mul a b)) (mul a (ps.foldl mul b)) := by
-  induction ps generalizing b with
-  | nil => exact polyEq_refl _
-  | cons p ps ih =>
-    simp only [List.foldl_cons]
-    exact polyEq_trans (fold_mul_congr _ _ _ (polyEq_mul_assoc a b p)) (ih (mul b p))
+  apply (coefficientClass_eq_iff _ _).mp
+  simp only [coefficientClass_foldl_mul, coefficientClass_mul]
+  exact List.foldl_assoc
 
 theorem fold_product (u : Nat) (ps : List Poly) (a : Poly) (ha : WidthOK u a) :
     PolyEq (ps.foldl mul a) (mul a (product u ps)) := by
   have hu := polyEq_trans (polyEq_mul_comm a (scalar u 1)) (one_mul_equiv_of_width u a ha)
   exact polyEq_trans (fold_mul_congr ps _ _ (polyEq_symm hu)) (fold_assoc ps a (scalar u 1))
-
-private theorem width_fold_product (u : Nat) (ps : List Poly) (a : Poly) (ha : WidthOK u a)
-    (hp : ∀ p ∈ ps, WidthOK u p) : WidthOK u (ps.foldl mul a) := by
-  induction ps generalizing a with
-  | nil => exact ha
-  | cons p ps ih => exact ih _ (width_mul u a p ha (hp p (by simp))) (fun p hp' => hp p (by simp [hp']))
 
 theorem product_flatten (u : Nat) (ps : List (List Poly)) (hp : ∀ p ∈ ps, ∀ q ∈ p, WidthOK u q) :
     PolyEq (product u ps.flatten) (product u (ps.map (product u))) := by
@@ -126,6 +113,31 @@ theorem product_flatten (u : Nat) (ps : List (List Poly)) (hp : ∀ p ∈ ps, �
       exact fold_mul_congr _ _ _ (fold_product u p a ha)
   exact aux _ (width_scalar u 1)
 
+/-- Group a product by any covering, duplicate-free key domain, preserving
+every occurrence and its full coefficient contribution. -/
+theorem product_groupByKey (u : Nat) (key : α → Nat) (ks : List Nat)
+    (xs : List α) (p : α → Poly) (hn : ks.Nodup)
+    (hc : ∀ x ∈ xs, key x ∈ ks) (hw : ∀ x ∈ xs, WidthOK u (p x)) :
+    PolyEq (product u (ks.map fun k => product u ((xs.filter fun x => key x == k).map p)))
+      (product u (xs.map p)) := by
+  let groups := ks.map fun k => (xs.filter fun x => key x == k).map p
+  have hg : ∀ ps ∈ groups, ∀ q ∈ ps, WidthOK u q := by
+    intro ps hp q hq
+    obtain ⟨k,_,rfl⟩ := List.mem_map.mp hp
+    obtain ⟨x,hx,rfl⟩ := List.mem_map.mp hq
+    exact hw x (List.mem_filter.mp hx).1
+  have he : groups.flatten = (ks.flatMap fun k => xs.filter fun x => key x == k).map p := by
+    unfold groups
+    induction ks with
+    | nil => rfl
+    | cons k ks ih => simp [List.flatMap_cons,List.map_append,ih]
+  have hp : groups.flatten.Perm (xs.map p) :=
+    he ▸ (groupByKey_perm_of_coverage key ks xs hn hc).map p
+  change PolyEq (product u (groups.map (product u))) (product u (xs.map p))
+  exact polyEq_trans (polyEq_symm (product_flatten u groups hg))
+    (fold_product_perm hp (scalar u 1))
+
+#print axioms product_groupByKey
 #print axioms groupByKey_perm_of_coverage
 #print axioms taggedMasks_words
 #print axioms selectionSum_perm
@@ -186,16 +198,6 @@ private theorem flatten_bucket_key (key : α → Nat) (ks : List Nat) (xs : List
       · exact List.mem_cons.mpr (Or.inl (tagged_bucket_key key k xs b hh.1 z hz))
       · exact List.mem_cons.mpr (Or.inr (ih bs hh.2 z hz))
 
-private theorem filter_all_eq (xs : List α) (p : α → Bool) (hp : ∀ x ∈ xs, p x = true) : xs.filter p = xs := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp [hp x (by simp),ih (fun y hy => hp y (by simp [hy]))]
-
-private theorem filter_none_eq (xs : List α) (p : α → Bool) (hp : ∀ x ∈ xs, p x = false) : xs.filter p = [] := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp [hp x (by simp),ih (fun y hy => hp y (by simp [hy]))]
-
 /-- Recover every row's exact ordered selection from the flattened tuple. -/
 theorem filter_flatten_bucketChoices_eq (key : α → Nat) (ks : List Nat) (xs : List α) (bs : List (List (α × Bool)))
     (hn : ks.Nodup) (hb : bs ∈ choiceWords (bucketDomains key ks xs)) :
@@ -209,9 +211,9 @@ theorem filter_flatten_bucketChoices_eq (key : α → Nat) (ks : List Nat) (xs :
     | cons b bs =>
       have hh := (mem_choiceWords_cons _ _ _ _).mp hb
       have hkeys := tagged_bucket_key key k xs b hh.1
-      have hhead : b.filter (fun z => key z.1 == k) = b := filter_all_eq _ _ (fun z hz => by simp [hkeys z hz])
+      have hhead : b.filter (fun z => key z.1 == k) = b := List.filter_eq_self.mpr (fun z hz => by simp [hkeys z hz])
       have htail : bs.flatten.filter (fun z => key z.1 == k) = [] := by
-        apply filter_none_eq
+        apply List.filter_eq_nil_iff.mpr
         intro z hz
         have hmem := flatten_bucket_key key ks xs bs hh.2 z hz
         have he : key z.1 ≠ k := fun he => hn'.1 (he ▸ hmem)
@@ -223,7 +225,7 @@ theorem filter_flatten_bucketChoices_eq (key : α → Nat) (ks : List Nat) (xs :
           apply List.map_congr_left
           intro j hj
           have he : b.filter (fun z => key z.1 == j) = [] := by
-            apply filter_none_eq
+            apply List.filter_eq_nil_iff.mpr
             intro z hz
             have hne : k ≠ j := fun he => hn'.1 (he ▸ hj)
             simp [hkeys z hz,hne]
