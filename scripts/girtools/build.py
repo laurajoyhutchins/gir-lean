@@ -3,6 +3,10 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import os
+import sys
+import tempfile
+from .axioms import validate as validate_axioms
 
 from .project import ROOT
 
@@ -34,5 +38,57 @@ def check():
     print(f"Validated {len(manifest['packages'])} pinned dependency worktrees")
 
 
-if __name__ == "__main__":
-    check()
+def run_logged(args, log):
+    """Stream output while retaining the exact log for fail-closed audit."""
+    log = Path(log)
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("w") as stream:
+        with subprocess.Popen(args, cwd=ROOT, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, text=True, bufsize=1) as proc:
+            for line in proc.stdout:
+                stream.write(line)
+                print(line, end="", flush=True)
+            if proc.wait():
+                raise subprocess.CalledProcessError(proc.returncode, args)
+
+
+def standalone_targets():
+    targets = ["GIR", "GIRTests"]
+    if (ROOT / "vendor/anthropic/AnthropicProbe.lean").is_file():
+        targets.append("AnthropicProbe")
+    if (ROOT / "research/contract/CounterTests.lean").is_file():
+        # The optional research target is exposed as a Lake library.
+        targets.append("GIRAcceptanceProbe")
+    return targets
+
+
+def compile_targets(targets, log):
+    if not targets:
+        raise ValueError("No Lean build targets")
+    print("Lean build targets: " + ", ".join(targets), flush=True)
+    run_logged(["lake", "--rehash", "build", *targets], log)
+    subprocess.run(["git", "diff", "--exit-code", "--", "lake-manifest.json"],
+                   cwd=ROOT, check=True)
+
+
+def focused_check(targets, log_dir):
+    if not targets:
+        print("No changed Lean targets")
+        return
+    log_dir = Path(log_dir)
+    compile_targets(targets, log_dir / "complexity.log")
+    with tempfile.TemporaryDirectory(prefix="gir-focused-audit-") as tmp:
+        audit = Path(tmp) / "FocusedAxioms.lean"
+        audit.write_text("".join(f"import {name}\n" for name in targets) +
+                         (ROOT / "scripts/CheckAxioms.lean").read_text())
+        run_logged(["lake", "env", "lean", str(audit)], log_dir / "focused-axioms.log")
+    validate_axioms([log_dir / "complexity.log", log_dir / "focused-axioms.log"])
+    subprocess.run(["lake", "env", sys.executable, str(ROOT / "scripts/verify.py"),
+                    "fixtures", "--targets-file", str(write_targets(log_dir, targets))],
+                   cwd=ROOT, check=True)
+
+
+def write_targets(directory, targets):
+    path = Path(directory) / "gir-targets.txt"
+    path.write_text("\n".join(targets) + "\n")
+    return path

@@ -30,8 +30,6 @@ def imports(source):
         else:
             clean.append(source[i])
             i += 1
-    if depth:
-        raise ValueError("Unterminated Lean block comment")
     for line in "".join(clean).splitlines():
         line = line.strip()
         if not line or line in {"module", "prelude"}:
@@ -96,7 +94,13 @@ class Project:
         return {name: module for name, module in self.modules.items() if module.owner in owners}
 
     def graph(self, modules=None):
-        modules = self.modules if modules is None else modules
+        if modules is None:
+            modules = self.modules
+            local_families = {name.split(".")[0] for name in modules}
+            for name, mod in modules.items():
+                for dep in mod.imports:
+                    if dep.split(".")[0] in local_families and dep not in modules:
+                        raise ValueError(f"Missing local dependency: {name} -> {dep}")
         return {name: sorted({dep for dep in mod.imports if dep in modules})
                 for name, mod in modules.items()}
 

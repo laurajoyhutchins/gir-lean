@@ -36,6 +36,9 @@ class ProjectTests(unittest.TestCase):
             self.assertEqual(closure(p.graph(), "GIR"), {"GIR.Core", "ToTuring.A"})
             self.assertEqual(set(p.owned("GIR")), {"GIR", "GIR.Core"})
             self.assertEqual(module_name("GIR/Core.lean"), "GIR.Core")
+            (root / "GIR/Core.lean").write_text("import ToTuring.Missing\n")
+            with self.assertRaisesRegex(ValueError, "Missing local dependency"):
+                Project(root).graph()
 
     def test_graph_prerequisites_and_reverse(self):
         g = {"A": [], "B": ["A"], "C": ["B"]}

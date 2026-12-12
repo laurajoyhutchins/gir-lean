@@ -82,6 +82,7 @@ def isolated_env(out, external_path):
 
 def main():
     os.chdir(ROOT)
+    subprocess.run(["lean", "--version"], check=True)
     jobs = int(os.environ.get("GIR_REPLAY_JOBS", min(2, os.cpu_count() or 1)))
     if jobs < 1:
         raise ValueError("GIR_REPLAY_JOBS must be positive")

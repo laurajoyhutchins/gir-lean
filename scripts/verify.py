@@ -2,8 +2,11 @@
 """Verification entry point shared by CI and local development."""
 import argparse
 import subprocess
+import os
+import tempfile
+from pathlib import Path
 import sys
-from girtools import boundaries, build, focused, policy, project, replay, fixtures, vendor
+from girtools import axioms, boundaries, build, focused, policy, project, replay, fixtures, vendor
 
 
 def static():
@@ -17,16 +20,40 @@ def static():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("static", "scope", "targets", "mathlib-roots",
-                        "dependency-cache", "fixtures", "replay", "offline"))
+                        "dependency-cache", "fixtures", "replay", "offline",
+                        "build", "focused", "full", "axioms"))
     args, rest = parser.parse_known_args()
     sys.argv[1:] = rest
     commands = {"scope": policy.main, "targets": focused.main,
                 "mathlib-roots": project.main, "dependency-cache": build.check,
-                "fixtures": fixtures.main, "replay": replay.main}
+                "fixtures": fixtures.main, "replay": replay.main,
+                "axioms": axioms.main}
     if args.command == "static":
         if rest:
             parser.error("static accepts no arguments")
         static()
+    elif args.command in {"build", "focused", "full"}:
+        options = argparse.ArgumentParser(prog=f"verify.py {args.command}")
+        options.add_argument("--log-dir", type=Path)
+        if args.command == "focused":
+            options.add_argument("--targets-file", type=Path, required=True)
+        parsed = options.parse_args(rest)
+        with tempfile.TemporaryDirectory(prefix="gir-verification-") as tmp:
+            logs = (parsed.log_dir or Path(tmp)).resolve()
+            if args.command == "focused":
+                targets = parsed.targets_file.read_text().splitlines()
+                build.focused_check(targets, logs)
+            else:
+                if args.command == "full":
+                    static()
+                build.compile_targets(build.standalone_targets(), logs / "gir-build.log")
+                if args.command == "full":
+                    subprocess.run([sys.executable, "blueprint/checks/check_declarations.py"],
+                                   cwd=project.ROOT, check=True)
+                    os.environ["GIR_BUILD_LOG"] = str(logs / "gir-build.log")
+                    build.run_logged([sys.executable, str(project.ROOT / "scripts/verify.py"), "replay"],
+                                     logs / "gir-replay.log")
+                    axioms.validate([logs / "gir-build.log", logs / "gir-replay.log"])
     elif args.command == "offline":
         subprocess.run([sys.executable, str(project.ROOT / "scripts/offline_milestone.py"), *rest],
                        check=True)
