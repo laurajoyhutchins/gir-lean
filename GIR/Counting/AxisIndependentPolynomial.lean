@@ -53,8 +53,8 @@ private theorem markedUnsatisfied_axis_independent (s : Scheme I H) (eta : H)
     (a b : Nat) (i : I) (x : Nat → Bool) :
     PolyEq (markedUnsatisfied s eta a i x) (markedUnsatisfied s eta b i x) := by
   intro w
-  have he := markedDecoder_axis_independent s eta a b i x w
-  cases hp : s.positive i <;> simp [markedUnsatisfied,hp,observe_add,observe_neg,he]
+  cases hp : s.positive i <;>
+    simp [markedUnsatisfied,hp,observe_add,observe_neg,markedDecoder_axis_independent s eta a b i x w]
 
 /-- Coordinate splits preserve every coefficient, not just evaluation at one. -/
 theorem markedReference_equiv_of_axis (s : Scheme I H) (eta : H)
@@ -134,10 +134,7 @@ theorem markedReference_degreeBounds (s : Scheme I H) (n cap : Nat) (f : GIR.CNF
       | swap a b l => simp only [List.sum_cons]; omega
       | trans _ _ h1 h2 => exact h1.trans h2
     exact sum_perm _ _ (hperm.map (incidenceMaxTotalDegree s))
-  apply degreeBounds_mono hp
-  · rw [he]
-    exact h.degreeBudget
-  · exact Nat.le_refl _
+  exact degreeBounds_mono hp (by rw [he]; exact h.degreeBudget) (Nat.le_refl _)
 
 /-- Every assignment's complete signed owner sum equals evaluation of
 the one common marked reference. -/
