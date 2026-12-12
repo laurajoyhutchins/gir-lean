@@ -1,0 +1,288 @@
+{
+  "base": "27f8d1f1149e3dfbaa3ab9670792beab9c895ba9",
+  "workerHeads": {
+    "control": "082d738e0933845c585e503683777beadc6096df",
+    "arith": "b6b93c19784eb3ec362dce50e376e100ad7e6623",
+    "retrieval": "a409344ade6a6ca314e225d1f45c6dea9c96dc15"
+  },
+  "changes": [
+    {
+      "path": "GIR/Complexity/Machine/ProducerAdviceArchive.lean",
+      "sha": "195d13192ca911051c595a93e1104dad6c2bed57",
+      "previous": null,
+      "worker": "control"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerArchiveCopy.lean",
+      "sha": "ee1f081ebe90bf555b73da9b843890a1380eab13",
+      "previous": null,
+      "worker": "control"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerClusterAdmission.lean",
+      "sha": "aadd45ef28ee7f7d66a2d5dda90a2cc16a025e36",
+      "previous": null,
+      "worker": "control"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerClusterWidth.lean",
+      "sha": "bdc1d9929d8c4ec9d000943923a3b44a7d4ae467",
+      "previous": null,
+      "worker": "control"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerControlBridge.lean",
+      "sha": "84df72cae618ab6e3ceb80601f828e1690863291",
+      "previous": "9c8b664dda034e82da40d79627da57082241aaae",
+      "worker": "control"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerControlFixtures.lean",
+      "sha": "47876a9f50f0d5c853705e67965469dc9836f4ab",
+      "previous": "8598d3f861670f24f7f09e845c57a0e2d6d58c5c",
+      "worker": "control"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerControllerAdmission.lean",
+      "sha": "b1dfea8af9c7096bcb4359d37e3228b0398a76a8",
+      "previous": null,
+      "worker": "control"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerCoordinateColumn.lean",
+      "sha": "57697c5695f00ea3cd2376de73391d0aedee1a21",
+      "previous": null,
+      "worker": "control"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerDigitQuery.lean",
+      "sha": "87a3eefb4b9449551bb6e78496b6a54bc23c778e",
+      "previous": null,
+      "worker": "control"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerFrameComposition.lean",
+      "sha": "ba1b5ba328220535d2814bc86840c71626c473ad",
+      "previous": null,
+      "worker": "control"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerIndexedRecord.lean",
+      "sha": "6e504254e433fd29c5455df00227892a564f03a6",
+      "previous": null,
+      "worker": "control"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerLayout.lean",
+      "sha": "8fb703ae8979800cdee577d661120a6b3db95724",
+      "previous": null,
+      "worker": "control"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerServiceComposition.lean",
+      "sha": "fcc5ebbda1441c080185ef7bdba99c36c338a347",
+      "previous": null,
+      "worker": "control"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerStages.lean",
+      "sha": "dc65992b6fbf77bf1eb37b5e708fc718cb84e98b",
+      "previous": null,
+      "worker": "control"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerUnaryRepeat.lean",
+      "sha": "e4f04361dbb254c679c8635bb40f1225edd2168d",
+      "previous": null,
+      "worker": "control"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ClusterAssignmentAdmission.lean",
+      "sha": "1acee30388fad97644b1412ed8cde81577b3ca6a",
+      "previous": "cff797a7692d10913169c09dcfe1424a7d7be515",
+      "worker": "arith"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ClusterAssignmentController.lean",
+      "sha": "7933620a3f97eed5b35f592f81ce5c930db21fbf",
+      "previous": null,
+      "worker": "arith"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ClusterLifecycle.lean",
+      "sha": "a83ee30545b6878446debac82e9318801d09ee0f",
+      "previous": null,
+      "worker": "arith"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ClusterProducerReset.lean",
+      "sha": "6eecfff441d5596c9f7bdfb013e4fdf66a9032bf",
+      "previous": null,
+      "worker": "arith"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ClusterProductRouting.lean",
+      "sha": "250298b8bbfbd715f0e1b03f3091f140d5f46a3a",
+      "previous": "1057f9842cf0424525a4ba1bd1d306ac743c1df3",
+      "worker": "arith"
+    },
+    {
+      "path": "GIR/Complexity/Machine/FactorListAdmission.lean",
+      "sha": "13b9fcbdb4dc0e80c298aa7452ef643731918c1b",
+      "previous": "dd361d7adeca7aa9ce7769a2138307bddcdbfc17",
+      "worker": "arith"
+    },
+    {
+      "path": "GIR/Complexity/Machine/FactorListFold.lean",
+      "sha": "24c69d3d29d9bd8a2a65d98802f001eb4c54fa99",
+      "previous": "74bc57f3ca2e71d7c2c94214b77a5d0de0f1d3a5",
+      "worker": "arith"
+    },
+    {
+      "path": "GIR/Complexity/Machine/OrderedAssignmentExecution.lean",
+      "sha": "044108485fc92d16d6e4ab346c435d62a45993bd",
+      "previous": null,
+      "worker": "arith"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerMaskExecution.lean",
+      "sha": "0bfbc2a52022d28e846a90fcf16c8fef9e918d06",
+      "previous": "4a9f677d7d4e8a4aeb61d87d7866825aa675d7bb",
+      "worker": "arith"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ScheduledClusterStep.lean",
+      "sha": "e59acf864c4af6c46ce726ffdd956b7d15a81acb",
+      "previous": "cf673a21891724851ee3b06821cd91169ddd6a7f",
+      "worker": "arith"
+    },
+    {
+      "path": "GIR/Complexity/Machine/SignedAccumulationRuntime.lean",
+      "sha": "001c35c491e578ec8814a85a93874483bc19f744",
+      "previous": "f60a039ded1b65405e19191f30ea675b9c3fadd7",
+      "worker": "arith"
+    },
+    {
+      "path": "GIR/Complexity/Machine/AccumulatorCanonical.lean",
+      "sha": "6b2150a2582e4cecac67772f1d8091cbf473d449",
+      "previous": null,
+      "worker": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/AccumulatorExecution.lean",
+      "sha": "e3d917cc65b019dc26ac832bb5289f90f9772dc4",
+      "previous": "9e2189ae03c602e5d4086e975eaf3865346eecc7",
+      "worker": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/AddressMismatch.lean",
+      "sha": "32824f9d8bd3c8a8d37efd0566f6edd448a3fe92",
+      "previous": "9d6307f545ca6accd7ee875e301c956f21e58b47",
+      "worker": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/AdviceBucketEnvelope.lean",
+      "sha": "af261df6091018244f05d515634191862ba78c9c",
+      "previous": null,
+      "worker": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/AdviceConstant.lean",
+      "sha": "a68fe48c6aa07520b8226d357cdb210a737b9391",
+      "previous": "505d8b43376a8bca23c8772c74c148dc5eaf1fca",
+      "worker": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/AdviceContributionMachine.lean",
+      "sha": "e23d2cbb739a5bf92f6addbc0a92e89c43b08faa",
+      "previous": null,
+      "worker": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/AdviceMaskGuard.lean",
+      "sha": "753c096df887762123e58ea1288160d19f3e4026",
+      "previous": "0629dec9944351333bb14790b1bf992f93841b53",
+      "worker": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/AdviceTableTraversal.lean",
+      "sha": "2d79636b4c617bc3f533abfaf7089b8e109b3e90",
+      "previous": null,
+      "worker": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/IndexedRecordTraversal.lean",
+      "sha": "787c083d9fc296a109c5bbdc8e6910f1aeac4b3b",
+      "previous": null,
+      "worker": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerFieldLoader.lean",
+      "sha": "0f533c79b96579199a7e7a294bc8358f183a833d",
+      "previous": null,
+      "worker": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/RetrievalCandidateMachine.lean",
+      "sha": "fb7c4632d3959050bc5f7234d5a6be933f20cd3c",
+      "previous": null,
+      "worker": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/RetrievalCandidateTraversal.lean",
+      "sha": "56d6baf0981be256cb05730f75fb0b69648232e1",
+      "previous": null,
+      "worker": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/RetrievalCoordinates.lean",
+      "sha": "e1b9ca977aaddd2be9125bba17fce34a336f2b2d",
+      "previous": "93374b78be06422388dd2b20b7922ca6f388d50b",
+      "worker": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/RetrievalCursorReload.lean",
+      "sha": "2b9c22e8e89b9f4422a0383be9f2224d9d67b473",
+      "previous": "a4fd329ae800d227a15e7e6018479f7ed56e8522",
+      "worker": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/RetrievalFactorEmission.lean",
+      "sha": "9808f89e28e6be368d1ecb409c61593e88389f80",
+      "previous": "abef35ffb7243c275f2e0ac1a94a8d31f38cf060",
+      "worker": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/RetrievalFactorFold.lean",
+      "sha": "e618f606d7f1d4bc4008b9128bd8fed838ff7aa1",
+      "previous": null,
+      "worker": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/RetrievalTerm.lean",
+      "sha": "185388eb1c586ed3bc2e53ced667b7ef8604fae8",
+      "previous": "7641e77e76476258215f2cbee6fffecdb6578c2b",
+      "worker": "retrieval"
+    },
+    {
+      "path": "GIR/Complexity/Machine/SignedRetrieval.lean",
+      "sha": "b5d736d1ce1ef44bf45ea8fc65ceeff181cc49bd",
+      "previous": "1263a215085dd3a3d5b726e3b84dab575c333dbb",
+      "worker": "retrieval"
+    },
+    {
+      "path": "GIR/RobustRetrieval/Constant.lean",
+      "sha": "63123ae2515c67e2479359206acaf18be1af1645",
+      "previous": null,
+      "worker": "retrieval"
+    },
+    {
+      "path": "GIR/RobustRetrieval/Linear.lean",
+      "sha": "28c88098c3d7aaba46d1d7eeede94341224d189a",
+      "previous": "83d7bad4f4b31c8203193613a73280940c0f3742",
+      "worker": "retrieval"
+    }
+  ],
+  "overlap": "ProducerMaskExecution additive leaf theorem; original theorem retained as specialization. PR #213 separately contains overlapping ordered assignment proof; do not import both.",
+  "qualification": "Exact snapshots; all dependent and full replay required; not admitted."
+}

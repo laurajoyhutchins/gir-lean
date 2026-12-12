@@ -1,0 +1,26 @@
+{
+  "scope": "conditional root composition; not unconditional acceptance",
+  "lean_commit": "5045d0056413266e57c625dcd7c365b10e377c52",
+  "contract_ref": "e5970dfdc51f2f3c5eab00447aa04cbdae2a0802",
+  "contract_blob": "bd54042d52ac860bbdb40159af1f77576ea04055",
+  "compiler_ref": "4bc32aa2c53004f42f5222d0673164807e97854f",
+  "root": "GIR.Complexity.FinalAcceptance.accepts_of_runs",
+  "local_modules_replayed": 27,
+  "exit_code": 0,
+  "axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "outstanding": [
+    "actual counter implementation",
+    "widthThreeRuns",
+    "wideRuns",
+    "lower",
+    "concrete uniform exponents and constants",
+    "combined milestone qualification"
+  ],
+  "remote_changes": false,
+  "actions_dispatches": 0,
+  "proof_sha256": "71b3c1e9a69de007220e484d29bbc26869b438398a46f42782da8e819e590abc"
+}

@@ -14,13 +14,8 @@ open GIR.RobustRetrieval MarkedExpansion ClusterEnumeration
 
 private theorem foldl_additive (xs : List α) (step : Int → α → Int) (v : α → Int)
     (h : ∀ a ∈ xs, ∀ z, step z a = z + v a) (z : Int) :
-    xs.foldl step z = z + (xs.map v).sum := by
-  induction xs generalizing z with
-  | nil => simp
-  | cons a as ih =>
-    simp only [List.foldl_cons,List.map_cons,List.sum_cons]
-    rw [ih (fun b hb => h b (by simp [hb])),h a (by simp)]
-    omega
+    xs.foldl step z = z + (xs.map v).sum :=
+  GIR.ResourceAlgebra.foldl_observe_sum xs step v id z h
 
 /-- Exact unrolling of the three streamed loops, using the verified
 high-weight-zero theorem for the inner mask fold. -/
@@ -32,7 +27,8 @@ theorem countWithScheme_eq_fullSelectionSum (s : Scheme I H) (n cap : Nat)
           ((adviceVectors s.domains).map fun gamma =>
             ((words s.incidences.length).map fun m =>
               schemeContract s (s.unpack eta) (s.unpack gamma) axis cap m).sum).sum).sum).sum := by
-  unfold countWithScheme
+  unfold countWithScheme countWithContraction countWithTraversal
+  dsimp only
   rw [foldChoices_from_empty]
   have hstep (eta : List Int) (z : Int) :
       (List.range s.width).foldl (fun acc axis =>

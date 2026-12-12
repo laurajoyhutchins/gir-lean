@@ -1,0 +1,3 @@
+# Nested execution allowance
+
+Exact local Lean 4.34.1 compiler commit 5045d0056413266e57c625dcd7c365b10e377c52; all three library archive-part hashes passed. NestedExecutionArithmetic.lean passed all four audited theorems with propext and Quot.sound only. Local SHA256 b51039ad456e28620ee30ed1f73b033676fe4246c0e3d8f112b22c9b7521b9f2, remote blob b3b57eb0c53f0d144a4bb2480c65bd70b5e20a1f verified by readback. The new scheduled reserve proofs use the original coupled schedule, actual scheduled balance theorem and mask-node recurrence; their exact full-import replay remains required. The arithmetic theorem does not close producer service or trace admission obligations.

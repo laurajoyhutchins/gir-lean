@@ -1,0 +1,23 @@
+{
+  "lean": "4.34.1",
+  "lean_commit": "5045d0056413266e57c625dcd7c365b10e377c52",
+  "focused_pass": true,
+  "full_combined_head_qualified": false,
+  "github_actions_dispatched": 0,
+  "remote_changes": false,
+  "new_modules": {
+    "GIR/Complexity/Geography/PolyTPreparationRun.lean": "3a0eea4445f06980dd3012ec2e46d3470e037f04b77f46174fc7ee1033f4b713",
+    "GIR/Complexity/Geography/PolyTPreparationResources.lean": "80dcddf5faf8fcc424eefeb434f9032ee984b880a53b3bd6ea446b2a72324bca"
+  },
+  "local_source_closure_count": 71,
+  "logs": [
+    "prep-exact2.log",
+    "prep-res3.log",
+    "preparation-build.log"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ]
+}

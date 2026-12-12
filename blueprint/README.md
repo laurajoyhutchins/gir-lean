@@ -2,9 +2,13 @@
 
 **Constructive Geographic Information Retrieval and Exact Counting**
 
-An independent computational treatment and formalization of the argument of [Noam Mazor and Rafael Pass, ECCC TR26-347 (2026)](https://eccc.weizmann.ac.il/report/2026/347/). The aim is reusable retrieval and contraction theory, an executable counter, and a verified uniform bit-cost theorem. The underlying counting algorithm is attributed to the source paper.
+A completed Lean 4 formalization of the exact counting argument of [Noam Mazor and Rafael Pass, ECCC TR26-347 (2026)](https://eccc.weizmann.ac.il/report/2026/347/). The manuscript presents the retrieval and contraction theory, count-preserving reductions, the explicit coupled schedule, and the finite-machine acceptance theorem of the locally replayed and hosted-qualified frozen proof. The underlying counting algorithm is attributed to the source paper. Start with the [principal Lean theorem](../GIR/Complexity/Composition/PolyTFinalTheorem.lean), its [acceptance contract](../research/contract/FrozenContract.lean) and the [hosted qualification receipt](../docs/verification/hosted-acceptance-qualification.md). The manuscript also credits Dell, Husfeldt, Marx, Taslaman and Wahlén for counting sparsification, Impagliazzo, Paturi and Zane for sparsification, Impagliazzo and Paturi for ETH, the index coding literature, and the OpenAI, Anthropic, Lean and mathlib developments. See the [introduction](src/chapters/introduction.tex) and [bibliography](src/references.bib) for the scope of each contribution.
 
-This project is in progress and does not establish a refutation of the Exponential Time Hypothesis.
+The frozen final theorem was locally kernel-replayed and the integrated tree fully qualified in hosted CI on 11 December 2026, then merged into main. The 40 active declaration links passed the axiom audit. Independent reproduction by external reviewers and mathematical statement review remain outstanding. See the [hosted receipt](../docs/verification/hosted-acceptance-qualification.md). See the [reviewer guide](../docs/REVIEW.md) for the exact contract and evidence boundary.
+
+The author, Laura Hutchins, is an electrical engineer and mathematics hobbyist. The project was inspired by recent AI-assisted mathematics in Lean, particularly [Levent Alpöge and Claude's Riemann hypothesis formalization](https://alpo.ge/remark.pdf).
+
+The research was conducted with substantial assistance from OpenAI's GPT models and supplementary mathematical feedback from Anthropic's Claude Opus 5.5. The manuscript's introduction includes a dedicated AI-assistance disclosure, separate from citations to the labs' formal proof infrastructure and from kernel qualification.
 
 ## Build
 
@@ -24,6 +28,18 @@ Run from the repository root. Outputs are blueprint/print/print.pdf and blueprin
 
 The direct Python dependency is pinned; system and transitive versions are not yet locked.
 
+## Public research site
+
+The landing page presents four resources: the mathematical PDF, the interactive dependency graph, the formal verification guide and the source tree at the exact published revision. After rendering PDF and HTML, assemble a local preview from the repository root:
+
+~~~sh
+python3 blueprint/site/assemble.py --revision "$(git rev-parse HEAD)" \
+  --repository laurajoyhutchins/gir-lean --output /tmp/gir-site
+python3 -m http.server 8000 --directory /tmp/gir-site
+~~~
+
+The landing page uses a compact single-column phone layout, a two-column tablet/desktop layout and an HTML reading option alongside the PDF. The published blueprint adds responsive styles, preserves the full interactive graph, and links back to the theorem text as a small-screen alternative. The output directory must not already exist. The blueprint workflow builds the same site for review and deploys it to GitHub Pages only from main, after a successful manuscript build. Publication is distinct from kernel qualification.
+
 ## Mathematical source
 
 Start at [content.tex](src/content.tex). The PDF and HTML share the same mathematical content; the HTML includes the dependency graph. The layout follows [Lean Blueprint](https://github.com/PatrickMassot/leanblueprint).
@@ -34,7 +50,7 @@ The blueprint links selected declarations in the public Lean import closure. A l
 
 The robust retrieval and geographic chapters develop the concrete construction. The counting chapter states the now-qualified generic and scheduled exactness results. The reductions and uniform-algorithm chapters distinguish exact counting and the fixed executable traversal from machine-time analysis.
 
-The complexity chapter retains the source-level cost analysis and conditional uniformization argument. A uniform finite-machine bit-cost proof for the fixed-schedule executable remains open. Exact-revision status and pending integration are recorded in the correspondence ledger.
+The complexity chapter distinguishes the fixed-rate sparse reference analysis from the actual dense ownership quotient, explicit growing-parameter dimensions, reachable-state bounds and the final finite Boolean-stack lowering. The final proof sources are integrated. The manuscript cites frozen-closure declarations by name; additional active Lean links may be added after checking statement correspondence. The existing 40 active links passed hosted qualification.
 
 See [mathematical verification boundaries](verification.md) for the review checklist and independent finite algebraic checks.
 

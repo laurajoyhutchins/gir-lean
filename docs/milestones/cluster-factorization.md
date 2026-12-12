@@ -20,7 +20,7 @@ Starting from GenericExpansion and GenericLocality, prove the global assignment 
 | --- | --- | --- |
 | Exact global assignment multiplicity | `ClusterEnumeration.joinedAssignments_perm_globalWords` | #14 |
 | Bounded local dependence and contraction | `checkedClusterFactor_eq_of_clusterAgree`, `clusterAssignmentProduct_eq_globalChecked`, `schemeContract_eq_globalAssignmentSum` | #21 |
-| Exact passing advice pair and elimination | `exists_acceptedAdvicePair_iff_eq`, `schemeContract_sum_advice_eq_genuineAssignmentSum` | #21 |
+| Exact passing advice pair and elimination | `SchemeValid.uniqueAcceptedAdvicePair`, `schemeContract_sum_advice_eq_genuineAssignmentSum` | #21 |
 | Marked reference and signed clause expansion | `MarkedExpansion.schemeMarkedClause_equiv_sum_selectedClauses` | #24 |
 | Width-safe selected remote separation | `MarkedExpansion.selectedClause_equiv_local_mul_remote` | #25 |
 | Occurrence-preserving whole-input expansion | `MarkedExpansion.markedReference_equiv_sum_globalUnchecked` | #28 |

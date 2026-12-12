@@ -1,0 +1,144 @@
+import GIR.Complexity.Composition.PolyTContractionResources
+
+/-! One polynomial budget for the actual compiled single-contraction
+machine. The remaining premises are physical dimensions and cursor visits,
+not execution or coefficient-size assumptions. -/
+namespace GIR.Complexity.PolyTContractionRun
+open Groundwork Groundwork.Stepped GIR.Algebra GIR.Algebra.OwnershipQuotient
+open GIR.Geography GIR.RobustRetrieval GIR.Scheme GIR.Counting
+open PolyTDenseTraversal PolyTContractionTable PolyTPreparationRun
+open PolyTDensePair PolyTTraversal ProducerControl PolyTDenseProduct
+set_option maxHeartbeats 600000
+set_option maxRecDepth 4096
+
+def allocated (x : ContractInput) : ColorInput :=
+  (x,(radixWeights (cap x) (axis x),(zeroArray (cap x) (axis x)).toList))
+
+def DimensionBound (x : ContractInput) (E : Nat) : Prop :=
+  size x ≤ E ∧ size (allocated x) ≤ E ∧
+  axis x+1+cells (cap x) (axis x) ≤ E ∧ allocationBudget (cap x) (axis x) ≤ E ∧
+  colors (allocated x) ≤ E ∧
+  ∀ i ∈ List.range (colors (allocated x)),
+    let y : ClusterInput := (allocated x,i)
+    size y + size (((vars y).length,(vars y).length,[],true,true) : MaskControl)
+      + 4*(2*maskNodeCount (vars y).length (vars y).length) ≤ E
+
+private def exponent (P : Nat → Nat) (E : Nat) : Nat := P (4*E+1)+E
+private def tableBudget (E Q : Nat) : Nat := E*(3*(Q+1)+7)+2
+private def resultBudget (P : Nat → Nat) (E : Nat) : Nat := 3*(E*exponent P E+1)+5
+private def runBudget (P : Nat → Nat) (E : Nat) : Nat :=
+  E*(2*E+1)+10*E+3*tableBudget E (E*exponent P E)+
+    3*tableBudget E (exponent P E)+resultBudget P E+20
+
+private theorem budget_pb (P : Nat → Nat) (hP : PB P) : PB (runBudget P) := by
+  have hQ : PB (exponent P) := (hP.comp (((PB.const 4).mul PB.id').add (PB.const 1))).add PB.id'
+  have hEQ : PB (fun E => E*exponent P E) := PB.id'.mul hQ
+  have ht (q : Nat → Nat) (hq : PB q) : PB (fun E => tableBudget E (q E)) :=
+    (PB.id'.mul (((PB.const 3).mul (hq.add (PB.const 1))).add (PB.const 7))).add (PB.const 2)
+  have hR : PB (resultBudget P) := ((PB.const 3).mul (hEQ.add (PB.const 1))).add (PB.const 5)
+  exact ((((((PB.id'.mul (((PB.const 2).mul PB.id').add (PB.const 1))).add
+    ((PB.const 10).mul PB.id')).add ((PB.const 3).mul (ht _ hEQ))).add
+    ((PB.const 3).mul (ht _ hQ))).add hR).add (PB.const 20))
+
+private theorem bound_mono (P : Nat → Nat) (hP : Monotone P) : Monotone (runBudget P) := by
+  intro a b hab
+  have hQ : exponent P a ≤ exponent P b := Nat.add_le_add (hP (by omega)) hab
+  have hEQ := Nat.mul_le_mul hab hQ
+  have ht {x y : Nat} (h : x ≤ y) : tableBudget a x ≤ tableBudget b y := by
+    unfold tableBudget
+    exact Nat.add_le_add_right (Nat.mul_le_mul hab (by omega)) _
+  have h1 := ht hEQ
+  have h2 := ht hQ
+  have h3 : a*(2*a+1) ≤ b*(2*b+1) := Nat.mul_le_mul hab (by omega)
+  unfold runBudget resultBudget
+  omega
+
+/-- Actual finite run and a uniform *polynomial* in charged dimensions,
+including the output bit length. No unstated prefix-space premise. -/
+theorem machine_runs_dimension_bound : ∃ B : Nat → Nat, PB B ∧ Monotone B ∧
+    ∀ (p : Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask) E,
+      p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →
+      let x : ContractInput := (((((encodePrepared p,c),e),i),g),m)
+      DimensionBound x E →
+      machine.Runs x (B E) (B E) (specification p c x) ∧ len (specification p c x) ≤ B E := by
+  obtain ⟨P,hPB,hmono,hP⟩ := increment_bound
+  refine ⟨runBudget P,budget_pb P hPB,bound_mono P hmono,?_⟩
+  intro p c e g i m E hn hk
+  dsimp only
+  let x : ContractInput := (((((encodePrepared p,c),e),i),g),m)
+  intro hdim
+  change DimensionBound x E at hdim
+  obtain ⟨hx,hy,ht,hs,hcolor,hcluster⟩ := hdim
+  let y := allocated x
+  change size y ≤ E at hy
+  change colors y ≤ E at hcolor
+  change ∀ j ∈ List.range (colors y),
+    let v : ClusterInput := (y,j)
+    size v + size (((vars v).length,(vars v).length,[],true,true) : MaskControl) + 4*(2*maskNodeCount (vars v).length (vars v).length) ≤ E at hcluster
+  let D := cells (cap x) (axis x)
+  have hD : D ≤ E := by
+    change axis x+1+D ≤ E at ht
+    omega
+  have hz : y.2.2 = List.replicate D 0 := by simp [y,allocated,zeroArray,D]
+  have hOK : BuffersOK y := ⟨rfl,rfl⟩
+  have hJ : ∀ j ∈ List.range (colors y),
+      let v : ClusterInput := (y,j)
+      2*maskNodeCount (vars v).length (vars v).length ≤ E := by
+    intro j hj
+    have h := hcluster j hj
+    dsimp only at h ⊢
+    omega
+  have hA := alloc_runs_bounded x
+  have hc := color_runs_bounded P hP y D E hOK hz hD hcolor hcluster hJ
+  let a := (schemeContractTable (scheme x) (eta x) (gamma x) (axis x) (cap x) x.2).toList
+  let Q := exponent P E
+  let F := tableBudget E (E*Q)
+  let G := tableBudget E Q
+  let R := resultBudget P E
+  have hf : D*(3*(E*Q+1)+7)+2 ≤ F := by
+    unfold F tableBudget
+    exact Nat.add_le_add_right (Nat.mul_le_mul_right _ hD) _
+  have hg : D*(3*(Q+1)+7)+2 ≤ G := by
+    unfold G tableBudget
+    exact Nat.add_le_add_right (Nat.mul_le_mul_right _ hD) _
+  have hr : len (readout (y,a)) ≤ R := readout_len y a (E*Q) hc.2.2
+  have ha : size a ≤ F := by
+    have h := len_of_mass a (E*Q) hc.2.2
+    have hl : a.length = D := hc.2.1
+    rw [hl] at h
+    exact (by
+      have hsize : size a ≤ len a := by
+        induction a with
+        | nil => decide
+        | cons z zs ih =>
+          rw [size_cons,len_cons]
+          have hz := PolyTContextLoop.size_int_le_len z
+          omega
+      exact hsize.trans (h.trans hf))
+  have hread := ofFun_runs readout (y,a)
+  have hread' : (ofFun readout).Runs (y,a) 1 (E+F+R+1) (readout (y,a)) := by
+    apply hread.mono le_rfl
+    have hb := (PolyTContextLoop.size_int_le_len _).trans hr
+    have hinput : size (y,a) ≤ E+F := by change size y+size a ≤ E+F; omega
+    omega
+  have hc' : colorTable.Runs y (E*(2*E+1)) (3*E+F+G+4) a :=
+    hc.1.mono le_rfl (by change E+(D*(3*(E*Q+1)+7)+2)+(2*E+(D*(3*(Q+1)+7)+2)+3)+1 ≤ _; omega)
+  have ha' : alloc.Runs x E E y.2 := hA.mono ht hs
+  have hrun := bind_runs ha' (bind_runs hc' hread')
+  obtain ⟨T,S,hex⟩ := runs_exact p c e g i m hn hk
+  have hrun' : machine.Runs x (E+1+(E*(2*E+1)+1+1))
+      (max (size x+E) (max (size y+(3*E+F+G+4)) (E+F+R+1)+1)+1) (readout (y,a)) := hrun
+  have he := hrun'.unique hex
+  rw [he] at hr hrun'
+  change len (specification p c x) ≤ R at hr
+  refine ⟨hrun'.mono ?_ ?_,?_⟩
+  · change E+1+(E*(2*E+1)+1+1) ≤ runBudget P E
+    change _ ≤ E*(2*E+1)+10*E+3*F+3*G+R+20
+    omega
+  · change _ ≤ E*(2*E+1)+10*E+3*F+3*G+R+20
+    omega
+  · change len (specification p c x) ≤ E*(2*E+1)+10*E+3*F+3*G+R+20
+    omega
+
+#print axioms machine_runs_dimension_bound
+end GIR.Complexity.PolyTContractionRun

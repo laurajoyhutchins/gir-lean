@@ -1,0 +1,52 @@
+{
+  "milestone": "982ab59919bed4bf070093394514b42b874d598b",
+  "functional": "12efcc566dc802164554e95e5d3faeb67c720448",
+  "measured": "5399b4a5a0bcbf1fdaf5a5661edf1f7bc3bdbd33",
+  "decisions": [
+    {
+      "path": "GIR/Algebra/BoundedCoefficients.lean",
+      "choice": "functional consolidated source"
+    },
+    {
+      "path": "GIR/Algebra/CoefficientScatter.lean",
+      "choice": "functional consolidated source"
+    },
+    {
+      "path": "GIR/Algebra/DenseResources.lean",
+      "choice": "functional consolidated source"
+    },
+    {
+      "path": "GIR/Algebra/OwnershipQuotient.lean",
+      "choice": "functional consolidated source"
+    },
+    {
+      "path": "GIR/Algebra/PolynomialMass.lean",
+      "choice": "functional consolidated source"
+    },
+    {
+      "path": "GIR/Complexity/Polynomial/OperationReceiptCore.lean",
+      "choice": "functional consolidated source"
+    },
+    {
+      "path": "GIR/Counting/DenseContract.lean",
+      "choice": "functional consolidated source"
+    },
+    {
+      "path": "GIR/Complexity/Machine/RetrievalCutoff.lean",
+      "choice": "current #8 proof"
+    },
+    {
+      "path": "GIR/Complexity/Machine/RetrievalCutoffParity.lean",
+      "choice": "current #8 proof"
+    },
+    {
+      "path": "GIR/Complexity/Polynomial/PrefixPolynomialStorage.lean",
+      "choice": "measured additions + #8 narrow import"
+    },
+    {
+      "path": "GIR.lean",
+      "choice": "union of imports, excluding removed modules"
+    }
+  ],
+  "qualification": "Source integration only. Kernel and physical resource qualification pending. No raw-input uniform theorem asserted."
+}

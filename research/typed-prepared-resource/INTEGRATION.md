@@ -1,0 +1,7 @@
+# Typed prepared-counter resource bound
+
+Source archive: `gir-theorem-first-dependencies-v9.zip`, SHA-256 `3d9d1d7d00e65a8ddea258695fcd8bd49bf102b912e1ec0ce3aaf0f7295cd65a`. All 131 manifest entries verified. The four new Lean modules and prepared-body fixture match the archive exactly. The executable from v8 is unchanged; no old files have been overwritten by the packet.
+
+The supplied pinned Lean 4.34.1 replay reports successful compilation of the four new modules and the prior outer traversal resource module, with ten axiom reports restricted to propext, Classical.choice and Quot.sound. Four evaluator differential fixtures passed. The packet reused v8 compiled dependencies; this is not fresh combined-head qualification. Detailed original receipts are in the library archive under physical-resource-replay/.
+
+The concrete contraction has polynomial bounds on stepped time, all carried-state sizes and signed output length in the charged dimensions. The complete prepared-body bound consumes only numerical PhysicalDimensions and original key invariants, not a supplied contraction execution witness. Remaining: prove the actual scheduled PhysicalDimensions envelope on TerminalSize, transport key invariants and exact reduced count, instantiate DenseRunBound and leaf resources, normalize/compose DFS, generic frozen-contract interface and final acceptance. No independent manual machine refinement is introduced.

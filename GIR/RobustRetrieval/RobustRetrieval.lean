@@ -1,4 +1,5 @@
 import GIR.Foundations.BitWords
+import GIR.Foundations.FiniteSums
 
 /-! Executable robust retrieval, Mazor--Pass, ECCC TR26-347, Theorem 8.
 The integer-linear decoder is restricted to advice and distant data reads.
@@ -48,11 +49,16 @@ theorem fold_zero (s : Mask) : signedFold s (fun _ => 0) = 0 := by
   | nil => rfl
   | cons b s ih => cases b <;> simp [signedFold, ih]
 
-theorem fold_add (s : Mask) (f g : Mask → Int) :
-    signedFold s (fun u => f u + g u) = signedFold s f + signedFold s g := by
+/-- The signed subset fold is a linear functional on its integrand. -/
+theorem fold_linear (s : Mask) (f g : Mask → Int) (z : Int) :
+    signedFold s (fun u => f u + z * g u) = signedFold s f + z * signedFold s g := by
   induction s generalizing f g with
   | nil => rfl
-  | cons b s ih => cases b <;> simp only [signedFold, ih] <;> omega
+  | cons b s ih => cases b <;> simp only [signedFold, ih, Int.mul_sub] <;> omega
+
+theorem fold_add (s : Mask) (f g : Mask → Int) :
+    signedFold s (fun u => f u + g u) = signedFold s f + signedFold s g := by
+  simpa using fold_linear s f g 1
 
 theorem fold_sum (s : Mask) (ts : List α) (f : Mask → α → Int) :
     signedFold s (fun u => (ts.map (f u)).sum) =
@@ -61,44 +67,80 @@ theorem fold_sum (s : Mask) (ts : List α) (f : Mask → α → Int) :
   | nil => exact fold_zero s
   | cons t ts ih => simp only [List.map_cons, List.sum_cons]; rw [fold_add, ih]
 
+def weightFold : Nat → (Nat → Int) → Int
+  | 0, f => f 0
+  | r+1, f => weightFold r f - weightFold r (fun j => f (1+j))
+
+theorem weightFold_eq (s t : Mask) (f : Nat → Int)
+    (hl : s.length = t.length) :
+    signedFold s (fun u => if disjoint u t then f (weight u) else 0) =
+      weightFold (miss s t) f := by
+  induction s generalizing t f with
+  | nil =>
+    cases t <;> simp_all [signedFold, disjoint, weight, miss, weightFold]
+  | cons a s ih =>
+    cases t with
+    | nil => simp at hl
+    | cons b t =>
+      have h : s.length = t.length := by simpa using hl
+      cases a <;> cases b
+      · simpa [signedFold, disjoint, weight, miss] using ih t f h
+      · simpa [signedFold, disjoint, weight, miss] using ih t f h
+      · simp only [signedFold, disjoint, Bool.false_and, Bool.not_false,
+          Bool.true_and, weight, Bool.false_eq_true, ite_false, ite_true, Nat.zero_add, miss]
+        rw [ih t f h, ih t (fun j => f (1+j)) h]
+        rw [Nat.add_comm 1 (miss s t)]
+        rfl
+      · simpa [signedFold, disjoint, weight, miss, fold_zero] using ih t f h
+
+/-- Subset inclusion is width agreement and vanishing directed distance. -/
+theorem subset_iff (s t : Mask) : subset s t = true ↔ s.length = t.length ∧ miss s t = 0 := by
+  induction s generalizing t with
+  | nil => cases t <;> simp [subset,miss]
+  | cons a s ih =>
+    cases t with
+    | nil => simp [subset]
+    | cons b t => cases a <;> cases b <;> simp [subset,miss,ih]
+
 /-- Inclusion-exclusion cancels every address not containing S. -/
 theorem cancellation (s t : Mask) (h : s.length = t.length) (z : Int) :
     signedFold s (fun u => if disjoint u t then z else 0) =
       if subset s t then z else 0 := by
-  induction s generalizing t with
-  | nil => cases t <;> simp_all [signedFold, subset, disjoint]
-  | cons a s ih =>
-    cases t with
-    | nil => simp at h
-    | cons b t =>
-      have hl : s.length = t.length := by simpa using h
-      cases a <;> cases b <;> simp only [signedFold, disjoint, subset, Bool.false_and,
-        Bool.true_and, Bool.not_false, Bool.not_true, Bool.false_or, Bool.true_or,
-        Bool.and_true, Bool.and_false, Bool.false_eq_true, ite_false]
-      · exact ih t hl
-      · exact ih t hl
-      · omega
-      · rw [fold_zero, ih t hl]; omega
+  rw [weightFold_eq s t (fun _ => z) h]
+  simp only [subset_iff,h,true_and]
+  cases miss s t <;> simp [weightFold]
 
-theorem subset_length (s t : Mask) (h : subset s t = true) : s.length = t.length := by
+theorem subset_length (s t : Mask) (h : subset s t = true) : s.length = t.length :=
+  ((subset_iff s t).mp h).1
+
+theorem disjoint_eq_subset_complement (s t : Mask) :
+    disjoint s t = subset s (t.map (! ·)) := by
   induction s generalizing t with
-  | nil => cases t <;> simp_all [subset]
+  | nil => cases t <;> rfl
   | cons a s ih =>
     cases t with
-    | nil => simp [subset] at h
+    | nil => rfl
+    | cons b t => cases a <;> cases b <;> simp [disjoint,subset,ih]
+
+theorem disjoint_length (s t : Mask) (h : disjoint s t = true) : s.length = t.length := by
+  rw [disjoint_eq_subset_complement] at h
+  simpa using subset_length s (t.map (! ·)) h
+
+theorem weight_miss (s t : Mask) (hl : s.length = t.length) :
+    weight s + miss t s = weight t + miss s t := by
+  induction s generalizing t with
+  | nil => cases t <;> simp_all [weight, miss]
+  | cons a s ih =>
+    cases t with
+    | nil => simp at hl
     | cons b t =>
-      have ht : subset s t = true := (Bool.and_eq_true_iff.mp h).2
-      simp [ih t ht]
+      have h := ih t (by simpa using hl)
+      cases a <;> cases b <;> simp [weight, miss] <;> omega
 
 theorem subset_weight (s t : Mask) (h : subset s t = true) : weight s ≤ weight t := by
-  induction s generalizing t with
-  | nil => simp [weight]
-  | cons a s ih =>
-    cases t with
-    | nil => simp [subset] at h
-    | cons b t =>
-      have ht := ih t (Bool.and_eq_true_iff.mp h).2
-      cases a <;> cases b <;> simp [subset] at h <;> simp [weight] at * <;> omega
+  obtain ⟨hl,hm⟩ := (subset_iff s t).mp h
+  have hw := weight_miss s t hl
+  omega
 
 theorem subset_eq (s t : Mask) (h : subset s t = true) (hw : weight s = weight t) : s = t := by
   induction s generalizing t with
@@ -133,17 +175,6 @@ theorem locality (u s t : Mask) (hs : subset u s = true) (ht : disjoint u t = tr
         have h := ih s t (Bool.and_eq_true_iff.mp hs).2 (Bool.and_eq_true_iff.mp ht).2
         cases a <;> cases b <;> cases c <;> simp [subset] at hs <;>
           simp [disjoint] at ht <;> simp [weight, miss] at * <;> omega
-
-theorem weight_miss (s t : Mask) (hl : s.length = t.length) :
-    weight s + miss t s = weight t + miss s t := by
-  induction s generalizing t with
-  | nil => cases t <;> simp_all [weight, miss]
-  | cons a s ih =>
-    cases t with
-    | nil => simp at hl
-    | cons b t =>
-      have h := ih t (by simpa using hl)
-      cases a <;> cases b <;> simp [weight, miss] <;> omega
 
 theorem distance_eq (s t : Mask) (hl : s.length = t.length) :
     hamming s t = miss s t + miss t s := by
@@ -196,25 +227,12 @@ theorem farHint_eq (db : List Mask) (s u : Mask) (d : Nat)
 theorem sum_unique (db : List Mask) (s : Mask) (value : Mask → Int)
     (hn : db.Nodup) (hm : s ∈ db) :
     (db.map fun t => if s = t then value t else 0).sum = value s := by
-  induction db with
-  | nil => simp at hm
-  | cons t db ih =>
-    have hn' := List.nodup_cons.mp hn
-    by_cases he : s = t
-    · subst t
-      have hz : (db.map fun t => if s = t then value t else 0).sum = 0 := by
-        have hmap : (db.map fun t => if s = t then value t else 0) = db.map (fun _ => 0) := by
-          apply List.map_congr_left
-          intro t ht
-          have hne : s ≠ t := fun he => hn'.1 (he ▸ ht)
-          simp [hne]
-        rw [hmap]
-        induction db with
-        | nil => rfl
-        | cons a l ih' => simp_all
-      simp [hz]
-    · have hm' : s ∈ db := by simpa [he] using hm
-      simp [he, ih hn'.2 hm']
+  have he : (db.map fun t => if s = t then value t else 0) =
+      db.map (fun t => if s == t then value s else 0) := by
+    apply List.map_congr_left
+    intro t _
+    by_cases h : s = t <;> simp [h]
+  rw [he,GIR.FiniteSums.sum_single _ _ _ hn hm]
 
 /-- Exact recovery for any duplicate-free database of equal-weight words.
     No access to values at near addresses occurs in decode. -/

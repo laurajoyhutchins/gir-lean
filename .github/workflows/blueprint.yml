@@ -37,6 +37,10 @@ jobs:
           test -s blueprint/web/index.html
           test -n "$(find blueprint/web -name '*dep_graph*.html' -size +0c -print -quit)"
           if grep -E 'LaTeX Warning: (There were undefined references|Citation .* undefined|Reference .* undefined)|Package .* Warning: Citation .* undefined' blueprint/print/print.log; then exit 1; fi
+      - name: Assemble research site
+        run: |
+          python3 blueprint/site/test_assemble.py
+          python3 blueprint/site/assemble.py --revision "$(git rev-parse HEAD)" --repository "${GITHUB_REPOSITORY}" --output "${RUNNER_TEMP}/gir-site"
       - name: Upload rendered blueprint
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -45,3 +49,33 @@ jobs:
             blueprint/print/print.pdf
             blueprint/web/
           if-no-files-found: error
+      - name: Upload landing page preview
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: research-site-preview
+          path: ${{ runner.temp }}/gir-site/
+          if-no-files-found: error
+      - name: Upload Pages artifact
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
+        with:
+          path: ${{ runner.temp }}/gir-site/
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: research-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy research site
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e

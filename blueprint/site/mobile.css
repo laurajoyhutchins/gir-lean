@@ -1,0 +1,16 @@
+/* Responsive additions to generated blueprint HTML; theorem content is untouched. */
+.gir-graph-help { display: none; }
+@media (max-width: 768px) {
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { min-width: 0; }
+  /* Wide formulas and tables remain readable rather than being clipped. */
+  pre, .displaymath, .equation, .align, .mathdisplay, mjx-container[display="true"] {
+    max-width: 100%; overflow-x: auto; overflow-y: hidden;
+  }
+  table { max-width: 100%; }
+  img { max-width: 100%; height: auto; }
+  a.lean_decl, code { overflow-wrap: anywhere; }
+  button, .modal, .lean_link { min-height: 44px; }
+  .gir-graph-help { display: block; margin: .75rem 1rem; font: 1rem/1.5 system-ui,sans-serif; }
+  .gir-graph-help a { display: inline-block; padding: .65rem 0; }
+}

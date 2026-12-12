@@ -1,0 +1,220 @@
+import GIR.RobustRetrieval.AdviceBound
+
+/-! Canonical distance-based retrieval coefficient. Inclusion-exclusion is
+a derivation of its closed form, not a second executable decoder. -/
+namespace GIR.Linear
+open GIR.RobustRetrieval
+
+private theorem weightFold_one (r : Nat) :
+    weightFold (r+1) (fun _ => 1) = 0 :=
+  Int.sub_self _
+
+private theorem weightFold_tail (r d : Nat) :
+    weightFold (r+1) (fun j => if d < j then 1 else 0) =
+      (-1 : Int)^(d+1) * (binom r d : Int) := by
+  induction r generalizing d with
+  | zero =>
+    cases d with
+    | zero => simp [weightFold, binom]
+    | succ d => simp [weightFold, binom, show ¬ d+1 < 1 by omega]
+  | succ r ih =>
+    cases d with
+    | zero =>
+      have hshift : (fun j : Nat => if 0 < 1+j then (1 : Int) else 0) =
+          (fun _ => 1) := by
+        funext j
+        simp
+      change weightFold (r+1) (fun j => if 0 < j then 1 else 0) -
+        weightFold (r+1) (fun j => if 0 < 1+j then 1 else 0) = _
+      rw [hshift, weightFold_one, ih 0]
+      simp [binom_zero]
+    | succ d =>
+      have hshift : (fun j : Nat => if d+1 < 1+j then (1 : Int) else 0) =
+          (fun j => if d < j then 1 else 0) := by
+        funext j
+        simp [show d+1 < 1+j ↔ d < j by omega]
+      change weightFold (r+1) (fun j => if d+1 < j then 1 else 0) -
+        weightFold (r+1) (fun j => if d+1 < 1+j then 1 else 0) = _
+      rw [hshift, ih (d+1), ih d]
+      rw [show binom (r+1) (d+1) = binom r d + binom r (d+1) by rfl]
+      rw [Int.natCast_add, Int.mul_add, Int.pow_succ (-1) (d+1)]
+      simp [Int.mul_neg, Int.neg_mul]
+      omega
+
+/-- The executable sign needs only one parity test, not integer powering. -/
+def tailSign (d : Nat) (z : Int) : Int := if d % 2 = 0 then -z else z
+
+theorem tailSign_eq (d : Nat) (z : Int) :
+    tailSign d z = (-1 : Int)^(d+1) * z := by
+  have hpow : (-1 : Int)^(d+1) = if d % 2 = 0 then -1 else 1 := by
+    induction d with
+    | zero => decide
+    | succ d ih =>
+      rw [Int.pow_succ, ih]
+      by_cases h : d % 2 = 0
+      · simp [h, show (d+1) % 2 ≠ 0 by omega]
+      · simp [h, show (d+1) % 2 = 0 by omega]
+  rw [hpow]
+  by_cases h : d % 2 = 0 <;> simp [tailSign, h]
+
+/-- The signed upper binomial tail depends only on distance and cutoff. -/
+def distanceCoefficient (r d : Nat) : Int :=
+  if r ≤ d then 0 else tailSign d ((statsRun (r-1) d).1 : Int)
+
+private theorem subsetCoefficient_zero_mismatched (s t : Mask) (d : Nat)
+    (h : s.length ≠ t.length) : signedFold s (fun u => if weight u ≤ d then 0 else
+      if disjoint u t && decide (d < miss s t) then 1 else 0) = 0 := by
+  rw [show signedFold s (fun u => if weight u ≤ d then (0 : Int) else
+        if disjoint u t && decide (d < miss s t) then 1 else 0) =
+      signedFold s (fun _ => 0) from ?_]
+  · exact fold_zero s
+  · apply fold_congr
+    intro u hu
+    have hdis : disjoint u t = false := by
+      have hlen := subset_length u s hu
+      cases hd : disjoint u t
+      · rfl
+      · exact False.elim (h (hlen.symm.trans (disjoint_length u t hd)))
+    simp [hdis]
+
+/-- Total closed-form coefficient, without a reference fallback. -/
+def coefficient (s t : Mask) (d : Nat) : Int :=
+  if s.length = t.length then distanceCoefficient (miss s t) d else 0
+
+theorem coefficient_eq_signedFold (s t : Mask) (d : Nat) :
+    coefficient s t d = signedFold s (fun u => if weight u ≤ d then 0 else
+      if disjoint u t && decide (d < miss s t) then 1 else 0) := by
+  by_cases hl : s.length = t.length
+  · by_cases h : miss s t ≤ d
+    · simp [coefficient, distanceCoefficient, hl, h, show ¬ d < miss s t by omega, fold_zero]
+    · have hd : d < miss s t := by omega
+      have he : (fun u : Mask => if weight u ≤ d then (0 : Int) else
+          if disjoint u t && decide (d < miss s t) then 1 else 0) =
+          (fun u => if disjoint u t then (if d < weight u then 1 else 0) else 0) := by
+        funext u
+        by_cases hu : weight u ≤ d
+        · have hn : ¬ d < weight u := by omega
+          simp [hu, hn]
+        · have hp : d < weight u := by omega
+          simp [hu, hp, hd]
+      rw [he, weightFold_eq s t (fun j => if d < j then 1 else 0) hl]
+      cases hr : miss s t with
+      | zero => omega
+      | succ r =>
+        have h' : ¬ r+1 ≤ d := by omega
+        rw [weightFold_tail]
+        simp [coefficient, distanceCoefficient, hl, hr, h', statsRun_correct, tailSign_eq]
+  · rw [subsetCoefficient_zero_mismatched s t d hl]
+    simp [coefficient, hl]
+
+theorem coefficient_zero_near (s t : Mask) (d : Nat) (h : miss s t ≤ d) :
+    coefficient s t d = 0 := by
+  simp [coefficient, distanceCoefficient, h]
+
+theorem coefficient_zero_mismatched (s t : Mask) (d : Nat)
+    (h : s.length ≠ t.length) : coefficient s t d = 0 := by
+  simp [coefficient, h]
+
+/-- Canonical closed form for the original mathematical coefficient. -/
+theorem coefficient_closed (s t : Mask) (d : Nat) :
+    coefficient s t d =
+      if s.length = t.length then
+        if miss s t ≤ d then 0 else (-1 : Int)^(d+1) * (binom (miss s t-1) d : Int)
+      else 0 := by
+  simp [coefficient, distanceCoefficient, tailSign_eq, statsRun_correct]
+
+/-- Exact absolute coefficient, including the zero branch. -/
+theorem coefficient_abs (s t : Mask) (d : Nat) :
+    (coefficient s t d).natAbs =
+      if s.length = t.length ∧ d < miss s t then binom (miss s t-1) d else 0 := by
+  by_cases hl : s.length = t.length
+  · by_cases hd : d < miss s t
+    · have h : ¬ miss s t ≤ d := by omega
+      simp [coefficient, distanceCoefficient, hl, hd, h, statsRun_correct, tailSign]
+      split <;> simp
+    · have h : miss s t ≤ d := by omega
+      simp [coefficient, distanceCoefficient, hl, hd, h]
+  · simp [coefficient, hl]
+
+theorem coefficient_nonzero_iff (s t : Mask) (d : Nat) :
+    coefficient s t d ≠ 0 ↔ s.length = t.length ∧ d < miss s t := by
+  have he := coefficient_abs s t d
+  by_cases h : s.length = t.length ∧ d < miss s t
+  · have hp := binom_pos (miss s t-1) d (by omega : d ≤ miss s t-1)
+    simp [h] at he ⊢
+    omega
+  · simp [h] at he ⊢
+    omega
+
+/-- Nonzero coefficients share the same parity sign. -/
+theorem coefficient_signed_magnitude (s t : Mask) (d : Nat) :
+    coefficient s t d = tailSign d ((coefficient s t d).natAbs : Int) := by
+  by_cases hl : s.length = t.length <;> by_cases hd : miss s t ≤ d <;>
+    by_cases hp : d % 2 = 0 <;> simp [coefficient, distanceCoefficient, tailSign, hl, hd, hp]
+
+/-- Equal-weight, equal-width masks give a symmetric coefficient matrix. -/
+theorem coefficient_symmetric (s t : Mask) (d : Nat)
+    (hl : s.length = t.length) (hw : weight s = weight t) :
+    coefficient s t d = coefficient t s d := by
+  have h := weight_miss s t hl
+  have hm : miss s t = miss t s := by omega
+  unfold coefficient
+  rw [ite_eq_left hl, ite_eq_left hl.symm, hm]
+
+/-- Binomial bound expressed in the actual directed distance, not mask width. -/
+theorem coefficient_abs_le_distance (s t : Mask) (d : Nat) :
+    (coefficient s t d).natAbs ≤ 2^(miss s t-1) := by
+  rw [coefficient_abs]
+  split
+  · simpa only [statsRun_correct] using (statsRun_bounds (miss s t-1) d).1
+  · exact Nat.zero_le _
+
+theorem miss_le_weight (s t : Mask) : miss s t ≤ weight s := by
+  induction s generalizing t with
+  | nil => cases t <;> simp [miss, weight]
+  | cons a s ih =>
+    cases t with
+    | nil => simp [miss]
+    | cons b t =>
+      have h := ih t
+      cases a <;> cases b <;> simp [miss, weight] <;> omega
+
+theorem weight_le_width (s : Mask) : weight s ≤ s.length := by
+  induction s with
+  | nil => decide
+  | cons a s ih => cases a <;> simp [weight] <;> omega
+
+/-- For a weight-k retrieval address the nonzero magnitude is at most
+2^(k-1), independently of the ambient mask width. -/
+theorem coefficient_abs_le_weight (s t : Mask) (d : Nat) :
+    (coefficient s t d).natAbs ≤ 2^(weight s-1) :=
+  Nat.le_trans (coefficient_abs_le_distance s t d)
+    (Nat.pow_le_pow_right (by decide) (Nat.sub_le_sub_right (miss_le_weight s t) 1))
+
+theorem coefficient_abs_le_width (s t : Mask) (d : Nat) :
+    (coefficient s t d).natAbs ≤ 2^s.length :=
+  Nat.le_trans (coefficient_abs_le_weight s t d)
+    (Nat.pow_le_pow_right (by decide) (Nat.le_trans (Nat.sub_le _ _) (weight_le_width s)))
+
+#print axioms coefficient_abs_le_weight
+#print axioms coefficient_abs_le_width
+
+#print axioms coefficient_abs_le_distance
+
+#print axioms coefficient_zero_mismatched
+#print axioms coefficient_closed
+#print axioms coefficient_abs
+#print axioms coefficient_nonzero_iff
+#print axioms coefficient_signed_magnitude
+#print axioms coefficient_symmetric
+
+example : coefficient [true,true,true] [false,false,false] 0 = -1 := by decide
+example : coefficient [true,true,true] [false,false,false] 1 = 2 := by decide
+example : coefficient [true,true,true] [false,false,false] 2 = -1 := by decide
+example : coefficient [true,true,true] [false,false,false] 3 = 0 := by decide
+example : coefficient [true,true] [false,true] 0 = -1 := by decide
+example : coefficient [true,false] [false] 0 = 0 := by decide
+example : coefficient [] [] 0 = 0 := by decide
+
+#print axioms coefficient_eq_signedFold
+end GIR.Linear

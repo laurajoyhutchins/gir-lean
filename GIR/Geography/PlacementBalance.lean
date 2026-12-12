@@ -39,33 +39,45 @@ theorem count_interval (n l h : Nat) (hl : l ≤ h) :
     simp only [List.countP_cons, List.countP_nil, Nat.zero_add, decide_eq_true_eq]
     split <;> omega
 
+/-- Exact count on an integral number of full periods. -/
+theorem count_full_periods (p : Nat → Bool) (K r : Nat)
+    (hp : ∀ j, p (K+j) = p j) :
+    (List.range (K*r)).countP p = r*(List.range K).countP p := by
+  induction r with
+  | zero => simp
+  | succ r ih =>
+    rw [Nat.mul_succ, Nat.add_comm (K*r) K, List.range_add, List.countP_append,List.countP_map]
+    have he : (List.range (K*r)).countP (p ∘ (K+·)) = (List.range (K*r)).countP p := by
+      apply List.countP_congr
+      intro j _
+      exact Iff.of_eq (congrArg (· = true) (hp j))
+    rw [he,ih,Nat.succ_mul,Nat.add_comm]
+
+/-- Periodic counting is exact on complete periods; the remainder is a prefix
+of one further period. -/
+theorem count_period_remainder (p : Nat → Bool) (K n : Nat) (_hK : 0 < K)
+    (hp : ∀ j, p (K+j) = p j) :
+    (List.range n).countP p = (n/K)*(List.range K).countP p +
+      (List.range (n%K)).countP p := by
+  have shift (r j : Nat) : p (K*r+j) = p j := by
+    induction r with
+    | zero => simp
+    | succ r ih => rw [Nat.mul_succ, show K*r+K+j = K+(K*r+j) by omega, hp, ih]
+  have he : (List.range n).countP p = (List.range (K*(n/K)+n%K)).countP p :=
+    congrArg (List.countP p ∘ List.range) (Nat.div_add_mod n K).symm
+  rw [he,List.range_add,List.countP_append,List.countP_map,count_full_periods p K (n/K) hp]
+  congr 1
+  apply List.countP_congr
+  intro j _
+  exact Iff.of_eq (congrArg (· = true) (shift (n/K) j))
+
 theorem count_period (p : Nat → Bool) (K n : Nat) (hK : 0 < K)
     (hp : ∀ j, p (K+j) = p j) :
     (List.range n).countP p ≤ (n/K)*(List.range K).countP p + K := by
-  induction n using Nat.strongRecOn with
-  | ind n ih =>
-    by_cases hn : n < K
-    · rw [Nat.div_eq_of_lt hn, Nat.zero_mul, Nat.zero_add]
-      exact Nat.le_trans List.countP_le_length (by simpa using Nat.le_of_lt hn)
-    · have hn' : K ≤ n := by omega
-      have he : n = K+(n-K) := by omega
-      have hdiv : n/K = (n-K)/K+1 := by
-        calc
-          n/K = ((n-K)+K*1)/K := by congr 1; omega
-          _ = (n-K)/K+1 := Nat.add_mul_div_left _ _ hK
-      have hcount : (List.range n).countP p = (List.range K).countP p +
-          (List.range (n-K)).countP (p ∘ (K+·)) := by
-        exact (congrArg (List.countP p) (congrArg List.range he)).trans (by
-          rw [List.range_add, List.countP_append, List.countP_map])
-      have hm : (List.range (n-K)).countP (p ∘ (K+·)) =
-          (List.range (n-K)).countP p := by
-        apply List.countP_congr
-        intro j _
-        exact Iff.of_eq (congrArg (· = true) (hp j))
-      rw [hcount,hm,hdiv,Nat.add_mul,Nat.one_mul]
-      have hh := ih (n-K) (by omega)
-      omega
-
+  rw [count_period_remainder p K n hK hp]
+  have h : (List.range (n%K)).countP p ≤ n%K := by simpa using (List.countP_le_length (l := List.range (n%K)) (p := p))
+  have hm := Nat.mod_lt n hK
+  omega
 
 theorem vertexColor_get (g u j a : Nat) (ha : a < u) :
     (vertexColor g u j)[a]! = (j/g^a)%g := by
@@ -183,35 +195,16 @@ theorem pred_type_count (g u : Nat) (rows : List (List Nat)) (T : List Address)
 #print axioms pred_type_count
 
 
-/-- Sharper period bound for the count of a whole address within a type. -/
+/-- The incomplete period contributes at most one complete period. -/
 theorem count_period_ceil (p : Nat → Bool) (K n : Nat) (hK : 0 < K)
     (hp : ∀ j, p (K+j) = p j) :
     (List.range n).countP p ≤ (n/K+1)*(List.range K).countP p := by
-  induction n using Nat.strongRecOn with
-  | ind n ih =>
-    by_cases hn : n < K
-    · rw [Nat.div_eq_of_lt hn, Nat.zero_add, Nat.one_mul]
-      have h : K = n+(K-n) := by omega
-      have he := congrArg (List.countP p) (congrArg List.range h)
-      rw [List.range_add, List.countP_append] at he
-      omega
-    · have he : n = K+(n-K) := by omega
-      have hdiv : n/K = (n-K)/K+1 := by
-        calc
-          n/K = ((n-K)+K*1)/K := by congr 1; omega
-          _ = (n-K)/K+1 := Nat.add_mul_div_left _ _ hK
-      have hcount : (List.range n).countP p = (List.range K).countP p +
-          (List.range (n-K)).countP (p ∘ (K+·)) := by
-        exact (congrArg (List.countP p) (congrArg List.range he)).trans (by
-          rw [List.range_add, List.countP_append, List.countP_map])
-      have hm : (List.range (n-K)).countP (p ∘ (K+·)) =
-          (List.range (n-K)).countP p := by
-        apply List.countP_congr
-        intro j _
-        exact Iff.of_eq (congrArg (· = true) (hp j))
-      rw [hcount,hm,hdiv,Nat.add_mul,Nat.one_mul]
-      have hh := ih (n-K) (by omega)
-      omega
+  rw [count_period_remainder p K n hK hp, Nat.add_mul, Nat.one_mul]
+  have hm := Nat.mod_lt n hK
+  have h : K = n%K + (K-n%K) := by omega
+  have he := congrArg (List.countP p) (congrArg List.range h)
+  rw [List.range_add,List.countP_append] at he
+  omega
 
 theorem digits_injective (g u i j : Nat) (hg : 0 < g) (hi : i < g^u) (hj : j < g^u)
     (h : digits g u i = digits g u j) : i = j := by
@@ -244,17 +237,23 @@ theorem count_unique_range (p : Nat → Bool) (n : Nat)
     · have hh := ih (fun i j hi hj => h i j (by omega) (by omega))
       omega
 
-theorem fullAddress_count_bound (g u n : Nat) (w : Address) (hg : 0 < g) :
-    (List.range n).countP (fun j => vertexColor g u j == w) ≤ n/(g^u)+1 := by
+/-- Ceiling rather than floor-plus-one: no slack when n is a full period. -/
+theorem fullAddress_count_ceil (g u n : Nat) (w : Address) (hg : 0 < g) :
+    (List.range n).countP (fun j => vertexColor g u j == w) ≤ (n+g^u-1)/(g^u) := by
   let K := g^u
   let p := fun j => vertexColor g u j == w
+  let r := (n+K-1)/K
   have hK : 0 < K := Nat.pow_pos hg
+  have hcover : n ≤ K*r := by
+    have he := Nat.div_add_mod (n+K-1) K
+    have hm := Nat.mod_lt (n+K-1) hK
+    dsimp [r]
+    omega
   have hp : ∀ j, p (K+j) = p j := by
     intro j
     dsimp [p,vertexColor,K]
-    rw [Nat.add_mod, Nat.mod_self, Nat.zero_add, Nat.mod_mod]
-  have hb := count_period_ceil p K n hK hp
-  have ho : (List.range K).countP p ≤ 1 := by
+    rw [Nat.add_mod,Nat.mod_self,Nat.zero_add,Nat.mod_mod]
+  have hone : (List.range K).countP p ≤ 1 := by
     apply count_unique_range
     intro i j hi hj hpi hpj
     have he : vertexColor g u i = vertexColor g u j :=
@@ -262,7 +261,21 @@ theorem fullAddress_count_bound (g u n : Nat) (w : Address) (hg : 0 < g) :
     unfold vertexColor at he
     rw [Nat.mod_eq_of_lt hi,Nat.mod_eq_of_lt hj] at he
     exact digits_injective g u i j hg hi hj he
-  exact Nat.le_trans hb (by simpa using Nat.mul_le_mul_left (n/K+1) ho)
+  have hfull := count_full_periods p K r hp
+  have hmono : (List.range n).countP p ≤ (List.range (K*r)).countP p := by
+    have he : K*r = n+(K*r-n) := by omega
+    rw [he,List.range_add,List.countP_append]
+    omega
+  exact Nat.le_trans hmono (hfull ▸ (by simpa using Nat.mul_le_mul_left r hone))
+
+theorem fullAddress_count_bound (g u n : Nat) (w : Address) (hg : 0 < g) :
+    (List.range n).countP (fun j => vertexColor g u j == w) ≤ n/(g^u)+1 := by
+  have h := fullAddress_count_ceil g u n w hg
+  have hK : 0 < g^u := Nat.pow_pos hg
+  have he : n+g^u-1 ≤ n+g^u := by omega
+  apply Nat.le_trans h (Nat.le_trans (Nat.div_le_div_right he) ?_)
+  have heq : (n+g^u)/g^u = n/g^u+1 := by simpa using Nat.add_mul_div_left n 1 hK
+  rw [heq]; exact Nat.le_refl _
 
 /-- Each reader type is assigned to every full address at most
     floor(type population / g^u)+1 times by the existing predColors rank. -/

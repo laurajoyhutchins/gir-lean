@@ -1,0 +1,924 @@
+{
+  "target": "GIR.Complexity.Composition.PolyTFinalTheorem",
+  "theorem": "GIR.Complexity.PolyTFinalTheorem.theMachine_accepts",
+  "lean": "4.34.1",
+  "local_qualification": "229 of 229 source closure modules; no sorryAx; archived local evidence, independent CI pending",
+  "sources": [
+    {
+      "path": "research/contract/FrozenContract.lean",
+      "gitBlob": "bd54042d52ac860bbdb40159af1f77576ea04055"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/TM/Run.lean",
+      "gitBlob": "733c33018cfa886de2b694a4389d21a44403338f"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/TM/Frag.lean",
+      "gitBlob": "8b1025a6039178e133c72bbf8ca03d1ee6852d08"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/TM/Tree.lean",
+      "gitBlob": "83de5b643c92ae007a072696609a0ae6b0dc3a76"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/TM/Stacks.lean",
+      "gitBlob": "2c7559448914c18e1e2b68e242d545da7d900ae7"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Machine/Lift.lean",
+      "gitBlob": "025223a56a6ecaf2eb7471e7ab30b50f15166d8f"
+    },
+    {
+      "path": "GIR/Complexity/Composition/BooleanStackLowering.lean",
+      "gitBlob": "b09c0a55da645d935a55fccd24e2267bb75cb480"
+    },
+    {
+      "path": "vendor/anthropic/ThreeSatStatement.lean",
+      "gitBlob": "83b93a0bc6c13dcad3b2271a96043bf7e1beb3b6"
+    },
+    {
+      "path": "vendor/anthropic/NetworkStatements.lean",
+      "gitBlob": "c5e5cb37c94abf32abdcbaa63698939c0ce81da3"
+    },
+    {
+      "path": "vendor/anthropic/StepMachineStatements.lean",
+      "gitBlob": "30a1272b9de23707476bdefc8e28b070b0ce7ab7"
+    },
+    {
+      "path": "vendor/anthropic/StepMachines/Prog/Stepped.lean",
+      "gitBlob": "00c3a89e9e5d3c1fc0b0171908ace4209c29c983"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Enc.lean",
+      "gitBlob": "79d5b5ee29919b667fbd9c4c13b7df7f1ac67e49"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/TM/Rename.lean",
+      "gitBlob": "c3e572a31d4f44013eb4707b724ece3425119ae7"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/TM/Move.lean",
+      "gitBlob": "c6af4c0582808cebd214c492814d87639cd1bdd5"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/TM/Ops.lean",
+      "gitBlob": "0533348d84500c9a4f9d117fd21221967cd5768f"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Bound.lean",
+      "gitBlob": "6ba5402da109da0b2bf708d27e7ce0a442074922"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/PolyT.lean",
+      "gitBlob": "930a8baf352cab6a466081b9bfb846172cbef832"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/EncLemmas.lean",
+      "gitBlob": "c6f00e5f2b8adf6e140582d0a075ca49f90f3029"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Machine/Host.lean",
+      "gitBlob": "5a832eb10cbd0ac3f1f2b142bd4e7972d653ae51"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Closure/Basic.lean",
+      "gitBlob": "db6a648e16fe55f42628bae5463bc14d0eaeaff9"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Closure/Cases.lean",
+      "gitBlob": "826b13ae38da2064a34ccd8cdad39fa12481659c"
+    },
+    {
+      "path": "vendor/anthropic/GIRHostTerminal.lean",
+      "gitBlob": "619ca5e0c5bf5970588a9c6cc5ea3d145e6c9a3c"
+    },
+    {
+      "path": "vendor/anthropic/GIRHostSize.lean",
+      "gitBlob": "f12538cb69a9ca4d798fa5280eb069da7fb250be"
+    },
+    {
+      "path": "vendor/anthropic/GIRHostResult.lean",
+      "gitBlob": "152c2041e3bacc96c4cd762481716a008b548333"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTWordOutput.lean",
+      "gitBlob": "ca7d7beda1a6ee9e79cc06fdaf68c712fbfc4924"
+    },
+    {
+      "path": "GIR/Complexity/Composition/ContractMachine.lean",
+      "gitBlob": "237b81dfb83cac614d5ca31e580ffa2c479c5d16"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Closure/Fold.lean",
+      "gitBlob": "a066a3fe908b6408810cb4922b294b210f149de9"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/Bool.lean",
+      "gitBlob": "2ef2d556bfc1d14e3f973832a4b6d64167b32adc"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/List1.lean",
+      "gitBlob": "75bfec0eef4c91233113d057a0320c9395b1bd4a"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/List1b.lean",
+      "gitBlob": "555736e0b6b3bf5902f8989236867d579fcaa028"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/Nat1.lean",
+      "gitBlob": "0394df48b890544f55fbc5b8eadc7751e24dc0ce"
+    },
+    {
+      "path": "GIR/Complexity/Composition/ContractAnswer.lean",
+      "gitBlob": "e7e720e05f2dd6eea3b4a06c9a1c67c3c4682979"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/Nat1b.lean",
+      "gitBlob": "7e580117110c0ff6d62c941d86ed3aaa2a276265"
+    },
+    {
+      "path": "vendor/anthropic/Groundwork/Net/Defs.lean",
+      "gitBlob": "e927df137cf9c335d46656ae57c20bb96ace178d"
+    },
+    {
+      "path": "vendor/anthropic/StepMachines/Prog/Chunks.lean",
+      "gitBlob": "2ab3e7e9d6bd0bf471d56e322e6cd4f2c800dd19"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/List2.lean",
+      "gitBlob": "3957a2374a6cf88fb808c2fc3b34bf2dc4a156c7"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/List3.lean",
+      "gitBlob": "3005609ef44d7d61ddeded2ec15b1a5ebcdae342"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTFrozenLowering.lean",
+      "gitBlob": "60549d2f14c25d0b3eed469c6999b9245b35cead"
+    },
+    {
+      "path": "GIR/CNF/Syntax.lean",
+      "gitBlob": "1a59afe4f8565f8d68ae2c9f38f9b3a78b701442"
+    },
+    {
+      "path": "GIR/Foundations/ResourceFold.lean",
+      "gitBlob": "81dada74292c41945d113742b6bd33105b053edb"
+    },
+    {
+      "path": "GIR/Algebra/Polynomial.lean",
+      "gitBlob": "d59d1ada57d10689fc87070dee37f0ace6818701"
+    },
+    {
+      "path": "GIR/Algebra/Evaluation.lean",
+      "gitBlob": "09a4d5069428323958ce99345b462524e9fb2707"
+    },
+    {
+      "path": "GIR/Algebra/Interpretation.lean",
+      "gitBlob": "a46bc3e90b8167005168f72c6825762304c83522"
+    },
+    {
+      "path": "GIR/Foundations/BitWords.lean",
+      "gitBlob": "a752a91357d75a1c40360cae861921a34618716e"
+    },
+    {
+      "path": "GIR/Scheme/Definition.lean",
+      "gitBlob": "aa02b155857ea5913f27244a33d4168520e603f1"
+    },
+    {
+      "path": "GIR/RobustRetrieval/RobustRetrieval.lean",
+      "gitBlob": "84296f169d1e50184ff8826bc22e22bb70e983f6"
+    },
+    {
+      "path": "GIR/RobustRetrieval/RobustRetrievalTable.lean",
+      "gitBlob": "21564642be01692a8a171192bac9736dc24bc0bc"
+    },
+    {
+      "path": "GIR/Foundations/FixedBlocks.lean",
+      "gitBlob": "7216d178fb317e8a986b0f4e90ffe5ef7de0407c"
+    },
+    {
+      "path": "GIR/RobustRetrieval/RobustRetrievalPacket.lean",
+      "gitBlob": "2eb44ea1547192a59fae39f9a74905b24d1a38f0"
+    },
+    {
+      "path": "GIR/RobustRetrieval/Binomial.lean",
+      "gitBlob": "dee99fd5b24abfce09c4a45254d5f57b4380d867"
+    },
+    {
+      "path": "GIR/RobustRetrieval/AdviceBound.lean",
+      "gitBlob": "efa4a4e1749805b025faaebb126c9a5d3808b95b"
+    },
+    {
+      "path": "GIR/Geography/Embedding.lean",
+      "gitBlob": "94587e6801aad7f2322cceeeef48895b50065605"
+    },
+    {
+      "path": "GIR/RobustRetrieval/Coefficient.lean",
+      "gitBlob": "e7a24ceda21dd7378a452a4f602aedd5d4b29c1e"
+    },
+    {
+      "path": "GIR/RobustRetrieval/Constant.lean",
+      "gitBlob": "63123ae2515c67e2479359206acaf18be1af1645"
+    },
+    {
+      "path": "GIR/RobustRetrieval/Linear.lean",
+      "gitBlob": "28c88098c3d7aaba46d1d7eeede94341224d189a"
+    },
+    {
+      "path": "GIR/Geography/Prepared.lean",
+      "gitBlob": "724c9a258a722468c484559eddaf81f13e5b258d"
+    },
+    {
+      "path": "GIR/Complexity/Geography/PolyTOccupiedCopies.lean",
+      "gitBlob": "6192b2ebc7add5748422fb71f57b3058a470b13a"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/Nat2.lean",
+      "gitBlob": "f0713cd2ba11d1f9c5f96fb1ab4ff2fce04b8dca"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/Int.lean",
+      "gitBlob": "54bb051a40ef6d280ddea9b5afb3fd98556b9478"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/Unary.lean",
+      "gitBlob": "1ab5fee7ba72b5e261b8fe6d94e900ad64c50f62"
+    },
+    {
+      "path": "GIR/Complexity/Geography/PolyTRetrievalCoefficient.lean",
+      "gitBlob": "61ca86573c5d1b92f648aa9c3d5aa996960f0b2d"
+    },
+    {
+      "path": "GIR/Complexity/Geography/PolyTIncidenceProduction.lean",
+      "gitBlob": "00126721855c55a9d7d14fd13e9cb72b95da9a60"
+    },
+    {
+      "path": "GIR/SAT/Sparsification/ListSyntax.lean",
+      "gitBlob": "b9be64667f576b142baab8b0a1f3d0c000478f24"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTSparsificationSyntax.lean",
+      "gitBlob": "94ff3f3f58fd2235aea3031b4244fb77de930dd3"
+    },
+    {
+      "path": "GIR/SAT/Sparsification/ListPriority.lean",
+      "gitBlob": "65ddb741c0c9946d1c895e29f07dae75e9463314"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTSparsificationPriority.lean",
+      "gitBlob": "5d7ffdd2dbe8b4e171ac61f9db82b553b94be7d8"
+    },
+    {
+      "path": "GIR/Complexity/Parameters/Scale.lean",
+      "gitBlob": "1274baf9fb1fe67cded0504cd3094e83fc3bd746"
+    },
+    {
+      "path": "GIR/Complexity/Parameters/SparsificationThreshold.lean",
+      "gitBlob": "195c12f7376b67ee48dbe0e4aeab31eaec3c19e5"
+    },
+    {
+      "path": "GIR/Complexity/Geography/PolyTPlacementArithmetic.lean",
+      "gitBlob": "1a940b2aed8bb4668156c74ff806a5fa36453e43"
+    },
+    {
+      "path": "GIR/Complexity/Geography/PolyTSlotAllocation.lean",
+      "gitBlob": "0e7c938ac0f13c67d6bcbe732db93d4f7760d585"
+    },
+    {
+      "path": "GIR/Complexity/Geography/PolyTScheduledWidth.lean",
+      "gitBlob": "6400cc381ab44382073be7967e97eb6d4cc79755"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTSparsificationSchedule.lean",
+      "gitBlob": "406b185cd00601754f18d4afc0900d766ef175be"
+    },
+    {
+      "path": "GIR/Complexity/Asymptotics/UniformGrowth.lean",
+      "gitBlob": "aa54e3cb43ec07b1f129e54f6e06cdae0b3eb5db"
+    },
+    {
+      "path": "GIR/Complexity/Asymptotics/VisitEnvelope.lean",
+      "gitBlob": "86532515799dfdcb19a6db88b4b4beed7ecf9d74"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTVisitComposition.lean",
+      "gitBlob": "464965fc149764e919ea4eb10de7c9eb929458f6"
+    },
+    {
+      "path": "vendor/anthropic/StepMachines/Prog/Range.lean",
+      "gitBlob": "1b54d07dbd1e21ef1cffed92f9f3c296157b04ce"
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Poly/IsPoly.lean",
+      "gitBlob": "62947b8e58187711f01595daee48c4aaf8e9715b"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTDFS.lean",
+      "gitBlob": "6ac32474f9c90fe9cb8be7cb97445cabe3d8b086"
+    },
+    {
+      "path": "vendor/OAI/Algorithms/SubexponentialSAT/LeanCompat.lean",
+      "gitBlob": "8b575109a9ceb5ecfea9e4b05988f0683f1e372e"
+    },
+    {
+      "path": "vendor/OAI/Algorithms/SubexponentialSAT/SAT.lean",
+      "gitBlob": "57c0095555374d368279b7438073cf01a2fd80e5"
+    },
+    {
+      "path": "vendor/OAI/Algorithms/SubexponentialSAT/SunflowerBranch.lean",
+      "gitBlob": "388d85e76597ad059ee5890b51c238f9f75680fc"
+    },
+    {
+      "path": "vendor/OAI/Algorithms/SubexponentialSAT/ExecCNF.lean",
+      "gitBlob": "e60f4d986bbff369b486d42f02bba5227db418cc"
+    },
+    {
+      "path": "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointSparsify.lean",
+      "gitBlob": "a27c236f92f75a54761f6990f44e762483ef85e6"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTSparsificationTransport.lean",
+      "gitBlob": "62f22d44e67eb04fd302ebb9419b5b4b4898e199"
+    },
+    {
+      "path": "vendor/OAI/Algorithms/SubexponentialSAT/Encoding.lean",
+      "gitBlob": "bab12bed68e63982354002c7daa81f462e7beb1a"
+    },
+    {
+      "path": "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparsePriority.lean",
+      "gitBlob": "2df6b343db6706134e409cf9e0035ed7391757af"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTTypedPriority.lean",
+      "gitBlob": "11f9a61305a9ca94c2d2c4c52d33c835a7484ffb"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTPriorityTransport.lean",
+      "gitBlob": "d103c94534226873b9c8c19805e2f211495f2d86"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTBranchTransport.lean",
+      "gitBlob": "82c5afca79bce0f22ee19d260f646cbeb4aff40e"
+    },
+    {
+      "path": "vendor/OAI/Algorithms/SubexponentialSAT/ParameterOrder.lean",
+      "gitBlob": "1af4a4b1d6d235f3edc5e467220ba27b456c05b9"
+    },
+    {
+      "path": "vendor/OAI/Algorithms/SubexponentialSAT/SparsificationConstants.lean",
+      "gitBlob": "f27652e73d2527edaf37aa36da888d8462aeab68"
+    },
+    {
+      "path": "vendor/OAI/Algorithms/SubexponentialSAT/BranchTree.lean",
+      "gitBlob": "c2348078e654dcd8ff1a3fbac684ef1a7acf8f54"
+    },
+    {
+      "path": "vendor/OAI/Algorithms/SubexponentialSAT/Sunflower.lean",
+      "gitBlob": "a59bf9769a2bd1f219e29ffc9685f060a5eb20ed"
+    },
+    {
+      "path": "vendor/OAI/Algorithms/SubexponentialSAT/InsertionInvariant.lean",
+      "gitBlob": "d47e6911cccec2c6d56592a3d5c1f3ecb55b2104"
+    },
+    {
+      "path": "vendor/OAI/Algorithms/SubexponentialSAT/RemovalCharging.lean",
+      "gitBlob": "de3f44453783303663439118189a47918a60bde3"
+    },
+    {
+      "path": "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseCharging.lean",
+      "gitBlob": "d1824bfc145c983d173ab4221209b7a1c53b8ec5"
+    },
+    {
+      "path": "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseBudget.lean",
+      "gitBlob": "3677753d962ad538efca9704f74d1edbf6578be7"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTDFSDerivation.lean",
+      "gitBlob": "fe3ff7f89752f9f51440c72e5962b501744ae6ab"
+    },
+    {
+      "path": "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/CountModel.lean",
+      "gitBlob": "a74ca996d6e2ea1b031eeb7511252a0ea7f6bca3"
+    },
+    {
+      "path": "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/CNFNormalize.lean",
+      "gitBlob": "ef06070f3066e2c76aa5bbbcc6ad8f2f7e415a97"
+    },
+    {
+      "path": "GIR/SAT/Sparsification/Bridge.lean",
+      "gitBlob": "b69a0555403f4a4a8a691aa69cce84366113ac88"
+    },
+    {
+      "path": "GIR/SAT/Sparsification/RawModelCount.lean",
+      "gitBlob": "7a1d08673a513e60f1b7235403c5b3acd5dba9f6"
+    },
+    {
+      "path": "GIR/CNF/Semantics.lean",
+      "gitBlob": "d5b6896703b7d5f19777096e267a8d70452e578e"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTDFSOrbit.lean",
+      "gitBlob": "5c0d1aec7df08fb804e21278f00505b329fa40e8"
+    },
+    {
+      "path": "GIR/SAT/Reduction.lean",
+      "gitBlob": "4048ba49e948c93773274131592cfcf974bc6745"
+    },
+    {
+      "path": "GIR/SAT/Sparsification/Density.lean",
+      "gitBlob": "f24a11972be512921e26e0b55cbf99d572d01741"
+    },
+    {
+      "path": "GIR/SAT/Sparsification/TerminalRows.lean",
+      "gitBlob": "204f9205c8b2ab80eb0264500fa89667ae6ecd61"
+    },
+    {
+      "path": "GIR/SAT/AssignmentTransport.lean",
+      "gitBlob": "de14f0872a76c88c7aac3b3a4279effa8896c6cd"
+    },
+    {
+      "path": "GIR/SAT/OccurrenceMultiplicity.lean",
+      "gitBlob": "4feeb1f6541ea1731f622ed9c28ec3fc384111f7"
+    },
+    {
+      "path": "GIR/SAT/OccurrenceNumbering.lean",
+      "gitBlob": "673e7cc3f471f87ed46669f7ee9a2f4996daa4d5"
+    },
+    {
+      "path": "GIR/SAT/OccurrenceBounds.lean",
+      "gitBlob": "aa556e3f6a1497a5fe0d2533e202fe721c0fd82d"
+    },
+    {
+      "path": "GIR/SAT/Sparsification/TerminalAdmission.lean",
+      "gitBlob": "383ded55e7645336948f9b8d212c3d6b059ad87a"
+    },
+    {
+      "path": "GIR/Complexity/Parameters/SparsificationSchedule.lean",
+      "gitBlob": "834934f69e7caddcdbfba36a025ceec3ffc8994d"
+    },
+    {
+      "path": "GIR/Geography/PlacementBalance.lean",
+      "gitBlob": "05200ef359bb54af41b28c6bc84e19aca5c89eb2"
+    },
+    {
+      "path": "GIR/Geography/IncidenceBalance.lean",
+      "gitBlob": "326b9ce601907dbb39db493d3c5b51442fabacf1"
+    },
+    {
+      "path": "GIR/Geography/PlacementAdmission.lean",
+      "gitBlob": "31fa2d2e1c5eb28fb0d558733149674938140709"
+    },
+    {
+      "path": "GIR/Geography/PreparedSupport.lean",
+      "gitBlob": "0a5a296db701f6ce9e00108e7e9f96eba75801a9"
+    },
+    {
+      "path": "GIR/Geography/MarkedRetrieval.lean",
+      "gitBlob": "e4989b4d2d822dc58fabae52763c2754429b9892"
+    },
+    {
+      "path": "GIR/Foundations/OccupiedLookup.lean",
+      "gitBlob": "e954f4a0535c50e2b9f37f724601d371bdd38b37"
+    },
+    {
+      "path": "GIR/Foundations/IndexedBlocks.lean",
+      "gitBlob": "d5427f381587acc472625098cc64c1d8ae595d51"
+    },
+    {
+      "path": "GIR/Geography/PreparedRetrieval.lean",
+      "gitBlob": "0a216fa094063d76bb5a1ace66648b3c8c42c2aa"
+    },
+    {
+      "path": "GIR/Geography/SmallInstance.lean",
+      "gitBlob": "ba82ca8bccb618e25de8619981b5db5c49d3d845"
+    },
+    {
+      "path": "GIR/Geography/AdviceContract.lean",
+      "gitBlob": "efff6829c3e3f3c35c9579fc6635027f9c2c009d"
+    },
+    {
+      "path": "GIR/Geography/OccupiedCodec.lean",
+      "gitBlob": "32c09f903fc8ca96700c3b775ec0c092d429ca65"
+    },
+    {
+      "path": "GIR/Geography/UnifiedScheme.lean",
+      "gitBlob": "6a0a378be4e6ef266ab03e43cd9d39b79dd835aa"
+    },
+    {
+      "path": "GIR/Complexity/Parameters/UniformParameters.lean",
+      "gitBlob": "0349ef2c7051852b65a79cc8540b82994ca1cb81"
+    },
+    {
+      "path": "GIR/Algebra/OwnershipQuotient.lean",
+      "gitBlob": "181e4815971d5a8b9128d21bd82bdffe46e15f54"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTScheduledArithmetic.lean",
+      "gitBlob": "ae7d581b2a6cf95569a08ff92a11d2617988c0ba"
+    },
+    {
+      "path": "GIR/Counting/SchemeCounter.lean",
+      "gitBlob": "23818685ca9f6e9c834292d94c6a8bd22305f13a"
+    },
+    {
+      "path": "GIR/Scheme/Validity.lean",
+      "gitBlob": "39192faed569f991cc8c0e0eea10a55df18dc04d"
+    },
+    {
+      "path": "GIR/Scheme/AdviceDomain.lean",
+      "gitBlob": "d41514b232da23f805a3766380d722cc6cd56707"
+    },
+    {
+      "path": "GIR/Counting/AdviceEnumeration.lean",
+      "gitBlob": "612480bfb932c22f12180bcab1ec920bbf5c54aa"
+    },
+    {
+      "path": "GIR/Complexity/Enumeration/EnumerationAccounting.lean",
+      "gitBlob": "183fc85d89443e2fd4060ceab09016093baa5a69"
+    },
+    {
+      "path": "GIR/Complexity/Enumeration/FiniteCursorWalk.lean",
+      "gitBlob": "bdb611e7820d28783d15438d315b1cfd650848cb"
+    },
+    {
+      "path": "GIR/Complexity/Enumeration/CursorTraversal.lean",
+      "gitBlob": "97ecfbfa40fc70fcde4bdab4061f5119ac0a8ed6"
+    },
+    {
+      "path": "GIR/Complexity/Enumeration/PolyTCursorBridge.lean",
+      "gitBlob": "1229c5a224c2ea9ffb19c78cdf1e7bb23c2e8778"
+    },
+    {
+      "path": "GIR/Complexity/Enumeration/PolyTCursorControl.lean",
+      "gitBlob": "bee8cb2ab6bf5faaae2c80a1cc14c8c3bdb7b8e2"
+    },
+    {
+      "path": "vendor/anthropic/GIRSignedFold.lean",
+      "gitBlob": "1bdff444a5f1c5f49980a3b47ef2ce1ffbd4d4f4"
+    },
+    {
+      "path": "GIR/Complexity/Enumeration/PolyTContextLoop.lean",
+      "gitBlob": "f1b71225d087215509840c19de577488785d6845"
+    },
+    {
+      "path": "GIR/Counting/MaskEnumeration.lean",
+      "gitBlob": "390b115e439d73d9e9729a2146ae7c6e6ec323f0"
+    },
+    {
+      "path": "GIR/Complexity/Enumeration/PolyTTraversal.lean",
+      "gitBlob": "36285aff1135d753dc02ea5b3f0eccbf871d8a1b"
+    },
+    {
+      "path": "GIR/Complexity/Geography/PolyTHintKeys.lean",
+      "gitBlob": "f55c49f3060cb4ebad54862b50cfe780a4e35878"
+    },
+    {
+      "path": "GIR/Complexity/Geography/PolyTPreparationRun.lean",
+      "gitBlob": "140599cc7ceccec2e1cdd5fe28f3938e4eb42e25"
+    },
+    {
+      "path": "GIR/Geography/PreparedView.lean",
+      "gitBlob": "6ec27771b7da9042ce2434b9fcf10cdbde3bd859"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTDenseTraversal.lean",
+      "gitBlob": "18ad99f38fe40061c44ee6420bc5915b67081a90"
+    },
+    {
+      "path": "GIR/Algebra/DensePairUpdate.lean",
+      "gitBlob": "aaa79b4f1a8c7981f8094176a5ec0aeb07dd4675"
+    },
+    {
+      "path": "GIR/Algebra/CoefficientAlgebra.lean",
+      "gitBlob": "e665773ed27e052bb12f8bb996e61581e24370a6"
+    },
+    {
+      "path": "GIR/Algebra/BoundedCoefficients.lean",
+      "gitBlob": "98ce2402bd17419770a0b263429dd520600628ae"
+    },
+    {
+      "path": "GIR/Complexity/Polynomial/PolyTDensePair.lean",
+      "gitBlob": "343be3610a687aa7a5079034ff21e2734aa19e1e"
+    },
+    {
+      "path": "GIR/Algebra/CoefficientScatter.lean",
+      "gitBlob": "c057c4c6485dfae91e2d1a00b2b99913c03607ca"
+    },
+    {
+      "path": "GIR/Complexity/Polynomial/PolyTDenseConvolution.lean",
+      "gitBlob": "9a4f2074f4e484ad36832727e45bea63060ad361"
+    },
+    {
+      "path": "GIR/Counting/PolynomialInterpretation.lean",
+      "gitBlob": "8a152dbaaaca5db33458f4195aef9749e3dd9092"
+    },
+    {
+      "path": "GIR/Counting/DenseContract.lean",
+      "gitBlob": "05e9340397040679c1a036b86ad14d14455484bd"
+    },
+    {
+      "path": "GIR/Complexity/Polynomial/PolyTContractionTable.lean",
+      "gitBlob": "13b86c37bbde6d289963f5e473db593345ed33f2"
+    },
+    {
+      "path": "GIR/Complexity/Representation/SignedTotals.lean",
+      "gitBlob": "87ba2e842fe02c3a3ec8f90c582cde4ba0b58c05"
+    },
+    {
+      "path": "GIR/Complexity/Representation/PolyTSignedTotals.lean",
+      "gitBlob": "759b7b381fa3c2bc04c5e300321ce66f7b880d6a"
+    },
+    {
+      "path": "GIR/Complexity/Representation/OwnerScan.lean",
+      "gitBlob": "411f29b8b8655a73ff7c16f0a2024e9633edf978"
+    },
+    {
+      "path": "GIR/Complexity/Representation/OwnedScanFold.lean",
+      "gitBlob": "e0071fb18e81461b6e8aef0d23737035738de607"
+    },
+    {
+      "path": "GIR/Complexity/Representation/PolyTOwnedFold.lean",
+      "gitBlob": "22e9d0c469f05a5da53186d867b790bf863d299f"
+    },
+    {
+      "path": "GIR/Complexity/Representation/PolyTDenseReadout.lean",
+      "gitBlob": "a93698860a79837f88b7c1e2a1bf177773bc75a9"
+    },
+    {
+      "path": "GIR/Complexity/Geography/PolyTAdviceConstant.lean",
+      "gitBlob": "1aa0775f5dbcf988debafe2bf6af4cf16b0e2eb4"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTContractionRun.lean",
+      "gitBlob": "bb1af1a013420b826ccbaa3b5af37c49124f2920"
+    },
+    {
+      "path": "GIR/Complexity/Geography/PolyTAdviceUnpack.lean",
+      "gitBlob": "e215446da34ae3279b13162fb9845ff04956443b"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTContractionCompiler.lean",
+      "gitBlob": "1d9638a0200ec7ecc8c3aa4b2502d50d16a6c4e6"
+    },
+    {
+      "path": "GIR/Complexity/Polynomial/PolyTDenseProduct.lean",
+      "gitBlob": "939661148390f80c6265566548bfd7e61b47afb3"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTAssignmentFactors.lean",
+      "gitBlob": "088ae6a149b8cb4895ee7e336141600ff1c72d63"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTAssignmentClauses.lean",
+      "gitBlob": "2e95194505941c2041fece692281dd7166924a0a"
+    },
+    {
+      "path": "GIR/Complexity/Geography/PolyTHintVector.lean",
+      "gitBlob": "7696053fd85ef81afda931a313976a424668105b"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTAssignmentChecks.lean",
+      "gitBlob": "1c504f9d68bc75b6f7341301251b500e4a93bc0b"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTDenseTraversalCompiler.lean",
+      "gitBlob": "3fa3fae87968dd0c0bd742ecea96c790e5895f1c"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTAssignmentCompiler.lean",
+      "gitBlob": "8c76e785ecd344c90cbb823bcf0bdbfe663e5c83"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTContractionAllocation.lean",
+      "gitBlob": "61a16e5e9bae8c20d1db8acb29f5580a71e20523"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTContractionResources.lean",
+      "gitBlob": "a33c5709c0a44b5577581e5857c194704994df9b"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTContractionBound.lean",
+      "gitBlob": "34ed448ea9b795907103141c4524f2d6fc7c040e"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTDenseTraversalResources.lean",
+      "gitBlob": "8422e69093019ccce932bf34f233867e95e1b020"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTPreparedCounterBound.lean",
+      "gitBlob": "55402310a20d266de4ec582285c6176e5bec48ce"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTPreparedDimensions.lean",
+      "gitBlob": "4c4868fd24e8246e16ea94bc02783875f6e6f040"
+    },
+    {
+      "path": "GIR/Complexity/Enumeration/MaskBound.lean",
+      "gitBlob": "773a8ee7f2ddd87333d460d72424dc5369876574"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTScheduledDimensions.lean",
+      "gitBlob": "5af8c6735ff4bc07c8a1b765570e182d22a652a5"
+    },
+    {
+      "path": "GIR/Complexity/Geography/PolyTPreparationResources.lean",
+      "gitBlob": "ed917af369ba3664eafc04f6614b421131d2e849"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTOccurrenceRun.lean",
+      "gitBlob": "fbc0e3ee7e05ef42a21d177f55d467f9057ac9de"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTLeafRun.lean",
+      "gitBlob": "4fd6f3291fcdd573ef73baa8b8a4c02d1247ce89"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTLeafCompiler.lean",
+      "gitBlob": "fc7f770eccbb365c4224e273a4c2e9a6ecbc85e3"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTLeafResources.lean",
+      "gitBlob": "deaade54e75d5a469821ca65346a5aabeed33f86"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTConcreteLeaf.lean",
+      "gitBlob": "f523862cd5b5ff8c0800162cd71d11441e29fa46"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTScheduledResource.lean",
+      "gitBlob": "6cf5df9097f35f31fd63fedcbf9610e8899f5db6"
+    },
+    {
+      "path": "GIR/Complexity/Asymptotics/PolynomialEnvelope.lean",
+      "gitBlob": "768a02eb6b0f996fc726b687bc22bfebd46fa251"
+    },
+    {
+      "path": "GIR/Geography/SchemeCorrespondence.lean",
+      "gitBlob": "742368540ce6b3f611aa34f218024b1fb611d368"
+    },
+    {
+      "path": "GIR/Geography/FiniteLocality.lean",
+      "gitBlob": "812557bbfc1a6c2e40794966a65206428782b839"
+    },
+    {
+      "path": "GIR/Geography/AdviceEnumeration.lean",
+      "gitBlob": "8545ac592319da65ad6766de3495c3b3206bdd4c"
+    },
+    {
+      "path": "GIR/Geography/SplitAdvice.lean",
+      "gitBlob": "e110072ad58d5769f9278c9e8e85a0c77b2bf53c"
+    },
+    {
+      "path": "GIR/Geography/AdviceLocality.lean",
+      "gitBlob": "da1ed793ab890b4a000b0e46783b9a37e7da87d0"
+    },
+    {
+      "path": "GIR/Geography/SplitAdviceSoundness.lean",
+      "gitBlob": "de84b6d47bee57d39bc07117a75c4fa4e272c3f5"
+    },
+    {
+      "path": "GIR/Geography/AdviceMultiplicity.lean",
+      "gitBlob": "4cb8855bca4acbf7f26cd9b4c4b3853fe583e5d5"
+    },
+    {
+      "path": "GIR/Geography/SignedIncidence.lean",
+      "gitBlob": "1740963cf3223b29b2abd8ac1e7584396d9573dc"
+    },
+    {
+      "path": "GIR/Geography/Certification.lean",
+      "gitBlob": "d588c6c04bf50230e8525deb89a74fed1622d6e9"
+    },
+    {
+      "path": "GIR/Counting/GenericLocality.lean",
+      "gitBlob": "42d505269cf66689bcbd06a78aff680b110b02bd"
+    },
+    {
+      "path": "GIR/Counting/AssignmentMultiplicity.lean",
+      "gitBlob": "511299507f3df5c3ca69fe007d4427f5d74b5254"
+    },
+    {
+      "path": "GIR/Counting/GenericExpansion.lean",
+      "gitBlob": "bd3d2c6573889f246e240319a5a1471eb23c6927"
+    },
+    {
+      "path": "GIR/Counting/GlobalContraction.lean",
+      "gitBlob": "871985079accd75728345fe89b33abb07d81874d"
+    },
+    {
+      "path": "GIR/Counting/AdviceElimination.lean",
+      "gitBlob": "c7e49e35e9cb30c3363921b17237a034ccecd081"
+    },
+    {
+      "path": "GIR/Algebra/CoefficientOwner.lean",
+      "gitBlob": "0ee4683cd3751b0de82edd71b368560cce56d025"
+    },
+    {
+      "path": "GIR/Algebra/DegreeBounds.lean",
+      "gitBlob": "895aa8f6677da1edb0da46b3f1ea5ccf102d03f1"
+    },
+    {
+      "path": "GIR/Foundations/FiniteSums.lean",
+      "gitBlob": "9abe647450204bb9e4db7f76f0be657bc785b826"
+    },
+    {
+      "path": "GIR/Algebra/OwnershipPartition.lean",
+      "gitBlob": "6b3e6b80c7c5a0c308c95ce591fe4071ef218b88"
+    },
+    {
+      "path": "GIR/Counting/DegreeAccounting.lean",
+      "gitBlob": "4a9d22b8e46b8ad8862ef62e1591fda95182a802"
+    },
+    {
+      "path": "GIR/Counting/SelectionTruncation.lean",
+      "gitBlob": "4168c622e636e13cf2ce1df926ef199327660c8e"
+    },
+    {
+      "path": "GIR/Counting/MarkedExpansion.lean",
+      "gitBlob": "650b6a3a1bf54c674a4f1688248adebc2fa819cc"
+    },
+    {
+      "path": "GIR/Counting/RemoteFactorRegrouping.lean",
+      "gitBlob": "309655644e71e49bac1849b9427a49a4cc6ae97a"
+    },
+    {
+      "path": "GIR/Counting/FactorOrder.lean",
+      "gitBlob": "50fc80bac71d9c706c78f909e122d3f63316c0a4"
+    },
+    {
+      "path": "GIR/Counting/ClusterFactorOrder.lean",
+      "gitBlob": "6228f7528f6f3eb76a4981eea8251354a9ceba7d"
+    },
+    {
+      "path": "GIR/Counting/WholeInputExpansion.lean",
+      "gitBlob": "62a92403a9d4dfe17fd765499da142a408ae3891"
+    },
+    {
+      "path": "GIR/Counting/GlobalMarkedExpansion.lean",
+      "gitBlob": "62cbcd6a1503a301d4dcc8a0c6430a1a0c6903fd"
+    },
+    {
+      "path": "GIR/Counting/CoefficientSum.lean",
+      "gitBlob": "bc0dcd1f85eac9aeb9b5265850d1450e1b07be88"
+    },
+    {
+      "path": "GIR/Counting/AxisIndependentPolynomial.lean",
+      "gitBlob": "6d9310fbefb72e97c8bf556f45ef157c21c55d98"
+    },
+    {
+      "path": "GIR/Counting/ModelCountEquality.lean",
+      "gitBlob": "91f05b9c1c7bf84f1a3184354ef379f81a9b9d7b"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTConcreteLeafResources.lean",
+      "gitBlob": "62009af3695c1f3467affa06abc416bbce4f1243"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTDFSLeafAdmission.lean",
+      "gitBlob": "953931847411e7b022c242fca3300d4bceba580f"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTDFSVisitBound.lean",
+      "gitBlob": "17054c86fe1f0a5b3ee9c2556c431e9768b71db6"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTDFSStateBounds.lean",
+      "gitBlob": "b8379199ad30bc53016c7734564fcda6ffa5892f"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTDFSResources.lean",
+      "gitBlob": "e45c3290eece3a9b38a19879838b2abbe9dc216f"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTDFSArtifact.lean",
+      "gitBlob": "fb6529d6149dbfce260344078ae6965fba738e7f"
+    },
+    {
+      "path": "research/contract/ContractInput.lean",
+      "gitBlob": "b38df6d0572a1ff42d40371bd487f1eeb21f2e03"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTUniformHost.lean",
+      "gitBlob": "3121f688be3896c9110c948e65495f5dbaad430e"
+    },
+    {
+      "path": "research/contract/FinalAcceptance.lean",
+      "gitBlob": "708aacc84092ec9720ec87d4213b50bc370c41e2"
+    },
+    {
+      "path": "research/contract/RawCounter.lean",
+      "gitBlob": "7c3d1d677a14537cf7d709d49d55a6ba0cb921eb"
+    },
+    {
+      "path": "research/contract/ContractGIRBridge.lean",
+      "gitBlob": "2e9300b2e51305d2b6b1a1bca4ede70675b6e762"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTContractCounter.lean",
+      "gitBlob": "63cba76e8da98edb3987c8a5ab4c2e27592948d3"
+    },
+    {
+      "path": "GIR/Complexity/Composition/PolyTFinalTheorem.lean",
+      "gitBlob": "008aa749c6f7803c63b42dcf4c414afa786446f9"
+    }
+  ]
+}

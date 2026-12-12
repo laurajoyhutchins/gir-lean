@@ -1,0 +1,276 @@
+{
+  "base": "af811e8a57892b7c9eba1bc30b9d0d17d0964573",
+  "canonical": "756174b4dfb371d2403072bb031002f69c2fedd5",
+  "workerHeads": [
+    "2f6eda4de07735d17cd4ed4e391333f1023866df",
+    "0af5de3ef4ca6839fa592c75598a22addf9ff3cc",
+    "50de8e2176884eed8a4abe4dae903d1e7bbc0b05"
+  ],
+  "changes": [
+    {
+      "path": "GIR/Complexity/Machine/ProducerAssignmentGuard.lean",
+      "sha": "5d091a671e086428f7dbca800462b15508b42e07",
+      "status": "added",
+      "head": "2f6eda4de07735d17cd4ed4e391333f1023866df"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerAssignmentGuardExecution.lean",
+      "sha": "0a0bb1ecd5e859f387ce14f0819d4f51059fbfba",
+      "status": "added",
+      "head": "2f6eda4de07735d17cd4ed4e391333f1023866df"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerAssignmentWord.lean",
+      "sha": "aa5b638c6ae38a1bb1c67e9eb7f1453fc8220fff",
+      "status": "added",
+      "head": "2f6eda4de07735d17cd4ed4e391333f1023866df"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerControlFixtures.lean",
+      "sha": "6a77a899e38dd5533bfbf6744bf88d39eb37fb7f",
+      "status": "modified",
+      "head": "2f6eda4de07735d17cd4ed4e391333f1023866df"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerLocalCheckBridge.lean",
+      "sha": "230c3399e358e1e86484e76d90aceee0bd1af011",
+      "status": "added",
+      "head": "2f6eda4de07735d17cd4ed4e391333f1023866df"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerLocalCheckExecution.lean",
+      "sha": "73153d568ac44b41d03dccfb005c862ede7d5dfe",
+      "status": "added",
+      "head": "2f6eda4de07735d17cd4ed4e391333f1023866df"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerLocalCheckLoad.lean",
+      "sha": "c246a806d7940733252bae74d71faef4b5f07849",
+      "status": "added",
+      "head": "2f6eda4de07735d17cd4ed4e391333f1023866df"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerLocalCheckLoop.lean",
+      "sha": "40508b680fe16352aa1cb1d0ef483a043e41cf0e",
+      "status": "added",
+      "head": "2f6eda4de07735d17cd4ed4e391333f1023866df"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerLocalCheckPair.lean",
+      "sha": "044cbb111baa0d84b36e7ddb158afbd1a346d8ab",
+      "status": "added",
+      "head": "2f6eda4de07735d17cd4ed4e391333f1023866df"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerLocalCheckResources.lean",
+      "sha": "f711c7ebe369412d3fb3897f642f227ba10d55e2",
+      "status": "added",
+      "head": "2f6eda4de07735d17cd4ed4e391333f1023866df"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerLocalCheckRow.lean",
+      "sha": "ddae8cc729169e8146e2b4ff24b9506c04a910a0",
+      "status": "added",
+      "head": "2f6eda4de07735d17cd4ed4e391333f1023866df"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerLocalCheckSpec.lean",
+      "sha": "a296ddd607b02cc13a84623dc043931ddb50e0d4",
+      "status": "added",
+      "head": "2f6eda4de07735d17cd4ed4e391333f1023866df"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerLocalCheckTally.lean",
+      "sha": "b64b952fa4d0ae02af3acb0d79b9a81fec753855",
+      "status": "added",
+      "head": "2f6eda4de07735d17cd4ed4e391333f1023866df"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerTruthLookup.lean",
+      "sha": "4570ecf7ec490e7307fe7827010b9cc0bee94ab6",
+      "status": "added",
+      "head": "2f6eda4de07735d17cd4ed4e391333f1023866df"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ClusterAssignmentController.lean",
+      "sha": "43e092238f48c98c93289a9756f435c6294bbd28",
+      "status": "modified",
+      "head": "0af5de3ef4ca6839fa592c75598a22addf9ff3cc"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ClusterLifecycle.lean",
+      "sha": "c54fedd971ba140fba41cfc5c003672f378c28c0",
+      "status": "modified",
+      "head": "0af5de3ef4ca6839fa592c75598a22addf9ff3cc"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ClusterLifecycleBoundary.lean",
+      "sha": "c53bf40f5b0b01d96a92998cc9d1bd1888a1d8d4",
+      "status": "added",
+      "head": "0af5de3ef4ca6839fa592c75598a22addf9ff3cc"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ClusterProducerReset.lean",
+      "sha": "545465607ac6273ef95a0ff2d2555daaa98f29f7",
+      "status": "modified",
+      "head": "0af5de3ef4ca6839fa592c75598a22addf9ff3cc"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ClusterUnitArchive.lean",
+      "sha": "3461fdee6d6c34f547577e41a881da7fbe352626",
+      "status": "added",
+      "head": "0af5de3ef4ca6839fa592c75598a22addf9ff3cc"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ScheduledClusterStep.lean",
+      "sha": "e75dc1b6b4d9bbc5283f10cdf8704e6406b01ede",
+      "status": "modified",
+      "head": "0af5de3ef4ca6839fa592c75598a22addf9ff3cc"
+    },
+    {
+      "path": "GIR/Complexity/Machine/AddressMismatch.lean",
+      "sha": "f7f843116225f5398ef468b2bf3728d0d0cdcf86",
+      "status": "modified",
+      "head": "50de8e2176884eed8a4abe4dae903d1e7bbc0b05"
+    },
+    {
+      "path": "GIR/Complexity/Machine/AdviceScalarFinalization.lean",
+      "sha": "c58bad26aa05010ae305e82f5db3911f0faa0e5a",
+      "status": "added",
+      "head": "50de8e2176884eed8a4abe4dae903d1e7bbc0b05"
+    },
+    {
+      "path": "GIR/Complexity/Machine/AdviceScalarRecord.lean",
+      "sha": "53c7b07f11880ab918c47741437c7bfe1050085e",
+      "status": "added",
+      "head": "50de8e2176884eed8a4abe4dae903d1e7bbc0b05"
+    },
+    {
+      "path": "GIR/Complexity/Machine/AdviceScalarRecordBridge.lean",
+      "sha": "4fdaf49e87d72c97dc2ca25decccfaffef312b06",
+      "status": "added",
+      "head": "50de8e2176884eed8a4abe4dae903d1e7bbc0b05"
+    },
+    {
+      "path": "GIR/Complexity/Machine/AdviceTableBudget.lean",
+      "sha": "f4f5e1c6ebbb1de5bec6b3c08a9e9ac808877642",
+      "status": "added",
+      "head": "50de8e2176884eed8a4abe4dae903d1e7bbc0b05"
+    },
+    {
+      "path": "GIR/Complexity/Machine/AdviceTableFinalization.lean",
+      "sha": "4d2b74c4210f68d67a490f7eb07aeb7f18f9637a",
+      "status": "added",
+      "head": "50de8e2176884eed8a4abe4dae903d1e7bbc0b05"
+    },
+    {
+      "path": "GIR/Complexity/Machine/AdviceTableFinalizationBridge.lean",
+      "sha": "6c01ba38b7090e9f0ec24210bf2055cbdc29366b",
+      "status": "added",
+      "head": "50de8e2176884eed8a4abe4dae903d1e7bbc0b05"
+    },
+    {
+      "path": "GIR/Complexity/Machine/AdviceTableRecordLoading.lean",
+      "sha": "615fadd6898797758e366a20238921b484643dd8",
+      "status": "added",
+      "head": "50de8e2176884eed8a4abe4dae903d1e7bbc0b05"
+    },
+    {
+      "path": "GIR/Complexity/Machine/AdviceTableTraversal.lean",
+      "sha": "95a867a9a4aa76ae6c6c339f3afd292b2d505b94",
+      "status": "modified",
+      "head": "50de8e2176884eed8a4abe4dae903d1e7bbc0b05"
+    },
+    {
+      "path": "GIR/Complexity/Machine/PhysicalRetrievalFactor.lean",
+      "sha": "3cdf0e9af920a099078f158f8e11f6c36c0d3460",
+      "status": "modified",
+      "head": "50de8e2176884eed8a4abe4dae903d1e7bbc0b05"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerCoefficientAddition.lean",
+      "sha": "b994177577bce4c87794321dc0c0e1cb35d2e30b",
+      "status": "added",
+      "head": "50de8e2176884eed8a4abe4dae903d1e7bbc0b05"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerCoefficientCanonical.lean",
+      "sha": "a8c395bef34d35c6a552bfec959710a4049d6f6c",
+      "status": "added",
+      "head": "50de8e2176884eed8a4abe4dae903d1e7bbc0b05"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerCoefficientMachine.lean",
+      "sha": "b71c495163cce142007980f1aa5c7c38fb256a80",
+      "status": "added",
+      "head": "50de8e2176884eed8a4abe4dae903d1e7bbc0b05"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ProducerWorkspaceReset.lean",
+      "sha": "7298ce75e16d4bdcb2558ef9d86b57014bec9d03",
+      "status": "added",
+      "head": "50de8e2176884eed8a4abe4dae903d1e7bbc0b05"
+    },
+    {
+      "path": "GIR/Complexity/Machine/RetrievalCandidateMachine.lean",
+      "sha": "c8863f166a1ff3c9be92f86a9d88ae774c6cd2ff",
+      "status": "modified",
+      "head": "50de8e2176884eed8a4abe4dae903d1e7bbc0b05"
+    },
+    {
+      "path": "GIR/Complexity/Machine/RetrievalCandidateTraversal.lean",
+      "sha": "7d9d7f18e51461425eca244f39f55dfbc6b3b3d3",
+      "status": "modified",
+      "head": "50de8e2176884eed8a4abe4dae903d1e7bbc0b05"
+    },
+    {
+      "path": "GIR/Complexity/Machine/RetrievalCandidateWorkspace.lean",
+      "sha": "776fff05a87e312e9af95d3f5a6667069a6b549e",
+      "status": "added",
+      "head": "50de8e2176884eed8a4abe4dae903d1e7bbc0b05"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ScalarTermFrame.lean",
+      "sha": "c3e95c39965091ed9deeb50947de9b75c094d91d",
+      "status": "added",
+      "head": "50de8e2176884eed8a4abe4dae903d1e7bbc0b05"
+    },
+    {
+      "path": "GIR/Complexity/Machine/SparseScalarRecord.lean",
+      "sha": "252105755b2b0ba82ad7acfd3dc4c395dd6412d7",
+      "status": "added",
+      "head": "50de8e2176884eed8a4abe4dae903d1e7bbc0b05"
+    },
+    {
+      "path": "GIR/Complexity/Machine/ZeroExponentFrame.lean",
+      "sha": "7769ce040d24b7fcc1dcc7f4367d01192b78039a",
+      "status": "added",
+      "head": "50de8e2176884eed8a4abe4dae903d1e7bbc0b05"
+    },
+    {
+      "path": "GIR/Complexity/Representation/AddressMismatchSpec.lean",
+      "sha": "f302b3ece17fcab511fa92a1c71597b296903753",
+      "status": "added",
+      "head": "50de8e2176884eed8a4abe4dae903d1e7bbc0b05"
+    },
+    {
+      "path": "GIR/Complexity/Mathematical/NestedExecutionArithmetic.lean",
+      "sha": "b3b57eb0c53f0d144a4bb2480c65bd70b5e20a1f",
+      "status": "added",
+      "head": "756174b4dfb371d2403072bb031002f69c2fedd5"
+    },
+    {
+      "path": "GIR/Complexity/Mathematical/ScheduledExecutionEnvelope.lean",
+      "sha": "8a0cd0d900b75f2946d207a7509111f2a0cf3494",
+      "status": "added",
+      "head": "756174b4dfb371d2403072bb031002f69c2fedd5"
+    },
+    {
+      "path": "docs/nested-execution-budget-qualification.md",
+      "sha": "6f99c95bb9dcb813545b85d4b082eb343e86503f",
+      "status": "added",
+      "head": "756174b4dfb371d2403072bb031002f69c2fedd5"
+    }
+  ],
+  "qualification": "Candidate refresh only. Exact full and focused replay required."
+}

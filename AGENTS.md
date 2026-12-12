@@ -17,3 +17,10 @@
 - Check redistribution rights and license compatibility before importing content. Keep original contributions under the repository license and honor upstream terms for imported material.
 - Retain internal migration provenance and verification evidence for reproducibility. Do not publish private repository identifiers, private source links or internal migration records without authorization. Public provenance for third-party material must remain sufficient to locate the upstream sources.
 - Requalify adapted proofs against GIR's actual definitions, pinned toolchain and permitted axioms. A historical merge or passing test is not a new kernel verification receipt.
+
+## Canonical architecture cutover
+
+- Use the canonical layout from #134 (or its qualified successor on milestone/bit-complexity) for new proof work. While the migration is qualifying, do not add proof modules to the legacy flat layout; migrate existing branch deltas onto the corresponding canonical integration branch instead.
+- Complexity modules must have an explicit owner directory: Asymptotics, Composition, Enumeration, Geography, Mathematical, Parameters, Polynomial or Representation. No flat modules or compatibility shims. Use the canonical GIR.Algebra, GIR.Geography and GIR.SAT namespaces for moved definitions; retain GIR.Counting for the generic counting engine.
+- New sources must belong to the acceptance, public mathematical, or maintained verification import closure. Keep unrelated experiments off the canonical branch; do not import an obsolete module merely to satisfy source inventory checks.
+- Keep each original branch until the canonical replacement has passed both kernel/axiom and focused checks and all unique contributions are accounted for. Close superseded PRs with links to the replacement and pinned source commits. Never change theorem statements to satisfy a rename.

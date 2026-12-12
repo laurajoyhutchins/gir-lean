@@ -1,4 +1,5 @@
 import GIR.Counting.GenericExpansion
+import GIR.Foundations.FiniteSums
 
 open GIR.Scheme
 
@@ -27,17 +28,6 @@ theorem observe_binaryExpansion (w : Exponent → Int) (ps : List (Poly × Poly)
     simp only [observe_fold_mul]
     rw [polyEq_mul_add acc p.1 p.2 _,observe_add]
 
-private theorem sum_map_add (xs : List α) (f g : α → Int) :
-    (xs.map fun x => f x + g x).sum = (xs.map f).sum + (xs.map g).sum := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp only [List.map_cons,List.sum_cons,ih]; omega
-
-private theorem sum_map_zero (xs : List α) : (xs.map fun _ => (0 : Int)).sum = 0 := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp [ih]
-
 private theorem sum_map_neg (xs : List α) (f : α → Int) :
     (xs.map fun x => -f x).sum = -(xs.map f).sum := by
   induction xs with
@@ -51,7 +41,7 @@ theorem sum_emptySelectionConstant (n : Nat) (v : Int) :
   | zero => simp [words]
   | succ n ih =>
     simp only [words,List.map_append,List.sum_append,List.map_map,Function.comp_def,List.any_cons,id_eq,Bool.false_or,Bool.true_or,ite_true]
-    rw [ih,sum_map_zero]
+    rw [ih,GIR.FiniteSums.sum_map_zero]
     omega
 
 def clauseReference (u : Nat) (ps : List (Poly × Poly)) : Poly :=
@@ -74,7 +64,7 @@ theorem observe_clauseExpansion (w : Exponent → Int) (u : Nat) (ps : List (Pol
       ((words ps.length).map fun bs => observe w (selectedClause u ps bs)).sum := by
   unfold clauseReference
   rw [observe_add,observe_neg]
-  simp only [observe_selectedClause, sum_map_add,sum_emptySelectionConstant,sum_map_neg]
+  simp only [observe_selectedClause, GIR.FiniteSums.sum_map_add,sum_emptySelectionConstant,sum_map_neg]
   unfold product
   rw [observe_binaryExpansion]
 

@@ -20,7 +20,7 @@ def satisfies (F : CNF) (bits : List Bool) : Bool :=
   F.clauses.all fun C => C.any fun l => bits[l.1.val]?.getD false == l.2
 
 /-- Exponential specification only; never a primitive machine operation. -/
-def modelCount (F : CNF) : Nat :=
+def cnfCount (F : CNF) : Nat :=
   ((assignments F.n).filter (satisfies F)).length
 
 def width3 (F : CNF) : Prop :=
@@ -102,14 +102,14 @@ def HaltsWithin (P : Program) (input output : Word) (bound : Nat) : Prop :=
 
 def ExactOn (P : Program) (domain : CNF → Prop) : Prop :=
   ∀ F : CNF, domain F → ∃ bound : Nat,
-    HaltsWithin P (encodeCNF F) (encodeAnswer (modelCount F)) bound
+    HaltsWithin P (encodeCNF F) (encodeAnswer (cnfCount F)) bound
 
 /-- One fixed closed program, all positive rational exponential rates.
     The bound is connected to the actual Mathlib operational semantics. -/
 def UniformOn (P : Program) (domain : CNF → Prop) : Prop :=
   ∀ p q : Nat, 0 < p → 0 < q →
     ∃ C d : Nat, 0 < C ∧ ∀ F : CNF, domain F →
-      HaltsWithin P (encodeCNF F) (encodeAnswer (modelCount F))
+      HaltsWithin P (encodeCNF F) (encodeAnswer (cnfCount F))
         (C * ((encodeCNF F).length + 1)^d * 2^((p * F.n + q - 1) / q))
 
 /-- Intermediate named leaf must work on precisely this domain. -/

@@ -15,3 +15,18 @@ lean_lib OAI where
 lean_lib GIR
 
 lean_lib GIRTests
+
+/-- Optional reuse experiment; not a default target. -/
+lean_lib AnthropicProbe where
+  srcDir := "vendor/anthropic"
+  roots := #[`AnthropicProbe, `GIRHostSize, `GIRHostTerminal, `GIRHostResult, `GIRSignedFold, `ToTuring, `StepMachines, `Groundwork, `StepMachineStatements, `NetworkStatements, `ThreeSatStatement]
+  globs := #[.one `AnthropicProbe, .one `GIRHostSize, .one `GIRHostTerminal, .one `GIRHostResult, .one `GIRSignedFold, .submodules `ToTuring,
+    .submodules `StepMachines, .submodules `Groundwork, .one `StepMachineStatements,
+    .one `NetworkStatements, .one `ThreeSatStatement]
+  leanOptions := #[⟨`autoImplicit, false⟩, ⟨`relaxedAutoImplicit, false⟩]
+
+/-- Optional theorem-first acceptance research; not a default target. -/
+lean_lib GIRAcceptanceProbe where
+  srcDir := "research/contract"
+  roots := #[`FrozenContract, `ContractInput, `FinalAcceptance, `RawCounter, `ContractGIRBridge, `CounterTests]
+  globs := #[.one `FrozenContract, .one `ContractInput, .one `FinalAcceptance, .one `RawCounter, .one `ContractGIRBridge, .one `CounterTests]

@@ -50,32 +50,6 @@ private theorem copy_member (p : Placement) (c : List Slot) (hc : c ∈ copies p
   have h2 := List.mem_filter.mp ht
   exact ⟨h1.1,h2.1,congrArg Prod.snd ((beq_iff_eq.mp h1.2).trans (beq_iff_eq.mp h2.2).symm)⟩
 
-private theorem slot_facts (g k n : Nat) (rows : List (List Nat)) (hg : 2 ≤ g) (_hk : 0 < k)
-    (hv : validGraph n rows = true) (s : Slot) (hs : s ∈ (place g k n rows).slots) :
-    s.mask.length = 2*k ∧ weight s.mask = k ∧
-    swap s.mask s.labels.1 s.labels.2 =
-      pairOf (place g k n rows).variables (place g k n rows).predicates s.edge ∧
-    s.labels.1.length = 2*k ∧ s.labels.2.length = 2*k := by
-  have h := place_mask_mem g k n rows s hs
-  have hm := (mem_addresses _ _).mp h
-  rw [place_slots] at hs
-  obtain ⟨z,hz,rfl⟩ := List.mem_map.mp hs
-  have he : z.1 ∈ edges rows := by
-    have hh := List.mem_zipIdx (show (z.1,z.2) ∈ (edges rows).zipIdx from hz)
-    simp only [Nat.zero_add,Nat.sub_zero] at hh
-    rw [hh.2.2]; exact List.getElem_mem hh.2.1
-  have hv' := pair_valid g (2*k) n rows (by omega) hv z.1 he
-  refine ⟨hm.1,hm.2,alloc_compatible _ _ _ _ _ hv'.1.1 hv'.2.1,?_,?_⟩
-  all_goals
-    unfold allocSlot
-    dsimp only
-    have hw := unrank_length (2*k) k (((edges rows).take z.2).countP
-      (fun f => pairOf ((List.range n).map (vertexColor g (2*k))) (predColors g (2*k) rows) f ==
-        pairOf ((List.range n).map (vertexColor g (2*k)))
-          (predColors g (2*k) rows) z.1) % databaseSizeRun k)
-    have hs := swap_valid _ _ _ g (hv'.1.1.trans hw.symm) (hv'.2.1.trans hw.symm) hv'.1.2 hv'.2.2
-    first | exact hs.1.1.trans hw | exact hs.2.1.trans hw
-
 /-- The two possible colors of any occupied slot in a copy on one axis. -/
 theorem occupied_slot_two_colors (g k n : Nat) (rows : List (List Nat))
     (hg : 2 ≤ g) (hk : 0 < k) (hv : validGraph n rows = true)
@@ -84,12 +58,14 @@ theorem occupied_slot_two_colors (g k n : Nat) (rows : List (List Nat))
     (place g k n rows).variables[t.edge.2]![a]! = (place g k n rows).predicates[s.edge.1]![a]! ∨
     (place g k n rows).variables[t.edge.2]![a]! = (place g k n rows).variables[s.edge.2]![a]! := by
   have h := copy_member _ _ hc s t hs ht
-  have hs' := slot_facts g k n rows hg hk hv s h.1
-  have ht' := slot_facts g k n rows hg hk hv t h.2.1
-  have hsc := swap_coord s.mask s.labels.1 s.labels.2 a (by omega) (by omega) (by omega)
-  have htc := swap_coord t.mask t.labels.1 t.labels.2 a (by omega) (by omega) (by omega)
-  rw [hs'.2.2.1] at hsc
-  rw [ht'.2.2.1] at htc
+  have hs' := place_slot_facts g k n rows (by omega) hv s h.1
+  have ht' := place_slot_facts g k n rows (by omega) hv t h.2.1
+  have hsc := swap_coord s.mask s.labels.1 s.labels.2 a (by rw [hs'.maskLength]; exact ha)
+    (hs'.leftValid.1.trans hs'.maskLength.symm) (hs'.rightValid.1.trans hs'.maskLength.symm)
+  have htc := swap_coord t.mask t.labels.1 t.labels.2 a (by rw [ht'.maskLength]; exact ha)
+    (ht'.leftValid.1.trans ht'.maskLength.symm) (ht'.rightValid.1.trans ht'.maskLength.symm)
+  rw [hs'.compatible] at hsc
+  rw [ht'.compatible] at htc
   rw [h.2.2] at hsc
   simp only [pairOf] at hsc htc
   cases hsb : s.mask[a]! <;> cases htb : t.mask[a]! <;> simp_all
@@ -102,17 +78,14 @@ theorem occupied_coefficient_distance {p q : Nat} (par : Parameters p q)
     q*distance (place g par.k n rows).predicates[s.edge.1]!
       (place g par.k n rows).variables[t.edge.2]! ≤ p*(2*par.k) := by
   have h := copy_member _ _ hc s t hs ht
-  have hs' := slot_facts g par.k n rows hg hk hv s h.1
-  have ht' := slot_facts g par.k n rows hg hk hv t h.2.1
-  have hfar : par.d < miss s.mask t.mask := by
-    by_cases hbad : par.d < miss s.mask t.mask
-    · exact hbad
-    · exact False.elim (hn (GIR.Linear.coefficient_zero_near _ _ _ (by omega)))
+  have hs' := place_slot_facts g par.k n rows (by omega) hv s h.1
+  have ht' := place_slot_facts g par.k n rows (by omega) hv t h.2.1
+  have hfar := (GIR.Linear.coefficient_nonzero_iff s.mask t.mask par.d).mp hn |>.2
   have hh := compatible_far par s.mask t.mask s.labels.1 s.labels.2
-    (mem_addresses _ _ |>.mpr ⟨hs'.1,hs'.2.1⟩) (mem_addresses _ _ |>.mpr ⟨ht'.1,ht'.2.1⟩)
-    (by omega) (by omega) hfar
-  rw [hs'.2.2.1] at hh
-  rw [h.2.2,ht'.2.2.1] at hh
+    (mem_addresses _ _ |>.mpr ⟨hs'.maskLength,hs'.maskWeight⟩) (mem_addresses _ _ |>.mpr ⟨ht'.maskLength,ht'.maskWeight⟩)
+    (hs'.maskLength.trans hs'.leftValid.1.symm) (hs'.maskLength.trans hs'.rightValid.1.symm) hfar
+  rw [hs'.compatible] at hh
+  rw [h.2.2,ht'.compatible] at hh
   exact hh
 
 /-- Each actual prepared incidence and each retained term originate from the
@@ -166,32 +139,8 @@ theorem prepared_term_support {a b : Nat} (par : Parameters a b)
     rw [he,hvar]
     exact occupied_slot_two_colors g par.k n rows hg hk hv c hc s t hs ht' j hj
 
-private theorem sum_cap (xs : List α) (f : α → Nat) (c : Nat)
-    (h : ∀ x ∈ xs, f x ≤ c) : (xs.map f).sum ≤ c*xs.length := by
-  induction xs with
-  | nil => simp
-  | cons x xs ih =>
-    simp only [List.map_cons,List.sum_cons,List.length_cons,Nat.mul_succ]
-    have h1 := h x (by simp)
-    have h2 := ih (fun y hy => h y (by simp [hy]))
-    omega
-
 private theorem sum_ones (xs : List α) : (xs.map (fun _ => (1 : Nat))).sum = xs.length := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp [ih,Nat.add_comm]
-
-private theorem dedup_nodup [BEq α] [LawfulBEq α] (xs : List α) : xs.eraseDups.Nodup := by
-  cases xs with
-  | nil => simp
-  | cons x xs =>
-    rw [List.eraseDups_cons,List.nodup_cons]
-    refine ⟨?_,dedup_nodup _⟩
-    intro h
-    have h' := (List.mem_filter.mp (List.mem_eraseDups.mp h)).2
-    simp at h'
-termination_by xs.length
-decreasing_by have h := List.length_filter_le (fun b => !b == x) xs; simp; omega
+  simp [List.map_const',List.sum_replicate_nat]
 
 theorem copies_total_length (p : Placement) :
     ((copies p).map List.length).sum = p.slots.length := by
@@ -204,14 +153,8 @@ theorem prepared_length (p : Placement) (d : Nat) (f : GIR.CNF.Formula) :
   unfold prepare
   rw [List.length_flatMap]
   simp only [List.length_map]
-  have h : ((copies p).zipIdx.map (fun z => z.1.length)) = (copies p).map List.length := by
-    have aux (cs : List (List Slot)) (j : Nat) :
-        (cs.zipIdx j).map (fun z => z.1.length) = cs.map List.length := by
-      induction cs generalizing j with
-      | nil => rfl
-      | cons c cs ih => simp [List.zipIdx_cons,ih]
-    exact aux _ _
-  rw [h,copies_total_length]
+  rw [show ((copies p).zipIdx.map (fun z => z.1.length)) = (copies p).map List.length by
+    simpa only [List.map_map,Function.comp_def] using congrArg (List.map List.length) (List.zipIdx_map_fst 0 (copies p)), copies_total_length]
 
 theorem edges_bound (n : Nat) (rows : List (List Nat)) (hv : validGraph n rows = true) :
     (edges rows).length ≤ 3*n := by
@@ -228,10 +171,11 @@ theorem edges_bound (n : Nat) (rows : List (List Nat)) (hv : validGraph n rows =
 
 private theorem max_cap (xs : List Nat) (a c : Nat) (ha : a ≤ c)
     (h : ∀ x ∈ xs, x ≤ c) : xs.foldl max a ≤ c := by
-  induction xs generalizing a with
+  cases xs with
   | nil => exact ha
-  | cons x xs ih =>
-    exact ih (max a x) (Nat.max_le_of_le_of_le ha (h x (by simp))) (fun y hy => h y (by simp [hy]))
+  | cons x xs =>
+    rw [List.foldl_max_eq_max (by simp)]
+    exact Nat.max_le_of_le_of_le ha ((List.max_le_iff (by simp)).mpr h)
 
 /-- The actual prepared support gate, with an explicit sufficient marker cap. -/
 theorem support_admitted {a b : Nat} (par : Parameters a b) (g n cap : Nat) (f : GIR.CNF.Formula)
@@ -389,9 +333,10 @@ theorem occupied_slot_side (g k n : Nat) (rows : List (List Nat))
     (place g k n rows).variables[t.edge.2]![axis]! =
       (if t.mask[axis]! then s.labels.2[axis]! else s.labels.1[axis]!) := by
   have h := copy_member _ _ hc s t hs ht
-  have ht' := slot_facts g k n rows hg hk hv t h.2.1
-  have htc := swap_coord t.mask t.labels.1 t.labels.2 axis (by omega) (by omega) (by omega)
-  rw [ht'.2.2.1] at htc
+  have ht' := place_slot_facts g k n rows (by omega) hv t h.2.1
+  have htc := swap_coord t.mask t.labels.1 t.labels.2 axis (by rw [ht'.maskLength]; exact ha)
+    (ht'.leftValid.1.trans ht'.maskLength.symm) (ht'.rightValid.1.trans ht'.maskLength.symm)
+  rw [ht'.compatible] at htc
   rw [h.2.2]
   exact htc.1
 
@@ -407,28 +352,9 @@ theorem occupied_labels_bound (g k n : Nat) (rows : List (List Nat))
     (c : List Slot) (hc : c ∈ copies (place g k n rows))
     (s : Slot) (hs : s ∈ c) (axis : Nat) (ha : axis < 2*k) :
     s.labels.1[axis]! < g ∧ s.labels.2[axis]! < g := by
-  have h := (copy_member _ _ hc s s hs hs).1
-  rw [place_slots] at h
-  obtain ⟨z,hz,rfl⟩ := List.mem_map.mp h
-  have he : z.1 ∈ edges rows := by
-    have hh := List.mem_zipIdx (show (z.1,z.2) ∈ (edges rows).zipIdx from hz)
-    simp only [Nat.zero_add,Nat.sub_zero] at hh
-    rw [hh.2.2]; exact List.getElem_mem hh.2.1
-  have hv' := pair_valid g (2*k) n rows (by omega) hv z.1 he
-  unfold allocSlot
-  dsimp only
-  have hw := unrank_length (2*k) k (((edges rows).take z.2).countP
-      (fun f => pairOf ((List.range n).map (vertexColor g (2*k))) (predColors g (2*k) rows) f ==
-        pairOf ((List.range n).map (vertexColor g (2*k)))
-          (predColors g (2*k) rows) z.1) % databaseSizeRun k)
-  have hvalid := swap_valid _ _ _ g (hv'.1.1.trans hw.symm) (hv'.2.1.trans hw.symm) hv'.1.2 hv'.2.2
-  constructor
-  · apply address_coordinate_bound
-    · rw [hvalid.1.1,hw]; exact ha
-    · exact hvalid.1.2
-  · apply address_coordinate_bound
-    · rw [hvalid.2.1,hw]; exact ha
-    · exact hvalid.2.2
+  have h := place_slot_facts g k n rows (by omega) hv s (copy_member _ _ hc s s hs hs).1
+  exact ⟨address_coordinate_bound _ _ _ (by rw [h.leftValid.1]; exact ha) h.leftValid.2,
+    address_coordinate_bound _ _ _ (by rw [h.rightValid.1]; exact ha) h.rightValid.2⟩
 
 #print axioms copies_nonempty
 #print axioms occupied_slot_side

@@ -1,4 +1,5 @@
 import GIR.Counting.GlobalContraction
+import GIR.Foundations.FiniteSums
 
 open GIR.Scheme
 
@@ -9,26 +10,15 @@ No equality or injectivity on the decoded advice type H is assumed. -/
 namespace GIR.Counting
 open GIR.RobustRetrieval ClusterEnumeration
 
-private theorem int_sum_map_add (xs : List α) (f g : α → Int) :
-    (xs.map fun x => f x + g x).sum = (xs.map f).sum + (xs.map g).sum := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp only [List.map_cons,List.sum_cons,ih]; omega
-
-private theorem int_sum_map_zero (xs : List α) : (xs.map fun _ => (0 : Int)).sum = 0 := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp [ih]
-
 /-- Finite Fubini for signed coefficient sums. -/
 theorem int_sum_swap (xs : List α) (ys : List β) (f : α → β → Int) :
     (xs.map fun x => (ys.map (f x)).sum).sum =
       (ys.map fun y => (xs.map fun x => f x y).sum).sum := by
   induction xs with
-  | nil => simp only [List.map_nil,List.sum_nil]; exact (int_sum_map_zero ys).symm
+  | nil => simp only [List.map_nil,List.sum_nil]; exact (GIR.FiniteSums.sum_map_zero ys).symm
   | cons x xs ih =>
     simp only [List.map_cons,List.sum_cons,ih]
-    rw [int_sum_map_add]
+    rw [GIR.FiniteSums.sum_map_add]
 
 theorem sum_indicator_eq_of_nodup [DecidableEq α] (xs : List α) (x : α) (v : Int)
     (hn : xs.Nodup) (hx : x ∈ xs) :
@@ -44,7 +34,7 @@ theorem sum_indicator_eq_of_nodup [DecidableEq α] (xs : List α) (x : α) (v : 
         intro z hz
         have he : z ≠ x := fun h' => h.1 (h' ▸ hz)
         simp [he]
-      simp [hz,int_sum_map_zero]
+      simp [hz,GIR.FiniteSums.sum_map_zero]
     · have hne : y ≠ x := fun he => h.1 (he.symm ▸ ht)
       simp [hne,ih h.2 ht]
 
@@ -109,7 +99,7 @@ theorem ownedSum_sum_advice_eq_genuineWord (s : Scheme I H) (n cap : Nat) (f : G
     by_cases hh : eta = e
     · simp only [hh,true_and,ite_true]
       exact sum_indicator_eq_of_nodup _ _ _ h.adviceNodup hg
-    · simp [hh,int_sum_map_zero]
+    · simp [hh,GIR.FiniteSums.sum_map_zero]
   rw [he']
   exact sum_indicator_eq_of_nodup _ _ _ h.adviceNodup he
 
