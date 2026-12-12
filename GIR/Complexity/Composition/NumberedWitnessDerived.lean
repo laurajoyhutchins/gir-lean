@@ -240,8 +240,12 @@ private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
       | `Prod.snd => unary "snd"
       | `Prod.mk => binary "prodMk"
       | `Option.some => unary "some'"
-      | `Sum.inl => unary "inl'"
-      | `Sum.inr => unary "inr'"
+      | `Sum.inl =>
+        let tys := B.getAppArgs
+        applyNamed (witnessName "inl'") [(`γ,tys[1]!)] #[← recu body.getAppArgs.back!]
+      | `Sum.inr =>
+        let tys := B.getAppArgs
+        applyNamed (witnessName "inr'") [(`β,tys[0]!)] #[← recu body.getAppArgs.back!]
       | `List.cons => binary "cons'"
       | `HAdd.hAdd | `Nat.add | `Int.add => binary (if B.isConstOf `Int then "addZ" else "add")
       | `HSub.hSub | `Nat.sub | `Int.sub => binary (if B.isConstOf `Int then "subZ" else "sub")
@@ -299,7 +303,7 @@ private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
       | `Option.map => cbLast "optionMap"
       | `Option.bind => cbRev "optionBind"
       | `List.map => cbLast "map"
-      | `List.flatMap => cbRev "flatMap"
+      | `List.flatMap => cbLast "flatMap"
       | `List.filter => cbLast "filter"
       | `List.filterMap => cbLast "filterMap"
       | `List.any => cbRev "any"
