@@ -1,6 +1,5 @@
 import Lean
-import GIR
-import GIR.Complexity.Mathematical.UniformResourceEnvelope
+import GIR.Complexity.Composition.PolyTFinalTheorem
 
 /-! Read-only declaration-reference inventory. This is not a kernel
 qualification, a proof of semantic equivalence, or a deletion oracle. -/
@@ -15,7 +14,6 @@ private def auditRoots : Array Name := #[
   `GIR.Complexity.PolyTAssignmentFactors.preparedCounterCompiler,
   `GIR.Complexity.PolyTDenseTraversal.body_runs_exact,
   `GIR.Complexity.PolyTLeafRun.runs_uniform,
-  `GIR.Complexity.Mathematical.UniformResourceEnvelope.terminalPolynomial_uniform,
   `GIR.Complexity.PolyTContractionRun.machine_runs_dimension_bound,
   `GIR.Complexity.PolyTDenseTraversal.preparedCounter_runs_dimension_bound,
   `GIR.Complexity.PolyTDenseTraversal.preparedCounter_runs_physical_bound,

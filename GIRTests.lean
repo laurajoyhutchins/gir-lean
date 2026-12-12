@@ -19,8 +19,7 @@ import GIRTests.PolyTPreparedResource
 import GIRTests.PolyTWitness
 
 /- Supplemental mathematical results retained for full verification, not
-   re-exported through the public acceptance entry point. The mathematical
-   terminal resource envelope is independent of the retired fuel-based DFS. -/
+   re-exported through the public acceptance entry point. -/
 import GIR.Counting.OwnershipQuotient
 import GIR.Foundations.FiniteSearch
 import GIR.Algebra.RepresentedSum
@@ -28,7 +27,3 @@ import GIR.Algebra.PolynomialMass
 import GIR.Algebra.PolynomialSupport
 import GIR.Counting.FunctionalContract
 import GIR.Counting.ZeroCapScalar
-import GIR.Complexity.Mathematical.UniformResourceEnvelope
-import GIR.Complexity.Mathematical.PolyTScheduledProducts
-import GIR.Complexity.Asymptotics.ScheduledDimensionBounds
-import GIR.Complexity.Asymptotics.ScheduledVisitBounds
