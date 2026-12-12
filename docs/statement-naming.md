@@ -1,8 +1,9 @@
 # Semantic statement inventory and naming
 
 Source review pinned to main `4f02859dc033cf8cb5cc4426a6c9157d71714188` (after #279).
-This is a naming review, not a new proof or qualification receipt. No proof
-declarations are renamed in this change. In particular, #277 owns the separate
+This is a naming refactor, not a new proof or qualification receipt. The first
+batch renames 22 supporting declarations and consolidates the duplicate finite
+reference count into GIR.CNF.modelCount. The public roots remain unchanged. In particular, #277 owns the separate
 acceptance dependency audit; #276/#278/#280 own active resource refinements.
 
 ## Scope and reproducible inventory
@@ -29,6 +30,8 @@ The pinned tree contains 353 Lean files, including 264 under GIR/:
 | SAT | 16 |
 | Scheme | 4 |
 
+The checked-in statement-inventory.tsv is a pinned lexical review aid, not an
+elaborated environment export. It records file, line, kind, and source name.
 The complete naming inventory should use the elaborated environment rather
 than grep for theorem: names are qualified, theorem types may span lines,
 and the environment includes generated and private declarations. The proposed
@@ -152,3 +155,34 @@ selected program must remain visible. Naming the program "executable" or
    just to retain obsolete internal names.
 
 Do not equate name similarity with theorem equivalence or unused status.
+
+## Implemented first batch
+
+Proof source revision: `e81d6c83d86fd36c45d9efb17225f9f6eef3dd48` (the inventory snapshot is pinned to this
+revision, not subsequent documentation commits).
+
+- 22 supporting declaration names replaced, not aliased; the duplicate
+  `GIR.Counting.oracle` and its reflexive bridge `modelCount_eq_oracle` removed.
+- `GIR.CNF.modelCount` is now the single ordinary finite CNF count. Raw,
+  typed, and encoded representation bridges remain. The occurrence list
+  length identity remains separate from the public model-count identity.
+- The exact names `scheduledPrepared_schemeValid`,
+  `models_length_eq_unusedFactor_mul_reducedLength`,
+  `modelCount_eq_unusedFactor_mul_reducedModelCount`,
+  `concreteDense_run_bound`, and `exists_tm_outputsInTime_uniform` were
+  selected to reflect the actual statements instead of their provisional
+  naming directions above.
+- Updated active proof references, tests, blueprint links, reviewer guide,
+  and declaration closure audit. Historical receipts and vendor code remain
+  untouched; historical milestone entries may retain their original names.
+- Both fully qualified public roots and the frozen contract remain unchanged.
+
+Static post-change scan: 393 Lean/active script/blueprint/reviewer files,
+zero fetch failures, zero old-name references in that scope, all 22 new names
+have exactly one explicit declaration, no qualified references to the
+removed oracle, and no changed vendor blobs. This is not Lean elaboration.
+
+The pinned lexical inventory lists 3101 matching declarations across 270
+first-party source files (test/fixture contract files excluded). It does not
+include generated declarations or guarantee complete parsing of Lean syntax.
+Counts: 2032 theorem, 894 def, 141 abbrev, 27 structure, 4 inductive, 3 class.
