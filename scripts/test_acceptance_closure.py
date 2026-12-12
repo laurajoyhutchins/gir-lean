@@ -3,7 +3,8 @@ from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
 import unittest
-from girtools.acceptance import TAGS, REQUIRED, ACCEPTANCE, ROOTS, read_inventory, summarize
+from girtools.acceptance import TAGS, REQUIRED, ACCEPTANCE, ROOTS, read_inventory, summarize, pruning_candidates
+from girtools.project import Project
 
 class InventoryTest(unittest.TestCase):
     def fixture(self):
@@ -27,6 +28,34 @@ class InventoryTest(unittest.TestCase):
             report = (Path(tmp) / "out" / "report.md").read_text()
             self.assertIn("Outside acceptance closure: 2 declarations", report)
             self.assertIn("GIR.Unused", report)
+    def test_source_candidates_are_not_deletion_authorizations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name, source in {
+                "GIR.lean": "import GIR.Core\n",
+                "GIR/Core.lean": "",
+                "GIRTests.lean": "import GIR\nimport GIR.Supplement\n",
+                "GIR/Supplement.lean": "",
+                "vendor/OAI.lean": "",
+                "research/contract/RawCounter.lean": "import GIR\n",
+                "research/contract/Old.lean": "import RawCounter\n",
+                "lakefile.lean": "lean_lib GIRAcceptanceProbe where\n  roots := #[`RawCounter]\n",
+            }.items():
+                p = root / name
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(source)
+            p = Project(root)
+            catalog = {"GIR.Core.required": ("GIR.Core", "theorem"),
+                       "GIR.Core.extra": ("GIR.Core", "theorem"),
+                       "GIR.Supplement.extra": ("GIR.Supplement", "theorem")}
+            rows = {r["module"]: r for r in pruning_candidates(
+                p, catalog, {"acceptance": {"GIR.Core.required"}})}
+            self.assertEqual(rows["GIR.Core"]["category"], "declaration-review")
+            self.assertEqual(rows["GIR.Supplement"]["category"], "supplemental-or-test-dependency")
+            self.assertEqual(rows["Old"]["category"], "unregistered-research")
+            self.assertIsNone(rows["Old"]["acceptance"])
+            self.assertEqual(rows["GIR.Core"]["outside_acceptance"], 1)
+
     def test_missing_root_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "input.tsv"

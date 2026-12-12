@@ -93,6 +93,7 @@ private def declarationKind : ConstantInfo → String
   | .recInfo _ => "recursor"
 
 set_option maxHeartbeats 0 in
+set_option maxRecDepth 4096 in
 def auditStatements (modules : Array Name) : CommandElabM Unit := do
   let env ← getEnv
   let names := catalog modules env

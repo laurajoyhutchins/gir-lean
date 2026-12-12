@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 import re
+from .graph import reachable
 
 ROOT = Path(__file__).resolve().parents[2]
 IMPORT = re.compile(r"(?:(?:public|private|meta)\s+)*import\s+(?:all\s+)?([A-Za-z0-9_.]+)")
@@ -92,6 +93,28 @@ class Project:
 
     def owned(self, *owners):
         return {name: module for name, module in self.modules.items() if module.owner in owners}
+
+    def qualification_modules(self):
+        """Source modules registered in the package, plus their local prerequisites.
+
+        Contract research files may exist outside the active Lake library.
+        Read its explicit roots rather than assuming every .lean file is built.
+        """
+        lake = (self.root / "lakefile.lean").read_text()
+        contract = re.search(r"(?ms)^lean_lib GIRAcceptanceProbe where\s*\n(.*?)(?=^\S|\Z)", lake)
+        if self.owned("contract") and not contract:
+            raise ValueError("Missing registered contract library")
+        roots = set(self.owned("GIR", "GIRTests", "OAI", "Anthropic"))
+        if contract:
+            declaration = re.search(r"roots\s*:=\s*#\[(.*?)\]", contract[1], re.S)
+            if not declaration:
+                raise ValueError("Missing explicit contract roots")
+            entries = re.findall(r"`([A-Za-z_][A-Za-z0-9_.]*)", declaration[1])
+            if not entries or any(name not in self.owned("contract") for name in entries):
+                raise ValueError("Invalid registered contract root")
+            roots.update(entries)
+        selected = reachable(self.graph(), roots)
+        return {name: self.modules[name] for name in sorted(selected)}
 
     def graph(self, modules=None):
         if modules is None:

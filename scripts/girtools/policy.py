@@ -18,7 +18,8 @@ INSPECTION_INPUTS = {
     "scripts/girtools/lean/Inspect.lean", "scripts/girtools/inspection.py",
     "scripts/girtools/acceptance.py", "scripts/inspect_proof.py",
     "scripts/test_declaration_closure.py", "scripts/test_statement_inventory.py",
-    "scripts/test_acceptance_closure.py",
+    "scripts/test_acceptance_closure.py", "scripts/girtools/project.py",
+    "scripts/verify.py", "lakefile.lean",
 }
 WORKFLOWS = {".github/workflows/kernel.yml", ".github/workflows/complexity-focused.yml"}
 LINK = re.compile(r"\\lean\{([^}]+)\}")

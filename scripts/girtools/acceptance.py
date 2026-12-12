@@ -3,6 +3,8 @@
 import argparse
 from collections import Counter, defaultdict
 import csv
+import json
+from .graph import reachable, reverse_graph
 from pathlib import Path
 
 from .inspection import ACCEPTANCE_ROOTS as ROOTS, REQUIRED_ACCEPTANCE as REQUIRED
@@ -117,6 +119,80 @@ def summarize(catalog, roots, totals, nodes, out):
     result = "\n".join(report)
     (out / "report.md").write_text(result, encoding="utf-8")
     print(result)
+
+def pruning_candidates(project, catalog=None, nodes=None):
+    """Classify source and declaration reachability independently.
+
+    No classification authorizes deletion. The import graph may be needed
+    for elaboration, generated declarations, instances, tests or public APIs.
+    """
+    graph = project.graph()
+    registered = set(project.qualification_modules())
+    public = reachable(graph, ["GIR"])
+    tests = reachable(graph, ["GIRTests"])
+    reverse = reverse_graph(graph)
+    historical_path = project.root / "docs/verification/frozen-acceptance-source-manifest.json"
+    historical = set()
+    if historical_path.is_file():
+        historical = {item["path"] for item in json.loads(historical_path.read_text())["sources"]}
+    by_module = defaultdict(set)
+    if catalog is not None:
+        for name, (module, _) in catalog.items():
+            by_module[module].add(name)
+    accepted = nodes["acceptance"] if nodes is not None else None
+    rows = []
+    for name, mod in project.modules.items():
+        path = mod.path.relative_to(project.root).as_posix()
+        declarations = by_module[name]
+        used = len(declarations & accepted) if accepted is not None else None
+        consumers = sorted(reverse[name])
+        if name not in registered:
+            category = "unregistered-research"
+        elif mod.owner == "GIRTests" or name in {"CounterTests", "AnthropicProbe"}:
+            category = "maintained-test-or-probe"
+        elif accepted is not None and declarations and used == 0 and name in public:
+            category = "import-only-or-elaboration-support"
+        elif accepted is not None and used and used < len(declarations):
+            category = "declaration-review"
+        elif name in tests and name not in public:
+            category = "supplemental-or-test-dependency"
+        elif name not in public:
+            category = "outside-public-import-closure"
+        else:
+            category = "public-proof-support"
+        rows.append({
+            "module": name, "path": path, "owner": mod.owner, "category": category,
+            "registered": name in registered, "public_import": name in public,
+            "test_import": name in tests, "historical_manifest": path in historical,
+            "direct_consumers": len(consumers), "consumers": ",".join(consumers),
+            "catalog": len(declarations) if catalog is not None and name in registered else None,
+            "acceptance": used if catalog is not None and name in registered else None,
+            "outside_acceptance": len(declarations) - used
+                 if used is not None and name in registered else None,
+        })
+    return sorted(rows, key=lambda r: (
+        r["category"] != "unregistered-research", r["public_import"],
+        -(r["outside_acceptance"] or 0), r["direct_consumers"], r["module"]))
+
+
+def write_pruning_candidates(project, out, catalog=None, nodes=None):
+    rows = pruning_candidates(project, catalog, nodes)
+    out.mkdir(parents=True, exist_ok=True)
+    with (out / "pruning-candidates.tsv").open("w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]), delimiter="\t", lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    print("Source inventory: " + str(dict(sorted(Counter(r["category"] for r in rows).items()))))
+    for row in rows:
+        if row["category"] == "unregistered-research":
+            print(f"Unregistered research: {row['path']} ({row['direct_consumers']} direct consumers)")
+    candidates = [r for r in rows if r["category"] in {"declaration-review",
+                  "import-only-or-elaboration-support"} and r["outside_acceptance"]]
+    for row in sorted(candidates, key=lambda r: (-r["outside_acceptance"], r["module"]))[:15]:
+        print(f"Declaration review: {row['module']}: {row['outside_acceptance']} of {row['catalog']} "
+              f"outside acceptance; {row['direct_consumers']} direct consumers")
+    return rows
+
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)

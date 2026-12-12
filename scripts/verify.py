@@ -46,6 +46,9 @@ def main():
         parsed = options.parse_args(rest)
         output = parsed.out.resolve()
         output.mkdir(parents=True, exist_ok=True)
+        p = project.Project()
+        # Emit source candidates independently of expensive Lean inspection.
+        acceptance.write_pruning_candidates(p, output)
         if not parsed.already_built:
             build.compile_targets(build.standalone_targets(), output / "report-build.log")
         from contextlib import redirect_stdout
@@ -54,13 +57,14 @@ def main():
         (output / "revision.json").write_text(json.dumps(metadata, indent=2) + "\n")
         with (output / "statement-inventory.jsonl").open("w", encoding="utf-8") as stream:
             with redirect_stdout(stream):
-                inspection.statement_inventory()
+                inspection.statement_inventory(p)
         inventory = output / "acceptance-closure.tsv"
-        inventory.write_text(inspection.acceptance_inventory(), encoding="utf-8")
+        inventory.write_text(inspection.acceptance_inventory(p), encoding="utf-8")
         catalog, roots, totals, nodes = acceptance.read_inventory(inventory)
         if len(catalog) < 1000:
             raise ValueError("Incomplete acceptance declaration catalog")
         acceptance.summarize(catalog, roots, totals, nodes, output)
+        acceptance.write_pruning_candidates(p, output, catalog, nodes)
     elif args.command in {"build", "focused", "full"}:
         options = argparse.ArgumentParser(prog=f"verify.py {args.command}")
         options.add_argument("--log-dir", type=Path)

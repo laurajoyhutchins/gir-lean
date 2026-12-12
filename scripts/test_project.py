@@ -24,6 +24,9 @@ class ProjectTests(unittest.TestCase):
                 "vendor/OAI.lean": "",
                 "vendor/anthropic/ToTuring/A.lean": "import Mathlib.B\n",
                 "research/contract/RawCounter.lean": "import GIR\n",
+                "research/contract/OrientationFixtures.lean": "import RawCounter\n",
+                "research/contract/ContractChecks.lean": "import OrientationFixtures\n",
+                "lakefile.lean": "lean_lib GIRAcceptanceProbe where\n  srcDir := \"research/contract\"\n  roots := #[`RawCounter]\n",
             }.items():
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -32,6 +35,9 @@ class ProjectTests(unittest.TestCase):
             self.assertEqual(p.modules["ToTuring.A"].owner, "Anthropic")
             self.assertEqual(p.modules["ToTuring.A"].source_root, root / "vendor/anthropic")
             self.assertEqual(p.modules["RawCounter"].owner, "contract")
+            self.assertIn("RawCounter", p.qualification_modules())
+            self.assertNotIn("OrientationFixtures", p.qualification_modules())
+            self.assertNotIn("ContractChecks", p.qualification_modules())
             self.assertEqual(p.mathlib_roots(), ["Mathlib.A", "Mathlib.B"])
             self.assertEqual(closure(p.graph(), "GIR"), {"GIR.Core", "ToTuring.A"})
             self.assertEqual(set(p.owned("GIR")), {"GIR", "GIR.Core"})

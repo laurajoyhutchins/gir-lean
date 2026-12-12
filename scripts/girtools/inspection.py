@@ -3,6 +3,7 @@ from pathlib import Path
 import re
 import json
 import subprocess
+import sys
 import tempfile
 from .project import ROOT, Project
 from .graph import topological_order
@@ -90,7 +91,12 @@ def run(mode, imports, modules, roots=(), *, env=None, capture=False):
         entry.write_text(render(mode, imports, modules, roots))
         command = ["lake", "env", "lean"] if env is None else ["lean"]
         result = subprocess.run([*command, str(entry)], cwd=ROOT, env=env,
-                                text=True, stdout=subprocess.PIPE if capture else None, check=True)
+                                text=True, stdout=subprocess.PIPE if capture else None)
+        if result.returncode:
+            if capture:
+                # Lean emits diagnostics on stdout; never discard them.
+                sys.stderr.write(result.stdout[-24000:])
+            result.check_returncode()
         return result.stdout
 
 
@@ -103,8 +109,8 @@ def revision_metadata():
 
 def statement_inventory(project=None):
     project = project or Project()
-    modules = project.owned("GIR", "contract")
-    modules.pop("CounterTests", None)
+    modules = {name: mod for name, mod in project.qualification_modules().items()
+               if mod.owner in {"GIR", "contract"} and name != "CounterTests"}
     imports = sorted(modules)
     output = run("statements", imports, modules, capture=True)
     rows = [json.loads(line) for line in output.splitlines() if line.strip()]
@@ -122,7 +128,8 @@ def statement_inventory(project=None):
 
 def acceptance_inventory(project=None):
     project = project or Project()
-    # Import every catalogued module: missing objects fail, rather than silently
-    # reporting incomplete coverage. Build the complete package first.
-    order = topological_order(project.graph())
-    return run("acceptance", order, project.modules, ACCEPTANCE_ROOTS, capture=True)
+    # Import every registered module. Unregistered research is reported
+    # separately as source-only, never represented as unreachable kernel code.
+    modules = project.qualification_modules()
+    order = topological_order(project.graph(modules))
+    return run("acceptance", order, modules, ACCEPTANCE_ROOTS, capture=True)
