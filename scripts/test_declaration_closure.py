@@ -74,7 +74,11 @@ class DeclarationClosure(unittest.TestCase):
                                                GIR_INSPECT_PROGRESS=str(progress)),
                                       capture_output=True, text=True)
             self.assertEqual(streamed.returncode, 0, streamed.stdout + streamed.stderr)
-            self.assertEqual(report.read_text(), expanded.stdout)
+            # run_cmd captures IO.eprintln in the ordinary command output.
+            # Compare every report row, excluding only the progress channel.
+            expected = "\n".join(line for line in expanded.stdout.splitlines()
+                                 if not line.startswith("Acceptance inspector: ")) + "\n"
+            self.assertEqual(report.read_text(), expected)
             self.assertIn("completed bridge", progress.read_text())
 
             missing = audit(["GIR.missing"])
