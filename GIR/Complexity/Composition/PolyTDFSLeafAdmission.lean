@@ -71,7 +71,7 @@ theorem Normalized.flatten_length {n : Nat} {f : Formula} {F : TFormula n}
 for a terminal of the actual uniform sparsification scan. -/
 theorem Normalized.terminal_admits_geographicCounting {a : PolyTScheduledWidth.Ambient} {f : Formula} {F : TFormula a.length}
     (hv : Normalized f F) (ht : priority (f,sparsificationThreshold a.length) = none) :
-    GIR.SAT.Occurrence.validInput a.length f = true ∧ PolyTLeafRun.TerminalSize (4*256^2) (a,f) := by
+    PolyTLeafRun.AdmittedTerminal (4*256^2) (a,f) := by
   have hm : 2 ≤ sparsificationThreshold a.length := by have := sparsificationThreshold_ge a.length; omega
   have ht' := typed_priority_none hv.repr hv.width hv.literal_nodup hv.clause_nodup (by omega) ht
   have hmass := GIR.SAT.Sparsification.leaf_literalMass_le F _ hm hv.width ht'

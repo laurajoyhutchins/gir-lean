@@ -23,3 +23,9 @@ The frozen external contract, machine witness, reference counts, proof
 dependencies and historical qualification receipts are not weakened or
 replaced. This is a candidate refactor; qualification must establish that
 the existing proofs and consumers still elaborate.
+
+The geographic leaf now uses the same exact-subexponential interface as
+the encoded counter, with the named admitted-terminal domain and original
+model count. The actual leaf, prepared counter, and sparsified counter
+are named `geographicLeaf`, `preparedCounter`, and `sparsifiedCounter`.
+Their computation and compiler certificates are unchanged apart from names.
