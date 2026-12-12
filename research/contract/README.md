@@ -1,9 +1,9 @@
-# Candidate machine acceptance contract
+# Canonical acceptance contract (transitional source location)
 
-This is a proposed finite-alphabet operational specification for the mathematical target. It is not a theorem or a frozen release contract.
+The final GIR theorem imports this operational specification and acceptance composition. It is not an experimental candidate. The historical qualification and exact scope of the proof are documented in the [reviewer guide](../../docs/REVIEW.md) and [hosted qualification receipt](../../docs/verification/hosted-acceptance-qualification.md).
 
-`FrozenContract.lean` defines finite CNF semantics, encodings, a restricted Mathlib FinTM2 program representation, exactness and uniform time. `OrientationFixtures.lean` and `ContractChecks.lean` provide finite checks. The additional target of exactness for general finite CNF is distinct from the subexponential bound for width-at-most-three CNF.
+`FrozenContract.lean` defines finite CNF semantics, encodings, the restricted finite Boolean-stack machine representation, exactness and uniform time. `FinalAcceptance.lean` composes operational run and resource witnesses. `ContractInput.lean`, `RawCounter.lean` and `ContractGIRBridge.lean` provide the supporting counter interface. The finite fixtures are distinct from universal proofs.
 
-Use Lean 4.34.1 and Mathlib revision `d13f23b723b8a846827a245b89c10fc7d3f11612`. This research module requires an independently qualified Mathlib environment; it is not included in the default build. No acceptance or resource theorem has yet been established.
+The legacy Lake target name and source location are transitional. Migrate the modules, consumers and verification tooling together; preserve declaration types, encodings and all historical qualification manifests. Do not interpret the exponential reference count as a permitted width-three implementation fallback.
 
-See [UNIFORMIZATION.md](UNIFORMIZATION.md) for open scheduling and cost obligations. The reference count is exponential and is not a permitted implementation fallback.
+[UNIFORMIZATION.md](UNIFORMIZATION.md) is a historical planning record, not the current completion ledger.
