@@ -43,13 +43,10 @@ theorem storedExponentsSatisfy_insert {P : Exponent → Prop} (e : Exponent) (c 
 theorem storedExponentsSatisfy_add {P : Exponent → Prop} (p q : Poly)
     (hp : StoredExponentsSatisfy P p) (hq : StoredExponentsSatisfy P q) : StoredExponentsSatisfy P (add p q) := by
   unfold add
-  induction q generalizing p with
-  | nil => exact hp
-  | cons t q ih =>
-    rcases t with ⟨e,c⟩
-    simp only [List.foldl_cons]
-    exact ih _ (storedExponentsSatisfy_insert e c p (hq (e,c) (by simp)) hp)
-      (fun t ht => hq t (by simp [ht]))
+  apply GIR.foldl_preserves (StoredExponentsSatisfy P) _ q p hp
+  intro a t ht ha
+  rcases t with ⟨e,c⟩
+  exact storedExponentsSatisfy_insert e c a (hq (e,c) ht) ha
 
 theorem storedExponentsSatisfy_neg {P : Exponent → Prop} (p : Poly)
     (hp : StoredExponentsSatisfy P p) : StoredExponentsSatisfy P (neg p) := by
@@ -135,14 +132,11 @@ theorem degreeBounds_fold_add_if (w a hi lo : Nat) (xs : List α) (f : α → Po
     (ok : α → Bool) (acc : Poly) (ha : DegreeBounds w a hi lo acc)
     (hf : ∀ x ∈ xs, DegreeBounds w a hi lo (f x)) :
     DegreeBounds w a hi lo (xs.foldl (fun p x => if ok x then add p (f x) else p) acc) := by
-  induction xs generalizing acc with
-  | nil => exact ha
-  | cons x xs ih =>
-    simp only [List.foldl_cons]
-    apply ih _ _ (fun y hy => hf y (by simp [hy]))
-    split
-    · exact degreeBounds_add _ _ ha (hf x (by simp))
-    · exact ha
+  apply GIR.foldl_preserves (DegreeBounds w a hi lo) _ xs acc ha
+  intro p x hx hp
+  split
+  · exact degreeBounds_add _ _ hp (hf x hx)
+  · exact hp
 
 /-- Finite sums preserve a shared degree window, including the empty sum. -/
 theorem degreeBounds_sumPolys {w a hi lo : Nat} (ps : List Poly)
