@@ -109,7 +109,7 @@ theorem ConcreteDerivation.segment {a : Ambient} {m : Nat} {f : Formula}
         · obtain ⟨hg,hlen⟩ := hyv y hy
           exact ⟨hg,by omega⟩
 
-theorem start_orbit {a : Ambient} {f : Formula} {F : TFormula a.length}
+theorem sparsificationTraversal_preserves_modelCount {a : Ambient} {f : Formula} {F : TFormula a.length}
     (hr : represented f F) (hw : SAT.WidthAtMost 3 F) (hm : 2 ≤ sparsificationThreshold a.length) :
     ∃ t : BranchTree.Tree, ∃ xs : List Visit,
       ConcreteDerivation (sparsificationThreshold a.length) (normalize f) (SAT.normalize F) t ∧
@@ -126,5 +126,5 @@ theorem start_orbit {a : Ambient} {f : Formula} {F : TFormula a.length}
 
 #print axioms represented_modelCount
 #print axioms ConcreteDerivation.segment
-#print axioms start_orbit
+#print axioms sparsificationTraversal_preserves_modelCount
 end GIR.Complexity.PolyTDFS

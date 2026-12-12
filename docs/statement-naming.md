@@ -247,3 +247,32 @@ Terminal leaves retain their validity and terminal-size hypotheses.
 No compatibility aliases are introduced. Keep the fully qualified public
 witness and acceptance names unchanged. Historical receipts describe their
 original source revisions. New names require new qualification.
+
+## Third pass: supporting mathematical mechanisms
+
+The next layer is named by its conclusion, retaining the existing hypotheses
+and distinctions between mathematical correctness, actual execution, and bounds.
+
+| Previous declaration | New declaration |
+| --- | --- |
+| `decode_correct` | `decode_eq_value` |
+| `scheduled_view_properties` | `scheduledScheme_dimensions_locality_and_exactness` |
+| `scheduled_signed_incidence` | `scheduledScheme_preserves_signedIncidences` |
+| `scheduled_checks_congr` | `scheduledChecks_depend_only_on_cluster` |
+| `scheduled_split_unique` | `exists_unique_compatible_splitAdvice` |
+| `scheduled_split_sound` | `acceptedAdvice_eq_actualAdvice` |
+| `machine_runs_dimension_bound` | `contraction_polynomial_in_dimensions` |
+| `preparedCounter_runs_dimension_bound` | `preparedCounter_polynomial_in_traversalDimensions` |
+| `start_orbit` | `sparsificationTraversal_preserves_modelCount` |
+| `goodVisit_size` | `visitContext_size_le` |
+| `terminal_admission` | `terminal_admits_geographicCounting` |
+| `accumulator_bound` | `countAccumulator_size_le` |
+| `budget_polynomial` | `preparationBudget_polynomial` |
+
+The scheduled scheme property theorem also supplies dimensions and degree
+budgets, so its name includes dimensions as well as locality and exactness.
+The traversal theorem supplies a concrete orbit, node count, exact sum of
+scores, and admissibility/size invariants, not merely a count identity.
+Only the preparation-side budget_polynomial is renamed; the distinct
+robust-retrieval advice-budget lemma is unchanged. No aliases or new
+assumptions are introduced. Vendor code and frozen contract are unchanged.

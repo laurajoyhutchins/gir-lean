@@ -20,24 +20,24 @@ theorem scheduledPrepared_schemeValid (a b g n : Nat) (f : GIR.CNF.Formula)
     SchemeValid (preparedView (scheduledPrepared a b g n f)) n
       (scheduledCap a b g n) f := by
   obtain ⟨hw,hg',hd,haddr,hend,hterm,hmark,hlocal,hbudget,hdecode⟩ :=
-    scheduled_view_properties a b g n f ha hab hg hv
+    scheduledScheme_dimensions_locality_and_exactness a b g n f ha hab hg hv
   exact
     { width_pos := hw
       colors_pos := hg'
       dimensions := hd
       addresses := haddr
-      incidenceCoverage := scheduled_signed_incidence a b g n f hv
+      incidenceCoverage := scheduledScheme_preserves_signedIncidences a b g n f hv
       endpoints := hend
       termIndices := hterm
       markers := hmark
       twoLocal := hlocal
       degreeBudget := hbudget
       exactDecode := hdecode
-      localCheckCongr := scheduled_checks_congr a b g n f ha hab hg hv
+      localCheckCongr := scheduledChecks_depend_only_on_cluster a b g n f ha hab hg hv
       adviceNodup := prepared_advice_nodup (scheduledPrepared a b g n f)
       adviceUnique := concrete_full_advice_unique (scheduledPrepared a b g n f)
-      splitExistsUnique := scheduled_split_unique a b g n f hg hv
-      splitSound := scheduled_split_sound a b g n f hg hv }
+      splitExistsUnique := exists_unique_compatible_splitAdvice a b g n f hg hv
+      splitSound := acceptedAdvice_eq_actualAdvice a b g n f hg hv }
 
 #print axioms scheduledPrepared_schemeValid
 

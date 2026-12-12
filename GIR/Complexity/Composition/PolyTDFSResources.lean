@@ -40,7 +40,7 @@ private theorem prefix_sum_le {xs ys : List Visit} (hp : ys <+: xs) :
   rw [List.map_append,List.sum_append]
   omega
 
-private theorem accumulator_bound {n : Nat} {F : TFormula n} {xs : List Visit}
+private theorem countAccumulator_size_le {n : Nat} {F : TFormula n} {xs : List Visit}
     (hc : (xs.map score).sum = SAT.count F) {ys : List Visit} (hp : ys <+: xs) :
     size (ys.foldl (fun c x => c+score x) 0) ≤ n+2 := by
   rw [foldl_score,Nat.zero_add,size_nat]
@@ -71,7 +71,7 @@ theorem sparsifiedCounter_exact_subexponential :
   intro a f F hr hw
   let n := a.length
   have hm : 2 ≤ sparsificationThreshold n := by have := sparsificationThreshold_ge n; omega
-  obtain ⟨t,xs,ht,ho,hl,hc,hgood⟩ := start_orbit hr hw hm
+  obtain ⟨t,xs,ht,ho,hl,hc,hgood⟩ := sparsificationTraversal_preserves_modelCount hr hw hm
   let V := visitPolynomial n * 2^(n/scheduleScale n+1)
   let P := visitSizeBound n
   let B := (K+2)*(P+2)^d*2^(H n)
@@ -79,7 +79,7 @@ theorem sparsifiedCounter_exact_subexponential :
   have hsize : ∀ x ∈ xs, size x ≤ P := by
     intro x hx
     obtain ⟨hg,hp⟩ := hgood x hx
-    exact goodVisit_size hg (hp.trans (normalized_mass_bound ht.normalized))
+    exact visitContext_size_le hg (hp.trans (normalized_mass_bound ht.normalized))
   have hM : ∀ x ∈ xs, (visitMachine PolyTLeafRun.concreteLeaf).Runs x B B (score x) := by
     intro x hx
     have hg := (hgood x hx).1
@@ -101,7 +101,7 @@ theorem sparsifiedCounter_exact_subexponential :
       obtain ⟨ha,hth,⟨G,hG⟩,_⟩ := hg
       have ht' : priority (x.2.2.1,sparsificationThreshold a.length) = none := by
         simpa only [choice,hth] using hs
-      have hA := hG.terminal_admission (a := a) ht'
+      have hA := hG.terminal_admits_geographicCounting (a := a) ht'
       have hh : (leafInput x).1 = a := ha
       have hA' : GIR.SAT.Occurrence.validInput (leafInput x).1.length (leafInput x).2 = true ∧
           PolyTLeafRun.TerminalSize (4*256^2) (leafInput x) := by
@@ -138,7 +138,7 @@ theorem sparsifiedCounter_exact_subexponential :
   have hB' : B ≤ J*(n+2)^e*2^(H n) := by
     exact polynomial_input_envelope (K+2) d b n P (H n) B (by change visitSizeBound n ≤ b*(n+1)^b; omega) le_rfl
   have hacc : ∀ l, l <+: xs → size (l.foldl (fun c x => c+score x) 0) ≤ n+2 :=
-    fun l hp => accumulator_bound hc hp
+    fun l hp => countAccumulator_size_le hc hp
   have run := envelope_foldWhile_runs (M := visitMachine PolyTLeafRun.concreteLeaf)
     (g := fun c _ b => c+b) (c₀ := fun _ => 0) ho score V B P (n+2) hV hM hsize hacc
     b J b e n (n/scheduleScale n+1) (H n) hV' hB' hS'

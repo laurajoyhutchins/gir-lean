@@ -124,7 +124,7 @@ theorem preparedCounter_polynomial_in_dimensions : ∃ F : Nat → Nat, PB F ∧
       PhysicalDimensions (PolyTPreparationRun.encodePrepared p,c) E →
       (body PolyTContractionRun.machine).Runs (PolyTPreparationRun.encodePrepared p,c) (F E) (F E)
         (countWithScheme (GIR.Geography.preparedView p) c).toNat := by
-  obtain ⟨F,hF,h⟩ := preparedCounter_runs_dimension_bound
+  obtain ⟨F,hF,h⟩ := preparedCounter_polynomial_in_traversalDimensions
   exact ⟨fun E => F (envelope E),hF.comp envelope_pb,fun p c E hn hk hd =>
     h p c (envelope E) hn hk (traversalDimensions_of_physical _ _ hd)⟩
 

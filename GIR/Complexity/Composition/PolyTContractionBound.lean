@@ -55,7 +55,7 @@ private theorem bound_mono (P : Nat → Nat) (hP : Monotone P) : Monotone (runBu
 
 /-- Actual finite run and a uniform *polynomial* in charged dimensions,
 including the output bit length. No unstated prefix-space premise. -/
-theorem machine_runs_dimension_bound : ∃ B : Nat → Nat, PB B ∧ Monotone B ∧
+theorem contraction_polynomial_in_dimensions : ∃ B : Nat → Nat, PB B ∧ Monotone B ∧
     ∀ (p : Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask) E,
       p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →
       let x : ContractInput := (((((encodePrepared p,c),e),i),g),m)
@@ -140,5 +140,5 @@ theorem machine_runs_dimension_bound : ∃ B : Nat → Nat, PB B ∧ Monotone B 
   · change len (specification p c x) ≤ E*(2*E+1)+10*E+3*F+3*G+R+20
     omega
 
-#print axioms machine_runs_dimension_bound
+#print axioms contraction_polynomial_in_dimensions
 end GIR.Complexity.PolyTContractionRun

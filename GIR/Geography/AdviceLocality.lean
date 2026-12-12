@@ -107,7 +107,7 @@ theorem place_checks_congr (g k n d : Nat) (f : GIR.CNF.Formula)
       · rw [hr hright]
       · simp only [bypass _ hright, Bool.true_or]
 
-theorem scheduled_checks_congr (a b g n : Nat) (f : GIR.CNF.Formula)
+theorem scheduledChecks_depend_only_on_cluster (a b g n : Nat) (f : GIR.CNF.Formula)
     (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
     let s := preparedView (scheduledPrepared a b g n f)
@@ -127,6 +127,6 @@ theorem scheduled_checks_congr (a b g n : Nat) (f : GIR.CNF.Formula)
 
 #print axioms hintVector_side_congr
 #print axioms place_checks_congr
-#print axioms scheduled_checks_congr
+#print axioms scheduledChecks_depend_only_on_cluster
 
 end GIR.Geography

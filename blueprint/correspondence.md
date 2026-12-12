@@ -14,11 +14,11 @@ The manuscript uses mathematical statements with their full hypotheses. The foll
 | Manuscript topic | Frozen declaration or component |
 | --- | --- |
 | Robust linear retrieval | GIR.Linear.recover_linear, recover_distance, coefficient_closed |
-| Prepared scheme and actual advice fibres | GIR.Geography.scheduledPrepared_schemeValid, scheduled_split_sound, scheduled_split_unique |
+| Prepared scheme and actual advice fibres | GIR.Geography.scheduledPrepared_schemeValid, acceptedAdvice_eq_actualAdvice, exists_unique_compatible_splitAdvice |
 | Common reference polynomial and reconstruction | GIR.Counting.markedReference_equiv_of_axis, countWithScheme_eq_modelCount, countWithScheme_toNat_eq_modelCount |
 | Dense ownership quotient | GIR.Algebra.OwnershipQuotient.project_add, cells_formula, index_decode, decode_index |
 | Occurrence reduction and multiplicity | GIR.SAT.Occurrence.models_length_eq_unusedFactor_mul_reducedLength; PolyTLeafRun.finalize_restores_modelCount |
-| Actual normalized terminal and admission | PolyTSparsificationSyntax.Normalized.terminal_admission |
+| Actual normalized terminal and admission | PolyTSparsificationSyntax.Normalized.terminal_admits_geographicCounting |
 | Growing parameter and physical dimension inequalities | PolyTDenseTraversal.structuralExponent_sublinear, scheduled_physical_dimensions, scheduled_dimensions_subexponential |
 | Uniform preparation | PolyTHintKeys.scheduledKeys_runs_uniform, PolyTPreparationRun.preparation_exact_subexponential |
 | Concrete prepared contraction | PolyTDenseTraversal.preparedCounter_polynomial_in_dimensions |

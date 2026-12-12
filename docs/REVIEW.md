@@ -27,7 +27,7 @@ The paths in this table refer to the frozen proof closure now integrated into ma
 | Is the reconstructed count exact? | GIR/Counting/ModelCountEquality: countWithScheme_eq_modelCount; AxisIndependentPolynomial; CoefficientSum |
 | Does the quotient preserve the owned coefficients? | GIR/Algebra/OwnershipQuotient: project_add, cells_formula, index/decode lemmas |
 | Is occurrence multiplicity correct? | GIR/SAT/OccurrenceMultiplicity: models_length_eq_unusedFactor_mul_reducedLength; GIR/Complexity/Composition/PolyTLeafRun: finalize_restores_modelCount, runs_exact |
-| Is the actual terminal admitted and its reduced size bounded? | GIR/Complexity/Composition/PolyTDFSLeafAdmission: Normalized.terminal_admission |
+| Is the actual terminal admitted and its reduced size bounded? | GIR/Complexity/Composition/PolyTDFSLeafAdmission: Normalized.terminal_admits_geographicCounting |
 | What parameters actually run? | GIR/Complexity/Parameters/{Scale,SparsificationThreshold,UniformParameters,SparsificationSchedule} |
 | Is key enumeration and preparation charged? | GIR/Complexity/Geography/{PolyTHintKeys,PolyTPreparationResources}: scheduledKeys_runs_uniform, runs_uniform |
 | Are table allocations and loop counts bounded? | GIR/Complexity/Composition/{PolyTScheduledArithmetic,PolyTScheduledDimensions,PolyTScheduledResource,PolyTPreparedDimensions}: structuralExponent_sublinear, scheduled_physical_dimensions, scheduled_dimensions_subexponential, preparedCounter_polynomial_in_dimensions |

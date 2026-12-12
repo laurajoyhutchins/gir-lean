@@ -77,12 +77,12 @@ private theorem full_pb {B : Nat → Nat} (hB : PB B) : PB (fullBudget B) :=
 /-- This is the same executable body certified in v8. A single fixed
 polynomial in its charged dimensions now bounds both run resources.
 No supplied contraction oracle or run witness remains. -/
-theorem preparedCounter_runs_dimension_bound : ∃ F : Nat → Nat, PB F ∧
+theorem preparedCounter_polynomial_in_traversalDimensions : ∃ F : Nat → Nat, PB F ∧
     ∀ (p : Prepared) (c E : Nat), p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →
       TraversalDimensions (encodePrepared p,c) E →
       (body PolyTContractionRun.machine).Runs (encodePrepared p,c) (F E) (F E)
         (countWithScheme (preparedView p) c).toNat := by
-  obtain ⟨B,hB,_,h⟩ := machine_runs_dimension_bound
+  obtain ⟨B,hB,_,h⟩ := contraction_polynomial_in_dimensions
   refine ⟨fullBudget B,full_pb hB,?_⟩
   intro p c E hn hk hd
   let q : PreparedOutput := (encodePrepared p,c)
@@ -98,5 +98,5 @@ theorem preparedCounter_runs_dimension_bound : ∃ F : Nat → Nat, PB F ∧
   have h4 := choiceBudget_within q _ E _ hd h3
   exact hr.mono h4.1 h4.2.1
 
-#print axioms preparedCounter_runs_dimension_bound
+#print axioms preparedCounter_polynomial_in_traversalDimensions
 end GIR.Complexity.PolyTDenseTraversal

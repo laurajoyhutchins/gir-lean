@@ -143,7 +143,7 @@ set_option maxHeartbeats 2000000 in
 /-- All already established dimensions, endpoint bounds, marker fidelity,
 two-locality, exact Boolean retrieval and degree budget are exposed to
 the generic interface. Incidence multiplicity and advice fibres are separate. -/
-theorem scheduled_view_properties (a b g n : Nat) (f : GIR.CNF.Formula)
+theorem scheduledScheme_dimensions_locality_and_exactness (a b g n : Nat) (f : GIR.CNF.Formula)
     (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
     let p := scheduledPrepared a b g n f
@@ -203,6 +203,6 @@ theorem scheduled_view_properties (a b g n : Nat) (f : GIR.CNF.Formula)
 #print axioms place_finite_locality
 #print axioms direct_finite_locality
 #print axioms scheduled_finite_locality
-#print axioms scheduled_view_properties
+#print axioms scheduledScheme_dimensions_locality_and_exactness
 
 end GIR.Geography

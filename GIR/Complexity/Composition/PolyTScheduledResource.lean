@@ -42,7 +42,7 @@ theorem scheduled_dimensions_subexponential (C : Nat) :
         x.2.1.length ≤ C*(scheduleScale x.1.length)^4*x.1.length →
         validGraph x.2.1.length (x.2.2.map (List.map Prod.fst)) = true →
         PhysicalDimensions (PolyTPreparationRun.expected x) (K*(size x+2)^d*2^(H x.1.length)) := by
-  obtain ⟨B,hB,hb⟩ := PolyTPreparationRun.budget_polynomial
+  obtain ⟨B,hB,hb⟩ := PolyTPreparationRun.preparationBudget_polynomial
   obtain ⟨c,hc⟩ := hB
   obtain ⟨P,hP,mP,hp⟩ := radix_size_poly
   let Q := fun n : Nat => c*(n+1)^c

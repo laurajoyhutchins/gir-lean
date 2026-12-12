@@ -156,7 +156,7 @@ private theorem keys_size (a : Ambient) :
 
 /-- All materialized preparation data, including the result state, fit a
 fixed polynomial in the live input and the uniform key allowance. -/
-theorem budget_polynomial : ∃ B : Nat → Nat, PB B ∧ ∀ x : Input,
+theorem preparationBudget_polynomial : ∃ B : Nat → Nat, PB B ∧ ∀ x : Input,
     budget x ≤ B (size x + 2^(PolyTHintKeys.keyExponent x.1.length)) := by
   obtain ⟨P,hP,mP,bP⟩ := size_bound parameters_poly
   obtain ⟨D,hD,mD,bD⟩ := size_bound directData_poly
@@ -208,7 +208,7 @@ theorem preparation_exact_subexponential : ∃ K d : Nat, ∃ H : Nat → Nat, S
     ∀ x : Input, ∃ T S : Nat, machine.Runs x T S (expected x) ∧
       T ≤ K*(size x+2)^d*2^(H x.1.length) ∧
       S ≤ K*(size x+2)^d*2^(H x.1.length) := by
-  obtain ⟨B,hB,hb⟩ := budget_polynomial
+  obtain ⟨B,hB,hb⟩ := preparationBudget_polynomial
   obtain ⟨c,hc⟩ := hB
   let d := c+1
   let H := fun n => d*PolyTHintKeys.keyExponent n
