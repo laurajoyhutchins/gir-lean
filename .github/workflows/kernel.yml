@@ -69,8 +69,6 @@ jobs:
           if [[ -f vendor/anthropic/AnthropicProbe.lean ]]; then targets+=(AnthropicProbe); fi
           lake --rehash build "${targets[@]}" 2>&1 | tee "$RUNNER_TEMP/gir-build.log"
           git diff --exit-code -- lake-manifest.json
-      - name: Enforce Lean warning ratchet
-        run: python3 scripts/check_lean_quality.py --log "$RUNNER_TEMP/gir-build.log" --complete
       - name: Qualify blueprint declaration links
         run: python3 blueprint/checks/check_declarations.py
       - name: Replay kernel checks and differential fixtures

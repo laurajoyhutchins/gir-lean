@@ -6,10 +6,20 @@ Keep generic finite enumeration, finite sums and polynomial operations in Founda
 
 Shared infrastructure changes target main independently of mathematical milestones. Integrate them upstream before dependent milestones. Preserve verified commits and replay combined candidates; do not force-push active proof branches. Milestone-specific tests, theorems and blueprint links belong to children of their milestone.
 
-## CI quality ratchet
+## CI quality policy
 
-The source-quality job checks every PR and main push without installing Lean. New first-party tabs, trailing whitespace, single-line unscoped elaboration-limit increases and warning/implicit-setting bypasses are rejected. This is a lightweight textual guard, not a Lean parser. Use localized, documented exceptions through reviewed policy changes rather than suppressing warnings.
+GIR, GIRTests, and the canonical research contract compile with Lean's
+`warningAsError` option enabled. Independent source replay uses the
+same option. Vendored sources retain their pinned compilation options.
+There is no warning allowance or diagnostic baseline.
 
-The existing clean and focused Lake builds check first-party warnings against `.github/ci/lean-warning-baseline.json` (GIR, GIRTests and the canonical research contract; vendor warnings are tracked separately). Warning identities include file and diagnostic text, plus the unused simp argument when available; counts distinguish occurrences without depending on line numbers. The baseline cannot expand relative to the PR base. A clean build reports retired allowances for removal; focused builds may omit unchanged modules, so they do not determine which allowances to retire. The initial baseline comes from the observed successful Lake build in run 48941081035. Clean replay and the separate transitive axiom check remain required independently.
+The source-quality job checks every PR and main push without installing
+Lean. It rejects new first-party tabs, trailing whitespace, single-line
+unscoped elaboration limits and warning/implicit-setting bypasses.
+This is a lightweight textual guard, not a Lean parser. Fix warnings at
+their source rather than disabling linters.
 
-After first-party warnings are eliminated, enable warnings-as-errors. Qualify mathlib's standard linters and explicit implicit-parameter settings separately against the pinned toolchain before making them mandatory. Require the source-quality job in branch rules; workflow changes alone do not activate protection.
+Qualify further mathlib linters and explicit implicit-parameter settings
+separately against the pinned toolchain. Require the source-quality and
+applicable mathematical checks in branch rules; workflow changes alone
+do not activate protection.

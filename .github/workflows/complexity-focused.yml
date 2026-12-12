@@ -90,7 +90,6 @@ jobs:
           mapfile -t targets < "$RUNNER_TEMP/gir-targets"
           printf 'Focused targets: %s\n' "${targets[@]}"
           lake --rehash build "${targets[@]}" 2>&1 | tee "$RUNNER_TEMP/complexity.log"
-          python3 scripts/check_lean_quality.py --log "$RUNNER_TEMP/complexity.log"
           git diff --exit-code -- lake-manifest.json
           # Re-audit the imported environment even when Lake reports cache hits.
           audit="$RUNNER_TEMP/FocusedAxioms.lean"

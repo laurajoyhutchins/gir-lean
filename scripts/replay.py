@@ -39,7 +39,8 @@ def replay_graph(graph, check, jobs):
 
 def project_sources(graph):
     """Map each local module to its actual source root and Lake options."""
-    sources = {name: (ROOT / (name.replace(".", "/") + ".lean"), ROOT, ())
+    strict_options = ("-DwarningAsError=true",)
+    sources = {name: (ROOT / (name.replace(".", "/") + ".lean"), ROOT, strict_options)
                for name in graph}
 
     def register(path, source_root, options):
@@ -55,7 +56,7 @@ def project_sources(graph):
         register(path, vendor, oai_options)
     for directory, options in (
         (vendor / "anthropic", ("-DautoImplicit=false", "-DrelaxedAutoImplicit=false")),
-        (ROOT / "research/contract", ()),
+        (ROOT / "research/contract", strict_options),
     ):
         for path in sorted(directory.rglob("*.lean")):
             register(path, directory, options)
