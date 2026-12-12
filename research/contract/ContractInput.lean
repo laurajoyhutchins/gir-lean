@@ -61,8 +61,8 @@ theorem scan_poly : PolyT (fun p : State × Bool => scan p.1 p.2) := by
 -- Each bit is either retained or discarded. Only fixed tags and list constructors are added.
 theorem scan_growth (s : State) (b : Bool) : len (scan s b) ≤ len s + 40 := by
   rcases s with ⟨m,n,r,k,t,c,cs⟩
-  have hr : len r.tail ≤ len r := by cases r <;> simp [len_bools] <;> omega
-  have hk : len k.tail ≤ len k := by cases k <;> simp [len_bools] <;> omega
+  have hr : len r.tail ≤ len r := by cases r <;> simp [len_bools]
+  have hk : len k.tail ≤ len k := by cases k <;> simp [len_bools]
   have hm : ∀ j : Nat, j ≤ 6 → len j ≤ 11 := by
     intro j hj
     exact (len_nat_mono hj).trans (by decide)
@@ -154,7 +154,7 @@ theorem binaryAux_value (fuel n : Nat) (h : n < 2 ^ fuel) :
     by_cases hn : n = 0
     · subst n; rfl
     · have hd : n / 2 < 2 ^ fuel := by rw [pow_succ] at h; omega
-      simp only [binaryAux, beq_iff_eq, hn, if_false, ofWord, signBit, ih _ hd]
+      simp only [binaryAux, beq_iff_eq, hn, ite_false, ofWord, signBit, ih _ hd]
       rcases Nat.mod_two_eq_zero_or_one n with h0 | h1
       · simp [h0] <;> omega
       · simp [h1] <;> omega
@@ -170,7 +170,7 @@ private theorem binaryAux_length_le (fuel n : Nat) :
   | succ fuel ih =>
     by_cases hn : n = 0
     · simp [binaryAux,hn]
-    · simp only [binaryAux,beq_iff_eq,hn,if_false,List.length_cons]
+    · simp only [binaryAux,beq_iff_eq,hn,ite_false,List.length_cons]
       exact Nat.succ_le_succ (ih (n / 2))
 
 private theorem pairedDigits_length (bits : Word) :
@@ -244,7 +244,7 @@ theorem scan_bits (bits : Word) (n r k t : Word) (c : List BufferedLiteral)
     rw [ih]
     simp [List.reverse_cons,List.append_assoc]
 
-theorem scan_lits (ls : List Literal) (n r : Word) (hr : r ≠ [])
+theorem scan_lits (ls : List Literal) (n r : Word) (_hr : r ≠ [])
     (c : List BufferedLiteral) (cs : List (List BufferedLiteral)) (hne : ls ≠ []) :
     (ls.flatMap litWord).foldl scan (3,n,r,List.replicate ls.length true,[],c,cs) =
       (if r.tail.isEmpty then 5 else 2,n,r.tail,[],[],[],((ls.map bufferLiteral).reverse ++ c)::cs) := by
@@ -276,7 +276,7 @@ theorem scan_rows (rows : List (List Literal)) (n : Word) (cs : List (List Buffe
   induction rows generalizing cs with
   | nil => rfl
   | cons c rows ih =>
-    simp only [List.isEmpty_cons, Bool.false_eq_true, if_false,List.flatMap_cons,rowWord,unary,
+    simp only [List.isEmpty_cons, Bool.false_eq_true, ite_false,List.flatMap_cons,rowWord,unary,
       List.append_assoc,List.foldl_append,List.foldl_cons,List.foldl_nil,List.length_cons,List.replicate_succ]
     rw [scan_token 2 (by simp)]
     simp only [List.append_nil]
@@ -313,7 +313,7 @@ theorem parse_raw (n : Nat) (rows : List (List Literal)) :
 
 theorem parse_exact (F : CNF) : parse (encodeCNF F) = raw F := by
   have h : encodeCNF F = unary F.n ++ unary (raw F).2.length ++ (raw F).2.flatMap rowWord := by
-    simp [encodeCNF,raw,rowWord,litWord,List.flatMap_map,Function.comp_def,signBit]
+    simp [encodeCNF,raw,rowWord,litWord,List.flatMap_map,signBit]
   rw [h,parse_raw]
   rfl
 

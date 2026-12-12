@@ -251,8 +251,10 @@ theorem colorValue_refines (x : ColorInput) (h : BuffersOK x) :
 theorem colorValue_readout (x : ColorInput) (h : BuffersOK x) :
     readout (x,colorValue x) = schemeContract (scheme x.1) (eta x.1) (gamma x.1)
       (axis x.1) (cap x.1) x.1.2 := by
-  have hr := PolyTDenseReadout.ownedSuffix_refines _ _ _ _ ⟨0,0⟩ (colorValue_refines x h)
-  simpa [readout,SignedTotals.value,schemeContract,ownedSum] using hr
+  rw [readout,PolyTDenseReadout.ownedSuffix_value]
+  change 0 + ((colorValue x).drop ((colorValue x).length-(cap x.1+1))).sum = _
+  rw [Int.zero_add]
+  exact list_owned_refines _ _ _ _ (colorValue_refines x h)
 
 theorem colorTable_runs (x : ColorInput) : ∃ T S,
     colorTable.Runs x T S (colorValue x) := by

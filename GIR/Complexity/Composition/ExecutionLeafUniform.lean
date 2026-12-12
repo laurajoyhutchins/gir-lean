@@ -9,9 +9,9 @@ namespace GIR.Complexity.PolyTLeafRun
 open Groundwork GIR.Geography GIR.Counting GIR.SAT.Occurrence
 open PolyTOccurrenceRun PolyTScheduledWidth ExecutionInjection
 
+set_option maxHeartbeats 1000000 in
 /-- The prepared counter's actual output is the reduced model count, and
 its charge is bounded by the fixed polynomial of physical dimensions. -/
-set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 4096 in
 theorem concreteDenseRunBound_via_injection (C : Nat) : DenseRunBound preparedCounter C := by
   obtain ⟨K,d,H,hH,hphysical⟩ := PolyTDenseTraversal.scheduled_dimensions_subexponential C
@@ -70,9 +70,9 @@ theorem concreteDenseRunBound_via_injection (C : Nat) : DenseRunBound preparedCo
   have hS' : F E ≤ denseCapacity E + F E := by omega
   exact ⟨t,F E,ht,ht'.trans hbound,hS'.trans hbound⟩
 
+set_option maxHeartbeats 1000000 in
 /-- Complete concrete leaf run with uniform subexponential step and
 all-reachable-state size bounds, including preparation and multiplicity. -/
-set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 4096 in
 theorem concreteLeaf_runs_via_injection (C : Nat) :
     ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧

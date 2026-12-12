@@ -27,7 +27,7 @@ private theorem answerOut_poly : PolyT (fun b : Option Nat => b.map answer) := b
 theorem exists_compiled_program_with_polynomial_overhead (M : Stepped Word Nat) [IsPolyT M] :
     ∃ (P : Program) (a c : Nat), ∀ (x : Word) (T S b : Nat), M.Runs x T S b →
       HaltsWithin P x (encodeAnswer b) (a*(T+1)*(x.length+S+1)^c) := by
-  letI := answerCompiler M
+  let _ := answerCompiler M
   obtain ⟨H,c,hH⟩ := exists_frag_result (M.mapOut answer)
   refine ⟨ContractMachine.numbered (H.seq WordOutput.output),5*c+2,c,?_⟩
   intro x T S b h

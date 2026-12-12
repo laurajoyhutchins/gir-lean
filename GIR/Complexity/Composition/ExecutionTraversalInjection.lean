@@ -10,9 +10,9 @@ open Groundwork Stepped
 open PolyTTraversal PolyTDenseTraversal ProducerControl
 open GIR.Counting GIR.RobustRetrieval
 
+set_option maxHeartbeats 1000000 in
 /-- First-halt trace with a genuine injection into an independently
 specified finite domain. The output is not used to count events. -/
-set_option maxHeartbeats 1000000 in
 def TraceCode {α β : Type} (M : Stepped α β) (a : α) (B : Nat) : Prop :=
   ∃ xs : List M.σ, ∃ b : β, ExactTrace M (M.init a) xs b ∧
     ∃ code : Fin xs.length → Fin B, Function.Injective code
@@ -60,11 +60,11 @@ theorem guard_traceCode {α β : Type} (select : α → Option β)
       have hcast := hi hij
       exact Fin.ext (congrArg (fun k : Fin xs.length => k.val) hcast)
 
+set_option maxHeartbeats 1000000 in
 /-- Exact guard and controller handoff accounting. The product address
 is (cursor occurrence, local transition offset including the handoff).
 The cardinality premise concerns each local body, never the aggregate
 context machine. Unselected visits have an empty body but one handoff. -/
-set_option maxHeartbeats 1000000 in
 theorem contextLoop_traceCode {α β τ : Type} [HasSize α] [HasSize τ]
     (start : α → Option τ) (next : α → τ → Option τ)
     (select : α → τ → Option β) (D : Stepped β Int)
@@ -127,9 +127,9 @@ theorem contextLoop_traceCode {α β τ : Type} [HasSize α] [HasSize τ]
     exact Fin.ext (congrArg (fun k : Fin (xs.length*(B+1)) => k.val) hij)
   exact ⟨zs,ys.foldl (fun z p => z+v p) 0,hz,hc⟩
 
+set_option maxHeartbeats 1000000 in
 /-- Instantiate every mask cursor visit, including the internal nodes and
 return phases. The leaf list is used only to discharge payload admission. -/
-set_option maxHeartbeats 1000000 in
 theorem masks_traceCode {α β : Type} [HasSize α]
     (n cap : α → Nat) (build : α → Mask → β) (D : Stepped β Int)
     (a : α) (B : Nat)
@@ -150,9 +150,9 @@ theorem masks_traceCode {α β : Type} [HasSize α]
         exact h m hm)
   simpa only [masks,hl] using hc
 
+set_option maxHeartbeats 1000000 in
 /-- Both advice cursors include all internal visits, not just complete
 advice vectors. Repeated occurrences are never deduplicated. -/
-set_option maxHeartbeats 1000000 in
 theorem advice_traceCode {α β : Type} [HasSize α]
     (rad : α → List Nat) (build : α → List Nat → β) (D : Stepped β Int)
     (a : α) (B : Nat)
@@ -187,17 +187,17 @@ theorem axes_traceCode {α β : Type} [HasSize α]
       exact h i hi)
   simpa only [axes,List.length_range] using hc
 
+set_option maxHeartbeats 1000000 in
 /-- Explicit cardinality of the four-level product with one extra
 handoff slot at each level. It is not taken from the runtime envelope. -/
-set_option maxHeartbeats 1000000 in
 def traversalAddressCount (p : PreparedOutput) (B : Nat) : Nat :=
   let A := 2*choiceNodes (radices p)
   let M := 2*maskNodeCount (incidences p) p.2
   A*(width p*(A*(M*(B+1)+1)+1)+1)
 
+set_option maxHeartbeats 1000000 in
 /-- The actual signed traversal has a composed occurrence injection,
 conditional solely on independent local contraction addresses. -/
-set_option maxHeartbeats 1000000 in
 theorem signedBody_traceCode (D : Contraction) (p : PreparedOutput) (B : Nat)
     (h : ∀ e ∈ choices ((radices p).map List.range),
       ∀ i ∈ List.range (width p),
@@ -239,10 +239,10 @@ theorem exactTrace_mapOut {α β γ : Type} {M : Stepped α β} (f : β → γ)
       rfl
     · exact ih
 
+set_option maxHeartbeats 1000000 in
 /-- Includes the actual Nat output projection, with no additional
 Stepped transitions. The physical cost of that projection is still
 part of the compiler audit, not silently treated as constant. -/
-set_option maxHeartbeats 1000000 in
 theorem denseBody_traceCode (D : Contraction) (p : PreparedOutput) (B : Nat)
     (h : ∀ e ∈ choices ((radices p).map List.range),
       ∀ i ∈ List.range (width p),
