@@ -167,10 +167,8 @@ theorem countWithScheme_eq_modelCount (s : Scheme I H) (n cap : Nat) (f : GIR.CN
       exact (h.endpoints i (List.mem_filter.mp hi).1).2
     apply Bool.eq_iff_iff.mpr
     simp only [List.all_eq_true,List.any_eq_true]
-    constructor <;> intro hsat row hr
-    · obtain ⟨l,hl,hval⟩ := hsat row hr
-      exact ⟨l,hl,by simpa only [wordAssignment_at s w hmem l.1 (hindices row hr l hl)] using hval⟩
-    · obtain ⟨l,hl,hval⟩ := hsat row hr
+    constructor <;> intro hsat row hr <;>
+      obtain ⟨l,hl,hval⟩ := hsat row hr <;>
       exact ⟨l,hl,by simpa only [wordAssignment_at s w hmem l.1 (hindices row hr l hl)] using hval⟩
   calc
     _ = ((words s.variables.length).map fun w =>
