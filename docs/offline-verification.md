@@ -6,7 +6,7 @@ The compiler-only profiles (CNF, algebra, abstract counting, exact leaf) need no
 
 From a clean checkout, with the pinned Linux Lean 4.34.1 compiler installed:
 
-    python3 scripts/offline_milestone.py pack --repo . --lean lean \
+    python3 scripts/verify.py offline pack --repo . --lean lean \
       --profile cnf --revision "$(git rev-parse HEAD)" --output /tmp/cnf-bundle
 
 Use --plan-only instead of --output to inspect the actual Lean-resolved dependency graph before restoring external objects. --entry can be repeated to select particular local modules. For a Mathlib-dependent profile, populate the package source checkouts at the lake-manifest.json pins and supply the selected trusted compiled objects in their .lake/build/lib/lean directories, or use --package NAME=SOURCE_CHECKOUT and --objects NAME=COMPILED_OBJECT_ROOT. A missing object fails the pack. The packer does not download or build external dependencies.

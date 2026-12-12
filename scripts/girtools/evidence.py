@@ -9,7 +9,7 @@ import re
 import subprocess
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
+from .project import ROOT
 DEFAULT = ROOT / "docs/milestones/complexity-completion.md"
 STATES = {"ADMITTED", "QUALIFIED", "FOCUSED", "CANDIDATE", "OPEN", "BLOCKED"}
 # Baseline acceptance scope cannot be made green by deleting an open row.

@@ -1,5 +1,5 @@
 import unittest
-from qualification_scope import classify, execution_part, requires_kernel
+from girtools.policy import classify, execution_part, requires_kernel, inspection_required
 
 def decision(paths, before="", after=""):
     return requires_kernel(paths, lambda _: (before, after))
@@ -10,12 +10,12 @@ class ScopeTests(unittest.TestCase):
                                    ".github/workflows/blueprint.yml", "docs/ci.md"]))
     def test_independent_experiments(self):
         self.assertFalse(decision(["experiments/polynomial.py", "experiments/README.md",
-                                   "research/README.md", "research/contract/README.md",
-                                   ".github/workflows/experiments.yml"]))
+                                   "research/README.md", ".github/workflows/experiments.yml"]))
         self.assertTrue(decision(["experiments/future.lean"]))
         self.assertTrue(decision(["experiments/receipt.json"]))
         self.assertTrue(decision(["research/contract/FrozenContract.lean"]))
         self.assertTrue(decision(["research/typed-assignment-compiler/native-tests.log"]))
+        self.assertTrue(decision(["GIR/Contract/Specification.lean"]))
     def test_proof_and_unknown(self):
         for path in ["GIR.lean", "GIR/Counting/X.lean", "vendor/SOURCES.json",
                      "research/contract/FrozenContract.lean", "lake-manifest.json",
@@ -37,6 +37,12 @@ class ScopeTests(unittest.TestCase):
         self.assertFalse(decision(path, before, after))
         self.assertTrue(decision(path, before, after.replace("lake build", "echo skip")))
         self.assertTrue(decision(path, before, after.replace("contents: read", "contents: write")))
+    def test_inspection_routing(self):
+        self.assertTrue(inspection_required(["scripts/girtools/inspection.py"]))
+        self.assertTrue(inspection_required(["scripts/girtools/lean/Inspect.lean"]))
+        self.assertFalse(inspection_required(["GIR/CNF/Basic.lean", "README.md"]))
+        self.assertTrue(decision(["scripts/girtools/policy.py"]))
+
     def test_missing_base_is_full(self):
         self.assertTrue(classify("", "HEAD"))
         self.assertTrue(classify("0"*40, "HEAD"))

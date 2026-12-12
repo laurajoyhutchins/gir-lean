@@ -1,0 +1,135 @@
+"""Render and run the shared Lean inspector with explicit module ownership."""
+from pathlib import Path
+import re
+import json
+import subprocess
+import sys
+import tempfile
+from .project import ROOT, Project
+from .graph import topological_order
+
+TEMPLATE = ROOT / "scripts/girtools/lean/Inspect.lean"
+CLOSURE_ROOTS = [
+    "GIR.Complexity.PolyTPreparationRun.runs",
+    "GIR.Complexity.PolyTContractionRun.runs_exact",
+    "GIR.Complexity.PolyTLeafRun.runs_exact",
+    "GIR.Complexity.PolyTUniformHost.uniform_host_result",
+    "GIR.Complexity.PolyTAssignmentFactors.assignmentStep_poly",
+    "GIR.Complexity.PolyTAssignmentFactors.preparedCounterCompiler",
+    "GIR.Complexity.PolyTDenseTraversal.body_runs_exact",
+    "GIR.Complexity.PolyTLeafRun.runs_uniform",
+    "GIR.Complexity.PolyTContractionRun.machine_runs_dimension_bound",
+    "GIR.Complexity.PolyTDenseTraversal.preparedCounter_runs_dimension_bound",
+    "GIR.Complexity.PolyTDenseTraversal.preparedCounter_runs_physical_bound",
+    "GIR.Complexity.PolyTLeafRun.concreteLeafCompiler",
+    "GIR.Complexity.PolyTLeafRun.reduced_validGraph",
+    "GIR.Complexity.PolyTDenseTraversal.structuralExponent_sublinear",
+    "GIR.Complexity.PolyTDenseTraversal.scheduled_radices_prod",
+    "GIR.Complexity.PolyTDenseTraversal.scheduled_physical_dimensions",
+    "GIR.Complexity.PolyTDenseTraversal.uniform_physical_dimensions"
+]
+ACCEPTANCE_ROOTS = {
+    "machine": "GIR.Complexity.PolyTFinalTheorem.theMachine",
+    "acceptance": "GIR.Complexity.PolyTFinalTheorem.theMachine_accepts",
+    "existence": "GIR.Complexity.PolyTFinalTheorem.exists_subexponential_countSAT",
+    "typed": "GIR.Complexity.PolyTContractCounter.wordCounter",
+    "typed_uniform": "GIR.Complexity.PolyTDFS.concreteCounter_raw_runs_uniform"
+}
+REQUIRED_ACCEPTANCE = {
+    ACCEPTANCE_ROOTS["machine"],
+    ACCEPTANCE_ROOTS["acceptance"],
+    ACCEPTANCE_ROOTS["typed"],
+    ACCEPTANCE_ROOTS["typed_uniform"],
+    "GIR.Complexity.PolyTFinalTheorem.concrete_lowering",
+    "GIR.Complexity.PolyTContractCounter.wordCounter_narrow",
+    "GIR.Complexity.PolyTContractCounter.wordCounter_wide",
+}
+NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
+
+
+def names(values):
+    values = list(dict.fromkeys(values))
+    if any(not NAME.fullmatch(n) for n in values):
+        raise ValueError("Invalid inspection module or declaration name")
+    return "#[" + ", ".join("`" + n for n in values) + "]"
+
+
+def render(mode, imports, modules, roots=(), template=TEMPLATE):
+    imports = list(dict.fromkeys(imports))
+    names(imports)
+    selected = names(sorted(modules))
+    if not modules:
+        raise ValueError("Empty inspection scope")
+    if mode == "axioms":
+        call = f"GIRInspect.auditAxioms {selected}"
+    elif mode == "statements":
+        call = f"GIRInspect.auditStatements {selected}"
+    elif mode == "acceptance":
+        if not roots:
+            raise ValueError("Empty acceptance roots")
+        names(roots.values())
+        if any(not re.fullmatch(r"[a-z_]+", tag) for tag in roots):
+            raise ValueError("Invalid acceptance tag")
+        tagged = "#[" + ", ".join(f'("{tag}", `{root})' for tag, root in roots.items()) + "]"
+        call = f"GIRInspect.auditAcceptance {tagged} {selected}"
+    elif mode == "closure":
+        if not roots:
+            raise ValueError("Empty declaration roots")
+        call = f"GIRInspect.auditClosure {names(roots)} {selected}"
+    else:
+        raise ValueError(f"Unknown inspection mode: {mode}")
+    return ("".join(f"import {m}\n" for m in imports) +
+            template.read_text() +
+            "\nset_option maxHeartbeats 0 in\n" +
+            "set_option pp.fullNames true in\n" +
+            f"run_cmd {call}\n")
+
+
+def run(mode, imports, modules, roots=(), *, env=None, capture=False):
+    with tempfile.TemporaryDirectory(prefix="gir-inspection-") as tmp:
+        entry = Path(tmp) / "Inspect.lean"
+        entry.write_text(render(mode, imports, modules, roots))
+        command = ["lake", "env", "lean"] if env is None else ["lean"]
+        result = subprocess.run([*command, str(entry)], cwd=ROOT, env=env,
+                                text=True, stdout=subprocess.PIPE if capture else None)
+        if result.returncode:
+            if capture:
+                # Lean emits diagnostics on stdout; never discard them.
+                sys.stderr.write(result.stdout[-24000:])
+            result.check_returncode()
+        return result.stdout
+
+
+def revision_metadata():
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    dirty = bool(subprocess.check_output(["git", "status", "--porcelain"],
+                                        cwd=ROOT, text=True).strip())
+    return {"revision": revision, "dirty": dirty}
+
+
+def statement_inventory(project=None):
+    project = project or Project()
+    modules = {name: mod for name, mod in project.qualification_modules().items()
+               if mod.owner == "GIR"}
+    imports = sorted(modules)
+    output = run("statements", imports, modules, capture=True)
+    rows = [json.loads(line) for line in output.splitlines() if line.strip()]
+    required = {"module", "name", "kind", "privateName", "type"}
+    if not rows or any(not required <= row.keys() or row["module"] not in modules for row in rows):
+        raise ValueError("Missing or malformed statement inventory")
+    if len({row["name"] for row in rows}) != len(rows):
+        raise ValueError("Duplicate elaborated declaration names")
+    print(json.dumps({"inventory": "first-party elaborated statements",
+                      **revision_metadata(), "modules_requested": imports,
+                      "declaration_count": len(rows)}))
+    for row in rows:
+        print(json.dumps(row, ensure_ascii=False))
+
+
+def acceptance_inventory(project=None):
+    project = project or Project()
+    # Import every registered module. Unregistered research is reported
+    # separately as source-only, never represented as unreachable kernel code.
+    modules = project.qualification_modules()
+    order = topological_order(project.graph(modules))
+    return run("acceptance", order, modules, ACCEPTANCE_ROOTS, capture=True)
