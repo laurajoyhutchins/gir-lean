@@ -93,6 +93,14 @@ def natAdd : ResourceAlgebra Nat where
   leftIdentity := Nat.zero_add
   rightIdentity := Nat.add_zero
 
+/-- Signed accumulation is an exact additive resource interpretation. -/
+def intAdd : ResourceAlgebra Int where
+  unit := 0
+  combine := Int.add
+  assoc := Int.add_assoc
+  leftIdentity := Int.zero_add
+  rightIdentity := Int.add_zero
+
 def natMul : ResourceAlgebra Nat where
   unit := 1
   combine := Nat.mul
@@ -135,6 +143,30 @@ theorem total_natAdd (charge : α → Nat) (xs : List α) :
   | cons x xs ih =>
     change charge x + natAdd.total charge xs = charge x + (xs.map charge).sum
     rw [ih]
+
+theorem total_intAdd (charge : α → Int) (xs : List α) :
+    intAdd.total charge xs = (xs.map charge).sum := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    change charge x + intAdd.total charge xs = charge x + (xs.map charge).sum
+    rw [ih]
+
+/-- Exact readout of an ordered fold from its per-occurrence signed increment.
+The state itself need not be a number or have an algebraic structure. -/
+theorem foldl_observe_sum (xs : List α) (step : σ → α → σ)
+    (charge : α → Int) (observe : σ → Int) (init : σ)
+    (h : ∀ x ∈ xs, ∀ s, observe (step s x) = observe s + charge x) :
+    observe (xs.foldl step init) = observe init + (xs.map charge).sum := by
+  have he := intAdd.foldl_preserves xs step charge
+    (fun s z => observe s = z) init (observe init) rfl
+    (fun x hx s z hz => by
+      change observe (step s x) = z + charge x
+      rw [h x hx s, hz])
+  change observe (xs.foldl step init) = observe init + intAdd.total charge xs at he
+  simpa only [total_intAdd] using he
+
+#print axioms foldl_observe_sum
 
 theorem total_natMul (charge : α → Nat) (xs : List α) :
     natMul.total charge xs = (xs.map charge).prod := by
