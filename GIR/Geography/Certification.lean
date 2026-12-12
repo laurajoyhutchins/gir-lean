@@ -19,20 +19,20 @@ theorem scheduledPrepared_schemeValid (a b g n : Nat) (f : GIR.CNF.Formula)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
     SchemeValid (preparedView (scheduledPrepared a b g n f)) n
       (scheduledCap a b g n) f := by
-  obtain ⟨hw,hg',hd,haddr,hend,hterm,hmark,hlocal,hbudget,hdecode⟩ :=
+  have geometry :=
     scheduledScheme_dimensions_locality_and_exactness a b g n f ha hab hg hv
   exact
-    { width_pos := hw
-      colors_pos := hg'
-      dimensions := hd
-      addresses := haddr
+    { width_pos := geometry.width_pos
+      colors_pos := geometry.colors_pos
+      dimensions := geometry.dimensions
+      addresses := geometry.addresses
       incidenceCoverage := scheduledScheme_preserves_signedIncidences a b g n f hv
-      endpoints := hend
-      termIndices := hterm
-      markers := hmark
-      twoLocal := hlocal
-      degreeBudget := hbudget
-      exactDecode := hdecode
+      endpoints := geometry.endpoints
+      termIndices := geometry.termIndices
+      markers := geometry.markers
+      twoLocal := geometry.twoLocal
+      degreeBudget := geometry.degreeBudget
+      exactDecode := geometry.exactDecode
       localCheckCongr := scheduledChecks_depend_only_on_cluster a b g n f ha hab hg hv
       adviceNodup := prepared_advice_nodup (scheduledPrepared a b g n f)
       adviceUnique := concrete_full_advice_unique (scheduledPrepared a b g n f)

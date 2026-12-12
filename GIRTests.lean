@@ -1,4 +1,5 @@
 import GIRTests.PublicRoot
+import GIRTests.UniformResources
 import GIRTests.AbstractScheme
 import GIRTests.Geographic
 import GIRTests.GenericCorrectness

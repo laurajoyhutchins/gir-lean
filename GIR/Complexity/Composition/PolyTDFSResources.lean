@@ -56,10 +56,12 @@ private theorem countAccumulator_size_le {n : Nat} {F : TFormula n} {xs : List V
 /-- One actual executable counter, on represented width-three input, with
 uniform integer sublinear exponent and all-reachable-state size bound. -/
 theorem sparsifiedCounter_exact_subexponential :
-    ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
-      ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
-        (counter PolyTLeafRun.concreteLeaf).Runs (a,f)
-          (K*(a.length+2)^d*2^(H a.length)) (K*(a.length+2)^d*2^(H a.length)) (SAT.count F) := by
+    UniformSubexponentialResources fun bound =>
+      ∀ (a : Ambient) (f : Formula) (F : TFormula a.length),
+        represented f F → SAT.WidthAtMost 3 F →
+        (counter PolyTLeafRun.geographicLeaf).Runs (a, f)
+          (bound a.length (a.length + 2)) (bound a.length (a.length + 2))
+          (SAT.count F) := by
   obtain ⟨K,d,H,hH,hleaf⟩ := PolyTLeafRun.geographicLeaf_exact_subexponential (4*256^2)
   have hP : PB (fun n => visitPolynomial n + visitSizeBound n + (n+2)) :=
     PB.add (PB.add visitPolynomial_poly visitSizeBound_poly) (PB.add PB.id' (PB.const 2))
@@ -80,7 +82,7 @@ theorem sparsifiedCounter_exact_subexponential :
     intro x hx
     obtain ⟨hg,hp⟩ := hgood x hx
     exact visitContext_size_le hg (hp.trans (normalized_mass_bound ht.normalized))
-  have hM : ∀ x ∈ xs, (visitMachine PolyTLeafRun.concreteLeaf).Runs x B B (score x) := by
+  have hM : ∀ x ∈ xs, (visitMachine PolyTLeafRun.geographicLeaf).Runs x B B (score x) := by
     intro x hx
     have hg := (hgood x hx).1
     have hxP := hsize x hx
@@ -92,7 +94,7 @@ theorem sparsifiedCounter_exact_subexponential :
       exact Nat.add_le_add_left (by simpa only [Nat.mul_one, Nat.mul_assoc] using this) _
     cases hs : choice x with
     | some p =>
-      have run := visit_branch_runs PolyTLeafRun.concreteLeaf x hs
+      have run := visit_branch_runs PolyTLeafRun.geographicLeaf x hs
       rw [show score x = 0 by simp [score,hs]]
       apply run.mono (by omega)
       change 2 ≤ B
@@ -109,7 +111,7 @@ theorem sparsifiedCounter_exact_subexponential :
           PolyTLeafRun.TerminalSize (4*256^2) (x.1,x.2.2.1)
         rw [ha]
         exact hA
-      obtain ⟨T,S,run,hT,hS⟩ := hleaf (leafInput x) hA'.1 hA'.2
+      obtain ⟨T,S,run,hT,hS⟩ := hleaf (leafInput x) hA'
       have hp : size (leafInput x) ≤ P := by
         unfold leafInput
         simp only [size_prod] at *
@@ -119,7 +121,7 @@ theorem sparsifiedCounter_exact_subexponential :
       change S ≤ K*(size (leafInput x)+2)^d*2^(H n) at hS
       have hE : K*(size (leafInput x)+2)^d*2^(H n) ≤ K*(P+2)^d*2^(H n) :=
         Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
-      have run' := visit_leaf_runs PolyTLeafRun.concreteLeaf x hs run
+      have run' := visit_leaf_runs PolyTLeafRun.geographicLeaf x hs run
       have he : (GIR.SAT.Occurrence.models (leafInput x).1.length (leafInput x).2).length = score x := by
         rw [PolyTLeafRun.occurrence_models_eq_modelCount]
         simp [score,hs,leafInput]
@@ -139,7 +141,7 @@ theorem sparsifiedCounter_exact_subexponential :
     exact polynomial_input_envelope (K+2) d b n P (H n) B (by change visitSizeBound n ≤ b*(n+1)^b; omega) le_rfl
   have hacc : ∀ l, l <+: xs → size (l.foldl (fun c x => c+score x) 0) ≤ n+2 :=
     fun l hp => countAccumulator_size_le hc hp
-  have run := envelope_foldWhile_runs (M := visitMachine PolyTLeafRun.concreteLeaf)
+  have run := envelope_foldWhile_runs (M := visitMachine PolyTLeafRun.geographicLeaf)
     (g := fun c _ b => c+b) (c₀ := fun _ => 0) ho score V B P (n+2) hV hM hsize hacc
     b J b e n (n/scheduleScale n+1) (H n) hV' hB' hS'
   dsimp only at run

@@ -146,29 +146,9 @@ the generic interface. Incidence multiplicity and advice fibres are separate. -/
 theorem scheduledScheme_dimensions_locality_and_exactness (a b g n : Nat) (f : GIR.CNF.Formula)
     (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
-    let p := scheduledPrepared a b g n f
-    let s := preparedView p
-    let cap := scheduledCap a b g n
-    (0 < s.width) ∧ (0 < s.colors) ∧
-    (s.variables.length = n ∧ s.predicates.length = f.length) ∧
-    (∀ v ∈ s.variables ++ s.predicates,
-      v.length = s.width ∧ ∀ c ∈ v, c < s.colors) ∧
-    (∀ i ∈ s.incidences, (s.edge i).1 < f.length ∧ (s.edge i).2 < n) ∧
-    (∀ i ∈ s.incidences, ∀ t ∈ s.terms i, t.varId < n) ∧
-    (∀ i ∈ s.incidences, ∀ t ∈ s.terms i,
-      t.degree.length = s.width ∧ ∀ axis < s.width,
-      t.degree[axis]! = (if s.predicates[(s.edge i).1]![axis]! ==
-        s.variables[t.varId]![axis]! then 0 else 1)) ∧
-    (∀ i ∈ s.incidences, ∀ t ∈ s.terms i, ∀ axis < s.width,
-      s.variables[t.varId]![axis]! = s.predicates[(s.edge i).1]![axis]! ∨
-      s.variables[t.varId]![axis]! = s.variables[(s.edge i).2]![axis]!) ∧
-    ((s.incidences.map fun i =>
-      ((s.terms i).map fun t => t.degree.sum).foldl max 0).sum ≤ s.width * cap) ∧
-    (∀ x : Nat → Bool, ∀ i ∈ s.incidences, ∀ axis < s.width,
-      atOne (schemeLinearPart s (s.advice x) axis false i x) +
-        atOne (schemeLinearPart s (s.advice x) axis true i x) =
-        (if x (s.edge i).2 then 1 else 0)) := by
-  dsimp only
+    SchemeGeometryValid
+      (preparedView (scheduledPrepared a b g n f))
+      n (scheduledCap a b g n) f := by
   let p := scheduledPrepared a b g n f
   have hf := scheduled_finite_locality a b g n f (by omega) hv
   have hs := scheduled_scheme a b g n f ha hab hg hv

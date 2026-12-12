@@ -18,7 +18,7 @@ theorem occurrence_models_eq_modelCount (n : Nat) (f : GIR.CNF.Formula) :
 
 /-- The prepared counter's actual output is the reduced model count, and
 its charge is bounded by the fixed polynomial of physical dimensions. -/
-theorem denseCounter_exact_subexponential (C : Nat) : DenseRunBound concreteDense C := by
+theorem denseCounter_exact_subexponential (C : Nat) : DenseRunBound preparedCounter C := by
   obtain ⟨K,d,H,hH,hphysical⟩ := PolyTDenseTraversal.scheduled_dimensions_subexponential C
   obtain ⟨F,hF,hrun⟩ := PolyTDenseTraversal.preparedCounter_polynomial_in_dimensions
   obtain ⟨c,hc⟩ := hF
@@ -28,7 +28,8 @@ theorem denseCounter_exact_subexponential (C : Nat) : DenseRunBound concreteDens
   let K' := K*(b+2)^d
   let d' := b*d
   refine ⟨c*(K'+1)^c,d'*c,fun n => c*H n,sublinearExponent_mul c hH,?_⟩
-  intro x hv ht
+  intro x hAdmitted
+  obtain ⟨hv, ht⟩ := hAdmitted
   let y := preparationInput x
   let n := x.1.length
   let N := (reduce n x.2).n
@@ -41,7 +42,11 @@ theorem denseCounter_exact_subexponential (C : Nat) : DenseRunBound concreteDens
     rw [reduced_eq]
   have hN : N ≤ C*(scheduleScale n)^4*n := ht.1
   have hgraph : validGraph N (f.map (List.map Prod.fst)) = true := reduced_validGraph n x.2 hv
-  have hdims := hphysical y (by simpa [hy,n] using hN) (by simpa [hy] using hgraph)
+  have hdims := hphysical y
+    (by simpa [hy,n,PolyTPreparationRun.reducedVariableCount,
+      PolyTPreparationRun.originalVariableCount] using hN)
+    (by simpa [hy,PolyTPreparationRun.reducedVariableCount,
+      PolyTPreparationRun.reducedFormula] using hgraph)
   have hresult : PolyTPreparationRun.expected y = (PolyTPreparationRun.encodePrepared p,cap) := by
     simp [PolyTPreparationRun.expected,hy,p,cap,r]
   have hkeys := PolyTAdviceConstant.scheduled_keys 1 r r N f
@@ -53,10 +58,10 @@ theorem denseCounter_exact_subexponential (C : Nat) : DenseRunBound concreteDens
   let E := K*(size y+2)^d*2^(H n)
   have hdim : PolyTDenseTraversal.PhysicalDimensions (PolyTPreparationRun.encodePrepared p,cap) E := by
     rw [hresult] at hdims
-    simpa [E,hy,n] using hdims
+    simpa [E,hy,n,PolyTPreparationRun.originalVariableCount] using hdims
   have hr := hrun p cap E hkeys.1 hkeys.2 hdim
   rw [hexact] at hr
-  have hrun' : concreteDense.Runs (expected x) (F E) (F E) (models N f).length := by
+  have hrun' : preparedCounter.Runs (expected x) (F E) (F E) (models N f).length := by
     unfold expected
     rw [hresult]
     exact hr
@@ -69,12 +74,9 @@ theorem denseCounter_exact_subexponential (C : Nat) : DenseRunBound concreteDens
 /-- Complete concrete leaf run with uniform subexponential step and
 all-reachable-state size bounds, including preparation and multiplicity. -/
 theorem geographicLeaf_exact_subexponential (C : Nat) :
-    ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
-      ∀ x : Input, validInput x.1.length x.2 = true → TerminalSize C x →
-        ∃ T S : Nat, concreteLeaf.Runs x T S (models x.1.length x.2).length ∧
-          T ≤ K*(size x+2)^d*2^(H x.1.length) ∧
-          S ≤ K*(size x+2)^d*2^(H x.1.length) :=
-  leaf_exact_subexponential_of_dense_bound concreteDense C (denseCounter_exact_subexponential C)
+    ExactSubexponentialOn geographicLeaf (AdmittedTerminal C) id leafModelCount
+      originalVariableCount leafInputBase :=
+  leaf_exact_subexponential_of_dense_bound preparedCounter C (denseCounter_exact_subexponential C)
 
 #print axioms occurrence_models_eq_modelCount
 #print axioms denseCounter_exact_subexponential

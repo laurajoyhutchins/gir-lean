@@ -116,7 +116,7 @@ theorem sparsificationTraversal_preserves_modelCount {a : Ambient} {f : Formula}
       Orbit next (start (a,f)) xs ∧ xs.length = t.nodeCount ∧
       (xs.map score).sum = SAT.count F ∧
       (∀ x ∈ xs, GoodVisit a (sparsificationThreshold a.length) x ∧
-        x.2.2.2.length ≤ SunflowerBranch.literalMass (SAT.normalize F)) := by
+        (Visit.pendingFormulas x).length ≤ SunflowerBranch.literalMass (SAT.normalize F)) := by
   obtain ⟨t,ht⟩ := exists_concreteDerivation hm (Normalized.initial hr hw)
   obtain ⟨xs,hxs,hlen,hcount,hgood⟩ := ConcreteDerivation.segment ht hm [] (by simp)
   have hseg : Segment (start (a,f)) xs none := hxs

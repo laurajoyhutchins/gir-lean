@@ -65,7 +65,7 @@ theorem scale_le (n : Nat) : scheduleScale n ≤ n+3 := by
   omega
 
 theorem visitContext_size_le {a : Ambient} {x : Visit} (hg : GoodVisit a (sparsificationThreshold a.length) x)
-    (hp : x.2.2.2.length ≤ 3*clauseCountBound a.length) : size x ≤ visitSizeBound a.length := by
+    (hp : (Visit.pendingFormulas x).length ≤ 3*clauseCountBound a.length) : size x ≤ visitSizeBound a.length := by
   obtain ⟨ha,hm,⟨F,hF⟩,hrest⟩ := hg
   have hamb : size x.1 ≤ 2*a.length+1 := by
     rw [ha]

@@ -1,3 +1,4 @@
+import GIR.Complexity.Asymptotics.UniformResources
 import GIR.Complexity.Geography.PolyTPreparationRun
 
 namespace GIR.Complexity.PolyTPreparationRun
@@ -204,10 +205,11 @@ theorem preparationBudget_polynomial : ∃ B : Nat → Nat, PB B ∧ ∀ x : Inp
 /-- Preparation itself has a single uniform subexponential state/step
 bound in the original ambient dimension, polynomial in the explicit input
 size. No schedule-dependent compiler or polynomial degree is selected. -/
-theorem preparation_exact_subexponential : ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
-    ∀ x : Input, ∃ T S : Nat, machine.Runs x T S (expected x) ∧
-      T ≤ K*(size x+2)^d*2^(H x.1.length) ∧
-      S ≤ K*(size x+2)^d*2^(H x.1.length) := by
+theorem preparation_exact_subexponential :
+    UniformSubexponentialResources fun bound =>
+      ∀ x : Input,
+        RunsWithin machine x (expected x)
+          (bound (originalVariableCount x) (size x + 2)) := by
   obtain ⟨B,hB,hb⟩ := preparationBudget_polynomial
   obtain ⟨c,hc⟩ := hB
   let d := c+1

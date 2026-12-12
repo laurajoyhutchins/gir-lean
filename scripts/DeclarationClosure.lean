@@ -17,7 +17,7 @@ private def auditRoots : Array Name := #[
   `GIR.Complexity.PolyTContractionRun.contraction_polynomial_in_dimensions,
   `GIR.Complexity.PolyTDenseTraversal.preparedCounter_polynomial_in_traversalDimensions,
   `GIR.Complexity.PolyTDenseTraversal.preparedCounter_polynomial_in_dimensions,
-  `GIR.Complexity.PolyTLeafRun.concreteLeafCompiler,
+  `GIR.Complexity.PolyTLeafRun.geographicLeafCompiler,
   `GIR.Complexity.PolyTLeafRun.reduced_validGraph,
   `GIR.Complexity.PolyTDenseTraversal.structuralExponent_sublinear,
   `GIR.Complexity.PolyTDenseTraversal.scheduled_radices_prod,

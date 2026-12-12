@@ -8,12 +8,12 @@ The remaining resource premise is numerical; no callback is left abstract. -/
 namespace GIR.Complexity.PolyTLeafRun
 open Groundwork GIR.SAT.Occurrence
 
-abbrev concreteDense := PolyTDenseTraversal.body PolyTContractionRun.machine
-abbrev concreteLeaf := machine concreteDense
+abbrev preparedCounter := PolyTDenseTraversal.body PolyTContractionRun.machine
+abbrev geographicLeaf := machine preparedCounter
 
-@[instance_reducible] noncomputable def concreteLeafCompiler : IsPolyT concreteLeaf := by
+@[instance_reducible] noncomputable def geographicLeafCompiler : IsPolyT geographicLeaf := by
   letI := PolyTAssignmentFactors.preparedCounterCompiler
-  exact leafIsPolyT concreteDense
+  exact leafIsPolyT preparedCounter
 
 theorem edges_map_snd_eq (rows : List (List Nat)) :
     (GIR.Geography.edges rows).map Prod.snd = rows.flatten := by
@@ -48,6 +48,6 @@ theorem reduced_validGraph (n : Nat) (f : GIR.CNF.Formula) (hv : validInput n f 
     rw [he]
     exact reduce_degree_le n f j
 
-#print axioms concreteLeafCompiler
+#print axioms geographicLeafCompiler
 #print axioms reduced_validGraph
 end GIR.Complexity.PolyTLeafRun
