@@ -89,34 +89,33 @@ The traversal stops on an empty frontier and preserves the invariant.
 \begin{proposition}[Exact disjoint counting sparsification]
 \label{prop:exact-sparsification}
 \uses{prop:reduction,thm:counting-correctness}
-\lean{GIR.Complexity.PolyTDFS.concreteCounter_raw_runs_uniform,GIR.Complexity.PolyTSparsificationSyntax.ConcreteDerivation.scheduled_visit_bound,GIR.SAT.Sparsification.canonical_terminal_contract}
+\lean{GIR.Complexity.PolyTDFS.concreteCounter_raw_runs_uniform,GIR.SAT.Sparsification.canonical_terminal_contract,GIR.Complexity.PolyTDFS.scheduled_visits_le}
 For a raw width-at-most-three CNF on \(n\) declared variables,
-the actual typed depth-first counter with the fixed ambient schedule
-returns the exact model count. Write \(s\) for the schedule scale
-and \(M_s=256s^2\) for its threshold, as in
-Chapter~\ref{chap:uniform-algorithm}. Every admitted terminal has a
-reduced variable count at most \(4M_s^2n\), a valid bounded-degree
-graph, and the unused-variable multiplier \(2^u\). The associated
-branch derivation has at most
+the canonical typed counter returns the exact model count.
+At every canonical terminal with threshold \(M\geq2\), the
+occurrence reduction has at most \(4M^2n\) variables, admits
+the bounded-degree graph contract, and preserves the count
+with multiplier \(2^u\) for unused variables.
+For the internally chosen threshold and schedule scale \(s(n)\),
+the concrete derivation has at most
 \[
- ((4+12M_s)n+1)^2\,2^{\lfloor n/s\rfloor+1}
+ ((4+12\cdot256(n+3)^2)n+1)^2\,2^{\lfloor n/s(n)\rfloor+1}
 \]
-nodes.
+nodes. The typed run has both step and state-size bounds of the
+form \(K(n+2)^d2^{H(n)}\), where \(H\) is sublinear and \(K,d\)
+are fixed.
 \end{proposition}
 \begin{proof}
-The concrete disjoint branch derivation preserves the normalized
-width-three invariant and partitions the satisfying assignments.
-The terminal density bound and occurrence-copy reduction give
-graph admission, the size bound, and the exact multiplicity.
-The typed leaf counter realizes the resulting terminal score.
-The selected-path length and right-branch bounds give the stated
-integer-rounded node bound using the single explicit threshold.
-The certified traversal realizes the derivation's orbit, combining
-the actual leaf runs to return the sum of the terminal scores.
-The node bound alone is not machine time; the subsequent uniform
-resource theorem charges the traversal, leaf computation, and
-compilation.
+The pinned disjoint branch partition preserves frontier mass and
+the width invariant. Typed normalization preserves the represented
+CNF and eliminates duplicate slots. The terminal density bound
+therefore bounds the native occurrence-copy reduction, whose
+exact multiplicity and graph admission are already proved.
+The typed geographic leaf counter discharges the leaf contract.
+The scheduled derivation bound controls the traversal, and the
+typed DFS run theorem composes this bound with the exact leaf
+runs and their state-size bounds. The derivation is a proof
+witness, not an extra input or externally supplied fuel.
+The operational lowering and final uniform machine bound are
+established in the subsequent chapters.
 \end{proof}
-
-These declarations describe the canonical typed computation, rather
-than the retired automatically fueled reference controller.
