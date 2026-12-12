@@ -17,6 +17,7 @@ import GIRTests.PolyTPreparedResource
 import GIRTests.PolyTWitness
 import GIRTests.ContractNumbering
 import GIRTests.LabelCode
+import GIRTests.NumberedWitness
 
 /- Supplemental mathematical results retained for full verification, not
    re-exported through the public acceptance entry point. -/
