@@ -6,7 +6,7 @@ import GIR.SAT.Sparsification.CountTransport
 The occurrence theorem in the occurrence-reduction milestone identifies
 the two finite model counts with free-variable multiplicity. The exact
 scheduled counting milestone must supply the remaining actual leaf result.
-Neither reference enumerator is invoked by countWithSparsification. -/
+These identities concern the mathematical leaf boundary, independently of traversal. -/
 namespace GIR.SAT.Sparsification
 
 open OAI.Algorithms.SubexponentialSAT
@@ -61,37 +61,8 @@ theorem countSparsificationLeaf_complete_of_graph (a b g : Nat)
   exact GIR.SAT.Occurrence.countWithOccurrenceReduction_eq_some_oracle_of_graphCount a b g n (toGIR F)
     (toGIR_validInput F hw) hc
 
-theorem countWithSparsification_complete_of_reduced_counts (M a b g : Nat)
-    (hM : 2 ≤ M) (F : RawCNF n) (hw : ∀ C ∈ F, C.length ≤ 3)
-    (hc : ∀ G : OAI.Algorithms.SubexponentialSAT.SAT.CNF (Fin n), OAI.Algorithms.SubexponentialSAT.SAT.WidthAtMost 3 G →
-      G ≠ ∅ → 0 < n → SparsePriority.select G M = none →
-      GIR.Counting.countGeographicScheduled a b g
-        (GIR.SAT.Occurrence.reduce n (toGIR (canonicalRaw G))).n
-        (GIR.SAT.Occurrence.reduce n (toGIR (canonicalRaw G))).formula =
-        some (GIR.Counting.oracle
-          (GIR.SAT.Occurrence.reduce n (toGIR (canonicalRaw G))).n
-          (GIR.SAT.Occurrence.reduce n (toGIR (canonicalRaw G))).formula)) :
-    countWithSparsification M a b g F = some (rawCount F) := by
-  apply countWithSparsification_complete M a b g hM F hw
-  intro G hg he hn ht
-  exact countSparsificationLeaf_complete_of_reduced_count a b g (canonicalRaw G)
-    (canonicalRaw_width G 3 hg) (hc G hg he hn ht)
-
-theorem countWithSparsification_complete_of_graph (M a b g : Nat)
-    (hM : 2 ≤ M) (F : RawCNF n) (hw : ∀ C ∈ F, C.length ≤ 3)
-    (hc : ∀ (m : Nat) (q : GIR.CNF.Formula),
-      GIR.Geography.validGraph m (q.map (List.map Prod.fst)) = true →
-      GIR.Counting.countGeographicScheduled a b g m q = some (GIR.Counting.oracle m q)) :
-    countWithSparsification M a b g F = some (rawCount F) := by
-  apply countWithSparsification_complete M a b g hM F hw
-  intro G hg _ _ _
-  exact countSparsificationLeaf_complete_of_graph a b g (canonicalRaw G)
-    (canonicalRaw_width G 3 hg) hc
-
 #print axioms listModelCount_eq_oracle
 #print axioms countSparsificationLeaf_complete_of_reduced_count
 #print axioms countSparsificationLeaf_complete_of_graph
-#print axioms countWithSparsification_complete_of_reduced_counts
-#print axioms countWithSparsification_complete_of_graph
 
 end GIR.SAT.Sparsification

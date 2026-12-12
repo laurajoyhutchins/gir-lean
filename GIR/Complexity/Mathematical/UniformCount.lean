@@ -5,18 +5,12 @@ import GIR.Complexity.Composition.CoarseStreamEnvelope
 import GIR.Complexity.Asymptotics.ScheduledVisitBounds
 import GIR.Results.ExactSparsification
 
-/-! Paper-level uniform composition of the explicitly charged geographic
-construction and contraction visits, the mathematical dimension
-allowance, and the actual count-preserving sparsification traversal.
-This is a charge theorem for the actual completed traversal, not yet
-a complete bit-time refinement of the geographic producer. -/
+/-! Mathematical terminal dimension and geographic resource envelopes. The typed PolyT traversal supplies execution correctness and runtime. -/
 namespace GIR.Complexity.Mathematical.UniformCount
 open GIR.Counting GIR.Algebra GIR.Scheme GIR.Geography GIR.RobustRetrieval GIR.SAT.Sparsification
-open GIR.SAT.Sparsification.Traversal GIR.SAT.Sparsification.Totality
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
-open SparseCountProgram Section46 PreparedBatchProduction
-open DisjointBranch
+open Section46 PreparedBatchProduction DisjointBranch
 open ScheduledBatchVolume
 
 private theorem nonempty_rows_le (F : List (List α))
@@ -294,134 +288,6 @@ theorem geographicCharge_uniform :
       Nat.add_le_add hProd' (hConsEnum.trans (Nat.mul_le_mul_left _ h2))
     _ = (Q*K+1)*X^390*2^(A n+B n) := combine_charge (Q*K) (X^390) (2^(A n+B n))
 
-/-- A terminal bypasses the geographic service for the two trivial cases
-handled by terminalRun. One outer visit is charged in either branch. -/
-def stateCharge (n : Nat) (s : State n) : Nat :=
-  match s.pending with
-  | [] => 0
-  | node::_ =>
-    match SparsePriority.select node.formula (scheduleThreshold n) with
-    | some _ => 1
-    | none => 1 + if node.formula = ∅ ∨ n = 0 then 0 else geographicCharge n node.formula
-
-/-- Charge the actual successful callback-bearing traversal. The
-relation is proof-only: it neither repeats a count during execution
-nor changes the selector, callback, or early stopping rule. -/
-inductive ChargedVisits {n : Nat} (M : Nat) (leaf : OAI.Algorithms.SubexponentialSAT.SAT.CNF (Fin n) → Option Nat)
-    (charge : State n → Nat) : State n → Nat → Nat → Nat → Prop
-  | done (s : State n) (hp : s.pending = []) :
-      ChargedVisits M leaf charge s 0 s.total 0
-  | next {s u : State n} {t c W : Nat} (hne : s.pending ≠ [])
-      (hs : stepRun M leaf s = some u)
-      (ht : ChargedVisits M leaf charge u t c W) :
-      ChargedVisits M leaf charge s (t+1) c (charge s+W)
-
-theorem completedVisits_charged {n : Nat} {M : Nat}
-    {leaf : OAI.Algorithms.SubexponentialSAT.SAT.CNF (Fin n) → Option Nat} {s : State n} {v c : Nat}
-    (h : CompletedVisits M leaf s v c) (root : OAI.Algorithms.SubexponentialSAT.SAT.CNF (Fin n))
-    (hw : OAI.Algorithms.SubexponentialSAT.SAT.WidthAtMost 3 root) (hc : CompleteAtWidth M 3 leaf)
-    (hd : ∀ e ∈ s.pending, Descendant M root e.depth e.formula)
-    (charge : State n → Nat) (B : Nat)
-    (hcharge : ∀ u : State n,
-      (∀ e ∈ u.pending, Descendant M root e.depth e.formula) → charge u ≤ B) :
-    ∃ W, ChargedVisits M leaf charge s v c W ∧ W ≤ v*B := by
-  induction h with
-  | done s hp => exact ⟨0,.done s hp,by simp⟩
-  | @next s u t c hne hs ht ih =>
-    have hstep := stepRun_complete_reachable M 3 leaf hc root hw s hd
-    have hu : u = step M s := Option.some.inj (hs.symm.trans hstep)
-    have hdu : ∀ e ∈ u.pending, Descendant M root e.depth e.formula := by
-      rw [hu]
-      exact step_descendant M root s hd
-    obtain ⟨W,hW,hb⟩ := ih hdu
-    refine ⟨charge s+W,.next hne hs hW,?_⟩
-    have hh := Nat.add_le_add (hcharge s hd) hb
-    simpa only [Nat.add_mul,Nat.one_mul,Nat.add_comm] using hh
-
-private theorem stateCharge_bound (n : Nat) (root : OAI.Algorithms.SubexponentialSAT.SAT.CNF (Fin n))
-    (hw : OAI.Algorithms.SubexponentialSAT.SAT.WidthAtMost 3 root)
-    (B : Nat) (hB : ∀ F : OAI.Algorithms.SubexponentialSAT.SAT.CNF (Fin n), OAI.Algorithms.SubexponentialSAT.SAT.WidthAtMost 3 F →
-      SparsePriority.select F (scheduleThreshold n) = none → geographicCharge n F ≤ B)
-    (s : State n) (hd : ∀ e ∈ s.pending,
-      Descendant (scheduleThreshold n) root e.depth e.formula) :
-    stateCharge n s ≤ 1+B := by
-  unfold stateCharge
-  split
-  · omega
-  · rename_i node rest hp
-    have hnode : Descendant (scheduleThreshold n) root node.depth node.formula :=
-      hd node (by rw [hp]; simp)
-    split
-    · omega
-    · rename_i ht
-      have h := hB node.formula (hnode.widthAtMost hw) ht
-      split <;> omega
-
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 4096 in
-/-- Exact result and a uniform subexponential aggregate charge, on the
-same actual completed traversal and its admitted terminal callbacks.
-The polynomial prefactor combines the existing DFS visit bound with
-the fixed-degree terminal allowance. No cost is inferred from rootFuel. -/
-theorem uniform_charged_count :
-    ∃ K : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
-      ∀ n (F : RawCNF n), (∀ C ∈ F, C.length ≤ 3) →
-        let r := scheduleRate n
-        let M := scheduleThreshold n
-        let leaf := terminalRun (countCanonicalSparsificationLeaf (n:=n) 1 r r)
-        let root := SAT.normalize (ExecCNF.formulaSet F)
-        ∃ v W : Nat,
-          countWithSparsification M 1 r r F = some (rawCount F) ∧
-          ChargedVisits M leaf (stateCharge n) (initial root) v (rawCount F) W ∧
-          W ≤ K*(n+3)^396*2^(H n) := by
-  obtain ⟨A,H,hH,hterminal⟩ := geographicCharge_uniform
-  obtain ⟨B,J,hJ,hvisit⟩ := ScheduledDFS.uniform_visit_envelope
-  refine ⟨B*(A+1),fun n => J n+H n,sublinearExponent_add hJ hH,?_⟩
-  intro n F hw
-  let r := scheduleRate n
-  let M := scheduleThreshold n
-  let leaf := terminalRun (countCanonicalSparsificationLeaf (n:=n) 1 r r)
-  let root := SAT.normalize (ExecCNF.formulaSet F)
-  let σ : ℚ := 1/(scheduleScale n : ℚ)
-  have hs : 0 < scheduleScale n := by have := scheduleScale_ge n; omega
-  have hσ : 0 < σ := by unfold σ; positivity
-  have hM : SparseBudget.chooseForSigma 3 σ hσ = M :=
-    SparseBudget.chooseForSigma_reciprocal 3 (scheduleScale n) hs hσ
-  have hr := schedule_parameters_valid n
-  obtain ⟨v,hex,hfuel,hTrace,hRate⟩ :=
-    countWithSparsification_actual_visit_bound F σ hσ hw 1 r r hr.1 hr.2.1 hr.2.2
-  rw [hM] at hex hTrace hRate
-  have hRate' : (v : ℝ) ≤
-      ((SparseCharging.depthConstant 3 M*n+1 : Nat) : ℝ)^2 *
-        (2:ℝ)^((n:ℝ)/scheduleScale n) := by
-    have he : (σ:ℝ)*(n:ℝ) = (n:ℝ)/scheduleScale n := by
-      simp [σ,div_eq_mul_inv,mul_comm]
-    rw [he] at hRate
-    exact hRate
-  have hv := hvisit n v hRate'
-  have hc : CompleteAtWidth M 3 leaf := countSparsificationTerminal_complete_at_width M 1 r r hr.1 hr.2.1 hr.2.2
-  have hroot : OAI.Algorithms.SubexponentialSAT.SAT.WidthAtMost 3 root :=
-    SAT.widthAtMost_of_subset (SAT.normalize_subset _) (formulaSet_width_le F hw)
-  have hd : ∀ e ∈ (initial root).pending, Descendant M root e.depth e.formula := by
-    intro e he
-    simp only [initial,List.mem_singleton] at he
-    subst e
-    exact .root
-  let P := A*(n+3)^390*2^(H n)
-  obtain ⟨W,hW,hb⟩ := completedVisits_charged hTrace root hroot hc hd
-    (stateCharge n) (1+P) (stateCharge_bound n root hroot P (hterminal n))
-  refine ⟨v,W,hex,hW,?_⟩
-  have hp : 1 ≤ (n+3)^390*2^(H n) :=
-    Nat.mul_pos (Nat.pow_pos (by omega)) (Nat.two_pow_pos _)
-  have hP : 1+P ≤ (A+1)*(n+3)^390*2^(H n) :=
-    absorb_one A ((n+3)^390) (2^(H n)) hp
-  calc
-    _ ≤ v*(1+P) := hb
-    _ ≤ (B*(n+3)^6*2^(J n))*((A+1)*(n+3)^390*2^(H n)) :=
-      Nat.mul_le_mul hv hP
-    _ = (B*(A+1))*(n+3)^396*2^(J n+H n) :=
-      compose_charge B (A+1) (n+3) 6 390 (J n) (H n)
-
 #print axioms enumerationCharge_le
 #print axioms enumerationCharge_le_dimensions
 #print axioms normalized_rows_le
@@ -429,7 +295,4 @@ theorem uniform_charged_count :
 #print axioms terminal_dimensions
 #print axioms terminal_dimension_polynomial
 #print axioms geographicCharge_uniform
-#print axioms completedVisits_charged
-#print axioms stateCharge_bound
-#print axioms uniform_charged_count
 end GIR.Complexity.Mathematical.UniformCount

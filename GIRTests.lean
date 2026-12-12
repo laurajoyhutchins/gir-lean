@@ -2,7 +2,6 @@ import GIRTests.PublicRoot
 import GIRTests.AbstractScheme
 import GIRTests.Geographic
 import GIRTests.GenericCorrectness
-import GIRTests.Sparsification
 import GIRTests.CNF
 import GIRTests.Algebra
 
@@ -20,8 +19,8 @@ import GIRTests.PolyTPreparedResource
 import GIRTests.PolyTWitness
 
 /- Supplemental mathematical results retained for full verification, not
-   re-exported through the public acceptance entry point. UniformCount
-   transitively covers the scheduled and exact sparsification results. -/
+   re-exported through the public acceptance entry point. The mathematical
+   terminal resource envelope is independent of the retired fuel-based DFS. -/
 import GIR.Counting.OwnershipQuotient
 import GIR.Foundations.FiniteSearch
 import GIR.Algebra.RepresentedSum
@@ -29,7 +28,6 @@ import GIR.Algebra.PolynomialMass
 import GIR.Algebra.PolynomialSupport
 import GIR.Counting.FunctionalContract
 import GIR.Counting.ZeroCapScalar
-import GIR.Complexity.Composition.UniformCount
 import GIR.Complexity.Mathematical.UniformResourceEnvelope
 import GIR.Complexity.Mathematical.PolyTScheduledProducts
 import GIR.Complexity.Asymptotics.ScheduledDimensionBounds
