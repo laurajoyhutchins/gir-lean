@@ -6,6 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 module
 
 public import ToTuring.Lib.Nat1
+import Mathlib.Data.Nat.Bitwise
 
 /-! Polynomial time for binary numbers: size, log2, single bits, and numbers computed from a list
 (length, sum, counts, index
@@ -146,7 +147,7 @@ found so far. -/
 `PolyT.beq'`). -/
 @[fun_prop] theorem count [DecidableEq β] [EqT β] [BEq β] [LawfulBEq β] {l : α → List β} {b : α → β} (hb : PolyT b)
     (hl : PolyT l) : PolyT (fun x => (l x).count (b x)) :=
-  (countP (f := fun x e => decide (e = b x)) (by fun_prop) hl).congr fun x => by
+  (countP (f := fun x e => decide (e = b x)) (decide_eq (snd id') (comp hb (fst id'))) hl).congr fun x => by
     rw [List.count]
     exact congrArg (fun p => List.countP p (l x)) (funext fun e => (beq_eq_decide e (b x)).symm)
 
@@ -157,7 +158,9 @@ for `PolyT.beq'`). -/
     (hl : PolyT l) : PolyT (fun x => (l x).idxOf (b x)) := by
   obtain ⟨_, t, ht, -, -, hlen⟩ := hl.elim
   have h : PolyT (fun x => (l x).foldr (fun e c => if e = b x then 0 else c + 1) 0) := by
-    refine foldr (g := fun x e c => if e = b x then 0 else c + 1) hl (by fun_prop) (by fun_prop)
+    refine foldr (g := fun x e c => if e = b x then 0 else c + 1) hl (const 0)
+      (ite' (decide_eq (fst (snd id')) (comp hb (fst id'))) (const 0)
+        (add (snd (snd id')) (const 1)))
       ⟨fun n => 3 * t n + 2, ((PB.const 3).mul ht).add (PB.const 2), ?_⟩
     intro x k
     show len (((l x).drop k).foldr (fun e c => if e = b x then 0 else c + 1) 0) ≤ 3 * t (len x) + 2

@@ -217,6 +217,13 @@
       "patchedBlob": "56ea8d5cfa0491fa90239908114068e40bcac3ca",
       "archive": "vendor/anthropic/provenance/Nat1.lean.txt",
       "description": "Lean 4.36.0: replace fun_prop equality-decision inference with explicit composition of existing bits and decide_eq lemmas. No statement or executable definition changed."
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/Nat1b.lean",
+      "originalBlob": "7e580117110c0ff6d62c941d86ed3aaa2a276265",
+      "patchedBlob": "d449bc37a4321f9dcc30153614096615ad34cffd",
+      "archive": "vendor/anthropic/provenance/Nat1b.lean.txt",
+      "description": "Lean 4.36.0: import Mathlib.Data.Nat.Bitwise for testBit_eq_inth and replace equality-decision fun_prop inference with explicit existing polynomial-time composition in count and idxOf. No theorem statement or executable definition changed."
     }
   ]
 }
