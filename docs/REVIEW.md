@@ -13,7 +13,14 @@ The key quantifier order is
            HaltsWithin P (encodeCNF F) (encodeAnswer (cnfCount F))
              (C * (length (encodeCNF F)+1)^d * 2^ceil(p*n/q)).
 
-The actual declaration names a single program P, chosen from a compiler theorem independently of p and q. The contract does not require an extracted transition table. The model is deterministic because its step is a function; its fixed statement trees, labels, local state and Boolean-stack alphabet are finite. This rules out a unit-cost unbounded integer machine. Check the finite-machine simulation argument and the encoding translation when deriving the ETH consequence. A poly(input length) factor is explicit. Wider CNF has exactness only.
+The headline declaration is:
+
+~~~lean
+theorem exists_subexponential_countSAT :
+    ∃ M : Program, ExactOn M (fun _ => True) ∧ UniformOn M width3
+~~~
+
+Its witness is `theMachine`, chosen from a compiler theorem independently of p and q; `theMachine_accepts` supplies both conjuncts. The contract does not require an extracted transition table. The model is deterministic because its step is a function; its fixed statement trees, labels, local state and Boolean-stack alphabet are finite. This rules out a unit-cost unbounded integer machine. Check the finite-machine simulation argument and the encoding translation when deriving the ETH consequence. A poly(input length) factor is explicit. Wider CNF has exactness only.
 
 ## Mathematical dependency map
 
@@ -35,7 +42,7 @@ The paths in this table refer to the frozen proof closure now integrated into ma
 | Does DFS compose actual terminal runs and bound all reachable states? | GIR/Complexity/Composition/{PolyTDFSResources,PolyTDFSArtifact}: sparsifiedCounter_exact_subexponential, sparsifiedCounter_exact_subexponential_on_rawCNF |
 | Do raw encoded inputs reach that exact counter? | GIR/Complexity/Composition/PolyTContractCounter: wordCounter_exact_subexponential_on_width3, wordCounter_exact_above_width3, wordCounterCompiler |
 | Is the compiler cost charged, including canonical output? | GIR/Complexity/Composition/{PolyTFrozenLowering,PolyTUniformHost,BooleanStackLowering,ContractMachine,PolyTWordOutput}: exists_compiled_program_with_polynomial_overhead, host_cost_le |
-| Is the final theorem unconditional? | FinalAcceptance: accepts_of_runs (conditional composition); GIR/Complexity/Composition/PolyTFinalTheorem: wordCounter_compiles_with_polynomial_overhead, theMachine_accepts (premises discharged) |
+| Is the final theorem unconditional? | FinalAcceptance: accepts_of_runs (conditional composition); GIR/Complexity/Composition/PolyTFinalTheorem: wordCounter_compiles_with_polynomial_overhead, theMachine_accepts, exists_subexponential_countSAT (premises discharged) |
 
 The acceptance statement, not an earlier candidate leaf or abstract uniformization lemma, is the final claim. The resource theorem bounds both actual stepped time T and all reachable carried-state sizes S, then charges a fixed compiler overhead c(T+1)(L+S+1)^c. Review the Carried/Enc relation in the vendored compiler and the actual operational runs, including normalization, preparation, dense allocation, signed integer arithmetic and output conversion. This is where an apparently fast source algorithm could otherwise hide an uncharged operation.
 
@@ -74,6 +81,8 @@ For an independent replay, do not trust old compiled local proof objects or cach
 
 ~~~lean
 import GIR.Complexity.Composition.PolyTFinalTheorem
+#check GIR.Complexity.PolyTFinalTheorem.exists_subexponential_countSAT
+#print axioms GIR.Complexity.PolyTFinalTheorem.exists_subexponential_countSAT
 #check GIR.Complexity.PolyTFinalTheorem.theMachine_accepts
 #print axioms GIR.Complexity.PolyTFinalTheorem.theMachine
 #print axioms GIR.Complexity.PolyTFinalTheorem.theMachine_accepts
