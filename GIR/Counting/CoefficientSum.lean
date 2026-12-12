@@ -51,7 +51,7 @@ theorem countWithScheme_eq_fullSelectionSum (s : Scheme I H) (n cap : Nat)
         ((words s.incidences.length).map fun m =>
           schemeContract s (s.unpack eta) (s.unpack gamma) axis cap m).sum).sum).sum)
     id 0 (fun eta _ z => hstep eta z)
-  simpa only [Int.zero_add] using he
+  simpa only [id_eq, Int.zero_add] using he
 
 /-- Remove both enumerated advice fibres and all mask loops, at the
 coefficient observation boundary. Each global assignment appears once. -/
