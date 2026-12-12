@@ -183,9 +183,16 @@ theorem runs_uniform : ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H �
   refine ⟨c+2,d,H,sublinearExponent_mul d PolyTHintKeys.keyExponent_sublinear,?_⟩
   intro x
   let E := PolyTHintKeys.keyExponent x.1.length
-  have h := preparation_envelope c (size x) E
-  have hS := (hb x).trans ((hc (size x+2^E)).trans h.2)
-  exact ⟨_,_,runs x,h.1,hS⟩
+  let Z := size x+2^E+1
+  have hZ : 0 < Z := Nat.zero_lt_succ _
+  have hbound := polynomial_exponential_sum (c+2) (c+1) (size x) E
+  have hpow : Z ≤ Z^(c+1) := by
+    simpa only [Nat.pow_one] using Nat.pow_le_pow_right hZ (show 1 ≤ c+1 by omega)
+  have hT : 2^E+1 ≤ Z := by dsimp [Z]; omega
+  have hT' := Nat.le_trans hT (Nat.le_trans hpow (Nat.le_trans (Nat.le_mul_of_pos_left _ (by omega : 0 < c+2)) hbound))
+  have hS := (hb x).trans ((hc (size x+2^E)).trans
+    ((Nat.mul_le_mul (show c ≤ c+2 by omega) (Nat.pow_le_pow_right hZ (Nat.le_succ c))).trans hbound))
+  exact ⟨_,_,runs x,hT',hS⟩
 
 
 #print axioms advance_poly
