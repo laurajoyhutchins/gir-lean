@@ -13,7 +13,12 @@ def static():
     vendor.main()
     deps, _ = boundaries.validate()
     print(f"Validated dependency boundaries for {len(deps)} modules")
-    for name in ("test_project.py", "test_replay.py", "test_focused_targets.py"):
+    for name in ("test_project.py", "test_replay.py", "test_focused_targets.py", "test_acceptance_closure.py"):
+        subprocess.run([sys.executable, str(project.ROOT / "scripts" / name)], check=True)
+
+
+def inspector_tests():
+    for name in ("test_declaration_closure.py", "test_statement_inventory.py"):
         subprocess.run([sys.executable, str(project.ROOT / "scripts" / name)], check=True)
 
 
@@ -29,9 +34,7 @@ def main():
                 "fixtures": fixtures.main, "replay": replay.main,
                 "axioms": axioms.main, "vendor": vendor.main,
                 "boundaries": boundaries.main,
-                "inspector-test": lambda: subprocess.run(
-                    [sys.executable, str(project.ROOT / "scripts/test_declaration_closure.py")],
-                    check=True)}
+                "inspector-test": inspector_tests}
     if args.command == "static":
         if rest:
             parser.error("static accepts no arguments")
@@ -50,6 +53,7 @@ def main():
             else:
                 if args.command == "full":
                     static()
+                    inspector_tests()
                 build.compile_targets(build.standalone_targets(), logs / "gir-build.log")
                 if args.command == "full":
                     subprocess.run([sys.executable, "blueprint/checks/check_declarations.py"],

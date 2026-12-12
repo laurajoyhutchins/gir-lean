@@ -3,17 +3,20 @@
 import argparse
 import json
 from pathlib import Path
-from girtools import boundaries, evidence, project, replay, inspection
+from girtools import acceptance, boundaries, evidence, project, replay, inspection
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("progress", "modules", "dependencies",
-                        "closure", "acceptance-closure", "timings", "axioms", "statements"))
+                        "closure", "acceptance-closure", "acceptance-summary", "timings", "axioms", "statements"))
     parser.add_argument("args", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     if args.command == "progress":
         return evidence.main(args.args)
+    if args.command == "acceptance-summary":
+        acceptance.main(args.args)
+        return 0
     if args.command == "timings":
         if len(args.args) != 1:
             parser.error("timings requires a Lake build log")
@@ -33,12 +36,11 @@ def main():
         if args.command == "closure":
             inspection.run("closure", ["GIR"], p.owned("GIR"), inspection.CLOSURE_ROOTS)
         elif args.command == "acceptance-closure":
-            inspection.run("closure", ["GIR"], p.modules, inspection.ACCEPTANCE_ROOTS)
+            print(inspection.acceptance_inventory(p), end="")
         elif args.command == "axioms":
             inspection.run("axioms", args.args or ["GIR"], p.modules)
         elif args.command == "statements":
-            modules = p.owned("GIR", "contract")
-            inspection.run("statements", sorted(modules), modules)
+            inspection.statement_inventory(p)
     return 0
 
 

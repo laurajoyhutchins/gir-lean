@@ -1,9 +1,12 @@
 """Render and run the shared Lean inspector with explicit module ownership."""
 from pathlib import Path
 import re
+import json
+import sys
 import subprocess
 import tempfile
-from .project import ROOT
+from .project import ROOT, Project
+from .graph import topological_order
 
 TEMPLATE = ROOT / "scripts/girtools/lean/Inspect.lean"
 CLOSURE_ROOTS = [
@@ -25,11 +28,22 @@ CLOSURE_ROOTS = [
     "GIR.Complexity.PolyTDenseTraversal.scheduled_physical_dimensions",
     "GIR.Complexity.PolyTDenseTraversal.uniform_physical_dimensions"
 ]
-ACCEPTANCE_ROOTS = [
-    "GIR.Complexity.PolyTFinalTheorem.theMachine",
-    "GIR.Complexity.PolyTFinalTheorem.theMachine_accepts",
-    "GIR.Complexity.PolyTFinalTheorem.exists_subexponential_countSAT"
-]
+ACCEPTANCE_ROOTS = {
+    "machine": "GIR.Complexity.PolyTFinalTheorem.theMachine",
+    "acceptance": "GIR.Complexity.PolyTFinalTheorem.theMachine_accepts",
+    "existence": "GIR.Complexity.PolyTFinalTheorem.exists_subexponential_countSAT",
+    "typed": "GIR.Complexity.PolyTContractCounter.wordCounter",
+    "typed_uniform": "GIR.Complexity.PolyTDFS.concreteCounter_raw_runs_uniform"
+}
+REQUIRED_ACCEPTANCE = {
+    ACCEPTANCE_ROOTS["machine"],
+    ACCEPTANCE_ROOTS["acceptance"],
+    ACCEPTANCE_ROOTS["typed"],
+    ACCEPTANCE_ROOTS["typed_uniform"],
+    "GIR.Complexity.PolyTFinalTheorem.concrete_lowering",
+    "GIR.Complexity.PolyTContractCounter.wordCounter_narrow",
+    "GIR.Complexity.PolyTContractCounter.wordCounter_wide",
+}
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
 
 
@@ -50,6 +64,14 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE):
         call = f"GIRInspect.auditAxioms {selected}"
     elif mode == "statements":
         call = f"GIRInspect.auditStatements {selected}"
+    elif mode == "acceptance":
+        if not roots:
+            raise ValueError("Empty acceptance roots")
+        names(roots.values())
+        if any(not re.fullmatch(r"[a-z_]+", tag) for tag in roots):
+            raise ValueError("Invalid acceptance tag")
+        tagged = "#[" + ", ".join(f'("{tag}", `{root})' for tag, root in roots.items()) + "]"
+        call = f"GIRInspect.auditAcceptance {tagged} {selected}"
     elif mode == "closure":
         if not roots:
             raise ValueError("Empty declaration roots")
@@ -63,9 +85,45 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE):
             f"run_cmd {call}\n")
 
 
-def run(mode, imports, modules, roots=(), *, env=None):
+def run(mode, imports, modules, roots=(), *, env=None, capture=False):
     with tempfile.TemporaryDirectory(prefix="gir-inspection-") as tmp:
         entry = Path(tmp) / "Inspect.lean"
         entry.write_text(render(mode, imports, modules, roots))
         command = ["lake", "env", "lean"] if env is None else ["lean"]
-        subprocess.run([*command, str(entry)], cwd=ROOT, env=env, check=True)
+        result = subprocess.run([*command, str(entry)], cwd=ROOT, env=env,
+                                text=True, stdout=subprocess.PIPE if capture else None, check=True)
+        return result.stdout
+
+
+def revision_metadata():
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    dirty = bool(subprocess.check_output(["git", "status", "--porcelain"],
+                                        cwd=ROOT, text=True).strip())
+    return {"revision": revision, "dirty": dirty}
+
+
+def statement_inventory(project=None):
+    project = project or Project()
+    modules = project.owned("GIR", "contract")
+    modules.pop("CounterTests", None)
+    imports = sorted(modules)
+    output = run("statements", imports, modules, capture=True)
+    rows = [json.loads(line) for line in output.splitlines() if line.strip()]
+    required = {"module", "name", "kind", "privateName", "type"}
+    if not rows or any(not required <= row.keys() or row["module"] not in modules for row in rows):
+        raise ValueError("Missing or malformed statement inventory")
+    if len({row["name"] for row in rows}) != len(rows):
+        raise ValueError("Duplicate elaborated declaration names")
+    print(json.dumps({"inventory": "first-party elaborated statements",
+                      **revision_metadata(), "modules_requested": imports,
+                      "declaration_count": len(rows)}))
+    for row in rows:
+        print(json.dumps(row, ensure_ascii=False))
+
+
+def acceptance_inventory(project=None):
+    project = project or Project()
+    # Import every catalogued module: missing objects fail, rather than silently
+    # reporting incomplete coverage. Build the complete package first.
+    order = topological_order(project.graph())
+    return run("acceptance", order, project.modules, ACCEPTANCE_ROOTS, capture=True)

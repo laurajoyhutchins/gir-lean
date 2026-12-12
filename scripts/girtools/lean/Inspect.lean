@@ -24,7 +24,8 @@ private def refs (c : ConstantInfo) : Array Name := Id.run do
   if let some v := c.value? true then
     ds := ds ++ v.getUsedConstants
   match c with
-  | .inductInfo v => ds := ds ++ v.ctors.toArray
+  | .inductInfo v => ds := ds ++ v.ctors.toArray ++ v.all.toArray
+  | .ctorInfo v => ds := ds.push v.induct
   | .recInfo v =>
     for rule in v.rules do
       ds := ds.push rule.ctor
@@ -108,5 +109,58 @@ def auditStatements (modules : Array Name) : CommandElabM Unit := do
       ("privateName", toJson (n.toString.startsWith "_private.")),
       ("type", toJson typ.pretty)]
     IO.println row.compress
+
+/-! Schema 3 traverses external declarations as well as local declarations.
+    Memoized adjacency is shared across roots, not across environments. -/
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 4096 in
+def auditAcceptance (auditRoots : Array (String × Name)) (modules : Array Name) : CommandElabM Unit := do
+  let env ← getEnv
+  let mut lines : Array String := #["schema\t3"]
+  let catalog := catalog modules env
+  let mut catalogSet : Std.HashSet Name := {}
+  for n in catalog.qsort Name.lt do
+    catalogSet := catalogSet.insert n
+    let some c := env.find? n | throwError m!"Missing catalog declaration: {n}"
+    let some m := owner env n | throwError m!"Missing catalog module: {n}"
+    lines := lines.push s!"decl\t{m}\t{n}\t{declarationKind c}"
+  let mut adjacency : Std.HashMap Name (Array Name) := {}
+  for (tag, root) in auditRoots do
+    unless catalogSet.contains root do
+      throwError m!"Missing repository audit root: {root}"
+    lines := lines.push s!"root\t{tag}\t{root}"
+    let mut pending := #[root]
+    let mut seen : Std.HashSet Name := ({} : Std.HashSet Name).insert root
+    let mut localCount := 0
+    while !pending.isEmpty do
+      let n := pending.back!
+      pending := pending.pop
+      let localNode := catalogSet.contains n
+      if localNode then
+        localCount := localCount + 1
+        lines := lines.push s!"node\t{tag}\t{n}"
+      let mut ds := #[]
+      if let some cached := adjacency.get? n then
+        ds := cached
+      else
+        let some c := env.find? n | throwError m!"Missing referenced declaration: {n}"
+        let mut emitted : Std.HashSet Name := {}
+        for d in refs c do
+          unless emitted.contains d do
+            emitted := emitted.insert d
+            ds := ds.push d
+        ds := ds.qsort Name.lt
+        adjacency := adjacency.insert n ds
+      for d in ds do
+        if localNode || catalogSet.contains d then
+          lines := lines.push s!"edge\t{tag}\t{n}\t{d}"
+        unless seen.contains d do
+          seen := seen.insert d
+          pending := pending.push d
+    let axs ← Lean.collectAxioms root
+    let axNames := String.intercalate "," (axs.toList.map toString)
+    lines := lines.push s!"summary\t{tag}\t{localCount}\t{seen.size}\t{axNames}"
+  for line in lines do
+    IO.println line
 
 end GIRInspect

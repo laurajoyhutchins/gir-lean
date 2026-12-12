@@ -52,6 +52,22 @@ class DeclarationClosure(unittest.TestCase):
                 self.assertEqual(int(row[3]), len(external))
                 self.assertEqual(row[4], "#[]")
             self.assertEqual(sum(r[0] == "summary" for r in rows), 3)
+            # Schema 3 crosses a non-repository module and returns to GIR.
+            (root / "Outside.lean").write_text("import GIR.Probe\ndef outside : True := GIR.proof_only\n")
+            (root / "GIR/Bridge.lean").write_text("import Outside\ntheorem GIR.bridge : True := outside\n")
+            for module in ("Outside", "GIR/Bridge"):
+                subprocess.run(["lean", "-o", module + ".olean", module + ".lean"],
+                               cwd=root, env=env, check=True, capture_output=True)
+            body = render("acceptance", ["GIR.Bridge"], ["GIR.Probe", "GIR.Bridge"],
+                          {"bridge": "GIR.bridge"})
+            (root / "Audit.lean").write_text(body)
+            expanded = subprocess.run(["lean", "Audit.lean"], cwd=root, env=env,
+                                      capture_output=True, text=True)
+            self.assertEqual(expanded.returncode, 0, expanded.stdout + expanded.stderr)
+            self.assertIn("schema\t3", expanded.stdout)
+            self.assertIn("edge\tbridge\toutside\tGIR.proof_only", expanded.stdout)
+            self.assertIn("node\tbridge\tGIR.proof_only", expanded.stdout)
+
             missing = audit(["GIR.missing"])
             self.assertNotEqual(missing.returncode, 0)
             self.assertIn("Missing repository audit root", missing.stdout + missing.stderr)

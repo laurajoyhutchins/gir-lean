@@ -11,3 +11,14 @@ The standalone offline bundle format and historical evidence files are preserved
 For a local full qualification with an already prepared pinned environment, run `python3 scripts/verify.py full --log-dir <directory>`. For explicit focused targets, use `python3 scripts/verify.py focused --targets-file <file> --log-dir <directory>` (one Lake target per line). The hosted workflows retain separate build, blueprint, and replay steps for timing and evidence. The offline profiles now target current compiler modules, and portable replay runs the extracted executable fixtures too.
 
 Use `python3 scripts/inspect_proof.py axioms` or `statements` after building the corresponding modules. `python3 scripts/verify.py inspector-test` runs the imported-environment regression, including unauthorized-axiom rejection. Historical evidence documents may refer to retired script paths at their original commits.
+
+After building the complete package, export the schema-3 acceptance inventory and its validated summary:
+
+```sh
+python3 scripts/verify.py build
+python3 scripts/inspect_proof.py acceptance-closure > acceptance-closure.tsv
+python3 scripts/inspect_proof.py acceptance-summary acceptance-closure.tsv --out acceptance-audit
+python3 scripts/inspect_proof.py statements > statement-inventory.jsonl
+```
+
+Schema 3 records the full loaded repository catalog, tagged roots, local nodes, edges touching repository declarations, and transitive axiom summaries. Reachability traverses external packages as well; it is not a deletion oracle. The statement JSONL header identifies the Git revision and dirty state. The canonical acceptance names are stored together in `girtools/inspection.py` and must be updated deliberately on theorem renames.
