@@ -19,6 +19,5 @@ import GIRTests.PolyTWitness
 /- Supplemental mathematical results retained for full verification, not
    re-exported through the public acceptance entry point. -/
 import GIR.Counting.OwnershipQuotient
-import GIR.Foundations.FiniteSearch
 import GIR.Counting.FunctionalContract
 import GIR.Counting.ZeroCapScalar
