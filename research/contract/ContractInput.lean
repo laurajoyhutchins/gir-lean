@@ -145,8 +145,11 @@ theorem scan_token (m : Nat) (hm : m = 0 ∨ m = 1 ∨ m = 2)
 theorem binaryAux_value (fuel n : Nat) (h : n < 2 ^ fuel) :
     ofWord (binaryAux fuel n) = n := by
   induction fuel generalizing n with
-  | zero => simp only [pow_zero] at h; have hn : n = 0 := by omega
-            subst n; rfl
+  | zero =>
+    simp only [pow_zero] at h
+    have hn : n = 0 := by omega
+    subst n
+    rfl
   | succ fuel ih =>
     by_cases hn : n = 0
     · subst n; rfl
@@ -157,6 +160,33 @@ theorem binaryAux_value (fuel n : Nat) (h : n < 2 ^ fuel) :
 @[simp] theorem binaryIndex_value (n : Nat) :
     ofWord (binaryAux (Nat.size n) n) = n :=
   binaryAux_value _ _ (Nat.lt_size_self n)
+
+private theorem binaryAux_length_le (fuel n : Nat) :
+    (binaryAux fuel n).length ≤ fuel := by
+  induction fuel generalizing n with
+  | zero => simp [binaryAux]
+  | succ fuel ih =>
+    by_cases hn : n = 0
+    · simp [binaryAux,hn]
+    · simp only [binaryAux,beq_iff_eq,hn,if_false,List.length_cons]
+      exact Nat.succ_le_succ (ih (n / 2))
+
+private theorem pairedDigits_length (bits : Word) :
+    (bits.flatMap fun b => [true,b]).length = 2 * bits.length := by
+  induction bits with
+  | nil => rfl
+  | cons b bits ih =>
+    simp only [List.flatMap_cons,List.length_append,List.length_cons,List.length_nil,ih]
+    omega
+
+/-- Each digit consumes two wire bits and the terminator consumes one. -/
+theorem binaryIndex_length_le (n : Nat) :
+    (binaryIndex n).length ≤ 2 * Nat.size n + 1 := by
+  unfold binaryIndex
+  rw [List.length_append,pairedDigits_length]
+  have h := binaryAux_length_le (Nat.size n) n
+  simp only [List.length_cons,List.length_nil]
+  omega
 
 theorem scan_bits (bits : Word) (n r k t : Word) (c : List ULiteral)
     (cs : List (List ULiteral)) :
