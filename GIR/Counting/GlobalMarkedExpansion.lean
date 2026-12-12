@@ -43,32 +43,18 @@ theorem rowRemoteProduct_equiv_incidenceProduct (s : Scheme I H) (n cap : Nat) (
   let ts := zs.filter Prod.snd
   let key := fun z : I × Bool => (s.edge z.1).1
   let p := fun z : I × Bool => schemeLinearPart s eta axis true z.1 x
-  let groups := cs.map fun row => (ts.filter fun z => key z == row).map p
   have he : (cs.map fun row => product s.width (rowRemoteFactors s eta axis row x zs)) =
-      groups.map (product s.width) := by
-    unfold groups
-    rw [List.map_map]
+      cs.map (fun row => product s.width ((ts.filter fun z => key z == row).map p)) := by
     apply List.map_congr_left
     intro row _
     rw [rowRemoteFactors_filter] <;> rfl
-  have hw : ∀ ps ∈ groups, ∀ q ∈ ps, WidthOK s.width q := by
-    intro ps hp q hq
-    obtain ⟨row,_,rfl⟩ := List.mem_map.mp hp
-    obtain ⟨z,hz,rfl⟩ := List.mem_map.mp hq
-    exact width_linearPart s n cap f h eta axis true z.1 (hs z (List.mem_filter.mp (List.mem_filter.mp hz).1).1) x
-  have hp := (groupByKey_perm_of_coverage key cs ts List.nodup_range (fun z hz =>
-    List.mem_range.mpr (by rw [h.dimensions.2]; exact (h.endpoints z.1 (hs z (List.mem_filter.mp hz).1)).1))).map p
-  have hflat : groups.flatten = (cs.flatMap fun row => ts.filter fun z => key z == row).map p := by
-    unfold groups
-    induction cs with
-    | nil => rfl
-    | cons c cs ih => simp [List.flatMap_cons,List.map_append,ih]
-  have hperm : groups.flatten.Perm (ts.map p) := hflat ▸ hp
   change PolyEq (product s.width (cs.map fun row => product s.width (rowRemoteFactors s eta axis row x zs)))
       (product s.width (ts.map p))
   rw [he]
-  exact polyEq_trans (polyEq_symm (product_flatten s.width groups hw))
-    (fold_product_perm hperm (scalar s.width 1))
+  exact product_groupByKey s.width key cs ts p List.nodup_range
+    (fun z hz => List.mem_range.mpr (by
+      rw [h.dimensions.2]; exact (h.endpoints z.1 (hs z (List.mem_filter.mp hz).1)).1))
+    (fun z hz => width_linearPart s n cap f h eta axis true z.1 (hs z (List.mem_filter.mp hz).1) x)
 
 /-- All selected rows factor into the actual clause parts and remote
 factors, without changing their total marked coefficient contribution. -/

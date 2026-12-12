@@ -107,12 +107,6 @@ theorem fold_product (u : Nat) (ps : List Poly) (a : Poly) (ha : WidthOK u a) :
   have hu := polyEq_trans (polyEq_mul_comm a (scalar u 1)) (one_mul_equiv_of_width u a ha)
   exact polyEq_trans (fold_mul_congr ps _ _ (polyEq_symm hu)) (fold_assoc ps a (scalar u 1))
 
-private theorem width_fold_product (u : Nat) (ps : List Poly) (a : Poly) (ha : WidthOK u a)
-    (hp : ∀ p ∈ ps, WidthOK u p) : WidthOK u (ps.foldl mul a) := by
-  induction ps generalizing a with
-  | nil => exact ha
-  | cons p ps ih => exact ih _ (width_mul u a p ha (hp p (by simp))) (fun p hp' => hp p (by simp [hp']))
-
 theorem product_flatten (u : Nat) (ps : List (List Poly)) (hp : ∀ p ∈ ps, ∀ q ∈ p, WidthOK u q) :
     PolyEq (product u ps.flatten) (product u (ps.map (product u))) := by
   have aux (a : Poly) (ha : WidthOK u a) : PolyEq (ps.flatten.foldl mul a) ((ps.map (product u)).foldl mul a) := by
@@ -126,6 +120,31 @@ theorem product_flatten (u : Nat) (ps : List (List Poly)) (hp : ∀ p ∈ ps, �
       exact fold_mul_congr _ _ _ (fold_product u p a ha)
   exact aux _ (width_scalar u 1)
 
+/-- Group a product by any covering, duplicate-free key domain, preserving
+every occurrence and its full coefficient contribution. -/
+theorem product_groupByKey (u : Nat) (key : α → Nat) (ks : List Nat)
+    (xs : List α) (p : α → Poly) (hn : ks.Nodup)
+    (hc : ∀ x ∈ xs, key x ∈ ks) (hw : ∀ x ∈ xs, WidthOK u (p x)) :
+    PolyEq (product u (ks.map fun k => product u ((xs.filter fun x => key x == k).map p)))
+      (product u (xs.map p)) := by
+  let groups := ks.map fun k => (xs.filter fun x => key x == k).map p
+  have hg : ∀ ps ∈ groups, ∀ q ∈ ps, WidthOK u q := by
+    intro ps hp q hq
+    obtain ⟨k,_,rfl⟩ := List.mem_map.mp hp
+    obtain ⟨x,hx,rfl⟩ := List.mem_map.mp hq
+    exact hw x (List.mem_filter.mp hx).1
+  have he : groups.flatten = (ks.flatMap fun k => xs.filter fun x => key x == k).map p := by
+    unfold groups
+    induction ks with
+    | nil => rfl
+    | cons k ks ih => simp [List.flatMap_cons,List.map_append,ih]
+  have hp : groups.flatten.Perm (xs.map p) :=
+    he ▸ (groupByKey_perm_of_coverage key ks xs hn hc).map p
+  change PolyEq (product u (groups.map (product u))) (product u (xs.map p))
+  exact polyEq_trans (polyEq_symm (product_flatten u groups hg))
+    (fold_product_perm hp (scalar u 1))
+
+#print axioms product_groupByKey
 #print axioms groupByKey_perm_of_coverage
 #print axioms taggedMasks_words
 #print axioms selectionSum_perm

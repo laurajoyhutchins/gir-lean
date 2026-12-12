@@ -102,32 +102,16 @@ theorem clusterProduct_equiv_ungroupedProduct (s : Scheme I H) (n cap : Nat) (f 
     PolyEq (product s.width ((List.range s.colors).map fun c =>
       uncheckedFactor s eta axis c selected x)) (flatSelectedProduct s eta axis selected x) := by
   let fs := coloredFactors s eta axis selected x
-  let cs := List.range s.colors
-  let groups := cs.map fun c => (fs.filter fun z => z.1 == c).map Prod.snd
   have hv := coloredFactors_valid s n cap f h eta axis ha selected x hs
-  have hg : ∀ ps ∈ groups, ∀ q ∈ ps, WidthOK s.width q := by
-    intro ps hp q hq
-    obtain ⟨c,_,rfl⟩ := List.mem_map.mp hp
-    obtain ⟨z,hz,rfl⟩ := List.mem_map.mp hq
-    exact (hv z (List.mem_filter.mp hz).1).2
-  have hp := (groupByKey_perm_of_coverage Prod.fst cs fs List.nodup_range
-      (fun z hz => List.mem_range.mpr (hv z hz).1)).map Prod.snd
-  have he : groups.flatten = (cs.flatMap fun c => fs.filter fun z => z.1 == c).map Prod.snd := by
-    unfold groups
-    induction cs with
-    | nil => rfl
-    | cons c cs ih => simp [List.flatMap_cons,List.map_append,ih]
-  have hperm : groups.flatten.Perm (fs.map Prod.snd) := he ▸ hp
-  have he' : ((List.range s.colors).map fun c => uncheckedFactor s eta axis c selected x) =
-      groups.map (product s.width) := by
-    unfold groups cs
-    rw [List.map_map]
+  have he : ((List.range s.colors).map fun c => uncheckedFactor s eta axis c selected x) =
+      (List.range s.colors).map (fun c => product s.width ((fs.filter fun z => z.1 == c).map Prod.snd)) := by
     apply List.map_congr_left
     intro c _
     exact uncheckedFactor_bucket s eta axis c selected x
-  rw [he']
-  apply polyEq_trans (polyEq_symm (product_flatten s.width groups hg))
-  exact fold_product_perm hperm (scalar s.width 1)
+  rw [he]
+  exact product_groupByKey s.width Prod.fst (List.range s.colors) fs Prod.snd
+    List.nodup_range (fun z hz => List.mem_range.mpr (hv z hz).1)
+    (fun z hz => (hv z hz).2)
 
 theorem zip_left_mem (xs : List α) (ys : List β) (z : α × β)
     (hz : z ∈ xs.zip ys) : z.1 ∈ xs := by
