@@ -52,11 +52,9 @@ def combinedFactor (p : Poly × Option Poly) : Poly :=
 
 private theorem mul_shuffle (a b c d : Poly) :
     PolyEq (mul (mul a b) (mul c d)) (mul (mul a c) (mul b d)) := by
-  apply polyEq_trans (polyEq_mul_assoc a b (mul c d))
-  apply polyEq_trans (polyEq_mul (polyEq_refl a) (polyEq_symm (polyEq_mul_assoc b c d)))
-  apply polyEq_trans (polyEq_mul (polyEq_refl a) (polyEq_mul (polyEq_mul_comm b c) (polyEq_refl d)))
-  apply polyEq_trans (polyEq_mul (polyEq_refl a) (polyEq_mul_assoc c b d))
-  exact polyEq_symm (polyEq_mul_assoc a c (mul b d))
+  apply (coefficientClass_eq_iff _ _).mp
+  simp only [coefficientClass_mul]
+  ac_rfl
 
 theorem fold_mul_congr (ps : List Poly) (a b : Poly) (h : PolyEq a b) :
     PolyEq (ps.foldl mul a) (ps.foldl mul b) := by
@@ -75,9 +73,9 @@ private theorem regroupFold (ps : List (Poly × Option Poly)) (a b : Poly) :
       simp only [List.map_cons,List.foldl_cons,List.filterMap_cons,combinedFactor]
       apply polyEq_trans (fold_mul_congr _ _ _ ?_)
       · exact ih (mul a p) b
-      · apply polyEq_trans (polyEq_mul_assoc a b p)
-        apply polyEq_trans (polyEq_mul (polyEq_refl a) (polyEq_mul_comm b p))
-        exact polyEq_symm (polyEq_mul_assoc a p b)
+      · apply (coefficientClass_eq_iff _ _).mp
+        simp only [coefficientClass_mul]
+        ac_rfl
     | some q =>
       simp only [List.map_cons,List.foldl_cons,List.filterMap_cons,combinedFactor]
       apply polyEq_trans (fold_mul_congr _ _ _ (mul_shuffle a b p q))

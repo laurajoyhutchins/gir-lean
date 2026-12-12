@@ -221,6 +221,69 @@ theorem polyEq_mul_assoc (p q r : Poly) :
   intro h
   rw [zip_add_assoc]
 
+/-- Proof-only coefficient classes. Raw list multiplication has no common
+unit across arbitrary exponent widths; the quotient therefore carries the
+associative and commutative operations, not a spurious ring instance. -/
+def coefficientSetoid : Setoid Poly where
+  r := PolyEq
+  iseqv := ⟨polyEq_refl, polyEq_symm, polyEq_trans⟩
+
+def CoefficientClass := Quotient coefficientSetoid
+
+def coefficientClass (p : Poly) : CoefficientClass := Quotient.mk _ p
+
+theorem coefficientClass_eq_iff (p q : Poly) :
+    coefficientClass p = coefficientClass q ↔ PolyEq p q :=
+  ⟨Quotient.exact, Quotient.sound⟩
+
+instance : Mul CoefficientClass where
+  mul x y := Quotient.liftOn₂ x y (fun p q => coefficientClass (mul p q))
+    (fun _ _ _ _ hp hq => Quotient.sound (polyEq_mul hp hq))
+
+instance : Add CoefficientClass where
+  add x y := Quotient.liftOn₂ x y (fun p q => coefficientClass (add p q))
+    (fun _ _ _ _ hp hq => Quotient.sound (polyEq_add hp hq))
+
+@[simp] theorem coefficientClass_mul (p q : Poly) :
+    coefficientClass (mul p q) = coefficientClass p * coefficientClass q := rfl
+
+@[simp] theorem coefficientClass_add (p q : Poly) :
+    coefficientClass (add p q) = coefficientClass p + coefficientClass q := rfl
+
+instance : Std.Associative (fun x y : CoefficientClass => x * y) where
+  assoc x y z := by
+    refine Quotient.inductionOn x (fun p => ?_)
+    refine Quotient.inductionOn y (fun q => ?_)
+    refine Quotient.inductionOn z (fun r => ?_)
+    exact Quotient.sound (polyEq_mul_assoc p q r)
+
+instance : Std.Commutative (fun x y : CoefficientClass => x * y) where
+  comm x y := by
+    refine Quotient.inductionOn x (fun p => ?_)
+    refine Quotient.inductionOn y (fun q => ?_)
+    exact Quotient.sound (polyEq_mul_comm p q)
+
+instance : Std.Associative (fun x y : CoefficientClass => x + y) where
+  assoc x y z := by
+    refine Quotient.inductionOn x (fun p => ?_)
+    refine Quotient.inductionOn y (fun q => ?_)
+    refine Quotient.inductionOn z (fun r => ?_)
+    exact Quotient.sound (polyEq_add_assoc p q r)
+
+instance : Std.Commutative (fun x y : CoefficientClass => x + y) where
+  comm x y := by
+    refine Quotient.inductionOn x (fun p => ?_)
+    refine Quotient.inductionOn y (fun q => ?_)
+    exact Quotient.sound (polyEq_add_comm p q)
+
+/-- Distributivity holds without assuming equal exponent widths. -/
+theorem coefficientClass_mul_add (x y z : CoefficientClass) :
+    x * (y + z) = x * y + x * z := by
+  refine Quotient.inductionOn x (fun p => ?_)
+  refine Quotient.inductionOn y (fun q => ?_)
+  refine Quotient.inductionOn z (fun r => ?_)
+  exact Quotient.sound (polyEq_mul_add p q r)
+
 /-- The exact contract reduction is a linear functional of the product;
     its value is invariant under coefficient-preserving rewrites. -/
 def ownedSum (cap axis : Nat) (p : Poly) : Int :=

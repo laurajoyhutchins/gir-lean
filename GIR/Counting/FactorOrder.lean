@@ -90,8 +90,9 @@ theorem fold_product_perm {ps qs : List Poly} (hp : ps.Perm qs) (a : Poly) :
   | swap p q ps =>
     simp only [List.foldl_cons]
     apply fold_mul_congr
-    exact polyEq_trans (polyEq_mul_assoc a q p)
-      (polyEq_trans (polyEq_mul (polyEq_refl a) (polyEq_mul_comm q p)) (polyEq_symm (polyEq_mul_assoc a p q)))
+    apply (coefficientClass_eq_iff _ _).mp
+    simp only [coefficientClass_mul]
+    ac_rfl
   | trans h h' ih ih' => exact polyEq_trans (ih a) (ih' a)
 
 private theorem fold_assoc (ps : List Poly) (a b : Poly) :
