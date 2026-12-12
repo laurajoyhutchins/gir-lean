@@ -1,5 +1,6 @@
 import Lean
 import GIR
+import GIR.Complexity.Mathematical.UniformResourceEnvelope
 
 /-! Read-only declaration-reference inventory. This is not a kernel
 qualification, a proof of semantic equivalence, or a deletion oracle. -/
