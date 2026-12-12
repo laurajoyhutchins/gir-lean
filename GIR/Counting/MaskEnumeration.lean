@@ -61,11 +61,9 @@ theorem boundedWeightMasks_count_eq_one (n cap : Nat) (w : Mask)
 /-- The actual selection loop is an exact signed sum over the low masks. -/
 theorem foldl_int_sum (xs : List α) (f : α → Int) (z : Int) :
     xs.foldl (fun a x => a + f x) z = z + (xs.map f).sum := by
-  induction xs generalizing z with
-  | nil => simp
-  | cons x xs ih =>
-    simp only [List.foldl_cons,ih,List.map_cons,List.sum_cons]
-    omega
+  rw [← List.foldl_map, List.sum_eq_foldl]
+  simpa only [Int.add_zero] using (List.foldl_assoc (op := fun x y : Int => x + y)
+    (l := xs.map f) (a₁ := z) (a₂ := 0))
 
 theorem foldMasks_eq_boundedWeightMasks_sum (f : Mask → Int) (n cap : Nat) (z : Int) :
     foldMasks (fun w a => a + f w) n cap [] z =

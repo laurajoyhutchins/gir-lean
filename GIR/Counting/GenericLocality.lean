@@ -25,33 +25,23 @@ private theorem readBits_cons_ne (i j : Nat) (js : List Nat) (b : Bool) (bits : 
 
 theorem readBits_missing (js : List Nat) (bits : Mask) (j : Nat) (h : j ∉ js) :
     readBits js bits j = false := by
-  induction js generalizing bits with
-  | nil => rfl
-  | cons i js ih =>
-    cases bits with
-    | nil => rfl
-    | cons b bits =>
-      have hn : i ≠ j := fun he => h (by simp [he])
-      rw [readBits_cons_ne _ _ _ _ _ hn]
-      exact ih bits (fun hm => h (by simp [hm]))
+  apply List.any_eq_false.mpr
+  intro z hz
+  rcases z with ⟨v,b⟩
+  have hn : v ≠ j := fun he => h (he ▸ (List.of_mem_zip hz).1)
+  simp [hn]
 
 theorem readBits_map (js : List Nat) (x : Nat → Bool) (j : Nat) (hj : j ∈ js) :
     readBits js (js.map x) j = x j := by
-  induction js with
-  | nil => simp at hj
-  | cons i js ih =>
-    simp only [List.map_cons]
-    by_cases he : i = j
-    · subst i
-      rw [readBits_cons]
-      by_cases hm : j ∈ js
-      · rw [ih hm]
-        cases x j <;> simp
-      · rw [readBits_missing js (js.map x) j hm]
-        simp
-    · have hm : j ∈ js := by simpa [Ne.symm he] using hj
-      rw [readBits_cons_ne _ _ _ _ _ he]
-      exact ih hm
+  unfold readBits
+  change (List.zipWith Prod.mk js (js.map x)).any _ = _
+  rw [List.zipWith_map_right, List.zipWith_self, List.any_map]
+  cases hx : x j
+  · apply List.any_eq_false.mpr
+    intro i hi
+    by_cases he : i = j <;> simp [he,hx]
+  · apply List.any_eq_true.mpr
+    exact ⟨j,hj,by simp [hx]⟩
 
 /-- Reading and re-encoding the actual local bit vector is lossless. -/
 theorem readBits_roundtrip (js : List Nat) (bits : Mask)
