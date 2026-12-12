@@ -4,7 +4,7 @@
   "license": "Apache-2.0",
   "upstreamLean": "v4.33.1",
   "upstreamMathlib": "0df444a360eaa60ab8c11dca51a86af692955474",
-  "status": "Pinned source snapshot with recorded Lean 4.34.1 compatibility patches; qualification pending",
+  "status": "Pinned source snapshot with recorded Lean 4.34.1 and 4.36.0 compatibility patches; 4.36.0 qualification pending",
   "files": [
     {
       "path": "vendor/anthropic/Groundwork/Net/Defs.lean",
@@ -196,6 +196,13 @@
       "patchedBlob": "3005609ef44d7d61ddeded2ec15b1a5ebcdae342",
       "archive": "vendor/anthropic/provenance/List3.lean.txt",
       "description": "Rewrite foldr induction hypothesis before simp normalizes Bool.cond in takeWhile. No statements or executable definitions changed."
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Closure/Cases.lean",
+      "originalBlob": "826b13ae38da2064a34ccd8cdad39fa12481659c",
+      "patchedBlob": "1c6dbb7eb52da089bc78058198b8075caf3bcacc",
+      "archive": "vendor/anthropic/provenance/Cases.lean.txt",
+      "description": "Lean 4.36.0: explicitly qualify TM.code to disambiguate the new root documentation code declaration. The referenced constant, definitions and theorem types are unchanged."
     }
   ]
 }
