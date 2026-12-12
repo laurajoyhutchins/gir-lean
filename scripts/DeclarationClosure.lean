@@ -10,7 +10,7 @@ private def auditRoots : Array Name := #[
   `GIR.Complexity.PolyTPreparationRun.runs,
   `GIR.Complexity.PolyTContractionRun.runs_exact,
   `GIR.Complexity.PolyTLeafRun.runs_exact,
-  `GIR.Complexity.PolyTUniformHost.uniform_host_result,
+  `GIR.Complexity.PolyTUniformHost.exists_tm_outputsInTime_uniform,
   `GIR.Complexity.PolyTAssignmentFactors.assignmentStep_poly,
   `GIR.Complexity.PolyTAssignmentFactors.preparedCounterCompiler,
   `GIR.Complexity.PolyTDenseTraversal.body_runs_exact,

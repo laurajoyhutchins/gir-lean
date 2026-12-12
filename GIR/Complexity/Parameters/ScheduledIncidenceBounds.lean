@@ -40,7 +40,7 @@ theorem scheduledIncidence_booleanKeys (a b g n : Nat) (f : GIR.CNF.Formula)
     (t : LinearTerm) (ht : t ∈ i.terms) :
     t.degree.length = 2*(scheduledPrepared a b g n f).placement.k ∧
       ∀ c ∈ t.degree, c ≤ 1 := by
-  have hm := (scheduled_scheme_valid a b g n f ha hab hg hv).markers i hi t ht
+  have hm := (scheduledPrepared_schemeValid a b g n f ha hab hg hv).markers i hi t ht
   refine ⟨hm.1,?_⟩
   intro c hc
   obtain ⟨j,hj,he⟩ := List.mem_iff_getElem.mp hc

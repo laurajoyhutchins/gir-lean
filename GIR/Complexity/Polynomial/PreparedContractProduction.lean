@@ -130,7 +130,7 @@ theorem scheduledContractReceipt_cost (a b g n : Nat) (f : GIR.CNF.Formula)
           eta gamma axis color mask haxis (List.mem_range.mp hc))
   rw [List.length_range] at hcs
   have hp := (outerReceipt_bounds p n (scheduledCap a b g n) f
-    (scheduled_scheme_valid a b g n f ha hab hg hv) eta gamma axis mask).1
+    (scheduledPrepared_schemeValid a b g n f ha hab hg hv) eta gamma axis mask).1
   unfold contractReceipt
   dsimp only
   simp only [clusterReceipts,List.map_map,Function.comp_def] at *

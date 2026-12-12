@@ -52,7 +52,7 @@ theorem scheduled_contract_physical_support (a b g n : Nat) (f : GIR.CNF.Formula
       schemeClusterSum s eta gamma axis color (s.incidences.zip mask))
     KeysWithin (BoundedKey s.width (s.width*cap)) p ∧
       (keys p).Nodup ∧ p.length ≤ (s.width*cap+1)^s.width :=
-  scheme_contract_physical_support _ _ _ _ (scheduled_scheme_valid a b g n f ha hab hg hv)
+  scheme_contract_physical_support _ _ _ _ (scheduledPrepared_schemeValid a b g n f ha hab hg hv)
     eta gamma axis mask haxis hm
 
 #print axioms degreeBounds_keysWithin_core

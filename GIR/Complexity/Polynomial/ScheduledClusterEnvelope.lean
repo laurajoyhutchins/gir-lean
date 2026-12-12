@@ -39,7 +39,7 @@ theorem scheduledClusterProduction_envelope (a b g n : Nat) (f : GIR.CNF.Formula
   have h := scheduledClusterProduction_cost a b g n f ha hab hg hv
     eta gamma axis color selection
   have hb := clusterPolynomialReceipt_cost_of_valid s
-    (scheduled_scheme_valid a b g n f ha hab hg hv) eta gamma axis color selection
+    (scheduledPrepared_schemeValid a b g n f ha hab hg hv) eta gamma axis color selection
   change (preparedClusterPolynomialReceipt p eta gamma axis color (p.incidences.zip selection)).2 ≤
     (clusterPolynomialReceipt s eta gamma axis color (p.incidences.zip selection)).2+X*2^B at h
   change (clusterPolynomialReceipt s eta gamma axis color (p.incidences.zip selection)).2 ≤

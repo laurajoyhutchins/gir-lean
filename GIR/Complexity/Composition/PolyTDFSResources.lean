@@ -15,7 +15,7 @@ theorem visitPolynomial_poly : PB visitPolynomial := by
   exact PB.pow (PB.add (PB.mul (PB.add (PB.const 4) (PB.mul (PB.const 12) (PB.mul (PB.const 256)
     (PB.pow (PB.add PB.id' (PB.const 3)) 2)))) PB.id') (PB.const 1)) 2
 
-theorem scheduled_visits_le {n : Nat} {f : Formula} {F : TFormula n} {t : BranchTree.Tree}
+theorem scheduled_nodeCount_le {n : Nat} {f : Formula} {F : TFormula n} {t : BranchTree.Tree}
     (ht : ConcreteDerivation (sparsificationThreshold n) f F t) :
     t.nodeCount ≤ visitPolynomial n * 2^(n/scheduleScale n+1) := by
   apply ht.scheduled_visit_bound.trans
@@ -55,12 +55,12 @@ private theorem accumulator_bound {n : Nat} {F : TFormula n} {xs : List Visit}
 
 /-- One actual executable counter, on represented width-three input, with
 uniform integer sublinear exponent and all-reachable-state size bound. -/
-theorem concreteCounter_runs_uniform :
+theorem concreteCounter_runs_uniform_time_space :
     ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
       ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
         (counter PolyTLeafRun.concreteLeaf).Runs (a,f)
           (K*(a.length+2)^d*2^(H a.length)) (K*(a.length+2)^d*2^(H a.length)) (SAT.count F) := by
-  obtain ⟨K,d,H,hH,hleaf⟩ := PolyTLeafRun.concreteLeaf_runs_uniform (4*256^2)
+  obtain ⟨K,d,H,hH,hleaf⟩ := PolyTLeafRun.concreteLeaf_runs_uniform_time_space (4*256^2)
   have hP : PB (fun n => visitPolynomial n + visitSizeBound n + (n+2)) :=
     PB.add (PB.add visitPolynomial_poly visitSizeBound_poly) (PB.add PB.id' (PB.const 2))
   obtain ⟨b,hb⟩ := hP
@@ -75,7 +75,7 @@ theorem concreteCounter_runs_uniform :
   let V := visitPolynomial n * 2^(n/scheduleScale n+1)
   let P := visitSizeBound n
   let B := (K+2)*(P+2)^d*2^(H n)
-  have hV : xs.length ≤ V := by rw [hl]; exact scheduled_visits_le ht
+  have hV : xs.length ≤ V := by rw [hl]; exact scheduled_nodeCount_le ht
   have hsize : ∀ x ∈ xs, size x ≤ P := by
     intro x hx
     obtain ⟨hg,hp⟩ := hgood x hx
@@ -147,6 +147,6 @@ theorem concreteCounter_runs_uniform :
   exact run
 
 #print axioms visitPolynomial_poly
-#print axioms scheduled_visits_le
-#print axioms concreteCounter_runs_uniform
+#print axioms scheduled_nodeCount_le
+#print axioms concreteCounter_runs_uniform_time_space
 end GIR.Complexity.PolyTDFS

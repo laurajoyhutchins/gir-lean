@@ -153,7 +153,7 @@ theorem batchFactor_le_overhead (r N : Nat) (f : GIR.CNF.Formula)
   let cap := scheduledCap 1 r r N
   let E := (p.incidences.zip (fullEnvelopeMask p)).length
   have hs := scheduled_scheme 1 r r N f (by decide) (by omega) (by omega) hv
-  have hv' := scheduled_scheme_valid 1 r r N f (by decide) (by omega) (by omega) hv
+  have hv' := scheduledPrepared_schemeValid 1 r r N f (by decide) (by omega) (by omega) hv
   have hk : p.placement.k = k := hs.dimensions.2
   have hw : s.width = u := by change 2*p.placement.k = 2*k; rw [hk]
   have hg : s.colors = r := hs.dimensions.1

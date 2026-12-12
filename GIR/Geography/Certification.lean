@@ -14,7 +14,7 @@ set_option maxHeartbeats 2000000 in
 /-- All sixteen functional obligations are proved about the same
 executable scheduled scheme, including the exact enumerated advice fibres
 and the permutation of signed incidences. -/
-theorem scheduled_scheme_valid (a b g n : Nat) (f : GIR.CNF.Formula)
+theorem scheduledPrepared_schemeValid (a b g n : Nat) (f : GIR.CNF.Formula)
     (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
     SchemeValid (preparedView (scheduledPrepared a b g n f)) n
@@ -39,6 +39,6 @@ theorem scheduled_scheme_valid (a b g n : Nat) (f : GIR.CNF.Formula)
       splitExistsUnique := scheduled_split_unique a b g n f hg hv
       splitSound := scheduled_split_sound a b g n f hg hv }
 
-#print axioms scheduled_scheme_valid
+#print axioms scheduledPrepared_schemeValid
 
 end GIR.Geography

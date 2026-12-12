@@ -18,7 +18,7 @@ theorem occurrence_models_eq_modelCount (n : Nat) (f : GIR.CNF.Formula) :
 
 /-- The prepared counter's actual output is the reduced model count, and
 its charge is bounded by the fixed polynomial of physical dimensions. -/
-theorem concreteDenseRunBound (C : Nat) : DenseRunBound concreteDense C := by
+theorem concreteDense_run_bound (C : Nat) : DenseRunBound concreteDense C := by
   obtain ⟨K,d,H,hH,hphysical⟩ := PolyTDenseTraversal.uniform_physical_dimensions C
   obtain ⟨F,hF,hrun⟩ := PolyTDenseTraversal.preparedCounter_runs_physical_bound
   obtain ⟨c,hc⟩ := hF
@@ -46,7 +46,7 @@ theorem concreteDenseRunBound (C : Nat) : DenseRunBound concreteDense C := by
     simp [PolyTPreparationRun.expected,hy,p,cap,r]
   have hkeys := PolyTAdviceConstant.scheduled_keys 1 r r N f
   have hparams : 0 < (1 : Nat) ∧ 2*1 < r ∧ 2 ≤ r := schedule_parameters_valid n
-  have hvalid := scheduled_scheme_valid 1 r r N f hparams.1 hparams.2.1 hparams.2.2 hgraph
+  have hvalid := scheduledPrepared_schemeValid 1 r r N f hparams.1 hparams.2.1 hparams.2.2 hgraph
   have hexact : (countWithScheme (preparedView p) cap).toNat = (models N f).length := by
     rw [occurrence_models_eq_modelCount]
     exact countWithScheme_toNat_eq_modelCount _ _ _ _ hvalid
@@ -68,15 +68,15 @@ theorem concreteDenseRunBound (C : Nat) : DenseRunBound concreteDense C := by
 
 /-- Complete concrete leaf run with uniform subexponential step and
 all-reachable-state size bounds, including preparation and multiplicity. -/
-theorem concreteLeaf_runs_uniform (C : Nat) :
+theorem concreteLeaf_runs_uniform_time_space (C : Nat) :
     ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
       ∀ x : Input, validInput x.1.length x.2 = true → TerminalSize C x →
         ∃ T S : Nat, concreteLeaf.Runs x T S (models x.1.length x.2).length ∧
           T ≤ K*(size x+2)^d*2^(H x.1.length) ∧
           S ≤ K*(size x+2)^d*2^(H x.1.length) :=
-  runs_uniform concreteDense C (concreteDenseRunBound C)
+  runs_uniform concreteDense C (concreteDense_run_bound C)
 
 #print axioms occurrence_models_eq_modelCount
-#print axioms concreteDenseRunBound
-#print axioms concreteLeaf_runs_uniform
+#print axioms concreteDense_run_bound
+#print axioms concreteLeaf_runs_uniform_time_space
 end GIR.Complexity.PolyTLeafRun

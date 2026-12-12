@@ -89,7 +89,7 @@ theorem scheduledBatchReceipt_cost (a b g n : Nat) (f : GIR.CNF.Formula)
   have hc := scheduledContractReceipt_cost a b g n f ha hab hg hv eta gamma axis mask haxis
   have hm := Nat.mul_le_mul_left s.colors (clusterEnvelope_mask_le a b g n f mask B)
   have hlen := (outerReceipt_bounds p n cap f
-    (scheduled_scheme_valid a b g n f ha hab hg hv) eta gamma axis mask).2
+    (scheduledPrepared_schemeValid a b g n f ha hab hg hv) eta gamma axis mask).2
   change (contractReceipt p eta gamma axis mask).2+(contractReceipt p eta gamma axis mask).1.length+1 ≤
     s.colors*scheduledClusterVisitEnvelope a b g n f (fullEnvelopeMask p) B+
       outerProductVisits s cap+s.colors+outerSupport s cap+1

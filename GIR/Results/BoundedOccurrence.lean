@@ -1,3 +1,4 @@
+import GIR.CNF.Semantics
 import GIR.SAT.OccurrenceBounds
 import GIR.SAT.OccurrenceMultiplicity
 import GIR.Geography.Embedding
@@ -50,17 +51,17 @@ theorem reduce_validGraph (n : Nat) (f : GIR.CNF.Formula) (hv : validInput n f =
     rw [he]
     exact reduce_degree_le n f j
 
-/-- The exact reduction theorem also holds for the downstream reference
-    oracle. This does not assert correctness of the geographic counter. -/
-theorem oracle_eq_unusedFactor_mul_reducedOracle (n : Nat) (f : GIR.CNF.Formula)
+/-- The exact reduction theorem also holds for the canonical finite
+    model count. This does not assert correctness of the geographic counter. -/
+theorem modelCount_eq_unusedFactor_mul_reducedModelCount (n : Nat) (f : GIR.CNF.Formula)
     (hv : validInput n f = true) :
-    GIR.Counting.oracle n f = 2^(reduce n f).unused *
-      GIR.Counting.oracle (reduce n f).n (reduce n f).formula :=
-  occurrence_count_preserving n f hv
+    GIR.CNF.modelCount n f = 2^(reduce n f).unused *
+      GIR.CNF.modelCount (reduce n f).n (reduce n f).formula :=
+  models_length_eq_unusedFactor_mul_reducedLength n f hv
 
 #print axioms edges_map_snd_eq
 #print axioms reduce_validGraph
-#print axioms oracle_eq_unusedFactor_mul_reducedOracle
+#print axioms modelCount_eq_unusedFactor_mul_reducedModelCount
 
 #eval reduce 4 [[(0,true),(1,true)],[(0,false)]]
 #eval countWithOccurrenceReductionParameters 2 1 0 2 4 [[(0,true),(1,true)],[(0,false)]]

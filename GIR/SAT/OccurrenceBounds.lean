@@ -319,7 +319,7 @@ theorem occurrence_reduction_correct (n : Nat) (f : GIR.CNF.Formula) (hv : valid
     (∀ j, occurrenceDegree (reduce n f).formula j ≤ 3) ∧
     (∀ r ∈ (reduce n f).formula, r.length ≤ 3 ∧ (r.map Prod.fst).Nodup ∧
       ∀ j ∈ r.map Prod.fst, j < (reduce n f).n) := by
-  exact ⟨occurrence_count_preserving n f hv, occurrence_structural_bounds n f hv⟩
+  exact ⟨models_length_eq_unusedFactor_mul_reducedLength n f hv, occurrence_structural_bounds n f hv⟩
 
 #print axioms copyGroup_nodup
 #print axioms copyGroups_disjoint

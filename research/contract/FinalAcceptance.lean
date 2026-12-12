@@ -54,7 +54,7 @@ theorem accepts_of_runs
     intro F hw
     obtain ⟨T,S,hRun,hT,hS⟩ := widthThreeRuns F hw
     obtain ⟨run⟩ := lower F T S (cnfCount F) hRun
-    have hBudget := host_bound K d c F.n (encodeCNF F).length T S
+    have hBudget := host_cost_le K d c F.n (encodeCNF F).length T S
       (f F.n) (g F.n) hT hS
     exact ⟨⟨run.toEvalsTo,run.steps_le_m.trans
       (hBudget.trans (hEnvelope F.n (encodeCNF F).length (ambient_le_input F)))⟩⟩

@@ -198,7 +198,7 @@ theorem numeric_dimensions_le (N r : Nat) (f : GIR.CNF.Formula)
   let s := preparedView (scheduledPrepared 1 r r N f)
   let cap := scheduledCap 1 r r N
   have hsch := scheduled_scheme 1 r r N f (by decide) (by omega) (by omega) hv
-  have hvalid := scheduled_scheme_valid 1 r r N f (by decide) (by omega) (by omega) hv
+  have hvalid := scheduledPrepared_schemeValid 1 r r N f (by decide) (by omega) (by omega) hv
   have hw : s.width = 2*k := by
     change 2*(scheduledPrepared 1 r r N f).placement.k = 2*k
     rw [hsch.dimensions.2]

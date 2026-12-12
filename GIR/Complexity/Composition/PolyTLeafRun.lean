@@ -80,7 +80,7 @@ theorem final_count (x : Input) (hv : validInput x.1.length x.2 = true) :
       (models x.1.length x.2).length := by
   unfold finalize
   rw [reduced_eq]
-  exact (occurrence_count_preserving x.1.length x.2 hv).symm
+  exact (models_length_eq_unusedFactor_mul_reducedLength x.1.length x.2 hv).symm
 
 theorem runs_exact (D : DenseBody) (x : Input) (hv : validInput x.1.length x.2 = true)
     {T S U V : Nat} (hp : Prep.Runs (preparationInput x) T S (expected x))

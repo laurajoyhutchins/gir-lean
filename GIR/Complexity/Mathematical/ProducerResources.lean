@@ -122,7 +122,7 @@ theorem scheduled_inner_factors (r N : Nat) (f : GIR.CNF.Formula)
         (keys p).Nodup ∧ coefficientMass p ≤ 2^(factorExponent s b) := by
   dsimp only
   let s := preparedView (scheduledPrepared 1 r r N f)
-  have hs := scheduled_scheme_valid 1 r r N f (by decide) (by omega) (by omega) hv
+  have hs := scheduledPrepared_schemeValid 1 r r N f (by decide) (by omega) (by omega) hv
   refine ⟨clusterFactors_length_le s (s.unpack eta) axis color mask x,?_⟩
   intro p hp
   have h := clusterFactors_support_of_valid s hs (s.unpack eta) axis color mask x p hp
@@ -146,7 +146,7 @@ theorem scheduled_outer_factors (r N : Nat) (f : GIR.CNF.Formula)
         (keys p).Nodup ∧ coefficientMass p ≤ 2^(colorExponent s b) := by
   dsimp only
   let s := preparedView (scheduledPrepared 1 r r N f)
-  have hs := scheduled_scheme_valid 1 r r N f (by decide) (by omega) (by omega) hv
+  have hs := scheduledPrepared_schemeValid 1 r r N f (by decide) (by omega) (by omega) hv
   refine ⟨by simp,?_⟩
   intro p hp
   obtain ⟨color,_,rfl⟩ := List.mem_map.mp hp
@@ -195,7 +195,7 @@ theorem producer_dimensions (r N : Nat) (f : GIR.CNF.Formula)
   let b := 3*k+1
   let B := scheduledBucketExponent 1 r r N f
   have hs := scheduled_scheme 1 r r N f (by decide) (by omega) (by omega) hv
-  have hs' := scheduled_scheme_valid 1 r r N f (by decide) (by omega) (by omega) hv
+  have hs' := scheduledPrepared_schemeValid 1 r r N f (by decide) (by omega) (by omega) hv
   have hw : s.width = 2*k := by
     change 2*(scheduledPrepared 1 r r N f).placement.k = 2*k
     rw [hs.dimensions.2]

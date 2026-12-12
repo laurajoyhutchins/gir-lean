@@ -6,18 +6,18 @@ finite CNF, uniformly subexponential on every width-at-most-three CNF. -/
 namespace GIR.Complexity.PolyTFinalTheorem
 open Groundwork GIR.Contract.V1 PolyTContractCounter PolyTFrozenLowering
 
-theorem concrete_lowering : ∃ (P : Program) (c : Nat), ∀ (x : Word) (T S b : Nat), wordCounter.Runs x T S b →
+theorem wordCounter_exists_program_haltsWithin : ∃ (P : Program) (c : Nat), ∀ (x : Word) (T S b : Nat), wordCounter.Runs x T S b →
       HaltsWithin P x (encodeAnswer b) (c*(T+1)*(x.length+S+1)^c) := by
   letI := wordCounterCompiler
-  exact exists_contract_lower wordCounter
+  exact exists_program_haltsWithin_of_runs wordCounter
 
-noncomputable def theMachine : Program := Classical.choose concrete_lowering
+noncomputable def theMachine : Program := Classical.choose wordCounter_exists_program_haltsWithin
 
 theorem theMachine_accepts : Accepts theMachine := by
-  obtain ⟨c,hlower⟩ := Classical.choose_spec concrete_lowering
-  obtain ⟨K,d,H,hH,hwidth⟩ := wordCounter_narrow
+  obtain ⟨c,hlower⟩ := Classical.choose_spec wordCounter_exists_program_haltsWithin
+  obtain ⟨K,d,H,hH,hwidth⟩ := wordCounter_runs_uniform_time_space_of_width3
   exact FinalAcceptance.accepts_of_runs wordCounter theMachine K d c H H hH hH
-    hwidth wordCounter_wide (fun F T S b h => hlower (encodeCNF F) T S b h)
+    hwidth wordCounter_runs_exact_of_not_width3 (fun F T S b h => hlower (encodeCNF F) T S b h)
 
 #print axioms theMachine
 #print axioms theMachine_accepts
