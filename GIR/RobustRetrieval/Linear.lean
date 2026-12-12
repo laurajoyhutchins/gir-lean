@@ -7,9 +7,18 @@ open GIR.RobustRetrieval
 
 theorem fold_mul (s : Mask) (f : Mask → Int) (z : Int) :
     signedFold s (fun u => f u*z) = signedFold s f*z := by
-  induction s generalizing f with
-  | nil => rfl
-  | cons b s ih => cases b <;> simp only [signedFold,ih,Int.sub_mul]
+  simpa [Int.mul_comm,fold_zero] using fold_linear s (fun _ => 0) f z
+
+/-- Finite weighted observations are linear in the observed values. -/
+theorem weightedSum_linear (xs : List α) (w f g : α → Int) (z : Int) :
+    (xs.map fun t => w t * (f t + z * g t)).sum =
+      (xs.map fun t => w t * f t).sum + z * (xs.map fun t => w t * g t).sum := by
+  induction xs with
+  | nil => simp
+  | cons t xs ih =>
+    simp only [List.map_cons,List.sum_cons,ih]
+    rw [Int.mul_add,Int.mul_left_comm (w t) z,Int.mul_add]
+    omega
 
 theorem decode_linear (db : List Mask) (s : Mask) (d : Nat)
     (advice value : Mask → Int) :
@@ -29,11 +38,7 @@ theorem decode_linear (db : List Mask) (s : Mask) (d : Nat)
   intro u _
   by_cases h : weight u ≤ d
   · simp [h]
-    have hz (l : List Mask) : (l.map (fun _ => (0 : Int))).sum = 0 := by
-      induction l with
-      | nil => rfl
-      | cons a l ih => simp only [List.map_cons,List.sum_cons,ih,Int.zero_add]
-    rw [hz db,Int.add_zero]
+    rw [GIR.FiniteSums.sum_map_zero,Int.add_zero]
   · simp only [h, dite_false, ite_false, Int.zero_add,farHint]
     congr 1
     apply List.map_congr_left
@@ -68,11 +73,12 @@ theorem recover_distance (db : List Mask) (s : Mask) (d : Nat) (value : Mask →
 theorem hint_split (db : List Mask) (value : Mask → Int) (u : Mask) (side : Mask → Bool) :
     hintAt db value u = hintAt db (fun t => if side t then value t else 0) u +
       hintAt db (fun t => if side t then 0 else value t) u := by
-  induction db with
-  | nil => rfl
-  | cons a db ih =>
-    simp only [hintAt,List.map_cons,List.sum_cons] at *
-    by_cases h : disjoint u a = true <;> cases he : side a <;> simp [h] <;> omega
+  unfold hintAt
+  rw [← GIR.FiniteSums.sum_map_add]
+  congr 1
+  apply List.map_congr_left
+  intro t _
+  cases hd : disjoint u t <;> cases hs : side t <;> simp [hd,hs]
 
 #print axioms decode_linear
 #print axioms recover_distance

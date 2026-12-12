@@ -10,11 +10,9 @@ open GIR.RobustRetrieval
 
 private theorem all_congr_mem (xs : List α) (p q : α → Bool)
     (h : ∀ x ∈ xs, p x = q x) : xs.all p = xs.all q := by
-  induction xs with
-  | nil => rfl
-  | cons a xs ih =>
-    simp only [List.all_cons]
-    rw [h a (by simp), ih (fun x hx => h x (by simp [hx]))]
+  apply Bool.eq_iff_iff.mpr
+  simp only [List.all_eq_true]
+  exact ⟨fun hp a ha => (h a ha) ▸ hp a ha, fun hq a ha => (h a ha).symm ▸ hq a ha⟩
 
 theorem hintVector_side_congr (keys : List Mask) (b : List Slot)
     (x y : Nat → Bool) (side : Slot → Bool)
@@ -62,27 +60,22 @@ theorem place_checks_congr (g k n d : Nat) (f : GIR.CNF.Formula)
         rw [← place_edges g k n rows]
         exact List.mem_map.mpr ⟨t,hq,rfl⟩
       exact (edge_indices n rows hv t.edge he).2
-    have hl (hc : color = s.labels.1[axis]!) :
-        hintVector p.keys (s :: rest) x (fun t => !t.mask[axis]!) =
-          hintVector p.keys (s :: rest) y (fun t => !t.mask[axis]!) := by
-      apply hintVector_side_congr
-      intro t ht hside
-      have hs := occupied_slot_side g k n rows hg hk hv _ hb s t hmem ht axis ha
-      have hm : t.mask[axis]! = false := by simpa using hside
-      apply h t.edge.2
-      · simpa [preparedView,prepare,place] using hslot t ht
-      · change q.variables[t.edge.2]![axis]! = color
-        simpa [hm,hc] using hs
-    have hr (hc : color = s.labels.2[axis]!) :
-        hintVector p.keys (s :: rest) x (fun t => t.mask[axis]!) =
-          hintVector p.keys (s :: rest) y (fun t => t.mask[axis]!) := by
+    have sideCongr (side : Bool) (hc : color = (if side then s.labels.2[axis]! else s.labels.1[axis]!)) :
+        hintVector p.keys (s :: rest) x (fun t => t.mask[axis]! == side) =
+          hintVector p.keys (s :: rest) y (fun t => t.mask[axis]! == side) := by
       apply hintVector_side_congr
       intro t ht hm
       have hs := occupied_slot_side g k n rows hg hk hv _ hb s t hmem ht axis ha
-      apply h t.edge.2
-      · simpa [preparedView,prepare,place] using hslot t ht
-      · change q.variables[t.edge.2]![axis]! = color
-        simpa [hm,hc] using hs
+      rw [beq_iff_eq.mp hm,← hc] at hs
+      exact h t.edge.2 (by simpa [preparedView,prepare,place] using hslot t ht) hs
+    have hl (hc : color = s.labels.1[axis]!) :
+        hintVector p.keys (s :: rest) x (fun t => !t.mask[axis]!) =
+          hintVector p.keys (s :: rest) y (fun t => !t.mask[axis]!) := by
+      simpa using sideCongr false hc
+    have hr (hc : color = s.labels.2[axis]!) :
+        hintVector p.keys (s :: rest) x (fun t => t.mask[axis]!) =
+          hintVector p.keys (s :: rest) y (fun t => t.mask[axis]!) := by
+      simpa using sideCongr true hc
     change ((color != s.labels.1[axis]! || hintVector p.keys (s :: rest) x
       (fun t => !t.mask[axis]!) == gamma[i]!) &&
       (color != s.labels.2[axis]! || List.zipWith (·+·) gamma[i]!
@@ -91,21 +84,15 @@ theorem place_checks_congr (g k n d : Nat) (f : GIR.CNF.Formula)
         (fun t => !t.mask[axis]!) == gamma[i]!) &&
       (color != s.labels.2[axis]! || List.zipWith (·+·) gamma[i]!
         (hintVector p.keys (s :: rest) y (fun t => t.mask[axis]!)) == eta[i]!))
-    have bypass (c : Nat) (hne : color ≠ c) : (color != c) = true := by
-      have hbeq : (color == c) = false :=
-        Bool.eq_false_iff.mpr (fun he => hne (beq_iff_eq.mp he))
-      change Bool.not (color == c) = true
-      rw [hbeq]
-      rfl
-    by_cases hleft : color = s.labels.1[axis]!
-    · rw [hl hleft]
-      by_cases hright : color = s.labels.2[axis]!
-      · rw [hr hright]
-      · simp only [bypass _ hright, Bool.true_or]
-    · simp only [bypass _ hleft, Bool.true_or]
-      by_cases hright : color = s.labels.2[axis]!
-      · rw [hr hright]
-      · simp only [bypass _ hright, Bool.true_or]
+    have guarded (c : Nat) (a b : Bool) (he : color = c → a = b) :
+        (color != c || a) = (color != c || b) := by
+      by_cases hc : color = c
+      · rw [he hc]
+      · have hb : (color != c) = true := by simpa using hc
+        simp only [hb,Bool.true_or]
+    congr 1
+    · exact guarded _ _ _ (fun hc => by rw [hl hc])
+    · exact guarded _ _ _ (fun hc => by rw [hr hc])
 
 theorem scheduled_checks_congr (a b g n : Nat) (f : GIR.CNF.Formula)
     (ha : 0 < a) (hab : 2*a < b) (hg : 2 ≤ g)
