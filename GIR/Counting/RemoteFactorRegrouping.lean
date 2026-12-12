@@ -1,6 +1,6 @@
 import GIR.Counting.MarkedExpansion
 import GIR.Scheme.Validity
-import GIR.Algebra.DegreeBounds
+import GIR.Counting.DegreeAccounting
 
 open GIR.Scheme
 
@@ -90,27 +90,18 @@ theorem product_optionalFactors_equiv_separated (u : Nat) (ps : List (Poly × Op
   apply polyEq_trans (fold_mul_congr _ _ _ (polyEq_symm (one_mul_equiv_of_width u _ (width_scalar u 1))))
   exact regroupFold ps _ _
 
-theorem width_insert (u : Nat) (e : Exponent) (c : Int) (p : Poly)
-    (he : e.length = u) (hp : WidthOK u p) : WidthOK u (insertTerm e c p) :=
-  storedExponentsSatisfy_insert e c p he hp
-
 /-- Faithful term dimensions are enough; no degree or support assumption
 beyond SchemeValid is needed to justify scalar units in the expansion. -/
 theorem width_linearPart (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (remote : Bool)
     (i : I) (hi : i ∈ s.incidences) (x : Nat → Bool) :
-    WidthOK s.width (schemeLinearPart s eta axis remote i x) := by
-  unfold schemeLinearPart
-  apply GIR.foldl_preserves (WidthOK s.width) _ _ _ (width_scalar _ _)
-  intro a t ht ha
-  split
-  · exact width_insert _ _ _ _ (h.markers i hi t ht).1 ha
-  · exact ha
+    WidthOK s.width (schemeLinearPart s eta axis remote i x) :=
+  degreeBounds_width (schemeLinearPart_degreeBounds s eta axis remote i x
+    (fun t ht => (h.markers i hi t ht).1))
 
 #print axioms one_mul_equiv_of_width
 #print axioms negOne_mul_equiv_neg_of_width
 #print axioms product_optionalFactors_equiv_separated
-#print axioms width_insert
 #print axioms width_linearPart
 
 def selectedLocal (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool) (z : I × Bool) : Poly :=

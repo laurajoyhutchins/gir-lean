@@ -46,25 +46,9 @@ theorem uncheckedFactor_bucket (s : Scheme I H) (eta : H) (axis color : Nat)
 theorem clausePart_width (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis row : Nat) (selected : List (I × Bool))
     (x : Nat → Bool) (hs : ∀ z ∈ selected, z.1 ∈ s.incidences) :
-    WidthOK s.width (schemeClausePart s eta axis row selected x) := by
-  let ins := selected.filter (fun e => (s.edge e.1).1 == row)
-  have hw : WidthOK s.width (product s.width (ins.map (selectedLocal s eta axis x))) := by
-    apply width_product
-    intro p hp
-    obtain ⟨z,hz,rfl⟩ := List.mem_map.mp hp
-    have hi := hs z (List.mem_filter.mp hz).1
-    unfold selectedLocal
-    split
-    · exact width_scalar _ _
-    · dsimp only
-      split
-      · exact width_add _ _ _ (width_scalar _ _) (width_neg _ _ (width_linearPart s n cap f h eta axis false z.1 hi x))
-      · exact width_linearPart s n cap f h eta axis false z.1 hi x
-  change WidthOK s.width (if ins.any Prod.snd then neg (product s.width (ins.map (selectedLocal s eta axis x)))
-      else add (scalar s.width 1) (neg (product s.width (ins.map (selectedLocal s eta axis x)))))
-  split
-  · exact width_neg _ _ hw
-  · exact width_add _ _ _ (width_scalar _ _) (width_neg _ _ hw)
+    WidthOK s.width (schemeClausePart s eta axis row selected x) :=
+  degreeBounds_width (schemeClausePart_degreeBounds s eta axis row selected x
+    (fun z hz t ht => (h.markers z.1 (hs z hz) t ht).1))
 
 private theorem rowColor_bound (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (axis row : Nat) (ha : axis < s.width) (hr : row < s.predicates.length) :

@@ -52,27 +52,11 @@ theorem boundedWeightMasks_nodup (n cap : Nat) : (boundedWeightMasks n cap).Nodu
       obtain ⟨y,_,rfl⟩ := List.mem_map.mp hb
       exact Bool.noConfusion (List.cons.inj he).1
 
-private theorem countP_single_of_nodup (xs : List Mask) (w : Mask)
-    (hn : xs.Nodup) (hm : w ∈ xs) : xs.countP (fun v => v == w) = 1 := by
-  induction xs with
-  | nil => simp at hm
-  | cons v xs ih =>
-    have hn' := List.nodup_cons.mp hn
-    by_cases he : v = w
-    · subst v
-      have hz : xs.countP (fun v => v == w) = 0 := by
-        apply List.countP_eq_zero.mpr
-        intro a ha he
-        have eq : a = w := beq_iff_eq.mp he
-        exact hn'.1 (eq ▸ ha)
-      simp [hz]
-    · have hm' : w ∈ xs := by simpa [Ne.symm he] using hm
-      simp [he,ih hn'.2 hm']
-
 theorem boundedWeightMasks_count_eq_one (n cap : Nat) (w : Mask)
     (hl : w.length = n) (hw : weight w ≤ cap) :
-    (boundedWeightMasks n cap).countP (fun v => v == w) = 1 :=
-  countP_single_of_nodup _ _ (boundedWeightMasks_nodup n cap) ((boundedWeightMasks_mem_iff n cap w).mpr ⟨hl,hw⟩)
+    (boundedWeightMasks n cap).countP (fun v => v == w) = 1 := by
+  rw [← List.count_eq_countP]
+  exact (boundedWeightMasks_nodup n cap).count_of_mem ((boundedWeightMasks_mem_iff n cap w).mpr ⟨hl,hw⟩)
 
 /-- The actual selection loop is an exact signed sum over the low masks. -/
 theorem foldl_int_sum (xs : List α) (f : α → Int) (z : Int) :
