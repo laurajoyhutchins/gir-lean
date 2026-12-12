@@ -11,12 +11,9 @@ namespace GIR.Counting
 open GIR.RobustRetrieval
 
 private theorem observe_sumFold (w : Exponent → Int) (ps : List Poly) (acc : Poly) :
-    observe w (ps.foldl add acc) = observe w acc+(ps.map (observe w)).sum := by
-  induction ps generalizing acc with
-  | nil => simp
-  | cons p ps ih =>
-    simp only [List.foldl_cons,ih,observe_add,List.map_cons,List.sum_cons]
-    omega
+    observe w (ps.foldl add acc) = observe w acc+(ps.map (observe w)).sum :=
+  GIR.ResourceAlgebra.foldl_observe_sum ps add (observe w) (observe w) acc
+    (fun p _ a => observe_add w a p)
 
 theorem observe_sumPolys (w : Exponent → Int) (ps : List Poly) :
     observe w (sumPolys ps) = (ps.map (observe w)).sum := by
