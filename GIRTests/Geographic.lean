@@ -11,7 +11,7 @@ def samples : List (Nat × GIR.CNF.Formula) :=
 
 def runChecks : IO Unit := do
   for (n,f) in samples do
-    let want := oracle n f
+    let want := GIR.CNF.modelCount n f
     let cap := (f.flatten.length+1)/2
     let got := countGeographicWithParameters 2 1 0 cap n f
     if got != some want then throw (IO.userError s!"{n} {repr f}: {got} != {want}")
@@ -20,7 +20,7 @@ def runChecks : IO Unit := do
   let r := reduce 4 f
   if !validGraph r.n (r.formula.map (List.map Prod.fst)) then
     throw (IO.userError "invalid reduced graph")
-  if countWithOccurrenceReductionParameters 2 1 0 2 4 f != some (oracle 4 f) then
+  if countWithOccurrenceReductionParameters 2 1 0 2 4 f != some (GIR.CNF.modelCount 4 f) then
     throw (IO.userError "reduction failed")
   IO.println "occurrence reduction and unused-variable multiplier passed"
   -- This hand-placed copy exercises an actual nonzero geographically
@@ -38,7 +38,7 @@ def runChecks : IO Unit := do
     throw (IO.userError "remote fixture failed admission")
   if !(q.incidences.any fun i => i.terms.any fun t => t.degree.sum > 0) then
     throw (IO.userError "remote decoder branch was not exercised")
-  if countPrepared q 1 != (oracle 2 f : Int) then
+  if countPrepared q 1 != (GIR.CNF.modelCount 2 f : Int) then
     throw (IO.userError "remote fixture count failed")
   IO.println "nonzero remote coefficient and restricted marker ownership passed"
   if countGeographicWithParameters 2 1 1 3 2 [[(0,true)]] != none then throw (IO.userError "bad d accepted")

@@ -53,7 +53,7 @@ satisfies
 This is the important coupling between sparsification and geography:
 all leaf costs will be bounded in terms of the original \(n\), despite
 the larger reduced dimension. The actual selector's terminal
-admission theorem is \texttt{Normalized.terminal\_admission} in
+admission theorem is \texttt{Normalized.terminal\_admits\_geographicCounting} in
 \texttt{PolyTDFSLeafAdmission.lean}.
 
 The charged traversal has at most
@@ -92,9 +92,9 @@ it has no asserted subexponential bound.
 \end{proof}
 
 The formal run witnesses are given by
-\texttt{concreteCounter\_raw\_runs\_uniform} in
+\texttt{sparsifiedCounter\_exact\_subexponential\_on\_rawCNF} in
 \texttt{PolyTDFSArtifact.lean} and
-\texttt{wordCounter\_narrow}, \texttt{wordCounter\_wide} in
+\texttt{wordCounter\_exact\_subexponential\_on\_width3}, \texttt{wordCounter\_exact\_above\_width3} in
 \texttt{PolyTContractCounter.lean}. These concern the counter actually
 used at the frozen acceptance boundary. They replace the earlier
 fixed-fuel exactness milestone as the relevant end-to-end interface.

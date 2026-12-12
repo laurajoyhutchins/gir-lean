@@ -218,7 +218,7 @@ theorem sum_unique (db : List Mask) (s : Mask) (value : Mask → Int)
 
 /-- Exact recovery for any duplicate-free database of equal-weight words.
     No access to values at near addresses occurs in decode. -/
-theorem decode_correct (db : List Mask) (s : Mask) (d : Nat)
+theorem decode_eq_value (db : List Mask) (s : Mask) (d : Nat)
     (value : Mask → Int) (hn : db.Nodup) (hm : s ∈ db)
     (hw : ∀ t ∈ db, s.length = t.length ∧ weight s = weight t)
     (advice : (u : Mask) → weight u ≤ d → Int)
@@ -244,6 +244,6 @@ theorem decode_correct (db : List Mask) (s : Mask) (d : Nat)
 
 #print axioms cancellation
 #print axioms locality_distance
-#print axioms decode_correct
+#print axioms decode_eq_value
 
 end GIR.RobustRetrieval

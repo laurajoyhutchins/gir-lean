@@ -97,6 +97,25 @@ jobs:
           cat scripts/CheckAxioms.lean >> "$audit"
           lake env lean "$audit" 2>&1 | tee "$RUNNER_TEMP/focused-axioms.log"
           python3 scripts/check_axioms.py "$RUNNER_TEMP/complexity.log" "$RUNNER_TEMP/focused-axioms.log"
+      - name: Qualify statement inventory when its exporter changes
+        if: steps.scope.outputs.build == 'true' && github.event_name == 'pull_request'
+        id: statements
+        run: |
+          set -euo pipefail
+          if git diff --quiet HEAD^1 HEAD -- scripts/StatementInventory.lean scripts/statement_inventory.py scripts/test_statement_inventory.py; then
+            exit 0
+          fi
+          python3 scripts/test_statement_inventory.py
+          lake build GIRAcceptanceProbe
+          python3 scripts/statement_inventory.py > "$RUNNER_TEMP/statement-inventory.jsonl"
+          echo "exported=true" >> "$GITHUB_OUTPUT"
+      - name: Upload elaborated statement inventory
+        if: steps.statements.outputs.exported == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: statement-inventory
+          path: ${{ runner.temp }}/statement-inventory.jsonl
+          if-no-files-found: error
       - name: Save qualified focused Lake artifacts
         if: success() && steps.scope.outputs.build == 'true' && steps.gir-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5

@@ -36,13 +36,13 @@ private theorem physical_mono {q : PreparedOutput} {A B : Nat} (h : PhysicalDime
 
 /-- The same preparation input that is consumed by the actual leaf gives
 all physical dimensions required by the prepared counter. -/
-theorem uniform_physical_dimensions (C : Nat) :
+theorem scheduled_dimensions_subexponential (C : Nat) :
     ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
       ∀ x : PolyTPreparationRun.Input,
         x.2.1.length ≤ C*(scheduleScale x.1.length)^4*x.1.length →
         validGraph x.2.1.length (x.2.2.map (List.map Prod.fst)) = true →
         PhysicalDimensions (PolyTPreparationRun.expected x) (K*(size x+2)^d*2^(H x.1.length)) := by
-  obtain ⟨B,hB,hb⟩ := PolyTPreparationRun.budget_polynomial
+  obtain ⟨B,hB,hb⟩ := PolyTPreparationRun.preparationBudget_polynomial
   obtain ⟨c,hc⟩ := hB
   obtain ⟨P,hP,mP,hp⟩ := radix_size_poly
   let Q := fun n : Nat => c*(n+1)^c
@@ -85,5 +85,5 @@ theorem uniform_physical_dimensions (C : Nat) :
     _ ≤ d*((size x+2)*2^(J n))^d := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hpow _)
     _ = _ := by rw [Nat.mul_pow,← Nat.pow_mul,Nat.mul_comm (J n) d,Nat.mul_assoc]
 
-#print axioms uniform_physical_dimensions
+#print axioms scheduled_dimensions_subexponential
 end GIR.Complexity.PolyTDenseTraversal

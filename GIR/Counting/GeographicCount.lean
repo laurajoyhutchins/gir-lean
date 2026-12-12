@@ -71,7 +71,7 @@ def countPrepared (p : Prepared) (cap : Nat) : Int :=
   countWithScheme (preparedView p) cap
 
 /-- Exact definitional correspondence to the pre-extraction counting loop. -/
-theorem countPrepared_original (p : Prepared) (cap : Nat) :
+theorem countPrepared_eq_contractionFold (p : Prepared) (cap : Nat) :
     countPrepared p cap =
       let domains := hintDomains p
       let unpackHints := unpack p.keys.length p.blocks.length
@@ -87,7 +87,7 @@ theorem countPrepared_original (p : Prepared) (cap : Nat) :
 #print axioms schemeClausePart_prepared
 #print axioms schemeClusterSum_prepared
 #print axioms schemeContract_prepared
-#print axioms countPrepared_original
+#print axioms countPrepared_eq_contractionFold
 
 /-- Finite-parameter executable gate. `cap` must cover the marker-degree
     average; this is checked using the actual coefficients, not guessed. -/
@@ -119,10 +119,6 @@ def countGeographicAdmitted (a b g n : Nat) (f : GIR.CNF.Formula) : Option Nat :
     if !supportOK prep cap then none else
     let z := countPrepared prep cap
     if z < 0 then none else some z.toNat
-
-/-- Independent tiny-input oracle for tests only; never used by countGeographicWithParameters. -/
-def oracle (n : Nat) (f : GIR.CNF.Formula) : Nat :=
-  ((words n).filter fun x => f.all fun row => row.any fun (j,b) => x[j]! == b).length
 
 #eval countGeographicWithParameters 2 1 0 1 2 [[(0,true),(1,true)]]
 #eval countGeographicWithParameters 2 1 0 2 2 [[(0,true)],[(1,false)]]

@@ -379,7 +379,7 @@ follow from equality with a natural number.
 
 \begin{theorem}[Exact geographic counting]
 \label{thm:counting-correctness}
-\lean{GIR.Counting.countGeographicScheduled_eq_some_oracle}
+\lean{GIR.Counting.countGeographicScheduled_eq_some_modelCount}
 \uses{def:model-count,thm:universal-counting,lem:formal-admission,thm:formal-scheduled-scheme}
 \leanok
 For natural parameters \(a,b,g\) satisfying \(0<a\), \(2a<b\),
@@ -389,7 +389,7 @@ and \(2\leq g\), and every CNF \(F\) whose incidence graph passes
 \end{theorem}
 \begin{proof}
 The scheduled prepared view satisfies the complete generic scheme
-contract by \texttt{scheduled\_scheme\_valid}. Apply the universal
+contract by \texttt{scheduledPrepared\_schemeValid}. Apply the universal
 counting theorem to that view and its scheduled cutoff.
 The prepared counter is definitionally the generic counter;
 the finite CNF count equals the word-count specification used by

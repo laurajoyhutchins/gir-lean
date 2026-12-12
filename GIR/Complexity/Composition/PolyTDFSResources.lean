@@ -15,7 +15,7 @@ theorem visitPolynomial_poly : PB visitPolynomial := by
   exact PB.pow (PB.add (PB.mul (PB.add (PB.const 4) (PB.mul (PB.const 12) (PB.mul (PB.const 256)
     (PB.pow (PB.add PB.id' (PB.const 3)) 2)))) PB.id') (PB.const 1)) 2
 
-theorem scheduled_visits_le {n : Nat} {f : Formula} {F : TFormula n} {t : BranchTree.Tree}
+theorem scheduled_nodeCount_le {n : Nat} {f : Formula} {F : TFormula n} {t : BranchTree.Tree}
     (ht : ConcreteDerivation (sparsificationThreshold n) f F t) :
     t.nodeCount ≤ visitPolynomial n * 2^(n/scheduleScale n+1) := by
   apply ht.scheduled_visit_bound.trans
@@ -40,7 +40,7 @@ private theorem prefix_sum_le {xs ys : List Visit} (hp : ys <+: xs) :
   rw [List.map_append,List.sum_append]
   omega
 
-private theorem accumulator_bound {n : Nat} {F : TFormula n} {xs : List Visit}
+private theorem countAccumulator_size_le {n : Nat} {F : TFormula n} {xs : List Visit}
     (hc : (xs.map score).sum = SAT.count F) {ys : List Visit} (hp : ys <+: xs) :
     size (ys.foldl (fun c x => c+score x) 0) ≤ n+2 := by
   rw [foldl_score,Nat.zero_add,size_nat]
@@ -55,31 +55,31 @@ private theorem accumulator_bound {n : Nat} {F : TFormula n} {xs : List Visit}
 
 /-- One actual executable counter, on represented width-three input, with
 uniform integer sublinear exponent and all-reachable-state size bound. -/
-theorem concreteCounter_runs_uniform :
+theorem sparsifiedCounter_exact_subexponential :
     ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
       ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
         (counter PolyTLeafRun.concreteLeaf).Runs (a,f)
           (K*(a.length+2)^d*2^(H a.length)) (K*(a.length+2)^d*2^(H a.length)) (SAT.count F) := by
-  obtain ⟨K,d,H,hH,hleaf⟩ := PolyTLeafRun.concreteLeaf_runs_uniform (4*256^2)
+  obtain ⟨K,d,H,hH,hleaf⟩ := PolyTLeafRun.geographicLeaf_exact_subexponential (4*256^2)
   have hP : PB (fun n => visitPolynomial n + visitSizeBound n + (n+2)) :=
     PB.add (PB.add visitPolynomial_poly visitSizeBound_poly) (PB.add PB.id' (PB.const 2))
   obtain ⟨b,hb⟩ := hP
   let J := (K+2)*(b+2)^d
   let e := b*d
   refine ⟨(b+1)*(J+1),b+e,fun n => n/scheduleScale n+1+H n,
-    sublinearExponent_add scheduled_sparse_rate_sublinear hH,?_⟩
+    sublinearExponent_add sparsificationExponent_sublinear hH,?_⟩
   intro a f F hr hw
   let n := a.length
   have hm : 2 ≤ sparsificationThreshold n := by have := sparsificationThreshold_ge n; omega
-  obtain ⟨t,xs,ht,ho,hl,hc,hgood⟩ := start_orbit hr hw hm
+  obtain ⟨t,xs,ht,ho,hl,hc,hgood⟩ := sparsificationTraversal_preserves_modelCount hr hw hm
   let V := visitPolynomial n * 2^(n/scheduleScale n+1)
   let P := visitSizeBound n
   let B := (K+2)*(P+2)^d*2^(H n)
-  have hV : xs.length ≤ V := by rw [hl]; exact scheduled_visits_le ht
+  have hV : xs.length ≤ V := by rw [hl]; exact scheduled_nodeCount_le ht
   have hsize : ∀ x ∈ xs, size x ≤ P := by
     intro x hx
     obtain ⟨hg,hp⟩ := hgood x hx
-    exact goodVisit_size hg (hp.trans (normalized_mass_bound ht.normalized))
+    exact visitContext_size_le hg (hp.trans (normalized_mass_bound ht.normalized))
   have hM : ∀ x ∈ xs, (visitMachine PolyTLeafRun.concreteLeaf).Runs x B B (score x) := by
     intro x hx
     have hg := (hgood x hx).1
@@ -101,7 +101,7 @@ theorem concreteCounter_runs_uniform :
       obtain ⟨ha,hth,⟨G,hG⟩,_⟩ := hg
       have ht' : priority (x.2.2.1,sparsificationThreshold a.length) = none := by
         simpa only [choice,hth] using hs
-      have hA := hG.terminal_admission (a := a) ht'
+      have hA := hG.terminal_admits_geographicCounting (a := a) ht'
       have hh : (leafInput x).1 = a := ha
       have hA' : GIR.SAT.Occurrence.validInput (leafInput x).1.length (leafInput x).2 = true ∧
           PolyTLeafRun.TerminalSize (4*256^2) (leafInput x) := by
@@ -138,7 +138,7 @@ theorem concreteCounter_runs_uniform :
   have hB' : B ≤ J*(n+2)^e*2^(H n) := by
     exact polynomial_input_envelope (K+2) d b n P (H n) B (by change visitSizeBound n ≤ b*(n+1)^b; omega) le_rfl
   have hacc : ∀ l, l <+: xs → size (l.foldl (fun c x => c+score x) 0) ≤ n+2 :=
-    fun l hp => accumulator_bound hc hp
+    fun l hp => countAccumulator_size_le hc hp
   have run := envelope_foldWhile_runs (M := visitMachine PolyTLeafRun.concreteLeaf)
     (g := fun c _ b => c+b) (c₀ := fun _ => 0) ho score V B P (n+2) hV hM hsize hacc
     b J b e n (n/scheduleScale n+1) (H n) hV' hB' hS'
@@ -147,6 +147,6 @@ theorem concreteCounter_runs_uniform :
   exact run
 
 #print axioms visitPolynomial_poly
-#print axioms scheduled_visits_le
-#print axioms concreteCounter_runs_uniform
+#print axioms scheduled_nodeCount_le
+#print axioms sparsifiedCounter_exact_subexponential
 end GIR.Complexity.PolyTDFS

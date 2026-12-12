@@ -71,7 +71,9 @@ private theorem right_run {z : wide.σ} {T S b : Nat}
   | halt ho hs => exact .halt ho (Nat.succ_le_succ hs)
   | step ho hs _ ih => exact .step ho (Nat.succ_le_succ hs) ih
 
-theorem wordCounter_wide (F : CNF) (hw : ¬ width3 F) :
+/-- The same counter also returns the exact count for wider formulas.
+No subexponential resource bound is asserted for this branch. -/
+theorem wordCounter_exact_above_width3 (F : CNF) (hw : ¬ width3 F) :
     ∃ T S, wordCounter.Runs (encodeCNF F) T S (cnfCount F) := by
   obtain ⟨S,h⟩ := wide_runs F
   have hn : narrow (raw F) = false := by
@@ -98,13 +100,17 @@ private theorem body_transport (K d : Nat) (H : Nat → Nat)
   rw [← input_eq, ← count_eq]
   exact hr a (girInput ⟨a.length,cs⟩) (gir_width _ hw)
 
--- The typed input is transported only in the proof, not in the executable.
-theorem wordCounter_narrow : ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
+/-- On every width-at-most-three CNF, the actual encoded counter returns
+its exact model count. One sublinear exponent and fixed polynomial bound
+both the stepped time and the sizes of all reachable states.
+The typed input is transported only in the proof, not in the executable. -/
+theorem wordCounter_exact_subexponential_on_width3 :
+    ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
     ∀ F : CNF, width3 F → ∃ T S,
       wordCounter.Runs (encodeCNF F) T S (cnfCount F) ∧
       T ≤ K*(F.n+(encodeCNF F).length+3)^d*2^(H F.n) ∧
       S ≤ K*(F.n+(encodeCNF F).length+3)^d*2^(H F.n) := by
-  obtain ⟨K,d,H,hH,hr⟩ := concreteCounter_raw_runs_uniform
+  obtain ⟨K,d,H,hH,hr⟩ := sparsifiedCounter_exact_subexponential_on_rawCNF
   refine ⟨K+1,d,H,hH,?_⟩
   intro F hw
   have hbody := body_transport K d H hr (ambient (encodeCNF F)) F (ambient_length F) hw
@@ -123,6 +129,6 @@ theorem wordCounter_narrow : ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExpone
 
 #print axioms ambient_poly
 #print axioms wordCounterCompiler
-#print axioms wordCounter_wide
-#print axioms wordCounter_narrow
+#print axioms wordCounter_exact_above_width3
+#print axioms wordCounter_exact_subexponential_on_width3
 end GIR.Complexity.PolyTContractCounter

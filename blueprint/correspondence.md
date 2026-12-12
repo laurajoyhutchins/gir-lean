@@ -19,18 +19,18 @@ The manuscript uses mathematical statements with their full hypotheses. The foll
 | Manuscript topic | Frozen declaration or component |
 | --- | --- |
 | Robust linear retrieval | GIR.Linear.recover_linear, recover_distance, coefficient_closed |
-| Prepared scheme and actual advice fibres | GIR.Geography.scheduled_scheme_valid, scheduled_split_sound, scheduled_split_unique |
+| Prepared scheme and actual advice fibres | GIR.Geography.scheduledPrepared_schemeValid, acceptedAdvice_eq_actualAdvice, exists_unique_compatible_splitAdvice |
 | Common reference polynomial and reconstruction | GIR.Counting.markedReference_equiv_of_axis, countWithScheme_eq_modelCount, countWithScheme_toNat_eq_modelCount |
 | Dense ownership quotient | GIR.Algebra.OwnershipQuotient.project_add, cells_formula, index_decode, decode_index |
-| Occurrence reduction and multiplicity | GIR.SAT.Occurrence.occurrence_count_preserving; PolyTLeafRun.final_count |
-| Actual normalized terminal and admission | PolyTSparsificationSyntax.Normalized.terminal_admission |
-| Growing parameter and physical dimension inequalities | PolyTDenseTraversal.structuralExponent_sublinear, scheduled_physical_dimensions, uniform_physical_dimensions |
-| Uniform preparation | PolyTHintKeys.scheduledKeys_runs_uniform, PolyTPreparationRun.runs_uniform |
-| Concrete prepared contraction | PolyTDenseTraversal.preparedCounter_runs_physical_bound |
-| Actual exact leaf and DFS | PolyTLeafRun.concreteLeaf_runs_uniform, PolyTDFS.concreteCounter_runs_uniform |
-| Raw input counter | PolyTContractCounter.wordCounter_narrow, wordCounter_wide |
-| Operational lowering | PolyTFrozenLowering.exists_contract_lower, PolyTUniformHost.host_bound |
-| Fixed named machine and uniform acceptance | PolyTFinalTheorem.concrete_lowering, theMachine_accepts, exists_subexponential_countSAT |
+| Occurrence reduction and multiplicity | GIR.SAT.Occurrence.models_length_eq_unusedFactor_mul_reducedLength; PolyTLeafRun.finalize_restores_modelCount |
+| Actual normalized terminal and admission | PolyTSparsificationSyntax.Normalized.terminal_admits_geographicCounting |
+| Growing parameter and physical dimension inequalities | PolyTDenseTraversal.structuralExponent_sublinear, scheduled_physical_dimensions, scheduled_dimensions_subexponential |
+| Uniform preparation | PolyTHintKeys.scheduledKeys_runs_uniform, PolyTPreparationRun.preparation_exact_subexponential |
+| Concrete prepared contraction | PolyTDenseTraversal.preparedCounter_polynomial_in_dimensions |
+| Actual exact leaf and DFS | PolyTLeafRun.geographicLeaf_exact_subexponential, PolyTDFS.sparsifiedCounter_exact_subexponential |
+| Raw input counter | PolyTContractCounter.wordCounter_exact_subexponential_on_width3, wordCounter_exact_above_width3 |
+| Operational lowering | PolyTFrozenLowering.exists_compiled_program_with_polynomial_overhead, PolyTUniformHost.host_cost_le |
+| Fixed named machine and uniform acceptance | PolyTFinalTheorem.wordCounter_compiles_with_polynomial_overhead, theMachine_accepts, exists_subexponential_countSAT |
 
 Abbreviated namespaces above are expanded by the source paths in the reviewer guide. The final acceptance lemma has no undischarged hypotheses. The named machine's definition uses classical choice; an extracted executable is not part of the frozen evidence.
 

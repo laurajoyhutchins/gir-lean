@@ -156,7 +156,7 @@ theorem direct_signed_exact (g k n : Nat) (f : GIR.CNF.Formula) :
     rfl
   exact congrArg List.flatten hmap
 
-theorem scheduled_signed_incidence (a b g n : Nat) (f : GIR.CNF.Formula)
+theorem scheduledScheme_preserves_signedIncidences (a b g n : Nat) (f : GIR.CNF.Formula)
     (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
     let s := preparedView (scheduledPrepared a b g n f)
     (s.incidences.map fun i => ((s.edge i).1,(s.edge i).2,s.positive i)).Perm
@@ -184,6 +184,6 @@ theorem scheduled_signed_incidence (a b g n : Nat) (f : GIR.CNF.Formula)
 #print axioms prepared_signed_perm
 #print axioms signed_edges_exact
 #print axioms direct_signed_exact
-#print axioms scheduled_signed_incidence
+#print axioms scheduledScheme_preserves_signedIncidences
 
 end GIR.Geography
