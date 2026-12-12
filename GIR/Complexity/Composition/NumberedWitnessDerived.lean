@@ -28,7 +28,10 @@ def boolIte {c : α → Bool} {f g : α → β}
 def product {l : α → List β} {r : α → List γ}
     (hl : NumberedPolyTWitness l) (hr : NumberedPolyTWitness r) :
     NumberedPolyTWitness (fun x => (l x).product (r x)) :=
-  (flatMap (map (prodMk (snd (fst id')) (snd id')) (comp hr (fst id'))) hl).congr fun _ => rfl
+  let inner : NumberedPolyTWitness (fun p : α × β => (r p.1).map (fun c => (p.2,c))) :=
+    map (f := fun (p : α × β) (c : γ) => (p.2,c))
+      (prodMk (snd (fst id')) (snd id')) (comp hr (fst id'))
+  (flatMap (f := fun x b => (r x).map (fun c => (b,c))) inner hl).congr fun _ => rfl
 
 def range {f : α → Nat} (hf : UnaryWitness f) :
     NumberedPolyTWitness (fun x => List.range (f x)) :=
