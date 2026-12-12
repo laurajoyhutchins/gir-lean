@@ -15,7 +15,7 @@ abbrev Input := Ambient × Formula
 abbrev Frontier := Ambient × Nat × List Formula
 abbrev Visit := Ambient × Nat × Formula × List Formula
 
-/-- Named views of the existing compiler-supported tuple representation. -/
+/-! Named views of the existing compiler-supported tuple representation. -/
 namespace Visit
 abbrev originalVariables (x : Visit) : Ambient := x.1
 abbrev threshold (x : Visit) : Nat := x.2.1

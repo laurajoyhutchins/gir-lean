@@ -149,7 +149,6 @@ theorem scheduledScheme_dimensions_locality_and_exactness (a b g n : Nat) (f : G
     SchemeGeometryValid
       (preparedView (scheduledPrepared a b g n f))
       n (scheduledCap a b g n) f := by
-  dsimp only
   let p := scheduledPrepared a b g n f
   have hf := scheduled_finite_locality a b g n f (by omega) hv
   have hs := scheduled_scheme a b g n f ha hab hg hv

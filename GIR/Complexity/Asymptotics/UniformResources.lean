@@ -27,10 +27,10 @@ computation's time and state size. The polynomial base is explicit to
 preserve each representation's original resource convention. -/
 abbrev ExactSubexponentialOn {ι α β : Type} (M : Stepped α β)
     (domain : ι → Prop) (encode : ι → α) (answer : ι → β)
-    (variables inputBase : ι → Nat) : Prop :=
+    (variableCount inputBase : ι → Nat) : Prop :=
   UniformSubexponentialResources fun bound =>
     ∀ x : ι, domain x →
-      RunsWithin M (encode x) (answer x) (bound (variables x) (inputBase x))
+      RunsWithin M (encode x) (answer x) (bound (variableCount x) (inputBase x))
 
 /-- Both formulations use the same upper-bound operational semantics. -/
 theorem runsWithin_iff_runs {α β : Type} {M : Stepped α β}
