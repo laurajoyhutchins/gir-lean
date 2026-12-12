@@ -155,7 +155,9 @@ theorem binaryAux_value (fuel n : Nat) (h : n < 2 ^ fuel) :
     · subst n; rfl
     · have hd : n / 2 < 2 ^ fuel := by rw [pow_succ] at h; omega
       simp only [binaryAux, beq_iff_eq, hn, if_false, ofWord, signBit, ih _ hd]
-      rcases Nat.mod_two_eq_zero_or_one n with h0 | h1 <;> simp [h0, h1] <;> omega
+      rcases Nat.mod_two_eq_zero_or_one n with h0 | h1
+      · simp [h0] <;> omega
+      · simp [h1] <;> omega
 
 @[simp] theorem binaryIndex_value (n : Nat) :
     ofWord (binaryAux (Nat.size n) n) = n :=
@@ -198,8 +200,8 @@ private theorem encodedLiterals_length_le {n : Nat} (C : List (Fin n × Bool)) :
     have hl : Nat.size l.1.val ≤ Nat.size n :=
       Nat.size_le.2 (lt_trans l.1.isLt (Nat.lt_size_self n))
     have hb := binaryIndex_length_le l.1.val
-    simp only [List.flatMap_cons,List.length_append,List.length_cons,List.length_nil,
-      Nat.succ_mul]
+    simp only [List.flatMap_cons,List.length_append,List.length_cons,List.length_nil]
+    rw [Nat.add_mul, Nat.one_mul]
     omega
 
 private theorem encodedRows_length_le {n : Nat} (rows : List (List (Fin n × Bool))) :
@@ -210,8 +212,10 @@ private theorem encodedRows_length_le {n : Nat} (rows : List (List (Fin n × Boo
   | nil => simp
   | cons C rows ih =>
     have hc := encodedLiterals_length_le C
-    simp only [List.flatMap_cons,List.length_append,unary,List.length_replicate,
-      List.length_cons,List.length_nil,List.map_cons,List.sum_cons,Nat.add_mul]
+    have hu : (unary C.length).length = C.length + 1 := by simp [unary]
+    simp only [List.flatMap_cons,List.length_append,hu,List.length_cons,
+      List.map_cons,List.sum_cons]
+    rw [Nat.add_mul]
     have he : C.length * (2 * Nat.size n + 3) =
         C.length * (2 * Nat.size n + 2) + C.length := by
       rw [show 2 * Nat.size n + 3 = (2 * Nat.size n + 2) + 1 by omega,
@@ -224,8 +228,8 @@ theorem encodeCNF_length_le (F : CNF) :
     (encodeCNF F).length ≤ F.n + 2 + 2 * F.clauses.length +
       (F.clauses.map List.length).sum * (2 * Nat.size F.n + 3) := by
   have h := encodedRows_length_le F.clauses
-  simp only [encodeCNF,unary,List.length_append,List.length_replicate,
-    List.length_cons,List.length_nil]
+  have hu (k : Nat) : (unary k).length = k + 1 := by simp [unary]
+  simp only [encodeCNF,List.length_append,hu]
   omega
 
 theorem scan_bits (bits : Word) (n r k t : Word) (c : List BufferedLiteral)
