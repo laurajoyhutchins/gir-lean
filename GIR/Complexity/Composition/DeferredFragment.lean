@@ -20,7 +20,8 @@ namespace DeferredFrag
 
 private theorem frag_eq_same {L : Type} (f g : Fintype L) (e : L)
     (m n : L → TM2.Stmt Γ L σ) (h : ∀ l, m l = n l) :
-    (⟨L, f, e, m⟩ : Frag Γ σ) = ⟨L, g, e, n⟩ := by
+    ({ Λ := L, fin := f, entry := e, m := m } : Frag Γ σ) =
+      { Λ := L, fin := g, entry := e, m := n } := by
   rw [Subsingleton.elim f g, funext h]
 
 def force (P : DeferredFrag Γ σ) : Frag Γ σ where
