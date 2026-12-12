@@ -19,7 +19,6 @@ namespace GIR.Complexity.Mathematical.Section46
 open GIR.Counting GIR.Algebra GIR.Scheme GIR.Geography GIR.RobustRetrieval
 open PreparedBatchProduction ScheduledBatchVolume
 open OAI.Algorithms.SubexponentialSAT
-open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 
 def clusterBound (a b g n : Nat) : Nat :=
   n/g+schemeSlack g (universalK (4*b))

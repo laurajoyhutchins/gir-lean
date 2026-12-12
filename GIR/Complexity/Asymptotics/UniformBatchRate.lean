@@ -1,4 +1,4 @@
-import GIR.Complexity.Representation.ScheduledBatchVolume
+import GIR.Complexity.Parameters.ScheduledSupport
 import GIR.Complexity.Parameters.ScheduledBudgets
 import GIR.Complexity.Parameters.UniformParameters
 import GIR.Complexity.Asymptotics.UniformGrowth

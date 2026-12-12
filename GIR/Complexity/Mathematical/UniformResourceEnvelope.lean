@@ -12,7 +12,7 @@ open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 open SparseCountProgram Section46 PreparedBatchProduction
 open DisjointBranch
-open ScheduledBatchVolume BatchVolumeArithmetic
+open ScheduledBatchVolume
 
 def terminalEnvelope (n : Nat) (F : OAI.Algorithms.SubexponentialSAT.SAT.CNF (Fin n)) : Nat :=
   let t := GIR.SAT.Occurrence.reduce n (toGIR (canonicalRaw F))

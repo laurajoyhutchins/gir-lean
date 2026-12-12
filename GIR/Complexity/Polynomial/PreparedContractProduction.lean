@@ -1,6 +1,6 @@
 import GIR.Complexity.Polynomial.ScheduledClusterEnvelope
 import GIR.Counting.SchemeCounter
-import GIR.Complexity.Asymptotics.BatchVolumeArithmetic
+import GIR.Foundations.ResourceFold
 
 /-! Produce the *unfiltered* contraction polynomial using the measured
 cluster folds. The ownership scan belongs to the downstream consumer.
@@ -123,7 +123,7 @@ theorem scheduledContractReceipt_cost (a b g n : Nat) (f : GIR.CNF.Formula)
   let s := preparedView p
   let C := scheduledClusterVisitEnvelope a b g n f mask
     (n/g+schemeSlack g (universalK (4*b)))
-  have hcs := BatchVolumeArithmetic.sum_le_count_mul (List.range s.colors)
+  have hcs := GIR.ResourceAlgebra.sum_le_count_mul (List.range s.colors)
     (fun color => (preparedClusterPolynomialReceipt p eta gamma axis color
       (p.incidences.zip mask)).2) C (fun color hc =>
         scheduledClusterProduction_balancedEnvelope a b g n f ha hab hg hv
