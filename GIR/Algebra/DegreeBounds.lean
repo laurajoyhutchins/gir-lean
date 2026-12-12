@@ -58,36 +58,15 @@ theorem storedExponentsSatisfy_scalar {P : Exponent → Prop} (u : Nat) (c : Int
     (h : P (List.replicate u 0)) : StoredExponentsSatisfy P (scalar u c) :=
   storedExponentsSatisfy_insert _ _ _ h (storedExponentsSatisfy_nil P)
 
-private theorem supported_mulRow {P Q : Exponent → Prop} (e : Exponent)
-    (c : Int) (q acc : Poly) (hq : StoredExponentsSatisfy P q) (ha : StoredExponentsSatisfy Q acc)
-    (h : ∀ f, P f → Q (List.zipWith (·+·) e f)) :
-    StoredExponentsSatisfy Q (q.foldl (fun a (f,v) => insertTerm (List.zipWith (·+·) e f) (c*v) a) acc) := by
-  induction q generalizing acc with
-  | nil => exact ha
-  | cons t q ih =>
-    rcases t with ⟨f,v⟩
-    simp only [List.foldl_cons]
-    exact ih _ (fun t ht => hq t (by simp [ht]))
-      (storedExponentsSatisfy_insert _ _ _ (h f (hq (f,v) (by simp))) ha)
-
-private theorem supported_mulFold {P Q R : Exponent → Prop} (p q acc : Poly)
-    (hp : StoredExponentsSatisfy P p) (hq : StoredExponentsSatisfy Q q) (ha : StoredExponentsSatisfy R acc)
-    (h : ∀ e f, P e → Q f → R (List.zipWith (·+·) e f)) :
-    StoredExponentsSatisfy R (p.foldl (fun a (e,c) => q.foldl
-      (fun b (f,v) => insertTerm (List.zipWith (·+·) e f) (c*v) b) a) acc) := by
-  induction p generalizing acc with
-  | nil => exact ha
-  | cons t p ih =>
-    rcases t with ⟨e,c⟩
-    simp only [List.foldl_cons]
-    exact ih _ (fun t ht => hp t (by simp [ht]))
-      (supported_mulRow e c q acc hq ha (fun f hf => h e f (hp (e,c) (by simp)) hf))
-
 theorem storedExponentsSatisfy_mul {P Q R : Exponent → Prop} (p q : Poly)
     (hp : StoredExponentsSatisfy P p) (hq : StoredExponentsSatisfy Q q)
     (h : ∀ e f, P e → Q f → R (List.zipWith (·+·) e f)) :
-    StoredExponentsSatisfy R (mul p q) :=
-  supported_mulFold p q [] hp hq (storedExponentsSatisfy_nil R) h
+    StoredExponentsSatisfy R (mul p q) := by
+  unfold mul
+  apply productRows_preserves insertTerm (StoredExponentsSatisfy R) p q []
+    (storedExponentsSatisfy_nil R)
+  intro t ht u hu acc ha
+  exact storedExponentsSatisfy_insert _ _ _ (h t.1 u.1 (hp t ht) (hq u hu)) ha
 
 /-- Equal widths prevent zipWith from silently dropping coordinates. -/
 theorem exponent_zipAdd_sum_eq (e f : Exponent) (h : e.length = f.length) :
