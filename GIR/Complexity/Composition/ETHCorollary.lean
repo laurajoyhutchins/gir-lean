@@ -24,6 +24,7 @@ theorem count_pos_iff_satisfiable (F : CNF) :
       have hs := (List.mem_filter.mp hw).2
       refine ⟨fun i => w[i.val]?.getD false, ?_⟩
       intro C hC
+      change F.clauses.all (fun C => C.any fun l => w[l.1.val]?.getD false == l.2) = true at hs
       have hc := List.all_eq_true.mp hs C hC
       obtain ⟨l, hl, he⟩ := List.any_eq_true.mp hc
       exact ⟨l, hl, beq_iff_eq.mp he⟩
@@ -32,6 +33,7 @@ theorem count_pos_iff_satisfiable (F : CNF) :
     have hm : w ∈ assignments F.n :=
       (ContractGIRBridge.assignments_mem F.n w).2 (by simp [w])
     have hs : satisfies F w = true := by
+      unfold satisfies
       apply List.all_eq_true.mpr
       intro C hC
       obtain ⟨l, hl, he⟩ := ha C hC

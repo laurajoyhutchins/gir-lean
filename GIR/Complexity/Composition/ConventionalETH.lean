@@ -32,6 +32,22 @@ def standardCounter : Stepped Word Nat :=
   change PolyT (fun s : concreteCounter.σ => (concreteCounter.out s).map decisionValue)
   exact PolyT.comp (h.congr fun b => by cases b <;> rfl) (IsPolyT.out (M := concreteCounter))
 
+private theorem transport_body (K d : Nat) (H : Nat → Nat)
+    (hr : ∀ (a : List Unit) (F : OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.RawCNF a.length),
+      (∀ C ∈ F, C.length ≤ 3) →
+        concreteCounter.Runs (a,GIR.SAT.Sparsification.toGIR F)
+          (K*(a.length+2)^d*2^(H a.length)) (K*(a.length+2)^d*2^(H a.length))
+          (OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.rawCount F))
+    (a : List Unit) (F : CNF) (ha : a.length = F.n) (hw : width3 F) :
+    concreteCounter.Runs (a,(ContractInput.raw F).2)
+      (K*(F.n+2)^d*2^(H F.n)) (K*(F.n+2)^d*2^(H F.n)) (cnfCount F) := by
+  rcases F with ⟨n,cs⟩
+  change a.length = n at ha
+  subst n
+  rw [← ContractGIRBridge.input_eq, ← ContractGIRBridge.count_eq]
+  exact hr a (ContractGIRBridge.girInput ⟨a.length,cs⟩)
+    (ContractGIRBridge.gir_width _ hw)
+
 private theorem standard_runs :
     ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
       ∀ n (φ : Sat3.CNF n), Sat3.Is3CNF φ →
@@ -47,15 +63,9 @@ private theorem standard_runs :
     rw [standardEntry,Decode.dec_enc hφ.1]
     rfl
   have hw : width3 (⟨n,φ⟩ : CNF) := hφ.1
-  have hbody : concreteCounter.Runs (a,(ContractInput.raw ⟨n,φ⟩).2)
-      (K*(n+2)^d*2^(H n)) (K*(n+2)^d*2^(H n)) (cnfCount ⟨n,φ⟩) := by
-    revert φ hφ
-    rw [← ha]
-    intro φ hφ
-    rw [← ContractGIRBridge.input_eq,← ContractGIRBridge.count_eq]
-    exact hr a (ContractGIRBridge.girInput ⟨a.length,φ⟩)
-      (ContractGIRBridge.gir_width _ hφ.1)
-  exact mapOut_runs (mapIn_runs (he ▸ hbody))
+  have hbody := transport_body K d H hr a ⟨n,φ⟩ ha hw
+  rw [← he] at hbody
+  exact mapOut_runs (mapIn_runs hbody)
 
 /-- One fixed Boolean-stack machine for the unmodified Sat3.enc interface. -/
 theorem exists_standard_decider :
@@ -102,8 +112,12 @@ theorem exists_standard_decider :
       c*((J+1)*(n+2)^(e+1)*2^(H n))*((J+1)*(n+2)^(e+1)*2^(H n))^c :=
         Nat.mul_le_mul (Nat.mul_le_mul_left _ h1) (Nat.pow_le_pow_left h2 _)
     _ = _ := by
-      simp only [Nat.mul_pow,← pow_mul]
-      rw [pow_succ (J+1) c, Nat.mul_add, Nat.mul_one, pow_add, Nat.mul_comm c (H n), pow_add]
+      simp only [Nat.mul_pow, ← pow_mul]
+      rw [show (J+1)^(c+1) = (J+1)^c*(J+1) by rw [pow_succ],
+        show (n+2)^((e+1)*(c+1)) = (n+2)^((e+1)*c)*(n+2)^(e+1) by
+          rw [Nat.mul_add, Nat.mul_one, pow_add],
+        show (2:Nat)^(H n+c*H n) = 2^(H n)*2^(H n*c) by
+          rw [Nat.mul_comm c (H n), pow_add]]
       ac_rfl
 
 /-- The conventional vendored ETH predicate, unchanged. -/

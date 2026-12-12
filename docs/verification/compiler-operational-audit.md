@@ -36,12 +36,13 @@ program each finite statement tree has a bounded number of primitive stack
 instructions. Polynomial overhead preserves a subexponential exponent.
 
 The separately vendored Sat3.ETH_TM uses Sat3.enc (fixed-width binary slots),
-duplicate-free input and a real-rate, n-only bound. This change does not claim a
-Lean theorem of that exact type. Remaining obligations are a certified decoder
-or encoding transducer for Sat3.enc, a polynomial clause/encoding bound and
-absorption of that polynomial into the arbitrary exponential rate, and the
-real-rate infimum bridge. Do not replace the upstream ETH definition to hide
-these obligations.
+duplicate-free input and a real-rate, n-only bound. The follow-up adds a proof candidate for that exact type in
+GIR/Complexity/Composition/ConventionalETH.lean. It directly feeds the
+standard binary-slot decoder into the same typed GIR counter; no unary
+serialization or new counting algorithm is required. ETHInput and ETHRate
+adapt the pinned Anthropic decoder, clause cardinality bound, polynomial
+absorption and real-rate infimum lemmas with attribution. The new proofs
+remain pending kernel qualification.
 
 No Lean toolchain or dependency cache was mounted in the review environment,
 so the new declarations require hosted or independent local qualification.

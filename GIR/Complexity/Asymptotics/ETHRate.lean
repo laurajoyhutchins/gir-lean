@@ -94,6 +94,16 @@ theorem poly_below (D : ℕ) {ε : ℝ} (hε : 0 < ε) : ∃ c : ℕ, ∀ n : �
         field_simp
     _ ≤ (c : ℝ) * (2 : ℝ) ^ (ε * n) := mul_le_mul_of_nonneg_right hc (Real.rpow_nonneg zero_le_two _)
 open GIR.Complexity.PolyTUniformHost
+private theorem member_le_sum (xs : List Nat) (x : Nat) (hx : x ∈ xs) : x ≤ xs.sum := by
+  induction xs with
+  | nil => simp at hx
+  | cons y ys ih =>
+    rw [List.sum_cons]
+    rcases List.mem_cons.mp hx with rfl | hy
+    · omega
+    · have := ih hy
+      omega
+
 theorem sublinear_real_bound (K d : Nat) (H : Nat → Nat)
     (hH : SublinearExponent H) {δ : ℝ} (hδ : 0 < δ) :
     ∃ A : Nat, ∀ n : Nat, K*(n+2)^d*2^(H n) ≤
@@ -113,7 +123,7 @@ theorem sublinear_real_bound (K d : Nat) (H : Nat → Nat)
     · have hmem : H n ∈ (List.range N).map H :=
         List.mem_map.mpr ⟨n,List.mem_range.mpr (by omega),rfl⟩
       have hsum : H n ≤ B := by
-        exact List.le_sum_of_mem hmem
+        exact member_le_sum _ _ hmem
       have hsum' : (H n : ℝ) ≤ B := by exact_mod_cast hsum
       linarith [show 0 ≤ δ/2*(n : ℝ) by positivity]
   obtain ⟨c,hc⟩ := poly_below d (show 0 < δ/2 by positivity)
@@ -125,8 +135,8 @@ theorem sublinear_real_bound (K d : Nat) (H : Nat → Nat)
   rw [← Real.rpow_natCast (2 : ℝ) (H n), ← Real.rpow_natCast (2 : ℝ) B]
   calc (K : ℝ)*((n : ℝ)+2)^d*(2 : ℝ)^(H n : ℝ)
     ≤ (K : ℝ)*((c : ℝ)*(2 : ℝ)^(δ/2*n))*((2 : ℝ)^(B : ℝ)*(2 : ℝ)^(δ/2*n)) := by
-      gcongr
-      exact hc n
+      exact mul_le_mul (mul_le_mul_of_nonneg_left (hc n) (by positivity)) hpow
+        (by positivity) (by positivity)
     _ = (K : ℝ)*c*(2 : ℝ)^(B : ℝ)*(2 : ℝ)^(δ*n) := by
       rw [show δ*n = δ/2*n+δ/2*n by ring, Real.rpow_add two_pos]
       ring
