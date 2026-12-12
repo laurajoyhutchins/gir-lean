@@ -1,4 +1,5 @@
 import GIR
+import GIR.Complexity.Composition.ConventionalETH
 
 #check GIR.Complexity.PolyTFinalTheorem.theMachine
 #check GIR.Complexity.PolyTFinalTheorem.theMachine_accepts
@@ -9,3 +10,5 @@ import GIR
 open GIR.Contract.V1 in
 example : ∃ M : Program, ExactOn M (fun _ => True) ∧ UniformOn M width3 :=
   GIR.Complexity.PolyTFinalTheorem.exists_subexponential_countSAT
+
+#check GIR.Complexity.ConventionalETH.eth_is_false
