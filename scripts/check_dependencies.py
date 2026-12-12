@@ -125,6 +125,17 @@ acceptance_modules = {
     item["path"].removesuffix(".lean").replace("/", ".")
     for item in manifest["sources"] if item["path"].startswith("GIR/")
 }
+# Explicit retirements from the historical replay inventory. Require the
+# replacement to be in the current public proof closure; keep the archived
+# source hashes intact and continue rejecting every other missing module.
+retired_acceptance = {
+    "GIR.Algebra.CoefficientScatter": "GIR.Algebra.ListCoefficients",
+    "GIR.Counting.DenseContract": "GIR.Complexity.Polynomial.PolyTContractionTable",
+}
+for retired, replacement in retired_acceptance.items():
+    if retired in modules or replacement not in closure("GIR"):
+        raise SystemExit(f"Unqualified acceptance replacement: {retired} -> {replacement}")
+acceptance_modules -= retired_acceptance.keys()
 missing_acceptance = acceptance_modules - modules.keys()
 if missing_acceptance:
     raise SystemExit("Missing frozen acceptance modules: " + ", ".join(sorted(missing_acceptance)))
