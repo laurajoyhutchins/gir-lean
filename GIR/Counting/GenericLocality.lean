@@ -138,7 +138,7 @@ theorem schemeLinearPart_congr (s : Scheme I H) (eta : H) (axis : Nat)
   · rw [h t ht hr]
   · have he : ((t.degree[axis]! != 0) == remote) = false :=
       Bool.eq_false_iff.mpr (fun h => hr (beq_iff_eq.mp h))
-    simp [he]
+    simp only [he, Bool.false_and, Bool.false_eq_true, ite_false]
 
 /-- Exact equality, stronger than coefficient equivalence, on the
     reader's cluster whenever the marker coordinates are faithful. -/
