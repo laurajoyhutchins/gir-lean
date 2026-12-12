@@ -16,8 +16,11 @@ def addInt_numbered :
     else
       (p.1.1 + p.2.natAbs, p.1.2)
   let hf : NumberedPolyTWitness f := by
-    dsimp [f]
-    numbered_fun
+    let h : NumberedPolyTWitness (fun p : (Nat × Nat) × Int => p.2.natAbs) :=
+      natAbs id'.snd
+    exact cond' (decide_ltZ id'.snd (const 0))
+      (prodMk id'.fst.fst (add id'.fst.snd h))
+      (prodMk (add id'.fst.fst h) id'.fst.snd)
   apply NumberedPolyTWitness.of_wd hf (fun p : SignedTotals × Int =>
     ((p.1.positive, p.1.negative), p.2))
   · intro p

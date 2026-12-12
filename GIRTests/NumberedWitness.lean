@@ -7,6 +7,11 @@ open Groundwork Groundwork.TM NumberedPolyTWitness
 private def reverseW : NumberedPolyTWitness (fun w : List Bool => w.reverse) :=
   reverse id'
 
+private def directedW : NumberedPolyTWitness
+    (fun p : Nat × List Nat => p.2.map (fun q => q+p.1)) := by numbered_fun
+
+#eval directedW.labels.count
+
 private def additionW : NumberedPolyTWitness (fun p : Nat × Nat => p.1+p.2) :=
   add (fst id') (snd id')
 

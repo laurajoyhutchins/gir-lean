@@ -4,7 +4,7 @@ SPDX-License-Identifier: Apache-2.0
 Derived from the existing ToTuring list and unary closures.
 -/
 import GIR.Complexity.Composition.NumberedWitnessListIndex
-import Lean.Elab.Tactic.SolveByElim
+import Lean.Elab.Tactic
 
 namespace Groundwork.NumberedPolyTWitness
 variable {α β γ ε : Type} [Enc α] [Enc β] [Enc γ] [Enc ε]
@@ -127,47 +127,212 @@ def eraseDups [BEq β] [LawfulBEq β] [DecidableEq β] [NumberedEqT β]
 
 end Groundwork.NumberedPolyTWitness
 
-/-- Elaboration-time composition of data-valued rules, never choice from a
-propositional certificate. Restrict the search to named executable closures;
-complex compositions and growth bounds are still supplied explicitly. -/
-macro "numbered_fun" : tactic => `(tactic|
-  solve_by_elim (maxDepth := 24) only [*,
-    Groundwork.NumberedPolyTWitness.id', Groundwork.NumberedPolyTWitness.const,
-    Groundwork.NumberedPolyTWitness.prodMk, Groundwork.NumberedPolyTWitness.fst,
-    Groundwork.NumberedPolyTWitness.snd, Groundwork.NumberedPolyTWitness.some',
-    Groundwork.NumberedPolyTWitness.inl', Groundwork.NumberedPolyTWitness.inr',
-    Groundwork.NumberedPolyTWitness.cons', Groundwork.NumberedPolyTWitness.ite',
-    Groundwork.NumberedPolyTWitness.boolIte, Groundwork.NumberedPolyTWitness.cond',
-    Groundwork.NumberedPolyTWitness.and', Groundwork.NumberedPolyTWitness.or',
-    Groundwork.NumberedPolyTWitness.not', Groundwork.NumberedPolyTWitness.xor',
-    Groundwork.NumberedPolyTWitness.decide_eq, Groundwork.NumberedPolyTWitness.decide_ne,
-    Groundwork.NumberedPolyTWitness.decide_le, Groundwork.NumberedPolyTWitness.decide_lt,
-    Groundwork.NumberedPolyTWitness.decide_and, Groundwork.NumberedPolyTWitness.decide_or,
-    Groundwork.NumberedPolyTWitness.decide_not, Groundwork.NumberedPolyTWitness.beq',
-    Groundwork.NumberedPolyTWitness.bne', Groundwork.NumberedPolyTWitness.add,
-    Groundwork.NumberedPolyTWitness.sub, Groundwork.NumberedPolyTWitness.mul,
-    Groundwork.NumberedPolyTWitness.div, Groundwork.NumberedPolyTWitness.mod,
-    Groundwork.NumberedPolyTWitness.min', Groundwork.NumberedPolyTWitness.max',
-    Groundwork.NumberedPolyTWitness.bits, Groundwork.NumberedPolyTWitness.log2',
-    Groundwork.NumberedPolyTWitness.size', Groundwork.NumberedPolyTWitness.natCast,
-    Groundwork.NumberedPolyTWitness.toNat, Groundwork.NumberedPolyTWitness.negZ,
-    Groundwork.NumberedPolyTWitness.addZ, Groundwork.NumberedPolyTWitness.subZ,
-    Groundwork.NumberedPolyTWitness.mulZ, Groundwork.NumberedPolyTWitness.natAbs,
-    Groundwork.NumberedPolyTWitness.decide_leZ, Groundwork.NumberedPolyTWitness.decide_ltZ,
-    Groundwork.NumberedPolyTWitness.length, Groundwork.NumberedPolyTWitness.sum,
-    Groundwork.NumberedPolyTWitness.headD, Groundwork.NumberedPolyTWitness.head?,
-    Groundwork.NumberedPolyTWitness.tail, Groundwork.NumberedPolyTWitness.isEmpty,
-    Groundwork.NumberedPolyTWitness.reverse, Groundwork.NumberedPolyTWitness.append,
-    Groundwork.NumberedPolyTWitness.zip, Groundwork.NumberedPolyTWitness.zipIdx,
-    Groundwork.NumberedPolyTWitness.flatten, Groundwork.NumberedPolyTWitness.take,
-    Groundwork.NumberedPolyTWitness.drop, Groundwork.NumberedPolyTWitness.getD,
-    Groundwork.NumberedPolyTWitness.getElem?, Groundwork.NumberedPolyTWitness.optionGetD,
-    Groundwork.NumberedPolyTWitness.optionIsSome, Groundwork.NumberedPolyTWitness.optionIsNone,
-    Groundwork.NumberedPolyTWitness.optionMap, Groundwork.NumberedPolyTWitness.optionBind,
-    Groundwork.NumberedPolyTWitness.map, Groundwork.NumberedPolyTWitness.flatMap,
-    Groundwork.NumberedPolyTWitness.filter, Groundwork.NumberedPolyTWitness.filterMap,
-    Groundwork.NumberedPolyTWitness.any, Groundwork.NumberedPolyTWitness.all,
-    Groundwork.NumberedPolyTWitness.contains, Groundwork.NumberedPolyTWitness.count,
-    Groundwork.NumberedPolyTWitness.countP, Groundwork.NumberedPolyTWitness.idxOf,
-    Groundwork.NumberedPolyTWitness.find?, Groundwork.NumberedPolyTWitness.product,
-    Groundwork.NumberedPolyTWitness.takeWhile, Groundwork.NumberedPolyTWitness.eraseDups])
+/-! Syntax-directed elaboration of the executable closures. The input
+function is decomposed before choosing a rule. In particular, projections
+never invent an unknown pair, and list callbacks retain their exact
+curried function. Unsupported operations fail immediately. -/
+namespace GIR.NumberedCompiler
+open Lean Meta Elab Tactic
+
+private def witnessName (s : String) : Name :=
+  Name.str `Groundwork.NumberedPolyTWitness s
+
+private def applyNamed (n : Name) (named : List (Name × Expr))
+    (args : Array Expr) : MetaM Expr := do
+  let ci ← getConstInfo n
+  let opts ← forallTelescope ci.type fun bs _ => do
+    let mut opts := #[]
+    let mut j := 0
+    for b in bs do
+      let d ← b.fvarId!.getDecl
+      if let some e := named.lookup d.userName then
+        opts := opts.push (some e)
+      else if d.binderInfo.isExplicit && j < args.size then
+        opts := opts.push (some args[j]!)
+        j := j+1
+      else
+        opts := opts.push none
+    if j != args.size then throwError "unconsumed arguments for {n}"
+    return opts
+  mkAppOptM n opts
+
+private def lastArgs (e : Expr) (n : Nat) : Array Expr :=
+  let a := e.getAppArgs
+  a.extract (a.size-n) a.size
+
+private def decision (p : Expr) : MetaM Expr := mkAppM `decide #[p]
+
+private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
+  if fuel == 0 then throwError "numbered compiler: expression too deep"
+  let body ← instantiateMVars body
+  let body := body.headBeta
+  let A ← inferType x
+  let recu := fun e => build x e (fuel-1)
+  let call := fun n (es : Array Expr) => do
+    mkAppM (witnessName n) (← es.mapM recu)
+  let unary := fun n => call n (lastArgs body 1)
+  let binary := fun n => call n (lastArgs body 2)
+  let binaryRev := fun n => do
+    let a := lastArgs body 2
+    call n #[a[1]!, a[0]!]
+  let B ← inferType body
+  if body == x then
+    return ← applyNamed (witnessName "id'") [(`α,A)] #[]
+  if !body.containsFVar x.fvarId! then
+    return ← applyNamed (witnessName "const") [(`α,A),(`β,B)] #[body]
+  -- Reuse exact local certificates without guessing a composition.
+  let f ← mkLambdaFVars #[x] body
+  for d in ← getLCtx do
+    if d.isImplementationDetail || d.fvarId == x.fvarId! then continue
+    let t ← instantiateMVars d.type
+    if t.getAppFn.isConstOf `Groundwork.NumberedPolyTWitness then
+      if ← withReducible (isDefEq t.getAppArgs.back! f) then
+        return d.toExpr
+  let callback := fun n (cb l : Expr) => do
+    let cbTy ← whnf (← inferType cb)
+    let .forallE _ C _ _ := cbTy | throwError "expected callback, got {cb}"
+    let pair ← mkAppM `Prod #[A,C]
+    let w ← withLocalDeclD `p pair fun p => do
+      let a ← mkAppM `Prod.fst #[p]
+      let b ← mkAppM `Prod.snd #[p]
+      build p ((mkApp cb b).headBeta.replaceFVar x a) (fuel-1)
+    applyNamed (witnessName n) [(`f, ← mkLambdaFVars #[x] cb)] #[w, ← recu l]
+  let cbLast := fun n => do
+    let a := lastArgs body 2
+    callback n a[0]! a[1]!
+  let cbRev := fun n => do
+    let a := lastArgs body 2
+    callback n a[1]! a[0]!
+  let decideOp := fun p => do
+    let a := p.getAppArgs
+    let pn := p.getAppFn
+    let int ← if a.size >= 2 then
+      pure ((← whnf (← inferType a[a.size-2]!)).isConstOf `Int)
+      else pure false
+    if pn.isConstOf `LT.lt || pn.isConstOf `Nat.lt || pn.isConstOf `Int.lt then
+      call (if int then "decide_ltZ" else "decide_lt") (lastArgs p 2)
+    else if pn.isConstOf `LE.le || pn.isConstOf `Nat.le || pn.isConstOf `Int.le then
+      call (if int then "decide_leZ" else "decide_le") (lastArgs p 2)
+    else if pn.isConstOf `Eq then
+      call "decide_eq" (lastArgs p 2)
+    else if pn.isConstOf `Ne then
+      call "decide_ne" (lastArgs p 2)
+    else if pn.isConstOf `And || pn.isConstOf `Or then
+      let p₁ := a[0]!
+      let p₂ := a[1]!
+      applyNamed (witnessName (if pn.isConstOf `And then "decide_and" else "decide_or"))
+        [(`p, ← mkLambdaFVars #[x] p₁),(`q, ← mkLambdaFVars #[x] p₂)]
+        #[← recu (← decision p₁), ← recu (← decision p₂)]
+    else if pn.isConstOf `Not then
+      let p₁ := a.back!
+      applyNamed (witnessName "decide_not") [(`p, ← mkLambdaFVars #[x] p₁)]
+        #[← recu (← decision p₁)]
+    else
+      throwError "numbered compiler: unsupported decision {p}"
+  match body with
+  | .letE _ _ v b _ => recu (b.instantiate1 v)
+  | .proj _ i e => call (if i == 0 then "fst" else "snd") #[e]
+  | _ =>
+    match body.getAppFn with
+    | .const n _ =>
+      match n with
+      | `Prod.fst => unary "fst"
+      | `Prod.snd => unary "snd"
+      | `Prod.mk => binary "prodMk"
+      | `Option.some => unary "some'"
+      | `Sum.inl => unary "inl'"
+      | `Sum.inr => unary "inr'"
+      | `List.cons => binary "cons'"
+      | `HAdd.hAdd | `Nat.add | `Int.add => binary (if B.isConstOf `Int then "addZ" else "add")
+      | `HSub.hSub | `Nat.sub | `Int.sub => binary (if B.isConstOf `Int then "subZ" else "sub")
+      | `HMul.hMul | `Nat.mul | `Int.mul => binary (if B.isConstOf `Int then "mulZ" else "mul")
+      | `HDiv.hDiv | `Nat.div => binary "div"
+      | `HMod.hMod | `Nat.mod => binary "mod"
+      | `Neg.neg | `Int.neg => unary "negZ"
+      | `Nat.succ => call "add" #[body.getAppArgs.back!, mkNatLit 1]
+      | `Nat.pred => unary "pred"
+      | `Min.min | `Nat.min => binary "min'"
+      | `Max.max | `Nat.max => binary "max'"
+      | `Nat.bits => unary "bits"
+      | `Nat.log2 => unary "log2'"
+      | `Nat.size => unary "size'"
+      | `Nat.testBit => binary "testBit"
+      | `Int.ofNat | `NatCast.natCast => unary "natCast"
+      | `Int.toNat => unary "toNat"
+      | `Int.natAbs => unary "natAbs"
+      | `Bool.toNat => unary "toNat'"
+      | `Bool.and => binary "and'"
+      | `Bool.or => binary "or'"
+      | `Bool.not => unary "not'"
+      | `Bool.xor => binary "xor'"
+      | `BEq.beq => binary "beq'"
+      | `bne => binary "bne'"
+      | `decide => decideOp body.getAppArgs[0]!
+      | `cond | `Bool.cond => call "cond'" (lastArgs body 3)
+      | `ite =>
+        let a := body.getAppArgs
+        let p := a[1]!
+        applyNamed (witnessName "ite'") [(`c,← mkLambdaFVars #[x] p)]
+          #[← recu (← decision p), ← recu a[3]!, ← recu a[4]!]
+      | `List.length => unary "length"
+      | `List.sum => unary "sum"
+      | `List.headD => binary "headD"
+      | `List.head? => unary "head?"
+      | `List.tail => unary "tail"
+      | `List.getLast? => unary "getLast?"
+      | `List.isEmpty => unary "isEmpty"
+      | `List.reverse => unary "reverse"
+      | `List.append | `HAppend.hAppend => binary "append"
+      | `List.zip => binary "zip"
+      | `List.zipIdx => call "zipIdx" #[body.getAppArgs[1]!]
+      | `List.flatten => unary "flatten"
+      | `List.take => binary "take"
+      | `List.drop => binary "drop"
+      | `List.getD => call "getD" (lastArgs body 3)
+      | `List.getElem? => binary "getElem?"
+      | `getElem? | `GetElem?.getElem? =>
+        let a := body.getAppArgs
+        call "getElem?" #[a[a.size-2]!, a.back!]
+      | `Option.getD => binary "optionGetD"
+      | `Option.isSome => unary "optionIsSome"
+      | `Option.isNone => unary "optionIsNone"
+      | `Option.map => cbLast "optionMap"
+      | `Option.bind => cbRev "optionBind"
+      | `List.map => cbLast "map"
+      | `List.flatMap => cbRev "flatMap"
+      | `List.filter => cbLast "filter"
+      | `List.filterMap => cbLast "filterMap"
+      | `List.any => cbRev "any"
+      | `List.all => cbRev "all"
+      | `List.find? => cbLast "find?"
+      | `List.countP => cbLast "countP"
+      | `List.takeWhile => cbLast "takeWhile"
+      | `List.count => binary "count"
+      | `List.idxOf => binary "idxOf"
+      | `List.contains => binaryRev "contains"
+      | `List.product => binary "product"
+      | `List.eraseDups => unary "eraseDups"
+      | `List.range =>
+        let n := body.getAppArgs.back!
+        if n.getAppFn.isConstOf `List.length then
+          mkAppM (witnessName "range")
+            #[← mkAppM (witnessName "unary_of_length") #[← recu n.getAppArgs.back!]]
+        else
+          throwError "numbered compiler: range requires an explicit unary bound"
+      | _ =>
+        if let some e ← unfoldDefinition? body then recu e
+        else throwError "numbered compiler: unsupported operation {n} in {body}"
+    | _ => throwError "numbered compiler: unsupported expression {body}"
+
+elab "numbered_fun" : tactic => liftMetaTactic fun g => g.withContext do
+  let t ← instantiateMVars (← g.getType)
+  unless t.getAppFn.isConstOf `Groundwork.NumberedPolyTWitness do
+    throwError "numbered_fun expects a NumberedPolyTWitness goal"
+  let f := t.getAppArgs.back!
+  let ft ← whnf (← inferType f)
+  let .forallE _ A _ _ := ft | throwError "numbered_fun expects a unary function"
+  let w ← withLocalDeclD `x A fun x => build x (mkApp f x)
+  g.assign w
+  pure []
+
+end GIR.NumberedCompiler
