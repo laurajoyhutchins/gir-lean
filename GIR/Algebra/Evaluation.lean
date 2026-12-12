@@ -30,8 +30,7 @@ theorem add_atOne (p q : Poly) : atOne (add p q) = atOne p+atOne q := by
     omega
 
 theorem scalar_atOne (u : Nat) (z : Int) : atOne (scalar u z) = z := by
-  rw [scalar,insert_atOne]
-  simp [atOne]
+  simp [scalar,insert_atOne,atOne]
 
 private theorem mulRow_atOne (e : Exponent) (c : Int) (q acc : Poly) :
     atOne (productRow insertTerm e c q acc) =
@@ -58,8 +57,7 @@ private theorem mulFold_atOne (p q acc : Poly) :
     omega
 
 theorem mul_atOne (p q : Poly) : atOne (mul p q) = atOne p*atOne q := by
-  have h := mulFold_atOne p q []
-  simpa only [mul,atOne,List.map_nil,List.sum_nil,Int.zero_add] using h
+  simpa only [mul,atOne,List.map_nil,List.sum_nil,Int.zero_add] using mulFold_atOne p q []
 
 private theorem productFold_atOne (ps : List Poly) (acc : Poly) :
     atOne (ps.foldl mul acc) = atOne acc*(ps.map atOne).prod := by
