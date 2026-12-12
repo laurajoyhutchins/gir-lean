@@ -5,6 +5,7 @@ Copyright (c) 2026 Anthropic, PBC. All rights reserved.
 SPDX-License-Identifier: Apache-2.0
 -/
 import ToTuring.PolyT
+import GIR.Complexity.Composition.DeferredFragment
 
 /-! The computational fields of these structures are ordinary data. There is
 intentionally no constructor from a bare PB or PolyT proof to a witness.
@@ -65,12 +66,16 @@ end PBWitness
 /-- A fixed fragment and a fixed bound, with the original PolyT frame and
 output-length guarantees. Unlike PolyT, this structure lives in Type. -/
 structure PolyTWitness {α β : Type} [Enc α] [Enc β] (f : α → β) where
-  fragment : Fr
+  deferred : DeferredFrag (fun _ : Stk => Sym) (Option Sym)
   exponent : Unit → Nat
   runs : ∀ (x : α) (M A B N : List Sym),
-    fragment.Within (st (wd x ++ M) A B N) (exponent () * (len x + 1) ^ exponent ())
+    deferred.force.Within (st (wd x ++ M) A B N) (exponent () * (len x + 1) ^ exponent ())
       (st (wd (f x) ++ M) A B N)
   lengthBound : ∀ x, len (f x) ≤ exponent () * (len x + 1) ^ exponent ()
+
+/-- Materialize the original certified fragment only at an explicit boundary. -/
+def PolyTWitness.fragment {α β : Type} [Enc α] [Enc β] {f : α → β}
+    (w : PolyTWitness f) : Fr := w.deferred.force
 
 /-- A witness can be consumed by the existing polynomial-time proof API. -/
 theorem PolyTWitness.toPolyT {α β : Type} [Enc α] [Enc β] {f : α → β}
@@ -82,19 +87,19 @@ theorem polyT_iff_nonempty_witness {α β : Type} [Enc α] [Enc β] (f : α → 
     PolyT f ↔ Nonempty (PolyTWitness f) := by
   constructor
   · rintro ⟨P, c, hr, hl⟩
-    exact ⟨⟨P, fun _ => c, hr, hl⟩⟩
+    exact ⟨⟨DeferredFrag.ofFrag P, fun _ => c, by simpa using hr, hl⟩⟩
   · rintro ⟨w⟩
     exact w.toPolyT
 
 namespace PolyTWitness
 variable {α β : Type} [Enc α] [Enc β]
 
-def of {f : α → β} (P : Fr) {t s : Nat → Nat}
+def ofDeferred {f : α → β} (P : DeferredFrag (fun _ : Stk => Sym) (Option Sym)) {t s : Nat → Nat}
     (ht : PBWitness t) (hs : PBWitness s)
     (h : ∀ (x : α) (M A B N : List Sym),
-      P.Within (st (wd x ++ M) A B N) (t (len x)) (st (wd (f x) ++ M) A B N))
+      P.force.Within (st (wd x ++ M) A B N) (t (len x)) (st (wd (f x) ++ M) A B N))
     (hl : ∀ x, len (f x) ≤ s (len x)) : PolyTWitness f where
-  fragment := P
+  deferred := P
   exponent := fun _ => ht.coefficient () + hs.coefficient ()
   runs x M A B N :=
     (h x M A B N).mono ((ht.le_bound _).trans
@@ -102,23 +107,31 @@ def of {f : α → β} (P : Fr) {t s : Nat → Nat}
   lengthBound x := ((hl x).trans (hs.le_bound _)).trans
     (PB.bound_le (Nat.le_add_left _ _) (Nat.le_add_left _ _))
 
+/-- Compatibility constructor for existing certified primitive fragments. -/
+def of {f : α → β} (P : Fr) {t s : Nat → Nat}
+    (ht : PBWitness t) (hs : PBWitness s)
+    (h : ∀ (x : α) (M A B N : List Sym),
+      P.Within (st (wd x ++ M) A B N) (t (len x)) (st (wd (f x) ++ M) A B N))
+    (hl : ∀ x, len (f x) ≤ s (len x)) : PolyTWitness f :=
+  ofDeferred (DeferredFrag.ofFrag P) ht hs (by simpa using h) hl
+
 /-- A data-valued view matching the existing PolyT.elim proof interface.
 Both the fragment and the polynomial witness remain computational data. -/
 structure Bounds (f : α → β) where
-  fragment : Fr
+  deferred : DeferredFrag (fun _ : Stk => Sym) (Option Sym)
   time : Nat → Nat
   polynomial : PBWitness time
   monotone : Monotone time
   runs : ∀ (x : α) (M A B N : List Sym),
-    fragment.Within (st (wd x ++ M) A B N) (time (len x)) (st (wd (f x) ++ M) A B N)
+    deferred.force.Within (st (wd x ++ M) A B N) (time (len x)) (st (wd (f x) ++ M) A B N)
   lengthBound : ∀ x, len (f x) ≤ time (len x)
 
 def elim {f : α → β} (w : PolyTWitness f) : Bounds f :=
-  ⟨w.fragment, fun n => w.exponent () * (n + 1) ^ w.exponent (),
+  ⟨w.deferred, fun n => w.exponent () * (n + 1) ^ w.exponent (),
     PBWitness.canonical w.exponent, (PB.mono_bound (w.exponent ())).2, w.runs, w.lengthBound⟩
 
 def congr {f g : α → β} (w : PolyTWitness f) (e : ∀ x, f x = g x) : PolyTWitness g where
-  fragment := w.fragment
+  deferred := w.deferred
   exponent := w.exponent
   runs x M A B N := by rw [← e x]; exact w.runs x M A B N
   lengthBound x := by rw [← e x]; exact w.lengthBound x
@@ -127,7 +140,7 @@ def of_wd {α' β' : Type} [Enc α'] [Enc β'] {f : α → β}
     (hf : PolyTWitness f) {g : α' → β'} (φ : α' → α)
     (hφ : ∀ x, wd (φ x) = wd x) (hg : ∀ x, wd (g x) = wd (f (φ x))) :
     PolyTWitness g where
-  fragment := hf.fragment
+  deferred := hf.deferred
   exponent := hf.exponent
   runs x M A B N := by
     have h := hf.runs (φ x) M A B N
