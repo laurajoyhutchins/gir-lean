@@ -243,6 +243,13 @@ theorem place_mask_mem (g k n : Nat) (rows : List (List Nat)) (s : Slot)
   obtain ⟨z,_,rfl⟩ := List.mem_map.mp hs
   exact (mem_addresses _ _).mpr ⟨alloc_mask_length _ _ _ _ _,alloc_mask_weight _ _ _ _ _⟩
 
+/-- Occupied copies only contain slots from their placement. -/
+theorem copy_slot_mem (p : Placement) (b : List Slot) (hb : b ∈ copies p)
+    (s : Slot) (hs : s ∈ b) : s ∈ p.slots := by
+  unfold copies at hb
+  obtain ⟨key,_,rfl⟩ := List.mem_map.mp hb
+  exact (List.mem_filter.mp hs).1
+
 /-- Every occupied copy fits in the exact RIR database capacity. -/
 theorem place_copy_capacity (g k n : Nat) (rows : List (List Nat)) (hg : 0 < g)
     (hv : validGraph n rows = true) (c : List Slot) (hc : c ∈ copies (place g k n rows)) :
@@ -251,14 +258,11 @@ theorem place_copy_capacity (g k n : Nat) (rows : List (List Nat)) (hg : 0 < g)
   have hsub : c.map Slot.mask ⊆ addresses k := by
     intro m hm
     obtain ⟨s,hs,rfl⟩ := List.mem_map.mp hm
-    have hc' := hc
-    unfold copies at hc'
-    obtain ⟨key,_,rfl⟩ := List.mem_map.mp hc'
-    exact place_mask_mem g k n rows s (List.mem_filter.mp hs).1
+    exact place_mask_mem g k n rows s (copy_slot_mem _ _ hc s hs)
   have h := hn.length_le_of_subset hsub
   simpa [databaseSizeRun_eq] using h
 
-private theorem flatMap_length_const (xs : List α) (f : α → List β) (n : Nat)
+theorem flatMap_length_const (xs : List α) (f : α → List β) (n : Nat)
     (h : ∀ x ∈ xs, (f x).length = n) : (xs.flatMap f).length = xs.length*n := by
   rw [List.length_flatMap]
   have he : xs.map (fun x => (f x).length) = xs.map (fun _ => n) := List.map_congr_left h
