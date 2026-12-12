@@ -320,17 +320,17 @@ entire marked-reference expansion.
 
 \begin{lemma}[Formal structural admission]
 \label{lem:formal-admission}
-\lean{GIR.Counting.countGeographicScheduled_eq_of_admission}
+\lean{GIR.Geography.scheduled_scheme_valid,GIR.Complexity.PolyTDenseTraversal.uniform_physical_dimensions}
 \uses{thm:formal-scheduled-scheme}
-For valid parameters and a validated graph, the scheduled
-run equals the following computation: evaluate the signed
-prepared counter at the scheduled cutoff, return failure if
-the value is negative, and otherwise return its natural
-number conversion.
+For valid parameters and a validated graph, the scheduled prepared
+view satisfies the generic scheme contract at the scheduled cutoff.
+For the uniformly scheduled preparation on bounded terminal inputs,
+the actual prepared state also satisfies the physical dimension
+bounds required by the dense counter.
 \end{lemma}
-This rules out structural admission failures under its hypotheses,
-but not a negative result. The exact-count theorem below eliminates
-that remaining refusal on the admitted domain.
+These are the semantic and resource admission results used by the
+current typed execution, rather than a separate optional-result
+reference counter.
 
 \begin{proposition}[Executable coefficientwise contraction]
 \label{prop:contraction}
@@ -379,26 +379,28 @@ follow from equality with a natural number.
 
 \begin{theorem}[Exact geographic counting]
 \label{thm:counting-correctness}
-\lean{GIR.Counting.countGeographicScheduled_eq_some_oracle}
+\lean{GIR.Geography.scheduled_scheme_valid,GIR.Counting.countWithScheme_toNat_eq_modelCount,GIR.Complexity.PolyTLeafRun.concreteDenseRunBound,GIR.Complexity.PolyTLeafRun.concreteLeaf_runs_uniform}
 \uses{def:model-count,thm:universal-counting,lem:formal-admission,thm:formal-scheduled-scheme}
 \leanok
 For natural parameters \(a,b,g\) satisfying \(0<a\), \(2a<b\),
 and \(2\leq g\), and every CNF \(F\) whose incidence graph passes
-\texttt{validGraph}, the actual \texttt{countGeographicScheduled} returns
-\(\operatorname{some}(\modelsat(F))\).
+\texttt{validGraph}, the natural-number conversion of the signed
+\texttt{countWithScheme} on the scheduled prepared view and cutoff
+equals \(\modelsat(F)\).
+On admitted terminal inputs, the actual uniformly scheduled typed
+leaf returns the exact original model count with the proved step and
+reachable-state bounds.
 \end{theorem}
 \begin{proof}
 The scheduled prepared view satisfies the complete generic scheme
 contract by \texttt{scheduled\_scheme\_valid}. Apply the universal
 counting theorem to that view and its scheduled cutoff.
-The prepared counter is definitionally the generic counter;
-the finite CNF count equals the word-count specification used by
-the scheduled theorem. Structural admission identifies the same
-prepared object in both the direct and padded branches. Its signed
-result is nonnegative, so the final guard succeeds and natural
-conversion preserves the exact value.
+The concrete dense run refines this same signed contraction on
+the occurrence-reduced formula, using the certified physical
+dimensions. The leaf restores the exact unused-variable
+multiplicity and composes preparation and contraction runs.
 \end{proof}
 The reference word enumeration is used in the specification and
-proof only. Neither branch invokes a reference-count fallback.
-This theorem concerns functional correctness, not the cost of
-either preparation branch.
+proof only; the concrete leaf does not invoke a reference-count
+fallback.
+
