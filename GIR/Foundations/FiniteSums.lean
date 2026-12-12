@@ -24,7 +24,7 @@ theorem sum_map_zero (xs : List α) : (xs.map fun _ => (0 : β)).sum = 0 := by
   | cons x xs ih => simp [ih,Std.LawfulLeftIdentity.left_id]
 
 omit [Std.Associative (fun x y : β => x + y)] [Std.Commutative (fun x y : β => x + y)] in
-private theorem sum_single [BEq κ] [LawfulBEq κ] (ks : List κ) (a : κ) (v : β)
+theorem sum_single [BEq κ] [LawfulBEq κ] (ks : List κ) (a : κ) (v : β)
     (hn : ks.Nodup) (hm : a ∈ ks) :
     (ks.map fun i => if a == i then v else 0).sum = v := by
   induction ks with

@@ -15,12 +15,16 @@ def integerHint (b : List Slot) (u : Mask) (x : Nat → Int) : Int :=
 theorem integerHint_linear (b : List Slot) (u : Mask) (x y : Nat → Int) (z : Int) :
     integerHint b u (fun j => x j + z*y j) =
       integerHint b u x + z*integerHint b u y := by
-  induction b with
-  | nil => simp [integerHint]
-  | cons s b ih =>
-    simp only [integerHint,List.map_cons,List.sum_cons] at *
-    rw [ih,Int.mul_add]
-    cases h : disjoint u s.mask <;> simp [h] <;> omega
+  have hmap (f : Nat → Int) :
+      (b.map fun t => (if disjoint u t.mask then 1 else 0) * f t.edge.2) =
+        b.map (fun t => if disjoint u t.mask then f t.edge.2 else 0) := by
+    apply List.map_congr_left
+    intro t _
+    cases h : disjoint u t.mask <;> simp [h]
+  have h := GIR.Linear.weightedSum_linear b (fun t => if disjoint u t.mask then 1 else 0)
+    (fun t => x t.edge.2) (fun t => y t.edge.2) z
+  rw [hmap (fun j => x j + z*y j),hmap x,hmap y] at h
+  exact h
 
 theorem integerHint_bool (b : List Slot) (u : Mask) (x : Nat → Bool) :
     integerHint b u (fun j => if x j then 1 else 0) =
@@ -87,9 +91,9 @@ theorem constant_linear (s : Mask) (d : Nat) (f g : Mask → Int) (z : Int) :
   unfold GIR.Linear.constant
   rw [show (fun u => if weight u ≤ d then f u+z*g u else 0) =
       (fun u => (if weight u ≤ d then f u else 0) +
-        (if weight u ≤ d then g u else 0)*z) from by
-      funext u; by_cases h : weight u ≤ d <;> simp [h,Int.mul_comm]]
-  rw [fold_add,GIR.Linear.fold_mul,Int.mul_comm]
+        z*(if weight u ≤ d then g u else 0)) from by
+      funext u; by_cases h : weight u ≤ d <;> simp [h]]
+  exact fold_linear s _ _ z
 
 theorem adviceTerm_linear (keys : List Mask) (s : Mask) (d : Nat)
     (a b : List Int) (z : Int) (h : a.length = b.length) :
