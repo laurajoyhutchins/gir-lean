@@ -15,9 +15,14 @@ private def internal (modules : Array Name) (env : Environment) (n : Name) : Boo
   | some m => modules.contains m
   | none => false
 
-private def catalog (modules : Array Name) (env : Environment) : Array Name :=
-  env.constants.fold (fun acc n _ =>
-    if internal modules env n then acc.push n else acc) (#[] : Array Name)
+private def catalog (modules : Array Name) (env : Environment) : Array Name := Id.run do
+  let mut selected : Std.HashSet Name := {}
+  for m in modules do
+    selected := selected.insert m
+  return env.constants.fold (fun acc n _ =>
+    match owner env n with
+    | some m => if selected.contains m then acc.push n else acc
+    | none => acc) (#[] : Array Name)
 
 private def refs (c : ConstantInfo) : Array Name := Id.run do
   let mut ds := c.type.getUsedConstants
@@ -117,8 +122,10 @@ set_option maxHeartbeats 0 in
 set_option maxRecDepth 4096 in
 def auditAcceptance (auditRoots : Array (String × Name)) (modules : Array Name) : CommandElabM Unit := do
   let env ← getEnv
+  IO.eprintln s!"Acceptance inspector: cataloging {modules.size} repository modules"
   let mut lines : Array String := #["schema\t3"]
   let catalog := catalog modules env
+  IO.eprintln s!"Acceptance inspector: catalog contains {catalog.size} declarations"
   let mut catalogSet : Std.HashSet Name := {}
   for n in catalog.qsort Name.lt do
     catalogSet := catalogSet.insert n
@@ -126,14 +133,21 @@ def auditAcceptance (auditRoots : Array (String × Name)) (modules : Array Name)
     let some m := owner env n | throwError m!"Missing catalog module: {n}"
     lines := lines.push s!"decl\t{m}\t{n}\t{declarationKind c}"
   let mut adjacency : Std.HashMap Name (Array Name) := {}
+  IO.println (String.intercalate "\n" lines.toList)
+  lines := #[]
   for (tag, root) in auditRoots do
+    IO.eprintln s!"Acceptance inspector: starting {tag} ({root})"
     unless catalogSet.contains root do
       throwError m!"Missing repository audit root: {root}"
     lines := lines.push s!"root\t{tag}\t{root}"
     let mut pending := #[root]
     let mut seen : Std.HashSet Name := ({} : Std.HashSet Name).insert root
     let mut localCount := 0
+    let mut visited := 0
     while !pending.isEmpty do
+      visited := visited + 1
+      if visited % 5000 == 0 then
+        IO.eprintln s!"Acceptance inspector: {tag}, processed={visited}, pending={pending.size}, local={localCount}"
       let n := pending.back!
       pending := pending.pop
       let localNode := catalogSet.contains n
@@ -158,10 +172,14 @@ def auditAcceptance (auditRoots : Array (String × Name)) (modules : Array Name)
         unless seen.contains d do
           seen := seen.insert d
           pending := pending.push d
+      if lines.size >= 4096 then
+        IO.println (String.intercalate "\n" lines.toList)
+        lines := #[]
     let axs ← Lean.collectAxioms root
     let axNames := String.intercalate "," (axs.toList.map toString)
     lines := lines.push s!"summary\t{tag}\t{localCount}\t{seen.size}\t{axNames}"
-  for line in lines do
-    IO.println line
+    IO.println (String.intercalate "\n" lines.toList)
+    lines := #[]
+    IO.eprintln s!"Acceptance inspector: completed {tag}, local={localCount}, total={seen.size}"
 
 end GIRInspect

@@ -55,6 +55,10 @@ def main():
         import json
         metadata = inspection.revision_metadata()
         (output / "revision.json").write_text(json.dumps(metadata, indent=2) + "\n")
+        # Write the cheaper report first so failed closure exports preserve useful diagnostics.
+        with (output / "statement-inventory.jsonl").open("w", encoding="utf-8") as stream:
+            with redirect_stdout(stream):
+                inspection.statement_inventory(p)
         inventory = output / "acceptance-closure.tsv"
         inventory.write_text(inspection.acceptance_inventory(p), encoding="utf-8")
         catalog, roots, totals, nodes = acceptance.read_inventory(inventory)
@@ -62,9 +66,6 @@ def main():
             raise ValueError("Incomplete acceptance declaration catalog")
         acceptance.summarize(catalog, roots, totals, nodes, output)
         acceptance.write_pruning_candidates(p, output, catalog, nodes)
-        with (output / "statement-inventory.jsonl").open("w", encoding="utf-8") as stream:
-            with redirect_stdout(stream):
-                inspection.statement_inventory(p)
     elif args.command in {"build", "focused", "full"}:
         options = argparse.ArgumentParser(prog=f"verify.py {args.command}")
         options.add_argument("--log-dir", type=Path)
