@@ -80,9 +80,9 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: .lake/build
-          key: gir-focused-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/CheckAxioms.lean', 'scripts/check_axioms.py') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-${{ steps.scope.outputs.targets_hash }}
+          key: gir-focused-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'research/contract/**', 'scripts/CheckAxioms.lean', 'scripts/check_axioms.py') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-${{ steps.scope.outputs.targets_hash }}
           restore-keys: |
-            gir-focused-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/CheckAxioms.lean', 'scripts/check_axioms.py') }}-
+            gir-focused-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'research/contract/**', 'scripts/CheckAxioms.lean', 'scripts/check_axioms.py') }}-
       - name: Check scoped proof targets
         if: steps.scope.outputs.build == 'true'
         run: |

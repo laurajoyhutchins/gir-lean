@@ -12,6 +12,7 @@ CI_ONLY = {
     "scripts/test_focused_targets.py",
 }
 OPTIONAL = "vendor/anthropic/"
+CONTRACT = "research/contract/"
 IMPORT = re.compile(r"import\s+([A-Za-z0-9_.]+)\s*")
 COMMENT = re.compile(r"/-(?![!\-]).*?-/|--[^\n]*", re.S)
 
@@ -21,7 +22,7 @@ def git(*args):
 
 
 def module(path):
-    return path.removesuffix(".lean").replace("/", ".")
+    return path.removeprefix(CONTRACT).removesuffix(".lean").replace("/", ".")
 
 
 def umbrella(source):
@@ -72,7 +73,7 @@ def select(changes, read_old, read_new, probe_exists, deleted_importers):
                 broad = True
             else:
                 targets.update(new - old)
-        elif path.endswith(".lean") and path.startswith(("GIR/", "GIRTests/")):
+        elif path.endswith(".lean") and path.startswith(("GIR/", "GIRTests/", CONTRACT)):
             if status == "D":
                 deleted.add(module(path))
             else:
@@ -113,8 +114,9 @@ def affected_consumers(targets, sources):
 
 def main():
     probe_exists = (ROOT / "vendor/anthropic/AnthropicProbe.lean").is_file()
+    contract_tests = {"CounterTests"} if (ROOT / CONTRACT / "CounterTests.lean").is_file() else set()
     if len(sys.argv) != 2:
-        print("\n".join(sorted(FULL | ({"AnthropicProbe"} if probe_exists else set()))))
+        print("\n".join(sorted(FULL | contract_tests | ({"AnthropicProbe"} if probe_exists else set()))))
         return
     base = sys.argv[1]
     # --no-renames makes a move an explicit delete plus add.
@@ -132,8 +134,10 @@ def main():
                      lambda p: (ROOT / p).read_text(), probe_exists, importers)
     sources = {module(p): (ROOT / p).read_text()
                for p in git("ls-files", "-z", "*.lean").split("\0")
-               if p and (p in ROOTS or p.startswith(("GIR/", "GIRTests/")))
+               if p and (p in ROOTS or p.startswith(("GIR/", "GIRTests/", CONTRACT)))
                and (ROOT / p).is_file()}
+    if set(targets) & (FULL | {"AnthropicProbe"}):
+        targets = sorted(set(targets) | contract_tests)
     print("\n".join(affected_consumers(targets, sources)))
 
 

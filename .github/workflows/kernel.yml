@@ -66,6 +66,7 @@ jobs:
         run: |
           set -o pipefail
           targets=(GIR GIRTests)
+          if [[ -f research/contract/CounterTests.lean ]]; then targets+=(CounterTests); fi
           if [[ -f vendor/anthropic/AnthropicProbe.lean ]]; then targets+=(AnthropicProbe); fi
           lake --rehash build "${targets[@]}" 2>&1 | tee "$RUNNER_TEMP/gir-build.log"
           git diff --exit-code -- lake-manifest.json
@@ -83,4 +84,4 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: .lake/build
-          key: gir-focused-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/CheckAxioms.lean', 'scripts/check_axioms.py') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-full
+          key: gir-focused-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'research/contract/**', 'scripts/CheckAxioms.lean', 'scripts/check_axioms.py') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-full
