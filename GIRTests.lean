@@ -20,8 +20,5 @@ import GIRTests.PolyTWitness
    re-exported through the public acceptance entry point. -/
 import GIR.Counting.OwnershipQuotient
 import GIR.Foundations.FiniteSearch
-import GIR.Algebra.RepresentedSum
-import GIR.Algebra.PolynomialMass
-import GIR.Algebra.PolynomialSupport
 import GIR.Counting.FunctionalContract
 import GIR.Counting.ZeroCapScalar
