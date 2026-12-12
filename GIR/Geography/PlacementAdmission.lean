@@ -6,18 +6,9 @@ open GIR.RobustRetrieval
 
 theorem prefix_count_mono (xs : List α) (p : α → Bool) (i j : Nat) (h : i ≤ j) :
     (xs.take i).countP p ≤ (xs.take j).countP p := by
-  induction j with
-  | zero =>
-    have he : i = 0 := by omega
-    subst i
-    exact Nat.le_refl _
-  | succ j ih =>
-    by_cases hi : i ≤ j
-    · rw [List.take_add_one,List.countP_append]
-      exact Nat.le_trans (ih hi) (Nat.le_add_right _ _)
-    · have he : i = j+1 := by omega
-      subst i
-      exact Nat.le_refl _
+  have he : (xs.take j).take i = xs.take i := by rw [List.take_take,Nat.min_eq_left h]
+  rw [← he]
+  exact (List.take_sublist i (xs.take j)).countP_le
 
 theorem prefix_rank_lt (xs : List α) (p : α → Bool) (i j : Nat)
     (hi : i < xs.length) (hij : i < j) (hp : p xs[i] = true) :
@@ -161,6 +152,61 @@ theorem place_collision_free (g k n : Nat) (rows : List (List Nat)) (hg : 0 < g)
   · intro e he; exact (pair_valid g (2*k) n rows hg hv e he).1.1
   · intro e he; exact (pair_valid g (2*k) n rows hg hv e he).2.1
 
+theorem swap_valid (s : Mask) (x y : Address) (g : Nat)
+    (hx : x.length = s.length) (hy : y.length = s.length)
+    (hxb : ∀ c ∈ x, c < g) (hyb : ∀ c ∈ y, c < g) :
+    ((swap s x y).1.length = s.length ∧ ∀ c ∈ (swap s x y).1, c < g) ∧
+    ((swap s x y).2.length = s.length ∧ ∀ c ∈ (swap s x y).2, c < g) := by
+  induction s generalizing x y with
+  | nil => cases x <;> cases y <;> simp_all [swap]
+  | cons b s ih =>
+    cases x with
+    | nil => simp at hx
+    | cons a x =>
+      cases y with
+      | nil => simp at hy
+      | cons c y =>
+        have h := ih x y (by simpa using hx) (by simpa using hy)
+          (fun z hz => hxb z (by simp [hz])) (fun z hz => hyb z (by simp [hz]))
+        have ha := hxb a (by simp)
+        have hc := hyb c (by simp)
+        cases b <;> simp [swap,h.1.1,h.2.1,ha,hc] <;> exact ⟨h.1.2,h.2.2⟩
+
+/-- Both allocated labels retain the exact address width and color domain. -/
+theorem alloc_labels_valid (xs ps : List Address) (es : List Edge) (k g : Nat) (z : Edge × Nat)
+    (hx : (pairOf xs ps z.1).1.length = 2*k ∧ ∀ c ∈ (pairOf xs ps z.1).1, c < g)
+    (hy : (pairOf xs ps z.1).2.length = 2*k ∧ ∀ c ∈ (pairOf xs ps z.1).2, c < g) :
+    let s := allocSlot xs ps es k z
+    (s.labels.1.length = 2*k ∧ ∀ c ∈ s.labels.1, c < g) ∧
+    (s.labels.2.length = 2*k ∧ ∀ c ∈ s.labels.2, c < g) := by
+  let s := allocSlot xs ps es k z
+  have hm := alloc_mask_length xs ps es k z
+  have h := swap_valid s.mask (pairOf xs ps z.1).1 (pairOf xs ps z.1).2 g
+    (hx.1.trans hm.symm) (hy.1.trans hm.symm) hx.2 hy.2
+  change (s.labels.1.length = 2*k ∧ _) ∧ (s.labels.2.length = 2*k ∧ _)
+  exact ⟨⟨h.1.1.trans hm,h.1.2⟩,⟨h.2.1.trans hm,h.2.2⟩⟩
+
+/-- The reusable structural receipt of one occupied slot. -/
+structure PlacedSlotFacts (g k : Nat) (p : Placement) (s : Slot) : Prop where
+  maskLength : s.mask.length = 2*k
+  maskWeight : weight s.mask = k
+  compatible : swap s.mask s.labels.1 s.labels.2 = pairOf p.variables p.predicates s.edge
+  leftValid : s.labels.1.length = 2*k ∧ ∀ c ∈ s.labels.1, c < g
+  rightValid : s.labels.2.length = 2*k ∧ ∀ c ∈ s.labels.2, c < g
+
+theorem place_slot_facts (g k n : Nat) (rows : List (List Nat)) (hg : 0 < g)
+    (hv : validGraph n rows = true) (s : Slot) (hs : s ∈ (place g k n rows).slots) :
+    PlacedSlotFacts g k (place g k n rows) s := by
+  rw [place_slots] at hs
+  obtain ⟨z,hz,rfl⟩ := List.mem_map.mp hs
+  have he : z.1 ∈ edges rows := by
+    rw [← List.zipIdx_map_fst 0 (edges rows)]
+    exact List.mem_map.mpr ⟨z,hz,rfl⟩
+  have h := pair_valid g (2*k) n rows hg hv z.1 he
+  have hl := alloc_labels_valid _ _ (edges rows) k g z h.1 h.2
+  exact ⟨alloc_mask_length _ _ _ _ _,alloc_mask_weight _ _ _ _ _,
+    alloc_compatible _ _ _ _ _ h.1.1 h.2.1,hl.1,hl.2⟩
+
 theorem place_admitted (g k n : Nat) (rows : List (List Nat)) (hg : 2 ≤ g) (hk : 0 < k)
     (hv : validGraph n rows = true) : placementOK n rows (place g k n rows) = true := by
   unfold placementOK
@@ -183,16 +229,9 @@ theorem place_admitted (g k n : Nat) (rows : List (List Nat)) (hg : 2 ≤ g) (hk
       List.all_eq_true.mpr (fun c hc => decide_eq_true (h.2 c hc))⟩
   · apply List.all_eq_true.mpr
     intro s hs
-    rw [place_slots] at hs
-    obtain ⟨z,hz,rfl⟩ := List.mem_map.mp hs
-    have he : z.1 ∈ edges rows := by
-      have hh := List.mem_zipIdx (show (z.1,z.2) ∈ (edges rows).zipIdx from hz)
-      simp only [Nat.zero_add,Nat.sub_zero] at hh
-      rw [hh.2.2]; exact List.getElem_mem hh.2.1
-    have h := pair_valid g (2*k) n rows (by omega) hv z.1 he
+    have h := place_slot_facts g k n rows (by omega) hv s hs
     exact Bool.and_eq_true_iff.mpr ⟨Bool.and_eq_true_iff.mpr
-      ⟨beq_iff_eq.mpr (alloc_mask_length _ _ _ _ _),beq_iff_eq.mpr (alloc_mask_weight _ _ _ _ _)⟩,
-      beq_iff_eq.mpr (alloc_compatible _ _ _ _ _ h.1.1 h.2.1)⟩
+      ⟨beq_iff_eq.mpr h.maskLength,beq_iff_eq.mpr h.maskWeight⟩,beq_iff_eq.mpr h.compatible⟩
   · apply List.all_eq_true.mpr
     intro c hc
     exact decide_eq_true (place_collision_free g k n rows (by omega) hv c hc)
@@ -219,84 +258,56 @@ theorem place_copy_capacity (g k n : Nat) (rows : List (List Nat)) (hg : 0 < g)
   have h := hn.length_le_of_subset hsub
   simpa [databaseSizeRun_eq] using h
 
-private theorem dedup_keys [BEq α] [LawfulBEq α] (xs : List α) : xs.eraseDups.Nodup := by
-  cases xs with
-  | nil => simp
-  | cons x xs =>
-    rw [List.eraseDups_cons,List.nodup_cons]
-    refine ⟨?_,dedup_keys _⟩
-    intro h
-    have h' := (List.mem_filter.mp (List.mem_eraseDups.mp h)).2
-    simp at h'
-termination_by xs.length
-decreasing_by have h := List.length_filter_le (fun b => !b == x) xs; simp; omega
-
-
 private theorem flatMap_length_const (xs : List α) (f : α → List β) (n : Nat)
     (h : ∀ x ∈ xs, (f x).length = n) : (xs.flatMap f).length = xs.length*n := by
-  induction xs with
-  | nil => simp
-  | cons x xs ih =>
-    simp only [List.flatMap_cons,List.length_append,List.length_cons,Nat.succ_mul]
-    rw [h x (by simp),ih (fun y hy => h y (by simp [hy])),Nat.add_comm]
+  rw [List.length_flatMap]
+  have he : xs.map (fun x => (f x).length) = xs.map (fun _ => n) := List.map_congr_left h
+  rw [he]
+  simp [List.map_const',List.sum_replicate_nat]
 
-/-- Proof-only finite universe of geographic labels. The allocator does not enumerate it. -/
-def addressUniverse (g : Nat) : Nat → List Address
+/-- Proof-only universe of lists of exactly j elements from a finite list. -/
+def listUniverse (A : List α) : Nat → List (List α)
   | 0 => [[]]
-  | u+1 => (List.range g).flatMap fun c => (addressUniverse g u).map (c::·)
+  | j+1 => A.flatMap fun a => (listUniverse A j).map (a::·)
+
+theorem listUniverse_length (A : List α) (j : Nat) :
+    (listUniverse A j).length = A.length^j := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    rw [listUniverse,flatMap_length_const _ _ (A.length^j) (by intro a ha; simp [ih]),
+      Nat.pow_succ,Nat.mul_comm]
+
+theorem listUniverse_complete (A : List α) (j : Nat) (xs : List α)
+    (hl : xs.length = j) (hm : ∀ x ∈ xs, x ∈ A) : xs ∈ listUniverse A j := by
+  induction j generalizing xs with
+  | zero => have h : xs = [] := List.length_eq_zero_iff.mp hl; subst xs; simp [listUniverse]
+  | succ j ih =>
+    cases xs with
+    | nil => simp at hl
+    | cons x xs =>
+      exact List.mem_flatMap.mpr ⟨x,hm x (by simp),List.mem_map.mpr
+        ⟨xs,ih _ (by simpa using hl) (fun y hy => hm y (by simp [hy])),rfl⟩⟩
+
+/-- Geographic addresses are the Cartesian universe over the color domain. -/
+def addressUniverse (g u : Nat) : List Address := listUniverse (List.range g) u
 
 theorem addressUniverse_length (g u : Nat) : (addressUniverse g u).length = g^u := by
-  induction u with
-  | zero => rfl
-  | succ u ih =>
-    rw [addressUniverse,flatMap_length_const _ _ (g^u) (by intro c hc; simp [ih]),
-      List.length_range,Nat.pow_succ,Nat.mul_comm]
+  simp [addressUniverse,listUniverse_length]
 
 theorem addressUniverse_complete (g u : Nat) (a : Address)
-    (hl : a.length = u) (hb : ∀ c ∈ a, c < g) : a ∈ addressUniverse g u := by
-  induction u generalizing a with
-  | zero => have h : a = [] := List.length_eq_zero_iff.mp hl; subst a; simp [addressUniverse]
-  | succ u ih =>
-    cases a with
-    | nil => simp at hl
-    | cons c a =>
-      apply List.mem_flatMap.mpr
-      exact ⟨c,List.mem_range.mpr (hb c (by simp)),List.mem_map.mpr
-        ⟨a,ih a (by simpa using hl) (fun x hx => hb x (by simp [hx])),rfl⟩⟩
-
-theorem swap_valid (s : Mask) (x y : Address) (g : Nat)
-    (hx : x.length = s.length) (hy : y.length = s.length)
-    (hxb : ∀ c ∈ x, c < g) (hyb : ∀ c ∈ y, c < g) :
-    ((swap s x y).1.length = s.length ∧ ∀ c ∈ (swap s x y).1, c < g) ∧
-    ((swap s x y).2.length = s.length ∧ ∀ c ∈ (swap s x y).2, c < g) := by
-  induction s generalizing x y with
-  | nil => cases x <;> cases y <;> simp_all [swap]
-  | cons b s ih =>
-    cases x with
-    | nil => simp at hx
-    | cons a x =>
-      cases y with
-      | nil => simp at hy
-      | cons c y =>
-        have h := ih x y (by simpa using hx) (by simpa using hy)
-          (fun z hz => hxb z (by simp [hz])) (fun z hz => hyb z (by simp [hz]))
-        have ha := hxb a (by simp)
-        have hc := hyb c (by simp)
-        cases b <;> simp [swap,h.1.1,h.2.1,ha,hc] <;> exact ⟨h.1.2,h.2.2⟩
+    (hl : a.length = u) (hb : ∀ c ∈ a, c < g) : a ∈ addressUniverse g u :=
+  listUniverse_complete _ _ _ hl (fun c hc => List.mem_range.mpr (hb c hc))
 
 /-- The actual maximum-count receipt is at least each occurring count. -/
 theorem fold_max_ge (xs : List Nat) (a : Nat) : a ≤ xs.foldl max a := by
-  induction xs generalizing a with
+  cases xs with
   | nil => exact Nat.le_refl _
-  | cons x xs ih => exact Nat.le_trans (Nat.le_max_left a x) (ih _)
+  | cons x xs => rw [List.foldl_max_eq_max (by simp)]; exact Nat.le_max_left _ _
 
 theorem fold_max_mem (xs : List Nat) (a x : Nat) (hx : x ∈ xs) : x ≤ xs.foldl max a := by
-  induction xs generalizing a with
-  | nil => simp at hx
-  | cons y ys ih =>
-    rcases List.mem_cons.mp hx with rfl | hx
-    · exact Nat.le_trans (Nat.le_max_right a x) (fold_max_ge ys _)
-    · exact ih _ hx
+  rw [List.foldl_max_eq_max (List.ne_nil_of_mem hx)]
+  exact Nat.le_trans (List.le_max_of_mem hx) (Nat.le_max_right _ _)
 
 theorem rank_lt_peak (xs ps : List Address) (es : List Edge) (i : Nat) (hi : i < es.length) :
     let pairs := es.map (pairOf xs ps)
@@ -366,7 +377,7 @@ theorem place_copies_bound (g k n : Nat) (rows : List (List Nat)) (hg : 0 < g)
   change (copies p).length ≤ blocks*(g^(2*k))^2
   unfold copies
   rw [List.length_map,← copyUniverse_length g (2*k) blocks]
-  apply (dedup_keys _).length_le_of_subset
+  apply (dedup_nodup _).length_le_of_subset
   intro key hkey
   obtain ⟨s,hs,rfl⟩ := List.mem_map.mp (List.mem_eraseDups.mp hkey)
   change s ∈ (place g k n rows).slots at hs
@@ -386,14 +397,10 @@ theorem place_copies_bound (g k n : Nat) (rows : List (List Nat)) (hg : 0 < g)
     apply block_lt_ceil _ _ _ _ hL
     rw [hi.2.2]
     exact rank_lt_peak xs ps (edges rows) z.2 hi.2.1
-  have hmask := alloc_mask_length xs ps (edges rows) k z
-  have hsvalid := swap_valid s.mask (pairOf xs ps z.1).1 (pairOf xs ps z.1).2 g
-    (hpair.1.1.trans hmask.symm) (hpair.2.1.trans hmask.symm) hpair.1.2 hpair.2.2
-  change (s.block,(s.labels.1,s.labels.2)) ∈ _
-  have hl : s.labels = swap s.mask (pairOf xs ps z.1).1 (pairOf xs ps z.1).2 := rfl
-  apply copyUniverse_mem g (2*k) blocks s.block s.labels.1 s.labels.2 hblock
-  · rw [hl]; exact addressUniverse_complete _ _ _ (hsvalid.1.1.trans hmask) hsvalid.1.2
-  · rw [hl]; exact addressUniverse_complete _ _ _ (hsvalid.2.1.trans hmask) hsvalid.2.2
+  have hl := alloc_labels_valid xs ps (edges rows) k g z hpair.1 hpair.2
+  exact copyUniverse_mem g (2*k) blocks s.block s.labels.1 s.labels.2 hblock
+    (addressUniverse_complete _ _ _ hl.1.1 hl.1.2)
+    (addressUniverse_complete _ _ _ hl.2.1 hl.2.2)
 
 theorem place_balance_admitted (g k n : Nat) (rows : List (List Nat)) (hg : 0 < g)
     (hv : validGraph n rows = true) : balanceOK n rows (place g k n rows) = true := by
@@ -470,30 +477,6 @@ theorem place_global_budget (g k n d a b : Nat) (rows : List (List Nat)) (hg : 0
   change (copies (place g k n rows)).length*databaseSizeRun k ≤ 4*n
   omega
 
-/-- Proof-only universe of lists of exactly j elements from a finite list. -/
-def listUniverse (A : List α) : Nat → List (List α)
-  | 0 => [[]]
-  | j+1 => A.flatMap fun a => (listUniverse A j).map (a::·)
-
-theorem listUniverse_length (A : List α) (j : Nat) :
-    (listUniverse A j).length = A.length^j := by
-  induction j with
-  | zero => rfl
-  | succ j ih =>
-    rw [listUniverse,flatMap_length_const _ _ (A.length^j) (by intro a ha; simp [ih]),
-      Nat.pow_succ,Nat.mul_comm]
-
-theorem listUniverse_complete (A : List α) (j : Nat) (xs : List α)
-    (hl : xs.length = j) (hm : ∀ x ∈ xs, x ∈ A) : xs ∈ listUniverse A j := by
-  induction j generalizing xs with
-  | zero => have h : xs = [] := List.length_eq_zero_iff.mp hl; subst xs; simp [listUniverse]
-  | succ j ih =>
-    cases xs with
-    | nil => simp at hl
-    | cons x xs =>
-      exact List.mem_flatMap.mpr ⟨x,hm x (by simp),List.mem_map.mpr
-        ⟨xs,ih _ (by simpa using hl) (fun y hy => hm y (by simp [hy])),rfl⟩⟩
-
 def typeUniverse (g u : Nat) : List (List Address) :=
   let A := addressUniverse g u
   listUniverse A 0 ++ listUniverse A 1 ++ listUniverse A 2 ++ listUniverse A 3
@@ -523,7 +506,7 @@ theorem occurring_types_bound (g u n : Nat) (rows : List (List Nat)) (hg : 0 < g
     (hv : validGraph n rows = true) :
     (rows.map (predType g u)).eraseDups.length ≤ 1+g^u+(g^u)^2+(g^u)^3 := by
   rw [← typeUniverse_length]
-  apply (dedup_keys _).length_le_of_subset
+  apply (dedup_nodup _).length_le_of_subset
   intro T hT
   obtain ⟨row,hr,rfl⟩ := List.mem_map.mp (List.mem_eraseDups.mp hT)
   have hh := List.all_eq_true.mp (Bool.and_eq_true_iff.mp hv).1 row hr
