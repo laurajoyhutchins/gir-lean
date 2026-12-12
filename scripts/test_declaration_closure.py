@@ -1,12 +1,11 @@
 """Exercise the actual audit traversal on a small imported Lean environment."""
 from pathlib import Path
 import os
-import re
 import subprocess
 import tempfile
 import unittest
 
-SOURCE = Path(__file__).with_name("DeclarationClosure.lean")
+from girtools.inspection import render
 FIXTURE = """namespace GIR
 inductive Tree where
   | leaf : Nat → Tree
@@ -24,10 +23,6 @@ end GIR
 
 class DeclarationClosure(unittest.TestCase):
     def test_imported_environment(self):
-        source = SOURCE.read_text()
-        source, n = re.subn(r"(?m)^import GIR\.[^\n]+\n(?:import GIR\.[^\n]+\n)*",
-                            "import GIR.Probe\n", source)
-        self.assertEqual(n, 1)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "GIR").mkdir()
@@ -37,10 +32,7 @@ class DeclarationClosure(unittest.TestCase):
                            cwd=root, env=env, check=True, capture_output=True)
 
             def audit(roots):
-                body, n = re.subn(r"(?s)private def auditRoots : Array Name := #\[.*?\]",
-                                  "private def auditRoots : Array Name := #[" +
-                                  ", ".join("`" + name for name in roots) + "]", source)
-                self.assertEqual(n, 1)
+                body = render("closure", ["GIR.Probe"], ["GIR.Probe"], roots)
                 (root / "Audit.lean").write_text(body)
                 return subprocess.run(["lean", "Audit.lean"], cwd=root, env=env,
                                       capture_output=True, text=True)
@@ -63,6 +55,23 @@ class DeclarationClosure(unittest.TestCase):
             missing = audit(["GIR.missing"])
             self.assertNotEqual(missing.returncode, 0)
             self.assertIn("Missing repository audit root", missing.stdout + missing.stderr)
+
+            for mode, expected in [("axioms", "Axiom audit: GIR.count_leaf"),
+                                   ("statements", '"name":"GIR.count_leaf"')]:
+                (root / "Audit.lean").write_text(render(mode, ["GIR.Probe"], ["GIR.Probe"]))
+                result = subprocess.run(["lean", "Audit.lean"], cwd=root, env=env,
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn(expected, result.stdout)
+
+            (root / "GIR/Bad.lean").write_text("axiom forbidden : False\n")
+            subprocess.run(["lean", "-o", "GIR/Bad.olean", "GIR/Bad.lean"],
+                           cwd=root, env=env, check=True, capture_output=True)
+            (root / "Audit.lean").write_text(render("axioms", ["GIR.Bad"], ["GIR.Bad"]))
+            rejected = subprocess.run(["lean", "Audit.lean"], cwd=root, env=env,
+                                      capture_output=True, text=True)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn("Unauthorized axioms", rejected.stdout + rejected.stderr)
 
 
 if __name__ == "__main__":

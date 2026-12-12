@@ -8,7 +8,8 @@ import sys
 import tempfile
 from .axioms import validate as validate_axioms
 
-from .project import ROOT
+from .project import ROOT, Project
+from .inspection import render
 
 
 def git(path, *args):
@@ -79,8 +80,7 @@ def focused_check(targets, log_dir):
     compile_targets(targets, log_dir / "complexity.log")
     with tempfile.TemporaryDirectory(prefix="gir-focused-audit-") as tmp:
         audit = Path(tmp) / "FocusedAxioms.lean"
-        audit.write_text("".join(f"import {name}\n" for name in targets) +
-                         (ROOT / "scripts/CheckAxioms.lean").read_text())
+        audit.write_text(render("axioms", targets, Project().modules))
         run_logged(["lake", "env", "lean", str(audit)], log_dir / "focused-axioms.log")
     validate_axioms([log_dir / "complexity.log", log_dir / "focused-axioms.log"])
     subprocess.run(["lake", "env", sys.executable, str(ROOT / "scripts/verify.py"),

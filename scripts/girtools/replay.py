@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 import time
 from .fixtures import run_fixtures
+from .inspection import render
 
 BAD = re.compile(r"sorryAx|declaration uses .sorry.|PANIC|invalid index")
 
@@ -126,8 +127,7 @@ def main():
         # Run executable-only tests once, against freshly elaborated modules.
         run_fixtures(env=env)
         audit = out / "AuditAxioms.lean"
-        audit.write_text("".join(f"import {name}\n" for name in order)
-                         + (ROOT / "scripts/CheckAxioms.lean").read_text())
+        audit.write_text(render("axioms", order, order))
         subprocess.run(["lean", str(audit)], env=env, check=True)
 
 

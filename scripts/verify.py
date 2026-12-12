@@ -21,13 +21,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("static", "scope", "targets", "mathlib-roots",
                         "dependency-cache", "fixtures", "replay", "offline",
-                        "build", "focused", "full", "axioms"))
+                        "build", "focused", "full", "axioms", "inspector-test", "vendor", "boundaries"))
     args, rest = parser.parse_known_args()
     sys.argv[1:] = rest
     commands = {"scope": policy.main, "targets": focused.main,
                 "mathlib-roots": project.main, "dependency-cache": build.check,
                 "fixtures": fixtures.main, "replay": replay.main,
-                "axioms": axioms.main}
+                "axioms": axioms.main, "vendor": vendor.main,
+                "boundaries": boundaries.main,
+                "inspector-test": lambda: subprocess.run(
+                    [sys.executable, str(project.ROOT / "scripts/test_declaration_closure.py")],
+                    check=True)}
     if args.command == "static":
         if rest:
             parser.error("static accepts no arguments")

@@ -177,7 +177,12 @@ def pack(a):
                     copy(obj,rel)
                     files.append(rel)
             manifest['external'][m] = {'package':owner,'source_sha256':sha(p),'objects':files}
-        copy(root/'scripts/CheckAxioms.lean','CheckAxioms.lean')
+        # Embed the shared inspector; portable replay needs no girtools package.
+        from girtools.inspection import render
+        audit = tmp/'CheckAxioms.lean'
+        audit.write_text(render("axioms", [], manifest['local_order'],
+                                template=root/'scripts/girtools/lean/Inspect.lean'))
+        manifest['files']['CheckAxioms.lean'] = sha(audit)
         copy(Path(__file__).resolve(),'offline_milestone.py')
         (tmp/'manifest.json').write_text(json.dumps(manifest,indent=2,sort_keys=True)+'\n')
         tmp.rename(dest)
