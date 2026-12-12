@@ -5,6 +5,11 @@ on:
     paths:
       - 'interop/cslib/**'
       - '.github/workflows/cslib-interop.yml'
+  pull_request:
+    branches: [proof/eth-decision-corollary]
+    paths:
+      - 'interop/cslib/**'
+      - '.github/workflows/cslib-interop.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -39,7 +44,7 @@ jobs:
         working-directory: ${{ runner.temp }}/gir-cslib
         run: |
           set -euo pipefail
-          lake build GIRCSLib.ETH
+          lake build GIRCSLib.ETH GIRCSLib.InputTests
           printf '%s\n' 'import GIRCSLib.ETH' '#check GIR.eth_is_false_cslib' '#print axioms GIR.eth_is_false_cslib' > CheckCSLib.lean
           lake env lean CheckCSLib.lean | tee "$RUNNER_TEMP/cslib-axioms.log"
           grep -F "'GIR.eth_is_false_cslib' depends on axioms: [propext, Classical.choice, Quot.sound]" "$RUNNER_TEMP/cslib-axioms.log"

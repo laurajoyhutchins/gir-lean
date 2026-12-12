@@ -68,10 +68,7 @@ private theorem raw_dense (φ : Formula) :
 
 theorem raw_frozen (φ : Formula) :
     raw (frozen φ) = (φ.numVars,guardedRaw φ) := by
-  unfold frozen guardedRaw
-  split
-  · exact raw_dense φ
-  · rfl
+  cases h : widthFlag φ <;> simp [frozen,guardedRaw,h,raw_dense,raw]
 
 theorem frozen_width (φ : Formula) : GIR.Contract.V1.width3 (frozen φ) := by
   apply (narrow_exact _).mp

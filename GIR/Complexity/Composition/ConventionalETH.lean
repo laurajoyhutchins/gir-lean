@@ -26,11 +26,13 @@ def standardCounter : Stepped Word Nat :=
   refine {
     enc := IsPolyT.enc (M := concreteCounter)
     carried := IsPolyT.carried (M := concreteCounter)
-    init := PolyT.comp (IsPolyT.init (M := concreteCounter)) standardEntry_poly
+    init := ?_
     step := IsPolyT.step (M := concreteCounter)
     out := ?_ }
-  change PolyT (fun s : concreteCounter.σ => (concreteCounter.out s).map decisionValue)
-  exact PolyT.comp (h.congr fun b => by cases b <;> rfl) (IsPolyT.out (M := concreteCounter))
+  · change PolyT (fun w : Word => concreteCounter.init (standardEntry w))
+    exact PolyT.comp (IsPolyT.init (M := concreteCounter)) standardEntry_poly
+  · change PolyT (fun s : concreteCounter.σ => (concreteCounter.out s).map decisionValue)
+    exact PolyT.comp (h.congr fun b => by cases b <;> rfl) (IsPolyT.out (M := concreteCounter))
 
 private theorem transport_body (K d : Nat) (H : Nat → Nat)
     (hr : ∀ (a : List Unit) (F : OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.RawCNF a.length),
@@ -111,12 +113,14 @@ theorem eth_is_false : ¬ Sat3.ETH_TM := by
   apply Sat3.not_ETH_TM_iff.mpr
   intro δ hδ
   obtain ⟨A,hA⟩ := ETHRate.sublinear_real_bound K d H hH (show 0 < (δ : ℝ) from hδ)
-  refine ⟨⟨P.toFinTM2,Equiv.refl Bool,Equiv.refl Bool⟩, A, fun _ => inferInstance,?_⟩
+  refine ⟨⟨P.toFinTM2,Equiv.refl Bool,Equiv.refl Bool⟩, A, fun _ => inferInstanceAs (Finite Bool),?_⟩
   intro n φ hφ
   obtain ⟨b,hb,⟨r⟩⟩ := hr n φ hφ
   refine ⟨b,hb,?_⟩
-  simpa using (show Nonempty (TM2OutputsInTime P.toFinTM2 (Sat3.enc φ) (some [b])
-    ⌊(A : ℝ)*(2 : ℝ)^((δ : ℝ)*n)⌋₊) from ⟨⟨r.toEvalsTo,r.steps_le_m.trans (hA n)⟩⟩)
+  change Nonempty (TM2OutputsInTime P.toFinTM2 ((Sat3.enc φ).map id) (some ([b].map id))
+    ⌊(A : ℝ)*(2 : ℝ)^((δ : ℝ)*n)⌋₊)
+  rw [List.map_id,List.map_id]
+  exact ⟨⟨r.toEvalsTo,r.steps_le_m.trans (hA n)⟩⟩
 
 #print axioms exists_standard_decider
 #print axioms eth_is_false
