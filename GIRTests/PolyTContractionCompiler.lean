@@ -30,7 +30,7 @@ open GIR.Algebra GIR.Algebra.OwnershipQuotient GIR.Counting GIR.Scheme GIR.Robus
 private def fixture : Scheme Nat Unit where
   width := 2
   colors := 2
-  variables := [[0,1],[1,0]]
+  «variables» := [[0,1],[1,0]]
   predicates := [[0,0]]
   incidences := [0,1]
   edge i := (0,i)
@@ -46,7 +46,7 @@ private def fixture : Scheme Nat Unit where
 #eval do
   for axis in List.range 2 do
     for cap in List.range 3 do
-      for mask in words 2 do
+      for mask in GIR.RobustRetrieval.words 2 do
         let xs := contractionWith
           (PolyTContractionTable.algebra cap axis (PolyTDensePair.radixWeights cap axis)
             (List.replicate (cells cap axis) 0)) fixture () () axis mask
