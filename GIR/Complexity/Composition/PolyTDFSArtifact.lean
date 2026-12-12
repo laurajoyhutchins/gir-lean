@@ -14,10 +14,12 @@ abbrev concreteCounter : Stepped Input Nat := counter PolyTLeafRun.concreteLeaf
   exact counterCompiler PolyTLeafRun.concreteLeaf
 
 theorem sparsifiedCounter_exact_subexponential_on_rawCNF :
-    ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
-      ∀ (a : Ambient) (F : RawCNF a.length), (∀ C ∈ F, C.length ≤ 3) →
-        concreteCounter.Runs (a,GIR.SAT.Sparsification.toGIR F)
-          (K*(a.length+2)^d*2^(H a.length)) (K*(a.length+2)^d*2^(H a.length)) (rawCount F) := by
+    UniformSubexponentialResources fun bound =>
+      ∀ (a : Ambient) (F : RawCNF a.length),
+        (∀ C ∈ F, C.length ≤ 3) →
+        concreteCounter.Runs (a, GIR.SAT.Sparsification.toGIR F)
+          (bound a.length (a.length + 2)) (bound a.length (a.length + 2))
+          (rawCount F) := by
   obtain ⟨K,d,H,hH,hr⟩ := sparsifiedCounter_exact_subexponential
   refine ⟨K,d,H,hH,?_⟩
   intro a F hw

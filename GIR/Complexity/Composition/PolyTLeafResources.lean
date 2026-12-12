@@ -47,22 +47,26 @@ def TerminalSize (C : Nat) (x : Input) : Prop :=
   let r := reduce x.1.length x.2
   r.n ≤ C*(scheduleScale x.1.length)^4*x.1.length ∧ r.formula.length ≤ 2*r.n+1
 
+/-- The prepared body counts the reduced formula exactly within the
+same original-input resource envelope used by the complete leaf. -/
 def DenseRunBound (D : DenseBody) (C : Nat) : Prop :=
-  ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
-    ∀ x : Input, validInput x.1.length x.2 = true → TerminalSize C x →
-      ∃ U V : Nat, D.Runs (expected x) U V
-        (models (reduce x.1.length x.2).n (reduce x.1.length x.2).formula).length ∧
-        U ≤ K*(size x+2)^d*2^(H x.1.length) ∧
-        V ≤ K*(size x+2)^d*2^(H x.1.length)
+  UniformSubexponentialResources fun bound =>
+    ∀ x : Input, validInput (originalVariableCount x) x.2 = true →
+      TerminalSize C x →
+      RunsWithin D (expected x)
+        (models (reduce (originalVariableCount x) x.2).n
+          (reduce (originalVariableCount x) x.2).formula).length
+        (bound (originalVariableCount x) (size x + 2))
 
 /-- The full leaf run, from unreduced terminal CNF, inherits a fixed
 polynomial times a sublinear exponential from the dense phase. -/
-theorem leaf_exact_subexponential_of_dense_bound (D : DenseBody) (C : Nat) (hd : DenseRunBound D C) :
-    ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
-      ∀ x : Input, validInput x.1.length x.2 = true → TerminalSize C x →
-        ∃ T S : Nat, (machine D).Runs x T S (models x.1.length x.2).length ∧
-          T ≤ K*(size x+2)^d*2^(H x.1.length) ∧
-          S ≤ K*(size x+2)^d*2^(H x.1.length) := by
+theorem leaf_exact_subexponential_of_dense_bound
+    (D : DenseBody) (C : Nat) (hd : DenseRunBound D C) :
+    UniformSubexponentialResources fun bound =>
+      ∀ x : Input, validInput (originalVariableCount x) x.2 = true →
+        TerminalSize C x →
+        RunsWithin (machine D) x (models (originalVariableCount x) x.2).length
+          (bound (originalVariableCount x) (size x + 2)) := by
   obtain ⟨K,d,H,hH,hp⟩ := PolyTPreparationRun.preparation_exact_subexponential
   obtain ⟨J,e,G,hG,hq⟩ := hd
   obtain ⟨B,hB,hsize⟩ := preparationInput_size

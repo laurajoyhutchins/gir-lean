@@ -56,10 +56,12 @@ private theorem countAccumulator_size_le {n : Nat} {F : TFormula n} {xs : List V
 /-- One actual executable counter, on represented width-three input, with
 uniform integer sublinear exponent and all-reachable-state size bound. -/
 theorem sparsifiedCounter_exact_subexponential :
-    ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
-      ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
-        (counter PolyTLeafRun.concreteLeaf).Runs (a,f)
-          (K*(a.length+2)^d*2^(H a.length)) (K*(a.length+2)^d*2^(H a.length)) (SAT.count F) := by
+    UniformSubexponentialResources fun bound =>
+      ∀ (a : Ambient) (f : Formula) (F : TFormula a.length),
+        represented f F → SAT.WidthAtMost 3 F →
+        (counter PolyTLeafRun.concreteLeaf).Runs (a, f)
+          (bound a.length (a.length + 2)) (bound a.length (a.length + 2))
+          (SAT.count F) := by
   obtain ⟨K,d,H,hH,hleaf⟩ := PolyTLeafRun.geographicLeaf_exact_subexponential (4*256^2)
   have hP : PB (fun n => visitPolynomial n + visitSizeBound n + (n+2)) :=
     PB.add (PB.add visitPolynomial_poly visitSizeBound_poly) (PB.add PB.id' (PB.const 2))

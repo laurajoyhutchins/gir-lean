@@ -15,6 +15,14 @@ abbrev Input := Ambient × Formula
 abbrev Frontier := Ambient × Nat × List Formula
 abbrev Visit := Ambient × Nat × Formula × List Formula
 
+/-- Named views of the existing compiler-supported tuple representation. -/
+namespace Visit
+abbrev originalVariables (x : Visit) : Ambient := x.1
+abbrev threshold (x : Visit) : Nat := x.2.1
+abbrev formula (x : Visit) : Formula := x.2.2.1
+abbrev pendingFormulas (x : Visit) : List Formula := x.2.2.2
+end Visit
+
 def fromFrontier (x : Frontier) : Option Visit :=
   x.2.2.head?.elim none (fun f => some (x.1,x.2.1,f,x.2.2.tail))
 

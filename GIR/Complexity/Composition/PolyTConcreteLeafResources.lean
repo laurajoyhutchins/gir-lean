@@ -69,11 +69,11 @@ theorem denseCounter_exact_subexponential (C : Nat) : DenseRunBound concreteDens
 /-- Complete concrete leaf run with uniform subexponential step and
 all-reachable-state size bounds, including preparation and multiplicity. -/
 theorem geographicLeaf_exact_subexponential (C : Nat) :
-    ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
-      ∀ x : Input, validInput x.1.length x.2 = true → TerminalSize C x →
-        ∃ T S : Nat, concreteLeaf.Runs x T S (models x.1.length x.2).length ∧
-          T ≤ K*(size x+2)^d*2^(H x.1.length) ∧
-          S ≤ K*(size x+2)^d*2^(H x.1.length) :=
+    UniformSubexponentialResources fun bound =>
+      ∀ x : Input, validInput (originalVariableCount x) x.2 = true →
+        TerminalSize C x →
+        RunsWithin concreteLeaf x (models (originalVariableCount x) x.2).length
+          (bound (originalVariableCount x) (size x + 2)) :=
   leaf_exact_subexponential_of_dense_bound concreteDense C (denseCounter_exact_subexponential C)
 
 #print axioms occurrence_models_eq_modelCount

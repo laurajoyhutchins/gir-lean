@@ -105,11 +105,8 @@ its exact model count. One sublinear exponent and fixed polynomial bound
 both the stepped time and the sizes of all reachable states.
 The typed input is transported only in the proof, not in the executable. -/
 theorem wordCounter_exact_subexponential_on_width3 :
-    ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
-    ∀ F : CNF, width3 F → ∃ T S,
-      wordCounter.Runs (encodeCNF F) T S (cnfCount F) ∧
-      T ≤ K*(F.n+(encodeCNF F).length+3)^d*2^(H F.n) ∧
-      S ≤ K*(F.n+(encodeCNF F).length+3)^d*2^(H F.n) := by
+    ExactSubexponentialOn wordCounter width3 encodeCNF cnfCount
+      CNF.n (fun F => F.n + (encodeCNF F).length + 3) := by
   obtain ⟨K,d,H,hH,hr⟩ := sparsifiedCounter_exact_subexponential_on_rawCNF
   refine ⟨K+1,d,H,hH,?_⟩
   intro F hw

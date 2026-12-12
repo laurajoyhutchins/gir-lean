@@ -12,6 +12,14 @@ open PolyTPlacementArithmetic PolyTScheduledWidth
 
 set_option maxHeartbeats 150000
 abbrev Input := Ambient × Ambient × GIR.CNF.Formula
+
+/-- The original declared dimension, before occurrence copying. -/
+abbrev originalVariableCount (x : Input) : Nat := x.1.length
+
+/-- The dimension of the reduced geographic instance. -/
+abbrev reducedVariableCount (x : Input) : Nat := x.2.1.length
+
+abbrev reducedFormula (x : Input) : GIR.CNF.Formula := x.2.2
 abbrev Params := Nat × List Unit × Ambient × GIR.CNF.Formula × Nat
 abbrev PreparedData := PlacementData × List Mask × List (List SlotData) × List IncidenceData × Nat
 abbrev Output := PreparedData × Nat
