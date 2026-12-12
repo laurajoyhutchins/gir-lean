@@ -1,12 +1,10 @@
 import GIR
 
-/-! Check that the minimal public entry point still exposes the frozen
-machine, its acceptance theorem and the existential headline theorem without auxiliary imports. -/
-
 #check GIR.Complexity.PolyTFinalTheorem.theMachine
 #check GIR.Complexity.PolyTFinalTheorem.theMachine_accepts
-
 #check GIR.Complexity.PolyTFinalTheorem.exists_subexponential_countSAT
+#check GIR.Complexity.ETHCorollary.exists_subexponential_decideSAT
+#check GIR.Complexity.ETHCorollary.not_ETH
 
 open GIR.Contract.V1 in
 example : ∃ M : Program, ExactOn M (fun _ => True) ∧ UniformOn M width3 :=
