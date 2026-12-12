@@ -18,11 +18,9 @@ private theorem markedUnsatisfied_atOne (s : Scheme I H) (n cap : Nat) (f : GIR.
     (i : I) (hi : i ∈ s.incidences) (x : Nat → Bool) :
     atOne (markedUnsatisfied s (s.advice x) a i x) =
       if x (s.edge i).2 == s.positive i then 0 else 1 := by
-  have hd := h.exactDecode x i hi a ha
   have he : atOne (markedDecoder s (s.advice x) a i x) =
       (if x (s.edge i).2 then 1 else 0) := by
-    rw [markedDecoder,add_atOne]
-    exact hd
+    simpa only [markedDecoder,add_atOne] using h.exactDecode x i hi a ha
   cases hp : s.positive i <;> cases hx : x (s.edge i).2 <;>
     simp [markedUnsatisfied,hp,hx,add_atOne,scalar_atOne,atOne_neg_exact,he]
 
@@ -81,8 +79,8 @@ private theorem row_truth (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
   rw [List.any_eq_true,List.any_eq_true]
   constructor
   · rintro ⟨i,hi,ht⟩
-    refine ⟨((s.edge i).2,s.positive i),?_ ,ht⟩
-    exact (row_literal_membership s n cap f h row hr _).mp ⟨i,hi,rfl⟩
+    exact ⟨((s.edge i).2,s.positive i),
+      (row_literal_membership s n cap f h row hr _).mp ⟨i,hi,rfl⟩, ht⟩
   · rintro ⟨l,hl,ht⟩
     obtain ⟨i,hi,he⟩ := (row_literal_membership s n cap f h row hr l).mpr hl
     exact ⟨i,hi,by simpa [← he] using ht⟩
@@ -169,11 +167,9 @@ theorem countWithScheme_eq_modelCount (s : Scheme I H) (n cap : Nat) (f : GIR.CN
       exact (h.endpoints i (List.mem_filter.mp hi).1).2
     apply Bool.eq_iff_iff.mpr
     simp only [List.all_eq_true,List.any_eq_true]
-    constructor <;> intro hsat row hr
-    · obtain ⟨l,hl,hval⟩ := hsat row hr
-      exact ⟨l,hl,by rw [← wordAssignment_at s w hmem l.1 (hindices row hr l hl)]; exact hval⟩
-    · obtain ⟨l,hl,hval⟩ := hsat row hr
-      exact ⟨l,hl,by rw [wordAssignment_at s w hmem l.1 (hindices row hr l hl)]; exact hval⟩
+    constructor <;> intro hsat row hr <;>
+      obtain ⟨l,hl,hval⟩ := hsat row hr <;>
+      exact ⟨l,hl,by simpa only [wordAssignment_at s w hmem l.1 (hindices row hr l hl)] using hval⟩
   calc
     _ = ((words s.variables.length).map fun w =>
         if f.all (fun row => row.any fun l => w[l.1]! == l.2) then (1 : Int) else 0).sum := by
@@ -193,8 +189,7 @@ theorem countWithScheme_nonnegative (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.
 theorem countWithScheme_toNat_eq_modelCount (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) :
     (countWithScheme s cap).toNat = GIR.CNF.modelCount n f := by
-  rw [countWithScheme_eq_modelCount s n cap f h]
-  simp
+  simp [countWithScheme_eq_modelCount s n cap f h]
 
 #print axioms markedReference_atOne_eq_satisfactionIndicator
 #print axioms countWithScheme_eq_modelCount
