@@ -3,6 +3,7 @@ from collections import deque
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from graphlib import TopologicalSorter
 from mathlib_imports import imports as parse_imports
+import heapq
 import json
 import os
 from pathlib import Path
@@ -10,22 +11,52 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
+from run_fixtures import run_fixtures
 
 ROOT = Path(__file__).resolve().parents[1]
 BAD = re.compile(r"sorryAx|declaration uses .sorry.|PANIC|invalid index")
 
 
-def replay_graph(graph, check, jobs):
-    """Release a module only after every local prerequisite succeeded."""
+def build_timings(path):
+    """Read Lake's recorded build durations; missing/replayed modules use unit cost."""
+    if not path:
+        return {}
+    pattern = re.compile(r"Built ([^\s]+) \((?:(\d+)m\s*)?(\d+(?:\.\d+)?)(ms|s)\)")
+    result = {}
+    for name, minutes, value, unit in pattern.findall(Path(path).read_text()):
+        result[name] = max(0.001, 60 * int(minutes or 0) + float(value) / (1000 if unit == "ms" else 1))
+    return result
+
+
+def critical_path_weights(graph, durations=None):
+    """Weighted longest path from each module to a downstream replay consumer."""
+    durations = durations or {}
+    order = list(TopologicalSorter(graph).static_order())
+    tail = dict.fromkeys(order, 0.0)
+    score = {}
+    for name in reversed(order):
+        score[name] = durations.get(name, 1.0) + tail[name]
+        for dep in graph[name]:
+            tail[dep] = max(tail[dep], score[name])
+    return score
+
+
+def replay_graph(graph, check, jobs, durations=None):
+    """Prioritize the critical path without relaxing dependency or failure ordering."""
+    if jobs < 1:
+        raise ValueError("Replay worker count must be positive")
+    priority = critical_path_weights(graph, durations)
     sorter = TopologicalSorter(graph)
     sorter.prepare()
-    ready = deque()
+    ready = []
     running = {}
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         while sorter.is_active():
-            ready.extend(sorted(sorter.get_ready()))
+            for name in sorter.get_ready():
+                heapq.heappush(ready, (-priority[name], name))
             while ready and len(running) < jobs:
-                name = ready.popleft()
+                _, name = heapq.heappop(ready)
                 running[pool.submit(check, name)] = name
             if not running:
                 raise RuntimeError("Replay scheduler stalled")
@@ -122,17 +153,22 @@ def main():
             source, source_root, options = sources[name]
             with lock:
                 print(f"Starting {name}", flush=True)
+            started = time.monotonic()
             result = subprocess.run(
                 ["lean", f"--root={source_root}", *options, "-o", str(target), str(source)], env=env,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             with lock:
-                print(f"Checking {name}", flush=True)
+                print(f"Checking {name} ({time.monotonic() - started:.3f}s)", flush=True)
                 print(result.stdout, end="", flush=True)
             if result.returncode or BAD.search(result.stdout) or not target.is_file():
                 raise RuntimeError(f"Fresh kernel replay failed: {name}")
 
         print(f"Replaying {len(graph)} modules with {jobs} workers", flush=True)
-        replay_graph(graph, check, jobs)
+        durations = build_timings(os.environ.get("GIR_BUILD_LOG"))
+        print(f"Loaded {len(durations)} Lake timing estimates", flush=True)
+        replay_graph(graph, check, jobs, durations)
+        # Run executable-only tests once, against freshly elaborated modules.
+        run_fixtures(env=env)
         audit = out / "AuditAxioms.lean"
         audit.write_text("".join(f"import {name}\n" for name in order)
                          + (ROOT / "scripts/CheckAxioms.lean").read_text())

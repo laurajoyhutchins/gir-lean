@@ -77,6 +77,7 @@ jobs:
       - name: Replay kernel checks and differential fixtures
         env:
           GIR_REPLAY_JOBS: '2'
+          GIR_BUILD_LOG: ${{ runner.temp }}/gir-build.log
         run: |
           set -o pipefail
           bash scripts/check.sh 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"

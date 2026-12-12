@@ -3,7 +3,8 @@ import threading
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from replay import replay_graph, expand_local_graph
+from replay import replay_graph, expand_local_graph, critical_path_weights, build_timings
+from run_fixtures import select_fixtures
 
 
 class ReplayTests(unittest.TestCase):
@@ -62,6 +63,26 @@ class ReplayTests(unittest.TestCase):
             replay_graph(graph, seen.append, 1)
             self.assertLess(seen.index("Compiler"), seen.index("Contract"))
             self.assertLess(seen.index("Contract"), seen.index("GIR"))
+
+    def test_critical_path_priority(self):
+        graph = {"A": [], "B": [], "C": ["B"], "D": ["C"]}
+        seen = []
+        replay_graph(graph, seen.append, 1, {"A": 2, "B": 1, "C": 4, "D": 8})
+        self.assertEqual(seen, ["B", "C", "D", "A"])
+        self.assertEqual(critical_path_weights(graph)["B"], 3)
+
+    def test_lake_timing_units(self):
+        with TemporaryDirectory() as tmp:
+            log = Path(tmp) / "build.log"
+            log.write_text("Built A (1m 22s)\nBuilt B (955ms)\nBuilt C (2.3s)\nReplayed D\n")
+            self.assertEqual(build_timings(log), {"A": 82, "B": 0.955, "C": 2.3})
+        self.assertEqual(build_timings(None), {})
+
+    def test_fixture_selection(self):
+        self.assertEqual(len(select_fixtures()), 2)
+        self.assertEqual(len(select_fixtures({"GIRTests"})), 2)
+        self.assertEqual(select_fixtures({"GIRTests.Geographic"}), [("GIRTests.Geographic", "runChecks")])
+        self.assertEqual(select_fixtures({"GIR.Algebra.Polynomial"}), [])
 
     def test_cycle_rejected(self):
         with self.assertRaises(ValueError):
