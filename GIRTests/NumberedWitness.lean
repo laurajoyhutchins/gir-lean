@@ -1,4 +1,4 @@
-import GIR.Complexity.Composition.NumberedGIRCompiler
+import GIR.Complexity.Composition.NumberedSparsification
 import GIR.Complexity.Composition.ConstructiveHost
 
 namespace GIRTests.NumberedWitness
