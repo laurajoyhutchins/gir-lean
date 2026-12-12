@@ -41,6 +41,12 @@ def requires_kernel(paths, read):
             return True
         if path in PRESENTATION or path in ROUTER:
             continue
+        # Independent experiment code is covered by its own smoke workflow.
+        if path.startswith("experiments/") and path.endswith((".py", ".md")):
+            continue
+        if path in {"research/README.md", "research/contract/README.md",
+                    ".github/workflows/experiments.yml"}:
+            continue
         if path.startswith("blueprint/site/"):
             continue
         if path.startswith("docs/") and path.endswith(".md") and not path.startswith(("docs/verification/", "docs/milestones/")):
