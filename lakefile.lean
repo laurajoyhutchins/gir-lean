@@ -4,7 +4,7 @@ open Lake DSL
 package gir
 
 require mathlib from git
-  "https://github.com/leanprover-community/mathlib4.git" @ "d13f23b723b8a846827a245b89c10fc7d3f11612"
+  "https://github.com/leanprover-community/mathlib4.git" @ "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
 
 /-- Local, immutable proof support; no external research repository dependency. -/
 lean_lib OAI where
