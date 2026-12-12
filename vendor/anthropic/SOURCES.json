@@ -210,6 +210,13 @@
       "patchedBlob": "3ad45139a6dec6c2a3d2158d524b6827d763e8a8",
       "archive": "vendor/anthropic/provenance/List1b.lean.txt",
       "description": "Lean 4.36.0: replace failing fun_prop inference for equality decision with explicit composition of existing polynomial-time lemmas, mirroring GIR's PolyTWitnessListMore.eqStep_poly. Statement and executable definition unchanged."
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Lib/Nat1.lean",
+      "originalBlob": "0394df48b890544f55fbc5b8eadc7751e24dc0ce",
+      "patchedBlob": "56ea8d5cfa0491fa90239908114068e40bcac3ca",
+      "archive": "vendor/anthropic/provenance/Nat1.lean.txt",
+      "description": "Lean 4.36.0: replace fun_prop equality-decision inference with explicit composition of existing bits and decide_eq lemmas. No statement or executable definition changed."
     }
   ]
 }
