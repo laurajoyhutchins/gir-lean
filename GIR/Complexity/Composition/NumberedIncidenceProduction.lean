@@ -60,6 +60,22 @@ def blockData_numbered : NumberedPolyTWitness blockData := by
     (NumberedPolyTWitness.comp (g := fun q : BlockInput × SlotData => (q.1.1,q.1.2.1,q.1.2.2,q.2)) rowData_numbered (by numbered_fun))
     (by numbered_fun)
 
+/-- Retain the numbered witness of the actual first-occurrence grouping.
+The key order and filter are identical to copiesData_poly. -/
+def copiesData_numbered : NumberedPolyTWitness copiesData := by
+  let hk : NumberedPolyTWitness dataKey := by unfold dataKey; numbered_fun
+  let hm : NumberedPolyTWitness (fun ss : List SlotData => ss.map dataKey) :=
+    NumberedPolyTWitness.map (f := fun (_ : List SlotData) s => dataKey s)
+      (NumberedPolyTWitness.comp hk NumberedPolyTWitness.id'.snd) NumberedPolyTWitness.id'
+  let hd : NumberedPolyTWitness (fun ss : List SlotData => (ss.map dataKey).eraseDups) :=
+    NumberedPolyTWitness.eraseDups hm
+  let ht : NumberedPolyTWitness (fun p : (List SlotData × (Nat × Pair)) × SlotData => dataKey p.2 == p.1.2) :=
+    NumberedPolyTWitness.beq' (NumberedPolyTWitness.comp hk NumberedPolyTWitness.id'.snd)
+      NumberedPolyTWitness.id'.fst.snd
+  let hf : NumberedPolyTWitness (fun p : List SlotData × (Nat × Pair) => p.1.filter (fun s => dataKey s == p.2)) :=
+    NumberedPolyTWitness.filter ht NumberedPolyTWitness.id'.fst
+  exact NumberedPolyTWitness.map hf hd
+
 def incidencesData_numbered : NumberedPolyTWitness incidencesData := by
   unfold incidencesData
   exact NumberedPolyTWitness.flatMap (f := fun (p : Input) (b : List SlotData × Nat) => blockData (p.1,b))

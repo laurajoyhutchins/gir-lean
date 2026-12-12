@@ -9,8 +9,8 @@ private def skip2Labels : LabelCode skip2.Λ := sum unit unit
 private def skip2Program := program skip2 skip2Labels
 
 #guard skip2Labels.count == 2
-#guard skip2Labels.equiv (.inl () : skip2.Λ) == 0
-#guard skip2Labels.equiv (.inr () : skip2.Λ) == 1
+#guard (skip2Labels.equiv (.inl () : skip2.Λ)).val == 0
+#guard (skip2Labels.equiv (.inr () : skip2.Λ)).val == 1
 #guard skip2Program.labelMax == 1
 #guard prologue.count == 5
 #guard output.count == 4
@@ -49,9 +49,9 @@ private def echo : Stepped Word Word where
   step := id
   out := some
 
-private def echoInit : NumberedPolyTWitness echo.init := NumberedPolyTWitness.id'
-private def echoStep : NumberedPolyTWitness echo.step := NumberedPolyTWitness.id'
-private def echoResult : NumberedPolyTWitness echo.out :=
+private def echoInit : NumberedPolyTWitness (id : Word → Word) := NumberedPolyTWitness.id'
+private def echoStep : NumberedPolyTWitness (id : Word → Word) := NumberedPolyTWitness.id'
+private def echoResult : NumberedPolyTWitness (some : Word → Option Word) :=
   NumberedPolyTWitness.some' NumberedPolyTWitness.id'
 
 private def echoNumbered : NumberedStepped echo where

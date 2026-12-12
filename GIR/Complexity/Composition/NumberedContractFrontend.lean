@@ -35,11 +35,12 @@ def project_numbered : NumberedPolyTWitness project := by
         (reverse (snd id')))
       (reverse (snd (snd (snd (snd (snd (snd id'))))))))
 
-def parse_numbered : NumberedPolyTWitness parse :=
-  comp project_numbered
-    (foldl_add (g := fun (_ : Word) => scan) id' (const initial)
+def parse_numbered : NumberedPolyTWitness parse := by
+  let h : NumberedPolyTWitness (fun w : Word => w.foldl scan initial) :=
+    foldl_add (g := fun (_ : Word) => scan) id' (const initial)
       (comp scan_numbered (snd id')) (PBWitness.const 40)
-      (fun _ s b _ => scan_growth s b))
+      (fun _ s b _ => scan_growth s b)
+  exact comp (g := fun w : Word => w.foldl scan initial) project_numbered h
 
 def narrow_numbered : NumberedPolyTWitness narrow :=
   all (decide_le (length (snd id')) (const 3)) (snd id')
@@ -65,13 +66,19 @@ def expand_numbered : NumberedPolyTWitness expand :=
   flatMap (cons' (cons' (const false) (snd id'))
     (cons' (cons' (const true) (snd id')) (const []))) id'
 
-def wide_numbered : NumberedStepped wide where
-  enc := inferInstanceAs (Enc WideState)
-  carried := inferInstanceAs (Carried WideState)
-  init := prodMk id' (prodMk (fst id') (const [[]]))
-  step := prodMk (fst id') (prodMk (pred (fst (snd id'))) (comp expand_numbered (snd (snd id'))))
-  out := ite' (decide_eq (fst (snd id')) (const 0))
-    (some' (comp tally_numbered (prodMk (fst id') (snd (snd id'))))) (const none)
+def wide_numbered : NumberedStepped wide := by
+  refine { enc := inferInstanceAs (Enc WideState),
+    carried := inferInstanceAs (Carried WideState), init := ?_, step := ?_, out := ?_ }
+  · change NumberedPolyTWitness wideInit
+    exact prodMk id' (prodMk (fst id') (const [[]]))
+  · change NumberedPolyTWitness wideStep
+    unfold wideStep
+    exact prodMk (fst id') (prodMk (pred (fst (snd id'))) (comp expand_numbered (snd (snd id'))))
+  · change NumberedPolyTWitness wideOut
+    unfold wideOut
+    exact ite' (decide_eq (fst (snd id')) (const 0))
+      (some' (comp (g := fun s : WideState => (s.1,s.2.2)) tally_numbered
+        (prodMk (fst id') (snd (snd id'))))) (const none)
 
 end GIR.Complexity.RawCounter
 
