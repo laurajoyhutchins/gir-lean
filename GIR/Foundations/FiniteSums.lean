@@ -24,16 +24,16 @@ theorem sum_map_zero (xs : List α) : (xs.map fun _ => (0 : β)).sum = 0 := by
   | cons x xs ih => simp [ih,Std.LawfulLeftIdentity.left_id]
 
 omit [Std.Associative (fun x y : β => x + y)] [Std.Commutative (fun x y : β => x + y)] in
-private theorem sum_single (ks : List Nat) (a : Nat) (v : β)
+private theorem sum_single [BEq κ] [LawfulBEq κ] (ks : List κ) (a : κ) (v : β)
     (hn : ks.Nodup) (hm : a ∈ ks) :
-    (ks.map fun i => if a = i then v else 0).sum = v := by
+    (ks.map fun i => if a == i then v else 0).sum = v := by
   induction ks with
   | nil => simp at hm
   | cons i ks ih =>
     have hh := List.nodup_cons.mp hn
     by_cases h : a = i
     · subst i
-      have he : (ks.map fun i => if a = i then v else 0) = ks.map (fun _ => (0 : β)) := by
+      have he : (ks.map fun i => if a == i then v else 0) = ks.map (fun _ => (0 : β)) := by
         apply List.map_congr_left
         intro i hi
         have hne : a ≠ i := fun h => hh.1 (h ▸ hi)
@@ -44,7 +44,7 @@ private theorem sum_single (ks : List Nat) (a : Nat) (v : β)
 
 /-- Partition by a duplicate-free key domain. Every occurrence retains its
     original weight, including repeated entries and negative weights. -/
-theorem sum_partition (xs : List α) (ks : List Nat) (key : α → Option Nat)
+theorem sum_partition [BEq κ] [LawfulBEq κ] (xs : List α) (ks : List κ) (key : α → Option κ)
     (f : α → β) (hn : ks.Nodup)
     (hm : ∀ x ∈ xs, ∃ k ∈ ks, key x = some k) :
     (ks.map fun j => ((xs.filter fun x => key x == some j).map f).sum).sum = (xs.map f).sum := by
@@ -54,7 +54,7 @@ theorem sum_partition (xs : List α) (ks : List Nat) (key : α → Option Nat)
     obtain ⟨k,hk,he⟩ := hm x (by simp)
     have hr := ih (fun y hy => hm y (by simp [hy]))
     have hh : (ks.map fun j => (((x::xs).filter fun y => key y == some j).map f).sum) =
-        ks.map (fun j => (if k = j then f x else 0) + ((xs.filter fun y => key y == some j).map f).sum) := by
+        ks.map (fun j => (if k == j then f x else 0) + ((xs.filter fun y => key y == some j).map f).sum) := by
       apply List.map_congr_left
       intro j _
       by_cases h : k = j <;> simp [he,h,Std.LawfulLeftIdentity.left_id]
