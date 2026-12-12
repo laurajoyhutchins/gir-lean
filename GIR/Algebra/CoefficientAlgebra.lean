@@ -234,7 +234,7 @@ def coefficientClass (p : Poly) : CoefficientClass := Quotient.mk _ p
 
 theorem coefficientClass_eq_iff (p q : Poly) :
     coefficientClass p = coefficientClass q ↔ PolyEq p q :=
-  ⟨Quotient.exact, Quotient.sound⟩
+  ⟨fun h => Quotient.exact h, fun h => Quotient.sound (s := coefficientSetoid) h⟩
 
 instance : Mul CoefficientClass where
   mul x y := Quotient.liftOn₂ x y (fun p q => coefficientClass (mul p q))
