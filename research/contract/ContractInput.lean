@@ -156,8 +156,10 @@ theorem binaryAux_value (fuel n : Nat) (h : n < 2 ^ fuel) :
     · have hd : n / 2 < 2 ^ fuel := by rw [pow_succ] at h; omega
       simp only [binaryAux, beq_iff_eq, hn, ite_false, ofWord, signBit, ih _ hd]
       rcases Nat.mod_two_eq_zero_or_one n with h0 | h1
-      · simp [h0] <;> omega
-      · simp [h1] <;> omega
+      · simp [h0]
+        omega
+      · simp [h1]
+        omega
 
 @[simp] theorem binaryIndex_value (n : Nat) :
     ofWord (binaryAux (Nat.size n) n) = n :=

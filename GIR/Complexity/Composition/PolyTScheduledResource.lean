@@ -2,6 +2,7 @@ import GIR.Complexity.Composition.PolyTScheduledDimensions
 import GIR.Complexity.Geography.PolyTPreparationResources
 import GIR.Complexity.Composition.PolyTConcreteLeaf
 import GIR.Complexity.Representation.EncodedSize
+import GIR.Complexity.Asymptotics.PolynomialEnvelope
 
 /-! Turn the actual scheduled numerical allowances into a single fixed
 polynomial times a sublinear exponential. The materialized preparation
@@ -64,18 +65,8 @@ theorem scheduled_dimensions_subexponential (C : Nat) :
     exact scheduled_physical_dimensions C n N x.2.2 hx hv
   have hbound : (size q+size (radices q)+7)*(2^(4*structuralExponent C n)+1) ≤ R Z :=
     Nat.mul_le_mul (Nat.add_le_add_right (Nat.add_le_add hsize hr) 7) (Nat.add_le_add_right hV 1)
-  have hpow : Z+1 ≤ (size x+2)*2^(J n) := by
-    have hp := Nat.mul_le_mul_left (size x+1) (Nat.two_pow_pos (J n))
-    rw [Nat.mul_one] at hp
-    change size x+2^(J n)+1 ≤ (size x+2)*2^(J n)
-    rw [show size x+2 = (size x+1)+1 by omega,Nat.add_mul,Nat.one_mul]
-    omega
   apply physical_mono hphys
-  calc
-    _ ≤ R Z := hbound
-    _ ≤ d*(Z+1)^d := hd Z
-    _ ≤ d*((size x+2)*2^(J n))^d := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hpow _)
-    _ = _ := by rw [Nat.mul_pow,← Nat.pow_mul,Nat.mul_comm (J n) d,Nat.mul_assoc]
+  exact hbound.trans ((hd Z).trans (polynomial_exponential_sum d d (size x) (J n)))
 
 #print axioms scheduled_dimensions_subexponential
 end GIR.Complexity.PolyTDenseTraversal
