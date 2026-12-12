@@ -1,4 +1,4 @@
-import ContractGIRBridge
+import GIR.Complexity.Composition.ContractGIRBridge
 open GIR.Contract.V1 Groundwork
 open GIR.Complexity.ContractInput GIR.Complexity.RawCounter
 open GIR.Complexity.ContractGIRBridge

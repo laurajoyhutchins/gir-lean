@@ -1,4 +1,4 @@
-import OrientationFixtures
+import GIRTests.Contract.Orientation
 
 /-! Candidate contract boundary checks. These are finite tests, not the
     acceptance theorem or the independent checker. -/

@@ -1,4 +1,6 @@
 import GIRTests.PublicRoot
+import GIRTests.Contract.Checks
+import GIRTests.Contract.Counter
 import GIRTests.AbstractScheme
 import GIRTests.Geographic
 import GIRTests.GenericCorrectness

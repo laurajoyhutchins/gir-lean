@@ -1,5 +1,7 @@
 # Final-theorem dependency inventory
 
+> Historical dependency inventory; source locations and status below refer to the recorded revisions, not current main. See the [current reviewer guide](REVIEW.md) and [historical evidence index](verification/historical/README.md).
+
 Basis: #251 at `594afa76afe2e3577d544ebf983a7e1becaa3677`; #244 at `d1a11f4b7dc5cf921a37d995efb0cc2b6eddc3d3`. This is a source audit, not a qualification receipt. Preserve the existing completion ledger and acceptance contract; do not introduce a second proof hierarchy.
 
 ## Roots that actually exist

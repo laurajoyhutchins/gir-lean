@@ -16,7 +16,8 @@ allowed = {
     "Geography": {"Geography", "Scheme", "RobustRetrieval", "Algebra", "CNF", "Foundations"},
     "Counting": {"Counting", "Scheme", "Geography", "RobustRetrieval", "Algebra", "CNF", "Foundations"},
     "SAT": {"SAT", "CNF", "Foundations", "Algebra"},
-    "Complexity": {"Complexity", "SAT", "Counting", "Geography", "Scheme", "RobustRetrieval", "Algebra", "CNF", "Foundations", "Results"},
+    "Contract": {"Contract"},
+    "Complexity": {"Contract", "Complexity", "SAT", "Counting", "Geography", "Scheme", "RobustRetrieval", "Algebra", "CNF", "Foundations", "Results"},
     "Results": {"Results", "Scheme", "SAT", "Counting", "Geography", "RobustRetrieval", "Algebra", "CNF", "Foundations"},
 }
 def group(m):
@@ -36,6 +37,10 @@ for module, path in modules.items():
 deps = {}
 for module, path in modules.items():
     imports = re.findall(r"^\s*(?:(?:public|private|meta)\s+)*import\s+(?:all\s+)?([\w.]+)", path.read_text(), re.M)
+    legacy_contract = {"FrozenContract", "ContractInput", "FinalAcceptance", "RawCounter",
+                       "ContractGIRBridge", "CounterTests", "OrientationFixtures", "ContractChecks"}
+    if legacy_contract.intersection(imports):
+        raise SystemExit(f"Legacy research contract import: {module}")
     if "Mathlib" in imports:
         raise SystemExit(f"Root Mathlib import: {module}")
     if "Mathlib.Tactic" in imports:

@@ -55,7 +55,6 @@ def project_sources(graph):
         register(path, vendor, oai_options)
     for directory, options in (
         (vendor / "anthropic", ("-DautoImplicit=false", "-DrelaxedAutoImplicit=false")),
-        (ROOT / "research/contract", ()),
     ):
         for path in sorted(directory.rglob("*.lean")):
             register(path, directory, options)

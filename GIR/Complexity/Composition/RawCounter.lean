@@ -1,5 +1,5 @@
-import ContractInput
-import FinalAcceptance
+import GIR.Contract.Encoding
+import GIR.Complexity.Composition.Acceptance
 import StepMachines.Prog.Stepped
 
 /-! The raw-input entry point and wider-CNF branch of the acceptance counter.
