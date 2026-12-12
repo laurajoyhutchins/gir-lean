@@ -80,16 +80,20 @@ theorem foldWhile_addressCode {α β γ τ : Type} [HasSize τ] [HasSize γ]
   have ha : Function.Injective address := by
     intro i j he
     have hh := blockCode_injective bs (B+1) hb he
-    exact Fin.ext (congrArg Fin.val hh)
+    exact Fin.ext (congrArg (fun k : Fin bs.sum => k.val) hh)
   let e := Fintype.equivFin (Fin bs.length × Fin (B+1))
   have hc : ∃ code : Fin zs.length → Fin (xs.length*(B+1)),
       Function.Injective code := by
-    have he : Function.Injective (fun i => e (address i)) :=
-      e.injective.comp ha
-    simpa [Fintype.card_prod,bs] using
-      (show ∃ code : Fin zs.length →
-        Fin (Fintype.card (Fin bs.length × Fin (B+1))), Function.Injective code from
-          ⟨fun i => e (address i),he⟩)
+    have hcard : Fintype.card (Fin bs.length × Fin (B+1)) =
+        xs.length * (B+1) := by
+      rw [Fintype.card_prod, Fintype.card_fin, Fintype.card_fin]
+      have hlen' : bs.length = xs.length := List.length_map _
+      rw [hlen']
+    refine ⟨fun i => Fin.cast hcard (e (address i)),?_⟩
+    intro i j hij
+    apply ha
+    apply e.injective
+    exact Fin.ext (congrArg (fun k : Fin (xs.length*(B+1)) => k.val) hij)
   exact ⟨zs,_,hz,hc⟩
 
 set_option maxHeartbeats 1000000 in

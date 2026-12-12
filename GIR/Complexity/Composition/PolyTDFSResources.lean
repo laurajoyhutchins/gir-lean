@@ -114,9 +114,11 @@ theorem sparsifiedCounter_exact_subexponential :
         unfold leafInput
         simp only [size_prod] at *
         omega
-      rw [hh] at hT hS
-      change T ≤ K*(size (leafInput x)+2)^d*2^(H n) at hT
-      change S ≤ K*(size (leafInput x)+2)^d*2^(H n) at hS
+      change T ≤ K*(size (leafInput x)+2)^d*2^(H (leafInput x).1.length) at hT
+      change S ≤ K*(size (leafInput x)+2)^d*2^(H (leafInput x).1.length) at hS
+      -- Rewrite the exponent only, keeping the actual leaf input size.
+      have hn : (leafInput x).1.length = n := congrArg List.length hh
+      rw [hn] at hT hS
       have hE : K*(size (leafInput x)+2)^d*2^(H n) ≤ K*(P+2)^d*2^(H n) :=
         Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
       have run' := visit_leaf_runs PolyTLeafRun.geographicLeaf x hs run
@@ -150,7 +152,6 @@ theorem sparsifiedCounter_exact_subexponential :
   have hs := (visit_envelope b J b e n 0 (H n)
     0 B (P+(n+2)) (Nat.zero_le _) hB' hS0).2
   rw [Nat.zero_add] at hs
-  dsimp only at run
   rw [foldl_score,Nat.zero_add,hc] at run
   exact run.mono ht hs
 
