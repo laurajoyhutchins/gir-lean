@@ -121,9 +121,9 @@ theorem scheduled_address_polynomial (n : Nat) :
   apply Nat.mul_le_mul_left
   exact Nat.mul_le_mul_left 256 (Nat.pow_le_pow_left (scale_le n) 2)
 
+set_option maxHeartbeats 1000000 in
 /-- Cardinality follows from the concrete occurrence injection, not
 ConcreteDerivation.scheduled_visit_bound. -/
-set_option maxHeartbeats 1000000 in
 theorem scheduled_visit_count_from_injection {n : Nat} {f : GIR.CNF.Formula}
     {F : TFormula n} {t : BranchTree.Tree}
     (ht : ConcreteDerivation (sparsificationThreshold n) f F t)

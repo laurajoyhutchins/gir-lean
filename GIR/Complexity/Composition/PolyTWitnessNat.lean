@@ -55,10 +55,21 @@ def bitRun' {φ : Bool × Bool × Bool → Bool × Bool} (hφ : PolyTWitness φ)
       let u' := fst (snd state)
       let v' := fst (snd (snd state))
       let r := comp hφ (prodMk (fst state) (prodMk (headD u' (const false)) (headD v' (const false))))
-      exact letIn r (prodMk (fst (snd id'))
-        (prodMk (comp (tail u') (fst id'))
-          (prodMk (comp (tail v') (fst id'))
-            (cons' (snd (snd id')) (comp (snd (snd (snd state))) (fst id'))))))
+      let ut : PolyTWitness (fun p : α × (Bool × List Bool × List Bool × List Bool) × Bool => p.2.1.2.1.tail) := tail u'
+      let vt : PolyTWitness (fun p : α × (Bool × List Bool × List Bool × List Bool) × Bool => p.2.1.2.2.1.tail) := tail v'
+      let out : PolyTWitness (fun p : α × (Bool × List Bool × List Bool × List Bool) × Bool => p.2.1.2.2.2) := snd (snd (snd state))
+      let inp : PolyTWitness (fun p : (α × (Bool × List Bool × List Bool × List Bool) × Bool) × (Bool × Bool) => p.1) := fst id'
+      let ut' := comp ut inp
+      let vt' := comp vt inp
+      let out' := comp out inp
+      let hk : PolyTWitness (fun p : (α × (Bool × List Bool × List Bool × List Bool) × Bool) × (Bool × Bool) =>
+          (p.2.1, p.1.2.1.2.1.tail, p.1.2.1.2.2.1.tail, p.2.2 :: p.1.2.1.2.2.2)) :=
+        prodMk (fst (snd id')) (prodMk (ut')
+          (prodMk (vt')
+            (cons' (snd (snd id')) (out'))))
+      let pair := prodMk id' r
+      let step := comp hk pair
+      exact step
     · intro x s e he
       have hb : ∀ b : Bool, len b = 1 := fun _ => rfl
       obtain ⟨c, u, v, out⟩ := s

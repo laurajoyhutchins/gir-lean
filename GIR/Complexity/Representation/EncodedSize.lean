@@ -75,10 +75,12 @@ theorem list_size_bound {α : Type} [HasSize α] (l : List α) (B : Nat)
     omega
 
 theorem size_mask (s : List Bool) : size s = 2*s.length+1 := by
-  simpa [Nat.mul_comm] using size_list_constant s 1 (fun b _ => size_bool b)
+  rw [size_list_constant s 1 (fun b _ => size_bool b)]
+  omega
 
 theorem size_units (s : List Unit) : size s = 2*s.length+1 := by
-  simpa [Nat.mul_comm] using size_list_constant s 1 (fun u _ => size_unit u)
+  rw [size_list_constant s 1 (fun u _ => size_unit u)]
+  omega
 
 theorem size_zero_ints (n : Nat) : size (List.replicate n (0:Int)) = 2*n+1 := by
   have h : ∀ x ∈ List.replicate n (0:Int), size x = 1 := by
@@ -86,7 +88,8 @@ theorem size_zero_ints (n : Nat) : size (List.replicate n (0:Int)) = 2*n+1 := by
     have he : x = 0 := (List.mem_replicate.mp hx).2
     subst x
     rfl
-  simpa [Nat.mul_comm] using size_list_constant (List.replicate n (0:Int)) 1 h
+  rw [size_list_constant (List.replicate n (0:Int)) 1 h]
+  simp [Nat.mul_comm]
 
 #print axioms poly_len_bound
 #print axioms poly_size_bound

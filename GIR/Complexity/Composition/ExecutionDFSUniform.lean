@@ -41,9 +41,9 @@ private theorem countAccumulator_size_le {n : Nat} {F : TFormula n} {xs : List V
   have := Nat.size_le.mpr ht
   omega
 
+set_option maxHeartbeats 1500000 in
 /-- One actual executable counter, on represented width-three input, with
 uniform integer sublinear exponent and all-reachable-state size bound. -/
-set_option maxHeartbeats 1500000 in
 set_option maxRecDepth 4096 in
 theorem concreteCounter_runs_via_injection :
     ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧

@@ -15,9 +15,9 @@ theorem ofFun_exactTrace {α β : Type} [HasSize α] [HasSize β]
     ExactTrace (ofFun f) ((ofFun f).init a) [.inl a] (f a) :=
   .step rfl (.halt rfl)
 
+set_option maxHeartbeats 1000000 in
 /-- Count each actual zero-table insertion by its remaining cell index.
 This is a direct induction on alloc.step, not a use of alloc_runs. -/
-set_option maxHeartbeats 1000000 in
 theorem fill_exactTrace (n : Nat) (ws : List Nat) (z : TableData) :
     ∃ tr : List alloc.σ,
       ExactTrace alloc (.inr (n,ws,z)) tr (ws,List.replicate n 0 ++ z) ∧
@@ -32,9 +32,9 @@ theorem fill_exactTrace (n : Nat) (ws : List Nat) (z : TableData) :
     rw [hrep] at ht
     exact ⟨.inr (n+1,ws,z)::tr,.step rfl ht,by simp [hl]⟩
 
+set_option maxHeartbeats 1000000 in
 /-- One address per radix update, one phase-switch address, and one
 address per zero cell. The two phases cannot alias. -/
-set_option maxHeartbeats 1000000 in
 theorem weights_exactTrace (c n a : Nat) :
     ∃ tr : List alloc.σ,
       ExactTrace alloc (.inl (c,n,cells c a,radixWeights c a)) tr
@@ -73,11 +73,11 @@ theorem allocation_traceCode (x : ContractInput) :
   obtain ⟨tr,ht,hl⟩ := allocation_exactTrace x
   exact ⟨tr,_,ht,Fin.cast hl,fun i j h => Fin.ext (congrArg Fin.val h)⟩
 
+set_option maxHeartbeats 1000000 in
 /-- Each actual cursor occurrence performs a payload inspection and
 one accumulator handoff. This includes unsuccessful assignments and
 nonleaf traversal events. The payload inspection is one typed event;
 the arithmetic inside the handoff still needs a physical address. -/
-set_option maxHeartbeats 1000000 in
 theorem cluster_exactTrace (x : ClusterInput) :
     ∃ tr : List cluster.σ, ∃ b : TableData,
       ExactTrace cluster (cluster.init x) tr b ∧
@@ -101,9 +101,9 @@ theorem cluster_exactTrace (x : ClusterInput) :
   simp only [ys,List.length_map,hl]
   omega
 
+set_option maxHeartbeats 1000000 in
 /-- Explicit structural capacity of color/assignment traversal, using
 only the finite color domain and local cluster assignment dimensions. -/
-set_option maxHeartbeats 1000000 in
 def colorAddressCount (x : ColorInput) : Nat :=
   ((List.range (colors x)).map fun i =>
     4*maskNodeCount (vars (x,i)).length (vars (x,i)).length+1).sum
@@ -142,9 +142,9 @@ theorem color_traceCode (x : ColorInput) :
 #print axioms cluster_exactTrace
 #print axioms color_exactTrace
 #print axioms color_traceCode
+set_option maxHeartbeats 1000000 in
 /-- Exact composition of two actual typed machines, including the
 single transition between phases. -/
-set_option maxHeartbeats 1000000 in
 theorem bind_trace_right {α β γ : Type} [HasSize α]
     {M : Stepped α β} {N : Stepped (α × β) γ}
     {s : N.σ} {ys : List N.σ} {v : γ}
@@ -184,9 +184,9 @@ theorem bind_exactTrace {α β γ : Type} [HasSize α]
     rw [hn]
     exact hz
 
+set_option maxHeartbeats 1000000 in
 /-- Radix updates, cell insertions, both bind switches, all color and
 assignment visits, and the one typed readout event. -/
-set_option maxHeartbeats 1000000 in
 def contractionAddressCount (x : ContractInput) : Nat :=
   axis x+1+cells (cap x) (axis x)+1+
     (colorAddressCount (x,allocationValue x)+1+1)

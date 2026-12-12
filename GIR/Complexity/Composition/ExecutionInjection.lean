@@ -19,18 +19,18 @@ open Finset
 open scoped BigOperators
 
 
+set_option maxHeartbeats 1000000 in
 /-- Exact, unpadded execution: each list entry is the state immediately
 before one actual nonhalting transition. No arbitrary fuel is counted. -/
-set_option maxHeartbeats 1000000 in
 inductive ExactTrace {α β : Type} (M : Stepped α β) :
     M.σ → List M.σ → β → Prop
   | halt {s b} : M.out s = some b → ExactTrace M s [] b
   | step {s xs b} : M.out s = none →
       ExactTrace M (M.step s) xs b → ExactTrace M s (s :: xs) b
 
+set_option maxHeartbeats 1000000 in
 /-- A trace is fixed by the machine and initial state, rather than an
 externally supplied list of alleged operations. -/
-set_option maxHeartbeats 1000000 in
 theorem ExactTrace.unique {α β : Type} {M : Stepped α β}
     {s : M.σ} {xs ys : List M.σ} {b c : β}
     (h : ExactTrace M s xs b) (h' : ExactTrace M s ys c) :
@@ -45,17 +45,17 @@ theorem ExactTrace.unique {α β : Type} {M : Stepped α β}
     | halt ho => rw [hn] at ho; contradiction
     | step _ ht => rw [ih ht]
 
+set_option maxHeartbeats 1000000 in
 /-- A finite step-address space bounds the number of distinct transition
 occurrences. No bound on workspace or number of possible states is used. -/
-set_option maxHeartbeats 1000000 in
 theorem steps_le_of_injection (T B : Nat) (code : Fin T → Fin B)
     (hinj : Function.Injective code) : T ≤ B := by
   simpa only [Fintype.card_fin] using Fintype.card_le_of_injective code hinj
 
+set_option maxHeartbeats 1000000 in
 /-- If independent addresses have sublinear bit length, an exponential
 lower bound on the number of occurrences is eventually impossible.
 The assumption supplies the actual address map, not a runtime estimate. -/
-set_option maxHeartbeats 1000000 in
 theorem exponential_execution_impossible (H : Nat → Nat)
     (hH : SublinearExponent H) (q : Nat) (hq : 0 < q) :
     ∃ N : Nat, ∀ n ≥ N, ∀ T : Nat,
@@ -88,9 +88,9 @@ theorem exponential_execution_impossible (H : Nat → Nat)
       omega
     _ ≤ 2^(n/q) := Nat.pow_le_pow_right (by decide) hdiv
 
+set_option maxHeartbeats 1000000 in
 /-- First-halt trace version, so the event count is tied to actual
 operational semantics, not a user-selected number of iterations. -/
-set_option maxHeartbeats 1000000 in
 theorem exactTrace_no_exponential {α β : Type} (M : Stepped α β)
     (H : Nat → Nat) (hH : SublinearExponent H) (q : Nat) (hq : 0 < q) :
     ∃ N : Nat, ∀ n ≥ N, ∀ (a : α) (xs : List M.σ) (b : β),
@@ -100,9 +100,9 @@ theorem exactTrace_no_exponential {α β : Type} (M : Stepped α β)
   obtain ⟨N,hN⟩ := exponential_execution_impossible H hH q hq
   exact ⟨N,fun n hn _ xs _ _ hc => hN n hn xs.length hc⟩
 
+set_option maxHeartbeats 1000000 in
 /-- Actual DFS order: root, then the complete left subtree, then the
 complete right subtree. Out-of-range indices are irrelevant. -/
-set_option maxHeartbeats 1000000 in
 def preorderPath : BranchTree.Tree → Nat → List Bool
   | .leaf, _ => []
   | .branch A B, i =>
@@ -121,11 +121,11 @@ theorem preorderPath_mem (t : BranchTree.Tree) (i : Nat)
     · simp [preorderPath,h0,BranchTree.Tree.paths]
     · by_cases hA : i ≤ A.nodeCount
       · have hlt : i-1 < A.nodeCount := by omega
-        simp only [preorderPath,if_neg h0,if_pos hA,BranchTree.Tree.paths,
+        simp only [preorderPath,ite_eq_right h0,ite_eq_left hA,BranchTree.Tree.paths,
           Finset.mem_insert,Finset.mem_union,Finset.mem_image]
         exact Or.inr (Or.inl ⟨_,ihA _ hlt,rfl⟩)
       · have hlt : i-1-A.nodeCount < B.nodeCount := by omega
-        simp only [preorderPath,if_neg h0,if_neg hA,BranchTree.Tree.paths,
+        simp only [preorderPath,ite_eq_right h0,ite_eq_right hA,BranchTree.Tree.paths,
           Finset.mem_insert,Finset.mem_union,Finset.mem_image]
         exact Or.inr (Or.inr ⟨_,ihB _ hlt,rfl⟩)
 
@@ -149,7 +149,7 @@ theorem preorderPath_inj (t : BranchTree.Tree) (i j : Nat)
         · by_cases hjA : j ≤ A.nodeCount
           · have hcons : false :: preorderPath A (i-1) =
                 false :: preorderPath A (j-1) := by
-              simpa only [preorderPath,if_neg hi0,if_neg hj0,if_pos hiA,if_pos hjA] using he
+              simpa only [preorderPath,ite_eq_right hi0,ite_eq_right hj0,ite_eq_left hiA,ite_eq_left hjA] using he
             have h := ihA (i-1) (j-1) (by omega) (by omega) (List.cons.inj hcons).2
             omega
           · simp [preorderPath,hi0,hj0,hiA,hjA] at he
@@ -157,15 +157,15 @@ theorem preorderPath_inj (t : BranchTree.Tree) (i j : Nat)
           · simp [preorderPath,hi0,hj0,hiA,hjA] at he
           · have hcons : true :: preorderPath B (i-1-A.nodeCount) =
                 true :: preorderPath B (j-1-A.nodeCount) := by
-              simpa only [preorderPath,if_neg hi0,if_neg hj0,if_neg hiA,if_neg hjA] using he
+              simpa only [preorderPath,ite_eq_right hi0,ite_eq_right hj0,ite_eq_right hiA,ite_eq_right hjA] using he
             have h := ihB (i-1-A.nodeCount) (j-1-A.nodeCount)
               (by omega) (by omega) (List.cons.inj hcons).2
             omega
 
+set_option maxHeartbeats 1000000 in
 /-- Compress an occurrence's path by its length and rare right-edge
 positions. The same formula or controller state may occur more than once;
 the occurrence index is deliberately retained in the domain. -/
-set_option maxHeartbeats 1000000 in
 def visitCode (t : BranchTree.Tree) (k : Nat) :
     Fin k → Nat × Finset Nat :=
   fun i => BranchTree.pathCode (preorderPath t i.val)
@@ -178,8 +178,8 @@ theorem visitCode_injective (t : BranchTree.Tree) (k : Nat)
   exact preorderPath_inj t i.val j.val (hk ▸ i.isLt) (hk ▸ j.isLt)
     (BranchTree.pathCode_injective h)
 
-/-- Concrete, input-independent finite address space for admitted paths. -/
 set_option maxHeartbeats 1000000 in
+/-- Concrete, input-independent finite address space for admitted paths. -/
 def sparseCodes (D R : Nat) : Finset (Nat × Finset Nat) :=
   Finset.range (D+1) ×ˢ BranchTree.positionSets D R
 
@@ -198,9 +198,9 @@ theorem visitCode_mem (t : BranchTree.Tree) (k D R : Nat)
   exact BranchTree.mem_positionSets.mpr
     ⟨(BranchTree.bPositions_subset p).trans (Finset.range_mono (hd p hp)),hr p hp⟩
 
+set_option maxHeartbeats 1000000 in
 /-- The finite code count follows from injection, not from a runtime
 inequality. In particular, the bound includes internal branch visits. -/
-set_option maxHeartbeats 1000000 in
 theorem visit_count_le_codes (t : BranchTree.Tree) (k D R : Nat)
     (hk : k = t.nodeCount)
     (hd : ∀ p ∈ t.paths, p.length ≤ D)
@@ -213,10 +213,10 @@ theorem visit_count_le_codes (t : BranchTree.Tree) (k D R : Nat)
     exact visitCode_injective t k hk (congrArg Subtype.val h)
   simpa using Fintype.card_le_of_injective code hcode
 
+set_option maxHeartbeats 1000000 in
 /-- Concrete DFS: the real start/next orbit admits compressed visit
 addresses under the executable schedule. Only derivation/orbit
 correctness and source path charging are used, not a time bound. -/
-set_option maxHeartbeats 1000000 in
 theorem concreteDFS_visit_injection {a : Ambient} {f : Formula}
     {F : TFormula a.length} (hr : represented f F)
     (hw : SAT.WidthAtMost 3 F) :
@@ -248,18 +248,18 @@ theorem concreteDFS_visit_injection {a : Ambient} {f : Formula}
     simpa only [width_three_right] using
       hG.count_true_mul_le hm hv.antichain hv.not_tautological hv.width
 
+set_option maxHeartbeats 1000000 in
 /-- Count the ambient address space itself, rather than the number of
 visited nodes. Padding the domain cannot invalidate the injection. -/
-set_option maxHeartbeats 1000000 in
 theorem sparseCodes_card_le (D R : Nat) :
     (sparseCodes D R).card ≤
       (D+1) * ∑ r ∈ Finset.range (R+1), D.choose r := by
   simp only [sparseCodes,Finset.card_product,Finset.card_range]
   exact Nat.mul_le_mul_left _ (BranchTree.card_positionSets_le D R)
 
+set_option maxHeartbeats 1000000 in
 /-- Separate combinatorial count for the actual DFS orbit. No call to
 the aggregate visit or uniform run resource theorem. -/
-set_option maxHeartbeats 1000000 in
 theorem concreteDFS_visit_cardinality {a : Ambient} {f : Formula}
     {F : TFormula a.length} (hr : represented f F)
     (hw : SAT.WidthAtMost 3 F) :

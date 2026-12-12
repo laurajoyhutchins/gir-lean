@@ -17,10 +17,10 @@ theorem reaches_exactTrace {α β : Type} {M : Stepped α β}
     obtain ⟨tr,ht,hl⟩ := ih
     exact ⟨s::tr,.step ho ht,Nat.succ_le_succ hl⟩
 
+set_option maxHeartbeats 1000000 in
 /-- The exact trace fixes the execution length, while the second proof
 witness supplies only the reachable-state size invariant and output.
 The old time witness is discarded, including any padding at halt. -/
-set_option maxHeartbeats 1000000 in
 theorem exactTrace_reaches_with_space {α β : Type} {M : Stepped α β}
     {s : M.σ} {xs : List M.σ} {b : β} (ht : ExactTrace M s xs b)
     {S t : Nat} {b' : β} (h : M.Reaches S b' s t) :
@@ -35,9 +35,9 @@ theorem exactTrace_reaches_with_space {α β : Type} {M : Stepped α β}
     | halt ho hs => rw [hn] at ho; contradiction
     | step hn' hs hr => exact .step hn' hs (ih hr)
 
+set_option maxHeartbeats 1000000 in
 /-- The only bound on the new time parameter comes from the supplied
 event injection. The size witness is entirely separate. -/
-set_option maxHeartbeats 1000000 in
 theorem traceCode_reaches {α β : Type} {M : Stepped α β}
     {a : α} {B S T : Nat} {b : β}
     (hcode : TraceCode M a B) (hspace : M.Runs a T S b) :
@@ -46,11 +46,11 @@ theorem traceCode_reaches {α β : Type} {M : Stepped α β}
   exact ⟨tr.length,exactTrace_reaches_with_space ht hspace,
     steps_le_of_injection _ _ code hinj⟩
 
+set_option maxHeartbeats 1000000 in
 /-- Assemble the exact trace of the actual outer loop from local
 first-halt traces. This proves the block/offset bound by injection,
 rather than appealing to an aggregate loop-running-time theorem.
 The local run proofs must already be independently justified. -/
-set_option maxHeartbeats 1000000 in
 theorem foldWhile_addressCode {α β γ τ : Type} [HasSize τ] [HasSize γ]
     {start : α → Option τ} {nxt : τ → Option τ} {M : Stepped τ β}
     {g : γ → τ → β → γ} {c₀ : α → γ} {a : α} {xs : List τ}
@@ -92,10 +92,10 @@ theorem foldWhile_addressCode {α β γ τ : Type} [HasSize τ] [HasSize γ]
           ⟨fun i => e (address i),he⟩)
   exact ⟨zs,_,hz,hc⟩
 
+set_option maxHeartbeats 1000000 in
 /-- Uniform envelope of the outer loop using the cardinality of the
 visit domain and the block/offset injection for actual transitions.
 The generic existing fold run is used solely for space and output. -/
-set_option maxHeartbeats 1000000 in
 theorem envelope_foldWhile_address_runs {α β γ τ : Type} [HasSize τ] [HasSize γ]
     {start : α → Option τ} {nxt : τ → Option τ} {M : Stepped τ β}
     {g : γ → τ → β → γ} {c₀ : α → γ} {a : α} {xs : List τ}

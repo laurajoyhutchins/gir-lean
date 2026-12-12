@@ -21,8 +21,8 @@ private theorem mapped_sum_le {α : Type} (xs : List α) (f : α → Nat)
     simp only [List.map_cons,List.sum_cons,List.length_cons,Nat.succ_mul]
     omega
 
-/-- Common capacity for the contraction, purely in terms of E. -/
 set_option maxHeartbeats 1000000 in
+/-- Common capacity for the contraction, purely in terms of E. -/
 def contractionCapacity (E : Nat) : Nat := 2*E+1+1+(E*(2*E+1)+1+1)
 
 set_option maxHeartbeats 1000000 in
@@ -60,9 +60,9 @@ theorem concreteContraction_dimensionCode (p : PreparedOutput)
   rw [haxis,hcap]
   omega
 
+set_option maxHeartbeats 1000000 in
 /-- Four product layers with independent address capacities, one
 controller handoff each. This polynomial has fixed degree. -/
-set_option maxHeartbeats 1000000 in
 def denseCapacity (E : Nat) : Nat :=
   E*(E*(E*(E*(contractionCapacity E+1)+1)+1)+1)
 
@@ -75,9 +75,9 @@ theorem denseCapacity_poly : PB denseCapacity := by
   unfold denseCapacity
   exact PB.id'.mul ((PB.id'.mul ((PB.id'.mul ((PB.id'.mul (hC.add (PB.const 1))).add (PB.const 1))).add (PB.const 1))).add (PB.const 1))
 
+set_option maxHeartbeats 1000000 in
 /-- Instantiation for the actual installed contraction, not an abstract
 contraction callback. Every local domain is bounded by dimensions. -/
-set_option maxHeartbeats 1000000 in
 theorem concreteDense_dimensionCode (p : PreparedOutput)
     (E : Nat) (h : PhysicalDimensions p E) :
     TraceCode (body PolyTContractionRun.machine) p (denseCapacity E) := by

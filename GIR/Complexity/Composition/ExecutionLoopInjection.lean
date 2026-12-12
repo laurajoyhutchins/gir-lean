@@ -12,10 +12,10 @@ variable {α β γ τ : Type} [HasSize τ] [HasSize γ]
 variable {start : α → Option τ} {nxt : τ → Option τ}
 variable {M : Stepped τ β} {g : γ → τ → β → γ} {c₀ : α → γ}
 
+set_option maxHeartbeats 1000000 in
 /-- Independently replay a single exact body trace inside the actual
 foldWhile state machine. The additional event is the accumulator update
 and transfer to the next iteration, even if the body halts immediately. -/
-set_option maxHeartbeats 1000000 in
 theorem foldWhile_trace_body {x : τ} {c r : γ} {b : β}
     {s : M.σ} {xs : List M.σ}
     {ys : List (foldWhile start nxt M g c₀).σ}
@@ -48,9 +48,9 @@ theorem foldWhile_trace_body {x : τ} {c r : γ} {b : β}
     rw [hn]
     exact hz
 
+set_option maxHeartbeats 1000000 in
 /-- Trace occurrence decomposition for the existing controller orbit,
 without a preexisting bound on the loop's running time or workspace. -/
-set_option maxHeartbeats 1000000 in
 theorem foldWhile_exactTrace {o : Option τ} {xs : List τ}
     (ho : Orbit nxt o xs) (trace : τ → List M.σ) (v : τ → β)
     (c : γ) (hM : ∀ x ∈ xs, ExactTrace M (M.init x) (trace x) (v x)) :
@@ -71,9 +71,9 @@ theorem foldWhile_exactTrace {o : Option τ} {xs : List τ}
 
 end Loop
 
+set_option maxHeartbeats 1000000 in
 /-- Decode a transition's exact occurrence index into (block, offset).
 Empty blocks are skipped; neither the state nor its value is the key. -/
-set_option maxHeartbeats 1000000 in
 def blockAddress : List Nat → Nat → Nat × Nat
   | [], _ => (0,0)
   | b::bs, j =>
@@ -90,12 +90,12 @@ theorem blockAddress_bounds (bs : List Nat) (B j : Nat)
     simp only [List.sum_cons] at hj
     by_cases h : j < b
     · have hB := hb b List.mem_cons_self
-      simp only [blockAddress,if_pos h,List.length_cons]
+      simp only [blockAddress,ite_eq_left h,List.length_cons]
       exact ⟨by omega,by omega⟩
     · have h' : j-b < bs.sum := by omega
       obtain ⟨h1,h2⟩ := ih (j-b)
         (fun k hk => hb k (List.mem_cons_of_mem _ hk)) h'
-      simp only [blockAddress,if_neg h,List.length_cons]
+      simp only [blockAddress,ite_eq_right h,List.length_cons]
       exact ⟨by omega,h2⟩
 
 set_option maxHeartbeats 1000000 in
@@ -108,25 +108,25 @@ theorem blockAddress_injective (bs : List Nat) (i j : Nat)
     simp only [List.sum_cons] at hi hj
     by_cases hI : i < b
     · by_cases hJ : j < b
-      · simpa only [blockAddress,if_pos hI,if_pos hJ,Prod.mk.injEq,true_and] using he
+      · simpa only [blockAddress,ite_eq_left hI,ite_eq_left hJ,Prod.mk.injEq,true_and] using he
       · have hh := congrArg Prod.fst he
-        simp only [blockAddress,if_pos hI,if_neg hJ] at hh
+        simp only [blockAddress,ite_eq_left hI,ite_eq_right hJ] at hh
         omega
     · by_cases hJ : j < b
       · have hh := congrArg Prod.fst he
-        simp only [blockAddress,if_neg hI,if_pos hJ] at hh
+        simp only [blockAddress,ite_eq_right hI,ite_eq_left hJ] at hh
         omega
       · have h1 := congrArg Prod.fst he
         have h2 := congrArg Prod.snd he
-        simp only [blockAddress,if_neg hI,if_neg hJ] at h1 h2
+        simp only [blockAddress,ite_eq_right hI,ite_eq_right hJ] at h1 h2
         have h : blockAddress bs (i-b) = blockAddress bs (j-b) :=
           Prod.ext (by omega) h2
         have hs := ih (i-b) (j-b) (by omega) (by omega) h
         omega
 
+set_option maxHeartbeats 1000000 in
 /-- A genuine occurrence injection from concatenated local blocks into
 the product of the actual outer visit indices and a local offset domain. -/
-set_option maxHeartbeats 1000000 in
 def blockCode (bs : List Nat) (B : Nat) (hb : ∀ b ∈ bs, b ≤ B) :
     Fin bs.sum → Fin bs.length × Fin B :=
   fun j =>
@@ -143,10 +143,10 @@ theorem blockCode_injective (bs : List Nat) (B : Nat)
   · exact congrArg (fun p : Fin bs.length × Fin B => p.1.val) h
   · exact congrArg (fun p : Fin bs.length × Fin B => p.2.val) h
 
+set_option maxHeartbeats 1000000 in
 /-- Count the composed address space, including controller handoffs.
 This uses the explicit block/offset injection rather than a bound
 obtained from a preexisting runtime theorem. -/
-set_option maxHeartbeats 1000000 in
 theorem blockCount_le (bs : List Nat) (B : Nat) (hb : ∀ b ∈ bs, b ≤ B) :
     bs.sum ≤ bs.length*B := by
   simpa only [Fintype.card_fin,Fintype.card_prod] using
