@@ -104,7 +104,7 @@ def main():
     graph = json.loads(subprocess.check_output(
         [sys.executable, "scripts/check_dependencies.py", "--graph"], text=True))
     sources = project_sources(graph)
-    roots = [name for name in ("OAI", "AnthropicProbe") if name in sources]
+    roots = [name for name in ("OAI", "AnthropicProbe", "CounterTests") if name in sources]
     graph = expand_local_graph(graph, sources, roots)
     order = list(TopologicalSorter(graph).static_order())
     external_path = subprocess.check_output(
