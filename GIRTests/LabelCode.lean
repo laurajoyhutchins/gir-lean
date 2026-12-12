@@ -51,22 +51,17 @@ private def echo : Stepped Word Word where
 
 private def echoInit : NumberedPolyTWitness echo.init := NumberedPolyTWitness.id'
 private def echoStep : NumberedPolyTWitness echo.step := NumberedPolyTWitness.id'
-private def echoMarker : NumberedPolyTWitness (terminalMarker echo).out :=
-  NumberedPolyTWitness.const (some true)
 private def echoResult : NumberedPolyTWitness echo.out :=
   NumberedPolyTWitness.some' NumberedPolyTWitness.id'
 
-private def echoWitness : GIR.Complexity.ConstructiveHost.Witness echo where
+private def echoNumbered : NumberedStepped echo where
   enc := inferInstanceAs (Enc Word)
   carried := inferInstanceAs (Carried Word)
-  init := echoInit.witness
-  step := echoStep.witness
-  marker := echoMarker.witness
-  result := echoResult.witness
-  initLabels := echoInit.labels
-  stepLabels := echoStep.labels
-  markerLabels := echoMarker.labels
-  resultLabels := echoResult.labels
+  init := echoInit
+  step := echoStep
+  out := echoResult
+
+private def echoWitness := GIR.Complexity.ConstructiveHost.Witness.ofNumbered echoNumbered
 
 private def echoProgram : Program := GIR.Complexity.ConstructiveHost.program echoWitness
 

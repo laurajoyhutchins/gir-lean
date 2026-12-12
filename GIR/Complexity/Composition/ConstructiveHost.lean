@@ -8,7 +8,7 @@ Changes: retain the supplied fragments rather than existentially select
 them; reuse terminalLoop_within, result reader and Boolean lowering.
 -/
 import GIR.Complexity.Composition.LabelCode
-import GIR.Complexity.Composition.PolyTWitness
+import GIR.Complexity.Composition.NumberedPolyTWitness
 import GIR.Complexity.Composition.PolyTFinalTheorem
 
 namespace GIR.Complexity.ConstructiveHost
@@ -29,6 +29,21 @@ structure Witness (M : Stepped Word Word) where
   stepLabels : LabelCode step.fragment.Λ
   markerLabels : LabelCode marker.fragment.Λ
   resultLabels : LabelCode result.fragment.Λ
+
+/-- Derive the completion marker from the same numbered result witness.
+The four-fragment host interface is assembled without another compiler proof. -/
+def Witness.ofNumbered {M : Stepped Word Word} (w : NumberedStepped M) :
+    Witness M := by
+  letI : Enc M.σ := w.enc
+  let marker : NumberedPolyTWitness (terminalMarker M).out :=
+    NumberedPolyTWitness.optionElim w.out (NumberedPolyTWitness.const none)
+      (NumberedPolyTWitness.const (some true))
+  exact {
+    enc := w.enc, carried := w.carried,
+    init := w.init.witness, step := w.step.witness,
+    marker := marker.witness, result := w.out.witness,
+    initLabels := w.init.labels, stepLabels := w.step.labels,
+    markerLabels := marker.labels, resultLabels := w.out.labels }
 
 def host {M : Stepped Word Word} (w : Witness M) : FrIO :=
   ResultHost.prog w.init.fragment w.step.fragment w.marker.fragment w.result.fragment
@@ -184,6 +199,13 @@ theorem wordCounter_accepts (w : Witness (wordCounter.mapOut answer)) :
   intro F T S b h
   have hr := hc (encodeCNF F) T S (answer b) (mapOut_runs h)
   rwa [answer_eq] at hr
+
+/-- The final acceptance theorem for a numbered certificate of the original
+Nat-valued typed counter and a numbered certificate of canonical readout. -/
+theorem accepts_numbered_counter (w : NumberedStepped wordCounter)
+    (out : NumberedPolyTWitness answer) :
+    Accepts (program (Witness.ofNumbered (w.mapOut out))) :=
+  wordCounter_accepts (Witness.ofNumbered (w.mapOut out))
 
 #print axioms host_within
 #print axioms program_within
