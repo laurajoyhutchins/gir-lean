@@ -1,5 +1,6 @@
 import GIR.Complexity.Geography.PolyTPreparationRun
 import GIR.Complexity.Representation.EncodedSize
+import GIR.Complexity.Asymptotics.PolynomialEnvelope
 
 namespace GIR.Complexity.PolyTPreparationRun
 open Groundwork GIR.Geography GIR.RobustRetrieval GIR.Algebra GIR.Scheme
@@ -182,33 +183,9 @@ theorem runs_uniform : ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H �
   refine ⟨c+2,d,H,sublinearExponent_mul d PolyTHintKeys.keyExponent_sublinear,?_⟩
   intro x
   let E := PolyTHintKeys.keyExponent x.1.length
-  let X := size x+2
-  have he : 1 ≤ 2^E := Nat.one_le_pow _ _ (by decide)
-  have hx : 1 ≤ X^d := Nat.one_le_pow _ _ (by dsimp [X]; omega)
-  have hpow : 2^E ≤ 2^(H x.1.length) := by
-    apply Nat.pow_le_pow_right (by decide)
-    change E ≤ (c+1)*E
-    rw [Nat.add_mul,Nat.one_mul]; omega
-  have hT : 2^E+1 ≤ (c+2)*X^d*2^(H x.1.length) := by
-    have h₂ : 2 ≤ (c+2)*X^d := by
-      have h := Nat.mul_le_mul (show 2 ≤ c+2 by omega) hx
-      simpa using h
-    have h := Nat.mul_le_mul h₂ hpow
-    omega
-  have hbase : size x+2^E+1 ≤ X*2^E := by
-    have h := Nat.mul_le_mul_right (size x+1) he
-    change size x+2^E+1 ≤ (size x+2)*2^E
-    rw [show size x+2 = (size x+1)+1 by omega,Nat.add_mul,Nat.one_mul]
-    rw [Nat.mul_comm (size x+1) (2^E)]
-    omega
-  have hS : budget x ≤ (c+2)*X^d*2^(H x.1.length) := by
-    calc
-      _ ≤ B (size x+2^E) := hb x
-      _ ≤ c*(size x+2^E+1)^c := hc _
-      _ ≤ c*(X*2^E)^c := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hbase _)
-      _ ≤ (c+2)*(X*2^E)^d := Nat.mul_le_mul (by omega) (Nat.pow_le_pow_right (by positivity) (by dsimp [d]; omega))
-      _ = _ := by rw [Nat.mul_pow,← Nat.pow_mul]; unfold H; rw [Nat.mul_comm E d]; ac_rfl
-  exact ⟨_,_,runs x,hT,hS⟩
+  have h := preparation_envelope c (size x) E
+  have hS := (hb x).trans ((hc (size x+2^E)).trans h.2)
+  exact ⟨_,_,runs x,h.1,hS⟩
 
 
 #print axioms advance_poly

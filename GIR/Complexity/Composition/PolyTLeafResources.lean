@@ -1,5 +1,6 @@
 import GIR.Complexity.Composition.PolyTLeafRun
 import GIR.Complexity.Representation.EncodedSize
+import GIR.Complexity.Asymptotics.PolynomialEnvelope
 
 /-! Uniform charge of the actual leaf wrapper. Once the dense body
 supplies its resource witness, no extra preparation or multiplicity
@@ -53,29 +54,16 @@ theorem runs_uniform (D : DenseBody) (C : Nat) (hd : DenseRunBound D C) :
   obtain ⟨U,V,hdense,hU,hV⟩ := hq x hv hterminal
   change T ≤ K*(size (preparationInput x)+2)^d*2^(H x.1.length) at hT
   change S ≤ K*(size (preparationInput x)+2)^d*2^(H x.1.length) at hS
-  let W := 2^(H x.1.length+G x.1.length)
-  have h1 : 1 ≤ W := Nat.two_pow_pos _
-  have hH' : 2^(H x.1.length) ≤ W := Nat.pow_le_pow_right (by decide) (Nat.le_add_right _ _)
-  have hG' : 2^(G x.1.length) ≤ W := Nat.pow_le_pow_right (by decide) (Nat.le_add_left _ _)
   have hp' : K*(size (preparationInput x)+2)^d ≤ P (size x) :=
     Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (Nat.add_le_add_right (hsize x) 2) _)
-  have hT' := hT.trans (Nat.mul_le_mul hp' hH')
-  have hS' := hS.trans (Nat.mul_le_mul hp' hH')
-  have hU' : U ≤ Q (size x)*W := hU.trans (Nat.mul_le_mul_left _ hG')
-  have hV' : V ≤ Q (size x)*W := hV.trans (Nat.mul_le_mul_left _ hG')
-  have hW := Nat.mul_le_mul_left (size x+2) h1
-  have hA' : (P (size x)+Q (size x)+size x+2)*W ≤ c*(size x+2)^c*W := by
-    exact Nat.mul_le_mul_right _ ((hc (size x)).trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _)))
-  refine ⟨T+1+U,size x+max S V+1,runs_exact D x hv hprep hdense,?_,?_⟩
-  · apply Nat.le_trans _ hA'
-    rw [show P (size x)+Q (size x)+size x+2 = P (size x)+Q (size x)+(size x+2) by omega, Nat.add_mul,Nat.add_mul]
-    rw [Nat.mul_one] at hW
-    omega
-  · apply Nat.le_trans _ hA'
-    rw [show P (size x)+Q (size x)+size x+2 = P (size x)+Q (size x)+(size x+2) by omega, Nat.add_mul,Nat.add_mul]
-    rw [Nat.mul_one] at hW
-    have hh : max S V ≤ P (size x)*W+Q (size x)*W := max_le (by omega) (by omega)
-    omega
+  have he := sequential_envelope (size x) (P (size x)) (Q (size x))
+    (H x.1.length) (G x.1.length) T S U V
+    (hT.trans (Nat.mul_le_mul_right _ hp')) (hS.trans (Nat.mul_le_mul_right _ hp')) hU hV
+  have hA' : (P (size x)+Q (size x)+size x+2)*2^(H x.1.length+G x.1.length) ≤
+      c*(size x+2)^c*2^(H x.1.length+G x.1.length) :=
+    Nat.mul_le_mul_right _ ((hc (size x)).trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _)))
+  exact ⟨T+1+U,size x+max S V+1,runs_exact D x hv hprep hdense,he.1.trans hA',he.2.trans hA'⟩
+
 
 #print axioms preparationInput_size
 #print axioms runs_uniform
