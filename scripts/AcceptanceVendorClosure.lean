@@ -8,7 +8,8 @@ open Lean Elab Command
 
 private def auditRoots : Array Name := #[
   `GIR.Complexity.PolyTFinalTheorem.theMachine,
-  `GIR.Complexity.PolyTFinalTheorem.theMachine_accepts
+  `GIR.Complexity.PolyTFinalTheorem.theMachine_accepts,
+  `GIR.Complexity.PolyTFinalTheorem.exists_subexponential_countSAT
 ]
 
 private def owner (env : Environment) (n : Name) : Option Name :=

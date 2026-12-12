@@ -29,6 +29,7 @@ Write \(L(F)\) for its bit length.
 
 \begin{theorem}[Frozen acceptance theorem]
 \label{thm:principal}
+\lean{GIR.Complexity.PolyTFinalTheorem.exists_subexponential_countSAT}
 There exists one deterministic finite Boolean-stack program \(P\)
 such that:
 \begin{enumerate}
@@ -45,13 +46,14 @@ steps of the fixed finite-stack operational model.
 \end{theorem}
 \begin{proof}
 The mathematical and operational proof is developed in the following
-chapters and composed in Theorem~\ref{thm:target}. The frozen Lean
-declaration is
+chapters and composed in Theorem~\ref{thm:target}. The headline Lean declaration is
 \begin{center}
-\texttt{GIR.Complexity.PolyTFinalTheorem.theMachine\_accepts}.
+\texttt{exists\_subexponential\_countSAT}.
 \end{center}
-It has type \texttt{GIR.Contract.V1.Accepts theMachine}.
-The contract is independent of the implementation.
+It asserts the existence of a program satisfying both \texttt{ExactOn}
+for all finite CNFs and \texttt{UniformOn} for width at most three.
+The witness \texttt{theMachine} satisfies the frozen contract by
+\texttt{theMachine\_accepts}. The contract is independent of the implementation.
 \end{proof}
 
 In particular, this is not a family of different programs indexed by
