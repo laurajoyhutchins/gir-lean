@@ -180,9 +180,7 @@ private theorem sum_partition (xs : List α) (ks : List Nat) (key : α → Nat)
 private theorem sum_filter_remote (xs : List (I × Bool)) (s : Scheme I H) :
     ((xs.filter Prod.snd).map fun z => incidenceMaxTotalDegree s z.1).sum =
       (xs.map (selectedIncidenceDegree s)).sum := by
-  induction xs with
-  | nil => rfl
-  | cons z xs ih => rcases z with ⟨i,b⟩; cases b <;> simp [selectedIncidenceDegree,ih]
+  exact GIR.FiniteSums.sum_filter_map xs Prod.snd (fun z => incidenceMaxTotalDegree s z.1)
 
 private theorem sum_budget_split (xs : List (I × Bool)) (s : Scheme I H) :
     (xs.map (unselectedIncidenceDegree s)).sum + (xs.map (selectedIncidenceDegree s)).sum =

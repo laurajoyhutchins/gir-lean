@@ -42,11 +42,11 @@ theorem boundedWeightMasks_eq_filter_words (n cap : Nat) :
 private theorem sum_filter_of_zero (xs : List α) (p : α → Bool) (f : α → Int)
     (h : ∀ x ∈ xs, p x = false → f x = 0) :
     ((xs.filter p).map f).sum = (xs.map f).sum := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih =>
-    have ht := ih (fun y hy hp => h y (by simp [hy]) hp)
-    cases hp : p x <;> simp [hp,ht,h x (by simp)]
+  rw [GIR.FiniteSums.sum_filter_map]
+  congr 1
+  apply List.map_congr_left
+  intro x hx
+  cases hp : p x <;> simp [hp,h x hx]
 
 /-- The actual loop sums all full-width selections exactly, because every
 omitted term is zero before any cross-selection cancellation. -/
