@@ -60,7 +60,7 @@ private theorem standard_runs :
   intro n φ hφ
   let a := ambient (Sat3.enc φ)
   have ha : a.length = n := by
-    simp [a,ambient,Decode.enc_eq,Decode.takeWhile_header]
+    simp [a,ambient,Decode.enc_eq]
   have he : standardEntry (Sat3.enc φ) = (a,(ContractInput.raw ⟨n,φ⟩).2) := by
     rw [standardEntry,Decode.dec_enc hφ.1]
     rfl
@@ -119,8 +119,12 @@ theorem eth_is_false : ¬ Sat3.ETH_TM := by
   refine ⟨b,hb,?_⟩
   change Nonempty (TM2OutputsInTime P.toFinTM2 ((Sat3.enc φ).map id) (some ([b].map id))
     ⌊(A : ℝ)*(2 : ℝ)^((δ : ℝ)*n)⌋₊)
-  rw [List.map_id,List.map_id]
-  exact ⟨⟨r.toEvalsTo,r.steps_le_m.trans (hA n)⟩⟩
+  let Q (i o : List Bool) : Prop :=
+    Nonempty (TM2OutputsInTime P.toFinTM2 i (some o) ⌊(A : ℝ)*(2 : ℝ)^((δ : ℝ)*n)⌋₊)
+  have h : Q (Sat3.enc φ) [b] := ⟨⟨r.toEvalsTo,r.steps_le_m.trans (hA n)⟩⟩
+  have hi : (Sat3.enc φ).map (id : Bool → Bool) = Sat3.enc φ := List.map_id _
+  have ho : ([b] : List Bool).map (id : Bool → Bool) = [b] := List.map_id _
+  exact (congrArg₂ Q hi ho).mpr h
 
 #print axioms exists_standard_decider
 #print axioms eth_is_false
