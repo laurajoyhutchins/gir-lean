@@ -18,7 +18,7 @@ theorem disjoint_zip (u v : Mask) :
     | nil => rfl
     | cons b v =>
       cases a <;> cases b <;>
-        simp [disjoint, ih, Bool.and_comm, Bool.and_left_comm]
+        simp [disjoint, ih, Bool.and_comm]
 
 theorem disjoint_poly : PolyT (fun p : Mask × Mask => disjoint p.1 p.2) := by
   have h : PolyT (fun p : Mask × Mask =>

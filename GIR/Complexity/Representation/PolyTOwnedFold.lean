@@ -98,7 +98,8 @@ theorem ownedScanFold_poly :
     exact (encoded_fst_le p.2.2.1 p.2.2.2).trans
       ((encoded_snd_le p.2.1 p.2.2).trans (encoded_snd_le p.1 p.2))
   have hstep := addInt_len a t.2
-  cases h : ownerScan p.1 p.2.1 t.1 <;> (simp; omega)
+  cases h : ownerScan p.1 p.2.1 t.1 <;> simp
+  omega
 
 theorem ownedTotals_poly :
     PolyT (fun p : Input => ownedTotals p.1 p.2.1 p.2.2.1 p.2.2.2) :=

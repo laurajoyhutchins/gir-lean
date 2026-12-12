@@ -98,7 +98,7 @@ private theorem take_prefix (a b : List Int) : (a ++ b).take a.length = a := by
 private theorem drop_prefix (a b : List Int) : (a ++ b).drop a.length = b := by
   induction a with
   | nil => rfl
-  | cons v a ih => simp [List.drop, ih]
+  | cons v a ih => simp [ih]
 
 theorem unpack_hints_flatten (keys : List Mask) (bs : List (List Slot))
     (x : Nat → Bool) (side : Slot → Bool) :

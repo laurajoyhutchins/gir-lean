@@ -33,7 +33,8 @@ theorem missFold_eq (s t : Mask) (a : Nat) :
     | cons c t =>
       simp only [List.foldl_cons, missStep, List.tail_cons, List.headD_cons]
       rw [ih]
-      cases b <;> cases c <;> (simp [miss]; omega)
+      cases b <;> cases c <;> simp [miss]
+      omega
 
 theorem miss_poly : PolyT (fun p : Masks => miss p.1 p.2) := by
   have h : PolyT (fun p : Masks => p.1.foldl missStep (p.2,0)) := by

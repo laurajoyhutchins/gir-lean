@@ -43,7 +43,8 @@ theorem choiceNext_size (c : ChoiceControl) : size (choiceControlNext c) ≤ siz
     | nil => simp [choiceNext,size_prod,size_list]
     | cons m ms =>
       have hm := size_nat_mono (Nat.sub_le m 1)
-      by_cases hz : m = 0 <;> (simp [choiceNext,hz,size_prod,size_nat] at *; omega)
+      by_cases hz : m = 0 <;> simp [choiceNext,hz,size_prod,size_nat] at *
+      omega
   | false =>
     cases bs with
     | nil => simp [choiceNext,size_prod,size_list]
