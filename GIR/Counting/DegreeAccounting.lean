@@ -139,9 +139,7 @@ def clusterDegreeBound (s : Scheme I H) (axis color : Nat) (selected : List (I Ã
     ((clusterSelectedRemoteIncidences s axis color selected).map fun z => incidenceMaxTotalDegree s z.1).sum
 
 private theorem sum_one_map (xs : List Î±) : (xs.map fun _ => (1 : Nat)).sum = xs.length := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp [ih]; omega
+  simp [List.map_const', List.sum_replicate_nat]
 
 /-- Local assignment summation does not change the degree window. -/
 theorem schemeClusterSum_degreeBounds (s : Scheme I H) (eta gamma : H) (axis color : Nat)

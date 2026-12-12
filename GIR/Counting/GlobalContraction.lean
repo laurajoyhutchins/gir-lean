@@ -18,19 +18,6 @@ theorem schemeContributions_map (s : Scheme I H) (eta gamma : H) (axis color : N
         checkedFactor s eta gamma axis color selected
           (readBits (schemeClusterVars s axis color) bits)) := rfl
 
-private theorem zip_mem_left (xs : List α) (ys : List β) (z : α × β)
-    (h : z ∈ xs.zip ys) : z.1 ∈ xs := by
-  induction xs generalizing ys with
-  | nil => simp at h
-  | cons x xs ih =>
-    cases ys with
-    | nil => simp at h
-    | cons y ys =>
-      simp only [List.zip_cons_cons,List.mem_cons] at h
-      rcases h with he | ht
-      · rw [he]; simp
-      · exact List.mem_cons_of_mem _ (ih ys ht)
-
 /-- Locality follows from the bounded term indices, faithful markers,
 two-local support and the check congruence of the abstract contract. -/
 theorem checkedClusterFactor_eq_of_clusterAgree (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
@@ -41,7 +28,7 @@ theorem checkedClusterFactor_eq_of_clusterAgree (s : Scheme I H) (n cap : Nat) (
       checkedFactor s eta gamma axis color (s.incidences.zip selection) y := by
   let selected := s.incidences.zip selection
   have hi : ∀ z ∈ selected, z.1 ∈ s.incidences :=
-    fun z hz => zip_mem_left _ _ z hz
+    fun ⟨a,b⟩ hz => (List.of_mem_zip hz).1
   unfold checkedFactor uncheckedFactor
   rw [h.localCheckCongr eta gamma axis color x y ha hc hx]
   by_cases hc' : s.localChecks eta gamma axis color y
@@ -144,14 +131,6 @@ theorem clusterAssignmentProduct_eq_globalChecked (s : Scheme I H) (n cap : Nat)
     exact hjoin.symm.trans hw.symm
   rw [he]
 
-private theorem perm_int_sum (xs ys : List Int) (h : xs.Perm ys) :
-    xs.sum = ys.sum := by
-  induction h with
-  | nil => rfl
-  | cons x h ih => simp [ih]
-  | swap x y l => simp only [List.sum_cons]; omega
-  | trans h h' ih ih' => exact ih.trans ih'
-
 /-- The actual contract equals the owned contribution summed over every
     global Boolean word, with all local checks still present. -/
 theorem schemeContract_eq_globalAssignmentSum (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
@@ -189,7 +168,8 @@ theorem schemeContract_eq_globalAssignmentSum (s : Scheme I H) (n cap : Nat) (f 
   have hp := (joinedAssignments_perm_variableWords s n cap f h axis ha).map (fun w =>
     ownedSum cap axis (globalChecked s eta gamma axis selection (wordAssignment s w)))
   simp only [List.map_map,Function.comp_def] at hp
-  exact perm_int_sum _ _ hp
+  simp only [List.sum_eq_foldl]
+  exact hp.foldl_eq' (fun x _ y _ z => by omega) 0
 
 #print axioms schemeContributions_map
 #print axioms checkedClusterFactor_eq_of_clusterAgree

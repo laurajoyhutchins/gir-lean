@@ -91,11 +91,9 @@ theorem fold_product_perm {ps qs : List Poly} (hp : ps.Perm qs) (a : Poly) :
 
 private theorem fold_assoc (ps : List Poly) (a b : Poly) :
     PolyEq (ps.foldl mul (mul a b)) (mul a (ps.foldl mul b)) := by
-  induction ps generalizing b with
-  | nil => exact polyEq_refl _
-  | cons p ps ih =>
-    simp only [List.foldl_cons]
-    exact polyEq_trans (fold_mul_congr _ _ _ (polyEq_mul_assoc a b p)) (ih (mul b p))
+  apply (coefficientClass_eq_iff _ _).mp
+  simp only [coefficientClass_foldl_mul, coefficientClass_mul]
+  exact List.foldl_assoc
 
 theorem fold_product (u : Nat) (ps : List Poly) (a : Poly) (ha : WidthOK u a) :
     PolyEq (ps.foldl mul a) (mul a (product u ps)) := by
@@ -200,16 +198,6 @@ private theorem flatten_bucket_key (key : α → Nat) (ks : List Nat) (xs : List
       · exact List.mem_cons.mpr (Or.inl (tagged_bucket_key key k xs b hh.1 z hz))
       · exact List.mem_cons.mpr (Or.inr (ih bs hh.2 z hz))
 
-private theorem filter_all_eq (xs : List α) (p : α → Bool) (hp : ∀ x ∈ xs, p x = true) : xs.filter p = xs := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp [hp x (by simp),ih (fun y hy => hp y (by simp [hy]))]
-
-private theorem filter_none_eq (xs : List α) (p : α → Bool) (hp : ∀ x ∈ xs, p x = false) : xs.filter p = [] := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp [hp x (by simp),ih (fun y hy => hp y (by simp [hy]))]
-
 /-- Recover every row's exact ordered selection from the flattened tuple. -/
 theorem filter_flatten_bucketChoices_eq (key : α → Nat) (ks : List Nat) (xs : List α) (bs : List (List (α × Bool)))
     (hn : ks.Nodup) (hb : bs ∈ choiceWords (bucketDomains key ks xs)) :
@@ -223,9 +211,9 @@ theorem filter_flatten_bucketChoices_eq (key : α → Nat) (ks : List Nat) (xs :
     | cons b bs =>
       have hh := (mem_choiceWords_cons _ _ _ _).mp hb
       have hkeys := tagged_bucket_key key k xs b hh.1
-      have hhead : b.filter (fun z => key z.1 == k) = b := filter_all_eq _ _ (fun z hz => by simp [hkeys z hz])
+      have hhead : b.filter (fun z => key z.1 == k) = b := List.filter_eq_self.mpr (fun z hz => by simp [hkeys z hz])
       have htail : bs.flatten.filter (fun z => key z.1 == k) = [] := by
-        apply filter_none_eq
+        apply List.filter_eq_nil_iff.mpr
         intro z hz
         have hmem := flatten_bucket_key key ks xs bs hh.2 z hz
         have he : key z.1 ≠ k := fun he => hn'.1 (he ▸ hmem)
@@ -237,7 +225,7 @@ theorem filter_flatten_bucketChoices_eq (key : α → Nat) (ks : List Nat) (xs :
           apply List.map_congr_left
           intro j hj
           have he : b.filter (fun z => key z.1 == j) = [] := by
-            apply filter_none_eq
+            apply List.filter_eq_nil_iff.mpr
             intro z hz
             have hne : k ≠ j := fun he => hn'.1 (he ▸ hj)
             simp [hkeys z hz,hne]

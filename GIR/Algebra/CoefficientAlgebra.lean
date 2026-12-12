@@ -275,11 +275,8 @@ theorem coefficientClass_mul_add (x y z : CoefficientClass) :
 coefficient classes; this is a proof bridge, not an execution backend. -/
 theorem coefficientClass_foldl_mul (ps : List Poly) (p : Poly) :
     coefficientClass (ps.foldl mul p) =
-      (ps.map coefficientClass).foldl (· * ·) (coefficientClass p) := by
-  induction ps generalizing p with
-  | nil => rfl
-  | cons q qs ih =>
-    simp only [List.foldl_cons, List.map_cons, ih, coefficientClass_mul]
+      (ps.map coefficientClass).foldl (· * ·) (coefficientClass p) :=
+  (List.foldl_map_hom (fun x y => (coefficientClass_mul x y).symm)).symm
 
 /-- The exact contract reduction is a linear functional of the product;
     its value is invariant under coefficient-preserving rewrites. -/

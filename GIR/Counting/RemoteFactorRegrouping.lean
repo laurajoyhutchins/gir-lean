@@ -58,8 +58,8 @@ private theorem mul_shuffle (a b c d : Poly) :
 
 theorem fold_mul_congr (ps : List Poly) (a b : Poly) (h : PolyEq a b) :
     PolyEq (ps.foldl mul a) (ps.foldl mul b) := by
-  exact GIR.foldl_related PolyEq mul mul ps a b h
-    (fun p q t _ hp => polyEq_mul hp (polyEq_refl t))
+  apply (coefficientClass_eq_iff _ _).mp
+  simp only [coefficientClass_foldl_mul, (coefficientClass_eq_iff _ _).mpr h]
 
 private theorem regroupFold (ps : List (Poly × Option Poly)) (a b : Poly) :
     PolyEq ((ps.map combinedFactor).foldl mul (mul a b))
@@ -154,9 +154,7 @@ private theorem selectedRemote_empty (s : Scheme I H) (eta : H) (axis : Nat) (x 
     simp [selectedRemote,h.1,ih h.2]
 
 theorem any_map_snd (ins : List (I × Bool)) : (ins.map Prod.snd).any id = ins.any Prod.snd := by
-  induction ins with
-  | nil => rfl
-  | cons z zs ih => simp [ih]
+  simp [List.any_map, Function.comp_def]
 
 private theorem selectedBranch_split (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (x : Nat → Bool) (z : I × Bool)

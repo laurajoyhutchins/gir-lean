@@ -63,12 +63,6 @@ theorem schemeMarkedClause_equiv_sum_taggedSelections (s : Scheme I H) (eta : H)
       _ = _ := congrArg (List.map (fun i => unsatisfiedBranches s eta axis i x)) he
   rw [hbranches,he']
 
-private theorem zipWith_self_map (cs : List α) (g : α → β) (f : α → β → γ) :
-    List.zipWith f cs (cs.map g) = cs.map (fun c => f c (g c)) := by
-  induction cs with
-  | nil => rfl
-  | cons c cs ih => simp [ih]
-
 /-- The marked reference expands over every original incidence occurrence
 with no duplication, including empty rows and duplicate incidence values. -/
 theorem markedReference_equiv_sum_selectedRows (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
@@ -103,7 +97,7 @@ theorem markedReference_equiv_sum_selectedRows (s : Scheme I H) (n cap : Nat) (f
       calc
         _ = List.zipWith (fun _ => g) cs (cs.map (fun row => bs.flatten.filter fun z => key z.1 == row)) :=
           congrArg (List.zipWith (fun _ => g) cs) hproj.symm
-        _ = _ := zipWith_self_map _ _ _
+        _ = _ := by rw [List.zipWith_map_right, List.zipWith_self]
     rw [hz] <;> rfl
   simp only [Function.comp_def]
   rw [hmap]

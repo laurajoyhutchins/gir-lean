@@ -14,11 +14,8 @@ open GIR.RobustRetrieval ClusterEnumeration
 private theorem filter_tag_map (xs : List α) (key : α → Nat) (p : α → Poly) (c : Nat) :
     ((xs.map fun a => (key a,p a)).filter fun a => a.1 == c).map Prod.snd =
       (xs.filter fun a => key a == c).map p := by
-  induction xs with
-  | nil => rfl
-  | cons a as ih =>
-    simp only [List.map_cons,List.filter_cons]
-    cases h : key a == c <;> simp [h,ih]
+  rw [List.filter_map, List.map_map]
+  rfl
 
 def rowFactors (s : Scheme I H) (eta : H) (axis : Nat) (selected : List (I × Bool))
     (x : Nat → Bool) : List (Nat × Poly) :=
@@ -115,15 +112,8 @@ theorem clusterProduct_equiv_ungroupedProduct (s : Scheme I H) (n cap : Nat) (f 
 
 theorem zip_left_mem (xs : List α) (ys : List β) (z : α × β)
     (hz : z ∈ xs.zip ys) : z.1 ∈ xs := by
-  induction xs generalizing ys with
-  | nil => simp at hz
-  | cons x xs ih =>
-    cases ys with
-    | nil => simp at hz
-    | cons y ys =>
-      rcases List.mem_cons.mp hz with h | h
-      · rw [h]; simp
-      · exact List.mem_cons_of_mem _ (ih ys h)
+  rcases z with ⟨a,b⟩
+  exact (List.of_mem_zip hz).1
 
 theorem globalUnchecked_equiv_ungroupedProduct (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (ha : axis < s.width)
