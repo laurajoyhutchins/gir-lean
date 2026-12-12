@@ -1,5 +1,6 @@
 import GIR.Counting.GlobalContraction
 import GIR.Foundations.FiniteSums
+import GIR.Scheme.FunctionalContract
 
 open GIR.Scheme
 
@@ -49,15 +50,12 @@ theorem exists_acceptedAdvicePair_iff_eq (s : Scheme I H) (n cap : Nat) (f : GIR
       ∀ eta ∈ adviceVectors s.domains, ∀ gamma ∈ adviceVectors s.domains,
         checksAll s (s.unpack eta) (s.unpack gamma) axis x = true ↔
           eta = eta₀ ∧ gamma = gamma₀ := by
-  obtain ⟨e,he,heq,heu⟩ := h.adviceUnique x
-  obtain ⟨g,hg,hcheck,hgu⟩ := h.splitExistsUnique x axis ha e he heq
+  obtain ⟨e,g,⟨he,hg,hcheck⟩,heq,hunique⟩ := h.uniqueAcceptedAdvicePair axis ha x
   refine ⟨e,he,g,hg,heq,?_⟩
   intro eta heta gamma hgamma
   constructor
   · intro hc
-    have he' := heu eta heta (h.splitSound x axis ha eta heta gamma hgamma hc)
-    subst eta
-    exact ⟨rfl,hgu gamma hgamma hc⟩
+    exact hunique eta gamma ⟨heta,hgamma,hc⟩
   · rintro ⟨rfl,rfl⟩
     exact hcheck
 

@@ -10,9 +10,6 @@ specification enumerates assignments solely in the proof, never in countWithSche
 namespace GIR.Counting
 open GIR.RobustRetrieval MarkedExpansion ClusterEnumeration
 
-private theorem atOne_neg_exact (p : Poly) : atOne (neg p) = -atOne p := by
-  simpa [atOne,observe] using observe_neg (fun _ => 1) p
-
 private theorem markedUnsatisfied_atOne (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (a : Nat) (ha : a < s.width)
     (i : I) (hi : i ∈ s.incidences) (x : Nat → Bool) :
@@ -22,7 +19,7 @@ private theorem markedUnsatisfied_atOne (s : Scheme I H) (n cap : Nat) (f : GIR.
       (if x (s.edge i).2 then 1 else 0) := by
     simpa only [markedDecoder,add_atOne] using h.exactDecode x i hi a ha
   cases hp : s.positive i <;> cases hx : x (s.edge i).2 <;>
-    simp [markedUnsatisfied,hp,hx,add_atOne,scalar_atOne,atOne_neg_exact,he]
+    simp [markedUnsatisfied,hp,hx,add_atOne,scalar_atOne,neg_atOne,he]
 
 private theorem bool_product (xs : List α) (p : α → Bool) :
     (xs.map fun t => if p t then (1 : Int) else 0).prod =
@@ -91,7 +88,7 @@ private theorem markedClause_atOne (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.F
     atOne (schemeMarkedClause s (s.advice x) a row x) =
       if f[row]!.any (fun l => x l.1 == l.2) then 1 else 0 := by
   unfold schemeMarkedClause
-  rw [add_atOne,scalar_atOne,atOne_neg_exact,product_atOne,List.map_map]
+  rw [add_atOne,scalar_atOne,neg_atOne,product_atOne,List.map_map]
   have he : ((rowIncidences s row).map (atOne ∘ fun i => markedUnsatisfied s (s.advice x) a i x)) =
       (rowIncidences s row).map (fun i => if !(x (s.edge i).2 == s.positive i) then (1 : Int) else 0) := by
     apply List.map_congr_left
