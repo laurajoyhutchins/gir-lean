@@ -2,6 +2,7 @@
 from pathlib import Path
 import re
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -94,6 +95,45 @@ def run(mode, imports, modules, roots=(), *, env=None, capture=False):
         started = time.monotonic()
         if capture:
             print(f"Starting {mode} inspector with {len(imports)} imports", file=sys.stderr, flush=True)
+        if mode == "acceptance" and capture:
+            report = Path(tmp) / "acceptance.tsv"
+            progress = Path(tmp) / "progress.log"
+            diagnostics = Path(tmp) / "lean.log"
+            child_env = dict(os.environ if env is None else env,
+                             GIR_INSPECT_REPORT=str(report),
+                             GIR_INSPECT_PROGRESS=str(progress))
+            offset = 0
+            def relay():
+                nonlocal offset
+                if progress.exists():
+                    with progress.open(encoding="utf-8") as stream:
+                        stream.seek(offset)
+                        sys.stderr.write(stream.read())
+                        sys.stderr.flush()
+                        offset = stream.tell()
+            with diagnostics.open("w", encoding="utf-8") as log:
+                proc = subprocess.Popen([*command, str(entry)], cwd=ROOT,
+                                        env=child_env, text=True, stdout=log)
+                try:
+                    while proc.poll() is None:
+                        relay()
+                        try:
+                            proc.wait(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            pass
+                    relay()
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+                        proc.wait()
+            if proc.returncode:
+                sys.stderr.write(diagnostics.read_text(encoding="utf-8")[-24000:])
+                raise subprocess.CalledProcessError(proc.returncode, proc.args)
+            if not report.is_file():
+                raise ValueError("Acceptance inspector produced no report")
+            print(f"Finished {mode} inspector in {time.monotonic() - started:.1f}s",
+                  file=sys.stderr, flush=True)
+            return report.read_text(encoding="utf-8")
         result = subprocess.run([*command, str(entry)], cwd=ROOT, env=env,
                                 text=True, stdout=subprocess.PIPE if capture else None)
         if capture:
