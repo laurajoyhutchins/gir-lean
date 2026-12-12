@@ -97,7 +97,7 @@ private theorem payload_size (p : AssignmentCursor) (b : Mask)
 
 private theorem payload_option_size (p : AssignmentCursor) : size (assignmentPayload p) ≤ size p+1 := by
   cases h : assignmentPayload p with
-  | none => simp [h]
+  | none => simp
   | some b =>
     have hb := payload_size p b h
     change size (some b) ≤ _

@@ -69,7 +69,7 @@ theorem goodVisit_size {a : Ambient} {x : Visit} (hg : GoodVisit a (sparsificati
   obtain ⟨ha,hm,⟨F,hF⟩,hrest⟩ := hg
   have hamb : size x.1 ≤ 2*a.length+1 := by
     rw [ha]
-    simpa [Nat.mul_comm] using list_size_bound a 1 (fun u _ => by simp)
+    simpa [Nat.mul_comm] using list_size_bound a 1 (fun _ _ => le_rfl)
   have hth : size x.2.1 ≤ 256*(a.length+3)^2+1 := by
     rw [hm]
     exact (nat_size_bound _).trans (Nat.add_le_add_right (Nat.mul_le_mul_left 256 (Nat.pow_le_pow_left (scale_le _) 2)) 1)

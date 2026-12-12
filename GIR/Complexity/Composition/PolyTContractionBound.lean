@@ -132,8 +132,7 @@ theorem machine_runs_dimension_bound : ∃ B : Nat → Nat, PB B ∧ Monotone B 
   rw [he] at hr hrun'
   change len (specification p c x) ≤ R at hr
   refine ⟨hrun'.mono ?_ ?_,?_⟩
-  · change E+1+(E*(2*E+1)+1+1) ≤ runBudget P E
-    change _ ≤ E*(2*E+1)+10*E+3*F+3*G+R+20
+  · change _ ≤ E*(2*E+1)+10*E+3*F+3*G+R+20
     omega
   · change _ ≤ E*(2*E+1)+10*E+3*F+3*G+R+20
     omega

@@ -43,7 +43,7 @@ theorem choiceNext_size (c : ChoiceControl) : size (choiceControlNext c) ≤ siz
     | nil => simp [choiceNext,size_prod,size_list]
     | cons m ms =>
       have hm := size_nat_mono (Nat.sub_le m 1)
-      by_cases hz : m = 0 <;> simp [choiceNext,hz,size_prod,size_cons,size_nat] at * <;> omega
+      by_cases hz : m = 0 <;> (simp [choiceNext,hz,size_prod,size_nat] at *; omega)
   | false =>
     cases bs with
     | nil => simp [choiceNext,size_prod,size_list]
@@ -53,7 +53,7 @@ theorem choiceNext_size (c : ChoiceControl) : size (choiceControlNext c) ≤ siz
       | cons j js =>
         have hm := size_nat_mono (Nat.sub_le m 1)
         have hj := size_nat_inc j
-        by_cases hz : m = 0 <;> simp [choiceNext,hz,size_prod,size_cons] at * <;> omega
+        by_cases hz : m = 0 <;> simp [choiceNext,hz,size_prod] at * <;> omega
 
 private theorem orbit_size {τ : Type} [HasSize τ] {next : τ → Option τ}
     {o : Option τ} {xs : List τ} (h : Orbit next o xs) (K : Nat)

@@ -51,7 +51,7 @@ def wide : Stepped Raw Nat where
 
 theorem expand_poly : PolyT expand := by unfold expand; fun_prop
 
-def widePoly : IsPolyT wide where
+@[instance_reducible] def widePoly : IsPolyT wide where
   enc := inferInstanceAs (Enc WideState)
   carried := inferInstanceAs (Carried WideState)
   init := by change PolyT wideInit; unfold wideInit; fun_prop
@@ -105,7 +105,7 @@ def counter (body : Stepped Raw Nat) : Stepped Word Nat where
 
 theorem narrow_poly : PolyT narrow := by unfold narrow; fun_prop
 
-def counterPoly (body : Stepped Raw Nat) [IsPolyT body] : IsPolyT (counter body) where
+@[instance_reducible] def counterPoly (body : Stepped Raw Nat) [IsPolyT body] : IsPolyT (counter body) where
   enc := inferInstanceAs (Enc (body.σ ⊕ WideState))
   carried := inferInstanceAs (Carried (body.σ ⊕ WideState))
   init := by

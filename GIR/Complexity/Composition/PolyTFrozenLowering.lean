@@ -27,7 +27,7 @@ private theorem answerOut_poly : PolyT (fun b : Option Nat => b.map answer) := b
 theorem exists_contract_lower (M : Stepped Word Nat) [IsPolyT M] :
     ∃ (P : Program) (c : Nat), ∀ (x : Word) (T S b : Nat), M.Runs x T S b →
       HaltsWithin P x (encodeAnswer b) (c*(T+1)*(x.length+S+1)^c) := by
-  letI := answerCompiler M
+  let := answerCompiler M
   obtain ⟨H,c,hH⟩ := exists_frag_result (M.mapOut answer)
   refine ⟨ContractMachine.numbered (H.seq WordOutput.output),5*c+2,?_⟩
   intro x T S b h

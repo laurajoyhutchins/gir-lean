@@ -256,7 +256,7 @@ private theorem optionFold {α β γ : Type} (p : α → Option β) (f : γ → 
   | nil => rfl
   | cons x xs ih =>
     rw [List.foldl_cons,List.filterMap_cons]
-    cases h : p x <;> simp [h,ih]
+    cases h : p x <;> simp [ih]
 
 /-- The actual assignment cursor executes exactly the existing cluster fold.
 This first theorem supplies finite execution, not the final bit-cost bound. -/

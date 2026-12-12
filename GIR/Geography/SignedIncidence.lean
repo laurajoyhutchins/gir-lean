@@ -138,7 +138,7 @@ theorem signed_edges_exact (n : Nat) (f : GIR.CNF.Formula)
     rw [List.map_map]
     apply List.map_congr_left
     intro l hl
-    simp [Function.comp_def,signedEdge,hget,find_literal_unique _ _ hl hn]
+    simp [signedEdge,hget,find_literal_unique _ _ hl hn]
   exact congrArg List.flatten hmap
 
 theorem direct_signed_exact (g k n : Nat) (f : GIR.CNF.Formula) :

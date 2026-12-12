@@ -131,7 +131,7 @@ private theorem domain_lengths (ds : List (List Int)) (K : Nat)
     exact Nat.mul_le_mul (h d (by simp)) (ih (fun e he => h e (List.mem_cons_of_mem _ he)))
 
 private theorem domains_width (p : Prepared) : (hintDomains p).length = p.blocks.length*p.keys.length := by
-  simp [hintDomains,List.length_flatMap,List.map_map,Function.comp_def,List.map_const',Nat.mul_comm]
+  simp [hintDomains,List.length_flatMap,List.map_const',Nat.mul_comm]
 
 private theorem domains_packet (p : Prepared) (h : ∀ b ∈ p.blocks, b.length ≤ 2^(2*p.placement.k)) :
     (hintDomains p |>.map List.length).prod ≤ 2^(p.blocks.length*(p.keys.length*packetWidth p.placement.k)) := by
@@ -383,7 +383,6 @@ private theorem scheduled_cluster_bound (r N : Nat) (f : GIR.CNF.Formula)
   change j < colorCount q at hj
   rw [hw] at hi
   rw [hg] at hj
-  change clusterWidth q i j ≤ _
   rw [clusterWidth_eq p c i j]
   exact hs.balanced i hi j hj
 

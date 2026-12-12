@@ -94,7 +94,7 @@ def sub_aux {f g : α → ℕ} (hf : PolyTWitness f) (hg : PolyTWitness g) : Pol
   · simpa using h3 hc
   · rw [hc] at h1
     have : f x < g x := by simpa using h1.symm
-    simp only [cond_true]; omega
+    simp only [Bool.cond_true]; omega
 
 def pred {f : α → ℕ} (hf : PolyTWitness f) :
     PolyTWitness (fun x => f x - 1) := sub_aux hf (const 1)

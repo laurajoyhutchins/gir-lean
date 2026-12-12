@@ -17,7 +17,7 @@ private theorem filter_tag_map (xs : List α) (key : α → Nat) (p : α → Pol
   | nil => rfl
   | cons a as ih =>
     simp only [List.map_cons,List.filter_cons]
-    cases h : key a == c <;> simp [h,ih]
+    cases h : key a == c <;> simp [ih]
 
 def rowFactors (s : Scheme I H) (eta : H) (axis : Nat) (selected : List (I × Bool))
     (x : Nat → Bool) : List (Nat × Poly) :=

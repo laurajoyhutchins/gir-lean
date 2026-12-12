@@ -8,7 +8,7 @@ open Groundwork GIR.Contract.V1 PolyTContractCounter PolyTFrozenLowering
 
 theorem concrete_lowering : ∃ (P : Program) (c : Nat), ∀ (x : Word) (T S b : Nat), wordCounter.Runs x T S b →
       HaltsWithin P x (encodeAnswer b) (c*(T+1)*(x.length+S+1)^c) := by
-  letI := wordCounterCompiler
+  let := wordCounterCompiler
   exact exists_contract_lower wordCounter
 
 noncomputable def theMachine : Program := Classical.choose concrete_lowering

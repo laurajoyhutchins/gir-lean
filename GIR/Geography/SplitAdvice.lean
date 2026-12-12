@@ -17,7 +17,7 @@ private theorem filter_split_length (b : List Slot) (q side : Slot → Bool) :
   | nil => rfl
   | cons t b ih =>
     cases hs : side t <;> cases hq : q t <;>
-      simp [List.filter_cons, hs, hq] at * <;> omega
+      simp [hs, hq] at * <;> omega
 
 /-- The two actual side hints add to the unsplit hint, coordinatewise. -/
 theorem hintVector_split (keys : List Mask) (b : List Slot)
@@ -93,12 +93,12 @@ theorem flattened_hints_in_domain (keys : List Mask) (bs : List (List Slot))
 private theorem take_prefix (a b : List Int) : (a ++ b).take a.length = a := by
   induction a with
   | nil => rfl
-  | cons v a ih => simp [List.take, ih]
+  | cons v a ih => simp [ih]
 
 private theorem drop_prefix (a b : List Int) : (a ++ b).drop a.length = b := by
   induction a with
   | nil => rfl
-  | cons v a ih => simpa [List.drop] using ih
+  | cons v a ih => simp [List.drop, ih]
 
 theorem unpack_hints_flatten (keys : List Mask) (bs : List (List Slot))
     (x : Nat → Bool) (side : Slot → Bool) :

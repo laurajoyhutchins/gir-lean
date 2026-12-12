@@ -26,7 +26,7 @@ def const (a : Nat) : PBWitness (fun _ => a) :=
   ⟨fun _ => a, fun n => Nat.le_mul_of_pos_right _ (Nat.pow_pos (Nat.succ_pos n))⟩
 
 def id' : PBWitness (fun n => n) :=
-  ⟨fun _ => 1, fun n => by simpa using Nat.le_succ n⟩
+  ⟨fun _ => 1, fun n => by simp⟩
 
 def add (ht : PBWitness t) (hs : PBWitness s) : PBWitness (fun n => t n + s n) := by
   refine ⟨fun _ => ht.coefficient () + hs.coefficient (), fun n => ?_⟩

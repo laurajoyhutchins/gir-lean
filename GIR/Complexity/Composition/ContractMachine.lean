@@ -25,6 +25,7 @@ def reindexStacks (S : K → List Bool) : K' → List Bool := fun p => S (k.symm
 def cfg (c : TM2.Cfg (fun _ : K => Bool) Λ σ) : TM2.Cfg (fun _ : K' => Bool) Λ' σ' :=
   ⟨c.l.map l,v c.var,reindexStacks k c.stk⟩
 
+omit [DecidableEq K] [DecidableEq K'] in
 @[simp] theorem stacks_apply (S : K → List Bool) (p : K) : reindexStacks k S (k p) = S p := by simp [reindexStacks]
 
 private theorem stacks_update (S : K → List Bool) (p : K) (w : List Bool) :
@@ -100,10 +101,10 @@ private theorem initial_cfg (H : Host.FrIO) (x : List Bool) :
     · intro h; exact (congrArg (numbering Port io).symm h).trans ((numbering Port io).symm_apply_apply io)
   split
   · rename_i hp
-    rw [if_pos (h.mpr hp)]
+    rw [ite_eq_left (h.mpr hp)]
     rfl
   · rename_i hp
-    rw [if_neg (fun e => hp (h.mp e))]
+    rw [ite_eq_right (fun e => hp (h.mp e))]
     rfl
 
 private theorem halted_cfg (H : Host.FrIO) (y : List Bool) :
@@ -123,10 +124,10 @@ private theorem halted_cfg (H : Host.FrIO) (y : List Bool) :
     · intro h; exact (congrArg (numbering Port io).symm h).trans ((numbering Port io).symm_apply_apply io)
   split
   · rename_i hp
-    rw [if_pos (h.mpr hp)]
+    rw [ite_eq_left (h.mpr hp)]
     rfl
   · rename_i hp
-    rw [if_neg (fun e => hp (h.mp e))]
+    rw [ite_eq_right (fun e => hp (h.mp e))]
     rfl
 
 /-- A run of the actual host with Boolean input and output gives a run of

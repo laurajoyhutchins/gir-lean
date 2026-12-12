@@ -56,7 +56,7 @@ theorem vector_exact (keys : List Mask) (b : List SlotData) (axis : Nat)
   congr 1
   apply List.filter_congr
   intro s _
-  simp [PolyTHintVector.keep,decodeSlot,Function.comp_def,List.getElem!_eq_getElem?_getD,List.getD_eq_getElem?_getD]
+  simp [PolyTHintVector.keep,decodeSlot,List.getElem!_eq_getElem?_getD,List.getD_eq_getElem?_getD]
 
 abbrev CheckContext := List Mask × Hints × Hints × Nat × Nat × List Bool
 abbrev VectorQuery := CheckContext × Bool × List SlotData

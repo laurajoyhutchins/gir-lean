@@ -20,7 +20,7 @@ theorem integerHint_linear (b : List Slot) (u : Mask) (x y : Nat → Int) (z : I
   | cons s b ih =>
     simp only [integerHint,List.map_cons,List.sum_cons] at *
     rw [ih,Int.mul_add]
-    cases h : disjoint u s.mask <;> simp [h] <;> omega
+    cases h : disjoint u s.mask <;> simp <;> omega
 
 theorem integerHint_bool (b : List Slot) (u : Mask) (x : Nat → Bool) :
     integerHint b u (fun j => if x j then 1 else 0) =
@@ -30,7 +30,7 @@ theorem integerHint_bool (b : List Slot) (u : Mask) (x : Nat → Bool) :
   congr 1
   apply List.map_congr_left
   intro t _
-  cases h : disjoint u t.mask <;> cases hx : x t.edge.2 <;> simp [h,hx]
+  cases h : disjoint u t.mask <;> cases hx : x t.edge.2 <;> simp [hx]
 
 /-- The sum depends only on the occupied variables in the block. -/
 theorem integerHint_congr (b : List Slot) (u : Mask) (x y : Nat → Int)

@@ -40,13 +40,13 @@ private theorem allocation_result_size {s : alloc.σ} {b : Buffers} {T S : Nat}
       contradiction
     · change (if n=0 then some (ws,z) else none) = some b at ho
       by_cases hn : n=0
-      · rw [if_pos hn] at ho
+      · rw [ite_eq_left hn] at ho
         have he := Option.some.inj ho
         rw [← he]
         change size n+(size ws+size z)+1 ≤ S at hs
         change size ws+size z ≤ S
         omega
-      · rw [if_neg hn] at ho
+      · rw [ite_eq_right hn] at ho
         contradiction
   | step _ _ _ ih => exact ih
 

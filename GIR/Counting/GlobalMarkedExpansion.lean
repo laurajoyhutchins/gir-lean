@@ -111,7 +111,7 @@ theorem selectedRowsProduct_equiv_ungroupedProduct (s : Scheme I H) (n cap : Nat
   have hflat : flatSelectedProduct s eta axis zs x =
       remotes.foldl mul (product s.width (cs.map l)) := by
     unfold flatSelectedProduct coloredFactors rowFactors remoteFactors product
-    simp only [List.map_append,List.map_map,Function.comp_def,Prod.snd,List.foldl_append] <;> rfl
+    simp only [List.map_append,List.map_map,Function.comp_def,List.foldl_append] <;> rfl
   apply polyEq_trans hsplit
   apply polyEq_trans hreg'
   apply polyEq_trans (polyEq_mul (polyEq_refl _) hr)
