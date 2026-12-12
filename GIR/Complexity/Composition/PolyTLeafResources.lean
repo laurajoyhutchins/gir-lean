@@ -1,4 +1,5 @@
 import GIR.Complexity.Composition.PolyTLeafRun
+import GIR.Complexity.Representation.EncodedSize
 
 /-! Uniform charge of the actual leaf wrapper. Once the dense body
 supplies its resource witness, no extra preparation or multiplicity
@@ -7,37 +8,11 @@ namespace GIR.Complexity.PolyTLeafRun
 open Groundwork GIR.SAT.Occurrence PolyTOccurrenceRun PolyTScheduledWidth
 set_option maxHeartbeats 500000
 
-private theorem pair_size_le_len {α β : Type} [Enc α] [Enc β] [HasSize α] [HasSize β]
-    (a : α) (b : β) (ha : size a ≤ len a) (hb : size b ≤ len b) : size (a,b) ≤ len (a,b) := by
-  rw [size_prod,len_pair]; dsimp only; omega
-
-private theorem list_size_le_len {α : Type} [Enc α] [HasSize α]
-    (h : ∀ a : α, size a ≤ len a) (xs : List α) : size xs ≤ len xs := by
-  induction xs with
-  | nil => simp [size_list,len_list]
-  | cons a xs ih =>
-    have ha := h a
-    rw [size_list,len_list] at ih
-    rw [size_list,len_cons,List.map_cons,List.sum_cons,len_list]
-    omega
-
-private theorem input_size_le_len (x : PolyTPreparationRun.Input) : size x ≤ len x := by
-  have hunit (u : Unit) : size u ≤ len u := by cases u; decide
-  have hl (a : Ambient) := list_size_le_len hunit a
-  have hn (n : Nat) : size n ≤ len n := by rw [size_nat,len_nat]; omega
-  have hb (b : Bool) : size b ≤ len b := by rw [size_bool,len_bool]
-  have hp (l : GIR.CNF.Literal) := pair_size_le_len l.1 l.2 (hn l.1) (hb l.2)
-  have hf := list_size_le_len (list_size_le_len hp) x.2.2
-  exact pair_size_le_len x.1 x.2 (hl x.1) (pair_size_le_len x.2.1 x.2.2 (hl x.2.1) hf)
-
 /-- Occurrence-copy input construction has a fixed polynomial size bound,
 including every original and copied ambient variable. -/
 theorem preparationInput_size : ∃ B : Nat → Nat, PB B ∧ ∀ x : Input, size (preparationInput x) ≤ B (size x) := by
-  obtain ⟨t,ht,hm,hb⟩ := PolyT.len_bound preparationInput_poly
-  refine ⟨fun n => t (7*n),ht.comp ((PB.const 7).mul PB.id'),?_⟩
-  intro x
-  have h := Carried.le x
-  exact (input_size_le_len _).trans ((hb x).trans (hm (by omega)))
+  obtain ⟨B,hB,_,hb⟩ := EncodedSize.poly_size_bound preparationInput_poly
+  exact ⟨B,hB,hb⟩
 
 /-- Quantified resource obligation for the only remaining computational
 phase, the prepared-data dense body. The premise applies to actual

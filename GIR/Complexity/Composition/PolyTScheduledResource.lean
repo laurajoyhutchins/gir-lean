@@ -1,6 +1,7 @@
 import GIR.Complexity.Composition.PolyTScheduledDimensions
 import GIR.Complexity.Geography.PolyTPreparationResources
 import GIR.Complexity.Composition.PolyTConcreteLeaf
+import GIR.Complexity.Representation.EncodedSize
 
 /-! Turn the actual scheduled numerical allowances into a single fixed
 polynomial times a sublinear exponential. The materialized preparation
@@ -10,22 +11,9 @@ open Groundwork GIR.Geography GIR.Counting GIR.RobustRetrieval
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 4096
 
-private theorem natList_size_le_len (xs : List Nat) : size xs ≤ len xs := by
-  induction xs with
-  | nil => simp [size_list,len_list]
-  | cons a xs ih =>
-    have ha : size a ≤ len a := by rw [size_nat,len_nat]; omega
-    rw [size_list,len_list] at ih
-    rw [size_list,len_cons,List.map_cons,List.sum_cons,len_list]
-    omega
-
 private theorem radix_size_poly : ∃ P : Nat → Nat, PB P ∧ Monotone P ∧
-    ∀ q : PreparedOutput, size (radices q) ≤ P (size q) := by
-  obtain ⟨t,ht,hm,hb⟩ := PolyT.len_bound radices_poly
-  refine ⟨fun n => t (7*n),ht.comp ((PB.const 7).mul PB.id'),fun a b hab => hm (Nat.mul_le_mul_left _ hab),?_⟩
-  intro q
-  have h := Carried.le q
-  exact (natList_size_le_len _).trans ((hb q).trans (hm (by omega)))
+    ∀ q : PreparedOutput, size (radices q) ≤ P (size q) :=
+  EncodedSize.poly_size_bound radices_poly
 
 private theorem physical_mono {q : PreparedOutput} {A B : Nat} (h : PhysicalDimensions q A) (hAB : A ≤ B) : PhysicalDimensions q B := by
   refine ⟨h.1.trans hAB,?_⟩

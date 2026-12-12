@@ -30,6 +30,13 @@ theorem boundedWeightMasks_eq_filter_words (n cap : Nat) :
   | zero => simp [boundedWeightMasks,words,weight]
   | succ n ih => simp only [boundedWeightMasks,words_filter_weight_le_succ,ih]
 
+theorem boundedWeightMasks_eq_words_of_le (n cap : Nat) (h : n ≤ cap) :
+    boundedWeightMasks n cap = words n := by
+  rw [boundedWeightMasks_eq_filter_words]
+  apply List.filter_eq_self.mpr
+  intro w hw
+  exact decide_eq_true (Nat.le_trans (weight_le_length w) ((mem_words _ _).mp hw ▸ h))
+
 theorem boundedWeightMasks_mem_iff (n cap : Nat) (w : Mask) :
     w ∈ boundedWeightMasks n cap ↔ w.length = n ∧ weight w ≤ cap := by
   simp [boundedWeightMasks_eq_filter_words,mem_words]

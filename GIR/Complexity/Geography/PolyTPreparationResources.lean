@@ -1,5 +1,6 @@
 import GIR.Complexity.Asymptotics.UniformResources
 import GIR.Complexity.Geography.PolyTPreparationRun
+import GIR.Complexity.Representation.EncodedSize
 
 namespace GIR.Complexity.PolyTPreparationRun
 open Groundwork GIR.Geography GIR.RobustRetrieval GIR.Algebra GIR.Scheme
@@ -94,40 +95,6 @@ instance preparationIsPolyT : IsPolyT machine where
   out := PolyT.sumCore (PolyT.const (none : Option Output) : PolyT (fun _ : Active => none)) (PolyT.some' PolyT.id')
 
 
-/- Both `size` and `len` use the compiler's fixed encodings. The reverse
-comparison is needed here to turn a compiler output-size bound into an
-all-prefix state bound for the actual prepared result. -/
-private class SizeLELen (α : Type) [HasSize α] [Enc α] : Prop where
-  le : ∀ x : α, size x ≤ len x
-
-private instance : SizeLELen Nat := ⟨fun x => by rw [size_nat,len_nat]; omega⟩
-private instance : SizeLELen Int := ⟨fun x => by rw [size_int,len_int]; omega⟩
-private instance : SizeLELen Bool := ⟨fun x => by rw [size_bool,len_bool]⟩
-private instance : SizeLELen Unit := ⟨fun x => by rw [size_unit,len_unit]; decide⟩
-private instance {α β : Type} [HasSize α] [HasSize β] [Enc α] [Enc β]
-    [SizeLELen α] [SizeLELen β] : SizeLELen (α × β) := ⟨fun x => by
-  have h₁ := SizeLELen.le x.1
-  have h₂ := SizeLELen.le x.2
-  rw [size_prod,len_pair]; omega⟩
-private instance {α : Type} [HasSize α] [Enc α] [SizeLELen α] : SizeLELen (List α) := ⟨fun xs => by
-  induction xs with
-  | nil => simp [size_list,len_list]
-  | cons a xs ih =>
-    have h := SizeLELen.le a
-    rw [size_list,len_list] at ih
-    rw [size_list,len_cons,List.map_cons,List.sum_cons]
-    rw [len_list]
-    omega⟩
-
-private theorem size_bound {α β : Type} [HasSize α] [HasSize β] [Enc α] [Enc β]
-    [Carried α] [SizeLELen β] {f : α → β} (h : PolyT f) :
-    ∃ B : Nat → Nat, PB B ∧ Monotone B ∧ ∀ a, size (f a) ≤ B (size a) := by
-  obtain ⟨t,ht,hm,hb⟩ := PolyT.len_bound h
-  refine ⟨fun n => t (7*n), ht.comp ((PB.const 7).mul PB.id'), fun a b hab => hm (Nat.mul_le_mul_left _ hab),?_⟩
-  intro a
-  have hc := Carried.le a
-  exact (SizeLELen.le (f a)).trans ((hb a).trans (hm (by omega)))
-
 private theorem size_filter_le {α : Type} [HasSize α] (p : α → Bool) (xs : List α) :
     size (xs.filter p) ≤ size xs := by
   induction xs with
@@ -156,9 +123,9 @@ private theorem keys_size (a : Ambient) :
 fixed polynomial in the live input and the uniform key allowance. -/
 theorem preparationBudget_polynomial : ∃ B : Nat → Nat, PB B ∧ ∀ x : Input,
     budget x ≤ B (size x + 2^(PolyTHintKeys.keyExponent x.1.length)) := by
-  obtain ⟨P,hP,mP,bP⟩ := size_bound parameters_poly
-  obtain ⟨D,hD,mD,bD⟩ := size_bound directData_poly
-  obtain ⟨F,hF,mF,bF⟩ := size_bound finish_poly
+  obtain ⟨P,hP,mP,bP⟩ := EncodedSize.poly_size_bound parameters_poly
+  obtain ⟨D,hD,mD,bD⟩ := EncodedSize.poly_size_bound directData_poly
+  obtain ⟨F,hF,mF,bF⟩ := EncodedSize.poly_size_bound finish_poly
   let A := fun n : Nat => P n+n+1
   have hA : PB A := (hP.add PB.id').add (PB.const 1)
   refine ⟨fun n => A n+D (P n)+F (P n+n)+1,

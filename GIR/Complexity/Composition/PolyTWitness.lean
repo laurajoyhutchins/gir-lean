@@ -87,7 +87,10 @@ theorem polyT_iff_nonempty_witness {α β : Type} [Enc α] [Enc β] (f : α → 
     PolyT f ↔ Nonempty (PolyTWitness f) := by
   constructor
   · rintro ⟨P, c, hr, hl⟩
-    exact ⟨⟨DeferredFrag.ofFrag P, fun _ => c, by simpa using hr, hl⟩⟩
+    exact ⟨⟨DeferredFrag.ofFrag P, fun _ => c, by
+      intro x M A B N
+      rw [DeferredFrag.force_ofFrag]
+      exact hr x M A B N, hl⟩⟩
   · rintro ⟨w⟩
     exact w.toPolyT
 

@@ -32,13 +32,12 @@ private theorem sumBudget_le (J N E : Nat) (hJ : J ≤ E) :
 only the context and per-visit space overhead differ. -/
 private theorem cursorBudget_within (b : Budget) (J C R E N : Nat)
     (hJ : J ≤ E) (hC : C ≤ E) (hR : R ≤ 5*E) (hb : Within b N) :
-    Within ⟨J*(b.time+1), C+R+sumBudget J b.bits+b.space+2,
-      sumBudget J b.bits⟩ (liftBudget E N) := by
+    Within (cursorBudget J C R b) (liftBudget E N) := by
   obtain ⟨hT,hS,hB⟩ := hb
   have hs := sumBudget_le J b.bits E hJ
   have hsum := hs.trans (Nat.add_le_add_left (Nat.mul_le_mul_left E (Nat.add_le_add_right hB 5)) 5)
   have ht := Nat.mul_le_mul hJ (Nat.add_le_add_right hT 1)
-  unfold Within liftBudget
+  unfold Within liftBudget cursorBudget
   dsimp only
   simp only [Nat.add_mul,Nat.mul_add,Nat.one_mul,Nat.mul_one] at hsum ht ⊢
   omega

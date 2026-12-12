@@ -108,7 +108,7 @@ theorem choices_size (ds : List Nat) (d : List Nat) (hd : d ∈ choices (ds.map 
     subst d
     exact Nat.le_refl _
   | cons m ds ih =>
-    simp only [List.map_cons,choices] at hd
+    simp only [List.map_cons,GIR.cartesianWords] at hd
     obtain ⟨j,hj,h⟩ := List.mem_flatMap.mp hd
     obtain ⟨t,ht,rfl⟩ := List.mem_map.mp h
     have h₁ := size_nat_mono (Nat.le_of_lt (List.mem_range.mp hj))

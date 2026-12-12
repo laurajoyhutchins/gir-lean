@@ -1,6 +1,7 @@
 import GIR.Scheme.Definition
 import GIR.Algebra.Evaluation
 import GIR.CNF.Syntax
+import GIR.Foundations.FiniteEnumeration
 
 open GIR.Algebra
 
@@ -11,9 +12,7 @@ namespace GIR.Scheme
 open GIR.RobustRetrieval
 
 /-- Specification of the Cartesian advice domain. The engine streams it. -/
-def adviceVectors : List (List Int) → List (List Int)
-  | [] => [[]]
-  | dom :: rest => dom.flatMap fun v => (adviceVectors rest).map (v :: ·)
+abbrev adviceVectors : List (List Int) → List (List Int) := GIR.cartesianWords
 
 def clusterAgree (s : Scheme I H) (axis color : Nat) (x y : Nat → Bool) : Prop :=
   ∀ j < s.variables.length, s.variables[j]![axis]! = color → x j = y j
