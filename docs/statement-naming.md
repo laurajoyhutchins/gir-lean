@@ -199,3 +199,17 @@ in total. Current lexical inventory: 2582 source declarations
 (136 abbrev, 767 def, 1647 theorem, 26 structure, 3 inductive, 3 class). The earlier
 inventory counts above describe the pre-retirement revision, not current HEAD.
 Kernel qualification remains outstanding.
+
+## Qualification follow-up
+
+The initial focused build found one unresolved unqualified oracle reference;
+the blueprint compiler found an unescaped underscore. Both are corrected,
+including the manuscript's escaped prose references to renamed statements.
+A source scan across 306 Lean and TeX files found no remaining oracle calls
+or unescaped underscores inside texttt (the remaining oracle mentions were
+comments). The public acceptance root built in the initial focused run,
+but that run was not green. The full kernel job was skipped on the draft.
+The focused workflow now qualifies the exporter on a small imported fixture
+and exports the real elaborated inventory only when its tooling changes;
+there is no new standalone workflow or recurring inventory build. The
+actual proof and exporter qualification remain pending until checks pass.
