@@ -18,12 +18,14 @@ def ofFun [HasSize α] [HasSize β] [Carried α] [Carried β]
 def mapIn {M : Stepped β γ} (w : NumberedStepped M)
     {f : α → β} (wf : NumberedPolyTWitness f) : NumberedStepped (Stepped.mapIn f M) := by
   letI : Enc M.σ := w.enc
-  exact {
+  refine {
     enc := w.enc
     carried := w.carried
-    init := comp (g := f) w.init wf
+    init := ?_
     step := w.step
     out := w.out }
+  change NumberedPolyTWitness (fun a : α => M.init (f a))
+  exact comp (g := f) w.init wf
 
 def foldWhile [HasSize τ] [HasSize γ] [Carried τ] [Carried γ]
     {start : α → Option τ} {nxt : τ → Option τ} {M : Stepped τ β}
@@ -42,10 +44,18 @@ def foldWhile [HasSize τ] [HasSize γ] [Carried τ] [Carried γ]
   refine {
     enc := inferInstanceAs (Enc ((τ × γ × M.σ) ⊕ γ))
     carried := inferInstanceAs (Carried ((τ × γ × M.σ) ⊕ γ))
-    init := comp go (prodMk hc hs)
+    init := ?_
     step := ?_
     out := ?_ }
-  · let next : NumberedPolyTWitness (fun q : (τ × γ × M.σ) × β =>
+  · change NumberedPolyTWitness (fun a : α => foldGo M (c₀ a) (start a))
+    exact comp (g := fun a : α => (c₀ a, start a)) go (prodMk hc hs)
+  · change NumberedPolyTWitness (fun s : (τ × γ × M.σ) ⊕ γ =>
+      match s with
+      | .inl p => match M.out p.2.2 with
+        | some b => foldGo M (g p.2.1 p.1 b) (nxt p.1)
+        | none => .inl (p.1, p.2.1, M.step p.2.2)
+      | .inr c => .inr c)
+    let next : NumberedPolyTWitness (fun q : (τ × γ × M.σ) × β =>
         foldGo M (g q.1.2.1 q.1.1 q.2) (nxt q.1.1)) :=
       comp go (prodMk (comp hg (prodMk (fst (snd (fst id')))
         (prodMk (fst (fst id')) (snd id')))) (comp hn (fst (fst id'))))
@@ -60,7 +70,9 @@ def foldWhile [HasSize τ] [HasSize γ] [Carried τ] [Carried γ]
       · simp only [Sum.elim_inl]
         cases M.out p.2.2 <;> rfl
       · rfl)
-  · exact (sumCore (const none) (some' id')).congr (fun s => by cases s <;> rfl)
+  · change NumberedPolyTWitness (fun s : (τ × γ × M.σ) ⊕ γ =>
+      match s with | .inl _ => none | .inr c => some c)
+    exact (sumCore (const none) (some' id')).congr (fun s => by cases s <;> rfl)
 
 end Groundwork.NumberedStepped
 
@@ -118,11 +130,16 @@ def visit_numbered (D : Stepped Input Nat) (w : NumberedStepped D)
     init := ?_
     step := ?_
     out := ?_ }
-  · exact optionElim choose
-      (inr' (comp w.init (prodMk (fst id') (fst (snd (snd id'))))))
+  · change NumberedPolyTWitness (fun x : Visit =>
+      (choice x).elim (.inr (D.init (leafInput x)) : Unit ⊕ D.σ) (fun _ => .inl ()))
+    exact optionElim choose
+      (inr' (comp (g := leafInput) w.init (prodMk (fst id') (fst (snd (snd id'))))))
       (const (Sum.inl () : Unit ⊕ D.σ))
-  · exact sumCore (const (Sum.inl () : Unit ⊕ D.σ)) (inr' w.step)
-  · exact sumCore (const (some 0)) w.out
+  · change NumberedPolyTWitness (fun s : Unit ⊕ D.σ =>
+      s.elim (fun _ => (.inl () : Unit ⊕ D.σ)) (fun d => .inr (D.step d)))
+    exact sumCore (const (Sum.inl () : Unit ⊕ D.σ)) (inr' w.step)
+  · change NumberedPolyTWitness (fun s : Unit ⊕ D.σ => s.elim (fun _ => some 0) D.out)
+    exact sumCore (const (some 0)) w.out
 
 set_option maxHeartbeats 3000000 in
 set_option maxRecDepth 4096 in

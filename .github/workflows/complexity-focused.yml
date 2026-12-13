@@ -12,6 +12,7 @@ jobs:
     outputs:
       kernel_required: ${{ steps.classify.outputs.kernel_required }}
       inspection_required: ${{ steps.classify.outputs.inspection_required }}
+      replay_required: ${{ steps.replay.outputs.required }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
@@ -36,6 +37,22 @@ jobs:
           else
             python3 scripts/verify.py scope --force
           fi
+      - name: Detect finite-machine execution changes
+        id: replay
+        run: |
+          set -euo pipefail
+          required=false
+          if [[ -f GIRMachineReplay.lean ]]; then
+            if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+              required=true
+            else
+              changed="$(git diff --name-only HEAD^1 HEAD)"
+              if grep -Eq '^(GIRMachineReplay\.lean|GIR/Contract/|GIR/Complexity/Composition/|\.github/workflows/complexity-focused\.yml|lakefile\.lean|lean-toolchain|vendor/)' <<< "$changed"; then
+                required=true
+              fi
+            fi
+          fi
+          echo "required=$required" >> "$GITHUB_OUTPUT"
   kernel:
     needs: scope
     # Full qualification already covers ordinary ready PRs to main.
@@ -48,7 +65,7 @@ jobs:
       group: gir-complexity-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ needs.scope.outputs.inspection_required == 'true' && 30 || 15 }}
+    timeout-minutes: ${{ needs.scope.outputs.replay_required == 'true' && 60 || needs.scope.outputs.inspection_required == 'true' && 30 || 15 }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
@@ -95,23 +112,34 @@ jobs:
       - name: Test Lean environment inspector
         if: steps.scope.outputs.build == 'true'
         run: python3 scripts/verify.py inspector-test
-      - name: Check scoped proof targets, axioms and fixtures
-        if: steps.scope.outputs.build == 'true'
-        run: python3 scripts/verify.py focused --targets-file "$RUNNER_TEMP/gir-targets" --log-dir "$RUNNER_TEMP"
-      - name: Execute the concrete GIR finite machine
-        if: steps.scope.outputs.build == 'true'
+      # These are build checkpoints, not qualified caches. They are isolated
+      # to this PR/ref and lockfile. Every subsequent build rehashes inputs,
+      # and focused proof, axiom and fixture checks remain mandatory.
+      - name: Restore finite-machine compiler checkpoint
+        id: replay-cache
+        if: steps.scope.outputs.build == 'true' && needs.scope.outputs.replay_required == 'true' && steps.gir-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v5
+        with:
+          path: .lake/build
+          key: gir-replay-checkpoint-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.event.pull_request.number || github.ref_name }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}
+          restore-keys: |
+            gir-replay-checkpoint-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.event.pull_request.number || github.ref_name }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**') }}-
+      - name: Build numbered compiler prerequisites
+        id: replay-prerequisites
+        if: steps.scope.outputs.build == 'true' && needs.scope.outputs.replay_required == 'true'
+        run: |
+          lake --rehash build GIR.Complexity.Composition.NumberedGIRCompiler GIR.Complexity.Composition.NumberedRetrievalCoefficient GIR.Complexity.Composition.NumberedDenseProduct GIR.Complexity.Composition.NumberedPlacementArithmetic GIR.Complexity.Composition.NumberedIncidenceProduction
+      - name: Save completed compiler prerequisites
+        if: steps.replay-prerequisites.outcome == 'success' && steps.replay-cache.outputs.cache-hit != 'true' && steps.gir-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: .lake/build
+          key: gir-replay-checkpoint-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.event.pull_request.number || github.ref_name }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}
+      - name: Build and execute the concrete GIR finite machine
+        if: steps.scope.outputs.build == 'true' && needs.scope.outputs.replay_required == 'true'
         run: |
           set -euo pipefail
-          if [[ ! -f GIRMachineReplay.lean ]]; then
-            exit 0
-          fi
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            changed="$(git diff --name-only HEAD^1 HEAD)"
-            if ! grep -Eq '^(GIRMachineReplay\.lean|GIR/Complexity/Composition/(FiniteReplay|Numbered[^/]*|ConstructiveHost|LabelCode)\.lean|\.github/workflows/complexity-focused\.yml)$' <<< "$changed"; then
-              exit 0
-            fi
-          fi
-          lake build GIR.Complexity.Composition.NumberedMachine GIR.Complexity.Composition.FiniteReplay
+          lake --rehash build GIR.Complexity.Composition.NumberedMachine GIR.Complexity.Composition.FiniteReplay
           replay() {
             timeout --kill-after=5s 120s lake env lean -DwarningAsError=true --run GIRMachineReplay.lean "$@"
           }
@@ -119,6 +147,9 @@ jobs:
           replay empty 1000000
           replay narrow 1000000
           replay wide 1000000
+      - name: Check scoped proof targets, axioms and fixtures
+        if: steps.scope.outputs.build == 'true'
+        run: python3 scripts/verify.py focused --targets-file "$RUNNER_TEMP/gir-targets" --log-dir "$RUNNER_TEMP"
       - name: Export and validate declaration reports
         id: reports
         if: steps.scope.outputs.build == 'true' && needs.scope.outputs.inspection_required == 'true'
