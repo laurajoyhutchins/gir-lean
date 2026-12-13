@@ -1,3 +1,4 @@
+import GIR.Complexity.Composition.PolyTVisitComposition
 import GIR.Complexity.Composition.PolyTOccurrenceRun
 import GIR.SAT.OccurrenceMultiplicity
 
@@ -46,26 +47,19 @@ theorem dense_reaches (D : DenseBody) (x : Input) {s : D.σ} {c T S : Nat}
 theorem preparation_reaches (D : DenseBody) (x : Input) {s : Prep.σ} {b : PreparedOutput}
     {c T S U V : Nat} (hp : Prep.Reaches S b s T) (hd : D.Runs b U V c) :
     (machine D).Reaches (size x+max S V+1) (finalize (x,c)) (.inl (x,s)) (T+1+U) := by
-  induction hp with
-  | @halt s t ho hs =>
-    have h : advance D (.inl (x,s)) = .inr (x,D.init b) := by
-      change (Prep.out s).elim _ _ = _; rw [ho]; rfl
-    have hr := dense_reaches D x hd
-    have h' : (machine D).Reaches (size x+max S V+1) (finalize (x,c)) (.inl (x,s)) (U+1) := by
-      refine Stepped.Reaches.step (M:=machine D) rfl ?_ ?_
-      · change size x+size s+1 ≤ _; have := le_max_left S V; omega
-      · rw [show (machine D).step (.inl (x,s)) = .inr (x,D.init b) from h]
-        exact hr.mono le_rfl (by have := le_max_right S V; omega)
-    exact h'.mono (by omega) le_rfl
-  | @step s t ho hs _ ih =>
-    have h : advance D (.inl (x,s)) = .inl (x,Prep.step s) := by
-      change (Prep.out s).elim _ _ = _; rw [ho]; rfl
-    have h' : (machine D).Reaches (size x+max S V+1) (finalize (x,c)) (.inl (x,s)) (t+1+U+1) := by
-      refine Stepped.Reaches.step (M:=machine D) rfl ?_ ?_
-      · change size x+size s+1 ≤ _; have := le_max_left S V; omega
-      · rw [show (machine D).step (.inl (x,s)) = .inl (x,Prep.step s) from h]
-        exact ih
-    exact h'.mono (by omega) le_rfl
+  apply phase_reaches (N:=machine D) (fun z => .inl (x,z)) hp
+  · intro z; rfl
+  · intro z hz
+    change size x+size z+1 ≤ _
+    have := le_max_left S V
+    omega
+  · intro z hz
+    change (Prep.out z).elim _ _ = _
+    rw [hz]; rfl
+  · intro z hz
+    rw [show (machine D).step (.inl (x,z)) = .inr (x,D.init b) by
+      change (Prep.out z).elim _ _ = _; rw [hz]; rfl]
+    exact (dense_reaches D x hd).mono le_rfl (by have := le_max_right S V; omega)
 
 def expected (x : Input) : PreparedOutput := PolyTPreparationRun.expected (preparationInput x)
 

@@ -22,7 +22,7 @@ def wideConj : CNF := ⟨3,[[(0,true),(0,true),(1,false),(1,false)],[(0,false)]]
 #guard !(narrow (parse (encodeCNF wideF)))
 -- The artificial narrow result tests dispatch only, not GIR correctness.
 def sentinel : Stepped Raw Nat := Stepped.ofFun (fun _ => 17)
-def probe := counter sentinel
+def probe := counter sentinel parse
 #guard probe.out (probe.run (encodeCNF narrowF) 3) == some 17
 #guard probe.out (probe.run (encodeCNF wideF) 3) == some 2
 #guard probe.out (probe.run (encodeCNF wideTaut) 3) == some 4

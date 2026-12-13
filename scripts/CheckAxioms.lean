@@ -8,11 +8,13 @@ set_option maxHeartbeats 0 in
 run_cmd do
   let env ← getEnv
   let allowed : Array Name := #[`propext, `Classical.choice, `Quot.sound]
+  -- Compute module ownership once; `moduleNames` maps the entire import array.
+  let moduleNames := env.header.moduleNames
   let names := env.constants.fold (fun acc name _ =>
     match env.getModuleIdxFor? name with
     | some idx =>
-      let moduleName := env.header.moduleNames[idx.toNat]!
-      if (#[`GIR, `GIRTests, `ToTuring, `StepMachines, `Groundwork, `AnthropicProbe,
+      let moduleName := moduleNames[idx.toNat]!
+      if (#[`GIR, `GIRTests, `OAI, `ToTuring, `StepMachines, `Groundwork, `AnthropicProbe,
             `GIRHostSize, `GIRHostTerminal, `GIRHostResult, `GIRSignedFold,
             `StepMachineStatements, `NetworkStatements, `ThreeSatStatement,
             `FrozenContract, `ContractInput, `FinalAcceptance, `RawCounter,

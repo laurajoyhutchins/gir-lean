@@ -28,37 +28,11 @@ theorem binomFromWidth_poly : PolyT binomFromWidth := by
   have hu : Unary cutoff := Unary.of_le
     (Unary.add (Unary.of_length (PolyT.id'.fst : PolyT (fun p : BinomInput => p.1))) (Unary.const 1))
     (by unfold cutoff; fun_prop) (fun p => Nat.min_le_right _ _)
-  have hr : PolyT (fun p : BinomInput => List.range (cutoff p)) := PolyT.range hu
-  have hstep : PolyT (fun p : BinomInput × (Nat × Nat) × Nat => statsStep p.1.1.length p.2.1 p.2.2) := by
-    have h : PolyT (fun p : Nat × (Nat × Nat) × Nat => statsStep p.1 p.2.1 p.2.2) := by
-      unfold statsStep; fun_prop
-    exact PolyT.comp (g := fun p : BinomInput × (Nat × Nat) × Nat => (p.1.1.length,p.2)) h (by fun_prop)
-  have hf : PolyT (fun p : BinomInput =>
-      (List.range (cutoff p)).foldl (statsStep p.1.length) (1,1)) := by
-    refine PolyT.foldl hr (PolyT.const (1,1)) hstep
-      ⟨fun n => 6*n+12, ((PB.const 6).mul PB.id').add (PB.const 12), ?_⟩
-    intro p k
-    rw [List.take_range,statsFold_eq]
-    have hb := statsRun_bounds p.1.length (min k (cutoff p))
-    have he : statsRun p.1.length (min k (cutoff p)) = stats p.1.length (min k (cutoff p)) :=
-      (statsRun_correct _ _).trans (stats_correct _ _).symm
-    rw [he] at hb
-    have hs : Nat.size (2^p.1.length) ≤ p.1.length+1 := by
-      rw [Nat.size_le,pow_succ]
-      have hp := Nat.two_pow_pos p.1.length
-      omega
-    have h1 := (Nat.size_le_size hb.1).trans hs
-    have h2 := (Nat.size_le_size hb.2).trans hs
-    have hl : p.1.length ≤ len p := by
-      rcases p with ⟨w,j⟩
-      rw [len_pair,len_units]
-      dsimp only; omega
-    rw [← Prod.eta (stats p.1.length (min k (cutoff p))),len_pair,len_nat,len_nat]
-    dsimp only
-    omega
-  exact (PolyT.fst hf).congr fun p => by
-    unfold binomFromWidth cutoff
-    rw [statsFold_eq,stats_correct,statsRun_correct]
+  apply PolyT.fst (statsRun_poly (by fun_prop) hu ?_)
+  intro p
+  rcases p with ⟨w,j⟩
+  rw [len_pair,len_units]
+  dsimp only; omega
 
 abbrev UnrankState := List Unit × Nat × Nat × Mask
 abbrev UnrankInput := List Unit × Nat × Nat
@@ -69,16 +43,11 @@ def unrankStep (s : UnrankState) : UnrankState :=
   if s.2.2.1 < z then (w,s.2.1,s.2.2.1,false :: s.2.2.2)
   else (w,s.2.1-1,s.2.2.1-z,true :: s.2.2.2)
 
+attribute [local fun_prop] binomFromWidth_poly
+
 theorem unrankStep_poly : PolyT unrankStep := by
-  have hz : PolyT (fun s : UnrankState => binomFromWidth (s.1.tail,s.2.1)) :=
-    PolyT.comp (g := fun s : UnrankState => (s.1.tail,s.2.1)) binomFromWidth_poly (by fun_prop)
-  have ht : PolyT (fun s : UnrankState => decide (s.2.2.1 < binomFromWidth (s.1.tail,s.2.1))) :=
-    PolyT.decide_lt (by fun_prop) hz
-  have hy : PolyT (fun s : UnrankState => (s.1.tail,s.2.1,s.2.2.1,false :: s.2.2.2)) := by fun_prop
-  have hn : PolyT (fun s : UnrankState => (s.1.tail,s.2.1-1,s.2.2.1-binomFromWidth (s.1.tail,s.2.1),true :: s.2.2.2)) :=
-    PolyT.prodMk (by fun_prop) (PolyT.prodMk (by fun_prop)
-      (PolyT.prodMk (PolyT.sub (by fun_prop) hz) (by fun_prop)))
-  exact (PolyT.cond' ht hy hn).congr (fun s => by unfold unrankStep; dsimp only; split <;> simp_all)
+  unfold unrankStep
+  fun_prop
 
 theorem unrankStep_len (s : UnrankState) : len (unrankStep s) ≤ len s + 3 := by
   rcases s with ⟨w,j,r,acc⟩

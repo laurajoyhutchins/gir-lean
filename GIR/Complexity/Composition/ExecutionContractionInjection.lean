@@ -30,7 +30,9 @@ theorem fill_exactTrace (n : Nat) (ws : List Nat) (z : TableData) :
         List.replicate (n+1) 0 ++ z := by
       rw [List.replicate_succ',List.append_assoc,List.singleton_append]
     rw [hrep] at ht
-    exact ⟨.inr (n+1,ws,z)::tr,.step rfl ht,by simp [hl]⟩
+    refine ⟨.inr (n+1,ws,z)::tr,.step rfl ht,?_⟩
+    change tr.length + 1 = n+1
+    omega
 
 set_option maxHeartbeats 1000000 in
 /-- One address per radix update, one phase-switch address, and one
@@ -47,13 +49,15 @@ theorem weights_exactTrace (c n a : Nat) :
     refine ⟨.inl (c,0,cells c a,radixWeights c a)::tr,?_,?_⟩
     · simpa only [Nat.add_zero] using
         (ExactTrace.step (M:=alloc) (s:=.inl (c,0,cells c a,radixWeights c a)) rfl ht)
-    · simp [hl,Nat.add_comm]
+    · change tr.length + 1 = 1 + cells c a
+      omega
   | succ n ih =>
     obtain ⟨tr,ht,hl⟩ := ih (a+1)
     rw [show a+1+n = a+(n+1) by omega] at ht hl
     refine ⟨.inl (c,n+1,cells c a,radixWeights c a)::tr,?_,?_⟩
     · exact .step rfl ht
-    · simp only [List.length_cons,hl]; omega
+    · change tr.length + 1 = _
+      omega
 
 set_option maxHeartbeats 1000000 in
 def allocationValue (x : ContractInput) : Buffers :=
@@ -71,7 +75,7 @@ set_option maxHeartbeats 1000000 in
 theorem allocation_traceCode (x : ContractInput) :
     TraceCode alloc x (axis x+1+cells (cap x) (axis x)) := by
   obtain ⟨tr,ht,hl⟩ := allocation_exactTrace x
-  exact ⟨tr,_,ht,Fin.cast hl,fun i j h => Fin.ext (congrArg Fin.val h)⟩
+  exact ⟨tr,_,ht,Fin.cast hl,Fin.cast_injective hl⟩
 
 set_option maxHeartbeats 1000000 in
 /-- Each actual cursor occurrence performs a payload inspection and
@@ -94,9 +98,10 @@ theorem cluster_exactTrace (x : ClusterInput) :
     (fun y _ => ofFun_exactTrace assignmentPayload y)
   refine ⟨zs,_,hz,?_⟩
   have h : (ys.map (fun _ => (2 : Nat))).sum = ys.length*2 := by
-    rw [List.map_const',List.sum_replicate]
+    rw [List.map_const',List.sum_replicate_nat]
   have hlen : zs.length = (ys.map (fun _ => (2 : Nat))).sum := by
-    simpa using hzlen
+    exact hzlen
+  change zs.length = _
   rw [hlen,h]
   simp only [ys,List.length_map,hl]
   omega
@@ -124,6 +129,7 @@ theorem color_exactTrace (x : ColorInput) :
     (g:=colorAdvance) (c₀:=colorInitial)
     ho tr v (colorInitial x) (fun y _ => (hv y).1)
   refine ⟨zs,_,hz,?_⟩
+  change zs.length = _
   rw [hl]
   simp only [colorAddressCount,ys,List.map_map,Function.comp_def]
   congr 1
@@ -135,7 +141,7 @@ set_option maxHeartbeats 1000000 in
 theorem color_traceCode (x : ColorInput) :
     TraceCode colorTable x (colorAddressCount x) := by
   obtain ⟨tr,b,ht,hl⟩ := color_exactTrace x
-  exact ⟨tr,b,ht,Fin.cast hl,fun i j h => Fin.ext (congrArg Fin.val h)⟩
+  exact ⟨tr,b,ht,Fin.cast hl,Fin.cast_injective hl⟩
 
 #print axioms allocation_exactTrace
 #print axioms allocation_traceCode
@@ -165,7 +171,11 @@ theorem bind_exactTrace {α β γ : Type} [HasSize α]
       zs.length = xs.length+1+ys.length := by
   induction h with
   | @halt s b ho =>
-    refine ⟨.inl (a,s) :: ys.map Sum.inr,?_,by simp [Nat.add_comm]⟩
+    refine ⟨.inl (a,s) :: ys.map Sum.inr,?_,?_⟩
+    swap
+    · change (ys.map (Sum.inr : N.σ → (bind M N).σ)).length+1 = 1+ys.length
+      rw [List.length_map]
+      omega
     apply ExactTrace.step rfl
     change ExactTrace (bind M N)
       (match M.out s with
@@ -175,7 +185,10 @@ theorem bind_exactTrace {α β γ : Type} [HasSize α]
     exact bind_trace_right h'
   | @step s xs b hn ht ih =>
     obtain ⟨zs,hz,hl⟩ := ih h'
-    refine ⟨.inl (a,s)::zs,?_,by simp only [List.length_cons,hl]; omega⟩
+    refine ⟨.inl (a,s)::zs,?_,?_⟩
+    swap
+    · change zs.length+1 = xs.length+1+1+ys.length
+      omega
     apply ExactTrace.step rfl
     change ExactTrace (bind M N)
       (match M.out s with
@@ -206,13 +219,20 @@ theorem concreteContraction_exactTrace (x : ContractInput) :
   obtain ⟨zs,hz,hl⟩ := bind_exactTrace
     (M:=alloc) (N:=afterAlloc) (a:=x) ha hr
   refine ⟨zs,_,hz,?_⟩
-  simp only [hl,hal,hrl,hcl,List.length_cons,List.length_nil,contractionAddressCount,y]
+  change zs.length = contractionAddressCount x
+  have hrl' : rs.length = colorAddressCount y + 1 + 1 :=
+    hrl.trans (congrArg (fun l => l+1+1) hcl)
+  calc
+    zs.length = ats.length + 1 + rs.length := hl
+    _ = (axis x + 1 + cells (cap x) (axis x)) + 1 + (colorAddressCount y+1+1) :=
+      congrArg₂ (fun a r => a+1+r) hal hrl'
+    _ = contractionAddressCount x := rfl
 
 set_option maxHeartbeats 1000000 in
 theorem concreteContraction_traceCode (x : ContractInput) :
     TraceCode PolyTContractionRun.machine x (contractionAddressCount x) := by
   obtain ⟨tr,b,ht,hl⟩ := concreteContraction_exactTrace x
-  exact ⟨tr,b,ht,Fin.cast hl,fun i j h => Fin.ext (congrArg Fin.val h)⟩
+  exact ⟨tr,b,ht,Fin.cast hl,Fin.cast_injective hl⟩
 
 #print axioms bind_exactTrace
 #print axioms concreteContraction_exactTrace
