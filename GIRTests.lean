@@ -17,8 +17,9 @@ import GIRTests.PolyTLeafReduction
 import GIRTests.PolyTAssignmentCompiler
 import GIRTests.PolyTPreparedResource
 import GIRTests.PolyTWitness
-import GIRTests.NativeCounter
 import GIRTests.ContractNumbering
+import GIRTests.LabelCode
+import GIRTests.NativeCounter
 
 /- Supplemental mathematical results retained for full verification, not
    re-exported through the public acceptance entry point. -/
