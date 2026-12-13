@@ -12,7 +12,7 @@ set_option maxHeartbeats 600000
 set_option maxRecDepth 4096
 
 def allocated (x : ContractInput) : ColorInput :=
-  (x,(radixWeights (cap x) (axis x),(zeroArray (cap x) (axis x)).toList))
+  (x,(radixWeights (cap x) (axis x),List.replicate (cells (cap x) (axis x)) 0))
 
 def DimensionBound (x : ContractInput) (E : Nat) : Prop :=
   size x ≤ E ∧ size (allocated x) ≤ E ∧
@@ -79,8 +79,7 @@ theorem contraction_polynomial_in_dimensions : ∃ B : Nat → Nat, PB B ∧ Mon
   have hD : D ≤ E := by
     change axis x+1+D ≤ E at ht
     omega
-  have hz : y.2.2 = List.replicate D 0 := by simp [y,allocated,zeroArray,D]
-  have hOK : BuffersOK y := ⟨rfl,rfl⟩
+  have hz : y.2.2 = List.replicate D 0 := by rfl
   have hJ : ∀ j ∈ List.range (colors y),
       let v : ClusterInput := (y,j)
       2*maskNodeCount (vars v).length (vars v).length ≤ E := by
@@ -89,8 +88,8 @@ theorem contraction_polynomial_in_dimensions : ∃ B : Nat → Nat, PB B ∧ Mon
     dsimp only at h ⊢
     omega
   have hA := alloc_runs_bounded x
-  have hc := color_runs_bounded P hP y D E hOK hz hD hcolor hcluster hJ
-  let a := (schemeContractTable (scheme x) (eta x) (gamma x) (axis x) (cap x) x.2).toList
+  have hc := color_runs_bounded P hP y D E hz hD hcolor hcluster hJ
+  let a := colorValue y
   let Q := exponent P E
   let F := tableBudget E (E*Q)
   let G := tableBudget E Q
