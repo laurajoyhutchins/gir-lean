@@ -307,7 +307,7 @@ The axis-specific reference equivalences are proved separately.
 
 \begin{lemma}[Formal exact selection truncation]
 \label{lem:formal-selection-truncation}
-\lean{GIR.Counting.schemeContractProduct_degreeBounds_of_valid,GIR.Counting.schemeContract_eq_zero_of_weight_gt_cap,GIR.Counting.foldMasks_schemeContract_eq_fullSum}
+\lean{GIR.Counting.schemeContractProduct_axisLower_of_valid,GIR.Counting.schemeContract_eq_zero_of_weight_gt_cap,GIR.Counting.foldMasks_schemeContract_eq_fullSum}
 \uses{lem:truncated-contraction,lem:formal-owner-partition}
 For a scheme satisfying the generic validity contract, a valid axis,
 and a full-width mask of weight greater than the cutoff, the executable
@@ -332,7 +332,7 @@ typed counter, not a separate optional reference-counter interface.
 
 \begin{proposition}[Executable coefficientwise contraction]
 \label{prop:contraction}
-\lean{GIR.Counting.markedReference_equiv_common,GIR.Counting.markedReference_recover,GIR.Counting.countWithScheme_eq_sum_markedReferenceAtOne}
+\lean{GIR.Counting.markedDecoder_equiv_common,GIR.Counting.markedReference_recover,GIR.Counting.countWithScheme_eq_sum_markedReferenceAtOne}
 \uses{thm:abstract-reconstruction,lem:formal-cartesian,lem:formal-global-contraction,lem:formal-marked-expansion,lem:formal-owner-partition,lem:formal-selection-truncation}
 \leanok
 For a valid executable scheme, the actual signed counter equals
