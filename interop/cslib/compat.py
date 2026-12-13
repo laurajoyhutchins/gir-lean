@@ -71,3 +71,11 @@ replace_once(
       (ite' (decide_eq (fst (snd id')) (comp hb (fst id'))) (const 0)
         (add (snd (snd id')) (const 1)))""",
 )
+
+# Explicit equality composition for staged list membership.
+replace_once(
+    "vendor/anthropic/ToTuring/Lib/List3.lean",
+    "  have h : PolyT (fun x => (l x).any fun e => decide (b x = e)) := by fun_prop",
+    """  have h : PolyT (fun x => (l x).any fun e => decide (b x = e)) :=
+    any (f := fun x e => decide (b x = e)) (decide_eq (comp hb (fst id')) (snd id')) hl""",
+)
