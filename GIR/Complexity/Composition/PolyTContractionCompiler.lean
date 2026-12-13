@@ -32,15 +32,22 @@ theorem variableIndices_eq (x : ClusterInput) : variableIndices x = vars x := by
   simp only [List.getElem!_eq_getElem?_getD,List.getD_eq_getElem?_getD]
   rfl
 
+/-- Select indices of addresses with a prescribed coordinate, charging the
+finite enumeration by the encoded address-list length. -/
+theorem indicesAt_poly {α : Type} [Enc α] {addresses : α → List (List Nat)}
+    {axis color : α → Nat} (ha : PolyT addresses) (hi : PolyT axis) (hc : PolyT color) :
+    PolyT (fun x => (List.range (addresses x).length).filter fun j =>
+      ((addresses x).getD j []).getD (axis x) 0 == color x) := by
+  exact PolyT.filter
+    (f := fun (x : α) j => ((addresses x).getD j []).getD (axis x) 0 == color x)
+    (PolyT.beq' (PolyT.getD (PolyT.getD (PolyT.comp ha PolyT.id'.fst) PolyT.id'.snd (PolyT.const []))
+      (PolyT.comp hi PolyT.id'.fst) (PolyT.const 0)) (PolyT.comp hc PolyT.id'.fst))
+    (PolyT.range (Unary.of_length ha))
+
 theorem vars_poly : PolyT vars := by
   have hv : PolyT (fun p : ClusterInput => variableData p.1.1) := by unfold variableData; fun_prop
-  have ha : PolyT (fun p : ClusterInput => axis p.1.1) := PolyT.comp axis_poly (PolyT.id'.fst.fst : PolyT (fun p : ClusterInput => p.1.1))
-  have hidx := PolyT.range (Unary.of_length hv)
-  have hp : PolyT (fun p : ClusterInput × Nat =>
-      ((variableData p.1.1.1).getD p.2 []).getD (axis p.1.1.1) 0 == p.1.2) :=
-    PolyT.beq' (PolyT.getD (PolyT.getD (PolyT.comp (g := fun p : ClusterInput × Nat => p.1) hv PolyT.id'.fst) PolyT.id'.snd (PolyT.const []))
-      (PolyT.comp (g := fun p : ClusterInput × Nat => p.1) ha PolyT.id'.fst) (PolyT.const 0)) PolyT.id'.fst.snd
-  exact (PolyT.filter (f := fun (p : ClusterInput) j => ((variableData p.1.1).getD j []).getD (axis p.1.1) 0 == p.2) hp hidx).congr variableIndices_eq
+  have ha : PolyT (fun p : ClusterInput => axis p.1.1) := PolyT.comp axis_poly PolyT.id'.fst.fst
+  exact (indicesAt_poly hv ha PolyT.id'.snd).congr variableIndices_eq
 
 private theorem maskStart_poly : PolyT (fun p : Nat × Nat => maskStart p.1 p.2) := by
   unfold maskStart; fun_prop

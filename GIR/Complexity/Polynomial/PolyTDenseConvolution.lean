@@ -1,10 +1,9 @@
 import GIR.Complexity.Polynomial.PolyTDensePair
-import GIR.Algebra.CoefficientScatter
+import GIR.Algebra.ListCoefficients
 
-/-! Compile the existing descending convolution using the shared typed
-fold library. Lists here are compiler encoding views of the dense arrays.
-The row and outer index ranges have lengths bounded by the input lists.
-No alternate polynomial algebra, physical layout or supplied target. -/
+/-! Compile the descending list convolution using the shared typed fold
+library. The row and outer index ranges are bounded by the input lists.
+The direct coefficient observation is independent of the compiler encoding. -/
 namespace GIR.Complexity.PolyTDenseConvolution
 open Groundwork GIR.Algebra.OwnershipQuotient
 open GIR.Algebra.DensePairUpdate PolyTDensePair
@@ -21,7 +20,7 @@ private theorem getD_len (xs : List Int) (i : Nat) :
         Option.getD_some, len_cons]; omega
     | succ i =>
       have h := ih i
-      simp only [List.getD_eq_getElem?_getD, List.getElem?_cons_succ] at h
+      simp only [List.getD_eq_getElem?_getD] at h
       simp only [List.getD_eq_getElem?_getD, List.getElem?_cons_succ, len_cons]
       omega
 
@@ -91,7 +90,7 @@ theorem pairUpdate_len (p : Context) (i j : Nat) (acc : List Int) :
   rcases p with ⟨c,ws,l,r⟩
   simp only [len_pair] at *
   unfold pairUpdate
-  simp only [Prod.fst,Prod.snd] at *
+  simp only [] at *
   omega
 
 def row (p : Context) (i : Nat) (acc : List Int) : List Int :=
@@ -151,63 +150,10 @@ theorem convolution_poly : PolyT convolution := by
   · intro p a i hi
     exact row_len p i a
 
-/-- This is the #246 pair observation, used rather than re-proving
-scatterStep against a second array implementation. -/
-theorem pairUpdate_array (c a i j : Nat) (left right acc : Array Int) :
-    pairUpdate (c,radixWeights c a,left.toList,right.toList) i j acc.toList =
-      (pairScatter c a right i (arrayRead left i) j acc).toList := by
-  rw [pairScatter_toList]
-  simp [pairUpdate, target_value, arrayRead, List.getD_eq_getElem?_getD]
-
-/-- Descending row transport, preserving the exact original visit order.
-No commutativity or cancellation assumption is needed. -/
-theorem row_array_prefix (c a i n : Nat) (left right acc : Array Int) :
-    ((List.range n).reverse).foldl
-      (fun z j => pairUpdate (c,radixWeights c a,left.toList,right.toList) i j z)
-      acc.toList =
-      (scatterRow c a right i (arrayRead left i) n acc).toList := by
-  induction n generalizing acc with
-  | zero => rfl
-  | succ n ih =>
-    simp only [List.range_succ, List.reverse_append, List.reverse_singleton,
-      List.singleton_append, List.foldl_cons, scatterRow]
-    rw [pairUpdate_array]
-    exact ih _
-
-theorem row_array (c a i : Nat) (left right acc : Array Int)
-    (hr : right.size = cells c a) :
-    row (c,radixWeights c a,left.toList,right.toList) i acc.toList =
-      (scatterRow c a right i (arrayRead left i) (cells c a) acc).toList := by
-  simpa [row, hr] using row_array_prefix c a i (cells c a) left right acc
-
-theorem rows_array_prefix (c a n : Nat) (left right acc : Array Int)
-    (hr : right.size = cells c a) :
-    ((List.range n).reverse).foldl
-      (fun z i => row (c,radixWeights c a,left.toList,right.toList) i z) acc.toList =
-      (scatterRows c a left right n acc).toList := by
-  induction n generalizing acc with
-  | zero => rfl
-  | succ n ih =>
-    simp only [List.range_succ, List.reverse_append, List.reverse_singleton,
-      List.singleton_append, List.foldl_cons, scatterRows]
-    rw [row_array _ _ _ _ _ _ hr]
-    exact ih _
-
-/-- Exact dense convolution, on the same admitted table shapes as the
-existing scatter correctness and mass bounds. -/
-theorem convolution_array (c a : Nat) (left right : Array Int)
-    (hl : left.size = cells c a) (hr : right.size = cells c a) :
-    convolution (c,radixWeights c a,left.toList,right.toList) =
-      (scatter c a left right).toList := by
-  have hz : left.toList.map (fun _ => (0 : Int)) =
-      (Array.replicate (cells c a) (0 : Int)).toList := by
-    apply List.ext_getElem
-    · simp [hl]
-    · intro i hi hj
-      simp
-  unfold convolution scatter
-  simp only [Prod.snd, Array.length_toList, hl, hz]
-  exact rows_array_prefix c a (cells c a) left right _ hr
+/-- The actual radix-based convolution has the direct list coefficient semantics. -/
+theorem convolution_value (c a : Nat) (left right : List Int) :
+    convolution (c,radixWeights c a,left,right) = listConvolve c a left right := by
+  simp [convolution,row,listConvolve,listRow,pairUpdate,target_value]
 
 /-- The uniform local compiler certificate, including computation of the
 radix weights. No precomputed target list is admitted. -/
@@ -226,6 +172,6 @@ example : convolution (1,radixWeights 1 0,[0,3],[0,-2]) = [0,0] := by decide
 #print axioms row_poly
 #print axioms row_len
 #print axioms convolution_poly
-#print axioms convolution_array
+#print axioms convolution_value
 #print axioms scatter_poly
 end GIR.Complexity.PolyTDenseConvolution

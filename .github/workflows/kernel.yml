@@ -14,13 +14,14 @@ jobs:
     timeout-minutes: 5
     outputs:
       kernel_required: ${{ steps.classify.outputs.kernel_required }}
+      inspection_required: ${{ steps.classify.outputs.inspection_required }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           persist-credentials: false
           fetch-depth: 0
       - name: Test qualification routing
-        run: python3 .github/ci/test_qualification_scope.py
+        run: python3 scripts/test_qualification_scope.py
       - name: Classify complete change set
         id: classify
         env:
@@ -29,14 +30,14 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$QUALIFY_FULL" == true || "$GITHUB_EVENT_NAME" == workflow_dispatch || "$GITHUB_EVENT_NAME" == workflow_call ]]; then
-            python3 .github/ci/qualification_scope.py --force
+            python3 scripts/verify.py scope --force
           elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             base="$(git rev-parse --verify HEAD^1 || true)"
-            python3 .github/ci/qualification_scope.py --base "$base"
+            python3 scripts/verify.py scope --base "$base"
           elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            python3 .github/ci/qualification_scope.py --base "$BEFORE"
+            python3 scripts/verify.py scope --base "$BEFORE"
           else
-            python3 .github/ci/qualification_scope.py --force
+            python3 scripts/verify.py scope --force
           fi
   kernel:
     needs: scope
@@ -55,32 +56,62 @@ jobs:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           persist-credentials: false
+          fetch-depth: 2
       - name: Verify mathematical dependency boundaries
         run: |
-          python3 scripts/check_vendor.py
-          python3 scripts/check_dependencies.py
-          python3 scripts/test_replay.py
+          python3 scripts/verify.py static
+      - name: Enforce first-party source quality
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/check_lean_quality.py --base HEAD^1
       - name: Prepare pinned Lean environment
+        id: setup
         uses: ./.github/actions/setup-lean
+        with:
+          restore-dependencies: 'true'
+      - name: Test Lean environment inspector
+        run: python3 scripts/verify.py inspector-test
       - name: Build standalone Lake package
-        run: |
-          set -o pipefail
-          targets=(GIR GIRTests)
-          if [[ -f vendor/anthropic/AnthropicProbe.lean ]]; then targets+=(AnthropicProbe); fi
-          lake --rehash build "${targets[@]}" 2>&1 | tee "$RUNNER_TEMP/gir-build.log"
-          git diff --exit-code -- lake-manifest.json
+        run: python3 scripts/verify.py build --log-dir "$RUNNER_TEMP"
       - name: Qualify blueprint declaration links
         run: python3 blueprint/checks/check_declarations.py
       - name: Replay kernel checks and differential fixtures
         env:
           GIR_REPLAY_JOBS: '2'
+          GIR_BUILD_LOG: ${{ runner.temp }}/gir-build.log
         run: |
           set -o pipefail
-          bash scripts/check.sh 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
-          python3 scripts/check_axioms.py "$RUNNER_TEMP/gir-build.log" "$RUNNER_TEMP/gir-replay.log"
+          python3 scripts/verify.py replay 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
+          python3 scripts/verify.py axioms "$RUNNER_TEMP/gir-build.log" "$RUNNER_TEMP/gir-replay.log"
+      - name: Export and validate declaration reports
+        id: reports
+        if: needs.scope.outputs.inspection_required == 'true'
+        run: |
+          set -euo pipefail
+          python3 scripts/verify.py reports --out "$RUNNER_TEMP/declaration-reports" --already-built
+          cat "$RUNNER_TEMP/declaration-reports/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload declaration reports
+        if: needs.scope.outputs.inspection_required == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: declaration-reports
+          path: ${{ runner.temp }}/declaration-reports
+          if-no-files-found: error
+      - name: Upload incomplete declaration report diagnostics
+        if: failure() && steps.reports.outcome == 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: incomplete-declaration-reports
+          path: ${{ runner.temp }}/declaration-reports
+          if-no-files-found: warn
       - name: Seed incremental cache from fully qualified branch
         if: success() && github.event_name == 'push'
         uses: actions/cache/save@v5
         with:
           path: .lake/build
-          key: gir-focused-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/CheckAxioms.lean', 'scripts/check_axioms.py') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-full
+          key: gir-focused-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/lean/Inspect.lean', 'scripts/girtools/inspection.py', 'scripts/girtools/axioms.py') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-full
+      - name: Seed pinned dependency cache from fully qualified main
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.setup.outputs.dependency-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: .lake/packages
+          key: ${{ steps.setup.outputs.dependency-key }}

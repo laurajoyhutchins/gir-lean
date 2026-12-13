@@ -6,7 +6,7 @@ Scope: #8, #244 and #258. The proof route is the actual typed executable and the
 
 <!-- integration: CLEAR -->
 
-The canonical typed counter, exact DFS composition, compiler and frozen acceptance theorem are integrated and fully hosted-qualified on 11 December 2026. The merged tree is identical to the qualified candidate. See the [hosted receipt](../verification/hosted-acceptance-qualification.md). The frozen V1 contract is unchanged. External mathematical review is not established by CI.
+The canonical typed counter, exact DFS composition, compiler and frozen acceptance theorem are integrated and fully hosted-qualified on 11 December 2026. The December 11 acceptance merge tree is identical to the qualified candidate; this is historical exact-tree evidence, not a claim that every subsequent revision has been replayed. See the [hosted receipt](../verification/hosted-acceptance-qualification.md). The current contract uses binary literal indices while preserving the original problem and machine model; historical receipts cover their original encoding. External mathematical review is not established by CI.
 
 ## Completion graph
 
@@ -34,9 +34,9 @@ All implementation/proof obligations are ADMITTED and integration health is CLEA
 ## Machine-readable checks
 
 ```sh
-python3 scripts/proof_progress.py
-python3 scripts/proof_progress.py --json
-python3 scripts/proof_progress.py --gate
+python3 scripts/inspect_proof.py progress
+python3 scripts/inspect_proof.py progress --json
+python3 scripts/inspect_proof.py progress --gate
 ```
 
 The checker requires all active obligation IDs and exact full-replay receipts for admitted/qualified rows, checks dependency closure and integration health, and fails the final gate while any active obligation is open. Use `--ledger docs/milestones/complexity-completion-legacy.md` to inspect the archived baseline with its original required IDs. Neither ledger is a substitute for independent theorem review.

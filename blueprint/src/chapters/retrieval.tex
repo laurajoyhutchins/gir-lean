@@ -285,7 +285,7 @@ representations must still be controlled.
 \begin{proposition}[Executable constructive retrieval]
 \label{prop:retrieval}
 \uses{thm:geographic-construction,cor:advice-candidates,thm:formal-scheduled-scheme}
-\lean{GIR.Geography.scheduled_scheme_valid}
+\lean{GIR.Geography.scheduledPrepared_schemeValid}
 For a graph admitted by the finite validator and positive parameters
 \(a,b,g\) with \(2a<b\) and \(g\ge2\), the scheduled prepared scheme
 satisfies the generic counting-facing validity contract at its scheduled
@@ -376,7 +376,7 @@ Each factor depends only on the variables in its assigned cluster.
 \begin{proposition}[Executable advice enumeration]
 \label{prop:advice}
 \uses{prop:retrieval,lem:advice-factorization,lem:formal-advice-traversal}
-\lean{GIR.Geography.scheduled_split_sound,GIR.Geography.scheduled_split_unique}
+\lean{GIR.Geography.acceptedAdvice_eq_actualAdvice,GIR.Geography.exists_unique_compatible_splitAdvice}
 For an admitted scheduled scheme, an accepted pair of full and split
 candidates must decode to the assignment's true full advice. For each
 axis and each candidate decoding to that true advice, there exists exactly

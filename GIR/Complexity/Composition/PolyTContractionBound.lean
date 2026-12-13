@@ -12,7 +12,7 @@ set_option maxHeartbeats 600000
 set_option maxRecDepth 4096
 
 def allocated (x : ContractInput) : ColorInput :=
-  (x,(radixWeights (cap x) (axis x),(zeroArray (cap x) (axis x)).toList))
+  (x,(radixWeights (cap x) (axis x),List.replicate (cells (cap x) (axis x)) 0))
 
 def DimensionBound (x : ContractInput) (E : Nat) : Prop :=
   size x ≤ E ∧ size (allocated x) ≤ E ∧
@@ -55,7 +55,7 @@ private theorem bound_mono (P : Nat → Nat) (hP : Monotone P) : Monotone (runBu
 
 /-- Actual finite run and a uniform *polynomial* in charged dimensions,
 including the output bit length. No unstated prefix-space premise. -/
-theorem machine_runs_dimension_bound : ∃ B : Nat → Nat, PB B ∧ Monotone B ∧
+theorem contraction_polynomial_in_dimensions : ∃ B : Nat → Nat, PB B ∧ Monotone B ∧
     ∀ (p : Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask) E,
       p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →
       let x : ContractInput := (((((encodePrepared p,c),e),i),g),m)
@@ -79,8 +79,7 @@ theorem machine_runs_dimension_bound : ∃ B : Nat → Nat, PB B ∧ Monotone B 
   have hD : D ≤ E := by
     change axis x+1+D ≤ E at ht
     omega
-  have hz : y.2.2 = List.replicate D 0 := by simp [y,allocated,zeroArray,D]
-  have hOK : BuffersOK y := ⟨rfl,rfl⟩
+  have hz : y.2.2 = List.replicate D 0 := by rfl
   have hJ : ∀ j ∈ List.range (colors y),
       let v : ClusterInput := (y,j)
       2*maskNodeCount (vars v).length (vars v).length ≤ E := by
@@ -89,8 +88,8 @@ theorem machine_runs_dimension_bound : ∃ B : Nat → Nat, PB B ∧ Monotone B 
     dsimp only at h ⊢
     omega
   have hA := alloc_runs_bounded x
-  have hc := color_runs_bounded P hP y D E hOK hz hD hcolor hcluster hJ
-  let a := (schemeContractTable (scheme x) (eta x) (gamma x) (axis x) (cap x) x.2).toList
+  have hc := color_runs_bounded P hP y D E hz hD hcolor hcluster hJ
+  let a := colorValue y
   let Q := exponent P E
   let F := tableBudget E (E*Q)
   let G := tableBudget E Q
@@ -125,20 +124,19 @@ theorem machine_runs_dimension_bound : ∃ B : Nat → Nat, PB B ∧ Monotone B 
     hc.1.mono le_rfl (by change E+(D*(3*(E*Q+1)+7)+2)+(2*E+(D*(3*(Q+1)+7)+2)+3)+1 ≤ _; omega)
   have ha' : alloc.Runs x E E y.2 := hA.mono ht hs
   have hrun := bind_runs ha' (bind_runs hc' hread')
-  obtain ⟨T,S,hex⟩ := runs_exact p c e g i m hn hk
+  obtain ⟨T,S,hex⟩ := contraction_returns_owned_sum p c e g i m hn hk
   have hrun' : machine.Runs x (E+1+(E*(2*E+1)+1+1))
       (max (size x+E) (max (size y+(3*E+F+G+4)) (E+F+R+1)+1)+1) (readout (y,a)) := hrun
   have he := hrun'.unique hex
   rw [he] at hr hrun'
   change len (specification p c x) ≤ R at hr
   refine ⟨hrun'.mono ?_ ?_,?_⟩
-  · change E+1+(E*(2*E+1)+1+1) ≤ runBudget P E
-    change _ ≤ E*(2*E+1)+10*E+3*F+3*G+R+20
+  · change _ ≤ E*(2*E+1)+10*E+3*F+3*G+R+20
     omega
   · change _ ≤ E*(2*E+1)+10*E+3*F+3*G+R+20
     omega
   · change len (specification p c x) ≤ E*(2*E+1)+10*E+3*F+3*G+R+20
     omega
 
-#print axioms machine_runs_dimension_bound
+#print axioms contraction_polynomial_in_dimensions
 end GIR.Complexity.PolyTContractionRun

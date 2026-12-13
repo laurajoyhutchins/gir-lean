@@ -1,6 +1,8 @@
+import GIR.Complexity.Composition.PolyTVisitComposition
 import GIR.Complexity.Enumeration.PolyTCursorControl
 import GIRSignedFold
 import GIR.Foundations.ResourceFold
+import GIR.Complexity.Representation.EncodedSize
 
 /-! Contextual signed fold of actual stepped subcomputations. The proof-side
 orbit is never part of the live state. Nonleaf cursor visits do not invoke
@@ -38,7 +40,7 @@ theorem guard_runs (select : α → Option β) (D : Stepped β Int)
     rw [he]
     exact guard_reaches select D (h b he)
 
-noncomputable def guardPoly [Enc α] [Enc β] (select : α → Option β)
+@[instance_reducible] noncomputable def guardPoly [Enc α] [Enc β] (select : α → Option β)
     (D : Stepped β Int) [IsPolyT D] (hs : PolyT select) : IsPolyT (guard select D) where
   enc := inferInstanceAs (Enc (Option D.σ))
   carried := inferInstanceAs (Carried (Option D.σ))
@@ -81,7 +83,7 @@ theorem fold_add_len {δ : Type} (v : δ → Int) (xs : List δ) (z : Int) (B : 
     (fun x hx a => (GIR.AnthropicProbe.signedAdd_len a (v x)).trans
       (Nat.add_le_add_left (h x hx) (len a)))
 
-theorem size_int_le_len (z : Int) : size z ≤ len z := by rw [size_int,len_int]; omega
+theorem size_int_le_len (z : Int) : size z ≤ len z := EncodedSize.size_le_len z
 
 theorem runs [HasSize α] [HasSize τ] (start : α → Option τ)
     (next : α → τ → Option τ) (select : α → τ → Option β) (D : Stepped β Int)
@@ -117,18 +119,14 @@ theorem runs [HasSize α] [HasSize τ] (start : α → Option τ)
     have h := fold_add_len w l 0 _ (fun p hp => hV p (hl.sublist.subset hp))
     have hlen : l.length ≤ xs.length := by simpa [ys] using hl.sublist.length_le
     exact (size_int_le_len _).trans (h.trans (Nat.add_le_add_left (Nat.mul_le_mul_right _ hlen) _))
-  have hr := foldWhile_runs (M:=guard (fun p : α × τ => select p.1 p.2) D)
-    (g:=fun z (_ : α × τ) v => z+v) (c₀:=fun _ => 0) ho' (fun _ => T) w
-    (size a+X) (len (0 : Int)+xs.length*(B+len (0 : Int))) (S+1) hR hX hC
-  have ht : (ys.map (fun _ => T+1)).sum = xs.length*(T+1) := by
-    change (ys.map (fun _ => T+1)).sum = _
-    rw [List.map_const',List.sum_replicate]
-    simp [ys]
-  rw [ht] at hr
+  have hr := bounded_foldWhile_runs (M:=guard (fun p : α × τ => select p.1 p.2) D)
+    (g:=fun z (_ : α × τ) v => z+v) (c₀:=fun _ => 0) ho' w xs.length T
+    (size a+X) (len (0 : Int)+xs.length*(B+len (0 : Int))) (S+1)
+    (by simp [ys]) hR hX hC
   simp only [ys,List.foldl_map,w] at hr
   exact hr.mono le_rfl (by omega)
 
-noncomputable def machinePoly [Enc α] [Enc β] [Enc τ] [HasSize α] [HasSize τ] [Carried α] [Carried τ]
+@[instance_reducible] noncomputable def machinePoly [Enc α] [Enc β] [Enc τ] [HasSize α] [HasSize τ] [Carried α] [Carried τ]
     (start : α → Option τ) (next : α → τ → Option τ) (select : α → τ → Option β)
     (D : Stepped β Int) [IsPolyT D]
     (hs : PolyT start) (hn : PolyT (fun p : α × τ => next p.1 p.2))

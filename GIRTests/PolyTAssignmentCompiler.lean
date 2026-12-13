@@ -18,7 +18,7 @@ private def check (p : Prepared) (c a : Nat) (eta gamma : List Nat) (m : List Bo
   let result := machine.out (machine.run x 5000)
   unless result == some expected do
     throw (IO.userError s!"contraction mismatch: {result} versus {expected}")
-  let y : ColorInput := (x,(PolyTDensePair.radixWeights c a,(zeroArray c a).toList))
+  let y : ColorInput := (x,(PolyTDensePair.radixWeights c a,List.replicate (cells c a) 0))
   for color in List.range p.placement.g do
     let z : ClusterInput := (y,color)
     for bits in GIR.RobustRetrieval.words (vars z).length do

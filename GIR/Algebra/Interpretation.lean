@@ -62,15 +62,6 @@ theorem product_append_map_related {a : MarkedAlgebra A} {b : MarkedAlgebra B}
   exact fold_map_related R a.mul b.mul h.mul u v hu ys _ _
     (fold_map_related R a.mul b.mul h.mul f g hf xs _ _ (h.constant w 1))
 
-theorem neg_atOne (p : Poly) : atOne (neg p) = -atOne p := by
-  induction p with
-  | nil => rfl
-  | cons t p ih =>
-    rcases t with ⟨e,c⟩
-    change -c + atOne (neg p) = -(c + atOne p)
-    rw [ih]
-    omega
-
 /-- All-ones evaluation is valid for every raw sparse list, including
 duplicate keys. It is not by itself an owned-coefficient observation. -/
 theorem sparse_scalar_interpretation :

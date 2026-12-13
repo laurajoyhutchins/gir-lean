@@ -9,27 +9,8 @@ open GIR.RobustRetrieval
 /-- Distinct coordinate options produce distinct complete flat vectors,
 including the empty product. -/
 theorem adviceVectors_nodup_of_domains (ds : List (List Int))
-    (h : ∀ d ∈ ds, d.Nodup) : (adviceVectors ds).Nodup := by
-  induction ds with
-  | nil => simp [adviceVectors]
-  | cons d ds ih =>
-    have htail := ih (fun e he => h e (by simp [he]))
-    have hd := h d (by simp)
-    have aux (dom : List Int) (hn : dom.Nodup) :
-        (dom.flatMap fun v => (adviceVectors ds).map (v :: ·)).Nodup := by
-      induction dom with
-      | nil => simp
-      | cons v vs iv =>
-        have hv := List.nodup_cons.mp hn
-        simp only [List.flatMap_cons,List.nodup_append]
-        refine ⟨?_,iv hv.2,?_⟩
-        · exact List.Pairwise.map (v :: ·) (fun a b hab he => hab (List.cons.inj he).2) htail
-        · intro a ha b hb he
-          obtain ⟨tail,_,rfl⟩ := List.mem_map.mp ha
-          obtain ⟨w,hw,hb'⟩ := List.mem_flatMap.mp hb
-          obtain ⟨tail',_,rfl⟩ := List.mem_map.mp hb'
-          exact hv.1 ((List.cons.inj he).1.symm ▸ hw)
-    exact aux d hd
+    (h : ∀ d ∈ ds, d.Nodup) : (adviceVectors ds).Nodup :=
+  GIR.cartesianWords_nodup ds h
 
 theorem hintDomains_nodup (p : Prepared) :
     ∀ d ∈ hintDomains p, d.Nodup := by

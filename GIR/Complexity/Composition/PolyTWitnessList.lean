@@ -127,7 +127,7 @@ def filter {f : α → β → Bool} {l : α → List β} (hf : PolyTWitness fun 
     have := (len_le_of_mem he).trans (hls x)
     cases f x e
     · simp
-    · simp only [cond_true, len_cons]
+    · simp only [Bool.cond_true, len_cons]
       omega
   exact h.congr fun x => by induction l x with
     | nil => rfl
@@ -201,7 +201,7 @@ def find? {f : α → β → Bool} {l : α → List β} (hf : PolyTWitness fun p
     have := (len_le_of_mem he).trans (hls x)
     cases f x e
     · simp
-    · simp only [cond_true, len_some]
+    · simp only [Bool.cond_true, len_some]
       omega
   exact h.congr fun x => by induction l x with
     | nil => rfl

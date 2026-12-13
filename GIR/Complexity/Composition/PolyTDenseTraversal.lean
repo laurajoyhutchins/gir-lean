@@ -66,15 +66,15 @@ def signedValue (v : ContractInput → Int) (p : PreparedOutput) : Int :=
 private theorem axis_orbit_from (i n : Nat) :
     Orbit (axisNext (i+n)) (if n=0 then none else some i) (List.range' i n) := by
   induction n generalizing i with
-  | zero => simp only [if_pos rfl,List.range'_zero]; exact .nil
+  | zero => simp only [List.range'_zero]; exact .nil
   | succ n ih =>
-    rw [if_neg (by omega),List.range'_succ]
+    rw [ite_eq_right (by omega),List.range'_succ]
     apply Orbit.cons
     have h := ih (i+1)
     rw [show i+1+n = i+(n+1) by omega] at h
     have he : axisNext (i+(n+1)) i = if n=0 then none else some (i+1) := by
       unfold axisNext
-      by_cases hn : n=0 <;> simp [hn] <;> omega
+      by_cases hn : n=0 <;> simp [hn]
     rw [he]
     exact h
 
@@ -108,7 +108,7 @@ theorem choices_size (ds : List Nat) (d : List Nat) (hd : d ∈ choices (ds.map 
     subst d
     exact Nat.le_refl _
   | cons m ds ih =>
-    simp only [List.map_cons,choices] at hd
+    simp only [List.map_cons,GIR.cartesianWords] at hd
     obtain ⟨j,hj,h⟩ := List.mem_flatMap.mp hd
     obtain ⟨t,ht,rfl⟩ := List.mem_map.mp h
     have h₁ := size_nat_mono (Nat.le_of_lt (List.mem_range.mp hj))
@@ -121,7 +121,7 @@ natural advice domains transported through the integer cast. -/
 theorem radices_eq (p : Prepared) (cap : Nat) :
     (radices (PolyTPreparationRun.encodePrepared p,cap)).map (fun m => (List.range m).map Int.ofNat) = hintDomains p := by
   unfold radices PolyTPreparationRun.encodePrepared hintDomains
-  simp [List.map_flatMap,List.flatMap_map,Function.comp_def]
+  simp [List.map_flatMap,List.flatMap_map]
 
 private theorem foldChoices_cast {γ : Type} (f : List Int → γ → γ)
     (ds : List (List Nat)) (pre : List Nat) (z : γ) :

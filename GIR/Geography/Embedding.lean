@@ -87,39 +87,50 @@ theorem unrank_length (n j r : Nat) : (unrank n j r).length = n := by
   | zero => rfl
   | succ n ih => unfold unrank; dsimp only; split <;> simp [ih]
 
-theorem unrank_weight (n j r : Nat) (hr : r < binom n j) :
-    weight (unrank n j r) = j := by
+/-- The executable unranking selects the actual zero-first list element. -/
+theorem unrank_eq_getElem? (n j r : Nat) (hr : r < binom n j) :
+    ((words n).filter (fun s => weight s == j))[r]? = some (unrank n j r) := by
   induction n generalizing j r with
-  | zero => cases j <;> simp_all [binom,unrank,weight]
+  | zero =>
+    cases j with
+    | zero =>
+      have h : r = 0 := by simpa [binom] using hr
+      subst r
+      rfl
+    | succ j => simp [binom] at hr
   | succ n ih =>
     cases j with
     | zero =>
       have h : r < binom n 0 := by simpa [binom_zero] using hr
-      simp [unrank,statsRun_correct,h,weight,ih 0 r h]
+      rw [weight_filter_zero_succ,List.getElem?_map,ih 0 r h]
+      simp [unrank,statsRun_correct,h]
     | succ j =>
+      rw [weight_filter_succ]
+      simp only [unrank,statsRun_correct]
       rw [binom] at hr
-      unfold unrank
-      simp only [statsRun_correct]
       split
-      · simp [weight,ih _ _ (by assumption)]
-      · have hh : r-binom n (j+1) < binom n j := by omega
-        simp [weight,ih j _ hh]; omega
+      · rename_i h
+        rw [List.getElem?_append_left (by simpa only [List.length_map,weight_filter_length] using h),
+          List.getElem?_map,ih _ _ h]
+        rfl
+      · rename_i h
+        rw [List.getElem?_append_right (by simpa only [List.length_map,weight_filter_length] using Nat.le_of_not_gt h),
+          List.length_map,weight_filter_length,List.getElem?_map,ih j _ (by omega)]
+        rfl
+
+theorem unrank_weight (n j r : Nat) (hr : r < binom n j) :
+    weight (unrank n j r) = j := by
+  obtain ⟨h,he⟩ := List.getElem?_eq_some_iff.mp (unrank_eq_getElem? n j r hr)
+  have hm := List.getElem_mem h
+  rw [he] at hm
+  exact beq_iff_eq.mp (List.mem_filter.mp hm).2
 
 theorem unrank_injective (n j r t : Nat) (hr : r < binom n j) (ht : t < binom n j)
     (h : unrank n j r = unrank n j t) : r = t := by
-  induction n generalizing j r t with
-  | zero => cases j <;> simp_all [binom] <;> omega
-  | succ n ih =>
-    cases j with
-    | zero => simp [binom_zero] at hr ht; omega
-    | succ j =>
-      rw [binom] at hr ht
-      simp only [unrank,statsRun_correct] at h
-      split at h <;> split at h <;> simp_all only [List.cons.injEq, Bool.false_eq_true,
-        Bool.true_eq_false, false_and, true_and]
-      · exact ih _ _ _ (by assumption) (by assumption) h
-      · have he := ih j (r-binom n (j+1)) (t-binom n (j+1)) (by omega) (by omega) h
-        omega
+  obtain ⟨hr',he⟩ := List.getElem?_eq_some_iff.mp (unrank_eq_getElem? n j r hr)
+  obtain ⟨ht',hf⟩ := List.getElem?_eq_some_iff.mp (unrank_eq_getElem? n j t ht)
+  exact (List.Nodup.getElem_inj (List.Nodup.sublist List.filter_sublist (words_nodup n))).mp
+    (he.trans (h.trans hf.symm))
 
 structure Slot where
   edge : Edge

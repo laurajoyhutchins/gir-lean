@@ -27,7 +27,7 @@ private theorem typed_candidate {n : Nat} {f : Formula} {F : TFormula n}
   · obtain ⟨a,he⟩ := Finset.card_eq_one.mp h1
     have ha := hm a (by simp [he])
     have hh : ExecCNF.clauseSet [literalEmbedding n a] = clauseEmbedding n H := by
-      rw [he]; simp [clauseEmbedding,Finset.map_insert]
+      rw [he]; simp [clauseEmbedding]
     have hs := mem_candidates_single f _ ha
     have hcases : w = 2 ∨ w = 3 := by omega
     rcases hcases with rfl | rfl
@@ -65,14 +65,14 @@ private theorem raw_candidate_typed {n : Nat} {f : Formula} {F : TFormula n}
       ∀ m : Nat, threshold m p = m^(p.1-H.card) := by
   rcases candidate_shape hp with ⟨l,hl,rfl⟩ | ⟨l,hl,r,hr',hne,rfl⟩ | ⟨l,hl,rfl⟩
   · obtain ⟨a,rfl⟩ := flatten_preimage hr hl
-    exact ⟨{a},by simp [clauseEmbedding,Finset.map_insert],by simp,by simp,by simp,by simp,by intro m; simp [threshold]⟩
+    exact ⟨{a},by simp [clauseEmbedding],by simp,by simp,by simp,by simp,by intro m; simp [threshold]⟩
   · obtain ⟨a,rfl⟩ := flatten_preimage hr hl
     obtain ⟨b,rfl⟩ := flatten_preimage hr hr'
     have hab : a ≠ b := fun h => hne (congrArg (literalEmbedding n) h)
     have hcard : ({a,b} : TClause n).card = 2 := by simp [hab]
     exact ⟨{a,b},by simp [clauseEmbedding,Finset.map_insert],by omega,by omega,by simp,by simpa using hcard,by intro m; simp [threshold,hcard]⟩
   · obtain ⟨a,rfl⟩ := flatten_preimage hr hl
-    exact ⟨{a},by simp [clauseEmbedding,Finset.map_insert],by simp,by simp,by simp,by simp,by intro m; simp [threshold,pow_two]⟩
+    exact ⟨{a},by simp [clauseEmbedding],by simp,by simp,by simp,by simp,by intro m; simp [threshold,pow_two]⟩
 
 /-- The actual scan chooses a core satisfying every premise of the
 charging theorem, with no constraint on tie-breaking. -/

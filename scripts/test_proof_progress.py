@@ -1,5 +1,5 @@
 import unittest
-from proof_progress import parse, validate, report, integration_health, REQUIRED, LEGACY_REQUIRED, DEFAULT, LEGACY
+from girtools.evidence import parse, validate, report, integration_health, REQUIRED, LEGACY_REQUIRED, DEFAULT, LEGACY
 
 SHA = "a" * 40
 FULL = f"full={SHA}@123"

@@ -1,4 +1,7 @@
+import GIR.Complexity.Asymptotics.UniformResources
 import GIR.Complexity.Geography.PolyTPreparationRun
+import GIR.Complexity.Representation.EncodedSize
+import GIR.Complexity.Asymptotics.PolynomialEnvelope
 
 namespace GIR.Complexity.PolyTPreparationRun
 open Groundwork GIR.Geography GIR.RobustRetrieval GIR.Algebra GIR.Scheme
@@ -93,62 +96,14 @@ instance preparationIsPolyT : IsPolyT machine where
   out := PolyT.sumCore (PolyT.const (none : Option Output) : PolyT (fun _ : Active => none)) (PolyT.some' PolyT.id')
 
 
-/- Both `size` and `len` use the compiler's fixed encodings. The reverse
-comparison is needed here to turn a compiler output-size bound into an
-all-prefix state bound for the actual prepared result. -/
-private class SizeLELen (α : Type) [HasSize α] [Enc α] : Prop where
-  le : ∀ x : α, size x ≤ len x
-
-private instance : SizeLELen Nat := ⟨fun x => by rw [size_nat,len_nat]; omega⟩
-private instance : SizeLELen Int := ⟨fun x => by rw [size_int,len_int]; omega⟩
-private instance : SizeLELen Bool := ⟨fun x => by rw [size_bool,len_bool]⟩
-private instance : SizeLELen Unit := ⟨fun x => by rw [size_unit,len_unit]; decide⟩
-private instance {α β : Type} [HasSize α] [HasSize β] [Enc α] [Enc β]
-    [SizeLELen α] [SizeLELen β] : SizeLELen (α × β) := ⟨fun x => by
-  have h₁ := SizeLELen.le x.1
-  have h₂ := SizeLELen.le x.2
-  rw [size_prod,len_pair]; omega⟩
-private instance {α : Type} [HasSize α] [Enc α] [SizeLELen α] : SizeLELen (List α) := ⟨fun xs => by
-  induction xs with
-  | nil => simp [size_list,len_list]
-  | cons a xs ih =>
-    have h := SizeLELen.le a
-    rw [size_list,len_list] at ih
-    rw [size_list,len_cons,List.map_cons,List.sum_cons]
-    rw [len_list]
-    omega⟩
-
-private theorem size_bound {α β : Type} [HasSize α] [HasSize β] [Enc α] [Enc β]
-    [Carried α] [SizeLELen β] {f : α → β} (h : PolyT f) :
-    ∃ B : Nat → Nat, PB B ∧ Monotone B ∧ ∀ a, size (f a) ≤ B (size a) := by
-  obtain ⟨t,ht,hm,hb⟩ := PolyT.len_bound h
-  refine ⟨fun n => t (7*n), ht.comp ((PB.const 7).mul PB.id'), fun a b hab => hm (Nat.mul_le_mul_left _ hab),?_⟩
-  intro a
-  have hc := Carried.le a
-  exact (SizeLELen.le (f a)).trans ((hb a).trans (hm (by omega)))
-
 private theorem size_filter_le {α : Type} [HasSize α] (p : α → Bool) (xs : List α) :
     size (xs.filter p) ≤ size xs := by
-  induction xs with
-  | nil => rfl
-  | cons a xs ih =>
-    cases h : p a with
-    | false =>
-      have h' : (a::xs).filter p = xs.filter p := by simp [h]
-      rw [h']
-      exact ih.trans (by rw [size_list,size_list,List.map_cons,List.sum_cons]; omega)
-    | true =>
-      have h' : (a::xs).filter p = a::xs.filter p := by simp [h]
-      rw [h']
-      simp only [size_list,List.map_cons,List.sum_cons] at ih ⊢
-      omega
+  rw [size_list,size_list]
+  exact Nat.add_le_add_right ((List.filter_sublist (p := p) (l := xs)).map (fun a => size a+1) |>.sum_le_sum (fun _ _ => Nat.zero_le _)) 1
 
 private theorem keys_size (a : Ambient) :
     size (hintKeys (width a) (cutoff a)) ≤ 2^(PolyTHintKeys.keyExponent a.length) := by
-  have hw := PolyTHintKeys.width_bound a
-  have hb : 2*width a+4 ≤ PolyTHintKeys.keyExponent a.length := by
-    have hp : 1 ≤ (scheduleScale a.length)^15 := Nat.one_le_pow _ _ (by have := scheduleScale_ge a.length; omega)
-    unfold PolyTHintKeys.keyExponent; omega
+  have hb : 2*width a+4 ≤ PolyTHintKeys.keyExponent a.length := le_rfl
   have h := PolyTHintKeys.stateBudget_le_pow (cutoff a) (width a) (PolyTHintKeys.cutoff_le_width a)
   have h₁ : size (GIR.RobustRetrieval.words (width a)) ≤ PolyTHintKeys.stateBudget (cutoff a) (width a) := by
     rw [PolyTHintKeys.size_words]; unfold PolyTHintKeys.stateBudget; omega
@@ -156,11 +111,11 @@ private theorem keys_size (a : Ambient) :
 
 /-- All materialized preparation data, including the result state, fit a
 fixed polynomial in the live input and the uniform key allowance. -/
-theorem budget_polynomial : ∃ B : Nat → Nat, PB B ∧ ∀ x : Input,
+theorem preparationBudget_polynomial : ∃ B : Nat → Nat, PB B ∧ ∀ x : Input,
     budget x ≤ B (size x + 2^(PolyTHintKeys.keyExponent x.1.length)) := by
-  obtain ⟨P,hP,mP,bP⟩ := size_bound parameters_poly
-  obtain ⟨D,hD,mD,bD⟩ := size_bound directData_poly
-  obtain ⟨F,hF,mF,bF⟩ := size_bound finish_poly
+  obtain ⟨P,hP,mP,bP⟩ := EncodedSize.poly_size_bound parameters_poly
+  obtain ⟨D,hD,mD,bD⟩ := EncodedSize.poly_size_bound directData_poly
+  obtain ⟨F,hF,mF,bF⟩ := EncodedSize.poly_size_bound finish_poly
   let A := fun n : Nat => P n+n+1
   have hA : PB A := (hP.add PB.id').add (PB.const 1)
   refine ⟨fun n => A n+D (P n)+F (P n+n)+1,
@@ -201,50 +156,35 @@ theorem budget_polynomial : ∃ B : Nat → Nat, PB B ∧ ∀ x : Input,
       change size (finish (p,hintKeys (width x.1) (cutoff x.1)))+1 ≤ P n+n+1+D (P n)+F (P n+n)+1
       omega
 
+set_option maxHeartbeats 1000000 in
 /-- Preparation itself has a single uniform subexponential state/step
 bound in the original ambient dimension, polynomial in the explicit input
 size. No schedule-dependent compiler or polynomial degree is selected. -/
-theorem runs_uniform : ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
-    ∀ x : Input, ∃ T S : Nat, machine.Runs x T S (expected x) ∧
-      T ≤ K*(size x+2)^d*2^(H x.1.length) ∧
-      S ≤ K*(size x+2)^d*2^(H x.1.length) := by
-  obtain ⟨B,hB,hb⟩ := budget_polynomial
+theorem preparation_exact_subexponential :
+    UniformSubexponentialResources fun bound =>
+      ∀ x : Input,
+        RunsWithin machine x (expected x)
+          (bound (originalVariableCount x) (size x + 2)) := by
+  obtain ⟨B,hB,hb⟩ := preparationBudget_polynomial
   obtain ⟨c,hc⟩ := hB
   let d := c+1
   let H := fun n => d*PolyTHintKeys.keyExponent n
   refine ⟨c+2,d,H,sublinearExponent_mul d PolyTHintKeys.keyExponent_sublinear,?_⟩
   intro x
   let E := PolyTHintKeys.keyExponent x.1.length
-  let X := size x+2
-  have he : 1 ≤ 2^E := Nat.one_le_pow _ _ (by decide)
-  have hx : 1 ≤ X^d := Nat.one_le_pow _ _ (by dsimp [X]; omega)
-  have hpow : 2^E ≤ 2^(H x.1.length) := by
-    apply Nat.pow_le_pow_right (by decide)
-    change E ≤ (c+1)*E
-    rw [Nat.add_mul,Nat.one_mul]; omega
-  have hT : 2^E+1 ≤ (c+2)*X^d*2^(H x.1.length) := by
-    have h₂ : 2 ≤ (c+2)*X^d := by
-      have h := Nat.mul_le_mul (show 2 ≤ c+2 by omega) hx
-      simpa using h
-    have h := Nat.mul_le_mul h₂ hpow
-    omega
-  have hbase : size x+2^E+1 ≤ X*2^E := by
-    have h := Nat.mul_le_mul_right (size x+1) he
-    change size x+2^E+1 ≤ (size x+2)*2^E
-    rw [show size x+2 = (size x+1)+1 by omega,Nat.add_mul,Nat.one_mul]
-    rw [Nat.mul_comm (size x+1) (2^E)]
-    omega
-  have hS : budget x ≤ (c+2)*X^d*2^(H x.1.length) := by
-    calc
-      _ ≤ B (size x+2^E) := hb x
-      _ ≤ c*(size x+2^E+1)^c := hc _
-      _ ≤ c*(X*2^E)^c := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hbase _)
-      _ ≤ (c+2)*(X*2^E)^d := Nat.mul_le_mul (by omega) (Nat.pow_le_pow_right (by positivity) (by dsimp [d]; omega))
-      _ = _ := by rw [Nat.mul_pow,← Nat.pow_mul]; unfold H; rw [Nat.mul_comm E d]; ac_rfl
-  exact ⟨_,_,runs x,hT,hS⟩
+  let Z := size x+2^E+1
+  have hZ : 0 < Z := Nat.zero_lt_succ _
+  have hbound := polynomial_exponential_sum (c+2) (c+1) (size x) E
+  have hpow : Z ≤ Z^(c+1) := by
+    simpa only [Nat.pow_one] using Nat.pow_le_pow_right hZ (show 1 ≤ c+1 by omega)
+  have hT : 2^E+1 ≤ Z := by dsimp [Z]; omega
+  have hT' := Nat.le_trans hT (Nat.le_trans hpow (Nat.le_trans (Nat.le_mul_of_pos_left _ (by omega : 0 < c+2)) hbound))
+  have hS := (hb x).trans ((hc (size x+2^E)).trans
+    ((Nat.mul_le_mul (show c ≤ c+2 by omega) (Nat.pow_le_pow_right hZ (Nat.le_succ c))).trans hbound))
+  exact ⟨_,_,preparation_runs x,hT',hS⟩
 
 
 #print axioms advance_poly
 #print axioms preparationIsPolyT
-#print axioms runs_uniform
+#print axioms preparation_exact_subexponential
 end GIR.Complexity.PolyTPreparationRun

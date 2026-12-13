@@ -1,12 +1,23 @@
 """Regression checks for the branch-independent focused selector."""
 import unittest
-from focused_targets import select, affected_consumers
+from girtools.focused import select, affected_consumers
 
 
 class FocusedTargets(unittest.TestCase):
     def targets(self, changes, old=None, new=None, probe=False, importers=()):
         return select(changes, (old or {}).__getitem__, (new or {}).__getitem__,
                       probe, lambda deleted: importers)
+
+    def test_contract_targets(self):
+        self.assertEqual(self.targets([("M", "GIR/Contract/Specification.lean"),
+                                      ("M", "GIRTests/Contract/Counter.lean")]),
+                         ["GIR.Contract.Specification", "GIRTests.Contract.Counter"])
+        self.assertEqual(affected_consumers(["GIR.Contract.Specification"], {
+            "GIR.Contract.Specification": "def input := 0\n",
+            "GIR.Contract.Encoding": "import GIR.Contract.Specification\ndef parse := input\n",
+            "GIRTests.Contract.Counter": "import GIR.Contract.Encoding\n#guard parse == 0\n",
+            "GIR.Complexity.Final": "import GIR.Contract.Encoding\ntheorem ok : True := trivial\n",
+        }), ["GIR.Complexity.Final", "GIR.Contract.Encoding", "GIR.Contract.Specification", "GIRTests.Contract.Counter"])
 
     def test_reverse_dependencies(self):
         sources = {

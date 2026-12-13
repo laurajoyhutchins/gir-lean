@@ -1,3 +1,4 @@
+import GIR.Complexity.Composition.PolyTVisitComposition
 import GIR.Complexity.Composition.PolyTDenseTraversal
 import GIR.Complexity.Polynomial.PolyTContractionTable
 import GIR.Complexity.Representation.PolyTDenseReadout
@@ -165,10 +166,10 @@ theorem weight_reaches (c n a : Nat) :
     exact hstep.mono (by omega) le_rfl
 
 theorem alloc_runs (x : ContractInput) : ∃ S, alloc.Runs x (axis x+1+cells (cap x) (axis x)) S
-    (radixWeights (cap x) (axis x),(zeroArray (cap x) (axis x)).toList) := by
+    (radixWeights (cap x) (axis x),List.replicate (cells (cap x) (axis x)) 0) := by
   obtain ⟨S,h⟩ := weight_reaches (cap x) (axis x) 0
   refine ⟨S,?_⟩
-  simpa [alloc,Stepped.Runs,zeroArray,radixWeights,cells] using h
+  simpa [alloc,Stepped.Runs,radixWeights,cells] using h
 
 /-- The color fold consumes each cluster result through the already
 certified list convolution, rather than the sparse reference. -/
@@ -194,40 +195,6 @@ def machine : Contraction := bind alloc afterAlloc
 
 /- The finite bounds below are proof witnesses. They do not allocate an
 orbit or prefix list in the executable, nor claim uniform asymptotics. -/
-private theorem finiteBound {α : Type} (f : α → Nat) (xs : List α) :
-    ∃ B, ∀ x ∈ xs, f x ≤ B := by
-  induction xs with
-  | nil => exact ⟨0,by simp⟩
-  | cons x xs ih =>
-    obtain ⟨B,h⟩ := ih
-    refine ⟨max (f x) B,?_⟩
-    intro y hy
-    rcases List.mem_cons.mp hy with rfl | hy
-    · exact le_max_left _ _
-    · exact (h y hy).trans (le_max_right _ _)
-
-private theorem prefixBound {α β : Type} [HasSize β] (f : β → α → β)
-    (xs : List α) (z : β) : ∃ B, ∀ l, l <+: xs → size (l.foldl f z) ≤ B := by
-  induction xs generalizing z with
-  | nil =>
-    refine ⟨size z,?_⟩
-    intro l hl
-    have h : l = [] := by simpa using hl
-    subst l
-    exact le_rfl
-  | cons x xs ih =>
-    obtain ⟨B,h⟩ := ih (f z x)
-    refine ⟨max (size z) B,?_⟩
-    intro l hl
-    cases l with
-    | nil => exact le_max_left _ _
-    | cons y ys =>
-      have he : y = x := by
-        obtain ⟨t,ht⟩ := hl
-        exact (List.cons.inj (by simpa only [List.cons_append] using ht)).1
-      subst y
-      exact (h ys ((List.prefix_cons_inj x).mp hl)).trans (le_max_right _ _)
-
 private theorem finiteRuns {α β : Type} (M : Stepped α β) (xs : List α) (v : α → β)
     (h : ∀ x ∈ xs, ∃ T S, M.Runs x T S (v x)) :
     ∃ T S, ∀ x ∈ xs, M.Runs x T S (v x) := by
@@ -242,22 +209,6 @@ private theorem finiteRuns {α β : Type} (M : Stepped α β) (xs : List α) (v 
     · exact hx.mono (le_max_left _ _) (le_max_left _ _)
     · exact (hs y hy).mono (le_max_right _ _) (le_max_right _ _)
 
-private theorem allMasks (n c : Nat) (h : n ≤ c) : boundedWeightMasks n c = GIR.RobustRetrieval.words n := by
-  induction n generalizing c with
-  | zero => rfl
-  | succ n ih =>
-    have hc : c ≠ 0 := by omega
-    simp [boundedWeightMasks,GIR.RobustRetrieval.words,hc,ih c (by omega),ih (c-1) (by omega)]
-
-private theorem optionFold {α β γ : Type} (p : α → Option β) (f : γ → β → γ)
-    (xs : List α) (z : γ) :
-    xs.foldl (fun a x => (p x).elim a (f a)) z = (xs.filterMap p).foldl f z := by
-  induction xs generalizing z with
-  | nil => rfl
-  | cons x xs ih =>
-    rw [List.foldl_cons,List.filterMap_cons]
-    cases h : p x <;> simp [h,ih]
-
 /-- The actual assignment cursor executes exactly the existing cluster fold.
 This first theorem supplies finite execution, not the final bit-cost bound. -/
 theorem cluster_runs (x : ClusterInput) : ∃ T S, cluster.Runs x T S
@@ -266,17 +217,17 @@ theorem cluster_runs (x : ClusterInput) : ∃ T S, cluster.Runs x T S
   obtain ⟨xs,hl,ho,hp,hsize⟩ := mask_orbit (vars x).length (vars x).length
   let ys := xs.map (fun c => (x,c))
   have ho' : Orbit assignmentNext (assignmentStart x) ys := PolyTContextLoop.orbit_context x (fun (_ : ClusterInput) c => maskNextOption c) ho
-  obtain ⟨X,hX⟩ := finiteBound size ys
-  obtain ⟨S,hS⟩ := finiteBound (fun y : AssignmentCursor => max (size y) (size (assignmentPayload y))+1) ys
-  obtain ⟨B,hB⟩ := prefixBound (fun a y => assignmentAdvance a y (assignmentPayload y)) ys x.1.2.2
-  have hr := foldWhile_runs (M:=ofFun assignmentPayload) (g:=assignmentAdvance) (c₀:=fun x => x.1.2.2)
-    ho' (fun _ => 1) assignmentPayload X B S
+  obtain ⟨X,hX⟩ := GIR.finiteBound size ys
+  obtain ⟨S,hS⟩ := GIR.finiteBound (fun y : AssignmentCursor => max (size y) (size (assignmentPayload y))+1) ys
+  obtain ⟨B,hB⟩ := GIR.prefixBound (fun a y => assignmentAdvance a y (assignmentPayload y)) size ys x.1.2.2
+  have hr := bounded_foldWhile_runs (M:=ofFun assignmentPayload) (g:=assignmentAdvance)
+    (c₀:=fun x => x.1.2.2) ho' assignmentPayload ys.length 1 X B S le_rfl
     (fun y hy => (ofFun_runs assignmentPayload y).mono le_rfl (hS y hy)) hX hB
   have he : ys.foldl (fun a y => assignmentAdvance a y (assignmentPayload y)) x.1.2.2 =
       clusterWith (tableAlgebra x.1) (scheme x.1.1) (eta x.1.1) (gamma x.1.1)
         (axis x.1.1) x.2 (selected x.1.1) := by
     simp only [ys,List.foldl_map,assignmentAdvance,assignmentPayload]
-    rw [optionFold,hp,allMasks _ _ le_rfl]
+    rw [GIR.foldl_option,hp,boundedWeightMasks_eq_words_of_le _ _ le_rfl]
     rfl
   rw [he] at hr
   exact ⟨_,_,hr⟩
@@ -285,68 +236,66 @@ def clusterValue (x : ClusterInput) : TableData :=
   clusterWith (tableAlgebra x.1) (scheme x.1.1) (eta x.1.1) (gamma x.1.1)
     (axis x.1.1) x.2 (selected x.1.1)
 
-def arrayCluster (x : ClusterInput) : Array Int :=
-  schemeClusterDense (scheme x.1.1) (eta x.1.1) (gamma x.1.1)
-    (axis x.1.1) (cap x.1.1) x.2 (selected x.1.1)
-
 def BuffersOK (x : ColorInput) : Prop :=
-  x.2.1 = radixWeights (cap x.1) (axis x.1) ∧ x.2.2 = (zeroArray (cap x.1) (axis x.1)).toList
+  x.2.1 = radixWeights (cap x.1) (axis x.1) ∧ x.2.2 = List.replicate (cells (cap x.1) (axis x.1)) 0
 
-theorem cluster_related (x : ClusterInput) (h : BuffersOK x.1) :
-    Related (cap x.1.1) (axis x.1.1) (clusterValue x) (arrayCluster x) := by
-  exact clusterWith_related (algebra_related _ _ _ _ h.1 h.2) _ _ _ _ _ _
+/-- The exact list produced by the actual color traversal. -/
+def colorValue (x : ColorInput) : TableData :=
+  contractionWith (tableAlgebra x) (scheme x.1) (eta x.1) (gamma x.1) (axis x.1) x.1.2
 
-theorem colorTable_runs (x : ColorInput) (h : BuffersOK x) : ∃ T S,
-    colorTable.Runs x T S
-      (schemeContractTable (scheme x.1) (eta x.1) (gamma x.1) (axis x.1) (cap x.1) x.1.2).toList := by
+theorem colorValue_refines (x : ColorInput) (h : BuffersOK x) :
+    ListRefines (cap x.1) (axis x.1)
+      (contractionWith sparseAlgebra (scheme x.1) (eta x.1) (gamma x.1) (axis x.1) x.1.2)
+      (colorValue x) :=
+  contractionWith_related (algebra_list_refines _ _ _ _ h.1 h.2) _ _ _ _ _
+
+theorem colorValue_readout (x : ColorInput) (h : BuffersOK x) :
+    readout (x,colorValue x) = schemeContract (scheme x.1) (eta x.1) (gamma x.1)
+      (axis x.1) (cap x.1) x.1.2 := by
+  rw [readout,PolyTDenseReadout.ownedSuffix_value]
+  change 0 + ((colorValue x).drop ((colorValue x).length-(cap x.1+1))).sum = _
+  rw [Int.zero_add]
+  exact list_owned_refines _ _ _ _ (colorValue_refines x h)
+
+theorem colorTable_runs (x : ColorInput) : ∃ T S,
+    colorTable.Runs x T S (colorValue x) := by
   let ys := (List.range (colors x)).map (fun i => (x,i))
   have ho : Orbit colorNext (colorStart x) ys := PolyTContextLoop.orbit_context x (fun x i => axisNext (colors x) i) (axis_orbit (colors x))
-  obtain ⟨X,hX⟩ := finiteBound size ys
+  obtain ⟨X,hX⟩ := GIR.finiteBound size ys
   obtain ⟨T,S,hS⟩ := finiteRuns cluster ys clusterValue (fun y _ => cluster_runs y)
-  obtain ⟨B,hB⟩ := prefixBound (fun z y => colorAdvance z y (clusterValue y)) ys (colorInitial x)
-  have hr := foldWhile_runs (M:=cluster) (g:=colorAdvance) (c₀:=colorInitial) ho
-    (fun _ => T) clusterValue X B S hS hX hB
-  have hi := (algebra_related (cap x.1) (axis x.1) x.2.1 x.2.2 h.1 h.2).constant (scheme x.1).width 1
-  have hf : Related (cap x.1) (axis x.1)
-      ((List.range (colors x)).foldl (fun z i => colorAdvance z (x,i) (clusterValue (x,i))) (colorInitial x))
-      ((List.range (colors x)).foldl (fun z i => scatter (cap x.1) (axis x.1) z (arrayCluster (x,i)))
-        (scalarArray (cap x.1) (axis x.1) (scheme x.1).width 1)) := by
-    apply GIR.foldl_related (Related (cap x.1) (axis x.1)) _ _ _ _ _ hi
-    intro z w i _ hz
-    exact (algebra_related (cap x.1) (axis x.1) x.2.1 x.2.2 h.1 h.2).mul _ _ _ _ hz (cluster_related (x,i) h)
+  obtain ⟨B,hB⟩ := GIR.prefixBound (fun z y => colorAdvance z y (clusterValue y)) size ys (colorInitial x)
+  have hr := bounded_foldWhile_runs (M:=cluster) (g:=colorAdvance) (c₀:=colorInitial) ho
+    clusterValue ys.length T X B S le_rfl hS hX hB
   have he : ys.foldl (fun z y => colorAdvance z y (clusterValue y)) (colorInitial x) =
-      (schemeContractTable (scheme x.1) (eta x.1) (gamma x.1) (axis x.1) (cap x.1) x.1.2).toList := by
-    simpa only [ys,List.foldl_map,colors,schemeContractTable,arrayCluster,selected] using hf.1
+      colorValue x := by
+    simp only [ys,List.foldl_map,colorValue,contractionWith,MarkedAlgebra.product,colorInitial,
+      colorAdvance,clusterValue,colors,selected]
   rw [he] at hr
   exact ⟨_,_,hr⟩
 
 /-- One concrete contraction, on the exact prepared data produced by
 preparation. The result is the original signed owned coefficient sum.
 No contraction function or cluster table is a premise. -/
-theorem runs_exact (p : Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask)
+theorem contraction_returns_owned_sum (p : Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask)
     (hn : p.keys.Nodup) (hk : ∀ u ∈ p.keys, weight u ≤ p.d) :
     let x : ContractInput := (((((encodePrepared p,c),e),i),g),m)
     ∃ T S, machine.Runs x T S (specification p c x) := by
   dsimp only
   let x : ContractInput := (((((encodePrepared p,c),e),i),g),m)
-  let y : ColorInput := (x,(radixWeights c i,(zeroArray c i).toList))
+  let y : ColorInput := (x,(radixWeights c i,List.replicate (cells c i) 0))
   obtain ⟨S,hA⟩ := alloc_runs x
   have hy : BuffersOK y := ⟨rfl,rfl⟩
-  obtain ⟨T,V,hC⟩ := colorTable_runs y hy
-  let a := schemeContractTable (scheme x) (eta x) (gamma x) i c m
-  have hC' : colorTable.Runs y T V a.toList := hC
-  have hread := ofFun_runs readout (y,a.toList)
-  have hr := bind_runs hC' hread
-  have hval : readout (y,a.toList) = specification p c x := by
+  obtain ⟨T,V,hC⟩ := colorTable_runs y
+  have hread := ofFun_runs readout (y,colorValue y)
+  have hr := bind_runs hC hread
+  have hval : readout (y,colorValue y) = specification p c x := by
     have he : scheme x = preparedView p := by
       unfold scheme prepared x
       simp only [decodePrepared_encode]
       exact scanView_eq p hn hk
-    change (PolyTDenseReadout.ownedSuffix c a.toList ⟨0,0⟩).value = _
-    have h := PolyTDenseReadout.ownedSuffix_contract_value (scheme x) (eta x) (gamma x) i c m ⟨0,0⟩
-    change (PolyTDenseReadout.ownedSuffix c a.toList ⟨0,0⟩).value = _ at h
-    rw [h]
-    simp [SignedTotals.value,specification,eta,gamma,he,x]
+    rw [colorValue_readout y hy]
+    change schemeContract (scheme x) (eta x) (gamma x) i c m = _
+    simp [specification,eta,gamma,he,x]
   rw [hval] at hr
   exact ⟨_,_,bind_runs hA hr⟩
 
@@ -354,6 +303,8 @@ theorem runs_exact (p : Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask
 #print axioms scanView_eq
 #print axioms alloc_runs
 #print axioms cluster_runs
+#print axioms colorValue_refines
+#print axioms colorValue_readout
 #print axioms colorTable_runs
-#print axioms runs_exact
+#print axioms contraction_returns_owned_sum
 end GIR.Complexity.PolyTContractionRun

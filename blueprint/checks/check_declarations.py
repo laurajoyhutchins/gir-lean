@@ -14,9 +14,8 @@ if not names or any(not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.']*", n) for n in na
     raise SystemExit("Missing or malformed declaration links")
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp) / "BlueprintLinks.lean"
-    # The manuscript also links supplemental exactness results, which are
-    # deliberately not dependencies of the public acceptance facade.
-    path.write_text("import GIR\nimport GIR.Results.ExactSparsification\n" + "\n".join(
+    # All linked declarations must be reachable from the canonical public proof.
+    path.write_text("import GIR\n" + "\n".join(
         f"#check {name}\n#print axioms {name}" for name in names) + "\n")
     result = subprocess.run(["lake", "env", "lean", str(path)], cwd=ROOT,
                             text=True, stdout=subprocess.PIPE,

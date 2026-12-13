@@ -1,4 +1,5 @@
 import GIR.Complexity.Composition.PolyTContractionRun
+import GIR.Complexity.Representation.EncodedSize
 
 /-! Explicit bound on the actual buffer allocator's reachable states.
 The budget is a polynomial in the real coefficient-domain size and axis,
@@ -26,7 +27,7 @@ private theorem fill_bounded (n : Nat) (ws : List Nat) (z : TableData) :
     alloc.Reaches (size n + size ws + size z + 2*n+1)
       (ws,List.replicate n 0 ++ z) (.inr (n,ws,z)) n := by
   induction n generalizing z with
-  | zero => exact .halt rfl (by change size ((Sum.inr (0,ws,z)) : AllocationState) ≤ _; simp only [size_inr,size_prod,Prod.fst,Prod.snd,Nat.mul_zero,Nat.add_zero]; omega)
+  | zero => exact .halt rfl (by change size ((Sum.inr (0,ws,z)) : AllocationState) ≤ _; simp only [size_inr,size_prod,Nat.mul_zero,Nat.add_zero]; omega)
   | succ n ih =>
     have h := ih (0::z)
     have hrep : List.replicate n (0 : Int) ++ 0::z = List.replicate (n+1) 0 ++ z := by
@@ -35,7 +36,7 @@ private theorem fill_bounded (n : Nat) (ws : List Nat) (z : TableData) :
     have hn := size_nat_mono (show n ≤ n+1 by omega)
     have hz : size ((0 : Int)::z) = size z+2 := by rw [size_cons]; have h0 : size (0:Int) = 1 := rfl; omega
     apply Reaches.step rfl
-    · change size ((Sum.inr (n+1,ws,z)) : AllocationState) ≤ _; simp only [size_inr,size_prod,Prod.fst,Prod.snd]; omega
+    · change size ((Sum.inr (n+1,ws,z)) : AllocationState) ≤ _; simp only [size_inr,size_prod]; omega
     · apply h.mono le_rfl
       rw [hz]
       omega
@@ -60,7 +61,7 @@ private theorem weight_bounded (c n a : Nat) :
     have hh : alloc.Reaches (allocationBudget c a) _ (.inr (cells c a,radixWeights c a,[])) (cells c a) :=
       h.mono le_rfl (by unfold allocationBudget; omega)
     have hs : alloc.Reaches (allocationBudget c a) _ (.inl (c,0,cells c a,radixWeights c a)) (cells c a+1) :=
-      .step rfl (by change size ((Sum.inl (c,0,cells c a,radixWeights c a)) : AllocationState) ≤ _; simp only [size_inl,size_prod,Prod.fst,Prod.snd]; unfold allocationBudget; have h0 : size (0:Nat) = 1 := rfl; omega) hh
+      .step rfl (by change size ((Sum.inl (c,0,cells c a,radixWeights c a)) : AllocationState) ≤ _; simp only [size_inl,size_prod]; unfold allocationBudget; have h0 : size (0:Nat) = 1 := rfl; omega) hh
     exact hs.mono (by omega) le_rfl
   | succ n ih =>
     have h := ih (a+1)
@@ -72,28 +73,24 @@ private theorem weight_bounded (c n a : Nat) :
     have hb := Nat.mul_le_mul ha (Nat.add_le_add_right hk 1)
     have hs : alloc.Reaches (allocationBudget c (a+(n+1))) _
         (.inl (c,n+1,cells c a,radixWeights c a)) (n+1+cells c (a+(n+1))+1) :=
-      .step rfl (by change size ((Sum.inl (c,n+1,cells c a,radixWeights c a)) : AllocationState) ≤ _; simp only [size_inl,size_prod,Prod.fst,Prod.snd]; unfold allocationBudget; omega) h
+      .step rfl (by change size ((Sum.inl (c,n+1,cells c a,radixWeights c a)) : AllocationState) ≤ _; simp only [size_inl,size_prod]; unfold allocationBudget; omega) h
     exact hs.mono (by omega) le_rfl
 
 /-- The same allocator from v6, now with a concrete step count and
 all-state size bound (including its materialized output). -/
 theorem alloc_runs_bounded (x : ContractInput) : alloc.Runs x (axis x+1+cells (cap x) (axis x))
     (allocationBudget (cap x) (axis x))
-    (radixWeights (cap x) (axis x),(zeroArray (cap x) (axis x)).toList) := by
+    (radixWeights (cap x) (axis x),List.replicate (cells (cap x) (axis x)) 0) := by
   have h := weight_bounded (cap x) (axis x) 0
-  simpa [alloc,Stepped.Runs,zeroArray,radixWeights,cells] using h
-
-private theorem size_nat_value (n : Nat) : size n ≤ n+1 := by
-  rw [size_nat]
-  exact Nat.add_le_add_right (Nat.size_le.2 Nat.lt_two_pow_self) _
+  simpa [alloc,Stepped.Runs,radixWeights,cells] using h
 
 /-- A deliberately loose polynomial in the admitted physical dimensions.
 `cells` is charged as a value, so binary input cannot hide allocation. -/
 theorem allocationBudget_le (c a : Nat) :
     allocationBudget c a ≤ (a+5)*(cells c a+3)+a+5 := by
-  have hc := (size_nat_value c).trans (by have := cells_base_le c a; omega : c+1 ≤ cells c a)
-  have ha := size_nat_value a
-  have hD := size_nat_value (cells c a)
+  have hc := (EncodedSize.size_nat_value c).trans (by have := cells_base_le c a; omega : c+1 ≤ cells c a)
+  have ha := EncodedSize.size_nat_value a
+  have hD := EncodedSize.size_nat_value (cells c a)
   have hm := Nat.mul_le_mul_left a (show size (cells c a)+1 ≤ cells c a+3 by omega)
   unfold allocationBudget
   rw [Nat.add_mul]
