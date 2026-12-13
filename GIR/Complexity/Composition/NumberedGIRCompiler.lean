@@ -16,12 +16,14 @@ def ofFun [HasSize α] [HasSize β] [Carried α] [Carried β]
   out := (sumCore (const none) (some' id')).congr (fun s => by cases s <;> rfl)
 
 def mapIn {M : Stepped β γ} (w : NumberedStepped M)
-    {f : α → β} (wf : NumberedPolyTWitness f) : NumberedStepped (Stepped.mapIn f M) where
-  enc := w.enc
-  carried := w.carried
-  init := comp w.init wf
-  step := w.step
-  out := w.out
+    {f : α → β} (wf : NumberedPolyTWitness f) : NumberedStepped (Stepped.mapIn f M) := by
+  letI : Enc M.σ := w.enc
+  exact {
+    enc := w.enc
+    carried := w.carried
+    init := comp (g := f) w.init wf
+    step := w.step
+    out := w.out }
 
 def foldWhile [HasSize τ] [HasSize γ] [Carried τ] [Carried γ]
     {start : α → Option τ} {nxt : τ → Option τ} {M : Stepped τ β}
@@ -34,12 +36,15 @@ def foldWhile [HasSize τ] [HasSize γ] [Carried τ] [Carried γ]
   letI : Enc M.σ := w.enc
   letI : Carried M.σ := w.carried
   let go : NumberedPolyTWitness (fun p : γ × Option τ => foldGo M p.1 p.2) :=
-    (optionElim (snd id') (inr' (fst id'))
-      (inl' (prodMk (snd id') (prodMk (fst (fst id')) (comp w.init (snd id')))))).congr
+    (optionElim (f := fun (p : γ × Option τ) x => (Sum.inl (x,p.1,M.init x) : (τ × γ × M.σ) ⊕ γ)) (snd id') (inr' (fst id'))
+      (inl' (prodMk (snd id') (prodMk (fst (fst id')) (comp (g := fun p : (γ × Option τ) × τ => p.2) w.init (snd id')))))).congr
       (fun p => by rcases p with ⟨c, _ | x⟩ <;> rfl)
-  refine { enc := inferInstanceAs (Enc ((τ × γ × M.σ) ⊕ γ)),
-    carried := inferInstanceAs (Carried ((τ × γ × M.σ) ⊕ γ)),
-    init := comp go (prodMk hc hs), step := ?_, out := ?_ }
+  refine {
+    enc := inferInstanceAs (Enc ((τ × γ × M.σ) ⊕ γ))
+    carried := inferInstanceAs (Carried ((τ × γ × M.σ) ⊕ γ))
+    init := comp go (prodMk hc hs)
+    step := ?_
+    out := ?_ }
   · let next : NumberedPolyTWitness (fun q : (τ × γ × M.σ) × β =>
         foldGo M (g q.1.2.1 q.1.1 q.2) (nxt q.1.1)) :=
       comp go (prodMk (comp hg (prodMk (fst (snd (fst id')))
@@ -75,21 +80,21 @@ set_option maxRecDepth 4096 in
 def start_numbered
     (threshold : NumberedPolyTWitness (fun a : Ambient => sparsificationThreshold a.length))
     (norm : NumberedPolyTWitness normalize) : NumberedPolyTWitness start :=
-  some' (prodMk (fst id') (prodMk (comp threshold (fst id'))
+  some' (prodMk (fst id') (prodMk (comp (g := fun x : Input => x.1) threshold (fst id'))
     (prodMk (comp norm (snd id')) (const []))))
 
 set_option maxHeartbeats 3000000 in
 set_option maxRecDepth 4096 in
 def choice_numbered (priorityW : NumberedPolyTWitness priority) :
     NumberedPolyTWitness choice :=
-  comp priorityW (prodMk (fst (snd (snd id'))) (fst (snd id')))
+  comp (g := fun x : Visit => (x.2.2.1,x.2.1)) priorityW (prodMk (fst (snd (snd id'))) (fst (snd id')))
 
 set_option maxHeartbeats 3000000 in
 set_option maxRecDepth 4096 in
 def branchFrontier_numbered
     (splitW : NumberedPolyTWitness (fun p : Formula × Candidate => split p.1 p.2.1 p.2.2)) :
     NumberedPolyTWitness branchFrontier := by
-  let h := comp splitW (prodMk (fst (snd (snd (fst id')))) (snd id'))
+  let h := comp (g := fun p : Visit × Candidate => (p.1.2.2.1,p.2)) splitW (prodMk (fst (snd (snd (fst id')))) (snd id'))
   exact prodMk (fst (fst id')) (prodMk (fst (snd (fst id')))
     (cons' (fst h) (cons' (snd h) (snd (snd (snd (fst id')))))))
 
@@ -97,8 +102,9 @@ set_option maxHeartbeats 3000000 in
 set_option maxRecDepth 4096 in
 def next_numbered (choose : NumberedPolyTWitness choice)
     (branch : NumberedPolyTWitness branchFrontier) : NumberedPolyTWitness next :=
-  comp fromFrontier_numbered
-    (optionElim choose (prodMk (fst id') (prodMk (fst (snd id')) (snd (snd (snd id'))))) branch)
+  comp (g := fun x : Visit => (choice x).elim (x.1,x.2.1,x.2.2.2) (fun h => branchFrontier (x,h))) fromFrontier_numbered
+    (optionElim (f := fun x h => branchFrontier (x,h)) choose
+      (prodMk (fst id') (prodMk (fst (snd id')) (snd (snd (snd id'))))) branch)
 
 set_option maxHeartbeats 3000000 in
 set_option maxRecDepth 4096 in
@@ -106,8 +112,12 @@ def visit_numbered (D : Stepped Input Nat) (w : NumberedStepped D)
     (choose : NumberedPolyTWitness choice) : NumberedStepped (visitMachine D) := by
   letI : Enc D.σ := w.enc
   letI : Carried D.σ := w.carried
-  refine { enc := inferInstanceAs (Enc (Unit ⊕ D.σ)),
-    carried := inferInstanceAs (Carried (Unit ⊕ D.σ)), init := ?_, step := ?_, out := ?_ }
+  refine {
+    enc := inferInstanceAs (Enc (Unit ⊕ D.σ))
+    carried := inferInstanceAs (Carried (Unit ⊕ D.σ))
+    init := ?_
+    step := ?_
+    out := ?_ }
   · exact optionElim choose
       (inr' (comp w.init (prodMk (fst id') (fst (snd (snd id'))))))
       (const (Sum.inl () : Unit ⊕ D.σ))
@@ -139,8 +149,12 @@ def leaf_numbered (D : DenseBody) (prep : NumberedStepped Prep)
   letI : Carried Prep.σ := prep.carried
   letI : Enc D.σ := dense.enc
   letI : Carried D.σ := dense.carried
-  refine { enc := inferInstanceAs (Enc (State D)),
-    carried := inferInstanceAs (Carried (State D)), init := ?_, step := ?_, out := ?_ }
+  refine {
+    enc := inferInstanceAs (Enc (State D))
+    carried := inferInstanceAs (Carried (State D))
+    init := ?_
+    step := ?_
+    out := ?_ }
   · exact inl' (prodMk id' (comp prep.init inputW))
   · let left : NumberedPolyTWitness (fun p : Input × Prep.σ =>
         (Prep.out p.2).elim (.inl (p.1, Prep.step p.2) : State D)

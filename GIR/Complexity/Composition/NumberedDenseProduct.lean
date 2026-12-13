@@ -29,7 +29,7 @@ private theorem range_mass (xs : TableData) :
   | nil => rfl
   | cons x xs ih =>
     rw [List.length_cons,List.range_succ_eq_map,List.map_cons,List.sum_cons,List.map_map]
-    simp only [Function.comp_def,List.getD_cons_zero,List.getD_cons_succ,List.map_cons,List.sum_cons]
+    simp only [Function.comp_def,List.getD_cons_zero,List.getD_cons_succ]
     rw [ih,mass_cons]
 
 set_option maxHeartbeats 8000000 in
@@ -66,20 +66,6 @@ private theorem pair_length (o : Option Nat) (x y : Int) (xs : TableData) :
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-private theorem mass_le_pow_len (xs : TableData) : mass xs ≤ 2^(len xs) := by
-  induction xs with
-  | nil => simp [len_nil]
-  | cons x xs ih =>
-    have hx : x.natAbs ≤ 2^(len x) := by
-      exact (Nat.le_of_lt (Nat.lt_size_self _)).trans (Nat.pow_le_pow_right (by decide) (by rw [len_int]; omega))
-    have h₁ := hx.trans (Nat.pow_le_pow_right (by decide : 0 < (2:Nat)) (show len x ≤ len x+len xs by omega))
-    have h₂ := ih.trans (Nat.pow_le_pow_right (by decide : 0 < (2:Nat)) (show len xs ≤ len x+len xs by omega))
-    rw [len_cons, Nat.pow_add, mass_cons]
-    change x.natAbs + mass xs ≤ 2^(len x+len xs)*4
-    omega
-
-set_option maxHeartbeats 8000000 in
-set_option maxRecDepth 4096 in
 private theorem product_length (c : Nat) (ws : List Nat) (xs : List TableData) (z : TableData) :
     (xs.foldl (fun a y => convolution (c,ws,a,y)) z).length = z.length :=
   fold_length _ _ _ (fun a y => convolution_length (c,ws,a,y))
@@ -99,7 +85,9 @@ private theorem product_mass_pow (c : Nat) (ws : List Nat) (xs : List TableData)
       exact h.trans (Nat.mul_le_mul hz hy)
     have ht := ih (convolution (c,ws,z,y)) (b+q) hm (fun t ht => hx t (by simp [ht]))
     simp only [List.foldl_cons,List.length_cons,Nat.succ_mul]
-    convert ht using 1 <;> congr 1 <;> omega
+    convert ht using 1
+    congr 1
+    omega
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
