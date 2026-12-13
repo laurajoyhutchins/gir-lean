@@ -1,3 +1,4 @@
+import GIR.Complexity.Composition.FiniteReplay
 import GIR.Complexity.Composition.ConstructiveHost
 import GIR.Complexity.Composition.NumberedPolyTWitness
 
@@ -65,19 +66,16 @@ private def echoWitness := GIR.Complexity.ConstructiveHost.Witness.ofNumbered ec
 
 private def echoProgram : Program := GIR.Complexity.ConstructiveHost.program echoWitness
 
-private def execute (P : Program) (fuel : Nat)
-    (c : TM2.Cfg (fun _ : Fin (P.stackMax+1) => Bool)
-      (Fin (P.labelMax+1)) (Fin (P.stateMax+1))) :
-    Option (List Bool) :=
-  if c.l.isNone then some (c.stk P.outputStack) else
-    match fuel with
-    | 0 => none
-    | n+1 => (TM2.step P.m c).bind (execute P n)
-
 #eval show IO Unit from do
   let P := echoProgram
   let input := [true, false, true]
-  unless execute P 100000 (initList P.toFinTM2 input) == some input do
+  let some (steps, output) := GIR.Complexity.FiniteReplay.run P input 100000
+    | throw (IO.userError "full constructive host replay exhausted its budget")
+  unless output == input && steps > 0 do
     throw (IO.userError "full constructive host replay mismatch")
+  unless GIR.Complexity.FiniteReplay.run P input (steps - 1) == none do
+    throw (IO.userError "finite replay accepted an insufficient budget")
+  unless GIR.Complexity.FiniteReplay.run P input steps == some (steps, input) do
+    throw (IO.userError "finite replay failed at the exact transition budget")
 
 end GIRTests.LabelCode
