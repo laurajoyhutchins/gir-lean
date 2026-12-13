@@ -75,7 +75,9 @@ theorem scheduled_dimensions_subexponential (C : Nat) :
     _ ≤ R Z := hbound
     _ ≤ d*(Z+1)^d := hd Z
     _ ≤ d*((size x+2)*2^(J n))^d := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hpow _)
-    _ = _ := by rw [Nat.mul_pow,← Nat.pow_mul,Nat.mul_comm (J n) d,Nat.mul_assoc]
+    _ = _ := by
+      change d * ((size x + 2) * 2^(J n))^d = d * (size x + 2)^d * 2^(d * J n)
+      rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_comm (J n) d, Nat.mul_assoc]
 
 #print axioms scheduled_dimensions_subexponential
 end GIR.Complexity.PolyTDenseTraversal

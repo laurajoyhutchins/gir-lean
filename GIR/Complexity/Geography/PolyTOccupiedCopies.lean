@@ -55,18 +55,11 @@ def dataKey (s : SlotData) : Nat × Pair := (s.2.1,s.2.2.1)
 def copiesData (ss : List SlotData) : List (List SlotData) :=
   (ss.map dataKey).eraseDups |>.map fun key => ss.filter (fun s => dataKey s == key)
 
+attribute [local fun_prop] eraseDups_poly
+
 theorem copiesData_poly : PolyT copiesData := by
-  have hk : PolyT dataKey := by unfold dataKey; fun_prop
-  have hm : PolyT (fun ss : List SlotData => ss.map dataKey) :=
-    PolyT.map (f := fun (_ : List SlotData) s => dataKey s)
-      (PolyT.comp hk PolyT.id'.snd) PolyT.id'
-  have hd : PolyT (fun ss : List SlotData => (ss.map dataKey).eraseDups) :=
-    PolyT.comp eraseDups_poly hm
-  have ht : PolyT (fun p : (List SlotData × (Nat × Pair)) × SlotData => dataKey p.2 == p.1.2) :=
-    PolyT.beq' (PolyT.comp hk PolyT.id'.snd) PolyT.id'.fst.snd
-  have hf : PolyT (fun p : List SlotData × (Nat × Pair) => p.1.filter (fun s => dataKey s == p.2)) :=
-    PolyT.filter ht PolyT.id'.fst
-  exact PolyT.map hf hd
+  unfold copiesData dataKey
+  fun_prop
 
 /-- Exact ordered grouping, not merely the same set of blocks. -/
 theorem copiesData_eq (p : Placement) :

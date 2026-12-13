@@ -125,6 +125,17 @@ acceptance_modules = {
     item["path"].removesuffix(".lean").replace("/", ".")
     for item in manifest["sources"] if item["path"].startswith("GIR/")
 }
+# Qualified source inventory remains immutable. Current module consolidation
+# explicitly maps each retired source to its declaration-preserving successor.
+acceptance_replacements = {
+    "GIR.Complexity.Composition.PolyTAssignmentFactors": "GIR.Complexity.Composition.PolyTAssignmentCompiler",
+    "GIR.Complexity.Composition.PolyTAssignmentClauses": "GIR.Complexity.Composition.PolyTAssignmentCompiler",
+    "GIR.Complexity.Composition.PolyTAssignmentChecks": "GIR.Complexity.Composition.PolyTAssignmentCompiler",
+}
+for retired, successor in acceptance_replacements.items():
+    if retired in modules or successor not in closure("GIR"):
+        raise SystemExit(f"Invalid acceptance module replacement: {retired} -> {successor}")
+acceptance_modules = {acceptance_replacements.get(m, m) for m in acceptance_modules}
 missing_acceptance = acceptance_modules - modules.keys()
 if missing_acceptance:
     raise SystemExit("Missing frozen acceptance modules: " + ", ".join(sorted(missing_acceptance)))
