@@ -203,7 +203,7 @@ def drop {n : α → ℕ} {l : α → List β} (hn : NumberedPolyTWitness n) (hl
 
 def getElem? {n : α → Nat} {l : α → List β} (hl : NumberedPolyTWitness l)
     (hn : NumberedPolyTWitness n) : NumberedPolyTWitness (fun x => (l x)[n x]?) :=
-  (head? (drop hn hl)).congr fun x => List.head?_drop
+  (head? (drop hn hl)).congr fun _x => List.head?_drop
 
 def takeWhile {f : α → β → Bool} {l : α → List β}
     (hf : NumberedPolyTWitness fun p : α × β => f p.1 p.2)
