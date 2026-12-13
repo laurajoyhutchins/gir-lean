@@ -73,6 +73,22 @@ def requires_kernel(paths, read):
         return True
     return False
 
+def requires_clean_replay(paths, read):
+    """Reserve pre-merge clean replay for changes beyond ordinary proof development."""
+    critical = {"GIR/Complexity/Composition/Acceptance.lean",
+                "GIR/Complexity/Composition/PolyTFinalTheorem.lean"}
+    for path in paths:
+        if not requires_kernel([path], read):
+            continue
+        if path in critical or path.startswith("GIR/Contract/"):
+            return True
+        if path in {"GIR.lean", "GIRTests.lean"}:
+            continue
+        if path.endswith(".lean") and path.startswith(("GIR/", "GIRTests/")):
+            continue
+        return True
+    return False
+
 def inspection_required(paths):
     return bool(INSPECTION_INPUTS.intersection(paths))
 
@@ -89,7 +105,7 @@ def inspection_changed(base, head):
         return True
 
 
-def classify(base, head):
+def classify(base, head, *, clean=False):
     if not base or set(base) == {"0"}:
         return True
     try:
@@ -102,7 +118,7 @@ def classify(base, head):
                     return ""
                 return git("show", f"{ref}:{path}").decode("utf-8")
             return at(base), at(head)
-        return requires_kernel(paths, read)
+        return (requires_clean_replay if clean else requires_kernel)(paths, read)
     except (OSError, subprocess.CalledProcessError, UnicodeError):
         return True
 
@@ -115,11 +131,13 @@ def main():
     needed = args.force or classify(args.base, args.head)
     value = "true" if needed else "false"
     reports = "true" if args.force or inspection_changed(args.base, args.head) else "false"
+    full = "true" if args.force or classify(args.base, args.head, clean=True) else "false"
+    print(f"full_required={full}")
     print(f"kernel_required={value}")
     print(f"inspection_required={reports}")
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-            out.write(f"kernel_required={value}\ninspection_required={reports}\n")
+            out.write(f"kernel_required={value}\ninspection_required={reports}\nfull_required={full}\n")
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
             out.write("Lean qualification required.\n" if needed else
