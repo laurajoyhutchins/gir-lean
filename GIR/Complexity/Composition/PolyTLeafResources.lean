@@ -81,16 +81,14 @@ theorem leaf_exact_subexponential_of_dense_bound
   have hW := Nat.mul_le_mul_left (size x+2) h1
   have hA' : (P (size x)+Q (size x)+size x+2)*W ≤ c*(size x+2)^c*W := by
     exact Nat.mul_le_mul_right _ ((hc (size x)).trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _)))
-  refine ⟨T+1+U,size x+max S V+1,leaf_returns_modelCount D x hv hprep hdense,?_,?_⟩
-  · apply Nat.le_trans _ hA'
-    rw [show P (size x)+Q (size x)+size x+2 = P (size x)+Q (size x)+(size x+2) by omega, Nat.add_mul,Nat.add_mul]
-    rw [Nat.mul_one] at hW
-    omega
-  · apply Nat.le_trans _ hA'
+  have hphase : T+1+U ≤ (P (size x)+Q (size x)+size x+2)*W ∧
+      size x+max S V+1 ≤ (P (size x)+Q (size x)+size x+2)*W := by
     rw [show P (size x)+Q (size x)+size x+2 = P (size x)+Q (size x)+(size x+2) by omega, Nat.add_mul,Nat.add_mul]
     rw [Nat.mul_one] at hW
     have hh : max S V ≤ P (size x)*W+Q (size x)*W := max_le (by omega) (by omega)
     omega
+  exact ⟨T+1+U,size x+max S V+1,leaf_returns_modelCount D x hv hprep hdense,
+    hphase.1.trans hA',hphase.2.trans hA'⟩
 
 #print axioms preparationInput_size
 #print axioms leaf_exact_subexponential_of_dense_bound

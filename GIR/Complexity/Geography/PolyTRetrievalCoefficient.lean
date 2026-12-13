@@ -76,54 +76,46 @@ theorem top_poly : PolyT top := by
   unfold top
   exact PolyT.sub distance_poly (PolyT.const 1)
 
+/-- The consecutive-binomial fold is polynomial when its iteration count is
+unary and the numerical top is bounded by the encoded input length. -/
+theorem statsRun_poly {α : Type} [Enc α] {n j : α → Nat}
+    (hn : PolyT n) (hj : Unary j) (hsize : ∀ x, n x ≤ len x) :
+    PolyT (fun x => statsRun (n x) (j x)) := by
+  have hstep : PolyT (fun p : Nat × (Nat × Nat) × Nat => statsStep p.1 p.2.1 p.2.2) := by
+    unfold statsStep; fun_prop
+  have hs : PolyT (fun p : α × (Nat × Nat) × Nat => statsStep (n p.1) p.2.1 p.2.2) :=
+    PolyT.comp (g := fun p : α × (Nat × Nat) × Nat => (n p.1,p.2)) hstep
+      (PolyT.prodMk (PolyT.comp hn PolyT.id'.fst) PolyT.id'.snd)
+  have hf : PolyT (fun x => (List.range (j x)).foldl (statsStep (n x)) (1,1)) := by
+    refine PolyT.foldl (g := fun x a k => statsStep (n x) a k) (PolyT.range hj) (PolyT.const (1,1)) hs
+      ⟨fun k => 6*k+14, ((PB.const 6).mul PB.id').add (PB.const 14), ?_⟩
+    intro x k
+    rw [List.take_range, statsFold_eq, stats_correct, ← statsRun_correct]
+    have hb := statsRun_bounds (n x) (min k (j x))
+    have hbits : Nat.size (2^(n x)) ≤ n x+1 := by
+      rw [Nat.size_le, pow_succ]
+      have h := Nat.two_pow_pos (n x)
+      omega
+    have h1 := (Nat.size_le_size hb.1).trans hbits
+    have h2 := (Nat.size_le_size hb.2).trans hbits
+    rw [← Prod.eta (statsRun (n x) (min k (j x))), len_pair, len_nat, len_nat]
+    have := hsize x
+    dsimp only
+    omega
+  exact hf.congr fun x => by rw [statsFold_eq, stats_correct, statsRun_correct]
+
 /-- Only the requested coefficient is needed, but the original
 consecutive coefficient/sum state is reused unchanged. -/
 theorem boundedStats_poly :
     PolyT (fun p : Input => statsRun (top p) (min p.2.2 p.1.length)) := by
-  have hr : PolyT (fun p : Input => List.range (min p.2.2 p.1.length)) :=
-    PolyT.range (PolyT.unary_min_length (by fun_prop) (by fun_prop))
-  have hn : PolyT (fun p : Input × (Nat × Nat) × Nat => top p.1) :=
-    PolyT.comp (g := fun p : Input × (Nat × Nat) × Nat => p.1)
-      top_poly (by fun_prop)
-  have hstep : PolyT (fun p : Input × (Nat × Nat) × Nat =>
-      statsStep (top p.1) p.2.1 p.2.2) := by
-    have h : PolyT (fun p : Nat × (Nat × Nat) × Nat => statsStep p.1 p.2.1 p.2.2) := by
-      unfold statsStep
-      fun_prop
-    exact PolyT.comp (g := fun p : Input × (Nat × Nat) × Nat => (top p.1,p.2))
-      h (PolyT.prodMk hn (by fun_prop))
-  have hf : PolyT (fun p : Input =>
-      (List.range (min p.2.2 p.1.length)).foldl (statsStep (top p)) (1,1)) := by
-    refine PolyT.foldl hr (PolyT.const (1,1)) hstep
-      ⟨fun n => 6*n+14, ((PB.const 6).mul PB.id').add (PB.const 14), ?_⟩
-    intro p k
-    rw [List.take_range, statsFold_eq]
-    have hb := statsRun_bounds (top p) (min k (min p.2.2 p.1.length))
-    have he : statsRun (top p) (min k (min p.2.2 p.1.length)) =
-        stats (top p) (min k (min p.2.2 p.1.length)) :=
-      (statsRun_correct _ _).trans (stats_correct _ _).symm
-    rw [he] at hb
-    have hn : top p ≤ p.1.length := by
-      unfold top distance
-      have h := (GIR.Linear.miss_le_weight p.1 p.2.1).trans
-        (GIR.Linear.weight_le_width p.1)
-      omega
-    have hs : Nat.size (2^(top p)) ≤ top p+1 := by
-      rw [Nat.size_le, pow_succ]
-      have h := Nat.two_pow_pos (top p)
-      omega
-    have h1 := (Nat.size_le_size hb.1).trans hs
-    have h2 := (Nat.size_le_size hb.2).trans hs
-    have hl : p.1.length ≤ len p := by
-      rcases p with ⟨s,t,d⟩
-      change s.length ≤ len (s,t,d)
-      rw [len_pair s (t,d),len_bools]
-      omega
-    rw [← Prod.eta (stats (top p) (min k (min p.2.2 p.1.length))), len_pair, len_nat, len_nat]
-    dsimp only
-    omega
-  exact hf.congr fun p => by
-    rw [statsFold_eq, stats_correct, statsRun_correct]
+  apply statsRun_poly top_poly (PolyT.unary_min_length (by fun_prop) (by fun_prop))
+  intro p
+  have h := (GIR.Linear.miss_le_weight p.1 p.2.1).trans
+    (GIR.Linear.weight_le_width p.1)
+  have hn : top p ≤ p.1.length := by unfold top distance; omega
+  rcases p with ⟨s,t,d⟩
+  rw [len_pair s (t,d),len_bools]
+  exact hn.trans (by dsimp only; omega)
 
 theorem coefficient_poly :
     PolyT (fun p : Input => GIR.Linear.coefficient p.1 p.2.1 p.2.2) := by

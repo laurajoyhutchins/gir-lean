@@ -174,11 +174,13 @@ theorem countWithScheme_eq_modelCount (s : Scheme I H) (n cap : Nat) (f : GIR.CN
       rw [sum_filter_indicator,h.dimensions.1]
       rfl
 
+/-- Corollary of the exact model-count identity: the signed count is nonnegative. -/
 theorem countWithScheme_nonnegative (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) : 0 ≤ countWithScheme s cap := by
   rw [countWithScheme_eq_modelCount s n cap f h]
   omega
 
+/-- Corollary of the exact model-count identity: conversion to Nat preserves the count. -/
 theorem countWithScheme_toNat_eq_modelCount (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) :
     (countWithScheme s cap).toNat = GIR.CNF.modelCount n f := by

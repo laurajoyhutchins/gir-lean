@@ -1,3 +1,4 @@
+import GIR.Complexity.Composition.PolyTVisitComposition
 import GIR.Complexity.Enumeration.PolyTCursorControl
 import GIRSignedFold
 import GIR.Foundations.ResourceFold
@@ -118,14 +119,10 @@ theorem runs [HasSize α] [HasSize τ] (start : α → Option τ)
     have h := fold_add_len w l 0 _ (fun p hp => hV p (hl.sublist.subset hp))
     have hlen : l.length ≤ xs.length := by simpa [ys] using hl.sublist.length_le
     exact (size_int_le_len _).trans (h.trans (Nat.add_le_add_left (Nat.mul_le_mul_right _ hlen) _))
-  have hr := foldWhile_runs (M:=guard (fun p : α × τ => select p.1 p.2) D)
-    (g:=fun z (_ : α × τ) v => z+v) (c₀:=fun _ => 0) ho' (fun _ => T) w
-    (size a+X) (len (0 : Int)+xs.length*(B+len (0 : Int))) (S+1) hR hX hC
-  have ht : (ys.map (fun _ => T+1)).sum = xs.length*(T+1) := by
-    change (ys.map (fun _ => T+1)).sum = _
-    rw [List.map_const',List.sum_replicate]
-    simp [ys]
-  rw [ht] at hr
+  have hr := bounded_foldWhile_runs (M:=guard (fun p : α × τ => select p.1 p.2) D)
+    (g:=fun z (_ : α × τ) v => z+v) (c₀:=fun _ => 0) ho' w xs.length T
+    (size a+X) (len (0 : Int)+xs.length*(B+len (0 : Int))) (S+1)
+    (by simp [ys]) hR hX hC
   simp only [ys,List.foldl_map,w] at hr
   exact hr.mono le_rfl (by omega)
 

@@ -4,7 +4,7 @@ This is a mathematical reading and reproduction guide, not a claim of independen
 
 ## What to check first
 
-Start with the [manuscript](../blueprint/README.md), the [exact contract](../research/contract/FrozenContract.lean), the [final theorem](../GIR/Complexity/Composition/PolyTFinalTheorem.lean) and the [hosted qualification receipt](verification/hosted-acceptance-qualification.md). The formal proof and hosted replay are complete; external review of the mathematical interpretation is the next research objective. The contract's historical introductory comment calls it a candidate; its definitions are the unchanged specification used by the final qualified theorem.
+Start with the [manuscript](../blueprint/README.md), the [exact contract](../GIR/Contract/Specification.lean), the [final theorem](../GIR/Complexity/Composition/PolyTFinalTheorem.lean) and the [hosted qualification receipt](verification/hosted-acceptance-qualification.md). The historical formal proof and hosted replay are complete; external review of the mathematical interpretation is the next research objective. The historical receipt describes the earlier unary-index contract. The current contract retains unary structural counts and uses binary literal indices; it must be qualified on its own exact source tree.
 
 The key quantifier order is
 
@@ -28,21 +28,21 @@ The paths in this table refer to the frozen proof closure now integrated into ma
 
 | Question | Source and declaration |
 | --- | --- |
-| What problem and time model are specified? | FrozenContract: CNF, encodeCNF, encodeAnswer, Program, HaltsWithin, ExactOn, UniformOn, Accepts |
+| What problem and time model are specified? | GIR.Contract.Specification: CNF, encodeCNF, encodeAnswer, Program, HaltsWithin, ExactOn, UniformOn, Accepts |
 | Does signed retrieval recover the requested bit? | GIR/RobustRetrieval/Linear: recover_linear, recover_distance; Coefficient: coefficient_closed (namespace GIR.Linear) |
 | Does the placement satisfy the complete counting contract? | GIR/Geography/Certification: scheduledPrepared_schemeValid |
 | Is the reconstructed count exact? | GIR/Counting/ModelCountEquality: countWithScheme_eq_modelCount; AxisIndependentPolynomial; CoefficientSum |
 | Does the quotient preserve the owned coefficients? | GIR/Algebra/OwnershipQuotient: project_add, cells_formula, index/decode lemmas |
 | Is occurrence multiplicity correct? | GIR/SAT/OccurrenceMultiplicity: models_length_eq_unusedFactor_mul_reducedLength; GIR/Complexity/Composition/PolyTLeafRun: finalize_restores_modelCount, runs_exact |
-| Is the actual terminal admitted and its reduced size bounded? | GIR/Complexity/Composition/PolyTDFSLeafAdmission: Normalized.terminal_admits_geographicCounting |
+| Is the actual terminal admitted and its reduced size bounded? | GIR/Complexity/Composition/PolyTDFSResources: Normalized.terminal_admits_geographicCounting |
 | What parameters actually run? | GIR/Complexity/Parameters/{Scale,SparsificationThreshold,UniformParameters,SparsificationSchedule} |
 | Is key enumeration and preparation charged? | GIR/Complexity/Geography/{PolyTHintKeys,PolyTPreparationResources}: scheduledKeys_runs_uniform, runs_uniform |
 | Are table allocations and loop counts bounded? | GIR/Complexity/Composition/{PolyTScheduledArithmetic,PolyTScheduledDimensions,PolyTScheduledResource,PolyTPreparedDimensions}: structuralExponent_sublinear, scheduled_physical_dimensions, scheduled_dimensions_subexponential, preparedCounter_polynomial_in_dimensions |
 | Is the concrete leaf, not a hypothetical service, exact and cheap? | GIR/Complexity/Composition/PolyTConcreteLeafResources: PolyTLeafRun.geographicLeaf_exact_subexponential |
-| Does DFS compose actual terminal runs and bound all reachable states? | GIR/Complexity/Composition/{PolyTDFSResources,PolyTDFSArtifact}: sparsifiedCounter_exact_subexponential, sparsifiedCounter_exact_subexponential_on_rawCNF |
+| Does DFS compose actual terminal runs and bound all reachable states? | GIR/Complexity/Composition/PolyTDFSResources: sparsifiedCounter_exact_subexponential, sparsifiedCounter_exact_subexponential_on_rawCNF |
 | Do raw encoded inputs reach that exact counter? | GIR/Complexity/Composition/PolyTContractCounter: wordCounter_exact_subexponential_on_width3, wordCounter_exact_above_width3, wordCounterCompiler |
 | Is the compiler cost charged, including canonical output? | GIR/Complexity/Composition/{PolyTFrozenLowering,PolyTUniformHost,BooleanStackLowering,ContractMachine,PolyTWordOutput}: exists_compiled_program_with_polynomial_overhead, host_cost_le |
-| Is the final theorem unconditional? | FinalAcceptance: accepts_of_runs (conditional composition); GIR/Complexity/Composition/PolyTFinalTheorem: wordCounter_compiles_with_polynomial_overhead, theMachine_accepts, exists_subexponential_countSAT (premises discharged) |
+| Is the final theorem unconditional? | GIR.Complexity.Composition.Acceptance: accepts_of_runs (conditional composition); GIR/Complexity/Composition/PolyTFinalTheorem: wordCounter_compiles_with_polynomial_overhead, theMachine_accepts, exists_subexponential_countSAT (premises discharged) |
 
 The acceptance statement, not an earlier candidate leaf or abstract uniformization lemma, is the final claim. The resource theorem bounds both actual stepped time T and all reachable carried-state sizes S, then charges a fixed compiler overhead c(T+1)(L+S+1)^c. Review the Carried/Enc relation in the vendored compiler and the actual operational runs, including normalization, preparation, dense allocation, signed integer arithmetic and output conversion. This is where an apparently fast source algorithm could otherwise hide an uncharged operation.
 
@@ -64,7 +64,7 @@ The historical archive is retained in the author's research library and is not d
 
 | Artifact | SHA-256 |
 | --- | --- |
-| FrozenContract.lean | 3392d789ce6dd8abd6afaccf29155ee5f5cf3bea633ecf766ecbf823cb0ea83f |
+| FrozenContract.lean (historical path) | 3392d789ce6dd8abd6afaccf29155ee5f5cf3bea633ecf766ecbf823cb0ea83f |
 | GIR/Complexity/Composition/PolyTFinalTheorem.lean | cbe1efc21e382def95f395920c94ad7f4c9a881786061dab48b94f44f3f80c76 |
 | final-source-manifest.json | a181fefff3496055af591eaf1c3a5455f1b15ebf44f0f83b256406e2512e6475 |
 | final-theorem-replay4.log | fe102fc497dbeec16dc6f061d53b3193c9685f2f402fe3491dae085233022a98 |

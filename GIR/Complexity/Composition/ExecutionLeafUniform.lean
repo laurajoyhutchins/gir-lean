@@ -10,9 +10,9 @@ open Groundwork GIR.Geography GIR.Counting GIR.SAT.Occurrence
 open PolyTOccurrenceRun PolyTScheduledWidth ExecutionInjection
 
 set_option maxHeartbeats 1000000 in
+set_option maxRecDepth 4096 in
 /-- The prepared counter's actual output is the reduced model count, and
 its charge is bounded by the fixed polynomial of physical dimensions. -/
-set_option maxRecDepth 4096 in
 theorem concreteDenseRunBound_via_injection (C : Nat) : DenseRunBound preparedCounter C := by
   obtain ⟨K,d,H,hH,hphysical⟩ := PolyTDenseTraversal.scheduled_dimensions_subexponential C
   obtain ⟨F,hF,hrun⟩ := PolyTDenseTraversal.preparedCounter_polynomial_in_dimensions
@@ -38,7 +38,11 @@ theorem concreteDenseRunBound_via_injection (C : Nat) : DenseRunBound preparedCo
     rw [reduced_eq]
   have hN : N ≤ C*(scheduleScale n)^4*n := ht.1
   have hgraph : validGraph N (f.map (List.map Prod.fst)) = true := reduced_validGraph n x.2 hv
-  have hdims := hphysical y (by simpa [hy,n] using hN) (by simpa [hy] using hgraph)
+  have hdims := hphysical y
+    (by simpa [hy,n,PolyTPreparationRun.reducedVariableCount,
+      PolyTPreparationRun.originalVariableCount] using hN)
+    (by simpa [hy,PolyTPreparationRun.reducedVariableCount,
+      PolyTPreparationRun.reducedFormula] using hgraph)
   have hresult : PolyTPreparationRun.expected y = (PolyTPreparationRun.encodePrepared p,cap) := by
     simp [PolyTPreparationRun.expected,hy,p,cap,r]
   have hkeys := PolyTAdviceConstant.scheduled_keys 1 r r N f
@@ -50,7 +54,7 @@ theorem concreteDenseRunBound_via_injection (C : Nat) : DenseRunBound preparedCo
   let E := K*(size y+2)^d*2^(H n)
   have hdim : PolyTDenseTraversal.PhysicalDimensions (PolyTPreparationRun.encodePrepared p,cap) E := by
     rw [hresult] at hdims
-    simpa [E,hy,n] using hdims
+    simpa [E,hy,n,PolyTPreparationRun.originalVariableCount] using hdims
   have hr := hrun p cap E hkeys.1 hkeys.2 hdim
   rw [hexact] at hr
   have hrun' : preparedCounter.Runs (expected x) (F E) (F E) (models N f).length := by
@@ -71,9 +75,9 @@ theorem concreteDenseRunBound_via_injection (C : Nat) : DenseRunBound preparedCo
   exact ⟨t,F E,ht,ht'.trans hbound,hS'.trans hbound⟩
 
 set_option maxHeartbeats 1000000 in
+set_option maxRecDepth 4096 in
 /-- Complete concrete leaf run with uniform subexponential step and
 all-reachable-state size bounds, including preparation and multiplicity. -/
-set_option maxRecDepth 4096 in
 theorem concreteLeaf_runs_via_injection (C : Nat) :
     ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
       ∀ x : Input, validInput x.1.length x.2 = true → TerminalSize C x →

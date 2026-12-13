@@ -50,5 +50,3 @@ def runChecks : IO Unit := do
     throw (IO.userError "remote fixture count failed")
   IO.println "nonzero remote coefficient and restricted marker ownership passed"
   if validGraph 1 [[1]] then throw (IO.userError "bad index accepted")
-
-#eval runChecks
