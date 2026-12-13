@@ -131,7 +131,7 @@ theorem chosenFactors_zip (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → B
     simp only [List.map_cons,chosenFactors,List.zipWith_cons_cons,selectedBranch]
     rw [ih]
 
-private theorem selectedLocal_width (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
+theorem selectedLocal_width (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (x : Nat → Bool) (z : I × Bool)
     (hz : z.1 ∈ s.incidences) : WidthOK s.width (selectedLocal s eta axis x z) := by
   unfold selectedLocal

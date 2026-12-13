@@ -10,9 +10,8 @@ theorem scalarContraction_eq_zeroCap (s : Scheme I H) (h : SchemeValid s n 0 f)
     (eta gamma : H) (m : Mask) (hm : m.length = s.incidences.length) :
     contractionWith scalarAlgebra s eta gamma 0 m = schemeContract s eta gamma 0 0 m := by
   rw [← contractionWith_scalar]
-  have hd := schemeContractProduct_degreeBounds_of_valid s h eta gamma 0 m h.width_pos hm
-  have hz := zeroCap_ownedSum h.width_pos (show DegreeBounds s.width 0 0 (weight m) _ from by
-    simpa using hd)
+  have hd := schemeContractProduct_zeroCap s h eta gamma 0 m hm
+  have hz := zeroCap_ownedSum h.width_pos hd
   simpa [schemeContract_unfold, ownedSum] using hz.symm
 
 /-- Scalar-only first-axis counter. Preserve the streamed advice traversal.
