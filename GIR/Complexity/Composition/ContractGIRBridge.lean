@@ -1,6 +1,7 @@
 import GIR.Complexity.Composition.RawCounter
 import GIR.SAT.Sparsification.RawModelCount
 import GIR.Complexity.Composition.Acceptance
+
 /-! The acceptance counter and the already-proved GIR functional theorem
 use different assignment enumeration orders. Transport the count, not the
 execution, across this boundary. -/

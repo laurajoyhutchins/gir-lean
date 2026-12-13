@@ -4,7 +4,7 @@ This is a mathematical reading and reproduction guide, not a claim of independen
 
 ## What to check first
 
-Start with the [manuscript](../blueprint/README.md), the [exact contract](../GIR/Contract/Specification.lean), the [final theorem](../GIR/Complexity/Composition/PolyTFinalTheorem.lean) and the [hosted qualification receipt](verification/hosted-acceptance-qualification.md). The formal proof and hosted replay are complete; external review of the mathematical interpretation is the next research objective. The contract's historical introductory comment calls it a candidate; the December 11 evidence refers to its historical definitions. This candidate changes literal-index encoding to binary and requires current-tree qualification.
+Start with the [manuscript](../blueprint/README.md), the [exact contract](../GIR/Contract/Specification.lean), the [final theorem](../GIR/Complexity/Composition/PolyTFinalTheorem.lean) and the [hosted qualification receipt](verification/hosted-acceptance-qualification.md). The historical formal proof and hosted replay are complete; external review of the mathematical interpretation is the next research objective. The historical receipt describes the earlier unary-index contract. The current contract retains unary structural counts and uses binary literal indices; it must be qualified on its own exact source tree.
 
 The key quantifier order is
 

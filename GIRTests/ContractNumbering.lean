@@ -8,7 +8,7 @@ private def unitLabels : Unit ≃ Fin 1 where
   toFun _ := 0
   invFun _ := ()
   left_inv := by intro x; cases x; rfl
-  right_inv := by intro i; fin_cases i <;> rfl
+  right_inv := by intro i; fin_cases i; rfl
 
 private def identityProgram : Program :=
   numberedConstructive Groundwork.Host.skip unitLabels

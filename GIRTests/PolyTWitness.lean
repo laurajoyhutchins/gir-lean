@@ -124,8 +124,6 @@ private def requireReplay (ok : Bool) : IO Unit := do
   unless ok do
     throw (IO.userError "PolyT witness replay mismatch or fuel exhausted")
 
--- Force compilation of the data, independently of proof reduction.
--- Deliberately do not force the conservative bound of composed fragments.
 
 def branchWitness : PolyTWitness (fun x : Bool => bif x then false else true) :=
   PolyTWitness.cond' identity (PolyTWitness.const false) constant
@@ -147,13 +145,15 @@ def listReverseWitness : PolyTWitness (fun xs : List Bool => xs.reverse) :=
   PolyTWitness.reverse PolyTWitness.id'
 
 
-/-- Execute regression cases once from the compiled fixture driver. -/
+/-- Execute the existing fragment regression cases once after compilation.
+The finite fuel is a test limit only; no acceptance theorem depends on it. -/
 def runChecks : IO Unit := do
+  -- Force compilation of the data, independently of proof reduction.
+  IO.println (identity.exponent ())
   requireReplay (replay identity.fragment (wd false) 100 == some (wd false))
   requireReplay (replay constant.fragment (wd false) 100 == some (wd true))
   requireReplay (replay pair.fragment (wd false) 1000 == some (wd (false, true)))
   requireReplay (replay projection.fragment (wd false) 1000 == some (wd false))
-  IO.println (identity.exponent ())
   requireReplay (replay branchWitness.fragment (wd false) 10000 == some (wd true))
   requireReplay (replay branchWitness.fragment (wd true) 10000 == some (wd false))
   requireReplay (replay foldWitness.fragment (wd false) 100000 == some (wd true))
