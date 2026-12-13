@@ -79,10 +79,6 @@ theorem observe_product_map_congr (w : Exponent → Int) (xs : List α) (f g : �
 def markedDecoder (s : Scheme I H) (eta : H) (axis : Nat) (i : I) (x : Nat → Bool) : Poly :=
   add (schemeLinearPart s eta axis false i x) (schemeLinearPart s eta axis true i x)
 
-def markedUnsatisfied (s : Scheme I H) (eta : H) (axis : Nat) (i : I) (x : Nat → Bool) : Poly :=
-  if s.positive i then add (scalar s.width 1) (neg (markedDecoder s eta axis i x))
-  else markedDecoder s eta axis i x
-
 /-- The sign on a selected remote positive literal is negative; a negative
 literal retains the positive remote decoder. The clause contributes an
 additional outer minus. -/
@@ -92,49 +88,105 @@ def unsatisfiedBranches (s : Scheme I H) (eta : H) (axis : Nat) (i : I)
   let r := schemeLinearPart s eta axis true i x
   if s.positive i then (add (scalar s.width 1) (neg l), neg r) else (l,r)
 
-theorem markedUnsatisfied_equiv_add_branches (s : Scheme I H) (eta : H) (axis : Nat) (i : I)
-    (x : Nat → Bool) :
-    PolyEq (markedUnsatisfied s eta axis i x)
-      (add (unsatisfiedBranches s eta axis i x).1 (unsatisfiedBranches s eta axis i x).2) := by
-  intro w
-  cases hp : s.positive i <;>
-    simp [markedUnsatisfied,markedDecoder,unsatisfiedBranches,hp,observe_add,observe_neg] <;> omega
-
 def rowIncidences (s : Scheme I H) (row : Nat) : List I :=
   s.incidences.filter fun i => (s.edge i).1 == row
 
-def schemeMarkedClause (s : Scheme I H) (eta : H) (axis row : Nat) (x : Nat → Bool) : Poly :=
-  add (scalar s.width 1) (neg (product s.width
-    ((rowIncidences s row).map fun i => markedUnsatisfied s eta axis i x)))
+end GIR.Counting.MarkedExpansion
 
-/-- Reference polynomial for the entire input, in original predicate order. -/
-def schemeMarkedReference (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool) : Poly :=
+namespace GIR.Counting
+open MarkedExpansion
+
+private def termFold (ts : List LinearTerm) (x : Nat → Bool) (axis : Nat)
+    (remote : Bool) (p : Poly) : Poly :=
+  ts.foldl (fun acc t => if (t.degree[axis]! != 0) == remote && x t.varId then
+    insertTerm t.degree t.coefficient acc else acc) p
+
+private def fullFold (ts : List LinearTerm) (x : Nat → Bool) (p : Poly) : Poly :=
+  ts.foldl (fun acc t => if x t.varId then insertTerm t.degree t.coefficient acc else acc) p
+
+private theorem observe_split_fold (w : Exponent → Int) (ts : List LinearTerm)
+    (x : Nat → Bool) (axis : Nat) (l r p : Poly)
+    (h : observe w l + observe w r = observe w p) :
+    observe w (termFold ts x axis false l) + observe w (termFold ts x axis true r) =
+      observe w (fullFold ts x p) := by
+  induction ts generalizing l r p with
+  | nil => exact h
+  | cons t ts ih =>
+    simp only [termFold,fullFold,List.foldl_cons]
+    change observe w (termFold ts x axis false _) + observe w (termFold ts x axis true _) =
+      observe w (fullFold ts x _)
+    apply ih
+    by_cases hd : t.degree[axis]?.getD 0 = 0 <;> cases hx : x t.varId <;>
+      simp [List.getElem!_eq_getElem?_getD,hd,observe_insert] <;> omega
+
+/-- The common decoder is independent of geographic splitting. -/
+def commonMarkedDecoder (s : Scheme I H) (eta : H) (i : I) (x : Nat → Bool) : Poly :=
+  (s.terms i).foldl (fun acc t => if x t.varId then insertTerm t.degree t.coefficient acc else acc)
+    (scalar s.width (s.adviceConstant eta i))
+
+def commonMarkedUnsatisfied (s : Scheme I H) (eta : H) (i : I) (x : Nat → Bool) : Poly :=
+  if s.positive i then add (scalar s.width 1) (neg (commonMarkedDecoder s eta i x))
+  else commonMarkedDecoder s eta i x
+
+def commonMarkedClause (s : Scheme I H) (eta : H) (row : Nat) (x : Nat → Bool) : Poly :=
+  add (scalar s.width 1) (neg (product s.width
+    ((rowIncidences s row).map fun i => commonMarkedUnsatisfied s eta i x)))
+
+/-- The mathematical reference uses every signed incidence, without choosing
+a coordinate or a local/remote representation. -/
+def commonMarkedReference (s : Scheme I H) (eta : H) (x : Nat → Bool) : Poly :=
   product s.width ((List.range s.predicates.length).map fun row =>
-    schemeMarkedClause s eta axis row x)
+    commonMarkedClause s eta row x)
+
+theorem markedDecoder_equiv_common (s : Scheme I H) (eta : H) (axis : Nat)
+    (i : I) (x : Nat → Bool) :
+    PolyEq (markedDecoder s eta axis i x) (commonMarkedDecoder s eta i x) := by
+  intro w
+  unfold markedDecoder commonMarkedDecoder
+  rw [observe_add]
+  exact observe_split_fold w (s.terms i) x axis
+    (scalar s.width (s.adviceConstant eta i)) (scalar s.width 0)
+    (scalar s.width (s.adviceConstant eta i)) (by simp [observe_scalar])
+
+#print axioms markedDecoder_equiv_common
+end GIR.Counting
+
+namespace GIR.Counting.MarkedExpansion
+open GIR.RobustRetrieval
+
+/-- Split the common unsatisfied literal into its two signed selection branches. -/
+theorem commonMarkedUnsatisfied_equiv_add_branches (s : Scheme I H) (eta : H) (axis : Nat) (i : I)
+    (x : Nat → Bool) :
+    PolyEq (commonMarkedUnsatisfied s eta i x)
+      (add (unsatisfiedBranches s eta axis i x).1 (unsatisfiedBranches s eta axis i x).2) := by
+  intro w
+  have he := markedDecoder_equiv_common s eta axis i x w
+  cases hp : s.positive i <;>
+    simp [commonMarkedUnsatisfied,← he,markedDecoder,unsatisfiedBranches,hp,observe_add,observe_neg] <;> omega
 
 /-- Row-local expansion of the full marked decoder. This is an exact
 coefficient equality, not merely a check at the all-ones evaluation.
 Downstream RemoteFactorRegrouping and GlobalMarkedExpansion relate
 these terms to the runtime's separate clause and remote-variable factors. -/
-theorem schemeMarkedClause_equiv_sum_selectedClauses (s : Scheme I H) (eta : H) (axis row : Nat)
+theorem commonMarkedClause_equiv_sum_selectedClauses (s : Scheme I H) (eta : H) (axis row : Nat)
     (x : Nat → Bool) :
     let ps := (rowIncidences s row).map fun i => unsatisfiedBranches s eta axis i x
-    PolyEq (schemeMarkedClause s eta axis row x)
+    PolyEq (commonMarkedClause s eta row x)
       (sumPolys ((words ps.length).map (selectedClause s.width ps))) := by
   let ps := (rowIncidences s row).map fun i => unsatisfiedBranches s eta axis i x
-  change PolyEq (schemeMarkedClause s eta axis row x)
+  change PolyEq (commonMarkedClause s eta row x)
       (sumPolys ((words ps.length).map (selectedClause s.width ps)))
   intro w
   rw [observe_sumPolys,List.map_map]
-  change observe w (schemeMarkedClause s eta axis row x) =
+  change observe w (commonMarkedClause s eta row x) =
     ((words ps.length).map fun bs => observe w (selectedClause s.width ps bs)).sum
   rw [← observe_clauseExpansion]
-  unfold schemeMarkedClause clauseReference
+  unfold commonMarkedClause clauseReference
   simp only [observe_add,observe_neg,product]
   have hh := observe_product_map_congr w (rowIncidences s row)
-    (fun i => markedUnsatisfied s eta axis i x)
+    (fun i => commonMarkedUnsatisfied s eta i x)
     (fun i => add (unsatisfiedBranches s eta axis i x).1 (unsatisfiedBranches s eta axis i x).2)
-    (fun i _ => markedUnsatisfied_equiv_add_branches s eta axis i x) (scalar s.width 1)
+    (fun i _ => commonMarkedUnsatisfied_equiv_add_branches s eta axis i x) (scalar s.width 1)
   unfold ps
   rw [List.map_map]
   rw [hh]
@@ -144,8 +196,8 @@ theorem schemeMarkedClause_equiv_sum_selectedClauses (s : Scheme I H) (eta : H) 
 #print axioms sum_emptySelectionConstant
 #print axioms observe_clauseExpansion
 #print axioms observe_product_map_congr
-#print axioms markedUnsatisfied_equiv_add_branches
-#print axioms schemeMarkedClause_equiv_sum_selectedClauses
+#print axioms commonMarkedUnsatisfied_equiv_add_branches
+#print axioms commonMarkedClause_equiv_sum_selectedClauses
 
 
 end GIR.Counting.MarkedExpansion

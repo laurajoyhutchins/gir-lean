@@ -110,7 +110,7 @@ weight truncation is imposed here; those are separate obligations. -/
 theorem markedReference_equiv_sum_globalUnchecked (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (ha : axis < s.width)
     (x : Nat → Bool) :
-    PolyEq (schemeMarkedReference s eta axis x)
+    PolyEq (commonMarkedReference s eta x)
       (sumPolys ((words s.incidences.length).map fun bs => globalUnchecked s eta axis bs x)) := by
   intro w
   rw [markedReference_equiv_sum_selectedRows s n cap f h eta axis x w,observe_sumPolys,observe_sumPolys,List.map_map,List.map_map]
