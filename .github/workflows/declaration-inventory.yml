@@ -1,0 +1,31 @@
+name: Declaration inventory
+
+on:
+  pull_request:
+    paths:
+      - 'GIR.lean'
+      - 'GIR/**'
+      - 'research/contract/**'
+      - 'scripts/declaration_inventory.py'
+      - 'blueprint/src/chapters/**'
+      - '.github/workflows/declaration-inventory.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'GIR.lean'
+      - 'GIR/**'
+      - 'research/contract/**'
+      - 'scripts/declaration_inventory.py'
+      - 'blueprint/src/chapters/**'
+      - '.github/workflows/declaration-inventory.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  classification:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check reviewed declaration roles
+        run: python3 scripts/declaration_inventory.py --check

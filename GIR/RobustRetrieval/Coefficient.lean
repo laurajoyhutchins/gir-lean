@@ -179,10 +179,8 @@ theorem miss_le_weight (s t : Mask) : miss s t ≤ weight s := by
       have h := ih t
       cases a <;> cases b <;> simp [miss, weight] <;> omega
 
-theorem weight_le_width (s : Mask) : weight s ≤ s.length := by
-  induction s with
-  | nil => decide
-  | cons a s ih => cases a <;> simp [weight] <;> omega
+theorem weight_le_width (s : Mask) : weight s ≤ s.length :=
+  weight_le_length s
 
 /-- For a weight-k retrieval address the nonzero magnitude is at most
 2^(k-1), independently of the ambient mask width. -/
