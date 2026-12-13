@@ -32,14 +32,18 @@ theorem compact_eq {Λ : Type} (c : TM2.Cfg (fun _ : Stk => Sym) Λ (Option Sym)
     simp only [compact, h]
 
 /-- Native replay with an independent test fuel and an observed transition count.
+The supplied transition function may be the original or its proved fused form.
 The compact and raw modes have identical mathematical transitions. -/
-def replayCount (P : Fr) (input : List Sym) (fuel : Nat) (normalize : Bool) :
+def replayCountWith {Λ : Type} (entry : Λ)
+    (step : TM2.Cfg (fun _ : Stk => Sym) Λ (Option Sym) →
+      Option (TM2.Cfg (fun _ : Stk => Sym) Λ (Option Sym)))
+    (input : List Sym) (fuel : Nat) (normalize : Bool) :
     Option (List Sym) × Nat :=
   let frame : List Sym := wd ([true, false] : List Bool)
   let a : List Sym := wd true
   let b : List Sym := wd false
   let counter : List Sym := [.L, .R]
-  let rec loop (n used : Nat) (c : TM2.Cfg (fun _ : Stk => Sym) P.Λ (Option Sym)) :
+  let rec loop (n used : Nat) (c : TM2.Cfg (fun _ : Stk => Sym) Λ (Option Sym)) :
       Option (List Sym) × Nat :=
     match c.l with
     | none =>
@@ -53,20 +57,38 @@ def replayCount (P : Fr) (input : List Sym) (fuel : Nat) (normalize : Bool) :
       match n with
       | 0 => (none, used)
       | k+1 =>
-        match TM2.step P.m c with
+        match step c with
         | none => (none, used)
         | some c' => loop k (used+1) (if normalize then compact c' else c')
-  loop fuel 0 ⟨some P.entry, none, st (input ++ frame) a b counter⟩
+  loop fuel 0 ⟨some entry, none, st (input ++ frame) a b counter⟩
+
+def replayCount (P : Fr) (input : List Sym) (fuel : Nat) (normalize : Bool) :=
+  replayCountWith P.entry (TM2.step P.m) input fuel normalize
+
+/-- Execute the deferred fragment without rebuilding placed statements at every step. -/
+def replayCountDeferred (P : DeferredFrag (fun _ : Stk => Sym) (Option Sym))
+    (input : List Sym) (fuel : Nat) (normalize : Bool) :=
+  replayCountWith P.entry P.step input fuel normalize
+
+/-- Every output, failure, and transition count is preserved, for every fuel. -/
+theorem replayCountDeferred_eq (P : DeferredFrag (fun _ : Stk => Sym) (Option Sym))
+    (input : List Sym) (fuel : Nat) (normalize : Bool) :
+    replayCountDeferred P input fuel normalize = replayCount P.force input fuel normalize := by
+  unfold replayCountDeferred replayCount
+  rw [P.step_force]
+  rfl
 
 def replay (P : Fr) (input : List Sym) (fuel : Nat) : Option (List Sym) :=
   (replayCount P input fuel true).1
 
 /-- Prevent the caller from combining retrieval and simulation in the timing
 measurement. No resource exponent or full label enumeration is forced. -/
-@[noinline] def obtainFragment (make : Unit → Fr) : Fr := make ()
+@[noinline] def obtainFragment (make : Unit → DeferredFrag (fun _ : Stk => Sym) (Option Sym)) :=
+  make ()
 
-def profileReplay (name : String) (make : Unit → Fr) (input expected : List Sym)
-    (fuel : Nat) : IO Unit := do
+def profileReplay (name : String)
+    (make : Unit → DeferredFrag (fun _ : Stk => Sym) (Option Sym))
+    (input expected : List Sym) (fuel : Nat) : IO Unit := do
   let start ← IO.monoMsNow
   let P := obtainFragment make
   -- Force the entry instruction as well as the outer fragment.
@@ -82,17 +104,18 @@ def profileReplay (name : String) (make : Unit → Fr) (input expected : List Sy
   IO.println s!"{name}: fragment retrieval and entry lookup={built-start}ms ({entryTag})"
   let prefixFuel := min fuel 1000
   let rawStart ← IO.monoMsNow
-  let raw := replayCount P input prefixFuel false
+  let raw := replayCount P.force input prefixFuel false
   let rawEnd ← IO.monoMsNow
-  let fast := replayCount P input prefixFuel true
+  let fast := replayCount P.force input prefixFuel true
   let fastEnd ← IO.monoMsNow
-  unless raw == fast do
-    throw (IO.userError s!"{name}: compact/raw prefix disagreement")
+  let fused := replayCountDeferred P input prefixFuel true
+  unless raw == fast && fast == fused do
+    throw (IO.userError s!"{name}: raw/compact/fused prefix disagreement")
   IO.println s!"{name}: prefix {raw.2} steps, raw={rawEnd-rawStart}ms compact={fastEnd-rawEnd}ms"
   let runStart ← IO.monoMsNow
-  let (actual, steps) := replayCount P input fuel true
+  let (actual, steps) := replayCountDeferred P input fuel true
   let runEnd ← IO.monoMsNow
-  IO.println s!"{name}: compact replay {steps} TM2 steps in {runEnd-runStart}ms"
+  IO.println s!"{name}: fused replay {steps} TM2 steps in {runEnd-runStart}ms"
   unless actual == some expected do
     throw (IO.userError s!"{name}: incorrect output or exhausted test fuel")
 
@@ -134,6 +157,6 @@ def listReverseWitness : PolyTWitness (fun xs : List Bool => xs.reverse) :=
   PolyTWitness.reverse PolyTWitness.id'
 
 #eval requireReplay (replay listReverseWitness.fragment (wd ([false, true] : List Bool)) 100000 == some (wd ([true, false] : List Bool)))
-#eval profileReplay "add(2,3)" (fun _ => addWitness.fragment) (wd ((2, 3) : Nat × Nat)) (wd (5 : Nat)) 1000000
+#eval profileReplay "add(2,3)" (fun _ => addWitness.deferred) (wd ((2, 3) : Nat × Nat)) (wd (5 : Nat)) 1000000
 
 end GIRTests.PolyTWitness
