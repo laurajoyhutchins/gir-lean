@@ -1,5 +1,6 @@
 import GIR.Complexity.Composition.PolyTFrozenLowering
 import GIR.Complexity.Composition.PolyTContractCounter
+import GIR.Complexity.Composition.NumberedMachine
 
 /-! Final frozen acceptance: one fixed compiled Program, exact on arbitrary
 finite CNF, uniformly subexponential on every width-at-most-three CNF. -/
@@ -11,13 +12,11 @@ theorem wordCounter_compiles_with_polynomial_overhead : ∃ (P : Program) (a c :
   let := wordCounterCompiler
   exact exists_compiled_program_with_polynomial_overhead wordCounter
 
-noncomputable def theMachine : Program := Classical.choose wordCounter_compiles_with_polynomial_overhead
+/-- The public witness is the same concrete numbered program used by replay. -/
+def theMachine : Program := ConstructiveHost.executableMachine
 
-theorem theMachine_accepts : Accepts theMachine := by
-  obtain ⟨a,c,hlower⟩ := Classical.choose_spec wordCounter_compiles_with_polynomial_overhead
-  obtain ⟨K,d,H,G,hH,hG,hwidth⟩ := wordCounter_exact_subexponential_on_width3
-  exact FinalAcceptance.accepts_of_runs wordCounter theMachine K d a c H G hH hG
-    hwidth wordCounter_exact_above_width3 (fun F T S b h => hlower (encodeCNF F) T S b h)
+theorem theMachine_accepts : Accepts theMachine :=
+  ConstructiveHost.executableMachine_accepts
 
 /-- A single finite deterministic program counts all finite CNFs exactly
 and runs uniformly subexponentially on all CNFs of width at most three. -/
