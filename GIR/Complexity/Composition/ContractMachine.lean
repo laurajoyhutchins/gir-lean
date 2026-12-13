@@ -26,6 +26,7 @@ def reindexStacks (S : K → List Bool) : K' → List Bool := fun p => S (k.symm
 def cfg (c : TM2.Cfg (fun _ : K => Bool) Λ σ) : TM2.Cfg (fun _ : K' => Bool) Λ' σ' :=
   ⟨c.l.map l,v c.var,reindexStacks k c.stk⟩
 
+omit [DecidableEq K] [DecidableEq K'] in
 @[simp] theorem stacks_apply (S : K → List Bool) (p : K) : reindexStacks k S (k p) = S p := by simp [reindexStacks]
 
 private theorem stacks_update (S : K → List Bool) (p : K) (w : List Bool) :
@@ -37,7 +38,6 @@ private theorem stacks_update (S : K → List Bool) (p : K) (w : List Bool) :
   · rw [Function.update_of_ne (k.injective.ne h)]
     simp [reindexStacks,Function.update_of_ne h]
 
-omit [DecidableEq K] [DecidableEq K'] in
 theorem stepAux_reindex (q : TM2.Stmt (fun _ : K => Bool) Λ σ) (a : σ) (S : K → List Bool) :
     TM2.stepAux (reindex k l v q) (v a) (reindexStacks k S) = cfg k l v (TM2.stepAux q a S) := by
   induction q generalizing a S with

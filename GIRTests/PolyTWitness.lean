@@ -154,7 +154,6 @@ def runChecks : IO Unit := do
   requireReplay (replay pair.fragment (wd false) 1000 == some (wd (false, true)))
   requireReplay (replay projection.fragment (wd false) 1000 == some (wd false))
   IO.println (identity.exponent ())
-  requireReplay (replay projection.fragment (wd false) 1000 == some (wd false))
   requireReplay (replay branchWitness.fragment (wd false) 10000 == some (wd true))
   requireReplay (replay branchWitness.fragment (wd true) 10000 == some (wd false))
   requireReplay (replay foldWitness.fragment (wd false) 100000 == some (wd true))
