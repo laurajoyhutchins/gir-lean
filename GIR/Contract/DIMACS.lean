@@ -2,7 +2,7 @@ import GIR.Contract.Specification
 
 /-! Strict DIMACS CNF input adapter. DIMACS indices are one-based; the
 contract uses Fin n. Keep all declared variables, signs and multiplicities. -/
-namespace GIR.CNF.DIMACS
+namespace GIR.Contract.DIMACS
 open GIR.Contract.V1
 
 private def words (line : String) : List String :=
@@ -42,4 +42,4 @@ def parse (text : String) : Except String CNF := do
       throw s!"declared {m} clauses, parsed {cs.length}"
   | _ => throw "expected DIMACS p cnf header"
 
-end GIR.CNF.DIMACS
+end GIR.Contract.DIMACS

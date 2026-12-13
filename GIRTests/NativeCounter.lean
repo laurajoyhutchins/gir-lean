@@ -1,11 +1,11 @@
 import GIR.Complexity.Composition.NativeCounter
-import GIR.CNF.DIMACS
+import GIR.Contract.DIMACS
 
 namespace GIRTests.NativeCounter
 open GIR.Contract.V1 GIR.Complexity.NativeCounter
 
 private def parseBits (text : String) : Option Word :=
-  match GIR.CNF.DIMACS.parse text with
+  match GIR.Contract.DIMACS.parse text with
   | .ok f => some (encodeCNF f)
   | .error _ => none
 
@@ -17,7 +17,7 @@ private def parseBits (text : String) : Option Word :=
 #guard parseBits "p cnf 1 2\n1 0\n" == none
 
 private def check (text : String) (expected : Nat) : IO Unit := do
-  let .ok f := GIR.CNF.DIMACS.parse text | throw (IO.userError "DIMACS fixture rejected")
+  let .ok f := GIR.Contract.DIMACS.parse text | throw (IO.userError "DIMACS fixture rejected")
   let some (_, result) := countFor f 100000 | throw (IO.userError "counter exhausted")
   unless result == expected do
     throw (IO.userError s!"expected {expected}, got {result}")

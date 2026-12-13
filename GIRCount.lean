@@ -1,5 +1,5 @@
 import GIR.Complexity.Composition.NativeCounter
-import GIR.CNF.DIMACS
+import GIR.Contract.DIMACS
 
 open GIR.Complexity.NativeCounter
 
@@ -11,7 +11,7 @@ def main (args : List String) : IO UInt32 := do
       IO.eprintln "invalid typed-step budget"
       return 2
     let text ← IO.FS.readFile path
-    match GIR.CNF.DIMACS.parse text with
+    match GIR.Contract.DIMACS.parse text with
     | .error message =>
       IO.eprintln message
       return 2
