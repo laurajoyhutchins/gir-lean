@@ -166,7 +166,7 @@ def classify_mode(base, head):
     try:
         git("merge-base", "--is-ancestor", base, head)
         paths = [os.fsdecode(p) for p in git("diff", "--no-renames", "--name-only", "-z",
-                                             base, head).split(b"\\0") if p]
+                                             base, head).split(b"\0") if p]
         def read(path):
             def at(ref):
                 if not git("ls-tree", "-z", ref, "--", path):
@@ -212,6 +212,6 @@ def main():
             out.write(f"qualification_mode={mode}\nkernel_required={value}\ninspection_required={reports}\n")
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
-            out.write(f"Qualification mode: **{mode}**.\\n")
+            out.write(f"Qualification mode: **{mode}**.\n")
             if not needed:
-                out.write("No new kernel replay claimed.\\n")
+                out.write("No new kernel replay claimed.\n")

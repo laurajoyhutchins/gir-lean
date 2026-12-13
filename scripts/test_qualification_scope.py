@@ -1,4 +1,12 @@
 import unittest
+from tempfile import TemporaryDirectory
+from pathlib import Path
+from unittest.mock import patch
+import subprocess
+import json
+import io
+import zipfile
+from girtools import policy, receipts
 from girtools.policy import classify, execution_part, requires_kernel, inspection_required
 
 def decision(paths, before="", after=""):
@@ -46,6 +54,119 @@ class ScopeTests(unittest.TestCase):
     def test_missing_base_is_full(self):
         self.assertTrue(classify("", "HEAD"))
         self.assertTrue(classify("0"*40, "HEAD"))
+
+class QualificationModeTests(unittest.TestCase):
+    def mode(self, paths, old="", new=""):
+        return policy.qualification_mode(paths, lambda _: (old, new))
+
+    def test_static_focused_full(self):
+        self.assertEqual(self.mode(["README.md", "docs/ci.md"]), "static")
+        for path in ["GIR/Algebra/PolynomialMass.lean",
+                     "GIR/Complexity/Composition/PolyTDFSResources.lean",
+                     "GIRTests/PolyTContractionCompiler.lean", "GIRTests.lean"]:
+            self.assertEqual(self.mode([path]), "focused")
+        for path in ["GIR/Contract/Specification.lean", "GIR/CNF/Basic.lean",
+                     "GIR/Foundations/Basic.lean",
+                     "GIR/Complexity/Composition/PolyTFinalTheorem.lean",
+                     "GIR/Complexity/Composition/ContractMachine.lean",
+                     "vendor/anthropic/ToTuring/Machine/Host.lean",
+                     "lake-manifest.json", "lean-toolchain", "GIR.lean",
+                     "scripts/girtools/receipts.py", "unknown"]:
+            self.assertEqual(self.mode([path, "GIR/Algebra/A.lean"]), "full")
+        self.assertEqual(self.mode(["blueprint/src/chapters/x.tex"], r"\lean{A}", r"\lean{B}"), "focused")
+
+    def test_additive_retirement_table_only(self):
+        before = 'acceptance_replacements = {"GIR.A": "GIR.B"}\nvalidate()\n'
+        after = before.replace('"GIR.B"}', '"GIR.B", "GIR.C": "GIR.D"}')
+        paths = [policy.BOUNDARIES, "GIR/C.lean", "GIR/D.lean"]
+        self.assertEqual(self.mode(paths, before, after), "focused")
+        self.assertEqual(self.mode(paths, before, after.replace("validate()", "pass")), "full")
+        self.assertEqual(self.mode(paths, before, after.replace('"GIR.B"', '"GIR.E"')), "full")
+        self.assertEqual(self.mode([policy.BOUNDARIES], before, after), "full")
+        self.assertEqual(self.mode(paths, before, before), "full")
+        self.assertEqual(self.mode(paths, before, after.replace('"GIR.C"', '"GIR.A"')), "full")
+
+    def test_real_git_delta(self):
+        with TemporaryDirectory() as tmp, patch.object(policy, "ROOT", Path(tmp)):
+            def git(*args):
+                return subprocess.check_output(["git", "-C", tmp, *args], text=True).strip()
+            git("init", "-q")
+            git("config", "user.email", "test@example.invalid")
+            git("config", "user.name", "Test")
+            path = Path(tmp) / "README.md"
+            path.write_text("base")
+            git("add", ".")
+            git("commit", "-qm", "base")
+            base = git("rev-parse", "HEAD")
+            path.write_text("new")
+            git("add", ".")
+            git("commit", "-qm", "docs")
+            self.assertEqual(policy.classify_mode(base, "HEAD"), "static")
+            proof = Path(tmp) / "GIR/Algebra/A.lean"
+            proof.parent.mkdir(parents=True)
+            proof.write_text("theorem ok : True := trivial")
+            git("add", ".")
+            git("commit", "-qm", "proof")
+            self.assertEqual(policy.classify_mode(base, "HEAD"), "focused")
+            self.assertEqual(policy.classify_mode("", "HEAD"), "full")
+            self.assertEqual(policy.classify_mode("not-a-ref", "HEAD"), "full")
+
+
+class ReceiptTests(unittest.TestCase):
+    def setUp(self):
+        self.base, self.head, self.tree = "a"*40, "b"*40, "c"*40
+        self.run = {"id": 12, "run_attempt": 1, "path": ".github/workflows/complexity-focused.yml",
+                    "event": "pull_request", "head_sha": self.head,
+                    "status": "completed", "conclusion": "success"}
+        self.receipt = {"schema": 1, "mode": "focused", "run_id": 12, "attempt": 1,
+                        "base": self.base, "head": self.head, "tree": self.tree}
+        self.jobs = [{"name": "kernel", "status": "completed", "conclusion": "success"}]
+
+    def matches(self, receipt=None, run=None, jobs=None, required="focused"):
+        return receipts.matches(self.receipt if receipt is None else receipt,
+                                self.run if run is None else run,
+                                self.jobs if jobs is None else jobs,
+                                self.base, self.head, self.tree, required)
+
+    def test_exact_evidence(self):
+        self.assertTrue(self.matches())
+        self.assertFalse(self.matches(required="full"))
+        for key, wrong in [("tree", "d"*40), ("base", "d"*40), ("head", "d"*40),
+                           ("schema", 0), ("attempt", 2), ("run_id", 99)]:
+            self.assertFalse(self.matches(receipt={**self.receipt, key: wrong}))
+        for key, wrong in [("path", ".github/workflows/other.yml"), ("event", "push"),
+                           ("conclusion", "failure"), ("status", "in_progress")]:
+            self.assertFalse(self.matches(run={**self.run, key: wrong}))
+        self.assertFalse(self.matches(jobs=[{**self.jobs[0], "conclusion": "skipped"}]))
+        self.assertFalse(self.matches(jobs=[]))
+        self.assertTrue(self.matches(receipt={**self.receipt, "mode": "full"},
+                                     run={**self.run, "path": ".github/workflows/kernel.yml"},
+                                     required="full"))
+
+    def test_archive(self):
+        def archive(name, value):
+            out = io.BytesIO()
+            with zipfile.ZipFile(out, "w") as z:
+                z.writestr(name, value)
+            return out.getvalue()
+        self.assertEqual(receipts.decode_receipt(archive("qualification.json",
+                                                        json.dumps(self.receipt))), self.receipt)
+        for name, value in [("../qualification.json", "{}"), ("qualification.json", "x"*9000),
+                            ("qualification.json", "[]")]:
+            with self.assertRaises(ValueError):
+                receipts.decode_receipt(archive(name, value))
+
+    def test_no_reuse_for_unqualified_push(self):
+        with patch.dict("os.environ", {"GITHUB_EVENT_NAME": "push",
+                                      "GITHUB_REF": "refs/heads/main",
+                                      "GITHUB_REPOSITORY": "example/repo"}):
+            with patch.object(receipts, "git", return_value="commit wrong head"), patch.object(receipts, "api") as api:
+                self.assertIsNone(receipts.find_merge_receipt(self.base, "commit", "focused"))
+                api.assert_not_called()
+            with patch.object(receipts, "git", side_effect=["commit " + self.base + " " + self.head, self.tree]), \
+                 patch.object(receipts, "api", side_effect=OSError("unavailable")):
+                self.assertIsNone(receipts.find_merge_receipt(self.base, "commit", "focused"))
+
 
 if __name__ == "__main__":
     unittest.main()

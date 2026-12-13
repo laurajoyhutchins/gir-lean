@@ -23,7 +23,7 @@
 - Use the canonical layout from #134 (or its qualified successor on milestone/bit-complexity) for new proof work. While the migration is qualifying, do not add proof modules to the legacy flat layout; migrate existing branch deltas onto the corresponding canonical integration branch instead.
 - Complexity modules must have an explicit owner directory: Asymptotics, Composition, Enumeration, Geography, Mathematical, Parameters, Polynomial or Representation. No flat modules or compatibility shims. Use the canonical GIR.Algebra, GIR.Geography and GIR.SAT namespaces for moved definitions; retain GIR.Counting for the generic counting engine.
 - New sources must belong to the acceptance, public mathematical, or maintained verification import closure. Keep unrelated experiments off the canonical branch; do not import an obsolete module merely to satisfy source inventory checks.
-- Keep each original branch until the canonical replacement has passed both kernel/axiom and focused checks and all unique contributions are accounted for. Close superseded PRs with links to the replacement and pinned source commits. Never change theorem statements to satisfy a rename.
+- Keep each original branch until the canonical replacement has passed its applicable focused or full kernel/axiom qualification and all unique contributions are accounted for. Close superseded PRs with links to the replacement and pinned source commits. Never change theorem statements to satisfy a rename.
 
 ## Declaration classification
 
@@ -33,3 +33,9 @@
 - Maintain the small reviewed role inventory for principal mathematical interfaces; classify unreviewed declarations as unclassified rather than guessing. Use the blueprint for conventional theorem, proposition, lemma and corollary labels and explicit parent results. Do not add redundant aliases or custom declaration commands.
 - Run `python3 scripts/declaration_inventory.py --check` for the source-level inventory check. It does not replace Lean elaboration, dependency analysis or kernel replay. See [declaration classification](docs/declaration-classification.md).
 - Exclude vendored sources from stylistic changes; retain the frozen contract unchanged.
+
+## Qualification scope
+
+- Use the incremental qualification policy in [scripts/README.md](scripts/README.md#qualification-policy). Routine proof work, renames, module consolidation and implementation changes use the affected import closure, final theorem audit and relevant fixtures.
+- Reserve fresh full replay for changes to the protected trust boundaries, toolchain or verification infrastructure, explicit research milestones and fail-closed fallback. Never treat a skipped job as qualification.
+- Preserve exact-tree hosted evidence when merging; do not repeat a full replay merely because the merge commit SHA differs. Keep independent mathematical review and proof-ledger admission separate from incremental CI.

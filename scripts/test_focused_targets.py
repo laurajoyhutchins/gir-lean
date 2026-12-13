@@ -58,6 +58,15 @@ class FocusedTargets(unittest.TestCase):
         self.assertEqual(self.targets([("D", "GIR/A.lean"), ("A", "GIR/B.lean")]),
                          ["GIR.B"])
 
+    def test_retirement_metadata_and_blueprint(self):
+        path = "scripts/girtools/boundaries.py"
+        before = "acceptance_replacements = {}"
+        after = 'acceptance_replacements = {"GIR.A": "GIR.B"}'
+        self.assertEqual(self.targets([("D", "GIR/A.lean"), ("A", "GIR/B.lean"), ("M", path)],
+                                      {path: before}, {path: after}), ["GIR.B"])
+        self.assertEqual(self.targets([("M", "blueprint/src/chapters/x.tex")]), ["GIR"])
+        self.assertEqual(self.targets([("D", "GIR/A.lean")]), ["GIR", "GIRTests"])
+
     def test_dangling_import(self):
         with self.assertRaises(SystemExit):
             self.targets([("D", "GIR/A.lean")], importers=("GIR/B.lean",))

@@ -30,3 +30,47 @@ The report also emits `pruning-candidates.tsv`, combining source import reachabi
 The full independent replay now uses the same registered module scope as the acceptance report. Full-environment imports exposed a global test name collision between the dense traversal sentinel and the contract counter sentinel; dense traversal helper definitions are private. Failed report jobs retain explicitly labeled incomplete diagnostics, not qualification receipts.
 
 The acceptance inspector preserves schema 3 and traverses the same transitive graph, including external dependencies. Module selection uses a hash set, output is emitted in bounded chunks, and root progress and elapsed times are logged separately on stderr. Full kernel replay precedes report export so a diagnostic-export bottleneck does not prevent collecting the independent replay evidence. A failed report still fails its qualification job.
+
+## Qualification policy
+
+Routine proof changes use incremental hosted qualification, whether a pull
+request is draft or ready for review. The scope classifier selects:
+
+| Mode | Changes | Required checks |
+| --- | --- | --- |
+| Static | Presentation, independent experiments, unchanged manuscript links | Existing static and presentation gates |
+| Focused | Internal mathematical proofs, module moves/consolidation, test changes, implementation and ordinary compiler refactors, changed manuscript links | Dependency and source gates, Lake rehash build of affected reverse-import closure and both public roots, axiom audit including the final theorem, blueprint declaration resolution, affected execution fixtures |
+| Full | Acceptance/specification, foundational or CNF definitions, selected machine-model/lowering and asymptotic trust boundaries, final theorem, toolchain/lockfile/vendor, verification code, unknown paths, explicit qualify-full label or dispatch | Standalone build, independent clean source replay, complete fixtures and axiom audit, declaration reports |
+| Reused | Main merge commit matching a successful PR receipt | Scope checks and exact-tree evidence validation; no new replay claimed |
+
+An additive change to the literal historical retirement map in
+`girtools/boundaries.py` is focused only when its old entries and all other
+Python syntax are unchanged and both retired and replacement source paths
+are in the diff. The boundary validator still enforces actual retirement
+and public-closure membership. Other verification-tool changes require full
+qualification. The protected path list is conservative at file granularity;
+an exceptional research milestone or suspected semantic change should use
+`qualify-full` even if the path classifier selects focused.
+
+The focused build uses Lake's source/dependency rehash and cached build
+artifacts. It is not a fresh isolated replay of every module. Full replay
+remains a distinct, stronger qualification and is required before claiming
+a new complete research milestone or promoting a ledger obligation to
+QUALIFIED/ADMITTED.
+
+After a successful PR proof job, CI publishes a small JSON receipt containing
+the checked Git tree, merge parents, run ID, attempt and qualification mode.
+On a push to main, reuse is allowed only for an ordinary two-parent merge
+whose first parent is the previous main revision and whose exact tree and
+second parent match a successful receipt. The Actions run and actual kernel
+job must have succeeded; a skipped job, weaker scope, stale attempt, changed
+tree/base, expired artifact, or inaccessible API cannot authorize reuse.
+Absent evidence, including squash/rebase merges and direct pushes, triggers
+full qualification for non-static changes. Do not bypass this gate with a
+green scope-only run. The receipt records the entire Git tree, including
+toolchain and lockfile; Lake's dependency rehash handles incremental objects
+within the focused check. No historical receipt is rewritten.
+
+Use `python3 scripts/test_qualification_scope.py` and
+`python3 scripts/test_focused_targets.py` to exercise routing and receipt
+validation without Lean.
