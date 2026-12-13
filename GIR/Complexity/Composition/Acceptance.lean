@@ -1,8 +1,8 @@
-import FrozenContract
+import GIR.Contract.Specification
 import GIR.Complexity.Composition.PolyTUniformHost
 
-/-! Root acceptance composition for the candidate V1 contract on #12.
-This theorem is conditional. It is not the final GIR acceptance theorem.
+/-! Acceptance composition for the canonical V1 contract.
+This conditional theorem is instantiated by the final GIR acceptance theorem.
 Discharge its premises with the *same* concrete raw-input counter and
 compiled Boolean-stack program. Do not admit premises as axioms. -/
 namespace GIR.Complexity.FinalAcceptance

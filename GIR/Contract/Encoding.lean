@@ -1,4 +1,4 @@
-import FrozenContract
+import GIR.Contract.Specification
 import ToTuring.Lib.List3
 
 /-! Raw input front end of the acceptance counter. Structural unary fields and binary index digits are kept as
