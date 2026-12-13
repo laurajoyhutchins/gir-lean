@@ -8,11 +8,13 @@ on:
   workflow_call:
 permissions:
   contents: read
+  actions: read
 jobs:
   scope:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
+      qualification_mode: ${{ steps.classify.outputs.qualification_mode }}
       kernel_required: ${{ steps.classify.outputs.kernel_required }}
       inspection_required: ${{ steps.classify.outputs.inspection_required }}
     steps:
@@ -26,6 +28,7 @@ jobs:
         id: classify
         env:
           BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
           QUALIFY_FULL: ${{ contains(github.event.pull_request.labels.*.name, 'qualify-full') }}
         run: |
           set -euo pipefail
@@ -35,17 +38,13 @@ jobs:
             base="$(git rev-parse --verify HEAD^1 || true)"
             python3 scripts/verify.py scope --base "$base"
           elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            python3 scripts/verify.py scope --base "$BEFORE"
+            python3 scripts/verify.py scope --base "$BEFORE" --reuse-merge
           else
             python3 scripts/verify.py scope --force
           fi
   kernel:
     needs: scope
-    if: >-
-      needs.scope.outputs.kernel_required == 'true' &&
-      (github.event_name != 'pull_request' ||
-       contains(github.event.pull_request.labels.*.name, 'qualify-full') ||
-       (!github.event.pull_request.draft && github.base_ref == 'main'))
+    if: needs.scope.outputs.qualification_mode == 'full'
     concurrency:
       group: gir-${{ github.ref }}
       cancel-in-progress: true
@@ -115,3 +114,13 @@ jobs:
         with:
           path: .lake/packages
           key: ${{ steps.setup.outputs.dependency-key }}
+      - name: Record exact qualified merge tree
+        if: success() && github.event_name == 'pull_request'
+        run: PYTHONPATH=scripts python3 -m girtools.receipts full --out "$RUNNER_TEMP/qualification.json"
+      - name: Upload exact qualification receipt
+        if: success() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gir-qualification-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/qualification.json
+          if-no-files-found: error

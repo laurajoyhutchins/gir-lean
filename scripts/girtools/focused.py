@@ -2,6 +2,7 @@
 from pathlib import Path
 from .project import ROOT, Project, imports, module_name
 from .graph import reachable, reverse_graph
+from .policy import BOUNDARIES, replacement_metadata_only
 import re
 import subprocess
 import sys
@@ -47,6 +48,7 @@ def select(changes, read_old, read_new, probe_exists, deleted_importers):
     targets = set()
     broad = False
     deleted = set()
+    paths = {path for _, path in changes}
     for status, path in changes:
         if path.startswith(OPTIONAL):
             if path.endswith(".lean"):
@@ -63,6 +65,10 @@ def select(changes, read_old, read_new, probe_exists, deleted_importers):
             broad = True
         elif path in CI_ONLY:
             continue
+        elif path == BOUNDARIES and status == "M" and replacement_metadata_only(read_old(path), read_new(path), paths):
+            continue
+        elif path.startswith("blueprint/src/chapters/") and path.endswith(".tex"):
+            targets.add("GIR")
         elif path.startswith(("scripts/", ".github/workflows/", ".github/actions/")):
             broad = True
         elif path in ROOTS:
@@ -89,6 +95,9 @@ def select(changes, read_old, read_new, probe_exists, deleted_importers):
         targets.update(FULL)
         if probe_exists:
             targets.add("AnthropicProbe")
+    # Pure retirements still need the public and test roots checked.
+    if deleted and not targets:
+        targets.update(FULL)
     return sorted(targets)
 
 

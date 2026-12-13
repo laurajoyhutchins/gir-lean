@@ -74,10 +74,14 @@ def focused_check(targets, log_dir):
         print("No changed Lean targets")
         return
     log_dir = Path(log_dir)
-    compile_targets(targets, log_dir / "complexity.log")
+    # Lake rehashes source and dependency inputs; check the public and test
+    # aggregators as well as every selected semantic consumer.
+    compile_targets(sorted(set(targets) | {"GIR", "GIRTests"}), log_dir / "complexity.log")
+    subprocess.run([sys.executable, "blueprint/checks/check_declarations.py"], cwd=ROOT, check=True)
+    audit_targets = sorted(set(targets) | {"GIR.Complexity.Composition.PolyTFinalTheorem"})
     with tempfile.TemporaryDirectory(prefix="gir-focused-audit-") as tmp:
         audit = Path(tmp) / "FocusedAxioms.lean"
-        audit.write_text(render("axioms", targets, Project().modules))
+        audit.write_text(render("axioms", audit_targets, Project().modules))
         run_logged(["lake", "env", "lean", str(audit)], log_dir / "focused-axioms.log")
     validate_axioms([log_dir / "complexity.log", log_dir / "focused-axioms.log"])
     subprocess.run(["lake", "env", sys.executable, str(ROOT / "scripts/verify.py"),

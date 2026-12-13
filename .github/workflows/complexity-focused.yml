@@ -10,6 +10,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
+      qualification_mode: ${{ steps.classify.outputs.qualification_mode }}
       kernel_required: ${{ steps.classify.outputs.kernel_required }}
       inspection_required: ${{ steps.classify.outputs.inspection_required }}
     steps:
@@ -38,17 +39,13 @@ jobs:
           fi
   kernel:
     needs: scope
-    # Full qualification already covers ordinary ready PRs to main.
-    if: >-
-      needs.scope.outputs.kernel_required == 'true' &&
-      (github.event_name != 'pull_request' ||
-       (!contains(github.event.pull_request.labels.*.name, 'qualify-full') &&
-        (github.event.pull_request.draft || github.base_ref != 'main')))
+    # Focused qualification is the default for ordinary PRs, including ready PRs.
+    if: needs.scope.outputs.qualification_mode == 'focused'
     concurrency:
       group: gir-complexity-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ needs.scope.outputs.inspection_required == 'true' && 30 || 15 }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
@@ -131,3 +128,13 @@ jobs:
         with:
           path: .lake/packages
           key: ${{ steps.setup.outputs.dependency-key }}
+      - name: Record exact qualified merge tree
+        if: success() && github.event_name == 'pull_request' && steps.scope.outputs.build == 'true'
+        run: PYTHONPATH=scripts python3 -m girtools.receipts focused --out "$RUNNER_TEMP/qualification.json"
+      - name: Upload exact qualification receipt
+        if: success() && github.event_name == 'pull_request' && steps.scope.outputs.build == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gir-qualification-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/qualification.json
+          if-no-files-found: error
