@@ -39,7 +39,7 @@ theorem count_pos_iff_satisfiable (F : CNF) :
       obtain ⟨l, hl, he⟩ := ha C hC
       apply List.any_eq_true.mpr
       refine ⟨l, hl, beq_iff_eq.mpr ?_⟩
-      have hi : l.1.val < w.length := by simpa [w] using l.1.isLt
+      have hi : l.1.val < w.length := by simp [w]
       rw [List.getElem?_eq_getElem hi]
       simpa [w] using he
     have hw := List.mem_filter.mpr ⟨hm, hs⟩
@@ -92,7 +92,7 @@ theorem exists_decider_sublinear :
     ∃ (P : Program) (K d : Nat) (H : Nat → Nat), SublinearExponent H ∧
       ∀ F : CNF, width3 F →
         DecidesWithin P F (K*(F.n+(encodeCNF F).length+3)^d*2^(H F.n)) := by
-  letI : IsPolyT decisionCounter := decisionCompiler
+  let := decisionCompiler
   obtain ⟨P,a,c,hlower⟩ := exists_compiled_program_with_polynomial_overhead decisionCounter
   obtain ⟨K,d,H,G,hH,hG,hwidth⟩ := wordCounter_exact_subexponential_on_width3
   refine ⟨P,a*(K+1)^(c+1),(d+1)*(c+1),fun n => H n+c*G n,

@@ -1,4 +1,97 @@
-import GIR.Complexity.Composition.PolyTDFSStateBounds
+import GIR.Complexity.Composition.PolyTDFS
+import ToTuring.Bound
+import GIR.Complexity.Representation.EncodedSize
+import GIR.SAT.Sparsification.Density
+import GIR.SAT.Sparsification.TerminalAdmission
+import GIR.Complexity.Parameters.SparsificationSchedule
+import GIR.Complexity.Composition.PolyTConcreteLeafResources
+
+/-! A normalized terminal reached by the actual selector satisfies the
+concrete leaf's admission bounds. No terminal service is assumed. -/
+namespace GIR.Complexity.PolyTSparsificationSyntax
+open OAI.Algorithms.SubexponentialSAT
+open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
+open GIR.CNF (Formula)
+open GIR.SAT.Occurrence
+
+theorem Normalized.literal_width {n : Nat} {f : Formula} {F : TFormula n}
+    (hv : Normalized f F) {c : Clause} (hc : c ∈ f) : c.length ≤ 3 := by
+  have hm : ExecCNF.clauseSet c ∈ F.map (clauseEmbedding n) := by
+    rw [← hv.repr]
+    exact ExecCNF.mem_formulaSet.mpr ⟨c,hc,rfl⟩
+  obtain ⟨C,hC,he⟩ := Finset.mem_map.mp hm
+  have hcard : c.length = C.card := by
+    rw [← List.toFinset_card_of_nodup (hv.literal_nodup c hc)]
+    change (ExecCNF.clauseSet c).card = _
+    rw [← he,clauseEmbedding_card]
+  rw [hcard]
+  exact hv.width C hC
+
+theorem Normalized.literal_in_range {n : Nat} {f : Formula} {F : TFormula n}
+    (hv : Normalized f F) {c : Clause} (hc : c ∈ f) {l : GIR.CNF.Literal} (hl : l ∈ c) : l.1 < n := by
+  obtain ⟨a,rfl⟩ := flatten_preimage hv.repr (List.mem_flatten.mpr ⟨c,hc,hl⟩)
+  exact a.variable.isLt
+
+theorem Normalized.validInput {n : Nat} {f : Formula} {F : TFormula n}
+    (hv : Normalized f F) : GIR.SAT.Occurrence.validInput n f = true := by
+  apply List.all_eq_true.mpr
+  intro c hc
+  rw [Bool.and_eq_true]
+  refine ⟨by simpa using hv.literal_width hc,?_⟩
+  apply List.all_eq_true.mpr
+  intro l hl
+  simpa using hv.literal_in_range hc hl
+
+theorem Normalized.clause_length {n : Nat} {f : Formula} {F : TFormula n}
+    (hv : Normalized f F) : f.length = F.card := by
+  have h : (ExecCNF.formulaSet f).card = f.length := by
+    simpa only [ExecCNF.formulaSet,List.length_map] using List.toFinset_card_of_nodup hv.clause_nodup
+  rw [hv.repr,Finset.card_map] at h
+  exact h.symm
+
+set_option maxHeartbeats 1000000 in
+theorem Normalized.flatten_length {n : Nat} {f : Formula} {F : TFormula n}
+    (hv : Normalized f F) : f.flatten.length = SunflowerBranch.literalMass F := by
+  obtain ⟨g,hg,hF⟩ := represented_lift hv.repr
+  have hg' : GIR.SAT.Sparsification.toGIR g = f := hg
+  have hl : ∀ c ∈ g, c.Nodup := by
+    intro c hc
+    apply List.Nodup.of_map (literalEmbedding n)
+    apply hv.literal_nodup
+    rw [← hg]
+    exact List.mem_map.mpr ⟨c,hc,rfl⟩
+  have hd : (g.map ExecCNF.clauseSet).Nodup := by
+    apply List.Nodup.of_map (clauseEmbedding n)
+    have he : (g.map ExecCNF.clauseSet).map (clauseEmbedding n) = f.map ExecCNF.clauseSet := by
+      rw [← hg]
+      simp [encodeRaw,List.map_map,Function.comp_def]
+    rw [he]
+    exact hv.clause_nodup
+  rw [← hg',GIR.SAT.Sparsification.toGIR_flatten_length,GIR.SAT.Sparsification.raw_mass_eq g hl hd,hF]
+
+set_option maxHeartbeats 1000000 in
+/-- All physical terminal assumptions in the closed leaf theorem hold
+for a terminal of the actual uniform sparsification scan. -/
+theorem Normalized.terminal_admits_geographicCounting {a : PolyTScheduledWidth.Ambient} {f : Formula} {F : TFormula a.length}
+    (hv : Normalized f F) (ht : priority (f,sparsificationThreshold a.length) = none) :
+    PolyTLeafRun.AdmittedTerminal (4*256^2) (a,f) := by
+  have hm : 2 ≤ sparsificationThreshold a.length := by have := sparsificationThreshold_ge a.length; omega
+  have ht' := typed_priority_none hv.repr hv.width hv.literal_nodup hv.clause_nodup (by omega) ht
+  have hmass := GIR.SAT.Sparsification.leaf_literalMass_le F _ hm hv.width ht'
+  have hr : (reduce a.length f).n ≤ 4*(sparsificationThreshold a.length)^2*a.length := by
+    change (f.flatten.map Prod.fst).length ≤ _
+    rw [List.length_map,hv.flatten_length]
+    exact hmass
+  exact ⟨hv.validInput,GIR.SAT.Sparsification.scheduled_terminal_dimensions 256 _ _ f
+    (List.Nodup.of_map ExecCNF.clauseSet hv.clause_nodup) le_rfl hr⟩
+
+#print axioms Normalized.literal_width
+#print axioms Normalized.literal_in_range
+#print axioms Normalized.validInput
+#print axioms Normalized.clause_length
+#print axioms Normalized.flatten_length
+#print axioms Normalized.terminal_admits_geographicCounting
+end GIR.Complexity.PolyTSparsificationSyntax
 
 /-! Compose the charged orbit with the actual certified leaf. -/
 namespace GIR.Complexity.PolyTDFS
@@ -8,6 +101,76 @@ open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 set_option maxHeartbeats 1500000
 set_option maxRecDepth 4096
 
+def clauseCountBound (n : Nat) := 4*(2*n+1)^3
+def formulaSizeBound (n : Nat) := clauseCountBound n*(3*(n+3)+2)+1
+def frontierSizeBound (n : Nat) := 3*clauseCountBound n*(formulaSizeBound n+1)+1
+def visitSizeBound (n : Nat) := (2*n+1)+(256*(n+3)^2+1)+formulaSizeBound n+frontierSizeBound n
+
+theorem normalized_clause_count {n : Nat} {f : Formula} {F : TFormula n} (hv : Normalized f F) :
+    f.length ≤ clauseCountBound n := by
+  rw [hv.clause_length]
+  exact SparsePriority.clause_card_le F 3 hv.width
+
+theorem normalized_mass_bound {n : Nat} {f : Formula} {F : TFormula n} (hv : Normalized f F) :
+    SunflowerBranch.literalMass F ≤ 3*clauseCountBound n := by
+  unfold SunflowerBranch.literalMass
+  calc
+    _ ≤ ∑ C ∈ F, (3 : Nat) := Finset.sum_le_sum (fun C hc => hv.width C hc)
+    _ = F.card*3 := by simp
+    _ ≤ _ := by rw [← hv.clause_length,Nat.mul_comm 3]; exact Nat.mul_le_mul_right 3 (normalized_clause_count hv)
+
+theorem normalized_formula_size {n : Nat} {f : Formula} {F : TFormula n} (hv : Normalized f F) :
+    size f ≤ formulaSizeBound n := by
+  have hcl : ∀ c ∈ f, size c ≤ 3*(n+3)+1 := by
+    intro c hc
+    have hli : ∀ l ∈ c, size l ≤ n+2 := by
+      intro l hl
+      have h := EncodedSize.size_nat_value l.1
+      have hr := hv.literal_in_range hc hl
+      rw [size_prod,size_bool]
+      omega
+    exact (EncodedSize.list_size_bound c (n+2) hli).trans (by
+      exact Nat.add_le_add_right (Nat.mul_le_mul_right _ (hv.literal_width hc)) 1)
+  exact (EncodedSize.list_size_bound f _ hcl).trans (by
+    unfold formulaSizeBound
+    exact Nat.add_le_add_right (Nat.mul_le_mul_right _ (normalized_clause_count hv)) 1)
+
+theorem scale_le (n : Nat) : scheduleScale n ≤ n+3 := by
+  unfold scheduleScale
+  have h₁ := Nat.log2_le_self (n+2)
+  have h₂ := Nat.log2_le_self (n+2).log2
+  omega
+
+theorem visitContext_size_le {a : Ambient} {x : Visit} (hg : GoodVisit a (sparsificationThreshold a.length) x)
+    (hp : (Visit.pendingFormulas x).length ≤ 3*clauseCountBound a.length) : size x ≤ visitSizeBound a.length := by
+  obtain ⟨ha,hm,⟨F,hF⟩,hrest⟩ := hg
+  have hamb : size x.1 ≤ 2*a.length+1 := by
+    rw [ha]
+    exact (EncodedSize.size_units a).le
+  have hth : size x.2.1 ≤ 256*(a.length+3)^2+1 := by
+    rw [hm]
+    exact (EncodedSize.size_nat_value _).trans (Nat.add_le_add_right (Nat.mul_le_mul_left 256 (Nat.pow_le_pow_left (scale_le _) 2)) 1)
+  have hf := normalized_formula_size hF
+  have hpend : size x.2.2.2 ≤ frontierSizeBound a.length := by
+    apply (EncodedSize.list_size_bound _ _ (fun f hf => by obtain ⟨G,hG⟩ := hrest f hf; exact normalized_formula_size hG)).trans
+    exact Nat.add_le_add_right (Nat.mul_le_mul_right _ hp) 1
+  simp only [size_prod]
+  unfold visitSizeBound
+  omega
+
+theorem visitSizeBound_poly : PB visitSizeBound := by
+  have hc : PB clauseCountBound := (PB.const 4).mul (((PB.const 2).mul PB.id').add (PB.const 1) |>.pow 3)
+  have hf : PB formulaSizeBound := (hc.mul (((PB.const 3).mul (PB.id'.add (PB.const 3))).add (PB.const 2))).add (PB.const 1)
+  have hp : PB frontierSizeBound := (((PB.const 3).mul hc).mul (hf.add (PB.const 1))).add (PB.const 1)
+  exact (((((PB.const 2).mul PB.id').add (PB.const 1)).add
+    (((PB.const 256).mul ((PB.id'.add (PB.const 3)).pow 2)).add (PB.const 1))).add hf).add hp
+
+#print axioms normalized_mass_bound
+#print axioms normalized_formula_size
+#print axioms visitContext_size_le
+#print axioms visitSizeBound_poly
+
+/-! Compose the charged orbit with the actual certified leaf. -/
 def visitPolynomial (n : Nat) := ((4+12*(256*(n+3)^2))*n+1)^2
 
 theorem visitPolynomial_poly : PB visitPolynomial := by
@@ -30,9 +193,9 @@ theorem scheduled_nodeCount_le {n : Nat} {f : Formula} {F : TFormula n} {t : Bra
 
 private theorem foldl_score (xs : List Visit) (c : Nat) :
     xs.foldl (fun a x => a+score x) c = c+(xs.map score).sum := by
-  induction xs generalizing c with
-  | nil => simp
-  | cons x xs ih => simp [ih,Nat.add_assoc]
+  rw [← List.foldl_map, List.sum_eq_foldl]
+  simpa only [Nat.add_zero] using (List.foldl_assoc (op := fun x y : Nat => x + y)
+    (l := xs.map score) (a₁ := c) (a₂ := 0))
 
 private theorem prefix_sum_le {xs ys : List Visit} (hp : ys <+: xs) :
     (ys.map score).sum ≤ (xs.map score).sum := by
@@ -114,13 +277,16 @@ theorem sparsifiedCounter_exact_subexponential :
         unfold leafInput
         simp only [size_prod] at *
         omega
+      change T ≤ K*(size (leafInput x)+2)^d*2^(H (leafInput x).1.length) at hT
+      change S ≤ K*(size (leafInput x)+2)^d*2^(H (leafInput x).1.length) at hS
       rw [hh] at hT hS
       change T ≤ K*(size (leafInput x)+2)^d*2^(H n) at hT
       change S ≤ K*(size (leafInput x)+2)^d*2^(H n) at hS
       have hE : K*(size (leafInput x)+2)^d*2^(H n) ≤ K*(P+2)^d*2^(H n) :=
         Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
       have run' := visit_leaf_runs PolyTLeafRun.geographicLeaf x hs run
-      have he : (GIR.SAT.Occurrence.models (leafInput x).1.length (leafInput x).2).length = score x := by
+      have he : PolyTLeafRun.leafModelCount (leafInput x) = score x := by
+        change (GIR.SAT.Occurrence.models (leafInput x).1.length (leafInput x).2).length = score x
         rw [PolyTLeafRun.occurrence_models_eq_modelCount]
         simp [score,hs,leafInput]
       rw [he] at run'
@@ -150,11 +316,31 @@ theorem sparsifiedCounter_exact_subexponential :
   have hs := (visit_envelope b J b e n 0 (H n)
     0 B (P+(n+2)) (Nat.zero_le _) hB' hS0).2
   rw [Nat.zero_add] at hs
-  dsimp only at run
   rw [foldl_score,Nat.zero_add,hc] at run
   exact run.mono ht hs
 
 #print axioms visitPolynomial_poly
 #print axioms scheduled_nodeCount_le
 #print axioms sparsifiedCounter_exact_subexponential
+
+/-! Concrete counter and raw input certificate. -/
+
+abbrev sparsifiedCounter : Stepped Input Nat := counter PolyTLeafRun.geographicLeaf
+
+@[instance_reducible] noncomputable def sparsifiedCounterCompiler : IsPolyT sparsifiedCounter := by
+  letI := PolyTLeafRun.geographicLeafCompiler
+  exact counterCompiler PolyTLeafRun.geographicLeaf
+
+theorem sparsifiedCounter_exact_subexponential_on_rawCNF :
+    UniformSubexponentialTimeSpace fun time space =>
+      ∀ (a : Ambient) (F : RawCNF a.length), (∀ C ∈ F, C.length ≤ 3) →
+        sparsifiedCounter.Runs (a,GIR.SAT.Sparsification.toGIR F)
+          (time a.length (a.length+2)) (space a.length (a.length+2)) (rawCount F) := by
+  obtain ⟨K,d,H,G,hH,hG,hr⟩ := sparsifiedCounter_exact_subexponential
+  refine ⟨K,d,H,G,hH,hG,?_⟩
+  intro a F hw
+  exact hr a (encodeRaw F) (ExecCNF.formulaSet F) (represented_encodeRaw F) (formulaSet_width_le F hw)
+
+#print axioms sparsifiedCounterCompiler
+#print axioms sparsifiedCounter_exact_subexponential_on_rawCNF
 end GIR.Complexity.PolyTDFS

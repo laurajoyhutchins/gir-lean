@@ -75,7 +75,7 @@ theorem exists_standard_decider :
       ∀ n (φ : Sat3.CNF n), Sat3.Is3CNF φ →
         ∃ b : Bool, (b = true ↔ Sat3.Satisfiable φ) ∧
           HaltsWithin P (Sat3.enc φ) [b] (K*(n+2)^d*2^(H n)) := by
-  letI : IsPolyT standardCounter := standardCompiler
+  let := standardCompiler
   obtain ⟨P,A,c,hlower⟩ := exists_compiled_program_with_polynomial_overhead standardCounter
   obtain ⟨K,d,H,G,hH,hG,hr⟩ := standard_runs
   let D := (d+1)*(c+1)

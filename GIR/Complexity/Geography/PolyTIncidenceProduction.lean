@@ -11,6 +11,8 @@ open PolyTOccupiedCopies
 
 set_option maxHeartbeats 1000000
 
+attribute [local fun_prop] PolyTRetrievalCoefficient.coefficient_poly copiesData_poly
+
 abbrev TermData := Nat × Int × Exponent
 abbrev IncidenceData := Edge × Nat × Mask × Bool × List TermData
 abbrev Context := List Address × List Address × GIR.CNF.Formula × Nat
@@ -44,66 +46,54 @@ def termData (p : TermInput) : Option TermData :=
   let c := GIR.Linear.coefficient p.2.2.1 t.2.2.2 p.2.2.2.1
   if c == 0 then none else some (t.1.2,c,mismatches p.1 (p.2.1.getD t.1.2 []))
 
+attribute [local fun_prop] mismatches_poly
+
 theorem termData_poly : PolyT termData := by
-  have hc : PolyT (fun p : TermInput => GIR.Linear.coefficient p.2.2.1 p.2.2.2.2.2.2.2 p.2.2.2.1) :=
-    PolyT.comp (g := fun p : TermInput => (p.2.2.1,p.2.2.2.2.2.2.2,p.2.2.2.1))
-      PolyTRetrievalCoefficient.coefficient_poly (by fun_prop)
-  have hm : PolyT (fun p : TermInput => mismatches p.1 (p.2.1.getD p.2.2.2.2.1.2 [])) :=
-    PolyT.comp (g := fun p : TermInput => (p.1,p.2.1.getD p.2.2.2.2.1.2 []))
-      mismatches_poly (by fun_prop)
-  have hsome : PolyT (fun p : TermInput => some (p.2.2.2.2.1.2,
-      GIR.Linear.coefficient p.2.2.1 p.2.2.2.2.2.2.2 p.2.2.2.1,
-      mismatches p.1 (p.2.1.getD p.2.2.2.2.1.2 []))) :=
-    PolyT.some' (PolyT.prodMk (by fun_prop) (PolyT.prodMk hc hm))
-  exact (PolyT.cond' (PolyT.beq' hc (PolyT.const 0)) (PolyT.const none) hsome).congr
-    (fun p => by
-      unfold termData; dsimp only
-      cases h : GIR.Linear.coefficient p.2.2.1 p.2.2.2.2.2.2.2 p.2.2.2.1 == 0 <;> simp)
+  unfold termData
+  fun_prop
 
 def rowTerms (p : RowInput) : List TermData :=
   p.2.1.filterMap fun t => termData (p.1.2.1.getD p.2.2.2.1.1 [],p.1.1,p.2.2.2.2.2.2,p.1.2.2.2,t)
 
+attribute [local fun_prop] termData_poly
+
 theorem rowTerms_poly : PolyT rowTerms := by
   unfold rowTerms
-  exact PolyT.filterMap (f := fun (p : RowInput) (t : SlotData) => termData (p.1.2.1.getD p.2.2.2.1.1 [],p.1.1,p.2.2.2.2.2.2,p.1.2.2.2,t))
-    (PolyT.comp (g := fun q : RowInput × SlotData =>
-      (q.1.1.2.1.getD q.1.2.2.2.1.1 [],q.1.1.1,q.1.2.2.2.2.2.2,q.1.1.2.2.2,q.2))
-      termData_poly (by fun_prop)) PolyT.id'.snd.fst
+  fun_prop
 
 def rowPositive (p : RowInput) : Bool :=
   (((p.1.2.2.1.getD p.2.2.2.1.1 []).find? (fun l => l.1 == p.2.2.2.1.2)).map Prod.snd).getD false
 
 theorem rowPositive_poly : PolyT rowPositive := by
   unfold rowPositive
-  have h : PolyT (fun p : RowInput => (p.1.2.2.1.getD p.2.2.2.1.1 []).find? (fun l => l.1 == p.2.2.2.1.2)) :=
-    PolyT.find? (f := fun (p : RowInput) (l : GIR.CNF.Literal) => l.1 == p.2.2.2.1.2) (by fun_prop) (by fun_prop)
-  exact PolyT.optionGetD (PolyT.optionMap (f := fun (_ : RowInput) (l : GIR.CNF.Literal) => l.2) (by fun_prop) h) (PolyT.const false)
+  fun_prop
 
 def rowData (p : RowInput) : IncidenceData :=
   (p.2.2.2.1,p.2.2.1,p.2.2.2.2.2.2,rowPositive p,rowTerms p)
 
+attribute [local fun_prop] rowPositive_poly rowTerms_poly
+
 theorem rowData_poly : PolyT rowData := by
   unfold rowData
-  exact PolyT.prodMk (by fun_prop) (PolyT.prodMk (by fun_prop)
-    (PolyT.prodMk (by fun_prop) (PolyT.prodMk rowPositive_poly rowTerms_poly)))
+  fun_prop
 
 def blockData (p : BlockInput) : List IncidenceData :=
   p.2.1.map fun s => rowData (p.1,p.2.1,p.2.2,s)
 
+attribute [local fun_prop] rowData_poly
+
 theorem blockData_poly : PolyT blockData := by
   unfold blockData
-  exact PolyT.map (f := fun (p : BlockInput) (s : SlotData) => rowData (p.1,p.2.1,p.2.2,s))
-    (PolyT.comp (g := fun q : BlockInput × SlotData => (q.1.1,q.1.2.1,q.1.2.2,q.2)) rowData_poly (by fun_prop))
-    (by fun_prop)
+  fun_prop
 
 def incidencesData (p : Input) : List IncidenceData :=
   (copiesData p.2).zipIdx.flatMap fun b => blockData (p.1,b)
 
+attribute [local fun_prop] blockData_poly zipIdx_poly
+
 theorem incidencesData_poly : PolyT incidencesData := by
   unfold incidencesData
-  exact PolyT.flatMap (f := fun (p : Input) (b : List SlotData × Nat) => blockData (p.1,b))
-    (PolyT.comp (g := fun q : Input × (List SlotData × Nat) => (q.1.1,q.2)) blockData_poly (by fun_prop))
-    (PolyT.comp zipIdx_poly (PolyT.comp copiesData_poly PolyT.id'.snd))
+  fun_prop
 
 /-- Exact term sequence, including zero exclusion and repeated variable occurrences. -/
 theorem rowTerms_eq (p : Placement) (d : Nat) (f : GIR.CNF.Formula)
