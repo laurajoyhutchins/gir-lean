@@ -36,12 +36,12 @@ theorem selectedRowsProduct_equiv_of_perm (s : Scheme I H) (eta : H) (axis : Nat
   exact observe_product_map_congr w _ _ _ (fun row _ =>
     rowSelectionPoly_equiv_of_perm s eta axis x _ _ (hp.filter (fun z => (s.edge z.1).1 == row))) _
 
-theorem schemeMarkedClause_equiv_sum_taggedSelections (s : Scheme I H) (eta : H) (axis row : Nat)
+theorem commonMarkedClause_equiv_sum_taggedSelections (s : Scheme I H) (eta : H) (axis row : Nat)
     (x : Nat → Bool) :
-    PolyEq (schemeMarkedClause s eta axis row x)
+    PolyEq (commonMarkedClause s eta row x)
       (sumPolys ((taggedMasks (rowIncidences s row)).map (rowSelectionPoly s eta axis x))) := by
   intro w
-  have hh := schemeMarkedClause_equiv_sum_selectedClauses s eta axis row x w
+  have hh := commonMarkedClause_equiv_sum_selectedClauses s eta axis row x w
   rw [observe_sumPolys,List.map_map,List.length_map] at hh
   rw [hh,taggedMasks_words,observe_sumPolys]
   simp only [List.map_map,Function.comp_def]
@@ -67,7 +67,7 @@ theorem schemeMarkedClause_equiv_sum_taggedSelections (s : Scheme I H) (eta : H)
 with no duplication, including empty rows and duplicate incidence values. -/
 theorem markedReference_equiv_sum_selectedRows (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (x : Nat → Bool) :
-    PolyEq (schemeMarkedReference s eta axis x)
+    PolyEq (commonMarkedReference s eta x)
       (sumPolys ((words s.incidences.length).map fun bs =>
         selectedRowsProduct s eta axis x (s.incidences.zip bs))) := by
   let cs := List.range s.predicates.length
@@ -77,11 +77,11 @@ theorem markedReference_equiv_sum_selectedRows (s : Scheme I H) (n cap : Nat) (f
   let ds := cs.map fun row => (dom row).map g
   let obs := fun (w : Exponent → Int) zs => observe w (selectedRowsProduct s eta axis x zs)
   intro w
-  have hprod : observe w (schemeMarkedReference s eta axis x) =
+  have hprod : observe w (commonMarkedReference s eta x) =
       observe w ((ds.map sumPolys).foldl mul (scalar s.width 1)) := by
-    unfold schemeMarkedReference product ds
+    unfold commonMarkedReference product ds
     rw [List.map_map]
-    exact observe_product_map_congr w cs _ _ (fun row _ => schemeMarkedClause_equiv_sum_taggedSelections s eta axis row x) _
+    exact observe_product_map_congr w cs _ _ (fun row _ => commonMarkedClause_equiv_sum_taggedSelections s eta axis row x) _
   rw [hprod,observe_product_expansion]
   unfold ds
   rw [expandProducts_choices cs dom (fun _ => g),List.map_map,observe_sumPolys]
@@ -123,7 +123,7 @@ theorem markedReference_equiv_sum_selectedRows (s : Scheme I H) (n cap : Nat) (f
 
 #print axioms rowSelectionPoly_equiv_of_perm
 #print axioms selectedRowsProduct_equiv_of_perm
-#print axioms schemeMarkedClause_equiv_sum_taggedSelections
+#print axioms commonMarkedClause_equiv_sum_taggedSelections
 #print axioms markedReference_equiv_sum_selectedRows
 
 

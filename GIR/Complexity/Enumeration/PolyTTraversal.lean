@@ -31,7 +31,7 @@ theorem maskNext_size (c : MaskControl) : size (maskControlNext c) ≤ size c+4 
   have hk' := size_nat_mono (Nat.sub_le k 1)
   simp only [size_nat] at hn hk hn' hk'
   by_cases hn0 : n = 0 <;> by_cases hk0 : k = 0 <;> cases d <;> cases p with
-  | nil => simp [maskNext,hn0,hk0,size_prod,size_list]
+  | nil => first | (simp [maskNext,hn0,hk0,size_prod,size_list]; done) | (simp [maskNext,hn0,hk0,size_prod,size_list]; omega)
   | cons b bs => cases b <;> simp [maskNext,hn0,hk0,size_prod,size_list] <;> omega
 
 theorem choiceNext_size (c : ChoiceControl) : size (choiceControlNext c) ≤ size c+5 := by
