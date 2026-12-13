@@ -27,8 +27,6 @@ private theorem delta (s u : Mask) (z : Int) :
           weight, ite_true, Bool.false_eq_true, ite_false, Nat.zero_add]
       all_goals rw [ih]
       all_goals split <;> simp_all
-      all_goals split <;> simp_all
-      all_goals omega
 
 private theorem lookup_sum (keys : List Mask) (values : List Int) (u : Mask)
     (hn : keys.Nodup) :

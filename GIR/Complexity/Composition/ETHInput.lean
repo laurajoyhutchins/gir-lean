@@ -307,10 +307,10 @@ variable {α : Type} [Enc α]
     PolyT fun x => clauseDec (w x) (b x) := by
   unfold clauseDec; fun_prop
 
+set_option maxHeartbeats 2000000 in
 /-- Reading the list of clauses from the body b of the input, one block of 3·w bits per clause, is
 polynomial-time. This is the
 second component of `dec`. -/
-set_option maxHeartbeats 2000000 in
 theorem clauses_polyT {w : α → ℕ} {b : α → List Bool} (hw : PolyT w) (hb : PolyT b) :
     PolyT fun x => ((List.range (b x).length).take ((b x).length / (3 * w x))).map fun c =>
       clauseDec (w x) (block (3 * w x) c (b x)) := by
