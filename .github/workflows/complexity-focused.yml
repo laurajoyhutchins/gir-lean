@@ -1,8 +1,7 @@
 name: GIR focused complexity qualification
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-  workflow_dispatch:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 permissions:
   contents: read
 jobs:
@@ -42,7 +41,7 @@ jobs:
     # Focused qualification is the default for ordinary PRs, including ready PRs.
     if: needs.scope.outputs.qualification_mode == 'focused'
     concurrency:
-      group: gir-complexity-${{ github.event.pull_request.number || github.ref }}
+      group: gir-${{ github.ref }}
       cancel-in-progress: true
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -66,14 +65,12 @@ jobs:
           else
             selected="$(python3 scripts/verify.py targets)"
           fi
-          printf '%s\n' "$selected" > "$RUNNER_TEMP/gir-targets"
           if [[ -z "$selected" ]]; then
-            echo "No changed Lean targets; dependency and selector checks passed."
-            echo "build=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "build=true" >> "$GITHUB_OUTPUT"
-            printf 'targets_hash=%s\n' "$(sha256sum "$RUNNER_TEMP/gir-targets" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+            selected=$'GIR\nGIRTests'
           fi
+          printf '%s\n' "$selected" > "$RUNNER_TEMP/gir-targets"
+          echo "build=true" >> "$GITHUB_OUTPUT"
+          printf 'targets_hash=%s\n' "$(sha256sum "$RUNNER_TEMP/gir-targets" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Prepare pinned Lean environment
         if: steps.scope.outputs.build == 'true'
         id: setup

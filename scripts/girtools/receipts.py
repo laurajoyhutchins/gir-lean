@@ -56,7 +56,7 @@ def decode_receipt(data):
 
 def api(repo, endpoint):
     return subprocess.check_output(["gh", "api", f"repos/{repo}/{endpoint}"],
-                                   cwd=ROOT, timeout=30, stderr=subprocess.DEVNULL)
+                                   cwd=ROOT, timeout=10, stderr=subprocess.DEVNULL)
 
 
 def find_merge_receipt(before, commit, required):
@@ -76,7 +76,7 @@ def find_merge_receipt(before, commit, required):
         for mode, workflow in WORKFLOWS.items():
             if required == "full" and mode != "full":
                 continue
-            runs = json.loads(api(repo, f"actions/workflows/{workflow}/runs?event=pull_request&head_sha={head}&status=success&per_page=30"))
+            runs = json.loads(api(repo, f"actions/workflows/{workflow}/runs?event=pull_request&head_sha={head}&status=success&per_page=10"))
             for run in runs["workflow_runs"]:
                 rid, attempt = run["id"], run["run_attempt"]
                 artifacts = json.loads(api(repo, f"actions/runs/{rid}/artifacts?per_page=100"))["artifacts"]

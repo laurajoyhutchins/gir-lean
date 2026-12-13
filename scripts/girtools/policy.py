@@ -9,7 +9,7 @@ import subprocess
 from .project import ROOT
 PRESENTATION = {
     "README.md", "CITATION.cff", "NOTICE", "LICENSE", "LICENSE-APACHE",
-    "CONTRIBUTING.md", "blueprint/README.md", "blueprint/src/references.bib",
+    "CONTRIBUTING.md", "AGENTS.md", "scripts/README.md", "blueprint/README.md", "blueprint/src/references.bib",
     "blueprint/src/print.tex", "blueprint/src/web.tex",
     ".github/workflows/blueprint.yml",
 }
@@ -144,6 +144,8 @@ def qualification_mode(paths, read):
     mode = "static"
     paths = set(paths)
     for path in sorted(paths):
+        if path in WORKFLOWS:
+            return "full"
         if not requires_kernel([path], read):
             continue
         if path in FULL_FILES or path.startswith(FULL_PREFIXES):

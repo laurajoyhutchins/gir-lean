@@ -60,7 +60,8 @@ class QualificationModeTests(unittest.TestCase):
         return policy.qualification_mode(paths, lambda _: (old, new))
 
     def test_static_focused_full(self):
-        self.assertEqual(self.mode(["README.md", "docs/ci.md"]), "static")
+        self.assertEqual(self.mode(["README.md", "docs/ci.md", "scripts/README.md", "AGENTS.md"]), "static")
+        self.assertEqual(self.mode([".github/workflows/kernel.yml"]), "full")
         for path in ["GIR/Algebra/PolynomialMass.lean",
                      "GIR/Complexity/Composition/PolyTDFSResources.lean",
                      "GIRTests/PolyTContractionCompiler.lean", "GIRTests.lean"]:
@@ -155,6 +156,22 @@ class ReceiptTests(unittest.TestCase):
                             ("qualification.json", "[]")]:
             with self.assertRaises(ValueError):
                 receipts.decode_receipt(archive(name, value))
+
+    def test_successful_merge_lookup(self):
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, "w") as archive:
+            archive.writestr("qualification.json", json.dumps(self.receipt))
+        answers = [json.dumps({"workflow_runs": []}).encode(),
+                   json.dumps({"workflow_runs": [self.run]}).encode(),
+                   json.dumps({"artifacts": [{"name": "gir-qualification-1",
+                                              "expired": False, "id": 42}]}).encode(),
+                   data.getvalue(), json.dumps({"jobs": self.jobs}).encode()]
+        with patch.dict("os.environ", {"GITHUB_EVENT_NAME": "push",
+                                      "GITHUB_REF": "refs/heads/main",
+                                      "GITHUB_REPOSITORY": "example/repo"}):
+            with patch.object(receipts, "git", side_effect=["commit " + self.base + " " + self.head, self.tree]), \
+                 patch.object(receipts, "api", side_effect=answers):
+                self.assertEqual(receipts.find_merge_receipt(self.base, "commit", "focused"), self.receipt)
 
     def test_no_reuse_for_unqualified_push(self):
         with patch.dict("os.environ", {"GITHUB_EVENT_NAME": "push",
