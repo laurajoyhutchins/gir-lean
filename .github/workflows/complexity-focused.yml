@@ -98,6 +98,27 @@ jobs:
       - name: Check scoped proof targets, axioms and fixtures
         if: steps.scope.outputs.build == 'true'
         run: python3 scripts/verify.py focused --targets-file "$RUNNER_TEMP/gir-targets" --log-dir "$RUNNER_TEMP"
+      - name: Execute the concrete GIR finite machine
+        if: steps.scope.outputs.build == 'true'
+        run: |
+          set -euo pipefail
+          if [[ ! -f GIRMachineReplay.lean ]]; then
+            exit 0
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            changed="$(git diff --name-only HEAD^1 HEAD)"
+            if ! grep -Eq '^(GIRMachineReplay\.lean|GIR/Complexity/Composition/(FiniteReplay|Numbered[^/]*|ConstructiveHost|LabelCode)\.lean|\.github/workflows/complexity-focused\.yml)$' <<< "$changed"; then
+              exit 0
+            fi
+          fi
+          lake build GIR.Complexity.Composition.NumberedMachine GIR.Complexity.Composition.FiniteReplay
+          replay() {
+            timeout --kill-after=5s 120s lake env lean -DwarningAsError=true --run GIRMachineReplay.lean "$@"
+          }
+          replay info
+          replay empty 1000000
+          replay narrow 1000000
+          replay wide 1000000
       - name: Export and validate declaration reports
         id: reports
         if: steps.scope.outputs.build == 'true' && needs.scope.outputs.inspection_required == 'true'
@@ -119,38 +140,6 @@ jobs:
           name: incomplete-declaration-reports
           path: ${{ runner.temp }}/declaration-reports
           if-no-files-found: warn
-      - name: Execute the concrete GIR finite machine
-        if: steps.scope.outputs.build == 'true'
-        run: |
-          set -euo pipefail
-          if [[ ! -f GIRMachineReplay.lean ]]; then
-            exit 0
-          fi
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            changed="$(git diff --name-only HEAD^1 HEAD)"
-            if ! grep -Eq '^(GIRMachineReplay\.lean|GIR/Complexity/Composition/(FiniteReplay|Numbered[^/]*|ConstructiveHost|LabelCode)\.lean)        if: success() && steps.scope.outputs.build == 'true' && steps.gir-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with:
-          path: .lake/build
-          key: ${{ steps.gir-cache.outputs.cache-primary-key }}
-      - name: Save qualified pinned dependencies
-        if: success() && steps.scope.outputs.build == 'true' && steps.setup.outputs.dependency-hit != 'true'
-        uses: actions/cache/save@v5
-        with:
-          path: .lake/packages
-          key: ${{ steps.setup.outputs.dependency-key }}
- <<< "$changed"; then
-              exit 0
-            fi
-          fi
-          lake build GIR.Complexity.Composition.NumberedMachine GIR.Complexity.Composition.FiniteReplay
-          replay() {
-            timeout --kill-after=5s 120s lake env lean -DwarningAsError=true --run GIRMachineReplay.lean "$@"
-          }
-          replay info
-          replay empty 1000000
-          replay narrow 1000000
-          replay wide 1000000
       - name: Save qualified focused Lake artifacts
         if: success() && steps.scope.outputs.build == 'true' && steps.gir-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
