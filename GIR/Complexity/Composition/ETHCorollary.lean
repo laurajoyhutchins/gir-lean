@@ -39,7 +39,7 @@ theorem count_pos_iff_satisfiable (F : CNF) :
       obtain ⟨l, hl, he⟩ := ha C hC
       apply List.any_eq_true.mpr
       refine ⟨l, hl, beq_iff_eq.mpr ?_⟩
-      have hi : l.1.val < w.length := by simpa [w] using l.1.isLt
+      have hi : l.1.val < w.length := by simp [w]
       rw [List.getElem?_eq_getElem hi]
       simpa [w] using he
     have hw := List.mem_filter.mpr ⟨hm, hs⟩
@@ -92,21 +92,21 @@ theorem exists_decider_sublinear :
     ∃ (P : Program) (K d : Nat) (H : Nat → Nat), SublinearExponent H ∧
       ∀ F : CNF, width3 F →
         DecidesWithin P F (K*(F.n+(encodeCNF F).length+3)^d*2^(H F.n)) := by
-  letI : IsPolyT decisionCounter := decisionCompiler
-  obtain ⟨P,c,hlower⟩ := exists_contract_lower decisionCounter
-  obtain ⟨K,d,H,hH,hwidth⟩ := wordCounter_narrow
-  refine ⟨P,c*(K+1)^(c+1),(d+1)*(c+1),fun n => H n+c*H n,
-    sublinearExponent_add hH (sublinearExponent_mul c hH),?_⟩
+  let := decisionCompiler
+  obtain ⟨P,a,c,hlower⟩ := exists_compiled_program_with_polynomial_overhead decisionCounter
+  obtain ⟨K,d,H,G,hH,hG,hwidth⟩ := wordCounter_exact_subexponential_on_width3
+  refine ⟨P,a*(K+1)^(c+1),(d+1)*(c+1),fun n => H n+c*G n,
+    sublinearExponent_add hH (sublinearExponent_mul c hG),?_⟩
   intro F hw
   obtain ⟨T,S,hr,hT,hS⟩ := hwidth F hw
   have hd : decisionCounter.Runs (encodeCNF F) T S (decisionValue (cnfCount F)) :=
     mapOut_runs hr
   have hrun := hlower (encodeCNF F) T S (decisionValue (cnfCount F)) hd
   rw [decision_answer] at hrun
-  have hdec : DecidesWithin P F (c*(T+1)*((encodeCNF F).length+S+1)^c) :=
+  have hdec : DecidesWithin P F (a*(T+1)*((encodeCNF F).length+S+1)^c) :=
     ⟨decide (0 < cnfCount F), by rw [decide_eq_true_iff, count_pos_iff_satisfiable], hrun⟩
-  exact decidesWithin_mono hdec (host_bound K d c F.n (encodeCNF F).length T S
-    (H F.n) (H F.n) hT hS)
+  exact decidesWithin_mono hdec (host_cost_le K d a c F.n (encodeCNF F).length T S
+    (H F.n) (G F.n) hT hS)
 
 private theorem ambient_le_input (F : CNF) : F.n ≤ (encodeCNF F).length := by
   simp only [encodeCNF, unary, List.length_append, List.length_replicate,

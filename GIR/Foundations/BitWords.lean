@@ -10,6 +10,11 @@ def weight : Mask → Nat
   | [] => 0
   | b :: bs => (if b then 1 else 0) + weight bs
 
+theorem weight_le_length (s : Mask) : weight s ≤ s.length := by
+  induction s with
+  | nil => decide
+  | cons a s ih => cases a <;> simp [weight] <;> omega
+
 /-- Enumerate all binary words of a given width exactly once. -/
 def words : Nat → List Mask
   | 0 => [[]]
@@ -36,5 +41,12 @@ theorem words_nodup (n : Nat) : (words n).Nodup := by
       obtain ⟨x,_,rfl⟩ := List.mem_map.mp ha
       obtain ⟨y,_,rfl⟩ := List.mem_map.mp hb
       exact Bool.noConfusion (List.cons.inj he).1
+
+/-- Exact zero-first recurrence for every bounded-weight word domain. -/
+theorem words_filter_weight_le_succ (n cap : Nat) :
+    ((words (n+1)).filter (fun w => weight w ≤ cap)) =
+      ((words n).filter (fun w => weight w ≤ cap)).map (false :: ·) ++
+      if cap == 0 then [] else ((words n).filter (fun w => weight w ≤ cap-1)).map (true :: ·) := by
+  cases cap <;> simp [words,List.filter_map,Function.comp_def,weight,Nat.add_comm 1]
 
 end GIR.RobustRetrieval

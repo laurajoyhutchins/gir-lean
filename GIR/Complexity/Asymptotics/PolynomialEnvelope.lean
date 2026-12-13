@@ -45,4 +45,17 @@ theorem polynomial_input_envelope (K d b m y h E : Nat)
 
 #print axioms polynomial_envelope
 #print axioms polynomial_input_envelope
+/-- Absorb a polynomial of an explicit size plus an exponential allowance. -/
+theorem polynomial_exponential_sum (C d m h : Nat) :
+    C*(m+2^h+1)^d ≤ C*(m+2)^d*2^(d*h) := by
+  have hb : m+2^h+1 ≤ (m+2)*2^h := by
+    have hp := Nat.mul_le_mul_left (m+1) (Nat.two_pow_pos h)
+    rw [Nat.mul_one] at hp
+    rw [show m+2 = (m+1)+1 by omega,Nat.add_mul,Nat.one_mul]
+    omega
+  calc
+    _ ≤ C*((m+2)*2^h)^d := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hb _)
+    _ = _ := by rw [Nat.mul_pow,← Nat.pow_mul,Nat.mul_comm h d,Nat.mul_assoc]
+
+#print axioms polynomial_exponential_sum
 end GIR.Complexity

@@ -35,18 +35,17 @@ theorem binom_pos (n j : Nat) (h : j ≤ n) : 0 < binom n j := by
     | zero => simp [binom]
     | succ j => have hj := ih j (by omega); rw [binom]; omega
 
-theorem weight_filter_zero (n : Nat) : ((words n).filter (fun s => weight s == 0)).length = 1 := by
-  induction n with
-  | zero => decide
-  | succ n ih =>
-    simp only [words, List.filter_append, List.length_append, List.filter_map, List.length_map,
-      Function.comp_def, weight, Bool.false_eq_true, ite_false, ite_true,
-      Nat.zero_add, ih]
-    have h : (List.filter (fun a => (1 + weight a) == 0) (words n)) = [] := by
-      apply List.filter_eq_nil_iff.mpr
-      intro a ha
-      simp
-    rw [h]; rfl
+/-- Exact zero-first decomposition of the fixed-weight enumeration. -/
+theorem weight_filter_zero_succ (n : Nat) :
+    ((words (n+1)).filter (fun s => weight s == 0)) =
+      ((words n).filter (fun s => weight s == 0)).map (false :: ·) := by
+  simp [words,List.filter_map,Function.comp_def,weight]
+
+theorem weight_filter_succ (n j : Nat) :
+    ((words (n+1)).filter (fun s => weight s == j+1)) =
+      ((words n).filter (fun s => weight s == j+1)).map (false :: ·) ++
+      ((words n).filter (fun s => weight s == j)).map (true :: ·) := by
+  simp [words,List.filter_map,Function.comp_def,weight,Nat.add_comm 1]
 
 theorem weight_filter_length (n j : Nat) :
     ((words n).filter (fun s => weight s == j)).length = binom n j := by
@@ -54,14 +53,11 @@ theorem weight_filter_length (n j : Nat) :
   | zero => cases j <;> simp [words, weight, binom]
   | succ n ih =>
     cases j with
-    | zero => rw [weight_filter_zero, binom_zero]
-    | succ j =>
-      simp only [words, List.filter_append, List.length_append, List.filter_map, List.length_map,
-        Function.comp_def, weight, Bool.false_eq_true, ite_false, ite_true,
-        Nat.zero_add]
-      have he : (fun a : Mask => (1 + weight a) == j+1) = (fun a => weight a == j) := by
-        funext a; simp [Nat.add_comm 1]
-      rw [he, ih, ih, binom, Nat.add_comm]
+    | zero => rw [weight_filter_zero_succ,List.length_map,ih,binom_zero,binom_zero]
+    | succ j => rw [weight_filter_succ,List.length_append,List.length_map,List.length_map,ih,ih,binom,Nat.add_comm]
+
+theorem weight_filter_zero (n : Nat) : ((words n).filter (fun s => weight s == 0)).length = 1 := by
+  rw [weight_filter_length, binom_zero]
 
 theorem binomSum_zero (n : Nat) : binomSum n 0 = 1 := binom_zero n
 
@@ -75,28 +71,19 @@ theorem hintKeys_length (n d : Nat) : (hintKeys n d).length = binomSum n d := by
   induction n generalizing d with
   | zero => induction d with
     | zero => decide
-    | succ d ih => simpa [hintKeys, words, weight, binomSum, binom] using ih
+    | succ d ih => simpa [hintKeys,words,weight,binomSum,binom] using ih
   | succ n ih =>
     cases d with
     | zero =>
-      unfold hintKeys
-      have he : (fun s : Mask => decide (weight s ≤ 0)) = (fun s => weight s == 0) := by
-        funext s
-        by_cases h : weight s = 0 <;> simp [h]
-      rw [he, weight_filter_zero, binomSum_zero]
+      rw [hintKeys,words_filter_weight_le_succ]
+      simp only [beq_self_eq_true,ite_true,List.append_nil,List.length_map]
+      change (hintKeys n 0).length = _
+      rw [ih,binomSum_zero,binomSum_zero]
     | succ d =>
-      simp only [hintKeys, words, List.filter_append, List.length_append, List.filter_map,
-        List.length_map, Function.comp_def, weight, Bool.false_eq_true, ite_false,
-        ite_true, Nat.zero_add]
-      have he : (fun a : Mask => decide (1 + weight a ≤ d+1)) =
-          (fun a => decide (weight a ≤ d)) := by
-        funext a
-        by_cases h : weight a ≤ d
-        · simp [h, show 1 + weight a ≤ d+1 by omega]
-        · simp [h, show ¬ 1 + weight a ≤ d+1 by omega]
-      rw [he]
+      rw [hintKeys,words_filter_weight_le_succ]
+      simp only [Nat.succ_ne_zero,beq_iff_eq,ite_false,Nat.add_sub_cancel,List.length_append,List.length_map]
       change (hintKeys n (d+1)).length + (hintKeys n d).length = _
-      rw [ih, ih, binomSum_succ_succ]
+      rw [ih,ih,binomSum_succ_succ]
 
 theorem addresses_length (k : Nat) : (addresses k).length = binom (2*k) k :=
   weight_filter_length _ _

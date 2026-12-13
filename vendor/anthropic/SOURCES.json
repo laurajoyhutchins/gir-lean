@@ -196,13 +196,6 @@
       "patchedBlob": "3005609ef44d7d61ddeded2ec15b1a5ebcdae342",
       "archive": "vendor/anthropic/provenance/List3.lean.txt",
       "description": "Rewrite foldr induction hypothesis before simp normalizes Bool.cond in takeWhile. No statements or executable definitions changed."
-    },
-    {
-      "path": "vendor/anthropic/ToTuring/Lib/Nat1.lean",
-      "originalBlob": "0394df48b890544f55fbc5b8eadc7751e24dc0ce",
-      "patchedBlob": "56ea8d5cfa0491fa90239908114068e40bcac3ca",
-      "archive": "vendor/anthropic/provenance/Nat1.lean.txt",
-      "description": "Lean 4.36.0: replace fun_prop equality-decision inference with explicit composition of existing bits and decide_eq lemmas. No statement or executable definition changed."
     }
   ]
 }

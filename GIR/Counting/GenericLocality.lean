@@ -25,33 +25,23 @@ private theorem readBits_cons_ne (i j : Nat) (js : List Nat) (b : Bool) (bits : 
 
 theorem readBits_missing (js : List Nat) (bits : Mask) (j : Nat) (h : j ∉ js) :
     readBits js bits j = false := by
-  induction js generalizing bits with
-  | nil => rfl
-  | cons i js ih =>
-    cases bits with
-    | nil => rfl
-    | cons b bits =>
-      have hn : i ≠ j := fun he => h (by simp [he])
-      rw [readBits_cons_ne _ _ _ _ _ hn]
-      exact ih bits (fun hm => h (by simp [hm]))
+  apply List.any_eq_false.mpr
+  intro z hz
+  rcases z with ⟨v,b⟩
+  have hn : v ≠ j := fun he => h (he ▸ (List.of_mem_zip hz).1)
+  simp [hn]
 
 theorem readBits_map (js : List Nat) (x : Nat → Bool) (j : Nat) (hj : j ∈ js) :
     readBits js (js.map x) j = x j := by
-  induction js with
-  | nil => simp at hj
-  | cons i js ih =>
-    simp only [List.map_cons]
-    by_cases he : i = j
-    · subst i
-      rw [readBits_cons]
-      by_cases hm : j ∈ js
-      · rw [ih hm]
-        cases x j <;> simp
-      · rw [readBits_missing js (js.map x) j hm]
-        simp
-    · have hm : j ∈ js := by simpa [Ne.symm he] using hj
-      rw [readBits_cons_ne _ _ _ _ _ he]
-      exact ih hm
+  unfold readBits
+  change (List.zipWith Prod.mk js (js.map x)).any _ = _
+  rw [List.zipWith_map_right, List.zipWith_self, List.any_map]
+  cases hx : x j
+  · apply List.any_eq_false.mpr
+    intro i hi
+    by_cases he : i = j <;> simp [he,hx]
+  · apply List.any_eq_true.mpr
+    exact ⟨j,hj,by simp [hx]⟩
 
 /-- Reading and re-encoding the actual local bit vector is lossless. -/
 theorem readBits_roundtrip (js : List Nat) (bits : Mask)
@@ -130,29 +120,15 @@ theorem schemeLinearPart_congr (s : Scheme I H) (eta : H) (axis : Nat)
     (remote : Bool) (i : I) (x y : Nat → Bool)
     (h : ∀ t ∈ s.terms i, (t.degree[axis]! != 0) = remote → x t.varId = y t.varId) :
     schemeLinearPart s eta axis remote i x = schemeLinearPart s eta axis remote i y := by
-  have aux (ts : List LinearTerm) (acc : Poly)
-      (h : ∀ t ∈ ts, (t.degree[axis]! != 0) = remote → x t.varId = y t.varId) :
-      ts.foldl (fun acc t =>
-        if (t.degree[axis]! != 0) == remote && x t.varId then
-          insertTerm t.degree t.coefficient acc else acc) acc =
-      ts.foldl (fun acc t =>
-        if (t.degree[axis]! != 0) == remote && y t.varId then
-          insertTerm t.degree t.coefficient acc else acc) acc := by
-    induction ts generalizing acc with
-    | nil => rfl
-    | cons t ts ih =>
-      have ht : ∀ t ∈ ts, (t.degree[axis]! != 0) = remote → x t.varId = y t.varId :=
-        fun t ht hr => h t (by simp [ht]) hr
-      simp only [List.foldl_cons]
-      by_cases hr : (t.degree[axis]! != 0) = remote
-      · rw [h t (by simp) hr]
-        exact ih _ ht
-      · have he : ((t.degree[axis]! != 0) == remote) = false := by
-          exact Bool.eq_false_iff.mpr (fun h => hr (beq_iff_eq.mp h))
-        rw [he]
-        exact ih acc ht
-  unfold schemeLinearPart
-  exact aux _ _ h
+  unfold schemeLinearPart linearWith
+  apply GIR.foldl_related Eq _ _ _ _ _ rfl
+  intro p q t ht hp
+  subst q
+  by_cases hr : (t.degree[axis]! != 0) = remote
+  · rw [h t ht hr]
+  · have he : ((t.degree[axis]! != 0) == remote) = false :=
+      Bool.eq_false_iff.mpr (fun h => hr (beq_iff_eq.mp h))
+    simp only [he, Bool.false_and, Bool.false_eq_true, ite_false]
 
 /-- Exact equality, stronger than coefficient equivalence, on the
     reader's cluster whenever the marker coordinates are faithful. -/

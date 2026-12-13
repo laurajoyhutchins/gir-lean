@@ -1,4 +1,5 @@
 import GIR.Algebra.Polynomial
+import GIR.Foundations.FiniteSums
 
 /-! Observational coefficient semantics of the actual sparse polynomial
     representation. Equality means equality of coefficients, not list order. -/
@@ -122,14 +123,9 @@ theorem observe_congr (p : Poly) (f g : Exponent → Int) (h : ∀ e, f e = g e)
 
 theorem observe_weight_add (p : Poly) (f g : Exponent → Int) :
     observe (fun e => f e+g e) p = observe f p+observe g p := by
-  induction p with
-  | nil => rfl
-  | cons t p ih =>
-    rcases t with ⟨e,c⟩
-    change c*(f e+g e)+observe (fun e => f e+g e) p =
-      c*f e+observe f p+(c*g e+observe g p)
-    rw [Int.mul_add,ih]
-    omega
+  unfold observe
+  simpa only [Int.mul_add] using GIR.FiniteSums.sum_map_add p
+    (fun t => t.2 * f t.1) (fun t => t.2 * g t.1)
 
 theorem observe_weight_mul (p : Poly) (f : Exponent → Int) (c : Int) :
     observe (fun e => c*f e) p = c*observe f p := by
@@ -224,6 +220,63 @@ theorem polyEq_mul_assoc (p q r : Poly) :
   apply observe_congr
   intro h
   rw [zip_add_assoc]
+
+/-- Proof-only coefficient classes. Raw list multiplication has no common
+unit across arbitrary exponent widths; the quotient therefore carries the
+associative and commutative operations, not a spurious ring instance. -/
+def coefficientSetoid : Setoid Poly where
+  r := PolyEq
+  iseqv := ⟨polyEq_refl, polyEq_symm, polyEq_trans⟩
+
+abbrev CoefficientClass := Quotient coefficientSetoid
+
+def coefficientClass (p : Poly) : CoefficientClass := Quotient.mk _ p
+
+theorem coefficientClass_eq_iff (p q : Poly) :
+    coefficientClass p = coefficientClass q ↔ PolyEq p q :=
+  ⟨fun h => Quotient.exact h, fun h => Quotient.sound (s := coefficientSetoid) h⟩
+
+instance : Mul CoefficientClass where
+  mul x y := Quotient.liftOn₂ x y (fun p q => coefficientClass (mul p q))
+    (fun _ _ _ _ hp hq => Quotient.sound (polyEq_mul hp hq))
+
+instance : Add CoefficientClass where
+  add x y := Quotient.liftOn₂ x y (fun p q => coefficientClass (add p q))
+    (fun _ _ _ _ hp hq => Quotient.sound (polyEq_add hp hq))
+
+@[simp] theorem coefficientClass_mul (p q : Poly) :
+    coefficientClass (mul p q) = coefficientClass p * coefficientClass q := rfl
+
+@[simp] theorem coefficientClass_add (p q : Poly) :
+    coefficientClass (add p q) = coefficientClass p + coefficientClass q := rfl
+
+instance : Std.Associative (fun x y : CoefficientClass => x * y) where
+  assoc x y z := Quotient.inductionOn₃ x y z
+    (fun p q r => Quotient.sound (polyEq_mul_assoc p q r))
+
+instance : Std.Commutative (fun x y : CoefficientClass => x * y) where
+  comm x y := Quotient.inductionOn₂ x y
+    (fun p q => Quotient.sound (polyEq_mul_comm p q))
+
+instance : Std.Associative (fun x y : CoefficientClass => x + y) where
+  assoc x y z := Quotient.inductionOn₃ x y z
+    (fun p q r => Quotient.sound (polyEq_add_assoc p q r))
+
+instance : Std.Commutative (fun x y : CoefficientClass => x + y) where
+  comm x y := Quotient.inductionOn₂ x y
+    (fun p q => Quotient.sound (polyEq_add_comm p q))
+
+/-- Distributivity holds without assuming equal exponent widths. -/
+theorem coefficientClass_mul_add (x y z : CoefficientClass) :
+    x * (y + z) = x * y + x * z :=
+  Quotient.inductionOn₃ x y z (fun p q r => Quotient.sound (polyEq_mul_add p q r))
+
+/-- The physical list fold maps to the ordinary multiplicative fold on
+coefficient classes; this is a proof bridge, not an execution backend. -/
+theorem coefficientClass_foldl_mul (ps : List Poly) (p : Poly) :
+    coefficientClass (ps.foldl mul p) =
+      (ps.map coefficientClass).foldl (· * ·) (coefficientClass p) :=
+  (List.foldl_map_hom (fun x y => (coefficientClass_mul x y).symm)).symm
 
 /-- The exact contract reduction is a linear functional of the product;
     its value is invariant under coefficient-preserving rewrites. -/

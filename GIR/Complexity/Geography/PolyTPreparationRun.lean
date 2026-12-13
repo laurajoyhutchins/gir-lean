@@ -1,3 +1,4 @@
+import GIR.Complexity.Composition.PolyTVisitComposition
 import GIR.Complexity.Geography.PolyTHintKeys
 import GIR.Geography.UnifiedScheme
 
@@ -12,6 +13,14 @@ open PolyTPlacementArithmetic PolyTScheduledWidth
 
 set_option maxHeartbeats 150000
 abbrev Input := Ambient × Ambient × GIR.CNF.Formula
+
+/-- The original declared dimension, before occurrence copying. -/
+abbrev originalVariableCount (x : Input) : Nat := x.1.length
+
+/-- The dimension of the reduced geographic instance. -/
+abbrev reducedVariableCount (x : Input) : Nat := x.2.1.length
+
+abbrev reducedFormula (x : Input) : GIR.CNF.Formula := x.2.2
 abbrev Params := Nat × List Unit × Ambient × GIR.CNF.Formula × Nat
 abbrev PreparedData := PlacementData × List Mask × List (List SlotData) × List IncidenceData × Nat
 abbrev Output := PreparedData × Nat
@@ -93,27 +102,19 @@ machine's prefix bound is retained and the final result is charged. -/
 theorem finish_reaches (p : Params) (s : PolyTHintKeys.machine.σ) (keys : List Mask) (T S : Nat)
     (h : PolyTHintKeys.machine.Reaches S keys s T) :
     machine.Reaches (max (size p+S+1) (size (finish (p,keys))+1)) (finish (p,keys)) (.inl (p,s)) (T+1) := by
-  induction h with
-  | @halt s t ho hs =>
-    have he : advance (.inl (p,s)) = .inr (finish (p,keys)) := by
-      change PolyTHintKeys.out s = some keys at ho
-      simp [advance,ho]
-    apply Stepped.Reaches.step (M:=machine) (by rfl)
-    · change size p+size s+1 ≤ _
-      exact (Nat.add_le_add_right (Nat.add_le_add_left hs _) _).trans (le_max_left _ _)
-    · change machine.Reaches _ _ (advance (.inl (p,s))) t
-      rw [he]
-      exact .halt rfl (le_max_right _ _)
-  | @step s t ho hs _ ih =>
-    have he : advance (.inl (p,s)) = .inl (p,PolyTHintKeys.machine.step s) := by
-      change PolyTHintKeys.out s = none at ho
-      simp [advance,ho,PolyTHintKeys.machine]
-    apply Stepped.Reaches.step (M:=machine) (by rfl)
-    · change size p+size s+1 ≤ _
-      exact (Nat.add_le_add_right (Nat.add_le_add_left hs _) _).trans (le_max_left _ _)
-    · change machine.Reaches _ _ (advance (.inl (p,s))) (t+1)
-      rw [he]
-      exact ih
+  apply phase_reaches (N:=machine) (fun z => .inl (p,z)) (U:=0) h
+  · intro z; rfl
+  · intro z hz
+    change size p+size z+1 ≤ _
+    have := le_max_left (size p+S+1) (size (finish (p,keys))+1)
+    omega
+  · intro z hz
+    change PolyTHintKeys.out z = none at hz
+    simp [machine,advance,hz,PolyTHintKeys.machine]
+  · intro z hz
+    change PolyTHintKeys.out z = some keys at hz
+    rw [show machine.step (.inl (p,z)) = .inr (finish (p,keys)) by simp [machine,advance,hz]]
+    exact .halt rfl (le_max_right _ _)
 
 def expected (x : Input) : Output :=
   (encodePrepared (scheduledPrepared 1 (rate x.1) (rate x.1) x.2.1.length x.2.2),
@@ -122,7 +123,7 @@ def expected (x : Input) : Output :=
 def budget (x : Input) : Nat :=
   max (size (parameters x)+2^(PolyTHintKeys.keyExponent x.1.length)+1) (size (expected x)+1)
 
-theorem runs (x : Input) :
+theorem preparation_runs (x : Input) :
     machine.Runs x (2^(PolyTHintKeys.keyExponent x.1.length)+1) (budget x) (expected x) := by
   let p := parameters x
   let k := universalK (4*rate x.1)
@@ -151,5 +152,5 @@ theorem runs (x : Input) :
     exact hr
 
 
-#print axioms runs
+#print axioms preparation_runs
 end GIR.Complexity.PolyTPreparationRun

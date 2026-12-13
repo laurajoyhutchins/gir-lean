@@ -12,9 +12,11 @@ lean_lib OAI where
   leanOptions := #[⟨`autoImplicit, false⟩]
 
 @[default_target]
-lean_lib GIR
+lean_lib GIR where
+  leanOptions := #[⟨`warningAsError, true⟩]
 
-lean_lib GIRTests
+lean_lib GIRTests where
+  leanOptions := #[⟨`warningAsError, true⟩]
 
 /-- Optional reuse experiment; not a default target. -/
 lean_lib AnthropicProbe where
@@ -24,9 +26,3 @@ lean_lib AnthropicProbe where
     .submodules `StepMachines, .submodules `Groundwork, .one `StepMachineStatements,
     .one `NetworkStatements, .one `ThreeSatStatement]
   leanOptions := #[⟨`autoImplicit, false⟩, ⟨`relaxedAutoImplicit, false⟩]
-
-/-- Optional theorem-first acceptance research; not a default target. -/
-lean_lib GIRAcceptanceProbe where
-  srcDir := "research/contract"
-  roots := #[`FrozenContract, `ContractInput, `FinalAcceptance, `RawCounter, `ContractGIRBridge, `CounterTests]
-  globs := #[.one `FrozenContract, .one `ContractInput, .one `FinalAcceptance, .one `RawCounter, .one `ContractGIRBridge, .one `CounterTests]

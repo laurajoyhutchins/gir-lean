@@ -20,7 +20,7 @@ private theorem choicePayload_poly : PolyT choicePayload := by unfold choicePayl
 private theorem axisStart_poly : PolyT axisStart := by unfold axisStart; fun_prop
 private theorem axisNext_poly : PolyT (fun p : Nat × Nat => axisNext p.1 p.2) := by unfold axisNext; fun_prop
 
-noncomputable def masksPoly {α β : Type} [Enc α] [Enc β] [HasSize α] [Carried α]
+@[instance_reducible] noncomputable def masksPoly {α β : Type} [Enc α] [Enc β] [HasSize α] [Carried α]
     (n cap : α → Nat) (build : α → GIR.RobustRetrieval.Mask → β) (D : Stepped β Int) [IsPolyT D]
     (hn : PolyT n) (hc : PolyT cap) (hb : PolyT (fun p : α × GIR.RobustRetrieval.Mask => build p.1 p.2)) :
     IsPolyT (masks n cap build D) := by
@@ -31,7 +31,7 @@ noncomputable def masksPoly {α β : Type} [Enc α] [Enc β] [HasSize α] [Carri
       (PolyT.comp hb (PolyT.prodMk PolyT.id'.fst.fst PolyT.id'.snd))
       (PolyT.comp maskPayload_poly PolyT.id'.snd)
 
-noncomputable def advicePoly {α β : Type} [Enc α] [Enc β] [HasSize α] [Carried α]
+@[instance_reducible] noncomputable def advicePoly {α β : Type} [Enc α] [Enc β] [HasSize α] [Carried α]
     (rad : α → List Nat) (build : α → List Nat → β) (D : Stepped β Int) [IsPolyT D]
     (hr : PolyT rad) (hb : PolyT (fun p : α × List Nat => build p.1 p.2)) :
     IsPolyT (advice rad build D) := by
@@ -42,7 +42,7 @@ noncomputable def advicePoly {α β : Type} [Enc α] [Enc β] [HasSize α] [Carr
       (PolyT.comp hb (PolyT.prodMk PolyT.id'.fst.fst PolyT.id'.snd))
       (PolyT.comp choicePayload_poly PolyT.id'.snd)
 
-noncomputable def axesPoly {α β : Type} [Enc α] [Enc β] [HasSize α] [Carried α]
+@[instance_reducible] noncomputable def axesPoly {α β : Type} [Enc α] [Enc β] [HasSize α] [Carried α]
     (w : α → Nat) (build : α → Nat → β) (D : Stepped β Int) [IsPolyT D]
     (hw : PolyT w) (hb : PolyT (fun p : α × Nat => build p.1 p.2)) :
     IsPolyT (axes w build D) := by
@@ -64,7 +64,7 @@ theorem radices_poly : PolyT radices := by
 theorem width_poly : PolyT width := by unfold width; fun_prop
 theorem incidences_poly : PolyT incidences := by unfold incidences; fun_prop
 
-noncomputable def bodyIsPolyT (D : Contraction) [IsPolyT D] : IsPolyT (body D) := by
+@[instance_reducible] noncomputable def bodyIsPolyT (D : Contraction) [IsPolyT D] : IsPolyT (body D) := by
   letI hm : IsPolyT (maskBody D) := masksPoly _ _ _ D
     (PolyT.comp incidences_poly PolyT.id'.fst.fst.fst) (by fun_prop) PolyT.id'
   letI hg : IsPolyT (gammaBody D) := advicePoly _ _ (maskBody D)

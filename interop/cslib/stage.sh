@@ -14,7 +14,7 @@ if [[ ! -f "$dest/.gir-cslib-stage" && -n "$(find "$dest" -mindepth 1 -maxdepth 
 fi
 touch "$dest/.gir-cslib-stage"
 # Copy tracked sources, not old .olean files. The frozen root never changes.
-for p in GIR GIR.lean vendor research GIRTests GIRTests.lean; do
+for p in GIR GIR.lean vendor GIRTests GIRTests.lean; do
   rm -rf "$dest/$p"
   cp -a "$root/$p" "$dest/$p"
 done

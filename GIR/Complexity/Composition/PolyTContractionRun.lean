@@ -1,3 +1,4 @@
+import GIR.Complexity.Composition.PolyTVisitComposition
 import GIR.Complexity.Composition.PolyTDenseTraversal
 import GIR.Complexity.Polynomial.PolyTContractionTable
 import GIR.Complexity.Representation.PolyTDenseReadout
@@ -194,40 +195,6 @@ def machine : Contraction := bind alloc afterAlloc
 
 /- The finite bounds below are proof witnesses. They do not allocate an
 orbit or prefix list in the executable, nor claim uniform asymptotics. -/
-private theorem finiteBound {α : Type} (f : α → Nat) (xs : List α) :
-    ∃ B, ∀ x ∈ xs, f x ≤ B := by
-  induction xs with
-  | nil => exact ⟨0,by simp⟩
-  | cons x xs ih =>
-    obtain ⟨B,h⟩ := ih
-    refine ⟨max (f x) B,?_⟩
-    intro y hy
-    rcases List.mem_cons.mp hy with rfl | hy
-    · exact le_max_left _ _
-    · exact (h y hy).trans (le_max_right _ _)
-
-private theorem prefixBound {α β : Type} [HasSize β] (f : β → α → β)
-    (xs : List α) (z : β) : ∃ B, ∀ l, l <+: xs → size (l.foldl f z) ≤ B := by
-  induction xs generalizing z with
-  | nil =>
-    refine ⟨size z,?_⟩
-    intro l hl
-    have h : l = [] := by simpa using hl
-    subst l
-    exact le_rfl
-  | cons x xs ih =>
-    obtain ⟨B,h⟩ := ih (f z x)
-    refine ⟨max (size z) B,?_⟩
-    intro l hl
-    cases l with
-    | nil => exact le_max_left _ _
-    | cons y ys =>
-      have he : y = x := by
-        obtain ⟨t,ht⟩ := hl
-        exact (List.cons.inj (by simpa only [List.cons_append] using ht)).1
-      subst y
-      exact (h ys ((List.prefix_cons_inj x).mp hl)).trans (le_max_right _ _)
-
 private theorem finiteRuns {α β : Type} (M : Stepped α β) (xs : List α) (v : α → β)
     (h : ∀ x ∈ xs, ∃ T S, M.Runs x T S (v x)) :
     ∃ T S, ∀ x ∈ xs, M.Runs x T S (v x) := by
@@ -242,22 +209,6 @@ private theorem finiteRuns {α β : Type} (M : Stepped α β) (xs : List α) (v 
     · exact hx.mono (le_max_left _ _) (le_max_left _ _)
     · exact (hs y hy).mono (le_max_right _ _) (le_max_right _ _)
 
-private theorem allMasks (n c : Nat) (h : n ≤ c) : boundedWeightMasks n c = GIR.RobustRetrieval.words n := by
-  induction n generalizing c with
-  | zero => rfl
-  | succ n ih =>
-    have hc : c ≠ 0 := by omega
-    simp [boundedWeightMasks,GIR.RobustRetrieval.words,hc,ih c (by omega),ih (c-1) (by omega)]
-
-private theorem optionFold {α β γ : Type} (p : α → Option β) (f : γ → β → γ)
-    (xs : List α) (z : γ) :
-    xs.foldl (fun a x => (p x).elim a (f a)) z = (xs.filterMap p).foldl f z := by
-  induction xs generalizing z with
-  | nil => rfl
-  | cons x xs ih =>
-    rw [List.foldl_cons,List.filterMap_cons]
-    cases h : p x <;> simp [h,ih]
-
 /-- The actual assignment cursor executes exactly the existing cluster fold.
 This first theorem supplies finite execution, not the final bit-cost bound. -/
 theorem cluster_runs (x : ClusterInput) : ∃ T S, cluster.Runs x T S
@@ -266,17 +217,17 @@ theorem cluster_runs (x : ClusterInput) : ∃ T S, cluster.Runs x T S
   obtain ⟨xs,hl,ho,hp,hsize⟩ := mask_orbit (vars x).length (vars x).length
   let ys := xs.map (fun c => (x,c))
   have ho' : Orbit assignmentNext (assignmentStart x) ys := PolyTContextLoop.orbit_context x (fun (_ : ClusterInput) c => maskNextOption c) ho
-  obtain ⟨X,hX⟩ := finiteBound size ys
-  obtain ⟨S,hS⟩ := finiteBound (fun y : AssignmentCursor => max (size y) (size (assignmentPayload y))+1) ys
-  obtain ⟨B,hB⟩ := prefixBound (fun a y => assignmentAdvance a y (assignmentPayload y)) ys x.1.2.2
-  have hr := foldWhile_runs (M:=ofFun assignmentPayload) (g:=assignmentAdvance) (c₀:=fun x => x.1.2.2)
-    ho' (fun _ => 1) assignmentPayload X B S
+  obtain ⟨X,hX⟩ := GIR.finiteBound size ys
+  obtain ⟨S,hS⟩ := GIR.finiteBound (fun y : AssignmentCursor => max (size y) (size (assignmentPayload y))+1) ys
+  obtain ⟨B,hB⟩ := GIR.prefixBound (fun a y => assignmentAdvance a y (assignmentPayload y)) size ys x.1.2.2
+  have hr := bounded_foldWhile_runs (M:=ofFun assignmentPayload) (g:=assignmentAdvance)
+    (c₀:=fun x => x.1.2.2) ho' assignmentPayload ys.length 1 X B S le_rfl
     (fun y hy => (ofFun_runs assignmentPayload y).mono le_rfl (hS y hy)) hX hB
   have he : ys.foldl (fun a y => assignmentAdvance a y (assignmentPayload y)) x.1.2.2 =
       clusterWith (tableAlgebra x.1) (scheme x.1.1) (eta x.1.1) (gamma x.1.1)
         (axis x.1.1) x.2 (selected x.1.1) := by
     simp only [ys,List.foldl_map,assignmentAdvance,assignmentPayload]
-    rw [optionFold,hp,allMasks _ _ le_rfl]
+    rw [GIR.foldl_option,hp,boundedWeightMasks_eq_words_of_le _ _ le_rfl]
     rfl
   rw [he] at hr
   exact ⟨_,_,hr⟩
@@ -301,11 +252,11 @@ theorem colorTable_runs (x : ColorInput) (h : BuffersOK x) : ∃ T S,
       (schemeContractTable (scheme x.1) (eta x.1) (gamma x.1) (axis x.1) (cap x.1) x.1.2).toList := by
   let ys := (List.range (colors x)).map (fun i => (x,i))
   have ho : Orbit colorNext (colorStart x) ys := PolyTContextLoop.orbit_context x (fun x i => axisNext (colors x) i) (axis_orbit (colors x))
-  obtain ⟨X,hX⟩ := finiteBound size ys
+  obtain ⟨X,hX⟩ := GIR.finiteBound size ys
   obtain ⟨T,S,hS⟩ := finiteRuns cluster ys clusterValue (fun y _ => cluster_runs y)
-  obtain ⟨B,hB⟩ := prefixBound (fun z y => colorAdvance z y (clusterValue y)) ys (colorInitial x)
-  have hr := foldWhile_runs (M:=cluster) (g:=colorAdvance) (c₀:=colorInitial) ho
-    (fun _ => T) clusterValue X B S hS hX hB
+  obtain ⟨B,hB⟩ := GIR.prefixBound (fun z y => colorAdvance z y (clusterValue y)) size ys (colorInitial x)
+  have hr := bounded_foldWhile_runs (M:=cluster) (g:=colorAdvance) (c₀:=colorInitial) ho
+    clusterValue ys.length T X B S le_rfl hS hX hB
   have hi := (algebra_related (cap x.1) (axis x.1) x.2.1 x.2.2 h.1 h.2).constant (scheme x.1).width 1
   have hf : Related (cap x.1) (axis x.1)
       ((List.range (colors x)).foldl (fun z i => colorAdvance z (x,i) (clusterValue (x,i))) (colorInitial x))
@@ -323,7 +274,7 @@ theorem colorTable_runs (x : ColorInput) (h : BuffersOK x) : ∃ T S,
 /-- One concrete contraction, on the exact prepared data produced by
 preparation. The result is the original signed owned coefficient sum.
 No contraction function or cluster table is a premise. -/
-theorem runs_exact (p : Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask)
+theorem contraction_returns_owned_sum (p : Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask)
     (hn : p.keys.Nodup) (hk : ∀ u ∈ p.keys, weight u ≤ p.d) :
     let x : ContractInput := (((((encodePrepared p,c),e),i),g),m)
     ∃ T S, machine.Runs x T S (specification p c x) := by
@@ -355,5 +306,5 @@ theorem runs_exact (p : Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask
 #print axioms alloc_runs
 #print axioms cluster_runs
 #print axioms colorTable_runs
-#print axioms runs_exact
+#print axioms contraction_returns_owned_sum
 end GIR.Complexity.PolyTContractionRun

@@ -1,13 +1,8 @@
 import GIR.Geography.PlacementBalance
+import GIR.Foundations.FiniteSums
 
 /-! Weighted reader-type loads for the actual cyclic incidence placement. -/
 namespace GIR.Geography
-
-private theorem sum_add (xs : List α) (f h : α → Nat) :
-    (xs.map fun x => f x + h x).sum = (xs.map f).sum + (xs.map h).sum := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp only [List.map_cons,List.sum_cons,ih]; omega
 
 private theorem sum_mul (xs : List α) (f : α → Nat) (c : Nat) :
     (xs.map fun x => c*f x).sum = c*(xs.map f).sum := by
@@ -23,48 +18,27 @@ private theorem sum_mono (xs : List α) (f h : α → Nat)
     simp only [List.map_cons,List.sum_cons]
     exact Nat.add_le_add (hle x (by simp)) (ih (fun y hy => hle y (by simp [hy])))
 
-private theorem sum_zero (xs : List α) : (xs.map (fun _ => (0 : Nat))).sum = 0 := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp [ih]
-
-private theorem sum_single [BEq α] [LawfulBEq α] (keys : List α) (a : α) (f : α → Nat)
-    (hn : keys.Nodup) (hm : a ∈ keys) :
-    (keys.map fun t => if a == t then f t else 0).sum = f a := by
-  induction keys with
-  | nil => simp at hm
-  | cons t ts ih =>
-    have hn' := List.nodup_cons.mp hn
-    by_cases h : a = t
-    · subst t
-      have hz : (ts.map fun t => if a == t then f t else 0) = ts.map (fun _ => 0) := by
-        apply List.map_congr_left
-        intro t ht
-        have hne : a ≠ t := fun he => hn'.1 (he ▸ ht)
-        simp [hne]
-      simp [hz,sum_zero]
-    · have hm' : a ∈ ts := by simpa [h] using hm
-      simp [h,ih hn'.2 hm']
-
 /-- Weighted partition by a finite list of distinct keys. -/
 theorem weighted_partition [BEq β] [LawfulBEq β] (xs : List α) (keys : List β)
     (key : α → β) (w : β → Nat) (hn : keys.Nodup)
     (hc : ∀ x ∈ xs, key x ∈ keys) :
     (keys.map fun t => w t * xs.countP (fun x => key x == t)).sum =
       (xs.map fun x => w (key x)).sum := by
-  induction xs with
-  | nil => simp [sum_zero]
-  | cons x xs ih =>
-    have he : (keys.map fun t => w t * (x::xs).countP (fun y => key y == t)) =
-        keys.map (fun t => w t * xs.countP (fun y => key y == t) +
-          (if key x == t then w t else 0)) := by
+  have h := GIR.FiniteSums.sum_partition xs keys (fun x => some (key x))
+    (fun x => w (key x)) hn (fun x hx => ⟨key x,hc x hx,rfl⟩)
+  have he : (keys.map fun t => w t * xs.countP (fun x => key x == t)) =
+      keys.map (fun t => ((xs.filter fun x => some (key x) == some t).map fun x => w (key x)).sum) := by
+    apply List.map_congr_left
+    intro t _
+    have hw : ((xs.filter fun x => some (key x) == some t).map fun x => w (key x)) =
+        (xs.filter fun x => some (key x) == some t).map (fun _ => w t) := by
       apply List.map_congr_left
-      intro t _
-      simp only [List.countP_cons,Nat.mul_add]
-      split <;> simp_all
-    rw [he,sum_add,ih (fun y hy => hc y (by simp [hy])),
-      sum_single keys (key x) w hn (hc x (by simp))]
-    simp [Nat.add_comm]
+      intro x hx
+      have hk : key x = t := by simpa using (List.mem_filter.mp hx).2
+      rw [hk]
+    rw [hw,List.map_const',List.sum_replicate_nat,List.countP_eq_length_filter]
+    simp [Nat.mul_comm]
+  rw [he,h]
 
 /-- Scale selected incidences by K and bound by the full population plus
     at most K times the sum of the type weights. -/
@@ -89,13 +63,13 @@ theorem weighted_type_bound [BEq β] [LawfulBEq β] (xs : List α) (keys : List 
       sum_mono _ _ _ (fun t ht => Nat.mul_le_mul_left _ (hb t ht))
     _ = _ := by
       simp only [Nat.mul_add]
-      rw [sum_add, weighted_partition xs keys key w hn hc]
+      rw [GIR.FiniteSums.sum_map_add, weighted_partition xs keys key w hn hc]
       have he' : (keys.map fun t => w t*K) = keys.map (fun t => K*w t) := by
         apply List.map_congr_left; intro t _; exact Nat.mul_comm _ _
       rw [he',sum_mul]
 
 
-private theorem dedup_nodup [BEq α] [LawfulBEq α] (xs : List α) : xs.eraseDups.Nodup := by
+theorem dedup_nodup [BEq α] [LawfulBEq α] (xs : List α) : xs.eraseDups.Nodup := by
   cases xs with
   | nil => simp
   | cons x xs =>
@@ -107,15 +81,9 @@ private theorem dedup_nodup [BEq α] [LawfulBEq α] (xs : List α) : xs.eraseDup
 termination_by xs.length
 decreasing_by have h := List.length_filter_le (fun b => !b == x) xs; simp; omega
 
-private theorem sum_cap (xs : List α) (f : α → Nat) (c : Nat)
+theorem sum_cap (xs : List α) (f : α → Nat) (c : Nat)
     (h : ∀ x ∈ xs, f x ≤ c) : (xs.map f).sum ≤ c*xs.length := by
-  induction xs with
-  | nil => simp
-  | cons x xs ih =>
-    simp only [List.map_cons,List.sum_cons,List.length_cons,Nat.mul_succ]
-    have h1 := h x (by simp)
-    have h2 := ih (fun y hy => h y (by simp [hy]))
-    omega
+  simpa [List.map_const',List.sum_replicate_nat,Nat.mul_comm] using sum_mono xs f (fun _ => c) h
 
 /-- Every member of an occurring reader type contributes at most three
     incidences to the selected variable address. -/
@@ -249,51 +217,6 @@ private theorem sum_filter_const (xs : List α) (p : α → Bool) (c : Nat) :
   | nil => simp
   | cons x xs ih => cases h : p x <;> simp [h,ih,Nat.mul_add,Nat.add_comm]
 
-/-- Exact count on an integral number of full periods. -/
-theorem count_full_periods (p : Nat → Bool) (K r : Nat)
-    (hp : ∀ j, p (K+j) = p j) :
-    (List.range (K*r)).countP p = r*(List.range K).countP p := by
-  induction r with
-  | zero => simp
-  | succ r ih =>
-    rw [Nat.mul_succ, Nat.add_comm (K*r) K, List.range_add, List.countP_append,List.countP_map]
-    have he : (List.range (K*r)).countP (p ∘ (K+·)) = (List.range (K*r)).countP p := by
-      apply List.countP_congr
-      intro j _
-      exact Iff.of_eq (congrArg (· = true) (hp j))
-    rw [he,ih,Nat.succ_mul,Nat.add_comm]
-
-/-- Ceiling rather than floor-plus-one: no slack when n is a full period. -/
-theorem fullAddress_count_ceil (g u n : Nat) (w : Address) (hg : 0 < g) :
-    (List.range n).countP (fun j => vertexColor g u j == w) ≤ (n+g^u-1)/(g^u) := by
-  let K := g^u
-  let p := fun j => vertexColor g u j == w
-  let r := (n+K-1)/K
-  have hK : 0 < K := Nat.pow_pos hg
-  have hcover : n ≤ K*r := by
-    have he := Nat.div_add_mod (n+K-1) K
-    have hm := Nat.mod_lt (n+K-1) hK
-    dsimp [r]
-    omega
-  have hp : ∀ j, p (K+j) = p j := by
-    intro j
-    dsimp [p,vertexColor,K]
-    rw [Nat.add_mod,Nat.mod_self,Nat.zero_add,Nat.mod_mod]
-  have hone : (List.range K).countP p ≤ 1 := by
-    apply count_unique_range
-    intro i j hi hj hpi hpj
-    have he : vertexColor g u i = vertexColor g u j :=
-      (beq_iff_eq.mp hpi).trans (beq_iff_eq.mp hpj).symm
-    unfold vertexColor at he
-    rw [Nat.mod_eq_of_lt hi,Nat.mod_eq_of_lt hj] at he
-    exact digits_injective g u i j hg hi hj he
-  have hfull := count_full_periods p K r hp
-  have hmono : (List.range n).countP p ≤ (List.range (K*r)).countP p := by
-    have he : K*r = n+(K*r-n) := by omega
-    rw [he,List.range_add,List.countP_append]
-    omega
-  exact Nat.le_trans hmono (hfull ▸ (by simpa using Nat.mul_le_mul_left r hone))
-
 /-- Aggregate the actual per-variable degree bound over the selected color. -/
 theorem edge_color_degree_bound (g u n : Nat) (rows : List (List Nat)) (v : Address)
     (hg : 0 < g) (hr : ∀ e ∈ edges rows, e.2 < n)
@@ -303,12 +226,8 @@ theorem edge_color_degree_bound (g u n : Nat) (rows : List (List Nat)) (v : Addr
   let keys := List.range n
   have hp := weighted_partition es keys Prod.snd (fun _ => 1) List.nodup_range
     (fun e he => List.mem_range.mpr (hr e (List.mem_filter.mp he).1))
-  have hone (xs : List Edge) : (xs.map (fun _ => (1 : Nat))).sum = xs.length := by
-    induction xs with
-    | nil => rfl
-    | cons x xs ih => simp [ih,Nat.add_comm]
   have hsum : (keys.map fun j => es.countP (fun e => e.2 == j)).sum = es.length := by
-    simpa [hone] using hp
+    simpa [List.map_const',List.sum_replicate_nat] using hp
   have hle : ∀ j ∈ keys, es.countP (fun e => e.2 == j) ≤
       if vertexColor g u j == v then 3 else 0 := by
     intro j hj

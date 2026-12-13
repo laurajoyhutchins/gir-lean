@@ -21,7 +21,7 @@ theorem dedupLast_cons {α : Type} (eq : α → α → Bool) (x : α) (xs : List
     rw [List.zipIdx_succ,List.filter_map]
     simp [Function.comp_def]
   rw [he]
-  cases h : xs.any (eq x) <;> simp [h]
+  cases h : xs.any (eq x) <;> simp
 
 def subset (a b : Clause) : Bool := a.all fun x => b.contains x
 def equivalent (a b : Clause) : Bool := subset a b && subset b a

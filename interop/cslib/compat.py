@@ -44,3 +44,10 @@ replace_once(
         (by fun_prop))).congr""",
 )
 print("Applied list equality proof and DFS induction compatibility fixes.")
+
+# The root vendor snapshot stays immutable. Adapt its equality proof only in the overlay.
+replace_once(
+    "vendor/anthropic/ToTuring/Lib/Nat1.lean",
+    "  have h : PolyT (fun p : ℕ × ℕ => decide (Nat.bits p.1 = Nat.bits p.2)) := by fun_prop",
+    "  have h : PolyT (fun p : ℕ × ℕ => decide (Nat.bits p.1 = Nat.bits p.2)) :=\n    decide_eq (bits (fst id')) (bits (snd id'))",
+)

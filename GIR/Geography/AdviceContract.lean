@@ -15,12 +15,16 @@ def integerHint (b : List Slot) (u : Mask) (x : Nat → Int) : Int :=
 theorem integerHint_linear (b : List Slot) (u : Mask) (x y : Nat → Int) (z : Int) :
     integerHint b u (fun j => x j + z*y j) =
       integerHint b u x + z*integerHint b u y := by
-  induction b with
-  | nil => simp [integerHint]
-  | cons s b ih =>
-    simp only [integerHint,List.map_cons,List.sum_cons] at *
-    rw [ih,Int.mul_add]
-    cases h : disjoint u s.mask <;> simp [h] <;> omega
+  have hmap (f : Nat → Int) :
+      (b.map fun t => (if disjoint u t.mask then 1 else 0) * f t.edge.2) =
+        b.map (fun t => if disjoint u t.mask then f t.edge.2 else 0) := by
+    apply List.map_congr_left
+    intro t _
+    cases disjoint u t.mask <;> simp
+  have h := GIR.Linear.weightedSum_linear b (fun t => if disjoint u t.mask then 1 else 0)
+    (fun t => x t.edge.2) (fun t => y t.edge.2) z
+  rw [hmap (fun j => x j + z*y j),hmap x,hmap y] at h
+  exact h
 
 theorem integerHint_bool (b : List Slot) (u : Mask) (x : Nat → Bool) :
     integerHint b u (fun j => if x j then 1 else 0) =
@@ -30,7 +34,7 @@ theorem integerHint_bool (b : List Slot) (u : Mask) (x : Nat → Bool) :
   congr 1
   apply List.map_congr_left
   intro t _
-  cases h : disjoint u t.mask <;> cases hx : x t.edge.2 <;> simp [h,hx]
+  cases disjoint u t.mask <;> cases hx : x t.edge.2 <;> simp [hx]
 
 /-- The sum depends only on the occupied variables in the block. -/
 theorem integerHint_congr (b : List Slot) (u : Mask) (x y : Nat → Int)
@@ -53,31 +57,14 @@ theorem integerHint_two_local (g k n : Nat) (rows : List (List Nat))
   cases c with
   | nil => exact ⟨0,0,by omega,by omega,by intros; rfl⟩
   | cons s c =>
-    let p := place g k n rows
-    have hs : s ∈ p.slots := by
-      unfold copies at hc
-      obtain ⟨key,_,he⟩ := List.mem_map.mp hc
-      have h : s ∈ p.slots.filter (fun t => copyKey t == key) := by
-        change s ∈ (place g k n rows).slots.filter (fun t => copyKey t == key)
-        rw [he]; simp
-      exact (List.mem_filter.mp h).1
-    have he : s.edge ∈ edges rows := by
-      rw [← place_edges g k n rows]
-      exact List.mem_map.mpr ⟨s,hs,rfl⟩
-    have hcol := pair_valid g (2*k) n rows (by omega) hv s.edge he
-    have hlt (v : Address) (h : v.length = 2*k) (hr : ∀ t ∈ v, t < g) :
-        v[a]! < g := by
-      have hidx : a < v.length := by omega
-      rw [List.getElem!_eq_getElem?_getD,List.getElem?_eq_getElem hidx]
-      simp only [Option.getD_some]
-      exact hr _ (List.getElem_mem hidx)
-    refine ⟨p.predicates[s.edge.1]![a]!,p.variables[s.edge.2]![a]!,
-      hlt _ hcol.2.1 hcol.2.2,hlt _ hcol.1.1 hcol.1.2,?_⟩
+    have hl := occupied_labels_bound g k n rows hg hv (s::c) hc s (by simp) a ha
+    refine ⟨s.labels.1[a]!,s.labels.2[a]!,hl.1,hl.2,?_⟩
     intro u x y h
     apply integerHint_congr
     intro t ht
-    exact h t.edge.2 (occupied_slot_two_colors g k n rows hg hk hv
-      (s::c) hc s t (by simp) ht a ha)
+    apply h
+    rw [occupied_slot_side g k n rows hg hk hv (s::c) hc s t (by simp) ht a ha]
+    cases t.mask[a]! <;> simp
 
 /-- Actual lookup is linear on equal-shaped advice vectors. -/
 theorem lookup_linear (keys : List Mask) (a b : List Int) (z : Int) (u : Mask)
@@ -104,9 +91,9 @@ theorem constant_linear (s : Mask) (d : Nat) (f g : Mask → Int) (z : Int) :
   unfold GIR.Linear.constant
   rw [show (fun u => if weight u ≤ d then f u+z*g u else 0) =
       (fun u => (if weight u ≤ d then f u else 0) +
-        (if weight u ≤ d then g u else 0)*z) from by
-      funext u; by_cases h : weight u ≤ d <;> simp [h,Int.mul_comm]]
-  rw [fold_add,GIR.Linear.fold_mul,Int.mul_comm]
+        z*(if weight u ≤ d then g u else 0)) from by
+      funext u; by_cases h : weight u ≤ d <;> simp [h]]
+  exact fold_linear s _ _ z
 
 theorem adviceTerm_linear (keys : List Mask) (s : Mask) (d : Nat)
     (a b : List Int) (z : Int) (h : a.length = b.length) :
@@ -218,11 +205,8 @@ theorem prepare_integer_recover (g k n d : Nat) (f : GIR.CNF.Formula) (hg : 0 < 
   obtain ⟨b,hb,j,_hj,s,hs,he,had⟩ := GIR.IndexedBlocks.flatMap_origin (copies p)
     (preparedSlot p d f) (fun c => prep.keys.map fun u => integerHint c u x) i hi'
   have hm (t : Slot) (ht : t ∈ b) : t.mask.length = 2*k ∧ weight t.mask = k := by
-    have hc := hb
-    unfold copies at hc
-    obtain ⟨key,_,rfl⟩ := List.mem_map.mp hc
     exact (mem_addresses _ _).mp
-      (place_mask_mem g k n rows t (List.mem_filter.mp ht).1)
+      (place_mask_mem g k n rows t (copy_slot_mem _ _ hb t ht))
   have hn := place_collision_free g k n rows hg hv b hb
   have hw : ∀ t ∈ b, s.mask.length = t.mask.length ∧ weight s.mask = weight t.mask := by
     intro t ht
@@ -238,6 +222,24 @@ theorem prepare_integer_recover (g k n d : Nat) (f : GIR.CNF.Formula) (hg : 0 < 
   unfold integerDecode
   rw [hmask,hterms,ha,hkeys,hd,integerTerms_sum,integer_lookup _ _ _ _ _ (hm s hs).1,hedge]
   exact integer_recover_occupied b s d x hn hs hw
+
+/-- Boolean recovery is the restriction of the integer-linear recovery theorem. -/
+theorem prepare_recover (g k n d : Nat) (f : GIR.CNF.Formula) (hg : 0 < g)
+    (hv : validGraph n (f.map (List.map Prod.fst)) = true)
+    (axis : Nat) (x : Nat → Bool) :
+    let p := place g k n (f.map (List.map Prod.fst))
+    let prep := prepare p d f
+    ∀ i ∈ prep.incidences,
+      atOne (linearPart prep (preparedAdvice prep x) axis false i x) +
+        atOne (linearPart prep (preparedAdvice prep x) axis true i x) =
+      (if x i.edge.2 then 1 else 0) := by
+  dsimp only
+  intro i hi
+  have h := prepare_integer_recover g k n d f hg hv (fun j => if x j then 1 else 0) i hi
+  rw [integerAdvice_bool,integerDecode_bool _ _ axis] at h
+  exact h
+
+#print axioms prepare_recover
 
 theorem direct_integer_recover (g k n : Nat) (f : GIR.CNF.Formula) (i : Incidence)
     (hi : i ∈ (directPrepared g k n f).incidences) (x : Nat → Int) :

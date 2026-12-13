@@ -1,7 +1,7 @@
 name: CSLib ETH interoperability
 on:
   pull_request:
-    branches: [proof/eth-decision-corollary]
+    branches: [main]
     paths:
       - 'interop/cslib/**'
       - '.github/workflows/cslib-interop.yml'

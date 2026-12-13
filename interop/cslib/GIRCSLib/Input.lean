@@ -6,6 +6,7 @@ import CslibFrontier.Computability.Complexity.Problems.SAT.PolyTime
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.List
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Plain
 import CslibFrontier.Tactic.PolyTime
+import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat.Binary
 
 /-! Polynomial translation from the exact CSLib input encoding to the
 frozen GIR wire. Finite-index witnesses exist only in the correctness
@@ -123,11 +124,58 @@ private theorem unary_poly :
   unfold GIR.Contract.V1.unary
   exact (listAppend encBool).comp ((replicate id' (const true)).prod (const [false]))
 
+private theorem bits_step (n : Nat) (hn : n ≠ 0) :
+    Nat.bits n = (n % 2 == 1) :: Nat.bits (n / 2) := by
+  have h : Nat.bit (n % 2 == 1) (n / 2) = n := by
+    rw [Nat.bit_val]
+    have hm := Nat.mod_lt n (by decide : 0 < 2)
+    have hd := Nat.mod_add_div n 2
+    by_cases he : n % 2 = 1
+    · simp [he]; omega
+    · have hz : n % 2 = 0 := by omega
+      simp [hz]; omega
+  conv_lhs => rw [← h]
+  apply Nat.bits_append_bit
+  intro hz
+  by_contra hf
+  apply hn
+  rw [← h, hz]
+  have hb : (n % 2 == 1) = false := by cases hb : (n % 2 == 1) <;> simp_all
+  simp [hb, Nat.bit_val]
+
+private theorem aux_bits (fuel n : Nat) (h : n < 2 ^ fuel) :
+    GIR.Contract.V1.binaryAux fuel n = Nat.bits n := by
+  induction fuel generalizing n with
+  | zero =>
+    have hn : n = 0 := by simpa using h
+    subst n
+    rfl
+  | succ fuel ih =>
+    by_cases hn : n = 0
+    · subst n
+      rfl
+    · have hd : n / 2 < 2 ^ fuel := by rw [pow_succ] at h; omega
+      simp only [GIR.Contract.V1.binaryAux, beq_iff_eq, ite_eq_right hn,
+        GIR.Contract.V1.signBit, bits_step n hn]
+      rw [ih _ hd]
+
+private theorem binaryIndex_poly :
+    ComputableInPolyTime GIR.Contract.V1.binaryIndex encUnary (encList encBool) := by
+  have hb : ComputableInPolyTime Nat.bits encUnary (encList encBool) :=
+    (bits_encList_polyTime encBool).1.comp (natBits.comp unary_to_binary)
+  have hp : ComputableInPolyTime (fun b : Bool => [true,b]) encBool (encList encBool) :=
+    of_finite _
+  have hd := (flatten encBool).comp ((map hp).comp hb)
+  refine ((listAppend encBool).comp (hd.prod (const [false]))).of_enc_eq fun n => ?_
+  apply congrArg (encList encBool)
+  simp [GIR.Contract.V1.binaryIndex, aux_bits _ _ (Nat.lt_size_self n),
+    List.flatMap_def, Function.comp_def]
+
 private theorem literal_poly :
     ComputableInPolyTime litWord encULit (encList encBool) := by
   unfold litWord
   exact (listAppend encBool).comp
-    ((unary_poly.comp (fst encUnary encBool)).prod (by polytime))
+    ((binaryIndex_poly.comp (fst encUnary encBool)).prod (by polytime))
 
 private theorem row_poly :
     ComputableInPolyTime rowWord encUClause (encList encBool) := by

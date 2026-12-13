@@ -8,7 +8,7 @@ open PolyTContractionRun
 
 /-- The pending assignment transition is the only compiler premise of
  the actual prepared-data counter. Its uniform run bound is separate. -/
-noncomputable def preparedCounterCompiler
+@[instance_reducible] noncomputable def preparedCounterCompiler
     (h : PolyT (fun p : AssignmentInput => assignmentStep p.1 p.2.1 p.2.2)) :
     IsPolyT (PolyTDenseTraversal.body machine) := by
   letI := machinePoly h

@@ -316,8 +316,7 @@ theorem pred {f : α → ℕ} (hf : PolyT f) :
   exact h.congr fun x => (Nat.max_def ..).symm
 
 instance : EqT ℕ := ⟨by
-  have h : PolyT (fun p : ℕ × ℕ => decide (Nat.bits p.1 = Nat.bits p.2)) :=
-    decide_eq (bits (fst id')) (bits (snd id'))
+  have h : PolyT (fun p : ℕ × ℕ => decide (Nat.bits p.1 = Nat.bits p.2)) := by fun_prop
   refine h.congr fun p => ?_
   refine decide_eq_decide.mpr ⟨fun e => ?_, fun e => by rw [e]⟩
   rw [← bval_bits p.1, e, bval_bits]⟩
