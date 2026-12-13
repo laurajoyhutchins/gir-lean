@@ -67,6 +67,19 @@ class DeclarationClosure(unittest.TestCase):
             self.assertIn("schema\t3", expanded.stdout)
             self.assertIn("edge\tbridge\toutside\tGIR.proof_only", expanded.stdout)
             self.assertIn("node\tbridge\tGIR.proof_only", expanded.stdout)
+            report = root / "acceptance.tsv"
+            progress = root / "progress.log"
+            streamed = subprocess.run(["lean", "Audit.lean"], cwd=root,
+                                      env=dict(env, GIR_INSPECT_REPORT=str(report),
+                                               GIR_INSPECT_PROGRESS=str(progress)),
+                                      capture_output=True, text=True)
+            self.assertEqual(streamed.returncode, 0, streamed.stdout + streamed.stderr)
+            # run_cmd captures IO.eprintln in the ordinary command output.
+            # Compare every report row, excluding only the progress channel.
+            expected = "\n".join(line for line in expanded.stdout.splitlines()
+                                 if not line.startswith("Acceptance inspector: ")) + "\n"
+            self.assertEqual(report.read_text(), expected)
+            self.assertIn("completed bridge", progress.read_text())
 
             missing = audit(["GIR.missing"])
             self.assertNotEqual(missing.returncode, 0)

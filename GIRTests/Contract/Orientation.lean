@@ -1,4 +1,4 @@
-import FrozenContract
+import GIR.Contract.Specification
 
 /-! Candidate orientation fixtures; execute with the pinned Mathlib environment.
     This file is not imported by the frozen contract. -/

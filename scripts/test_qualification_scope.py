@@ -8,6 +8,14 @@ class ScopeTests(unittest.TestCase):
     def test_presentation(self):
         self.assertFalse(decision(["README.md", "CITATION.cff", "NOTICE", "blueprint/site/index.html",
                                    ".github/workflows/blueprint.yml", "docs/ci.md"]))
+    def test_independent_experiments(self):
+        self.assertFalse(decision(["experiments/polynomial.py", "experiments/README.md",
+                                   "research/README.md", ".github/workflows/experiments.yml"]))
+        self.assertTrue(decision(["experiments/future.lean"]))
+        self.assertTrue(decision(["experiments/receipt.json"]))
+        self.assertTrue(decision(["research/contract/FrozenContract.lean"]))
+        self.assertTrue(decision(["research/typed-assignment-compiler/native-tests.log"]))
+        self.assertTrue(decision(["GIR/Contract/Specification.lean"]))
     def test_proof_and_unknown(self):
         for path in ["GIR.lean", "GIR/Counting/X.lean", "vendor/SOURCES.json",
                      "research/contract/FrozenContract.lean", "lake-manifest.json",

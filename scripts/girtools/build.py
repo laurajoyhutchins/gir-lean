@@ -57,9 +57,6 @@ def standalone_targets():
     targets = ["GIR", "GIRTests", "OAI"]
     if (ROOT / "vendor/anthropic/AnthropicProbe.lean").is_file():
         targets.append("AnthropicProbe")
-    if (ROOT / "research/contract/CounterTests.lean").is_file():
-        # The optional research target is exposed as a Lake library.
-        targets.append("GIRAcceptanceProbe")
     return targets
 
 

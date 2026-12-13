@@ -83,8 +83,7 @@ def pack(a):
         if name not in object_roots:
             raise ValueError(f'Unpinned object package: {name}')
         object_roots[name] = Path(path).resolve()
-    roots = [(root / 'vendor/anthropic', 'local'), (root / 'vendor', 'local'),
-             (root / 'research/contract', 'local')] + [(p.resolve(), n) for n,p in packages.items()] + [(root, 'local')]
+    roots = [(root / 'vendor/anthropic', 'local'), (root / 'vendor', 'local')] + [(p.resolve(), n) for n,p in packages.items()] + [(root, 'local')]
     env = os.environ.copy()
     env.pop('LEAN_PATH', None)
     env['LEAN_SRC_PATH'] = os.pathsep.join(str(p) for p,_ in roots)
