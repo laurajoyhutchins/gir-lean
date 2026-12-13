@@ -5,6 +5,22 @@ import GIR.Complexity.Composition.NumberedPolyTWitness
 namespace GIRTests.LabelCode
 open Groundwork Groundwork.TM Groundwork.TM.LabelCode Turing
 
+-- Direct frozen-semantics smoke test, independent of the compiler host.
+private def haltProgram : GIR.Contract.V1.Program where
+  stackMax := 0
+  labelMax := 0
+  stateMax := 0
+  inputStack := 0
+  outputStack := 0
+  main := 0
+  initialState := 0
+  m := fun _ => TM2.Stmt.halt
+
+#guard GIR.Complexity.FiniteReplay.run haltProgram [true, false, true] 0 == none
+#guard GIR.Complexity.FiniteReplay.run haltProgram [true, false, true] 1 ==
+  some (1, [true, false, true])
+#guard GIR.Complexity.FiniteReplay.run haltProgram [] 2 == some (1, [])
+
 private def skip2 : Host.FrIO := Host.skip.seq Host.skip
 private def skip2Labels : LabelCode skip2.Λ := sum unit unit
 private def skip2Program := program skip2 skip2Labels
