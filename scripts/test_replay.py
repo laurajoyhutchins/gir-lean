@@ -3,8 +3,8 @@ import threading
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from replay import replay_graph, expand_local_graph, critical_path_weights, build_timings
-from run_fixtures import select_fixtures
+from girtools.replay import replay_graph, expand_local_graph, critical_path_weights, build_timings
+from girtools.fixtures import select_fixtures
 
 
 class ReplayTests(unittest.TestCase):

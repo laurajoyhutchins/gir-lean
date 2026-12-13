@@ -1,20 +1,19 @@
 """Fresh, bounded-concurrency GIR replay; never import cached GIR artifacts."""
-from collections import deque
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from graphlib import TopologicalSorter
-from mathlib_imports import imports as parse_imports
+from .project import ROOT, Project, imports as parse_imports
+from .boundaries import validate
+from .graph import reachable, topological_order, critical_path_weights
 import heapq
-import json
 import os
 from pathlib import Path
 import re
 import subprocess
-import sys
 import tempfile
 import time
-from run_fixtures import run_fixtures
+from .fixtures import run_fixtures
+from .inspection import render
 
-ROOT = Path(__file__).resolve().parents[1]
 BAD = re.compile(r"sorryAx|declaration uses .sorry.|PANIC|invalid index")
 
 
@@ -27,19 +26,6 @@ def build_timings(path):
     for name, minutes, value, unit in pattern.findall(Path(path).read_text()):
         result[name] = max(0.001, 60 * int(minutes or 0) + float(value) / (1000 if unit == "ms" else 1))
     return result
-
-
-def critical_path_weights(graph, durations=None):
-    """Weighted longest path from each module to a downstream replay consumer."""
-    durations = durations or {}
-    order = list(TopologicalSorter(graph).static_order())
-    tail = dict.fromkeys(order, 0.0)
-    score = {}
-    for name in reversed(order):
-        score[name] = durations.get(name, 1.0) + tail[name]
-        for dep in graph[name]:
-            tail[dep] = max(tail[dep], score[name])
-    return score
 
 
 def replay_graph(graph, check, jobs, durations=None):
@@ -68,45 +54,13 @@ def replay_graph(graph, check, jobs, durations=None):
                 sorter.done(running.pop(future))
 
 
-def project_sources(graph):
-    """Map each local module to its actual source root and Lake options."""
-    sources = {name: (ROOT / (name.replace(".", "/") + ".lean"), ROOT, ())
-               for name in graph}
-
-    def register(path, source_root, options):
-        name = ".".join(path.relative_to(source_root).with_suffix("").parts)
-        if name in sources:
-            raise RuntimeError(f"Duplicate local module: {name}")
-        sources[name] = (path, source_root, options)
-
-    vendor = ROOT / "vendor"
-    oai_options = ("-DautoImplicit=false",)
-    register(vendor / "OAI.lean", vendor, oai_options)
-    for path in sorted((vendor / "OAI").rglob("*.lean")):
-        register(path, vendor, oai_options)
-    for directory, options in (
-        (vendor / "anthropic", ("-DautoImplicit=false", "-DrelaxedAutoImplicit=false")),
-        (ROOT / "research/contract", ()),
-    ):
-        for path in sorted(directory.rglob("*.lean")):
-            register(path, directory, options)
-    return sources
-
-
 def expand_local_graph(graph, sources, extra_roots=()):
-    """Replay local compiler/contract dependencies, even across source roots."""
-    result = {}
-    pending = deque([*graph, *extra_roots])
-    while pending:
-        name = pending.popleft()
-        if name in result:
-            continue
-        source, _, _ = sources[name]
-        deps = set(graph.get(name, ()))
-        deps.update(dep for dep in parse_imports(source.read_text()) if dep in sources)
-        result[name] = sorted(deps)
-        pending.extend(result[name])
-    return result
+    """Compatibility helper for synthetic cross-root replay tests."""
+    all_edges = {name: sorted(set(graph.get(name, ())) |
+                            {dep for dep in parse_imports(path.read_text()) if dep in sources})
+                 for name, (path, _, _) in sources.items()}
+    selected = reachable(all_edges, [*graph, *extra_roots])
+    return {name: all_edges[name] for name in sorted(selected)}
 
 
 def isolated_env(out, external_path):
@@ -129,15 +83,15 @@ def isolated_env(out, external_path):
 
 def main():
     os.chdir(ROOT)
+    subprocess.run(["lean", "--version"], check=True)
     jobs = int(os.environ.get("GIR_REPLAY_JOBS", min(2, os.cpu_count() or 1)))
     if jobs < 1:
         raise ValueError("GIR_REPLAY_JOBS must be positive")
-    graph = json.loads(subprocess.check_output(
-        [sys.executable, "scripts/check_dependencies.py", "--graph"], text=True))
-    sources = project_sources(graph)
-    roots = [name for name in ("OAI", "AnthropicProbe") if name in sources]
-    graph = expand_local_graph(graph, sources, roots)
-    order = list(TopologicalSorter(graph).static_order())
+    project = Project()
+    validate(project)
+    modules = project.qualification_modules()
+    graph = project.graph(modules)
+    order = topological_order(graph)
     external_path = subprocess.check_output(
         ["lake", "env", "printenv", "LEAN_PATH"], text=True).strip()
     with tempfile.TemporaryDirectory(prefix="gir-replay-") as tmp:
@@ -150,7 +104,8 @@ def main():
             rel = name.replace(".", "/")
             target = out / (rel + ".olean")
             target.parent.mkdir(parents=True, exist_ok=True)
-            source, source_root, options = sources[name]
+            mod = project.modules[name]
+            source, source_root, options = mod.path, mod.source_root, mod.options
             with lock:
                 print(f"Starting {name}", flush=True)
             started = time.monotonic()
@@ -170,8 +125,7 @@ def main():
         # Run executable-only tests once, against freshly elaborated modules.
         run_fixtures(env=env)
         audit = out / "AuditAxioms.lean"
-        audit.write_text("".join(f"import {name}\n" for name in order)
-                         + (ROOT / "scripts/CheckAxioms.lean").read_text())
+        audit.write_text(render("axioms", order, order))
         subprocess.run(["lean", str(audit)], env=env, check=True)
 
 

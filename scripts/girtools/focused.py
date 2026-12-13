@@ -1,11 +1,11 @@
 """Select focused Lake targets for any stacked PR, without branch-name tables."""
 from pathlib import Path
-from mathlib_imports import imports
+from .project import ROOT, Project, imports, module_name
+from .graph import reachable, reverse_graph
 import re
 import subprocess
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
 FULL = {"GIR", "GIRTests"}
 ROOTS = {"GIR.lean", "GIRTests.lean"}
 CI_ONLY = {
@@ -21,7 +21,7 @@ def git(*args):
 
 
 def module(path):
-    return path.removesuffix(".lean").replace("/", ".")
+    return module_name(path)
 
 
 def umbrella(source):
@@ -94,17 +94,8 @@ def select(changes, read_old, read_new, probe_exists, deleted_importers):
 
 def affected_consumers(targets, sources):
     """Return affected semantic modules; traverse import-only aggregators."""
-    reverse = {}
-    for name, source in sources.items():
-        for dep in imports(source):
-            reverse.setdefault(dep, set()).add(name)
-    seen = set(targets)
-    todo = list(targets)
-    while todo:
-        for consumer in reverse.get(todo.pop(), ()):
-            if consumer not in seen:
-                seen.add(consumer)
-                todo.append(consumer)
+    graph = {name: tuple(imports(source)) for name, source in sources.items()}
+    seen = reachable(reverse_graph(graph), targets, strict=False)
     return sorted(set(targets) | {
         name for name in seen - set(targets)
         if umbrella(sources[name].replace("/-!", "/-").replace("/--", "/-")) is None
@@ -130,10 +121,10 @@ def main():
                 if p and (ROOT / p).is_file() and pattern.search((ROOT / p).read_text())]
     targets = select(changes, lambda p: git("show", f"{base}:{p}"),
                      lambda p: (ROOT / p).read_text(), probe_exists, importers)
-    sources = {module(p): (ROOT / p).read_text()
-               for p in git("ls-files", "-z", "*.lean").split("\0")
-               if p and (p in ROOTS or p.startswith(("GIR/", "GIRTests/")))
-               and (ROOT / p).is_file()}
+    tracked = set(git("ls-files", "-z", "*.lean").split("\0"))
+    sources = {name: mod.path.read_text()
+               for name, mod in Project().owned("GIR", "GIRTests").items()
+               if mod.path.relative_to(ROOT).as_posix() in tracked}
     print("\n".join(affected_consumers(targets, sources)))
 
 

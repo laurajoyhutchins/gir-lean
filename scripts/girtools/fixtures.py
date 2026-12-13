@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[1]
+from .project import ROOT
 FIXTURES = {
     "GIRTests.Geographic": "runChecks",
     "GIRTests.PolyTWitness": "GIRTests.PolyTWitness.runChecks",
@@ -33,7 +33,7 @@ def run_fixtures(targets=None, env=None):
         subprocess.run(["lean", str(driver)], cwd=ROOT, env=env, check=True)
 
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--targets-file", type=Path)
     args = parser.parse_args()

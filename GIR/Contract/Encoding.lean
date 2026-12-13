@@ -1,4 +1,4 @@
-import FrozenContract
+import GIR.Contract.Specification
 import ToTuring.Lib.List3
 
 /-! Raw input front end of the acceptance counter. Unary fields are kept as

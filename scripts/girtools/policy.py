@@ -5,14 +5,22 @@ from pathlib import Path
 import re
 import subprocess
 
-ROOT = Path(__file__).resolve().parents[2]
+from .project import ROOT
 PRESENTATION = {
     "README.md", "CITATION.cff", "NOTICE", "LICENSE", "LICENSE-APACHE",
     "CONTRIBUTING.md", "blueprint/README.md", "blueprint/src/references.bib",
     "blueprint/src/print.tex", "blueprint/src/web.tex",
     ".github/workflows/blueprint.yml",
 }
-ROUTER = {".github/ci/qualification_scope.py", ".github/ci/test_qualification_scope.py"}
+# Changes to the actual router fail closed; only its standalone test is exempt.
+ROUTER = {"scripts/test_qualification_scope.py"}
+INSPECTION_INPUTS = {
+    "scripts/girtools/lean/Inspect.lean", "scripts/girtools/inspection.py",
+    "scripts/girtools/acceptance.py", "scripts/inspect_proof.py",
+    "scripts/test_declaration_closure.py", "scripts/test_statement_inventory.py",
+    "scripts/test_acceptance_closure.py", "scripts/girtools/project.py",
+    "scripts/verify.py", "lakefile.lean",
+}
 WORKFLOWS = {".github/workflows/kernel.yml", ".github/workflows/complexity-focused.yml"}
 LINK = re.compile(r"\\lean\{([^}]+)\}")
 
@@ -41,6 +49,12 @@ def requires_kernel(paths, read):
             return True
         if path in PRESENTATION or path in ROUTER:
             continue
+        # Experiment-only Python and documentation have a separate smoke workflow.
+        if path.startswith("experiments/") and path.endswith((".py", ".md")):
+            continue
+        if path in {"research/README.md", "research/contract/README.md",
+                    ".github/workflows/experiments.yml"}:
+            continue
         if path.startswith("blueprint/site/"):
             continue
         if path.startswith("docs/") and path.endswith(".md") and not path.startswith(("docs/verification/", "docs/milestones/")):
@@ -59,6 +73,22 @@ def requires_kernel(paths, read):
         return True
     return False
 
+def inspection_required(paths):
+    return bool(INSPECTION_INPUTS.intersection(paths))
+
+
+def inspection_changed(base, head):
+    if not base or set(base) == {"0"}:
+        return True
+    try:
+        git("merge-base", "--is-ancestor", base, head)
+        paths = [os.fsdecode(p) for p in git("diff", "--no-renames", "--name-only", "-z",
+                                             base, head).split(b"\0") if p]
+        return inspection_required(paths)
+    except (OSError, subprocess.CalledProcessError, UnicodeError):
+        return True
+
+
 def classify(base, head):
     if not base or set(base) == {"0"}:
         return True
@@ -76,7 +106,7 @@ def classify(base, head):
     except (OSError, subprocess.CalledProcessError, UnicodeError):
         return True
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="")
     parser.add_argument("--head", default="HEAD")
@@ -84,10 +114,12 @@ if __name__ == "__main__":
     args = parser.parse_args()
     needed = args.force or classify(args.base, args.head)
     value = "true" if needed else "false"
+    reports = "true" if args.force or inspection_changed(args.base, args.head) else "false"
     print(f"kernel_required={value}")
+    print(f"inspection_required={reports}")
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-            out.write(f"kernel_required={value}\n")
+            out.write(f"kernel_required={value}\ninspection_required={reports}\n")
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
             out.write("Lean qualification required.\n" if needed else

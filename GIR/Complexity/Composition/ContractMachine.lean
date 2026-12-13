@@ -1,4 +1,4 @@
-import FrozenContract
+import GIR.Contract.Specification
 import GIR.Complexity.Composition.BooleanStackLowering
 import GIR.Complexity.Composition.PolyTWordOutput
 

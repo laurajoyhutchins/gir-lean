@@ -45,10 +45,10 @@ REVIEWED = {
         "wordCounter_wide": "proposition",
         "wordCounter_narrow": "proposition",
     },
-    "research/contract/FinalAcceptance.lean": {
+    "GIR/Complexity/Composition/Acceptance.lean": {
         "accepts_of_runs": "proposition",
     },
-    "research/contract/FrozenContract.lean": {
+    "GIR/Contract/Specification.lean": {
         "ExactOn": "specification",
         "UniformOn": "specification",
         "Accepts": "specification",
@@ -167,7 +167,7 @@ def blueprint(root):
 
 
 def collect(root):
-    paths = [p for directory in ("GIR", "research/contract")
+    paths = [p for directory in ("GIR",)
              for p in (root / directory).rglob("*.lean")]
     if (root / "GIR.lean").is_file():
         paths.append(root / "GIR.lean")
