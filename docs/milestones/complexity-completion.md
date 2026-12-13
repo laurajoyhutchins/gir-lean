@@ -34,9 +34,9 @@ All implementation/proof obligations are ADMITTED and integration health is CLEA
 ## Machine-readable checks
 
 ```sh
-python3 scripts/proof_progress.py
-python3 scripts/proof_progress.py --json
-python3 scripts/proof_progress.py --gate
+python3 scripts/inspect_proof.py progress
+python3 scripts/inspect_proof.py progress --json
+python3 scripts/inspect_proof.py progress --gate
 ```
 
 The checker requires all active obligation IDs and exact full-replay receipts for admitted/qualified rows, checks dependency closure and integration health, and fails the final gate while any active obligation is open. Use `--ledger docs/milestones/complexity-completion-legacy.md` to inspect the archived baseline with its original required IDs. Neither ledger is a substitute for independent theorem review.

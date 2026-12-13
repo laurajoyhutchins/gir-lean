@@ -1,6 +1,6 @@
 """Regression checks for the branch-independent focused selector."""
 import unittest
-from focused_targets import select, affected_consumers
+from girtools.focused import select, affected_consumers
 
 
 class FocusedTargets(unittest.TestCase):

@@ -1,4 +1,4 @@
-import FrozenContract
+import GIR.Contract.Specification
 
 /-! Strict DIMACS CNF input adapter. DIMACS indices are one-based; the
 contract uses Fin n. Keep all declared variables, signs and multiplicities. -/

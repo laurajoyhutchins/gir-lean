@@ -12,9 +12,7 @@ open GIR.RobustRetrieval
 
 namespace ClusterEnumeration
 
-def choiceWords : List (List α) → List (List α)
-  | [] => [[]]
-  | dom::ds => dom.flatMap fun v => (choiceWords ds).map (v :: ·)
+abbrev choiceWords := @GIR.cartesianWords
 
 /-- Cartesian products over arbitrary finite domains, preserving list order and multiplicity. -/
 abbrev cartesianChoices := @choiceWords
@@ -32,42 +30,12 @@ theorem mem_choiceWords_cons (dom : List α) (ds : List (List α)) (v : α)
     exact List.mem_flatMap.mpr ⟨v,hv,List.mem_map.mpr ⟨w,hw,rfl⟩⟩
 
 theorem choiceWords_length (ds : List (List α)) (w : List α)
-    (h : w ∈ choiceWords ds) : w.length = ds.length := by
-  induction ds generalizing w with
-  | nil =>
-    have he : w = [] := by simpa [choiceWords] using h
-    simp [he]
-  | cons dom ds ih =>
-    obtain ⟨v,_,hm⟩ := List.mem_flatMap.mp h
-    obtain ⟨t,ht,rfl⟩ := List.mem_map.mp hm
-    simp [ih t ht]
-
-private theorem nodup_cons_map (v : α) (ws : List (List α)) (h : ws.Nodup) :
-    (ws.map (v :: ·)).Nodup := by
-  rw [List.nodup_iff_pairwise_ne,List.pairwise_map]
-  exact (List.nodup_iff_pairwise_ne.mp h).imp (fun hn he => hn (List.cons.inj he).2)
+    (h : w ∈ choiceWords ds) : w.length = ds.length :=
+  GIR.cartesianWords_length ds w h
 
 theorem choiceWords_nodup (ds : List (List α))
-    (h : ∀ d ∈ ds, d.Nodup) : (choiceWords ds).Nodup := by
-  induction ds with
-  | nil => simp [choiceWords]
-  | cons dom ds ih =>
-    have hd := h dom (by simp)
-    have ht := ih (fun d hd => h d (by simp [hd]))
-    have aux (xs : List α) (hn : xs.Nodup) :
-        (xs.flatMap fun v => (choiceWords ds).map (v :: ·)).Nodup := by
-      induction xs with
-      | nil => simp
-      | cons v xs ihx =>
-        rw [List.flatMap_cons,List.nodup_append]
-        have hh := List.nodup_cons.mp hn
-        refine ⟨nodup_cons_map v _ ht,ihx hh.2,?_⟩
-        intro a ha b hb he
-        obtain ⟨w,_,rfl⟩ := List.mem_map.mp ha
-        obtain ⟨u,hu,hm⟩ := List.mem_flatMap.mp hb
-        obtain ⟨t,_,rfl⟩ := List.mem_map.mp hm
-        exact hh.1 ((List.cons.inj he).1.symm ▸ hu)
-    exact aux dom hd
+    (h : ∀ d ∈ ds, d.Nodup) : (choiceWords ds).Nodup :=
+  GIR.cartesianWords_nodup ds h
 
 theorem countP_single_of_nodup [BEq α] [LawfulBEq α] (xs : List α) (x : α)
     (hn : xs.Nodup) (hx : x ∈ xs) : xs.countP (fun y => y == x) = 1 := by

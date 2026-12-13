@@ -1,4 +1,5 @@
 import GIR.Complexity.Composition.PolyTContractionRun
+import GIR.Complexity.Representation.EncodedSize
 
 /-! Explicit bound on the actual buffer allocator's reachable states.
 The budget is a polynomial in the real coefficient-domain size and axis,
@@ -83,17 +84,13 @@ theorem alloc_runs_bounded (x : ContractInput) : alloc.Runs x (axis x+1+cells (c
   have h := weight_bounded (cap x) (axis x) 0
   simpa [alloc,Stepped.Runs,zeroArray,radixWeights,cells] using h
 
-private theorem size_nat_value (n : Nat) : size n ≤ n+1 := by
-  rw [size_nat]
-  exact Nat.add_le_add_right (Nat.size_le.2 Nat.lt_two_pow_self) _
-
 /-- A deliberately loose polynomial in the admitted physical dimensions.
 `cells` is charged as a value, so binary input cannot hide allocation. -/
 theorem allocationBudget_le (c a : Nat) :
     allocationBudget c a ≤ (a+5)*(cells c a+3)+a+5 := by
-  have hc := (size_nat_value c).trans (by have := cells_base_le c a; omega : c+1 ≤ cells c a)
-  have ha := size_nat_value a
-  have hD := size_nat_value (cells c a)
+  have hc := (EncodedSize.size_nat_value c).trans (by have := cells_base_le c a; omega : c+1 ≤ cells c a)
+  have ha := EncodedSize.size_nat_value a
+  have hD := EncodedSize.size_nat_value (cells c a)
   have hm := Nat.mul_le_mul_left a (show size (cells c a)+1 ≤ cells c a+3 by omega)
   unfold allocationBudget
   rw [Nat.add_mul]
