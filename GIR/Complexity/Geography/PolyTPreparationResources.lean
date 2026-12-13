@@ -98,19 +98,8 @@ instance preparationIsPolyT : IsPolyT machine where
 
 private theorem size_filter_le {α : Type} [HasSize α] (p : α → Bool) (xs : List α) :
     size (xs.filter p) ≤ size xs := by
-  induction xs with
-  | nil => rfl
-  | cons a xs ih =>
-    cases h : p a with
-    | false =>
-      have h' : (a::xs).filter p = xs.filter p := by simp [h]
-      rw [h']
-      exact ih.trans (by rw [size_list,size_list,List.map_cons,List.sum_cons]; omega)
-    | true =>
-      have h' : (a::xs).filter p = a::xs.filter p := by simp [h]
-      rw [h']
-      simp only [size_list,List.map_cons,List.sum_cons] at ih ⊢
-      omega
+  rw [size_list,size_list]
+  exact Nat.add_le_add_right ((List.filter_sublist (p := p) (l := xs)).map (fun a => size a+1) |>.sum_le_sum (fun _ _ => Nat.zero_le _)) 1
 
 private theorem keys_size (a : Ambient) :
     size (hintKeys (width a) (cutoff a)) ≤ 2^(PolyTHintKeys.keyExponent a.length) := by

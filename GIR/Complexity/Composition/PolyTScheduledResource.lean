@@ -12,10 +12,6 @@ open Groundwork GIR.Geography GIR.Counting GIR.RobustRetrieval
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 4096
 
-private theorem radix_size_poly : ∃ P : Nat → Nat, PB P ∧ Monotone P ∧
-    ∀ q : PreparedOutput, size (radices q) ≤ P (size q) :=
-  EncodedSize.poly_size_bound radices_poly
-
 private theorem physical_mono {q : PreparedOutput} {A B : Nat} (h : PhysicalDimensions q A) (hAB : A ≤ B) : PhysicalDimensions q B := by
   refine ⟨h.1.trans hAB,?_⟩
   intro i hi
@@ -37,7 +33,7 @@ theorem scheduled_dimensions_subexponential (C : Nat) :
           (bound (PolyTPreparationRun.originalVariableCount x) (size x + 2)) := by
   obtain ⟨B,hB,hb⟩ := PolyTPreparationRun.preparationBudget_polynomial
   obtain ⟨c,hc⟩ := hB
-  obtain ⟨P,hP,mP,hp⟩ := radix_size_poly
+  obtain ⟨P,hP,mP,hp⟩ := EncodedSize.poly_size_bound radices_poly
   let Q := fun n : Nat => c*(n+1)^c
   have hQ : PB Q := (PB.const c).mul ((PB.id'.add (PB.const 1)).pow c)
   have mQ : Monotone Q := fun a b hab => Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (Nat.add_le_add_right hab 1) _)

@@ -104,8 +104,9 @@ theorem concreteCounter_runs_via_injection :
         unfold leafInput
         simp only [size_prod] at *
         omega
-      have hn : (leafInput x).1.length = n := congrArg List.length hh
-      rw [hn] at hT hS
+      rw [hh] at hT hS
+      change T ≤ K*(size (leafInput x)+2)^d*2^(H n) at hT
+      change S ≤ K*(size (leafInput x)+2)^d*2^(H n) at hS
       have hE : K*(size (leafInput x)+2)^d*2^(H n) ≤ K*(P+2)^d*2^(H n) :=
         Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
       have run' := visit_leaf_runs PolyTLeafRun.geographicLeaf x hs run

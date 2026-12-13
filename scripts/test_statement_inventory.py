@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
-SOURCE = Path(__file__).with_name("StatementInventory.lean")
+from girtools.inspection import render
 FIXTURE = """import External
 namespace GIR
 inductive Tree where
@@ -33,7 +33,7 @@ class StatementInventory(unittest.TestCase):
             for module in ("External", "GIR/Probe"):
                 subprocess.run(["lean", "-o", module + ".olean", module + ".lean"],
                                cwd=root, env=env, check=True, capture_output=True, text=True)
-            (root / "Inventory.lean").write_text("import GIR.Probe\n" + SOURCE.read_text())
+            (root / "Inventory.lean").write_text(render("statements", ["GIR.Probe"], ["GIR.Probe"]))
             result = subprocess.run(["lean", "Inventory.lean"], cwd=root, env=env,
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

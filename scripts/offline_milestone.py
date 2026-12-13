@@ -20,8 +20,8 @@ PROFILES = {
     'abstract-counting': ['GIRTests.AbstractScheme', 'GIRTests.GenericCorrectness'],
     'algebra': ['GIRTests.Algebra'],
     'finite-search': ['GIR.Foundations.FiniteSearch'],
-    'exact-leaf': ['GIR.Results.ExactLeaf', 'GIRTests.ExactLeaf'],
-    'sparsification': ['GIR.Results.ExactSparsification', 'GIRTests.CountingInterface'],
+    'exact-leaf': ['GIR.Complexity.Composition.PolyTConcreteLeaf', 'GIRTests.PolyTLeafReduction'],
+    'sparsification': ['GIR.Complexity.Composition.PolyTDFSArtifact'],
     'producer-resources': ['GIR.Complexity.Composition.PolyTPreparedDimensions', 'GIRTests.PolyTPreparedResource'],
     'full': ['GIR', 'GIRTests'],
 }
@@ -83,7 +83,7 @@ def pack(a):
         if name not in object_roots:
             raise ValueError(f'Unpinned object package: {name}')
         object_roots[name] = Path(path).resolve()
-    roots = [(root / 'vendor', 'local')] + [(p.resolve(), n) for n,p in packages.items()] + [(root, 'local')]
+    roots = [(root / 'vendor/anthropic', 'local'), (root / 'vendor', 'local')] + [(p.resolve(), n) for n,p in packages.items()] + [(root, 'local')]
     env = os.environ.copy()
     env.pop('LEAN_PATH', None)
     env['LEAN_SRC_PATH'] = os.pathsep.join(str(p) for p,_ in roots)
@@ -176,7 +176,12 @@ def pack(a):
                     copy(obj,rel)
                     files.append(rel)
             manifest['external'][m] = {'package':owner,'source_sha256':sha(p),'objects':files}
-        copy(root/'scripts/CheckAxioms.lean','CheckAxioms.lean')
+        # Embed the shared inspector; portable replay needs no girtools package.
+        from girtools.inspection import render
+        audit = tmp/'CheckAxioms.lean'
+        audit.write_text(render("axioms", [], manifest['local_order'],
+                                template=root/'scripts/girtools/lean/Inspect.lean'))
+        manifest['files']['CheckAxioms.lean'] = sha(audit)
         copy(Path(__file__).resolve(),'offline_milestone.py')
         (tmp/'manifest.json').write_text(json.dumps(manifest,indent=2,sort_keys=True)+'\n')
         tmp.rename(dest)
@@ -210,12 +215,26 @@ def replay(a):
             src = safe_path(root/'src',rel.as_posix())
             obj = out/rel.with_suffix('.olean')
             obj.parent.mkdir(parents=True,exist_ok=True)
-            opts = ['-DautoImplicit=false'] if name.startswith('OAI.') else []
+            opts = ['-DautoImplicit=false'] if name == 'OAI' or name.startswith('OAI.') else []
+            if name.split('.')[0] in {'ToTuring', 'Groundwork', 'StepMachines', 'AnthropicProbe',
+                                      'GIRHostSize', 'GIRHostTerminal', 'GIRHostResult',
+                                      'GIRSignedFold', 'StepMachineStatements', 'NetworkStatements',
+                                      'ThreeSatStatement'}:
+                opts = ['-DautoImplicit=false', '-DrelaxedAutoImplicit=false']
             log = run([lean,'-j1',*opts,'-o',obj,rel],env=env,cwd=root/'src')
             print(log,end='')
             if re.search(r'declaration uses .sorry.|\bsorryAx\b|PANIC|invalid index',log):
                 raise ValueError(f'Unsafe elaboration: {name}')
             print(f'Checked {name}',flush=True)
+        # Fixtures moved out of elaboration by the hosted replay optimization.
+        fixture_names = {"GIRTests.Geographic": "runChecks",
+                         "GIRTests.PolyTWitness": "GIRTests.PolyTWitness.runChecks"}
+        fixtures = [(mod, fn) for mod, fn in fixture_names.items() if mod in m['local_order']]
+        if fixtures:
+            driver = out/'Fixtures.lean'
+            driver.write_text(''.join(f'import {mod}\n' for mod, _ in fixtures) +
+                              ''.join(f'#eval {fn}\n' for _, fn in fixtures))
+            print(run([lean, '-j1', driver], env=env, cwd=out), end='')
         audit = out/'AuditAxioms.lean'
         audit.write_text(''.join(f'import {name}\n' for name in m['entries'])+(root/'CheckAxioms.lean').read_text())
         print(run([lean,'-j1',audit],env=env,cwd=out),end='')

@@ -1,5 +1,4 @@
-import GIR.Complexity.Composition.PolyTDFSOrbit
-import GIR.Complexity.Composition.PolyTDFSVisitBound
+import GIR.Complexity.Composition.PolyTDFS
 import GIR.Complexity.Asymptotics.UniformGrowth
 import Mathlib.Data.Fintype.Card
 

@@ -1,4 +1,8 @@
 import GIRTests.PublicRoot
+import GIRTests.Contract.Checks
+import GIRTests.Contract.Counter
+import GIRTests.ContractNumbering
+import GIRTests.LabelCode
 import GIRTests.UniformResources
 import GIRTests.AbstractScheme
 import GIRTests.Geographic

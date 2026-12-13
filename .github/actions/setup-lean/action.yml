@@ -47,7 +47,7 @@ runs:
         LOCK: ${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.lean') }}
       run: |
         set -euo pipefail
-        roots=$(python3 scripts/mathlib_imports.py)
+        roots=$(python3 scripts/verify.py mathlib-roots)
         digest=$(printf '%s\n' "$roots" | sha256sum | cut -d' ' -f1)
         echo "key=gir-deps-v1-$PLATFORM-$LOCK-$digest" >> "$GITHUB_OUTPUT"
         echo "prefix=gir-deps-v1-$PLATFORM-$LOCK-" >> "$GITHUB_OUTPUT"
@@ -63,15 +63,15 @@ runs:
     - name: Validate restored dependency source revisions
       if: inputs.restore-dependencies == 'true' && steps.dep-cache.outputs.cache-matched-key != ''
       shell: bash
-      run: python3 scripts/check_dependency_cache.py
+      run: python3 scripts/verify.py dependency-cache
     - name: Restore required pinned Mathlib build cache
       shell: bash
       run: |
         set -euo pipefail
-        roots=$(python3 scripts/mathlib_imports.py)
+        roots=$(python3 scripts/verify.py mathlib-roots)
         mapfile -t modules <<< "$roots"
         printf 'Requested Mathlib roots: %s\n' "${modules[@]}"
         if ! lake exe cache get "${modules[@]}"; then
           echo '::warning::Some cache objects are unavailable; mandatory Lake build will rebuild missing dependencies.'
         fi
-        python3 scripts/check_dependency_cache.py
+        python3 scripts/verify.py dependency-cache
