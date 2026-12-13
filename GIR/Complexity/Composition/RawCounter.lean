@@ -3,7 +3,7 @@ import GIR.Complexity.Composition.Acceptance
 import StepMachines.Prog.Stepped
 
 /-! The raw-input entry point and wider-CNF branch of the acceptance counter.
-The sole missing computational argument is the stepped width-three GIR body.
+The dispatcher is parameterized by the stepped width-three GIR body.
 The wider branch expands one assignment coordinate per step; it is never
 entered for width-three formulas, and receives no subexponential claim. -/
 namespace GIR.Complexity.RawCounter
@@ -51,7 +51,7 @@ def wide : Stepped Raw Nat where
 
 theorem expand_poly : PolyT expand := by unfold expand; fun_prop
 
-def widePoly : IsPolyT wide where
+@[instance_reducible] def widePoly : IsPolyT wide where
   enc := inferInstanceAs (Enc WideState)
   carried := inferInstanceAs (Carried WideState)
   init := by change PolyT wideInit; unfold wideInit; fun_prop
@@ -95,105 +95,52 @@ theorem wide_runs (F : CNF) : ∃ S, wide.Runs (raw F) F.n S (cnfCount F) := by
   change wide.Reaches S (cnfCount F) (raw F,F.n,assignments 0) F.n
   simpa only [Nat.zero_add,tally_exact] using h
 
--- Only the width-three computation is a parameter. Parsing, branch selection,
--- the wide-input implementation and the state transition routing are fixed.
-def counter (body : Stepped Raw Nat) : Stepped Word Nat where
+-- The dispatcher uses one shared state routing implementation, with a
+-- caller-supplied input preparation for the width-three branch.
+def counter {α : Type} (body : Stepped α Nat) (entry : Word → α) : Stepped Word Nat where
   σ := body.σ ⊕ WideState
-  init w := let r := parse w; if narrow r then .inl (body.init r) else .inr (wide.init r)
+  init w := if narrow (parse w) then .inl (body.init (entry w)) else .inr (wide.init (parse w))
   step s := s.elim (fun a => .inl (body.step a)) (fun b => .inr (wide.step b))
   out s := s.elim body.out wide.out
 
 theorem narrow_poly : PolyT narrow := by unfold narrow; fun_prop
 
-def counterPoly (body : Stepped Raw Nat) [IsPolyT body] : IsPolyT (counter body) where
-  enc := inferInstanceAs (Enc (body.σ ⊕ WideState))
-  carried := inferInstanceAs (Carried (body.σ ⊕ WideState))
-  init := by
-    have hi := IsPolyT.init (M := body)
-    have hw := widePoly.init
-    have hn := narrow_poly
-    have h : PolyT (fun r : Raw => if narrow r then
-        (Sum.inl (body.init r) : body.σ ⊕ WideState) else .inr (wide.init r)) := by fun_prop
-    exact PolyT.comp (g := parse) h parse_poly
-  step := by
-    have h := IsPolyT.step (M := body)
-    have hw := widePoly.step
-    change PolyT (fun s : body.σ ⊕ WideState => s.elim (fun a => (Sum.inl (body.step a) : body.σ ⊕ WideState)) (fun b => .inr (wide.step b)))
-    fun_prop
-  out := by
-    have h := IsPolyT.out (M := body)
-    have hw := widePoly.out
-    change PolyT (fun s : body.σ ⊕ WideState => s.elim body.out wide.out)
-    fun_prop
+@[instance_reducible] def counterPoly {α : Type} [Enc α] (body : Stepped α Nat)
+    [IsPolyT body] (entry : Word → α) (entry_poly : PolyT entry) : IsPolyT (counter body entry) := by
+  letI : IsPolyT wide := widePoly
+  letI : Enc (counter body entry).σ := inferInstanceAs (Enc (body.σ ⊕ WideState))
+  letI : Carried (counter body entry).σ := inferInstanceAs (Carried (body.σ ⊕ WideState))
+  refine { enc := inferInstance, carried := inferInstance, init := ?_, step := ?_, out := ?_ }
+  · have hi := PolyT.comp (IsPolyT.init (M := body)) entry_poly
+    have hw := PolyT.comp widePoly.init parse_poly
+    have hn := PolyT.comp narrow_poly parse_poly
+    change PolyT (fun w : Word => if narrow (parse w) then
+      (Sum.inl (body.init (entry w)) : body.σ ⊕ WideState) else .inr (wide.init (parse w)))
+    exact (PolyT.cond' hn (PolyT.inl' hi) (PolyT.inr' hw)).congr
+      (fun w => by cases narrow (parse w) <;> rfl)
+  · change PolyT (fun s : body.σ ⊕ WideState => s.elim
+      (fun a => (Sum.inl (body.step a) : body.σ ⊕ WideState)) (fun b => .inr (wide.step b)))
+    exact PolyT.sumCore (PolyT.inl' (IsPolyT.step (M := body))) (PolyT.inr' widePoly.step)
+  · change PolyT (fun s : body.σ ⊕ WideState => s.elim body.out wide.out)
+    exact PolyT.sumCore (IsPolyT.out (M := body)) widePoly.out
 
-theorem left_reaches (body : Stepped Raw Nat) {s : body.σ} {T S b : Nat}
-    (h : body.Reaches S b s T) : (counter body).Reaches (S+1) b (.inl s) T := by
+theorem left_reaches {α : Type} (body : Stepped α Nat) (entry : Word → α)
+    {s : body.σ} {T S b : Nat} (h : body.Reaches S b s T) :
+    (counter body entry).Reaches (S+1) b (.inl s) T := by
   induction h with
   | halt ho hs => exact .halt ho (Nat.succ_le_succ hs)
   | step ho hs _ ih => exact .step ho (Nat.succ_le_succ hs) ih
 
-theorem right_reaches (body : Stepped Raw Nat) {s : wide.σ} {T S b : Nat}
-    (h : wide.Reaches S b s T) : (counter body).Reaches (S+1) b (.inr s) T := by
+theorem right_reaches {α : Type} (body : Stepped α Nat) (entry : Word → α)
+    {s : wide.σ} {T S b : Nat} (h : wide.Reaches S b s T) :
+    (counter body entry).Reaches (S+1) b (.inr s) T := by
   induction h with
   | halt ho hs => exact .halt ho (Nat.succ_le_succ hs)
   | step ho hs _ ih => exact .step ho (Nat.succ_le_succ hs) ih
-
-theorem counter_narrow_runs (body : Stepped Raw Nat) (F : CNF) (hw : width3 F)
-    {T S b : Nat} (h : body.Runs (raw F) T S b) :
-    (counter body).Runs (encodeCNF F) T (S+1) b := by
-  unfold Stepped.Runs
-  change (counter body).Reaches (S+1) b (if narrow (parse (encodeCNF F)) then .inl (body.init (parse (encodeCNF F))) else .inr (wide.init (parse (encodeCNF F)))) T
-  rw [parse_exact, (narrow_exact F).mpr hw]
-  exact left_reaches body h
-
-theorem counter_wide_runs (body : Stepped Raw Nat) (F : CNF) (hw : ¬ width3 F) :
-    ∃ T S, (counter body).Runs (encodeCNF F) T S (cnfCount F) := by
-  obtain ⟨S,h⟩ := wide_runs F
-  have hn : narrow (raw F) = false := by
-    cases he : narrow (raw F)
-    · rfl
-    · exact False.elim (hw ((narrow_exact F).mp he))
-  refine ⟨F.n,S+1,?_⟩
-  unfold Stepped.Runs
-  change (counter body).Reaches (S+1) (cnfCount F) (if narrow (parse (encodeCNF F)) then .inl (body.init (parse (encodeCNF F))) else .inr (wide.init (parse (encodeCNF F)))) F.n
-  rw [parse_exact, hn]
-  exact right_reaches body h
-
--- Direct specialization of the acceptance root. The raw-input and
--- wide-input run premises are now discharged by the implementation above.
--- The remaining width-three premise concerns only the actual GIR body;
--- the lowering premise still requires canonical Bool-stack output.
-theorem accepts_of_body_runs
-    (body : Stepped Raw Nat) (theMachine : Program)
-    (K d c : Nat) (f g : Nat → Nat)
-    (hf : SublinearExponent f) (hg : SublinearExponent g)
-    (bodyRuns : ∀ F : CNF, width3 F →
-      ∃ T S : Nat, body.Runs (raw F) T S (cnfCount F) ∧
-        T ≤ K*(F.n+(encodeCNF F).length+3)^d*2^(f F.n) ∧
-        S ≤ K*(F.n+(encodeCNF F).length+3)^d*2^(g F.n))
-    (lower : ∀ (F : CNF) (T S b : Nat),
-      (counter body).Runs (encodeCNF F) T S b →
-      HaltsWithin theMachine (encodeCNF F) (encodeAnswer b)
-        (c*(T+1)*((encodeCNF F).length+S+1)^c)) :
-    Accepts theMachine := by
-  refine GIR.Complexity.FinalAcceptance.accepts_of_runs
-    (counter body) theMachine (K+1) d c f g hf hg ?_ (counter_wide_runs body) lower
-  intro F hw
-  obtain ⟨T,S,hRun,hT,hS⟩ := bodyRuns F hw
-  let X := F.n+(encodeCNF F).length+3
-  have hx : 0 < X := by dsimp [X]; omega
-  have hpos : 1 ≤ X^d*2^(g F.n) := Nat.mul_pos (Nat.pow_pos hx) (Nat.two_pow_pos _)
-  refine ⟨T,S+1,counter_narrow_runs body F hw hRun,?_,?_⟩
-  · exact hT.trans (Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (by omega)))
-  · change S+1 ≤ (K+1)*X^d*2^(g F.n)
-    rw [Nat.add_mul,Nat.one_mul,Nat.add_mul]
-    change S ≤ K*X^d*2^(g F.n) at hS
-    omega
 
 #print axioms evalRaw_eq
 #print axioms widePoly
 #print axioms counterPoly
-#print axioms counter_narrow_runs
-#print axioms counter_wide_runs
-#print axioms accepts_of_body_runs
+#print axioms left_reaches
+#print axioms right_reaches
 end GIR.Complexity.RawCounter

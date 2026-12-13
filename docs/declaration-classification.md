@@ -55,7 +55,7 @@ classification or executability. No vendored code is included or restyled.
 - Exact retrieval and universal model counting are theorems.
 - `countWithScheme_nonnegative` and `countWithScheme_toNat_eq_modelCount`
   are corollaries of `countWithScheme_eq_modelCount`.
-- `accepts_of_runs`, `concrete_lowering` and the two raw-input counter
+- `accepts_of_runs`, `wordCounter_compiles_with_polynomial_overhead` and the two raw-input counter
   run interfaces are propositions.
 - `ExactOn`, `UniformOn`, `HaltsWithin` and `Accepts` are specifications.
 - The conventional ETH consequence is a corollary when its model and

@@ -20,7 +20,7 @@ theorem integerHint_linear (b : List Slot) (u : Mask) (x y : Nat → Int) (z : I
         b.map (fun t => if disjoint u t.mask then f t.edge.2 else 0) := by
     apply List.map_congr_left
     intro t _
-    cases h : disjoint u t.mask <;> simp [h]
+    cases disjoint u t.mask <;> simp
   have h := GIR.Linear.weightedSum_linear b (fun t => if disjoint u t.mask then 1 else 0)
     (fun t => x t.edge.2) (fun t => y t.edge.2) z
   rw [hmap (fun j => x j + z*y j),hmap x,hmap y] at h
@@ -34,7 +34,7 @@ theorem integerHint_bool (b : List Slot) (u : Mask) (x : Nat → Bool) :
   congr 1
   apply List.map_congr_left
   intro t _
-  cases h : disjoint u t.mask <;> cases hx : x t.edge.2 <;> simp [h,hx]
+  cases disjoint u t.mask <;> cases hx : x t.edge.2 <;> simp [hx]
 
 /-- The sum depends only on the occupied variables in the block. -/
 theorem integerHint_congr (b : List Slot) (u : Mask) (x y : Nat → Int)

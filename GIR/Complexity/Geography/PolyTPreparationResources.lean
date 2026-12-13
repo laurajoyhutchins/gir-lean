@@ -1,3 +1,4 @@
+import GIR.Complexity.Asymptotics.UniformResources
 import GIR.Complexity.Geography.PolyTPreparationRun
 import GIR.Complexity.Representation.EncodedSize
 import GIR.Complexity.Asymptotics.PolynomialEnvelope
@@ -97,26 +98,12 @@ instance preparationIsPolyT : IsPolyT machine where
 
 private theorem size_filter_le {α : Type} [HasSize α] (p : α → Bool) (xs : List α) :
     size (xs.filter p) ≤ size xs := by
-  induction xs with
-  | nil => rfl
-  | cons a xs ih =>
-    cases h : p a with
-    | false =>
-      have h' : (a::xs).filter p = xs.filter p := by simp [h]
-      rw [h']
-      exact ih.trans (by rw [size_list,size_list,List.map_cons,List.sum_cons]; omega)
-    | true =>
-      have h' : (a::xs).filter p = a::xs.filter p := by simp [h]
-      rw [h']
-      simp only [size_list,List.map_cons,List.sum_cons] at ih ⊢
-      omega
+  rw [size_list,size_list]
+  exact Nat.add_le_add_right ((List.filter_sublist (p := p) (l := xs)).map (fun a => size a+1) |>.sum_le_sum (fun _ _ => Nat.zero_le _)) 1
 
 private theorem keys_size (a : Ambient) :
     size (hintKeys (width a) (cutoff a)) ≤ 2^(PolyTHintKeys.keyExponent a.length) := by
-  have hw := PolyTHintKeys.width_bound a
-  have hb : 2*width a+4 ≤ PolyTHintKeys.keyExponent a.length := by
-    have hp : 1 ≤ (scheduleScale a.length)^15 := Nat.one_le_pow _ _ (by have := scheduleScale_ge a.length; omega)
-    unfold PolyTHintKeys.keyExponent; omega
+  have hb : 2*width a+4 ≤ PolyTHintKeys.keyExponent a.length := le_rfl
   have h := PolyTHintKeys.stateBudget_le_pow (cutoff a) (width a) (PolyTHintKeys.cutoff_le_width a)
   have h₁ : size (GIR.RobustRetrieval.words (width a)) ≤ PolyTHintKeys.stateBudget (cutoff a) (width a) := by
     rw [PolyTHintKeys.size_words]; unfold PolyTHintKeys.stateBudget; omega
@@ -124,7 +111,7 @@ private theorem keys_size (a : Ambient) :
 
 /-- All materialized preparation data, including the result state, fit a
 fixed polynomial in the live input and the uniform key allowance. -/
-theorem budget_polynomial : ∃ B : Nat → Nat, PB B ∧ ∀ x : Input,
+theorem preparationBudget_polynomial : ∃ B : Nat → Nat, PB B ∧ ∀ x : Input,
     budget x ≤ B (size x + 2^(PolyTHintKeys.keyExponent x.1.length)) := by
   obtain ⟨P,hP,mP,bP⟩ := EncodedSize.poly_size_bound parameters_poly
   obtain ⟨D,hD,mD,bD⟩ := EncodedSize.poly_size_bound directData_poly
@@ -169,14 +156,16 @@ theorem budget_polynomial : ∃ B : Nat → Nat, PB B ∧ ∀ x : Input,
       change size (finish (p,hintKeys (width x.1) (cutoff x.1)))+1 ≤ P n+n+1+D (P n)+F (P n+n)+1
       omega
 
+set_option maxHeartbeats 1000000 in
 /-- Preparation itself has a single uniform subexponential state/step
 bound in the original ambient dimension, polynomial in the explicit input
 size. No schedule-dependent compiler or polynomial degree is selected. -/
-theorem runs_uniform : ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
-    ∀ x : Input, ∃ T S : Nat, machine.Runs x T S (expected x) ∧
-      T ≤ K*(size x+2)^d*2^(H x.1.length) ∧
-      S ≤ K*(size x+2)^d*2^(H x.1.length) := by
-  obtain ⟨B,hB,hb⟩ := budget_polynomial
+theorem preparation_exact_subexponential :
+    UniformSubexponentialResources fun bound =>
+      ∀ x : Input,
+        RunsWithin machine x (expected x)
+          (bound (originalVariableCount x) (size x + 2)) := by
+  obtain ⟨B,hB,hb⟩ := preparationBudget_polynomial
   obtain ⟨c,hc⟩ := hB
   let d := c+1
   let H := fun n => d*PolyTHintKeys.keyExponent n
@@ -192,10 +181,10 @@ theorem runs_uniform : ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H �
   have hT' := Nat.le_trans hT (Nat.le_trans hpow (Nat.le_trans (Nat.le_mul_of_pos_left _ (by omega : 0 < c+2)) hbound))
   have hS := (hb x).trans ((hc (size x+2^E)).trans
     ((Nat.mul_le_mul (show c ≤ c+2 by omega) (Nat.pow_le_pow_right hZ (Nat.le_succ c))).trans hbound))
-  exact ⟨_,_,runs x,hT',hS⟩
+  exact ⟨_,_,preparation_runs x,hT',hS⟩
 
 
 #print axioms advance_poly
 #print axioms preparationIsPolyT
-#print axioms runs_uniform
+#print axioms preparation_exact_subexponential
 end GIR.Complexity.PolyTPreparationRun

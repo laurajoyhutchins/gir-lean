@@ -1,6 +1,9 @@
 import GIRTests.PublicRoot
 import GIRTests.Contract.Checks
 import GIRTests.Contract.Counter
+import GIRTests.ContractNumbering
+import GIRTests.LabelCode
+import GIRTests.UniformResources
 import GIRTests.AbstractScheme
 import GIRTests.Geographic
 import GIRTests.GenericCorrectness
@@ -17,11 +20,16 @@ import GIRTests.PolyTLeafReduction
 import GIRTests.PolyTAssignmentCompiler
 import GIRTests.PolyTPreparedResource
 import GIRTests.PolyTWitness
-import GIRTests.ContractNumbering
-import GIRTests.LabelCode
 
 /- Supplemental mathematical results retained for full verification, not
    re-exported through the public acceptance entry point. -/
 import GIR.Counting.OwnershipQuotient
 import GIR.Counting.FunctionalContract
 import GIR.Counting.ZeroCapScalar
+import GIRTests.PolyTWitnessMultiply
+import GIRTests.PolyTWitnessDivide
+import GIRTests.PolyTWitnessSigned
+import GIRTests.DeferredFragment
+
+-- Independent execution-injection certificate, maintained outside the public facade.
+import GIR.Complexity.Composition.ExecutionFinalInjection

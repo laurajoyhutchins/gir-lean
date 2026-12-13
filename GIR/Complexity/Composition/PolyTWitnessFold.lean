@@ -12,6 +12,20 @@ namespace Groundwork.PolyTWitness
 open TM Turing
 variable {α β γ δ ε : Type} [Enc α] [Enc β] [Enc γ] [Enc δ] [Enc ε]
 
+private abbrev DFr := DeferredFrag (fun _ : Stk => Sym) (Option Sym)
+
+/-- Identical loop instructions, without materializing the body label enumeration. -/
+private def deferredFoldLoop (P : DFr) : DFr :=
+  let lift := DeferredFrag.ofFrag
+  DeferredFrag.loop PolyT.foldHead
+    (((((( (lift (mv .main .a)).seq (lift (mv .main .b))).seq (lift pop1)).seq
+      (lift (mv .a .main))).seq (lift consF)).seq P).seq (lift (mv .b .main)))
+
+private theorem deferredFoldLoop_force (P : DFr) :
+    (deferredFoldLoop P).force = PolyT.foldLoop P.force := by
+  simp only [deferredFoldLoop, DeferredFrag.force_loop, DeferredFrag.force_seq,
+    DeferredFrag.force_ofFrag, PolyT.foldLoop, PolyT.foldBody]
+
 /-- The fold: if l, a and g are polynomial-time and a polynomial in len x bounds the lengths of all
 intermediate values,
 then x ↦ (l x).foldl (g x) (a x) is polynomial-time. -/
@@ -29,7 +43,7 @@ def foldl {l : α → List ε} {a : α → γ} {g : α → γ → ε → γ} (hl
   obtain ⟨P, t, htp, htm, hP, -⟩ := hh.elim
   obtain ⟨Q, q, hqp, hqm, hQ, hQl⟩ := h0.elim
   obtain ⟨Z, z, hzp, hzm, hZ, -⟩ := h1.elim
-  refine PolyTWitness.of (((Q.seq unconsF).seq (PolyT.foldLoop P)).seq Z)
+  refine PolyTWitness.ofDeferred (((Q.seq (DeferredFrag.ofFrag unconsF)).seq (deferredFoldLoop P)).seq Z)
     (t := fun n => q n + (2 * q n + 6) + (q n * PolyT.roundT t (q n) (n + tB n + 2) + 1) + z (n + tB n + 2)) (s := tB)
     ?_ htB (fun x M A B N => ?_) (fun x => by simpa using hB x (l x).length)
   · unfold PolyT.roundT
@@ -37,7 +51,8 @@ def foldl {l : α → List ε} {a : α → γ} {g : α → γ → ε → γ} (hl
     exact (((hqp.add (((PBWitness.const 2).mul hqp).add (PBWitness.const 6))).add ((hqp.mul (((((PBWitness.const 6).mul hqp).add
       ((PBWitness.const 2).mul hb)).add (PBWitness.const 12)).add (htp.comp ((hqp.add hb).add (PBWitness.const 2))))).add (PBWitness.const 1)))).add
       (hzp.comp hb)
-  · have hlen := hQl x
+  · simp only [DeferredFrag.force_seq, DeferredFrag.force_ofFrag, deferredFoldLoop_force]
+    have hlen := hQl x
     rw [len_pair, len_pair] at hlen
     have c1 := hQ x M A B N
     have c2 := unconsF_within (Enc.toV (l x)) (Enc.toV (x, a x)) M A B N

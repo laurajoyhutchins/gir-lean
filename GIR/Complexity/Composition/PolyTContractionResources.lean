@@ -1,3 +1,4 @@
+import GIR.Complexity.Composition.PolyTVisitComposition
 import GIR.Complexity.Composition.PolyTAssignmentCompiler
 import GIR.Complexity.Composition.PolyTContractionAllocation
 import GIR.Foundations.ResourceFold
@@ -14,7 +15,7 @@ set_option maxHeartbeats 1000000
 set_option maxRecDepth 4096
 
 private theorem mass_zero (n : Nat) : mass (List.replicate n (0:Int)) = 0 := by
-  simp [mass,List.sum_replicate_nat]
+  simp [mass]
 
 /-- The increment charged by an assignment can be observed by running
 that *same* transition on a fresh zero buffer. Even a truncated table is
@@ -68,7 +69,7 @@ private theorem payload_size (p : AssignmentCursor) (b : Mask)
 
 private theorem payload_option_size (p : AssignmentCursor) : size (assignmentPayload p) ≤ size p+1 := by
   cases h : assignmentPayload p with
-  | none => simp [h]
+  | none => simp
   | some b =>
     have hb := payload_size p b h
     change size (some b) ≤ _
@@ -175,19 +176,15 @@ theorem cluster_runs_bounded (P : Nat → Nat) (hP : ∀ (x : ClusterInput) (b :
   have hR : ∀ y ∈ ys, (ofFun assignmentPayload).Runs y 1 (E+2) (assignmentPayload y) := by
     intro y hy
     exact (ofFun_runs assignmentPayload y).mono le_rfl (by have h := hY y hy; have h' := payload_option_size y; omega)
-  have hr := foldWhile_runs (M:=ofFun assignmentPayload) (g:=assignmentAdvance) (c₀:=fun x => x.1.2.2)
-    ho' (fun _ => 1) assignmentPayload E B (E+2) hR hY hB
-  have htime : (ys.map (fun _ => 1+1)).sum ≤ 2*E := by
-    rw [List.map_const',List.sum_replicate]
-    change ys.length*2 ≤ 2*E
-    omega
+  have hr := bounded_foldWhile_runs (M:=ofFun assignmentPayload) (g:=assignmentAdvance)
+    (c₀:=fun x => x.1.2.2) ho' assignmentPayload E 1 E B (E+2) hL hR hY hB
   have hfinite := cluster_runs x
   obtain ⟨T,S,he⟩ := hfinite
   have hEq : ys.foldl (fun a p => assignmentAdvance a p (assignmentPayload p)) x.1.2.2 = clusterValue x := by
     exact hr.unique he
   have hf := hprefix ys List.prefix_rfl
   rw [hEq] at hr hf
-  exact ⟨hr.mono htime (by dsimp [B]; omega),hf⟩
+  exact ⟨hr.mono (by omega) (by dsimp [B]; omega),hf⟩
 
 #print axioms increment_bound
 #print axioms cluster_runs_bounded
@@ -214,7 +211,6 @@ private theorem color_prefix (xs : List ClusterInput) (z : TableData) (Q b : Nat
     (fun a k => a.length = z.length ∧ mass a ≤ 2^k) z b Q ⟨rfl,hz⟩
     (fun y hy a k ha => by
       refine ⟨(convolution_length (cap y.1.1,y.1.2.1,a,clusterValue y)).trans ha.1,?_⟩
-      change mass (colorAdvance a y (clusterValue y)) ≤ 2^(k+Q)
       rw [Nat.pow_add]
       exact (convolution_mass (cap y.1.1,y.1.2.1,a,clusterValue y)).trans (Nat.mul_le_mul ha.2 (h y hy)))
 
@@ -273,17 +269,13 @@ theorem color_runs_bounded (P : Nat → Nat) (hP : ∀ (x : ClusterInput) (b : M
     have hs := len_of_mass _ _ h.2
     rw [h.1] at hs
     exact (EncodedSize.size_le_len _).trans hs
-  have hr := foldWhile_runs (M:=cluster) (g:=colorAdvance) (c₀:=colorInitial) ho
-    (fun _ => 2*E) clusterValue E F (2*E+B+3) (fun y hy => (hcluster y hy).1) hY hF
-  have ht : (ys.map (fun _ => 2*E+1)).sum ≤ E*(2*E+1) := by
-    rw [List.map_const',List.sum_replicate]
-    change ys.length*(2*E+1) ≤ E*(2*E+1)
-    exact Nat.mul_le_mul_right _ hL
+  have hr := bounded_foldWhile_runs (M:=cluster) (g:=colorAdvance) (c₀:=colorInitial) ho
+    clusterValue E (2*E) E F (2*E+B+3) hL (fun y hy => (hcluster y hy).1) hY hF
   obtain ⟨T,S,hfinite⟩ := colorTable_runs x hOK
   have he := hr.unique hfinite
   have hf := hprefix ys List.prefix_rfl
   rw [he] at hr hf
-  exact ⟨hr.mono ht (by dsimp [B,F,Q]; omega),hf⟩
+  exact ⟨hr.mono le_rfl (by dsimp [B,F,Q]; omega),hf⟩
 
 private theorem abs_sum_le_mass (xs : TableData) : xs.sum.natAbs ≤ mass xs := by
   induction xs with

@@ -45,7 +45,7 @@ private theorem split_linear_sum (ts : List LinearTerm) (axis : Nat) (x : Nat â†
   congr 1
   apply List.map_congr_left
   intro t _
-  by_cases hd : t.degree[axis]?.getD 0 = 0 <;> cases hx : x t.varId <;> simp [List.getElem!_eq_getElem?_getD,hd,hx]
+  by_cases hd : t.degree[axis]?.getD 0 = 0 <;> cases x t.varId <;> simp [List.getElem!_eq_getElem?_getD,hd]
 
 theorem linearParts_atOne (p : Prepared) (eta : Hints) (axis : Nat)
     (i : Incidence) (x : Nat â†’ Bool) :

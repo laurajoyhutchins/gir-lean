@@ -12,10 +12,6 @@ open Groundwork GIR.Geography GIR.Counting GIR.RobustRetrieval
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 4096
 
-private theorem radix_size_poly : ∃ P : Nat → Nat, PB P ∧ Monotone P ∧
-    ∀ q : PreparedOutput, size (radices q) ≤ P (size q) :=
-  EncodedSize.poly_size_bound radices_poly
-
 private theorem physical_mono {q : PreparedOutput} {A B : Nat} (h : PhysicalDimensions q A) (hAB : A ≤ B) : PhysicalDimensions q B := by
   refine ⟨h.1.trans hAB,?_⟩
   intro i hi
@@ -25,15 +21,19 @@ private theorem physical_mono {q : PreparedOutput} {A B : Nat} (h : PhysicalDime
 
 /-- The same preparation input that is consumed by the actual leaf gives
 all physical dimensions required by the prepared counter. -/
-theorem uniform_physical_dimensions (C : Nat) :
-    ∃ K d : Nat, ∃ H : Nat → Nat, SublinearExponent H ∧
+theorem scheduled_dimensions_subexponential (C : Nat) :
+    UniformSubexponentialResources fun bound =>
       ∀ x : PolyTPreparationRun.Input,
-        x.2.1.length ≤ C*(scheduleScale x.1.length)^4*x.1.length →
-        validGraph x.2.1.length (x.2.2.map (List.map Prod.fst)) = true →
-        PhysicalDimensions (PolyTPreparationRun.expected x) (K*(size x+2)^d*2^(H x.1.length)) := by
-  obtain ⟨B,hB,hb⟩ := PolyTPreparationRun.budget_polynomial
+        PolyTPreparationRun.reducedVariableCount x ≤
+          C * (scheduleScale (PolyTPreparationRun.originalVariableCount x))^4 *
+            PolyTPreparationRun.originalVariableCount x →
+        validGraph (PolyTPreparationRun.reducedVariableCount x)
+          ((PolyTPreparationRun.reducedFormula x).map (List.map Prod.fst)) = true →
+        PhysicalDimensions (PolyTPreparationRun.expected x)
+          (bound (PolyTPreparationRun.originalVariableCount x) (size x + 2)) := by
+  obtain ⟨B,hB,hb⟩ := PolyTPreparationRun.preparationBudget_polynomial
   obtain ⟨c,hc⟩ := hB
-  obtain ⟨P,hP,mP,hp⟩ := radix_size_poly
+  obtain ⟨P,hP,mP,hp⟩ := EncodedSize.poly_size_bound radices_poly
   let Q := fun n : Nat => c*(n+1)^c
   have hQ : PB Q := (PB.const c).mul ((PB.id'.add (PB.const 1)).pow c)
   have mQ : Monotone Q := fun a b hab => Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (Nat.add_le_add_right hab 1) _)
@@ -64,6 +64,5 @@ theorem uniform_physical_dimensions (C : Nat) :
   apply physical_mono hphys
   exact hbound.trans ((hd Z).trans (polynomial_exponential_sum d d (size x) (J n)))
 
-
-#print axioms uniform_physical_dimensions
+#print axioms scheduled_dimensions_subexponential
 end GIR.Complexity.PolyTDenseTraversal

@@ -131,7 +131,7 @@ private theorem domain_lengths (ds : List (List Int)) (K : Nat)
     exact Nat.mul_le_mul (h d (by simp)) (ih (fun e he => h e (List.mem_cons_of_mem _ he)))
 
 private theorem domains_width (p : Prepared) : (hintDomains p).length = p.blocks.length*p.keys.length := by
-  simp [hintDomains,List.length_flatMap,List.map_map,Function.comp_def,List.map_const',Nat.mul_comm]
+  simp [hintDomains,List.length_flatMap,List.map_const',Nat.mul_comm]
 
 private theorem domains_packet (p : Prepared) (h : ∀ b ∈ p.blocks, b.length ≤ 2^(2*p.placement.k)) :
     (hintDomains p |>.map List.length).prod ≤ 2^(p.blocks.length*(p.keys.length*packetWidth p.placement.k)) := by
@@ -326,7 +326,7 @@ private theorem physical_of_schedule_bounds (q : PreparedOutput) (C n N : Nat)
   refine ⟨(hD q.2 hc i hi').trans hPow,?_⟩
   intro j hj
   have hcl : clusterWidth q i j ≤ J :=
-    (hCluster i hi j hj).trans ((Nat.add_le_add hP.1 (scheduledSlack_le n)).trans (Nat.le_add_right _ _))
+    (hCluster i hi j hj).trans ((Nat.add_le_add_right hP.1 _).trans (Nat.le_add_right _ _))
   exact ⟨hcl.trans ((Nat.le_of_lt Nat.lt_two_pow_self).trans h2), clusterVisits_bound _ J hJ hcl⟩
 
 private theorem scheduled_width_color (r N : Nat) (f : GIR.CNF.Formula)
@@ -383,7 +383,6 @@ private theorem scheduled_cluster_bound (r N : Nat) (f : GIR.CNF.Formula)
   change j < colorCount q at hj
   rw [hw] at hi
   rw [hg] at hj
-  change clusterWidth q i j ≤ _
   rw [clusterWidth_eq p c i j]
   exact hs.balanced i hi j hj
 

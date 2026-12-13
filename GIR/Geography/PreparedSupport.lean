@@ -52,7 +52,7 @@ private theorem copy_member (p : Placement) (c : List Slot) (hc : c ∈ copies p
 
 /-- The two possible colors of any occupied slot in a copy on one axis. -/
 theorem occupied_slot_two_colors (g k n : Nat) (rows : List (List Nat))
-    (hg : 2 ≤ g) (hk : 0 < k) (hv : validGraph n rows = true)
+    (hg : 2 ≤ g) (_hk : 0 < k) (hv : validGraph n rows = true)
     (c : List Slot) (hc : c ∈ copies (place g k n rows)) (s t : Slot)
     (hs : s ∈ c) (ht : t ∈ c) (a : Nat) (ha : a < 2*k) :
     (place g k n rows).variables[t.edge.2]![a]! = (place g k n rows).predicates[s.edge.1]![a]! ∨
@@ -72,7 +72,7 @@ theorem occupied_slot_two_colors (g k n : Nat) (rows : List (List Nat))
 
 /-- A nonzero occupied-copy coefficient obeys the quantitative geography bound. -/
 theorem occupied_coefficient_distance {p q : Nat} (par : Parameters p q)
-    (g n : Nat) (rows : List (List Nat)) (hg : 2 ≤ g) (hk : 0 < par.k)
+    (g n : Nat) (rows : List (List Nat)) (hg : 2 ≤ g) (_hk : 0 < par.k)
     (hv : validGraph n rows = true) (c : List Slot) (hc : c ∈ copies (place g par.k n rows))
     (s t : Slot) (hs : s ∈ c) (ht : t ∈ c) (hn : GIR.Linear.coefficient s.mask t.mask par.d ≠ 0) :
     q*distance (place g par.k n rows).predicates[s.edge.1]!
@@ -327,7 +327,7 @@ theorem copies_nonempty (p : Placement) (c : List Slot) (hc : c ∈ copies p) :
 /-- Actual copy labels route each slot to its left or right cluster according
 to the slot mask, not merely to an unspecified pair of clusters. -/
 theorem occupied_slot_side (g k n : Nat) (rows : List (List Nat))
-    (hg : 2 ≤ g) (hk : 0 < k) (hv : validGraph n rows = true)
+    (hg : 2 ≤ g) (_hk : 0 < k) (hv : validGraph n rows = true)
     (c : List Slot) (hc : c ∈ copies (place g k n rows)) (s t : Slot)
     (hs : s ∈ c) (ht : t ∈ c) (axis : Nat) (ha : axis < 2*k) :
     (place g k n rows).variables[t.edge.2]![axis]! =

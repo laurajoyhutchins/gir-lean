@@ -1,3 +1,4 @@
+import GIR.Complexity.Composition.PolyTVisitComposition
 import GIR.Complexity.Composition.PolyTDenseTraversal
 import GIR.Complexity.Polynomial.PolyTContractionTable
 import GIR.Complexity.Representation.PolyTDenseReadout
@@ -219,8 +220,8 @@ theorem cluster_runs (x : ClusterInput) : ∃ T S, cluster.Runs x T S
   obtain ⟨X,hX⟩ := GIR.finiteBound size ys
   obtain ⟨S,hS⟩ := GIR.finiteBound (fun y : AssignmentCursor => max (size y) (size (assignmentPayload y))+1) ys
   obtain ⟨B,hB⟩ := GIR.prefixBound (fun a y => assignmentAdvance a y (assignmentPayload y)) size ys x.1.2.2
-  have hr := foldWhile_runs (M:=ofFun assignmentPayload) (g:=assignmentAdvance) (c₀:=fun x => x.1.2.2)
-    ho' (fun _ => 1) assignmentPayload X B S
+  have hr := bounded_foldWhile_runs (M:=ofFun assignmentPayload) (g:=assignmentAdvance)
+    (c₀:=fun x => x.1.2.2) ho' assignmentPayload ys.length 1 X B S le_rfl
     (fun y hy => (ofFun_runs assignmentPayload y).mono le_rfl (hS y hy)) hX hB
   have he : ys.foldl (fun a y => assignmentAdvance a y (assignmentPayload y)) x.1.2.2 =
       clusterWith (tableAlgebra x.1) (scheme x.1.1) (eta x.1.1) (gamma x.1.1)
@@ -254,8 +255,8 @@ theorem colorTable_runs (x : ColorInput) (h : BuffersOK x) : ∃ T S,
   obtain ⟨X,hX⟩ := GIR.finiteBound size ys
   obtain ⟨T,S,hS⟩ := finiteRuns cluster ys clusterValue (fun y _ => cluster_runs y)
   obtain ⟨B,hB⟩ := GIR.prefixBound (fun z y => colorAdvance z y (clusterValue y)) size ys (colorInitial x)
-  have hr := foldWhile_runs (M:=cluster) (g:=colorAdvance) (c₀:=colorInitial) ho
-    (fun _ => T) clusterValue X B S hS hX hB
+  have hr := bounded_foldWhile_runs (M:=cluster) (g:=colorAdvance) (c₀:=colorInitial) ho
+    clusterValue ys.length T X B S le_rfl hS hX hB
   have hi := (algebra_related (cap x.1) (axis x.1) x.2.1 x.2.2 h.1 h.2).constant (scheme x.1).width 1
   have hf : Related (cap x.1) (axis x.1)
       ((List.range (colors x)).foldl (fun z i => colorAdvance z (x,i) (clusterValue (x,i))) (colorInitial x))
@@ -273,7 +274,7 @@ theorem colorTable_runs (x : ColorInput) (h : BuffersOK x) : ∃ T S,
 /-- One concrete contraction, on the exact prepared data produced by
 preparation. The result is the original signed owned coefficient sum.
 No contraction function or cluster table is a premise. -/
-theorem runs_exact (p : Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask)
+theorem contraction_returns_owned_sum (p : Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask)
     (hn : p.keys.Nodup) (hk : ∀ u ∈ p.keys, weight u ≤ p.d) :
     let x : ContractInput := (((((encodePrepared p,c),e),i),g),m)
     ∃ T S, machine.Runs x T S (specification p c x) := by
@@ -305,5 +306,5 @@ theorem runs_exact (p : Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask
 #print axioms alloc_runs
 #print axioms cluster_runs
 #print axioms colorTable_runs
-#print axioms runs_exact
+#print axioms contraction_returns_owned_sum
 end GIR.Complexity.PolyTContractionRun

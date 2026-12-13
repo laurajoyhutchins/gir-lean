@@ -19,9 +19,10 @@ private def catalog (modules : Array Name) (env : Environment) : Array Name := I
   let mut selected : Std.HashSet Name := {}
   for m in modules do
     selected := selected.insert m
+  let moduleNames := env.header.moduleNames
   return env.constants.fold (fun acc n _ =>
-    match owner env n with
-    | some m => if selected.contains m then acc.push n else acc
+    match env.getModuleIdxFor? n with
+    | some idx => if selected.contains moduleNames[idx.toNat]! then acc.push n else acc
     | none => acc) (#[] : Array Name)
 
 private def refs (c : ConstantInfo) : Array Name := Id.run do

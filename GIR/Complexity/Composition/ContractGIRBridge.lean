@@ -62,40 +62,7 @@ theorem count_eq (F : CNF) : rawCount (girInput F) = cnfCount F := by
   change ((GIR.RobustRetrieval.words F.n).filter p).length = ((assignments F.n).filter p).length
   rw [← List.toFinset_card_of_nodup hw,← List.toFinset_card_of_nodup ha,he]
 
-/-- The existing functional theorem's syntax and the contract syntax
-preserve the same ordered clauses, literal signs and ambient dimension. -/
-def asContract {n : Nat} (F : RawCNF n) : CNF :=
-  ⟨n,F.map (List.map fun l => (l.variable,l.positive))⟩
-
-theorem asContract_girInput (F : CNF) : asContract (girInput F) = F := by
-  rcases F with ⟨n,cs⟩
-  simp [asContract,girInput,List.map_map,Function.comp_def]
-
-/-- The final acceptance theorem reduced to a GIR body execution theorem
-and the concrete machine refinement. The body obligation uses the actual
-rawCount specification already proved for uniformRun, not a new count.
-The raw parser, wide branch and resource overhead are discharged. -/
-theorem accepts_of_gir_runs
-    (body : Stepped Raw Nat) (theMachine : Program)
-    (K d c : Nat) (f g : Nat → Nat)
-    (hf : SublinearExponent f) (hg : SublinearExponent g)
-    (girRuns : ∀ n (F : RawCNF n), (∀ C ∈ F, C.length ≤ 3) →
-      ∃ T S : Nat, body.Runs (n,toGIR F) T S (rawCount F) ∧
-        T ≤ K*(n+(encodeCNF (asContract F)).length+3)^d*2^(f n) ∧
-        S ≤ K*(n+(encodeCNF (asContract F)).length+3)^d*2^(g n))
-    (lower : ∀ (F : CNF) (T S b : Nat),
-      (counter body).Runs (encodeCNF F) T S b →
-      HaltsWithin theMachine (encodeCNF F) (encodeAnswer b)
-        (c*(T+1)*((encodeCNF F).length+S+1)^c)) :
-    Accepts theMachine := by
-  refine accepts_of_body_runs body theMachine K d c f g hf hg ?_ lower
-  intro F hw
-  have h := girRuns F.n (girInput F) (gir_width F hw)
-  rw [asContract_girInput,input_eq,count_eq] at h
-  exact h
-
 #print axioms input_eq
 #print axioms gir_width
 #print axioms count_eq
-#print axioms accepts_of_gir_runs
 end GIR.Complexity.ContractGIRBridge
