@@ -14,7 +14,7 @@ set_option maxHeartbeats 1000000
 set_option maxRecDepth 4096
 
 private theorem mass_zero (n : Nat) : mass (List.replicate n (0:Int)) = 0 := by
-  simp [mass,List.sum_replicate_nat]
+  simp [mass]
 
 /-- The increment charged by an assignment can be observed by running
 that *same* transition on a fresh zero buffer. Even a truncated table is
