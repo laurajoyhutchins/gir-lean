@@ -12,7 +12,7 @@ REVIEWED = {
     "GIR/Complexity/Composition/PolyTFinalTheorem.lean": {
         "exists_subexponential_countSAT": "main theorem",
         "theMachine_accepts": "theorem",
-        "concrete_lowering": "proposition",
+        "wordCounter_compiles_with_polynomial_overhead": "proposition",
         "theMachine": "noncomputable witness",
     },
     "GIR/Counting/ModelCountEquality.lean": {
@@ -30,20 +30,20 @@ REVIEWED = {
         "hint_split": "lemma",
     },
     "GIR/Geography/Certification.lean": {
-        "scheduled_scheme_valid": "theorem",
+        "scheduledPrepared_schemeValid": "theorem",
     },
     "GIR/SAT/OccurrenceMultiplicity.lean": {
-        "occurrence_count_preserving": "theorem",
+        "models_length_eq_unusedFactor_mul_reducedLength": "theorem",
         "reduce_unused_exact": "proposition",
     },
     "GIR/Complexity/Composition/PolyTUniformHost.lean": {
-        "host_bound": "lemma",
-        "uniform_host_result": "proposition",
+        "host_cost_le": "lemma",
+        "exists_tm_outputsInTime_uniform": "proposition",
     },
     "GIR/Complexity/Composition/PolyTContractCounter.lean": {
         "wordCounter": "executable construction",
-        "wordCounter_wide": "proposition",
-        "wordCounter_narrow": "proposition",
+        "wordCounter_exact_above_width3": "proposition",
+        "wordCounter_exact_subexponential_on_width3": "proposition",
     },
     "GIR/Complexity/Composition/Acceptance.lean": {
         "accepts_of_runs": "proposition",
