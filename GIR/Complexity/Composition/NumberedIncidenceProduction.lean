@@ -36,7 +36,7 @@ def termData_numbered : NumberedPolyTWitness termData := by
   exact (NumberedPolyTWitness.cond' (NumberedPolyTWitness.beq' hc (NumberedPolyTWitness.const 0)) (NumberedPolyTWitness.const none) hsome).congr
     (fun p => by
       unfold termData; dsimp only
-      cases h : GIR.Linear.coefficient p.2.2.1 p.2.2.2.2.2.2.2 p.2.2.2.1 == 0 <;> simp [h])
+      cases GIR.Linear.coefficient p.2.2.1 p.2.2.2.2.2.2.2 p.2.2.2.1 == 0 <;> simp)
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
