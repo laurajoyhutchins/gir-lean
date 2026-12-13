@@ -1,6 +1,6 @@
 """Regression checks for the branch-independent focused selector."""
 import unittest
-from focused_targets import select, affected_consumers
+from girtools.focused import select, affected_consumers
 
 
 class FocusedTargets(unittest.TestCase):
@@ -9,15 +9,15 @@ class FocusedTargets(unittest.TestCase):
                       probe, lambda deleted: importers)
 
     def test_contract_targets(self):
-        self.assertEqual(self.targets([("M", "research/contract/FrozenContract.lean"),
-                                      ("M", "research/contract/CounterTests.lean")]),
-                         ["CounterTests", "FrozenContract"])
-        self.assertEqual(affected_consumers(["FrozenContract"], {
-            "FrozenContract": "def input := 0\n",
-            "ContractInput": "import FrozenContract\ndef parse := input\n",
-            "CounterTests": "import ContractInput\n#guard parse == 0\n",
-            "GIR.Complexity.Final": "import ContractInput\ntheorem ok : True := trivial\n",
-        }), ["ContractInput", "CounterTests", "FrozenContract", "GIR.Complexity.Final"])
+        self.assertEqual(self.targets([("M", "GIR/Contract/Specification.lean"),
+                                      ("M", "GIRTests/Contract/Counter.lean")]),
+                         ["GIR.Contract.Specification", "GIRTests.Contract.Counter"])
+        self.assertEqual(affected_consumers(["GIR.Contract.Specification"], {
+            "GIR.Contract.Specification": "def input := 0\n",
+            "GIR.Contract.Encoding": "import GIR.Contract.Specification\ndef parse := input\n",
+            "GIRTests.Contract.Counter": "import GIR.Contract.Encoding\n#guard parse == 0\n",
+            "GIR.Complexity.Final": "import GIR.Contract.Encoding\ntheorem ok : True := trivial\n",
+        }), ["GIR.Complexity.Final", "GIR.Contract.Encoding", "GIR.Contract.Specification", "GIRTests.Contract.Counter"])
 
     def test_reverse_dependencies(self):
         sources = {
