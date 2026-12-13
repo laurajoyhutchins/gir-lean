@@ -1,5 +1,5 @@
 import unittest
-from girtools.policy import classify, execution_part, requires_kernel, inspection_required
+from girtools.policy import classify, execution_part, requires_kernel, inspection_required, requires_clean_replay
 
 def decision(paths, before="", after=""):
     return requires_kernel(paths, lambda _: (before, after))
@@ -43,8 +43,23 @@ class ScopeTests(unittest.TestCase):
         self.assertFalse(inspection_required(["GIR/CNF/Basic.lean", "README.md"]))
         self.assertTrue(decision(["scripts/girtools/policy.py"]))
 
+    def test_clean_replay_routing(self):
+        def clean(*paths):
+            return requires_clean_replay(paths, lambda _: ("", ""))
+        self.assertFalse(clean("GIR/Counting/X.lean", "GIRTests/Geographic.lean", "README.md"))
+        self.assertFalse(clean("GIR.lean", "GIRTests.lean"))
+        for path in ("GIR/Contract/Specification.lean",
+                     "GIR/Complexity/Composition/Acceptance.lean",
+                     "GIR/Complexity/Composition/PolyTFinalTheorem.lean",
+                     "vendor/anthropic/ToTuring/X.lean", "lean-toolchain",
+                     "lake-manifest.json", "lakefile.lean", "scripts/girtools/replay.py",
+                     ".github/workflows/kernel.yml", "unknown"):
+            with self.subTest(path=path):
+                self.assertTrue(clean("GIR/Counting/X.lean", path))
+
     def test_missing_base_is_full(self):
         self.assertTrue(classify("", "HEAD"))
+        self.assertTrue(classify("", "HEAD", clean=True))
         self.assertTrue(classify("0"*40, "HEAD"))
 
 if __name__ == "__main__":
