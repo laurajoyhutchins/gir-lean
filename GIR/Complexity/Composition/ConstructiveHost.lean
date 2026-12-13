@@ -12,7 +12,7 @@ import GIR.Complexity.Composition.NumberedPolyTWitness
 import GIR.Complexity.Composition.PolyTFinalTheorem
 
 namespace GIR.Complexity.ConstructiveHost
-open Groundwork Groundwork.TM Groundwork.TM.Host Turing GIR.Contract.V1 Stepped
+open Groundwork Groundwork.TM Groundwork.Host Turing GIR.Contract.V1 Stepped
 open PolyTContractCounter ContractAnswer
 
 /-- Compiler output for an already named typed machine with word output.
@@ -45,8 +45,9 @@ def Witness.ofNumbered {M : Stepped Word Word} (w : NumberedStepped M) :
     initLabels := w.init.labels, stepLabels := w.step.labels,
     markerLabels := marker.labels, resultLabels := w.out.labels }
 
-def host {M : Stepped Word Word} (w : Witness M) : FrIO :=
-  ResultHost.prog w.init.fragment w.step.fragment w.marker.fragment w.result.fragment
+def host {M : Stepped Word Word} (w : Witness M) : FrIO := by
+  letI : Enc M.σ := w.enc
+  exact ResultHost.prog w.init.fragment w.step.fragment w.marker.fragment w.result.fragment
 
 def hostLabels {M : Stepped Word Word} (w : Witness M) : LabelCode (host w).Λ :=
   LabelCode.resultHost w.initLabels w.stepLabels w.markerLabels w.resultLabels
@@ -136,6 +137,9 @@ theorem host_within {M : Stepped Word Word} (w : Witness M) :
     have gi := mI (show len x ≤ 3*n+2 by rw [len_bools]; dsimp [n]; omega)
     have go := mO hinit
     have gr := mR hfin
+    change tI (len x) ≤ tI (3*n+2) at gi
+    change tO (len (M.init x)) ≤ tO (L n) at go
+    change tR (len s') ≤ tR (L n) at gr
     have hq := hc n
     change Q n ≤ c*(n+1)^c at hq
     have hG : G n ≤ c*(n+1)^c := by
@@ -146,12 +150,15 @@ theorem host_within {M : Stepped Word Word} (w : Witness M) :
     change (ResultHost.prog Pi Ps Po Pr).Within _ (c*(T+1)*(n+1)^c) _ ∧
       (wd (some b)).length ≤ c*(T+1)*(n+1)^c
     refine ⟨h.mono ?_, ?_⟩
-    · rw [he]
+    · change 4*x.length+3 + (tI (len x) + (3*len (M.init x)+3+tO (len (M.init x)))) +
+        (T * (1 + (tS (L n) + (3 * L n + 3 + tO (L n)))) + 1) +
+        tR (len s') + 1 ≤ c*(T+1)*(n+1)^c
+      rw [he]
       dsimp [Q] at hq
       dsimp [G,K] at hG hm hq
       have hlen := len_bools x
       have hinit' := hL (M.init x) hi
-      dsimp [n, L] at *
+      dsimp [tI, tS, tO, tR, n, L] at *
       omega
     · have hs := hlenR s'
       rw [hout] at hs
@@ -223,17 +230,20 @@ def wordCounterNumbered
   letI : Carried concreteCounter.σ := concrete.carried
   letI : Enc wide.σ := fallback.enc
   letI : Carried wide.σ := fallback.carried
+  letI : Enc WideState := fallback.enc
+  letI : Carried WideState := fallback.carried
   letI : Enc wordCounter.σ := inferInstanceAs (Enc (concreteCounter.σ ⊕ WideState))
   letI : Carried wordCounter.σ := inferInstanceAs (Carried (concreteCounter.σ ⊕ WideState))
   refine { enc := inferInstance, carried := inferInstance, init := ?_, step := ?_, out := ?_ }
   · let hi := comp concrete.init entryW
-    let hw := comp fallback.init parseW
-    let hn := comp narrowW parseW
+    let hw : NumberedPolyTWitness (fun w : Word => (wide.init (parse w) : WideState)) :=
+      comp fallback.init parseW
+    let hn : NumberedPolyTWitness (fun w : Word => narrow (parse w)) := comp narrowW parseW
     change NumberedPolyTWitness (fun w : Word =>
       if narrow (parse w) then (Sum.inl (concreteCounter.init (entry w)) : concreteCounter.σ ⊕ WideState)
       else .inr (wide.init (parse w)))
     exact (cond' hn (inl' hi) (inr' hw)).congr
-      (fun w => by cases narrow (parse w) <;> rfl)
+      (fun w => by cases he : narrow (parse w) <;> simp [he] <;> rfl)
   · change NumberedPolyTWitness (fun s : concreteCounter.σ ⊕ WideState =>
       s.elim (fun a => (Sum.inl (concreteCounter.step a) : concreteCounter.σ ⊕ WideState))
         (fun b => .inr (wide.step b)))

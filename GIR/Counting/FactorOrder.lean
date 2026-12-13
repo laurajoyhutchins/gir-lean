@@ -122,7 +122,7 @@ theorem taggedMasks_flatten (groups : List (List α)) :
   induction groups with
   | nil => rfl
   | cons g gs ih =>
-    simp only [List.flatten_cons,taggedMasks_append,ih,List.map_cons,choiceWords,List.map_flatMap,List.map_map,Function.comp_def]
+    simp only [List.flatten_cons,taggedMasks_append,ih,List.map_cons,GIR.cartesianWords,List.map_flatMap,List.map_map,Function.comp_def]
 
 theorem map_fst_eq_of_mem_taggedMasks (xs : List α) (zs : List (α × Bool)) (hz : zs ∈ taggedMasks xs) :
     zs.map Prod.fst = xs := by

@@ -25,8 +25,8 @@ def comp {f : β → γ} {g : α → β} (hf : NumberedPolyTWitness f)
     (hg : NumberedPolyTWitness g) : NumberedPolyTWitness (fun x => f (g x)) :=
   ⟨PolyTWitness.comp hf.witness hg.witness, sum hg.labels hf.labels⟩
 
-private def swapCode : LabelCode swapF.Λ := sum (sum (sum move move) move) move
-private def consCode : LabelCode consF.Λ :=
+def swapCode : LabelCode swapF.Λ := sum (sum (sum move move) move) move
+def consCode : LabelCode consF.Λ :=
   sum (sum (sum (sum (sum move move) unit) move) move) unit
 
 def prodMk {f : α → β} {g : α → γ} (hf : NumberedPolyTWitness f)
@@ -43,7 +43,7 @@ def congr {f g : α → β} (w : NumberedPolyTWitness f) (h : ∀ x, f x = g x) 
   ⟨w.witness.congr h, w.labels⟩
 
 
-private def unconsCode : LabelCode unconsF.Λ :=
+def unconsCode : LabelCode unconsF.Λ :=
   sum (sum (sum (sum (sum unit move) move) unit) move) move
 
 def fst {f : α → β × γ} (hf : NumberedPolyTWitness f) :
