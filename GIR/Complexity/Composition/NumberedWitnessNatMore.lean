@@ -217,8 +217,8 @@ def takeWhile {f : α → β → Bool} {l : α → List β}
     intro x c e he
     have := (len_le_of_mem he).trans (hls x)
     cases f x e
-    · simp only [cond_false, len_nil]; omega
-    · simp only [cond_true, len_cons]; omega
+    · simp only [Bool.cond_false, len_nil]; omega
+    · simp only [Bool.cond_true, len_cons]; omega
   exact h.congr fun x => by induction l x with
     | nil => rfl
     | cons e r ih =>
