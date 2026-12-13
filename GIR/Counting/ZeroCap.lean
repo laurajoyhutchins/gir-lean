@@ -50,7 +50,9 @@ private theorem zeroCap_term (s : Scheme I H) (h : SchemeValid s n 0 f)
     (i : I) (hi : i ∈ s.incidences) (t : LinearTerm) (ht : t ∈ s.terms i) :
     t.degree.length = s.width ∧ t.degree.sum ≤ 0 := by
   have hb : (s.incidences.map (incidenceMaxTotalDegree s)).sum ≤ 0 := by
-    simpa [incidenceMaxTotalDegree] using h.degreeBudget
+    have hd := h.degreeBudget
+    change (s.incidences.map (incidenceMaxTotalDegree s)).sum ≤ s.width * 0 at hd
+    simpa only [Nat.mul_zero] using hd
   have hm : incidenceMaxTotalDegree s i ∈ s.incidences.map (incidenceMaxTotalDegree s) :=
     List.mem_map.mpr ⟨i,hi,rfl⟩
   have aux (xs : List Nat) (k : Nat) (hk : k ∈ xs) : k ≤ xs.sum := by
@@ -64,7 +66,7 @@ private theorem zeroCap_term (s : Scheme I H) (h : SchemeValid s n 0 f)
       · have := ih hk
         omega
   exact ⟨(h.markers i hi t ht).1,
-    (term_totalDegree_le_incidenceMaxTotalDegree s i t ht).trans ((aux _ _ hm).trans hb)⟩
+    Nat.le_trans (term_totalDegree_le_incidenceMaxTotalDegree s i t ht) (Nat.le_trans (aux _ _ hm) hb)⟩
 
 private theorem zeroCap_product (w a : Nat) (xs : List α) (g : α → Poly)
     (hg : ∀ z ∈ xs, DegreeBounds w a 0 0 (g z)) :
