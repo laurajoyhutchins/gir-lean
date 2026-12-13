@@ -39,14 +39,14 @@ def toNat {f : α → ℤ} (hf : NumberedPolyTWitness f) :
     NumberedPolyTWitness (fun x => (f x).toNat) := by
   let h := cond' (sgn' hf) (const 0) (natAbs hf)
   refine h.congr fun x => ?_
-  by_cases h0 : f x < 0 <;> simp only [PolyT.sgn, h0, decide_true, decide_false, cond_true, cond_false] <;> omega
+  by_cases h0 : f x < 0 <;> simp only [PolyT.sgn, h0, decide_true, decide_false, Bool.cond_true, Bool.cond_false] <;> omega
 
 def negZ {f : α → ℤ} (hf : NumberedPolyTWitness f) :
     NumberedPolyTWitness (fun x => - f x) := by
   let h := mkZ' (not' (sgn' hf)) (natAbs hf)
   refine h.congr fun x => ?_
   by_cases h0 : f x < 0 <;>
-    simp only [PolyT.sgn, PolyT.mkZ, h0, decide_true, decide_false, Bool.not_true, Bool.not_false, cond_true, cond_false] <;> omega
+    simp only [PolyT.sgn, PolyT.mkZ, h0, decide_true, decide_false, Bool.not_true, Bool.not_false, Bool.cond_true, Bool.cond_false] <;> omega
 
 def addZ {f g : α → ℤ} (hf : NumberedPolyTWitness f) (hg : NumberedPolyTWitness g) :
     NumberedPolyTWitness (fun x => f x + g x) := by
