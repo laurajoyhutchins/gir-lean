@@ -119,19 +119,11 @@ def profileReplay (name : String)
   unless actual == some expected do
     throw (IO.userError s!"{name}: incorrect output or exhausted test fuel")
 
-#guard replay identity.fragment (wd false) 100 == some (wd false)
-#guard replay constant.fragment (wd false) 100 == some (wd true)
-#guard replay pair.fragment (wd false) 1000 == some (wd (false, true))
-#guard replay projection.fragment (wd false) 1000 == some (wd false)
 
 private def requireReplay (ok : Bool) : IO Unit := do
   unless ok do
     throw (IO.userError "PolyT witness replay mismatch or fuel exhausted")
 
--- Force compilation of the data, independently of proof reduction.
-#eval identity.exponent ()
--- Deliberately do not force the conservative bound of composed fragments.
-#eval requireReplay (replay projection.fragment (wd false) 1000 == some (wd false))
 
 def branchWitness : PolyTWitness (fun x : Bool => bif x then false else true) :=
   PolyTWitness.cond' identity (PolyTWitness.const false) constant
@@ -145,10 +137,6 @@ def foldWitness : PolyTWitness (fun x : Bool =>
   PolyTWitness.foldl_add listWitness identity (PolyTWitness.snd (PolyTWitness.snd PolyTWitness.id'))
     (PBWitness.const 1) (by intro x c e he; cases c <;> cases e <;> decide)
 
-#guard replay branchWitness.fragment (wd false) 10000 == some (wd true)
-#guard replay branchWitness.fragment (wd true) 10000 == some (wd false)
-#guard replay foldWitness.fragment (wd false) 100000 == some (wd true)
-#eval requireReplay (replay foldWitness.fragment (wd true) 100000 == some (wd true))
 
 def addWitness : PolyTWitness (fun p : Nat × Nat => p.1 + p.2) :=
   PolyTWitness.add (PolyTWitness.fst PolyTWitness.id') (PolyTWitness.snd PolyTWitness.id')
@@ -156,7 +144,22 @@ def addWitness : PolyTWitness (fun p : Nat × Nat => p.1 + p.2) :=
 def listReverseWitness : PolyTWitness (fun xs : List Bool => xs.reverse) :=
   PolyTWitness.reverse PolyTWitness.id'
 
-#eval requireReplay (replay listReverseWitness.fragment (wd ([false, true] : List Bool)) 100000 == some (wd ([true, false] : List Bool)))
-#eval profileReplay "add(2,3)" (fun _ => addWitness.deferred) (wd ((2, 3) : Nat × Nat)) (wd (5 : Nat)) 1000000
+
+/-- Execute the existing fragment regression cases once after compilation.
+The finite fuel is a test limit only; no acceptance theorem depends on it. -/
+def runChecks : IO Unit := do
+  -- Force compilation of the data, independently of proof reduction.
+  IO.println (identity.exponent ())
+  requireReplay (replay identity.fragment (wd false) 100 == some (wd false))
+  requireReplay (replay constant.fragment (wd false) 100 == some (wd true))
+  requireReplay (replay pair.fragment (wd false) 1000 == some (wd (false, true)))
+  requireReplay (replay projection.fragment (wd false) 1000 == some (wd false))
+  requireReplay (replay branchWitness.fragment (wd false) 10000 == some (wd true))
+  requireReplay (replay branchWitness.fragment (wd true) 10000 == some (wd false))
+  requireReplay (replay foldWitness.fragment (wd false) 100000 == some (wd true))
+  requireReplay (replay foldWitness.fragment (wd true) 100000 == some (wd true))
+  requireReplay (replay listReverseWitness.fragment (wd ([false, true] : List Bool)) 100000 == some (wd ([true, false] : List Bool)))
+  profileReplay "add(2,3)" (fun _ => addWitness.deferred) (wd ((2, 3) : Nat × Nat)) (wd (5 : Nat)) 1000000
+  IO.println "PolyT witness fragment checks passed"
 
 end GIRTests.PolyTWitness

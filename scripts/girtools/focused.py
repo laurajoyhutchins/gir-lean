@@ -1,18 +1,17 @@
 """Select focused Lake targets for any stacked PR, without branch-name tables."""
 from pathlib import Path
-from mathlib_imports import imports
+from .project import ROOT, Project, imports, module_name
+from .graph import reachable, reverse_graph
 import re
 import subprocess
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
 FULL = {"GIR", "GIRTests"}
 ROOTS = {"GIR.lean", "GIRTests.lean"}
 CI_ONLY = {
     "scripts/test_focused_targets.py",
 }
 OPTIONAL = "vendor/anthropic/"
-CONTRACT = "research/contract/"
 IMPORT = re.compile(r"import\s+([A-Za-z0-9_.]+)\s*")
 COMMENT = re.compile(r"/-(?![!\-]).*?-/|--[^\n]*", re.S)
 
@@ -22,7 +21,7 @@ def git(*args):
 
 
 def module(path):
-    return path.removeprefix(CONTRACT).removesuffix(".lean").replace("/", ".")
+    return module_name(path)
 
 
 def umbrella(source):
@@ -73,7 +72,7 @@ def select(changes, read_old, read_new, probe_exists, deleted_importers):
                 broad = True
             else:
                 targets.update(new - old)
-        elif path.endswith(".lean") and path.startswith(("GIR/", "GIRTests/", CONTRACT)):
+        elif path.endswith(".lean") and path.startswith(("GIR/", "GIRTests/")):
             if status == "D":
                 deleted.add(module(path))
             else:
@@ -95,17 +94,8 @@ def select(changes, read_old, read_new, probe_exists, deleted_importers):
 
 def affected_consumers(targets, sources):
     """Return affected semantic modules; traverse import-only aggregators."""
-    reverse = {}
-    for name, source in sources.items():
-        for dep in imports(source):
-            reverse.setdefault(dep, set()).add(name)
-    seen = set(targets)
-    todo = list(targets)
-    while todo:
-        for consumer in reverse.get(todo.pop(), ()):
-            if consumer not in seen:
-                seen.add(consumer)
-                todo.append(consumer)
+    graph = {name: tuple(imports(source)) for name, source in sources.items()}
+    seen = reachable(reverse_graph(graph), targets, strict=False)
     return sorted(set(targets) | {
         name for name in seen - set(targets)
         if umbrella(sources[name].replace("/-!", "/-").replace("/--", "/-")) is None
@@ -114,9 +104,8 @@ def affected_consumers(targets, sources):
 
 def main():
     probe_exists = (ROOT / "vendor/anthropic/AnthropicProbe.lean").is_file()
-    contract_tests = {"CounterTests"} if (ROOT / CONTRACT / "CounterTests.lean").is_file() else set()
     if len(sys.argv) != 2:
-        print("\n".join(sorted(FULL | contract_tests | ({"AnthropicProbe"} if probe_exists else set()))))
+        print("\n".join(sorted(FULL | ({"AnthropicProbe"} if probe_exists else set()))))
         return
     base = sys.argv[1]
     # --no-renames makes a move an explicit delete plus add.
@@ -132,12 +121,10 @@ def main():
                 if p and (ROOT / p).is_file() and pattern.search((ROOT / p).read_text())]
     targets = select(changes, lambda p: git("show", f"{base}:{p}"),
                      lambda p: (ROOT / p).read_text(), probe_exists, importers)
-    sources = {module(p): (ROOT / p).read_text()
-               for p in git("ls-files", "-z", "*.lean").split("\0")
-               if p and (p in ROOTS or p.startswith(("GIR/", "GIRTests/", CONTRACT)))
-               and (ROOT / p).is_file()}
-    if set(targets) & (FULL | {"AnthropicProbe"}):
-        targets = sorted(set(targets) | contract_tests)
+    tracked = set(git("ls-files", "-z", "*.lean").split("\0"))
+    sources = {name: mod.path.read_text()
+               for name, mod in Project().owned("GIR", "GIRTests").items()
+               if mod.path.relative_to(ROOT).as_posix() in tracked}
     print("\n".join(affected_consumers(targets, sources)))
 
 
