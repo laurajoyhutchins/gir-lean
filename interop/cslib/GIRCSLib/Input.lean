@@ -69,7 +69,9 @@ private theorem raw_dense (φ : Formula) :
 
 theorem raw_frozen (φ : Formula) :
     raw (frozen φ) = (φ.numVars,guardedRaw φ) := by
-  cases h : widthFlag φ <;> simp [frozen,guardedRaw,h,raw_dense,raw]
+  by_cases h : widthFlag φ = true
+  · simpa only [frozen,guardedRaw,if_pos h] using raw_dense φ
+  · simp only [frozen,guardedRaw,if_neg h,raw] <;> rfl
 
 theorem frozen_width (φ : Formula) : GIR.Contract.V1.width3 (frozen φ) := by
   apply (narrow_exact _).mp
@@ -79,7 +81,8 @@ theorem frozen_width (φ : Formula) : GIR.Contract.V1.width3 (frozen φ) := by
   · have hw : ∀ c ∈ φ, c.length ≤ 3 := by
       simpa [widthFlag,List.all_eq_true] using h
     have hd := (CNF.all_length_le_denseRelabel φ).mpr hw
-    simp [h,List.all_eq_true,hd]
+    simp [h,List.all_eq_true]
+    exact hd
   · have h' : widthFlag φ = false := Bool.eq_false_of_not_eq_true h
     simp [h']
 
@@ -98,7 +101,8 @@ theorem satisfiable_frozen (φ : Formula) :
   by_cases hw : widthFlag φ = true
   · have hw' : ∀ c ∈ φ, c.length ≤ 3 := by
       simpa [widthFlag,List.all_eq_true] using hw
-    simp [guardedRaw,hw,ThreeSAT,hw',CNF.satisfiable_denseRelabel]
+    simp [guardedRaw,hw,ThreeSAT,CNF.satisfiable_denseRelabel]
+    exact fun _ => hw'
   · have hf : widthFlag φ = false := Bool.eq_false_of_not_eq_true hw
     have hn : ¬ (∀ c ∈ φ, c.length ≤ 3) := by
       intro hh
@@ -182,7 +186,9 @@ private theorem row_poly :
   have h := (listAppend encBool).comp
     ((unary_poly.comp (length_list encULit)).prod
       ((flatten encBool).comp (map literal_poly)))
-  simpa [rowWord,List.flatMap_def,Function.comp_def] using h
+  exact h.of_enc_eq (fun p => by
+    apply congrArg (encList encBool)
+    simp [rowWord,List.flatMap_def,Function.comp_def])
 
 private theorem rawWire_poly :
     ComputableInPolyTime rawWire (encProd encUnary encUFormula) (encList encBool) := by
@@ -190,7 +196,9 @@ private theorem rawWire_poly :
   have h2 := unary_poly.comp ((length_list encUClause).comp (snd encUnary encUFormula))
   have h3 := ((flatten encBool).comp (map row_poly)).comp (snd encUnary encUFormula)
   have h := (listAppend encBool).comp (((listAppend encBool).comp (h1.prod h2)).prod h3)
-  simpa [rawWire,List.flatMap_def,Function.comp_def] using h
+  exact h.of_enc_eq (fun p => by
+    apply congrArg (encList encBool)
+    simp [rawWire,List.flatMap_def,Function.comp_def,List.append_assoc])
 
 theorem wire_poly : ComputableInPolyTime wire encCNF (encList encBool) := by
   have h : ComputableInPolyTime guardedRaw encCNF encUFormula :=
