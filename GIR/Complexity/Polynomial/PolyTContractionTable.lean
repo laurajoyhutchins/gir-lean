@@ -77,7 +77,7 @@ theorem insert_array (c a : Nat) (e : Exponent) (v : Int) (xs : Array Int) :
   unfold insert scatterTerm
   rw [insertTarget_eq]
   cases h : (project c a e).map (index c a) <;>
-    simp [h, applyPair, scatterStep, Array.toList_modify]
+    simp [applyPair, scatterStep, Array.toList_modify]
 
 theorem scalar_array (c a w : Nat) (v : Int) :
     scalar a w v (zeroArray c a).toList = (scalarArray c a w v).toList := by

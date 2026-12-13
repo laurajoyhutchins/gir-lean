@@ -34,7 +34,7 @@ private theorem aux_bits (fuel n : Nat) (h : n ≤ fuel) : binaryAux fuel n = Na
   | succ fuel ih =>
     by_cases hn : n = 0
     · subst n; rfl
-    · simp only [binaryAux, beq_iff_eq, if_neg hn, signBit, bits_step n hn]
+    · simp only [binaryAux, beq_iff_eq, ite_eq_right hn, signBit, bits_step n hn]
       congr 1
       exact ih _ (by have hd := Nat.div_lt_self (Nat.pos_of_ne_zero hn) (by decide : 1 < 2); omega)
 
@@ -43,7 +43,7 @@ def answer (n : Nat) : Word := if n = 0 then [false] else Nat.bits n
 theorem answer_eq (n : Nat) : answer n = encodeAnswer n := by
   by_cases hn : n = 0
   · subst n; rfl
-  · simp only [answer, encodeAnswer, beq_iff_eq, if_neg hn]
+  · simp only [answer, encodeAnswer, beq_iff_eq, ite_eq_right hn]
     rw [aux_bits _ _ (by omega)]
 
 theorem answer_poly : PolyT answer := by

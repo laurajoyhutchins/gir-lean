@@ -307,7 +307,7 @@ private theorem pairs_nodup (xs ys : List Mask) (hx : xs.Nodup) (hy : ys.Nodup) 
 /-- The exact finite reference count for the actual occurrence reduction.
 The proof is a bijection with a Cartesian product of reduced models and
 free-variable words; no enumerator is inserted into the fast counter. -/
-theorem occurrence_count_preserving (n : Nat) (f : GIR.CNF.Formula)
+theorem models_length_eq_unusedFactor_mul_reducedLength (n : Nat) (f : GIR.CNF.Formula)
     (hv : validInput n f = true) :
     (models n f).length = 2^(reduce n f).unused *
       (models (reduce n f).n (reduce n f).formula).length := by
@@ -341,5 +341,5 @@ theorem occurrence_count_preserving (n : Nat) (f : GIR.CNF.Formula)
 #print axioms reduce_unused_exact
 #print axioms words_length
 #print axioms unused_words_length
-#print axioms occurrence_count_preserving
+#print axioms models_length_eq_unusedFactor_mul_reducedLength
 end GIR.SAT.Occurrence

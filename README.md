@@ -26,11 +26,11 @@ theorem exists_subexponential_countSAT :
 
 Its fully qualified name is `GIR.Complexity.PolyTFinalTheorem.exists_subexponential_countSAT`. The witness is `theMachine`, with correctness and uniform complexity certified by `theMachine_accepts`. The existential theorem is a direct consequence of that previously qualified witness; the historical qualification below applies to the earlier named-machine theorem, not a new replay of this declaration.
 
-The [acceptance contract](GIR/Contract/Specification.lean) asserts one fixed finite Boolean-stack program that returns the exact model count of every finite CNF and, on all width-at-most-three CNFs with `n` declared variables and encoding length `L`, has worst-case time bounded by `C * (L+1)^d * 2^ceil(p*n/q)` for every positive rational rate `p/q`. The program is selected before the rate. This implies a deterministic subexponential 3-SAT decision algorithm if the formalization and machine-model correspondence are sound.
+The [acceptance contract](GIR/Contract/Specification.lean) asserts one fixed finite Boolean-stack program that returns the exact model count of every finite CNF and, on all width-at-most-three CNFs with `n` declared variables and encoding length `L`, has worst-case time bounded by `C * (L+1)^d * 2^ceil(p*n/q)` for every positive rational rate `p/q`. The program is selected before the rate. The current contract keeps ambient and structural counts unary, and uses self-delimiting binary literal indices. This implies a deterministic subexponential 3-SAT decision algorithm if the formalization and machine-model correspondence are sound.
 
 **Hosted qualification complete:** [run 48871607288](https://github.com/laurajoyhutchins/gir-lean/actions/runs/48871607288) rebuilt and freshly replayed 449 modules, audited 7,963 repository declarations, checked 10,621 transitive axiom reports and verified 40 blueprint declaration links. Both the named machine and the acceptance theorem depend only on `propext`, `Classical.choice`, and `Quot.sound`. The [merged commit](https://github.com/laurajoyhutchins/gir-lean/commit/16f57c481d212935cb32f63f94a044aa1887599e) has exactly the source tree tested by CI. All four qualification workflows passed.
 
-**Evidence boundary:** the earlier local receipt covered 229 modules; six integrated source blobs differ from that historical manifest. The later hosted replay qualifies the integrated tree rather than rewriting the historical receipt. Independent external mathematical review, including statement and machine-model correspondence, remains outstanding. See the [hosted receipt](docs/verification/hosted-acceptance-qualification.md) and [reviewer guide](docs/REVIEW.md).
+**Evidence boundary:** the earlier local receipt covered 229 modules; six integrated source blobs differ from that historical manifest. The later hosted replay qualifies the integrated tree rather than rewriting the historical receipt. The hosted receipt is historical evidence for its exact tested tree; subsequent refactors and the binary-index encoding require their own current-tree qualification. Independent external mathematical review, including statement and machine-model correspondence, remains outstanding. See the [hosted receipt](docs/verification/hosted-acceptance-qualification.md) and [reviewer guide](docs/REVIEW.md).
 
 ## Research status
 
@@ -42,7 +42,7 @@ The [acceptance contract](GIR/Contract/Specification.lean) asserts one fixed fin
 | Independent external mathematical review and reproduction | Outstanding |
 | Concrete finite-machine extraction and benchmarking | Optional future work |
 
-The formal theorem is complete under the stated contract; the conventional ETH consequence still warrants external scrutiny of the mathematical specification and machine-model correspondence. The internal [completion ledger](docs/milestones/complexity-completion.md) tracks evidence and dependencies separately.
+The formal theorem is complete under the stated contract; the conventional ETH consequence still warrants external scrutiny of the mathematical specification and machine-model correspondence. The internal [completion ledger](docs/milestones/complexity-completion.md) tracks evidence and dependencies separately. The [dense-input information obstruction](docs/milestones/dense-input-information-obstruction.md) is a written research note, not an additional kernel-certified theorem.
 
 ## Contribution and proof structure
 
@@ -80,7 +80,7 @@ To build the manuscript and its dependency graph, see [blueprint/README.md](blue
 | Boolean semantics and counting | `GIR/CNF/`, `GIR/Foundations/` |
 | Signed retrieval and placement | `GIR/RobustRetrieval/`, `GIR/Geography/` |
 | Scheme validity and marked counting | `GIR/Scheme/`, `GIR/Counting/`, `GIR/Algebra/` |
-| Count-preserving reductions | `GIR/SAT/`, `GIR/Results/` |
+| Count-preserving reductions | `GIR/SAT/` |
 | Schedule, physical dimensions, typed counter and lowering | `GIR/Complexity/` (final closure) |
 | Frozen specification and final acceptance | `GIR/Contract/Specification.lean`, `GIR/Complexity/Composition/Acceptance.lean`, `GIR/Complexity/Composition/PolyTFinalTheorem.lean` (final closure) |
 | Recovered compiler and mathematical support | `vendor/` |

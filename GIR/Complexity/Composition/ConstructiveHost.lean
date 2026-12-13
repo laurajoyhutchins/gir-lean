@@ -65,28 +65,28 @@ theorem host_within {M : Stepped Word Word} (w : Witness M) :
         (c * (T + 1) * (x.length + S + 1) ^ c)
         (withIO [] (st (wd (some b)) [] [] [])) ∧
       (wd (some b)).length ≤ c * (T + 1) * (x.length + S + 1) ^ c := by
-  letI : Enc M.σ := w.enc
-  letI : Carried M.σ := w.carried
+  let : Enc M.σ := w.enc
+  let : Carried M.σ := w.carried
   let I := w.init.elim
-  let Pi := I.fragment
+  let Pi := I.deferred.force
   let tI := I.time
   have pI := I.polynomial.toPB
   have mI := I.monotone
   have hI := I.runs
   let Step := w.step.elim
-  let Ps := Step.fragment
+  let Ps := Step.deferred.force
   let tS := Step.time
   have pS := Step.polynomial.toPB
   have mS := Step.monotone
   have hS := Step.runs
   let O := w.marker.elim
-  let Po := O.fragment
+  let Po := O.deferred.force
   let tO := O.time
   have pO := O.polynomial.toPB
   have mO := O.monotone
   have hO := O.runs
   let R := w.result.elim
-  let Pr := R.fragment
+  let Pr := R.deferred.force
   let tR := R.time
   have pR := R.polynomial.toPB
   have mR := R.monotone
@@ -114,7 +114,7 @@ theorem host_within {M : Stepped Word Word} (w : Witness M) :
       omega
     obtain ⟨s',hs',hout,hloop⟩ :=
       terminalLoop_within M hS hO mS mO hL hr
-    letI : Enc (terminalMarker M).σ := inferInstanceAs (Enc M.σ)
+    let : Enc (terminalMarker M).σ := inferInstanceAs (Enc M.σ)
     have h1 := prologue_within x
     have h2 := within_io ((hI x [] [] [] []).seq
       (look_within (M := terminalMarker M) hO (M.init x) [] [] [] [])) []
@@ -200,9 +200,9 @@ data-valued fragments for the actual GIR machine are supplied. -/
 theorem wordCounter_accepts (w : Witness (wordCounter.mapOut answer)) :
     Accepts (program w) := by
   obtain ⟨c, hc⟩ := program_within w
-  obtain ⟨K,d,H,hH,hwidth⟩ := wordCounter_narrow
+  obtain ⟨K,d,H,G,hH,hG,hwidth⟩ := wordCounter_exact_subexponential_on_width3
   apply GIR.Complexity.FinalAcceptance.accepts_of_runs wordCounter (program w)
-    K d c H H hH hH hwidth wordCounter_wide
+    K d c c H G hH hG hwidth wordCounter_exact_above_width3
   intro F T S b h
   have hr := hc (encodeCNF F) T S (answer b) (mapOut_runs h)
   rwa [answer_eq] at hr
@@ -223,33 +223,33 @@ open NumberedPolyTWitness
 This is the same input parser, state sum, transition and output as the
 original wordCounterCompiler, not a second counter. -/
 def wordCounterNumbered
-    (concrete : NumberedStepped concreteCounter) (fallback : NumberedStepped wide)
+    (concrete : NumberedStepped sparsifiedCounter) (fallback : NumberedStepped wide)
     (entryW : NumberedPolyTWitness entry) (parseW : NumberedPolyTWitness parse)
     (narrowW : NumberedPolyTWitness narrow) : NumberedStepped wordCounter := by
-  letI : Enc concreteCounter.σ := concrete.enc
-  letI : Carried concreteCounter.σ := concrete.carried
+  letI : Enc sparsifiedCounter.σ := concrete.enc
+  letI : Carried sparsifiedCounter.σ := concrete.carried
   letI : Enc wide.σ := fallback.enc
   letI : Carried wide.σ := fallback.carried
   letI : Enc WideState := fallback.enc
   letI : Carried WideState := fallback.carried
-  letI : Enc wordCounter.σ := inferInstanceAs (Enc (concreteCounter.σ ⊕ WideState))
-  letI : Carried wordCounter.σ := inferInstanceAs (Carried (concreteCounter.σ ⊕ WideState))
+  letI : Enc wordCounter.σ := inferInstanceAs (Enc (sparsifiedCounter.σ ⊕ WideState))
+  letI : Carried wordCounter.σ := inferInstanceAs (Carried (sparsifiedCounter.σ ⊕ WideState))
   refine { enc := inferInstance, carried := inferInstance, init := ?_, step := ?_, out := ?_ }
   · let hi := comp concrete.init entryW
     let hw : NumberedPolyTWitness (fun w : Word => (wide.init (parse w) : WideState)) :=
       comp fallback.init parseW
     let hn : NumberedPolyTWitness (fun w : Word => narrow (parse w)) := comp narrowW parseW
     change NumberedPolyTWitness (fun w : Word =>
-      if narrow (parse w) then (Sum.inl (concreteCounter.init (entry w)) : concreteCounter.σ ⊕ WideState)
+      if narrow (parse w) then (Sum.inl (sparsifiedCounter.init (entry w)) : sparsifiedCounter.σ ⊕ WideState)
       else .inr (wide.init (parse w)))
     exact (cond' hn (inl' hi) (inr' hw)).congr
-      (fun w => by cases he : narrow (parse w) <;> simp [he] <;> rfl)
-  · change NumberedPolyTWitness (fun s : concreteCounter.σ ⊕ WideState =>
-      s.elim (fun a => (Sum.inl (concreteCounter.step a) : concreteCounter.σ ⊕ WideState))
+      (fun w => by cases narrow (parse w) <;> rfl)
+  · change NumberedPolyTWitness (fun s : sparsifiedCounter.σ ⊕ WideState =>
+      s.elim (fun a => (Sum.inl (sparsifiedCounter.step a) : sparsifiedCounter.σ ⊕ WideState))
         (fun b => .inr (wide.step b)))
     exact sumCore (inl' concrete.step) (inr' fallback.step)
-  · change NumberedPolyTWitness (fun s : concreteCounter.σ ⊕ WideState =>
-      s.elim concreteCounter.out wide.out)
+  · change NumberedPolyTWitness (fun s : sparsifiedCounter.σ ⊕ WideState =>
+      s.elim sparsifiedCounter.out wide.out)
     exact sumCore concrete.out fallback.out
 
 end Dispatch

@@ -9,6 +9,9 @@ open PolyTScheduledWidth PolyTIncidenceProduction PolyTOccupiedCopies
 set_option maxHeartbeats 500000
 
 abbrev Input := Ambient × Formula
+
+/-- The declared dimension before occurrence reduction. -/
+abbrev originalVariableCount (x : Input) : Nat := x.1.length
 abbrev ReducedData := Ambient × Formula × Nat
 
 def numberRow (p : Nat × List Literal) : List Literal :=

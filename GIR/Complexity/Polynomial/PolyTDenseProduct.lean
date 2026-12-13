@@ -42,7 +42,7 @@ private theorem range_mass (xs : TableData) :
   | nil => rfl
   | cons x xs ih =>
     rw [List.length_cons,List.range_succ_eq_map,List.map_cons,List.sum_cons,List.map_map]
-    simp only [Function.comp_def,List.getD_cons_zero,List.getD_cons_succ,List.map_cons,List.sum_cons]
+    simp only [Function.comp_def,List.getD_cons_zero,List.getD_cons_succ]
     rw [ih,mass_cons]
 
 private theorem row_mass (p : Context) (i : Nat) (acc : TableData) :
@@ -56,7 +56,7 @@ private theorem row_mass (p : Context) (i : Nat) (acc : TableData) :
   exact h
 
 private theorem mass_zeros (xs : TableData) : mass (xs.map fun _ => (0:Int)) = 0 := by
-  simp [mass,List.map_const',List.sum_replicate_nat]
+  simp [mass,List.map_const']
 
 /-- Exact unsigned mass budget for the actual list convolution, including
 malformed lists and arbitrary supplied radix weights. -/
@@ -129,7 +129,6 @@ private theorem product_mass_pow (c : Nat) (ws : List Nat) (xs : List TableData)
   exact GIR.ResourceAlgebra.foldl_uniform_charge xs
     (fun a y => convolution (c,ws,a,y)) (fun a k => mass a ≤ 2^k) z b q hz
     (fun y hy a k ha => by
-      change mass (convolution (c,ws,a,y)) ≤ 2^(k+q)
       rw [Nat.pow_add]
       exact (convolution_mass _).trans (Nat.mul_le_mul ha (hx y hy)))
 

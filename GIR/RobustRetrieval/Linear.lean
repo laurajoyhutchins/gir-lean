@@ -51,7 +51,7 @@ theorem recover_linear (db : List Mask) (s : Mask) (d : Nat) (value : Mask → I
     constant s d (hintAt db value) + (db.map fun t => coefficient s t d * value t).sum =
       value s := by
   rw [← decode_linear]
-  exact decode_correct db s d value hn hs hw _ _ (by intros; rfl) (by intros; rfl)
+  exact decode_eq_value db s d value hn hs hw _ _ (by intros; rfl) (by intros; rfl)
 
 /-- Exact recovery with the distance-based operator as the only coefficient
 expression. No subset recurrence is needed downstream of this theorem. -/
@@ -78,7 +78,7 @@ theorem hint_split (db : List Mask) (value : Mask → Int) (u : Mask) (side : Ma
   congr 1
   apply List.map_congr_left
   intro t _
-  cases hd : disjoint u t <;> cases hs : side t <;> simp [hd,hs]
+  cases hd : disjoint u t <;> cases hs : side t <;> simp [hs]
 
 #print axioms decode_linear
 #print axioms recover_distance

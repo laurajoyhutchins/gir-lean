@@ -62,10 +62,10 @@ def countFor (F : CNF) (fuel : Nat) : Option (Nat × Nat) :=
 theorem counter_has_run (F : CNF) :
     ∃ T S, wordCounter.Runs (encodeCNF F) T S (cnfCount F) := by
   by_cases hw : width3 F
-  · obtain ⟨_, _, _, _, h⟩ := wordCounter_narrow
+  · obtain ⟨_, _, _, _, _, _, h⟩ := wordCounter_exact_subexponential_on_width3
     obtain ⟨T, S, hr, _, _⟩ := h F hw
     exact ⟨T, S, hr⟩
-  · exact wordCounter_wide F hw
+  · exact wordCounter_exact_above_width3 F hw
 
 /-- Every returned count is exact; exhaustion is not reported as a count. -/
 theorem countFor_exact (F : CNF) {fuel steps b : Nat}

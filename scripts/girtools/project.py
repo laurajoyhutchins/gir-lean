@@ -76,9 +76,9 @@ class Project:
                                         tuple(imports(path.read_text())))
 
         for name in ("GIR", "GIRTests"):
-            register(root / (name + ".lean"), root, (), name)
+            register(root / (name + ".lean"), root, ("-DwarningAsError=true",), name)
             for path in sorted((root / name).rglob("*.lean")):
-                register(path, root, (), name)
+                register(path, root, ("-DwarningAsError=true",), name)
         vendor = root / "vendor"
         oai_options = ("-DautoImplicit=false",)
         register(vendor / "OAI.lean", vendor, oai_options, "OAI")

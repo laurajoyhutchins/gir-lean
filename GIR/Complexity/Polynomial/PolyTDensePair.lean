@@ -119,7 +119,7 @@ theorem digitFold_value (c a i j k : Nat) :
         min (c+1) (i / cells c a + j / cells c a) * cells c a+k)) = _
     rw [ih, cellProduct_succ]
     cases h : cellProduct c a (i % cells c a) (j % cells c a) <;>
-      simp [Nat.add_assoc, Nat.add_left_comm, Nat.add_comm]
+      simp [Nat.add_left_comm, Nat.add_comm]
 
 /-- Reuse the previously certified binary arithmetic, including both
 remainders. The compiler chooses the encoding and physical placement. -/

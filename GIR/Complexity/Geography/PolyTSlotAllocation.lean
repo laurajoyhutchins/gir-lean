@@ -9,14 +9,15 @@ open Groundwork GIR.Geography GIR.RobustRetrieval
 open PolyTOccupiedCopies PolyTIncidenceProduction PolyTPlacementArithmetic
 set_option maxHeartbeats 2000000
 
+attribute [local fun_prop] zipIdx_poly
+
 /-- Compare counts of every occurring address, on both sides. -/
 def sameType (p : List Address × List Address) : Bool :=
   (p.1 ++ p.2).all fun a => p.1.count a == p.2.count a
 
 theorem sameType_poly : PolyT sameType := by
   unfold sameType
-  exact PolyT.all (f := fun (p : List Address × List Address) a => p.1.count a == p.2.count a)
-    (by fun_prop) (by fun_prop)
+  fun_prop
 
 private def addressLE (a b : Address) : Bool := decide (@LE.le Address List.instLE a b)
 
@@ -63,10 +64,11 @@ theorem coloredRows_poly : PolyT coloredRows := by
 def predRank (p : List (List Address) × (List Address × Nat)) : Nat :=
   (p.1.take p.2.2).countP fun row => sameType (row,p.2.1)
 
+attribute [local fun_prop] sameType_poly
+
 theorem predRank_poly : PolyT predRank := by
   unfold predRank
-  exact PolyT.countP (f := fun (p : List (List Address) × (List Address × Nat)) row => sameType (row,p.2.1))
-    (PolyT.comp (g := fun q : (List (List Address) × (List Address × Nat)) × List Address => (q.2,q.1.2.1)) sameType_poly (by fun_prop)) (by fun_prop)
+  fun_prop
 
 def predColorsData (p : ColorsInput) : List Address :=
   p.2.2.zipIdx |>.map fun e => vertexColor p.1 p.2.1.length (predRank (p.2.2,e))
@@ -83,9 +85,11 @@ theorem predColorsData_poly : PolyT predColorsData := by
 def predicatesData (p : ColorInput) : List Address :=
   predColorsData (p.1,p.2.1,coloredRows p)
 
+attribute [local fun_prop] coloredRows_poly predColorsData_poly
+
 theorem predicatesData_poly : PolyT predicatesData := by
-  exact PolyT.comp (g := fun p : ColorInput => (p.1,p.2.1,coloredRows p)) predColorsData_poly
-    (PolyT.prodMk (by fun_prop) (PolyT.prodMk (by fun_prop) coloredRows_poly))
+  unfold predicatesData
+  fun_prop
 
 private theorem map_zipIdx {α β : Type} (f : α → β) (xs : List α) (i : Nat) :
     (xs.map f).zipIdx i = (xs.zipIdx i).map (fun a => (f a.1,a.2)) := by
@@ -111,10 +115,7 @@ def swapData (p : SwapInput) : Pair :=
 
 theorem swapData_poly : PolyT swapData := by
   unfold swapData
-  dsimp only
-  have hz : PolyT (fun p : SwapInput => p.1.zip (p.2.1.zip p.2.2)) := by fun_prop
-  exact PolyT.prodMk (PolyT.map (f := fun (_ : SwapInput) (t : Bool × Nat × Nat) => if t.1 then t.2.2 else t.2.1) (by fun_prop) hz)
-    (PolyT.map (f := fun (_ : SwapInput) (t : Bool × Nat × Nat) => if t.1 then t.2.1 else t.2.2) (by fun_prop) hz)
+  fun_prop
 
 theorem swapData_eq (s : Mask) (x y : Address) : swapData (s,x,y) = swap s x y := by
   induction s generalizing x y with
@@ -130,8 +131,7 @@ theorem swapData_eq (s : Mask) (x y : Address) : swapData (s,x,y) = swap s x y :
 
 theorem edges_poly : PolyT edges := by
   unfold edges
-  apply PolyT.flatMap (f := fun (_ : Rows) (e : List Nat × Nat) => e.1.map (fun j => (e.2,j))) _ zipIdx_poly
-  exact PolyT.map (f := fun (p : Rows × (List Nat × Nat)) j => (p.2.2,j)) (by fun_prop) (by fun_prop)
+  fun_prop
 
 abbrev Endpoints := List Address × List Address
 abbrev PairInput := Endpoints × Edge
@@ -148,11 +148,11 @@ abbrev RankInput := Endpoints × List Edge × (Edge × Nat)
 def rankData (p : RankInput) : Nat :=
   (p.2.1.take p.2.2.2).countP (fun f => pairData (p.1,f) == pairData (p.1,p.2.2.1))
 
+attribute [local fun_prop] pairData_poly
+
 theorem rankData_poly : PolyT rankData := by
   unfold rankData
-  apply PolyT.countP (f := fun (p : RankInput) f => pairData (p.1,f) == pairData (p.1,p.2.2.1)) _ (by fun_prop)
-  exact PolyT.beq' (PolyT.comp (g := fun q : RankInput × Edge => (q.1.1,q.2)) pairData_poly (by fun_prop))
-    (PolyT.comp (g := fun q : RankInput × Edge => (q.1.1,q.1.2.2.1)) pairData_poly (by fun_prop))
+  fun_prop
 
 -- An explicitly encoded width and a binary half-width; their agreement is
 -- needed only for the equality to place, not for the compiler certificate.
@@ -161,11 +161,12 @@ abbrev SlotInput := (List Unit × Nat × Nat) × RankInput
 def slotMask (p : SlotInput) : Mask :=
   unrankFromWidth (p.1.1,p.1.2.1,rankData p.2 % p.1.2.2)
 
+attribute [local fun_prop] rankData_poly
+
 theorem slotMask_poly : PolyT slotMask := by
   unfold slotMask
-  have hr : PolyT (fun p : SlotInput => rankData p.2) := PolyT.comp rankData_poly PolyT.id'.snd
-  exact PolyT.comp (g := fun p : SlotInput => (p.1.1,p.1.2.1,rankData p.2 % p.1.2.2)) unrankFromWidth_poly
-    (PolyT.prodMk (by fun_prop) (PolyT.prodMk (by fun_prop) (PolyT.mod hr (by fun_prop))))
+  exact PolyT.comp (g := fun p : SlotInput => (p.1.1,p.1.2.1,rankData p.2 % p.1.2.2))
+    unrankFromWidth_poly (by fun_prop)
 
 def slotData (p : SlotInput) : SlotData :=
   let xy := pairData (p.2.1,p.2.2.2.1)
@@ -185,11 +186,12 @@ abbrev SlotsInput := (List Unit × Nat × Nat) × Endpoints × List Edge
 def slotsData (p : SlotsInput) : List SlotData :=
   p.2.2.zipIdx |>.map fun e => slotData (p.1,p.2.1,p.2.2,e)
 
+attribute [local fun_prop] slotData_poly
+
 theorem slotsData_poly : PolyT slotsData := by
   unfold slotsData
   exact PolyT.map (f := fun (p : SlotsInput) e => slotData (p.1,p.2.1,p.2.2,e))
-    (PolyT.comp (g := fun q : SlotsInput × (Edge × Nat) => (q.1.1,q.1.2.1,q.1.2.2,q.2)) slotData_poly (by fun_prop))
-    (PolyT.comp zipIdx_poly PolyT.id'.snd.snd)
+    (by fun_prop) (by fun_prop)
 
 theorem slotsData_eq (g k n : Nat) (rows : Rows) (w : List Unit) (hw : w.length = 2*k) :
     slotsData ((w,k,databaseSizeRun k),((List.range n).map (vertexColor g (2*k)),predColors g (2*k) rows),edges rows) =

@@ -45,7 +45,7 @@ theorem pairScatter_toList (c a : Nat) (right : Array Int) (i : Nat) (v : Int)
         (arrayRead right j) acc.toList := by
   unfold pairScatter
   cases h : cellProduct c a i j <;>
-    simp [scatterStep,GIR.Algebra.DensePairUpdate.applyPair,Array.toList_modify,h]
+    simp [scatterStep,GIR.Algebra.DensePairUpdate.applyPair,Array.toList_modify]
 
 #print axioms pairScatter_toList
 
@@ -208,7 +208,7 @@ theorem countedRows_eq (c a : Nat) (left right : Array Int) (n : Nat) (acc : Arr
         (countedRow c a right i (arrayRead left i) (cells c a) (xs,z)).1,
         (countedRow c a right i (arrayRead left i) (cells c a) (xs,z)).2+i*cells c a) = _
       rw [countedRow_eq]
-      simp only [Prod.fst, Prod.snd]
+      simp only []
       rw [show z+cells c a+i*cells c a = z+(i+1)*cells c a by
         rw [Nat.add_mul]; simp; omega]
       exact hp)

@@ -12,9 +12,11 @@ lean_lib OAI where
   leanOptions := #[⟨`autoImplicit, false⟩]
 
 @[default_target]
-lean_lib GIR
+lean_lib GIR where
+  leanOptions := #[⟨`warningAsError, true⟩]
 
-lean_lib GIRTests
+lean_lib GIRTests where
+  leanOptions := #[⟨`warningAsError, true⟩]
 
 /-- Optional reuse experiment; not a default target. -/
 lean_lib AnthropicProbe where
@@ -27,4 +29,4 @@ lean_lib AnthropicProbe where
 
 /-- Native runner for the actual typed GIR counter. -/
 lean_exe gir_count where
-  root := `GIRCount
+  root := `GIRCount`

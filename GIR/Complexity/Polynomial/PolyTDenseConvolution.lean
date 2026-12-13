@@ -21,7 +21,7 @@ private theorem getD_len (xs : List Int) (i : Nat) :
         Option.getD_some, len_cons]; omega
     | succ i =>
       have h := ih i
-      simp only [List.getD_eq_getElem?_getD, List.getElem?_cons_succ] at h
+      simp only [List.getD_eq_getElem?_getD] at h
       simp only [List.getD_eq_getElem?_getD, List.getElem?_cons_succ, len_cons]
       omega
 
@@ -91,7 +91,7 @@ theorem pairUpdate_len (p : Context) (i j : Nat) (acc : List Int) :
   rcases p with ⟨c,ws,l,r⟩
   simp only [len_pair] at *
   unfold pairUpdate
-  simp only [Prod.fst,Prod.snd] at *
+  simp only [] at *
   omega
 
 def row (p : Context) (i : Nat) (acc : List Int) : List Int :=
@@ -206,7 +206,7 @@ theorem convolution_array (c a : Nat) (left right : Array Int)
     · intro i hi hj
       simp
   unfold convolution scatter
-  simp only [Prod.snd, Array.length_toList, hl, hz]
+  simp only [Array.length_toList, hl, hz]
   exact rows_array_prefix c a (cells c a) left right _ hr
 
 /-- The uniform local compiler certificate, including computation of the

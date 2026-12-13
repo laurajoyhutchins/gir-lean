@@ -18,7 +18,7 @@ theorem disjoint_zip (u v : Mask) :
     | nil => rfl
     | cons b v =>
       cases a <;> cases b <;>
-        simp [disjoint, ih, Bool.and_assoc, Bool.and_comm, Bool.and_left_comm]
+        simp [disjoint, ih, Bool.and_comm]
 
 theorem disjoint_poly : PolyT (fun p : Mask × Mask => disjoint p.1 p.2) := by
   have h : PolyT (fun p : Mask × Mask =>
@@ -33,44 +33,33 @@ def keep (q : Query) (s : SlotData) : Bool :=
   (s.1.getD q.2.1 false == q.2.2.1) &&
     disjoint q.1 s.1 && q.2.2.2.getD s.2 false
 
+attribute [local fun_prop] disjoint_poly
+
 theorem keep_poly : PolyT (fun p : Query × SlotData => keep p.1 p.2) := by
-  have hd : PolyT (fun p : Query × SlotData => disjoint p.1.1 p.2.1) :=
-    PolyT.comp (g := fun p : Query × SlotData => (p.1.1,p.2.1))
-      disjoint_poly (by fun_prop)
-  have hs : PolyT (fun p : Query × SlotData => p.2.1.getD p.1.2.1 false == p.1.2.2.1) := by
-    fun_prop
-  have hx : PolyT (fun p : Query × SlotData => p.1.2.2.2.getD p.2.2 false) := by
-    fun_prop
-  exact PolyT.and' (PolyT.and' hs hd) hx
+  unfold keep
+  fun_prop
 
 def keyCount (q : Query) (slots : List SlotData) : Int :=
   ((slots.filter (keep q)).length : Int)
 
+attribute [local fun_prop] keep_poly
+
 set_option maxHeartbeats 2000000 in
 theorem keyCount_poly : PolyT (fun p : Query × List SlotData => keyCount p.1 p.2) := by
-  have hf : PolyT (fun p : (Query × List SlotData) × SlotData => keep p.1.1 p.2) :=
-    PolyT.comp (g := fun p : (Query × List SlotData) × SlotData => (p.1.1,p.2))
-      keep_poly (by fun_prop)
-  have hl : PolyT (fun p : Query × List SlotData => p.2.filter (keep p.1)) :=
-    PolyT.filter (f := fun (p : Query × List SlotData) s => keep p.1 s) hf (by fun_prop)
-  have hn : PolyT (fun xs : List SlotData => xs.length) := by fun_prop
-  have hc : PolyT (fun p : Query × List SlotData => (p.2.filter (keep p.1)).length) :=
-    PolyT.comp (g := fun p : Query × List SlotData => p.2.filter (keep p.1)) hn hl
-  exact PolyT.natCast hc
+  unfold keyCount
+  fun_prop
 
 abbrev VectorInput := List Mask × Nat × Bool × List Bool × List SlotData
 
 def vector (p : VectorInput) : List Int :=
   p.1.map fun u => keyCount (u,p.2.1,p.2.2.1,p.2.2.2.1) p.2.2.2.2
 
+attribute [local fun_prop] keyCount_poly
+
 theorem vector_poly : PolyT vector := by
   unfold vector
   apply PolyT.map (f := fun (p : VectorInput) u =>
-    keyCount (u,p.2.1,p.2.2.1,p.2.2.2.1) p.2.2.2.2)
-  · exact PolyT.comp (g := fun p : VectorInput × Mask =>
-      ((p.2,p.1.2.1,p.1.2.2.1,p.1.2.2.2.1),p.1.2.2.2.2))
-      keyCount_poly (by fun_prop)
-  · fun_prop
+    keyCount (u,p.2.1,p.2.2.1,p.2.2.2.1) p.2.2.2.2) <;> fun_prop
 
 /-- Preserve the actual hintVector, including repeated slot IDs. The
 axis premise rules out out-of-range default reads; assignment is given
@@ -90,7 +79,7 @@ theorem vector_eq_hintVector (keys : List Mask) (b : List Slot)
     apply List.filter_congr
     intro s hs
     have h := ha s hs
-    simp [keep, Function.comp_def, List.getD_eq_getElem?_getD,
+    simp [keep, List.getD_eq_getElem?_getD,
       List.getElem?_eq_getElem h, getElem!_pos s.mask axis h]
   rw [he]
 
