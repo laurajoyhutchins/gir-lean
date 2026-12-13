@@ -1,4 +1,5 @@
 import GIR.Scheme.Definition
+import GIR.Foundations.FiniteEnumeration
 
 open GIR.Scheme
 
@@ -13,6 +14,18 @@ open GIR.RobustRetrieval
 def foldChoices (f : List α → β → β) : List (List α) → List α → β → β
   | [],acc,z => f acc.reverse z
   | dom::rest,acc,z => dom.foldl (fun a v => foldChoices f rest (v::acc) a) z
+
+theorem foldChoices_cartesian (f : List α → β → β) (ds : List (List α))
+    (pre : List α) (z : β) :
+    foldChoices f ds pre z = (GIR.cartesianWords ds).foldl (fun a d => f (pre.reverse++d) a) z := by
+  induction ds generalizing pre z with
+  | nil => simp [foldChoices]
+  | cons dom ds ih =>
+    rw [foldChoices,GIR.cartesianWords,List.foldl_flatMap]
+    congr 1
+    funext a v
+    rw [ih,List.foldl_map]
+    simp only [List.reverse_cons,List.append_assoc,List.singleton_append]
 
 /-- Enumerate only masks of weight at most cap; no rejected high-weight leaves. -/
 def foldMasks (f : Mask → β → β) : Nat → Nat → Mask → β → β

@@ -1,4 +1,4 @@
-import FrozenContract
+import GIR.Contract.Specification
 import ToTuring.Lib.Nat1
 
 /-! The frozen output convention equals the standard binary digit encoding.

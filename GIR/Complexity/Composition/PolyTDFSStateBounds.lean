@@ -2,6 +2,7 @@ import GIR.Complexity.Composition.PolyTDFSOrbit
 import GIR.Complexity.Composition.PolyTDFSLeafAdmission
 import GIR.Complexity.Composition.PolyTDFSVisitBound
 import ToTuring.Bound
+import GIR.Complexity.Representation.EncodedSize
 
 /-! Polynomial bound on the actual encoded frontier; the derivation is not stored. -/
 namespace GIR.Complexity.PolyTDFS
@@ -9,20 +10,6 @@ open Groundwork Stepped GIR.CNF PolyTSparsificationSyntax PolyTScheduledWidth
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 set_option maxHeartbeats 1000000
-
-private theorem list_size_bound {α : Type} [HasSize α] (l : List α) (B : Nat)
-    (h : ∀ x ∈ l, size x ≤ B) : size l ≤ l.length*(B+1)+1 := by
-  induction l with
-  | nil => simp
-  | cons x xs ih =>
-    have hx := h x (by simp)
-    have ht := ih (fun y hy => h y (List.mem_cons_of_mem x hy))
-    simp only [size_list,List.map_cons,List.sum_cons,List.length_cons,Nat.add_mul,Nat.one_mul] at *
-    omega
-
-private theorem nat_size_bound (n : Nat) : size n ≤ n+1 := by
-  rw [size_nat]
-  exact Nat.add_le_add_right (Nat.size_le.mpr Nat.lt_two_pow_self) 1
 
 def clauseCountBound (n : Nat) := 4*(2*n+1)^3
 def formulaSizeBound (n : Nat) := clauseCountBound n*(3*(n+3)+2)+1
@@ -48,13 +35,13 @@ theorem normalized_formula_size {n : Nat} {f : Formula} {F : TFormula n} (hv : N
     intro c hc
     have hli : ∀ l ∈ c, size l ≤ n+2 := by
       intro l hl
-      have h := nat_size_bound l.1
+      have h := EncodedSize.size_nat_value l.1
       have hr := hv.literal_in_range hc hl
       rw [size_prod,size_bool]
       omega
-    exact (list_size_bound c (n+2) hli).trans (by
+    exact (EncodedSize.list_size_bound c (n+2) hli).trans (by
       exact Nat.add_le_add_right (Nat.mul_le_mul_right _ (hv.literal_width hc)) 1)
-  exact (list_size_bound f _ hcl).trans (by
+  exact (EncodedSize.list_size_bound f _ hcl).trans (by
     unfold formulaSizeBound
     exact Nat.add_le_add_right (Nat.mul_le_mul_right _ (normalized_clause_count hv)) 1)
 
@@ -69,13 +56,13 @@ theorem goodVisit_size {a : Ambient} {x : Visit} (hg : GoodVisit a (sparsificati
   obtain ⟨ha,hm,⟨F,hF⟩,hrest⟩ := hg
   have hamb : size x.1 ≤ 2*a.length+1 := by
     rw [ha]
-    simpa [Nat.mul_comm] using list_size_bound a 1 (fun u _ => by simp)
+    simpa [Nat.mul_comm] using EncodedSize.list_size_bound a 1 (fun u _ => by simp)
   have hth : size x.2.1 ≤ 256*(a.length+3)^2+1 := by
     rw [hm]
-    exact (nat_size_bound _).trans (Nat.add_le_add_right (Nat.mul_le_mul_left 256 (Nat.pow_le_pow_left (scale_le _) 2)) 1)
+    exact (EncodedSize.size_nat_value _).trans (Nat.add_le_add_right (Nat.mul_le_mul_left 256 (Nat.pow_le_pow_left (scale_le _) 2)) 1)
   have hf := normalized_formula_size hF
   have hpend : size x.2.2.2 ≤ frontierSizeBound a.length := by
-    apply (list_size_bound _ _ (fun f hf => by obtain ⟨G,hG⟩ := hrest f hf; exact normalized_formula_size hG)).trans
+    apply (EncodedSize.list_size_bound _ _ (fun f hf => by obtain ⟨G,hG⟩ := hrest f hf; exact normalized_formula_size hG)).trans
     exact Nat.add_le_add_right (Nat.mul_le_mul_right _ hp) 1
   simp only [size_prod]
   unfold visitSizeBound

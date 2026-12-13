@@ -1,4 +1,5 @@
 import GIR.Complexity.Composition.PolyTPreparedCounterBound
+import GIR.Complexity.Representation.EncodedSize
 
 /-! Reduce the prepared counter's resource premises to the numerical
 quantities bounded by the coupled geographic schedule. -/
@@ -22,14 +23,6 @@ def PhysicalDimensions (p : PreparedOutput) (E : Nat) : Prop :=
   ∀ i ∈ List.range (width p), cells p.2 i ≤ E ∧
     ∀ j ∈ List.range (colorCount p), clusterWidth p i j ≤ E ∧
       2*maskNodeCount (clusterWidth p i j) (clusterWidth p i j) ≤ E
-
-private theorem size_nat_value (n : Nat) : size n ≤ n+1 := by
-  rw [size_nat]
-  exact Nat.add_le_add_right (Nat.size_le.2 Nat.lt_two_pow_self) _
-private theorem mask_size (m : Mask) : size m = 2*m.length+1 := by
-  induction m with
-  | nil => rfl
-  | cons b bs ih => rw [size_cons,ih,size_bool,List.length_cons]; omega
 
 private theorem allocation_result_size {s : alloc.σ} {b : Buffers} {T S : Nat}
     (h : alloc.Reaches S b s T) : size b ≤ S := by
@@ -60,9 +53,9 @@ coefficient value, transition cost, or execution witness appears here. -/
 theorem traversalDimensions_of_physical (p : PreparedOutput) (E : Nat)
     (h : PhysicalDimensions p E) : TraversalDimensions p (envelope E) := by
   obtain ⟨hbase,haxis⟩ := h
-  have hwidth := size_nat_value (width p)
-  have hcap := size_nat_value p.2
-  have hinc := size_nat_value (incidences p)
+  have hwidth := EncodedSize.size_nat_value (width p)
+  have hcap := EncodedSize.size_nat_value p.2
+  have hinc := EncodedSize.size_nat_value (incidences p)
   have hm0 : size ((incidences p,p.2,[],true,true) : MaskControl) = size (incidences p)+size p.2+3 := by
     change size (incidences p)+(size p.2+(1+(1+1))) = _; omega
   have hc0 : size ((radices p,[],[],true,true) : ChoiceControl) = size (radices p)+4 := by
@@ -76,9 +69,9 @@ theorem traversalDimensions_of_physical (p : PreparedOutput) (E : Nat)
     have hE := choices_size (radices p) e he
     have hG := choices_size (radices p) g hg
     have hi' := List.mem_range.mp hi
-    have hiSize := size_nat_value i
+    have hiSize := EncodedSize.size_nat_value i
     have hmL := ((boundedWeightMasks_mem_iff (incidences p) p.2 m).mp hm).1
-    have hmSize := mask_size m
+    have hmSize := EncodedSize.size_mask m
     rw [hmL] at hmSize
     have hx : size x ≤ 6*E+2 := by
       change size p + size e + size i + size g + size m ≤ 6*E+2
@@ -104,14 +97,14 @@ theorem traversalDimensions_of_physical (p : PreparedOutput) (E : Nat)
     · intro j hj
       let y : ClusterInput := (allocated x,j)
       have hj' : j ∈ List.range (colorCount p) := hj
-      have hjSize := size_nat_value j
+      have hjSize := EncodedSize.size_nat_value j
       have hjLt := List.mem_range.mp hj'
       have hcl := (haxis i hi).2 j hj'
       have heq : (vars y).length = clusterWidth p i j := rfl
       have hvar := hcl.1
       have hnode := hcl.2
       rw [← heq] at hvar hnode
-      have hv := size_nat_value (vars y).length
+      have hv := EncodedSize.size_nat_value (vars y).length
       change size y + size (((vars y).length,(vars y).length,[],true,true) : MaskControl) + 4*(2*maskNodeCount (vars y).length (vars y).length) ≤ envelope E
       change (size (allocated x)+size j)+(size (vars y).length+(size (vars y).length+(1+(1+1))))+4*(2*maskNodeCount (vars y).length (vars y).length) ≤ envelope E
       unfold envelope

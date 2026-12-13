@@ -8,7 +8,7 @@ A Lean 4 formalization of the Mazor–Pass exact counting algorithm, establishin
 | --- | --- |
 | Mathematical paper | [Readable mathematical argument](blueprint/README.md) |
 | Interactive proof blueprint | [Theorem dependency graph and build instructions](blueprint/README.md#build) |
-| Formal verification | [Final theorem](GIR/Complexity/Composition/PolyTFinalTheorem.lean) · [Exact contract](research/contract/FrozenContract.lean) · [Qualification receipt](docs/verification/hosted-acceptance-qualification.md) · [Reviewer guide](docs/REVIEW.md) |
+| Formal verification | [Final theorem](GIR/Complexity/Composition/PolyTFinalTheorem.lean) · [Exact contract](GIR/Contract/Specification.lean) · [Qualification receipt](docs/verification/hosted-acceptance-qualification.md) · [Reviewer guide](docs/REVIEW.md) |
 | Source code | [Reproducible Lean development](#build-and-verify) · [source map](#source-map) |
 
 The [research website](https://laurajoyhutchins.github.io/gir-lean/) provides the rendered paper and interactive proof blueprint when deployed. The mathematical blueprint workflow also produces PDF and HTML artifacts.
@@ -26,7 +26,7 @@ theorem exists_subexponential_countSAT :
 
 Its fully qualified name is `GIR.Complexity.PolyTFinalTheorem.exists_subexponential_countSAT`. The witness is `theMachine`, with correctness and uniform complexity certified by `theMachine_accepts`. The existential theorem is a direct consequence of that previously qualified witness; the historical qualification below applies to the earlier named-machine theorem, not a new replay of this declaration.
 
-The [acceptance contract](research/contract/FrozenContract.lean) asserts one fixed finite Boolean-stack program that returns the exact model count of every finite CNF and, on all width-at-most-three CNFs with `n` declared variables and encoding length `L`, has worst-case time bounded by `C * (L+1)^d * 2^ceil(p*n/q)` for every positive rational rate `p/q`. The program is selected before the rate. This implies a deterministic subexponential 3-SAT decision algorithm if the formalization and machine-model correspondence are sound.
+The [acceptance contract](GIR/Contract/Specification.lean) asserts one fixed finite Boolean-stack program that returns the exact model count of every finite CNF and, on all width-at-most-three CNFs with `n` declared variables and encoding length `L`, has worst-case time bounded by `C * (L+1)^d * 2^ceil(p*n/q)` for every positive rational rate `p/q`. The program is selected before the rate. This implies a deterministic subexponential 3-SAT decision algorithm if the formalization and machine-model correspondence are sound.
 
 **Hosted qualification complete:** [run 48871607288](https://github.com/laurajoyhutchins/gir-lean/actions/runs/48871607288) rebuilt and freshly replayed 449 modules, audited 7,963 repository declarations, checked 10,621 transitive axiom reports and verified 40 blueprint declaration links. Both the named machine and the acceptance theorem depend only on `propext`, `Classical.choice`, and `Quot.sound`. The [merged commit](https://github.com/laurajoyhutchins/gir-lean/commit/16f57c481d212935cb32f63f94a044aa1887599e) has exactly the source tree tested by CI. All four qualification workflows passed.
 
@@ -66,10 +66,10 @@ The repository pins Lean 4.34.1 and Mathlib. On an integrated source revision, i
 ~~~sh
 lake exe cache get
 lake build
-bash scripts/check.sh
+python3 scripts/verify.py replay
 ~~~
 
-For a fresh replay of the complete integrated source tree, run `bash scripts/check.sh` after building the pinned package. The [reviewer guide](docs/REVIEW.md) distinguishes the historical local replay from the hosted qualification and explains independent reproduction.
+For a fresh replay of the complete integrated source tree, run `python3 scripts/verify.py replay` after building the pinned package. The [reviewer guide](docs/REVIEW.md) distinguishes the historical local replay from the hosted qualification and explains independent reproduction.
 
 To build the manuscript and its dependency graph, see [blueprint/README.md](blueprint/README.md).
 
@@ -82,7 +82,7 @@ To build the manuscript and its dependency graph, see [blueprint/README.md](blue
 | Scheme validity and marked counting | `GIR/Scheme/`, `GIR/Counting/`, `GIR/Algebra/` |
 | Count-preserving reductions | `GIR/SAT/`, `GIR/Results/` |
 | Schedule, physical dimensions, typed counter and lowering | `GIR/Complexity/` (final closure) |
-| Frozen specification and final acceptance | `research/contract/FrozenContract.lean`, `research/contract/FinalAcceptance.lean`, `GIR/Complexity/Composition/PolyTFinalTheorem.lean` (final closure) |
+| Frozen specification and final acceptance | `GIR/Contract/Specification.lean`, `GIR/Complexity/Composition/Acceptance.lean`, `GIR/Complexity/Composition/PolyTFinalTheorem.lean` (final closure) |
 | Recovered compiler and mathematical support | `vendor/` |
 | Manuscript, theorem correspondence and review | `blueprint/`, `docs/REVIEW.md` |
 
