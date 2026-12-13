@@ -60,8 +60,8 @@ theorem countWithScheme_eq_sum_ownedMarkedCoefficients (s : Scheme I H) (n cap :
     countWithScheme s cap =
       ((words s.variables.length).map fun w =>
         ((List.range s.width).map fun axis =>
-          ownedSum cap axis (schemeMarkedReference s (s.advice (wordAssignment s w))
-            axis (wordAssignment s w))).sum).sum := by
+          ownedSum cap axis (commonMarkedReference s (s.advice (wordAssignment s w))
+            (wordAssignment s w))).sum).sum := by
   rw [countWithScheme_eq_fullSelectionSum s n cap f h]
   let D := adviceVectors s.domains
   let A := List.range s.width
