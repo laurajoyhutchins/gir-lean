@@ -39,7 +39,7 @@ def range {f : α → Nat} (hf : UnaryWitness f) :
 
 def unary_of_length {l : α → List β} (hl : NumberedPolyTWitness l) :
     UnaryWitness (fun x => (l x).length) :=
-  (map (const ()) hl).congr fun x => List.map_const'
+  (map (const ()) hl).congr fun _ => List.map_const'
 
 def unary_const (n : Nat) : UnaryWitness (fun _ : α => n) := const _
 
@@ -100,6 +100,7 @@ def foldrAddBound {l : α → List ε} {a : α → γ} {g : α → ε → γ →
 private def seenStep [BEq β] (acc : List β) (e : β) : List β :=
   if acc.any (fun a => e == a) then acc else e :: acc
 
+omit [Enc β] in
 private theorem eraseDups_fold [BEq β] (xs : List β) (acc : List β) :
     List.eraseDupsBy.loop (· == ·) xs acc = (xs.foldl seenStep acc).reverse := by
   induction xs generalizing acc with

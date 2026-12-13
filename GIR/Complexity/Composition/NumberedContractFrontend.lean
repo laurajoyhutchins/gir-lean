@@ -91,8 +91,12 @@ def expand_numbered : NumberedPolyTWitness expand :=
 set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 4096 in
 def wide_numbered : NumberedStepped wide := by
-  refine { enc := inferInstanceAs (Enc WideState),
-    carried := inferInstanceAs (Carried WideState), init := ?_, step := ?_, out := ?_ }
+  refine {
+    enc := inferInstanceAs (Enc WideState)
+    carried := inferInstanceAs (Carried WideState)
+    init := ?_
+    step := ?_
+    out := ?_ }
   · change NumberedPolyTWitness wideInit
     exact prodMk id' (prodMk (fst id') (const [[]]))
   · change NumberedPolyTWitness wideStep
