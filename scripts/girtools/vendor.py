@@ -70,6 +70,13 @@ def main(root=ROOT):
             header = "".join(f"import {name}\n" for name in additional).encode()
             if data != header + b"".join(retained) or blob(data) != record["extractedBlob"]:
                 raise SystemExit(f"Extracted vendor byte mismatch: {path}")
+        elif path in patches and patches[path]["kind"] == "lean-4.36-induction-alternative":
+            patch = patches[path]
+            before, after = b"  | h j ih =>\n", b"  | ind j ih =>\n"
+            if (path != "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseCharging.lean"
+                    or patch["originalBlob"] != sha or blob(data) != patch["patchedBlob"]
+                    or data.count(after) != 1 or blob(data.replace(after, before, 1)) != sha):
+                raise SystemExit(f"Invalid recorded induction-alternative compatibility patch: {path}")
         elif path in patches:
             patch = patches[path]
             before = patch["originalHeader"].encode()
@@ -109,4 +116,4 @@ def main(root=ROOT):
             for dep in parse_imports(path.read_text()):
                 if dep.startswith("OAI.") and dep not in seen:
                     raise SystemExit(f"Missing vendor dependency: {path} -> {dep}")
-    print(f"Verified {len(expected)} active vendor modules ({len(patches)} import patches, {len(extractions)} exact source extractions), {len(pruned)} pruned modules, and exact import closure")
+    print(f"Verified {len(expected)} active vendor modules ({len(patches)} recorded patches, {len(extractions)} exact source extractions), {len(pruned)} pruned modules, and exact import closure")

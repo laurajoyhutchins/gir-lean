@@ -334,6 +334,12 @@
       "originalHeader": "import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.CNFNormalize\nimport OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseBudget\nimport OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseAccumulatorProgram\nimport OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseFrontierProgram\nimport OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseControllerProgram\n",
       "replacementHeader": "import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.CNFNormalize\nimport OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseBudget\n",
       "reason": "The reference DFS, selected-path and encoding lemmas only use mathematical sparsification and normalization; the physical frontier/accumulator/controller imports are not part of this reference transition."
+    },
+    "vendor/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/DisjointReuse/SparseCharging.lean": {
+      "kind": "lean-4.36-induction-alternative",
+      "originalBlob": "d1824bfc145c983d173ab4221209b7a1c53b8ec5",
+      "patchedBlob": "4437743fc0d536e06cf9bd08732275605862b3cd",
+      "description": "Lean 4.36.0: Nat.strong_induction_on alternative renamed from h to ind; proof body and statement unchanged."
     }
   },
   "prunedModules": {
