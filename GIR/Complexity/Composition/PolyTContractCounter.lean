@@ -1,4 +1,4 @@
-import GIR.Complexity.Composition.PolyTDFSArtifact
+import GIR.Complexity.Composition.PolyTDFSResources
 import ContractGIRBridge
 
 /-! One word-input counter. The unary header supplies the actual ambient list;

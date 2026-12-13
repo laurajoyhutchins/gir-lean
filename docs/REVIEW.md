@@ -34,12 +34,12 @@ The paths in this table refer to the frozen proof closure now integrated into ma
 | Is the reconstructed count exact? | GIR/Counting/ModelCountEquality: countWithScheme_eq_modelCount; AxisIndependentPolynomial; CoefficientSum |
 | Does the quotient preserve the owned coefficients? | GIR/Algebra/OwnershipQuotient: project_add, cells_formula, index/decode lemmas |
 | Is occurrence multiplicity correct? | GIR/SAT/OccurrenceMultiplicity: models_length_eq_unusedFactor_mul_reducedLength; GIR/Complexity/Composition/PolyTLeafRun: finalize_restores_modelCount, runs_exact |
-| Is the actual terminal admitted and its reduced size bounded? | GIR/Complexity/Composition/PolyTDFSLeafAdmission: Normalized.terminal_admits_geographicCounting |
+| Is the actual terminal admitted and its reduced size bounded? | GIR/Complexity/Composition/PolyTDFSResources: Normalized.terminal_admits_geographicCounting |
 | What parameters actually run? | GIR/Complexity/Parameters/{Scale,SparsificationThreshold,UniformParameters,SparsificationSchedule} |
 | Is key enumeration and preparation charged? | GIR/Complexity/Geography/{PolyTHintKeys,PolyTPreparationResources}: scheduledKeys_runs_uniform, runs_uniform |
 | Are table allocations and loop counts bounded? | GIR/Complexity/Composition/{PolyTScheduledArithmetic,PolyTScheduledDimensions,PolyTScheduledResource,PolyTPreparedDimensions}: structuralExponent_sublinear, scheduled_physical_dimensions, scheduled_dimensions_subexponential, preparedCounter_polynomial_in_dimensions |
 | Is the concrete leaf, not a hypothetical service, exact and cheap? | GIR/Complexity/Composition/PolyTConcreteLeafResources: PolyTLeafRun.geographicLeaf_exact_subexponential |
-| Does DFS compose actual terminal runs and bound all reachable states? | GIR/Complexity/Composition/{PolyTDFSResources,PolyTDFSArtifact}: sparsifiedCounter_exact_subexponential, sparsifiedCounter_exact_subexponential_on_rawCNF |
+| Does DFS compose actual terminal runs and bound all reachable states? | GIR/Complexity/Composition/PolyTDFSResources: sparsifiedCounter_exact_subexponential, sparsifiedCounter_exact_subexponential_on_rawCNF |
 | Do raw encoded inputs reach that exact counter? | GIR/Complexity/Composition/PolyTContractCounter: wordCounter_exact_subexponential_on_width3, wordCounter_exact_above_width3, wordCounterCompiler |
 | Is the compiler cost charged, including canonical output? | GIR/Complexity/Composition/{PolyTFrozenLowering,PolyTUniformHost,BooleanStackLowering,ContractMachine,PolyTWordOutput}: exists_compiled_program_with_polynomial_overhead, host_cost_le |
 | Is the final theorem unconditional? | FinalAcceptance: accepts_of_runs (conditional composition); GIR/Complexity/Composition/PolyTFinalTheorem: wordCounter_compiles_with_polynomial_overhead, theMachine_accepts, exists_subexponential_countSAT (premises discharged) |

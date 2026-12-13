@@ -128,6 +128,12 @@ acceptance_modules = {
 # Qualified source inventory remains immutable. Current module consolidation
 # explicitly maps each retired source to its declaration-preserving successor.
 acceptance_replacements = {
+    "GIR.Complexity.Composition.PolyTDFSVisitBound": "GIR.Complexity.Composition.PolyTDFSDerivation",
+    "GIR.Complexity.Composition.PolyTDFSOrbit": "GIR.Complexity.Composition.PolyTDFS",
+    "GIR.Complexity.Composition.PolyTDFSLeafAdmission": "GIR.Complexity.Composition.PolyTDFSResources",
+    "GIR.Complexity.Composition.PolyTDFSStateBounds": "GIR.Complexity.Composition.PolyTDFSResources",
+    "GIR.Complexity.Composition.PolyTDFSArtifact": "GIR.Complexity.Composition.PolyTDFSResources",
+    "GIR.Complexity.Composition.PolyTPreparedCounterBound": "GIR.Complexity.Composition.PolyTPreparedDimensions",
     "GIR.Complexity.Composition.PolyTAssignmentFactors": "GIR.Complexity.Composition.PolyTAssignmentCompiler",
     "GIR.Complexity.Composition.PolyTAssignmentClauses": "GIR.Complexity.Composition.PolyTAssignmentCompiler",
     "GIR.Complexity.Composition.PolyTAssignmentChecks": "GIR.Complexity.Composition.PolyTAssignmentCompiler",
