@@ -80,7 +80,7 @@ theorem expandProducts_choices (cs : List α) (dom : α → List β)
   induction cs generalizing acc with
   | nil => rfl
   | cons c cs ih =>
-    simp only [List.map_cons,expandProducts,choiceWords,List.flatMap_map,List.map_flatMap]
+    simp only [List.map_cons,expandProducts,GIR.cartesianWords,List.flatMap_map,List.map_flatMap]
     apply congrArg (fun g => (dom c).flatMap g)
     funext b
     rw [ih,List.map_map]

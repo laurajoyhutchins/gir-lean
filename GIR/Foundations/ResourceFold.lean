@@ -138,19 +138,23 @@ theorem total_product (a : ResourceAlgebra R) (b : ResourceAlgebra S)
 
 theorem total_natAdd (charge : α → Nat) (xs : List α) :
     natAdd.total charge xs = (xs.map charge).sum := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih =>
-    change charge x + natAdd.total charge xs = charge x + (xs.map charge).sum
-    rw [ih]
+  simp only [total,List.sum_eq_foldr,List.foldr_map]; rfl
 
 theorem total_intAdd (charge : α → Int) (xs : List α) :
     intAdd.total charge xs = (xs.map charge).sum := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih =>
-    change charge x + intAdd.total charge xs = charge x + (xs.map charge).sum
-    rw [ih]
+  simp only [total,List.sum_eq_foldr,List.foldr_map]; rfl
+
+/-- A uniform per-visit charge preserves the complete indexed invariant,
+not only a scalar projection of the state. -/
+theorem foldl_uniform_charge (xs : List α) (step : σ → α → σ)
+    (inv : σ → Nat → Prop) (z : σ) (r C : Nat) (hz : inv z r)
+    (h : ∀ x ∈ xs, ∀ s q, inv s q → inv (step s x) (q+C)) :
+    inv (xs.foldl step z) (r + xs.length*C) := by
+  have hf := natAdd.foldl_preserves xs step (fun _ => C) inv z r hz h
+  change inv (xs.foldl step z) (r + natAdd.total (fun _ => C) xs) at hf
+  simpa only [total_natAdd,List.map_const',List.sum_replicate_nat,Nat.mul_comm] using hf
+
+#print axioms foldl_uniform_charge
 
 /-- Exact readout of an ordered fold from its per-occurrence signed increment.
 The state itself need not be a number or have an algebraic structure. -/
@@ -170,20 +174,11 @@ theorem foldl_observe_sum (xs : List α) (step : σ → α → σ)
 
 theorem total_natMul (charge : α → Nat) (xs : List α) :
     natMul.total charge xs = (xs.map charge).prod := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih =>
-    change charge x * natMul.total charge xs = charge x * (xs.map charge).prod
-    rw [ih]
+  simp only [total,List.prod_eq_foldr,List.foldr_map]; rfl
 
 theorem total_natMax (charge : α → Nat) (xs : List α) :
     natMax.total charge xs = (xs.map charge).foldr max 0 := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih =>
-    change max (charge x) (natMax.total charge xs) =
-      max (charge x) ((xs.map charge).foldr max 0)
-    rw [ih]
+  simp only [total,List.foldr_map]; rfl
 
 #print axioms foldl_preserves
 #print axioms total_product
@@ -210,14 +205,8 @@ theorem uniform_growth (xs : List α) (step : σ → α → σ)
     (cost : σ → Nat) (z : σ) (C : Nat)
     (h : ∀ x ∈ xs, ∀ a, cost (step a x) ≤ cost a+C) :
     cost (xs.foldl step z) ≤ cost z+xs.length*C := by
-  have hg := weighted_growth xs step (fun _ => C) cost z h
-  have hs (ys : List α) : (ys.map (fun _ => C)).sum = ys.length*C := by
-    induction ys with
-    | nil => simp
-    | cons y ys ih =>
-      simp only [List.map_cons,List.sum_cons,ih,List.length_cons,Nat.succ_mul]
-      omega
-  rwa [hs] at hg
+  exact foldl_uniform_charge xs step (fun a q => cost a ≤ q) z (cost z) C
+    (Nat.le_refl _) (fun x hx a q ha => Nat.le_trans (h x hx a) (Nat.add_le_add_right ha C))
 
 #print axioms weighted_growth
 #print axioms uniform_growth

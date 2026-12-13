@@ -7,7 +7,7 @@ Snapshot: 2026-12-08; admitted milestone head `42f33a67f82faaab2e669ef26635914a4
 This is the coordination source of truth for open proof obligations; the Lean
 blueprint remains the source for mathematical statements and dependencies.
 The existing [acceptance gate](bit-complexity.md) is normative. The
-[review contract](../../research/contract/FrozenContract.lean) is a candidate
+[review contract](https://github.com/laurajoyhutchins/gir-lean/blob/f443845f685dbc91b70d66bc00f76280361974b9/research/contract/FrozenContract.lean) is a candidate
 specification, not automatically a frozen or proved theorem.
 
 ## Integration health
