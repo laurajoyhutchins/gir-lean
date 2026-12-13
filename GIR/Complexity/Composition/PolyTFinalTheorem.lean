@@ -8,7 +8,7 @@ open Groundwork GIR.Contract.V1 PolyTContractCounter PolyTFrozenLowering
 
 theorem wordCounter_compiles_with_polynomial_overhead : ∃ (P : Program) (a c : Nat), ∀ (x : Word) (T S b : Nat), wordCounter.Runs x T S b →
       HaltsWithin P x (encodeAnswer b) (a*(T+1)*(x.length+S+1)^c) := by
-  letI := wordCounterCompiler
+  let := wordCounterCompiler
   exact exists_compiled_program_with_polynomial_overhead wordCounter
 
 noncomputable def theMachine : Program := Classical.choose wordCounter_compiles_with_polynomial_overhead
