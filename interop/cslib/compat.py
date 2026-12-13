@@ -51,3 +51,23 @@ replace_once(
     "  have h : PolyT (fun p : ℕ × ℕ => decide (Nat.bits p.1 = Nat.bits p.2)) := by fun_prop",
     "  have h : PolyT (fun p : ℕ × ℕ => decide (Nat.bits p.1 = Nat.bits p.2)) :=\n    decide_eq (bits (fst id')) (bits (snd id'))",
 )
+
+# Binary arithmetic API compatibility (staged copy only).
+nat1b = root / "vendor/anthropic/ToTuring/Lib/Nat1b.lean"
+replace_once(
+    str(nat1b.relative_to(root)),
+    "public import ToTuring.Lib.Nat1\n",
+    "public import ToTuring.Lib.Nat1\nimport Mathlib.Data.Nat.Bitwise\n",
+)
+replace_once(
+    str(nat1b.relative_to(root)),
+    "(countP (f := fun x e => decide (e = b x)) (by fun_prop) hl).congr",
+    "(countP (f := fun x e => decide (e = b x)) (decide_eq (snd id') (comp hb (fst id'))) hl).congr",
+)
+replace_once(
+    str(nat1b.relative_to(root)),
+    "refine foldr (g := fun x e c => if e = b x then 0 else c + 1) hl (by fun_prop) (by fun_prop)",
+    """refine foldr (g := fun x e c => if e = b x then 0 else c + 1) hl (const 0)
+      (ite' (decide_eq (fst (snd id')) (comp hb (fst id'))) (const 0)
+        (add (snd (snd id')) (const 1)))""",
+)
