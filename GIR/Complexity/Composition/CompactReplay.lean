@@ -47,6 +47,7 @@ theorem runFromCompact_eq (P : GIR.Contract.V1.Program) (fuel : Nat)
   | zero => rfl
   | succ fuel ih =>
     simp only [runFromCompact, FiniteReplay.runFrom, compactStep_eq, ih]
+    rfl
 
 def runCompact (P : GIR.Contract.V1.Program) (input : GIR.Contract.V1.Word)
     (fuel : Nat) : Option (Nat × GIR.Contract.V1.Word) :=
