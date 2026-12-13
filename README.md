@@ -61,7 +61,7 @@ The wide-CNF fallback is used only outside width three. The reference count is a
 
 ## Build and verify
 
-The repository pins Lean 4.34.1 and Mathlib. On an integrated source revision, install [elan](https://github.com/leanprover/elan), then run:
+The repository pins Lean 4.36.0 and the matching Mathlib release. Historical qualification receipts retain their original toolchain; this upgrade requires its own clean build and kernel replay. On an integrated source revision, install [elan](https://github.com/leanprover/elan), then run:
 
 ~~~sh
 lake exe cache get

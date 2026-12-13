@@ -32,13 +32,6 @@ lean_lib AnthropicProbe where
     .one `NetworkStatements, .one `ThreeSatStatement]
   leanOptions := #[⟨`autoImplicit, false⟩, ⟨`relaxedAutoImplicit, false⟩]
 
-/-- Optional theorem-first acceptance research; not a default target. -/
-lean_lib GIRAcceptanceProbe where
-  allowNonModules := true
-  srcDir := "research/contract"
-  roots := #[`FrozenContract, `ContractInput, `FinalAcceptance, `RawCounter, `ContractGIRBridge, `CounterTests]
-  globs := #[.one `FrozenContract, .one `ContractInput, .one `FinalAcceptance, .one `RawCounter, .one `ContractGIRBridge, .one `CounterTests]
-
 /-- Cross-library proof, separate from the frozen qualification target. -/
 lean_lib GIRCSLib where
   allowNonModules := true

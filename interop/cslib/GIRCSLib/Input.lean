@@ -71,7 +71,14 @@ theorem raw_frozen (φ : Formula) :
     raw (frozen φ) = (φ.numVars,guardedRaw φ) := by
   by_cases h : widthFlag φ = true
   · simpa only [frozen,guardedRaw,if_pos h] using raw_dense φ
-  · simp only [frozen,guardedRaw,if_neg h,raw] <;> rfl
+  · have hf : frozen φ = (⟨φ.numVars,[[]]⟩ : Frozen) := by
+      unfold frozen
+      exact if_neg h
+    have hg : guardedRaw φ = ([[]] : Formula) := by
+      unfold guardedRaw
+      exact if_neg h
+    rw [hf,hg]
+    rfl
 
 theorem frozen_width (φ : Formula) : GIR.Contract.V1.width3 (frozen φ) := by
   apply (narrow_exact _).mp
@@ -121,7 +128,7 @@ def wire (φ : Formula) : Word := rawWire (φ.numVars,guardedRaw φ)
 theorem wire_exact (φ : Formula) : wire φ = GIR.Contract.V1.encodeCNF (frozen φ) := by
   rw [wire,← raw_frozen]
   simp [rawWire,raw,GIR.Contract.V1.encodeCNF,rowWord,litWord,
-    GIR.Contract.V1.signBit,List.flatMap_map,Function.comp_def]
+    GIR.Contract.V1.signBit,List.flatMap_map]
 
 private theorem unary_poly :
     ComputableInPolyTime GIR.Contract.V1.unary encUnary (encList encBool) := by

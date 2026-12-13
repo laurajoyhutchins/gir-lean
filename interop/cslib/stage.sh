@@ -18,7 +18,6 @@ for p in GIR GIR.lean vendor GIRTests GIRTests.lean; do
   rm -rf "$dest/$p"
   cp -a "$root/$p" "$dest/$p"
 done
-python3 "$root/interop/cslib/compat.py" "$dest"
 rm -rf "$dest/GIRCSLib"
 cp -a "$root/interop/cslib/GIRCSLib" "$dest/"
 cp "$root/interop/cslib/lakefile.lean" "$root/interop/cslib/lake-manifest.json" "$root/interop/cslib/lean-toolchain" "$dest/"
