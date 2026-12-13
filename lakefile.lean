@@ -29,4 +29,4 @@ lean_lib AnthropicProbe where
 
 /-- Native runner for the actual typed GIR counter. -/
 lean_exe gir_count where
-  root := `GIRCount`
+  root := `GIRCount
