@@ -55,7 +55,7 @@ theorem guard_traceCode {α β : Type} (select : α → Option β)
         ((select a).map D.init) (xs.map some) v
       rw [he]
       exact exactTrace_guard select D ht
-    · exact fun i => code (Fin.cast (List.length_map) i)
+    · exact fun i => code (Fin.cast (by simp) i)
     · intro i j hij
       have hcast := hi hij
       exact Fin.ext (congrArg (fun k : Fin xs.length => k.val) hcast)
