@@ -62,7 +62,7 @@ theorem decodeTable_correct (k d : Nat) (s : Mask) (value : Mask → Int)
         exact (mem_hintKeys _ _ _).mpr ⟨(subset_length u s hu).trans hsk.1, by assumption⟩
       · rfl
     _ = value s := by
-      apply decode_correct _ _ _ _ (addresses_nodup k) hs
+      apply decode_eq_value _ _ _ _ (addresses_nodup k) hs
       · intro t ht
         have htk := (mem_addresses k t).mp ht
         exact ⟨hsk.1.trans htk.1.symm, hsk.2.trans htk.2.symm⟩

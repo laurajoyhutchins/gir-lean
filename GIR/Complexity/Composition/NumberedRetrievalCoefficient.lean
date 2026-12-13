@@ -5,14 +5,16 @@ import GIR.Complexity.Composition.NumberedWitnessDerived
 namespace GIR.Complexity.PolyTRetrievalCoefficient
 open Groundwork GIR.RobustRetrieval
 open NumberedPolyTWitness
-set_option maxHeartbeats 8000000
-set_option maxRecDepth 4096
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def missStep_numbered :
     NumberedPolyTWitness (fun p : MissState × Bool => missStep p.1 p.2) := by
   unfold missStep
   numbered_fun
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def miss_numbered : NumberedPolyTWitness (fun p : Masks => miss p.1 p.2) := by
   let h : NumberedPolyTWitness (fun p : Masks => p.1.foldl missStep (p.2,0)) := by
     refine NumberedPolyTWitness.foldlAddBound (g := fun (_ : Masks) a b => missStep a b)
@@ -31,13 +33,19 @@ def miss_numbered : NumberedPolyTWitness (fun p : Masks => miss p.1 p.2) := by
       omega
   exact (NumberedPolyTWitness.snd h).congr fun p => by rw [missFold_eq, Nat.zero_add]
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def distance_numbered : NumberedPolyTWitness distance :=
   NumberedPolyTWitness.comp (g := fun p : Input => (p.1,p.2.1)) miss_numbered (by numbered_fun)
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def top_numbered : NumberedPolyTWitness top := by
   unfold top
   exact NumberedPolyTWitness.sub distance_numbered (NumberedPolyTWitness.const 1)
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def boundedStats_numbered :
     NumberedPolyTWitness (fun p : Input => statsRun (top p) (min p.2.2 p.1.length)) := by
   let hr : NumberedPolyTWitness (fun p : Input => List.range (min p.2.2 p.1.length)) :=
@@ -85,6 +93,8 @@ def boundedStats_numbered :
   exact hf.congr fun p => by
     rw [statsFold_eq, stats_correct, statsRun_correct]
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def coefficient_numbered :
     NumberedPolyTWitness (fun p : Input => GIR.Linear.coefficient p.1 p.2.1 p.2.2) := by
   let hmag : NumberedPolyTWitness (fun p : Input =>

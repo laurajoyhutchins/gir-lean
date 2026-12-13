@@ -132,7 +132,7 @@ theorem scheduled_accepted_advice_canonical (a b g n : Nat) (f : GIR.CNF.Formula
       have hh := occupied_labels_bound g k n rows hg hv _ hmem s (by simp) axis ha
       exact ⟨s,rfl,hh.1,hh.2⟩
 
-theorem scheduled_split_sound (a b g n : Nat) (f : GIR.CNF.Formula)
+theorem acceptedAdvice_eq_actualAdvice (a b g n : Nat) (f : GIR.CNF.Formula)
     (hg : 2 ≤ g) (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
     let s := preparedView (scheduledPrepared a b g n f)
     ∀ x : Nat → Bool, ∀ axis < s.width,
@@ -143,7 +143,7 @@ theorem scheduled_split_sound (a b g n : Nat) (f : GIR.CNF.Formula)
   intro x axis ha eta he gamma hg' hc
   exact (scheduled_accepted_advice_canonical a b g n f hg hv x axis ha eta gamma he hg' hc).1
 
-theorem scheduled_split_unique (a b g n : Nat) (f : GIR.CNF.Formula)
+theorem exists_unique_compatible_splitAdvice (a b g n : Nat) (f : GIR.CNF.Formula)
     (hg : 2 ≤ g) (hv : validGraph n (f.map (List.map Prod.fst)) = true) :
     let s := preparedView (scheduledPrepared a b g n f)
     ∀ x : Nat → Bool, ∀ axis < s.width,
@@ -165,7 +165,7 @@ theorem scheduled_split_unique (a b g n : Nat) (f : GIR.CNF.Formula)
 #print axioms checked_block_canonical
 #print axioms accepted_advice_canonical
 #print axioms scheduled_accepted_advice_canonical
-#print axioms scheduled_split_sound
-#print axioms scheduled_split_unique
+#print axioms acceptedAdvice_eq_actualAdvice
+#print axioms exists_unique_compatible_splitAdvice
 
 end GIR.Geography

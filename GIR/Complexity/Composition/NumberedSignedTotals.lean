@@ -5,9 +5,9 @@ import GIR.Complexity.Composition.NumberedWitnessDerived
 namespace GIR.Complexity.PolyTSignedTotals
 open Groundwork
 open NumberedPolyTWitness
-set_option maxHeartbeats 8000000
-set_option maxRecDepth 4096
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def addInt_numbered :
     NumberedPolyTWitness (fun p : SignedTotals × Int => p.1.addInt p.2) := by
   let f : (Nat × Nat) × Int → Nat × Nat := fun p =>

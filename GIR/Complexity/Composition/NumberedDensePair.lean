@@ -6,9 +6,9 @@ namespace GIR.Complexity.PolyTDensePair
 open Groundwork GIR.Algebra.DensePairUpdate
 open GIR.Algebra.OwnershipQuotient
 open NumberedPolyTWitness
-set_option maxHeartbeats 8000000
-set_option maxRecDepth 4096
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def update_numbered :
     NumberedPolyTWitness (fun p : Input => applyPair p.1 p.2.1 p.2.2.1 p.2.2.2) := by
   let hlist : NumberedPolyTWitness (fun p : Input => p.2.2.2) := by numbered_fun
@@ -22,6 +22,8 @@ def update_numbered :
   exact (NumberedPolyTWitness.map hbody hr).congr fun p =>
     (applyPair_eq_map p.1 p.2.1 p.2.2.1 p.2.2.2).symm
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def row_update_numbered : NumberedPolyTWitness (fun p : RowInput =>
     applyPair p.1 p.2.1 (p.2.2.2.1.getD p.2.2.1 0) p.2.2.2.2) := by
   exact NumberedPolyTWitness.comp
@@ -30,6 +32,8 @@ def row_update_numbered : NumberedPolyTWitness (fun p : RowInput =>
 
 open GIR.Algebra.OwnershipQuotient
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def cells_numbered {α : Type} [Enc α] {c a : α → Nat}
     (hc : NumberedPolyTWitness c) (ha : UnaryWitness a) :
     NumberedPolyTWitness (fun x => cells (c x) (a x)) := by
@@ -39,6 +43,8 @@ def cells_numbered {α : Type} [Enc α] {c a : α → Nat}
     NumberedPolyTWitness.mul (by numbered_fun) hp
   exact ht.congr fun x => (cells_formula (c x) (a x)).symm
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def target_digit_numbered :
     NumberedPolyTWitness (fun p : Nat × Nat × Nat × Nat × Nat =>
       min (p.1+1) (p.2.2.1 / p.2.1 + p.2.2.2.1 / p.2.1) * p.2.1 + p.2.2.2.2) := by
@@ -50,11 +56,15 @@ def target_digit_numbered :
   let hk : NumberedPolyTWitness (fun p : T => p.2.2.2.2) := NumberedPolyTWitness.id'.snd.snd.snd.snd
   exact NumberedPolyTWitness.add (NumberedPolyTWitness.mul (NumberedPolyTWitness.min' hc (NumberedPolyTWitness.add hi hj)) hw) hk
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def target_remainder_numbered :
     NumberedPolyTWitness (fun p : Nat × Nat × Nat =>
       (p.2.1 % p.1, p.2.2 % p.1)) := by
   numbered_fun
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def digitStep_numbered :
     NumberedPolyTWitness (fun p : Nat × DigitState × Nat => digitStep p.1 p.2.1 p.2.2) := by
   let hr := NumberedPolyTWitness.comp
@@ -67,6 +77,8 @@ def digitStep_numbered :
     target_digit_numbered (by numbered_fun)
   exact NumberedPolyTWitness.prodMk hr hk
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def digitFold_numbered :
     NumberedPolyTWitness (fun p : TargetInput =>
       p.2.2.2.foldl (digitStep p.1) ((p.2.1,p.2.2.1),0)) := by
@@ -86,16 +98,22 @@ def digitFold_numbered :
     simp only [len_pair] at *
     omega
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def digitFinish_numbered :
     NumberedPolyTWitness (fun p : Nat × DigitState => digitFinish p.1 p.2) := by
   unfold digitFinish
   numbered_fun
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def targetFold_numbered :
     NumberedPolyTWitness (fun p : TargetInput =>
       digitFinish p.1 (p.2.2.2.foldl (digitStep p.1) ((p.2.1,p.2.2.1),0))) := by
   exact NumberedPolyTWitness.comp digitFinish_numbered (NumberedPolyTWitness.prodMk (by numbered_fun) digitFold_numbered)
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def radixWeights_numbered {α : Type} [Enc α] {c a : α → Nat}
     (hc : NumberedPolyTWitness c) (ha : UnaryWitness a) :
     NumberedPolyTWitness (fun x => radixWeights (c x) (a x)) := by
@@ -116,6 +134,8 @@ def radixWeights_numbered {α : Type} [Enc α] {c a : α → Nat}
   have hmem : k ∈ List.range (a x) := by simpa using hk'
   rw [Nat.min_eq_left (Nat.le_of_lt (List.mem_range.mp hmem))]
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def cellProduct_numbered {α : Type} [Enc α] {c a i j : α → Nat}
     (hc : NumberedPolyTWitness c) (ha : UnaryWitness a) (hi : NumberedPolyTWitness i) (hj : NumberedPolyTWitness j) :
     NumberedPolyTWitness (fun x => cellProduct (c x) (a x) (i x) (j x)) := by

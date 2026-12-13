@@ -6,13 +6,24 @@ visits is a proof witness, not an input to the executable machine. -/
 namespace GIR.Complexity
 open Groundwork Groundwork.Stepped
 
-private theorem sum_constant {τ : Type} (xs : List τ) (B : Nat) :
-    (xs.map fun _ => B).sum = xs.length*B := by
-  induction xs with
-  | nil => simp
-  | cons x xs ih =>
-    simp only [List.map_cons,List.sum_cons,List.length_cons]
-    rw [ih,Nat.add_mul,Nat.one_mul,Nat.add_comm]
+/-- Transport a running phase into an existing machine and charge the
+single transition into its continuation. The embedding is proof-only. -/
+theorem phase_reaches {α β γ δ : Type} {M : Stepped α β} {N : Stepped γ δ}
+    (embed : M.σ → N.σ) {s : M.σ} {b : β} {c : δ} {T S U B : Nat}
+    (h : M.Reaches S b s T)
+    (hout : ∀ z, N.out (embed z) = none)
+    (hsize : ∀ z, size z ≤ S → size (embed z) ≤ B)
+    (hstep : ∀ z, M.out z = none → N.step (embed z) = embed (M.step z))
+    (hfinish : ∀ z, M.out z = some b → N.Reaches B c (N.step (embed z)) U) :
+    N.Reaches B c (embed s) (T+1+U) := by
+  induction h with
+  | @halt z t ho hs =>
+    exact (Stepped.Reaches.step (hout z) (hsize z hs) (hfinish z ho)).mono (by omega) le_rfl
+  | @step z t ho hs _ ih =>
+    have hr : N.Reaches B c (N.step (embed z)) (t+1+U) := by
+      rw [hstep z ho]
+      exact ih
+    exact (Stepped.Reaches.step (hout z) (hsize z hs) hr).mono (by omega) le_rfl
 
 /-- One certified bound per visit suffices, including a uniform bound on
 all intermediate leaf states. The loop never stores its proof orbit. -/
@@ -29,7 +40,7 @@ theorem bounded_foldWhile_runs {α β γ τ : Type} [HasSize τ] [HasSize γ]
   have hr := foldWhile_runs (start := start) (nxt := nxt) (M := M)
     (g := g) (c₀ := c₀) ho (fun _ => T) v Sx Sc Sm hM hx hc
   apply hr.mono
-  · rw [sum_constant]
+  · rw [List.map_const', List.sum_replicate]
     exact Nat.mul_le_mul_right _ hV
   · omega
 
@@ -55,6 +66,7 @@ theorem envelope_foldWhile_runs {α β γ τ : Type} [HasSize τ] [HasSize γ]
   obtain ⟨ht,hs'⟩ := visit_envelope K J d e m h z V B (Sx+Sc) hv hb hs
   exact hr.mono ht hs'
 
+#print axioms phase_reaches
 #print axioms bounded_foldWhile_runs
 #print axioms envelope_foldWhile_runs
 end GIR.Complexity

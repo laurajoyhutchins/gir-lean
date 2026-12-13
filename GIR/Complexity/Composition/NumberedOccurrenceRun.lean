@@ -8,26 +8,34 @@ namespace GIR.Complexity.PolyTOccurrenceRun
 open Groundwork GIR.SAT.Occurrence GIR.CNF
 open PolyTScheduledWidth PolyTIncidenceProduction PolyTOccupiedCopies
 open NumberedPolyTWitness
-set_option maxHeartbeats 8000000
-set_option maxRecDepth 4096
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def numberRow_numbered : NumberedPolyTWitness numberRow := by
   unfold numberRow
   exact NumberedPolyTWitness.map (f := fun (p : Nat × List Literal) (l : Literal × Nat) => (p.1+l.2,l.1.2))
     (by numbered_fun) (NumberedPolyTWitness.comp zipIdx_numbered NumberedPolyTWitness.id'.snd)
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def numbered_numbered : NumberedPolyTWitness (fun p : Nat × Formula => numbered p.2 p.1) := by
   unfold numbered
   apply NumberedPolyTWitness.map (f := fun (p : Nat × Formula) (r : List Literal × Nat) => numberRow (p.1+(p.2.take r.2).flatten.length,r.1))
   · exact NumberedPolyTWitness.comp numberRow_numbered (by numbered_fun)
   · exact NumberedPolyTWitness.comp zipIdx_numbered NumberedPolyTWitness.id'.snd
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def cycleData_numbered : NumberedPolyTWitness cycleData := by
   unfold cycleData
   numbered_fun
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def originals_numbered : NumberedPolyTWitness originals := by unfold originals; numbered_fun
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def groups_numbered : NumberedPolyTWitness groups := by
   let ho : NumberedPolyTWitness (fun p : Input => (originals p.2).zipIdx) :=
     NumberedPolyTWitness.comp zipIdx_numbered (NumberedPolyTWitness.comp originals_numbered NumberedPolyTWitness.id'.snd)
@@ -36,6 +44,8 @@ def groups_numbered : NumberedPolyTWitness groups := by
     NumberedPolyTWitness.comp (g := fun p : Input × Nat => ((originals p.1.2).zipIdx,p.2)) hmap (NumberedPolyTWitness.prodMk (NumberedPolyTWitness.comp (g := Prod.fst) ho NumberedPolyTWitness.id'.fst) NumberedPolyTWitness.id'.snd)
   exact NumberedPolyTWitness.map hf (NumberedPolyTWitness.range (NumberedPolyTWitness.unary_of_length NumberedPolyTWitness.id'.fst))
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def reduced_numbered : NumberedPolyTWitness reduced := by
   let ho : NumberedPolyTWitness (fun p : Input => originals p.2) := NumberedPolyTWitness.comp originals_numbered NumberedPolyTWitness.id'.snd
   let hn : NumberedPolyTWitness (fun p : Input => numbered p.2 0) := NumberedPolyTWitness.comp (g := fun p : Input => (0,p.2)) numbered_numbered (by numbered_fun)
@@ -49,10 +59,14 @@ def reduced_numbered : NumberedPolyTWitness reduced := by
     NumberedPolyTWitness.sub (NumberedPolyTWitness.length NumberedPolyTWitness.id'.fst) (NumberedPolyTWitness.length hd)
   exact NumberedPolyTWitness.prodMk ha (NumberedPolyTWitness.prodMk (NumberedPolyTWitness.append hn hc) hu)
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def preparationInput_numbered : NumberedPolyTWitness preparationInput := by
   unfold preparationInput
   exact NumberedPolyTWitness.prodMk NumberedPolyTWitness.id'.fst (NumberedPolyTWitness.prodMk (NumberedPolyTWitness.fst reduced_numbered) (NumberedPolyTWitness.fst (NumberedPolyTWitness.snd reduced_numbered)))
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def finalize_numbered : NumberedPolyTWitness finalize := by
   let hu : NumberedPolyTWitness (fun p : Input × Nat => (reduced p.1).2.2) :=
     NumberedPolyTWitness.comp (g := fun p : Input × Nat => p.1) (NumberedPolyTWitness.snd (NumberedPolyTWitness.snd reduced_numbered)) NumberedPolyTWitness.id'.fst

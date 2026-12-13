@@ -12,9 +12,11 @@ lean_lib OAI where
   leanOptions := #[⟨`autoImplicit, false⟩]
 
 @[default_target]
-lean_lib GIR
+lean_lib GIR where
+  leanOptions := #[⟨`warningAsError, true⟩]
 
-lean_lib GIRTests
+lean_lib GIRTests where
+  leanOptions := #[⟨`warningAsError, true⟩]
 
 /-- Optional reuse experiment; not a default target. -/
 lean_lib AnthropicProbe where

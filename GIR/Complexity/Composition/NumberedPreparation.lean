@@ -12,15 +12,17 @@ open Groundwork GIR.Geography GIR.RobustRetrieval GIR.Algebra GIR.Scheme
 open PolyTOccupiedCopies PolyTIncidenceProduction PolyTSlotAllocation
 open PolyTPlacementArithmetic PolyTScheduledWidth
 open NumberedPolyTWitness
-set_option maxHeartbeats 8000000
-set_option maxRecDepth 4096
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def parameters_numbered : NumberedPolyTWitness parameters := by
   unfold parameters
   exact NumberedPolyTWitness.prodMk (NumberedPolyTWitness.comp (unary_poly rate_unary_numbered) NumberedPolyTWitness.id'.fst)
     (NumberedPolyTWitness.prodMk (NumberedPolyTWitness.comp widthList_numbered NumberedPolyTWitness.id'.fst)
       (NumberedPolyTWitness.prodMk (by numbered_fun) (NumberedPolyTWitness.prodMk (by numbered_fun) (NumberedPolyTWitness.comp cutoff_numbered NumberedPolyTWitness.id'.fst))))
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def threshold_numbered : NumberedPolyTWitness threshold := by
   let hK : NumberedPolyTWitness (fun p : Params => p.1 ^ p.2.1.length) :=
     NumberedPolyTWitness.pow_unary (by numbered_fun) (NumberedPolyTWitness.unary_of_length (by numbered_fun : NumberedPolyTWitness (fun p : Params => p.2.1)))
@@ -31,12 +33,18 @@ def threshold_numbered : NumberedPolyTWitness threshold := by
       (NumberedPolyTWitness.add (NumberedPolyTWitness.add (NumberedPolyTWitness.add (NumberedPolyTWitness.const 1) hK) (NumberedPolyTWitness.pow_const hK 2)) (NumberedPolyTWitness.pow_const hK 3))))
     (NumberedPolyTWitness.mul (NumberedPolyTWitness.pow_const hK 2) hB)
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def isDirect_numbered : NumberedPolyTWitness isDirect := by
   unfold isDirect
   exact NumberedPolyTWitness.decide_lt (by numbered_fun) threshold_numbered
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def zeroAddress_numbered : NumberedPolyTWitness zeroAddress := by unfold zeroAddress; numbered_fun
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def directIncidences_numbered : NumberedPolyTWitness directIncidences := by
   let hz : NumberedPolyTWitness (fun q : (Params × (List GIR.CNF.Literal × Nat)) × GIR.CNF.Literal => zeroAddress q.1.1) :=
     NumberedPolyTWitness.comp zeroAddress_numbered NumberedPolyTWitness.id'.fst.fst
@@ -51,6 +59,8 @@ def directIncidences_numbered : NumberedPolyTWitness directIncidences := by
   unfold directIncidences
   exact NumberedPolyTWitness.flatMap hmap (NumberedPolyTWitness.comp zipIdx_numbered (by numbered_fun))
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def directData_numbered : NumberedPolyTWitness directData := by
   let hv : NumberedPolyTWitness (fun p : Params => p.2.2.1.map (fun _ => zeroAddress p)) :=
     NumberedPolyTWitness.map (f := fun (p : Params) (_ : Unit) => zeroAddress p) (NumberedPolyTWitness.comp zeroAddress_numbered NumberedPolyTWitness.id'.fst) (by numbered_fun)
@@ -61,10 +71,14 @@ def directData_numbered : NumberedPolyTWitness directData := by
     (NumberedPolyTWitness.prodMk (by numbered_fun) (NumberedPolyTWitness.prodMk hv (NumberedPolyTWitness.prodMk hp (NumberedPolyTWitness.const [])))))
     (NumberedPolyTWitness.prodMk (NumberedPolyTWitness.const []) (NumberedPolyTWitness.prodMk (NumberedPolyTWitness.const [[]]) (NumberedPolyTWitness.prodMk directIncidences_numbered (NumberedPolyTWitness.const 0))))) (NumberedPolyTWitness.const 0)
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def placement_numbered : NumberedPolyTWitness placement := by
   unfold placement
   exact NumberedPolyTWitness.comp placementData_numbered (by numbered_fun)
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def finish_numbered : NumberedPolyTWitness finish := by
   let hq : NumberedPolyTWitness (fun p : Params × List Mask => placement p.1) := NumberedPolyTWitness.comp placement_numbered NumberedPolyTWitness.id'.fst
   let hb := NumberedPolyTWitness.comp copiesData_numbered hq.snd.snd.snd.snd
@@ -76,12 +90,16 @@ def finish_numbered : NumberedPolyTWitness finish := by
   dsimp only
   exact NumberedPolyTWitness.prodMk (NumberedPolyTWitness.prodMk hq (NumberedPolyTWitness.prodMk NumberedPolyTWitness.id'.snd (NumberedPolyTWitness.prodMk hb (NumberedPolyTWitness.prodMk hc (by numbered_fun))))) (by numbered_fun)
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def begin_numbered : NumberedPolyTWitness begin := by
   let hk : NumberedPolyTWitness (fun p : Params => PolyTHintKeys.init (p.2.1,p.2.2.2.2)) :=
     NumberedPolyTWitness.prodMk (by numbered_fun) (NumberedPolyTWitness.prodMk (by numbered_fun) (NumberedPolyTWitness.const [[]]))
   exact NumberedPolyTWitness.ite' (isDirect_numbered.congr (fun p => by cases isDirect p <;> rfl))
     (NumberedPolyTWitness.inr' directData_numbered) (NumberedPolyTWitness.inl' (NumberedPolyTWitness.prodMk NumberedPolyTWitness.id' hk))
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def advance_numbered : NumberedPolyTWitness advance := by
   let ho : NumberedPolyTWitness (fun p : Active => PolyTHintKeys.out p.2) := NumberedPolyTWitness.comp PolyTHintKeys.out_numbered NumberedPolyTWitness.id'.snd
   let hn : NumberedPolyTWitness (fun p : Active => (Sum.inl (p.1,PolyTHintKeys.step p.2) : State)) :=
@@ -91,6 +109,8 @@ def advance_numbered : NumberedPolyTWitness advance := by
   let hl := NumberedPolyTWitness.optionElim (f := fun (p : Active) (keys : List Mask) => (Sum.inr (finish (p.1,keys)) : State)) ho hn hf
   exact NumberedPolyTWitness.sumCore hl (NumberedPolyTWitness.inr' NumberedPolyTWitness.id')
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def preparation_numbered : NumberedStepped machine where
   enc := inferInstanceAs (Enc State)
   carried := inferInstanceAs (Carried State)
@@ -103,11 +123,13 @@ end GIR.Complexity.PolyTPreparationRun
 namespace GIR.Complexity.PolyTLeafRun
 open Groundwork
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 /-- All occurrence and preparation operations are the original named functions.
 Only the compiler certificate for the dense body remains an input. -/
-def concreteLeaf_numbered (dense : NumberedStepped concreteDense) :
-    NumberedStepped concreteLeaf :=
-  leaf_numbered concreteDense PolyTPreparationRun.preparation_numbered dense
+def concreteLeaf_numbered (dense : NumberedStepped preparedCounter) :
+    NumberedStepped geographicLeaf :=
+  leaf_numbered preparedCounter PolyTPreparationRun.preparation_numbered dense
     PolyTOccurrenceRun.preparationInput_numbered PolyTOccurrenceRun.finalize_numbered
 
 end GIR.Complexity.PolyTLeafRun
@@ -115,10 +137,14 @@ end GIR.Complexity.PolyTLeafRun
 namespace GIR.Complexity.ConstructiveHost
 open Groundwork GIR.Contract.V1
 
-def assembleFromDense (dense : NumberedStepped PolyTLeafRun.concreteDense) : Program :=
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+def assembleFromDense (dense : NumberedStepped PolyTLeafRun.preparedCounter) : Program :=
   assembleFromLeaf (PolyTLeafRun.concreteLeaf_numbered dense)
 
-theorem assembleFromDense_accepts (dense : NumberedStepped PolyTLeafRun.concreteDense) :
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+theorem assembleFromDense_accepts (dense : NumberedStepped PolyTLeafRun.preparedCounter) :
     Accepts (assembleFromDense dense) :=
   assembleFromLeaf_accepts (PolyTLeafRun.concreteLeaf_numbered dense)
 

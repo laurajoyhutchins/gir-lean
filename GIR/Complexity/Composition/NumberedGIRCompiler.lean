@@ -61,25 +61,31 @@ end Groundwork.NumberedStepped
 
 namespace GIR.Complexity.PolyTDFS
 open Groundwork GIR.CNF PolyTScheduledWidth PolyTSparsificationSyntax NumberedPolyTWitness
-set_option maxHeartbeats 3000000
-set_option maxRecDepth 4096
 
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 def fromFrontier_numbered : NumberedPolyTWitness fromFrontier := by
   unfold fromFrontier
   exact optionElim (head? (snd (snd id'))) (const none)
     (some' (prodMk (fst (fst id')) (prodMk (fst (snd (fst id')))
       (prodMk (snd id') (tail (snd (snd (fst id'))))))))
 
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 def start_numbered
     (threshold : NumberedPolyTWitness (fun a : Ambient => sparsificationThreshold a.length))
     (norm : NumberedPolyTWitness normalize) : NumberedPolyTWitness start :=
   some' (prodMk (fst id') (prodMk (comp threshold (fst id'))
     (prodMk (comp norm (snd id')) (const []))))
 
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 def choice_numbered (priorityW : NumberedPolyTWitness priority) :
     NumberedPolyTWitness choice :=
   comp priorityW (prodMk (fst (snd (snd id'))) (fst (snd id')))
 
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 def branchFrontier_numbered
     (splitW : NumberedPolyTWitness (fun p : Formula × Candidate => split p.1 p.2.1 p.2.2)) :
     NumberedPolyTWitness branchFrontier := by
@@ -87,11 +93,15 @@ def branchFrontier_numbered
   exact prodMk (fst (fst id')) (prodMk (fst (snd (fst id')))
     (cons' (fst h) (cons' (snd h) (snd (snd (snd (fst id')))))))
 
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 def next_numbered (choose : NumberedPolyTWitness choice)
     (branch : NumberedPolyTWitness branchFrontier) : NumberedPolyTWitness next :=
   comp fromFrontier_numbered
     (optionElim choose (prodMk (fst id') (prodMk (fst (snd id')) (snd (snd (snd id'))))) branch)
 
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 def visit_numbered (D : Stepped Input Nat) (w : NumberedStepped D)
     (choose : NumberedPolyTWitness choice) : NumberedStepped (visitMachine D) := by
   letI : Enc D.σ := w.enc
@@ -104,6 +114,8 @@ def visit_numbered (D : Stepped Input Nat) (w : NumberedStepped D)
   · exact sumCore (const (Sum.inl () : Unit ⊕ D.σ)) (inr' w.step)
   · exact sumCore (const (some 0)) w.out
 
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 def counter_numbered (D : Stepped Input Nat) (w : NumberedStepped D)
     (hs : NumberedPolyTWitness start) (hn : NumberedPolyTWitness next)
     (choose : NumberedPolyTWitness choice) : NumberedStepped (counter D) :=
@@ -114,9 +126,9 @@ end GIR.Complexity.PolyTDFS
 
 namespace GIR.Complexity.PolyTLeafRun
 open Groundwork PolyTOccurrenceRun NumberedPolyTWitness
-set_option maxHeartbeats 3000000
-set_option maxRecDepth 4096
 
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 /-- The two original leaf phases, with their actual numbered compilers. -/
 def leaf_numbered (D : DenseBody) (prep : NumberedStepped Prep)
     (dense : NumberedStepped D)
@@ -150,17 +162,23 @@ end GIR.Complexity.PolyTLeafRun
 namespace GIR.Complexity.ConstructiveHost
 open Groundwork GIR.Contract.V1 PolyTContractCounter ContractInput RawCounter ContractAnswer
 
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 /-- The only remaining input is the numbered compiler of the actual
 width-three counter. The parser, dispatch, wide path and answer are closed
 data-valued certificates, rather than new hypotheses on correctness. -/
-def assembleWordCounter (w : NumberedStepped PolyTDFS.concreteCounter) :
+def assembleWordCounter (w : NumberedStepped PolyTDFS.sparsifiedCounter) :
     NumberedStepped wordCounter :=
   wordCounterNumbered w wide_numbered entry_numbered parse_numbered narrow_numbered
 
-def assembleMachine (w : NumberedStepped PolyTDFS.concreteCounter) : Program :=
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
+def assembleMachine (w : NumberedStepped PolyTDFS.sparsifiedCounter) : Program :=
   program (Witness.ofNumbered ((assembleWordCounter w).mapOut answer_numbered))
 
-theorem assembleMachine_accepts (w : NumberedStepped PolyTDFS.concreteCounter) :
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
+theorem assembleMachine_accepts (w : NumberedStepped PolyTDFS.sparsifiedCounter) :
     Accepts (assembleMachine w) :=
   accepts_numbered_counter (assembleWordCounter w) answer_numbered
 

@@ -7,9 +7,9 @@ namespace GIR.Complexity.PolyTPlacementArithmetic
 open Groundwork GIR.Geography GIR.RobustRetrieval
 open PolyTRetrievalCoefficient
 open NumberedPolyTWitness
-set_option maxHeartbeats 8000000
-set_option maxRecDepth 4096
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def binomFromWidth_numbered : NumberedPolyTWitness binomFromWidth := by
   let cutoff : BinomInput → Nat := fun p => min p.2 (p.1.length+1)
   let hu : UnaryWitness cutoff := NumberedPolyTWitness.unary_of_le
@@ -47,6 +47,8 @@ def binomFromWidth_numbered : NumberedPolyTWitness binomFromWidth := by
     unfold binomFromWidth cutoff
     rw [statsFold_eq,stats_correct,statsRun_correct]
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def unrankStep_numbered : NumberedPolyTWitness unrankStep := by
   let hz : NumberedPolyTWitness (fun s : UnrankState => binomFromWidth (s.1.tail,s.2.1)) :=
     NumberedPolyTWitness.comp (g := fun s : UnrankState => (s.1.tail,s.2.1)) binomFromWidth_numbered (by numbered_fun)
@@ -58,6 +60,8 @@ def unrankStep_numbered : NumberedPolyTWitness unrankStep := by
       (NumberedPolyTWitness.prodMk (NumberedPolyTWitness.sub (by numbered_fun) hz) (by numbered_fun)))
   exact (NumberedPolyTWitness.cond' ht hy hn).congr (fun s => by unfold unrankStep; dsimp only; split <;> simp_all)
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def unrankFromWidth_numbered : NumberedPolyTWitness unrankFromWidth := by
   let h : NumberedPolyTWitness (fun p : UnrankInput =>
       p.1.foldl (fun s (_ : Unit) => unrankStep s) (p.1,p.2.1,p.2.2,[])) := by
@@ -67,6 +71,8 @@ def unrankFromWidth_numbered : NumberedPolyTWitness unrankFromWidth := by
       ⟨fun _ => 3, PBWitness.const 3, fun _ s _ _ => unrankStep_len s⟩
   exact NumberedPolyTWitness.reverse h.snd.snd.snd
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 private theorem digits_range (g u j : Nat) :
     digits g u j = (List.range u).map (fun a => (j / g^a) % g) := by
   induction u generalizing j with
@@ -79,6 +85,8 @@ private theorem digits_range (g u j : Nat) :
     intro a _
     simp only [Function.comp_def, Nat.div_div_eq_div_mul, Nat.pow_succ']
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def digitsFromWidth_numbered : NumberedPolyTWitness (fun p : DigitsInput => digits p.1 p.2.1.length p.2.2) := by
   let hr : NumberedPolyTWitness (fun p : DigitsInput => List.range p.2.1.length) :=
     NumberedPolyTWitness.range (NumberedPolyTWitness.unary_of_length NumberedPolyTWitness.id'.snd.fst)
@@ -87,6 +95,8 @@ def digitsFromWidth_numbered : NumberedPolyTWitness (fun p : DigitsInput => digi
   exact (NumberedPolyTWitness.map (f := fun (p : DigitsInput) a => (p.2.2 / p.1^a) % p.1) hstep hr).congr
     (fun p => (digits_range p.1 p.2.1.length p.2.2).symm)
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def vertexColorFromWidth_numbered :
     NumberedPolyTWitness (fun p : DigitsInput => vertexColor p.1 p.2.1.length p.2.2) := by
   let hp : NumberedPolyTWitness (fun p : DigitsInput => p.1 ^ p.2.1.length) :=

@@ -5,9 +5,9 @@ import GIR.Complexity.Composition.NumberedWitnessDerived
 namespace GIR.Complexity.PolyTAdviceUnpack
 open Groundwork GIR.Geography
 open NumberedPolyTWitness
-set_option maxHeartbeats 8000000
-set_option maxRecDepth 4096
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 private theorem unpack_fold {β : Type} (width : Nat) (blocks : List β)
     (xs : List Int) (acc : Hints) :
     (blocks.foldl (fun (s : List Int × Hints) _ =>
@@ -20,6 +20,8 @@ private theorem unpack_fold {β : Type} (width : Nat) (blocks : List β)
       List.reverse_cons, List.append_assoc]
     rfl
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def unpack_numbered {β : Type} [Enc β] :
     NumberedPolyTWitness (fun p : Nat × List β × List Int =>
       unpack p.1 p.2.1.length p.2.2) := by
@@ -44,6 +46,8 @@ def unpack_numbered {β : Type} [Enc β] :
     omega
   exact h.snd.reverse.congr fun p => by dsimp only [l,step,init]; rw [unpack_fold]; simp
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def unpack_from_keys_numbered {α β : Type} [Enc α] [Enc β] :
     NumberedPolyTWitness (fun p : List α × List β × List Int =>
       unpack p.1.length p.2.1.length p.2.2) :=

@@ -8,10 +8,10 @@ open Groundwork GIR.Contract.V1
 def concreteContractionNumbered : NumberedStepped PolyTContractionRun.machine :=
   PolyTContractionRun.contraction_numbered PolyTAssignmentFactors.assignmentStep_numbered
 
-def concreteDenseNumbered : NumberedStepped PolyTLeafRun.concreteDense :=
+def concreteDenseNumbered : NumberedStepped PolyTLeafRun.preparedCounter :=
   PolyTDenseTraversal.body_numbered PolyTContractionRun.machine concreteContractionNumbered
 
-def concreteLeafNumbered : NumberedStepped PolyTLeafRun.concreteLeaf :=
+def concreteLeafNumbered : NumberedStepped PolyTLeafRun.geographicLeaf :=
   PolyTLeafRun.concreteLeaf_numbered concreteDenseNumbered
 
 def concreteWordCounterNumbered : NumberedStepped PolyTContractCounter.wordCounter :=

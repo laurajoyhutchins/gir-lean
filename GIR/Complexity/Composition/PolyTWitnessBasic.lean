@@ -57,21 +57,23 @@ def const (b : β) : PolyTWitness (fun _ : α => b) :=
 def comp {f : β → γ} {g : α → β} (hf : PolyTWitness f) (hg : PolyTWitness g) : PolyTWitness (fun x => f (g x)) := by
   obtain ⟨P, t, ht, mt, hP, lP⟩ := hf.elim
   obtain ⟨Q, s, hs, -, hQ, lQ⟩ := hg.elim
-  refine PolyTWitness.of (Q.seq P) (t := fun n => s n + t (s n)) (s := fun n => t (s n)) (hs.add (ht.comp hs)) (ht.comp hs)
+  refine PolyTWitness.ofDeferred (Q.seq P) (t := fun n => s n + t (s n)) (s := fun n => t (s n)) (hs.add (ht.comp hs)) (ht.comp hs)
     (fun x M A B N => ?_) fun x => ?_
-  · exact (hQ x M A B N).seq ((hP (g x) M A B N).mono (mt (lQ x)))
+  · rw [DeferredFrag.force_seq]
+    exact (hQ x M A B N).seq ((hP (g x) M A B N).mono (mt (lQ x)))
   · exact (lP (g x)).trans (mt (lQ x))
 /-- Duplicate x; f on the copy on top; exchange; g on x, now on top; exchange; make the pair. -/
 def prodMk {f : α → β} {g : α → γ} (hf : PolyTWitness f) (hg : PolyTWitness g) : PolyTWitness (fun x => (f x, g x)) := by
   obtain ⟨P, t, ht, -, hP, lP⟩ := hf.elim
   obtain ⟨Q, s, hs, -, hQ, lQ⟩ := hg.elim
-  refine PolyTWitness.of (((((dupF.seq P).seq swapF).seq Q).seq swapF).seq consF)
+  refine PolyTWitness.ofDeferred ((((( (DeferredFrag.ofFrag dupF).seq P).seq (DeferredFrag.ofFrag swapF)).seq Q).seq (DeferredFrag.ofFrag swapF)).seq (DeferredFrag.ofFrag consF))
     (t := fun n => (3 * n + 3) + t n + (2 * (t n + n) + 4) + s n + (2 * (s n + t n) + 4) + (2 * (t n + s n) + 6))
     (s := fun n => t n + s n + 2)
     ((((((pb_lin 3 3 PBWitness.id').add ht).add (pb_lin 2 4 (ht.add PBWitness.id'))).add hs).add (pb_lin 2 4 (hs.add ht))).add
       (pb_lin 2 6 (ht.add hs)))
     ((ht.add hs).add (PBWitness.const 2)) (fun x M A B N => ?_) fun x => ?_
-  · have h := (((((dupW M A B N x).seq (hP x (wd x ++ M) A B N)).seq (swapW M A B N (f x) x)).seq
+  · simp only [DeferredFrag.force_seq, DeferredFrag.force_ofFrag]
+    have h := (((((dupW M A B N x).seq (hP x (wd x ++ M) A B N)).seq (swapW M A B N (f x) x)).seq
       (hQ x (wd (f x) ++ M) A B N)).seq (swapW M A B N (g x) (f x))).seq (consW M A B N (f x) (g x))
     refine h.mono ?_
     have h1 := lP x
@@ -81,6 +83,14 @@ def prodMk {f : α → β} {g : α → γ} (hf : PolyTWitness f) (hg : PolyTWitn
     have h2 := lQ x
     rw [len_pair]
     omega
+
+/-- Compile a let-binding: compute f once, retain the input and consume the
+result through a context/value pair. In contrast, using hf at each syntactic
+occurrence of f duplicates the machine computation. -/
+def letIn {f : α → β} {k : α → β → γ}
+    (hf : PolyTWitness f) (hk : PolyTWitness (fun p : α × β => k p.1 p.2)) :
+    PolyTWitness (fun x => k x (f x)) :=
+  comp hk (prodMk id' hf)
 
 private def fst0 : PolyTWitness (fun p : β × γ => p.1) := by
   refine PolyTWitness.of ((unconsF.seq swapF).seq dropF) (t := fun n => (2 * n + 6) + (2 * n + 4) + (n + 1)) (s := fun n => n)

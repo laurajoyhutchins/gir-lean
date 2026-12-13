@@ -73,13 +73,15 @@ end GIR.Complexity.PolyTSparsificationSyntax
 
 namespace GIR.Complexity.PolyTSparsificationSyntax
 open Groundwork GIR.CNF NumberedPolyTWitness
-set_option maxHeartbeats 600000
-set_option maxRecDepth 4096
 
+set_option maxHeartbeats 600000 in
+set_option maxRecDepth 4096 in
 def singletons_numbered : NumberedPolyTWitness singletons := by
   unfold singletons
   exact NumberedPolyTWitness.map (NumberedPolyTWitness.cons' NumberedPolyTWitness.id'.snd (NumberedPolyTWitness.const [])) (NumberedPolyTWitness.flatten NumberedPolyTWitness.id')
 
+set_option maxHeartbeats 600000 in
+set_option maxRecDepth 4096 in
 def pairs_numbered : NumberedPolyTWitness pairs := by
   unfold pairs
   let hf : NumberedPolyTWitness (fun p : Formula × Literal => p.1.flatten.filter fun r => p.2 != r) :=
@@ -88,6 +90,8 @@ def pairs_numbered : NumberedPolyTWitness pairs := by
     NumberedPolyTWitness.map (NumberedPolyTWitness.cons' NumberedPolyTWitness.id'.fst.snd (NumberedPolyTWitness.cons' NumberedPolyTWitness.id'.snd (NumberedPolyTWitness.const []))) hf
   exact NumberedPolyTWitness.flatMap hm (NumberedPolyTWitness.flatten NumberedPolyTWitness.id')
 
+set_option maxHeartbeats 600000 in
+set_option maxRecDepth 4096 in
 def candidates_numbered : NumberedPolyTWitness candidates := by
   unfold candidates
   exact NumberedPolyTWitness.append (NumberedPolyTWitness.append
@@ -95,6 +99,8 @@ def candidates_numbered : NumberedPolyTWitness candidates := by
     (NumberedPolyTWitness.map (NumberedPolyTWitness.prodMk (NumberedPolyTWitness.const 3) NumberedPolyTWitness.id'.snd) pairs_numbered))
     (NumberedPolyTWitness.map (NumberedPolyTWitness.prodMk (NumberedPolyTWitness.const 3) NumberedPolyTWitness.id'.snd) singletons_numbered)
 
+set_option maxHeartbeats 600000 in
+set_option maxRecDepth 4096 in
 def threshold_numbered : NumberedPolyTWitness (fun p : Nat × Candidate => threshold p.1 p.2) := by
   let hi : NumberedPolyTWitness (fun p : Nat × Candidate => p) := NumberedPolyTWitness.id'
   let hw : NumberedPolyTWitness (fun p : Nat × Candidate => p.2.1 == 3) :=
@@ -103,6 +109,8 @@ def threshold_numbered : NumberedPolyTWitness (fun p : Nat × Candidate => thres
     NumberedPolyTWitness.beq' (NumberedPolyTWitness.length hi.snd.snd) (NumberedPolyTWitness.const 1)
   exact NumberedPolyTWitness.cond' (NumberedPolyTWitness.and' hw hl) (NumberedPolyTWitness.mul hi.fst hi.fst) hi.fst
 
+set_option maxHeartbeats 600000 in
+set_option maxRecDepth 4096 in
 def violates_numbered : NumberedPolyTWitness (fun p : SearchInput × Candidate => violates p.1 p.2) := by
   let hi : NumberedPolyTWitness (fun p : SearchInput × Candidate => p) := NumberedPolyTWitness.id'
   let ht : NumberedPolyTWitness (fun p : SearchInput × Candidate => threshold p.1.2 p.2) :=
@@ -113,6 +121,8 @@ def violates_numbered : NumberedPolyTWitness (fun p : SearchInput × Candidate =
       selected_numbered (NumberedPolyTWitness.prodMk hi.fst.fst hi.snd)
   exact NumberedPolyTWitness.decide_le ht (NumberedPolyTWitness.length hd)
 
+set_option maxHeartbeats 600000 in
+set_option maxRecDepth 4096 in
 def priority_numbered : NumberedPolyTWitness priority := by
   unfold priority
   exact NumberedPolyTWitness.find? violates_numbered (NumberedPolyTWitness.comp candidates_numbered NumberedPolyTWitness.id'.fst)
@@ -123,9 +133,13 @@ end GIR.Complexity.PolyTSparsificationSyntax
 namespace GIR.Complexity
 open Groundwork PolyTScheduledWidth NumberedPolyTWitness
 
+set_option maxHeartbeats 600000 in
+set_option maxRecDepth 4096 in
 def scale_numbered : NumberedPolyTWitness (fun a : Ambient => scheduleScale a.length) :=
   max' (const 3) (log2' (log2' (add (length id') (const 2))))
 
+set_option maxHeartbeats 600000 in
+set_option maxRecDepth 4096 in
 def sparsificationThreshold_numbered :
     NumberedPolyTWitness (fun a : Ambient => sparsificationThreshold a.length) := by
   unfold sparsificationThreshold
@@ -137,10 +151,12 @@ end GIR.Complexity
 namespace GIR.Complexity.PolyTDFS
 open Groundwork PolyTSparsificationSyntax
 
-def concreteCounter_numbered (leaf : NumberedStepped PolyTLeafRun.concreteLeaf) :
-    NumberedStepped concreteCounter :=
+set_option maxHeartbeats 600000 in
+set_option maxRecDepth 4096 in
+def concreteCounter_numbered (leaf : NumberedStepped PolyTLeafRun.geographicLeaf) :
+    NumberedStepped sparsifiedCounter :=
   let choose := choice_numbered priority_numbered
-  counter_numbered PolyTLeafRun.concreteLeaf leaf
+  counter_numbered PolyTLeafRun.geographicLeaf leaf
     (start_numbered sparsificationThreshold_numbered normalize_numbered)
     (next_numbered choose (branchFrontier_numbered split_numbered)) choose
 
@@ -149,10 +165,14 @@ end GIR.Complexity.PolyTDFS
 namespace GIR.Complexity.ConstructiveHost
 open Groundwork GIR.Contract.V1
 
-def assembleFromLeaf (leaf : NumberedStepped PolyTLeafRun.concreteLeaf) : Program :=
+set_option maxHeartbeats 600000 in
+set_option maxRecDepth 4096 in
+def assembleFromLeaf (leaf : NumberedStepped PolyTLeafRun.geographicLeaf) : Program :=
   assembleMachine (PolyTDFS.concreteCounter_numbered leaf)
 
-theorem assembleFromLeaf_accepts (leaf : NumberedStepped PolyTLeafRun.concreteLeaf) :
+set_option maxHeartbeats 600000 in
+set_option maxRecDepth 4096 in
+theorem assembleFromLeaf_accepts (leaf : NumberedStepped PolyTLeafRun.geographicLeaf) :
     Accepts (assembleFromLeaf leaf) :=
   assembleMachine_accepts (PolyTDFS.concreteCounter_numbered leaf)
 

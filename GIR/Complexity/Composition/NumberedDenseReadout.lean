@@ -7,9 +7,9 @@ namespace GIR.Complexity.PolyTDenseReadout
 open Groundwork PolyTSignedTotals PolyTOwnedFold
 open GIR.Algebra.OwnershipQuotient
 open NumberedPolyTWitness
-set_option maxHeartbeats 8000000
-set_option maxRecDepth 4096
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def accumulateCells_numbered :
     NumberedPolyTWitness (fun p : List Int × SignedTotals => accumulateCells p.2 p.1) := by
   unfold accumulateCells
@@ -29,6 +29,8 @@ def accumulateCells_numbered :
     change len (a.addInt z) ≤ len a + (len p+4)
     omega
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def ownedSuffix_numbered :
     NumberedPolyTWitness (fun p : Nat × List Int × SignedTotals => ownedSuffix p.1 p.2.1 p.2.2) := by
   unfold ownedSuffix

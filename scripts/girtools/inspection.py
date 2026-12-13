@@ -12,39 +12,39 @@ from .graph import topological_order
 
 TEMPLATE = ROOT / "scripts/girtools/lean/Inspect.lean"
 CLOSURE_ROOTS = [
-    "GIR.Complexity.PolyTPreparationRun.runs",
-    "GIR.Complexity.PolyTContractionRun.runs_exact",
-    "GIR.Complexity.PolyTLeafRun.runs_exact",
-    "GIR.Complexity.PolyTUniformHost.uniform_host_result",
+    "GIR.Complexity.PolyTPreparationRun.preparation_runs",
+    "GIR.Complexity.PolyTContractionRun.contraction_returns_owned_sum",
+    "GIR.Complexity.PolyTLeafRun.leaf_returns_modelCount",
+    "GIR.Complexity.PolyTUniformHost.exists_tm_outputsInTime_uniform",
     "GIR.Complexity.PolyTAssignmentFactors.assignmentStep_poly",
     "GIR.Complexity.PolyTAssignmentFactors.preparedCounterCompiler",
     "GIR.Complexity.PolyTDenseTraversal.body_runs_exact",
-    "GIR.Complexity.PolyTLeafRun.runs_uniform",
-    "GIR.Complexity.PolyTContractionRun.machine_runs_dimension_bound",
-    "GIR.Complexity.PolyTDenseTraversal.preparedCounter_runs_dimension_bound",
-    "GIR.Complexity.PolyTDenseTraversal.preparedCounter_runs_physical_bound",
-    "GIR.Complexity.PolyTLeafRun.concreteLeafCompiler",
+    "GIR.Complexity.PolyTLeafRun.leaf_exact_subexponential_of_dense_bound",
+    "GIR.Complexity.PolyTContractionRun.contraction_polynomial_in_dimensions",
+    "GIR.Complexity.PolyTDenseTraversal.preparedCounter_polynomial_in_traversalDimensions",
+    "GIR.Complexity.PolyTDenseTraversal.preparedCounter_polynomial_in_dimensions",
+    "GIR.Complexity.PolyTLeafRun.geographicLeafCompiler",
     "GIR.Complexity.PolyTLeafRun.reduced_validGraph",
     "GIR.Complexity.PolyTDenseTraversal.structuralExponent_sublinear",
     "GIR.Complexity.PolyTDenseTraversal.scheduled_radices_prod",
     "GIR.Complexity.PolyTDenseTraversal.scheduled_physical_dimensions",
-    "GIR.Complexity.PolyTDenseTraversal.uniform_physical_dimensions"
+    "GIR.Complexity.PolyTDenseTraversal.scheduled_dimensions_subexponential",
 ]
 ACCEPTANCE_ROOTS = {
     "machine": "GIR.Complexity.PolyTFinalTheorem.theMachine",
     "acceptance": "GIR.Complexity.PolyTFinalTheorem.theMachine_accepts",
     "existence": "GIR.Complexity.PolyTFinalTheorem.exists_subexponential_countSAT",
     "typed": "GIR.Complexity.PolyTContractCounter.wordCounter",
-    "typed_uniform": "GIR.Complexity.PolyTDFS.concreteCounter_raw_runs_uniform"
+    "typed_uniform": "GIR.Complexity.PolyTDFS.sparsifiedCounter_exact_subexponential_on_rawCNF"
 }
 REQUIRED_ACCEPTANCE = {
     ACCEPTANCE_ROOTS["machine"],
     ACCEPTANCE_ROOTS["acceptance"],
     ACCEPTANCE_ROOTS["typed"],
     ACCEPTANCE_ROOTS["typed_uniform"],
-    "GIR.Complexity.PolyTFinalTheorem.concrete_lowering",
-    "GIR.Complexity.PolyTContractCounter.wordCounter_narrow",
-    "GIR.Complexity.PolyTContractCounter.wordCounter_wide",
+    "GIR.Complexity.PolyTFinalTheorem.wordCounter_compiles_with_polynomial_overhead",
+    "GIR.Complexity.PolyTContractCounter.wordCounter_exact_subexponential_on_width3",
+    "GIR.Complexity.PolyTContractCounter.wordCounter_exact_above_width3",
 }
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
 

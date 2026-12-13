@@ -46,19 +46,24 @@ def unary (n : Nat) : Word := List.replicate n true ++ [false]
 
 def signBit (b : Bool) : Bool := b
 
-/-- Preserve ambient n, clause order, multiplicity, signs and empty clauses.
-    Indices are zero-based; unary is deliberately simple and polynomial-size. -/
-def encodeCNF (F : CNF) : Word :=
-  unary F.n ++ unary F.clauses.length ++
-    F.clauses.flatMap fun C =>
-      unary C.length ++ C.flatMap fun l => unary l.1.val ++ [signBit l.2]
-
 /-- Specification helper; the recursion fuel is NOT a machine cost or input. -/
 def binaryAux : Nat → Nat → Word
   | 0, _ => []
   | fuel + 1, n =>
     if n == 0 then [] else
       signBit (n % 2 == 1) :: binaryAux fuel (n / 2)
+
+/-- Self-delimiting little-endian binary index. Each digit is preceded
+    by true; false ends the token. Zero has an empty digit sequence. -/
+def binaryIndex (n : Nat) : Word :=
+  ((binaryAux (Nat.size n) n).flatMap fun b => [true, b]) ++ [false]
+
+/-- Preserve ambient n, clause order, multiplicity, signs and empty clauses.
+    Structural counts remain unary; zero-based literal indices are binary. -/
+def encodeCNF (F : CNF) : Word :=
+  unary F.n ++ unary F.clauses.length ++
+    F.clauses.flatMap fun C =>
+      unary C.length ++ C.flatMap fun l => binaryIndex l.1.val ++ [signBit l.2]
 
 /-- Canonical unsigned little-endian output; zero is a single zero bit. -/
 def encodeAnswer (n : Nat) : Word :=

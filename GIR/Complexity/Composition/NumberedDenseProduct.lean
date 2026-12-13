@@ -7,9 +7,9 @@ namespace GIR.Complexity.PolyTDenseProduct
 open Groundwork PolyTContractionTable PolyTDenseConvolution
 open GIR.Algebra.DensePairUpdate
 open NumberedPolyTWitness
-set_option maxHeartbeats 8000000
-set_option maxRecDepth 4096
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 private theorem fold_charge {α : Type} (f : TableData → α → TableData) (charge : α → Nat)
     (xs : List α) (z : TableData) (h : ∀ a v, mass (f a v) ≤ mass a + charge v) :
     mass (xs.foldl f z) ≤ mass z + (xs.map charge).sum := by
@@ -21,6 +21,8 @@ private theorem fold_charge {α : Type} (f : TableData → α → TableData) (ch
     simp only [List.foldl_cons,List.map_cons,List.sum_cons]
     omega
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 private theorem range_mass (xs : TableData) :
     (((List.range xs.length).map (fun i => (xs.getD i 0).natAbs)).sum) = mass xs := by
   induction xs with
@@ -30,6 +32,8 @@ private theorem range_mass (xs : TableData) :
     simp only [Function.comp_def,List.getD_cons_zero,List.getD_cons_succ,List.map_cons,List.sum_cons]
     rw [ih,mass_cons]
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 private theorem row_mass (p : Context) (i : Nat) (acc : TableData) :
     mass (row p i acc) ≤ mass acc + (p.2.2.1.getD i 0).natAbs*mass p.2.2.2 := by
   unfold row
@@ -39,21 +43,29 @@ private theorem row_mass (p : Context) (i : Nat) (acc : TableData) :
   rw [List.map_reverse,List.sum_reverse,List.sum_map_mul_left,range_mass] at h
   exact h
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 private theorem mass_zeros (xs : TableData) : mass (xs.map fun _ => (0:Int)) = 0 := by
   induction xs with
   | nil => rfl
   | cons x xs ih => simp only [List.map_cons,mass_cons,Int.natAbs_zero,ih,Nat.zero_add]
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 private theorem fold_length {α : Type} (f : TableData → α → TableData) (xs : List α) (z : TableData)
     (h : ∀ a v, (f a v).length = a.length) : (xs.foldl f z).length = z.length := by
   induction xs generalizing z with
   | nil => rfl
   | cons v vs ih => rw [List.foldl_cons,ih,h]
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 private theorem pair_length (o : Option Nat) (x y : Int) (xs : TableData) :
     (applyPair o x y xs).length = xs.length := by
   cases o <;> simp [applyPair]
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 private theorem mass_le_pow_len (xs : TableData) : mass xs ≤ 2^(len xs) := by
   induction xs with
   | nil => simp [len_nil]
@@ -66,10 +78,14 @@ private theorem mass_le_pow_len (xs : TableData) : mass xs ≤ 2^(len xs) := by
     change x.natAbs + mass xs ≤ 2^(len x+len xs)*4
     omega
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 private theorem product_length (c : Nat) (ws : List Nat) (xs : List TableData) (z : TableData) :
     (xs.foldl (fun a y => convolution (c,ws,a,y)) z).length = z.length :=
   fold_length _ _ _ (fun a y => convolution_length (c,ws,a,y))
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 private theorem product_mass_pow (c : Nat) (ws : List Nat) (xs : List TableData) (z : TableData)
     (b q : Nat) (hz : mass z ≤ 2^b) (hx : ∀ y ∈ xs, mass y ≤ 2^q) :
     mass (xs.foldl (fun a y => convolution (c,ws,a,y)) z) ≤ 2^(b+xs.length*q) := by
@@ -85,6 +101,8 @@ private theorem product_mass_pow (c : Nat) (ws : List Nat) (xs : List TableData)
     simp only [List.foldl_cons,List.length_cons,Nat.succ_mul]
     convert ht using 1 <;> congr 1 <;> omega
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def product_numbered : NumberedPolyTWitness product := by
   unfold product
   refine NumberedPolyTWitness.foldlBound (l := fun p : ProductInput => p.2.2.2)

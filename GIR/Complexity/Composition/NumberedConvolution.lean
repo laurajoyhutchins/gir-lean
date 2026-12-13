@@ -7,9 +7,9 @@ namespace GIR.Complexity.PolyTDenseConvolution
 open Groundwork GIR.Algebra.OwnershipQuotient
 open GIR.Algebra.DensePairUpdate PolyTDensePair
 open NumberedPolyTWitness
-set_option maxHeartbeats 8000000
-set_option maxRecDepth 4096
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def pairUpdate_numbered :
     NumberedPolyTWitness (fun p : RowInput × List Int × Nat =>
       pairUpdate p.1.1 p.1.2.1 p.2.2 p.2.1) := by
@@ -23,6 +23,8 @@ def pairUpdate_numbered :
   let ha : NumberedPolyTWitness (fun p : RowInput × List Int × Nat => p.2.1) := by numbered_fun
   exact NumberedPolyTWitness.comp update_numbered (NumberedPolyTWitness.prodMk ht (NumberedPolyTWitness.prodMk hx (NumberedPolyTWitness.prodMk hy ha)))
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def row_numbered :
     NumberedPolyTWitness (fun p : RowInput => row p.1 p.2.1 p.2.2) := by
   let hr : NumberedPolyTWitness (fun p : RowInput => p.1.2.2.2) := by numbered_fun
@@ -38,6 +40,8 @@ def row_numbered :
   simp only [len_pair] at *
   exact h.trans (by omega)
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def convolution_numbered : NumberedPolyTWitness convolution := by
   let hl : NumberedPolyTWitness (fun p : Context => p.2.2.1) := by numbered_fun
   let hi := NumberedPolyTWitness.reverse (NumberedPolyTWitness.range (NumberedPolyTWitness.unary_of_length hl))

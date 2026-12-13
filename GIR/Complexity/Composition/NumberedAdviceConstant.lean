@@ -6,9 +6,9 @@ namespace GIR.Complexity.PolyTAdviceConstant
 open Groundwork GIR.RobustRetrieval
 open GIR.Geography
 open NumberedPolyTWitness
-set_option maxHeartbeats 8000000
-set_option maxRecDepth 4096
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 private theorem delta (s u : Mask) (z : Int) :
     signedFold s (fun v => if v = u then z else 0) =
       if subset u s then (if weight u % 2 = 0 then z else -z) else 0 := by
@@ -26,6 +26,8 @@ private theorem delta (s u : Mask) (z : Int) :
       all_goals rw [ih]
       all_goals split <;> simp_all <;> split <;> simp_all <;> omega
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 private theorem lookup_sum (keys : List Mask) (values : List Int) (u : Mask)
     (hn : keys.Nodup) :
     lookup keys values u = ((keys.zip values).map (fun p => if u = p.1 then p.2 else 0)).sum := by
@@ -51,6 +53,8 @@ private theorem lookup_sum (keys : List Mask) (values : List Int) (u : Mask)
         simp [lookup, hz]
       · simp [lookup, he, Ne.symm he, ih zs h.2]
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 private theorem subset_zip (u s : Mask) : subset u s =
     (decide (u.length = s.length) && (u.zip s).all (fun p => !p.1 || p.2)) := by
   induction u generalizing s with
@@ -62,6 +66,8 @@ private theorem subset_zip (u s : Mask) : subset u s =
       rw [subset, ih]
       simp [Bool.and_left_comm]
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def subset_numbered : NumberedPolyTWitness (fun p : Mask × Mask => subset p.1 p.2) := by
   let hz : NumberedPolyTWitness (fun p : Mask × Mask => p.1.zip p.2) := NumberedPolyTWitness.zip NumberedPolyTWitness.id'.fst NumberedPolyTWitness.id'.snd
   let ha : NumberedPolyTWitness (fun p : Mask × Mask => (p.1.zip p.2).all (fun q => !q.1 || q.2)) :=
@@ -70,22 +76,30 @@ def subset_numbered : NumberedPolyTWitness (fun p : Mask × Mask => subset p.1 p
     NumberedPolyTWitness.decide_eq (NumberedPolyTWitness.length NumberedPolyTWitness.id'.fst) (NumberedPolyTWitness.length NumberedPolyTWitness.id'.snd)
   exact (NumberedPolyTWitness.and' hl ha).congr (fun p => (subset_zip p.1 p.2).symm)
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 private theorem weight_count (u : Mask) : weight u = u.countP id := by
   induction u with
   | nil => rfl
   | cons b u ih => cases b <;> simp [weight, ih, Nat.add_comm]
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def weight_numbered : NumberedPolyTWitness (weight : Mask → Nat) := by
   let h : NumberedPolyTWitness (fun u : Mask => u.countP id) :=
     NumberedPolyTWitness.countP (f := fun (_ : Mask) (b : Bool) => b) NumberedPolyTWitness.id'.snd NumberedPolyTWitness.id'
   exact h.congr (fun u => (weight_count u).symm)
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 private theorem signed_sum_fold (xs : List Int) (a : Int) :
     xs.foldl (·+·) a = a + xs.sum := by
   induction xs generalizing a with
   | nil => simp
   | cons z zs ih => simp [ih, Int.add_assoc]
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def signed_sum_numbered : NumberedPolyTWitness (fun xs : List Int => xs.sum) := by
   let h : NumberedPolyTWitness (fun xs : List Int => xs.foldl (·+·) (0 : Int)) := by
     refine NumberedPolyTWitness.foldlAddBound (g := fun (_ : List Int) a z => a+z) NumberedPolyTWitness.id'
@@ -94,6 +108,8 @@ def signed_sum_numbered : NumberedPolyTWitness (fun xs : List Int => xs.sum) := 
     exact (GIR.AnthropicProbe.signedAdd_len a z).trans (Nat.add_le_add_left (len_le_of_mem hz) _)
   exact h.congr (fun xs => by rw [signed_sum_fold, Int.zero_add])
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def scan_numbered : NumberedPolyTWitness (fun p : Input => scan p.1 p.2.1 p.2.2) := by
   let Contribution := Input × (Mask × Int)
   let hs : NumberedPolyTWitness (fun q : Contribution => subset q.2.1 q.1.2.2) :=
@@ -115,6 +131,8 @@ def scan_numbered : NumberedPolyTWitness (fun p : Input => scan p.1 p.2.1 p.2.2)
 
 open GIR.Geography
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def callback_numbered : NumberedPolyTWitness callback := by
   let hv : NumberedPolyTWitness (fun x : CallbackInput => x.2.1.getD x.2.2.1 []) :=
     NumberedPolyTWitness.getD NumberedPolyTWitness.id'.snd.fst NumberedPolyTWitness.id'.snd.snd.fst (NumberedPolyTWitness.const [])

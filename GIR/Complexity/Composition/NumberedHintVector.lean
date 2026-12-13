@@ -5,15 +5,17 @@ import GIR.Complexity.Composition.NumberedWitnessDerived
 namespace GIR.Complexity.PolyTHintVector
 open Groundwork GIR.Geography GIR.RobustRetrieval
 open NumberedPolyTWitness
-set_option maxHeartbeats 8000000
-set_option maxRecDepth 4096
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def disjoint_numbered : NumberedPolyTWitness (fun p : Mask × Mask => disjoint p.1 p.2) := by
   let h : NumberedPolyTWitness (fun p : Mask × Mask =>
       p.1.length == p.2.length && (p.1.zip p.2).all (fun z => !(z.1 && z.2))) := by
     numbered_fun
   exact h.congr fun p => (disjoint_zip p.1 p.2).symm
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def keep_numbered : NumberedPolyTWitness (fun p : Query × SlotData => keep p.1 p.2) := by
   let hd : NumberedPolyTWitness (fun p : Query × SlotData => disjoint p.1.1 p.2.1) :=
     NumberedPolyTWitness.comp (g := fun p : Query × SlotData => (p.1.1,p.2.1))
@@ -24,6 +26,8 @@ def keep_numbered : NumberedPolyTWitness (fun p : Query × SlotData => keep p.1 
     numbered_fun
   exact NumberedPolyTWitness.and' (NumberedPolyTWitness.and' hs hd) hx
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def keyCount_numbered : NumberedPolyTWitness (fun p : Query × List SlotData => keyCount p.1 p.2) := by
   let hf : NumberedPolyTWitness (fun p : (Query × List SlotData) × SlotData => keep p.1.1 p.2) :=
     NumberedPolyTWitness.comp (g := fun p : (Query × List SlotData) × SlotData => (p.1.1,p.2))
@@ -35,6 +39,8 @@ def keyCount_numbered : NumberedPolyTWitness (fun p : Query × List SlotData => 
     NumberedPolyTWitness.comp (g := fun p : Query × List SlotData => p.2.filter (keep p.1)) hn hl
   exact NumberedPolyTWitness.natCast hc
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def vector_numbered : NumberedPolyTWitness vector := by
   unfold vector
   apply NumberedPolyTWitness.map (f := fun (p : VectorInput) u =>
