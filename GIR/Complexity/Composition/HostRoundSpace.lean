@@ -16,12 +16,6 @@ private theorem frame_bound (W : List Bool) (M : List Sym) (B : Nat)
   · exact hw
   · cases k <;> simp [withIO,st,hm]
 
-private theorem marker_length {β : Type} (M : Stepped Word β) (s : M.σ) :
-    len ((terminalMarker M).out s) ≤ 5 := by
-  cases h : M.out s with
-  | none => simp [terminalMarker,h,len_none]
-  | some b => simp [terminalMarker,h,len_some,len_bool]
-
 /-- The input-independent allowance for one transition of the actual
 host loop, starting with the current state's encoding on the main stack. -/
 def roundTime (tS tO : Nat → Nat) (L : Nat) : Nat :=
@@ -96,8 +90,8 @@ theorem terminalLoop_peak {β : Type} (M : Stepped Word β)
           omega
       · rfl
     have hnone : (terminalMarker M).out s = none := by simp [terminalMarker,ho]
-    rw [hnone]
     refine ⟨s',hs',hout,?_⟩
+    rw [hnone]
     have hstart : ∀ k, (withIO [] (st (wd (none : Option Bool) ++ (wd s ++ [])) [] [] []) k).length ≤
         roundSpace Ps Po tS tO L := by
       apply frame_bound
