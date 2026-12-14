@@ -5,7 +5,7 @@ import Lean.Elab.Import
 
 open Lean Lake System
 
-/- Read the elaborated Lake configuration, without requesting module builds.
+/- Read the elaborated root Lake configuration, without materializing dependencies or building modules.
    This is a diagnostic inventory, not an attestation of a compiler invocation. -/
 
 def moduleRow (mod : Lake.Module) (imports : Array Name) : Json :=
@@ -51,7 +51,7 @@ def main (args : List String) : IO Unit := do
     updateDeps := false
     updateToolchain := false
   }
-  let some ws ← (Lake.loadWorkspace config).toBaseIO
+  let some ws ← (Lake.loadWorkspaceRoot config).toBaseIO
     | throw (IO.userError "Could not load Lake workspace")
   let mut libraries : Array Json := #[]
   let mut modules : Array Json := #[]
