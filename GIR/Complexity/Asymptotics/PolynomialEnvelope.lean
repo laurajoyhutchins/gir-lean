@@ -5,24 +5,30 @@ namespace GIR.Complexity
 /-- Fixed polynomial postprocessing preserves a polynomial times a
 sublinear exponential envelope. The polynomial acts on the charged
 numerical dimension, not its bit length. -/
-theorem polynomial_envelope (K d c m h E : Nat)
+theorem polynomial_envelope_coeff (K d A c m h E : Nat)
     (hE : E ≤ K * (m+2)^d * 2^h) :
-    c*(E+1)^c ≤ c*(K+1)^c*(m+2)^(d*c)*2^(c*h) := by
-  let A := (m+2)^d * 2^h
-  have hA : 1 ≤ A := Nat.mul_pos (Nat.pow_pos (by omega)) (Nat.two_pow_pos _)
-  have hb : E+1 ≤ (K+1)*A := by
+    A*(E+1)^c ≤ A*(K+1)^c*(m+2)^(d*c)*2^(c*h) := by
+  let X := (m+2)^d * 2^h
+  have hA : 1 ≤ X := Nat.mul_pos (Nat.pow_pos (by omega)) (Nat.two_pow_pos _)
+  have hb : E+1 ≤ (K+1)*X := by
     rw [Nat.mul_assoc] at hE
     change E+1 ≤ (K+1)*((m+2)^d*2^h)
     rw [Nat.add_mul,Nat.one_mul]
-    dsimp [A] at hA
+    dsimp [X] at hA
     omega
   calc
     _ ≤ c*((K+1)*A)^c := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hb _)
     _ = _ := by
-      dsimp [A]
+      dsimp [X]
       simp only [Nat.mul_pow, ← Nat.pow_mul]
       rw [Nat.mul_comm h c]
       ac_rfl
+
+/-- Specialization to the common PB witness convention. -/
+theorem polynomial_envelope (K d c m h E : Nat)
+    (hE : E ≤ K * (m+2)^d * 2^h) :
+    c*(E+1)^c ≤ c*(K+1)^c*(m+2)^(d*c)*2^(c*h) :=
+  polynomial_envelope_coeff K d c c m h E hE
 
 /-- The size of a polynomially produced input may be substituted into
 an exponential envelope without changing the exponent. -/
@@ -43,6 +49,7 @@ theorem polynomial_input_envelope (K d b m y h E : Nat)
       Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hs _))
     _ = _ := by simp only [Nat.mul_pow,← Nat.pow_mul,Nat.mul_assoc]
 
+#print axioms polynomial_envelope_coeff
 #print axioms polynomial_envelope
 #print axioms polynomial_input_envelope
 /-- Absorb a polynomial of an explicit size plus an exponential allowance. -/
