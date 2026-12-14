@@ -1,4 +1,4 @@
-import GIR.Algebra.PackedBlockResources
+import GIR.Algebra.PackedAllocatedBlocks
 
 open GIR.Algebra.PackedInteger
 namespace GIRTests.PackedBlocks
@@ -7,6 +7,9 @@ namespace GIRTests.PackedBlocks
 -- same numbered resource witnesses as the ordinary signed row compiler.
 #check mergeRows_numbered
 #check mergeTail_numbered
+#check collapseAllocated_numbered
+#check blockPassAllocated_numbered
+#check blockPassAllocated_eq
 
 def signedDigits (n seed : Nat) : List Int :=
   (List.range n).map fun i => Int.ofNat (((i*7919+seed*104729)%65537)%41)-20
@@ -26,6 +29,12 @@ def run : IO Unit := do
         let got := blockReduce c axes ds
         if got != (guardFold c a ds).toList then
           throw (IO.userError s!"block reduction mismatch {c}, {a}, {t}")
+        -- One allocated pass must agree with the original chunked pass.
+        let stride := 1
+        let catalog := (chunks (guardRadix c*stride) ds.length ds).map
+          (fun block => chunks stride (guardRadix c) block)
+        if a > 0 && blockPassAllocated c (List.replicate stride 0) catalog != blockPass c stride ds then
+          throw (IO.userError s!"allocated pass mismatch {c}, {a}, {t}")
         reductions := reductions+1
         digits := digits+n
       if a < 4 then
