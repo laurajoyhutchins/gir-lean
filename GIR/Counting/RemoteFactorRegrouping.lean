@@ -58,8 +58,8 @@ private theorem mul_shuffle (a b c d : Poly) :
 
 theorem fold_mul_congr (ps : List Poly) (a b : Poly) (h : PolyEq a b) :
     PolyEq (ps.foldl mul a) (ps.foldl mul b) := by
-  apply (coefficientClass_eq_iff _ _).mp
-  simp only [coefficientClass_foldl_mul, (coefficientClass_eq_iff _ _).mpr h]
+  simpa only [List.map_id] using
+    polyEq_foldl_mul_map ps id id (fun p _ => polyEq_refl p) a b h
 
 private theorem regroupFold (ps : List (Poly × Option Poly)) (a b : Poly) :
     PolyEq ((ps.map combinedFactor).foldl mul (mul a b))
