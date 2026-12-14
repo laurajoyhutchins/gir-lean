@@ -94,7 +94,7 @@ class ComplexityPolicyTests(unittest.TestCase):
         self.assertEqual(profile["density_constant"], 262144)
         self.assertEqual(profile["physical_dimension_rate"],
                          "(m*keyExponent(n)+4*structuralExponent(C,n))/n")
-        self.assertIn("t*dimensionExponent(C,m,n)", profile["typed_time_rate"])
+        self.assertIn("max(keyExponent(n),t*dimensionExponent(C,m,n))", profile["typed_time_rate"])
         self.assertIn("b*dimensionExponent(C,m,n)", profile["typed_state_size_rate"])
         self.assertEqual(profile["asymptotic_upper_rate"]["order"], "O(log(s)/s)")
         self.assertEqual(profile["asymptotic_upper_rate"]["dominant_upper_envelope_components"],

@@ -95,7 +95,7 @@ polynomial times a sublinear exponential from the dense phase. -/
 def leafCompositionShape (shape : (Nat → Nat) → (Nat → Nat) → Prop)
     (H G : Nat → Nat) : Prop :=
   ∃ p : Nat, ∃ Hd Gd : Nat → Nat, shape Hd Gd ∧
-    H = (fun n => max (p*PolyTHintKeys.keyExponent n) (Hd n)) ∧
+    H = (fun n => max (PolyTHintKeys.keyExponent n) (Hd n)) ∧
     G = (fun n => max (p*PolyTHintKeys.keyExponent n) (Gd n))
 
 theorem leaf_exact_subexponential_of_dense_bound_profile
@@ -105,7 +105,7 @@ theorem leaf_exact_subexponential_of_dense_bound_profile
     ExactSubexponentialTimeSpaceOnWith (leafCompositionShape shape)
       (machine D) (AdmittedTerminal C) id leafModelCount
       originalVariableCount leafInputBase := by
-  obtain ⟨K,d,H,hH,⟨p,hpShape⟩,hp⟩ := PolyTPreparationRun.preparation_exact_subexponential_profile
+  obtain ⟨K,d,H,R,hH,hR,⟨htShape,p,hpShape⟩,hp⟩ := PolyTPreparationRun.preparation_exact_subexponential_profile
   obtain ⟨J,e,G,F,hG,hF,hshape,hq⟩ := hd
   obtain ⟨B,hB,hsize⟩ := preparationInput_size
   let P := fun n : Nat => K*(B n+2)^d
@@ -117,23 +117,23 @@ theorem leaf_exact_subexponential_of_dense_bound_profile
   have hmax : SublinearExponent (fun n => max (H n) (G n)) :=
     sublinearExponent_mono (fun n => max_le (Nat.le_add_right _ _) (Nat.le_add_left _ _))
       (sublinearExponent_add hH hG)
-  have hmaxSpace : SublinearExponent (fun n => max (H n) (F n)) :=
+  have hmaxSpace : SublinearExponent (fun n => max (R n) (F n)) :=
     sublinearExponent_mono (fun n => max_le (Nat.le_add_right _ _) (Nat.le_add_left _ _))
-      (sublinearExponent_add hH hF)
-  refine ⟨c,c,fun n => max (H n) (G n),fun n => max (H n) (F n),
-    hmax,hmaxSpace,⟨p,G,F,hshape,by rw [hpShape],by rw [hpShape]⟩,?_⟩
+      (sublinearExponent_add hR hF)
+  refine ⟨c,c,fun n => max (H n) (G n),fun n => max (R n) (F n),
+    hmax,hmaxSpace,⟨p,G,F,hshape,by rw [htShape],by rw [hpShape]⟩,?_⟩
   intro x hAdmitted
   obtain ⟨hv, hterminal⟩ := hAdmitted
   obtain ⟨T,S,hprep,hT,hS⟩ := hp (preparationInput x)
   obtain ⟨U,V,hdense,hU,hV⟩ := hq x ⟨hv, hterminal⟩
   change T ≤ K*(size (preparationInput x)+2)^d*2^(H x.1.length) at hT
-  change S ≤ K*(size (preparationInput x)+2)^d*2^(H x.1.length) at hS
+  change S ≤ K*(size (preparationInput x)+2)^d*2^(R x.1.length) at hS
   let W := 2^(max (H x.1.length) (G x.1.length))
-  let Z := 2^(max (H x.1.length) (F x.1.length))
+  let Z := 2^(max (R x.1.length) (F x.1.length))
   have hW1 : 1 ≤ W := Nat.two_pow_pos _
   have hZ1 : 1 ≤ Z := Nat.two_pow_pos _
   have hHW : 2^(H x.1.length) ≤ W := Nat.pow_le_pow_right (by decide) (Nat.le_max_left _ _)
-  have hHZ : 2^(H x.1.length) ≤ Z := Nat.pow_le_pow_right (by decide) (Nat.le_max_left _ _)
+  have hHZ : 2^(R x.1.length) ≤ Z := Nat.pow_le_pow_right (by decide) (Nat.le_max_left _ _)
   have hGW : 2^(G x.1.length) ≤ W := Nat.pow_le_pow_right (by decide) (Nat.le_max_right _ _)
   have hFZ : 2^(F x.1.length) ≤ Z := Nat.pow_le_pow_right (by decide) (Nat.le_max_right _ _)
   have hp' : K*(size (preparationInput x)+2)^d ≤ P (size x) :=

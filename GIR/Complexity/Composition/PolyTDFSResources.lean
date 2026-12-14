@@ -225,7 +225,7 @@ The sparsification visit count contributes to time, not live workspace. -/
 def counterExponentShape (H G : Nat → Nat) : Prop :=
   ∃ p m b : Nat,
     H = (fun n => sparseVisitExponent n +
-      max (p*PolyTHintKeys.keyExponent n)
+      max (PolyTHintKeys.keyExponent n)
         (PolyTDenseTraversal.preparedTimeDegree*PolyTDenseTraversal.dimensionExponent terminalDensityCoefficient m n)) ∧
     G = (fun n => max (p*PolyTHintKeys.keyExponent n)
       (b*PolyTDenseTraversal.dimensionExponent terminalDensityCoefficient m n))

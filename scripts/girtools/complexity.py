@@ -113,7 +113,7 @@ example (C n : Nat) : structuralExponent C n =
 example (H G : Nat → Nat) (h : counterExponentShape H G) :
     ∃ p m b : Nat,
       H = (fun n => sparseVisitExponent n +
-        max (p*PolyTHintKeys.keyExponent n)
+        max (PolyTHintKeys.keyExponent n)
           (preparedTimeDegree*dimensionExponent terminalDensityCoefficient m n)) ∧
       G = (fun n => max (p*PolyTHintKeys.keyExponent n)
         (b*dimensionExponent terminalDensityCoefficient m n)) := h
@@ -212,10 +212,10 @@ def exponent_order(expr):
 def effective_rate_profile(samples, density, time_degree):
     dimensions = ("sum", ("fixed_scale", "retrieval_keys"),
                   ("fixed_scale", ("sum", "principal", "placement_slack", "dense_support")))
-    prep = ("fixed_scale", "retrieval_keys")
+    prep_space = ("fixed_scale", "retrieval_keys")
     dense = ("fixed_scale", dimensions)
-    time = ("sum", "sparsification", ("max", prep, dense))
-    space = ("max", prep, dense)
+    time = ("sum", "sparsification", ("max", "retrieval_keys", dense))
+    space = ("max", prep_space, dense)
     compiled = ("sum", time, ("fixed_scale", space))
     _, order, dominant = exponent_order(compiled)
     return {
@@ -229,7 +229,7 @@ def effective_rate_profile(samples, density, time_degree):
         "density_constant": density,
         "prepared_time_degree": time_degree,
         "existential_fixed_coefficients": ["p", "m", "b", "c"],
-        "typed_time_rate": "(sparseVisitExponent(n)+max(p*keyExponent(n),t*dimensionExponent(C,m,n)))/n",
+        "typed_time_rate": "(sparseVisitExponent(n)+max(keyExponent(n),t*dimensionExponent(C,m,n)))/n",
         "typed_state_size_rate": "max(p*keyExponent(n),b*dimensionExponent(C,m,n))/n",
         "compiled_time_rate": "(H(n)+c*G(n))/n",
         "numeric_compiled_time_rate": None,

@@ -161,36 +161,46 @@ set_option maxHeartbeats 1000000 in
 bound in the original ambient dimension, polynomial in the explicit input
 size. No schedule-dependent compiler or polynomial degree is selected. -/
 theorem preparation_exact_subexponential_profile :
-    UniformSubexponentialResourcesWith
-      (fun H => ∃ p : Nat, H = fun n => p*PolyTHintKeys.keyExponent n) fun bound =>
-      ∀ x : Input,
-        RunsWithin machine x (expected x)
-          (bound (originalVariableCount x) (size x + 2)) := by
+    UniformSubexponentialTimeSpaceWith
+      (fun H G => H = PolyTHintKeys.keyExponent ∧
+        ∃ p : Nat, G = fun n => p*PolyTHintKeys.keyExponent n) fun time space =>
+      ∀ x : Input, ∃ T S : Nat, machine.Runs x T S (expected x) ∧
+        T ≤ time (originalVariableCount x) (size x + 2) ∧
+        S ≤ space (originalVariableCount x) (size x + 2) := by
   obtain ⟨B,hB,hb⟩ := preparationBudget_polynomial
   obtain ⟨c,hc⟩ := hB
-  let d := c+1
-  let H := fun n => d*PolyTHintKeys.keyExponent n
-  refine ⟨c+2,d,H,sublinearExponent_mul d PolyTHintKeys.keyExponent_sublinear,⟨d,rfl⟩,?_⟩
+  let K := max 2 c
+  refine ⟨K,c,PolyTHintKeys.keyExponent,fun n => c*PolyTHintKeys.keyExponent n,
+    PolyTHintKeys.keyExponent_sublinear,
+    sublinearExponent_mul c PolyTHintKeys.keyExponent_sublinear,⟨rfl,c,rfl⟩,?_⟩
   intro x
   let E := PolyTHintKeys.keyExponent x.1.length
-  let Z := size x+2^E+1
-  have hZ : 0 < Z := Nat.zero_lt_succ _
-  have hbound := polynomial_exponential_sum (c+2) (c+1) (size x) E
-  have hpow : Z ≤ Z^(c+1) := by
-    simpa only [Nat.pow_one] using Nat.pow_le_pow_right hZ (show 1 ≤ c+1 by omega)
-  have hT : 2^E+1 ≤ Z := by dsimp [Z]; omega
-  have hT' := Nat.le_trans hT (Nat.le_trans hpow (Nat.le_trans (Nat.le_mul_of_pos_left _ (by omega : 0 < c+2)) hbound))
-  have hS := (hb x).trans ((hc (size x+2^E)).trans
-    ((Nat.mul_le_mul (show c ≤ c+2 by omega) (Nat.pow_le_pow_right hZ (Nat.le_succ c))).trans hbound))
-  exact ⟨_,_,preparation_runs x,hT',hS⟩
-
+  have hp : 1 ≤ (size x+2)^c := Nat.one_le_pow _ _ (by omega)
+  have hK : 2 ≤ K := Nat.le_max_left _ _
+  have hT : 2^E+1 ≤ K*(size x+2)^c*2^E := by
+    have hpow := Nat.two_pow_pos E
+    have hmul := Nat.mul_le_mul hK hp
+    rw [Nat.mul_one] at hmul
+    exact (show 2^E+1 ≤ 2*2^E by omega).trans (Nat.mul_le_mul_right _ hmul)
+  have hS : budget x ≤ K*(size x+2)^c*2^(c*E) :=
+    ((hb x).trans ((hc (size x+2^E)).trans
+      (polynomial_exponential_sum c c (size x) E))).trans
+      (Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (Nat.le_max_right _ _)))
+  exact ⟨_,_,preparation_runs x,hT,hS⟩
 
 theorem preparation_exact_subexponential :
     UniformSubexponentialResources fun bound =>
       ∀ x : Input, RunsWithin machine x (expected x)
         (bound (originalVariableCount x) (size x + 2)) := by
-  obtain ⟨K,d,H,hH,_,hr⟩ := preparation_exact_subexponential_profile
-  exact ⟨K,d,H,hH,hr⟩
+  obtain ⟨K,d,H,G,hH,hG,_,hr⟩ := preparation_exact_subexponential_profile
+  refine ⟨K,d,fun n => max (H n) (G n),
+    sublinearExponent_mono (fun n => max_le (Nat.le_add_right _ _) (Nat.le_add_left _ _))
+      (sublinearExponent_add hH hG),?_⟩
+  intro x
+  obtain ⟨T,S,run,hT,hS⟩ := hr x
+  exact ⟨T,S,run,
+    hT.trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) (Nat.le_max_left _ _))),
+    hS.trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) (Nat.le_max_right _ _)))⟩
 
 #print axioms preparation_exact_subexponential_profile
 #print axioms advance_poly

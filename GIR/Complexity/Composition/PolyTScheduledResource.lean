@@ -53,7 +53,6 @@ theorem scheduled_dimensions_subexponential_profile (C : Nat) :
   obtain ⟨P,hP,mP,hp⟩ := EncodedSize.poly_size_bound radices_poly
   let Q := fun n : Nat => c*(n+1)^c
   have hQ : PB Q := (PB.const c).mul ((PB.id'.add (PB.const 1)).pow c)
-  have mQ : Monotone Q := fun a b hab => Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (Nat.add_le_add_right hab 1) _)
   let R := fun n : Nat => Q n+P (Q n)+7
   have hR : PB R := (hQ.add (hP.comp hQ)).add (PB.const 7)
   obtain ⟨d,hd⟩ := hR

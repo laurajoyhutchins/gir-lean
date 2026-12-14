@@ -118,7 +118,7 @@ density coefficient, t is the prepared time degree, and p,m,b,c are fixed
 existential coefficients of the mathematical resource proof.
 
     J(n) = m*keyExponent(n) + 4*structuralExponent(C,n)
-    H(n) = sparseVisitExponent(n) + max(p*keyExponent(n), t*J(n))
+    H(n) = sparseVisitExponent(n) + max(keyExponent(n), t*J(n))
     G(n) = max(p*keyExponent(n), b*J(n))
     compiled exponent = H(n)+c*G(n)
 
@@ -163,3 +163,13 @@ exponent is no larger than the common exponent (see
 `dimensionExponent_le_common`); the new polynomial witness may also differ.
 The asymptotic order is unchanged and the numerical end-to-end constants
 remain unresolved.
+
+### Separate preparation steps from preparation workspace
+
+The existing preparation_runs theorem charges 2^keyExponent(n)+1 typed
+steps. The polynomial representation budget is a state-size allowance, not
+an additional multiplier on that step exponent. Keep the preparation time
+exponent exactly keyExponent(n) and use p*keyExponent(n) only for workspace.
+The leaf composes time and space independently; the common-envelope theorem
+is obtained by taking their maximum. This is a typed-step improvement;
+compiled step costs still charge workspace through the compiler envelope.
