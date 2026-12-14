@@ -26,32 +26,27 @@ structure Witness (M : Stepped Word Word) where
   step : @PolyTWitness M.σ M.σ enc enc M.step
   marker : @PolyTWitness M.σ (Option Bool) enc _ (terminalMarker M).out
   result : @PolyTWitness M.σ (Option Word) enc _ M.out
-  initLabels : LabelCode init.fragment.Λ
-  stepLabels : LabelCode step.fragment.Λ
-  markerLabels : LabelCode marker.fragment.Λ
-  resultLabels : LabelCode result.fragment.Λ
 
 /-- Derive the completion marker from the same numbered result witness.
 The four-fragment host interface is assembled without another compiler proof. -/
 def Witness.ofNumbered {M : Stepped Word Word} (w : NumberedStepped M) :
     Witness M := by
   letI : Enc M.σ := w.enc
-  let marker : NumberedPolyTWitness (terminalMarker M).out :=
-    NumberedPolyTWitness.optionElim w.out (NumberedPolyTWitness.const none)
-      (NumberedPolyTWitness.const (some true))
+  let marker : PolyTWitness (terminalMarker M).out :=
+    PolyTWitness.optionElim w.out (PolyTWitness.const none)
+      (PolyTWitness.const (some true))
   exact {
     enc := w.enc, carried := w.carried,
-    init := w.init.witness, step := w.step.witness,
-    marker := marker.witness, result := w.out.witness,
-    initLabels := w.init.labels, stepLabels := w.step.labels,
-    markerLabels := marker.labels, resultLabels := w.out.labels }
+    init := w.init, step := w.step,
+    marker := marker, result := w.out }
 
 def host {M : Stepped Word Word} (w : Witness M) : FrIO := by
   letI : Enc M.σ := w.enc
   exact ResultHost.prog w.init.fragment w.step.fragment w.marker.fragment w.result.fragment
 
 def hostLabels {M : Stepped Word Word} (w : Witness M) : LabelCode (host w).Λ :=
-  LabelCode.resultHost w.initLabels w.stepLabels w.markerLabels w.resultLabels
+  LabelCode.resultHost (w.init.deferred.numbering ()) (w.step.deferred.numbering ())
+    (w.marker.deferred.numbering ()) (w.result.deferred.numbering ())
 
 /-- Data-only compilation: no evaluation of a resource coefficient is
 needed to obtain the finite program. -/
