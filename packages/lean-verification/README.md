@@ -222,3 +222,40 @@ cache reuse or hosted promotion.
 Native replay is opt-in until the integrated targeted checks qualify. The native
 and reference evidence readers use the same canonical schema; superseded
 schemas are cache misses rather than alternate trust paths.
+
+
+## Advisory consolidation discovery
+
+After building the current project with Lake, discover groups from every
+configured module without specifying any module pair:
+
+```sh
+lean-verify --root /path/to/project consolidation --out candidates.json
+```
+
+For GIR, use the existing module catalog (GIR library by default, optionally
+all registered modules including tests and vendored libraries):
+
+```sh
+python scripts/verify.py consolidation --out candidates.json
+python scripts/verify.py consolidation --all-registered --out all-candidates.json
+```
+
+The shared inspector reads the loaded Lean environment, attributes declarations
+by module ownership, normalizes binder names and universe parameter names,
+and groups theorem statements and definition type/body pairs using expression
+keys. A second heuristic pass abstracts local constants consistently within a
+declaration, preserving repeated references, so similar implementations with
+different local dependencies are discoverable. Direct reference counts count
+distinct visible in-scope users, including references in available bodies.
+Reports list actual declaration names and modules, not inferred source pairs.
+Constructor, recursor, inductive, opaque and axiom declarations are not direct
+consolidation candidates. Unavailable private bodies cannot be inspected.
+
+This is an advisory report, not a verified equivalence certificate or a source
+rewriter. Structural matches do not cover all definitionally equal terms;
+shape matches may be unrelated mathematically. Use the current compiled
+environment; the command does not build or independently qualify its objects.
+Before removing a declaration, verify a typed replacement, migrate its users
+and attributes as needed, and run targeted compilation of affected modules.
+No report may authorize acceptance or deletion by itself.
