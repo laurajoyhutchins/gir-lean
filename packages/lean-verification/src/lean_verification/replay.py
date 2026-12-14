@@ -152,15 +152,8 @@ def compare_workspace_configuration(root, workspace, modules):
 
 
 def inspect_lake_workspace(root, modules, output):
-    helper = Path(__file__).resolve().parent / "lean/LakeWorkspace.lean"
-    with tempfile.TemporaryDirectory(prefix="lean-lake-workspace-") as tmp:
-        raw = Path(tmp) / "workspace.json"
-        result = subprocess.run(["lake", "env", "lean", "--run", str(helper), str(raw)],
-                                cwd=root, check=True, text=True,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        if result.stdout:
-            print(result.stdout, end="", flush=True)
-        comparison = compare_workspace_configuration(root, json.loads(raw.read_text()), modules)
+    from .workspace import load_workspace
+    comparison = compare_workspace_configuration(root, load_workspace(root), modules)
     output.write_text(json.dumps(comparison, indent=2) + "\n", encoding="utf-8")
     print(f"Advisory workspace comparison: {len(comparison['different_modules'])}/"
           f"{len(modules)} replay modules differ", flush=True)
