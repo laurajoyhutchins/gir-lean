@@ -152,6 +152,26 @@ theorem geographicLeaf_exact_subexponential_split (C : Nat) :
   leaf_exact_subexponential_of_dense_bound_split preparedCounter C
     (denseCounter_exact_subexponential_split C)
 
+/-- The complete leaf, with the three exponent degrees tied to the
+supplied producer certificates rather than existential selections. -/
+theorem geographicLeaf_exact_subexponential_profile_of (C : Nat)
+    (wp : PolyTPreparationRun.PreparationBudget)
+    (wr : EncodedSize.SizeBound PolyTDenseTraversal.radices)
+    (wi : PolyTContractionRun.IncrementBound) :
+    ExactSubexponentialTimeSpaceOnWith
+      (fun H G =>
+        H = (fun n => max (PolyTHintKeys.keyExponent n)
+          (PolyTDenseTraversal.preparedTimeDegree *
+            PolyTDenseTraversal.dimensionExponent C (PolyTDenseTraversal.dimensionBudgetPolynomial wp wr).degree n)) ∧
+        G = (fun n => max (wp.polynomial.degree*PolyTHintKeys.keyExponent n)
+          ((PolyTDenseTraversal.preparedSpacePolynomial wi).degree *
+            PolyTDenseTraversal.dimensionExponent C (PolyTDenseTraversal.dimensionBudgetPolynomial wp wr).degree n)))
+      geographicLeaf (AdmittedTerminal C) id leafModelCount originalVariableCount leafInputBase := by
+  obtain ⟨K,d,H,G,hH,hG,⟨Hd,Gd,⟨ht,hs⟩,hh,hg⟩,hr⟩ :=
+    leaf_exact_subexponential_of_dense_bound_profile_of wp preparedCounter C _
+      (denseCounter_exact_subexponential_profile_of C wp wr wi)
+  exact ⟨K,d,H,G,hH,hG,⟨by rw [hh,ht],by rw [hg,hs]⟩,hr⟩
+
 /-- Keep the actual maxima from preparation and dense contraction. -/
 theorem geographicLeaf_exact_subexponential_profile (C : Nat) :
     ExactSubexponentialTimeSpaceOnWith (leafCompositionShape (denseExponentShape C))

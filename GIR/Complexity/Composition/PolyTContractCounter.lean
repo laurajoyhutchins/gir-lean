@@ -66,10 +66,17 @@ private theorem body_transport (K d : Nat) (H G : Nat → Nat)
   exact hr a (girInput ⟨a.length,cs⟩) (gir_width _ hw)
 
 -- The typed input is transported only in the proof, not in the executable.
-theorem wordCounter_exact_subexponential_on_width3_profile :
-    ExactSubexponentialTimeSpaceOnWith counterExponentShape wordCounter width3 encodeCNF cnfCount
+theorem wordCounter_exact_subexponential_on_width3_profile_from
+    (shape : (Nat → Nat) → (Nat → Nat) → Prop)
+    (h : UniformSubexponentialTimeSpaceWith shape fun time space =>
+      ∀ (a : List Unit) (F : OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.RawCNF a.length),
+        (∀ C ∈ F, C.length ≤ 3) →
+        sparsifiedCounter.Runs (a,GIR.SAT.Sparsification.toGIR F)
+          (time a.length (a.length+2)) (space a.length (a.length+2))
+          (OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.rawCount F)) :
+    ExactSubexponentialTimeSpaceOnWith shape wordCounter width3 encodeCNF cnfCount
       CNF.n (fun F => F.n + (encodeCNF F).length + 3) := by
-  obtain ⟨K,d,H,G,hH,hG,hshape,hr⟩ := sparsifiedCounter_exact_subexponential_on_rawCNF_profile
+  obtain ⟨K,d,H,G,hH,hG,hshape,hr⟩ := h
   refine ⟨K+1,d,H,G,hH,hG,hshape,?_⟩
   intro F hw
   have hbody := body_transport K d H G hr (ambient (encodeCNF F)) F (ambient_length F) hw
@@ -88,6 +95,12 @@ theorem wordCounter_exact_subexponential_on_width3_profile :
     have hb : S ≤ K*(F.n+(encodeCNF F).length+3)^d*2^(G F.n) := Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
     rw [Nat.add_mul, Nat.one_mul, Nat.add_mul]
     omega
+
+theorem wordCounter_exact_subexponential_on_width3_profile :
+    ExactSubexponentialTimeSpaceOnWith counterExponentShape wordCounter width3 encodeCNF cnfCount
+      CNF.n (fun F => F.n + (encodeCNF F).length + 3) :=
+  wordCounter_exact_subexponential_on_width3_profile_from _
+    sparsifiedCounter_exact_subexponential_on_rawCNF_profile
 
 theorem wordCounter_exact_subexponential_on_width3 :
     ExactSubexponentialTimeSpaceOn wordCounter width3 encodeCNF cnfCount

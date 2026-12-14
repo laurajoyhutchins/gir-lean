@@ -326,3 +326,22 @@ and alternative-schedule resource proofs must be qualified before that
 switch. The objective excludes the polynomial input factor, and does not
 claim an exact minimum runtime or optimize the retrieval gap independently
 of the already minimal width. The existing theorem is unchanged.
+
+### Data-valued resource coefficients
+
+The three typed exponent degrees now flow through certificate constructors:
+EncodedSize.SizeBound.ofWitness transfers only the producer output length;
+preparationBudgetOf composes parameter, direct-data and finishing bounds;
+dimensionBudgetPolynomial composes the preparation and radix output bounds;
+incrementBoundOf transfers the assignment output bound to its mass estimate;
+preparedSpacePolynomial composes the contraction polynomial, affine cursor
+storage fold and physical-to-traversal envelope. Separate coefficient and
+degree data are retained through the actual preparation, dense, leaf, DFS
+and word-counter proof paths. ConstructiveResourceProfile.Producers.weights
+adds the existing host overhead degree and compiledProfile binds the resulting
+exponent to the supplied executable host. The legacy existential theorems
+are wrappers of the same proof paths. No Classical.choose is used to obtain
+resource weights. The concrete producer and numbered host certificates still
+need to be populated; the supplied-witness path does not claim that the
+frozen classically selected theMachine has an executable profile. All changes
+remain pending qualification.

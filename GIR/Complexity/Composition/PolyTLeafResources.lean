@@ -98,14 +98,20 @@ def leafCompositionShape (shape : (Nat → Nat) → (Nat → Nat) → Prop)
     H = (fun n => max (PolyTHintKeys.keyExponent n) (Hd n)) ∧
     G = (fun n => max (p*PolyTHintKeys.keyExponent n) (Gd n))
 
-theorem leaf_exact_subexponential_of_dense_bound_profile
-    (D : DenseBody) (C : Nat) (shape : (Nat → Nat) → (Nat → Nat) → Prop)
+def leafCompositionShapeAt (p : Nat) (shape : (Nat → Nat) → (Nat → Nat) → Prop)
+    (H G : Nat → Nat) : Prop :=
+  ∃ Hd Gd : Nat → Nat, shape Hd Gd ∧
+    H = (fun n => max (PolyTHintKeys.keyExponent n) (Hd n)) ∧
+    G = (fun n => max (p*PolyTHintKeys.keyExponent n) (Gd n))
+
+theorem leaf_exact_subexponential_of_dense_bound_profile_of
+    (wp : PolyTPreparationRun.PreparationBudget) (D : DenseBody) (C : Nat) (shape : (Nat → Nat) → (Nat → Nat) → Prop)
     (hd : ExactSubexponentialTimeSpaceOnWith shape D (AdmittedTerminal C) expected
       reducedLeafModelCount originalVariableCount leafInputBase) :
-    ExactSubexponentialTimeSpaceOnWith (leafCompositionShape shape)
+    ExactSubexponentialTimeSpaceOnWith (leafCompositionShapeAt wp.polynomial.degree shape)
       (machine D) (AdmittedTerminal C) id leafModelCount
       originalVariableCount leafInputBase := by
-  obtain ⟨K,d,H,R,hH,hR,⟨htShape,p,hpShape⟩,hp⟩ := PolyTPreparationRun.preparation_exact_subexponential_profile
+  obtain ⟨K,d,H,R,hH,hR,⟨htShape,hpShape⟩,hp⟩ := PolyTPreparationRun.preparation_exact_subexponential_profile_of wp
   obtain ⟨J,e,G,F,hG,hF,hshape,hq⟩ := hd
   obtain ⟨B,hB,hsize⟩ := preparationInput_size
   let P := fun n : Nat => K*(B n+2)^d
@@ -121,7 +127,7 @@ theorem leaf_exact_subexponential_of_dense_bound_profile
     sublinearExponent_mono (fun n => max_le (Nat.le_add_right _ _) (Nat.le_add_left _ _))
       (sublinearExponent_add hR hF)
   refine ⟨c,c,fun n => max (H n) (G n),fun n => max (R n) (F n),
-    hmax,hmaxSpace,⟨p,G,F,hshape,by rw [htShape],by rw [hpShape]⟩,?_⟩
+    hmax,hmaxSpace,⟨G,F,hshape,by rw [htShape],by rw [hpShape]⟩,?_⟩
   intro x hAdmitted
   obtain ⟨hv, hterminal⟩ := hAdmitted
   obtain ⟨T,S,hprep,hT,hS⟩ := hp (preparationInput x)
@@ -160,6 +166,18 @@ theorem leaf_exact_subexponential_of_dense_bound_profile
     omega
   exact ⟨T+1+U,size x+max S V+1,leaf_returns_modelCount D x hv hprep hdense,
     htime.trans hAW,hspace.trans hAZ⟩
+
+theorem leaf_exact_subexponential_of_dense_bound_profile
+    (D : DenseBody) (C : Nat) (shape : (Nat → Nat) → (Nat → Nat) → Prop)
+    (hd : ExactSubexponentialTimeSpaceOnWith shape D (AdmittedTerminal C) expected
+      reducedLeafModelCount originalVariableCount leafInputBase) :
+    ExactSubexponentialTimeSpaceOnWith (leafCompositionShape shape)
+      (machine D) (AdmittedTerminal C) id leafModelCount
+      originalVariableCount leafInputBase := by
+  obtain ⟨wp⟩ := PolyTPreparationRun.preparationBudget_nonempty
+  obtain ⟨K,d,H,G,hH,hG,hs,hr⟩ :=
+    leaf_exact_subexponential_of_dense_bound_profile_of wp D C shape hd
+  exact ⟨K,d,H,G,hH,hG,⟨wp.polynomial.degree,hs⟩,hr⟩
 
 theorem leaf_exact_subexponential_of_dense_bound_split
     (D : DenseBody) (C : Nat) (hd : ExactSubexponentialTimeSpaceOn D (AdmittedTerminal C) expected

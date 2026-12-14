@@ -220,21 +220,29 @@ abbrev terminalDensityCoefficient : Nat := 4*256^2
 
 /-- The same exponent witnesses used by the DFS proof, before compiler lowering.
 The sparsification visit count contributes to time, not live workspace. -/
-def counterExponentShape (H G : Nat → Nat) : Prop :=
-  ∃ p m b : Nat,
-    H = (fun n => sparseVisitExponent n +
-      max (PolyTHintKeys.keyExponent n)
-        (PolyTDenseTraversal.preparedTimeDegree*PolyTDenseTraversal.dimensionExponent terminalDensityCoefficient m n)) ∧
-    G = (fun n => max (p*PolyTHintKeys.keyExponent n)
-      (b*PolyTDenseTraversal.dimensionExponent terminalDensityCoefficient m n))
+def counterExponentShapeAt (p m b : Nat) (H G : Nat → Nat) : Prop :=
+  H = (fun n => sparseVisitExponent n +
+    max (PolyTHintKeys.keyExponent n)
+      (PolyTDenseTraversal.preparedTimeDegree*PolyTDenseTraversal.dimensionExponent terminalDensityCoefficient m n)) ∧
+  G = (fun n => max (p*PolyTHintKeys.keyExponent n)
+    (b*PolyTDenseTraversal.dimensionExponent terminalDensityCoefficient m n))
 
-theorem sparsifiedCounter_exact_subexponential_profile :
-    UniformSubexponentialTimeSpaceWith counterExponentShape fun time space =>
+def counterExponentShape (H G : Nat → Nat) : Prop :=
+  ∃ p m b : Nat, counterExponentShapeAt p m b H G
+
+theorem sparsifiedCounter_exact_subexponential_profile_of
+    (wp : PolyTPreparationRun.PreparationBudget)
+    (wr : EncodedSize.SizeBound PolyTDenseTraversal.radices)
+    (wi : PolyTContractionRun.IncrementBound) :
+    UniformSubexponentialTimeSpaceWith
+      (counterExponentShapeAt wp.polynomial.degree
+        (PolyTDenseTraversal.dimensionBudgetPolynomial wp wr).degree
+        (PolyTDenseTraversal.preparedSpacePolynomial wi).degree) fun time space =>
       ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
         (counter PolyTLeafRun.geographicLeaf).Runs (a,f)
           (time a.length (a.length+2)) (space a.length (a.length+2)) (SAT.count F) := by
-  obtain ⟨K,d,H,R,hH,hR,⟨p,Hd,Gd,⟨m,bSpace,hm,hbSpace⟩,hHt,hRt⟩,hleaf⟩ :=
-    PolyTLeafRun.geographicLeaf_exact_subexponential_profile terminalDensityCoefficient
+  obtain ⟨K,d,H,R,hH,hR,⟨hHt,hRt⟩,hleaf⟩ :=
+    PolyTLeafRun.geographicLeaf_exact_subexponential_profile_of terminalDensityCoefficient wp wr wi
   have hP : PB (fun n => visitPolynomial n + visitSizeBound n + (n+2)) :=
     PB.add (PB.add visitPolynomial_poly visitSizeBound_poly) (PB.add PB.id' (PB.const 2))
   obtain ⟨b,hb⟩ := hP
@@ -242,7 +250,7 @@ theorem sparsifiedCounter_exact_subexponential_profile :
   let e := b*d
   refine ⟨(b+1)*(J+1),b+e,(fun n => sparseVisitExponent n+H n),R,
     sublinearExponent_add sparseVisitExponent_sublinear hH,hR,
-    ⟨p,m,bSpace,by rw [hHt,hm],by rw [hRt,hbSpace]⟩,?_⟩
+    ⟨by rw [hHt],hRt⟩,?_⟩
   intro a f F hr hw
   let n := a.length
   have hm : 2 ≤ sparsificationThreshold n := by have := sparsificationThreshold_ge n; omega
@@ -340,6 +348,19 @@ theorem sparsifiedCounter_exact_subexponential_profile :
   rw [foldl_score,Nat.zero_add,hc] at run
   exact run.mono ht hs
 
+theorem sparsifiedCounter_exact_subexponential_profile :
+    UniformSubexponentialTimeSpaceWith counterExponentShape fun time space =>
+      ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
+        (counter PolyTLeafRun.geographicLeaf).Runs (a,f)
+          (time a.length (a.length+2)) (space a.length (a.length+2)) (SAT.count F) := by
+  obtain ⟨wp⟩ := PolyTPreparationRun.preparationBudget_nonempty
+  obtain ⟨wr⟩ := EncodedSize.sizeBound_nonempty PolyTDenseTraversal.radices_poly
+  obtain ⟨wi⟩ := PolyTContractionRun.incrementBound_nonempty
+  obtain ⟨K,d,H,G,hH,hG,hs,hr⟩ := sparsifiedCounter_exact_subexponential_profile_of wp wr wi
+  exact ⟨K,d,H,G,hH,hG,⟨wp.polynomial.degree,
+    (PolyTDenseTraversal.dimensionBudgetPolynomial wp wr).degree,
+    (PolyTDenseTraversal.preparedSpacePolynomial wi).degree,hs⟩,hr⟩
+
 theorem sparsifiedCounter_exact_subexponential :
     UniformSubexponentialTimeSpace fun time space =>
       ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
@@ -361,15 +382,29 @@ abbrev sparsifiedCounter : Stepped Input Nat := counter PolyTLeafRun.geographicL
   letI := PolyTLeafRun.geographicLeafCompiler
   exact counterCompiler PolyTLeafRun.geographicLeaf
 
+theorem sparsifiedCounter_exact_subexponential_on_rawCNF_profile_from
+    (shape : (Nat → Nat) → (Nat → Nat) → Prop)
+    (h :
+    UniformSubexponentialTimeSpaceWith shape fun time space =>
+      ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
+        (counter PolyTLeafRun.geographicLeaf).Runs (a,f)
+          (time a.length (a.length+2)) (space a.length (a.length+2)) (SAT.count F)) :
+    UniformSubexponentialTimeSpaceWith shape fun time space =>
+      ∀ (a : Ambient) (F : RawCNF a.length), (∀ C ∈ F, C.length ≤ 3) →
+        sparsifiedCounter.Runs (a,GIR.SAT.Sparsification.toGIR F)
+          (time a.length (a.length+2)) (space a.length (a.length+2)) (rawCount F) := by
+  obtain ⟨K,d,H,G,hH,hG,hshape,hr⟩ := h
+  refine ⟨K,d,H,G,hH,hG,hshape,?_⟩
+  intro a F hw
+  exact hr a (encodeRaw F) (ExecCNF.formulaSet F) (represented_encodeRaw F) (formulaSet_width_le F hw)
+
 theorem sparsifiedCounter_exact_subexponential_on_rawCNF_profile :
     UniformSubexponentialTimeSpaceWith counterExponentShape fun time space =>
       ∀ (a : Ambient) (F : RawCNF a.length), (∀ C ∈ F, C.length ≤ 3) →
         sparsifiedCounter.Runs (a,GIR.SAT.Sparsification.toGIR F)
-          (time a.length (a.length+2)) (space a.length (a.length+2)) (rawCount F) := by
-  obtain ⟨K,d,H,G,hH,hG,hshape,hr⟩ := sparsifiedCounter_exact_subexponential_profile
-  refine ⟨K,d,H,G,hH,hG,hshape,?_⟩
-  intro a F hw
-  exact hr a (encodeRaw F) (ExecCNF.formulaSet F) (represented_encodeRaw F) (formulaSet_width_le F hw)
+          (time a.length (a.length+2)) (space a.length (a.length+2)) (rawCount F) :=
+  sparsifiedCounter_exact_subexponential_on_rawCNF_profile_from _
+    sparsifiedCounter_exact_subexponential_profile
 
 theorem sparsifiedCounter_exact_subexponential_on_rawCNF :
     UniformSubexponentialTimeSpace fun time space =>
