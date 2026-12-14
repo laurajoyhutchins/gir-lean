@@ -3,11 +3,13 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sqlite3
 import tempfile
 import unittest
 
 from girtools.inspection import render
 from lean_verification.inspection import TEMPLATE
+from lean_verification.declaration_store import ingest, closure
 from declaration_inventory import classify
 FIXTURE = """import External
 namespace GIR
@@ -81,6 +83,23 @@ class StatementInventory(unittest.TestCase):
             self.assertTrue(all(row["module"] == "GIR.Probe" for row in rows))
             self.assertTrue(any(row["privateName"] and row["name"].endswith(".hidden")
                                 for row in rows))
+            # Reuse the identical statement inventory, adding only native references.
+            (root / "Inventory.lean").write_text(render("catalog", ["GIR.Probe"], ["GIR.Probe"]))
+            result = subprocess.run(["lean", "Inventory.lean"], cwd=root, env=env,
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            catalog = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
+            self.assertEqual([{k: v for k, v in row.items() if k != "references"}
+                              for row in catalog], rows)
+            path = root / "catalog.sqlite"
+            key = ingest(path, ["GIR.Probe"], catalog, source_key="fixture", tool_key="fixture")
+            with sqlite3.connect(path) as db:
+                deps = closure(db, key, "GIR.size_leaf")
+                self.assertIn("GIR.size", deps)
+                self.assertTrue(any(name.endswith(".hidden") for name in deps))
+                self.assertNotIn("GIR.excluded", deps)
+                self.assertIn("GIR.size_leaf", closure(db, key, "GIR.size", reverse=True))
+                self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
 
 
     def test_consolidation_across_modules(self):
