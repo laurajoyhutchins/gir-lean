@@ -146,6 +146,12 @@ def module_identities(root, data, roots, search_paths, core_lib, *, reader=read_
                 graph[name] = imports
         for name in work:
             pending.update(i for i in graph.get(name, []) if i not in graph and i not in core)
+    if native is not None:
+        keys = native_call(native, dict(operation="closure-identities", context=context,
+                           graph=graph, objects=objects, core=sorted(core), roots=roots))
+        if set(keys) != set(roots) or any(not re.fullmatch(r"[0-9a-f]{64}", k) for k in keys.values()):
+            raise ValueError("native external identity coverage mismatch")
+        return keys, headers, len(graph)
     dag = {name: [i for i in imports if i not in core] for name, imports in graph.items()}
     keys = {}
     for name in topological_order(dag):
