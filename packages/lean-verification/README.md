@@ -74,3 +74,14 @@ new dispatch. The completed trace is checked again before returning to the
 host. The host continues to own source capture, external preparation, auxiliary
 obligations, and transaction publication. The scheduler's eligibility predicate
 is proved correct; the complete asynchronous runtime is not formally verified.
+
+### Native manifest observation and import parsing
+
+With the native backend selected, Git tracked/untracked observations,
+filesystem inventory, ordinary-file/canonical-path validation, and batched
+SHA-256 input hashing run in Lean. The native header parser receives the
+exact manifest-checked source text, uses Lean's own import grammar, and
+rejects syntax errors. All import modes are retained as dependencies.
+Project-specific scope selection and final manifest assembly remain in the
+transitional host; the final re-observation is still mandatory. The native
+executable and engine source identity are still bound to evidence.

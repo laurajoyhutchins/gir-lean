@@ -21,7 +21,7 @@ class Project(ModuleCatalog):
             if not path.is_file():
                 raise ValueError(f"Missing local module: {path}")
             self.modules[name] = Module(name, path, source_root, options, owner,
-                                        tuple(imports(self.read_source(path))))
+                                        ())
 
         for name in ("GIR", "GIRTests"):
             register(root / (name + ".lean"), root, ("-DwarningAsError=true",), name)
@@ -38,6 +38,7 @@ class Project(ModuleCatalog):
         ):
             for path in sorted(directory.rglob("*.lean")):
                 register(path, directory, options, owner)
+        self.load_imports()
 
     def qualification_modules(self):
         """Source modules registered in the package, plus their local prerequisites.

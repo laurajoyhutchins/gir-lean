@@ -35,6 +35,35 @@ def trace(graph):
 
 
 class NativeCore(unittest.TestCase):
+    def test_native_inventory_and_headers(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            data = {"A.lean": b"/- nested /- comment -/ -/\nimport Lean\ndef a := 1\n",
+                    "B.lean": b"module\npublic import A\nmeta import Lean\n",
+                    ".gitignore": b".lake/\n"}
+            for name, content in data.items():
+                (root / name).write_bytes(content)
+            subprocess.run(["git", "-C", str(root), "add", "."], check=True)
+            (root / ".lake").mkdir()
+            (root / ".lake" / "ignored.lean").write_text("ignored")
+            observed = call(dict(operation="inventory", root=str(root), hosted=False,
+                                 skip=[".git", ".lake"]))
+            self.assertEqual(set(observed["tracked"]), set(data))
+            self.assertEqual(set(observed["inventory"]), set(data))
+            hashes = call(dict(operation="hashes", root=str(root), paths=list(data)))
+            self.assertEqual(hashes, {n: hashlib.sha256(v).hexdigest() for n, v in data.items()})
+            headers = call(dict(operation="headers", sources=[
+                dict(name=n, source=data[n].decode()) for n in ("A.lean", "B.lean")]))
+            self.assertEqual(headers, {"A.lean": ["Lean"], "B.lean": ["A", "Lean"]})
+            call(dict(operation="headers", sources=[dict(name="broken", source="import \n")]), ok=False)
+            (root / "extra").write_text("untracked")
+            call(dict(operation="inventory", root=str(root), hosted=False, skip=[".git", ".lake"]), ok=False)
+            (root / "extra").unlink()
+            (root / "redirect").symlink_to(root / "A.lean")
+            call(dict(operation="hashes", root=str(root), paths=["redirect"]), ok=False)
+            call(dict(operation="hashes", root=str(root), paths=["../escape"]), ok=False)
+
     def test_native_scheduler_actual_lean(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

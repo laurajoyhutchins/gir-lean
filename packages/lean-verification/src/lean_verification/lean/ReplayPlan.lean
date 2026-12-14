@@ -1,4 +1,5 @@
 import Lean.Data.Json
+import Lean.Elab.Import
 import Std
 open Lean
 
@@ -521,6 +522,105 @@ def runReplay (jobs : List ReplayJob) (limit : Nat) : IO (List String) := do
   return completed
 
 
+/-! Source inventory and import parsing. Scope selection remains a policy of
+the caller; the native observer does not infer mathematical acceptance roots. -/
+
+private def nulFields (text : String) : List String :=
+  (text.splitOn (String.singleton (Char.ofNat 0))).filter (! ·.isEmpty)
+
+private def gitOutput (root : System.FilePath) (args : Array String) : IO String := do
+  let result ← IO.Process.output {cmd := "git", args, cwd := some root}
+  unless result.exitCode == 0 do
+    throw (IO.userError s!"git inventory failed: {result.stderr}")
+  return result.stdout
+
+private def safeRelative (name : String) : Bool :=
+  !name.isEmpty && !(System.FilePath.mk name).isAbsolute &&
+    (name.splitOn "/").all (fun n => !n.isEmpty && n != "." && n != "..") &&
+    !name.contains (Char.ofNat 0)
+
+private partial def walkInputs (root : System.FilePath) (prefix : String)
+    (skip : List String) : IO (List String) := do
+  let directory := if prefix.isEmpty then root else root / prefix
+  let mut files := []
+  for entry in ← directory.readDir do
+    let name := entry.fileName
+    let relative := if prefix.isEmpty then name else prefix ++ "/" ++ name
+    let kind := (← entry.path.symlinkMetadata).type
+    if kind == .dir then
+      unless skip.contains name do
+        files := files ++ (← walkInputs root relative skip)
+    else if kind == .symlink then
+      -- Reject redirected directories; selected files are checked separately.
+      if ← entry.path.isDir then
+        unless skip.contains name do
+          throw (IO.userError s!"symlink in verification input tree: {relative}")
+      else
+        files := relative :: files
+    else
+      files := relative :: files
+  return files
+
+def observeInventory (root : System.FilePath) (hosted : Bool)
+    (skip : List String) : IO Json := do
+  requireType root .dir
+  let dirty ← if hosted then
+    gitOutput root #["status", "--porcelain", "--untracked-files=all", "-z"]
+  else
+    gitOutput root #["ls-files", "--others", "--exclude-standard", "-z"]
+  unless dirty.isEmpty do
+    throw (IO.userError "checkout contains uncommitted or untracked verification inputs")
+  let tracked := nulFields (← gitOutput root #["ls-files", "-z"])
+  unless tracked.all safeRelative do throw (IO.userError "invalid tracked input path")
+  let inventory ← walkInputs root "" skip
+  return Json.mkObj [("tracked", toJson tracked), ("inventory", toJson inventory)]
+
+/-- Hash in batches to avoid a subprocess per source file. The canonical
+path and ordinary-file checks precede hashing. The utility must return
+exactly one digest for each supplied path, in argument order. -/
+def captureHashes (root : System.FilePath) (paths : List String) : IO Json := do
+  requireType root .dir
+  let mut pending := paths
+  let mut records := []
+  while !pending.isEmpty do
+    let batch := pending.take 128
+    pending := pending.drop 128
+    let mut absolute := []
+    for name in batch do
+      unless safeRelative name do throw (IO.userError "invalid input path")
+      let p := root / name
+      requireType p .file
+      unless (← IO.FS.realPath p) == p do
+        throw (IO.userError s!"redirected verification input: {p}")
+      absolute := absolute ++ [p.toString]
+    let result ← runUtility "sha256sum" (#["--zero", "--"] ++ absolute.toArray)
+    let fields := nulFields result
+    unless fields.length == batch.length do
+      throw (IO.userError "incomplete file digest inventory")
+    for (name, (path, field)) in batch.zip (absolute.zip fields) do
+      let hash := String.ofList (field.toList.take 64)
+      unless isDigest hash && field == hash ++ "  " ++ path do
+        throw (IO.userError "invalid file digest inventory")
+      records := (name, toJson hash) :: records
+  return Json.mkObj records
+
+/-- Parse the actual captured text using the pinned Lean grammar, not a
+line-oriented approximation. Preserve every explicitly imported module. -/
+def parseHeaders (rows : Array Json) : IO Json := do
+  let mut result := []
+  for row in rows do
+    let name ← field row "name"
+    let source ← field row "source"
+    let (header, _, messages) ← Lean.Parser.parseHeader (Lean.Parser.mkInputContext source name)
+    if messages.hasErrors then
+      for msg in messages.toList do
+        IO.eprintln (← msg.toString)
+      throw (IO.userError s!"invalid Lean import header: {name}")
+    let imports := (Lean.Elab.HeaderSyntax.imports header (includeInit := false)).map
+      (fun i => i.module.toString)
+    result := (name, toJson imports) :: result
+  return Json.mkObj result
+
 def dispatchIO (j : Json) : IO Json := do
   let op := (j.getObjVal? "operation").bind Json.getStr?
   match op with
@@ -544,6 +644,14 @@ def dispatchIO (j : Json) : IO Json := do
     let jobs ← rows.toList.mapM readReplayJob
     let workers ← checked ((j.getObjVal? "workers").bind Json.getNat?)
     return toJson (← runReplay jobs workers)
+  | .ok "inventory" =>
+    let root : System.FilePath := ⟨← field j "root"⟩
+    let hosted ← checked ((j.getObjVal? "hosted").bind Json.getBool?)
+    observeInventory root hosted (← checked (readList j "skip"))
+  | .ok "hashes" =>
+    captureHashes ⟨← field j "root"⟩ (← checked (readList j "paths"))
+  | .ok "headers" =>
+    parseHeaders (← checked ((j.getObjVal? "sources").bind Json.getArr?))
   | .ok "hash" => return toJson (← fileDigest ⟨← field j "path"⟩)
   | _ => checked (dispatch j)
 
