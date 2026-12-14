@@ -227,9 +227,14 @@ class QualificationTrace:
         required = list(self.steps)
         request = dict(required=required, receipts=[k for k in required if k in self.reused],
                        trace=[dict(key=k, deps=ds) for k, ds in self.steps.items()])
-        answer = subprocess.check_output(
+        result = subprocess.run(
             ["lean", "-DwarningAsError=true", "--run", str(planner)],
-            input=json.dumps(request) + "\n", text=True)
+            input=json.dumps(request) + "\n", text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT)
+        if result.returncode:
+            print(result.stdout, end="", flush=True)
+            result.check_returncode()
+        answer = result.stdout
         selected = json.loads(answer)
         if selected != [k for k in required if k not in self.reused]:
             raise RuntimeError("Lean planner returned an invalid qualification partition")

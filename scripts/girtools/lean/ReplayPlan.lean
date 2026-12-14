@@ -67,7 +67,7 @@ theorem ordered_sound {Qualified : String → Prop} (known : List String)
     rcases step with ⟨k, deps⟩
     change (∀ d ∈ deps, d ∈ known) ∧ ordered (k :: known) rest at h
     have hk : Qualified k :=
-      sound (k, deps) (List.mem_cons_self ..) (fun d hd => initial d (h.1 d hd))
+      sound (k, deps) List.mem_cons_self (fun d hd => initial d (h.1 d hd))
     intro s hs
     rcases List.mem_cons.mp hs with heq | hrest
     · subst s
