@@ -267,8 +267,8 @@ performance claim is made.
 ### Common evidence storage
 
 Module objects and non-module successful check outputs use one receipt format
-and one content-addressed bank. Every entry records schema metadata, key,
-kind, logical name and the exact payload file digests. Module receipts carry
+and one content-addressed bank. Every entry records schema metadata, kind, subject (key and logical name),
+and evidence (the exact payload file digests). Module receipts carry
 Lean's compiled artifacts; auxiliary receipts carry UTF-8 output. Lookup,
 validation, promotion from read-only banks and bounded history use the same
 implementation. The complete active set is retained before pruning once.

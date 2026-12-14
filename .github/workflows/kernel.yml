@@ -42,6 +42,7 @@ jobs:
           python3 scripts/test_config.py
           python3 scripts/test_config_snapshot.py
           python3 scripts/test_live_verification.py
+          python3 scripts/test_certificates.py
           python3 scripts/test_obligations.py
           python3 scripts/test_preflight.py
           python3 scripts/test_external_preparation.py
@@ -139,7 +140,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           set -euo pipefail
-          if git diff --quiet HEAD^1 HEAD -- scripts/girtools/live.py scripts/test_live_verification.py scripts/verify.py scripts/girtools/replay.py scripts/girtools/replay_cache.py scripts/test_obligations.py scripts/girtools/preflight.py scripts/girtools/build.py scripts/test_preflight.py scripts/girtools/external.py scripts/test_external_preparation.py scripts/girtools/external_graph.py scripts/girtools/lean/ExternalImports.lean scripts/test_external_graph.py scripts/girtools/input_manifest.py scripts/girtools/project.py scripts/girtools/lean/ReplayPlan.lean; then
+          if git diff --quiet HEAD^1 HEAD -- scripts/girtools/live.py scripts/test_live_verification.py scripts/verify.py scripts/girtools/replay.py scripts/girtools/replay_cache.py scripts/girtools/certificates.py scripts/test_certificates.py scripts/test_obligations.py scripts/girtools/preflight.py scripts/girtools/build.py scripts/test_preflight.py scripts/girtools/external.py scripts/test_external_preparation.py scripts/girtools/external_graph.py scripts/girtools/lean/ExternalImports.lean scripts/test_external_graph.py scripts/girtools/input_manifest.py scripts/girtools/project.py scripts/girtools/lean/ReplayPlan.lean; then
             echo "Continuous verifier unchanged; skipping dedicated smoke check."
             exit 0
           fi

@@ -13,7 +13,7 @@ from . import boundaries, vendor
 from .replay_cache import digest
 from .input_manifest import InputManifest, source_paths, hashes
 
-STATIC_TESTS = ("test_config.py", "test_config_snapshot.py", "test_project.py", "test_replay.py", "test_focused_targets.py",
+STATIC_TESTS = ("test_certificates.py", "test_config.py", "test_config_snapshot.py", "test_project.py", "test_replay.py", "test_focused_targets.py",
                 "test_acceptance_closure.py", "test_lean_quality.py",
                 "test_live_verification.py", "test_obligations.py",
                 "test_preflight.py", "test_external_preparation.py", "test_external_graph.py")

@@ -91,7 +91,8 @@ def context(root, observations):
     # Only preparation inputs: do not invalidate for ordinary GIR proof edits.
     inputs = {name: file_hash(root / name) for name in
               ("lean-toolchain", "lakefile.lean", "lake-manifest.json",
-               "scripts/girtools/external.py", "scripts/girtools/build.py")}
+               "scripts/girtools/external.py", "scripts/girtools/build.py",
+               "scripts/girtools/certificates.py")}
     versions = {name: subprocess.check_output([name, "--version"], cwd=root, text=True)
                 for name in ("lean", "lake")}
     return digest({"files": inputs, "packages": observations, "versions": versions,
