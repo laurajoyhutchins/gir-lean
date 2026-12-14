@@ -53,11 +53,19 @@ theorem concreteDenseCounter_subexponential (C : Nat) :
   (concreteDenseCounterWitness C).toUniform
 
 open PolyTLeafRun PolyTOccurrenceRun in
+def concreteGeographicLeafWitness (C : Nat) :
+    ExactTimeSpaceWitness geographicLeaf (AdmittedTerminal C) id leafModelCount
+      originalVariableCount leafInputBase :=
+  geographicLeafWitness preparedCounter C
+    PolyTPreparationRun.concretePreparationUniformWitness (concreteDenseCounterWitness C)
+    (EncodedSize.witnessSizePolynomial preparationInput_numbered.witness)
+    (EncodedSize.witnessSize_sound preparationInput_numbered.witness)
+
+open PolyTLeafRun PolyTOccurrenceRun in
 theorem concreteGeographicLeaf_subexponential (C : Nat) :
     ExactSubexponentialTimeSpaceOn geographicLeaf (AdmittedTerminal C) id leafModelCount
       originalVariableCount leafInputBase :=
-  leaf_exact_subexponential_of_dense_bound_split preparedCounter C
-    (concreteDenseCounter_subexponential C)
+  (concreteGeographicLeafWitness C).toUniform
 
 def concreteLeafNumbered : NumberedStepped PolyTLeafRun.geographicLeaf :=
   PolyTLeafRun.concreteLeaf_numbered concreteDenseNumbered
@@ -73,13 +81,18 @@ theorem executableMachine_accepts : Accepts executableMachine :=
   assembleFromContraction_accepts concreteContractionNumbered
 
 /-- Same typed word counter, with the propagated independent leaf bound. -/
+def concreteWordCounterWitness :
+    ExactTimeSpaceWitness PolyTContractCounter.wordCounter width3 encodeCNF cnfCount
+      CNF.n (fun F => F.n + (encodeCNF F).length + 3) :=
+  PolyTContractCounter.wordCounterWitness
+    (PolyTDFS.sparsifiedRawWitness
+      (PolyTDFS.sparsifiedCounterWitness
+        (concreteGeographicLeafWitness (4*256^2))))
+
 theorem concreteWordCounter_subexponential :
     ExactSubexponentialTimeSpaceOn PolyTContractCounter.wordCounter width3 encodeCNF cnfCount
       CNF.n (fun F => F.n + (encodeCNF F).length + 3) :=
-  PolyTContractCounter.wordCounter_exact_subexponential_on_width3_of_raw
-    (PolyTDFS.sparsifiedCounter_exact_subexponential_on_rawCNF_of_counter
-      (PolyTDFS.sparsifiedCounter_exact_subexponential_of_leaf
-        (concreteGeographicLeaf_subexponential (4*256^2))))
+  concreteWordCounterWitness.toUniform
 
 /-- The numbered host of the existing executable machine, not a second
 compiler. Resource fields can be projected without enumerating labels. -/
@@ -106,6 +119,43 @@ theorem executableMachine_within_derived :
 are conservatively derived from compiled time, not independent workspace. -/
 def executableMachineProfile (L T S : Nat) : CompiledStackSpace.ComplexityProfile :=
   CompiledStackSpace.profile concreteHostWitness L T S
+
+/-- Compiled time, normalized in the same explicit input base as the typed
+counter. All parameters come from the concrete witnesses. -/
+def concreteCompiledTimeCoefficient : Nat :=
+  concreteHostWitness.overheadPolynomial.scale *
+    (concreteWordCounterWitness.coefficient+1)^(concreteHostWitness.overheadPolynomial.degree+1)
+
+def concreteCompiledTimeDegree : Nat :=
+  (concreteWordCounterWitness.degree+1)*(concreteHostWitness.overheadPolynomial.degree+1)
+
+def concreteCompiledTimeExponent (n : Nat) : Nat :=
+  concreteWordCounterWitness.timeExponent n +
+    concreteHostWitness.overheadPolynomial.degree*concreteWordCounterWitness.spaceExponent n
+
+theorem concreteCompiledTimeExponent_sublinear :
+    SublinearExponent concreteCompiledTimeExponent :=
+  sublinearExponent_add concreteWordCounterWitness.timeSublinear
+    (sublinearExponent_mul _ concreteWordCounterWitness.spaceSublinear)
+
+def concreteCompiledTimeBound (F : CNF) : Nat :=
+  concreteCompiledTimeCoefficient *
+    (F.n+(encodeCNF F).length+3)^concreteCompiledTimeDegree *
+    2^(concreteCompiledTimeExponent F.n)
+
+theorem executableMachine_concrete_time (F : CNF) (hw : width3 F) :
+    HaltsWithin executableMachine (encodeCNF F) (encodeAnswer (cnfCount F))
+      (concreteCompiledTimeBound F) := by
+  obtain ⟨T,S,hr,hT,hS⟩ := concreteWordCounterWitness.sound F hw
+  have h := program_within_derived concreteHostWitness (encodeCNF F) T S
+    (GIR.Complexity.ContractAnswer.answer (cnfCount F)) (Groundwork.Stepped.mapOut_runs hr)
+  rw [concreteHost_program_eq, GIR.Complexity.ContractAnswer.answer_eq] at h
+  obtain ⟨run⟩ := h
+  exact ⟨⟨run.toEvalsTo,run.steps_le_m.trans
+    (programTime_uniform_le concreteHostWitness _ _ F.n (encodeCNF F).length T S _ _ hT hS)⟩⟩
+
+#print axioms executableMachine_concrete_time
+#print axioms concreteCompiledTimeExponent_sublinear
 
 /-- Normal form of the actual compiled time allowance. The compiler
 coefficient and degree stay as data projections; no evaluation or

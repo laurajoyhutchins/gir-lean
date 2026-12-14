@@ -73,6 +73,12 @@ def comp (ht : PBWitness t) (hs : PBWitness s) : PBWitness (fun n => t (s n)) :=
       Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hbase _)
     _ = _ := by rw [Nat.mul_pow,← Nat.pow_mul,Nat.mul_assoc]
 
+/-- Fixed powers preserve independent polynomial parameters. -/
+def pow (ht : PBWitness t) (k : Nat) : PBWitness (fun n => t n ^ k) := by
+  induction k with
+  | zero => simpa only [Nat.pow_zero] using (PBWitness.const 1)
+  | succ k ih => simpa only [Nat.pow_succ] using (ih.mul ht)
+
 def canonical (c : Unit → Nat) : PBWitness (fun n => c () * (n + 1) ^ c ()) :=
   ⟨fun _ => (c (),c ()), fun _ => le_rfl⟩
 

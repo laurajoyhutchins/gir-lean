@@ -92,27 +92,44 @@ theorem leaf_exact_subexponential_of_dense_bound
 
 /-- The full leaf run, from unreduced terminal CNF, inherits a fixed
 polynomial times a sublinear exponential from the dense phase. -/
-theorem leaf_exact_subexponential_of_dense_bound_split
-    (D : DenseBody) (C : Nat) (hd : ExactSubexponentialTimeSpaceOn D (AdmittedTerminal C) expected
-      reducedLeafModelCount originalVariableCount leafInputBase) :
-    ExactSubexponentialTimeSpaceOn (machine D) (AdmittedTerminal C) id leafModelCount
+def geographicLeafWitness (D : DenseBody) (C : Nat)
+    (prep : UniformResourceWitness (fun bound =>
+      ∀ x : PolyTPreparationRun.Input,
+        RunsWithin PolyTPreparationRun.machine x (PolyTPreparationRun.expected x)
+          (bound (PolyTPreparationRun.originalVariableCount x) (size x + 2))))
+    (dense : ExactTimeSpaceWitness D (AdmittedTerminal C) expected
+      reducedLeafModelCount originalVariableCount leafInputBase)
+    {B : Nat → Nat} (hB : PBWitness B)
+    (hsize : ∀ x : Input, size (preparationInput x) ≤ B (size x)) :
+    ExactTimeSpaceWitness (machine D) (AdmittedTerminal C) id leafModelCount
       originalVariableCount leafInputBase := by
-  obtain ⟨K,d,H,hH,hp⟩ := PolyTPreparationRun.preparation_exact_subexponential
-  obtain ⟨J,e,G,F,hG,hF,hq⟩ := hd
-  obtain ⟨B,hB,hsize⟩ := preparationInput_size
+  let K := prep.coefficient
+  let d := prep.degree
+  let H := prep.exponent
+  have hH := prep.sublinear
+  have hp := prep.sound
+  let J := dense.coefficient
+  let e := dense.degree
+  let G := dense.timeExponent
+  let F := dense.spaceExponent
+  have hG := dense.timeSublinear
+  have hF := dense.spaceSublinear
+  have hq := dense.sound
   let P := fun n : Nat => K*(B n+2)^d
   let Q := fun n : Nat => J*(n+2)^e
-  have hP : PB P := (PB.const K).mul ((hB.add (PB.const 2)).pow d)
-  have hQ : PB Q := (PB.const J).mul ((PB.id'.add (PB.const 2)).pow e)
-  have hA : PB (fun n => P n+Q n+n+2) := (((hP.add hQ).add PB.id').add (PB.const 2))
-  obtain ⟨c,hc⟩ := hA
+  let hP : PBWitness P := (PBWitness.const K).mul ((hB.add (PBWitness.const 2)).pow d)
+  let hQ : PBWitness Q := (PBWitness.const J).mul ((PBWitness.id'.add (PBWitness.const 2)).pow e)
+  let hA : PBWitness (fun n => P n+Q n+n+2) :=
+    (((hP.add hQ).add PBWitness.id').add (PBWitness.const 2))
+  let c := hA.scale
+  let r := hA.degree
   have hmax : SublinearExponent (fun n => max (H n) (G n)) :=
     sublinearExponent_mono (fun n => max_le (Nat.le_add_right _ _) (Nat.le_add_left _ _))
       (sublinearExponent_add hH hG)
   have hmaxSpace : SublinearExponent (fun n => max (H n) (F n)) :=
     sublinearExponent_mono (fun n => max_le (Nat.le_add_right _ _) (Nat.le_add_left _ _))
       (sublinearExponent_add hH hF)
-  refine ⟨c,c,fun n => max (H n) (G n),fun n => max (H n) (F n),
+  refine ⟨c,r,fun n => max (H n) (G n),fun n => max (H n) (F n),
     hmax,hmaxSpace,?_⟩
   intro x hAdmitted
   obtain ⟨hv, hterminal⟩ := hAdmitted
@@ -134,10 +151,10 @@ theorem leaf_exact_subexponential_of_dense_bound_split
   have hS' := hS.trans (Nat.mul_le_mul hp' hHZ)
   have hU' : U ≤ Q (size x)*W := hU.trans (Nat.mul_le_mul_left _ hGW)
   have hV' : V ≤ Q (size x)*Z := hV.trans (Nat.mul_le_mul_left _ hFZ)
-  have hAW : (P (size x)+Q (size x)+size x+2)*W ≤ c*(size x+2)^c*W :=
-    Nat.mul_le_mul_right _ ((hc (size x)).trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _)))
-  have hAZ : (P (size x)+Q (size x)+size x+2)*Z ≤ c*(size x+2)^c*Z :=
-    Nat.mul_le_mul_right _ ((hc (size x)).trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _)))
+  have hAW : (P (size x)+Q (size x)+size x+2)*W ≤ c*(size x+2)^r*W :=
+    Nat.mul_le_mul_right _ ((hA.le_separate (size x)).trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _)))
+  have hAZ : (P (size x)+Q (size x)+size x+2)*Z ≤ c*(size x+2)^r*Z :=
+    Nat.mul_le_mul_right _ ((hA.le_separate (size x)).trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _)))
   have hWT := Nat.mul_le_mul_left (size x+2) hW1
   have hZS := Nat.mul_le_mul_left (size x+2) hZ1
   rw [Nat.mul_one] at hWT hZS
@@ -152,6 +169,18 @@ theorem leaf_exact_subexponential_of_dense_bound_split
     omega
   exact ⟨T+1+U,size x+max S V+1,leaf_returns_modelCount D x hv hprep hdense,
     htime.trans hAW,hspace.trans hAZ⟩
+
+theorem leaf_exact_subexponential_of_dense_bound_split
+    (D : DenseBody) (C : Nat) (hd : ExactSubexponentialTimeSpaceOn D (AdmittedTerminal C) expected
+      reducedLeafModelCount originalVariableCount leafInputBase) :
+    ExactSubexponentialTimeSpaceOn (machine D) (AdmittedTerminal C) id leafModelCount
+      originalVariableCount leafInputBase := by
+  obtain ⟨K,d,H,hH,hp⟩ := PolyTPreparationRun.preparation_exact_subexponential
+  obtain ⟨J,e,G,F,hG,hF,hq⟩ := hd
+  obtain ⟨B,hB,hsize⟩ := preparationInput_size
+  obtain ⟨b,hb⟩ := hB
+  exact (geographicLeafWitness D C ⟨K,d,H,hH,hp⟩ ⟨J,e,G,F,hG,hF,hq⟩
+    (B := B) ⟨fun _ => (b,b),hb⟩ hsize).toUniform
 
 #print axioms preparationInput_size
 #print axioms leaf_exact_subexponential_of_dense_bound
