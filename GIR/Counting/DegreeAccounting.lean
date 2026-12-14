@@ -65,23 +65,18 @@ private theorem schemeLinearPart_axisLower (s : Scheme I H) (eta : H) (axis : Na
     (remote : Bool) (i : I) (x : Nat → Bool) (ha : axis < s.width)
     (hw : ∀ t ∈ s.terms i, t.degree.length = s.width) :
     AxisLower axis (if remote then 1 else 0) (schemeLinearPart s eta axis remote i x) := by
-  unfold schemeLinearPart linearWith
-  apply GIR.foldl_preserves (AxisLower axis (if remote then 1 else 0)) _ (s.terms i)
+  rw [schemeLinearPart_unfold]
+  apply storedExponentsSatisfy_fold_insert_if
   · cases remote
     · exact axisLower_scalar s.width axis ha _
     · exact storedExponentsSatisfy_nil _
-  · intro p t ht hp
-    change AxisLower axis (if remote then 1 else 0) (if (t.degree[axis]! != 0) == remote && x t.varId then insertTerm t.degree t.coefficient p else p)
-    by_cases h : ((t.degree[axis]! != 0) == remote && x t.varId) = true
-    · rw [ite_eq_left h]
-      refine storedExponentsSatisfy_insert _ _ _ ?_ hp
-      refine ⟨by rw [hw t ht]; exact ha,?_⟩
-      cases hr : remote
-      · simp
-      · have hn : t.degree[axis]! ≠ 0 := by simpa [hr] using (Bool.and_eq_true_iff.mp h).1
-        simpa [hr] using Nat.one_le_iff_ne_zero.mpr hn
-    · rw [ite_eq_right h]
-      exact hp
+  · intro t ht hok
+    refine ⟨by rw [hw t ht]; exact ha, ?_⟩
+    cases hr : remote
+    · simp
+    · have hn : t.degree[axis]! ≠ 0 := by
+        simpa [hr] using (Bool.and_eq_true_iff.mp hok).1
+      simpa [hr] using Nat.one_le_iff_ne_zero.mpr hn
 
 private theorem schemeClausePart_axisLower (s : Scheme I H) (eta : H) (axis row : Nat)
     (selected : List (I × Bool)) (x : Nat → Bool) (ha : axis < s.width)
@@ -219,18 +214,7 @@ theorem schemeContract_eq_zero_of_weight_gt_cap (s : Scheme I H) (h : SchemeVali
     schemeContract s eta gamma axis cap m = 0 := by
   have hd := schemeContractProduct_axisLower_of_valid s h eta gamma axis m ha hm
   simp only [schemeContract_unfold]
-  have hn : (product s.width ((List.range s.colors).map fun c =>
-      schemeClusterSum s eta gamma axis c (s.incidences.zip m))).filter
-      (fun (e,_) => owner cap e == some axis) = [] := by
-    apply List.filter_eq_nil_iff.mpr
-    intro t ht
-    have hne : owner cap t.1 ≠ some axis := by
-      intro ho
-      have hu := (owner_eq_some_implies_firstEligible cap t.1 axis ho).2.1
-      have hl := (hd t ht).2
-      omega
-    simp [hne]
-  rw [hn]
+  rw [ownerFilter_eq_nil_of_lower (fun t ht => (hd t ht).2) hc]
   rfl
 
 #print axioms term_totalDegree_le_incidenceMaxTotalDegree
