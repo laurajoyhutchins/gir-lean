@@ -8,7 +8,7 @@ execution, across this boundary. -/
 namespace GIR.Complexity.ContractGIRBridge
 open Groundwork GIR.Contract.V1 GIR.Complexity.ContractInput GIR.Complexity.RawCounter
 open GIR.Complexity.PolyTUniformHost
-open GIR.SAT.Sparsification GIR.RobustRetrieval
+open GIR.SAT.Sparsification GIR.RobustRetrieval GIR.ModelSpace
 open OAI.Algorithms.SubexponentialSAT
 open OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse
 
@@ -60,7 +60,7 @@ theorem count_eq (F : CNF) : rawCount (girInput F) = cnfCount F := by
 /-- The intrinsic model space of a contract formula: malformed assignments
 are unrepresentable. The executable word counter remains unchanged. -/
 def Model (F : CNF) :=
-  { a : Assignment F.n // satisfies F (encodeAssignment a) = true }
+  Satisfying (Assignment F.n) (fun a => satisfies F (encodeAssignment a))
 
 /-- Model-space transport is independent of the enumeration used for counting. -/
 def modelEquiv (F : CNF) :
