@@ -155,7 +155,8 @@ theorem schemeContract_eq_globalAssignmentSum (s : Scheme I H) (n cap : Nat) (f 
     rw [clusterAssignmentProduct_eq_globalChecked s n cap f h eta gamma axis ha selection bs hb]
   simp only [Function.comp_def]
   rw [hh]
-  exact GIR.FiniteSums.sum_reindex _ _ _ _
+  exact GIR.FiniteSums.sum_reindex (β := Int) (assignmentChoices s axis) (words s.variables.length) (joinedWord s axis)
+    (fun w => ownedSum cap axis (globalChecked s eta gamma axis selection (wordAssignment s w)))
     (joinedAssignments_perm_variableWords s n cap f h axis ha)
 
 #print axioms schemeContributions_map
