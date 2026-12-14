@@ -33,7 +33,8 @@ def migrate_module(source, names, run, report=emit):
         locate=lambda n: "#locate_witness_body " + n,
         marker=MARKER,
         replacement=replacement,
-        checked=lambda new, old: b"checked_witness% (" + new + b") (" + old + b")")
+        checked=lambda new, old: b"checked_witness% (" + new + b") (" + old + b")",
+        prefer=lambda old, new: len(new) < len(old))
 
 
 def main(argv=None):
