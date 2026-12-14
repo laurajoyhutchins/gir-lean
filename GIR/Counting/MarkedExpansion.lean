@@ -174,21 +174,21 @@ theorem commonMarkedClause_equiv_sum_selectedClauses (s : Scheme I H) (eta : H) 
   let ps := (rowIncidences s row).map fun i => unsatisfiedBranches s eta axis i x
   change PolyEq (commonMarkedClause s eta row x)
       (sumPolys ((words ps.length).map (selectedClause s.width ps)))
-  intro w
-  rw [observe_sumPolys,List.map_map]
-  change observe w (commonMarkedClause s eta row x) =
-    ((words ps.length).map fun bs => observe w (selectedClause s.width ps bs)).sum
-  rw [← observe_clauseExpansion]
-  unfold commonMarkedClause clauseReference
-  simp only [observe_add,observe_neg,product]
-  have hh := observe_product_map_congr w (rowIncidences s row)
-    (fun i => commonMarkedUnsatisfied s eta i x)
-    (fun i => add (unsatisfiedBranches s eta axis i x).1 (unsatisfiedBranches s eta axis i x).2)
-    (fun i _ => commonMarkedUnsatisfied_equiv_add_branches s eta axis i x) (scalar s.width 1)
-  unfold ps
-  rw [List.map_map]
-  rw [hh]
-  rfl
+  apply polyEq_trans (q := clauseReference s.width ps)
+  · unfold commonMarkedClause clauseReference
+    apply polyEq_add (polyEq_refl _)
+    apply polyEq_neg
+    unfold product ps
+    rw [List.map_map]
+    exact polyEq_foldl_mul_map (rowIncidences s row)
+      (fun i => commonMarkedUnsatisfied s eta i x)
+      (fun i => add (unsatisfiedBranches s eta axis i x).1
+        (unsatisfiedBranches s eta axis i x).2)
+      (fun i _ => commonMarkedUnsatisfied_equiv_add_branches s eta axis i x)
+      _ _ (polyEq_refl _)
+  · intro w
+    rw [observe_sumPolys, List.map_map]
+    exact observe_clauseExpansion w s.width ps
 
 #print axioms observe_binaryExpansion
 #print axioms sum_emptySelectionConstant
