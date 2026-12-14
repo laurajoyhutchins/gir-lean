@@ -39,15 +39,6 @@ def tapeInput (P : Program) (w : Word) : List (TapeAlphabet P) :=
 def tapeOutput (P : Program) (w : Word) : List (TapeAlphabet P) :=
   trInit P.toFinTM2.k₁ w
 
-theorem tapeInput_length_le (P : Program) (w : Word) :
-    (tapeInput P w).length ≤ w.length + 1 := by
-  -- The track alphabet is a definition, so expose its product before
-  -- rewriting list lengths.
-  unfold tapeInput trInit
-  change (List.length (α := Bool × ((k : P.toFinTM2.K) → Option (P.toFinTM2.Γ k))) _) ≤ _
-  erw [List.length_cons, List.length_tail, List.length_map, List.length_reverse]
-  omega
-
 /-- No unbounded tape alphabet is involved. -/
 theorem tapeAlphabet_finite (P : Program) : Nonempty (Fintype (TapeAlphabet P)) := by
   change Nonempty (Fintype (Γ' (Fin (P.stackMax + 1)) (fun _ => Bool)))
@@ -109,6 +100,18 @@ private theorem tape_eq_of_stack_eq {tm : FinTM2}
       subst R
       rfl
 
+/-- Halt and initialization differ in control, not in the representation
+of a word on a chosen stack. Keep the alphabet abstract so dependent
+updates do not require unfolding the concrete Program wrapper. -/
+private theorem halted_stacks_eq_init (tm : FinTM2) (y : List (tm.Γ tm.k₁)) :
+    (haltList tm y).stk =
+      (TM2.init (Γ := tm.Γ) (Λ := tm.Λ) (σ := tm.σ) tm.k₁ y).stk := by
+  funext k
+  by_cases hk : k = tm.k₁
+  · subst k
+    simp [haltList, TM2.init]
+  · simp [haltList, TM2.init, hk]
+
 /-- Exact transfer of a GIR stack-machine run to a halted TM0 run with
 the explicit quadratic simulation budget. -/
 theorem tapeHaltsWithin_of_haltsWithin (P : Program) (x y : Word) (T : Nat)
@@ -130,15 +133,7 @@ theorem tapeHaltsWithin_of_haltsWithin (P : Program) (x y : Word) (T : Nat)
     Nat.mul_le_mul ht (by omega)
   refine ⟨TM1to0.trCfg (tr tm.m) c₁, ⟨⟨⟨n, path_iter hr⟩, hn.trans hb⟩⟩, hh, ?_⟩
   have hinit := trCfg_init (Γ := tm.Γ) (Λ := tm.Λ) (σ := tm.σ) tm.k₁ y
-  have hstk : (haltList tm y).stk = (TM2.init (Λ := tm.Λ) (σ := tm.σ) tm.k₁ y).stk := by
-    funext k
-    by_cases hk : k = tm.k₁
-    · subst k
-      simp only [haltList, TM2.init, dite_true]
-      rw [Function.update_self]
-    · simp only [haltList, TM2.init, hk, dite_false]
-      rw [Function.update_of_ne hk]
-  exact tape_eq_of_stack_eq hc₁ hinit hstk
+  exact tape_eq_of_stack_eq hc₁ hinit (halted_stacks_eq_init tm y)
 
 /-- Algebraic envelope for the fixed quadratic simulation. -/
 private theorem simulation_budget_le (A T L : Nat) :
