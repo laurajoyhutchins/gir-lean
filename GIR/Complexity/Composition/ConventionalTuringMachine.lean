@@ -270,7 +270,7 @@ theorem exists_reversed_singleTape_decider :
         ∃ b : Bool, (b = true ↔ Sat3.Satisfiable φ) ∧
           TapeHaltsWithin P (Sat3.enc φ).reverse [b] (K*(n+2)^d*2^(H n)) :=
   exists_standard_singleTape_decider_oriented List.reverse (by fun_prop)
-    List.reverse_reverse List.length_reverse
+    List.reverse_reverse (fun _ => List.length_reverse)
 
 /-- Real-rate conventional single-tape decision, with the machine chosen
 before the requested rate and with actual one-bit output. -/
