@@ -18,7 +18,7 @@ import time
 from .inspection import render
 from .axioms import validate as validate_axioms
 from .replay_cache import (ReplayCache, Obligations, QualificationTrace, snapshot, digest,
-                           artifact_files, file_hash)
+                           artifact_files, file_hash, run_command, finalize_native)
 
 from .resources import (Cost, ResourcePlan, available_memory_mib, bounded_memory,
                         effective_cpu_capacity, initial_worker_memory, memory_budget,
@@ -215,6 +215,37 @@ def compare_compilation_outputs(lake_out, replay_out, modules, keys):
             "No acceptance decisions depend on this report.",
         ],
     }
+
+
+def native_replay(cache, project, graph, out, env, jobs, durations):
+    """One native scheduler owns fresh module execution and artifact restore."""
+    rows = []
+    for name, deps in graph.items():
+        mod = project.modules[name]
+        row = dict(key=name, deps=deps, weight=max(1, round(1000 * durations.get(name, 1))))
+        if name in cache.missing:
+            row.update(mode="fresh", source=str(mod.path), source_root=str(mod.source_root),
+                       options=lean_command(*mod.options, threads=1)[1:], target=str(out / (name.replace(".", "/") + ".olean")))
+        else:
+            stem = name.rsplit(".", 1)[-1]
+            allowed = [stem + ext for ext in (".olean", ".olean.private", ".olean.server", ".ir", ".ir.sig")]
+            # Job key is its graph name; the receipt uses a distinct digest.
+            row.update(mode="restore", bank=str(cache.origins[name]), receipt_key=cache.keys[name],
+                       kind="module", name=name, required=[stem + ".olean"], allowed=allowed,
+                       files=cache.receipts[name], destination=str((out / name.replace(".", "/")).parent))
+        rows.append(row)
+    result = subprocess.run([str(cache.bank.native)],
+                            input=json.dumps(dict(operation="replay", workers=jobs, jobs=rows)) + "\n",
+                            text=True, env=env, stdout=subprocess.PIPE)
+    result.check_returncode()
+    completed = json.loads(result.stdout)
+    if len(completed) != len(graph) or set(completed) != set(graph):
+        raise RuntimeError("native replay returned incomplete coverage")
+    known = set()
+    for name in completed:
+        if not set(graph[name]) <= known:
+            raise RuntimeError("native replay returned invalid dependency ordering")
+        known.add(name)
 
 
 def replay_graph(graph, check, jobs, durations=None, *, resources=None):
@@ -539,7 +570,14 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
               f"estimated memory budget {budget} MiB (available {available}), "
               f"{len(costs)} historical costs", flush=True)
         print(f"Loaded {len(durations)} scheduling estimates", flush=True)
-        replay_graph(graph, check, jobs, durations, resources=plan)
+        if cache.bank.native is not None:
+            # Conservative worker admission; native per-child RSS is not yet observed.
+            peak = max((plan.estimate(name) for name in cache.missing), default=1)
+            native_jobs = min(jobs, max(1, budget // peak))
+            print(f"Native replay: {native_jobs} workers; per-module RSS unavailable", flush=True)
+            native_replay(cache, project, graph, out, env, native_jobs, durations)
+        else:
+            replay_graph(graph, check, jobs, durations, resources=plan)
         for name in order:
             deps = [keys[d] for d in graph[name]]
             deps += [external_nodes[d] for d in modules[name].imports if d in external_nodes]
@@ -570,10 +608,9 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
         def axiom_audit():
             audit = out / "AuditAxioms.lean"
             audit.write_text(render("axioms", order, order))
-            result = subprocess.run(lean_command(str(audit)), env=env, check=True,
-                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-            print(result.stdout, end="", flush=True)
-            return result.stdout
+            output = run_command(lean_command(str(audit)), cwd=root, env=env)
+            print(output, end="", flush=True)
+            return output
 
         fixture_log = adapter.before_audit(obligations, env)
         audit_log = obligations.run("transitive-axioms", order, axiom_audit)
@@ -608,9 +645,14 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
         manifest.validate_current()
         # One final external observation and inventory check; publication
         # is still gated by all mandatory checks and the complexity probe.
-        preparation.publish()
-        cache.publish(out, prune=False)
-        obligations.publish()
+        if cache.bank.native is not None:
+            preparation.validate_current()
+            if finalize_native(trace, cache, obligations, preparation, out, args.fresh) != coverage:
+                raise RuntimeError("native publication coverage mismatch")
+        else:
+            preparation.publish()
+            cache.publish(out, prune=False)
+            obligations.publish()
         try:
             telemetry.record(plan.measurements, cache.keys, environment, run_source())
             telemetry.publish(args.cache)

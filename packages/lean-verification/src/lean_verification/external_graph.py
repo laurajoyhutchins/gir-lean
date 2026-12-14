@@ -13,7 +13,7 @@ import subprocess
 
 from .external import environment_identity
 from .graph import topological_order
-from .replay_cache import digest, file_hash
+from .replay_cache import digest, file_hash, native_executable, native_call
 
 PARTS = (".olean.private", ".olean.server", ".ir.sig", ".olean", ".ir")
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
@@ -43,6 +43,13 @@ def read_headers(root, names, search_paths):
     helper = Path(__file__).resolve().parent / "lean/ExternalImports.lean"
     env = dict(os.environ, LEAN_PATH=os.pathsep.join(map(str, search_paths)))
     result = {}
+    native = native_executable()
+    if native is not None:
+        rows = native_call(native, dict(operation="compiled-headers", names=names,
+                           search_paths=[str(p) for p in search_paths]))
+        if set(rows) != set(names):
+            raise ValueError("incomplete compiled header coverage")
+        return {name: (Path(row["path"]).resolve(), row["imports"]) for name, row in rows.items()}
     for start in range(0, len(names), BATCH):
         batch = names[start:start + BATCH]
         output = subprocess.check_output(
@@ -86,7 +93,9 @@ def module_identities(root, data, roots, search_paths, core_lib, *, reader=read_
     root, core_lib = Path(root).resolve(), Path(core_lib).resolve()
     search_paths = list(dict.fromkeys([*(Path(p).resolve() for p in search_paths), core_lib]))
     modules, shared = classify(data["artifacts"])
-    driver = file_hash(Path(__file__).resolve().parent / "lean/ExternalImports.lean")
+    native = native_executable()
+    driver = (file_hash(native) if native is not None else
+              file_hash(Path(__file__).resolve().parent / "lean/ExternalImports.lean"))
     context = digest({"context": data["context"], "driver": driver,
                       "search_order": ["lean-sysroot" if p == core_lib else
                           p.relative_to(root / ".lake/packages").as_posix()
@@ -137,6 +146,12 @@ def module_identities(root, data, roots, search_paths, core_lib, *, reader=read_
                 graph[name] = imports
         for name in work:
             pending.update(i for i in graph.get(name, []) if i not in graph and i not in core)
+    if native is not None:
+        keys = native_call(native, dict(operation="closure-identities", context=context,
+                           graph=graph, objects=objects, core=sorted(core), roots=roots))
+        if set(keys) != set(roots) or any(not re.fullmatch(r"[0-9a-f]{64}", k) for k in keys.values()):
+            raise ValueError("native external identity coverage mismatch")
+        return keys, headers, len(graph)
     dag = {name: [i for i in imports if i not in core] for name, imports in graph.items()}
     keys = {}
     for name in topological_order(dag):

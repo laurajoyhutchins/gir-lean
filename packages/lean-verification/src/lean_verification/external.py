@@ -11,10 +11,10 @@ import platform
 import re
 import stat
 import subprocess
-from .resources import lake_command
 
 from .build import observe_dependencies, validate_dependency
-from .replay_cache import digest, file_hash, atomic_json, encode_record, decode_record
+from .resources import lake_command
+from .replay_cache import digest, file_hash, atomic_json, encode_record, decode_record, native_executable, native_call
 from .certificates import decode_json
 RECEIPT = ".lean-verification-preparation.json"
 
@@ -34,6 +34,8 @@ def artifact_inventory(packages, names, memo=None, *, rehash=False):
     """Inventory the complete generated package build trees, not only root oleans."""
     memo = memo or {}
     records = {}
+    pending = {}
+    native = native_executable()
     for name in sorted(names):
         package = packages / name
         base = package / ".lake/build"
@@ -58,10 +60,21 @@ def artifact_inventory(packages, names, memo=None, *, rehash=False):
                         and re.fullmatch(r"[0-9a-f]{64}", old["sha256"])):
                     checksum = old["sha256"]
                 else:
+                    if native is not None:
+                        pending[key] = identity
+                        continue
                     checksum = file_hash(path)
                 if stamp(path.lstat()) != identity:
                     raise RuntimeError("package artifact changed during inventory: " + key)
                 records[key] = {"stamp": identity, "sha256": checksum}
+    if pending:
+        hashes = native_call(native, dict(operation="hashes", root=str(packages), paths=sorted(pending)))
+        if set(hashes) != set(pending):
+            raise RuntimeError("external artifact digest coverage mismatch")
+        for key, identity in pending.items():
+            if stamp((packages / key).lstat()) != identity:
+                raise RuntimeError("package artifact changed during inventory: " + key)
+            records[key] = {"stamp": identity, "sha256": hashes[key]}
     return records
 
 
@@ -100,6 +113,9 @@ def context(root, observations):
     engine = Path(__file__).resolve().parent
     inputs.update({"verifier:" + name: file_hash(engine / name) for name in
                    ("external.py", "build.py", "replay_cache.py", "certificates.py")})
+    native = native_executable()
+    if native is not None:
+        inputs["native_executable"] = file_hash(native)
     versions = {name: subprocess.check_output([name, "--version"], cwd=root, text=True)
                 for name in ("lean", "lake")}
     return digest({"files": inputs, "packages": observations, "versions": versions,
@@ -110,6 +126,9 @@ def context(root, observations):
 
 
 def read_receipt(path):
+    native = native_executable()
+    if native is not None:
+        return native_call(native, dict(operation="read-preparation", path=str(path.absolute())))
     try:
         if path.is_symlink():
             return None
@@ -139,6 +158,10 @@ def read_receipt(path):
 
 
 def write_receipt(path, data):
+    native = native_executable()
+    if native is not None:
+        native_call(native, dict(operation="write-preparation", path=str(path.absolute()), data=data))
+        return
     key = digest(["external-preparation", data["context"]])
     atomic_json(path, encode_record(key, "preparation", "external", data))
 
@@ -164,6 +187,10 @@ class Preparation:
 
     def build(self, roots):
         if roots:
+            native = native_executable()
+            if native is not None:
+                native_call(native, dict(operation="prepare-external", root=str(self.root), roots=list(roots)))
+                return
             subprocess.run(lake_command("--rehash", "build",
                             *["+" + root + ":olean" for root in roots]),
                            cwd=self.root, check=True)

@@ -155,6 +155,41 @@ class GateTests(unittest.TestCase):
         self.assertFalse(gate.accepted("reused", "success", "success", "skipped", "push"))
 
 
+    def test_targeted_is_not_main_qualification(self):
+        self.assertTrue(gate.accepted("targeted", "success", "skipped", "skipped",
+                                      "pull_request", "integration", "success"))
+        for event, base, result in (("pull_request", "main", "success"),
+                                    ("pull_request", "", "success"),
+                                    ("push", "integration", "success"),
+                                    ("pull_request", "integration", "failure"),
+                                    ("pull_request", "integration", "skipped")):
+            self.assertFalse(gate.accepted("targeted", "success", "skipped", "skipped",
+                                           event, base, result))
+        self.assertFalse(gate.accepted("targeted", "failure", "skipped", "skipped",
+                                       "pull_request", "integration", "success"))
+        self.assertFalse(gate.accepted("full", "success", "skipped", "skipped",
+                                       "pull_request", "main", "success"))
+
+    def test_selected_job_must_succeed(self):
+        from itertools import product
+        states = ("success", "skipped", "failure", "cancelled")
+        expected = {"static": ("skipped", "skipped"),
+                    "full": ("success", "skipped"),
+                    "focused": ("skipped", "success")}
+        for mode, scope, full, incremental in product(
+                ("static", "full", "focused", "reused", "deferred", ""), states, states, states):
+            with self.subTest(mode=mode, scope=scope, full=full, incremental=incremental):
+                result = scope == "success" and expected.get(mode) == (full, incremental)
+                self.assertEqual(gate.accepted(mode, scope, full, incremental, "pull_request"), result)
+        self.assertTrue(gate.accepted("reused-pr", "success", "skipped", "skipped", "pull_request"))
+        self.assertFalse(gate.accepted("reused-pr", "success", "skipped", "skipped", "push"))
+        self.assertFalse(gate.accepted("reused-pr", "failure", "skipped", "skipped", "pull_request"))
+        self.assertFalse(gate.accepted("reused-pr", "success", "success", "skipped", "pull_request"))
+        self.assertTrue(gate.accepted("reused", "success", "skipped", "skipped", "push"))
+        self.assertFalse(gate.accepted("reused", "failure", "skipped", "skipped", "push"))
+        self.assertFalse(gate.accepted("reused", "success", "success", "skipped", "push"))
+
+
 class ReceiptTests(unittest.TestCase):
     def setUp(self):
         self.base, self.head, self.tree = "a"*40, "b"*40, "c"*40

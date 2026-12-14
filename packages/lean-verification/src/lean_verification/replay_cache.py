@@ -25,6 +25,17 @@ def file_hash(path):
 
 
 def module_keys(context, records, order):
+    native = native_executable()
+    if native is not None:
+        # The external and local graphs use the same content-identity fold.
+        # The record already includes all external imports and their keys.
+        graph = {name: [d for d in record["imports"] if d in records]
+                 for name, record in records.items()}
+        keys = native_call(native, dict(operation="closure-identities", context=context,
+                            graph=graph, objects=records, core=[], roots=list(order)))
+        if set(keys) != set(records) or len(set(keys.values())) != len(keys):
+            raise ValueError("native module key coverage or collision")
+        return keys
     keys = {}
     for name in order:
         record = records[name]
@@ -57,9 +68,10 @@ def snapshot(project, modules, order, external_identity=None, *, manifest=None):
     module_paths = {r['path'] for r in records.values()}
     inputs = manifest.select(manifest.replay - module_paths)
     inputs.update({p: key for p, key in (manifest.replay_overrides or {}).items()
-                   if p in inputs})
+                    if p in inputs})
     context = digest(['lean-replay', platform.system(), platform.machine(),
                       manifest.environment['lean'], manifest.environment.get('engine'),
+                      manifest.environment.get('native_executable'),
                       manifest.environment['lean_environment'], inputs, SCHEMA])
     return module_keys(context, records, order)
 
@@ -117,6 +129,35 @@ def decode_record(record, key, kind, name):
         return None
     return data
 
+def native_executable():
+    value = os.environ.get("LEAN_VERIFICATION_NATIVE")
+    return Path(value).resolve(strict=True) if value else None
+
+
+def native_call(executable, request):
+    result = subprocess.run([str(executable)], input=json.dumps(request) + "\n",
+                            text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if result.returncode:
+        print(result.stderr, end="", file=sys.stderr, flush=True)
+        result.check_returncode()
+    return decode_json(result.stdout)
+
+
+def run_command(command, *, cwd, env=None):
+    """Execute a checked auxiliary command through the selected backend."""
+    native = native_executable()
+    if native is None:
+        return subprocess.run(command, cwd=cwd, env=env, check=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout
+    result = subprocess.run([str(native)],
+                            input=json.dumps(dict(operation="obligation-command",
+                                command=str(command[0]), args=list(map(str, command[1:])),
+                                cwd=str(cwd))) + "\n", cwd=cwd, env=env,
+                            text=True, stdout=subprocess.PIPE)
+    result.check_returncode()
+    return json.loads(result.stdout)
+
+
 class EvidenceBank:
     """One receipt format for successful checks, with hashed file payloads.
 
@@ -130,6 +171,12 @@ class EvidenceBank:
             raise ValueError("negative history limit")
         self.history_limit, self.fresh = history_limit, fresh
         self.active = set()
+        self.native = native_executable()
+
+    def request(self, operation, key, kind, name, required, allowed, bank=None, **extra):
+        return native_call(self.native, dict(operation=operation, key=key, kind=kind,
+            name=name, required=sorted(required), allowed=sorted(allowed),
+            bank=str(self.directory if bank is None else bank), **extra))
 
     def entry(self, key, bank=None):
         if not KEY.fullmatch(key):
@@ -143,6 +190,16 @@ class EvidenceBank:
         for bank in self.banks:
             entry = self.entry(key, bank)
             try:
+                if self.native is not None:
+                    files = self.request("lookup", key, kind, name, required, allowed, bank)
+                    if files is None:
+                        continue
+                    if read_output:
+                        data = (entry / "output.txt").read_bytes()
+                        if hashlib.sha256(data).hexdigest() != files["output.txt"]:
+                            continue
+                        return bank, data.decode("utf-8")
+                    return bank, files
                 path = entry / RECEIPT_FILE
                 if entry.is_symlink() or path.is_symlink():
                     continue
@@ -171,6 +228,20 @@ class EvidenceBank:
         self.active.add(key)
         target = self.entry(key)
         self.directory.mkdir(parents=True, exist_ok=True)
+        if self.native is not None:
+            # Byte-valued obligations are transported as files, never via shell.
+            with tempfile.TemporaryDirectory(prefix="lean-evidence-input-") as tmp:
+                paths = {}
+                for i, (filename, payload) in enumerate(payloads.items()):
+                    if isinstance(payload, bytes):
+                        source = Path(tmp) / str(i)
+                        source.write_bytes(payload)
+                    else:
+                        source = payload
+                    paths[filename] = str(source.absolute())
+                self.request("publish", key, kind, name, payloads.keys(), payloads.keys(),
+                             payloads=paths)
+            return
         with tempfile.TemporaryDirectory(dir=self.directory, prefix=".stage-") as tmp:
             stage = Path(tmp) / "entry"
             stage.mkdir()
@@ -195,6 +266,10 @@ class EvidenceBank:
             stage.rename(target)
 
     def prune(self):
+        if self.native is not None:
+            native_call(self.native, dict(operation="prune", bank=str(self.directory),
+                        active=sorted(self.active), history_limit=self.history_limit))
+            return
         if not self.directory.exists():
             return
         historical = []
@@ -234,13 +309,20 @@ class QualificationTrace:
         if reused:
             self.reused.add(key)
 
+    def request(self):
+        required = list(self.steps)
+        return dict(required=required, receipts=[k for k in required if k in self.reused],
+                    trace=[dict(key=k, deps=ds) for k, ds in self.steps.items()])
+
     def certify(self, planner):
         self.checked = None
-        required = list(self.steps)
-        request = dict(required=required, receipts=[k for k in required if k in self.reused],
-                       trace=[dict(key=k, deps=ds) for k, ds in self.steps.items()])
+        request = self.request()
+        required = request["required"]
+        native = native_executable()
+        command = ([str(native)] if native else
+                   lean_command("-DwarningAsError=true", "--run", str(planner)))
         result = subprocess.run(
-            lean_command("-DwarningAsError=true", "--run", str(planner)),
+            command,
             input=json.dumps(request) + "\n", text=True, stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT)
         if result.returncode:
@@ -275,13 +357,26 @@ class ReplayCache:
         self.bank = bank if bank is not None else EvidenceBank(directory, evidence_from, history_limit, fresh)
         self.keys = keys
         self.receipts, self.origins = {}, {}
-        for name, key in keys.items():
-            stem = name.rsplit(".", 1)[-1]
-            required = {stem + ".olean"}
-            allowed = {stem + ext for ext in (".olean", ".olean.private", ".olean.server", ".ir", ".ir.sig")}
-            hit = self.bank.lookup(key, "module", name, required, allowed)
-            if hit is not None:
-                self.origins[name], self.receipts[name] = hit
+        if self.bank.native is not None:
+            self.bank.active.update(keys.values())
+            if not self.bank.fresh:
+                hits = native_call(self.bank.native, dict(operation="lookup-modules",
+                                   banks=list(map(str, self.bank.banks)), modules=keys))
+                if not set(hits) <= keys.keys():
+                    raise ValueError("unexpected native module receipt")
+                for name, hit in hits.items():
+                    origin = Path(hit["bank"])
+                    if origin not in self.bank.banks:
+                        raise ValueError("unexpected native evidence origin")
+                    self.origins[name], self.receipts[name] = origin, hit["files"]
+        else:
+            for name, key in keys.items():
+                stem = name.rsplit(".", 1)[-1]
+                required = {stem + ".olean"}
+                allowed = {stem + ext for ext in (".olean", ".olean.private", ".olean.server", ".ir", ".ir.sig")}
+                hit = self.bank.lookup(key, "module", name, required, allowed)
+                if hit is not None:
+                    self.origins[name], self.receipts[name] = hit
         self.valid = set(self.receipts)
         self.missing = keys.keys() - self.valid
         if trace is None:
@@ -294,11 +389,29 @@ class ReplayCache:
     def restore(self, name, out):
         dest = (out / name.replace(".", "/")).parent
         dest.mkdir(parents=True, exist_ok=True)
+        if self.bank.native is not None:
+            stem = name.rsplit(".", 1)[-1]
+            allowed = {stem + ext for ext in (".olean", ".olean.private", ".olean.server",
+                                              ".ir", ".ir.sig")}
+            self.bank.request("restore", self.keys[name], "module", name, {stem + ".olean"},
+                              allowed, self.origins[name], files=self.receipts[name],
+                              destination=str(dest.absolute()))
+            return
         for filename, checksum in self.receipts[name].items():
             source = self.bank.entry(self.keys[name], self.origins[name]) / filename
             shutil.copyfile(source, dest / filename)
             if file_hash(dest / filename) != checksum:
                 raise RuntimeError("replay artifact changed during restore: " + name)
+
+    def publications(self, out):
+        """Enumerate pending module payloads without writing evidence."""
+        for name, key in self.keys.items():
+            if name in self.valid and self.origins[name] == self.bank.directory:
+                continue
+            files = artifact_files(out, name)
+            if not files or not files[0].name.endswith(".olean"):
+                raise RuntimeError("missing replay artifact: " + name)
+            yield key, "module", name, {f.name: f for f in files}
 
     def publish(self, out, *, prune=True):
         for name, key in self.keys.items():
@@ -338,9 +451,12 @@ class Obligations:
                 if not files or not files[0].name.endswith(".olean"):
                     raise ValueError("missing qualified object for obligation: " + module)
                 self.objects[module] = {p.name: file_hash(p) for p in files}
-        return digest({"kind": "obligation", "name": name, "roots": roots,
-                       "python": sys.version,
-                       "objects": {m: [self.keys[m], self.objects[m]] for m in closure}})
+        value = {"kind": "obligation", "name": name, "roots": roots,
+                 "python": sys.version,
+                 "objects": {m: [self.keys[m], self.objects[m]] for m in closure}}
+        if self.bank.native is not None:
+            return native_call(self.bank.native, dict(operation="identity", value=value))
+        return digest(value)
 
     def run(self, name, roots, check):
         roots = list(roots)
@@ -348,7 +464,10 @@ class Obligations:
                             deps=[self.keys[m] for m in roots])
 
     def run_input(self, name, inputs, check):
-        return self.run_key(name, digest({"kind": "obligation", "name": name, "inputs": inputs}), check)
+        value = {"kind": "obligation", "name": name, "inputs": inputs}
+        key = (native_call(self.bank.native, dict(operation="identity", value=value))
+               if self.bank.native is not None else digest(value))
+        return self.run_key(name, key, check)
 
     def run_key(self, name, key, check, deps=()):
         if name in self.results:
@@ -378,3 +497,33 @@ class Obligations:
         for key, (name, output) in self.pending.items():
             self.bank.publish(key, "obligation", name, {"output.txt": output})
         self.bank.prune()
+
+
+def finalize_native(trace, cache, obligations, preparation, out, fresh):
+    """Commit the checked transaction in one native call, after re-observation."""
+    bank = cache.bank
+    retained = set(obligations.retained) | {
+        cache.keys[name] for name in cache.valid if cache.origins[name] == bank.directory}
+    with tempfile.TemporaryDirectory(prefix="lean-finalize-") as tmp:
+        rows = []
+        pending = list(cache.publications(out)) + [
+            (key, "obligation", name, {"output.txt": output})
+            for key, (name, output) in obligations.pending.items()]
+        for i, (key, kind, name, payloads) in enumerate(pending):
+            paths = {}
+            for j, (filename, payload) in enumerate(payloads.items()):
+                if isinstance(payload, bytes):
+                    source = Path(tmp) / f"{i}-{j}"
+                    source.write_bytes(payload)
+                else:
+                    source = payload
+                paths[filename] = str(source.absolute())
+            rows.append(dict(bank=str(bank.directory), key=key, kind=kind, name=name,
+                             required=sorted(paths), allowed=sorted(paths), payloads=paths))
+        result = native_call(bank.native, dict(operation="finalize", **trace.request(),
+                             fresh=fresh, bank=str(bank.directory), publications=rows,
+                             retained=sorted(retained), bank_keys=sorted(bank.active),
+                             preparation=dict(
+                                 path=str(preparation.path.absolute()), data=preparation.data)))
+    bank.prune()
+    return result
