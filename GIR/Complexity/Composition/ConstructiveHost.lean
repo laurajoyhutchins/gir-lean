@@ -234,7 +234,7 @@ theorem host_within_derived {M : Stepped Word Word} (w : Witness M)
   · change 4*x.length+3 + (tI (len x) + (3*len (M.init x)+3+tO (len (M.init x)))) +
       (T * G n + 1) + tR (len s') + 1 ≤
       (4*n+3+(tI (3*n+2)+K n)+1+tR (L n)+1)+T*G n
-    dsimp only [K,tI,tO,tR,timeBound] at gi go gr ⊢
+    dsimp only [K,tI,tO,tR,PolyTWitness.timeBound] at gi go gr ⊢
     omega
   · have hs := hlenR s'
     rw [hout] at hs

@@ -124,7 +124,7 @@ def sum {l : α → List ℕ} (hl : PolyTWitness l) :
     PolyTWitness (fun x => (l x).sum) := by
   let t := hl.outputBound
   let ht := hl.outputPolynomial
-  let hlen (x : α) : len (l x) ≤ t (len x) := hl.lengthSeparate x.elim
+  let hlen (x : α) : len (l x) ≤ t (len x) := hl.lengthSeparate x
   let h : PolyTWitness (fun x => (l x).foldl (fun c e => c + e) 0) := by
     refine foldl_add (g := fun _ c e => c + e) hl (const 0) (add (fst (snd id')) (snd (snd id')))
       (ht.add (PBWitness.const 1)) ?_
@@ -158,7 +158,7 @@ def idxOf [DecidableEq β] [EqTWitness β] [BEq β] [LawfulBEq β] {l : α → L
     (hl : PolyTWitness l) : PolyTWitness (fun x => (l x).idxOf (b x)) := by
   let t := hl.outputBound
   let ht := hl.outputPolynomial
-  let hlen (x : α) : len (l x) ≤ t (len x) := hl.lengthSeparate x.elim
+  let hlen (x : α) : len (l x) ≤ t (len x) := hl.lengthSeparate x
   let h : PolyTWitness (fun x => (l x).foldr (fun e c => if e = b x then 0 else c + 1) 0) := by
     refine foldr (g := fun x e c => if e = b x then 0 else c + 1) hl (const 0)
       (ite' (decide_eq (fst (snd id')) (comp hb (fst id'))) (const 0)
