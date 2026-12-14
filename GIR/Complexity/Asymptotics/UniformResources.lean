@@ -102,4 +102,14 @@ theorem toUniform {property : (Nat → Nat → Nat) → (Nat → Nat → Nat) �
 
 end UniformTimeSpaceWitness
 
+/-- The data-valued counterpart of the existing exact run proposition. -/
+abbrev ExactTimeSpaceWitness {ι α β : Type} (M : Stepped α β)
+    (domain : ι → Prop) (encode : ι → α) (answer : ι → β)
+    (variableCount inputBase : ι → Nat) :=
+  UniformTimeSpaceWitness fun time space =>
+    ∀ x : ι, domain x → ∃ T S : Nat,
+      M.Runs (encode x) T S (answer x) ∧
+      T ≤ time (variableCount x) (inputBase x) ∧
+      S ≤ space (variableCount x) (inputBase x)
+
 end GIR.Complexity

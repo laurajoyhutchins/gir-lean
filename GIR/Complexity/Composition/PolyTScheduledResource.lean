@@ -21,13 +21,8 @@ private theorem physical_mono {q : PreparedOutput} {A B : Nat} (h : PhysicalDime
 
 /-- The same preparation input that is consumed by the actual leaf gives
 all physical dimensions required by the prepared counter. -/
-def scheduledDimensionsWitness (C : Nat) {B P : Nat → Nat}
-    (hB : PBWitness B)
-    (hb : ∀ x : PolyTPreparationRun.Input, PolyTPreparationRun.budget x ≤
-      B (size x + 2^(PolyTHintKeys.keyExponent x.1.length)))
-    (hP : PBWitness P) (mP : Monotone P)
-    (hp : ∀ q : PreparedOutput, size (radices q) ≤ P (size q)) :
-    UniformResourceWitness (fun bound =>
+abbrev ScheduledDimensionsWitness (C : Nat) :=
+  UniformResourceWitness (fun bound =>
       ∀ x : PolyTPreparationRun.Input,
         PolyTPreparationRun.reducedVariableCount x ≤
           C * (scheduleScale (PolyTPreparationRun.originalVariableCount x))^4 *
@@ -35,7 +30,15 @@ def scheduledDimensionsWitness (C : Nat) {B P : Nat → Nat}
         validGraph (PolyTPreparationRun.reducedVariableCount x)
           ((PolyTPreparationRun.reducedFormula x).map (List.map Prod.fst)) = true →
         PhysicalDimensions (PolyTPreparationRun.expected x)
-          (bound (PolyTPreparationRun.originalVariableCount x) (size x + 2))) := by
+          (bound (PolyTPreparationRun.originalVariableCount x) (size x + 2)))
+
+def scheduledDimensionsWitness (C : Nat) {B P : Nat → Nat}
+    (hB : PBWitness B)
+    (hb : ∀ x : PolyTPreparationRun.Input, PolyTPreparationRun.budget x ≤
+      B (size x + 2^(PolyTHintKeys.keyExponent x.1.length)))
+    (hP : PBWitness P) (mP : Monotone P)
+    (hp : ∀ q : PreparedOutput, size (radices q) ≤ P (size q)) :
+    ScheduledDimensionsWitness C := by
   let Q := resourceMonomial hB.parameters
   let hQ := resourceMonomial_witness hB.parameters
   have mQ : Monotone Q := resourceMonomial_mono hB.parameters

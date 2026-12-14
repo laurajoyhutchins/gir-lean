@@ -18,7 +18,10 @@ theorem occurrence_models_eq_modelCount (n : Nat) (f : GIR.CNF.Formula) :
 
 /-- The prepared counter's actual output is the reduced model count, and
 its charge is bounded by the fixed polynomial of physical dimensions. -/
-theorem denseCounter_exact_subexponential_with_storage (C : Nat)
+def denseCounterWitness (C : Nat)
+    (dim : PolyTDenseTraversal.ScheduledDimensionsWitness C)
+    {B : Nat → Nat} (hB : PBWitness B)
+    (hsize : ∀ x : Input, size (preparationInput x) ≤ B (size x))
     (F : Nat → Nat) (q s : Nat) (hs : ∀ E, F E ≤ q*(E+1)^s)
     (hrun : ∀ (p : Prepared) (c E : Nat), p.keys.Nodup →
       (∀ u ∈ p.keys, weight u ≤ p.d) →
@@ -26,13 +29,16 @@ theorem denseCounter_exact_subexponential_with_storage (C : Nat)
       preparedCounter.Runs (PolyTPreparationRun.encodePrepared p,c)
         (PolyTDenseTraversal.preparedTimeBound E) (F E)
         (countWithScheme (preparedView p) c).toNat) :
-    ExactSubexponentialTimeSpaceOn preparedCounter (AdmittedTerminal C) expected
+    ExactTimeSpaceWitness preparedCounter (AdmittedTerminal C) expected
       reducedLeafModelCount originalVariableCount leafInputBase := by
-  obtain ⟨K,d,H,hH,hphysical⟩ := PolyTDenseTraversal.scheduled_dimensions_subexponential C
-  obtain ⟨B,hB,hsize⟩ := preparationInput_size
-  obtain ⟨b,hb⟩ := hB
+  let K := dim.coefficient
+  let d := dim.degree
+  let H := dim.exponent
+  have hH := dim.sublinear
+  have hphysical := dim.sound
+  let b := hB.degree
   -- Bound the preparation input by a polynomial in the original leaf input.
-  let K' := K*(b+2)^d
+  let K' := K*(hB.scale+2)^d
   let d' := b*d
   let t := PolyTDenseTraversal.preparedTimeDegree
   let a := PolyTDenseTraversal.preparedTimeCoefficient
@@ -78,8 +84,8 @@ theorem denseCounter_exact_subexponential_with_storage (C : Nat)
     rw [hresult]
     exact hr
   have hE : E ≤ K'*(size x+2)^d'*2^(H n) := by
-    exact polynomial_input_envelope K d b (size x) (size y) (H n) E
-      ((hsize x).trans (hb (size x))) le_rfl
+    exact polynomial_input_envelope_coeff K d hB.scale b (size x) (size y) (H n) E
+      ((hsize x).trans (hB.le_separate (size x))) le_rfl
   have htime := (PolyTDenseTraversal.preparedTimeBound_le E).trans
     (polynomial_envelope_coeff K' d' a t (size x) (H n) E hE)
   have hspace := (hs E).trans (polynomial_envelope_coeff K' d' q s (size x) (H n) E hE)
@@ -92,6 +98,22 @@ theorem denseCounter_exact_subexponential_with_storage (C : Nat)
   · exact hspace.trans (Nat.mul_le_mul_right _ (Nat.mul_le_mul
       (show q*(K'+1)^s ≤ A from Nat.le_max_right _ _)
       (Nat.pow_le_pow_right (by omega) hsD)))
+
+theorem denseCounter_exact_subexponential_with_storage (C : Nat)
+    (F : Nat → Nat) (q s : Nat) (hs : ∀ E, F E ≤ q*(E+1)^s)
+    (hrun : ∀ (p : Prepared) (c E : Nat), p.keys.Nodup →
+      (∀ u ∈ p.keys, weight u ≤ p.d) →
+      PolyTDenseTraversal.PhysicalDimensions (PolyTPreparationRun.encodePrepared p,c) E →
+      preparedCounter.Runs (PolyTPreparationRun.encodePrepared p,c)
+        (PolyTDenseTraversal.preparedTimeBound E) (F E)
+        (countWithScheme (preparedView p) c).toNat) :
+    ExactSubexponentialTimeSpaceOn preparedCounter (AdmittedTerminal C) expected
+      reducedLeafModelCount originalVariableCount leafInputBase := by
+  obtain ⟨K,d,H,hH,hphysical⟩ := PolyTDenseTraversal.scheduled_dimensions_subexponential C
+  obtain ⟨B,hB,hsize⟩ := preparationInput_size
+  obtain ⟨b,hb⟩ := hB
+  exact (denseCounterWitness C ⟨K,d,H,hH,hphysical⟩
+    (B := B) ⟨fun _ => (b,b),hb⟩ hsize F q s hs hrun).toUniform
 
 /-- The original existential compatibility interface. -/
 theorem denseCounter_exact_subexponential_split (C : Nat) :

@@ -36,13 +36,21 @@ theorem concretePreparedCounter_runs (p : GIR.Geography.Prepared) (c E : Nat)
 
 open PolyTLeafRun PolyTOccurrenceRun in
 /-- The scheduled leaf now consumes the independent storage degree. -/
-theorem concreteDenseCounter_subexponential (C : Nat) :
-    ExactSubexponentialTimeSpaceOn preparedCounter (AdmittedTerminal C) expected
+def concreteDenseCounterWitness (C : Nat) :
+    ExactTimeSpaceWitness preparedCounter (AdmittedTerminal C) expected
       reducedLeafModelCount originalVariableCount leafInputBase :=
-  denseCounter_exact_subexponential_with_storage C
+  denseCounterWitness C (PolyTDenseTraversal.concreteScheduledDimensionsWitness C)
+    (EncodedSize.witnessSizePolynomial preparationInput_numbered.witness)
+    (EncodedSize.witnessSize_sound preparationInput_numbered.witness)
     concretePreparedStorageBound concretePreparedStorageWitness.scale
     concretePreparedStorageWitness.degree concretePreparedStorageWitness.le_separate
     (fun p c E hn hk hd => concretePreparedCounter_runs p c E hn hk hd)
+
+open PolyTLeafRun PolyTOccurrenceRun in
+theorem concreteDenseCounter_subexponential (C : Nat) :
+    ExactSubexponentialTimeSpaceOn preparedCounter (AdmittedTerminal C) expected
+      reducedLeafModelCount originalVariableCount leafInputBase :=
+  (concreteDenseCounterWitness C).toUniform
 
 open PolyTLeafRun PolyTOccurrenceRun in
 theorem concreteGeographicLeaf_subexponential (C : Nat) :
