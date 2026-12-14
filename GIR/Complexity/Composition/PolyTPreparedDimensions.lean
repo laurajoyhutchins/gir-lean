@@ -376,7 +376,7 @@ theorem preparedTimeBound_le (E : Nat) :
       _ ≤ 3*(envelope E+1)^2 := hC
       _ ≤ 3*(116*(E+1)^2)^2 :=
         Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hD _)
-      _ = _ := by rw [Nat.mul_pow, ← Nat.pow_mul, ← Nat.mul_assoc]; norm_num
+      _ = _ := by rw [Nat.mul_pow, ← Nat.pow_mul, ← Nat.mul_assoc]
   have h1 := liftTime_monomial E _ 40368 4 hbase
   have h2 := liftTime_monomial E _ 40369 5 h1
   have h3 := liftTime_monomial E _ 40370 6 h2
