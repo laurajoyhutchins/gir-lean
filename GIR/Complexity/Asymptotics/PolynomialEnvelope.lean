@@ -17,7 +17,7 @@ theorem polynomial_envelope_coeff (K d A c m h E : Nat)
     dsimp [X] at hA
     omega
   calc
-    _ ≤ c*((K+1)*A)^c := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hb _)
+    _ ≤ A*((K+1)*X)^c := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hb _)
     _ = _ := by
       dsimp [X]
       simp only [Nat.mul_pow, ← Nat.pow_mul]
