@@ -155,7 +155,7 @@ open Groundwork PolyTSparsificationSyntax
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-def concreteCounter_numbered (leaf : IsPolyTWitness PolyTLeafRun.geographicLeaf) :
+@[instance_reducible] def concreteCounter_numbered (leaf : IsPolyTWitness PolyTLeafRun.geographicLeaf) :
     IsPolyTWitness sparsifiedCounter :=
   let choose := choice_numbered priority_numbered
   counter_numbered PolyTLeafRun.geographicLeaf leaf
