@@ -214,18 +214,13 @@ class LiveVerifier:
         with log.open("w", encoding="utf-8") as stream:
             subprocess.run(command, cwd=self.workspace, env=env, stdout=stream,
                            stderr=subprocess.STDOUT, check=True)
-        from .certificates import decode_json, SCHEMA
-        profile = decode_json(output.read_bytes())
-        if (not isinstance(profile, dict)
-                or set(profile) != {"schema", "kind", "subject", "evidence"}
-                or type(profile["schema"]) is not int or profile["schema"] != SCHEMA
-                or profile["kind"] != "resource-profile"
-                or profile["subject"].get("revision") != revision):
-            raise ValueError("complexity output does not bind the verified snapshot")
+        from .certificates import decode_json
+        from .complexity import replay_profile
+        evidence = replay_profile(decode_json(output.read_bytes()), revision)
         checked = capture(self.workspace, snapshot.environment)
         if checked.manifest != snapshot.manifest:
             raise ValueError("private verification sources changed")
-        return profile["evidence"]["verification"]
+        return evidence["verification"]
 
     def evidence_current(self, state):
         if state.get("phase") != "qualified":

@@ -125,6 +125,9 @@ class ComplexityPolicyTests(unittest.TestCase):
             result = c.replay_prepared(env, "abc", {c.PREPARED_MODULE: "key"}, 1, 5)
         self.assertEqual(result["evidence"]["verification"], {"module_key": "key", "fresh_modules": 1,
                                                   "reused_modules": 5})
+        self.assertEqual(c.replay_profile(result, "abc"), result["evidence"])
+        with self.assertRaises(ValueError):
+            c.replay_profile(result, "wrong-revision")
         self.assertEqual(query.call_args.args[0][0], "lean")
         self.assertEqual(query.call_args.kwargs["env"], env)
         build.assert_not_called()
@@ -181,8 +184,17 @@ class ComplexityPolicyTests(unittest.TestCase):
         from unittest.mock import Mock
         obligations = Mock()
         obligations.run.side_effect = lambda name, roots, probe: probe()
-        with patch.object(c, "query_machine_symbolic") as query:
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as tmp, patch.object(c, "ROOT", Path(tmp)), \
+             patch.object(c, "query_machine_symbolic") as query:
             evidence = {}
+            c.attach_machine_profile(evidence, {}, {c.MACHINE_MODULE: "key"}, obligations)
+            self.assertEqual(evidence["machine"]["status"], "concrete_envelope_not_in_catalog")
+            query.assert_not_called()
+            source = Path(tmp) / (c.MACHINE_MODULE.replace(".", "/") + ".lean")
+            source.parent.mkdir(parents=True)
+            source.write_text("theorem concreteCompiledTimeExponent_sublinear : True := trivial\n")
             c.attach_machine_profile(evidence, {}, {c.MACHINE_MODULE: "key"}, obligations)
         query.assert_called_once()
         self.assertEqual(obligations.run.call_args.args[:2],

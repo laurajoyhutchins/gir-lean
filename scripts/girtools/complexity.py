@@ -125,6 +125,24 @@ def prepared_report(revision, values, qualification):
             "compiled_space": {"status": "not_derived_by_this_query"}})
 
 
+def replay_profile(record, revision):
+    """Read a current replay profile, never a hosted qualification receipt."""
+    if not valid_shape(record, "resource-profile",
+                       {"revision", "scope", "source"},
+                       {"certificate", "qualification", "input", "form",
+                        "coefficient", "degree", "cursor_layers", "typed_space",
+                        "compiled_time", "compiled_space", "machine", "verification"}):
+        raise ValueError("invalid replay resource profile")
+    if record["subject"]["revision"] != revision:
+        raise ValueError("resource profile revision mismatch")
+    evidence = record["evidence"]
+    if (not isinstance(evidence["verification"], dict)
+            or not all(type(evidence[k]) is int and evidence[k] >= 0
+                       for k in ("coefficient", "degree", "cursor_layers"))):
+        raise ValueError("invalid resource profile evidence")
+    return evidence
+
+
 def derive_prepared():
     """Standalone query for local use; CI should use the replay environment."""
     revision = clean_revision()
@@ -166,7 +184,7 @@ def replay_prepared(env, revision, keys, fresh_count, reused_count, obligations=
                                 "fresh_modules": fresh_count,
                                 "reused_modules": reused_count}
     attach_machine_profile(evidence, env, keys, obligations)
-    if MACHINE_MODULE in keys and clean_revision() != revision:
+    if evidence["machine"]["status"] == "symbolic_certificate_checked" and clean_revision() != revision:
         raise ValueError("checkout changed during symbolic resource derivation")
     return result
 
@@ -295,6 +313,15 @@ def machine_symbolic_report():
 def attach_machine_profile(result, env, keys, obligations=None):
     if MACHINE_MODULE not in keys:
         result["machine"] = {"status": "not_in_verified_catalog"}
+        return
+    # The numbered compiler may land before its resource-envelope proof.
+    # Require the concrete producer declaration in the current clean source;
+    # once present, a failing kernel probe is an error, never a cache miss.
+    source = ROOT / (MACHINE_MODULE.replace(".", "/") + ".lean")
+    if not source.is_file() or not re.search(
+            r"(?m)^\s*(?:(?:private|noncomputable)\s+)*(?:def|theorem|abbrev)\s+"
+            r"concreteCompiledTimeExponent_sublinear\b", source.read_text()):
+        result["machine"] = {"status": "concrete_envelope_not_in_catalog"}
         return
     if obligations is None:
         query_machine_symbolic(env)

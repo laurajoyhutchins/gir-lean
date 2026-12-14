@@ -265,8 +265,9 @@ class QualificationTrace:
         inputs = list(dict.fromkeys(report_inputs))
         if not set(inputs) <= {row["key"] for row in self.checked}:
             raise ValueError("resource report prerequisite absent from checked trace")
+        from copy import deepcopy
         return certificate("qualification-graph", {"revision": revision},
-                           {"nodes": self.checked, "report_inputs": inputs})
+                           {"nodes": deepcopy(self.checked), "report_inputs": inputs})
 
 
 class ReplayCache:
