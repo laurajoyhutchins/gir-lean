@@ -89,6 +89,16 @@ theorem enumerated_card {α : Type u} [DecidableEq α] (xs : List α)
     (h : xs.Nodup) : Fintype.card (Enumerated xs) = xs.length := by
   rw [Enumerated, Fintype.card_coe, List.toFinset_card_of_nodup h]
 
+/-- Realize a full assignment space by any complete word enumeration. -/
+def assignmentEnumerationEquiv (xs : List Mask)
+    (hm : ∀ w, w ∈ xs ↔ w.length = n) :
+    Assignment n ≃ Enumerated xs :=
+  (assignmentWordEquiv n).trans
+    { toFun := fun w => ⟨w.val, List.mem_toFinset.mpr ((hm _).mpr w.property)⟩
+      invFun := fun w => ⟨w.val, (hm _).mp (List.mem_toFinset.mp w.property)⟩
+      left_inv := fun _ => Subtype.ext rfl
+      right_inv := fun _ => Subtype.ext rfl }
+
 /-- Every complete word enumeration realizes the same intrinsic model
 space, independently of its order or duplicate-freeness. -/
 def wordEnumerationEquiv (xs : List Mask) (q : Mask → Bool)
