@@ -139,6 +139,37 @@ class GenericIntegration(unittest.TestCase):
             self.assertGreaterEqual(benchmark["total_wall_seconds"],
                                     benchmark["kernel_check_wall_seconds"])
 
+            provenance = benchmark["cold_build_transaction"]
+            self.assertEqual(provenance["artifacts"], benchmark["artifacts"])
+            self.assertEqual(len(provenance["build_log_sha256"]), 64)
+            # Substitute a different, valid compiled object. The artifact
+            # must be rejected before the native kernel checker is invoked.
+            original = built.read_bytes()
+            try:
+                built.write_bytes((scratch / "plain.olean").read_bytes())
+                self.assertNotEqual(built.read_bytes(), original)
+                rejected = run(sys.executable, "-c", """
+import json
+from pathlib import Path
+from lean_verification.compiled import recheck
+from lean_verification.input_manifest import InputManifest
+root = Path.cwd()
+manifest = InputManifest.capture(root)
+p = json.loads((root / ".lake/full/compiled-kernel-benchmark.json").read_text())
+recheck(root, root / ".lake/build/lib/lean", p["modules"], [], root,
+        validate_inputs=manifest.validate_current,
+        build_provenance=p["cold_build_transaction"])
+""", env=installed_env, check=False)
+                self.assertNotEqual(rejected.returncode, 0)
+                self.assertIn("compiled artifacts differ from cold build transaction", rejected.stdout)
+            finally:
+                built.write_bytes(original)
+            # A warm build must never be represented as a fresh transaction.
+            qualify("warm-full", "full")
+            warm_benchmark = json.loads((root / ".lake/warm-full/compiled-kernel-benchmark.json").read_text())
+            self.assertIn("empty local Lake build directory", warm_benchmark["error"])
+            self.assertFalse(warm_benchmark["acceptance_evidence"])
+
             # Unsafe declarations must fail the experimental coverage gate.
             write("Example/Other.lean", "unsafe def unchecked : Nat := 3\ntheorem other_identity : 3 = 3 := rfl\n")
             commit()
