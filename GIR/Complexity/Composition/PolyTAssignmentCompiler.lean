@@ -663,6 +663,11 @@ def assignmentStep_numbered : PolyTWitness (fun p : AssignmentInput => assignmen
 
 theorem assignmentStep_poly : PolyT (fun p : AssignmentInput => assignmentStep p.1 p.2.1 p.2.2) := assignmentStep_numbered.toPolyT
 
+@[instance_reducible] noncomputable def contractionCompiler : IsPolyT PolyTContractionRun.machine := machinePoly assignmentStep_poly
+@[instance_reducible] noncomputable def preparedCounterCompiler : IsPolyT (PolyTDenseTraversal.body PolyTContractionRun.machine) := by
+  letI := contractionCompiler
+  exact PolyTDenseTraversal.bodyIsPolyT PolyTContractionRun.machine
+
 #print axioms assignmentStep_poly
 #print axioms assignmentResult_eq
 #print axioms contractionCompiler
