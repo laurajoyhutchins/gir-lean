@@ -16,19 +16,13 @@ def asMap (target : Option Nat) (x y : Int) (xs : List Int) : List Int :=
 
 theorem applyPair_eq_map (target : Option Nat) (x y : Int) (xs : List Int) :
     applyPair target x y xs = asMap target x y xs := by
-  cases target with
-  | none =>
-    apply List.ext_getElem
-    · simp [applyPair,asMap]
-    · intro i hi hj
-      have h : i < xs.length := hi
-      simp [applyPair,asMap,List.getD_eq_getElem?_getD,List.getElem?_eq_getElem h]
-  | some k =>
-    apply List.ext_getElem
-    · simp [applyPair,asMap]
-    · intro i hi hj
-      have h : i < xs.length := by simpa [applyPair] using hi
-      simp [applyPair,asMap,List.getElem_modify,List.getD_eq_getElem?_getD,List.getElem?_eq_getElem h]
+  apply List.ext_getElem
+  · cases target <;> simp [applyPair, asMap]
+  · intro i hi hj
+    have h : i < xs.length := by cases target <;> simpa [applyPair] using hi
+    cases target <;>
+      simp [applyPair, asMap, List.getElem_modify, List.getD_eq_getElem?_getD,
+        List.getElem?_eq_getElem h]
 
 #print axioms applyPair_eq_map
 
