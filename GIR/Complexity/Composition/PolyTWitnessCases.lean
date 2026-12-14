@@ -51,6 +51,7 @@ def sumCore {f : β → δ} {g : γ → δ} (hf : PolyTWitness f) (hg : PolyTWit
       have h2 : (TM.code (Enc.toV z)).length = len z := rfl
       have h3 : q (len z) ≤ q (len z + 3) := hqm (by omega)
       simp only [hl, h1, h2]
+      dsimp only [t, q, timeBound] at h3 ⊢
       omega
   · cases x with
     | inl y =>
