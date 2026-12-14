@@ -14,6 +14,68 @@ REPO = ENGINE.parent
 
 
 class GenericIntegration(unittest.TestCase):
+    def test_compilation_is_qualification(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            env = dict(os.environ, PYTHONPATH=str(REPO / "packages/lean-verification/src"))
+            def run(*args, check=True):
+                result = subprocess.run(args, cwd=root, env=env, text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                if check:
+                    self.assertEqual(result.returncode, 0, result.stdout)
+                return result
+            def commit():
+                run("git", "add", ".")
+                run("git", "-c", "user.name=Fixture", "-c",
+                    "user.email=fixture@example.invalid", "commit", "-qm", "fixture")
+            run("git", "init", "-q")
+            (root / ".gitignore").write_text(".lake/\n")
+            (root / "lean-toolchain").write_text((REPO / "lean-toolchain").read_text())
+            (root / "lakefile.lean").write_text(
+                "import Lake\nopen Lake DSL\npackage fixture\n"
+                "lean_lib Example where\n  leanOptions := #[⟨\u0060warningAsError, true⟩]\n")
+            (root / "Example.lean").write_text("theorem example_identity : 1 = 1 := rfl\n")
+            (root / "lean-verification.json").write_text(json.dumps({
+                "libraries": [{"globs": ["Example.lean"]}], "targets": ["Example"]}))
+            run("lake", "update")
+            commit()
+
+            def qualify(label, check=True):
+                output = root / ".lake" / (label + ".json")
+                result = run(sys.executable, "-m", "lean_verification", "--root", str(root),
+                             "full", "--qualify-compilation", "--log-dir",
+                             str(root / ".lake" / label), "--report", str(output), check=check)
+                if not check:
+                    self.assertNotEqual(result.returncode, 0, result.stdout)
+                    self.assertFalse(output.exists())
+                    return result.stdout
+                self.assertIn("Qualified compilation: 1 modules; no source replay", result.stdout)
+                self.assertNotIn("Starting Example", result.stdout)
+                evidence = json.loads(output.read_text())["evidence"]["verification"]
+                self.assertEqual(evidence["compilation_method"], "cold-lake-compilation")
+                self.assertEqual(evidence["coverage"]["reused"], 0)
+                self.assertEqual(evidence["obligations"]["transitive-axioms"], "fresh")
+                self.assertEqual(evidence["obligations"]["lake-compilation"], "fresh")
+                self.assertIn("Example.olean", evidence["compilation_transaction"]["artifacts"])
+                return evidence
+
+            observed = qualify("compiled")
+            self.assertEqual(observed["fresh_modules"], 1)
+            self.assertIn("empty local Lake build directory", qualify("warm", check=False))
+            # The old source-replay path cannot reuse a compilation receipt.
+            replay = root / ".lake/replay.json"
+            run(sys.executable, "-m", "lean_verification", "--root", str(root),
+                "incremental", "--report", str(replay))
+            self.assertEqual(json.loads(replay.read_text())["evidence"]["verification"]["fresh_modules"], 1)
+            shutil.rmtree(root / ".lake/build")
+            (root / "Example.lean").write_text("axiom bad : False\ntheorem invalid : False := bad\n")
+            commit()
+            qualify("bad-axiom", check=False)
+            shutil.rmtree(root / ".lake/build", ignore_errors=True)
+            (root / "Example.lean").write_text("theorem invalid : False := by trivial\n")
+            commit()
+            qualify("bad-source", check=False)
+
     def test_independent_project(self):
         with TemporaryDirectory() as tmp:
             workspace = Path(tmp)
