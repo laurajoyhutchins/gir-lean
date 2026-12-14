@@ -190,6 +190,20 @@ private def escapedChar (c : Char) : String :=
 private def quoteIdentity (s : String) : String :=
   "\"" ++ String.join (s.toList.map escapedChar) ++ "\""
 
+-- Encoded values are used only at the canonical byte/digest boundary.
+private def identityArray (values : List String) : String :=
+  "[" ++ ",".intercalate values ++ "]"
+
+private def identityObject (fields : List (String × String)) : String :=
+  let sorted := fields.mergeSort (fun a b => a.1 ≤ b.1)
+  "{" ++ ",".intercalate (sorted.map fun (k, v) => quoteIdentity k ++ ":" ++ v) ++ "}"
+
+private def identityStrings (values : List String) : String :=
+  identityArray (values.map quoteIdentity)
+
+private def identityStringMap (fields : List (String × String)) : String :=
+  identityObject (fields.map fun (k, v) => (k, quoteIdentity v))
+
 /-- Canonical JSON for the evidence domain: strings (including Unicode),
 containers, booleans, null and exact integers. Floating-point values are
 not part of the evidence schema. Object keys are sorted by Lean's tree map. -/
@@ -204,11 +218,11 @@ private partial def canonicalIdentity (value : Json) : Except String String := d
     return toString n
   | .arr xs =>
     let parts ← xs.toList.mapM canonicalIdentity
-    return "[" ++ ",".intercalate parts ++ "]"
+    return identityArray parts
   | .obj xs =>
     let parts ← xs.toList.mapM fun (k, v) => do
-      return quoteIdentity k ++ ":" ++ (← canonicalIdentity v)
-    return "{" ++ ",".intercalate parts ++ "}"
+      return (k, ← canonicalIdentity v)
+    return identityObject parts
 
 -- Persisted receipts use the canonical host envelope; old receipts are cache misses.
 def receiptSchema : Nat := 3
@@ -782,51 +796,69 @@ def compiledHeaders (names search : List String) : IO Json := do
 matches the host's sorted compact JSON for ASCII strings and containers.
 Reject everything outside that domain rather than silently changing keys. -/
 
-private def digestIdentity (path : System.FilePath) (value : Json)
+private def digestEncoded (path : System.FilePath) (encoded : String)
     (newline : Bool := false) : IO String := do
-  let encoded ← checked (canonicalIdentity value)
   IO.FS.writeFile path (encoded ++ if newline then "\n" else "")
   fileDigest path
 
-/-- Given verified external import facts, compute exactly the portable
-closure key of each node. Every non-core import must be a graph node and
-the graph must be acyclic; core imports use the pinned context. -/
-def closureIdentities (j : Json) : IO Json := do
-  let context ← field j "context"
-  let graphObj ← checked ((j.getObjVal? "graph").bind Json.getObj?)
-  let objectMap ← checked (j.getObjVal? "objects")
-  let core ← checked (readList j "core")
-  let roots ← checked (readList j "roots")
-  let graph ← checked (graphObj.toList.mapM fun (n, v) => do
-    let imports ← v.getArr?
-    return (n, ← imports.toList.mapM Json.getStr?))
-  let names := graph.map Prod.fst
+private def digestIdentity (path : System.FilePath) (value : Json)
+    (newline : Bool := false) : IO String := do
+  digestEncoded path (← checked (canonicalIdentity value)) newline
+
+/-- A node carries its canonical object bytes; these are part of the digest
+domain, not a second graph or serialized verification request. -/
+private structure ClosureNode where
+  name : String
+  imports : List String
+  objectBytes : String
+
+/-- Compute portable closure keys from one typed graph. Import order is part
+of the existing digest format. Every non-core edge must resolve and the
+graph must be acyclic. -/
+private def closureKeys (context : String) (nodes : List ClosureNode)
+    (core roots : List String) : IO (List (String × String)) := do
+  let names := nodes.map (·.name)
   unless core.all validModuleName && names.all validModuleName &&
       core.all (fun n => decide (n ∉ names)) do
     throw (IO.userError "invalid external closure namespace")
-  let dag := graph.map fun (n, imports) => (n, imports.filter (fun d => !core.contains d))
+  let dag := nodes.map fun n => (n.name, n.imports.filter (fun d => !core.contains d))
   let order ← checked (topological dag)
-  let imports := Std.HashMap.ofList graph
+  let table := Std.HashMap.ofList (nodes.map fun n => (n.name, n))
   IO.FS.withTempDir fun tmp => do
-    let path := tmp / "identity.json"
+    let path := tmp / "identity"
     let mut keys : Std.HashMap String String := {}
     for (name, _) in order do
-      let obj ← checked (objectMap.getObjVal? name)
+      let some node := table[name]? | throw (IO.userError "missing closure node")
       let mut deps := []
-      for dep in imports.getD name [] do
+      for dep in node.imports do
         let key ← match keys[dep]? with
           | some k => pure k
           | none =>
             if core.contains dep then pure ("core:" ++ dep)
             else throw (IO.userError "unqualified external dependency")
-        deps := deps ++ [toJson [dep, key]]
-      let key ← digestIdentity path (Json.arr #[toJson context, toJson name, obj, toJson deps])
+        deps := identityStrings [dep, key] :: deps
+      let key ← digestEncoded path (identityArray [
+        quoteIdentity context, quoteIdentity name, node.objectBytes, identityArray deps.reverse])
       keys := keys.insert name key
     let mut result := []
     for root in roots do
       let some key := keys[root]? | throw (IO.userError "external root outside checked closure")
-      result := (root, toJson key) :: result
-    return Json.mkObj result
+      result := (root, key) :: result
+    return result.reverse
+
+/-- The external protocol decodes once; the native qualification path calls
+closureKeys directly with its already typed modules. -/
+def closureIdentities (j : Json) : IO Json := do
+  let context ← field j "context"
+  let graph ← checked ((j.getObjVal? "graph").bind Json.getObj?)
+  let objects ← checked (j.getObjVal? "objects")
+  let core ← checked (readList j "core")
+  let roots ← checked (readList j "roots")
+  let nodes ← graph.toList.mapM fun (name, value) => do
+    let imports ← checked (value.getArr? >>= fun a => a.toList.mapM Json.getStr?)
+    let obj ← checked (objects.getObjVal? name)
+    return (⟨name, imports, ← checked (canonicalIdentity obj)⟩ : ClosureNode)
+  return filesJson (← closureKeys context nodes core roots)
 
 /-! Manifest assembly and preparation receipt codec. The host still observes
 its own runtime context and supplies project-specific scope when needed. -/
@@ -1577,19 +1609,22 @@ def qualifyNative (j : Json) : IO Json := do
   let localGraph := modules.map fun m => (m.name, m.imports.filter names.contains)
   let order ← checked (topological localGraph)
   let orderNames := order.map Prod.fst
-  let graph := Json.mkObj (localGraph.map fun (n, ds) => (n, toJson ds))
   let paths := modules.map (·.relative)
   let obj ← checked records.getObj?
   let common := Json.mkObj (obj.toList.filter fun (n, _) => !paths.contains n)
   let context ← digestValue (Json.mkObj [("kind", toJson "autonomous-lean-replay"),
     ("runtime", runtime), ("common", common)])
-  let mut objects := []
-  for m in modules do
-    objects := (m.name, Json.mkObj [("path", toJson m.relative),
-      ("source", ← checked (records.getObjVal? m.relative)), ("root", toJson m.sourceDir),
-      ("options", toJson m.options), ("imports", toJson m.imports)]) :: objects
-  let keys ← closureIdentities (Json.mkObj [("context", toJson context), ("graph", graph),
-    ("objects", Json.mkObj objects), ("core", toJson ([] : List String)), ("roots", toJson names)])
+  let nodes ← modules.mapM fun m => do
+    let source ← field records m.relative
+    let bytes := identityObject [("path", quoteIdentity m.relative),
+      ("source", quoteIdentity source), ("root", quoteIdentity m.sourceDir),
+      ("options", identityStrings m.options), ("imports", identityStrings m.imports)]
+    return (⟨m.name, m.imports.filter names.contains, bytes⟩ : ClosureNode)
+  let keyPairs ← closureKeys context nodes [] names
+  let keys := Std.HashMap.ofList keyPairs
+  let keyFor (name : String) : IO String := do
+    let some key := keys[name]? | throw (IO.userError "missing module identity")
+    return key
   let directory ← privateDirectory root ".lake/lean-verification/native"
   let bank ← ensureDirectories directory ["evidence"]
   let sysroot : System.FilePath := ⟨← field runtime "sysroot"⟩
@@ -1612,7 +1647,7 @@ def qualifyNative (j : Json) : IO Json := do
     let mut reused : List String := []
     for (name, deps) in order do
       let some m := modules.find? (·.name == name) | throw (IO.userError "missing module")
-      let key ← field keys name
+      let key ← keyFor name
       let target := out / ("/".intercalate (name.splitOn ".") ++ ".olean")
       let some parent := target.parent | throw (IO.userError "invalid object path")
       let req := moduleEvidenceRequest bank name key
@@ -1627,25 +1662,28 @@ def qualifyNative (j : Json) : IO Json := do
           let sourceRoot := if m.sourceDir == "." then root else root / m.sourceDir
           pure (freshReplay (root / m.relative) sourceRoot m.options target env (some root))
       jobs := jobs ++ [⟨(name, deps), 1, action⟩]
-      let depKeys ← deps.mapM (field keys)
+      let depKeys ← deps.mapM keyFor
       trace := trace ++ [(key, policyKey :: depKeys)]
     let _ ← runReplay jobs workers
     let mut publications : Array EvidencePublication := #[]
     let mut artifactRecords := []
     let mut retained := []
     for name in orderNames do
-      let key ← field keys name
+      let key ← keyFor name
       let req := moduleEvidenceRequest bank name key
       let target := out / ("/".intercalate (name.splitOn ".") ++ ".olean")
       let some parent := target.parent | throw (IO.userError "invalid object directory")
       let payloads ← evidencePayloads req parent
       let hashes ← payloads.mapM fun (n, p) => do return (n, ← fileDigest p)
-      artifactRecords := (name, toJson [toJson key, filesJson hashes]) :: artifactRecords
+      artifactRecords := (name, (key, hashes)) :: artifactRecords
       if reused.contains key then retained := key :: retained
       else publications := publications.push ⟨req, payloads⟩
     let moduleReused := reused.length
-    let auditKey ← digestValue (Json.mkObj [("kind", toJson "autonomous-axiom-audit"),
-      ("context", toJson context), ("objects", Json.mkObj artifactRecords)])
+    let auditKey ← IO.FS.withTempDir fun tmp =>
+      digestEncoded (tmp / "identity") (identityObject [
+        ("kind", quoteIdentity "autonomous-axiom-audit"), ("context", quoteIdentity context),
+        ("objects", identityObject (artifactRecords.map fun (name, key, hashes) =>
+          (name, identityArray [quoteIdentity key, identityStringMap hashes])))])
     let auditReq : EvidenceRequest := ⟨bank, auditKey, "obligation", "transitive-axioms",
       ["output.txt"], ["output.txt"]⟩
     let auditHit ← if fresh then pure none else lookupEvidence auditReq
@@ -1673,7 +1711,7 @@ def qualifyNative (j : Json) : IO Json := do
         IO.FS.writeFile payload output
         publications := publications.push ⟨auditReq, [("output.txt", payload)]⟩
         pure "fresh"
-    let moduleKeys ← orderNames.mapM (field keys)
+    let moduleKeys ← orderNames.mapM keyFor
     trace := trace ++ [(auditKey, moduleKeys)]
     let bankKeys := moduleKeys ++ [auditKey]
     let after ← nativeManifest root
@@ -1691,7 +1729,8 @@ def qualifyNative (j : Json) : IO Json := do
       ("verification", Json.mkObj [("policy", toJson mode), ("fresh_modules", toJson (names.length - moduleReused)),
         ("reused_modules", toJson moduleReused), ("coverage", toJson coverage),
         ("obligations", Json.mkObj [("source-policy", toJson "fresh"), ("transitive-axioms", toJson auditMode)]),
-        ("module_identity", toJson (← digestValue keys)), ("elapsed_ms", toJson elapsed)])]
+        ("module_identity", toJson (← IO.FS.withTempDir fun tmp =>
+          digestEncoded (tmp / "identity") (identityStringMap keyPairs))), ("elapsed_ms", toJson elapsed)])]
 
 def dispatchIO (j : Json) : IO Json := do
   let op := (j.getObjVal? "operation").bind Json.getStr?
