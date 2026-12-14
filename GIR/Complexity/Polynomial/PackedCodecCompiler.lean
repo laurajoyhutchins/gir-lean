@@ -15,11 +15,7 @@ private theorem int_len_mono {x y : Int} (h : x.natAbs ≤ y.natAbs) :
   rw [len_int, len_int]
   omega
 
-private theorem signedMul_len (x y : Int) : len (x*y) ≤ len x + len y := by
-  have h := PolyT.len_mul_le x.natAbs y.natAbs
-  rw [len_nat, len_nat, len_nat] at h
-  rw [len_int, len_int, len_int, Int.natAbs_mul]
-  omega
+open GIR.Complexity.PolyTDenseConvolution (signedMul_len)
 
 abbrev PackInput := Int × List Int
 
@@ -74,18 +70,19 @@ private theorem positiveDivMod_abs (z : Int) (B : Nat) (hB : 0 < B) :
   dsimp only
   split <;> rename_i hz
   · by_cases he : z.natAbs % B = 0
-    · simp [he]
-      omega
-    · simp [he]
-      constructor <;> omega
-  · simp
-    omega
+    · simp [he] <;> omega
+    · simp [he] <;> omega
+  · simp <;> omega
+
+/-- The exact encoding overhead is derived from the encoded constants. -/
+def decodeCharge (n : Nat) : Nat :=
+  3*n + (3*len (0 : Int) + 4*len (1 : Int) + len (2 : Int))
 
 /-- Centered extraction has additive encoded-size growth. This bound
 charges the base length, not the value of the base or the slot count. -/
 theorem decodeStep_len (h : Nat) (z : Int) :
     len (decodeStep h z).1 + len (decodeStep h z).2 ≤
-      len z + 10*len h + 150 := by
+      len z + decodeCharge (len h) := by
   let a : Int := (h+1 : Nat)
   let B : Nat := 2*(h+1)
   let u := z+a
@@ -100,10 +97,9 @@ theorem decodeStep_len (h : Nat) (z : Int) :
   have hd := GIR.AnthropicProbe.signedAdd_len qr.2 (-a)
   have ha := GIR.AnthropicProbe.signedAdd_len (Int.ofNat h) 1
   have hb := signedMul_len 2 a
-  have hcast : len (Int.ofNat h) ≤ len h + 10 := by
-    rw [len_int, len_nat]
-    simp
-    omega
+  have hcast : len (Int.ofNat h) ≤ len h + len (0 : Int) := by
+    rw [len_int, len_nat, len_int]
+    simp <;> omega
   have hsame : len (Int.ofNat u.natAbs) = len u := by simp [len_int]
   have hneg : len (-a) = len a := by simp [len_int]
   have ha' : len a ≤ len (Int.ofNat h) + len (1 : Int) := by
@@ -116,8 +112,7 @@ theorem decodeStep_len (h : Nat) (z : Int) :
     exact hq.trans hqa'
   change len qr.1 + len (qr.2-a) ≤ _
   rw [sub_eq_add_neg]
-  have hone : len (1 : Int) ≤ 12 := by decide
-  have htwo : len (2 : Int) ≤ 15 := by decide
+  unfold decodeCharge
   omega
 
 abbrev UnpackInput := Nat × List Bool × Int
@@ -142,10 +137,12 @@ def foldUnpack_numbered :
       (a := fun p : UnpackInput => (p.2.2,([] : List Int)))
       (g := fun p s (_ : Bool) => let t := decodeStep p.1 s.1; (t.1,t.2::s.2))
       id'.snd.fst (prodMk id'.snd.snd (const [])) step
-      (((PBWitness.const 10).mul PBWitness.id').add (PBWitness.const 152)) ?_
+      (((PBWitness.const 3).mul PBWitness.id').add
+        (PBWitness.const (3*len (0 : Int) + 4*len (1 : Int) + len (2 : Int)+2))) ?_
     intro p s b hb
     have hd := decodeStep_len p.1 s.1
     simp only [len_pair, len_cons]
+    unfold decodeCharge at hd
     omega
   exact reverse w.snd
 
