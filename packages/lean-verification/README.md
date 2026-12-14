@@ -85,3 +85,15 @@ rejects syntax errors. All import modes are retained as dependencies.
 Project-specific scope selection and final manifest assembly remain in the
 transitional host; the final re-observation is still mandatory. The native
 executable and engine source identity are still bound to evidence.
+
+### Native external dependency operations
+
+Pinned Git package observations, Lake root preparation and compiled import
+header reads now use Lean IO in the native path. The compiled reader uses
+Lean's resolver against the explicit pinned search order. Changed artifact
+bytes are hashed in batches; the existing host retains its precise stat
+memo, receipt envelope, and portable dependency key encoding. Native and
+interpreted header facts have separate driver identities, so old facts
+cannot authorize a different reader. Whole-environment fallback remains
+mandatory if precise compiled closure inspection fails. Native external
+identity construction is not yet a complete replacement for the host.

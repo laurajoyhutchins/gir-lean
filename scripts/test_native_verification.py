@@ -35,6 +35,29 @@ def trace(graph):
 
 
 class NativeCore(unittest.TestCase):
+    def test_native_external_observation(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dep = root / ".lake/packages/p"
+            dep.mkdir(parents=True)
+            subprocess.run(["git", "init", "-q", str(dep)], check=True)
+            (dep / "P.lean").write_text("def p := 1\n")
+            subprocess.run(["git", "-C", str(dep), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(dep), "-c", "user.name=Fixture",
+                            "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture"], check=True)
+            rev = subprocess.check_output(["git", "-C", str(dep), "rev-parse", "HEAD"], text=True).strip()
+            (root / "lake-manifest.json").write_text(json.dumps({
+                "packagesDir": ".lake/packages", "packages": [
+                    {"name": "p", "type": "git", "rev": rev}]}))
+            from lean_verification.build import observe_dependencies
+            with patch.dict(os.environ, {"LEAN_VERIFICATION_NATIVE": ""}):
+                reference = observe_dependencies(root)
+            self.assertEqual(call(dict(operation="packages", root=str(root))), reference)
+            (dep / "P.lean").write_text("def p := 2\n")
+            self.assertFalse(call(dict(operation="packages", root=str(root)))["p"]["clean"])
+            self.assertTrue(call(dict(operation="prepare-external", root=str(root), roots=[])))
+            call(dict(operation="prepare-external", root=str(root), roots=["../bad"]), ok=False)
+
     def test_native_inventory_and_headers(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

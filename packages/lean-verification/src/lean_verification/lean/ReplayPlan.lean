@@ -621,6 +621,85 @@ def parseHeaders (rows : Array Json) : IO Json := do
     result := (name, toJson imports) :: result
   return Json.mkObj result
 
+/-! External package preparation and compiled header inspection. The
+existing host retains the portable evidence key encoding and stat memo. -/
+
+private def asciiDigit (c : Char) : Bool := decide ('0' ≤ c ∧ c ≤ '9')
+private def asciiLetter (c : Char) : Bool :=
+  decide (('a' ≤ c ∧ c ≤ 'z') ∨ ('A' ≤ c ∧ c ≤ 'Z'))
+private def validPackageName (s : String) : Bool :=
+  !s.isEmpty && s.toList.all (fun c => asciiDigit c || asciiLetter c || c == '_' || c == '-')
+private def validRevision (s : String) : Bool :=
+  s.length == 40 && s.toList.all (fun c => asciiDigit c || decide ('a' ≤ c ∧ c ≤ 'f'))
+private def validModuleName (s : String) : Bool :=
+  (s.splitOn ".").all fun part =>
+    match part.toList with
+    | [] => false
+    | c :: cs => (asciiLetter c || c == '_') &&
+      cs.all (fun d => asciiLetter d || asciiDigit d || d == '_')
+
+/-- Observe pinned package worktrees with the same JSON record shape as
+the host. Reject unexpected checkout locations before invoking Git. -/
+def observePackages (root : System.FilePath) : IO Json := do
+  let lock ← checked (Json.parse (← IO.FS.readFile (root / "lake-manifest.json")))
+  unless (← field lock "packagesDir") == ".lake/packages" do
+    throw (IO.userError "unexpected Lake package directory")
+  let packages ← checked ((lock.getObjVal? "packages").bind Json.getArr?)
+  let mut seen : Std.HashSet String := {}
+  let mut results := []
+  for pkg in packages do
+    let name ← field pkg "name"
+    let rev ← field pkg "rev"
+    unless (← field pkg "type") == "git" && validPackageName name && !seen.contains name &&
+        validRevision rev do throw (IO.userError s!"unsupported or unpinned dependency: {name}")
+    seen := seen.insert name
+    let path := root / ".lake/packages" / name
+    requireType path .dir
+    unless (← IO.FS.realPath path) == path do
+      throw (IO.userError s!"redirected package checkout: {name}")
+    let status ← gitOutput path #["status", "--porcelain=v2", "--branch", "--untracked-files=no"]
+    let lines := (status.splitOn "\n").filter (! ·.isEmpty)
+    let heads := lines.filterMap fun line =>
+      if line.startsWith "# branch.oid " then
+        some (String.ofList (line.toList.drop 13))
+      else none
+    let [head] := heads | throw (IO.userError s!"missing dependency HEAD: {name}")
+    let actualRoot ← gitOutput path #["rev-parse", "--show-toplevel"]
+    let own := actualRoot == path.toString ++ "\n"
+    let clean := lines.all (·.startsWith "# ")
+    results := (name, Json.mkObj [("expected", toJson rev), ("head", toJson head),
+      ("own_worktree", toJson own), ("clean", toJson clean), ("package", pkg)]) :: results
+  return Json.mkObj results
+
+/-- Invoke the actual pinned Lake tool, without a shell or an inferred target. -/
+def prepareExternal (root : System.FilePath) (roots : List String) : IO Unit := do
+  unless roots.all validModuleName do throw (IO.userError "invalid external root")
+  unless roots.isEmpty do
+    let output ← IO.Process.output {cmd := "lake", cwd := some root,
+      args := #["--rehash", "build"] ++ (roots.map (fun n => "+" ++ n ++ ":olean")).toArray}
+    if !output.stdout.isEmpty then IO.eprintln output.stdout
+    if !output.stderr.isEmpty then IO.eprintln output.stderr
+    unless output.exitCode == 0 do throw (IO.userError "external Lake preparation failed")
+
+/-- Use the pinned Lean path resolver and compiled module reader directly.
+Do not elaborate package source to infer external imports. -/
+def compiledHeaders (names search : List String) : IO Json := do
+  let searchPath : Lean.SearchPath := search.map System.FilePath.mk
+  let mut rows := []
+  for name in names do
+    unless validModuleName name do throw (IO.userError "invalid compiled module name")
+    let mod := (name.splitOn ".").foldl Name.str Name.anonymous
+    let some path ← Lean.SearchPath.findWithExt searchPath "olean" mod
+      | throw (IO.userError s!"unresolved compiled module: {name}")
+    requireType path .file
+    unless (← IO.FS.realPath path) == path do
+      throw (IO.userError s!"redirected compiled module: {name}")
+    let (data, _) ← readModuleData path
+    let imports := data.imports.map (fun i => i.module.toString)
+    rows := (name, Json.mkObj [("path", toJson path.toString),
+      ("imports", toJson imports)]) :: rows
+  return Json.mkObj rows
+
 def dispatchIO (j : Json) : IO Json := do
   let op := (j.getObjVal? "operation").bind Json.getStr?
   match op with
@@ -652,6 +731,12 @@ def dispatchIO (j : Json) : IO Json := do
     captureHashes ⟨← field j "root"⟩ (← checked (readList j "paths"))
   | .ok "headers" =>
     parseHeaders (← checked ((j.getObjVal? "sources").bind Json.getArr?))
+  | .ok "packages" => observePackages ⟨← field j "root"⟩
+  | .ok "prepare-external" =>
+    prepareExternal ⟨← field j "root"⟩ (← checked (readList j "roots"))
+    return toJson true
+  | .ok "compiled-headers" =>
+    compiledHeaders (← checked (readList j "names")) (← checked (readList j "search_paths"))
   | .ok "hash" => return toJson (← fileDigest ⟨← field j "path"⟩)
   | _ => checked (dispatch j)
 
