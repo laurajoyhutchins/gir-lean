@@ -133,3 +133,18 @@ writes the preparation receipt. Per-entry replacement is not an atomic multi-
 entry database transaction: failed IO can leave a subset of qualified evidence,
 but the host cannot report success on a failed publication. Retention pruning,
 runtime observation, and project-specific check semantics still belong to the host.
+
+### Shared live verification
+
+The watcher is now part of the reusable package. Use `lean-verify --root
+/path/to/project watch --once`, `watch`, `status`, or `explain`. The GIR
+adapter retains its historical private directory, report name, and command.
+The generic service uses a detached private worktree and a private writable
+bank, with its original bank as read-only evidence. The native backend
+computes snapshot identities, current-status and retry/poll decisions, and
+atomically writes state; its status predicate has a kernel-checked theorem.
+The source capture, worktree/dependency copying, exclusive writer lock and
+polling loop remain in the transitional host, rather than duplicate unsafe
+workspace operations in a second runtime. Native-backed live tests exercise
+edits, failed checks, evidence mutation and lock contention. No hosted
+qualification receipt is issued by a local watcher.

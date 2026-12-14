@@ -35,6 +35,28 @@ def trace(graph):
 
 
 class NativeCore(unittest.TestCase):
+    def test_native_live_policy(self):
+        for same in (False, True):
+            for evidence in (False, True):
+                for retry in (False, True):
+                    for phase in ("idle", "failed", "checking", "qualified", "interrupted"):
+                        self.assertEqual(call(dict(operation="live-decision", action="status",
+                                                   same=same, evidence=evidence, phase=phase)),
+                                         "pending" if not same or (phase == "qualified" and not evidence) else phase)
+                        self.assertEqual(call(dict(operation="live-decision", action="skip",
+                                                   same=same, evidence=evidence, retry=retry, phase=phase)),
+                                         same and not retry and (phase == "failed" or evidence))
+        for elapsed in (0, 29999, 30000, 30001):
+            self.assertEqual(call(dict(operation="live-decision", action="poll", changed=False,
+                                       elapsed_ms=elapsed, probe_ms=30000)), elapsed >= 30000)
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "status.json"
+            data = {"schema": 1, "phase": "qualified", "verification": {"seconds": 0.125}}
+            self.assertTrue(call(dict(operation="live-state", path=str(path), data=data)))
+            self.assertEqual(json.loads(path.read_text()), data)
+            call(dict(operation="live-state", path=str(path), data={**data, "phase": "bad"}), ok=False)
+            self.assertEqual(json.loads(path.read_text()), data)
+
     def test_native_final_publication_gate(self):
         from lean_verification.replay_cache import digest
         with TemporaryDirectory() as tmp:

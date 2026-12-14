@@ -80,6 +80,19 @@ class GenericIntegration(unittest.TestCase):
             full = qualify("full", "full")
             self.assertEqual((full["fresh_modules"], full["reused_modules"]), (3, 0))
             self.assertEqual(full["coverage"]["reused"], 0)
+            def live(*args):
+                return run(sys.executable, "-m", "lean_verification", "--root", str(root),
+                           *args, env=installed_env).stdout
+            live("watch", "--once")
+            status = json.loads(live("status"))
+            self.assertEqual(status["current_status"], "qualified")
+            live("watch", "--once")
+            self.assertEqual(json.loads(live("status"))["snapshot_commit"], status["snapshot_commit"])
+            write("Example/Basic.lean", "def f (n : Nat) := n + 1\n")
+            self.assertEqual(json.loads(live("status"))["current_status"], "pending")
+            live("watch", "--once")
+            self.assertEqual(json.loads(live("status"))["current_status"], "qualified")
+            self.assertIn("n + 1", (root / "Example/Basic.lean").read_text())
             write("Example/Basic.lean", "axiom bad : False\ndef f (n : Nat) := 1 + n\n")
             commit()
             qualify("bad-axiom", check=False)

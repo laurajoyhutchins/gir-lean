@@ -962,6 +962,63 @@ def finalizeEvidence (j : Json) : IO Json := do
   return Json.mkObj [("required", toJson required.length),
     ("fresh", toJson (plan required reused).length), ("reused", toJson reused.length)]
 
+/-! Live verification policy is independent of worktree preparation. A
+qualified status requires current source identity and current evidence. -/
+
+def liveStatus (same evidence : Bool) (phase : String) : String :=
+  if !same || (phase == "qualified" && !evidence) then "pending" else phase
+
+theorem liveStatus_qualified (same evidence : Bool) (phase : String)
+    (h : liveStatus same evidence phase = "qualified") :
+    same = true ∧ evidence = true := by
+  unfold liveStatus at h
+  split at h <;> simp_all
+
+def liveSkip (same retry evidence : Bool) (phase : String) : Bool :=
+  same && !retry && (phase == "failed" || evidence)
+
+def livePoll (changed : Bool) (elapsedMs probeMs : Nat) : Bool :=
+  changed || elapsedMs ≥ probeMs
+
+private def boolField (j : Json) (name : String) : IO Bool :=
+  checked ((j.getObjVal? name).bind Json.getBool?)
+
+private def natField (j : Json) (name : String) : IO Nat :=
+  checked ((j.getObjVal? name).bind Json.getNat?)
+
+def liveDecision (j : Json) : IO Json := do
+  let action ← field j "action"
+  match action with
+  | "status" =>
+    return toJson (liveStatus (← boolField j "same") (← boolField j "evidence") (← field j "phase"))
+  | "skip" =>
+    return toJson (liveSkip (← boolField j "same") (← boolField j "retry")
+      (← boolField j "evidence") (← field j "phase"))
+  | "poll" =>
+    return toJson (livePoll (← boolField j "changed") (← natField j "elapsed_ms")
+      (← natField j "probe_ms"))
+  | _ => throw (IO.userError "unknown live decision")
+
+/-- Live status is an observation, not a qualification receipt. Its JSON
+may contain measured fractional timings and is never used as a digest
+encoding. Publish a complete state atomically in the private workspace. -/
+def writeLiveState (path : System.FilePath) (data : Json) : IO Unit := do
+  unless (← natField data "schema") == 1 do
+    throw (IO.userError "unsupported live state schema")
+  let phase ← field data "phase"
+  unless ["idle", "checking", "qualified", "failed", "interrupted"].contains phase do
+    throw (IO.userError "unsupported live state phase")
+  let some parent := path.parent | throw (IO.userError "state requires parent directory")
+  IO.FS.createDirAll parent
+  let temp ← runUtility "mktemp" #["--", (parent / ".stage-XXXXXXXX").toString]
+  let stage : System.FilePath := ⟨String.ofList (temp.toList.reverse.dropWhile (· == '\n') |>.reverse)⟩
+  try
+    IO.FS.writeFile stage (data.compress ++ "\n")
+    let _ ← runUtility "sync" #["-d", "--", stage.toString]
+    IO.FS.rename stage path
+  finally
+    removeEntry stage
+
 def dispatchIO (j : Json) : IO Json := do
   let op := (j.getObjVal? "operation").bind Json.getStr?
   match op with
@@ -1010,6 +1067,10 @@ def dispatchIO (j : Json) : IO Json := do
   | .ok "identity" =>
     IO.FS.withTempDir fun tmp => do
       return toJson (← digestIdentity (tmp / "identity") (← checked (j.getObjVal? "value")))
+  | .ok "live-decision" => liveDecision j
+  | .ok "live-state" =>
+    writeLiveState ⟨← field j "path"⟩ (← checked (j.getObjVal? "data"))
+    return toJson true
   | .ok "hash" => return toJson (← fileDigest ⟨← field j "path"⟩)
   | _ => checked (dispatch j)
 
