@@ -23,7 +23,8 @@ it is not the one made
 from `DecidableEq`. -/
 @[fun_prop] theorem elem [DecidableEq β] [EqT β] [BEq β] [LawfulBEq β] {b : α → β} {l : α → List β} (hb : PolyT b)
     (hl : PolyT l) : PolyT (fun x => (l x).elem (b x)) := by
-  have h : PolyT (fun x => (l x).any fun e => decide (b x = e)) := by fun_prop
+  have h : PolyT (fun x => (l x).any fun e => decide (b x = e)) :=
+    any (f := fun x e => decide (b x = e)) (decide_eq (comp hb (fst id')) (snd id')) hl
   exact h.congr fun x => by rw [Bool.eq_iff_iff]; simp
 
 /-- Membership in the form `contains`. -/

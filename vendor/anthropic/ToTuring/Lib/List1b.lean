@@ -120,7 +120,8 @@ def eqStep [DecidableEq β] (s : Bool × List β) (e : β) : Bool × List β :=
 /-- The step of the comparison is polynomial-time. -/
 theorem eqStep_poly [DecidableEq β] [EqT β] : PolyT fun p : (Bool × List β) × β => eqStep p.1 p.2 :=
   (listCases (l := fun p : (Bool × List β) × β => p.1.2) (d := fun _ => (false, []))
-    (f := fun p c r => (p.1.1 && decide (p.2 = c), r)) (by fun_prop) (by fun_prop) (by fun_prop)).congr
+    (f := fun p c r => (p.1.1 && decide (p.2 = c), r)) (snd (fst id')) (const (false, []))
+    (prodMk (and' (fst (fst (fst id'))) (decide_eq (snd (fst id')) (fst (snd id')))) (snd (snd id')))).congr
     fun p => by rcases p with ⟨⟨b, _ | ⟨c, r⟩⟩, e⟩ <;> rfl
 
 omit [Enc β] in

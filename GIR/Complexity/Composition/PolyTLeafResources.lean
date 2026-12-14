@@ -90,6 +90,70 @@ theorem leaf_exact_subexponential_of_dense_bound
   exact ⟨T+1+U,size x+max S V+1,leaf_returns_modelCount D x hv hprep hdense,
     hphase.1.trans hA',hphase.2.trans hA'⟩
 
+/-- The full leaf run, from unreduced terminal CNF, inherits a fixed
+polynomial times a sublinear exponential from the dense phase. -/
+theorem leaf_exact_subexponential_of_dense_bound_split
+    (D : DenseBody) (C : Nat) (hd : ExactSubexponentialTimeSpaceOn D (AdmittedTerminal C) expected
+      reducedLeafModelCount originalVariableCount leafInputBase) :
+    ExactSubexponentialTimeSpaceOn (machine D) (AdmittedTerminal C) id leafModelCount
+      originalVariableCount leafInputBase := by
+  obtain ⟨K,d,H,hH,hp⟩ := PolyTPreparationRun.preparation_exact_subexponential
+  obtain ⟨J,e,G,F,hG,hF,hq⟩ := hd
+  obtain ⟨B,hB,hsize⟩ := preparationInput_size
+  let P := fun n : Nat => K*(B n+2)^d
+  let Q := fun n : Nat => J*(n+2)^e
+  have hP : PB P := (PB.const K).mul ((hB.add (PB.const 2)).pow d)
+  have hQ : PB Q := (PB.const J).mul ((PB.id'.add (PB.const 2)).pow e)
+  have hA : PB (fun n => P n+Q n+n+2) := (((hP.add hQ).add PB.id').add (PB.const 2))
+  obtain ⟨c,hc⟩ := hA
+  have hmax : SublinearExponent (fun n => max (H n) (G n)) :=
+    sublinearExponent_mono (fun n => max_le (Nat.le_add_right _ _) (Nat.le_add_left _ _))
+      (sublinearExponent_add hH hG)
+  have hmaxSpace : SublinearExponent (fun n => max (H n) (F n)) :=
+    sublinearExponent_mono (fun n => max_le (Nat.le_add_right _ _) (Nat.le_add_left _ _))
+      (sublinearExponent_add hH hF)
+  refine ⟨c,c,fun n => max (H n) (G n),fun n => max (H n) (F n),
+    hmax,hmaxSpace,?_⟩
+  intro x hAdmitted
+  obtain ⟨hv, hterminal⟩ := hAdmitted
+  obtain ⟨T,S,hprep,hT,hS⟩ := hp (preparationInput x)
+  obtain ⟨U,V,hdense,hU,hV⟩ := hq x ⟨hv, hterminal⟩
+  change T ≤ K*(size (preparationInput x)+2)^d*2^(H x.1.length) at hT
+  change S ≤ K*(size (preparationInput x)+2)^d*2^(H x.1.length) at hS
+  let W := 2^(max (H x.1.length) (G x.1.length))
+  let Z := 2^(max (H x.1.length) (F x.1.length))
+  have hW1 : 1 ≤ W := Nat.two_pow_pos _
+  have hZ1 : 1 ≤ Z := Nat.two_pow_pos _
+  have hHW : 2^(H x.1.length) ≤ W := Nat.pow_le_pow_right (by decide) (Nat.le_max_left _ _)
+  have hHZ : 2^(H x.1.length) ≤ Z := Nat.pow_le_pow_right (by decide) (Nat.le_max_left _ _)
+  have hGW : 2^(G x.1.length) ≤ W := Nat.pow_le_pow_right (by decide) (Nat.le_max_right _ _)
+  have hFZ : 2^(F x.1.length) ≤ Z := Nat.pow_le_pow_right (by decide) (Nat.le_max_right _ _)
+  have hp' : K*(size (preparationInput x)+2)^d ≤ P (size x) :=
+    Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (Nat.add_le_add_right (hsize x) 2) _)
+  have hT' := hT.trans (Nat.mul_le_mul hp' hHW)
+  have hS' := hS.trans (Nat.mul_le_mul hp' hHZ)
+  have hU' : U ≤ Q (size x)*W := hU.trans (Nat.mul_le_mul_left _ hGW)
+  have hV' : V ≤ Q (size x)*Z := hV.trans (Nat.mul_le_mul_left _ hFZ)
+  have hAW : (P (size x)+Q (size x)+size x+2)*W ≤ c*(size x+2)^c*W :=
+    Nat.mul_le_mul_right _ ((hc (size x)).trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _)))
+  have hAZ : (P (size x)+Q (size x)+size x+2)*Z ≤ c*(size x+2)^c*Z :=
+    Nat.mul_le_mul_right _ ((hc (size x)).trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _)))
+  have hWT := Nat.mul_le_mul_left (size x+2) hW1
+  have hZS := Nat.mul_le_mul_left (size x+2) hZ1
+  rw [Nat.mul_one] at hWT hZS
+  have htime : T+1+U ≤ (P (size x)+Q (size x)+size x+2)*W := by
+    rw [show P (size x)+Q (size x)+size x+2 = P (size x)+Q (size x)+(size x+2) by omega,
+      Nat.add_mul,Nat.add_mul]
+    omega
+  have hspace : size x+max S V+1 ≤ (P (size x)+Q (size x)+size x+2)*Z := by
+    rw [show P (size x)+Q (size x)+size x+2 = P (size x)+Q (size x)+(size x+2) by omega,
+      Nat.add_mul,Nat.add_mul]
+    have hh : max S V ≤ P (size x)*Z+Q (size x)*Z := max_le (by omega) (by omega)
+    omega
+  exact ⟨T+1+U,size x+max S V+1,leaf_returns_modelCount D x hv hprep hdense,
+    htime.trans hAW,hspace.trans hAZ⟩
+
 #print axioms preparationInput_size
 #print axioms leaf_exact_subexponential_of_dense_bound
+#print axioms leaf_exact_subexponential_of_dense_bound_split
 end GIR.Complexity.PolyTLeafRun

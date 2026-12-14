@@ -1,0 +1,90 @@
+# Incremental kernel qualification
+
+Ordinary proof PRs now execute a single content-addressed stock Lean replay.
+The replay catalog is the existing complete qualification inventory, not a
+selection of guessed final declarations. Each key binds the module source,
+options, import order, transitively keyed local prerequisites, pinned
+toolchain/lock context and verification tooling. A Lean-proved planner selects
+exactly missing keys. Previously qualified object files, including split
+module objects and executable IR, are restored into a fresh output directory
+after digest validation. Only misses run Lean. Every module is accounted for;
+all executable fixtures, transitive axiom audits and blueprint links still run.
+There is no separate local Lake compilation on the ordinary path. Lake
+prepares pinned external prerequisites only.
+
+With the pinned environment prepared (local tracked edits are supported; stage newly added files; hosted qualification requires a clean commit):
+```sh
+python3 scripts/verify.py incremental
+python3 scripts/verify.py incremental --fresh
+python3 scripts/verify.py full
+```
+
+The default local cache is .lake/gir-replay-cache. The fresh switch ignores
+receipts and requalifies the complete replay; full additionally tests Lake
+packaging and uses an independent clean replay. Acceptance-critical changes,
+tooling/lock changes, explicit qualify-full, and manual full qualification
+still take the full path. Direct pushes or merges without exact successful
+PR evidence take full qualification. A successful same-repository PR
+qualification can be reused for its identical main merge tree, with base,
+head, mode, run attempt and kernel job status checked against GitHub. The
+main workflow promotes the checked replay artifact bank from that exact run.
+If promotion is unavailable, later runs rebuild their cache misses.
+
+The cache is trusted local/hosted evidence, not a defense against malicious
+Lean programs, compromised runners, or forged object/receipt pairs. The
+pinned external package cache and the existing import parser remain trusted;
+the planner's theorem is about missing exact evidence keys, not arbitrary
+Lean kernel semantics or cryptographic collision resistance. No native
+field-sensitive receipt or unchecked kernel insertion is used. Hosted banks retain the current qualified snapshot. Local banks retain up to 1024 historical entries by default; use `--history-limit` to set the number. The workflow summary
+reports actual fresh and reused module counts, not predicted savings.
+The real-kernel cache regression exercises cold/warm replay, transitive
+invalidation, corruption, failed proof nonpublication and split IR artifacts.
+
+## Parallel proof development
+
+Use a shared writable bank sequentially across worktrees, or separate writable
+banks per worker and combine them at integration time:
+
+```sh
+python3 scripts/verify.py incremental --cache /tmp/merged-evidence \
+  --evidence-from /tmp/branch-a-evidence \
+  --evidence-from /tmp/branch-b-evidence
+```
+
+Additional banks are read-only trusted evidence sources. Every selected entry is
+validated against its exact current module key and artifact hashes. Only after
+successful qualification are selected entries copied into the writable bank.
+The Lean theorem `plan_append` shows that combining banks removes exactly the
+obligations removed by applying them in sequence. History retention supports
+reverts and alternative proof attempts without recomputing old checked keys.
+Do not share a writable directory between concurrent verifier processes.
+
+Stacked PRs recover a matching parent artifact bank from a completed successful
+same-repository qualification run, checking exact parent tree, head, attempt,
+workflow and kernel job. A missing, expired or mismatching bank is a cache
+miss, never grounds for skipping verification. Fork-produced evidence is
+not promoted. Changes to verification tooling invalidate the previous context;
+the first run after this upgrade will reseed its evidence.
+
+## Required verification result
+
+The single `GIR kernel qualification` workflow selects exactly one route.
+Its always-running `GIR verification` job accepts only a successful scope
+and the selected successful kernel job (or the deliberate static/reused
+route with both kernel jobs skipped). Missing, failed, or cancelled required
+work fails the gate. Require this check on main in GitHub branch rules.
+Qualification receipts use schema 2 and the single unified workflow.
+The qualification receipt artifact is always named `gir-qualification`.
+The schema, run ID and attempt are JSON metadata, never name suffixes.
+The emitter supplies the canonical name to CI; a rerun replaces the receipt
+within its workflow run. Discovery rejects a receipt from an earlier attempt
+even if it has the canonical name. The replay bank remains scoped to the
+validated attempt, so a receipt cannot select a bank from a different rerun.
+Both the selected kernel job and the final verification gate must succeed.
+The rollout fully qualifies the migration tree and issues a fresh schema-2
+receipt and evidence bank. Earlier schema-1 artifacts remain immutable
+historical records, not live qualification authority. Outstanding branches
+must qualify once under the new workflow; obsolete receipts are not
+converted by relabeling them or accepted through compatibility code. Both replay modes export the prepared-counter complexity
+profile from the qualified environment. The branch rule itself must be
+configured separately by a repository administrator.

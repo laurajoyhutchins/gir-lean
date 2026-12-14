@@ -80,9 +80,9 @@ private theorem weight_bounded (c n a : Nat) :
 all-state size bound (including its materialized output). -/
 theorem alloc_runs_bounded (x : ContractInput) : alloc.Runs x (axis x+1+cells (cap x) (axis x))
     (allocationBudget (cap x) (axis x))
-    (radixWeights (cap x) (axis x),(zeroArray (cap x) (axis x)).toList) := by
+    (radixWeights (cap x) (axis x),List.replicate (cells (cap x) (axis x)) 0) := by
   have h := weight_bounded (cap x) (axis x) 0
-  simpa [alloc,Stepped.Runs,zeroArray,radixWeights,cells] using h
+  simpa [alloc,Stepped.Runs,radixWeights,cells] using h
 
 /-- A deliberately loose polynomial in the admitted physical dimensions.
 `cells` is charged as a value, so binary input cannot hide allocation. -/

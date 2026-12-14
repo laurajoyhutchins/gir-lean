@@ -1,5 +1,6 @@
 """Route qualification by the complete Git tree delta, not truncated API file lists."""
 import argparse
+import ast
 import os
 from pathlib import Path
 import re
@@ -8,7 +9,7 @@ import subprocess
 from .project import ROOT
 PRESENTATION = {
     "README.md", "CITATION.cff", "NOTICE", "LICENSE", "LICENSE-APACHE",
-    "CONTRIBUTING.md", "blueprint/README.md", "blueprint/src/references.bib",
+    "CONTRIBUTING.md", "AGENTS.md", "scripts/README.md", "blueprint/README.md", "blueprint/src/references.bib",
     "blueprint/src/print.tex", "blueprint/src/web.tex",
     ".github/workflows/blueprint.yml",
 }
@@ -21,7 +22,7 @@ INSPECTION_INPUTS = {
     "scripts/test_acceptance_closure.py", "scripts/girtools/project.py",
     "scripts/verify.py", "lakefile.lean",
 }
-WORKFLOWS = {".github/workflows/kernel.yml", ".github/workflows/complexity-focused.yml"}
+WORKFLOWS = {".github/workflows/kernel.yml"}
 LINK = re.compile(r"\\lean\{([^}]+)\}")
 
 def git(*args):
@@ -89,38 +90,133 @@ def inspection_changed(base, head):
         return True
 
 
-def classify(base, head):
+# Changes to these definitions can change what acceptance means, not just
+# how a proof is assembled. Be conservative at the file level.
+FULL_PREFIXES = ("GIR/Contract/", "GIR/CNF/", "GIR/Foundations/", "vendor/")
+FULL_FILES = {"GIR.lean", "lakefile.lean", "lake-manifest.json", "lean-toolchain"}
+FULL_FILES.update("GIR/Complexity/Composition/" + name + ".lean" for name in (
+    "Acceptance", "PolyTFinalTheorem", "PolyTFrozenLowering", "ContractMachine",
+    "BooleanStackLowering", "ContractAnswer", "ContractGIRBridge",
+    "ConstructiveHost", "ETHInput", "ETHCorollary", "ConventionalETH"))
+FULL_FILES.update("GIR/Complexity/Asymptotics/" + name + ".lean"
+                  for name in ("ETHRate", "UniformResources"))
+BOUNDARIES = "scripts/girtools/boundaries.py"
+
+
+def replacement_metadata_only(old, new, paths):
+    """Only additive, literal retirement mappings may use incremental qualification.
+
+    The existing validator still checks that retired modules are absent and
+    successors belong to the public closure. No existing mapping or policy
+    code may change under this exception.
+    """
+    def split(source):
+        tree = ast.parse(source)
+        nodes = [n for n in ast.walk(tree) if isinstance(n, ast.Assign)
+                 and any(isinstance(t, ast.Name) and t.id == "acceptance_replacements"
+                         for t in n.targets)]
+        if len(nodes) != 1 or not isinstance(nodes[0].value, ast.Dict):
+            raise ValueError("missing literal retirement table")
+        node = nodes[0]
+        pairs = [(ast.literal_eval(k), ast.literal_eval(v))
+                 for k, v in zip(node.value.keys, node.value.values)]
+        if any(not isinstance(k, str) or not isinstance(v, str)
+               or not k.startswith("GIR.") or not v.startswith("GIR.")
+               for k, v in pairs) or len(dict(pairs)) != len(pairs):
+            raise ValueError("invalid retirement table")
+        node.value = ast.Dict(keys=[], values=[])
+        return ast.dump(tree), dict(pairs)
+
+    try:
+        before, a = split(old)
+        after, b = split(new)
+        added = b.keys() - a.keys()
+        if before != after or not added or any(b.get(k) != v for k, v in a.items()):
+            return False
+        return all(k.replace(".", "/") + ".lean" in paths
+                   and b[k].replace(".", "/") + ".lean" in paths for k in added)
+    except (ValueError, SyntaxError, TypeError):
+        return False
+
+
+def qualification_mode(paths, read):
+    """static < focused < full; unknown changes fail closed."""
+    mode = "static"
+    paths = set(paths)
+    for path in sorted(paths):
+        if path in WORKFLOWS:
+            return "full"
+        if not requires_kernel([path], read):
+            continue
+        if path in FULL_FILES or path.startswith(FULL_PREFIXES):
+            return "full"
+        if path == BOUNDARIES and replacement_metadata_only(*read(path), paths):
+            mode = "focused"
+        elif path == "GIRTests.lean" or (path.startswith(("GIR/", "GIRTests/"))
+                                         and path.endswith(".lean")):
+            mode = "focused"
+        elif path.startswith("blueprint/src/chapters/") and path.endswith(".tex"):
+            mode = "focused"
+        else:
+            return "full"
+    return mode
+
+
+def classify_mode(base, head):
     if not base or set(base) == {"0"}:
-        return True
+        return "full"
     try:
         git("merge-base", "--is-ancestor", base, head)
-        paths = [os.fsdecode(p) for p in git("diff", "--no-renames", "--name-only", "-z", base, head).split(b"\0") if p]
+        paths = [os.fsdecode(p) for p in git("diff", "--no-renames", "--name-only", "-z",
+                                             base, head).split(b"\0") if p]
         def read(path):
             def at(ref):
-                # Absent files (additions/deletions) have no declaration links.
                 if not git("ls-tree", "-z", ref, "--", path):
                     return ""
                 return git("show", f"{ref}:{path}").decode("utf-8")
             return at(base), at(head)
-        return requires_kernel(paths, read)
-    except (OSError, subprocess.CalledProcessError, UnicodeError):
-        return True
+        return qualification_mode(paths, read)
+    except (OSError, subprocess.CalledProcessError, UnicodeError, ValueError):
+        return "full"
+
+
+def classify(base, head):
+    return classify_mode(base, head) != "static"
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="")
     parser.add_argument("--head", default="HEAD")
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--reuse-merge", action="store_true",
+                        help="on main push only: reuse an exact successful PR receipt")
     args = parser.parse_args()
-    needed = args.force or classify(args.base, args.head)
+    mode = "full" if args.force else classify_mode(args.base, args.head)
+    receipt = None
+    if args.reuse_merge and mode != "static" and not args.force:
+        from .receipts import find_merge_receipt
+        receipt = find_merge_receipt(args.base, args.head, mode)
+        if receipt:
+            print(f"Reusing {receipt['mode']} qualification from run {receipt['run_id']}")
+            mode = "reused"
+        else:
+            # A direct push, squash, changed merge tree or missing evidence is
+            # not an already-qualified merge. Re-anchor the baseline.
+            mode = "full"
+    needed = mode in {"focused", "full"}
     value = "true" if needed else "false"
-    reports = "true" if args.force or inspection_changed(args.base, args.head) else "false"
+    reports = "true" if needed and (args.force or inspection_changed(args.base, args.head)) else "false"
+    print(f"qualification_mode={mode}")
     print(f"kernel_required={value}")
     print(f"inspection_required={reports}")
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-            out.write(f"kernel_required={value}\ninspection_required={reports}\n")
+            out.write(f"qualification_mode={mode}\nkernel_required={value}\ninspection_required={reports}\n")
+            if mode == "reused":
+                out.write(f"receipt_run_id={receipt['run_id']}\nreceipt_attempt={receipt['attempt']}\n")
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
-            out.write("Lean qualification required.\n" if needed else
-                      "No changed mathematical or kernel-execution inputs; existing proof evidence remains applicable. No new kernel replay claimed.\n")
+            out.write(f"Qualification mode: **{mode}**.\n")
+            if not needed:
+                out.write("No new kernel replay claimed.\n")

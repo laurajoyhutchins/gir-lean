@@ -121,6 +121,11 @@ def verify_evidence(rows, repo):
                 raw = subprocess.check_output(
                     ["gh", "api", f"repos/{repo}/actions/runs/{run}"], text=True)
                 cache[run] = json.loads(raw)
+                jobs = json.loads(subprocess.check_output(
+                    ["gh", "api", f"repos/{repo}/actions/runs/{run}/jobs?per_page=100"], text=True))["jobs"]
+                if not any(j.get("name") == "kernel" and j.get("conclusion") == "success"
+                           for j in jobs):
+                    raise ValueError(f"{row.id}: full replay job did not succeed in run {run}")
             r = cache[run]
             if (r.get("head_sha"), r.get("status"), r.get("conclusion"), r.get("name")) != (
                 sha, "completed", "success", "GIR kernel qualification"

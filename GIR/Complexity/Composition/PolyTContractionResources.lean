@@ -124,21 +124,23 @@ private theorem assignment_prefix (xs : List AssignmentCursor) (z : TableData) (
 
 /-- All live cluster tables have fixed maximal shape and an additive
 mass bound across the *actual* assignment cursor. -/
-theorem cluster_runs_bounded (P : Nat → Nat) (hP : ∀ (x : ClusterInput) (b : Mask) D E,
+theorem cluster_runs_bounded_with_visits (P : Nat → Nat) (hP : ∀ (x : ClusterInput) (b : Mask) D E,
       size x + size b + size (List.replicate D (0:Int)) ≤ E →
       mass (assignmentStep x (List.replicate D 0) b) ≤ 2^(P E))
-    (x : ClusterInput) (D E : Nat)
+    (x : ClusterInput) (D E V : Nat)
     (hz : x.1.2.2 = List.replicate D 0)
     (hD : D ≤ E)
     (hX : size x + size (( (vars x).length,(vars x).length,[],true,true) : MaskControl)
       + 4*(2*maskNodeCount (vars x).length (vars x).length) ≤ E)
-    (hJ : 2*maskNodeCount (vars x).length (vars x).length ≤ E) :
-    cluster.Runs x (2*E) (2*E + D*(3*(P (4*E+1)+E+1)+7)+5) (clusterValue x) ∧
+    (hJ : 2*maskNodeCount (vars x).length (vars x).length ≤ E)
+    (hV : 2*maskNodeCount (vars x).length (vars x).length ≤ V) :
+    cluster.Runs x (2*V) (2*E + D*(3*(P (4*E+1)+E+1)+7)+5) (clusterValue x) ∧
     (clusterValue x).length ≤ D ∧ mass (clusterValue x) ≤ 2^(P (4*E+1)+E) := by
   obtain ⟨xs,hl,ho,hp,hsize⟩ := mask_orbit (vars x).length (vars x).length
   let ys := xs.map (fun c => (x,c))
   have ho' : Orbit assignmentNext (assignmentStart x) ys := PolyTContextLoop.orbit_context x (fun (_ : ClusterInput) c => maskNextOption c) ho
   have hL : ys.length ≤ E := by simpa [ys,hl] using hJ
+  have hLV : ys.length ≤ V := by simpa [ys,hl] using hV
   have hY : ∀ y ∈ ys, size y ≤ E := by
     intro y hy
     obtain ⟨c,hc,rfl⟩ := List.mem_map.mp hy
@@ -177,7 +179,7 @@ theorem cluster_runs_bounded (P : Nat → Nat) (hP : ∀ (x : ClusterInput) (b :
     intro y hy
     exact (ofFun_runs assignmentPayload y).mono le_rfl (by have h := hY y hy; have h' := payload_option_size y; omega)
   have hr := bounded_foldWhile_runs (M:=ofFun assignmentPayload) (g:=assignmentAdvance)
-    (c₀:=fun x => x.1.2.2) ho' assignmentPayload E 1 E B (E+2) hL hR hY hB
+    (c₀:=fun x => x.1.2.2) ho' assignmentPayload V 1 E B (E+2) hLV hR hY hB
   have hfinite := cluster_runs x
   obtain ⟨T,S,he⟩ := hfinite
   have hEq : ys.foldl (fun a p => assignmentAdvance a p (assignmentPayload p)) x.1.2.2 = clusterValue x := by
@@ -186,7 +188,21 @@ theorem cluster_runs_bounded (P : Nat → Nat) (hP : ∀ (x : ClusterInput) (b :
   rw [hEq] at hr hf
   exact ⟨hr.mono (by omega) (by dsimp [B]; omega),hf⟩
 
+theorem cluster_runs_bounded (P : Nat → Nat) (hP : ∀ (x : ClusterInput) (b : Mask) D E,
+      size x + size b + size (List.replicate D (0:Int)) ≤ E →
+      mass (assignmentStep x (List.replicate D 0) b) ≤ 2^(P E))
+    (x : ClusterInput) (D E : Nat)
+    (hz : x.1.2.2 = List.replicate D 0)
+    (hD : D ≤ E)
+    (hX : size x + size (( (vars x).length,(vars x).length,[],true,true) : MaskControl)
+      + 4*(2*maskNodeCount (vars x).length (vars x).length) ≤ E)
+    (hJ : 2*maskNodeCount (vars x).length (vars x).length ≤ E) :
+    cluster.Runs x (2*E) (2*E + D*(3*(P (4*E+1)+E+1)+7)+5) (clusterValue x) ∧
+    (clusterValue x).length ≤ D ∧ mass (clusterValue x) ≤ 2^(P (4*E+1)+E) :=
+  cluster_runs_bounded_with_visits P hP x D E E hz hD hX hJ hJ
+
 #print axioms increment_bound
+#print axioms cluster_runs_bounded_with_visits
 #print axioms cluster_runs_bounded
 
 private theorem initial_shape (x : ColorInput) (D : Nat)
@@ -217,10 +233,10 @@ private theorem color_prefix (xs : List ClusterInput) (z : TableData) (Q b : Nat
 /-- The actual color loop and every live coefficient table are bounded
 using the additive assignment mass and multiplicative convolution mass.
 No sparse reference product is needed for the estimate. -/
-theorem color_runs_bounded (P : Nat → Nat) (hP : ∀ (x : ClusterInput) (b : Mask) D E,
+theorem color_runs_bounded_with_visits (P : Nat → Nat) (hP : ∀ (x : ClusterInput) (b : Mask) D E,
       size x + size b + size (List.replicate D (0:Int)) ≤ E →
       mass (assignmentStep x (List.replicate D 0) b) ≤ 2^(P E))
-    (x : ColorInput) (D E : Nat) (hOK : BuffersOK x)
+    (x : ColorInput) (D E V : Nat)
     (hz : x.2.2 = List.replicate D 0) (hD : D ≤ E) (hcolor : colors x ≤ E)
     (hX : ∀ i ∈ List.range (colors x),
       let y : ClusterInput := (x,i)
@@ -228,12 +244,16 @@ theorem color_runs_bounded (P : Nat → Nat) (hP : ∀ (x : ClusterInput) (b : M
         + 4*(2*maskNodeCount (vars y).length (vars y).length) ≤ E)
     (hJ : ∀ i ∈ List.range (colors x),
       let y : ClusterInput := (x,i)
-      2*maskNodeCount (vars y).length (vars y).length ≤ E) :
+      2*maskNodeCount (vars y).length (vars y).length ≤ E)
+    (hcolorV : colors x ≤ V)
+    (hJV : ∀ i ∈ List.range (colors x),
+      let y : ClusterInput := (x,i)
+      2*maskNodeCount (vars y).length (vars y).length ≤ V) :
     let Q := P (4*E+1)+E
     let B := D*(3*(Q+1)+7)+2
     let F := D*(3*(E*Q+1)+7)+2
-    let a := (schemeContractTable (scheme x.1) (eta x.1) (gamma x.1) (axis x.1) (cap x.1) x.1.2).toList
-    colorTable.Runs x (E*(2*E+1)) (E+F+(2*E+B+3)+1) a ∧
+    let a := colorValue x
+    colorTable.Runs x (V*(2*V+1)) (E+F+(2*E+B+3)+1) a ∧
       a.length = D ∧ mass a ≤ 2^(E*Q) := by
   dsimp only
   let Q := P (4*E+1)+E
@@ -242,6 +262,7 @@ theorem color_runs_bounded (P : Nat → Nat) (hP : ∀ (x : ClusterInput) (b : M
   let ys := (List.range (colors x)).map (fun i => (x,i))
   have ho : Orbit colorNext (colorStart x) ys := PolyTContextLoop.orbit_context x (fun x i => axisNext (colors x) i) (axis_orbit (colors x))
   have hL : ys.length ≤ E := by simpa [ys] using hcolor
+  have hLV : ys.length ≤ V := by simpa [ys] using hcolorV
   have hY : ∀ y ∈ ys, size y ≤ E := by
     intro y hy
     obtain ⟨i,hi,rfl⟩ := List.mem_map.mp hy
@@ -249,10 +270,10 @@ theorem color_runs_bounded (P : Nat → Nat) (hP : ∀ (x : ClusterInput) (b : M
     dsimp only at h
     omega
   have hcluster : ∀ y ∈ ys,
-      cluster.Runs y (2*E) (2*E+B+3) (clusterValue y) ∧ mass (clusterValue y) ≤ 2^Q := by
+      cluster.Runs y (2*V) (2*E+B+3) (clusterValue y) ∧ mass (clusterValue y) ≤ 2^Q := by
     intro y hy
     obtain ⟨i,hi,rfl⟩ := List.mem_map.mp hy
-    have h := cluster_runs_bounded P hP (x,i) D E hz hD (hX i hi) (hJ i hi)
+    have h := cluster_runs_bounded_with_visits P hP (x,i) D E V hz hD (hX i hi) (hJ i hi) (hJV i hi)
     refine ⟨h.1.mono le_rfl (by dsimp [B,Q]; omega),h.2.2⟩
   have hinit := initial_shape x D hz
   have hprefix : ∀ l, l <+: ys →
@@ -270,12 +291,32 @@ theorem color_runs_bounded (P : Nat → Nat) (hP : ∀ (x : ClusterInput) (b : M
     rw [h.1] at hs
     exact (EncodedSize.size_le_len _).trans hs
   have hr := bounded_foldWhile_runs (M:=cluster) (g:=colorAdvance) (c₀:=colorInitial) ho
-    clusterValue E (2*E) E F (2*E+B+3) hL (fun y hy => (hcluster y hy).1) hY hF
-  obtain ⟨T,S,hfinite⟩ := colorTable_runs x hOK
+    clusterValue V (2*V) E F (2*E+B+3) hLV (fun y hy => (hcluster y hy).1) hY hF
+  obtain ⟨T,S,hfinite⟩ := colorTable_runs x
   have he := hr.unique hfinite
   have hf := hprefix ys List.prefix_rfl
   rw [he] at hr hf
   exact ⟨hr.mono le_rfl (by dsimp [B,F,Q]; omega),hf⟩
+
+theorem color_runs_bounded (P : Nat → Nat) (hP : ∀ (x : ClusterInput) (b : Mask) D E,
+      size x + size b + size (List.replicate D (0:Int)) ≤ E →
+      mass (assignmentStep x (List.replicate D 0) b) ≤ 2^(P E))
+    (x : ColorInput) (D E : Nat)
+    (hz : x.2.2 = List.replicate D 0) (hD : D ≤ E) (hcolor : colors x ≤ E)
+    (hX : ∀ i ∈ List.range (colors x),
+      let y : ClusterInput := (x,i)
+      size y + size (((vars y).length,(vars y).length,[],true,true) : MaskControl)
+        + 4*(2*maskNodeCount (vars y).length (vars y).length) ≤ E)
+    (hJ : ∀ i ∈ List.range (colors x),
+      let y : ClusterInput := (x,i)
+      2*maskNodeCount (vars y).length (vars y).length ≤ E) :
+    let Q := P (4*E+1)+E
+    let B := D*(3*(Q+1)+7)+2
+    let F := D*(3*(E*Q+1)+7)+2
+    let a := colorValue x
+    colorTable.Runs x (E*(2*E+1)) (E+F+(2*E+B+3)+1) a ∧
+      a.length = D ∧ mass a ≤ 2^(E*Q) :=
+  color_runs_bounded_with_visits P hP x D E E hz hD hcolor hX hJ hcolor hJ
 
 private theorem abs_sum_le_mass (xs : TableData) : xs.sum.natAbs ≤ mass xs := by
   induction xs with
@@ -314,6 +355,7 @@ theorem readout_len (x : ColorInput) (a : TableData) (b : Nat)
   rw [len_int]
   omega
 
+#print axioms color_runs_bounded_with_visits
 #print axioms color_runs_bounded
 #print axioms readout_len
 end GIR.Complexity.PolyTContractionRun

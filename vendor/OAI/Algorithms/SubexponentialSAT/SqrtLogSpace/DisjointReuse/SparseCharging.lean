@@ -78,7 +78,7 @@ theorem insertion_le (M n k : ℕ) (N : ℕ → ℕ)
     ∀ j < k - 1, N (j + 1) ≤ 4 * (3 * M) ^ j * n := by
   intro j
   induction j using Nat.strong_induction_on with
-  | h j ih =>
+  | ind j ih =>
     intro hj
     have hsum : (∑ i ∈ Finset.range j, M ^ (j - i) * N (i + 1)) ≤
         4 * n * M ^ j * ∑ i ∈ Finset.range j, 3 ^ i := by
