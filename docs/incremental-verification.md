@@ -308,3 +308,23 @@ Fresh runs reject read-only input banks and assert no module or auxiliary
 success receipt was reused. Full CI calls the same command as local full
 qualification. Hosted authorization still requires the exact qualified tree.
 The phase report distinguishes package acceptance from kernel replay.
+
+### Common dependency-ordered qualification trace
+
+The existing Lean planner now checks an ordered trace spanning input checks,
+package acceptance (full only), external preparation and resolved external
+roots, local kernel modules, fixtures, axiom audit and blueprint checks.
+Module nodes depend on their local imports and resolved external roots;
+object-based auxiliary checks depend on their declared roots. The external
+closure inspector remains responsible for the dependency keys underlying
+external root identities. The trace records completed phase outcomes in
+prerequisite order, without introducing a second execution scheduler.
+
+The kernel-checked `checkOrder_correct`, `ordered_sound` and
+`qualification_sound` theorems establish ordering and conditional soundness
+of exact-key reuse plus fresh checks. The existing minimum missing-set theorem
+continues to apply to all keys in the trace. The production verifier checks
+this complete trace before publication with a single Lean planner invocation.
+This is a certificate of dependency ordering and coverage, conditional on
+complete input identity, sound evidence, and sound individual checkers; it
+is not a proof of the Python implementation, filesystem or hash function.

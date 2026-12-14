@@ -16,7 +16,7 @@ import time
 from .fixtures import run_fixtures, select_fixtures
 from .inspection import render
 from .axioms import validate as validate_axioms
-from .replay_cache import ReplayCache, Obligations, snapshot
+from .replay_cache import ReplayCache, Obligations, QualificationTrace, snapshot, digest
 
 BAD = re.compile(r"sorryAx|declaration uses .sorry.|PANIC|invalid index")
 
@@ -150,8 +150,10 @@ def main(*, fresh=False, standalone=False):
 
     manifest = InputManifest.capture(ROOT)
     project = Project(manifest=manifest)
+    trace = QualificationTrace()
+    planner = ROOT / "scripts/girtools/lean/ReplayPlan.lean"
     obligations = Obligations(directory=args.cache, evidence_from=args.evidence_from,
-                              history_limit=args.history_limit, fresh=args.fresh)
+                              history_limit=args.history_limit, fresh=args.fresh, trace=trace)
     preflight = Preflight(project, obligations, manifest)
     preflight.run()
     modules = project.qualification_modules()
@@ -169,6 +171,7 @@ def main(*, fresh=False, standalone=False):
             compile_targets(standalone_targets(), build_log)
             validate_axioms([build_log])
             durations = build_timings(build_log)
+        trace.add(digest(["package-acceptance", manifest.tool_key, manifest.source_key]))
     mark("package_acceptance")
 
     preparation = Preparation(ROOT, requested_roots(modules), fresh=args.fresh)
@@ -182,12 +185,22 @@ def main(*, fresh=False, standalone=False):
         ROOT, external_path, preparation.observations, sysroot)
     external_key = scoped_identities(ROOT, preparation, checked_paths,
                                      Path(sysroot) / "lib/lean", search_order)
+    # The preparation and resolved root identities are explicit premises.
+    # The external graph has already established each compiled closure.
+    prepared = digest(["external-preparation", preparation.data["context"],
+                       preparation.data["roots"],
+                       {k: v["sha256"] for k, v in preparation.data["artifacts"].items()}])
+    trace.add(prepared, reused=preparation.result["mode"] == "reused")
+    external_nodes = {name: digest(["external-root", name, key])
+                      for name, key in external_key.items()}
+    for key in external_nodes.values():
+        trace.add(key, [prepared])  # resolved or conservatively re-established
     mark("external_preparation")
 
     keys = snapshot(project, modules, order, external_key, manifest=manifest)
-    cache = ReplayCache(args.cache, keys, ROOT / "scripts/girtools/lean/ReplayPlan.lean",
-                        args.fresh, args.evidence_from, args.history_limit,
-                        bank=obligations.bank)
+    cache = ReplayCache(args.cache, keys, planner, args.fresh,
+                        args.evidence_from, args.history_limit,
+                        bank=obligations.bank, trace=trace)
     print(f"Replay plan: {len(cache.missing)} fresh / {len(cache.valid)} reused / {len(order)} total", flush=True)
     mark("plan")
     with tempfile.TemporaryDirectory(prefix="gir-replay-") as tmp:
@@ -222,6 +235,10 @@ def main(*, fresh=False, standalone=False):
         print(f"Replaying {len(graph)} modules with {jobs} workers", flush=True)
         print(f"Loaded {len(durations)} Lake timing estimates", flush=True)
         replay_graph(graph, check, jobs, durations)
+        for name in order:
+            deps = [keys[d] for d in graph[name]]
+            deps += [external_nodes[d] for d in modules[name].imports if d in external_nodes]
+            trace.add(keys[name], deps, reused=name in cache.valid)
         mark("module_replay")
         # Exact auxiliary evidence extends module evidence, not the kernel.
         obligations.bind_objects(cache, graph, out)
@@ -258,12 +275,18 @@ def main(*, fresh=False, standalone=False):
             profile["verification"]["policy"] = "full" if standalone else ("fresh" if args.fresh else "incremental")
             profile["verification"]["obligations"] = dict(obligations.results)
             profile["verification"]["external_preparation"] = preparation.result
-            from .replay_cache import digest
             profile["verification"]["external_environment"] = digest(external_key)
             profile["verification"]["external_root_keys"] = external_key
         mark("complexity_query")
         if args.fresh and (cache.valid or any(value != "fresh" for value in obligations.results.values())):
             raise RuntimeError("fresh verification unexpectedly reused evidence")
+        # All cache decisions are checked in one dependency-ordered plan.
+        # A fresh run has no reused success evidence, including preparation.
+        coverage = trace.certify(planner)
+        if args.fresh and coverage["reused"]:
+            raise RuntimeError("fresh qualification trace reused evidence")
+        if profile is not None:
+            profile["verification"]["coverage"] = coverage
         manifest.validate_current()
         # One final external observation and inventory check; publication
         # is still gated by all mandatory checks and the complexity probe.

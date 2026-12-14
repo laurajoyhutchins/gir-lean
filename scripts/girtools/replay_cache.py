@@ -202,9 +202,44 @@ class EvidenceBank:
             shutil.rmtree(path)
 
 
+class QualificationTrace:
+    """One ordered catalog of observed qualification obligations.
+
+    Keys are already content identities. The trace records prerequisite
+    keys, not a new hash scheme or another scheduler. Nodes are registered
+    only after the phase providing their outputs has succeeded.
+    """
+    def __init__(self):
+        self.steps = {}
+        self.reused = set()
+
+    def add(self, key, deps=(), *, reused=False):
+        if key in self.steps:
+            raise ValueError("duplicate verification obligation key")
+        deps = list(dict.fromkeys(deps))
+        if not set(deps) <= self.steps.keys():
+            raise ValueError("verification prerequisite not established")
+        self.steps[key] = deps
+        if reused:
+            self.reused.add(key)
+
+    def certify(self, planner):
+        required = list(self.steps)
+        request = dict(required=required, receipts=[k for k in required if k in self.reused],
+                       trace=[dict(key=k, deps=ds) for k, ds in self.steps.items()])
+        answer = subprocess.check_output(
+            ["lean", "-DwarningAsError=true", "--run", str(planner)],
+            input=json.dumps(request) + "\n", text=True)
+        selected = json.loads(answer)
+        if selected != [k for k in required if k not in self.reused]:
+            raise RuntimeError("Lean planner returned an invalid qualification partition")
+        return {"required": len(required), "fresh": len(selected),
+                "reused": len(self.reused)}
+
+
 class ReplayCache:
     def __init__(self, directory, keys, planner, fresh=False, evidence_from=(),
-                 history_limit=1024, *, bank=None):
+                 history_limit=1024, *, bank=None, trace=None):
         self.bank = bank if bank is not None else EvidenceBank(directory, evidence_from, history_limit, fresh)
         self.keys = keys
         self.receipts, self.origins = {}, {}
@@ -216,14 +251,13 @@ class ReplayCache:
             if hit is not None:
                 self.origins[name], self.receipts[name] = hit
         self.valid = set(self.receipts)
-        request = json.dumps(dict(required=list(keys.values()),
-                                  receipts=[keys[n] for n in keys if n in self.valid])) + "\n"
-        answer = subprocess.check_output(["lean", "-DwarningAsError=true", "--run", str(planner)],
-                                         input=request, text=True)
-        selected = json.loads(answer)
-        self.missing = {n for n, k in keys.items() if k in selected}
-        if selected != [k for n, k in keys.items() if n not in self.valid] or self.missing != keys.keys() - self.valid:
-            raise RuntimeError("Lean planner returned an invalid coverage partition")
+        self.missing = keys.keys() - self.valid
+        if trace is None:
+            # Standalone cache clients still validate their own coverage.
+            local = QualificationTrace()
+            for name, key in keys.items():
+                local.add(key, reused=name in self.valid)
+            local.certify(planner)
 
     def restore(self, name, out):
         dest = (out / name.replace(".", "/")).parent
@@ -250,8 +284,9 @@ class ReplayCache:
 class Obligations:
     """Non-module checks use exactly the same bank and publication rules."""
     def __init__(self, *, directory=None, evidence_from=(), history_limit=1024,
-                 fresh=False, bank=None):
+                 fresh=False, bank=None, trace=None):
         self.bank = bank if bank is not None else EvidenceBank(directory, evidence_from, history_limit, fresh)
+        self.trace = trace
         self.pending, self.results, self.objects = {}, {}, {}
         self.keys, self.graph, self.out = {}, {}, None
 
@@ -274,12 +309,14 @@ class Obligations:
                        "objects": {m: [self.keys[m], self.objects[m]] for m in closure}})
 
     def run(self, name, roots, check):
-        return self.run_key(name, self.identity(name, roots), check)
+        roots = list(roots)
+        return self.run_key(name, self.identity(name, roots), check,
+                            deps=[self.keys[m] for m in roots])
 
     def run_input(self, name, inputs, check):
         return self.run_key(name, digest({"kind": "obligation", "name": name, "inputs": inputs}), check)
 
-    def run_key(self, name, key, check):
+    def run_key(self, name, key, check, deps=()):
         if name in self.results:
             raise ValueError("duplicate auxiliary obligation: " + name)
         hit = self.bank.lookup(key, "obligation", name, {"output.txt"}, {"output.txt"})
@@ -300,6 +337,8 @@ class Obligations:
                 raise ValueError("expected captured output: " + name)
         self.results[name] = mode
         self.pending[key] = (name, output.encode("utf-8"))
+        if self.trace is not None:
+            self.trace.add(key, deps, reused=mode == "reused")
         return output
 
     def publish(self):

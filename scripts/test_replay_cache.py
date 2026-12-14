@@ -5,11 +5,25 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-from girtools.replay_cache import ReplayCache, module_keys
+from girtools.replay_cache import ReplayCache, QualificationTrace, module_keys, digest
 
 PLANNER=Path(__file__).parent/'girtools/lean/ReplayPlan.lean'
 
 class CacheTests(unittest.TestCase):
+    def test_mixed_obligation_plan(self):
+        trace = QualificationTrace()
+        keys = {name: digest(name) for name in ("static", "external", "A", "B", "axioms")}
+        trace.add(keys["static"], reused=True)
+        trace.add(keys["external"], reused=True)
+        trace.add(keys["A"], [keys["external"]], reused=True)
+        trace.add(keys["B"], [keys["A"]])
+        trace.add(keys["axioms"], [keys["A"], keys["B"]])
+        self.assertEqual(trace.certify(PLANNER), {"required": 5, "fresh": 2, "reused": 3})
+        # Independently exercise the Lean-side rejection, bypassing the host guard.
+        trace.steps[keys["A"]] = [digest("missing")]
+        with self.assertRaises(subprocess.CalledProcessError):
+            trace.certify(PLANNER)
+
     def test_real_kernel(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); src=root/'src'; src.mkdir(); bank=root/'cache'

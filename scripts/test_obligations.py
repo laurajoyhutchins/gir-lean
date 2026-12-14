@@ -4,10 +4,22 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 
-from girtools.replay_cache import Obligations
+from girtools.replay_cache import Obligations, QualificationTrace, digest
 
 
 class ObligationTests(unittest.TestCase):
+    def test_trace_rejects_missing_and_duplicate_prerequisites(self):
+        trace = QualificationTrace()
+        a, b = digest("a"), digest("b")
+        with self.assertRaises(ValueError):
+            trace.add(b, [a])
+        trace.add(a)
+        trace.add(b, [a], reused=True)
+        self.assertEqual(trace.steps[b], [a])
+        self.assertEqual(trace.reused, {b})
+        with self.assertRaises(ValueError):
+            trace.add(a)
+
     def setUp(self):
         self.tmp = TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
