@@ -46,7 +46,7 @@ theorem stepAux_stack_bound {K Λ σ : Type} [DecidableEq K] {Γ : K → Type}
         rw [Function.update_self]
         have hp := h p
         cases he : S p with
-        | nil => simp [he]
+        | nil => simp
         | cons a l => simp only [he,List.tail_cons,List.length_cons] at hp ⊢; omega
       · rw [Function.update_of_ne he]
         exact h k
