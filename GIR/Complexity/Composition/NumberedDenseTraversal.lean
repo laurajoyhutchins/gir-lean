@@ -165,9 +165,9 @@ set_option maxHeartbeats 3000000 in
 set_option maxRecDepth 4096 in
 def incidences_numbered : PolyTWitness incidences := by unfold incidences; numbered_fun
 
-/-- The four nested loops are assembled in their original source order. -/
 set_option maxHeartbeats 3000000 in
 set_option maxRecDepth 4096 in
+/-- The four nested loops are assembled in their original source order. -/
 @[instance_reducible] def body_numbered (D : Contraction) (w : IsPolyTWitness D) : IsPolyTWitness (body D) := by
   let hm : IsPolyTWitness (maskBody D) := masks_numbered _ _ _ D w
     (comp incidences_numbered (fst (fst (fst id')))) (by numbered_fun) id'
@@ -178,11 +178,11 @@ set_option maxRecDepth 4096 in
   let he : IsPolyTWitness (signedBody D) := advice_numbered _ _ (axisBody D) ha radices_numbered id'
   exact he.mapOut (toNat id')
 
-/-- Scheduled physical dimensions certified by the actual preparation
-and radix producers, with no existential polynomial parameters. -/
 open GIR.Geography GIR.Counting GIR.RobustRetrieval in
 set_option maxHeartbeats 3000000 in
 set_option maxRecDepth 4096 in
+/-- Scheduled physical dimensions certified by the actual preparation
+and radix producers, with no existential polynomial parameters. -/
 def concreteScheduledDimensionsWitness (C : Nat) :
     UniformResourceWitness (fun bound =>
       ∀ x : PolyTPreparationRun.Input,

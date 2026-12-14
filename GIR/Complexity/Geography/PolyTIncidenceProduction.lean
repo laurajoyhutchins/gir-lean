@@ -26,11 +26,11 @@ def encodeTerm (t : LinearTerm) : TermData := (t.varId,t.coefficient,t.degree)
 def encodeIncidence (i : Incidence) : IncidenceData :=
   (i.edge,i.copy,i.mask,i.positive,i.terms.map encodeTerm)
 
-/-- `zipIdx` has a polynomial certificate because the index range is
-bounded by the length of the actual encoded list. -/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 open PolyTWitness in
+/-- `zipIdx` has a polynomial certificate because the index range is
+bounded by the length of the actual encoded list. -/
 def zipIdx_numbered {α : Type} [Enc α] : PolyTWitness (fun xs : List α => xs.zipIdx) := zipIdx id'
 
 theorem zipIdx_poly {α : Type} [Enc α] : PolyT (fun xs : List α => xs.zipIdx) := (zipIdx_numbered (α := α)).toPolyT

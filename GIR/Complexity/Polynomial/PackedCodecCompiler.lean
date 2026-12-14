@@ -19,10 +19,10 @@ open GIR.Complexity.PolyTDenseConvolution (signedMul_len)
 
 abbrev PackInput := Int × List Int
 
-/-- Horner evaluation uses the existing signed multiplication and addition.
-Each step adds at most the encoded base and digit lengths. -/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
+/-- Horner evaluation uses the existing signed multiplication and addition.
+Each step adds at most the encoded base and digit lengths. -/
 def foldPack_numbered :
     PolyTWitness (fun p : PackInput => foldPack p.1 p.2) := by
   unfold foldPack
@@ -40,10 +40,10 @@ def foldPack_numbered :
 
 abbrev DivModInput := Int × Nat
 
-/-- The quotient and remainder are derived from the same numbered natural
-arithmetic; no separate signed division machine is introduced. -/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
+/-- The quotient and remainder are derived from the same numbered natural
+arithmetic; no separate signed division machine is introduced. -/
 def positiveDivMod_numbered :
     PolyTWitness (fun p : DivModInput => positiveDivMod p.1 p.2) := by
   unfold positiveDivMod
@@ -137,10 +137,10 @@ theorem decodeStep_len (h : Nat) (z : Int) :
 abbrev UnpackInput := Nat × List Bool × Int
 abbrev UnpackState := Int × List Int
 
-/-- The list of supplied slots is the loop counter. Each decoder step
-charges only an additive function of the original encoded input. -/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
+/-- The list of supplied slots is the loop counter. Each decoder step
+charges only an additive function of the original encoded input. -/
 def foldUnpack_numbered :
     PolyTWitness (fun p : UnpackInput => foldUnpack p.1 p.2.1 p.2.2) := by
   let step : PolyTWitness (fun p : UnpackInput × UnpackState × Bool =>
@@ -167,10 +167,10 @@ def foldUnpack_numbered :
 
 abbrev PackedProductInput := Nat × List Bool × List Int × List Int
 
-/-- The complete packed product uses two Horner evaluations, one existing
-signed multiplication, and one bounded centered digit scan. -/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
+/-- The complete packed product uses two Horner evaluations, one existing
+signed multiplication, and one bounded centered digit scan. -/
 def foldPackedProduct_numbered :
     PolyTWitness (fun p : PackedProductInput =>
       foldPackedProduct p.1 p.2.1 p.2.2.1 p.2.2.2) := by

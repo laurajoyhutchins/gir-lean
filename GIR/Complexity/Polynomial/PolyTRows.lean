@@ -39,10 +39,10 @@ private def tailStep :
   PolyTWitness.comp zipWithAdd_numbered
     (PolyTWitness.snd (f := fun p : TailStep => p) PolyTWitness.id')
 
-/-- Sequential signed row merging with the common additive-size fold.
-Time, output size and finite label enumeration are retained in the witness. -/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
+/-- Sequential signed row merging with the common additive-size fold.
+Time, output size and finite label enumeration are retained in the witness. -/
 def foldRows_numbered :
     PolyTWitness (fun p : TailInput => p.2.foldl (List.zipWith (·+·)) p.1) := by
   refine PolyTWitness.foldlAddBound

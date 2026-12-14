@@ -134,12 +134,12 @@ private theorem product_mass_pow (c : Nat) (ws : List Nat) (xs : List TableData)
       rw [Nat.pow_add]
       exact (convolution_mass _).trans (Nat.mul_le_mul ha (hx y hy)))
 
-/-- The actual pure assignment update uses a fold of polynomial-time
-convolutions. The encoded lengths of all prefixes are polynomial, even
-when the number of factors is part of the input. -/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 open PolyTWitness in
+/-- The actual pure assignment update uses a fold of polynomial-time
+convolutions. The encoded lengths of all prefixes are polynomial, even
+when the number of factors is part of the input. -/
 def product_numbered : PolyTWitness product := by
   unfold product
   refine PolyTWitness.foldlBound (l := fun p : ProductInput => p.2.2.2)

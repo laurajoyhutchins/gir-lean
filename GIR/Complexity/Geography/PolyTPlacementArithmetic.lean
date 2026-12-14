@@ -23,11 +23,11 @@ theorem binomFromWidth_eq (p : BinomInput) :
   · rw [Nat.min_eq_left h]
   · rw [Nat.min_eq_right (by omega),binom_gt _ _ (by omega),binom_gt _ _ (by omega)]
 
-/-- The existing consecutive-binomial fold, with at most width+1 rounds.
-Both the retained coefficient and its prefix sum fit the proved bit bound. -/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 open PolyTWitness in
+/-- The existing consecutive-binomial fold, with at most width+1 rounds.
+Both the retained coefficient and its prefix sum fit the proved bit bound. -/
 def binomFromWidth_numbered : PolyTWitness binomFromWidth := by
   let cutoff : BinomInput → Nat := fun p => min p.2 (p.1.length+1)
   let hu : UnaryWitness cutoff := PolyTWitness.unary_of_le

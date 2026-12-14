@@ -94,10 +94,10 @@ def top_numbered : PolyTWitness top := by
 
 theorem top_poly : PolyT top := top_numbered.toPolyT
 
-/-- The consecutive-binomial fold is polynomial when its iteration count is
-unary and the numerical top is bounded by the encoded input length. -/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
+/-- The consecutive-binomial fold is polynomial when its iteration count is
+unary and the numerical top is bounded by the encoded input length. -/
 def statsRun_witness {α : Type} [Enc α] {n j : α → Nat}
     (hn : PolyTWitness n) (hj : PolyTWitness.UnaryWitness j) (hsize : ∀ x, n x ≤ len x) :
     PolyTWitness (fun x => statsRun (n x) (j x)) := by
@@ -130,10 +130,10 @@ def statsRun_witness {α : Type} [Enc α] {n j : α → Nat}
     omega
   exact hf.congr fun x => by rw [statsFold_eq, stats_correct, statsRun_correct]
 
-/-- Only the requested coefficient is needed, but the original
-consecutive coefficient/sum state is reused unchanged. -/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
+/-- Only the requested coefficient is needed, but the original
+consecutive coefficient/sum state is reused unchanged. -/
 def boundedStats_numbered :
     PolyTWitness (fun p : Input => statsRun (top p) (min p.2.2 p.1.length)) := by
   apply statsRun_witness top_numbered (PolyTWitness.unary_min_length (by numbered_fun) (by numbered_fun))
