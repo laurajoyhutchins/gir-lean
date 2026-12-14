@@ -26,3 +26,7 @@ lean_lib AnthropicProbe where
     .submodules `StepMachines, .submodules `Groundwork, .one `StepMachineStatements,
     .one `NetworkStatements, .one `ThreeSatStatement]
   leanOptions := #[⟨`autoImplicit, false⟩, ⟨`relaxedAutoImplicit, false⟩]
+
+/-- Opt-in replay of the concrete finite program, not the typed counter. -/
+lean_exe gir_machine_replay where
+  root := `GIRMachineReplay
