@@ -13,13 +13,7 @@ open PolyTOccupiedCopies PolyTIncidenceProduction PolyTSlotAllocation
 open PolyTTraversal ProducerControl
 open PolyTWitness
 
-set_option maxHeartbeats 8000000 in
-set_option maxRecDepth 4096 in
-def cap_numbered : PolyTWitness cap := by unfold cap; numbered_fun
 
-set_option maxHeartbeats 8000000 in
-set_option maxRecDepth 4096 in
-def axis_numbered : PolyTWitness axis := by unfold axis; numbered_fun
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
@@ -27,17 +21,6 @@ def colors_numbered : PolyTWitness colors := by
   change PolyTWitness (fun p : ColorInput => p.1.1.1.1.1.1.1.1)
   numbered_fun
 
-set_option maxHeartbeats 8000000 in
-set_option maxRecDepth 4096 in
-def vars_numbered : PolyTWitness vars := by
-  let hv : PolyTWitness (fun p : ClusterInput => variableData p.1.1) := by unfold variableData; numbered_fun
-  let ha : PolyTWitness (fun p : ClusterInput => axis p.1.1) := PolyTWitness.comp axis_numbered (PolyTWitness.id'.fst.fst : PolyTWitness (fun p : ClusterInput => p.1.1))
-  let hidx := PolyTWitness.range (PolyTWitness.unary_of_length hv)
-  let hp : PolyTWitness (fun p : ClusterInput × Nat =>
-      ((variableData p.1.1.1).getD p.2 []).getD (axis p.1.1.1) 0 == p.1.2) :=
-    PolyTWitness.beq' (PolyTWitness.getD (PolyTWitness.getD (PolyTWitness.comp (g := fun p : ClusterInput × Nat => p.1) hv PolyTWitness.id'.fst) PolyTWitness.id'.snd (PolyTWitness.const []))
-      (PolyTWitness.comp (g := fun p : ClusterInput × Nat => p.1) ha PolyTWitness.id'.fst) (PolyTWitness.const 0)) PolyTWitness.id'.fst.snd
-  exact (PolyTWitness.filter (f := fun (p : ClusterInput) j => ((variableData p.1.1).getD j []).getD (axis p.1.1) 0 == p.2) hp hidx).congr variableIndices_eq
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
