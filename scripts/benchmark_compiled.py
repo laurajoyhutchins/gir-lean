@@ -11,6 +11,7 @@ import time
 from girtools.project import ROOT, Project
 from girtools.input_manifest import InputManifest
 from lean_verification.build import check, compile_targets
+from lean_verification.compiled import checker_environment, run_checker
 from lean_verification.replay import build_timings, inspect_lake_workspace
 from lean_verification.replay_cache import artifact_files, file_hash
 from lean_verification.resources import effective_cpu_capacity, lean_command
@@ -50,7 +51,9 @@ def main():
     sysroot = Path(subprocess.check_output(["lean", "--print-prefix"], text=True).strip())
     helper = Path(__file__).resolve().parents[1] / "packages/lean-verification/src/lean_verification/lean/CompiledCoverage.lean"
     env = dict(os.environ, LEAN_NUM_THREADS=str(effective_cpu_capacity()))
+    checker_env = checker_environment(env)
     report = {"kind": "advisory-focused-compiled-benchmark",
+              "checker_threads": int(checker_env["LEAN_NUM_THREADS"]),
               "acceptance_evidence": False, "source_key": manifest.source_key,
               "tool_key": manifest.tool_key, "build_log_sha256": file_hash(log),
               "modules": {}, "limitations": [
@@ -84,8 +87,9 @@ def main():
                 "--run", str(helper), str(coverage), str(artifact),
                 threads=1, lake_env=True), env)
             row, = json.loads(coverage.read_text())
-            kernel_seconds, stdout = timed(["lake", "env", str(sysroot / "bin/leanchecker"),
-                                            "--verbose", name], env)
+            kernel_seconds, stdout = run_checker(
+                ["lake", "env", str(sysroot / "bin/leanchecker"), "--verbose", name],
+                cwd=ROOT, env=checker_env)
             observed = [line.removeprefix("replaying ").strip()
                         for line in stdout.splitlines() if line.startswith("replaying ")]
             if observed != [name]:
