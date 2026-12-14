@@ -101,26 +101,76 @@ def foldr_add {l : α → List ε} {a : α → γ} {g : α → ε → γ → γ}
       hb (fun x c e he => hB x c e (List.mem_reverse.1 he))
   exact h.congr fun x => by rw [List.foldl_reverse]
 
-def map {f : α → β → γ} {l : α → List β} (hf : PolyTWitness fun p : α × β => f p.1 p.2) (hl : PolyTWitness l) :
-    PolyTWitness (fun x => (l x).map (f x)) := by
-  obtain ⟨b, hb, hfb⟩ := len_bound_mem hf hl
-  let h : PolyTWitness (fun x => (l x).foldr (fun e c => f x e :: c) []) := by
-    refine foldr_add (g := fun x e c => f x e :: c) hl (const [])
-      (cons' (comp₂ hf (fst id') (fst (snd id'))) (snd (snd id'))) (hb.add (PBWitness.const 2)) ?_
+end Groundwork.PolyTWitness
+
+namespace Groundwork
+
+/-- Typed constructors needed by the shared list-closure recipes. Each
+interpretation supplies its existing machine and resource certificates. -/
+structure ListWitnessAlgebra (W : {α β : Type} → [Enc α] → [Enc β] → (α → β) → Type) where
+  id' : ∀ {α : Type} [Enc α], W (fun x : α => x)
+  const : ∀ {α β : Type} [Enc α] [Enc β], (b : β) → W (fun _ : α => b)
+  fst : ∀ {α β γ : Type} [Enc α] [Enc β] [Enc γ] {f : α → β × γ},
+    W f → W (fun x => (f x).1)
+  snd : ∀ {α β γ : Type} [Enc α] [Enc β] [Enc γ] {f : α → β × γ},
+    W f → W (fun x => (f x).2)
+  comp₂ : ∀ {α β γ δ : Type} [Enc α] [Enc β] [Enc γ] [Enc δ]
+    {f : α → β → γ} {a : δ → α} {b : δ → β},
+    W (fun p : α × β => f p.1 p.2) → W a → W b → W (fun x => f (a x) (b x))
+  congr : ∀ {α β : Type} [Enc α] [Enc β] {f g : α → β},
+    W f → (∀ x, f x = g x) → W g
+  cons' : ∀ {α β : Type} [Enc α] [Enc β] {f : α → β} {l : α → List β},
+    W f → W l → W (fun x => f x :: l x)
+  cond' : ∀ {α β : Type} [Enc α] [Enc β] {c : α → Bool} {f g : α → β},
+    W c → W f → W g → W (fun x => bif c x then f x else g x)
+  and' : ∀ {α : Type} [Enc α] {f g : α → Bool},
+    W f → W g → W (fun x => f x && g x)
+  or' : ∀ {α : Type} [Enc α] {f g : α → Bool},
+    W f → W g → W (fun x => f x || g x)
+  some' : ∀ {α β : Type} [Enc α] [Enc β] {f : α → β},
+    W f → W (fun x => some (f x))
+  append : ∀ {α β : Type} [Enc α] [Enc β] {l l' : α → List β},
+    W l → W l' → W (fun x => l x ++ l' x)
+  optionElim : ∀ {α β γ : Type} [Enc α] [Enc β] [Enc γ]
+    {o : α → Option β} {d : α → γ} {f : α → β → γ},
+    W o → W d → W (fun p : α × β => f p.1 p.2) → W (fun x => (o x).elim (d x) (f x))
+  len_bound : ∀ {α β : Type} [Enc α] [Enc β] {f : α → β},
+    W f → PolyTWitness.LengthBound f
+  len_bound_mem : ∀ {α β γ : Type} [Enc α] [Enc β] [Enc γ]
+    {f : α → β → γ} {l : α → List β},
+    W (fun p : α × β => f p.1 p.2) → W l → PolyTWitness.MemberLengthBound f l
+  foldr_add : ∀ {α γ ε : Type} [Enc α] [Enc γ] [Enc ε]
+    {l : α → List ε} {a : α → γ} {g : α → ε → γ → γ},
+    W l → W a → W (fun p : α × ε × γ => g p.1 p.2.1 p.2.2) →
+    ∀ {b : Nat → Nat}, PBWitness b →
+    (∀ x c, ∀ e ∈ l x, len (g x e c) ≤ len c + b (len x)) →
+    W (fun x => (l x).foldr (g x) (a x))
+
+namespace ListWitnessAlgebra
+
+variable {W : {α β : Type} → [Enc α] → [Enc β] → (α → β) → Type}
+variable {α β γ : Type} [Enc α] [Enc β] [Enc γ]
+
+def map (ops : ListWitnessAlgebra W) {f : α → β → γ} {l : α → List β} (hf : W fun p : α × β => f p.1 p.2) (hl : W l) :
+    W (fun x => (l x).map (f x)) := by
+  obtain ⟨b, hb, hfb⟩ := ops.len_bound_mem hf hl
+  let h : W (fun x => (l x).foldr (fun e c => f x e :: c) []) := by
+    refine ops.foldr_add (g := fun x e c => f x e :: c) hl (ops.const [])
+      (ops.cons' (ops.comp₂ hf (ops.fst ops.id') (ops.fst (ops.snd ops.id'))) (ops.snd (ops.snd ops.id'))) (hb.add (PBWitness.const 2)) ?_
     intro x c e he
     have := hfb x e he
     simp only [len_cons]
     omega
-  exact h.congr fun x => by induction l x with
+  exact ops.congr h fun x => by induction l x with
     | nil => rfl
     | cons e r ih => simp [ih]
 
-def filter {f : α → β → Bool} {l : α → List β} (hf : PolyTWitness fun p : α × β => f p.1 p.2) (hl : PolyTWitness l) :
-    PolyTWitness (fun x => (l x).filter (f x)) := by
-  obtain ⟨s, hs, _, hls⟩ := len_bound hl
-  let h : PolyTWitness (fun x => (l x).foldr (fun e c => bif f x e then e :: c else c) []) := by
-    refine foldr_add (g := fun x e c => bif f x e then e :: c else c) hl (const [])
-      (cond' (comp₂ hf (fst id') (fst (snd id'))) (cons' (fst (snd id')) (snd (snd id'))) (snd (snd id')))
+def filter (ops : ListWitnessAlgebra W) {f : α → β → Bool} {l : α → List β} (hf : W fun p : α × β => f p.1 p.2) (hl : W l) :
+    W (fun x => (l x).filter (f x)) := by
+  obtain ⟨s, hs, _, hls⟩ := ops.len_bound hl
+  let h : W (fun x => (l x).foldr (fun e c => bif f x e then e :: c else c) []) := by
+    refine ops.foldr_add (g := fun x e c => bif f x e then e :: c else c) hl (ops.const [])
+      (ops.cond' (ops.comp₂ hf (ops.fst ops.id') (ops.fst (ops.snd ops.id'))) (ops.cons' (ops.fst (ops.snd ops.id')) (ops.snd (ops.snd ops.id'))) (ops.snd (ops.snd ops.id')))
       (hs.add (PBWitness.const 2)) ?_
     intro x c e he
     have := (len_le_of_mem he).trans (hls x)
@@ -128,55 +178,55 @@ def filter {f : α → β → Bool} {l : α → List β} (hf : PolyTWitness fun 
     · simp
     · simp only [Bool.cond_true, len_cons]
       omega
-  exact h.congr fun x => by induction l x with
+  exact ops.congr h fun x => by induction l x with
     | nil => rfl
     | cons e r ih =>
       rw [List.foldr_cons, ih]
       cases hfe : f x e <;> simp [hfe]
 
-def all {f : α → β → Bool} {l : α → List β} (hf : PolyTWitness fun p : α × β => f p.1 p.2) (hl : PolyTWitness l) :
-    PolyTWitness (fun x => (l x).all (f x)) := by
-  let h : PolyTWitness (fun x => (l x).foldr (fun e c => f x e && c) true) := by
-    refine foldr_add (g := fun x e c => f x e && c) hl (const true)
-      (and' (comp₂ hf (fst id') (fst (snd id'))) (snd (snd id'))) (PBWitness.const 0) ?_
+def all (ops : ListWitnessAlgebra W) {f : α → β → Bool} {l : α → List β} (hf : W fun p : α × β => f p.1 p.2) (hl : W l) :
+    W (fun x => (l x).all (f x)) := by
+  let h : W (fun x => (l x).foldr (fun e c => f x e && c) true) := by
+    refine ops.foldr_add (g := fun x e c => f x e && c) hl (ops.const true)
+      (ops.and' (ops.comp₂ hf (ops.fst ops.id') (ops.fst (ops.snd ops.id'))) (ops.snd (ops.snd ops.id'))) (PBWitness.const 0) ?_
     intro x c e _
     simp [len_bool]
-  exact h.congr fun x => by induction l x with
+  exact ops.congr h fun x => by induction l x with
     | nil => rfl
     | cons e r ih => simp [ih]
 
-def any {f : α → β → Bool} {l : α → List β} (hf : PolyTWitness fun p : α × β => f p.1 p.2) (hl : PolyTWitness l) :
-    PolyTWitness (fun x => (l x).any (f x)) := by
-  let h : PolyTWitness (fun x => (l x).foldr (fun e c => f x e || c) false) := by
-    refine foldr_add (g := fun x e c => f x e || c) hl (const false)
-      (or' (comp₂ hf (fst id') (fst (snd id'))) (snd (snd id'))) (PBWitness.const 0) ?_
+def any (ops : ListWitnessAlgebra W) {f : α → β → Bool} {l : α → List β} (hf : W fun p : α × β => f p.1 p.2) (hl : W l) :
+    W (fun x => (l x).any (f x)) := by
+  let h : W (fun x => (l x).foldr (fun e c => f x e || c) false) := by
+    refine ops.foldr_add (g := fun x e c => f x e || c) hl (ops.const false)
+      (ops.or' (ops.comp₂ hf (ops.fst ops.id') (ops.fst (ops.snd ops.id'))) (ops.snd (ops.snd ops.id'))) (PBWitness.const 0) ?_
     intro x c e _
     simp [len_bool]
-  exact h.congr fun x => by induction l x with
+  exact ops.congr h fun x => by induction l x with
     | nil => rfl
     | cons e r ih => simp [ih]
 
-def flatMap {f : α → β → List γ} {l : α → List β} (hf : PolyTWitness fun p : α × β => f p.1 p.2) (hl : PolyTWitness l) :
-    PolyTWitness (fun x => (l x).flatMap (f x)) := by
-  obtain ⟨b, hb, hfb⟩ := len_bound_mem hf hl
-  let h : PolyTWitness (fun x => (l x).foldr (fun e c => f x e ++ c) []) := by
-    refine foldr_add (g := fun x e c => f x e ++ c) hl (const [])
-      (append (comp₂ hf (fst id') (fst (snd id'))) (snd (snd id'))) hb ?_
+def flatMap (ops : ListWitnessAlgebra W) {f : α → β → List γ} {l : α → List β} (hf : W fun p : α × β => f p.1 p.2) (hl : W l) :
+    W (fun x => (l x).flatMap (f x)) := by
+  obtain ⟨b, hb, hfb⟩ := ops.len_bound_mem hf hl
+  let h : W (fun x => (l x).foldr (fun e c => f x e ++ c) []) := by
+    refine ops.foldr_add (g := fun x e c => f x e ++ c) hl (ops.const [])
+      (ops.append (ops.comp₂ hf (ops.fst ops.id') (ops.fst (ops.snd ops.id'))) (ops.snd (ops.snd ops.id'))) hb ?_
     intro x c e he
     have := hfb x e he
     have := len_append (f x e) c
     omega
-  exact h.congr fun x => by induction l x with
+  exact ops.congr h fun x => by induction l x with
     | nil => rfl
     | cons e r ih => simp [ih]
 
-def filterMap {f : α → β → Option γ} {l : α → List β} (hf : PolyTWitness fun p : α × β => f p.1 p.2) (hl : PolyTWitness l) :
-    PolyTWitness (fun x => (l x).filterMap (f x)) := by
-  obtain ⟨b, hb, hfb⟩ := len_bound_mem hf hl
-  let h : PolyTWitness (fun x => (l x).foldr (fun e c => (f x e).elim c fun y => y :: c) []) := by
-    refine foldr_add (g := fun x e c => (f x e).elim c fun y => y :: c) hl (const [])
-      (optionElim (f := fun (p : α × β × List γ) y => y :: p.2.2) (comp₂ hf (fst id') (fst (snd id'))) (snd (snd id'))
-        (cons' (snd id') (snd (snd (fst id'))))) hb ?_
+def filterMap (ops : ListWitnessAlgebra W) {f : α → β → Option γ} {l : α → List β} (hf : W fun p : α × β => f p.1 p.2) (hl : W l) :
+    W (fun x => (l x).filterMap (f x)) := by
+  obtain ⟨b, hb, hfb⟩ := ops.len_bound_mem hf hl
+  let h : W (fun x => (l x).foldr (fun e c => (f x e).elim c fun y => y :: c) []) := by
+    refine ops.foldr_add (g := fun x e c => (f x e).elim c fun y => y :: c) hl (ops.const [])
+      (ops.optionElim (f := fun (p : α × β × List γ) y => y :: p.2.2) (ops.comp₂ hf (ops.fst ops.id') (ops.fst (ops.snd ops.id'))) (ops.snd (ops.snd ops.id'))
+        (ops.cons' (ops.snd ops.id') (ops.snd (ops.snd (ops.fst ops.id'))))) hb ?_
     intro x c e he
     have := hfb x e he
     cases hfe : f x e with
@@ -185,16 +235,16 @@ def filterMap {f : α → β → Option γ} {l : α → List β} (hf : PolyTWitn
       rw [hfe, len_some] at this
       simp only [Option.elim_some, len_cons]
       omega
-  exact h.congr fun x => by induction l x with
+  exact ops.congr h fun x => by induction l x with
     | nil => rfl
     | cons e r ih => cases hfe : f x e <;> simp [ih, hfe]
 
-def find? {f : α → β → Bool} {l : α → List β} (hf : PolyTWitness fun p : α × β => f p.1 p.2) (hl : PolyTWitness l) :
-    PolyTWitness (fun x => (l x).find? (f x)) := by
-  obtain ⟨s, hs, _, hls⟩ := len_bound hl
-  let h : PolyTWitness (fun x => (l x).foldr (fun e c => bif f x e then some e else c) none) := by
-    refine foldr_add (g := fun x e c => bif f x e then some e else c) hl (const none)
-      (cond' (comp₂ hf (fst id') (fst (snd id'))) (some' (fst (snd id'))) (snd (snd id')))
+def find? (ops : ListWitnessAlgebra W) {f : α → β → Bool} {l : α → List β} (hf : W fun p : α × β => f p.1 p.2) (hl : W l) :
+    W (fun x => (l x).find? (f x)) := by
+  obtain ⟨s, hs, _, hls⟩ := ops.len_bound hl
+  let h : W (fun x => (l x).foldr (fun e c => bif f x e then some e else c) none) := by
+    refine ops.foldr_add (g := fun x e c => bif f x e then some e else c) hl (ops.const none)
+      (ops.cond' (ops.comp₂ hf (ops.fst ops.id') (ops.fst (ops.snd ops.id'))) (ops.some' (ops.fst (ops.snd ops.id'))) (ops.snd (ops.snd ops.id')))
       (hs.add (PBWitness.const 4)) ?_
     intro x c e he
     have := (len_le_of_mem he).trans (hls x)
@@ -202,10 +252,64 @@ def find? {f : α → β → Bool} {l : α → List β} (hf : PolyTWitness fun p
     · simp
     · simp only [Bool.cond_true, len_some]
       omega
-  exact h.congr fun x => by induction l x with
+  exact ops.congr h fun x => by induction l x with
     | nil => rfl
     | cons e r ih =>
       rw [List.foldr_cons, ih]
       cases hfe : f x e <;> simp [hfe]
+
+end ListWitnessAlgebra
+end Groundwork
+
+namespace Groundwork.PolyTWitness
+
+variable {α β γ : Type} [Enc α] [Enc β] [Enc γ]
+
+/-- Interpret the shared list-closure recipes using the existing primitives. -/
+def listWitnessAlgebra : ListWitnessAlgebra @PolyTWitness where
+  id' := @PolyTWitness.id'
+  const := @PolyTWitness.const
+  fst := @PolyTWitness.fst
+  snd := @PolyTWitness.snd
+  comp₂ := @PolyTWitness.comp₂
+  congr := @PolyTWitness.congr
+  cons' := @PolyTWitness.cons'
+  cond' := @PolyTWitness.cond'
+  and' := @PolyTWitness.and'
+  or' := @PolyTWitness.or'
+  some' := @PolyTWitness.some'
+  append := @PolyTWitness.append
+  optionElim := @PolyTWitness.optionElim
+  len_bound := @PolyTWitness.len_bound
+  len_bound_mem := @PolyTWitness.len_bound_mem
+  foldr_add := @PolyTWitness.foldr_add
+
+def map {f : α → β → γ} {l : α → List β} (hf : PolyTWitness fun p : α × β => f p.1 p.2) (hl : PolyTWitness l) :
+    PolyTWitness (fun x => (l x).map (f x)) :=
+  ListWitnessAlgebra.map listWitnessAlgebra hf hl
+
+def filter {f : α → β → Bool} {l : α → List β} (hf : PolyTWitness fun p : α × β => f p.1 p.2) (hl : PolyTWitness l) :
+    PolyTWitness (fun x => (l x).filter (f x)) :=
+  ListWitnessAlgebra.filter listWitnessAlgebra hf hl
+
+def all {f : α → β → Bool} {l : α → List β} (hf : PolyTWitness fun p : α × β => f p.1 p.2) (hl : PolyTWitness l) :
+    PolyTWitness (fun x => (l x).all (f x)) :=
+  ListWitnessAlgebra.all listWitnessAlgebra hf hl
+
+def any {f : α → β → Bool} {l : α → List β} (hf : PolyTWitness fun p : α × β => f p.1 p.2) (hl : PolyTWitness l) :
+    PolyTWitness (fun x => (l x).any (f x)) :=
+  ListWitnessAlgebra.any listWitnessAlgebra hf hl
+
+def flatMap {f : α → β → List γ} {l : α → List β} (hf : PolyTWitness fun p : α × β => f p.1 p.2) (hl : PolyTWitness l) :
+    PolyTWitness (fun x => (l x).flatMap (f x)) :=
+  ListWitnessAlgebra.flatMap listWitnessAlgebra hf hl
+
+def filterMap {f : α → β → Option γ} {l : α → List β} (hf : PolyTWitness fun p : α × β => f p.1 p.2) (hl : PolyTWitness l) :
+    PolyTWitness (fun x => (l x).filterMap (f x)) :=
+  ListWitnessAlgebra.filterMap listWitnessAlgebra hf hl
+
+def find? {f : α → β → Bool} {l : α → List β} (hf : PolyTWitness fun p : α × β => f p.1 p.2) (hl : PolyTWitness l) :
+    PolyTWitness (fun x => (l x).find? (f x)) :=
+  ListWitnessAlgebra.find? listWitnessAlgebra hf hl
 
 end Groundwork.PolyTWitness
