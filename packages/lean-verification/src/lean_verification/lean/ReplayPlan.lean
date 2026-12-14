@@ -1212,7 +1212,7 @@ private def liveStats (root : System.FilePath) (names : List String) : IO (List 
   while !pending.isEmpty do
     let batch := pending.take 128
     pending := pending.drop 128
-    let args := (batch.map (fun name => (root / name).toString)).toArray
+    let args := (batch.map (fun (name : String) => (root / name).toString)).toArray
     let output ← runUtility "stat" (#["--printf=%a:%d:%i:%f:%s:%y:%z\\0", "--"] ++ args)
     let rows := nulFields output
     unless rows.length == batch.length do throw (IO.userError "incomplete live stat observation")
@@ -1307,6 +1307,57 @@ def watchLive (j : Json) : IO Json := do
     IO.sleep interval.toUInt32
   return toJson (1 : Nat)
 
+/-- Search all requested module receipts in one native call, in bank priority
+order. Each hit is independently checked by the ordinary receipt validator. -/
+def lookupModules (j : Json) : IO Json := do
+  let banks ← checked (readList j "banks")
+  let modules ← checked ((j.getObjVal? "modules").bind Json.getObj?)
+  let mut hits := []
+  for (name, value) in modules.toList do
+    let key ← checked value.getStr?
+    unless isDigest key && validModuleName name do
+      throw (IO.userError "invalid module receipt request")
+    let stem := (name.splitOn ".").getLastD ""
+    let required := [stem ++ ".olean"]
+    let allowed := [".olean", ".olean.private", ".olean.server", ".ir", ".ir.sig"].map
+      (fun ext => stem ++ ext)
+    for bank in banks do
+      let request : EvidenceRequest := ⟨⟨bank⟩, key, "module", name, required, allowed⟩
+      if let some r ← lookupEvidence request then
+        hits := (name, Json.mkObj [("bank", toJson bank), ("files", filesJson r.files)]) :: hits
+        break
+  return Json.mkObj hits
+
+/-- Prune only historical content-addressed entries from the writable bank.
+Never traverse an entry symlink or any read-only evidence bank. -/
+def pruneEvidence (j : Json) : IO Json := do
+  let bank : System.FilePath := ⟨← field j "bank"⟩
+  let active ← checked (readList j "active")
+  let limit ← natField j "history_limit"
+  unless active.all isDigest do throw (IO.userError "invalid active receipt key")
+  unless ← filePresent bank do return toJson (0 : Nat)
+  canonicalDirectory bank
+  let live := Std.HashSet.ofList active
+  let mut history : List (String × IO.FS.SystemTime) := []
+  let mut removed := 0
+  for entry in ← bank.readDir do
+    if isDigest entry.fileName && !live.contains entry.fileName then
+      let info ← entry.path.symlinkMetadata
+      if info.type == .symlink then
+        IO.FS.removeFile entry.path
+        removed := removed + 1
+      else if info.type == .dir then
+        history := (entry.fileName, info.modified) :: history
+  let ordered := history.mergeSort fun a b =>
+    match compare a.2 b.2 with
+    | .gt => true
+    | .lt => false
+    | .eq => a.1 ≥ b.1
+  for (name, _) in ordered.drop limit do
+    removeEntry (bank / name)
+    removed := removed + 1
+  return toJson removed
+
 def dispatchIO (j : Json) : IO Json := do
   let op := (j.getObjVal? "operation").bind Json.getStr?
   match op with
@@ -1363,6 +1414,8 @@ def dispatchIO (j : Json) : IO Json := do
   | .ok "live-dependencies" => prepareLiveDependencies j
   | .ok "live-capture" => captureLive j
   | .ok "live-watch" => watchLive j
+  | .ok "lookup-modules" => lookupModules j
+  | .ok "prune" => pruneEvidence j
   | .ok "hash" => return toJson (← fileDigest ⟨← field j "path"⟩)
   | _ => checked (dispatch j)
 

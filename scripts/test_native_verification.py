@@ -35,6 +35,36 @@ def trace(graph):
 
 
 class NativeCore(unittest.TestCase):
+    def test_native_batch_lookup_keys_and_retention(self):
+        from lean_verification.replay_cache import digest, module_keys, ReplayCache
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            writable, foreign = root / "bank", root / "foreign"
+            writable.mkdir()
+            foreign.mkdir()
+            records = {"A": {"imports": [], "text": "é"}, "B": {"imports": ["A"]}}
+            with patch.dict(os.environ, {"LEAN_VERIFICATION_NATIVE": ""}):
+                keys = module_keys("ctx", records, ["A", "B"])
+                EvidenceBank(foreign).publish(keys["A"], "module", "A", {"A.olean": b"checked"})
+                EvidenceBank(writable).publish(keys["B"], "module", "B", {"B.olean": b"checked"})
+            with patch.dict(os.environ, {"LEAN_VERIFICATION_NATIVE": str(BIN)}):
+                self.assertEqual(module_keys("ctx", records, ["A", "B"]), keys)
+                cache = ReplayCache(writable, keys, PACKAGE / "src/lean_verification/lean/ReplayPlan.lean",
+                                    evidence_from=[foreign], history_limit=0)
+                self.assertEqual(cache.valid, {"A", "B"})
+                self.assertEqual(cache.origins, {"A": foreign, "B": writable})
+                extra = digest("history")
+                cache.bank.publish(extra, "obligation", "old", {"output.txt": b"old"})
+                cache.bank.active.remove(extra)
+                cache.bank.prune()
+                self.assertFalse((writable / extra).exists())
+                self.assertTrue((writable / keys["B"]).exists())
+                self.assertTrue((foreign / keys["A"]).exists())
+                (foreign / keys["A"] / "A.olean").write_bytes(b"tampered")
+                bad = ReplayCache(writable, keys, PACKAGE / "src/lean_verification/lean/ReplayPlan.lean",
+                                  evidence_from=[foreign])
+                self.assertEqual(bad.missing, {"A"})
+
     def test_native_watch_respects_reference_lock(self):
         from lean_verification.live import LiveVerifier, exclusive
         with TemporaryDirectory() as tmp:

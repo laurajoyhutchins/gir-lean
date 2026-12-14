@@ -23,6 +23,17 @@ def file_hash(path):
 
 
 def module_keys(context, records, order):
+    native = native_executable()
+    if native is not None:
+        # The external and local graphs use the same content-identity fold.
+        # The record already includes all external imports and their keys.
+        graph = {name: [d for d in record["imports"] if d in records]
+                 for name, record in records.items()}
+        keys = native_call(native, dict(operation="closure-identities", context=context,
+                            graph=graph, objects=records, core=[], roots=list(order)))
+        if set(keys) != set(records) or len(set(keys.values())) != len(keys):
+            raise ValueError("native module key coverage or collision")
+        return keys
     keys = {}
     for name in order:
         record = records[name]
@@ -255,6 +266,10 @@ class EvidenceBank:
             stage.rename(target)
 
     def prune(self):
+        if self.native is not None:
+            native_call(self.native, dict(operation="prune", bank=str(self.directory),
+                        active=sorted(self.active), history_limit=self.history_limit))
+            return
         if not self.directory.exists():
             return
         historical = []
@@ -322,13 +337,26 @@ class ReplayCache:
         self.bank = bank if bank is not None else EvidenceBank(directory, evidence_from, history_limit, fresh)
         self.keys = keys
         self.receipts, self.origins = {}, {}
-        for name, key in keys.items():
-            stem = name.rsplit(".", 1)[-1]
-            required = {stem + ".olean"}
-            allowed = {stem + ext for ext in (".olean", ".olean.private", ".olean.server", ".ir", ".ir.sig")}
-            hit = self.bank.lookup(key, "module", name, required, allowed)
-            if hit is not None:
-                self.origins[name], self.receipts[name] = hit
+        if self.bank.native is not None:
+            self.bank.active.update(keys.values())
+            if not self.bank.fresh:
+                hits = native_call(self.bank.native, dict(operation="lookup-modules",
+                                   banks=list(map(str, self.bank.banks)), modules=keys))
+                if not set(hits) <= keys.keys():
+                    raise ValueError("unexpected native module receipt")
+                for name, hit in hits.items():
+                    origin = Path(hit["bank"])
+                    if origin not in self.bank.banks:
+                        raise ValueError("unexpected native evidence origin")
+                    self.origins[name], self.receipts[name] = origin, hit["files"]
+        else:
+            for name, key in keys.items():
+                stem = name.rsplit(".", 1)[-1]
+                required = {stem + ".olean"}
+                allowed = {stem + ext for ext in (".olean", ".olean.private", ".olean.server", ".ir", ".ir.sig")}
+                hit = self.bank.lookup(key, "module", name, required, allowed)
+                if hit is not None:
+                    self.origins[name], self.receipts[name] = hit
         self.valid = set(self.receipts)
         self.missing = keys.keys() - self.valid
         if trace is None:

@@ -172,3 +172,16 @@ One-shot success requires the original and returned snapshot identities
 still match. The callback remains Python for project-specific qualification,
 external evidence checks and report interpretation. Injected test runners
 continue to use the reference loop for differential coverage.
+
+### Consolidated native execution path
+
+Local and external module keys use one native closure fold, preserving the
+reference encoding. Module receipt discovery is batched across all read-only
+and writable banks; retention pruning is native and restricted to historical
+entries of the writable bank. The full and incremental hosted jobs select
+the same compiled native engine tested by their real-Lean regression step.
+The Python reference remains selectable for differential tests. This is not
+yet an autonomous native verifier: manifest policy selection, preparation
+coverage, runtime observation, adapter callbacks and transaction dispatch
+remain in the host. Full GIR qualification is intentionally deferred until
+consolidated merge readiness.
