@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 from girtools.inspection import render
+from declaration_inventory import classify
 FIXTURE = """import External
 namespace GIR
 inductive Tree where
@@ -47,6 +48,22 @@ class StatementInventory(unittest.TestCase):
             self.assertIn("GIR.size", by_name["GIR.size_leaf"]["type"])
             self.assertIn("UnrelatedNamespace.ownedByModule", by_name)
             self.assertNotIn("GIR.excluded", by_name)
+            roles = {"GIR/Probe.lean": {"size_leaf": "lemma", "size": "executable construction"}}
+            classified, errors = classify(rows, roles)
+            self.assertEqual(errors, [])
+            classified = {row["name"]: row for row in classified}
+            self.assertEqual(classified["GIR.size_leaf"]["role"], "lemma")
+            self.assertEqual(classified["GIR.size"]["role"], "executable construction")
+            self.assertEqual(classified["GIR.Tree.rec"]["role"], "recursor")
+            # Private names, wrong kernel kinds, and ambiguous suffixes cannot
+            # silently satisfy an editorial role.
+            _, errors = classify(rows, {"GIR/Probe.lean": {"hidden": "specification",
+                                                           "size": "theorem"}})
+            self.assertEqual(len(errors), 2)
+            duplicate = dict(by_name["GIR.size_leaf"], name="Other.size_leaf")
+            _, errors = classify([*rows, duplicate], roles)
+            self.assertEqual(len(errors), 1)
+            self.assertIn("found 2", errors[0])
             self.assertTrue(all(row["module"] == "GIR.Probe" for row in rows))
             self.assertTrue(any(row["privateName"] and row["name"].endswith(".hidden")
                                 for row in rows))
