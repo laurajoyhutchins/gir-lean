@@ -270,6 +270,12 @@ def attach_machine_profile(result, env, keys):
     query_machine_symbolic(env)
     result["machine"] = machine_symbolic_report()
     result["machine"]["module_key"] = keys[MACHINE_MODULE]
+    result["typed_space"] = {"status": "symbolic_certificate_checked",
+                             "profile_path": "machine.prepared_storage"}
+    result["compiled_time"] = {"status": "symbolic_certificate_checked",
+                               "profile_path": "machine.compiled_time"}
+    result["compiled_space"] = {"status": "time_derived_symbolic_certificate",
+                                "profile_path": "machine.compiled_space"}
 
 
 def compare(review):

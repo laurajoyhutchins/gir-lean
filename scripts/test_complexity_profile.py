@@ -152,10 +152,12 @@ class ComplexityPolicyTests(unittest.TestCase):
             r = c.replay_prepared(env, "abc", keys, 1, 5)
         probe.assert_called_once_with(env)
         self.assertEqual(r["machine"]["module_key"], "machine-key")
+        self.assertEqual(r["typed_space"]["profile_path"], "machine.prepared_storage")
+        self.assertEqual(r["compiled_space"]["status"], "time_derived_symbolic_certificate")
 
     def test_machine_probe_fail_closed(self):
         for output in ("", "GIR_MACHINE_SYMBOLIC_V2",
-                       "GIR_MACHINE_SYMBOLIC_V1\\nGIR_MACHINE_SYMBOLIC_V1"):
+                       "GIR_MACHINE_SYMBOLIC_V1\nGIR_MACHINE_SYMBOLIC_V1"):
             with self.subTest(output=output), \
                  patch.object(c.subprocess, "check_output", return_value=output), \
                  self.assertRaises(ValueError):
