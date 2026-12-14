@@ -36,3 +36,4 @@ import GIR.Complexity.Composition.ExecutionFinalInjection
 
 import GIRTests.PackedInteger
 import GIRTests.PackedContraction
+import GIRTests.PackedScatter

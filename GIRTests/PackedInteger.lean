@@ -1,5 +1,6 @@
 import GIR.Algebra.PackedCodec
 import GIRTests.PackedContraction
+import GIRTests.PackedScatter
 
 open GIR.Algebra GIR.Algebra.PackedInteger
 
@@ -105,3 +106,4 @@ end GIRTests.PackedInteger
 def main : IO Unit := do
   GIRTests.PackedInteger.main
   GIRTests.PackedContraction.run
+  GIRTests.PackedScatter.run
