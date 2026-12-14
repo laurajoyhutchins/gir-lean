@@ -1,0 +1,171 @@
+import GIR.Algebra.PackedCodec
+import GIR.Complexity.Composition.NumberedWitnessDerived
+import GIR.Complexity.Polynomial.PolyTDenseConvolution
+
+/-! Compile the existing signed radix codec using the shared numbered
+integer operations and additive encoded-length folds. All statements are
+total, including malformed digits; allocation is controlled by lists. -/
+namespace GIR.Algebra.PackedInteger
+open Groundwork NumberedPolyTWitness
+
+private theorem int_len_mono {x y : Int} (h : x.natAbs ≤ y.natAbs) :
+    len x ≤ len y := by
+  have hn := len_nat_mono h
+  rw [len_nat, len_nat] at hn
+  rw [len_int, len_int]
+  omega
+
+private theorem signedMul_len (x y : Int) : len (x*y) ≤ len x + len y := by
+  have h := PolyT.len_mul_le x.natAbs y.natAbs
+  rw [len_nat, len_nat, len_nat] at h
+  rw [len_int, len_int, len_int, Int.natAbs_mul]
+  omega
+
+abbrev PackInput := Int × List Int
+
+/-- Horner evaluation uses the existing signed multiplication and addition.
+Each step adds at most the encoded base and digit lengths. -/
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+def foldPack_numbered :
+    NumberedPolyTWitness (fun p : PackInput => foldPack p.1 p.2) := by
+  unfold foldPack
+  refine foldl_add (l := fun p : PackInput => p.2.reverse)
+    (a := fun _ => (0 : Int))
+    (g := fun p acc d => d+p.1*acc)
+    (reverse id'.snd) (const 0) (by numbered_fun)
+    PBWitness.id' ?_
+  intro p acc d hd
+  have hm := signedMul_len p.1 acc
+  have ha := GIR.AnthropicProbe.signedAdd_len d (p.1*acc)
+  have hd' := len_le_of_mem (List.mem_reverse.mp hd)
+  rw [len_pair]
+  omega
+
+abbrev DivModInput := Int × Nat
+
+/-- The quotient and remainder are derived from the same numbered natural
+arithmetic; no separate signed division machine is introduced. -/
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+def positiveDivMod_numbered :
+    NumberedPolyTWitness (fun p : DivModInput => positiveDivMod p.1 p.2) := by
+  unfold positiveDivMod
+  numbered_fun
+
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+def decodeStep_numbered :
+    NumberedPolyTWitness (fun p : Nat × Int => decodeStep p.1 p.2) := by
+  let qr : NumberedPolyTWitness (fun p : Nat × Int =>
+      positiveDivMod (p.2 + (p.1+1 : Nat)) (2*(p.1+1))) :=
+    comp positiveDivMod_numbered (by numbered_fun)
+  unfold decodeStep
+  exact prodMk qr.fst (subZ qr.snd (natCast (add id'.fst (const 1))))
+
+/-- Even for arbitrary signed input, Euclidean division by a positive base
+cannot grow the quotient magnitude by more than one. -/
+private theorem positiveDivMod_abs (z : Int) (B : Nat) (hB : 0 < B) :
+    (positiveDivMod z B).1.natAbs ≤ z.natAbs+1 ∧
+      (positiveDivMod z B).2.natAbs ≤ B := by
+  have hq := Nat.div_le_self z.natAbs B
+  have hr := Nat.mod_lt z.natAbs hB
+  unfold positiveDivMod
+  dsimp only
+  split <;> rename_i hz
+  · by_cases he : z.natAbs % B = 0
+    · simp [he]
+      omega
+    · simp [he]
+      constructor <;> omega
+  · simp
+    omega
+
+/-- Centered extraction has additive encoded-size growth. This bound
+charges the base length, not the value of the base or the slot count. -/
+theorem decodeStep_len (h : Nat) (z : Int) :
+    len (decodeStep h z).1 + len (decodeStep h z).2 ≤
+      len z + 10*len h + 150 := by
+  let a : Int := (h+1 : Nat)
+  let B : Nat := 2*(h+1)
+  let u := z+a
+  let qr := positiveDivMod u B
+  have hab := positiveDivMod_abs u B (by dsimp [B]; omega)
+  have hq : len qr.1 ≤ len (Int.ofNat (u.natAbs+1)) :=
+    int_len_mono (by simpa [qr] using hab.1)
+  have hr : len qr.2 ≤ len (Int.ofNat B) :=
+    int_len_mono (by simpa [qr] using hab.2)
+  have hu := GIR.AnthropicProbe.signedAdd_len z a
+  have hqa := GIR.AnthropicProbe.signedAdd_len (Int.ofNat u.natAbs) 1
+  have hd := GIR.AnthropicProbe.signedAdd_len qr.2 (-a)
+  have ha := GIR.AnthropicProbe.signedAdd_len (Int.ofNat h) 1
+  have hb := signedMul_len 2 a
+  have hcast : len (Int.ofNat h) ≤ len h + 10 := by
+    rw [len_int, len_nat]
+    simp
+    omega
+  have hsame : len (Int.ofNat u.natAbs) = len u := by simp [len_int]
+  have hneg : len (-a) = len a := by simp [len_int]
+  have ha' : len a ≤ len (Int.ofNat h) + len (1 : Int) := by
+    simpa [a, Nat.cast_add] using ha
+  have hb' : len (Int.ofNat B) ≤ len (2 : Int)+len a := by
+    simpa [B, a, Nat.cast_mul] using hb
+  have hq' : len qr.1 ≤ len u + len (1 : Int) := by
+    have hqa' : len (Int.ofNat (u.natAbs+1)) ≤ len u+len (1 : Int) := by
+      simpa [Nat.cast_add, hsame] using hqa
+    exact hq.trans hqa'
+  change len qr.1 + len (qr.2-a) ≤ _
+  rw [sub_eq_add_neg]
+  have hone : len (1 : Int) ≤ 12 := by decide
+  have htwo : len (2 : Int) ≤ 15 := by decide
+  omega
+
+abbrev UnpackInput := Nat × List Bool × Int
+abbrev UnpackState := Int × List Int
+
+/-- The list of supplied slots is the loop counter. Each decoder step
+charges only an additive function of the original encoded input. -/
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+def foldUnpack_numbered :
+    NumberedPolyTWitness (fun p : UnpackInput => foldUnpack p.1 p.2.1 p.2.2) := by
+  let step : NumberedPolyTWitness (fun p : UnpackInput × UnpackState × Bool =>
+      let t := decodeStep p.1.1 p.2.1.1
+      (t.1,t.2::p.2.1.2)) := by
+    let t := comp decodeStep_numbered (prodMk id'.fst.fst id'.snd.fst.fst)
+    exact prodMk t.fst (cons' t.snd id'.snd.fst.snd)
+  let w : NumberedPolyTWitness (fun p : UnpackInput =>
+      p.2.1.foldl (fun (s : UnpackState) _ =>
+        let t := decodeStep p.1 s.1
+        (t.1,t.2::s.2)) (p.2.2,[])) := by
+    refine foldl_add (l := fun p : UnpackInput => p.2.1)
+      (a := fun p : UnpackInput => (p.2.2,([] : List Int)))
+      (g := fun p s (_ : Bool) => let t := decodeStep p.1 s.1; (t.1,t.2::s.2))
+      id'.snd.fst (prodMk id'.snd.snd (const [])) step
+      (((PBWitness.const 10).mul PBWitness.id').add (PBWitness.const 152)) ?_
+    intro p s b hb
+    have hd := decodeStep_len p.1 s.1
+    simp only [len_pair, len_cons]
+    omega
+  exact reverse w.snd
+
+abbrev PackedProductInput := Nat × List Bool × List Int × List Int
+
+/-- The complete packed product uses two Horner evaluations, one existing
+signed multiplication, and one bounded centered digit scan. -/
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+def foldPackedProduct_numbered :
+    NumberedPolyTWitness (fun p : PackedProductInput =>
+      foldPackedProduct p.1 p.2.1 p.2.2.1 p.2.2.2) := by
+  let base : NumberedPolyTWitness (fun p : PackedProductInput => 2*((p.1+1 : Nat):Int)) :=
+    by numbered_fun
+  let x := comp foldPack_numbered (prodMk base id'.snd.snd.fst)
+  let y := comp foldPack_numbered (prodMk base id'.snd.snd.snd)
+  exact comp foldUnpack_numbered (prodMk id'.fst (prodMk id'.snd.fst (mulZ x y)))
+
+#print axioms foldPack_numbered
+#print axioms decodeStep_len
+#print axioms foldUnpack_numbered
+#print axioms foldPackedProduct_numbered
+end GIR.Algebra.PackedInteger
