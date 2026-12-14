@@ -38,7 +38,7 @@ theorem decode_linear (db : List Mask) (s : Mask) (d : Nat)
   intro u _
   by_cases h : weight u ≤ d
   · simp [h]
-    rw [GIR.FiniteSums.sum_map_zero,Int.add_zero]
+    rw [GIR.FiniteSums.sum_map_zero]
   · simp only [h, dite_false, ite_false, Int.zero_add,farHint]
     congr 1
     apply List.map_congr_left

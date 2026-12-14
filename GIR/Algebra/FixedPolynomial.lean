@@ -2,6 +2,7 @@ import GIR.Algebra.DegreeBounds
 import GIR.Algebra.Evaluation
 import Mathlib.Algebra.Group.Basic
 import Mathlib.Algebra.Group.Hom.Defs
+import Mathlib.Algebra.Group.Int.Defs
 
 /-! Fixed-width semantic polynomial algebra. The runtime still uses the
 existing sparse lists. Width is carried by the type, while equality remains

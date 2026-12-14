@@ -604,7 +604,7 @@ theorem occurring_type_weight_bound (g u n : Nat) (rows : List (List Nat))
     exact mem_incidentTypeCover _ _ _ (hrow T hk).1 (hrow T hk).2
       (of_decide_eq_true hvT)
   have hn0 : keys.Nodup := dedup_nodup _
-  have hs : incident <+ keys := by
+  have hs : List.Sublist incident keys := by
     unfold incident
     apply List.filter_sublist
   have hn : incident.Nodup := hs.nodup hn0
@@ -619,7 +619,7 @@ theorem occurring_type_weight_bound (g u n : Nat) (rows : List (List Nat))
     by_cases hm : v ∈ T
     · simp [hm]
     · have hf : decide (v ∈ T) = false := by simp [hm]
-      simp only [hf,Bool.false_eq_true,if_false]
+      simp only [hf,Bool.false_eq_true,ite_false]
       change T.countP (· == v) = 0
       apply List.countP_eq_zero.mpr
       intro a ha
@@ -715,13 +715,9 @@ theorem universal_geographic_admission (a b g n : Nat) (rows : List (List Nat))
 
 example : placementOK 4 [[0,1],[1,2],[2,3],[3,0]]
     (place 2 1 4 [[0,1],[1,2],[2,3],[3,0]]) = true := by
-  first
-  | exact place_admitted _ _ _ _ (by decide) (by decide) (by decide)
-  | exact place_balance_admitted _ _ _ _ (by decide) (by decide)
+  exact place_admitted _ _ _ _ (by decide) (by decide) (by decide)
 example : balanceOK 4 [[0,1],[1,2],[2,3],[3,0]]
     (place 2 1 4 [[0,1],[1,2],[2,3],[3,0]]) = true := by
-  first
-  | exact place_admitted _ _ _ _ (by decide) (by decide) (by decide)
-  | exact place_balance_admitted _ _ _ _ (by decide) (by decide)
+  exact place_balance_admitted _ _ _ _ (by decide) (by decide)
 
 end GIR.Geography

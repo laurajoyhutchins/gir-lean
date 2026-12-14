@@ -63,7 +63,7 @@ theorem denseGuard_pair (c a i j k : Nat)
       rw [hr]
       exact h'
     · intro h'
-      rw [← h', ← hr]
+      rw [← h', decode_index c a e he]
 
 /-- Enumerate each actual dense input coefficient once, in guard rank
 coordinates. No sparse polynomial pair expansion is performed. -/
@@ -127,14 +127,21 @@ theorem densePackedConvolve_read (c a : Nat) (left right : List Int)
   let H : Int := (mass xs * mass ys + 1 : Nat)
   let g := denseGuardIndex c a k
   have hg : g < guardCells c a := denseGuardIndex_lt c a k hk
-  have hH : 0 < H := by dsimp [H]; omega
+  have hH : 0 < H := by
+    change (0 : Int) < (mass xs * mass ys + 1 : Nat)
+    exact_mod_cast Nat.zero_lt_succ (mass xs * mass ys)
   have hd : ∀ d ∈ coefficients (guardCells c a) (rankProduct xs ys), -H ≤ d ∧ d < H := by
     intro d hm
     have h := coefficients_bound (guardCells c a) (rankProduct xs ys) d hm
     rw [mass_product] at h
-    exact signed_bound_of_mass H d (by dsimp [H]; omega)
+    exact signed_bound_of_mass H d (by
+      change (d.natAbs : Int) < (mass xs * mass ys + 1 : Nat)
+      exact_mod_cast Nat.lt_succ_of_le h)
   have hread := guarded_product_read H c a xs ys g hg hH hd
-  rw [rankedObserve_guard, rankProduct_observe] at hread
+  rw [rankedObserve_guard] at hread
+  change _ = ((rankProduct xs ys).map fun t =>
+    if guardRankTarget c a t.1 = some g then t.2 else 0).sum at hread
+  rw [rankProduct_observe (fun i v => if guardRankTarget c a i = some g then v else 0)] at hread
   unfold densePackedConvolve
   have hmap : k < ((List.range (denseCells c a)).map fun i =>
       (blockReduce c (List.replicate a false) (denseRawProduct c a left right)).getD
@@ -155,19 +162,20 @@ theorem densePackedConvolve_read (c a : Nat) (left right : List Int)
   apply cellSum_congr
   intro i hi
   rw [sum_range_cellSum, hr]
-  rw [show read c a (listTable c a left) i = left.getD i 0 by
-    simp [read, listTable, hi]]
+  rw [show OwnershipQuotient.read c a (listTable c a left) i = left.getD i 0 by
+    simp [OwnershipQuotient.read, listTable, hi]]
   rw [← OwnershipQuotient.cellSum_mul_left]
   apply cellSum_congr
   intro j hj
-  rw [show read c a (listTable c a right) j = right.getD j 0 by
-    simp [read, listTable, hj]]
+  rw [show OwnershipQuotient.read c a (listTable c a right) j = right.getD j 0 by
+    simp [OwnershipQuotient.read, listTable, hj]]
   change (if guardRankTarget c a (denseGuardIndex c a i + denseGuardIndex c a j) =
     some (denseGuardIndex c a k) then left.getD i 0 * right.getD j 0 else 0) = _
-  rw [show (guardRankTarget c a (denseGuardIndex c a i + denseGuardIndex c a j) =
-    some (denseGuardIndex c a k)) = (cellProduct c a i j = some k) from
-      propext (denseGuard_pair c a i j k hi hj hk)]
-  split <;> simp
+  have he := denseGuard_pair c a i j k hi hj hk
+  by_cases hh : cellProduct c a i j = some k
+  · simp [hh, he.mpr hh]
+  · have hn := mt he.mp hh
+    simp [hh, hn]
 
 /-- The new packed multiplication returns the identical physical list,
 not just an equal scalar ownership sum. -/

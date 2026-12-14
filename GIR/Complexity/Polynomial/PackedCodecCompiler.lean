@@ -64,15 +64,31 @@ cannot grow the quotient magnitude by more than one. -/
 private theorem positiveDivMod_abs (z : Int) (B : Nat) (hB : 0 < B) :
     (positiveDivMod z B).1.natAbs ≤ z.natAbs+1 ∧
       (positiveDivMod z B).2.natAbs ≤ B := by
-  have hq := Nat.div_le_self z.natAbs B
-  have hr := Nat.mod_lt z.natAbs hB
-  unfold positiveDivMod
-  dsimp only
-  split <;> rename_i hz
-  · by_cases he : z.natAbs % B = 0
-    · simp [he] <;> omega
-    · simp [he] <;> omega
-  · simp <;> omega
+  let q := z.natAbs / B
+  let r := z.natAbs % B
+  have hq : q ≤ z.natAbs := Nat.div_le_self _ _
+  have hr : r < B := Nat.mod_lt _ hB
+  by_cases hz : z < 0
+  · by_cases he : r = 0
+    · simp only [positiveDivMod, ← show q = z.natAbs / B from rfl,
+        ← show r = z.natAbs % B from rfl, hz, he, ite_true, Int.sub_zero,
+        Int.natAbs_neg, Int.natAbs_natCast, Int.natAbs_zero]
+      omega
+    · have h := Int.natAbs_sub_le (-(q : Int)) 1
+      rw [Int.natAbs_neg, Int.natAbs_natCast] at h
+      have hb : (r : Int) ≤ (B : Int) := by exact_mod_cast Nat.le_of_lt hr
+      have hs := Int.natAbs_sub_of_nonneg_of_le (Int.natCast_nonneg r) hb
+      rw [Int.natAbs_natCast, Int.natAbs_natCast] at hs
+      simp only [positiveDivMod, ← show q = z.natAbs / B from rfl,
+        ← show r = z.natAbs % B from rfl, hz, he, ite_true, ite_false,
+        hs]
+      change (-(q : Int)-1).natAbs ≤ z.natAbs+1 ∧ _
+      change _ ≤ q + 1 at h
+      omega
+  · simp only [positiveDivMod, ← show q = z.natAbs / B from rfl,
+      ← show r = z.natAbs % B from rfl, hz, ite_false,
+      Int.natAbs_natCast]
+    omega
 
 /-- The exact encoding overhead is derived from the encoded constants. -/
 def decodeCharge (n : Nat) : Nat :=
@@ -89,18 +105,18 @@ theorem decodeStep_len (h : Nat) (z : Int) :
   let qr := positiveDivMod u B
   have hab := positiveDivMod_abs u B (by dsimp [B]; omega)
   have hq : len qr.1 ≤ len (Int.ofNat (u.natAbs+1)) :=
-    int_len_mono (by simpa [qr] using hab.1)
+    int_len_mono (by change qr.1.natAbs ≤ u.natAbs+1; exact hab.1)
   have hr : len qr.2 ≤ len (Int.ofNat B) :=
-    int_len_mono (by simpa [qr] using hab.2)
-  have hu := GIR.AnthropicProbe.signedAdd_len z a
+    int_len_mono (by change qr.2.natAbs ≤ B; exact hab.2)
+  have hu : len u ≤ len z + len a := GIR.AnthropicProbe.signedAdd_len z a
   have hqa := GIR.AnthropicProbe.signedAdd_len (Int.ofNat u.natAbs) 1
   have hd := GIR.AnthropicProbe.signedAdd_len qr.2 (-a)
   have ha := GIR.AnthropicProbe.signedAdd_len (Int.ofNat h) 1
   have hb := signedMul_len 2 a
   have hcast : len (Int.ofNat h) ≤ len h + len (0 : Int) := by
     rw [len_int, len_nat, len_int]
-    simp <;> omega
-  have hsame : len (Int.ofNat u.natAbs) = len u := by simp [len_int]
+    simp
+  have hsame : len (Int.ofNat u.natAbs) = len u := by rw [len_int, len_int]; rfl
   have hneg : len (-a) = len a := by simp [len_int]
   have ha' : len a ≤ len (Int.ofNat h) + len (1 : Int) := by
     simpa [a, Nat.cast_add] using ha
@@ -108,10 +124,13 @@ theorem decodeStep_len (h : Nat) (z : Int) :
     simpa [B, a, Nat.cast_mul] using hb
   have hq' : len qr.1 ≤ len u + len (1 : Int) := by
     have hqa' : len (Int.ofNat (u.natAbs+1)) ≤ len u+len (1 : Int) := by
-      simpa [Nat.cast_add, hsame] using hqa
+      change len (Int.ofNat u.natAbs + 1) ≤ _
+      rw [← hsame]
+      exact hqa
     exact hq.trans hqa'
   change len qr.1 + len (qr.2-a) ≤ _
   rw [sub_eq_add_neg]
+  rw [hneg] at hd
   unfold decodeCharge
   omega
 
