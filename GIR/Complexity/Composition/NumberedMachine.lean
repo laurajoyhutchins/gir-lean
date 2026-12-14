@@ -1,4 +1,5 @@
-import GIR.Complexity.Composition.NumberedAssignmentCompiler
+import GIR.Complexity.Composition.PolyTAssignmentCompiler
+import GIR.Complexity.Composition.NumberedContractionCompiler
 import GIR.Complexity.Composition.PolyTConcreteLeafResources
 import GIR.Complexity.Composition.HostRoundSpace
 
