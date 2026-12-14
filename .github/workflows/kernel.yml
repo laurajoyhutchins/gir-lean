@@ -72,7 +72,7 @@ jobs:
             echo "qualification_mode=deferred" >> "$GITHUB_OUTPUT"
             echo "kernel_required=false" >> "$GITHUB_OUTPUT"
             echo "inspection_required=false" >> "$GITHUB_OUTPUT"
-            echo "Draft integration: fast regressions only; required gate remains unsatisfied."
+            echo "Draft integration: affected-module checks; full qualification remains unsatisfied."
           elif [[ "$QUALIFY_FULL" == true || "$ACTION" == ready_for_review || "$GITHUB_EVENT_NAME" == workflow_dispatch || "$GITHUB_EVENT_NAME" == workflow_call ]]; then
             python3 scripts/verify.py scope --force
           elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
@@ -97,8 +97,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
+      # The enclosing job runs for both stacked and draft integration PRs.
+      # Never skip mathematical checks merely because final qualification is deferred.
       - name: Detect changed mathematical inputs
-        if: needs.scope.outputs.qualification_mode == 'targeted'
         id: math
         run: |
           if git diff --quiet HEAD^1 HEAD -- GIR.lean GIR/ GIRTests.lean GIRTests/ vendor/ research/contract/ lakefile.lean lake-manifest.json lean-toolchain; then
@@ -130,6 +131,16 @@ jobs:
         uses: ./.github/actions/setup-lean
         with:
           restore-dependencies: 'true'
+      - name: Restore advisory incremental Lake build
+        if: steps.math.outputs.changed == 'true'
+        id: targeted-lake-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: .lake/build
+          key: targeted-${{ needs.scope.outputs.lake_key }}
+          restore-keys: |
+            targeted-${{ needs.scope.outputs.lake_prefix }}
+            ${{ needs.scope.outputs.lake_prefix }}
       - name: Check affected mathematical modules
         if: steps.math.outputs.changed == 'true'
         run: |
@@ -138,6 +149,15 @@ jobs:
           if [[ -s "$RUNNER_TEMP/targeted-modules.txt" ]]; then
             python3 scripts/verify.py focused --targets-file "$RUNNER_TEMP/targeted-modules.txt"
           fi
+      # This cache is advisory, never a qualification receipt. Lake rehashes
+      # its inputs on every use; qualified caches retain their own namespace.
+      - name: Save advisory incremental Lake build
+        if: success() && steps.math.outputs.changed == 'true' && steps.targeted-lake-cache.outputs.cache-hit != 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: .lake/build
+          key: ${{ steps.targeted-lake-cache.outputs.cache-primary-key }}
   compiled_benchmark:
     name: Focused compiled kernel benchmark
     needs: scope
