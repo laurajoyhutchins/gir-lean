@@ -21,10 +21,10 @@ theorem collapseAllocated_eq (c stride : Nat) (rows : List (List Int))
 
 abbrev AllocatedRows := Nat × List Int × List (List Int)
 
-/-- Compile the existing row fold, bounded prefix/drop, and padding map.
-No fragment allocates a list of length determined only by a binary cap. -/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
+/-- Compile the existing row fold, bounded prefix/drop, and padding map.
+No fragment allocates a list of length determined only by a binary cap. -/
 def collapseAllocated_numbered :
     PolyTWitness (fun p : AllocatedRows => collapseAllocated p.1 p.2.1 p.2.2) := by
   let low : PolyTWitness (fun p : AllocatedRows => p.2.2.take (p.1+1)) :=

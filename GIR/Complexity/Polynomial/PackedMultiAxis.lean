@@ -161,11 +161,11 @@ theorem reduceAllocated_eq (c : Nat) (axes : List Bool) (ds : List Int)
   apply reduceAllocatedFrom_eq c 1 axes ds (by omega)
   simpa [guardCells,cells] using hd
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 /-- Compile the complete fold with a polynomial prefix bound in the
 original encoding length. Mass never grows; no per-axis exponentiation
 of a generic output-size polynomial is used. -/
-set_option maxHeartbeats 8000000 in
-set_option maxRecDepth 4096 in
 def reduceAllocated_numbered :
     PolyTWitness (fun p : Nat × List Bool × List Int =>
       reduceAllocated p.1 p.2.1 p.2.2) := by

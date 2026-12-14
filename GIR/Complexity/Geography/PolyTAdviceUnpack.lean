@@ -21,11 +21,11 @@ private theorem unpack_fold {β : Type} (width : Nat) (blocks : List β)
       List.reverse_cons, List.append_assoc]
     rfl
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 /-- One polynomial fragment for every shape and every flat vector, even
 zero width, empty blocks and vectors shorter than the requested shape.
 The actual block list provides the iteration bound. -/
-set_option maxHeartbeats 8000000 in
-set_option maxRecDepth 4096 in
 def unpack_numbered {β : Type} [Enc β] :
     PolyTWitness (fun p : Nat × List β × List Int =>
       unpack p.1 p.2.1.length p.2.2) := by
@@ -54,11 +54,11 @@ theorem unpack_poly {β : Type} [Enc β] :
     PolyT (fun p : Nat × List β × List Int =>
       unpack p.1 p.2.1.length p.2.2) := (unpack_numbered (β := β)).toPolyT
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 /-- The width is obtained from the actual key list. The caller can use
 its existing key and block values; no materialized dummy list or extra
 advice preprocessing is required. -/
-set_option maxHeartbeats 8000000 in
-set_option maxRecDepth 4096 in
 def unpack_from_keys_numbered {α β : Type} [Enc α] [Enc β] :
     PolyTWitness (fun p : List α × List β × List Int =>
       unpack p.1.length p.2.1.length p.2.2) :=

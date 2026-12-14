@@ -660,8 +660,8 @@ theorem assignmentResult_eq (x : LocalInput) (acc : TableData) :
   rfl
 
 set_option maxHeartbeats 400000 in
-/-- The actual assignment transition is polynomial-time on all encoded inputs. -/
 set_option maxHeartbeats 8000000 in
+/-- The actual assignment transition is polynomial-time on all encoded inputs. -/
 def assignmentStep_numbered : PolyTWitness (fun p : AssignmentInput => assignmentStep p.1 p.2.1 p.2.2) :=
   (PolyTWitness.comp assignmentResult_numbered (PolyTWitness.prodMk (PolyTWitness.prodMk PolyTWitness.id'.fst PolyTWitness.id'.snd.snd) PolyTWitness.id'.snd.fst)).congr
     (fun p => assignmentResult_eq (p.1,p.2.2) p.2.1)

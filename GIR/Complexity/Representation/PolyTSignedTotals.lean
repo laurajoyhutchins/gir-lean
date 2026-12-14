@@ -12,11 +12,11 @@ open Groundwork
 instance : Enc SignedTotals where
   toV s := Enc.toV (s.positive, s.negative)
 
-/-- The physical encoding of the existing GIR accumulator is the existing
-pair encoding; its update is a composition of imported primitives. -/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 open PolyTWitness in
+/-- The physical encoding of the existing GIR accumulator is the existing
+pair encoding; its update is a composition of imported primitives. -/
 def addInt_numbered :
     PolyTWitness (fun p : SignedTotals × Int => p.1.addInt p.2) := by
   let f : (Nat × Nat) × Int → Nat × Nat := fun p =>
