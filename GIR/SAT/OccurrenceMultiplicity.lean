@@ -1,6 +1,5 @@
 import GIR.SAT.AssignmentTransport
-import GIR.Foundations.BitWords
-import Mathlib.Data.Fintype.Card
+import GIR.CNF.Semantics
 import Mathlib.Data.Fintype.Prod
 
 namespace GIR.SAT.Occurrence
@@ -87,21 +86,10 @@ private theorem word_ext (a b : Mask) (hl : a.length = b.length)
   rw [getElem!_pos a j ha, getElem!_pos b j hb] at he
   exact he
 
-private theorem satisfies_congr (f : GIR.CNF.Formula) (x y : Nat → Bool)
-    (h : ∀ v ∈ f.flatten.map Prod.fst, x v = y v) : satisfies x f = satisfies y f := by
-  apply Bool.eq_iff_iff.mpr
-  simp only [satisfies, List.all_eq_true, List.any_eq_true]
-  constructor <;> intro hs row hr <;> obtain ⟨l, hl, ht⟩ := hs row hr
-  · exact ⟨l, hl, by rwa [← h l.1 (List.mem_map.mpr ⟨l, List.mem_flatten.mpr ⟨row, hr, hl⟩, rfl⟩)]⟩
-  · exact ⟨l, hl, by rwa [h l.1 (List.mem_map.mpr ⟨l, List.mem_flatten.mpr ⟨row, hr, hl⟩, rfl⟩)]⟩
-
 private theorem mem_models (n : Nat) (f : GIR.CNF.Formula) (w : Mask) :
     w ∈ models n f ↔ w.length = n ∧ satisfies (read w) f = true := by
   unfold models read
   rw [List.mem_filter, mem_words]
-
-private theorem models_nodup (n : Nat) (f : GIR.CNF.Formula) : (models n f).Nodup :=
-  List.Nodup.sublist List.filter_sublist (words_nodup n)
 
 private theorem reduce_vars_lt (n : Nat) (f : GIR.CNF.Formula) :
     ∀ v ∈ (reduce n f).formula.flatten.map Prod.fst, v < (reduce n f).n := by
@@ -191,7 +179,7 @@ private theorem pack_mem (n : Nat) (f : GIR.CNF.Formula) (w : Mask)
   · apply (mem_models _ _ _).mpr
     refine ⟨encode_length _ _, ?_⟩
     change satisfies (read (encode (reduce n f).n (liftAssignment (reduce n f).originals (read w)))) (reduce n f).formula = true
-    rw [satisfies_congr _ _ (liftAssignment (reduce n f).originals (read w)) (fun v hv => read_encode _ _ v (reduce_vars_lt n f v hv)), lift_satisfies_reduce]
+    rw [GIR.CNF.satisfiesCNF_congr _ _ (liftAssignment (reduce n f).originals (read w)) (fun v hv => read_encode _ _ v (reduce_vars_lt n f v hv)), lift_satisfies_reduce]
     exact hs
   · apply (mem_words _ _).mpr
     simp [pack]
@@ -202,7 +190,7 @@ private theorem unpack_mem (n : Nat) (f : GIR.CNF.Formula) (p : Mask × Mask)
   have hp := project_satisfying_reduce n f (read p.1) hv ((mem_models _ _ _).mp hy).2
   apply (mem_models _ _ _).mpr
   refine ⟨encode_length _ _, ?_⟩
-  rw [satisfies_congr _ _ (projectAssignment (reduce n f).originals (read p.1)) (by
+  rw [GIR.CNF.satisfiesCNF_congr _ _ (projectAssignment (reduce n f).originals (read p.1)) (by
     intro v hv'
     change v ∈ (reduce n f).originals at hv'
     change read (encode n (combine n (reduce n f).originals p)) v = _
@@ -275,10 +263,10 @@ private theorem pack_unpack (n : Nat) (f : GIR.CNF.Formula) (p : Mask × Mask)
 /-- Finite space of satisfying words. Membership entails both the ambient
 dimension and satisfaction by `mem_models`. -/
 abbrev ModelSpace (n : Nat) (f : GIR.CNF.Formula) :=
-  ↥(models n f).toFinset
+  GIR.ModelSpace.Enumerated (models n f)
 
 /-- Finite space of all assignments on the free-variable coordinates. -/
-abbrev FreeWordSpace (k : Nat) := ↥(words k).toFinset
+abbrev FreeWordSpace (k : Nat) := GIR.ModelSpace.Enumerated (words k)
 
 /-- Occurrence copying gives a genuine equivalence of finite model spaces,
 not merely an equality of their counts. Its maps are the existing
@@ -306,21 +294,37 @@ def occurrenceModelEquiv (n : Nat) (f : GIR.CNF.Formula)
     · exact Subtype.ext (congrArg Prod.fst h)
     · exact Subtype.ext (congrArg Prod.snd h)
 
+/-- The same occurrence bijection on the canonical intrinsic model
+types, with independent unused-variable coordinates. -/
+def occurrenceIndexedEquiv (n : Nat) (f : GIR.CNF.Formula)
+    (hv : validInput n f = true) :
+    GIR.CNF.Model n f ≃
+      GIR.CNF.Model (reduce n f).n (reduce n f).formula ×
+        GIR.ModelSpace.Assignment (freeVariables n (reduce n f).originals).length :=
+  (GIR.CNF.modelEnumerationEquiv n f).trans
+    ((occurrenceModelEquiv n f hv).trans
+      (Equiv.prodCongr
+        (GIR.CNF.modelEnumerationEquiv (reduce n f).n (reduce n f).formula).symm
+        (GIR.ModelSpace.assignmentEnumerationEquiv
+          (words (freeVariables n (reduce n f).originals).length) (mem_words _)).symm))
+
 /-- The exact finite reference count follows from the product of model
 spaces. No Cartesian-product enumeration or permutation proof is needed. -/
 theorem models_length_eq_unusedFactor_mul_reducedLength (n : Nat) (f : GIR.CNF.Formula)
     (hv : validInput n f = true) :
     (models n f).length = 2^(reduce n f).unused *
       (models (reduce n f).n (reduce n f).formula).length := by
-  classical
-  have h := Fintype.card_congr (occurrenceModelEquiv n f hv)
-  simp only [ModelSpace, FreeWordSpace, Fintype.card_prod, Fintype.card_coe] at h
-  rw [List.toFinset_card_of_nodup (models_nodup n f),
-    List.toFinset_card_of_nodup (models_nodup (reduce n f).n (reduce n f).formula),
-    List.toFinset_card_of_nodup (words_nodup _), unused_words_length n f hv,
-    Nat.mul_comm] at h
+  have h := Fintype.card_congr (occurrenceIndexedEquiv n f hv)
+  rw [Fintype.card_prod, ← GIR.CNF.modelCount_eq_card n f,
+    ← GIR.CNF.modelCount_eq_card (reduce n f).n (reduce n f).formula] at h
+  have hfree : Fintype.card (GIR.ModelSpace.Assignment
+      (freeVariables n (reduce n f).originals).length) =
+      2^(freeVariables n (reduce n f).originals).length := by
+    simp [GIR.ModelSpace.Assignment]
+  rw [hfree, reduce_unused_exact n f hv, Nat.mul_comm] at h
   exact h
 
+#print axioms occurrenceIndexedEquiv
 #print axioms occurrenceModelEquiv
 
 #print axioms mem_freeVariables
