@@ -23,6 +23,8 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False
         call = f"GIRInspect.auditAxioms {selected}"
     elif mode == "statements":
         call = f"GIRInspect.auditStatements {selected}"
+    elif mode == "catalog":
+        call = f"GIRInspect.auditStatements {selected} true"
     elif mode == "consolidation":
         call = f"GIRInspect.discoverConsolidation {selected} {str(propose).lower()}"
     elif mode == "acceptance":
@@ -57,23 +59,29 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False
             f"run_cmd {call}\n")
 
 
-def discover(root, modules, *, propose=False):
-    """Run advisory discovery on all supplied, already compiled project modules."""
+def collect(root, modules, mode, *, propose=False):
+    """Run the shared inspector against already compiled modules."""
     import json
     import subprocess
     import tempfile
     from .resources import lean_command
 
     selected = sorted(set(modules))
-    with tempfile.TemporaryDirectory(prefix="lean-consolidation-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="lean-inspection-") as tmp:
         entry = Path(tmp) / "Discover.lean"
-        entry.write_text(render("consolidation", selected, selected, propose=propose), encoding="utf-8")
+        entry.write_text(render(mode, selected, selected, propose=propose), encoding="utf-8")
         result = subprocess.run([*lean_command(lake_env=True), str(entry)],
                                 cwd=root, text=True, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE)
         if result.returncode:
             raise RuntimeError(result.stdout + result.stderr)
-    rows = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
+    return [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
+
+
+def discover(root, modules, *, propose=False):
+    """Run advisory discovery on all supplied, already compiled project modules."""
+    selected = sorted(set(modules))
+    rows = collect(root, selected, "consolidation", propose=propose)
     if not rows:
         raise ValueError("Missing consolidation report")
     header, *groups = rows
