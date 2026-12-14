@@ -396,3 +396,45 @@ ordinary import-only roots. Focused selection reuses Lake's parsed headers.
 Direct Lake-compilation qualification is retained; structural observation
 currently instruments replay only and refuses the combined option rather
 than launching a second compilation.
+
+## Declaration database
+
+After compiling the project, export the shared elaborated declaration catalog:
+
+```sh
+lean-verify --root /path/to/project catalog --out /path/to/project/.lake/declarations.sqlite
+```
+
+The command prints the observation's snapshot identifier. SQLite stores
+selected modules, declarations and direct references with foreign keys and
+a reverse-reference index. References outside the selected module scope
+are explicit boundary stubs. Repeated identical observations are idempotent;
+different observations are separate snapshots in the same database.
+
+For example, inspect declarations and their direct dependents:
+
+```sql
+SELECT d.module, d.name, count(r.source) AS users
+FROM local_declaration d
+LEFT JOIN reference r ON r.snapshot = d.snapshot AND r.target = d.name
+WHERE d.snapshot = :snapshot
+GROUP BY d.module, d.name
+ORDER BY users DESC, d.name;
+```
+
+The Python `declaration_store.closure` helper provides forward and reverse
+reachability over observed edges, including cycles. A missing path does not
+prove mathematical independence: external stubs are not expanded. The
+pretty-printed type is display data, not a semantic fingerprint. Snapshot
+keys bind observed rows and captured source/tool identities; they do not
+establish that existing compiled objects match source or were kernel-replayed.
+The database is advisory and never supplies qualification receipts.
+Use the existing acceptance and axiom inspectors for those obligations.
+
+This is an initial projection, not a replacement for the Lean environment.
+Future consumers should migrate onto the shared catalog rather than
+introduce additional inventories. No expression bodies, semantic equivalence
+claims or structural-score migrations are included yet.
+
+Local storage tests: `PYTHONPATH=packages/lean-verification/src python scripts/test_declaration_store.py`.
+The existing statement-inventory fixture also exercises the compiled exporter.
