@@ -396,3 +396,30 @@ joined in a summary rather than producing independent path conditions.
 In particular, a width used in the guard through `List.length` still appears
 as demanded until a separate certified cardinality/threshold rewrite is
 available. No source is changed by this analysis.
+
+
+#### Information-level observations
+
+Field summaries now include `observations`, with the same argument/path
+indices and a mode of `full`, `cardinality`, or `emptiness`. List length
+and emptiness observations pass through safe first-party calls, projections,
+and list maps. A list map's mapping function is semantically irrelevant to
+these two observations, although a native eager implementation may still
+evaluate it. Recognized observer declarations are also reported separately.
+
+The independent `observationProposal` can contain a kernel-checked candidate
+that removes list materialization under a length or emptiness observation.
+It uses a restricted set of Lean's existing list lemmas (length of replicate,
+range, map and append; emptiness of replicate and map). Safe producer aliases
+are unfolded only under recognized observers, with at most five levels of
+alias expansion or let substitution along a path. Simplification is capped
+at 20,000 steps. The kernel checks equality to the entire original
+declaration. A null proposal does not establish optimality. For example,
+`(width n).length` may simplify to `n` when `width` is a first-party
+alias for `List.replicate n ()`.
+
+This pass does not yet specialize arbitrary callers or certify indexing,
+support or aggregate observations. Let substitution can change sharing;
+the equality check certifies semantics, not resource improvement. A mixed
+use of a list can retain its materialization, and machine witness synthesis
+and resource comparison remain necessary before adoption.
