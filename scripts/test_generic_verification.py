@@ -121,30 +121,18 @@ class GenericIntegration(unittest.TestCase):
             write("lean-verification.json", json.dumps(config))
             run("lake", "update")
             commit()
-            # Exercise the authoritative projection with actual Lake output.
-            # This fixture's generic replay policy deliberately adds strict
-            # warnings; the migration guard must reject that discrepancy.
+            # Exercise native discovery without constructing the Python catalog.
             run(sys.executable, "-c", """
-from dataclasses import replace
 from pathlib import Path
 from lean_verification.input_manifest import InputManifest
-from lean_verification.generic_adapter import ConfiguredProject
-from lean_verification.workspace import load_workspace, ResolvedWorkspace
+from lean_verification.workspace import resolve_workspace
 root = Path.cwd()
-old = ConfiguredProject(root, InputManifest.capture(root))
-workspace = load_workspace(root)
-try:
-    ResolvedWorkspace(old, workspace)
-except ValueError as exc:
-    assert "option mismatch" in str(exc), str(exc)
-else:
-    raise AssertionError("Lake/replay option difference was accepted")
-# Model a project whose replay options already agree with Lake.
-old.modules = {name: replace(mod, options=()) for name, mod in old.modules.items()}
-resolved = ResolvedWorkspace(old, workspace)
+manifest = InputManifest.capture(root)
+resolved = resolve_workspace(root, manifest, manifest.source - {"lakefile.lean"})
 assert resolved.targets == ("Example",)
-assert resolved.graph() == old.graph()
-assert resolved.qualification_modules().keys() == old.modules.keys()
+assert resolved.graph() == {"Example": ["Example.Basic", "Example.Other"],
+                            "Example.Basic": [], "Example.Other": []}
+assert all(not m.options for m in resolved.modules.values())
 """, env=installed_env)
             def qualify(label, mode="incremental", check=True):
                 output = root / ".lake" / (label + ".json")
