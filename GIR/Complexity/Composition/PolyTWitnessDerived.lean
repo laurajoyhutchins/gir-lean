@@ -5,6 +5,8 @@ Derived from the existing ToTuring list and unary closures.
 -/
 import GIR.Complexity.Composition.PolyTWitnessListIndex
 import Lean.Elab.Tactic
+import Lean.Meta.Check
+import Lean.Util.FoldConsts
 
 namespace Groundwork.PolyTWitness
 variable {α β γ ε : Type} [Enc α] [Enc β] [Enc γ] [Enc ε]
@@ -488,33 +490,106 @@ private def machineFunction (f : Expr) : MetaM Expr := do
     else return f
   throwError "numbered compiler: machine projection too deep"
 
-elab "numbered_fun" : tactic => liftMetaTactic fun g => g.withContext do
-  let t ← whnf (← instantiateMVars (← g.getType))
+/-- The normal tactic and migration audit use the same function synthesis. -/
+private def synthesizeFunction (index : WitnessIndex) (t : Expr) : MetaM Expr := do
+  let t ← whnf t
   unless t.getAppFn.isConstOf `Groundwork.PolyTWitness do
-    throwError "numbered_fun expects a PolyTWitness goal"
+    throwError "expected PolyTWitness goal"
   let f ← machineFunction t.getAppArgs.back!
-  let ft ← whnf (← inferType f)
-  let .forallE _ A _ _ := ft | throwError "numbered_fun expects a unary function"
-  let registered ← discoverWitnesses
-  let w ← withLocalDeclD `x A fun x => build registered x (mkApp f x)
+  let .forallE _ A _ _ ← whnf (← inferType f) | throwError "expected unary function"
+  let w ← withLocalDeclD `x A fun x => build index x (mkApp f x)
+  unless ← isDefEq (← inferType w) t do throwError "synthesized witness type mismatch"
+  return ← instantiateMVars w
+
+/-- Share the certificate index across all three machine fields. -/
+private def synthesizeMachine (index : WitnessIndex) (t : Expr) : MetaM Expr := do
+  let t ← whnf t
+  unless t.isAppOfArity `Groundwork.IsPolyTWitness 5 do
+    throwError "expected IsPolyTWitness goal"
+  let a := t.getAppArgs
+  let M := a[4]!
+  let σ ← mkAppM `Groundwork.Stepped.σ #[M]
+  let sz ← mkAppM `Groundwork.Stepped.sz #[M]
+  let enc ← synthInstance (mkApp (mkConst `Groundwork.Enc) (← whnf σ))
+  let carried ← synthInstance (mkAppN (mkConst `Groundwork.Carried) #[← whnf σ, enc, ← whnf sz])
+  let init ← mkAppM `Groundwork.Stepped.init #[M]
+  let step ← mkAppM `Groundwork.Stepped.step #[M]
+  let out ← mkAppM `Groundwork.Stepped.out #[M]
+  let O ← mkAppM `Option #[a[1]!]
+  let outEnc ← synthInstance (mkApp (mkConst `Groundwork.Enc) O)
+  let W := mkConst `Groundwork.PolyTWitness
+  let i ← synthesizeFunction index (mkAppN W #[a[0]!, σ, a[2]!, enc, init])
+  let s ← synthesizeFunction index (mkAppN W #[σ, σ, enc, enc, step])
+  let o ← synthesizeFunction index (mkAppN W #[σ, O, enc, outEnc, out])
+  let parent ← mkAppOptM `Groundwork.SteppedWitness.mk
+    (#[some W] ++ a.map some ++ #[some enc, some carried, some i, some s, some o])
+  let w ← mkAppOptM `Groundwork.IsPolyTWitness.mk (a.map some ++ #[some parent])
+  unless ← isDefEq (← inferType w) t do throwError "synthesized machine type mismatch"
+  return ← instantiateMVars w
+
+elab "numbered_fun" : tactic => liftMetaTactic fun g => g.withContext do
+  let w ← synthesizeFunction (← discoverWitnesses) (← g.getType)
   g.assign w
   pure []
 
-/-- Resolve an instance for the machine's exact state and size fields.
-Typeclass search alone may not unfold a semireducible machine definition. -/
-elab "machine_instance" : tactic => liftMetaTactic fun g => g.withContext do
-  let t := (← instantiateMVars (← g.getType)).consumeMData
-  let args ← t.getAppArgs.mapM fun a => do
-    if a.getAppFn.isConstOf `Groundwork.Stepped.σ || a.getAppFn.isConstOf `Groundwork.Stepped.sz then
-      whnf a
-    else pure a
-  let w ← synthInstance (mkAppN t.getAppFn args)
+elab "derive_machine" : tactic => liftMetaTactic fun g => g.withContext do
+  let w ← synthesizeMachine (← discoverWitnesses) (← g.getType)
   g.assign w
   pure []
 
-/-- Assemble the three certified operations using the existing state encoding
-and carried-state evidence. The tactic supplies no new resource assumption. -/
-elab "derive_machine" : tactic => do
-  evalTactic (← `(tactic| exact { enc := (by machine_instance), carried := (by machine_instance), init := (by numbered_fun), step := (by numbered_fun), out := (by numbered_fun) }))
+/-- Audit only: a candidate is built using witnesses directly referenced by
+its original declaration. Exclude all other global witnesses, notably the
+candidate itself and any later aliases. Check equality in the kernel. -/
+private def auditOne (index : WitnessIndex) (c : ConstantInfo) : MetaM String := do
+  let deps := c.getUsedConstantsAsSet
+  let restricted := index.fold (fun acc k ns =>
+    acc.insert k (ns.filter fun n => n != c.name && deps.contains n)) ({} : WitnessIndex)
+  forallTelescope c.type fun xs t => do
+    let old := mkAppN (mkConst c.name (c.levelParams.map Level.param)) xs
+    let new ← if t.getAppFn.isConstOf `Groundwork.IsPolyTWitness then
+      synthesizeMachine restricted t else synthesizeFunction restricted t
+    if new.hasMVar then throwError "unresolved metavariables"
+    -- Check new dependencies transitively, including implicit instances and
+    -- types. Reject any direct or indirect reference to the original.
+    let env ← getEnv
+    let mut seen : NameSet := {}
+    let mut pending := new.getUsedConstants.toList
+    while let n :: rest := pending do
+      pending := rest
+      if n == c.name then throwError "candidate depends on original declaration"
+      if !seen.contains n then
+        seen := seen.insert n
+        if !deps.contains n then
+          if let some ci := env.find? n then
+            for ref in ci.getUsedConstantsAsSet do
+              pending := ref :: pending
+    unless ← isDefEq old new do return "different"
+    let eq ← mkEq old new
+    let proof ← mkExpectedTypeHint (← mkEqRefl old) eq
+    checkWithKernel (← mkLambdaFVars xs proof)
+    return "equivalent"
+
+/-- Deterministic, paginated report; never rewrites source or asserts that an
+imported-environment experiment is a source-level migration qualification. -/
+elab "#audit_witnesses " ns:ident offset:num count:num : command => do
+  Elab.Command.liftTermElabM do
+    let env ← getEnv
+    let names := env.constants.fold (fun acc n c =>
+      let t := resultType c.type
+      if ns.getId.isPrefixOf n && !isPrivateName n && !c.isUnsafe && !c.isPartial &&
+          !Lean.isNoncomputable env n &&
+          (t.getAppFn.isConstOf `Groundwork.PolyTWitness ||
+            t.getAppFn.isConstOf `Groundwork.IsPolyTWitness) then
+        match c with | .defnInfo _ => acc.push n | _ => acc
+      else acc) (#[] : Array Name)
+    let names := names.qsort Name.lt
+    let index ← discoverWitnesses
+    for n in names.extract offset.getNat (offset.getNat + count.getNat) do
+      let c ← getConstInfo n
+      let (status, detail) ← Core.withCurrHeartbeats do
+        try return (← withNewMCtxDepth (auditOne index c), "")
+        catch e => return ("failed", ← e.toMessageData.toString)
+      IO.println (Json.mkObj [("name", toJson n.toString), ("status", toJson status), ("detail", toJson detail)]).compress
+    IO.println (Json.mkObj [("total", toJson names.size), ("offset", toJson offset.getNat), ("count", toJson count.getNat)]).compress
 
 end GIR.NumberedCompiler
