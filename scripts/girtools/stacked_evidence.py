@@ -3,34 +3,18 @@ import argparse
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import tempfile
 import zipfile
-from .receipts import WORKFLOWS, api, decode_receipt, git, matches
+from .receipts import bank_name, find_qualified_receipt, git
 
 
 def find_parent_bank(repo, parent, tree):
     """Require an exact parent tree and a successful same-repository proof job."""
-    if not re.fullmatch(r'[0-9a-f]{40}', parent):
+    receipt = find_qualified_receipt(repo, parent, tree, "focused", require_bank=True)
+    if receipt is None:
         return None
-    for mode, workflow in WORKFLOWS.items():
-        runs = json.loads(api(repo, f'actions/workflows/{workflow}/runs?event=pull_request&head_sha={parent}&status=success&per_page=10'))
-        for run in runs['workflow_runs']:
-            if (run.get('head_repository') or {}).get('full_name') != repo:
-                continue
-            rid, attempt = run['id'], run['run_attempt']
-            items = json.loads(api(repo, f'actions/runs/{rid}/artifacts?per_page=100'))['artifacts']
-            items = {item['name']: item for item in items if not item['expired']}
-            receipt_name = f'gir-qualification-{attempt}'
-            bank_name = f'gir-replay-cache-{attempt}'
-            if receipt_name not in items or bank_name not in items:
-                continue
-            receipt = decode_receipt(api(repo, f"actions/artifacts/{items[receipt_name]['id']}/zip"))
-            jobs = json.loads(api(repo, f'actions/runs/{rid}/attempts/{attempt}/jobs?per_page=100'))['jobs']
-            if matches(receipt, run, jobs, receipt.get('base'), parent, tree, 'focused'):
-                return rid, bank_name
-    return None
+    return receipt["run_id"], bank_name(receipt["attempt"])
 
 
 def main():

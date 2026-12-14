@@ -154,7 +154,7 @@ jobs:
         if: success() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: gir-qualification-${{ github.run_attempt }}
+          name: gir-qualification-v2-${{ github.run_attempt }}
           path: ${{ runner.temp }}/qualification.json
           if-no-files-found: error
   promote:
@@ -251,7 +251,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: gir-qualification-${{ github.run_attempt }}
+          name: gir-qualification-v2-${{ github.run_attempt }}
           path: ${{ runner.temp }}/qualification.json
           if-no-files-found: error
   verification:

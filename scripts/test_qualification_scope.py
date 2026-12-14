@@ -133,13 +133,15 @@ class GateTests(unittest.TestCase):
 class ReceiptTests(unittest.TestCase):
     def setUp(self):
         self.base, self.head, self.tree = "a"*40, "b"*40, "c"*40
-        self.run = {"id": 12, "run_attempt": 1, "path": ".github/workflows/complexity-focused.yml",
+        self.run = {"id": 12, "run_attempt": 1, "path": ".github/workflows/kernel.yml",
                     "event": "pull_request", "head_sha": self.head,
                     "head_repository": {"full_name": "example/repo"},
                     "status": "completed", "conclusion": "success"}
-        self.receipt = {"schema": 1, "mode": "focused", "run_id": 12, "attempt": 1,
-                        "base": self.base, "head": self.head, "tree": self.tree}
-        self.jobs = [{"name": "kernel", "status": "completed", "conclusion": "success"}]
+        self.receipt = {"schema": 2, "mode": "focused", "run_id": 12, "attempt": 1,
+                        "commit": "d"*40, "base": self.base, "head": self.head, "tree": self.tree}
+        self.jobs = [{"name": "kernel", "status": "completed", "conclusion": "skipped"},
+                     {"name": "incremental", "status": "completed", "conclusion": "success"},
+                     {"name": "GIR verification", "status": "completed", "conclusion": "success"}]
 
     def matches(self, receipt=None, run=None, jobs=None, required="focused"):
         return receipts.matches(self.receipt if receipt is None else receipt,
@@ -147,76 +149,70 @@ class ReceiptTests(unittest.TestCase):
                                 self.jobs if jobs is None else jobs,
                                 self.base, self.head, self.tree, required)
 
+    def archive(self, receipt=None, name="qualification.json"):
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as z:
+            z.writestr(name, json.dumps(self.receipt if receipt is None else receipt))
+        return out.getvalue()
+
     def test_exact_evidence(self):
         self.assertTrue(self.matches())
         self.assertFalse(self.matches(required="full"))
-        for key, wrong in [("tree", "d"*40), ("base", "d"*40), ("head", "d"*40),
-                           ("schema", 0), ("attempt", 2), ("run_id", 99)]:
+        for key, wrong in [("tree", "e"*40), ("base", "e"*40), ("head", "e"*40),
+                           ("schema", 1), ("commit", ""), ("attempt", 2), ("run_id", 99)]:
             self.assertFalse(self.matches(receipt={**self.receipt, key: wrong}))
-        for key, wrong in [("path", ".github/workflows/other.yml"), ("event", "push"),
-                           ("conclusion", "failure"), ("status", "in_progress")]:
+        for key, wrong in [("path", ".github/workflows/complexity-focused.yml"),
+                           ("event", "push"), ("conclusion", "failure"),
+                           ("status", "in_progress")]:
             self.assertFalse(self.matches(run={**self.run, key: wrong}))
-        self.assertFalse(self.matches(jobs=[{**self.jobs[0], "conclusion": "skipped"}]))
-        self.assertFalse(self.matches(jobs=[]))
+        for i in range(3):
+            self.assertFalse(self.matches(jobs=[j for k, j in enumerate(self.jobs) if i != k]))
+            self.assertFalse(self.matches(jobs=[{**j, "conclusion": "failure"} if i == k else j
+                                                for k, j in enumerate(self.jobs)]))
+        full_jobs = [{**j, "conclusion": ("success" if j["name"] == "kernel" else "skipped")}
+                     if j["name"] != "GIR verification" else j for j in self.jobs]
         self.assertTrue(self.matches(receipt={**self.receipt, "mode": "full"},
-                                     run={**self.run, "path": ".github/workflows/kernel.yml"},
-                                     required="full"))
-
-    def test_unified_incremental_job(self):
-        run = {**self.run, "path": ".github/workflows/kernel.yml"}
-        jobs = [{"name": "kernel", "status": "completed", "conclusion": "skipped"},
-                {"name": "incremental", "status": "completed", "conclusion": "success"}]
-        self.assertTrue(self.matches(run=run, jobs=jobs))
-        self.assertFalse(self.matches(run=run, jobs=jobs, required="full"))
-        self.assertFalse(self.matches(run=run, jobs=[{**jobs[1], "conclusion": "skipped"}]))
-        self.assertFalse(self.matches(run=run, jobs=self.jobs))
+                                     jobs=full_jobs, required="full"))
 
     def test_archive(self):
-        def archive(name, value):
-            out = io.BytesIO()
-            with zipfile.ZipFile(out, "w") as z:
-                z.writestr(name, value)
-            return out.getvalue()
-        self.assertEqual(receipts.decode_receipt(archive("qualification.json",
-                                                        json.dumps(self.receipt))), self.receipt)
-        for name, value in [("../qualification.json", "{}"), ("qualification.json", "x"*9000),
-                            ("qualification.json", "[]")]:
+        self.assertEqual(receipts.decode_receipt(self.archive()), self.receipt)
+        for blob in [self.archive(name="../qualification.json"),
+                     self.archive({**self.receipt, "schema": 1}),
+                     self.archive({"oversize": "x"*9000}),
+                     self.archive([]), self.archive({**self.receipt, "extra": True})]:
             with self.assertRaises(ValueError):
-                receipts.decode_receipt(archive(name, value))
+                receipts.decode_receipt(blob)
+
+    def lookup(self, answers):
+        with patch.dict("os.environ", {"GITHUB_EVENT_NAME": "push",
+                                      "GITHUB_REF": "refs/heads/main",
+                                      "GITHUB_REPOSITORY": "example/repo"}):
+            with patch.object(receipts, "git", side_effect=["commit " + self.base + " " + self.head, self.tree]), \
+                 patch.object(receipts, "api", side_effect=answers) as api:
+                result = receipts.find_merge_receipt(self.base, "commit", "focused")
+                self.assertIn("actions/workflows/kernel.yml/runs?", api.call_args_list[0].args[1])
+                return result
+
+    def artifacts(self, name="gir-qualification-v2-1"):
+        return json.dumps({"artifacts": [{"name": name, "expired": False, "id": 42}]}).encode()
 
     def test_successful_merge_lookup(self):
-        data = io.BytesIO()
-        with zipfile.ZipFile(data, "w") as archive:
-            archive.writestr("qualification.json", json.dumps(self.receipt))
-        answers = [json.dumps({"workflow_runs": []}).encode(),
-                   json.dumps({"workflow_runs": [self.run]}).encode(),
-                   json.dumps({"artifacts": [{"name": "gir-qualification-1",
-                                              "expired": False, "id": 42}]}).encode(),
-                   data.getvalue(), json.dumps({"jobs": self.jobs}).encode()]
-        with patch.dict("os.environ", {"GITHUB_EVENT_NAME": "push",
-                                      "GITHUB_REF": "refs/heads/main",
-                                      "GITHUB_REPOSITORY": "example/repo"}):
-            with patch.object(receipts, "git", side_effect=["commit " + self.base + " " + self.head, self.tree]), \
-                 patch.object(receipts, "api", side_effect=answers):
-                self.assertEqual(receipts.find_merge_receipt(self.base, "commit", "focused"), self.receipt)
+        answers = [json.dumps({"workflow_runs": [self.run]}).encode(), self.artifacts(),
+                   self.archive(), json.dumps({"jobs": self.jobs}).encode()]
+        self.assertEqual(self.lookup(answers), self.receipt)
 
     def test_unavailable_candidate_does_not_hide_valid_receipt(self):
-        data = io.BytesIO()
-        with zipfile.ZipFile(data, "w") as archive:
-            archive.writestr("qualification.json", json.dumps(self.receipt))
         stale = {**self.run, "id": 11}
         listing = json.dumps({"workflow_runs": [stale, self.run]}).encode()
-        artifacts = json.dumps({"artifacts": [{"name": "gir-qualification-1",
-                                               "expired": False, "id": 42}]}).encode()
-        answers = [OSError("full workflow unavailable"), listing,
-                   artifacts, OSError("stale receipt unavailable"),
-                   artifacts, data.getvalue(), json.dumps({"jobs": self.jobs}).encode()]
-        with patch.dict("os.environ", {"GITHUB_EVENT_NAME": "push",
-                                      "GITHUB_REF": "refs/heads/main",
-                                      "GITHUB_REPOSITORY": "example/repo"}):
-            with patch.object(receipts, "git", side_effect=["commit " + self.base + " " + self.head, self.tree]), \
-                 patch.object(receipts, "api", side_effect=answers):
-                self.assertEqual(receipts.find_merge_receipt(self.base, "commit", "focused"), self.receipt)
+        self.assertEqual(self.lookup([listing, self.artifacts(), OSError("stale receipt"),
+                                      self.artifacts(), self.archive(),
+                                      json.dumps({"jobs": self.jobs}).encode()]), self.receipt)
+
+    def test_obsolete_receipts_are_not_authoritative(self):
+        listing = json.dumps({"workflow_runs": [self.run]}).encode()
+        self.assertIsNone(self.lookup([listing, self.artifacts("gir-qualification-1")]))
+        self.assertIsNone(self.lookup([listing, self.artifacts(),
+                                       self.archive({**self.receipt, "schema": 1})]))
 
     def test_no_reuse_for_unqualified_push(self):
         with patch.dict("os.environ", {"GITHUB_EVENT_NAME": "push",
@@ -225,9 +221,7 @@ class ReceiptTests(unittest.TestCase):
             with patch.object(receipts, "git", return_value="commit wrong head"), patch.object(receipts, "api") as api:
                 self.assertIsNone(receipts.find_merge_receipt(self.base, "commit", "focused"))
                 api.assert_not_called()
-            with patch.object(receipts, "git", side_effect=["commit " + self.base + " " + self.head, self.tree]), \
-                 patch.object(receipts, "api", side_effect=OSError("unavailable")):
-                self.assertIsNone(receipts.find_merge_receipt(self.base, "commit", "focused"))
+        self.assertIsNone(self.lookup(OSError("unavailable")))
 
 
 if __name__ == "__main__":

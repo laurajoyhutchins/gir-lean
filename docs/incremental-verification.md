@@ -73,8 +73,12 @@ Its always-running `GIR verification` job accepts only a successful scope
 and the selected successful kernel job (or the deliberate static/reused
 route with both kernel jobs skipped). Missing, failed, or cancelled required
 work fails the gate. Require this check on main in GitHub branch rules.
-Historical focused receipts remain recognizable by their original workflow
-and job name; new focused receipts identify the incremental job in the
-unified workflow. Both replay modes export the prepared-counter complexity
+Qualification receipts use schema 2 and the single unified workflow.
+Both the selected kernel job and the final verification gate must succeed.
+The rollout fully qualifies the migration tree and issues a fresh schema-2
+receipt and evidence bank. Earlier schema-1 artifacts remain immutable
+historical records, not live qualification authority. Outstanding branches
+must qualify once under the new workflow; obsolete receipts are not
+converted by relabeling them or accepted through compatibility code. Both replay modes export the prepared-counter complexity
 profile from the qualified environment. The branch rule itself must be
 configured separately by a repository administrator.

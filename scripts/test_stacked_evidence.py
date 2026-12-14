@@ -11,13 +11,15 @@ class ParentBankTests(unittest.TestCase):
     def test_parent_provenance(self):
         repo = 'owner/repo'
         parent, tree = 'a'*40, 'b'*40
-        receipt = dict(schema=1, mode='full', run_id=7, attempt=1,
+        receipt = dict(schema=2, mode='full', run_id=7, attempt=1, commit='d'*40,
                        base='c'*40, head=parent, tree=tree)
         run = dict(id=7, run_attempt=1, head_sha=parent, event='pull_request',
                    path='.github/workflows/kernel.yml', status='completed',
                    conclusion='success', head_repository={'full_name':repo})
-        jobs = [{'name':'kernel','status':'completed','conclusion':'success'}]
-        artifacts = [{'name':'gir-qualification-1','id':8,'expired':False},
+        jobs = [{'name':'kernel','status':'completed','conclusion':'success'},
+                {'name':'incremental','status':'completed','conclusion':'skipped'},
+                {'name':'GIR verification','status':'completed','conclusion':'success'}]
+        artifacts = [{'name':'gir-qualification-v2-1','id':8,'expired':False},
                      {'name':'gir-replay-cache-1','id':9,'expired':False}]
         def try_bank(run=run, receipt=receipt, jobs=jobs, artifacts=artifacts):
             blob = io.BytesIO()
@@ -26,14 +28,12 @@ class ParentBankTests(unittest.TestCase):
             def api(_repo, path):
                 if 'actions/workflows/kernel.yml/' in path:
                     return json.dumps({'workflow_runs':[run]})
-                if 'actions/workflows/' in path:
-                    return json.dumps({'workflow_runs':[]})
                 if path.endswith('/zip'):
                     return blob.getvalue()
                 if '/jobs?' in path:
                     return json.dumps({'jobs':jobs})
                 return json.dumps({'artifacts':artifacts})
-            with patch('girtools.stacked_evidence.api', side_effect=api):
+            with patch('girtools.receipts.api', side_effect=api):
                 return find_parent_bank(repo,parent,tree)
         self.assertEqual(try_bank(),(7,'gir-replay-cache-1'))
         self.assertIsNone(try_bank(receipt={**receipt,'tree':'d'*40}))
@@ -41,6 +41,8 @@ class ParentBankTests(unittest.TestCase):
         self.assertIsNone(try_bank(run={**run,'head_repository':{'full_name':'fork/repo'}}))
         self.assertIsNone(try_bank(jobs=[{**jobs[0],'conclusion':'skipped'}]))
         self.assertIsNone(try_bank(artifacts=artifacts[:1]))
+        self.assertIsNone(try_bank(receipt={**receipt,'schema':1}))
+        self.assertIsNone(try_bank(jobs=jobs[:2]))
 
 
 if __name__ == '__main__':
