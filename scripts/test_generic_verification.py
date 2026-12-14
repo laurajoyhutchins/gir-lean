@@ -86,6 +86,15 @@ class GenericIntegration(unittest.TestCase):
             self.assertEqual(comparison["counts"]["missing-primary"], 0)
             self.assertEqual(sum(comparison["counts"].values()), 3)
             self.assertEqual(comparison["lake_only_primary_artifacts"], [])
+            workspace_report = json.loads((root / ".lake/full/lake-workspace-comparison.json").read_text())
+            self.assertEqual(workspace_report["lake_module_count"], 3)
+            self.assertEqual(workspace_report["replay_module_count"], 3)
+            self.assertEqual(workspace_report["lake_only_modules"], [])
+            # The replay intentionally enforces a stricter warning policy.
+            for row in workspace_report["modules"].values():
+                self.assertEqual(row["differences"], ["options"])
+                self.assertEqual(row["lake_candidates"][0]["options"], {})
+
             write("Example/Basic.lean", "axiom bad : False\ndef f (n : Nat) := 1 + n\n")
             commit()
             qualify("bad-axiom", check=False)
