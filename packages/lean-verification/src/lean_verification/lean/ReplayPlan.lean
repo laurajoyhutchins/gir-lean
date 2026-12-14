@@ -1,4 +1,5 @@
 import Lean.Data.Json
+import Lean.Elab.Import
 import Std
 open Lean
 
@@ -239,12 +240,510 @@ def dispatch (j : Json) : Except String Json := do
     | .ok r => return toJson (validReceipt r key kind name required allowed)
   | _ => throw "unknown verification operation"
 
+/-! Native on-disk evidence operations. The caller is responsible for only
+publishing after qualification. Banks and their parent directories are trusted
+and must not have concurrent writers. A missing or corrupt entry is a miss. -/
+
+private def checked {α : Type} (value : Except String α) : IO α :=
+  match value with
+  | .ok x => pure x
+  | .error e => throw (IO.userError e)
+
+private def field (j : Json) (k : String) : IO String :=
+  checked ((j.getObjVal? k).bind Json.getStr?)
+
+private def safeFilename (s : String) : Bool :=
+  !s.isEmpty && s != "." && s != ".." && s != "receipt.json" &&
+    s.toList.all (fun c => decide (c != '/' ∧ c != '\\' ∧ c != Char.ofNat 0))
+
+private def requireType (p : System.FilePath) (kind : IO.FS.FileType) : IO Unit := do
+  unless (← p.symlinkMetadata).type == kind do
+    throw (IO.userError s!"unexpected evidence file type: {p}")
+
+private def runUtility (cmd : String) (args : Array String) : IO String := do
+  let result ← IO.Process.output {cmd, args}
+  unless result.exitCode == 0 do
+    throw (IO.userError s!"{cmd} failed: {result.stderr}")
+  return result.stdout
+
+/-- SHA-256 is supplied by the system utility, not Lean's noncryptographic
+hash function. No shell is involved; file names are passed as arguments. -/
+def fileDigest (p : System.FilePath) : IO String := do
+  requireType p .file
+  let output ← runUtility "sha256sum" #["--zero", "--", p.toString]
+  let hash := String.ofList (output.toList.take 64)
+  unless isDigest hash do throw (IO.userError "invalid SHA-256 utility output")
+  return hash
+
+private def copyPayload (source destination : System.FilePath) : IO Unit := do
+  requireType source .file
+  let input ← IO.FS.Handle.mk source .read
+  let output ← IO.FS.Handle.mk destination .write
+  repeat
+    let bytes ← input.read 65536
+    if bytes.isEmpty then break
+    output.write bytes
+  output.flush
+
+private def filesJson (files : List (String × String)) : Json :=
+  Json.mkObj (files.map fun (n, h) => (n, toJson h))
+
+private def receiptJson (r : Receipt) : Json :=
+  Json.mkObj [("schema", toJson r.schema), ("key", toJson r.key),
+    ("kind", toJson r.kind), ("name", toJson r.name), ("files", filesJson r.files)]
+
+structure EvidenceRequest where
+  bank : System.FilePath
+  key : String
+  kind : String
+  name : String
+  required : List String
+  allowed : List String
+
+private def readEvidenceRequest (j : Json) : IO EvidenceRequest := do
+  let bank : System.FilePath := ⟨← field j "bank"⟩
+  let key ← field j "key"
+  unless isDigest key do throw (IO.userError "invalid evidence key")
+  let kind ← field j "kind"
+  let name ← field j "name"
+  let required ← checked (readList j "required")
+  let allowed ← checked (readList j "allowed")
+  unless (required ++ allowed).all safeFilename do
+    throw (IO.userError "invalid evidence payload name")
+  return ⟨bank, key, kind, name, required, allowed⟩
+
+/-- Validate the directory, exact inventory, receipt and every payload digest.
+No unchecked file is returned as reusable evidence. -/
+def lookupEvidence (req : EvidenceRequest) : IO (Option Receipt) := do
+  try
+    let entry := req.bank / req.key
+    requireType entry .dir
+    let receiptPath := entry / "receipt.json"
+    requireType receiptPath .file
+    let r ← checked ((Json.parse (← IO.FS.readFile receiptPath)).bind readReceipt)
+    unless validReceipt r req.key req.kind req.name req.required req.allowed do
+      return none
+    let filenames := r.files.map Prod.fst
+    unless filenames.all safeFilename do return none
+    let actual := (← entry.readDir).toList.map (·.fileName)
+    let expected := "receipt.json" :: filenames
+    unless actual.length == expected.length &&
+        actual.all (fun f => decide (f ∈ expected)) do return none
+    for (name, hash) in r.files do
+      unless (← fileDigest (entry / name)) == hash do return none
+    return some r
+  catch _ => return none
+
+private def removeEntry (p : System.FilePath) : IO Unit := do
+  let info ← try some <$> p.symlinkMetadata catch _ => pure none
+  if let some info := info then
+    if info.type == .dir then IO.FS.removeDirAll p
+    else IO.FS.removeFile p
+
+/-- Stage all bytes inside the writable bank, then rename into place.
+A failed stage cannot replace an existing entry. If interrupted during
+replacement, the missing entry must be qualified again. -/
+def publishEvidence (req : EvidenceRequest)
+    (payloads : List (String × System.FilePath)) : IO Receipt := do
+  let names := payloads.map Prod.fst
+  unless names.all safeFilename &&
+      (Std.HashSet.ofList names).size == names.length &&
+      req.required.all (fun n => decide (n ∈ names)) &&
+      names.all (fun n => decide (n ∈ req.allowed)) do
+    throw (IO.userError "invalid evidence payload inventory")
+  IO.FS.createDirAll req.bank
+  let temp ← runUtility "mktemp" #["-d", "--", (req.bank / ".stage-XXXXXXXX").toString]
+  let stage : System.FilePath := ⟨String.ofList (temp.toList.reverse.dropWhile (· == '\n') |>.reverse)⟩
+  try
+    let mut files := []
+    for (name, source) in payloads do
+      let dest := stage / name
+      copyPayload source dest
+      files := (name, ← fileDigest dest) :: files
+    let receipt : Receipt := ⟨1, req.key, req.kind, req.name, files.reverse⟩
+    IO.FS.writeFile (stage / "receipt.json") ((receiptJson receipt).compress ++ "\n")
+    let target := req.bank / req.key
+    removeEntry target
+    IO.FS.rename stage target
+    return receipt
+  finally
+    removeEntry stage
+
+/-- Restore only an entry whose current receipt still matches the previously
+observed hashes. Independently hash the copied bytes before success. -/
+def restoreEvidence (req : EvidenceRequest) (expected : Json)
+    (destination : System.FilePath) : IO Unit := do
+  let some r ← lookupEvidence req | throw (IO.userError "missing or corrupt restore evidence")
+  unless (filesJson r.files).compress == expected.compress do
+    throw (IO.userError "receipt changed before restore")
+  IO.FS.createDirAll destination
+  requireType destination .dir
+  for (name, hash) in r.files do
+    let dest := destination / name
+    let occupied ← try
+      let _ ← dest.symlinkMetadata
+      pure true
+    catch _ => pure false
+    if occupied then
+      throw (IO.userError "restore destination already exists")
+    copyPayload (req.bank / req.key / name) dest
+    unless (← fileDigest dest) == hash do
+      throw (IO.userError "replay artifact changed during restore")
+
+/-! Bounded native replay scheduler. Each job is either a fresh kernel
+process or a checked artifact restore. No dependent is released before all
+its prerequisites complete successfully. -/
+
+structure ReplayJob where
+  step : Step
+  weight : Nat
+  action : IO String
+
+def readyJob (known : List String) (step : Step) : Bool :=
+  step.2.all (fun d => decide (d ∈ known))
+
+theorem readyJob_correct (known : List String) (s : Step) :
+    readyJob known s = true ↔ ∀ d ∈ s.2, d ∈ known := by
+  simp [readyJob, List.all_eq_true]
+
+private def badOutput (output : String) : Bool :=
+  let containsText := fun (needle : String) => (output.splitOn needle).length > 1
+  containsText "sorryAx" || containsText "PANIC" || containsText "invalid index" ||
+    (output.splitOn "\n").any (fun line =>
+      (line.splitOn "declaration uses").length > 1 && (line.splitOn "sorry").length > 1)
+
+private def freshReplay (j : Json) : IO String := do
+  let source ← field j "source"
+  let sourceRoot ← field j "source_root"
+  let options ← checked (readList j "options")
+  let target : System.FilePath := ⟨← field j "target"⟩
+  if let some parent := target.parent then IO.FS.createDirAll parent
+  let result ← IO.Process.output {
+    cmd := "lean"
+    args := (#["--root=" ++ sourceRoot] ++ options.toArray ++ #["-o", target.toString, source]) }
+  let output := result.stdout ++ result.stderr
+  unless result.exitCode == 0 && !badOutput output do
+    throw (IO.userError s!"fresh kernel replay failed: {source}\n{output}")
+  requireType target .file
+  return output
+
+private def readReplayJob (j : Json) : IO ReplayJob := do
+  let key ← field j "key"
+  let deps ← checked (readList j "deps")
+  let weight ← checked ((j.getObjVal? "weight").bind Json.getNat?)
+  let mode ← field j "mode"
+  let action : IO String ← match mode with
+    | "fresh" => pure (freshReplay j)
+    | "restore" => do
+      let req ← readEvidenceRequest (Json.mkObj
+        (("key", toJson (← field j "receipt_key")) ::
+          (← checked j.getObj?).toList.filter (fun p => p.1 != "key")))
+      let files ← checked (j.getObjVal? "files")
+      let destination : System.FilePath := ⟨← field j "destination"⟩
+      pure (do
+        restoreEvidence req files destination
+        return "")
+    | _ => throw (IO.userError "unknown replay job mode")
+  return ⟨(key, deps), weight, action⟩
+
+private abbrev RunningJob := Task (Except IO.Error (String × String))
+
+private def drainJobs (running : List RunningJob) : IO Unit := do
+  for t in running do
+    let _ ← IO.wait t
+
+/-- Longest downstream path using the observed weights. This affects only
+priority, never eligibility or qualification. -/
+private def prioritized (jobs : List ReplayJob) (order : List Step) : List ReplayJob := Id.run do
+  let table := Std.HashMap.ofList (jobs.map fun j => (j.step.1, j))
+  let mut tails : Std.HashMap String Nat := {}
+  let mut scores : Std.HashMap String Nat := {}
+  for step in order.reverse do
+    if let some job := table[step.1]? then
+      let score := job.weight + tails.getD step.1 0
+      scores := scores.insert step.1 score
+      for dep in step.2 do
+        tails := tails.insert dep (max (tails.getD dep 0) score)
+  return jobs.mergeSort fun a b =>
+    let x := scores.getD a.step.1 0
+    let y := scores.getD b.step.1 0
+    if x == y then a.step.1 ≤ b.step.1 else x ≥ y
+
+/-- Wait for a finished job, then observe all other already finished jobs.
+On failure, drain outstanding work and never dispatch a new dependent. -/
+private def awaitJobs (running : List RunningJob) :
+    IO (List (String × String) × List RunningJob) := do
+  match running with
+  | [] => throw (IO.userError "replay scheduler stalled")
+  | t :: ts =>
+    let (first, rest) ← IO.waitAny' (t :: ts)
+    let mut completed := [first]
+    let mut active := []
+    for task in rest do
+      if ← IO.hasFinished task then
+        completed := (← IO.wait task) :: completed
+      else
+        active := task :: active
+    let mut successful := []
+    for result in completed do
+      match result with
+      | .ok v => successful := v :: successful
+      | .error e =>
+        drainJobs active
+        throw e
+    return (successful, active)
+
+def runReplay (jobs : List ReplayJob) (limit : Nat) : IO (List String) := do
+  if limit == 0 then throw (IO.userError "replay worker count must be positive")
+  let order ← checked (topological (jobs.map (·.step)))
+  let mut pending := prioritized jobs order
+  let mut running : List RunningJob := []
+  let mut known : List String := []
+  while !pending.isEmpty || !running.isEmpty do
+    while running.length < limit do
+      let some job := pending.find? (fun j => readyJob known j.step) | break
+      pending := pending.filter (fun j => j.step.1 != job.step.1)
+      IO.eprintln s!"Starting native replay: {job.step.1}"
+      let task ← IO.asTask (do
+        let log ← job.action
+        return (job.step.1, log)) Task.Priority.dedicated
+      running := task :: running
+    let (completed, active) ← awaitJobs running
+    running := active
+    for (name, log) in completed do
+      if !log.isEmpty then IO.eprintln log
+      IO.eprintln s!"Completed native replay: {name}"
+      known := name :: known
+  let completed := known.reverse
+  let byName := Std.HashMap.ofList order
+  let steps := completed.map fun n => (n, byName.getD n [])
+  unless checkOrder [] steps && completed.length == order.length do
+    throw (IO.userError "invalid completed replay trace")
+  return completed
+
+
+/-! Source inventory and import parsing. Scope selection remains a policy of
+the caller; the native observer does not infer mathematical acceptance roots. -/
+
+private def nulFields (text : String) : List String :=
+  (text.splitOn (String.singleton (Char.ofNat 0))).filter (! ·.isEmpty)
+
+private def gitOutput (root : System.FilePath) (args : Array String) : IO String := do
+  let result ← IO.Process.output {cmd := "git", args, cwd := some root}
+  unless result.exitCode == 0 do
+    throw (IO.userError s!"git inventory failed: {result.stderr}")
+  return result.stdout
+
+private def safeRelative (name : String) : Bool :=
+  !name.isEmpty && !(System.FilePath.mk name).isAbsolute &&
+    (name.splitOn "/").all (fun n => !n.isEmpty && n != "." && n != "..") &&
+    !name.contains (Char.ofNat 0)
+
+private partial def walkInputs (root : System.FilePath) (relativeDir : String)
+    (skip : List String) : IO (List String) := do
+  let directory := if relativeDir.isEmpty then root else root / relativeDir
+  let mut files := []
+  for entry in ← directory.readDir do
+    let name := entry.fileName
+    let relative := if relativeDir.isEmpty then name else relativeDir ++ "/" ++ name
+    let kind := (← entry.path.symlinkMetadata).type
+    if kind == .dir then
+      unless skip.contains name do
+        files := files ++ (← walkInputs root relative skip)
+    else if kind == .symlink then
+      -- Reject redirected directories; selected files are checked separately.
+      if ← entry.path.isDir then
+        unless skip.contains name do
+          throw (IO.userError s!"symlink in verification input tree: {relative}")
+      else
+        files := relative :: files
+    else
+      files := relative :: files
+  return files
+
+def observeInventory (root : System.FilePath) (hosted : Bool)
+    (skip : List String) : IO Json := do
+  requireType root .dir
+  let dirty ← if hosted then
+    gitOutput root #["status", "--porcelain", "--untracked-files=all", "-z"]
+  else
+    gitOutput root #["ls-files", "--others", "--exclude-standard", "-z"]
+  unless dirty.isEmpty do
+    throw (IO.userError "checkout contains uncommitted or untracked verification inputs")
+  let tracked := nulFields (← gitOutput root #["ls-files", "-z"])
+  unless tracked.all safeRelative do throw (IO.userError "invalid tracked input path")
+  let inventory ← walkInputs root "" skip
+  return Json.mkObj [("tracked", toJson tracked), ("inventory", toJson inventory)]
+
+/-- Hash in batches to avoid a subprocess per source file. The canonical
+path and ordinary-file checks precede hashing. The utility must return
+exactly one digest for each supplied path, in argument order. -/
+def captureHashes (root : System.FilePath) (paths : List String) : IO Json := do
+  requireType root .dir
+  let mut pending := paths
+  let mut records := []
+  while !pending.isEmpty do
+    let batch := pending.take 128
+    pending := pending.drop 128
+    let mut absolute := []
+    for name in batch do
+      unless safeRelative name do throw (IO.userError "invalid input path")
+      let p := root / name
+      requireType p .file
+      unless (← IO.FS.realPath p) == p do
+        throw (IO.userError s!"redirected verification input: {p}")
+      absolute := absolute ++ [p.toString]
+    let result ← runUtility "sha256sum" (#["--zero", "--"] ++ absolute.toArray)
+    let fields := nulFields result
+    unless fields.length == batch.length do
+      throw (IO.userError "incomplete file digest inventory")
+    for (name, (path, field)) in batch.zip (absolute.zip fields) do
+      let hash := String.ofList (field.toList.take 64)
+      unless isDigest hash && field == hash ++ "  " ++ path do
+        throw (IO.userError "invalid file digest inventory")
+      records := (name, toJson hash) :: records
+  return Json.mkObj records
+
+/-- Parse the actual captured text using the pinned Lean grammar, not a
+line-oriented approximation. Preserve every explicitly imported module. -/
+def parseHeaders (rows : Array Json) : IO Json := do
+  let mut result := []
+  for row in rows do
+    let name ← field row "name"
+    let source ← field row "source"
+    let (header, _, messages) ← Lean.Parser.parseHeader (Lean.Parser.mkInputContext source name)
+    if messages.hasErrors then
+      for msg in messages.toList do
+        IO.eprintln (← msg.toString)
+      throw (IO.userError s!"invalid Lean import header: {name}")
+    let imports := (Lean.Elab.HeaderSyntax.imports header (includeInit := false)).map
+      (fun i => i.module.toString)
+    result := (name, toJson imports) :: result
+  return Json.mkObj result
+
+/-! External package preparation and compiled header inspection. The
+existing host retains the portable evidence key encoding and stat memo. -/
+
+private def asciiDigit (c : Char) : Bool := decide ('0' ≤ c ∧ c ≤ '9')
+private def asciiLetter (c : Char) : Bool :=
+  decide (('a' ≤ c ∧ c ≤ 'z') ∨ ('A' ≤ c ∧ c ≤ 'Z'))
+private def validPackageName (s : String) : Bool :=
+  !s.isEmpty && s.toList.all (fun c => asciiDigit c || asciiLetter c || c == '_' || c == '-')
+private def validRevision (s : String) : Bool :=
+  s.length == 40 && s.toList.all (fun c => asciiDigit c || decide ('a' ≤ c ∧ c ≤ 'f'))
+private def validModuleName (s : String) : Bool :=
+  (s.splitOn ".").all fun part =>
+    match part.toList with
+    | [] => false
+    | c :: cs => (asciiLetter c || c == '_') &&
+      cs.all (fun d => asciiLetter d || asciiDigit d || d == '_')
+
+/-- Observe pinned package worktrees with the same JSON record shape as
+the host. Reject unexpected checkout locations before invoking Git. -/
+def observePackages (root : System.FilePath) : IO Json := do
+  let lock ← checked (Json.parse (← IO.FS.readFile (root / "lake-manifest.json")))
+  unless (← field lock "packagesDir") == ".lake/packages" do
+    throw (IO.userError "unexpected Lake package directory")
+  let packages ← checked ((lock.getObjVal? "packages").bind Json.getArr?)
+  let mut seen : Std.HashSet String := {}
+  let mut results := []
+  for pkg in packages do
+    let name ← field pkg "name"
+    let rev ← field pkg "rev"
+    unless (← field pkg "type") == "git" && validPackageName name && !seen.contains name &&
+        validRevision rev do throw (IO.userError s!"unsupported or unpinned dependency: {name}")
+    seen := seen.insert name
+    let path := root / ".lake/packages" / name
+    requireType path .dir
+    unless (← IO.FS.realPath path) == path do
+      throw (IO.userError s!"redirected package checkout: {name}")
+    let status ← gitOutput path #["status", "--porcelain=v2", "--branch", "--untracked-files=no"]
+    let lines := (status.splitOn "\n").filter (! ·.isEmpty)
+    let heads := lines.filterMap fun line =>
+      if line.startsWith "# branch.oid " then
+        some (String.ofList (line.toList.drop 13))
+      else none
+    let [head] := heads | throw (IO.userError s!"missing dependency HEAD: {name}")
+    let actualRoot ← gitOutput path #["rev-parse", "--show-toplevel"]
+    let own := actualRoot == path.toString ++ "\n"
+    let clean := lines.all (·.startsWith "# ")
+    results := (name, Json.mkObj [("expected", toJson rev), ("head", toJson head),
+      ("own_worktree", toJson own), ("clean", toJson clean), ("package", pkg)]) :: results
+  return Json.mkObj results
+
+/-- Invoke the actual pinned Lake tool, without a shell or an inferred target. -/
+def prepareExternal (root : System.FilePath) (roots : List String) : IO Unit := do
+  unless roots.all validModuleName do throw (IO.userError "invalid external root")
+  unless roots.isEmpty do
+    let output ← IO.Process.output {cmd := "lake", cwd := some root,
+      args := #["--rehash", "build"] ++ (roots.map (fun n => "+" ++ n ++ ":olean")).toArray}
+    if !output.stdout.isEmpty then IO.eprintln output.stdout
+    if !output.stderr.isEmpty then IO.eprintln output.stderr
+    unless output.exitCode == 0 do throw (IO.userError "external Lake preparation failed")
+
+/-- Use the pinned Lean path resolver and compiled module reader directly.
+Do not elaborate package source to infer external imports. -/
+def compiledHeaders (names search : List String) : IO Json := do
+  let searchPath : Lean.SearchPath := search.map System.FilePath.mk
+  let mut rows := []
+  for name in names do
+    unless validModuleName name do throw (IO.userError "invalid compiled module name")
+    let mod := (name.splitOn ".").foldl Name.str Name.anonymous
+    let some path ← Lean.SearchPath.findWithExt searchPath "olean" mod
+      | throw (IO.userError s!"unresolved compiled module: {name}")
+    requireType path .file
+    unless (← IO.FS.realPath path) == path do
+      throw (IO.userError s!"redirected compiled module: {name}")
+    let (data, _) ← readModuleData path
+    let imports := data.imports.map (fun i => i.module.toString)
+    rows := (name, Json.mkObj [("path", toJson path.toString),
+      ("imports", toJson imports)]) :: rows
+  return Json.mkObj rows
+
+def dispatchIO (j : Json) : IO Json := do
+  let op := (j.getObjVal? "operation").bind Json.getStr?
+  match op with
+  | .ok "lookup" =>
+    let result ← lookupEvidence (← readEvidenceRequest j)
+    return match result with
+      | some r => filesJson r.files
+      | none => Json.null
+  | .ok "publish" =>
+    let req ← readEvidenceRequest j
+    let obj ← checked ((j.getObjVal? "payloads").bind Json.getObj?)
+    let paths ← checked (obj.toList.mapM fun (n, v) => do
+      return (n, (⟨← v.getStr?⟩ : System.FilePath)))
+    return filesJson (← publishEvidence req paths).files
+  | .ok "restore" =>
+    restoreEvidence (← readEvidenceRequest j)
+      (← checked (j.getObjVal? "files")) ⟨← field j "destination"⟩
+    return toJson true
+  | .ok "replay" =>
+    let rows ← checked ((j.getObjVal? "jobs").bind Json.getArr?)
+    let jobs ← rows.toList.mapM readReplayJob
+    let workers ← checked ((j.getObjVal? "workers").bind Json.getNat?)
+    return toJson (← runReplay jobs workers)
+  | .ok "inventory" =>
+    let root : System.FilePath := ⟨← field j "root"⟩
+    let hosted ← checked ((j.getObjVal? "hosted").bind Json.getBool?)
+    observeInventory root hosted (← checked (readList j "skip"))
+  | .ok "hashes" =>
+    captureHashes ⟨← field j "root"⟩ (← checked (readList j "paths"))
+  | .ok "headers" =>
+    parseHeaders (← checked ((j.getObjVal? "sources").bind Json.getArr?))
+  | .ok "packages" => observePackages ⟨← field j "root"⟩
+  | .ok "prepare-external" =>
+    prepareExternal ⟨← field j "root"⟩ (← checked (readList j "roots"))
+    return toJson true
+  | .ok "compiled-headers" =>
+    compiledHeaders (← checked (readList j "names")) (← checked (readList j "search_paths"))
+  | .ok "hash" => return toJson (← fileDigest ⟨← field j "path"⟩)
+  | _ => checked (dispatch j)
+
 def run : IO Unit := do
   let line ← (← IO.getStdin).getLine
-  let result := (Json.parse line).bind dispatch
-  match result with
-  | .error e => throw (IO.userError e)
-  | .ok value => IO.println value.compress
+  let value ← dispatchIO (← checked (Json.parse line))
+  IO.println value.compress
 
 end LeanVerification
 

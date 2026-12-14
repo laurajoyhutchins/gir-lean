@@ -14,7 +14,7 @@ import subprocess
 from .resources import lake_command
 
 from .build import observe_dependencies, validate_dependency
-from .replay_cache import digest, file_hash, atomic_json, encode_record, decode_record
+from .replay_cache import digest, file_hash, atomic_json, encode_record, decode_record, native_executable, native_call
 RECEIPT = ".lean-verification-preparation.json"
 
 
@@ -33,6 +33,8 @@ def artifact_inventory(packages, names, memo=None, *, rehash=False):
     """Inventory the complete generated package build trees, not only root oleans."""
     memo = memo or {}
     records = {}
+    pending = {}
+    native = native_executable()
     for name in sorted(names):
         package = packages / name
         base = package / ".lake/build"
@@ -57,10 +59,21 @@ def artifact_inventory(packages, names, memo=None, *, rehash=False):
                         and re.fullmatch(r"[0-9a-f]{64}", old["sha256"])):
                     checksum = old["sha256"]
                 else:
+                    if native is not None:
+                        pending[key] = identity
+                        continue
                     checksum = file_hash(path)
                 if stamp(path.lstat()) != identity:
                     raise RuntimeError("package artifact changed during inventory: " + key)
                 records[key] = {"stamp": identity, "sha256": checksum}
+    if pending:
+        hashes = native_call(native, dict(operation="hashes", root=str(packages), paths=sorted(pending)))
+        if set(hashes) != set(pending):
+            raise RuntimeError("external artifact digest coverage mismatch")
+        for key, identity in pending.items():
+            if stamp((packages / key).lstat()) != identity:
+                raise RuntimeError("package artifact changed during inventory: " + key)
+            records[key] = {"stamp": identity, "sha256": hashes[key]}
     return records
 
 
@@ -160,6 +173,10 @@ class Preparation:
 
     def build(self, roots):
         if roots:
+            native = native_executable()
+            if native is not None:
+                native_call(native, dict(operation="prepare-external", root=str(self.root), roots=list(roots)))
+                return
             subprocess.run(lake_command("--rehash", "build",
                             *["+" + root + ":olean" for root in roots]),
                            cwd=self.root, check=True)

@@ -13,6 +13,10 @@ def git(path, *args):
 def observe_dependencies(root=Path.cwd()):
     """Observe the current checkout, never trust the lockfile alone."""
     root = Path(root).resolve()
+    from .replay_cache import native_executable, native_call
+    native = native_executable()
+    if native is not None:
+        return native_call(native, dict(operation="packages", root=str(root)))
     manifest = json.loads((root / "lake-manifest.json").read_text())
     packages = root / manifest["packagesDir"]
     if packages != root / ".lake/packages":

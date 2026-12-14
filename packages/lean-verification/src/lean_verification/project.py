@@ -1,5 +1,5 @@
 """Canonical logical module inventory and Lean import-header parsing."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 import re
 from .graph import reachable
@@ -69,6 +69,21 @@ class ModuleCatalog:
         if hashlib.sha256(data).hexdigest() != self.manifest.files.get(relative):
             raise RuntimeError("source changed after input capture: " + relative)
         return data.decode("utf-8")
+
+    def load_imports(self):
+        """Read captured bytes once and parse all headers in a single native call."""
+        from .replay_cache import native_executable, native_call
+        native = native_executable()
+        sources = {name: self.read_source(module.path) for name, module in self.modules.items()}
+        if native is None:
+            headers = {name: tuple(imports(source)) for name, source in sources.items()}
+        else:
+            headers = native_call(native, dict(operation="headers",
+                sources=[dict(name=name, source=source) for name, source in sources.items()]))
+            if set(headers) != set(self.modules):
+                raise RuntimeError("native import header coverage mismatch")
+        self.modules = {name: replace(module, imports=tuple(headers[name]))
+                        for name, module in self.modules.items()}
 
     def owned(self, *owners):
         return {name: module for name, module in self.modules.items() if module.owner in owners}
