@@ -12,13 +12,28 @@ SCHEMA = 1
 
 
 class Obligations:
-    def __init__(self, cache, graph, out, *, fresh=False):
-        self.directory = cache.directory / "obligations"
-        self.banks = tuple(bank / "obligations" for bank in cache.banks)
-        self.keys, self.graph, self.out = cache.keys, graph, out
-        self.fresh = fresh
-        self.history_limit = cache.history_limit
+    def __init__(self, cache=None, graph=None, out=None, *, fresh=False,
+                 directory=None, evidence_from=(), history_limit=1024):
+        if cache is not None:
+            directory, evidence_from, history_limit = (
+                cache.directory, cache.banks, cache.history_limit)
+        if directory is None or history_limit < 0:
+            raise ValueError("invalid obligation bank")
+        from pathlib import Path
+        directory = Path(directory).resolve()
+        self.directory = directory / "obligations"
+        self.banks = tuple(p / "obligations" for p in dict.fromkeys(
+            [directory, *(Path(p).resolve() for p in evidence_from)]))
+        self.fresh, self.history_limit = fresh, history_limit
         self.pending, self.results, self.objects = {}, {}, {}
+        self.keys, self.graph, self.out = {}, {}, None
+        if cache is not None:
+            self.bind_objects(cache, graph, out)
+
+    def bind_objects(self, cache, graph, out):
+        if self.out is not None or cache.directory / "obligations" != self.directory:
+            raise ValueError("invalid object binding")
+        self.keys, self.graph, self.out = cache.keys, graph, out
 
     def object_identity(self, module):
         if module not in self.objects:
@@ -54,9 +69,15 @@ class Obligations:
             return None
 
     def run(self, name, roots, check):
+        return self.run_key(name, self.identity(name, roots), check)
+
+    def run_input(self, name, inputs, check):
+        key = digest({"schema": SCHEMA, "name": name, "inputs": inputs})
+        return self.run_key(name, key, check)
+
+    def run_key(self, name, key, check):
         if name in self.results:
             raise ValueError("duplicate auxiliary obligation: " + name)
-        key = self.identity(name, roots)
         receipt = None
         if not self.fresh:
             for bank in self.banks:

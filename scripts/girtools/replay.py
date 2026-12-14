@@ -87,7 +87,7 @@ def isolated_env(out, external_path):
     return env
 
 
-def main(default_cache=None):
+def main(default_cache=None, static_checks=False):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", type=Path, default=default_cache)
     parser.add_argument("--fresh", action="store_true", help="ignore receipts but seed the cache after successful replay")
@@ -113,7 +113,18 @@ def main(default_cache=None):
     if jobs < 1:
         raise ValueError("GIR_REPLAY_JOBS must be positive")
     project = Project()
-    validate(project)
+    obligations = (Obligations(directory=args.cache, evidence_from=args.evidence_from,
+                               history_limit=args.history_limit, fresh=args.fresh)
+                   if args.cache is not None else None)
+    preflight = None
+    if static_checks:
+        from .preflight import Preflight
+        if obligations is None:
+            raise ValueError("incremental preflight requires an evidence bank")
+        preflight = Preflight(project, obligations)
+        preflight.run()
+    else:
+        validate(project)
     modules = project.qualification_modules()
     graph = project.graph(modules)
     order = topological_order(graph)
@@ -123,8 +134,12 @@ def main(default_cache=None):
                            if dep not in modules and dep.split(".")[0] not in {"Init", "Lean", "Std", "Lake"}})
         if external:
             subprocess.run(["lake", "--rehash", "build", *["+" + d + ":olean" for d in external]], check=True)
+    dependency_observations = None
+    if args.cache:
         from .build import check as check_dependencies
-        check_dependencies()
+        dependency_observations = check_dependencies(
+            receipts=obligations if preflight is not None else None,
+            context=preflight.tools if preflight is not None else None)
     cache = None
     if args.cache:
         cache = ReplayCache(args.cache, snapshot(project, modules, order),
@@ -167,7 +182,8 @@ def main(default_cache=None):
         print(f"Loaded {len(durations)} Lake timing estimates", flush=True)
         replay_graph(graph, check, jobs, durations)
         # Exact auxiliary evidence extends module evidence, not the kernel.
-        obligations = Obligations(cache, graph, out, fresh=args.fresh) if cache is not None else None
+        if obligations is not None:
+            obligations.bind_objects(cache, graph, out)
 
         def require(name, roots, check):
             return check() if obligations is None else obligations.run(name, roots, check)
@@ -209,6 +225,14 @@ def main(default_cache=None):
                 with args.complexity_out.open("x", encoding="utf-8") as stream:
                     json.dump(profile, stream, indent=2)
                     stream.write("\n")
+            if preflight is not None:
+                preflight.validate_current()
+            # Mutable external worktrees must still describe the same clean
+            # revisions at publication, even when a decision receipt was reused.
+            if dependency_observations is not None:
+                from .build import observe_dependencies
+                if observe_dependencies() != dependency_observations:
+                    raise RuntimeError("dependency checkout changed during qualification")
             if snapshot(project, modules, order) != cache.keys:
                 raise RuntimeError("replay inputs changed before publication")
             cache.publish(out)

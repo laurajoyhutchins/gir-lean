@@ -29,6 +29,7 @@ jobs:
           python3 scripts/test_qualification_scope.py
           python3 scripts/test_live_verification.py
           python3 scripts/test_obligations.py
+          python3 scripts/test_preflight.py
       - name: Classify complete change set
         id: classify
         env:
@@ -61,9 +62,6 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      - name: Verify mathematical dependency boundaries
-        run: |
-          python3 scripts/verify.py static
       - name: Enforce first-party source quality
         if: github.event_name == 'pull_request'
         run: python3 scripts/check_lean_quality.py --base HEAD^1
@@ -84,8 +82,6 @@ jobs:
         run: |
           python3 scripts/test_replay_cache.py
           python3 scripts/test_stacked_evidence.py
-      - name: Test Lean environment inspector
-        run: python3 scripts/verify.py inspector-test
       - name: Build standalone Lake package
         run: python3 scripts/verify.py build --log-dir "$RUNNER_TEMP"
       - name: Replay kernel checks and differential fixtures
@@ -94,13 +90,13 @@ jobs:
           GIR_BUILD_LOG: ${{ runner.temp }}/gir-build.log
         run: |
           set -o pipefail
-          python3 scripts/verify.py replay --fresh --cache "$RUNNER_TEMP/gir-replay-cache" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
+          python3 scripts/verify.py incremental --fresh --cache "$RUNNER_TEMP/gir-replay-cache" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
           python3 scripts/verify.py axioms "$RUNNER_TEMP/gir-build.log" "$RUNNER_TEMP/gir-replay.log"
       - name: Qualify the continuous local verifier with real Lean
         if: github.event_name == 'pull_request'
         run: |
           set -euo pipefail
-          if git diff --quiet HEAD^1 HEAD -- scripts/girtools/live.py scripts/test_live_verification.py scripts/verify.py scripts/girtools/replay.py scripts/girtools/obligations.py scripts/test_obligations.py; then
+          if git diff --quiet HEAD^1 HEAD -- scripts/girtools/live.py scripts/test_live_verification.py scripts/verify.py scripts/girtools/replay.py scripts/girtools/obligations.py scripts/test_obligations.py scripts/girtools/preflight.py scripts/girtools/build.py scripts/test_preflight.py; then
             echo "Continuous verifier unchanged; skipping dedicated smoke check."
             exit 0
           fi
@@ -117,9 +113,14 @@ jobs:
           assert state["current_status"] == "qualified", state
           assert state["verification"]["fresh_modules"] == 0, state
           assert state["verification"]["reused_modules"] > 0, state
-          assert state["verification"]["obligations"] == {
-              "executable-fixtures": "reused", "transitive-axioms": "reused",
-              "blueprint-links": "reused"}, state
+          checks = state["verification"]["obligations"]
+          assert all(checks[name] == "reused" for name in
+              ("executable-fixtures", "transitive-axioms", "blueprint-links")), state
+          assert checks["source-policy"] == "reused", state
+          assert all(value == "reused" for name, value in checks.items()
+                     if name.startswith(("static:", "dependency:"))), state
+          assert any(name.startswith("static:") for name in checks), state
+          assert any(name.startswith("dependency:") for name in checks), state
           profile = json.loads(Path(state["profile"]).read_text())
           assert profile["revision"] == state["snapshot_commit"]
           print("Actual Lean replay qualified the isolated snapshot using existing evidence.")

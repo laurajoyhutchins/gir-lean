@@ -151,3 +151,25 @@ Read-only banks and bounded history work as for module evidence. Cached timing
 output is historical evidence, not a new performance measurement. The trust
 model is unchanged; this is not authentication against a compromised runner.
 Static tests and external dependency checks remain mandatory.
+
+## Receipt-backed preflight
+
+Static source validation and each synthetic tooling/inspector test share the
+same obligation bank as replay. Tooling keys cover all scripts, pinned
+configuration, Python/Lean/Git identities, relevant environment and Git
+configuration. Source-policy keys additionally bind the actual Lean source
+inventory, vendor provenance, and frozen acceptance manifest. A mathematical
+edit invalidates source-policy evidence but not independent synthetic tests.
+Explicit static/inspector commands still run independently; full hosted
+qualification uses fresh incremental replay to seed all receipts in one pass.
+
+External dependencies use per-package qualification receipts bound to the
+lockfile entry and observed repository identity, current Git commit and
+tracked cleanliness. Git observations are always freshly obtained before
+reuse and rechecked before publication. We do not skip Git integrity probes
+or Lake's prerequisite build on the strength of a lockfile or receipt alone.
+This caches the validation decision, not the mutable filesystem itself.
+Changing the pinned dependency, dirtying its sources, or redirecting its
+checkout invalidates evidence or fails qualification. The cost of the live
+probes remains; no external preparation speedup is claimed. All receipts
+are published through one bank only after the qualification succeeds.

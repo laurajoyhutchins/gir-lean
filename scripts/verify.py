@@ -6,20 +6,18 @@ import os
 import tempfile
 from pathlib import Path
 import sys
-from girtools import acceptance, axioms, boundaries, build, focused, policy, project, replay, fixtures, vendor, inspection
+from girtools import acceptance, axioms, boundaries, build, focused, policy, project, replay, fixtures, vendor, inspection, preflight
 
 
 def static():
-    vendor.main()
-    deps, _ = boundaries.validate()
-    print(f"Validated dependency boundaries for {len(deps)} modules")
-    for name in ("test_project.py", "test_replay.py", "test_focused_targets.py", "test_acceptance_closure.py", "test_lean_quality.py", "test_live_verification.py", "test_obligations.py"):
-        subprocess.run([sys.executable, str(project.ROOT / "scripts" / name)], check=True)
+    preflight.validate_sources(project.Project())
+    for name in preflight.STATIC_TESTS:
+        preflight.run_test(project.ROOT, name)
 
 
 def inspector_tests():
-    for name in ("test_declaration_closure.py", "test_statement_inventory.py", "test_complexity_profile.py"):
-        subprocess.run([sys.executable, str(project.ROOT / "scripts" / name)], check=True)
+    for name in preflight.INSPECTOR_TESTS:
+        preflight.run_test(project.ROOT, name)
 
 
 def main():
@@ -70,9 +68,7 @@ def main():
         acceptance.summarize(catalog, roots, totals, nodes, output)
         acceptance.write_pruning_candidates(p, output, catalog, nodes)
     elif args.command == "incremental":
-        static()
-        inspector_tests()
-        replay.main(default_cache=project.ROOT / ".lake/gir-replay-cache")
+        replay.main(default_cache=project.ROOT / ".lake/gir-replay-cache", static_checks=True)
     elif args.command in {"build", "focused", "full"}:
         options = argparse.ArgumentParser(prog=f"verify.py {args.command}")
         options.add_argument("--log-dir", type=Path)
