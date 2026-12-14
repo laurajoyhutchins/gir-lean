@@ -97,3 +97,13 @@ interpreted header facts have separate driver identities, so old facts
 cannot authorize a different reader. Whole-environment fallback remains
 mandatory if precise compiled closure inspection fails. Native external
 identity construction is not yet a complete replacement for the host.
+
+The native closure-identity fold now computes the same SHA-256 keys as the
+host for the restricted canonical ASCII JSON domain of module names, package
+names and digest records. It requires a complete acyclic external graph,
+explicit core dependencies and root coverage. Unsupported encodings fail
+closed to the whole-environment fallback. The host still constructs the
+provider/header facts and preparation context and retains its stat memo.
+The native fold is tested against Python for byte-compatible keys and
+independent invalidation. Per-node system hashing is a transitional cost;
+it must be measured before making native external identity folding default.
