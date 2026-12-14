@@ -19,6 +19,27 @@ theorem theMachine_accepts : Accepts theMachine := by
   exact FinalAcceptance.accepts_of_runs wordCounter theMachine K d a c H G hH hG
     hwidth wordCounter_exact_above_width3 (fun F T S b h => hlower (encodeCNF F) T S b h)
 
+/-- Expose the composed time envelope for the same chosen machine before
+weakening it to arbitrary positive rational exponential rates. The two
+typed exponents are retained independently; this is not a bound on
+compiled peak storage. -/
+theorem theMachine_split_time_envelope :
+    ∃ (K d a c : Nat) (H G : Nat → Nat),
+      SublinearExponent H ∧ SublinearExponent G ∧
+      ∀ F : CNF, width3 F →
+        HaltsWithin theMachine (encodeCNF F) (encodeAnswer (cnfCount F))
+          (a*(K+1)^(c+1)*(F.n+(encodeCNF F).length+3)^((d+1)*(c+1))*
+            2^(H F.n+c*G F.n)) := by
+  obtain ⟨a,c,hlower⟩ := Classical.choose_spec wordCounter_compiles_with_polynomial_overhead
+  obtain ⟨K,d,H,G,hH,hG,hwidth⟩ := wordCounter_exact_subexponential_on_width3
+  refine ⟨K,d,a,c,H,G,hH,hG,?_⟩
+  intro F hw
+  obtain ⟨T,S,hRun,hT,hS⟩ := hwidth F hw
+  obtain ⟨run⟩ := hlower (encodeCNF F) T S (cnfCount F) hRun
+  have hBudget := PolyTUniformHost.host_cost_le K d a c F.n (encodeCNF F).length
+    T S (H F.n) (G F.n) hT hS
+  exact ⟨⟨run.toEvalsTo,run.steps_le_m.trans hBudget⟩⟩
+
 /-- A single finite deterministic program counts all finite CNFs exactly
 and runs uniformly subexponentially on all CNFs of width at most three. -/
 theorem exists_subexponential_countSAT :
@@ -28,4 +49,5 @@ theorem exists_subexponential_countSAT :
 #print axioms exists_subexponential_countSAT
 #print axioms theMachine
 #print axioms theMachine_accepts
+#print axioms theMachine_split_time_envelope
 end GIR.Complexity.PolyTFinalTheorem

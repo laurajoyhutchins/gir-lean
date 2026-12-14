@@ -54,34 +54,34 @@ theorem sumCore {f : β → δ} {g : γ → δ} (hf : PolyT f) (hg : PolyT g) : 
   · exact (((PB.const 2).mul PB.id').add (PB.const 6)).add ((htp.add hqp).add (PB.const 1))
   · cases x with
     | inl y =>
-      have hl : len (Sum.inl y : β ⊕ γ) = len y + 3 := by simp [len, wd, Enc.toV, code]
+      have hl : len (Sum.inl y : β ⊕ γ) = len y + 3 := by simp [len, wd, Enc.toV, TM.code]
       have c1 := unconsF_within (.bit false) (Enc.toV y) M A B N
       have c2 := within_branch (P := Q) (Q := P) false (tagHead_eq false (wd y ++ M) A B N) (hP y M A B N)
       refine (c1.seq c2).mono ?_
-      have h1 : (code (.bit false)).length = 1 := rfl
-      have h2 : (code (Enc.toV y)).length = len y := rfl
+      have h1 : (TM.code (.bit false)).length = 1 := rfl
+      have h2 : (TM.code (Enc.toV y)).length = len y := rfl
       have h3 : t (len y) ≤ t (len y + 3) := htm (by omega)
       simp only [hl, h1, h2]
       omega
     | inr z =>
-      have hl : len (Sum.inr z : β ⊕ γ) = len z + 3 := by simp [len, wd, Enc.toV, code]
+      have hl : len (Sum.inr z : β ⊕ γ) = len z + 3 := by simp [len, wd, Enc.toV, TM.code]
       have c1 := unconsF_within (.bit true) (Enc.toV z) M A B N
       have c2 := within_branch (P := Q) (Q := P) true (tagHead_eq true (wd z ++ M) A B N) (hQ z M A B N)
       refine (c1.seq c2).mono ?_
-      have h1 : (code (.bit true)).length = 1 := rfl
-      have h2 : (code (Enc.toV z)).length = len z := rfl
+      have h1 : (TM.code (.bit true)).length = 1 := rfl
+      have h2 : (TM.code (Enc.toV z)).length = len z := rfl
       have h3 : q (len z) ≤ q (len z + 3) := hqm (by omega)
       simp only [hl, h1, h2]
       omega
   · cases x with
     | inl y =>
-      have hl : len (Sum.inl y : β ⊕ γ) = len y + 3 := by simp [len, wd, Enc.toV, code]
+      have hl : len (Sum.inl y : β ⊕ γ) = len y + 3 := by simp [len, wd, Enc.toV, TM.code]
       have h3 : t (len y) ≤ t (len y + 3) := htm (by omega)
       have h4 := hPl y
       simp only [hl, Sum.elim_inl]
       omega
     | inr z =>
-      have hl : len (Sum.inr z : β ⊕ γ) = len z + 3 := by simp [len, wd, Enc.toV, code]
+      have hl : len (Sum.inr z : β ⊕ γ) = len z + 3 := by simp [len, wd, Enc.toV, TM.code]
       have h3 : q (len z) ≤ q (len z + 3) := hqm (by omega)
       have h4 := hQl z
       simp only [hl, Sum.elim_inr]
@@ -104,18 +104,18 @@ theorem nilHead_nil (M A B N : List Sym) :
   simp [nilHead, TM2.stepAux]
 
 theorem nilHead_cons (x : V) (M A B N : List Sym) :
-    TM2.stepAux nilHead none (st (.L :: (code x ++ M)) A B N) = ⟨some true, none, st (.L :: (code x ++ M)) A B N⟩ := by
-  cases x <;> simp [nilHead, TM2.stepAux, code]
+    TM2.stepAux nilHead none (st (.L :: (TM.code x ++ M)) A B N) = ⟨some true, none, st (.L :: (TM.code x ++ M)) A B N⟩ := by
+  cases x <;> simp [nilHead, TM2.stepAux, TM.code]
 
 /-- Put the tag b on the item on top of the main stack. -/
 def tagF (b : Bool) : Fr := (pushW [.bit b]).seq consF
 
 theorem tagF_within (b : Bool) (x : V) (M A B N : List Sym) :
-    (tagF b).Within (st (code x ++ M) A B N) (2 * (code x).length + 9) (st (code (.cons (.bit b) x) ++ M) A B N) := by
-  have c1 := pushW_within (code x ++ M) A B N [.bit b]
+    (tagF b).Within (st (TM.code x ++ M) A B N) (2 * (TM.code x).length + 9) (st (TM.code (.cons (.bit b) x) ++ M) A B N) := by
+  have c1 := pushW_within (TM.code x ++ M) A B N [.bit b]
   have c2 := consF_within (.bit b) x M A B N
   refine (c1.seq c2).mono ?_
-  have h1 : (code (.bit b)).length = 1 := rfl
+  have h1 : (TM.code (.bit b)).length = 1 := rfl
   omega
 
 /-- A list is empty, or it has a first element and a rest. -/
@@ -132,14 +132,14 @@ theorem listSplit_poly : PolyT (listSplit : List β → Unit ⊕ β × List β) 
     | nil => exact within_branch false (nilHead_nil M A B N) (tagF_within false .nil M A B N)
     | cons e r =>
       have h := nilHead_cons (Enc.toV e) (wd r ++ [.R] ++ M) A B N
-      have e0 : wd (e :: r) ++ M = .L :: (code (Enc.toV e) ++ (wd r ++ [.R] ++ M)) := by
-        simp [wd, Enc.toV, code]
+      have e0 : wd (e :: r) ++ M = .L :: (TM.code (Enc.toV e) ++ (wd r ++ [.R] ++ M)) := by
+        simp [wd, Enc.toV, TM.code]
       have c := tagF_within true (Enc.toV (e :: r)) M A B N
       rw [← e0] at h
       exact within_branch true h c
   · cases l with
-    | nil => simp [len, wd, Enc.toV, code, listSplit]
-    | cons e r => simp [len, wd, Enc.toV, code, listSplit]; omega
+    | nil => simp [len, wd, Enc.toV, TM.code, listSplit]
+    | cons e r => simp [len, wd, Enc.toV, TM.code, listSplit]; omega
 
 /-! ### The case distinctions -/
 

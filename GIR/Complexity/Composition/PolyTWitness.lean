@@ -13,65 +13,130 @@ The existing propositions and the frozen acceptance theorem remain unchanged. -/
 namespace Groundwork
 open TM
 
+/-- Independent coefficient and degree. Keep the numerical data delayed
+so that obtaining a fragment does not normalize its resource bound. -/
 structure PBWitness (t : Nat → Nat) where
-  -- Delay numerical normalization: nested compiler compositions can have enormous bounds.
-  coefficient : Unit → Nat
-  le_bound : ∀ n, t n ≤ coefficient () * (n + 1) ^ coefficient ()
+  parameters : Unit → Nat × Nat
+  le_separate : ∀ n, t n ≤ (parameters ()).1 * (n+1) ^ (parameters ()).2
 
 namespace PBWitness
 variable {t s : Nat → Nat}
 
+def scale (w : PBWitness t) : Nat := (w.parameters ()).1
+def degree (w : PBWitness t) : Nat := (w.parameters ()).2
+
+/-- Compatibility with the original one-number polynomial convention.
+Only the boundary to PB needs this weakening. -/
+def coefficient (w : PBWitness t) : Unit → Nat :=
+  fun _ => max w.scale w.degree
+
+theorem le_bound (w : PBWitness t) (n : Nat) :
+    t n ≤ w.coefficient () * (n+1)^w.coefficient () :=
+  (w.le_separate n).trans
+    (PB.bound_le (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+
 theorem toPB (w : PBWitness t) : PB t := ⟨w.coefficient (), w.le_bound⟩
 
 def const (a : Nat) : PBWitness (fun _ => a) :=
-  ⟨fun _ => a, fun n => Nat.le_mul_of_pos_right _ (Nat.pow_pos (Nat.succ_pos n))⟩
+  ⟨fun _ => (a,0), fun _ => by simp⟩
 
 def id' : PBWitness (fun n => n) :=
-  ⟨fun _ => 1, fun n => by simp⟩
+  ⟨fun _ => (1,1), fun n => by simp⟩
 
 def add (ht : PBWitness t) (hs : PBWitness s) : PBWitness (fun n => t n + s n) := by
-  refine ⟨fun _ => ht.coefficient () + hs.coefficient (), fun n => ?_⟩
+  refine ⟨fun _ => (ht.scale+hs.scale,max ht.degree hs.degree), fun n => ?_⟩
+  change t n+s n ≤ (ht.scale+hs.scale)*(n+1)^max ht.degree hs.degree
   rw [Nat.add_mul]
-  exact Nat.add_le_add ((ht.le_bound n).trans (PB.bound_le le_rfl (Nat.le_add_right _ _)))
-    ((hs.le_bound n).trans (PB.bound_le le_rfl (Nat.le_add_left _ _)))
+  exact Nat.add_le_add ((ht.le_separate n).trans (PB.bound_le le_rfl (Nat.le_max_left _ _)))
+    ((hs.le_separate n).trans (PB.bound_le le_rfl (Nat.le_max_right _ _)))
 
 def mul (ht : PBWitness t) (hs : PBWitness s) : PBWitness (fun n => t n * s n) := by
-  refine ⟨fun _ => ht.coefficient () * hs.coefficient () +
-    (ht.coefficient () + hs.coefficient ()), fun n => ?_⟩
-  let c := ht.coefficient ()
-  let c' := hs.coefficient ()
+  refine ⟨fun _ => (ht.scale*hs.scale,ht.degree+hs.degree), fun n => ?_⟩
+  change t n*s n ≤ ht.scale*hs.scale*(n+1)^(ht.degree+hs.degree)
   calc
-    t n * s n ≤ c * (n + 1) ^ c * (c' * (n + 1) ^ c') :=
-      Nat.mul_le_mul (ht.le_bound n) (hs.le_bound n)
-    _ = c * c' * (n + 1) ^ (c + c') := by rw [pow_add]; ring
-    _ ≤ _ := PB.bound_le (Nat.le_add_right _ _) (Nat.le_add_left _ _)
+    _ ≤ (ht.scale*(n+1)^ht.degree)*(hs.scale*(n+1)^hs.degree) :=
+      Nat.mul_le_mul (ht.le_separate n) (hs.le_separate n)
+    _ = _ := by rw [Nat.pow_add]; ac_rfl
 
 def comp (ht : PBWitness t) (hs : PBWitness s) : PBWitness (fun n => t (s n)) := by
-  refine ⟨fun _ => ht.coefficient () * (hs.coefficient () + 1) ^ ht.coefficient () +
-    hs.coefficient () * ht.coefficient (), fun n => ?_⟩
-  let c := ht.coefficient ()
-  let c' := hs.coefficient ()
+  refine ⟨fun _ => (ht.scale*(hs.scale+1)^ht.degree,hs.degree*ht.degree), fun n => ?_⟩
+  change t (s n) ≤ ht.scale*(hs.scale+1)^ht.degree*(n+1)^(hs.degree*ht.degree)
+  have hp : 1 ≤ (n+1)^hs.degree := Nat.one_le_pow _ _ (by omega)
+  have hbase : s n+1 ≤ (hs.scale+1)*(n+1)^hs.degree := by
+    rw [Nat.add_mul,Nat.one_mul]
+    have h := hs.le_separate n
+    change s n ≤ hs.scale*(n+1)^hs.degree at h
+    omega
   calc
-    t (s n) ≤ c * (s n + 1) ^ c := ht.le_bound _
-    _ ≤ c * (c' * (n + 1) ^ c' + 1) ^ c :=
-      Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (Nat.succ_le_succ (hs.le_bound n)) c)
-    _ ≤ (c * (c' + 1) ^ c) * (n + 1) ^ (c' * c) := PB.bound_comp c c' n
-    _ ≤ _ := PB.bound_le (Nat.le_add_right _ _) (Nat.le_add_left _ _)
+    _ ≤ ht.scale*(s n+1)^ht.degree := ht.le_separate _
+    _ ≤ ht.scale*((hs.scale+1)*(n+1)^hs.degree)^ht.degree :=
+      Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hbase _)
+    _ = _ := by rw [Nat.mul_pow,← Nat.pow_mul,Nat.mul_assoc]
 
 def canonical (c : Unit → Nat) : PBWitness (fun n => c () * (n + 1) ^ c ()) :=
-  ⟨c, fun _ => le_rfl⟩
+  ⟨fun _ => (c (),c ()), fun _ => le_rfl⟩
 
 end PBWitness
 
-/-- A fixed fragment and a fixed bound, with the original PolyT frame and
-output-length guarantees. Unlike PolyT, this structure lives in Type. -/
+/-- The monomial represented by delayed independent polynomial parameters. -/
+def resourceMonomial (p : Unit → Nat × Nat) (n : Nat) : Nat :=
+  (p ()).1*(n+1)^(p ()).2
+
+theorem resourceMonomial_mono (p : Unit → Nat × Nat) :
+    Monotone (resourceMonomial p) :=
+  fun _ _ h => Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (Nat.succ_le_succ h) _)
+
+def resourceMonomial_witness (p : Unit → Nat × Nat) : PBWitness (resourceMonomial p) :=
+  ⟨p,fun _ => le_rfl⟩
+
+/-- A fixed fragment with independent time and returned-length certificates.
+Only conversion to propositional PolyT uses the old common exponent. -/
 structure PolyTWitness {α β : Type} [Enc α] [Enc β] (f : α → β) where
   deferred : DeferredFrag (fun _ : Stk => Sym) (Option Sym)
-  exponent : Unit → Nat
-  runs : ∀ (x : α) (M A B N : List Sym),
-    deferred.force.Within (st (wd x ++ M) A B N) (exponent () * (len x + 1) ^ exponent ())
+  timeParameters : Unit → Nat × Nat
+  outputParameters : Unit → Nat × Nat
+  runsSeparate : ∀ (x : α) (M A B N : List Sym),
+    deferred.force.Within (st (wd x ++ M) A B N) (resourceMonomial timeParameters (len x))
       (st (wd (f x) ++ M) A B N)
-  lengthBound : ∀ x, len (f x) ≤ exponent () * (len x + 1) ^ exponent ()
+  lengthSeparate : ∀ x, len (f x) ≤ resourceMonomial outputParameters (len x)
+
+namespace PolyTWitness
+variable {α β : Type} [Enc α] [Enc β] {f : α → β}
+
+def timeBound (w : PolyTWitness f) : Nat → Nat := resourceMonomial w.timeParameters
+def outputBound (w : PolyTWitness f) : Nat → Nat := resourceMonomial w.outputParameters
+def timePolynomial (w : PolyTWitness f) : PBWitness w.timeBound :=
+  resourceMonomial_witness w.timeParameters
+def outputPolynomial (w : PolyTWitness f) : PBWitness w.outputBound :=
+  resourceMonomial_witness w.outputParameters
+
+def commonParameters (w : PolyTWitness f) : Unit → Nat × Nat :=
+  fun _ => (max (w.timeParameters ()).1 (w.outputParameters ()).1,
+    max (w.timeParameters ()).2 (w.outputParameters ()).2)
+
+def exponent (w : PolyTWitness f) : Unit → Nat :=
+  (resourceMonomial_witness w.commonParameters).coefficient
+
+theorem time_le_common (w : PolyTWitness f) (n : Nat) :
+    w.timeBound n ≤ resourceMonomial w.commonParameters n :=
+  PB.bound_le (Nat.le_max_left _ _) (Nat.le_max_left _ _)
+
+theorem output_le_common (w : PolyTWitness f) (n : Nat) :
+    w.outputBound n ≤ resourceMonomial w.commonParameters n :=
+  PB.bound_le (Nat.le_max_right _ _) (Nat.le_max_right _ _)
+
+theorem runs (w : PolyTWitness f) (x : α) (M A B N : List Sym) :
+    w.deferred.force.Within (st (wd x ++ M) A B N)
+      (w.exponent ()*(len x+1)^w.exponent ()) (st (wd (f x) ++ M) A B N) :=
+  (w.runsSeparate x M A B N).mono
+    ((w.time_le_common _).trans ((resourceMonomial_witness w.commonParameters).le_bound _))
+
+theorem lengthBound (w : PolyTWitness f) (x : α) :
+    len (f x) ≤ w.exponent ()*(len x+1)^w.exponent () :=
+  (w.lengthSeparate x).trans
+    ((w.output_le_common _).trans ((resourceMonomial_witness w.commonParameters).le_bound _))
+
+end PolyTWitness
 
 /-- Materialize the original certified fragment only at an explicit boundary. -/
 def PolyTWitness.fragment {α β : Type} [Enc α] [Enc β] {f : α → β}
@@ -87,7 +152,7 @@ theorem polyT_iff_nonempty_witness {α β : Type} [Enc α] [Enc β] (f : α → 
     PolyT f ↔ Nonempty (PolyTWitness f) := by
   constructor
   · rintro ⟨P, c, hr, hl⟩
-    exact ⟨⟨DeferredFrag.ofFrag P, fun _ => c, by
+    exact ⟨⟨DeferredFrag.ofFrag P, (fun _ => (c,c)), (fun _ => (c,c)), by
       intro x M A B N
       rw [DeferredFrag.force_ofFrag]
       exact hr x M A B N, hl⟩⟩
@@ -103,12 +168,10 @@ def ofDeferred {f : α → β} (P : DeferredFrag (fun _ : Stk => Sym) (Option Sy
       P.force.Within (st (wd x ++ M) A B N) (t (len x)) (st (wd (f x) ++ M) A B N))
     (hl : ∀ x, len (f x) ≤ s (len x)) : PolyTWitness f where
   deferred := P
-  exponent := fun _ => ht.coefficient () + hs.coefficient ()
-  runs x M A B N :=
-    (h x M A B N).mono ((ht.le_bound _).trans
-      (PB.bound_le (Nat.le_add_right _ _) (Nat.le_add_right _ _)))
-  lengthBound x := ((hl x).trans (hs.le_bound _)).trans
-    (PB.bound_le (Nat.le_add_left _ _) (Nat.le_add_left _ _))
+  timeParameters := ht.parameters
+  outputParameters := hs.parameters
+  runsSeparate x M A B N := (h x M A B N).mono (ht.le_separate _)
+  lengthSeparate x := (hl x).trans (hs.le_separate _)
 
 /-- Compatibility constructor for existing certified primitive fragments. -/
 def of {f : α → β} (P : Fr) {t s : Nat → Nat}
@@ -130,26 +193,30 @@ structure Bounds (f : α → β) where
   lengthBound : ∀ x, len (f x) ≤ time (len x)
 
 def elim {f : α → β} (w : PolyTWitness f) : Bounds f :=
-  ⟨w.deferred, fun n => w.exponent () * (n + 1) ^ w.exponent (),
-    PBWitness.canonical w.exponent, (PB.mono_bound (w.exponent ())).2, w.runs, w.lengthBound⟩
+  ⟨w.deferred, resourceMonomial w.commonParameters,
+    resourceMonomial_witness w.commonParameters, resourceMonomial_mono w.commonParameters,
+    fun x M A B N => (w.runsSeparate x M A B N).mono (w.time_le_common _),
+    fun x => (w.lengthSeparate x).trans (w.output_le_common _)⟩
 
 def congr {f g : α → β} (w : PolyTWitness f) (e : ∀ x, f x = g x) : PolyTWitness g where
   deferred := w.deferred
-  exponent := w.exponent
-  runs x M A B N := by rw [← e x]; exact w.runs x M A B N
-  lengthBound x := by rw [← e x]; exact w.lengthBound x
+  timeParameters := w.timeParameters
+  outputParameters := w.outputParameters
+  runsSeparate x M A B N := by rw [← e x]; exact w.runsSeparate x M A B N
+  lengthSeparate x := by rw [← e x]; exact w.lengthSeparate x
 
 def of_wd {α' β' : Type} [Enc α'] [Enc β'] {f : α → β}
     (hf : PolyTWitness f) {g : α' → β'} (φ : α' → α)
     (hφ : ∀ x, wd (φ x) = wd x) (hg : ∀ x, wd (g x) = wd (f (φ x))) :
     PolyTWitness g where
   deferred := hf.deferred
-  exponent := hf.exponent
-  runs x M A B N := by
-    have h := hf.runs (φ x) M A B N
+  timeParameters := hf.timeParameters
+  outputParameters := hf.outputParameters
+  runsSeparate x M A B N := by
+    have h := hf.runsSeparate (φ x) M A B N
     simpa only [len, hφ, hg] using h
-  lengthBound x := by
-    have h := hf.lengthBound (φ x)
+  lengthSeparate x := by
+    have h := hf.lengthSeparate (φ x)
     simpa only [len, hφ, hg] using h
 
 end PolyTWitness

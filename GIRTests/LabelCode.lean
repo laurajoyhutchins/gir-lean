@@ -1,5 +1,6 @@
 import GIR.Complexity.Composition.FiniteReplay
 import GIR.Complexity.Composition.ConstructiveHost
+import GIR.Complexity.Composition.CompiledStackSpace
 import GIR.Complexity.Composition.NumberedPolyTWitness
 
 namespace GIRTests.LabelCode
@@ -93,5 +94,11 @@ private def echoProgram : Program := GIR.Complexity.ConstructiveHost.program ech
     throw (IO.userError "finite replay accepted an insufficient budget")
   unless GIR.Complexity.FiniteReplay.run P input steps == some (steps, input) do
     throw (IO.userError "finite replay failed at the exact transition budget")
+
+/-- The generated cost is tied to the same executable compiler fixture. -/
+example (x : Word) (T S : Nat) (h : echo.Runs x T S x) :
+    HaltsWithin echoProgram x x
+      (echoWitness.resources.programTime T (x.length+S)) :=
+  GIR.Complexity.ConstructiveHost.program_within_derived echoWitness x T S x h
 
 end GIRTests.LabelCode

@@ -1,10 +1,9 @@
 import GIR.Complexity.Polynomial.PolyTDenseConvolution
-import GIR.Counting.DenseContract
+import GIR.Counting.PolynomialInterpretation
 
-/-! Compiler-facing list view of the *existing* dense array algebra. The
-zero table and radix weights are constructed by the contraction allocator;
-they are not free input to the public counter. The relation includes the
-physical shape, so a truncated or oversized table cannot pass transport. -/
+/-! Direct interpretation of the actual compiler list algebra in the bounded
+ownership quotient. The zero table and radix weights are constructed by
+the contraction allocator; the relation includes the exact physical shape. -/
 namespace GIR.Complexity.PolyTContractionTable
 open Groundwork GIR.Algebra GIR.Algebra.OwnershipQuotient GIR.Algebra.DensePairUpdate
 open PolyTDensePair PolyTDenseConvolution
@@ -69,62 +68,31 @@ private theorem scalarTarget (c a w : Nat) :
         simp [hp,index] at h ⊢
       all_goals exact h
 
-def Related (c a : Nat) (xs : TableData) (ys : Array Int) : Prop :=
-  xs = ys.toList ∧ ys.size = cells c a
-
-theorem insert_array (c a : Nat) (e : Exponent) (v : Int) (xs : Array Int) :
-    insert c a (radixWeights c a) e v xs.toList = (scatterTerm c a xs (e,v)).toList := by
-  unfold insert scatterTerm
-  rw [insertTarget_eq]
-  cases h : (project c a e).map (index c a) <;>
-    simp [applyPair, scatterStep, Array.toList_modify]
-
-theorem scalar_array (c a w : Nat) (v : Int) :
-    scalar a w v (zeroArray c a).toList = (scalarArray c a w v).toList := by
-  have h := insert_array c a (List.replicate w 0) v (zeroArray c a)
-  simpa only [insert,insertTarget_eq,scalarTarget,scalar,scalarArray] using h
-
-theorem add_array (c a : Nat) (xs ys : Array Int)
-    (hx : xs.size = cells c a) (hy : ys.size = cells c a) :
-    add xs.toList ys.toList = (addArray c a xs ys).toList := by
-  apply List.ext_getElem
-  · simp [add,addArray,hx,hy]
-  · intro i hi hj
-    have hix : i < xs.size := by simpa [addArray,hx] using hj
-    have hiy : i < ys.size := by simpa [addArray,hy] using hj
-    simp [add,addArray,arrayRead, List.getElem_zipWith, Array.getElem?_eq_getElem hix,
-      Array.getElem?_eq_getElem hiy]
-
-theorem neg_array (c a : Nat) (xs : Array Int) (hx : xs.size = cells c a) :
-    neg xs.toList = (negArray c a xs).toList := by
-  apply List.ext_getElem
-  · simp [neg,negArray,hx]
-  · intro i hi hj
-    have hix : i < xs.size := by simpa [negArray,hx] using hj
-    simp [neg,negArray,arrayRead,Array.getElem?_eq_getElem hix]
-    rfl
-
-theorem algebra_related (c a : Nat) (ws : List Nat) (zero : TableData)
-    (hw : ws = radixWeights c a) (hz : zero = (zeroArray c a).toList) :
-    Interpretation (algebra c a ws zero) (denseArrayAlgebra c a) (Related c a) := by
+/-- All six operations of the actual compiler algebra refine the sparse
+marked algebra directly through the bounded quotient. -/
+theorem algebra_list_refines (c a : Nat) (ws : List Nat) (zero : TableData)
+    (hw : ws = radixWeights c a) (hz : zero = List.replicate (cells c a) 0) :
+    Interpretation sparseAlgebra (algebra c a ws zero) (ListRefines c a) := by
   subst ws
   subst zero
   constructor
-  · exact ⟨rfl, by simp [denseArrayAlgebra,zeroArray]⟩
-  · intro w v
-    exact ⟨scalar_array _ _ _ _, by simp [denseArrayAlgebra,scalarArray,scatterTerm,scatterStep_size,zeroArray]⟩
-  · intro e v xs ys h
-    rw [h.1]
-    exact ⟨insert_array _ _ _ _ _, by simpa [denseArrayAlgebra,scatterTerm,scatterStep_size] using h.2⟩
-  · intro xs ys us vs h₁ h₂
-    rw [h₁.1,h₂.1]
-    exact ⟨add_array _ _ _ _ h₁.2 h₂.2, by simp [denseArrayAlgebra,addArray]⟩
-  · intro xs ys h
-    rw [h.1]
-    exact ⟨neg_array _ _ _ h.2, by simp [denseArrayAlgebra,negArray]⟩
-  · intro xs ys us vs h₁ h₂
-    rw [h₁.1,h₂.1]
-    exact ⟨convolution_array _ _ _ _ h₁.2 h₂.2,scatter_size _ _ _ _⟩
+  · exact list_zero_refines c a
+  · intro w z
+    have h := list_insert_refines c a (List.replicate w 0) z [] _ (list_zero_refines c a)
+    rw [scalarTarget] at h
+    exact h
+  · intro e z p xs hp
+    change ListRefines c a (insertTerm e z p) (applyPair (insertTarget c a (radixWeights c a) e) z 1 xs)
+    rw [insertTarget_eq]
+    exact list_insert_refines c a e z p xs hp
+  · intro p xs q ys hp hq
+    exact list_add_refines c a p q xs ys hp hq
+  · intro p xs hp
+    exact list_neg_refines c a p xs hp
+  · intro p xs q ys hp hq
+    change ListRefines c a (GIR.Algebra.mul p q) (convolution (c,radixWeights c a,xs,ys))
+    rw [convolution_value]
+    exact list_mul_refines c a p q xs ys hp hq
 
 abbrev TargetInput := Nat × Nat × List Nat × Exponent
 
@@ -157,7 +125,7 @@ theorem scalar_poly : PolyT (fun p : Nat × Nat × Int × TableData => scalar p.
   exact PolyT.comp update_poly (PolyT.prodMk ht (PolyT.prodMk PolyT.id'.snd.snd.fst (PolyT.prodMk (PolyT.const 1) PolyT.id'.snd.snd.snd)))
 
 #print axioms insertTarget_eq
-#print axioms algebra_related
+#print axioms algebra_list_refines
 #print axioms insertTarget_poly
 #print axioms insert_poly
 #print axioms scalar_poly

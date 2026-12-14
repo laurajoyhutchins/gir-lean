@@ -52,7 +52,9 @@ def zipStep_poly : PolyTWitness fun p : (List γ × List (β × γ)) × β => Po
 /-- The zip is a fold of `PolyT.zipStep`, then a reversal. -/
 def zip {l : α → List β} {l' : α → List γ} (hl : PolyTWitness l) (hl' : PolyTWitness l') :
     PolyTWitness (fun x => (l x).zip (l' x)) := by
-  obtain ⟨_, t, ht, -, -, hlen⟩ := hl.elim
+  let t := hl.outputBound
+  let ht := hl.outputPolynomial
+  let hlen (x : α) : len (l x) ≤ t (len x) := hl.lengthSeparate x
   let h : PolyTWitness fun x => (l x).foldl PolyT.zipStep (l' x, ([] : List (β × γ))) :=
     foldl_add (g := fun _ => PolyT.zipStep) hl (prodMk hl' (const []))
       (comp (g := fun p : α × (List γ × List (β × γ)) × β => (p.2.1, p.2.2)) zipStep_poly (snd id'))

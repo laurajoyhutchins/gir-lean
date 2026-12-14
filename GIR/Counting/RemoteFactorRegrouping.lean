@@ -96,8 +96,14 @@ theorem width_linearPart (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (remote : Bool)
     (i : I) (hi : i ∈ s.incidences) (x : Nat → Bool) :
     WidthOK s.width (schemeLinearPart s eta axis remote i x) :=
-  degreeBounds_width (schemeLinearPart_degreeBounds s eta axis remote i x
-    (fun t ht => (h.markers i hi t ht).1))
+  by
+    unfold schemeLinearPart linearWith
+    apply GIR.foldl_preserves (WidthOK s.width) _ (s.terms i) _
+      (width_scalar _ _)
+    intro p t ht hp
+    split
+    · exact storedExponentsSatisfy_insert _ _ _ (h.markers i hi t ht).1 hp
+    · exact hp
 
 #print axioms one_mul_equiv_of_width
 #print axioms negOne_mul_equiv_neg_of_width
@@ -125,7 +131,7 @@ theorem chosenFactors_zip (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → B
     simp only [List.map_cons,chosenFactors,List.zipWith_cons_cons,selectedBranch]
     rw [ih]
 
-private theorem selectedLocal_width (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
+theorem selectedLocal_width (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (x : Nat → Bool) (z : I × Bool)
     (hz : z.1 ∈ s.incidences) : WidthOK s.width (selectedLocal s eta axis x z) := by
   unfold selectedLocal

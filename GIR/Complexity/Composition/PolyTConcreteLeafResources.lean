@@ -18,18 +18,25 @@ theorem occurrence_models_eq_modelCount (n : Nat) (f : GIR.CNF.Formula) :
 
 /-- The prepared counter's actual output is the reduced model count, and
 its charge is bounded by the fixed polynomial of physical dimensions. -/
-theorem denseCounter_exact_subexponential (C : Nat) : DenseRunBound preparedCounter C := by
+theorem denseCounter_exact_subexponential_split (C : Nat) :
+    ExactSubexponentialTimeSpaceOn preparedCounter (AdmittedTerminal C) expected
+      reducedLeafModelCount originalVariableCount leafInputBase := by
   obtain ⟨K,d,H,hH,hphysical⟩ := PolyTDenseTraversal.scheduled_dimensions_subexponential C
-  obtain ⟨F,hF,hrun⟩ := PolyTDenseTraversal.preparedCounter_polynomial_in_dimensions
-  obtain ⟨c,hc⟩ := hF
+  obtain ⟨F,hF,hrun⟩ := PolyTDenseTraversal.preparedCounter_polynomial_in_dimensions_split
+  obtain ⟨s,hs⟩ := hF
   obtain ⟨B,hB,hsize⟩ := preparationInput_size
   obtain ⟨b,hb⟩ := hB
   -- Bound the preparation input by a polynomial in the original leaf input.
   let K' := K*(b+2)^d
   let d' := b*d
-  refine ⟨c*(K'+1)^c,d'*c,fun n => c*H n,sublinearExponent_mul c hH,?_⟩
+  let t := PolyTDenseTraversal.preparedTimeDegree
+  let a := PolyTDenseTraversal.preparedTimeCoefficient
+  let A := max (a*(K'+1)^t) (s*(K'+1)^s)
+  let D := d'*max t s
+  refine ⟨A,D,fun n => t*H n,fun n => s*H n,
+    sublinearExponent_mul t hH,sublinearExponent_mul s hH,?_⟩
   intro x hAdmitted
-  obtain ⟨hv, ht⟩ := hAdmitted
+  obtain ⟨hv, hterminal⟩ := hAdmitted
   let y := preparationInput x
   let n := x.1.length
   let N := (reduce n x.2).n
@@ -40,7 +47,7 @@ theorem denseCounter_exact_subexponential (C : Nat) : DenseRunBound preparedCoun
   have hy : y = (x.1,List.replicate N (),f) := by
     unfold y preparationInput
     rw [reduced_eq]
-  have hN : N ≤ C*(scheduleScale n)^4*n := ht.1
+  have hN : N ≤ C*(scheduleScale n)^4*n := hterminal.1
   have hgraph : validGraph N (f.map (List.map Prod.fst)) = true := reduced_validGraph n x.2 hv
   have hdims := hphysical y
     (by simpa [hy,n,PolyTPreparationRun.reducedVariableCount,
@@ -61,15 +68,37 @@ theorem denseCounter_exact_subexponential (C : Nat) : DenseRunBound preparedCoun
     simpa [E,hy,n,PolyTPreparationRun.originalVariableCount] using hdims
   have hr := hrun p cap E hkeys.1 hkeys.2 hdim
   rw [hexact] at hr
-  have hrun' : preparedCounter.Runs (expected x) (F E) (F E) (models N f).length := by
+  have hrun' : preparedCounter.Runs (expected x) (PolyTDenseTraversal.preparedTimeBound E) (F E) (models N f).length := by
     unfold expected
     rw [hresult]
     exact hr
   have hE : E ≤ K'*(size x+2)^d'*2^(H n) := by
     exact polynomial_input_envelope K d b (size x) (size y) (H n) E
       ((hsize x).trans (hb (size x))) le_rfl
-  have hbound := (hc E).trans (polynomial_envelope K' d' c (size x) (H n) E hE)
-  exact ⟨F E,F E,hrun',hbound,hbound⟩
+  have htime := (PolyTDenseTraversal.preparedTimeBound_le E).trans
+    (polynomial_envelope_coeff K' d' a t (size x) (H n) E hE)
+  have hspace := (hs E).trans (polynomial_envelope K' d' s (size x) (H n) E hE)
+  have htD : d'*t ≤ D := Nat.mul_le_mul_left _ (Nat.le_max_left _ _)
+  have hsD : d'*s ≤ D := Nat.mul_le_mul_left _ (Nat.le_max_right _ _)
+  refine ⟨PolyTDenseTraversal.preparedTimeBound E,F E,hrun',?_,?_⟩
+  · exact htime.trans (Nat.mul_le_mul_right _ (Nat.mul_le_mul
+      (show a*(K'+1)^t ≤ A from Nat.le_max_left _ _)
+      (Nat.pow_le_pow_right (by omega) htD)))
+  · exact hspace.trans (Nat.mul_le_mul_right _ (Nat.mul_le_mul
+      (show s*(K'+1)^s ≤ A from Nat.le_max_right _ _)
+      (Nat.pow_le_pow_right (by omega) hsD)))
+
+/-- Compatibility interface: the same run with a common exponent. -/
+theorem denseCounter_exact_subexponential (C : Nat) : DenseRunBound preparedCounter C := by
+  obtain ⟨K,d,H,G,hH,hG,hr⟩ := denseCounter_exact_subexponential_split C
+  refine ⟨K,d,fun n => max (H n) (G n),
+    sublinearExponent_mono (fun n => max_le (Nat.le_add_right _ _) (Nat.le_add_left _ _))
+      (sublinearExponent_add hH hG),?_⟩
+  intro x hx
+  obtain ⟨T,S,run,hT,hS⟩ := hr x hx
+  exact ⟨T,S,run,
+    hT.trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) (Nat.le_max_left _ _))),
+    hS.trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) (Nat.le_max_right _ _)))⟩
 
 /-- Complete concrete leaf run with uniform subexponential step and
 all-reachable-state size bounds, including preparation and multiplicity. -/
@@ -78,7 +107,16 @@ theorem geographicLeaf_exact_subexponential (C : Nat) :
       originalVariableCount leafInputBase :=
   leaf_exact_subexponential_of_dense_bound preparedCounter C (denseCounter_exact_subexponential C)
 
+/-- Independent exponents for the same complete geographic leaf. -/
+theorem geographicLeaf_exact_subexponential_split (C : Nat) :
+    ExactSubexponentialTimeSpaceOn geographicLeaf (AdmittedTerminal C) id leafModelCount
+      originalVariableCount leafInputBase :=
+  leaf_exact_subexponential_of_dense_bound_split preparedCounter C
+    (denseCounter_exact_subexponential_split C)
+
 #print axioms occurrence_models_eq_modelCount
+#print axioms denseCounter_exact_subexponential_split
 #print axioms denseCounter_exact_subexponential
 #print axioms geographicLeaf_exact_subexponential
+#print axioms geographicLeaf_exact_subexponential_split
 end GIR.Complexity.PolyTLeafRun
