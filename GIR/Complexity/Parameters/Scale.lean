@@ -158,10 +158,21 @@ private theorem log2_mono : Monotone Nat.log2 := by
 
 theorem universalK_mono : Monotone universalK := by
   intro a b hab
-  unfold universalK widthForDoublings retrievalDoublings
-  exact Nat.mul_le_mul hab (Nat.mul_le_mul_left 2
-    (Nat.mul_le_mul hab (Nat.add_le_add_left (Nat.mul_le_mul_left 7
-      (Nat.add_le_add_right (log2_mono hab) 1)) 14)))
+  have hw (t : Nat) : widthForDoublings a t ≤ widthForDoublings b t := by
+    unfold widthForDoublings
+    exact Nat.mul_le_mul hab (Nat.mul_le_mul_left 2 (Nat.mul_le_mul_right t hab))
+  by_cases ha : a = 0
+  · simp [ha,universalK,widthForDoublings]
+  · have hb : 0 < b := by omega
+    have ht : retrievalDoublings a ≤ retrievalDoublings b := by
+      apply retrievalDoublings_minimal _ _ (retrievalDoublings_pos b)
+      have h := retrievalDoublings_admissible b hb
+      apply Nat.le_trans _ h
+      unfold packetPrefactor
+      exact Nat.mul_le_mul (Nat.mul_le_mul hab (hw _))
+        (Nat.add_le_add_right (Nat.mul_le_mul_left 2 (hw _)) 1)
+    unfold universalK widthForDoublings
+    exact Nat.mul_le_mul hab (Nat.mul_le_mul_left 2 (Nat.mul_le_mul hab ht))
 
 /-- Logarithmic upper envelope from the actual placement certificate:
 slack(g,k) ≤ 16*g^(8*k) for the scheduled parameters. Using log2(g)+1 avoids computing g^k. -/

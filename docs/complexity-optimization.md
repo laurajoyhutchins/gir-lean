@@ -232,3 +232,16 @@ logarithmic bit length. The old width is only an auxiliary upper
 envelope in the proof; it is not a second executable path. The
 same width flows into the binary-search budget, compiler, preparation,
 and physical resource bounds. This is a candidate pending qualification.
+
+### Minimum sufficient doubling count
+
+The executable default now chooses the minimum positive t satisfying
+q*k*(2*k+1) <= 2^t for k=2q²t. The former formula 14+7*(log2(q)+1)
+is only a proved feasible endpoint. The bounded scan compares
+floor(log2(q*k*(2*k+1)-1)) < t; no power of two, binomial table or
+geographic database is built. The minimum theorem also covers all
+candidates outside the scan. Monotonicity in q follows from the
+monotonicity of the prefactor for fixed t and the minimum theorem.
+The compiler bounds the scan using the binary digit length of q.
+This optimizes the sufficient certificate, not the true minimum width
+for the exact binomial-tail inequality. The asymptotic order is unchanged.

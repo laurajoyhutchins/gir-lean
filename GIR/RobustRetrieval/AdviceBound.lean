@@ -117,41 +117,8 @@ def universalD (p q : Nat) : Nat := universalK q - (p*universalK q/q) - 1
 /-- Polynomial factors in the packet budget are dominated by the
 number of doublings. This proof uses only integer powers and log2. -/
 theorem budget_polynomial (q : Nat) (hq : 0 < q) :
-    q*universalK q*packetWidth (universalK q) ≤ 2^(retrievalDoublings q) := by
-  let a := q.log2+1
-  let k := universalK q
-  have ha : 0 < a := by dsimp [a]; omega
-  have hq2 : q ≤ 2^a := Nat.le_of_lt ((Nat.log2_lt (by omega : q ≠ 0)).mp (by dsimp [a]; omega))
-  have ha2 : a ≤ 2^a := Nat.le_of_lt Nat.lt_two_pow_self
-  have hk : k ≤ 64*q*q*a := by
-    calc
-      k ≤ widthForDoublings q (32*a) :=
-        Nat.mul_le_mul_left q (Nat.mul_le_mul_left 2
-          (Nat.mul_le_mul_left q (retrievalDoublings_le q)))
-      _ = _ := by unfold widthForDoublings; grind [Nat.mul_assoc,Nat.mul_comm]
-  have hkp : 0 < k := universalK_pos q hq
-  have hwidth : packetWidth k ≤ 3*k := by unfold packetWidth; omega
-  have hk2 : k ≤ 2^(6+3*a) := by
-    calc
-      k ≤ 64*q*q*a := hk
-      _ ≤ 64*(2^a)*(2^a)*(2^a) :=
-        Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul (Nat.le_refl _) hq2) hq2) ha2
-      _ = 2^(6+3*a) := by
-        have he : 6+3*a = 6+a+a+a := by omega
-        rw [he, Nat.pow_add 2 (6+a+a) a, Nat.pow_add 2 (6+a) a, Nat.pow_add 2 6 a]
-  change q*k*packetWidth k ≤ 2^(14+7*a)
-  calc
-    q*k*packetWidth k ≤ q*k*(3*k) := Nat.mul_le_mul_left _ hwidth
-    _ ≤ 2^a * 2^(6+3*a) * (3*2^(6+3*a)) :=
-      Nat.mul_le_mul (Nat.mul_le_mul hq2 hk2) (Nat.mul_le_mul_left 3 hk2)
-    _ ≤ 2^a * 2^(6+3*a) * (4*2^(6+3*a)) := by
-      apply Nat.mul_le_mul_left
-      exact Nat.mul_le_mul_right _ (by decide)
-    _ = 2^(14+7*a) := by
-      have he : 14+7*a = a+(6+3*a)+(2+(6+3*a)) := by omega
-      rw [he, Nat.pow_add 2 (a+(6+3*a)) (2+(6+3*a)),
-        Nat.pow_add 2 a (6+3*a), Nat.pow_add 2 2 (6+3*a)]
-
+    q*universalK q*packetWidth (universalK q) ≤ 2^(retrievalDoublings q) :=
+  retrievalDoublings_admissible q hq
 
 /-- A width is admissible whenever its chosen tail doublings cover its
 own packet prefactor. The proof does not assume the default width. -/
@@ -208,7 +175,7 @@ theorem budgetForDoublings (p q t : Nat) (hp : 0 < p) (hq : 2*p < q)
 theorem universal_budget (p q : Nat) (hp : 0 < p) (hq : 2*p < q) :
     compactBudgetOK (universalK q) (universalD p q) p q = true :=
   budgetForDoublings p q (retrievalDoublings q) hp hq
-    (by unfold retrievalDoublings; omega)
+    (retrievalDoublings_pos q)
     ((budget_polynomial q (by omega)).trans
       (Nat.le_mul_of_pos_left _ hp))
 
@@ -244,7 +211,7 @@ def parametersForDoublings (p q t : Nat) (hp : 0 < p) (hq : 2*p < q)
 
 def parametersRun (p q : Nat) (hp : 0 < p) (hq : 2*p < q) : Parameters p q :=
   parametersForDoublings p q (retrievalDoublings q) hp hq
-    (by unfold retrievalDoublings; omega)
+    (retrievalDoublings_pos q)
     ((budget_polynomial q (by omega)).trans
       (Nat.le_mul_of_pos_left _ hp))
 
@@ -267,8 +234,8 @@ theorem parameters_nonempty {p q : Nat} (a : Parameters p q) :
   rw [addresses_length]
   exact binom_pos _ _ (by omega)
 
-example : (parametersRun 1 3 (by decide) (by decide)).k = 504 := by decide
-example : (parametersRun 1 3 (by decide) (by decide)).d = 335 := by decide
+example : (parametersRun 1 3 (by decide) (by decide)).k = 360 := by decide
+example : (parametersRun 1 3 (by decide) (by decide)).d = 239 := by decide
 
 -- A smaller, independently admissible width can be supplied directly.
 example : (parametersForDoublings 1 3 20 (by decide) (by decide)

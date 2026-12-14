@@ -205,7 +205,8 @@ this particular packet bound is for Boolean data.
 Let \(p,q\) be positive integers with \(2p<q\).
 Set
 \[
- a=\lfloor\log_2 q\rfloor+1,\quad t=14+7a,\quad
+ a=\lfloor\log_2 q\rfloor+1,\quad
+ t=\min\{u\geq1:q k_u(2k_u+1)\leq2^u\},\quad k_u=2q^2u,\quad
  m=qt,\quad k=2qm,\quad r=k-pk/q-1.
 \]
 Here \(k\) is divisible by \(q\), and \(0\leq r<k\).
@@ -226,11 +227,15 @@ The inequality \((1+1/q)^q\geq2\) gives growth by at least
 \(2^t\binom{2k}{r}\leq L\).
 The prefix sum is at most \(k\binom{2k}{r}\).
 Also \(q\leq 2^a,\ a\leq 2^a\), and
-\(t\leq32a\), so \(k\leq64q^2a\leq 2^{6+3a}\).
+For the feasible endpoint \(T=14+7a\leq32a\),
+\(k_T\leq64q^2a\leq 2^{6+3a}\).
 Consequently
 \[
- q k(2k+1)\leq 2^{14+7a}=2^t.
+ q k_T(2k_T+1)\leq 2^{14+7a}=2^T.
 \]
+The minimum therefore exists and is found by scanning \(1,\ldots,T\).
+The integer test uses the logarithm of the prefactor minus one rather
+than constructing the power of two.
 More generally the same tail and prefix arguments apply to any positive
 \(t\) for which \(qk(2k+1)\leq p2^t\), with \(k=2q^2t\)
 and the same cutoff. This sufficiency condition permits independently
