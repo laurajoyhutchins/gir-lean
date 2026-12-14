@@ -1,5 +1,6 @@
 import GIR.Complexity.Composition.NumberedAssignmentCompiler
 import GIR.Complexity.Composition.PolyTConcreteLeafResources
+import GIR.Complexity.Composition.CompiledStackSpace
 
 /-! Closed data-valued compiler for the existing GIR word counter.
 No executable transition is obtained from a choice of a propositional witness. -/
@@ -62,6 +63,44 @@ def executableMachine : Program :=
 
 theorem executableMachine_accepts : Accepts executableMachine :=
   assembleFromContraction_accepts concreteContractionNumbered
+
+/-- Same typed word counter, with the propagated independent leaf bound. -/
+theorem concreteWordCounter_subexponential :
+    ExactSubexponentialTimeSpaceOn PolyTContractCounter.wordCounter width3 encodeCNF cnfCount
+      CNF.n (fun F => F.n + (encodeCNF F).length + 3) :=
+  PolyTContractCounter.wordCounter_exact_subexponential_on_width3_of_raw
+    (PolyTDFS.sparsifiedCounter_exact_subexponential_on_rawCNF_of_counter
+      (PolyTDFS.sparsifiedCounter_exact_subexponential_of_leaf
+        (concreteGeographicLeaf_subexponential (4*256^2))))
+
+/-- The numbered host of the existing executable machine, not a second
+compiler. Resource fields can be projected without enumerating labels. -/
+def concreteHostWitness : Witness
+    (PolyTContractCounter.wordCounter.mapOut GIR.Complexity.ContractAnswer.answer) :=
+  Witness.ofNumbered (concreteWordCounterNumbered.mapOut GIR.Complexity.ContractAnswer.answer_numbered)
+
+theorem concreteHost_program_eq : program concreteHostWitness = executableMachine := rfl
+
+/-- Explicit compiler charge on the actual machine, with the typed time
+and workspace envelopes from the strengthened resource proof. -/
+theorem executableMachine_within_derived :
+    ∃ (K d : Nat) (H G : Nat → Nat),
+      SublinearExponent H ∧ SublinearExponent G ∧
+      ∀ F : CNF, width3 F →
+        HaltsWithin executableMachine (encodeCNF F) (encodeAnswer (cnfCount F))
+          (concreteHostWitness.resources.programTime
+            (K*(F.n+(encodeCNF F).length+3)^d*2^(H F.n))
+            ((encodeCNF F).length+K*(F.n+(encodeCNF F).length+3)^d*2^(G F.n))) := by
+  rw [← concreteHost_program_eq]
+  exact wordCounter_within_derived_of_typed concreteHostWitness concreteWordCounter_subexponential
+
+/-- All phase allowances for a supplied typed run budget. Stack cells
+are conservatively derived from compiled time, not independent workspace. -/
+def executableMachineProfile (L T S : Nat) : CompiledStackSpace.ComplexityProfile :=
+  CompiledStackSpace.profile concreteHostWitness L T S
+
+#print axioms executableMachine_within_derived
+#print axioms concreteHost_program_eq
 
 #print axioms concreteGeographicLeaf_subexponential
 #print axioms concretePreparedCounter_runs

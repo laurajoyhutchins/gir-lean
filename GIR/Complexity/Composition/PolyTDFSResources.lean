@@ -218,12 +218,16 @@ private theorem countAccumulator_size_le {n : Nat} {F : TFormula n} {xs : List V
 
 /-- One actual executable counter, on represented width-three input, with
 uniform integer sublinear exponent and all-reachable-state size bound. -/
-theorem sparsifiedCounter_exact_subexponential :
+open PolyTLeafRun PolyTOccurrenceRun in
+/-- Propagate any certified resource envelope of the same geographic leaf. -/
+theorem sparsifiedCounter_exact_subexponential_of_leaf
+    (leaf : ExactSubexponentialTimeSpaceOn geographicLeaf (AdmittedTerminal (4*256^2))
+      id leafModelCount originalVariableCount leafInputBase) :
     UniformSubexponentialTimeSpace fun time space =>
       ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
         (counter PolyTLeafRun.geographicLeaf).Runs (a,f)
           (time a.length (a.length+2)) (space a.length (a.length+2)) (SAT.count F) := by
-  obtain ⟨K,d,H,R,hH,hR,hleaf⟩ := PolyTLeafRun.geographicLeaf_exact_subexponential_split (4*256^2)
+  obtain ⟨K,d,H,R,hH,hR,hleaf⟩ := leaf
   have hP : PB (fun n => visitPolynomial n + visitSizeBound n + (n+2)) :=
     PB.add (PB.add visitPolynomial_poly visitSizeBound_poly) (PB.add PB.id' (PB.const 2))
   obtain ⟨b,hb⟩ := hP
@@ -328,6 +332,14 @@ theorem sparsifiedCounter_exact_subexponential :
   rw [foldl_score,Nat.zero_add,hc] at run
   exact run.mono ht hs
 
+theorem sparsifiedCounter_exact_subexponential :
+    UniformSubexponentialTimeSpace fun time space =>
+      ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
+        (counter PolyTLeafRun.geographicLeaf).Runs (a,f)
+          (time a.length (a.length+2)) (space a.length (a.length+2)) (SAT.count F) :=
+  sparsifiedCounter_exact_subexponential_of_leaf
+    (PolyTLeafRun.geographicLeaf_exact_subexponential_split (4*256^2))
+
 #print axioms visitPolynomial_poly
 #print axioms scheduled_nodeCount_le
 #print axioms sparsifiedCounter_exact_subexponential
@@ -340,15 +352,27 @@ abbrev sparsifiedCounter : Stepped Input Nat := counter PolyTLeafRun.geographicL
   letI := PolyTLeafRun.geographicLeafCompiler
   exact counterCompiler PolyTLeafRun.geographicLeaf
 
-theorem sparsifiedCounter_exact_subexponential_on_rawCNF :
+theorem sparsifiedCounter_exact_subexponential_on_rawCNF_of_counter
+    (bound : UniformSubexponentialTimeSpace fun time space =>
+      ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
+        (counter PolyTLeafRun.geographicLeaf).Runs (a,f)
+          (time a.length (a.length+2)) (space a.length (a.length+2)) (SAT.count F)) :
     UniformSubexponentialTimeSpace fun time space =>
       ∀ (a : Ambient) (F : RawCNF a.length), (∀ C ∈ F, C.length ≤ 3) →
         sparsifiedCounter.Runs (a,GIR.SAT.Sparsification.toGIR F)
           (time a.length (a.length+2)) (space a.length (a.length+2)) (rawCount F) := by
-  obtain ⟨K,d,H,G,hH,hG,hr⟩ := sparsifiedCounter_exact_subexponential
+  obtain ⟨K,d,H,G,hH,hG,hr⟩ := bound
   refine ⟨K,d,H,G,hH,hG,?_⟩
   intro a F hw
   exact hr a (encodeRaw F) (ExecCNF.formulaSet F) (represented_encodeRaw F) (formulaSet_width_le F hw)
+
+theorem sparsifiedCounter_exact_subexponential_on_rawCNF :
+    UniformSubexponentialTimeSpace fun time space =>
+      ∀ (a : Ambient) (F : RawCNF a.length), (∀ C ∈ F, C.length ≤ 3) →
+        sparsifiedCounter.Runs (a,GIR.SAT.Sparsification.toGIR F)
+          (time a.length (a.length+2)) (space a.length (a.length+2)) (rawCount F) :=
+  sparsifiedCounter_exact_subexponential_on_rawCNF_of_counter
+    sparsifiedCounter_exact_subexponential
 
 #print axioms sparsifiedCounterCompiler
 #print axioms sparsifiedCounter_exact_subexponential_on_rawCNF
