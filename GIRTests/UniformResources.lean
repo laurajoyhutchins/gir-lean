@@ -21,8 +21,14 @@ example {M : Stepped Word Nat} {w : Word} {b E : Nat} :
     RunsWithin M w b E ↔ M.Runs w E E b :=
   runsWithin_iff_runs
 
--- A budget selector is independent of the resource function's monotonicity.
-example : selectBudget (fun s => if s = 9 then 0 else 100) 10 = 9 := by decide
+-- Monotone binary-search boundaries, including the fallback and ties.
+example : selectBudget id 20 = 10 := by decide
+example : selectBudget (fun _ => 0) 31 = 31 := by decide
+example : selectBudget (fun _ => 100) 31 = 3 := by decide
+example : Monotone placementSlackExponent := placementSlackExponent_mono
+example (B : Nat → Nat) (hB : Monotone B) (L s : Nat)
+    (hs : s ≤ L) (hb : 2*B s ≤ L) : s ≤ selectBudget B L :=
+  selectBudget_maximal B hB L s hs hb
 example : scheduleScale 1000 = 3 := by decide
 example : scheduleScale 1000000 = 3 := by decide
 
