@@ -42,9 +42,9 @@ theorem doublingLimit_admissible (q : Nat) (hq : 0 < q) :
       _ = 2^(6+3*a) := by
         have he : 6+3*a = 6+a+a+a := by omega
         rw [he, Nat.pow_add 2 (6+a+a) a, Nat.pow_add 2 (6+a) a, Nat.pow_add 2 6 a]
-  change q*k*packetWidth k ≤ 2^(14+7*a)
+  change q*k*(2*k+1) ≤ 2^(14+7*a)
   calc
-    q*k*packetWidth k ≤ q*k*(3*k) := Nat.mul_le_mul_left _ hwidth
+    q*k*(2*k+1) ≤ q*k*(3*k) := Nat.mul_le_mul_left _ hwidth
     _ ≤ 2^a * 2^(6+3*a) * (3*2^(6+3*a)) :=
       Nat.mul_le_mul (Nat.mul_le_mul hq2 hk2) (Nat.mul_le_mul_left 3 hk2)
     _ ≤ 2^a * 2^(6+3*a) * (4*2^(6+3*a)) := by
@@ -90,7 +90,10 @@ theorem doublingFold_bounds (q : Nat) (xs : List Nat) (best : Nat) (hb : 0 < bes
     have hs : 0 < doublingStep q best x ∧ doublingStep q best x ≤ best := by
       unfold doublingStep
       split
-      · exact ⟨Nat.lt_min.mpr ⟨hb,by omega⟩,Nat.min_le_left _ _⟩
+      · exact ⟨(by
+        rcases Nat.le_total best (x+1) with h | h
+        · rw [Nat.min_eq_left h]; exact hb
+        · rw [Nat.min_eq_right h]; omega),Nat.min_le_left _ _⟩
       · exact ⟨hb,le_rfl⟩
     obtain ⟨hp,hle⟩ := ih (doublingStep q best x) hs.1
     exact ⟨hp,hle.trans hs.2⟩
@@ -120,7 +123,7 @@ theorem doublingFold_minimal (q : Nat) (xs : List Nat) (best : Nat) (hb : 0 < be
     have hs : 0 < doublingStep q best x := by
       unfold doublingStep
       split
-      · exact Nat.lt_min.mpr ⟨hb,by omega⟩
+      · exact (by rcases Nat.le_total best (x+1) with h | h; · rw [Nat.min_eq_left h]; exact hb; · rw [Nat.min_eq_right h]; omega)
       · exact hb
     rcases List.mem_cons.mp hi with rfl | hi
     · have h := (doublingFold_bounds q xs (doublingStep q best i) hs).2
@@ -128,10 +131,12 @@ theorem doublingFold_minimal (q : Nat) (xs : List Nat) (best : Nat) (hb : 0 < be
     · exact ih (doublingStep q best x) hs hi
 
 theorem retrievalDoublings_pos (q : Nat) : 0 < retrievalDoublings q :=
-  (doublingFold_bounds q _ _ (by unfold doublingLimit; omega)).1
+  (doublingFold_bounds q (List.range (doublingLimit q)) (doublingLimit q)
+    (by unfold doublingLimit; omega)).1
 
 theorem retrievalDoublings_le_limit (q : Nat) : retrievalDoublings q ≤ doublingLimit q :=
-  (doublingFold_bounds q _ _ (by unfold doublingLimit; omega)).2
+  (doublingFold_bounds q (List.range (doublingLimit q)) (doublingLimit q)
+    (by unfold doublingLimit; omega)).2
 
 theorem retrievalDoublings_le (q : Nat) :
     retrievalDoublings q ≤ 32*(q.log2+1) :=

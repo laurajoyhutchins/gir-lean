@@ -71,7 +71,10 @@ theorem scale_poly : PolyT (fun a : Ambient => scheduleScale a.length) := by
         placementSlackExponent ((p.2.1.1+p.2.1.2)/2)) :=
       PolyT.add (PolyT.const 4) (PolyT.mul (PolyT.mul (PolyT.const 8) hk)
         (PolyT.add (PolyT.log2' hg) (PolyT.const 1)))
-    unfold budgetStep L
+    have htest : PolyT (fun p : Ambient × (Nat × Nat) × Unit =>
+        decide (2*placementSlackExponent ((p.2.1.1+p.2.1.2)/2) ≤ L p.1)) :=
+      PolyT.decide_le (PolyT.mul (PolyT.const 2) hb) (PolyT.comp hL PolyT.id'.fst)
+    unfold budgetStep L at *
     fun_prop
   obtain ⟨_,t,ht,_,_,hlen⟩ := hEnd.elim
   have hFold : PolyT (fun a : Ambient =>

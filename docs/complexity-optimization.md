@@ -225,10 +225,9 @@ The tail proof accepts an explicit positive doubling count t:
 k(q,t)=2q²t and d(p,q,k)=k-floor(pk/q)-1. The sufficient certificate is
 q*k*packetWidth(k) <= p*2^t. parametersForDoublings constructs the
 same Parameters type used by the universal retrieval proof, with
-the compact-budget and distance guarantees intact. The canonical
-uniform width uses t=14+7*(floor(log2(q))+1), derived from the
-existing packet-prefactor exponent bound, rather than 32 times the
-logarithmic bit length. The old width is only an auxiliary upper
+the compact-budget and distance guarantees intact. The preceding closed-form uniform width used t=14+7*(floor(log2(q))+1),
+derived from the existing packet-prefactor exponent bound. It is now
+only the feasible endpoint for the minimum search below. The old width is only an auxiliary upper
 envelope in the proof; it is not a second executable path. The
 same width flows into the binary-search budget, compiler, preparation,
 and physical resource bounds. This is a candidate pending qualification.
