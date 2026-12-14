@@ -38,5 +38,13 @@ import GIR.Complexity.Composition.ExecutionFinalInjection
 -- Conventional machine correspondence: downstream theorem, independently qualified.
 import GIR.Complexity.Composition.BinaryTapeInterface
 
+-- Experimental packed interpretation and resource certificates.
+import GIRTests.PackedInteger
+import GIRTests.PackedContraction
+import GIRTests.PackedScatter
+import GIRTests.PackedBlocks
+import GIR.Complexity.Polynomial.PolyTRows
+
 -- Canonical fixed-width ownership interpretation.
 import GIR.Algebra.OwnershipProjection
+import GIRTests.PackedSequentialChunks
