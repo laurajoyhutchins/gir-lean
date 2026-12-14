@@ -175,7 +175,7 @@ theorem preparedCounter_polynomial_in_traversalDimensions_with_local_visits :
       A ≤ E → W ≤ E →
       (∀ e ∈ digits (encodePrepared p,c), ∀ i ∈ List.range (width (encodePrepared p,c)),
         ∀ g ∈ digits (encodePrepared p,c), ∀ m ∈ selections (encodePrepared p,c),
-        let x : ContractInput := ((((encodePrepared p,c),e),i),g),m
+        let x : ContractInput := (((((encodePrepared p,c),e),i),g),m)
         axis x+1+cells (cap x) (axis x) ≤ A ∧
         colors (allocated x) ≤ W ∧
         (∀ j ∈ List.range (colors (allocated x)),
@@ -448,7 +448,7 @@ theorem preparedCounter_polynomial_in_dimensions_split :
   have hWE : E ≤ envelope E := by omega
   have hLocal : ∀ e ∈ digits (encodePrepared p,c), ∀ i ∈ List.range (width (encodePrepared p,c)),
       ∀ g ∈ digits (encodePrepared p,c), ∀ m ∈ selections (encodePrepared p,c),
-      let x : ContractInput := ((((encodePrepared p,c),e),i),g),m
+      let x : ContractInput := (((((encodePrepared p,c),e),i),g),m)
       axis x+1+cells (cap x) (axis x) ≤ 2*E+1 ∧
       colors (allocated x) ≤ E ∧
       (∀ j ∈ List.range (colors (allocated x)),
@@ -456,15 +456,15 @@ theorem preparedCounter_polynomial_in_dimensions_split :
         2*maskNodeCount (vars y).length (vars y).length ≤ E) := by
     intro e he i hi g hg m hm
     let q : PreparedOutput := (encodePrepared p,c)
-    let x : ContractInput := (((q,e),i),g),m
     have hc := (hd.2 i hi).1
     have hi' := List.mem_range.mp hi
+    have hbase := hd.1
+    change size q + size (radices q) + width q + incidences q + q.2 + colorCount q +
+      adviceVisits q + maskVisits q ≤ E at hbase
     refine ⟨?_,?_,?_⟩
     · change i+1+cells c i ≤ 2*E+1
       change cells c i ≤ E at hc
       change i < width q at hi'
-      change size q + size (radices q) + width q + incidences q + q.2 + colorCount q +
-        adviceVisits q + maskVisits q ≤ E at hb
       omega
     · change colorCount q ≤ E
       omega
