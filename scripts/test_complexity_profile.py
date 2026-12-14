@@ -76,5 +76,44 @@ class ComplexityPolicyTests(unittest.TestCase):
         self.assertIsNone(bound["constants"])
 
 
+    def test_parse_dynamic_lean_values(self):
+        self.assertEqual(c.parse_prepared_profile(
+            "noise\nGIR_PREPARED_RESOURCE 17 3 2\n"),
+            {"coefficient": 17, "degree": 3, "cursor_layers": 2})
+
+    def test_parse_fail_closed(self):
+        for value in ("", "GIR_PREPARED_RESOURCE -1 3 2",
+                      "GIR_PREPARED_RESOURCE 1 2 3\nGIR_PREPARED_RESOURCE 1 2 3"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                c.parse_prepared_profile(value)
+
+    def test_derive_current_revision(self):
+        with patch.object(c, "git", side_effect=["", "abc", "", "abc"]), \
+             patch.object(c.subprocess, "run") as build, \
+             patch.object(c.subprocess, "check_output",
+                          return_value="GIR_PREPARED_RESOURCE 17 3 2"):
+            result = c.derive_prepared()
+        self.assertEqual(result["degree"], 3)
+        self.assertEqual(result["revision"], "abc")
+        self.assertEqual(result["typed_space"]["status"],
+                         "existential_witness_not_extracted")
+        build.assert_called_once()
+
+    def test_derive_rejects_dirty_checkout(self):
+        with patch.object(c, "git", return_value=" M file"), \
+             patch.object(c.subprocess, "run") as build:
+            with self.assertRaises(ValueError):
+                c.derive_prepared()
+            build.assert_not_called()
+
+    def test_derive_rejects_changed_revision(self):
+        with patch.object(c, "git", side_effect=["", "abc", "", "def"]), \
+             patch.object(c.subprocess, "run"), \
+             patch.object(c.subprocess, "check_output",
+                          return_value="GIR_PREPARED_RESOURCE 17 3 2"):
+            with self.assertRaises(ValueError):
+                c.derive_prepared()
+
+
 if __name__ == "__main__":
     unittest.main()
