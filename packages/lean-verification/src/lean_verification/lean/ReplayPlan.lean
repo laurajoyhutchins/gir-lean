@@ -1212,7 +1212,7 @@ private def liveStats (root : System.FilePath) (names : List String) : IO (List 
   while !pending.isEmpty do
     let batch := pending.take 128
     pending := pending.drop 128
-    let args := (batch.map (fun name => (root / name).toString)).toArray
+    let args := (batch.map (fun name => (root / System.FilePath.mk name).toString)).toArray
     let output ← runUtility "stat" (#["--printf=%a:%d:%i:%f:%s:%y:%z\\0", "--"] ++ args)
     let rows := nulFields output
     unless rows.length == batch.length do throw (IO.userError "incomplete live stat observation")
