@@ -1,6 +1,6 @@
-import OpenAntiUnify
+import AntiUnify
 open Lean Meta
-namespace Levin.AntiUnify
+namespace LeanVerification.AntiUnify
 
 /-- Adapt declarations to the existing same-context anti-unifier. No new
 anti-unification algorithm or complexity metric is introduced here. -/
@@ -26,7 +26,7 @@ def proposeDeclarations (group : Array Name) : MetaM Json := do
       check terms[i]!
       unless ← isDefEq (← inferType original) (← inferType terms[i]!) do
         throwError "incompatible declaration telescope"
-    let (value, type, args, captures) ← proposeOpen terms
+    let ⟨value, type, args, captures⟩ ← propose terms
     if (type.getUsedConstants ++ value.getUsedConstants).any group.contains then
       throwError "shared declaration depends on an original"
     let candidate := `_consolidationProbe.shared
@@ -60,4 +60,4 @@ def proposeDeclarations (group : Array Name) : MetaM Json := do
       ("type", toJson (← ppExpr type).pretty), ("value", toJson (← ppExpr value).pretty),
       ("captures", toJson captures), ("wrappers", toJson wrappers)]
 
-end Levin.AntiUnify
+end LeanVerification.AntiUnify

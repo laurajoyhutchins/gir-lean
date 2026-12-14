@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 from girtools.inspection import render
+from lean_verification.inspection import TEMPLATE
 from declaration_inventory import classify
 FIXTURE = """import External
 namespace GIR
@@ -24,6 +25,19 @@ end UnrelatedNamespace
 
 
 class StatementInventory(unittest.TestCase):
+    def test_unified_anti_unifier(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "AntiUnify.lean").write_bytes(TEMPLATE.with_name("AntiUnify.lean").read_bytes())
+            fixture = Path(__file__).resolve().parent / "fixtures/AntiUnifySmoke.lean"
+            (root / "Smoke.lean").write_bytes(fixture.read_bytes())
+            env = dict(os.environ, LEAN_PATH=str(root))
+            for command in (["lean", "-o", "AntiUnify.olean", "AntiUnify.lean"],
+                            ["lean", "Smoke.lean"]):
+                result = subprocess.run(command, cwd=root, env=env,
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_imported_environment(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

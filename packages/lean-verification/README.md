@@ -263,10 +263,12 @@ No report may authorize acceptance or deletion by itself.
 ### Integration with structural proof optimization
 
 The uploaded structural-complexity v0.16 archive supersedes the earlier
-Levin-style ranking. Its original `AntiUnify.lean` and `OpenAntiUnify.lean`
-are now retained byte-for-byte in the reusable package. The small
+Levin-style ranking. Its closed and open-context generalizers are now one
+`LeanVerification.AntiUnify.propose` operation in `AntiUnify.lean`, returning
+a typed `Proposal`. Closed terms need no separate implementation. The old
+interactive probes and mutable result references have been removed. The
 `DeclarationProposal.lean` adapter opens the leading declaration lambdas
-in a common local context, invokes the original `proposeOpen`, and
+in a common local context, invokes `propose`, and
 kernel-checks a helper and each specialized wrapper in a disposable
 environment. Direct references back to originals are rejected.
 

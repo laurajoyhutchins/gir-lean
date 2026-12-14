@@ -63,7 +63,7 @@ private def emitConsolidation (env : Environment) (incoming : Std.HashMap Name N
         ("directUsersInScope", toJson ((incoming.get? name).getD 0))])
     let proposal ← if propose && category == "local-constant-shape" then
       liftTermElabM do
-        try Levin.AntiUnify.proposeDeclarations group
+        try LeanVerification.AntiUnify.proposeDeclarations group
         catch ex => return Json.mkObj [
           ("status", toJson "not-verified"), ("reason", toJson (← ex.toMessageData.toString))]
       else pure Json.null

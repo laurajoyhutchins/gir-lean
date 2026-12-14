@@ -41,11 +41,9 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False
         raise ValueError(f"Unknown inspection mode: {mode}")
     source = template.read_text()
     if mode == "consolidation":
-        # Keep the archive modules verbatim. Their already satisfied imports
-        # are stripped only in the temporary combined inspector.
+        # Reuse the typed core and declaration adapter in the scratch inspector.
         for name, dependency in (("AntiUnify.lean", "Lean"),
-                                 ("OpenAntiUnify.lean", "AntiUnify"),
-                                 ("DeclarationProposal.lean", "OpenAntiUnify")):
+                                 ("DeclarationProposal.lean", "AntiUnify")):
             first, sep, rest = template.with_name(name).read_text(encoding="utf-8").partition("\n")
             if not sep or first != f"import {dependency}":
                 raise ValueError("Unexpected optimizer module header: " + name)
