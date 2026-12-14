@@ -70,16 +70,18 @@ def partitionEquiv {α : Type u} (p q r : α → Bool)
     | .inr b => ⟨b.val, (cover b.val).mpr (.inr b.property)⟩
   left_inv a := by
     dsimp only
-    split <;> rfl
+    by_cases h : q a.val = true
+    · rw [dite_eq_left h]
+    · rw [dite_eq_right h]
   right_inv p := by
     cases p with
     | inl a =>
       dsimp only
-      simp only [dif_pos a.property]
+      simp only [dite_eq_left a.property]
     | inr b =>
       have h : ¬ q b.val = true := fun ha => disjoint b.val ⟨ha, b.property⟩
       dsimp only
-      simp only [dif_neg h]
+      simp only [dite_eq_right h]
 
 /-- A finite list interpreted as a type of its distinct elements. -/
 abbrev Enumerated {α : Type u} [DecidableEq α] (xs : List α) :=
@@ -111,8 +113,8 @@ def wordEnumerationEquiv (xs : List Mask) (q : Mask → Bool)
   invFun w :=
     let h := List.mem_filter.mp (List.mem_toFinset.mp w.property)
     ⟨⟨w.val, (hm _).mp h.1⟩, h.2⟩
-  left_inv w := Subtype.ext (Subtype.ext rfl)
-  right_inv w := Subtype.ext rfl
+  left_inv _ := Subtype.ext (Subtype.ext rfl)
+  right_inv _ := Subtype.ext rfl
 
 /-- Indexed models and their complete executable enumeration represent
 the same finite type of models. -/
