@@ -43,6 +43,18 @@ def divFold {f g : α → ℕ} (hf : NumberedPolyTWitness f) (hg : NumberedPolyT
   let r2 := add (add r r) (toNat' b)
   exact ite' (decide_le d r2) (prodMk (add q2 (const 1)) (sub r2 d)) (prodMk q2 r2)
 
+/-- Return both outputs of the existing binary division fold in a single
+numbered fragment. The zero-divisor case follows Lean's total Nat operations. -/
+def divModPair {f g : α → ℕ} (hf : NumberedPolyTWitness f)
+    (hg : NumberedPolyTWitness g) :
+    NumberedPolyTWitness (fun x => (f x / g x, f x % g x)) := by
+  let h := divFold hf hg
+  let w := ite' (decide_eq hg (const 0)) (prodMk (const 0) hf) h
+  refine w.congr fun x => ?_
+  split_ifs with h0
+  · rw [h0, Nat.div_zero, Nat.mod_zero]
+  · rw [List.foldl_reverse, PolyT.foldr_bits_divStep (Nat.pos_of_ne_zero h0)]
+
 def div {f g : α → ℕ} (hf : NumberedPolyTWitness f) (hg : NumberedPolyTWitness g) :
     NumberedPolyTWitness (fun x => f x / g x) := by
   let h := divFold hf hg

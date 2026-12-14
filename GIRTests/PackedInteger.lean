@@ -1,4 +1,4 @@
-import GIR.Algebra.PackedCodec
+import GIR.Algebra.PackedCodecResources
 import GIRTests.PackedContraction
 import GIRTests.PackedScatter
 import GIRTests.PackedBlocks
@@ -7,6 +7,12 @@ import GIRTests.PackedSequentialChunks
 open GIR.Algebra GIR.Algebra.PackedInteger
 
 namespace GIRTests.PackedInteger
+
+#check positiveDivMod_numbered
+#check decodeStep_numbered
+#check foldPack_numbered
+#check foldUnpack_numbered
+#check foldPackedProduct_numbered
 
 /-- Independent dense readout of the original quotient product keys. -/
 def reference (c a : Nat) (p q : Poly) : List Int :=
