@@ -135,6 +135,36 @@ curried function. Unsupported operations fail immediately. -/
 namespace GIR.NumberedCompiler
 open Lean Meta Elab Tactic
 
+/-- Register an existing data-valued certificate for reuse. The initial
+registry accepts closed monomorphic witnesses; generic rules remain in
+the syntax-directed compiler. Registration adds no mathematical assumption. -/
+initialize numberedWitnessAttr : TagAttribute ←
+  registerTagAttribute `numbered_witness "Reusable closed numbered machine witness" fun n => do
+    let c ← getConstInfo n
+    unless c.levelParams.isEmpty && c.type.getAppFn.isConstOf `Groundwork.NumberedPolyTWitness do
+      throwError "numbered_witness expects a monomorphic NumberedPolyTWitness declaration"
+
+/-- Read the attribute's imported and local entries, rather than scanning
+every declaration or maintaining a table of witness names. -/
+private def registeredWitnesses : MetaM (Array Expr) := do
+  let env ← getEnv
+  let mut ns := (numberedWitnessAttr.ext.getState env).toArray
+  for i in [:env.header.moduleNames.size] do
+    ns := ns ++ numberedWitnessAttr.ext.getModuleEntries env (i : ModuleIdx)
+  return (ns.qsort Name.lt).map fun n => mkConst n
+
+private def findWitness (registered : Array Expr) (f : Expr) : MetaM (Option Expr) := do
+  let mut candidates := #[]
+  for d in ← getLCtx do
+    unless d.isImplementationDetail do
+      candidates := candidates.push d.toExpr
+  for w in candidates ++ registered do
+    let t ← instantiateMVars (← inferType w)
+    if t.getAppFn.isConstOf `Groundwork.NumberedPolyTWitness then
+      if ← withNewMCtxDepth (withReducible (isDefEq t.getAppArgs.back! f)) then
+        return some w
+  return none
+
 private def witnessName (s : String) : Name :=
   Name.str `Groundwork.NumberedPolyTWitness s
 
@@ -163,12 +193,12 @@ private def lastArgs (e : Expr) (n : Nat) : Array Expr :=
 
 private def decision (p : Expr) : MetaM Expr := mkAppM ``Decidable.decide #[p]
 
-private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
+private partial def build (registered : Array Expr) (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
   if fuel == 0 then throwError "numbered compiler: expression too deep"
   let body ← instantiateMVars body
   let body := body.headBeta
   let A ← inferType x
-  let recu := fun e => build x e (fuel-1)
+  let recu := fun e => build registered x e (fuel-1)
   let call := fun n (es : Array Expr) => do
     mkAppM (witnessName n) (← es.mapM recu)
   let unary := fun n => call n (lastArgs body 1)
@@ -181,14 +211,16 @@ private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
     return ← applyNamed (witnessName "id'") [(`α,A)] #[]
   if !body.containsFVar x.fvarId! then
     return ← applyNamed (witnessName "const") [(`α,A),(`β,B)] #[body]
-  -- Reuse exact local certificates without guessing a composition.
+  -- Reuse exact certificates, then factor an application into the
+  -- already-certified outer function and a recursively compiled argument.
+  -- In particular, do not unfold the outer function just to rediscover
+  -- its machine, label codes and resource certificate.
   let f ← mkLambdaFVars #[x] body
-  for d in ← getLCtx do
-    if d.isImplementationDetail || d.fvarId == x.fvarId! then continue
-    let t ← instantiateMVars d.type
-    if t.getAppFn.isConstOf `Groundwork.NumberedPolyTWitness then
-      if ← withReducible (isDefEq t.getAppArgs.back! f) then
-        return d.toExpr
+  if let some w ← findWitness registered f then return w
+  if let .app fn arg := body then
+    if !fn.containsFVar x.fvarId! then
+      if let some w ← findWitness registered fn then
+        return ← mkAppM (witnessName "comp") #[w, ← recu arg]
   let callback := fun n (cb l : Expr) => do
     let cbTy ← whnf (← inferType cb)
     let .forallE _ C _ _ := cbTy | throwError "expected callback, got {cb}"
@@ -196,7 +228,7 @@ private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
     let w ← withLocalDeclD `p pair fun p => do
       let a ← mkAppM `Prod.fst #[p]
       let b ← mkAppM `Prod.snd #[p]
-      build p ((mkApp cb b).headBeta.replaceFVar x a) (fuel-1)
+      build registered p ((mkApp cb b).headBeta.replaceFVar x a) (fuel-1)
     applyNamed (witnessName n) [(`f, ← mkLambdaFVars #[x] cb)] #[w, ← recu l]
   let cbLast := fun n => do
     let a := lastArgs body 2
@@ -349,7 +381,8 @@ elab "numbered_fun" : tactic => liftMetaTactic fun g => g.withContext do
   let f := t.getAppArgs.back!
   let ft ← whnf (← inferType f)
   let .forallE _ A _ _ := ft | throwError "numbered_fun expects a unary function"
-  let w ← withLocalDeclD `x A fun x => build x (mkApp f x)
+  let registered ← registeredWitnesses
+  let w ← withLocalDeclD `x A fun x => build registered x (mkApp f x)
   g.assign w
   pure []
 
