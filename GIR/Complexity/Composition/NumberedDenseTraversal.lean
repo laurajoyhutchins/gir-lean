@@ -60,37 +60,53 @@ end GIR.Complexity.PolyTContextLoop
 
 namespace GIR.Complexity.PolyTDenseTraversal
 open Groundwork PolyTTraversal ProducerControl GIR.RobustRetrieval NumberedPolyTWitness
-set_option maxHeartbeats 3000000
-set_option maxRecDepth 4096
 
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 def maskStart_numbered : NumberedPolyTWitness (fun p : Nat × Nat => maskStart p.1 p.2) := by
   unfold maskStart; numbered_fun
 
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 def choiceStart_numbered : NumberedPolyTWitness choiceStart := by
   unfold choiceStart; numbered_fun
 
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 def maskNextOption_numbered : NumberedPolyTWitness maskNextOption := by
   unfold maskNextOption cursorStart maskControlLive
   exact comp (f := fun c : MaskControl => if c.2.2.2.2 then some c else none)
     (by numbered_fun) maskControlNext_numbered
 
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 def choiceNextOption_numbered : NumberedPolyTWitness choiceNextOption := by
   unfold choiceNextOption cursorStart choiceControlLive
   exact comp (f := fun c : ChoiceControl => if c.2.2.2.2 then some c else none)
     (by numbered_fun) choiceControlNext_numbered
 
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 def maskPayload_numbered : NumberedPolyTWitness maskPayload := by
   unfold maskPayload; numbered_fun
 
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 def choicePayload_numbered : NumberedPolyTWitness choicePayload := by
   unfold choicePayload; numbered_fun
 
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 def axisStart_numbered : NumberedPolyTWitness axisStart := by
   unfold axisStart; numbered_fun
 
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 def axisNext_numbered : NumberedPolyTWitness (fun p : Nat × Nat => axisNext p.1 p.2) := by
   unfold axisNext; numbered_fun
 
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 def masks_numbered {α β : Type} [Enc α] [Enc β] [HasSize α] [Carried α]
     (n cap : α → Nat) (build : α → Mask → β) (D : Stepped β Int) (w : NumberedStepped D)
     (hn : NumberedPolyTWitness n) (hc : NumberedPolyTWitness cap)
@@ -103,6 +119,8 @@ def masks_numbered {α β : Type} [Enc α] [Enc β] [HasSize α] [Carried α]
       (comp hb (prodMk (fst (fst id')) (snd id')))
       (comp maskPayload_numbered (snd id'))
 
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 def advice_numbered {α β : Type} [Enc α] [Enc β] [HasSize α] [Carried α]
     (rad : α → List Nat) (build : α → List Nat → β) (D : Stepped β Int) (w : NumberedStepped D)
     (hr : NumberedPolyTWitness rad)
@@ -115,6 +133,8 @@ def advice_numbered {α β : Type} [Enc α] [Enc β] [HasSize α] [Carried α]
       (comp hb (prodMk (fst (fst id')) (snd id')))
       (comp choicePayload_numbered (snd id'))
 
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 def axes_numbered {α β : Type} [Enc α] [Enc β] [HasSize α] [Carried α]
     (w : α → Nat) (build : α → Nat → β) (D : Stepped β Int) (d : NumberedStepped D)
     (hw : NumberedPolyTWitness w)
@@ -127,6 +147,8 @@ def axes_numbered {α β : Type} [Enc α] [Enc β] [HasSize α] [Carried α]
 
 open PolyTOccupiedCopies
 
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 def radices_numbered : NumberedPolyTWitness radices := by
   unfold radices
   let hm : NumberedPolyTWitness (fun p : PreparedOutput × List SlotData =>
@@ -136,10 +158,16 @@ def radices_numbered : NumberedPolyTWitness radices := by
   exact flatMap (f := fun (p : PreparedOutput) (b : List SlotData) =>
     p.1.2.1.map fun _ => b.length+1) hm (fst (snd (snd (fst id'))))
 
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 def width_numbered : NumberedPolyTWitness width := by unfold width; numbered_fun
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 def incidences_numbered : NumberedPolyTWitness incidences := by unfold incidences; numbered_fun
 
 /-- The four nested loops are assembled in their original source order. -/
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 def body_numbered (D : Contraction) (w : NumberedStepped D) : NumberedStepped (body D) := by
   let hm : NumberedStepped (maskBody D) := masks_numbered _ _ _ D w
     (comp incidences_numbered (fst (fst (fst id')))) (by numbered_fun) id'
@@ -153,6 +181,8 @@ def body_numbered (D : Contraction) (w : NumberedStepped D) : NumberedStepped (b
 /-- Scheduled physical dimensions certified by the actual preparation
 and radix producers, with no existential polynomial parameters. -/
 open GIR.Geography GIR.Counting GIR.RobustRetrieval in
+set_option maxHeartbeats 3000000 in
+set_option maxRecDepth 4096 in
 def concreteScheduledDimensionsWitness (C : Nat) :
     UniformResourceWitness (fun bound =>
       ∀ x : PolyTPreparationRun.Input,
