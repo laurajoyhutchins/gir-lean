@@ -45,6 +45,9 @@ run_cmd do
     `GIR.SAT.Sparsification.rawCount_eq_listModelCount,
     `GIR.SAT.Sparsification.leaf_literalMass_le,
     `GIR.Complexity.ConventionalTuringMachine.tapeControl,
+    `GIR.Complexity.ConventionalTuringMachine.tapeStateDecidableEq,
+    `GIR.Complexity.ConventionalTuringMachine.tapeSupport,
+    `GIR.Complexity.ConventionalTuringMachine.binaryTapeMachine,
     `GIR.Complexity.ConventionalTuringMachine.binaryTapeState_finite,
     `GIR.Complexity.ConventionalTuringMachine.exists_subexponential_decideSAT_singleTape]
   let mut failures : Array Name := #[]

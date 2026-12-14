@@ -14,17 +14,7 @@ open Turing Turing.TM2to1 Function
 open scoped GIR.TapeSimulation.MetaMathlibExt.TM2ToTM0
 attribute [local instance] FinTM2.kFin FinTM2.ΛFin FinTM2.σFin
 
-noncomputable section
-
-/-- The actual finite support of the translated machine. -/
-def tapeSupport (P : Program) : Finset (TapeState P) :=
-  TM1to0.trStmts (tr P.toFinTM2.m)
-    (trSupp P.toFinTM2.m Finset.univ)
-
-theorem tapeSupport_sound (P : Program) :
-    TM0.Supports (tapeMachine P) (↑(tapeSupport P) : Set (TapeState P)) :=
-  MetaMathlibExt.TM2ToTM0.tr_supports P.toFinTM2.m
-    (MetaMathlibExt.TM2ToTM0.supports_univ P.toFinTM2.m)
+attribute [local instance] tapeStateDecidableEq
 
 /-- A genuine finite control type, not merely an ambient type with finite support. -/
 abbrev FiniteTapeState (P : Program) := ↥(tapeSupport P)
@@ -32,13 +22,11 @@ abbrev FiniteTapeState (P : Program) := ↥(tapeSupport P)
 instance finiteTapeStateInhabited (P : Program) : Inhabited (FiniteTapeState P) :=
   ⟨⟨default, (tapeSupport_sound P).1⟩⟩
 
-private def supportedLabel (P : Program) (q : TapeState P) : FiniteTapeState P := by
-  classical
-  exact if h : q ∈ tapeSupport P then ⟨q,h⟩ else default
+private def supportedLabel (P : Program) (q : TapeState P) : FiniteTapeState P :=
+  if h : q ∈ tapeSupport P then ⟨q,h⟩ else default
 
 private theorem supportedLabel_val (P : Program) (q : TapeState P)
     (h : q ∈ tapeSupport P) : (supportedLabel P q).val = q := by
-  classical
   simp [supportedLabel,h]
 
 /-- The two extra control states start and finish the binary interface. -/
@@ -288,5 +276,4 @@ theorem exists_subexponential_decideSAT_singleTape :
 #print axioms binaryTapeHaltsWithin_of_tapeHaltsWithin
 #print axioms exists_binaryTape_decider_all_rates
 
-end
 end GIR.Complexity.ConventionalTuringMachine

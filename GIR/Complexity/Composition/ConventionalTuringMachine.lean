@@ -48,7 +48,38 @@ theorem tapeControl_mem (P : Program) (q : TapeState P) :
   · intro v
     simp [List.mem_ofFn]
 
-noncomputable section
+/-- Constructive equality of the actual translated control states. -/
+def tapeStateDecidableEq (P : Program) : DecidableEq (TapeState P) := by
+  change DecidableEq
+    (Option (TM1.Stmt (Γ' (Fin (P.stackMax+1)) (fun _ => Bool))
+      (Λ' (Fin (P.stackMax+1)) (fun _ => Bool) (Fin (P.labelMax+1)) (Fin (P.stateMax+1)))
+      (Fin (P.stateMax+1))) × Fin (P.stateMax+1))
+  letI : DecidableEq (Λ' (Fin (P.stackMax+1)) (fun _ => Bool)
+      (Fin (P.labelMax+1)) (Fin (P.stateMax+1))) :=
+    TapeControl.stackLabelDecidableEq
+  letI : DecidableEq (TM1.Stmt (Γ' (Fin (P.stackMax+1)) (fun _ => Bool))
+      (Λ' (Fin (P.stackMax+1)) (fun _ => Bool) (Fin (P.labelMax+1)) (Fin (P.stateMax+1)))
+      (Fin (P.stateMax+1))) := TapeControl.tapeStmtDecidableEq
+  infer_instance
+
+attribute [local instance] tapeStateDecidableEq
+
+/-- Deduplicate the explicitly generated states with finite table equality.
+This is the sole finite support used by the conventional machine. -/
+def tapeSupport (P : Program) : Finset (TapeState P) :=
+  (tapeControl P).toFinset
+
+theorem tapeSupport_eq_library (P : Program) :
+    tapeSupport P = TM1to0.trStmts (tr P.toFinTM2.m)
+      (trSupp P.toFinTM2.m Finset.univ) := by
+  ext q
+  simpa only [tapeSupport, List.mem_toFinset] using tapeControl_mem P q
+
+theorem tapeSupport_sound (P : Program) :
+    TM0.Supports (tapeMachine P) (↑(tapeSupport P) : Set (TapeState P)) := by
+  rw [tapeSupport_eq_library]
+  exact MetaMathlibExt.TM2ToTM0.tr_supports P.toFinTM2.m
+    (MetaMathlibExt.TM2ToTM0.supports_univ P.toFinTM2.m)
 
 /-- The explicit tape encoding, not an arbitrary encoding function. -/
 def tapeInput (P : Program) (w : Word) : List (TapeAlphabet P) :=
@@ -67,8 +98,7 @@ theorem tapeAlphabet_finite (P : Program) : Nonempty (Fintype (TapeAlphabet P)) 
 the initial state and closed under all symbol transitions. -/
 theorem tapeMachine_finite_support (P : Program) :
     ∃ S : Finset (TapeState P), TM0.Supports (tapeMachine P) (↑S : Set (TapeState P)) :=
-  ⟨_, MetaMathlibExt.TM2ToTM0.tr_supports P.toFinTM2.m
-    (MetaMathlibExt.TM2ToTM0.supports_univ P.toFinTM2.m)⟩
+  ⟨tapeSupport P, tapeSupport_sound P⟩
 
 /-- A successful run of the actual TM0 step function, halted with the
 canonical output tape, including its head position and empty other tracks. -/
@@ -315,7 +345,5 @@ theorem exists_singleTape_decider_all_rates :
 
 #print axioms tapeHaltsWithin_of_haltsWithin
 #print axioms exists_subexponential_countSAT_singleTape
-
-end
 
 end GIR.Complexity.ConventionalTuringMachine
