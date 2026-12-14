@@ -51,18 +51,26 @@ Their computation and compiler certificates are unchanged apart from names.
 ## Reusing machine witnesses during elaboration
 
 `numbered_fun` composes certified closures over elaborated expressions.
-Mark a closed monomorphic `NumberedPolyTWitness` definition with
-`@[numbered_witness]` to make its existing machine and label code available
-to the tactic in the defining module and its importers. Local witnesses
-are also available. For an application `f (g x)`, the tactic reuses an
-exact certificate for `f` and recursively synthesizes the certificate
-for `g` before attempting to unfold `f`. No new representation or
-propositional witness is introduced.
+It indexes the imported and current declaration environment once per
+invocation, selecting public safe monomorphic data-valued definitions
+with a named function in their `NumberedPolyTWitness` type. No attribute
+registration or witness naming convention is needed. Private, partial,
+unsafe, axiomatic and explicitly noncomputable declarations are excluded
+from automatic global discovery. Local witnesses take precedence.
+
+For an application `f (g x)`, the tactic reuses an exact certificate for
+`f` and recursively synthesizes the certificate for `g` before attempting
+to unfold `f`. Global matching uses eta-contracted function expressions and
+checks the full witness type, including the encodings. Multiple candidates
+must be definitionally equal as data; otherwise the caller must explicitly
+select a local certificate. No new representation or propositional witness
+is introduced.
 
 The eta/gamma data compilers are initial migration examples. Their
 regressions compare the generated data-valued witnesses with the
 previous explicit compositions, not merely the resulting propositions.
-The current registry is intentionally monomorphic; general recursive
-functions, unregistered primitives and fold resource bounds still
-require explicit certified rules. The tactic is not Lean's native
-executable compiler and does not infer arbitrary time or space bounds.
+The current index is intentionally monomorphic and its full-environment
+scan cost has not yet been measured on GIR. General recursive functions,
+polymorphic certificates and fold resource bounds still require explicit
+certified rules. The tactic is not Lean's native executable compiler and
+does not infer arbitrary time or space bounds.
