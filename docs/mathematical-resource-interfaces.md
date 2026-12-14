@@ -6,15 +6,32 @@ previously written out at every level. The shared definitions live in
 
 - `UniformSubexponentialResources` selects one constant, polynomial degree
   and integer sublinear exponent before the quantified property.
-- `RunsWithin` retains the actual successful run and bounds both its step
-  count and every reachable state size.
+- `RunsWithinTimeSpace` retains one successful run with independent bounds
+  on its step count and every reachable state size. `RunsWithin` is the
+  equal-allowance specialization; both uniform exactness interfaces use
+  the same operational certificate.
 - `ExactSubexponentialOn` relates a computation to the exact output on a
   specified domain, with the dimension and polynomial base explicit.
   The encoded counter has the same definitionally equal type as before;
   a regression test checks the expansion.
-- `SchemeGeometryValid` collects named geometric properties. Its components
-  are the same predicates used by `SchemeValid`; signed incidence coverage
-  and advice fibres remain separate obligations.
+- `SchemeValid` extends `SchemeGeometryValid` for the identical scheme,
+  variable count, cap and formula. Signed incidence coverage and advice
+  fibres remain separate obligations, with no copied geometry fields.
+- `GeographicAdmission` certifies the placement, balance and global-budget
+  gates for one placement. `PreparedAdmission` extends it with the support
+  gate on the actual preparation of that placement. The direct branch
+  continues to use its own proof of support, not the large-branch gates.
+- `PolynomialEnvelope` in `GIR/Complexity/Asymptotics/PolynomialEnvelope.lean` is the shared coefficient/degree
+  representation and evaluator for delayed `PBWitness` parameters,
+  compiler time/output monomials, and uniform subexponential resource
+  contracts. The polynomial base is explicit, and exponent proofs remain
+  separate from numerical data. All former bound expressions are
+  definitionally equal to their replacements.
+- `SteppedWitness` owns the common state encoding, carried-state
+  proof and initialization, transition and output certificates.
+  `IsPolyTWitness` and `NumberedStepped` specialize the same witness
+  family interface. The numbered-to-ordinary projection retains the
+  exact existing fragment and resource witnesses by definitional equality.
 - Original and reduced dimensions, formula and pending frontier have named
   views of the same compiler-supported tuples. Their runtime encodings
   and compiler certificates are not changed.

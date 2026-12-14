@@ -105,6 +105,47 @@ validation, rather than performing a second Lake build. The report binds
 the prepared module's transitive replay key and the fresh/reused module
 counts to the clean revision. Both CI replay routes upload the profile
 from the same qualification job; a main merge reusing an exact PR receipt
-can use the PR artifact. This first integration still evaluates a cheap
-Lean probe on each requested report; it does not cache extracted bounds
-separately or infer an independent compiled space bound.
+can use the PR artifact. The prepared and concrete-machine probes use the shared obligation bank,
+which binds their exact checked object closure and toolchain. The report
+exports the checked qualification trace, not a separate dependency graph.
+Independent compiled workspace remains unresolved.
+
+## Symbolic whole-machine profile
+
+The replay reporter also recognizes the numbered-machine module when it is in
+the qualified catalog. It typechecks the precise prepared storage and host phase
+inequalities and the normalized compiled time theorem in that isolated Lean
+environment. The JSON includes the module's transitive receipt key. It reports
+named Lean terms for the host coefficient and degree without evaluating them;
+The uniform typed coefficient, degree and exponent functions are data-valued
+in the concrete witness, but are not numerically evaluated. Space via
+compiled time is explicitly distinguished from an independent stack bound.
+The presence of a symbolic profile does not establish tight runtime or a
+numerically extracted whole-algorithm bound. The prepared time query and older
+catalogs remain supported.
+
+## Data-valued uniform envelopes
+
+The candidate now retains the uniform typed coefficient, degree and exponent
+functions in `concreteWordCounterWitness` and the compiled normal form in
+`concreteCompiledTimeBound`. The replay probe checks its exact machine theorem
+and reports named projections without expanding giant natural numbers. This is
+not numerical extraction, nor an independent compiled workspace certificate.
+
+## Coupled schedule and concrete resource witness integration
+
+The coupled placement budget, direct retrieval-gap minimization, paired
+binomial ratio and address-local padding from #344 now sit on top of the
+existing numbered compiler and concrete resource proof from #310/#337/#340.
+The previous standalone resource pipeline is superseded. The preparation
+witness retains independent exponents Q and pQ; the dimension witness
+charges dQ+4S rather than d(Q+4S); the prepared counter uses actual local
+visits, giving 8*(E+1)^6 rather than 40372*(E+1)^8. These are changes to
+the canonical inherited witness constructors, not duplicate proofs.
+PolyTResourceOptimizer.concreteResourceWeights projects the existing
+numbered producer and host degrees. Its incumbent identity ties the score
+to concreteCompiledTimeExponent; its candidate optimum uses the full
+exponent as the primary objective and typed workspace as the secondary
+objective. Switching the actual schedule to that optimum and certifying
+its construction cost remain separate work. Kernel qualification is pending;
+the current executableMachine is a candidate, not a newly qualified theorem.

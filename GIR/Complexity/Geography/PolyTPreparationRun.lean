@@ -32,7 +32,7 @@ def parameters (x : Input) : Params := (rate x.1,widthList x.1,x.2.1,x.2.2,cutof
 
 def threshold (p : Params) : Nat :=
   let K := p.1 ^ p.2.1.length
-  3*K+3*K^2*(1+K+K^2+K^3)+K^2*binomFromWidth (p.2.1,p.2.1.length/2)
+  3*K+3*K^2*(1+2*K+3*K^2)+K^2*binomFromWidth (p.2.1,p.2.1.length/2)
 
 theorem threshold_eq (p : Params) (k : Nat) (hw : p.2.1.length = 2*k) :
     threshold p = paddingThreshold p.1 k := by

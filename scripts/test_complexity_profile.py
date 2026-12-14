@@ -202,6 +202,32 @@ class ComplexityPolicyTests(unittest.TestCase):
         self.assertEqual(evidence["machine"]["module_key"], "key")
         self.assertIsNone(evidence["machine"]["compiled_space"]["independent_workspace"])
 
+    def test_machine_profile_preserves_symbolic_parameters(self):
+        r = c.machine_symbolic_report()
+        self.assertIsNone(r["typed"]["parameters"]["K"]["value"])
+        self.assertIn("concreteWordCounterWitness.coefficient",
+                      r["typed"]["parameters"]["K"]["lean_term"])
+        self.assertIsNone(r["compiled_time"]["c"]["value"])
+        self.assertIn("overheadPolynomial.degree", r["compiled_time"]["c"]["lean_term"])
+        self.assertEqual(r["compiled_space"]["kind"], "time_derived_stack_cells")
+        self.assertIsNone(r["compiled_space"]["independent_workspace"])
+
+    def test_machine_probe_fail_closed(self):
+        for output in ("", "GIR_MACHINE_SYMBOLIC_V2",
+                       "GIR_MACHINE_SYMBOLIC\nGIR_MACHINE_SYMBOLIC"):
+            with self.subTest(output=output), \
+                 patch.object(c.subprocess, "check_output", return_value=output), \
+                 self.assertRaises(ValueError):
+                c.query_machine_symbolic({})
+
+    def test_machine_probe_does_not_evaluate_large_polynomial_parameters(self):
+        with patch.object(c.subprocess, "check_output",
+                          return_value="GIR_MACHINE_SYMBOLIC") as query:
+            c.query_machine_symbolic({"LEAN_PATH": "/isolated"})
+        self.assertEqual(query.call_args.args[0][0], "lean")
+        self.assertNotIn("#eval concrete", c.MACHINE_PROBE)
+        self.assertIn("executableMachine_uniform_time_envelope", c.MACHINE_PROBE)
+
 
 if __name__ == "__main__":
     unittest.main()

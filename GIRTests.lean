@@ -3,6 +3,7 @@ import GIRTests.Contract.Checks
 import GIRTests.Contract.Counter
 import GIRTests.ContractNumbering
 import GIRTests.LabelCode
+import GIRTests.NumberedWitness
 import GIRTests.UniformResources
 import GIRTests.AbstractScheme
 import GIRTests.Geographic

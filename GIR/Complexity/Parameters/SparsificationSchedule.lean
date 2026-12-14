@@ -49,13 +49,17 @@ theorem sparsification_dyadic_budget (n : Nat) :
 
 /-- Exact dyadic numerator for the already selected branching threshold.
 This is proof-side accounting, not a new threshold selector. -/
-def sparseVisitNumerator (n : Nat) : Nat :=
-  16*Nat.clog 2 (4*(4+12*sparsificationThreshold n)*sparsificationThreshold n)
+abbrev sparseVisitNumeratorAt (s : Nat) : Nat :=
+  16*Nat.clog 2 (4*(4+12*sparsificationThresholdAt s)*sparsificationThresholdAt s)
+
+def sparseVisitNumerator (n : Nat) : Nat := sparseVisitNumeratorAt (scheduleScale n)
 
 /-- Round the sharper per-variable visit rate upward once, in the original
 ambient dimension. -/
-def sparseVisitExponent (n : Nat) : Nat :=
-  n*sparseVisitNumerator n/sparsificationThreshold n+1
+abbrev sparseVisitExponentAt (n s : Nat) : Nat :=
+  n*sparseVisitNumeratorAt s/sparsificationThresholdAt s+1
+
+def sparseVisitExponent (n : Nat) : Nat := sparseVisitExponentAt n (scheduleScale n)
 
 theorem sparseVisitExponent_le (n : Nat) :
     sparseVisitExponent n ≤ n/scheduleScale n+1 := by
