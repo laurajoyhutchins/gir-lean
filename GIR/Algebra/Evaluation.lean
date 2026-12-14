@@ -52,7 +52,9 @@ theorem classAtOne_neg (x : CoefficientClass) :
 theorem classAtOne_mul (x y : CoefficientClass) :
     classAtOne (x * y) = classAtOne x * classAtOne y := by
   refine Quotient.inductionOn₂ x y (fun p q => ?_)
-  simpa only [← coefficientClass_mul, classAtOne_mk] using mul_atOne p q
+  change classAtOne (coefficientClass (mul p q)) =
+    classAtOne (coefficientClass p) * classAtOne (coefficientClass q)
+  simpa only [classAtOne_mk] using mul_atOne p q
 
 private theorem productFold_atOne (ps : List Poly) (acc : Poly) :
     atOne (ps.foldl mul acc) = atOne acc*(ps.map atOne).prod := by
