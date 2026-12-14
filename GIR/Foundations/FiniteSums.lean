@@ -50,6 +50,11 @@ theorem groupedMap_perm [BEq κ] [LawfulBEq κ] (key : α → Option κ) (ks : L
   rw [he]
   exact (groupByKey_perm_of_coverage key ks xs hn hc).map f
 
+/-- A weight need only agree on the actual enumerated domain. -/
+theorem sum_congr_on [Add β] [Zero β] (xs : List α) (f g : α → β)
+    (h : ∀ x ∈ xs, f x = g x) : (xs.map f).sum = (xs.map g).sum :=
+  congrArg List.sum (List.map_congr_left h)
+
 variable {β : Type} [Add β] [Zero β]
   [Std.Associative (fun x y : β => x + y)]
   [Std.Commutative (fun x y : β => x + y)]
@@ -170,6 +175,27 @@ theorem sum_filter_of_zero (xs : List α) (p : α → Bool) (f : α → β)
   intro x hx
   cases hp : p x <;> simp [hp, h x hx]
 
+/-- Transport signed or unsigned weights through a complete occurrence
+permutation. No set conversion or cancellation assumption is needed. -/
+theorem sum_reindex (xs : List α) (ys : List γ) (f : α → γ)
+    (w : γ → β) (h : (xs.map f).Perm ys) :
+    (xs.map fun x => w (f x)).sum = (ys.map w).sum := by
+  have hp := h.map w
+  simp only [List.map_map, Function.comp_def] at hp
+  simp only [List.sum_eq_foldl]
+  exact hp.foldl_eq' (fun x _ y _ z => by ac_rfl) 0
+
+omit [Std.Commutative (fun x y : β => x + y)] in
+/-- Integrate over a finite family of lists, retaining every occurrence. -/
+theorem sum_map_flatMap (xs : List α) (f : α → List γ) (w : γ → β) :
+    ((xs.flatMap f).map w).sum = (xs.map fun x => ((f x).map w).sum).sum := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp [List.flatMap_cons, List.map_append, List.sum_append, ih]
+
+#print axioms sum_congr_on
+#print axioms sum_reindex
+#print axioms sum_map_flatMap
 #print axioms sum_pair_eq_single
 #print axioms sum_filter_of_zero
 #print axioms groupByKey_perm_of_coverage
