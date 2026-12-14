@@ -19,7 +19,7 @@ class ParentBankTests(unittest.TestCase):
         jobs = [{'name':'kernel','status':'completed','conclusion':'success'},
                 {'name':'incremental','status':'completed','conclusion':'skipped'},
                 {'name':'GIR verification','status':'completed','conclusion':'success'}]
-        artifacts = [{'name':'gir-qualification-1','id':8,'expired':False},
+        artifacts = [{'name':'gir-qualification','id':8,'expired':False},
                      {'name':'gir-replay-cache-1','id':9,'expired':False}]
         def try_bank(run=run, receipt=receipt, jobs=jobs, artifacts=artifacts):
             blob = io.BytesIO()

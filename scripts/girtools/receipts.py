@@ -10,6 +10,7 @@ import zipfile
 from .project import ROOT
 
 SCHEMA = 2
+RECEIPT_NAME = "gir-qualification"
 WORKFLOW = "kernel.yml"
 JOBS = {"full": "kernel", "focused": "incremental"}
 GATE = "GIR verification"
@@ -19,10 +20,6 @@ ERRORS = (OSError, subprocess.SubprocessError, ValueError, KeyError,
 
 def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
-
-
-def receipt_name(attempt):
-    return f"gir-qualification-{attempt}"
 
 
 def bank_name(attempt):
@@ -111,7 +108,7 @@ def find_qualified_receipt(repo, head, tree, required, *, base=None, require_ban
             if require_bank and not any(item["name"] == bank_name(attempt) for item in items):
                 continue
             for item in items:
-                if item["name"] != receipt_name(attempt):
+                if item["name"] != RECEIPT_NAME:
                     continue
                 try:
                     receipt = decode_receipt(api(repo, f"actions/artifacts/{item['id']}/zip"))
@@ -160,7 +157,7 @@ def main():
     args.out.write_text(json.dumps(receipt, sort_keys=True) + "\n")
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
-            stream.write(f"artifact_name={receipt_name(receipt['attempt'])}\n")
+            stream.write(f"artifact_name={RECEIPT_NAME}\n")
 
 
 if __name__ == "__main__":

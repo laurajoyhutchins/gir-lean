@@ -97,6 +97,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: gir-complexity-profile
+          overwrite: true
           path: ${{ runner.temp }}/complexity-profile.json
           if-no-files-found: error
       - name: Export and validate declaration reports
@@ -111,6 +112,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: declaration-reports
+          overwrite: true
           path: ${{ runner.temp }}/declaration-reports
           if-no-files-found: error
       - name: Upload incomplete declaration report diagnostics
@@ -118,6 +120,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: incomplete-declaration-reports
+          overwrite: true
           path: ${{ runner.temp }}/declaration-reports
           if-no-files-found: warn
       - name: Save qualified Lake build on main
@@ -156,6 +159,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ${{ steps.receipt.outputs.artifact_name }}
+          overwrite: true
           path: ${{ runner.temp }}/qualification.json
           if-no-files-found: error
   promote:
@@ -228,6 +232,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: gir-complexity-profile
+          overwrite: true
           path: ${{ runner.temp }}/complexity-profile.json
           if-no-files-found: error
       - name: Save qualified incremental evidence
@@ -254,6 +259,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ${{ steps.receipt.outputs.artifact_name }}
+          overwrite: true
           path: ${{ runner.temp }}/qualification.json
           if-no-files-found: error
   verification:

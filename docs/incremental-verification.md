@@ -74,11 +74,12 @@ and the selected successful kernel job (or the deliberate static/reused
 route with both kernel jobs skipped). Missing, failed, or cancelled required
 work fails the gate. Require this check on main in GitHub branch rules.
 Qualification receipts use schema 2 and the single unified workflow.
-The schema is recorded only in the JSON metadata. Artifact names are stable:
-`gir-qualification-<attempt>`, where the attempt identifies a rerun of the
-same workflow, not a schema version. The receipt emitter supplies the name
-to CI, and discovery validates the payload rather than inferring its schema
-from the name.
+The qualification receipt artifact is always named `gir-qualification`.
+The schema, run ID and attempt are JSON metadata, never name suffixes.
+The emitter supplies the canonical name to CI; a rerun replaces the receipt
+within its workflow run. Discovery rejects a receipt from an earlier attempt
+even if it has the canonical name. The replay bank remains scoped to the
+validated attempt, so a receipt cannot select a bank from a different rerun.
 Both the selected kernel job and the final verification gate must succeed.
 The rollout fully qualifies the migration tree and issues a fresh schema-2
 receipt and evidence bank. Earlier schema-1 artifacts remain immutable
