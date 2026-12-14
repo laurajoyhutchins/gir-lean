@@ -308,8 +308,22 @@ class NativeCore(unittest.TestCase):
                 keys[n] = digest([request["context"], n, objects[n],
                                   [(d, keys.get(d, "core:" + d)) for d in graph[n]]])
             return {n: keys[n] for n in request["roots"]}
+        # Canonical bytes must remain identical for nested objects, Unicode,
+        # escaped strings, booleans, null and signed integers.
+        objects["A"].append({"é😀": ["line\nquote\"slash\\", True, None, -17],
+                             "z": {"b": 2, "a": 1}})
         first = call(request)
         self.assertEqual(first, reference())
+        # Neither map insertion order nor root request order changes a key.
+        reversed_request = dict(request, graph=dict(reversed(list(graph.items()))),
+                                objects=dict(reversed(list(objects.items()))),
+                                roots=list(reversed(request["roots"])))
+        self.assertEqual(call(reversed_request), first)
+        # Import order is intentionally bound to the existing hash format.
+        graph["B"].reverse()
+        self.assertEqual(call(request), reference())
+        self.assertNotEqual(call(request)["B"], first["B"])
+        graph["B"].reverse()
         objects["A"][1][".olean"] = digest("changed")
         second = call(request)
         self.assertEqual(second, reference())
