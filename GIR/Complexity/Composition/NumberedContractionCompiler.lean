@@ -3,7 +3,7 @@ import GIR.Complexity.Composition.PolyTWitnessDerived
 import GIR.Complexity.Composition.NumberedDenseTraversal
 import GIR.Complexity.Composition.NumberedContractionTable
 import GIR.Complexity.Composition.NumberedDenseReadout
-import GIR.Complexity.Composition.NumberedAdviceUnpack
+import GIR.Complexity.Geography.PolyTAdviceUnpack
 
 /-! Numbered counterparts of the existing compiler certificates. -/
 namespace GIR.Complexity.PolyTContractionRun
