@@ -10,10 +10,8 @@ This is a source metric, not a compressed encoding or kernel-expression size.
 """
 from pathlib import Path
 from collections import Counter
-import json, hashlib, argparse
+import json, hashlib
 VERSION='selector-normalized-v2'
-ENV_SHA256='445112da6cf3249aaf3e7a7503221bae59ecf05545cd87811db7a1a765675ced'
-IMPORT=['Init','Init','Mathlib.Combinatorics.SimpleGraph.Acyclic']
 PROJ='Lean.Parser.Term.proj'
 ANON={'','[anonymous]'}
 # Do not split a quoted component containing a literal period.
@@ -27,9 +25,9 @@ def components(name):
         if ch=='»':quoted=False
     out.append(''.join(part));return out
 
-def load_names(path):
+def load_names(path, expected_sha256):
     data=Path(path).read_bytes()
-    if hashlib.sha256(data).hexdigest()!=ENV_SHA256:
+    if hashlib.sha256(data).hexdigest()!=expected_sha256:
         raise ValueError('unexpected fixed environment vocabulary')
     names=json.loads(data)
     # Fixed import environment; allow an unqualified/open-namespace suffix
@@ -74,11 +72,18 @@ def counts(commands,known):
             'extra_path_units':c['extra_path_units'],'projection_dots':c['projection_dots'],
             'internal_nodes':c['nodes'],'synthetic':c['synthetic'],'missing':c['missing'],'commands':len(commands)}
 
-def measure(ast,known):
-    if ast['imports']!=IMPORT or ast['errors']:raise ValueError('wrong imports or parse errors')
+def measure(ast,known,expected_imports):
+    if ast['imports']!=expected_imports or ast['errors']:raise ValueError('wrong imports or parse errors')
     return counts(ast['commands'],known)
 
-if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('environment');p.add_argument('ast',nargs='+');a=p.parse_args()
-    known=load_names(a.environment)
-    for f in a.ast:print(json.dumps({'file':f,**measure(json.loads(Path(f).read_text()),known)}))
+
+RANK_VERSION = "selector-normalized-lex-v3"
+
+def size_rank(r):
+    return (r["tokens"], r["parser_tokens"])
+
+def rank(r):
+    h = r["raw_heartbeats"]
+    if type(h) is not int or h < 0:
+        raise ValueError("invalid heartbeats")
+    return (*size_rank(r), h)
