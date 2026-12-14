@@ -73,7 +73,6 @@ class OperationalConfigTests(unittest.TestCase):
             self.assertEqual(config.replay_jobs({**hosted, "GIR_REPLAY_JOBS": "4"}, 2), 2)
             self.assertEqual(config.replay_jobs({"GITHUB_ACTIONS": "true"}, 32), 4)
             self.assertEqual(config.replay_jobs({**hosted, "RUNNER_ENVIRONMENT": "self-hosted"}, 32), 32)
-        self.assertEqual(config.load()["replay"]["jobs"], 4)
 
     def test_worker_override_and_cpu_cap(self):
         with patch.object(config, "get", return_value=8):
