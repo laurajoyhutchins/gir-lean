@@ -114,5 +114,139 @@ theorem terminalLoop_peak {β : Type} (M : Stepped Word β)
     rw [Nat.succ_mul]
     omega
 
+/-- Sum only the per-phase peak allowances. The loop body contributes
+once, not once per iteration. Each local fragment's push allowance is
+derived from its own actual statement table. -/
+def workspace {M : Stepped Word Word} (w : Witness M) (n : Nat) : Nat := by
+  letI : Enc M.σ := w.enc
+  let L := 7*(n+2)
+  let Pi := w.init.fragment
+  let Ps := w.step.fragment
+  let Po := w.marker.fragment
+  let Pr := w.result.fragment
+  let B := w.result.outputBound L
+  exact
+    (n+(4*n+3)*fragPushBudget prologue) +
+    (3*n+2+(w.init.timeBound (3*n+2)+3*L+3+w.marker.timeBound L)*
+      fragPushBudget (Pi.seq (look Po)).io) +
+    roundSpace Ps Po w.step.timeBound w.marker.timeBound L +
+    (L+1+w.result.timeBound L*fragPushBudget Pr.io) +
+    (B+1+fragPushBudget ResultHost.clearMarker) +
+    (B+(4*B+2)*fragPushBudget WordOutput.output)
+
+/-- Certify the entire existing symbolic host/output fragment, with one
+workspace bound depending only on encoded input and typed state size. -/
+theorem host_output_peak {M : Stepped Word Word} (w : Witness M)
+    (x : Word) (T S : Nat) (b : Word) (hr : M.Runs x T S b) :
+    WithinPeak ((host w).seq WordOutput.output)
+      (withIO x (st [] [] [] []))
+      (w.resources.programTime T (x.length+S)) (workspace w (x.length+S))
+      (withIO b (st [] [] [] [])) := by
+  let : Enc M.σ := w.enc
+  let : Carried M.σ := w.carried
+  let Pi := w.init.fragment
+  let Ps := w.step.fragment
+  let Po := w.marker.fragment
+  let Pr := w.result.fragment
+  let tI := w.init.timeBound
+  let tS := w.step.timeBound
+  let tO := w.marker.timeBound
+  let tR := w.result.timeBound
+  let n := x.length+S
+  let L := 7*(n+2)
+  let B := w.result.outputBound L
+  let W := workspace w n
+  have hW : W =
+      (n+(4*n+3)*fragPushBudget prologue) +
+      (3*n+2+(tI (3*n+2)+3*L+3+tO L)*fragPushBudget (Pi.seq (look Po)).io) +
+      roundSpace Ps Po tS tO L +
+      (L+1+tR L*fragPushBudget Pr.io) +
+      (B+1+fragPushBudget ResultHost.clearMarker) +
+      (B+(4*B+2)*fragPushBudget WordOutput.output) := rfl
+  have hL : ∀ s : M.σ, size s ≤ S → len s ≤ L := by
+    intro s hs
+    have h := Carried.le s
+    dsimp [L,n]
+    omega
+  have hi : size (M.init x) ≤ S := by
+    cases hr with
+    | halt _ hs => exact hs
+    | step _ hs _ => exact hs
+  have hinit := hL _ hi
+  have hx : len x ≤ 3*n+2 := by rw [len_bools]; dsimp [n]; omega
+  have hnx : x.length ≤ n := Nat.le_add_right _ _
+  have hn4 : 4*x.length+3 ≤ 4*n+3 := by omega
+  have h1 : WithinPeak prologue (withIO x (st [] [] [] []))
+      (4*n+3) W (withIO [] (st (wd x) [] [] [])) := by
+    apply WithinPeak.ofWithin ((prologue_within x).mono hn4) (A := n)
+    · exact frame_bound _ _ _ hnx (by simp)
+    · rw [hW]
+      omega
+  have h2r := within_io ((w.init.runsSeparate x [] [] [] []).seq
+      (look_within (M := terminalMarker M) w.marker.runsSeparate (M.init x) [] [] [] [])) []
+  simp only [List.append_nil] at h2r
+  have h2t : tI (len x)+(3*len (M.init x)+3+tO (len (M.init x))) ≤
+      tI (3*n+2)+3*L+3+tO L := by
+    have ha := resourceMonomial_mono w.init.timeParameters hx
+    have hb := resourceMonomial_mono w.marker.timeParameters hinit
+    change tI (len x) ≤ tI (3*n+2) at ha
+    change tO (len (M.init x)) ≤ tO L at hb
+    omega
+  have h2 : WithinPeak (Pi.seq (look Po)).io (withIO [] (st (wd x) [] [] []))
+      (tI (3*n+2)+3*L+3+tO L) W
+      (withIO [] (st (wd ((terminalMarker M).out (M.init x)) ++ wd (M.init x)) [] [] [])) := by
+    apply WithinPeak.ofWithin (h2r.mono h2t) (A := 3*n+2)
+    · exact frame_bound _ _ _ (by simp) hx
+    · rw [hW]
+      omega
+  obtain ⟨s',hs',hout,hloop⟩ := terminalLoop_peak M w.step.runsSeparate w.marker.runsSeparate
+    (resourceMonomial_mono w.step.timeParameters) (resourceMonomial_mono w.marker.timeParameters)
+    hL hr
+  simp only [List.append_nil] at hloop
+  have hloop' := hloop.weakenSpace (show roundSpace Ps Po tS tO L ≤ W by rw [hW]; omega)
+  have hfin := hL s' hs'
+  have hR := within_io (w.result.runsSeparate s' [] [] [] []) [true]
+  rw [hout] at hR
+  simp only [List.append_nil] at hR
+  have h3 : WithinPeak Pr.io (withIO [true] (st (wd s') [] [] []))
+      (tR L) W (withIO [true] (st (wd (some b)) [] [] [])) := by
+    apply WithinPeak.ofWithin (hR.mono (resourceMonomial_mono w.result.timeParameters hfin)) (A := L+1)
+    · apply frame_bound
+      · simp
+      · change len s' ≤ L+1
+        omega
+    · rw [hW]
+      omega
+  have hb : (wd (some b)).length ≤ B := by
+    have h := w.result.lengthSeparate s'
+    rw [hout] at h
+    exact h.trans (resourceMonomial_mono w.result.outputParameters hfin)
+  have h4 : WithinPeak ResultHost.clearMarker (withIO [true] (st (wd (some b)) [] [] []))
+      1 W (withIO [] (st (wd (some b)) [] [] [])) := by
+    apply WithinPeak.ofWithin (ResultHost.clearMarker_within _) (A := B+1)
+    · apply frame_bound
+      · simp
+      · omega
+    · rw [hW]
+      simp only [Nat.one_mul]
+      omega
+  have ho := WordOutput.output_within (wd (some b))
+  rw [WordOutput.digits_some] at ho
+  have h5 : WithinPeak WordOutput.output (withIO [] (st (wd (some b)) [] [] []))
+      (4*B+2) W (withIO b (st [] [] [] [])) := by
+    apply WithinPeak.ofWithin (ho.mono (by omega)) (A := B)
+    · exact frame_bound _ _ _ (by simp) hb
+    · rw [hW]
+      omega
+  have h := ((((h1.seq h2).seq hloop').seq h3).seq h4).seq h5
+  change WithinPeak ((ResultHost.prog Pi Ps Po Pr).seq WordOutput.output) _ _ W _
+  apply h.mono
+  change _ ≤ (4*n+3+(tI (3*n+2)+(3*L+3+tO L))+1+tR L+1)+
+    T*(1+(tS L+(3*L+3+tO L)))+4*B+2
+  unfold roundTime
+  ring_nf
+  omega
+
+#print axioms host_output_peak
 #print axioms terminalLoop_peak
 end GIR.Complexity.HostRoundSpace

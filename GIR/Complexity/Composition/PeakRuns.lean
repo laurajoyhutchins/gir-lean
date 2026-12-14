@@ -155,6 +155,14 @@ theorem WithinPeak.mono {P : Frag Γ (Option τ)} {S S' : ∀ k, List (Γ k)}
   obtain ⟨n,hn,hr⟩ := h
   exact ⟨n,hn.trans ht,hr⟩
 
+/-- Widen only the storage allowance; no additional time is charged. -/
+theorem WithinPeak.weakenSpace {P : Frag Γ (Option τ)} {S S' : ∀ k, List (Γ k)}
+    {t B C : Nat} (h : WithinPeak P S t B S') (hB : B ≤ C) :
+    WithinPeak P S t C S' := by
+  obtain ⟨n,hn,hr⟩ := h
+  exact ⟨n,hn,CheckedRun.map id (fun _ _ h => h)
+    (fun _ h k => (h k).trans hB) hr⟩
+
 theorem loop_exit {q : TM2.Stmt Γ Unit (Option τ)} {P : Frag Γ (Option τ)}
     {S S' : ∀ k, List (Γ k)} {B : Nat}
     (h : TM2.stepAux q none S = ⟨none,none,S'⟩)
