@@ -102,6 +102,44 @@ regressions require definitional equality with the three previous explicit
 operation certificates. Missing encodings, carried-state instances, or
 unsupported operation certificates are not replaced with assumptions.
 This does not infer a bound on the number of machine steps or reachable
-state sizes. The current tactic runs the function discovery pass for each
-of the three fields; sharing that pass and qualifying the actual GIR
-regressions remain follow-up work.
+state sizes. The three fields now share a single function discovery index. Qualifying
+the actual GIR regressions remains follow-up work.
+
+
+### Programmatic migration audit
+
+Run against the already compiled GIR modules:
+
+```sh
+python scripts/inspect_proof.py witnesses GIR 0 100 8000000
+```
+
+The arguments are namespace, zero-based offset, page size, and optional
+per-candidate heartbeat allowance. Use the `Groundwork` namespace for
+generic closure definitions. All compiled GIR modules are imported, so
+this is not restricted to the public acceptance facade. The audit does
+not build missing modules or modify source.
+
+The Lean environment supplies the candidate names and defining modules
+from actual declaration types, including parameterized `PolyTWitness`
+and `IsPolyTWitness` definitions. Each probe uses the same synthesizer as
+the normal tactic but restricts discovered global witnesses to direct
+dependencies of the original. Newly introduced dependencies are checked
+transitively for a reference to the original, preventing an imported
+declaration or downstream alias from certifying itself.
+
+Results are paginated JSON lines: `equivalent` means that the generated
+data-valued term is definitionally equal to the original and its
+reflexivity proof has been checked by the kernel; `different` means the
+synthesizer generated a well-typed but different term; `failed` records
+the elaboration or checking error, including a resource-budget failure.
+The Python driver adds checkout revision and dirty status. It does not
+establish freshness of existing compiled modules.
+
+An equivalent result is a migration candidate, not a source-level
+qualification receipt. Re-elaboration at the original declaration site
+and the targeted verification gate are required before replacing a
+definition. Local growth proofs and other body-local evidence are not
+recreated by this imported-environment audit, so its results are
+deliberately conservative. The audit currently reports candidates rather
+than rewriting source.
