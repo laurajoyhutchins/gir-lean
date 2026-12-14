@@ -58,115 +58,173 @@ def program {M : Stepped Word Word} (w : Witness M) : Program :=
   LabelCode.program ((host w).seq WordOutput.output)
     (LabelCode.sum (hostLabels w) LabelCode.output)
 
-/-- The original host bound, now for the specific supplied fragments. -/
-theorem host_within {M : Stepped Word Word} (w : Witness M) :
-    ∃ c : Nat, ∀ (x : Word) (T S : Nat) (b : Word), M.Runs x T S b →
-      (host w).Within (withIO x (st [] [] [] []))
-        (c * (T + 1) * (x.length + S + 1) ^ c)
-        (withIO [] (st (wd (some b)) [] [] [])) ∧
-      (wd (some b)).length ≤ c * (T + 1) * (x.length + S + 1) ^ c := by
+/-- Resource functions for the actual host fragments. The fixed cost
+includes initialization and result extraction, but not final word readout.
+The output-length bound does not multiply by the number of typed steps. -/
+structure HostResources where
+  fixed : Nat → Nat
+  perStep : Nat → Nat
+  resultLength : Nat → Nat
+
+def HostResources.hostTime (r : HostResources) (T n : Nat) : Nat :=
+  r.fixed n + T*r.perStep n
+
+def HostResources.programTime (r : HostResources) (T n : Nat) : Nat :=
+  r.hostTime T n + 4*r.resultLength n+2
+
+/-- Read the resource functions from the compiler's data-valued witnesses,
+without materializing the finite transition table or selecting a PB witness. -/
+def Witness.resources {M : Stepped Word Word} (w : Witness M) : HostResources := by
+  letI : Enc M.σ := w.enc
+  let tI := w.init.elim.time
+  let tS := w.step.elim.time
+  let tO := w.marker.elim.time
+  let tR := w.result.elim.time
+  let L := fun n : Nat => 7*(n+2)
+  let K := fun n => 3*L n+3+tO (L n)
+  exact {
+    fixed := fun n => 4*n+3+(tI (3*n+2)+K n)+1+tR (L n)+1
+    perStep := fun n => 1+(tS (L n)+K n)
+    resultLength := fun n => tR (L n) }
+
+/-- Polynomiality is obtained compositionally from the same witness
+functions, independently of the run proof. -/
+theorem resources_poly {M : Stepped Word Word} (w : Witness M) :
+    PB w.resources.fixed ∧ PB w.resources.perStep ∧ PB w.resources.resultLength := by
+  let : Enc M.σ := w.enc
+  let I := w.init.elim
+  let Step := w.step.elim
+  let O := w.marker.elim
+  let R := w.result.elim
+  let L : Nat → Nat := fun n => 7*(n+2)
+  let K : Nat → Nat := fun n => 3*L n+3+O.time (L n)
+  have pL : PB L := (PB.const 7).mul (PB.id'.add (PB.const 2))
+  have pK : PB K := (((PB.const 3).mul pL).add (PB.const 3)).add (O.polynomial.toPB.comp pL)
+  have pI := I.polynomial.toPB.comp (((PB.const 3).mul PB.id').add (PB.const 2))
+  have pR := R.polynomial.toPB.comp pL
+  have pA := (((PB.const 4).mul PB.id').add (PB.const 3)).add (pI.add pK)
+  exact ⟨((pA.add (PB.const 1)).add pR).add (PB.const 1),
+    (PB.const 1).add ((Step.polynomial.toPB.comp pL).add pK),pR⟩
+
+/-- A directly evaluable bound for the supplied host, with separate fixed,
+per-transition and output costs. The certificate uses the actual fragment
+run, not benchmark measurements or a new execution model. -/
+theorem host_within_derived {M : Stepped Word Word} (w : Witness M)
+    (x : Word) (T S : Nat) (b : Word) (hr : M.Runs x T S b) :
+    (host w).Within (withIO x (st [] [] [] []))
+      (w.resources.hostTime T (x.length+S))
+      (withIO [] (st (wd (some b)) [] [] [])) ∧
+    (wd (some b)).length ≤ w.resources.resultLength (x.length+S) := by
   let : Enc M.σ := w.enc
   let : Carried M.σ := w.carried
   let I := w.init.elim
   let Pi := I.deferred.force
   let tI := I.time
-  have pI := I.polynomial.toPB
   have mI := I.monotone
   have hI := I.runs
   let Step := w.step.elim
   let Ps := Step.deferred.force
   let tS := Step.time
-  have pS := Step.polynomial.toPB
   have mS := Step.monotone
   have hS := Step.runs
   let O := w.marker.elim
   let Po := O.deferred.force
   let tO := O.time
-  have pO := O.polynomial.toPB
   have mO := O.monotone
   have hO := O.runs
   let R := w.result.elim
   let Pr := R.deferred.force
   let tR := R.time
-  have pR := R.polynomial.toPB
   have mR := R.monotone
   have hR := R.runs
   have hlenR := R.lengthBound
   let L : ℕ → ℕ := fun n => 7 * (n + 2)
   let K : ℕ → ℕ := fun n => 3 * L n + 3 + tO (L n)
   let G : ℕ → ℕ := fun n => 1 + (tS (L n) + K n)
-  let Q : ℕ → ℕ := fun n => 4*n+3 + (tI (3*n+2) + K n) + 1 +
-    tR (L n) + 1 + G n
-  have pL : PB L := (PB.const 7).mul (PB.id'.add (PB.const 2))
-  have pK : PB K := (((PB.const 3).mul pL).add (PB.const 3)).add (pO.comp pL)
-  have pG : PB G := (PB.const 1).add ((pS.comp pL).add pK)
-  have pQ : PB Q :=
-    let pA := (((PB.const 4).mul PB.id').add (PB.const 3)).add
-      ((pI.comp (((PB.const 3).mul PB.id').add (PB.const 2))).add pK)
-    (((pA.add (PB.const 1)).add (pR.comp pL)).add (PB.const 1)).add pG
-  obtain ⟨c,hc⟩ := pQ
-  refine ⟨c, fun x T S b hr => ?_⟩
-  · let n := x.length + S
-    have hL : ∀ s : M.σ, size s ≤ S → len s ≤ L n := by
-      intro s hs
-      have h := Carried.le s
-      dsimp [L,n]
-      omega
-    obtain ⟨s',hs',hout,hloop⟩ :=
-      terminalLoop_within M hS hO mS mO hL hr
-    let : Enc (terminalMarker M).σ := inferInstanceAs (Enc M.σ)
-    have h1 := prologue_within x
-    have h2 := within_io ((hI x [] [] [] []).seq
-      (look_within (M := terminalMarker M) hO (M.init x) [] [] [] [])) []
-    simp only [List.append_nil] at h2
-    have h3 := within_io (hR s' [] [] [] []) [true]
-    rw [hout] at h3
-    simp only [List.append_nil] at h3 hloop
-    change Frag.Within (mainLoop Ps Po)
-      (withIO [] (st (wd ((terminalMarker M).out (M.init x)) ++ wd (M.init x)) [] [] []))
-      (T * (1 + (tS (L n) + (3 * L n + 3 + tO (L n)))) + 1)
-      (withIO [true] (st (wd s') [] [] [])) at hloop
-    have h4 := ResultHost.clearMarker_within (wd (some b))
-    have h := (((h1.seq h2).seq hloop).seq h3).seq h4
-    have hi : size (M.init x) ≤ S := by
-      cases hr with
-      | halt _ hs => exact hs
-      | step _ hs _ => exact hs
-    have hinit := hL _ hi
-    have hfin := hL s' hs'
-    have gi := mI (show len x ≤ 3*n+2 by rw [len_bools]; dsimp [n]; omega)
-    have go := mO hinit
-    have gr := mR hfin
-    change tI (len x) ≤ tI (3*n+2) at gi
-    change tO (len (M.init x)) ≤ tO (L n) at go
-    change tR (len s') ≤ tR (L n) at gr
-    have hq := hc n
-    change Q n ≤ c*(n+1)^c at hq
-    have hG : G n ≤ c*(n+1)^c := by
-      dsimp [Q] at hq
-      omega
-    have hm := Nat.mul_le_mul_left T hG
-    have he : c*(T+1)*(n+1)^c = T*(c*(n+1)^c)+c*(n+1)^c := by ring
-    change (ResultHost.prog Pi Ps Po Pr).Within _ (c*(T+1)*(n+1)^c) _ ∧
-      (wd (some b)).length ≤ c*(T+1)*(n+1)^c
-    refine ⟨h.mono ?_, ?_⟩
-    · change 4*x.length+3 + (tI (len x) + (3*len (M.init x)+3+tO (len (M.init x)))) +
-        (T * (1 + (tS (L n) + (3 * L n + 3 + tO (L n)))) + 1) +
-        tR (len s') + 1 ≤ c*(T+1)*(n+1)^c
-      rw [he]
-      dsimp [Q] at hq
-      dsimp [G,K] at hG hm hq
-      have hlen := len_bools x
-      have hinit' := hL (M.init x) hi
-      dsimp [tI, tS, tO, tR, n, L] at *
-      omega
-    · have hs := hlenR s'
-      rw [hout] at hs
-      have hz : (wd (some b)).length ≤ tR (L n) := hs.trans gr
-      have hq' : tR (L n) ≤ c*(n+1)^c := by dsimp [Q] at hq; omega
-      rw [he]
-      exact (hz.trans hq').trans (Nat.le_add_left _ _)
+  let n := x.length + S
+  have hL : ∀ s : M.σ, size s ≤ S → len s ≤ L n := by
+    intro s hs
+    have h := Carried.le s
+    dsimp [L,n]
+    omega
+  obtain ⟨s',hs',hout,hloop⟩ :=
+    terminalLoop_within M hS hO mS mO hL hr
+  let : Enc (terminalMarker M).σ := inferInstanceAs (Enc M.σ)
+  have h1 := prologue_within x
+  have h2 := within_io ((hI x [] [] [] []).seq
+    (look_within (M := terminalMarker M) hO (M.init x) [] [] [] [])) []
+  simp only [List.append_nil] at h2
+  have h3 := within_io (hR s' [] [] [] []) [true]
+  rw [hout] at h3
+  simp only [List.append_nil] at h3 hloop
+  change Frag.Within (mainLoop Ps Po)
+    (withIO [] (st (wd ((terminalMarker M).out (M.init x)) ++ wd (M.init x)) [] [] []))
+    (T * (1 + (tS (L n) + (3 * L n + 3 + tO (L n)))) + 1)
+    (withIO [true] (st (wd s') [] [] [])) at hloop
+  have h4 := ResultHost.clearMarker_within (wd (some b))
+  have h := (((h1.seq h2).seq hloop).seq h3).seq h4
+  have hi : size (M.init x) ≤ S := by
+    cases hr with
+    | halt _ hs => exact hs
+    | step _ hs _ => exact hs
+  have hinit := hL _ hi
+  have hfin := hL s' hs'
+  have gi := mI (show len x ≤ 3*n+2 by rw [len_bools]; dsimp [n]; omega)
+  have go := mO hinit
+  have gr := mR hfin
+  change tI (len x) ≤ tI (3*n+2) at gi
+  change tO (len (M.init x)) ≤ tO (L n) at go
+  change tR (len s') ≤ tR (L n) at gr
+  change (ResultHost.prog Pi Ps Po Pr).Within _ (w.resources.hostTime T n) _ ∧
+    (wd (some b)).length ≤ w.resources.resultLength n
+  refine ⟨h.mono ?_,?_⟩
+  · change 4*x.length+3 + (tI (len x) + (3*len (M.init x)+3+tO (len (M.init x)))) +
+      (T * G n + 1) + tR (len s') + 1 ≤
+      (4*n+3+(tI (3*n+2)+K n)+1+tR (L n)+1)+T*G n
+    dsimp only [K]
+    omega
+  · have hs := hlenR s'
+    rw [hout] at hs
+    exact hs.trans gr
 
+/-- Compatibility envelope for existing users. The explicit resource
+functions above are the source of its polynomial witness. -/
+theorem host_within {M : Stepped Word Word} (w : Witness M) :
+    ∃ c : Nat, ∀ (x : Word) (T S : Nat) (b : Word), M.Runs x T S b →
+      (host w).Within (withIO x (st [] [] [] []))
+        (c * (T + 1) * (x.length + S + 1) ^ c)
+        (withIO [] (st (wd (some b)) [] [] [])) ∧
+      (wd (some b)).length ≤ c * (T + 1) * (x.length + S + 1) ^ c := by
+  obtain ⟨hf,hp,ho⟩ := resources_poly w
+  let r := w.resources
+  obtain ⟨c,hc⟩ := (hf.add hp).add ho
+  refine ⟨c,?_⟩
+  intro x T S b h
+  obtain ⟨hr,hl⟩ := host_within_derived w x T S b h
+  let n := x.length+S
+  let B := c*(n+1)^c
+  have hB : r.fixed n+r.perStep n+r.resultLength n ≤ B := hc n
+  have hstep := Nat.mul_le_mul_left T (show r.perStep n ≤ B by omega)
+  have he : c*(T+1)*(n+1)^c = B+T*B := by dsimp [B]; ring
+  rw [he]
+  refine ⟨hr.mono ?_,?_⟩
+  · change r.fixed n+T*r.perStep n ≤ B+T*B
+    omega
+  · change (wd (some b)).length ≤ r.resultLength n at hl
+    omega
+
+/-- The actual numbered program's derived step bound, including output
+readout at its own length bound rather than at total host running time. -/
+theorem program_within_derived {M : Stepped Word Word} (w : Witness M)
+    (x : Word) (T S : Nat) (b : Word) (h : M.Runs x T S b) :
+    HaltsWithin (program w) x b (w.resources.programTime T (x.length+S)) := by
+  obtain ⟨hr,hlen⟩ := host_within_derived w x T S b h
+  have ho := WordOutput.output_within (wd (some b))
+  rw [WordOutput.digits_some] at ho
+  apply LabelCode.program_halts
+  apply (hr.seq ho).mono
+  unfold HostResources.programTime
+  omega
 
 /-- The very same executable program obeys the existing frozen operational
 bound after canonical word readout and Boolean-stack numbering. -/
@@ -194,6 +252,26 @@ theorem program_within {M : Stepped Word Word} (w : Witness M) :
   have hh : 2*(T+1)*X^(5*c+2) = 2*((T+1)*X^(5*c+2)) := by ring
   rw [hh]
   omega
+
+/-- Compose the generated compiler bound with the typed GIR resource
+certificate. This is the actual supplied numbered program, conditional
+only on its data-valued compiler witness, not the classically chosen
+program from the separate frozen acceptance construction. -/
+theorem wordCounter_within_derived (w : Witness (wordCounter.mapOut answer)) :
+    ∃ (K d : Nat) (H G : Nat → Nat),
+      SublinearExponent H ∧ SublinearExponent G ∧
+      ∀ F : CNF, width3 F →
+        HaltsWithin (program w) (encodeCNF F) (encodeAnswer (cnfCount F))
+          (w.resources.programTime
+            (K*(F.n+(encodeCNF F).length+3)^d*2^(H F.n))
+            ((encodeCNF F).length+K*(F.n+(encodeCNF F).length+3)^d*2^(G F.n))) := by
+  obtain ⟨K,d,H,G,hH,hG,hwidth⟩ := wordCounter_exact_subexponential_on_width3
+  refine ⟨K,d,H,G,hH,hG,?_⟩
+  intro F hw
+  obtain ⟨T,S,hr,hT,hS⟩ := hwidth F hw
+  have h := program_within_derived w (encodeCNF F) _ _ (answer (cnfCount F))
+    (mapOut_runs (hr.mono hT hS))
+  rwa [answer_eq] at h
 
 /-- No new counting or complexity proof is required once the four
 data-valued fragments for the actual GIR machine are supplied. -/
@@ -254,7 +332,11 @@ def wordCounterNumbered
 
 end Dispatch
 
+#print axioms resources_poly
+#print axioms host_within_derived
+#print axioms program_within_derived
 #print axioms host_within
 #print axioms program_within
+#print axioms wordCounter_within_derived
 #print axioms wordCounter_accepts
 end GIR.Complexity.ConstructiveHost
