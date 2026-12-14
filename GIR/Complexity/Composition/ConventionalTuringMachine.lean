@@ -41,9 +41,11 @@ def tapeOutput (P : Program) (w : Word) : List (TapeAlphabet P) :=
 
 theorem tapeInput_length_le (P : Program) (w : Word) :
     (tapeInput P w).length ≤ w.length + 1 := by
+  -- The track alphabet is a definition, so expose its product before
+  -- rewriting list lengths.
   unfold tapeInput trInit
-  dsimp only
-  rw [List.length_cons, List.length_tail, List.length_map, List.length_reverse]
+  change (List.length (α := Bool × ((k : P.toFinTM2.K) → Option (P.toFinTM2.Γ k))) _) ≤ _
+  erw [List.length_cons, List.length_tail, List.length_map, List.length_reverse]
   omega
 
 /-- No unbounded tape alphabet is involved. -/
@@ -132,8 +134,10 @@ theorem tapeHaltsWithin_of_haltsWithin (P : Program) (x y : Word) (T : Nat)
     funext k
     by_cases hk : k = tm.k₁
     · subst k
-      simp [haltList, TM2.init]
-    · simp [haltList, TM2.init, hk]
+      simp only [haltList, TM2.init, dite_true]
+      rw [Function.update_self]
+    · simp only [haltList, TM2.init, hk, dite_false]
+      rw [Function.update_of_ne hk]
   exact tape_eq_of_stack_eq hc₁ hinit hstk
 
 /-- Algebraic envelope for the fixed quadratic simulation. -/
