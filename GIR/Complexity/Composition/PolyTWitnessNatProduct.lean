@@ -85,6 +85,7 @@ def pow_unary {b e : α → ℕ} (hb : PolyTWitness b) (he : UnaryWitness e) :
       (mul (fst (snd id')) (comp hb (fst id'))) ht (fun x c e _ => ?_)
     have h1 := PolyT.len_mul_le c (b x)
     have h3 := hlen x
+    change len (c * b x) ≤ len c + t (len x)
     omega
   exact h.congr fun x => by rw [PolyT.foldl_replicate_mul, one_mul]
 

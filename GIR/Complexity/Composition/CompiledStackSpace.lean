@@ -30,7 +30,7 @@ theorem stepAux_stack_bound {K Λ σ : Type} [DecidableEq K] {Γ : K → Type}
       by_cases he : k = p
       · subst k
         simp only [Function.update_self,List.length_cons]
-        omega
+        exact Nat.succ_le_succ (h p)
       · rw [Function.update_of_ne he]
         exact (h k).trans (Nat.le_succ _)
     intro k
@@ -44,7 +44,10 @@ theorem stepAux_stack_bound {K Λ σ : Type} [DecidableEq K] {Γ : K → Type}
       by_cases he : k = p
       · subst k
         rw [Function.update_self]
-        exact (List.length_tail_le _).trans (h p)
+        have hp := h p
+        cases he : S p with
+        | nil => simp [he]
+        | cons a l => simp only [he,List.tail_cons,List.length_cons] at hp ⊢; omega
       · rw [Function.update_of_ne he]
         exact h k
     exact ih (f v (S p).head?) (Function.update S p (S p).tail) B hs
