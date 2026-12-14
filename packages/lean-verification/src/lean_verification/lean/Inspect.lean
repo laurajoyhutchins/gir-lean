@@ -42,17 +42,20 @@ private def refs (c : ConstantInfo) : Array Name := Id.run do
 set_option maxHeartbeats 0 in
 def auditAxioms (modules : Array Name) : CommandElabM Unit := do
   let env ← getEnv
-  let allowed : Array Name := #[`propext, `Classical.choice, `Quot.sound]
+  let allowed : Array Name := #[`propext, `Quot.sound]
   let names := catalog modules env
   if names.isEmpty then
     throwError "No project declarations found for axiom qualification"
+  let mut failures : Array String := #[]
   for name in names.qsort Name.lt do
     let axs ← Lean.collectAxioms name
     let unexpected := axs.filter fun ax => !allowed.contains ax
     unless unexpected.isEmpty do
-      throwError m!"Unauthorized axioms in {name}: {unexpected}"
+      failures := failures.push s!"{name}: {unexpected}"
     let axNames := String.intercalate ", " (axs.toList.map toString)
     IO.println s!"Axiom audit: {name} depends on axioms: [{axNames}]"
+  unless failures.isEmpty do
+    throwError m!"Unauthorized axioms in {failures.size} declarations:\n{String.intercalate "\n" failures.toList}"
   logInfo m!"Qualified {names.size} repository declarations against the foundational axiom allowlist"
 
 set_option maxHeartbeats 0 in
