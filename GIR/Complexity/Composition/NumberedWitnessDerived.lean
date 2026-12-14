@@ -135,8 +135,10 @@ curried function. Unsupported operations fail immediately. -/
 namespace GIR.NumberedCompiler
 open Lean Meta Elab Tactic
 
-private def witnessName (s : String) : Name :=
-  Name.str `Groundwork.NumberedPolyTWitness s
+private def witnessName (s : String) : MetaM Name := do
+  let canonical := Name.str `Groundwork.PolyTWitness s
+  if (← getEnv).contains canonical then return canonical
+  return Name.str `Groundwork.NumberedPolyTWitness s
 
 private def applyNamed (n : Name) (named : List (Name × Expr))
     (args : Array Expr) : MetaM Expr := do
@@ -170,7 +172,7 @@ private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
   let A ← inferType x
   let recu := fun e => build x e (fuel-1)
   let call := fun n (es : Array Expr) => do
-    mkAppM (witnessName n) (← es.mapM recu)
+    mkAppM (← witnessName n) (← es.mapM recu)
   let unary := fun n => call n (lastArgs body 1)
   let binary := fun n => call n (lastArgs body 2)
   let binaryRev := fun n => do
@@ -178,15 +180,15 @@ private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
     call n #[a[1]!, a[0]!]
   let B ← inferType body
   if body == x then
-    return ← applyNamed (witnessName "id'") [(`α,A)] #[]
+    return ← applyNamed (← witnessName "id'") [(`α,A)] #[]
   if !body.containsFVar x.fvarId! then
-    return ← applyNamed (witnessName "const") [(`α,A),(`β,B)] #[body]
+    return ← applyNamed (← witnessName "const") [(`α,A),(`β,B)] #[body]
   -- Reuse exact local certificates without guessing a composition.
   let f ← mkLambdaFVars #[x] body
   for d in ← getLCtx do
     if d.isImplementationDetail || d.fvarId == x.fvarId! then continue
-    let t ← instantiateMVars d.type
-    if t.getAppFn.isConstOf `Groundwork.NumberedPolyTWitness then
+    let t ← whnf (← instantiateMVars d.type)
+    if t.getAppFn.isConstOf `Groundwork.PolyTWitness then
       if ← withReducible (isDefEq t.getAppArgs.back! f) then
         return d.toExpr
   let callback := fun n (cb l : Expr) => do
@@ -197,7 +199,7 @@ private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
       let a ← mkAppM `Prod.fst #[p]
       let b ← mkAppM `Prod.snd #[p]
       build p ((mkApp cb b).headBeta.replaceFVar x a) (fuel-1)
-    applyNamed (witnessName n) [(`f, ← mkLambdaFVars #[x] cb)] #[w, ← recu l]
+    applyNamed (← witnessName n) [(`f, ← mkLambdaFVars #[x] cb)] #[w, ← recu l]
   let cbLast := fun n => do
     let a := lastArgs body 2
     callback n a[0]! a[1]!
@@ -221,12 +223,12 @@ private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
     else if pn.isConstOf `And || pn.isConstOf `Or then
       let p₁ := a[0]!
       let p₂ := a[1]!
-      applyNamed (witnessName (if pn.isConstOf `And then "decide_and" else "decide_or"))
+      applyNamed (← witnessName (if pn.isConstOf `And then "decide_and" else "decide_or"))
         [(`p, ← mkLambdaFVars #[x] p₁),(`q, ← mkLambdaFVars #[x] p₂)]
         #[← recu (← decision p₁), ← recu (← decision p₂)]
     else if pn.isConstOf `Not then
       let p₁ := a.back!
-      applyNamed (witnessName "decide_not") [(`p, ← mkLambdaFVars #[x] p₁)]
+      applyNamed (← witnessName "decide_not") [(`p, ← mkLambdaFVars #[x] p₁)]
         #[← recu (← decision p₁)]
     else
       throwError "numbered compiler: unsupported decision {p}"
@@ -243,10 +245,10 @@ private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
       | `Option.some => unary "some'"
       | `Sum.inl =>
         let tys := B.getAppArgs
-        applyNamed (witnessName "inl'") [(`γ,tys[1]!)] #[← recu body.getAppArgs.back!]
+        applyNamed (← witnessName "inl'") [(`γ,tys[1]!)] #[← recu body.getAppArgs.back!]
       | `Sum.inr =>
         let tys := B.getAppArgs
-        applyNamed (witnessName "inr'") [(`β,tys[0]!)] #[← recu body.getAppArgs.back!]
+        applyNamed (← witnessName "inr'") [(`β,tys[0]!)] #[← recu body.getAppArgs.back!]
       | `List.cons => binary "cons'"
       | `HAdd.hAdd | `Nat.add | `Int.add => binary (if B.isConstOf `Int then "addZ" else "add")
       | `HSub.hSub | `Nat.sub | `Int.sub => binary (if B.isConstOf `Int then "subZ" else "sub")
@@ -290,7 +292,7 @@ private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
       | `ite =>
         let a := body.getAppArgs
         let p := a[1]!
-        applyNamed (witnessName "ite'") [(`c,← mkLambdaFVars #[x] p)]
+        applyNamed (← witnessName "ite'") [(`c,← mkLambdaFVars #[x] p)]
           #[← recu (← decision p), ← recu a[3]!, ← recu a[4]!]
       | `List.length => unary "length"
       | `List.sum => unary "sum"
@@ -333,8 +335,8 @@ private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
       | `List.range =>
         let n := body.getAppArgs.back!
         if n.getAppFn.isConstOf `List.length then
-          mkAppM (witnessName "range")
-            #[← mkAppM (witnessName "unary_of_length") #[← recu n.getAppArgs.back!]]
+          mkAppM (← witnessName "range")
+            #[← mkAppM (← witnessName "unary_of_length") #[← recu n.getAppArgs.back!]]
         else
           throwError "numbered compiler: range requires an explicit unary bound"
       | _ =>
@@ -343,8 +345,8 @@ private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
     | _ => throwError "numbered compiler: unsupported expression {body}"
 
 elab "numbered_fun" : tactic => liftMetaTactic fun g => g.withContext do
-  let t ← instantiateMVars (← g.getType)
-  unless t.getAppFn.isConstOf `Groundwork.NumberedPolyTWitness do
+  let t ← whnf (← instantiateMVars (← g.getType))
+  unless t.getAppFn.isConstOf `Groundwork.PolyTWitness do
     throwError "numbered_fun expects a NumberedPolyTWitness goal"
   let f := t.getAppArgs.back!
   let ft ← whnf (← inferType f)
