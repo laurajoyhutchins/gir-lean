@@ -35,12 +35,16 @@ def tautology_numbered : NumberedPolyTWitness tautology := by
   let h : NumberedPolyTWitness (fun p : Clause × Literal => opposite p.2) := NumberedPolyTWitness.comp opposite_numbered NumberedPolyTWitness.id'.snd
   exact NumberedPolyTWitness.any (NumberedPolyTWitness.contains h NumberedPolyTWitness.id'.fst) NumberedPolyTWitness.id'
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def absorb_numbered : NumberedPolyTWitness absorb := by
   unfold absorb
   let h : NumberedPolyTWitness (fun p : (Formula × Clause) × Clause => strictSubset p.2 p.1.2) :=
     NumberedPolyTWitness.comp strictSubset_numbered (NumberedPolyTWitness.prodMk NumberedPolyTWitness.id'.snd NumberedPolyTWitness.id'.fst.snd)
   exact NumberedPolyTWitness.filter (NumberedPolyTWitness.not' (NumberedPolyTWitness.any h NumberedPolyTWitness.id'.fst)) (dedupLast_numbered _ equivalent_numbered)
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def normalize_numbered : NumberedPolyTWitness normalize := by
   unfold normalize
   let h : NumberedPolyTWitness (dedupLast (fun a b : Literal => a == b)) := dedupLast_numbered _ (beq' (fst id') (snd id'))
@@ -53,6 +57,8 @@ def selected_numbered : NumberedPolyTWitness (fun p : Formula × Nat × Clause =
   let hs : NumberedPolyTWitness (fun p : (Formula × Nat × Clause) × Clause => subset p.1.2.2 p.2) := NumberedPolyTWitness.comp subset_numbered (NumberedPolyTWitness.prodMk NumberedPolyTWitness.id'.fst.snd.snd NumberedPolyTWitness.id'.snd)
   exact NumberedPolyTWitness.filter (NumberedPolyTWitness.and' (NumberedPolyTWitness.beq' (NumberedPolyTWitness.length NumberedPolyTWitness.id'.snd) NumberedPolyTWitness.id'.fst.snd.fst) hs) NumberedPolyTWitness.id'.fst
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def split_numbered : NumberedPolyTWitness (fun p : Formula × Nat × Clause => split p.1 p.2.1 p.2.2) := by
   unfold split
   let hs : NumberedPolyTWitness (fun p : (Formula × Nat × Clause) × Clause => subset p.1.2.2 p.2) := NumberedPolyTWitness.comp subset_numbered (NumberedPolyTWitness.prodMk NumberedPolyTWitness.id'.fst.snd.snd NumberedPolyTWitness.id'.snd)
@@ -151,7 +157,7 @@ end GIR.Complexity
 namespace GIR.Complexity.PolyTDFS
 open Groundwork PolyTSparsificationSyntax
 
-set_option maxHeartbeats 600000 in
+set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 def concreteCounter_numbered (leaf : NumberedStepped PolyTLeafRun.geographicLeaf) :
     NumberedStepped sparsifiedCounter :=
@@ -165,7 +171,7 @@ end GIR.Complexity.PolyTDFS
 namespace GIR.Complexity.ConstructiveHost
 open Groundwork GIR.Contract.V1
 
-set_option maxHeartbeats 600000 in
+set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 def assembleFromLeaf (leaf : NumberedStepped PolyTLeafRun.geographicLeaf) : Program :=
   assembleMachine (PolyTDFS.concreteCounter_numbered leaf)
