@@ -2,9 +2,24 @@
 
 The compiler-only profiles (CNF, algebra, abstract counting, exact leaf) need no Mathlib. The finite-search and section46 profiles require the corresponding complexity modules to exist in the selected checkout. For a proof worker, a bundle is a source closure plus trusted external compiled objects, not a native binary or complete Lake environment.
 
+## Obtain an exact source snapshot
+
+Use **Actions → Offline source snapshot → Run workflow** and select the desired branch or tag. This is a manual-only job; it does not install Lean, run a proof, or add work to ordinary CI. Download the resulting `gir-source-<commit>` artifact. In its extracted directory:
+
+```sh
+sha256sum -c SHA256SUMS
+cat REVISION
+tar -xzf gir-source.tar.gz
+cd gir
+```
+
+Compare REVISION against the intended GitHub commit before using the source. The archive contains committed files only, subject to Git archive attributes; it contains neither credentials nor restored dependency caches. The checksums detect transport corruption, not independent source authenticity. Artifacts expire after seven days, so retain the archive and revision with any local verification receipt.
+
+Restore the Lean release specified by that checkout's `lean-toolchain` and the exact Mathlib/dependency revisions in `lake-manifest.json` separately. Do not reuse compiled project objects from a different source revision without checking their dependencies. A source snapshot is not a kernel certificate.
+
 ## Create a bundle
 
-From a clean checkout, with the pinned Linux Lean 4.34.1 compiler installed:
+From a clean checkout, with the Linux Lean compiler pinned by the checkout's `lean-toolchain` installed:
 
     python3 scripts/verify.py offline pack --repo . --lean lean \
       --profile cnf --revision "$(git rev-parse HEAD)" --output /tmp/cnf-bundle
