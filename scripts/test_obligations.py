@@ -1,0 +1,103 @@
+"""Auxiliary evidence regression tests without a Lean build."""
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+
+from girtools.obligations import Obligations
+
+
+class ObligationTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.out = self.root / "objects"
+        self.out.mkdir()
+        self.bank = self.root / "bank"
+        self.graph = {"A": [], "B": ["A"], "C": []}
+        self.keys = {m: "key-" + m for m in self.graph}
+        for m in self.graph:
+            (self.out / (m + ".olean")).write_bytes(m.encode())
+        self.calls = []
+
+    def obligations(self, *, fresh=False, bank=None, evidence=(), history=8):
+        directory = bank or self.bank
+        return Obligations(SimpleNamespace(directory=directory,
+                          banks=(directory, *evidence), keys=dict(self.keys),
+                          history_limit=history), self.graph, self.out, fresh=fresh)
+
+    def check(self, name):
+        self.calls.append(name)
+        return "output-" + name
+
+    def run_checks(self, o):
+        for name, roots in (("fixtures", ["B"]), ("axioms", ["A", "B", "C"]),
+                            ("blueprint", ["B"])):
+            self.assertEqual(o.run(name, roots, lambda n=name: self.check(n)),
+                             "output-" + name)
+        o.publish()
+        return o.results
+
+    def test_cold_warm_and_independent_change(self):
+        self.assertEqual(set(self.run_checks(self.obligations()).values()), {"fresh"})
+        self.assertEqual(set(self.run_checks(self.obligations()).values()), {"reused"})
+        self.assertEqual(len(self.calls), 3)
+        self.keys["C"] = "changed"
+        (self.out / "C.olean").write_bytes(b"changed")
+        self.assertEqual(self.run_checks(self.obligations()),
+                         {"fixtures": "reused", "axioms": "fresh", "blueprint": "reused"})
+
+    def test_transitive_dependency_and_artifact_bytes(self):
+        self.run_checks(self.obligations())
+        (self.out / "A.olean").write_bytes(b"changed")
+        self.assertEqual(set(self.run_checks(self.obligations()).values()), {"fresh"})
+
+    def test_split_ir_identity(self):
+        self.run_checks(self.obligations())
+        (self.out / "B.ir").write_bytes(b"new IR")
+        self.assertEqual(set(self.run_checks(self.obligations()).values()), {"fresh"})
+
+    def test_fresh_never_reuses(self):
+        self.run_checks(self.obligations())
+        self.assertEqual(set(self.run_checks(self.obligations(fresh=True)).values()), {"fresh"})
+
+    def test_failure_and_unpublished_success(self):
+        o = self.obligations()
+        o.run("fixtures", ["B"], lambda: self.check("fixtures"))
+        def fail():
+            raise RuntimeError("fixture failed")
+        with self.assertRaises(RuntimeError):
+            o.run("axioms", ["A", "B", "C"], fail)
+        self.assertFalse(self.bank.exists())
+        self.assertEqual(set(self.run_checks(self.obligations()).values()), {"fresh"})
+
+    def test_corruption_and_other_bank(self):
+        self.run_checks(self.obligations())
+        key = self.obligations().identity("fixtures", ["B"])
+        path = self.bank / "obligations" / (key + ".json")
+        value = json.loads(path.read_text())
+        value["output"] = "corrupt"
+        path.write_text(json.dumps(value))
+        dest = self.root / "other"
+        self.assertEqual(self.run_checks(self.obligations(bank=dest, evidence=(self.bank,))),
+                         {"fixtures": "fresh", "axioms": "reused", "blueprint": "reused"})
+        self.assertEqual(path.read_text(), json.dumps(value))
+        self.assertEqual(set(self.run_checks(self.obligations(bank=dest)).values()), {"reused"})
+
+    def test_bounded_history(self):
+        self.run_checks(self.obligations())
+        self.keys["C"] = "changed"
+        self.run_checks(self.obligations(history=0))
+        self.assertEqual(len(list((self.bank / "obligations").glob("*.json"))), 3)
+
+    def test_missing_object_fails_closed(self):
+        (self.out / "A.olean").unlink()
+        with self.assertRaises(ValueError):
+            self.obligations().run("fixtures", ["B"], lambda: self.check("fixtures"))
+        self.assertEqual(self.calls, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

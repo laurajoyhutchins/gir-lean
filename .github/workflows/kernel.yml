@@ -28,6 +28,7 @@ jobs:
         run: |
           python3 scripts/test_qualification_scope.py
           python3 scripts/test_live_verification.py
+          python3 scripts/test_obligations.py
       - name: Classify complete change set
         id: classify
         env:
@@ -99,7 +100,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           set -euo pipefail
-          if git diff --quiet HEAD^1 HEAD -- scripts/girtools/live.py scripts/test_live_verification.py scripts/verify.py; then
+          if git diff --quiet HEAD^1 HEAD -- scripts/girtools/live.py scripts/test_live_verification.py scripts/verify.py scripts/girtools/replay.py scripts/girtools/obligations.py scripts/test_obligations.py; then
             echo "Continuous verifier unchanged; skipping dedicated smoke check."
             exit 0
           fi
@@ -116,6 +117,9 @@ jobs:
           assert state["current_status"] == "qualified", state
           assert state["verification"]["fresh_modules"] == 0, state
           assert state["verification"]["reused_modules"] > 0, state
+          assert state["verification"]["obligations"] == {
+              "executable-fixtures": "reused", "transitive-axioms": "reused",
+              "blueprint-links": "reused"}, state
           profile = json.loads(Path(state["profile"]).read_text())
           assert profile["revision"] == state["snapshot_commit"]
           print("Actual Lean replay qualified the isolated snapshot using existing evidence.")

@@ -132,3 +132,22 @@ full replay in CI: the private worktree must qualify using the already checked
 bank with zero fresh modules, and an unchanged second invocation must leave
 the status record untouched. This tests integration without a second full
 source replay.
+
+## Incremental auxiliary obligations
+
+Executable fixtures, transitive axiom audit, and blueprint links have separate
+receipts in the replay bank's `obligations/` directory. Keys bind ordered driver
+roots, transitively reachable local module keys, hashes of actual checked
+objects (including split objects and executable IR), and the Python runtime.
+The existing module context binds the pinned external lock, Lean version,
+verification tooling and non-module execution inputs. The schema is metadata.
+The combined fixture driver is unchanged. The axiom audit conservatively
+uses the entire catalog; blueprint resolution uses the GIR closure.
+Cached fixture and audit outputs are revalidated against the axiom allowlist.
+Missing, corrupt or mismatched evidence executes the original check. Fresh
+and independent full verification never reuse auxiliary receipts. Publish
+only after mandatory checks and any requested complexity extraction succeed.
+Read-only banks and bounded history work as for module evidence. Cached timing
+output is historical evidence, not a new performance measurement. The trust
+model is unchanged; this is not authentication against a compromised runner.
+Static tests and external dependency checks remain mandatory.

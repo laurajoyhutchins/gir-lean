@@ -14,10 +14,11 @@ import re
 import subprocess
 import tempfile
 import time
-from .fixtures import run_fixtures
+from .fixtures import run_fixtures, select_fixtures
 from .inspection import render
 from .axioms import validate as validate_axioms
 from .replay_cache import ReplayCache, snapshot
+from .obligations import Obligations
 
 BAD = re.compile(r"sorryAx|declaration uses .sorry.|PANIC|invalid index")
 
@@ -165,33 +166,56 @@ def main(default_cache=None):
         durations = build_timings(os.environ.get("GIR_BUILD_LOG"))
         print(f"Loaded {len(durations)} Lake timing estimates", flush=True)
         replay_graph(graph, check, jobs, durations)
-        # Run every executable fixture against the complete qualified environment.
-        fixture_log = run_fixtures(env=env, capture=True)
-        audit = out / "AuditAxioms.lean"
-        audit.write_text(render("axioms", order, order))
-        result = subprocess.run(["lean", str(audit)], env=env, check=True,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        print(result.stdout, end="", flush=True)
+        # Exact auxiliary evidence extends module evidence, not the kernel.
+        obligations = Obligations(cache, graph, out, fresh=args.fresh) if cache is not None else None
+
+        def require(name, roots, check):
+            return check() if obligations is None else obligations.run(name, roots, check)
+
+        def fixtures():
+            return run_fixtures(env=env, capture=True) or ""
+
+        def axiom_audit():
+            audit = out / "AuditAxioms.lean"
+            audit.write_text(render("axioms", order, order))
+            result = subprocess.run(["lean", str(audit)], env=env, check=True,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            print(result.stdout, end="", flush=True)
+            return result.stdout
+
+        fixture_log = require("executable-fixtures", [m for m, _ in select_fixtures()], fixtures)
+        audit_log = require("transitive-axioms", order, axiom_audit)
         log = out / "axioms.log"
-        log.write_text((fixture_log or "") + "\n" + result.stdout)
+        log.write_text(fixture_log + "\n" + audit_log)
         validate_axioms([log])
         if cache is not None:
-            subprocess.run([sys.executable, str(ROOT / "blueprint/checks/check_declarations.py"), "--replay"], env=env, check=True)
+            def blueprint():
+                result = subprocess.run([sys.executable, str(ROOT / "blueprint/checks/check_declarations.py"),
+                                         "--replay"], env=env, check=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                print(result.stdout, end="", flush=True)
+                return result.stdout
+
+            require("blueprint-links", ["GIR"], blueprint)
             if snapshot(project, modules, order) != cache.keys:
                 raise RuntimeError("replay inputs changed during checking")
-            cache.publish(out)
             if args.complexity_out:
                 profile = complexity.replay_prepared(env, revision, cache.keys,
                                                      len(cache.missing), len(cache.valid))
+                profile["verification"]["obligations"] = dict(obligations.results)
                 if snapshot(project, modules, order) != cache.keys:
                     raise RuntimeError("replay inputs changed during complexity query")
                 args.complexity_out.parent.mkdir(parents=True, exist_ok=True)
                 with args.complexity_out.open("x", encoding="utf-8") as stream:
                     json.dump(profile, stream, indent=2)
                     stream.write("\n")
+            if snapshot(project, modules, order) != cache.keys:
+                raise RuntimeError("replay inputs changed before publication")
+            cache.publish(out)
+            obligations.publish()
             if os.getenv("GITHUB_STEP_SUMMARY"):
                 with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-                    summary.write(f"\n### Actual kernel replay\n\nFresh modules: **{len(cache.missing)}**; reused: **{len(cache.valid)}**; total: **{len(order)}**. All fixtures, axiom audits and blueprint links checked.\n")
+                    summary.write(f"\n### Actual kernel replay\n\nFresh modules: **{len(cache.missing)}**; reused: **{len(cache.valid)}**; total: **{len(order)}**. All fixtures, axiom audits and blueprint links checked or reused from exact evidence.\n")
 
 
 if __name__ == "__main__":
