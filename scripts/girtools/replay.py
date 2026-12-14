@@ -89,7 +89,13 @@ def main(default_cache=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", type=Path, default=default_cache)
     parser.add_argument("--fresh", action="store_true", help="ignore receipts but seed the cache after successful replay")
+    parser.add_argument("--evidence-from", type=Path, action="append", default=[],
+                        help="read-only qualified replay bank; repeat for independent branches")
+    parser.add_argument("--history-limit", type=int, default=1024,
+                        help="maximum historical entries in the writable bank")
     args = parser.parse_args()
+    if args.evidence_from and not args.cache:
+        parser.error("--evidence-from requires --cache")
     os.chdir(ROOT)
     subprocess.run(["lean", "--version"], check=True)
     jobs = int(os.environ.get("GIR_REPLAY_JOBS", min(2, os.cpu_count() or 1)))
@@ -111,7 +117,8 @@ def main(default_cache=None):
     cache = None
     if args.cache:
         cache = ReplayCache(args.cache, snapshot(project, modules, order),
-                            ROOT / "scripts/girtools/lean/ReplayPlan.lean", args.fresh)
+                            ROOT / "scripts/girtools/lean/ReplayPlan.lean", args.fresh,
+                            args.evidence_from, args.history_limit)
         print(f"Replay plan: {len(cache.missing)} fresh / {len(cache.valid)} reused / {len(order)} total", flush=True)
     external_path = subprocess.check_output(
         ["lake", "env", "printenv", "LEAN_PATH"], text=True).strip()
