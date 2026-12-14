@@ -83,3 +83,25 @@ General recursion and automatic derivation of new growth inequalities still
 require further certified rules. Certificates with uninferrable non-instance
 arguments require explicit selection. The tactic is not Lean's native
 executable compiler and does not infer arbitrary time or space bounds.
+
+
+### Stepped-machine synthesis
+
+For a concrete machine `M : Stepped α β`, the `derive_machine` tactic
+constructs an `IsPolyTWitness M` by resolving the encoding and carried-state
+instance for its actual state and size measure, then invoking the same
+function synthesizer for initialization, transition, and output. It exposes
+the operation projections without eagerly unfolding named functions, so
+existing certificates are reused. Structure updates can retain operations
+from earlier machine definitions. Independent sum branches use the existing
+`sumCore` rule; branches capturing the outer input still need a separate
+certified construction.
+
+The preparation machine is the first migrated stepped witness. Its
+regressions require definitional equality with the three previous explicit
+operation certificates. Missing encodings, carried-state instances, or
+unsupported operation certificates are not replaced with assumptions.
+This does not infer a bound on the number of machine steps or reachable
+state sizes. The current tactic runs the function discovery pass for each
+of the three fields; sharing that pass and qualifying the actual GIR
+regressions remain follow-up work.
