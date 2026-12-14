@@ -35,6 +35,41 @@ def trace(graph):
 
 
 class NativeCore(unittest.TestCase):
+    def test_native_watch_respects_reference_lock(self):
+        from lean_verification.live import LiveVerifier, exclusive
+        with TemporaryDirectory() as tmp:
+            service = LiveVerifier(Path(tmp), environment={"lean": "test"})
+            with patch.dict(os.environ, {"LEAN_VERIFICATION_NATIVE": str(BIN)}):
+                with exclusive(service.directory / "watch.lock"):
+                    with self.assertRaisesRegex(RuntimeError, "another live verifier"):
+                        service.watch_native(once=True)
+
+    def test_native_stable_capture(self):
+        from lean_verification.live import stable_capture
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            source = root / "A.lean"
+            source.write_text("def a := 1\n")
+            subprocess.run(["git", "-C", str(root), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(root), "-c", "user.name=Fixture",
+                            "-c", "user.email=fixture@example.invalid", "commit", "-qm", "base"], check=True)
+            source.write_bytes(b"edited\0binary")
+            source.chmod(0o755)
+            with patch.dict(os.environ, {"LEAN_VERIFICATION_NATIVE": ""}):
+                reference = stable_capture(root, {"lean": "test"})
+            stage = root.parent / (root.name + "-stage")
+            stage.mkdir()
+            try:
+                observed = call(dict(operation="live-capture", root=str(root),
+                                     environment={"lean": "test"}, stage=str(stage)))
+                self.assertEqual(observed["key"], reference.key)
+                self.assertEqual(observed["manifest"]["files"], reference.manifest)
+                self.assertEqual((stage / "A.lean").read_bytes(), source.read_bytes())
+            finally:
+                import shutil
+                shutil.rmtree(stage)
+
     def test_native_live_workspace_isolation(self):
         from lean_verification.live import stable_capture
         with TemporaryDirectory() as tmp:

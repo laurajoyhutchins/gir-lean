@@ -107,6 +107,24 @@ def capture(root, environment=None):
 
 
 def stable_capture(root, environment=None):
+    native = native_executable()
+    if native is not None:
+        root = Path(root).resolve()
+        environment = toolchain(root) if environment is None else environment
+        with tempfile.TemporaryDirectory(prefix="lean-live-capture-") as tmp:
+            stage = Path(tmp).resolve()
+            try:
+                observed = native_call(native, dict(operation="live-capture", root=str(root),
+                    environment=environment, stage=str(stage)))
+            except subprocess.CalledProcessError as exc:
+                raise ValueError("native source capture failed") from exc
+            manifest = observed["manifest"]
+            files = {name: (record["mode"], (stage / name).read_bytes())
+                     for name, record in manifest["files"].items()}
+            snapshot = Snapshot(manifest["head"], environment, files)
+            if snapshot.manifest != manifest["files"] or snapshot.key != observed["key"]:
+                raise ValueError("native capture identity mismatch")
+            return snapshot
     first = capture(root, environment)
     second = capture(root, environment)
     if first.key != second.key:
@@ -169,6 +187,7 @@ class LiveVerifier:
         self.environment = environment
         self.runner = runner or self.run_verifier
         self.require_external = runner is None
+        self.native_loop = runner is None
         self.evidence_from = tuple(Path(p).resolve() for p in evidence_from)
 
     def capture(self):
@@ -376,7 +395,43 @@ class LiveVerifier:
         write_state(self.state_path, state)
         return state
 
+    def watch_native(self, once=False, interval=1.0, retry=False):
+        if interval <= 0:
+            raise ValueError("poll interval must be positive")
+        # flock holds the same kernel lock used by the reference service.
+        # --no-fork keeps it held across exec for the native loop lifetime.
+        self.directory.mkdir(parents=True, exist_ok=True)
+        lock = self.directory / "watch.lock"
+        if self.directory.resolve() != self.directory or lock.is_symlink():
+            raise ValueError("redirected live writer lock")
+        native = native_executable()
+        observed = toolchain(self.root) if self.environment is None else self.environment
+        config = dict(root=str(self.root), directory=str(self.directory.relative_to(self.root)),
+                      source_bank=str(self.source_bank.relative_to(self.root)),
+                      profile_name=self.profile_name, command=self.command,
+                      evidence_from=list(map(str, self.evidence_from)))
+        request = dict(operation="live-watch", root=str(self.root), environment=observed,
+                       callback=sys.executable, args=["-m", "lean_verification.live", "--tick"],
+                       config=config, once=once, retry=retry,
+                       interval_ms=max(1, int(interval*1000)),
+                       probe_ms=max(1, int(self.probe_interval*1000)))
+        env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parent.parent))
+        result = subprocess.run(["flock", "-n", "-E", "73", "--no-fork", str(lock), str(native)],
+                                input=json.dumps(request)+"\n", text=True, stdout=subprocess.PIPE,
+                                env=env, cwd=self.root)
+        if result.returncode == 73:
+            raise RuntimeError("another live verifier owns this worktree")
+        result.check_returncode()
+        code = json.loads(result.stdout)
+        # Reobserve the actual toolchain, not merely the environment passed
+        # to the native supervisor at startup.
+        if once and code == 0 and self.status()["current_status"] != "qualified":
+            return 1
+        return code
+
     def watch(self, once=False, interval=1.0, retry=False):
+        if native_executable() is not None and self.native_loop:
+            return self.watch_native(once, interval, retry)
         if interval <= 0:
             raise ValueError("poll interval must be positive")
         with exclusive(self.directory / "watch.lock"):
@@ -432,3 +487,26 @@ def main(command, argv, *, root, service_factory=LiveVerifier):
     result = service.status() if command == "status" else service.explain()
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0
+
+
+def tick():
+    """Internal adapter callback; the native supervisor already holds flock."""
+    from contextlib import redirect_stdout
+    request = json.load(sys.stdin)
+    service = LiveVerifier(**request["config"])
+    with redirect_stdout(sys.stderr):
+        try:
+            snapshot = service.capture()
+            if snapshot.environment != request["environment"] or snapshot.key != request["expected"]:
+                result = {"phase": "pending", "snapshot": snapshot.key}
+            else:
+                result = service.qualify(snapshot, retry=request["retry"])
+        except (OSError, ValueError, RuntimeError, SystemExit, subprocess.SubprocessError) as exc:
+            result = {"phase": "blocked", "snapshot": "", "reason": str(exc)}
+    print(json.dumps(result))
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] != ["--tick"]:
+        raise SystemExit("internal live adapter command")
+    tick()
