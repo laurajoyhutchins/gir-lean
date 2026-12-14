@@ -40,6 +40,18 @@ class MetadataTests(unittest.TestCase):
         with patch.object(m.certificates, "SCHEMA", m.certificates.SCHEMA+1):
             self.assertNotEqual(base["replay_prefix"], self.keys()["replay_prefix"])
 
+    def test_compilation_identity_is_independent_of_verifier_inputs(self):
+        base = self.keys()
+        verifier = self.keys(replay_inputs="f"*64)
+        self.assertEqual(base["lake_key"], verifier["lake_key"])
+        self.assertEqual(base["lake_prefix"], verifier["lake_prefix"])
+        self.assertNotEqual(base["replay_prefix"], verifier["replay_prefix"])
+        toolchain = self.keys(lake_inputs="f"*64)
+        self.assertNotEqual(base["lake_prefix"], toolchain["lake_prefix"])
+        source = self.keys(sources="f"*64)
+        self.assertNotEqual(base["lake_key"], source["lake_key"])
+        self.assertEqual(base["lake_prefix"], source["lake_prefix"])
+
     def test_dependency_roots_and_invalid_metadata(self):
         first = m.dependency_keys("Linux-X64", "a"*64, "b"*64)
         other = m.dependency_keys("Linux-X64", "a"*64, "c"*64)

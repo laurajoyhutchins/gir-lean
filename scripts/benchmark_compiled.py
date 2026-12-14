@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Advisory focused comparison of elaboration and compiled kernel checking."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import time
+
+from girtools.project import ROOT, Project
+from girtools.input_manifest import InputManifest
+from lean_verification.build import check, compile_targets
+from lean_verification.replay import build_timings, inspect_lake_workspace
+from lean_verification.replay_cache import artifact_files, file_hash
+from lean_verification.resources import effective_cpu_capacity, lean_command
+
+
+def timed(command, env=None):
+    start = time.monotonic()
+    result = subprocess.run(command, cwd=ROOT, env=env, check=True,
+                            text=True, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT)
+    return time.monotonic() - start, result.stdout
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("modules", nargs="+")
+    args = parser.parse_args()
+    out = args.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    manifest = InputManifest.capture(ROOT)
+    project = Project(manifest=manifest)
+    modules = project.qualification_modules()
+    names = sorted(set(args.modules))
+    if set(names) - modules.keys() or len(names) != len(args.modules):
+        parser.error("select distinct registered local module names")
+    check(ROOT)
+    log = out / "focused-build.log"
+    compile_targets(["+" + name + ":olean" for name in names], log, ROOT)
+    manifest.validate_current()
+    check(ROOT)
+    timings = build_timings(log)
+    workspace = out / "workspace.json"
+    inspect_lake_workspace(ROOT, modules, workspace)
+    configuration = json.loads(workspace.read_text())["modules"]
+    local = ROOT / ".lake/build/lib/lean"
+    sysroot = Path(subprocess.check_output(["lean", "--print-prefix"], text=True).strip())
+    helper = Path(__file__).resolve().parents[1] / "packages/lean-verification/src/lean_verification/lean/CompiledCoverage.lean"
+    env = dict(os.environ, LEAN_NUM_THREADS=str(effective_cpu_capacity()))
+    report = {"kind": "advisory-focused-compiled-benchmark",
+              "acceptance_evidence": False, "source_key": manifest.source_key,
+              "tool_key": manifest.tool_key, "build_log_sha256": file_hash(log),
+              "modules": {}, "limitations": [
+                  "Uses already prepared import artifacts, not independent source replay.",
+                  "Kernel checking and source elaboration have different coverage.",
+                  "Neither timings nor matching bytes establish qualification.",
+              ]}
+    destination = out / "focused-compiled-benchmark.json"
+    for name in names:
+        module = modules[name]
+        stem = name.replace(".", "/")
+        artifact = local / (stem + ".olean")
+        setup = ROOT / ".lake/build/ir" / (stem + ".setup.json")
+        candidates = configuration[name]["lake_candidates"]
+        if len(candidates) != 1:
+            raise ValueError("ambiguous or absent Lake module: " + name)
+        cfg = candidates[0]
+        before = {str(p): file_hash(p) for p in artifact_files(local, name)}
+        if str(artifact) not in before or not setup.is_file():
+            raise ValueError("missing compiled module or setup: " + name)
+        setup_digest = file_hash(setup)
+        with tempfile.TemporaryDirectory(prefix="gir-compiled-benchmark-") as tmp:
+            target = Path(tmp) / (stem + ".olean")
+            target.parent.mkdir(parents=True)
+            source_seconds, _ = timed(lean_command(
+                *cfg["weak_lean_args"], *cfg["lean_args"],
+                "--setup", str(setup), "-o", str(target), str(module.path),
+                threads=1, lake_env=True), env)
+            coverage = Path(tmp) / "coverage.json"
+            coverage_seconds, _ = timed(lean_command(
+                "--run", str(helper), str(coverage), str(artifact),
+                threads=1, lake_env=True), env)
+            row, = json.loads(coverage.read_text())
+            kernel_seconds, stdout = timed(["lake", "env", str(sysroot / "bin/leanchecker"),
+                                            "--verbose", name], env)
+            observed = [line.removeprefix("replaying ").strip()
+                        for line in stdout.splitlines() if line.startswith("replaying ")]
+            if observed != [name]:
+                raise ValueError("unexpected native checker module inventory: " + repr(observed))
+            result = {"lake_reported_build_seconds": timings.get(name),
+                      "source_elaboration_seconds": round(source_seconds, 6),
+                      "native_kernel_seconds": round(kernel_seconds, 6),
+                      "coverage_inventory_seconds": round(coverage_seconds, 6),
+                      "eligible_declarations": len(row["eligible"]),
+                      "excluded_declarations": row["skipped"],
+                      "primary_bytes_match": file_hash(target) == before[str(artifact)],
+                      "setup_sha256": setup_digest, "artifact_sha256": before[str(artifact)]}
+        if before != {str(p): file_hash(p) for p in artifact_files(local, name)} or file_hash(setup) != setup_digest:
+            raise RuntimeError("build artifacts changed during benchmark: " + name)
+        manifest.validate_current()
+        report["modules"][name] = result
+        destination.write_text(json.dumps(report, indent=2) + "\n")
+        print(name + ": " + json.dumps(result, sort_keys=True), flush=True)
+    check(ROOT)
+
+
+if __name__ == "__main__":
+    main()

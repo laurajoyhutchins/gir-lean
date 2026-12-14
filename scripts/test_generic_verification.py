@@ -1,4 +1,5 @@
 """End-to-end qualification of an unrelated Lean library (no Mathlib)."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -60,8 +61,9 @@ class GenericIntegration(unittest.TestCase):
             commit()
             def qualify(label, mode="incremental", check=True):
                 output = root / ".lake" / (label + ".json")
+                options = ["--log-dir", str(root / ".lake" / label), "--benchmark-compiled"] if mode == "full" else []
                 result = run(sys.executable, "-m", "lean_verification", "--root", str(root),
-                             mode, "--report", str(output), check=check, env=installed_env)
+                             mode, "--report", str(output), *options, check=check, env=installed_env)
                 print(label, result.stdout, flush=True)
                 if not check:
                     self.assertNotEqual(result.returncode, 0)
@@ -77,9 +79,138 @@ class GenericIntegration(unittest.TestCase):
             commit()
             edited = qualify("edit")
             self.assertEqual((edited["fresh_modules"], edited["reused_modules"]), (2, 1))
+            # This full test must originate from a cold local package build:
+            # incremental verification uses its own artifact bank, not Lake.
+            lake_objects = root / ".lake/build/lib/lean"
+            self.assertFalse(list(lake_objects.rglob("*.olean")))
+            before_sources = {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+                              for p in root.rglob("*.lean") if ".lake" not in p.relative_to(root).parts}
             full = qualify("full", "full")
+            after_sources = {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+                             for p in root.rglob("*.lean") if ".lake" not in p.relative_to(root).parts}
+            self.assertEqual(before_sources, after_sources)
             self.assertEqual((full["fresh_modules"], full["reused_modules"]), (3, 0))
             self.assertEqual(full["coverage"]["reused"], 0)
+            comparison = json.loads((root / ".lake/full/lake-replay-comparison.json").read_text())
+            self.assertEqual(comparison["module_count"], 3)
+            self.assertEqual(comparison["counts"]["missing-primary"], 0)
+            self.assertEqual(sum(comparison["counts"].values()), 3)
+            self.assertEqual(comparison["lake_only_primary_artifacts"], [])
+            workspace_report = json.loads((root / ".lake/full/lake-workspace-comparison.json").read_text())
+            self.assertEqual(workspace_report["lake_module_count"], 3)
+            self.assertEqual(workspace_report["replay_module_count"], 3)
+            self.assertEqual(workspace_report["lake_only_modules"], [])
+            # The replay intentionally enforces a stricter warning policy.
+            for row in workspace_report["modules"].values():
+                self.assertEqual(row["differences"], ["options"])
+                self.assertEqual(row["lake_candidates"][0]["options"], {})
+
+            # Compare one dependency-free local module under controlled compiler
+            # inputs. Do not require reproducible bytes: package identifiers,
+            # output facets and serialization may affect them.
+            leaf = root / "Example/Basic.lean"
+            built = root / ".lake/build/lib/lean/Example/Basic.olean"
+            setups = list((root / ".lake/build").rglob("Basic.setup.json"))
+            self.assertEqual(len(setups), 1)
+            setup = json.loads(setups[0].read_text())
+            self.assertEqual(setup["name"], "Example.Basic")
+            self.assertEqual(setup["options"], {})
+            scratch = workspace / "controlled"
+            scratch.mkdir()
+            variants = {
+                "plain": [],
+                "strict_warnings": ["-DwarningAsError=true"],
+                "lake_setup": ["--setup", str(setups[0])],
+            }
+            hashes = {"lake": hashlib.sha256(built.read_bytes()).hexdigest()}
+            for name, flags in variants.items():
+                target = scratch / (name + ".olean")
+                run("lake", "env", "lean", "--root=" + str(root), "-j1",
+                    *flags, "-o", str(target), str(leaf))
+                hashes[name] = hashlib.sha256(target.read_bytes()).hexdigest()
+            print("Controlled leaf artifact hashes: " + json.dumps(hashes), flush=True)
+
+            benchmark = json.loads((root / ".lake/full/compiled-kernel-benchmark.json").read_text())
+            self.assertNotIn("error", benchmark)
+            self.assertFalse(benchmark["acceptance_evidence"])
+            self.assertEqual(benchmark["modules"], ["Example", "Example.Basic", "Example.Other"])
+            self.assertEqual(benchmark["eligible_declarations"], 3)
+            self.assertGreater(benchmark["kernel_check_wall_seconds"], 0)
+            self.assertGreaterEqual(benchmark["total_wall_seconds"],
+                                    benchmark["kernel_check_wall_seconds"])
+
+            provenance = benchmark["cold_build_transaction"]
+            self.assertEqual(provenance["artifacts"], benchmark["artifacts"])
+            self.assertEqual(len(provenance["build_log_sha256"]), 64)
+            # Substitute a different, valid compiled object. The artifact
+            # must be rejected before the native kernel checker is invoked.
+            original = built.read_bytes()
+            try:
+                built.write_bytes((scratch / "plain.olean").read_bytes())
+                self.assertNotEqual(built.read_bytes(), original)
+                rejected = run(sys.executable, "-c", """
+import json
+from pathlib import Path
+from lean_verification.compiled import recheck
+from lean_verification.input_manifest import InputManifest
+root = Path.cwd()
+manifest = InputManifest.capture(root)
+p = json.loads((root / ".lake/full/compiled-kernel-benchmark.json").read_text())
+recheck(root, root / ".lake/build/lib/lean", p["modules"], [], root,
+        validate_inputs=manifest.validate_current,
+        build_provenance=p["cold_build_transaction"], manifest=manifest)
+""", env=installed_env, check=False)
+                self.assertNotEqual(rejected.returncode, 0)
+                self.assertIn("compiled artifacts differ from cold build transaction", rejected.stdout)
+            finally:
+                built.write_bytes(original)
+            # A warm build must never be represented as a fresh transaction.
+            qualify("warm-full", "full")
+            warm_benchmark = json.loads((root / ".lake/warm-full/compiled-kernel-benchmark.json").read_text())
+            self.assertIn("empty local Lake build directory", warm_benchmark["error"])
+            self.assertFalse(warm_benchmark["acceptance_evidence"])
+
+            # A new tracked source snapshot cannot borrow the old transaction,
+            # even when its objects are still unchanged and kernel-checkable.
+            write("Example/Other.lean", "theorem other_identity : 4 = 4 := rfl\n")
+            commit()
+            stale = run(sys.executable, "-c", """
+import json
+from pathlib import Path
+from lean_verification.compiled import recheck
+from lean_verification.input_manifest import InputManifest
+root = Path.cwd()
+manifest = InputManifest.capture(root)
+p = json.loads((root / ".lake/full/compiled-kernel-benchmark.json").read_text())
+recheck(root, root / ".lake/build/lib/lean", p["modules"], [], root,
+        validate_inputs=manifest.validate_current,
+        build_provenance=p["cold_build_transaction"], manifest=manifest)
+""", env=installed_env, check=False)
+            self.assertNotEqual(stale.returncode, 0)
+            self.assertIn("verification inputs differ from cold build transaction", stale.stdout)
+
+            # Unsafe declarations must fail the experimental coverage gate.
+            write("Example/Other.lean", "unsafe def unchecked : Nat := 3\ntheorem other_identity : 3 = 3 := rfl\n")
+            commit()
+            run("lake", "--rehash", "build", "Example")
+            code = """
+from pathlib import Path
+import subprocess
+from lean_verification.compiled import recheck
+from lean_verification.input_manifest import InputManifest
+root = Path.cwd()
+sysroot = Path(subprocess.check_output(["lean", "--print-prefix"], text=True).strip())
+manifest = InputManifest.capture(root)
+recheck(root, root / ".lake/build/lib/lean",
+        ["Example", "Example.Basic", "Example.Other"], [sysroot / "lib/lean"],
+        sysroot, validate_inputs=manifest.validate_current)
+"""
+            rejected = run(sys.executable, "-c", code, env=installed_env, check=False)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn("native kernel replay excludes declarations: unchecked", rejected.stdout)
+            print("Compiled declaration coverage rejects unsafe exclusions", flush=True)
+            write("Example/Other.lean", "theorem other_identity : 3 = 3 := rfl\n")
+
             write("Example/Basic.lean", "axiom bad : False\ndef f (n : Nat) := 1 + n\n")
             commit()
             qualify("bad-axiom", check=False)

@@ -85,10 +85,11 @@ def run_logged(args, log, root=Path.cwd()):
                 raise subprocess.CalledProcessError(proc.returncode, args)
 
 
-def compile_targets(targets, log, root=Path.cwd()):
+def compile_targets(targets, log, root=Path.cwd(), *, no_cache=False):
     if not targets:
         raise ValueError("No Lean build targets")
     print("Lean build targets: " + ", ".join(targets), flush=True)
-    run_logged(lake_command("--rehash", "build", *targets), log, root)
+    flags = ["--rehash", "--fail-fast", *(["--no-cache"] if no_cache else [])]
+    run_logged(lake_command(*flags, "build", *targets), log, root)
     subprocess.run(["git", "diff", "--exit-code", "--", "lake-manifest.json"],
                    cwd=root, check=True)

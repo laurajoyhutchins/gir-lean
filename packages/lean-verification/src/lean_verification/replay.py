@@ -2,7 +2,7 @@
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from graphlib import TopologicalSorter
 from .project import imports as parse_imports
-from .graph import reachable, topological_order, critical_path_weights
+from .graph import reachable, topological_order, critical_path_weights, reverse_graph
 import argparse
 import json
 import sys
@@ -17,7 +17,8 @@ import tempfile
 import time
 from .inspection import render
 from .axioms import validate as validate_axioms
-from .replay_cache import ReplayCache, Obligations, QualificationTrace, snapshot, digest
+from .replay_cache import (ReplayCache, Obligations, QualificationTrace, snapshot, digest,
+                           artifact_files, file_hash)
 
 from .resources import (Cost, ResourcePlan, available_memory_mib, bounded_memory,
                         effective_cpu_capacity, initial_worker_memory, memory_budget,
@@ -36,6 +37,184 @@ def build_timings(path):
     for name, minutes, value, unit in pattern.findall(Path(path).read_text()):
         result[name] = max(0.001, 60 * int(minutes or 0) + float(value) / (1000 if unit == "ms" else 1))
     return result
+
+
+def lake_build_profile(graph, durations, wall_seconds, workers):
+    """Observed local compilation work; unreported jobs are unknown, not cache hits."""
+    local = {name: durations[name] for name in sorted(graph) if name in durations}
+    other = {name: durations[name] for name in sorted(durations) if name not in graph}
+    weights = {name: local.get(name, 0.0) for name in graph}
+    scores = critical_path_weights(graph, weights)
+    consumers = reverse_graph(graph)
+    path = []
+    if local:
+        name = min(graph, key=lambda n: (-scores[n], n))
+        while True:
+            path.append(name)
+            if not consumers[name]:
+                break
+            name = min(consumers[name], key=lambda n: (-scores[n], n))
+    work = sum(local.values())
+    span = max(scores.values(), default=0.0)
+    return {
+        "wall_seconds": round(wall_seconds, 6),
+        "cpu_capacity": workers,
+        "local_modules": len(graph),
+        "timed_local_modules": len(local),
+        "untimed_local_modules": sorted(set(graph) - local.keys()),
+        "local_module_seconds": local,
+        "other_job_seconds": other,
+        "observed_local_work_seconds": round(work, 6),
+        "observed_local_path_seconds": round(span, 6),
+        "observed_local_path": path,
+        "observed_work_per_cpu_seconds": round(work / workers, 6),
+    }
+
+
+def write_lake_build_profile(graph, durations, elapsed, cpus, output):
+    profile = lake_build_profile(graph, durations, elapsed, cpus)
+    output.write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
+    print(f"Lake build: {elapsed:.2f}s wall; "
+          f"{profile['timed_local_modules']}/{len(graph)} local modules timed; "
+          f"{profile['observed_local_path_seconds']:.2f}s observed local critical path",
+          flush=True)
+    if os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+            summary.write("\n### Standalone Lake compilation\n\n"
+                          f"Wall: **{elapsed:.2f}s**. "
+                          f"Timed local modules: **{len(durations.keys() & graph.keys())}/{len(graph)}**. "
+                          f"Observed local critical path: **{profile['observed_local_path_seconds']:.2f}s**. "
+                          "Untimed modules are unknown, not presumed cache hits.\n\n"
+                          "| Slowest observed local modules | Seconds |\n| --- | ---: |\n")
+            for name, seconds in sorted(profile["local_module_seconds"].items(),
+                                        key=lambda item: (-item[1], item[0]))[:10]:
+                summary.write(f"| `{name}` | {seconds:.3f} |\n")
+    return profile
+
+
+def compare_workspace_configuration(root, workspace, modules):
+    """Compare resolved Lake globs/options with the existing replay catalog."""
+    root = Path(root).resolve()
+    observed = {}
+    for row in workspace["modules"]:
+        observed.setdefault(row["name"], []).append(row)
+
+    def relative(value):
+        path = Path(value)
+        return (root / path).resolve().relative_to(root).as_posix()
+
+    rows = {}
+    for name, module in sorted(modules.items()):
+        candidates = observed.get(name, [])
+        replay_options = sorted(module.options)
+        differences = []
+        if len(candidates) != 1:
+            differences.append("missing-module" if not candidates else "ambiguous-module")
+        else:
+            row = candidates[0]
+            if relative(row["source"]) != relative(module.path):
+                differences.append("source")
+            if relative(row["source_root"]) != relative(module.source_root):
+                differences.append("source-root")
+            # Lean may insert implicit core imports; compare non-core names.
+            def noncore(names):
+                return sorted({n for n in names if n.split(".")[0] not in {"Init", "Lean", "Std", "Lake"}})
+            if noncore(row["imports"]) != noncore(module.imports):
+                differences.append("imports")
+            def flag(key, value):
+                # Non-scalar values are outside the supported projection.
+                return "-D" + key + "=" + json.dumps(value, ensure_ascii=False)
+            lake_options = sorted(flag(key, value) for key, value in row["options"].items())
+            if lake_options != replay_options:
+                differences.append("options")
+            for field in ("lean_args", "weak_lean_args", "plugins", "dynlibs",
+                          "precompile_imports", "requires_module_system",
+                          "allow_non_modules", "allow_import_all"):
+                if row[field]:
+                    differences.append(field)
+        rows[name] = {"replay_options": replay_options,
+                      "lake_candidates": candidates, "differences": differences}
+    return {
+        "kind": "advisory-workspace-configuration-comparison",
+        "libraries": workspace["libraries"],
+        "replay_module_count": len(rows),
+        "lake_module_count": len(observed),
+        "lake_only_modules": sorted(observed.keys() - modules.keys()),
+        "different_modules": sorted(n for n, row in rows.items() if row["differences"]),
+        "modules": rows,
+        "limitations": [
+            "Inventory follows root-package library globs and recursively resolved local imports; it is not a record of executed jobs.",
+            "Configuration options are not an attestation of actual compiler invocations.",
+            "Build-generated setup, CLI overrides, and native import dependencies are not compared.",
+            "No acceptance decision depends on this report.",
+        ],
+    }
+
+
+def inspect_lake_workspace(root, modules, output):
+    helper = Path(__file__).resolve().parent / "lean/LakeWorkspace.lean"
+    with tempfile.TemporaryDirectory(prefix="lean-lake-workspace-") as tmp:
+        raw = Path(tmp) / "workspace.json"
+        result = subprocess.run(["lake", "env", "lean", "--run", str(helper), str(raw)],
+                                cwd=root, check=True, text=True,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if result.stdout:
+            print(result.stdout, end="", flush=True)
+        comparison = compare_workspace_configuration(root, json.loads(raw.read_text()), modules)
+    output.write_text(json.dumps(comparison, indent=2) + "\n", encoding="utf-8")
+    print(f"Advisory workspace comparison: {len(comparison['different_modules'])}/"
+          f"{len(modules)} replay modules differ", flush=True)
+
+
+def compare_compilation_outputs(lake_out, replay_out, modules, keys):
+    """Differential observation, not proof of compiler or package equivalence.
+
+    Byte differences may be caused by serialization or differing build options.
+    A matching output also does not attest to the command that created it.
+    """
+    lake_out, replay_out = Path(lake_out), Path(replay_out)
+    rows = {}
+    for name in sorted(modules):
+        module = modules[name]
+        primary = name.replace(".", "/") + ".olean"
+        def inventory(root):
+            return {p.relative_to(root).as_posix(): file_hash(p)
+                    for p in artifact_files(root, name)}
+        lake = inventory(lake_out)
+        replay = inventory(replay_out)
+        if primary not in lake or primary not in replay:
+            status = "missing-primary"
+        elif lake.keys() != replay.keys():
+            status = "different-artifact-set"
+        elif lake != replay:
+            status = "different-bytes"
+        else:
+            status = "identical-bytes"
+        rows[name] = {
+            "replay_key": keys[name],
+            "replay_options": list(module.options),
+            "replay_imports": list(module.imports),
+            "lake": lake, "replay": replay, "status": status,
+        }
+    expected = {name.replace(".", "/") + ".olean" for name in modules}
+    observed = {p.relative_to(lake_out).as_posix()
+                for p in lake_out.rglob("*.olean") if p.is_file()}
+    statuses = ("missing-primary", "different-artifact-set",
+                "different-bytes", "identical-bytes")
+    return {
+        "kind": "advisory-compilation-comparison",
+        "module_count": len(rows),
+        "counts": {status: sum(row["status"] == status for row in rows.values())
+                   for status in statuses},
+        "lake_only_primary_artifacts": sorted(observed - expected),
+        "modules": rows,
+        "limitations": [
+            "Lake artifact presence does not prove a target was built in this run.",
+            "Lake compiler arguments are not attested by this comparison.",
+            "Matching bytes do not establish package acceptance or replay equivalence.",
+            "No acceptance decisions depend on this report.",
+        ],
+    }
 
 
 def replay_graph(graph, check, jobs, durations=None, *, resources=None):
@@ -142,6 +321,8 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                         help="ignore receipts but seed the cache after successful replay")
     parser.add_argument("--log-dir", type=Path,
                         help="directory for standalone package build logs (full only)")
+    parser.add_argument("--benchmark-compiled", action="store_true",
+                        help="also measure experimental compiled kernel rechecking; never qualification evidence")
     parser.add_argument("--evidence-from", type=Path, action="append", default=[],
                         help="read-only qualified replay bank; repeat for independent branches")
     parser.add_argument("--telemetry-from", type=Path, action="append", default=[],
@@ -154,6 +335,8 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
     os.chdir(root)
     if args.log_dir is not None and not standalone:
         parser.error("--log-dir is only for full package qualification")
+    if args.benchmark_compiled and not (standalone and args.fresh and args.log_dir is not None):
+        parser.error("--benchmark-compiled requires full fresh qualification and --log-dir")
     if args.fresh and args.evidence_from:
         parser.error("fresh verification cannot use read-only success evidence")
     if args.complexity_out:
@@ -188,22 +371,60 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
     order = topological_order(graph)
     mark("preflight")
 
-    # Package acceptance is a distinct obligation, not a second source
-    # replay. Full qualification retains it, including the Lake log audit.
+    # Package acceptance and external preparation share a Lake invocation
+    # in full qualification. Independent source replay still excludes local
+    # Lake artifacts and checks every selected module.
     durations = {}
+    cold_build = None
+    cold_error = None
+    local_build = root / ".lake/build"
+    preparation = Preparation(root, requested_roots(modules), fresh=args.fresh)
     if standalone:
         with tempfile.TemporaryDirectory(prefix="lean-package-") as tmp:
             logs = (args.log_dir or Path(tmp)).resolve()
             build_log = logs / getattr(adapter, "build_log_name", "lean-build.log")
-            compile_targets(adapter.targets(), build_log, root=root)
-            adapter.validate_package(build_log)
-            durations = build_timings(build_log)
-        trace.add(digest(["package-acceptance", manifest.tool_key, manifest.source_key]),
-                  kind="obligation", name="package-acceptance")
-    mark("package_acceptance")
 
-    preparation = Preparation(root, requested_roots(modules), fresh=args.fresh)
-    preparation.run()
+            def build_package(external_roots):
+                nonlocal durations, cold_build, cold_error
+                targets = [*adapter.targets(),
+                           *["+" + name + ":olean" for name in external_roots]]
+                build_started = time.monotonic()
+                cold = (args.benchmark_compiled and not local_build.is_symlink()
+                        and (not local_build.exists() or
+                             (local_build.is_dir() and not any(local_build.iterdir()))))
+                if cold:
+                    manifest.validate_current()
+                compile_targets(targets, build_log, root=root, no_cache=cold)
+                build_elapsed = time.monotonic() - build_started
+                adapter.validate_package(build_log)
+                durations = build_timings(build_log)
+                if args.benchmark_compiled:
+                    if not cold:
+                        cold_error = "cold benchmark requires an empty local Lake build directory"
+                    else:
+                        from .compiled import capture_build
+                        try:
+                            cold_build = capture_build(local_build / "lib/lean", modules,
+                                                       manifest, build_log, durations)
+                        except (OSError, ValueError, RuntimeError) as exc:
+                            cold_error = str(exc)
+                try:
+                    write_lake_build_profile(graph, durations, build_elapsed, cpus,
+                                             logs / "lake-build-profile.json")
+                except (OSError, ValueError) as exc:
+                    print(f"Advisory Lake profile unavailable: {exc}", flush=True)
+                trace.add(digest(["package-acceptance", manifest.tool_key, manifest.source_key]),
+                          kind="obligation", name="package-acceptance")
+                mark("package_acceptance")
+
+            if args.fresh:
+                preparation.run(build_all=build_package)
+            else:
+                build_package([])
+                preparation.run()
+    else:
+        mark("package_acceptance")
+        preparation.run()
     external_path = subprocess.check_output(
         ["lake", "env", "printenv", "LEAN_PATH"], text=True).strip()
     check_dependencies(root=root, receipts=obligations, context=manifest.tool_key,
@@ -227,6 +448,27 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
     for name, key in external_nodes.items():
         trace.add(key, [prepared], kind="external-root", name=name)
     mark("external_preparation")
+    if args.benchmark_compiled:
+        from .compiled import recheck
+        def validate_benchmark_inputs():
+            manifest.validate_current()
+            preparation.validate_current()
+        destination = args.log_dir.resolve() / "compiled-kernel-benchmark.json"
+        try:
+            if cold_build is None:
+                raise ValueError(cold_error or "missing cold build transaction")
+            benchmark = recheck(root, local_build / "lib/lean", modules,
+                                checked_paths, sysroot, validate_inputs=validate_benchmark_inputs,
+                                build_provenance=cold_build, manifest=manifest)
+        except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
+            benchmark = {"kind": "advisory-compiled-kernel-recheck",
+                         "acceptance_evidence": False, "error": str(exc)}
+        destination.write_text(json.dumps(benchmark, indent=2) + "\n", encoding="utf-8")
+        print("Experimental compiled recheck: " +
+              ("incomplete: " + benchmark["error"] if "error" in benchmark else
+               f"{benchmark['kernel_check_wall_seconds']:.3f}s kernel; "
+               f"{benchmark['total_wall_seconds']:.3f}s total"), flush=True)
+        mark("compiled_kernel_benchmark")
 
     keys = snapshot(project, modules, order, external_key, manifest=manifest)
     cache = ReplayCache(args.cache, keys, planner, args.fresh,
@@ -303,6 +545,25 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             deps += [external_nodes[d] for d in modules[name].imports if d in external_nodes]
             trace.add(keys[name], deps, reused=name in cache.valid, kind="module", name=name)
         mark("module_replay")
+        if standalone and args.log_dir is not None:
+            try:
+                comparison = compare_compilation_outputs(
+                    root / ".lake/build/lib/lean", out, modules, keys)
+                path = args.log_dir.resolve() / "lake-replay-comparison.json"
+                path.write_text(json.dumps(comparison, indent=2) + "\n", encoding="utf-8")
+                print("Advisory Lake/replay comparison: " +
+                      json.dumps(comparison["counts"], sort_keys=True), flush=True)
+            except (OSError, ValueError) as exc:
+                print(f"Advisory Lake/replay comparison unavailable: {exc}", flush=True)
+        if standalone and args.log_dir is not None:
+            try:
+                inspect_lake_workspace(root, modules,
+                                       args.log_dir.resolve() / "lake-workspace-comparison.json")
+            except subprocess.CalledProcessError as exc:
+                print(f"Advisory Lake workspace inspection failed: {exc.stdout}", flush=True)
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                print(f"Advisory Lake workspace inspection unavailable: {exc}", flush=True)
+        mark("compilation_comparison")
         # Exact auxiliary evidence extends module evidence, not the kernel.
         obligations.bind_objects(cache, graph, out)
 

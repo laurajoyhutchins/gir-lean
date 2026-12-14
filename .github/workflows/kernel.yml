@@ -46,9 +46,9 @@ jobs:
         env:
           PLATFORM: ${{ runner.os }}-${{ runner.arch }}
           COMPATIBILITY: ${{ steps.config.outputs.compatibility_key }}
-          LAKE_INPUTS: ${{ hashFiles('lean-toolchain', 'lean-release-lock.toml', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'packages/lean-verification/**', 'scripts/verify.py') }}
+          LAKE_INPUTS: ${{ hashFiles('lean-toolchain', 'lean-release-lock.toml', 'lakefile.lean', 'lake-manifest.json') }}
           REPLAY_INPUTS: ${{ hashFiles('lean-toolchain', 'lean-release-lock.toml', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'packages/lean-verification/**', 'scripts/verify.py', '.github/workflows/kernel.yml', '.github/actions/setup-lean/action.yml') }}
-          SOURCES: ${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}
+          SOURCES: ${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**', 'vendor/**', 'research/contract/**') }}
         run: PYTHONPATH=scripts python3 -m girtools.metadata hosted
       - name: Test qualification routing
         run: python3 scripts/test_qualification_scope.py
@@ -121,6 +121,32 @@ jobs:
           python3 scripts/test_replay_cache.py
           python3 scripts/test_stacked_evidence.py
           python3 scripts/test_generic_verification.py
+  compiled_benchmark:
+    name: Focused compiled kernel benchmark
+    needs: scope
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft && github.event.action == 'labeled' && github.event.label.name == 'benchmark-compiled'
+    runs-on: ${{ needs.scope.outputs.ci_runner }}
+    timeout-minutes: ${{ fromJSON(needs.scope.outputs.verification_incremental_timeout_minutes) }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-lean
+        with:
+          restore-dependencies: 'true'
+      - name: Compare representative polynomial and numbered witness modules
+        run: |
+          python3 scripts/benchmark_compiled.py --out "$RUNNER_TEMP/compiled-benchmark" \
+            GIR.Complexity.Polynomial.PolyTDensePair \
+            GIR.Complexity.Composition.NumberedSignedTotals
+      - name: Publish advisory focused benchmark
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: focused-compiled-benchmark
+          path: ${{ runner.temp }}/compiled-benchmark/
+          if-no-files-found: warn
+          retention-days: ${{ fromJSON(needs.scope.outputs.cache_retention_days) }}
   kernel:
     needs: scope
     if: needs.scope.outputs.qualification_mode == 'full'
@@ -182,10 +208,34 @@ jobs:
           restore-keys: |
             gir-telemetry-
       - name: Full package and kernel qualification
+        id: full-qualification
         run: |
           set -o pipefail
           python3 scripts/verify.py full --log-dir "$RUNNER_TEMP" --cache "$RUNNER_TEMP/gir-replay-cache" --telemetry-from "$RUNNER_TEMP/gir-telemetry" --telemetry-from "$RUNNER_TEMP/gir-durable-telemetry" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
           python3 scripts/verify.py axioms "$RUNNER_TEMP/gir-build.log" "$RUNNER_TEMP/gir-replay.log"
+      - name: Upload advisory Lake build profile
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lake-build-profile
+          overwrite: true
+          path: |
+            ${{ runner.temp }}/lake-build-profile.json
+            ${{ runner.temp }}/lake-replay-comparison.json
+            ${{ runner.temp }}/lake-workspace-comparison.json
+            ${{ runner.temp }}/gir-build.log
+          if-no-files-found: ignore
+          retention-days: ${{ fromJSON(needs.scope.outputs.cache_retention_days) }}
+      - name: Upload failed build and replay diagnostics
+        if: failure() && steps.full-qualification.outcome == 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: failed-qualification-logs-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/gir-build.log
+            ${{ runner.temp }}/gir-replay.log
+          if-no-files-found: warn
       - name: Qualify the continuous local verifier with real Lean
         if: github.event_name == 'pull_request'
         run: |
@@ -256,8 +306,11 @@ jobs:
           overwrite: true
           path: ${{ runner.temp }}/declaration-reports
           if-no-files-found: warn
-      - name: Save qualified Lake build on main
-        if: success() && github.event_name == 'push' && steps.lake-cache.outputs.cache-hit != 'true'
+      # PR caches are scoped to the merge ref; they accelerate retries without
+      # granting the PR write access to main's cache namespace.
+      - name: Save qualified Lake build for subsequent runs
+        if: success() && steps.lake-cache.outputs.cache-hit != 'true' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+        continue-on-error: true
         uses: actions/cache/save@v5
         with:
           path: .lake/build
@@ -294,6 +347,32 @@ jobs:
           path: ${{ runner.temp }}/gir-telemetry/replay-costs.sqlite3
           if-no-files-found: error
           retention-days: 7
+      # Publish a portable cache seed, not mathematical acceptance evidence.
+      # The promotion job already requires an exact, successful same-repo receipt.
+      - name: Stage qualified Lake build for main promotion
+        id: stage-lake
+        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          LAKE_KEY: ${{ needs.scope.outputs.lake_key }}
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/gir-lake-promotion"
+          mkdir -p "$stage"
+          git rev-parse 'HEAD^{tree}' > "$stage/tree"
+          printf '%s\n' "$LAKE_KEY" > "$stage/key"
+          tar -I 'gzip -1' -cf "$stage/build.tar.gz" -C .lake build
+          (cd "$stage" && sha256sum build.tar.gz > digest)
+      - name: Upload qualified Lake build for main promotion
+        if: success() && steps.stage-lake.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gir-qualified-lake-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/gir-lake-promotion/
+          if-no-files-found: error
+          retention-days: ${{ fromJSON(needs.scope.outputs.cache_retention_days) }}
+          compression-level: 0
       - name: Upload qualified replay artifacts for main promotion
         if: success() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -343,6 +422,58 @@ jobs:
           key: gir-telemetry-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             gir-telemetry-
+      - name: Check for an exact main Lake cache
+        id: main-lake-cache
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: .lake/build
+          key: ${{ needs.scope.outputs.lake_key }}
+          lookup-only: true
+      - name: Transfer exact qualified Lake build to main
+        id: transfer-lake
+        if: steps.main-lake-cache.outcome == 'success' && steps.main-lake-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ needs.scope.outputs.receipt_run_id }}
+          ATTEMPT: ${{ needs.scope.outputs.receipt_attempt }}
+          LAKE_KEY: ${{ needs.scope.outputs.lake_key }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ && "$ATTEMPT" =~ ^[0-9]+$ ]]
+          stage="$RUNNER_TEMP/gir-lake-promotion"
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "gir-qualified-lake-$ATTEMPT" --dir "$stage"
+          test "$(cat "$stage/tree")" = "$(git rev-parse 'HEAD^{tree}')"
+          test "$(cat "$stage/key")" = "$LAKE_KEY"
+          test "$(wc -l < "$stage/digest")" -eq 1
+          test "$(cat "$stage/digest")" = "$(cd "$stage" && sha256sum build.tar.gz)"
+          python3 - "$stage" <<'PY'
+          import pathlib, sys, tarfile
+          stage = pathlib.Path(sys.argv[1])
+          destination = stage / "unpacked"
+          destination.mkdir()
+          with tarfile.open(stage / "build.tar.gz", "r:gz") as archive:
+              members = archive.getmembers()
+              for member in members:
+                  name = pathlib.PurePosixPath(member.name)
+                  if (not name.parts or name.parts[0] != "build" or
+                      ".." in name.parts or not (member.isfile() or member.isdir())):
+                      raise ValueError(f"Unsafe Lake cache archive member: {member.name}")
+              archive.extractall(destination, members=members, filter="data")
+          if not (destination / "build").is_dir():
+              raise ValueError("Missing Lake build directory")
+          PY
+          mkdir -p .lake
+          test ! -e .lake/build
+          mv "$stage/unpacked/build" .lake/build
+      - name: Save promoted qualified Lake cache on main
+        if: steps.transfer-lake.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: .lake/build
+          key: ${{ needs.scope.outputs.lake_key }}
       - name: Transfer exact qualified PR replay artifacts to main
         env:
           GH_TOKEN: ${{ github.token }}

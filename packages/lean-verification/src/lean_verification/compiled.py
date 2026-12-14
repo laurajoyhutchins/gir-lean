@@ -1,0 +1,118 @@
+"""Experimental compiled-artifact kernel check; never qualification evidence."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import time
+
+from .replay_cache import artifact_files, file_hash
+from .resources import effective_cpu_capacity
+
+
+def inventory(root, modules):
+    root = Path(root).resolve()
+    expected = {name.replace(".", "/") + ".olean" for name in modules}
+    observed = {p.relative_to(root).as_posix() for p in root.rglob("*.olean")}
+    if observed != expected:
+        raise ValueError(f"compiled module inventory mismatch: missing={sorted(expected - observed)}, "
+                         f"extra={sorted(observed - expected)}")
+    files = {}
+    for name in sorted(modules):
+        for path in artifact_files(root, name):
+            if path.is_symlink() or path.resolve() != path:
+                raise ValueError("redirected compiled artifact: " + str(path))
+            files[path.relative_to(root).as_posix()] = file_hash(path)
+    if not expected <= files.keys():
+        raise ValueError("missing primary compiled artifact")
+    return files
+
+
+def capture_build(root, modules, manifest, log, built):
+    """Capture the output of an observed cold, cache-disabled Lake invocation.
+
+    This is transaction evidence, not a portable proof or a trust assertion
+    about Lake itself. The caller must establish the cold precondition.
+    """
+    manifest.validate_current()
+    missing = sorted(set(modules) - set(built))
+    if missing:
+        raise ValueError("cold Lake build did not report compiling: " + ", ".join(missing))
+    return {"source_key": manifest.source_key, "tool_key": manifest.tool_key,
+            "build_log_sha256": file_hash(log),
+            "artifacts": inventory(root, modules)}
+
+
+def recheck(root, local_objects, modules, checked_paths, sysroot, *, validate_inputs,
+            build_provenance=None, manifest=None):
+    """Check an exact local inventory with the pinned native kernel checker.
+
+    The caller must already have validated external artifacts and search order.
+    This diagnostic cannot establish source-to-artifact correspondence and
+    does not produce an acceptance receipt, even when every check succeeds.
+    """
+    started = time.monotonic()
+    root, local_objects, sysroot = map(lambda p: Path(p).resolve(),
+                                       (root, local_objects, sysroot))
+    names = sorted(set(modules))
+    if not names or len(names) != len(modules):
+        raise ValueError("empty or duplicate compiled module selection")
+    validate_inputs()
+    before = inventory(local_objects, names)
+    if build_provenance is not None:
+        if manifest is None or (manifest.source_key, manifest.tool_key) != (
+                build_provenance["source_key"], build_provenance["tool_key"]):
+            raise RuntimeError("verification inputs differ from cold build transaction")
+        manifest.validate_current()
+        if before != build_provenance["artifacts"]:
+            raise RuntimeError("compiled artifacts differ from cold build transaction")
+    env = dict(os.environ)
+    env["LEAN_PATH"] = os.pathsep.join([str(local_objects), *map(str, checked_paths)])
+    env.pop("LEAN_SRC_PATH", None)
+    # Native checker uses the runtime task manager, rather than lean -j.
+    env["LEAN_NUM_THREADS"] = str(effective_cpu_capacity())
+    helper = Path(__file__).resolve().parent / "lean/CompiledCoverage.lean"
+    lean = str(sysroot / "bin/lean")
+    checker = str(sysroot / "bin/leanchecker")
+    artifacts = [str(local_objects / (name.replace(".", "/") + ".olean")) for name in names]
+    with tempfile.TemporaryDirectory(prefix="lean-compiled-check-") as tmp:
+        coverage_file = Path(tmp) / "coverage.json"
+        subprocess.run([lean, "--run", str(helper), str(coverage_file), *artifacts],
+                       cwd=root, env=env, check=True)
+        coverage = json.loads(coverage_file.read_text())
+    if [row["file"] for row in coverage] != artifacts:
+        raise ValueError("compiled declaration coverage inventory mismatch")
+    skipped = [item["name"] for row in coverage for item in row["skipped"]]
+    if skipped:
+        raise ValueError("native kernel replay excludes declarations: " + ", ".join(skipped))
+    # A top-level prefix reduces the native checker's repeated path scans.
+    # Its observed module set must still be exactly the requested inventory.
+    prefixes = sorted({name.split(".")[0] for name in names})
+    check_started = time.monotonic()
+    result = subprocess.run([checker, "--verbose", *prefixes], cwd=root, env=env,
+                            check=True, text=True, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT)
+    check_seconds = time.monotonic() - check_started
+    checked = [line.removeprefix("replaying ").strip()
+               for line in result.stdout.splitlines() if line.startswith("replaying ")]
+    if sorted(checked) != names:
+        raise ValueError("native kernel checker reported a different module inventory")
+    if inventory(local_objects, names) != before:
+        raise RuntimeError("compiled artifacts changed during kernel recheck")
+    validate_inputs()
+    return {
+        "kind": "advisory-compiled-kernel-recheck",
+        "modules": names,
+        "artifacts": before,
+        "declaration_coverage": coverage,
+        "eligible_declarations": sum(len(row["eligible"]) for row in coverage),
+        "kernel_check_wall_seconds": round(check_seconds, 6),
+        "total_wall_seconds": round(time.monotonic() - started, 6),
+        "acceptance_evidence": False,
+        "cold_build_transaction": build_provenance,
+        "limitations": [
+            "Does not independently establish source-to-artifact correspondence.",
+            "Does not replace axiom policy or executable semantic checks.",
+            "Kernel replay may omit duplicate theorems under its own replay rules.",
+        ],
+    }
