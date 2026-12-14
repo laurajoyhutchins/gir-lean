@@ -18,7 +18,7 @@ def static():
 
 
 def inspector_tests():
-    for name in ("test_declaration_closure.py", "test_statement_inventory.py"):
+    for name in ("test_declaration_closure.py", "test_statement_inventory.py", "test_complexity_profile.py"):
         subprocess.run([sys.executable, str(project.ROOT / "scripts" / name)], check=True)
 
 

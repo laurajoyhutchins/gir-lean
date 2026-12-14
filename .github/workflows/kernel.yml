@@ -34,11 +34,13 @@ jobs:
           QUALIFY_FULL: ${{ contains(github.event.pull_request.labels.*.name, 'qualify-full') }}
         run: |
           set -euo pipefail
-          if [[ "$QUALIFY_FULL" == true || "$GITHUB_EVENT_NAME" == workflow_dispatch || "$GITHUB_EVENT_NAME" == workflow_call ]]; then
-            python3 scripts/verify.py scope --force
-          elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             base="$(git rev-parse --verify HEAD^1 || true)"
-            python3 scripts/verify.py scope --base "$base"
+            flags=(--base "$base" --reuse-pr-update)
+            if [[ "$QUALIFY_FULL" == true ]]; then flags+=(--force); fi
+            python3 scripts/verify.py scope "${flags[@]}"
+          elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || "$GITHUB_EVENT_NAME" == workflow_call ]]; then
+            python3 scripts/verify.py scope --force
           elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
             python3 scripts/verify.py scope --base "$BEFORE" --reuse-merge
           else
@@ -78,7 +80,9 @@ jobs:
           restore-keys: |
             gir-qualified-lake-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'scripts/girtools/**/*.lean', 'scripts/verify.py') }}-
       - name: Test replay cache with actual Lean
-        run: python3 scripts/test_replay_cache.py
+        run: |
+          python3 scripts/test_replay_cache.py
+          python3 scripts/test_stacked_evidence.py
       - name: Test Lean environment inspector
         run: python3 scripts/verify.py inspector-test
       - name: Build standalone Lake package
@@ -89,8 +93,15 @@ jobs:
           GIR_BUILD_LOG: ${{ runner.temp }}/gir-build.log
         run: |
           set -o pipefail
-          python3 scripts/verify.py replay --fresh --cache "$RUNNER_TEMP/gir-replay-cache" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
+          python3 scripts/verify.py replay --fresh --cache "$RUNNER_TEMP/gir-replay-cache" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
           python3 scripts/verify.py axioms "$RUNNER_TEMP/gir-build.log" "$RUNNER_TEMP/gir-replay.log"
+      - name: Upload replay-derived complexity profile
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gir-complexity-profile
+          overwrite: true
+          path: ${{ runner.temp }}/complexity-profile.json
+          if-no-files-found: error
       - name: Export and validate declaration reports
         id: reports
         if: needs.scope.outputs.inspection_required == 'true'
@@ -103,6 +114,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: declaration-reports
+          overwrite: true
           path: ${{ runner.temp }}/declaration-reports
           if-no-files-found: error
       - name: Upload incomplete declaration report diagnostics
@@ -110,6 +122,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: incomplete-declaration-reports
+          overwrite: true
           path: ${{ runner.temp }}/declaration-reports
           if-no-files-found: warn
       - name: Save qualified Lake build on main
@@ -123,7 +136,7 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: ${{ runner.temp }}/gir-replay-cache
-          key: gir-replay-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'scripts/girtools/**/*.lean', 'scripts/verify.py', '.github/workflows/kernel.yml', '.github/workflows/complexity-focused.yml', '.github/actions/setup-lean/action.yml') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: gir-replay-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'scripts/girtools/**/*.lean', 'scripts/verify.py', '.github/workflows/kernel.yml', '.github/actions/setup-lean/action.yml') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Seed pinned dependency cache from fully qualified main
         if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.setup.outputs.dependency-hit != 'true'
         uses: actions/cache/save@v5
@@ -140,13 +153,15 @@ jobs:
           retention-days: 3
           compression-level: 1
       - name: Record exact qualified merge tree
+        id: receipt
         if: success() && github.event_name == 'pull_request'
         run: PYTHONPATH=scripts python3 -m girtools.receipts full --out "$RUNNER_TEMP/qualification.json"
       - name: Upload exact qualification receipt
         if: success() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: gir-qualification-${{ github.run_attempt }}
+          name: ${{ steps.receipt.outputs.artifact_name }}
+          overwrite: true
           path: ${{ runner.temp }}/qualification.json
           if-no-files-found: error
   promote:
@@ -172,4 +187,98 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: ${{ runner.temp }}/gir-replay-cache
-          key: gir-replay-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'scripts/girtools/**/*.lean', 'scripts/verify.py', '.github/workflows/kernel.yml', '.github/workflows/complexity-focused.yml', '.github/actions/setup-lean/action.yml') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: gir-replay-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'scripts/girtools/**/*.lean', 'scripts/verify.py', '.github/workflows/kernel.yml', '.github/actions/setup-lean/action.yml') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+  incremental:
+    needs: scope
+    if: needs.scope.outputs.qualification_mode == 'focused'
+    concurrency:
+      group: gir-${{ github.ref }}
+      cancel-in-progress: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Enforce first-party source quality
+        run: python3 scripts/check_lean_quality.py --base HEAD^1
+      - name: Prepare pinned Lean environment
+        uses: ./.github/actions/setup-lean
+        with:
+          restore-dependencies: 'true'
+      - name: Restore previously checked replay artifacts
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/gir-replay-cache
+          key: gir-replay-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'scripts/girtools/**/*.lean', 'scripts/verify.py', '.github/workflows/kernel.yml', '.github/actions/setup-lean/action.yml') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            gir-replay-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'scripts/girtools/**/*.lean', 'scripts/verify.py', '.github/workflows/kernel.yml', '.github/actions/setup-lean/action.yml') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-
+            gir-replay-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'scripts/girtools/**/*.lean', 'scripts/verify.py', '.github/workflows/kernel.yml', '.github/actions/setup-lean/action.yml') }}-
+      - name: Recover qualified parent PR evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: PYTHONPATH=scripts python3 -m girtools.stacked_evidence --out "$RUNNER_TEMP/gir-parent-bank"
+      - name: Test replay cache with actual Lean
+        run: |
+          python3 scripts/test_replay_cache.py
+          python3 scripts/test_stacked_evidence.py
+      - name: Incremental kernel qualification
+        env:
+          GIR_REPLAY_JOBS: '2'
+        run: |
+          set -o pipefail
+          python3 scripts/verify.py incremental --cache "$RUNNER_TEMP/gir-replay-cache" --evidence-from "$RUNNER_TEMP/gir-parent-bank" --history-limit 0 --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
+      - name: Upload replay-derived complexity profile
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gir-complexity-profile
+          overwrite: true
+          path: ${{ runner.temp }}/complexity-profile.json
+          if-no-files-found: error
+      - name: Save qualified incremental evidence
+        if: success()
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/gir-replay-cache
+          key: gir-replay-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'scripts/girtools/**/*.lean', 'scripts/verify.py', '.github/workflows/kernel.yml', '.github/actions/setup-lean/action.yml') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Upload qualified replay artifacts for main promotion
+        if: success() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gir-replay-cache-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/gir-replay-cache
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 1
+      - name: Record exact qualified merge tree
+        id: receipt
+        if: success()
+        run: PYTHONPATH=scripts python3 -m girtools.receipts focused --out "$RUNNER_TEMP/qualification.json"
+      - name: Upload exact qualification receipt
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ steps.receipt.outputs.artifact_name }}
+          overwrite: true
+          path: ${{ runner.temp }}/qualification.json
+          if-no-files-found: error
+  verification:
+    name: GIR verification
+    needs: [scope, kernel, incremental]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+      - name: Enforce selected qualification result
+        env:
+          MODE: ${{ needs.scope.outputs.qualification_mode }}
+          SCOPE: ${{ needs.scope.result }}
+          FULL: ${{ needs.kernel.result }}
+          INCREMENTAL: ${{ needs.incremental.result }}
+          EVENT: ${{ github.event_name }}
+        run: PYTHONPATH=scripts python3 -m girtools.gate "$MODE" "$SCOPE" "$FULL" "$INCREMENTAL" "$EVENT"

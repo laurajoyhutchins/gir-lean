@@ -29,6 +29,12 @@ theorem plan_minimal {required receipts alternative : List String}
   obtain ⟨hr, hn⟩ := (mem_plan required receipts k).1 hk
   exact (h k hr).resolve_left hn
 
+/-- Combining independent receipt banks removes exactly the obligations
+removed by applying both banks in sequence. -/
+theorem plan_append (required left right : List String) :
+    plan required (left ++ right) = plan (plan required left) right := by
+  simp [plan, Std.HashSet.mem_ofList, List.filter_filter, Bool.and_comm]
+
 private def readList (j : Json) (k : String) : Except String (List String) := do
   let a ← (← j.getObjVal? k).getArr?
   a.toList.mapM Json.getStr?
