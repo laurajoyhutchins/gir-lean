@@ -1,12 +1,12 @@
 import GIR.Algebra.PackedCodec
-import GIR.Complexity.Composition.NumberedWitnessDerived
+import GIR.Complexity.Composition.PolyTWitnessDerived
 import GIR.Complexity.Polynomial.PolyTDenseConvolution
 
 /-! Compile the existing signed radix codec using the shared numbered
 integer operations and additive encoded-length folds. All statements are
 total, including malformed digits; allocation is controlled by lists. -/
 namespace GIR.Algebra.PackedInteger
-open Groundwork NumberedPolyTWitness
+open Groundwork PolyTWitness
 
 private theorem int_len_mono {x y : Int} (h : x.natAbs ≤ y.natAbs) :
     len x ≤ len y := by
@@ -24,7 +24,7 @@ Each step adds at most the encoded base and digit lengths. -/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 def foldPack_numbered :
-    NumberedPolyTWitness (fun p : PackInput => foldPack p.1 p.2) := by
+    PolyTWitness (fun p : PackInput => foldPack p.1 p.2) := by
   unfold foldPack
   refine foldl_add (l := fun p : PackInput => p.2.reverse)
     (a := fun _ => (0 : Int))
@@ -45,15 +45,15 @@ arithmetic; no separate signed division machine is introduced. -/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 def positiveDivMod_numbered :
-    NumberedPolyTWitness (fun p : DivModInput => positiveDivMod p.1 p.2) := by
+    PolyTWitness (fun p : DivModInput => positiveDivMod p.1 p.2) := by
   unfold positiveDivMod
   numbered_fun
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 def decodeStep_numbered :
-    NumberedPolyTWitness (fun p : Nat × Int => decodeStep p.1 p.2) := by
-  let qr : NumberedPolyTWitness (fun p : Nat × Int =>
+    PolyTWitness (fun p : Nat × Int => decodeStep p.1 p.2) := by
+  let qr : PolyTWitness (fun p : Nat × Int =>
       positiveDivMod (p.2 + (p.1+1 : Nat)) (2*(p.1+1))) :=
     comp positiveDivMod_numbered (by numbered_fun)
   unfold decodeStep
@@ -123,13 +123,13 @@ charges only an additive function of the original encoded input. -/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 def foldUnpack_numbered :
-    NumberedPolyTWitness (fun p : UnpackInput => foldUnpack p.1 p.2.1 p.2.2) := by
-  let step : NumberedPolyTWitness (fun p : UnpackInput × UnpackState × Bool =>
+    PolyTWitness (fun p : UnpackInput => foldUnpack p.1 p.2.1 p.2.2) := by
+  let step : PolyTWitness (fun p : UnpackInput × UnpackState × Bool =>
       let t := decodeStep p.1.1 p.2.1.1
       (t.1,t.2::p.2.1.2)) := by
     let t := comp decodeStep_numbered (prodMk id'.fst.fst id'.snd.fst.fst)
     exact prodMk t.fst (cons' t.snd id'.snd.fst.snd)
-  let w : NumberedPolyTWitness (fun p : UnpackInput =>
+  let w : PolyTWitness (fun p : UnpackInput =>
       p.2.1.foldl (fun (s : UnpackState) _ =>
         let t := decodeStep p.1 s.1
         (t.1,t.2::s.2)) (p.2.2,[])) := by
@@ -153,9 +153,9 @@ signed multiplication, and one bounded centered digit scan. -/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 def foldPackedProduct_numbered :
-    NumberedPolyTWitness (fun p : PackedProductInput =>
+    PolyTWitness (fun p : PackedProductInput =>
       foldPackedProduct p.1 p.2.1 p.2.2.1 p.2.2.2) := by
-  let base : NumberedPolyTWitness (fun p : PackedProductInput => 2*((p.1+1 : Nat):Int)) :=
+  let base : PolyTWitness (fun p : PackedProductInput => 2*((p.1+1 : Nat):Int)) :=
     by numbered_fun
   let x := comp foldPack_numbered (prodMk base id'.snd.snd.fst)
   let y := comp foldPack_numbered (prodMk base id'.snd.snd.snd)
