@@ -4,7 +4,7 @@
   "license": "Apache-2.0",
   "upstreamLean": "v4.33.1",
   "upstreamMathlib": "0df444a360eaa60ab8c11dca51a86af692955474",
-  "status": "Pinned source snapshot with recorded Lean 4.34.1 and 4.36.0 compatibility patches; 4.36.0 qualification pending",
+  "status": "Pinned source snapshot with recorded Lean compatibility and constructive fragment representation patches; qualification pending",
   "files": [
     {
       "path": "vendor/anthropic/Groundwork/Net/Defs.lean",
@@ -224,6 +224,41 @@
       "patchedBlob": "d449bc37a4321f9dcc30153614096615ad34cffd",
       "archive": "vendor/anthropic/provenance/Nat1b.lean.txt",
       "description": "Lean 4.36.0: import Mathlib.Data.Nat.Bitwise for testBit_eq_inth and replace equality-decision fun_prop inference with explicit existing polynomial-time composition in count and idxOf. No theorem statement or executable definition changed."
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Machine/Host.lean",
+      "originalBlob": "5a832eb10cbd0ac3f1f2b142bd4e7972d653ae51",
+      "patchedBlob": "0077bf778987d15a4b76da0a5645bd9f6df46868",
+      "archive": "vendor/anthropic/provenance/Host.lean.txt",
+      "description": "Derive the compatibility FinTM2 label enumeration from the fragment's intrinsic numbering at the bundled-machine boundary."
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/Machine/Lift.lean",
+      "originalBlob": "025223a56a6ecaf2eb7471e7ab30b50f15166d8f",
+      "patchedBlob": "bc99243110e89fc65b37336e6e2b4e9dec3b2d9f",
+      "archive": "vendor/anthropic/provenance/Lift.lean.txt",
+      "description": "Transport the intrinsic label numbering unchanged when lifting a work-stack fragment into the I/O machine."
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/TM/Frag.lean",
+      "originalBlob": "8b1025a6039178e133c72bbf8ca03d1ee6852d08",
+      "patchedBlob": "16aa52a2073edb75dff6479986a96f08d0299257",
+      "archive": "vendor/anthropic/provenance/Frag.lean.txt",
+      "description": "Replace the Fintype field with explicit LabelCode data and compose that numbering in sequence, statement, branch, and loop constructors. Existing transitions and run theorems are unchanged."
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/TM/Move.lean",
+      "originalBlob": "c6af4c0582808cebd214c492814d87639cd1bdd5",
+      "patchedBlob": "81c3ebda8fc9d9d2d755388ae307eba857331aca",
+      "archive": "vendor/anthropic/provenance/Move.lean.txt",
+      "description": "Construct the two-label move fragment with its direct bidirectional numbering rather than an implicit Fintype."
+    },
+    {
+      "path": "vendor/anthropic/ToTuring/TM/Rename.lean",
+      "originalBlob": "c3e572a31d4f44013eb4707b724ece3425119ae7",
+      "patchedBlob": "af6cf4b869f37869132e5973e734fc23fe6b51b4",
+      "archive": "vendor/anthropic/provenance/Rename.lean.txt",
+      "description": "Preserve intrinsic label numbering when renaming stacks."
     }
   ]
 }

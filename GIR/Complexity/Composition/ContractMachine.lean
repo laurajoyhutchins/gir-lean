@@ -60,9 +60,6 @@ theorem run_reindex {M : Λ → TM2.Stmt (fun _ : K => Bool) Λ σ} :
     simp only [cfg,Option.map_some,TM2.step,Equiv.symm_apply_apply,stepAux_reindex,hc]
 end Reindex
 
-noncomputable def numbering (A : Type) [Fintype A] (a : A) : A ≃ Fin (Fintype.card A - 1 + 1) :=
-  (Fintype.equivFin A).trans (finCongr (by have h : 0 < Fintype.card A := Fintype.card_pos_iff.mpr ⟨a⟩; omega))
-
 abbrev State := Local (Option Sym)
 abbrev io : Port := (none,false)
 abbrev initial : State := (none,none)
@@ -80,11 +77,6 @@ def numberedWith (H : Host.FrIO) {km lm vm : Nat}
   initialState := v initial
   m i := reindex k l v (lower (H.m (l.symm i)))
 
-/-- Historical numbering is retained as the special case used by the
-existing acceptance proof. -/
-noncomputable def numbered (H : Host.FrIO) : Program :=
-  numberedWith H (numbering Port io) (numbering H.Λ H.entry) (numbering State initial)
-
 private theorem pack_empty (w : List Bool) (p : Port) :
     pack (withIO w (st [] [] [] [])) p = if p = io then w else [] := by
   rcases p with ⟨k,b⟩
@@ -94,16 +86,15 @@ private theorem pack_empty (w : List Bool) (p : Port) :
 
 theorem initial_cfg (H : Host.FrIO) {km lm vm : Nat}
     (k : Port ≃ Fin (km + 1)) (l : H.Λ ≃ Fin (lm + 1)) (v : State ≃ Fin (vm + 1)) (x : List Bool) :
-    initList (numberedWith H k l v).toFinTM2 x =
+    (numberedWith H k l v).initCfg x =
       cfg k l v
         (packCfg ⟨some H.entry, none, withIO x (st [] [] [] [])⟩) := by
-  classical
-  unfold initList
+  unfold Program.initCfg
   congr 1
   funext p
   change Fin (km + 1) at p
   simp only [reindexStacks,packCfg,pack_empty]
-  have h : k.symm p = io ↔ p = (numberedWith H k l v).toFinTM2.k₀ := by
+  have h : k.symm p = io ↔ p = (numberedWith H k l v).inputStack := by
     change k.symm p = io ↔ p = k io
     constructor
     · intro h; exact (k.apply_symm_apply p).symm.trans (congrArg k h)
@@ -118,16 +109,15 @@ theorem initial_cfg (H : Host.FrIO) {km lm vm : Nat}
 
 theorem halted_cfg (H : Host.FrIO) {km lm vm : Nat}
     (k : Port ≃ Fin (km + 1)) (l : H.Λ ≃ Fin (lm + 1)) (v : State ≃ Fin (vm + 1)) (y : List Bool) :
-    haltList (numberedWith H k l v).toFinTM2 y =
+    (numberedWith H k l v).haltCfg y =
       cfg k l v
         (packCfg ⟨none, none, withIO y (st [] [] [] [])⟩) := by
-  classical
-  unfold haltList
+  unfold Program.haltCfg
   congr 1
   funext p
   change Fin (km + 1) at p
   simp only [reindexStacks,packCfg,pack_empty]
-  have h : k.symm p = io ↔ p = (numberedWith H k l v).toFinTM2.k₁ := by
+  have h : k.symm p = io ↔ p = (numberedWith H k l v).outputStack := by
     change k.symm p = io ↔ p = k io
     constructor
     · intro h; exact (k.apply_symm_apply p).symm.trans (congrArg k h)
@@ -149,16 +139,8 @@ theorem halts_within_numberedWith (H : Host.FrIO) {km lm vm : Nat}
   obtain ⟨n,hn,hr⟩ := h
   have he := run_reindex k l v (run_lower hr)
   refine ⟨⟨⟨n,?_⟩,hn⟩⟩
-  rw [initial_cfg, show Option.map (haltList (numberedWith H k l v).toFinTM2) (some y) = some (haltList (numberedWith H k l v).toFinTM2 y) from rfl, halted_cfg]
+  rw [initial_cfg, halted_cfg]
   exact he.iterate
-
-/-- The original theorem is the same generic run transport instantiated
-with the historical finite-type numbering. -/
-theorem halts_within (H : Host.FrIO) (x y : List Bool) (t : Nat)
-    (h : H.Within (withIO x (st [] [] [] [])) t (withIO y (st [] [] [] []))) :
-    HaltsWithin (numbered H) x y t :=
-  halts_within_numberedWith H (numbering Port io) (numbering H.Λ H.entry)
-    (numbering State initial) x y t h
 
 private def portCode : Port → Fin 10
   | (none, false) => 0
@@ -265,6 +247,5 @@ theorem halts_within_constructive (H : Host.FrIO) {lm : Nat}
 
 #print axioms stepAux_reindex
 #print axioms run_reindex
-#print axioms halts_within
 #print axioms halts_within_constructive
 end Groundwork.TM.ContractMachine

@@ -37,6 +37,7 @@ def liftIO {Λ σ : Type} : TM2.Stmt (fun _ : Stk => Sym) Λ σ → TM2.Stmt Γi
 /-- A fragment over the work stacks, in the final machine. -/
 def Frag.io (P : Fr) : Frag Γio (Option Sym) where
   Λ := P.Λ
+  code := P.code
   entry := P.entry
   m l := liftIO (P.m l)
 

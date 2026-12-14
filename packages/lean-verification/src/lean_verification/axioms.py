@@ -6,14 +6,17 @@ def validate(paths):
     logs = "\n".join(Path(p).read_text() for p in paths)
     if re.search(r"sorryAx|declaration uses .sorry.|PANIC|invalid index", logs):
         raise SystemExit("Unqualified declaration or runtime error")
-    reports = re.findall(r"depends on axioms:\s*\[([^\]]*)\]", logs)
+    reports = re.findall(r"([^\n]+?) depends on axioms:\s*\[([^\]]*)\]", logs)
     if not reports:
         raise SystemExit("Missing axiom audit")
-    allowed = {"propext", "Classical.choice", "Quot.sound"}
-    for report in reports:
+    allowed = {"propext", "Quot.sound"}
+    failures = []
+    for declaration, report in reports:
         found = {x.strip() for x in report.split(",") if x.strip()}
         if found - allowed:
-            raise SystemExit("Unexpected axiom(s): " + str(found - allowed))
+            failures.append(f"{declaration.strip()}: {sorted(found - allowed)}")
+    if failures:
+        raise SystemExit("Unexpected axiom(s):\n" + "\n".join(failures))
     print(f"Checked {len(reports)} transitive axiom reports")
 
 

@@ -118,24 +118,22 @@ theorem color_exactTrace (x : ColorInput) :
     ∃ tr : List colorTable.σ, ∃ b : TableData,
       ExactTrace colorTable (colorTable.init x) tr b ∧
       tr.length = colorAddressCount x := by
-  classical
-  choose tr v hv using cluster_exactTrace
   let ys := (List.range (colors x)).map (fun i => (x,i))
   have ho : Orbit colorNext (colorStart x) ys :=
     PolyTContextLoop.orbit_context x (fun x i => axisNext (colors x) i)
       (axis_orbit (colors x))
-  obtain ⟨zs,hz,hl⟩ := foldWhile_exactTrace
+  let cap : ClusterInput → Nat := fun y =>
+    4*maskNodeCount (vars y).length (vars y).length+1
+  obtain ⟨zs,r,bs,hz,hl,hblocks⟩ := foldWhile_exactTrace_blocks
     (start:=colorStart) (nxt:=colorNext) (M:=cluster)
     (g:=colorAdvance) (c₀:=colorInitial)
-    ho tr v (colorInitial x) (fun y _ => (hv y).1)
-  refine ⟨zs,_,hz,?_⟩
-  change zs.length = _
-  rw [hl]
-  simp only [colorAddressCount,ys,List.map_map,Function.comp_def]
-  congr 1
-  apply List.map_congr_left
-  intro i _
-  rw [(hv (x,i)).2]
+    ho (colorInitial x) (fun y n => n = cap y) (by
+      intro y _
+      obtain ⟨tr,v,ht,hlen⟩ := cluster_exactTrace y
+      exact ⟨tr,v,ht,by simp only [cap,hlen]⟩)
+  refine ⟨zs,r,hz,?_⟩
+  rw [hl,occurrenceBlocks_eq_map hblocks]
+  simp only [colorAddressCount,ys,List.map_map,Function.comp_def,cap]
 
 set_option maxHeartbeats 1000000 in
 theorem color_traceCode (x : ColorInput) :

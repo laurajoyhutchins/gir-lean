@@ -6,33 +6,7 @@ enumeration or classical equivalence is used to construct these codes. -/
 namespace Groundwork.TM
 open Turing
 
-/-- A data-valued, bidirectional numbering of a finite label type. -/
-structure LabelCode (Λ : Type) where
-  count : Nat
-  equiv : Λ ≃ Fin count
-
 namespace LabelCode
-
-def unit : LabelCode Unit where
-  count := 1
-  equiv :=
-    { toFun := fun _ => 0
-      invFun := fun _ => ()
-      left_inv := by intro x; cases x; rfl
-      right_inv := by intro i; apply Fin.ext; omega }
-
-def sum {A B : Type} (a : LabelCode A) (b : LabelCode B) :
-    LabelCode (A ⊕ B) :=
-  ⟨a.count + b.count, (Equiv.sumCongr a.equiv b.equiv).trans finSumFinEquiv⟩
-
-def move : LabelCode MvL where
-  count := 2
-  equiv :=
-    { toFun := fun x => match x with | .start => 0 | .loop => 1
-      invFun := fun i => if i.val = 0 then .start else .loop
-      left_inv := by intro x; cases x <;> rfl
-      right_inv := by intro i; fin_cases i <;> rfl }
-
 /-- Convert a nonempty label interval to the frozen program's max-plus-one
 convention. Only the entry label is required to prove positivity. -/
 def positive {A : Type} (a : LabelCode A) (entry : A) :

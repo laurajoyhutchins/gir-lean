@@ -259,6 +259,7 @@ def tmOf (H : FrIO) : FinTM2 where
   k₁ := none
   Γ := Γio
   Λ := H.Λ
+  ΛFin := Fintype.ofEquiv (Fin H.code.count) H.code.equiv.symm
   main := H.entry
   σ := Option Sym
   initialState := none

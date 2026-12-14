@@ -6,6 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 module
 
 public import ToTuring.TM.Run
+public import Mathlib.Logic.Equiv.Fin.Basic
 
 /-! Fragments: programs of multi-stack machines over fixed stacks, alphabets and local state; they
 differ in their labels only.
@@ -19,17 +20,38 @@ open Turing
 
 variable {K : Type} [DecidableEq K] {Γ : K → Type} {σ : Type}
 
-/-- A fragment: a finite set of labels, a first label, a program. -/
+/-- A data-valued, bidirectional numbering of a finite label type. -/
+structure LabelCode (Λ : Type) where
+  count : Nat
+  equiv : Λ ≃ Fin count
+
+namespace LabelCode
+
+def unit : LabelCode Unit where
+  count := 1
+  equiv :=
+    { toFun := fun _ => 0
+      invFun := fun _ => ()
+      left_inv := by intro x; cases x; rfl
+      right_inv := by intro i; apply Fin.ext; omega }
+
+def sum {A B : Type} (a : LabelCode A) (b : LabelCode B) :
+    LabelCode (A ⊕ B) :=
+  ⟨a.count + b.count, (Equiv.sumCongr a.equiv b.equiv).trans finSumFinEquiv⟩
+
+end LabelCode
+
+/-- A fragment: numbered labels, a first label, a program. -/
 structure Frag (Γ : K → Type) (σ : Type) where
   /-- the labels -/
   Λ : Type
-  [fin : Fintype Λ]
+  /-- Explicit bijective numbering of the labels. -/
+  code : LabelCode Λ
   /-- the first label -/
   entry : Λ
   /-- the program -/
   m : Λ → TM2.Stmt Γ Λ σ
 
-attribute [instance] Frag.fin
 
 /-- From its first label, with local state v and stacks S, the fragment halts after exactly n steps
 with local state v and
@@ -40,6 +62,7 @@ def Frag.Runs (P : Frag Γ σ) (v : σ) (S : ∀ k, List (Γ k)) (n : ℕ) (S' :
 /-- P, then Q. -/
 def Frag.seq (P Q : Frag Γ σ) : Frag Γ σ where
   Λ := P.Λ ⊕ Q.Λ
+  code := LabelCode.sum P.code Q.code
   entry := .inl P.entry
   m
     | .inl l => place Sum.inl (some (.inr Q.entry)) (P.m l)
@@ -60,6 +83,7 @@ theorem run_head {Λ Λ' : Type} {M' : Λ' → TM2.Stmt Γ Λ' σ} (ι : Λ → 
 /-- One statement without jumps. -/
 def Frag.ofStmt (q : TM2.Stmt Γ Empty σ) : Frag Γ σ where
   Λ := Unit
+  code := LabelCode.unit
   entry := ()
   m _ := place Empty.elim none q
 
@@ -71,6 +95,7 @@ theorem Frag.ofStmt_runs {q : TM2.Stmt Γ Empty σ} {v : σ} {S S' : ∀ k, List
 /-- A head statement that ends in `goto true`, `goto false` or `halt`; then P, or Q, or nothing. -/
 def Frag.branch (q : TM2.Stmt Γ Bool σ) (P Q : Frag Γ σ) : Frag Γ σ where
   Λ := Unit ⊕ (P.Λ ⊕ Q.Λ)
+  code := LabelCode.sum LabelCode.unit (LabelCode.sum P.code Q.code)
   entry := .inl ()
   m
     | .inl _ => place (fun b : Bool => if b then .inr (.inl P.entry) else .inr (.inr Q.entry)) none q
@@ -95,6 +120,7 @@ theorem Frag.branch_runs_false {q : TM2.Stmt Γ Bool σ} {P Q : Frag Γ σ} {v :
 head again). -/
 def Frag.loop (q : TM2.Stmt Γ Unit σ) (B : Frag Γ σ) : Frag Γ σ where
   Λ := Unit ⊕ B.Λ
+  code := LabelCode.sum LabelCode.unit B.code
   entry := .inl ()
   m
     | .inl _ => place (fun _ => .inr B.entry) none q

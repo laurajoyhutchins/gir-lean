@@ -8,13 +8,12 @@ Sat3.ETH_TM have a separate input/real-rate interface. -/
 namespace GIR.Complexity.ETHCorollary
 
 open Groundwork Stepped GIR.Contract.V1
-open PolyTContractCounter PolyTFrozenLowering PolyTUniformHost
+open PolyTContractCounter PolyTUniformHost ConstructiveHost
 
 /-- The finite model count is positive exactly for satisfiable formulas,
 with the independently vendored propositional 3-SAT semantics. -/
 theorem count_pos_iff_satisfiable (F : CNF) :
     0 < cnfCount F ↔ Sat3.Satisfiable F.clauses := by
-  classical
   constructor
   · intro h
     cases hx : (assignments F.n).filter (satisfies F) with
@@ -56,25 +55,15 @@ theorem decision_answer (n : Nat) :
     encodeAnswer (decisionValue n) = [decide (0 < n)] := by
   by_cases h : 0 < n <;> simp [decisionValue, h, encodeAnswer, binaryAux, signBit]
 
-theorem decisionValue_poly : PolyT decisionValue := by
-  unfold decisionValue
-  fun_prop
+def decisionValue_numbered : NumberedPolyTWitness decisionValue :=
+  NumberedPolyTWitness.ite'
+    (NumberedPolyTWitness.decide_lt (NumberedPolyTWitness.const 0) NumberedPolyTWitness.id')
+    (NumberedPolyTWitness.const 1) (NumberedPolyTWitness.const 0)
 
 def decisionCounter : Stepped Word Nat := wordCounter.mapOut decisionValue
 
-@[instance_reducible] noncomputable def decisionCompiler : IsPolyT decisionCounter := by
-  letI : IsPolyT wordCounter := wordCounterCompiler
-  have h : PolyT (fun b : Option Nat => b.elim none (fun n => some (decisionValue n))) :=
-    PolyT.optionElim PolyT.id' (PolyT.const none)
-      (PolyT.some' (PolyT.comp decisionValue_poly PolyT.id'.snd))
-  refine {
-    enc := IsPolyT.enc (M := wordCounter)
-    carried := IsPolyT.carried (M := wordCounter)
-    init := IsPolyT.init (M := wordCounter)
-    step := IsPolyT.step (M := wordCounter)
-    out := ?_ }
-  change PolyT (fun s : wordCounter.σ => (wordCounter.out s).map decisionValue)
-  exact PolyT.comp (h.congr fun b => by cases b <;> rfl) (IsPolyT.out (M := wordCounter))
+def decisionNumbered : NumberedStepped decisionCounter :=
+  concreteWordCounterNumbered.mapOut decisionValue_numbered
 
 /-- The decision program really halts with a singleton Boolean output. -/
 def DecidesWithin (P : Program) (F : CNF) (t : Nat) : Prop :=
@@ -92,8 +81,7 @@ theorem exists_decider_sublinear :
     ∃ (P : Program) (K d : Nat) (H : Nat → Nat), SublinearExponent H ∧
       ∀ F : CNF, width3 F →
         DecidesWithin P F (K*(F.n+(encodeCNF F).length+3)^d*2^(H F.n)) := by
-  let := decisionCompiler
-  obtain ⟨P,a,c,hlower⟩ := exists_compiled_program_with_polynomial_overhead decisionCounter
+  obtain ⟨P,a,c,hlower⟩ := exists_compiled_program_with_polynomial_overhead decisionNumbered
   obtain ⟨K,d,H,G,hH,hG,hwidth⟩ := wordCounter_exact_subexponential_on_width3
   refine ⟨P,a*(K+1)^(c+1),(d+1)*(c+1),fun n => H n+c*G n,
     sublinearExponent_add hH (sublinearExponent_mul c hG),?_⟩

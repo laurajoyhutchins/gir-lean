@@ -23,7 +23,7 @@ def runFrom (P : Program) : Nat → Configuration P → Nat → Option (Nat × W
       | some next => runFrom P fuel next (steps + 1)
 
 def run (P : Program) (input : Word) (fuel : Nat) : Option (Nat × Word) :=
-  runFrom P fuel (initList P.toFinTM2 input) 0
+  runFrom P fuel (P.initCfg input) 0
 
 /-- Every reported result is an actual halt after the reported number of transitions. -/
 theorem runFrom_sound (P : Program) {fuel steps k : Nat} {c : Configuration P}
@@ -97,14 +97,10 @@ theorem run_complete (P : Program) {input output : Word} {fuel : Nat}
   obtain ⟨h⟩ := h
   refine ⟨h.steps, h.steps_le_m, ?_⟩
   have he := h.evals_in_steps
-  change (flip bind (TM2.step P.m))^[h.steps] (some (initList P.toFinTM2 input)) =
-    some (haltList P.toFinTM2 output) at he
-  have hout : (haltList P.toFinTM2 output).stk P.outputStack = output := by
-    change (haltList P.toFinTM2 output).stk P.toFinTM2.k₁ = output
-    simp only [haltList]
-    split
-    · rfl
-    · contradiction
+  change (flip bind (TM2.step P.m))^[h.steps] (some (P.initCfg input)) =
+    some (P.haltCfg output) at he
+  have hout : (P.haltCfg output).stk P.outputStack = output := by
+    simp [Program.haltCfg]
   simpa only [run, Nat.zero_add, hout] using
     runFrom_complete P he rfl h.steps_le_m 0
 

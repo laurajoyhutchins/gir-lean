@@ -33,8 +33,8 @@ def benchmark (depth : Nat) : IO Unit := do
   let tag' := match first' with | .goto _ => true | _ => false
   let built' ← IO.monoMsNow
   unless tag == tag' do throw (IO.userError "entry mismatch")
-  let count := Fintype.card P.Λ
-  let count' := @Fintype.card Q.Λ (Q.finiteLabels ())
+  let count := P.code.count
+  let count' := (Q.labelCode ()).count
   unless count == 2^depth && count' == count do
     throw (IO.userError "finite enumeration mismatch")
   let finish ← IO.monoMsNow

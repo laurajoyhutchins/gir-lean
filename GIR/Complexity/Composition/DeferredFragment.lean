@@ -12,7 +12,7 @@ variable {K : Type} [DecidableEq K] {Γ : K → Type} {σ : Type}
 
 structure DeferredFrag (Γ : K → Type) (σ : Type) [DecidableEq K] where
   Λ : Type
-  finiteLabels : Unit → Fintype Λ
+  labelCode : Unit → LabelCode Λ
   entry : Λ
   m : Λ → TM2.Stmt Γ Λ σ
   /-- Fused execution of one placed statement, without rebuilding its syntax. -/
@@ -22,21 +22,14 @@ structure DeferredFrag (Γ : K → Type) (σ : Type) [DecidableEq K] where
 
 namespace DeferredFrag
 
-omit [DecidableEq K] in
-private theorem frag_eq_same {L : Type} (f g : Fintype L) (e : L)
-    (m n : L → TM2.Stmt Γ L σ) (h : ∀ l, m l = n l) :
-    ({ Λ := L, fin := f, entry := e, m := m } : Frag Γ σ) =
-      { Λ := L, fin := g, entry := e, m := n } := by
-  rw [Subsingleton.elim f g, funext h]
-
 def force (P : DeferredFrag Γ σ) : Frag Γ σ where
   Λ := P.Λ
-  fin := P.finiteLabels ()
+  code := P.labelCode ()
   entry := P.entry
   m := P.m
 
 def ofFrag (P : Frag Γ σ) : DeferredFrag Γ σ :=
-  ⟨P.Λ, fun _ => P.fin, P.entry, P.m, fun l => TM2.stepAux (P.m l), fun _ _ _ => rfl⟩
+  ⟨P.Λ, fun _ => P.code, P.entry, P.m, fun l => TM2.stepAux (P.m l), fun _ _ _ => rfl⟩
 
 @[simp] theorem force_ofFrag (P : Frag Γ σ) : (ofFrag P).force = P := by
   cases P
@@ -44,10 +37,7 @@ def ofFrag (P : Frag Γ σ) : DeferredFrag Γ σ :=
 
 def seq (P Q : DeferredFrag Γ σ) : DeferredFrag Γ σ where
   Λ := P.Λ ⊕ Q.Λ
-  finiteLabels := fun _ =>
-    letI : Fintype P.Λ := P.finiteLabels ()
-    letI : Fintype Q.Λ := Q.finiteLabels ()
-    inferInstance
+  labelCode := fun _ => LabelCode.sum (P.labelCode ()) (Q.labelCode ())
   entry := .inl P.entry
   m
     | .inl l => place Sum.inl (some (.inr Q.entry)) (P.m l)
@@ -60,17 +50,11 @@ def seq (P Q : DeferredFrag Γ σ) : DeferredFrag Γ σ where
     cases l <;> simp only [P.execute_eq, Q.execute_eq, stepAux_place]
 
 @[simp] theorem force_seq (P Q : DeferredFrag Γ σ) :
-    (P.seq Q).force = P.force.seq Q.force := by
-  cases P
-  cases Q
-  unfold seq force Frag.seq
-  apply frag_eq_same
-  intro l
-  cases l <;> rfl
+    (P.seq Q).force = P.force.seq Q.force := rfl
 
 def ofStmt (q : TM2.Stmt Γ Empty σ) : DeferredFrag Γ σ where
   Λ := Unit
-  finiteLabels := fun _ => inferInstance
+  labelCode := fun _ => LabelCode.unit
   entry := ()
   m _ := place Empty.elim none q
   execute _ v S := placeCfg Empty.elim none (TM2.stepAux q v S)
@@ -81,10 +65,7 @@ def ofStmt (q : TM2.Stmt Γ Empty σ) : DeferredFrag Γ σ where
 
 def branch (q : TM2.Stmt Γ Bool σ) (P Q : DeferredFrag Γ σ) : DeferredFrag Γ σ where
   Λ := Unit ⊕ (P.Λ ⊕ Q.Λ)
-  finiteLabels := fun _ =>
-    letI : Fintype P.Λ := P.finiteLabels ()
-    letI : Fintype Q.Λ := Q.finiteLabels ()
-    inferInstance
+  labelCode := fun _ => LabelCode.sum LabelCode.unit (LabelCode.sum (P.labelCode ()) (Q.labelCode ()))
   entry := .inl ()
   m
     | .inl _ => place (fun b : Bool => if b then .inr (.inl P.entry) else .inr (.inr Q.entry)) none q
@@ -99,19 +80,11 @@ def branch (q : TM2.Stmt Γ Bool σ) (P Q : DeferredFrag Γ σ) : DeferredFrag �
     rcases l with l | (l | l) <;> simp only [P.execute_eq, Q.execute_eq, stepAux_place]
 
 @[simp] theorem force_branch (q : TM2.Stmt Γ Bool σ) (P Q : DeferredFrag Γ σ) :
-    (branch q P Q).force = Frag.branch q P.force Q.force := by
-  cases P
-  cases Q
-  unfold branch force Frag.branch
-  apply frag_eq_same
-  intro l
-  rcases l with l | (l | l) <;> rfl
+    (branch q P Q).force = Frag.branch q P.force Q.force := rfl
 
 def loop (q : TM2.Stmt Γ Unit σ) (B : DeferredFrag Γ σ) : DeferredFrag Γ σ where
   Λ := Unit ⊕ B.Λ
-  finiteLabels := fun _ =>
-    letI : Fintype B.Λ := B.finiteLabels ()
-    inferInstance
+  labelCode := fun _ => LabelCode.sum LabelCode.unit (B.labelCode ())
   entry := .inl ()
   m
     | .inl _ => place (fun _ => .inr B.entry) none q
@@ -124,12 +97,7 @@ def loop (q : TM2.Stmt Γ Unit σ) (B : DeferredFrag Γ σ) : DeferredFrag Γ σ
     cases l <;> simp only [B.execute_eq, stepAux_place]
 
 @[simp] theorem force_loop (q : TM2.Stmt Γ Unit σ) (B : DeferredFrag Γ σ) :
-    (loop q B).force = Frag.loop q B.force := by
-  cases B
-  unfold loop force Frag.loop
-  apply frag_eq_same
-  intro l
-  cases l <;> rfl
+    (loop q B).force = Frag.loop q B.force := rfl
 
 /-- The transition function does not depend on the enumeration or reconstruct
     the placed syntax of a composed statement. -/

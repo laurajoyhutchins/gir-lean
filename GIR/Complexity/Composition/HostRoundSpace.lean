@@ -283,37 +283,34 @@ theorem program_peak {M : Stepped Word Word} (w : Witness M)
     ∃ t ≤ w.resources.programTime T (x.length+S),
       CheckedRun (TM2.step (program w).m)
         (StackOK (workspace w (x.length+S)))
-        (initList (program w).toFinTM2 x) t
-        (haltList (program w).toFinTM2 b) := by
+        ((program w).initCfg x) t
+        ((program w).haltCfg b) := by
   obtain ⟨t,ht,h⟩ := host_output_peak w x T S b hr
   let H := (host w).seq WordOutput.output
-  let l := (LabelCode.sum (hostLabels w) LabelCode.output).positive H.entry
+  let l := H.code.positive H.entry
   have h' := checked_numbered H l h
   refine ⟨t,ht,?_⟩
   change CheckedRun (TM2.step (numberedWith H portNumbering l stateNumbering).m)
     (StackOK (workspace w (x.length+S)))
-    (initList (numberedWith H portNumbering l stateNumbering).toFinTM2 x) t
-    (haltList (numberedWith H portNumbering l stateNumbering).toFinTM2 b)
+    ((numberedWith H portNumbering l stateNumbering).initCfg x) t
+    ((numberedWith H portNumbering l stateNumbering).haltCfg b)
   rw [initial_cfg,halted_cfg]
   exact h'
 
 theorem program_prefix_space {M : Stepped Word Word} (w : Witness M)
     (x : Word) (T S : Nat) (b : Word) (hr : M.Runs x T S b) :
     ∃ t ≤ w.resources.programTime T (x.length+S),
-      Run (TM2.step (program w).m) (initList (program w).toFinTM2 x) t
-        (haltList (program w).toFinTM2 b) ∧
+      Run (TM2.step (program w).m) ((program w).initCfg x) t
+        ((program w).haltCfg b) ∧
       ∀ (j : Nat) (c : CompiledStackSpace.Configuration (program w)),
-        j ≤ t → Run (TM2.step (program w).m) (initList (program w).toFinTM2 x) j c →
-        (∑ k : Fin ((program w).stackMax+1), (c.stk k).length) ≤
+        j ≤ t → Run (TM2.step (program w).m) ((program w).initCfg x) j c →
+        CompiledStackSpace.stackCells (program w) c ≤
           ((program w).stackMax+1)*workspace w (x.length+S) := by
   obtain ⟨t,ht,h⟩ := program_peak w x T S b hr
   refine ⟨t,ht,h.forget,?_⟩
   intro j c hj hc
   have hb := h.prefix_ok hc hj
-  calc
-    _ ≤ ∑ _k : Fin ((program w).stackMax+1), workspace w (x.length+S) :=
-      Finset.sum_le_sum fun k _ => hb k
-    _ = _ := by simp
+  exact CompiledStackSpace.stackCells_le _ c _ hb
 
 end Lower
 

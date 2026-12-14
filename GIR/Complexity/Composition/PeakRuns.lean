@@ -72,7 +72,7 @@ def StackOK (B : Nat) (a : TM2.Cfg Γ Λ σ) : Prop :=
   ∀ k, (a.stk k).length ≤ B
 
 def fragPushBudget (P : Frag Γ σ) : Nat :=
-  Finset.univ.sup fun l : P.Λ => pushes (P.m l)
+  FiniteResources.maximum P.code.count (fun i => pushes (P.m (P.code.equiv.symm i)))
 
 theorem fragment_step_bound (P : Frag Γ σ)
     {a b : TM2.Cfg Γ P.Λ σ} {B : Nat}
@@ -86,8 +86,9 @@ theorem fragment_step_bound (P : Frag Γ σ)
     rw [← h]
     intro k
     exact (stepAux_stack_bound (P.m i) v S B ha k).trans
-      (Nat.add_le_add_left (Finset.le_sup (f := fun i => pushes (P.m i))
-        (Finset.mem_univ i)) _)
+      (Nat.add_le_add_left (by
+        simpa only [Equiv.symm_apply_apply] using
+          FiniteResources.le_maximum (fun j => pushes (P.m (P.code.equiv.symm j))) (P.code.equiv i)) _)
 
 /-- A single short phase may be bounded by its time allowance. This bound
 will be restarted at each loop round rather than accumulated globally. -/

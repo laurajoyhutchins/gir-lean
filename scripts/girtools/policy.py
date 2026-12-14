@@ -101,7 +101,7 @@ def inspection_changed(base, head):
 FULL_PREFIXES = ("GIR/Contract/", "GIR/CNF/", "GIR/Foundations/", "vendor/")
 FULL_FILES = {"GIR.lean", "lakefile.lean", "lake-manifest.json", "lean-toolchain", "lean-release-lock.toml"}
 FULL_FILES.update("GIR/Complexity/Composition/" + name + ".lean" for name in (
-    "Acceptance", "PolyTFinalTheorem", "PolyTFrozenLowering", "ContractMachine",
+    "Acceptance", "PolyTFinalTheorem", "NumberedMachine", "ContractMachine",
     "BooleanStackLowering", "ContractAnswer", "ContractGIRBridge",
     "ConstructiveHost", "ETHInput", "ETHCorollary", "ConventionalETH"))
 FULL_FILES.update("GIR/Complexity/Asymptotics/" + name + ".lean"

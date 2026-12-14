@@ -52,7 +52,6 @@ theorem leaf_literalMass_le (F : OAI.Algorithms.SubexponentialSAT.SAT.CNF (Fin n
     (hM : 2 ≤ M) (hWidth : ∀ C ∈ F, C.card ≤ 3)
     (hTerminal : SparsePriority.select F M = none) :
     SunflowerBranch.literalMass F ≤ 4 * M ^ 2 * n := by
-  classical
   let : Fintype (OAI.Algorithms.SubexponentialSAT.SAT.Literal (Fin n)) := Fintype.ofEquiv (Fin n × Bool) (literalEquiv n)
   have hc : Fintype.card (OAI.Algorithms.SubexponentialSAT.SAT.Literal (Fin n)) = n * 2 := by
     rw [Fintype.card_congr (literalEquiv n).symm]

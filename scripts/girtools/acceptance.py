@@ -11,7 +11,7 @@ from .inspection import ACCEPTANCE_ROOTS as ROOTS, REQUIRED_ACCEPTANCE as REQUIR
 
 ACCEPTANCE = "GIR.Complexity.PolyTFinalTheorem."
 TAGS = set(ROOTS)
-ALLOWED_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
+ALLOWED_AXIOMS = {"propext", "Quot.sound"}
 
 def require(condition, message):
     if not condition:
