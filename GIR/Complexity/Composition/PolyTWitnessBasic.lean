@@ -95,7 +95,9 @@ def prodMk {f : α → β} {g : α → γ} (hf : PolyTWitness f) (hg : PolyTWitn
     have h2 := hg.lengthSeparate x
     change len (f x) ≤ u (len x) at h1
     change len (g x) ≤ v (len x) at h2
-    change _ ≤ (3*len x+3)+t (len x)+(2*(u (len x)+len x)+4)+s (len x)+
+    change (3*len x+3)+t (len x)+(2*(len (f x)+len x)+4)+s (len x)+
+      (2*(len (g x)+len (f x))+4)+(2*(len (f x)+len (g x))+6) ≤
+      (3*len x+3)+t (len x)+(2*(u (len x)+len x)+4)+s (len x)+
       (2*(v (len x)+u (len x))+4)+(2*(u (len x)+v (len x))+6)
     omega
   · have h1 := hf.lengthSeparate x
