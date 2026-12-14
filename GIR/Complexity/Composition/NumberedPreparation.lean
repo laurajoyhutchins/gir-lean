@@ -121,22 +121,34 @@ def preparation_numbered : NumberedStepped machine where
 
 /-- All three producers come from the existing numbered compiler. No
 propositional size witness is selected to obtain these resource fields. -/
+def concretePreparationBudget : Nat → Nat :=
+  preparationBudgetEnvelope
+    (EncodedSize.witnessSizeBound parameters_numbered.witness)
+    (EncodedSize.witnessSizeBound directData_numbered.witness)
+    (EncodedSize.witnessSizeBound finish_numbered.witness)
+
+def concretePreparationBudgetWitness : PBWitness concretePreparationBudget :=
+  preparationBudgetWitness
+    (EncodedSize.witnessSizePolynomial parameters_numbered.witness)
+    (EncodedSize.witnessSizePolynomial directData_numbered.witness)
+    (EncodedSize.witnessSizePolynomial finish_numbered.witness)
+
+theorem concretePreparationBudget_sound (x : Input) :
+    budget x ≤ concretePreparationBudget
+      (size x + 2^(PolyTHintKeys.keyExponent x.1.length)) :=
+  preparationBudget_bound _ _ _
+    (EncodedSize.witnessSize_monotone parameters_numbered.witness)
+    (EncodedSize.witnessSize_monotone directData_numbered.witness)
+    (EncodedSize.witnessSize_monotone finish_numbered.witness)
+    (EncodedSize.witnessSize_sound parameters_numbered.witness)
+    (EncodedSize.witnessSize_sound directData_numbered.witness)
+    (EncodedSize.witnessSize_sound finish_numbered.witness) x
+
 def concretePreparationUniformWitness :
     UniformResourceWitness (fun bound =>
       ∀ x : Input, RunsWithin machine x (expected x)
         (bound (originalVariableCount x) (size x + 2))) :=
-  preparationUniformWitness _
-    (preparationBudgetWitness
-      (EncodedSize.witnessSizePolynomial parameters_numbered.witness)
-      (EncodedSize.witnessSizePolynomial directData_numbered.witness)
-      (EncodedSize.witnessSizePolynomial finish_numbered.witness))
-    (preparationBudget_bound _ _ _
-      (EncodedSize.witnessSize_monotone parameters_numbered.witness)
-      (EncodedSize.witnessSize_monotone directData_numbered.witness)
-      (EncodedSize.witnessSize_monotone finish_numbered.witness)
-      (EncodedSize.witnessSize_sound parameters_numbered.witness)
-      (EncodedSize.witnessSize_sound directData_numbered.witness)
-      (EncodedSize.witnessSize_sound finish_numbered.witness))
+  preparationUniformWitness _ concretePreparationBudgetWitness concretePreparationBudget_sound
 
 #print axioms concretePreparationUniformWitness
 

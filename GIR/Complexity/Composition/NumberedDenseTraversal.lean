@@ -1,4 +1,5 @@
 import GIR.Complexity.Composition.NumberedPreparation
+import GIR.Complexity.Composition.PolyTScheduledResource
 
 namespace GIR.Complexity.ProducerControl
 open Groundwork NumberedPolyTWitness
@@ -131,6 +132,27 @@ def body_numbered (D : Contraction) (w : NumberedStepped D) : NumberedStepped (b
     (comp width_numbered (fst id')) id'
   let he : NumberedStepped (signedBody D) := advice_numbered _ _ (axisBody D) ha radices_numbered id'
   exact he.mapOut (toNat id')
+
+/-- Scheduled physical dimensions certified by the actual preparation
+and radix producers, with no existential polynomial parameters. -/
+open GIR.Geography GIR.Counting GIR.RobustRetrieval in
+def concreteScheduledDimensionsWitness (C : Nat) :
+    UniformResourceWitness (fun bound =>
+      ∀ x : PolyTPreparationRun.Input,
+        PolyTPreparationRun.reducedVariableCount x ≤
+          C * (scheduleScale (PolyTPreparationRun.originalVariableCount x))^4 *
+            PolyTPreparationRun.originalVariableCount x →
+        validGraph (PolyTPreparationRun.reducedVariableCount x)
+          ((PolyTPreparationRun.reducedFormula x).map (List.map Prod.fst)) = true →
+        PhysicalDimensions (PolyTPreparationRun.expected x)
+          (bound (PolyTPreparationRun.originalVariableCount x) (size x + 2))) :=
+  scheduledDimensionsWitness C PolyTPreparationRun.concretePreparationBudgetWitness
+    PolyTPreparationRun.concretePreparationBudget_sound
+    (EncodedSize.witnessSizePolynomial radices_numbered.witness)
+    (EncodedSize.witnessSize_monotone radices_numbered.witness)
+    (EncodedSize.witnessSize_sound radices_numbered.witness)
+
+#print axioms concreteScheduledDimensionsWitness
 
 end GIR.Complexity.PolyTDenseTraversal
 
