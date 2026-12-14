@@ -288,8 +288,13 @@ Transitive dependencies, module imports, attributes, computability,
 source re-elaboration, and affected-module qualification still matter.
 The optimizer's v0.16 source ranking is lexicographic (selector-normalized
 structural units, unnormalized parser units, synchronous frontend heartbeats).
-Its original scorer is fixed to the Cayley import vocabulary and theorem
-audit. Do not substitute expression-tree size or compare against old Levin
-scores. To rank GIR rewrites, the v0.16 scorer needs a fixed GIR vocabulary
-and a complete source-level before/after measurement with the existing
-qualification gate. No GIR ranking or automatic migration is claimed here.
+The recovered selector-normalized counting core lives in
+`lean_verification.structural_normalized`. Its vocabulary hash and import
+header are explicit inputs rather than hardcoded Cayley values. Its `rank`
+uses the original lexicographic ordering; raw heartbeats are required, not
+estimated. The archived v0.16 baseline reproduces (782, 729, 164692138).
+Do not substitute expression-tree size or compare against old Levin scores.
+The generic scorer is not yet wired into a complete GIR source-rewrite
+qualification transaction. GIR still needs a fixed vocabulary, complete
+before/after parser and frontend measurements, and the existing qualification
+gate. No GIR ranking or automatic migration is claimed here.
