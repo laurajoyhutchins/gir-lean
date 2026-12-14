@@ -13,53 +13,68 @@ The existing propositions and the frozen acceptance theorem remain unchanged. -/
 namespace Groundwork
 open TM
 
+/-- Independent coefficient and degree. Keep the numerical data delayed
+so that obtaining a fragment does not normalize its resource bound. -/
 structure PBWitness (t : Nat → Nat) where
-  -- Delay numerical normalization: nested compiler compositions can have enormous bounds.
-  coefficient : Unit → Nat
-  le_bound : ∀ n, t n ≤ coefficient () * (n + 1) ^ coefficient ()
+  parameters : Unit → Nat × Nat
+  le_separate : ∀ n, t n ≤ (parameters ()).1 * (n+1) ^ (parameters ()).2
 
 namespace PBWitness
 variable {t s : Nat → Nat}
 
+def scale (w : PBWitness t) : Nat := (w.parameters ()).1
+def degree (w : PBWitness t) : Nat := (w.parameters ()).2
+
+/-- Compatibility with the original one-number polynomial convention.
+Only the boundary to PB needs this weakening. -/
+def coefficient (w : PBWitness t) : Unit → Nat :=
+  fun _ => max w.scale w.degree
+
+theorem le_bound (w : PBWitness t) (n : Nat) :
+    t n ≤ w.coefficient () * (n+1)^w.coefficient () :=
+  (w.le_separate n).trans
+    (PB.bound_le (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+
 theorem toPB (w : PBWitness t) : PB t := ⟨w.coefficient (), w.le_bound⟩
 
 def const (a : Nat) : PBWitness (fun _ => a) :=
-  ⟨fun _ => a, fun n => Nat.le_mul_of_pos_right _ (Nat.pow_pos (Nat.succ_pos n))⟩
+  ⟨fun _ => (a,0), fun _ => by simp⟩
 
 def id' : PBWitness (fun n => n) :=
-  ⟨fun _ => 1, fun n => by simp⟩
+  ⟨fun _ => (1,1), fun n => by simp⟩
 
 def add (ht : PBWitness t) (hs : PBWitness s) : PBWitness (fun n => t n + s n) := by
-  refine ⟨fun _ => ht.coefficient () + hs.coefficient (), fun n => ?_⟩
+  refine ⟨fun _ => (ht.scale+hs.scale,max ht.degree hs.degree), fun n => ?_⟩
+  change t n+s n ≤ (ht.scale+hs.scale)*(n+1)^max ht.degree hs.degree
   rw [Nat.add_mul]
-  exact Nat.add_le_add ((ht.le_bound n).trans (PB.bound_le le_rfl (Nat.le_add_right _ _)))
-    ((hs.le_bound n).trans (PB.bound_le le_rfl (Nat.le_add_left _ _)))
+  exact Nat.add_le_add ((ht.le_separate n).trans (PB.bound_le le_rfl (Nat.le_max_left _ _)))
+    ((hs.le_separate n).trans (PB.bound_le le_rfl (Nat.le_max_right _ _)))
 
 def mul (ht : PBWitness t) (hs : PBWitness s) : PBWitness (fun n => t n * s n) := by
-  refine ⟨fun _ => ht.coefficient () * hs.coefficient () +
-    (ht.coefficient () + hs.coefficient ()), fun n => ?_⟩
-  let c := ht.coefficient ()
-  let c' := hs.coefficient ()
+  refine ⟨fun _ => (ht.scale*hs.scale,ht.degree+hs.degree), fun n => ?_⟩
+  change t n*s n ≤ ht.scale*hs.scale*(n+1)^(ht.degree+hs.degree)
   calc
-    t n * s n ≤ c * (n + 1) ^ c * (c' * (n + 1) ^ c') :=
-      Nat.mul_le_mul (ht.le_bound n) (hs.le_bound n)
-    _ = c * c' * (n + 1) ^ (c + c') := by rw [pow_add]; ring
-    _ ≤ _ := PB.bound_le (Nat.le_add_right _ _) (Nat.le_add_left _ _)
+    _ ≤ (ht.scale*(n+1)^ht.degree)*(hs.scale*(n+1)^hs.degree) :=
+      Nat.mul_le_mul (ht.le_separate n) (hs.le_separate n)
+    _ = _ := by rw [Nat.pow_add]; ac_rfl
 
 def comp (ht : PBWitness t) (hs : PBWitness s) : PBWitness (fun n => t (s n)) := by
-  refine ⟨fun _ => ht.coefficient () * (hs.coefficient () + 1) ^ ht.coefficient () +
-    hs.coefficient () * ht.coefficient (), fun n => ?_⟩
-  let c := ht.coefficient ()
-  let c' := hs.coefficient ()
+  refine ⟨fun _ => (ht.scale*(hs.scale+1)^ht.degree,hs.degree*ht.degree), fun n => ?_⟩
+  change t (s n) ≤ ht.scale*(hs.scale+1)^ht.degree*(n+1)^(hs.degree*ht.degree)
+  have hp : 1 ≤ (n+1)^hs.degree := Nat.one_le_pow _ _ (by omega)
+  have hbase : s n+1 ≤ (hs.scale+1)*(n+1)^hs.degree := by
+    rw [Nat.add_mul,Nat.one_mul]
+    have h := hs.le_separate n
+    change s n ≤ hs.scale*(n+1)^hs.degree at h
+    omega
   calc
-    t (s n) ≤ c * (s n + 1) ^ c := ht.le_bound _
-    _ ≤ c * (c' * (n + 1) ^ c' + 1) ^ c :=
-      Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (Nat.succ_le_succ (hs.le_bound n)) c)
-    _ ≤ (c * (c' + 1) ^ c) * (n + 1) ^ (c' * c) := PB.bound_comp c c' n
-    _ ≤ _ := PB.bound_le (Nat.le_add_right _ _) (Nat.le_add_left _ _)
+    _ ≤ ht.scale*(s n+1)^ht.degree := ht.le_separate _
+    _ ≤ ht.scale*((hs.scale+1)*(n+1)^hs.degree)^ht.degree :=
+      Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hbase _)
+    _ = _ := by rw [Nat.mul_pow,← Nat.pow_mul,Nat.mul_assoc]
 
 def canonical (c : Unit → Nat) : PBWitness (fun n => c () * (n + 1) ^ c ()) :=
-  ⟨c, fun _ => le_rfl⟩
+  ⟨fun _ => (c (),c ()), fun _ => le_rfl⟩
 
 end PBWitness
 
