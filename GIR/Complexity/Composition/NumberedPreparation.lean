@@ -111,7 +111,7 @@ def advance_numbered : PolyTWitness advance := by
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-def preparation_numbered : IsPolyTWitness machine where
+@[instance_reducible] def preparation_numbered : IsPolyTWitness machine where
   enc := inferInstanceAs (Enc State)
   carried := inferInstanceAs (Carried State)
   init := comp (g := parameters) begin_numbered parameters_numbered
@@ -162,7 +162,7 @@ set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 /-- All occurrence and preparation operations are the original named functions.
 Only the compiler certificate for the dense body remains an input. -/
-def concreteLeaf_numbered (dense : IsPolyTWitness preparedCounter) :
+@[instance_reducible] def concreteLeaf_numbered (dense : IsPolyTWitness preparedCounter) :
     IsPolyTWitness geographicLeaf :=
   leaf_numbered preparedCounter PolyTPreparationRun.preparation_numbered dense
     PolyTOccurrenceRun.preparationInput_numbered PolyTOccurrenceRun.finalize_numbered
