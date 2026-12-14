@@ -92,6 +92,75 @@ def write_lake_build_profile(graph, durations, elapsed, cpus, output):
     return profile
 
 
+def compare_workspace_configuration(root, workspace, modules):
+    """Compare resolved Lake globs/options with the existing replay catalog."""
+    root = Path(root).resolve()
+    observed = {}
+    for row in workspace["modules"]:
+        observed.setdefault(row["name"], []).append(row)
+
+    def relative(value):
+        path = Path(value)
+        return (root / path).resolve().relative_to(root).as_posix()
+
+    rows = {}
+    for name, module in sorted(modules.items()):
+        candidates = observed.get(name, [])
+        replay_options = sorted(module.options)
+        differences = []
+        if len(candidates) != 1:
+            differences.append("missing-module" if not candidates else "ambiguous-module")
+        else:
+            row = candidates[0]
+            if relative(row["source"]) != relative(module.path):
+                differences.append("source")
+            if relative(row["source_root"]) != relative(module.source_root):
+                differences.append("source-root")
+            def flag(key, value):
+                # Non-scalar values are outside the supported projection.
+                return "-D" + key + "=" + json.dumps(value, ensure_ascii=False)
+            lake_options = sorted(flag(key, value) for key, value in row["options"].items())
+            if lake_options != replay_options:
+                differences.append("options")
+            for field in ("lean_args", "weak_lean_args", "plugins", "dynlibs",
+                          "precompile_imports", "requires_module_system",
+                          "allow_non_modules", "allow_import_all"):
+                if row[field]:
+                    differences.append(field)
+        rows[name] = {"replay_options": replay_options,
+                      "lake_candidates": candidates, "differences": differences}
+    return {
+        "kind": "advisory-workspace-configuration-comparison",
+        "libraries": workspace["libraries"],
+        "replay_module_count": len(rows),
+        "lake_module_count": len(observed),
+        "lake_only_modules": sorted(observed.keys() - modules.keys()),
+        "different_modules": sorted(n for n, row in rows.items() if row["differences"]),
+        "modules": rows,
+        "limitations": [
+            "Lake globs do not describe all recursively imported modules.",
+            "Configuration options are not an attestation of actual compiler invocations.",
+            "Build-generated setup, CLI overrides, and native import dependencies are not compared.",
+            "No acceptance decision depends on this report.",
+        ],
+    }
+
+
+def inspect_lake_workspace(root, modules, output):
+    helper = Path(__file__).resolve().parent / "lean/LakeWorkspace.lean"
+    with tempfile.TemporaryDirectory(prefix="lean-lake-workspace-") as tmp:
+        raw = Path(tmp) / "workspace.json"
+        result = subprocess.run(["lake", "env", "lean", "--run", str(helper), str(raw)],
+                                cwd=root, check=True, text=True,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if result.stdout:
+            print(result.stdout, end="", flush=True)
+        comparison = compare_workspace_configuration(root, json.loads(raw.read_text()), modules)
+    output.write_text(json.dumps(comparison, indent=2) + "\n", encoding="utf-8")
+    print(f"Advisory workspace comparison: {len(comparison['different_modules'])}/"
+          f"{len(modules)} replay modules differ", flush=True)
+
+
 def compare_compilation_outputs(lake_out, replay_out, modules, keys):
     """Differential observation, not proof of compiler or package equivalence.
 
@@ -438,6 +507,14 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                       json.dumps(comparison["counts"], sort_keys=True), flush=True)
             except (OSError, ValueError) as exc:
                 print(f"Advisory Lake/replay comparison unavailable: {exc}", flush=True)
+        if standalone and args.log_dir is not None:
+            try:
+                inspect_lake_workspace(root, modules,
+                                       args.log_dir.resolve() / "lake-workspace-comparison.json")
+            except subprocess.CalledProcessError as exc:
+                print(f"Advisory Lake workspace inspection failed: {exc.stdout}", flush=True)
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                print(f"Advisory Lake workspace inspection unavailable: {exc}", flush=True)
         mark("compilation_comparison")
         # Exact auxiliary evidence extends module evidence, not the kernel.
         obligations.bind_objects(cache, graph, out)
