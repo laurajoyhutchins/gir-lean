@@ -10,7 +10,10 @@ import unittest
 PACKAGE = Path(__file__).resolve().parents[1] / "packages/lean-verification"
 sys.path.insert(0, str(PACKAGE / "src"))
 from lean_verification.graph import topological_order
-from lean_verification.replay_cache import valid_receipt, receipt
+from lean_verification.replay_cache import valid_receipt, receipt, EvidenceBank
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+import hashlib
 
 BIN = Path(os.environ.get("LEAN_VERIFICATION_NATIVE",
                           str(PACKAGE / ".lake/build/bin/lean-verification-plan")))
@@ -32,6 +35,59 @@ def trace(graph):
 
 
 class NativeCore(unittest.TestCase):
+    def test_native_evidence_roundtrip(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bank = root / "bank"
+            key = "a"*64
+            source = root / "binary payload"
+            content = bytes(range(256))*400
+            source.write_bytes(content)
+            h = hashlib.sha256(content).hexdigest()
+            self.assertEqual(call({"operation": "hash", "path": str(source)}), h)
+            request = dict(bank=str(bank), key=key, kind="module", name="A",
+                           required=["A.olean"], allowed=["A.olean", "A.ir"])
+            def native(operation, **extra):
+                return call(dict(request, operation=operation, **extra))
+            self.assertIsNone(native("lookup"))
+            files = native("publish", payloads={"A.olean": str(source)})
+            self.assertEqual(files, {"A.olean": h})
+            with patch.dict(os.environ, {"LEAN_VERIFICATION_NATIVE": ""}):
+                reference = EvidenceBank(bank)
+                self.assertEqual(reference.lookup(key, "module", "A", {"A.olean"},
+                                                  {"A.olean", "A.ir"}), (bank, files))
+                reference.publish("b"*64, "module", "B", {"B.olean": content})
+            self.assertEqual(call(dict(request, operation="lookup", key="b"*64,
+                                      name="B", required=["B.olean"], allowed=["B.olean"])),
+                             {"B.olean": h})
+            dest = root / "restore"
+            self.assertTrue(native("restore", files=files, destination=str(dest)))
+            self.assertEqual((dest / "A.olean").read_bytes(), content)
+            # Failed publication leaves the previous qualified entry intact.
+            call(dict(request, operation="publish",
+                      payloads={"A.olean": str(root / "missing")}), ok=False)
+            self.assertEqual(native("lookup"), files)
+            entry = bank / key
+            (entry / "extra").write_text("unexpected")
+            self.assertIsNone(native("lookup"))
+            (entry / "extra").unlink()
+            (entry / "A.olean").write_bytes(b"corrupt")
+            self.assertIsNone(native("lookup"))
+            call(dict(request, operation="restore", files=files,
+                      destination=str(root / "bad-restore")), ok=False)
+            (entry / "A.olean").unlink()
+            (entry / "A.olean").symlink_to(source)
+            self.assertIsNone(native("lookup"))
+            native("publish", payloads={"A.olean": str(source)})
+            self.assertEqual(native("lookup"), files)
+            blocked = root / "blocked"
+            blocked.mkdir()
+            (blocked / "A.olean").symlink_to(root / "not-created")
+            call(dict(request, operation="restore", files=files,
+                      destination=str(blocked)), ok=False)
+            self.assertFalse((root / "not-created").exists())
+            self.assertEqual(list(bank.glob(".stage-*")), [])
+
     def test_existing_plan_and_composition(self):
         req = {"required": ["A", "B", "C"], "receipts": ["B"],
                "trace": trace({"A": [], "B": ["A"], "C": ["B"]})}

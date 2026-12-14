@@ -239,12 +239,181 @@ def dispatch (j : Json) : Except String Json := do
     | .ok r => return toJson (validReceipt r key kind name required allowed)
   | _ => throw "unknown verification operation"
 
+/-! Native on-disk evidence operations. The caller is responsible for only
+publishing after qualification. Banks and their parent directories are trusted
+and must not have concurrent writers. A missing or corrupt entry is a miss. -/
+
+private def checked {α : Type} (value : Except String α) : IO α :=
+  match value with
+  | .ok x => pure x
+  | .error e => throw (IO.userError e)
+
+private def field (j : Json) (k : String) : IO String :=
+  checked ((j.getObjVal? k).bind Json.getStr?)
+
+private def safeFilename (s : String) : Bool :=
+  !s.isEmpty && s != "." && s != ".." && s != "receipt.json" &&
+    s.toList.all (fun c => decide (c != '/' ∧ c != '\\' ∧ c != Char.ofNat 0))
+
+private def requireType (p : System.FilePath) (kind : IO.FS.FileType) : IO Unit := do
+  unless (← p.symlinkMetadata).type == kind do
+    throw (IO.userError s!"unexpected evidence file type: {p}")
+
+private def runUtility (cmd : String) (args : Array String) : IO String := do
+  let result ← IO.Process.output {cmd, args}
+  unless result.exitCode == 0 do
+    throw (IO.userError s!"{cmd} failed: {result.stderr}")
+  return result.stdout
+
+/-- SHA-256 is supplied by the system utility, not Lean's noncryptographic
+hash function. No shell is involved; file names are passed as arguments. -/
+def fileDigest (p : System.FilePath) : IO String := do
+  requireType p .file
+  let output ← runUtility "sha256sum" #["--zero", "--", p.toString]
+  let hash := String.ofList (output.toList.take 64)
+  unless isDigest hash do throw (IO.userError "invalid SHA-256 utility output")
+  return hash
+
+private def copyPayload (source destination : System.FilePath) : IO Unit := do
+  requireType source .file
+  let input ← IO.FS.Handle.mk source .read
+  let output ← IO.FS.Handle.mk destination .write
+  repeat
+    let bytes ← input.read 65536
+    if bytes.isEmpty then break
+    output.write bytes
+  output.flush
+
+private def filesJson (files : List (String × String)) : Json :=
+  Json.mkObj (files.map fun (n, h) => (n, toJson h))
+
+private def receiptJson (r : Receipt) : Json :=
+  Json.mkObj [("schema", toJson r.schema), ("key", toJson r.key),
+    ("kind", toJson r.kind), ("name", toJson r.name), ("files", filesJson r.files)]
+
+structure EvidenceRequest where
+  bank : System.FilePath
+  key : String
+  kind : String
+  name : String
+  required : List String
+  allowed : List String
+
+private def readEvidenceRequest (j : Json) : IO EvidenceRequest := do
+  let bank : System.FilePath := ⟨← field j "bank"⟩
+  let key ← field j "key"
+  unless isDigest key do throw (IO.userError "invalid evidence key")
+  let kind ← field j "kind"
+  let name ← field j "name"
+  let required ← checked (readList j "required")
+  let allowed ← checked (readList j "allowed")
+  unless (required ++ allowed).all safeFilename do
+    throw (IO.userError "invalid evidence payload name")
+  return ⟨bank, key, kind, name, required, allowed⟩
+
+/-- Validate the directory, exact inventory, receipt and every payload digest.
+No unchecked file is returned as reusable evidence. -/
+def lookupEvidence (req : EvidenceRequest) : IO (Option Receipt) := do
+  try
+    let entry := req.bank / req.key
+    requireType entry .dir
+    let receiptPath := entry / "receipt.json"
+    requireType receiptPath .file
+    let r ← checked ((Json.parse (← IO.FS.readFile receiptPath)).bind readReceipt)
+    unless validReceipt r req.key req.kind req.name req.required req.allowed do
+      return none
+    let filenames := r.files.map Prod.fst
+    unless filenames.all safeFilename do return none
+    let actual := (← entry.readDir).toList.map (·.fileName)
+    let expected := "receipt.json" :: filenames
+    unless actual.length == expected.length &&
+        actual.all (fun f => decide (f ∈ expected)) do return none
+    for (name, hash) in r.files do
+      unless (← fileDigest (entry / name)) == hash do return none
+    return some r
+  catch _ => return none
+
+private def removeEntry (p : System.FilePath) : IO Unit := do
+  let info ← try some <$> p.symlinkMetadata catch _ => pure none
+  if let some info := info then
+    if info.type == .dir then IO.FS.removeDirAll p
+    else IO.FS.removeFile p
+
+/-- Stage all bytes inside the writable bank, then rename into place.
+A failed stage cannot replace an existing entry. If interrupted during
+replacement, the missing entry must be qualified again. -/
+def publishEvidence (req : EvidenceRequest)
+    (payloads : List (String × System.FilePath)) : IO Receipt := do
+  let names := payloads.map Prod.fst
+  unless names.all safeFilename &&
+      (Std.HashSet.ofList names).size == names.length &&
+      req.required.all (fun n => decide (n ∈ names)) &&
+      names.all (fun n => decide (n ∈ req.allowed)) do
+    throw (IO.userError "invalid evidence payload inventory")
+  IO.FS.createDirAll req.bank
+  let temp ← runUtility "mktemp" #["-d", "--", (req.bank / ".stage-XXXXXXXX").toString]
+  let stage : System.FilePath := ⟨String.ofList (temp.toList.reverse.dropWhile (· == '\n') |>.reverse)⟩
+  try
+    let mut files := []
+    for (name, source) in payloads do
+      let dest := stage / name
+      copyPayload source dest
+      files := (name, ← fileDigest dest) :: files
+    let receipt : Receipt := ⟨1, req.key, req.kind, req.name, files.reverse⟩
+    IO.FS.writeFile (stage / "receipt.json") ((receiptJson receipt).compress ++ "\n")
+    let target := req.bank / req.key
+    removeEntry target
+    IO.FS.rename stage target
+    return receipt
+  finally
+    removeEntry stage
+
+/-- Restore only an entry whose current receipt still matches the previously
+observed hashes. Independently hash the copied bytes before success. -/
+def restoreEvidence (req : EvidenceRequest) (expected : Json)
+    (destination : System.FilePath) : IO Unit := do
+  let some r ← lookupEvidence req | throw (IO.userError "missing or corrupt restore evidence")
+  unless (filesJson r.files).compress == expected.compress do
+    throw (IO.userError "receipt changed before restore")
+  IO.FS.createDirAll destination
+  requireType destination .dir
+  for (name, hash) in r.files do
+    let dest := destination / name
+    let occupied ← try
+      let _ ← dest.symlinkMetadata
+      pure true
+    catch _ => pure false
+    if occupied then
+      throw (IO.userError "restore destination already exists")
+    copyPayload (req.bank / req.key / name) dest
+    unless (← fileDigest dest) == hash do
+      throw (IO.userError "replay artifact changed during restore")
+
+def dispatchIO (j : Json) : IO Json := do
+  let op := (j.getObjVal? "operation").bind Json.getStr?
+  match op with
+  | .ok "lookup" =>
+    let result ← lookupEvidence (← readEvidenceRequest j)
+    return match result with
+      | some r => filesJson r.files
+      | none => Json.null
+  | .ok "publish" =>
+    let req ← readEvidenceRequest j
+    let obj ← checked ((j.getObjVal? "payloads").bind Json.getObj?)
+    let paths ← checked (obj.toList.mapM fun (n, v) => do
+      return (n, (⟨← v.getStr?⟩ : System.FilePath)))
+    return filesJson (← publishEvidence req paths).files
+  | .ok "restore" =>
+    restoreEvidence (← readEvidenceRequest j)
+      (← checked (j.getObjVal? "files")) ⟨← field j "destination"⟩
+    return toJson true
+  | .ok "hash" => return toJson (← fileDigest ⟨← field j "path"⟩)
+  | _ => checked (dispatch j)
+
 def run : IO Unit := do
   let line ← (← IO.getStdin).getLine
-  let result := (Json.parse line).bind dispatch
-  match result with
-  | .error e => throw (IO.userError e)
-  | .ok value => IO.println value.compress
+  let value ← dispatchIO (← checked (Json.parse line))
+  IO.println value.compress
 
 end LeanVerification
 

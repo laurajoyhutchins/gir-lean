@@ -45,3 +45,20 @@ an IO obligation. CI compares these operations with the Python reference.
 The Python host still owns input capture, hashing, Lake/process orchestration,
 artifact storage, scheduler and live watch. Do not use the native planner as
 an independent end-to-end qualifier until those layers are migrated.
+
+### Native evidence IO
+
+The native executable now supports hash, lookup, publish and restore. It
+reads the same receipt schema as the reference host, rejects symlinks and
+unexpected inventory, hashes payloads with GNU sha256sum, streams binary
+copies, and stages publication in the bank before rename. The system utility
+and filesystem are explicit trust boundaries; no cryptographic proof is
+claimed. Bank roots and restore directories must be trusted, private, and
+free of concurrent writers. Interrupted replacement fails closed, not as
+a successful new entry. Retention and external preparation remain host IO.
+Set LEAN_VERIFICATION_NATIVE to the absolute path of a qualified executable
+to exercise native evidence IO and planning through the transitional host.
+The executable digest is included in the captured verification context.
+The generic end-to-end fixture now exercises this backend in CI; the
+reference tests continue to exercise Python. Native execution is opt-in
+until performance and full integration are qualified.

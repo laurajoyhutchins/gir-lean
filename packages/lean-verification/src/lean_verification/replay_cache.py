@@ -56,6 +56,7 @@ def snapshot(project, modules, order, external_identity=None, *, manifest=None):
     inputs = manifest.select(manifest.replay - module_paths)
     context = digest(['lean-replay', platform.system(), platform.machine(),
                       manifest.environment['lean'], manifest.environment.get('engine'),
+                      manifest.environment.get('native_executable'),
                       manifest.environment['lean_environment'], inputs])
     return module_keys(context, records, order)
 
@@ -117,6 +118,18 @@ def decode_record(record, key, kind, name):
     return data
 
 
+def native_executable():
+    value = os.environ.get("LEAN_VERIFICATION_NATIVE")
+    return Path(value).resolve(strict=True) if value else None
+
+
+def native_call(executable, request):
+    result = subprocess.run([str(executable)], input=json.dumps(request) + "\n",
+                            text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            check=True)
+    return json.loads(result.stdout)
+
+
 class EvidenceBank:
     """One receipt format for successful checks, with hashed file payloads.
 
@@ -130,6 +143,12 @@ class EvidenceBank:
             raise ValueError("negative history limit")
         self.history_limit, self.fresh = history_limit, fresh
         self.active = set()
+        self.native = native_executable()
+
+    def request(self, operation, key, kind, name, required, allowed, bank=None, **extra):
+        return native_call(self.native, dict(operation=operation, key=key, kind=kind,
+            name=name, required=sorted(required), allowed=sorted(allowed),
+            bank=str(self.directory if bank is None else bank), **extra))
 
     def entry(self, key, bank=None):
         if not KEY.fullmatch(key):
@@ -143,6 +162,16 @@ class EvidenceBank:
         for bank in self.banks:
             entry = self.entry(key, bank)
             try:
+                if self.native is not None:
+                    files = self.request("lookup", key, kind, name, required, allowed, bank)
+                    if files is None:
+                        continue
+                    if read_output:
+                        data = (entry / "output.txt").read_bytes()
+                        if hashlib.sha256(data).hexdigest() != files["output.txt"]:
+                            continue
+                        return bank, data.decode("utf-8")
+                    return bank, files
                 path = entry / "receipt.json"
                 if entry.is_symlink() or path.is_symlink():
                     continue
@@ -171,6 +200,20 @@ class EvidenceBank:
         self.active.add(key)
         target = self.entry(key)
         self.directory.mkdir(parents=True, exist_ok=True)
+        if self.native is not None:
+            # Byte-valued obligations are transported as files, never via shell.
+            with tempfile.TemporaryDirectory(prefix="lean-evidence-input-") as tmp:
+                paths = {}
+                for i, (filename, payload) in enumerate(payloads.items()):
+                    if isinstance(payload, bytes):
+                        source = Path(tmp) / str(i)
+                        source.write_bytes(payload)
+                    else:
+                        source = payload
+                    paths[filename] = str(source.absolute())
+                self.request("publish", key, kind, name, payloads.keys(), payloads.keys(),
+                             payloads=paths)
+            return
         with tempfile.TemporaryDirectory(dir=self.directory, prefix=".stage-") as tmp:
             stage = Path(tmp) / "entry"
             stage.mkdir()
@@ -234,8 +277,11 @@ class QualificationTrace:
         required = list(self.steps)
         request = dict(required=required, receipts=[k for k in required if k in self.reused],
                        trace=[dict(key=k, deps=ds) for k, ds in self.steps.items()])
+        native = native_executable()
+        command = ([str(native)] if native else
+                   ["lean", "-DwarningAsError=true", "--run", str(planner)])
         result = subprocess.run(
-            ["lean", "-DwarningAsError=true", "--run", str(planner)],
+            command,
             input=json.dumps(request) + "\n", text=True, stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT)
         if result.returncode:
@@ -274,6 +320,14 @@ class ReplayCache:
     def restore(self, name, out):
         dest = (out / name.replace(".", "/")).parent
         dest.mkdir(parents=True, exist_ok=True)
+        if self.bank.native is not None:
+            stem = name.rsplit(".", 1)[-1]
+            allowed = {stem + ext for ext in (".olean", ".olean.private", ".olean.server",
+                                              ".ir", ".ir.sig")}
+            self.bank.request("restore", self.keys[name], "module", name, {stem + ".olean"},
+                              allowed, self.origins[name], files=self.receipts[name],
+                              destination=str(dest.absolute()))
+            return
         for filename, checksum in self.receipts[name].items():
             source = self.bank.entry(self.keys[name], self.origins[name]) / filename
             shutil.copyfile(source, dest / filename)

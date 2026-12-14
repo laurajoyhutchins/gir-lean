@@ -7,7 +7,7 @@ import subprocess
 import sys
 from types import MappingProxyType
 
-from .replay_cache import digest, file_hash
+from .replay_cache import digest, file_hash, native_executable
 
 SKIP = {".git", ".lake", ".venv", "__pycache__"}
 
@@ -85,6 +85,9 @@ class InputManifest:
         engine = Path(__file__).resolve().parent
         environment["engine"] = digest({p.relative_to(engine).as_posix(): file_hash(p)
             for p in sorted(engine.rglob("*")) if p.is_file() and p.suffix in {".py", ".lean"}})
+        native = native_executable()
+        if native is not None:
+            environment["native_executable"] = file_hash(native)
         return cls(root, MappingProxyType(records), tracked, sources, tools, replay,
                    MappingProxyType(environment), policy)
 
