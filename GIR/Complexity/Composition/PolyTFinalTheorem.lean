@@ -3,12 +3,7 @@ import GIR.Complexity.Composition.NumberedMachine
 /-! Canonical acceptance: the closed numbered Program, exact on arbitrary
 finite CNF, uniformly subexponential on every width-at-most-three CNF. -/
 namespace GIR.Complexity.PolyTFinalTheorem
-open Groundwork GIR.Contract.V1 PolyTContractCounter PolyTFrozenLowering
-
-theorem wordCounter_compiles_with_polynomial_overhead : ∃ (P : Program) (a c : Nat), ∀ (x : Word) (T S b : Nat), wordCounter.Runs x T S b →
-      HaltsWithin P x (encodeAnswer b) (a*(T+1)*(x.length+S+1)^c) := by
-  let := wordCounterCompiler
-  exact exists_compiled_program_with_polynomial_overhead wordCounter
+open Groundwork GIR.Contract.V1 PolyTContractCounter
 
 /-- The canonical machine is the actual closed numbered compiler output.
 The final theorem no longer selects a Program from an existential proof. -/
@@ -16,6 +11,18 @@ def theMachine : Program := ConstructiveHost.executableMachine
 
 theorem theMachine_accepts : Accepts theMachine :=
   ConstructiveHost.executableMachine_accepts
+
+/-- The compatibility bound concerns the canonical machine itself. -/
+theorem wordCounter_compiles_with_polynomial_overhead :
+    ∃ (P : Program) (a c : Nat), ∀ (x : Word) (T S b : Nat), wordCounter.Runs x T S b →
+      HaltsWithin P x (encodeAnswer b) (a*(T+1)*(x.length+S+1)^c) := by
+  obtain ⟨c,hc⟩ := ConstructiveHost.compileCounter_within
+    ConstructiveHost.concreteWordCounterNumbered
+  refine ⟨theMachine,c,c,?_⟩
+  intro x T S b h
+  change HaltsWithin ConstructiveHost.executableMachine x (encodeAnswer b) _
+  rw [← ConstructiveHost.concreteHost_program_eq]
+  exact hc x T S b h
 
 /-- The composed time envelope of the actual numbered machine.
 The typed time and workspace exponents remain independent. -/

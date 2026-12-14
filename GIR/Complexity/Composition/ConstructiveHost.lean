@@ -9,7 +9,7 @@ them; reuse terminalLoop_within, result reader and Boolean lowering.
 -/
 import GIR.Complexity.Composition.LabelCode
 import GIR.Complexity.Composition.NumberedPolyTWitness
-import GIR.Complexity.Composition.PolyTFrozenLowering
+import GIR.Complexity.Composition.ContractAnswer
 import GIR.Complexity.Composition.PolyTContractCounter
 
 namespace GIR.Complexity.ConstructiveHost
@@ -309,8 +309,7 @@ theorem program_within {M : Stepped Word Word} (w : Witness M) :
 
 /-- Compose the generated compiler bound with the typed GIR resource
 certificate. This is the actual supplied numbered program, conditional
-only on its data-valued compiler witness, not the classically chosen
-program from the separate frozen acceptance construction. -/
+only on its data-valued compiler witness. -/
 theorem wordCounter_within_derived_of_typed (w : Witness (wordCounter.mapOut answer))
     (bound : ExactSubexponentialTimeSpaceOn wordCounter width3 encodeCNF cnfCount
       CNF.n (fun F => F.n + (encodeCNF F).length + 3)) :

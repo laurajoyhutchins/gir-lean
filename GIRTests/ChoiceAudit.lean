@@ -14,10 +14,10 @@ run_cmd do
     `GIR.Complexity.PolyTFinalTheorem.exists_subexponential_countSAT,
     `GIR.Complexity.PolyTFinalTheorem.wordCounter_compiles_with_polynomial_overhead,
     `GIR.Complexity.ConstructiveHost.concreteWordCounterNumbered,
-    `Groundwork.TM.ContractMachine.numbering,
-    `Groundwork.TM.ContractMachine.numbered,
     `Groundwork.TM.ContractMachine.numberedConstructive,
-    `GIR.Complexity.PolyTFrozenLowering.exists_compiled_program_with_polynomial_overhead]
+    `GIR.Complexity.ConstructiveHost.exists_compiled_program_with_polynomial_overhead,
+    `GIR.Complexity.ETHCorollary.not_ETH,
+    `GIR.Complexity.ConventionalETH.eth_is_false]
   let mut failures : Array Name := #[]
   for root in roots do
     let axs ← Lean.collectAxioms root

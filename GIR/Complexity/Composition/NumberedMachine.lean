@@ -5,7 +5,31 @@ import GIR.Complexity.Composition.HostRoundSpace
 /-! Closed data-valued compiler for the existing GIR word counter.
 No executable transition is obtained from a choice of a propositional witness. -/
 namespace GIR.Complexity.ConstructiveHost
-open Groundwork GIR.Contract.V1
+open Groundwork GIR.Contract.V1 Stepped
+
+/-- Compile a numbered Nat-valued counter with the canonical answer readout.
+The program and its resource bound are derived from the same witnesses. -/
+def compileCounter {M : Stepped Word Nat} (w : NumberedStepped M) : Program :=
+  program (Witness.ofNumbered (w.mapOut GIR.Complexity.ContractAnswer.answer_numbered))
+
+theorem compileCounter_within {M : Stepped Word Nat} (w : NumberedStepped M) :
+    ∃ c : Nat, ∀ (x : Word) (T S b : Nat), M.Runs x T S b →
+      HaltsWithin (compileCounter w) x (encodeAnswer b) (c*(T+1)*(x.length+S+1)^c) := by
+  obtain ⟨c,hc⟩ := program_within
+    (Witness.ofNumbered (w.mapOut GIR.Complexity.ContractAnswer.answer_numbered))
+  refine ⟨c,?_⟩
+  intro x T S b h
+  have hr := hc x T S (GIR.Complexity.ContractAnswer.answer b) (Stepped.mapOut_runs h)
+  rwa [GIR.Complexity.ContractAnswer.answer_eq] at hr
+
+/-- Existential polynomial compilation is a consequence of the concrete
+compiler, not an independent compiler that selects a finite program. -/
+theorem exists_compiled_program_with_polynomial_overhead {M : Stepped Word Nat}
+    (w : NumberedStepped M) :
+    ∃ (P : Program) (a c : Nat), ∀ (x : Word) (T S b : Nat), M.Runs x T S b →
+      HaltsWithin P x (encodeAnswer b) (a*(T+1)*(x.length+S+1)^c) := by
+  obtain ⟨c,hc⟩ := compileCounter_within w
+  exact ⟨compileCounter w,c,c,hc⟩
 
 def concreteContractionNumbered : NumberedStepped PolyTContractionRun.machine :=
   PolyTContractionRun.contraction_numbered PolyTAssignmentFactors.assignmentStep_numbered
