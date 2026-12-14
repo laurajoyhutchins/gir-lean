@@ -196,6 +196,7 @@ jobs:
           overwrite: true
           path: |
             ${{ runner.temp }}/lake-build-profile.json
+            ${{ runner.temp }}/lake-replay-comparison.json
             ${{ runner.temp }}/gir-build.log
           if-no-files-found: ignore
           retention-days: ${{ fromJSON(needs.scope.outputs.cache_retention_days) }}
