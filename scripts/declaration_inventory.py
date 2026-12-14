@@ -69,13 +69,13 @@ BLUEPRINT = re.compile(
 )
 
 
-def collect():
+def collect(project=None, *, env=None, only_modules=None):
     """Use the same exporter as qualification reports; never scan Lean syntax."""
     from girtools.inspection import statement_inventory
 
     output = StringIO()
     with redirect_stdout(output):
-        statement_inventory()
+        statement_inventory(project, env=env, only_modules=only_modules)
     header, *rows = map(json.loads, output.getvalue().splitlines())
     if header["declaration_count"] != len(rows):
         raise ValueError("Incomplete elaborated declaration inventory")
@@ -107,6 +107,26 @@ def classify(rows, reviewed=REVIEWED):
                 continue
             d.update(role=role, reviewed=True)
     return result, errors
+
+
+def check_reviewed(project=None, *, env=None, targets=None):
+    """Check reviewed roles using only already compiled or replayed modules.
+
+    Targeted builds validate the reviewed modules in their actual target set;
+    full and incremental qualification validate the entire reviewed catalog.
+    """
+    def module(path):
+        return path.removesuffix(".lean").replace("/", ".")
+    reviewed = REVIEWED if targets is None or "GIR" in targets else {
+        path: entries for path, entries in REVIEWED.items() if module(path) in targets
+    }
+    if not reviewed:
+        return "No reviewed declaration modules among affected targets.\n"
+    _, rows = collect(project, env=env, only_modules=sorted(map(module, reviewed)))
+    classified, errors = classify(rows, reviewed)
+    if errors:
+        raise ValueError("\n".join(errors))
+    return f"Checked {sum(d['reviewed'] for d in classified)} reviewed declaration roles in {len(reviewed)} compiled modules.\n"
 
 
 def blueprint(root):

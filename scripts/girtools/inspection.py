@@ -117,12 +117,17 @@ def revision_metadata():
     return {"revision": revision, "dirty": dirty}
 
 
-def statement_inventory(project=None):
+def statement_inventory(project=None, *, env=None, only_modules=None):
     project = project or Project()
     modules = {name: mod for name, mod in project.qualification_modules().items()
                if mod.owner == "GIR"}
+    if only_modules is not None:
+        missing = set(only_modules) - modules.keys()
+        if missing:
+            raise ValueError("Unknown reviewed modules: " + ", ".join(sorted(missing)))
+        modules = {name: modules[name] for name in only_modules}
     imports = sorted(modules)
-    output = run("statements", imports, modules, capture=True)
+    output = run("statements", imports, modules, env=env, capture=True)
     rows = [json.loads(line) for line in output.splitlines() if line.strip()]
     required = {"module", "name", "kind", "privateName", "type"}
     if not rows or any(not required <= row.keys() or row["module"] not in modules for row in rows):

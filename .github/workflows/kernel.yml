@@ -125,7 +125,7 @@ jobs:
       - name: Detect changed mathematical inputs
         id: math
         run: |
-          if git diff --quiet HEAD^1 HEAD -- GIR.lean GIR/ GIRTests.lean GIRTests/ vendor/ research/contract/ lakefile.lean lake-manifest.json lean-toolchain; then
+          if git diff --quiet HEAD^1 HEAD -- GIR.lean GIR/ GIRTests.lean GIRTests/ vendor/ research/contract/ lakefile.lean lake-manifest.json lean-toolchain scripts/declaration_inventory.py scripts/girtools/inspection.py packages/lean-verification/src/lean_verification/inspection.py packages/lean-verification/src/lean_verification/lean/Inspect.lean; then
             echo 'changed=false' >> "$GITHUB_OUTPUT"
           else
             echo 'changed=true' >> "$GITHUB_OUTPUT"
