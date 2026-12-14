@@ -1,4 +1,5 @@
 import GIR.Complexity.Representation.TapeSimulation
+import GIR.Complexity.Representation.TapeControl
 import GIR.Complexity.Composition.PolyTFinalTheorem
 import GIR.Complexity.Composition.ConventionalETH
 
@@ -19,8 +20,6 @@ open scoped GIR.TapeSimulation.MetaMathlibExt.TM2ToTM0
 
 attribute [local instance] FinTM2.kFin FinTM2.ΛFin FinTM2.σFin
 
-noncomputable section
-
 /-- The finite track alphabet of the conventional single-tape machine. -/
 abbrev TapeAlphabet (P : Program) := Γ' P.toFinTM2.K P.toFinTM2.Γ
 
@@ -30,6 +29,26 @@ abbrev TapeState (P : Program) := TM1to0.Λ' (tr P.toFinTM2.m)
 /-- A move-or-write single-tape machine, with a distinguished halt. -/
 abbrev tapeMachine (P : Program) : TM0.Machine (TapeAlphabet P) (TapeState P) :=
   MetaMathlibExt.TM2ToTM0.tr P.toFinTM2.m
+
+/-- The actual finite control occurrences of the translation, generated from
+the existing numbered stack-machine labels and store. -/
+def tapeControl (P : Program) : List (TapeState P) :=
+  TapeControl.states (tr P.toFinTM2.m)
+    (TapeControl.stackLabels P.toFinTM2.m (List.ofFn fun i : Fin (P.labelMax+1) => i))
+    (List.ofFn fun i : Fin (P.stateMax+1) => i)
+
+theorem tapeControl_mem (P : Program) (q : TapeState P) :
+    q ∈ tapeControl P ↔ q ∈
+      TM1to0.trStmts (tr P.toFinTM2.m) (trSupp P.toFinTM2.m Finset.univ) := by
+  unfold tapeControl
+  apply TapeControl.mem_states
+  · intro l
+    exact TapeControl.mem_stackLabels P.toFinTM2.m _ _
+      (fun i => by simp [List.mem_ofFn]) l
+  · intro v
+    simp [List.mem_ofFn]
+
+noncomputable section
 
 /-- The explicit tape encoding, not an arbitrary encoding function. -/
 def tapeInput (P : Program) (w : Word) : List (TapeAlphabet P) :=
