@@ -3,15 +3,17 @@
 import argparse
 import json
 from pathlib import Path
-from girtools import acceptance, boundaries, evidence, project, replay, inspection, complexity
+from girtools import acceptance, boundaries, evidence, project, replay, inspection, complexity, witness_migration
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("progress", "modules", "dependencies",
-                        "closure", "acceptance-closure", "acceptance-summary", "timings", "axioms", "statements", "complexity", "witnesses"))
+                        "closure", "acceptance-closure", "acceptance-summary", "timings", "axioms", "statements", "complexity", "witnesses", "migrate-witnesses"))
     parser.add_argument("args", nargs=argparse.REMAINDER)
     args = parser.parse_args()
+    if args.command == "migrate-witnesses":
+        return witness_migration.main(args.args)
     if args.command == "witnesses":
         if len(args.args) not in (3, 4):
             parser.error("witnesses requires NAMESPACE OFFSET COUNT [HEARTBEATS]")
