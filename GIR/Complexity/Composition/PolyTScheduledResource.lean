@@ -21,8 +21,16 @@ private theorem physical_mono {q : PreparedOutput} {A B : Nat} (h : PhysicalDime
 
 /-- The same preparation input that is consumed by the actual leaf gives
 all physical dimensions required by the prepared counter. -/
-theorem scheduled_dimensions_subexponential (C : Nat) :
-    UniformSubexponentialResources fun bound =>
+def dimensionSeed (C n : Nat) : Nat :=
+  PolyTHintKeys.keyExponent n + 4*structuralExponent C n
+
+theorem dimensionSeed_sublinear (C : Nat) : SublinearExponent (dimensionSeed C) :=
+  sublinearExponent_add PolyTHintKeys.keyExponent_sublinear
+    (sublinearExponent_mul 4 (structuralExponent_sublinear C))
+
+theorem scheduled_dimensions_subexponential_profile (C : Nat) :
+    UniformSubexponentialResourcesWith
+      (fun H => ∃ m : Nat, H = fun n => m*dimensionSeed C n) fun bound =>
       ∀ x : PolyTPreparationRun.Input,
         PolyTPreparationRun.reducedVariableCount x ≤
           C * (scheduleScale (PolyTPreparationRun.originalVariableCount x))^4 *
@@ -42,7 +50,7 @@ theorem scheduled_dimensions_subexponential (C : Nat) :
   obtain ⟨d,hd⟩ := hR
   let J := fun n => PolyTHintKeys.keyExponent n + 4*structuralExponent C n
   have hJ : SublinearExponent J := sublinearExponent_add PolyTHintKeys.keyExponent_sublinear (sublinearExponent_mul 4 (structuralExponent_sublinear C))
-  refine ⟨d,d,fun n => d*J n,sublinearExponent_mul d hJ,?_⟩
+  refine ⟨d,d,fun n => d*J n,sublinearExponent_mul d hJ,⟨d,rfl⟩,?_⟩
   intro x hx hv
   let n := x.1.length
   let N := x.2.1.length
@@ -64,5 +72,20 @@ theorem scheduled_dimensions_subexponential (C : Nat) :
   apply physical_mono hphys
   exact hbound.trans ((hd Z).trans (polynomial_exponential_sum d d (size x) (J n)))
 
+theorem scheduled_dimensions_subexponential (C : Nat) :
+    UniformSubexponentialResources fun bound =>
+      ∀ x : PolyTPreparationRun.Input,
+        PolyTPreparationRun.reducedVariableCount x ≤
+          C * (scheduleScale (PolyTPreparationRun.originalVariableCount x))^4 *
+            PolyTPreparationRun.originalVariableCount x →
+        validGraph (PolyTPreparationRun.reducedVariableCount x)
+          ((PolyTPreparationRun.reducedFormula x).map (List.map Prod.fst)) = true →
+        PhysicalDimensions (PolyTPreparationRun.expected x)
+          (bound (PolyTPreparationRun.originalVariableCount x) (size x + 2)) := by
+  obtain ⟨K,e,H,hH,_,hr⟩ := scheduled_dimensions_subexponential_profile C
+  exact ⟨K,e,H,hH,hr⟩
+
+#print axioms dimensionSeed_sublinear
+#print axioms scheduled_dimensions_subexponential_profile
 #print axioms scheduled_dimensions_subexponential
 end GIR.Complexity.PolyTDenseTraversal

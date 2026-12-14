@@ -18,10 +18,16 @@ theorem occurrence_models_eq_modelCount (n : Nat) (f : GIR.CNF.Formula) :
 
 /-- The prepared counter's actual output is the reduced model count, and
 its charge is bounded by the fixed polynomial of physical dimensions. -/
-theorem denseCounter_exact_subexponential_split (C : Nat) :
-    ExactSubexponentialTimeSpaceOn preparedCounter (AdmittedTerminal C) expected
+def denseExponentShape (C : Nat) (H G : Nat → Nat) : Prop :=
+  ∃ m b : Nat,
+    H = (fun n => PolyTDenseTraversal.preparedTimeDegree*(m*PolyTDenseTraversal.dimensionSeed C n)) ∧
+    G = (fun n => b*(m*PolyTDenseTraversal.dimensionSeed C n))
+
+theorem denseCounter_exact_subexponential_profile (C : Nat) :
+    ExactSubexponentialTimeSpaceOnWith (denseExponentShape C)
+      preparedCounter (AdmittedTerminal C) expected
       reducedLeafModelCount originalVariableCount leafInputBase := by
-  obtain ⟨K,d,H,hH,hphysical⟩ := PolyTDenseTraversal.scheduled_dimensions_subexponential C
+  obtain ⟨K,d,H,hH,⟨m,hm⟩,hphysical⟩ := PolyTDenseTraversal.scheduled_dimensions_subexponential_profile C
   obtain ⟨F,hF,hrun⟩ := PolyTDenseTraversal.preparedCounter_polynomial_in_dimensions_split
   obtain ⟨s,hs⟩ := hF
   obtain ⟨B,hB,hsize⟩ := preparationInput_size
@@ -34,7 +40,8 @@ theorem denseCounter_exact_subexponential_split (C : Nat) :
   let A := max (a*(K'+1)^t) (s*(K'+1)^s)
   let D := d'*max t s
   refine ⟨A,D,fun n => t*H n,fun n => s*H n,
-    sublinearExponent_mul t hH,sublinearExponent_mul s hH,?_⟩
+    sublinearExponent_mul t hH,sublinearExponent_mul s hH,
+    ⟨m,s,by simpa only [hm, t],by simpa only [hm]⟩,?_⟩
   intro x hAdmitted
   obtain ⟨hv, hterminal⟩ := hAdmitted
   let y := preparationInput x
@@ -88,6 +95,12 @@ theorem denseCounter_exact_subexponential_split (C : Nat) :
       (show s*(K'+1)^s ≤ A from Nat.le_max_right _ _)
       (Nat.pow_le_pow_right (by omega) hsD)))
 
+theorem denseCounter_exact_subexponential_split (C : Nat) :
+    ExactSubexponentialTimeSpaceOn preparedCounter (AdmittedTerminal C) expected
+      reducedLeafModelCount originalVariableCount leafInputBase := by
+  obtain ⟨K,d,H,G,hH,hG,_,hr⟩ := denseCounter_exact_subexponential_profile C
+  exact ⟨K,d,H,G,hH,hG,hr⟩
+
 /-- Compatibility interface: the same run with a common exponent. -/
 theorem denseCounter_exact_subexponential (C : Nat) : DenseRunBound preparedCounter C := by
   obtain ⟨K,d,H,G,hH,hG,hr⟩ := denseCounter_exact_subexponential_split C
@@ -114,6 +127,16 @@ theorem geographicLeaf_exact_subexponential_split (C : Nat) :
   leaf_exact_subexponential_of_dense_bound_split preparedCounter C
     (denseCounter_exact_subexponential_split C)
 
+/-- Keep the actual maxima from preparation and dense contraction. -/
+theorem geographicLeaf_exact_subexponential_profile (C : Nat) :
+    ExactSubexponentialTimeSpaceOnWith (leafCompositionShape (denseExponentShape C))
+      geographicLeaf (AdmittedTerminal C) id leafModelCount
+      originalVariableCount leafInputBase :=
+  leaf_exact_subexponential_of_dense_bound_profile preparedCounter C
+    (denseExponentShape C) (denseCounter_exact_subexponential_profile C)
+
+#print axioms denseCounter_exact_subexponential_profile
+#print axioms geographicLeaf_exact_subexponential_profile
 #print axioms occurrence_models_eq_modelCount
 #print axioms denseCounter_exact_subexponential_split
 #print axioms denseCounter_exact_subexponential

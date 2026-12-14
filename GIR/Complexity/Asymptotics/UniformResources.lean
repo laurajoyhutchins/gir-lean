@@ -60,4 +60,31 @@ abbrev ExactSubexponentialTimeSpaceOn {ι α β : Type} (M : Stepped α β)
       T ≤ time (variableCount x) (inputBase x) ∧
       S ≤ space (variableCount x) (inputBase x)
 
+/-- Preserve the symbolic shape of the actual resource witness through
+composition. Erasing the shape recovers the ordinary resource interface. -/
+abbrev UniformSubexponentialResourcesWith
+    (shape : (Nat → Nat) → Prop)
+    (property : (Nat → Nat → Nat) → Prop) : Prop :=
+  ∃ K d : Nat, ∃ H : Nat → Nat,
+    SublinearExponent H ∧ shape H ∧
+    property (fun n inputBase => K * inputBase^d * 2^(H n))
+
+abbrev UniformSubexponentialTimeSpaceWith
+    (shape : (Nat → Nat) → (Nat → Nat) → Prop)
+    (property : (Nat → Nat → Nat) → (Nat → Nat → Nat) → Prop) : Prop :=
+  ∃ K d : Nat, ∃ H G : Nat → Nat,
+    SublinearExponent H ∧ SublinearExponent G ∧ shape H G ∧
+    property (fun n inputBase => K * inputBase^d * 2^(H n))
+      (fun n inputBase => K * inputBase^d * 2^(G n))
+
+abbrev ExactSubexponentialTimeSpaceOnWith {ι α β : Type}
+    (shape : (Nat → Nat) → (Nat → Nat) → Prop) (M : Stepped α β)
+    (domain : ι → Prop) (encode : ι → α) (answer : ι → β)
+    (variableCount inputBase : ι → Nat) : Prop :=
+  UniformSubexponentialTimeSpaceWith shape fun time space =>
+    ∀ x : ι, domain x → ∃ T S : Nat,
+      M.Runs (encode x) T S (answer x) ∧
+      T ≤ time (variableCount x) (inputBase x) ∧
+      S ≤ space (variableCount x) (inputBase x)
+
 end GIR.Complexity

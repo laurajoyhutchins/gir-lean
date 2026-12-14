@@ -160,8 +160,9 @@ set_option maxHeartbeats 1000000 in
 /-- Preparation itself has a single uniform subexponential state/step
 bound in the original ambient dimension, polynomial in the explicit input
 size. No schedule-dependent compiler or polynomial degree is selected. -/
-theorem preparation_exact_subexponential :
-    UniformSubexponentialResources fun bound =>
+theorem preparation_exact_subexponential_profile :
+    UniformSubexponentialResourcesWith
+      (fun H => ∃ p : Nat, H = fun n => p*PolyTHintKeys.keyExponent n) fun bound =>
       ∀ x : Input,
         RunsWithin machine x (expected x)
           (bound (originalVariableCount x) (size x + 2)) := by
@@ -169,7 +170,7 @@ theorem preparation_exact_subexponential :
   obtain ⟨c,hc⟩ := hB
   let d := c+1
   let H := fun n => d*PolyTHintKeys.keyExponent n
-  refine ⟨c+2,d,H,sublinearExponent_mul d PolyTHintKeys.keyExponent_sublinear,?_⟩
+  refine ⟨c+2,d,H,sublinearExponent_mul d PolyTHintKeys.keyExponent_sublinear,⟨d,rfl⟩,?_⟩
   intro x
   let E := PolyTHintKeys.keyExponent x.1.length
   let Z := size x+2^E+1
@@ -184,6 +185,14 @@ theorem preparation_exact_subexponential :
   exact ⟨_,_,preparation_runs x,hT',hS⟩
 
 
+theorem preparation_exact_subexponential :
+    UniformSubexponentialResources fun bound =>
+      ∀ x : Input, RunsWithin machine x (expected x)
+        (bound (originalVariableCount x) (size x + 2)) := by
+  obtain ⟨K,d,H,hH,_,hr⟩ := preparation_exact_subexponential_profile
+  exact ⟨K,d,H,hH,hr⟩
+
+#print axioms preparation_exact_subexponential_profile
 #print axioms advance_poly
 #print axioms preparationIsPolyT
 #print axioms preparation_exact_subexponential

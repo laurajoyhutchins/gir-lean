@@ -92,13 +92,21 @@ theorem leaf_exact_subexponential_of_dense_bound
 
 /-- The full leaf run, from unreduced terminal CNF, inherits a fixed
 polynomial times a sublinear exponential from the dense phase. -/
-theorem leaf_exact_subexponential_of_dense_bound_split
-    (D : DenseBody) (C : Nat) (hd : ExactSubexponentialTimeSpaceOn D (AdmittedTerminal C) expected
+def leafCompositionShape (shape : (Nat → Nat) → (Nat → Nat) → Prop)
+    (H G : Nat → Nat) : Prop :=
+  ∃ p : Nat, ∃ Hd Gd : Nat → Nat, shape Hd Gd ∧
+    H = (fun n => max (p*PolyTHintKeys.keyExponent n) (Hd n)) ∧
+    G = (fun n => max (p*PolyTHintKeys.keyExponent n) (Gd n))
+
+theorem leaf_exact_subexponential_of_dense_bound_profile
+    (D : DenseBody) (C : Nat) (shape : (Nat → Nat) → (Nat → Nat) → Prop)
+    (hd : ExactSubexponentialTimeSpaceOnWith shape D (AdmittedTerminal C) expected
       reducedLeafModelCount originalVariableCount leafInputBase) :
-    ExactSubexponentialTimeSpaceOn (machine D) (AdmittedTerminal C) id leafModelCount
+    ExactSubexponentialTimeSpaceOnWith (leafCompositionShape shape)
+      (machine D) (AdmittedTerminal C) id leafModelCount
       originalVariableCount leafInputBase := by
-  obtain ⟨K,d,H,hH,hp⟩ := PolyTPreparationRun.preparation_exact_subexponential
-  obtain ⟨J,e,G,F,hG,hF,hq⟩ := hd
+  obtain ⟨K,d,H,hH,⟨p,hpShape⟩,hp⟩ := PolyTPreparationRun.preparation_exact_subexponential_profile
+  obtain ⟨J,e,G,F,hG,hF,hshape,hq⟩ := hd
   obtain ⟨B,hB,hsize⟩ := preparationInput_size
   let P := fun n : Nat => K*(B n+2)^d
   let Q := fun n : Nat => J*(n+2)^e
@@ -113,7 +121,7 @@ theorem leaf_exact_subexponential_of_dense_bound_split
     sublinearExponent_mono (fun n => max_le (Nat.le_add_right _ _) (Nat.le_add_left _ _))
       (sublinearExponent_add hH hF)
   refine ⟨c,c,fun n => max (H n) (G n),fun n => max (H n) (F n),
-    hmax,hmaxSpace,?_⟩
+    hmax,hmaxSpace,⟨p,G,F,hshape,by rw [hpShape],by rw [hpShape]⟩,?_⟩
   intro x hAdmitted
   obtain ⟨hv, hterminal⟩ := hAdmitted
   obtain ⟨T,S,hprep,hT,hS⟩ := hp (preparationInput x)
@@ -153,6 +161,20 @@ theorem leaf_exact_subexponential_of_dense_bound_split
   exact ⟨T+1+U,size x+max S V+1,leaf_returns_modelCount D x hv hprep hdense,
     htime.trans hAW,hspace.trans hAZ⟩
 
+theorem leaf_exact_subexponential_of_dense_bound_split
+    (D : DenseBody) (C : Nat) (hd : ExactSubexponentialTimeSpaceOn D (AdmittedTerminal C) expected
+      reducedLeafModelCount originalVariableCount leafInputBase) :
+    ExactSubexponentialTimeSpaceOn (machine D) (AdmittedTerminal C) id leafModelCount
+      originalVariableCount leafInputBase := by
+  obtain ⟨J,e,G,F,hG,hF,hq⟩ := hd
+  have hd' : ExactSubexponentialTimeSpaceOnWith (fun _ _ => True)
+      D (AdmittedTerminal C) expected reducedLeafModelCount originalVariableCount leafInputBase :=
+    ⟨J,e,G,F,hG,hF,True.intro,hq⟩
+  obtain ⟨K,d,H,R,hH,hR,_,hr⟩ :=
+    leaf_exact_subexponential_of_dense_bound_profile D C (fun _ _ => True) hd'
+  exact ⟨K,d,H,R,hH,hR,hr⟩
+
+#print axioms leaf_exact_subexponential_of_dense_bound_profile
 #print axioms preparationInput_size
 #print axioms leaf_exact_subexponential_of_dense_bound
 #print axioms leaf_exact_subexponential_of_dense_bound_split
