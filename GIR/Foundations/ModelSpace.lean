@@ -45,7 +45,7 @@ def predicateEquiv {α : Type u} {β : Type v} (e : α ≃ β)
     Satisfying α p ≃ Satisfying β q where
   toFun a := ⟨e a.val, (h a.val).trans a.property⟩
   invFun b := ⟨e.symm b.val, by
-    rw [← h, e.apply_symm_apply]
+    rw [← h (e.symm b.val), e.apply_symm_apply]
     exact b.property⟩
   left_inv a := Subtype.ext (e.symm_apply_apply a.val)
   right_inv b := Subtype.ext (e.apply_symm_apply b.val)
@@ -87,7 +87,8 @@ abbrev Enumerated {α : Type u} [DecidableEq α] (xs : List α) :=
 
 theorem enumerated_card {α : Type u} [DecidableEq α] (xs : List α)
     (h : xs.Nodup) : Fintype.card (Enumerated xs) = xs.length := by
-  rw [Enumerated, Fintype.card_coe, List.toFinset_card_of_nodup h]
+  change Fintype.card ↥xs.toFinset = xs.length
+  rw [Fintype.card_coe, List.toFinset_card_of_nodup h]
 
 /-- Realize a full assignment space by any complete word enumeration. -/
 def assignmentEnumerationEquiv (xs : List Mask)
