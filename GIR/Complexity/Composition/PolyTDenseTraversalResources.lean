@@ -53,7 +53,29 @@ def choiceBudget (p : PreparedOutput) (b : Budget) : Budget :=
     (min (5*adviceVisits p) (choiceCursorBound (radices p))) b
 def axisBudget (p : PreparedOutput) (b : Budget) : Budget :=
   cursorBudget (width p) (contextBudget p+size (width p)) 0 b
-def totalBudget (p : PreparedOutput) (b : Budget) : Budget := choiceBudget p (axisBudget p (choiceBudget p (maskBudget p b)))
+/-- The existing cursor constructors, in child-to-parent composition order.
+This is a resource description of the actual nested body, not a new machine. -/
+inductive CursorLayer where
+  | mask
+  | advice
+  | axis
+
+def traversalLayers : List CursorLayer := [.mask,.advice,.axis,.advice]
+
+def layerBudget (p : PreparedOutput) (b : Budget) : CursorLayer → Budget
+  | .mask => maskBudget p b
+  | .advice => choiceBudget p b
+  | .axis => axisBudget p b
+
+def layerVisits (p : PreparedOutput) : CursorLayer → Nat
+  | .mask => maskVisits p
+  | .advice => adviceVisits p
+  | .axis => width p
+
+/-- Evaluate the resource composition using the same local budgets that
+the run certificates use. -/
+def totalBudget (p : PreparedOutput) (b : Budget) : Budget :=
+  traversalLayers.foldl (layerBudget p) b
 
 def ContractRuns (D : Contraction) (p : PreparedOutput) (v : ContractInput → Int) (b : Budget) : Prop :=
   ∀ e ∈ digits p, ∀ i ∈ List.range (width p), ∀ g ∈ digits p, ∀ m ∈ selections p,
