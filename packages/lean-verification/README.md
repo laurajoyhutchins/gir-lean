@@ -107,3 +107,55 @@ provider/header facts and preparation context and retains its stat memo.
 The native fold is tested against Python for byte-compatible keys and
 independent invalidation. Per-node system hashing is a transitional cost;
 it must be measured before making native external identity folding default.
+
+### Native manifest assembly and preparation receipt codec
+
+The native manifest operation selects the generic input domain (or accepts
+explicit adapter scope), captures hashes, and computes tool/source identities.
+It retains the host runtime observation and mandatory final re-observation.
+The preparation receipt codec uses the same sorted ASCII-escaped canonical
+JSON as Python for strings, integer stamps, containers, booleans and null.
+Native reads verify the payload digest and receipt metadata; writes stage
+beside the destination, synchronize file data and rename. Differential tests
+cover Unicode, large exact timestamps, explicit scope, both receipt readers,
+and payload tampering. The host still owns preparation coverage decisions,
+stat memoization, and project-specific configuration.
+
+### Native auxiliary execution and publication gate
+
+The native backend computes auxiliary identities and executes checked command
+obligations in their supplied replay environment. The host continues to select
+checks, interpret their results and handle project-specific callbacks. Final
+publication is batched in one native call after manifest and external inventory
+re-observation. The native gate checks the dependency trace, fresh policy and
+publication membership, stages each qualified entry, retains local hits, and
+writes the preparation receipt. Per-entry replacement is not an atomic multi-
+entry database transaction: failed IO can leave a subset of qualified evidence,
+but the host cannot report success on a failed publication. Retention pruning,
+runtime observation, and project-specific check semantics still belong to the host.
+
+### Shared live verification
+
+The watcher is now part of the reusable package. Use `lean-verify --root
+/path/to/project watch --once`, `watch`, `status`, or `explain`. The GIR
+adapter retains its historical private directory, report name, and command.
+The generic service uses a detached private worktree and a private writable
+bank, with its original bank as read-only evidence. The native backend
+computes snapshot identities, current-status and retry/poll decisions, and
+atomically writes state; its status predicate has a kernel-checked theorem.
+The source capture, worktree/dependency copying, exclusive writer lock and
+polling loop remain in the transitional host, rather than duplicate unsafe
+workspace operations in a second runtime. Native-backed live tests exercise
+edits, failed checks, evidence mutation and lock contention. No hosted
+qualification receipt is issued by a local watcher.
+
+### Native private worktree preparation
+
+The selected native backend now validates staged snapshot hashes and prepares
+only a canonical detached private Git worktree under .lake. It checks repository
+identity before reset/clean, rejects redirected destinations, copies captured
+bytes and executable modes, and rehashes the copied sources before committing.
+The host independently captures the resulting manifest before invoking checks.
+Private Lake dependency copies are staged in the native backend and reused by
+lockfile identity. The caller still owns stable source-byte capture, the
+exclusive OS lock and continuous polling; these are not claimed migrated.

@@ -55,6 +55,7 @@ class InputManifest:
     replay: frozenset
     environment: object
     policy: object = None
+    identities: tuple | None = None
     replay_overrides: object = None
 
     @classmethod
@@ -76,40 +77,47 @@ class InputManifest:
                 raise ValueError("stage new replay inputs or remove untracked files before local replay")
             tracked = frozenset(os.fsdecode(p) for p in git("ls-files", "-z").split(b"\0") if p)
             inventory = {p.relative_to(root).as_posix() for p in walk(root)}
-        overrides = {}
-        if policy is None:
-            # No GIR presentation exemptions in an unknown project. Bind every
-            # tracked non-module file, including arbitrary build/check inputs.
-            sources = frozenset(p for p in inventory if p.endswith(".lean"))
-            replay = tracked
-            tools = frozenset(p for p in tracked if p not in sources)
-            required = {"lean-toolchain", "lake-manifest.json", "lean-verification.json"}
-            if not required <= tracked or len({"lakefile.lean", "lakefile.toml"} & tracked) != 1:
-                raise ValueError("track toolchain, Lake configuration/lock, and verification configuration")
-        else:
-            result = policy(root, tracked, inventory)
-            sources, tools, replay = result[:3]
-            if len(result) == 4:
-                overrides = result[3]
-        paths = sources | tools | replay
-        if native is not None:
-            records = native_call(native, dict(operation="hashes", root=str(root), paths=sorted(paths)))
-            if set(records) != paths:
-                raise RuntimeError("native input hash coverage mismatch")
-        else:
-            records = hashes(root, paths)
-        for path, (captured, _) in overrides.items():
-            if path not in replay or records.get(path) != captured:
-                raise RuntimeError("replay identity input changed during capture: " + path)
         environment = runtime(root)
         # Bind the actual installed engine, even if it lives outside the checkout.
         engine = Path(__file__).resolve().parent
         environment["engine"] = digest({p.relative_to(engine).as_posix(): file_hash(p)
             for p in sorted(engine.rglob("*")) if p.is_file() and p.suffix in {".py", ".lean"}})
+        identities = None
+        overrides = {}
+        if policy is not None:
+            result = policy(root, tracked, inventory)
+            scope = result[:3]
+            if len(result) == 4:
+                overrides = result[3]
         if native is not None:
             environment["native_executable"] = file_hash(native)
+            request = dict(operation="manifest", root=str(root), tracked=sorted(tracked),
+                           inventory=sorted(inventory), environment=environment)
+            if policy is not None:
+                sources, tools, replay = scope
+                request["scope"] = dict(source=sorted(sources), tools=sorted(tools), replay=sorted(replay))
+            observed = native_call(native, request)
+            sources, tools, replay = (frozenset(observed[k]) for k in ("source", "tools", "replay"))
+            records = observed["files"]
+            if set(records) != sources | tools | replay:
+                raise RuntimeError("native input hash coverage mismatch")
+            identities = (observed["source_key"], observed["tool_key"])
+        else:
+            if policy is None:
+                sources = frozenset(p for p in inventory if p.endswith(".lean"))
+                replay = tracked
+                tools = frozenset(p for p in tracked if p not in sources)
+                required = {"lean-toolchain", "lake-manifest.json", "lean-verification.json"}
+                if not required <= tracked or len({"lakefile.lean", "lakefile.toml"} & tracked) != 1:
+                    raise ValueError("track toolchain, Lake configuration/lock, and verification configuration")
+            else:
+                sources, tools, replay = scope
+            records = hashes(root, sources | tools | replay)
+        for path, (captured, _) in overrides.items():
+            if path not in replay or records.get(path) != captured:
+                raise RuntimeError("replay identity input changed during capture: " + path)
         return cls(root, MappingProxyType(records), tracked, sources, tools, replay,
-                   MappingProxyType(environment), policy,
+                   MappingProxyType(environment), policy, identities,
                    MappingProxyType({p: key for p, (_, key) in overrides.items()}))
 
     def select(self, paths):
@@ -117,10 +125,14 @@ class InputManifest:
 
     @property
     def tool_key(self):
+        if self.identities is not None:
+            return self.identities[1]
         return digest({"files": self.select(self.tools), "runtime": dict(self.environment)})
 
     @property
     def source_key(self):
+        if self.identities is not None:
+            return self.identities[0]
         return digest(self.select(self.source))
 
     def validate_current(self):

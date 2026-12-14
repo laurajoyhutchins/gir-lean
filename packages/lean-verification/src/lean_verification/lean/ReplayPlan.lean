@@ -704,17 +704,56 @@ def compiledHeaders (names search : List String) : IO Json := do
 matches the host's sorted compact JSON for ASCII strings and containers.
 Reject everything outside that domain rather than silently changing keys. -/
 
-private partial def identityJson (value : Json) : Bool :=
-  match value with
-  | .str s => s.toList.all (fun c => decide (' ' ≤ c ∧ c ≤ '~'))
-  | .arr xs => xs.all identityJson
-  | .obj xs => xs.toList.all (fun (k, v) =>
-      identityJson (.str k) && identityJson v)
-  | _ => false
+private def hexDigit (n : Nat) : Char :=
+  Char.ofNat (if n < 10 then 48 + n else 87 + n)
 
-private def digestIdentity (path : System.FilePath) (value : Json) : IO String := do
-  unless identityJson value do throw (IO.userError "unsupported canonical identity value")
-  IO.FS.writeFile path value.compress
+private def unicodeEscape (n : Nat) : String :=
+  "\\u" ++ String.ofList ([4096, 256, 16, 1].map fun d => hexDigit (n / d % 16))
+
+private def escapedChar (c : Char) : String :=
+  match c with
+  | '"' => "\\\""
+  | '\\' => "\\\\"
+  | '\n' => "\\n"
+  | '\r' => "\\r"
+  | '\t' => "\\t"
+  | _ =>
+    let n := c.toNat
+    if n == 8 then "\\b"
+    else if n == 12 then "\\f"
+    else if n < 32 || n ≥ 127 then
+      if n ≤ 65535 then unicodeEscape n
+      else unicodeEscape (55296 + (n - 65536) / 1024) ++
+        unicodeEscape (56320 + (n - 65536) % 1024)
+    else String.singleton c
+
+private def quoteIdentity (s : String) : String :=
+  "\"" ++ String.join (s.toList.map escapedChar) ++ "\""
+
+/-- Canonical JSON for the evidence domain: strings (including Unicode),
+containers, booleans, null and exact integers. Floating-point values are
+not part of the evidence schema. Object keys are sorted by Lean's tree map. -/
+private partial def canonicalIdentity (value : Json) : Except String String := do
+  match value with
+  | .str s => return quoteIdentity s
+  | .bool b => return if b then "true" else "false"
+  | .null => return "null"
+  | .num _ =>
+    let n ← value.getInt?
+    unless value.compress == toString n do throw "nonintegral identity encoding"
+    return toString n
+  | .arr xs =>
+    let parts ← xs.toList.mapM canonicalIdentity
+    return "[" ++ ",".intercalate parts ++ "]"
+  | .obj xs =>
+    let parts ← xs.toList.mapM fun (k, v) => do
+      return quoteIdentity k ++ ":" ++ (← canonicalIdentity v)
+    return "{" ++ ",".intercalate parts ++ "}"
+
+private def digestIdentity (path : System.FilePath) (value : Json)
+    (newline : Bool := false) : IO String := do
+  let encoded ← checked (canonicalIdentity value)
+  IO.FS.writeFile path (encoded ++ if newline then "\n" else "")
   fileDigest path
 
 /-- Given verified external import facts, compute exactly the portable
@@ -757,6 +796,392 @@ def closureIdentities (j : Json) : IO Json := do
       result := (root, toJson key) :: result
     return Json.mkObj result
 
+/-! Manifest assembly and preparation receipt codec. The host still observes
+its own runtime context and supplies project-specific scope when needed. -/
+
+private def stringArray (value : Json) : Except String (List String) := do
+  let a ← value.getArr?
+  a.toList.mapM Json.getStr?
+
+private def selectHashes (records : Json) (paths : List String) : Except String Json := do
+  let pairs ← paths.mapM fun name => do
+    let value ← records.getObjVal? name
+    return (name, value)
+  return Json.mkObj pairs
+
+def assembleManifest (j : Json) : IO Json := do
+  let root : System.FilePath := ⟨← field j "root"⟩
+  let tracked ← checked (readList j "tracked")
+  let inventory ← checked (readList j "inventory")
+  let runtime ← checked (j.getObjVal? "environment")
+  let (sources, tools, replay) ← match j.getObjVal? "scope" with
+    | .ok scope => do
+      let sources ← checked (readList scope "source")
+      let tools ← checked (readList scope "tools")
+      let replay ← checked (readList scope "replay")
+      pure (sources, tools, replay)
+    | .error _ => do
+      let required := ["lean-toolchain", "lake-manifest.json", "lean-verification.json"]
+      unless required.all tracked.contains &&
+          ((tracked.contains "lakefile.lean") != (tracked.contains "lakefile.toml")) do
+        throw (IO.userError "track toolchain, Lake configuration/lock, and verification configuration")
+      let sources := inventory.filter (·.endsWith ".lean")
+      let tools := tracked.filter (fun n => !sources.contains n)
+      pure (sources, tools, tracked)
+  let paths := (Std.HashSet.ofList (sources ++ tools ++ replay)).toList.mergeSort (· ≤ ·)
+  let records ← captureHashes root paths
+  IO.FS.withTempDir fun tmp => do
+    let path := tmp / "manifest-identity"
+    let sourceKey ← digestIdentity path (← checked (selectHashes records sources))
+    let toolKey ← digestIdentity path (Json.mkObj [
+      ("files", ← checked (selectHashes records tools)), ("runtime", runtime)])
+    return Json.mkObj [("files", records), ("source", toJson sources),
+      ("tools", toJson tools), ("replay", toJson replay),
+      ("source_key", toJson sourceKey), ("tool_key", toJson toolKey)]
+
+private def checkPreparation (data : Json) : Except String String := do
+  let context ← (← data.getObjVal? "context").getStr?
+  let _ ← stringArray (← data.getObjVal? "roots")
+  let artifacts ← (← data.getObjVal? "artifacts").getObj?
+  for (_, value) in artifacts.toList do
+    let _ ← (← value.getObjVal? "stamp").getArr?
+    let digest ← (← value.getObjVal? "sha256").getStr?
+    unless isDigest digest do throw "invalid preparation artifact digest"
+  return context
+
+private def preparationEnvelope (data : Json) : IO Json := do
+  let context ← checked (checkPreparation data)
+  IO.FS.withTempDir fun tmp => do
+    let path := tmp / "preparation-identity"
+    let key ← digestIdentity path (toJson ["external-preparation", context])
+    let hash ← digestIdentity path data true
+    let receipt : Receipt := ⟨1, key, "preparation", "external", [("data.json", hash)]⟩
+    return Json.mkObj [("receipt", receiptJson receipt), ("data", data)]
+
+def readPreparation (path : System.FilePath) : IO Json := do
+  try
+    requireType path .file
+    let record ← checked (Json.parse (← IO.FS.readFile path))
+    let obj ← checked record.getObj?
+    unless obj.toList.length == 2 do return Json.null
+    let data ← checked (record.getObjVal? "data")
+    let expected ← preparationEnvelope data
+    let actualReceipt ← checked ((record.getObjVal? "receipt").bind readReceipt)
+    let expectedReceipt ← checked ((expected.getObjVal? "receipt").bind readReceipt)
+    unless validReceipt actualReceipt expectedReceipt.key "preparation" "external"
+        ["data.json"] ["data.json"] &&
+        actualReceipt.files == expectedReceipt.files do return Json.null
+    return data
+  catch _ => return Json.null
+
+/-- Stage beside the existing receipt and synchronize its bytes before rename.
+This preserves the existing atomic file replacement policy. -/
+def writePreparation (path : System.FilePath) (data : Json) : IO Unit := do
+  let record ← preparationEnvelope data
+  let encoded ← checked (canonicalIdentity record)
+  let some parent := path.parent | throw (IO.userError "receipt requires parent directory")
+  IO.FS.createDirAll parent
+  let temp ← runUtility "mktemp" #["--", (parent / ".stage-XXXXXXXX").toString]
+  let stage : System.FilePath := ⟨String.ofList (temp.toList.reverse.dropWhile (· == '\n') |>.reverse)⟩
+  try
+    IO.FS.writeFile stage (encoded ++ "\n")
+    let _ ← runUtility "sync" #["-d", "--", stage.toString]
+    IO.FS.rename stage path
+  finally
+    removeEntry stage
+
+/-! Common auxiliary execution and final publication. The host supplies
+the observed transaction, and must establish its project-specific checks
+and re-observe inputs before invoking the publication gate. -/
+
+def runObligationCommand (j : Json) : IO Json := do
+  let command ← field j "command"
+  let args ← checked (readList j "args")
+  let cwd : System.FilePath := ⟨← field j "cwd"⟩
+  let result ← IO.Process.output { cmd := command, args := args.toArray, cwd := some cwd }
+  let output := result.stdout ++ result.stderr
+  unless result.exitCode == 0 do
+    throw (IO.userError s!"auxiliary command failed: {command}\n{output}")
+  return toJson output
+
+private def readPayloads (j : Json) : IO (List (String × System.FilePath)) := do
+  let obj ← checked ((j.getObjVal? "payloads").bind Json.getObj?)
+  checked (obj.toList.mapM fun (n, v) => do
+    return (n, (⟨← v.getStr?⟩ : System.FilePath)))
+
+/-- The final gate checks coverage and fresh/reused policy before writing
+any receipt. Each publication is staged independently: a filesystem failure
+may leave a subset of already qualified receipts, but never a success report. -/
+def finalizeEvidence (j : Json) : IO Json := do
+  let steps ← checked (readSteps j)
+  let required ← checked (readList j "required")
+  let reused ← checked (readList j "receipts")
+  let fresh ← checked ((j.getObjVal? "fresh").bind Json.getBool?)
+  unless steps.map Prod.fst == required && distinctKeys steps && checkOrder [] steps &&
+      reused.all (fun k => required.contains k) &&
+      (Std.HashSet.ofList reused).size == reused.length &&
+      (!fresh || reused.isEmpty) do
+    throw (IO.userError "invalid final qualification trace")
+  let bank : System.FilePath := ⟨← field j "bank"⟩
+  let rows ← checked ((j.getObjVal? "publications").bind Json.getArr?)
+  let retained ← checked (readList j "retained")
+  let bankKeys ← checked (readList j "bank_keys")
+  let mut publications := []
+  let mut seen : Std.HashSet String := {}
+  for row in rows do
+    let req ← readEvidenceRequest row
+    let payloads ← readPayloads row
+    unless req.bank == bank && required.contains req.key && !seen.contains req.key &&
+        (req.kind == "module" || req.kind == "obligation") do
+      throw (IO.userError "publication outside qualified transaction")
+    let names := payloads.map Prod.fst
+    unless names.all safeFilename && (Std.HashSet.ofList names).size == names.length &&
+        req.required.all names.contains && names.all req.allowed.contains do
+      throw (IO.userError "invalid final payload inventory")
+    for (_, source) in payloads do requireType source .file
+    seen := seen.insert req.key
+    publications := (req, payloads) :: publications
+  for key in retained do
+    unless isDigest key && reused.contains key && !seen.contains key do
+      throw (IO.userError "retention outside reused transaction")
+    requireType (bank / key) .dir
+    seen := seen.insert key
+  unless (Std.HashSet.ofList bankKeys).size == bankKeys.length &&
+      seen.size == bankKeys.length && bankKeys.all seen.contains do
+    throw (IO.userError "incomplete evidence publication coverage")
+  let preparation ← checked (j.getObjVal? "preparation")
+  let preparationPath : System.FilePath := ⟨← field preparation "path"⟩
+  let preparationData ← checked (preparation.getObjVal? "data")
+  -- Check the codec before touching the bank.
+  let _ ← preparationEnvelope preparationData
+  for (req, payloads) in publications.reverse do
+    let _ ← publishEvidence req payloads
+  for key in retained do
+    let _ ← runUtility "touch" #["--", (bank / key).toString]
+  writePreparation preparationPath preparationData
+  return Json.mkObj [("required", toJson required.length),
+    ("fresh", toJson (plan required reused).length), ("reused", toJson reused.length)]
+
+/-! Live verification policy is independent of worktree preparation. A
+qualified status requires current source identity and current evidence. -/
+
+def liveStatus (same evidence : Bool) (phase : String) : String :=
+  if !same || (phase == "qualified" && !evidence) then "pending" else phase
+
+theorem liveStatus_qualified (same evidence : Bool) (phase : String)
+    (h : liveStatus same evidence phase = "qualified") :
+    same = true ∧ evidence = true := by
+  unfold liveStatus at h
+  split at h <;> simp_all
+
+def liveSkip (same retry evidence : Bool) (phase : String) : Bool :=
+  same && !retry && (phase == "failed" || evidence)
+
+def livePoll (changed : Bool) (elapsedMs probeMs : Nat) : Bool :=
+  changed || elapsedMs ≥ probeMs
+
+private def boolField (j : Json) (name : String) : IO Bool :=
+  checked ((j.getObjVal? name).bind Json.getBool?)
+
+private def natField (j : Json) (name : String) : IO Nat :=
+  checked ((j.getObjVal? name).bind Json.getNat?)
+
+def liveDecision (j : Json) : IO Json := do
+  let action ← field j "action"
+  match action with
+  | "status" =>
+    return toJson (liveStatus (← boolField j "same") (← boolField j "evidence") (← field j "phase"))
+  | "skip" =>
+    return toJson (liveSkip (← boolField j "same") (← boolField j "retry")
+      (← boolField j "evidence") (← field j "phase"))
+  | "poll" =>
+    return toJson (livePoll (← boolField j "changed") (← natField j "elapsed_ms")
+      (← natField j "probe_ms"))
+  | _ => throw (IO.userError "unknown live decision")
+
+/-- Live status is an observation, not a qualification receipt. Its JSON
+may contain measured fractional timings and is never used as a digest
+encoding. Publish a complete state atomically in the private workspace. -/
+def writeLiveState (path : System.FilePath) (data : Json) : IO Unit := do
+  unless (← natField data "schema") == 1 do
+    throw (IO.userError "unsupported live state schema")
+  let phase ← field data "phase"
+  unless ["idle", "checking", "qualified", "failed", "interrupted"].contains phase do
+    throw (IO.userError "unsupported live state phase")
+  let some parent := path.parent | throw (IO.userError "state requires parent directory")
+  IO.FS.createDirAll parent
+  let temp ← runUtility "mktemp" #["--", (parent / ".stage-XXXXXXXX").toString]
+  let stage : System.FilePath := ⟨String.ofList (temp.toList.reverse.dropWhile (· == '\n') |>.reverse)⟩
+  try
+    IO.FS.writeFile stage (data.compress ++ "\n")
+    let _ ← runUtility "sync" #["-d", "--", stage.toString]
+    IO.FS.rename stage path
+  finally
+    removeEntry stage
+
+/-! Private worktree preparation. The caller holds the exclusive live lock
+and supplies stable captured bytes. All destructive Git operations are
+restricted to the designated, canonical detached private worktree. -/
+
+private def filePresent (path : System.FilePath) : IO Bool := do
+  try
+    let _ ← path.symlinkMetadata
+    return true
+  catch _ => return false
+
+private def canonicalDirectory (path : System.FilePath) : IO Unit := do
+  requireType path .dir
+  unless (← IO.FS.realPath path) == path do
+    throw (IO.userError s!"redirected live directory: {path}")
+
+private def ensureDirectories (root : System.FilePath) (parts : List String) :
+    IO System.FilePath := do
+  canonicalDirectory root
+  let mut current := root
+  for part in parts do
+    unless safeRelative part && !(part.contains '/') do
+      throw (IO.userError "invalid live directory component")
+    current := current / part
+    unless ← filePresent current do IO.FS.createDir current
+    canonicalDirectory current
+  return current
+
+private def liveSourcePath (name : String) : Bool :=
+  safeRelative name && !(name.splitOn "/").contains ".git" &&
+    !(name.startsWith ".lake/") && name != ".lake"
+
+private def privateDirectory (root : System.FilePath) (relative : String) :
+    IO System.FilePath := do
+  unless safeRelative relative && relative.startsWith ".lake/" &&
+      !(relative.splitOn "/").contains ".git" do
+    throw (IO.userError "live directory must be private to .lake")
+  ensureDirectories root (relative.splitOn "/")
+
+private def verifyWorkspace (root workspace : System.FilePath) : IO Unit := do
+  canonicalDirectory root
+  canonicalDirectory workspace
+  let top ← gitOutput workspace #["rev-parse", "--show-toplevel"]
+  let original ← gitOutput root #["rev-parse", "--show-toplevel"]
+  let common ← gitOutput root #["rev-parse", "--path-format=absolute", "--git-common-dir"]
+  let privateCommon ← gitOutput workspace #["rev-parse", "--path-format=absolute", "--git-common-dir"]
+  let originalGit ← gitOutput root #["rev-parse", "--absolute-git-dir"]
+  let privateGit ← gitOutput workspace #["rev-parse", "--absolute-git-dir"]
+  let branch ← gitOutput workspace #["rev-parse", "--abbrev-ref", "HEAD"]
+  unless original == root.toString ++ "\n" && top == workspace.toString ++ "\n" &&
+      root != workspace && common == privateCommon && originalGit != privateGit &&
+      branch == "HEAD\n" do
+    throw (IO.userError "live verification workspace identity mismatch")
+
+private def gitMutation (root : System.FilePath) (args : Array String) : IO Unit := do
+  let _ ← gitOutput root (#["-c", "core.hooksPath=/dev/null"] ++ args)
+
+private def checkedDestination (workspace : System.FilePath) (name : String) :
+    IO System.FilePath := do
+  unless liveSourcePath name do throw (IO.userError "invalid live source path")
+  let parts := name.splitOn "/"
+  let parent ← ensureDirectories workspace (parts.take (parts.length - 1))
+  let target := parent / (parts.getLastD "")
+  if ← filePresent target then
+    requireType target .file
+    unless (← IO.FS.realPath target) == target do
+      throw (IO.userError "redirected live destination")
+  return target
+
+/-- Prepare the private detached checkout from a staged captured snapshot.
+Verify all staged digests before resetting it, then verify copied bytes
+before committing. The original source checkout is never reset or cleaned. -/
+def prepareLiveSnapshot (j : Json) : IO Json := do
+  let root : System.FilePath := ⟨← field j "root"⟩
+  let relative ← field j "directory"
+  let stage : System.FilePath := ⟨← field j "stage"⟩
+  let head ← field j "head"
+  let snapshot ← field j "snapshot"
+  unless validRevision head && isDigest snapshot do
+    throw (IO.userError "invalid live snapshot identity")
+  canonicalDirectory root
+  canonicalDirectory stage
+  let files ← checked ((j.getObjVal? "files").bind Json.getObj?)
+  let mut rows := []
+  for (name, record) in files.toList do
+    let mode ← field record "mode"
+    let hash ← field record "sha256"
+    unless liveSourcePath name && ["100644", "100755"].contains mode &&
+        isDigest hash do throw (IO.userError "invalid live file record")
+    rows := (name, mode, hash) :: rows
+  let hashes ← captureHashes stage (rows.map fun (n, _, _) => n)
+  for (name, _, hash) in rows do
+    unless (← field hashes name) == hash do
+      throw (IO.userError "captured snapshot bytes changed")
+  let directory ← privateDirectory root relative
+  let workspace := directory / "worktree"
+  unless ← filePresent workspace do
+    gitMutation root #["worktree", "add", "--detach", workspace.toString, head]
+  verifyWorkspace root workspace
+  gitMutation workspace #["reset", "--hard", head]
+  gitMutation workspace #["clean", "-fd"]
+  let tracked := nulFields (← gitOutput workspace #["ls-files", "-z"])
+  let selected := Std.HashSet.ofList (rows.map fun (n, _, _) => n)
+  for name in tracked do
+    unless liveSourcePath name do throw (IO.userError "unsupported private index path")
+    unless selected.contains name do
+      let target ← checkedDestination workspace name
+      IO.FS.removeFile target
+  for (name, mode, _) in rows do
+    let target ← checkedDestination workspace name
+    copyPayload (stage / name) target
+    let _ ← runUtility "chmod" #[if mode == "100755" then "755" else "644", "--", target.toString]
+  let copied ← captureHashes workspace (rows.map fun (n, _, _) => n)
+  for (name, _, hash) in rows do
+    unless (← field copied name) == hash do throw (IO.userError "private snapshot copy mismatch")
+  gitMutation workspace #["add", "-A"]
+  let changes ← gitOutput workspace #["diff", "--cached", "--name-only", "-z"]
+  unless changes.isEmpty do
+    gitMutation workspace #["-c", "user.name=Lean local verifier",
+      "-c", "user.email=verification@example.invalid", "-c", "commit.gpgsign=false",
+      "commit", "-qm", "Local verification snapshot " ++ snapshot]
+  let result ← gitOutput workspace #["rev-parse", "HEAD"]
+  return toJson (String.ofList (result.toList.filter (· != '\n')))
+
+/-- Prepare a private dependency copy per lockfile, never mutate the
+original package cache. A failed copy cannot advance its lock marker. -/
+def prepareLiveDependencies (j : Json) : IO Json := do
+  let root : System.FilePath := ⟨← field j "root"⟩
+  let relative ← field j "directory"
+  let directory ← privateDirectory root relative
+  let workspace := directory / "worktree"
+  verifyWorkspace root workspace
+  let manifest := workspace / "lake-manifest.json"
+  let identity ← fileDigest manifest
+  let lakeDir ← ensureDirectories workspace [".lake"]
+  let destination := lakeDir / "packages"
+  let marker := directory / "dependency-lock"
+  if ← filePresent destination then
+    canonicalDirectory destination
+    if ← filePresent marker then
+      requireType marker .file
+      if (← IO.FS.readFile marker) == identity then return toJson "reused"
+  let source := root / ".lake/packages"
+  let lock ← checked (Json.parse (← IO.FS.readFile manifest))
+  let packages ← checked ((lock.getObjVal? "packages").bind Json.getArr?)
+  if ← filePresent source then
+    canonicalDirectory source
+    let temp ← runUtility "mktemp" #["-d", "--", (lakeDir / "packages-XXXXXXXX").toString]
+    let stage : System.FilePath := ⟨String.ofList (temp.toList.reverse.dropWhile (· == '\n') |>.reverse)⟩
+    try
+      let copied := stage / "packages"
+      let _ ← runUtility "cp" #["-a", "--", source.toString, copied.toString]
+      canonicalDirectory copied
+      removeEntry destination
+      IO.FS.rename copied destination
+    finally removeEntry stage
+  else
+    unless packages.isEmpty do
+      throw (IO.userError "prepare the pinned Lake dependencies in the working repository first")
+    unless ← filePresent destination do IO.FS.createDir destination
+  if ← filePresent marker then requireType marker .file
+  IO.FS.writeFile marker identity
+  return toJson "prepared"
+
 def dispatchIO (j : Json) : IO Json := do
   let op := (j.getObjVal? "operation").bind Json.getStr?
   match op with
@@ -795,6 +1220,22 @@ def dispatchIO (j : Json) : IO Json := do
   | .ok "compiled-headers" =>
     compiledHeaders (← checked (readList j "names")) (← checked (readList j "search_paths"))
   | .ok "closure-identities" => closureIdentities j
+  | .ok "manifest" => assembleManifest j
+  | .ok "read-preparation" => readPreparation ⟨← field j "path"⟩
+  | .ok "write-preparation" =>
+    writePreparation ⟨← field j "path"⟩ (← checked (j.getObjVal? "data"))
+    return toJson true
+  | .ok "obligation-command" => runObligationCommand j
+  | .ok "finalize" => finalizeEvidence j
+  | .ok "identity" =>
+    IO.FS.withTempDir fun tmp => do
+      return toJson (← digestIdentity (tmp / "identity") (← checked (j.getObjVal? "value")))
+  | .ok "live-decision" => liveDecision j
+  | .ok "live-state" =>
+    writeLiveState ⟨← field j "path"⟩ (← checked (j.getObjVal? "data"))
+    return toJson true
+  | .ok "live-prepare" => prepareLiveSnapshot j
+  | .ok "live-dependencies" => prepareLiveDependencies j
   | .ok "hash" => return toJson (← fileDigest ⟨← field j "path"⟩)
   | _ => checked (dispatch j)
 

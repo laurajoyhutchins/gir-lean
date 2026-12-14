@@ -122,6 +122,9 @@ def context(root, observations):
 
 
 def read_receipt(path):
+    native = native_executable()
+    if native is not None:
+        return native_call(native, dict(operation="read-preparation", path=str(path.absolute())))
     try:
         if path.is_symlink():
             return None
@@ -148,6 +151,10 @@ def read_receipt(path):
 
 
 def write_receipt(path, data):
+    native = native_executable()
+    if native is not None:
+        native_call(native, dict(operation="write-preparation", path=str(path.absolute()), data=data))
+        return
     key = digest(["external-preparation", data["context"]])
     atomic_json(path, encode_record(key, "preparation", "external", data))
 

@@ -7,6 +7,7 @@ from .preflight import Preflight
 from .input_manifest import gir_policy
 from .build import standalone_targets
 from lean_verification.axioms import validate
+from lean_verification.replay_cache import run_command
 from .fixtures import run_fixtures, select_fixtures
 from . import complexity
 from .config import get, replay_jobs
@@ -51,11 +52,10 @@ class GIRAdapter:
 
     def after_audit(self, obligations, env):
         def blueprint():
-            result = subprocess.run([sys.executable, str(ROOT / "blueprint/checks/check_declarations.py"),
-                                     "--replay"], env=env, check=True,
-                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-            print(result.stdout, end="", flush=True)
-            return result.stdout
+            output = run_command([sys.executable, str(ROOT / "blueprint/checks/check_declarations.py"),
+                                  "--replay"], cwd=ROOT, env=env)
+            print(output, end="", flush=True)
+            return output
         obligations.run("blueprint-links", ["GIR"], blueprint)
 
     def revision(self):
