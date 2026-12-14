@@ -18,12 +18,12 @@ private partial def consolidationNormalize (localNames : Std.HashSet Name)
   | .proj n i b => return .proj n i (← norm b)
   | .const n us =>
     if abstractLocal && localNames.contains n then
-      let renaming ← get
-      match renaming.get? n with
+      let slots ← get
+      match slots.get? n with
       | some replacement => return .const replacement us
       | none =>
-        let replacement := Name.num (Name.str .anonymous "_consolidationSlot") renaming.size
-        set (renaming.insert n replacement)
+        let replacement := Name.num (Name.str .anonymous "_consolidationSlot") slots.size
+        set (slots.insert n replacement)
         return .const replacement us
     else
       return e
