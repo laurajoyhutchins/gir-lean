@@ -210,13 +210,14 @@ private def witnessName (s : String) : Name :=
   Name.str `Groundwork.PolyTWitness s
 
 private def applyNamed (n : Name) (named : List (Name × Expr))
-    (args : Array Expr) : MetaM Expr := do
+    (args : Array Expr) (stopBefore : Option Name := none) : MetaM Expr := do
   let ci ← getConstInfo n
   let opts ← forallTelescope ci.type fun bs _ => do
     let mut opts := #[]
     let mut j := 0
     for b in bs do
       let d ← b.fvarId!.getDecl
+      if stopBefore == some d.userName then break
       if let some e := named.lookup d.userName then
         opts := opts.push (some e)
       else if d.binderInfo.isExplicit && j < args.size then
@@ -234,10 +235,27 @@ private def lastArgs (e : Expr) (n : Nat) : Array Expr :=
 
 private def decision (p : Expr) : MetaM Expr := mkAppM ``Decidable.decide #[p]
 
+/-- Select a local data-valued growth certificate by its complete type.
+Neither missing nor competing resource bounds are silently guessed. -/
+private def completeFold (partials : Array Expr) : MetaM Expr := do
+  let mut candidates := #[]
+  for partialApp in partials do
+    let .forallE _ expected _ _ ← whnf (← inferType partialApp)
+      | throwError "numbered compiler: malformed fold rule"
+    for d in ← getLCtx do
+      unless d.isImplementationDetail do
+        if d.type.consumeMData.getAppFn.isConstOf `Groundwork.PolyTWitness.Bound then
+          if ← withNewMCtxDepth (isDefEq d.type expected) then
+            candidates := candidates.push (mkApp partialApp d.toExpr)
+  match candidates.size with
+  | 0 => throwError "numbered compiler: fold requires a local polynomial growth certificate (Bound)"
+  | 1 => return candidates[0]!
+  | _ => throwError "numbered compiler: ambiguous fold growth certificates; retain only the intended Bound"
+
 private partial def build (registered : WitnessIndex) (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
   if fuel == 0 then throwError "numbered compiler: expression too deep"
   let body ← instantiateMVars body
-  let body := body.headBeta
+  let body := body.headBeta.consumeMData
   let A ← inferType x
   let recu := fun e => build registered x e (fuel-1)
   let call := fun n (es : Array Expr) => do
@@ -365,6 +383,29 @@ private partial def build (registered : WitnessIndex) (x body : Expr) (fuel : Na
         let p := a[1]!
         applyNamed (witnessName "ite'") [(`c,← mkLambdaFVars #[x] p)]
           #[← recu (← decision p), ← recu a[3]!, ← recu a[4]!]
+      | `List.foldl | `List.foldr =>
+        let left := body.getAppFn.isConstOf `List.foldl
+        let args := body.getAppArgs
+        unless args.size == 5 do throwError "numbered compiler: expected a fully applied list fold"
+        let cb := args[2]!
+        let init := args[3]!
+        let l := args[4]!
+        let C ← inferType init
+        let lt ← whnf (← inferType l)
+        unless lt.isAppOfArity `List 1 do throwError "numbered compiler: expected list fold"
+        let E := lt.getAppArgs[0]!
+        let P ← mkAppM `Prod #[A, ← mkAppM `Prod (if left then #[C,E] else #[E,C])]
+        let w ← withLocalDeclD `p P fun p => do
+          let a ← mkAppM `Prod.fst #[p]
+          let rest ← mkAppM `Prod.snd #[p]
+          let b ← mkAppM `Prod.fst #[rest]
+          let c ← mkAppM `Prod.snd #[rest]
+          build registered p ((mkApp2 cb b c).headBeta.replaceFVar x a) (fuel-1)
+        let named := [(`g, ← mkLambdaFVars #[x] cb)]
+        let ws := #[← recu l, ← recu init, w]
+        let p ← applyNamed (witnessName (if left then "foldlBound" else "foldrBound")) named ws (some `b)
+        let q ← applyNamed (witnessName (if left then "foldlAddBound" else "foldrAddBound")) named ws (some `b)
+        completeFold #[p,q]
       | `List.length => unary "length"
       | `List.sum => unary "sum"
       | `List.headD => binary "headD"
