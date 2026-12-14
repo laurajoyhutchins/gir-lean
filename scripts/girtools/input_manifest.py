@@ -8,7 +8,6 @@ import sys
 from types import MappingProxyType
 
 from .replay_cache import digest, file_hash
-from .policy import requires_kernel
 from .config import CONFIG_NAME, compatibility_key, load
 
 SKIP = {".git", ".lake", ".venv", "__pycache__"}
@@ -68,10 +67,11 @@ class InputManifest:
     tools: frozenset
     replay: frozenset
     environment: object
-    config_identity: str
+    generic: bool = False
+    config_identity: str | None = None
 
     @classmethod
-    def capture(cls, root):
+    def capture(cls, root, *, generic=False):
         root = Path(root).resolve()
         def git(*args):
             return subprocess.check_output(["git", *args], cwd=root)
@@ -82,22 +82,41 @@ class InputManifest:
             raise ValueError("stage new replay inputs or remove untracked files before local replay")
         tracked = frozenset(os.fsdecode(p) for p in git("ls-files", "-z").split(b"\0") if p)
         inventory = {p.relative_to(root).as_posix() for p in walk(root)}
-        sources = frozenset({p for p in inventory if p.endswith(".lean")
-                             or p.startswith("vendor/")} | {FROZEN})
-        tools = frozenset({p for p in inventory if p.startswith("scripts/")
-                           and not p.endswith(".pyc")} | TOOL_FILES)
-        replay = frozenset(p for p in tracked
-                           if requires_kernel([p], lambda _: ("", ""))
-                           or p.startswith((".github/workflows/", "blueprint/src/chapters/")))
-        if CONFIG_NAME not in tracked:
-            raise ValueError("untracked operational configuration")
-        replay = replay | {CONFIG_NAME}
+        if generic:
+            # No GIR presentation exemptions in an unknown project. Bind every
+            # tracked non-module file, including arbitrary build/check inputs.
+            sources = frozenset(p for p in inventory if p.endswith(".lean"))
+            replay = tracked
+            tools = frozenset(p for p in tracked if p not in sources)
+            required = {"lean-toolchain", "lake-manifest.json", "lean-verification.json"}
+            if not required <= tracked or len({"lakefile.lean", "lakefile.toml"} & tracked) != 1:
+                raise ValueError("track toolchain, Lake configuration/lock, and verification configuration")
+        else:
+            from .policy import requires_kernel
+            sources = frozenset({p for p in inventory if p.endswith(".lean")
+                                 or p.startswith("vendor/")} | {FROZEN})
+            tools = frozenset({p for p in inventory if p.startswith("scripts/")
+                               and not p.endswith(".pyc")} | TOOL_FILES)
+            replay = frozenset(p for p in tracked
+                               if requires_kernel([p], lambda _: ("", ""))
+                               or p.startswith((".github/workflows/", "blueprint/src/chapters/")))
+            if CONFIG_NAME not in tracked:
+                raise ValueError("untracked operational configuration")
+            replay = replay | {CONFIG_NAME}
         records = hashes(root, sources | tools | replay)
-        config_identity = compatibility_key(load(root / CONFIG_NAME))
-        if file_hash(root / CONFIG_NAME) != records[CONFIG_NAME]:
-            raise RuntimeError("configuration changed during manifest capture")
+        config_identity = None
+        if not generic:
+            config_identity = compatibility_key(load(root / CONFIG_NAME))
+            if file_hash(root / CONFIG_NAME) != records[CONFIG_NAME]:
+                raise RuntimeError("configuration changed during manifest capture")
+        environment = runtime(root)
+        if generic:
+            # The verifier may be installed outside the checkout.
+            engine = Path(__file__).resolve().parent
+            environment["engine"] = digest({p.relative_to(engine).as_posix(): file_hash(p)
+                for p in sorted(engine.rglob("*")) if p.is_file() and p.suffix in {".py", ".lean"}})
         return cls(root, MappingProxyType(records), tracked, sources, tools, replay,
-                   MappingProxyType(runtime(root)), config_identity)
+                   MappingProxyType(environment), generic, config_identity)
 
     def select(self, paths):
         return {p: self.files[p] for p in sorted(paths)}
@@ -111,5 +130,5 @@ class InputManifest:
         return digest(self.select(self.source))
 
     def validate_current(self):
-        if InputManifest.capture(self.root) != self:
+        if InputManifest.capture(self.root, generic=self.generic) != self:
             raise RuntimeError("verification input manifest changed")

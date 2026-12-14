@@ -1,7 +1,7 @@
-"""Bounded-concurrency GIR replay; only exact receipt-backed artifacts may be reused."""
+"""Project-independent replay and qualification engine."""
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from graphlib import TopologicalSorter
-from .project import ROOT, Project, imports as parse_imports
+from .project import ROOT, imports as parse_imports
 from .graph import reachable, topological_order, critical_path_weights
 import argparse
 import json
@@ -13,7 +13,6 @@ import re
 import subprocess
 import tempfile
 import time
-from .fixtures import run_fixtures, select_fixtures
 from .inspection import render
 from .axioms import validate as validate_axioms
 from .replay_cache import ReplayCache, Obligations, QualificationTrace, snapshot, digest
@@ -106,7 +105,11 @@ def isolated_env(out, external_path, checked_paths=None):
     return env
 
 
-def main(*, fresh=False, standalone=False):
+def main(*, fresh=False, standalone=False, adapter=None, argv=None):
+    if adapter is None:
+        from .gir_adapter import GIRAdapter
+        adapter = GIRAdapter()
+    root = adapter.root
     started = time.monotonic()
     phase_start = started
     phase_seconds = {}
@@ -118,7 +121,7 @@ def main(*, fresh=False, standalone=False):
         phase_start = now
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cache", type=Path, default=ROOT / ".lake/gir-replay-cache")
+    parser.add_argument("--cache", type=Path, default=adapter.cache)
     parser.add_argument("--fresh", action="store_true", default=fresh,
                         help="ignore receipts but seed the cache after successful replay")
     parser.add_argument("--log-dir", type=Path,
@@ -126,12 +129,12 @@ def main(*, fresh=False, standalone=False):
     parser.add_argument("--evidence-from", type=Path, action="append", default=[],
                         help="read-only qualified replay bank; repeat for independent branches")
     parser.add_argument("--history-limit", type=int,
-                        default=get("replay", "incremental_history_limit" if not fresh and os.environ.get("GITHUB_ACTIONS") == "true" else "history_limit"),
+                        default=1024 if adapter.generic else get("replay", "incremental_history_limit" if not fresh and os.environ.get("GITHUB_ACTIONS") == "true" else "history_limit"),
                         help="maximum historical entries in the writable bank")
-    parser.add_argument("--complexity-out", type=Path,
+    parser.add_argument("--report", "--complexity-out", dest="complexity_out", type=Path,
                         help="export resource data from the checked replay environment")
-    args = parser.parse_args()
-    os.chdir(ROOT)
+    args = parser.parse_args(argv)
+    os.chdir(root)
     if args.history_limit < 0:
         parser.error("--history-limit must be nonnegative")
     if args.log_dir is not None and not standalone:
@@ -139,25 +142,27 @@ def main(*, fresh=False, standalone=False):
     if args.fresh and args.evidence_from:
         parser.error("fresh verification cannot use read-only success evidence")
     if args.complexity_out:
-        from . import complexity
-        revision = complexity.clean_revision()
+        revision = adapter.revision()
         if args.complexity_out.exists():
             raise ValueError("complexity output already exists; choose a new path")
-    jobs = replay_jobs()
+    if adapter.generic or "LEAN_REPLAY_JOBS" in os.environ:
+        jobs = int(os.environ.get("LEAN_REPLAY_JOBS", os.environ.get("GIR_REPLAY_JOBS", min(2, os.cpu_count() or 1))))
+        if jobs < 1:
+            raise ValueError("LEAN_REPLAY_JOBS must be positive")
+    else:
+        jobs = replay_jobs()
     from .input_manifest import InputManifest
-    from .preflight import Preflight
     from .external import Preparation, requested_roots
     from .external_graph import scoped_identities
-    from .build import check as check_dependencies, compile_targets, standalone_targets
+    from .build import check as check_dependencies, compile_targets
 
-    manifest = InputManifest.capture(ROOT)
-    project = Project(manifest=manifest)
+    manifest = InputManifest.capture(root, generic=adapter.generic)
+    project = adapter.project(manifest)
     trace = QualificationTrace()
-    planner = ROOT / "scripts/girtools/lean/ReplayPlan.lean"
+    planner = Path(__file__).resolve().parent / "lean/ReplayPlan.lean"
     obligations = Obligations(directory=args.cache, evidence_from=args.evidence_from,
                               history_limit=args.history_limit, fresh=args.fresh, trace=trace)
-    preflight = Preflight(project, obligations, manifest)
-    preflight.run()
+    adapter.preflight(project, obligations, manifest)
     modules = project.qualification_modules()
     graph = project.graph(modules)
     order = topological_order(graph)
@@ -167,25 +172,25 @@ def main(*, fresh=False, standalone=False):
     # replay. Full qualification retains it, including the Lake log audit.
     durations = {}
     if standalone:
-        with tempfile.TemporaryDirectory(prefix="gir-package-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="lean-package-") as tmp:
             logs = (args.log_dir or Path(tmp)).resolve()
             build_log = logs / "gir-build.log"
-            compile_targets(standalone_targets(), build_log)
-            validate_axioms([build_log])
+            compile_targets(adapter.targets(), build_log, root=root)
+            adapter.validate_package(build_log)
             durations = build_timings(build_log)
         trace.add(digest(["package-acceptance", manifest.tool_key, manifest.source_key]))
     mark("package_acceptance")
 
-    preparation = Preparation(ROOT, requested_roots(modules), fresh=args.fresh)
+    preparation = Preparation(root, requested_roots(modules), fresh=args.fresh)
     preparation.run()
     external_path = subprocess.check_output(
         ["lake", "env", "printenv", "LEAN_PATH"], text=True).strip()
-    check_dependencies(receipts=obligations, context=preflight.tools,
+    check_dependencies(root=root, receipts=obligations, context=manifest.tool_key,
                        observations=preparation.observations)
     sysroot = subprocess.check_output(["lean", "--print-prefix"], text=True).strip()
     checked_paths, search_order = pinned_search_path(
-        ROOT, external_path, preparation.observations, sysroot)
-    external_key = scoped_identities(ROOT, preparation, checked_paths,
+        root, external_path, preparation.observations, sysroot)
+    external_key = scoped_identities(root, preparation, checked_paths,
                                      Path(sysroot) / "lib/lean", search_order)
     # The preparation and resolved root identities are explicit premises.
     # The external graph has already established each compiled closure.
@@ -205,7 +210,7 @@ def main(*, fresh=False, standalone=False):
                         bank=obligations.bank, trace=trace)
     print(f"Replay plan: {len(cache.missing)} fresh / {len(cache.valid)} reused / {len(order)} total", flush=True)
     mark("plan")
-    with tempfile.TemporaryDirectory(prefix="gir-replay-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="lean-replay-") as tmp:
         out = Path(tmp)
         env = isolated_env(out, external_path, checked_paths)
         import threading
@@ -245,9 +250,6 @@ def main(*, fresh=False, standalone=False):
         # Exact auxiliary evidence extends module evidence, not the kernel.
         obligations.bind_objects(cache, graph, out)
 
-        def fixtures():
-            return run_fixtures(env=env, capture=True) or ""
-
         def axiom_audit():
             audit = out / "AuditAxioms.lean"
             audit.write_text(render("axioms", order, order))
@@ -256,25 +258,16 @@ def main(*, fresh=False, standalone=False):
             print(result.stdout, end="", flush=True)
             return result.stdout
 
-        fixture_log = obligations.run("executable-fixtures", [m for m, _ in select_fixtures()], fixtures)
+        fixture_log = adapter.before_audit(obligations, env)
         audit_log = obligations.run("transitive-axioms", order, axiom_audit)
         log = out / "axioms.log"
         log.write_text(fixture_log + "\n" + audit_log)
         validate_axioms([log])
-        def blueprint():
-            result = subprocess.run([sys.executable, str(ROOT / "blueprint/checks/check_declarations.py"),
-                                     "--replay"], env=env, check=True,
-                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-            print(result.stdout, end="", flush=True)
-            return result.stdout
-
-        obligations.run("blueprint-links", ["GIR"], blueprint)
+        adapter.after_audit(obligations, env)
         mark("auxiliary_checks")
         profile = None
         if args.complexity_out:
-            profile = complexity.replay_prepared(env, revision, cache.keys,
-                                                 len(cache.missing), len(cache.valid),
-                                                 obligations=obligations)
+            profile = adapter.report(env, revision, cache, obligations)
             profile["verification"]["policy"] = "full" if standalone else ("fresh" if args.fresh else "incremental")
             profile["verification"]["obligations"] = dict(obligations.results)
             profile["verification"]["external_preparation"] = preparation.result
@@ -306,7 +299,7 @@ def main(*, fresh=False, standalone=False):
                 stream.write("\n")
         if os.getenv("GITHUB_STEP_SUMMARY"):
             with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-                summary.write(f"\n### Actual kernel replay\n\nFresh modules: **{len(cache.missing)}**; reused: **{len(cache.valid)}**; total: **{len(order)}**. All fixtures, axiom audits and blueprint links checked or reused from exact evidence.\n")
+                summary.write(f"\n### Actual kernel replay\n\nFresh modules: **{len(cache.missing)}**; reused: **{len(cache.valid)}**; total: **{len(order)}**. All configured checks and axiom audits checked or reused from exact evidence.\n")
 
 
 if __name__ == "__main__":
