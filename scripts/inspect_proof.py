@@ -13,7 +13,7 @@ def main():
     parser.add_argument("args", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     if args.command == "complexity":
-        return complexity.main(args.args or ["report"])
+        return complexity.main(args.args)
     if args.command == "progress":
         return evidence.main(args.args)
     if args.command == "acceptance-summary":

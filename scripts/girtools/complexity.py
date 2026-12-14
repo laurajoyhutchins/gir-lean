@@ -13,15 +13,18 @@ AXES = (
     "algorithm_time", "algorithm_space", "proof_time",
     "proof_space", "written_representation",
 )
-BASELINE = "0014b7cc7fa2494a7797e7601d33abed5f15b0d6"
+BASELINE = "16348c8ff15d814e56f3bfddd6f55828e8eb159a"
 SOURCES = {
     "GIR/Contract/Specification.lean": "ecbfc15ad646e4674dab961ea7296e64fb9920d6",
-    "GIR/Complexity/Composition/PolyTFinalTheorem.lean": "ddd3a9214c719b9618021febc95198d9c13b55f2",
+    "GIR/Complexity/Composition/PolyTFinalTheorem.lean": "7b43a8278e887a760b5a3b53050472230067d857",
     "GIR/Complexity/Composition/PolyTContractCounter.lean": "ccc7eaa080cec027056abc115c125f57ac9b78ba",
     "GIR/Complexity/Composition/Acceptance.lean": "93c74269c77c27fc7ef380f326eee3fc4c85e3a6",
     "GIR/Complexity/Composition/PolyTUniformHost.lean": "8e2e5e6968f459802aa92e0105e74e326c901473",
-    "GIR/Complexity/Composition/PolyTDFSResources.lean": "dd9abaf99efd68428d98d0bf8e651d124672748d",
-    "GIR/Complexity/Composition/PolyTConcreteLeafResources.lean": "2716c22f17a8ec99eb5f68cd42608e4f96834821",
+    "GIR/Complexity/Composition/PolyTDFSResources.lean": "239982c6aee682f69d4382899278ba412923160b",
+    "GIR/Complexity/Composition/PolyTConcreteLeafResources.lean": "2d812c83759488b11c01f311def3bd7c19b54cc6",
+    "GIR/Complexity/Composition/ConstructiveHost.lean": "59784363f5ab5e8fe6cdf8d02b54bc557d9748f2",
+    "GIR/Complexity/Composition/CompiledStackSpace.lean": "7639d25af47fff3825db1ab2d6fe38e3f933c5fe",
+    "GIR/Complexity/Composition/PolyTWitness.lean": "17c6fd17f5d9e644e27b77157a6c5f5314d4f3ee"
 }
 
 
@@ -50,11 +53,16 @@ def report(ref):
             "status": "source_snapshot_only" if match else "stale",
             "kernel_qualification": "not_checked_by_this_tool",
             "input": "n = declared variables; L = encoded word length; X = n+L+3",
-            "typed_time": "K*X^d*2^(v(n)+h(n))",
-            "typed_state_size": "K*X^d*2^h(n)",
-            "compiled_time": "a*(K+1)^(c+1)*X^((d+1)*(c+1))*2^(v(n)+(c+1)*h(n))",
-            "v": "sparseVisitExponent", "h": "leaf sublinear exponent",
-            "constants": None, "compiled_space": None,
+            "typed_time": "K*X^d*2^H(n)" if match else None,
+            "typed_state_size": "K*X^d*2^G(n)" if match else None,
+            "compiled_time": "a*(K+1)^(c+1)*X^((d+1)*(c+1))*2^(H(n)+c*G(n))" if match else None,
+            "compiled_space": "k*(L+P*T_compiled)" if match else None,
+            "space_kind": "time_derived_stack_cells" if match else None,
+            "independent_compiled_space": None,
+            "constants": None,
+            "witness_status": "concrete_GIR_witness_required",
+            "phase_profile_declaration": "GIR.Complexity.ConstructiveHost.Witness.polynomialProfile" if match else None,
+            "space_profile_declaration": "GIR.Complexity.CompiledStackSpace.profile" if match else None,
             "note": "All formulas describe the baseline source, not tight costs. "
                     "Matching selected anchors does not qualify transitive dependencies.",
         },

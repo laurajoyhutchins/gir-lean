@@ -21,25 +21,31 @@ named comparable scopes. Review incomparable functions instead of ranking them.
 
 ## Initial source inventory
 
-For width-three CNF let X = n+L+3. The typed counter has bounds of the form
-K X^d 2^(v(n)+h(n)) in steps and K X^d 2^h(n) in encoded reachable state,
-where v is the sparsification visit exponent and h is the geographic leaf
-exponent. See `sparsifiedCounter_exact_subexponential` and
-`wordCounter_exact_subexponential_on_width3`. The compiled time bound from
-`host_cost_le` and `accepts_of_runs` is
+For width-three CNF let X = n+L+3. The typed counter has independently
+certified upper bounds K X^d 2^H(n) in steps and K X^d 2^G(n) in encoded
+reachable state, with sublinear H and G. The DFS time exponent includes
+the sparsification visit exponent; the workspace exponent does not.
+See `wordCounter_exact_subexponential_on_width3` and
+`sparsifiedCounter_exact_subexponential`. The compiled time bound is
 
-    a (K+1)^(c+1) X^((d+1)(c+1)) 2^(v(n)+(c+1)h(n)).
+    a (K+1)^(c+1) X^((d+1)(c+1)) 2^(H(n)+c G(n)).
 
-The source does not expose numerical K,d,a,c or a final compiled space
-certificate through this interface. The historical replay is not evidence
-that the current source tree was replayed.
+The generic actual-program stack certificate `prefix_space_bound` gives
+k(L+PT) for a run of at most T compiled steps, k stacks and maximum P pushes
+per statement path. This is a time-derived bound, not an independent
+workspace certificate. Finite control has fixed program-dependent size.
 
-The first optimization investigation should separate actual leaf time and
-space certificates: `denseCounter_exact_subexponential` currently supplies
-the same polynomial F E for both. Sharper independent bounds may reduce the
-compiler time envelope through its space dependence. Distinguish reducing a
-loose bound from changing executable work. Then examine the dense traversal,
-preparation, schedule and compiler constants before optimizing proof resources.
+Use the Lean declarations `ConstructiveHost.Witness.polynomialProfile`
+and `CompiledStackSpace.profile` for phase and resource allowances once
+the concrete GIR compiler witness is instantiated. Do not copy their
+numeric coefficients into Python. The report provides source pointers,
+not generated numeric values or a benchmark. The independent workspace
+experiment is not part of main. A change in a reviewed anchor suppresses
+the old formulas rather than presenting them as current. Matching anchors
+alone does not establish a transitive kernel replay.
+
+Prioritize concrete witness instantiation and measurement of the dominant
+operations before tightening further upper envelopes.
 
 ## Commands
 

@@ -40,19 +40,33 @@ def foldl {l : α → List ε} {a : α → γ} {g : α → γ → ε → γ} (hl
       (prodMk (fst (snd id')) (prodMk (snd (snd id')) (fst id'))))
   let h0 : PolyTWitness fun x => (l x, (x, a x)) := prodMk hl (prodMk id' ha)
   let h1 : PolyTWitness fun s : α × γ => s.2 := snd id'
-  obtain ⟨P, t, htp, htm, hP, -⟩ := hh.elim
-  obtain ⟨Q, q, hqp, hqm, hQ, hQl⟩ := h0.elim
-  obtain ⟨Z, z, hzp, hzm, hZ, -⟩ := h1.elim
+  let P := hh.deferred
+  let Q := h0.deferred
+  let Z := h1.deferred
+  let t := hh.timeBound
+  let q := h0.outputBound
+  let u := h0.timeBound
+  let z := h1.timeBound
+  let htp := hh.timePolynomial
+  let hqp := h0.outputPolynomial
+  let hup := h0.timePolynomial
+  let hzp := h1.timePolynomial
+  let htm := resourceMonomial_mono hh.timeParameters
+  let hzm := resourceMonomial_mono h1.timeParameters
+  let hP := hh.runsSeparate
+  let hQ := h0.runsSeparate
+  let hZ := h1.runsSeparate
+  let hQl := h0.lengthSeparate
   refine PolyTWitness.ofDeferred (((Q.seq (DeferredFrag.ofFrag unconsF)).seq (deferredFoldLoop P)).seq Z)
-    (t := fun n => q n + (2 * q n + 6) + (q n * PolyT.roundT t (q n) (n + tB n + 2) + 1) + z (n + tB n + 2)) (s := tB)
+    (t := fun n => u n + (2 * q n + 6) + (q n * PolyT.roundT t (q n) (n + tB n + 2) + 1) + z (n + tB n + 2)) (s := tB)
     ?_ htB (fun x M A B N => ?_) (fun x => by simpa using hB x (l x).length)
   · unfold PolyT.roundT
     let hb : PBWitness fun n => n + tB n + 2 := (PBWitness.id'.add htB).add (PBWitness.const 2)
-    exact (((hqp.add (((PBWitness.const 2).mul hqp).add (PBWitness.const 6))).add ((hqp.mul (((((PBWitness.const 6).mul hqp).add
+    exact (((hup.add (((PBWitness.const 2).mul hqp).add (PBWitness.const 6))).add ((hqp.mul (((((PBWitness.const 6).mul hqp).add
       ((PBWitness.const 2).mul hb)).add (PBWitness.const 12)).add (htp.comp ((hqp.add hb).add (PBWitness.const 2))))).add (PBWitness.const 1)))).add
       (hzp.comp hb)
-  · simp only [DeferredFrag.force_seq, DeferredFrag.force_ofFrag, deferredFoldLoop_force]
-    have hlen := hQl x
+  · simp only [P,Q,Z,DeferredFrag.force_seq, DeferredFrag.force_ofFrag, deferredFoldLoop_force]
+    have hlen : len (l x, (x,a x)) ≤ q (len x) := hQl x
     rw [len_pair, len_pair] at hlen
     have c1 := hQ x M A B N
     have c2 := unconsF_within (Enc.toV (l x)) (Enc.toV (x, a x)) M A B N
@@ -74,6 +88,7 @@ def foldl {l : α → List ε} {a : α → γ} {g : α → γ → ε → γ} (hl
         q (len x) * PolyT.roundT t (q (len x)) (len x + tB (len x) + 2) :=
       Nat.mul_le_mul_right _ ((length_le_len _).trans (by omega))
     rw [e1, e2, len_pair]
+    dsimp only [t,q,u,z,timeBound,outputBound] at hlen e3 e4 ⊢
     omega
 
 /-- The fold when every step adds at most b(len x) to the length, b a polynomial bound. -/
@@ -82,8 +97,12 @@ def foldl_add {l : α → List ε} {a : α → γ} {g : α → γ → ε → γ}
     {b : Nat → Nat} (hb : PBWitness b)
     (hB : ∀ x c, ∀ e ∈ l x, len (g x c e) ≤ len c + b (len x)) :
     PolyTWitness (fun x => (l x).foldl (g x) (a x)) := by
-  obtain ⟨-, tl, htl, -, -, hll⟩ := hl.elim
-  obtain ⟨-, ta, hta, -, -, hla⟩ := ha.elim
+  let tl := hl.outputBound
+  let ta := ha.outputBound
+  let htl := hl.outputPolynomial
+  let hta := ha.outputPolynomial
+  let hll := hl.lengthSeparate
+  let hla := ha.lengthSeparate
   refine foldl hl ha hg (hta.add (htl.mul hb)) (fun x k => ?_)
   have key : ∀ (r : List ε) (c : γ), (∀ e ∈ r, e ∈ l x) → len (r.foldl (g x) c) ≤ len c + r.length * b (len x) := by
     intro r
@@ -98,7 +117,7 @@ def foldl_add {l : α → List ε} {a : α → γ} {g : α → γ → ε → γ}
   have h1 := key ((l x).take k) (a x) fun e he => List.mem_of_mem_take he
   have h2 : ((l x).take k).length * b (len x) ≤ tl (len x) * b (len x) :=
     Nat.mul_le_mul_right _ (((List.length_take_le' _ _).trans (length_le_len _)).trans (hll x))
-  have h3 := hla x
+  have h3 : len (a x) ≤ ta (len x) := hla x
   change _ ≤ ta (len x) + tl (len x) * b (len x)
   omega
 

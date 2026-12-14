@@ -17,3 +17,11 @@ private def check (p : Prepared) (c fuel : Nat) : IO Unit := do
   check (directPrepared 2 1 2 []) 0 20000
   check (prepare (place 2 1 2 [[0],[1]]) 0 [[(0,true)],[(1,false)]]) 1 200000
   IO.println "4 complete prepared counter versus original signed traversal fixtures passed"
+
+-- Regression: the derived resource composition agrees with the existing
+-- executable's four nested cursor constructors.
+example (p : PreparedOutput) (b : Budget) :
+    totalBudget p b = choiceBudget p (axisBudget p (choiceBudget p (maskBudget p b))) := rfl
+
+example : preparedTimeDegree = 8 := rfl
+example : preparedTimeCoefficient = 40372 := rfl

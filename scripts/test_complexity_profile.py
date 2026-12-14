@@ -59,7 +59,21 @@ class ComplexityPolicyTests(unittest.TestCase):
 
     def test_changed_anchors_mark_stale(self):
         with patch.object(c, "git", return_value="changed"):
-            self.assertEqual(c.report("HEAD")["symbolic_bound"]["status"], "stale")
+            bound = c.report("HEAD")["symbolic_bound"]
+            self.assertEqual(bound["status"], "stale")
+            for key in ("typed_time", "typed_state_size", "compiled_time",
+                        "compiled_space", "phase_profile_declaration"):
+                self.assertIsNone(bound[key])
+
+    def test_space_is_not_independent(self):
+        def fake_git(*args):
+            target = args[-1]
+            return c.BASELINE if target.endswith("^{commit}") else c.SOURCES[target.split(":", 1)[1]]
+        with patch.object(c, "git", side_effect=fake_git):
+            bound = c.report("HEAD")["symbolic_bound"]
+        self.assertEqual(bound["space_kind"], "time_derived_stack_cells")
+        self.assertIsNone(bound["independent_compiled_space"])
+        self.assertIsNone(bound["constants"])
 
 
 if __name__ == "__main__":
