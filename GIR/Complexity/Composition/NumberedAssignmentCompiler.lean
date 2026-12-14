@@ -12,11 +12,11 @@ open NumberedPolyTWitness
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-@[numbered_witness] def data_numbered : NumberedPolyTWitness data := by unfold data; exact NumberedPolyTWitness.id'.fst.fst.fst.fst.fst
+def data_numbered : NumberedPolyTWitness data := by unfold data; exact NumberedPolyTWitness.id'.fst.fst.fst.fst.fst
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-@[numbered_witness] def unpackData_numbered : NumberedPolyTWitness unpackData := by
+def unpackData_numbered : NumberedPolyTWitness unpackData := by
   unfold unpackData
   let h : NumberedPolyTWitness (fun p : PreparedData × List Nat => p.2.map Int.ofNat) :=
     NumberedPolyTWitness.map (f := fun (_ : PreparedData × List Nat) (j : Nat) => Int.ofNat j) (NumberedPolyTWitness.natCast (NumberedPolyTWitness.id'.snd : NumberedPolyTWitness (fun p : (PreparedData × List Nat) × Nat => p.2))) NumberedPolyTWitness.id'.snd
@@ -25,13 +25,13 @@ set_option maxRecDepth 4096 in
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-@[numbered_witness] def etaData_numbered : NumberedPolyTWitness etaData := by
+def etaData_numbered : NumberedPolyTWitness etaData := by
   unfold etaData
   numbered_fun
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-@[numbered_witness] def gammaData_numbered : NumberedPolyTWitness gammaData := by
+def gammaData_numbered : NumberedPolyTWitness gammaData := by
   unfold gammaData
   numbered_fun
 
