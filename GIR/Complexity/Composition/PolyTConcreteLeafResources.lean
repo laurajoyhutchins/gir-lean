@@ -105,8 +105,16 @@ theorem geographicLeaf_exact_subexponential (C : Nat) :
       originalVariableCount leafInputBase :=
   leaf_exact_subexponential_of_dense_bound preparedCounter C (denseCounter_exact_subexponential C)
 
+/-- Independent exponents for the same complete geographic leaf. -/
+theorem geographicLeaf_exact_subexponential_split (C : Nat) :
+    ExactSubexponentialTimeSpaceOn geographicLeaf (AdmittedTerminal C) id leafModelCount
+      originalVariableCount leafInputBase :=
+  leaf_exact_subexponential_of_dense_bound_split preparedCounter C
+    (denseCounter_exact_subexponential_split C)
+
 #print axioms occurrence_models_eq_modelCount
 #print axioms denseCounter_exact_subexponential_split
 #print axioms denseCounter_exact_subexponential
 #print axioms geographicLeaf_exact_subexponential
+#print axioms geographicLeaf_exact_subexponential_split
 end GIR.Complexity.PolyTLeafRun
