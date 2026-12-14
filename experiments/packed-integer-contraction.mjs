@@ -44,6 +44,29 @@ function packedKernel(R, a, cap, mass) {
     readout:z=>decode(z).reduce((v,c,k)=>owns(k)?v+c:v,0n)};
 }
 
+function guardedKernel(a, cap, mass) {
+  const R=2*cap+3, K=packedKernel(R,a,cap,mass), bits=BigInt(K.bits);
+  const project=e=>e.map((x,j)=>j<a?Math.min(x,cap+1):x);
+  const encode=p=>K.encode(p.map(([e,c])=>[project(e),c]));
+  const target=k=>{
+    let out=0,w=1;
+    for(let j=0;j<a;j++,w*=R,k=Math.floor(k/R))
+      out+=Math.min(k%R,cap+1)*w;
+    return out+k*w;
+  };
+  const mul=(x,y)=>{
+    const raw=K.decode(K.mul(x,y)), folded=new Map();
+    for(let k=0;k<raw.length;k++)if(raw[k]!==0n){
+      const i=target(k);
+      folded.set(i,(folded.get(i)||0n)+raw[k]);
+    }
+    let z=0n;
+    for(const [i,c] of folded)z=K.add(z,c<<(bits*BigInt(i)));
+    return z;
+  };
+  return {...K,encode,mul,project};
+}
+
 function runExperiment() {
   let seed=0x35c19f;
   const rand=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return (seed>>>8)%n};
@@ -56,7 +79,7 @@ function runExperiment() {
     return [...m].filter(([,c])=>c!==0n).map(([k,c])=>[k.split(",").map(Number),c]);
   };
   const product=(p,q)=>canonical(p.flatMap(([e,c])=>q.map(([f,d])=>[e.map((x,j)=>x+f[j]),c*d])));
-  let cases=0, coefficients=0, nonfirst=0, maxRatio=0, maxCells=0;
+  let cases=0, coefficients=0, nonfirst=0, maxRatio=0, maxCells=0, guardCoefficients=0, maxGuardRatio=0;
   const check=(factors,width,cap)=>{
     const D=factors.reduce((z,p)=>z+degree(p),0);
     const M=factors.reduce((z,p)=>z*(mass(p)>0n?mass(p):1n),1n);
@@ -73,6 +96,14 @@ function runExperiment() {
       }
       const got=K.decode(z);
       if(got.some((x,i)=>x!==exact[i])) throw Error("coefficient mismatch");
+      const G=guardedKernel(a,cap,M);
+      const gz=factors.reduce((v,p)=>G.mul(v,G.encode(p)),1n);
+      const gref=Array(G.cells).fill(0n);
+      for(const [e,c] of full)if(e[a]<=cap)gref[G.rank(G.project(e))]+=c;
+      if(G.decode(gz).some((x,i)=>x!==gref[i]))throw Error("guarded coefficient mismatch");
+      if(G.readout(gz)!==expected)throw Error("guarded ownership mismatch");
+      guardCoefficients+=G.cells;
+      maxGuardRatio=Math.max(maxGuardRatio,G.cells/((cap+1)*(cap+2)**a));
       const actual=K.readout(z);
       if(actual!==expected) throw Error("ownership mismatch");
       if(a>0 && expected!==0n) nonfirst++;
@@ -96,7 +127,7 @@ function runExperiment() {
     }));
     check(factors,w,cap);
   }
-  return {products:1003,axisContractions:cases,coefficientsChecked:coefficients,nonfirstNonzero:nonfirst,maxCells,maxPackedToQuotientCells:maxRatio};
+  return {products:1003,axisContractions:cases,coefficientsChecked:coefficients,nonfirstNonzero:nonfirst,maxCells,maxPackedToQuotientCells:maxRatio,guardCoefficients,maxGuardToQuotientCells:maxGuardRatio};
 }
 
 console.log(JSON.stringify(runExperiment(),null,2));
