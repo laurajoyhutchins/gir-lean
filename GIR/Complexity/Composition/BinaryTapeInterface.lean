@@ -158,10 +158,8 @@ private theorem lift_finish (P : Program) (b : Bool)
     have hb : ((Tape.mk₁ (tapeOutput P [b])).head.2 P.toFinTM2.k₁).getD false = b := by
       change (Function.update (fun _ => none) P.toFinTM2.k₁ (some b)
         P.toFinTM2.k₁).getD false = b
-      rw [Function.update_self]
-      rfl
-    simp only [TM0.step,liftCfg,binaryTapeMachine,hq,he,Option.map_some,hb]
-    rfl
+      rw [Function.update_self] <;> rfl
+    simp only [TM0.step,liftCfg,binaryTapeMachine,hq,he,Option.map_some,hb] <;> rfl
 
 /-- An actual halted single-tape computation on ordinary binary input,
 with one ordinary output bit and no hidden decoding operation. -/
@@ -228,6 +226,55 @@ theorem exists_binaryTape_decider_all_rates :
     K*(n+2)^d*2^(H n)+2 = K*X+2 := by dsimp [X]; ring
     _ ≤ K*X+2*X := Nat.add_le_add_left (by omega) _
     _ = (K+2)*(n+2)^d*2^(H n) := by dsimp [X]; ring
+
+/-- A conventional finite deterministic single-tape machine, independent
+of the GIR program and the simulator's representation. The input alphabet
+has two distinct nonblank symbols; the work alphabet may be larger. -/
+structure BinaryTM where
+  alphabet : Type
+  state : Type
+  [alphabetFintype : Fintype alphabet]
+  [stateFintype : Fintype state]
+  [alphabetInhabited : Inhabited alphabet]
+  [stateInhabited : Inhabited state]
+  bit : Bool → alphabet
+  bit_injective : Function.Injective bit
+  bit_ne_blank : ∀ b, bit b ≠ default
+  transition : TM0.Machine alphabet state
+
+attribute [instance] BinaryTM.alphabetFintype BinaryTM.stateFintype
+  BinaryTM.alphabetInhabited BinaryTM.stateInhabited
+
+/-- The machine starts at the first ordinary input symbol on an otherwise
+blank tape and halts with exactly one output symbol under its head. -/
+def BinaryTM.HaltsWithin (M : BinaryTM) (w : Word) (b : Bool) (T : Nat) : Prop :=
+  ∃ c : TM0.Cfg M.alphabet M.state,
+    Nonempty (StateTransition.EvalsToInTime (TM0.step M.transition)
+      (TM0.init (w.map M.bit)) (some c) T) ∧
+    TM0.step M.transition c = none ∧
+    c.Tape = Tape.mk₁ [M.bit b]
+
+/-- Conventional machine existence, with no GIR-specific machine type or
+encoding adapter in the statement. The same finite machine is chosen
+before every positive real rate. -/
+theorem exists_subexponential_decideSAT_singleTape :
+    ∃ M : BinaryTM, ∀ δ : ℝ, 0 < δ → ∃ A : Nat,
+      ∀ n (φ : Sat3.CNF n), Sat3.Is3CNF φ →
+        ∃ b : Bool, (b = true ↔ Sat3.Satisfiable φ) ∧
+          M.HaltsWithin (Sat3.enc φ) b ⌊(A : ℝ)*(2 : ℝ)^(δ*n)⌋₊ := by
+  obtain ⟨P,⟨hΓ⟩,⟨hQ⟩,hinj,hblank,hr⟩ := exists_binaryTape_decider_all_rates
+  letI : Fintype (TapeAlphabet P) := hΓ
+  letI : Fintype (BinaryTapeState P) := hQ
+  let M : BinaryTM := {
+    alphabet := TapeAlphabet P
+    state := BinaryTapeState P
+    bit := rawBit P
+    bit_injective := hinj
+    bit_ne_blank := hblank
+    transition := binaryTapeMachine P }
+  exact ⟨M,hr⟩
+
+#print axioms exists_subexponential_decideSAT_singleTape
 
 #print axioms binaryTapeHaltsWithin_of_tapeHaltsWithin
 #print axioms exists_binaryTape_decider_all_rates
