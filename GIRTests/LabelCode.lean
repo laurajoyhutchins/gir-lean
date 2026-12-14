@@ -23,15 +23,14 @@ private def haltProgram : GIR.Contract.V1.Program where
 #guard GIR.Complexity.FiniteReplay.run haltProgram [] 2 == some (1, [])
 
 private def skip2 : Host.FrIO := Host.skip.seq Host.skip
-private def skip2Labels : LabelCode skip2.Λ := sum unit unit
-private def skip2Program := program skip2 skip2Labels
+private def skip2Program := ContractMachine.program skip2
 
-#guard skip2Labels.count == 2
-#guard (skip2Labels.equiv (.inl () : skip2.Λ)).val == 0
-#guard (skip2Labels.equiv (.inr () : skip2.Λ)).val == 1
+#guard skip2.code.count == 2
+#guard (skip2.code.equiv (.inl () : skip2.Λ)).val == 0
+#guard (skip2.code.equiv (.inr () : skip2.Λ)).val == 1
 #guard skip2Program.labelMax == 1
-#guard prologue.count == 5
-#guard output.count == 4
+#guard Host.prologue.code.count == 5
+#guard WordOutput.output.code.count == 4
 
 private def replay : IO Unit := do
   let P := skip2Program

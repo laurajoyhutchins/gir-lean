@@ -31,6 +31,8 @@ run_cmd do
   let roots : Array Name := #[
     `Groundwork.TM.LabelCode,
     `Groundwork.TM.LabelCode.sum,
+    `Groundwork.TM.ContractMachine.program,
+    `Groundwork.TM.ContractMachine.program_halts,
     `Groundwork.TM.Frag,
     `Groundwork.TM.Frag.seq,
     `Groundwork.TM.DeferredFrag.force,

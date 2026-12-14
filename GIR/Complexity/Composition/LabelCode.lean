@@ -1,8 +1,7 @@
 import GIR.Complexity.Composition.ContractMachine
 import Mathlib.Logic.Equiv.Fin.Basic
 
-/-! Assign contiguous label intervals by fragment composition. No Fintype
-enumeration or classical equivalence is used to construct these codes. -/
+/-! Lower intrinsically numbered fragments to the explicit execution contract. -/
 namespace Groundwork.TM
 open Turing
 
@@ -13,47 +12,20 @@ def positive {A : Type} (a : LabelCode A) (entry : A) :
     A ≃ Fin (a.count - 1 + 1) :=
   a.equiv.trans (finCongr (by have h := (a.equiv entry).isLt; omega))
 
-variable {K : Type} [DecidableEq K] {Γ : K → Type} {σ : Type}
+end LabelCode
 
-def seq {P Q : Frag Γ σ} (p : LabelCode P.Λ) (q : LabelCode Q.Λ) :
-    LabelCode (P.seq Q).Λ := sum p q
+namespace ContractMachine
 
-def branch {P Q : Frag Γ σ} (head : TM2.Stmt Γ Bool σ)
-    (p : LabelCode P.Λ) (q : LabelCode Q.Λ) :
-    LabelCode (Frag.branch head P Q).Λ := sum unit (sum p q)
-
-def loop {B : Frag Γ σ} (head : TM2.Stmt Γ Unit σ) (b : LabelCode B.Λ) :
-    LabelCode (Frag.loop head B).Λ := sum unit b
-
-def ofStmt (q : TM2.Stmt Γ Empty σ) : LabelCode (Frag.ofStmt q).Λ := unit
-
-def io {P : Fr} (p : LabelCode P.Λ) : LabelCode P.io.Λ := p
-
-def dup : LabelCode dupF.Λ := sum (sum move move) move
-
-def prologue : LabelCode Host.prologue.Λ :=
-  sum (sum (sum unit unit) unit) (sum unit unit)
-
-def output : LabelCode WordOutput.output.Λ :=
-  sum (sum unit unit) (sum unit unit)
-
-/-- The label tree of the existing result host, using exactly its original
-sequence, loop and I/O lifting constructors. -/
-def resultHost {Pi Ps Po Pr : Fr} (i : LabelCode Pi.Λ) (s : LabelCode Ps.Λ)
-    (o : LabelCode Po.Λ) (r : LabelCode Pr.Λ) :
-    LabelCode (ResultHost.prog Pi Ps Po Pr).Λ :=
-  sum (sum (sum (sum prologue (sum i (sum dup o)))
-    (sum unit (sum s (sum dup o)))) r) unit
-
-def program (H : Host.FrIO) (code : LabelCode H.Λ) :
+/-- Lower the fragment using its own canonical label numbering. -/
+def program (H : Host.FrIO) :
     GIR.Contract.V1.Program :=
-  ContractMachine.numberedConstructive H (code.positive H.entry)
+  numberedConstructive H (H.code.positive H.entry)
 
-theorem program_halts (H : Host.FrIO) (code : LabelCode H.Λ)
+theorem program_halts (H : Host.FrIO)
     (x y : List Bool) (t : Nat)
     (h : H.Within (withIO x (st [] [] [] [])) t (withIO y (st [] [] [] []))) :
-    GIR.Contract.V1.HaltsWithin (program H code) x y t :=
-  ContractMachine.halts_within_constructive H (code.positive H.entry) x y t h
+    GIR.Contract.V1.HaltsWithin (program H) x y t :=
+  halts_within_constructive H (H.code.positive H.entry) x y t h
 
-end LabelCode
+end ContractMachine
 end Groundwork.TM

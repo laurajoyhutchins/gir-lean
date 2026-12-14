@@ -44,14 +44,10 @@ def host {M : Stepped Word Word} (w : Witness M) : FrIO := by
   letI : Enc M.σ := w.enc
   exact ResultHost.prog w.init.fragment w.step.fragment w.marker.fragment w.result.fragment
 
-def hostLabels {M : Stepped Word Word} (w : Witness M) : LabelCode (host w).Λ :=
-  (host w).code
-
 /-- Data-only compilation: no evaluation of a resource coefficient is
 needed to obtain the finite program. -/
 def program {M : Stepped Word Word} (w : Witness M) : Program :=
-  LabelCode.program ((host w).seq WordOutput.output)
-    ((host w).seq WordOutput.output).code
+  ContractMachine.program ((host w).seq WordOutput.output)
 
 /-- Resource functions for the actual host fragments. The fixed cost
 includes initialization and result extraction, but not final word readout.
@@ -269,7 +265,7 @@ theorem program_within_derived {M : Stepped Word Word} (w : Witness M)
   obtain ⟨hr,hlen⟩ := host_within_derived w x T S b h
   have ho := WordOutput.output_within (wd (some b))
   rw [WordOutput.digits_some] at ho
-  apply LabelCode.program_halts
+  apply ContractMachine.program_halts
   apply (hr.seq ho).mono
   unfold HostResources.programTime
   omega
@@ -285,7 +281,7 @@ theorem program_within {M : Stepped Word Word} (w : Witness M) :
   obtain ⟨hr, hlen⟩ := hc x T S b h
   have ho := WordOutput.output_within (wd (some b))
   rw [WordOutput.digits_some] at ho
-  apply LabelCode.program_halts
+  apply ContractMachine.program_halts
   apply (hr.seq ho).mono
   let X := x.length+S+1
   have hx : 0 < X := by dsimp [X]; omega
