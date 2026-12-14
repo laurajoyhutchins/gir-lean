@@ -74,111 +74,51 @@ def foldr_add {l : α → List ε} {a : α → γ} {g : α → ε → γ → γ}
       hb (fun x c e he => hB x c e (List.mem_reverse.1 he))
   exact h.congr fun x => by rw [List.foldl_reverse]
 
+/-- Interpret the shared list-closure recipes using the existing primitives. -/
+def listWitnessAlgebra : ListWitnessAlgebra @NumberedPolyTWitness where
+  id' := @NumberedPolyTWitness.id'
+  const := @NumberedPolyTWitness.const
+  fst := @NumberedPolyTWitness.fst
+  snd := @NumberedPolyTWitness.snd
+  comp₂ := @NumberedPolyTWitness.comp₂
+  congr := @NumberedPolyTWitness.congr
+  cons' := @NumberedPolyTWitness.cons'
+  cond' := @NumberedPolyTWitness.cond'
+  and' := @NumberedPolyTWitness.and'
+  or' := @NumberedPolyTWitness.or'
+  some' := @NumberedPolyTWitness.some'
+  append := @NumberedPolyTWitness.append
+  optionElim := @NumberedPolyTWitness.optionElim
+  len_bound := @NumberedPolyTWitness.len_bound
+  len_bound_mem := @NumberedPolyTWitness.len_bound_mem
+  foldr_add := @NumberedPolyTWitness.foldr_add
+
 def map {f : α → β → γ} {l : α → List β} (hf : NumberedPolyTWitness fun p : α × β => f p.1 p.2) (hl : NumberedPolyTWitness l) :
-    NumberedPolyTWitness (fun x => (l x).map (f x)) := by
-  obtain ⟨b, hb, hfb⟩ := len_bound_mem hf hl
-  let h : NumberedPolyTWitness (fun x => (l x).foldr (fun e c => f x e :: c) []) := by
-    refine foldr_add (g := fun x e c => f x e :: c) hl (const [])
-      (cons' (comp₂ hf (fst id') (fst (snd id'))) (snd (snd id'))) (hb.add (PBWitness.const 2)) ?_
-    intro x c e he
-    have := hfb x e he
-    simp only [len_cons]
-    omega
-  exact h.congr fun x => by induction l x with
-    | nil => rfl
-    | cons e r ih => simp [ih]
+    NumberedPolyTWitness (fun x => (l x).map (f x)) :=
+  ListWitnessAlgebra.map listWitnessAlgebra hf hl
 
 def filter {f : α → β → Bool} {l : α → List β} (hf : NumberedPolyTWitness fun p : α × β => f p.1 p.2) (hl : NumberedPolyTWitness l) :
-    NumberedPolyTWitness (fun x => (l x).filter (f x)) := by
-  obtain ⟨s, hs, _, hls⟩ := len_bound hl
-  let h : NumberedPolyTWitness (fun x => (l x).foldr (fun e c => bif f x e then e :: c else c) []) := by
-    refine foldr_add (g := fun x e c => bif f x e then e :: c else c) hl (const [])
-      (cond' (comp₂ hf (fst id') (fst (snd id'))) (cons' (fst (snd id')) (snd (snd id'))) (snd (snd id')))
-      (hs.add (PBWitness.const 2)) ?_
-    intro x c e he
-    have := (len_le_of_mem he).trans (hls x)
-    cases f x e
-    · simp
-    · simp only [Bool.cond_true, len_cons]
-      omega
-  exact h.congr fun x => by induction l x with
-    | nil => rfl
-    | cons e r ih =>
-      rw [List.foldr_cons, ih]
-      cases hfe : f x e <;> simp [hfe]
+    NumberedPolyTWitness (fun x => (l x).filter (f x)) :=
+  ListWitnessAlgebra.filter listWitnessAlgebra hf hl
 
 def all {f : α → β → Bool} {l : α → List β} (hf : NumberedPolyTWitness fun p : α × β => f p.1 p.2) (hl : NumberedPolyTWitness l) :
-    NumberedPolyTWitness (fun x => (l x).all (f x)) := by
-  let h : NumberedPolyTWitness (fun x => (l x).foldr (fun e c => f x e && c) true) := by
-    refine foldr_add (g := fun x e c => f x e && c) hl (const true)
-      (and' (comp₂ hf (fst id') (fst (snd id'))) (snd (snd id'))) (PBWitness.const 0) ?_
-    intro x c e _
-    simp [len_bool]
-  exact h.congr fun x => by induction l x with
-    | nil => rfl
-    | cons e r ih => simp [ih]
+    NumberedPolyTWitness (fun x => (l x).all (f x)) :=
+  ListWitnessAlgebra.all listWitnessAlgebra hf hl
 
 def any {f : α → β → Bool} {l : α → List β} (hf : NumberedPolyTWitness fun p : α × β => f p.1 p.2) (hl : NumberedPolyTWitness l) :
-    NumberedPolyTWitness (fun x => (l x).any (f x)) := by
-  let h : NumberedPolyTWitness (fun x => (l x).foldr (fun e c => f x e || c) false) := by
-    refine foldr_add (g := fun x e c => f x e || c) hl (const false)
-      (or' (comp₂ hf (fst id') (fst (snd id'))) (snd (snd id'))) (PBWitness.const 0) ?_
-    intro x c e _
-    simp [len_bool]
-  exact h.congr fun x => by induction l x with
-    | nil => rfl
-    | cons e r ih => simp [ih]
+    NumberedPolyTWitness (fun x => (l x).any (f x)) :=
+  ListWitnessAlgebra.any listWitnessAlgebra hf hl
 
 def flatMap {f : α → β → List γ} {l : α → List β} (hf : NumberedPolyTWitness fun p : α × β => f p.1 p.2) (hl : NumberedPolyTWitness l) :
-    NumberedPolyTWitness (fun x => (l x).flatMap (f x)) := by
-  obtain ⟨b, hb, hfb⟩ := len_bound_mem hf hl
-  let h : NumberedPolyTWitness (fun x => (l x).foldr (fun e c => f x e ++ c) []) := by
-    refine foldr_add (g := fun x e c => f x e ++ c) hl (const [])
-      (append (comp₂ hf (fst id') (fst (snd id'))) (snd (snd id'))) hb ?_
-    intro x c e he
-    have := hfb x e he
-    have := len_append (f x e) c
-    omega
-  exact h.congr fun x => by induction l x with
-    | nil => rfl
-    | cons e r ih => simp [ih]
+    NumberedPolyTWitness (fun x => (l x).flatMap (f x)) :=
+  ListWitnessAlgebra.flatMap listWitnessAlgebra hf hl
 
 def filterMap {f : α → β → Option γ} {l : α → List β} (hf : NumberedPolyTWitness fun p : α × β => f p.1 p.2) (hl : NumberedPolyTWitness l) :
-    NumberedPolyTWitness (fun x => (l x).filterMap (f x)) := by
-  obtain ⟨b, hb, hfb⟩ := len_bound_mem hf hl
-  let h : NumberedPolyTWitness (fun x => (l x).foldr (fun e c => (f x e).elim c fun y => y :: c) []) := by
-    refine foldr_add (g := fun x e c => (f x e).elim c fun y => y :: c) hl (const [])
-      (optionElim (f := fun (p : α × β × List γ) y => y :: p.2.2) (comp₂ hf (fst id') (fst (snd id'))) (snd (snd id'))
-        (cons' (snd id') (snd (snd (fst id'))))) hb ?_
-    intro x c e he
-    have := hfb x e he
-    cases hfe : f x e with
-    | none => simp
-    | some y =>
-      rw [hfe, len_some] at this
-      simp only [Option.elim_some, len_cons]
-      omega
-  exact h.congr fun x => by induction l x with
-    | nil => rfl
-    | cons e r ih => cases hfe : f x e <;> simp [ih, hfe]
+    NumberedPolyTWitness (fun x => (l x).filterMap (f x)) :=
+  ListWitnessAlgebra.filterMap listWitnessAlgebra hf hl
 
 def find? {f : α → β → Bool} {l : α → List β} (hf : NumberedPolyTWitness fun p : α × β => f p.1 p.2) (hl : NumberedPolyTWitness l) :
-    NumberedPolyTWitness (fun x => (l x).find? (f x)) := by
-  obtain ⟨s, hs, _, hls⟩ := len_bound hl
-  let h : NumberedPolyTWitness (fun x => (l x).foldr (fun e c => bif f x e then some e else c) none) := by
-    refine foldr_add (g := fun x e c => bif f x e then some e else c) hl (const none)
-      (cond' (comp₂ hf (fst id') (fst (snd id'))) (some' (fst (snd id'))) (snd (snd id')))
-      (hs.add (PBWitness.const 4)) ?_
-    intro x c e he
-    have := (len_le_of_mem he).trans (hls x)
-    cases f x e
-    · simp
-    · simp only [Bool.cond_true, len_some]
-      omega
-  exact h.congr fun x => by induction l x with
-    | nil => rfl
-    | cons e r ih =>
-      rw [List.foldr_cons, ih]
-      cases hfe : f x e <;> simp [hfe]
+    NumberedPolyTWitness (fun x => (l x).find? (f x)) :=
+  ListWitnessAlgebra.find? listWitnessAlgebra hf hl
 
 end Groundwork.NumberedPolyTWitness
