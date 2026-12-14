@@ -451,10 +451,10 @@ theorem preparedCounter_runs_with_increment (P : Nat → Nat) (hP : IncrementBou
       (countWithScheme (GIR.Geography.preparedView p) c).toNat := by
   have h (p : GIR.Geography.Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask) (N : Nat)
       (hn : p.keys.Nodup) (hk : ∀ u ∈ p.keys, weight u ≤ p.d)
-      (hd : DimensionBound (((((encodePrepared p,c),e),i),g),m) N) :
-      PolyTContractionRun.machine.Runs (((((encodePrepared p,c),e),i),g),m)
-        (contractionTimeBound N) (runBudget P N) (specification p c (((((encodePrepared p,c),e),i),g),m)) ∧
-      len (specification p c (((((encodePrepared p,c),e),i),g),m)) ≤ runBudget P N := by
+      (hd : DimensionBound (((((PolyTPreparationRun.encodePrepared p,c),e),i),g),m) N) :
+      PolyTContractionRun.machine.Runs (((((PolyTPreparationRun.encodePrepared p,c),e),i),g),m)
+        (contractionTimeBound N) (runBudget P N) (specification p c (((((PolyTPreparationRun.encodePrepared p,c),e),i),g),m)) ∧
+      len (specification p c (((((PolyTPreparationRun.encodePrepared p,c),e),i),g),m)) ≤ runBudget P N := by
     obtain ⟨hx,hy,ha,hs,hc,hcl⟩ := hd
     exact contraction_runs_with_increment P hP p c e g i m N N N hn hk ⟨hx,hy,ha,hs,hc,hcl⟩ ha hc
       (fun j hj => by have h' := hcl j hj; dsimp only at h'; omega)

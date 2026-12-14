@@ -1,5 +1,5 @@
 import GIR.Complexity.Composition.NumberedAssignmentCompiler
-import GIR.Complexity.Composition.PolyTPreparedDimensions
+import GIR.Complexity.Composition.PolyTConcreteLeafResources
 
 /-! Closed data-valued compiler for the existing GIR word counter.
 No executable transition is obtained from a choice of a propositional witness. -/
@@ -33,6 +33,23 @@ theorem concretePreparedCounter_runs (p : GIR.Geography.Prepared) (c E : Nat)
     (PolyTContractionRun.incrementAllowance_sound PolyTAssignmentFactors.assignmentStep_numbered.witness)
     p c E hn hk hd
 
+open PolyTLeafRun PolyTOccurrenceRun in
+/-- The scheduled leaf now consumes the independent storage degree. -/
+theorem concreteDenseCounter_subexponential (C : Nat) :
+    ExactSubexponentialTimeSpaceOn preparedCounter (AdmittedTerminal C) expected
+      reducedLeafModelCount originalVariableCount leafInputBase :=
+  denseCounter_exact_subexponential_with_storage C
+    concretePreparedStorageBound concretePreparedStorageWitness.scale
+    concretePreparedStorageWitness.degree concretePreparedStorageWitness.le_separate
+    (fun p c E hn hk hd => concretePreparedCounter_runs p c E hn hk hd)
+
+open PolyTLeafRun PolyTOccurrenceRun in
+theorem concreteGeographicLeaf_subexponential (C : Nat) :
+    ExactSubexponentialTimeSpaceOn geographicLeaf (AdmittedTerminal C) id leafModelCount
+      originalVariableCount leafInputBase :=
+  leaf_exact_subexponential_of_dense_bound_split preparedCounter C
+    (concreteDenseCounter_subexponential C)
+
 def concreteLeafNumbered : NumberedStepped PolyTLeafRun.geographicLeaf :=
   PolyTLeafRun.concreteLeaf_numbered concreteDenseNumbered
 
@@ -46,6 +63,7 @@ def executableMachine : Program :=
 theorem executableMachine_accepts : Accepts executableMachine :=
   assembleFromContraction_accepts concreteContractionNumbered
 
+#print axioms concreteGeographicLeaf_subexponential
 #print axioms concretePreparedCounter_runs
 #print axioms concretePreparedStorageWitness
 #print axioms concreteWordCounterNumbered

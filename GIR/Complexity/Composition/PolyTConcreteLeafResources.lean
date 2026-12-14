@@ -6,7 +6,7 @@ import GIR.Counting.ModelCountEquality
 /-! Discharge the resource and semantic premises of the concrete scheduled
 leaf on admitted terminal inputs. No abstract computation is supplied. -/
 namespace GIR.Complexity.PolyTLeafRun
-open Groundwork GIR.Geography GIR.Counting GIR.SAT.Occurrence
+open Groundwork GIR.Geography GIR.Counting GIR.SAT.Occurrence GIR.RobustRetrieval
 open PolyTOccurrenceRun PolyTScheduledWidth
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 4096
@@ -18,12 +18,17 @@ theorem occurrence_models_eq_modelCount (n : Nat) (f : GIR.CNF.Formula) :
 
 /-- The prepared counter's actual output is the reduced model count, and
 its charge is bounded by the fixed polynomial of physical dimensions. -/
-theorem denseCounter_exact_subexponential_split (C : Nat) :
+theorem denseCounter_exact_subexponential_with_storage (C : Nat)
+    (F : Nat → Nat) (q s : Nat) (hs : ∀ E, F E ≤ q*(E+1)^s)
+    (hrun : ∀ (p : Prepared) (c E : Nat), p.keys.Nodup →
+      (∀ u ∈ p.keys, weight u ≤ p.d) →
+      PolyTDenseTraversal.PhysicalDimensions (PolyTPreparationRun.encodePrepared p,c) E →
+      preparedCounter.Runs (PolyTPreparationRun.encodePrepared p,c)
+        (PolyTDenseTraversal.preparedTimeBound E) (F E)
+        (countWithScheme (preparedView p) c).toNat) :
     ExactSubexponentialTimeSpaceOn preparedCounter (AdmittedTerminal C) expected
       reducedLeafModelCount originalVariableCount leafInputBase := by
   obtain ⟨K,d,H,hH,hphysical⟩ := PolyTDenseTraversal.scheduled_dimensions_subexponential C
-  obtain ⟨F,hF,hrun⟩ := PolyTDenseTraversal.preparedCounter_polynomial_in_dimensions_split
-  obtain ⟨s,hs⟩ := hF
   obtain ⟨B,hB,hsize⟩ := preparationInput_size
   obtain ⟨b,hb⟩ := hB
   -- Bound the preparation input by a polynomial in the original leaf input.
@@ -31,7 +36,7 @@ theorem denseCounter_exact_subexponential_split (C : Nat) :
   let d' := b*d
   let t := PolyTDenseTraversal.preparedTimeDegree
   let a := PolyTDenseTraversal.preparedTimeCoefficient
-  let A := max (a*(K'+1)^t) (s*(K'+1)^s)
+  let A := max (a*(K'+1)^t) (q*(K'+1)^s)
   let D := d'*max t s
   refine ⟨A,D,fun n => t*H n,fun n => s*H n,
     sublinearExponent_mul t hH,sublinearExponent_mul s hH,?_⟩
@@ -77,7 +82,7 @@ theorem denseCounter_exact_subexponential_split (C : Nat) :
       ((hsize x).trans (hb (size x))) le_rfl
   have htime := (PolyTDenseTraversal.preparedTimeBound_le E).trans
     (polynomial_envelope_coeff K' d' a t (size x) (H n) E hE)
-  have hspace := (hs E).trans (polynomial_envelope K' d' s (size x) (H n) E hE)
+  have hspace := (hs E).trans (polynomial_envelope_coeff K' d' q s (size x) (H n) E hE)
   have htD : d'*t ≤ D := Nat.mul_le_mul_left _ (Nat.le_max_left _ _)
   have hsD : d'*s ≤ D := Nat.mul_le_mul_left _ (Nat.le_max_right _ _)
   refine ⟨PolyTDenseTraversal.preparedTimeBound E,F E,hrun',?_,?_⟩
@@ -85,8 +90,16 @@ theorem denseCounter_exact_subexponential_split (C : Nat) :
       (show a*(K'+1)^t ≤ A from Nat.le_max_left _ _)
       (Nat.pow_le_pow_right (by omega) htD)))
   · exact hspace.trans (Nat.mul_le_mul_right _ (Nat.mul_le_mul
-      (show s*(K'+1)^s ≤ A from Nat.le_max_right _ _)
+      (show q*(K'+1)^s ≤ A from Nat.le_max_right _ _)
       (Nat.pow_le_pow_right (by omega) hsD)))
+
+/-- The original existential compatibility interface. -/
+theorem denseCounter_exact_subexponential_split (C : Nat) :
+    ExactSubexponentialTimeSpaceOn preparedCounter (AdmittedTerminal C) expected
+      reducedLeafModelCount originalVariableCount leafInputBase := by
+  obtain ⟨F,hF,hrun⟩ := PolyTDenseTraversal.preparedCounter_polynomial_in_dimensions_split
+  obtain ⟨s,hs⟩ := hF
+  exact denseCounter_exact_subexponential_with_storage C F s s hs hrun
 
 /-- Compatibility interface: the same run with a common exponent. -/
 theorem denseCounter_exact_subexponential (C : Nat) : DenseRunBound preparedCounter C := by
