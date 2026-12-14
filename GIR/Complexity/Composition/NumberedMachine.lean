@@ -99,6 +99,29 @@ are conservatively derived from compiled time, not independent workspace. -/
 def executableMachineProfile (L T S : Nat) : CompiledStackSpace.ComplexityProfile :=
   CompiledStackSpace.profile concreteHostWitness L T S
 
+/-- Normal form of the actual compiled time allowance. The compiler
+coefficient and degree stay as data projections; no evaluation or
+choice of a common exponent is needed. -/
+theorem executableMachine_uniform_time_envelope :
+    ∃ (K d : Nat) (H G : Nat → Nat),
+      SublinearExponent H ∧ SublinearExponent G ∧
+      ∀ F : CNF, width3 F →
+        HaltsWithin executableMachine (encodeCNF F) (encodeAnswer (cnfCount F))
+          (concreteHostWitness.overheadPolynomial.scale *
+            (K+1)^(concreteHostWitness.overheadPolynomial.degree+1) *
+            (F.n+(encodeCNF F).length+3)^((d+1)*(concreteHostWitness.overheadPolynomial.degree+1)) *
+            2^(H F.n+concreteHostWitness.overheadPolynomial.degree*G F.n)) := by
+  obtain ⟨K,d,H,G,hH,hG,hr⟩ := executableMachine_within_derived
+  refine ⟨K,d,H,G,hH,hG,?_⟩
+  intro F hw
+  obtain ⟨run⟩ := hr F hw
+  have hb := programTime_uniform_le concreteHostWitness K d F.n (encodeCNF F).length
+    (K*(F.n+(encodeCNF F).length+3)^d*2^(H F.n))
+    (K*(F.n+(encodeCNF F).length+3)^d*2^(G F.n)) (H F.n) (G F.n)
+    le_rfl le_rfl
+  exact ⟨⟨run.toEvalsTo,run.steps_le_m.trans hb⟩⟩
+
+#print axioms executableMachine_uniform_time_envelope
 #print axioms executableMachine_within_derived
 #print axioms concreteHost_program_eq
 

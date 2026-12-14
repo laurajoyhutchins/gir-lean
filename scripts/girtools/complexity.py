@@ -149,7 +149,127 @@ def replay_prepared(env, revision, keys, fresh_count, reused_count):
     result["verification"] = {"module_key": keys[PREPARED_MODULE],
                               "fresh_modules": fresh_count,
                               "reused_modules": reused_count}
+    attach_machine_profile(result, env, keys)
+    if MACHINE_MODULE in keys and clean_revision() != revision:
+        raise ValueError("checkout changed during symbolic resource derivation")
     return result
+
+
+
+MACHINE_MODULE = "GIR.Complexity.Composition.NumberedMachine"
+HOST = "GIR.Complexity.ConstructiveHost"
+# Symbolic names are deliberate: forcing a pair-valued resource thunk can
+# materialize its coefficient even when the caller only asks for its degree.
+# The probe checks the exact inequalities and never evaluates these thunks.
+MACHINE_PROBE = """import GIR.Complexity.Composition.NumberedMachine
+open Groundwork GIR.Contract.V1 GIR.Complexity GIR.Complexity.ConstructiveHost
+example (E : Nat) :
+    concretePreparedStorageBound E ≤ concretePreparedStorageWitness.scale *
+      (E+1)^concretePreparedStorageWitness.degree :=
+  concretePreparedStorageWitness.le_separate E
+example (n : Nat) :
+    concreteHostWitness.resources.fixed n ≤ concreteHostWitness.fixedPolynomial.scale *
+      (n+1)^concreteHostWitness.fixedPolynomial.degree :=
+  concreteHostWitness.fixedPolynomial.le_separate n
+example (n : Nat) :
+    concreteHostWitness.resources.perStep n ≤ concreteHostWitness.perStepPolynomial.scale *
+      (n+1)^concreteHostWitness.perStepPolynomial.degree :=
+  concreteHostWitness.perStepPolynomial.le_separate n
+example (n : Nat) :
+    concreteHostWitness.resources.resultLength n ≤ concreteHostWitness.resultPolynomial.scale *
+      (n+1)^concreteHostWitness.resultPolynomial.degree :=
+  concreteHostWitness.resultPolynomial.le_separate n
+example (T n : Nat) :
+    concreteHostWitness.resources.programTime T n ≤ concreteHostWitness.overheadPolynomial.scale *
+      (T+1)*(n+1)^concreteHostWitness.overheadPolynomial.degree :=
+  programTime_polynomial_le concreteHostWitness T n
+example : program concreteHostWitness = executableMachine := concreteHost_program_eq
+example :
+    ∃ (K d : Nat) (H G : Nat → Nat),
+      SublinearExponent H ∧ SublinearExponent G ∧
+      ∀ F : CNF, width3 F →
+        HaltsWithin executableMachine (encodeCNF F) (encodeAnswer (cnfCount F))
+          (concreteHostWitness.overheadPolynomial.scale *
+            (K+1)^(concreteHostWitness.overheadPolynomial.degree+1) *
+            (F.n+(encodeCNF F).length+3)^((d+1)*(concreteHostWitness.overheadPolynomial.degree+1)) *
+            2^(H F.n+concreteHostWitness.overheadPolynomial.degree*G F.n)) :=
+  executableMachine_uniform_time_envelope
+#check concreteWordCounter_subexponential
+#check concreteGeographicLeaf_subexponential
+#check executableMachine_accepts
+#check CompiledStackSpace.profile_sound
+#check CompiledStackSpace.prefix_space_bound
+#eval IO.println "GIR_MACHINE_SYMBOLIC_V1"
+"""
+
+
+def query_machine_symbolic(env=None):
+    with tempfile.TemporaryDirectory(prefix="gir-machine-profile-") as directory:
+        path = Path(directory) / "Profile.lean"
+        path.write_text(MACHINE_PROBE, encoding="utf-8")
+        command = ["lean", str(path)] if env is not None else ["lake", "env", "lean", str(path)]
+        output = subprocess.check_output(command, cwd=ROOT, text=True, env=env)
+    records = [line for line in output.splitlines()
+               if line.startswith("GIR_MACHINE_SYMBOLIC_")]
+    if records != ["GIR_MACHINE_SYMBOLIC_V1"]:
+        raise ValueError("missing or ambiguous machine symbolic certificate")
+
+
+def machine_symbolic_report():
+    def polynomial(witness, variable, certificate):
+        return {"form": f"C*({variable}+1)^d",
+                "coefficient": {"lean_term": witness + ".scale", "value": None},
+                "degree": {"lean_term": witness + ".degree", "value": None},
+                "certificate": certificate}
+
+    host = HOST + ".concreteHostWitness"
+    phases = {}
+    for phase, field in (("fixed", "fixedPolynomial"),
+                         ("per_transition", "perStepPolynomial"),
+                         ("output_length", "resultPolynomial"),
+                         ("combined_overhead", "overheadPolynomial")):
+        phases[phase] = polynomial(host + "." + field, "L+S",
+                                   HOST + ".resources_poly" if phase != "combined_overhead"
+                                   else HOST + ".programTime_polynomial_le")
+    phases["combined_overhead"]["form"] = "C*(T+1)*(L+S+1)^d"
+    return {
+        "status": "symbolic_certificate_checked",
+        "program": HOST + ".executableMachine",
+        "domain": "width-at-most-three CNF for complexity; exact on all CNF",
+        "prepared_storage": polynomial(HOST + ".concretePreparedStorageWitness", "E",
+                                       HOST + ".concretePreparedCounter_runs"),
+        "typed": {"parameters": {"K": None, "d": None, "H": None, "G": None},
+                  "parameter_status": "existential; not computationally extracted",
+                  "input": "X = n+L+3",
+                  "time": "K*X^d*2^H(n)",
+                  "state_size": "K*X^d*2^G(n)",
+                  "certificate": HOST + ".concreteWordCounter_subexponential"},
+        "host_phases": phases,
+        "compiled_time": {
+            "form": "a*(K+1)^(c+1)*X^((d+1)*(c+1))*2^(H(n)+c*G(n))",
+            "a": phases["combined_overhead"]["coefficient"],
+            "c": phases["combined_overhead"]["degree"],
+            "certificate": HOST + ".executableMachine_uniform_time_envelope"},
+        "compiled_space": {
+            "kind": "time_derived_stack_cells",
+            "form": "k*(L+T_compiled*P)",
+            "k": {"lean_term": HOST + ".executableMachine.stackMax+1", "value": None},
+            "P": {"lean_term": "GIR.Complexity.CompiledStackSpace.pushBudget " +
+                  HOST + ".executableMachine", "value": None},
+            "certificate": "GIR.Complexity.CompiledStackSpace.prefix_space_bound",
+            "independent_workspace": None},
+        "note": "Named polynomial projections are not evaluated. Bounds are upper envelopes, "
+                "not tight costs; the whole typed envelope is still existential."
+    }
+
+
+def attach_machine_profile(result, env, keys):
+    if MACHINE_MODULE not in keys:
+        result["machine"] = {"status": "not_in_verified_catalog"}
+        return
+    query_machine_symbolic(env)
+    result["machine"] = machine_symbolic_report()
+    result["machine"]["module_key"] = keys[MACHINE_MODULE]
 
 
 def compare(review):

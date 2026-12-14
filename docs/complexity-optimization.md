@@ -103,3 +103,16 @@ from the same qualification job; a main merge reusing an exact PR receipt
 can use the PR artifact. This first integration still evaluates a cheap
 Lean probe on each requested report; it does not cache extracted bounds
 separately or infer an independent compiled space bound.
+
+## Symbolic whole-machine profile
+
+The replay reporter also recognizes the numbered-machine module when it is in
+the qualified catalog. It typechecks the precise prepared storage and host phase
+inequalities and the normalized compiled time theorem in that isolated Lean
+environment. The JSON includes the module's transitive receipt key. It reports
+named Lean terms for the host coefficient and degree without evaluating them;
+K, d, H and G from the uniform typed theorem remain existential. Space via
+compiled time is explicitly distinguished from an independent stack bound.
+The presence of a symbolic profile does not establish tight runtime or a
+numerically extracted whole-algorithm bound. The prepared time query and older
+catalogs remain supported.
