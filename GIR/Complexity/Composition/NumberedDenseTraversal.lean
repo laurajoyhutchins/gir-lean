@@ -18,7 +18,7 @@ namespace GIR.Complexity.PolyTContextLoop
 open Groundwork PolyTWitness
 variable {α β τ : Type} [Enc α] [Enc β] [Enc τ]
 
-def guard_numbered (select : α → Option β) (D : Stepped β Int)
+@[instance_reducible] def guard_numbered (select : α → Option β) (D : Stepped β Int)
     (w : IsPolyTWitness D) (hs : PolyTWitness select) :
     IsPolyTWitness (guard select D) := by
   letI : Enc D.σ := w.enc
@@ -39,7 +39,7 @@ def guard_numbered (select : α → Option β) (D : Stepped β Int)
       exact optionElim (f := fun (_ : Option D.σ) s => D.out s)
         id' (const (some (0 : Int))) (comp w.out (snd id')) }
 
-def machine_numbered [HasSize α] [HasSize τ] [Carried α] [Carried τ]
+@[instance_reducible] def machine_numbered [HasSize α] [HasSize τ] [Carried α] [Carried τ]
     (start : α → Option τ) (next : α → τ → Option τ) (select : α → τ → Option β)
     (D : Stepped β Int) (w : IsPolyTWitness D)
     (hs : PolyTWitness start)
@@ -107,7 +107,7 @@ def axisNext_numbered : PolyTWitness (fun p : Nat × Nat => axisNext p.1 p.2) :=
 
 set_option maxHeartbeats 3000000 in
 set_option maxRecDepth 4096 in
-def masks_numbered {α β : Type} [Enc α] [Enc β] [HasSize α] [Carried α]
+@[instance_reducible] def masks_numbered {α β : Type} [Enc α] [Enc β] [HasSize α] [Carried α]
     (n cap : α → Nat) (build : α → Mask → β) (D : Stepped β Int) (w : IsPolyTWitness D)
     (hn : PolyTWitness n) (hc : PolyTWitness cap)
     (hb : PolyTWitness (fun p : α × Mask => build p.1 p.2)) :
@@ -121,7 +121,7 @@ def masks_numbered {α β : Type} [Enc α] [Enc β] [HasSize α] [Carried α]
 
 set_option maxHeartbeats 3000000 in
 set_option maxRecDepth 4096 in
-def advice_numbered {α β : Type} [Enc α] [Enc β] [HasSize α] [Carried α]
+@[instance_reducible] def advice_numbered {α β : Type} [Enc α] [Enc β] [HasSize α] [Carried α]
     (rad : α → List Nat) (build : α → List Nat → β) (D : Stepped β Int) (w : IsPolyTWitness D)
     (hr : PolyTWitness rad)
     (hb : PolyTWitness (fun p : α × List Nat => build p.1 p.2)) :
@@ -135,7 +135,7 @@ def advice_numbered {α β : Type} [Enc α] [Enc β] [HasSize α] [Carried α]
 
 set_option maxHeartbeats 3000000 in
 set_option maxRecDepth 4096 in
-def axes_numbered {α β : Type} [Enc α] [Enc β] [HasSize α] [Carried α]
+@[instance_reducible] def axes_numbered {α β : Type} [Enc α] [Enc β] [HasSize α] [Carried α]
     (w : α → Nat) (build : α → Nat → β) (D : Stepped β Int) (d : IsPolyTWitness D)
     (hw : PolyTWitness w)
     (hb : PolyTWitness (fun p : α × Nat => build p.1 p.2)) :
@@ -168,7 +168,7 @@ def incidences_numbered : PolyTWitness incidences := by unfold incidences; numbe
 /-- The four nested loops are assembled in their original source order. -/
 set_option maxHeartbeats 3000000 in
 set_option maxRecDepth 4096 in
-def body_numbered (D : Contraction) (w : IsPolyTWitness D) : IsPolyTWitness (body D) := by
+@[instance_reducible] def body_numbered (D : Contraction) (w : IsPolyTWitness D) : IsPolyTWitness (body D) := by
   let hm : IsPolyTWitness (maskBody D) := masks_numbered _ _ _ D w
     (comp incidences_numbered (fst (fst (fst id')))) (by numbered_fun) id'
   let hg : IsPolyTWitness (gammaBody D) := advice_numbered _ _ (maskBody D) hm
