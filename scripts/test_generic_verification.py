@@ -1,7 +1,6 @@
 """End-to-end qualification of an unrelated Lean library (no Mathlib)."""
 import hashlib
 import json
-import time
 import os
 from pathlib import Path
 import subprocess
@@ -62,7 +61,7 @@ class GenericIntegration(unittest.TestCase):
             commit()
             def qualify(label, mode="incremental", check=True):
                 output = root / ".lake" / (label + ".json")
-                options = ["--log-dir", str(root / ".lake" / label)] if mode == "full" else []
+                options = ["--log-dir", str(root / ".lake" / label), "--benchmark-compiled"] if mode == "full" else []
                 result = run(sys.executable, "-m", "lean_verification", "--root", str(root),
                              mode, "--report", str(output), *options, check=check, env=installed_env)
                 print(label, result.stdout, flush=True)
@@ -131,40 +130,35 @@ class GenericIntegration(unittest.TestCase):
                 hashes[name] = hashlib.sha256(target.read_bytes()).hexdigest()
             print("Controlled leaf artifact hashes: " + json.dumps(hashes), flush=True)
 
-            # Experimental independent kernel rechecking of Lake's compiled
-            # declarations, without repeating source elaboration. Never a
-            # substitute for source replay in the qualification policy.
-            started = time.monotonic()
-            checked = run("lake", "env", "leanchecker", "--verbose", "Example")
-            elapsed = time.monotonic() - started
-            checked_modules = {line.removeprefix("replaying ").strip()
-                               for line in checked.stdout.splitlines()
-                               if line.startswith("replaying ")}
-            self.assertEqual(checked_modules, {"Example", "Example.Basic", "Example.Other"})
-            print(f"Compiled kernel recheck: {elapsed:.3f}s for {len(checked_modules)} modules",
-                  flush=True)
-            helper = installed / "lean_verification/lean/CompiledCoverage.lean"
-            coverage = workspace / "compiled-coverage.json"
-            artifacts = [root / ".lake/build/lib/lean" / (name.replace(".", "/") + ".olean")
-                         for name in sorted(checked_modules)]
-            run("lake", "env", "lean", "--run", str(helper), str(coverage),
-                *map(str, artifacts))
-            rows = json.loads(coverage.read_text())
-            self.assertEqual(len(rows), 3)
-            eligible = {name for row in rows for name in row["eligible"]}
-            self.assertTrue({"f", "example_identity", "other_identity"} <= eligible)
-            self.assertFalse(any(row["skipped"] for row in rows))
+            benchmark = json.loads((root / ".lake/full/compiled-kernel-benchmark.json").read_text())
+            self.assertNotIn("error", benchmark)
+            self.assertFalse(benchmark["acceptance_evidence"])
+            self.assertEqual(benchmark["modules"], ["Example", "Example.Basic", "Example.Other"])
+            self.assertEqual(benchmark["eligible_declarations"], 3)
+            self.assertGreater(benchmark["kernel_check_wall_seconds"], 0)
+            self.assertGreaterEqual(benchmark["total_wall_seconds"],
+                                    benchmark["kernel_check_wall_seconds"])
 
-            # A deliberately unsafe declaration is legal Lean but outside the
-            # coverage of Kernel.Environment.replay. Never count it as checked.
+            # Unsafe declarations must fail the experimental coverage gate.
             write("Example/Other.lean", "unsafe def unchecked : Nat := 3\ntheorem other_identity : 3 = 3 := rfl\n")
+            commit()
             run("lake", "--rehash", "build", "Example")
-            run("lake", "env", "lean", "--run", str(helper), str(coverage),
-                *map(str, artifacts))
-            rows = json.loads(coverage.read_text())
-            skipped = {item["name"]: item for row in rows for item in row["skipped"]}
-            self.assertTrue(skipped["unchecked"]["unsafe"])
-            print("Compiled declaration coverage identifies unsafe exclusions", flush=True)
+            code = """
+from pathlib import Path
+import subprocess
+from lean_verification.compiled import recheck
+from lean_verification.input_manifest import InputManifest
+root = Path.cwd()
+sysroot = Path(subprocess.check_output(["lean", "--print-prefix"], text=True).strip())
+manifest = InputManifest.capture(root)
+recheck(root, root / ".lake/build/lib/lean",
+        ["Example", "Example.Basic", "Example.Other"], [sysroot / "lib/lean"],
+        sysroot, validate_inputs=manifest.validate_current)
+"""
+            rejected = run(sys.executable, "-c", code, env=installed_env, check=False)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn("native kernel replay excludes declarations: unchecked", rejected.stdout)
+            print("Compiled declaration coverage rejects unsafe exclusions", flush=True)
             write("Example/Other.lean", "theorem other_identity : 3 = 3 := rfl\n")
 
             write("Example/Basic.lean", "axiom bad : False\ndef f (n : Nat) := 1 + n\n")
