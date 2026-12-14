@@ -85,8 +85,8 @@ theorem paired_block_polynomial (q r : Nat) :
     q^2*(q+2)^(r+1) ≥
       (q^2+2*q*(r+1)+2*r*(r+1))*q^(r+1) := by
   induction r with
-  | zero => simp only [Nat.zero_add,Nat.mul_zero,Nat.zero_mul,Nat.add_zero,Nat.pow_one]
-            ring_nf
+  | zero =>
+    exact le_of_eq (by ring)
   | succ r ih =>
     let A := q^2+2*q*(r+1)+2*r*(r+1)
     let B := q^2+2*q*(r+1+1)+2*(r+1)*(r+1+1)
@@ -109,10 +109,10 @@ theorem paired_block_growth (q : Nat) (hq : 2 ≤ q) :
   have hA : 4*q^2 ≤ q^2+2*q*(r+1)+2*r*(r+1) := by
     have hqr : q ≤ 2*r := by omega
     have hm := Nat.mul_le_mul_right q hqr
-    rw [← hr]
-    rw [Nat.pow_two]
-    rw [show 2*q*q = 2*(q*q) by ring]
-    omega
+    calc
+      4*q^2 = (q^2+2*q*q)+q*q := by ring
+      _ ≤ (q^2+2*q*q)+(2*r)*q := Nat.add_le_add_left hm _
+      _ = _ := by rw [← hr]
   have hp' : q^2*(4*q^q) ≤ q^2*(q+2)^q := by
     calc
       _ = (4*q^2)*q^q := by ac_rfl
@@ -171,7 +171,10 @@ theorem paired_steps (q m k r : Nat) (hk : k = q*m)
       (by dsimp [a,b]; omega)
     have hpair' : (q+2)*binom (2*k) (k-m+r)*binom (2*k) (k-(r+1)) ≤
         q*binom (2*k) (k-m+r+1)*binom (2*k) (k-r) := by
-      simpa only [a,b,Nat.add_sub_cancel,show k-r-1 = k-(r+1) by omega] using hpair
+      have ha : a-1 = k-m+r := by dsimp [a]; omega
+      have hb : b-1 = k-(r+1) := by dsimp [b]; omega
+      rw [ha,hb] at hpair
+      exact hpair
     have hpos := binom_pos (2*k) (k-r) (by omega)
     apply Nat.le_of_mul_le_mul_right _ hpos
     calc
@@ -190,23 +193,31 @@ theorem paired_steps (q m k r : Nat) (hk : k = q*m)
 theorem tail_decay (q t k j : Nat) (hq : 2 ≤ q) (hk : k = q*(q*t))
     (hj : j+q*t ≤ k) : 2^t*binom (2*k) j ≤ binom (2*k) k := by
   let m := q*t
-  have hm : m ≤ k := by dsimp [m]; omega
+  have hm : m ≤ k := by
+    have he : k = q*m := hk
+    rw [he]
+    exact Nat.le_mul_of_pos_left _ (by omega)
   have hpair := paired_steps q m k m hk hm (Nat.le_refl _)
   rw [Nat.sub_add_cancel hm] at hpair
   have hg : 4^t*q^m ≤ (q+2)^m := by
     dsimp [m]
     rw [Nat.pow_mul q q t,Nat.pow_mul (q+2) q t,← Nat.mul_pow]
     exact Nat.pow_le_pow_left (paired_block_growth q hq) t
+  have hpow : (2^t)^2 = 4^t := by
+    calc
+      (2^t)^2 = (2^t)*(2^t) := by rw [Nat.pow_two]
+      _ = (2*2)^t := by rw [Nat.mul_pow]
+      _ = 4^t := rfl
   have hsq : (2^t*binom (2*k) (k-m))^2 ≤ (binom (2*k) k)^2 := by
     apply Nat.le_of_mul_le_mul_left _ (Nat.pow_pos (by omega : 0 < q) : 0 < q^m)
     calc
       _ = (4^t*q^m)*binom (2*k) (k-m)*binom (2*k) (k-m) := by
-        rw [Nat.mul_pow,show (2^t)^2 = 4^t by rw [← Nat.pow_mul, Nat.mul_comm t 2, Nat.pow_mul]; rfl]
-        ring
+        rw [Nat.mul_pow,hpow,Nat.pow_two]
+        ac_rfl
       _ ≤ (q+2)^m*binom (2*k) (k-m)*binom (2*k) (k-m) :=
         Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ hg)
       _ ≤ q^m*binom (2*k) k*binom (2*k) k := hpair
-      _ = _ := by ring
+      _ = _ := by rw [Nat.pow_two]; ac_rfl
   have hmid : 2^t*binom (2*k) (k-m) ≤ binom (2*k) k := by
     by_contra hn
     have hlt : binom (2*k) k < 2^t*binom (2*k) (k-m) := by omega
@@ -218,7 +229,7 @@ theorem tail_decay (q t k j : Nat) (hq : 2 ≤ q) (hk : k = q*(q*t))
   have hj' : j ≤ k-m := by dsimp [m] at *; omega
   have hmono := middle_mono k j (k-m-j) (by omega)
   rw [Nat.add_sub_of_le hj'] at hmono
-  exact (Nat.mul_le_mul_left _ hmono).trans hmid
+  exact Nat.le_trans (Nat.mul_le_mul_left _ hmono) hmid
 
 def cutoffForWidth (p q k : Nat) : Nat := k - (p*k/q) - 1
 

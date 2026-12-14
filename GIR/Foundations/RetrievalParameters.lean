@@ -107,10 +107,12 @@ theorem doublingFold_bounds (q : Nat) (xs : List Nat) (best : Nat) (hb : 0 < bes
     have hs : 0 < doublingStep q best x ∧ doublingStep q best x ≤ best := by
       unfold doublingStep
       split
-      · exact ⟨(by
+      · refine ⟨?_,Nat.min_le_left _ _⟩
         rcases Nat.le_total best (x+1) with h | h
-        · rw [Nat.min_eq_left h]; exact hb
-        · rw [Nat.min_eq_right h]; omega),Nat.min_le_left _ _⟩
+        · rw [Nat.min_eq_left h]
+          exact hb
+        · rw [Nat.min_eq_right h]
+          omega
       · exact ⟨hb,Nat.le_refl _⟩
     obtain ⟨hp,hle⟩ := ih (doublingStep q best x) hs.1
     exact ⟨hp,Nat.le_trans hle hs.2⟩
