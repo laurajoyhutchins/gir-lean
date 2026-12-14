@@ -116,7 +116,8 @@ theorem fold_add_len_log {δ : Type} (v : δ → Int) (xs : List δ)
     rw [Nat.pow_add]
     have ht := Nat.mul_le_mul_right (2^B) (hJ.trans (Nat.le_of_lt hJpow))
     rw [Nat.mul_comm (2^(Nat.size J)) (2^B)] at ht
-    exact (by simpa using hm : (xs.foldl (fun a x => a+v x) 0).natAbs ≤ xs.length*2^B).trans ht
+    have hm' : (xs.foldl (fun a x => a+v x) 0).natAbs ≤ xs.length*2^B := by simpa using hm
+    exact hm'.trans ht
   have hs : Nat.size (xs.foldl (fun a x => a+v x) 0).natAbs ≤ B+Nat.size J+1 := by
     apply Nat.size_le.mpr
     rw [Nat.pow_succ]
@@ -166,6 +167,51 @@ theorem runs [HasSize α] [HasSize τ] (start : α → Option τ)
   simp only [ys,List.foldl_map,w] at hr
   exact hr.mono le_rfl (by omega)
 
+theorem runs_with_log_sum [HasSize α] [HasSize τ] (start : α → Option τ)
+    (next : α → τ → Option τ) (select : α → τ → Option β) (D : Stepped β Int)
+    (a : α) (xs : List τ) (v : β → Int) (T S X B : Nat)
+    (ho : Orbit (next a) (start a) xs)
+    (hx : ∀ c ∈ xs, size c ≤ X)
+    (hD : ∀ c ∈ xs, ∀ b, select a c = some b → D.Runs b T S (v b))
+    (hv : ∀ c ∈ xs, ∀ b, select a c = some b → len (v b) ≤ B) :
+    (machine start next select D).Runs a (xs.length*(T+1))
+      (size a+X+(min (len (0 : Int)+xs.length*(B+len (0 : Int))) (3*(B+len (0 : Int)+Nat.size xs.length+1)+5))+S+2)
+      (xs.foldl (fun z c => z+(select a c).elim 0 v) 0) := by
+  let ys := xs.map (fun c => (a,c))
+  let w := fun p : α × τ => (select p.1 p.2).elim 0 v
+  have ho' : Orbit (nextWith next) (startWith start a) ys := orbit_context a next ho
+  have hR : ∀ p ∈ ys, (guard (fun p : α × τ => select p.1 p.2) D).Runs p T (S+1) (w p) := by
+    intro p hp
+    obtain ⟨c,hc,rfl⟩ := List.mem_map.mp hp
+    exact guard_runs _ D _ v T S (hD c hc)
+  have hX : ∀ p ∈ ys, size p ≤ size a+X := by
+    intro p hp
+    obtain ⟨c,hc,rfl⟩ := List.mem_map.mp hp
+    exact Nat.add_le_add_left (hx c hc) _
+  have hV : ∀ p ∈ ys, len (w p) ≤ B+len (0 : Int) := by
+    intro p hp
+    obtain ⟨c,hc,rfl⟩ := List.mem_map.mp hp
+    dsimp [w]
+    cases he : select a c with
+    | none => simp
+    | some b => exact (hv c hc b he).trans (Nat.le_add_right _ _)
+  have hC : ∀ l, l <+: ys → size (l.foldl (fun z p => z+w p) 0) ≤
+      min (len (0 : Int)+xs.length*(B+len (0 : Int)))
+        (3*(B+len (0 : Int)+Nat.size xs.length+1)+5) := by
+    intro l hl
+    have hlen : l.length ≤ xs.length := by simpa [ys] using hl.sublist.length_le
+    have h := fold_add_len w l 0 _ (fun p hp => hV p (hl.sublist.subset hp))
+    have hg := fold_add_len_log w l xs.length (B+len (0 : Int)) hlen
+      (fun p hp => hV p (hl.sublist.subset hp))
+    exact (size_int_le_len _).trans (le_min
+      (h.trans (Nat.add_le_add_left (Nat.mul_le_mul_right _ hlen) _)) hg)
+  have hr := bounded_foldWhile_runs (M:=guard (fun p : α × τ => select p.1 p.2) D)
+    (g:=fun z (_ : α × τ) v => z+v) (c₀:=fun _ => 0) ho' w xs.length T
+    (size a+X) (min (len (0 : Int)+xs.length*(B+len (0 : Int))) (3*(B+len (0 : Int)+Nat.size xs.length+1)+5)) (S+1)
+    (by simp [ys]) hR hX hC
+  simp only [ys,List.foldl_map,w] at hr
+  exact hr.mono le_rfl (by omega)
+
 @[instance_reducible] noncomputable def machinePoly [Enc α] [Enc β] [Enc τ] [HasSize α] [HasSize τ] [Carried α] [Carried τ]
     (start : α → Option τ) (next : α → τ → Option τ) (select : α → τ → Option β)
     (D : Stepped β Int) [IsPolyT D]
@@ -180,5 +226,6 @@ theorem runs [HasSize α] [HasSize τ] (start : α → Option τ)
 
 #print axioms guard_runs
 #print axioms runs
+#print axioms runs_with_log_sum
 #print axioms machinePoly
 end GIR.Complexity.PolyTContextLoop
