@@ -17,7 +17,8 @@ import tempfile
 import time
 from .inspection import render
 from .axioms import validate as validate_axioms
-from .replay_cache import ReplayCache, Obligations, QualificationTrace, snapshot, digest
+from .replay_cache import (ReplayCache, Obligations, QualificationTrace, snapshot, digest,
+                           artifact_files, file_hash)
 
 from .resources import (Cost, ResourcePlan, available_memory_mib, bounded_memory,
                         effective_cpu_capacity, initial_worker_memory, memory_budget,
@@ -89,6 +90,57 @@ def write_lake_build_profile(graph, durations, elapsed, cpus, output):
                                         key=lambda item: (-item[1], item[0]))[:10]:
                 summary.write(f"| `{name}` | {seconds:.3f} |\n")
     return profile
+
+
+def compare_compilation_outputs(lake_out, replay_out, modules, keys):
+    """Differential observation, not proof of compiler or package equivalence.
+
+    Byte differences may be caused by serialization or differing build options.
+    A matching output also does not attest to the command that created it.
+    """
+    lake_out, replay_out = Path(lake_out), Path(replay_out)
+    rows = {}
+    for name in sorted(modules):
+        module = modules[name]
+        primary = name.replace(".", "/") + ".olean"
+        def inventory(root):
+            return {p.relative_to(root).as_posix(): file_hash(p)
+                    for p in artifact_files(root, name)}
+        lake = inventory(lake_out)
+        replay = inventory(replay_out)
+        if primary not in lake or primary not in replay:
+            status = "missing-primary"
+        elif lake.keys() != replay.keys():
+            status = "different-artifact-set"
+        elif lake != replay:
+            status = "different-bytes"
+        else:
+            status = "identical-bytes"
+        rows[name] = {
+            "replay_key": keys[name],
+            "replay_options": list(module.options),
+            "replay_imports": list(module.imports),
+            "lake": lake, "replay": replay, "status": status,
+        }
+    expected = {name.replace(".", "/") + ".olean" for name in modules}
+    observed = {p.relative_to(lake_out).as_posix()
+                for p in lake_out.rglob("*.olean") if p.is_file()}
+    statuses = ("missing-primary", "different-artifact-set",
+                "different-bytes", "identical-bytes")
+    return {
+        "kind": "advisory-compilation-comparison",
+        "module_count": len(rows),
+        "counts": {status: sum(row["status"] == status for row in rows.values())
+                   for status in statuses},
+        "lake_only_primary_artifacts": sorted(observed - expected),
+        "modules": rows,
+        "limitations": [
+            "Lake artifact presence does not prove a target was built in this run.",
+            "Lake compiler arguments are not attested by this comparison.",
+            "Matching bytes do not establish package acceptance or replay equivalence.",
+            "No acceptance decisions depend on this report.",
+        ],
+    }
 
 
 def replay_graph(graph, check, jobs, durations=None, *, resources=None):
@@ -376,6 +428,17 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             deps += [external_nodes[d] for d in modules[name].imports if d in external_nodes]
             trace.add(keys[name], deps, reused=name in cache.valid, kind="module", name=name)
         mark("module_replay")
+        if standalone and args.log_dir is not None:
+            try:
+                comparison = compare_compilation_outputs(
+                    root / ".lake/build/lib/lean", out, modules, keys)
+                path = args.log_dir.resolve() / "lake-replay-comparison.json"
+                path.write_text(json.dumps(comparison, indent=2) + "\n", encoding="utf-8")
+                print("Advisory Lake/replay comparison: " +
+                      json.dumps(comparison["counts"], sort_keys=True), flush=True)
+            except (OSError, ValueError) as exc:
+                print(f"Advisory Lake/replay comparison unavailable: {exc}", flush=True)
+        mark("compilation_comparison")
         # Exact auxiliary evidence extends module evidence, not the kernel.
         obligations.bind_objects(cache, graph, out)
 
