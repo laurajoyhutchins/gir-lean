@@ -153,6 +153,7 @@ jobs:
             targeted-${{ needs.scope.outputs.lake_prefix }}
             ${{ needs.scope.outputs.lake_prefix }}
       - name: Check affected mathematical modules
+        id: targeted-build
         if: steps.math.outputs.changed == 'true'
         run: |
           set -euo pipefail
@@ -163,7 +164,7 @@ jobs:
       # This cache is advisory, never a qualification receipt. Lake rehashes
       # its inputs on every use; qualified caches retain their own namespace.
       - name: Save advisory incremental Lake build
-        if: success() && steps.math.outputs.changed == 'true' && steps.targeted-lake-cache.outputs.cache-hit != 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        if: '!cancelled() && (steps.targeted-build.outcome == ''success'' || steps.targeted-build.outcome == ''failure'') && steps.targeted-lake-cache.outcome == ''success'' && steps.targeted-lake-cache.outputs.cache-hit != ''true'' && github.event.pull_request.head.repo.full_name == github.repository'
         continue-on-error: true
         uses: actions/cache/save@v5
         with:

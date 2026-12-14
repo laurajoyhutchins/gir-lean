@@ -38,7 +38,7 @@ private theorem weightFold_tail (r d : Nat) :
       rw [hshift, ih (d+1), ih d]
       rw [show binom (r+1) (d+1) = binom r d + binom r (d+1) by rfl]
       rw [Int.natCast_add, Int.mul_add, Int.pow_succ (-1) (d+1)]
-      simp [Int.mul_neg, Int.neg_mul]
+      simp
       omega
 
 /-- The executable sign needs only one parity test, not integer powering. -/

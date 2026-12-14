@@ -8,7 +8,7 @@ namespace GIR.Complexity
 
 theorem sparsificationThreshold_ge (n : Nat) : 16 ≤ sparsificationThreshold n := by
   have h := Nat.mul_le_mul_left 256 (Nat.pow_le_pow_left (scheduleScale_ge n) 2)
-  unfold sparsificationThreshold
+  change 16 ≤ 256 * scheduleScale n ^ 2
   omega
 
 /-- For width three the source depth constant is 4+12M and the right
@@ -45,7 +45,10 @@ theorem sparsification_dyadic_budget (n : Nat) :
   have hlog := (Nat.clog_le_iff_le_pow (by decide : 1 < (2 : Nat))).2 (sparsification_log_argument n)
   calc
     _ ≤ 16*(16*scheduleScale n)*scheduleScale n := Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ hlog)
-    _ = sparsificationThreshold n := by unfold sparsificationThreshold; rw [Nat.pow_two]; ac_rfl
+    _ = sparsificationThreshold n := by
+      change 16 * (16 * scheduleScale n) * scheduleScale n = 256 * scheduleScale n ^ 2
+      rw [Nat.pow_two]
+      ring
 
 /-- Exact dyadic numerator for the already selected branching threshold.
 This is proof-side accounting, not a new threshold selector. -/
