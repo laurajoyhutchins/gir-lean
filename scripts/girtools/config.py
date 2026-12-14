@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import tomllib
+from .resources import PUBLIC_RUNNER_CPUS, public_hosted_runner
 
 CONFIG_NAME = "gir.toml"
 CONFIG_PATH = Path(__file__).resolve().parents[2] / CONFIG_NAME
@@ -93,15 +94,19 @@ def get(section, key):
 
 
 def replay_jobs(environ=None, cpu_count=None):
-    """Preserve the explicit environment override and cap the default by CPUs."""
+    """Respect hosted CPU allocation even for overrides; retain local overrides."""
     environ = os.environ if environ is None else environ
+    cpu_count = (os.cpu_count() or 1) if cpu_count is None else cpu_count
+    capacity = max(1, cpu_count)
+    hosted = public_hosted_runner(environ)
+    if hosted:
+        capacity = min(capacity, PUBLIC_RUNNER_CPUS)
     if "GIR_REPLAY_JOBS" in environ:
         jobs = int(environ["GIR_REPLAY_JOBS"])
         if not 1 <= jobs <= SCHEMA["replay"]["jobs"][1]:
             raise ValueError("GIR_REPLAY_JOBS must be between 1 and 256")
-        return jobs
-    cpu_count = (os.cpu_count() or 1) if cpu_count is None else cpu_count
-    return min(get("replay", "jobs"), max(1, cpu_count))
+        return min(jobs, capacity) if hosted else jobs
+    return min(get("replay", "jobs"), capacity)
 
 
 def ci_outputs(data):

@@ -64,6 +64,17 @@ class OperationalConfigTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 config.load(path)
 
+    def test_public_hosted_cpu_cap(self):
+        hosted = {"GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted"}
+        with patch.object(config, "get", return_value=32):
+            self.assertEqual(config.replay_jobs(hosted, 32), 4)
+            self.assertEqual(config.replay_jobs(hosted, 2), 2)
+            self.assertEqual(config.replay_jobs({**hosted, "GIR_REPLAY_JOBS": "32"}, 32), 4)
+            self.assertEqual(config.replay_jobs({**hosted, "GIR_REPLAY_JOBS": "4"}, 2), 2)
+            self.assertEqual(config.replay_jobs({"GITHUB_ACTIONS": "true"}, 32), 4)
+            self.assertEqual(config.replay_jobs({**hosted, "RUNNER_ENVIRONMENT": "self-hosted"}, 32), 32)
+        self.assertEqual(config.load()["replay"]["jobs"], 4)
+
     def test_worker_override_and_cpu_cap(self):
         with patch.object(config, "get", return_value=8):
             self.assertEqual(config.replay_jobs({}, 3), 3)

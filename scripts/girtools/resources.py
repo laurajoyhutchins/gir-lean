@@ -7,8 +7,26 @@ from pathlib import Path
 import tempfile
 
 MIB = 1024 * 1024
+# Standard public GitHub-hosted Ubuntu x64 allocation (not larger runners).
+# https://docs.github.com/en/actions/reference/runners/github-hosted-runners
+PUBLIC_RUNNER_CPUS = 4
+PUBLIC_RUNNER_MEMORY_MIB = 16 * 1000**3 // MIB  # conservative GB to MiB conversion
 PROFILE_SCHEMA = 1
 PROFILE_NAME = "replay-costs.json"
+
+
+def public_hosted_runner(environ=None):
+    environ = os.environ if environ is None else environ
+    # Older runner images may not expose RUNNER_ENVIRONMENT; hosted is the
+    # conservative default for this repository's GitHub Actions workflows.
+    return (environ.get("GITHUB_ACTIONS") == "true"
+            and environ.get("RUNNER_ENVIRONMENT", "github-hosted") == "github-hosted")
+
+
+def bounded_memory(available, environ=None):
+    if available is not None and public_hosted_runner(environ):
+        return min(available, PUBLIC_RUNNER_MEMORY_MIB)
+    return available
 
 
 def read_text(path):

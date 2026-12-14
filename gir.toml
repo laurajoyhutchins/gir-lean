@@ -1,7 +1,7 @@
 # Operational settings only. Mathematical and acceptance policy lives in source.
 [replay]
-# Ceiling; actual concurrency follows CPU and memory capacity.
-jobs = 256
+# Standard public GitHub Ubuntu runner: 4 vCPUs; local overrides allowed.
+jobs = 4
 memory_per_worker_mib = 3072 # initial estimate before measured replay costs
 memory_reserve_mib = 2048
 history_limit = 1024
