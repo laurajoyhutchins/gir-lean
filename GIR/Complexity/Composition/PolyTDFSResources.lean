@@ -223,14 +223,14 @@ theorem sparsifiedCounter_exact_subexponential :
       ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
         (counter PolyTLeafRun.geographicLeaf).Runs (a,f)
           (time a.length (a.length+2)) (space a.length (a.length+2)) (SAT.count F) := by
-  obtain ⟨K,d,H,hH,hleaf⟩ := PolyTLeafRun.geographicLeaf_exact_subexponential (4*256^2)
+  obtain ⟨K,d,H,R,hH,hR,hleaf⟩ := PolyTLeafRun.geographicLeaf_exact_subexponential_split (4*256^2)
   have hP : PB (fun n => visitPolynomial n + visitSizeBound n + (n+2)) :=
     PB.add (PB.add visitPolynomial_poly visitSizeBound_poly) (PB.add PB.id' (PB.const 2))
   obtain ⟨b,hb⟩ := hP
   let J := (K+2)*(b+2)^d
   let e := b*d
-  refine ⟨(b+1)*(J+1),b+e,(fun n => sparseVisitExponent n+H n),H,
-    sublinearExponent_add sparseVisitExponent_sublinear hH,hH,?_⟩
+  refine ⟨(b+1)*(J+1),b+e,(fun n => sparseVisitExponent n+H n),R,
+    sublinearExponent_add sparseVisitExponent_sublinear hH,hR,?_⟩
   intro a f F hr hw
   let n := a.length
   have hm : 2 ≤ sparsificationThreshold n := by have := sparsificationThreshold_ge n; omega
@@ -238,27 +238,30 @@ theorem sparsifiedCounter_exact_subexponential :
   let V := visitPolynomial n * 2^(sparseVisitExponent n)
   let P := visitSizeBound n
   let B := (K+2)*(P+2)^d*2^(H n)
+  let W := (K+2)*(P+2)^d*2^(R n)
   have hV : xs.length ≤ V := by rw [hl]; exact scheduled_nodeCount_le ht
   have hsize : ∀ x ∈ xs, size x ≤ P := by
     intro x hx
     obtain ⟨hg,hp⟩ := hgood x hx
     exact visitContext_size_le hg (hp.trans (normalized_mass_bound ht.normalized))
-  have hM : ∀ x ∈ xs, (visitMachine PolyTLeafRun.geographicLeaf).Runs x B B (score x) := by
+  have hM : ∀ x ∈ xs, (visitMachine PolyTLeafRun.geographicLeaf).Runs x B W (score x) := by
     intro x hx
     have hg := (hgood x hx).1
     have hxP := hsize x hx
-    have hbase : 1 ≤ (P+2)^d*2^(H n) := Nat.mul_pos (Nat.pow_pos (by omega)) (Nat.two_pow_pos _)
-    have hB : K*(P+2)^d*2^(H n)+2 ≤ B := by
-      unfold B
+    have hbase : 1 ≤ (P+2)^d*2^(R n) := Nat.mul_pos (Nat.pow_pos (by omega)) (Nat.two_pow_pos _)
+    have hW : K*(P+2)^d*2^(R n)+2 ≤ W := by
+      unfold W
       rw [Nat.add_mul,Nat.add_mul]
       have := Nat.mul_le_mul_left 2 hbase
       exact Nat.add_le_add_left (by simpa only [Nat.mul_one, Nat.mul_assoc] using this) _
+    have hB : K*(P+2)^d*2^(H n) ≤ B :=
+      Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (by omega))
     cases hs : choice x with
     | some p =>
       have run := visit_branch_runs PolyTLeafRun.geographicLeaf x hs
       rw [show score x = 0 by simp [score,hs]]
       apply run.mono (by omega)
-      change 2 ≤ B
+      change 2 ≤ W
       omega
     | none =>
       obtain ⟨ha,hth,⟨G,hG⟩,_⟩ := hg
@@ -278,12 +281,16 @@ theorem sparsifiedCounter_exact_subexponential :
         simp only [size_prod] at *
         omega
       change T ≤ K*(size (leafInput x)+2)^d*2^(H (leafInput x).1.length) at hT
-      change S ≤ K*(size (leafInput x)+2)^d*2^(H (leafInput x).1.length) at hS
+      change S ≤ K*(size (leafInput x)+2)^d*2^(R (leafInput x).1.length) at hS
       rw [hh] at hT hS
       change T ≤ K*(size (leafInput x)+2)^d*2^(H n) at hT
-      change S ≤ K*(size (leafInput x)+2)^d*2^(H n) at hS
+      change S ≤ K*(size (leafInput x)+2)^d*2^(R n) at hS
       have hE : K*(size (leafInput x)+2)^d*2^(H n) ≤ K*(P+2)^d*2^(H n) :=
         Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
+      have hES : K*(size (leafInput x)+2)^d*2^(R n) ≤ K*(P+2)^d*2^(R n) :=
+        Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
+      have hTB := hT.trans hE
+      have hSW := hS.trans hES
       have run' := visit_leaf_runs PolyTLeafRun.geographicLeaf x hs run
       have he : PolyTLeafRun.leafModelCount (leafInput x) = score x := by
         change (GIR.SAT.Occurrence.models (leafInput x).1.length (leafInput x).2).length = score x
@@ -302,19 +309,21 @@ theorem sparsifiedCounter_exact_subexponential :
     exact hp.trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
   have hB' : B ≤ J*(n+2)^e*2^(H n) := by
     exact polynomial_input_envelope (K+2) d b n P (H n) B (by change visitSizeBound n ≤ b*(n+1)^b; omega) le_rfl
+  have hW' : W ≤ J*(n+2)^e*2^(R n) := by
+    exact polynomial_input_envelope (K+2) d b n P (R n) W (by change visitSizeBound n ≤ b*(n+1)^b; omega) le_rfl
   have hacc : ∀ l, l <+: xs → size (l.foldl (fun c x => c+score x) 0) ≤ n+2 :=
     fun l hp => countAccumulator_size_le hc hp
   -- The orbit is proof-only: the actual machine keeps one frontier,
   -- one accumulator and one leaf workspace, not a list of all visits.
   have run := bounded_foldWhile_runs (M := visitMachine PolyTLeafRun.geographicLeaf)
-    (g := fun c _ b => c+b) (c₀ := fun _ => 0) ho score V B P (n+2) B hV hM hsize hacc
+    (g := fun c _ b => c+b) (c₀ := fun _ => 0) ho score V B P (n+2) W hV hM hsize hacc
   have hS0 : P+(n+2) ≤ b*(n+2)^b*2^0 := by simpa using hS'
   have hSwide : P+(n+2) ≤ b*(n+2)^b*2^(sparseVisitExponent n) :=
     hS'.trans (Nat.le_mul_of_pos_right _ (Nat.two_pow_pos _))
   have ht := (visit_envelope b J b e n (sparseVisitExponent n) (H n)
     V B (P+(n+2)) hV' hB' hSwide).1
-  have hs := (visit_envelope b J b e n 0 (H n)
-    0 B (P+(n+2)) (Nat.zero_le _) hB' hS0).2
+  have hs := (visit_envelope b J b e n 0 (R n)
+    0 W (P+(n+2)) (Nat.zero_le _) hW' hS0).2
   rw [Nat.zero_add] at hs
   rw [foldl_score,Nat.zero_add,hc] at run
   exact run.mono ht hs
