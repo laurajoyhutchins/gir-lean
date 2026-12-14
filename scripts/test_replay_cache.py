@@ -68,11 +68,11 @@ class CacheTests(unittest.TestCase):
             self.assertEqual(run(),set())
             records={n:{'text':texts[n],'imports':['A'] if n=='B' else []} for n in names}
             key=module_keys('ctx',records,names)['C']
-            receipt_path = bank/key/metadata.MODULE_RECEIPT_FILE
+            receipt_path = bank/key/certificates.RECEIPT_FILE
             original = json.loads(receipt_path.read_text())
-            self.assertEqual(original['schema'], metadata.MODULE_RECEIPT_SCHEMA)
+            self.assertEqual(original['schema'], certificates.SCHEMA)
             for malformed in ({k: v for k, v in original.items() if k != 'schema'},
-                              {**original, 'schema': metadata.MODULE_RECEIPT_SCHEMA + 1},
+                              {**original, 'schema': certificates.SCHEMA + 1},
                               {**original, 'schema': True}):
                 receipt_path.write_text(json.dumps(malformed))
                 self.assertEqual(run(), {'C'})

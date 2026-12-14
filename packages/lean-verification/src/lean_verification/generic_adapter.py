@@ -11,6 +11,7 @@ import subprocess
 
 from .project import ModuleCatalog, Module, imports, module_name
 from .replay_cache import digest
+from .certificates import certificate
 
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
 OPTION = re.compile(r"-D(?:autoImplicit|relaxedAutoImplicit)=(?:true|false)|-D(?:maxHeartbeats|maxRecDepth)=[0-9]+")
@@ -118,7 +119,8 @@ class GenericAdapter:
     def report(self, env, revision, cache, obligations):
         if self.revision() != revision:
             raise ValueError("checkout changed before report")
-        return {"schema": 1, "revision": revision, "scope": "configured Lean project",
-                "verification": {"fresh_modules": len(cache.missing),
-                                 "reused_modules": len(cache.valid),
-                                 "module_identity": digest(cache.keys)}}
+        return certificate("verification-report",
+                           {"revision": revision, "scope": "configured Lean project"},
+                           {"verification": {"fresh_modules": len(cache.missing),
+                                             "reused_modules": len(cache.valid),
+                                             "module_identity": digest(cache.keys)}})

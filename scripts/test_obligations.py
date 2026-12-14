@@ -3,8 +3,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
+import girtools  # register the in-repository engine
 
-import girtools  # use the engine in this checkout
 from lean_verification.replay_cache import Obligations, QualificationTrace, digest
 
 
@@ -20,6 +20,29 @@ class ObligationTests(unittest.TestCase):
         self.assertEqual(trace.reused, {b})
         with self.assertRaises(ValueError):
             trace.add(a)
+
+    def test_checked_certificate_graph(self):
+        from unittest.mock import patch
+        trace = QualificationTrace()
+        a, b = digest("a"), digest("b")
+        trace.add(a, kind="module", name="A", reused=True)
+        trace.add(b, [a], name="prepared-complexity")
+        with self.assertRaises(ValueError):
+            trace.certificate_graph("rev", [b])
+        with patch("lean_verification.replay_cache.subprocess.run") as run:
+            import json
+            run.return_value.returncode = 0
+            run.return_value.stdout = json.dumps([b])
+            trace.certify("planner")
+        graph = trace.certificate_graph("rev", [b])
+        self.assertEqual(graph["kind"], "qualification-graph")
+        self.assertEqual(graph["evidence"]["nodes"][1]["prerequisites"], [a])
+        self.assertEqual(graph["evidence"]["nodes"][0]["mode"], "reused")
+        with self.assertRaises(ValueError):
+            trace.certificate_graph("rev", [digest("absent")])
+        trace.add(digest("c"), [b])
+        with self.assertRaises(ValueError):
+            trace.certificate_graph("rev", [b])
 
     def setUp(self):
         self.tmp = TemporaryDirectory()
