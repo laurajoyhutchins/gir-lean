@@ -1,8 +1,25 @@
 import GIR.Algebra.PackedBlocks
+import GIR.Complexity.Polynomial.PolyTRows
 
 /-! Exact scalar-addition accounting for the sequential row merge.
 This counts visits of signed addition, not binary-machine steps. -/
 namespace GIR.Algebra.PackedInteger
+
+open Groundwork
+
+/-- Actual packed row operations share the dense compiler's numbered
+signed addition and bounded fold. Scalar-addition meters below remain
+separate from the encoded machine time certificate. -/
+def mergeRows_numbered : NumberedPolyTWitness
+    (fun p : List Int × List Int => mergeRows p.1 p.2) :=
+  GIR.Complexity.PolyTRows.zipWithAdd_numbered
+
+def mergeTail_numbered : NumberedPolyTWitness
+    (fun p : List Int × List (List Int) => p.2.foldl mergeRows p.1) :=
+  GIR.Complexity.PolyTRows.foldRows_numbered
+
+#print axioms mergeRows_numbered
+#print axioms mergeTail_numbered
 
 def mergeRowsMetered : List Int → List Int → List Int × Nat
   | x::xs, y::ys =>

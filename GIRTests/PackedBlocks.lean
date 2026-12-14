@@ -3,6 +3,11 @@ import GIR.Algebra.PackedBlockResources
 open GIR.Algebra.PackedInteger
 namespace GIRTests.PackedBlocks
 
+-- Type-level regression: the executable packed row operations retain the
+-- same numbered resource witnesses as the ordinary signed row compiler.
+#check mergeRows_numbered
+#check mergeTail_numbered
+
 def signedDigits (n seed : Nat) : List Int :=
   (List.range n).map fun i => Int.ofNat (((i*7919+seed*104729)%65537)%41)-20
 
