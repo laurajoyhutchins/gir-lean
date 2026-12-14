@@ -113,6 +113,7 @@ def validate(project=None):
     # Qualified source inventory remains immutable. Current module consolidation
     # explicitly maps each retired source to its declaration-preserving successor.
     acceptance_replacements = {
+        "GIR.Complexity.Composition.PolyTFrozenLowering": "GIR.Complexity.Composition.NumberedMachine",
         "GIR.Algebra.CoefficientScatter": "GIR.Algebra.ListCoefficients",
         "GIR.Counting.DenseContract": "GIR.Complexity.Polynomial.PolyTContractionTable",
         "GIR.Complexity.Composition.PolyTDFSVisitBound": "GIR.Complexity.Composition.PolyTDFSDerivation",

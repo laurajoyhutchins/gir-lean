@@ -44,7 +44,7 @@ REQUIRED_ACCEPTANCE = {
     ACCEPTANCE_ROOTS["acceptance"],
     ACCEPTANCE_ROOTS["typed"],
     ACCEPTANCE_ROOTS["typed_uniform"],
-    "GIR.Complexity.PolyTFinalTheorem.wordCounter_compiles_with_polynomial_overhead",
+    "GIR.Complexity.ConstructiveHost.executableMachine_accepts",
     "GIR.Complexity.PolyTContractCounter.wordCounter_exact_subexponential_on_width3",
     "GIR.Complexity.PolyTContractCounter.wordCounter_exact_above_width3",
 }

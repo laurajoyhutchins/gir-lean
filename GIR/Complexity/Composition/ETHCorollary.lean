@@ -14,7 +14,6 @@ open PolyTContractCounter PolyTUniformHost ConstructiveHost
 with the independently vendored propositional 3-SAT semantics. -/
 theorem count_pos_iff_satisfiable (F : CNF) :
     0 < cnfCount F ↔ Sat3.Satisfiable F.clauses := by
-  classical
   constructor
   · intro h
     cases hx : (assignments F.n).filter (satisfies F) with
