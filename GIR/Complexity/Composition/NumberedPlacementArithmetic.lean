@@ -1,6 +1,6 @@
 import GIR.Complexity.Geography.PolyTPlacementArithmetic
 import GIR.Complexity.Composition.PolyTWitnessDerived
-import GIR.Complexity.Composition.NumberedRetrievalCoefficient
+import GIR.Complexity.Geography.PolyTRetrievalCoefficient
 
 /-! Data-valued ports of the existing certified operations. Original algorithm and resource proofs are retained. -/
 namespace GIR.Complexity.PolyTPlacementArithmetic
