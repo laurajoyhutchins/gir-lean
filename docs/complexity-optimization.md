@@ -302,3 +302,27 @@ reaches the cap, the exact gap search is bypassed. A pointwise equality
 to min(cap, actual budget) proves that this does not alter feasibility,
 monotonicity, or the optimum. This is especially important for the
 ordinary-input fallback case.
+
+### Exact compiled-envelope objective (candidate)
+
+The numerical resource functions now have arbitrary-scale forms, with
+the existing scheduled definitions as their specialization. A data-valued
+ResourceWeights record exposes the preparation-space, preparation-dimension,
+dense-space and compiler-overhead degrees used by counterExponentShape
+and theMachine_rate_envelope. envelope_shape identifies the exact
+H+cG exponent with compiledExponentAt at the incumbent schedule. The
+optimizer compares the full exponent first and the typed workspace
+exponent second. It examines all feasible scales up to the incumbent
+maximum, using the canonical minimum retrieval width at each. No
+monotonicity of the score is assumed. The generic fold has an optimality
+and range certificate; the optimized score is no worse than the incumbent
+and inherits its sublinearity for each fixed weight tuple. In the
+singleton scale case it does not evaluate the huge placement exponent.
+
+This candidate is not yet the selected schedule of the compiled machine:
+the fixed witness degrees are existential in the current final theorem.
+They must be made data-valued and the optimizer's actual construction cost
+and alternative-schedule resource proofs must be qualified before that
+switch. The objective excludes the polynomial input factor, and does not
+claim an exact minimum runtime or optimize the retrieval gap independently
+of the already minimal width. The existing theorem is unchanged.

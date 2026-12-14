@@ -22,8 +22,11 @@ private theorem physical_mono {q : PreparedOutput} {A B : Nat} (h : PhysicalDime
 /-- Preparation and geographic enumeration are independent factors in the
 physical dimension allowance. Only the key exponent is scaled by the
 polynomial degree of the prepared representation and its radix list. -/
+abbrev dimensionExponentAt (C m n s : Nat) : Nat :=
+  m*PolyTHintKeys.keyExponentAt s + 4*structuralExponentAt C n s
+
 def dimensionExponent (C m n : Nat) : Nat :=
-  m*PolyTHintKeys.keyExponent n + 4*structuralExponent C n
+  dimensionExponentAt C m n (scheduleScale n)
 
 theorem dimensionExponent_sublinear (C m : Nat) : SublinearExponent (dimensionExponent C m) :=
   sublinearExponent_add (sublinearExponent_mul m PolyTHintKeys.keyExponent_sublinear)

@@ -10,8 +10,12 @@ on the cost of computing a prepared object. -/
 namespace GIR.Complexity
 open GIR.Algebra GIR.Scheme GIR.Geography GIR.RobustRetrieval
 
-def scheduleRate (n : Nat) : Nat := (scheduleScale n)^5
-def scheduleWidth (n : Nat) : Nat := universalK (4*scheduleRate n)
+/-- Numerical dimensions at an arbitrary candidate scale. -/
+abbrev rateAt (s : Nat) : Nat := s^5
+abbrev widthAt (s : Nat) : Nat := universalK (4*rateAt s)
+
+def scheduleRate (n : Nat) : Nat := rateAt (scheduleScale n)
+def scheduleWidth (n : Nat) : Nat := widthAt (scheduleScale n)
 
 theorem scheduleRate_ge (n : Nat) : 3 ≤ scheduleRate n := by
   have h := Nat.pow_le_pow_left (scheduleScale_ge n) 5

@@ -1,6 +1,7 @@
 import GIR.Complexity.Asymptotics.UniformResources
 import GIR.Complexity.Composition.PolyTContractCounter
 import GIR.Complexity.Parameters.UniformParameters
+import GIR.Complexity.Composition.PolyTResourceOptimizer
 
 namespace GIRTests
 
@@ -54,5 +55,20 @@ example (n s : Nat) (hs : 3 ≤ s) :
       2*placementSlackExponent s ≤ (n+2).log2 :=
   jointParameterFits_iff n s hs
 example : budgetSearchRounds 1000000 = 20 := by decide
+
+-- The generic optimizer deliberately permits a nonmonotone objective.
+open GIR.Complexity.PolyTResourceOptimizer in
+example : (List.range 11).foldl
+    (resourceStep (fun s => ((s-6)^2+(6-s)^2,s)) 3 10) 10 = 6 := by decide
+
+-- Equal primary objectives are settled by the live workspace exponent.
+open GIR.Complexity.PolyTResourceOptimizer in
+example : (List.range 11).foldl
+    (resourceStep (fun s => (7,(s-5)^2+(5-s)^2)) 3 10) 10 = 5 := by decide
+
+open GIR.Complexity.PolyTResourceOptimizer in
+example (w : ResourceWeights) :
+    SublinearExponent (fun n => compiledExponentAt w n (resourceOptimalScale w n)) :=
+  optimizedExponent_sublinear w
 
 end GIRTests

@@ -7,12 +7,15 @@ open GIR.Algebra.OwnershipQuotient
 set_option maxHeartbeats 500000
 /-- Exponent allowances are in the original ambient n, never the
 possibly larger reduced terminal size N. -/
-def principal (C n : Nat) : Nat :=
-  n*((23*C)*(scheduleScale n)^4*((scheduleScale n).log2+1))/(scheduleScale n)^5+1
+abbrev principalAt (C n s : Nat) : Nat :=
+  n*((23*C)*s^4*(s.log2+1))/(rateAt s)+1
+
+def principal (C n : Nat) : Nat := principalAt C n (scheduleScale n)
 
 /-- The largest of the actual axis-count and color-count allowances. -/
-def supportWidth (n : Nat) : Nat :=
-  max (2*scheduleWidth n) (scheduleRate n)
+abbrev supportWidthAt (s : Nat) : Nat := max (2*widthAt s) (rateAt s)
+
+def supportWidth (n : Nat) : Nat := supportWidthAt (scheduleScale n)
 
 private theorem supportWidth_le (n : Nat) :
     supportWidth n ≤ 10240*(scheduleScale n)^15 := by
@@ -28,8 +31,10 @@ private theorem supportWidth_le (n : Nat) :
 
 /-- Keep the additive bit-length allowance and actual axis bound, rather
 than replacing both by products of coarse polynomials. -/
-def supportExponent (C n : Nat) : Nat :=
-  (3*C+2+4*scheduleScale n+((n+2).log2+1))*(supportWidth n+1)
+abbrev supportExponentAt (C n s : Nat) : Nat :=
+  (3*C+2+4*s+((n+2).log2+1))*(supportWidthAt s+1)
+
+def supportExponent (C n : Nat) : Nat := supportExponentAt C n (scheduleScale n)
 
 theorem supportExponent_le_coarse (C n : Nat) :
     supportExponent C n ≤ ((3*C+10)*10241)*(scheduleScale n)^16*((n+2).log2+1) := by
@@ -61,9 +66,11 @@ theorem supportExponent_sublinear (C : Nat) : SublinearExponent (supportExponent
 
 /-- Charge the actual scheme slack. The coarse exponential is used only
 to establish sublinearity, not in the physical resource allowance. -/
-def structuralExponent (C n : Nat) : Nat :=
-  principal C n + GIR.Geography.schemeSlack (scheduleRate n) (scheduleWidth n) +
-    supportExponent C n
+abbrev structuralExponentAt (C n s : Nat) : Nat :=
+  principalAt C n s + GIR.Geography.schemeSlack (rateAt s) (widthAt s) +
+    supportExponentAt C n s
+
+def structuralExponent (C n : Nat) : Nat := structuralExponentAt C n (scheduleScale n)
 
 theorem structuralExponent_sublinear (C : Nat) : SublinearExponent (structuralExponent C) :=
   sublinearExponent_add
