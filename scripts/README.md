@@ -38,3 +38,5 @@ The repository-root `gir.toml` is the source of operational defaults (Python 3.1
 ## Pinned Lean installation
 
 `lean-toolchain` selects the exact stable release. `lean-release-lock.toml` stores the independently reviewed SHA-256 for each supported release/platform; currently only Linux X64 is locked. `girtools.toolchain` derives the official release URL, archive filename and extracted directory. CI verifies the checksum on downloads and cache hits before extraction, then checks the installed version. The lock participates in dependency and qualification identity. To upgrade, update `lean-toolchain`, add the independently verified checksum to the lock, update Lake dependencies as required and run full qualification. Missing pins and unsupported platforms fail closed.
+
+Hosted cache names are semantic; compatibility versions are hashed metadata. The generic evidence bank owns its receipt schema and filename, and GIR's hosted cache metadata imports those definitions. Run-attempt suffixes identify individual artifact instances, not schema versions.

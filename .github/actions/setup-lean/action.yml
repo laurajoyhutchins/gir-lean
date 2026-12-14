@@ -28,7 +28,7 @@ runs:
       uses: actions/cache/restore@v5
       with:
         path: ~/.cache/gir/${{ steps.release.outputs.archive }}
-        key: gir-lean-v1-${{ steps.release.outputs.platform }}-${{ steps.release.outputs.tag }}-${{ steps.release.outputs.sha256 }}
+        key: ${{ steps.release.outputs.cache_key }}
     - name: Install verified Lean
       shell: bash
       env:
@@ -75,8 +75,7 @@ runs:
         set -euo pipefail
         roots=$(python3 scripts/verify.py mathlib-roots)
         digest=$(printf '%s\n' "$roots" | sha256sum | cut -d' ' -f1)
-        echo "key=gir-deps-v1-$PLATFORM-$LOCK-$digest" >> "$GITHUB_OUTPUT"
-        echo "prefix=gir-deps-v1-$PLATFORM-$LOCK-" >> "$GITHUB_OUTPUT"
+        ROOTS_DIGEST="$digest" PYTHONPATH=scripts python3 -m girtools.metadata dependencies
     - name: Restore pinned dependency worktrees and build objects
       if: inputs.toolchain-only != 'true' && inputs.restore-dependencies == 'true'
       id: dep-cache

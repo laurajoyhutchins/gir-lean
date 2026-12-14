@@ -1,5 +1,7 @@
 """Real Lean replay-cache regression; no Mathlib required."""
 import os
+import json
+from girtools import metadata
 import shutil
 import subprocess
 import tempfile
@@ -66,6 +68,14 @@ class CacheTests(unittest.TestCase):
             self.assertEqual(run(),set())
             records={n:{'text':texts[n],'imports':['A'] if n=='B' else []} for n in names}
             key=module_keys('ctx',records,names)['C']
+            receipt_path = bank/key/metadata.MODULE_RECEIPT_FILE
+            original = json.loads(receipt_path.read_text())
+            self.assertEqual(original['schema'], metadata.MODULE_RECEIPT_SCHEMA)
+            for malformed in ({k: v for k, v in original.items() if k != 'schema'},
+                              {**original, 'schema': metadata.MODULE_RECEIPT_SCHEMA + 1},
+                              {**original, 'schema': True}):
+                receipt_path.write_text(json.dumps(malformed))
+                self.assertEqual(run(), {'C'})
             (bank/key/'C.olean').write_bytes(b'corrupted')
             self.assertEqual(run(),{'C'})
             texts['B']='import A\ntheorem bad : False := by sorry\n'
