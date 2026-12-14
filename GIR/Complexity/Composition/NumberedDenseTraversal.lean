@@ -25,9 +25,18 @@ def guard_numbered (select : α → Option β) (D : Stepped β Int)
   exact {
     enc := inferInstanceAs (Enc (Option D.σ))
     carried := inferInstanceAs (Carried (Option D.σ))
-    init := optionMap (comp w.init (snd id')) hs
-    step := optionMap (comp w.step (snd id')) id'
-    out := optionElim id' (const (some (0 : Int))) (comp w.out (snd id')) }
+    init := by
+      change NumberedPolyTWitness (fun a : α => (select a).map D.init)
+      exact optionMap (f := fun (_ : α) b => D.init b)
+        (comp w.init (snd id')) hs
+    step := by
+      change NumberedPolyTWitness (fun s : Option D.σ => s.map D.step)
+      exact optionMap (f := fun (_ : Option D.σ) s => D.step s)
+        (comp w.step (snd id')) id'
+    out := by
+      change NumberedPolyTWitness (fun s : Option D.σ => s.elim (some (0 : Int)) D.out)
+      exact optionElim (f := fun (_ : Option D.σ) s => D.out s)
+        id' (const (some (0 : Int))) (comp w.out (snd id')) }
 
 def machine_numbered [HasSize α] [HasSize τ] [Carried α] [Carried τ]
     (start : α → Option τ) (next : α → τ → Option τ) (select : α → τ → Option β)
@@ -35,16 +44,23 @@ def machine_numbered [HasSize α] [HasSize τ] [Carried α] [Carried τ]
     (hs : NumberedPolyTWitness start)
     (hn : NumberedPolyTWitness (fun p : α × τ => next p.1 p.2))
     (hp : NumberedPolyTWitness (fun p : α × τ => select p.1 p.2)) :
-    NumberedStepped (machine start next select D) :=
-  NumberedStepped.foldWhile (guard_numbered _ D w hp)
-    (optionMap (prodMk (fst id') (snd id')) hs)
-    (optionMap (prodMk (fst (fst id')) (snd id')) hn)
-    (addZ (fst id') (snd (snd id'))) (const 0)
+    NumberedStepped (machine start next select D) := by
+  let g := guard_numbered (fun p : α × τ => select p.1 p.2) D w hp
+  let hstart : NumberedPolyTWitness (startWith start) :=
+    optionMap (f := fun (a : α) c => (a,c)) (prodMk (fst id') (snd id')) hs
+  let hnext : NumberedPolyTWitness (nextWith next) :=
+    optionMap (f := fun (p : α × τ) c => (p.1,c))
+      (prodMk (fst (fst id')) (snd id')) hn
+  let hadd : NumberedPolyTWitness (fun p : Int × (α × τ) × Int => p.1+p.2.2) :=
+    addZ (fst id') (snd (snd id'))
+  exact NumberedStepped.foldWhile g hstart hnext hadd (const (0 : Int))
 
 end GIR.Complexity.PolyTContextLoop
 
 namespace GIR.Complexity.PolyTDenseTraversal
 open Groundwork PolyTTraversal ProducerControl GIR.RobustRetrieval NumberedPolyTWitness
+set_option maxHeartbeats 3000000
+set_option maxRecDepth 4096
 
 def maskStart_numbered : NumberedPolyTWitness (fun p : Nat × Nat => maskStart p.1 p.2) := by
   unfold maskStart; numbered_fun
@@ -80,7 +96,7 @@ def masks_numbered {α β : Type} [Enc α] [Enc β] [HasSize α] [Carried α]
     (hb : NumberedPolyTWitness (fun p : α × Mask => build p.1 p.2)) :
     NumberedStepped (masks n cap build D) := by
   apply PolyTContextLoop.machine_numbered _ _ _ D w
-  · exact comp maskStart_numbered (prodMk hn hc)
+  · exact comp (g := fun a : α => (n a,cap a)) maskStart_numbered (prodMk hn hc)
   · exact comp maskNextOption_numbered (snd id')
   · exact optionMap (f := fun (p : α × MaskControl) m => build p.1 m)
       (comp hb (prodMk (fst (fst id')) (snd id')))
@@ -116,7 +132,8 @@ def radices_numbered : NumberedPolyTWitness radices := by
       p.1.1.2.1.map fun _ => p.2.length+1) :=
     map (f := fun (p : PreparedOutput × List SlotData) (_ : Mask) => p.2.length+1)
       (add (length (snd (fst id'))) (const 1)) (fst (snd (fst (fst id'))))
-  exact flatMap hm (fst (snd (snd (fst id'))))
+  exact flatMap (f := fun (p : PreparedOutput) (b : List SlotData) =>
+    p.1.2.1.map fun _ => b.length+1) hm (fst (snd (snd (fst id'))))
 
 def width_numbered : NumberedPolyTWitness width := by unfold width; numbered_fun
 def incidences_numbered : NumberedPolyTWitness incidences := by unfold incidences; numbered_fun
