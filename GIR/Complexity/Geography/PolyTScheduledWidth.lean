@@ -11,6 +11,16 @@ open PolyTSlotAllocation
 abbrev Ambient := List Unit
 
 theorem scale_poly : PolyT (fun a : Ambient => scheduleScale a.length) := by
+  have hlog : PolyT (fun a : Ambient => (a.length+2).log2.log2) := by fun_prop
+  have hdiv : PolyT (fun a : Ambient => (a.length+2).log2.log2/21) :=
+    PolyT.div hlog (PolyT.const 21)
+  have hUnary : Unary (fun a : Ambient => (a.length+2).log2.log2/21) := by
+    apply Unary.of_le (g := fun a : Ambient => a.length+2)
+      (Unary.add (Unary.of_length PolyT.id') (Unary.const 2)) hdiv
+    intro a
+    exact (Nat.div_le_self _ _).trans
+      ((Nat.log2_le_self _).trans (Nat.log2_le_self _))
+  have hpow := PolyT.two_pow hUnary
   unfold scheduleScale
   fun_prop
 
@@ -19,8 +29,7 @@ theorem scale_unary : Unary (fun a : Ambient => scheduleScale a.length) := by
     (Unary.add (Unary.of_length PolyT.id') (Unary.const 3)) scale_poly
   intro a
   have h₁ := Nat.log2_le_self (a.length+2)
-  have h₂ := Nat.log2_le_self (a.length+2).log2
-  unfold scheduleScale
+  have h₂ := scheduleScale_le_log a.length
   omega
 
 /-- Reuse the exact rate expression from the coupled schedule. -/

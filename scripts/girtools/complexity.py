@@ -103,6 +103,10 @@ example (E : Nat) :
     preparedTimeBound E ≤ preparedTimeCoefficient*(E+1)^preparedTimeDegree :=
   preparedTimeBound_le E
 #eval IO.println s!"GIR_PREPARED_RESOURCE {preparedTimeCoefficient} {preparedTimeDegree} {traversalLayers.length}"
+example : ∃ N : Nat, ∀ n ≥ N, (scheduleScale n)^21 ≤ (n+2).log2 :=
+  scheduleScale_power_le_log_eventually
+example (n : Nat) : 2^(((n+2).log2.log2)/21) ≤ scheduleScale n :=
+  scheduleScale_dyadic_lower n
 example (C m : Nat) : SublinearExponent (dimensionExponent C m) :=
   dimensionExponent_sublinear C m
 example (C m n : Nat) : dimensionExponent C m n =
@@ -235,7 +239,8 @@ def effective_rate_profile(samples, density, time_degree):
         "numeric_compiled_time_rate": None,
         "asymptotic_upper_rate": {
             "status": "derived_from_reviewed_primitive_orders",
-            "scale": "s = max(3, floor(log2(log2(n+2))))",
+            "scale": "s = max(3, ell, 2^(ell//21)); ell = floor(log2(floor(log2(n+2))))",
+            "input_size_order": "O(log log n / (log n)^(1/21))",
             "order": order,
             "dominant_upper_envelope_components": sorted(dominant),
             "not_a_new_kernel_asymptotic_theorem": True,
