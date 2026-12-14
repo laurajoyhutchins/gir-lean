@@ -215,3 +215,26 @@ qualification, reusing unchanged content hashes; fresh preparation hashes
 only after the prerequisite build. The final observation also validates the
 pinned Git state, eliminating redundant validation subprocesses. Complexity
 profiles are emitted only after successful evidence publication.
+
+### Module-scoped external identities
+
+External preparation still checks the package inventory as a whole; proof
+invalidation is narrower. The Lean 4.36 ExternalImports driver reads the
+compiled .olean import header using Lean.findOLean and Lean.readModuleData.
+All import flags are conservatively included. The pinned Lean writer uses
+the same EnvironmentHeader imports for exported/private/server and IR data.
+Header evidence is cached against the main object digest, provider and driver.
+Resolution follows Lean's first-prefix search rule and checks newly inspected
+providers against Lean itself. Each external module key binds the provider,
+all split artifacts and IR, and recursive keys of its imports. Shared native
+or unclassified build artifacts, toolchain and package lock changes invalidate
+broadly. Core modules remain part of the pinned toolchain context and package
+paths shadowing the core are rejected. Missing, unsupported or inconsistent
+import evidence falls back to the whole-environment identity; it never
+authorizes selective reuse. The complexity profile reports which mode was
+used and the external root keys. New unrelated compiled modules do not
+invalidate existing closures unless shared inputs change.
+
+The draft tests exercise selective invalidation, adding roots, IR and shared
+artifacts, prefix resolution, and fallback. The final qualification also runs
+a real Lean three-module fixture and requires module-closure mode on GIR.

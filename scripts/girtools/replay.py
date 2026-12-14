@@ -85,6 +85,10 @@ def pinned_search_path(root, raw, packages, sysroot):
             continue
         if path not in allowed:
             raise RuntimeError(f"Unregistered Lean search path: {path}")
+        if allowed[path] != "lean-sysroot" and any(
+                (path / core).is_dir() or (path / (core + ".olean")).exists()
+                for core in ("Init", "Lean", "Std", "Lake")):
+            raise RuntimeError(f"Package shadows the pinned Lean core: {path}")
         if allowed[path] not in order:
             paths.append(str(path))
             order.append(allowed[path])
@@ -154,14 +158,15 @@ def main(default_cache=None, static_checks=False):
     checked_paths, external_key = None, None
     if preparation is not None:
         from .build import check as check_dependencies
-        from .external import environment_identity
+        from .external_graph import scoped_identities
         check_dependencies(receipts=obligations if preflight is not None else None,
                            context=preflight.tools if preflight is not None else None,
                            observations=preparation.observations)
         sysroot = subprocess.check_output(["lean", "--print-prefix"], text=True).strip()
         checked_paths, search_order = pinned_search_path(
             ROOT, external_path, preparation.observations, sysroot)
-        external_key = environment_identity(preparation.data, search_order)
+        external_key = scoped_identities(ROOT, preparation, checked_paths,
+                                         Path(sysroot) / "lib/lean", search_order)
 
     def current_keys():
         # Re-read imports and inventory, not just the initially parsed graph.
@@ -248,7 +253,9 @@ def main(default_cache=None, static_checks=False):
                                                      len(cache.missing), len(cache.valid))
                 profile["verification"]["obligations"] = dict(obligations.results)
                 profile["verification"]["external_preparation"] = preparation.result
-                profile["verification"]["external_environment"] = external_key
+                from .replay_cache import digest
+                profile["verification"]["external_environment"] = digest(external_key)
+                profile["verification"]["external_root_keys"] = external_key
             if preflight is not None:
                 preflight.validate_current()
             if current_keys() != cache.keys:

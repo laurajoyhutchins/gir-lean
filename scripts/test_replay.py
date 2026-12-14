@@ -122,8 +122,10 @@ class ReplayTests(unittest.TestCase):
                 def invoke(args, *a, **kw):
                     return "Lean test" if args[0] == "lean" else actual(args, *a, **kw)
                 cmd.side_effect = invoke
-                before = snapshot(project, modules, ["A", "B", "C"], "external-a")
-                after = snapshot(project, modules, ["A", "B", "C"], "external-b")
+                before = snapshot(project, modules, ["A", "B", "C"], {"Mathlib.X": "external-a"})
+                after = snapshot(project, modules, ["A", "B", "C"], {"Mathlib.X": "external-b"})
+                with self.assertRaises(KeyError):
+                    snapshot(project, modules, ["A", "B", "C"], {})
             self.assertEqual({n for n in before if before[n] != after[n]}, {"A", "B"})
 
     def test_cycle_rejected(self):

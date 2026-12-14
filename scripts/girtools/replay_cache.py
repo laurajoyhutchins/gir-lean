@@ -50,10 +50,12 @@ def snapshot(project, modules, order, external_identity=None):
                              options=list(m.options), imports=list(m.imports))
         # Direct external consumers bind the checked package object environment.
         # Existing module_keys propagates that identity to all local consumers.
-        if external_identity is not None and any(
-                dep not in modules and dep.split('.')[0] not in {'Init', 'Lean', 'Std', 'Lake'}
-                for dep in m.imports):
-            records[name]['external_environment'] = external_identity
+        direct_external = [dep for dep in m.imports if dep not in modules
+                           and dep.split('.')[0] not in {'Init', 'Lean', 'Std', 'Lake'}]
+        if external_identity is not None and direct_external:
+            # Missing identities are errors, never implicit cache hits.
+            records[name]['external_imports'] = [
+                (dep, external_identity[dep]) for dep in direct_external]
     # Bind non-module execution inputs; only presentation-policy inputs are omitted.
     from .policy import requires_kernel
     module_paths = {r['path'] for r in records.values()}

@@ -82,9 +82,9 @@ def covers(records, roots):
 
 def environment_identity(data, search_order):
     """Bind the loadable environment, not mutable Lake trace metadata."""
+    # Conservative fallback includes unknown/native outputs, not only oleans.
     loadable = {key: value["sha256"] for key, value in data["artifacts"].items()
-                if "/.lake/build/lib/" in key
-                and not key.endswith((".trace", ".hash", ".ilean"))}
+                if not key.endswith((".trace", ".hash", ".ilean"))}
     return digest({"context": data["context"], "search_order": search_order,
                    "loadable": loadable})
 
@@ -193,7 +193,8 @@ class Preparation:
         if not covers(final, coverage):
             raise RuntimeError("Lake did not prepare the requested external roots")
         self.data = {"schema": SCHEMA, "context": identity,
-                     "roots": coverage, "artifacts": final}
+                     "roots": coverage, "artifacts": final,
+                     "headers": prior.get("headers", {}) if prior else {}}
         self.result = {"mode": "fresh" if self.fresh or not valid else
                        ("extended" if missing else "reused"),
                        "requested_roots": len(self.roots),

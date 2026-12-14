@@ -31,6 +31,7 @@ jobs:
           python3 scripts/test_obligations.py
           python3 scripts/test_preflight.py
           python3 scripts/test_external_preparation.py
+          python3 scripts/test_external_graph.py
           python3 scripts/test_replay.py
       - name: Classify complete change set
         id: classify
@@ -91,6 +92,7 @@ jobs:
         run: |
           python3 scripts/test_replay_cache.py
           python3 scripts/test_stacked_evidence.py
+          GIR_TEST_REAL_EXTERNAL=1 python3 scripts/test_external_graph.py
       - name: Build standalone Lake package
         run: python3 scripts/verify.py build --log-dir "$RUNNER_TEMP"
       - name: Replay kernel checks and differential fixtures
@@ -105,7 +107,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           set -euo pipefail
-          if git diff --quiet HEAD^1 HEAD -- scripts/girtools/live.py scripts/test_live_verification.py scripts/verify.py scripts/girtools/replay.py scripts/girtools/obligations.py scripts/test_obligations.py scripts/girtools/preflight.py scripts/girtools/build.py scripts/test_preflight.py scripts/girtools/external.py scripts/test_external_preparation.py; then
+          if git diff --quiet HEAD^1 HEAD -- scripts/girtools/live.py scripts/test_live_verification.py scripts/verify.py scripts/girtools/replay.py scripts/girtools/obligations.py scripts/test_obligations.py scripts/girtools/preflight.py scripts/girtools/build.py scripts/test_preflight.py scripts/girtools/external.py scripts/test_external_preparation.py scripts/girtools/external_graph.py scripts/girtools/lean/ExternalImports.lean scripts/test_external_graph.py; then
             echo "Continuous verifier unchanged; skipping dedicated smoke check."
             exit 0
           fi
@@ -124,6 +126,7 @@ jobs:
           assert state["verification"]["reused_modules"] > 0, state
           assert state["verification"]["external_preparation"]["built_roots"] == 0, state
           assert state["verification"]["external_preparation"]["mode"] == "reused", state
+          assert state["verification"]["external_preparation"]["identity_mode"] == "module-closure", state
           checks = state["verification"]["obligations"]
           assert all(checks[name] == "reused" for name in
               ("executable-fixtures", "transitive-axioms", "blueprint-links")), state
@@ -268,6 +271,7 @@ jobs:
         run: |
           python3 scripts/test_replay_cache.py
           python3 scripts/test_stacked_evidence.py
+          GIR_TEST_REAL_EXTERNAL=1 python3 scripts/test_external_graph.py
       - name: Incremental kernel qualification
         env:
           GIR_REPLAY_JOBS: '2'
