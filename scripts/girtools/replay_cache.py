@@ -54,8 +54,8 @@ def snapshot(project, modules, order, external_identity=None, *, manifest=None):
                 (dep, external_identity[dep]) for dep in direct_external]
     module_paths = {r['path'] for r in records.values()}
     inputs = manifest.select(manifest.replay - module_paths)
-    context = digest(['gir-replay', platform.system(), platform.machine(),
-                      manifest.environment['lean'],
+    context = digest(['lean-replay', platform.system(), platform.machine(),
+                      manifest.environment['lean'], manifest.environment.get('engine'),
                       manifest.environment['lean_environment'], inputs])
     return module_keys(context, records, order)
 

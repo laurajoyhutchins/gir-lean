@@ -77,12 +77,12 @@ def check(root=ROOT, receipts=None, context=None, observations=None):
     return observations
 
 
-def run_logged(args, log):
+def run_logged(args, log, root=ROOT):
     """Stream output while retaining the exact log for fail-closed audit."""
     log = Path(log)
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("w") as stream:
-        with subprocess.Popen(args, cwd=ROOT, stdout=subprocess.PIPE,
+        with subprocess.Popen(args, cwd=root, stdout=subprocess.PIPE,
                               stderr=subprocess.STDOUT, text=True, bufsize=1) as proc:
             for line in proc.stdout:
                 stream.write(line)
@@ -98,13 +98,13 @@ def standalone_targets():
     return targets
 
 
-def compile_targets(targets, log):
+def compile_targets(targets, log, root=ROOT):
     if not targets:
         raise ValueError("No Lean build targets")
     print("Lean build targets: " + ", ".join(targets), flush=True)
-    run_logged(["lake", "--rehash", "build", *targets], log)
+    run_logged(["lake", "--rehash", "build", *targets], log, root)
     subprocess.run(["git", "diff", "--exit-code", "--", "lake-manifest.json"],
-                   cwd=ROOT, check=True)
+                   cwd=root, check=True)
 
 
 def focused_check(targets, log_dir):

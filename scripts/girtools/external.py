@@ -88,9 +88,14 @@ def environment_identity(data, search_order):
 
 def context(root, observations):
     # Only preparation inputs: do not invalidate for ordinary GIR proof edits.
+    configs = [name for name in ("lakefile.lean", "lakefile.toml") if (root / name).is_file()]
+    if len(configs) != 1:
+        raise ValueError("expected exactly one Lake configuration")
     inputs = {name: file_hash(root / name) for name in
-              ("lean-toolchain", "lakefile.lean", "lake-manifest.json",
-               "scripts/girtools/external.py", "scripts/girtools/build.py")}
+              ("lean-toolchain", "lake-manifest.json", *configs)}
+    engine = Path(__file__).resolve().parent
+    inputs.update({"verifier:" + name: file_hash(engine / name) for name in
+                   ("external.py", "build.py", "replay_cache.py")})
     versions = {name: subprocess.check_output([name, "--version"], cwd=root, text=True)
                 for name in ("lean", "lake")}
     return digest({"files": inputs, "packages": observations, "versions": versions,

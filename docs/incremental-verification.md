@@ -353,3 +353,30 @@ reports are not reused. Fresh qualification bypasses the receipt, and a
 changed object invalidates it. This also includes the query in the common
 qualification trace. The existing clean-revision checks and strict parser
 remain mandatory.
+
+### Reuse outside GIR
+
+The project-independent entry point is `python3 /path/to/scripts/verify_lean.py
+--root /path/to/project incremental` (or `full`). The checkout must use
+Git, a pinned Lean toolchain and a tracked Lake manifest. A tracked
+`lean-verification.json` selects source roots, module globs, allowed
+elaboration options and Lake build targets. For example:
+
+```json
+{"libraries": [{"source_dir": ".", "globs": ["Example.lean", "Example/**/*.lean"]}], "targets": ["Example"]}
+```
+
+Generic verification binds every tracked non-module input and the installed
+verifier's own source identity; it does not inherit GIR presentation-file
+exemptions. It rejects omitted Lean files, unsupported module names/options,
+ambiguous source layouts, unpinned package dependencies, admissions and
+nonstandard axioms. All visible declarations in the selected modules are
+subject to the common axiom audit. The GIR adapter supplies the existing
+frozen vendor checks, static tests, executable fixtures, blueprint and
+complexity report, without a separate replay implementation. Generic reports
+contain actual replay counts and qualification coverage, not GIR resources.
+The generic interface currently supports standard Lake module layouts and
+pinned Git packages; arbitrary plugins, generated modules, local path
+packages and advanced Lake options require an explicit supported extension.
+The integration fixture checks an unrelated library cold, warm, after a
+local edit, in fresh full mode, and with unauthorized axioms or missing scope.
