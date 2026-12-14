@@ -50,7 +50,19 @@ operations before tightening further upper envelopes.
 ## Commands
 
     python3 scripts/inspect_proof.py complexity report --ref HEAD
+    python3 scripts/inspect_proof.py complexity derive
     python3 scripts/inspect_proof.py complexity compare review.json
+
+The derive command builds the prepared-counter module and evaluates the
+current Lean declarations `preparedTimeCoefficient`, `preparedTimeDegree`
+and `traversalLayers.length`. It typechecks a probe with the precise
+`preparedTimeBound_le` inequality before emitting revision-tagged JSON.
+It requires a clean tracked checkout and rejects a revision change during
+the query. This reports typed steps in the physical dimension allowance E,
+not compiled steps or measured runtime. The existential typed-space witness
+and concrete compiled profile remain explicitly unresolved. The build and
+probe are not an independent kernel replay. A build or parse failure emits
+no resource record. No coefficients are maintained in Python.
 
 The report reads committed Git blobs, not the dirty working tree; selected
 source anchors identify the reviewed formulas, not full transitive qualification.
