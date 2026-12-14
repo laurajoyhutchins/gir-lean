@@ -121,6 +121,32 @@ jobs:
           python3 scripts/test_replay_cache.py
           python3 scripts/test_stacked_evidence.py
           python3 scripts/test_generic_verification.py
+  compiled_benchmark:
+    name: Focused compiled kernel benchmark
+    needs: scope
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft && github.event.action == 'labeled' && github.event.label.name == 'benchmark-compiled'
+    runs-on: ${{ needs.scope.outputs.ci_runner }}
+    timeout-minutes: ${{ fromJSON(needs.scope.outputs.verification_incremental_timeout_minutes) }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-lean
+        with:
+          restore-dependencies: 'true'
+      - name: Compare representative polynomial and numbered witness modules
+        run: |
+          python3 scripts/benchmark_compiled.py --out "$RUNNER_TEMP/compiled-benchmark" \
+            GIR.Complexity.Polynomial.PolyTDensePair \
+            GIR.Complexity.Composition.NumberedSignedTotals
+      - name: Publish advisory focused benchmark
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: focused-compiled-benchmark
+          path: ${{ runner.temp }}/compiled-benchmark/
+          if-no-files-found: warn
+          retention-days: ${{ fromJSON(needs.scope.outputs.cache_retention_days) }}
   kernel:
     needs: scope
     if: needs.scope.outputs.qualification_mode == 'full'
