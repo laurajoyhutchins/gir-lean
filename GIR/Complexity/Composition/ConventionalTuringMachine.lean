@@ -37,17 +37,6 @@ def tapeControl (P : Program) : List (TapeState P) :=
     (TapeControl.stackLabels P.toFinTM2.m (List.ofFn fun i : Fin (P.labelMax+1) => i))
     (List.ofFn fun i : Fin (P.stateMax+1) => i)
 
-theorem tapeControl_mem (P : Program) (q : TapeState P) :
-    q ∈ tapeControl P ↔ q ∈
-      TM1to0.trStmts (tr P.toFinTM2.m) (trSupp P.toFinTM2.m Finset.univ) := by
-  unfold tapeControl
-  apply TapeControl.mem_states
-  · intro l
-    exact TapeControl.mem_stackLabels P.toFinTM2.m _ _
-      (fun i => by simp [List.mem_ofFn]) l
-  · intro v
-    simp [List.mem_ofFn]
-
 /-- Constructive equality of the actual translated control states. -/
 def tapeStateDecidableEq (P : Program) : DecidableEq (TapeState P) := by
   change DecidableEq
@@ -69,17 +58,20 @@ This is the sole finite support used by the conventional machine. -/
 def tapeSupport (P : Program) : Finset (TapeState P) :=
   (tapeControl P).toFinset
 
-theorem tapeSupport_eq_library (P : Program) :
-    tapeSupport P = TM1to0.trStmts (tr P.toFinTM2.m)
-      (trSupp P.toFinTM2.m Finset.univ) := by
-  ext q
-  simpa only [tapeSupport, List.mem_toFinset] using tapeControl_mem P q
-
 theorem tapeSupport_sound (P : Program) :
     TM0.Supports (tapeMachine P) (↑(tapeSupport P) : Set (TapeState P)) := by
-  rw [tapeSupport_eq_library]
-  exact MetaMathlibExt.TM2ToTM0.tr_supports P.toFinTM2.m
-    (MetaMathlibExt.TM2ToTM0.supports_univ P.toFinTM2.m)
+  let labels := List.ofFn (fun i : Fin (P.labelMax+1) => i)
+  let stores := List.ofFn (fun i : Fin (P.stateMax+1) => i)
+  have hall : ∀ i, i ∈ labels := by intro i; simp [labels, List.mem_ofFn]
+  have hv : ∀ i, i ∈ stores := by intro i; simp [stores, List.mem_ofFn]
+  have h := TapeControl.states_support (tr P.toFinTM2.m)
+    (TapeControl.stackLabels P.toFinTM2.m labels) stores
+    (TapeControl.normal_mem P.toFinTM2.m labels (hall default)) hv
+    (TapeControl.stackLabels_targets P.toFinTM2.m labels hall)
+  constructor
+  · exact List.mem_toFinset.mpr h.1
+  · intro q a q' s hs hq
+    exact List.mem_toFinset.mpr (h.2 hs (List.mem_toFinset.mp hq))
 
 /-- The explicit tape encoding, not an arbitrary encoding function. -/
 def tapeInput (P : Program) (w : Word) : List (TapeAlphabet P) :=

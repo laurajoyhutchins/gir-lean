@@ -47,6 +47,9 @@ run_cmd do
     `GIR.Complexity.ConventionalTuringMachine.tapeControl,
     `GIR.Complexity.ConventionalTuringMachine.tapeStateDecidableEq,
     `GIR.Complexity.ConventionalTuringMachine.tapeSupport,
+    `GIR.Complexity.ConventionalTuringMachine.tapeSupport_sound,
+    `GIR.Complexity.TapeControl.states_support,
+    `GIR.Complexity.TapeControl.stackLabels_targets,
     `GIR.Complexity.ConventionalTuringMachine.binaryTapeMachine,
     `GIR.Complexity.ConventionalTuringMachine.binaryTapeState_finite,
     `GIR.Complexity.ConventionalTuringMachine.exists_subexponential_decideSAT_singleTape]
