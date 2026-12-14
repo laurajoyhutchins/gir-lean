@@ -338,6 +338,20 @@ private partial def build (registered : WitnessIndex) (x body : Expr) (fuel : Na
       | `Sum.inr =>
         let tys := B.getAppArgs
         applyNamed (witnessName "inr'") [(`β,tys[0]!)] #[← recu body.getAppArgs.back!]
+      | `Sum.elim =>
+        let args := lastArgs body 3
+        let f := args[0]!
+        let g := args[1]!
+        let s := args[2]!
+        if f.containsFVar x.fvarId! || g.containsFVar x.fvarId! then
+          throwError "numbered compiler: sum branches capture the input"
+        let branch := fun fn => do
+          let .forallE _ T _ _ ← whnf (← inferType fn)
+            | throwError "numbered compiler: expected unary sum branch"
+          withLocalDeclD `branch T fun z => build registered z (mkApp fn z) (fuel-1)
+        let w ← mkAppM (witnessName "sumCore") #[← branch f, ← branch g]
+        if s == x then return w
+        mkAppM (witnessName "comp") #[w, ← recu s]
       | `List.cons => binary "cons'"
       | `HAdd.hAdd | `Nat.add | `Int.add => binary (if B.isConstOf `Int then "addZ" else "add")
       | `HSub.hSub | `Nat.sub | `Int.sub => binary (if B.isConstOf `Int then "subZ" else "sub")
@@ -456,16 +470,51 @@ private partial def build (registered : WitnessIndex) (x body : Expr) (fuel : Na
         else throwError "numbered compiler: unsupported operation {n} in {body}"
     | _ => throwError "numbered compiler: unsupported expression {body}"
 
+/-- Expose a concrete machine's operation without unfolding the named
+function it uses. Follow structure updates that preserve an earlier field. -/
+private def machineFunction (f : Expr) : MetaM Expr := do
+  let mut f := f.consumeMData
+  for _ in [:32] do
+    if f.getAppFn.isConstOf `Groundwork.Stepped.init ||
+        f.getAppFn.isConstOf `Groundwork.Stepped.step ||
+        f.getAppFn.isConstOf `Groundwork.Stepped.out then
+      let m ← whnf f.getAppArgs.back!
+      if m.getAppFn.isConstOf `Groundwork.Stepped.mk then
+        let args := m.getAppArgs
+        let offset := if f.getAppFn.isConstOf `Groundwork.Stepped.init then 3
+          else if f.getAppFn.isConstOf `Groundwork.Stepped.step then 2 else 1
+        f := args[args.size-offset]!.consumeMData
+      else return f
+    else return f
+  throwError "numbered compiler: machine projection too deep"
+
 elab "numbered_fun" : tactic => liftMetaTactic fun g => g.withContext do
   let t ← whnf (← instantiateMVars (← g.getType))
   unless t.getAppFn.isConstOf `Groundwork.PolyTWitness do
     throwError "numbered_fun expects a PolyTWitness goal"
-  let f := t.getAppArgs.back!
+  let f ← machineFunction t.getAppArgs.back!
   let ft ← whnf (← inferType f)
   let .forallE _ A _ _ := ft | throwError "numbered_fun expects a unary function"
   let registered ← discoverWitnesses
   let w ← withLocalDeclD `x A fun x => build registered x (mkApp f x)
   g.assign w
   pure []
+
+/-- Resolve an instance for the machine's exact state and size fields.
+Typeclass search alone may not unfold a semireducible machine definition. -/
+elab "machine_instance" : tactic => liftMetaTactic fun g => g.withContext do
+  let t := (← instantiateMVars (← g.getType)).consumeMData
+  let args ← t.getAppArgs.mapM fun a => do
+    if a.getAppFn.isConstOf `Groundwork.Stepped.σ || a.getAppFn.isConstOf `Groundwork.Stepped.sz then
+      whnf a
+    else pure a
+  let w ← synthInstance (mkAppN t.getAppFn args)
+  g.assign w
+  pure []
+
+/-- Assemble the three certified operations using the existing state encoding
+and carried-state evidence. The tactic supplies no new resource assumption. -/
+elab "derive_machine" : tactic => do
+  evalTactic (← `(tactic| exact { enc := (by machine_instance), carried := (by machine_instance), init := (by numbered_fun), step := (by numbered_fun), out := (by numbered_fun) }))
 
 end GIR.NumberedCompiler
