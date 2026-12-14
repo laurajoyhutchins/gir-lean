@@ -103,3 +103,28 @@ from the same qualification job; a main merge reusing an exact PR receipt
 can use the PR artifact. This first integration still evaluates a cheap
 Lean probe on each requested report; it does not cache extracted bounds
 separately or infer an independent compiled space bound.
+
+
+## Effective exponential rate
+
+The report now separates the base-2 exponent per original declared variable
+from the polynomial in the encoded input length. For n > 0, the symbolic
+compiled rate is (H(n)+c G(n))/n. This is an upper-envelope rate, not an
+empirical runtime slope. Stale source snapshots suppress the symbolic rate.
+
+The derive and incremental-replay reports also query Lean for exact
+sparsification-visit and retrieval-key exponent samples at the selected
+ambient sizes. These are exact numerator/denominator pairs, not floating
+point estimates. The same probe typechecks the sublinearity of the physical
+dimension seed and sparse visit exponent. The physical seed is
+
+    keyExponent(n) + 4*structuralExponent(C,n).
+
+Its current dominant asymptotic upper-envelope contribution is
+O(log(s)/s), where s = max(3, floor(log2(log2(n+2)))).
+This is a source-level asymptotic derivation, not a new Lean theorem about
+the speed of convergence. Do not evaluate the enormous scheme slack merely
+to report its rate. The samples omit slack and are not a complete rate.
+The actual density constant and all composition and compiler multipliers
+must be recovered before a numerical compiled rate is published.
+Incremental reports bind both extra resource-module replay keys.
