@@ -7,7 +7,6 @@ from contextlib import closing
 from dataclasses import dataclass, astuple
 import hashlib
 import json
-import math
 import os
 from pathlib import Path
 import re
@@ -142,15 +141,17 @@ def read_database(path):
     if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_BYTES:
         raise ValueError("unsupported telemetry database file")
     # Parent banks are immutable. Never attach imported databases to the writer.
-    uri = path.resolve().as_uri() + "?mode=ro&immutable=1"
+    # Read-only mode observes SQLite locking and journal state; immutable=1
+    # would be unsafe when a local writer or recovery journal exists.
+    uri = path.resolve().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as conn:
         conn.execute("PRAGMA trusted_schema=OFF")
         schema_check(conn)
         if conn.execute("PRAGMA quick_check").fetchone() != ("ok",):
             raise ValueError("corrupt telemetry database")
         rows = conn.execute("SELECT " + ",".join(COLUMNS) +
-                            " FROM observations LIMIT ?", (MAX_ROWS + 1,)).fetchall()
-        imports = conn.execute("SELECT digest,format,row_count FROM imports LIMIT ?",
+                            " FROM observations ORDER BY id LIMIT ?", (MAX_ROWS + 1,)).fetchall()
+        imports = conn.execute("SELECT digest,format,row_count FROM imports ORDER BY digest LIMIT ?",
                                (MAX_ROWS + 1,)).fetchall()
     if max(len(rows), len(imports)) > MAX_ROWS:
         raise ValueError("telemetry database exceeds row budget")
@@ -180,8 +181,9 @@ class Telemetry:
         for row in imports:
             if row[0] in self.imports and self.imports[row[0]] != row:
                 raise ValueError("conflicting import identity")
-        if len(self.rows.keys() | {r[0] for r in rows}) > MAX_ROWS:
-            raise ValueError("telemetry row budget exceeded")
+        if max(len(self.rows.keys() | {r[0] for r in rows}),
+               len(self.imports.keys() | {r[0] for r in imports})) > MAX_ROWS:
+            raise ValueError("telemetry row budget exceeded; archive required")
         self.rows.update((r[0], r) for r in rows)
         self.imports.update((r[0], r) for r in imports)
 
@@ -268,8 +270,16 @@ class Telemetry:
                 for row in self.imports.values():
                     if conn.execute("SELECT * FROM imports WHERE digest=?", (row[0],)).fetchone() != row:
                         raise ValueError("migration ledger reconciliation failed")
-                if conn.execute("SELECT count(*) FROM observations").fetchone()[0] > MAX_ROWS:
-                    raise ValueError("telemetry row budget exceeded")
+                for table in ("observations", "imports"):
+                    if conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0] > MAX_ROWS:
+                        raise ValueError("telemetry row budget exceeded; archive required")
+        # Verify the committed state through a fresh read-only connection.
+        # A ledger and all observations must survive actual database reopen.
+        committed_rows, committed_imports = read_database(path)
+        if not self.rows.items() <= {r[0]: r for r in committed_rows}.items():
+            raise ValueError("committed measurement reconciliation failed")
+        if not self.imports.items() <= {r[0]: r for r in committed_imports}.items():
+            raise ValueError("committed import reconciliation failed")
         # Delete only the exact successfully migrated local file; parents
         # remain immutable and rejected inputs remain available for repair.
         if self.local_legacy is not None:
@@ -298,6 +308,12 @@ def main():
         raise SystemExit("migration rejected inputs; no changes made")
     if not args.dry_run:
         store.publish(args.bank)
+        rows, imports = read_database(args.bank / DATABASE)
+        print(json.dumps({"committed_observations": len(rows),
+                          "committed_sources": len(imports),
+                          "schema": SCHEMA,
+                          "observations_sha256": fingerprint(rows),
+                          "imports_sha256": fingerprint(imports)}, sort_keys=True))
 
 
 if __name__ == "__main__":

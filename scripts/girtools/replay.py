@@ -115,6 +115,8 @@ def main(default_cache=None, *, incremental=False):
     parser.add_argument("--fresh", action="store_true", help="ignore receipts but seed the cache after successful replay")
     parser.add_argument("--evidence-from", type=Path, action="append", default=[],
                         help="read-only qualified replay bank; repeat for independent branches")
+    parser.add_argument("--telemetry-from", type=Path, action="append", default=[],
+                        help="read-only measurement database; never a proof evidence bank")
     parser.add_argument("--history-limit", type=int, default=get("replay", "incremental_history_limit" if incremental else "history_limit"),
                         help="maximum historical entries in the writable bank")
     parser.add_argument("--complexity-out", type=Path,
@@ -159,7 +161,7 @@ def main(default_cache=None, *, incremental=False):
     environment = fingerprint({"lean": lean_version, "platform": platform.system(),
                                "architecture": platform.machine(), "cpu_capacity": cpus,
                                "hosted": public_hosted_runner(), "threads": 1})
-    telemetry = Telemetry.collect(args.cache, args.evidence_from)
+    telemetry = Telemetry.collect(args.cache, [*args.evidence_from, *args.telemetry_from])
     costs = telemetry.estimates(keys, environment)
     available = bounded_memory(available_memory_mib())
     reserve = get("replay", "memory_reserve_mib")

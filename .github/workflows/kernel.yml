@@ -115,6 +115,15 @@ jobs:
         run: python3 scripts/verify.py inspector-test
       - name: Build standalone Lake package
         run: python3 scripts/verify.py build --log-dir "$RUNNER_TEMP"
+      - name: Restore advisory telemetry independently of proof caches
+        id: telemetry-cache
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/gir-telemetry
+          key: gir-telemetry-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            gir-telemetry-
       - name: Recover parent telemetry and evidence bank
         if: github.event_name == 'pull_request'
         env:
@@ -125,7 +134,7 @@ jobs:
           GIR_BUILD_LOG: ${{ runner.temp }}/gir-build.log
         run: |
           set -o pipefail
-          python3 scripts/verify.py replay --fresh --cache "$RUNNER_TEMP/gir-replay-cache" --evidence-from "$RUNNER_TEMP/gir-parent-bank" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
+          python3 scripts/verify.py replay --fresh --cache "$RUNNER_TEMP/gir-replay-cache" --evidence-from "$RUNNER_TEMP/gir-parent-bank" --telemetry-from "$RUNNER_TEMP/gir-telemetry" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
           python3 scripts/verify.py axioms "$RUNNER_TEMP/gir-build.log" "$RUNNER_TEMP/gir-replay.log"
       - name: Upload replay-derived complexity profile
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -175,6 +184,18 @@ jobs:
         with:
           path: .lake/packages
           key: ${{ steps.setup.outputs.dependency-key }}
+      - name: Consolidate advisory measurement history
+        id: telemetry-migration
+        continue-on-error: true
+        run: |
+          PYTHONPATH=scripts python3 -m girtools.telemetry --bank "$RUNNER_TEMP/gir-telemetry" --from-bank "$RUNNER_TEMP/gir-replay-cache"
+      - name: Save advisory telemetry independently of proof caches
+        if: success() && steps.telemetry-migration.outcome == 'success' && steps.telemetry-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/gir-telemetry
+          key: gir-telemetry-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Upload qualified replay artifacts for main promotion
         if: success() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -206,6 +227,15 @@ jobs:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           persist-credentials: false
+      - name: Restore advisory telemetry independently of proof caches
+        id: telemetry-cache
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/gir-telemetry
+          key: gir-telemetry-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            gir-telemetry-
       - name: Transfer exact qualified PR replay artifacts to main
         env:
           GH_TOKEN: ${{ github.token }}
@@ -216,6 +246,18 @@ jobs:
           [[ "$RUN_ID" =~ ^[0-9]+$ && "$ATTEMPT" =~ ^[0-9]+$ ]]
           bank=$(PYTHONPATH=scripts python3 -m girtools.metadata bank-name --attempt "$ATTEMPT")
           gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$bank" --dir "$RUNNER_TEMP/gir-replay-cache"
+      - name: Consolidate advisory measurement history
+        id: telemetry-migration
+        continue-on-error: true
+        run: |
+          PYTHONPATH=scripts python3 -m girtools.telemetry --bank "$RUNNER_TEMP/gir-telemetry" --from-bank "$RUNNER_TEMP/gir-replay-cache"
+      - name: Save advisory telemetry independently of proof caches
+        if: success() && steps.telemetry-migration.outcome == 'success' && steps.telemetry-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/gir-telemetry
+          key: gir-telemetry-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Save qualified replay evidence on main
         uses: actions/cache/save@v5
         with:
@@ -249,6 +291,15 @@ jobs:
           restore-keys: |
             ${{ needs.scope.outputs.replay_source_prefix }}
             ${{ needs.scope.outputs.replay_prefix }}
+      - name: Restore advisory telemetry independently of proof caches
+        id: telemetry-cache
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/gir-telemetry
+          key: gir-telemetry-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            gir-telemetry-
       - name: Recover qualified parent PR evidence
         env:
           GH_TOKEN: ${{ github.token }}
@@ -260,7 +311,7 @@ jobs:
       - name: Incremental kernel qualification
         run: |
           set -o pipefail
-          python3 scripts/verify.py incremental --cache "$RUNNER_TEMP/gir-replay-cache" --evidence-from "$RUNNER_TEMP/gir-parent-bank" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
+          python3 scripts/verify.py incremental --cache "$RUNNER_TEMP/gir-replay-cache" --evidence-from "$RUNNER_TEMP/gir-parent-bank" --telemetry-from "$RUNNER_TEMP/gir-telemetry" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
       - name: Upload replay-derived complexity profile
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -274,6 +325,18 @@ jobs:
         with:
           path: ${{ runner.temp }}/gir-replay-cache
           key: ${{ needs.scope.outputs.replay_key }}
+      - name: Consolidate advisory measurement history
+        id: telemetry-migration
+        continue-on-error: true
+        run: |
+          PYTHONPATH=scripts python3 -m girtools.telemetry --bank "$RUNNER_TEMP/gir-telemetry" --from-bank "$RUNNER_TEMP/gir-replay-cache"
+      - name: Save advisory telemetry independently of proof caches
+        if: success() && steps.telemetry-migration.outcome == 'success' && steps.telemetry-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/gir-telemetry
+          key: gir-telemetry-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Upload qualified replay artifacts for main promotion
         if: success() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

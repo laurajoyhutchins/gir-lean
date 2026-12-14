@@ -24,6 +24,18 @@ class TelemetryTests(unittest.TestCase):
         self.assertEqual(len({row[2] for row in store.rows.values()}), 288)
         self.assertTrue(all(row[4] is None and row[5] is None for row in store.rows.values()))
         self.assertFalse(store.rejected)
+        # Exercise the complete committed backfill, not just parsing the seed.
+        with TemporaryDirectory() as tmp:
+            bank = Path(tmp)
+            store.publish(bank)
+            rows, ledger = read_database(bank / DATABASE)
+            self.assertEqual(len(rows), 864)
+            self.assertEqual(dict((r[0], r) for r in rows), store.rows)
+            self.assertEqual(dict((r[0], r) for r in ledger), store.imports)
+            again = Telemetry.collect(bank)
+            again.publish(bank)
+            self.assertEqual(read_database(bank / DATABASE), (rows, ledger))
+            print("Historical migration reconciled: 864 observations, 288 modules; repeated import unchanged")
 
     def test_transaction_idempotence_parent_and_missing_rss(self):
         with TemporaryDirectory() as tmp:
@@ -64,6 +76,25 @@ class TelemetryTests(unittest.TestCase):
             self.assertFalse(store.rows)
             store.publish(bank)
             self.assertEqual((bank / LEGACY).read_bytes(), before)
+
+    def test_transaction_rolls_back_on_conflicting_ledger(self):
+        with TemporaryDirectory() as tmp:
+            bank = Path(tmp)
+            original = Telemetry.collect(None, seed=None)
+            original.record({"A": Cost(2, 100)}, {"A": KEY}, ENV, "first")
+            original.publish(bank)
+            before = read_database(bank / DATABASE)
+            candidate = Telemetry.collect(bank, seed=None)
+            candidate.record({"B": Cost(3, None)}, {"B": KEY}, ENV, "second")
+            digest = "c" * 64
+            with sqlite3.connect(bank / DATABASE) as conn:
+                conn.execute("INSERT INTO imports VALUES (?, ?, ?)", (digest, "legacy-json", 1))
+            candidate.imports[digest] = (digest, "legacy-json", 2)
+            with self.assertRaisesRegex(ValueError, "ledger reconciliation"):
+                candidate.publish(bank)
+            rows, ledger = read_database(bank / DATABASE)
+            self.assertEqual(rows, before[0])
+            self.assertEqual(ledger, [(digest, "legacy-json", 1)])
 
     def test_unknown_db_schema_does_not_overwrite(self):
         with TemporaryDirectory() as tmp:
