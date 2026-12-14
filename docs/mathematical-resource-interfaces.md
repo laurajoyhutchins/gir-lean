@@ -73,7 +73,13 @@ The eta/gamma data compilers are initial migration examples. Their
 regressions compare the generated data-valued witnesses with the
 previous explicit compositions, not merely the resulting propositions.
 The index's full-environment scan cost has not yet been measured on GIR.
-General recursive functions and fold resource bounds still require explicit
-certified rules; certificates with uninferrable non-instance arguments need
-explicit selection or additional certified rules. The tactic is not Lean's native executable compiler and
-does not infer arbitrary time or space bounds.
+For `List.foldl` and `List.foldr`, the tactic synthesizes the list, initial
+state, and paired callback witnesses, then matches a local `PolyTWitness.Bound`
+against the existing prefix/suffix or additive growth rule. A missing or
+ambiguous bound fails explicitly; no numerical bound or proof is guessed.
+`linearData_numbered` is the first migrated fold: it retains its original
+polynomial and growth proof, with the machine assembled by `numbered_fun`.
+General recursion and automatic derivation of new growth inequalities still
+require further certified rules. Certificates with uninferrable non-instance
+arguments require explicit selection. The tactic is not Lean's native
+executable compiler and does not infer arbitrary time or space bounds.
