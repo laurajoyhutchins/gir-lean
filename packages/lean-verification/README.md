@@ -341,3 +341,36 @@ wall-time/RSS measurements do not enter ordinary scheduling telemetry. The
 plugin is opt-in and neither replaces the compiler nor changes acceptance
 criteria. It is not proof evidence. The native scheduler and full GIR replay
 still require end-to-end qualification.
+
+
+### Demand-directed optimization discovery
+
+After compiling the project, run:
+
+```sh
+lean-verify demand --module GIR.Complexity.Geography.PolyTPreparationRun
+```
+
+Omit `--module` for the entire project; repeat it for multiple targets.
+The qualification-module catalog remains the dependency scope even when the
+report targets only one module. The pass uses elaborated declaration bodies,
+not source text. Findings include branch-specific dependency summaries,
+replication, constant maps, comparisons with materializing arithmetic,
+filtering of materialized inputs, and materializing arguments passed to
+branching definitions. The bounded dependency look-through is three edges;
+the findings are intentionally incomplete heuristics, not runtime proofs.
+
+For a nondependent conditional whose let-bound value occurs in only one
+branch and not in the condition, result type or decision evidence, the pass
+also proposes sinking the let into that branch. Lean checks the full original
+definition's equality to the candidate in a disposable kernel environment.
+No source is rewritten, no runtime improvement is claimed, and a
+kernel-checked proposal does not replace compilation or the machine witness.
+Use the existing witness synthesis and incremental qualification when
+adopting a proposal. A report cannot justify changing a representation's
+type or its dimensions: those need an explicit semantic refinement theorem.
+
+The initial target is GIR preparation: distinguish materialization before
+branch selection, constant geographic vectors and huge comparisons, before
+attempting the direct-branch refinement. The generic pass does not hardcode
+GIR declarations.
