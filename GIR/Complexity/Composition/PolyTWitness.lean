@@ -118,12 +118,12 @@ def ofDeferred {f : α → β} (P : DeferredFrag (fun _ : Stk => Sym) (Option Sy
       P.force.Within (st (wd x ++ M) A B N) (t (len x)) (st (wd (f x) ++ M) A B N))
     (hl : ∀ x, len (f x) ≤ s (len x)) : PolyTWitness f where
   deferred := P
-  exponent := fun _ => ht.coefficient () + hs.coefficient ()
+  exponent := fun _ => max (ht.coefficient ()) (hs.coefficient ())
   runs x M A B N :=
     (h x M A B N).mono ((ht.le_bound _).trans
-      (PB.bound_le (Nat.le_add_right _ _) (Nat.le_add_right _ _)))
+      (PB.bound_le (Nat.le_max_left _ _) (Nat.le_max_left _ _)))
   lengthBound x := ((hl x).trans (hs.le_bound _)).trans
-    (PB.bound_le (Nat.le_add_left _ _) (Nat.le_add_left _ _))
+    (PB.bound_le (Nat.le_max_right _ _) (Nat.le_max_right _ _))
 
 /-- Compatibility constructor for existing certified primitive fragments. -/
 def of {f : α → β} (P : Fr) {t s : Nat → Nat}
