@@ -55,8 +55,11 @@ private theorem bound_mono (P : Nat → Nat) (hP : Monotone P) : Monotone (runBu
 
 /-- Exact stepped time envelope from allocation, color traversal and readout.
 Coefficient storage is charged separately by the space certificate. -/
+def contractionTimeWithVisits (A V : Nat) : Nat :=
+  A+1+(V*(2*V+1)+1+1)
+
 def contractionTimeBound (E : Nat) : Nat :=
-  E+1+(E*(2*E+1)+1+1)
+  contractionTimeWithVisits E E
 
 theorem contractionTimeBound_poly : PB contractionTimeBound :=
   (PB.id'.add (PB.const 1)).add
@@ -65,24 +68,29 @@ theorem contractionTimeBound_poly : PB contractionTimeBound :=
 
 /-- Separate the explicit quadratic step charge from the polynomial
 reachable-state and output-size charges, for the same actual run. -/
-theorem contraction_polynomial_in_dimensions_split :
+theorem contraction_polynomial_in_dimensions_with_visits :
     ∃ B : Nat → Nat, PB B ∧ Monotone B ∧
     (∀ E, contractionTimeBound E ≤ B E) ∧
-    ∀ (p : Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask) E,
+    ∀ (p : Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask) E A V,
       p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →
       let x : ContractInput := (((((encodePrepared p,c),e),i),g),m)
       DimensionBound x E →
-      machine.Runs x (contractionTimeBound E) (B E) (specification p c x) ∧
+      axis x+1+cells (cap x) (axis x) ≤ A →
+      colors (allocated x) ≤ V →
+      (∀ j ∈ List.range (colors (allocated x)),
+        let y : ClusterInput := (allocated x,j)
+        2*maskNodeCount (vars y).length (vars y).length ≤ V) →
+      machine.Runs x (contractionTimeWithVisits A V) (B E) (specification p c x) ∧
         len (specification p c x) ≤ B E := by
   obtain ⟨P,hPB,hmono,hP⟩ := increment_bound
   refine ⟨runBudget P,budget_pb P hPB,bound_mono P hmono,?_,?_⟩
   · intro E
-    unfold contractionTimeBound runBudget
+    unfold contractionTimeBound contractionTimeWithVisits runBudget
     omega
-  intro p c e g i m E hn hk
+  intro p c e g i m E A V hn hk
   dsimp only
   let x : ContractInput := (((((encodePrepared p,c),e),i),g),m)
-  intro hdim
+  intro hdim hAlloc hColorV hClusterV
   change DimensionBound x E at hdim
   obtain ⟨hx,hy,ht,hs,hcolor,hcluster⟩ := hdim
   let y := allocated x
@@ -104,7 +112,7 @@ theorem contraction_polynomial_in_dimensions_split :
     dsimp only at h ⊢
     omega
   have hA := alloc_runs_bounded x
-  have hc := color_runs_bounded P hP y D E hz hD hcolor hcluster hJ
+  have hc := color_runs_bounded_with_visits P hP y D E V hz hD hcolor hcluster hJ hColorV hClusterV
   let a := colorValue y
   let Q := exponent P E
   let F := tableBudget E (E*Q)
@@ -136,12 +144,12 @@ theorem contraction_polynomial_in_dimensions_split :
     have hb := (PolyTContextLoop.size_int_le_len _).trans hr
     have hinput : size (y,a) ≤ E+F := by change size y+size a ≤ E+F; omega
     omega
-  have hc' : colorTable.Runs y (E*(2*E+1)) (3*E+F+G+4) a :=
+  have hc' : colorTable.Runs y (V*(2*V+1)) (3*E+F+G+4) a :=
     hc.1.mono le_rfl (by change E+(D*(3*(E*Q+1)+7)+2)+(2*E+(D*(3*(Q+1)+7)+2)+3)+1 ≤ _; omega)
-  have ha' : alloc.Runs x E E y.2 := hA.mono ht hs
+  have ha' : alloc.Runs x A E y.2 := hA.mono hAlloc hs
   have hrun := bind_runs ha' (bind_runs hc' hread')
   obtain ⟨T,S,hex⟩ := contraction_returns_owned_sum p c e g i m hn hk
-  have hrun' : machine.Runs x (E+1+(E*(2*E+1)+1+1))
+  have hrun' : machine.Runs x (contractionTimeWithVisits A V)
       (max (size x+E) (max (size y+(3*E+F+G+4)) (E+F+R+1)+1)+1) (readout (y,a)) := hrun
   have he := hrun'.unique hex
   rw [he] at hr hrun'
@@ -151,6 +159,25 @@ theorem contraction_polynomial_in_dimensions_split :
     omega
   · change len (specification p c x) ≤ E*(2*E+1)+10*E+3*F+3*G+R+20
     omega
+
+/-- Specialization where all dimensions and visit bounds share one envelope. -/
+theorem contraction_polynomial_in_dimensions_split :
+    ∃ B : Nat → Nat, PB B ∧ Monotone B ∧
+    (∀ E, contractionTimeBound E ≤ B E) ∧
+    ∀ (p : Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask) E,
+      p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →
+      let x : ContractInput := (((((encodePrepared p,c),e),i),g),m)
+      DimensionBound x E →
+      machine.Runs x (contractionTimeBound E) (B E) (specification p c x) ∧
+        len (specification p c x) ≤ B E := by
+  obtain ⟨B,hB,hmono,hT,h⟩ := contraction_polynomial_in_dimensions_with_visits
+  refine ⟨B,hB,hmono,hT,?_⟩
+  intro p c e g i m E hn hk
+  dsimp only
+  intro hd
+  obtain ⟨hx,hy,ha,hs,hc,hcl⟩ := hd
+  exact h p c e g i m E E E hn hk ⟨hx,hy,ha,hs,hc,hcl⟩ ha hc
+    (fun j hj => by have h' := hcl j hj; dsimp only at h' ⊢; omega)
 
 /-- Common-envelope interface for callers that do not yet distinguish
 time and space. It is a consequence of the split certificate. -/
@@ -169,6 +196,7 @@ theorem contraction_polynomial_in_dimensions : ∃ B : Nat → Nat, PB B ∧ Mon
   obtain ⟨hr,hbits⟩ := h p c e g i m E hn hk hd
   exact ⟨hr.mono (hT E) le_rfl,hbits⟩
 
+#print axioms contraction_polynomial_in_dimensions_with_visits
 #print axioms contraction_polynomial_in_dimensions_split
 #print axioms contraction_polynomial_in_dimensions
 end GIR.Complexity.PolyTContractionRun
