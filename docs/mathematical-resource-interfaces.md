@@ -180,3 +180,15 @@ The integration test is `python scripts/test_witness_migration.py`
 after building the compiler module. The source-local fixture covers
 equivalent replacements, inequivalent rejection, Unicode offsets,
 comments and unsupported declaration forms.
+
+The source transaction itself now lives in the project-independent
+`lean_verification.source_migration` module. It accepts caller-supplied
+range-location, replacement and equality-check operations, with an optional
+optimization policy that is independent of the equality gate. Witness
+migration is one adapter; other optimization passes can supply their own
+proposals and structural scoring policies without copying temporary-module
+replay, range validation, cumulative checks or rollback. The separate
+`test_source_migration.py` suite exercises the transaction without GIR.
+The Lean range and equality commands are still housed in the witness
+compiler pending integration with the shared native frontend; do not
+introduce a second generic parser, scorer, or qualification scheduler.
