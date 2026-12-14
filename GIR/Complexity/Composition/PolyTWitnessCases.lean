@@ -129,3 +129,21 @@ def optionElim {o : α → Option β} {d : α → γ} {f : α → β → γ} (ho
   exact (listCases (f := fun x e _ => f x e) h1 hd h2).congr (fun x => by cases o x <;> rfl)
 
 end Groundwork.PolyTWitness
+
+namespace Groundwork.IsPolyTWitness
+
+open PolyTWitness
+variable {α β γ : Type} [Enc α] [Enc β] [Enc γ]
+
+/-- Map a result through the existing typed output function; the state,
+initialization and step instructions are unchanged. -/
+def mapOut {M : Stepped α β} (w : IsPolyTWitness M)
+    {f : β → γ} (wf : PolyTWitness f) :
+    IsPolyTWitness (M.mapOut f) := by
+  letI : Enc M.σ := w.enc
+  refine { enc := w.enc, carried := w.carried, init := w.init, step := w.step, out := ?_ }
+  exact (optionElim w.out (const none) (some' (comp wf (snd id')))).congr
+    (fun s => by change (M.out s).elim none (fun b => some (f b)) = (M.out s).map f; cases M.out s <;> rfl)
+
+
+end Groundwork.IsPolyTWitness
