@@ -193,6 +193,30 @@ jobs:
         with:
           path: .lake/build
           key: ${{ steps.targeted-lake-cache.outputs.cache-primary-key }}
+      - name: Stage advisory draft build checkpoint
+        if: ${{ !cancelled() && (steps.targeted-build.outcome == 'success' || steps.targeted-build.outcome == 'failure') && steps.targeted-lake-cache.outcome == 'success' && github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+        id: targeted-checkpoint
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/gir-draft-build"
+          mkdir -p "$out"
+          git rev-parse HEAD > "$out/commit.txt"
+          git rev-parse HEAD^{tree} > "$out/tree.txt"
+          lean --version > "$out/toolchain.txt"
+          sha256sum lake-manifest.json lean-toolchain > "$out/inputs.sha256"
+          tar -C .lake -czf "$out/build.tar.gz" build
+          (cd "$out" && sha256sum build.tar.gz commit.txt tree.txt toolchain.txt inputs.sha256 > SHA256SUMS)
+      - name: Publish advisory draft build checkpoint
+        if: ${{ !cancelled() && steps.targeted-checkpoint.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gir-draft-build-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/gir-draft-build/
+          retention-days: 2
+          compression-level: 0
+          if-no-files-found: error
   compiled_benchmark:
     name: Focused compiled kernel benchmark
     needs: scope

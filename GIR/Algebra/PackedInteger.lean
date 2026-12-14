@@ -32,7 +32,7 @@ theorem rank_zipAdd (R k : Nat) (e f : Exponent) (h : e.length = f.length) :
       | nil => simp at h
       | cons b fs =>
         have hh : es.length = fs.length := by simpa using h
-        simp [rank, ih es fs hh, Nat.mul_add] <;> omega
+        simp [rank, ih es fs hh, Nat.mul_add]; omega
 
 def encode (B : Int) (R k : Nat) (p : Poly) : Int :=
   observe (fun e => B ^ rank R k e) p

@@ -245,7 +245,6 @@ theorem scheduled_support (a b g n : Nat) (f : GIR.CNF.Formula) (hp : 0 < a)
   have ht' : b ≤ b*t := by simpa using Nat.mul_le_mul_left b ht
   have hrate : 3*a*n ≤ (4*b)*t := by
     change 3*a*n%b+b*t = 3*a*n at hrem
-    change 3*a*n ≤ (4*b)*t
     have he : (4*b)*t = 4*(b*t) := Nat.mul_assoc _ _ _
     omega
   apply Nat.le_of_mul_le_mul_left _ (show 0 < 4*b by omega)
