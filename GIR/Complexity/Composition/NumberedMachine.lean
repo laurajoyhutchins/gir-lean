@@ -1,6 +1,6 @@
 import GIR.Complexity.Composition.NumberedAssignmentCompiler
 import GIR.Complexity.Composition.PolyTConcreteLeafResources
-import GIR.Complexity.Composition.CompiledStackSpace
+import GIR.Complexity.Composition.HostRoundSpace
 
 /-! Closed data-valued compiler for the existing GIR word counter.
 No executable transition is obtained from a choice of a propositional witness. -/
@@ -115,10 +115,10 @@ theorem executableMachine_within_derived :
   rw [← concreteHost_program_eq]
   exact wordCounter_within_derived_of_typed concreteHostWitness concreteWordCounter_subexponential
 
-/-- All phase allowances for a supplied typed run budget. Stack cells
-are conservatively derived from compiled time, not independent workspace. -/
-def executableMachineProfile (L T S : Nat) : CompiledStackSpace.ComplexityProfile :=
-  CompiledStackSpace.profile concreteHostWitness L T S
+/-- Phase allowances and reusable compiled workspace for the same typed run.
+The generic time-derived bound is retained only as a diagnostic. -/
+def executableMachineProfile (L T S : Nat) : CompiledStackSpace.ComplexityProfile × Nat :=
+  HostRoundSpace.workspaceProfile concreteHostWitness L T S
 
 /-- Compiled time, normalized in the same explicit input base as the typed
 counter. All parameters come from the concrete witnesses. -/
@@ -153,6 +153,61 @@ theorem executableMachine_concrete_time (F : CNF) (hw : width3 F) :
   obtain ⟨run⟩ := h
   exact ⟨⟨run.toEvalsTo,run.steps_le_m.trans
     (programTime_uniform_le concreteHostWitness _ _ F.n (encodeCNF F).length T S _ _ hT hS)⟩⟩
+
+/-- Independent Boolean stack-cell envelope. Its exponent depends only on
+the typed workspace exponent, not the typed or compiled time exponent. -/
+def concreteCompiledSpaceCoefficient : Nat :=
+  (HostRoundSpace.workspaceCellsPolynomial concreteHostWitness).scale *
+    (concreteWordCounterWitness.coefficient+1)^
+      ((HostRoundSpace.workspaceCellsPolynomial concreteHostWitness).degree+1)
+
+def concreteCompiledSpaceDegree : Nat :=
+  (concreteWordCounterWitness.degree+1)*
+    ((HostRoundSpace.workspaceCellsPolynomial concreteHostWitness).degree+1)
+
+def concreteCompiledSpaceExponent (n : Nat) : Nat :=
+  (HostRoundSpace.workspaceCellsPolynomial concreteHostWitness).degree*
+    concreteWordCounterWitness.spaceExponent n
+
+theorem concreteCompiledSpaceExponent_sublinear :
+    SublinearExponent concreteCompiledSpaceExponent :=
+  sublinearExponent_mul _ concreteWordCounterWitness.spaceSublinear
+
+def concreteCompiledSpaceBound (F : CNF) : Nat :=
+  concreteCompiledSpaceCoefficient *
+    (F.n+(encodeCNF F).length+3)^concreteCompiledSpaceDegree *
+    2^(concreteCompiledSpaceExponent F.n)
+
+open Groundwork.TM Turing in
+/-- The exact same halting run satisfies both normalized resource bounds.
+Every reached prefix, including the input and output, is charged. -/
+theorem executableMachine_concrete_resources (F : CNF) (hw : width3 F) :
+    ∃ t ≤ concreteCompiledTimeBound F,
+      Run (TM2.step executableMachine.m) (initList executableMachine.toFinTM2 (encodeCNF F)) t
+        (haltList executableMachine.toFinTM2 (encodeAnswer (cnfCount F))) ∧
+      ∀ (j : Nat) (c : CompiledStackSpace.Configuration executableMachine),
+        j ≤ t →
+        Run (TM2.step executableMachine.m) (initList executableMachine.toFinTM2 (encodeCNF F)) j c →
+        (∑ k : Fin (executableMachine.stackMax+1), (c.stk k).length) ≤
+          concreteCompiledSpaceBound F := by
+  obtain ⟨T,S,hr,hT,hS⟩ := concreteWordCounterWitness.sound F hw
+  obtain ⟨t,ht,hRun,hPrefix⟩ := HostRoundSpace.program_prefix_space concreteHostWitness
+    (encodeCNF F) T S (GIR.Complexity.ContractAnswer.answer (cnfCount F))
+    (Groundwork.Stepped.mapOut_runs hr)
+  have hTime : concreteHostWitness.resources.programTime T ((encodeCNF F).length+S) ≤
+      concreteCompiledTimeBound F :=
+    programTime_uniform_le concreteHostWitness _ _ F.n (encodeCNF F).length T S _ _ hT hS
+  have hSpace : HostRoundSpace.workspaceCells concreteHostWitness (encodeCNF F).length S ≤
+      concreteCompiledSpaceBound F :=
+    HostRoundSpace.workspaceCells_uniform_le concreteHostWitness _ _ F.n (encodeCNF F).length S _ hS
+  rw [← concreteHost_program_eq]
+  refine ⟨t,ht.trans hTime,?_,?_⟩
+  · simpa only [GIR.Complexity.ContractAnswer.answer_eq] using hRun
+  · intro j c hj hc
+    exact (hPrefix j c hj hc).trans hSpace
+
+#print axioms concreteCompiledSpaceExponent_sublinear
+#print axioms executableMachine_concrete_resources
 
 #print axioms executableMachine_concrete_time
 #print axioms concreteCompiledTimeExponent_sublinear

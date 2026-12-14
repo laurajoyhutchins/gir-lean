@@ -242,8 +242,11 @@ example : SublinearExponent concreteCompiledTimeExponent :=
 #check concreteWordCounter_subexponential
 #check concreteGeographicLeaf_subexponential
 #check executableMachine_accepts
-#check CompiledStackSpace.profile_sound
-#check CompiledStackSpace.prefix_space_bound
+example : SublinearExponent concreteCompiledSpaceExponent :=
+  concreteCompiledSpaceExponent_sublinear
+#check executableMachine_concrete_resources
+#check HostRoundSpace.program_prefix_space
+#check HostRoundSpace.workspaceCells_uniform_le
 #eval IO.println "GIR_MACHINE_SYMBOLIC"
 """
 
@@ -303,13 +306,15 @@ def machine_symbolic_report():
             "normalized_degree": {"lean_term": HOST + ".concreteCompiledTimeDegree", "value": None},
             "normalized_exponent": {"lean_term": HOST + ".concreteCompiledTimeExponent", "value": None}},
         "compiled_space": {
-            "kind": "time_derived_stack_cells",
-            "form": "k*(L+T_compiled*P)",
-            "k": {"lean_term": HOST + ".executableMachine.stackMax+1", "value": None},
-            "P": {"lean_term": "GIR.Complexity.CompiledStackSpace.pushBudget " +
-                  HOST + ".executableMachine", "value": None},
-            "certificate": "GIR.Complexity.CompiledStackSpace.prefix_space_bound",
-            "independent_workspace": None},
+            "kind": "independent_workspace_stack_cells",
+            "form": "a_s*(K+1)^(c_s+1)*X^((d+1)*(c_s+1))*2^(c_s*G(n))",
+            "a_s": {"lean_term": "(GIR.Complexity.HostRoundSpace.workspaceCellsPolynomial " + host + ").scale", "value": None},
+            "c_s": {"lean_term": "(GIR.Complexity.HostRoundSpace.workspaceCellsPolynomial " + host + ").degree", "value": None},
+            "certificate": HOST + ".executableMachine_concrete_resources",
+            "normalized_coefficient": {"lean_term": HOST + ".concreteCompiledSpaceCoefficient", "value": None},
+            "normalized_degree": {"lean_term": HOST + ".concreteCompiledSpaceDegree", "value": None},
+            "normalized_exponent": {"lean_term": HOST + ".concreteCompiledSpaceExponent", "value": None},
+            "independent_workspace": True},
         "note": "Named polynomial projections are not evaluated. Bounds are upper envelopes, "
                 "not tight costs; the typed and compiled envelope parameters are data-valued but unevaluated."
     }
@@ -342,7 +347,7 @@ def attach_machine_profile(result, env, keys, obligations=None):
                              "profile_path": "machine.prepared_storage"}
     result["compiled_time"] = {"status": "symbolic_certificate_checked",
                                "profile_path": "machine.compiled_time"}
-    result["compiled_space"] = {"status": "time_derived_symbolic_certificate",
+    result["compiled_space"] = {"status": "independent_workspace_symbolic_certificate",
                                 "profile_path": "machine.compiled_space"}
 
 

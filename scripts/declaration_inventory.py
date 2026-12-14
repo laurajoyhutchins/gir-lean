@@ -13,7 +13,7 @@ REVIEWED = {
         "exists_subexponential_countSAT": "main theorem",
         "theMachine_accepts": "theorem",
         "wordCounter_compiles_with_polynomial_overhead": "proposition",
-        "theMachine": "noncomputable witness",
+        "theMachine": "executable construction",
     },
     "GIR/Counting/ModelCountEquality.lean": {
         "countWithScheme_eq_modelCount": "theorem",

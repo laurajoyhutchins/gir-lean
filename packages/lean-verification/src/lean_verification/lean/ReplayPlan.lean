@@ -1686,8 +1686,11 @@ def qualifyNative (j : Json) : IO Json := do
       | none => do
         let source := out / "AuditAxioms.lean"
         IO.FS.writeFile source (nativeAuditSource orderNames)
-        let audit ← IO.Process.output { cmd := "lean", cwd := some root,
-          env := env, args := #[source.toString] }
+        let audit ← IO.Process.output {
+          cmd := "lean"
+          cwd := some root
+          env := env
+          args := #[source.toString] }
         let output := audit.stdout ++ audit.stderr
         unless audit.exitCode == 0 && nativeAuditValid output do
           throw (IO.userError s!"native transitive axiom audit failed:\n{output}")

@@ -101,8 +101,6 @@ example (x : Word) (T S : Nat) (h : echo.Runs x T S x) :
       (echoWitness.resources.programTime T (x.length+S)) :=
   GIR.Complexity.ConstructiveHost.program_within_derived echoWitness x T S x h
 
-end GIRTests.LabelCode
-
 /-- The same executable fixture has a prefix-wide storage certificate
 independent of the supplied typed-step allowance. -/
 example (x : Word) (T S : Nat) (h : echo.Runs x T S x) :

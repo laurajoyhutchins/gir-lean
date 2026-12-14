@@ -200,7 +200,7 @@ class ComplexityPolicyTests(unittest.TestCase):
         self.assertEqual(obligations.run.call_args.args[:2],
                          ("machine-complexity", [c.MACHINE_MODULE]))
         self.assertEqual(evidence["machine"]["module_key"], "key")
-        self.assertIsNone(evidence["machine"]["compiled_space"]["independent_workspace"])
+        self.assertTrue(evidence["machine"]["compiled_space"]["independent_workspace"])
 
     def test_machine_profile_preserves_symbolic_parameters(self):
         r = c.machine_symbolic_report()
@@ -209,8 +209,12 @@ class ComplexityPolicyTests(unittest.TestCase):
                       r["typed"]["parameters"]["K"]["lean_term"])
         self.assertIsNone(r["compiled_time"]["c"]["value"])
         self.assertIn("overheadPolynomial.degree", r["compiled_time"]["c"]["lean_term"])
-        self.assertEqual(r["compiled_space"]["kind"], "time_derived_stack_cells")
-        self.assertIsNone(r["compiled_space"]["independent_workspace"])
+        self.assertEqual(r["compiled_space"]["kind"], "independent_workspace_stack_cells")
+        self.assertTrue(r["compiled_space"]["independent_workspace"])
+        self.assertNotIn("H(n)", r["compiled_space"]["form"])
+        self.assertNotIn("T_compiled", r["compiled_space"]["form"])
+        self.assertIn("concreteCompiledSpaceExponent",
+                      r["compiled_space"]["normalized_exponent"]["lean_term"])
 
     def test_machine_probe_fail_closed(self):
         for output in ("", "GIR_MACHINE_SYMBOLIC_V2",
@@ -227,6 +231,8 @@ class ComplexityPolicyTests(unittest.TestCase):
         self.assertEqual(query.call_args.args[0][0], "lean")
         self.assertNotIn("#eval concrete", c.MACHINE_PROBE)
         self.assertIn("executableMachine_uniform_time_envelope", c.MACHINE_PROBE)
+        self.assertIn("executableMachine_concrete_resources", c.MACHINE_PROBE)
+        self.assertIn("concreteCompiledSpaceExponent_sublinear", c.MACHINE_PROBE)
 
 
 if __name__ == "__main__":
