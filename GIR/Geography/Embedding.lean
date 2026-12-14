@@ -142,7 +142,7 @@ structure Slot where
 structure Placement where
   g : Nat
   k : Nat
-  variables : List Address
+  «variables» : List Address
   predicates : List Address
   slots : List Slot
   deriving Repr
