@@ -295,3 +295,10 @@ selection and lexicographic optimality (max scale, min gap). It is not
 yet global minimization of the complete runtime envelope. The scan
 cost can grow with numeric q; further binary-search or incremental
 power reuse is worthwhile. All new Lean declarations require qualification.
+
+The ambient selector caps its comparison budget at L/2+1. A cheap
+placement floor (minimum gap one) is evaluated first. If it already
+reaches the cap, the exact gap search is bypassed. A pointwise equality
+to min(cap, actual budget) proves that this does not alter feasibility,
+monotonicity, or the optimum. This is especially important for the
+ordinary-input fallback case.

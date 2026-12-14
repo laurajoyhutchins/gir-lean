@@ -43,7 +43,8 @@ theorem retrievalGap_poly {α : Type} [Enc α] {q : α → Nat} (hq : Unary q) :
     have hpow' := PolyT.pow_unary (PolyT.add hq'.poly (PolyT.const 2)) he
     have hP : PolyT (fun p : α × Nat × Nat => packetPrefactor (q p.1) (e p)) := by
       unfold packetPrefactor widthForGap
-      fun_prop
+      exact PolyT.mul (PolyT.mul hq'.poly (PolyT.add hq'.poly (PolyT.const 1)))
+        (PolyT.add (PolyT.mul (PolyT.const 2) (PolyT.mul hq'.poly he.poly)) (PolyT.const 1))
     have hfit : PolyT (fun p : α × Nat × Nat => decide (gapFits (q p.1) (e p))) := by
       unfold gapFits
       exact PolyT.decide_le (PolyT.mul (PolyT.pow_const hP 2) hpow)
@@ -87,7 +88,7 @@ theorem scale_poly : PolyT (fun a : Ambient => scheduleScale a.length) := by
   have hInit : PolyT (fun a : Ambient => ((0:Nat),L a+1)) :=
     PolyT.prodMk (PolyT.const 0) hEnd
   have hStep : PolyT (fun p : Ambient × (Nat × Nat) × Unit =>
-      budgetStep placementSlackExponent (L p.1) p.2.1) := by
+      budgetStep (ambientPlacementBudget (L p.1)) (L p.1) p.2.1) := by
     let m := fun p : Ambient × (Nat × Nat) × Unit => min (L p.1) ((p.2.1.1+p.2.1.2)/2)
     have hL' : Unary (fun p : Ambient × (Nat × Nat) × Unit => L p.1) := by
       apply Unary.of_le (Unary.add (Unary.of_length (PolyT.id' : PolyT
@@ -107,13 +108,24 @@ theorem scale_poly : PolyT (fun a : Ambient => scheduleScale a.length) := by
         placementSlackExponent (m p)) :=
       PolyT.add (PolyT.const 4) (PolyT.mul (PolyT.mul (PolyT.const 8) hk.poly)
         (PolyT.add (PolyT.log2' hg.poly) (PolyT.const 1)))
+    have hfloor : PolyT (fun p : Ambient × (Nat × Nat) × Unit =>
+        placementBudgetFloor (m p)) :=
+      PolyT.add (PolyT.const 4) (PolyT.mul (PolyT.mul (PolyT.const 8)
+        (PolyT.mul (PolyT.const 4) hg.poly))
+        (PolyT.add (PolyT.log2' hg.poly) (PolyT.const 1)))
+    have hcap : PolyT (fun p : Ambient × (Nat × Nat) × Unit => L p.1/2+1) :=
+      PolyT.add (PolyT.div (PolyT.comp hL PolyT.id'.fst) (PolyT.const 2)) (PolyT.const 1)
+    have hbudget : PolyT (fun p : Ambient × (Nat × Nat) × Unit =>
+        ambientPlacementBudget (L p.1) (m p)) := by
+      unfold ambientPlacementBudget
+      fun_prop
     have htest : PolyT (fun p : Ambient × (Nat × Nat) × Unit =>
-        decide (2*placementSlackExponent (m p) ≤ L p.1)) :=
-      PolyT.decide_le (PolyT.mul (PolyT.const 2) hb) (PolyT.comp hL PolyT.id'.fst)
+        decide (2*ambientPlacementBudget (L p.1) (m p) ≤ L p.1)) :=
+      PolyT.decide_le (PolyT.mul (PolyT.const 2) hbudget) (PolyT.comp hL PolyT.id'.fst)
     unfold budgetStep
     change PolyT (fun p : Ambient × (Nat × Nat) × Unit =>
       if p.2.1.1+1 < p.2.1.2 then
-        if 2*placementSlackExponent (m p) ≤ L p.1 then
+        if 2*ambientPlacementBudget (L p.1) (m p) ≤ L p.1 then
           ((p.2.1.1+p.2.1.2)/2,p.2.1.2)
         else (p.2.1.1,(p.2.1.1+p.2.1.2)/2)
       else p.2.1)
@@ -121,13 +133,13 @@ theorem scale_poly : PolyT (fun a : Ambient => scheduleScale a.length) := by
   obtain ⟨_,t,ht,_,_,hlen⟩ := hEnd.elim
   have hFold : PolyT (fun a : Ambient =>
       (List.replicate (budgetSearchRounds (L a)) ()).foldl
-        (fun p _ => budgetStep placementSlackExponent (L a) p) (0,L a+1)) := by
+        (fun p _ => budgetStep (ambientPlacementBudget (L a)) (L a) p) (0,L a+1)) := by
     refine PolyT.foldl hList hInit hStep
       ⟨fun n => t n+t n+2,(ht.add ht).add (PB.const 2),?_⟩
     intro a k
     let out := ((List.replicate (budgetSearchRounds (L a)) ()).take k).foldl
-      (fun p _ => budgetStep placementSlackExponent (L a) p) (0,L a+1)
-    have h := budgetFold_bounds placementSlackExponent (L a)
+      (fun p _ => budgetStep (ambientPlacementBudget (L a)) (L a) p) (0,L a+1)
+    have h := budgetFold_bounds (ambientPlacementBudget (L a)) (L a)
       ((List.replicate (budgetSearchRounds (L a)) ()).take k) (0,L a+1) (by omega)
     change 0 ≤ out.1 ∧ out.1 < out.2 ∧ out.2 ≤ L a+1 at h
     have h₁ := (len_nat_mono (show out.1 ≤ L a+1 by omega)).trans (hlen a)

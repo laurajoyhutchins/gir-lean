@@ -207,8 +207,55 @@ repeating the retrieval search for every feasible width. -/
 def ambientGapCapacity (n s : Nat) : Nat :=
   ((n+2).log2-8)/(16*(4*s^5)*((s^5).log2+1))
 
+/-- Lower placement budget for every positive gap. -/
+def placementBudgetFloor (s : Nat) : Nat :=
+  4+8*(4*s^5)*((s^5).log2+1)
+
+theorem placementBudgetFloor_le (s : Nat) :
+    placementBudgetFloor s ≤ placementSlackExponent s := by
+  have hm := retrievalGap_pos (4*s^5)
+  have hk : 4*s^5 ≤ universalK (4*s^5) := by
+    unfold universalK widthForGap
+    exact Nat.le_mul_of_pos_right _ hm
+  exact Nat.add_le_add_left
+    (Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 8 hk)) 4
+
+/-- Cap the resource calculation at the first infeasible integer budget.
+A cheap floor rejects impossible scales without constructing any powers. -/
+def ambientPlacementBudget (L s : Nat) : Nat :=
+  let cap := L/2+1
+  if cap ≤ placementBudgetFloor s then cap
+  else min cap (placementSlackExponent s)
+
+theorem ambientPlacementBudget_eq (L s : Nat) :
+    ambientPlacementBudget L s = min (L/2+1) (placementSlackExponent s) := by
+  unfold ambientPlacementBudget
+  split
+  · rename_i h
+    rw [Nat.min_eq_left (h.trans (placementBudgetFloor_le s))]
+  · rfl
+
+theorem ambientPlacementBudget_mono (L : Nat) : Monotone (ambientPlacementBudget L) := by
+  intro a b hab
+  rw [ambientPlacementBudget_eq,ambientPlacementBudget_eq]
+  exact min_le_min_left _ (placementSlackExponent_mono hab)
+
+theorem ambientPlacementBudget_fits (L s : Nat) :
+    2*ambientPlacementBudget L s ≤ L ↔ 2*placementSlackExponent s ≤ L := by
+  rw [ambientPlacementBudget_eq]
+  rcases Nat.le_total (placementSlackExponent s) (L/2+1) with h | h
+  · rw [Nat.min_eq_right h]
+  · rw [Nat.min_eq_left h]
+    omega
+
 def scheduleScale (n : Nat) : Nat :=
-  selectBudget placementSlackExponent (n+2).log2
+  let L := (n+2).log2
+  selectBudget (ambientPlacementBudget L) L
+
+theorem scheduleScale_maximal (n s : Nat) (hs : s ≤ (n+2).log2)
+    (h : 2*placementSlackExponent s ≤ (n+2).log2) : s ≤ scheduleScale n :=
+  selectBudget_maximal _ (ambientPlacementBudget_mono _) _ _ hs
+    ((ambientPlacementBudget_fits _ _).2 h)
 
 theorem scheduleScale_ge (n : Nat) : 3 ≤ scheduleScale n :=
   selectBudget_ge _ _
@@ -219,13 +266,15 @@ theorem scheduleScale_le_log (n : Nat) : scheduleScale n ≤ max 3 (n+2).log2 :=
 theorem scheduleScale_admissible (n : Nat)
     (h : 2*placementSlackExponent 3 ≤ (n+2).log2) :
     2*placementSlackExponent (scheduleScale n) ≤ (n+2).log2 :=
-  selectBudget_admissible _ placementSlackExponent_mono _ h
+  (ambientPlacementBudget_fits _ _).1
+    (selectBudget_admissible _ (ambientPlacementBudget_mono _) _
+      ((ambientPlacementBudget_fits _ _).2 h))
 
 /-- Lexicographic optimality over the original ambient search range:
 maximize scale, then minimize gap. -/
 theorem scheduled_joint_maximal (n s m : Nat) (hs : s ≤ (n+2).log2)
     (h : jointParameterFits n s m) : s ≤ scheduleScale n :=
-  selectBudget_maximal _ placementSlackExponent_mono _ _ hs
+  scheduleScale_maximal n s hs
     ((jointParameterFits_iff n s h.1).1 ⟨m,h⟩)
 
 theorem scheduled_joint_admissible (n : Nat)
@@ -235,6 +284,8 @@ theorem scheduled_joint_admissible (n : Nat)
   ⟨scheduleScale_ge n,retrievalGap_pos _,retrievalGap_admissible _,
     scheduleScale_admissible n h⟩
 
+#print axioms ambientPlacementBudget_fits
+#print axioms scheduleScale_maximal
 #print axioms jointParameterFits_iff
 #print axioms scheduled_joint_maximal
 #print axioms scheduled_joint_admissible

@@ -47,7 +47,7 @@ theorem scheduleScale_eventually_ge (S : Nat) :
   refine ⟨2^L,?_⟩
   intro n hn
   have hL : L ≤ (n+2).log2 := (Nat.le_log2 (by omega)).2 (by omega)
-  exact selectBudget_maximal _ placementSlackExponent_mono _ _ ((Nat.le_max_left _ _).trans hL)
+  exact scheduleScale_maximal n S ((Nat.le_max_left _ _).trans hL)
     ((Nat.le_max_right _ _).trans hL)
 
 /-- The selected budget is eventually at most half the input logarithm;

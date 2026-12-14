@@ -234,8 +234,8 @@ For \(j+1+m\leq k\), the adjacent ratio is at least
 \(2\sum_{j=0}^r\binom{2k}{j}\leq(q+1)\binom{2k}{r}\):
 the preceding prefix contributes at most
 \((q-1)\binom{2k}{r}\) and the last term contributes twice its coefficient.
-Also \(q\leq 2^a,\ a\leq 2^a\), and
-For the feasible endpoint \(T=14+7a\leq32a\),
+For the feasible endpoint \(T=14+7a\leq32a\), put \(k_T=q^2T\).
+Using \(q\leq2^a\) and \(a\leq2^a\),
 \(k_T\leq64q^2a\leq 2^{6+3a}\).
 Consequently
 \[
@@ -243,14 +243,19 @@ Consequently
 \]
 As \(q+1\leq2k_T\), this also gives
 \(q(q+1)(2k_T+1)\leq2^{T+1}\).
-The minimum therefore exists and is found by scanning \(1,\ldots,T\).
-The integer test uses the logarithm of the prefactor minus one rather
-than constructing the power of two.
-More generally the same tail and prefix arguments apply to any positive
-\(t\) for which \(q(q+1)(2k+1)\leq p2^{t+1}\), with \(k=q^2t\)
-and the same cutoff. This sufficiency condition permits independently
-certified choices without changing the distance statement.
-Combining these bounds gives \(q B(k,r)\leq L\leq pL\).
+The fourfold block bound then gives
+\[
+ [q(q+1)(2k_T+1)]^2q^{qT}\leq4(q+2)^{qT},
+\]
+so the minimum positive gap exists and is found by scanning
+\(1,\ldots,qT\). The integer test uses the displayed squared
+inequality. For \(C=\binom{2k}{r}\) and \(P=q(q+1)(2k+1)\),
+monotonicity and the paired bound give
+\((q+2)^m C^2\leq q^m L^2\).
+Thus \(q^m(PC)^2\leq4q^mL^2\).
+Cancel the positive factor and take the nonnegative square root
+to get \(PC\leq2L\). The geometric prefix bound implies
+\(2qB(k,r)\leq PC\leq2L\), hence \(qB(k,r)\leq L\leq pL\).
 \end{proof}
 
 \begin{lemma}[Formal parameter guarantees]
@@ -275,11 +280,3 @@ be interpreted as a practical database size. The resource bounds
 for the growing schedule, key enumeration and concrete preparation
 are established separately in Section~\ref{sec:uniform-dimensions}.
 
-
-The direct search uses the squared sufficient certificate
-\[
- [q(q+1)(2qm+1)]^2 q^m\leq4(q+2)^m.
-\]
-The endpoint \(m=q(14+7(\lfloor\log_2 q\rfloor+1))\) is feasible
-by the earlier fourfold block bound. The minimum positive gap
-may be smaller and need not be a multiple of \(q\).

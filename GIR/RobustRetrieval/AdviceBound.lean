@@ -197,9 +197,9 @@ theorem budgetForGap (p q m : Nat) (hp : 0 < p) (hq : 2*p < q)
     calc
       _ ≤ (q+2)^m*binom (2*k) (k-m)^2 :=
         Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hmono 2)
-      _ = (q+2)^m*binom (2*k) (k-m)*binom (2*k) (k-m) := by rw [Nat.pow_two,Nat.mul_assoc]
+      _ = (q+2)^m*binom (2*k) (k-m)*binom (2*k) (k-m) := by rw [Nat.pow_two]; ac_rfl
       _ ≤ q^m*binom (2*k) k*binom (2*k) k := hpair
-      _ = _ := by rw [Nat.pow_two,Nat.mul_assoc]
+      _ = _ := by rw [Nat.pow_two]; ac_rfl
   have hscaled : packetPrefactor q m * binom (2*k) d ≤ 2*binom (2*k) k := by
     apply square_le_imp_le
     apply Nat.le_of_mul_le_mul_left _ (Nat.pow_pos hq0 : 0 < q^m)

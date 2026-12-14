@@ -1,3 +1,4 @@
+import Lean
 import Mathlib.Tactic.Ring
 
 /-! Shared exact numerical retrieval width and bounded minimization of
@@ -126,9 +127,9 @@ theorem gapLimit_pos (q : Nat) : 0 < gapLimit q :=
 
 theorem gapLimit_eq (q : Nat) (hq : 0 < q) :
     gapLimit q = q*doublingLimit q := by
-  unfold gapLimit
-  rw [Nat.max_eq_right (Nat.one_le_iff_ne_zero.mpr
-    (Nat.ne_of_gt (Nat.mul_pos hq (by unfold doublingLimit; omega))))]
+  have h : 0 < q*doublingLimit q :=
+    Nat.mul_pos hq (by unfold doublingLimit; omega)
+  exact Nat.max_eq_right (by omega)
 
 theorem gapLimit_fits (q : Nat) : gapFits q (gapLimit q) := by
   by_cases hq : 2 ≤ q
@@ -143,8 +144,13 @@ theorem gapLimit_fits (q : Nat) : gapFits q (gapLimit q) := by
     calc
       _ ≤ (2^(T+1))^2*q^(q*T) := Nat.mul_le_mul_right _ (Nat.pow_le_pow_left hp 2)
       _ = 4*(4^T*q^(q*T)) := by
+        have hpow : (2^T)^2 = 4^T := by
+          calc
+            _ = (2^T)*(2^T) := by rw [Nat.pow_two]
+            _ = (2*2)^T := by rw [Nat.mul_pow]
+            _ = 4^T := rfl
         have he : (2^(T+1))^2 = 4*4^T := by
-          rw [Nat.pow_succ,Nat.mul_pow,Nat.pow_two (2^T),← Nat.mul_pow]
+          rw [Nat.pow_succ,Nat.mul_pow,hpow]
           ring
         rw [he]; ac_rfl
       _ ≤ _ := Nat.mul_le_mul_left _ hg
