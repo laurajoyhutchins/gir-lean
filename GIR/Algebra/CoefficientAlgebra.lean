@@ -316,29 +316,18 @@ No width or unit assumption is needed for a common initial accumulator. -/
 theorem polyEq_foldl_mul_map (xs : List α) (f g : α → Poly)
     (h : ∀ x ∈ xs, PolyEq (f x) (g x)) (p q : Poly) (hp : PolyEq p q) :
     PolyEq ((xs.map f).foldl mul p) ((xs.map g).foldl mul q) := by
-  apply (coefficientClass_eq_iff _ _).mp
-  rw [coefficientClass_foldl_mul, coefficientClass_foldl_mul,
-    (coefficientClass_eq_iff _ _).mpr hp]
-  have he : (xs.map f).map coefficientClass = (xs.map g).map coefficientClass := by
-    rw [List.map_map, List.map_map]
-    apply List.map_congr_left
-    intro x hx
-    exact (coefficientClass_eq_iff _ _).mpr (h x hx)
-  rw [he]
+  rw [List.foldl_map, List.foldl_map]
+  exact GIR.foldl_related PolyEq _ _ xs p q hp
+    (fun _ _ x hx hab => polyEq_mul hab (h x hx))
 
 /-- Congruence of the finite sum in the semantic coefficient algebra. -/
 theorem polyEq_sumPolys_map (xs : List α) (f g : α → Poly)
     (h : ∀ x ∈ xs, PolyEq (f x) (g x)) :
     PolyEq (sumPolys (xs.map f)) (sumPolys (xs.map g)) := by
-  apply (coefficientClass_eq_iff _ _).mp
   unfold sumPolys
-  rw [coefficientClass_foldl_add, coefficientClass_foldl_add]
-  have he : (xs.map f).map coefficientClass = (xs.map g).map coefficientClass := by
-    rw [List.map_map, List.map_map]
-    apply List.map_congr_left
-    intro x hx
-    exact (coefficientClass_eq_iff _ _).mpr (h x hx)
-  rw [he]
+  rw [List.foldl_map, List.foldl_map]
+  exact GIR.foldl_related PolyEq _ _ xs [] [] (polyEq_refl [])
+    (fun _ _ x hx hab => polyEq_add hab (h x hx))
 
 /-- The exact contract reduction is a linear functional of the product;
     its value is invariant under coefficient-preserving rewrites. -/
