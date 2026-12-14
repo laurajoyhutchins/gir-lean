@@ -444,10 +444,9 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                 adapter.validate_package(build_log)
                 durations = build_timings(build_log)
                 if args.qualify_compilation:
-                    from .compiled import capture_build
+                    from .compiled import capture_compilation
                     preparation.validate_current()
-                    cold_build = capture_build(local_build / "lib/lean", modules,
-                                               manifest, build_log, durations)
+                    cold_build = capture_compilation(local_build, modules, manifest, build_log, durations)
                 if args.benchmark_compiled:
                     if not cold:
                         cold_error = "cold benchmark requires an empty local Lake build directory"
@@ -611,10 +610,11 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                 raise RuntimeError(f"Fresh kernel replay failed: {name}")
             return Cost(elapsed, rss)
 
-        print(f"Replaying {len(graph)} modules: worker ceiling {jobs}, CPU capacity {cpus}, one Lean task thread per worker, "
-              f"estimated memory budget {budget} MiB (available {available}), "
-              f"{len(costs)} historical costs", flush=True)
-        print(f"Loaded {len(durations)} scheduling estimates", flush=True)
+        if not args.qualify_compilation:
+            print(f"Replaying {len(graph)} modules: worker ceiling {jobs}, CPU capacity {cpus}, one Lean task thread per worker, "
+                  f"estimated memory budget {budget} MiB (available {available}), "
+                  f"{len(costs)} historical costs", flush=True)
+            print(f"Loaded {len(durations)} scheduling estimates", flush=True)
         if args.qualify_compilation:
             import shutil
             from .compiled import inventory
