@@ -23,8 +23,9 @@ private def components (s : String) : Array String := Id.run do
 
 private def join (parts : Array String) : String := String.intercalate "." parts.toList
 
-def vocabulary (env : Environment) : Vocabulary :=
+def vocabulary (env : Environment) (importedOnly := false) : Vocabulary :=
   env.constants.fold (fun acc n _ => Id.run do
+    if importedOnly && !env.isImportedConst n then return acc
     let parts := components n.toString
     let mut acc := acc
     for i in [:parts.size] do
@@ -133,6 +134,22 @@ unsafe def compareFiles (files : List String) : IO Json := do
   return Json.mkObj [("metric", toJson "selector-normalized-lex-v3"),
     ("normalization", toJson "selector-normalized-v2"),
     ("parseOnly", toJson true), ("rows", Json.arr rows)]
+
+/-- Observe the standard compiler's already-parsed commands. This linter
+does not change the environment, source, compiler options or proof evidence. -/
+def observeCompilation (commands : Array Syntax) : Command.CommandElabM Unit := do
+  let some dir ← IO.getEnv "LEAN_VERIFICATION_STRUCTURAL_DIR" | return
+  let env ← getEnv
+  let name := env.mainModule.toString
+  unless !name.isEmpty && name.toList.all (fun c => c != '/' && c != '\\' && c != Char.ofNat 0) do
+    throwError "invalid measurement module name"
+  let .ok score := count (vocabulary env true) commands
+    | throwError "unsupported syntax in structural scoring"
+  let row := Json.mkObj [("module", toJson name), ("normalization", toJson "selector-normalized-v2"),
+    ("score", score.json), ("imports", toJson env.header.imports), ("isModule", toJson env.header.isModule)]
+  IO.FS.writeFile (System.FilePath.mk dir / (name ++ ".json")) (row.compress ++ "\n")
+
+initialize Command.addModuleLinter { name := `LeanVerification.Structural.observeCompilation, run := observeCompilation }
 
 end LeanVerification.Structural
 

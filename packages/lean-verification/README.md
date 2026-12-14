@@ -313,3 +313,31 @@ The previous scorer reproduced the archived v0.16 baseline
 archived Mathlib benchmark. GIR before/after frontend measurement and
 affected-module qualification remain outstanding. No alternative Python
 scoring implementation is retained.
+
+### Observe structural units during qualification
+
+On Linux, opt in to the compiler's module-linter hook:
+
+```sh
+python scripts/verify.py incremental --structural-out measured.json
+lean-verify --root /path/to/project incremental --structural-out measured.json
+```
+
+The pinned compiler loads a read-only scoring plugin for fresh replay jobs
+(both scheduler paths). It folds the already-parsed module commands and
+derives the vocabulary from imported constants in the final environment.
+No separate parsing or elaboration of those sources is needed, including
+syntax introduced by earlier commands. The same fold serves the optional
+parse-only prefilter. The report is written only after qualification succeeds;
+cache hits remain explicitly unmeasured, and totals cover measured modules
+only. A complete report requires a fresh run. Dependency identities and the
+external environment identity are recorded to guard comparisons. Do not
+compare modules with different import vocabularies as though they were fixed.
+
+The standard asynchronous compiler does not expose the archived synchronous
+frontend heartbeat total through this linter interface. The report therefore
+marks heartbeats unmeasured; it is not a complete v0.16 rank. Instrumented
+wall-time/RSS measurements do not enter ordinary scheduling telemetry. The
+plugin is opt-in and neither replaces the compiler nor changes acceptance
+criteria. It is not proof evidence. The native scheduler and full GIR replay
+still require end-to-end qualification.

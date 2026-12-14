@@ -217,7 +217,7 @@ def compare_compilation_outputs(lake_out, replay_out, modules, keys):
     }
 
 
-def native_replay(cache, project, graph, out, env, jobs, durations):
+def native_replay(cache, project, graph, out, env, jobs, durations, *, compiler_options=()):
     """One native scheduler owns fresh module execution and artifact restore."""
     rows = []
     for name, deps in graph.items():
@@ -225,7 +225,7 @@ def native_replay(cache, project, graph, out, env, jobs, durations):
         row = dict(key=name, deps=deps, weight=max(1, round(1000 * durations.get(name, 1))))
         if name in cache.missing:
             row.update(mode="fresh", source=str(mod.path), source_root=str(mod.source_root),
-                       options=lean_command(*mod.options, threads=1)[1:], target=str(out / (name.replace(".", "/") + ".olean")))
+                       options=lean_command(*mod.options, *compiler_options, threads=1)[1:], target=str(out / (name.replace(".", "/") + ".olean")))
         else:
             stem = name.rsplit(".", 1)[-1]
             allowed = [stem + ext for ext in (".olean", ".olean.private", ".olean.server", ".ir", ".ir.sig")]
@@ -362,8 +362,12 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                         help="maximum historical entries in the writable bank")
     parser.add_argument("--report", "--complexity-out", dest="complexity_out", type=Path,
                         help="export resource data from the checked replay environment")
+    parser.add_argument("--structural-out", type=Path,
+                        help="observe structural units during fresh replay compilations (Linux; advisory)")
     args = parser.parse_args(argv)
     os.chdir(root)
+    if args.structural_out is not None and args.structural_out.exists():
+        raise ValueError("structural output already exists; choose a new path")
     if args.log_dir is not None and not standalone:
         parser.error("--log-dir is only for full package qualification")
     if args.benchmark_compiled and not (standalone and args.fresh and args.log_dir is not None):
@@ -524,6 +528,13 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
     with tempfile.TemporaryDirectory(prefix="lean-replay-") as tmp:
         out = Path(tmp)
         env = isolated_env(out, external_path, checked_paths)
+        from . import structural
+        env.pop(structural.ENV, None)
+        compiler_options, reports = (), None
+        compile_env = env
+        if args.structural_out is not None and cache.missing:
+            compiler_options, reports = structural.prepare(out / "structural", sysroot, env)
+            compile_env = dict(env, **{structural.ENV: str(reports)})
         import threading
         lock = threading.Lock()
 
@@ -541,7 +552,7 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             with lock:
                 print(f"Starting {name}", flush=True)
             started = time.monotonic()
-            command = lean_command(f"--root={source_root}", *options, "-o", str(target), str(source), threads=1)
+            command = lean_command(f"--root={source_root}", *options, *compiler_options, "-o", str(target), str(source), threads=1)
             rss = None
             # GNU time records per-child peak RSS independently of other workers.
             # If unavailable, use the conservative memory estimate.
@@ -549,14 +560,14 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                 with tempfile.TemporaryDirectory(prefix="gir-rss-") as timing:
                     report = Path(timing) / "rss"
                     result = subprocess.run(["/usr/bin/time", "-f", "%M", "-o", str(report),
-                                             *command], env=env, stdout=subprocess.PIPE,
+                                             *command], env=compile_env, stdout=subprocess.PIPE,
                                             stderr=subprocess.STDOUT, text=True)
                     try:
                         rss = max(1, (int(report.read_text().strip()) + 1023) // 1024)
                     except (ValueError, OSError):
                         pass
             else:
-                result = subprocess.run(command, env=env, stdout=subprocess.PIPE,
+                result = subprocess.run(command, env=compile_env, stdout=subprocess.PIPE,
                                         stderr=subprocess.STDOUT, text=True)
             elapsed = max(0.001, time.monotonic() - started)
             with lock:
@@ -575,9 +586,13 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             peak = max((plan.estimate(name) for name in cache.missing), default=1)
             native_jobs = min(jobs, max(1, budget // peak))
             print(f"Native replay: {native_jobs} workers; per-module RSS unavailable", flush=True)
-            native_replay(cache, project, graph, out, env, native_jobs, durations)
+            native_replay(cache, project, graph, out, compile_env, native_jobs, durations,
+                          compiler_options=compiler_options)
         else:
             replay_graph(graph, check, jobs, durations, resources=plan)
+        structural_report = (structural.collect(reports, order, cache.missing, keys, graph,
+                                                digest(external_key))
+                             if args.structural_out is not None else None)
         for name in order:
             deps = [keys[d] for d in graph[name]]
             deps += [external_nodes[d] for d in modules[name].imports if d in external_nodes]
@@ -654,7 +669,9 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             cache.publish(out, prune=False)
             obligations.publish()
         try:
-            telemetry.record(plan.measurements, cache.keys, environment, run_source())
+            # Instrumented elapsed/RSS measurements are not comparable to ordinary replay.
+            if args.structural_out is None:
+                telemetry.record(plan.measurements, cache.keys, environment, run_source())
             telemetry.publish(args.cache)
             print(f"Advisory telemetry: {len(telemetry.rows)} observations", flush=True)
         except (OSError, ValueError, sqlite3.Error) as exc:
@@ -666,6 +683,11 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             args.complexity_out.parent.mkdir(parents=True, exist_ok=True)
             with args.complexity_out.open("x", encoding="utf-8") as stream:
                 json.dump(profile, stream, indent=2)
+                stream.write("\n")
+        if structural_report is not None:
+            args.structural_out.parent.mkdir(parents=True, exist_ok=True)
+            with args.structural_out.open("x", encoding="utf-8") as stream:
+                json.dump(structural_report, stream, indent=2)
                 stream.write("\n")
         if os.getenv("GITHUB_STEP_SUMMARY"):
             with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
