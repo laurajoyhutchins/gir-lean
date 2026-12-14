@@ -91,19 +91,14 @@ def foldl {l : α → List ε} {a : α → γ} {g : α → γ → ε → γ} (hl
     dsimp only [t,q,u,z,timeBound,outputBound] at hlen e3 e4 ⊢
     omega
 
-/-- The fold when every step adds at most b(len x) to the length, b a polynomial bound. -/
-def foldl_add {l : α → List ε} {a : α → γ} {g : α → γ → ε → γ} (hl : PolyTWitness l) (ha : PolyTWitness a)
-    (hg : PolyTWitness fun p : α × γ × ε => g p.1 p.2.1 p.2.2)
-    {b : Nat → Nat} (hb : PBWitness b)
-    (hB : ∀ x c, ∀ e ∈ l x, len (g x c e) ≤ len c + b (len x)) :
-    PolyTWitness (fun x => (l x).foldl (g x) (a x)) := by
-  let tl := hl.outputBound
-  let ta := ha.outputBound
-  let htl := hl.outputPolynomial
-  let hta := ha.outputPolynomial
-  let hll := hl.lengthSeparate
-  let hla := ha.lengthSeparate
-  refine foldl hl ha hg (hta.add (htl.mul hb)) (fun x k => ?_)
+/-- The additive prefix-length law is independent of the compiler witness family.
+The caller selects its own list and initial-state envelopes. -/
+theorem foldl_add_length_bound {l : α → List ε} {a : α → γ}
+    {g : α → γ → ε → γ} {b tl ta : Nat → Nat}
+    (hll : ∀ x, len (l x) ≤ tl (len x)) (hla : ∀ x, len (a x) ≤ ta (len x))
+    (hB : ∀ x c, ∀ e ∈ l x, len (g x c e) ≤ len c + b (len x))
+    (x : α) (k : Nat) :
+    len (((l x).take k).foldl (g x) (a x)) ≤ ta (len x) + tl (len x) * b (len x) := by
   have key : ∀ (r : List ε) (c : γ), (∀ e ∈ r, e ∈ l x) → len (r.foldl (g x) c) ≤ len c + r.length * b (len x) := by
     intro r
     induction r with
@@ -120,5 +115,20 @@ def foldl_add {l : α → List ε} {a : α → γ} {g : α → γ → ε → γ}
   have h3 : len (a x) ≤ ta (len x) := hla x
   change _ ≤ ta (len x) + tl (len x) * b (len x)
   omega
+
+/-- The fold when every step adds at most b(len x) to the length, b a polynomial bound. -/
+def foldl_add {l : α → List ε} {a : α → γ} {g : α → γ → ε → γ} (hl : PolyTWitness l) (ha : PolyTWitness a)
+    (hg : PolyTWitness fun p : α × γ × ε => g p.1 p.2.1 p.2.2)
+    {b : Nat → Nat} (hb : PBWitness b)
+    (hB : ∀ x c, ∀ e ∈ l x, len (g x c e) ≤ len c + b (len x)) :
+    PolyTWitness (fun x => (l x).foldl (g x) (a x)) := by
+  let tl := hl.outputBound
+  let ta := ha.outputBound
+  let htl := hl.outputPolynomial
+  let hta := ha.outputPolynomial
+  let hll := hl.lengthSeparate
+  let hla := ha.lengthSeparate
+  refine foldl hl ha hg (hta.add (htl.mul hb)) (fun x k => ?_)
+  exact foldl_add_length_bound hll hla hB x k
 
 end Groundwork.PolyTWitness
