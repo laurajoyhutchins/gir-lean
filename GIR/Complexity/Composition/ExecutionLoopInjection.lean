@@ -69,59 +69,7 @@ theorem foldWhile_exactTrace {o : Option τ} {xs : List τ}
     refine ⟨zs++ys,hz,?_⟩
     simp only [List.length_append,hzlen,hylen,List.map_cons,List.sum_cons]
 
-set_option maxHeartbeats 1000000 in
-/-- Eliminate existential local traces one actual orbit occurrence at a
-time. No function selecting witnesses on the entire cursor type is needed.
-The resulting block lengths retain the per-occurrence specification. -/
-theorem foldWhile_exactTrace_blocks {o : Option τ} {xs : List τ}
-    (ho : Orbit nxt o xs) (c : γ) (R : τ → Nat → Prop)
-    (hM : ∀ x ∈ xs, ∃ tr : List M.σ, ∃ b : β,
-      ExactTrace M (M.init x) tr b ∧ R x (tr.length+1)) :
-    ∃ zs : List (foldWhile start nxt M g c₀).σ, ∃ r : γ, ∃ bs : List Nat,
-      ExactTrace (foldWhile start nxt M g c₀) (foldGo M c o) zs r ∧
-      zs.length = bs.sum ∧ List.Forall₂ R xs bs := by
-  induction ho generalizing c with
-  | nil => exact ⟨[],c,[],.halt rfl,rfl,.nil⟩
-  | @cons x xs ho ih =>
-    obtain ⟨tr,b,ht,hR⟩ := hM x List.mem_cons_self
-    obtain ⟨ys,r,bs,hy,hylen,hbs⟩ := ih (g c x b)
-      (fun y hy => hM y (List.mem_cons_of_mem _ hy))
-    obtain ⟨zs,hzlen,hz⟩ := foldWhile_trace_body
-      (start := start) (nxt := nxt) (g := g) (c₀ := c₀) ht hy
-    refine ⟨zs++ys,r,(tr.length+1)::bs,hz,?_,.cons hR hbs⟩
-    simp only [List.length_append,hzlen,hylen,List.sum_cons]
-
 end Loop
-
-/-- The block list has exactly one entry per cursor occurrence. -/
-theorem occurrenceBlocks_length {τ : Type} {R : τ → Nat → Prop}
-    {xs : List τ} {bs : List Nat} (h : List.Forall₂ R xs bs) :
-    bs.length = xs.length := by
-  induction h with
-  | nil => rfl
-  | cons _ _ ih => simp only [List.length_cons,ih]
-
-/-- A uniform local capacity bounds every entry of the block list. -/
-theorem occurrenceBlocks_bound {τ : Type} {B : Nat}
-    {xs : List τ} {bs : List Nat}
-    (h : List.Forall₂ (fun (_ : τ) n => n ≤ B) xs bs) :
-    ∀ b ∈ bs, b ≤ B := by
-  induction h with
-  | nil => simp
-  | cons hx _ ih =>
-    intro b hb
-    rcases List.mem_cons.mp hb with rfl | hb
-    · exact hx
-    · exact ih b hb
-
-/-- When exact local lengths are known, recover the exact block list. -/
-theorem occurrenceBlocks_eq_map {τ : Type} {cap : τ → Nat}
-    {xs : List τ} {bs : List Nat}
-    (h : List.Forall₂ (fun x n => n = cap x) xs bs) :
-    bs = xs.map cap := by
-  induction h with
-  | nil => rfl
-  | cons hx _ ih => simp only [List.map_cons,hx,ih]
 
 set_option maxHeartbeats 1000000 in
 /-- Decode a transition's exact occurrence index into (block, offset).
@@ -194,47 +142,6 @@ theorem blockCode_injective (bs : List Nat) (B : Nat)
   apply Prod.ext
   · exact congrArg (fun p : Fin bs.length × Fin B => p.1.val) h
   · exact congrArg (fun p : Fin bs.length × Fin B => p.2.val) h
-
-/-- Explicit mixed-radix packing of the block and local offset.
-Unlike Fintype.equivFin this selects no arbitrary finite enumeration. -/
-def packOccurrence {m n : Nat} (p : Fin m × Fin n) : Fin (m*n) :=
-  ⟨p.1.val*n+p.2.val, by
-    have hm := Nat.mul_le_mul_right n (Nat.succ_le_of_lt p.1.isLt)
-    rw [Nat.succ_mul] at hm
-    have hn := p.2.isLt
-    omega⟩
-
-theorem packOccurrence_injective {m n : Nat} :
-    Function.Injective (@packOccurrence m n) := by
-  intro p q h
-  have he : p.1.val*n+p.2.val = q.1.val*n+q.2.val :=
-    congrArg Fin.val h
-  have hp := p.2.isLt
-  have hq := q.2.isLt
-  have hfirst : p.1.val = q.1.val := by
-    by_cases hl : p.1.val < q.1.val
-    · have hm := Nat.mul_le_mul_right n (Nat.succ_le_of_lt hl)
-      rw [Nat.succ_mul] at hm
-      omega
-    · by_cases hr : q.1.val < p.1.val
-      · have hm := Nat.mul_le_mul_right n (Nat.succ_le_of_lt hr)
-        rw [Nat.succ_mul] at hm
-        omega
-      · omega
-  have hsecond : p.2.val = q.2.val := by
-    rw [hfirst] at he
-    omega
-  exact Prod.ext (Fin.ext hfirst) (Fin.ext hsecond)
-
-/-- Flatten the explicit block/offset injection into a finite ordinal. -/
-theorem occurrenceBlockInjection (bs : List Nat) (B N T : Nat)
-    (hb : ∀ b ∈ bs, b ≤ B) (hlen : bs.length = N) (hT : T = bs.sum) :
-    ∃ code : Fin T → Fin (N*B), Function.Injective code := by
-  let hcap := congrArg (fun n => n*B) hlen
-  exact ⟨fun i => Fin.cast hcap (packOccurrence (blockCode bs B hb (Fin.cast hT i))),
-    (Fin.cast_injective hcap).comp
-      (packOccurrence_injective.comp
-        ((blockCode_injective bs B hb).comp (Fin.cast_injective hT)))⟩
 
 set_option maxHeartbeats 1000000 in
 /-- Count the composed address space, including controller handoffs.

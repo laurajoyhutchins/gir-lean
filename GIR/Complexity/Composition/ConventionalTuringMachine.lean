@@ -1,5 +1,4 @@
 import GIR.Complexity.Representation.TapeSimulation
-import GIR.Complexity.Representation.TapeControl
 import GIR.Complexity.Composition.PolyTFinalTheorem
 import GIR.Complexity.Composition.ConventionalETH
 
@@ -20,6 +19,8 @@ open scoped GIR.TapeSimulation.MetaMathlibExt.TM2ToTM0
 
 attribute [local instance] FinTM2.kFin FinTM2.ΛFin FinTM2.σFin
 
+noncomputable section
+
 /-- The finite track alphabet of the conventional single-tape machine. -/
 abbrev TapeAlphabet (P : Program) := Γ' P.toFinTM2.K P.toFinTM2.Γ
 
@@ -29,49 +30,6 @@ abbrev TapeState (P : Program) := TM1to0.Λ' (tr P.toFinTM2.m)
 /-- A move-or-write single-tape machine, with a distinguished halt. -/
 abbrev tapeMachine (P : Program) : TM0.Machine (TapeAlphabet P) (TapeState P) :=
   MetaMathlibExt.TM2ToTM0.tr P.toFinTM2.m
-
-/-- The actual finite control occurrences of the translation, generated from
-the existing numbered stack-machine labels and store. -/
-def tapeControl (P : Program) : List (TapeState P) :=
-  TapeControl.states (tr P.toFinTM2.m)
-    (TapeControl.stackLabels P.toFinTM2.m (List.ofFn fun i : Fin (P.labelMax+1) => i))
-    (List.ofFn fun i : Fin (P.stateMax+1) => i)
-
-/-- Constructive equality of the actual translated control states. -/
-def tapeStateDecidableEq (P : Program) : DecidableEq (TapeState P) := by
-  change DecidableEq
-    (Option (TM1.Stmt (Γ' (Fin (P.stackMax+1)) (fun _ => Bool))
-      (Λ' (Fin (P.stackMax+1)) (fun _ => Bool) (Fin (P.labelMax+1)) (Fin (P.stateMax+1)))
-      (Fin (P.stateMax+1))) × Fin (P.stateMax+1))
-  letI : DecidableEq (Λ' (Fin (P.stackMax+1)) (fun _ => Bool)
-      (Fin (P.labelMax+1)) (Fin (P.stateMax+1))) :=
-    TapeControl.stackLabelDecidableEq
-  letI : DecidableEq (TM1.Stmt (Γ' (Fin (P.stackMax+1)) (fun _ => Bool))
-      (Λ' (Fin (P.stackMax+1)) (fun _ => Bool) (Fin (P.labelMax+1)) (Fin (P.stateMax+1)))
-      (Fin (P.stateMax+1))) := TapeControl.tapeStmtDecidableEq
-  infer_instance
-
-attribute [local instance] tapeStateDecidableEq
-
-/-- Deduplicate the explicitly generated states with finite table equality.
-This is the sole finite support used by the conventional machine. -/
-def tapeSupport (P : Program) : Finset (TapeState P) :=
-  (tapeControl P).toFinset
-
-theorem tapeSupport_sound (P : Program) :
-    TM0.Supports (tapeMachine P) (↑(tapeSupport P) : Set (TapeState P)) := by
-  let labels := List.ofFn (fun i : Fin (P.labelMax+1) => i)
-  let stores := List.ofFn (fun i : Fin (P.stateMax+1) => i)
-  have hall : ∀ i, i ∈ labels := by intro i; simp [labels, List.mem_ofFn]
-  have hv : ∀ i, i ∈ stores := by intro i; simp [stores, List.mem_ofFn]
-  have h := TapeControl.states_support (tr P.toFinTM2.m)
-    (TapeControl.stackLabels P.toFinTM2.m labels) stores
-    (TapeControl.normal_mem P.toFinTM2.m labels (hall default)) hv
-    (TapeControl.stackLabels_targets P.toFinTM2.m labels hall)
-  constructor
-  · exact List.mem_toFinset.mpr h.1
-  · intro q a q' s hs hq
-    exact List.mem_toFinset.mpr (h.2 hs (List.mem_toFinset.mp hq))
 
 /-- The explicit tape encoding, not an arbitrary encoding function. -/
 def tapeInput (P : Program) (w : Word) : List (TapeAlphabet P) :=
@@ -90,7 +48,8 @@ theorem tapeAlphabet_finite (P : Program) : Nonempty (Fintype (TapeAlphabet P)) 
 the initial state and closed under all symbol transitions. -/
 theorem tapeMachine_finite_support (P : Program) :
     ∃ S : Finset (TapeState P), TM0.Supports (tapeMachine P) (↑S : Set (TapeState P)) :=
-  ⟨tapeSupport P, tapeSupport_sound P⟩
+  ⟨_, MetaMathlibExt.TM2ToTM0.tr_supports P.toFinTM2.m
+    (MetaMathlibExt.TM2ToTM0.supports_univ P.toFinTM2.m)⟩
 
 /-- A successful run of the actual TM0 step function, halted with the
 canonical output tape, including its head position and empty other tracks. -/
@@ -337,5 +296,7 @@ theorem exists_singleTape_decider_all_rates :
 
 #print axioms tapeHaltsWithin_of_haltsWithin
 #print axioms exists_subexponential_countSAT_singleTape
+
+end
 
 end GIR.Complexity.ConventionalTuringMachine

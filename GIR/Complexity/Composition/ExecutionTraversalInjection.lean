@@ -73,28 +73,59 @@ theorem contextLoop_traceCode {α β τ : Type} [HasSize α] [HasSize τ]
     (hD : ∀ c ∈ xs, ∀ b, select a c = some b → TraceCode D b B) :
     TraceCode (PolyTContextLoop.machine start next select D) a
       (xs.length*(B+1)) := by
+  classical
   let ys := xs.map (fun c => (a,c))
   let G := PolyTContextLoop.guard (fun p : α × τ => select p.1 p.2) D
   have hguard : ∀ p ∈ ys, TraceCode G p B := by
     intro p hp
     obtain ⟨c,hc,rfl⟩ := List.mem_map.mp hp
     exact guard_traceCode _ D _ B (hD c hc)
+  have witness : ∀ p : α × τ, ∃ tr : List G.σ, ∃ v : Int,
+      p ∈ ys → ExactTrace G (G.init p) tr v ∧
+        ∃ code : Fin tr.length → Fin B, Function.Injective code := by
+    intro p
+    by_cases hp : p ∈ ys
+    · obtain ⟨tr,v,ht,hc⟩ := hguard p hp
+      exact ⟨tr,v,fun _ => ⟨ht,hc⟩⟩
+    · exact ⟨[],0,fun h => False.elim (hp h)⟩
+  choose tr v hv using witness
   have ho' : Orbit (PolyTContextLoop.nextWith next)
       (PolyTContextLoop.startWith start a) ys :=
     PolyTContextLoop.orbit_context a next ho
-  obtain ⟨zs,r,bs,hz,hlen,hblocks⟩ := foldWhile_exactTrace_blocks
+  obtain ⟨zs,hz,hlen⟩ := foldWhile_exactTrace
     (start := PolyTContextLoop.startWith start)
     (nxt := PolyTContextLoop.nextWith next)
     (M := G) (g := fun z _ b => z+b) (c₀ := fun _ => 0)
-    ho' 0 (fun _ n => n ≤ B+1) (by
-      intro p hp
-      obtain ⟨tr,v,ht,code,hi⟩ := hguard p hp
-      exact ⟨tr,v,ht,Nat.add_le_add_right (steps_le_of_injection _ _ code hi) 1⟩)
-  have hlen' : bs.length = xs.length := by
-    rw [occurrenceBlocks_length hblocks]
-    simp [ys]
-  exact ⟨zs,r,hz,occurrenceBlockInjection bs (B+1) xs.length zs.length
-    (occurrenceBlocks_bound hblocks) hlen' hlen⟩
+    ho' tr v 0 (fun p hp => (hv p hp).1)
+  let bs := ys.map (fun p => (tr p).length+1)
+  have hb : ∀ b ∈ bs, b ≤ B+1 := by
+    intro b hb
+    obtain ⟨p,hp,rfl⟩ := List.mem_map.mp hb
+    obtain ⟨code,hi⟩ := (hv p hp).2
+    exact Nat.add_le_add_right (steps_le_of_injection _ _ code hi) 1
+  have hl : zs.length = bs.sum := hlen
+  let address : Fin zs.length → Fin bs.length × Fin (B+1) :=
+    fun i => blockCode bs (B+1) hb (Fin.cast hl i)
+  have ha : Function.Injective address := by
+    intro i j he
+    have hh := blockCode_injective bs (B+1) hb he
+    exact Fin.ext (congrArg (fun k : Fin bs.sum => k.val) hh)
+  let e := Fintype.equivFin (Fin bs.length × Fin (B+1))
+  have hc : ∃ code : Fin zs.length → Fin (xs.length*(B+1)),
+      Function.Injective code := by
+    have hcard : Fintype.card (Fin bs.length × Fin (B+1)) =
+        xs.length * (B+1) := by
+      rw [Fintype.card_prod, Fintype.card_fin, Fintype.card_fin]
+      have hlen' : bs.length = xs.length := by
+        dsimp [bs,ys]
+        simp only [List.length_map]
+      rw [hlen']
+    refine ⟨fun i => Fin.cast hcard (e (address i)),?_⟩
+    intro i j hij
+    apply ha
+    apply e.injective
+    exact Fin.ext (congrArg (fun k : Fin (xs.length*(B+1)) => k.val) hij)
+  exact ⟨zs,ys.foldl (fun z p => z+v p) 0,hz,hc⟩
 
 set_option maxHeartbeats 1000000 in
 /-- Instantiate every mask cursor visit, including the internal nodes and

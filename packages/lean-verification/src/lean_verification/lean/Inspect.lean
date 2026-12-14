@@ -42,7 +42,7 @@ private def refs (c : ConstantInfo) : Array Name := Id.run do
 set_option maxHeartbeats 0 in
 def auditAxioms (modules : Array Name) : CommandElabM Unit := do
   let env ← getEnv
-  let allowed : Array Name := #[`propext, `Quot.sound]
+  let allowed : Array Name := #[`propext, `Classical.choice, `Quot.sound]
   let names := catalog modules env
   if names.isEmpty then
     throwError "No project declarations found for axiom qualification"

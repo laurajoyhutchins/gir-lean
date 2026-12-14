@@ -57,14 +57,39 @@ theorem foldWhile_addressCode {α β γ τ : Type} [HasSize τ] [HasSize γ]
     (ho : Orbit nxt (start a) xs) (v : τ → β) (B S : Nat)
     (hM : ∀ x ∈ xs, M.Runs x B S (v x)) :
     TraceCode (foldWhile start nxt M g c₀) a (xs.length*(B+1)) := by
-  obtain ⟨zs,r,bs,hz,hlen,hblocks⟩ := foldWhile_exactTrace_blocks
+  classical
+  have witness : ∀ x : τ, ∃ tr : List M.σ,
+      x ∈ xs → ExactTrace M (M.init x) tr (v x) ∧ tr.length ≤ B := by
+    intro x
+    by_cases hx : x ∈ xs
+    · obtain ⟨tr,ht,hl⟩ := reaches_exactTrace (hM x hx)
+      exact ⟨tr,fun _ => ⟨ht,hl⟩⟩
+    · exact ⟨[],fun h => False.elim (hx h)⟩
+  choose tr htr using witness
+  obtain ⟨zs,hz,hlen⟩ := foldWhile_exactTrace
     (start:=start) (nxt:=nxt) (M:=M) (g:=g) (c₀:=c₀)
-    ho (c₀ a) (fun _ n => n ≤ B+1) (by
-      intro x hx
-      obtain ⟨tr,ht,hl⟩ := reaches_exactTrace (hM x hx)
-      exact ⟨tr,v x,ht,Nat.add_le_add_right hl 1⟩)
-  exact ⟨zs,r,hz,occurrenceBlockInjection bs (B+1) xs.length zs.length
-    (occurrenceBlocks_bound hblocks) (occurrenceBlocks_length hblocks) hlen⟩
+    ho tr v (c₀ a) (fun x hx => (htr x hx).1)
+  let bs := xs.map (fun x => (tr x).length+1)
+  have hb : ∀ b ∈ bs, b ≤ B+1 := by
+    intro b hb
+    obtain ⟨x,hx,rfl⟩ := List.mem_map.mp hb
+    exact Nat.add_le_add_right (htr x hx).2 1
+  have hl : zs.length = bs.sum := hlen
+  let address : Fin zs.length → Fin bs.length × Fin (B+1) :=
+    fun i => blockCode bs (B+1) hb (Fin.cast hl i)
+  have ha : Function.Injective address := by
+    intro i j he
+    have hh := blockCode_injective bs (B+1) hb he
+    exact Fin.cast_injective hl hh
+  let e := Fintype.equivFin (Fin bs.length × Fin (B+1))
+  have hc : ∃ code : Fin zs.length → Fin (xs.length*(B+1)),
+      Function.Injective code := by
+    have hcard : Fintype.card (Fin bs.length × Fin (B+1)) = xs.length*(B+1) := by
+      rw [Fintype.card_prod, Fintype.card_fin, Fintype.card_fin]
+      simp only [bs,List.length_map]
+    exact ⟨fun i => Fin.cast hcard (e (address i)),
+      (Fin.cast_injective hcard).comp (e.injective.comp ha)⟩
+  exact ⟨zs,_,hz,hc⟩
 
 set_option maxHeartbeats 1000000 in
 /-- Uniform envelope of the outer loop using the cardinality of the

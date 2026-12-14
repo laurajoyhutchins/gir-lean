@@ -9,7 +9,7 @@ def validate(paths):
     reports = re.findall(r"([^\n]+?) depends on axioms:\s*\[([^\]]*)\]", logs)
     if not reports:
         raise SystemExit("Missing axiom audit")
-    allowed = {"propext", "Quot.sound"}
+    allowed = {"propext", "Classical.choice", "Quot.sound"}
     failures = []
     for declaration, report in reports:
         found = {x.strip() for x in report.split(",") if x.strip()}

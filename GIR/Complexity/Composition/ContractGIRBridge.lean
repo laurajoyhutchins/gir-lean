@@ -51,6 +51,7 @@ theorem raw_satisfaction_eq (F : CNF) (w : Word) :
   simp [evalRaw,evalList,List.getElem!_eq_getElem?_getD]
 
 theorem count_eq (F : CNF) : rawCount (girInput F) = cnfCount F := by
+  classical
   rw [← count_toGIR (girInput F)]
   unfold cnfCount
   apply indexedCount_eq_list (assignments F.n) _ _ (assignments_mem F.n)
