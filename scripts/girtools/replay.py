@@ -5,6 +5,7 @@ from .project import ROOT, Project, imports as parse_imports
 from .boundaries import validate
 from .graph import reachable, topological_order, critical_path_weights
 import argparse
+import json
 import sys
 import heapq
 import os
@@ -89,8 +90,23 @@ def main(default_cache=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", type=Path, default=default_cache)
     parser.add_argument("--fresh", action="store_true", help="ignore receipts but seed the cache after successful replay")
+    parser.add_argument("--evidence-from", type=Path, action="append", default=[],
+                        help="read-only qualified replay bank; repeat for independent branches")
+    parser.add_argument("--history-limit", type=int, default=1024,
+                        help="maximum historical entries in the writable bank")
+    parser.add_argument("--complexity-out", type=Path,
+                        help="export resource data from the checked replay environment")
     args = parser.parse_args()
     os.chdir(ROOT)
+    if args.evidence_from and not args.cache:
+        parser.error("--evidence-from requires --cache")
+    if args.complexity_out and not args.cache:
+        parser.error("--complexity-out requires receipt-backed replay")
+    if args.complexity_out:
+        from . import complexity
+        revision = complexity.clean_revision()
+        if args.complexity_out.exists():
+            raise ValueError("complexity output already exists; choose a new path")
     subprocess.run(["lean", "--version"], check=True)
     jobs = int(os.environ.get("GIR_REPLAY_JOBS", min(2, os.cpu_count() or 1)))
     if jobs < 1:
@@ -111,7 +127,8 @@ def main(default_cache=None):
     cache = None
     if args.cache:
         cache = ReplayCache(args.cache, snapshot(project, modules, order),
-                            ROOT / "scripts/girtools/lean/ReplayPlan.lean", args.fresh)
+                            ROOT / "scripts/girtools/lean/ReplayPlan.lean", args.fresh,
+                            args.evidence_from, args.history_limit)
         print(f"Replay plan: {len(cache.missing)} fresh / {len(cache.valid)} reused / {len(order)} total", flush=True)
     external_path = subprocess.check_output(
         ["lake", "env", "printenv", "LEAN_PATH"], text=True).strip()
@@ -163,6 +180,15 @@ def main(default_cache=None):
             if snapshot(project, modules, order) != cache.keys:
                 raise RuntimeError("replay inputs changed during checking")
             cache.publish(out)
+            if args.complexity_out:
+                profile = complexity.replay_prepared(env, revision, cache.keys,
+                                                     len(cache.missing), len(cache.valid))
+                if snapshot(project, modules, order) != cache.keys:
+                    raise RuntimeError("replay inputs changed during complexity query")
+                args.complexity_out.parent.mkdir(parents=True, exist_ok=True)
+                with args.complexity_out.open("x", encoding="utf-8") as stream:
+                    json.dump(profile, stream, indent=2)
+                    stream.write("\n")
             if os.getenv("GITHUB_STEP_SUMMARY"):
                 with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
                     summary.write(f"\n### Actual kernel replay\n\nFresh modules: **{len(cache.missing)}**; reused: **{len(cache.valid)}**; total: **{len(order)}**. All fixtures, axiom audits and blueprint links checked.\n")
