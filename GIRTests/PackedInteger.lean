@@ -1,0 +1,66 @@
+import GIR.Algebra.PackedInteger
+
+open GIR.Algebra GIR.Algebra.PackedInteger
+
+namespace GIRTests.PackedInteger
+
+/-- Independent dense readout of the original quotient product keys. -/
+def reference (c a : Nat) (p q : Poly) : List Int :=
+  let ts := quotientProductTerms c a p q
+  (List.range (guardCells c a)).map fun k =>
+    (ts.map fun (i,v) => if i=k then v else 0).sum
+
+/-- The original quotient projection precedes packing. -/
+def check (c a : Nat) (p q : Poly) : Bool × Nat × Nat :=
+  let p := projectKeys c a p
+  let q := projectKeys c a q
+  let xs := rankKeys c a p
+  let ys := rankKeys c a q
+  let H : Int := Int.ofNat (max 1 (mass xs) * max 1 (mass ys) + 1)
+  let got := unpack H (guardCells c a)
+    (guardedMul H c a (encodeTerms (2*H) xs) (encodeTerms (2*H) ys))
+  let want := reference c a p q
+  let owned := (got.zipIdx.filter fun (_,i) =>
+    ((unrank (guardRadix c) a i).take a).all (· > c)).map Prod.fst |>.sum
+  (got == want, got.length, if a > 0 && owned != 0 then 1 else 0)
+
+-- Negative digits, duplicate/cancelling terms, active cutoff and saturation.
+example : (check 1 1 [([2,0],3),([2,0],-1),([0,1],-4)]
+    [([2,1],-5),([0,0],2)]).1 = true := by decide
+example : (check 0 1 [([1,0],-3)] [([1,0],4)]).1 = true := by decide
+example : (check 1 1 [([1,1],-3)] [([1,1],4)]).1 = true := by decide
+
+/-- Deterministic random workload: exercise multiple retained axes and
+signed inputs. This is a differential test, not an asymptotic benchmark. -/
+def next (s : Nat) : Nat := (1664525*s+1013904223) % 4294967296
+
+def samples (seed n bound : Nat) : List Nat :=
+  (List.range n).foldl (fun (s,xs) _ =>
+    let t := next s
+    (t, ((t/256)%bound)::xs)) (seed, ([] : List Nat)) |>.2
+
+def randomPoly (seed w n : Nat) : Poly :=
+  (List.range n).map fun i =>
+    let s := next (seed+7919*i)
+    (samples s w 4, Int.ofNat ((next s/256)%15)-7)
+
+def main : IO Unit := do
+  let mut contractions := 0
+  let mut digits := 0
+  let mut nonFirst := 0
+  for t in List.range 500 do
+    let w := 2 + t%3
+    let c := t/3%4
+    let p := randomPoly (next (t+1)) w (1+t%5)
+    let q := randomPoly (next (t+137)) w (1+t/7%5)
+    for a in List.range w do
+      let (ok,n,nf) := check c a p q
+      if !ok then throw (IO.userError s!"Mismatch: case {t} axis {a}")
+      contractions := contractions+1
+      digits := digits+n
+      nonFirst := nonFirst+nf
+  IO.println s!"PASS: 500 products, {contractions} axis contractions, {digits} signed digits, {nonFirst} nonzero non-first-axis readouts"
+
+end GIRTests.PackedInteger
+
+def main := GIRTests.PackedInteger.main
