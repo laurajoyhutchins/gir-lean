@@ -67,10 +67,10 @@ private def echo : Stepped Word Word where
   step := id
   out := some
 
-private def echoInit : NumberedPolyTWitness (id : Word → Word) := NumberedPolyTWitness.id'
-private def echoStep : NumberedPolyTWitness (id : Word → Word) := NumberedPolyTWitness.id'
-private def echoResult : NumberedPolyTWitness (some : Word → Option Word) :=
-  NumberedPolyTWitness.some' NumberedPolyTWitness.id'
+private def echoInit : PolyTWitness (id : Word → Word) := PolyTWitness.id'
+private def echoStep : PolyTWitness (id : Word → Word) := PolyTWitness.id'
+private def echoResult : PolyTWitness (some : Word → Option Word) :=
+  PolyTWitness.some' PolyTWitness.id'
 
 private def echoNumbered : NumberedStepped echo where
   enc := inferInstanceAs (Enc Word)
@@ -111,29 +111,13 @@ example (x : Word) (T S : Nat) (h : echo.Runs x T S x) :
         (initList echoProgram.toFinTM2 x) t (haltList echoProgram.toFinTM2 x) :=
   GIR.Complexity.HostRoundSpace.program_peak echoWitness x T S x h
 
--- Numbering is now owned by the underlying fragment. Compare the ordinary
--- compiler with the independently constructed numbered witness.
+-- Independent concrete checks, rather than comparing two aliases of the
+-- same constructor. The pair has 6 + 1 + 8 + 3 + 8 + 10 labels.
 private def ordinaryPair : PolyTWitness (fun x : Bool => (x, true)) :=
   PolyTWitness.prodMk PolyTWitness.id' (PolyTWitness.const true)
 
-private def numberedPair : NumberedPolyTWitness (fun x : Bool => (x, true)) :=
-  NumberedPolyTWitness.prodMk NumberedPolyTWitness.id' (NumberedPolyTWitness.const true)
-
-#guard (ordinaryPair.deferred.numbering ()).count == numberedPair.labels.count
-
-#guard ((PolyTWitness.id' (α := Bool)).deferred.numbering ()).count == 1
-
-private def recoveredPair : NumberedPolyTWitness (fun x : Bool => (x, true)) :=
-  NumberedPolyTWitness.ofCodedWitness ordinaryPair
-
-#guard recoveredPair.labels.count == numberedPair.labels.count
-
-private def ordinaryReverse : PolyTWitness (fun w : List Bool => w.reverse) :=
-  PolyTWitness.reverse PolyTWitness.id'
-
-private def numberedReverse : NumberedPolyTWitness (fun w : List Bool => w.reverse) :=
-  NumberedPolyTWitness.reverse NumberedPolyTWitness.id'
-
-#guard (ordinaryReverse.deferred.numbering ()).count == numberedReverse.labels.count
+#guard ordinaryPair.labels.count == 36
+#guard ((PolyTWitness.id' (α := Bool)).labels).count == 1
+#guard (ordinaryPair.labels.equiv ordinaryPair.fragment.entry).val == 0
 
 end GIRTests.LabelCode
