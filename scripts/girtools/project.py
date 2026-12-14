@@ -1,13 +1,13 @@
-"""Dependency-free source scan for bootstrap and static policy only."""
+"""GIR source-coverage and acceptance policy over the native Lake workspace."""
 from pathlib import Path
-from lean_verification.project import Module, ModuleCatalog, imports, module_name
+from lean_verification.project import imports, module_name
+from lean_verification.workspace import ResolvedWorkspace, load_workspace
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def qualification_sources(manifest):
+def qualification_sources(paths):
     """Independent source-coverage policy, not a compilation inventory."""
-    paths = manifest.source
     if any(p.startswith("research/contract/") and p.endswith(".lean") for p in paths):
         raise ValueError("retired research contract source")
     return {p for p in paths if p.endswith(".lean") and (
@@ -15,41 +15,36 @@ def qualification_sources(manifest):
         or p.startswith(("GIR/", "GIRTests/", "vendor/OAI/", "vendor/anthropic/")))}
 
 
-class Project(ModuleCatalog):
+def source_paths(root):
+    # Scan only maintained source directories; dependency and build trees are
+    # not part of the root package. Lake supplies all module names and options.
+    paths = {p.relative_to(root).as_posix()
+             for directory in ("GIR", "GIRTests", "vendor", "research/contract")
+             for p in (root / directory).rglob("*.lean")}
+    paths.update(p.name for p in root.glob("*.lean"))
+    return qualification_sources(paths)
+
+
+def check_options(name, owner, options):
+    # These are fixed acceptance requirements, not build configuration.
+    required = {
+        "GIR": {"-DwarningAsError=true"},
+        "GIRTests": {"-DwarningAsError=true"},
+        "OAI": {"-DautoImplicit=false"},
+        "AnthropicProbe": {"-DautoImplicit=false", "-DrelaxedAutoImplicit=false"},
+    }
+    if owner not in required or not required[owner] <= set(options):
+        raise ValueError("Lake qualification option policy: " + name)
+
+
+class Project(ResolvedWorkspace):
     def __init__(self, root=ROOT, manifest=None):
-        self.root = Path(root).resolve()
-        self.manifest = manifest
-        self.modules = {}
-        root = self.root
-
-        def register(path, source_root, owner):
-            name = module_name(path, source_root)
-            if name in self.modules:
-                raise ValueError(f"Duplicate local module: {name}")
-            if not path.is_file():
-                raise ValueError(f"Missing local module: {path}")
-            self.modules[name] = Module(name, path, source_root, (), owner,
-                                        ())
-
-        for name in ("GIR", "GIRTests"):
-            register(root / (name + ".lean"), root, name)
-            for path in sorted((root / name).rglob("*.lean")):
-                register(path, root, name)
-        vendor = root / "vendor"
-        register(vendor / "OAI.lean", vendor, "OAI")
-        for path in sorted((vendor / "OAI").rglob("*.lean")):
-            register(path, vendor, "OAI")
-        directory = vendor / "anthropic"
-        for path in sorted(directory.rglob("*.lean")):
-            register(path, directory, "Anthropic")
-        if any((root / "research/contract").rglob("*.lean")):
-            raise ValueError("retired research contract source")
-        self.load_imports()
-
-    def qualification_modules(self):
-        """Conservative bootstrap coverage; Lake resolves replay inputs."""
-        self.graph()
-        return dict(sorted(self.modules.items()))
+        root = Path(root).resolve()
+        sources = source_paths(root) if manifest is None else qualification_sources(manifest.source)
+        super().__init__(root, manifest, load_workspace(root), sources,
+                         check_options=check_options)
+        if manifest is not None:
+            manifest.validate_current()
 
     def mathlib_roots(self):
         roots = set()
