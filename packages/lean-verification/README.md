@@ -374,3 +374,25 @@ The initial target is GIR preparation: distinguish materialization before
 branch selection, constant geographic vectors and huge comparisons, before
 attempting the direct-branch refinement. The generic pass does not hardcode
 GIR declarations.
+
+#### Projection-sensitive summaries
+
+Each candidate includes `fieldDemand.arguments` in elaborated telescope order
+(including implicit arguments), plus an `all` summary and, when the outer
+conditional is exposed, separate `guard`, `then`, and `else` summaries.
+A use has a zero-based argument index and a path of structure names with
+zero-based field indices, for example `["Prod.1", "Prod.0"]`. An empty path
+means whole-value demand, not an unused value. Constructor projections
+select just the corresponding actual argument. Safe first-party calls and
+lets are symbolically expanded up to five steps. Summaries list reached
+first-party calls, recognized materializers, unexpanded first-party calls,
+and a node-budget truncation flag (20,000 visits per summary).
+
+This remains advisory semantic reference analysis, not native strictness
+analysis or a machine resource certificate. Unknown applications conservatively
+consume all arguments; their internal costs are not inferred. A missing
+materializer or field is not proof of non-evaluation. Nested branches are
+joined in a summary rather than producing independent path conditions.
+In particular, a width used in the guard through `List.length` still appears
+as demanded until a separate certified cardinality/threshold rewrite is
+available. No source is changed by this analysis.
