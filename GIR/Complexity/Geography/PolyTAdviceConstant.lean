@@ -153,8 +153,6 @@ def signed_sum_numbered : PolyTWitness (fun xs : List Int => xs.sum) := by
     exact (GIR.AnthropicProbe.signedAdd_len a z).trans (Nat.add_le_add_left (len_le_of_mem hz) _)
   exact h.congr (fun xs => by rw [signed_sum_fold, Int.zero_add])
 
-private theorem signed_sum_poly : PolyT (fun xs : List Int => xs.sum) := signed_sum_numbered.toPolyT
-
 abbrev Input := List Mask × List Int × Mask
 
 set_option maxHeartbeats 8000000 in
