@@ -459,7 +459,7 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                 raise ValueError(cold_error or "missing cold build transaction")
             benchmark = recheck(root, local_build / "lib/lean", modules,
                                 checked_paths, sysroot, validate_inputs=validate_benchmark_inputs,
-                                build_provenance=cold_build)
+                                build_provenance=cold_build, manifest=manifest)
         except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
             benchmark = {"kind": "advisory-compiled-kernel-recheck",
                          "acceptance_evidence": False, "error": str(exc)}
