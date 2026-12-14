@@ -205,7 +205,7 @@ theorem exists_subexponential_countSAT_singleTape :
 /-- The existing conventional input decoder and one-bit decision compiler
 are reused unchanged. The simulation cost is charged to their actual
 runs, with one fixed tape machine for all input lengths. -/
-theorem exists_standard_singleTape_decider_oriented (f : Word → Word) (hf : PolyT f)
+theorem exists_standard_singleTape_decider_oriented (f : Word → Word) (hf : NumberedPolyTWitness f)
     (hinv : ∀ w, f (f w) = w) (hlen : ∀ w, (f w).length = w.length) :
     ∃ (P : Program) (K d : Nat) (H : Nat → Nat),
       Nonempty (Fintype (TapeAlphabet P)) ∧
@@ -257,7 +257,7 @@ theorem exists_standard_singleTape_decider :
       ∀ n (φ : Sat3.CNF n), Sat3.Is3CNF φ →
         ∃ b : Bool, (b = true ↔ Sat3.Satisfiable φ) ∧
           TapeHaltsWithin P (Sat3.enc φ) [b] (K*(n+2)^d*2^(H n)) :=
-  exists_standard_singleTape_decider_oriented id PolyT.id' (fun _ => rfl) (fun _ => rfl)
+  exists_standard_singleTape_decider_oriented id NumberedPolyTWitness.id' (fun _ => rfl) (fun _ => rfl)
 
 /-- In physical tape order the input is not reversed. -/
 theorem exists_reversed_singleTape_decider :
@@ -268,7 +268,8 @@ theorem exists_reversed_singleTape_decider :
       ∀ n (φ : Sat3.CNF n), Sat3.Is3CNF φ →
         ∃ b : Bool, (b = true ↔ Sat3.Satisfiable φ) ∧
           TapeHaltsWithin P (Sat3.enc φ).reverse [b] (K*(n+2)^d*2^(H n)) :=
-  exists_standard_singleTape_decider_oriented List.reverse (by fun_prop)
+  exists_standard_singleTape_decider_oriented List.reverse
+    (NumberedPolyTWitness.reverse NumberedPolyTWitness.id')
     List.reverse_reverse (fun _ => List.length_reverse)
 
 /-- Real-rate conventional single-tape decision, with the machine chosen
