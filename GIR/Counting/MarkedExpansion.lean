@@ -13,20 +13,25 @@ open GIR.RobustRetrieval
 def chosenFactors (ps : List (Poly × Poly)) (bs : Mask) : List Poly :=
   List.zipWith (fun p b => if b then p.2 else p.1) ps bs
 
-/-- Distribute a binary choice at every occurrence, with multiplicities. -/
+private theorem cartesian_binary (n : Nat) :
+    GIR.cartesianWords (List.replicate n [false,true]) = words n := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp [List.replicate_succ, GIR.cartesianWords, words, ih]
+
+/-- Binary choice is the labeled Cartesian expansion on two-element domains.
+Equal polynomial values still contribute once per choice occurrence. -/
 theorem observe_binaryExpansion (w : Exponent → Int) (ps : List (Poly × Poly)) (acc : Poly) :
     observe w ((ps.map fun p => add p.1 p.2).foldl mul acc) =
       ((words ps.length).map fun bs => observe w ((chosenFactors ps bs).foldl mul acc)).sum := by
-  induction ps generalizing acc with
-  | nil => simp [words,chosenFactors]
-  | cons p ps ih =>
-    simp only [List.map_cons,List.foldl_cons,List.length_cons,words,List.map_append,List.sum_append,List.map_map,Function.comp_def,chosenFactors,List.zipWith_cons_cons,Bool.false_eq_true,ite_false,ite_true]
-    change observe w ((ps.map fun p => add p.1 p.2).foldl mul (mul acc (add p.1 p.2))) =
-      ((words ps.length).map fun bs => observe w ((chosenFactors ps bs).foldl mul (mul acc p.1))).sum +
-      ((words ps.length).map fun bs => observe w ((chosenFactors ps bs).foldl mul (mul acc p.2))).sum
-    rw [← ih (mul acc p.1), ← ih (mul acc p.2)]
-    simp only [observe_fold_mul]
-    rw [polyEq_mul_add acc p.1 p.2 _,observe_add]
+  let dom := fun (_ : Poly × Poly) => [false,true]
+  let f := fun (p : Poly × Poly) (b : Bool) => if b then p.2 else p.1
+  rw [polyEq_foldl_mul_map ps _ (fun p => sumPolys ((dom p).map (f p))) (by
+    intro p _ v; simp [dom, f, observe_sumPolys, observe_add]) acc acc (polyEq_refl acc) w]
+  have h := observe_product_expansion w (ps.map fun p => (dom p).map (f p)) acc
+  rw [expandProducts_choices, show ps.map dom = List.replicate ps.length [false,true] from List.map_const',
+    cartesian_binary, List.map_map, List.map_map] at h
+  exact h
 
 private theorem sum_map_neg (xs : List α) (f : α → Int) :
     (xs.map fun x => -f x).sum = -(xs.map f).sum := by
