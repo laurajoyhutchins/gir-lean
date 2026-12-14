@@ -40,21 +40,6 @@ def foldl_add {l : α → List ε} {a : α → γ} {g : α → γ → ε → γ}
   obtain ⟨-, tl, htl, -, -, hll⟩ := hl.elim
   obtain ⟨-, ta, hta, -, -, hla⟩ := ha.elim
   refine foldl hl ha hg (hta.add (htl.mul hb)) (fun x k => ?_)
-  have key : ∀ (r : List ε) (c : γ), (∀ e ∈ r, e ∈ l x) → len (r.foldl (g x) c) ≤ len c + r.length * b (len x) := by
-    intro r
-    induction r with
-    | nil => intro c _; simp
-    | cons e r ih =>
-      intro c hr
-      have h1 := ih (g x c e) fun e' he' => hr e' (List.mem_cons_of_mem _ he')
-      have h2 := hB x c e (hr e List.mem_cons_self)
-      rw [List.foldl_cons, List.length_cons, Nat.succ_mul]
-      omega
-  have h1 := key ((l x).take k) (a x) fun e he => List.mem_of_mem_take he
-  have h2 : ((l x).take k).length * b (len x) ≤ tl (len x) * b (len x) :=
-    Nat.mul_le_mul_right _ (((List.length_take_le' _ _).trans (length_le_len _)).trans (hll x))
-  have h3 := hla x
-  change _ ≤ ta (len x) + tl (len x) * b (len x)
-  omega
+  exact PolyTWitness.foldl_add_length_bound hll hla hB x k
 
 end Groundwork.NumberedPolyTWitness
