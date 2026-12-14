@@ -1,7 +1,7 @@
 """Project-independent replay and qualification engine."""
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from graphlib import TopologicalSorter
-from .project import imports as parse_imports
+from .project import parse_headers
 from .graph import reachable, topological_order, critical_path_weights, reverse_graph
 import argparse
 import json
@@ -291,9 +291,10 @@ def replay_graph(graph, check, jobs, durations=None, *, resources=None):
 
 def expand_local_graph(graph, sources, extra_roots=()):
     """Compatibility helper for synthetic cross-root replay tests."""
+    headers = parse_headers({name: path.read_text() for name, (path, _, _) in sources.items()})
     all_edges = {name: sorted(set(graph.get(name, ())) |
-                            {dep for dep in parse_imports(path.read_text()) if dep in sources})
-                 for name, (path, _, _) in sources.items()}
+                            {dep for dep in headers[name] if dep in sources})
+                 for name in sources}
     selected = reachable(all_edges, [*graph, *extra_roots])
     return {name: all_edges[name] for name in sorted(selected)}
 
