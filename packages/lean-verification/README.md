@@ -26,6 +26,39 @@ GIR-specific policy, hosted authorization, and complexity extraction live
 outside this package. The live watcher remains part of the GIR integration
 for now. Unsupported Lake configurations and nonstandard axioms fail closed.
 
+## Single-compilation qualification
+
+For a pinned workspace whose Lake module inventory and compiler options match
+the qualification policy, the opt-in transaction is:
+
+```sh
+lean-verify --root /path/to/project full --qualify-compilation \
+  --log-dir .lake/qualification-logs --report .lake/qualification.json
+```
+
+GIR exposes the same flag through `python3 scripts/verify.py full`.
+Use a clean checkout with an empty local `.lake/build` (move a warm
+build aside explicitly; the verifier never deletes it). External artifacts
+are prepared and checked before the local compile and may not change during
+qualification. The local Lake build disables the artifact cache; the build
+log, resolved module scope, generated setup files/options, and all expected
+local Lean artifacts are captured. The captured artifacts are isolated for
+the mandatory transitive axiom audit and project-specific fixture/report
+checks. Source and external input identities and the isolated object inventory
+are revalidated before evidence publication.
+
+The transaction trusts the pinned Lake scheduler, Lean executable and kernel,
+host filesystem and runner isolation, as does the source replay path. It is
+not a proof of source-to-object correspondence for arbitrary externally
+supplied objects. It never accepts a prebuilt local artifact or a warm local
+build as freshly compiled. The compilation evidence namespace is distinct
+from independent source-replay receipts. No source module is re-elaborated
+after the successful local Lake compilation in this mode.
+
+This mode is deliberately not yet the hosted main-branch acceptance default.
+The real workspace and negative integration checks must qualify before the
+old double-compilation path is retired.
+
 ## Native migration
 
 Build the native qualification core (Lean 4.36.0):
