@@ -2,7 +2,6 @@
 """Verification entry point shared by CI and local development."""
 import argparse
 import subprocess
-import os
 import tempfile
 from pathlib import Path
 import sys
@@ -29,7 +28,7 @@ def main():
     sys.argv[1:] = rest
     commands = {"scope": policy.main, "targets": focused.main,
                 "mathlib-roots": project.main, "dependency-cache": build.check,
-                "fixtures": fixtures.main, "replay": replay.main,
+                "fixtures": fixtures.main,
                 "axioms": axioms.main, "vendor": vendor.main,
                 "boundaries": boundaries.main,
                 "inspector-test": inspector_tests}
@@ -67,9 +66,12 @@ def main():
             raise ValueError("Incomplete acceptance declaration catalog")
         acceptance.summarize(catalog, roots, totals, nodes, output)
         acceptance.write_pruning_candidates(p, output, catalog, nodes)
-    elif args.command == "incremental":
-        replay.main(default_cache=project.ROOT / ".lake/gir-replay-cache", static_checks=True)
-    elif args.command in {"build", "focused", "full"}:
+    elif args.command in {"incremental", "full", "replay"}:
+        # Replay is the explicit fresh source-replay command; full adds
+        # standalone package acceptance. All three use the same verifier.
+        replay.main(fresh=args.command != "incremental",
+                    standalone=args.command == "full")
+    elif args.command in {"build", "focused"}:
         options = argparse.ArgumentParser(prog=f"verify.py {args.command}")
         options.add_argument("--log-dir", type=Path)
         if args.command == "focused":
@@ -81,17 +83,7 @@ def main():
                 targets = parsed.targets_file.read_text().splitlines()
                 build.focused_check(targets, logs)
             else:
-                if args.command == "full":
-                    static()
-                    inspector_tests()
                 build.compile_targets(build.standalone_targets(), logs / "gir-build.log")
-                if args.command == "full":
-                    subprocess.run([sys.executable, "blueprint/checks/check_declarations.py"],
-                                   cwd=project.ROOT, check=True)
-                    os.environ["GIR_BUILD_LOG"] = str(logs / "gir-build.log")
-                    build.run_logged([sys.executable, str(project.ROOT / "scripts/verify.py"), "replay"],
-                                     logs / "gir-replay.log")
-                    axioms.validate([logs / "gir-build.log", logs / "gir-replay.log"])
     elif args.command == "offline":
         subprocess.run([sys.executable, str(project.ROOT / "scripts/offline_milestone.py"), *rest],
                        check=True)

@@ -20,8 +20,8 @@ python3 scripts/verify.py full
 ```
 
 The default local cache is .lake/gir-replay-cache. The fresh switch ignores
-receipts and requalifies the complete replay; full additionally tests Lake
-packaging and uses an independent clean replay. Acceptance-critical changes,
+receipts and requalifies the complete replay; full uses the same pipeline
+with fresh evidence policy and the additional standalone Lake package check. Acceptance-critical changes,
 tooling/lock changes, explicit qualify-full, and manual full qualification
 still take the full path. Direct pushes or merges without exact successful
 PR evidence take full qualification. A successful same-repository PR
@@ -161,7 +161,7 @@ configuration. Source-policy keys additionally bind the actual Lean source
 inventory, vendor provenance, and frozen acceptance manifest. A mathematical
 edit invalidates source-policy evidence but not independent synthetic tests.
 Explicit static/inspector commands still run independently; full hosted
-qualification uses fresh incremental replay to seed all receipts in one pass.
+qualification uses the same fresh pipeline to seed all receipts in one pass.
 
 External dependencies use per-package qualification receipts bound to the
 lockfile entry and observed repository identity, current Git commit and
@@ -294,3 +294,17 @@ hash validation and atomic JSON publication as the evidence store. It does
 not duplicate compiled dependency artifacts into the module bank. Old
 preparation records are cache misses and are reissued, not retained via a
 second reader. The hosted qualification authorization remains independent.
+
+### One qualification pipeline
+
+`verify.py incremental`, `verify.py incremental --fresh`, and
+`verify.py full` now execute the same mandatory source-policy, static,
+external preparation, module replay, fixture, axiom and blueprint checks.
+Full forces fresh evidence and additionally verifies standalone Lake package
+assembly and its log. It does not invoke a second replay implementation.
+The explicit `replay` command is fresh source qualification, using the same
+pipeline (without package assembly); all modes issue the common receipts.
+Fresh runs reject read-only input banks and assert no module or auxiliary
+success receipt was reused. Full CI calls the same command as local full
+qualification. Hosted authorization still requires the exact qualified tree.
+The phase report distinguishes package acceptance from kernel replay.

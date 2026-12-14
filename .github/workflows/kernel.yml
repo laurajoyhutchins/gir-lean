@@ -113,15 +113,12 @@ jobs:
           python3 scripts/test_replay_cache.py
           python3 scripts/test_stacked_evidence.py
           GIR_TEST_REAL_EXTERNAL=1 python3 scripts/test_external_graph.py
-      - name: Build standalone Lake package
-        run: python3 scripts/verify.py build --log-dir "$RUNNER_TEMP"
-      - name: Replay kernel checks and differential fixtures
+      - name: Full package and kernel qualification
         env:
           GIR_REPLAY_JOBS: '2'
-          GIR_BUILD_LOG: ${{ runner.temp }}/gir-build.log
         run: |
           set -o pipefail
-          python3 scripts/verify.py incremental --fresh --cache "$RUNNER_TEMP/gir-replay-cache" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
+          python3 scripts/verify.py full --log-dir "$RUNNER_TEMP" --cache "$RUNNER_TEMP/gir-replay-cache" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
           python3 scripts/verify.py axioms "$RUNNER_TEMP/gir-build.log" "$RUNNER_TEMP/gir-replay.log"
       - name: Qualify the continuous local verifier with real Lean
         if: github.event_name == 'pull_request'

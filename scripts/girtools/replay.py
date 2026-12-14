@@ -2,8 +2,7 @@
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from graphlib import TopologicalSorter
 from .project import ROOT, Project, imports as parse_imports
-from .boundaries import validate
-from .graph import reachable, topological_order, critical_path_weights
+ from .graph import reachable, topological_order, critical_path_weights
 import argparse
 import json
 import sys
@@ -106,7 +105,7 @@ def isolated_env(out, external_path, checked_paths=None):
     return env
 
 
-def main(default_cache=None, static_checks=False):
+def main(*, fresh=False, standalone=False):
     started = time.monotonic()
     phase_start = started
     phase_seconds = {}
@@ -118,8 +117,11 @@ def main(default_cache=None, static_checks=False):
         phase_start = now
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cache", type=Path, default=default_cache)
-    parser.add_argument("--fresh", action="store_true", help="ignore receipts but seed the cache after successful replay")
+    parser.add_argument("--cache", type=Path, default=ROOT / ".lake/gir-replay-cache")
+    parser.add_argument("--fresh", action="store_true", default=fresh,
+                        help="ignore receipts but seed the cache after successful replay")
+    parser.add_argument("--log-dir", type=Path,
+                        help="directory for standalone package build logs (full only)")
     parser.add_argument("--evidence-from", type=Path, action="append", default=[],
                         help="read-only qualified replay bank; repeat for independent branches")
     parser.add_argument("--history-limit", type=int, default=1024,
@@ -128,67 +130,65 @@ def main(default_cache=None, static_checks=False):
                         help="export resource data from the checked replay environment")
     args = parser.parse_args()
     os.chdir(ROOT)
-    if args.evidence_from and not args.cache:
-        parser.error("--evidence-from requires --cache")
-    if args.complexity_out and not args.cache:
-        parser.error("--complexity-out requires receipt-backed replay")
+    if args.log_dir is not None and not standalone:
+        parser.error("--log-dir is only for full package qualification")
+    if args.fresh and args.evidence_from:
+        parser.error("fresh verification cannot use read-only success evidence")
     if args.complexity_out:
         from . import complexity
         revision = complexity.clean_revision()
         if args.complexity_out.exists():
             raise ValueError("complexity output already exists; choose a new path")
-    subprocess.run(["lean", "--version"], check=True)
     jobs = int(os.environ.get("GIR_REPLAY_JOBS", min(2, os.cpu_count() or 1)))
     if jobs < 1:
         raise ValueError("GIR_REPLAY_JOBS must be positive")
     from .input_manifest import InputManifest
-    manifest = InputManifest.capture(ROOT) if args.cache else None
+    from .preflight import Preflight
+    from .external import Preparation, requested_roots
+    from .external_graph import scoped_identities
+    from .build import check as check_dependencies, compile_targets, standalone_targets
+
+    manifest = InputManifest.capture(ROOT)
     project = Project(manifest=manifest)
-    obligations = (Obligations(directory=args.cache, evidence_from=args.evidence_from,
-                               history_limit=args.history_limit, fresh=args.fresh)
-                   if args.cache is not None else None)
-    preflight = None
-    if static_checks:
-        from .preflight import Preflight
-        if obligations is None:
-            raise ValueError("incremental preflight requires an evidence bank")
-        preflight = Preflight(project, obligations, manifest)
-        preflight.run()
-    else:
-        validate(project)
+    obligations = Obligations(directory=args.cache, evidence_from=args.evidence_from,
+                              history_limit=args.history_limit, fresh=args.fresh)
+    preflight = Preflight(project, obligations, manifest)
+    preflight.run()
     modules = project.qualification_modules()
     graph = project.graph(modules)
     order = topological_order(graph)
     mark("preflight")
-    preparation = None
-    if args.cache:
-        from .external import Preparation, requested_roots
-        preparation = Preparation(ROOT, requested_roots(modules), fresh=args.fresh)
-        preparation.run()
+
+    # Package acceptance is a distinct obligation, not a second source
+    # replay. Full qualification retains it, including the Lake log audit.
+    durations = {}
+    if standalone:
+        with tempfile.TemporaryDirectory(prefix="gir-package-") as tmp:
+            logs = (args.log_dir or Path(tmp)).resolve()
+            build_log = logs / "gir-build.log"
+            compile_targets(standalone_targets(), build_log)
+            validate_axioms([build_log])
+            durations = build_timings(build_log)
+    mark("package_acceptance")
+
+    preparation = Preparation(ROOT, requested_roots(modules), fresh=args.fresh)
+    preparation.run()
     external_path = subprocess.check_output(
         ["lake", "env", "printenv", "LEAN_PATH"], text=True).strip()
-    checked_paths, external_key = None, None
-    if preparation is not None:
-        from .build import check as check_dependencies
-        from .external_graph import scoped_identities
-        check_dependencies(receipts=obligations if preflight is not None else None,
-                           context=preflight.tools if preflight is not None else None,
-                           observations=preparation.observations)
-        sysroot = subprocess.check_output(["lean", "--print-prefix"], text=True).strip()
-        checked_paths, search_order = pinned_search_path(
-            ROOT, external_path, preparation.observations, sysroot)
-        external_key = scoped_identities(ROOT, preparation, checked_paths,
-                                         Path(sysroot) / "lib/lean", search_order)
-
+    check_dependencies(receipts=obligations, context=preflight.tools,
+                       observations=preparation.observations)
+    sysroot = subprocess.check_output(["lean", "--print-prefix"], text=True).strip()
+    checked_paths, search_order = pinned_search_path(
+        ROOT, external_path, preparation.observations, sysroot)
+    external_key = scoped_identities(ROOT, preparation, checked_paths,
+                                     Path(sysroot) / "lib/lean", search_order)
     mark("external_preparation")
 
-    cache = None
-    if args.cache:
-        keys = snapshot(project, modules, order, external_key, manifest=manifest)
-        cache = ReplayCache(args.cache, keys,
-                            ROOT / "scripts/girtools/lean/ReplayPlan.lean", args.fresh,
-                            args.evidence_from, args.history_limit, bank=obligations.bank)
-        print(f"Replay plan: {len(cache.missing)} fresh / {len(cache.valid)} reused / {len(order)} total", flush=True)
+    keys = snapshot(project, modules, order, external_key, manifest=manifest)
+    cache = ReplayCache(args.cache, keys, ROOT / "scripts/girtools/lean/ReplayPlan.lean",
+                        args.fresh, args.evidence_from, args.history_limit,
+                        bank=obligations.bank)
+    print(f"Replay plan: {len(cache.missing)} fresh / {len(cache.valid)} reused / {len(order)} total", flush=True)
     mark("plan")
     with tempfile.TemporaryDirectory(prefix="gir-replay-") as tmp:
         out = Path(tmp)
@@ -197,7 +197,7 @@ def main(default_cache=None, static_checks=False):
         lock = threading.Lock()
 
         def check(name):
-            if cache is not None and name not in cache.missing:
+            if name not in cache.missing:
                 cache.restore(name, out)
                 with lock:
                     print(f"Reusing {name}", flush=True)
@@ -220,16 +220,11 @@ def main(default_cache=None, static_checks=False):
                 raise RuntimeError(f"Fresh kernel replay failed: {name}")
 
         print(f"Replaying {len(graph)} modules with {jobs} workers", flush=True)
-        durations = build_timings(os.environ.get("GIR_BUILD_LOG"))
         print(f"Loaded {len(durations)} Lake timing estimates", flush=True)
         replay_graph(graph, check, jobs, durations)
         mark("module_replay")
         # Exact auxiliary evidence extends module evidence, not the kernel.
-        if obligations is not None:
-            obligations.bind_objects(cache, graph, out)
-
-        def require(name, roots, check):
-            return check() if obligations is None else obligations.run(name, roots, check)
+        obligations.bind_objects(cache, graph, out)
 
         def fixtures():
             return run_fixtures(env=env, capture=True) or ""
@@ -242,48 +237,50 @@ def main(default_cache=None, static_checks=False):
             print(result.stdout, end="", flush=True)
             return result.stdout
 
-        fixture_log = require("executable-fixtures", [m for m, _ in select_fixtures()], fixtures)
-        audit_log = require("transitive-axioms", order, axiom_audit)
+        fixture_log = obligations.run("executable-fixtures", [m for m, _ in select_fixtures()], fixtures)
+        audit_log = obligations.run("transitive-axioms", order, axiom_audit)
         log = out / "axioms.log"
         log.write_text(fixture_log + "\n" + audit_log)
         validate_axioms([log])
-        if cache is not None:
-            def blueprint():
-                result = subprocess.run([sys.executable, str(ROOT / "blueprint/checks/check_declarations.py"),
-                                         "--replay"], env=env, check=True,
-                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-                print(result.stdout, end="", flush=True)
-                return result.stdout
+        def blueprint():
+            result = subprocess.run([sys.executable, str(ROOT / "blueprint/checks/check_declarations.py"),
+                                     "--replay"], env=env, check=True,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            print(result.stdout, end="", flush=True)
+            return result.stdout
 
-            require("blueprint-links", ["GIR"], blueprint)
-            mark("auxiliary_checks")
-            profile = None
-            if args.complexity_out:
-                profile = complexity.replay_prepared(env, revision, cache.keys,
-                                                     len(cache.missing), len(cache.valid))
-                profile["verification"]["obligations"] = dict(obligations.results)
-                profile["verification"]["external_preparation"] = preparation.result
-                from .replay_cache import digest
-                profile["verification"]["external_environment"] = digest(external_key)
-                profile["verification"]["external_root_keys"] = external_key
-            mark("complexity_query")
-            manifest.validate_current()
-            # One final external observation and inventory check; publication
-            # is still gated by all mandatory checks and the complexity probe.
-            preparation.publish()
-            cache.publish(out, prune=False)
-            obligations.publish()
-            mark("validation_and_publication")
-            if profile is not None:
-                profile["verification"]["wall_seconds"] = dict(phase_seconds)
-                profile["verification"]["total_wall_seconds"] = round(time.monotonic() - started, 6)
-                args.complexity_out.parent.mkdir(parents=True, exist_ok=True)
-                with args.complexity_out.open("x", encoding="utf-8") as stream:
-                    json.dump(profile, stream, indent=2)
-                    stream.write("\n")
-            if os.getenv("GITHUB_STEP_SUMMARY"):
-                with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-                    summary.write(f"\n### Actual kernel replay\n\nFresh modules: **{len(cache.missing)}**; reused: **{len(cache.valid)}**; total: **{len(order)}**. All fixtures, axiom audits and blueprint links checked or reused from exact evidence.\n")
+        obligations.run("blueprint-links", ["GIR"], blueprint)
+        mark("auxiliary_checks")
+        profile = None
+        if args.complexity_out:
+            profile = complexity.replay_prepared(env, revision, cache.keys,
+                                                 len(cache.missing), len(cache.valid))
+            profile["verification"]["policy"] = "full" if standalone else ("fresh" if args.fresh else "incremental")
+            profile["verification"]["obligations"] = dict(obligations.results)
+            profile["verification"]["external_preparation"] = preparation.result
+            from .replay_cache import digest
+            profile["verification"]["external_environment"] = digest(external_key)
+            profile["verification"]["external_root_keys"] = external_key
+        mark("complexity_query")
+        if args.fresh and (cache.valid or any(value != "fresh" for value in obligations.results.values())):
+            raise RuntimeError("fresh verification unexpectedly reused evidence")
+        manifest.validate_current()
+        # One final external observation and inventory check; publication
+        # is still gated by all mandatory checks and the complexity probe.
+        preparation.publish()
+        cache.publish(out, prune=False)
+        obligations.publish()
+        mark("validation_and_publication")
+        if profile is not None:
+            profile["verification"]["wall_seconds"] = dict(phase_seconds)
+            profile["verification"]["total_wall_seconds"] = round(time.monotonic() - started, 6)
+            args.complexity_out.parent.mkdir(parents=True, exist_ok=True)
+            with args.complexity_out.open("x", encoding="utf-8") as stream:
+                json.dump(profile, stream, indent=2)
+                stream.write("\n")
+        if os.getenv("GITHUB_STEP_SUMMARY"):
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+                summary.write(f"\n### Actual kernel replay\n\nFresh modules: **{len(cache.missing)}**; reused: **{len(cache.valid)}**; total: **{len(order)}**. All fixtures, axiom audits and blueprint links checked or reused from exact evidence.\n")
 
 
 if __name__ == "__main__":

@@ -13,6 +13,27 @@ from girtools.fixtures import select_fixtures
 
 
 class ReplayTests(unittest.TestCase):
+    def test_verification_entry_points_share_one_pipeline(self):
+        import sys
+        import verify
+        for command, fresh, standalone in (
+            ("incremental", False, False), ("replay", True, False),
+            ("full", True, True)):
+            with self.subTest(command=command), \
+                 patch.object(sys, "argv", ["verify.py", command]), \
+                 patch.object(verify.replay, "main") as run:
+                verify.main()
+                run.assert_called_once_with(fresh=fresh, standalone=standalone)
+
+    def test_fresh_rejects_read_only_evidence(self):
+        import sys
+        from girtools import replay
+        with patch.object(sys, "argv", ["verify.py", "--evidence-from", "other"]), \
+             patch.object(replay.os, "chdir"):
+            with self.assertRaises(SystemExit) as exc:
+                replay.main(fresh=True, standalone=True)
+            self.assertEqual(exc.exception.code, 2)
+
     def test_dependency_order_and_parallelism(self):
         graph = {"A": [], "B": [], "C": ["A", "B"], "D": ["C"]}
         finished = set()

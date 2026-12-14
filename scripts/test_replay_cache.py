@@ -15,10 +15,10 @@ class CacheTests(unittest.TestCase):
             root=Path(tmp); src=root/'src'; src.mkdir(); bank=root/'cache'
             names=['A','B','C']
             texts={'A':'module\npublic def x : Nat := 1\n','B':'module\npublic import A\npublic def y := x + 1\n','C':'def z : Nat := 2\n'}
-            def run(context='ctx', fail=False, evidence_from=(), history_limit=1024):
+            def run(context='ctx', fail=False, evidence_from=(), history_limit=1024, fresh=False):
                 records={n:{'text':texts[n],'imports':['A'] if n=='B' else []} for n in names}
                 keys=module_keys(context,records,names)
-                cache=ReplayCache(bank,keys,PLANNER,evidence_from=evidence_from,history_limit=history_limit)
+                cache=ReplayCache(bank,keys,PLANNER,fresh=fresh,evidence_from=evidence_from,history_limit=history_limit)
                 with tempfile.TemporaryDirectory(dir=root) as d:
                     out=Path(d)
                     for n in names:
@@ -34,6 +34,8 @@ class CacheTests(unittest.TestCase):
                     cache.publish(out)
                 return cache.missing
             self.assertEqual(run(),set(names))
+            self.assertEqual(run(),set())
+            self.assertEqual(run(fresh=True),set(names))
             self.assertEqual(run(),set())
             texts['A']='module\npublic def x : Nat := 2\n'
             self.assertEqual(run(),{'A','B'})
