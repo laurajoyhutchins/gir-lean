@@ -260,18 +260,36 @@ Before removing a declaration, verify a typed replacement, migrate its users
 and attributes as needed, and run targeted compilation of affected modules.
 No report may authorize acceptance or deletion by itself.
 
-### Integration with proof optimization
+### Integration with structural proof optimization
 
-The discovery report is a worklist, not a separate proof optimizer. The
-existing Lean Levin Complexity research prototype (v0.14, including
-`AntiUnify.lean` and `OpenAntiUnify.lean`) already implements typed
-application-spine generalization and open-context abstraction. Reuse its
-actual source and specialization checks when available; do not maintain a
-second anti-unifier or substitute expression-tree size for the established
-proof description-length and elaboration-cost metric. The earlier prototype
-archive has not yet been recovered into this repository.
+The uploaded structural-complexity v0.16 archive supersedes the earlier
+Levin-style ranking. Its original `AntiUnify.lean` and `OpenAntiUnify.lean`
+are now retained byte-for-byte in the reusable package. The small
+`DeclarationProposal.lean` adapter opens the leading declaration lambdas
+in a common local context, invokes the original `proposeOpen`, and
+kernel-checks a helper and each specialized wrapper in a disposable
+environment. Direct references back to originals are rejected.
 
-A future integration should resolve reported declaration names in the same
-compiled environment, supply elaborated terms to the existing engine, and
-qualify the proposed source migration on affected modules. Discovery alone
-must never authorize a rewrite or removal.
+```sh
+python scripts/verify.py consolidation --propose --out candidates.json
+lean-verify --root /path/to/project consolidation --propose --out candidates.json
+```
+
+The report supplies the helper type, value, wrappers and captured-parameter
+count, or a reason why the proposal was not verified. Exact matches remain
+discovery-only. The original anti-unifier supports monomorphic terms with a
+common constant-headed application, not arbitrary higher-order
+generalization; unsupported groups remain advisory. Private/opaque proof
+bodies, universe-polymorphic declarations, different telescope shapes and
+some groups with differing root applications may not be supported.
+
+A verified expression-level proposal is not yet a verified source migration.
+Transitive dependencies, module imports, attributes, computability,
+source re-elaboration, and affected-module qualification still matter.
+The optimizer's v0.16 source ranking is lexicographic (selector-normalized
+structural units, unnormalized parser units, synchronous frontend heartbeats).
+Its original scorer is fixed to the Cayley import vocabulary and theorem
+audit. Do not substitute expression-tree size or compare against old Levin
+scores. To rank GIR rewrites, the v0.16 scorer needs a fixed GIR vocabulary
+and a complete source-level before/after measurement with the existing
+qualification gate. No GIR ranking or automatic migration is claimed here.
