@@ -18,6 +18,8 @@ class ProjectTests(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             for name, source in {
+                "lake-manifest.json": "{}",
+                "lakefile.lean": """import Lake\nopen Lake DSL\npackage fixture\nlean_lib GIR where\n  leanOptions := #[⟨`warningAsError, true⟩]\nlean_lib GIRTests where\n  leanOptions := #[⟨`warningAsError, true⟩]\nlean_lib OAI where\n  srcDir := "vendor"\n  leanOptions := #[⟨`autoImplicit, false⟩]\nlean_lib AnthropicProbe where\n  srcDir := "vendor/anthropic"\n  roots := #[`ToTuring.A]\n  globs := #[.one `ToTuring.A]\n  leanOptions := #[⟨`autoImplicit, false⟩, ⟨`relaxedAutoImplicit, false⟩]\n""",
                 "GIR.lean": "import GIR.Core\n",
                 "GIR/Core.lean": "import ToTuring.A\nimport Mathlib.A\n",
                 "GIRTests.lean": "import GIR\n",
@@ -28,7 +30,7 @@ class ProjectTests(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(source)
             p = Project(root)
-            self.assertEqual(p.modules["ToTuring.A"].owner, "Anthropic")
+            self.assertEqual(p.modules["ToTuring.A"].owner, "AnthropicProbe")
             self.assertEqual(p.modules["ToTuring.A"].source_root, root / "vendor/anthropic")
             self.assertEqual(p.mathlib_roots(), ["Mathlib.A", "Mathlib.B"])
             self.assertEqual(closure(p.graph(), "GIR"), {"GIR.Core", "ToTuring.A"})
