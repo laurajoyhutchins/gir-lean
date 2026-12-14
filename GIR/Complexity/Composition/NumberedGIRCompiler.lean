@@ -7,7 +7,7 @@ namespace Groundwork.IsPolyTWitness
 open PolyTWitness Stepped
 variable {α β γ τ : Type} [Enc α] [Enc β] [Enc γ] [Enc τ]
 
-def ofFun [HasSize α] [HasSize β] [Carried α] [Carried β]
+@[instance_reducible] def ofFun [HasSize α] [HasSize β] [Carried α] [Carried β]
     {f : α → β} (w : PolyTWitness f) : IsPolyTWitness (Stepped.ofFun f) where
   enc := inferInstanceAs (Enc (α ⊕ β))
   carried := inferInstanceAs (Carried (α ⊕ β))
@@ -15,7 +15,7 @@ def ofFun [HasSize α] [HasSize β] [Carried α] [Carried β]
   step := (sumCore (inr' w) (inr' id')).congr (fun s => by cases s <;> rfl)
   out := (sumCore (const none) (some' id')).congr (fun s => by cases s <;> rfl)
 
-def mapIn {M : Stepped β γ} (w : IsPolyTWitness M)
+@[instance_reducible] def mapIn {M : Stepped β γ} (w : IsPolyTWitness M)
     {f : α → β} (wf : PolyTWitness f) : IsPolyTWitness (Stepped.mapIn f M) := by
   letI : Enc M.σ := w.enc
   refine {
@@ -27,7 +27,7 @@ def mapIn {M : Stepped β γ} (w : IsPolyTWitness M)
   change PolyTWitness (fun a : α => M.init (f a))
   exact comp (g := f) w.init wf
 
-def foldWhile [HasSize τ] [HasSize γ] [Carried τ] [Carried γ]
+@[instance_reducible] def foldWhile [HasSize τ] [HasSize γ] [Carried τ] [Carried γ]
     {start : α → Option τ} {nxt : τ → Option τ} {M : Stepped τ β}
     {g : γ → τ → β → γ} {c₀ : α → γ}
     (w : IsPolyTWitness M) (hs : PolyTWitness start)
@@ -120,7 +120,7 @@ def next_numbered (choose : PolyTWitness choice)
 
 set_option maxHeartbeats 3000000 in
 set_option maxRecDepth 4096 in
-def visit_numbered (D : Stepped Input Nat) (w : IsPolyTWitness D)
+@[instance_reducible] def visit_numbered (D : Stepped Input Nat) (w : IsPolyTWitness D)
     (choose : PolyTWitness choice) : IsPolyTWitness (visitMachine D) := by
   letI : Enc D.σ := w.enc
   letI : Carried D.σ := w.carried
@@ -143,7 +143,7 @@ def visit_numbered (D : Stepped Input Nat) (w : IsPolyTWitness D)
 
 set_option maxHeartbeats 3000000 in
 set_option maxRecDepth 4096 in
-def counter_numbered (D : Stepped Input Nat) (w : IsPolyTWitness D)
+@[instance_reducible] def counter_numbered (D : Stepped Input Nat) (w : IsPolyTWitness D)
     (hs : PolyTWitness start) (hn : PolyTWitness next)
     (choose : PolyTWitness choice) : IsPolyTWitness (counter D) :=
   IsPolyTWitness.foldWhile (visit_numbered D w choose) hs hn
@@ -157,7 +157,7 @@ open Groundwork PolyTOccurrenceRun PolyTWitness
 set_option maxHeartbeats 3000000 in
 set_option maxRecDepth 4096 in
 /-- The two original leaf phases, with their actual numbered compilers. -/
-def leaf_numbered (D : DenseBody) (prep : IsPolyTWitness Prep)
+@[instance_reducible] def leaf_numbered (D : DenseBody) (prep : IsPolyTWitness Prep)
     (dense : IsPolyTWitness D)
     (inputW : PolyTWitness preparationInput)
     (finishW : PolyTWitness finalize) :
@@ -198,7 +198,7 @@ set_option maxRecDepth 4096 in
 /-- The only remaining input is the numbered compiler of the actual
 width-three counter. The parser, dispatch, wide path and answer are closed
 data-valued certificates, rather than new hypotheses on correctness. -/
-def assembleWordCounter (w : IsPolyTWitness PolyTDFS.sparsifiedCounter) :
+@[instance_reducible] def assembleWordCounter (w : IsPolyTWitness PolyTDFS.sparsifiedCounter) :
     IsPolyTWitness wordCounter :=
   wordCounterNumbered w wide_numbered entry_numbered parse_numbered narrow_numbered
 
