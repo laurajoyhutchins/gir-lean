@@ -120,6 +120,51 @@ theorem resources_poly {M : Stepped Word Word} (w : Witness M) :
     PB w.resources.fixed ∧ PB w.resources.perStep ∧ PB w.resources.resultLength :=
   ⟨w.fixedPolynomial.toPB,w.perStepPolynomial.toPB,w.resultPolynomial.toPB⟩
 
+/-- Normalize the complete fixed and per-transition allowances using the
+same polynomial algebra. The degree is independent of coefficient size. -/
+def Witness.overheadPolynomial {M : Stepped Word Word} (w : Witness M) :
+    PBWitness (fun n => w.resources.fixed n+w.resources.perStep n+
+      4*w.resources.resultLength n+2) :=
+  (((w.fixedPolynomial.add w.perStepPolynomial).add
+    ((PBWitness.const 4).mul w.resultPolynomial)).add (PBWitness.const 2))
+
+theorem programTime_polynomial_le {M : Stepped Word Word} (w : Witness M) (T n : Nat) :
+    w.resources.programTime T n ≤
+      w.overheadPolynomial.scale*(T+1)*(n+1)^w.overheadPolynomial.degree := by
+  let C := w.overheadPolynomial.scale*(n+1)^w.overheadPolynomial.degree
+  have h : w.resources.fixed n+w.resources.perStep n+4*w.resources.resultLength n+2 ≤ C :=
+    w.overheadPolynomial.le_separate n
+  have hstep := Nat.mul_le_mul_left T (show w.resources.perStep n ≤ C by omega)
+  have he : w.overheadPolynomial.scale*(T+1)*(n+1)^w.overheadPolynomial.degree = C+T*C := by
+    dsimp [C]
+    ring
+  rw [he]
+  unfold HostResources.programTime HostResources.hostTime
+  omega
+
+/-- Apply the generated coefficient and degree, without merging them into
+an existential common exponent. The resulting exponent is still sublinear
+whenever the supplied typed time and workspace exponents are sublinear. -/
+theorem programTime_uniform_le {M : Stepped Word Word} (w : Witness M)
+    (K d n L T S f g : Nat)
+    (hT : T ≤ K*(n+L+3)^d*2^f) (hS : S ≤ K*(n+L+3)^d*2^g) :
+    w.resources.programTime T (L+S) ≤
+      w.overheadPolynomial.scale*(K+1)^(w.overheadPolynomial.degree+1)*
+        (n+L+3)^((d+1)*(w.overheadPolynomial.degree+1))*
+        2^(f+w.overheadPolynomial.degree*g) :=
+  (programTime_polynomial_le w T (L+S)).trans
+    (PolyTUniformHost.host_cost_le K d w.overheadPolynomial.scale
+      w.overheadPolynomial.degree n L T S f g hT hS)
+
+/-- Machine-readable phase coefficients and degrees, computed from the
+compiler witnesses. These are upper envelopes, not tight complexity claims. -/
+def Witness.polynomialProfile {M : Stepped Word Word} (w : Witness M) :
+    List (String × Nat × Nat) :=
+  [("fixed",w.fixedPolynomial.scale,w.fixedPolynomial.degree),
+   ("per_transition",w.perStepPolynomial.scale,w.perStepPolynomial.degree),
+   ("output_length",w.resultPolynomial.scale,w.resultPolynomial.degree),
+   ("combined_overhead",w.overheadPolynomial.scale,w.overheadPolynomial.degree)]
+
 /-- A directly evaluable bound for the supplied host, with separate fixed,
 per-transition and output costs. The certificate uses the actual fragment
 run, not benchmark measurements or a new execution model. -/
@@ -347,6 +392,7 @@ def wordCounterNumbered
 end Dispatch
 
 #print axioms resources_poly
+#print axioms programTime_uniform_le
 #print axioms host_within_derived
 #print axioms program_within_derived
 #print axioms host_within
