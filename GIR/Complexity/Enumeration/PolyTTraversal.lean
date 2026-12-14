@@ -100,7 +100,7 @@ private theorem maskInvariant_next (n cap : Nat) (c : MaskControl)
   rcases c with ⟨r,k,p,d,l⟩
   unfold MaskInvariant at h ⊢
   cases d <;> cases r <;> cases k <;> cases p with
-  | nil => simp [maskNext] at h ⊢ <;> omega
+  | nil => simp [maskNext] at h ⊢; omega
   | cons b bs => cases b <;> simp [maskNext] at h ⊢ <;> omega
 
 /-- A depth-dependent, not visit-dependent, encoded control allowance. -/
@@ -141,7 +141,7 @@ private theorem choiceInvariant_next (ds : List Nat) (c : ChoiceControl)
     | nil => simpa [choiceNext] using h
     | cons b bs =>
       cases vs with
-      | nil => simp [choiceNext] at h
+      | nil => simp at h
       | cons v vs =>
         cases b <;> simp [choiceNext,List.sum_cons] at h ⊢ <;> omega
 
