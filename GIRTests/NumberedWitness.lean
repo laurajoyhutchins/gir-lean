@@ -66,6 +66,51 @@ example : NumberedPolyTWitness probe := by
 example (w : NumberedPolyTWitness probe) :
     NumberedPolyTWitness probe := by numbered_fun
 
+-- Generic definitions are indexed by the certificate's result type.
+-- Retain a composition rather than the identity fragment, so these
+-- equalities detect accidental fallback to unfolding the function.
+def genericProbe {α : Type} (x : α) : α := x
+
+def genericCertificate {α : Type} [Enc α] :
+    NumberedPolyTWitness (@genericProbe α) :=
+  NumberedPolyTWitness.comp NumberedPolyTWitness.id' NumberedPolyTWitness.id'
+
+private def genericNat : NumberedPolyTWitness (@genericProbe Nat) := by numbered_fun
+private def genericBool : NumberedPolyTWitness (@genericProbe Bool) := by numbered_fun
+private def genericType {α : Type} [Enc α] :
+    NumberedPolyTWitness (@genericProbe α) := by numbered_fun
+
+example : genericNat = genericCertificate := rfl
+example : genericBool = genericCertificate := rfl
+example {α : Type} [Enc α] : @genericType α _ = genericCertificate := rfl
+
+private def genericNested :
+    NumberedPolyTWitness (fun p : Nat × Bool => genericProbe (genericProbe p.1)) := by
+  numbered_fun
+
+example : genericNested =
+    NumberedPolyTWitness.comp genericCertificate
+      (NumberedPolyTWitness.comp genericCertificate NumberedPolyTWitness.id'.fst) := rfl
+
+def parameterProbe (n x : Nat) : Nat := x + n
+
+def parameterCertificate (n : Nat) : NumberedPolyTWitness (parameterProbe n) :=
+  NumberedPolyTWitness.add NumberedPolyTWitness.id' (NumberedPolyTWitness.const n)
+
+private def parameterWitness (n : Nat) : NumberedPolyTWitness (parameterProbe n) := by
+  numbered_fun
+
+example (n : Nat) : parameterWitness n = parameterCertificate n := rfl
+
+-- Unrelated ordinary arguments are not guessed.
+def unresolvedProbe (n : Nat) : Nat := n
+
+def unresolvedCertificate (_n : Nat) : NumberedPolyTWitness unresolvedProbe :=
+  NumberedPolyTWitness.comp NumberedPolyTWitness.id' NumberedPolyTWitness.id'
+
+private def unresolvedFallback : NumberedPolyTWitness unresolvedProbe := by numbered_fun
+example : unresolvedFallback = NumberedPolyTWitness.id' := rfl
+
 end AutoDiscovery
 
 end DiscoveredComposition
