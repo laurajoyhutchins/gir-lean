@@ -135,35 +135,51 @@ curried function. Unsupported operations fail immediately. -/
 namespace GIR.NumberedCompiler
 open Lean Meta Elab Tactic
 
-/-- Register an existing data-valued certificate for reuse. The initial
-registry accepts closed monomorphic witnesses; generic rules remain in
-the syntax-directed compiler. Registration adds no mathematical assumption. -/
-initialize numberedWitnessAttr : TagAttribute ←
-  registerTagAttribute `numbered_witness "Reusable closed numbered machine witness" fun n => do
-    let c ← getConstInfo n
-    unless c.levelParams.isEmpty && c.type.getAppFn.isConstOf `Groundwork.NumberedPolyTWitness do
-      throwError "numbered_witness expects a monomorphic NumberedPolyTWitness declaration"
+/-- Index named functions by their existing closed, data-valued certificates.
+No attributes, declaration naming conventions, or maintained lists are needed.
+Only public, safe, computable, monomorphic definitions are eligible. -/
+private abbrev WitnessIndex := Std.HashMap Name (Array Name)
 
-/-- Read the attribute's imported and local entries, rather than scanning
-every declaration or maintaining a table of witness names. -/
-private def registeredWitnesses : MetaM (Array Expr) := do
+private def discoverWitnesses : MetaM WitnessIndex := do
   let env ← getEnv
-  let mut ns := (numberedWitnessAttr.ext.getState env).toArray
-  for i in [:env.header.moduleNames.size] do
-    ns := ns ++ numberedWitnessAttr.ext.getModuleEntries env (i : ModuleIdx)
-  return (ns.qsort Name.lt).map fun n => mkConst n
+  return env.constants.fold (fun acc n c =>
+    if c.type.getAppFn.isConstOf `Groundwork.NumberedPolyTWitness &&
+        c.levelParams.isEmpty && !isPrivateName n && !c.isUnsafe && !c.isPartial &&
+        !Lean.isNoncomputable env n then
+      match c, c.type.getAppArgs.back!.eta.getAppFn with
+      | .defnInfo _, .const head _ => acc.insert head ((acc.getD head #[]).push n)
+      | _, _ => acc
+    else acc) ({} : WitnessIndex)
 
-private def findWitness (registered : Array Expr) (f : Expr) : MetaM (Option Expr) := do
-  let mut candidates := #[]
+/-- Prefer a local certificate. Global discovery uses exact eta-contracted
+function expressions and checks the full witness type, including encodings.
+Multiple aliases are accepted only if the data-valued witnesses are
+definitionally equal; genuinely different machines need explicit selection. -/
+private def findWitness (index : WitnessIndex) (f : Expr) : MetaM (Option Expr) := do
   for d in ← getLCtx do
     unless d.isImplementationDetail do
-      candidates := candidates.push d.toExpr
-  for w in candidates ++ registered do
-    let t ← instantiateMVars (← inferType w)
-    if t.getAppFn.isConstOf `Groundwork.NumberedPolyTWitness then
-      if ← withNewMCtxDepth (withReducible (isDefEq t.getAppArgs.back! f)) then
-        return some w
-  return none
+      let t ← instantiateMVars d.type
+      if t.getAppFn.isConstOf `Groundwork.NumberedPolyTWitness then
+        if ← withNewMCtxDepth (withReducible (isDefEq t.getAppArgs.back! f)) then
+          return some d.toExpr
+  let .const head _ := f.eta.getAppFn | return none
+  let mut found := #[]
+  for n in (index.getD head #[]).qsort Name.lt do
+    let w := mkConst n
+    let t ← inferType w
+    if t.getAppArgs.back!.eta == f.eta then
+      let expected ← mkAppM `Groundwork.NumberedPolyTWitness #[f]
+      if ← withNewMCtxDepth (isDefEq t expected) then
+        found := found.push w
+  match found.size with
+  | 0 => return none
+  | 1 => return some found[0]!
+  | _ =>
+    let first := found[0]!
+    for w in found do
+      unless ← withNewMCtxDepth (isDefEq first w) do
+        throwError "numbered compiler: ambiguous witnesses for {f}; supply an explicit local certificate"
+    return some first
 
 private def witnessName (s : String) : Name :=
   Name.str `Groundwork.NumberedPolyTWitness s
@@ -193,7 +209,7 @@ private def lastArgs (e : Expr) (n : Nat) : Array Expr :=
 
 private def decision (p : Expr) : MetaM Expr := mkAppM ``Decidable.decide #[p]
 
-private partial def build (registered : Array Expr) (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
+private partial def build (registered : WitnessIndex) (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
   if fuel == 0 then throwError "numbered compiler: expression too deep"
   let body ← instantiateMVars body
   let body := body.headBeta
@@ -381,7 +397,7 @@ elab "numbered_fun" : tactic => liftMetaTactic fun g => g.withContext do
   let f := t.getAppArgs.back!
   let ft ← whnf (← inferType f)
   let .forallE _ A _ _ := ft | throwError "numbered_fun expects a unary function"
-  let registered ← registeredWitnesses
+  let registered ← discoverWitnesses
   let w ← withLocalDeclD `x A fun x => build registered x (mkApp f x)
   g.assign w
   pure []
