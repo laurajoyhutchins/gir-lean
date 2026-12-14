@@ -1,5 +1,6 @@
 """Real Lean replay-cache regression; no Mathlib required."""
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -14,10 +15,10 @@ class CacheTests(unittest.TestCase):
             root=Path(tmp); src=root/'src'; src.mkdir(); bank=root/'cache'
             names=['A','B','C']
             texts={'A':'module\npublic def x : Nat := 1\n','B':'module\npublic import A\npublic def y := x + 1\n','C':'def z : Nat := 2\n'}
-            def run(context='ctx', fail=False):
+            def run(context='ctx', fail=False, evidence_from=(), history_limit=1024):
                 records={n:{'text':texts[n],'imports':['A'] if n=='B' else []} for n in names}
                 keys=module_keys(context,records,names)
-                cache=ReplayCache(bank,keys,PLANNER)
+                cache=ReplayCache(bank,keys,PLANNER,evidence_from=evidence_from,history_limit=history_limit)
                 with tempfile.TemporaryDirectory(dir=root) as d:
                     out=Path(d)
                     for n in names:
@@ -45,6 +46,25 @@ class CacheTests(unittest.TestCase):
             before=set(bank.iterdir());self.assertEqual(run(fail=True),{'B'});self.assertEqual(set(bank.iterdir()),before)
             texts['B']='module\npublic import A\npublic def y := x + 1\n'
             self.assertEqual(run(),set())
+            # Returning to an older source version does not require a fresh check.
+            texts['A']='module\npublic def x : Nat := 1\n'
+            self.assertEqual(run(),set())
+            # Independent banks: branch A changes A (and B), branch C changes C.
+            basebank=root/'base'; shutil.copytree(bank,basebank)
+            texts['A']='module\npublic def x : Nat := 3\n'
+            self.assertEqual(run(),{'A','B'})
+            left=root/'left'; shutil.copytree(bank,left)
+            shutil.rmtree(bank); shutil.copytree(basebank,bank)
+            texts['A']='module\npublic def x : Nat := 1\n'
+            texts['C']='def z : Nat := 7\n'
+            self.assertEqual(run(),{'C'})
+            right=root/'right'; shutil.copytree(bank,right)
+            texts['A']='module\npublic def x : Nat := 3\n'
+            shutil.rmtree(bank)
+            self.assertEqual(run(evidence_from=(left,right)),set())
+            self.assertEqual(run(),set())
             self.assertEqual(run('new context'),set(names))
+            self.assertEqual(run(history_limit=0),set())
+            self.assertEqual(len(list(bank.iterdir())),len(names))
 
 if __name__=='__main__': unittest.main()
