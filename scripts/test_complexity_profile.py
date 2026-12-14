@@ -101,7 +101,7 @@ class ComplexityPolicyTests(unittest.TestCase):
         self.assertEqual(profile["asymptotic_upper_rate"]["budget_formula"],
                          "4+8*universalK(4*s^5)*(log2(s^5)+1)")
         self.assertEqual(profile["asymptotic_upper_rate"]["retrieval_width"],
-                         "k(q,t)=q^2*t; t=min positive t with q*(q+1)*(2*k+1)<=2^(t+1); q=4*s^5")
+                         "k=q*m; m=min positive m with (q*(q+1)*(2*k+1))^2*q^m<=4*(q+2)^m; q=4*s^5")
         self.assertEqual(profile["asymptotic_upper_rate"]["input_size_order"],
                          "O((log log n)^(6/5) / (log n)^(1/10))")
         self.assertEqual(profile["asymptotic_upper_rate"]["dominant_upper_envelope_components"],

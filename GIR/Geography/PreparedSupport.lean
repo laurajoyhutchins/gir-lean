@@ -261,9 +261,9 @@ theorem threshold_covers_rounding (a b g n : Nat) (ha : 0 < a) (hb : 0 < b)
   let k := universalK (4*b)
   have hk : b ≤ k := by
     change b ≤ universalK (4*b)
-    unfold universalK widthForDoublings
+    unfold universalK widthForGap
     apply Nat.le_trans (show b ≤ 4*b by omega)
-    exact Nat.le_mul_of_pos_right _ (Nat.mul_pos (by omega) (retrievalDoublings_pos _))
+    exact Nat.le_mul_of_pos_right _ (retrievalGap_pos _)
   have hp : k ≤ g^(2*k) := by
     have h1 : k ≤ 2^(2*k) := Nat.le_trans (Nat.le_of_lt (Nat.lt_two_pow_self (n := k)))
       (Nat.pow_le_pow_right (by decide : 0 < 2) (by omega))

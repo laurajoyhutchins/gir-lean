@@ -10,38 +10,63 @@ open PolyTSlotAllocation
 
 abbrev Ambient := List Unit
 
-/-- The scan bound is unary in the binary digit length, not the numeric
-value of q. Each test uses integer arithmetic and log2 only. -/
-theorem retrievalDoublings_poly {α : Type} [Enc α] {q : α → Nat} (hq : PolyT q) :
-    PolyT (fun x => retrievalDoublings (q x)) := by
-  have hbits := Unary.of_length (PolyT.bits hq)
-  have hlog : Unary (fun x => (q x).log2) := by
-    apply Unary.of_le hbits (PolyT.log2' hq)
-    intro x
-    rw [← Nat.size_eq_bits_len]
-    by_cases h : q x = 0
-    · simp [h]
-    · exact Nat.le_of_lt ((Nat.log2_lt h).2 (Nat.lt_size_self _))
-  have hlimit : Unary (fun x => doublingLimit (q x)) :=
-    Unary.add (Unary.const 14) (Unary.mul (Unary.const 7) (Unary.add hlog (Unary.const 1)))
+/-- The exact rational-power test has polynomial bit cost in the
+numeric q and gap bound, not in log q alone. Both are unary-bounded
+by the actual ambient input in the scheduled machine. -/
+theorem gapLimit_unary {α : Type} [Enc α] {q : α → Nat} (hq : Unary q) :
+    Unary (fun x => gapLimit (q x)) := by
+  have hl : Unary (fun x => (q x).log2) :=
+    Unary.of_le hq (PolyT.log2' hq.poly) (fun x => Nat.log2_le_self _)
+  have hT : Unary (fun x => doublingLimit (q x)) :=
+    Unary.add (Unary.const 14) (Unary.mul (Unary.const 7) (Unary.add hl (Unary.const 1)))
+  have hqT := Unary.mul hq hT
+  apply Unary.of_le (Unary.add (Unary.const 1) hqT)
+    (PolyT.max' (PolyT.const 1) hqT.poly)
+  intro x
+  unfold gapLimit
+  omega
+
+theorem retrievalGap_poly {α : Type} [Enc α] {q : α → Nat} (hq : Unary q) :
+    PolyT (fun x => retrievalGap (q x)) := by
+  have hlimit := gapLimit_unary hq
   have hRange := PolyT.range hlimit
-  have hStep : PolyT (fun p : α × Nat × Nat => doublingStep (q p.1) p.2.1 p.2.2) := by
-    unfold doublingStep doublingFits packetPrefactor widthForDoublings
+  have hStep : PolyT (fun p : α × Nat × Nat => gapStep (q p.1) p.2.1 p.2.2) := by
+    let e := fun p : α × Nat × Nat => gapCandidate (q p.1) p.2.2
+    have hq' := Unary.comp hq (PolyT.id' : PolyT (fun p : α × Nat × Nat => p)).fst
+    have hL := gapLimit_unary hq'
+    have he : Unary e := by
+      apply Unary.of_le hL
+        (PolyT.min' hL.poly (by fun_prop))
+      intro p
+      exact Nat.min_le_left _ _
+    have hpow := PolyT.pow_unary hq'.poly he
+    have hpow' := PolyT.pow_unary (PolyT.add hq'.poly (PolyT.const 2)) he
+    have hP : PolyT (fun p : α × Nat × Nat => packetPrefactor (q p.1) (e p)) := by
+      unfold packetPrefactor widthForGap
+      fun_prop
+    have hfit : PolyT (fun p : α × Nat × Nat => decide (gapFits (q p.1) (e p))) := by
+      unfold gapFits
+      exact PolyT.decide_le (PolyT.mul (PolyT.pow_const hP 2) hpow)
+        (PolyT.mul (PolyT.const 4) hpow')
+    unfold gapStep
+    change PolyT (fun p : α × Nat × Nat =>
+      if gapFits (q p.1) (e p) then min p.2.1 (e p) else p.2.1)
     fun_prop
   obtain ⟨_,T,hT,_,_,hlen⟩ := hlimit.poly.elim
-  change PolyT (fun x => (List.range (doublingLimit (q x))).foldl
-    (doublingStep (q x)) (doublingLimit (q x)))
+  change PolyT (fun x => (List.range (gapLimit (q x))).foldl
+    (gapStep (q x)) (gapLimit (q x)))
   refine PolyT.foldl hRange hlimit.poly hStep ⟨T,hT,?_⟩
   intro x i
-  exact (len_nat_mono (doublingFold_bounds (q x)
-    ((List.range (doublingLimit (q x))).take i) (doublingLimit (q x))
-    (by unfold doublingLimit; omega)).2).trans (hlen x)
+  exact (len_nat_mono (gapFold_bounds (q x)
+    ((List.range (gapLimit (q x))).take i) (gapLimit (q x))
+    (gapLimit_pos _)).2).trans (hlen x)
 
-theorem universalK_poly {α : Type} [Enc α] {q : α → Nat} (hq : PolyT q) :
-    PolyT (fun x => universalK (q x)) := by
-  unfold universalK widthForDoublings
-  exact PolyT.mul hq (PolyT.mul hq (retrievalDoublings_poly hq))
-
+theorem universalK_unary {α : Type} [Enc α] {q : α → Nat} (hq : Unary q) :
+    Unary (fun x => universalK (q x)) := by
+  have hm := Unary.of_le (gapLimit_unary hq) (retrievalGap_poly hq)
+    (fun x => retrievalGap_le_limit (q x))
+  unfold universalK widthForGap
+  exact Unary.mul hq hm
 
 /-- The search compiles to a fixed fold of log₂(L)+1 bisections.
 All intermediate endpoints are bounded by L+1; no candidate range is built. -/
@@ -63,18 +88,35 @@ theorem scale_poly : PolyT (fun a : Ambient => scheduleScale a.length) := by
     PolyT.prodMk (PolyT.const 0) hEnd
   have hStep : PolyT (fun p : Ambient × (Nat × Nat) × Unit =>
       budgetStep placementSlackExponent (L p.1) p.2.1) := by
-    have hs : PolyT (fun p : Ambient × (Nat × Nat) × Unit => (p.2.1.1+p.2.1.2)/2) := by fun_prop
-    have hg : PolyT (fun p : Ambient × (Nat × Nat) × Unit => ((p.2.1.1+p.2.1.2)/2)^5) :=
-      PolyT.pow_const hs 5
-    have hk := universalK_poly (PolyT.mul (PolyT.const 4) hg)
+    let m := fun p : Ambient × (Nat × Nat) × Unit => min (L p.1) ((p.2.1.1+p.2.1.2)/2)
+    have hL' : Unary (fun p : Ambient × (Nat × Nat) × Unit => L p.1) := by
+      apply Unary.of_le (Unary.add (Unary.of_length (PolyT.id' : PolyT
+        (fun p : Ambient × (Nat × Nat) × Unit => p)).fst) (Unary.const 2))
+        (PolyT.comp hL PolyT.id'.fst)
+      intro p
+      exact Nat.log2_le_self _
+    have hm : Unary m := by
+      apply Unary.of_le hL' (by unfold m; fun_prop)
+      intro p
+      exact Nat.min_le_left _ _
+    have hg : Unary (fun p => (m p)^5) := by
+      simpa only [Nat.pow_succ,Nat.pow_zero,Nat.one_mul] using
+        Unary.mul (Unary.mul (Unary.mul (Unary.mul hm hm) hm) hm) hm
+    have hk := universalK_unary (Unary.mul (Unary.const 4) hg)
     have hb : PolyT (fun p : Ambient × (Nat × Nat) × Unit =>
-        placementSlackExponent ((p.2.1.1+p.2.1.2)/2)) :=
-      PolyT.add (PolyT.const 4) (PolyT.mul (PolyT.mul (PolyT.const 8) hk)
-        (PolyT.add (PolyT.log2' hg) (PolyT.const 1)))
+        placementSlackExponent (m p)) :=
+      PolyT.add (PolyT.const 4) (PolyT.mul (PolyT.mul (PolyT.const 8) hk.poly)
+        (PolyT.add (PolyT.log2' hg.poly) (PolyT.const 1)))
     have htest : PolyT (fun p : Ambient × (Nat × Nat) × Unit =>
-        decide (2*placementSlackExponent ((p.2.1.1+p.2.1.2)/2) ≤ L p.1)) :=
+        decide (2*placementSlackExponent (m p) ≤ L p.1)) :=
       PolyT.decide_le (PolyT.mul (PolyT.const 2) hb) (PolyT.comp hL PolyT.id'.fst)
-    unfold budgetStep L at *
+    unfold budgetStep
+    change PolyT (fun p : Ambient × (Nat × Nat) × Unit =>
+      if p.2.1.1+1 < p.2.1.2 then
+        if 2*placementSlackExponent (m p) ≤ L p.1 then
+          ((p.2.1.1+p.2.1.2)/2,p.2.1.2)
+        else (p.2.1.1,(p.2.1.1+p.2.1.2)/2)
+      else p.2.1)
     fun_prop
   obtain ⟨_,t,ht,_,_,hlen⟩ := hEnd.elim
   have hFold : PolyT (fun a : Ambient =>
@@ -109,19 +151,6 @@ theorem rate_unary : Unary rate := by
   unfold rate
   have h := scale_unary
   simpa only [Nat.pow_succ,Nat.pow_zero,Nat.one_mul] using Unary.mul (Unary.mul (Unary.mul (Unary.mul h h) h) h) h
-
-/-- The original universalK formula admits a unary certificate when its
-argument is already bounded by an actual unary construction. -/
-theorem universalK_unary {α : Type} [Enc α] {q : α → Nat} (hq : Unary q) :
-    Unary (fun a => universalK (q a)) := by
-  have hl : Unary (fun a => (q a).log2) :=
-    Unary.of_le hq (PolyT.log2' hq.poly) (fun a => Nat.log2_le_self (q a))
-  have hlimit : Unary (fun a => doublingLimit (q a)) :=
-    Unary.add (Unary.const 14) (Unary.mul (Unary.const 7) (Unary.add hl (Unary.const 1)))
-  have ht := Unary.of_le hlimit (retrievalDoublings_poly hq.poly)
-    (fun a => retrievalDoublings_le_limit (q a))
-  unfold universalK widthForDoublings
-  exact Unary.mul hq (Unary.mul hq ht)
 
 def width (a : Ambient) : Nat := 2*universalK (4*rate a)
 

@@ -9,7 +9,7 @@ open GIR.RobustRetrieval
 def budgetStep (budget : Nat → Nat) (L : Nat) (p : Nat × Nat) : Nat × Nat :=
   if p.1+1 < p.2 then
     let m := (p.1+p.2)/2
-    if 2*budget m ≤ L then (m,p.2) else (p.1,m)
+    if 2*budget (min L m) ≤ L then (m,p.2) else (p.1,m)
   else p
 
 def budgetSearchRounds (L : Nat) : Nat := L.log2+1
@@ -66,6 +66,8 @@ theorem budgetStep_bracket (budget : Nat → Nat) (hmono : Monotone budget)
   split
   · rename_i hgap
     try dsimp only
+    have hmid : (lo+hi)/2 ≤ L := by omega
+    rw [Nat.min_eq_right hmid]
     split
     · rename_i hm
       exact ⟨by omega,hhi,Or.inr hm,hmax⟩
@@ -158,21 +160,13 @@ private theorem log2_mono : Monotone Nat.log2 := by
 
 theorem universalK_mono : Monotone universalK := by
   intro a b hab
-  have hw (t : Nat) : widthForDoublings a t ≤ widthForDoublings b t := by
-    unfold widthForDoublings
-    exact Nat.mul_le_mul hab (Nat.mul_le_mul_right t hab)
   by_cases ha : a = 0
-  · simp [ha,universalK,widthForDoublings]
-  · have hb : 0 < b := by omega
-    have ht : retrievalDoublings a ≤ retrievalDoublings b := by
-      apply retrievalDoublings_minimal _ _ (retrievalDoublings_pos b)
-      have h := retrievalDoublings_admissible b hb
-      apply Nat.le_trans _ h
-      unfold packetPrefactor
-      exact Nat.mul_le_mul (Nat.mul_le_mul hab (Nat.add_le_add_right hab 1))
-        (Nat.add_le_add_right (Nat.mul_le_mul_left 2 (hw _)) 1)
-    unfold universalK widthForDoublings
-    exact Nat.mul_le_mul hab (Nat.mul_le_mul hab ht)
+  · simp [ha,universalK,widthForGap]
+  · have hm : retrievalGap a ≤ retrievalGap b :=
+      retrievalGap_minimal a _ (retrievalGap_pos b)
+        (gapFits_of_le a b _ (by omega) hab (retrievalGap_admissible b))
+    unfold universalK widthForGap
+    exact Nat.mul_le_mul hab hm
 
 /-- Logarithmic upper envelope from the actual placement certificate:
 slack(g,k) ≤ 16*g^(8*k) for the scheduled parameters. Using log2(g)+1 avoids computing g^k. -/
@@ -186,6 +180,32 @@ theorem placementSlackExponent_mono : Monotone placementSlackExponent := by
   unfold placementSlackExponent
   exact Nat.add_le_add_left (Nat.mul_le_mul (Nat.mul_le_mul_left 8 hk)
     (Nat.add_le_add_right (log2_mono hr) 1)) 4
+
+/-- Joint resource predicate in the original ambient dimension.
+Keeping this as a single predicate avoids an independent schedule for k. -/
+def jointParameterFits (n s m : Nat) : Prop :=
+  3 ≤ s ∧ 0 < m ∧ gapFits (4*s^5) m ∧
+    2*(4+8*widthForGap (4*s^5) m*((s^5).log2+1)) ≤ (n+2).log2
+
+theorem jointParameterFits_iff (n s : Nat) (hs : 3 ≤ s) :
+    (∃ m, jointParameterFits n s m) ↔
+      2*placementSlackExponent s ≤ (n+2).log2 := by
+  constructor
+  · rintro ⟨m,_,hm,hfit,hplace⟩
+    have hmin := retrievalGap_minimal (4*s^5) m hm hfit
+    have hw := Nat.mul_le_mul_left (4*s^5) hmin
+    unfold placementSlackExponent universalK widthForGap
+    exact (Nat.mul_le_mul_left 2 (Nat.add_le_add_left
+      (Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 8 hw)) 4)).trans hplace
+  · intro h
+    exact ⟨retrievalGap (4*s^5),hs,retrievalGap_pos _,
+      retrievalGap_admissible _,h⟩
+
+/-- The largest feasible gap allowed by the ambient placement allowance.
+This is diagnostic; the optimizer uses the proven minimal gap to avoid
+repeating the retrieval search for every feasible width. -/
+def ambientGapCapacity (n s : Nat) : Nat :=
+  ((n+2).log2-8)/(16*(4*s^5)*((s^5).log2+1))
 
 def scheduleScale (n : Nat) : Nat :=
   selectBudget placementSlackExponent (n+2).log2
@@ -201,6 +221,23 @@ theorem scheduleScale_admissible (n : Nat)
     2*placementSlackExponent (scheduleScale n) ≤ (n+2).log2 :=
   selectBudget_admissible _ placementSlackExponent_mono _ h
 
+/-- Lexicographic optimality over the original ambient search range:
+maximize scale, then minimize gap. -/
+theorem scheduled_joint_maximal (n s m : Nat) (hs : s ≤ (n+2).log2)
+    (h : jointParameterFits n s m) : s ≤ scheduleScale n :=
+  selectBudget_maximal _ placementSlackExponent_mono _ _ hs
+    ((jointParameterFits_iff n s h.1).1 ⟨m,h⟩)
+
+theorem scheduled_joint_admissible (n : Nat)
+    (h : 2*placementSlackExponent 3 ≤ (n+2).log2) :
+    jointParameterFits n (scheduleScale n)
+      (retrievalGap (4*(scheduleScale n)^5)) :=
+  ⟨scheduleScale_ge n,retrievalGap_pos _,retrievalGap_admissible _,
+    scheduleScale_admissible n h⟩
+
+#print axioms jointParameterFits_iff
+#print axioms scheduled_joint_maximal
+#print axioms scheduled_joint_admissible
 #print axioms placementSlackExponent_mono
 #print axioms budgetSearch_spec
 #print axioms selectBudget_maximal

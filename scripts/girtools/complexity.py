@@ -248,7 +248,7 @@ def effective_rate_profile(samples, density, time_degree):
             "scale": "s = largest admissible scale in [3,log2(n+2)], fallback 3",
             "logarithmic_budget": "2*placementSlackExponent(s) <= log2(n+2)",
             "budget_formula": "4+8*universalK(4*s^5)*(log2(s^5)+1)",
-            "retrieval_width": "k(q,t)=q^2*t; t=min positive t with q*(q+1)*(2*k+1)<=2^(t+1); q=4*s^5",
+            "retrieval_width": "k=q*m; m=min positive m with (q*(q+1)*(2*k+1))^2*q^m<=4*(q+2)^m; q=4*s^5",
             "selector": "monotone binary search",
             "selector_rounds": "floor(log2(L))+1; L=floor(log2(n+2))",
             "input_size_order": "O((log log n)^(6/5) / (log n)^(1/10))",

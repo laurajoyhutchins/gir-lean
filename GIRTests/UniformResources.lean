@@ -43,13 +43,16 @@ example (S : Nat) : ∃ N : Nat, ∀ n ≥ N, S ≤ scheduleScale n :=
 example (g k : Nat) (hg : 2 ≤ g) (hK : 2 ≤ g^(2*k)) :
     GIR.Geography.schemeSlack g k ≤ 16*(g^(2*k))^4 :=
   schemeSlack_le_colorPower g k hg hK
-example : placementSlackExponent 3 = 2781444100 := by decide
-example : GIR.RobustRetrieval.universalK 972 = 43460064 := by decide
-example : GIR.RobustRetrieval.retrievalDoublings 972 = 46 := by decide
-example (q t : Nat) (ht : 0 < t)
-    (h : GIR.RobustRetrieval.packetPrefactor q t ≤ 2^(t+1)) :
-    GIR.RobustRetrieval.retrievalDoublings q ≤ t :=
-  GIR.RobustRetrieval.retrievalDoublings_minimal q t ht h
+example : GIR.RobustRetrieval.retrievalGap 3 = 27 := by decide
+example : GIR.RobustRetrieval.universalK 3 = 81 := by decide
+example (q m : Nat) (hm : 0 < m)
+    (h : GIR.RobustRetrieval.gapFits q m) :
+    GIR.RobustRetrieval.retrievalGap q ≤ m :=
+  GIR.RobustRetrieval.retrievalGap_minimal q m hm h
+example (n s : Nat) (hs : 3 ≤ s) :
+    (∃ m, jointParameterFits n s m) ↔
+      2*placementSlackExponent s ≤ (n+2).log2 :=
+  jointParameterFits_iff n s hs
 example : budgetSearchRounds 1000000 = 20 := by decide
 
 end GIRTests

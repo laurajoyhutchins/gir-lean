@@ -274,3 +274,24 @@ geometric prefix and packet condition now work with k=q²t,
 half the earlier width per doubling. The optimizer, compiler and
 monotone geographic budget consume the new formula. This is a
 candidate pending kernel qualification, not an exact tail optimum.
+
+### Direct ambient-size parameter selection
+
+The executable gap is the least positive m satisfying the exact
+integer squared ratio certificate, with k=q*m:
+
+    (q*(q+1)*(2*k+1))^2*q^m <= 4*(q+2)^m.
+
+The old doubling argument only certifies a feasible endpoint
+q*(14+7*(log2(q)+1)); no multiple-of-q constraint is imposed on m.
+The search uses exact powers, not rounded logs. Its compiler needs a
+unary bound on q, rather than merely a binary polynomial bound; the
+geographic bisection clamps its candidate to the ambient log size.
+The new jointParameterFits predicate states both the retrieval and
+placement constraints directly in n. At a fixed scale, every feasible
+gap is at least the minimum gap, hence it cannot have a lower placement
+allowance. This proves equivalence to the existing maximum-scale
+selection and lexicographic optimality (max scale, min gap). It is not
+yet global minimization of the complete runtime envelope. The scan
+cost can grow with numeric q; further binary-search or incremental
+power reuse is worthwhile. All new Lean declarations require qualification.

@@ -79,47 +79,6 @@ theorem binomSum_le_geometric (q m k d : Nat) (hq : 0 < q)
       _ = (q+1)*binom (2*k) (d+1) := by
         rw [← Nat.add_mul,show q-1+2 = q+1 by omega]
 
-/-- The second-order Bernoulli bound supplies fourfold growth in q
-paired steps. The proof is entirely over natural numbers. -/
-theorem paired_block_polynomial (q r : Nat) :
-    q^2*(q+2)^(r+1) ≥
-      (q^2+2*q*(r+1)+2*r*(r+1))*q^(r+1) := by
-  induction r with
-  | zero =>
-    exact le_of_eq (by ring)
-  | succ r ih =>
-    let A := q^2+2*q*(r+1)+2*r*(r+1)
-    let B := q^2+2*q*(r+1+1)+2*(r+1)*(r+1+1)
-    have h : q*B ≤ (q+2)*A := by
-      have he : (q+2)*A = q*B+4*r*(r+1) := by dsimp [A,B]; ring
-      rw [he]
-      exact Nat.le_add_right _ _
-    change B*q^(r+1+1) ≤ q^2*(q+2)^(r+1+1)
-    calc
-      _ = (q*B)*q^(r+1) := by rw [Nat.pow_succ]; ac_rfl
-      _ ≤ ((q+2)*A)*q^(r+1) := Nat.mul_le_mul_right _ h
-      _ = (q+2)*(A*q^(r+1)) := by ac_rfl
-      _ ≤ (q+2)*(q^2*(q+2)^(r+1)) := Nat.mul_le_mul_left _ ih
-      _ = _ := by rw [Nat.pow_succ]; ac_rfl
-
-theorem paired_block_growth (q : Nat) (hq : 2 ≤ q) :
-    4*q^q ≤ (q+2)^q := by
-  obtain ⟨r,hr⟩ : ∃ r : Nat, q = r+1 := ⟨q-1,by omega⟩
-  have hp := paired_block_polynomial q r
-  have hA : 4*q^2 ≤ q^2+2*q*(r+1)+2*r*(r+1) := by
-    have hqr : q ≤ 2*r := by omega
-    have hm := Nat.mul_le_mul_right q hqr
-    calc
-      4*q^2 = (q^2+2*q*q)+q*q := by ring
-      _ ≤ (q^2+2*q*q)+(2*r)*q := Nat.add_le_add_left hm _
-      _ = _ := by rw [← hr]
-  have hp' : q^2*(4*q^q) ≤ q^2*(q+2)^q := by
-    calc
-      _ = (4*q^2)*q^q := by ac_rfl
-      _ ≤ (q^2+2*q*(r+1)+2*r*(r+1))*q^q := Nat.mul_le_mul_right _ hA
-      _ ≤ _ := by simpa only [← hr] using hp
-  exact Nat.le_of_mul_le_mul_left hp' (Nat.pow_pos (by omega : 0 < q))
-
 /-- Pair the adjacent ratios with positive denominators a,b from
 opposite ends of the last m steps. Their numerator product is
 ab+m(2k+1), and ab≤k². Since k=qm, the paired growth is ≥(q+2)/q. -/
@@ -189,70 +148,30 @@ theorem paired_steps (q m k r : Nat) (hk : k = q*m)
         Nat.mul_le_mul_left _ hpair'
       _ = _ := by rw [Nat.pow_succ,show k-m+(r+1) = k-m+r+1 by omega]; ac_rfl
 
-/-- Full-interval decay with half the former width per doubling. -/
-theorem tail_decay (q t k j : Nat) (hq : 2 ≤ q) (hk : k = q*(q*t))
-    (hj : j+q*t ≤ k) : 2^t*binom (2*k) j ≤ binom (2*k) k := by
-  let m := q*t
-  have hm : m ≤ k := by
-    have he : k = q*m := hk
-    rw [he]
-    exact Nat.le_mul_of_pos_left _ (by omega)
-  have hpair := paired_steps q m k m hk hm (Nat.le_refl _)
-  rw [Nat.sub_add_cancel hm] at hpair
-  have hg : 4^t*q^m ≤ (q+2)^m := by
-    dsimp [m]
-    rw [Nat.pow_mul q q t,Nat.pow_mul (q+2) q t,← Nat.mul_pow]
-    exact Nat.pow_le_pow_left (paired_block_growth q hq) t
-  have hpow : (2^t)^2 = 4^t := by
-    calc
-      (2^t)^2 = (2^t)*(2^t) := by rw [Nat.pow_two]
-      _ = (2*2)^t := by rw [Nat.mul_pow]
-      _ = 4^t := rfl
-  have hsq : (2^t*binom (2*k) (k-m))^2 ≤ (binom (2*k) k)^2 := by
-    apply Nat.le_of_mul_le_mul_left _ (Nat.pow_pos (by omega : 0 < q) : 0 < q^m)
-    calc
-      _ = (4^t*q^m)*binom (2*k) (k-m)*binom (2*k) (k-m) := by
-        rw [Nat.mul_pow,hpow,Nat.pow_two]
-        ac_rfl
-      _ ≤ (q+2)^m*binom (2*k) (k-m)*binom (2*k) (k-m) :=
-        Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ hg)
-      _ ≤ q^m*binom (2*k) k*binom (2*k) k := hpair
-      _ = _ := by rw [Nat.pow_two]; ac_rfl
-  have hmid : 2^t*binom (2*k) (k-m) ≤ binom (2*k) k := by
-    by_contra hn
-    have hlt : binom (2*k) k < 2^t*binom (2*k) (k-m) := by omega
-    have hpos : 0 < 2^t*binom (2*k) (k-m) := by omega
-    have hh := Nat.mul_lt_mul_of_pos_right hlt hpos
-    have hh' := Nat.mul_le_mul_left (binom (2*k) k) (Nat.le_of_lt hlt)
-    rw [Nat.pow_two,Nat.pow_two] at hsq
-    omega
-  have hj' : j ≤ k-m := by dsimp [m] at *; omega
-  have hmono := middle_mono k j (k-m-j) (by omega)
-  rw [Nat.add_sub_of_le hj'] at hmono
-  exact Nat.le_trans (Nat.mul_le_mul_left _ hmono) hmid
+/-- Square cancellation over naturals; no floating-point or logarithmic
+approximation is used in the packet theorem. -/
+theorem square_le_imp_le (a b : Nat) (h : a^2 ≤ b^2) : a ≤ b := by
+  by_contra hn
+  have hlt : b < a := by omega
+  have hpos : 0 < a := by omega
+  have hh := Nat.mul_lt_mul_of_pos_right hlt hpos
+  have hh' := Nat.mul_le_mul_left b (Nat.le_of_lt hlt)
+  rw [Nat.pow_two,Nat.pow_two] at h
+  omega
 
 def cutoffForWidth (p q k : Nat) : Nat := k - (p*k/q) - 1
 
 def universalD (p q : Nat) : Nat := universalK q - (p*universalK q/q) - 1
 
-/-- Polynomial factors in the packet budget are dominated by the
-number of doublings. This proof uses only integer powers and log2. -/
-theorem budget_polynomial (q : Nat) (hq : 0 < q) :
-    packetPrefactor q (retrievalDoublings q) ≤ 2^(retrievalDoublings q+1) :=
-  retrievalDoublings_admissible q hq
-
-/-- A width is admissible whenever its chosen tail doublings cover its
-own packet prefactor. The proof does not assume the default width. -/
-theorem budgetForDoublings (p q t : Nat) (hp : 0 < p) (hq : 2*p < q)
-    (ht : 0 < t)
-    (hpacket : packetPrefactor q t ≤ p*2^(t+1)) :
-    compactBudgetOK (widthForDoublings q t)
-      (cutoffForWidth p q (widthForDoublings q t)) p q = true := by
-  let m := q*t
-  let k := widthForDoublings q t
+/-- Direct packet admissibility from the full-interval squared ratio.
+The gap is arbitrary, not constrained to a multiple of q. -/
+theorem budgetForGap (p q m : Nat) (hp : 0 < p) (hq : 2*p < q)
+    (hm : 0 < m) (hpacket : gapFits q m) :
+    compactBudgetOK (widthForGap q m)
+      (cutoffForWidth p q (widthForGap q m)) p q = true := by
+  let k := widthForGap q m
   let d := cutoffForWidth p q k
   have hq0 : 0 < q := by omega
-  have hm : 0 < m := Nat.mul_pos hq0 ht
   have hk : k = q*m := rfl
   have hk0 : 0 < k := by rw [hk]; exact Nat.mul_pos hq0 (by omega)
   have hgap : p*k/q = p*m := by
@@ -268,7 +187,29 @@ theorem budgetForDoublings (p q t : Nat) (hp : 0 < p) (hq : 2*p < q)
     simpa using Nat.mul_le_mul_right m (show 1 ≤ p by omega)
   have hdlt : d < k := by omega
   have hdgap : d+m ≤ k := by omega
-  have htail := tail_decay q t k d (by omega) hk hdgap
+  have hmk : m ≤ k := by rw [hk]; exact Nat.le_mul_of_pos_left _ hq0
+  have hpair := paired_steps q m k m hk hmk (Nat.le_refl _)
+  rw [Nat.sub_add_cancel hmk] at hpair
+  have hd' : d ≤ k-m := by omega
+  have hmono := middle_mono k d (k-m-d) (by omega)
+  rw [Nat.add_sub_of_le hd'] at hmono
+  have htail : (q+2)^m*binom (2*k) d^2 ≤ q^m*binom (2*k) k^2 := by
+    calc
+      _ ≤ (q+2)^m*binom (2*k) (k-m)^2 :=
+        Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hmono 2)
+      _ = (q+2)^m*binom (2*k) (k-m)*binom (2*k) (k-m) := by rw [Nat.pow_two,Nat.mul_assoc]
+      _ ≤ q^m*binom (2*k) k*binom (2*k) k := hpair
+      _ = _ := by rw [Nat.pow_two,Nat.mul_assoc]
+  have hscaled : packetPrefactor q m * binom (2*k) d ≤ 2*binom (2*k) k := by
+    apply square_le_imp_le
+    apply Nat.le_of_mul_le_mul_left _ (Nat.pow_pos hq0 : 0 < q^m)
+    unfold gapFits at hpacket
+    calc
+      _ = ((packetPrefactor q m)^2*q^m)*binom (2*k) d^2 := by rw [Nat.mul_pow]; ac_rfl
+      _ ≤ (4*(q+2)^m)*binom (2*k) d^2 := Nat.mul_le_mul_right _ hpacket
+      _ = 4*((q+2)^m*binom (2*k) d^2) := by ac_rfl
+      _ ≤ 4*(q^m*binom (2*k) k^2) := Nat.mul_le_mul_left _ htail
+      _ = _ := by rw [Nat.mul_pow]; ring
   have hsum := binomSum_le_geometric q m k d hq0 hk hdgap
   have hbudget : q*(binomSum (2*k) d*packetWidth k) ≤ p*binom (2*k) k := by
     apply Nat.le_of_mul_le_mul_left _ (by decide : 0 < 2)
@@ -277,14 +218,13 @@ theorem budgetForDoublings (p q t : Nat) (hp : 0 < p) (hq : 2*p < q)
           (q*packetWidth k)*(2*binomSum (2*k) d) := by ac_rfl
       _ ≤ (q*packetWidth k)*((q+1)*binom (2*k) d) :=
         Nat.mul_le_mul_left _ hsum
-      _ = packetPrefactor q t*binom (2*k) d := by
+      _ = packetPrefactor q m*binom (2*k) d := by
         change (q*(2*k+1))*((q+1)*binom (2*k) d) =
           (q*(q+1)*(2*k+1))*binom (2*k) d
         ac_rfl
-      _ ≤ (p*2^(t+1))*binom (2*k) d := Nat.mul_le_mul_right _ hpacket
-      _ = 2*(p*(2^t*binom (2*k) d)) := by rw [Nat.pow_succ]; ac_rfl
+      _ ≤ 2*binom (2*k) k := hscaled
       _ ≤ 2*(p*binom (2*k) k) :=
-        Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ htail)
+        Nat.mul_le_mul_left _ (Nat.le_mul_of_pos_left _ hp)
   have hdist : (q-p)*k ≤ q*(d+1) := by
     have hde : d+1 = k-p*m := by omega
     rw [hde, Nat.sub_mul, Nat.mul_sub, hk]
@@ -299,10 +239,8 @@ theorem budgetForDoublings (p q t : Nat) (hp : 0 < p) (hq : 2*p < q)
 /-- The uniform default is one instance of the parameterized budget theorem. -/
 theorem universal_budget (p q : Nat) (hp : 0 < p) (hq : 2*p < q) :
     compactBudgetOK (universalK q) (universalD p q) p q = true :=
-  budgetForDoublings p q (retrievalDoublings q) hp hq
-    (retrievalDoublings_pos q)
-    ((budget_polynomial q (by omega)).trans
-      (Nat.le_mul_of_pos_left _ hp))
+  budgetForGap p q (retrievalGap q) hp hq
+    (retrievalGap_pos q) (retrievalGap_admissible q)
 
 theorem universal_advice_bound (p q : Nat) (hp : 0 < p) (hq : 2*p < q) :
     budgetOK (universalK q) (universalD p q) p q = true := by
@@ -327,18 +265,14 @@ structure Parameters (p q : Nat) where
 
 /-- Alternative widths are executable data with a certificate, not an
 unchecked numeric tuning option. -/
-def parametersForDoublings (p q t : Nat) (hp : 0 < p) (hq : 2*p < q)
-    (ht : 0 < t)
-    (hpacket : packetPrefactor q t ≤ p*2^(t+1)) :
-    Parameters p q :=
-  ⟨widthForDoublings q t,cutoffForWidth p q (widthForDoublings q t),
-    budgetForDoublings p q t hp hq ht hpacket⟩
+def parametersForGap (p q m : Nat) (hp : 0 < p) (hq : 2*p < q)
+    (hm : 0 < m) (hpacket : gapFits q m) : Parameters p q :=
+  ⟨widthForGap q m,cutoffForWidth p q (widthForGap q m),
+    budgetForGap p q m hp hq hm hpacket⟩
 
 def parametersRun (p q : Nat) (hp : 0 < p) (hq : 2*p < q) : Parameters p q :=
-  parametersForDoublings p q (retrievalDoublings q) hp hq
-    (retrievalDoublings_pos q)
-    ((budget_polynomial q (by omega)).trans
-      (Nat.le_mul_of_pos_left _ hp))
+  parametersForGap p q (retrievalGap q) hp hq
+    (retrievalGap_pos q) (retrievalGap_admissible q)
 
 theorem parameters_packet_bound {p q : Nat} (a : Parameters p q) (value : Mask → Int) :
     q*(encodeAdvice a.k a.d value).length ≤ p*(addresses a.k).length := by
@@ -359,15 +293,12 @@ theorem parameters_nonempty {p q : Nat} (a : Parameters p q) :
   rw [addresses_length]
   exact binom_pos _ _ (by omega)
 
-example : (parametersRun 1 3 (by decide) (by decide)).k = 99 := by decide
-example : (parametersRun 1 3 (by decide) (by decide)).d = 65 := by decide
+example : (parametersRun 1 3 (by decide) (by decide)).k = 81 := by decide
+example : (parametersRun 1 3 (by decide) (by decide)).d = 53 := by decide
 
--- A smaller, independently admissible width can be supplied directly.
-example : (parametersForDoublings 1 3 20 (by decide) (by decide)
-    (by decide) (by decide)).k = 180 := by decide
-
-example : (parametersForDoublings 2 5 23 (by decide) (by decide)
-    (by decide) (by decide)).d = 344 := by decide
+-- Independently admissible gaps need not be multiples of q.
+example : (parametersForGap 1 3 28 (by decide) (by decide)
+    (by decide) (by decide)).k = 84 := by decide
 
 #print axioms universal_packet_bound
 #print axioms parameters_packet_bound
@@ -378,9 +309,7 @@ example : (parametersForDoublings 2 5 23 (by decide) (by decide)
 #print axioms paired_ratio
 #print axioms paired_block_growth
 #print axioms paired_steps
-#print axioms tail_decay
-#print axioms budget_polynomial
-#print axioms budgetForDoublings
+#print axioms budgetForGap
 #print axioms universal_budget
 #print axioms universal_advice_bound
 
