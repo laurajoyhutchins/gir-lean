@@ -19,6 +19,11 @@ previously written out at every level. The shared definitions live in
   gates for one placement. `PreparedAdmission` extends it with the support
   gate on the actual preparation of that placement. The direct branch
   continues to use its own proof of support, not the large-branch gates.
+- `SteppedWitness` owns the common state encoding, carried-state
+  proof and initialization, transition and output certificates.
+  `IsPolyTWitness` and `NumberedStepped` specialize the same witness
+  family interface. The numbered-to-ordinary projection retains the
+  exact existing fragment and resource witnesses by definitional equality.
 - Original and reduced dimensions, formula and pending frontier have named
   views of the same compiler-supported tuples. Their runtime encodings
   and compiler certificates are not changed.

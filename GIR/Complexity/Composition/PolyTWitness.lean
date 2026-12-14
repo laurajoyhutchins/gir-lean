@@ -221,14 +221,41 @@ def of_wd {α' β' : Type} [Enc α'] [Enc β'] {f : α → β}
 
 end PolyTWitness
 
+/-- A single data-valued certificate for the three operations of a stepped
+machine. The witness family selects the available compiler evidence. Each
+operation uses exactly the state encoding certified by `carried`. -/
+structure SteppedWitness
+    (W : {α β : Type} → [Enc α] → [Enc β] → (α → β) → Type u)
+    {α β : Type} [Enc α] [Enc β] (M : Stepped α β) where
+  enc : Enc M.σ
+  carried : @Carried M.σ enc M.sz
+  init : @W α M.σ _ enc M.init
+  step : @W M.σ M.σ enc enc M.step
+  out : @W M.σ (Option β) enc _ M.out
+
+namespace SteppedWitness
+
+variable {W : {α β : Type} → [Enc α] → [Enc β] → (α → β) → Type u}
+variable {V : {α β : Type} → [Enc α] → [Enc β] → (α → β) → Type v}
+variable {α β : Type} [Enc α] [Enc β] {M : Stepped α β}
+
+/-- Change the witness family without changing the machine, encoding or
+carried-state guarantee. No witness is reconstructed from a proposition. -/
+def map (w : SteppedWitness W M)
+    (forget : ∀ {γ δ : Type} [Enc γ] [Enc δ] {f : γ → δ}, W f → V f) :
+    SteppedWitness V M :=
+  { enc := w.enc
+    carried := w.carried
+    init := @forget α M.σ _ w.enc M.init w.init
+    step := @forget M.σ M.σ w.enc w.enc M.step w.step
+    out := @forget M.σ (Option β) w.enc _ M.out w.out }
+
+end SteppedWitness
+
 /-- Data-valued counterpart of IsPolyT; no automatic instance search or
 choice-based conversion from the propositional compiler is installed. -/
-class IsPolyTWitness {α β : Type} [Enc α] [Enc β] (M : Stepped α β) where
-  [enc : Enc M.σ]
-  [carried : Carried M.σ]
-  init : PolyTWitness M.init
-  step : PolyTWitness M.step
-  out : PolyTWitness M.out
+class IsPolyTWitness {α β : Type} [Enc α] [Enc β] (M : Stepped α β)
+    extends SteppedWitness @PolyTWitness M
 
 @[instance_reducible] def IsPolyTWitness.toIsPolyT {α β : Type} [Enc α] [Enc β] {M : Stepped α β}
     (w : IsPolyTWitness M) : IsPolyT M := by
