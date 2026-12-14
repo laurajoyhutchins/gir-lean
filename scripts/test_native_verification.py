@@ -276,6 +276,26 @@ class NativeCore(unittest.TestCase):
             request["scope"] = dict(source=["A.lean"], tools=["lean-toolchain"], replay=["A.lean"])
             scoped = call(request)
             self.assertEqual(set(scoped["files"]), {"A.lean", "lean-toolchain"})
+            self.assertEqual(scoped["source_key"], result["source_key"])
+            self.assertEqual(scoped["tool_key"], digest({
+                "files": {"lean-toolchain": files["lean-toolchain"]}, "runtime": env}))
+            # Reordering a scope or file inventory does not change identity.
+            reordered = dict(request, tracked=list(reversed(paths)),
+                             inventory=list(reversed(paths)))
+            self.assertEqual(call(reordered), scoped)
+            # Source and tool mutations invalidate exactly their own identities.
+            (root / "A.lean").write_text("changed source")
+            edited = call(request)
+            self.assertNotEqual(edited["source_key"], scoped["source_key"])
+            self.assertEqual(edited["tool_key"], scoped["tool_key"])
+            (root / "lean-toolchain").write_text("changed tool")
+            edited_tool = call(request)
+            self.assertEqual(edited_tool["source_key"], edited["source_key"])
+            self.assertNotEqual(edited_tool["tool_key"], edited["tool_key"])
+            changed_env = dict(request, environment={"runtime": ["different"]})
+            self.assertNotEqual(call(changed_env)["tool_key"], edited_tool["tool_key"])
+            (root / "A.lean").unlink()
+            call(request, ok=False)
             data = {"context": "pinned", "roots": ["A"], "artifacts": {
                 "p/.lake/build/lib/lean/A.olean": {
                     "stamp": [1, 2, 33188, 4, 1760000000000000123, -10],
