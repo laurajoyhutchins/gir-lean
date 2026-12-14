@@ -1,8 +1,8 @@
 import GIR.Complexity.Composition.PolyTContractionCompiler
 import GIR.Complexity.Composition.PolyTWitnessDerived
 import GIR.Complexity.Composition.NumberedDenseTraversal
-import GIR.Complexity.Composition.NumberedContractionTable
-import GIR.Complexity.Composition.NumberedDenseReadout
+import GIR.Complexity.Polynomial.PolyTContractionTable
+import GIR.Complexity.Representation.PolyTDenseReadout
 import GIR.Complexity.Geography.PolyTAdviceUnpack
 
 /-! Numbered counterparts of the existing compiler certificates. -/

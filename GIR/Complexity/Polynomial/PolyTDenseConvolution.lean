@@ -1,5 +1,7 @@
 import GIR.Complexity.Polynomial.PolyTDensePair
 import GIR.Algebra.ListCoefficients
+import GIR.Complexity.Composition.PolyTWitnessDerived
+import GIR.Complexity.Composition.NumberedDensePair
 
 /-! Compile the descending list convolution using the shared typed fold
 library. The row and outer index ranges are bounded by the input lists.
@@ -69,18 +71,25 @@ theorem target_value (c a i j : Nat) (left right : List Int) :
 def pairUpdate (p : Context) (i j : Nat) (acc : List Int) : List Int :=
   applyPair (target p i j) (p.2.2.1.getD i 0) (p.2.2.2.getD j 0) acc
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def pairUpdate_numbered :
+    PolyTWitness (fun p : RowInput × List Int × Nat =>
+      pairUpdate p.1.1 p.1.2.1 p.2.2 p.2.1) := by
+  let ht := PolyTWitness.comp
+    (g := fun p : RowInput × List Int × Nat =>
+      (p.1.1.1,p.1.2.1,p.2.2,p.1.1.2.1)) targetFold_numbered (by numbered_fun)
+  let hx : PolyTWitness (fun p : RowInput × List Int × Nat =>
+      p.1.1.2.2.1.getD p.1.2.1 0) := by numbered_fun
+  let hy : PolyTWitness (fun p : RowInput × List Int × Nat =>
+      p.1.1.2.2.2.getD p.2.2 0) := by numbered_fun
+  let ha : PolyTWitness (fun p : RowInput × List Int × Nat => p.2.1) := by numbered_fun
+  exact PolyTWitness.comp update_numbered (PolyTWitness.prodMk ht (PolyTWitness.prodMk hx (PolyTWitness.prodMk hy ha)))
+
 theorem pairUpdate_poly :
     PolyT (fun p : RowInput × List Int × Nat =>
-      pairUpdate p.1.1 p.1.2.1 p.2.2 p.2.1) := by
-  have ht := PolyT.comp
-    (g := fun p : RowInput × List Int × Nat =>
-      (p.1.1.1,p.1.2.1,p.2.2,p.1.1.2.1)) targetFold_poly (by fun_prop)
-  have hx : PolyT (fun p : RowInput × List Int × Nat =>
-      p.1.1.2.2.1.getD p.1.2.1 0) := by fun_prop
-  have hy : PolyT (fun p : RowInput × List Int × Nat =>
-      p.1.1.2.2.2.getD p.2.2 0) := by fun_prop
-  have ha : PolyT (fun p : RowInput × List Int × Nat => p.2.1) := by fun_prop
-  exact PolyT.comp update_poly (PolyT.prodMk ht (PolyT.prodMk hx (PolyT.prodMk hy ha)))
+      pairUpdate p.1.1 p.1.2.1 p.2.2 p.2.1) := pairUpdate_numbered.toPolyT
 
 theorem pairUpdate_len (p : Context) (i j : Nat) (acc : List Int) :
     len (pairUpdate p i j acc) ≤ len acc + (len p + 2*len (0 : Int)) := by
@@ -96,20 +105,26 @@ theorem pairUpdate_len (p : Context) (i j : Nat) (acc : List Int) :
 def row (p : Context) (i : Nat) (acc : List Int) : List Int :=
   ((List.range p.2.2.2.length).reverse).foldl (fun a j => pairUpdate p i j a) acc
 
-theorem row_poly :
-    PolyT (fun p : RowInput => row p.1 p.2.1 p.2.2) := by
-  have hr : PolyT (fun p : RowInput => p.1.2.2.2) := by fun_prop
-  have hl := PolyT.reverse (PolyT.range (Unary.of_length hr))
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def row_numbered :
+    PolyTWitness (fun p : RowInput => row p.1 p.2.1 p.2.2) := by
+  let hr : PolyTWitness (fun p : RowInput => p.1.2.2.2) := by numbered_fun
+  let hl := PolyTWitness.reverse (PolyTWitness.range (PolyTWitness.unary_of_length hr))
   unfold row
-  refine PolyT.foldl_add
+  refine PolyTWitness.foldlAddBound
     (g := fun (p : RowInput) a j => pairUpdate p.1 p.2.1 j a)
-    hl (by fun_prop) pairUpdate_poly
-    ⟨fun n => n+2*len (0 : Int), PB.id'.add (PB.const _), ?_⟩
+    hl (by numbered_fun) pairUpdate_numbered
+    ⟨fun n => n+2*len (0 : Int), PBWitness.id'.add (PBWitness.const _), ?_⟩
   intro p a j hj
   have h := pairUpdate_len p.1 p.2.1 j a
   rcases p with ⟨p,i,acc⟩
   simp only [len_pair] at *
   exact h.trans (by omega)
+
+theorem row_poly :
+    PolyT (fun p : RowInput => row p.1 p.2.1 p.2.2) := row_numbered.toPolyT
 
 private theorem row_fold_len (p : Context) (i : Nat) (js : List Nat) (acc : List Int) :
     len (js.foldl (fun a j => pairUpdate p i j a) acc) ≤
@@ -137,18 +152,23 @@ def convolution (p : Context) : List Int :=
   ((List.range p.2.2.1.length).reverse).foldl (fun a i => row p i a)
     (p.2.2.1.map (fun _ => (0 : Int)))
 
-theorem convolution_poly : PolyT convolution := by
-  have hl : PolyT (fun p : Context => p.2.2.1) := by fun_prop
-  have hi := PolyT.reverse (PolyT.range (Unary.of_length hl))
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def convolution_numbered : PolyTWitness convolution := by
+  let hl : PolyTWitness (fun p : Context => p.2.2.1) := by numbered_fun
+  let hi := PolyTWitness.reverse (PolyTWitness.range (PolyTWitness.unary_of_length hl))
   unfold convolution
-  refine PolyT.foldl_add (g := fun (p : Context) a i => row p i a)
-    hi (by fun_prop) ?_
-    ⟨fun n => n*(n+2*len (0 : Int)), PB.id'.mul (PB.id'.add (PB.const _)), ?_⟩
-  · exact PolyT.comp
+  refine PolyTWitness.foldlAddBound (g := fun (p : Context) a i => row p i a)
+    hi (by numbered_fun) ?_
+    ⟨fun n => n*(n+2*len (0 : Int)), PBWitness.id'.mul (PBWitness.id'.add (PBWitness.const _)), ?_⟩
+  · exact PolyTWitness.comp
       (g := fun p : Context × List Int × Nat => (p.1,p.2.2,p.2.1))
-      row_poly (by fun_prop)
+      row_numbered (by numbered_fun)
   · intro p a i hi
     exact row_len p i a
+
+theorem convolution_poly : PolyT convolution := convolution_numbered.toPolyT
 
 /-- The actual radix-based convolution has the direct list coefficient semantics. -/
 theorem convolution_value (c a : Nat) (left right : List Int) :

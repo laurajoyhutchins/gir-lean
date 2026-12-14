@@ -1,22 +1,27 @@
 import GIR.Complexity.Representation.PolyTOwnedFold
 import ToTuring.Lib.List2
 import GIR.Algebra.ListCoefficients
+import GIR.Complexity.Composition.PolyTWitnessDerived
+import GIR.Complexity.Representation.PolyTSignedTotals
 
 /-! Typed signed readout of the contiguous owned suffix of the actual
 coefficient list. Direct refinement supplies the exact table shape. -/
 namespace GIR.Complexity.PolyTDenseReadout
 open Groundwork PolyTSignedTotals PolyTOwnedFold
 
-theorem accumulateCells_poly :
-    PolyT (fun p : List Int × SignedTotals => accumulateCells p.2 p.1) := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def accumulateCells_numbered :
+    PolyTWitness (fun p : List Int × SignedTotals => accumulateCells p.2 p.1) := by
   unfold accumulateCells
-  refine PolyT.foldl_add
+  refine PolyTWitness.foldlAddBound
     (g := fun (_ : List Int × SignedTotals) (a : SignedTotals) (z : Int) => a.addInt z)
-    (by fun_prop) (by fun_prop) ?_
-    ⟨fun n => n+4, PB.id'.add (PB.const 4), ?_⟩
-  · exact PolyT.comp
+    (by numbered_fun) (by numbered_fun) ?_
+    ⟨fun n => n+4, PBWitness.id'.add (PBWitness.const 4), ?_⟩
+  · exact PolyTWitness.comp
       (g := fun p : (List Int × SignedTotals) × SignedTotals × Int => (p.2.1,p.2.2))
-      addInt_poly (by fun_prop)
+      addInt_numbered (by numbered_fun)
   · intro p a z hz
     have hm := len_le_of_mem hz
     have hi : len p.1 ≤ len p := by
@@ -25,6 +30,9 @@ theorem accumulateCells_poly :
     have hs := addInt_len a z
     change len (a.addInt z) ≤ len a + (len p+4)
     omega
+
+theorem accumulateCells_poly :
+    PolyT (fun p : List Int × SignedTotals => accumulateCells p.2 p.1) := accumulateCells_numbered.toPolyT
 
 /-- Read only the final cap+1 entries, in increasing index order.
 No ownership flags, exponent keys or uncharged integer accumulation. -/
@@ -35,13 +43,19 @@ theorem ownedSuffix_value (cap : Nat) (xs : List Int) (a : SignedTotals) :
     (ownedSuffix cap xs a).value = a.value + (xs.drop (xs.length - (cap+1))).sum :=
   accumulateCells_value _ _
 
-theorem ownedSuffix_poly :
-    PolyT (fun p : Nat × List Int × SignedTotals => ownedSuffix p.1 p.2.1 p.2.2) := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def ownedSuffix_numbered :
+    PolyTWitness (fun p : Nat × List Int × SignedTotals => ownedSuffix p.1 p.2.1 p.2.2) := by
   unfold ownedSuffix
-  exact PolyT.comp
+  exact PolyTWitness.comp
     (g := fun p : Nat × List Int × SignedTotals =>
       (p.2.1.drop (p.2.1.length - (p.1+1)),p.2.2))
-    accumulateCells_poly (by fun_prop)
+    accumulateCells_numbered (by numbered_fun)
+
+theorem ownedSuffix_poly :
+    PolyT (fun p : Nat × List Int × SignedTotals => ownedSuffix p.1 p.2.1 p.2.2) := ownedSuffix_numbered.toPolyT
 
 open GIR.Algebra.OwnershipQuotient
 

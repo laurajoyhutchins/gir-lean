@@ -1,6 +1,6 @@
 import GIR.Complexity.Composition.PolyTContractionCompiler
-import GIR.Complexity.Composition.NumberedDenseProduct
-import GIR.Complexity.Composition.NumberedContractionTable
+import GIR.Complexity.Polynomial.PolyTDenseProduct
+import GIR.Complexity.Polynomial.PolyTContractionTable
 import GIR.Complexity.Geography.PolyTHintVector
 import GIR.Complexity.Composition.PolyTDenseTraversalCompiler
 
