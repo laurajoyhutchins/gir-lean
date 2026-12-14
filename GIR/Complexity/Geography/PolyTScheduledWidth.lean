@@ -1,5 +1,6 @@
 import GIR.Complexity.Geography.PolyTSlotAllocation
 import GIR.Complexity.Parameters.Scale
+import GIR.Complexity.Composition.NumberedParameterSchedule
 
 /-! Compute the coupled geographic parameters from the original ambient
 variable list. The explicit width is generated, not supplied by an oracle.
@@ -69,85 +70,9 @@ theorem universalK_unary {α : Type} [Enc α] {q : α → Nat} (hq : Unary q) :
   unfold universalK widthForGap
   exact Unary.mul hq hm
 
-/-- The search compiles to a fixed fold of log₂(L)+1 bisections.
-All intermediate endpoints are bounded by L+1; no candidate range is built. -/
-theorem scale_poly : PolyT (fun a : Ambient => scheduleScale a.length) := by
-  let L := fun a : Ambient => (a.length+2).log2
-  have hL : PolyT L := by unfold L; fun_prop
-  have hEnd : PolyT (fun a : Ambient => L a+1) := PolyT.add hL (PolyT.const 1)
-  have hRounds : Unary (fun a : Ambient => budgetSearchRounds (L a)) := by
-    apply Unary.of_le (g := fun a : Ambient => a.length+3)
-      (Unary.add (Unary.of_length PolyT.id') (Unary.const 3))
-      (PolyT.add (PolyT.log2' hL) (PolyT.const 1))
-    intro a
-    have h := Nat.log2_le_self (L a)
-    have hh := Nat.log2_le_self (a.length+2)
-    dsimp [L,budgetSearchRounds] at *
-    omega
-  have hList : PolyT (fun a : Ambient => List.replicate (budgetSearchRounds (L a)) ()) := hRounds
-  have hInit : PolyT (fun a : Ambient => ((0:Nat),L a+1)) :=
-    PolyT.prodMk (PolyT.const 0) hEnd
-  have hStep : PolyT (fun p : Ambient × (Nat × Nat) × Unit =>
-      budgetStep (ambientPlacementBudget (L p.1)) (L p.1) p.2.1) := by
-    let m := fun p : Ambient × (Nat × Nat) × Unit => min (L p.1) ((p.2.1.1+p.2.1.2)/2)
-    have hL' : Unary (fun p : Ambient × (Nat × Nat) × Unit => L p.1) := by
-      apply Unary.of_le (Unary.add (Unary.of_length (PolyT.id' : PolyT
-        (fun p : Ambient × (Nat × Nat) × Unit => p)).fst) (Unary.const 2))
-        (PolyT.comp hL PolyT.id'.fst)
-      intro p
-      exact Nat.log2_le_self _
-    have hm : Unary m := by
-      apply Unary.of_le hL' (by unfold m; fun_prop)
-      intro p
-      exact Nat.min_le_left _ _
-    have hg : Unary (fun p => (m p)^5) := by
-      simpa only [Nat.pow_succ,Nat.pow_zero,Nat.one_mul] using
-        Unary.mul (Unary.mul (Unary.mul (Unary.mul hm hm) hm) hm) hm
-    have hk := universalK_unary (Unary.mul (Unary.const 4) hg)
-    have hb : PolyT (fun p : Ambient × (Nat × Nat) × Unit =>
-        placementSlackExponent (m p)) :=
-      PolyT.add (PolyT.const 4) (PolyT.mul (PolyT.mul (PolyT.const 8) hk.poly)
-        (PolyT.add (PolyT.log2' hg.poly) (PolyT.const 1)))
-    have hfloor : PolyT (fun p : Ambient × (Nat × Nat) × Unit =>
-        placementBudgetFloor (m p)) :=
-      PolyT.add (PolyT.const 4) (PolyT.mul (PolyT.mul (PolyT.const 8)
-        (PolyT.mul (PolyT.const 4) hg.poly))
-        (PolyT.add (PolyT.log2' hg.poly) (PolyT.const 1)))
-    have hcap : PolyT (fun p : Ambient × (Nat × Nat) × Unit => L p.1/2+1) :=
-      PolyT.add (PolyT.div (PolyT.comp hL PolyT.id'.fst) (PolyT.const 2)) (PolyT.const 1)
-    have hbudget : PolyT (fun p : Ambient × (Nat × Nat) × Unit =>
-        ambientPlacementBudget (L p.1) (m p)) := by
-      unfold ambientPlacementBudget
-      fun_prop
-    have htest : PolyT (fun p : Ambient × (Nat × Nat) × Unit =>
-        decide (2*ambientPlacementBudget (L p.1) (m p) ≤ L p.1)) :=
-      PolyT.decide_le (PolyT.mul (PolyT.const 2) hbudget) (PolyT.comp hL PolyT.id'.fst)
-    unfold budgetStep
-    change PolyT (fun p : Ambient × (Nat × Nat) × Unit =>
-      if p.2.1.1+1 < p.2.1.2 then
-        if 2*ambientPlacementBudget (L p.1) (m p) ≤ L p.1 then
-          ((p.2.1.1+p.2.1.2)/2,p.2.1.2)
-        else (p.2.1.1,(p.2.1.1+p.2.1.2)/2)
-      else p.2.1)
-    fun_prop
-  obtain ⟨_,t,ht,_,_,hlen⟩ := hEnd.elim
-  have hFold : PolyT (fun a : Ambient =>
-      (List.replicate (budgetSearchRounds (L a)) ()).foldl
-        (fun p _ => budgetStep (ambientPlacementBudget (L a)) (L a) p) (0,L a+1)) := by
-    refine PolyT.foldl hList hInit hStep
-      ⟨fun n => t n+t n+2,(ht.add ht).add (PB.const 2),?_⟩
-    intro a k
-    let out := ((List.replicate (budgetSearchRounds (L a)) ()).take k).foldl
-      (fun p _ => budgetStep (ambientPlacementBudget (L a)) (L a) p) (0,L a+1)
-    have h := budgetFold_bounds (ambientPlacementBudget (L a)) (L a)
-      ((List.replicate (budgetSearchRounds (L a)) ()).take k) (0,L a+1) (by omega)
-    change 0 ≤ out.1 ∧ out.1 < out.2 ∧ out.2 ≤ L a+1 at h
-    have h₁ := (len_nat_mono (show out.1 ≤ L a+1 by omega)).trans (hlen a)
-    have h₂ := (len_nat_mono h.2.2).trans (hlen a)
-    change len out ≤ t (len a)+t (len a)+2
-    rw [len_pair]
-    omega
-  exact PolyT.max' (PolyT.const 3) hFold.fst
+/-- Compatibility projection of the shared numbered selector. -/
+theorem scale_poly : PolyT (fun a : Ambient => scheduleScale a.length) :=
+  GIR.Complexity.scale_numbered.witness.toPolyT
 
 theorem scale_unary : Unary (fun a : Ambient => scheduleScale a.length) := by
   apply Unary.of_le (g := fun a : Ambient => a.length+3)

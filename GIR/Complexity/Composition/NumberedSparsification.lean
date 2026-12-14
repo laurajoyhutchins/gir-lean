@@ -1,4 +1,5 @@
 import GIR.Complexity.Composition.NumberedWitnessListIndex
+import GIR.Complexity.Composition.NumberedParameterSchedule
 import GIR.Complexity.Composition.NumberedGIRCompiler
 
 /-! Numbered ports of the original width-three controller certificates.
@@ -141,14 +142,9 @@ open Groundwork PolyTScheduledWidth NumberedPolyTWitness
 
 set_option maxHeartbeats 600000 in
 set_option maxRecDepth 4096 in
-def scale_numbered : NumberedPolyTWitness (fun a : Ambient => scheduleScale a.length) :=
-  max' (const 3) (log2' (log2' (add (length id') (const 2))))
-
-set_option maxHeartbeats 600000 in
-set_option maxRecDepth 4096 in
 def sparsificationThreshold_numbered :
     NumberedPolyTWitness (fun a : Ambient => sparsificationThreshold a.length) := by
-  unfold sparsificationThreshold
+  unfold sparsificationThreshold sparsificationThresholdAt
   exact (mul (const 256) (mul scale_numbered scale_numbered)).congr
     (fun a => by simp [Nat.pow_two])
 

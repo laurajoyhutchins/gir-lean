@@ -30,7 +30,7 @@ def threshold_numbered : NumberedPolyTWitness threshold := by
     NumberedPolyTWitness.comp binomFromWidth_numbered (by numbered_fun)
   exact NumberedPolyTWitness.add (NumberedPolyTWitness.add (NumberedPolyTWitness.mul (NumberedPolyTWitness.const 3) hK)
     (NumberedPolyTWitness.mul (NumberedPolyTWitness.mul (NumberedPolyTWitness.const 3) (NumberedPolyTWitness.pow_const hK 2))
-      (NumberedPolyTWitness.add (NumberedPolyTWitness.add (NumberedPolyTWitness.add (NumberedPolyTWitness.const 1) hK) (NumberedPolyTWitness.pow_const hK 2)) (NumberedPolyTWitness.pow_const hK 3))))
+      (NumberedPolyTWitness.add (NumberedPolyTWitness.add (NumberedPolyTWitness.const 1) (NumberedPolyTWitness.mul (NumberedPolyTWitness.const 2) hK)) (NumberedPolyTWitness.mul (NumberedPolyTWitness.const 3) (NumberedPolyTWitness.pow_const hK 2)))))
     (NumberedPolyTWitness.mul (NumberedPolyTWitness.pow_const hK 2) hB)
 
 set_option maxHeartbeats 8000000 in
