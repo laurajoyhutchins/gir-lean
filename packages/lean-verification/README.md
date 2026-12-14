@@ -301,7 +301,10 @@ interactive probes and mutable result references have been removed. The
 `DeclarationProposal.lean` adapter opens the leading declaration lambdas
 in a common local context, invokes `propose`, and
 kernel-checks a helper and each specialized wrapper in a disposable
-environment. Direct references back to originals are rejected.
+environment. Transitive references back to originals are rejected, with a
+fail-closed dependency traversal budget. Each proposed replacement is
+also checked as a declaration at its original type and kind; its axiom
+set may not grow.
 
 ```sh
 python scripts/verify.py consolidation --propose --out candidates.json
@@ -312,14 +315,21 @@ The report supplies the helper type, value, wrappers and captured-parameter
 count, or a reason why the proposal was not verified. Exact matches now offer kernel-checked aliases to an earlier public safe
 representative (including universe-polymorphic definitions and theorem
 statements). Reuse may not add axiom dependencies. Same-module and backwards
-reuse are conservatively rejected until source ordering is established. The original anti-unifier supports monomorphic terms with a
-common constant-headed application, not arbitrary higher-order
-generalization; unsupported groups remain advisory. Private/opaque proof
-bodies, universe-polymorphic declarations, different telescope shapes and
-some groups with differing root applications may not be supported.
+reuse are conservatively rejected until source ordering is established. The typed anti-unifier supports explicit universe parameters, aligned by
+position, and dependent disagreement types. Captured local declarations
+are deduplicated and sorted by dependency order. The new typed-application
+index groups safe public declarations by normalized full type, universe
+arity, constant application head and application arity; unlike exact and
+local-constant shape groups it can find differing literals or subterms.
+Oversized buckets are deterministically divided into overlapping windows
+of at most eight declarations, with an oversized-bucket count in the
+report. It does not enumerate all subsets or guarantee completeness.
+The original restriction to common constant-headed applications remains;
+private/opaque bodies, incompatible telescopes, differing head constants
+and arbitrary higher-order generalization may not be supported.
 
 A verified expression-level proposal is not yet a verified source migration.
-Transitive dependencies, module imports, attributes, computability,
+Module imports, source ordering, attributes, computability,
 source re-elaboration, and affected-module qualification still matter.
 The optimizer's v0.16 source ranking is lexicographic (selector-normalized
 structural units, unnormalized parser units, synchronous frontend heartbeats).
