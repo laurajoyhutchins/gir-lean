@@ -87,25 +87,49 @@ PREPARED_MODULE = "GIR.Complexity.Composition.PolyTPreparedDimensions"
 RATE_MODULES = (
     "GIR.Complexity.Composition.PolyTScheduledResource",
     "GIR.Complexity.Parameters.SparsificationSchedule",
+    "GIR.Complexity.Composition.PolyTFinalTheorem",
 )
 RATE_SAMPLES = (1000, 1000000, 1000000000)
 PREPARED_PROBE = """import GIR.Complexity.Composition.PolyTPreparedDimensions
 import GIR.Complexity.Composition.PolyTScheduledResource
 import GIR.Complexity.Parameters.SparsificationSchedule
+import GIR.Complexity.Composition.PolyTFinalTheorem
+open GIR.Contract.V1
 open GIR.Complexity
+open GIR.Complexity.PolyTDFS
+open GIR.Complexity.PolyTFinalTheorem
 open GIR.Complexity.PolyTDenseTraversal
 example (E : Nat) :
     preparedTimeBound E ≤ preparedTimeCoefficient*(E+1)^preparedTimeDegree :=
   preparedTimeBound_le E
 #eval IO.println s!"GIR_PREPARED_RESOURCE {preparedTimeCoefficient} {preparedTimeDegree} {traversalLayers.length}"
-example (C : Nat) : SublinearExponent
-    (fun n => PolyTHintKeys.keyExponent n + 4 * structuralExponent C n) :=
-  sublinearExponent_add PolyTHintKeys.keyExponent_sublinear
-    (sublinearExponent_mul 4 (structuralExponent_sublinear C))
+example (C : Nat) : SublinearExponent (dimensionSeed C) :=
+  dimensionSeed_sublinear C
+example (C n : Nat) : dimensionSeed C n =
+    PolyTHintKeys.keyExponent n + 4*structuralExponent C n := rfl
+example (C n : Nat) : structuralExponent C n =
+    principal C n + GIR.Geography.schemeSlack (scheduleRate n) (scheduleWidth n) +
+      supportExponent C n := rfl
+example (H G : Nat → Nat) (h : counterExponentShape H G) :
+    ∃ p m b : Nat,
+      H = (fun n => sparseVisitExponent n +
+        max (p*PolyTHintKeys.keyExponent n)
+          (preparedTimeDegree*(m*dimensionSeed terminalDensityCoefficient n))) ∧
+      G = (fun n => max (p*PolyTHintKeys.keyExponent n)
+        (b*(m*dimensionSeed terminalDensityCoefficient n))) := h
+example :
+    ∃ (K d a c : Nat) (H G : Nat → Nat),
+      SublinearExponent H ∧ SublinearExponent G ∧ counterExponentShape H G ∧
+      ∀ F : CNF, width3 F →
+        HaltsWithin theMachine (encodeCNF F) (encodeAnswer (cnfCount F))
+          (a*(K+1)^(c+1)*(F.n+(encodeCNF F).length+3)^((d+1)*(c+1))*
+            2^(H F.n+c*G F.n)) :=
+  theMachine_rate_envelope
+#eval IO.println s!"GIR_RATE_DENSITY {terminalDensityCoefficient}"
 example : SublinearExponent sparseVisitExponent := sparseVisitExponent_sublinear
 #eval do
   for n in ([1000, 1000000, 1000000000] : List Nat) do
-    IO.println s!"GIR_RATE_COMPONENT {n} {scheduleScale n} {sparseVisitExponent n} {PolyTHintKeys.keyExponent n} {supportWidth n}"
+    IO.println s!"GIR_RATE_COMPONENT {n} {scheduleScale n} {sparseVisitExponent n} {PolyTHintKeys.keyExponent n} {supportWidth n} {principal terminalDensityCoefficient n} {supportExponent terminalDensityCoefficient n}"
 """
 
 
@@ -121,6 +145,16 @@ def parse_prepared_profile(output):
     return {"coefficient": coefficient, "degree": degree, "cursor_layers": layers}
 
 
+def parse_rate_density(output):
+    rows = [line for line in output.splitlines() if line.startswith("GIR_RATE_DENSITY ")]
+    if len(rows) != 1:
+        raise ValueError("expected exactly one Lean rate density record")
+    match = re.fullmatch(r"GIR_RATE_DENSITY ([0-9]+)", rows[0])
+    if not match or int(match[1]) == 0:
+        raise ValueError("invalid Lean density coefficient")
+    return int(match[1])
+
+
 def parse_rate_components(output):
     """Exact Lean exponent samples; do not materialize exponential slack."""
     samples = {}
@@ -128,10 +162,10 @@ def parse_rate_components(output):
         if not line.startswith("GIR_RATE_COMPONENT "):
             continue
         match = re.fullmatch(
-            r"GIR_RATE_COMPONENT ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+)", line)
+            r"GIR_RATE_COMPONENT ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+)", line)
         if not match:
             raise ValueError("malformed Lean rate component record")
-        n, scale, sparse, keys, support_width = map(int, match.groups())
+        n, scale, sparse, keys, support_width, principal, support = map(int, match.groups())
         if n not in RATE_SAMPLES or n in samples or scale < 3:
             raise ValueError("invalid or duplicate Lean rate sample")
         samples[n] = {
@@ -139,28 +173,78 @@ def parse_rate_components(output):
             "sparsification_visit_rate": {"numerator": sparse, "denominator": n},
             "retrieval_key_exponent_rate": {"numerator": keys, "denominator": n},
             "support_width": support_width,
+            "principal_rate": {"numerator": principal, "denominator": n},
+            "dense_support_rate": {"numerator": support, "denominator": n},
         }
     if set(samples) != set(RATE_SAMPLES):
         raise ValueError("missing Lean rate component samples")
     return [samples[n] for n in RATE_SAMPLES]
 
 
-def effective_rate_profile(samples):
+# These are reviewed asymptotic upper envelopes of the primitive allowances,
+# normalized by n. Sum, max and multiplication by fixed coefficients preserve
+# the slowest-decaying upper order. The ranking is not a tight runtime bound.
+RATE_ORDERS = {
+    "principal": (3, "O(log(s)/s)"),
+    "sparsification": (2, "O(1/s)"),
+    "placement_slack": (1, "n^(-1+o(1))"),
+    "dense_support": (1, "n^(-1+o(1))"),
+    "retrieval_keys": (1, "n^(-1+o(1))"),
+}
+
+
+def exponent_order(expr):
+    """Propagate a reviewed primitive upper order through a resource expression."""
+    if isinstance(expr, str):
+        rank, order = RATE_ORDERS[expr]
+        return rank, order, {expr}
+    op, *children = expr
+    if op not in ("sum", "max", "fixed_scale") or not children:
+        raise ValueError("unsupported exponent expression")
+    if op == "fixed_scale" and len(children) != 1:
+        raise ValueError("fixed scaling must have one exponent argument")
+    results = [exponent_order(child) for child in children]
+    rank = max(item[0] for item in results)
+    dominant = [item for item in results if item[0] == rank]
+    return rank, dominant[0][1], set().union(*(item[2] for item in dominant))
+
+
+def effective_rate_profile(samples, density, time_degree):
+    seed = ("sum", "retrieval_keys",
+            ("fixed_scale", ("sum", "principal", "placement_slack", "dense_support")))
+    prep = ("fixed_scale", "retrieval_keys")
+    dense = ("fixed_scale", ("fixed_scale", seed))
+    time = ("sum", "sparsification", ("max", prep, dense))
+    space = ("max", prep, dense)
+    compiled = ("sum", time, ("fixed_scale", space))
+    _, order, dominant = exponent_order(compiled)
     return {
-        "status": "partial_exponent_components",
+        "status": "symbolic_machine_envelope",
+        "certificate": "GIR.Complexity.PolyTFinalTheorem.theMachine_rate_envelope",
         "normalization": "base-2 exponent per declared variable, n > 0",
         "polynomial_input_factor": "excluded",
         "sparsification_visit_rate": "sparseVisitExponent(n)/n",
         "physical_dimension_seed_rate": "(keyExponent(n)+4*structuralExponent(C,n))/n",
         "structural_rate": "(principal(C,n)+schemeSlack(scheduleRate(n),scheduleWidth(n))+supportExponent(C,n))/n",
-        "density_constant": None,
-        "typed_time_rate": None,
-        "typed_state_size_rate": None,
-        "compiled_time_rate": None,
+        "density_constant": density,
+        "prepared_time_degree": time_degree,
+        "existential_fixed_coefficients": ["p", "m", "b", "c"],
+        "typed_time_rate": "(sparseVisitExponent(n)+max(p*keyExponent(n),t*m*dimensionSeed(C,n)))/n",
+        "typed_state_size_rate": "max(p*keyExponent(n),b*m*dimensionSeed(C,n))/n",
+        "compiled_time_rate": "(H(n)+c*G(n))/n",
+        "numeric_compiled_time_rate": None,
+        "asymptotic_upper_rate": {
+            "status": "derived_from_reviewed_primitive_orders",
+            "scale": "s = max(3, floor(log2(log2(n+2))))",
+            "order": order,
+            "dominant_upper_envelope_components": sorted(dominant),
+            "not_a_new_kernel_asymptotic_theorem": True,
+        },
         "samples": samples,
-        "note": "Samples are exponent allowances, not timings or the full algorithm rate. "
-                "The physical seed is not the final exponent; density and polynomial "
-                "composition/compiler witnesses are not extracted. Slack is not evaluated.",
+        "note": "The Lean probe checks the symbolic envelope for the actual chosen machine. "
+                "The asymptotic classification is a source-level upper-bound derivation. "
+                "Samples are exact component allowances, not timings. "
+                "Fixed existential coefficients and the enormous slack are not evaluated.",
     }
 
 
@@ -178,7 +262,8 @@ def query_prepared(env=None):
         command = ["lean", str(path)] if env is not None else ["lake", "env", "lean", str(path)]
         output = subprocess.check_output(command, cwd=ROOT, text=True, env=env)
     return {**parse_prepared_profile(output),
-            "rate_samples": parse_rate_components(output)}
+            "rate_samples": parse_rate_components(output),
+            "rate_density": parse_rate_density(output)}
 
 
 def prepared_report(revision, values, qualification):
@@ -189,8 +274,9 @@ def prepared_report(revision, values, qualification):
             "qualification": qualification,
             "input": "E = physical dimension allowance",
             "form": "coefficient*(E+1)^degree",
-            **{k: v for k, v in values.items() if k != "rate_samples"},
-            "effective_rate": effective_rate_profile(values["rate_samples"]),
+            **{k: v for k, v in values.items() if k not in ("rate_samples", "rate_density")},
+            "effective_rate": effective_rate_profile(values["rate_samples"],
+                                                      values["rate_density"], values["degree"]),
             "typed_space": {"status": "existential_witness_not_extracted"},
             "compiled_time": {"status": "not_derived_by_this_query"},
             "compiled_space": {"status": "not_derived_by_this_query"}}

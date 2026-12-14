@@ -107,24 +107,33 @@ separately or infer an independent compiled space bound.
 
 ## Effective exponential rate
 
-The report now separates the base-2 exponent per original declared variable
-from the polynomial in the encoded input length. For n > 0, the symbolic
-compiled rate is (H(n)+c G(n))/n. This is an upper-envelope rate, not an
-empirical runtime slope. Stale source snapshots suppress the symbolic rate.
+The report separates the base-2 exponent per original declared variable
+from the polynomial in encoded input length. The symbolic compiled rate is
+(H(n)+c G(n))/n. It is an upper-envelope rate, not an empirical slope.
+The live derive/replay probe checks `theMachine_rate_envelope`, which retains
+the actual exponent shapes of the same counter through preparation,
+dense contraction, DFS and machine lowering. The existing acceptance theorem
+and program are unchanged. In the notation below C is the actual terminal
+density coefficient, t is the prepared time degree, and p,m,b,c are fixed
+existential coefficients of the mathematical resource proof.
 
-The derive and incremental-replay reports also query Lean for exact
-sparsification-visit and retrieval-key exponent samples at the selected
-ambient sizes. These are exact numerator/denominator pairs, not floating
-point estimates. The same probe typechecks the sublinearity of the physical
-dimension seed and sparse visit exponent. The physical seed is
+    J(n) = keyExponent(n) + 4*structuralExponent(C,n)
+    H(n) = sparseVisitExponent(n) + max(p*keyExponent(n), t*m*J(n))
+    G(n) = max(p*keyExponent(n), b*m*J(n))
+    compiled exponent = H(n)+c*G(n)
 
-    keyExponent(n) + 4*structuralExponent(C,n).
+The probe evaluates C, t, and exact rational samples of the sparse, key,
+principal and support exponent allowances. It checks the shape equalities
+against Lean, and binds the final theorem's transitive replay key. The
+placement slack is not materialized: the integer may be too large even
+to represent. Numeric full-machine rates remain unavailable until p,m,b,c
+are made data-valued rather than existential proof witnesses.
 
-Its current dominant asymptotic upper-envelope contribution is
-O(log(s)/s), where s = max(3, floor(log2(log2(n+2)))).
-This is a source-level asymptotic derivation, not a new Lean theorem about
-the speed of convergence. Do not evaluate the enormous scheme slack merely
-to report its rate. The samples omit slack and are not a complete rate.
-The actual density constant and all composition and compiler multipliers
-must be recovered before a numerical compiled rate is published.
-Incremental reports bind both extra resource-module replay keys.
+For the current schedule s = max(3, floor(log2(log2(n+2)))), the reviewed
+primitive normalized upper orders are O(log(s)/s) for the principal
+allowance, O(1/s) for sparsification, and n^(-1+o(1)) for each of the key,
+support and slack terms. The reporter propagates those orders through
+sum, max and fixed scaling, retaining the largest upper order. This is a
+source-level classification, not a new kernel theorem about the speed of
+convergence and not a tight lower bound. The prepared and compiled time
+exponents are different; the space exponent does not include DFS visits.

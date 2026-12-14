@@ -5,9 +5,10 @@ from girtools import complexity as c
 
 
 RATE_OUTPUT = ("GIR_PREPARED_RESOURCE 17 3 2\n"
-               "GIR_RATE_COMPONENT 1000 3 11 200 300\n"
-               "GIR_RATE_COMPONENT 1000000 4 22 400 500\n"
-               "GIR_RATE_COMPONENT 1000000000 4 33 600 700\n")
+               "GIR_RATE_DENSITY 262144\n"
+               "GIR_RATE_COMPONENT 1000 3 11 200 300 400 500\n"
+               "GIR_RATE_COMPONENT 1000000 4 22 400 500 600 700\n"
+               "GIR_RATE_COMPONENT 1000000000 4 33 600 700 800 900\n")
 
 
 def review(**axes):
@@ -86,11 +87,29 @@ class ComplexityPolicyTests(unittest.TestCase):
 
     def test_effective_rate_samples(self):
         samples = c.parse_rate_components(RATE_OUTPUT)
-        profile = c.effective_rate_profile(samples)
+        profile = c.effective_rate_profile(samples, c.parse_rate_density(RATE_OUTPUT), 3)
         self.assertEqual(samples[0]["sparsification_visit_rate"],
                          {"numerator": 11, "denominator": 1000})
-        self.assertIsNone(profile["compiled_time_rate"])
-        self.assertIsNone(profile["density_constant"])
+        self.assertIsNone(profile["numeric_compiled_time_rate"])
+        self.assertEqual(profile["density_constant"], 262144)
+        self.assertEqual(profile["asymptotic_upper_rate"]["order"], "O(log(s)/s)")
+        self.assertEqual(profile["asymptotic_upper_rate"]["dominant_upper_envelope_components"],
+                         ["principal"])
+        self.assertEqual(samples[0]["principal_rate"],
+                         {"numerator": 400, "denominator": 1000})
+
+    def test_density_fail_closed(self):
+        for output in ("", "GIR_RATE_DENSITY 0", RATE_OUTPUT + RATE_OUTPUT):
+            with self.subTest(output=output), self.assertRaises(ValueError):
+                c.parse_rate_density(output)
+
+    def test_exponent_order_composition(self):
+        self.assertEqual(c.exponent_order(("max", "retrieval_keys", "sparsification"))[2],
+                         {"sparsification"})
+        self.assertEqual(c.exponent_order(("sum", "retrieval_keys", "dense_support"))[2],
+                         {"retrieval_keys", "dense_support"})
+        with self.assertRaises(ValueError):
+            c.exponent_order(("fixed_scale", "principal", "sparsification"))
 
     def test_rate_samples_fail_closed(self):
         for output in ("", RATE_OUTPUT + RATE_OUTPUT,
