@@ -25,7 +25,7 @@ def load_workspace(root):
         raise RuntimeError("expected one pinned Lake shared library")
     with tempfile.TemporaryDirectory(prefix="lean-lake-workspace-") as tmp:
         output = Path(tmp) / "workspace.json"
-        result = subprocess.run(["lake", "env", "lean", "--load-dynlib=" + str(available[0]),
+        result = subprocess.run(["lean", "--load-dynlib=" + str(available[0]),
                                  "--run", str(helper), str(output)], cwd=root,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         if result.returncode:
