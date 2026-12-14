@@ -104,12 +104,8 @@ def selectedBranch (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool) (z
 theorem chosenFactors_zip (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool) (ins : List (I × Bool)) :
     chosenFactors (ins.map fun z => unsatisfiedBranches s eta axis z.1 x) (ins.map Prod.snd) =
       ins.map (selectedBranch s eta axis x) := by
-  induction ins with
-  | nil => rfl
-  | cons z zs ih =>
-    unfold chosenFactors at ih
-    simp only [List.map_cons,chosenFactors,List.zipWith_cons_cons,selectedBranch]
-    rw [ih]
+  rw [chosenFactors, List.zipWith_map, List.zipWith_self]
+  rfl
 
 theorem selectedLocal_width (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (x : Nat → Bool) (z : I × Bool)
