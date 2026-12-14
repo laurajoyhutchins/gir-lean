@@ -8,7 +8,7 @@ Changes: retain the supplied fragments rather than existentially select
 them; reuse terminalLoop_within, result reader and Boolean lowering.
 -/
 import GIR.Complexity.Composition.LabelCode
-import GIR.Complexity.Composition.NumberedPolyTWitness
+import GIR.Complexity.Composition.PolyTWitnessCases
 import GIR.Complexity.Composition.PolyTFrozenLowering
 import GIR.Complexity.Composition.PolyTContractCounter
 
@@ -29,7 +29,7 @@ structure Witness (M : Stepped Word Word) where
 
 /-- Derive the completion marker from the same numbered result witness.
 The four-fragment host interface is assembled without another compiler proof. -/
-def Witness.ofNumbered {M : Stepped Word Word} (w : NumberedStepped M) :
+def Witness.ofNumbered {M : Stepped Word Word} (w : IsPolyTWitness M) :
     Witness M := by
   letI : Enc M.σ := w.enc
   let marker : PolyTWitness (terminalMarker M).out :=
@@ -348,23 +348,23 @@ theorem wordCounter_accepts (w : Witness (wordCounter.mapOut answer)) :
 
 /-- The final acceptance theorem for a numbered certificate of the original
 Nat-valued typed counter and a numbered certificate of canonical readout. -/
-theorem accepts_numbered_counter (w : NumberedStepped wordCounter)
-    (out : NumberedPolyTWitness answer) :
+theorem accepts_numbered_counter (w : IsPolyTWitness wordCounter)
+    (out : PolyTWitness answer) :
     Accepts (program (Witness.ofNumbered (w.mapOut out))) :=
   wordCounter_accepts (Witness.ofNumbered (w.mapOut out))
 
 section Dispatch
 
 open GIR.Complexity.ContractInput GIR.Complexity.RawCounter PolyTDFS
-open NumberedPolyTWitness
+open PolyTWitness
 
 /-- The existing wordCounter dispatch, with data-valued branch certificates.
 This is the same input parser, state sum, transition and output as the
 original wordCounterCompiler, not a second counter. -/
 def wordCounterNumbered
-    (concrete : NumberedStepped sparsifiedCounter) (fallback : NumberedStepped wide)
-    (entryW : NumberedPolyTWitness entry) (parseW : NumberedPolyTWitness parse)
-    (narrowW : NumberedPolyTWitness narrow) : NumberedStepped wordCounter := by
+    (concrete : IsPolyTWitness sparsifiedCounter) (fallback : IsPolyTWitness wide)
+    (entryW : PolyTWitness entry) (parseW : PolyTWitness parse)
+    (narrowW : PolyTWitness narrow) : IsPolyTWitness wordCounter := by
   letI : Enc sparsifiedCounter.σ := concrete.enc
   letI : Carried sparsifiedCounter.σ := concrete.carried
   letI : Enc wide.σ := fallback.enc
@@ -375,19 +375,19 @@ def wordCounterNumbered
   letI : Carried wordCounter.σ := inferInstanceAs (Carried (sparsifiedCounter.σ ⊕ WideState))
   refine { enc := inferInstance, carried := inferInstance, init := ?_, step := ?_, out := ?_ }
   · let hi := comp concrete.init entryW
-    let hw : NumberedPolyTWitness (fun w : Word => (wide.init (parse w) : WideState)) :=
+    let hw : PolyTWitness (fun w : Word => (wide.init (parse w) : WideState)) :=
       comp fallback.init parseW
-    let hn : NumberedPolyTWitness (fun w : Word => narrow (parse w)) := comp narrowW parseW
-    change NumberedPolyTWitness (fun w : Word =>
+    let hn : PolyTWitness (fun w : Word => narrow (parse w)) := comp narrowW parseW
+    change PolyTWitness (fun w : Word =>
       if narrow (parse w) then (Sum.inl (sparsifiedCounter.init (entry w)) : sparsifiedCounter.σ ⊕ WideState)
       else .inr (wide.init (parse w)))
     exact (cond' hn (inl' hi) (inr' hw)).congr
       (fun w => by cases narrow (parse w) <;> rfl)
-  · change NumberedPolyTWitness (fun s : sparsifiedCounter.σ ⊕ WideState =>
+  · change PolyTWitness (fun s : sparsifiedCounter.σ ⊕ WideState =>
       s.elim (fun a => (Sum.inl (sparsifiedCounter.step a) : sparsifiedCounter.σ ⊕ WideState))
         (fun b => .inr (wide.step b)))
     exact sumCore (inl' concrete.step) (inr' fallback.step)
-  · change NumberedPolyTWitness (fun s : sparsifiedCounter.σ ⊕ WideState =>
+  · change PolyTWitness (fun s : sparsifiedCounter.σ ⊕ WideState =>
       s.elim sparsifiedCounter.out wide.out)
     exact sumCore concrete.out fallback.out
 
