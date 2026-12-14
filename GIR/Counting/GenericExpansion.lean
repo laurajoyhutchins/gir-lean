@@ -1,6 +1,7 @@
 import GIR.Algebra.CoefficientAlgebra
 import GIR.Counting.SchemeCounter
 import GIR.Foundations.FiniteSums
+import GIR.Foundations.FiniteEnumeration
 
 open GIR.Scheme
 
@@ -46,6 +47,21 @@ theorem observe_fold_mul (w : Exponent → Int) (ps : List Poly) (acc : Poly) :
 def expandProducts (acc : Poly) : List (List Poly) → List Poly
   | [] => [acc]
   | dom::rest => dom.flatMap fun q => expandProducts (mul acc q) rest
+
+/-- Label the expanded products by the actual tuple of chosen words. -/
+theorem expandProducts_choices (cs : List α) (dom : α → List β)
+    (f : α → β → Poly) (acc : Poly) :
+    expandProducts acc (cs.map fun c => (dom c).map (f c)) =
+      (GIR.cartesianWords (cs.map dom)).map
+        (fun bs => (List.zipWith f cs bs).foldl mul acc) := by
+  induction cs generalizing acc with
+  | nil => rfl
+  | cons c cs ih =>
+    simp only [List.map_cons,expandProducts,GIR.cartesianWords,List.flatMap_map,List.map_flatMap]
+    apply congrArg (fun g => (dom c).flatMap g)
+    funext b
+    rw [ih,List.map_map]
+    rfl
 
 theorem observe_product_expansion (w : Exponent → Int)
     (ds : List (List Poly)) (acc : Poly) :
@@ -149,6 +165,7 @@ theorem schemeContract_cartesian (s : Scheme I H) (eta gamma : H) (axis cap : Na
 #print axioms observe_sumPolys
 #print axioms observe_mul_sum
 #print axioms observe_fold_mul
+#print axioms expandProducts_choices
 #print axioms observe_product_expansion
 #print axioms schemeClusterSum_expansion
 #print axioms schemeContract_cartesian
