@@ -6,6 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 -/
 import ToTuring.PolyT
 import GIR.Complexity.Composition.DeferredFragment
+import GIR.Foundations.ResourceFold
 
 /-! The computational fields of these structures are ordinary data. There is
 intentionally no constructor from a bare PB or PolyT proof to a witness.
@@ -16,8 +17,8 @@ open TM
 /-- Independent coefficient and degree. Keep the numerical data delayed
 so that obtaining a fragment does not normalize its resource bound. -/
 structure PBWitness (t : Nat → Nat) where
-  parameters : Unit → Nat × Nat
-  le_separate : ∀ n, t n ≤ (parameters ()).1 * (n+1) ^ (parameters ()).2
+  parameters : Unit → GIR.PolynomialEnvelope
+  le_separate : ∀ n, t n ≤ (parameters ()).eval (n+1)
 
 namespace PBWitness
 variable {t s : Nat → Nat}
@@ -79,22 +80,22 @@ def canonical (c : Unit → Nat) : PBWitness (fun n => c () * (n + 1) ^ c ()) :=
 end PBWitness
 
 /-- The monomial represented by delayed independent polynomial parameters. -/
-def resourceMonomial (p : Unit → Nat × Nat) (n : Nat) : Nat :=
-  (p ()).1*(n+1)^(p ()).2
+def resourceMonomial (p : Unit → GIR.PolynomialEnvelope) (n : Nat) : Nat :=
+  (p ()).eval (n+1)
 
-theorem resourceMonomial_mono (p : Unit → Nat × Nat) :
+theorem resourceMonomial_mono (p : Unit → GIR.PolynomialEnvelope) :
     Monotone (resourceMonomial p) :=
   fun _ _ h => Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (Nat.succ_le_succ h) _)
 
-def resourceMonomial_witness (p : Unit → Nat × Nat) : PBWitness (resourceMonomial p) :=
+def resourceMonomial_witness (p : Unit → GIR.PolynomialEnvelope) : PBWitness (resourceMonomial p) :=
   ⟨p,fun _ => le_rfl⟩
 
 /-- A fixed fragment with independent time and returned-length certificates.
 Only conversion to propositional PolyT uses the old common exponent. -/
 structure PolyTWitness {α β : Type} [Enc α] [Enc β] (f : α → β) where
   deferred : DeferredFrag (fun _ : Stk => Sym) (Option Sym)
-  timeParameters : Unit → Nat × Nat
-  outputParameters : Unit → Nat × Nat
+  timeParameters : Unit → GIR.PolynomialEnvelope
+  outputParameters : Unit → GIR.PolynomialEnvelope
   runsSeparate : ∀ (x : α) (M A B N : List Sym),
     deferred.force.Within (st (wd x ++ M) A B N) (resourceMonomial timeParameters (len x))
       (st (wd (f x) ++ M) A B N)
@@ -110,7 +111,7 @@ def timePolynomial (w : PolyTWitness f) : PBWitness w.timeBound :=
 def outputPolynomial (w : PolyTWitness f) : PBWitness w.outputBound :=
   resourceMonomial_witness w.outputParameters
 
-def commonParameters (w : PolyTWitness f) : Unit → Nat × Nat :=
+def commonParameters (w : PolyTWitness f) : Unit → GIR.PolynomialEnvelope :=
   fun _ => (max (w.timeParameters ()).1 (w.outputParameters ()).1,
     max (w.timeParameters ()).2 (w.outputParameters ()).2)
 

@@ -1,4 +1,5 @@
 import GIR.Complexity.Asymptotics.UniformGrowth
+import GIR.Foundations.ResourceFold
 import StepMachines.Prog.Stepped
 
 namespace GIR.Complexity
@@ -12,7 +13,7 @@ abbrev UniformSubexponentialResources
     (property : (Nat → Nat → Nat) → Prop) : Prop :=
   ∃ K d : Nat, ∃ H : Nat → Nat,
     SublinearExponent H ∧
-    property (fun n inputBase => K * inputBase^d * 2^(H n))
+    property (PolynomialEnvelope.exponential (K,d) H)
 
 /-- One successful run, with independently bounded step count and
 reachable-state size. Both allowances certify the same execution. -/
@@ -58,8 +59,8 @@ abbrev UniformSubexponentialTimeSpace
     (property : (Nat → Nat → Nat) → (Nat → Nat → Nat) → Prop) : Prop :=
   ∃ K d : Nat, ∃ H G : Nat → Nat,
     SublinearExponent H ∧ SublinearExponent G ∧
-    property (fun n inputBase => K * inputBase^d * 2^(H n))
-      (fun n inputBase => K * inputBase^d * 2^(G n))
+    property (PolynomialEnvelope.exponential (K,d) H)
+      (PolynomialEnvelope.exponential (K,d) G)
 
 abbrev ExactSubexponentialTimeSpaceOn {ι α β : Type} (M : Stepped α β)
     (domain : ι → Prop) (encode : ι → α) (answer : ι → β)
