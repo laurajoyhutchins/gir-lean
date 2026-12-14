@@ -1,6 +1,7 @@
 import GIR.Counting.MarkedExpansion
 import GIR.Scheme.Validity
 import GIR.Counting.DegreeAccounting
+import GIR.Algebra.FixedPolynomial
 
 open GIR.Scheme
 
@@ -11,39 +12,18 @@ The operations below are the existing executable sparse polynomial operations. -
 namespace GIR.Counting.MarkedExpansion
 open GIR.RobustRetrieval
 
-private theorem zip_zero (e : Exponent) (u : Nat) (h : e.length = u) :
-    List.zipWith (·+·) (List.replicate u 0) e = e := by
-  subst u
-  induction e with
-  | nil => rfl
-  | cons a es ih => simp [List.replicate_succ,ih]
-
-private theorem observe_on_support (p : Poly) (f g : Exponent → Int)
-    (h : ∀ t ∈ p, f t.1 = g t.1) : observe f p = observe g p := by
-  unfold observe
-  congr 1
-  apply List.map_congr_left
-  intro t ht
-  obtain ⟨e,c⟩ := t
-  change c * f e = c * g e
-  rw [h (e,c) ht]
-
+/-- Compatibility with the existing raw-polynomial statements, now
+obtained from the unit law of the fixed-width semantic algebra. -/
 theorem one_mul_equiv_of_width (u : Nat) (p : Poly) (hp : WidthOK u p) :
     PolyEq (mul (scalar u 1) p) p := by
-  intro w
-  rw [observe_mul,observe_scalar,Int.one_mul]
-  apply observe_on_support
-  intro t ht
-  rw [zip_zero t.1 u (hp t ht)]
+  apply (FixedPolynomial.ofPoly_eq_iff _ _ (width_mul u _ _ (width_scalar u 1) hp) hp).mp
+  rw [FixedPolynomial.ofPoly_mul]
+  change (1 : FixedPolynomial u) * FixedPolynomial.ofPoly p hp = FixedPolynomial.ofPoly p hp
+  exact one_mul _
 
 theorem negOne_mul_equiv_neg_of_width (u : Nat) (p : Poly) (hp : WidthOK u p) :
-    PolyEq (mul (scalar u (-1)) p) (neg p) := by
-  intro w
-  rw [observe_mul,observe_scalar,observe_neg,Int.neg_mul,Int.one_mul]
-  congr 1
-  apply observe_on_support
-  intro t ht
-  rw [zip_zero t.1 u (hp t ht)]
+    PolyEq (mul (scalar u (-1)) p) (neg p) :=
+  FixedPolynomial.raw_negOne_mul p hp
 
 def combinedFactor (p : Poly × Option Poly) : Poly :=
   match p.2 with
