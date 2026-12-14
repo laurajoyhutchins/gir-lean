@@ -401,7 +401,15 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
     if args.qualify_compilation:
         from .workspace import ResolvedWorkspace, resolve_workspace
         if not isinstance(project, ResolvedWorkspace):
-            project = resolve_workspace(project)
+            # The generic source-replay policy still uses configured strict
+            # options; the compiled transaction must enforce those options.
+            expected_options = {name: set(mod.options) for name, mod in project.modules.items()}
+            def check_options(name, owner, options):
+                if name not in expected_options or expected_options[name] != set(options):
+                    raise ValueError("Lake qualification option policy: " + name)
+            project = resolve_workspace(root, manifest,
+                {mod.path.relative_to(root).as_posix() for mod in project.modules.values()},
+                check_options=check_options)
     trace = QualificationTrace()
     planner = Path(__file__).resolve().parent / "lean/ReplayPlan.lean"
     obligations = Obligations(directory=args.cache, evidence_from=args.evidence_from,
