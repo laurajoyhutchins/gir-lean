@@ -9,7 +9,8 @@ them; reuse terminalLoop_within, result reader and Boolean lowering.
 -/
 import GIR.Complexity.Composition.LabelCode
 import GIR.Complexity.Composition.NumberedPolyTWitness
-import GIR.Complexity.Composition.PolyTFinalTheorem
+import GIR.Complexity.Composition.PolyTFrozenLowering
+import GIR.Complexity.Composition.PolyTContractCounter
 
 namespace GIR.Complexity.ConstructiveHost
 open Groundwork Groundwork.TM Groundwork.Host Turing GIR.Contract.V1 Stepped
