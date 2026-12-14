@@ -87,9 +87,17 @@ def available_memory_mib(proc=Path("/proc"), cgroup=Path("/sys/fs/cgroup")):
     return min(limits) // MIB if limits else None
 
 
-def memory_budget(available, reserve, initial):
-    # Unknown platforms deliberately run serially rather than assuming RAM.
-    return initial if available is None else max(1, available - reserve)
+def memory_budget(available, reserve):
+    # No detected memory: serial admission with a sentinel budget, not an
+    # invented RAM estimate. The oversized-single-module rule still applies.
+    return 1 if available is None else max(1, available - reserve)
+
+
+def initial_worker_memory(budget, jobs):
+    """Divide the detected, bounded budget across available worker slots."""
+    if jobs < 1 or budget < 1:
+        raise ValueError("invalid replay resource budget")
+    return max(1, budget // jobs)
 
 
 @dataclass(frozen=True)

@@ -2,7 +2,7 @@
 [replay]
 # Standard public GitHub Ubuntu runner: 4 vCPUs; local overrides allowed.
 jobs = 4
-memory_per_worker_mib = 3072 # initial estimate before measured replay costs
+# Project-selected safety margin, not a GitHub allocation.
 memory_reserve_mib = 2048
 history_limit = 1024
 incremental_history_limit = 0

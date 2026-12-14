@@ -20,7 +20,8 @@ from .axioms import validate as validate_axioms
 from .replay_cache import ReplayCache, snapshot
 from .config import get, replay_jobs
 from .resources import (Cost, PROFILE_NAME, ResourcePlan, available_memory_mib,
-                        bounded_memory, cpu_capacity, memory_budget, read_costs, write_costs)
+                        bounded_memory, cpu_capacity, initial_worker_memory, memory_budget,
+                        read_costs, write_costs)
 
 BAD = re.compile(r"sorryAx|declaration uses .sorry.|PANIC|invalid index")
 
@@ -151,12 +152,12 @@ def main(default_cache=None, *, incremental=False):
         print(f"Replay plan: {len(cache.missing)} fresh / {len(cache.valid)} reused / {len(order)} total", flush=True)
     profile_path = args.cache / PROFILE_NAME if args.cache else None
     costs = read_costs(profile_path, graph)
-    initial = get("replay", "memory_per_worker_mib")
     available = bounded_memory(available_memory_mib())
     reserve = get("replay", "memory_reserve_mib")
-    budget = memory_budget(available, reserve, initial)
+    budget = memory_budget(available, reserve)
     if available is None:
         jobs = 1  # do not assume the advertised memory is currently available
+    initial = initial_worker_memory(budget, jobs)
     plan = ResourcePlan(budget, initial, costs, cache.valid if cache else ())
     durations = build_timings(os.environ.get("GIR_BUILD_LOG"))
     durations.update({name: cost.seconds for name, cost in costs.items()})

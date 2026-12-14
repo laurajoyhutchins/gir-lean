@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from girtools.resources import (Cost, ResourcePlan, available_memory_mib,
-                                bounded_memory, cpu_capacity, memory_budget, read_costs, write_costs,
+                                bounded_memory, cpu_capacity, initial_worker_memory, memory_budget, read_costs, write_costs,
                                 PUBLIC_RUNNER_MEMORY_MIB)
 from girtools.replay import replay_graph
 
@@ -28,8 +28,8 @@ class ResourceTests(unittest.TestCase):
             with patch("os.cpu_count", return_value=16), patch("os.sched_getaffinity", return_value=set(range(8)), create=True):
                 self.assertEqual(cpu_capacity(proc, cg), 2)
             self.assertEqual(available_memory_mib(proc, cg), 6144)
-            self.assertEqual(memory_budget(6144, 2048, 3072), 4096)
-            self.assertEqual(memory_budget(None, 2048, 3072), 3072)
+            self.assertEqual(memory_budget(6144, 2048), 4096)
+            self.assertEqual(memory_budget(None, 2048), 1)
 
     def test_public_memory_capacity(self):
         hosted = {"GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted"}
@@ -39,9 +39,16 @@ class ResourceTests(unittest.TestCase):
         self.assertIsNone(bounded_memory(None, hosted))
         self.assertEqual(bounded_memory(32768, {}), 32768)
         self.assertEqual(bounded_memory(32768, {**hosted, "RUNNER_ENVIRONMENT": "self-hosted"}), 32768)
-        budget = memory_budget(bounded_memory(32768, hosted), 2048, 3072)
-        self.assertLess(budget, PUBLIC_RUNNER_MEMORY_MIB)
-        self.assertGreaterEqual(budget, 4 * 3072)
+        budget = memory_budget(bounded_memory(32768, hosted), 2048)
+        self.assertEqual(budget, PUBLIC_RUNNER_MEMORY_MIB - 2048)
+        share = initial_worker_memory(budget, 4)
+        self.assertLessEqual(4 * share, budget)
+        self.assertLess(budget - 4 * share, 4)
+        self.assertEqual(initial_worker_memory(memory_budget(8192, 2048), 2), 3072)
+        self.assertEqual(initial_worker_memory(memory_budget(None, 2048), 1), 1)
+        self.assertEqual(initial_worker_memory(memory_budget(1024, 2048), 4), 1)
+        with self.assertRaises(ValueError):
+            initial_worker_memory(budget, 0)
 
     def test_costs_are_advisory_and_round_trip(self):
         with TemporaryDirectory() as tmp:

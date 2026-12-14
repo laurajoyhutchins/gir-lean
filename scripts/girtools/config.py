@@ -13,8 +13,7 @@ CONFIG_PATH = Path(__file__).resolve().parents[2] / CONFIG_NAME
 # Inclusive bounds; runner is restricted to supported hosted Linux environments.
 # No acceptance criteria, proof options or evidence trust policy are configurable.
 SCHEMA = {
-    "replay": {"jobs": (1, 256), "memory_per_worker_mib": (256, 1048576),
-               "memory_reserve_mib": (0, 1048576), "history_limit": (0, 1000000),
+    "replay": {"jobs": (1, 256), "memory_reserve_mib": (0, 1048576), "history_limit": (0, 1000000),
                "incremental_history_limit": (0, 1000000)},
     "cache": {"retention_days": (1, 90), "compression_level": (0, 9)},
     "snapshot": {"retention_days": (1, 90), "compression_level": (0, 9)},
@@ -34,7 +33,7 @@ SCHEMA = {
 # bearing until separately reviewed and placed in this set.
 OPERATIONAL_ONLY = {
     ("replay", "jobs"), ("replay", "history_limit"),
-    ("replay", "memory_per_worker_mib"), ("replay", "memory_reserve_mib"),
+    ("replay", "memory_reserve_mib"),
     ("replay", "incremental_history_limit"),
     ("cache", "retention_days"), ("cache", "compression_level"),
     ("snapshot", "retention_days"), ("snapshot", "compression_level"),
