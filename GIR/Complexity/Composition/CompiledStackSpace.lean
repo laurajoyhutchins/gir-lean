@@ -52,11 +52,9 @@ theorem stepAux_stack_bound {K Λ σ : Type} [DecidableEq K] {Γ : K → Type}
   | branch p q r ihq ihr =>
     intro k
     simp only [TM2.stepAux,pushes]
-    cases he : p v
-    · simp only [he,Bool.false_eq_true,if_false]
-      exact (ihr v S B h k).trans (Nat.add_le_add_left (Nat.le_max_right _ _) _)
-    · simp only [he,if_true]
-      exact (ihq v S B h k).trans (Nat.add_le_add_left (Nat.le_max_left _ _) _)
+    cases p v
+    · exact (ihr v S B h k).trans (Nat.add_le_add_left (Nat.le_max_right _ _) _)
+    · exact (ihq v S B h k).trans (Nat.add_le_add_left (Nat.le_max_left _ _) _)
   | goto f => exact fun k => by simpa only [TM2.stepAux,pushes,Nat.add_zero] using h k
   | halt => exact fun k => by simpa only [TM2.stepAux,pushes,Nat.add_zero] using h k
 
@@ -101,8 +99,10 @@ theorem run_stack_bound (P : Program) {a b : Configuration P} {t B : Nat}
   | succ t ih =>
     obtain ⟨c,hc,hr⟩ := hr
     have hb := ih hr (one_step_stack_bound P hc ha)
-    simpa only [Nat.succ_mul,Nat.add_assoc,Nat.add_comm _ (pushBudget P),
-      Nat.add_left_comm] using hb
+    have he : (B+pushBudget P)+t*pushBudget P = B+(t+1)*pushBudget P := by
+      rw [Nat.add_mul,Nat.one_mul]
+      ac_rfl
+    exact he ▸ hb
 
 /-- A computable upper bound in Boolean stack cells, including input
 and output. This is a space-via-time bound, not an independent workspace
@@ -123,6 +123,43 @@ theorem prefix_space_bound (P : Program) (x : Word) {c : Configuration P} {t T :
       Finset.sum_le_sum fun k _ => (hb k).trans
         (Nat.add_le_add_left (Nat.mul_le_mul_right _ ht) _)
     _ = _ := by simp [totalSpaceBound]
+
+/-- Report the certified allowances for each compiler phase on a
+given typed time and state-size allowance. The stack bound is deliberately
+tagged as time-derived. Phase costs are additive, not measurements. -/
+structure ComplexityProfile where
+  inputLength : Nat
+  typedSteps : Nat
+  typedWorkspace : Nat
+  fixedSteps : Nat
+  transitionSteps : Nat
+  readoutSteps : Nat
+  compiledSteps : Nat
+  compiledStackCellsViaTime : Nat
+
+open Groundwork Groundwork.Stepped GIR.Complexity.ConstructiveHost in
+def profile {M : Stepped Word Word} (w : Witness M) (L T S : Nat) :
+    ComplexityProfile :=
+  let r := w.resources
+  let n := L+S
+  let U := r.programTime T n
+  ⟨L,T,S,r.fixed n,T*r.perStep n,4*r.resultLength n+2,U,
+    totalSpaceBound (program w) L U⟩
+
+open Groundwork Groundwork.Stepped GIR.Complexity.ConstructiveHost in
+theorem profile_sound {M : Stepped Word Word} (w : Witness M)
+    (x : Word) (T S : Nat) (b : Word) (h : M.Runs x T S b) :
+    let p := profile w x.length T S
+    HaltsWithin (program w) x b p.compiledSteps ∧
+      ∀ (t : Nat) (c : Configuration (program w)), t ≤ p.compiledSteps →
+        Run (TM2.step (program w).m) (initList (program w).toFinTM2 x) t c →
+        (∑ k : Fin ((program w).stackMax+1), (c.stk k).length) ≤
+          p.compiledStackCellsViaTime := by
+  dsimp only [profile]
+  exact ⟨program_within_derived w x T S b h,
+    fun _ _ ht hr => prefix_space_bound _ x hr ht⟩
+
+#print axioms profile_sound
 
 #print axioms stepAux_stack_bound
 #print axioms prefix_space_bound

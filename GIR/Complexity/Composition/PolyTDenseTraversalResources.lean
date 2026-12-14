@@ -77,6 +77,11 @@ the run certificates use. -/
 def totalBudget (p : PreparedOutput) (b : Budget) : Budget :=
   traversalLayers.foldl (layerBudget p) b
 
+/-- Cumulative nested phase budgets, beginning with the admitted
+contraction budget. Uses exactly the same layer sequence as totalBudget. -/
+def traversalBudgetProfile (p : PreparedOutput) (b : Budget) : List Budget :=
+  traversalLayers.scanl (layerBudget p) b
+
 def ContractRuns (D : Contraction) (p : PreparedOutput) (v : ContractInput → Int) (b : Budget) : Prop :=
   ∀ e ∈ digits p, ∀ i ∈ List.range (width p), ∀ g ∈ digits p, ∀ m ∈ selections p,
     D.Runs ((((p,e),i),g),m) b.time b.space (v ((((p,e),i),g),m)) ∧
