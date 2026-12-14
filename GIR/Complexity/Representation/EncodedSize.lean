@@ -1,4 +1,5 @@
 import ToTuring.Lib.List1
+import GIR.Complexity.Composition.PolyTWitness
 
 /-! Representation facts for the fixed compiler encodings. The forward
 bound is the vendor's Carried contract; the reverse bound is proved for
@@ -50,6 +51,33 @@ theorem poly_size_bound {α β : Type} [HasSize α] [HasSize β] [Enc α] [Enc �
     ∃ B : Nat → Nat, PB B ∧ Monotone B ∧ ∀ a, size (f a) ≤ B (size a) := by
   obtain ⟨B,hB,hm,hb⟩ := poly_len_bound h
   exact ⟨B,hB,hm,fun a => (size_le_len (f a)).trans (hb a)⟩
+
+/-- A physical-size envelope with computational polynomial parameters.
+The function and its degree survive composition; the proof is erased. -/
+structure SizeBound {α β : Type} [HasSize α] [HasSize β] (f : α → β) where
+  bound : Nat → Nat
+  polynomial : PBWitness bound
+  monotone : Monotone bound
+  le : ∀ a, size (f a) ≤ bound (size a)
+
+/-- Transfer the output-only certificate, not the common time/space
+polynomial, from an actual compiler witness. -/
+def SizeBound.ofWitness {α β : Type} [HasSize α] [HasSize β] [Enc α] [Enc β]
+    [Carried α] [SizeLELen β] {f : α → β} (w : PolyTWitness f) : SizeBound f where
+  bound := fun n => w.outputBound (7*n)
+  polynomial := w.outputPolynomial.comp ((PBWitness.const 7).mul PBWitness.id')
+  monotone := fun a b hab => resourceMonomial_mono w.outputParameters
+    (Nat.mul_le_mul_left 7 hab)
+  le a := (size_le_len (f a)).trans ((w.lengthSeparate a).trans
+    (resourceMonomial_mono w.outputParameters (by have := Carried.le a; omega)))
+
+/-- Legacy propositions can establish nonemptiness only. This is not
+a choice-based executable constructor. -/
+theorem sizeBound_nonempty {α β : Type} [HasSize α] [HasSize β] [Enc α] [Enc β]
+    [Carried α] [SizeLELen β] {f : α → β} (h : PolyT f) :
+    Nonempty (SizeBound f) := by
+  obtain ⟨B,⟨c,hc⟩,hm,hb⟩ := poly_size_bound h
+  exact ⟨⟨B,⟨fun _ => (c,c),hc⟩,hm,hb⟩⟩
 
 theorem size_nat_value (n : Nat) : size n ≤ n+1 := by
   rw [size_nat]
