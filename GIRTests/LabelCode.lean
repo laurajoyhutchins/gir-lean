@@ -119,14 +119,12 @@ private def ordinaryPair : PolyTWitness (fun x : Bool => (x, true)) :=
 private def numberedPair : NumberedPolyTWitness (fun x : Bool => (x, true)) :=
   NumberedPolyTWitness.prodMk NumberedPolyTWitness.id' (NumberedPolyTWitness.const true)
 
-#guard (ordinaryPair.deferred.numbering ()).map (fun c => c.count) ==
-  some numberedPair.labels.count
+#guard (ordinaryPair.deferred.numbering ()).count == numberedPair.labels.count
 
-#guard ((PolyTWitness.id' (α := Bool)).deferred.numbering ()).isSome
-#guard !((DeferredFrag.ofFrag (pushW [])).numbering ()).isSome
+#guard ((PolyTWitness.id' (α := Bool)).deferred.numbering ()).count == 1
 
 private def recoveredPair : NumberedPolyTWitness (fun x : Bool => (x, true)) :=
-  NumberedPolyTWitness.ofCodedWitness ordinaryPair (by rfl)
+  NumberedPolyTWitness.ofCodedWitness ordinaryPair
 
 #guard recoveredPair.labels.count == numberedPair.labels.count
 
@@ -136,7 +134,6 @@ private def ordinaryReverse : PolyTWitness (fun w : List Bool => w.reverse) :=
 private def numberedReverse : NumberedPolyTWitness (fun w : List Bool => w.reverse) :=
   NumberedPolyTWitness.reverse NumberedPolyTWitness.id'
 
-#guard (ordinaryReverse.deferred.numbering ()).map (fun c => c.count) ==
-  some numberedReverse.labels.count
+#guard (ordinaryReverse.deferred.numbering ()).count == numberedReverse.labels.count
 
 end GIRTests.LabelCode
