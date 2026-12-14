@@ -28,7 +28,23 @@ def inventory(root, modules):
     return files
 
 
-def recheck(root, local_objects, modules, checked_paths, sysroot, *, validate_inputs):
+def capture_build(root, modules, manifest, log, built):
+    """Capture the output of an observed cold, cache-disabled Lake invocation.
+
+    This is transaction evidence, not a portable proof or a trust assertion
+    about Lake itself. The caller must establish the cold precondition.
+    """
+    manifest.validate_current()
+    missing = sorted(set(modules) - set(built))
+    if missing:
+        raise ValueError("cold Lake build did not report compiling: " + ", ".join(missing))
+    return {"source_key": manifest.source_key, "tool_key": manifest.tool_key,
+            "build_log_sha256": file_hash(log),
+            "artifacts": inventory(root, modules)}
+
+
+def recheck(root, local_objects, modules, checked_paths, sysroot, *, validate_inputs,
+            build_provenance=None):
     """Check an exact local inventory with the pinned native kernel checker.
 
     The caller must already have validated external artifacts and search order.
@@ -43,6 +59,8 @@ def recheck(root, local_objects, modules, checked_paths, sysroot, *, validate_in
         raise ValueError("empty or duplicate compiled module selection")
     validate_inputs()
     before = inventory(local_objects, names)
+    if build_provenance is not None and before != build_provenance["artifacts"]:
+        raise RuntimeError("compiled artifacts differ from cold build transaction")
     env = dict(os.environ)
     env["LEAN_PATH"] = os.pathsep.join([str(local_objects), *map(str, checked_paths)])
     env.pop("LEAN_SRC_PATH", None)
@@ -86,6 +104,7 @@ def recheck(root, local_objects, modules, checked_paths, sysroot, *, validate_in
         "kernel_check_wall_seconds": round(check_seconds, 6),
         "total_wall_seconds": round(time.monotonic() - started, 6),
         "acceptance_evidence": False,
+        "cold_build_transaction": build_provenance,
         "limitations": [
             "Does not independently establish source-to-artifact correspondence.",
             "Does not replace axiom policy or executable semantic checks.",
