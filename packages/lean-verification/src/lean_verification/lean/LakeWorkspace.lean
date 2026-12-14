@@ -1,16 +1,18 @@
 import Lake
 import Lake.Load.Workspace
 import Lake.Config.InstallPath
+import Lean.Elab.ParseImportsFast
 
 open Lean Lake System
 
 /- Read the elaborated Lake configuration, without requesting module builds.
    This is a diagnostic inventory, not an attestation of a compiler invocation. -/
 
-def moduleRow (lib : LeanLib) (mod : Lake.Module) : Json :=
+def moduleRow (mod : Lake.Module) (imports : Array Name) : Json :=
   Json.mkObj [
     ("name", toJson mod.name.toString),
-    ("library", toJson lib.name.toString),
+    ("library", toJson mod.lib.name.toString),
+    ("imports", toJson (imports.map Name.toString)),
     ("source", toJson mod.leanFile.toString),
     ("source_root", toJson mod.rootDir.toString),
     ("options", toJson mod.leanOptions),
@@ -53,14 +55,31 @@ def main (args : List String) : IO Unit := do
     | throw (IO.userError "Could not load Lake workspace")
   let mut libraries : Array Json := #[]
   let mut modules : Array Json := #[]
+  let mut pending : Array Lake.Module := #[]
   for lib in ws.root.leanLibs do
     libraries := libraries.push (Json.mkObj [
       ("name", toJson lib.name.toString),
       ("roots", toJson (lib.roots.map Name.toString)),
       ("default_facets", toJson (lib.defaultFacets.map Name.toString))
     ])
-    for mod in ← lib.getModuleArray do
-      modules := modules.push (moduleRow lib mod)
+    pending := pending ++ (← lib.getModuleArray)
+  -- Globs seed the build, but imports can select additional buildable modules.
+  -- Use Lake's own resolver and Lean's actual header parser for that closure.
+  let mut seen : Std.HashSet (Name × Name) := {}
+  let mut idx := 0
+  while idx < pending.size do
+    let mod := pending[idx]!
+    idx := idx + 1
+    let key := (mod.lib.name, mod.name)
+    unless seen.contains key do
+      seen := seen.insert key
+      let header ← Lean.parseImports' (← IO.FS.readFile mod.leanFile) mod.leanFile.toString
+      let imports := header.imports.map (·.module)
+      modules := modules.push (moduleRow mod imports)
+      for name in imports do
+        if let some dep := ws.findModule? name then
+          if dep.pkg.keyName == ws.root.keyName then
+            pending := pending.push dep
   IO.FS.writeFile output (Json.compress (Json.mkObj [
     ("libraries", toJson libraries),
     ("modules", toJson modules)
