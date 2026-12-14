@@ -143,7 +143,7 @@ def exclusive(path):
 
 
 class LiveVerifier:
-    def __init__(self, root=ROOT, environment=None, runner=None):
+    def __init__(self, root=ROOT, environment=None, runner=None, evidence_from=()):
         self.root = Path(root).resolve()
         self.directory = self.root / ".lake/gir-live"
         self.workspace = self.directory / "worktree"
@@ -151,6 +151,8 @@ class LiveVerifier:
         self.bank = self.directory / "evidence"
         self.environment = environment
         self.runner = runner or self.run_verifier
+        self.require_external = runner is None
+        self.evidence_from = tuple(Path(p).resolve() for p in evidence_from)
 
     def capture(self):
         return stable_capture(self.root, self.environment)
@@ -219,6 +221,8 @@ class LiveVerifier:
                    "--cache", str(self.bank),
                    "--evidence-from", str(self.root / ".lake/gir-replay-cache"),
                    "--complexity-out", str(output)]
+        for bank in self.evidence_from:
+            command.extend(["--evidence-from", str(bank)])
         env = dict(os.environ)
         env.pop("PYTHONPATH", None)
         with log.open("w", encoding="utf-8") as stream:
@@ -232,6 +236,23 @@ class LiveVerifier:
             raise ValueError("private verification sources changed")
         return profile.get("verification", {})
 
+    def evidence_current(self, state):
+        if state.get("phase") != "qualified":
+            return False
+        try:
+            profile = self.directory / "snapshots" / state["snapshot"] / "complexity.json"
+            if (profile.is_symlink() or str(profile) != state["profile"]
+                    or digest(profile.read_bytes()) != state["profile_hash"]):
+                return False
+            if self.require_external:
+                from .external import qualified_environment
+                if qualified_environment(self.workspace) != state["external_environment"]:
+                    return False
+            return True
+        except (OSError, KeyError, ValueError, RuntimeError,
+                SystemExit, subprocess.SubprocessError):
+            return False
+
     def status(self):
         state = read_state(self.state_path)
         try:
@@ -241,6 +262,9 @@ class LiveVerifier:
         phase = state.get("phase", "idle")
         if state.get("snapshot") != current.key:
             phase = "pending"
+        elif phase == "qualified" and not self.evidence_current(state):
+            phase = "pending"
+            state["reason"] = "qualification evidence missing or changed"
         elif phase == "checking":
             try:
                 with exclusive(self.directory / "watch.lock"):
@@ -263,8 +287,9 @@ class LiveVerifier:
 
     def qualify(self, snapshot, retry=False):
         old = read_state(self.state_path)
-        if old.get("snapshot") == snapshot.key and old.get("phase") in {"qualified", "failed"} and not retry:
-            return old
+        if old.get("snapshot") == snapshot.key and not retry:
+            if old.get("phase") == "failed" or self.evidence_current(old):
+                return old
         state = {"schema": 1, "phase": "checking", "snapshot": snapshot.key,
                  "source_head": snapshot.head, "last_success": old.get("last_success")}
         atomic_json(self.state_path, state)
@@ -279,6 +304,10 @@ class LiveVerifier:
             counts = self.runner(snapshot, revision, profile, log)
             if not profile.is_file():
                 raise ValueError("missing verified complexity report")
+            state["profile_hash"] = digest(profile.read_bytes())
+            if self.require_external:
+                from .external import qualified_environment
+                state["external_environment"] = qualified_environment(self.workspace)
             state["phase"] = "qualified"
             state["verification"] = counts
             state["profile"] = str(profile)
@@ -289,7 +318,7 @@ class LiveVerifier:
             state["phase"] = "interrupted"
             atomic_json(self.state_path, state)
             raise
-        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+        except (OSError, ValueError, RuntimeError, SystemExit, subprocess.SubprocessError) as exc:
             state["phase"], state["reason"] = "failed", str(exc)
         atomic_json(self.state_path, state)
         return state
@@ -299,6 +328,7 @@ class LiveVerifier:
             raise ValueError("poll interval must be positive")
         with exclusive(self.directory / "watch.lock"):
             last = None
+            last_probe = 0.0
             while True:
                 try:
                     snapshot = self.capture()
@@ -310,11 +340,17 @@ class LiveVerifier:
                         last = str(exc)
                     time.sleep(interval)
                     continue
-                if snapshot.key != last:
+                # The private dependency copy is not a shared mutable build
+                # tree. Probe it periodically even without a source edit.
+                # An explicit status/one-shot request always checks evidence.
+                probe = time.monotonic() - last_probe >= 30.0
+                if snapshot.key != last or probe:
                     result = self.qualify(snapshot, retry=retry)
-                    print(f"{result['phase']}: {snapshot.key}", flush=True)
-                    if result.get("log"):
-                        print(result["log"], flush=True)
+                    last_probe = time.monotonic()
+                    if snapshot.key != last or result.get("phase") != "qualified":
+                        print(f"{result['phase']}: {snapshot.key}", flush=True)
+                        if result.get("log"):
+                            print(result["log"], flush=True)
                     last = snapshot.key
                     retry = False
                 if once:
@@ -328,8 +364,10 @@ def main(command, argv):
         parser.add_argument("--once", action="store_true")
         parser.add_argument("--retry", action="store_true", help="retry the initial snapshot")
         parser.add_argument("--interval", type=float, default=1.0)
+        parser.add_argument("--evidence-from", type=Path, action="append", default=[],
+                            help="read-only evidence bank from another trusted worktree")
     args = parser.parse_args(argv)
-    service = LiveVerifier()
+    service = LiveVerifier(evidence_from=getattr(args, "evidence_from", ()))
     if command == "watch":
         try:
             return service.watch(args.once, args.interval, args.retry)

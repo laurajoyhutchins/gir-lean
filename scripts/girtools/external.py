@@ -217,3 +217,20 @@ class Preparation:
     def publish(self):
         self.validate_current()
         write_receipt(self.path, self.data)
+
+
+def qualified_environment(root):
+    """Validate a previously published private preparation without building.
+
+    Return its portable identity, excluding file-stat memoization metadata.
+    Used by the live status reader; never silently refresh missing evidence.
+    """
+    path = Path(root).resolve() / ".lake/packages" / RECEIPT
+    data = read_receipt(path)
+    if data is None:
+        raise ValueError("missing or malformed external preparation receipt")
+    preparation = Preparation(root, data["roots"])
+    preparation.data = data
+    preparation.validate_current()
+    return digest({"context": data["context"], "roots": data["roots"],
+                   "artifacts": contents(data["artifacts"])})

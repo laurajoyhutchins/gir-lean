@@ -238,3 +238,28 @@ invalidate existing closures unless shared inputs change.
 The draft tests exercise selective invalidation, adding roots, IR and shared
 artifacts, prefix resolution, and fallback. The final qualification also runs
 a real Lean three-module fixture and requires module-closure mode on GIR.
+
+### Acceptance measurements and live evidence integrity
+
+The draft integration job uses the pinned Lean release without Mathlib setup
+or GIR replay. It exercises compiled-header inspection, actual kernel replay
+cache behavior and composed evidence. It cannot issue a qualification receipt.
+The final full run remains a separate mandatory gate.
+
+Live status checks the saved complexity report digest and the private
+prepared external environment before reporting qualification. The watcher
+probes retained evidence every 30 seconds even without source changes;
+explicit status and one-shot verification check it immediately. Missing or
+changed evidence requires requalification. External package state is that of
+the isolated private workspace, not the original checkout's mutable packages.
+Use repeated `watch --evidence-from PATH` arguments to compose read-only
+banks from trusted worktrees, with a single private writable bank per watcher.
+No shared mutable writer or automatic trust of arbitrary worktree caches.
+
+Complexity reports now separate empirical verification wall-clock seconds
+from mathematical resource bounds: preflight, external preparation, plan,
+module replay, auxiliary checks, complexity query, and final validation and
+publication. These measurements cover the replay process, not toolchain
+installation or the watcher's snapshot construction. Final qualification
+must exercise cold, warm, and selective invalidation scenarios before any
+performance claim is made.

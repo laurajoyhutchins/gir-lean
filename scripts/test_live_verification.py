@@ -86,6 +86,29 @@ class LiveTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 self.service.watch(once=True)
 
+    def test_missing_or_modified_profile_invalidates_status(self):
+        self.assertEqual(self.service.watch(once=True), 0)
+        profile = Path(self.service.status()["profile"])
+        profile.write_text("altered")
+        self.assertEqual(self.service.status()["current_status"], "pending")
+        self.assertEqual(self.service.watch(once=True), 0)
+        profile.unlink()
+        self.assertEqual(self.service.status()["current_status"], "pending")
+        self.assertEqual(self.service.watch(once=True), 0)
+        self.assertEqual(len(self.calls), 3)
+
+    def test_private_environment_change_invalidates_status(self):
+        from unittest.mock import patch
+        self.service.require_external = True
+        with patch("girtools.external.qualified_environment", return_value="one") as check:
+            self.assertEqual(self.service.watch(once=True), 0)
+            self.assertEqual(self.service.status()["current_status"], "qualified")
+            check.return_value = "two"
+            self.assertEqual(self.service.status()["current_status"], "pending")
+            self.assertEqual(self.service.watch(once=True), 0)
+            self.assertEqual(self.service.status()["current_status"], "qualified")
+            self.assertEqual(len(self.calls), 2)
+
     def test_environment_change_invalidates_status(self):
         self.assertEqual(self.service.watch(once=True), 0)
         self.service.environment = {"lean": "different"}

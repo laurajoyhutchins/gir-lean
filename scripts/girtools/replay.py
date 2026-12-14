@@ -108,6 +108,16 @@ def isolated_env(out, external_path, checked_paths=None):
 
 
 def main(default_cache=None, static_checks=False):
+    started = time.monotonic()
+    phase_start = started
+    phase_seconds = {}
+
+    def mark(name):
+        nonlocal phase_start
+        now = time.monotonic()
+        phase_seconds[name] = round(now - phase_start, 6)
+        phase_start = now
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", type=Path, default=default_cache)
     parser.add_argument("--fresh", action="store_true", help="ignore receipts but seed the cache after successful replay")
@@ -148,6 +158,10 @@ def main(default_cache=None, static_checks=False):
     modules = project.qualification_modules()
     graph = project.graph(modules)
     order = topological_order(graph)
+    mark("preflight")
+    # Initial keys must describe the same parsed modules used by the scheduler,
+    # even if the checkout is edited during preparation.
+    initial_sources = snapshot(project, modules, order) if args.cache else None
     preparation = None
     if args.cache:
         from .external import Preparation, requested_roots
@@ -168,6 +182,8 @@ def main(default_cache=None, static_checks=False):
         external_key = scoped_identities(ROOT, preparation, checked_paths,
                                          Path(sysroot) / "lib/lean", search_order)
 
+    mark("external_preparation")
+
     def current_keys():
         # Re-read imports and inventory, not just the initially parsed graph.
         current = Project()
@@ -176,10 +192,18 @@ def main(default_cache=None, static_checks=False):
 
     cache = None
     if args.cache:
-        cache = ReplayCache(args.cache, current_keys(),
+        current = Project()
+        selected = current.qualification_modules()
+        if snapshot(current, selected, topological_order(current.graph(selected))) != initial_sources:
+            raise RuntimeError("source changed during external preparation")
+        keys = snapshot(project, modules, order, external_key)
+        if current_keys() != keys:
+            raise RuntimeError("module inventory changed before replay")
+        cache = ReplayCache(args.cache, keys,
                             ROOT / "scripts/girtools/lean/ReplayPlan.lean", args.fresh,
                             args.evidence_from, args.history_limit)
         print(f"Replay plan: {len(cache.missing)} fresh / {len(cache.valid)} reused / {len(order)} total", flush=True)
+    mark("plan")
     with tempfile.TemporaryDirectory(prefix="gir-replay-") as tmp:
         out = Path(tmp)
         env = isolated_env(out, external_path, checked_paths)
@@ -213,6 +237,7 @@ def main(default_cache=None, static_checks=False):
         durations = build_timings(os.environ.get("GIR_BUILD_LOG"))
         print(f"Loaded {len(durations)} Lake timing estimates", flush=True)
         replay_graph(graph, check, jobs, durations)
+        mark("module_replay")
         # Exact auxiliary evidence extends module evidence, not the kernel.
         if obligations is not None:
             obligations.bind_objects(cache, graph, out)
@@ -247,6 +272,7 @@ def main(default_cache=None, static_checks=False):
             require("blueprint-links", ["GIR"], blueprint)
             if current_keys() != cache.keys:
                 raise RuntimeError("replay inputs changed during checking")
+            mark("auxiliary_checks")
             profile = None
             if args.complexity_out:
                 profile = complexity.replay_prepared(env, revision, cache.keys,
@@ -256,6 +282,7 @@ def main(default_cache=None, static_checks=False):
                 from .replay_cache import digest
                 profile["verification"]["external_environment"] = digest(external_key)
                 profile["verification"]["external_root_keys"] = external_key
+            mark("complexity_query")
             if preflight is not None:
                 preflight.validate_current()
             if current_keys() != cache.keys:
@@ -265,7 +292,10 @@ def main(default_cache=None, static_checks=False):
             preparation.publish()
             cache.publish(out)
             obligations.publish()
+            mark("validation_and_publication")
             if profile is not None:
+                profile["verification"]["wall_seconds"] = dict(phase_seconds)
+                profile["verification"]["total_wall_seconds"] = round(time.monotonic() - started, 6)
                 args.complexity_out.parent.mkdir(parents=True, exist_ok=True)
                 with args.complexity_out.open("x", encoding="utf-8") as stream:
                     json.dump(profile, stream, indent=2)

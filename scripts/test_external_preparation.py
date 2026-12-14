@@ -110,6 +110,15 @@ class ExternalTests(unittest.TestCase):
         prep.data["artifacts"]["dep/.lake/build/lib/lean/A.olean"]["sha256"] = "new object"
         self.assertNotEqual(key, environment_identity(prep.data, ["package:dep"]))
 
+    def test_qualified_environment_rejects_artifact_change(self):
+        from girtools.external import qualified_environment
+        self.run_prepare(["A"])
+        first = qualified_environment(self.root)
+        self.assertEqual(qualified_environment(self.root), first)
+        self.artifact("A").write_bytes(b"altered")
+        with self.assertRaises(RuntimeError):
+            qualified_environment(self.root)
+
     def test_root_selection(self):
         from types import SimpleNamespace
         mods = {"GIR": SimpleNamespace(imports=["GIR.A", "Mathlib.X", "Lean.Meta"]),
