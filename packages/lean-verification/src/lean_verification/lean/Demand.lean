@@ -296,14 +296,82 @@ private partial def exposeObservations (env : Environment) (scope : Std.HashSet 
   | .proj n i b => .proj n i (visit b)
   | _ => e
 
+private def observer (n : Name) : Bool := n == ``List.length || n == ``List.isEmpty
+
+/-- Reduce a projection of a known constructor, exposing only the scrutinee
+through safe local definitions. This is a candidate-producing, bounded
+transformation; dependent projections are subject to the final kernel check. -/
+private partial def selectField (env : Environment) (scope : Std.HashSet Name)
+    (fuel : Nat) (ty : Name) (i : Nat) (e : Expr) : Option Expr := do
+  let e := e.consumeMData
+  if fuel == 0 then none else
+    match e with
+    | .letE _ _ v b _ => selectField env scope (fuel-1) ty i (b.instantiate1 v)
+    | .proj t j b =>
+      let v ← selectField env scope (fuel-1) t j b
+      selectField env scope (fuel-1) ty i v
+    | _ =>
+      let .const n us := e.getAppFn | none
+      let args := e.getAppArgs
+      if let some (.ctorInfo c) := env.find? n then
+        if c.induct == ty && i < c.numFields && args.size == c.numParams+c.numFields then
+          return args[c.numParams+i]!
+      if let some p := env.getProjectionFnInfo? n then
+        if args.size == p.numParams+1 then
+          if let some (.ctorInfo c) := env.find? p.ctorName then
+            let v ← selectField env scope (fuel-1) c.induct p.i args[p.numParams]!
+            return ← selectField env scope (fuel-1) ty i v
+      let b ← fieldStep env n us args scope
+      selectField env scope (fuel-1) ty i b
+
+/-- Inline only first-party observer-reaching calls and reduce their known
+argument projections. Non-observer callees remain opaque to this pass.
+Bound both the expansion depth and the total number of visited nodes. -/
+private partial def specializeCalls (env : Environment) (scope : Std.HashSet Name)
+    (fuel : Nat) (e : Expr) : StateM Nat Expr := do
+  let remaining ← get
+  if remaining == 0 then return e
+  set (remaining-1)
+  let visit := specializeCalls env scope fuel
+  let descend := specializeCalls env scope (fuel-1)
+  match e with
+  | .letE n t v b nd =>
+    if fuel > 0 && (scopedRefs env scope 3 b).any observer then
+      descend (b.instantiate1 v)
+    else return .letE n t (← visit v) (← visit b) nd
+  | .proj ty i b =>
+    if fuel > 0 then
+      if let some r := selectField env scope fuel ty i b then return ← descend r
+    return .proj ty i (← visit b)
+  | .app .. =>
+    let f := e.getAppFn
+    let args := e.getAppArgs
+    if let .const n us := f then
+      if fuel > 0 then
+        if let some p := env.getProjectionFnInfo? n then
+          if args.size == p.numParams+1 then
+            if let some (.ctorInfo c) := env.find? p.ctorName then
+              if let some r := selectField env scope fuel c.induct p.i args[p.numParams]! then
+                return ← descend r
+        if let some b := fieldStep env n us args scope then
+          if (scopedRefs env scope 3 b).any observer then
+            return ← descend b
+      return mkAppN f (← args.mapM visit)
+    else return mkAppN (← visit f) (← args.mapM visit)
+  | .lam n t b bi => return .lam n t (← visit b) bi
+  | .mdata d b => return .mdata d (← visit b)
+  | _ => return e
+
 /-- Reuse Lean's existing list theorems rather than a bespoke proof engine.
 The full equality is checked by the kernel; a candidate is not an accepted
 source or machine rewrite. -/
 private def checkObservation (env : Environment) (scope : Std.HashSet Name)
     (c : DefinitionVal) : MetaM Json := do
-  unless (c.value.getUsedConstants.any fun n => n == ``List.length || n == ``List.isEmpty) do
+  unless (scopedRefs env scope 5 c.value).any observer do
     return Json.null
-  let expanded := exposeObservations env scope c.value
+  let (specialized, remaining) := (specializeCalls env scope 8 c.value).run 20000
+  if remaining == 0 then return Json.null
+  let expanded := exposeObservations env scope specialized
   let mut thms : SimpTheorems := {}
   for n in #[``List.length_replicate, ``List.length_map, ``List.length_range,
       ``List.length_append, ``List.isEmpty_replicate, ``List.isEmpty_map] do
