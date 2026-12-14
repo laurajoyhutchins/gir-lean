@@ -1,5 +1,6 @@
 import GIR.Algebra.CoefficientAlgebra
 import GIR.Counting.SchemeCounter
+import GIR.Foundations.FiniteSums
 
 open GIR.Scheme
 
@@ -46,13 +47,6 @@ def expandProducts (acc : Poly) : List (List Poly) → List Poly
   | [] => [acc]
   | dom::rest => dom.flatMap fun q => expandProducts (mul acc q) rest
 
-private theorem sum_map_flatMap (xs : List α) (f : α → List β) (w : β → Int) :
-    ((xs.flatMap f).map w).sum = (xs.map fun x => ((f x).map w).sum).sum := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih =>
-    simp [List.flatMap_cons,List.map_append,List.sum_append,ih]
-
 theorem observe_product_expansion (w : Exponent → Int)
     (ds : List (List Poly)) (acc : Poly) :
     observe w ((ds.map sumPolys).foldl mul acc) =
@@ -61,7 +55,7 @@ theorem observe_product_expansion (w : Exponent → Int)
   | nil => simp [expandProducts]
   | cons dom ds ih =>
     simp only [List.map_cons,List.foldl_cons,expandProducts]
-    rw [observe_fold_mul,observe_mul_sum,sum_map_flatMap]
+    rw [observe_fold_mul,observe_mul_sum,GIR.FiniteSums.sum_map_flatMap]
     congr 1
     apply List.map_congr_left
     intro q _
