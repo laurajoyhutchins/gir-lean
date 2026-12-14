@@ -21,7 +21,7 @@ theorem threshold_poly : PolyT threshold := by
     PolyT.comp binomFromWidth_poly (by fun_prop)
   exact PolyT.add (PolyT.add (PolyT.mul (PolyT.const 3) hK)
     (PolyT.mul (PolyT.mul (PolyT.const 3) (PolyT.pow_const hK 2))
-      (PolyT.add (PolyT.add (PolyT.add (PolyT.const 1) hK) (PolyT.pow_const hK 2)) (PolyT.pow_const hK 3))))
+      (PolyT.add (PolyT.add (PolyT.const 1) (PolyT.mul (PolyT.const 2) hK)) (PolyT.mul (PolyT.const 3) (PolyT.pow_const hK 2)))))
     (PolyT.mul (PolyT.pow_const hK 2) hB)
 
 theorem isDirect_poly : PolyT isDirect := by

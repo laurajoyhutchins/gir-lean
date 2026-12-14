@@ -413,10 +413,10 @@ theorem place_balance_admitted (g k n : Nat) (rows : List (List Nat)) (hg : 0 < 
 
 
 /-- Exact padding overhead from the two quantitative allocation receipts. -/
-theorem padding_arithmetic (n K T P L R : Nat) (hK : 0 < K)
-    (hp : K*P ≤ 3*((n+K-1)/K)+3*K*T)
+theorem padding_arithmetic_weighted (n K W P L R : Nat) (hK : 0 < K)
+    (hp : K*P ≤ 3*((n+K-1)/K)+K*W)
     (hr : R ≤ ((P+L-1)/L)*K^2) :
-    R*L ≤ 3*n + (3*K+3*K^2*T+K^2*L) := by
+    R*L ≤ 3*n + (3*K+K^2*W+K^2*L) := by
   have hc : K*((n+K-1)/K) ≤ n+K := by
     have h := Nat.div_mul_le_self (n+K-1) K
     rw [Nat.mul_comm] at h
@@ -427,7 +427,7 @@ theorem padding_arithmetic (n K T P L R : Nat) (hK : 0 < K)
   have h4 := Nat.mul_le_mul_right (K^2) (Nat.div_mul_le_self (P+L-1) L)
   have he1 : K*(K*P) = K^2*P := by rw [Nat.pow_succ,Nat.pow_one,Nat.mul_assoc]
   have he2 : K*(3*((n+K-1)/K)+3*K*T) =
-      3*(K*((n+K-1)/K))+3*K^2*T := by
+      3*(K*((n+K-1)/K))+K^2*W := by
     rw [Nat.mul_add,Nat.pow_succ,Nat.pow_one]; ac_rfl
   rw [he1,he2] at h1
   have he3 : ((P+L-1)/L*K^2)*L = ((P+L-1)/L*L)*K^2 := by ac_rfl
@@ -435,6 +435,15 @@ theorem padding_arithmetic (n K T P L R : Nat) (hK : 0 < K)
   have h5 := Nat.mul_le_mul_right (K^2) (show P+L-1 ≤ P+L by omega)
   rw [Nat.add_mul,Nat.mul_comm P (K^2),Nat.mul_comm L (K^2)] at h5
   omega
+
+
+theorem padding_arithmetic (n K T P L R : Nat) (hK : 0 < K)
+    (hp : K*P ≤ 3*((n+K-1)/K)+3*K*T)
+    (hr : R ≤ ((P+L-1)/L)*K^2) :
+    R*L ≤ 3*n + (3*K+3*K^2*T+K^2*L) := by
+  have h := padding_arithmetic_weighted n K (3*T) P L R hK
+    (by simpa only [Nat.mul_assoc,Nat.mul_left_comm] using hp) hr
+  simpa only [Nat.mul_assoc,Nat.mul_left_comm] using h
 
 /-- The exact global packet gate passes once padding slack is absorbed. -/
 theorem global_budget_of_padding (n d a b : Nat) (p : Placement)
@@ -517,19 +526,132 @@ theorem occurring_types_bound (g u n : Nat) (rows : List (List Nat)) (hg : 0 < g
   simp at hh
   exact predType_mem_universe g u row hg hh.1.1
 
+
+/-- Every width-at-most-three type containing v is covered by placing v
+in one of its one, two, or three positions. No other type contributes
+to the reader load for v. The cover need not be duplicate-free. -/
+def incidentTypeCover (A : List Address) (v : Address) : List (List Address) :=
+  [[v]] ++ A.map (fun a => [v,a]) ++ A.map (fun a => [a,v]) ++
+    A.flatMap (fun a => A.map (fun b => [v,a,b])) ++
+    A.flatMap (fun a => A.map (fun b => [a,v,b])) ++
+    A.flatMap (fun a => A.map (fun b => [a,b,v]))
+
+theorem incidentTypeCover_length (A : List Address) (v : Address) :
+    (incidentTypeCover A v).length = 1+2*A.length+3*A.length^2 := by
+  have h (f : Address → Address → List Address) :
+      (A.flatMap fun a => A.map (f a)).length = A.length^2 := by
+    rw [flatMap_length_const _ _ A.length (by intro a ha; simp),Nat.pow_two]
+  simp only [incidentTypeCover,List.length_append,List.length_cons,List.length_nil,
+    List.length_map,h]
+  omega
+
+theorem mem_incidentTypeCover (A : List Address) (v : Address) (T : List Address)
+    (hT : T.length ≤ 3) (hA : ∀ a ∈ T, a ∈ A) (hv : v ∈ T) :
+    T ∈ incidentTypeCover A v := by
+  cases T with
+  | nil => simp at hv
+  | cons x xs =>
+    have hx := hA x (by simp)
+    cases xs with
+    | nil =>
+      have he : v = x := by simpa using hv
+      subst v
+      simp [incidentTypeCover]
+    | cons y ys =>
+      have hy := hA y (by simp)
+      cases ys with
+      | nil =>
+        simp only [List.mem_cons,List.mem_nil_iff,or_false] at hv
+        rcases hv with rfl | rfl <;>
+          simp [incidentTypeCover,List.mem_map,List.mem_flatMap,hx,hy]
+      | cons z zs =>
+        have hz := hA z (by simp)
+        have hnil : zs = [] := by
+          apply List.length_eq_zero_iff.mp
+          simp only [List.length_cons] at hT
+          omega
+        subst zs
+        simp only [List.mem_cons,List.mem_nil_iff,or_false] at hv
+        rcases hv with rfl | rfl | rfl <;>
+          simp [incidentTypeCover,List.mem_map,List.mem_flatMap,hx,hy,hz]
+
+/-- The sum of the multiplicities of a single address over occurring
+types is bounded by three times the incident-type cover. The former
+all-types estimate was cubic in the address cardinality; this one is
+quadratic. -/
+theorem occurring_type_weight_bound (g u n : Nat) (rows : List (List Nat))
+    (hg : 0 < g) (hv : validGraph n rows = true) (v : Address) :
+    (((rows.map (predType g u)).eraseDups).map (fun T => T.countP (· == v))).sum ≤
+      3*(1+2*g^u+3*(g^u)^2) := by
+  let keys := (rows.map (predType g u)).eraseDups
+  let incident := keys.filter (fun T => decide (v ∈ T))
+  let weight := fun T : List Address => T.countP (· == v)
+  have hrow (T : List Address) (hT : T ∈ keys) :
+      T.length ≤ 3 ∧ ∀ a ∈ T, a ∈ addressUniverse g u := by
+    obtain ⟨row,hr,rfl⟩ := List.mem_map.mp (List.mem_eraseDups.mp hT)
+    have hh := List.all_eq_true.mp (Bool.and_eq_true_iff.mp hv).1 row hr
+    simp at hh
+    refine ⟨by rw [pred_type_length]; exact hh.1.1,?_⟩
+    intro a ha
+    unfold predType at ha
+    have hp := List.mergeSort_perm (row.map (vertexColor g u)) (fun a b => decide (a ≤ b))
+    obtain ⟨j,_,rfl⟩ := List.mem_map.mp (hp.mem_iff.mp ha)
+    have h := vertexColor_valid g u j hg
+    exact addressUniverse_complete _ _ _ h.1 h.2
+  have hsubset : ∀ T ∈ incident, T ∈ incidentTypeCover (addressUniverse g u) v := by
+    intro T hT
+    obtain ⟨hk,hvT⟩ := List.mem_filter.mp hT
+    exact mem_incidentTypeCover _ _ _ (hrow T hk).1 (hrow T hk).2
+      (of_decide_eq_true hvT)
+  have hn : incident.Nodup := (List.filter_sublist _ _).nodup (dedup_nodup _)
+  have hlength := hn.length_le_of_subset hsubset
+  rw [incidentTypeCover_length,addressUniverse_length] at hlength
+  have he : (keys.map weight).sum = (incident.map weight).sum := by
+    unfold incident
+    rw [GIR.FiniteSums.sum_filter_map]
+    congr 1
+    apply List.map_congr_left
+    intro T _
+    by_cases hm : v ∈ T
+    · simp [hm]
+    · simp only [decide_eq_false_iff_not.mpr hm,Bool.false_eq_true,if_false]
+      apply List.countP_eq_zero.mpr
+      intro a ha
+      have hne : a ≠ v := fun h => hm (h ▸ ha)
+      simp [hne]
+  change (keys.map weight).sum ≤ _
+  rw [he]
+  exact (sum_cap incident weight 3 (by
+    intro T hT
+    exact Nat.le_trans List.countP_le_length (hrow T (List.mem_filter.mp hT).1).1)).trans
+      (Nat.mul_le_mul_left 3 hlength)
+
 /-- Graph-independent sufficient size threshold, for fixed g,k. -/
 def paddingThreshold (g k : Nat) : Nat :=
   let K := g^(2*k)
-  3*K+3*K^2*(1+K+K^2+K^3)+K^2*databaseSizeRun k
+  3*K+3*K^2*(1+2*K+3*K^2)+K^2*databaseSizeRun k
 
 theorem place_global_budget_uniform (g k n d a b : Nat) (rows : List (List Nat))
     (hg : 0 < g) (hv : validGraph n rows = true) (ha : 0 < a) (hb : 0 < b)
     (hl : compactBudgetOK k d a (4*b) = true) (hn : paddingThreshold g k ≤ n) :
     globalBudgetOK n d a b (place g k n rows) = true := by
-  apply place_global_budget _ _ _ _ _ _ _ hg hv ha hb hl
-  have h := occurring_types_bound g (2*k) n rows hg hv
-  exact Nat.le_trans (Nat.add_le_add_right (Nat.add_le_add_left
-    (Nat.mul_le_mul_left (3*(g^(2*k))^2) h) _) _) hn
+  apply global_budget_of_padding _ _ _ _ _ ha hb hl
+  let K := g^(2*k)
+  let W := 3*(1+2*K+3*K^2)
+  have hp := place_peak_weighted g k n rows hg hv W
+    (fun v => occurring_type_weight_bound g (2*k) n rows hg hv v)
+  have hr := place_copies_bound g k n rows hg hv
+  dsimp only at hp hr
+  have hgval : (place g k n rows).g = g := rfl
+  have hkval : (place g k n rows).k = k := rfl
+  rw [hgval,hkval] at hp hr
+  have h := padding_arithmetic_weighted n K W _ _ _ (Nat.pow_pos hg) hp hr
+  have hslack : 3*K+K^2*W+K^2*databaseSizeRun k ≤ n := by
+    have he : K^2*W = 3*K^2*(1+2*K+3*K^2) := by unfold W; ac_rfl
+    rw [he]
+    exact hn
+  change (copies (place g k n rows)).length*databaseSizeRun k ≤ 4*n
+  omega
 
 /-- With the explicit rational RIR witness, the placement, balance and
     serialized global advice gates all pass above a graph-independent threshold. -/
@@ -557,6 +679,8 @@ theorem universal_geographic_admission (a b g n : Nat) (rows : List (List Nat))
 #print axioms typeUniverse_length
 #print axioms predType_mem_universe
 #print axioms occurring_types_bound
+#print axioms occurring_type_weight_bound
+#print axioms padding_arithmetic_weighted
 #print axioms place_global_budget_uniform
 #print axioms universal_geographic_admission
 

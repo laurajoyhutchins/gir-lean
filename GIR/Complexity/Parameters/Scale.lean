@@ -163,17 +163,17 @@ theorem universalK_mono : Monotone universalK := by
       (Nat.add_le_add_right (log2_mono hab) 1))))
 
 /-- Logarithmic upper envelope from the actual placement certificate:
-slack(g,k) ≤ 17*g^(10*k). Using log2(g)+1 avoids computing g^k. -/
+slack(g,k) ≤ 16*g^(8*k) for the scheduled parameters. Using log2(g)+1 avoids computing g^k. -/
 def placementSlackExponent (s : Nat) : Nat :=
-  5+10*universalK (4*s^5)*((s^5).log2+1)
+  4+8*universalK (4*s^5)*((s^5).log2+1)
 
 theorem placementSlackExponent_mono : Monotone placementSlackExponent := by
   intro a b hab
   have hr : a^5 ≤ b^5 := Nat.pow_le_pow_left hab _
   have hk := universalK_mono (Nat.mul_le_mul_left 4 hr)
   unfold placementSlackExponent
-  exact Nat.add_le_add_left (Nat.mul_le_mul (Nat.mul_le_mul_left 10 hk)
-    (Nat.add_le_add_right (log2_mono hr) 1)) 5
+  exact Nat.add_le_add_left (Nat.mul_le_mul (Nat.mul_le_mul_left 8 hk)
+    (Nat.add_le_add_right (log2_mono hr) 1)) 4
 
 def scheduleScale (n : Nat) : Nat :=
   selectBudget placementSlackExponent (n+2).log2
