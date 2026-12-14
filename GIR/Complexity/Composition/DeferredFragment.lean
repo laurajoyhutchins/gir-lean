@@ -54,9 +54,9 @@ variable {K : Type} [DecidableEq K] {Γ : K → Type} {σ : Type}
 structure DeferredFrag (Γ : K → Type) (σ : Type) [DecidableEq K] where
   Λ : Type
   finiteLabels : Unit → Fintype Λ
-  /-- Constructive interval numbering, when supplied by the fragment's producer.
-  Delay it independently of execution and of the original Fintype enumeration. -/
-  numbering : Unit → Option (LabelCode Λ) := fun _ => none
+  /-- Every fragment has a constructive interval numbering, delayed independently
+  of execution and of the original Fintype enumeration. -/
+  numbering : Unit → LabelCode Λ
   entry : Λ
   m : Λ → TM2.Stmt Γ Λ σ
   /-- Fused execution of one placed statement, without rebuilding its syntax. -/
@@ -79,18 +79,11 @@ def force (P : DeferredFrag Γ σ) : Frag Γ σ where
   entry := P.entry
   m := P.m
 
-def ofFrag (P : Frag Γ σ) : DeferredFrag Γ σ :=
-  { Λ := P.Λ, finiteLabels := fun _ => P.fin, entry := P.entry, m := P.m,
-    execute := fun l => TM2.stepAux (P.m l), execute_eq := fun _ _ _ => rfl }
-
-@[simp] theorem force_ofFrag (P : Frag Γ σ) : (ofFrag P).force = P := by
-  cases P
-  rfl
-
-/-- Supply a verified code for a primitive or legacy fragment; no choice-based
-numbering is inferred at the compatibility boundary. -/
+/-- Import a primitive fragment only with an explicit constructive code. -/
 def ofCodedFrag (P : Frag Γ σ) (code : Unit → LabelCode P.Λ) : DeferredFrag Γ σ :=
-  { ofFrag P with numbering := fun _ => some (code ()) }
+  { Λ := P.Λ, finiteLabels := fun _ => P.fin, numbering := code,
+    entry := P.entry, m := P.m, execute := fun l => TM2.stepAux (P.m l),
+    execute_eq := fun _ _ _ => rfl }
 
 @[simp] theorem force_ofCodedFrag (P : Frag Γ σ) (code : Unit → LabelCode P.Λ) :
     (ofCodedFrag P code).force = P := by
@@ -103,10 +96,7 @@ def seq (P Q : DeferredFrag Γ σ) : DeferredFrag Γ σ where
     letI : Fintype P.Λ := P.finiteLabels ()
     letI : Fintype Q.Λ := Q.finiteLabels ()
     inferInstance
-  numbering := fun _ => do
-    let p ← P.numbering ()
-    let q ← Q.numbering ()
-    pure (LabelCode.sum p q)
+  numbering := fun _ => LabelCode.sum (P.numbering ()) (Q.numbering ())
   entry := .inl P.entry
   m
     | .inl l => place Sum.inl (some (.inr Q.entry)) (P.m l)
@@ -130,7 +120,7 @@ def seq (P Q : DeferredFrag Γ σ) : DeferredFrag Γ σ where
 def ofStmt (q : TM2.Stmt Γ Empty σ) : DeferredFrag Γ σ where
   Λ := Unit
   finiteLabels := fun _ => inferInstance
-  numbering := fun _ => some LabelCode.unit
+  numbering := fun _ => LabelCode.unit
   entry := ()
   m _ := place Empty.elim none q
   execute _ v S := placeCfg Empty.elim none (TM2.stepAux q v S)
@@ -145,10 +135,8 @@ def branch (q : TM2.Stmt Γ Bool σ) (P Q : DeferredFrag Γ σ) : DeferredFrag �
     letI : Fintype P.Λ := P.finiteLabels ()
     letI : Fintype Q.Λ := Q.finiteLabels ()
     inferInstance
-  numbering := fun _ => do
-    let p ← P.numbering ()
-    let q ← Q.numbering ()
-    pure (LabelCode.sum LabelCode.unit (LabelCode.sum p q))
+  numbering := fun _ => LabelCode.sum LabelCode.unit
+    (LabelCode.sum (P.numbering ()) (Q.numbering ()))
   entry := .inl ()
   m
     | .inl _ => place (fun b : Bool => if b then .inr (.inl P.entry) else .inr (.inr Q.entry)) none q
@@ -176,7 +164,7 @@ def loop (q : TM2.Stmt Γ Unit σ) (B : DeferredFrag Γ σ) : DeferredFrag Γ σ
   finiteLabels := fun _ =>
     letI : Fintype B.Λ := B.finiteLabels ()
     inferInstance
-  numbering := fun _ => (B.numbering ()).map (LabelCode.sum LabelCode.unit)
+  numbering := fun _ => LabelCode.sum LabelCode.unit (B.numbering ())
   entry := .inl ()
   m
     | .inl _ => place (fun _ => .inr B.entry) none q
