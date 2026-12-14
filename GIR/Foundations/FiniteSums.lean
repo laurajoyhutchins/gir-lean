@@ -134,28 +134,8 @@ theorem sum_swap_three (xs : List α) (ys : List γ) (zs : List δ)
       (zs.map fun z => (xs.map fun x => (ys.map fun y => f x y z).sum).sum).sum := by
   calc
     _ = (xs.map fun x => (zs.map fun z => (ys.map fun y => f x y z).sum).sum).sum := by
-      congr 1
-      apply List.map_congr_left
-      intro x _
-      exact sum_swap ys zs (f x)
+      exact sum_congr_on xs _ _ (fun x _ => sum_swap ys zs (f x))
     _ = _ := sum_swap xs zs (fun x z => (ys.map fun y => f x y z).sum)
-
-/-- Partition by a duplicate-free key domain. Every occurrence retains its
-    original weight, including repeated entries and negative weights. -/
-theorem sum_partition [BEq κ] [LawfulBEq κ] (xs : List α) (ks : List κ) (key : α → Option κ)
-    (f : α → β) (hn : ks.Nodup)
-    (hm : ∀ x ∈ xs, ∃ k ∈ ks, key x = some k) :
-    (ks.map fun j => ((xs.filter fun x => key x == some j).map f).sum).sum = (xs.map f).sum := by
-  let groups := ks.map fun k => (xs.filter fun x => key x == some k).map f
-  have hp : groups.flatten.Perm (xs.map f) := groupedMap_perm key ks xs f hn hm
-  have hs (ys : List (List β)) : (ys.map List.sum).sum = ys.flatten.sum := by
-    induction ys with
-    | nil => rfl
-    | cons y ys ih => simp only [List.map_cons,List.sum_cons,List.flatten_cons,List.sum_append,ih]
-  have hmap : groups.map List.sum = ks.map (fun j => ((xs.filter fun x => key x == some j).map f).sum) := by
-    simp only [groups,List.map_map,Function.comp_def]
-  rw [← hmap,hs,List.sum_eq_foldl,List.sum_eq_foldl]
-  exact hp.foldl_eq' (fun x _ y _ z => by ac_rfl) 0
 
 omit [Std.Associative (fun x y : β => x + y)] [Std.Commutative (fun x y : β => x + y)] in
 theorem sum_filter_map (xs : List α) (p : α → Bool) (f : α → β) :
@@ -170,8 +150,7 @@ theorem sum_filter_of_zero (xs : List α) (p : α → Bool) (f : α → β)
     (h : ∀ x ∈ xs, p x = false → f x = 0) :
     ((xs.filter p).map f).sum = (xs.map f).sum := by
   rw [sum_filter_map]
-  congr 1
-  apply List.map_congr_left
+  apply sum_congr_on
   intro x hx
   cases hp : p x <;> simp [hp, h x hx]
 
@@ -192,6 +171,16 @@ theorem sum_map_flatMap (xs : List α) (f : α → List γ) (w : γ → β) :
   induction xs with
   | nil => rfl
   | cons x xs ih => simp [List.flatMap_cons, List.map_append, List.sum_append, ih]
+
+/-- Partition by a duplicate-free key domain. Every occurrence retains its
+    original weight, including repeated entries and negative weights. -/
+theorem sum_partition [BEq κ] [LawfulBEq κ] (xs : List α) (ks : List κ) (key : α → Option κ)
+    (f : α → β) (hn : ks.Nodup)
+    (hm : ∀ x ∈ xs, ∃ k ∈ ks, key x = some k) :
+    (ks.map fun j => ((xs.filter fun x => key x == some j).map f).sum).sum = (xs.map f).sum := by
+  rw [← sum_map_flatMap ks (fun j => xs.filter fun x => key x == some j) f]
+  exact sum_reindex _ xs id f (by
+    simpa using groupByKey_perm_of_coverage key ks xs hn hm)
 
 #print axioms sum_congr_on
 #print axioms sum_reindex
