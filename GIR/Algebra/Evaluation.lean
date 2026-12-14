@@ -56,16 +56,10 @@ theorem classAtOne_mul (x y : CoefficientClass) :
     classAtOne (coefficientClass p) * classAtOne (coefficientClass q)
   simpa only [classAtOne_mk] using mul_atOne p q
 
-private theorem productFold_atOne (ps : List Poly) (acc : Poly) :
-    atOne (ps.foldl mul acc) = atOne acc*(ps.map atOne).prod := by
-  induction ps generalizing acc with
-  | nil => simp
-  | cons p ps ih =>
-    simp only [List.foldl_cons,ih,mul_atOne,List.map_cons,List.prod_cons,Int.mul_assoc]
-
 theorem product_atOne (u : Nat) (ps : List Poly) :
     atOne (product u ps) = (ps.map atOne).prod := by
-  rw [product,productFold_atOne,scalar_atOne,Int.one_mul]
+  unfold product
+  rw [← List.foldl_map_hom (fun x y => (mul_atOne x y).symm), scalar_atOne, List.prod_eq_foldl]
 
 #print axioms observe_one
 #print axioms insert_atOne
