@@ -86,6 +86,10 @@ private theorem word_ext (a b : Mask) (hl : a.length = b.length)
   rw [getElem!_pos a j ha, getElem!_pos b j hb] at he
   exact he
 
+private theorem satisfies_congr (f : GIR.CNF.Formula) (x y : Nat → Bool)
+    (h : ∀ v ∈ f.flatten.map Prod.fst, x v = y v) : satisfies x f = satisfies y f :=
+  GIR.CNF.satisfiesCNF_congr f x y h
+
 private theorem mem_models (n : Nat) (f : GIR.CNF.Formula) (w : Mask) :
     w ∈ models n f ↔ w.length = n ∧ satisfies (read w) f = true := by
   unfold models read
@@ -179,7 +183,7 @@ private theorem pack_mem (n : Nat) (f : GIR.CNF.Formula) (w : Mask)
   · apply (mem_models _ _ _).mpr
     refine ⟨encode_length _ _, ?_⟩
     change satisfies (read (encode (reduce n f).n (liftAssignment (reduce n f).originals (read w)))) (reduce n f).formula = true
-    rw [GIR.CNF.satisfiesCNF_congr _ _ (liftAssignment (reduce n f).originals (read w)) (fun v hv => read_encode _ _ v (reduce_vars_lt n f v hv)), lift_satisfies_reduce]
+    rw [satisfies_congr _ _ (liftAssignment (reduce n f).originals (read w)) (fun v hv => read_encode _ _ v (reduce_vars_lt n f v hv)), lift_satisfies_reduce]
     exact hs
   · apply (mem_words _ _).mpr
     simp [pack]
@@ -190,7 +194,7 @@ private theorem unpack_mem (n : Nat) (f : GIR.CNF.Formula) (p : Mask × Mask)
   have hp := project_satisfying_reduce n f (read p.1) hv ((mem_models _ _ _).mp hy).2
   apply (mem_models _ _ _).mpr
   refine ⟨encode_length _ _, ?_⟩
-  rw [GIR.CNF.satisfiesCNF_congr _ _ (projectAssignment (reduce n f).originals (read p.1)) (by
+  rw [satisfies_congr _ _ (projectAssignment (reduce n f).originals (read p.1)) (by
     intro v hv'
     change v ∈ (reduce n f).originals at hv'
     change read (encode n (combine n (reduce n f).originals p)) v = _
