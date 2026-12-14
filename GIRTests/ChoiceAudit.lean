@@ -23,7 +23,7 @@ private def dependencies (c : ConstantInfo) : Array Name := Id.run do
   | _ => pure ()
   return ds
 
-set_option maxHeartbeats 0 in
+set_option maxHeartbeats 8000000 in
 run_cmd do
   let env ← getEnv
   let roots : Array Name := #[
