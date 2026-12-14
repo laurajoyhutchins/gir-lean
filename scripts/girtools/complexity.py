@@ -194,6 +194,13 @@ example :
             (F.n+(encodeCNF F).length+3)^((d+1)*(concreteHostWitness.overheadPolynomial.degree+1)) *
             2^(H F.n+concreteHostWitness.overheadPolynomial.degree*G F.n)) :=
   executableMachine_uniform_time_envelope
+example (F : CNF) (hw : width3 F) :
+    HaltsWithin executableMachine (encodeCNF F) (encodeAnswer (cnfCount F))
+      (concreteCompiledTimeBound F) :=
+  executableMachine_concrete_time F hw
+example : SublinearExponent concreteCompiledTimeExponent :=
+  concreteCompiledTimeExponent_sublinear
+#check concreteWordCounterWitness
 #check concreteWordCounter_subexponential
 #check concreteGeographicLeaf_subexponential
 #check executableMachine_accepts
@@ -238,8 +245,12 @@ def machine_symbolic_report():
         "domain": "width-at-most-three CNF for complexity; exact on all CNF",
         "prepared_storage": polynomial(HOST + ".concretePreparedStorageWitness", "E",
                                        HOST + ".concretePreparedCounter_runs"),
-        "typed": {"parameters": {"K": None, "d": None, "H": None, "G": None},
-                  "parameter_status": "existential; not computationally extracted",
+        "typed": {"parameters": {
+                    symbol: {"lean_term": HOST + ".concreteWordCounterWitness." + field,
+                             "value": None}
+                    for symbol, field in (("K", "coefficient"), ("d", "degree"),
+                                          ("H", "timeExponent"), ("G", "spaceExponent"))},
+                  "parameter_status": "data_valued; not numerically evaluated",
                   "input": "X = n+L+3",
                   "time": "K*X^d*2^H(n)",
                   "state_size": "K*X^d*2^G(n)",
@@ -249,7 +260,10 @@ def machine_symbolic_report():
             "form": "a*(K+1)^(c+1)*X^((d+1)*(c+1))*2^(H(n)+c*G(n))",
             "a": phases["combined_overhead"]["coefficient"],
             "c": phases["combined_overhead"]["degree"],
-            "certificate": HOST + ".executableMachine_uniform_time_envelope"},
+            "certificate": HOST + ".executableMachine_concrete_time",
+            "normalized_coefficient": {"lean_term": HOST + ".concreteCompiledTimeCoefficient", "value": None},
+            "normalized_degree": {"lean_term": HOST + ".concreteCompiledTimeDegree", "value": None},
+            "normalized_exponent": {"lean_term": HOST + ".concreteCompiledTimeExponent", "value": None}},
         "compiled_space": {
             "kind": "time_derived_stack_cells",
             "form": "k*(L+T_compiled*P)",
@@ -259,7 +273,7 @@ def machine_symbolic_report():
             "certificate": "GIR.Complexity.CompiledStackSpace.prefix_space_bound",
             "independent_workspace": None},
         "note": "Named polynomial projections are not evaluated. Bounds are upper envelopes, "
-                "not tight costs; the whole typed envelope is still existential."
+                "not tight costs; the typed and compiled envelope parameters are data-valued but unevaluated."
     }
 
 

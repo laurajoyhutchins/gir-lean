@@ -75,9 +75,11 @@ def comp (ht : PBWitness t) (hs : PBWitness s) : PBWitness (fun n => t (s n)) :=
 
 /-- Fixed powers preserve independent polynomial parameters. -/
 def pow (ht : PBWitness t) (k : Nat) : PBWitness (fun n => t n ^ k) := by
-  induction k with
-  | zero => simpa only [Nat.pow_zero] using (PBWitness.const 1)
-  | succ k ih => simpa only [Nat.pow_succ] using (ih.mul ht)
+  refine ⟨fun _ => (ht.scale^k,ht.degree*k),fun n => ?_⟩
+  change t n ^ k ≤ ht.scale^k*(n+1)^(ht.degree*k)
+  calc
+    _ ≤ (ht.scale*(n+1)^ht.degree)^k := Nat.pow_le_pow_left (ht.le_separate n) k
+    _ = _ := by rw [Nat.mul_pow,← Nat.pow_mul]
 
 def canonical (c : Unit → Nat) : PBWitness (fun n => c () * (n + 1) ^ c ()) :=
   ⟨fun _ => (c (),c ()), fun _ => le_rfl⟩

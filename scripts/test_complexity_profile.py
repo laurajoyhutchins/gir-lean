@@ -137,7 +137,8 @@ class ComplexityPolicyTests(unittest.TestCase):
 
     def test_machine_profile_preserves_symbolic_parameters(self):
         r = c.machine_symbolic_report()
-        self.assertIsNone(r["typed"]["parameters"]["K"])
+        self.assertIsNone(r["typed"]["parameters"]["K"]["value"])
+        self.assertIn("concreteWordCounterWitness.coefficient", r["typed"]["parameters"]["K"]["lean_term"])
         self.assertIsNone(r["compiled_time"]["c"]["value"])
         self.assertIn("overheadPolynomial.degree", r["compiled_time"]["c"]["lean_term"])
         self.assertEqual(r["compiled_space"]["kind"], "time_derived_stack_cells")

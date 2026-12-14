@@ -240,11 +240,11 @@ def sparsifiedCounterWitness
   have hleaf := leaf.sound
   let hP := (visitPolynomialWitness.add visitSizeBoundWitness).add
     (PBWitness.id'.add (PBWitness.const 2))
-  let a := hP.scale
+  let vC := hP.scale
   let b := hP.degree
-  let J := (K+2)*(a+2)^d
+  let J := (K+2)*(vC+2)^d
   let e := b*d
-  refine ⟨(a+1)*(J+1),b+e,(fun n => sparseVisitExponent n+H n),R,
+  refine ⟨(vC+1)*(J+1),b+e,(fun n => sparseVisitExponent n+H n),R,
     sublinearExponent_add sparseVisitExponent_sublinear hH,hR,?_⟩
   intro a f F hr hw
   let n := a.length
@@ -314,30 +314,30 @@ def sparsifiedCounterWitness
       rw [he] at run'
       exact run'.mono (by omega) (by omega)
   have hpoly := hP.le_separate n
-  change visitPolynomial n + visitSizeBound n + (n+2) ≤ a*(n+1)^b at hpoly
-  have hV' : V ≤ a*(n+2)^b*2^(sparseVisitExponent n) := by
+  change visitPolynomial n + visitSizeBound n + (n+2) ≤ vC*(n+1)^b at hpoly
+  have hV' : V ≤ vC*(n+2)^b*2^(sparseVisitExponent n) := by
     apply Nat.mul_le_mul_right
-    have hv : visitPolynomial n ≤ a*(n+1)^b := by omega
+    have hv : visitPolynomial n ≤ vC*(n+1)^b := by omega
     exact hv.trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
-  have hS' : P+(n+2) ≤ a*(n+2)^b := by
-    have hp : P+(n+2) ≤ a*(n+1)^b := by change visitSizeBound n + (n+2) ≤ a*(n+1)^b; omega
+  have hS' : P+(n+2) ≤ vC*(n+2)^b := by
+    have hp : P+(n+2) ≤ vC*(n+1)^b := by change visitSizeBound n + (n+2) ≤ vC*(n+1)^b; omega
     exact hp.trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
   have hB' : B ≤ J*(n+2)^e*2^(H n) := by
-    exact polynomial_input_envelope_coeff (K+2) d a b n P (H n) B (by change visitSizeBound n ≤ a*(n+1)^b; omega) le_rfl
+    exact polynomial_input_envelope_coeff (K+2) d vC b n P (H n) B (by change visitSizeBound n ≤ vC*(n+1)^b; omega) le_rfl
   have hW' : W ≤ J*(n+2)^e*2^(R n) := by
-    exact polynomial_input_envelope_coeff (K+2) d a b n P (R n) W (by change visitSizeBound n ≤ a*(n+1)^b; omega) le_rfl
+    exact polynomial_input_envelope_coeff (K+2) d vC b n P (R n) W (by change visitSizeBound n ≤ vC*(n+1)^b; omega) le_rfl
   have hacc : ∀ l, l <+: xs → size (l.foldl (fun c x => c+score x) 0) ≤ n+2 :=
     fun l hp => countAccumulator_size_le hc hp
   -- The orbit is proof-only: the actual machine keeps one frontier,
   -- one accumulator and one leaf workspace, not a list of all visits.
   have run := bounded_foldWhile_runs (M := visitMachine PolyTLeafRun.geographicLeaf)
     (g := fun c _ b => c+b) (c₀ := fun _ => 0) ho score V B P (n+2) W hV hM hsize hacc
-  have hS0 : P+(n+2) ≤ a*(n+2)^b*2^0 := by simpa using hS'
-  have hSwide : P+(n+2) ≤ a*(n+2)^b*2^(sparseVisitExponent n) :=
+  have hS0 : P+(n+2) ≤ vC*(n+2)^b*2^0 := by simpa using hS'
+  have hSwide : P+(n+2) ≤ vC*(n+2)^b*2^(sparseVisitExponent n) :=
     hS'.trans (Nat.le_mul_of_pos_right _ (Nat.two_pow_pos _))
-  have ht := (visit_envelope a J b e n (sparseVisitExponent n) (H n)
+  have ht := (visit_envelope vC J b e n (sparseVisitExponent n) (H n)
     V B (P+(n+2)) hV' hB' hSwide).1
-  have hs := (visit_envelope a J b e n 0 (R n)
+  have hs := (visit_envelope vC J b e n 0 (R n)
     0 W (P+(n+2)) (Nat.zero_le _) hW' hS0).2
   rw [Nat.zero_add] at hs
   rw [foldl_score,Nat.zero_add,hc] at run

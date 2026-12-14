@@ -116,3 +116,11 @@ compiled time is explicitly distinguished from an independent stack bound.
 The presence of a symbolic profile does not establish tight runtime or a
 numerically extracted whole-algorithm bound. The prepared time query and older
 catalogs remain supported.
+
+## Data-valued uniform envelopes
+
+The candidate now retains the uniform typed coefficient, degree and exponent
+functions in `concreteWordCounterWitness` and the compiled normal form in
+`concreteCompiledTimeBound`. The replay probe checks its exact machine theorem
+and reports named projections without expanding giant natural numbers. This is
+not numerical extraction, nor an independent compiled workspace certificate.
