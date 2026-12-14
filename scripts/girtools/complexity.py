@@ -6,6 +6,9 @@ block lower-priority improvements; this tool never certifies review evidence.
 import argparse
 import json
 import subprocess
+import re
+import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -70,6 +73,58 @@ def report(ref):
     }
 
 
+PREPARED_MODULE = "GIR.Complexity.Composition.PolyTPreparedDimensions"
+PREPARED_PROBE = """import GIR.Complexity.Composition.PolyTPreparedDimensions
+open GIR.Complexity.PolyTDenseTraversal
+example (E : Nat) :
+    preparedTimeBound E ≤ preparedTimeCoefficient*(E+1)^preparedTimeDegree :=
+  preparedTimeBound_le E
+#eval IO.println s!"GIR_PREPARED_RESOURCE {preparedTimeCoefficient} {preparedTimeDegree} {traversalLayers.length}"
+"""
+
+
+def parse_prepared_profile(output):
+    rows = [line for line in output.splitlines()
+            if line.startswith("GIR_PREPARED_RESOURCE ")]
+    if len(rows) != 1:
+        raise ValueError("expected exactly one Lean prepared resource record")
+    match = re.fullmatch(r"GIR_PREPARED_RESOURCE ([0-9]+) ([0-9]+) ([0-9]+)", rows[0])
+    if not match:
+        raise ValueError("malformed Lean prepared resource record")
+    coefficient, degree, layers = map(int, match.groups())
+    return {"coefficient": coefficient, "degree": degree, "cursor_layers": layers}
+
+
+def derive_prepared():
+    """Query the current clean checkout; build before evaluating the witness."""
+    def snapshot():
+        if git("status", "--porcelain", "--untracked-files=no"):
+            raise ValueError("derive requires a clean tracked checkout")
+        return git("rev-parse", "HEAD^{commit}")
+
+    revision = snapshot()
+    subprocess.run(["lake", "build", PREPARED_MODULE], cwd=ROOT, check=True,
+                   stdout=sys.stderr)
+    with tempfile.TemporaryDirectory(prefix="gir-complexity-") as directory:
+        path = Path(directory) / "Profile.lean"
+        path.write_text(PREPARED_PROBE, encoding="utf-8")
+        output = subprocess.check_output(["lake", "env", "lean", str(path)],
+                                         cwd=ROOT, text=True)
+    if snapshot() != revision:
+        raise ValueError("checkout changed during resource derivation")
+    values = parse_prepared_profile(output)
+    return {"schema": 1, "revision": revision,
+            "scope": "prepared counter; typed steps, not compiled steps",
+            "source": PREPARED_MODULE,
+            "certificate": "GIR.Complexity.PolyTDenseTraversal.preparedTimeBound_le",
+            "qualification": "built_and_typechecked_probe; not independent kernel replay",
+            "input": "E = physical dimension allowance",
+            "form": "coefficient*(E+1)^degree", **values,
+            "typed_space": {"status": "existential_witness_not_extracted"},
+            "compiled_time": {"status": "not_derived_by_this_query"},
+            "compiled_space": {"status": "not_derived_by_this_query"}}
+
+
 def compare(review):
     """Evaluate reviewed relations, not raw timing noise or unproved bounds."""
     if review.get("schema") != 1:
@@ -108,12 +163,17 @@ def main(argv=None):
     subs = parser.add_subparsers(dest="command", required=True)
     p = subs.add_parser("report")
     p.add_argument("--ref", default="HEAD")
+    subs.add_parser("derive", help="Build and query current Lean resource data")
     p = subs.add_parser("compare")
     p.add_argument("review", type=Path)
     args = parser.parse_args(argv)
     try:
-        result = (report(args.ref) if args.command == "report" else
-                  compare(json.loads(args.review.read_text(encoding="utf-8"))))
+        if args.command == "derive":
+            result = derive_prepared()
+        elif args.command == "report":
+            result = report(args.ref)
+        else:
+            result = compare(json.loads(args.review.read_text(encoding="utf-8")))
     except (ValueError, OSError, subprocess.CalledProcessError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, indent=2))
