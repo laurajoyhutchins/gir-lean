@@ -71,9 +71,7 @@ theorem observe_clauseExpansion (w : Exponent → Int) (u : Nat) (ps : List (Pol
 theorem observe_product_map_congr (w : Exponent → Int) (xs : List α) (f g : α → Poly)
     (h : ∀ i ∈ xs, PolyEq (f i) (g i)) (acc : Poly) :
     observe w ((xs.map f).foldl mul acc) = observe w ((xs.map g).foldl mul acc) := by
-  simp only [List.foldl_map]
-  exact GIR.foldl_related PolyEq (fun p i => mul p (f i)) (fun q i => mul q (g i))
-    xs acc acc (polyEq_refl acc) (fun p q i hi hp => polyEq_mul hp (h i hi)) w
+  exact polyEq_foldl_mul_map xs f g h acc acc (polyEq_refl acc) w
 
 /-- Full marked decoder, with its local constant and all remote terms. -/
 def markedDecoder (s : Scheme I H) (eta : H) (axis : Nat) (i : I) (x : Nat → Bool) : Poly :=
