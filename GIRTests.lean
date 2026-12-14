@@ -35,3 +35,4 @@ import GIRTests.DeferredFragment
 import GIR.Complexity.Composition.ExecutionFinalInjection
 
 import GIRTests.PackedInteger
+import GIRTests.PackedContraction
