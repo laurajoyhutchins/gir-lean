@@ -304,16 +304,13 @@ theorem program_prefix_space {M : Stepped Word Word} (w : Witness M)
         ((program w).haltCfg b) ∧
       ∀ (j : Nat) (c : CompiledStackSpace.Configuration (program w)),
         j ≤ t → Run (TM2.step (program w).m) ((program w).initCfg x) j c →
-        (∑ k : Fin ((program w).stackMax+1), (c.stk k).length) ≤
+        CompiledStackSpace.stackCells (program w) c ≤
           ((program w).stackMax+1)*workspace w (x.length+S) := by
   obtain ⟨t,ht,h⟩ := program_peak w x T S b hr
   refine ⟨t,ht,h.forget,?_⟩
   intro j c hj hc
   have hb := h.prefix_ok hc hj
-  calc
-    _ ≤ ∑ _k : Fin ((program w).stackMax+1), workspace w (x.length+S) :=
-      Finset.sum_le_sum fun k _ => hb k
-    _ = _ := by simp
+  exact CompiledStackSpace.stackCells_le _ c _ hb
 
 end Lower
 

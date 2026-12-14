@@ -1,4 +1,5 @@
 import GIR.Complexity.Composition.ConstructiveHost
+import GIR.Complexity.Representation.FiniteResources
 
 /-! Bounds on the actual numbered Boolean-stack execution. This first
 certificate charges worst-case stack growth along a statement tree; it is
@@ -63,15 +64,22 @@ theorem stepAux_stack_bound {K Λ σ : Type} [DecidableEq K] {Γ : K → Type}
 
 /-- Read a uniform statement allowance from the actual program table. -/
 def pushBudget (P : Program) : Nat :=
-  Finset.univ.sup fun i : Fin (P.labelMax+1) => pushes (P.m i)
+  FiniteResources.maximum (P.labelMax+1) (fun i => pushes (P.m i))
 
 theorem pushes_le_budget (P : Program) (i : Fin (P.labelMax+1)) :
     pushes (P.m i) ≤ pushBudget P :=
-  Finset.le_sup (f := fun i => pushes (P.m i)) (Finset.mem_univ i)
+  FiniteResources.le_maximum (fun i => pushes (P.m i)) i
 
-abbrev Configuration (P : Program) :=
-  TM2.Cfg (fun _ : Fin (P.stackMax+1) => Bool)
-    (Fin (P.labelMax+1)) (Fin (P.stateMax+1))
+abbrev Configuration (P : Program) := P.Cfg
+
+/-- Actual live Boolean cells across every numbered stack. -/
+def stackCells (P : Program) (c : Configuration P) : Nat :=
+  FiniteResources.sum (P.stackMax+1) (fun k => (c.stk k).length)
+
+theorem stackCells_le (P : Program) (c : Configuration P) (B : Nat)
+    (h : ∀ k, (c.stk k).length ≤ B) :
+    stackCells P c ≤ (P.stackMax+1)*B :=
+  FiniteResources.sum_le _ h
 
 def StackBound (P : Program) (c : Configuration P) (B : Nat) : Prop :=
   ∀ k, (c.stk k).length ≤ B
@@ -115,17 +123,14 @@ def totalSpaceBound (P : Program) (L T : Nat) : Nat :=
 
 theorem prefix_space_bound (P : Program) (x : Word) {c : Configuration P} {t T : Nat}
     (hr : Run (TM2.step P.m) (P.initCfg x) t c) (ht : t ≤ T) :
-    (∑ k : Fin (P.stackMax+1), (c.stk k).length) ≤ totalSpaceBound P x.length T := by
+    stackCells P c ≤ totalSpaceBound P x.length T := by
   have hi : StackBound P (P.initCfg x) x.length := by
     intro k
     change (if k = P.inputStack then x else []).length ≤ x.length
     split <;> simp
   have hb := run_stack_bound P hr hi
-  calc
-    _ ≤ ∑ _k : Fin (P.stackMax+1), (x.length+T*pushBudget P) :=
-      Finset.sum_le_sum fun k _ => (hb k).trans
-        (Nat.add_le_add_left (Nat.mul_le_mul_right _ ht) _)
-    _ = _ := by simp [totalSpaceBound]
+  exact stackCells_le P c _ (fun k => (hb k).trans
+    (Nat.add_le_add_left (Nat.mul_le_mul_right _ ht) _))
 
 /-- Report the certified allowances for each compiler phase on a
 given typed time and state-size allowance. The stack bound is deliberately
@@ -156,7 +161,7 @@ theorem profile_sound {M : Stepped Word Word} (w : Witness M)
     HaltsWithin (program w) x b p.compiledSteps ∧
       ∀ (t : Nat) (c : Configuration (program w)), t ≤ p.compiledSteps →
         Run (TM2.step (program w).m) ((program w).initCfg x) t c →
-        (∑ k : Fin ((program w).stackMax+1), (c.stk k).length) ≤
+        stackCells (program w) c ≤
           p.compiledStackCellsViaTime := by
   dsimp only [profile]
   exact ⟨program_within_derived w x T S b h,

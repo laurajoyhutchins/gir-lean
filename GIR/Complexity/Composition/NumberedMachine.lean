@@ -212,7 +212,7 @@ theorem executableMachine_concrete_resources (F : CNF) (hw : width3 F) :
       ∀ (j : Nat) (c : CompiledStackSpace.Configuration executableMachine),
         j ≤ t →
         Run (TM2.step executableMachine.m) (executableMachine.initCfg (encodeCNF F)) j c →
-        (∑ k : Fin (executableMachine.stackMax+1), (c.stk k).length) ≤
+        CompiledStackSpace.stackCells executableMachine c ≤
           concreteCompiledSpaceBound F := by
   obtain ⟨T,S,hr,hT,hS⟩ := concreteWordCounterWitness.sound F hw
   obtain ⟨t,ht,hRun,hPrefix⟩ := HostRoundSpace.program_prefix_space concreteHostWitness
