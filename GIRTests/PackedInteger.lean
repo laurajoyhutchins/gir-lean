@@ -1,4 +1,4 @@
-import GIR.Algebra.PackedInteger
+import GIR.Algebra.PackedBinary
 
 open GIR.Algebra GIR.Algebra.PackedInteger
 
@@ -19,16 +19,26 @@ def check (c a : Nat) (p q : Poly) : Bool × Nat × Nat :=
   let H : Int := Int.ofNat (max 1 (mass xs) * max 1 (mass ys) + 1)
   let got := unpack H (guardCells c a)
     (guardedMul H c a (encodeTerms (2*H) xs) (encodeTerms (2*H) ys))
+  let b := massBits (mass xs * mass ys)
+  let B : Int := 2^(b+1)
+  let gotBinary := binaryUnpack b (guardCells c a)
+    (guardedBinaryMul b c a (encodeTerms B xs) (encodeTerms B ys))
   let want := reference c a p q
   let owned := (got.zipIdx.filter fun (_,i) =>
     ((unrank (guardRadix c) a i).take a).all (· > c)).map Prod.fst |>.sum
-  (got == want, got.length, if a > 0 && owned != 0 then 1 else 0)
+  (got == want && gotBinary == want, got.length, if a > 0 && owned != 0 then 1 else 0)
 
 -- Negative digits, duplicate/cancelling terms, active cutoff and saturation.
 example : (check 1 1 [([2,0],3),([2,0],-1),([0,1],-4)]
-    [([2,1],-5),([0,0],2)]).1 = true := by decide
-example : (check 0 1 [([1,0],-3)] [([1,0],4)]).1 = true := by decide
-example : (check 1 1 [([1,1],-3)] [([1,1],4)]).1 = true := by decide
+    [([2,1],-5),([0,0],2)]).1 = true := by
+  simp only [check, binaryUnpack_eq, guardedBinaryMul_eq]
+  decide
+example : (check 0 1 [([1,0],-3)] [([1,0],4)]).1 = true := by
+  simp only [check, binaryUnpack_eq, guardedBinaryMul_eq]
+  decide
+example : (check 1 1 [([1,1],-3)] [([1,1],4)]).1 = true := by
+  simp only [check, binaryUnpack_eq, guardedBinaryMul_eq]
+  decide
 
 /-- Deterministic random workload: exercise multiple retained axes and
 signed inputs. This is a differential test, not an asymptotic benchmark. -/
@@ -44,7 +54,19 @@ def randomPoly (seed w n : Nat) : Poly :=
     let s := next (seed+7919*i)
     (samples s w 4, Int.ofNat ((next s/256)%15)-7)
 
+/-- Check the new codec independently of polynomial arithmetic, including
+arbitrary high digits, negative integers, and odd split lengths. -/
+def checkCodec : IO Unit := do
+  for b in List.range 12 do
+    for n in List.range 25 do
+      for z in [-1000000000001, -12345, -1, 0, 1, 12345, 1000000000001] do
+        let d := binaryUnpack b n z
+        if d != unpack (2^b) n z || binaryPack (b+1) d != pack (2^(b+1)) d then
+          throw (IO.userError s!"Codec mismatch: {b}, {n}, {z}")
+  IO.println "PASS: 2100 signed codec cases"
+
 def main : IO Unit := do
+  checkCodec
   let mut contractions := 0
   let mut digits := 0
   let mut nonFirst := 0

@@ -33,3 +33,5 @@ import GIRTests.DeferredFragment
 
 -- Independent execution-injection certificate, maintained outside the public facade.
 import GIR.Complexity.Composition.ExecutionFinalInjection
+
+import GIRTests.PackedInteger
