@@ -1,0 +1,33 @@
+name: Conventional tape focused check
+on:
+  push:
+    branches: [check-conventional-tape]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-lean
+        with:
+          restore-dependencies: 'true'
+      - name: Restore existing build objects (Lake revalidates)
+        uses: actions/cache/restore@v5
+        with:
+          path: .lake/build
+          key: conventional-tape-check-${{ github.sha }}
+          restore-keys: |
+            gir-qualified-lake-v2-${{ runner.os }}-${{ runner.arch }}-
+      - name: Build only conventional tape dependency closure
+        run: lake --rehash build GIR.Complexity.Composition.BinaryTapeInterface
+      - name: Audit final theorem
+        run: |
+          printf '%s\n' 'import GIR.Complexity.Composition.BinaryTapeInterface' '#print axioms GIR.Complexity.ConventionalTuringMachine.exists_subexponential_decideSAT_singleTape' > "$RUNNER_TEMP/TapeAudit.lean"
+          set -o pipefail
+          lake env lean "$RUNNER_TEMP/TapeAudit.lean" | tee "$RUNNER_TEMP/tape-audit.log"
+          python3 scripts/verify.py axioms "$RUNNER_TEMP/tape-audit.log"
