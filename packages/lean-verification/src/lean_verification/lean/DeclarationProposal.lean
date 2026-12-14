@@ -21,7 +21,7 @@ def proposeDeclarations (group : Array Name) : MetaM Json := do
     -- Check each opened body against its own declaration applied to the same
     -- telescope. Incompatible binders are rejected, not silently coerced.
     for i in [:group.size] do
-      let original := mkAppN (mkConst group[i]!) xs
+      let original := mkAppN (Lean.mkConst group[i]!) xs
       check original
       check terms[i]!
       unless ← isDefEq (← inferType original) (← inferType terms[i]!) do
@@ -40,10 +40,10 @@ def proposeDeclarations (group : Array Name) : MetaM Json := do
     let mut scratch := checked
     let mut wrappers : Array String := #[]
     for i in [:group.size] do
-      let wrapper ← mkLambdaFVars xs (mkAppN (mkConst candidate) args[i]!)
+      let wrapper ← mkLambdaFVars xs (mkAppN (Lean.mkConst candidate) args[i]!)
       if wrapper.getUsedConstants.any group.contains then
         throwError "replacement depends on an original"
-      let lhs := mkConst group[i]!
+      let lhs := Lean.mkConst group[i]!
       let eqType ← withEnv scratch do mkEq lhs wrapper
       let proof ← mkEqRefl lhs
       let name := Name.num `_consolidationProbe.specialization i
