@@ -116,8 +116,8 @@ def auditStatements (modules : Array Name) (withRefs := false) : CommandElabM Un
       ("privateName", toJson (n.toString.startsWith "_private.")),
       ("type", toJson typ.pretty)]
     let fields := if withRefs then
-      fields ++ [("references", toJson ((refs c).qsort Name.lt |>.map Name.toString))]
-      else fields
+      fields ++ [("references", toJson (((refs c).qsort Name.lt).map Name.toString))]
+    else fields
     IO.println (Json.mkObj fields).compress
 
 /-! Schema 3 traverses external declarations as well as local declarations.
