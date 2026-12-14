@@ -659,8 +659,13 @@ private partial def walkInputs (root : System.FilePath) (relativeDir : String)
       files := relative :: files
   return files
 
-def observeInventory (root : System.FilePath) (hosted : Bool)
-    (skip : List String) : IO Json := do
+structure InputInventory where
+  tracked : List String
+  inventory : List String
+  deriving BEq, ToJson
+
+def observeInputs (root : System.FilePath) (hosted : Bool)
+    (skip : List String) : IO InputInventory := do
   requireType root .dir
   let dirty ← if hosted then
     gitOutput root #["status", "--porcelain", "--untracked-files=all", "-z"]
@@ -671,12 +676,18 @@ def observeInventory (root : System.FilePath) (hosted : Bool)
   let tracked := nulFields (← gitOutput root #["ls-files", "-z"])
   unless tracked.all safeRelative do throw (IO.userError "invalid tracked input path")
   let inventory ← walkInputs root "" skip
-  return Json.mkObj [("tracked", toJson tracked), ("inventory", toJson inventory)]
+  return ⟨tracked, inventory⟩
+
+def observeInventory (root : System.FilePath) (hosted : Bool)
+    (skip : List String) : IO Json :=
+  return toJson (← observeInputs root hosted skip)
 
 /-- Hash in batches to avoid a subprocess per source file. The canonical
 path and ordinary-file checks precede hashing. The utility must return
 exactly one digest for each supplied path, in argument order. -/
-def captureHashes (root : System.FilePath) (paths : List String) : IO Json := do
+abbrev FileHashes := List (String × String)
+
+def captureFileHashes (root : System.FilePath) (paths : List String) : IO FileHashes := do
   requireType root .dir
   let mut pending := paths
   let mut records := []
@@ -699,8 +710,11 @@ def captureHashes (root : System.FilePath) (paths : List String) : IO Json := do
       let hash := String.ofList (field.toList.take 64)
       unless isDigest hash && field == hash ++ "  " ++ path do
         throw (IO.userError "invalid file digest inventory")
-      records := (name, toJson hash) :: records
-  return Json.mkObj records
+      records := (name, hash) :: records
+  return records.reverse
+
+def captureHashes (root : System.FilePath) (paths : List String) : IO Json :=
+  return filesJson (← captureFileHashes root paths)
 
 /-- Parse the actual captured text using the pinned Lean grammar, not a
 line-oriented approximation. Preserve every explicitly imported module. -/
@@ -867,41 +881,64 @@ private def stringArray (value : Json) : Except String (List String) := do
   let a ← value.getArr?
   a.toList.mapM Json.getStr?
 
-private def selectHashes (records : Json) (paths : List String) : Except String Json := do
-  let pairs ← paths.mapM fun name => do
-    let value ← records.getObjVal? name
-    return (name, value)
-  return Json.mkObj pairs
+structure ManifestScope where
+  source : List String
+  tools : List String
+  replay : List String
+  deriving BEq
 
-def assembleManifest (j : Json) : IO Json := do
-  let root : System.FilePath := ⟨← field j "root"⟩
-  let tracked ← checked (readList j "tracked")
-  let inventory ← checked (readList j "inventory")
-  let runtime ← checked (j.getObjVal? "environment")
-  let (sources, tools, replay) ← match j.getObjVal? "scope" with
-    | .ok scope => do
-      let sources ← checked (readList scope "source")
-      let tools ← checked (readList scope "tools")
-      let replay ← checked (readList scope "replay")
-      pure (sources, tools, replay)
-    | .error _ => do
-      let required := ["lean-toolchain", "lake-manifest.json"]
-      unless required.all tracked.contains &&
-          ((tracked.contains "lakefile.lean") != (tracked.contains "lakefile.toml")) do
-        throw (IO.userError "track toolchain and Lake configuration/lock")
-      let sources := inventory.filter (·.endsWith ".lean")
-      let tools := tracked.filter (fun n => !sources.contains n)
-      pure (sources, tools, tracked)
-  let paths := (Std.HashSet.ofList (sources ++ tools ++ replay)).toList.mergeSort (· ≤ ·)
-  let records ← captureHashes root paths
+structure CapturedManifest where
+  scope : ManifestScope
+  files : FileHashes
+  sourceKey : String
+  toolKey : String
+  deriving BEq
+
+private def defaultManifestScope (inputs : InputInventory) : IO ManifestScope := do
+  let required := ["lean-toolchain", "lake-manifest.json"]
+  unless required.all inputs.tracked.contains &&
+      ((inputs.tracked.contains "lakefile.lean") != (inputs.tracked.contains "lakefile.toml")) do
+    throw (IO.userError "track toolchain and Lake configuration/lock")
+  let sources := inputs.inventory.filter (·.endsWith ".lean")
+  let sourceSet := Std.HashSet.ofList sources
+  let tools := inputs.tracked.filter (fun n => !sourceSet.contains n)
+  return ⟨sources, tools, inputs.tracked⟩
+
+private def selectFileHashes (records : FileHashes) (paths : List String) : FileHashes :=
+  let selected := Std.HashSet.ofList paths
+  records.filter (fun row => selected.contains row.1)
+
+/-- Capture the scope once, hashing actual ordinary files in batches.
+The runtime argument is canonical bytes for the digest boundary only. -/
+private def captureManifest (root : System.FilePath) (scope : ManifestScope)
+    (runtimeBytes : String) : IO CapturedManifest := do
+  let paths := (Std.HashSet.ofList (scope.source ++ scope.tools ++ scope.replay)).toList.mergeSort (· ≤ ·)
+  let records ← captureFileHashes root paths
   IO.FS.withTempDir fun tmp => do
     let path := tmp / "manifest-identity"
-    let sourceKey ← digestIdentity path (← checked (selectHashes records sources))
-    let toolKey ← digestIdentity path (Json.mkObj [
-      ("files", ← checked (selectHashes records tools)), ("runtime", runtime)])
-    return Json.mkObj [("files", records), ("source", toJson sources),
-      ("tools", toJson tools), ("replay", toJson replay),
-      ("source_key", toJson sourceKey), ("tool_key", toJson toolKey)]
+    let sourceKey ← digestEncoded path (identityStringMap (selectFileHashes records scope.source))
+    let toolKey ← digestEncoded path (identityObject [
+      ("files", identityStringMap (selectFileHashes records scope.tools)),
+      ("runtime", runtimeBytes)])
+    return ⟨scope, records, sourceKey, toolKey⟩
+
+private def CapturedManifest.exportJson (manifest : CapturedManifest) : Json :=
+  Json.mkObj [("files", filesJson manifest.files), ("source", toJson manifest.scope.source),
+    ("tools", toJson manifest.scope.tools), ("replay", toJson manifest.scope.replay),
+    ("source_key", toJson manifest.sourceKey), ("tool_key", toJson manifest.toolKey)]
+
+-- External callers decode their own runtime and optional scope only once.
+def assembleManifest (j : Json) : IO Json := do
+  let root : System.FilePath := ⟨← field j "root"⟩
+  let inputs : InputInventory := ⟨← checked (readList j "tracked"),
+    ← checked (readList j "inventory")⟩
+  let runtime ← checked (j.getObjVal? "environment")
+  let scope ← match j.getObjVal? "scope" with
+    | .ok scope => pure (⟨← checked (readList scope "source"),
+        ← checked (readList scope "tools"), ← checked (readList scope "replay")⟩ : ManifestScope)
+    | .error _ => defaultManifestScope inputs
+  let manifest ← captureManifest root scope (← checked (canonicalIdentity runtime))
+  return manifest.exportJson
 
 private def checkPreparation (data : Json) : Except String String := do
   let context ← (← data.getObjVal? "context").getStr?
@@ -1461,8 +1498,8 @@ projects. Unsupported projects fail closed. -/
 private def coreModule (name : String) : Bool :=
   ["Init", "Lean", "Std", "Lake"].contains ((name.splitOn ".").headD "")
 
-private def digestValue (value : Json) : IO String :=
-  IO.FS.withTempDir fun tmp => digestIdentity (tmp / "identity") value
+private def digestBytes (value : String) : IO String :=
+  IO.FS.withTempDir fun tmp => digestEncoded (tmp / "identity") value
 
 private def nativeCommand (root : System.FilePath) (cmd : String)
     (args : Array String) : IO String := do
@@ -1470,7 +1507,25 @@ private def nativeCommand (root : System.FilePath) (cmd : String)
   unless result.exitCode == 0 do throw (IO.userError s!"{cmd} failed: {result.stderr}")
   return result.stdout
 
-private def observeNativeRuntime (root : System.FilePath) : IO Json := do
+private structure NativeRuntime where
+  engine : String
+  leanVersion : String
+  lakeVersion : String
+  compiler : String
+  lakeBinary : String
+  sysroot : String
+  environment : List String
+  gitConfig : String
+  deriving BEq
+
+private def NativeRuntime.identityBytes (runtime : NativeRuntime) : String :=
+  identityObject [("engine", quoteIdentity runtime.engine),
+    ("lean", quoteIdentity runtime.leanVersion), ("lake", quoteIdentity runtime.lakeVersion),
+    ("compiler", quoteIdentity runtime.compiler), ("lake_binary", quoteIdentity runtime.lakeBinary),
+    ("sysroot", quoteIdentity runtime.sysroot), ("environment", identityStrings runtime.environment),
+    ("git_config", quoteIdentity runtime.gitConfig)]
+
+private def observeNativeRuntime (root : System.FilePath) : IO NativeRuntime := do
   let executable ← IO.FS.realPath (← IO.appPath)
   let version ← nativeCommand root "lean" #["--version"]
   let prefixResult ← nativeCommand root "lean" #["--print-prefix"]
@@ -1484,24 +1539,29 @@ private def observeNativeRuntime (root : System.FilePath) : IO Json := do
     ["LEAN_", "ELAN_", "LAKE_", "GIT_", "LC_"].any (name.startsWith ·) ||
       ["PATH", "HOME", "LANG", "TZ"].contains name
   let gitConfig ← gitOutput root #["config", "--list", "-z"]
-  return Json.mkObj [("engine", toJson (← fileDigest executable)),
-    ("lean", toJson version), ("lake", toJson lake),
-    ("compiler", toJson (← fileDigest compiler)), ("lake_binary", toJson (← fileDigest lakeBinary)),
-    ("sysroot", toJson sysroot.toString), ("environment", toJson (relevant.mergeSort (· ≤ ·))),
-    ("git_config", toJson gitConfig)]
+  return ⟨← fileDigest executable, version, lake, ← fileDigest compiler,
+    ← fileDigest lakeBinary, sysroot.toString, relevant.mergeSort (· ≤ ·), gitConfig⟩
 
-private def nativeManifest (root : System.FilePath) : IO Json := do
+private structure NativeManifest where
+  captured : CapturedManifest
+  runtime : NativeRuntime
+  tracked : List String
+  deriving BEq
+
+private def nativeManifest (root : System.FilePath) : IO NativeManifest := do
   let hosted := (← IO.getEnv "GITHUB_ACTIONS") == some "true"
-  let inventory ← observeInventory root hosted [".git", ".lake", ".venv", "__pycache__"]
+  let inputs ← observeInputs root hosted [".git", ".lake", ".venv", "__pycache__"]
   let runtime ← observeNativeRuntime root
-  let manifest ← assembleManifest (Json.mkObj [
-    ("root", toJson root.toString), ("tracked", ← checked (inventory.getObjVal? "tracked")),
-    ("inventory", ← checked (inventory.getObjVal? "inventory")), ("environment", runtime)])
-  return Json.mkObj [("manifest", manifest), ("runtime", runtime),
-    ("tracked", ← checked (inventory.getObjVal? "tracked"))]
+  let manifest ← captureManifest root (← defaultManifestScope inputs) runtime.identityBytes
+  return ⟨manifest, runtime, inputs.tracked⟩
 
-private def capturedText (root : System.FilePath) (records : Json) (name : String) : IO String := do
-  let expected ← field records name
+private def capturedHash (records : Std.HashMap String String) (name : String) : IO String := do
+  let some hash := records[name]? | throw (IO.userError s!"missing captured source: {name}")
+  return hash
+
+private def capturedText (root : System.FilePath) (records : Std.HashMap String String)
+    (name : String) : IO String := do
+  let expected ← capturedHash records name
   let path := root / name
   requireType path .file
   unless (← IO.FS.realPath path) == path do throw (IO.userError "redirected captured source")
@@ -1519,10 +1579,10 @@ structure NativeModule where
   options : List String
   imports : List String := []
 
-private def configureNative (root : System.FilePath) (manifest : Json) :
+private def configureNative (root : System.FilePath) (manifest : CapturedManifest) :
     IO (List NativeModule × List String) := do
-  let records ← checked (manifest.getObjVal? "files")
-  let sources ← checked (readList manifest "source")
+  let records := Std.HashMap.ofList manifest.files
+  let sources := manifest.scope.source
   let relative (p : System.FilePath) : IO String := do
     if p == root then return "."
     let pre := root.toString ++ "/"
@@ -1594,10 +1654,10 @@ def qualifyNative (j : Json) : IO Json := do
     | .error _ => pure 2
   unless workers > 0 do throw (IO.userError "worker count must be positive")
   let before ← nativeManifest root
-  let manifest ← checked (before.getObjVal? "manifest")
-  let runtime ← checked (before.getObjVal? "runtime")
-  let records ← checked (manifest.getObjVal? "files")
-  let tracked ← checked (readList before "tracked")
+  let manifest := before.captured
+  let runtime := before.runtime
+  let records := Std.HashMap.ofList manifest.files
+  let tracked := before.tracked
   let lock ← checked (Json.parse (← capturedText root records "lake-manifest.json"))
   let packages ← checked ((lock.getObjVal? "packages").bind Json.getArr?)
   unless packages.isEmpty do
@@ -1610,12 +1670,11 @@ def qualifyNative (j : Json) : IO Json := do
   let order ← checked (topological localGraph)
   let orderNames := order.map Prod.fst
   let paths := modules.map (·.relative)
-  let obj ← checked records.getObj?
-  let common := Json.mkObj (obj.toList.filter fun (n, _) => !paths.contains n)
-  let context ← digestValue (Json.mkObj [("kind", toJson "autonomous-lean-replay"),
-    ("runtime", runtime), ("common", common)])
+  let common := manifest.files.filter (fun (n, _) => !paths.contains n)
+  let context ← digestBytes (identityObject [("kind", quoteIdentity "autonomous-lean-replay"),
+    ("runtime", runtime.identityBytes), ("common", identityStringMap common)])
   let nodes ← modules.mapM fun m => do
-    let source ← field records m.relative
+    let source ← capturedHash records m.relative
     let bytes := identityObject [("path", quoteIdentity m.relative),
       ("source", quoteIdentity source), ("root", quoteIdentity m.sourceDir),
       ("options", identityStrings m.options), ("imports", identityStrings m.imports)]
@@ -1627,17 +1686,17 @@ def qualifyNative (j : Json) : IO Json := do
     return key
   let directory ← privateDirectory root ".lake/lean-verification/native"
   let bank ← ensureDirectories directory ["evidence"]
-  let sysroot : System.FilePath := ⟨← field runtime "sysroot"⟩
+  let sysroot : System.FilePath := ⟨runtime.sysroot⟩
   let coreLib := sysroot / "lib/lean"
   canonicalDirectory coreLib
-  let policyKey ← digestValue (toJson ["source-policy", ← field manifest "source_key", ← field manifest "tool_key"])
+  let policyKey ← digestBytes (identityStrings ["source-policy", manifest.sourceKey, manifest.toolKey])
   let mut premises : List Step := [(policyKey, [])]
   if fresh then
     let args := #["--rehash", "build"] ++ targets.toArray
     let build ← IO.Process.output { cmd := "lake", cwd := some root, args := args }
     unless build.exitCode == 0 && !badOutput (build.stdout ++ build.stderr) do
       throw (IO.userError s!"standalone Lake acceptance failed:\n{build.stdout}\n{build.stderr}")
-    let key ← digestValue (toJson ["package-acceptance", policyKey])
+    let key ← digestBytes (identityStrings ["package-acceptance", policyKey])
     premises := premises ++ [(key, [policyKey])]
   IO.FS.withTempDir fun out => do
     let env : Array (String × Option String) := #[
@@ -1715,7 +1774,7 @@ def qualifyNative (j : Json) : IO Json := do
     trace := trace ++ [(auditKey, moduleKeys)]
     let bankKeys := moduleKeys ++ [auditKey]
     let after ← nativeManifest root
-    unless before.compress == after.compress do throw (IO.userError "verification inputs changed")
+    unless before == after do throw (IO.userError "verification inputs changed")
     let prep := Json.mkObj [("context", toJson context), ("roots", toJson ([] : List String)),
       ("artifacts", Json.mkObj []), ("headers", Json.mkObj [])]
     let coverage ← finalizeTransaction ⟨trace, reused, fresh, bank, bankKeys,
@@ -1724,8 +1783,7 @@ def qualifyNative (j : Json) : IO Json := do
       ("history_limit", toJson (1024 : Nat))])
     let elapsed := (← IO.monoMsNow) - started
     return Json.mkObj [("schema", toJson (1 : Nat)), ("scope", toJson "autonomous dependency-free Lean project"),
-      ("source_key", ← checked (manifest.getObjVal? "source_key")),
-      ("tool_key", ← checked (manifest.getObjVal? "tool_key")),
+      ("source_key", toJson manifest.sourceKey), ("tool_key", toJson manifest.toolKey),
       ("verification", Json.mkObj [("policy", toJson mode), ("fresh_modules", toJson (names.length - moduleReused)),
         ("reused_modules", toJson moduleReused), ("coverage", toJson coverage),
         ("obligations", Json.mkObj [("source-policy", toJson "fresh"), ("transitive-axioms", toJson auditMode)]),
