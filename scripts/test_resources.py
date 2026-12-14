@@ -5,7 +5,8 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from girtools.resources import (Cost, ResourcePlan, available_memory_mib,
+import girtools  # register the in-tree engine
+from lean_verification.resources import (Cost, ResourcePlan, available_memory_mib,
                                 bounded_memory, cpu_capacity, initial_worker_memory, memory_budget,
                                 PUBLIC_RUNNER_MEMORY_MIB, effective_cpu_capacity,
                                 lean_command, lake_command)
@@ -55,7 +56,7 @@ class ResourceTests(unittest.TestCase):
         self.assertEqual(effective_cpu_capacity(hosted, 32), 4)
         self.assertEqual(effective_cpu_capacity(hosted, 2), 2)
         self.assertEqual(effective_cpu_capacity({}, 32), 32)
-        with patch("girtools.resources.effective_cpu_capacity", return_value=4):
+        with patch("lean_verification.resources.effective_cpu_capacity", return_value=4):
             self.assertEqual(lean_command("A.lean", threads=1), ["lean", "-j1", "A.lean"])
             self.assertEqual(lean_command("A.lean", lake_env=True), ["lake", "env", "lean", "-j4", "A.lean"])
             for bad in (0, 5, True):
@@ -63,8 +64,8 @@ class ResourceTests(unittest.TestCase):
                     lean_command("A.lean", threads=bad)
             with self.assertRaises(ValueError):
                 lean_command("-j8", "A.lean", threads=1)
-            with patch.dict("os.environ", hosted), patch("girtools.resources.sys.platform", "linux"), \
-                    patch("girtools.resources.shutil.which", return_value="/usr/bin/taskset"), \
+            with patch.dict("os.environ", hosted), patch("lean_verification.resources.sys.platform", "linux"), \
+                    patch("lean_verification.resources.shutil.which", return_value="/usr/bin/taskset"), \
                     patch("os.sched_getaffinity", return_value={2, 4, 6, 8, 10}, create=True):
                 self.assertEqual(lake_command("build", "GIR"),
                                  ["/usr/bin/taskset", "-c", "2,4,6,8", "lake", "build", "GIR"])

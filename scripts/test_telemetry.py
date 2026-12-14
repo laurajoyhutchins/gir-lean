@@ -5,8 +5,11 @@ import json
 import sqlite3
 import unittest
 
-from girtools.resources import Cost
-from girtools.telemetry import DATABASE, LEGACY, Telemetry, read_database, SEED
+import girtools  # register the in-tree engine
+from lean_verification.resources import Cost
+from lean_verification.telemetry import DATABASE, LEGACY, Telemetry, read_database
+
+SEED = Path(__file__).resolve().parent / 'telemetry/history.json'
 
 KEY = "a" * 64
 ENV = "b" * 64
@@ -19,7 +22,7 @@ def legacy(bank, modules):
 
 class TelemetryTests(unittest.TestCase):
     def test_historical_seed(self):
-        store = Telemetry.collect(None)
+        store = Telemetry.collect(None, seed=SEED)
         self.assertEqual(len(store.rows), 864)
         self.assertEqual(len({row[2] for row in store.rows.values()}), 288)
         self.assertTrue(all(row[4] is None and row[5] is None for row in store.rows.values()))
@@ -32,7 +35,7 @@ class TelemetryTests(unittest.TestCase):
             self.assertEqual(len(rows), 864)
             self.assertEqual(dict((r[0], r) for r in rows), store.rows)
             self.assertEqual(dict((r[0], r) for r in ledger), store.imports)
-            again = Telemetry.collect(bank)
+            again = Telemetry.collect(bank, seed=SEED)
             again.publish(bank)
             self.assertEqual(read_database(bank / DATABASE), (rows, ledger))
             print("Historical migration reconciled: 864 observations, 288 modules; repeated import unchanged")

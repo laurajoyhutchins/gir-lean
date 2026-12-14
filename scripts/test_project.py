@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from girtools.project import Project, imports, module_name
-from girtools.graph import closure, reachable, reverse_graph, topological_order
+from lean_verification.graph import closure, reachable, reverse_graph, topological_order
 
 
 class ProjectTests(unittest.TestCase):

@@ -2,7 +2,7 @@
 import argparse
 from pathlib import Path
 import subprocess
-from .resources import lean_command
+from lean_verification.resources import lean_command
 import tempfile
 
 from .project import ROOT

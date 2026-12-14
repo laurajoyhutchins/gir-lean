@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 
-from .metadata import fingerprint
+from .replay_cache import digest as fingerprint
 from .telemetry import (DATABASE, MAX_ROWS, Observation, Telemetry,
                         bounded_bytes, json_source, read_database)
 

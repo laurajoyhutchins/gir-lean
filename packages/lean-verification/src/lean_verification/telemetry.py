@@ -15,13 +15,13 @@ import statistics
 import uuid
 from datetime import datetime, timezone
 
-from .metadata import fingerprint
+from .replay_cache import digest as fingerprint
 from .resources import Cost
 
 DATABASE = "replay-costs.sqlite3"
 LEGACY = "replay-costs.json"
 SCHEMA = 1
-SEED = Path(__file__).resolve().parents[1] / "telemetry/history.json"
+SEED = None  # project-specific historical sources are supplied by adapters
 MAX_BYTES = 64 * 1024**2
 MAX_ROWS = 100000
 MODULE = re.compile(r"[^\s/\\]{1,512}")
@@ -299,9 +299,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bank", type=Path, required=True)
     parser.add_argument("--from-bank", type=Path, action="append", default=[])
+    parser.add_argument("--seed", type=Path)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
-    store = Telemetry.collect(args.bank, args.from_bank)
+    store = Telemetry.collect(args.bank, args.from_bank, seed=args.seed)
     print(json.dumps({"observations": len(store.rows), "sources": len(store.imports),
                       "rejected": store.rejected}, indent=2))
     if store.rejected:

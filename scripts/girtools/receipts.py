@@ -9,6 +9,7 @@ import subprocess
 import zipfile
 from .project import ROOT
 from .config import get
+
 from .metadata import (QUALIFICATION_SCHEMA as SCHEMA, QUALIFICATION_NAME as RECEIPT_NAME,
                        QUALIFICATION_FILE, bank_name)
 WORKFLOW = "kernel.yml"
@@ -119,6 +120,50 @@ def find_qualified_receipt(repo, head, tree, required, *, base=None, require_ban
     return None
 
 
+def find_branch_update_receipt(repo, base, head, tree, required, *, previous=None):
+    """Accept a two-parent branch update only for an exact qualified tree."""
+    try:
+        parts = git("rev-list", "--parents", "-n", "1", head).split()
+        if len(parts) != 3 or parts[0] != head or parts[2] != base:
+            return None
+        original = parts[1]
+        if previous is not None and original != previous:
+            return None
+        if git("rev-parse", head + "^{tree}") != tree:
+            return None
+        return find_qualified_receipt(repo, original, tree, required, base=base)
+    except ERRORS:
+        return None
+
+
+def find_pr_update_receipt(base, commit, required):
+    """Check the actual synchronize event and its exact checked-out merge."""
+    if os.environ.get("GITHUB_EVENT_NAME") != "pull_request":
+        return None
+    repo = os.environ.get("GITHUB_REPOSITORY")
+    if not repo:
+        return None
+    try:
+        event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+        pr = event["pull_request"]
+        if (event["action"] != "synchronize" or pr["head"]["repo"]["full_name"] != repo
+                or pr["base"]["repo"]["full_name"] != repo
+                or pr["base"]["ref"] != "main" or pr["base"]["sha"] != base):
+            return None
+        previous = event["before"]
+        head = pr["head"]["sha"]
+        if event["after"] != head or not re.fullmatch(r"[0-9a-f]{40}", previous):
+            return None
+        parts = git("rev-list", "--parents", "-n", "1", commit).split()
+        if len(parts) != 3 or parts[1:] != [base, head]:
+            return None
+        tree = git("rev-parse", commit + "^{tree}")
+        return find_branch_update_receipt(repo, base, head, tree, required,
+                                          previous=previous)
+    except ERRORS:
+        return None
+
+
 def find_merge_receipt(before, commit, required):
     if os.environ.get("GITHUB_EVENT_NAME") != "push" or os.environ.get("GITHUB_REF") != "refs/heads/main":
         return None
@@ -135,6 +180,8 @@ def find_merge_receipt(before, commit, required):
         print(f"Merge identity unavailable; full qualification required ({type(exc).__name__}).")
         return None
     receipt = find_qualified_receipt(repo, head, tree, required, base=base)
+    if receipt is None:
+        receipt = find_branch_update_receipt(repo, base, head, tree, required)
     if receipt is None:
         print("No exact successful current receipt found; full qualification required.")
     return receipt

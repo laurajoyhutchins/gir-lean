@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 import tomllib
-from .resources import effective_cpu_capacity, public_hosted_runner
+from lean_verification.resources import cpu_capacity, effective_cpu_capacity, public_hosted_runner
 
 CONFIG_NAME = "gir.toml"
 CONFIG_PATH = Path(__file__).resolve().parents[2] / CONFIG_NAME
@@ -32,8 +32,7 @@ SCHEMA = {
 # never the validity of a successful kernel result. New fields are identity-
 # bearing until separately reviewed and placed in this set.
 OPERATIONAL_ONLY = {
-    ("replay", "jobs"), ("replay", "history_limit"),
-    ("replay", "memory_reserve_mib"),
+    ("replay", "jobs"), ("replay", "memory_reserve_mib"), ("replay", "history_limit"),
     ("replay", "incremental_history_limit"),
     ("cache", "retention_days"), ("cache", "compression_level"),
     ("snapshot", "retention_days"), ("snapshot", "compression_level"),
@@ -93,16 +92,13 @@ def get(section, key):
 
 
 def replay_jobs(environ=None, cpu_count=None):
-    """Respect hosted CPU allocation even for overrides; retain local overrides."""
     environ = os.environ if environ is None else environ
-    cpu_count = (os.cpu_count() or 1) if cpu_count is None else cpu_count
-    capacity = effective_cpu_capacity(environ, detected=cpu_count)
-    hosted = public_hosted_runner(environ)
+    capacity = effective_cpu_capacity(environ, detected=cpu_capacity() if cpu_count is None else cpu_count)
     if "GIR_REPLAY_JOBS" in environ:
         jobs = int(environ["GIR_REPLAY_JOBS"])
         if not 1 <= jobs <= SCHEMA["replay"]["jobs"][1]:
             raise ValueError("GIR_REPLAY_JOBS must be between 1 and 256")
-        return min(jobs, capacity) if hosted else jobs
+        return min(jobs, capacity) if public_hosted_runner(environ) else jobs
     return min(get("replay", "jobs"), capacity)
 
 

@@ -41,3 +41,13 @@ We also acknowledge the Lean and Mathlib communities. The GIR-specific
 formalization is independent and does not imply endorsement by the
 original authors, OpenAI, or Anthropic. The MIT license for original
 contributions does not supersede upstream licenses or notices.
+
+ATLAS (Meta Platforms, Inc.) and CSLib (Bolton Bailey): selected timed
+single-tape simulation and bounded-reachability proofs, adapted in
+GIR/Complexity/Representation/TapeSimulation.lean. ATLAS revision
+https://github.com/facebookresearch/atlas-lean/tree/a9785304e36b6a5c2f3d0154ee833526fe834b6e
+and CSLib revision
+https://github.com/leanprover/cslib/tree/22b39634cb3dc80d829683ad1f65c5680b722309
+use the same pinned Mathlib release. See the source header for exact
+paths, blob identities, and adaptations. See vendor/atlas/LICENSE for
+the retained ATLAS license and LICENSE-APACHE for CSLib's Apache-2.0 license.

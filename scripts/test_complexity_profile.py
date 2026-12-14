@@ -128,6 +128,40 @@ class ComplexityPolicyTests(unittest.TestCase):
         self.assertEqual(query.call_args.kwargs["env"], env)
         build.assert_not_called()
 
+    def test_prepared_probe_reuses_only_exact_checked_closure(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from types import SimpleNamespace
+        from lean_verification.replay_cache import Obligations
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            out = root / "out"
+            obj = out / (c.PREPARED_MODULE.replace(".", "/") + ".olean")
+            obj.parent.mkdir(parents=True)
+            obj.write_bytes(b"checked object")
+            keys = {c.PREPARED_MODULE: "module-key"}
+            graph = {c.PREPARED_MODULE: []}
+            def run(revision, fresh=False):
+                checks = Obligations(directory=root / "bank", fresh=fresh)
+                checks.bind_objects(SimpleNamespace(bank=checks.bank, keys=keys), graph, out)
+                with patch.object(c, "clean_revision", return_value=revision):
+                    result = c.replay_prepared({}, revision, keys, 0, 1, checks)
+                checks.publish()
+                return result, checks.results["prepared-complexity"]
+            with patch.object(c, "query_prepared", return_value={
+                    "coefficient": 17, "degree": 3, "cursor_layers": 2}) as query:
+                first, mode = run("first")
+                self.assertEqual(mode, "fresh")
+                second, mode = run("second")
+                self.assertEqual(mode, "reused")
+                self.assertEqual(second["revision"], "second")
+                self.assertEqual(second["degree"], first["degree"])
+                self.assertEqual(query.call_count, 1)
+                obj.write_bytes(b"changed checked object")
+                self.assertEqual(run("third")[1], "fresh")
+                self.assertEqual(run("third", fresh=True)[1], "fresh")
+                self.assertEqual(query.call_count, 3)
+
     def test_replay_query_rejects_missing_module(self):
         with patch.object(c, "query_prepared") as query:
             with self.assertRaises(ValueError):

@@ -4,9 +4,12 @@ from tempfile import TemporaryDirectory
 import json
 import unittest
 
-from girtools.resources import Cost
-from girtools.telemetry import SEED, Telemetry, DATABASE, read_database
-from girtools.telemetry_archive import (BOOTSTRAP, CHECKPOINT, git_blob, json_bytes,
+import girtools  # register the in-tree engine
+from lean_verification.resources import Cost
+from lean_verification.telemetry import Telemetry, DATABASE, read_database
+
+SEED = Path(__file__).resolve().parent / 'telemetry/history.json'
+from lean_verification.telemetry_archive import (BOOTSTRAP, CHECKPOINT, git_blob, json_bytes,
                                        load_archive, append_archive, restore_archive)
 
 
@@ -31,7 +34,7 @@ class ArchiveTests(unittest.TestCase):
             self.assertEqual(cp, initial)
             self.assertEqual(len(rows), 864)
             self.assertEqual(len(ledger), 1)
-            store = Telemetry.collect(None)
+            store = Telemetry.collect(None, seed=SEED)
             store.record({"A": Cost(1.5, 200)}, {"A": "a"*64}, "b"*64, "test-run")
             store.publish(bank)
             appended = append_archive(archive, bank)
