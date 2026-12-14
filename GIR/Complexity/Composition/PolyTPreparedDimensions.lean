@@ -23,6 +23,7 @@ private def liftBudget (E N : Nat) : Nat := (E+1)*(N+10)+10*E+10
 private theorem sumBudget_le (J N E : Nat) (hJ : J ≤ E) :
     sumBudget J N ≤ 5+E*(N+5) := by
   unfold sumBudget
+  apply (min_le_left _ _).trans
   have h : len (0:Int) = 5 := rfl
   rw [h]
   exact Nat.add_le_add_left (Nat.mul_le_mul_right _ hJ) _
