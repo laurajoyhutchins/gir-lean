@@ -26,10 +26,6 @@ structure Witness (M : Stepped Word Word) where
   step : @PolyTWitness M.σ M.σ enc enc M.step
   marker : @PolyTWitness M.σ (Option Bool) enc _ (terminalMarker M).out
   result : @PolyTWitness M.σ (Option Word) enc _ M.out
-  initLabels : LabelCode init.fragment.Λ
-  stepLabels : LabelCode step.fragment.Λ
-  markerLabels : LabelCode marker.fragment.Λ
-  resultLabels : LabelCode result.fragment.Λ
 
 /-- Derive the completion marker from the same numbered result witness.
 The four-fragment host interface is assembled without another compiler proof. -/
@@ -42,22 +38,20 @@ def Witness.ofNumbered {M : Stepped Word Word} (w : NumberedStepped M) :
   exact {
     enc := w.enc, carried := w.carried,
     init := w.init.witness, step := w.step.witness,
-    marker := marker.witness, result := w.out.witness,
-    initLabels := w.init.labels, stepLabels := w.step.labels,
-    markerLabels := marker.labels, resultLabels := w.out.labels }
+    marker := marker.witness, result := w.out.witness }
 
 def host {M : Stepped Word Word} (w : Witness M) : FrIO := by
   letI : Enc M.σ := w.enc
   exact ResultHost.prog w.init.fragment w.step.fragment w.marker.fragment w.result.fragment
 
 def hostLabels {M : Stepped Word Word} (w : Witness M) : LabelCode (host w).Λ :=
-  LabelCode.resultHost w.initLabels w.stepLabels w.markerLabels w.resultLabels
+  (host w).code
 
 /-- Data-only compilation: no evaluation of a resource coefficient is
 needed to obtain the finite program. -/
 def program {M : Stepped Word Word} (w : Witness M) : Program :=
   LabelCode.program ((host w).seq WordOutput.output)
-    (LabelCode.sum (hostLabels w) LabelCode.output)
+    ((host w).seq WordOutput.output).code
 
 /-- Resource functions for the actual host fragments. The fixed cost
 includes initialization and result extraction, but not final word readout.

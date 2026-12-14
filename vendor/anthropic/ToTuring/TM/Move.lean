@@ -34,6 +34,21 @@ inductive MvL | start | loop
 
 instance : Fintype MvL := ⟨{.start, .loop}, fun x => by cases x <;> simp⟩
 
+namespace LabelCode
+def move : LabelCode MvL where
+  count := 2
+  equiv :=
+    { toFun := fun x => match x with | .start => 0 | .loop => 1
+      invFun := fun i => if i.val = 0 then .start else .loop
+      left_inv := by intro x; cases x <;> rfl
+      right_inv := by
+        intro i
+        apply Fin.ext
+        have hi := i.isLt
+        by_cases h : i.val = 0 <;> simp [h] <;> omega }
+
+end LabelCode
+
 /-- Statements of the loop. -/
 abbrev St4 := TM2.Stmt (fun _ : S4 => Sym) MvL (Option Sym)
 
@@ -58,7 +73,7 @@ def mvM (p₁ p₂ : Bool) : MvL → St4
           (pushIf p₁ .t1 (fun s => s.getD .L) <| pushIf p₂ .t2 (fun s => s.getD .L) mvChk))
 
 /-- The loop as a fragment on four stacks. -/
-def mvB (p₁ p₂ : Bool) : Frag (fun _ : S4 => Sym) (Option Sym) := ⟨MvL, .start, mvM p₁ p₂⟩
+def mvB (p₁ p₂ : Bool) : Frag (fun _ : S4 => Sym) (Option Sym) := ⟨MvL, LabelCode.move, .start, mvM p₁ p₂⟩
 
 /-- The four stacks of the loop as work stacks. -/
 def toStk (i j k : Stk) : S4 → Stk

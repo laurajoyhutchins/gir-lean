@@ -287,7 +287,7 @@ theorem program_peak {M : Stepped Word Word} (w : Witness M)
         ((program w).haltCfg b) := by
   obtain ⟨t,ht,h⟩ := host_output_peak w x T S b hr
   let H := (host w).seq WordOutput.output
-  let l := (LabelCode.sum (hostLabels w) LabelCode.output).positive H.entry
+  let l := H.code.positive H.entry
   have h' := checked_numbered H l h
   refine ⟨t,ht,?_⟩
   change CheckedRun (TM2.step (numberedWith H portNumbering l stateNumbering).m)

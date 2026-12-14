@@ -29,6 +29,12 @@ set_option maxHeartbeats 8000000 in
 run_cmd do
   let env ← getEnv
   let roots : Array Name := #[
+    `Groundwork.TM.LabelCode,
+    `Groundwork.TM.LabelCode.sum,
+    `Groundwork.TM.Frag,
+    `Groundwork.TM.Frag.seq,
+    `Groundwork.TM.DeferredFrag.force,
+    `GIR.Complexity.PeakRuns.fragPushBudget,
     `GIR.Contract.V1.Program,
     `GIR.Contract.V1.Program.Cfg,
     `GIR.Contract.V1.Program.step,

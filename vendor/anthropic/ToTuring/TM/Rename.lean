@@ -32,6 +32,7 @@ def renK : TM2.Stmt (fun _ : K₁ => A) Λ σ → TM2.Stmt (fun _ : K₂ => A) �
 /-- The fragment on the renamed stacks. -/
 def Frag.ren (P : Frag (fun _ : K₁ => A) σ) : Frag (fun _ : K₂ => A) σ where
   Λ := P.Λ
+  code := P.code
   entry := P.entry
   m l := renK φ (P.m l)
 
