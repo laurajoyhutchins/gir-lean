@@ -25,6 +25,8 @@ def gir_policy(root, tracked, inventory):
     if CONFIG_NAME not in tracked:
         raise ValueError("untracked operational configuration")
     path = root / CONFIG_NAME
+    if path.is_symlink() or not path.is_file() or path.resolve() != path:
+        raise ValueError("missing or invalid operational configuration")
     before = file_hash(path)
     identity = compatibility_key(load(path))
     if file_hash(path) != before:

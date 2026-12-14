@@ -1,7 +1,6 @@
 """Real Lean replay-cache regression; no Mathlib required."""
 import os
 import json
-from girtools import metadata
 import shutil
 import subprocess
 import tempfile
@@ -9,6 +8,7 @@ import time
 import unittest
 from pathlib import Path
 import girtools  # use the engine in this checkout
+from lean_verification import certificates
 from lean_verification.replay_cache import ReplayCache, QualificationTrace, module_keys, digest
 
 PLANNER=Path(__file__).resolve().parents[1]/'packages/lean-verification/src/lean_verification/lean/ReplayPlan.lean'
