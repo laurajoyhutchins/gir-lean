@@ -134,6 +134,21 @@ class QualificationModeTests(unittest.TestCase):
 
 
 class GateTests(unittest.TestCase):
+    def test_targeted_is_not_main_qualification(self):
+        self.assertTrue(gate.accepted("targeted", "success", "skipped", "skipped",
+                                      "pull_request", "integration", "success"))
+        for event, base, result in (("pull_request", "main", "success"),
+                                    ("pull_request", "", "success"),
+                                    ("push", "integration", "success"),
+                                    ("pull_request", "integration", "failure"),
+                                    ("pull_request", "integration", "skipped")):
+            self.assertFalse(gate.accepted("targeted", "success", "skipped", "skipped",
+                                           event, base, result))
+        self.assertFalse(gate.accepted("targeted", "failure", "skipped", "skipped",
+                                       "pull_request", "integration", "success"))
+        self.assertFalse(gate.accepted("full", "success", "skipped", "skipped",
+                                       "pull_request", "main", "success"))
+
     def test_selected_job_must_succeed(self):
         from itertools import product
         states = ("success", "skipped", "failure", "cancelled")

@@ -2,8 +2,13 @@
 import sys
 
 
-def accepted(mode, scope, full, incremental, event):
+def accepted(mode, scope, full, incremental, event, base='', targeted='skipped'):
     if scope != "success":
+        return False
+    if mode == "targeted":
+        return (event == "pull_request" and bool(base) and base != "main"
+                and targeted == "success" and (full, incremental) == ("skipped", "skipped"))
+    if targeted != "skipped":
         return False
     expected = {
         "static": ("skipped", "skipped"),
@@ -18,10 +23,10 @@ def accepted(mode, scope, full, incremental, event):
 
 
 def main():
-    if len(sys.argv) != 6:
-        raise SystemExit("expected mode, scope, full, incremental, event")
-    mode, scope, full, incremental, event = sys.argv[1:]
-    if not accepted(mode, scope, full, incremental, event):
+    if len(sys.argv) not in (6, 8):
+        raise SystemExit("expected mode, scope, full, incremental, event [base targeted]")
+    mode, scope, full, incremental, event = sys.argv[1:6]
+    if not accepted(mode, scope, full, incremental, event, *sys.argv[6:]):
         raise SystemExit(f"Qualification rejected: {mode=} {scope=} {full=} {incremental=} {event=}")
     print(f"GIR verification accepted: {mode}")
 
