@@ -149,7 +149,7 @@ def readout_numbered : PolyTWitness readout := by
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-def cluster_numbered (hA : PolyTWitness (fun p : AssignmentInput => assignmentStep p.1 p.2.1 p.2.2)) :
+@[instance_reducible] def cluster_numbered (hA : PolyTWitness (fun p : AssignmentInput => assignmentStep p.1 p.2.1 p.2.2)) :
     IsPolyTWitness cluster := by
   unfold cluster
   exact IsPolyTWitness.foldWhile (IsPolyTWitness.ofFun assignmentPayload_numbered)
@@ -157,7 +157,7 @@ def cluster_numbered (hA : PolyTWitness (fun p : AssignmentInput => assignmentSt
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-def alloc_numbered : IsPolyTWitness alloc where
+@[instance_reducible] def alloc_numbered : IsPolyTWitness alloc where
   enc := inferInstanceAs (Enc AllocationState)
   carried := inferInstanceAs (Carried AllocationState)
   init := inl' (prodMk cap_numbered (prodMk axis_numbered
@@ -171,7 +171,7 @@ def alloc_numbered : IsPolyTWitness alloc where
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-def colorTable_numbered (hA : PolyTWitness (fun p : AssignmentInput => assignmentStep p.1 p.2.1 p.2.2)) :
+@[instance_reducible] def colorTable_numbered (hA : PolyTWitness (fun p : AssignmentInput => assignmentStep p.1 p.2.1 p.2.2)) :
     IsPolyTWitness colorTable := by
   unfold colorTable
   exact IsPolyTWitness.foldWhile (cluster_numbered hA)
@@ -179,7 +179,7 @@ def colorTable_numbered (hA : PolyTWitness (fun p : AssignmentInput => assignmen
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-def bind_numbered {α β γ : Type} [Enc α] [Enc β] [Enc γ] [HasSize α] [Carried α]
+@[instance_reducible] def bind_numbered {α β γ : Type} [Enc α] [Enc β] [Enc γ] [HasSize α] [Carried α]
     (M : Stepped α β) (N : Stepped (α × β) γ)
     (m : IsPolyTWitness M) (n : IsPolyTWitness N) : IsPolyTWitness (bind M N) := by
   letI : Enc M.σ := m.enc
@@ -203,7 +203,7 @@ def bind_numbered {α β γ : Type} [Enc α] [Enc β] [Enc γ] [HasSize α] [Car
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-def contraction_numbered (hA : PolyTWitness (fun p : AssignmentInput => assignmentStep p.1 p.2.1 p.2.2)) :
+@[instance_reducible] def contraction_numbered (hA : PolyTWitness (fun p : AssignmentInput => assignmentStep p.1 p.2.1 p.2.2)) :
     IsPolyTWitness machine :=
   bind_numbered alloc afterAlloc alloc_numbered
     (bind_numbered colorTable (ofFun readout) (colorTable_numbered hA) (IsPolyTWitness.ofFun readout_numbered))
