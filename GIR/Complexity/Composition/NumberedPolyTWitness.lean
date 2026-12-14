@@ -17,9 +17,8 @@ variable {α β γ δ : Type} [Enc α] [Enc β] [Enc γ] [Enc δ]
 
 /-- Temporary compatibility adapter: obtain a numbered witness from a
 fragment that already carries a constructive code. -/
-def ofCodedWitness {f : α → β} (w : PolyTWitness f)
-    (h : (w.deferred.numbering ()).isSome) : NumberedPolyTWitness f :=
-  ⟨w, (w.deferred.numbering ()).get h⟩
+def ofCodedWitness {f : α → β} (w : PolyTWitness f) : NumberedPolyTWitness f :=
+  ⟨w, w.deferred.numbering ()⟩
 
 def id' : NumberedPolyTWitness (fun x : α => x) :=
   ⟨PolyTWitness.id', unit⟩
