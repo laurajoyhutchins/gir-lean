@@ -129,6 +129,6 @@ def Accepts (theMachine : Program) : Prop :=
 
 /-- Proof dependency policy; a separate trusted checker must enforce it. -/
 def allowedAxioms : List String :=
-  ["propext", "Classical.choice", "Quot.sound"]
+  ["propext", "Quot.sound"]
 
 end GIR.Contract.V1

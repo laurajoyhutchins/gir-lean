@@ -6,7 +6,26 @@ import GIR.Complexity.Composition.ConventionalTuringMachine
 No theorem is weakened or replaced by an admission. -/
 open Lean Elab Command
 
+/-- Follow actual elaborated constant references, including proof bodies.
+Report every direct boundary into a classical helper in the named closure.
+This is supplemental to Lean's authoritative transitive axiom collector. -/
+private def dependencies (c : ConstantInfo) : Array Name := Id.run do
+  let mut ds := c.type.getUsedConstants
+  if let some v := c.value? true then
+    ds := ds ++ v.getUsedConstants
+  match c with
+  | .inductInfo v => ds := ds ++ v.ctors.toArray ++ v.all.toArray
+  | .ctorInfo v => ds := ds.push v.induct
+  | .recInfo v =>
+    for rule in v.rules do
+      ds := ds.push rule.ctor
+      ds := ds ++ rule.rhs.getUsedConstants
+  | _ => pure ()
+  return ds
+
+set_option maxHeartbeats 0 in
 run_cmd do
+  let env ← getEnv
   let roots : Array Name := #[
     `GIR.Complexity.PolyTFinalTheorem.theMachine,
     `GIR.Complexity.PolyTFinalTheorem.theMachine_accepts,
@@ -24,5 +43,18 @@ run_cmd do
     logInfo m!"Choice audit: {root}: {axs}"
     if axs.contains `Classical.choice then
       failures := failures.push root
+  let mut pending := failures
+  let mut seen : Std.HashSet Name := {}
+  while !pending.isEmpty do
+    let n := pending.back!
+    pending := pending.pop
+    unless seen.contains n do
+      seen := seen.insert n
+      if let some c := env.find? n then
+        for d in dependencies c do
+          if d == `Classical.choice || (`Classical).isPrefixOf d then
+            logInfo m!"Choice boundary: {n} → {d}"
+          unless seen.contains d do
+            pending := pending.push d
   unless failures.isEmpty do
     throwError m!"Classical.choice is reachable from {failures.size} roots: {failures}"

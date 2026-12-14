@@ -1,4 +1,4 @@
-import GIR.Contract.Specification
+import GIR.Contract.Encoding
 import GIR.Complexity.Composition.PolyTUniformHost
 
 /-! Acceptance composition for the canonical V1 contract.
@@ -35,13 +35,12 @@ theorem accepts_of_runs
       HaltsWithin theMachine (encodeCNF F) (encodeAnswer b)
         (a*(T+1)*((encodeCNF F).length+S+1)^c)) :
     Accepts theMachine := by
-  classical
   constructor
   · intro F _
-    by_cases hw : width3 F
-    · obtain ⟨T,S,hRun,_,_⟩ := widthThreeRuns F hw
+    by_cases hw : ContractInput.narrow (ContractInput.raw F) = true
+    · obtain ⟨T,S,hRun,_,_⟩ := widthThreeRuns F ((ContractInput.narrow_exact F).mp hw)
       exact ⟨_,lower F T S (cnfCount F) hRun⟩
-    · obtain ⟨T,S,hRun⟩ := wideRuns F hw
+    · obtain ⟨T,S,hRun⟩ := wideRuns F (fun h => hw ((ContractInput.narrow_exact F).mpr h))
       exact ⟨_,lower F T S (cnfCount F) hRun⟩
   · intro p q hp hq
     let D := (d+1)*(c+1)

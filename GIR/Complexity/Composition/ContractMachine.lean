@@ -89,7 +89,6 @@ theorem initial_cfg (H : Host.FrIO) {km lm vm : Nat}
     initList (numberedWith H k l v).toFinTM2 x =
       cfg k l v
         (packCfg ⟨some H.entry, none, withIO x (st [] [] [] [])⟩) := by
-  classical
   unfold initList
   congr 1
   funext p
@@ -113,7 +112,6 @@ theorem halted_cfg (H : Host.FrIO) {km lm vm : Nat}
     haltList (numberedWith H k l v).toFinTM2 y =
       cfg k l v
         (packCfg ⟨none, none, withIO y (st [] [] [] [])⟩) := by
-  classical
   unfold haltList
   congr 1
   funext p
