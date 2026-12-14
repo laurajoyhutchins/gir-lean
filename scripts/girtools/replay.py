@@ -17,8 +17,7 @@ import time
 from .fixtures import run_fixtures, select_fixtures
 from .inspection import render
 from .axioms import validate as validate_axioms
-from .replay_cache import ReplayCache, snapshot
-from .obligations import Obligations
+from .replay_cache import ReplayCache, Obligations, snapshot
 
 BAD = re.compile(r"sorryAx|declaration uses .sorry.|PANIC|invalid index")
 
@@ -201,7 +200,7 @@ def main(default_cache=None, static_checks=False):
             raise RuntimeError("module inventory changed before replay")
         cache = ReplayCache(args.cache, keys,
                             ROOT / "scripts/girtools/lean/ReplayPlan.lean", args.fresh,
-                            args.evidence_from, args.history_limit)
+                            args.evidence_from, args.history_limit, bank=obligations.bank)
         print(f"Replay plan: {len(cache.missing)} fresh / {len(cache.valid)} reused / {len(order)} total", flush=True)
     mark("plan")
     with tempfile.TemporaryDirectory(prefix="gir-replay-") as tmp:
@@ -290,7 +289,7 @@ def main(default_cache=None, static_checks=False):
             # One final external observation and inventory check; publication
             # is still gated by all mandatory checks and the complexity probe.
             preparation.publish()
-            cache.publish(out)
+            cache.publish(out, prune=False)
             obligations.publish()
             mark("validation_and_publication")
             if profile is not None:

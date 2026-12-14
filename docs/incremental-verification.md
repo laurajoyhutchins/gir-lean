@@ -136,7 +136,7 @@ source replay.
 ## Incremental auxiliary obligations
 
 Executable fixtures, transitive axiom audit, and blueprint links have separate
-receipts in the replay bank's `obligations/` directory. Keys bind ordered driver
+receipts in the common content-addressed replay bank. Keys bind ordered driver
 roots, transitively reachable local module keys, hashes of actual checked
 objects (including split objects and executable IR), and the Python runtime.
 The existing module context binds the pinned external lock, Lean version,
@@ -263,3 +263,16 @@ publication. These measurements cover the replay process, not toolchain
 installation or the watcher's snapshot construction. Final qualification
 must exercise cold, warm, and selective invalidation scenarios before any
 performance claim is made.
+
+### Common evidence storage
+
+Module objects and non-module successful check outputs use one receipt format
+and one content-addressed bank. Every entry records schema metadata, key,
+kind, logical name and the exact payload file digests. Module receipts carry
+Lean's compiled artifacts; auxiliary receipts carry UTF-8 output. Lookup,
+validation, promotion from read-only banks and bounded history use the same
+implementation. The complete active set is retained before pruning once.
+There is no legacy receipt reader: old entry formats cannot qualify a hit
+and are replaced through fresh qualification. Hosted merge authorization
+remains separate, as does the external preparation inventory attached to the
+actual package tree. Both still enforce their existing checks.

@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from girtools import build, preflight
-from girtools.obligations import Obligations
+from girtools.replay_cache import Obligations
 
 
 class PreflightTests(unittest.TestCase):

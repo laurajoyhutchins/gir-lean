@@ -1,11 +1,10 @@
 """Auxiliary evidence regression tests without a Lean build."""
-import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 
-from girtools.obligations import Obligations
+from girtools.replay_cache import Obligations
 
 
 class ObligationTests(unittest.TestCase):
@@ -24,9 +23,11 @@ class ObligationTests(unittest.TestCase):
 
     def obligations(self, *, fresh=False, bank=None, evidence=(), history=8):
         directory = bank or self.bank
-        return Obligations(SimpleNamespace(directory=directory,
-                          banks=(directory, *evidence), keys=dict(self.keys),
-                          history_limit=history), self.graph, self.out, fresh=fresh)
+        checks = Obligations(directory=directory, evidence_from=evidence,
+                             history_limit=history, fresh=fresh)
+        checks.bind_objects(SimpleNamespace(bank=checks.bank, keys=dict(self.keys)),
+                            self.graph, self.out)
+        return checks
 
     def check(self, name):
         self.calls.append(name)
@@ -76,21 +77,30 @@ class ObligationTests(unittest.TestCase):
     def test_corruption_and_other_bank(self):
         self.run_checks(self.obligations())
         key = self.obligations().identity("fixtures", ["B"])
-        path = self.bank / "obligations" / (key + ".json")
-        value = json.loads(path.read_text())
-        value["output"] = "corrupt"
-        path.write_text(json.dumps(value))
+        path = self.bank / key / "output.txt"
+        path.write_text("corrupt")
         dest = self.root / "other"
         self.assertEqual(self.run_checks(self.obligations(bank=dest, evidence=(self.bank,))),
                          {"fixtures": "fresh", "axioms": "reused", "blueprint": "reused"})
-        self.assertEqual(path.read_text(), json.dumps(value))
+        self.assertEqual(path.read_text(), "corrupt")
         self.assertEqual(set(self.run_checks(self.obligations(bank=dest)).values()), {"reused"})
 
     def test_bounded_history(self):
         self.run_checks(self.obligations())
         self.keys["C"] = "changed"
         self.run_checks(self.obligations(history=0))
-        self.assertEqual(len(list((self.bank / "obligations").glob("*.json"))), 3)
+        self.assertEqual(len(list(self.bank.glob("*/receipt.json"))), 3)
+
+    def test_common_bank_retains_both_kinds_and_rejects_wrong_kind(self):
+        checks = self.obligations(history=0)
+        from girtools.replay_cache import digest
+        module_key = digest("module")
+        checks.bank.publish(module_key, "module", "A", {"A.olean": self.out / "A.olean"})
+        checks.run_input("static", "inputs", lambda: "passed")
+        checks.publish()
+        self.assertEqual(len(list(self.bank.glob("*/receipt.json"))), 2)
+        self.assertIsNotNone(checks.bank.lookup(module_key, "module", "A", {"A.olean"}, {"A.olean"}))
+        self.assertIsNone(checks.bank.lookup(module_key, "obligation", "A", {"A.olean"}, {"A.olean"}))
 
     def test_missing_object_fails_closed(self):
         (self.out / "A.olean").unlink()

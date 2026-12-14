@@ -1,12 +1,16 @@
-"""Content-addressed stock-kernel replay artifacts (trusted local/CI cache)."""
+"""Common content-addressed verification evidence and kernel replay planning."""
 import hashlib
 import json
 import os
 from pathlib import Path
 import platform
+import re
+import sys
 import shutil
 import subprocess
 import tempfile
+
+from .graph import reachable
 
 
 def digest(value):
@@ -73,88 +77,202 @@ def artifact_files(out, name):
     return [f for f in (p, p.with_suffix('.olean.private'), p.with_suffix('.olean.server'), p.with_suffix('.ir'), p.with_suffix('.ir.sig')) if f.is_file()]
 
 
-class ReplayCache:
-    def __init__(self, directory, keys, planner, fresh=False, evidence_from=(), history_limit=1024):
+SCHEMA = 1
+KEY = re.compile(r"[0-9a-f]{64}")
+
+
+class EvidenceBank:
+    """One receipt format for successful checks, with hashed file payloads.
+
+    Read-only input banks are never modified. The caller publishes only after
+    qualification has succeeded, and prunes once with the complete active set.
+    """
+    def __init__(self, directory, evidence_from=(), history_limit=1024, fresh=False):
         self.directory = Path(directory).resolve()
-        self.directory.mkdir(parents=True, exist_ok=True)
-        self.keys = keys
-        if history_limit < 0:
-            raise ValueError('negative history limit')
-        self.history_limit = history_limit
         self.banks = tuple(dict.fromkeys([self.directory, *(Path(p).resolve() for p in evidence_from)]))
-        self.receipts = {}
-        self.origins = {}
-        if not fresh:
-            for n in keys:
-                for bank in self.banks:
-                    if (meta := self.read(n, bank)) is not None:
-                        self.receipts[n] = meta
-                        self.origins[n] = bank
-                        break
-        self.valid = set(self.receipts)
-        request = json.dumps(dict(required=list(keys.values()), receipts=[keys[n] for n in keys if n in self.valid])) + '\n'
-        answer = subprocess.check_output(['lean', '-DwarningAsError=true', '--run', str(planner)], input=request, text=True)
-        selected = json.loads(answer)
-        missing = {n for n,k in keys.items() if k in selected}
-        if selected != [k for n,k in keys.items() if n not in self.valid] or missing != keys.keys()-self.valid:
-            raise RuntimeError('Lean planner returned an invalid coverage partition')
-        self.missing = missing
+        if history_limit < 0:
+            raise ValueError("negative history limit")
+        self.history_limit, self.fresh = history_limit, fresh
+        self.active = set()
 
-    def entry(self, name, bank=None):
-        return (self.directory if bank is None else bank) / self.keys[name]
+    def entry(self, key, bank=None):
+        if not KEY.fullmatch(key):
+            raise ValueError("invalid evidence key")
+        return (self.directory if bank is None else bank) / key
 
-    def read(self, name, bank=None):
-        entry = self.entry(name, bank)
-        try:
-            if entry.is_symlink() or (entry/'receipt.json').is_symlink(): return None
-            meta = json.loads((entry/'receipt.json').read_text())
-            stem = name.rsplit('.',1)[-1]+'.olean'
-            allowed = {stem, stem+'.private', stem+'.server', stem.removesuffix('.olean')+'.ir', stem.removesuffix('.olean')+'.ir.sig'}
-            files = meta['files']
-            if not isinstance(files, dict): return None
-            if meta['key'] != self.keys[name] or meta['module'] != name or stem not in files or not set(files)<=allowed:
-                return None
-            if set(p.name for p in entry.iterdir()) != set(files)|{'receipt.json'}: return None
-            if any((entry/f).is_symlink() or not (entry/f).is_file() or file_hash(entry/f)!=h for f,h in files.items()): return None
-            return files
-        except (OSError, ValueError, KeyError, TypeError):
+    def lookup(self, key, kind, name, required, allowed):
+        self.active.add(key)
+        if self.fresh:
             return None
+        for bank in self.banks:
+            entry = self.entry(key, bank)
+            try:
+                receipt = entry / "receipt.json"
+                if entry.is_symlink() or receipt.is_symlink():
+                    continue
+                meta = json.loads(receipt.read_text())
+                if (not isinstance(meta, dict)
+                        or set(meta) != {"schema", "key", "kind", "name", "files"}
+                        or type(meta["schema"]) is not int or meta["schema"] != SCHEMA
+                        or (meta["key"], meta["kind"], meta["name"]) != (key, kind, name)):
+                    continue
+                files = meta["files"]
+                if (not isinstance(files, dict) or not required <= files.keys() <= allowed
+                        or set(p.name for p in entry.iterdir()) != set(files) | {"receipt.json"}):
+                    continue
+                if any(not isinstance(h, str) or not KEY.fullmatch(h)
+                       or (entry / f).is_symlink() or not (entry / f).is_file()
+                       or file_hash(entry / f) != h for f, h in files.items()):
+                    continue
+                return bank, files
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
+        return None
+
+    def publish(self, key, kind, name, payloads):
+        self.active.add(key)
+        target = self.entry(key)
+        self.directory.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=self.directory, prefix=".stage-") as tmp:
+            stage = Path(tmp) / "entry"
+            stage.mkdir()
+            for filename, payload in payloads.items():
+                if filename in {".", "..", "receipt.json"} or Path(filename).name != filename:
+                    raise ValueError("invalid evidence payload name")
+                dest = stage / filename
+                if isinstance(payload, bytes):
+                    dest.write_bytes(payload)
+                else:
+                    if payload.is_symlink() or not payload.is_file():
+                        raise ValueError("invalid evidence payload source")
+                    shutil.copyfile(payload, dest)
+            meta = dict(schema=SCHEMA, key=key, kind=kind, name=name,
+                        files={f.name: file_hash(f) for f in stage.iterdir()})
+            (stage / "receipt.json").write_text(json.dumps(meta, sort_keys=True) + "\n")
+            if target.is_symlink():
+                target.unlink()
+            elif target.is_dir():
+                shutil.rmtree(target)
+            elif target.exists():
+                target.unlink()
+            stage.rename(target)
+
+    def prune(self):
+        if not self.directory.exists():
+            return
+        historical = []
+        for path in self.directory.iterdir():
+            if KEY.fullmatch(path.name) and path.name not in self.active:
+                if path.is_symlink():
+                    path.unlink()
+                elif path.is_dir():
+                    historical.append(path)
+        historical.sort(key=lambda p: (p.stat().st_mtime_ns, p.name), reverse=True)
+        for path in historical[self.history_limit:]:
+            shutil.rmtree(path)
+
+
+class ReplayCache:
+    def __init__(self, directory, keys, planner, fresh=False, evidence_from=(),
+                 history_limit=1024, *, bank=None):
+        self.bank = bank if bank is not None else EvidenceBank(directory, evidence_from, history_limit, fresh)
+        self.keys = keys
+        self.receipts, self.origins = {}, {}
+        for name, key in keys.items():
+            stem = name.rsplit(".", 1)[-1]
+            required = {stem + ".olean"}
+            allowed = {stem + ext for ext in (".olean", ".olean.private", ".olean.server", ".ir", ".ir.sig")}
+            hit = self.bank.lookup(key, "module", name, required, allowed)
+            if hit is not None:
+                self.origins[name], self.receipts[name] = hit
+        self.valid = set(self.receipts)
+        request = json.dumps(dict(required=list(keys.values()),
+                                  receipts=[keys[n] for n in keys if n in self.valid])) + "\n"
+        answer = subprocess.check_output(["lean", "-DwarningAsError=true", "--run", str(planner)],
+                                         input=request, text=True)
+        selected = json.loads(answer)
+        self.missing = {n for n, k in keys.items() if k in selected}
+        if selected != [k for n, k in keys.items() if n not in self.valid] or self.missing != keys.keys() - self.valid:
+            raise RuntimeError("Lean planner returned an invalid coverage partition")
 
     def restore(self, name, out):
-        files = self.receipts[name]
-        dest = (out / name.replace('.', '/')).parent
+        dest = (out / name.replace(".", "/")).parent
         dest.mkdir(parents=True, exist_ok=True)
-        for f,h in files.items():
-            shutil.copyfile(self.entry(name, self.origins[name])/f, dest/f)
-            if file_hash(dest/f)!=h: raise RuntimeError('replay artifact changed during restore: '+name)
+        for filename, checksum in self.receipts[name].items():
+            source = self.bank.entry(self.keys[name], self.origins[name]) / filename
+            shutil.copyfile(source, dest / filename)
+            if file_hash(dest / filename) != checksum:
+                raise RuntimeError("replay artifact changed during restore: " + name)
 
-    def publish(self, out):
-        # Called only after all module checks, fixtures, axioms and blueprint pass.
-        for name in self.keys:
-            if name in self.valid and self.origins[name] == self.directory:
-                os.utime(self.entry(name), None)
+    def publish(self, out, *, prune=True):
+        for name, key in self.keys.items():
+            if name in self.valid and self.origins[name] == self.bank.directory:
+                os.utime(self.bank.entry(key), None)
                 continue
             files = artifact_files(out, name)
-            if not files or not files[0].name.endswith('.olean'):
-                raise RuntimeError('missing replay artifact: '+name)
-            with tempfile.TemporaryDirectory(dir=self.directory, prefix='.stage-') as tmp:
-                stage = Path(tmp)/'entry'; stage.mkdir()
-                for f in files: shutil.copyfile(f, stage/f.name)
-                meta = dict(key=self.keys[name], module=name, files={f.name:file_hash(f) for f in stage.iterdir()})
-                (stage/'receipt.json').write_text(json.dumps(meta, sort_keys=True)+'\n')
-                target = self.entry(name)
-                if target.is_symlink(): target.unlink()
-                elif target.exists(): shutil.rmtree(target)
-                stage.rename(target)
-        # Retain bounded history; never evict current keys or change input banks.
-        live = set(self.keys.values())
-        historical = []
-        for p in self.directory.iterdir():
-            if p.name not in live and len(p.name) == 64 and all(c in '0123456789abcdef' for c in p.name):
-                if p.is_symlink():
-                    p.unlink()
-                elif p.is_dir():
-                    historical.append(p)
-        historical.sort(key=lambda p: (p.stat().st_mtime_ns, p.name), reverse=True)
-        for p in historical[self.history_limit:]:
-            shutil.rmtree(p)
+            if not files or not files[0].name.endswith(".olean"):
+                raise RuntimeError("missing replay artifact: " + name)
+            self.bank.publish(key, "module", name, {f.name: f for f in files})
+        if prune:
+            self.bank.prune()
+
+
+class Obligations:
+    """Non-module checks use exactly the same bank and publication rules."""
+    def __init__(self, *, directory=None, evidence_from=(), history_limit=1024,
+                 fresh=False, bank=None):
+        self.bank = bank if bank is not None else EvidenceBank(directory, evidence_from, history_limit, fresh)
+        self.pending, self.results, self.objects = {}, {}, {}
+        self.keys, self.graph, self.out = {}, {}, None
+
+    def bind_objects(self, cache, graph, out):
+        if self.out is not None or cache.bank is not self.bank:
+            raise ValueError("invalid object binding")
+        self.keys, self.graph, self.out = cache.keys, graph, out
+
+    def identity(self, name, roots):
+        roots = list(roots)
+        closure = sorted(reachable(self.graph, roots))
+        for module in closure:
+            if module not in self.objects:
+                files = artifact_files(self.out, module)
+                if not files or not files[0].name.endswith(".olean"):
+                    raise ValueError("missing qualified object for obligation: " + module)
+                self.objects[module] = {p.name: file_hash(p) for p in files}
+        return digest({"kind": "obligation", "name": name, "roots": roots,
+                       "python": sys.version,
+                       "objects": {m: [self.keys[m], self.objects[m]] for m in closure}})
+
+    def run(self, name, roots, check):
+        return self.run_key(name, self.identity(name, roots), check)
+
+    def run_input(self, name, inputs, check):
+        return self.run_key(name, digest({"kind": "obligation", "name": name, "inputs": inputs}), check)
+
+    def run_key(self, name, key, check):
+        if name in self.results:
+            raise ValueError("duplicate auxiliary obligation: " + name)
+        hit = self.bank.lookup(key, "obligation", name, {"output.txt"}, {"output.txt"})
+        output = None
+        if hit is not None:
+            origin, files = hit
+            try:
+                data = (self.bank.entry(key, origin) / "output.txt").read_bytes()
+                if hashlib.sha256(data).hexdigest() == files["output.txt"]:
+                    output = data.decode("utf-8")
+            except (OSError, ValueError):
+                pass
+        mode = "fresh" if output is None else "reused"
+        print(("Checking" if mode == "fresh" else "Reusing") + " obligation: " + name, flush=True)
+        if output is None:
+            output = check()
+            if not isinstance(output, str):
+                raise ValueError("expected captured output: " + name)
+        self.results[name] = mode
+        self.pending[key] = (name, output.encode("utf-8"))
+        return output
+
+    def publish(self):
+        for key, (name, output) in self.pending.items():
+            self.bank.publish(key, "obligation", name, {"output.txt": output})
+        self.bank.prune()
