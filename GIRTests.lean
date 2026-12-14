@@ -37,3 +37,6 @@ import GIR.Complexity.Composition.ExecutionFinalInjection
 
 -- Conventional machine correspondence: downstream theorem, independently qualified.
 import GIR.Complexity.Composition.BinaryTapeInterface
+
+-- Canonical fixed-width ownership interpretation.
+import GIR.Algebra.OwnershipProjection

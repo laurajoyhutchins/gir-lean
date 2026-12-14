@@ -24,14 +24,11 @@ private theorem commonMarkedUnsatisfied_degree (s : Scheme I H) (eta : H) (a : N
   have hd : DegreeBounds s.width a (incidenceMaxTotalDegree s i) 0
       (commonMarkedDecoder s eta i x) := by
     unfold commonMarkedDecoder
-    apply GIR.foldl_preserves (DegreeBounds s.width a (incidenceMaxTotalDegree s i) 0) _ _ _
+    exact storedExponentsSatisfy_fold_insert_if _ _ _ _ _
       (degreeBounds_mono (degreeBounds_scalar s.width a (s.adviceConstant eta i))
         (Nat.zero_le _) (Nat.le_refl _))
-    intro p t ht hp
-    split
-    · exact storedExponentsSatisfy_insert _ _ _
-        ⟨hw t ht, term_totalDegree_le_incidenceMaxTotalDegree s i t ht, fun _ => Nat.zero_le _⟩ hp
-    · exact hp
+      (fun t ht _ => ⟨hw t ht, term_totalDegree_le_incidenceMaxTotalDegree s i t ht,
+        fun _ => Nat.zero_le _⟩)
   unfold commonMarkedUnsatisfied
   split
   · exact degreeBounds_add _ _

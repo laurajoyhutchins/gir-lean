@@ -36,6 +36,29 @@ theorem cartesianWords_nodup (ds : List (List α))
         exact hh.1 ((List.cons.inj he).1.symm ▸ hu)
     exact aux dom (h dom (by simp))
 
+/-- A left inverse on the enumerated domain preserves distinct occurrences. -/
+theorem map_nodup_of_leftInverseOn (xs : List α) (f : α → β) (g : β → α)
+    (hn : xs.Nodup) (h : ∀ x ∈ xs, g (f x) = x) : (xs.map f).Nodup := by
+  rw [List.nodup_iff_pairwise_ne, List.pairwise_map]
+  apply List.Pairwise.imp_of_mem _ (List.nodup_iff_pairwise_ne.mp hn)
+  intro a b ha hb hab he
+  exact hab ((h a ha).symm.trans ((congrArg g he).trans (h b hb)))
+
+/-- A right inverse on the target domain establishes complete enumeration. -/
+theorem mem_map_iff_of_rightInverseOn (xs : List α) (ys : List β)
+    (f : α → β) (g : β → α)
+    (hf : ∀ x ∈ xs, f x ∈ ys) (hg : ∀ y ∈ ys, g y ∈ xs)
+    (h : ∀ y ∈ ys, f (g y) = y) (y : β) : y ∈ xs.map f ↔ y ∈ ys := by
+  constructor
+  · intro hy
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hy
+    exact hf x hx
+  · intro hy
+    exact List.mem_map.mpr ⟨g y, hg y hy, h y hy⟩
+
+#print axioms map_nodup_of_leftInverseOn
+#print axioms mem_map_iff_of_rightInverseOn
+
 theorem foldl_option (p : α → Option β) (f : γ → β → γ)
     (xs : List α) (z : γ) :
     xs.foldl (fun a c => (p c).elim a (f a)) z = (xs.filterMap p).foldl f z := by

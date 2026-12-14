@@ -50,6 +50,11 @@ theorem groupedMap_perm [BEq κ] [LawfulBEq κ] (key : α → Option κ) (ks : L
   rw [he]
   exact (groupByKey_perm_of_coverage key ks xs hn hc).map f
 
+/-- A weight need only agree on the actual enumerated domain. -/
+theorem sum_congr_on [Add β] [Zero β] (xs : List α) (f g : α → β)
+    (h : ∀ x ∈ xs, f x = g x) : (xs.map f).sum = (xs.map g).sum :=
+  congrArg List.sum (List.map_congr_left h)
+
 variable {β : Type} [Add β] [Zero β]
   [Std.Associative (fun x y : β => x + y)]
   [Std.Commutative (fun x y : β => x + y)]
@@ -87,6 +92,31 @@ theorem sum_single [BEq κ] [LawfulBEq κ] (ks : List κ) (a : κ) (v : β)
       simp [he,sum_map_zero,Std.LawfulRightIdentity.right_id]
     · have hm' : a ∈ ks := by simpa [h] using hm
       simp [h,ih hh.2 hm',Std.LawfulLeftIdentity.left_id]
+
+omit [Std.Associative (fun x y : β => x + y)] [Std.Commutative (fun x y : β => x + y)] in
+/-- Eliminate a pair of finite enumerations with exactly one contributing
+pair. The hypothesis is on the enumerated domains, not on decoded values. -/
+theorem sum_pair_eq_single [DecidableEq α] [BEq α] [LawfulBEq α]
+    [DecidableEq γ] [BEq γ] [LawfulBEq γ]
+    (xs : List α) (ys : List γ) (a : α) (b : γ) (v : β)
+    (f : α → γ → β) (hx : xs.Nodup) (hy : ys.Nodup)
+    (ha : a ∈ xs) (hb : b ∈ ys)
+    (h : ∀ x ∈ xs, ∀ y ∈ ys, f x y = if x = a ∧ y = b then v else 0) :
+    (xs.map fun x => (ys.map (f x)).sum).sum = v := by
+  have he : (xs.map fun x => (ys.map (f x)).sum) =
+      xs.map (fun x => if x = a then v else 0) := by
+    apply List.map_congr_left
+    intro x hxm
+    have hmap : ys.map (f x) =
+        ys.map (fun y => if x = a ∧ y = b then v else 0) :=
+      List.map_congr_left (h x hxm)
+    rw [hmap]
+    by_cases hh : x = a
+    · simp only [hh, true_and, ite_true]
+      simpa only [beq_iff_eq, eq_comm (a := b)] using sum_single ys b v hy hb
+    · simp [hh, sum_map_zero]
+  rw [he]
+  simpa only [beq_iff_eq, eq_comm (a := a)] using sum_single xs a v hx ha
 
 /-- Finite Fubini for occurrence-preserving sums. -/
 theorem sum_swap (xs : List α) (ys : List γ) (f : α → γ → β) :
@@ -134,6 +164,40 @@ theorem sum_filter_map (xs : List α) (p : α → Bool) (f : α → β) :
   | nil => rfl
   | cons x xs ih => cases h : p x <;> simp [h,ih,Std.LawfulLeftIdentity.left_id]
 
+omit [Std.Associative (fun x y : β => x + y)] [Std.Commutative (fun x y : β => x + y)] in
+/-- Removing zero-weight occurrences preserves a finite weighted sum. -/
+theorem sum_filter_of_zero (xs : List α) (p : α → Bool) (f : α → β)
+    (h : ∀ x ∈ xs, p x = false → f x = 0) :
+    ((xs.filter p).map f).sum = (xs.map f).sum := by
+  rw [sum_filter_map]
+  congr 1
+  apply List.map_congr_left
+  intro x hx
+  cases hp : p x <;> simp [hp, h x hx]
+
+/-- Transport signed or unsigned weights through a complete occurrence
+permutation. No set conversion or cancellation assumption is needed. -/
+theorem sum_reindex (xs : List α) (ys : List γ) (f : α → γ)
+    (w : γ → β) (h : (xs.map f).Perm ys) :
+    (xs.map fun x => w (f x)).sum = (ys.map w).sum := by
+  have hp := h.map w
+  simp only [List.map_map, Function.comp_def] at hp
+  simp only [List.sum_eq_foldl]
+  exact hp.foldl_eq' (fun x _ y _ z => by ac_rfl) 0
+
+omit [Std.Commutative (fun x y : β => x + y)] in
+/-- Integrate over a finite family of lists, retaining every occurrence. -/
+theorem sum_map_flatMap (xs : List α) (f : α → List γ) (w : γ → β) :
+    ((xs.flatMap f).map w).sum = (xs.map fun x => ((f x).map w).sum).sum := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp [List.flatMap_cons, List.map_append, List.sum_append, ih]
+
+#print axioms sum_congr_on
+#print axioms sum_reindex
+#print axioms sum_map_flatMap
+#print axioms sum_pair_eq_single
+#print axioms sum_filter_of_zero
 #print axioms groupByKey_perm_of_coverage
 #print axioms groupedMap_perm
 #print axioms sum_filter_map

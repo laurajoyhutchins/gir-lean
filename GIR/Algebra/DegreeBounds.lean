@@ -40,6 +40,21 @@ theorem storedExponentsSatisfy_insert {P : Exponent → Prop} (e : Exponent) (c 
       · exact hf
       · exact ih hr t ht
 
+/-- Conditional insertion preserves any stored-support predicate, requiring
+the predicate only of terms actually inserted. -/
+theorem storedExponentsSatisfy_fold_insert_if {P : Exponent → Prop}
+    (xs : List α) (ok : α → Bool) (e : α → Exponent) (c : α → Int)
+    (p : Poly) (hp : StoredExponentsSatisfy P p)
+    (h : ∀ t ∈ xs, ok t = true → P (e t)) :
+    StoredExponentsSatisfy P
+      (xs.foldl (fun a t => if ok t then insertTerm (e t) (c t) a else a) p) := by
+  apply GIR.foldl_preserves (StoredExponentsSatisfy P) _ xs p hp
+  intro a t ht ha
+  split
+  · rename_i hok
+    exact storedExponentsSatisfy_insert _ _ _ (h t ht hok) ha
+  · exact ha
+
 theorem storedExponentsSatisfy_add {P : Exponent → Prop} (p q : Poly)
     (hp : StoredExponentsSatisfy P p) (hq : StoredExponentsSatisfy P q) : StoredExponentsSatisfy P (add p q) := by
   unfold add
@@ -145,27 +160,6 @@ theorem degreeBounds_mul {w a h₁ h₂ l₁ l₂ : Nat} (p q : Poly)
     have hlf := hf.2.2 ha
     omega
 
-/-- Product over factors carrying individual degree windows. Annotation is
-proof-only; the executable still uses the original list of polynomials. -/
-private theorem degreeWindow_fold (w a : Nat) (fs : List (Poly × Nat × Nat))
-    (p : Poly) (hi lo : Nat) (hp : DegreeBounds w a hi lo p)
-    (hf : ∀ t ∈ fs, DegreeBounds w a t.2.1 t.2.2 t.1) :
-    DegreeBounds w a (hi+(fs.map fun t => t.2.1).sum) (lo+(fs.map fun t => t.2.2).sum)
-      ((fs.map Prod.fst).foldl mul p) := by
-  induction fs generalizing p hi lo with
-  | nil => simpa using hp
-  | cons t fs ih =>
-    have ht := hf t (by simp)
-    have hr := ih (mul p t.1) (hi+t.2.1) (lo+t.2.2) (degreeBounds_mul p t.1 hp ht)
-      (fun s hs => hf s (by simp [hs]))
-    simpa [Nat.add_assoc] using hr
-
-theorem degreeBounds_product (w a : Nat) (fs : List (Poly × Nat × Nat))
-    (hf : ∀ t ∈ fs, DegreeBounds w a t.2.1 t.2.2 t.1) :
-    DegreeBounds w a ((fs.map fun t => t.2.1).sum) ((fs.map fun t => t.2.2).sum)
-      (product w (fs.map Prod.fst)) := by
-  simpa [product] using degreeWindow_fold w a fs (scalar w 1) 0 0 (degreeBounds_scalar w a 1) hf
-
 /-- Every stored term has an owner once the aggregate budget is discharged. -/
 theorem degreeBounds_owner_exists {w a cap lo : Nat} {p : Poly}
     (hp : DegreeBounds w a (w*cap) lo p) (hw : 0 < w) :
@@ -176,23 +170,35 @@ theorem degreeBounds_owner_exists {w a cap lo : Nat} {p : Poly}
     (by simpa [hd.1] using hd.2.1)
   exact ⟨i,hi,by simpa [hd.1] using hil,hic⟩
 
+/-- A coordinate above the cutoff cannot own a stored occurrence. -/
+theorem owner_ne_of_lower {e : Exponent} {a lo cap : Nat}
+    (hl : lo ≤ e[a]!) (hc : cap < lo) : owner cap e ≠ some a := by
+  intro ho
+  have hu := (owner_eq_some_implies_firstEligible cap e a ho).2.1
+  omega
+
+/-- Ownership exclusion needs neither a width nor a total-degree bound. -/
+theorem ownerFilter_eq_nil_of_lower {a lo cap : Nat} {p : Poly}
+    (hp : ∀ t ∈ p, lo ≤ t.1[a]!) (hc : cap < lo) :
+    p.filter (fun (e,_) => owner cap e == some a) = [] := by
+  apply List.filter_eq_nil_iff.mpr
+  intro t ht
+  simp [owner_ne_of_lower (hp t ht) hc]
+
 /-- Structural exclusion: no stored exponent can be owned by this axis
 when its coordinate lower bound exceeds the inclusive cutoff. -/
 theorem owner_ne_of_axisDegree_gt_cap {w a hi lo cap : Nat} {p : Poly}
     (hp : DegreeBounds w a hi lo p) (ha : a < w) (hc : cap < lo) :
-    ∀ t ∈ p, owner cap t.1 ≠ some a := by
-  intro t ht ho
-  have hl := (hp t ht).2.2 ha
-  have hu := (owner_eq_some_implies_firstEligible cap t.1 a ho).2.1
-  omega
+    ∀ t ∈ p, owner cap t.1 ≠ some a :=
+  fun t ht => owner_ne_of_lower ((hp t ht).2.2 ha) hc
 
 theorem ownerFilter_eq_nil_of_axisDegree_gt_cap {w a hi lo cap : Nat} {p : Poly}
     (hp : DegreeBounds w a hi lo p) (ha : a < w) (hc : cap < lo) :
-    p.filter (fun (e,_) => owner cap e == some a) = [] := by
-  apply List.filter_eq_nil_iff.mpr
-  intro t ht
-  simp [owner_ne_of_axisDegree_gt_cap hp ha hc t ht]
+    p.filter (fun (e,_) => owner cap e == some a) = [] :=
+  ownerFilter_eq_nil_of_lower (fun t ht => (hp t ht).2.2 ha) hc
 
+#print axioms storedExponentsSatisfy_fold_insert_if
+#print axioms ownerFilter_eq_nil_of_lower
 #print axioms degreeBounds_fold_add_if
 #print axioms degreeBounds_sumPolys
 #print axioms degreeBounds_owner_exists
@@ -204,7 +210,6 @@ theorem ownerFilter_eq_nil_of_axisDegree_gt_cap {w a hi lo cap : Nat} {p : Poly}
 #print axioms exponent_zipAdd_axis_eq
 #print axioms degreeBounds_scalar
 #print axioms degreeBounds_mul
-#print axioms degreeBounds_product
 
 
 /-- One occurrence-preserving fold invariant for any exponent predicate. -/
@@ -280,6 +285,15 @@ theorem degreeBounds_product_map (w a : Nat) (xs : List α) (f : α → Poly)
     DegreeBounds w a (xs.map upper).sum (xs.map lower).sum (product w (xs.map f)) := by
   simpa [product] using degreeBounds_fold_map w a xs f upper lower
     (scalar w 1) 0 0 (degreeBounds_scalar w a 1) hf
+
+/-- The annotated-factor interface is a specialization of the mapped product. -/
+theorem degreeBounds_product (w a : Nat) (fs : List (Poly × Nat × Nat))
+    (hf : ∀ t ∈ fs, DegreeBounds w a t.2.1 t.2.2 t.1) :
+    DegreeBounds w a ((fs.map fun t => t.2.1).sum) ((fs.map fun t => t.2.2).sum)
+      (product w (fs.map Prod.fst)) :=
+  degreeBounds_product_map w a fs Prod.fst (fun t => t.2.1) (fun t => t.2.2) hf
+
+#print axioms degreeBounds_product
 
 /-- Concatenate two differently typed domains without constructing a
 tagged or annotated list of polynomials. -/
