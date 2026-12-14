@@ -87,8 +87,6 @@ def Witness.resources {M : Stepped Word Word} (w : Witness M) : HostResources :=
     perStep := fun n => 1+(tS (L n)+K n)
     resultLength := fun n => w.result.outputBound (L n) }
 
-/-- Polynomiality is obtained compositionally from the same witness
-functions, independently of the run proof. -/
 /-- Data-valued polynomial profile of each phase, with independent degree
 and coefficient. The computed functions remain tied to the same witnesses. -/
 def Witness.fixedPolynomial {M : Stepped Word Word} (w : Witness M) :
@@ -176,26 +174,22 @@ theorem host_within_derived {M : Stepped Word Word} (w : Witness M)
     (wd (some b)).length ≤ w.resources.resultLength (x.length+S) := by
   let : Enc M.σ := w.enc
   let : Carried M.σ := w.carried
-  let I := w.init.elim
-  let Pi := I.deferred.force
-  let tI := I.time
-  have mI := I.monotone
-  have hI := I.runs
-  let Step := w.step.elim
-  let Ps := Step.deferred.force
-  let tS := Step.time
-  have mS := Step.monotone
-  have hS := Step.runs
-  let O := w.marker.elim
-  let Po := O.deferred.force
-  let tO := O.time
-  have mO := O.monotone
-  have hO := O.runs
-  let R := w.result.elim
-  let Pr := R.deferred.force
-  let tR := R.time
-  have mR := R.monotone
-  have hR := R.runs
+  let Pi := w.init.deferred.force
+  let tI := w.init.timeBound
+  have mI := resourceMonomial_mono w.init.timeParameters
+  have hI := w.init.runsSeparate
+  let Ps := w.step.deferred.force
+  let tS := w.step.timeBound
+  have mS := resourceMonomial_mono w.step.timeParameters
+  have hS := w.step.runsSeparate
+  let Po := w.marker.deferred.force
+  let tO := w.marker.timeBound
+  have mO := resourceMonomial_mono w.marker.timeParameters
+  have hO := w.marker.runsSeparate
+  let Pr := w.result.deferred.force
+  let tR := w.result.timeBound
+  have mR := resourceMonomial_mono w.result.timeParameters
+  have hR := w.result.runsSeparate
   have hlenR := w.result.lengthSeparate
   let L : ℕ → ℕ := fun n => 7 * (n + 2)
   let K : ℕ → ℕ := fun n => 3 * L n + 3 + tO (L n)
