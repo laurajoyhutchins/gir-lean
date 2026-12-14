@@ -5,7 +5,8 @@ Run after building GIR.Complexity.Composition.PolyTWitnessDerived.
 import unittest
 
 from girtools.project import ROOT
-from girtools.witness_migration import migrate_module, trial
+from girtools.witness_migration import migrate_module
+from lean_verification.source_migration import source_tools, trial
 from lean_verification.resources import lean_command
 
 SOURCE = """import GIR.Complexity.Composition.PolyTWitnessDerived
@@ -38,19 +39,22 @@ class WitnessMigration(unittest.TestCase):
         outcomes = {}
         names = ["WitnessMigrationTrial." + n for n in
                  ("first", "alias", "different", "commented", "equations", "already")]
-        updated = migrate_module(
-            SOURCE, names,
-            lambda data: trial(lean_command(lake_env=True), ROOT, "GIRTests.WitnessMigrationTrial",
-                               (), data, None),
-            lambda n, status, detail: outcomes.update({n.rsplit(".", 1)[-1]: (status, detail)}))
+        command = lean_command(lake_env=True)
+        with source_tools(command, ROOT) as env:
+            updated = migrate_module(
+                SOURCE, names,
+                lambda data: trial(command, ROOT, "GIRTests.WitnessMigrationTrial",
+                                   (), data, None, env=env),
+                lambda n, status, detail: outcomes.update({n.rsplit(".", 1)[-1]: (status, detail)}))
         self.assertEqual({n: s for n, (s, _) in outcomes.items()}, {
             "first": "proposed", "alias": "proposed", "different": "rejected",
             "commented": "skipped", "equations": "skipped", "already": "skipped"}, outcomes)
-        self.assertIn(b"synthesized witness differs from original", outcomes["different"][1].encode())
+        self.assertIn(b"proposed term differs from original", outcomes["different"][1].encode())
         self.assertEqual(updated.count(b"by numbered_fun"), 3)
         self.assertIn(b"-- This explanatory comment should survive.", updated)
         self.assertIn(b"def equations : Nat", updated)
-        self.assertNotIn(b"checked_witness%", updated)
+        self.assertNotIn(b"verified_replacement%", updated)
+        self.assertNotIn(b"import LeanVerification.SourceMigration", updated)
         self.assertLess(len(updated), len(SOURCE))
 
 
