@@ -1,7 +1,7 @@
 import Lake
 import Lake.Load.Workspace
 import Lake.Config.InstallPath
-import Lean.Elab.ParseImportsFast
+import Lean.Elab.Import
 
 open Lean Lake System
 
@@ -73,8 +73,14 @@ def main (args : List String) : IO Unit := do
     let key := (mod.lib.name, mod.name)
     unless seen.contains key do
       seen := seen.insert key
-      let header ← Lean.parseImports' (← IO.FS.readFile mod.leanFile) mod.leanFile.toString
-      let imports := header.imports.map (·.module)
+      let source ← IO.FS.readFile mod.leanFile
+      let (header, _, messages) ← Lean.Parser.parseHeader
+        (Lean.Parser.mkInputContext source mod.leanFile.toString)
+      if messages.hasErrors then
+        for msg in messages.toList do
+          IO.eprintln (← msg.toString)
+        throw (IO.userError s!"invalid Lean import header: {mod.name}")
+      let imports := (Lean.Elab.HeaderSyntax.imports header (includeInit := false)).map (·.module)
       modules := modules.push (moduleRow mod imports)
       for name in imports do
         if let some dep := ws.findModule? name then
