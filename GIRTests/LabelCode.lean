@@ -1,7 +1,7 @@
 import GIR.Complexity.Composition.FiniteReplay
 import GIR.Complexity.Composition.ConstructiveHost
 import GIR.Complexity.Composition.HostRoundSpace
-import GIR.Complexity.Composition.NumberedPolyTWitness
+import GIR.Complexity.Composition.PolyTWitnessCases
 
 namespace GIRTests.LabelCode
 open Groundwork Groundwork.TM Groundwork.TM.LabelCode Turing
@@ -72,7 +72,7 @@ private def echoStep : PolyTWitness (id : Word → Word) := PolyTWitness.id'
 private def echoResult : PolyTWitness (some : Word → Option Word) :=
   PolyTWitness.some' PolyTWitness.id'
 
-private def echoNumbered : NumberedStepped echo where
+private def echoNumbered : IsPolyTWitness echo where
   enc := inferInstanceAs (Enc Word)
   carried := inferInstanceAs (Carried Word)
   init := echoInit
