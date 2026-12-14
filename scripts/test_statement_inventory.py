@@ -95,6 +95,9 @@ def wrapLeft (n : Nat) := first n
 def commonLeft (n : Nat) := Nat.add (first n) 17
 theorem firstProof (n : Nat) : n = n := rfl
 def polyFirst.{u} (α : Type u) (a : α) := a
+def sameModule (x : Nat) := x + 1
+axiom extraAssumption : True ∧ True
+theorem assumedAnd : True ∧ True := extraAssumption
 """,
                 "Second": """import First
 def second (x : Nat) := x + 1
@@ -103,6 +106,7 @@ def wrapRight (x : Nat) := second x
 def commonRight (x : Nat) := Nat.add (second x) 17
 theorem secondProof (x : Nat) : x = x := Eq.refl x
 def polySecond.{v} (β : Type v) (b : β) := b
+theorem provedAnd : True ∧ True := ⟨trivial, trivial⟩
 """,
             }
             env = dict(os.environ, LEAN_PATH=str(root))
@@ -146,6 +150,18 @@ def polySecond.{v} (β : Type v) (b : β) := b
             proposed = collect()
             self.assertTrue(proposed[0]["propose"])
             self.assertEqual(proposed, collect())
+            replacements = {r["target"]: r for g in proposed[1:]
+                            if g["kind"] == "structural-match"
+                            for r in g["proposal"]["replacements"]}
+            for target, representative in (("second", "first"),
+                                           ("secondProof", "firstProof"),
+                                           ("polySecond", "polyFirst")):
+                self.assertEqual(replacements[target]["status"], "kernel-checked")
+                self.assertEqual(replacements[target]["replacement"], representative)
+            self.assertEqual(replacements["sameModule"]["status"], "not-verified")
+            self.assertIn("same-module", replacements["sameModule"]["reason"])
+            self.assertEqual(replacements["provedAnd"]["status"], "not-verified")
+            self.assertIn("axiom", replacements["provedAnd"]["reason"])
             def proposal_for(*members):
                 return next(g["proposal"] for g in proposed[1:]
                             if g["kind"] == "local-constant-shape"

@@ -309,8 +309,10 @@ lean-verify --root /path/to/project consolidation --propose --out candidates.jso
 ```
 
 The report supplies the helper type, value, wrappers and captured-parameter
-count, or a reason why the proposal was not verified. Exact matches remain
-discovery-only. The original anti-unifier supports monomorphic terms with a
+count, or a reason why the proposal was not verified. Exact matches now offer kernel-checked aliases to an earlier public safe
+representative (including universe-polymorphic definitions and theorem
+statements). Reuse may not add axiom dependencies. Same-module and backwards
+reuse are conservatively rejected until source ordering is established. The original anti-unifier supports monomorphic terms with a
 common constant-headed application, not arbitrary higher-order
 generalization; unsupported groups remain advisory. Private/opaque proof
 bodies, universe-polymorphic declarations, different telescope shapes and

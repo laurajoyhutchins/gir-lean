@@ -1,3 +1,61 @@
+/-! Exact-match reuse candidates. The source migration remains advisory. -/
+namespace GIRInspect
+open Lean Meta
+
+private def exactReusable (c : ConstantInfo) : Bool :=
+  !c.name.isInternal && !c.name.toString.startsWith "_private." &&
+  match c with
+  | .defnInfo d => d.safety == .safe
+  | .thmInfo _ => true
+  | _ => false
+
+/-- Only propose reuse across ordered imported modules. The earlier module
+cannot depend on a later one; same-module source order needs more evidence. -/
+private def proposeExact (group : Array Name) : MetaM Json := do
+  let env ← getEnv
+  let ordered := group.qsort fun a b =>
+    let ia := (env.getModuleIdxFor? a).map (·.toNat) |>.getD 0
+    let ib := (env.getModuleIdxFor? b).map (·.toNat) |>.getD 0
+    ia < ib || (ia == ib && Name.lt a b)
+  let some canonical := ordered.find? fun n => (env.find? n).any exactReusable
+    | throwError "no public safe representative"
+  let some c := env.find? canonical | throwError "missing representative"
+  let some ci := env.getModuleIdxFor? canonical | throwError "missing representative owner"
+  let axioms ← Lean.collectAxioms canonical
+  let mut rows : Array Json := #[]
+  for target in ordered do
+    if target == canonical then continue
+    let row ← try
+      let some t := env.find? target | throwError "missing declaration"
+      let some ti := env.getModuleIdxFor? target | throwError "missing declaration owner"
+      unless ci.toNat < ti.toNat do throwError "same-module or backwards reuse needs source ordering evidence"
+      unless exactReusable t && declarationKind c == declarationKind t &&
+          c.levelParams.length == t.levelParams.length do throwError "incompatible declaration kind or universe arity"
+      let targetAxioms ← Lean.collectAxioms target
+      unless axioms.all targetAxioms.contains do throwError "representative adds axiom dependencies"
+      let levels := t.levelParams.map Level.param
+      let rhs := Lean.mkConst canonical levels
+      let probe := `_consolidationProbe.exactReuse
+      if env.contains probe then throwError "probe name already exists"
+      let decl : Declaration ← match t with
+        | .thmInfo _ => pure (.thmDecl {name := probe, levelParams := t.levelParams, type := t.type, value := rhs})
+        | .defnInfo _ => do
+          let lhs := Lean.mkConst target levels
+          let type ← mkEq lhs rhs
+          let value ← mkEqRefl lhs
+          pure (.thmDecl {name := probe, levelParams := t.levelParams, type, value})
+        | _ => throwError "unsupported declaration kind"
+      let .ok _ := env.addDeclCore 2000000 4096 decl none
+        | throwError "kernel rejected reuse"
+      pure <| Json.mkObj [("target", toJson target.toString), ("status", toJson "kernel-checked"),
+        ("replacement", toJson canonical.toString)]
+    catch ex => pure <| Json.mkObj [("target", toJson target.toString), ("status", toJson "not-verified"),
+      ("reason", toJson (← ex.toMessageData.toString))]
+    rows := rows.push row
+  return Json.mkObj [("kind", toJson "exact-reuse"), ("representative", toJson canonical.toString),
+    ("replacements", toJson rows)]
+end GIRInspect
+
 /-! Appended to the shared environment inspector only for advisory discovery.
 Keys are normalized elaborated terms, never pretty-printed source or a proof
 of substitutability. Shape matches intentionally abstract local constants. -/
@@ -61,9 +119,11 @@ private def emitConsolidation (env : Environment) (incoming : Std.HashMap Name N
         ("kind", toJson (declarationKind c)),
         ("privateName", toJson (name.toString.startsWith "_private.")),
         ("directUsersInScope", toJson ((incoming.get? name).getD 0))])
-    let proposal ← if propose && category == "local-constant-shape" then
+    let proposal ← if propose then
       liftTermElabM do
-        try LeanVerification.AntiUnify.proposeDeclarations group
+        try
+          if category == "structural-match" then proposeExact group
+          else LeanVerification.AntiUnify.proposeDeclarations group
         catch ex => return Json.mkObj [
           ("status", toJson "not-verified"), ("reason", toJson (← ex.toMessageData.toString))]
       else pure Json.null
