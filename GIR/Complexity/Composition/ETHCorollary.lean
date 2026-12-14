@@ -55,14 +55,14 @@ theorem decision_answer (n : Nat) :
     encodeAnswer (decisionValue n) = [decide (0 < n)] := by
   by_cases h : 0 < n <;> simp [decisionValue, h, encodeAnswer, binaryAux, signBit]
 
-def decisionValue_numbered : NumberedPolyTWitness decisionValue :=
-  NumberedPolyTWitness.ite'
-    (NumberedPolyTWitness.decide_lt (NumberedPolyTWitness.const 0) NumberedPolyTWitness.id')
-    (NumberedPolyTWitness.const 1) (NumberedPolyTWitness.const 0)
+def decisionValue_numbered : PolyTWitness decisionValue :=
+  PolyTWitness.ite'
+    (PolyTWitness.decide_lt (PolyTWitness.const 0) PolyTWitness.id')
+    (PolyTWitness.const 1) (PolyTWitness.const 0)
 
 def decisionCounter : Stepped Word Nat := wordCounter.mapOut decisionValue
 
-def decisionNumbered : NumberedStepped decisionCounter :=
+def decisionNumbered : IsPolyTWitness decisionCounter :=
   concreteWordCounterNumbered.mapOut decisionValue_numbered
 
 /-- The decision program really halts with a singleton Boolean output. -/

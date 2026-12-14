@@ -72,7 +72,7 @@ theorem universalK_unary {α : Type} [Enc α] {q : α → Nat} (hq : Unary q) :
 
 /-- Compatibility projection of the shared numbered selector. -/
 theorem scale_poly : PolyT (fun a : Ambient => scheduleScale a.length) :=
-  GIR.Complexity.scale_numbered.witness.toPolyT
+  GIR.Complexity.scale_numbered.toPolyT
 
 theorem scale_unary : Unary (fun a : Ambient => scheduleScale a.length) := by
   apply Unary.of_le (g := fun a : Ambient => a.length+3)

@@ -3,50 +3,50 @@ Copyright (c) 2026 Anthropic, PBC. All rights reserved.
 SPDX-License-Identifier: Apache-2.0
 Derived from the existing ToTuring list and unary closures.
 -/
-import GIR.Complexity.Composition.NumberedWitnessListIndex
+import GIR.Complexity.Composition.PolyTWitnessListIndex
 import Lean.Elab.Tactic
 
-namespace Groundwork.NumberedPolyTWitness
+namespace Groundwork.PolyTWitness
 variable {α β γ ε : Type} [Enc α] [Enc β] [Enc γ] [Enc ε]
 
-def take {n : α → Nat} {l : α → List β} (hn : NumberedPolyTWitness n)
-    (hl : NumberedPolyTWitness l) : NumberedPolyTWitness (fun x => (l x).take (n x)) :=
+def take {n : α → Nat} {l : α → List β} (hn : PolyTWitness n)
+    (hl : PolyTWitness l) : PolyTWitness (fun x => (l x).take (n x)) :=
   (reverse (drop (sub (length hl) hn) (reverse hl))).congr fun x => by
     have := List.take_reverse (xs := (l x).reverse) (i := n x)
     simpa using this.symm
 
 def getD {n : α → Nat} {l : α → List β} {d : α → β}
-    (hl : NumberedPolyTWitness l) (hn : NumberedPolyTWitness n) (hd : NumberedPolyTWitness d) :
-    NumberedPolyTWitness (fun x => (l x).getD (n x) (d x)) :=
+    (hl : PolyTWitness l) (hn : PolyTWitness n) (hd : PolyTWitness d) :
+    PolyTWitness (fun x => (l x).getD (n x) (d x)) :=
   (optionGetD (getElem? hl hn) hd).congr fun _ => List.getD_eq_getElem?_getD.symm
 
 def boolIte {c : α → Bool} {f g : α → β}
-    (hc : NumberedPolyTWitness c) (hf : NumberedPolyTWitness f) (hg : NumberedPolyTWitness g) :
-    NumberedPolyTWitness (fun x => if c x then f x else g x) :=
+    (hc : PolyTWitness c) (hf : PolyTWitness f) (hg : PolyTWitness g) :
+    PolyTWitness (fun x => if c x then f x else g x) :=
   (cond' hc hf hg).congr fun x => by cases c x <;> rfl
 
 def product {l : α → List β} {r : α → List γ}
-    (hl : NumberedPolyTWitness l) (hr : NumberedPolyTWitness r) :
-    NumberedPolyTWitness (fun x => (l x).product (r x)) :=
-  let inner : NumberedPolyTWitness (fun p : α × β => (r p.1).map (fun c => (p.2,c))) :=
+    (hl : PolyTWitness l) (hr : PolyTWitness r) :
+    PolyTWitness (fun x => (l x).product (r x)) :=
+  let inner : PolyTWitness (fun p : α × β => (r p.1).map (fun c => (p.2,c))) :=
     map (f := fun (p : α × β) (c : γ) => (p.2,c))
       (prodMk (snd (fst id')) (snd id')) (comp hr (fst id'))
   (flatMap (f := fun x b => (r x).map (fun c => (b,c))) inner hl).congr fun _ => rfl
 
 def range {f : α → Nat} (hf : UnaryWitness f) :
-    NumberedPolyTWitness (fun x => List.range (f x)) :=
+    PolyTWitness (fun x => List.range (f x)) :=
   (rangeLength hf).congr fun x => by rw [List.length_replicate]
 
-def unary_of_length {l : α → List β} (hl : NumberedPolyTWitness l) :
+def unary_of_length {l : α → List β} (hl : PolyTWitness l) :
     UnaryWitness (fun x => (l x).length) :=
   (map (const ()) hl).congr fun _ => List.map_const'
 
 def unary_const (n : Nat) : UnaryWitness (fun _ : α => n) := const _
 
 def unary_comp {A B : Type} [Enc A] [Enc B] {f : A → Nat} {g : B → A}
-    (hf : UnaryWitness f) (hg : NumberedPolyTWitness g) : UnaryWitness (fun x => f (g x)) := comp hf hg
+    (hf : UnaryWitness f) (hg : PolyTWitness g) : UnaryWitness (fun x => f (g x)) := comp hf hg
 
-def unary_poly {f : α → Nat} (hf : UnaryWitness f) : NumberedPolyTWitness f :=
+def unary_poly {f : α → Nat} (hf : UnaryWitness f) : PolyTWitness f :=
   (length hf).congr fun _ => List.length_replicate
 
 def unary_add {f g : α → Nat} (hf : UnaryWitness f) (hg : UnaryWitness g) :
@@ -59,7 +59,7 @@ def unary_mul {f g : α → Nat} (hf : UnaryWitness f) (hg : UnaryWitness g) :
     rw [List.flatMap_replicate,List.flatten_replicate_replicate]
 
 def unary_of_le {f g : α → Nat} (hg : UnaryWitness g)
-    (hf : NumberedPolyTWitness f) (h : ∀ c, f c ≤ g c) : UnaryWitness f :=
+    (hf : PolyTWitness f) (h : ∀ c, f c ≤ g c) : UnaryWitness f :=
   (take hf hg).congr fun x => by rw [List.take_replicate,Nat.min_eq_left (h x)]
 
 /-- A polynomial bound with its proof and numerical witness retained in Type.
@@ -70,31 +70,31 @@ structure Bound (P : (Nat → Nat) → Prop) where
   valid : P bound
 
 def foldlBound {l : α → List ε} {a : α → γ} {g : α → γ → ε → γ}
-    (hl : NumberedPolyTWitness l) (ha : NumberedPolyTWitness a)
-    (hg : NumberedPolyTWitness fun p : α × γ × ε => g p.1 p.2.1 p.2.2)
+    (hl : PolyTWitness l) (ha : PolyTWitness a)
+    (hg : PolyTWitness fun p : α × γ × ε => g p.1 p.2.1 p.2.2)
     (b : Bound (fun t => ∀ x k, len (((l x).take k).foldl (g x) (a x)) ≤ t (len x))) :
-    NumberedPolyTWitness (fun x => (l x).foldl (g x) (a x)) :=
+    PolyTWitness (fun x => (l x).foldl (g x) (a x)) :=
   foldl hl ha hg b.poly b.valid
 
 def foldlAddBound {l : α → List ε} {a : α → γ} {g : α → γ → ε → γ}
-    (hl : NumberedPolyTWitness l) (ha : NumberedPolyTWitness a)
-    (hg : NumberedPolyTWitness fun p : α × γ × ε => g p.1 p.2.1 p.2.2)
+    (hl : PolyTWitness l) (ha : PolyTWitness a)
+    (hg : PolyTWitness fun p : α × γ × ε => g p.1 p.2.1 p.2.2)
     (b : Bound (fun t => ∀ x c, ∀ e ∈ l x, len (g x c e) ≤ len c + t (len x))) :
-    NumberedPolyTWitness (fun x => (l x).foldl (g x) (a x)) :=
+    PolyTWitness (fun x => (l x).foldl (g x) (a x)) :=
   foldl_add hl ha hg b.poly b.valid
 
 def foldrBound {l : α → List ε} {a : α → γ} {g : α → ε → γ → γ}
-    (hl : NumberedPolyTWitness l) (ha : NumberedPolyTWitness a)
-    (hg : NumberedPolyTWitness fun p : α × ε × γ => g p.1 p.2.1 p.2.2)
+    (hl : PolyTWitness l) (ha : PolyTWitness a)
+    (hg : PolyTWitness fun p : α × ε × γ => g p.1 p.2.1 p.2.2)
     (b : Bound (fun t => ∀ x k, len (((l x).drop k).foldr (g x) (a x)) ≤ t (len x))) :
-    NumberedPolyTWitness (fun x => (l x).foldr (g x) (a x)) :=
+    PolyTWitness (fun x => (l x).foldr (g x) (a x)) :=
   foldr hl ha hg b.poly b.valid
 
 def foldrAddBound {l : α → List ε} {a : α → γ} {g : α → ε → γ → γ}
-    (hl : NumberedPolyTWitness l) (ha : NumberedPolyTWitness a)
-    (hg : NumberedPolyTWitness fun p : α × ε × γ => g p.1 p.2.1 p.2.2)
+    (hl : PolyTWitness l) (ha : PolyTWitness a)
+    (hg : PolyTWitness fun p : α × ε × γ => g p.1 p.2.1 p.2.2)
     (b : Bound (fun t => ∀ x c, ∀ e ∈ l x, len (g x e c) ≤ len c + t (len x))) :
-    NumberedPolyTWitness (fun x => (l x).foldr (g x) (a x)) :=
+    PolyTWitness (fun x => (l x).foldr (g x) (a x)) :=
   foldr_add hl ha hg b.poly b.valid
 
 private def seenStep [BEq β] (acc : List β) (e : β) : List β :=
@@ -109,13 +109,13 @@ private theorem eraseDups_fold [BEq β] (xs : List β) (acc : List β) :
     simp only [List.eraseDupsBy.loop,List.foldl_cons,seenStep]
     cases h : acc.any (fun e => a == e) <;> simp_all
 
-def eraseDups [BEq β] [LawfulBEq β] [DecidableEq β] [NumberedEqT β]
-    {l : α → List β} (hl : NumberedPolyTWitness l) :
-    NumberedPolyTWitness (fun x => (l x).eraseDups) := by
-  let step : NumberedPolyTWitness (fun p : List β × β => seenStep p.1 p.2) :=
+def eraseDups [BEq β] [LawfulBEq β] [DecidableEq β] [EqTWitness β]
+    {l : α → List β} (hl : PolyTWitness l) :
+    PolyTWitness (fun x => (l x).eraseDups) := by
+  let step : PolyTWitness (fun p : List β × β => seenStep p.1 p.2) :=
     boolIte (any (f := fun p a => p.2 == a) (beq' (snd (fst id')) (snd id')) (fst id'))
       (fst id') (cons' (snd id') (fst id'))
-  let h : NumberedPolyTWitness (fun x => (l x).foldl seenStep []) :=
+  let h : PolyTWitness (fun x => (l x).foldl seenStep []) :=
     foldl_add (g := fun _ => seenStep) hl (const []) (comp step (snd id'))
       ((len_bound hl).polynomial.add (PBWitness.const 2)) (by
         intro x a e he
@@ -126,7 +126,7 @@ def eraseDups [BEq β] [LawfulBEq β] [DecidableEq β] [NumberedEqT β]
         · rw [len_cons]; omega)
   exact (reverse h).congr fun x => (eraseDups_fold (l x) []).symm
 
-end Groundwork.NumberedPolyTWitness
+end Groundwork.PolyTWitness
 
 /-! Syntax-directed elaboration of the executable closures. The input
 function is decomposed before choosing a rule. In particular, projections
@@ -136,7 +136,7 @@ namespace GIR.NumberedCompiler
 open Lean Meta Elab Tactic
 
 private def witnessName (s : String) : Name :=
-  Name.str `Groundwork.NumberedPolyTWitness s
+  Name.str `Groundwork.PolyTWitness s
 
 private def applyNamed (n : Name) (named : List (Name × Expr))
     (args : Array Expr) : MetaM Expr := do
@@ -186,7 +186,7 @@ private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
   for d in ← getLCtx do
     if d.isImplementationDetail || d.fvarId == x.fvarId! then continue
     let t ← instantiateMVars d.type
-    if t.getAppFn.isConstOf `Groundwork.NumberedPolyTWitness then
+    if t.getAppFn.isConstOf `Groundwork.PolyTWitness then
       if ← withReducible (isDefEq t.getAppArgs.back! f) then
         return d.toExpr
   let callback := fun n (cb l : Expr) => do
@@ -344,8 +344,8 @@ private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
 
 elab "numbered_fun" : tactic => liftMetaTactic fun g => g.withContext do
   let t ← instantiateMVars (← g.getType)
-  unless t.getAppFn.isConstOf `Groundwork.NumberedPolyTWitness do
-    throwError "numbered_fun expects a NumberedPolyTWitness goal"
+  unless t.getAppFn.isConstOf `Groundwork.PolyTWitness do
+    throwError "numbered_fun expects a PolyTWitness goal"
   let f := t.getAppArgs.back!
   let ft ← whnf (← inferType f)
   let .forallE _ A _ _ := ft | throwError "numbered_fun expects a unary function"

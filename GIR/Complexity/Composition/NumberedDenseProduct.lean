@@ -1,12 +1,12 @@
 import GIR.Complexity.Polynomial.PolyTDenseProduct
-import GIR.Complexity.Composition.NumberedWitnessDerived
+import GIR.Complexity.Composition.PolyTWitnessDerived
 import GIR.Complexity.Composition.NumberedConvolution
 
 /-! Numbered counterpart of the original compiler certificate, with unchanged operations and proof bounds. -/
 namespace GIR.Complexity.PolyTDenseProduct
 open Groundwork PolyTContractionTable PolyTDenseConvolution
 open GIR.Algebra.DensePairUpdate
-open NumberedPolyTWitness
+open PolyTWitness
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
@@ -91,14 +91,14 @@ private theorem product_mass_pow (c : Nat) (ws : List Nat) (xs : List TableData)
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-def product_numbered : NumberedPolyTWitness product := by
+def product_numbered : PolyTWitness product := by
   unfold product
-  refine NumberedPolyTWitness.foldlBound (l := fun p : ProductInput => p.2.2.2)
+  refine PolyTWitness.foldlBound (l := fun p : ProductInput => p.2.2.2)
     (a := fun p : ProductInput => p.2.2.1)
     (g:=fun (p : ProductInput) (a y : TableData) => convolution (p.1,p.2.1,a,y))
-    NumberedPolyTWitness.id'.snd.snd.snd NumberedPolyTWitness.id'.snd.snd.fst ?_ ?_
-  · exact NumberedPolyTWitness.comp convolution_numbered (NumberedPolyTWitness.prodMk NumberedPolyTWitness.id'.fst.fst
-      (NumberedPolyTWitness.prodMk NumberedPolyTWitness.id'.fst.snd.fst (NumberedPolyTWitness.prodMk NumberedPolyTWitness.id'.snd.fst NumberedPolyTWitness.id'.snd.snd)))
+    PolyTWitness.id'.snd.snd.snd PolyTWitness.id'.snd.snd.fst ?_ ?_
+  · exact PolyTWitness.comp convolution_numbered (PolyTWitness.prodMk PolyTWitness.id'.fst.fst
+      (PolyTWitness.prodMk PolyTWitness.id'.fst.snd.fst (PolyTWitness.prodMk PolyTWitness.id'.snd.fst PolyTWitness.id'.snd.snd)))
   · let B := fun n : Nat => (n+1)*n
     let hB : PBWitness B := (PBWitness.id'.add (PBWitness.const 1)).mul PBWitness.id'
     refine ⟨fun n => n*(3*(B n+1)+7)+2,

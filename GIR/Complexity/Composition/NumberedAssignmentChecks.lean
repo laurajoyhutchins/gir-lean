@@ -1,5 +1,5 @@
 import GIR.Complexity.Composition.PolyTAssignmentCompiler
-import GIR.Complexity.Composition.NumberedWitnessDerived
+import GIR.Complexity.Composition.PolyTWitnessDerived
 import GIR.Complexity.Composition.NumberedAssignmentClauses
 import GIR.Complexity.Composition.NumberedHintVector
 
@@ -7,55 +7,55 @@ import GIR.Complexity.Composition.NumberedHintVector
 namespace GIR.Complexity.PolyTAssignmentFactors
 open Groundwork GIR.Algebra GIR.Geography GIR.RobustRetrieval GIR.Scheme GIR.Counting
 open PolyTContractionRun PolyTContractionTable PolyTIncidenceProduction PolyTOccupiedCopies
-open NumberedPolyTWitness
+open PolyTWitness
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-def fullBits_numbered : NumberedPolyTWitness fullBits := by
+def fullBits_numbered : PolyTWitness fullBits := by
   unfold fullBits
-  exact NumberedPolyTWitness.map (f := fun (p : FullBitsInput) j => assigned (p.2,j))
-    (NumberedPolyTWitness.comp assigned_numbered (NumberedPolyTWitness.prodMk NumberedPolyTWitness.id'.fst.snd NumberedPolyTWitness.id'.snd))
-    (NumberedPolyTWitness.range (NumberedPolyTWitness.unary_of_length NumberedPolyTWitness.id'.fst))
+  exact PolyTWitness.map (f := fun (p : FullBitsInput) j => assigned (p.2,j))
+    (PolyTWitness.comp assigned_numbered (PolyTWitness.prodMk PolyTWitness.id'.fst.snd PolyTWitness.id'.snd))
+    (PolyTWitness.range (PolyTWitness.unary_of_length PolyTWitness.id'.fst))
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-def vectorFor_numbered : NumberedPolyTWitness vectorFor := by
+def vectorFor_numbered : PolyTWitness vectorFor := by
   unfold vectorFor
-  let hs : NumberedPolyTWitness (fun p : VectorQuery => p.2.2.map fun s => (s.2.2.2,s.1.2)) :=
-    NumberedPolyTWitness.map (f:=fun (_ : VectorQuery) (s : SlotData) => (s.2.2.2,s.1.2)) (by numbered_fun) NumberedPolyTWitness.id'.snd.snd
-  exact NumberedPolyTWitness.comp PolyTHintVector.vector_numbered
-    (NumberedPolyTWitness.prodMk NumberedPolyTWitness.id'.fst.fst (NumberedPolyTWitness.prodMk NumberedPolyTWitness.id'.fst.snd.snd.snd.fst
-      (NumberedPolyTWitness.prodMk NumberedPolyTWitness.id'.snd.fst (NumberedPolyTWitness.prodMk NumberedPolyTWitness.id'.fst.snd.snd.snd.snd.snd hs))))
+  let hs : PolyTWitness (fun p : VectorQuery => p.2.2.map fun s => (s.2.2.2,s.1.2)) :=
+    PolyTWitness.map (f:=fun (_ : VectorQuery) (s : SlotData) => (s.2.2.2,s.1.2)) (by numbered_fun) PolyTWitness.id'.snd.snd
+  exact PolyTWitness.comp PolyTHintVector.vector_numbered
+    (PolyTWitness.prodMk PolyTWitness.id'.fst.fst (PolyTWitness.prodMk PolyTWitness.id'.fst.snd.snd.snd.fst
+      (PolyTWitness.prodMk PolyTWitness.id'.snd.fst (PolyTWitness.prodMk PolyTWitness.id'.fst.snd.snd.snd.snd.snd hs))))
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-def blockHeadCheck_numbered : NumberedPolyTWitness blockHeadCheck := by
+def blockHeadCheck_numbered : PolyTWitness blockHeadCheck := by
   let C := BlockHeadInput
-  let a : NumberedPolyTWitness (fun p : C => p.1.1.2.2.2.1) := NumberedPolyTWitness.id'.fst.fst.snd.snd.snd.fst
-  let color : NumberedPolyTWitness (fun p : C => p.1.1.2.2.2.2.1) := NumberedPolyTWitness.id'.fst.fst.snd.snd.snd.snd.fst
-  let l := NumberedPolyTWitness.getD (NumberedPolyTWitness.id'.snd.snd.snd.fst.fst : NumberedPolyTWitness (fun p : C => p.2.2.2.1.1)) a (NumberedPolyTWitness.const 0)
-  let r := NumberedPolyTWitness.getD (NumberedPolyTWitness.id'.snd.snd.snd.fst.snd : NumberedPolyTWitness (fun p : C => p.2.2.2.1.2)) a (NumberedPolyTWitness.const 0)
-  let eta := NumberedPolyTWitness.getD (NumberedPolyTWitness.id'.fst.fst.snd.fst : NumberedPolyTWitness (fun p : C => p.1.1.2.1)) NumberedPolyTWitness.id'.fst.snd.snd (NumberedPolyTWitness.const [])
-  let gamma := NumberedPolyTWitness.getD (NumberedPolyTWitness.id'.fst.fst.snd.snd.fst : NumberedPolyTWitness (fun p : C => p.1.1.2.2.1)) NumberedPolyTWitness.id'.fst.snd.snd (NumberedPolyTWitness.const [])
-  have v (b : Bool) : NumberedPolyTWitness (fun p : C => vectorFor (p.1.1,b,p.1.2.1)) :=
-    NumberedPolyTWitness.comp vectorFor_numbered (NumberedPolyTWitness.prodMk NumberedPolyTWitness.id'.fst.fst (NumberedPolyTWitness.prodMk (NumberedPolyTWitness.const b) NumberedPolyTWitness.id'.fst.snd.fst))
-  let h := NumberedPolyTWitness.comp addData_numbered (NumberedPolyTWitness.prodMk gamma (v true))
-  exact NumberedPolyTWitness.and' (NumberedPolyTWitness.or' (NumberedPolyTWitness.not' (NumberedPolyTWitness.beq' color l)) (NumberedPolyTWitness.beq' (v false) gamma))
-    (NumberedPolyTWitness.or' (NumberedPolyTWitness.not' (NumberedPolyTWitness.beq' color r)) (NumberedPolyTWitness.beq' h eta))
+  let a : PolyTWitness (fun p : C => p.1.1.2.2.2.1) := PolyTWitness.id'.fst.fst.snd.snd.snd.fst
+  let color : PolyTWitness (fun p : C => p.1.1.2.2.2.2.1) := PolyTWitness.id'.fst.fst.snd.snd.snd.snd.fst
+  let l := PolyTWitness.getD (PolyTWitness.id'.snd.snd.snd.fst.fst : PolyTWitness (fun p : C => p.2.2.2.1.1)) a (PolyTWitness.const 0)
+  let r := PolyTWitness.getD (PolyTWitness.id'.snd.snd.snd.fst.snd : PolyTWitness (fun p : C => p.2.2.2.1.2)) a (PolyTWitness.const 0)
+  let eta := PolyTWitness.getD (PolyTWitness.id'.fst.fst.snd.fst : PolyTWitness (fun p : C => p.1.1.2.1)) PolyTWitness.id'.fst.snd.snd (PolyTWitness.const [])
+  let gamma := PolyTWitness.getD (PolyTWitness.id'.fst.fst.snd.snd.fst : PolyTWitness (fun p : C => p.1.1.2.2.1)) PolyTWitness.id'.fst.snd.snd (PolyTWitness.const [])
+  have v (b : Bool) : PolyTWitness (fun p : C => vectorFor (p.1.1,b,p.1.2.1)) :=
+    PolyTWitness.comp vectorFor_numbered (PolyTWitness.prodMk PolyTWitness.id'.fst.fst (PolyTWitness.prodMk (PolyTWitness.const b) PolyTWitness.id'.fst.snd.fst))
+  let h := PolyTWitness.comp addData_numbered (PolyTWitness.prodMk gamma (v true))
+  exact PolyTWitness.and' (PolyTWitness.or' (PolyTWitness.not' (PolyTWitness.beq' color l)) (PolyTWitness.beq' (v false) gamma))
+    (PolyTWitness.or' (PolyTWitness.not' (PolyTWitness.beq' color r)) (PolyTWitness.beq' h eta))
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-def blockCheck_numbered : NumberedPolyTWitness blockCheck := by
+def blockCheck_numbered : PolyTWitness blockCheck := by
   unfold blockCheck
-  exact NumberedPolyTWitness.optionElim (f:=fun (p : BlockInput) s => blockHeadCheck (p,s))
-    (NumberedPolyTWitness.head? NumberedPolyTWitness.id'.snd.fst) (NumberedPolyTWitness.const true) blockHeadCheck_numbered
+  exact PolyTWitness.optionElim (f:=fun (p : BlockInput) s => blockHeadCheck (p,s))
+    (PolyTWitness.head? PolyTWitness.id'.snd.fst) (PolyTWitness.const true) blockHeadCheck_numbered
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-def checks_numbered : NumberedPolyTWitness checks := by
+def checks_numbered : PolyTWitness checks := by
   unfold checks
-  exact NumberedPolyTWitness.all (f:=fun (p : ChecksInput) b => blockCheck (p.1,b))
-    (NumberedPolyTWitness.comp blockCheck_numbered (NumberedPolyTWitness.prodMk NumberedPolyTWitness.id'.fst.fst NumberedPolyTWitness.id'.snd))
-    (NumberedPolyTWitness.comp zipIdx_numbered NumberedPolyTWitness.id'.snd)
+  exact PolyTWitness.all (f:=fun (p : ChecksInput) b => blockCheck (p.1,b))
+    (PolyTWitness.comp blockCheck_numbered (PolyTWitness.prodMk PolyTWitness.id'.fst.fst PolyTWitness.id'.snd))
+    (PolyTWitness.comp zipIdx_numbered PolyTWitness.id'.snd)
 
 end GIR.Complexity.PolyTAssignmentFactors

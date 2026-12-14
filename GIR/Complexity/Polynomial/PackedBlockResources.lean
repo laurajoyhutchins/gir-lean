@@ -10,11 +10,11 @@ open Groundwork
 /-- Actual packed row operations share the dense compiler's numbered
 signed addition and bounded fold. Scalar-addition meters below remain
 separate from the encoded machine time certificate. -/
-def mergeRows_numbered : NumberedPolyTWitness
+def mergeRows_numbered : PolyTWitness
     (fun p : List Int × List Int => mergeRows p.1 p.2) :=
   GIR.Complexity.PolyTRows.zipWithAdd_numbered
 
-def mergeTail_numbered : NumberedPolyTWitness
+def mergeTail_numbered : PolyTWitness
     (fun p : List Int × List (List Int) => p.2.foldl mergeRows p.1) :=
   GIR.Complexity.PolyTRows.foldRows_numbered
 

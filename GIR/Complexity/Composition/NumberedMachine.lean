@@ -9,10 +9,10 @@ open Groundwork GIR.Contract.V1 Stepped
 
 /-- Compile a numbered Nat-valued counter with the canonical answer readout.
 The program and its resource bound are derived from the same witnesses. -/
-def compileCounter {M : Stepped Word Nat} (w : NumberedStepped M) : Program :=
+def compileCounter {M : Stepped Word Nat} (w : IsPolyTWitness M) : Program :=
   program (Witness.ofNumbered (w.mapOut GIR.Complexity.ContractAnswer.answer_numbered))
 
-theorem compileCounter_within {M : Stepped Word Nat} (w : NumberedStepped M) :
+theorem compileCounter_within {M : Stepped Word Nat} (w : IsPolyTWitness M) :
     ∃ c : Nat, ∀ (x : Word) (T S b : Nat), M.Runs x T S b →
       HaltsWithin (compileCounter w) x (encodeAnswer b) (c*(T+1)*(x.length+S+1)^c) := by
   obtain ⟨c,hc⟩ := program_within
@@ -25,27 +25,27 @@ theorem compileCounter_within {M : Stepped Word Nat} (w : NumberedStepped M) :
 /-- Existential polynomial compilation is a consequence of the concrete
 compiler, not an independent compiler that selects a finite program. -/
 theorem exists_compiled_program_with_polynomial_overhead {M : Stepped Word Nat}
-    (w : NumberedStepped M) :
+    (w : IsPolyTWitness M) :
     ∃ (P : Program) (a c : Nat), ∀ (x : Word) (T S b : Nat), M.Runs x T S b →
       HaltsWithin P x (encodeAnswer b) (a*(T+1)*(x.length+S+1)^c) := by
   obtain ⟨c,hc⟩ := compileCounter_within w
   exact ⟨compileCounter w,c,c,hc⟩
 
-def concreteContractionNumbered : NumberedStepped PolyTContractionRun.machine :=
+def concreteContractionNumbered : IsPolyTWitness PolyTContractionRun.machine :=
   PolyTContractionRun.contraction_numbered PolyTAssignmentFactors.assignmentStep_numbered
 
-def concreteDenseNumbered : NumberedStepped PolyTLeafRun.preparedCounter :=
+def concreteDenseNumbered : IsPolyTWitness PolyTLeafRun.preparedCounter :=
   PolyTDenseTraversal.body_numbered PolyTContractionRun.machine concreteContractionNumbered
 
 /-- The actual assignment compiler supplies the local mass allowance.
 The witness is computational data, not a choice of a PolyT proof. -/
 def concretePreparedStorageBound : Nat → Nat :=
   PolyTDenseTraversal.preparedStorageBound
-    (PolyTContractionRun.incrementAllowance PolyTAssignmentFactors.assignmentStep_numbered.witness)
+    (PolyTContractionRun.incrementAllowance PolyTAssignmentFactors.assignmentStep_numbered)
 
 def concretePreparedStorageWitness : PBWitness concretePreparedStorageBound :=
   PolyTDenseTraversal.preparedStorageWitness _
-    (PolyTContractionRun.incrementAllowanceWitness PolyTAssignmentFactors.assignmentStep_numbered.witness)
+    (PolyTContractionRun.incrementAllowanceWitness PolyTAssignmentFactors.assignmentStep_numbered)
 
 open GIR.Counting GIR.RobustRetrieval in
 theorem concretePreparedCounter_runs (p : GIR.Geography.Prepared) (c E : Nat)
@@ -55,7 +55,7 @@ theorem concretePreparedCounter_runs (p : GIR.Geography.Prepared) (c E : Nat)
       (PolyTDenseTraversal.preparedTimeBound E) (concretePreparedStorageBound E)
       (countWithScheme (GIR.Geography.preparedView p) c).toNat :=
   PolyTDenseTraversal.preparedCounter_runs_with_increment _
-    (PolyTContractionRun.incrementAllowance_sound PolyTAssignmentFactors.assignmentStep_numbered.witness)
+    (PolyTContractionRun.incrementAllowance_sound PolyTAssignmentFactors.assignmentStep_numbered)
     p c E hn hk hd
 
 open PolyTLeafRun PolyTOccurrenceRun in
@@ -64,8 +64,8 @@ def concreteDenseCounterWitness (C : Nat) :
     ExactTimeSpaceWitness preparedCounter (AdmittedTerminal C) expected
       reducedLeafModelCount originalVariableCount leafInputBase :=
   denseCounterWitness C (PolyTDenseTraversal.concreteScheduledDimensionsWitness C)
-    (EncodedSize.witnessSizePolynomial preparationInput_numbered.witness)
-    (EncodedSize.witnessSize_sound preparationInput_numbered.witness)
+    (EncodedSize.witnessSizePolynomial preparationInput_numbered)
+    (EncodedSize.witnessSize_sound preparationInput_numbered)
     concretePreparedStorageBound concretePreparedStorageWitness.scale
     concretePreparedStorageWitness.degree concretePreparedStorageWitness.le_separate
     (fun p c E hn hk hd => concretePreparedCounter_runs p c E hn hk hd)
@@ -82,8 +82,8 @@ def concreteGeographicLeafWitness (C : Nat) :
       originalVariableCount leafInputBase :=
   geographicLeafWitness preparedCounter C
     PolyTPreparationRun.concretePreparationUniformWitness (concreteDenseCounterWitness C)
-    (EncodedSize.witnessSizePolynomial preparationInput_numbered.witness)
-    (EncodedSize.witnessSize_sound preparationInput_numbered.witness)
+    (EncodedSize.witnessSizePolynomial preparationInput_numbered)
+    (EncodedSize.witnessSize_sound preparationInput_numbered)
 
 open PolyTLeafRun PolyTOccurrenceRun in
 theorem concreteGeographicLeaf_subexponential (C : Nat) :
@@ -91,10 +91,10 @@ theorem concreteGeographicLeaf_subexponential (C : Nat) :
       originalVariableCount leafInputBase :=
   (concreteGeographicLeafWitness C).toUniform
 
-def concreteLeafNumbered : NumberedStepped PolyTLeafRun.geographicLeaf :=
+def concreteLeafNumbered : IsPolyTWitness PolyTLeafRun.geographicLeaf :=
   PolyTLeafRun.concreteLeaf_numbered concreteDenseNumbered
 
-def concreteWordCounterNumbered : NumberedStepped PolyTContractCounter.wordCounter :=
+def concreteWordCounterNumbered : IsPolyTWitness PolyTContractCounter.wordCounter :=
   assembleWordCounter (PolyTDFS.concreteCounter_numbered concreteLeafNumbered)
 
 /-- The complete numbered program, with no remaining compiler argument. -/

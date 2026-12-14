@@ -13,7 +13,7 @@ open Turing
 
 def standardEntry (w : Word) : PolyTDFS.Input := (ambient w,(Decode.dec w).2)
 section NumberedDecoder
-open NumberedPolyTWitness
+open PolyTWitness
 
 private theorem dropWhile_id_eq_drop (w : Word) :
     w.dropWhile id = w.drop (w.takeWhile id).length := by
@@ -26,48 +26,48 @@ private theorem ofWord_eq_bval (w : Word) : Groundwork.ofWord w = PolyT.bval w :
   | nil => rfl
   | cons b w ih => rw [Groundwork.ofWord, PolyT.bval_cons, ih, Nat.add_comm]
 
-private def width_numbered : NumberedPolyTWitness Decode.width := by
+private def width_numbered : PolyTWitness Decode.width := by
   unfold Decode.width
   exact ite' (decide_eq id' (const 0)) (const 1) (size' (mul (const 2) id'))
 
-private def slot_numbered : NumberedPolyTWitness Decode.slotDec := by
+private def slot_numbered : PolyTWitness Decode.slotDec := by
   unfold Decode.slotDec
   exact ite' (decide_eq id' (const 0)) (const none)
     (some' (prodMk (div (pred id') (const 2))
       (decide_eq (mod (pred id') (const 2)) (const 1))))
 
 private def block_numbered :
-    NumberedPolyTWitness (fun p : Nat × Nat × Word => Groundwork.block p.1 p.2.1 p.2.2) := by
+    PolyTWitness (fun p : Nat × Nat × Word => Groundwork.block p.1 p.2.1 p.2.2) := by
   unfold Groundwork.block
   exact take (fst id') (drop (mul (fst (snd id')) (fst id')) (snd (snd id')))
 
-private def ofWord_numbered : NumberedPolyTWitness Groundwork.ofWord :=
-  (bval' (id' : NumberedPolyTWitness (fun w : Word => w))).congr
+private def ofWord_numbered : PolyTWitness Groundwork.ofWord :=
+  (bval' (id' : PolyTWitness (fun w : Word => w))).congr
     (fun w => (ofWord_eq_bval w).symm)
 
 private def clause_numbered :
-    NumberedPolyTWitness (fun p : Nat × Word => Decode.clauseDec p.1 p.2) := by
+    PolyTWitness (fun p : Nat × Word => Decode.clauseDec p.1 p.2) := by
   unfold Decode.clauseDec
   exact filterMap (comp slot_numbered (comp ofWord_numbered
     (comp block_numbered (prodMk (fst (fst id')) (prodMk (snd id') (snd (fst id')))))))
     (const ([0,1,2] : List Nat))
 
 private def body_numbered :
-    NumberedPolyTWitness (fun w : Word => (w.dropWhile id).tail) := by
+    PolyTWitness (fun w : Word => (w.dropWhile id).tail) := by
   have h : ∀ w : Word, (w.drop (w.takeWhile id).length).tail = (w.dropWhile id).tail :=
     fun w => congrArg List.tail (dropWhile_id_eq_drop w).symm
   exact (tail (drop (length (takeWhile (snd id') id')) id')).congr h
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-def standardEntry_numbered : NumberedPolyTWitness standardEntry := by
-  let n : NumberedPolyTWitness (fun w : Word => (w.takeWhile id).length) :=
+def standardEntry_numbered : PolyTWitness standardEntry := by
+  let n : PolyTWitness (fun w : Word => (w.takeWhile id).length) :=
     length (takeWhile (snd id') id')
   let width := comp width_numbered n
   let blockWidth := mul (const 3) width
   let count := div (length body_numbered) blockWidth
   let indices := take count (range (unary_of_length body_numbered))
-  let clause : NumberedPolyTWitness (fun p : Word × Nat =>
+  let clause : PolyTWitness (fun p : Word × Nat =>
       Decode.clauseDec (Decode.width (p.1.takeWhile id).length)
         (Groundwork.block (3 * Decode.width (p.1.takeWhile id).length) p.2 (p.1.dropWhile id).tail)) :=
     comp clause_numbered (prodMk (comp width (fst id'))
@@ -80,7 +80,7 @@ end NumberedDecoder
 def standardCounter : Stepped Word Nat :=
   (sparsifiedCounter.mapIn standardEntry).mapOut decisionValue
 
-def standardNumbered : NumberedStepped standardCounter :=
+def standardNumbered : IsPolyTWitness standardCounter :=
   ((PolyTDFS.concreteCounter_numbered concreteLeafNumbered).mapIn standardEntry_numbered).mapOut
     decisionValue_numbered
 
@@ -126,7 +126,7 @@ def orientedCounter (f : Word → Word) : Stepped Word Nat := standardCounter.ma
 
 /-- The same standard counter with a certified, length-preserving input
 involution. Its decoding cost is included in the compiler bound. -/
-theorem exists_standard_decider_oriented (f : Word → Word) (hf : NumberedPolyTWitness f)
+theorem exists_standard_decider_oriented (f : Word → Word) (hf : PolyTWitness f)
     (hinv : ∀ w, f (f w) = w) (hlen : ∀ w, (f w).length = w.length) :
     ∃ (P : Program) (K d : Nat) (H : Nat → Nat), SublinearExponent H ∧
       ∀ n (φ : Sat3.CNF n), Sat3.Is3CNF φ →
@@ -178,7 +178,7 @@ theorem exists_standard_decider :
       ∀ n (φ : Sat3.CNF n), Sat3.Is3CNF φ →
         ∃ b : Bool, (b = true ↔ Sat3.Satisfiable φ) ∧
           HaltsWithin P (Sat3.enc φ) [b] (K*(n+2)^d*2^(H n)) :=
-  exists_standard_decider_oriented id NumberedPolyTWitness.id' (fun _ => rfl) (fun _ => rfl)
+  exists_standard_decider_oriented id PolyTWitness.id' (fun _ => rfl) (fun _ => rfl)
 
 /-- The orientation needed by the physical single-tape encoding. -/
 theorem exists_reversed_standard_decider :
@@ -186,7 +186,7 @@ theorem exists_reversed_standard_decider :
       ∀ n (φ : Sat3.CNF n), Sat3.Is3CNF φ →
         ∃ b : Bool, (b = true ↔ Sat3.Satisfiable φ) ∧
           HaltsWithin P (Sat3.enc φ).reverse [b] (K*(n+2)^d*2^(H n)) :=
-  exists_standard_decider_oriented List.reverse (NumberedPolyTWitness.reverse NumberedPolyTWitness.id')
+  exists_standard_decider_oriented List.reverse (PolyTWitness.reverse PolyTWitness.id')
     List.reverse_reverse (fun _ => List.length_reverse)
 
 #print axioms exists_standard_decider_oriented
