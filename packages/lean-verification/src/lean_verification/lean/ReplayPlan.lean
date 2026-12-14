@@ -675,8 +675,8 @@ def observePackages (root : System.FilePath) : IO Json := do
 def prepareExternal (root : System.FilePath) (roots : List String) : IO Unit := do
   unless roots.all validModuleName do throw (IO.userError "invalid external root")
   unless roots.isEmpty do
-    let output ← IO.Process.output {cmd := "lake", cwd := some root,
-      args := #["--rehash", "build"] ++ (roots.map (fun n => "+" ++ n ++ ":olean")).toArray}
+    let args := #["--rehash", "build"] ++ (roots.map (fun n => "+" ++ n ++ ":olean")).toArray
+    let output ← IO.Process.output { cmd := "lake", cwd := some root, args := args }
     if !output.stdout.isEmpty then IO.eprintln output.stdout
     if !output.stderr.isEmpty then IO.eprintln output.stderr
     unless output.exitCode == 0 do throw (IO.userError "external Lake preparation failed")
