@@ -274,4 +274,15 @@ class IsPolyTWitness {α β : Type} [Enc α] [Enc β] (M : Stepped α β)
     step := w.step.toPolyT
     out := w.out.toPolyT }
 
+namespace PolyTWitness
+
+variable {α β : Type} [Enc α] [Enc β] {f : α → β}
+
+/-- Number the exact fragment certified by this witness. -/
+def labels (w : PolyTWitness f) : LabelCode w.fragment.Λ :=
+  w.deferred.numbering ()
+
+
+end PolyTWitness
+
 end Groundwork
