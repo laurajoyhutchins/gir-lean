@@ -176,6 +176,15 @@ def sink (n : Nat) : Nat := let w := width n; if n < 10 then 0 else w.length
 def both (n : Nat) : Nat := let w := width n; if n < 10 then w.length else w.length + 1
 def condUse (n : Nat) : Nat := let w := width n; if w.isEmpty then 0 else w.length
 def generic {α : Type} (b : Bool) (f : Unit → α) (a : α) : α := let x := f (); if b then x else a
+structure Parameters where
+  n : Nat
+  payload : List Unit × Nat
+  flag : Bool
+def nested (p : Parameters) : Nat := if p.n < 10 then p.payload.2 else p.payload.1.length
+def alias (p : Parameters) := nested p
+def projected (p : Parameters) := p.payload.2
+opaque opaqueUse : Parameters → Nat
+def unknown (p : Parameters) : Nat := if p.flag then opaqueUse p else p.n
 end Probe
 """,
             }
@@ -210,6 +219,27 @@ end Probe
             for name in ("Probe.both", "Probe.condUse"):
                 self.assertEqual(rows[name]["sunkLets"], 0)
                 self.assertIsNone(rows[name]["proposal"])
+            def demand(name, branch):
+                return rows["Probe." + name]["fieldDemand"]["branch"][branch]
+
+            def uses(name, branch):
+                return [(u["argument"], u["path"]) for u in demand(name, branch)["uses"]]
+
+            self.assertEqual(uses("begin", "guard"), [(0, ["Prod.0"])])
+            self.assertEqual(uses("begin", "then"), [])
+            self.assertEqual(uses("begin", "else"), [(0, ["Prod.1"])])
+            for name in ("nested", "alias"):
+                self.assertEqual(uses(name, "guard"), [(0, ["Probe.Parameters.0"])])
+                self.assertEqual(uses(name, "then"), [(0, ["Probe.Parameters.1", "Prod.1"])])
+                self.assertEqual(uses(name, "else"), [(0, ["Probe.Parameters.1", "Prod.0"])])
+            self.assertEqual(uses("unknown", "then"), [(0, [])])
+            self.assertEqual(demand("unknown", "then")["unexpanded"], ["Probe.opaqueUse"])
+            self.assertEqual(rows["Probe.projected"]["fieldDemand"]["all"]["uses"],
+                             [{"argument": 0, "path": ["Probe.Parameters.1", "Prod.1"]}])
+            self.assertIn("List.replicate", demand("prep", "else")["materializers"])
+            for branch in ("guard", "then"):
+                self.assertEqual(demand("prep", branch)["materializers"], [])
+                self.assertFalse(demand("prep", branch)["truncated"])
             target_header, target_rows = collect(("DemandConsumer",))
             self.assertEqual(target_header["targets"], ["DemandConsumer"])
             self.assertNotIn("width", target_rows)
