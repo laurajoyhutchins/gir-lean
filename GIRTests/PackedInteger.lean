@@ -2,6 +2,7 @@ import GIR.Algebra.PackedCodec
 import GIRTests.PackedContraction
 import GIRTests.PackedScatter
 import GIRTests.PackedBlocks
+import GIRTests.PackedSequentialChunks
 
 open GIR.Algebra GIR.Algebra.PackedInteger
 
@@ -109,3 +110,4 @@ def main : IO Unit := do
   GIRTests.PackedContraction.run
   GIRTests.PackedScatter.run
   GIRTests.PackedBlocks.run
+  GIRTests.PackedSequentialChunks.run

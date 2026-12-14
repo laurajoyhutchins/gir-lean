@@ -47,3 +47,4 @@ import GIR.Complexity.Polynomial.PolyTRows
 
 -- Canonical fixed-width ownership interpretation.
 import GIR.Algebra.OwnershipProjection
+import GIRTests.PackedSequentialChunks

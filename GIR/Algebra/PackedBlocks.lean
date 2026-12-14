@@ -492,18 +492,4 @@ theorem blockGuardProduct_eq (c h : Nat) (axes slots : List Bool) (xs ys : List 
 #print axioms blockPass_observe
 #print axioms blockReduce_eq
 #print axioms blockGuardProduct_eq
-
-/-- Explicit zero row and existing row slots bound the collapse allocation. -/
-abbrev BlockInput := Nat × (List Int × List (List Int))
-def collapseAllocated (p : BlockInput) : List (List Int) :=
-  let low := p.2.2.take p.1
-  low ++ [(p.2.2.drop p.1).foldl (List.zipWith (·+·)) p.2.1] ++ low.map (fun _ => p.2.1)
-
-theorem collapseAllocated_eq (c stride : Nat) (rows : List (List Int))
-    (h : c+1 ≤ rows.length) :
-    collapseAllocated (c+1, List.replicate stride 0, rows) = collapseRows c stride rows := by
-  unfold collapseAllocated collapseRows mergeRows
-  simp [List.map_const', Nat.min_eq_left h]
-
-#print axioms collapseAllocated_eq
 end GIR.Algebra.PackedInteger
