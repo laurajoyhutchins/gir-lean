@@ -12,6 +12,8 @@ def accepted(mode, scope, full, incremental, event):
     }
     if mode == "reused":
         return event == "push" and (full, incremental) == ("skipped", "skipped")
+    if mode == "reused-pr":
+        return event == "pull_request" and (full, incremental) == ("skipped", "skipped")
     return mode in expected and (full, incremental) == expected[mode]
 
 
