@@ -135,26 +135,52 @@ curried function. Unsupported operations fail immediately. -/
 namespace GIR.NumberedCompiler
 open Lean Meta Elab Tactic
 
-/-- Index named functions by their existing closed, data-valued certificates.
+/-- Index named functions by the result types of existing certificates.
 No attributes, declaration naming conventions, or maintained lists are needed.
-Only public, safe, computable, monomorphic definitions are eligible. -/
+Only public, safe, computable definitions are eligible. -/
 private abbrev WitnessIndex := Std.HashMap Name (Array Name)
+
+private def resultType : Expr → Expr
+  | .forallE _ _ b _ => resultType b
+  | e => e
 
 private def discoverWitnesses : MetaM WitnessIndex := do
   let env ← getEnv
   return env.constants.fold (fun acc n c =>
-    if c.type.getAppFn.isConstOf `Groundwork.NumberedPolyTWitness &&
-        c.levelParams.isEmpty && !isPrivateName n && !c.isUnsafe && !c.isPartial &&
+    let t := resultType c.type
+    if t.getAppFn.isConstOf `Groundwork.NumberedPolyTWitness &&
+        !isPrivateName n && !c.isUnsafe && !c.isPartial &&
         !Lean.isNoncomputable env n then
-      match c, c.type.getAppArgs.back!.eta.getAppFn with
+      match c, t.getAppArgs.back!.eta.getAppFn with
       | .defnInfo _, .const head _ => acc.insert head ((acc.getD head #[]).push n)
       | _, _ => acc
     else acc) ({} : WitnessIndex)
 
-/-- Prefer a local certificate. Global discovery uses exact eta-contracted
-function expressions and checks the full witness type, including encodings.
-Multiple aliases are accepted only if the data-valued witnesses are
-definitionally equal; genuinely different machines need explicit selection. -/
+/-- Instantiate a candidate in an isolated metavariable scope. Infer
+parameters from the complete witness type, synthesize remaining instance
+arguments, and reject any unresolved data, proof or universe parameter. -/
+private def instantiateWitness (n : Name) (f expected : Expr) : MetaM (Option Expr) :=
+  withNewMCtxDepth do
+    let w ← mkConstWithFreshMVarLevels n
+    let (args, bis, t) ← forallMetaTelescope (← inferType w)
+    -- Unification may infer parameters from the function and its encodings.
+    unless ← withReducible (isDefEq t expected) do return none
+    for a in args, bi in bis do
+      if bi.isInstImplicit && !(← a.mvarId!.isAssigned) then
+        let ty ← instantiateMVars (← inferType a)
+        let some inst ← synthInstance? ty | return none
+        unless ← isDefEq a inst do return none
+    let w ← instantiateMVars (mkAppN w args)
+    if w.hasMVar then return none
+    let t ← instantiateMVars (← inferType w)
+    -- Do not turn definitional equality into an unrestricted search over
+    -- other functions; retain the same named, eta-contracted expression.
+    unless t.getAppArgs.back!.eta == f.eta do return none
+    unless ← isDefEq t expected do return none
+    return some w
+
+/-- Prefer a local certificate. Multiple global aliases are accepted only
+if the instantiated data-valued witnesses are definitionally equal. -/
 private def findWitness (index : WitnessIndex) (f : Expr) : MetaM (Option Expr) := do
   for d in ← getLCtx do
     unless d.isImplementationDetail do
@@ -163,14 +189,13 @@ private def findWitness (index : WitnessIndex) (f : Expr) : MetaM (Option Expr) 
         if ← withNewMCtxDepth (withReducible (isDefEq t.getAppArgs.back! f)) then
           return some d.toExpr
   let .const head _ := f.eta.getAppFn | return none
+  let ns := index.getD head #[]
+  if ns.isEmpty then return none
+  let some expected ← observing? (mkAppM `Groundwork.NumberedPolyTWitness #[f]) | return none
   let mut found := #[]
-  for n in (index.getD head #[]).qsort Name.lt do
-    let w := mkConst n
-    let t ← inferType w
-    if t.getAppArgs.back!.eta == f.eta then
-      let expected ← mkAppM `Groundwork.NumberedPolyTWitness #[f]
-      if ← withNewMCtxDepth (isDefEq t expected) then
-        found := found.push w
+  for n in ns.qsort Name.lt do
+    if let some w ← instantiateWitness n f expected then
+      found := found.push w
   match found.size with
   | 0 => return none
   | 1 => return some found[0]!
