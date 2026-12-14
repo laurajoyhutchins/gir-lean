@@ -674,21 +674,27 @@ def captureHashes (root : System.FilePath) (paths : List String) : IO Json := do
       records := (name, toJson hash) :: records
   return Json.mkObj records
 
-/-- Parse the actual captured text using the pinned Lean grammar, not a
-line-oriented approximation. Preserve every explicitly imported module. -/
-def parseHeaders (rows : Array Json) : IO Json := do
+/-- Parse the actual captured text using Lean's grammar. Header-only
+classification is conservative: module mode, prelude, and any remaining
+command (including documentation commands) require normal qualification. -/
+def parseHeaders (rows : Array Json) (details := false) : IO Json := do
   let mut result := []
   for row in rows do
     let name ← field row "name"
     let source ← field row "source"
-    let (header, _, messages) ← Lean.Parser.parseHeader (Lean.Parser.mkInputContext source name)
+    let ctx := Lean.Parser.mkInputContext source name
+    let (header, ps, messages) ← Lean.Parser.parseHeader ctx
     if messages.hasErrors then
       for msg in messages.toList do
         IO.eprintln (← msg.toString)
       throw (IO.userError s!"invalid Lean import header: {name}")
     let imports := (Lean.Elab.HeaderSyntax.imports header (includeInit := false)).map
       (fun i => i.module.toString)
-    result := (name, toJson imports) :: result
+    let umbrella := ctx.atEnd ps.pos && !Lean.Elab.HeaderSyntax.isModule header &&
+      header.raw[1].isNone
+    let value := if details then Json.mkObj [
+      ("imports", toJson imports), ("umbrella", toJson umbrella)] else toJson imports
+    result := (name, value) :: result
   return Json.mkObj result
 
 /-! External package preparation and compiled header inspection. The
@@ -1754,6 +1760,8 @@ def dispatchIO (j : Json) : IO Json := do
     captureHashes ⟨← field j "root"⟩ (← checked (readList j "paths"))
   | .ok "headers" =>
     parseHeaders (← checked ((j.getObjVal? "sources").bind Json.getArr?))
+  | .ok "header-details" =>
+    parseHeaders (← checked ((j.getObjVal? "sources").bind Json.getArr?)) true
   | .ok "packages" => observePackages ⟨← field j "root"⟩
   | .ok "prepare-external" =>
     prepareExternal ⟨← field j "root"⟩ (← checked (readList j "roots"))

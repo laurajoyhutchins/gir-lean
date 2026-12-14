@@ -1,8 +1,8 @@
 """Select focused Lake targets for any stacked PR, without branch-name tables."""
 from pathlib import Path
-from .project import ROOT, Project, imports, module_name
+from .project import ROOT, Project, module_name
+from lean_verification.project import inspect_headers
 from lean_verification.graph import reachable, reverse_graph
-import re
 import subprocess
 import sys
 
@@ -12,8 +12,6 @@ CI_ONLY = {
     "scripts/test_focused_targets.py",
 }
 OPTIONAL = "vendor/anthropic/"
-IMPORT = re.compile(r"import\s+([A-Za-z0-9_.]+)\s*")
-COMMENT = re.compile(r"/-(?![!\-]).*?-/|--[^\n]*", re.S)
 
 
 def git(*args):
@@ -24,17 +22,8 @@ def module(path):
     return module_name(path)
 
 
-def umbrella(source):
-    """Only ordinary comment/import roots can be checked import-by-import."""
-    names = set()
-    for line in COMMENT.sub("", source).splitlines():
-        if not line.strip():
-            continue
-        m = IMPORT.fullmatch(line.strip())
-        if not m:
-            return None
-        names.add(m[1])
-    return names
+def umbrella(row):
+    return set(row["imports"]) if row["umbrella"] else None
 
 
 def lake_core(source):
@@ -66,8 +55,17 @@ def select(changes, read_old, read_new, probe_exists, deleted_importers):
         elif path.startswith(("scripts/", ".github/workflows/", ".github/actions/")):
             broad = True
         elif path in ROOTS:
-            old = umbrella(read_old(path).replace("/-!", "/-")) if status == "M" else None
-            new = umbrella(read_new(path)) if status == "M" else None
+            old = new = None
+            if status == "M":
+                rows = inspect_headers({"old": read_old(path), "new": read_new(path)})
+                old, new = umbrella(rows["old"]), umbrella(rows["new"])
+                # Reordering existing imports is not an additive-only change.
+                if old is not None and new is not None:
+                    previous = rows["old"]["imports"]
+                    current = rows["new"]["imports"]
+                    if (len(set(previous)) != len(previous) or len(set(current)) != len(current)
+                            or [n for n in current if n in old] != previous):
+                        old = None
             if old is None or new is None or not old <= new:
                 broad = True
             else:
@@ -92,14 +90,18 @@ def select(changes, read_old, read_new, probe_exists, deleted_importers):
     return sorted(targets)
 
 
-def affected_consumers(targets, sources):
-    """Return affected semantic modules; traverse import-only aggregators."""
-    graph = {name: tuple(imports(source)) for name, source in sources.items()}
+def affected_headers(targets, headers):
+    """Traverse semantic consumers using already inspected headers."""
+    graph = {name: tuple(row["imports"]) for name, row in headers.items()}
     seen = reachable(reverse_graph(graph), targets, strict=False)
     return sorted(set(targets) | {
         name for name in seen - set(targets)
-        if umbrella(sources[name].replace("/-!", "/-").replace("/--", "/-")) is None
+        if not headers[name]["umbrella"]
     })
+
+
+def affected_consumers(targets, sources):
+    return affected_headers(targets, inspect_headers(sources))
 
 
 def main():
@@ -111,21 +113,34 @@ def main():
     # --no-renames makes a move an explicit delete plus add.
     fields = git("diff", "--name-status", "--no-renames", "-z", base, "HEAD").rstrip("\0").split("\0")
     changes = list(zip(fields[::2], fields[1::2])) if fields != [""] else []
+    tracked = set(git("ls-files", "-z", "*.lean").split("\0"))
+    # A deleted dependency is checked against all remaining tracked Lean headers.
+    # Reuse the project catalog for registered files; parse other tracked files
+    # in one batch only when a deletion actually requires it.
+    project = None
+    def catalog():
+        nonlocal project
+        if project is None:
+            project = Project()
+        return project
+
     def importers(deleted):
-        # Conservative text scan also catches public/private/meta imports
-        # and uncommon whitespace. False positives fail safely.
-        pattern = re.compile(r"\bimport\s+(?:all\s+)?(?:" +
-                             "|".join(re.escape(x) for x in sorted(deleted)) +
-                             r")(?![A-Za-z0-9_.])")
-        return [p for p in git("ls-files", "-z", "*.lean").split("\0")
-                if p and (ROOT / p).is_file() and pattern.search((ROOT / p).read_text())]
+        p = catalog()
+        known = {mod.path.relative_to(ROOT).as_posix(): p.header_details[name]
+                 for name, mod in p.modules.items()}
+        extra = {path: (ROOT / path).read_text() for path in tracked
+                 if path and path not in known and (ROOT / path).is_file()}
+        rows = {**known, **inspect_headers(extra)}
+        return sorted(path for path, row in rows.items()
+                      if path in tracked and set(row["imports"]) & deleted)
+
     targets = select(changes, lambda p: git("show", f"{base}:{p}"),
                      lambda p: (ROOT / p).read_text(), probe_exists, importers)
-    tracked = set(git("ls-files", "-z", "*.lean").split("\0"))
-    sources = {name: mod.path.read_text()
-               for name, mod in Project().owned("GIR", "GIRTests").items()
+    p = catalog()
+    headers = {name: p.header_details[name]
+               for name, mod in p.owned("GIR", "GIRTests").items()
                if mod.path.relative_to(ROOT).as_posix() in tracked}
-    print("\n".join(affected_consumers(targets, sources)))
+    print("\n".join(affected_headers(targets, headers)))
 
 
 if __name__ == "__main__":

@@ -3,16 +3,27 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from girtools.project import Project, imports, module_name
+from lean_verification.project import inspect_headers
 from lean_verification.graph import closure, reachable, reverse_graph, topological_order
 
 
 class ProjectTests(unittest.TestCase):
     def test_nested_comments_and_headers(self):
-        source = "/-! outer /- nested -/ import False -/\nmodule\nprelude\npublic import Mathlib.A\nimport OAI.B -- comment\nnamespace X\n"
+        source = "/- outer /- nested -/ import False -/\nmodule\nprelude\npublic import Mathlib.A\nimport OAI.B -- comment\nnamespace X\n"
         self.assertEqual(list(imports(source)), ["Mathlib.A", "OAI.B"])
         self.assertEqual(list(imports("import /- comment -/ GIR.A\n")), ["GIR.A"])
         with self.assertRaises(ValueError):
             list(imports("import ???\n"))
+        rows = inspect_headers({"ordinary": "import GIR.A\n/- trailing -/\n",
+                                "documented": "/-! docs -/\nimport GIR.A\n",
+                                "module": "module\npublic import GIR.A\n",
+                                "body": "import GIR.A\ndef x := 0\n"})
+        self.assertTrue(rows["ordinary"]["umbrella"])
+        self.assertEqual(rows["documented"]["imports"], [])
+        self.assertFalse(rows["documented"]["umbrella"])
+        self.assertEqual(rows["module"]["imports"], ["GIR.A"])
+        self.assertFalse(rows["module"]["umbrella"])
+        self.assertFalse(rows["body"]["umbrella"])
 
     def test_logical_roots(self):
         with TemporaryDirectory() as tmp:
