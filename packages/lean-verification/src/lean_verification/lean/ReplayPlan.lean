@@ -1213,6 +1213,24 @@ private def verifyWorkspace (root workspace : System.FilePath) : IO Unit := do
 private def gitMutation (root : System.FilePath) (args : Array String) : IO Unit := do
   let _ ← gitOutput root (#["-c", "core.hooksPath=/dev/null"] ++ args)
 
+private structure LiveFile where
+  name : String
+  mode : String
+  sha256 : String
+  deriving BEq
+
+private def LiveFile.identityBytes (row : LiveFile) : String :=
+  identityStringMap [("mode", row.mode), ("sha256", row.sha256)]
+
+private def LiveFile.exportJson (row : LiveFile) : Json :=
+  Json.mkObj [("mode", toJson row.mode), ("sha256", toJson row.sha256)]
+
+private def verifyLiveHashes (root : System.FilePath) (rows : List LiveFile)
+    (message : String) : IO Unit := do
+  let hashes := Std.HashMap.ofList (← captureFileHashes root (rows.map (·.name)))
+  for row in rows do
+    unless hashes[row.name]? == some row.sha256 do throw (IO.userError message)
+
 private def checkedDestination (workspace : System.FilePath) (name : String) :
     IO System.FilePath := do
   unless liveSourcePath name do throw (IO.userError "invalid live source path")
@@ -1239,17 +1257,14 @@ def prepareLiveSnapshot (j : Json) : IO Json := do
   canonicalDirectory root
   canonicalDirectory stage
   let files ← checked ((j.getObjVal? "files").bind Json.getObj?)
-  let mut rows := []
+  let mut rows : List LiveFile := []
   for (name, record) in files.toList do
     let mode ← field record "mode"
     let hash ← field record "sha256"
     unless liveSourcePath name && ["100644", "100755"].contains mode &&
         isDigest hash do throw (IO.userError "invalid live file record")
-    rows := (name, mode, hash) :: rows
-  let hashes ← captureHashes stage (rows.map fun (n, _, _) => n)
-  for (name, _, hash) in rows do
-    unless (← field hashes name) == hash do
-      throw (IO.userError "captured snapshot bytes changed")
+    rows := ⟨name, mode, hash⟩ :: rows
+  verifyLiveHashes stage rows "captured snapshot bytes changed"
   let directory ← privateDirectory root relative
   let workspace := directory / "worktree"
   unless ← filePresent workspace do
@@ -1258,19 +1273,17 @@ def prepareLiveSnapshot (j : Json) : IO Json := do
   gitMutation workspace #["reset", "--hard", head]
   gitMutation workspace #["clean", "-fd"]
   let tracked := nulFields (← gitOutput workspace #["ls-files", "-z"])
-  let selected := Std.HashSet.ofList (rows.map fun (n, _, _) => n)
+  let selected := Std.HashSet.ofList (rows.map (·.name))
   for name in tracked do
     unless liveSourcePath name do throw (IO.userError "unsupported private index path")
     unless selected.contains name do
       let target ← checkedDestination workspace name
       IO.FS.removeFile target
-  for (name, mode, _) in rows do
-    let target ← checkedDestination workspace name
-    copyPayload (stage / name) target
-    let _ ← runUtility "chmod" #[if mode == "100755" then "755" else "644", "--", target.toString]
-  let copied ← captureHashes workspace (rows.map fun (n, _, _) => n)
-  for (name, _, hash) in rows do
-    unless (← field copied name) == hash do throw (IO.userError "private snapshot copy mismatch")
+  for row in rows do
+    let target ← checkedDestination workspace row.name
+    copyPayload (stage / row.name) target
+    let _ ← runUtility "chmod" #[if row.mode == "100755" then "755" else "644", "--", target.toString]
+  verifyLiveHashes workspace rows "private snapshot copy mismatch"
   gitMutation workspace #["add", "-A"]
   let changes ← gitOutput workspace #["diff", "--cached", "--name-only", "-z"]
   unless changes.isEmpty do
@@ -1357,37 +1370,49 @@ private def liveStats (root : System.FilePath) (names : List String) : IO (List 
     records := records ++ batch.zip rows
   return records
 
-private def observeLive (root : System.FilePath) (environment : Json)
-    (stage : Option System.FilePath := none) : IO Json := do
+private structure LiveSnapshot where
+  key : String
+  head : String
+  files : List LiveFile
+  deriving BEq
+
+private def LiveSnapshot.exportJson (snapshot : LiveSnapshot) (environment : Json) : Json :=
+  Json.mkObj [("key", toJson snapshot.key), ("manifest", Json.mkObj [
+    ("head", toJson snapshot.head), ("environment", environment),
+    ("files", Json.mkObj (snapshot.files.map fun row => (row.name, row.exportJson)))])]
+
+private def observeLive (root : System.FilePath) (environmentBytes : String)
+    (stage : Option System.FilePath := none) : IO LiveSnapshot := do
   canonicalDirectory root
   let head := String.ofList ((← gitOutput root #["rev-parse", "HEAD"]).toList.filter (· != '\n'))
   unless validRevision head do throw (IO.userError "invalid live HEAD")
   let names ← liveIndex root
   let before ← liveStats root names
-  let hashes ← captureHashes root names
+  let hashes ← captureFileHashes root names
   if let some dest := stage then
     canonicalDirectory dest
     for name in names do
       let target ← checkedDestination dest name
       copyPayload (root / name) target
-    let copied ← captureHashes dest names
-    unless copied.compress == hashes.compress do
+    let copied ← captureFileHashes dest names
+    unless copied == hashes do
       throw (IO.userError "live bytes changed during staging")
   let after ← liveStats root names
   unless before == after && (← liveIndex root) == names &&
       (← gitOutput root #["rev-parse", "HEAD"]) == head ++ "\n" do
     throw (IO.userError "live sources changed during observation")
-  let mut records := []
+  let table := Std.HashMap.ofList hashes
+  let mut records : List LiveFile := []
   for (name, stamp) in before do
     let some permissions := (stamp.splitOn ":").headD "" |>.toNat?
       | throw (IO.userError "invalid file mode")
     let mode := if (permissions / 100) % 2 == 1 then "100755" else "100644"
-    records := (name, Json.mkObj [("sha256", ← checked (hashes.getObjVal? name)),
-      ("mode", toJson mode)]) :: records
-  let data := Json.mkObj [("head", toJson head), ("environment", environment),
-    ("files", Json.mkObj records)]
-  let key ← IO.FS.withTempDir fun tmp => digestIdentity (tmp / "snapshot") data
-  return Json.mkObj [("key", toJson key), ("manifest", data)]
+    let some hash := table[name]? | throw (IO.userError "missing live file hash")
+    records := ⟨name, mode, hash⟩ :: records
+  let bytes := identityObject [("head", quoteIdentity head), ("environment", environmentBytes),
+    ("files", identityObject (records.map fun row => (row.name, row.identityBytes)))]
+  let key ← IO.FS.withTempDir fun tmp => digestEncoded (tmp / "snapshot") bytes
+  return ⟨key, head, records⟩
 
 def captureLive (j : Json) : IO Json := do
   let root : System.FilePath := ⟨← field j "root"⟩
@@ -1395,17 +1420,19 @@ def captureLive (j : Json) : IO Json := do
   let stage ← match j.getObjVal? "stage" with
     | .ok value => pure (some (System.FilePath.mk (← checked value.getStr?)))
     | .error _ => pure none
-  let first ← observeLive root environment stage
-  let second ← observeLive root environment
-  unless first.compress == second.compress do
+  let environmentBytes ← checked (canonicalIdentity environment)
+  let first ← observeLive root environmentBytes stage
+  let second ← observeLive root environmentBytes
+  unless first == second do
     throw (IO.userError "source changed during capture")
-  return first
+  return first.exportJson environment
 
 /-- The caller runs this loop under an OS flock. Each callback returns a
 single checked snapshot result, and does not take a second writer lock. -/
 def watchLive (j : Json) : IO Json := do
   let root : System.FilePath := ⟨← field j "root"⟩
   let environment ← checked (j.getObjVal? "environment")
+  let environmentBytes ← checked (canonicalIdentity environment)
   let callback ← field j "callback"
   let args ← checked (readList j "args")
   let callbackConfig ← checked (j.getObjVal? "config")
@@ -1418,12 +1445,12 @@ def watchLive (j : Json) : IO Json := do
   let mut last := ""
   let mut lastProbe := 0
   while true do
-    let observed ← try some <$> observeLive root environment catch e =>
+    let observed ← try some <$> observeLive root environmentBytes catch e =>
       if once then throw e else
         IO.eprintln s!"Live verification blocked: {e}"
         pure none
     if let some observed := observed then
-      let key ← field observed "key"
+      let key := observed.key
       let now ← IO.monoMsNow
       if once || livePoll (key != last) (now - lastProbe) probe then
         let input := Json.mkObj [("config", callbackConfig), ("retry", toJson retry),
@@ -1439,8 +1466,8 @@ def watchLive (j : Json) : IO Json := do
         lastProbe ← IO.monoMsNow
         retry := false
         if once then
-          let current ← observeLive root environment
-          return toJson (if phase == "qualified" && (← field current "key") == key &&
+          let current ← observeLive root environmentBytes
+          return toJson (if phase == "qualified" && current.key == key &&
             (← field response "snapshot") == key then (0 : Nat) else 1)
     IO.sleep interval.toUInt32
   return toJson (1 : Nat)
@@ -1464,12 +1491,9 @@ def lookupModules (j : Json) : IO Json := do
 
 /-- Prune only historical content-addressed entries from the writable bank.
 Never traverse an entry symlink or any read-only evidence bank. -/
-def pruneEvidence (j : Json) : IO Json := do
-  let bank : System.FilePath := ⟨← field j "bank"⟩
-  let active ← checked (readList j "active")
-  let limit ← natField j "history_limit"
+def pruneBank (bank : System.FilePath) (active : List String) (limit : Nat) : IO Nat := do
   unless active.all isDigest do throw (IO.userError "invalid active receipt key")
-  unless ← filePresent bank do return toJson (0 : Nat)
+  unless ← filePresent bank do return 0
   canonicalDirectory bank
   let live := Std.HashSet.ofList active
   let mut history : List (String × IO.FS.SystemTime) := []
@@ -1490,7 +1514,11 @@ def pruneEvidence (j : Json) : IO Json := do
   for (name, _) in ordered.drop limit do
     removeEntry (bank / name)
     removed := removed + 1
-  return toJson removed
+  return removed
+
+def pruneEvidence (j : Json) : IO Json := do
+  return toJson (← pruneBank ⟨← field j "bank"⟩ (← checked (readList j "active"))
+    (← natField j "history_limit"))
 
 /-! Initial autonomous qualification scope: standard dependency-free Lake
 projects. Unsupported projects fail closed. -/
@@ -1779,8 +1807,7 @@ def qualifyNative (j : Json) : IO Json := do
       ("artifacts", Json.mkObj []), ("headers", Json.mkObj [])]
     let coverage ← finalizeTransaction ⟨trace, reused, fresh, bank, bankKeys,
       publications.toList, retained, directory / "preparation.json", prep⟩
-    let _ ← pruneEvidence (Json.mkObj [("bank", toJson bank.toString), ("active", toJson bankKeys),
-      ("history_limit", toJson (1024 : Nat))])
+    let _ ← pruneBank bank bankKeys 1024
     let elapsed := (← IO.monoMsNow) - started
     return Json.mkObj [("schema", toJson (1 : Nat)), ("scope", toJson "autonomous dependency-free Lean project"),
       ("source_key", toJson manifest.sourceKey), ("tool_key", toJson manifest.toolKey),
