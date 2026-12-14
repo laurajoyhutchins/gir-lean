@@ -233,6 +233,10 @@ class NativeCore(unittest.TestCase):
                            publications=[row], retained=[], bank_keys=[key],
                            preparation=dict(path=str(root / "prep.json"), data=data))
             call(dict(request, receipts=[key]), ok=False)
+            # Reused keys cannot be published as freshly checked payloads.
+            call(dict(request, fresh=False, receipts=[key]), ok=False)
+            # The protocol cannot supply a different required list from the trace.
+            call(dict(request, required=[digest("different")]), ok=False)
             call(dict(request, trace=trace({key: ["missing"]})), ok=False)
             call(dict(request, publications=[dict(row, key=digest("other"))]), ok=False)
             call(dict(request, publications=[]), ok=False)
