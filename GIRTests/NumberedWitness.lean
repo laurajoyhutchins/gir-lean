@@ -231,6 +231,35 @@ example : preparation_numbered.out =
 
 end SteppedSynthesis
 
+namespace MigrationAudit
+
+def identity (n : Nat) : Nat := n
+def original : PolyTWitness identity := PolyTWitness.id'
+def alias : PolyTWitness identity := original
+
+-- The same mathematical result does not imply the same compiler data.
+def different : PolyTWitness identity :=
+  PolyTWitness.comp PolyTWitness.id' PolyTWitness.id'
+
+-- A data-valued witness can exist without a usable direct local witness
+-- or an automatically synthesizable function expression.
+def unsupported (f : Nat → Nat) (provider : Unit → PolyTWitness f) :
+    PolyTWitness f := provider ()
+
+end MigrationAudit
+
+set_option maxHeartbeats 8000000 in
+#assert_witness_synthesis GIRTests.NumberedWitness.MigrationAudit.original "equivalent"
+set_option maxHeartbeats 8000000 in
+#assert_witness_synthesis GIRTests.NumberedWitness.MigrationAudit.alias "equivalent"
+set_option maxHeartbeats 8000000 in
+#assert_witness_synthesis GIRTests.NumberedWitness.MigrationAudit.different "different"
+set_option maxHeartbeats 8000000 in
+#assert_witness_synthesis GIRTests.NumberedWitness.MigrationAudit.unsupported "failed"
+set_option maxHeartbeats 8000000 in
+#assert_witness_synthesis GIRTests.NumberedWitness.AutoMachine.generated "equivalent"
+
+
 
 
 -- Exercise the actual constant behind the exported decide alias, its
