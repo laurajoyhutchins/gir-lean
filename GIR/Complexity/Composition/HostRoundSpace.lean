@@ -326,6 +326,69 @@ def workspaceProfile {M : Stepped Word Word} (w : Witness M) (L T S : Nat) :
     CompiledStackSpace.ComplexityProfile × Nat :=
   (CompiledStackSpace.profile w L T S,workspaceCells w L S)
 
+/-- The polynomial of the reusable workspace, derived from the exact
+phase allowances. Each fragment's push budget is a machine constant. -/
+def workspacePolynomial {M : Stepped Word Word} (w : Witness M) :
+    PBWitness (workspace w) := by
+  letI : Enc M.σ := w.enc
+  let pL := (PBWitness.const 7).mul (PBWitness.id'.add (PBWitness.const 2))
+  let pX := ((PBWitness.const 3).mul PBWitness.id').add (PBWitness.const 2)
+  let pI := w.init.timePolynomial.comp pX
+  let pS := w.step.timePolynomial.comp pL
+  let pO := w.marker.timePolynomial.comp pL
+  let pR := w.result.timePolynomial.comp pL
+  let pB := w.result.outputPolynomial.comp pL
+  let pK := (((PBWitness.const 3).mul pL).add (PBWitness.const 3)).add pO
+  let pPro := PBWitness.id'.add
+    ((((PBWitness.const 4).mul PBWitness.id').add (PBWitness.const 3)).mul
+      (PBWitness.const (fragPushBudget prologue)))
+  let pInit := pX.add
+    ((((pI.add ((PBWitness.const 3).mul pL)).add (PBWitness.const 3)).add pO).mul
+      (PBWitness.const (fragPushBudget (w.init.fragment.seq (look w.marker.fragment)).io)))
+  let pLoop := (pL.add (PBWitness.const 5)).add
+    ((pS.add pK).mul (PBWitness.const (fragPushBudget (body w.step.fragment w.marker.fragment))))
+  let pResult := (pL.add (PBWitness.const 1)).add
+    (pR.mul (PBWitness.const (fragPushBudget w.result.fragment.io)))
+  let pClear := (pB.add (PBWitness.const 1)).add
+    (PBWitness.const (fragPushBudget ResultHost.clearMarker))
+  let pOutput := pB.add
+    ((((PBWitness.const 4).mul pB).add (PBWitness.const 2)).mul
+      (PBWitness.const (fragPushBudget WordOutput.output)))
+  exact (((((pPro.add pInit).add pLoop).add pResult).add pClear).add pOutput)
+
+/-- The compiled space allowance in Boolean cells has its own polynomial
+coefficient and degree, independent of the number of typed transitions. -/
+def workspaceCellsPolynomial {M : Stepped Word Word} (w : Witness M) :
+    PBWitness (fun n => ((program w).stackMax+1)*workspace w n) :=
+  (PBWitness.const ((program w).stackMax+1)).mul (workspacePolynomial w)
+
+theorem workspaceCells_le {M : Stepped Word Word} (w : Witness M) (L S : Nat) :
+    workspaceCells w L S ≤
+      (workspaceCellsPolynomial w).scale*(L+S+1)^(workspaceCellsPolynomial w).degree :=
+  (workspaceCellsPolynomial w).le_separate (L+S)
+
+/-- Use the same uniform growth lemma as the compiler time bound, with
+zero typed steps and zero time exponent. No H term enters this bound. -/
+theorem workspaceCells_uniform_le {M : Stepped Word Word} (w : Witness M)
+    (K d n L S g : Nat) (hS : S ≤ K*(n+L+3)^d*2^g) :
+    workspaceCells w L S ≤
+      (workspaceCellsPolynomial w).scale*(K+1)^((workspaceCellsPolynomial w).degree+1)*
+        (n+L+3)^((d+1)*((workspaceCellsPolynomial w).degree+1))*
+        2^((workspaceCellsPolynomial w).degree*g) := by
+  have h := PolyTUniformHost.host_cost_le K d (workspaceCellsPolynomial w).scale
+    (workspaceCellsPolynomial w).degree n L 0 S 0 g (Nat.zero_le _) hS
+  simp only [Nat.zero_add,Nat.mul_one] at h
+  exact (workspaceCells_le w L S).trans h
+
+/-- The normalized bound profile includes the workspace polynomial, in
+addition to the time phases. It reports upper bounds, not optimal degrees. -/
+def normalizedProfile {M : Stepped Word Word} (w : Witness M) : List (String × Nat × Nat) :=
+  w.polynomialProfile ++
+    [("compiled_workspace_cells",(workspaceCellsPolynomial w).scale,
+      (workspaceCellsPolynomial w).degree)]
+
+#print axioms workspaceCells_uniform_le
+
 #print axioms program_prefix_space
 
 #print axioms host_output_peak
