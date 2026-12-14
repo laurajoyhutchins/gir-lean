@@ -16,9 +16,12 @@ private abbrev DFr := DeferredFrag (fun _ : Stk => Sym) (Option Sym)
 
 /-- Identical loop instructions, without materializing the body label enumeration. -/
 private def deferredFoldLoop (P : DFr) : DFr :=
+  let moveF (a b : Stk) := DeferredFrag.ofCodedFrag (mv a b) (fun _ => LabelCode.move)
+  let pop := DeferredFrag.ofCodedFrag pop1 (fun _ => LabelCode.unit)
+  let cons := DeferredFrag.ofCodedFrag consF (fun _ => LabelCode.consCode)
   DeferredFrag.loop PolyT.foldHead
-    (((((( (DeferredFrag.ofCodedFrag (mv .main .a) (fun _ => LabelCode.move)).seq (DeferredFrag.ofCodedFrag (mv .main .b) (fun _ => LabelCode.move))).seq (DeferredFrag.ofCodedFrag pop1 (fun _ => LabelCode.unit))).seq
-      (DeferredFrag.ofCodedFrag (mv .a .main) (fun _ => LabelCode.move))).seq (DeferredFrag.ofCodedFrag consF (fun _ => LabelCode.consCode))).seq P).seq (DeferredFrag.ofCodedFrag (mv .b .main) (fun _ => LabelCode.move)))
+    ((((((moveF .main .a).seq (moveF .main .b)).seq pop).seq
+      (moveF .a .main)).seq cons).seq P).seq (moveF .b .main))
 
 private theorem deferredFoldLoop_force (P : DFr) :
     (deferredFoldLoop P).force = PolyT.foldLoop P.force := by
