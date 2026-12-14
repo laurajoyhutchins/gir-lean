@@ -111,12 +111,8 @@ def advance_numbered : PolyTWitness advance := by
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-@[instance_reducible] def preparation_numbered : IsPolyTWitness machine where
-  enc := inferInstanceAs (Enc State)
-  carried := inferInstanceAs (Carried State)
-  init := comp (g := parameters) begin_numbered parameters_numbered
-  step := advance_numbered
-  out := sumCore (const (none : Option Output) : PolyTWitness (fun _ : Active => none)) (some' id')
+@[instance_reducible] def preparation_numbered : IsPolyTWitness machine := by
+  derive_machine
 
 
 /-- All three producers come from the existing numbered compiler. No
