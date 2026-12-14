@@ -1,5 +1,6 @@
 import GIR.Complexity.Composition.RawCounter
 import GIR.SAT.Sparsification.RawModelCount
+import GIR.CNF.Semantics
 import GIR.Complexity.Composition.Acceptance
 
 /-! The acceptance counter and the already-proved GIR functional theorem
@@ -43,18 +44,20 @@ theorem assignments_nodup (n : Nat) : (assignments n).Nodup := by
       change List.Disjoint [false::a,true::a] [false::b,true::b]
       simp [List.disjoint_left,hab]
 
+theorem raw_satisfaction_eq (F : CNF) (w : Word) :
+    evalList (fun j => w[j]!) (raw F).2 = satisfies F w := by
+  change _ = satisfies F w
+  rw [← evalRaw_eq]
+  simp [evalRaw,evalList,List.getElem!_eq_getElem?_getD]
+
 theorem count_eq (F : CNF) : rawCount (girInput F) = cnfCount F := by
   classical
-  have hPred (w : Word) : evalList (fun j => w[j]!) (raw F).2 = satisfies F w := by
-    change _ = satisfies F w
-    rw [← evalRaw_eq]
-    simp [evalRaw,evalList,List.getElem!_eq_getElem?_getD]
   rw [← count_toGIR (girInput F)]
   unfold cnfCount
   apply indexedCount_eq_list (assignments F.n) _ _ (assignments_mem F.n)
     (assignments_nodup F.n)
   intro a
-  rw [← hPred, ← input_eq]
+  rw [← raw_satisfaction_eq, ← input_eq]
   exact encode_eval (girInput F) a
 
 /-- The intrinsic model space of a contract formula: malformed assignments
@@ -67,6 +70,21 @@ def modelEquiv (F : CNF) :
     Model F ≃ { w : SizedWord F.n // satisfies F w.val = true } :=
   modelWordEquiv F.n (satisfies F)
 
+/-- Contract and GIR syntax denote the same canonical model space;
+the equivalence keeps every assignment unchanged. -/
+def contractModelEquiv (F : CNF) :
+    Model F ≃ GIR.CNF.Model F.n (raw F).2 :=
+  predicateEquiv (Equiv.refl (Assignment F.n)) _ _ (fun a =>
+    raw_satisfaction_eq F (encodeAssignment a))
+
+theorem cnfCount_eq_card_models (F : CNF) :
+    cnfCount F = Fintype.card (Model F) :=
+  (indexedModelCard_eq_list (assignments F.n)
+    (fun a => satisfies F (encodeAssignment a)) (satisfies F)
+    (assignments_mem F.n) (assignments_nodup F.n) (fun _ => rfl)).symm
+
+#print axioms contractModelEquiv
+#print axioms cnfCount_eq_card_models
 #print axioms modelEquiv
 
 #print axioms input_eq
