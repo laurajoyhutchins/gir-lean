@@ -52,6 +52,40 @@ class PreflightTests(unittest.TestCase):
         (self.root / "B.lean").write_text("def y := 0")
         self.assertNotEqual(first, preflight.source_inputs(self.root))
 
+    def test_shared_manifest_projects_and_detects_input_changes(self):
+        from girtools.input_manifest import InputManifest
+        import os
+        import subprocess
+        build.git(self.root, "init", "-q")
+        for name in ("lean-toolchain", "lakefile.lean", "lake-manifest.json",
+                     ".gitignore", "docs/verification/frozen-acceptance-source-manifest.json",
+                     "A.lean", "scripts/test.py"):
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(".lake/\n" if name == ".gitignore" else "content")
+        build.git(self.root, "add", ".")
+        actual = subprocess.check_output
+        def invoke(args, *a, **kw):
+            return "Lean test" if args[0] == "lean" else actual(args, *a, **kw)
+        with patch.dict(os.environ, {"GITHUB_ACTIONS": "false"}), \
+             patch("girtools.input_manifest.subprocess.check_output", side_effect=invoke):
+            first = InputManifest.capture(self.root)
+            first.validate_current()
+            with self.assertRaises(TypeError):
+                first.files["A.lean"] = "bad"
+            (self.root / "A.lean").write_text("edited")
+            second = InputManifest.capture(self.root)
+            self.assertEqual(first.tool_key, second.tool_key)
+            self.assertNotEqual(first.source_key, second.source_key)
+            with self.assertRaises(RuntimeError):
+                first.validate_current()
+            (self.root / "scripts/test.py").write_text("new tooling")
+            third = InputManifest.capture(self.root)
+            self.assertNotEqual(second.tool_key, third.tool_key)
+            (self.root / "B.lean").write_text("new module")
+            with self.assertRaises(ValueError):
+                InputManifest.capture(self.root)
+
     def package(self):
         p = self.root / ".lake/packages/example"
         p.mkdir(parents=True)

@@ -11,13 +11,10 @@ import platform
 import re
 import stat
 import subprocess
-import tempfile
 
 from .build import observe_dependencies, validate_dependency
 from .project import ROOT
-from .replay_cache import digest, file_hash
-
-SCHEMA = 1
+from .replay_cache import digest, file_hash, atomic_json, encode_record, decode_record
 RECEIPT = ".gir-preparation.json"
 
 
@@ -107,8 +104,12 @@ def read_receipt(path):
     try:
         if path.is_symlink():
             return None
-        data = json.loads(path.read_text())
-        if (not isinstance(data, dict) or data.get("schema") != SCHEMA
+        record = json.loads(path.read_text())
+        if not isinstance(record, dict) or not isinstance(record.get("data"), dict):
+            return None
+        identity = digest(["external-preparation", record["data"].get("context")])
+        data = decode_record(record, identity, "preparation", "external")
+        if (not isinstance(data, dict)
                 or not isinstance(data.get("context"), str)
                 or not isinstance(data.get("roots"), list)
                 or not all(isinstance(r, str) for r in data["roots"])
@@ -126,16 +127,8 @@ def read_receipt(path):
 
 
 def write_receipt(path, data):
-    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".prepare-",
-                                     mode="w", encoding="utf-8", delete=False) as stream:
-        stage = Path(stream.name)
-        json.dump(data, stream, sort_keys=True, separators=(",", ":"))
-        stream.flush()
-        os.fsync(stream.fileno())
-    try:
-        stage.replace(path)
-    finally:
-        stage.unlink(missing_ok=True)
+    key = digest(["external-preparation", data["context"]])
+    atomic_json(path, encode_record(key, "preparation", "external", data))
 
 
 class Preparation:
@@ -192,7 +185,7 @@ class Preparation:
         coverage = sorted(covered | set(self.roots))
         if not covers(final, coverage):
             raise RuntimeError("Lake did not prepare the requested external roots")
-        self.data = {"schema": SCHEMA, "context": identity,
+        self.data = {"context": identity,
                      "roots": coverage, "artifacts": final,
                      "headers": prior.get("headers", {}) if prior else {}}
         self.result = {"mode": "fresh" if self.fresh or not valid else

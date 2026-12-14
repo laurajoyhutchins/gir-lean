@@ -276,3 +276,21 @@ There is no legacy receipt reader: old entry formats cannot qualify a hit
 and are replaced through fresh qualification. Hosted merge authorization
 remains separate, as does the external preparation inventory attached to the
 actual package tree. Both still enforce their existing checks.
+
+### Shared input manifest and preparation record
+
+One input manifest captures the actual source inventory, registered Git paths,
+verification tooling and runtime before receipt-backed replay. Static checks
+and module keys use projections of that manifest, so proof edits still do
+not invalidate independent tooling tests. The project parser checks each
+source read against its captured digest. After all checks and complexity
+extraction, an independent manifest recapture must match before evidence is
+published. This reduces repeated scans without assuming a changing worktree
+is an immutable filesystem; the live verifier still uses its private snapshot.
+
+The external preparation inventory stays next to the actual package tree
+for portable package-cache reuse, but uses the same receipt fields, payload
+hash validation and atomic JSON publication as the evidence store. It does
+not duplicate compiled dependency artifacts into the module bank. Old
+preparation records are cache misses and are reissued, not retained via a
+second reader. The hosted qualification authorization remains independent.

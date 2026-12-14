@@ -113,6 +113,11 @@ class ReplayTests(unittest.TestCase):
                 path.write_text("".join("import " + dep + "\n" for dep in imports))
                 modules[name] = SimpleNamespace(path=path, source_root=root,
                                                 options=(), imports=imports)
+            for name in ("lean-toolchain", "lakefile.lean", "lake-manifest.json",
+                         ".gitignore", "docs/verification/frozen-acceptance-source-manifest.json"):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("")
             subprocess.run(["git", "-C", tmp, "add", "."], check=True)
             project = SimpleNamespace(root=root)
             actual = subprocess.check_output

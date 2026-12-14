@@ -19,6 +19,7 @@ import tempfile
 import time
 
 from .project import ROOT
+from .replay_cache import atomic_json
 
 
 def git(root, *args):
@@ -104,21 +105,6 @@ def stable_capture(root, environment=None):
     if first.key != second.key:
         raise ValueError("source changed during capture")
     return second
-
-
-def atomic_json(path, value):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".status-", mode="w",
-                                     encoding="utf-8", delete=False) as stream:
-        temporary = Path(stream.name)
-        json.dump(value, stream, sort_keys=True, indent=2)
-        stream.write("\n")
-        stream.flush()
-        os.fsync(stream.fileno())
-    try:
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
 
 
 def read_state(path):

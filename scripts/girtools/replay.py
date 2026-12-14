@@ -141,7 +141,9 @@ def main(default_cache=None, static_checks=False):
     jobs = int(os.environ.get("GIR_REPLAY_JOBS", min(2, os.cpu_count() or 1)))
     if jobs < 1:
         raise ValueError("GIR_REPLAY_JOBS must be positive")
-    project = Project()
+    from .input_manifest import InputManifest
+    manifest = InputManifest.capture(ROOT) if args.cache else None
+    project = Project(manifest=manifest)
     obligations = (Obligations(directory=args.cache, evidence_from=args.evidence_from,
                                history_limit=args.history_limit, fresh=args.fresh)
                    if args.cache is not None else None)
@@ -150,7 +152,7 @@ def main(default_cache=None, static_checks=False):
         from .preflight import Preflight
         if obligations is None:
             raise ValueError("incremental preflight requires an evidence bank")
-        preflight = Preflight(project, obligations)
+        preflight = Preflight(project, obligations, manifest)
         preflight.run()
     else:
         validate(project)
@@ -158,9 +160,6 @@ def main(default_cache=None, static_checks=False):
     graph = project.graph(modules)
     order = topological_order(graph)
     mark("preflight")
-    # Initial keys must describe the same parsed modules used by the scheduler,
-    # even if the checkout is edited during preparation.
-    initial_sources = snapshot(project, modules, order) if args.cache else None
     preparation = None
     if args.cache:
         from .external import Preparation, requested_roots
@@ -183,21 +182,9 @@ def main(default_cache=None, static_checks=False):
 
     mark("external_preparation")
 
-    def current_keys():
-        # Re-read imports and inventory, not just the initially parsed graph.
-        current = Project()
-        selected = current.qualification_modules()
-        return snapshot(current, selected, topological_order(current.graph(selected)), external_key)
-
     cache = None
     if args.cache:
-        current = Project()
-        selected = current.qualification_modules()
-        if snapshot(current, selected, topological_order(current.graph(selected))) != initial_sources:
-            raise RuntimeError("source changed during external preparation")
-        keys = snapshot(project, modules, order, external_key)
-        if current_keys() != keys:
-            raise RuntimeError("module inventory changed before replay")
+        keys = snapshot(project, modules, order, external_key, manifest=manifest)
         cache = ReplayCache(args.cache, keys,
                             ROOT / "scripts/girtools/lean/ReplayPlan.lean", args.fresh,
                             args.evidence_from, args.history_limit, bank=obligations.bank)
@@ -269,8 +256,6 @@ def main(default_cache=None, static_checks=False):
                 return result.stdout
 
             require("blueprint-links", ["GIR"], blueprint)
-            if current_keys() != cache.keys:
-                raise RuntimeError("replay inputs changed during checking")
             mark("auxiliary_checks")
             profile = None
             if args.complexity_out:
@@ -282,10 +267,7 @@ def main(default_cache=None, static_checks=False):
                 profile["verification"]["external_environment"] = digest(external_key)
                 profile["verification"]["external_root_keys"] = external_key
             mark("complexity_query")
-            if preflight is not None:
-                preflight.validate_current()
-            if current_keys() != cache.keys:
-                raise RuntimeError("replay inputs changed before publication")
+            manifest.validate_current()
             # One final external observation and inventory check; publication
             # is still gated by all mandatory checks and the complexity probe.
             preparation.publish()

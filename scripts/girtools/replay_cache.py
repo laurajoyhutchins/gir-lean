@@ -32,42 +32,31 @@ def module_keys(context, records, order):
     return keys
 
 
-def snapshot(project, modules, order, external_identity=None):
+def snapshot(project, modules, order, external_identity=None, *, manifest=None):
+    if manifest is None:
+        from .input_manifest import InputManifest
+        manifest = InputManifest.capture(project.root)
     root = project.root
-    def git(*args):
-        return subprocess.check_output(['git', *args], cwd=root)
-    if os.getenv('GITHUB_ACTIONS') == 'true':
-        if git('status', '--porcelain', '--untracked-files=all'):
-            raise ValueError('hosted replay requires a clean committed checkout')
-    elif git('ls-files', '--others', '--exclude-standard', '-z'):
-        raise ValueError('stage new replay inputs or remove untracked files before local replay')
-    paths = set(os.fsdecode(p) for p in git('ls-files', '-z').split(b'\0') if p)
-    def checked_file(rel):
-        path = root / rel
-        if rel not in paths or path.is_symlink() or not path.is_file():
-            raise ValueError('unsupported or untracked replay input: ' + rel)
-        return file_hash(path)
+    if manifest.root != root:
+        raise ValueError("input manifest root mismatch")
     records = {}
     for name, m in modules.items():
         rel = m.path.relative_to(root).as_posix()
-        records[name] = dict(path=rel, source=checked_file(rel), root=m.source_root.relative_to(root).as_posix(),
+        if rel not in manifest.tracked:
+            raise ValueError("untracked replay module: " + rel)
+        records[name] = dict(path=rel, source=manifest.files[rel],
+                             root=m.source_root.relative_to(root).as_posix(),
                              options=list(m.options), imports=list(m.imports))
-        # Direct external consumers bind the checked package object environment.
-        # Existing module_keys propagates that identity to all local consumers.
         direct_external = [dep for dep in m.imports if dep not in modules
                            and dep.split('.')[0] not in {'Init', 'Lean', 'Std', 'Lake'}]
         if external_identity is not None and direct_external:
-            # Missing identities are errors, never implicit cache hits.
             records[name]['external_imports'] = [
                 (dep, external_identity[dep]) for dep in direct_external]
-    # Bind non-module execution inputs; only presentation-policy inputs are omitted.
-    from .policy import requires_kernel
     module_paths = {r['path'] for r in records.values()}
-    inputs = {p: checked_file(p) for p in sorted(paths-module_paths)
-              if requires_kernel([p], lambda _: ('', '')) or p.startswith(('.github/workflows/', 'blueprint/src/chapters/'))}
-    context = digest(['gir-replay-v1', platform.system(), platform.machine(),
-                      subprocess.check_output(['lean','--version'], text=True).strip(),
-                      {k:v for k,v in os.environ.items() if k.startswith('LEAN_') and k not in {'LEAN_PATH','LEAN_SRC_PATH'}}, inputs])
+    inputs = manifest.select(manifest.replay - module_paths)
+    context = digest(['gir-replay', platform.system(), platform.machine(),
+                      manifest.environment['lean'],
+                      manifest.environment['lean_environment'], inputs])
     return module_keys(context, records, order)
 
 
@@ -79,6 +68,53 @@ def artifact_files(out, name):
 
 SCHEMA = 1
 KEY = re.compile(r"[0-9a-f]{64}")
+
+
+def receipt(key, kind, name, files):
+    return dict(schema=SCHEMA, key=key, kind=kind, name=name, files=files)
+
+
+def valid_receipt(meta, key, kind, name, required, allowed):
+    return (isinstance(meta, dict)
+            and set(meta) == {"schema", "key", "kind", "name", "files"}
+            and type(meta["schema"]) is int and meta["schema"] == SCHEMA
+            and (meta["key"], meta["kind"], meta["name"]) == (key, kind, name)
+            and isinstance(meta["files"], dict)
+            and required <= meta["files"].keys() <= allowed
+            and all(isinstance(h, str) and KEY.fullmatch(h) for h in meta["files"].values()))
+
+
+def json_bytes(data):
+    return (json.dumps(data, sort_keys=True, separators=(",", ":")) + "\n").encode()
+
+
+def atomic_json(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".stage-", delete=False) as stream:
+        stage = Path(stream.name)
+        stream.write(json_bytes(data))
+        stream.flush()
+        os.fsync(stream.fileno())
+    try:
+        stage.replace(path)
+    finally:
+        stage.unlink(missing_ok=True)
+
+
+def encode_record(key, kind, name, data):
+    return {"receipt": receipt(key, kind, name,
+                               {"data.json": hashlib.sha256(json_bytes(data)).hexdigest()}),
+            "data": data}
+
+
+def decode_record(record, key, kind, name):
+    if not isinstance(record, dict) or set(record) != {"receipt", "data"}:
+        return None
+    meta, data = record["receipt"], record["data"]
+    if (not valid_receipt(meta, key, kind, name, {"data.json"}, {"data.json"})
+            or meta["files"]["data.json"] != hashlib.sha256(json_bytes(data)).hexdigest()):
+        return None
+    return data
 
 
 class EvidenceBank:
@@ -107,21 +143,16 @@ class EvidenceBank:
         for bank in self.banks:
             entry = self.entry(key, bank)
             try:
-                receipt = entry / "receipt.json"
-                if entry.is_symlink() or receipt.is_symlink():
+                path = entry / "receipt.json"
+                if entry.is_symlink() or path.is_symlink():
                     continue
-                meta = json.loads(receipt.read_text())
-                if (not isinstance(meta, dict)
-                        or set(meta) != {"schema", "key", "kind", "name", "files"}
-                        or type(meta["schema"]) is not int or meta["schema"] != SCHEMA
-                        or (meta["key"], meta["kind"], meta["name"]) != (key, kind, name)):
+                meta = json.loads(path.read_text())
+                if not valid_receipt(meta, key, kind, name, required, allowed):
                     continue
                 files = meta["files"]
-                if (not isinstance(files, dict) or not required <= files.keys() <= allowed
-                        or set(p.name for p in entry.iterdir()) != set(files) | {"receipt.json"}):
+                if set(p.name for p in entry.iterdir()) != set(files) | {"receipt.json"}:
                     continue
-                if any(not isinstance(h, str) or not KEY.fullmatch(h)
-                       or (entry / f).is_symlink() or not (entry / f).is_file()
+                if any((entry / f).is_symlink() or not (entry / f).is_file()
                        or file_hash(entry / f) != h for f, h in files.items()):
                     continue
                 return bank, files
@@ -146,9 +177,8 @@ class EvidenceBank:
                     if payload.is_symlink() or not payload.is_file():
                         raise ValueError("invalid evidence payload source")
                     shutil.copyfile(payload, dest)
-            meta = dict(schema=SCHEMA, key=key, kind=kind, name=name,
-                        files={f.name: file_hash(f) for f in stage.iterdir()})
-            (stage / "receipt.json").write_text(json.dumps(meta, sort_keys=True) + "\n")
+            meta = receipt(key, kind, name, {f.name: file_hash(f) for f in stage.iterdir()})
+            atomic_json(stage / "receipt.json", meta)
             if target.is_symlink():
                 target.unlink()
             elif target.is_dir():

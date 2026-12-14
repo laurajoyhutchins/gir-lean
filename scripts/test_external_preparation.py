@@ -72,6 +72,18 @@ class ExternalTests(unittest.TestCase):
         (self.packages / RECEIPT).write_text("{broken")
         self.assertEqual(self.run_prepare(["A"])["mode"], "fresh")
 
+    def test_common_receipt_detects_payload_corruption(self):
+        import json
+        from girtools.external import read_receipt
+        self.run_prepare(["A"])
+        path = self.packages / RECEIPT
+        record = json.loads(path.read_text())
+        self.assertEqual(record["receipt"]["kind"], "preparation")
+        record["data"]["roots"].append("B")
+        path.write_text(json.dumps(record))
+        self.assertIsNone(read_receipt(path))
+        self.assertEqual(self.run_prepare(["A"])["mode"], "fresh")
+
     def test_detect_change_before_publication(self):
         prep = Preparation(self.root, ["A"])
         prep.run()
