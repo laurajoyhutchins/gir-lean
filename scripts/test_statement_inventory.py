@@ -61,6 +61,10 @@ class StatementInventory(unittest.TestCase):
 def first (n : Nat) := n + 1
 def left (n : Nat) := n + 2
 def wrapLeft (n : Nat) := first n
+def biggerLeft (n : Nat) := (first n + 17) * (first (n+1) + 23)
+def A := Nat
+def a : A := Nat.zero
+def aliasA : A := a
 theorem firstProof (n : Nat) : n = n := rfl
 def polyFirst.{u} (α : Type u) (a : α) := a
 """,
@@ -68,6 +72,10 @@ def polyFirst.{u} (α : Type u) (a : α) := a
 def second (x : Nat) := x + 1
 def right (x : Nat) := x + 3
 def wrapRight (x : Nat) := second x
+def biggerRight (x : Nat) := (second x + 17) * (second (x+1) + 23)
+def B := Bool
+def b : B := true
+def aliasB : B := b
 theorem secondProof (x : Nat) : x = x := Eq.refl x
 def polySecond.{v} (β : Type v) (b : β) := b
 """,
@@ -108,6 +116,22 @@ def polySecond.{v} (β : Type v) (b : β) := b
             first = next(m for g in groups if g["kind"] == "structural-match"
                          for m in g["members"] if m["name"] == "first")
             self.assertGreaterEqual(first["directUsersInScope"], 1)
+            entry.write_text(render("consolidation", ["First", "Second"],
+                                    ["First", "Second"], typed=True), encoding="utf-8")
+            typed_rows = collect()
+            self.assertEqual(typed_rows, collect())
+            self.assertTrue(typed_rows[0]["typed"])
+            def proposal_for(*names):
+                return next(g["proposal"] for g in typed_rows[1:]
+                            if g["kind"] == "local-constant-shape"
+                            and set(names) <= {m["name"] for m in g["members"]})
+            small = proposal_for("wrapLeft", "wrapRight")
+            self.assertEqual(small["status"], "kernel-checked")
+            self.assertLess(small["estimatedBodyNodeSavings"], 0)
+            large = proposal_for("biggerLeft", "biggerRight")
+            self.assertEqual(large["status"], "kernel-checked")
+            self.assertGreater(large["estimatedBodyNodeSavings"], 0)
+            self.assertEqual(proposal_for("aliasA", "aliasB")["status"], "not-verified")
 
 
 if __name__ == "__main__":
