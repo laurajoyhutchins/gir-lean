@@ -1,7 +1,7 @@
 import GIR.Complexity.Composition.FiniteReplay
 import GIR.Complexity.Composition.ConstructiveHost
 import GIR.Complexity.Composition.HostRoundSpace
-import GIR.Complexity.Composition.NumberedPolyTWitness
+import GIR.Complexity.Composition.PolyTWitnessCases
 
 namespace GIRTests.LabelCode
 open Groundwork Groundwork.TM Groundwork.TM.LabelCode Turing
@@ -67,12 +67,12 @@ private def echo : Stepped Word Word where
   step := id
   out := some
 
-private def echoInit : NumberedPolyTWitness (id : Word → Word) := NumberedPolyTWitness.id'
-private def echoStep : NumberedPolyTWitness (id : Word → Word) := NumberedPolyTWitness.id'
-private def echoResult : NumberedPolyTWitness (some : Word → Option Word) :=
-  NumberedPolyTWitness.some' NumberedPolyTWitness.id'
+private def echoInit : PolyTWitness (id : Word → Word) := PolyTWitness.id'
+private def echoStep : PolyTWitness (id : Word → Word) := PolyTWitness.id'
+private def echoResult : PolyTWitness (some : Word → Option Word) :=
+  PolyTWitness.some' PolyTWitness.id'
 
-private def echoNumbered : NumberedStepped echo where
+private def echoNumbered : IsPolyTWitness echo where
   enc := inferInstanceAs (Enc Word)
   carried := inferInstanceAs (Carried Word)
   init := echoInit
@@ -110,5 +110,14 @@ example (x : Word) (T S : Nat) (h : echo.Runs x T S x) :
           (GIR.Complexity.HostRoundSpace.workspace echoWitness (x.length+S)))
         (initList echoProgram.toFinTM2 x) t (haltList echoProgram.toFinTM2 x) :=
   GIR.Complexity.HostRoundSpace.program_peak echoWitness x T S x h
+
+-- Independent concrete checks, rather than comparing two aliases of the
+-- same constructor. The pair has 6 + 1 + 8 + 3 + 8 + 10 labels.
+private def ordinaryPair : PolyTWitness (fun x : Bool => (x, true)) :=
+  PolyTWitness.prodMk PolyTWitness.id' (PolyTWitness.const true)
+
+#guard ordinaryPair.labels.count == 36
+#guard ((PolyTWitness.id' (α := Bool)).labels).count == 1
+#guard (ordinaryPair.labels.equiv ordinaryPair.fragment.entry).val == 0
 
 end GIRTests.LabelCode

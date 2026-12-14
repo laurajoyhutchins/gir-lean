@@ -1,5 +1,6 @@
 import GIR.Geography.Prepared
 import ToTuring.Lib.List3
+import GIR.Complexity.Composition.PolyTWitnessDerived
 
 /-! First-occurrence occupied-copy grouping. The input is the actual
 list of slots; no enumeration of empty geographic copies is needed. -/
@@ -55,11 +56,20 @@ def dataKey (s : SlotData) : Nat × Pair := (s.2.1,s.2.2.1)
 def copiesData (ss : List SlotData) : List (List SlotData) :=
   (ss.map dataKey).eraseDups |>.map fun key => ss.filter (fun s => dataKey s == key)
 
-attribute [local fun_prop] eraseDups_poly
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def copiesData_numbered : PolyTWitness copiesData := by
+  let hk : PolyTWitness dataKey := by unfold dataKey; numbered_fun
+  let hm : PolyTWitness (fun ss : List SlotData => ss.map dataKey) :=
+    map (f := fun (_ : List SlotData) s => dataKey s) (comp hk (snd id')) id'
+  let hd := eraseDups hm
+  let ht : PolyTWitness (fun p : (List SlotData × (Nat × Pair)) × SlotData =>
+      dataKey p.2 == p.1.2) :=
+    beq' (comp hk (snd id')) (snd (fst id'))
+  exact map (filter ht (fst id')) hd
 
-theorem copiesData_poly : PolyT copiesData := by
-  unfold copiesData dataKey
-  fun_prop
+theorem copiesData_poly : PolyT copiesData := copiesData_numbered.toPolyT
 
 /-- Exact ordered grouping, not merely the same set of blocks. -/
 theorem copiesData_eq (p : Placement) :

@@ -1,4 +1,5 @@
 import GIR.RobustRetrieval.Coefficient
+import GIR.Complexity.Composition.PolyTWitnessDerived
 import ToTuring.Lib.Int
 import ToTuring.Lib.Unary
 
@@ -14,10 +15,15 @@ abbrev MissState := Mask × Nat
 def missStep (a : MissState) (b : Bool) : MissState :=
   (a.1.tail, a.2 + if b && !(a.1.headD true) then 1 else 0)
 
-theorem missStep_poly :
-    PolyT (fun p : MissState × Bool => missStep p.1 p.2) := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+def missStep_numbered :
+    PolyTWitness (fun p : MissState × Bool => missStep p.1 p.2) := by
   unfold missStep
-  fun_prop
+  numbered_fun
+
+theorem missStep_poly :
+    PolyT (fun p : MissState × Bool => missStep p.1 p.2) := missStep_numbered.toPolyT
 
 theorem missFold_eq (s t : Mask) (a : Nat) :
     (s.foldl missStep (t,a)).2 = a + miss s t := by
@@ -36,12 +42,14 @@ theorem missFold_eq (s t : Mask) (a : Nat) :
       cases b <;> cases c <;> simp [miss]
       omega
 
-theorem miss_poly : PolyT (fun p : Masks => miss p.1 p.2) := by
-  have h : PolyT (fun p : Masks => p.1.foldl missStep (p.2,0)) := by
-    refine PolyT.foldl_add (g := fun (_ : Masks) a b => missStep a b)
-      (by fun_prop) (by fun_prop) ?_ ⟨fun _ => 3, PB.const 3, ?_⟩
-    · exact PolyT.comp (g := fun p : Masks × MissState × Bool => p.2)
-        missStep_poly (by fun_prop)
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+def miss_numbered : PolyTWitness (fun p : Masks => miss p.1 p.2) := by
+  let h : PolyTWitness (fun p : Masks => p.1.foldl missStep (p.2,0)) := by
+    refine PolyTWitness.foldlAddBound (g := fun (_ : Masks) a b => missStep a b)
+      (by numbered_fun) (by numbered_fun) ?_ ⟨fun _ => 3, PBWitness.const 3, ?_⟩
+    · exact PolyTWitness.comp (g := fun p : Masks × MissState × Bool => p.2)
+        missStep_numbered (by numbered_fun)
     · intro p a b _
       rcases a with ⟨t,n⟩
       have ht : len t.tail ≤ len t := by
@@ -52,7 +60,9 @@ theorem miss_poly : PolyT (fun p : Masks => miss p.1 p.2) := by
       change len (t.tail,n + if b && !(t.headD true) then 1 else 0) ≤ len (t,n)+3
       rw [len_pair, len_pair]
       omega
-  exact (PolyT.snd h).congr fun p => by rw [missFold_eq, Nat.zero_add]
+  exact (PolyTWitness.snd h).congr fun p => by rw [missFold_eq, Nat.zero_add]
+
+theorem miss_poly : PolyT (fun p : Masks => miss p.1 p.2) := miss_numbered.toPolyT
 
 abbrev Input := Mask × Mask × Nat
 
@@ -69,32 +79,42 @@ theorem statsFold_eq (n j : Nat) :
   | zero => rfl
   | succ j ih => rw [List.range_succ, List.foldl_append, ih]; rfl
 
-theorem distance_poly : PolyT distance :=
-  PolyT.comp (g := fun p : Input => (p.1,p.2.1)) miss_poly (by fun_prop)
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+def distance_numbered : PolyTWitness distance :=
+  PolyTWitness.comp (g := fun p : Input => (p.1,p.2.1)) miss_numbered (by numbered_fun)
 
-theorem top_poly : PolyT top := by
+theorem distance_poly : PolyT distance := distance_numbered.toPolyT
+
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+def top_numbered : PolyTWitness top := by
   unfold top
-  exact PolyT.sub distance_poly (PolyT.const 1)
+  exact PolyTWitness.sub distance_numbered (PolyTWitness.const 1)
+
+theorem top_poly : PolyT top := top_numbered.toPolyT
 
 /-- The consecutive-binomial fold is polynomial when its iteration count is
 unary and the numerical top is bounded by the encoded input length. -/
-theorem statsRun_poly {α : Type} [Enc α] {n j : α → Nat}
-    (hn : PolyT n) (hj : Unary j) (hsize : ∀ x, n x ≤ len x) :
-    PolyT (fun x => statsRun (n x) (j x)) := by
-  have hstep : PolyT (fun p : Nat × (Nat × Nat) × Nat => statsStep p.1 p.2.1 p.2.2) := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+def statsRun_witness {α : Type} [Enc α] {n j : α → Nat}
+    (hn : PolyTWitness n) (hj : PolyTWitness.UnaryWitness j) (hsize : ∀ x, n x ≤ len x) :
+    PolyTWitness (fun x => statsRun (n x) (j x)) := by
+  let hstep : PolyTWitness (fun p : Nat × (Nat × Nat) × Nat => statsStep p.1 p.2.1 p.2.2) := by
     let T := Nat × (Nat × Nat) × Nat
-    have next : PolyT (fun p : T => p.2.1.1 * (p.1-p.2.2) / (p.2.2+1)) :=
-      PolyT.div
-        (PolyT.mul (PolyT.fst (PolyT.fst (PolyT.snd PolyT.id')))
-          (PolyT.sub (PolyT.fst PolyT.id') (PolyT.snd (PolyT.snd PolyT.id'))))
-        (PolyT.add (PolyT.snd (PolyT.snd PolyT.id')) (PolyT.const 1))
-    exact PolyT.prodMk next (PolyT.add (PolyT.snd (PolyT.fst (PolyT.snd PolyT.id'))) next)
-  have hs : PolyT (fun p : α × (Nat × Nat) × Nat => statsStep (n p.1) p.2.1 p.2.2) :=
-    PolyT.comp (g := fun p : α × (Nat × Nat) × Nat => (n p.1,p.2)) hstep
-      (PolyT.prodMk (PolyT.comp hn PolyT.id'.fst) PolyT.id'.snd)
-  have hf : PolyT (fun x => (List.range (j x)).foldl (statsStep (n x)) (1,1)) := by
-    refine PolyT.foldl (g := fun x a k => statsStep (n x) a k) (PolyT.range hj) (PolyT.const (1,1)) hs
-      ⟨fun k => 6*k+14, ((PB.const 6).mul PB.id').add (PB.const 14), ?_⟩
+    let next : PolyTWitness (fun p : T => p.2.1.1 * (p.1-p.2.2) / (p.2.2+1)) :=
+      PolyTWitness.div
+        (PolyTWitness.mul (PolyTWitness.fst (PolyTWitness.fst (PolyTWitness.snd PolyTWitness.id')))
+          (PolyTWitness.sub (PolyTWitness.fst PolyTWitness.id') (PolyTWitness.snd (PolyTWitness.snd PolyTWitness.id'))))
+        (PolyTWitness.add (PolyTWitness.snd (PolyTWitness.snd PolyTWitness.id')) (PolyTWitness.const 1))
+    exact PolyTWitness.prodMk next (PolyTWitness.add (PolyTWitness.snd (PolyTWitness.fst (PolyTWitness.snd PolyTWitness.id'))) next)
+  let hs : PolyTWitness (fun p : α × (Nat × Nat) × Nat => statsStep (n p.1) p.2.1 p.2.2) :=
+    PolyTWitness.comp (g := fun p : α × (Nat × Nat) × Nat => (n p.1,p.2)) hstep
+      (PolyTWitness.prodMk (PolyTWitness.comp hn PolyTWitness.id'.fst) PolyTWitness.id'.snd)
+  let hf : PolyTWitness (fun x => (List.range (j x)).foldl (statsStep (n x)) (1,1)) := by
+    refine PolyTWitness.foldlBound (g := fun x a k => statsStep (n x) a k) (PolyTWitness.range hj) (PolyTWitness.const (1,1)) hs
+      ⟨fun k => 6*k+14, ((PBWitness.const 6).mul PBWitness.id').add (PBWitness.const 14), ?_⟩
     intro x k
     rw [List.take_range, statsFold_eq, stats_correct, ← statsRun_correct]
     have hb := statsRun_bounds (n x) (min k (j x))
@@ -112,9 +132,11 @@ theorem statsRun_poly {α : Type} [Enc α] {n j : α → Nat}
 
 /-- Only the requested coefficient is needed, but the original
 consecutive coefficient/sum state is reused unchanged. -/
-theorem boundedStats_poly :
-    PolyT (fun p : Input => statsRun (top p) (min p.2.2 p.1.length)) := by
-  apply statsRun_poly top_poly (PolyT.unary_min_length (by fun_prop) (by fun_prop))
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+def boundedStats_numbered :
+    PolyTWitness (fun p : Input => statsRun (top p) (min p.2.2 p.1.length)) := by
+  apply statsRun_witness top_numbered (PolyTWitness.unary_min_length (by numbered_fun) (by numbered_fun))
   intro p
   have h := (GIR.Linear.miss_le_weight p.1 p.2.1).trans
     (GIR.Linear.weight_le_width p.1)
@@ -123,27 +145,33 @@ theorem boundedStats_poly :
   rw [len_pair s (t,d),len_bools]
   exact hn.trans (by dsimp only; omega)
 
-theorem coefficient_poly :
-    PolyT (fun p : Input => GIR.Linear.coefficient p.1 p.2.1 p.2.2) := by
-  have hmag : PolyT (fun p : Input =>
+theorem boundedStats_poly :
+    PolyT (fun p : Input => statsRun (top p) (min p.2.2 p.1.length)) :=
+  boundedStats_numbered.toPolyT
+
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+def coefficient_numbered :
+    PolyTWitness (fun p : Input => GIR.Linear.coefficient p.1 p.2.1 p.2.2) := by
+  let hmag : PolyTWitness (fun p : Input =>
       ((statsRun (top p) (min p.2.2 p.1.length)).1 : Int)) :=
-    PolyT.natCast (PolyT.fst boundedStats_poly)
-  have hsign : PolyT (fun p : Input =>
+    PolyTWitness.natCast (PolyTWitness.fst boundedStats_numbered)
+  let hsign : PolyTWitness (fun p : Input =>
       GIR.Linear.tailSign p.2.2
         ((statsRun (top p) (min p.2.2 p.1.length)).1 : Int)) := by
-    have h : PolyT (fun p : Nat × Int => GIR.Linear.tailSign p.1 p.2) := by
+    let h : PolyTWitness (fun p : Nat × Int => GIR.Linear.tailSign p.1 p.2) := by
       unfold GIR.Linear.tailSign
-      fun_prop
-    exact PolyT.comp (g := fun p : Input =>
+      numbered_fun
+    exact PolyTWitness.comp (g := fun p : Input =>
       (p.2.2,((statsRun (top p) (min p.2.2 p.1.length)).1 : Int)))
-      h (PolyT.prodMk (by fun_prop) hmag)
-  have hg : PolyT (fun p : Input => decide
+      h (PolyTWitness.prodMk (by numbered_fun) hmag)
+  let hg : PolyTWitness (fun p : Input => decide
       (p.1.length = p.2.1.length ∧ p.2.2 < distance p)) := by
-    have hd : PolyT (fun p : Input => decide (p.2.2 < distance p)) :=
-      PolyT.decide_lt (by fun_prop) distance_poly
-    have hl : PolyT (fun p : Input => decide (p.1.length = p.2.1.length)) := by fun_prop
-    exact (PolyT.and' hl hd).congr fun p => by simp
-  refine (PolyT.cond' hg hsign (PolyT.const (0 : Int))).congr fun p => ?_
+    let hd : PolyTWitness (fun p : Input => decide (p.2.2 < distance p)) :=
+      PolyTWitness.decide_lt (by numbered_fun) distance_numbered
+    let hl : PolyTWitness (fun p : Input => decide (p.1.length = p.2.1.length)) := by numbered_fun
+    exact (PolyTWitness.and' hl hd).congr fun p => by simp
+  refine (PolyTWitness.cond' hg hsign (PolyTWitness.const (0 : Int))).congr fun p => ?_
   by_cases hl : p.1.length = p.2.1.length
   · by_cases hd : p.2.2 < distance p
     · have hm : p.2.2 ≤ p.1.length := by
@@ -157,6 +185,9 @@ theorem coefficient_poly :
     · have hn : miss p.1 p.2.1 ≤ p.2.2 := by unfold distance at hd; omega
       simp [GIR.Linear.coefficient,GIR.Linear.distanceCoefficient,hl,hd,hn]
   · simp [GIR.Linear.coefficient,hl]
+
+theorem coefficient_poly :
+    PolyT (fun p : Input => GIR.Linear.coefficient p.1 p.2.1 p.2.2) := coefficient_numbered.toPolyT
 
 #print axioms miss_poly
 #print axioms boundedStats_poly

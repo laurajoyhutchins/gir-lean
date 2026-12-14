@@ -1,16 +1,16 @@
-import GIR.Complexity.Composition.NumberedWitnessNatMore
+import GIR.Complexity.Composition.PolyTWitnessNatMore
 import GIR.Complexity.Composition.ConstructiveHost
 
 /-! Data-valued certificates of the existing contract input and wide branch.
 The scanner growth proof is reused directly; no reference count is called. -/
 namespace GIR.Complexity.ContractInput
-open Groundwork GIR.Contract.V1 NumberedPolyTWitness
+open Groundwork GIR.Contract.V1 PolyTWitness
 
 set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 4096 in
-def scan_numbered : NumberedPolyTWitness (fun p : State × Bool => scan p.1 p.2) := by
-  let s : NumberedPolyTWitness (fun p : State × Bool => p.1) := fst id'
-  let b : NumberedPolyTWitness (fun p : State × Bool => p.2) := snd id'
+def scan_numbered : PolyTWitness (fun p : State × Bool => scan p.1 p.2) := by
+  let s : PolyTWitness (fun p : State × Bool => p.1) := fst id'
+  let b : PolyTWitness (fun p : State × Bool => p.2) := snd id'
   let m := fst s
   let n := fst (snd s)
   let r := fst (snd (snd s))
@@ -38,7 +38,7 @@ private theorem ofBits_eq_ofWord (w : Word) : w.foldr Nat.bit 0 = ofWord w := by
 
 set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 4096 in
-def project_numbered : NumberedPolyTWitness project := by
+def project_numbered : PolyTWitness project := by
   unfold project
   exact prodMk (length (fst (snd id')))
     (map (f := fun (_ : State) c => c.reverse.map fun l => (ofWord l.1.reverse,l.2))
@@ -49,8 +49,8 @@ def project_numbered : NumberedPolyTWitness project := by
 
 set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 4096 in
-def parse_numbered : NumberedPolyTWitness parse := by
-  let h : NumberedPolyTWitness (fun w : Word => w.foldl scan initial) :=
+def parse_numbered : PolyTWitness parse := by
+  let h : PolyTWitness (fun w : Word => w.foldl scan initial) :=
     foldl_add (g := fun (_ : Word) => scan) id' (const initial)
       (comp scan_numbered (snd id')) (PBWitness.const 40)
       (fun _ s b _ => scan_growth s b)
@@ -58,17 +58,17 @@ def parse_numbered : NumberedPolyTWitness parse := by
 
 set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 4096 in
-def narrow_numbered : NumberedPolyTWitness narrow :=
+def narrow_numbered : PolyTWitness narrow :=
   all (decide_le (length (snd id')) (const 3)) (snd id')
 
 end GIR.Complexity.ContractInput
 
 namespace GIR.Complexity.RawCounter
-open Groundwork GIR.Contract.V1 ContractInput NumberedPolyTWitness
+open Groundwork GIR.Contract.V1 ContractInput PolyTWitness
 
 set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 4096 in
-def evalRaw_numbered : NumberedPolyTWitness (fun p : Raw × Word => evalRaw p.1 p.2) := by
+def evalRaw_numbered : PolyTWitness (fun p : Raw × Word => evalRaw p.1 p.2) := by
   unfold evalRaw
   exact all
     (any
@@ -79,30 +79,30 @@ def evalRaw_numbered : NumberedPolyTWitness (fun p : Raw × Word => evalRaw p.1 
 
 set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 4096 in
-def tally_numbered : NumberedPolyTWitness (fun p : Raw × List Word => tally p.1 p.2) :=
+def tally_numbered : PolyTWitness (fun p : Raw × List Word => tally p.1 p.2) :=
   length (filter (comp evalRaw_numbered (prodMk (fst (fst id')) (snd id'))) (snd id'))
 
 set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 4096 in
-def expand_numbered : NumberedPolyTWitness expand :=
+def expand_numbered : PolyTWitness expand :=
   flatMap (cons' (cons' (const false) (snd id'))
     (cons' (cons' (const true) (snd id')) (const []))) id'
 
 set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 4096 in
-def wide_numbered : NumberedStepped wide := by
+@[instance_reducible] def wide_numbered : IsPolyTWitness wide := by
   refine {
     enc := inferInstanceAs (Enc WideState)
     carried := inferInstanceAs (Carried WideState)
     init := ?_
     step := ?_
     out := ?_ }
-  · change NumberedPolyTWitness wideInit
+  · change PolyTWitness wideInit
     exact prodMk id' (prodMk (fst id') (const [[]]))
-  · change NumberedPolyTWitness wideStep
+  · change PolyTWitness wideStep
     unfold wideStep
     exact prodMk (fst id') (prodMk (pred (fst (snd id'))) (comp expand_numbered (snd (snd id'))))
-  · change NumberedPolyTWitness wideOut
+  · change PolyTWitness wideOut
     unfold wideOut
     exact ite' (decide_eq (fst (snd id')) (const 0))
       (some' (comp (g := fun s : WideState => (s.1,s.2.2)) tally_numbered
@@ -111,26 +111,26 @@ def wide_numbered : NumberedStepped wide := by
 end GIR.Complexity.RawCounter
 
 namespace GIR.Complexity.PolyTContractCounter
-open Groundwork GIR.Contract.V1 ContractInput NumberedPolyTWitness
+open Groundwork GIR.Contract.V1 ContractInput PolyTWitness
 
 set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 4096 in
-def ambient_numbered : NumberedPolyTWitness ambient :=
+def ambient_numbered : PolyTWitness ambient :=
   map (const ()) (takeWhile (snd id') id')
 
 set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 4096 in
-def entry_numbered : NumberedPolyTWitness entry :=
+def entry_numbered : PolyTWitness entry :=
   prodMk ambient_numbered (snd parse_numbered)
 
 end GIR.Complexity.PolyTContractCounter
 
 namespace GIR.Complexity.ContractAnswer
-open Groundwork GIR.Contract.V1 NumberedPolyTWitness
+open Groundwork GIR.Contract.V1 PolyTWitness
 
 set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 4096 in
-def answer_numbered : NumberedPolyTWitness answer :=
+def answer_numbered : PolyTWitness answer :=
   ite' (decide_eq id' (const 0)) (const [false]) (bits id')
 
 end GIR.Complexity.ContractAnswer

@@ -1,5 +1,6 @@
 import GIR.Complexity.Composition.PolyTContractionRun
 import GIR.Complexity.Geography.PolyTAdviceUnpack
+import GIR.Complexity.Composition.PolyTWitnessDerived
 
 /-! Compiler closure for the concrete contraction. No new execution semantics.
 The last transition premise is the actual local assignment update. -/
@@ -13,8 +14,16 @@ set_option maxRecDepth 4096
 
 abbrev AssignmentInput := ClusterInput × TableData × Mask
 
-theorem cap_poly : PolyT cap := by unfold cap; fun_prop
-theorem axis_poly : PolyT axis := by unfold axis; fun_prop
+set_option maxHeartbeats 8000000 in
+def cap_numbered : PolyTWitness cap := by unfold cap; numbered_fun
+
+theorem cap_poly : PolyT cap := cap_numbered.toPolyT
+
+set_option maxHeartbeats 8000000 in
+def axis_numbered : PolyTWitness axis := by unfold axis; numbered_fun
+
+theorem axis_poly : PolyT axis := axis_numbered.toPolyT
+
 private theorem colors_poly : PolyT colors := by
   change PolyT (fun p : ColorInput => p.1.1.1.1.1.1.1.1)
   fun_prop
@@ -44,10 +53,18 @@ theorem indicesAt_poly {α : Type} [Enc α] {addresses : α → List (List Nat)}
       (PolyT.comp hi PolyT.id'.fst) (PolyT.const 0)) (PolyT.comp hc PolyT.id'.fst))
     (PolyT.range (Unary.of_length ha))
 
-theorem vars_poly : PolyT vars := by
-  have hv : PolyT (fun p : ClusterInput => variableData p.1.1) := by unfold variableData; fun_prop
-  have ha : PolyT (fun p : ClusterInput => axis p.1.1) := PolyT.comp axis_poly PolyT.id'.fst.fst
-  exact (indicesAt_poly hv ha PolyT.id'.snd).congr variableIndices_eq
+set_option maxHeartbeats 8000000 in
+def vars_numbered : PolyTWitness vars := by
+  let hv : PolyTWitness (fun p : ClusterInput => variableData p.1.1) := by unfold variableData; numbered_fun
+  let ha : PolyTWitness (fun p : ClusterInput => axis p.1.1) := PolyTWitness.comp axis_numbered (PolyTWitness.id'.fst.fst : PolyTWitness (fun p : ClusterInput => p.1.1))
+  let hidx := PolyTWitness.range (PolyTWitness.unary_of_length hv)
+  let hp : PolyTWitness (fun p : ClusterInput × Nat =>
+      ((variableData p.1.1.1).getD p.2 []).getD (axis p.1.1.1) 0 == p.1.2) :=
+    PolyTWitness.beq' (PolyTWitness.getD (PolyTWitness.getD (PolyTWitness.comp (g := fun p : ClusterInput × Nat => p.1) hv PolyTWitness.id'.fst) PolyTWitness.id'.snd (PolyTWitness.const []))
+      (PolyTWitness.comp (g := fun p : ClusterInput × Nat => p.1) ha PolyTWitness.id'.fst) (PolyTWitness.const 0)) PolyTWitness.id'.fst.snd
+  exact (PolyTWitness.filter (f := fun (p : ClusterInput) j => ((variableData p.1.1).getD j []).getD (axis p.1.1) 0 == p.2) hp hidx).congr variableIndices_eq
+
+theorem vars_poly : PolyT vars := vars_numbered.toPolyT
 
 private theorem maskStart_poly : PolyT (fun p : Nat × Nat => maskStart p.1 p.2) := by
   unfold maskStart; fun_prop

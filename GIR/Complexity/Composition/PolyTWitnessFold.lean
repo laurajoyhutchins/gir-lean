@@ -16,15 +16,20 @@ private abbrev DFr := DeferredFrag (fun _ : Stk => Sym) (Option Sym)
 
 /-- Identical loop instructions, without materializing the body label enumeration. -/
 private def deferredFoldLoop (P : DFr) : DFr :=
-  let lift := DeferredFrag.ofFrag
-  DeferredFrag.loop PolyT.foldHead
-    (((((( (lift (mv .main .a)).seq (lift (mv .main .b))).seq (lift pop1)).seq
-      (lift (mv .a .main))).seq (lift consF)).seq P).seq (lift (mv .b .main)))
+  let moveF (src dst : Stk) := DeferredFrag.ofCodedFrag (mv src dst) (fun _ => LabelCode.move)
+  let pop := DeferredFrag.ofCodedFrag pop1 (fun _ => LabelCode.unit)
+  let cons := DeferredFrag.ofCodedFrag consF (fun _ => LabelCode.consCode)
+  let body := (moveF .main .a).seq (moveF .main .b)
+  let body := body.seq pop
+  let body := body.seq (moveF .a .main)
+  let body := body.seq cons
+  let body := body.seq P
+  DeferredFrag.loop PolyT.foldHead (body.seq (moveF .b .main))
 
 private theorem deferredFoldLoop_force (P : DFr) :
     (deferredFoldLoop P).force = PolyT.foldLoop P.force := by
   simp only [deferredFoldLoop, DeferredFrag.force_loop, DeferredFrag.force_seq,
-    DeferredFrag.force_ofFrag, PolyT.foldLoop, PolyT.foldBody]
+    DeferredFrag.force_ofCodedFrag, PolyT.foldLoop, PolyT.foldBody]
 
 /-- The fold: if l, a and g are polynomial-time and a polynomial in len x bounds the lengths of all
 intermediate values,
@@ -57,7 +62,7 @@ def foldl {l : α → List ε} {a : α → γ} {g : α → γ → ε → γ} (hl
   let hQ := h0.runsSeparate
   let hZ := h1.runsSeparate
   let hQl := h0.lengthSeparate
-  refine PolyTWitness.ofDeferred (((Q.seq (DeferredFrag.ofFrag unconsF)).seq (deferredFoldLoop P)).seq Z)
+  refine PolyTWitness.ofDeferred (((Q.seq (DeferredFrag.ofCodedFrag unconsF (fun _ => LabelCode.unconsCode))).seq (deferredFoldLoop P)).seq Z)
     (t := fun n => u n + (2 * q n + 6) + (q n * PolyT.roundT t (q n) (n + tB n + 2) + 1) + z (n + tB n + 2)) (s := tB)
     ?_ htB (fun x M A B N => ?_) (fun x => by simpa using hB x (l x).length)
   · unfold PolyT.roundT
@@ -65,7 +70,7 @@ def foldl {l : α → List ε} {a : α → γ} {g : α → γ → ε → γ} (hl
     exact (((hup.add (((PBWitness.const 2).mul hqp).add (PBWitness.const 6))).add ((hqp.mul (((((PBWitness.const 6).mul hqp).add
       ((PBWitness.const 2).mul hb)).add (PBWitness.const 12)).add (htp.comp ((hqp.add hb).add (PBWitness.const 2))))).add (PBWitness.const 1)))).add
       (hzp.comp hb)
-  · simp only [P,Q,Z,DeferredFrag.force_seq, DeferredFrag.force_ofFrag, deferredFoldLoop_force]
+  · simp only [P,Q,Z,DeferredFrag.force_seq, DeferredFrag.force_ofCodedFrag, deferredFoldLoop_force]
     have hlen : len (l x, (x,a x)) ≤ q (len x) := hQl x
     rw [len_pair, len_pair] at hlen
     have c1 := hQ x M A B N

@@ -1,5 +1,6 @@
 import GIR.Complexity.Polynomial.PolyTDenseConvolution
 import GIR.Counting.PolynomialInterpretation
+import GIR.Complexity.Composition.PolyTWitnessDerived
 
 /-! Direct interpretation of the actual compiler list algebra in the bounded
 ownership quotient. The zero table and radix weights are constructed by
@@ -96,14 +97,17 @@ theorem algebra_list_refines (c a : Nat) (ws : List Nat) (zero : TableData)
 
 abbrev TargetInput := Nat × Nat × List Nat × Exponent
 
-theorem insertTarget_poly : PolyT (fun p : TargetInput => insertTarget p.1 p.2.1 p.2.2.1 p.2.2.2) := by
-  have hg : PolyT (fun p : TargetInput => decide (p.2.1 < p.2.2.2.length ∧ p.2.2.2.getD p.2.1 0 ≤ p.1)) := by fun_prop
-  have hw : PolyT (fun p : TargetInput => (p.2.2.1.zip p.2.2.2).map fun q => min (p.1+1) q.2 * q.1) := by
-    apply PolyT.map (f:=fun (p : TargetInput) (q : Nat × Nat) => min (p.1+1) q.2*q.1)
-    · fun_prop
-    · fun_prop
-  have hs := PolyT.add (PolyT.sum hw) (show PolyT (fun p : TargetInput => p.2.2.2.getD p.2.1 0) by fun_prop)
-  exact (PolyT.cond' hg (PolyT.some' hs) (PolyT.const none)).congr (fun p => by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def insertTarget_numbered : PolyTWitness (fun p : TargetInput => insertTarget p.1 p.2.1 p.2.2.1 p.2.2.2) := by
+  let hg : PolyTWitness (fun p : TargetInput => decide (p.2.1 < p.2.2.2.length ∧ p.2.2.2.getD p.2.1 0 ≤ p.1)) := by numbered_fun
+  let hw : PolyTWitness (fun p : TargetInput => (p.2.2.1.zip p.2.2.2).map fun q => min (p.1+1) q.2 * q.1) := by
+    apply PolyTWitness.map (f:=fun (p : TargetInput) (q : Nat × Nat) => min (p.1+1) q.2*q.1)
+    · numbered_fun
+    · numbered_fun
+  let hs := PolyTWitness.add (PolyTWitness.sum hw) (show PolyTWitness (fun p : TargetInput => p.2.2.2.getD p.2.1 0) by numbered_fun)
+  exact (PolyTWitness.cond' hg (PolyTWitness.some' hs) (PolyTWitness.const none)).congr (fun p => by
     unfold insertTarget
     split <;> rename_i h
     · have hd : decide (p.2.1 < p.2.2.2.length ∧ p.2.2.2.getD p.2.1 0 ≤ p.1) = true := decide_eq_true h
@@ -113,16 +117,28 @@ theorem insertTarget_poly : PolyT (fun p : TargetInput => insertTarget p.1 p.2.1
       rw [hd]
       rfl)
 
+theorem insertTarget_poly : PolyT (fun p : TargetInput => insertTarget p.1 p.2.1 p.2.2.1 p.2.2.2) := insertTarget_numbered.toPolyT
+
 abbrev InsertInput := TargetInput × Int × TableData
 
-theorem insert_poly : PolyT (fun p : InsertInput => insert p.1.1 p.1.2.1 p.1.2.2.1 p.1.2.2.2 p.2.1 p.2.2) := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def insert_numbered : PolyTWitness (fun p : InsertInput => insert p.1.1 p.1.2.1 p.1.2.2.1 p.1.2.2.2 p.2.1 p.2.2) := by
   unfold insert
-  exact PolyT.comp update_poly (PolyT.prodMk (PolyT.comp insertTarget_poly PolyT.id'.fst)
-    (PolyT.prodMk PolyT.id'.snd.fst (PolyT.prodMk (PolyT.const 1) PolyT.id'.snd.snd)))
+  exact PolyTWitness.comp update_numbered (PolyTWitness.prodMk (PolyTWitness.comp insertTarget_numbered PolyTWitness.id'.fst)
+    (PolyTWitness.prodMk PolyTWitness.id'.snd.fst (PolyTWitness.prodMk (PolyTWitness.const 1) PolyTWitness.id'.snd.snd)))
 
-theorem scalar_poly : PolyT (fun p : Nat × Nat × Int × TableData => scalar p.1 p.2.1 p.2.2.1 p.2.2.2) := by
-  have ht : PolyT (fun p : Nat × Nat × Int × TableData => if p.1 < p.2.1 then some (0 : Nat) else none) := by fun_prop
-  exact PolyT.comp update_poly (PolyT.prodMk ht (PolyT.prodMk PolyT.id'.snd.snd.fst (PolyT.prodMk (PolyT.const 1) PolyT.id'.snd.snd.snd)))
+theorem insert_poly : PolyT (fun p : InsertInput => insert p.1.1 p.1.2.1 p.1.2.2.1 p.1.2.2.2 p.2.1 p.2.2) := insert_numbered.toPolyT
+
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def scalar_numbered : PolyTWitness (fun p : Nat × Nat × Int × TableData => scalar p.1 p.2.1 p.2.2.1 p.2.2.2) := by
+  let ht : PolyTWitness (fun p : Nat × Nat × Int × TableData => if p.1 < p.2.1 then some (0 : Nat) else none) := by numbered_fun
+  exact PolyTWitness.comp update_numbered (PolyTWitness.prodMk ht (PolyTWitness.prodMk PolyTWitness.id'.snd.snd.fst (PolyTWitness.prodMk (PolyTWitness.const 1) PolyTWitness.id'.snd.snd.snd)))
+
+theorem scalar_poly : PolyT (fun p : Nat × Nat × Int × TableData => scalar p.1 p.2.1 p.2.2.1 p.2.2.2) := scalar_numbered.toPolyT
 
 #print axioms insertTarget_eq
 #print axioms algebra_list_refines

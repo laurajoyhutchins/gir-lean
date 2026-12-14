@@ -1,4 +1,5 @@
 import GIR.Complexity.Geography.PolyTScheduledWidth
+import GIR.Complexity.Composition.PolyTWitnessDerived
 import GIR.Complexity.Asymptotics.UniformGrowth
 import GIR.Complexity.Representation.EncodedSize
 
@@ -15,9 +16,13 @@ abbrev State := Nat × List Unit × List Mask
 def extend (xs : List Mask) : List Mask :=
   xs.map (false :: ·) ++ xs.map (true :: ·)
 
-theorem extend_poly : PolyT extend := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+def extend_numbered : PolyTWitness extend := by
   unfold extend
-  fun_prop
+  numbered_fun
+
+theorem extend_poly : PolyT extend := extend_numbered.toPolyT
 
 theorem weight_eq_count (s : Mask) : weight s = s.countP id := by
   induction s with
@@ -26,16 +31,24 @@ theorem weight_eq_count (s : Mask) : weight s = s.countP id := by
     cases b <;> simp [weight,ih]
     omega
 
-theorem weight_poly : PolyT weight := by
-  exact (PolyT.countP (f := fun (_ : Mask) b => b) (by fun_prop) PolyT.id').congr
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+def weight_numbered : PolyTWitness weight := by
+  exact (PolyTWitness.countP (f := fun (_ : Mask) b => b) (by numbered_fun) PolyTWitness.id').congr
     (fun s => (weight_eq_count s).symm)
+
+theorem weight_poly : PolyT weight := weight_numbered.toPolyT
 
 def selectKeys (p : Nat × List Mask) : List Mask := p.2.filter fun s => weight s ≤ p.1
 
-theorem selectKeys_poly : PolyT selectKeys := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+def selectKeys_numbered : PolyTWitness selectKeys := by
   unfold selectKeys
-  exact PolyT.filter (f := fun (p : Nat × List Mask) s => decide (weight s ≤ p.1))
-    (PolyT.decide_le (PolyT.comp weight_poly PolyT.id'.snd) (by fun_prop)) PolyT.id'.snd
+  exact PolyTWitness.filter (f := fun (p : Nat × List Mask) s => decide (weight s ≤ p.1))
+    (PolyTWitness.decide_le (PolyTWitness.comp weight_numbered PolyTWitness.id'.snd) (by numbered_fun)) PolyTWitness.id'.snd
+
+theorem selectKeys_poly : PolyT selectKeys := selectKeys_numbered.toPolyT
 
 def init (p : Input) : State := (p.2,p.1,[[]])
 def step (s : State) : State := (s.1,s.2.1.tail,extend s.2.2)
@@ -48,21 +61,34 @@ def machine : Stepped Input (List Mask) where
   step := step
   out := out
 
-theorem step_poly : PolyT step := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+def step_numbered : PolyTWitness step := by
   unfold step
-  exact PolyT.prodMk (by fun_prop) (PolyT.prodMk (by fun_prop) (PolyT.comp extend_poly PolyT.id'.snd.snd))
+  exact PolyTWitness.prodMk (by numbered_fun) (PolyTWitness.prodMk (by numbered_fun) (PolyTWitness.comp extend_numbered PolyTWitness.id'.snd.snd))
 
-theorem out_poly : PolyT out := by
+theorem step_poly : PolyT step := step_numbered.toPolyT
+
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+def out_numbered : PolyTWitness out := by
   unfold out
-  exact PolyT.cond' (PolyT.isEmpty (PolyT.id'.snd.fst : PolyT (fun s : State => s.2.1)))
-    (PolyT.some' (PolyT.comp (g := fun s : State => (s.1,s.2.2)) selectKeys_poly (by fun_prop))) (PolyT.const none)
+  exact PolyTWitness.cond' (PolyTWitness.isEmpty (PolyTWitness.id'.snd.fst : PolyTWitness (fun s : State => s.2.1)))
+    (PolyTWitness.some' (PolyTWitness.comp (g := fun s : State => (s.1,s.2.2)) selectKeys_numbered (by numbered_fun))) (PolyTWitness.const none)
 
-instance : IsPolyT machine where
+theorem out_poly : PolyT out := out_numbered.toPolyT
+
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+@[instance_reducible] def machine_numbered : IsPolyTWitness machine where
   enc := inferInstanceAs (Enc State)
   carried := inferInstanceAs (Carried State)
-  init := by change PolyT init; unfold init; fun_prop
-  step := step_poly
-  out := out_poly
+  init := PolyTWitness.prodMk (PolyTWitness.snd PolyTWitness.id')
+    (PolyTWitness.prodMk (PolyTWitness.fst PolyTWitness.id') (PolyTWitness.const [[]]))
+  step := step_numbered
+  out := out_numbered
+
+instance : IsPolyT machine := machine_numbered.toIsPolyT
 
 theorem wordCount (j : Nat) : (GIR.RobustRetrieval.words j).length = 2^j :=
   GIR.RobustRetrieval.words_length j

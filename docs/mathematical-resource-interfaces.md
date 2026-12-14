@@ -47,13 +47,12 @@ model count. The actual leaf, prepared counter, and sparsified counter
 are named `geographicLeaf`, `preparedCounter`, and `sparsifiedCounter`.
 Their computation and compiler certificates are unchanged apart from names.
 
-
 ## Reusing machine witnesses during elaboration
 
 `numbered_fun` composes certified closures over elaborated expressions.
 It indexes the imported and current declaration environment once per
 invocation, selecting public safe data-valued definitions with a named function in the
-result of their `NumberedPolyTWitness` type, including parameterized ones. No attribute
+result of their `PolyTWitness` type, including parameterized ones. No attribute
 registration or witness naming convention is needed. Private, partial,
 unsafe, axiomatic and explicitly noncomputable declarations are excluded
 from automatic global discovery. Local witnesses take precedence.
