@@ -4,7 +4,7 @@ from .policy import requires_kernel
 from .config import CONFIG_NAME, compatibility_key, load
 from lean_verification.replay_cache import file_hash
 
-TOOL_FILES = {"lean-toolchain", "lakefile.lean", "lake-manifest.json", ".gitignore", CONFIG_NAME}
+TOOL_FILES = {"lean-toolchain", "lakefile.lean", "lake-manifest.json", ".gitignore", CONFIG_NAME, "lean-release-lock.toml"}
 FROZEN = "docs/verification/frozen-acceptance-source-manifest.json"
 
 

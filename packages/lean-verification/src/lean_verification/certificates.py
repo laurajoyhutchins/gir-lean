@@ -6,6 +6,7 @@ must check its kind-specific identity, payload, and provenance.
 import json
 
 SCHEMA = 3
+RECEIPT_FILE = "receipt.json"
 
 
 def certificate(kind, subject, evidence):

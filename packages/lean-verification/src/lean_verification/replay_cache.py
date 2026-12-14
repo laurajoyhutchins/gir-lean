@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 
 from .graph import reachable
-from .certificates import certificate, valid_shape, decode_json, json_bytes, SCHEMA
+from .certificates import certificate, valid_shape, decode_json, json_bytes, SCHEMA, RECEIPT_FILE
 
 
 def digest(value):
@@ -142,14 +142,14 @@ class EvidenceBank:
         for bank in self.banks:
             entry = self.entry(key, bank)
             try:
-                path = entry / "receipt.json"
+                path = entry / RECEIPT_FILE
                 if entry.is_symlink() or path.is_symlink():
                     continue
                 meta = decode_json(path.read_bytes())
                 if not valid_receipt(meta, key, kind, name, required, allowed):
                     continue
                 files = meta["evidence"]["files"]
-                if set(p.name for p in entry.iterdir()) != set(files) | {"receipt.json"}:
+                if set(p.name for p in entry.iterdir()) != set(files) | {RECEIPT_FILE}:
                     continue
                 if any((entry / f).is_symlink() or not (entry / f).is_file()
                        for f in files):
@@ -174,7 +174,7 @@ class EvidenceBank:
             stage = Path(tmp) / "entry"
             stage.mkdir()
             for filename, payload in payloads.items():
-                if filename in {".", "..", "receipt.json"} or Path(filename).name != filename:
+                if filename in {".", "..", RECEIPT_FILE} or Path(filename).name != filename:
                     raise ValueError("invalid evidence payload name")
                 dest = stage / filename
                 if isinstance(payload, bytes):
@@ -184,7 +184,7 @@ class EvidenceBank:
                         raise ValueError("invalid evidence payload source")
                     shutil.copyfile(payload, dest)
             meta = receipt(key, kind, name, {f.name: file_hash(f) for f in stage.iterdir()})
-            atomic_json(stage / "receipt.json", meta)
+            atomic_json(stage / RECEIPT_FILE, meta)
             if target.is_symlink():
                 target.unlink()
             elif target.is_dir():

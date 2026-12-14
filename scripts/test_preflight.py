@@ -65,6 +65,7 @@ class PreflightTests(unittest.TestCase):
             path.write_text(".lake/\n" if name == ".gitignore" else "content")
         from girtools.config import CONFIG_PATH
         (self.root / "gir.toml").write_text(CONFIG_PATH.read_text())
+        (self.root / "lean-release-lock.toml").write_text("")
         build.git(self.root, "add", ".")
         actual = subprocess.check_output
         def invoke(args, *a, **kw):
