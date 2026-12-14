@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shutil
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -14,10 +15,15 @@ REPO = ENGINE.parent
 class GenericIntegration(unittest.TestCase):
     def test_independent_project(self):
         with TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            def run(*args, check=True):
+            workspace = Path(tmp)
+            root = workspace / 'project'
+            root.mkdir()
+            source = workspace / 'package'
+            shutil.copytree(REPO / 'packages/lean-verification', source, ignore=shutil.ignore_patterns('__pycache__', 'build', '*.egg-info', 'dist'))
+            installed = workspace / 'installed'
+            def run(*args, check=True, env=None):
                 result = subprocess.run(args, cwd=root, text=True, stdout=subprocess.PIPE,
-                                        stderr=subprocess.STDOUT)
+                                        stderr=subprocess.STDOUT, env=env)
                 if check and result.returncode:
                     self.fail(result.stdout)
                 return result
@@ -29,6 +35,17 @@ class GenericIntegration(unittest.TestCase):
                 run("git", "add", ".")
                 run("git", "-c", "user.name=Fixture", "-c",
                     "user.email=fixture@example.invalid", "commit", "-qm", "fixture")
+            # Build and install the package independently of GIR's import path.
+            run(sys.executable, "-m", "pip", "install", "--no-deps", "--no-build-isolation",
+                "--target", str(installed), str(source))
+            installed_env = dict(os.environ, PYTHONPATH=str(installed))
+            probe = run(sys.executable, "-c",
+                        "import lean_verification; print(lean_verification.__file__)",
+                        env=installed_env)
+            self.assertTrue(Path(probe.stdout.strip()).is_relative_to(installed))
+            self.assertTrue((installed / "lean_verification/lean/ReplayPlan.lean").is_file())
+            self.assertTrue((installed / "lean_verification/lean/ExternalImports.lean").is_file())
+            self.assertTrue((installed / "lean_verification/lean/Inspect.lean").is_file())
             run("git", "init", "-q")
             write(".gitignore", ".lake/\n")
             write("lean-toolchain", (REPO / "lean-toolchain").read_text())
@@ -43,8 +60,8 @@ class GenericIntegration(unittest.TestCase):
             commit()
             def qualify(label, mode="incremental", check=True):
                 output = root / ".lake" / (label + ".json")
-                result = run(sys.executable, str(ENGINE / "verify_lean.py"), "--root", str(root),
-                             mode, "--report", str(output), check=check)
+                result = run(sys.executable, "-m", "lean_verification", "--root", str(root),
+                             mode, "--report", str(output), check=check, env=installed_env)
                 print(label, result.stdout, flush=True)
                 if not check:
                     self.assertNotEqual(result.returncode, 0)

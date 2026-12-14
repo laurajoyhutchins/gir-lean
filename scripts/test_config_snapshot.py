@@ -7,8 +7,9 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
-from girtools import config, replay_cache
-from girtools.input_manifest import TOOL_FILES, FROZEN
+from girtools import config
+from lean_verification import replay_cache
+from girtools.input_manifest import TOOL_FILES, FROZEN, InputManifest
 
 
 class SnapshotConfigTests(unittest.TestCase):
@@ -36,7 +37,7 @@ class SnapshotConfigTests(unittest.TestCase):
                 return actual(args, **kwargs)
             with patch.object(replay_cache.subprocess, "check_output", side_effect=run):
                 def keys():
-                    return replay_cache.snapshot(project, modules, ["A"])
+                    return replay_cache.snapshot(project, modules, ["A"], manifest=InputManifest.capture(root))
                 first = keys()
                 changed = re.sub(r"(?m)^jobs = (\d+)$",
                                  lambda m: "jobs = " + str(1 if int(m[1]) != 1 else 2), original)

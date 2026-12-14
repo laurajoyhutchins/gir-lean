@@ -33,3 +33,6 @@ import GIRTests.DeferredFragment
 
 -- Independent execution-injection certificate, maintained outside the public facade.
 import GIR.Complexity.Composition.ExecutionFinalInjection
+
+-- Conventional machine correspondence: downstream theorem, independently qualified.
+import GIR.Complexity.Composition.BinaryTapeInterface

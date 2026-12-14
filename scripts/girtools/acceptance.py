@@ -4,7 +4,7 @@ import argparse
 from collections import Counter, defaultdict
 import csv
 import json
-from .graph import reachable, reverse_graph
+from lean_verification.graph import reachable, reverse_graph
 from pathlib import Path
 
 from .inspection import ACCEPTANCE_ROOTS as ROOTS, REQUIRED_ACCEPTANCE as REQUIRED

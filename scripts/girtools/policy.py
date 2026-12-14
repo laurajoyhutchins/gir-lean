@@ -17,10 +17,11 @@ PRESENTATION = {
 # Changes to the actual router fail closed; only its standalone test is exempt.
 ROUTER = {"scripts/test_qualification_scope.py"}
 INSPECTION_INPUTS = {
-    "scripts/girtools/lean/Inspect.lean", "scripts/girtools/inspection.py",
+    "packages/lean-verification/src/lean_verification/lean/Inspect.lean", "scripts/girtools/inspection.py",
     "scripts/girtools/acceptance.py", "scripts/inspect_proof.py",
     "scripts/test_declaration_closure.py", "scripts/test_statement_inventory.py",
     "scripts/test_acceptance_closure.py", "scripts/girtools/project.py",
+    "packages/lean-verification/src/lean_verification/inspection.py",
     "scripts/verify.py", "lakefile.lean",
 }
 WORKFLOWS = {".github/workflows/kernel.yml"}
@@ -199,6 +200,8 @@ def main():
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--reuse-merge", action="store_true",
                         help="on main push only: reuse an exact successful PR receipt")
+    parser.add_argument("--reuse-pr-update", action="store_true",
+                        help="reuse an exact successful receipt on a tree-identical PR branch update")
     args = parser.parse_args()
     mode = "full" if args.force else classify_mode(args.base, args.head)
     receipt = None
@@ -212,6 +215,12 @@ def main():
             # A direct push, squash, changed merge tree or missing evidence is
             # not an already-qualified merge. Re-anchor the baseline.
             mode = "full"
+    if args.reuse_pr_update and mode != "static":
+        from .receipts import find_pr_update_receipt
+        receipt = find_pr_update_receipt(args.base, args.head, mode)
+        if receipt:
+            print(f"Reusing exact branch-update qualification from run {receipt['run_id']}")
+            mode = "reused-pr"
     needed = mode in {"focused", "full"}
     value = "true" if needed else "false"
     reports = "true" if needed and (args.force or inspection_changed(args.base, args.head)) else "false"
@@ -221,7 +230,7 @@ def main():
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
             out.write(f"qualification_mode={mode}\nkernel_required={value}\ninspection_required={reports}\n")
-            if mode == "reused":
+            if mode in {"reused", "reused-pr"}:
                 out.write(f"receipt_run_id={receipt['run_id']}\nreceipt_attempt={receipt['attempt']}\n")
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:

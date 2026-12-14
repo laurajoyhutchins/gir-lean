@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 from . import boundaries, vendor
-from .replay_cache import digest
+from lean_verification.replay_cache import digest
 from .input_manifest import InputManifest, source_paths, hashes
 
 STATIC_TESTS = ("test_config.py", "test_config_snapshot.py", "test_project.py", "test_replay.py", "test_focused_targets.py",
