@@ -357,7 +357,8 @@ theorem ownedSum_observe (cap axis : Nat) (p : Poly) :
 theorem ownedSum_congr (cap axis : Nat) {p q : Poly} (h : PolyEq p q) :
     ownedSum cap axis p = ownedSum cap axis q := by
   rw [ownedSum_observe,ownedSum_observe]
-  exact h _
+  exact congrArg (classObserve (fun e => if owner cap e == some axis then 1 else 0))
+    ((coefficientClass_eq_iff p q).mpr h)
 
 
 #print axioms observe_insert
