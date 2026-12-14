@@ -74,7 +74,7 @@ theorem contractionTimeBound_poly : PB contractionTimeBound :=
 reachable-state and output-size charges, for the same actual run. -/
 theorem contraction_polynomial_in_dimensions_with_visits_of (w : IncrementBound) :
     let B := contractionBudget w.bound
-    
+
     (∀ E, contractionTimeBound E ≤ B E) ∧
     ∀ (p : Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask) E A V,
       p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →

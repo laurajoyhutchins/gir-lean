@@ -1,7 +1,7 @@
 import GIR.Complexity.Asymptotics.UniformResources
 import GIR.Complexity.Composition.PolyTContractCounter
 import GIR.Complexity.Parameters.UniformParameters
-import GIR.Complexity.Composition.PolyTResourceOptimizer
+import GIR.Complexity.Composition.ConstructiveResourceProfile
 
 namespace GIRTests
 
@@ -70,5 +70,19 @@ open GIR.Complexity.PolyTResourceOptimizer in
 example (w : ResourceWeights) :
     SublinearExponent (fun n => compiledExponentAt w n (resourceOptimalScale w n)) :=
   optimizedExponent_sublinear w
+
+-- A large coefficient must not inflate the computed contraction degree.
+example : (GIR.Complexity.PolyTContractionRun.contractionBudgetPolynomial
+    (PBWitness.const 1000000)).degree = 3 := by decide
+
+example : (GIR.Complexity.PolyTContractionRun.contractionBudgetPolynomial
+    (PBWitness.id'.mul PBWitness.id')).degree = 4 := by decide
+
+open GIR.Complexity.ConstructiveResourceProfile in
+example (p : Producers)
+    (w : GIR.Complexity.ConstructiveHost.Witness
+      (GIR.Complexity.PolyTContractCounter.wordCounter.mapOut
+        GIR.Complexity.ContractAnswer.answer)) :
+    (p.weights w).compilerOverheadDegree = w.overheadPolynomial.degree := rfl
 
 end GIRTests

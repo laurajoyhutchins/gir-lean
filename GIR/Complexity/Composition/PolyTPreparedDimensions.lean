@@ -185,7 +185,7 @@ theorem preparedCounter_polynomial_in_traversalDimensions_with_local_visits_of
     (w : IncrementBound) :
     let F := fullStorage (contractionBudget w.bound)
     let G := fullBudget (contractionBudget w.bound)
-    
+
     ∀ (p : Prepared) (c E A W V : Nat), p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →
       TraversalDimensions (encodePrepared p,c) E →
       A ≤ E → W ≤ E →
@@ -488,7 +488,7 @@ def preparedSpacePolynomial (w : IncrementBound) :
       ((PBWitness.const 40).mul PBWitness.id')).add (PBWitness.const 100))
 
 theorem preparedCounter_polynomial_in_dimensions_split_of (w : IncrementBound) :
-    
+
     ∀ (p : GIR.Geography.Prepared) (c E : Nat), p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →
       PhysicalDimensions (PolyTPreparationRun.encodePrepared p,c) E →
       (body PolyTContractionRun.machine).Runs (PolyTPreparationRun.encodePrepared p,c)
