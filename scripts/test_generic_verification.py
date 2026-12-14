@@ -158,7 +158,7 @@ manifest = InputManifest.capture(root)
 p = json.loads((root / ".lake/full/compiled-kernel-benchmark.json").read_text())
 recheck(root, root / ".lake/build/lib/lean", p["modules"], [], root,
         validate_inputs=manifest.validate_current,
-        build_provenance=p["cold_build_transaction"])
+        build_provenance=p["cold_build_transaction"], manifest=manifest)
 """, env=installed_env, check=False)
                 self.assertNotEqual(rejected.returncode, 0)
                 self.assertIn("compiled artifacts differ from cold build transaction", rejected.stdout)
