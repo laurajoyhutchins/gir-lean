@@ -219,7 +219,7 @@ theorem ConcreteDerivation.segment {a : Ambient} {m : Nat} {f : Formula}
     · simp only [List.length_cons,List.length_append,hxl,hyl,BranchTree.Tree.nodeCount]; omega
     · simp only [List.map_cons,List.map_append,List.sum_cons,List.sum_append,hxc,hyc]
       have hscore : score x = 0 := by simp [score,hx]
-      rw [hscore,Nat.zero_add,← DisjointBranch.count_children F p.1 H]
+      rw [hscore,Nat.zero_add,← branch_count_eq_sum F p.1 H]
     · have hdecrease := priority_mass_decrease hm hp
       intro y hy
       rcases List.mem_cons.mp hy with rfl | hy
