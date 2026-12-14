@@ -39,7 +39,8 @@ class GenericIntegration(unittest.TestCase):
             # Build and install the package independently of GIR's import path.
             run(sys.executable, "-m", "pip", "install", "--no-deps", "--no-build-isolation",
                 "--target", str(installed), str(source))
-            installed_env = dict(os.environ, PYTHONPATH=str(installed))
+            installed_env = dict(os.environ, PYTHONPATH=str(installed),
+                                 LEAN_VERIFICATION_CHECKER_THREADS="1")
             probe = run(sys.executable, "-c",
                         "import lean_verification; print(lean_verification.__file__)",
                         env=installed_env)
@@ -133,6 +134,7 @@ class GenericIntegration(unittest.TestCase):
             benchmark = json.loads((root / ".lake/full/compiled-kernel-benchmark.json").read_text())
             self.assertNotIn("error", benchmark)
             self.assertFalse(benchmark["acceptance_evidence"])
+            self.assertEqual(benchmark["checker_threads"], 1)
             self.assertEqual(benchmark["modules"], ["Example", "Example.Basic", "Example.Other"])
             self.assertEqual(benchmark["eligible_declarations"], 3)
             self.assertGreater(benchmark["kernel_check_wall_seconds"], 0)
@@ -142,6 +144,22 @@ class GenericIntegration(unittest.TestCase):
             provenance = benchmark["cold_build_transaction"]
             self.assertEqual(provenance["artifacts"], benchmark["artifacts"])
             self.assertEqual(len(provenance["build_log_sha256"]), 64)
+            # A real signal termination must be recorded as failure, not retried
+            # or confused with a mathematical rejection.
+            crash = run(sys.executable, "-c", """
+import os
+from pathlib import Path
+import sys
+from lean_verification.compiled import run_checker
+run_checker([sys.executable, "-c",
+             "import os, signal; print('diagnostic marker', flush=True); "
+             "os.kill(os.getpid(), signal.SIGSEGV)"],
+            cwd=Path.cwd(), env=os.environ)
+""", env=installed_env, check=False)
+            self.assertNotEqual(crash.returncode, 0)
+            self.assertIn("SIGSEGV", crash.stdout)
+            self.assertIn("threads=1", crash.stdout)
+            self.assertIn("diagnostic marker", crash.stdout)
             # Substitute a different, valid compiled object. The artifact
             # must be rejected before the native kernel checker is invoked.
             original = built.read_bytes()
