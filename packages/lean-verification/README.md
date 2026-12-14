@@ -1,7 +1,7 @@
 # Lean verification
 
-An independent Python package for incremental, receipt-backed Lean qualification.
-The runtime has no third-party Python dependencies. The current backend targets
+An independent Lake package and transitional Python host for incremental,
+receipt-backed Lean qualification. The host has no third-party Python dependencies. The current backend targets
 Lean 4.36's compiled module format and standard Lake package layouts.
 
 Install locally: `python -m pip install ./packages/lean-verification`.
@@ -25,3 +25,23 @@ filesystem, Lake or hashing implementation. Evidence banks must be trusted.
 GIR-specific policy, hosted authorization, and complexity extraction live
 outside this package. The live watcher remains part of the GIR integration
 for now. Unsupported Lake configurations and nonstandard axioms fail closed.
+
+## Native migration
+
+Build the native qualification core (Lean 4.36.0):
+
+```sh
+cd packages/lean-verification
+lake build
+printf '%s\n' '{"required":["A","B"],"receipts":["A"]}' | .lake/build/bin/lean-verification-plan
+```
+
+The same Lean source serves the native executable and the current host's
+interpreted planner. The native protocol also accepts `topological`,
+`invalidate`, and `receipt` operations. Graph ordering is checked, and
+invalidation has kernel-checked preservation and edge-propagation lemmas.
+The typed receipt checker handles metadata only; actual file digests remain
+an IO obligation. CI compares these operations with the Python reference.
+The Python host still owns input capture, hashing, Lake/process orchestration,
+artifact storage, scheduler and live watch. Do not use the native planner as
+an independent end-to-end qualifier until those layers are migrated.
