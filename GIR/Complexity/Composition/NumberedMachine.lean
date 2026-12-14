@@ -7,10 +7,10 @@ No executable transition is obtained from a choice of a propositional witness. -
 namespace GIR.Complexity.ConstructiveHost
 open Groundwork GIR.Contract.V1
 
-def concreteContractionNumbered : IsPolyTWitness PolyTContractionRun.machine :=
+@[instance_reducible] def concreteContractionNumbered : IsPolyTWitness PolyTContractionRun.machine :=
   PolyTContractionRun.contraction_numbered PolyTAssignmentFactors.assignmentStep_numbered
 
-def concreteDenseNumbered : IsPolyTWitness PolyTLeafRun.preparedCounter :=
+@[instance_reducible] def concreteDenseNumbered : IsPolyTWitness PolyTLeafRun.preparedCounter :=
   PolyTDenseTraversal.body_numbered PolyTContractionRun.machine concreteContractionNumbered
 
 /-- The actual assignment compiler supplies the local mass allowance.
@@ -67,10 +67,10 @@ theorem concreteGeographicLeaf_subexponential (C : Nat) :
       originalVariableCount leafInputBase :=
   (concreteGeographicLeafWitness C).toUniform
 
-def concreteLeafNumbered : IsPolyTWitness PolyTLeafRun.geographicLeaf :=
+@[instance_reducible] def concreteLeafNumbered : IsPolyTWitness PolyTLeafRun.geographicLeaf :=
   PolyTLeafRun.concreteLeaf_numbered concreteDenseNumbered
 
-def concreteWordCounterNumbered : IsPolyTWitness PolyTContractCounter.wordCounter :=
+@[instance_reducible] def concreteWordCounterNumbered : IsPolyTWitness PolyTContractCounter.wordCounter :=
   assembleWordCounter (PolyTDFS.concreteCounter_numbered concreteLeafNumbered)
 
 /-- The complete numbered program, with no remaining compiler argument. -/
