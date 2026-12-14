@@ -175,6 +175,25 @@ class LiveVerifier:
         return stable_capture(self.root, self.environment)
 
     def prepare(self, snapshot):
+        native = native_executable()
+        if native is not None:
+            # Stage the exact captured bytes outside both Git worktrees.
+            with tempfile.TemporaryDirectory(prefix="lean-live-snapshot-") as tmp:
+                stage = Path(tmp).resolve()
+                for name, (_, data) in snapshot.files.items():
+                    path = stage / name
+                    if not path.is_relative_to(stage) or ".." in Path(name).parts:
+                        raise ValueError("invalid live snapshot path")
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(data)
+                revision = native_call(native, dict(operation="live-prepare", root=str(self.root),
+                    directory=self.directory.relative_to(self.root).as_posix(),
+                    stage=str(stage), head=snapshot.head, snapshot=snapshot.key,
+                    files=snapshot.manifest))
+            checked = capture(self.workspace, snapshot.environment)
+            if checked.manifest != snapshot.manifest or checked.head != revision:
+                raise ValueError("private snapshot differs from captured sources")
+            return revision
         self.directory.mkdir(parents=True, exist_ok=True)
         if not self.workspace.exists():
             git(self.root, "worktree", "add", "--detach", str(self.workspace), snapshot.head)
@@ -210,6 +229,11 @@ class LiveVerifier:
 
     def prepare_dependencies(self):
         """One private dependency copy per lockfile; never mutate source packages."""
+        native = native_executable()
+        if native is not None:
+            native_call(native, dict(operation="live-dependencies", root=str(self.root),
+                directory=self.directory.relative_to(self.root).as_posix()))
+            return
         manifest = self.workspace / "lake-manifest.json"
         identity = digest(manifest.read_bytes())
         destination = self.workspace / ".lake/packages"

@@ -35,6 +35,50 @@ def trace(graph):
 
 
 class NativeCore(unittest.TestCase):
+    def test_native_live_workspace_isolation(self):
+        from lean_verification.live import stable_capture
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / "source"
+            root.mkdir()
+            def git(*args):
+                return subprocess.check_output(["git", "-C", str(root), *args])
+            git("init", "-q")
+            (root / ".gitignore").write_text(".lake/\n")
+            (root / "A.lean").write_text("def a := 1\n")
+            (root / "lake-manifest.json").write_text('{"packages":[]}')
+            git("add", ".")
+            git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                "commit", "-qm", "base")
+            (root / "A.lean").write_text("def a := 2\n")
+            snapshot = stable_capture(root, {"lean": "test"})
+            stage = Path(tmp) / "stage"
+            stage.mkdir()
+            for name, (_, data) in snapshot.files.items():
+                (stage / name).write_bytes(data)
+            request = dict(operation="live-prepare", root=str(root),
+                           directory=".lake/private", stage=str(stage),
+                           head=snapshot.head, snapshot=snapshot.key, files=snapshot.manifest)
+            call(dict(request, directory="outside"), ok=False)
+            self.assertFalse((root / "outside").exists())
+            revision = call(request)
+            workspace = root / ".lake/private/worktree"
+            self.assertEqual((workspace / "A.lean").read_text(), "def a := 2\n")
+            self.assertEqual(git("rev-parse", "HEAD").decode().strip(), snapshot.head)
+            self.assertNotEqual(revision, snapshot.head)
+            self.assertIn(b"def a := 2", git("diff"))
+            dep = dict(operation="live-dependencies", root=str(root), directory=".lake/private")
+            self.assertEqual(call(dep), "prepared")
+            self.assertEqual(call(dep), "reused")
+            # Rejected redirected worktree and modified staged data.
+            redirected = root / ".lake/redirected"
+            redirected.mkdir()
+            (redirected / "worktree").symlink_to(root, target_is_directory=True)
+            call(dict(request, directory=".lake/redirected"), ok=False)
+            (stage / "A.lean").write_text("tampered")
+            call(request, ok=False)
+            self.assertEqual((workspace / "A.lean").read_text(), "def a := 2\n")
+            self.assertEqual((root / "A.lean").read_text(), "def a := 2\n")
+
     def test_native_live_policy(self):
         for same in (False, True):
             for evidence in (False, True):

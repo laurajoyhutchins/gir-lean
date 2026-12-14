@@ -148,3 +148,14 @@ polling loop remain in the transitional host, rather than duplicate unsafe
 workspace operations in a second runtime. Native-backed live tests exercise
 edits, failed checks, evidence mutation and lock contention. No hosted
 qualification receipt is issued by a local watcher.
+
+### Native private worktree preparation
+
+The selected native backend now validates staged snapshot hashes and prepares
+only a canonical detached private Git worktree under .lake. It checks repository
+identity before reset/clean, rejects redirected destinations, copies captured
+bytes and executable modes, and rehashes the copied sources before committing.
+The host independently captures the resulting manifest before invoking checks.
+Private Lake dependency copies are staged in the native backend and reused by
+lockfile identity. The caller still owns stable source-byte capture, the
+exclusive OS lock and continuous polling; these are not claimed migrated.

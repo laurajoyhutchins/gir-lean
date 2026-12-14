@@ -1019,6 +1019,169 @@ def writeLiveState (path : System.FilePath) (data : Json) : IO Unit := do
   finally
     removeEntry stage
 
+/-! Private worktree preparation. The caller holds the exclusive live lock
+and supplies stable captured bytes. All destructive Git operations are
+restricted to the designated, canonical detached private worktree. -/
+
+private def filePresent (path : System.FilePath) : IO Bool := do
+  try
+    let _ ← path.symlinkMetadata
+    return true
+  catch _ => return false
+
+private def canonicalDirectory (path : System.FilePath) : IO Unit := do
+  requireType path .dir
+  unless (← IO.FS.realPath path) == path do
+    throw (IO.userError s!"redirected live directory: {path}")
+
+private def ensureDirectories (root : System.FilePath) (parts : List String) :
+    IO System.FilePath := do
+  canonicalDirectory root
+  let mut current := root
+  for part in parts do
+    unless safeRelative part && !(part.contains '/') do
+      throw (IO.userError "invalid live directory component")
+    current := current / part
+    unless ← filePresent current do IO.FS.createDir current
+    canonicalDirectory current
+  return current
+
+private def liveSourcePath (name : String) : Bool :=
+  safeRelative name && !(name.splitOn "/").contains ".git" &&
+    !(name.startsWith ".lake/") && name != ".lake"
+
+private def privateDirectory (root : System.FilePath) (relative : String) :
+    IO System.FilePath := do
+  unless safeRelative relative && relative.startsWith ".lake/" &&
+      !(relative.splitOn "/").contains ".git" do
+    throw (IO.userError "live directory must be private to .lake")
+  ensureDirectories root (relative.splitOn "/")
+
+private def verifyWorkspace (root workspace : System.FilePath) : IO Unit := do
+  canonicalDirectory root
+  canonicalDirectory workspace
+  let top ← gitOutput workspace #["rev-parse", "--show-toplevel"]
+  let original ← gitOutput root #["rev-parse", "--show-toplevel"]
+  let common ← gitOutput root #["rev-parse", "--path-format=absolute", "--git-common-dir"]
+  let privateCommon ← gitOutput workspace #["rev-parse", "--path-format=absolute", "--git-common-dir"]
+  let originalGit ← gitOutput root #["rev-parse", "--absolute-git-dir"]
+  let privateGit ← gitOutput workspace #["rev-parse", "--absolute-git-dir"]
+  let branch ← gitOutput workspace #["rev-parse", "--abbrev-ref", "HEAD"]
+  unless original == root.toString ++ "\n" && top == workspace.toString ++ "\n" &&
+      root != workspace && common == privateCommon && originalGit != privateGit &&
+      branch == "HEAD\n" do
+    throw (IO.userError "live verification workspace identity mismatch")
+
+private def gitMutation (root : System.FilePath) (args : Array String) : IO Unit := do
+  let _ ← gitOutput root (#["-c", "core.hooksPath=/dev/null"] ++ args)
+
+private def checkedDestination (workspace : System.FilePath) (name : String) :
+    IO System.FilePath := do
+  unless liveSourcePath name do throw (IO.userError "invalid live source path")
+  let parts := name.splitOn "/"
+  let parent ← ensureDirectories workspace (parts.take (parts.length - 1))
+  let target := parent / (parts.getLastD "")
+  if ← filePresent target then
+    requireType target .file
+    unless (← IO.FS.realPath target) == target do
+      throw (IO.userError "redirected live destination")
+  return target
+
+/-- Prepare the private detached checkout from a staged captured snapshot.
+Verify all staged digests before resetting it, then verify copied bytes
+before committing. The original source checkout is never reset or cleaned. -/
+def prepareLiveSnapshot (j : Json) : IO Json := do
+  let root : System.FilePath := ⟨← field j "root"⟩
+  let relative ← field j "directory"
+  let stage : System.FilePath := ⟨← field j "stage"⟩
+  let head ← field j "head"
+  let snapshot ← field j "snapshot"
+  unless validRevision head && isDigest snapshot do
+    throw (IO.userError "invalid live snapshot identity")
+  canonicalDirectory root
+  canonicalDirectory stage
+  let files ← checked ((j.getObjVal? "files").bind Json.getObj?)
+  let mut rows := []
+  for (name, record) in files.toList do
+    let mode ← field record "mode"
+    let hash ← field record "sha256"
+    unless liveSourcePath name && ["100644", "100755"].contains mode &&
+        isDigest hash do throw (IO.userError "invalid live file record")
+    rows := (name, mode, hash) :: rows
+  let hashes ← captureHashes stage (rows.map fun (n, _, _) => n)
+  for (name, _, hash) in rows do
+    unless (← field hashes name) == hash do
+      throw (IO.userError "captured snapshot bytes changed")
+  let directory ← privateDirectory root relative
+  let workspace := directory / "worktree"
+  unless ← filePresent workspace do
+    gitMutation root #["worktree", "add", "--detach", workspace.toString, head]
+  verifyWorkspace root workspace
+  gitMutation workspace #["reset", "--hard", head]
+  gitMutation workspace #["clean", "-fd"]
+  let tracked := nulFields (← gitOutput workspace #["ls-files", "-z"])
+  let selected := Std.HashSet.ofList (rows.map fun (n, _, _) => n)
+  for name in tracked do
+    unless liveSourcePath name do throw (IO.userError "unsupported private index path")
+    unless selected.contains name do
+      let target ← checkedDestination workspace name
+      IO.FS.removeFile target
+  for (name, mode, _) in rows do
+    let target ← checkedDestination workspace name
+    copyPayload (stage / name) target
+    let _ ← runUtility "chmod" #[if mode == "100755" then "755" else "644", "--", target.toString]
+  let copied ← captureHashes workspace (rows.map fun (n, _, _) => n)
+  for (name, _, hash) in rows do
+    unless (← field copied name) == hash do throw (IO.userError "private snapshot copy mismatch")
+  gitMutation workspace #["add", "-A"]
+  let changes ← gitOutput workspace #["diff", "--cached", "--name-only", "-z"]
+  unless changes.isEmpty do
+    gitMutation workspace #["-c", "user.name=Lean local verifier",
+      "-c", "user.email=verification@example.invalid", "-c", "commit.gpgsign=false",
+      "commit", "-qm", "Local verification snapshot " ++ snapshot]
+  let result ← gitOutput workspace #["rev-parse", "HEAD"]
+  return toJson (String.ofList (result.toList.filter (· != '\n')))
+
+/-- Prepare a private dependency copy per lockfile, never mutate the
+original package cache. A failed copy cannot advance its lock marker. -/
+def prepareLiveDependencies (j : Json) : IO Json := do
+  let root : System.FilePath := ⟨← field j "root"⟩
+  let relative ← field j "directory"
+  let directory ← privateDirectory root relative
+  let workspace := directory / "worktree"
+  verifyWorkspace root workspace
+  let manifest := workspace / "lake-manifest.json"
+  let identity ← fileDigest manifest
+  let lakeDir ← ensureDirectories workspace [".lake"]
+  let destination := lakeDir / "packages"
+  let marker := directory / "dependency-lock"
+  if ← filePresent destination then
+    canonicalDirectory destination
+    if ← filePresent marker then
+      requireType marker .file
+      if (← IO.FS.readFile marker) == identity then return toJson "reused"
+  let source := root / ".lake/packages"
+  let lock ← checked (Json.parse (← IO.FS.readFile manifest))
+  let packages ← checked ((lock.getObjVal? "packages").bind Json.getArr?)
+  if ← filePresent source then
+    canonicalDirectory source
+    let temp ← runUtility "mktemp" #["-d", "--", (lakeDir / "packages-XXXXXXXX").toString]
+    let stage : System.FilePath := ⟨String.ofList (temp.toList.reverse.dropWhile (· == '\n') |>.reverse)⟩
+    try
+      let copied := stage / "packages"
+      let _ ← runUtility "cp" #["-a", "--", source.toString, copied.toString]
+      canonicalDirectory copied
+      removeEntry destination
+      IO.FS.rename copied destination
+    finally removeEntry stage
+  else
+    unless packages.isEmpty do
+      throw (IO.userError "prepare the pinned Lake dependencies in the working repository first")
+    unless ← filePresent destination do IO.FS.createDir destination
+  if ← filePresent marker then requireType marker .file
+  IO.FS.writeFile marker identity
+  return toJson "prepared"
+
 def dispatchIO (j : Json) : IO Json := do
   let op := (j.getObjVal? "operation").bind Json.getStr?
   match op with
@@ -1071,6 +1234,8 @@ def dispatchIO (j : Json) : IO Json := do
   | .ok "live-state" =>
     writeLiveState ⟨← field j "path"⟩ (← checked (j.getObjVal? "data"))
     return toJson true
+  | .ok "live-prepare" => prepareLiveSnapshot j
+  | .ok "live-dependencies" => prepareLiveDependencies j
   | .ok "hash" => return toJson (← fileDigest ⟨← field j "path"⟩)
   | _ => checked (dispatch j)
 
