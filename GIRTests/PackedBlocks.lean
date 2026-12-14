@@ -1,4 +1,4 @@
-import GIR.Algebra.PackedAllocatedBlocks
+import GIR.Algebra.PackedIndexedChunks
 
 open GIR.Algebra.PackedInteger
 namespace GIRTests.PackedBlocks
@@ -10,6 +10,9 @@ namespace GIRTests.PackedBlocks
 #check collapseAllocated_numbered
 #check blockPassAllocated_numbered
 #check blockPassAllocated_eq
+#check indexedChunks_eq
+#check indexedChunks_numbered
+#check boundedBlockPass_numbered
 
 def signedDigits (n seed : Nat) : List Int :=
   (List.range n).map fun i => Int.ofNat (((i*7919+seed*104729)%65537)%41)-20
@@ -35,6 +38,8 @@ def run : IO Unit := do
           (fun block => chunks stride (guardRadix c) block)
         if a > 0 && blockPassAllocated c (List.replicate stride 0) catalog != blockPass c stride ds then
           throw (IO.userError s!"allocated pass mismatch {c}, {a}, {t}")
+        if a > 0 && boundedBlockPass c stride ds != blockPass c stride ds then
+          throw (IO.userError s!"indexed pass mismatch {c}, {a}, {t}")
         reductions := reductions+1
         digits := digits+n
       if a < 4 then
