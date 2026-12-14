@@ -317,6 +317,15 @@ theorem program_prefix_space {M : Stepped Word Word} (w : Witness M)
 
 end Lower
 
+/-- Report both conservative whole-run and reusable workspace allowances.
+The latter depends only on L and S. -/
+def workspaceCells {M : Stepped Word Word} (w : Witness M) (L S : Nat) : Nat :=
+  ((program w).stackMax+1)*workspace w (L+S)
+
+def workspaceProfile {M : Stepped Word Word} (w : Witness M) (L T S : Nat) :
+    CompiledStackSpace.ComplexityProfile × Nat :=
+  (CompiledStackSpace.profile w L T S,workspaceCells w L S)
+
 #print axioms program_prefix_space
 
 #print axioms host_output_peak
