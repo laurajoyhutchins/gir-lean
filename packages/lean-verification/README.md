@@ -5,12 +5,11 @@ receipt-backed Lean qualification. The host has no third-party Python dependenci
 Lean 4.36's compiled module format and standard Lake package layouts.
 
 Install locally: `python -m pip install ./packages/lean-verification`.
-A project supplies a tracked `lean-verification.json` describing its libraries
-and Lake build targets, alongside its toolchain pin and Lake lockfile.
-
-```json
-{"libraries":[{"source_dir":".","globs":["Example.lean","Example/**/*.lean"]}],"targets":["Example"]}
-```
+The project supplies its tracked Lake configuration, toolchain pin and Lake
+lockfile. No separate verifier configuration is required. The typed
+`LakeWorkspace` library resolves the actual root libraries and local imports
+without materializing dependencies. Both verification entry points enforce
+complete tracked Lean source coverage and a strict option policy.
 
 `lean-verify --root /path/to/project incremental --report .lake/report.json`
 checks all registered sources, exact external dependencies, and transitive axioms.
@@ -69,8 +68,8 @@ lake build
 printf '%s\n' '{"required":["A","B"],"receipts":["A"]}' | .lake/build/bin/lean-verification-plan
 ```
 
-The same Lean source serves the native executable and the current host's
-interpreted planner. The native protocol also accepts `topological`,
+The importable Lake workspace library serves the native executable and the
+transitional host's interpreted bridge. JSON is an export format, not a workspace input. The native protocol also accepts `topological`,
 `invalidate`, and `receipt` operations. Graph ordering is checked, and
 invalidation has kernel-checked preservation and edge-propagation lemmas.
 The typed receipt checker handles metadata only; actual file digests remain
@@ -228,13 +227,13 @@ lake build
 ```
 
 The compiled executable implements the complete qualification transaction for
-standard dependency-free Lake projects. It validates explicit library globs
-and safe options, captures the actual pinned runtime and tracked inputs,
+standard dependency-free Lake projects. It consumes typed Lake modules directly,
+validates safe options, captures the actual pinned runtime and tracked inputs,
 constructs a dependency graph from checked source bytes, runs isolated replay,
 checks the existing transitive axiom auditor, re-observes inputs, and publishes
 qualified evidence. Full mode also runs standalone Lake acceptance and never
 reuses receipts. Cold/warm/edit/full and bad-axiom/hidden-source tests invoke
-the binary directly. Only simple path globs (*, ?, **) are supported. External
+the binary directly without any parallel verifier configuration. External
 packages and GIR-specific policy still require the hybrid entry point. The
 new autonomous runtime uses a distinct content identity context and a private
 native bank: historical host receipts are not silently rekeyed or pruned.

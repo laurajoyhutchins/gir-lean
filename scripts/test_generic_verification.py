@@ -35,8 +35,6 @@ class GenericIntegration(unittest.TestCase):
                 "import Lake\nopen Lake DSL\npackage fixture\n"
                 "lean_lib Example where\n  leanOptions := #[⟨\u0060warningAsError, true⟩]\n")
             (root / "Example.lean").write_text("theorem example_identity : 1 = 1 := rfl\n")
-            (root / "lean-verification.json").write_text(json.dumps({
-                "libraries": [{"globs": ["Example.lean"]}], "targets": ["Example"]}))
             run("lake", "update")
             commit()
 
@@ -107,6 +105,8 @@ class GenericIntegration(unittest.TestCase):
                         env=installed_env)
             self.assertTrue(Path(probe.stdout.strip()).is_relative_to(installed))
             self.assertTrue((installed / "lean_verification/lean/ReplayPlan.lean").is_file())
+            self.assertTrue((installed / "lean_verification/lean/LakeWorkspace.lean").is_file())
+            self.assertTrue((installed / "lean_verification/lean/WorkspaceExport.lean").is_file())
             self.assertTrue((installed / "lean_verification/lean/ExternalImports.lean").is_file())
             self.assertTrue((installed / "lean_verification/lean/Inspect.lean").is_file())
             run("git", "init", "-q")
@@ -116,9 +116,6 @@ class GenericIntegration(unittest.TestCase):
             write("Example.lean", "import Example.Basic\nimport Example.Other\ntheorem example_identity : f 1 = 2 := rfl\n")
             write("Example/Basic.lean", "def f (n : Nat) := n + 1\n")
             write("Example/Other.lean", "theorem other_identity : 3 = 3 := rfl\n")
-            config = {"libraries": [{"source_dir": ".", "globs": ["Example.lean", "Example/**/*.lean"]}],
-                      "targets": ["Example"]}
-            write("lean-verification.json", json.dumps(config))
             run("lake", "update")
             commit()
             # Exercise native discovery without constructing the Python catalog.

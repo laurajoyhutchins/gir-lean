@@ -110,7 +110,7 @@ jobs:
       - name: Detect changed workspace discovery
         id: workspace
         run: |
-          if git diff --quiet HEAD^1 HEAD -- packages/lean-verification/src/lean_verification/workspace.py packages/lean-verification/src/lean_verification/lean/LakeWorkspace.lean scripts/girtools/project.py scripts/girtools/gir_adapter.py scripts/verify.py lakefile.lean lake-manifest.json; then
+          if git diff --quiet HEAD^1 HEAD -- packages/lean-verification/src/lean_verification/workspace.py packages/lean-verification/src/lean_verification/lean/LakeWorkspace.lean packages/lean-verification/src/lean_verification/lean/WorkspaceExport.lean packages/lean-verification/src/lean_verification/lean_helper.py packages/lean-verification/src/lean_verification/generic_adapter.py scripts/girtools/project.py scripts/girtools/gir_adapter.py scripts/verify.py lakefile.lean lake-manifest.json; then
             echo 'changed=false' >> "$GITHUB_OUTPUT"
           else
             echo 'changed=true' >> "$GITHUB_OUTPUT"

@@ -1,5 +1,6 @@
 """Consume the native Lake workspace inventory, without reconstructing it."""
 import json
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -33,7 +34,9 @@ class ResolvedWorkspace(ModuleCatalog):
         self.actual_options = {}
         seen_sources = set()
         libraries = [row["name"] for row in workspace["libraries"]]
-        if not libraries or len(libraries) != len(set(libraries)):
+        valid_name = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*").fullmatch
+        if (not libraries or len(libraries) != len(set(libraries))
+                or not all(valid_name(name) for name in libraries)):
             raise ValueError("empty or ambiguous Lake library inventory")
         self.targets = tuple(sorted(libraries))
 
@@ -47,6 +50,8 @@ class ResolvedWorkspace(ModuleCatalog):
             name, owner = row["name"], row["library"]
             if name in self.modules:
                 raise ValueError("ambiguous Lake module: " + name)
+            if not valid_name(name) or name.split('.')[0] in {'Init', 'Lean', 'Std', 'Lake'}:
+                raise ValueError("unsupported local module name: " + name)
             if owner not in libraries:
                 raise ValueError("unknown Lake library: " + owner)
             source, source_root = local_path(row["source"]), local_path(row["source_root"])

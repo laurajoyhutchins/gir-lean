@@ -11,7 +11,6 @@ import subprocess
 import tempfile
 
 from .graph import reachable
-from .resources import lean_command
 from .certificates import certificate, valid_shape, decode_json, json_bytes, SCHEMA, RECEIPT_FILE
 
 

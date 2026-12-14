@@ -218,7 +218,7 @@ class ReplayTests(unittest.TestCase):
                 modules[name] = SimpleNamespace(path=path, source_root=root,
                                                 options=(), imports=imports)
             for name in ("lean-toolchain", "lakefile.lean", "lake-manifest.json",
-                         ".gitignore", "lean-verification.json"):
+                         ".gitignore"):
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text("")
