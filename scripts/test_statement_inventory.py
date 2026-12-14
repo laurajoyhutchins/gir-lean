@@ -185,6 +185,8 @@ def alias (p : Parameters) := nested p
 def projected (p : Parameters) := p.payload.2
 opaque opaqueUse : Parameters → Nat
 def unknown (p : Parameters) : Nat := if p.flag then opaqueUse p else p.n
+def widthGuard (p : Nat × List Unit) : Nat := if p.1 < p.2.length then 0 else p.2.length
+def prepCurrent (n : Nat) := widthGuard (n, width n)
 end Probe
 """,
             }
@@ -240,6 +242,9 @@ end Probe
             for branch in ("guard", "then"):
                 self.assertEqual(demand("prep", branch)["materializers"], [])
                 self.assertFalse(demand("prep", branch)["truncated"])
+            self.assertIn("List.replicate", demand("prepCurrent", "guard")["materializers"])
+            self.assertIn("List.replicate", demand("prepCurrent", "else")["materializers"])
+            self.assertEqual(demand("prepCurrent", "then")["materializers"], [])
             target_header, target_rows = collect(("DemandConsumer",))
             self.assertEqual(target_header["targets"], ["DemandConsumer"])
             self.assertNotIn("width", target_rows)
