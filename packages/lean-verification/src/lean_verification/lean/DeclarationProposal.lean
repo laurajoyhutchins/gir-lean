@@ -27,6 +27,8 @@ def proposeDeclarations (group : Array Name) : MetaM Json := do
       unless ← isDefEq (← inferType original) (← inferType terms[i]!) do
         throwError "incompatible declaration telescope"
     let (value, type, args, captures) ← proposeOpen terms
+    if (type.getUsedConstants ++ value.getUsedConstants).any group.contains then
+      throwError "shared declaration depends on an original"
     let candidate := `_consolidationProbe.shared
     if env.contains candidate then throwError "probe name already exists"
     let decl : Declaration ← if ← isProp type then
@@ -38,9 +40,11 @@ def proposeDeclarations (group : Array Name) : MetaM Json := do
     let mut scratch := checked
     let mut wrappers : Array String := #[]
     for i in [:group.size] do
-      let replacement ← mkLambdaFVars xs (mkAppN value args[i]!)
+      let wrapper ← mkLambdaFVars xs (mkAppN (mkConst candidate) args[i]!)
+      if wrapper.getUsedConstants.any group.contains then
+        throwError "replacement depends on an original"
       let lhs := mkConst group[i]!
-      let eqType ← mkEq lhs replacement
+      let eqType ← withEnv scratch do mkEq lhs wrapper
       let proof ← mkEqRefl lhs
       let name := Name.num `_consolidationProbe.specialization i
       if scratch.contains name then throwError "probe name already exists"
@@ -48,7 +52,6 @@ def proposeDeclarations (group : Array Name) : MetaM Json := do
         name, levelParams := [], type := eqType, value := proof }) none
         | throwError "kernel rejected specialization of {group[i]!}"
       scratch := next
-      let wrapper ← mkLambdaFVars xs (mkAppN (mkConst candidate) args[i]!)
       -- Pretty-print using the scratch environment so the helper is resolved.
       let rendered ← withEnv scratch do ppExpr wrapper
       wrappers := wrappers.push rendered.pretty
