@@ -26,10 +26,10 @@ def sumCore {f : β → δ} {g : γ → δ} (hf : PolyTWitness f) (hg : PolyTWit
   let hP := hf.runsSeparate
   let hQ := hg.runsSeparate
   -- the tag true stands for inr, so g's fragment Q is the branch of the label true
-  refine PolyTWitness.ofDeferred ((DeferredFrag.ofFrag unconsF).seq (DeferredFrag.branch PolyT.tagHead Q P)) (t := fun n => (2 * n + 6) + (t n + q n + 1))
+  refine PolyTWitness.ofDeferred ((DeferredFrag.ofCodedFrag unconsF (fun _ => LabelCode.unconsCode)).seq (DeferredFrag.branch PolyT.tagHead Q P)) (t := fun n => (2 * n + 6) + (t n + q n + 1))
     (s := fun n => u n + v n) ?_ (hf.outputPolynomial.add hg.outputPolynomial) (fun x M A B N => ?_) (fun x => ?_)
   · exact (((PBWitness.const 2).mul PBWitness.id').add (PBWitness.const 6)).add ((htp.add hqp).add (PBWitness.const 1))
-  · simp only [P,Q,DeferredFrag.force_seq, DeferredFrag.force_ofFrag, DeferredFrag.force_branch]
+  · simp only [P,Q,DeferredFrag.force_seq, DeferredFrag.force_ofCodedFrag, DeferredFrag.force_branch]
     cases x with
     | inl y =>
       have hl : len (Sum.inl y : β ⊕ γ) = len y + 3 := by simp [len, wd, Enc.toV, TM.code]
@@ -68,7 +68,9 @@ def sumCore {f : β → δ} {g : γ → δ} (hf : PolyTWitness f) (hg : PolyTWit
       omega
 
 def listSplit_poly : PolyTWitness (PolyT.listSplit : List β → Unit ⊕ β × List β) := by
-  refine PolyTWitness.of (Frag.branch PolyT.nilHead (PolyT.tagF true) (PolyT.tagF false)) (t := fun n => 2 * n + 9 + 1) (s := fun n => n + 3)
+  refine PolyTWitness.ofCoded (Frag.branch PolyT.nilHead (PolyT.tagF true) (PolyT.tagF false))
+    (fun _ => LabelCode.sum LabelCode.unit (LabelCode.sum
+      (LabelCode.sum LabelCode.unit LabelCode.consCode) (LabelCode.sum LabelCode.unit LabelCode.consCode))) (t := fun n => 2 * n + 9 + 1) (s := fun n => n + 3)
     ?_ ?_ (fun l M A B N => ?_) (fun l => ?_)
   · exact (((PBWitness.const 2).mul PBWitness.id').add (PBWitness.const 9)).add (PBWitness.const 1)
   · exact PBWitness.id'.add (PBWitness.const 3)
