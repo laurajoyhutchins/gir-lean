@@ -137,3 +137,14 @@ sum, max and fixed scaling, retaining the largest upper order. This is a
 source-level classification, not a new kernel theorem about the speed of
 convergence and not a tight lower bound. The prepared and compiled time
 exponents are different; the space exponent does not include DFS visits.
+
+### Separate local visit and allocation allowances
+
+The prepared typed-step envelope now uses the actual linear allocation
+allowance 2E+1 and local/outer visit allowance E. The quadratic conversion
+from physical to traversal dimensions remains a storage premise, not a
+multiplier of the local color and assignment visit counts. The contraction
+step charge is at most 4(E+1)^2, then the four actual cursor layers yield
+8(E+1)^6 rather than 40372(E+1)^8. This tightens the time envelope for the
+same counter without asserting a measured speedup or changing space.
+The degree t in the rate report follows the Lean declaration automatically.

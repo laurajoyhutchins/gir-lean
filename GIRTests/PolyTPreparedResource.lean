@@ -23,5 +23,7 @@ private def check (p : Prepared) (c fuel : Nat) : IO Unit := do
 example (p : PreparedOutput) (b : Budget) :
     totalBudget p b = choiceBudget p (axisBudget p (choiceBudget p (maskBudget p b))) := rfl
 
-example : preparedTimeDegree = 8 := rfl
-example : preparedTimeCoefficient = 40372 := rfl
+example : preparedTimeDegree = 6 := rfl
+example : preparedTimeCoefficient = 8 := rfl
+
+example (E : Nat) : preparedTimeBound E ≤ 8*(E+1)^6 := preparedTimeBound_le E
