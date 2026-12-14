@@ -97,6 +97,9 @@ class ComplexityPolicyTests(unittest.TestCase):
         self.assertIn("max(keyExponent(n),t*dimensionExponent(C,m,n))", profile["typed_time_rate"])
         self.assertIn("b*dimensionExponent(C,m,n)", profile["typed_state_size_rate"])
         self.assertEqual(profile["asymptotic_upper_rate"]["order"], "O(log(s)/s)")
+        self.assertEqual(profile["asymptotic_upper_rate"]["selector"], "monotone binary search")
+        self.assertEqual(profile["asymptotic_upper_rate"]["budget_formula"],
+                         "4+8*universalK(4*s^5)*(log2(s^5)+1)")
         self.assertEqual(profile["asymptotic_upper_rate"]["input_size_order"],
                          "O((log log n)^(6/5) / (log n)^(1/10))")
         self.assertEqual(profile["asymptotic_upper_rate"]["dominant_upper_envelope_components"],

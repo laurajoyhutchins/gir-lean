@@ -426,7 +426,7 @@ theorem padding_arithmetic_weighted (n K W P L R : Nat) (hK : 0 < K)
   have h3 := Nat.mul_le_mul_right L hr
   have h4 := Nat.mul_le_mul_right (K^2) (Nat.div_mul_le_self (P+L-1) L)
   have he1 : K*(K*P) = K^2*P := by rw [Nat.pow_succ,Nat.pow_one,Nat.mul_assoc]
-  have he2 : K*(3*((n+K-1)/K)+3*K*T) =
+  have he2 : K*(3*((n+K-1)/K)+K*W) =
       3*(K*((n+K-1)/K))+K^2*W := by
     rw [Nat.mul_add,Nat.pow_succ,Nat.pow_one]; ac_rfl
   rw [he1,he2] at h1
@@ -442,8 +442,8 @@ theorem padding_arithmetic (n K T P L R : Nat) (hK : 0 < K)
     (hr : R ≤ ((P+L-1)/L)*K^2) :
     R*L ≤ 3*n + (3*K+3*K^2*T+K^2*L) := by
   have h := padding_arithmetic_weighted n K (3*T) P L R hK
-    (by simpa only [Nat.mul_assoc,Nat.mul_left_comm] using hp) hr
-  simpa only [Nat.mul_assoc,Nat.mul_left_comm] using h
+    (by simpa only [Nat.mul_assoc,Nat.mul_comm,Nat.mul_left_comm] using hp) hr
+  simpa only [Nat.mul_assoc,Nat.mul_comm,Nat.mul_left_comm] using h
 
 /-- The exact global packet gate passes once padding slack is absorbed. -/
 theorem global_budget_of_padding (n d a b : Nat) (p : Placement)
@@ -561,8 +561,8 @@ theorem mem_incidentTypeCover (A : List Address) (v : Address) (T : List Address
       have hy := hA y (by simp)
       cases ys with
       | nil =>
-        simp only [List.mem_cons,List.mem_nil_iff,or_false] at hv
-        rcases hv with rfl | rfl <;>
+        have hv' : v = x ∨ v = y := by simpa using hv
+        rcases hv' with rfl | rfl <;>
           simp [incidentTypeCover,List.mem_map,List.mem_flatMap,hx,hy]
       | cons z zs =>
         have hz := hA z (by simp)
@@ -571,8 +571,8 @@ theorem mem_incidentTypeCover (A : List Address) (v : Address) (T : List Address
           simp only [List.length_cons] at hT
           omega
         subst zs
-        simp only [List.mem_cons,List.mem_nil_iff,or_false] at hv
-        rcases hv with rfl | rfl | rfl <;>
+        have hv' : v = x ∨ v = y ∨ v = z := by simpa using hv
+        rcases hv' with rfl | rfl | rfl <;>
           simp [incidentTypeCover,List.mem_map,List.mem_flatMap,hx,hy,hz]
 
 /-- The sum of the multiplicities of a single address over occurring
@@ -603,7 +603,11 @@ theorem occurring_type_weight_bound (g u n : Nat) (rows : List (List Nat))
     obtain ⟨hk,hvT⟩ := List.mem_filter.mp hT
     exact mem_incidentTypeCover _ _ _ (hrow T hk).1 (hrow T hk).2
       (of_decide_eq_true hvT)
-  have hn : incident.Nodup := (List.filter_sublist _ _).nodup (dedup_nodup _)
+  have hn0 : keys.Nodup := dedup_nodup _
+  have hs : incident <+ keys := by
+    unfold incident
+    apply List.filter_sublist
+  have hn : incident.Nodup := hs.nodup hn0
   have hlength := hn.length_le_of_subset hsubset
   rw [incidentTypeCover_length,addressUniverse_length] at hlength
   have he : (keys.map weight).sum = (incident.map weight).sum := by
@@ -614,7 +618,9 @@ theorem occurring_type_weight_bound (g u n : Nat) (rows : List (List Nat))
     intro T _
     by_cases hm : v ∈ T
     · simp [hm]
-    · simp only [decide_eq_false_iff_not.mpr hm,Bool.false_eq_true,if_false]
+    · have hf : decide (v ∈ T) = false := by simp [hm]
+      simp only [hf,Bool.false_eq_true,if_false]
+      change T.countP (· == v) = 0
       apply List.countP_eq_zero.mpr
       intro a ha
       have hne : a ≠ v := fun h => hm (h ▸ ha)

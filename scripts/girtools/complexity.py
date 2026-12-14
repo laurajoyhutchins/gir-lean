@@ -103,6 +103,11 @@ example (E : Nat) :
     preparedTimeBound E ≤ preparedTimeCoefficient*(E+1)^preparedTimeDegree :=
   preparedTimeBound_le E
 #eval IO.println s!"GIR_PREPARED_RESOURCE {preparedTimeCoefficient} {preparedTimeDegree} {traversalLayers.length}"
+example : Monotone placementSlackExponent := placementSlackExponent_mono
+example (L : Nat) :
+    BudgetBracket placementSlackExponent L (budgetSearch placementSlackExponent L) ∧
+      (budgetSearch placementSlackExponent L).2 = (budgetSearch placementSlackExponent L).1+1 :=
+  budgetSearch_spec placementSlackExponent placementSlackExponent_mono L
 example (S : Nat) : ∃ N : Nat, ∀ n ≥ N, S ≤ scheduleScale n :=
   scheduleScale_eventually_ge S
 example (n : Nat) (h : 2*placementSlackExponent 3 ≤ (n+2).log2) :
@@ -241,7 +246,10 @@ def effective_rate_profile(samples, density, time_degree):
         "asymptotic_upper_rate": {
             "status": "derived_from_reviewed_primitive_orders",
             "scale": "s = largest admissible scale in [3,log2(n+2)], fallback 3",
-            "logarithmic_budget": "2*(5+10*universalK(4*s^5)*(log2(s^5)+1)) <= log2(n+2)",
+            "logarithmic_budget": "2*placementSlackExponent(s) <= log2(n+2)",
+            "budget_formula": "4+8*universalK(4*s^5)*(log2(s^5)+1)",
+            "selector": "monotone binary search",
+            "selector_rounds": "floor(log2(L))+1; L=floor(log2(n+2))",
             "input_size_order": "O((log log n)^(6/5) / (log n)^(1/10))",
             "order": order,
             "dominant_upper_envelope_components": sorted(dominant),

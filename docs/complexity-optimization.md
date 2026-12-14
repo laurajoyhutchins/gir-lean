@@ -180,16 +180,18 @@ compiled step costs still charge workspace through the compiler envelope.
 The generic bounded selector maximizes the admissible scale using the
 same logarithmic resource budget used by the placement-slack theorem:
 
-    B(s) = 5 + 10*universalK(4*s^5)*(log2(s^5)+1)
+    B(s) = 4 + 8*universalK(4*s^5)*(log2(s^5)+1)
     2*B(s) <= log2(n+2)
 
-Only the logarithmic range is scanned. The fixed minimum of 3 preserves
-validity when no candidate at least 3 is feasible. Once the minimum fits,
-the selected scale satisfies the budget, giving placement slack at most
-sqrt(n+2). Every fixed scale eventually becomes feasible. No root degree
-or asymptotic estimate is used in the selector. The logarithmic scan is
-chosen for simple compiler reuse and does not assume monotonicity of the
-budget. Its polynomial compiler certificate charges the actual scan.
+The budget is monotone, and the selector bisects the logarithmic input
+range. Its lower endpoint is feasible or the zero sentinel, and its
+exclusive upper endpoint bounds all feasible candidates. With
+L = floor(log2(n+2)), floor(log2(L))+1 rounds suffice for an interval of
+width one; the compiler retains only the interval endpoints. The fixed
+minimum of 3 preserves validity when no candidate at least 3 is feasible.
+Once the minimum fits, the selected scale satisfies the budget, giving
+placement slack at most sqrt(n+2). Every fixed scale eventually becomes
+feasible. No root degree or asymptotic estimate is used in the selector.
 
 Since B(s) = Theta(s^10*(log s)^2), the derived scale is eventually
 Theta((log n/(log log n)^2)^(1/10)), and the principal normalized upper
@@ -197,3 +199,22 @@ order is O((log log n)^(6/5)/(log n)^(1/10)). This quantitative order is
 a reviewed mathematical derivation, not a separate kernel theorem or a
 runtime measurement. The minimum-scale fallback may apply far beyond
 ordinary input sizes. The replacement is a candidate pending qualification.
+
+### Address-local padding
+
+For a fixed variable address v, only predicate types containing v can
+contribute to the weighted reader load. They are covered by putting v in
+one of the at most three positions, giving at most 1+2K+3K^2 types
+instead of the entire cubic type universe. Keeping the per-type weight
+in the existing load proof yields the sufficient preparation threshold
+
+    3K + 3K^2(1+2K+3K^2) + K^2 databaseSizeRun(k),
+
+where K=g^(2k). The preparation branch and its compiler use this actual
+threshold. For K>=2 and g>=2, the resulting scheme slack is at most
+16K^4, compared with the former 17K^5. Therefore the selector consumes
+the logarithmic bound 4+8k*(floor(log2(g))+1) instead of
+5+10k*(floor(log2(g))+1). The uniform asymptotic order stays the same;
+the dominant logarithmic allowance is reduced by about 20%.
+The old balance receipt remains a consequence of the same weighted
+load proof. All new Lean proofs still require qualification.

@@ -1,4 +1,5 @@
 import GIR.RobustRetrieval.AdviceBound
+import Mathlib.Order.Monotone.Basic
 
 /-! Bounded binary search over a monotone logarithmic resource budget.
 The lower endpoint zero is a sentinel; the upper endpoint is exclusive. -/

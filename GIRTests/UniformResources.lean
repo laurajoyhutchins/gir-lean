@@ -1,5 +1,6 @@
 import GIR.Complexity.Asymptotics.UniformResources
 import GIR.Complexity.Composition.PolyTContractCounter
+import GIR.Complexity.Parameters.UniformParameters
 
 namespace GIRTests
 
@@ -37,5 +38,12 @@ example (n : Nat) (h : 2*placementSlackExponent 3 ≤ (n+2).log2) :
   scheduleScale_admissible n h
 example (S : Nat) : ∃ N : Nat, ∀ n ≥ N, S ≤ scheduleScale n :=
   scheduleScale_eventually_ge S
+
+-- The actual tightened threshold, not a separate reporting estimate.
+example (g k : Nat) (hg : 2 ≤ g) (hK : 2 ≤ g^(2*k)) :
+    GIR.Geography.schemeSlack g k ≤ 16*(g^(2*k))^4 :=
+  schemeSlack_le_colorPower g k hg hK
+example : placementSlackExponent 3 = 38698352644 := by decide
+example : budgetSearchRounds 1000000 = 20 := by decide
 
 end GIRTests

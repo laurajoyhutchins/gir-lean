@@ -357,8 +357,11 @@ allowance \(5(\lfloor\log_2s\rfloor+1)+2\) for \(4r\).
 The traversal has at most twice the number of prefix nodes.
 \item A cluster contains at most \(\lfloor N/r\rfloor+\mathrm{slack}\)
 variables. The placement slack satisfies
-\(\mathrm{slack}\le 17(r^{2k})^5\le A(n)\), using
-\(k\le5120s^{15}\). Thus each cluster width is at most \(J_C(n)\),
+\(\mathrm{slack}\le16(r^{2k})^4\le A(n)\).
+For a fixed variable address only incident predicate types contribute:
+the width-three type cover has size at most \(1+2K+3K^2\) for
+\(K=r^{2k}\). The weighted reader-load inequality and the actual
+preparation threshold therefore require a fourth, not fifth, power of \(K\). Thus each cluster width is at most \(J_C(n)\),
 and its assignment cursor visits at most \(2^{4J_C(n)}\) nodes
 including return visits.
 \item For \(i<2k\), every dense table satisfies

@@ -151,11 +151,13 @@ theorem indexed_pair_load_bound (g u : Nat) (rows : List (List Nat)) (v w : Addr
         (fun z => z.1.countP (fun j => vertexColor g u j == v))).sum ≤
       ((rows.zipIdx).map (fun z => z.1.countP (fun j => vertexColor g u j == v))).sum +
       3*g^u*(rows.map (predType g u)).eraseDups.length := by
-  apply indexed_pair_load_weighted g u rows v w hg (3*(rows.map (predType g u)).eraseDups.length)
-  apply sum_cap
-  intro T hT
-  obtain ⟨row,hrow,rfl⟩ := List.mem_map.mp (List.mem_eraseDups.mp hT)
-  exact Nat.le_trans List.countP_le_length (by rw [pred_type_length]; exact hr row hrow)
+  have h := indexed_pair_load_weighted g u rows v w hg
+    (3*(rows.map (predType g u)).eraseDups.length) (by
+      apply sum_cap
+      intro T hT
+      obtain ⟨row,hrow,rfl⟩ := List.mem_map.mp (List.mem_eraseDups.mp hT)
+      exact Nat.le_trans List.countP_le_length (by rw [pred_type_length]; exact hr row hrow))
+  simpa only [Nat.mul_assoc,Nat.mul_comm,Nat.mul_left_comm] using h
 
 
 private theorem vertex_get (g u n j : Nat) (hj : j < n) :
@@ -299,7 +301,7 @@ theorem edge_pair_load_bound (g u n : Nat) (rows : List (List Nat)) (v w : Addre
       obtain ⟨row,hrow,rfl⟩ := List.mem_map.mp (List.mem_eraseDups.mp hT)
       exact Nat.le_trans List.countP_le_length (by rw [pred_type_length]; exact hr row hrow))
     hv hd
-  simpa only [Nat.mul_assoc,Nat.mul_left_comm] using h
+  simpa only [Nat.mul_assoc,Nat.mul_comm,Nat.mul_left_comm] using h
 
 
 /-- The allocator preserves the incidence list, regardless of capacity. -/
@@ -375,7 +377,7 @@ theorem place_peak_bound (g k n : Nat) (rows : List (List Nat)) (hg : 0 < g)
       simp at hh
       exact Nat.le_trans List.countP_le_length (by rw [pred_type_length]; exact hh.1.1))
   dsimp only at h ⊢
-  simpa only [Nat.mul_assoc,Nat.mul_left_comm] using h
+  simpa only [Nat.mul_assoc,Nat.mul_comm,Nat.mul_left_comm] using h
 
 example : (edges [[0,1],[1,0]]).countP (fun e => e.2 == 0) = 2 := by decide
 #eval balanceOK 4 [[0,1],[1,2],[2,3],[3,0]]
