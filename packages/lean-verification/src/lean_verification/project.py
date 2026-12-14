@@ -1,41 +1,48 @@
-"""Canonical logical module inventory using the pinned Lean parser."""
+"""Canonical logical module inventory and Lean import-header parsing."""
 from dataclasses import dataclass, replace
 from pathlib import Path
 import json
 import subprocess
-from .graph import reachable
 
 
-def inspect_headers(sources):
-    """Batch header parsing through one Lean implementation, native or interpreted."""
-    from .replay_cache import native_executable
-    from .resources import lean_command
-    from .certificates import decode_json
+def inspect_headers(sources, *, root=None):
+    """Batch the pinned Lean grammar; there is no Python import parser."""
+    from .replay_cache import native_executable, native_call
     if not sources:
         return {}
     native = native_executable()
-    planner = Path(__file__).resolve().parent / "lean/ReplayPlan.lean"
-    command = [str(native)] if native is not None else lean_command(
-        "-DwarningAsError=true", "--run", str(planner), threads=1)
-    request = dict(operation="header-details",
-                   sources=[dict(name=name, source=source) for name, source in sources.items()])
-    result = subprocess.run(command, input=json.dumps(request) + "\n", text=True,
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    if result.returncode:
-        raise ValueError("Lean header inspection failed: " + result.stderr + result.stdout)
-    headers = decode_json(result.stdout)
-    if (not isinstance(headers, dict) or set(headers) != set(sources)
-            or any(not isinstance(row, dict) or set(row) != {"imports", "umbrella"}
-                   or type(row["umbrella"]) is not bool or not isinstance(row["imports"], list)
-                   or any(not isinstance(n, str) or not n for n in row["imports"])
-                   for row in headers.values())):
+    if native is None:
+        from .lean_helper import helper_command
+        helper = Path(__file__).resolve().parent / "lean/WorkspaceExport.lean"
+        with helper_command(helper, "header-details", root=root) as (command, env):
+            result = subprocess.run(command, cwd=root, env=env,
+                                    input=json.dumps(sources) + "\n", text=True,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if result.returncode:
+            raise ValueError("invalid Lean import header: " + result.stderr + result.stdout)
+        headers = json.loads(result.stdout)
+    else:
+        try:
+            headers = native_call(native, dict(operation="header-details",
+                sources=[dict(name=name, source=source) for name, source in sources.items()]))
+        except subprocess.CalledProcessError as exc:
+            raise ValueError("invalid Lean import header") from exc
+    if set(headers) != set(sources):
+        raise RuntimeError("native import header coverage mismatch")
+    if any(not isinstance(row, dict) or set(row) != {"imports", "umbrella"}
+           or type(row["umbrella"]) is not bool or not isinstance(row["imports"], list)
+           or any(not isinstance(n, str) or not n for n in row["imports"])
+           for row in headers.values()):
         raise ValueError("invalid Lean header inventory")
     return headers
 
 
+def parse_headers(sources, *, root=None):
+    return {name: tuple(row["imports"]) for name, row in inspect_headers(sources, root=root).items()}
+
+
 def imports(source):
-    """Convenience for individual callers; bulk callers use inspect_headers."""
-    return iter(inspect_headers({"Source": source})["Source"]["imports"])
+    return iter(parse_headers({"source": source})["source"])
 
 
 def module_name(path, source_root=None):
@@ -69,7 +76,7 @@ class ModuleCatalog:
     def load_imports(self):
         """Read captured bytes once and parse all headers in a single native call."""
         sources = {name: self.read_source(module.path) for name, module in self.modules.items()}
-        self.header_details = inspect_headers(sources)
+        self.header_details = inspect_headers(sources, root=self.root)
         self.modules = {name: replace(module, imports=tuple(self.header_details[name]["imports"]))
                         for name, module in self.modules.items()}
 

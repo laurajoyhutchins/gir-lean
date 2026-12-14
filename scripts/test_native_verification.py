@@ -57,9 +57,6 @@ class NativeCore(unittest.TestCase):
             write("Example.lean", "import Example.Basic\nimport Example.Other\ntheorem answer : f 1 = 2 := rfl\n")
             write("Example/Basic.lean", "def f (n : Nat) := n + 1\n")
             write("Example/Other.lean", "theorem other : True := trivial\n")
-            write("lean-verification.json", json.dumps({"libraries": [
-                {"source_dir": ".", "globs": ["Example.lean", "Example/**/*.lean"]}],
-                "targets": ["Example"]}))
             run("lake", "update")
             commit()
             def qualify(mode="incremental"):
@@ -259,7 +256,7 @@ class NativeCore(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             paths = ["lean-toolchain", "lakefile.toml", "lake-manifest.json",
-                     "lean-verification.json", "A.lean", "é😀.txt"]
+                     "A.lean", "é😀.txt"]
             for p in paths:
                 (root / p).write_text(p)
             env = {"runtime": ["é😀\n\t\"\\", 1760000000000000123, -10, None, True, False]}

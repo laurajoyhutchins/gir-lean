@@ -5,12 +5,11 @@ receipt-backed Lean qualification. The host has no third-party Python dependenci
 Lean 4.36's compiled module format and standard Lake package layouts.
 
 Install locally: `python -m pip install ./packages/lean-verification`.
-A project supplies a tracked `lean-verification.json` describing its libraries
-and Lake build targets, alongside its toolchain pin and Lake lockfile.
-
-```json
-{"libraries":[{"source_dir":".","globs":["Example.lean","Example/**/*.lean"]}],"targets":["Example"]}
-```
+The project supplies its tracked Lake configuration, toolchain pin and Lake
+lockfile. No separate verifier configuration is required. The typed
+`LakeWorkspace` library resolves the actual root libraries and local imports
+without materializing dependencies. Both verification entry points enforce
+complete tracked Lean source coverage and a strict option policy.
 
 `lean-verify --root /path/to/project incremental --report .lake/report.json`
 checks all registered sources, exact external dependencies, and transitive axioms.
@@ -26,6 +25,39 @@ GIR-specific policy, hosted authorization, and complexity extraction live
 outside this package. The live watcher remains part of the GIR integration
 for now. Unsupported Lake configurations and nonstandard axioms fail closed.
 
+## Single-compilation qualification
+
+For a pinned workspace whose Lake module inventory and compiler options match
+the qualification policy, the opt-in transaction is:
+
+```sh
+lean-verify --root /path/to/project full --qualify-compilation \
+  --log-dir .lake/qualification-logs --report .lake/qualification.json
+```
+
+GIR exposes the same flag through `python3 scripts/verify.py full`.
+Use a clean checkout with an empty local `.lake/build` (move a warm
+build aside explicitly; the verifier never deletes it). External artifacts
+are prepared and checked before the local compile and may not change during
+qualification. The local Lake build disables the artifact cache; the build
+log, resolved module scope, generated setup files/options, and all expected
+local Lean artifacts are captured. The captured artifacts are isolated for
+the mandatory transitive axiom audit and project-specific fixture/report
+checks. Source and external input identities and the isolated object inventory
+are revalidated before evidence publication.
+
+The transaction trusts the pinned Lake scheduler, Lean executable and kernel,
+host filesystem and runner isolation, as does the source replay path. It is
+not a proof of source-to-object correspondence for arbitrary externally
+supplied objects. It never accepts a prebuilt local artifact or a warm local
+build as freshly compiled. The compilation evidence namespace is distinct
+from independent source-replay receipts. No source module is re-elaborated
+after the successful local Lake compilation in this mode.
+
+This mode is deliberately not yet the hosted main-branch acceptance default.
+The real workspace and negative integration checks must qualify before the
+old double-compilation path is retired.
+
 ## Native migration
 
 Build the native qualification core (Lean 4.36.0):
@@ -36,8 +68,8 @@ lake build
 printf '%s\n' '{"required":["A","B"],"receipts":["A"]}' | .lake/build/bin/lean-verification-plan
 ```
 
-The same Lean source serves the native executable and the current host's
-interpreted planner. The native protocol also accepts `topological`,
+The importable Lake workspace library serves the native executable and the
+transitional host's interpreted bridge. JSON is an export format, not a workspace input. The native protocol also accepts `topological`,
 `invalidate`, and `receipt` operations. Graph ordering is checked, and
 invalidation has kernel-checked preservation and edge-propagation lemmas.
 The typed receipt checker handles metadata only; actual file digests remain
@@ -195,13 +227,13 @@ lake build
 ```
 
 The compiled executable implements the complete qualification transaction for
-standard dependency-free Lake projects. It validates explicit library globs
-and safe options, captures the actual pinned runtime and tracked inputs,
+standard dependency-free Lake projects. It consumes typed Lake modules directly,
+validates safe options, captures the actual pinned runtime and tracked inputs,
 constructs a dependency graph from checked source bytes, runs isolated replay,
 checks the existing transitive axiom auditor, re-observes inputs, and publishes
 qualified evidence. Full mode also runs standalone Lake acceptance and never
 reuses receipts. Cold/warm/edit/full and bad-axiom/hidden-source tests invoke
-the binary directly. Only simple path globs (*, ?, **) are supported. External
+the binary directly without any parallel verifier configuration. External
 packages and GIR-specific policy still require the hybrid entry point. The
 new autonomous runtime uses a distinct content identity context and a private
 native bank: historical host receipts are not silently rekeyed or pruned.
@@ -222,7 +254,6 @@ cache reuse or hosted promotion.
 Native replay is opt-in until the integrated targeted checks qualify. The native
 and reference evidence readers use the same canonical schema; superseded
 schemas are cache misses rather than alternate trust paths.
-
 
 ## Advisory consolidation discovery
 
@@ -345,20 +376,11 @@ still require end-to-end qualification.
 
 ### Canonical import inspection
 
-The project catalog and focused-target selection use one Lean header parser,
-`LeanVerification.parseHeaders`, through the native verification executable.
-Without a configured executable, the same source is interpreted with the
-pinned Lean toolchain; there is no Python grammar fallback. The old
-`headers` operation projects import names from this same parser, while
-`header-details` also identifies conservative import-only roots.
-
-Header-only classification follows Lean's actual parser position, rather
-than stripping comments or guessing from regular expressions. Module mode,
-prelude, documentation commands, and other body commands do not qualify as
-ordinary import-only roots. Focused selection reuses the catalog's parsed
-headers; deleted-import checks inspect other tracked files in one batch.
-Reordered imports cannot be treated as an additive-only root change.
-
-The operation does not elaborate sources or certify that they compile.
-The interpreter path may be slower than a configured native executable;
-build and select the current native verifier for repeated inspection.
+Extend the existing LakeWorkspace.inspectHeader operation, not a separate parser.
+Workspace inventory carries import-only classification directly. Standalone
+header queries use the same shared Lean operation through WorkspaceExport
+or the native verifier. Module mode, prelude and body commands are not
+ordinary import-only roots. Focused selection reuses Lake's parsed headers.
+Direct Lake-compilation qualification is retained; structural observation
+currently instruments replay only and refuses the combined option rather
+than launching a second compilation.

@@ -152,6 +152,41 @@ class ReplayTests(unittest.TestCase):
             self.assertEqual(report["modules"]["B"]["status"], "different-bytes")
             self.assertEqual(report["modules"]["D"]["status"], "missing-primary")
 
+    def test_compilation_transaction_requires_exact_setup_and_build_coverage(self):
+        import json
+        from lean_verification.compiled import capture_compilation
+        from lean_verification.replay_cache import file_hash
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            build = root / "build"
+            objects = build / "lib/lean"
+            objects.mkdir(parents=True)
+            artifact = objects / "A.olean"
+            artifact.write_bytes(b"synthetic object")
+            log = root / "build.log"
+            log.write_text("Built A (2ms)\n")
+            setup = build / "A.setup.json"
+            options = {"warningAsError": True}
+            setup.write_text(json.dumps({"name": "A", "options": options}))
+            manifest = SimpleNamespace(source_key="source", tool_key="tool",
+                                       validate_current=lambda: None)
+            modules = {"A": SimpleNamespace(options=("-DwarningAsError=true",))}
+            result = capture_compilation(build, modules, manifest, log, build_timings(log))
+            self.assertEqual(result["artifacts"], {"A.olean": file_hash(artifact)})
+            self.assertEqual(result["setups"]["A"]["sha256"], file_hash(setup))
+            with self.assertRaisesRegex(ValueError, "did not report compiling"):
+                capture_compilation(build, modules, manifest, log, {})
+            setup.write_text(json.dumps({"name": "A", "options": {}}))
+            with self.assertRaisesRegex(ValueError, "actual Lake setup options differ"):
+                capture_compilation(build, modules, manifest, log, build_timings(log))
+            setup.unlink()
+            with self.assertRaisesRegex(ValueError, "incomplete Lake module setup coverage"):
+                capture_compilation(build, modules, manifest, log, build_timings(log))
+            setup.write_text(json.dumps({"name": "A", "options": options}))
+            (objects / "Extra.olean").write_bytes(b"unexpected")
+            with self.assertRaisesRegex(ValueError, "compiled module inventory mismatch"):
+                capture_compilation(build, modules, manifest, log, build_timings(log))
+
     def test_fixture_selection(self):
         self.assertEqual(len(select_fixtures()), 2)
         self.assertEqual(len(select_fixtures({"GIRTests"})), 2)
@@ -183,7 +218,7 @@ class ReplayTests(unittest.TestCase):
                 modules[name] = SimpleNamespace(path=path, source_root=root,
                                                 options=(), imports=imports)
             for name in ("lean-toolchain", "lakefile.lean", "lake-manifest.json",
-                         ".gitignore", "lean-verification.json"):
+                         ".gitignore"):
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text("")

@@ -1,6 +1,7 @@
-"""Experimental compiled-artifact kernel check; never qualification evidence."""
+"""Cold compilation provenance and independent diagnostic artifact rechecking."""
 import json
 import os
+import signal
 from pathlib import Path
 import subprocess
 import tempfile
@@ -8,6 +9,40 @@ import time
 
 from .replay_cache import artifact_files, file_hash
 from .resources import effective_cpu_capacity
+
+
+def checker_environment(env=None):
+    """Conservative native replay concurrency, independently of source replay."""
+    env = dict(os.environ if env is None else env)
+    # The pinned native checker schedules modules with IO.asTask. A serial
+    # default isolates the intermittent multithreaded crash observed in CI.
+    # Parallel experiments must opt in explicitly and respect the CPU budget.
+    threads = int(env.get("LEAN_VERIFICATION_CHECKER_THREADS", "1"))
+    if not 1 <= threads <= effective_cpu_capacity(environ=env):
+        raise ValueError("native checker thread request exceeds effective CPU capacity")
+    env["LEAN_NUM_THREADS"] = str(threads)
+    return env
+
+
+def run_checker(command, *, cwd, env):
+    """Keep the failed native process's diagnostic, without retrying or accepting it."""
+    env = checker_environment(env)
+    started = time.monotonic()
+    result = subprocess.run(command, cwd=cwd, env=env, check=False, text=True,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            errors="replace")
+    elapsed = time.monotonic() - started
+    if result.returncode:
+        if result.returncode < 0:
+            reason = signal.Signals(-result.returncode).name
+        else:
+            reason = f"exit {result.returncode}"
+        raise RuntimeError(
+            f"native checker failed ({reason}, threads={env['LEAN_NUM_THREADS']}, "
+            f"command={command!r}):\n{result.stdout[-16000:]}"
+        )
+    return elapsed, result.stdout
+
 
 
 def inventory(root, modules):
@@ -41,6 +76,39 @@ def capture_build(root, modules, manifest, log, built):
     return {"source_key": manifest.source_key, "tool_key": manifest.tool_key,
             "build_log_sha256": file_hash(log),
             "artifacts": inventory(root, modules)}
+
+
+def capture_compilation(root, modules, manifest, log, built):
+    """Observed compilation evidence under the pinned Lake/Lean trust model.
+
+    Cold local outputs, no remote local-object cache, and a trusted workspace
+    are preconditions enforced by the caller. The actual generated setup
+    files must match the resolved module names and options.
+    """
+    root = Path(root)
+    if root.resolve() != root or not root.is_dir():
+        raise ValueError("redirected local compilation directory")
+    objects = root / "lib/lean"
+    if objects.resolve() != objects:
+        raise ValueError("redirected local compilation objects")
+    observed = {}
+    for path in root.rglob("*.setup.json"):
+        if path.is_symlink() or path.resolve() != path:
+            raise ValueError("redirected Lake module setup")
+        data = json.loads(path.read_text())
+        name = data.get("name")
+        if name not in modules or name in observed:
+            raise ValueError("unexpected or duplicate Lake module setup: " + str(name))
+        options = sorted("-D" + key + "=" + json.dumps(value, ensure_ascii=False)
+                         for key, value in data["options"].items())
+        if options != sorted(modules[name].options):
+            raise ValueError("actual Lake setup options differ: " + name)
+        observed[name] = {"path": path.relative_to(root).as_posix(), "sha256": file_hash(path)}
+    if observed.keys() != modules.keys():
+        raise ValueError("incomplete Lake module setup coverage")
+    evidence = capture_build(objects, modules, manifest, log, built)
+    evidence["setups"] = observed
+    return evidence
 
 
 def recheck(root, local_objects, modules, checked_paths, sysroot, *, validate_inputs,
@@ -88,13 +156,11 @@ def recheck(root, local_objects, modules, checked_paths, sysroot, *, validate_in
     # A top-level prefix reduces the native checker's repeated path scans.
     # Its observed module set must still be exactly the requested inventory.
     prefixes = sorted({name.split(".")[0] for name in names})
-    check_started = time.monotonic()
-    result = subprocess.run([checker, "--verbose", *prefixes], cwd=root, env=env,
-                            check=True, text=True, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT)
-    check_seconds = time.monotonic() - check_started
+    checker_env = checker_environment(env)
+    check_seconds, stdout = run_checker([checker, "--verbose", *prefixes],
+                                        cwd=root, env=checker_env)
     checked = [line.removeprefix("replaying ").strip()
-               for line in result.stdout.splitlines() if line.startswith("replaying ")]
+               for line in stdout.splitlines() if line.startswith("replaying ")]
     if sorted(checked) != names:
         raise ValueError("native kernel checker reported a different module inventory")
     if inventory(local_objects, names) != before:
@@ -107,6 +173,7 @@ def recheck(root, local_objects, modules, checked_paths, sysroot, *, validate_in
         "declaration_coverage": coverage,
         "eligible_declarations": sum(len(row["eligible"]) for row in coverage),
         "kernel_check_wall_seconds": round(check_seconds, 6),
+        "checker_threads": int(checker_env["LEAN_NUM_THREADS"]),
         "total_wall_seconds": round(time.monotonic() - started, 6),
         "acceptance_evidence": False,
         "cold_build_transaction": build_provenance,

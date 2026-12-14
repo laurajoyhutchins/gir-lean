@@ -57,7 +57,7 @@ def select(changes, read_old, read_new, probe_exists, deleted_importers):
         elif path in ROOTS:
             old = new = None
             if status == "M":
-                rows = inspect_headers({"old": read_old(path), "new": read_new(path)})
+                rows = inspect_headers({"old": read_old(path), "new": read_new(path)}, root=ROOT)
                 old, new = umbrella(rows["old"]), umbrella(rows["new"])
                 # Reordering existing imports is not an additive-only change.
                 if old is not None and new is not None:
@@ -130,7 +130,7 @@ def main():
                  for name, mod in p.modules.items()}
         extra = {path: (ROOT / path).read_text() for path in tracked
                  if path and path not in known and (ROOT / path).is_file()}
-        rows = {**known, **inspect_headers(extra)}
+        rows = {**known, **inspect_headers(extra, root=ROOT)}
         return sorted(path for path, row in rows.items()
                       if path in tracked and set(row["imports"]) & deleted)
 
