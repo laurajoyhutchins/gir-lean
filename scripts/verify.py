@@ -13,7 +13,7 @@ def static():
     vendor.main()
     deps, _ = boundaries.validate()
     print(f"Validated dependency boundaries for {len(deps)} modules")
-    for name in ("test_config.py", "test_config_snapshot.py", "test_toolchain.py", "test_metadata.py", "test_resources.py", "test_telemetry.py", "test_project.py", "test_replay.py", "test_focused_targets.py", "test_acceptance_closure.py", "test_lean_quality.py"):
+    for name in ("test_config.py", "test_config_snapshot.py", "test_toolchain.py", "test_metadata.py", "test_resources.py", "test_telemetry.py", "test_telemetry_archive.py", "test_project.py", "test_replay.py", "test_focused_targets.py", "test_acceptance_closure.py", "test_lean_quality.py"):
         subprocess.run([sys.executable, str(project.ROOT / "scripts" / name)], check=True)
 
 

@@ -115,6 +115,15 @@ jobs:
         run: python3 scripts/verify.py inspector-test
       - name: Build standalone Lake package
         run: python3 scripts/verify.py build --log-dir "$RUNNER_TEMP"
+      - name: Restore durable telemetry checkpoint
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/gir-telemetry-archive"
+          git fetch --no-tags --depth=1 origin refs/heads/verification-telemetry
+          mkdir -p "$archive"
+          git archive FETCH_HEAD | tar -xf - -C "$archive"
+          PYTHONPATH=scripts python3 -m girtools.telemetry_archive restore --archive "$archive" --bank "$RUNNER_TEMP/gir-durable-telemetry"
       - name: Restore advisory telemetry independently of proof caches
         id: telemetry-cache
         continue-on-error: true
@@ -134,7 +143,7 @@ jobs:
           GIR_BUILD_LOG: ${{ runner.temp }}/gir-build.log
         run: |
           set -o pipefail
-          python3 scripts/verify.py replay --fresh --cache "$RUNNER_TEMP/gir-replay-cache" --evidence-from "$RUNNER_TEMP/gir-parent-bank" --telemetry-from "$RUNNER_TEMP/gir-telemetry" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
+          python3 scripts/verify.py replay --fresh --cache "$RUNNER_TEMP/gir-replay-cache" --evidence-from "$RUNNER_TEMP/gir-parent-bank" --telemetry-from "$RUNNER_TEMP/gir-telemetry" --telemetry-from "$RUNNER_TEMP/gir-durable-telemetry" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
           python3 scripts/verify.py axioms "$RUNNER_TEMP/gir-build.log" "$RUNNER_TEMP/gir-replay.log"
       - name: Upload replay-derived complexity profile
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -188,7 +197,7 @@ jobs:
         id: telemetry-migration
         continue-on-error: true
         run: |
-          PYTHONPATH=scripts python3 -m girtools.telemetry --bank "$RUNNER_TEMP/gir-telemetry" --from-bank "$RUNNER_TEMP/gir-replay-cache"
+          PYTHONPATH=scripts python3 -m girtools.telemetry --bank "$RUNNER_TEMP/gir-telemetry" --from-bank "$RUNNER_TEMP/gir-replay-cache" --from-bank "$RUNNER_TEMP/gir-durable-telemetry"
       - name: Save advisory telemetry independently of proof caches
         if: success() && steps.telemetry-migration.outcome == 'success' && steps.telemetry-cache.outputs.cache-hit != 'true'
         continue-on-error: true
@@ -196,6 +205,14 @@ jobs:
         with:
           path: ${{ runner.temp }}/gir-telemetry
           key: gir-telemetry-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Stage advisory checkpoint for durable archive
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.telemetry-migration.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: telemetry-checkpoint-input
+          path: ${{ runner.temp }}/gir-telemetry/replay-costs.sqlite3
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload qualified replay artifacts for main promotion
         if: success() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -227,6 +244,15 @@ jobs:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           persist-credentials: false
+      - name: Restore durable telemetry checkpoint
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/gir-telemetry-archive"
+          git fetch --no-tags --depth=1 origin refs/heads/verification-telemetry
+          mkdir -p "$archive"
+          git archive FETCH_HEAD | tar -xf - -C "$archive"
+          PYTHONPATH=scripts python3 -m girtools.telemetry_archive restore --archive "$archive" --bank "$RUNNER_TEMP/gir-durable-telemetry"
       - name: Restore advisory telemetry independently of proof caches
         id: telemetry-cache
         continue-on-error: true
@@ -250,7 +276,7 @@ jobs:
         id: telemetry-migration
         continue-on-error: true
         run: |
-          PYTHONPATH=scripts python3 -m girtools.telemetry --bank "$RUNNER_TEMP/gir-telemetry" --from-bank "$RUNNER_TEMP/gir-replay-cache"
+          PYTHONPATH=scripts python3 -m girtools.telemetry --bank "$RUNNER_TEMP/gir-telemetry" --from-bank "$RUNNER_TEMP/gir-replay-cache" --from-bank "$RUNNER_TEMP/gir-durable-telemetry"
       - name: Save advisory telemetry independently of proof caches
         if: success() && steps.telemetry-migration.outcome == 'success' && steps.telemetry-cache.outputs.cache-hit != 'true'
         continue-on-error: true
@@ -258,6 +284,14 @@ jobs:
         with:
           path: ${{ runner.temp }}/gir-telemetry
           key: gir-telemetry-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Stage advisory checkpoint for durable archive
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.telemetry-migration.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: telemetry-checkpoint-input
+          path: ${{ runner.temp }}/gir-telemetry/replay-costs.sqlite3
+          if-no-files-found: error
+          retention-days: 7
       - name: Save qualified replay evidence on main
         uses: actions/cache/save@v5
         with:
@@ -291,6 +325,15 @@ jobs:
           restore-keys: |
             ${{ needs.scope.outputs.replay_source_prefix }}
             ${{ needs.scope.outputs.replay_prefix }}
+      - name: Restore durable telemetry checkpoint
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/gir-telemetry-archive"
+          git fetch --no-tags --depth=1 origin refs/heads/verification-telemetry
+          mkdir -p "$archive"
+          git archive FETCH_HEAD | tar -xf - -C "$archive"
+          PYTHONPATH=scripts python3 -m girtools.telemetry_archive restore --archive "$archive" --bank "$RUNNER_TEMP/gir-durable-telemetry"
       - name: Restore advisory telemetry independently of proof caches
         id: telemetry-cache
         continue-on-error: true
@@ -311,7 +354,7 @@ jobs:
       - name: Incremental kernel qualification
         run: |
           set -o pipefail
-          python3 scripts/verify.py incremental --cache "$RUNNER_TEMP/gir-replay-cache" --evidence-from "$RUNNER_TEMP/gir-parent-bank" --telemetry-from "$RUNNER_TEMP/gir-telemetry" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
+          python3 scripts/verify.py incremental --cache "$RUNNER_TEMP/gir-replay-cache" --evidence-from "$RUNNER_TEMP/gir-parent-bank" --telemetry-from "$RUNNER_TEMP/gir-telemetry" --telemetry-from "$RUNNER_TEMP/gir-durable-telemetry" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
       - name: Upload replay-derived complexity profile
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -329,7 +372,7 @@ jobs:
         id: telemetry-migration
         continue-on-error: true
         run: |
-          PYTHONPATH=scripts python3 -m girtools.telemetry --bank "$RUNNER_TEMP/gir-telemetry" --from-bank "$RUNNER_TEMP/gir-replay-cache"
+          PYTHONPATH=scripts python3 -m girtools.telemetry --bank "$RUNNER_TEMP/gir-telemetry" --from-bank "$RUNNER_TEMP/gir-replay-cache" --from-bank "$RUNNER_TEMP/gir-durable-telemetry"
       - name: Save advisory telemetry independently of proof caches
         if: success() && steps.telemetry-migration.outcome == 'success' && steps.telemetry-cache.outputs.cache-hit != 'true'
         continue-on-error: true
@@ -337,6 +380,14 @@ jobs:
         with:
           path: ${{ runner.temp }}/gir-telemetry
           key: gir-telemetry-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Stage advisory checkpoint for durable archive
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.telemetry-migration.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: telemetry-checkpoint-input
+          path: ${{ runner.temp }}/gir-telemetry/replay-costs.sqlite3
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload qualified replay artifacts for main promotion
         if: success() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -358,6 +409,49 @@ jobs:
           overwrite: true
           path: ${{ runner.temp }}/qualification.json
           if-no-files-found: error
+  telemetry-archive:
+    name: Archive verified telemetry
+    needs: [scope, kernel, promote, incremental, verification]
+    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.verification.result == 'success' && (needs.kernel.result == 'success' || needs.promote.result == 'success' || needs.incremental.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: true
+      - name: Append and publish durable checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bank="$RUNNER_TEMP/telemetry-checkpoint-input"
+          archive="$RUNNER_TEMP/gir-archive-worktree"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name telemetry-checkpoint-input --dir "$bank"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch --no-tags --depth=1 origin refs/heads/verification-telemetry
+            git worktree add --detach "$archive" FETCH_HEAD
+            PYTHONPATH=scripts python3 -m girtools.telemetry_archive append --archive "$archive" --bank "$bank"
+            git -C "$archive" add checkpoint.json
+            if [[ -d "$archive/batches" ]]; then git -C "$archive" add batches; fi
+            if git -C "$archive" diff --cached --quiet; then
+              git worktree remove "$archive"
+              exit 0
+            fi
+            git -C "$archive" commit -m "Archive telemetry from run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT"
+            if git -C "$archive" push origin HEAD:refs/heads/verification-telemetry; then
+              git worktree remove "$archive"
+              exit 0
+            fi
+            git worktree remove "$archive"
+          done
+          echo "::error::Could not publish telemetry archive without rewriting history."
+          exit 1
+
   verification:
     name: GIR verification
     needs: [scope, kernel, incremental]
