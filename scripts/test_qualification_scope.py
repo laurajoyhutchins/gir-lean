@@ -47,7 +47,7 @@ class ScopeTests(unittest.TestCase):
         self.assertTrue(decision(path, before, after.replace("contents: read", "contents: write")))
     def test_inspection_routing(self):
         self.assertTrue(inspection_required(["scripts/girtools/inspection.py"]))
-        self.assertTrue(inspection_required(["scripts/girtools/lean/Inspect.lean"]))
+        self.assertTrue(inspection_required(["packages/lean-verification/src/lean_verification/lean/Inspect.lean"]))
         self.assertFalse(inspection_required(["GIR/CNF/Basic.lean", "README.md"]))
         self.assertTrue(decision(["scripts/girtools/policy.py"]))
 
@@ -141,10 +141,14 @@ class GateTests(unittest.TestCase):
                     "full": ("success", "skipped"),
                     "focused": ("skipped", "success")}
         for mode, scope, full, incremental in product(
-                ("static", "full", "focused", "reused", ""), states, states, states):
+                ("static", "full", "focused", "reused", "deferred", ""), states, states, states):
             with self.subTest(mode=mode, scope=scope, full=full, incremental=incremental):
                 result = scope == "success" and expected.get(mode) == (full, incremental)
                 self.assertEqual(gate.accepted(mode, scope, full, incremental, "pull_request"), result)
+        self.assertTrue(gate.accepted("reused-pr", "success", "skipped", "skipped", "pull_request"))
+        self.assertFalse(gate.accepted("reused-pr", "success", "skipped", "skipped", "push"))
+        self.assertFalse(gate.accepted("reused-pr", "failure", "skipped", "skipped", "pull_request"))
+        self.assertFalse(gate.accepted("reused-pr", "success", "success", "skipped", "pull_request"))
         self.assertTrue(gate.accepted("reused", "success", "skipped", "skipped", "push"))
         self.assertFalse(gate.accepted("reused", "failure", "skipped", "skipped", "push"))
         self.assertFalse(gate.accepted("reused", "success", "success", "skipped", "push"))
@@ -226,7 +230,7 @@ class ReceiptTests(unittest.TestCase):
         with patch.dict("os.environ", {"GITHUB_EVENT_NAME": "push",
                                       "GITHUB_REF": "refs/heads/main",
                                       "GITHUB_REPOSITORY": "example/repo"}):
-            with patch.object(receipts, "git", side_effect=["commit " + self.base + " " + self.head, self.tree]), \
+            with patch.object(receipts, "git", side_effect=["commit " + self.base + " " + self.head, self.tree, self.head]), \
                  patch.object(receipts, "api", side_effect=answers) as api:
                 result = receipts.find_merge_receipt(self.base, "commit", "focused")
                 self.assertIn("actions/workflows/kernel.yml/runs?", api.call_args_list[0].args[1])
@@ -260,6 +264,29 @@ class ReceiptTests(unittest.TestCase):
         self.assertIsNone(self.lookup([listing, self.artifacts(), self.archive(), jobs]))
         current = {**self.receipt, "attempt": 2}
         self.assertEqual(self.lookup([listing, self.artifacts(), self.archive(current), jobs]), current)
+
+    def test_branch_update_receipt_requires_exact_parent_and_tree(self):
+        updated = "e"*40
+        parts = updated + " " + self.head + " " + self.base
+        with patch.object(receipts, "git", side_effect=[parts, self.tree]), patch.object(
+                receipts, "find_qualified_receipt", return_value=self.receipt) as lookup:
+            self.assertEqual(receipts.find_branch_update_receipt(
+                "example/repo", self.base, updated, self.tree, "focused",
+                previous=self.head), self.receipt)
+            lookup.assert_called_once_with("example/repo", self.head, self.tree,
+                                           "focused", base=self.base)
+        for parents, actual_tree, previous in [
+            (parts, "f"*40, self.head),
+            (updated + " " + self.base + " " + self.head, self.tree, self.head),
+            (parts, self.tree, "f"*40),
+            (updated + " " + self.head, self.tree, self.head),
+        ]:
+            with patch.object(receipts, "git", side_effect=[parents, actual_tree]), patch.object(
+                    receipts, "find_qualified_receipt") as lookup:
+                self.assertIsNone(receipts.find_branch_update_receipt(
+                    "example/repo", self.base, updated, self.tree, "focused",
+                    previous=previous))
+                lookup.assert_not_called()
 
     def test_no_reuse_for_unqualified_push(self):
         with patch.dict("os.environ", {"GITHUB_EVENT_NAME": "push",

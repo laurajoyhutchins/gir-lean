@@ -4,15 +4,14 @@ import hashlib
 import json
 import os
 import re
+from lean_verification.evidence_metadata import MODULE_RECEIPT_SCHEMA, MODULE_RECEIPT_FILE
 
 QUALIFICATION_SCHEMA = 2
-MODULE_RECEIPT_SCHEMA = 1
 CACHE_SCHEMAS = {"replay": 1, "lake": 2, "dependencies": 1, "release": 1}
 CACHE_NAMES = {"replay": "gir-replay", "lake": "gir-qualified-lake",
                "dependencies": "gir-deps", "release": "gir-lean"}
 QUALIFICATION_NAME = "gir-qualification"
 QUALIFICATION_FILE = "qualification.json"
-MODULE_RECEIPT_FILE = "receipt.json"
 REPLAY_BANK_NAME = "gir-replay-cache"
 
 

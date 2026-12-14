@@ -45,7 +45,7 @@ def auditAxioms (modules : Array Name) : CommandElabM Unit := do
   let allowed : Array Name := #[`propext, `Classical.choice, `Quot.sound]
   let names := catalog modules env
   if names.isEmpty then
-    throwError "No GIR declarations found for axiom qualification"
+    throwError "No project declarations found for axiom qualification"
   for name in names.qsort Name.lt do
     let axs ← Lean.collectAxioms name
     let unexpected := axs.filter fun ax => !allowed.contains ax
