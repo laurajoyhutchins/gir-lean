@@ -24,7 +24,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("static", "scope", "targets", "mathlib-roots",
                         "dependency-cache", "fixtures", "replay", "offline",
-                        "build", "focused", "incremental", "full", "axioms", "inspector-test", "vendor", "boundaries", "reports", "watch", "status", "explain"))
+                        "build", "focused", "incremental", "full", "axioms", "inspector-test", "vendor", "boundaries", "reports", "watch", "status", "explain", "workspace"))
     args, rest = parser.parse_known_args()
     sys.argv[1:] = rest
     commands = {"scope": policy.main, "targets": focused.main,
@@ -40,6 +40,15 @@ def main():
         if rest:
             parser.error("static accepts no arguments")
         static()
+    elif args.command == "workspace":
+        if rest:
+            parser.error("workspace accepts no arguments")
+        from girtools.gir_adapter import GIRAdapter
+        from girtools.input_manifest import InputManifest
+        adapter = GIRAdapter()
+        resolved = adapter.project(InputManifest.capture(project.ROOT))
+        print(f"Resolved {len(resolved.modules)} Lake modules; targets: "
+              + ", ".join(adapter.targets()))
     elif args.command == "reports":
         options = argparse.ArgumentParser(prog="verify.py reports")
         options.add_argument("--out", type=Path, required=True)
