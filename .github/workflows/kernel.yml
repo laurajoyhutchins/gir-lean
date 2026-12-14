@@ -182,10 +182,20 @@ jobs:
           restore-keys: |
             gir-telemetry-
       - name: Full package and kernel qualification
+        id: full-qualification
         run: |
           set -o pipefail
           python3 scripts/verify.py full --log-dir "$RUNNER_TEMP" --cache "$RUNNER_TEMP/gir-replay-cache" --telemetry-from "$RUNNER_TEMP/gir-telemetry" --telemetry-from "$RUNNER_TEMP/gir-durable-telemetry" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
           python3 scripts/verify.py axioms "$RUNNER_TEMP/gir-build.log" "$RUNNER_TEMP/gir-replay.log"
+      - name: Upload failed build and replay diagnostics
+        if: failure() && steps.full-qualification.outcome == 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: failed-qualification-logs-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/gir-build.log
+            ${{ runner.temp }}/gir-replay.log
+          if-no-files-found: warn
       - name: Qualify the continuous local verifier with real Lean
         if: github.event_name == 'pull_request'
         run: |
@@ -260,6 +270,7 @@ jobs:
       # granting the PR write access to main's cache namespace.
       - name: Save qualified Lake build for subsequent runs
         if: success() && steps.lake-cache.outputs.cache-hit != 'true' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+        continue-on-error: true
         uses: actions/cache/save@v5
         with:
           path: .lake/build
@@ -373,6 +384,7 @@ jobs:
             gir-telemetry-
       - name: Check for an exact main Lake cache
         id: main-lake-cache
+        continue-on-error: true
         uses: actions/cache/restore@v5
         with:
           path: .lake/build
@@ -380,7 +392,7 @@ jobs:
           lookup-only: true
       - name: Transfer exact qualified Lake build to main
         id: transfer-lake
-        if: steps.main-lake-cache.outputs.cache-hit != 'true'
+        if: steps.main-lake-cache.outcome == 'success' && steps.main-lake-cache.outputs.cache-hit != 'true'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
