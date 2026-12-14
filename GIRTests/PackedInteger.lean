@@ -1,4 +1,4 @@
-import GIR.Algebra.PackedBinary
+import GIR.Algebra.PackedCodec
 import GIRTests.PackedContraction
 
 open GIR.Algebra GIR.Algebra.PackedInteger
@@ -66,7 +66,23 @@ def checkCodec : IO Unit := do
           throw (IO.userError s!"Codec mismatch: {b}, {n}, {z}")
   IO.println "PASS: 2100 signed codec cases"
 
+/-- Exercise the explicit-allocation compiler-facing codec on arbitrary signed input. -/
+def checkFoldCodec : IO Unit := do
+  let mut checks := 0
+  for h in [0,1,2,7,15,31,127,1023] do
+    for n in List.range 6 do
+      let slots := List.replicate n false
+      for z in [-1000000000001, -12345, -1, 0, 1, 12345, 1000000000001] do
+        if foldUnpack h slots z != unpack (h+1 : Nat) n z then throw (IO.userError "decode mismatch")
+        let x := foldUnpack h slots z
+        let y := x.reverse
+        if foldPack (2*((h+1 : Nat):Int)) x != pack (2*((h+1 : Nat):Int)) x then throw (IO.userError "pack mismatch")
+        if foldPackedProduct h slots x y != packedProduct (h+1 : Nat) n (pack (2*((h+1 : Nat):Int)) x) (pack (2*((h+1 : Nat):Int)) y) then throw (IO.userError "product mismatch")
+        checks := checks+1
+  IO.println s!"PASS: {checks} signed codec/product cases"
+
 def main : IO Unit := do
+  checkFoldCodec
   checkCodec
   let mut contractions := 0
   let mut digits := 0
