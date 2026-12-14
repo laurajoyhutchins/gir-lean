@@ -32,9 +32,7 @@ theorem budgetStep_bounds (budget : Nat → Nat) (L : Nat) (p : Nat × Nat)
   unfold budgetStep
   dsimp only at hp ⊢
   split
-  · rename_i h
-    try dsimp only
-    split <;> (try dsimp only) <;> omega
+  · split <;> omega
   · omega
 
 theorem budgetFold_bounds (budget : Nat → Nat) (L : Nat) (xs : List Unit)
@@ -65,7 +63,6 @@ theorem budgetStep_bracket (budget : Nat → Nat) (hmono : Monotone budget)
   dsimp only at hlt hhi hlo hmax ⊢
   split
   · rename_i hgap
-    try dsimp only
     have hmid : (lo+hi)/2 ≤ L := by omega
     rw [Nat.min_eq_right hmid]
     split
@@ -90,8 +87,7 @@ theorem budgetStep_width (budget : Nat → Nat) (L r : Nat) (p : Nat × Nat)
   unfold budgetStep
   dsimp only at hp hw ⊢
   split
-  · try dsimp only
-    split <;> (try dsimp only) <;> omega
+  · split <;> omega
   · omega
 
 theorem budgetRounds_spec (budget : Nat → Nat) (hmono : Monotone budget)
@@ -229,7 +225,8 @@ def ambientPlacementBudget (L s : Nat) : Nat :=
 
 theorem ambientPlacementBudget_eq (L s : Nat) :
     ambientPlacementBudget L s = min (L/2+1) (placementSlackExponent s) := by
-  unfold ambientPlacementBudget
+  change (if L/2+1 ≤ placementBudgetFloor s then L/2+1
+    else min (L/2+1) (placementSlackExponent s)) = _
   split
   · rename_i h
     rw [Nat.min_eq_left (h.trans (placementBudgetFloor_le s))]

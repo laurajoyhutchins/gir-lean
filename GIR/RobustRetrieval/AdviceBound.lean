@@ -45,7 +45,7 @@ theorem binomSum_le_last (k d : Nat) (h : d ≤ k) :
 
 /-- Up to the cutoff k-m, consecutive coefficients grow by at
 least (q+1)/(q-1), the ratio controlling the geometric prefix. -/
-theorem prefix_ratio (q m k j : Nat) (hq : 0 < q)
+theorem prefix_ratio (q m k j : Nat) (_hq : 0 < q)
     (hk : k = q*m) (hj : j+1+m ≤ k) :
     (q+1)*binom (2*k) j ≤ (q-1)*binom (2*k) (j+1) := by
   have hcap : (q-1)*m = k-m := by
@@ -130,7 +130,7 @@ theorem paired_steps (q m k r : Nat) (hk : k = q*m)
       (by dsimp [a,b]; omega)
     have hpair' : (q+2)*binom (2*k) (k-m+r)*binom (2*k) (k-(r+1)) ≤
         q*binom (2*k) (k-m+r+1)*binom (2*k) (k-r) := by
-      have ha : a-1 = k-m+r := by dsimp [a]; omega
+      have ha : a-1 = k-m+r := rfl
       have hb : b-1 = k-(r+1) := by dsimp [b]; omega
       rw [ha,hb] at hpair
       exact hpair
@@ -231,7 +231,6 @@ theorem budgetForGap (p q m : Nat) (hp : 0 < p) (hq : 2*p < q)
     -- Exact floor convention: k is a multiple of q.
     have he : p*(q*m) = q*(p*m) := by ac_rfl
     rw [he]
-    exact Nat.le_refl _
   unfold compactBudgetOK
   rw [statsRun_correct, statsRun_correct]
   exact decide_eq_true ⟨hk0,hp,hq,hdlt,hbudget,hdist⟩
@@ -293,8 +292,17 @@ theorem parameters_nonempty {p q : Nat} (a : Parameters p q) :
   rw [addresses_length]
   exact binom_pos _ _ (by omega)
 
-example : (parametersRun 1 3 (by decide) (by decide)).k = 81 := by decide
-example : (parametersRun 1 3 (by decide) (by decide)).d = 53 := by decide
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 1000000 in
+example : (parametersRun 1 3 (by decide) (by decide)).k = 81 := by
+  change widthForGap 3 (retrievalGap 3) = 81
+  decide
+
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 1000000 in
+example : (parametersRun 1 3 (by decide) (by decide)).d = 53 := by
+  change cutoffForWidth 1 3 (widthForGap 3 (retrievalGap 3)) = 53
+  decide
 
 -- Independently admissible gaps need not be multiples of q.
 example : (parametersForGap 1 3 28 (by decide) (by decide)
