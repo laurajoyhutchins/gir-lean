@@ -90,7 +90,7 @@ def expand_numbered : PolyTWitness expand :=
 
 set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 4096 in
-def wide_numbered : IsPolyTWitness wide := by
+@[instance_reducible] def wide_numbered : IsPolyTWitness wide := by
   refine {
     enc := inferInstanceAs (Enc WideState)
     carried := inferInstanceAs (Carried WideState)
