@@ -3,6 +3,7 @@ import GIR.Complexity.Composition.PolyTAssignmentCompiler
 import GIR.Complexity.Composition.PolyTContractionAllocation
 import GIR.Foundations.ResourceFold
 import GIR.Complexity.Representation.EncodedSize
+import GIR.Complexity.Composition.PolyTWitness
 
 /-! Resource accounting of the existing compiled contraction. No reference
 count or proof-side orbit is evaluated by the machine. -/
@@ -75,6 +76,34 @@ private theorem payload_option_size (p : AssignmentCursor) : size (assignmentPay
     change size (some b) ≤ _
     change size b+1 ≤ _
     omega
+
+/-- The local resource interface, independent of any choice of polynomial. -/
+def IncrementBound (P : Nat → Nat) : Prop :=
+  ∀ (x : ClusterInput) (b : Mask) D E,
+    size x + size b + size (List.replicate D (0:Int)) ≤ E →
+    mass (assignmentStep x (List.replicate D 0) b) ≤ 2^(P E)
+
+/-- The encoded output certificate of the actual assignment fragment gives
+an explicit monotone increment allowance in typed input size. -/
+def incrementAllowance (w : PolyTWitness (fun p : AssignmentInput =>
+    assignmentStep p.1 p.2.1 p.2.2)) (E : Nat) : Nat :=
+  w.outputBound (7*E)
+
+def incrementAllowanceWitness (w : PolyTWitness (fun p : AssignmentInput =>
+    assignmentStep p.1 p.2.1 p.2.2)) : PBWitness (incrementAllowance w) :=
+  w.outputPolynomial.comp ((PBWitness.const 7).mul PBWitness.id')
+
+theorem incrementAllowance_sound (w : PolyTWitness (fun p : AssignmentInput =>
+    assignmentStep p.1 p.2.1 p.2.2)) : IncrementBound (incrementAllowance w) := by
+  intro x b D E h
+  let p : AssignmentInput := (x,List.replicate D 0,b)
+  have hsize : size p ≤ E := by
+    change size x + (size (List.replicate D (0:Int)) + size b) ≤ E
+    omega
+  have hc := Carried.le p
+  have hl : len (assignmentStep x (List.replicate D 0) b) ≤ incrementAllowance w E :=
+    (w.lengthSeparate p).trans (resourceMonomial_mono w.outputParameters (by omega))
+  exact (mass_le_pow_len _).trans (Nat.pow_le_pow_right (by decide) hl)
 
 /-- Common polynomial bound on the size of the local increment, obtained
 from the actual unconditional compiler certificate on the zero buffer.

@@ -25,3 +25,13 @@ example (p : PreparedOutput) (b : Budget) :
 
 example : preparedTimeDegree = 8 := rfl
 example : preparedTimeCoefficient = 40372 := rfl
+
+-- The local mass exponent is data, not an existential polynomial choice.
+-- This synthetic identity allowance tests composition, not a bound on GIR's
+-- actual assignment fragment.
+example : (preparedStorageWitness (fun n => n) PBWitness.id').degree = 6 := rfl
+
+example (P : Nat → Nat) (hP : PBWitness P) (E : Nat) :
+    preparedStorageBound P E ≤ (preparedStorageWitness P hP).scale *
+      (E+1)^(preparedStorageWitness P hP).degree :=
+  (preparedStorageWitness P hP).le_separate E
