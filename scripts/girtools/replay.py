@@ -2,7 +2,7 @@
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from graphlib import TopologicalSorter
 from .project import ROOT, Project, imports as parse_imports
- from .graph import reachable, topological_order, critical_path_weights
+from .graph import reachable, topological_order, critical_path_weights
 import argparse
 import json
 import sys
