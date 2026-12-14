@@ -1,4 +1,4 @@
-import GIR.RobustRetrieval.AdviceBound
+import GIR.Foundations.RetrievalParameters
 import Mathlib.Order.Monotone.Basic
 
 /-! Bounded binary search over a monotone logarithmic resource budget.

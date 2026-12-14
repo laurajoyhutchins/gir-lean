@@ -1,4 +1,5 @@
 import GIR.RobustRetrieval.Binomial
+import GIR.Foundations.RetrievalParameters
 
 /-! Constructive advice-budget bound for Theorem 8. A discrete binomial
 ratio proof avoids analytic tails and does not enumerate the database. -/
@@ -108,9 +109,6 @@ theorem tail_decay (q t k j : Nat) (hq : 0 < q) (hk : k = q*(2*(q*t)))
     q^m*(2^t*binom (2*k) j) = (2^t*q^m)*binom (2*k) j := by ac_rfl
     _ ≤ q^m*binom (2*k) (j+m) := h1
     _ ≤ q^m*binom (2*k) k := h2
-
-/-- Explicit k of order q^2 log q. All arithmetic is exact. -/
-def universalK (q : Nat) : Nat := q*(2*(q*(32*(q.log2+1))))
 
 def universalD (p q : Nat) : Nat := universalK q - (p*universalK q/q) - 1
 
