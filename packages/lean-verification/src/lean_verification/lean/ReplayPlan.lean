@@ -704,17 +704,56 @@ def compiledHeaders (names search : List String) : IO Json := do
 matches the host's sorted compact JSON for ASCII strings and containers.
 Reject everything outside that domain rather than silently changing keys. -/
 
-private partial def identityJson (value : Json) : Bool :=
-  match value with
-  | .str s => s.toList.all (fun c => decide (' ' ≤ c ∧ c ≤ '~'))
-  | .arr xs => xs.all identityJson
-  | .obj xs => xs.toList.all (fun (k, v) =>
-      identityJson (.str k) && identityJson v)
-  | _ => false
+private def hexDigit (n : Nat) : Char :=
+  Char.ofNat (if n < 10 then 48 + n else 87 + n)
 
-private def digestIdentity (path : System.FilePath) (value : Json) : IO String := do
-  unless identityJson value do throw (IO.userError "unsupported canonical identity value")
-  IO.FS.writeFile path value.compress
+private def unicodeEscape (n : Nat) : String :=
+  "\\u" ++ String.ofList ([4096, 256, 16, 1].map fun d => hexDigit (n / d % 16))
+
+private def escapedChar (c : Char) : String :=
+  match c with
+  | '"' => "\\\""
+  | '\\' => "\\\\"
+  | '\n' => "\\n"
+  | '\r' => "\\r"
+  | '\t' => "\\t"
+  | _ =>
+    let n := c.toNat
+    if n == 8 then "\\b"
+    else if n == 12 then "\\f"
+    else if n < 32 || n ≥ 127 then
+      if n ≤ 65535 then unicodeEscape n
+      else unicodeEscape (55296 + (n - 65536) / 1024) ++
+        unicodeEscape (56320 + (n - 65536) % 1024)
+    else String.singleton c
+
+private def quoteIdentity (s : String) : String :=
+  "\"" ++ String.join (s.toList.map escapedChar) ++ "\""
+
+/-- Canonical JSON for the evidence domain: strings (including Unicode),
+containers, booleans, null and exact integers. Floating-point values are
+not part of the evidence schema. Object keys are sorted by Lean's tree map. -/
+private partial def canonicalIdentity (value : Json) : Except String String := do
+  match value with
+  | .str s => return quoteIdentity s
+  | .bool b => return if b then "true" else "false"
+  | .null => return "null"
+  | .num _ =>
+    let n ← value.getInt?
+    unless value.compress == toString n do throw "nonintegral identity encoding"
+    return toString n
+  | .arr xs =>
+    let parts ← xs.toList.mapM canonicalIdentity
+    return "[" ++ ",".intercalate parts ++ "]"
+  | .obj xs =>
+    let parts ← xs.toList.mapM fun (k, v) => do
+      return quoteIdentity k ++ ":" ++ (← canonicalIdentity v)
+    return "{" ++ ",".intercalate parts ++ "}"
+
+private def digestIdentity (path : System.FilePath) (value : Json)
+    (newline : Bool := false) : IO String := do
+  let encoded ← checked (canonicalIdentity value)
+  IO.FS.writeFile path (encoded ++ if newline then "\n" else "")
   fileDigest path
 
 /-- Given verified external import facts, compute exactly the portable
@@ -757,6 +796,100 @@ def closureIdentities (j : Json) : IO Json := do
       result := (root, toJson key) :: result
     return Json.mkObj result
 
+/-! Manifest assembly and preparation receipt codec. The host still observes
+its own runtime context and supplies project-specific scope when needed. -/
+
+private def stringArray (value : Json) : Except String (List String) := do
+  let a ← value.getArr?
+  a.toList.mapM Json.getStr?
+
+private def selectHashes (records : Json) (paths : List String) : Except String Json := do
+  let pairs ← paths.mapM fun name => do
+    let value ← records.getObjVal? name
+    return (name, value)
+  return Json.mkObj pairs
+
+def assembleManifest (j : Json) : IO Json := do
+  let root : System.FilePath := ⟨← field j "root"⟩
+  let tracked ← checked (readList j "tracked")
+  let inventory ← checked (readList j "inventory")
+  let runtime ← checked (j.getObjVal? "environment")
+  let (sources, tools, replay) ← match j.getObjVal? "scope" with
+    | .ok scope => do
+      let sources ← checked (readList scope "source")
+      let tools ← checked (readList scope "tools")
+      let replay ← checked (readList scope "replay")
+      pure (sources, tools, replay)
+    | .error _ => do
+      let required := ["lean-toolchain", "lake-manifest.json", "lean-verification.json"]
+      unless required.all tracked.contains &&
+          ((tracked.contains "lakefile.lean") != (tracked.contains "lakefile.toml")) do
+        throw (IO.userError "track toolchain, Lake configuration/lock, and verification configuration")
+      let sources := inventory.filter (·.endsWith ".lean")
+      let tools := tracked.filter (fun n => !sources.contains n)
+      pure (sources, tools, tracked)
+  let paths := (Std.HashSet.ofList (sources ++ tools ++ replay)).toList.mergeSort (· ≤ ·)
+  let records ← captureHashes root paths
+  IO.FS.withTempDir fun tmp => do
+    let path := tmp / "manifest-identity"
+    let sourceKey ← digestIdentity path (← checked (selectHashes records sources))
+    let toolKey ← digestIdentity path (Json.mkObj [
+      ("files", ← checked (selectHashes records tools)), ("runtime", runtime)])
+    return Json.mkObj [("files", records), ("source", toJson sources),
+      ("tools", toJson tools), ("replay", toJson replay),
+      ("source_key", toJson sourceKey), ("tool_key", toJson toolKey)]
+
+private def checkPreparation (data : Json) : Except String String := do
+  let context ← (← data.getObjVal? "context").getStr?
+  let _ ← stringArray (← data.getObjVal? "roots")
+  let artifacts ← (← data.getObjVal? "artifacts").getObj?
+  for (_, value) in artifacts.toList do
+    let _ ← (← value.getObjVal? "stamp").getArr?
+    let digest ← (← value.getObjVal? "sha256").getStr?
+    unless isDigest digest do throw "invalid preparation artifact digest"
+  return context
+
+private def preparationEnvelope (data : Json) : IO Json := do
+  let context ← checked (checkPreparation data)
+  IO.FS.withTempDir fun tmp => do
+    let path := tmp / "preparation-identity"
+    let key ← digestIdentity path (toJson ["external-preparation", context])
+    let hash ← digestIdentity path data true
+    let receipt : Receipt := ⟨1, key, "preparation", "external", [("data.json", hash)]⟩
+    return Json.mkObj [("receipt", receiptJson receipt), ("data", data)]
+
+def readPreparation (path : System.FilePath) : IO Json := do
+  try
+    requireType path .file
+    let record ← checked (Json.parse (← IO.FS.readFile path))
+    let obj ← checked record.getObj?
+    unless obj.toList.length == 2 do return Json.null
+    let data ← checked (record.getObjVal? "data")
+    let expected ← preparationEnvelope data
+    let actualReceipt ← checked ((record.getObjVal? "receipt").bind readReceipt)
+    let expectedReceipt ← checked ((expected.getObjVal? "receipt").bind readReceipt)
+    unless validReceipt actualReceipt expectedReceipt.key "preparation" "external"
+        ["data.json"] ["data.json"] &&
+        actualReceipt.files == expectedReceipt.files do return Json.null
+    return data
+  catch _ => return Json.null
+
+/-- Stage beside the existing receipt and synchronize its bytes before rename.
+This preserves the existing atomic file replacement policy. -/
+def writePreparation (path : System.FilePath) (data : Json) : IO Unit := do
+  let record ← preparationEnvelope data
+  let encoded ← checked (canonicalIdentity record)
+  let some parent := path.parent | throw (IO.userError "receipt requires parent directory")
+  IO.FS.createDirAll parent
+  let temp ← runUtility "mktemp" #["--", (parent / ".stage-XXXXXXXX").toString]
+  let stage : System.FilePath := ⟨String.ofList (temp.toList.reverse.dropWhile (· == '\n') |>.reverse)⟩
+  try
+    IO.FS.writeFile stage (encoded ++ "\n")
+    let _ ← runUtility "sync" #["-d", "--", stage.toString]
+    IO.FS.rename stage path
+  finally
+    removeEntry stage
+
 def dispatchIO (j : Json) : IO Json := do
   let op := (j.getObjVal? "operation").bind Json.getStr?
   match op with
@@ -795,6 +928,11 @@ def dispatchIO (j : Json) : IO Json := do
   | .ok "compiled-headers" =>
     compiledHeaders (← checked (readList j "names")) (← checked (readList j "search_paths"))
   | .ok "closure-identities" => closureIdentities j
+  | .ok "manifest" => assembleManifest j
+  | .ok "read-preparation" => readPreparation ⟨← field j "path"⟩
+  | .ok "write-preparation" =>
+    writePreparation ⟨← field j "path"⟩ (← checked (j.getObjVal? "data"))
+    return toJson true
   | .ok "hash" => return toJson (← fileDigest ⟨← field j "path"⟩)
   | _ => checked (dispatch j)
 

@@ -81,6 +81,7 @@ jobs:
           cp -a packages/lean-verification "$native"
           (cd "$native" && lake build)
           LEAN_VERIFICATION_NATIVE="$native/.lake/build/bin/lean-verification-plan" python3 scripts/test_native_verification.py
+          GIR_TEST_REAL_EXTERNAL=1 LEAN_VERIFICATION_NATIVE="$native/.lake/build/bin/lean-verification-plan" python3 scripts/test_external_graph.py
           python3 scripts/test_replay_cache.py
           python3 scripts/test_stacked_evidence.py
           LEAN_VERIFICATION_NATIVE="$native/.lake/build/bin/lean-verification-plan" python3 scripts/test_generic_verification.py
@@ -121,6 +122,7 @@ jobs:
           cp -a packages/lean-verification "$native"
           (cd "$native" && lake build)
           LEAN_VERIFICATION_NATIVE="$native/.lake/build/bin/lean-verification-plan" python3 scripts/test_native_verification.py
+          GIR_TEST_REAL_EXTERNAL=1 LEAN_VERIFICATION_NATIVE="$native/.lake/build/bin/lean-verification-plan" python3 scripts/test_external_graph.py
           python3 scripts/test_replay_cache.py
           python3 scripts/test_stacked_evidence.py
           LEAN_VERIFICATION_NATIVE="$native/.lake/build/bin/lean-verification-plan" python3 scripts/test_generic_verification.py
@@ -303,6 +305,7 @@ jobs:
           cp -a packages/lean-verification "$native"
           (cd "$native" && lake build)
           LEAN_VERIFICATION_NATIVE="$native/.lake/build/bin/lean-verification-plan" python3 scripts/test_native_verification.py
+          GIR_TEST_REAL_EXTERNAL=1 LEAN_VERIFICATION_NATIVE="$native/.lake/build/bin/lean-verification-plan" python3 scripts/test_external_graph.py
           python3 scripts/test_replay_cache.py
           python3 scripts/test_stacked_evidence.py
           LEAN_VERIFICATION_NATIVE="$native/.lake/build/bin/lean-verification-plan" python3 scripts/test_generic_verification.py

@@ -107,3 +107,16 @@ provider/header facts and preparation context and retains its stat memo.
 The native fold is tested against Python for byte-compatible keys and
 independent invalidation. Per-node system hashing is a transitional cost;
 it must be measured before making native external identity folding default.
+
+### Native manifest assembly and preparation receipt codec
+
+The native manifest operation selects the generic input domain (or accepts
+explicit adapter scope), captures hashes, and computes tool/source identities.
+It retains the host runtime observation and mandatory final re-observation.
+The preparation receipt codec uses the same sorted ASCII-escaped canonical
+JSON as Python for strings, integer stamps, containers, booleans and null.
+Native reads verify the payload digest and receipt metadata; writes stage
+beside the destination, synchronize file data and rename. Differential tests
+cover Unicode, large exact timestamps, explicit scope, both receipt readers,
+and payload tampering. The host still owns preparation coverage decisions,
+stat memoization, and project-specific configuration.

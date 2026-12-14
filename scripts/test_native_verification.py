@@ -35,6 +35,47 @@ def trace(graph):
 
 
 class NativeCore(unittest.TestCase):
+    def test_manifest_assembly_and_preparation_codec(self):
+        from lean_verification.replay_cache import digest
+        from lean_verification.external import read_receipt, write_receipt
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = ["lean-toolchain", "lakefile.toml", "lake-manifest.json",
+                     "lean-verification.json", "A.lean", "é😀.txt"]
+            for p in paths:
+                (root / p).write_text(p)
+            env = {"runtime": ["é😀\n\t\"\\", 1760000000000000123, -10, None, True, False]}
+            request = dict(operation="manifest", root=str(root), tracked=paths,
+                           inventory=paths, environment=env)
+            result = call(request)
+            files = {p: hashlib.sha256(p.encode()).hexdigest() for p in paths}
+            self.assertEqual(result["files"], files)
+            self.assertEqual(result["source"], ["A.lean"])
+            self.assertEqual(result["source_key"], digest({"A.lean": files["A.lean"]}))
+            self.assertEqual(result["tool_key"], digest({
+                "files": {p: files[p] for p in paths if p != "A.lean"}, "runtime": env}))
+            request["scope"] = dict(source=["A.lean"], tools=["lean-toolchain"], replay=["A.lean"])
+            scoped = call(request)
+            self.assertEqual(set(scoped["files"]), {"A.lean", "lean-toolchain"})
+            data = {"context": "pinned", "roots": ["A"], "artifacts": {
+                "p/.lake/build/lib/lean/A.olean": {
+                    "stamp": [1, 2, 33188, 4, 1760000000000000123, -10],
+                    "sha256": "a"*64}}, "headers": {"é😀": {"imports": ["A"]}}}
+            path = root / "preparation.json"
+            with patch.dict(os.environ, {"LEAN_VERIFICATION_NATIVE": ""}):
+                write_receipt(path, data)
+                reference = path.read_bytes()
+            self.assertEqual(call(dict(operation="read-preparation", path=str(path))), data)
+            self.assertTrue(call(dict(operation="write-preparation", path=str(path), data=data)))
+            self.assertEqual(path.read_bytes(), reference)
+            with patch.dict(os.environ, {"LEAN_VERIFICATION_NATIVE": ""}):
+                self.assertEqual(read_receipt(path), data)
+            record = json.loads(path.read_text())
+            record["data"]["roots"].append("B")
+            path.write_text(json.dumps(record))
+            self.assertIsNone(call(dict(operation="read-preparation", path=str(path))))
+            self.assertEqual(list(root.glob(".stage-*")), [])
+
     def test_native_external_closure_identities(self):
         from lean_verification.replay_cache import digest
         graph = {"C": ["Init"], "B": ["A", "Init"], "A": ["Init"]}
