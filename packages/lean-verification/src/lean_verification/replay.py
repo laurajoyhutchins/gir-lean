@@ -15,7 +15,7 @@ import tempfile
 import time
 from .inspection import render
 from .axioms import validate as validate_axioms
-from .replay_cache import ReplayCache, Obligations, QualificationTrace, snapshot, digest
+from .replay_cache import ReplayCache, Obligations, QualificationTrace, snapshot, digest, run_command, finalize_native
 
 BAD = re.compile(r"sorryAx|declaration uses .sorry.|PANIC|invalid index")
 
@@ -275,10 +275,9 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
         def axiom_audit():
             audit = out / "AuditAxioms.lean"
             audit.write_text(render("axioms", order, order))
-            result = subprocess.run(["lean", str(audit)], env=env, check=True,
-                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-            print(result.stdout, end="", flush=True)
-            return result.stdout
+            output = run_command(["lean", str(audit)], cwd=root, env=env)
+            print(output, end="", flush=True)
+            return output
 
         fixture_log = adapter.before_audit(obligations, env)
         audit_log = obligations.run("transitive-axioms", order, axiom_audit)
@@ -308,9 +307,14 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
         manifest.validate_current()
         # One final external observation and inventory check; publication
         # is still gated by all mandatory checks and the complexity probe.
-        preparation.publish()
-        cache.publish(out, prune=False)
-        obligations.publish()
+        if cache.bank.native is not None:
+            preparation.validate_current()
+            if finalize_native(trace, cache, obligations, preparation, out, args.fresh) != coverage:
+                raise RuntimeError("native publication coverage mismatch")
+        else:
+            preparation.publish()
+            cache.publish(out, prune=False)
+            obligations.publish()
         mark("validation_and_publication")
         if profile is not None:
             profile["verification"]["wall_seconds"] = dict(phase_seconds)

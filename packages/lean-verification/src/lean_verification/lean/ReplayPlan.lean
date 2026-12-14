@@ -890,6 +890,78 @@ def writePreparation (path : System.FilePath) (data : Json) : IO Unit := do
   finally
     removeEntry stage
 
+/-! Common auxiliary execution and final publication. The host supplies
+the observed transaction, and must establish its project-specific checks
+and re-observe inputs before invoking the publication gate. -/
+
+def runObligationCommand (j : Json) : IO Json := do
+  let command ← field j "command"
+  let args ← checked (readList j "args")
+  let cwd : System.FilePath := ⟨← field j "cwd"⟩
+  let result ← IO.Process.output { cmd := command, args := args.toArray, cwd := some cwd }
+  let output := result.stdout ++ result.stderr
+  unless result.exitCode == 0 do
+    throw (IO.userError s!"auxiliary command failed: {command}\n{output}")
+  return toJson output
+
+private def readPayloads (j : Json) : IO (List (String × System.FilePath)) := do
+  let obj ← checked ((j.getObjVal? "payloads").bind Json.getObj?)
+  checked (obj.toList.mapM fun (n, v) => do
+    return (n, (⟨← v.getStr?⟩ : System.FilePath)))
+
+/-- The final gate checks coverage and fresh/reused policy before writing
+any receipt. Each publication is staged independently: a filesystem failure
+may leave a subset of already qualified receipts, but never a success report. -/
+def finalizeEvidence (j : Json) : IO Json := do
+  let steps ← checked (readSteps j)
+  let required ← checked (readList j "required")
+  let reused ← checked (readList j "receipts")
+  let fresh ← checked ((j.getObjVal? "fresh").bind Json.getBool?)
+  unless steps.map Prod.fst == required && distinctKeys steps && checkOrder [] steps &&
+      reused.all (fun k => required.contains k) &&
+      (Std.HashSet.ofList reused).size == reused.length &&
+      (!fresh || reused.isEmpty) do
+    throw (IO.userError "invalid final qualification trace")
+  let bank : System.FilePath := ⟨← field j "bank"⟩
+  let rows ← checked ((j.getObjVal? "publications").bind Json.getArr?)
+  let retained ← checked (readList j "retained")
+  let bankKeys ← checked (readList j "bank_keys")
+  let mut publications := []
+  let mut seen : Std.HashSet String := {}
+  for row in rows do
+    let req ← readEvidenceRequest row
+    let payloads ← readPayloads row
+    unless req.bank == bank && required.contains req.key && !seen.contains req.key &&
+        (req.kind == "module" || req.kind == "obligation") do
+      throw (IO.userError "publication outside qualified transaction")
+    let names := payloads.map Prod.fst
+    unless names.all safeFilename && (Std.HashSet.ofList names).size == names.length &&
+        req.required.all names.contains && names.all req.allowed.contains do
+      throw (IO.userError "invalid final payload inventory")
+    for (_, source) in payloads do requireType source .file
+    seen := seen.insert req.key
+    publications := (req, payloads) :: publications
+  for key in retained do
+    unless isDigest key && reused.contains key && !seen.contains key do
+      throw (IO.userError "retention outside reused transaction")
+    requireType (bank / key) .dir
+    seen := seen.insert key
+  unless (Std.HashSet.ofList bankKeys).size == bankKeys.length &&
+      seen.size == bankKeys.length && bankKeys.all seen.contains do
+    throw (IO.userError "incomplete evidence publication coverage")
+  let preparation ← checked (j.getObjVal? "preparation")
+  let preparationPath : System.FilePath := ⟨← field preparation "path"⟩
+  let preparationData ← checked (preparation.getObjVal? "data")
+  -- Check the codec before touching the bank.
+  let _ ← preparationEnvelope preparationData
+  for (req, payloads) in publications.reverse do
+    let _ ← publishEvidence req payloads
+  for key in retained do
+    let _ ← runUtility "touch" #["--", (bank / key).toString]
+  writePreparation preparationPath preparationData
+  return Json.mkObj [("required", toJson required.length),
+    ("fresh", toJson (plan required reused).length), ("reused", toJson reused.length)]
+
 def dispatchIO (j : Json) : IO Json := do
   let op := (j.getObjVal? "operation").bind Json.getStr?
   match op with
@@ -933,6 +1005,11 @@ def dispatchIO (j : Json) : IO Json := do
   | .ok "write-preparation" =>
     writePreparation ⟨← field j "path"⟩ (← checked (j.getObjVal? "data"))
     return toJson true
+  | .ok "obligation-command" => runObligationCommand j
+  | .ok "finalize" => finalizeEvidence j
+  | .ok "identity" =>
+    IO.FS.withTempDir fun tmp => do
+      return toJson (← digestIdentity (tmp / "identity") (← checked (j.getObjVal? "value")))
   | .ok "hash" => return toJson (← fileDigest ⟨← field j "path"⟩)
   | _ => checked (dispatch j)
 

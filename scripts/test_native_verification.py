@@ -35,6 +35,40 @@ def trace(graph):
 
 
 class NativeCore(unittest.TestCase):
+    def test_native_final_publication_gate(self):
+        from lean_verification.replay_cache import digest
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bank = root / "bank"
+            payload = root / "payload"
+            payload.write_text("checked")
+            key = digest("A")
+            data = {"context": "pinned", "roots": [], "artifacts": {}}
+            row = dict(bank=str(bank), key=key, kind="obligation", name="audit",
+                       required=["output.txt"], allowed=["output.txt"],
+                       payloads={"output.txt": str(payload)})
+            request = dict(operation="finalize", bank=str(bank), required=[key],
+                           receipts=[], trace=trace({key: []}), fresh=True,
+                           publications=[row], retained=[], bank_keys=[key],
+                           preparation=dict(path=str(root / "prep.json"), data=data))
+            call(dict(request, receipts=[key]), ok=False)
+            call(dict(request, trace=trace({key: ["missing"]})), ok=False)
+            call(dict(request, publications=[dict(row, key=digest("other"))]), ok=False)
+            call(dict(request, publications=[]), ok=False)
+            self.assertFalse(bank.exists())
+            self.assertFalse((root / "prep.json").exists())
+            self.assertEqual(call(request), {"required": 1, "fresh": 1, "reused": 0})
+            self.assertEqual((bank / key / "output.txt").read_text(), "checked")
+            self.assertEqual(call(dict(request, fresh=False, receipts=[key],
+                                       publications=[], retained=[key])),
+                             {"required": 1, "fresh": 0, "reused": 1})
+            self.assertEqual(call(dict(operation="identity", value=data)), digest(data))
+            output = call(dict(operation="obligation-command", command=sys.executable,
+                               args=["-c", "print('checked')"], cwd=str(root)))
+            self.assertEqual(output, "checked\n")
+            call(dict(operation="obligation-command", command=sys.executable,
+                      args=["-c", "raise SystemExit(1)"], cwd=str(root)), ok=False)
+
     def test_manifest_assembly_and_preparation_codec(self):
         from lean_verification.replay_cache import digest
         from lean_verification.external import read_receipt, write_receipt

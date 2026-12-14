@@ -120,3 +120,16 @@ beside the destination, synchronize file data and rename. Differential tests
 cover Unicode, large exact timestamps, explicit scope, both receipt readers,
 and payload tampering. The host still owns preparation coverage decisions,
 stat memoization, and project-specific configuration.
+
+### Native auxiliary execution and publication gate
+
+The native backend computes auxiliary identities and executes checked command
+obligations in their supplied replay environment. The host continues to select
+checks, interpret their results and handle project-specific callbacks. Final
+publication is batched in one native call after manifest and external inventory
+re-observation. The native gate checks the dependency trace, fresh policy and
+publication membership, stages each qualified entry, retains local hits, and
+writes the preparation receipt. Per-entry replacement is not an atomic multi-
+entry database transaction: failed IO can leave a subset of qualified evidence,
+but the host cannot report success on a failed publication. Retention pruning,
+runtime observation, and project-specific check semantics still belong to the host.

@@ -107,7 +107,11 @@ def query_prepared(env=None):
         path = Path(directory) / "Profile.lean"
         path.write_text(PREPARED_PROBE, encoding="utf-8")
         command = ["lean", str(path)] if env is not None else ["lake", "env", "lean", str(path)]
-        output = subprocess.check_output(command, cwd=ROOT, text=True, env=env)
+        if env is not None:
+            from lean_verification.replay_cache import run_command
+            output = run_command(command, cwd=ROOT, env=env)
+        else:
+            output = subprocess.check_output(command, cwd=ROOT, text=True, env=env)
     return parse_prepared_profile(output)
 
 
