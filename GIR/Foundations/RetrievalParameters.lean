@@ -93,7 +93,7 @@ theorem paired_block_polynomial (q r : Nat) :
       _ ≤ ((q+2)*A)*q^(r+1) := Nat.mul_le_mul_right _ h
       _ = (q+2)*(A*q^(r+1)) := by ac_rfl
       _ ≤ (q+2)*(q^2*(q+2)^(r+1)) := Nat.mul_le_mul_left _ ih
-      _ = _ := by rw [Nat.pow_succ]; ac_rfl
+      _ = _ := by rw [Nat.pow_succ (q+2) (r+1)]; ring
 
 theorem paired_block_growth (q : Nat) (hq : 2 ≤ q) :
     4*q^q ≤ (q+2)^q := by
@@ -150,7 +150,7 @@ theorem gapLimit_fits (q : Nat) : gapFits q (gapLimit q) := by
             _ = (2*2)^T := by rw [Nat.mul_pow]
             _ = 4^T := rfl
         have he : (2^(T+1))^2 = 4*4^T := by
-          rw [Nat.pow_succ,Nat.mul_pow,hpow]
+          rw [Nat.pow_succ 2 T, Nat.mul_pow, hpow]
           ring
         rw [he]; ac_rfl
       _ ≤ _ := Nat.mul_le_mul_left _ hg
@@ -224,7 +224,7 @@ theorem gapFold_minimal (q : Nat) (xs : List Nat) (best : Nat) (hb : 0 < best)
     rcases List.mem_cons.mp hi with rfl | hi
     · have h := (gapFold_bounds q xs (gapStep q best i) hs.1).2
       have hs' : gapStep q best i ≤ gapCandidate q i := by
-        simp [gapStep,hf,Nat.min_le_right]
+        simp [gapStep,hf]
       exact Nat.le_trans h hs'
     · exact ih (gapStep q best x) hs.1 hi
 
@@ -271,13 +271,13 @@ theorem gapFits_of_le (a b m : Nat) (ha : 0 < a) (hab : a ≤ b)
   unfold gapFits at h ⊢
   apply Nat.le_of_mul_le_mul_right _ (Nat.pow_pos hb : 0 < b^m)
   calc
-    _ = ((packetPrefactor a m)^2*b^m)*a^m := by ac_rfl
+    _ = ((packetPrefactor a m)^2*b^m)*a^m := by ring
     _ ≤ ((packetPrefactor b m)^2*b^m)*a^m :=
       Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (Nat.pow_le_pow_left hp 2))
     _ ≤ (4*(b+2)^m)*a^m := Nat.mul_le_mul_right _ h
     _ = 4*((b+2)^m*a^m) := by ac_rfl
     _ ≤ 4*((a+2)^m*b^m) := Nat.mul_le_mul_left _ hrp
-    _ = _ := by ac_rfl
+    _ = _ := by ring
 
 def universalK (q : Nat) : Nat := widthForGap q (retrievalGap q)
 
