@@ -115,6 +115,61 @@ end AutoDiscovery
 
 end DiscoveredComposition
 
+-- Exercise both callback orders with distinct state and element types.
+section BoundedFolds
+private abbrev FoldInput := List Bool × Nat
+private abbrev LeftStep := FoldInput × Nat × Bool
+private abbrev RightStep := FoldInput × Bool × Nat
+
+variable (g : FoldInput → Nat → Bool → Nat)
+variable (w : PolyTWitness fun p : LeftStep => g p.1 p.2.1 p.2.2)
+
+private def leftPrefix
+    (b : PolyTWitness.Bound (fun t => ∀ (x : FoldInput) k,
+      len ((x.1.take k).foldl (g x) x.2) ≤ t (len x))) :
+    PolyTWitness (fun x : FoldInput => x.1.foldl (g x) x.2) := by numbered_fun
+
+private def leftAdditive
+    (b : PolyTWitness.Bound (fun t => ∀ (x : FoldInput) c, ∀ e ∈ x.1,
+      len (g x c e) ≤ len c + t (len x))) :
+    PolyTWitness (fun x : FoldInput => x.1.foldl (g x) x.2) := by numbered_fun
+
+example (b) : leftPrefix g w b =
+    PolyTWitness.foldlBound (g := g) id'.fst id'.snd w b := rfl
+
+example (b) : leftAdditive g w b =
+    PolyTWitness.foldlAddBound (g := g) id'.fst id'.snd w b := rfl
+
+-- Two local bounds are ambiguous; do not silently choose one.
+example (b : PolyTWitness.Bound (fun t => ∀ (x : FoldInput) c, ∀ e ∈ x.1,
+    len (g x c e) ≤ len c + t (len x))) :
+    PolyTWitness (fun x : FoldInput => x.1.foldl (g x) x.2) := by
+  let second := b
+  fail_if_success numbered_fun
+  exact PolyTWitness.foldlAddBound (g := g) id'.fst id'.snd w second
+
+variable (h : FoldInput → Bool → Nat → Nat)
+variable (v : PolyTWitness fun p : RightStep => h p.1 p.2.1 p.2.2)
+
+private def rightSuffix
+    (b : PolyTWitness.Bound (fun t => ∀ (x : FoldInput) k,
+      len ((x.1.drop k).foldr (h x) x.2) ≤ t (len x))) :
+    PolyTWitness (fun x : FoldInput => x.1.foldr (h x) x.2) := by numbered_fun
+
+private def rightAdditive
+    (b : PolyTWitness.Bound (fun t => ∀ (x : FoldInput) c, ∀ e ∈ x.1,
+      len (h x e c) ≤ len c + t (len x))) :
+    PolyTWitness (fun x : FoldInput => x.1.foldr (h x) x.2) := by numbered_fun
+
+example (b) : rightSuffix h v b =
+    PolyTWitness.foldrBound (g := h) id'.fst id'.snd v b := rfl
+
+example (b) : rightAdditive h v b =
+    PolyTWitness.foldrAddBound (g := h) id'.fst id'.snd v b := rfl
+
+end BoundedFolds
+
+
 -- Exercise the actual constant behind the exported decide alias, its
 -- unfolded recursor, and a Boolean conditional on a decidable predicate.
 private def decisionW : PolyTWitness
