@@ -46,9 +46,9 @@ jobs:
         env:
           PLATFORM: ${{ runner.os }}-${{ runner.arch }}
           COMPATIBILITY: ${{ steps.config.outputs.compatibility_key }}
-          LAKE_INPUTS: ${{ hashFiles('lean-toolchain', 'lean-release-lock.toml', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'packages/lean-verification/**', 'scripts/verify.py') }}
+          LAKE_INPUTS: ${{ hashFiles('lean-toolchain', 'lean-release-lock.toml', 'lakefile.lean', 'lake-manifest.json') }}
           REPLAY_INPUTS: ${{ hashFiles('lean-toolchain', 'lean-release-lock.toml', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'packages/lean-verification/**', 'scripts/verify.py', '.github/workflows/kernel.yml', '.github/actions/setup-lean/action.yml') }}
-          SOURCES: ${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}
+          SOURCES: ${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**', 'vendor/**', 'research/contract/**') }}
         run: PYTHONPATH=scripts python3 -m girtools.metadata hosted
       - name: Test qualification routing
         run: python3 scripts/test_qualification_scope.py
@@ -256,8 +256,10 @@ jobs:
           overwrite: true
           path: ${{ runner.temp }}/declaration-reports
           if-no-files-found: warn
-      - name: Save qualified Lake build on main
-        if: success() && github.event_name == 'push' && steps.lake-cache.outputs.cache-hit != 'true'
+      # PR caches are scoped to the merge ref; they accelerate retries without
+      # granting the PR write access to main's cache namespace.
+      - name: Save qualified Lake build for subsequent runs
+        if: success() && steps.lake-cache.outputs.cache-hit != 'true' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
         uses: actions/cache/save@v5
         with:
           path: .lake/build
@@ -294,6 +296,32 @@ jobs:
           path: ${{ runner.temp }}/gir-telemetry/replay-costs.sqlite3
           if-no-files-found: error
           retention-days: 7
+      # Publish a portable cache seed, not mathematical acceptance evidence.
+      # The promotion job already requires an exact, successful same-repo receipt.
+      - name: Stage qualified Lake build for main promotion
+        id: stage-lake
+        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          LAKE_KEY: ${{ needs.scope.outputs.lake_key }}
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/gir-lake-promotion"
+          mkdir -p "$stage"
+          git rev-parse 'HEAD^{tree}' > "$stage/tree"
+          printf '%s\n' "$LAKE_KEY" > "$stage/key"
+          tar -I 'gzip -1' -cf "$stage/build.tar.gz" -C .lake build
+          (cd "$stage" && sha256sum build.tar.gz > digest)
+      - name: Upload qualified Lake build for main promotion
+        if: success() && steps.stage-lake.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gir-qualified-lake-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/gir-lake-promotion/
+          if-no-files-found: error
+          retention-days: ${{ fromJSON(needs.scope.outputs.cache_retention_days) }}
+          compression-level: 0
       - name: Upload qualified replay artifacts for main promotion
         if: success() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -343,6 +371,57 @@ jobs:
           key: gir-telemetry-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             gir-telemetry-
+      - name: Check for an exact main Lake cache
+        id: main-lake-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: .lake/build
+          key: ${{ needs.scope.outputs.lake_key }}
+          lookup-only: true
+      - name: Transfer exact qualified Lake build to main
+        id: transfer-lake
+        if: steps.main-lake-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ needs.scope.outputs.receipt_run_id }}
+          ATTEMPT: ${{ needs.scope.outputs.receipt_attempt }}
+          LAKE_KEY: ${{ needs.scope.outputs.lake_key }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ && "$ATTEMPT" =~ ^[0-9]+$ ]]
+          stage="$RUNNER_TEMP/gir-lake-promotion"
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "gir-qualified-lake-$ATTEMPT" --dir "$stage"
+          test "$(cat "$stage/tree")" = "$(git rev-parse 'HEAD^{tree}')"
+          test "$(cat "$stage/key")" = "$LAKE_KEY"
+          test "$(wc -l < "$stage/digest")" -eq 1
+          test "$(cat "$stage/digest")" = "$(cd "$stage" && sha256sum build.tar.gz)"
+          python3 - "$stage" <<'PY'
+          import pathlib, sys, tarfile
+          stage = pathlib.Path(sys.argv[1])
+          destination = stage / "unpacked"
+          destination.mkdir()
+          with tarfile.open(stage / "build.tar.gz", "r:gz") as archive:
+              members = archive.getmembers()
+              for member in members:
+                  name = pathlib.PurePosixPath(member.name)
+                  if (not name.parts or name.parts[0] != "build" or
+                      ".." in name.parts or not (member.isfile() or member.isdir())):
+                      raise ValueError(f"Unsafe Lake cache archive member: {member.name}")
+              archive.extractall(destination, members=members, filter="data")
+          if not (destination / "build").is_dir():
+              raise ValueError("Missing Lake build directory")
+          PY
+          mkdir -p .lake
+          test ! -e .lake/build
+          mv "$stage/unpacked/build" .lake/build
+      - name: Save promoted qualified Lake cache on main
+        if: steps.transfer-lake.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: .lake/build
+          key: ${{ needs.scope.outputs.lake_key }}
       - name: Transfer exact qualified PR replay artifacts to main
         env:
           GH_TOKEN: ${{ github.token }}
