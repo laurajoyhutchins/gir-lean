@@ -63,7 +63,7 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False
             f"run_cmd {call}\n")
 
 
-def discover(root, modules, *, propose=False):
+def discover(root, modules, *, propose=False, targets=(), mode="consolidation"):
     """Run an advisory pass on already compiled project modules."""
     import json
     import subprocess
