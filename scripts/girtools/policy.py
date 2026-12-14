@@ -22,7 +22,7 @@ INSPECTION_INPUTS = {
     "scripts/test_acceptance_closure.py", "scripts/girtools/project.py",
     "scripts/verify.py", "lakefile.lean",
 }
-WORKFLOWS = {".github/workflows/kernel.yml", ".github/workflows/complexity-focused.yml"}
+WORKFLOWS = {".github/workflows/kernel.yml"}
 LINK = re.compile(r"\\lean\{([^}]+)\}")
 
 def git(*args):

@@ -66,11 +66,23 @@ def artifact_files(out, name):
 
 
 class ReplayCache:
-    def __init__(self, directory, keys, planner, fresh=False):
+    def __init__(self, directory, keys, planner, fresh=False, evidence_from=(), history_limit=1024):
         self.directory = Path(directory).resolve()
         self.directory.mkdir(parents=True, exist_ok=True)
         self.keys = keys
-        self.receipts = {} if fresh else {n: meta for n in keys if (meta := self.read(n)) is not None}
+        if history_limit < 0:
+            raise ValueError('negative history limit')
+        self.history_limit = history_limit
+        self.banks = tuple(dict.fromkeys([self.directory, *(Path(p).resolve() for p in evidence_from)]))
+        self.receipts = {}
+        self.origins = {}
+        if not fresh:
+            for n in keys:
+                for bank in self.banks:
+                    if (meta := self.read(n, bank)) is not None:
+                        self.receipts[n] = meta
+                        self.origins[n] = bank
+                        break
         self.valid = set(self.receipts)
         request = json.dumps(dict(required=list(keys.values()), receipts=[keys[n] for n in keys if n in self.valid])) + '\n'
         answer = subprocess.check_output(['lean', '-DwarningAsError=true', '--run', str(planner)], input=request, text=True)
@@ -80,11 +92,11 @@ class ReplayCache:
             raise RuntimeError('Lean planner returned an invalid coverage partition')
         self.missing = missing
 
-    def entry(self, name):
-        return self.directory / self.keys[name]
+    def entry(self, name, bank=None):
+        return (self.directory if bank is None else bank) / self.keys[name]
 
-    def read(self, name):
-        entry = self.entry(name)
+    def read(self, name, bank=None):
+        entry = self.entry(name, bank)
         try:
             if entry.is_symlink() or (entry/'receipt.json').is_symlink(): return None
             meta = json.loads((entry/'receipt.json').read_text())
@@ -105,13 +117,15 @@ class ReplayCache:
         dest = (out / name.replace('.', '/')).parent
         dest.mkdir(parents=True, exist_ok=True)
         for f,h in files.items():
-            shutil.copyfile(self.entry(name)/f, dest/f)
+            shutil.copyfile(self.entry(name, self.origins[name])/f, dest/f)
             if file_hash(dest/f)!=h: raise RuntimeError('replay artifact changed during restore: '+name)
 
     def publish(self, out):
         # Called only after all module checks, fixtures, axioms and blueprint pass.
         for name in self.keys:
-            if name in self.valid: continue
+            if name in self.valid and self.origins[name] == self.directory:
+                os.utime(self.entry(name), None)
+                continue
             files = artifact_files(out, name)
             if not files or not files[0].name.endswith('.olean'):
                 raise RuntimeError('missing replay artifact: '+name)
@@ -124,9 +138,15 @@ class ReplayCache:
                 if target.is_symlink(): target.unlink()
                 elif target.exists(): shutil.rmtree(target)
                 stage.rename(target)
-        # Retain one qualified snapshot; historical snapshots remain in CI caches.
+        # Retain bounded history; never evict current keys or change input banks.
         live = set(self.keys.values())
+        historical = []
         for p in self.directory.iterdir():
-            if p.name not in live and len(p.name)==64 and all(c in '0123456789abcdef' for c in p.name):
-                if p.is_symlink(): p.unlink()
-                elif p.is_dir(): shutil.rmtree(p)
+            if p.name not in live and len(p.name) == 64 and all(c in '0123456789abcdef' for c in p.name):
+                if p.is_symlink():
+                    p.unlink()
+                elif p.is_dir():
+                    historical.append(p)
+        historical.sort(key=lambda p: (p.stat().st_mtime_ns, p.name), reverse=True)
+        for p in historical[self.history_limit:]:
+            shutil.rmtree(p)
