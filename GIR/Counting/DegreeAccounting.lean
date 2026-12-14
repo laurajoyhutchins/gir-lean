@@ -67,6 +67,9 @@ private theorem schemeLinearPart_axisLower (s : Scheme I H) (eta : H) (axis : Na
     AxisLower axis (if remote then 1 else 0) (schemeLinearPart s eta axis remote i x) := by
   rw [schemeLinearPart_unfold]
   apply storedExponentsSatisfy_fold_insert_if
+    (P := fun e => axis < e.length ∧ (if remote then 1 else 0) ≤ e[axis]!)
+    (s.terms i) (fun t => (t.degree[axis]! != 0) == remote && x t.varId)
+    LinearTerm.degree LinearTerm.coefficient
   · cases remote
     · exact axisLower_scalar s.width axis ha _
     · exact storedExponentsSatisfy_nil _
