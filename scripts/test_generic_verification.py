@@ -80,7 +80,16 @@ class GenericIntegration(unittest.TestCase):
             commit()
             edited = qualify("edit")
             self.assertEqual((edited["fresh_modules"], edited["reused_modules"]), (2, 1))
+            # This full test must originate from a cold local package build:
+            # incremental verification uses its own artifact bank, not Lake.
+            lake_objects = root / ".lake/build/lib/lean"
+            self.assertFalse(list(lake_objects.rglob("*.olean")))
+            before_sources = {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+                              for p in root.rglob("*.lean") if ".lake" not in p.relative_to(root).parts}
             full = qualify("full", "full")
+            after_sources = {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+                             for p in root.rglob("*.lean") if ".lake" not in p.relative_to(root).parts}
+            self.assertEqual(before_sources, after_sources)
             self.assertEqual((full["fresh_modules"], full["reused_modules"]), (3, 0))
             self.assertEqual(full["coverage"]["reused"], 0)
             comparison = json.loads((root / ".lake/full/lake-replay-comparison.json").read_text())
