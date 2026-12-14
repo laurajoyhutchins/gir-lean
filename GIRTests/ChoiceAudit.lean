@@ -1,6 +1,7 @@
 import Lean
 import GIR.Complexity.Composition.ConventionalETH
 import GIR.Complexity.Composition.ConventionalTuringMachine
+import GIR.Complexity.Composition.ExecutionFinalInjection
 
 /-! Deliberately strict diagnostic: report all named roots before failing.
 No theorem is weakened or replaced by an admission. -/
@@ -30,6 +31,8 @@ run_cmd do
     `GIR.Complexity.PolyTFinalTheorem.theMachine,
     `GIR.Complexity.PolyTFinalTheorem.theMachine_accepts,
     `GIR.Complexity.PolyTFinalTheorem.theMachine_split_time_envelope,
+    `GIR.Complexity.PolyTFinalTheorem.theMachine_compilation_bound,
+    `GIR.Complexity.PolyTFinalTheorem.theMachine_accepts_via_injection,
     `GIR.Complexity.PolyTFinalTheorem.exists_subexponential_countSAT,
     `GIR.Complexity.PolyTFinalTheorem.wordCounter_compiles_with_polynomial_overhead,
     `GIR.Complexity.ConstructiveHost.concreteWordCounterNumbered,

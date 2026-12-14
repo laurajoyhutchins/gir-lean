@@ -12,17 +12,24 @@ def theMachine : Program := ConstructiveHost.executableMachine
 theorem theMachine_accepts : Accepts theMachine :=
   ConstructiveHost.executableMachine_accepts
 
-/-- The compatibility bound concerns the canonical machine itself. -/
+/-- Polynomial overhead of the fixed executable counter, not of a
+program chosen from an existential statement. -/
+theorem theMachine_compilation_bound :
+    ∃ c : Nat, ∀ (x : Word) (T S b : Nat), wordCounter.Runs x T S b →
+      HaltsWithin theMachine x (encodeAnswer b) (c*(T+1)*(x.length+S+1)^c) := by
+  obtain ⟨c,hc⟩ := ConstructiveHost.program_within ConstructiveHost.concreteHostWitness
+  refine ⟨c,?_⟩
+  intro x T S b h
+  have hr := hc x T S (ContractAnswer.answer b) (Groundwork.Stepped.mapOut_runs h)
+  rw [ConstructiveHost.concreteHost_program_eq, ContractAnswer.answer_eq] at hr
+  exact hr
+
+/-- The existential compilation theorem is a corollary of the named bound. -/
 theorem wordCounter_compiles_with_polynomial_overhead :
     ∃ (P : Program) (a c : Nat), ∀ (x : Word) (T S b : Nat), wordCounter.Runs x T S b →
       HaltsWithin P x (encodeAnswer b) (a*(T+1)*(x.length+S+1)^c) := by
-  obtain ⟨c,hc⟩ := ConstructiveHost.compileCounter_within
-    ConstructiveHost.concreteWordCounterNumbered
-  refine ⟨theMachine,c,c,?_⟩
-  intro x T S b h
-  change HaltsWithin ConstructiveHost.executableMachine x (encodeAnswer b) _
-  rw [← ConstructiveHost.concreteHost_program_eq]
-  exact hc x T S b h
+  obtain ⟨c,hc⟩ := theMachine_compilation_bound
+  exact ⟨theMachine,c,c,hc⟩
 
 /-- The composed time envelope of the actual numbered machine.
 The typed time and workspace exponents remain independent. -/

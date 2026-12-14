@@ -85,14 +85,14 @@ theorem wordCounter_narrow_via_injection : ∃ K d : Nat, ∃ H : Nat → Nat, S
 end GIR.Complexity.PolyTContractCounter
 
 namespace GIR.Complexity.PolyTFinalTheorem
-open Groundwork GIR.Contract.V1 PolyTContractCounter PolyTFrozenLowering
+open Groundwork GIR.Contract.V1 PolyTContractCounter
 
 set_option maxHeartbeats 2000000 in
 set_option maxRecDepth 4096 in
 theorem theMachine_accepts_via_injection : Accepts theMachine := by
-  obtain ⟨a,c,hlower⟩ := Classical.choose_spec wordCounter_compiles_with_polynomial_overhead
+  obtain ⟨c,hlower⟩ := theMachine_compilation_bound
   obtain ⟨K,d,H,hH,hwidth⟩ := wordCounter_narrow_via_injection
-  exact FinalAcceptance.accepts_of_runs wordCounter theMachine K d a c H H hH hH
+  exact FinalAcceptance.accepts_of_runs wordCounter theMachine K d c c H H hH hH
     hwidth wordCounter_exact_above_width3 (fun F T S b h => hlower (encodeCNF F) T S b h)
 
 #print axioms theMachine_accepts_via_injection
