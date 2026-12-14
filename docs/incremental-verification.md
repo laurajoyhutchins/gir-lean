@@ -73,7 +73,7 @@ Its always-running `GIR verification` job accepts only a successful scope
 and the selected successful kernel job (or the deliberate static/reused
 route with both kernel jobs skipped). Missing, failed, or cancelled required
 work fails the gate. Require this check on main in GitHub branch rules.
-All authority-bearing certificates use one schema (currently 3) and the single unified workflow.
+Qualification receipts use schema 2 and the single unified workflow.
 The qualification receipt artifact is always named `gir-qualification`.
 The schema, run ID and attempt are JSON metadata, never name suffixes.
 The emitter supplies the canonical name to CI; a rerun replaces the receipt
@@ -81,8 +81,8 @@ within its workflow run. Discovery rejects a receipt from an earlier attempt
 even if it has the canonical name. The replay bank remains scoped to the
 validated attempt, so a receipt cannot select a bank from a different rerun.
 Both the selected kernel job and the final verification gate must succeed.
-The rollout fully qualifies the migration tree and issues a fresh schema-3
-receipt and evidence bank. Earlier schema-1 and schema-2 artifacts remain immutable
+The rollout fully qualifies the migration tree and issues a fresh schema-2
+receipt and evidence bank. Earlier schema-1 artifacts remain immutable
 historical records, not live qualification authority. Outstanding branches
 must qualify once under the new workflow; obsolete receipts are not
 converted by relabeling them or accepted through compatibility code. Both replay modes export the prepared-counter complexity
@@ -267,8 +267,8 @@ performance claim is made.
 ### Common evidence storage
 
 Module objects and non-module successful check outputs use one receipt format
-and one content-addressed bank. Every entry records schema metadata, kind, subject (key and logical name),
-and evidence (the exact payload file digests). Module receipts carry
+and one content-addressed bank. Every entry records schema metadata, key,
+kind, logical name and the exact payload file digests. Module receipts carry
 Lean's compiled artifacts; auxiliary receipts carry UTF-8 output. Lookup,
 validation, promotion from read-only banks and bounded history use the same
 implementation. The complete active set is retained before pruning once.
@@ -354,24 +354,44 @@ changed object invalidates it. This also includes the query in the common
 qualification trace. The existing clean-revision checks and strict parser
 remain mandatory.
 
-### Canonical certificate envelope
+### Reuse outside GIR
 
-All live qualification, module, auxiliary obligation and external preparation
-records use the exact top-level fields `schema`, `kind`, `subject` and
-`evidence`. A hosted qualification subject identifies the commit, base, head
-and tree; evidence contains the mode, run ID and attempt. Content-addressed
-subjects identify the key and logical name; evidence contains the exact file
-hashes, with embedded data only for portable preparation receipts. The shared
-codec rejects duplicate JSON fields, non-JSON constants, obsolete schemas,
-unknown fields and mismatched kinds. The existing workflow, exact-tree, job,
-file-integrity and dependency checks remain mandatory; serialization alone
-never establishes qualification. Old receipts are archival, not translated
-into current authority. Reissue through fresh qualification at cutover.
-Complexity inventories, profiles, review inputs and comparison outputs use
-the same envelope with distinct informational kinds. They cannot satisfy
-qualification or evidence-bank validators. Profiles attach the existing
-Lean-checked qualification trace with typed nodes and exact prerequisite
-keys, including the prepared and optional machine probe obligations.
-Consumer edges are the reverse of the existing prerequisite edges; there
-is no second dependency graph or scheduler. The graph records checked
-module/obligation dependencies, not an additional proof of each declaration.
+The project-independent entry point is `python3 /path/to/scripts/verify_lean.py
+--root /path/to/project incremental` (or `full`). The checkout must use
+Git, a pinned Lean toolchain and a tracked Lake manifest. A tracked
+`lean-verification.json` selects source roots, module globs, allowed
+elaboration options and Lake build targets. For example:
+
+```json
+{"libraries": [{"source_dir": ".", "globs": ["Example.lean", "Example/**/*.lean"]}], "targets": ["Example"]}
+```
+
+Generic verification binds every tracked non-module input and the installed
+verifier's own source identity; it does not inherit GIR presentation-file
+exemptions. It rejects omitted Lean files, unsupported module names/options,
+ambiguous source layouts, unpinned package dependencies, admissions and
+nonstandard axioms. All visible declarations in the selected modules are
+subject to the common axiom audit. The GIR adapter supplies the existing
+frozen vendor checks, static tests, executable fixtures, blueprint and
+complexity report, without a separate replay implementation. Generic reports
+contain actual replay counts and qualification coverage, not GIR resources.
+The generic interface currently supports standard Lake module layouts and
+pinned Git packages; arbitrary plugins, generated modules, local path
+packages and advanced Lake options require an explicit supported extension.
+The integration fixture checks an unrelated library cold, warm, after a
+local edit, in fresh full mode, and with unauthorized axioms or missing scope.
+
+### In-repository reusable package
+
+The shared engine is now physically under `packages/lean-verification`,
+with its own `pyproject.toml`, installable `lean_verification` Python
+namespace, bundled Lean sources and `lean-verify` entry point. The generic
+package does not import GIR code. GIR's repository entry point uses the
+engine in its current checkout and supplies its policy through an adapter.
+The generic integration test installs the package into an isolated target
+directory, then qualifies a separate Lean repository using that installation.
+Engine source hashes bind the loaded package in both installed and checkout
+execution. CI cache keys and inspection triggers include the new location.
+The live watcher and hosted qualification authorization still belong to the
+GIR integration. The move invalidates old evidence and issues new evidence
+through the normal qualification process.

@@ -3,8 +3,9 @@ import threading
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from girtools.replay import replay_graph, expand_local_graph, critical_path_weights, build_timings, pinned_search_path
-from girtools.replay_cache import snapshot
+from girtools import replay as gir_replay
+from lean_verification.replay import replay_graph, expand_local_graph, critical_path_weights, build_timings, pinned_search_path
+from lean_verification.replay_cache import snapshot
 from types import SimpleNamespace
 import os
 import subprocess
@@ -27,7 +28,7 @@ class ReplayTests(unittest.TestCase):
 
     def test_fresh_rejects_read_only_evidence(self):
         import sys
-        from girtools import replay
+        from lean_verification import replay
         with patch.object(sys, "argv", ["verify.py", "--evidence-from", "other"]), \
              patch.object(replay.os, "chdir"):
             with self.assertRaises(SystemExit) as exc:
@@ -135,17 +136,15 @@ class ReplayTests(unittest.TestCase):
                 modules[name] = SimpleNamespace(path=path, source_root=root,
                                                 options=(), imports=imports)
             for name in ("lean-toolchain", "lakefile.lean", "lake-manifest.json",
-                         ".gitignore", "docs/verification/frozen-acceptance-source-manifest.json"):
+                         ".gitignore", "lean-verification.json"):
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text("")
-            from girtools.config import CONFIG_PATH
-            (root / "gir.toml").write_text(CONFIG_PATH.read_text())
             subprocess.run(["git", "-C", tmp, "add", "."], check=True)
             project = SimpleNamespace(root=root)
             actual = subprocess.check_output
             with patch.dict(os.environ, {"GITHUB_ACTIONS": "false"}), \
-                 patch("girtools.replay_cache.subprocess.check_output") as cmd:
+                 patch("lean_verification.replay_cache.subprocess.check_output") as cmd:
                 # Use real Git; the synthetic graph does not require Lean.
                 def invoke(args, *a, **kw):
                     return "Lean test" if args[0] == "lean" else actual(args, *a, **kw)

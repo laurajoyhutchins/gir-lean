@@ -40,7 +40,7 @@ def classify(artifacts):
 
 
 def read_headers(root, names, search_paths):
-    helper = root / "scripts/girtools/lean/ExternalImports.lean"
+    helper = Path(__file__).resolve().parent / "lean/ExternalImports.lean"
     env = dict(os.environ, LEAN_PATH=os.pathsep.join(map(str, search_paths)))
     result = {}
     for start in range(0, len(names), BATCH):
@@ -86,7 +86,7 @@ def module_identities(root, data, roots, search_paths, core_lib, *, reader=read_
     root, core_lib = Path(root).resolve(), Path(core_lib).resolve()
     search_paths = list(dict.fromkeys([*(Path(p).resolve() for p in search_paths), core_lib]))
     modules, shared = classify(data["artifacts"])
-    driver = file_hash(root / "scripts/girtools/lean/ExternalImports.lean")
+    driver = file_hash(Path(__file__).resolve().parent / "lean/ExternalImports.lean")
     context = digest({"context": data["context"], "driver": driver,
                       "search_order": ["lean-sysroot" if p == core_lib else
                           p.relative_to(root / ".lake/packages").as_posix()

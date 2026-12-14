@@ -4,7 +4,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from girtools.external import Preparation, RECEIPT, requested_roots, environment_identity
+import girtools  # use the engine in this checkout
+from lean_verification.external import Preparation, RECEIPT, requested_roots, environment_identity
 
 
 class ExternalTests(unittest.TestCase):
@@ -20,9 +21,9 @@ class ExternalTests(unittest.TestCase):
         self.observations = {"dep": {"expected": "abc", "head": "abc",
                                      "own_worktree": True, "clean": True}}
         self.addCleanup(patch.stopall)
-        patch("girtools.external.observe_dependencies",
+        patch("lean_verification.external.observe_dependencies",
               side_effect=lambda root: self.observations.copy()).start()
-        patch("girtools.external.context",
+        patch("lean_verification.external.context",
               side_effect=lambda root, obs: self.identity).start()
         patch.object(Preparation, "build", autospec=True,
                      side_effect=lambda instance, roots: self.build(roots)).start()
@@ -74,12 +75,12 @@ class ExternalTests(unittest.TestCase):
 
     def test_common_receipt_detects_payload_corruption(self):
         import json
-        from girtools.external import read_receipt
+        from lean_verification.external import read_receipt
         self.run_prepare(["A"])
         path = self.packages / RECEIPT
         record = json.loads(path.read_text())
-        self.assertEqual(record["kind"], "preparation")
-        record["evidence"]["data"]["roots"].append("B")
+        self.assertEqual(record["receipt"]["kind"], "preparation")
+        record["data"]["roots"].append("B")
         path.write_text(json.dumps(record))
         self.assertIsNone(read_receipt(path))
         self.assertEqual(self.run_prepare(["A"])["mode"], "fresh")
@@ -100,8 +101,8 @@ class ExternalTests(unittest.TestCase):
 
     def test_warm_inventory_scanned_once_before_publication(self):
         self.run_prepare(["A"])
-        from girtools.external import artifact_inventory
-        with patch("girtools.external.artifact_inventory", wraps=artifact_inventory) as walk:
+        from lean_verification.external import artifact_inventory
+        with patch("lean_verification.external.artifact_inventory", wraps=artifact_inventory) as walk:
             prep = Preparation(self.root, ["A"])
             prep.run()
             self.assertEqual(walk.call_count, 1)
@@ -123,7 +124,7 @@ class ExternalTests(unittest.TestCase):
         self.assertNotEqual(key, environment_identity(prep.data, ["package:dep"]))
 
     def test_qualified_environment_rejects_artifact_change(self):
-        from girtools.external import qualified_environment
+        from lean_verification.external import qualified_environment
         self.run_prepare(["A"])
         first = qualified_environment(self.root)
         self.assertEqual(qualified_environment(self.root), first)

@@ -5,16 +5,14 @@ import unittest
 from unittest.mock import patch
 import zipfile
 from girtools.stacked_evidence import find_parent_bank
-from girtools.certificates import certificate
 
 
 class ParentBankTests(unittest.TestCase):
     def test_parent_provenance(self):
         repo = 'owner/repo'
         parent, tree = 'a'*40, 'b'*40
-        receipt = certificate("qualification",
-                              dict(commit='d'*40, base='c'*40, head=parent, tree=tree),
-                              dict(mode='full', run_id=7, attempt=1))
+        receipt = dict(schema=2, mode='full', run_id=7, attempt=1, commit='d'*40,
+                       base='c'*40, head=parent, tree=tree)
         run = dict(id=7, run_attempt=1, head_sha=parent, event='pull_request',
                    path='.github/workflows/kernel.yml', status='completed',
                    conclusion='success', head_repository={'full_name':repo})
@@ -38,8 +36,8 @@ class ParentBankTests(unittest.TestCase):
             with patch('girtools.receipts.api', side_effect=api):
                 return find_parent_bank(repo,parent,tree)
         self.assertEqual(try_bank(),(7,'gir-replay-cache-1'))
-        self.assertIsNone(try_bank(receipt={**receipt, 'subject': {**receipt['subject'], 'tree':'d'*40}}))
-        self.assertIsNone(try_bank(receipt={**receipt, 'evidence': {**receipt['evidence'], 'attempt':2}}))
+        self.assertIsNone(try_bank(receipt={**receipt,'tree':'d'*40}))
+        self.assertIsNone(try_bank(receipt={**receipt,'attempt':2}))
         self.assertIsNone(try_bank(run={**run,'head_repository':{'full_name':'fork/repo'}}))
         self.assertIsNone(try_bank(jobs=[{**jobs[0],'conclusion':'skipped'}]))
         self.assertIsNone(try_bank(artifacts=artifacts[:1]))

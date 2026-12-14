@@ -11,8 +11,7 @@ import subprocess
 import tempfile
 
 from .graph import reachable
-from .config import CONFIG_NAME, get
-from .certificates import certificate, valid_shape, decode_json, json_bytes
+from .certificates import certificate, valid_shape, decode_json, json_bytes, SCHEMA
 
 
 def digest(value):
@@ -55,11 +54,12 @@ def snapshot(project, modules, order, external_identity=None, *, manifest=None):
             records[name]['external_imports'] = [
                 (dep, external_identity[dep]) for dep in direct_external]
     module_paths = {r['path'] for r in records.values()}
-    inputs = manifest.select(manifest.replay - module_paths - {CONFIG_NAME})
-    inputs[CONFIG_NAME] = manifest.config_identity
-    context = digest(['gir-replay', platform.system(), platform.machine(),
-                      manifest.environment['lean'],
-                      manifest.environment['lean_environment'], inputs])
+    inputs = manifest.select(manifest.replay - module_paths)
+    inputs.update({p: key for p, key in (manifest.replay_overrides or {}).items()
+                   if p in inputs})
+    context = digest(['lean-replay', platform.system(), platform.machine(),
+                      manifest.environment['lean'], manifest.environment.get('engine'),
+                      manifest.environment['lean_environment'], inputs, SCHEMA])
     return module_keys(context, records, order)
 
 
@@ -122,11 +122,9 @@ class EvidenceBank:
     Read-only input banks are never modified. The caller publishes only after
     qualification has succeeded, and prunes once with the complete active set.
     """
-    def __init__(self, directory, evidence_from=(), history_limit=None, fresh=False):
+    def __init__(self, directory, evidence_from=(), history_limit=1024, fresh=False):
         self.directory = Path(directory).resolve()
         self.banks = tuple(dict.fromkeys([self.directory, *(Path(p).resolve() for p in evidence_from)]))
-        if history_limit is None:
-            history_limit = get('replay', 'history_limit')
         if history_limit < 0:
             raise ValueError("negative history limit")
         self.history_limit, self.fresh = history_limit, fresh
@@ -272,7 +270,7 @@ class QualificationTrace:
 
 class ReplayCache:
     def __init__(self, directory, keys, planner, fresh=False, evidence_from=(),
-                 history_limit=None, *, bank=None, trace=None):
+                 history_limit=1024, *, bank=None, trace=None):
         self.bank = bank if bank is not None else EvidenceBank(directory, evidence_from, history_limit, fresh)
         self.keys = keys
         self.receipts, self.origins = {}, {}
@@ -316,7 +314,7 @@ class ReplayCache:
 
 class Obligations:
     """Non-module checks use exactly the same bank and publication rules."""
-    def __init__(self, *, directory=None, evidence_from=(), history_limit=None,
+    def __init__(self, *, directory=None, evidence_from=(), history_limit=1024,
                  fresh=False, bank=None, trace=None):
         self.bank = bank if bank is not None else EvidenceBank(directory, evidence_from, history_limit, fresh)
         self.trace = trace

@@ -5,7 +5,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 import sys
-from girtools import acceptance, axioms, boundaries, build, focused, policy, project, replay, fixtures, vendor, inspection, preflight
+from girtools import acceptance, boundaries, build, focused, policy, project, replay, fixtures, vendor, inspection, preflight
+from lean_verification import axioms
 
 
 def static():
