@@ -125,9 +125,12 @@ private theorem lift_run (P : Program) (w : Word) {n : Nat}
 private theorem mark_head (P : Program) (w : Word) :
     (Tape.mk₁ (rawInput P w)).write (true,(Tape.mk₁ (rawInput P w)).head.2) =
       Tape.mk₁ (tapeInput P w.reverse) := by
-  unfold tapeInput trInit rawInput
-  rw [List.reverse_reverse]
-  cases w <;> rfl
+  let marked (v : Word) : Tape (TapeAlphabet P) :=
+    Tape.mk₁ ((true,(rawInput P v).headI.2) :: (rawInput P v).tail)
+  calc
+    _ = marked w := by cases w <;> rfl
+    _ = marked w.reverse.reverse := congrArg marked (List.reverse_reverse w).symm
+    _ = _ := rfl
 
 private theorem lift_init (P : Program) (w : Word) :
     TM0.step (binaryTapeMachine P) (TM0.init (rawInput P w)) =
@@ -135,8 +138,12 @@ private theorem lift_init (P : Program) (w : Word) :
   have hq : supportedLabel P (default : TapeState P) = default := by
     apply Subtype.ext
     exact supportedLabel_val P default (tapeSupport_sound P).1
-  simp only [TM0.step,TM0.init,binaryTapeMachine,Option.map_some,liftCfg,hq]
-  rw [mark_head]
+  change some (⟨some (some default),
+    (Tape.mk₁ (rawInput P w)).write (true,(Tape.mk₁ (rawInput P w)).head.2)⟩ :
+      TM0.Cfg (TapeAlphabet P) (BinaryTapeState P)) =
+    some ⟨some (some (supportedLabel P default)),Tape.mk₁ (tapeInput P w.reverse)⟩
+  exact congrArg₂ (fun q t => some (⟨some (some q),t⟩ :
+    TM0.Cfg (TapeAlphabet P) (BinaryTapeState P))) hq.symm (mark_head P w)
 
 private theorem lift_finish (P : Program) (b : Bool)
     (c : TM0.Cfg (TapeAlphabet P) (TapeState P))
@@ -158,8 +165,10 @@ private theorem lift_finish (P : Program) (b : Bool)
     have hb : ((Tape.mk₁ (tapeOutput P [b])).head.2 P.toFinTM2.k₁).getD false = b := by
       change (Function.update (fun _ => none) P.toFinTM2.k₁ (some b)
         P.toFinTM2.k₁).getD false = b
-      rw [Function.update_self] <;> rfl
-    simp only [TM0.step,liftCfg,binaryTapeMachine,hq,he,Option.map_some,hb] <;> rfl
+      rw [Function.update_self]
+      rfl
+    simp only [TM0.step,liftCfg,binaryTapeMachine,hq,he,Option.map_some,hb]
+    rfl
 
 /-- An actual halted single-tape computation on ordinary binary input,
 with one ordinary output bit and no hidden decoding operation. -/
@@ -182,7 +191,7 @@ theorem binaryTapeHaltsWithin_of_tapeHaltsWithin (P : Program) (w : Word) (b : B
   obtain ⟨c,⟨r⟩,hh,ho⟩ := h
   obtain ⟨hc,hr⟩ := lift_run P w.reverse r.evals_in_steps
   let M := TM0.step (binaryTapeMachine P)
-  let i := TM0.init (rawInput P w)
+  let i : TM0.Cfg (TapeAlphabet P) (BinaryTapeState P) := TM0.init (rawInput P w)
   let j := liftCfg P (TM0.init (tapeInput P w.reverse))
   let k : TM0.Cfg (TapeAlphabet P) (BinaryTapeState P) :=
     ⟨some none,Tape.mk₁ [rawBit P b]⟩
@@ -263,8 +272,8 @@ theorem exists_subexponential_decideSAT_singleTape :
         ∃ b : Bool, (b = true ↔ Sat3.Satisfiable φ) ∧
           M.HaltsWithin (Sat3.enc φ) b ⌊(A : ℝ)*(2 : ℝ)^(δ*n)⌋₊ := by
   obtain ⟨P,⟨hΓ⟩,⟨hQ⟩,hinj,hblank,hr⟩ := exists_binaryTape_decider_all_rates
-  letI : Fintype (TapeAlphabet P) := hΓ
-  letI : Fintype (BinaryTapeState P) := hQ
+  let : Fintype (TapeAlphabet P) := hΓ
+  let : Fintype (BinaryTapeState P) := hQ
   let M : BinaryTM := {
     alphabet := TapeAlphabet P
     state := BinaryTapeState P
