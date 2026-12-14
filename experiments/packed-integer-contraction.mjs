@@ -40,12 +40,23 @@ function packedKernel(R, a, cap, mass) {
     }
     return out;
   };
-  return {cells, bits:Number(bits), rank, encode, add, mul, neg, decode, owns,
+  // Repack in one digit pass, avoiding a growing big-integer shift/add
+  // for each coefficient in the quotient reduction.
+  const encodeDigits = ds => {
+    if(ds.length!==cells)throw Error("wrong digit count");
+    const hex=ds.map(c=>{
+      const d=c+half;
+      if(d<0n || d>=2n*half)throw Error("coefficient overflow");
+      return d.toString(16).padStart(hexWidth,"0");
+    }).reverse().join("");
+    return normalize(BigInt("0x"+hex)-offset);
+  };
+  return {cells, bits:Number(bits), rank, encode, add, mul, neg, decode, encodeDigits, owns,
     readout:z=>decode(z).reduce((v,c,k)=>owns(k)?v+c:v,0n)};
 }
 
 function guardedKernel(a, cap, mass) {
-  const R=2*cap+3, K=packedKernel(R,a,cap,mass), bits=BigInt(K.bits);
+  const R=2*cap+3, K=packedKernel(R,a,cap,mass);
   const project=e=>e.map((x,j)=>j<a?Math.min(x,cap+1):x);
   const encode=p=>K.encode(p.map(([e,c])=>[project(e),c]));
   const target=k=>{
@@ -55,14 +66,10 @@ function guardedKernel(a, cap, mass) {
     return out+k*w;
   };
   const mul=(x,y)=>{
-    const raw=K.decode(K.mul(x,y)), folded=new Map();
-    for(let k=0;k<raw.length;k++)if(raw[k]!==0n){
-      const i=target(k);
-      folded.set(i,(folded.get(i)||0n)+raw[k]);
-    }
-    let z=0n;
-    for(const [i,c] of folded)z=K.add(z,c<<(bits*BigInt(i)));
-    return z;
+    const raw=K.decode(K.mul(x,y)), folded=Array(K.cells).fill(0n);
+    for(let k=0;k<raw.length;k++)if(raw[k]!==0n)
+      folded[target(k)]+=raw[k];
+    return K.encodeDigits(folded);
   };
   return {...K,encode,mul,project};
 }
@@ -95,6 +102,7 @@ function runExperiment() {
         if(e.findIndex(x=>x<=cap)===a) expected+=c;
       }
       const got=K.decode(z);
+      if(K.encodeDigits(got)!==z)throw Error("signed digit round trip");
       if(got.some((x,i)=>x!==exact[i])) throw Error("coefficient mismatch");
       const G=guardedKernel(a,cap,M);
       const gz=factors.reduce((v,p)=>G.mul(v,G.encode(p)),1n);
