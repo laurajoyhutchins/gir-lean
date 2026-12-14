@@ -65,6 +65,7 @@ runs:
       shell: bash
       run: python3 scripts/verify.py dependency-cache
     - name: Restore required pinned Mathlib build cache
+      if: steps.dep-cache.outputs.cache-hit != 'true'
       shell: bash
       run: |
         set -euo pipefail

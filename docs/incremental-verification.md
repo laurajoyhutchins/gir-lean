@@ -173,3 +173,28 @@ Changing the pinned dependency, dirtying its sources, or redirecting its
 checkout invalidates evidence or fails qualification. The cost of the live
 probes remains; no external preparation speedup is claimed. All receipts
 are published through one bank only after the qualification succeeds.
+
+## Incremental external preparation and integration qualification
+
+A successful external preparation records coverage of the requested roots in
+`.lake/packages/.gir-preparation.json`. It travels with the private dependency
+copy and hosted package cache. The preparation context includes pinned
+manifests, build configuration, dependency observations, platform, tool
+versions and relevant environment. It also records the actual generated
+package build inventory and SHA-256 content hashes. Unchanged local file
+identities memoize hashing; copied/restored objects are rehashed. This uses
+the existing trusted local filesystem and runner model, not adversarial
+artifact attestation. Warm replay performs no Lake prerequisite build;
+new roots extend a still-valid coverage set. Missing or changed artifacts,
+changed context, and malformed receipts fall back to fresh preparation.
+Independent full replay explicitly re-prepares all roots. Git source integrity
+remains checked, and the artifact inventory is checked again before evidence
+publication. Exact hosted dependency cache hits skip the redundant Mathlib
+cache fetch; misses still use the existing scoped cache downloader and Lake.
+
+Draft pull requests run the fast routing and regression checks but defer the
+expensive kernel jobs. Their required GIR verification check deliberately
+fails, and draft status independently prevents merging. Marking the consolidated
+PR ready for review runs full qualification of the exact integration tree.
+No draft receipt can authorize a merge or main promotion. Ordinary non-draft
+changes retain their existing routing policy.

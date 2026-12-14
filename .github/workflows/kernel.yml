@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [opened, synchronize, reopened, labeled, unlabeled, ready_for_review, converted_to_draft]
   workflow_dispatch:
   workflow_call:
 permissions:
@@ -30,15 +30,23 @@ jobs:
           python3 scripts/test_live_verification.py
           python3 scripts/test_obligations.py
           python3 scripts/test_preflight.py
+          python3 scripts/test_external_preparation.py
       - name: Classify complete change set
         id: classify
         env:
           BEFORE: ${{ github.event.before }}
           GH_TOKEN: ${{ github.token }}
           QUALIFY_FULL: ${{ contains(github.event.pull_request.labels.*.name, 'qualify-full') }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          ACTION: ${{ github.event.action }}
         run: |
           set -euo pipefail
-          if [[ "$QUALIFY_FULL" == true || "$GITHUB_EVENT_NAME" == workflow_dispatch || "$GITHUB_EVENT_NAME" == workflow_call ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$DRAFT" == true ]]; then
+            echo "qualification_mode=deferred" >> "$GITHUB_OUTPUT"
+            echo "kernel_required=false" >> "$GITHUB_OUTPUT"
+            echo "inspection_required=false" >> "$GITHUB_OUTPUT"
+            echo "Draft integration: fast regressions only; required gate remains unsatisfied."
+          elif [[ "$QUALIFY_FULL" == true || "$ACTION" == ready_for_review || "$GITHUB_EVENT_NAME" == workflow_dispatch || "$GITHUB_EVENT_NAME" == workflow_call ]]; then
             python3 scripts/verify.py scope --force
           elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             base="$(git rev-parse --verify HEAD^1 || true)"
@@ -96,7 +104,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           set -euo pipefail
-          if git diff --quiet HEAD^1 HEAD -- scripts/girtools/live.py scripts/test_live_verification.py scripts/verify.py scripts/girtools/replay.py scripts/girtools/obligations.py scripts/test_obligations.py scripts/girtools/preflight.py scripts/girtools/build.py scripts/test_preflight.py; then
+          if git diff --quiet HEAD^1 HEAD -- scripts/girtools/live.py scripts/test_live_verification.py scripts/verify.py scripts/girtools/replay.py scripts/girtools/obligations.py scripts/test_obligations.py scripts/girtools/preflight.py scripts/girtools/build.py scripts/test_preflight.py scripts/girtools/external.py scripts/test_external_preparation.py; then
             echo "Continuous verifier unchanged; skipping dedicated smoke check."
             exit 0
           fi
@@ -113,6 +121,8 @@ jobs:
           assert state["current_status"] == "qualified", state
           assert state["verification"]["fresh_modules"] == 0, state
           assert state["verification"]["reused_modules"] > 0, state
+          assert state["verification"]["external_preparation"]["built_roots"] == 0, state
+          assert state["verification"]["external_preparation"]["mode"] == "reused", state
           checks = state["verification"]["obligations"]
           assert all(checks[name] == "reused" for name in
               ("executable-fixtures", "transitive-axioms", "blueprint-links")), state

@@ -128,12 +128,11 @@ def main(default_cache=None, static_checks=False):
     modules = project.qualification_modules()
     graph = project.graph(modules)
     order = topological_order(graph)
-    if args.cache and not args.fresh:
-        # Build only external prerequisites, never a second local GIR compilation.
-        external = sorted({dep for mod in modules.values() for dep in mod.imports
-                           if dep not in modules and dep.split(".")[0] not in {"Init", "Lean", "Std", "Lake"}})
-        if external:
-            subprocess.run(["lake", "--rehash", "build", *["+" + d + ":olean" for d in external]], check=True)
+    preparation = None
+    if args.cache:
+        from .external import Preparation, requested_roots
+        preparation = Preparation(ROOT, requested_roots(modules), fresh=args.fresh)
+        preparation.run()
     dependency_observations = None
     if args.cache:
         from .build import check as check_dependencies
@@ -219,6 +218,7 @@ def main(default_cache=None, static_checks=False):
                 profile = complexity.replay_prepared(env, revision, cache.keys,
                                                      len(cache.missing), len(cache.valid))
                 profile["verification"]["obligations"] = dict(obligations.results)
+                profile["verification"]["external_preparation"] = preparation.result
                 if snapshot(project, modules, order) != cache.keys:
                     raise RuntimeError("replay inputs changed during complexity query")
                 args.complexity_out.parent.mkdir(parents=True, exist_ok=True)
@@ -235,8 +235,10 @@ def main(default_cache=None, static_checks=False):
                     raise RuntimeError("dependency checkout changed during qualification")
             if snapshot(project, modules, order) != cache.keys:
                 raise RuntimeError("replay inputs changed before publication")
+            preparation.validate_current()
             cache.publish(out)
             obligations.publish()
+            preparation.publish()
             if os.getenv("GITHUB_STEP_SUMMARY"):
                 with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
                     summary.write(f"\n### Actual kernel replay\n\nFresh modules: **{len(cache.missing)}**; reused: **{len(cache.valid)}**; total: **{len(order)}**. All fixtures, axiom audits and blueprint links checked or reused from exact evidence.\n")
