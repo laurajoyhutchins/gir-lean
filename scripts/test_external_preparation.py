@@ -66,6 +66,40 @@ class ExternalTests(unittest.TestCase):
         self.assertEqual(self.run_prepare(["A"], fresh=True)["mode"], "fresh")
         self.assertEqual(self.calls, [["A"]] * 3)
 
+    def test_combined_package_build_requests_every_root_fresh(self):
+        self.run_prepare(["A"])
+        combined = []
+        def build_all(roots):
+            combined.append(list(roots))
+            self.build(roots)
+        prep = Preparation(self.root, ["A", "B"], fresh=True)
+        result = prep.run(build_all=build_all)
+        self.assertEqual(combined, [["A", "B"]])
+        self.assertEqual(self.calls, [["A"], ["A", "B"]])
+        self.assertEqual(result["mode"], "fresh")
+        self.assertEqual(result["built_roots"], 2)
+        prep.publish()
+
+    def test_combined_package_build_runs_even_without_external_roots(self):
+        combined = []
+        prep = Preparation(self.root, [], fresh=True)
+        self.assertEqual(prep.run(build_all=combined.append)["built_roots"], 0)
+        self.assertEqual(combined, [[]])
+        self.assertEqual(self.calls, [])
+
+    def test_combined_package_build_rejects_missing_root_and_context_change(self):
+        prep = Preparation(self.root, ["A"], fresh=True)
+        with self.assertRaisesRegex(RuntimeError, "did not prepare"):
+            prep.run(build_all=lambda roots: None)
+        def changed(roots):
+            self.build(roots)
+            self.identity = "changed"
+        with self.assertRaisesRegex(RuntimeError, "inputs changed"):
+            prep.run(build_all=changed)
+        self.assertFalse((self.packages / RECEIPT).exists())
+        with self.assertRaisesRegex(ValueError, "requires fresh"):
+            Preparation(self.root, ["A"]).run(build_all=self.build)
+
     def test_unpublished_and_malformed_receipt(self):
         prep = Preparation(self.root, ["A"])
         prep.run()
