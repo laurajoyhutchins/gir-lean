@@ -247,6 +247,78 @@ theorem host_output_peak {M : Stepped Word Word} (w : Witness M)
   ring_nf
   omega
 
+section Lower
+open BooleanStackLowering ContractMachine
+
+/-- Transport every intermediate configuration through the exact Boolean
+lowering and renumbering already used by the executable compiler. -/
+theorem checked_numbered (H : Host.FrIO) {lm : Nat} (l : H.Λ ≃ Fin (lm+1))
+    {a b : TM2.Cfg Γio H.Λ (Option Sym)} {t B : Nat}
+    (h : CheckedRun (TM2.step H.m) (StackOK B) a t b) :
+    CheckedRun (TM2.step (numberedConstructive H l).m)
+      (StackOK B)
+      (cfg portNumbering l stateNumbering (packCfg a)) t
+      (cfg portNumbering l stateNumbering (packCfg b)) := by
+  apply CheckedRun.map (fun c => cfg portNumbering l stateNumbering (packCfg c))
+    (f := TM2.step H.m) (ok := StackOK B) (good := StackOK B) _ _ h
+  · intro a b hs
+    have h1 := run_lower (Run.one hs)
+    have h2 := run_reindex portNumbering l stateNumbering h1
+    obtain ⟨c,hc,he⟩ := h2
+    change c = _ at he
+    subst c
+    exact hc
+  · intro a ha k
+    change (pack a.stk (portNumbering.symm k)).length ≤ B
+    rcases portNumbering.symm k with ⟨_ | j, _ | _⟩
+    · exact ha none
+    · simp [pack]
+    · simpa [pack] using ha (some j)
+    · simpa [pack] using ha (some j)
+
+/-- End-to-end execution and peak Boolean stack cells, independent of
+the number of typed transitions. Includes input and output cells. -/
+theorem program_peak {M : Stepped Word Word} (w : Witness M)
+    (x : Word) (T S : Nat) (b : Word) (hr : M.Runs x T S b) :
+    ∃ t ≤ w.resources.programTime T (x.length+S),
+      CheckedRun (TM2.step (program w).m)
+        (StackOK (workspace w (x.length+S)))
+        (initList (program w).toFinTM2 x) t
+        (haltList (program w).toFinTM2 b) := by
+  obtain ⟨t,ht,h⟩ := host_output_peak w x T S b hr
+  let H := (host w).seq WordOutput.output
+  let l := (LabelCode.sum (hostLabels w) LabelCode.output).positive H.entry
+  have h' := checked_numbered H l h
+  refine ⟨t,ht,?_⟩
+  change CheckedRun (TM2.step (numberedWith H portNumbering l stateNumbering).m)
+    (StackOK (workspace w (x.length+S)))
+    (initList (numberedWith H portNumbering l stateNumbering).toFinTM2 x) t
+    (haltList (numberedWith H portNumbering l stateNumbering).toFinTM2 b)
+  rw [initial_cfg,halted_cfg]
+  exact h'
+
+theorem program_prefix_space {M : Stepped Word Word} (w : Witness M)
+    (x : Word) (T S : Nat) (b : Word) (hr : M.Runs x T S b) :
+    ∃ t ≤ w.resources.programTime T (x.length+S),
+      Run (TM2.step (program w).m) (initList (program w).toFinTM2 x) t
+        (haltList (program w).toFinTM2 b) ∧
+      ∀ (j : Nat) (c : CompiledStackSpace.Configuration (program w)),
+        j ≤ t → Run (TM2.step (program w).m) (initList (program w).toFinTM2 x) j c →
+        (∑ k : Fin ((program w).stackMax+1), (c.stk k).length) ≤
+          ((program w).stackMax+1)*workspace w (x.length+S) := by
+  obtain ⟨t,ht,h⟩ := program_peak w x T S b hr
+  refine ⟨t,ht,h.forget,?_⟩
+  intro j c hj hc
+  have hb := h.prefix hc hj
+  calc
+    _ ≤ ∑ _k : Fin ((program w).stackMax+1), workspace w (x.length+S) :=
+      Finset.sum_le_sum fun k _ => hb k
+    _ = _ := by simp
+
+end Lower
+
+#print axioms program_prefix_space
+
 #print axioms host_output_peak
 #print axioms terminalLoop_peak
 end GIR.Complexity.HostRoundSpace
