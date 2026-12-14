@@ -12,7 +12,7 @@ import tempfile
 
 from .graph import reachable
 from .resources import lean_command
-from .evidence_metadata import MODULE_RECEIPT_SCHEMA as SCHEMA, MODULE_RECEIPT_FILE
+from .certificates import certificate, valid_shape, decode_json, json_bytes, SCHEMA, RECEIPT_FILE
 
 
 def digest(value):
@@ -25,6 +25,17 @@ def file_hash(path):
 
 
 def module_keys(context, records, order):
+    native = native_executable()
+    if native is not None:
+        # The external and local graphs use the same content-identity fold.
+        # The record already includes all external imports and their keys.
+        graph = {name: [d for d in record["imports"] if d in records]
+                 for name, record in records.items()}
+        keys = native_call(native, dict(operation="closure-identities", context=context,
+                            graph=graph, objects=records, core=[], roots=list(order)))
+        if set(keys) != set(records) or len(set(keys.values())) != len(keys):
+            raise ValueError("native module key coverage or collision")
+        return keys
     keys = {}
     for name in order:
         record = records[name]
@@ -57,11 +68,11 @@ def snapshot(project, modules, order, external_identity=None, *, manifest=None):
     module_paths = {r['path'] for r in records.values()}
     inputs = manifest.select(manifest.replay - module_paths)
     inputs.update({p: key for p, key in (manifest.replay_overrides or {}).items()
-                   if p in inputs})
-    context = digest(['lean-replay', SCHEMA, platform.system(), platform.machine(),
+                    if p in inputs})
+    context = digest(['lean-replay', platform.system(), platform.machine(),
                       manifest.environment['lean'], manifest.environment.get('engine'),
                       manifest.environment.get('native_executable'),
-                      manifest.environment['lean_environment'], inputs])
+                      manifest.environment['lean_environment'], inputs, SCHEMA])
     return module_keys(context, records, order)
 
 
@@ -75,21 +86,18 @@ KEY = re.compile(r"[0-9a-f]{64}")
 
 
 def receipt(key, kind, name, files):
-    return dict(schema=SCHEMA, key=key, kind=kind, name=name, files=files)
+    return certificate(kind, dict(key=key, name=name), dict(files=files))
 
 
-def valid_receipt(meta, key, kind, name, required, allowed):
-    return (isinstance(meta, dict)
-            and set(meta) == {"schema", "key", "kind", "name", "files"}
-            and type(meta["schema"]) is int and meta["schema"] == SCHEMA
-            and (meta["key"], meta["kind"], meta["name"]) == (key, kind, name)
-            and isinstance(meta["files"], dict)
-            and required <= meta["files"].keys() <= allowed
-            and all(isinstance(h, str) and KEY.fullmatch(h) for h in meta["files"].values()))
-
-
-def json_bytes(data):
-    return (json.dumps(data, sort_keys=True, separators=(",", ":")) + "\n").encode()
+def valid_receipt(meta, key, kind, name, required, allowed, *, embedded=False):
+    fields = {"files", "data"} if embedded else {"files"}
+    if not valid_shape(meta, kind, {"key", "name"}, fields):
+        return False
+    files = meta["evidence"]["files"]
+    return (meta["subject"] == {"key": key, "name": name}
+            and isinstance(files, dict)
+            and required <= files.keys() <= allowed
+            and all(isinstance(h, str) and KEY.fullmatch(h) for h in files.values()))
 
 
 def atomic_json(path, data):
@@ -106,20 +114,20 @@ def atomic_json(path, data):
 
 
 def encode_record(key, kind, name, data):
-    return {"receipt": receipt(key, kind, name,
-                               {"data.json": hashlib.sha256(json_bytes(data)).hexdigest()}),
-            "data": data}
+    return certificate(kind, dict(key=key, name=name),
+                       dict(files={"data.json": hashlib.sha256(json_bytes(data)).hexdigest()},
+                            data=data))
 
 
 def decode_record(record, key, kind, name):
-    if not isinstance(record, dict) or set(record) != {"receipt", "data"}:
+    if not valid_receipt(record, key, kind, name, {"data.json"}, {"data.json"},
+                         embedded=True):
         return None
-    meta, data = record["receipt"], record["data"]
-    if (not valid_receipt(meta, key, kind, name, {"data.json"}, {"data.json"})
-            or meta["files"]["data.json"] != hashlib.sha256(json_bytes(data)).hexdigest()):
+    evidence = record["evidence"]
+    data = evidence["data"]
+    if evidence["files"]["data.json"] != hashlib.sha256(json_bytes(data)).hexdigest():
         return None
     return data
-
 
 def native_executable():
     value = os.environ.get("LEAN_VERIFICATION_NATIVE")
@@ -132,7 +140,7 @@ def native_call(executable, request):
     if result.returncode:
         print(result.stderr, end="", file=sys.stderr, flush=True)
         result.check_returncode()
-    return json.loads(result.stdout)
+    return decode_json(result.stdout)
 
 
 def run_command(command, *, cwd, env=None):
@@ -192,14 +200,14 @@ class EvidenceBank:
                             continue
                         return bank, data.decode("utf-8")
                     return bank, files
-                path = entry / MODULE_RECEIPT_FILE
+                path = entry / RECEIPT_FILE
                 if entry.is_symlink() or path.is_symlink():
                     continue
-                meta = json.loads(path.read_text())
+                meta = decode_json(path.read_bytes())
                 if not valid_receipt(meta, key, kind, name, required, allowed):
                     continue
-                files = meta["files"]
-                if set(p.name for p in entry.iterdir()) != set(files) | {MODULE_RECEIPT_FILE}:
+                files = meta["evidence"]["files"]
+                if set(p.name for p in entry.iterdir()) != set(files) | {RECEIPT_FILE}:
                     continue
                 if any((entry / f).is_symlink() or not (entry / f).is_file()
                        for f in files):
@@ -238,7 +246,7 @@ class EvidenceBank:
             stage = Path(tmp) / "entry"
             stage.mkdir()
             for filename, payload in payloads.items():
-                if filename in {".", "..", MODULE_RECEIPT_FILE} or Path(filename).name != filename:
+                if filename in {".", "..", RECEIPT_FILE} or Path(filename).name != filename:
                     raise ValueError("invalid evidence payload name")
                 dest = stage / filename
                 if isinstance(payload, bytes):
@@ -248,7 +256,7 @@ class EvidenceBank:
                         raise ValueError("invalid evidence payload source")
                     shutil.copyfile(payload, dest)
             meta = receipt(key, kind, name, {f.name: file_hash(f) for f in stage.iterdir()})
-            atomic_json(stage / MODULE_RECEIPT_FILE, meta)
+            atomic_json(stage / RECEIPT_FILE, meta)
             if target.is_symlink():
                 target.unlink()
             elif target.is_dir():
@@ -258,6 +266,10 @@ class EvidenceBank:
             stage.rename(target)
 
     def prune(self):
+        if self.native is not None:
+            native_call(self.native, dict(operation="prune", bank=str(self.directory),
+                        active=sorted(self.active), history_limit=self.history_limit))
+            return
         if not self.directory.exists():
             return
         historical = []
@@ -325,13 +337,26 @@ class ReplayCache:
         self.bank = bank if bank is not None else EvidenceBank(directory, evidence_from, history_limit, fresh)
         self.keys = keys
         self.receipts, self.origins = {}, {}
-        for name, key in keys.items():
-            stem = name.rsplit(".", 1)[-1]
-            required = {stem + ".olean"}
-            allowed = {stem + ext for ext in (".olean", ".olean.private", ".olean.server", ".ir", ".ir.sig")}
-            hit = self.bank.lookup(key, "module", name, required, allowed)
-            if hit is not None:
-                self.origins[name], self.receipts[name] = hit
+        if self.bank.native is not None:
+            self.bank.active.update(keys.values())
+            if not self.bank.fresh:
+                hits = native_call(self.bank.native, dict(operation="lookup-modules",
+                                   banks=list(map(str, self.bank.banks)), modules=keys))
+                if not set(hits) <= keys.keys():
+                    raise ValueError("unexpected native module receipt")
+                for name, hit in hits.items():
+                    origin = Path(hit["bank"])
+                    if origin not in self.bank.banks:
+                        raise ValueError("unexpected native evidence origin")
+                    self.origins[name], self.receipts[name] = origin, hit["files"]
+        else:
+            for name, key in keys.items():
+                stem = name.rsplit(".", 1)[-1]
+                required = {stem + ".olean"}
+                allowed = {stem + ext for ext in (".olean", ".olean.private", ".olean.server", ".ir", ".ir.sig")}
+                hit = self.bank.lookup(key, "module", name, required, allowed)
+                if hit is not None:
+                    self.origins[name], self.receipts[name] = hit
         self.valid = set(self.receipts)
         self.missing = keys.keys() - self.valid
         if trace is None:

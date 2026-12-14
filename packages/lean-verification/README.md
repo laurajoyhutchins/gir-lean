@@ -172,3 +172,38 @@ One-shot success requires the original and returned snapshot identities
 still match. The callback remains Python for project-specific qualification,
 external evidence checks and report interpretation. Injected test runners
 continue to use the reference loop for differential coverage.
+
+### Consolidated native execution path
+
+Local and external module keys use one native closure fold, preserving the
+reference encoding. Module receipt discovery is batched across all read-only
+and writable banks; retention pruning is native and restricted to historical
+entries of the writable bank. The full and incremental hosted jobs select
+the same compiled native engine tested by their real-Lean regression step.
+The Python reference remains selectable for differential tests. This is not
+yet an autonomous native verifier: manifest policy selection, preparation
+coverage, runtime observation, adapter callbacks and transaction dispatch
+remain in the host. Full GIR qualification is intentionally deferred until
+consolidated merge readiness.
+
+### Autonomous native qualification (initial supported scope)
+
+```sh
+lake build
+.lake/build/bin/lean-verification-plan qualify /path/to/project incremental
+.lake/build/bin/lean-verification-plan qualify /path/to/project full
+```
+
+The compiled executable implements the complete qualification transaction for
+standard dependency-free Lake projects. It validates explicit library globs
+and safe options, captures the actual pinned runtime and tracked inputs,
+constructs a dependency graph from checked source bytes, runs isolated replay,
+checks the existing transitive axiom auditor, re-observes inputs, and publishes
+qualified evidence. Full mode also runs standalone Lake acceptance and never
+reuses receipts. Cold/warm/edit/full and bad-axiom/hidden-source tests invoke
+the binary directly. Only simple path globs (*, ?, **) are supported. External
+packages and GIR-specific policy still require the hybrid entry point. The
+new autonomous runtime uses a distinct content identity context and a private
+native bank: historical host receipts are not silently rekeyed or pruned.
+The same single-writer trust assumption as the hybrid bank still applies.
+This entry point is experimental until real-Lean qualification succeeds.

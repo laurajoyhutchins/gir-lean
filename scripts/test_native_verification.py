@@ -35,6 +35,88 @@ def trace(graph):
 
 
 class NativeCore(unittest.TestCase):
+    def test_autonomous_native_qualification(self):
+        # Invoke the compiled executable itself, not the Python package CLI.
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            def run(*args):
+                subprocess.run(args, cwd=root, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            def write(name, value):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(value)
+            def commit():
+                run("git", "add", ".")
+                run("git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                    "commit", "-qm", "fixture")
+            run("git", "init", "-q")
+            write(".gitignore", ".lake/\n")
+            write("lean-toolchain", (PACKAGE / "lean-toolchain").read_text())
+            write("lakefile.toml", 'name = "native_fixture"\ndefaultTargets = ["Example"]\n[[lean_lib]]\nname = "Example"\n')
+            write("Example.lean", "import Example.Basic\nimport Example.Other\ntheorem answer : f 1 = 2 := rfl\n")
+            write("Example/Basic.lean", "def f (n : Nat) := n + 1\n")
+            write("Example/Other.lean", "theorem other : True := trivial\n")
+            write("lean-verification.json", json.dumps({"libraries": [
+                {"source_dir": ".", "globs": ["Example.lean", "Example/**/*.lean"]}],
+                "targets": ["Example"]}))
+            run("lake", "update")
+            commit()
+            def qualify(mode="incremental"):
+                result = subprocess.run([str(BIN), "qualify", str(root), mode],
+                    cwd=root, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                return json.loads(result.stdout)["verification"]
+            cold = qualify()
+            self.assertEqual((cold["fresh_modules"], cold["reused_modules"]), (3, 0))
+            warm = qualify()
+            self.assertEqual((warm["fresh_modules"], warm["reused_modules"]), (0, 3))
+            self.assertEqual(warm["obligations"]["transitive-axioms"], "reused")
+            write("Example/Basic.lean", "def f (n : Nat) := 1 + n\n")
+            commit()
+            edit = qualify()
+            self.assertEqual((edit["fresh_modules"], edit["reused_modules"]), (2, 1))
+            full = qualify("full")
+            self.assertEqual((full["fresh_modules"], full["reused_modules"]), (3, 0))
+            self.assertEqual(full["coverage"]["reused"], 0)
+            write("Example/Basic.lean", "axiom bad : False\ndef f (n : Nat) := 1 + n\n")
+            commit()
+            request = dict(operation="qualify", root=str(root), mode="incremental")
+            call(request, ok=False)
+            write("Example/Basic.lean", "def f (n : Nat) := 1 + n\n")
+            write("Outside.lean", "theorem hidden : True := trivial\n")
+            commit()
+            call(request, ok=False)
+
+    def test_native_batch_lookup_keys_and_retention(self):
+        from lean_verification.replay_cache import digest, module_keys, ReplayCache
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            writable, foreign = root / "bank", root / "foreign"
+            writable.mkdir()
+            foreign.mkdir()
+            records = {"A": {"imports": [], "text": "é"}, "B": {"imports": ["A"]}}
+            with patch.dict(os.environ, {"LEAN_VERIFICATION_NATIVE": ""}):
+                keys = module_keys("ctx", records, ["A", "B"])
+                EvidenceBank(foreign).publish(keys["A"], "module", "A", {"A.olean": b"checked"})
+                EvidenceBank(writable).publish(keys["B"], "module", "B", {"B.olean": b"checked"})
+            with patch.dict(os.environ, {"LEAN_VERIFICATION_NATIVE": str(BIN)}):
+                self.assertEqual(module_keys("ctx", records, ["A", "B"]), keys)
+                cache = ReplayCache(writable, keys, PACKAGE / "src/lean_verification/lean/ReplayPlan.lean",
+                                    evidence_from=[foreign], history_limit=0)
+                self.assertEqual(cache.valid, {"A", "B"})
+                self.assertEqual(cache.origins, {"A": foreign, "B": writable})
+                extra = digest("history")
+                cache.bank.publish(extra, "obligation", "old", {"output.txt": b"old"})
+                cache.bank.active.remove(extra)
+                cache.bank.prune()
+                self.assertFalse((writable / extra).exists())
+                self.assertTrue((writable / keys["B"]).exists())
+                self.assertTrue((foreign / keys["A"]).exists())
+                (foreign / keys["A"] / "A.olean").write_bytes(b"tampered")
+                bad = ReplayCache(writable, keys, PACKAGE / "src/lean_verification/lean/ReplayPlan.lean",
+                                  evidence_from=[foreign])
+                self.assertEqual(bad.missing, {"A"})
+
     def test_native_watch_respects_reference_lock(self):
         from lean_verification.live import LiveVerifier, exclusive
         with TemporaryDirectory() as tmp:
@@ -206,7 +288,7 @@ class NativeCore(unittest.TestCase):
             with patch.dict(os.environ, {"LEAN_VERIFICATION_NATIVE": ""}):
                 self.assertEqual(read_receipt(path), data)
             record = json.loads(path.read_text())
-            record["data"]["roots"].append("B")
+            record["evidence"]["data"]["roots"].append("B")
             path.write_text(json.dumps(record))
             self.assertIsNone(call(dict(operation="read-preparation", path=str(path))))
             self.assertEqual(list(root.glob(".stage-*")), [])
@@ -357,6 +439,16 @@ class NativeCore(unittest.TestCase):
                       payloads={"A.olean": str(root / "missing")}), ok=False)
             self.assertEqual(native("lookup"), files)
             entry = bank / key
+            receipt_path = entry / "receipt.json"
+            original = receipt_path.read_text()
+            self.assertEqual(json.loads(original), receipt(key, "module", "A", files))
+            receipt_path.write_text(original.replace('"schema":3', '"schema":1,"schema":3'))
+            self.assertIsNone(native("lookup"))
+            with patch.dict(os.environ, {"LEAN_VERIFICATION_NATIVE": ""}):
+                self.assertIsNone(EvidenceBank(bank).lookup(
+                    key, "module", "A", {"A.olean"}, {"A.olean", "A.ir"}))
+            receipt_path.write_text(original)
+            self.assertEqual(native("lookup"), files)
             (entry / "extra").write_text("unexpected")
             self.assertIsNone(native("lookup"))
             (entry / "extra").unlink()
@@ -417,10 +509,11 @@ class NativeCore(unittest.TestCase):
     def test_receipt_metadata_differential(self):
         key = "0"*64
         good = receipt(key, "module", "A", {"A.olean": "a"*64})
-        cases = [good, {**good, "schema": 2}, {**good, "name": "B"},
-                 {**good, "extra": None}, {**good, "files": {}},
-                 {**good, "files": {"A.olean": "BAD"}},
-                 {**good, "files": {"A.olean": "a"*64, "surplus": "b"*64}},
+        cases = [good, {**good, "schema": 1}, {**good, "schema": 2},
+                 {**good, "subject": {**good["subject"], "name": "B"}},
+                 {**good, "extra": None}, {**good, "evidence": {"files": {}}},
+                 {**good, "evidence": {"files": {"A.olean": "BAD"}}},
+                 {**good, "evidence": {"files": {"A.olean": "a"*64, "surplus": "b"*64}}},
                  {**good, "schema": True}, None]
         for meta in cases:
             request = {"operation": "receipt", "meta": meta, "key": key,

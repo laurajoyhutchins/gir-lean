@@ -163,6 +163,55 @@ def isDigest (s : String) : Bool :=
   s.length == 64 && s.toList.all (fun c =>
     decide (('0' ≤ c ∧ c ≤ '9') ∨ ('a' ≤ c ∧ c ≤ 'f')))
 
+private def hexDigit (n : Nat) : Char :=
+  Char.ofNat (if n < 10 then 48 + n else 87 + n)
+
+private def unicodeEscape (n : Nat) : String :=
+  "\\u" ++ String.ofList ([4096, 256, 16, 1].map fun d => hexDigit (n / d % 16))
+
+private def escapedChar (c : Char) : String :=
+  match c with
+  | '"' => "\\\""
+  | '\\' => "\\\\"
+  | '\n' => "\\n"
+  | '\r' => "\\r"
+  | '\t' => "\\t"
+  | _ =>
+    let n := c.toNat
+    if n == 8 then "\\b"
+    else if n == 12 then "\\f"
+    else if n < 32 || n ≥ 127 then
+      if n ≤ 65535 then unicodeEscape n
+      else unicodeEscape (55296 + (n - 65536) / 1024) ++
+        unicodeEscape (56320 + (n - 65536) % 1024)
+    else String.singleton c
+
+private def quoteIdentity (s : String) : String :=
+  "\"" ++ String.join (s.toList.map escapedChar) ++ "\""
+
+/-- Canonical JSON for the evidence domain: strings (including Unicode),
+containers, booleans, null and exact integers. Floating-point values are
+not part of the evidence schema. Object keys are sorted by Lean's tree map. -/
+private partial def canonicalIdentity (value : Json) : Except String String := do
+  match value with
+  | .str s => return quoteIdentity s
+  | .bool b => return if b then "true" else "false"
+  | .null => return "null"
+  | .num _ =>
+    let n ← value.getInt?
+    unless value.compress == toString n do throw "nonintegral identity encoding"
+    return toString n
+  | .arr xs =>
+    let parts ← xs.toList.mapM canonicalIdentity
+    return "[" ++ ",".intercalate parts ++ "]"
+  | .obj xs =>
+    let parts ← xs.toList.mapM fun (k, v) => do
+      return quoteIdentity k ++ ":" ++ (← canonicalIdentity v)
+    return "{" ++ ",".intercalate parts ++ "}"
+
+-- Persisted receipts use the canonical host envelope; old receipts are cache misses.
+def receiptSchema : Nat := 3
+
 structure Receipt where
   schema : Nat
   key : String
@@ -176,7 +225,7 @@ and filesystem validation; this is deliberately not a proof of SHA-256. -/
 def validReceipt (r : Receipt) (key kind name : String)
     (required allowed : List String) : Bool :=
   let filenames := r.files.map Prod.fst
-  r.schema == 1 && r.key == key && r.kind == kind && r.name == name &&
+  r.schema == receiptSchema && r.key == key && r.kind == kind && r.name == name &&
   required.all (fun f => decide (f ∈ filenames)) &&
   filenames.all (fun f => decide (f ∈ allowed)) &&
   r.files.all (fun f => isDigest f.2)
@@ -192,14 +241,22 @@ private def readSteps (j : Json) : Except String (List Step) := do
     let deps ← readList row "deps"
     return (key, deps)
 
-private def readReceipt (j : Json) : Except String Receipt := do
+private def readReceipt (j : Json) (embedded : Bool := false) : Except String Receipt := do
   let obj ← j.getObj?
-  unless obj.toList.length == 5 do throw "unexpected receipt fields"
+  unless obj.toList.length == 4 do throw "unexpected receipt fields"
   let schema ← (← j.getObjVal? "schema").getNat?
-  let key ← (← j.getObjVal? "key").getStr?
   let kind ← (← j.getObjVal? "kind").getStr?
-  let name ← (← j.getObjVal? "name").getStr?
-  let files ← (← j.getObjVal? "files").getObj?
+  let subject ← j.getObjVal? "subject"
+  let evidence ← j.getObjVal? "evidence"
+  unless (← subject.getObj?).toList.length == 2 do throw "unexpected subject fields"
+  unless (← evidence.getObj?).toList.length == (if embedded then 2 else 1) do
+    throw "unexpected evidence fields"
+  if embedded then
+    let _ ← evidence.getObjVal? "data"
+    pure ()
+  let key ← (← subject.getObjVal? "key").getStr?
+  let name ← (← subject.getObjVal? "name").getStr?
+  let files ← (← evidence.getObjVal? "files").getObj?
   let entries ← files.toList.mapM fun (f, v) => do return (f, ← v.getStr?)
   return ⟨schema, key, kind, name, entries⟩
 
@@ -288,9 +345,11 @@ private def copyPayload (source destination : System.FilePath) : IO Unit := do
 private def filesJson (files : List (String × String)) : Json :=
   Json.mkObj (files.map fun (n, h) => (n, toJson h))
 
-private def receiptJson (r : Receipt) : Json :=
-  Json.mkObj [("schema", toJson r.schema), ("key", toJson r.key),
-    ("kind", toJson r.kind), ("name", toJson r.name), ("files", filesJson r.files)]
+private def receiptJson (r : Receipt) (data : Option Json := none) : Json :=
+  Json.mkObj [("schema", toJson r.schema), ("kind", toJson r.kind),
+    ("subject", Json.mkObj [("key", toJson r.key), ("name", toJson r.name)]),
+    ("evidence", Json.mkObj (("files", filesJson r.files) ::
+      (match data with | none => [] | some v => [("data", v)])))]
 
 structure EvidenceRequest where
   bank : System.FilePath
@@ -320,7 +379,12 @@ def lookupEvidence (req : EvidenceRequest) : IO (Option Receipt) := do
     requireType entry .dir
     let receiptPath := entry / "receipt.json"
     requireType receiptPath .file
-    let r ← checked ((Json.parse (← IO.FS.readFile receiptPath)).bind readReceipt)
+    let raw ← IO.FS.readFile receiptPath
+    let parsed ← checked (Json.parse raw)
+    let encoded ← checked (canonicalIdentity parsed)
+    -- Re-encoding rejects duplicate keys and ambiguous noncanonical bytes.
+    unless raw == encoded ++ "\n" do return none
+    let r ← checked (readReceipt parsed)
     unless validReceipt r req.key req.kind req.name req.required req.allowed do
       return none
     let filenames := r.files.map Prod.fst
@@ -360,8 +424,9 @@ def publishEvidence (req : EvidenceRequest)
       let dest := stage / name
       copyPayload source dest
       files := (name, ← fileDigest dest) :: files
-    let receipt : Receipt := ⟨1, req.key, req.kind, req.name, files.reverse⟩
-    IO.FS.writeFile (stage / "receipt.json") ((receiptJson receipt).compress ++ "\n")
+    let receipt : Receipt := ⟨receiptSchema, req.key, req.kind, req.name, files.reverse⟩
+    let encoded ← checked (canonicalIdentity (receiptJson receipt))
+    IO.FS.writeFile (stage / "receipt.json") (encoded ++ "\n")
     let target := req.bank / req.key
     removeEntry target
     IO.FS.rename stage target
@@ -412,7 +477,8 @@ private def badOutput (output : String) : Bool :=
     (output.splitOn "\n").any (fun line =>
       (line.splitOn "declaration uses").length > 1 && (line.splitOn "sorry").length > 1)
 
-private def freshReplay (j : Json) : IO String := do
+private def freshReplay (j : Json) (env : Array (String × Option String) := #[])
+    (cwd : Option System.FilePath := none) : IO String := do
   let source ← field j "source"
   let sourceRoot ← field j "source_root"
   let options ← checked (readList j "options")
@@ -420,6 +486,8 @@ private def freshReplay (j : Json) : IO String := do
   if let some parent := target.parent then IO.FS.createDirAll parent
   let result ← IO.Process.output {
     cmd := "lean"
+    env := env
+    cwd := cwd
     args := (#["--root=" ++ sourceRoot] ++ options.toArray ++ #["-o", target.toString, source]) }
   let output := result.stdout ++ result.stderr
   unless result.exitCode == 0 && !badOutput output do
@@ -704,52 +772,6 @@ def compiledHeaders (names search : List String) : IO Json := do
 matches the host's sorted compact JSON for ASCII strings and containers.
 Reject everything outside that domain rather than silently changing keys. -/
 
-private def hexDigit (n : Nat) : Char :=
-  Char.ofNat (if n < 10 then 48 + n else 87 + n)
-
-private def unicodeEscape (n : Nat) : String :=
-  "\\u" ++ String.ofList ([4096, 256, 16, 1].map fun d => hexDigit (n / d % 16))
-
-private def escapedChar (c : Char) : String :=
-  match c with
-  | '"' => "\\\""
-  | '\\' => "\\\\"
-  | '\n' => "\\n"
-  | '\r' => "\\r"
-  | '\t' => "\\t"
-  | _ =>
-    let n := c.toNat
-    if n == 8 then "\\b"
-    else if n == 12 then "\\f"
-    else if n < 32 || n ≥ 127 then
-      if n ≤ 65535 then unicodeEscape n
-      else unicodeEscape (55296 + (n - 65536) / 1024) ++
-        unicodeEscape (56320 + (n - 65536) % 1024)
-    else String.singleton c
-
-private def quoteIdentity (s : String) : String :=
-  "\"" ++ String.join (s.toList.map escapedChar) ++ "\""
-
-/-- Canonical JSON for the evidence domain: strings (including Unicode),
-containers, booleans, null and exact integers. Floating-point values are
-not part of the evidence schema. Object keys are sorted by Lean's tree map. -/
-private partial def canonicalIdentity (value : Json) : Except String String := do
-  match value with
-  | .str s => return quoteIdentity s
-  | .bool b => return if b then "true" else "false"
-  | .null => return "null"
-  | .num _ =>
-    let n ← value.getInt?
-    unless value.compress == toString n do throw "nonintegral identity encoding"
-    return toString n
-  | .arr xs =>
-    let parts ← xs.toList.mapM canonicalIdentity
-    return "[" ++ ",".intercalate parts ++ "]"
-  | .obj xs =>
-    let parts ← xs.toList.mapM fun (k, v) => do
-      return quoteIdentity k ++ ":" ++ (← canonicalIdentity v)
-    return "{" ++ ",".intercalate parts ++ "}"
-
 private def digestIdentity (path : System.FilePath) (value : Json)
     (newline : Bool := false) : IO String := do
   let encoded ← checked (canonicalIdentity value)
@@ -855,19 +877,21 @@ private def preparationEnvelope (data : Json) : IO Json := do
     let path := tmp / "preparation-identity"
     let key ← digestIdentity path (toJson ["external-preparation", context])
     let hash ← digestIdentity path data true
-    let receipt : Receipt := ⟨1, key, "preparation", "external", [("data.json", hash)]⟩
-    return Json.mkObj [("receipt", receiptJson receipt), ("data", data)]
+    let receipt : Receipt := ⟨receiptSchema, key, "preparation", "external", [("data.json", hash)]⟩
+    return receiptJson receipt (some data)
 
 def readPreparation (path : System.FilePath) : IO Json := do
   try
     requireType path .file
-    let record ← checked (Json.parse (← IO.FS.readFile path))
-    let obj ← checked record.getObj?
-    unless obj.toList.length == 2 do return Json.null
-    let data ← checked (record.getObjVal? "data")
+    let raw ← IO.FS.readFile path
+    let record ← checked (Json.parse raw)
+    let encoded ← checked (canonicalIdentity record)
+    unless raw == encoded ++ "\n" do return Json.null
+    let evidence ← checked (record.getObjVal? "evidence")
+    let data ← checked (evidence.getObjVal? "data")
     let expected ← preparationEnvelope data
-    let actualReceipt ← checked ((record.getObjVal? "receipt").bind readReceipt)
-    let expectedReceipt ← checked ((expected.getObjVal? "receipt").bind readReceipt)
+    let actualReceipt ← checked (readReceipt record true)
+    let expectedReceipt ← checked (readReceipt expected true)
     unless validReceipt actualReceipt expectedReceipt.key "preparation" "external"
         ["data.json"] ["data.json"] &&
         actualReceipt.files == expectedReceipt.files do return Json.null
@@ -1212,7 +1236,7 @@ private def liveStats (root : System.FilePath) (names : List String) : IO (List 
   while !pending.isEmpty do
     let batch := pending.take 128
     pending := pending.drop 128
-    let args := (batch.map (fun name => (root / System.FilePath.mk name).toString)).toArray
+    let args := (batch.map (fun (name : String) => (root / System.FilePath.mk name).toString)).toArray
     let output ← runUtility "stat" (#["--printf=%a:%d:%i:%f:%s:%y:%z\\0", "--"] ++ args)
     let rows := nulFields output
     unless rows.length == batch.length do throw (IO.userError "incomplete live stat observation")
@@ -1307,6 +1331,393 @@ def watchLive (j : Json) : IO Json := do
     IO.sleep interval.toUInt32
   return toJson (1 : Nat)
 
+/-- Search all requested module receipts in one native call, in bank priority
+order. Each hit is independently checked by the ordinary receipt validator. -/
+def lookupModules (j : Json) : IO Json := do
+  let banks ← checked (readList j "banks")
+  let modules ← checked ((j.getObjVal? "modules").bind Json.getObj?)
+  let mut hits := []
+  for (name, value) in modules.toList do
+    let key ← checked value.getStr?
+    unless isDigest key && validModuleName name do
+      throw (IO.userError "invalid module receipt request")
+    let stem := (name.splitOn ".").getLastD ""
+    let required := [stem ++ ".olean"]
+    let allowed := [".olean", ".olean.private", ".olean.server", ".ir", ".ir.sig"].map
+      (fun ext => stem ++ ext)
+    for bank in banks do
+      let request : EvidenceRequest := ⟨⟨bank⟩, key, "module", name, required, allowed⟩
+      if let some r ← lookupEvidence request then
+        hits := (name, Json.mkObj [("bank", toJson bank), ("files", filesJson r.files)]) :: hits
+        break
+  return Json.mkObj hits
+
+/-- Prune only historical content-addressed entries from the writable bank.
+Never traverse an entry symlink or any read-only evidence bank. -/
+def pruneEvidence (j : Json) : IO Json := do
+  let bank : System.FilePath := ⟨← field j "bank"⟩
+  let active ← checked (readList j "active")
+  let limit ← natField j "history_limit"
+  unless active.all isDigest do throw (IO.userError "invalid active receipt key")
+  unless ← filePresent bank do return toJson (0 : Nat)
+  canonicalDirectory bank
+  let live := Std.HashSet.ofList active
+  let mut history : List (String × IO.FS.SystemTime) := []
+  let mut removed := 0
+  for entry in ← bank.readDir do
+    if isDigest entry.fileName && !live.contains entry.fileName then
+      let info ← entry.path.symlinkMetadata
+      if info.type == .symlink then
+        IO.FS.removeFile entry.path
+        removed := removed + 1
+      else if info.type == .dir then
+        history := (entry.fileName, info.modified) :: history
+  let ordered := history.mergeSort fun a b =>
+    match compare a.2 b.2 with
+    | .gt => true
+    | .lt => false
+    | .eq => a.1 ≥ b.1
+  for (name, _) in ordered.drop limit do
+    removeEntry (bank / name)
+    removed := removed + 1
+  return toJson removed
+
+/-! Initial autonomous qualification scope: standard dependency-free Lake
+projects. Unsupported projects fail closed. -/
+
+private partial def matchComponent : List Char → List Char → Bool
+  | [], cs => cs.isEmpty
+  | '*' :: ps, cs => matchComponent ps cs ||
+      (match cs with | [] => false | _ :: rest => matchComponent ('*' :: ps) rest)
+  | '?' :: ps, _ :: cs => matchComponent ps cs
+  | p :: ps, c :: cs => p == c && matchComponent ps cs
+  | _, _ => false
+
+private partial def matchGlob : List String → List String → Bool
+  | [], cs => cs.isEmpty
+  | "**" :: ps, cs => matchGlob ps cs ||
+      (match cs with | [] => false | _ :: rest => matchGlob ("**" :: ps) rest)
+  | p :: ps, c :: cs => matchComponent p.toList c.toList && matchGlob ps cs
+  | _, _ => false
+
+private def supportedGlob (s : String) : Bool :=
+  safeRelative s && !s.contains '[' && !s.contains ']' && !s.contains '\\'
+
+private def coreModule (name : String) : Bool :=
+  ["Init", "Lean", "Std", "Lake"].contains ((name.splitOn ".").headD "")
+
+private def safeOption (s : String) : Bool :=
+  ["-DautoImplicit=true", "-DautoImplicit=false", "-DrelaxedAutoImplicit=true",
+    "-DrelaxedAutoImplicit=false"].contains s ||
+  (["-DmaxHeartbeats=", "-DmaxRecDepth="].any fun pre =>
+    s.startsWith pre && ((String.ofList (s.toList.drop pre.length)).toNat?).isSome)
+
+private def onlyFields (j : Json) (allowed : List String) : IO Unit := do
+  let obj ← checked j.getObj?
+  unless obj.toList.all (fun (n, _) => allowed.contains n) do
+    throw (IO.userError "unsupported configuration field")
+
+private def digestValue (value : Json) : IO String :=
+  IO.FS.withTempDir fun tmp => digestIdentity (tmp / "identity") value
+
+private def nativeCommand (root : System.FilePath) (cmd : String)
+    (args : Array String) : IO String := do
+  let result ← IO.Process.output { cmd := cmd, args := args, cwd := some root }
+  unless result.exitCode == 0 do throw (IO.userError s!"{cmd} failed: {result.stderr}")
+  return result.stdout
+
+private def observeNativeRuntime (root : System.FilePath) : IO Json := do
+  let executable ← IO.FS.realPath (← IO.appPath)
+  let version ← nativeCommand root "lean" #["--version"]
+  let prefixResult ← nativeCommand root "lean" #["--print-prefix"]
+  let lake ← nativeCommand root "lake" #["--version"]
+  let sysroot ← IO.FS.realPath ⟨String.ofList (prefixResult.toList.filter (· != '\n'))⟩
+  let compiler ← IO.FS.realPath (sysroot / "bin/lean")
+  let lakeBinary ← IO.FS.realPath (sysroot / "bin/lake")
+  let vars ← runUtility "env" #["-0"]
+  let relevant := (nulFields vars).filter fun entry =>
+    let name := (entry.splitOn "=").headD ""
+    ["LEAN_", "ELAN_", "LAKE_", "GIT_", "LC_"].any (name.startsWith ·) ||
+      ["PATH", "HOME", "LANG", "TZ"].contains name
+  let gitConfig ← gitOutput root #["config", "--list", "-z"]
+  return Json.mkObj [("engine", toJson (← fileDigest executable)),
+    ("lean", toJson version), ("lake", toJson lake),
+    ("compiler", toJson (← fileDigest compiler)), ("lake_binary", toJson (← fileDigest lakeBinary)),
+    ("sysroot", toJson sysroot.toString), ("environment", toJson (relevant.mergeSort (· ≤ ·))),
+    ("git_config", toJson gitConfig)]
+
+private def nativeManifest (root : System.FilePath) : IO Json := do
+  let hosted := (← IO.getEnv "GITHUB_ACTIONS") == some "true"
+  let inventory ← observeInventory root hosted [".git", ".lake", ".venv", "__pycache__"]
+  let runtime ← observeNativeRuntime root
+  let manifest ← assembleManifest (Json.mkObj [
+    ("root", toJson root.toString), ("tracked", ← checked (inventory.getObjVal? "tracked")),
+    ("inventory", ← checked (inventory.getObjVal? "inventory")), ("environment", runtime)])
+  return Json.mkObj [("manifest", manifest), ("runtime", runtime),
+    ("tracked", ← checked (inventory.getObjVal? "tracked"))]
+
+private def capturedText (root : System.FilePath) (records : Json) (name : String) : IO String := do
+  let expected ← field records name
+  let path := root / name
+  requireType path .file
+  unless (← IO.FS.realPath path) == path do throw (IO.userError "redirected captured source")
+  let bytes ← IO.FS.readBinFile path
+  IO.FS.withTempDir fun tmp => do
+    let target := tmp / "captured"
+    IO.FS.writeBinFile target bytes
+    unless (← fileDigest target) == expected do throw (IO.userError "captured source changed")
+    IO.FS.readFile target
+
+structure NativeModule where
+  name : String
+  relative : String
+  sourceDir : String
+  options : List String
+  imports : List String := []
+
+private def configureNative (root : System.FilePath) (manifest : Json) :
+    IO (List NativeModule × List String) := do
+  let records ← checked (manifest.getObjVal? "files")
+  let sources ← checked (readList manifest "source")
+  let config ← checked (Json.parse (← capturedText root records "lean-verification.json"))
+  onlyFields config ["libraries", "targets"]
+  let targets ← checked (readList config "targets")
+  unless !targets.isEmpty && targets.all validModuleName do
+    throw (IO.userError "invalid configured Lake targets")
+  let libraries ← checked ((config.getObjVal? "libraries").bind Json.getArr?)
+  unless !libraries.isEmpty do throw (IO.userError "empty qualification libraries")
+  let mut modules : List NativeModule := []
+  for library in libraries do
+    onlyFields library ["source_dir", "globs", "options"]
+    let dir ← match library.getObjVal? "source_dir" with
+      | .ok value => checked value.getStr?
+      | .error _ => pure "."
+    unless dir == "." || safeRelative dir do throw (IO.userError "invalid source directory")
+    canonicalDirectory (if dir == "." then root else root / dir)
+    let options ← match library.getObjVal? "options" with
+      | .ok value => checked (stringArray value)
+      | .error _ => pure []
+    unless options.all safeOption do throw (IO.userError "unsupported Lean option")
+    let globs ← checked (readList library "globs")
+    unless !globs.isEmpty && globs.all supportedGlob do
+      throw (IO.userError "unsupported module glob")
+    let directoryParts := if dir == "." then [] else dir.splitOn "/"
+    let mut matched : Std.HashSet String := {}
+    for pattern in globs do
+      let selected := sources.filter fun path =>
+        let parts := path.splitOn "/"
+        parts.take directoryParts.length == directoryParts &&
+          matchGlob (pattern.splitOn "/") (parts.drop directoryParts.length)
+      unless !selected.isEmpty do throw (IO.userError s!"module glob matched nothing: {pattern}")
+      for path in selected do matched := matched.insert path
+    for path in matched.toList.mergeSort (· ≤ ·) do
+      let parts := (path.splitOn "/").drop directoryParts.length
+      let filename := parts.getLastD ""
+      let stem := String.ofList (filename.toList.take (filename.length - 5))
+      let name := ".".intercalate (parts.take (parts.length - 1) ++ [stem])
+      unless validModuleName name && !coreModule name &&
+          !(modules.any fun m => m.name == name || m.relative == path) do
+        throw (IO.userError s!"duplicate or unsupported module: {name}")
+      modules := ⟨name, path, dir, "-DwarningAsError=true" :: options, []⟩ :: modules
+  unless !modules.isEmpty && sources.all (fun p =>
+      p == "lakefile.lean" || modules.any (·.relative == p)) do
+    throw (IO.userError "unregistered Lean sources")
+  let mut headers := #[]
+  for m in modules do
+    headers := headers.push (Json.mkObj [("name", toJson m.name),
+      ("source", toJson (← capturedText root records m.relative))])
+  let parsed ← parseHeaders headers
+  let mut result := []
+  for m in modules do
+    let imports ← checked (readList parsed m.name)
+    unless imports.all (fun name => coreModule name || modules.any (·.name == name)) do
+      throw (IO.userError s!"unregistered import in {m.name}")
+    result := {m with imports := imports} :: result
+  return (result, targets)
+
+private def moduleEvidenceRequest (bank : System.FilePath) (name key : String) : EvidenceRequest :=
+  let stem := (name.splitOn ".").getLastD ""
+  ⟨bank, key, "module", name, [stem ++ ".olean"],
+    [".olean", ".olean.private", ".olean.server", ".ir", ".ir.sig"].map (stem ++ ·)⟩
+
+private def evidencePayloads (req : EvidenceRequest) (directory : System.FilePath) :
+    IO (List (String × System.FilePath)) := do
+  let mut payloads := []
+  for name in req.allowed do
+    let path := directory / name
+    if ← filePresent path then
+      requireType path .file
+      payloads := (name, path) :: payloads
+  unless req.required.all (fun n => (payloads.map Prod.fst).contains n) do
+    throw (IO.userError "missing qualified artifact")
+  return payloads
+
+private def publicationRow (req : EvidenceRequest) (payloads : List (String × System.FilePath)) : Json :=
+  Json.mkObj [("bank", toJson req.bank.toString), ("key", toJson req.key),
+    ("kind", toJson req.kind), ("name", toJson req.name), ("required", toJson req.required),
+    ("allowed", toJson req.allowed),
+    ("payloads", Json.mkObj (payloads.map fun (n, p) => (n, toJson p.toString)))]
+
+private def nativeAuditSource (names : List String) : String :=
+  String.join (names.map fun n => "import " ++ n ++ "\n") ++
+  (include_str "Inspect.lean") ++
+  "\nset_option maxHeartbeats 0 in\nset_option pp.fullNames true in\nrun_cmd GIRInspect.auditAxioms #[" ++
+  ", ".intercalate (names.map (fun n => String.singleton (Char.ofNat 96) ++ n)) ++ "]\n"
+
+private def nativeAuditValid (output : String) : Bool :=
+  !badOutput output && (output.splitOn "depends on axioms:").length > 1
+
+/-- Autonomous transaction for the initial dependency-free project class.
+No host callback can waive the source, replay, audit or publication checks. -/
+def qualifyNative (j : Json) : IO Json := do
+  let started ← IO.monoMsNow
+  let root : System.FilePath := ⟨← field j "root"⟩
+  canonicalDirectory root
+  let mode ← field j "mode"
+  unless ["full", "incremental"].contains mode do throw (IO.userError "invalid qualification mode")
+  let fresh := mode == "full"
+  let workers ← match j.getObjVal? "workers" with
+    | .ok value => checked value.getNat?
+    | .error _ => pure 2
+  unless workers > 0 do throw (IO.userError "worker count must be positive")
+  let before ← nativeManifest root
+  let manifest ← checked (before.getObjVal? "manifest")
+  let runtime ← checked (before.getObjVal? "runtime")
+  let records ← checked (manifest.getObjVal? "files")
+  let tracked ← checked (readList before "tracked")
+  let lock ← checked (Json.parse (← capturedText root records "lake-manifest.json"))
+  let packages ← checked ((lock.getObjVal? "packages").bind Json.getArr?)
+  unless packages.isEmpty do
+    throw (IO.userError "autonomous qualification currently requires no external packages")
+  let (modules, targets) ← configureNative root manifest
+  unless modules.all (fun m => tracked.contains m.relative) do
+    throw (IO.userError "untracked qualification module")
+  let names := (modules.map (·.name)).mergeSort (· ≤ ·)
+  let localGraph := modules.map fun m => (m.name, m.imports.filter names.contains)
+  let order ← checked (topological localGraph)
+  let orderNames := order.map Prod.fst
+  let graph := Json.mkObj (localGraph.map fun (n, ds) => (n, toJson ds))
+  let paths := modules.map (·.relative)
+  let obj ← checked records.getObj?
+  let common := Json.mkObj (obj.toList.filter fun (n, _) => !paths.contains n)
+  let context ← digestValue (Json.mkObj [("kind", toJson "autonomous-lean-replay"),
+    ("runtime", runtime), ("common", common)])
+  let mut objects := []
+  for m in modules do
+    objects := (m.name, Json.mkObj [("path", toJson m.relative),
+      ("source", ← checked (records.getObjVal? m.relative)), ("root", toJson m.sourceDir),
+      ("options", toJson m.options), ("imports", toJson m.imports)]) :: objects
+  let keys ← closureIdentities (Json.mkObj [("context", toJson context), ("graph", graph),
+    ("objects", Json.mkObj objects), ("core", toJson ([] : List String)), ("roots", toJson names)])
+  let directory ← privateDirectory root ".lake/lean-verification/native"
+  let bank ← ensureDirectories directory ["evidence"]
+  let hits ← if fresh then pure (Json.mkObj []) else lookupModules (Json.mkObj [
+    ("banks", toJson [bank.toString]), ("modules", keys)])
+  let sysroot : System.FilePath := ⟨← field runtime "sysroot"⟩
+  let coreLib := sysroot / "lib/lean"
+  canonicalDirectory coreLib
+  let policyKey ← digestValue (toJson ["source-policy", ← field manifest "source_key", ← field manifest "tool_key"])
+  let mut premises : List Step := [(policyKey, [])]
+  if fresh then
+    let args := #["--rehash", "build"] ++ targets.toArray
+    let build ← IO.Process.output { cmd := "lake", cwd := some root, args := args }
+    unless build.exitCode == 0 && !badOutput (build.stdout ++ build.stderr) do
+      throw (IO.userError s!"standalone Lake acceptance failed:\n{build.stdout}\n{build.stderr}")
+    let key ← digestValue (toJson ["package-acceptance", policyKey])
+    premises := premises ++ [(key, [policyKey])]
+  IO.FS.withTempDir fun out => do
+    let env : Array (String × Option String) := #[
+      ("LEAN_PATH", some (out.toString ++ ":" ++ coreLib.toString)), ("LEAN_SRC_PATH", none)]
+    let mut jobs : List ReplayJob := []
+    let mut trace := premises
+    let mut reused : List String := []
+    for (name, deps) in order do
+      let some m := modules.find? (·.name == name) | throw (IO.userError "missing module")
+      let key ← field keys name
+      let target := out / ("/".intercalate (name.splitOn ".") ++ ".olean")
+      let some parent := target.parent | throw (IO.userError "invalid object path")
+      let req := moduleEvidenceRequest bank name key
+      let action : IO String ← match hits.getObjVal? name with
+        | .ok hit => do
+          let files ← checked (hit.getObjVal? "files")
+          reused := key :: reused
+          pure (do
+            restoreEvidence req files parent
+            return "")
+        | .error _ =>
+          let sourceRoot := if m.sourceDir == "." then root else root / m.sourceDir
+          pure (freshReplay (Json.mkObj [("source", toJson (root / m.relative).toString),
+            ("source_root", toJson sourceRoot.toString), ("options", toJson m.options),
+            ("target", toJson target.toString)]) env (some root))
+      jobs := jobs ++ [⟨(name, deps), 1, action⟩]
+      let depKeys ← deps.mapM (field keys)
+      trace := trace ++ [(key, policyKey :: depKeys)]
+    let _ ← runReplay jobs workers
+    let mut publications := #[]
+    let mut artifactRecords := []
+    let mut retained := []
+    for name in orderNames do
+      let key ← field keys name
+      let req := moduleEvidenceRequest bank name key
+      let target := out / ("/".intercalate (name.splitOn ".") ++ ".olean")
+      let some parent := target.parent | throw (IO.userError "invalid object directory")
+      let payloads ← evidencePayloads req parent
+      let hashes ← payloads.mapM fun (n, p) => do return (n, ← fileDigest p)
+      artifactRecords := (name, toJson [toJson key, filesJson hashes]) :: artifactRecords
+      if reused.contains key then retained := key :: retained
+      else publications := publications.push (publicationRow req payloads)
+    let moduleReused := reused.length
+    let auditKey ← digestValue (Json.mkObj [("kind", toJson "autonomous-axiom-audit"),
+      ("context", toJson context), ("objects", Json.mkObj artifactRecords)])
+    let auditReq : EvidenceRequest := ⟨bank, auditKey, "obligation", "transitive-axioms",
+      ["output.txt"], ["output.txt"]⟩
+    let auditHit ← if fresh then pure none else lookupEvidence auditReq
+    let auditMode ← match auditHit with
+      | some r => do
+        let auditDirectory := out / ".audit-restored"
+        restoreEvidence auditReq (filesJson r.files) auditDirectory
+        unless nativeAuditValid (← IO.FS.readFile (auditDirectory / "output.txt")) do
+          throw (IO.userError "invalid retained axiom audit")
+        reused := auditKey :: reused
+        retained := auditKey :: retained
+        pure "reused"
+      | none => do
+        let source := out / "AuditAxioms.lean"
+        IO.FS.writeFile source (nativeAuditSource orderNames)
+        let audit ← IO.Process.output { cmd := "lean", cwd := some root,
+          env := env, args := #[source.toString] }
+        let output := audit.stdout ++ audit.stderr
+        unless audit.exitCode == 0 && nativeAuditValid output do
+          throw (IO.userError s!"native transitive axiom audit failed:\n{output}")
+        let payload := out / "axioms.txt"
+        IO.FS.writeFile payload output
+        publications := publications.push (publicationRow auditReq [("output.txt", payload)])
+        pure "fresh"
+    let moduleKeys ← orderNames.mapM (field keys)
+    trace := trace ++ [(auditKey, moduleKeys)]
+    let required := trace.map Prod.fst
+    let bankKeys := moduleKeys ++ [auditKey]
+    let after ← nativeManifest root
+    unless before.compress == after.compress do throw (IO.userError "verification inputs changed")
+    let prep := Json.mkObj [("path", toJson (directory / "preparation.json").toString),
+      ("data", Json.mkObj [("context", toJson context), ("roots", toJson ([] : List String)),
+        ("artifacts", Json.mkObj []), ("headers", Json.mkObj [])])]
+    let coverage ← finalizeEvidence (Json.mkObj [
+      ("trace", toJson (trace.map fun (k, ds) => Json.mkObj [("key", toJson k), ("deps", toJson ds)])),
+      ("required", toJson required), ("receipts", toJson reused), ("fresh", toJson fresh),
+      ("bank", toJson bank.toString), ("bank_keys", toJson bankKeys),
+      ("publications", toJson publications), ("retained", toJson retained), ("preparation", prep)])
+    let _ ← pruneEvidence (Json.mkObj [("bank", toJson bank.toString), ("active", toJson bankKeys),
+      ("history_limit", toJson (1024 : Nat))])
+    let elapsed := (← IO.monoMsNow) - started
+    return Json.mkObj [("schema", toJson (1 : Nat)), ("scope", toJson "autonomous dependency-free Lean project"),
+      ("source_key", ← checked (manifest.getObjVal? "source_key")),
+      ("tool_key", ← checked (manifest.getObjVal? "tool_key")),
+      ("verification", Json.mkObj [("policy", toJson mode), ("fresh_modules", toJson (names.length - moduleReused)),
+        ("reused_modules", toJson moduleReused), ("coverage", coverage),
+        ("obligations", Json.mkObj [("source-policy", toJson "fresh"), ("transitive-axioms", toJson auditMode)]),
+        ("module_identity", toJson (← digestValue keys)), ("elapsed_ms", toJson elapsed)])]
+
 def dispatchIO (j : Json) : IO Json := do
   let op := (j.getObjVal? "operation").bind Json.getStr?
   match op with
@@ -1363,6 +1774,9 @@ def dispatchIO (j : Json) : IO Json := do
   | .ok "live-dependencies" => prepareLiveDependencies j
   | .ok "live-capture" => captureLive j
   | .ok "live-watch" => watchLive j
+  | .ok "lookup-modules" => lookupModules j
+  | .ok "prune" => pruneEvidence j
+  | .ok "qualify" => qualifyNative j
   | .ok "hash" => return toJson (← fileDigest ⟨← field j "path"⟩)
   | _ => checked (dispatch j)
 
@@ -1373,4 +1787,12 @@ def run : IO Unit := do
 
 end LeanVerification
 
-def main : IO Unit := LeanVerification.run
+def main (args : List String) : IO Unit := do
+  match args with
+  | [] => LeanVerification.run
+  | ["qualify", root, mode] =>
+    let path ← IO.FS.realPath ⟨root⟩
+    let report ← LeanVerification.qualifyNative (Lean.Json.mkObj [
+      ("root", Lean.toJson path.toString), ("mode", Lean.toJson mode)])
+    IO.println report.compress
+  | _ => throw (IO.userError "usage: lean-verification-plan qualify ROOT (incremental|full)")
