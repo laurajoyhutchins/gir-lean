@@ -88,6 +88,30 @@ theorem sum_single [BEq κ] [LawfulBEq κ] (ks : List κ) (a : κ) (v : β)
     · have hm' : a ∈ ks := by simpa [h] using hm
       simp [h,ih hh.2 hm',Std.LawfulLeftIdentity.left_id]
 
+/-- Eliminate a pair of finite enumerations with exactly one contributing
+pair. The hypothesis is on the enumerated domains, not on decoded values. -/
+theorem sum_pair_eq_single [DecidableEq α] [BEq α] [LawfulBEq α]
+    [DecidableEq γ] [BEq γ] [LawfulBEq γ]
+    (xs : List α) (ys : List γ) (a : α) (b : γ) (v : β)
+    (f : α → γ → β) (hx : xs.Nodup) (hy : ys.Nodup)
+    (ha : a ∈ xs) (hb : b ∈ ys)
+    (h : ∀ x ∈ xs, ∀ y ∈ ys, f x y = if x = a ∧ y = b then v else 0) :
+    (xs.map fun x => (ys.map (f x)).sum).sum = v := by
+  have he : (xs.map fun x => (ys.map (f x)).sum) =
+      xs.map (fun x => if x = a then v else 0) := by
+    apply List.map_congr_left
+    intro x hxm
+    have hmap : ys.map (f x) =
+        ys.map (fun y => if x = a ∧ y = b then v else 0) :=
+      List.map_congr_left (h x hxm)
+    rw [hmap]
+    by_cases hh : x = a
+    · simp only [hh, true_and, ite_true]
+      simpa only [beq_iff_eq, eq_comm (a := b)] using sum_single ys b v hy hb
+    · simp [hh, sum_map_zero]
+  rw [he]
+  simpa only [beq_iff_eq, eq_comm (a := a)] using sum_single xs a v hx ha
+
 /-- Finite Fubini for occurrence-preserving sums. -/
 theorem sum_swap (xs : List α) (ys : List γ) (f : α → γ → β) :
     (xs.map fun x => (ys.map (f x)).sum).sum =
@@ -134,6 +158,19 @@ theorem sum_filter_map (xs : List α) (p : α → Bool) (f : α → β) :
   | nil => rfl
   | cons x xs ih => cases h : p x <;> simp [h,ih,Std.LawfulLeftIdentity.left_id]
 
+omit [Std.Associative (fun x y : β => x + y)] [Std.Commutative (fun x y : β => x + y)] in
+/-- Removing zero-weight occurrences preserves a finite weighted sum. -/
+theorem sum_filter_of_zero (xs : List α) (p : α → Bool) (f : α → β)
+    (h : ∀ x ∈ xs, p x = false → f x = 0) :
+    ((xs.filter p).map f).sum = (xs.map f).sum := by
+  rw [sum_filter_map]
+  congr 1
+  apply List.map_congr_left
+  intro x hx
+  cases hp : p x <;> simp [hp, h x hx]
+
+#print axioms sum_pair_eq_single
+#print axioms sum_filter_of_zero
 #print axioms groupByKey_perm_of_coverage
 #print axioms groupedMap_perm
 #print axioms sum_filter_map
