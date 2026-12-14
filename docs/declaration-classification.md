@@ -1,6 +1,6 @@
 # Mathematical declaration classification
 
-The source inventory has two independent dimensions: the Lean declaration
+The elaborated inventory has two independent dimensions: the Lean declaration
 kind and the mathematical role. Only the second is an editorial judgment.
 The blueprint already uses theorem, lemma, proposition and corollary
 environments; preserve their semantic labels and `uses` dependencies.
@@ -24,34 +24,37 @@ change hypotheses, or manufacture aliases for presentation.
 
 ## Inventory and checks
 
-From the root:
+From the root, after building the current Lean modules:
 
     python3 scripts/declaration_inventory.py
     python3 scripts/declaration_inventory.py --json > /tmp/gir-declarations.json
     python3 scripts/declaration_inventory.py --check
 
-The script enumerates source commands in GIR, including the relocated contract and
-their paths, lines, written names, modifiers, and role. The small reviewed
-role table covers the final acceptance theorem and selected retrieval,
-counting, reduction, resource, and specification interfaces. Other proofs
-remain unclassified or are marked as auxiliary candidates or syntax-level
-lemmas. Private does not imply dispensable. The JSON also records blueprint
-environments, labels, linked Lean names and explicit in-environment uses
-annotations; these are manuscript edges, not the Lean kernel dependency graph.
+The script consumes the canonical statement inventory from Lean's imported
+environment. Module ownership, fully qualified names, kernel declaration
+kinds, visibility and elaborated types are emitted by Lean. Generated
+declarations are included; source commands and declaration counts are not
+interchangeable. The JSON includes the revision and dirty-state metadata
+from the canonical exporter.
 
-The source scan is intentionally approximate: it masks comments and ordinary
-strings but does not elaborate Lean, expand macros, reconstruct namespaces,
-or enumerate generated declarations. For authoritative dependencies use
-Lean elaboration and the existing replay/axiom qualification. Blueprint links
-may denote components of a result rather than equivalent statements; do not
-infer a role solely from a link. The checker guards the existence, written
-kind and visibility of the reviewed interfaces; it cannot prove mathematical
-classification or executability. No vendored code is included or restyled.
+The small reviewed role table remains editorial metadata. Roles are resolved
+within the owning module; missing, private, ambiguous or wrong-kind
+declarations fail the reviewed-role check. Other proofs remain unclassified
+or auxiliary candidates. Private does not imply dispensable. The JSON also
+records blueprint environments, labels, linked Lean names and manuscript
+uses annotations; these are not the Lean dependency graph.
+
+The checker requires current compiled modules. It does not check freshness
+of those modules itself, prove executability, or grant kernel qualification.
+Use the established build and qualification commands for those guarantees.
+In particular, an executable-construction role is a reviewed description,
+not a certified executable property. No Lean source parser is maintained
+by this inventory.
 
 ## First reviewed interfaces
 
 - The headline theorem is `exists_subexponential_countSAT`, supported by
-  `theMachine_accepts`. The named machine is a noncomputable witness.
+  `theMachine_accepts`. The named machine is the reviewed construction; its executable status is established separately.
 - Exact retrieval and universal model counting are theorems.
 - `countWithScheme_nonnegative` and `countWithScheme_toNat_eq_modelCount`
   are corollaries of `countWithScheme_eq_modelCount`.

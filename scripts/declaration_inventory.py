@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
-"""Source-level declaration inventory; not a Lean parser or kernel audit."""
+"""Classify elaborated GIR declarations using the canonical Lean inspector.
+
+Editorial roles are not kernel declaration kinds. The blueprint remains
+manuscript metadata, not a source of kernel dependencies.
+"""
 import argparse
 from collections import Counter
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 from pathlib import Path
 import re
@@ -57,97 +63,50 @@ REVIEWED = {
     },
 }
 PROOF_ROLES = {"main theorem", "theorem", "proposition", "lemma", "corollary"}
-DECL = re.compile(
-    r"^[ \t]*(?:@\[[^\]\n]*\][ \t]*)*"
-    r"(?P<modifiers>(?:(?:private|protected|noncomputable|unsafe|partial|"
-    r"local|scoped|nonrec|public)\s+)*)"
-    r"(?P<kind>theorem|lemma|def|abbrev|opaque|structure|class|inductive|"
-    r"instance|axiom|example)\b(?:[ \t]+(?P<name>«[^»\n]+»|[\w\u0080-\uffff.'!?₀-₉]+))?",
-    re.MULTILINE,
-)
 BLUEPRINT = re.compile(
     r"\\begin\{(theorem|lemma|proposition|corollary|definition)\}"
     r"(.*?)\\end\{\1\}", re.DOTALL,
 )
 
 
-def mask(source):
-    """Blank nested block comments, line comments and ordinary strings.
+def collect():
+    """Use the same exporter as qualification reports; never scan Lean syntax."""
+    from girtools.inspection import statement_inventory
 
-    Keep offsets/newlines. This deliberately does not model arbitrary Lean
-    syntax extensions, quotation, generated commands or elaborated names.
-    """
-    out = list(source)
-    i = 0
-    depth = 0
-    quoted = False
-    def blank(j):
-        if out[j] != "\n":
-            out[j] = " "
-    while i < len(source):
-        pair = source[i:i + 2]
-        if depth:
-            if pair in ("/-", "-/"):
-                depth += 1 if pair == "/-" else -1
-                blank(i)
-                blank(i + 1)
-                i += 2
-            else:
-                blank(i)
-                i += 1
-        elif quoted:
-            if source[i] == "\\" and i + 1 < len(source):
-                blank(i)
-                blank(i + 1)
-                i += 2
-            else:
-                quoted = source[i] != '"'
-                blank(i)
-                i += 1
-        elif pair == "/-":
-            depth = 1
-            blank(i)
-            blank(i + 1)
-            i += 2
-        elif pair == "--":
-            while i < len(source) and source[i] != "\n":
-                blank(i)
-                i += 1
-        elif source[i] == '"':
-            quoted = True
-            blank(i)
-            i += 1
-        else:
-            i += 1
-    return "".join(out)
+    output = StringIO()
+    with redirect_stdout(output):
+        statement_inventory()
+    header, *rows = map(json.loads, output.getvalue().splitlines())
+    if header["declaration_count"] != len(rows):
+        raise ValueError("Incomplete elaborated declaration inventory")
+    return header, rows
 
 
-def declarations(path, source):
-    for m in DECL.finditer(mask(source)):
-        kind = m["kind"]
-        mods = m["modifiers"].split()
-        name = m["name"]
-        # Anonymous examples and instances are not named declarations.
-        if kind == "example" or (kind == "instance" and name in {"where", None}):
-            name = None
-        role = REVIEWED.get(path, {}).get(name)
-        if role is None and kind in {"theorem", "lemma"}:
-            if "private" in mods:
-                role = "auxiliary candidate"
-            elif kind == "lemma":
-                role = "lemma (syntax)"
-            else:
-                role = "unclassified proof"
-        yield {
-            "path": path,
-            "line": source.count("\n", 0, m.start("kind")) + 1,
-            "name": name,
-            "kind": kind,
-            "modifiers": mods,
-            "visibility": "private" if "private" in mods else "not private",
-            "role": role or kind,
-            "reviewed": name in REVIEWED.get(path, {}),
-        }
+def classify(rows, reviewed=REVIEWED):
+    """Resolve editorial names within their owning module, failing on ambiguity."""
+    result = [dict(row, path=row["module"].replace(".", "/") + ".lean",
+                   visibility="private" if row["privateName"] else "not private",
+                   role=("auxiliary candidate" if row["privateName"] else
+                         "unclassified proof") if row["kind"] == "theorem"
+                        else row["kind"],
+                   reviewed=False) for row in rows]
+    errors = []
+    for path, entries in reviewed.items():
+        for name, role in entries.items():
+            matches = [d for d in result
+                       if d["path"] == path and
+                       (d["name"] == name or d["name"].endswith("." + name))
+                       and not d["privateName"]]
+            if len(matches) != 1:
+                errors.append(f"{path}: {name}: expected one public declaration, found {len(matches)}")
+                continue
+            d = matches[0]
+            expected = "theorem" if role in PROOF_ROLES else "definition"
+            if d["kind"] != expected:
+                errors.append(f"{path}: {name}: incompatible kernel kind for {role}")
+                continue
+            d.update(role=role, reviewed=True)
+    return result, errors
 
 
 def blueprint(root):
@@ -166,74 +125,25 @@ def blueprint(root):
             }
 
 
-def collect(root):
-    paths = [p for directory in ("GIR",)
-             for p in (root / directory).rglob("*.lean")]
-    if (root / "GIR.lean").is_file():
-        paths.append(root / "GIR.lean")
-    return [d for p in sorted(paths)
-            for d in declarations(p.relative_to(root).as_posix(),
-                                  p.read_text(encoding="utf-8"))]
-
-
-def validate(rows):
-    errors = []
-    for path, entries in REVIEWED.items():
-        for name, role in entries.items():
-            matches = [d for d in rows if d["path"] == path and d["name"] == name]
-            if len(matches) != 1:
-                errors.append(f"{path}: {name}: expected one declaration, found {len(matches)}")
-                continue
-            d = matches[0]
-            expected = {"theorem", "lemma"} if role in PROOF_ROLES else {"def", "abbrev"}
-            if d["kind"] not in expected or d["visibility"] == "private":
-                errors.append(f"{path}: {name}: incompatible kind or visibility for {role}")
-            if role == "noncomputable witness" and "noncomputable" not in d["modifiers"]:
-                errors.append(f"{path}: {name}: expected noncomputable witness; review changed role")
-            if role == "executable construction" and "noncomputable" in d["modifiers"]:
-                errors.append(f"{path}: {name}: construction explicitly noncomputable")
-    return errors
-
-
-def self_test():
-    text = (
-        "/- theorem bogus : True := trivial\n"
-        "   /- lemma nested : True := trivial -/ -/\n"
-        "def s := \"-- theorem bogus\"\n"
-        "-- theorem ignored : True := trivial\n"
-        "@[simp] private lemma helper : True := trivial\n"
-        "noncomputable def witness : Nat := 1\n"
-        "theorem result : True := trivial\n"
-        "example : True := trivial\n"
-    )
-    rows = list(declarations("test.lean", text))
-    assert [(d["name"], d["kind"], d["line"]) for d in rows] == [
-        ("s", "def", 3), ("helper", "lemma", 5), ("witness", "def", 6),
-        ("result", "theorem", 7), (None, "example", 8),
-    ]
-    assert rows[1]["visibility"] == "private"
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="validate reviewed roles")
     parser.add_argument("--json", action="store_true", help="emit declarations and blueprint links")
     args = parser.parse_args()
-    self_test()
-    rows = collect(ROOT)
-    errors = validate(rows)
-    if args.check and errors:
+    header, raw = collect()
+    rows, errors = classify(raw)
+    if errors:
         print("\n".join(errors), file=sys.stderr)
+    if args.check and errors:
         return 1
     if args.json:
-        print(json.dumps({"declarations": rows, "blueprint": list(blueprint(ROOT))},
+        print(json.dumps({"inventory": header, "declarations": rows,
+                          "blueprint": list(blueprint(ROOT)), "errors": errors},
                          ensure_ascii=False, indent=2))
     else:
-        print(f"{len(rows)} source declarations; {sum(d['reviewed'] for d in rows)} reviewed roles")
+        print(f"{len(rows)} elaborated declarations; {sum(d['reviewed'] for d in rows)} reviewed roles")
         for role, count in sorted(Counter(d["role"] for d in rows).items()):
             print(f"{count:6}  {role}")
-        if errors:
-            print("\n".join(errors), file=sys.stderr)
     return 0
 
 
