@@ -8,10 +8,11 @@ import shutil
 import subprocess
 import tempfile
 from .config import CONFIG_NAME, compatibility_key, get, load
+from .metadata import MODULE_RECEIPT_SCHEMA, MODULE_RECEIPT_FILE, cache_identity, fingerprint
 
 
 def digest(value):
-    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+    return fingerprint(value)
 
 
 def file_hash(path):
@@ -57,9 +58,13 @@ def snapshot(project, modules, order):
               if requires_kernel([p], lambda _: ('', '')) or p.startswith(('.github/workflows/', 'blueprint/src/chapters/'))}
     checked_file(CONFIG_NAME)  # still reject untracked, missing or symlink inputs
     inputs[CONFIG_NAME] = compatibility_key(load(root / CONFIG_NAME))
-    context = digest(['gir-replay-v1', platform.system(), platform.machine(),
-                      subprocess.check_output(['lean','--version'], text=True).strip(),
-                      {k:v for k,v in os.environ.items() if k.startswith('LEAN_') and k not in {'LEAN_PATH','LEAN_SRC_PATH'}}, inputs])
+    context = digest(cache_identity("replay", {
+        "platform": [platform.system(), platform.machine()],
+        "lean": subprocess.check_output(['lean', '--version'], text=True).strip(),
+        "environment": {k: v for k, v in os.environ.items()
+                        if k.startswith('LEAN_') and k not in {'LEAN_PATH', 'LEAN_SRC_PATH'}},
+        "files": inputs, "module_receipt_schema": MODULE_RECEIPT_SCHEMA,
+    }))
     return module_keys(context, records, order)
 
 
@@ -104,15 +109,18 @@ class ReplayCache:
     def read(self, name, bank=None):
         entry = self.entry(name, bank)
         try:
-            if entry.is_symlink() or (entry/'receipt.json').is_symlink(): return None
-            meta = json.loads((entry/'receipt.json').read_text())
+            if entry.is_symlink() or (entry/MODULE_RECEIPT_FILE).is_symlink(): return None
+            meta = json.loads((entry/MODULE_RECEIPT_FILE).read_text())
+            if (not isinstance(meta, dict) or set(meta) != {'schema', 'key', 'module', 'files'}
+                    or type(meta['schema']) is not int or meta['schema'] != MODULE_RECEIPT_SCHEMA):
+                return None
             stem = name.rsplit('.',1)[-1]+'.olean'
             allowed = {stem, stem+'.private', stem+'.server', stem.removesuffix('.olean')+'.ir', stem.removesuffix('.olean')+'.ir.sig'}
             files = meta['files']
             if not isinstance(files, dict): return None
             if meta['key'] != self.keys[name] or meta['module'] != name or stem not in files or not set(files)<=allowed:
                 return None
-            if set(p.name for p in entry.iterdir()) != set(files)|{'receipt.json'}: return None
+            if set(p.name for p in entry.iterdir()) != set(files)|{MODULE_RECEIPT_FILE}: return None
             if any((entry/f).is_symlink() or not (entry/f).is_file() or file_hash(entry/f)!=h for f,h in files.items()): return None
             return files
         except (OSError, ValueError, KeyError, TypeError):
@@ -138,8 +146,8 @@ class ReplayCache:
             with tempfile.TemporaryDirectory(dir=self.directory, prefix='.stage-') as tmp:
                 stage = Path(tmp)/'entry'; stage.mkdir()
                 for f in files: shutil.copyfile(f, stage/f.name)
-                meta = dict(key=self.keys[name], module=name, files={f.name:file_hash(f) for f in stage.iterdir()})
-                (stage/'receipt.json').write_text(json.dumps(meta, sort_keys=True)+'\n')
+                meta = dict(schema=MODULE_RECEIPT_SCHEMA, key=self.keys[name], module=name, files={f.name:file_hash(f) for f in stage.iterdir()})
+                (stage/MODULE_RECEIPT_FILE).write_text(json.dumps(meta, sort_keys=True)+'\n')
                 target = self.entry(name)
                 if target.is_symlink(): target.unlink()
                 elif target.exists(): shutil.rmtree(target)

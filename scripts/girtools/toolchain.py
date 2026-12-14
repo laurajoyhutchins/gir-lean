@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import tomllib
+from .metadata import cache_prefix
 
 ROOT = Path(__file__).resolve().parents[2]
 LOCK_NAME = "lean-release-lock.toml"
@@ -74,7 +75,9 @@ def main():
     release = load(args.platform)
     if args.github_output:
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
-            for key, value in asdict(release).items():
+            outputs = asdict(release)
+            outputs['cache_key'] = cache_prefix('release', outputs).removesuffix('-')
+            for key, value in outputs.items():
                 stream.write(f"{key}={value}\n")
     else:
         check_version(release, args.check_version)

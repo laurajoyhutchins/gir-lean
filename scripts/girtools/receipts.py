@@ -9,9 +9,8 @@ import subprocess
 import zipfile
 from .project import ROOT
 from .config import get
-
-SCHEMA = 2
-RECEIPT_NAME = "gir-qualification"
+from .metadata import (QUALIFICATION_SCHEMA as SCHEMA, QUALIFICATION_NAME as RECEIPT_NAME,
+                       QUALIFICATION_FILE, bank_name)
 WORKFLOW = "kernel.yml"
 JOBS = {"full": "kernel", "focused": "incremental"}
 GATE = "GIR verification"
@@ -21,10 +20,6 @@ ERRORS = (OSError, subprocess.SubprocessError, ValueError, KeyError,
 
 def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
-
-
-def bank_name(attempt):
-    return f"gir-replay-cache-{attempt}"
 
 
 def make_receipt(mode, run_id, attempt):
@@ -75,11 +70,11 @@ def matches(receipt, run, jobs, base, head, tree, required):
 
 def decode_receipt(data):
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        if archive.namelist() != ["qualification.json"]:
+        if archive.namelist() != [QUALIFICATION_FILE]:
             raise ValueError("unexpected receipt archive")
-        if archive.getinfo("qualification.json").file_size > 8192:
+        if archive.getinfo(QUALIFICATION_FILE).file_size > 8192:
             raise ValueError("oversized receipt")
-        value = json.loads(archive.read("qualification.json"))
+        value = json.loads(archive.read(QUALIFICATION_FILE))
         if not valid_receipt(value):
             raise ValueError("invalid or obsolete qualification receipt")
         return value
