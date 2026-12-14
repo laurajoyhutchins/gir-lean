@@ -25,12 +25,6 @@ def comp₂ {f : α → β → γ} {a : δ → α} {b : δ → β} (hf : Numbere
     (hb : NumberedPolyTWitness b) : NumberedPolyTWitness fun x => f (a x) (b x) :=
   NumberedPolyTWitness.comp (f := fun p : α × β => f p.1 p.2) (g := fun x => (a x, b x)) hf (prodMk ha hb)
 
-omit [Enc β] in
-private theorem foldl_cons_eq (l acc : List β) : l.foldl (fun c e => e :: c) acc = l.reverse ++ acc := by
-  induction l generalizing acc with
-  | nil => rfl
-  | cons e l ih => simp [ih]
-
 /-- Pushing the members of one list, first to last, on another. -/
 def reverseAppend {l l' : α → List β} (hl : NumberedPolyTWitness l) (hl' : NumberedPolyTWitness l') :
     NumberedPolyTWitness (fun x => (l x).reverse ++ l' x) := by
@@ -41,7 +35,7 @@ def reverseAppend {l l' : α → List β} (hl : NumberedPolyTWitness l) (hl' : N
     have := (len_le_of_mem he).trans (hls x)
     simp only [len_cons]
     omega
-  exact h.congr fun x => foldl_cons_eq _ _
+  exact h.congr fun x => PolyTWitness.foldl_cons_eq _ _
 
 def reverse {l : α → List β} (hl : NumberedPolyTWitness l) :
     NumberedPolyTWitness (fun x => (l x).reverse) :=
