@@ -1,3 +1,4 @@
+import LakeWorkspace
 import Lean.Data.Json
 import Lean.Elab.Import
 import Std
@@ -681,13 +682,7 @@ def parseHeaders (rows : Array Json) : IO Json := do
   for row in rows do
     let name ← field row "name"
     let source ← field row "source"
-    let (header, _, messages) ← Lean.Parser.parseHeader (Lean.Parser.mkInputContext source name)
-    if messages.hasErrors then
-      for msg in messages.toList do
-        IO.eprintln (← msg.toString)
-      throw (IO.userError s!"invalid Lean import header: {name}")
-    let imports := (Lean.Elab.HeaderSyntax.imports header (includeInit := false)).map
-      (fun i => i.module.toString)
+    let imports := (← VerificationWorkspace.explicitImports source name).map Name.toString
     result := (name, toJson imports) :: result
   return Json.mkObj result
 
@@ -845,10 +840,10 @@ def assembleManifest (j : Json) : IO Json := do
       let replay ← checked (readList scope "replay")
       pure (sources, tools, replay)
     | .error _ => do
-      let required := ["lean-toolchain", "lake-manifest.json", "lean-verification.json"]
+      let required := ["lean-toolchain", "lake-manifest.json"]
       unless required.all tracked.contains &&
           ((tracked.contains "lakefile.lean") != (tracked.contains "lakefile.toml")) do
-        throw (IO.userError "track toolchain, Lake configuration/lock, and verification configuration")
+        throw (IO.userError "track toolchain and Lake configuration/lock")
       let sources := inventory.filter (·.endsWith ".lean")
       let tools := tracked.filter (fun n => !sources.contains n)
       pure (sources, tools, tracked)
@@ -1387,37 +1382,8 @@ def pruneEvidence (j : Json) : IO Json := do
 /-! Initial autonomous qualification scope: standard dependency-free Lake
 projects. Unsupported projects fail closed. -/
 
-private partial def matchComponent : List Char → List Char → Bool
-  | [], cs => cs.isEmpty
-  | '*' :: ps, cs => matchComponent ps cs ||
-      (match cs with | [] => false | _ :: rest => matchComponent ('*' :: ps) rest)
-  | '?' :: ps, _ :: cs => matchComponent ps cs
-  | p :: ps, c :: cs => p == c && matchComponent ps cs
-  | _, _ => false
-
-private partial def matchGlob : List String → List String → Bool
-  | [], cs => cs.isEmpty
-  | "**" :: ps, cs => matchGlob ps cs ||
-      (match cs with | [] => false | _ :: rest => matchGlob ("**" :: ps) rest)
-  | p :: ps, c :: cs => matchComponent p.toList c.toList && matchGlob ps cs
-  | _, _ => false
-
-private def supportedGlob (s : String) : Bool :=
-  safeRelative s && !s.contains '[' && !s.contains ']' && !s.contains '\\'
-
 private def coreModule (name : String) : Bool :=
   ["Init", "Lean", "Std", "Lake"].contains ((name.splitOn ".").headD "")
-
-private def safeOption (s : String) : Bool :=
-  ["-DautoImplicit=true", "-DautoImplicit=false", "-DrelaxedAutoImplicit=true",
-    "-DrelaxedAutoImplicit=false"].contains s ||
-  (["-DmaxHeartbeats=", "-DmaxRecDepth="].any fun pre =>
-    s.startsWith pre && ((String.ofList (s.toList.drop pre.length)).toNat?).isSome)
-
-private def onlyFields (j : Json) (allowed : List String) : IO Unit := do
-  let obj ← checked j.getObj?
-  unless obj.toList.all (fun (n, _) => allowed.contains n) do
-    throw (IO.userError "unsupported configuration field")
 
 private def digestValue (value : Json) : IO String :=
   IO.FS.withTempDir fun tmp => digestIdentity (tmp / "identity") value
@@ -1481,61 +1447,41 @@ private def configureNative (root : System.FilePath) (manifest : Json) :
     IO (List NativeModule × List String) := do
   let records ← checked (manifest.getObjVal? "files")
   let sources ← checked (readList manifest "source")
-  let config ← checked (Json.parse (← capturedText root records "lean-verification.json"))
-  onlyFields config ["libraries", "targets"]
-  let targets ← checked (readList config "targets")
+  let relative (p : System.FilePath) : IO String := do
+    if p == root then return "."
+    let pre := root.toString ++ "/"
+    unless p.toString.startsWith pre do throw (IO.userError "Lake path outside project")
+    let rel := String.ofList (p.toString.toList.drop pre.length)
+    unless safeRelative rel do throw (IO.userError "unsupported Lake path")
+    return rel
+  let workspace ← VerificationWorkspace.discover root fun path => do
+    let rel ← relative path
+    unless sources.contains rel do throw (IO.userError "unregistered Lake source")
+    capturedText root records rel
+  let targets := workspace.workspace.root.leanLibs.toList.map fun lib => lib.name.toString
   unless !targets.isEmpty && targets.all validModuleName do
-    throw (IO.userError "invalid configured Lake targets")
-  let libraries ← checked ((config.getObjVal? "libraries").bind Json.getArr?)
-  unless !libraries.isEmpty do throw (IO.userError "empty qualification libraries")
+    throw (IO.userError "invalid Lake targets")
   let mut modules : List NativeModule := []
-  for library in libraries do
-    onlyFields library ["source_dir", "globs", "options"]
-    let dir ← match library.getObjVal? "source_dir" with
-      | .ok value => checked value.getStr?
-      | .error _ => pure "."
-    unless dir == "." || safeRelative dir do throw (IO.userError "invalid source directory")
-    canonicalDirectory (if dir == "." then root else root / dir)
-    let options ← match library.getObjVal? "options" with
-      | .ok value => checked (stringArray value)
-      | .error _ => pure []
-    unless options.all safeOption do throw (IO.userError "unsupported Lean option")
-    let globs ← checked (readList library "globs")
-    unless !globs.isEmpty && globs.all supportedGlob do
-      throw (IO.userError "unsupported module glob")
-    let directoryParts := if dir == "." then [] else dir.splitOn "/"
-    let mut matched : Std.HashSet String := {}
-    for pattern in globs do
-      let selected := sources.filter fun path =>
-        let parts := path.splitOn "/"
-        parts.take directoryParts.length == directoryParts &&
-          matchGlob (pattern.splitOn "/") (parts.drop directoryParts.length)
-      unless !selected.isEmpty do throw (IO.userError s!"module glob matched nothing: {pattern}")
-      for path in selected do matched := matched.insert path
-    for path in matched.toList.mergeSort (· ≤ ·) do
-      let parts := (path.splitOn "/").drop directoryParts.length
-      let filename := parts.getLastD ""
-      let stem := String.ofList (filename.toList.take (filename.length - 5))
-      let name := ".".intercalate (parts.take (parts.length - 1) ++ [stem])
-      unless validModuleName name && !coreModule name &&
-          !(modules.any fun m => m.name == name || m.relative == path) do
-        throw (IO.userError s!"duplicate or unsupported module: {name}")
-      modules := ⟨name, path, dir, "-DwarningAsError=true" :: options, []⟩ :: modules
+  for entry in workspace.modules do
+    let mod := entry.module
+    let name := mod.name.toString
+    let rel ← relative mod.leanFile
+    let dir ← relative mod.rootDir
+    canonicalDirectory mod.rootDir
+    unless validModuleName name && !coreModule name &&
+        !(modules.any fun m => m.name == name || m.relative == rel) do
+      throw (IO.userError s!"duplicate or unsupported module: {name}")
+    if VerificationWorkspace.unsupported mod then
+      throw (IO.userError s!"unsupported Lake configuration: {name}")
+    let options ← VerificationWorkspace.genericOptions mod
+    modules := ⟨name, rel, dir, options, entry.imports.toList.map Name.toString⟩ :: modules
   unless !modules.isEmpty && sources.all (fun p =>
       p == "lakefile.lean" || modules.any (·.relative == p)) do
     throw (IO.userError "unregistered Lean sources")
-  let mut headers := #[]
   for m in modules do
-    headers := headers.push (Json.mkObj [("name", toJson m.name),
-      ("source", toJson (← capturedText root records m.relative))])
-  let parsed ← parseHeaders headers
-  let mut result := []
-  for m in modules do
-    let imports ← checked (readList parsed m.name)
-    unless imports.all (fun name => coreModule name || modules.any (·.name == name)) do
+    unless m.imports.all (fun name => coreModule name || modules.any (·.name == name)) do
       throw (IO.userError s!"unregistered import in {m.name}")
-    result := {m with imports := imports} :: result
-  return (result, targets)
+  return (modules, targets)
 
 private def moduleEvidenceRequest (bank : System.FilePath) (name key : String) : EvidenceRequest :=
   let stem := (name.splitOn ".").getLastD ""

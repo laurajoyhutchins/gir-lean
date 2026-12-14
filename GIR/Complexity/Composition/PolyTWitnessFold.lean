@@ -30,6 +30,7 @@ private theorem deferredFoldLoop_force (P : DFr) :
     (deferredFoldLoop P).force = PolyT.foldLoop P.force := by
   simp only [deferredFoldLoop, DeferredFrag.force_loop, DeferredFrag.force_seq,
     DeferredFrag.force_ofCodedFrag, PolyT.foldLoop, PolyT.foldBody]
+  rfl
 
 /-- The fold: if l, a and g are polynomial-time and a polynomial in len x bounds the lengths of all
 intermediate values,
