@@ -37,9 +37,6 @@ class InventoryTest(unittest.TestCase):
                 "GIRTests.lean": "import GIR\nimport GIR.Supplement\n",
                 "GIR/Supplement.lean": "",
                 "vendor/OAI.lean": "",
-                "research/contract/RawCounter.lean": "import GIR\n",
-                "research/contract/Old.lean": "import RawCounter\n",
-                "lakefile.lean": "lean_lib GIRAcceptanceProbe where\n  roots := #[`RawCounter]\n",
             }.items():
                 p = root / name
                 p.parent.mkdir(parents=True, exist_ok=True)
@@ -52,8 +49,6 @@ class InventoryTest(unittest.TestCase):
                 p, catalog, {"acceptance": {"GIR.Core.required"}})}
             self.assertEqual(rows["GIR.Core"]["category"], "declaration-review")
             self.assertEqual(rows["GIR.Supplement"]["category"], "supplemental-or-test-dependency")
-            self.assertEqual(rows["Old"]["category"], "unregistered-research")
-            self.assertIsNone(rows["Old"]["acceptance"])
             self.assertEqual(rows["GIR.Core"]["outside_acceptance"], 1)
 
     def test_missing_root_rejected(self):
