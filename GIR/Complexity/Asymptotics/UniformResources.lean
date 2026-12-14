@@ -14,13 +14,18 @@ abbrev UniformSubexponentialResources
     SublinearExponent H ∧
     property (fun n inputBase => K * inputBase^d * 2^(H n))
 
-/-- An actual successful run, with its step count and all reachable state
-sizes bounded by the same resource allowance. -/
-abbrev RunsWithin {α β : Type} (M : Stepped α β)
-    (input : α) (output : β) (bound : Nat) : Prop :=
+/-- One successful run, with independently bounded step count and
+reachable-state size. Both allowances certify the same execution. -/
+abbrev RunsWithinTimeSpace {α β : Type} (M : Stepped α β)
+    (input : α) (output : β) (time space : Nat) : Prop :=
   ∃ steps stateSize : Nat,
     M.Runs input steps stateSize output ∧
-    steps ≤ bound ∧ stateSize ≤ bound
+    steps ≤ time ∧ stateSize ≤ space
+
+/-- The equal-allowance specialization of the same run certificate. -/
+abbrev RunsWithin {α β : Type} (M : Stepped α β)
+    (input : α) (output : β) (bound : Nat) : Prop :=
+  RunsWithinTimeSpace M input output bound bound
 
 /-- Exact output on the stated domain and a uniform bound on the same
 computation's time and state size. The polynomial base is explicit to
@@ -33,14 +38,19 @@ abbrev ExactSubexponentialOn {ι α β : Type} (M : Stepped α β)
       RunsWithin M (encode x) (answer x) (bound (variableCount x) (inputBase x))
 
 /-- Both formulations use the same upper-bound operational semantics. -/
-theorem runsWithin_iff_runs {α β : Type} {M : Stepped α β}
-    {input : α} {output : β} {bound : Nat} :
-    RunsWithin M input output bound ↔ M.Runs input bound bound output := by
+theorem runsWithinTimeSpace_iff_runs {α β : Type} {M : Stepped α β}
+    {input : α} {output : β} {time space : Nat} :
+    RunsWithinTimeSpace M input output time space ↔ M.Runs input time space output := by
   constructor
   · rintro ⟨T, S, hRun, hT, hS⟩
     exact hRun.mono hT hS
   · intro h
-    exact ⟨bound, bound, h, le_rfl, le_rfl⟩
+    exact ⟨time, space, h, le_rfl, le_rfl⟩
+
+theorem runsWithin_iff_runs {α β : Type} {M : Stepped α β}
+    {input : α} {output : β} {bound : Nat} :
+    RunsWithin M input output bound ↔ M.Runs input bound bound output :=
+  runsWithinTimeSpace_iff_runs
 
 /-- Independent uniform sublinear exponents for time and reachable-state space.
 The polynomial factor remains shared. -/
@@ -55,9 +65,7 @@ abbrev ExactSubexponentialTimeSpaceOn {ι α β : Type} (M : Stepped α β)
     (domain : ι → Prop) (encode : ι → α) (answer : ι → β)
     (variableCount inputBase : ι → Nat) : Prop :=
   UniformSubexponentialTimeSpace fun time space =>
-    ∀ x : ι, domain x → ∃ T S : Nat,
-      M.Runs (encode x) T S (answer x) ∧
-      T ≤ time (variableCount x) (inputBase x) ∧
-      S ≤ space (variableCount x) (inputBase x)
+    ∀ x : ι, domain x → RunsWithinTimeSpace M (encode x) (answer x)
+      (time (variableCount x) (inputBase x)) (space (variableCount x) (inputBase x))
 
 end GIR.Complexity

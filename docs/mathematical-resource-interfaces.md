@@ -6,8 +6,10 @@ previously written out at every level. The shared definitions live in
 
 - `UniformSubexponentialResources` selects one constant, polynomial degree
   and integer sublinear exponent before the quantified property.
-- `RunsWithin` retains the actual successful run and bounds both its step
-  count and every reachable state size.
+- `RunsWithinTimeSpace` retains one successful run with independent bounds
+  on its step count and every reachable state size. `RunsWithin` is the
+  equal-allowance specialization; both uniform exactness interfaces use
+  the same operational certificate.
 - `ExactSubexponentialOn` relates a computation to the exact output on a
   specified domain, with the dimension and polynomial base explicit.
   The encoded counter has the same definitionally equal type as before;
