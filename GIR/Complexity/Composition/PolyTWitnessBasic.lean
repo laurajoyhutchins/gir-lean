@@ -55,32 +55,53 @@ def const (b : β) : PolyTWitness (fun _ : α => b) :=
     (fun x M A B N => (dropW M A B N x).seq (pushW_within M A B N (wd b))) fun _ => le_rfl
 /-- Run the fragment of g, then that of f. -/
 def comp {f : β → γ} {g : α → β} (hf : PolyTWitness f) (hg : PolyTWitness g) : PolyTWitness (fun x => f (g x)) := by
-  obtain ⟨P, t, ht, mt, hP, lP⟩ := hf.elim
-  obtain ⟨Q, s, hs, -, hQ, lQ⟩ := hg.elim
-  refine PolyTWitness.ofDeferred (Q.seq P) (t := fun n => s n + t (s n)) (s := fun n => t (s n)) (hs.add (ht.comp hs)) (ht.comp hs)
+  refine PolyTWitness.ofDeferred (hg.deferred.seq hf.deferred)
+    (t := fun n => hg.timeBound n + hf.timeBound (hg.outputBound n))
+    (s := fun n => hf.outputBound (hg.outputBound n))
+    (hg.timePolynomial.add (hf.timePolynomial.comp hg.outputPolynomial))
+    (hf.outputPolynomial.comp hg.outputPolynomial)
     (fun x M A B N => ?_) fun x => ?_
   · rw [DeferredFrag.force_seq]
-    exact (hQ x M A B N).seq ((hP (g x) M A B N).mono (mt (lQ x)))
-  · exact (lP (g x)).trans (mt (lQ x))
+    exact (hg.runsSeparate x M A B N).seq
+      ((hf.runsSeparate (g x) M A B N).mono
+        (resourceMonomial_mono hf.timeParameters (hg.lengthSeparate x)))
+  · exact (hf.lengthSeparate (g x)).trans
+      (resourceMonomial_mono hf.outputParameters (hg.lengthSeparate x))
 /-- Duplicate x; f on the copy on top; exchange; g on x, now on top; exchange; make the pair. -/
 def prodMk {f : α → β} {g : α → γ} (hf : PolyTWitness f) (hg : PolyTWitness g) : PolyTWitness (fun x => (f x, g x)) := by
-  obtain ⟨P, t, ht, -, hP, lP⟩ := hf.elim
-  obtain ⟨Q, s, hs, -, hQ, lQ⟩ := hg.elim
+  let P := hf.deferred
+  let Q := hg.deferred
+  let t := hf.timeBound
+  let s := hg.timeBound
+  let u := hf.outputBound
+  let v := hg.outputBound
+  let ht := hf.timePolynomial
+  let hs := hg.timePolynomial
+  let hu := hf.outputPolynomial
+  let hv := hg.outputPolynomial
   refine PolyTWitness.ofDeferred ((((( (DeferredFrag.ofFrag dupF).seq P).seq (DeferredFrag.ofFrag swapF)).seq Q).seq (DeferredFrag.ofFrag swapF)).seq (DeferredFrag.ofFrag consF))
-    (t := fun n => (3 * n + 3) + t n + (2 * (t n + n) + 4) + s n + (2 * (s n + t n) + 4) + (2 * (t n + s n) + 6))
-    (s := fun n => t n + s n + 2)
-    ((((((pb_lin 3 3 PBWitness.id').add ht).add (pb_lin 2 4 (ht.add PBWitness.id'))).add hs).add (pb_lin 2 4 (hs.add ht))).add
-      (pb_lin 2 6 (ht.add hs)))
-    ((ht.add hs).add (PBWitness.const 2)) (fun x M A B N => ?_) fun x => ?_
-  · simp only [DeferredFrag.force_seq, DeferredFrag.force_ofFrag]
-    have h := (((((dupW M A B N x).seq (hP x (wd x ++ M) A B N)).seq (swapW M A B N (f x) x)).seq
-      (hQ x (wd (f x) ++ M) A B N)).seq (swapW M A B N (g x) (f x))).seq (consW M A B N (f x) (g x))
+    (t := fun n => (3 * n + 3) + t n + (2 * (u n + n) + 4) + s n +
+      (2 * (v n + u n) + 4) + (2 * (u n + v n) + 6))
+    (s := fun n => u n + v n + 2)
+    ((((((pb_lin 3 3 PBWitness.id').add ht).add (pb_lin 2 4 (hu.add PBWitness.id'))).add hs).add
+      (pb_lin 2 4 (hv.add hu))).add (pb_lin 2 6 (hu.add hv)))
+    ((hu.add hv).add (PBWitness.const 2)) (fun x M A B N => ?_) fun x => ?_
+  · simp only [P,Q,DeferredFrag.force_seq, DeferredFrag.force_ofFrag]
+    have h := (((((dupW M A B N x).seq (hf.runsSeparate x (wd x ++ M) A B N)).seq
+      (swapW M A B N (f x) x)).seq (hg.runsSeparate x (wd (f x) ++ M) A B N)).seq
+      (swapW M A B N (g x) (f x))).seq (consW M A B N (f x) (g x))
     refine h.mono ?_
-    have h1 := lP x
-    have h2 := lQ x
+    have h1 := hf.lengthSeparate x
+    have h2 := hg.lengthSeparate x
+    change len (f x) ≤ u (len x) at h1
+    change len (g x) ≤ v (len x) at h2
+    change _ ≤ (3*len x+3)+t (len x)+(2*(u (len x)+len x)+4)+s (len x)+
+      (2*(v (len x)+u (len x))+4)+(2*(u (len x)+v (len x))+6)
     omega
-  · have h1 := lP x
-    have h2 := lQ x
+  · have h1 := hf.lengthSeparate x
+    have h2 := hg.lengthSeparate x
+    change len (f x) ≤ u (len x) at h1
+    change len (g x) ≤ v (len x) at h2
     rw [len_pair]
     omega
 
