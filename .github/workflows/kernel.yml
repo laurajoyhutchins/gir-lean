@@ -98,7 +98,7 @@ jobs:
           LEAN_VERIFICATION_NATIVE="$native/.lake/build/bin/lean-verification-plan" python3 scripts/test_native_verification.py
           python3 scripts/test_replay_cache.py
           python3 scripts/test_stacked_evidence.py
-          python3 scripts/test_generic_verification.py
+          LEAN_VERIFICATION_NATIVE="$native/.lake/build/bin/lean-verification-plan" python3 scripts/test_generic_verification.py
   kernel:
     needs: scope
     if: needs.scope.outputs.qualification_mode == 'full'
@@ -139,10 +139,9 @@ jobs:
           LEAN_VERIFICATION_NATIVE="$native/.lake/build/bin/lean-verification-plan" python3 scripts/test_native_verification.py
           python3 scripts/test_replay_cache.py
           python3 scripts/test_stacked_evidence.py
-          python3 scripts/test_generic_verification.py
+          LEAN_VERIFICATION_NATIVE="$native/.lake/build/bin/lean-verification-plan" python3 scripts/test_generic_verification.py
           GIR_TEST_REAL_EXTERNAL=1 python3 scripts/test_external_graph.py
       - name: Full package and kernel qualification
-        env:
         run: |
           set -o pipefail
           python3 scripts/verify.py full --log-dir "$RUNNER_TEMP" --cache "$RUNNER_TEMP/gir-replay-cache" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
@@ -321,7 +320,7 @@ jobs:
           LEAN_VERIFICATION_NATIVE="$native/.lake/build/bin/lean-verification-plan" python3 scripts/test_native_verification.py
           python3 scripts/test_replay_cache.py
           python3 scripts/test_stacked_evidence.py
-          python3 scripts/test_generic_verification.py
+          LEAN_VERIFICATION_NATIVE="$native/.lake/build/bin/lean-verification-plan" python3 scripts/test_generic_verification.py
           GIR_TEST_REAL_EXTERNAL=1 python3 scripts/test_external_graph.py
       - name: Incremental kernel qualification
         run: |

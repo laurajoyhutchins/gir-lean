@@ -56,7 +56,7 @@ class ConfiguredProject(ModuleCatalog):
                     raise ValueError("invalid or duplicate module: " + name)
                 self.modules[name] = Module(name, path, source, ("-DwarningAsError=true", *options),
                                             str(source.relative_to(root)),
-                                            tuple(imports(self.read_source(path))))
+                                            ())
         if not self.modules:
             raise ValueError("empty qualification scope")
         # Reject a tracked project Lean file not selected by the configured
@@ -66,6 +66,7 @@ class ConfiguredProject(ModuleCatalog):
         missing = set(manifest.source) - selected - {"lakefile.lean"}
         if missing:
             raise ValueError("unregistered Lean sources: " + ", ".join(sorted(missing)))
+        self.load_imports()
         self.graph()
 
     def qualification_modules(self):

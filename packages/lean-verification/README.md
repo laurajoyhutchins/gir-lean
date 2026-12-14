@@ -45,3 +45,55 @@ an IO obligation. CI compares these operations with the Python reference.
 The Python host still owns input capture, hashing, Lake/process orchestration,
 artifact storage, scheduler and live watch. Do not use the native planner as
 an independent end-to-end qualifier until those layers are migrated.
+
+### Native evidence IO
+
+The native executable now supports hash, lookup, publish and restore. It
+reads the same receipt schema as the reference host, rejects symlinks and
+unexpected inventory, hashes payloads with GNU sha256sum, streams binary
+copies, and stages publication in the bank before rename. The system utility
+and filesystem are explicit trust boundaries; no cryptographic proof is
+claimed. Bank roots and restore directories must be trusted, private, and
+free of concurrent writers. Interrupted replacement fails closed, not as
+a successful new entry. Retention and external preparation remain host IO.
+Set LEAN_VERIFICATION_NATIVE to the absolute path of a qualified executable
+to exercise native evidence IO and planning through the transitional host.
+The executable digest is included in the captured verification context.
+The generic end-to-end fixture now exercises this backend in CI; the
+reference tests continue to exercise Python. Native execution is opt-in
+until performance and full integration are qualified.
+
+### Native scheduler and kernel execution
+
+The opt-in native backend now executes the entire local module DAG in one
+call. It uses bounded Lean IO tasks, longest downstream path priority,
+and waits for verified prerequisites before dispatch. Fresh jobs run the
+actual Lean compiler in the isolated search environment; reuse jobs restore
+and rehash exact evidence. A failed job drains outstanding tasks and prevents
+new dispatch. The completed trace is checked again before returning to the
+host. The host continues to own source capture, external preparation, auxiliary
+obligations, and transaction publication. The scheduler's eligibility predicate
+is proved correct; the complete asynchronous runtime is not formally verified.
+
+### Native manifest observation and import parsing
+
+With the native backend selected, Git tracked/untracked observations,
+filesystem inventory, ordinary-file/canonical-path validation, and batched
+SHA-256 input hashing run in Lean. The native header parser receives the
+exact manifest-checked source text, uses Lean's own import grammar, and
+rejects syntax errors. All import modes are retained as dependencies.
+Project-specific scope selection and final manifest assembly remain in the
+transitional host; the final re-observation is still mandatory. The native
+executable and engine source identity are still bound to evidence.
+
+### Native external dependency operations
+
+Pinned Git package observations, Lake root preparation and compiled import
+header reads now use Lean IO in the native path. The compiled reader uses
+Lean's resolver against the explicit pinned search order. Changed artifact
+bytes are hashed in batches; the existing host retains its precise stat
+memo, receipt envelope, and portable dependency key encoding. Native and
+interpreted header facts have separate driver identities, so old facts
+cannot authorize a different reader. Whole-environment fallback remains
+mandatory if precise compiled closure inspection fails. Native external
+identity construction is not yet a complete replacement for the host.

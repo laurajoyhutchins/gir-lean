@@ -7,7 +7,7 @@ import subprocess
 import sys
 from types import MappingProxyType
 
-from .replay_cache import digest, file_hash
+from .replay_cache import digest, file_hash, native_executable, native_call
 
 SKIP = {".git", ".lake", ".venv", "__pycache__"}
 
@@ -62,13 +62,20 @@ class InputManifest:
         root = Path(root).resolve()
         def git(*args):
             return subprocess.check_output(["git", *args], cwd=root)
-        if os.getenv("GITHUB_ACTIONS") == "true":
-            if git("status", "--porcelain", "--untracked-files=all"):
-                raise ValueError("hosted replay requires a clean committed checkout")
-        elif git("ls-files", "--others", "--exclude-standard", "-z"):
-            raise ValueError("stage new replay inputs or remove untracked files before local replay")
-        tracked = frozenset(os.fsdecode(p) for p in git("ls-files", "-z").split(b"\0") if p)
-        inventory = {p.relative_to(root).as_posix() for p in walk(root)}
+        native = native_executable()
+        if native is not None:
+            observed = native_call(native, dict(operation="inventory", root=str(root),
+                                   hosted=os.getenv("GITHUB_ACTIONS") == "true", skip=sorted(SKIP)))
+            tracked = frozenset(observed["tracked"])
+            inventory = set(observed["inventory"])
+        else:
+            if os.getenv("GITHUB_ACTIONS") == "true":
+                if git("status", "--porcelain", "--untracked-files=all"):
+                    raise ValueError("hosted replay requires a clean committed checkout")
+            elif git("ls-files", "--others", "--exclude-standard", "-z"):
+                raise ValueError("stage new replay inputs or remove untracked files before local replay")
+            tracked = frozenset(os.fsdecode(p) for p in git("ls-files", "-z").split(b"\0") if p)
+            inventory = {p.relative_to(root).as_posix() for p in walk(root)}
         overrides = {}
         if policy is None:
             # No GIR presentation exemptions in an unknown project. Bind every
@@ -84,7 +91,13 @@ class InputManifest:
             sources, tools, replay = result[:3]
             if len(result) == 4:
                 overrides = result[3]
-        records = hashes(root, sources | tools | replay)
+        paths = sources | tools | replay
+        if native is not None:
+            records = native_call(native, dict(operation="hashes", root=str(root), paths=sorted(paths)))
+            if set(records) != paths:
+                raise RuntimeError("native input hash coverage mismatch")
+        else:
+            records = hashes(root, paths)
         for path, (captured, _) in overrides.items():
             if path not in replay or records.get(path) != captured:
                 raise RuntimeError("replay identity input changed during capture: " + path)
@@ -93,6 +106,8 @@ class InputManifest:
         engine = Path(__file__).resolve().parent
         environment["engine"] = digest({p.relative_to(engine).as_posix(): file_hash(p)
             for p in sorted(engine.rglob("*")) if p.is_file() and p.suffix in {".py", ".lean"}})
+        if native is not None:
+            environment["native_executable"] = file_hash(native)
         return cls(root, MappingProxyType(records), tracked, sources, tools, replay,
                    MappingProxyType(environment), policy,
                    MappingProxyType({p: key for p, (_, key) in overrides.items()}))
