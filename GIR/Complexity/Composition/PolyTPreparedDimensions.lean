@@ -9,7 +9,7 @@ This discharges the executable contraction-run premise of the outer
 traversal. Only numerical schedule bounds and the existing functional
 model-count identity are needed for the leaf's uniform theorem. -/
 namespace GIR.Complexity.PolyTDenseTraversal
-open Groundwork GIR.Counting GIR.Geography GIR.RobustRetrieval GIR.Algebra.OwnershipQuotient
+open Groundwork GIR.Counting GIR.Geography GIR.RobustRetrieval
 open PolyTContractionRun PolyTPreparationRun ProducerControl PolyTTraversal
 
 def TraversalDimensions (p : PreparedOutput) (E : Nat) : Prop :=
@@ -131,29 +131,25 @@ private theorem axisBudget_storage (p : PreparedOutput) (b : Budget) (E N : Nat)
   exact cursorBudget_storage b (width p) (contextBudget p+size (width p))
     0 E N (by omega) (by omega) (by omega) hb
 
-private def fullStorage (B : Nat → Nat) (E : Nat) : Nat :=
+def fullStorage (B : Nat → Nat) (E : Nat) : Nat :=
   traversalLayers.foldl (fun N _ => liftStorage E N) (B E)
 
-private theorem liftStorage_pb {B : Nat → Nat} (hB : PB B) :
-    PB (fun E => liftStorage E (B E)) :=
-  (((PB.const 4).mul hB).add ((PB.const 9).mul PB.id')).add (PB.const 25)
+private def liftStorageWitness {B : Nat → Nat} (hB : PBWitness B) :
+    PBWitness (fun E => liftStorage E (B E)) :=
+  (((PBWitness.const 4).mul hB).add ((PBWitness.const 9).mul PBWitness.id')).add (PBWitness.const 25)
 
-private theorem fullStorage_pb {B : Nat → Nat} (hB : PB B) :
-    PB (fullStorage B) :=
-  fold_lift_pb traversalLayers liftStorage (fun _ h => liftStorage_pb h) B hB
+private def foldStorageWitness (ks : List CursorLayer) (B : Nat → Nat) (hB : PBWitness B) :
+    PBWitness (fun E => ks.foldl (fun N _ => liftStorage E N) (B E)) := by
+  induction ks generalizing B with
+  | nil => exact hB
+  | cons k ks ih => exact ih (fun E => liftStorage E (B E)) (liftStorageWitness hB)
 
-private def foldStoragePolynomial (ks : List CursorLayer) {B : Nat → Nat}
-    (w : PBWitness B) :
-    PBWitness (fun E => ks.foldl (fun N _ => liftStorage E N) (B E)) :=
-  match ks with
-  | [] => w
-  | _ :: rest =>
-    foldStoragePolynomial rest
-      ((((PBWitness.const 4).mul w).add ((PBWitness.const 9).mul PBWitness.id')).add
-        (PBWitness.const 25))
+def fullStorageWitness {B : Nat → Nat} (hB : PBWitness B) : PBWitness (fullStorage B) :=
+  foldStorageWitness traversalLayers B hB
 
-def fullStoragePolynomial {B : Nat → Nat} (w : PBWitness B) :
-    PBWitness (fullStorage B) := foldStoragePolynomial traversalLayers w
+private theorem fullStorage_pb {B : Nat → Nat} (hB : PB B) : PB (fullStorage B) := by
+  obtain ⟨k,hk⟩ := hB
+  exact (fullStorageWitness (B := B) ⟨fun _ => (k,k),hk⟩).toPB
 
 private def liftTime (E N : Nat) : Nat := E*(N+1)
 
@@ -163,12 +159,8 @@ private theorem liftTime_pb {B : Nat → Nat} (hB : PB B) :
 
 /-- Four nested cursor layers. The visit envelope V need not be the
 larger dimension envelope E used by the contraction resource proof. -/
-def traversalTimeWithLocalVisits (A W V : Nat) : Nat :=
-  traversalLayers.foldl (fun N _ => liftTime V N) (contractionTimeWithVisits A W)
-
-/-- Compatibility envelope when allocation and local visits share a bound. -/
 def traversalTimeWithVisits (E V : Nat) : Nat :=
-  traversalTimeWithLocalVisits E E V
+  traversalLayers.foldl (fun N _ => liftTime V N) (contractionTimeBound E)
 
 /-- Common-dimension compatibility allowance. -/
 def traversalTimeBound (E : Nat) : Nat := traversalTimeWithVisits E E
@@ -181,44 +173,31 @@ set_option maxHeartbeats 600000 in
 set_option maxRecDepth 4096 in
 /-- Separate step and state-size envelopes of the same prepared counter.
 The common envelope is retained for existing callers. -/
-theorem preparedCounter_polynomial_in_traversalDimensions_with_local_visits_of
-    (w : IncrementBound) :
-    let F := fullStorage (contractionBudget w.bound)
-    let G := fullBudget (contractionBudget w.bound)
-
-    ∀ (p : Prepared) (c E A W V : Nat), p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →
+theorem preparedCounter_runs_with_bound (B : Nat → Nat)
+    (hT : ∀ E, contractionTimeBound E ≤ B E)
+    (h : ∀ (p : Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask) E,
+      p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →
+      let x : ContractInput := (((((encodePrepared p,c),e),i),g),m)
+      DimensionBound x E →
+      PolyTContractionRun.machine.Runs x (contractionTimeBound E) (B E) (specification p c x) ∧
+        len (specification p c x) ≤ B E) :
+    ∀ (p : Prepared) (c E V : Nat), p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →
       TraversalDimensions (encodePrepared p,c) E →
-      A ≤ E → W ≤ E →
-      (∀ e ∈ digits (encodePrepared p,c), ∀ i ∈ List.range (width (encodePrepared p,c)),
-        ∀ g ∈ digits (encodePrepared p,c), ∀ m ∈ selections (encodePrepared p,c),
-        let x : ContractInput := (((((encodePrepared p,c),e),i),g),m)
-        axis x+1+cells (cap x) (axis x) ≤ A ∧
-        colors (allocated x) ≤ W ∧
-        (∀ j ∈ List.range (colors (allocated x)),
-          let y : ClusterInput := (allocated x,j)
-          2*maskNodeCount (vars y).length (vars y).length ≤ W)) →
       maskVisits (encodePrepared p,c) ≤ V →
       adviceVisits (encodePrepared p,c) ≤ V →
       width (encodePrepared p,c) ≤ V →
       (body PolyTContractionRun.machine).Runs (encodePrepared p,c)
-        (traversalTimeWithLocalVisits A W V) (F E) (countWithScheme (preparedView p) c).toNat ∧
-      (body PolyTContractionRun.machine).Runs (encodePrepared p,c) (G E) (G E)
+        (traversalTimeWithVisits E V) (fullStorage B E) (countWithScheme (preparedView p) c).toNat ∧
+      (body PolyTContractionRun.machine).Runs (encodePrepared p,c) (fullBudget B E) (fullBudget B E)
         (countWithScheme (preparedView p) c).toNat := by
-  let B := contractionBudget w.bound
-  obtain ⟨hT,h⟩ := contraction_polynomial_in_dimensions_with_visits_of w
-  intro p c E A W V hn hk hd hAE hWE hLocal hm ha hw
+  intro p c E V hn hk hd hm ha hw
   let q : PreparedOutput := (encodePrepared p,c)
-  let b : Budget := ⟨contractionTimeWithVisits A W,B E,B E⟩
+  let b : Budget := ⟨contractionTimeBound E,B E,B E⟩
   have hR : ContractRuns PolyTContractionRun.machine q (specification p c) b := by
     intro e he i hi g hg m hm
-    obtain ⟨hA,hW,hCluster⟩ := hLocal e he i hi g hg m hm
-    exact h p c e g i m E A W hn hk (hd.2 e he i hi g hg m hm) hA hW hCluster
+    exact h p c e g i m E hn hk (hd.2 e he i hi g hg m hm)
   have hr := body_runs_exact PolyTContractionRun.machine p c b hR
-  have htime : contractionTimeWithVisits A W ≤ contractionTimeBound E := by
-    have hmul := Nat.mul_le_mul hWE (show 2*W+1 ≤ 2*E+1 by omega)
-    unfold contractionTimeWithVisits contractionTimeBound
-    omega
-  have h0 : Within b (B E) := ⟨htime.trans (hT E),le_rfl,le_rfl⟩
+  have h0 : Within b (B E) := ⟨hT E,le_rfl,le_rfl⟩
   have h4 : Within (totalBudget q b) (fullBudget B E) :=
     fold_resource_bound (layerBudget q) (fun N _ => liftBudget E N) Within
       traversalLayers b (B E) h0 (by
@@ -227,9 +206,9 @@ theorem preparedCounter_polynomial_in_traversalDimensions_with_local_visits_of
         | mask => exact maskBudget_within q z E N hd hz
         | advice => exact choiceBudget_within q z E N hd hz
         | axis => exact axisBudget_within q z E N hd hz)
-  have ht4 : (totalBudget q b).time ≤ traversalTimeWithLocalVisits A W V :=
+  have ht4 : (totalBudget q b).time ≤ traversalTimeWithVisits E V :=
     fold_resource_bound (layerBudget q) (fun N _ => liftTime V N)
-      (fun z N => z.time ≤ N) traversalLayers b (contractionTimeWithVisits A W) le_rfl (by
+      (fun z N => z.time ≤ N) traversalLayers b (contractionTimeBound E) le_rfl (by
         intro k _ z N hz
         cases k with
         | mask => exact Nat.mul_le_mul hm (Nat.add_le_add_right hz 1)
@@ -245,32 +224,6 @@ theorem preparedCounter_polynomial_in_traversalDimensions_with_local_visits_of
         | axis => exact axisBudget_storage q z E N hd hz)
   exact ⟨hr.mono ht4 hs4.1,hr.mono h4.1 h4.2.1⟩
 
-theorem preparedCounter_polynomial_in_traversalDimensions_with_local_visits :
-    ∃ F G : Nat → Nat, PB F ∧ PB G ∧
-    ∀ (p : Prepared) (c E A W V : Nat), p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →
-      TraversalDimensions (encodePrepared p,c) E →
-      A ≤ E → W ≤ E →
-      (∀ e ∈ digits (encodePrepared p,c), ∀ i ∈ List.range (width (encodePrepared p,c)),
-        ∀ g ∈ digits (encodePrepared p,c), ∀ m ∈ selections (encodePrepared p,c),
-        let x : ContractInput := (((((encodePrepared p,c),e),i),g),m)
-        axis x+1+cells (cap x) (axis x) ≤ A ∧
-        colors (allocated x) ≤ W ∧
-        (∀ j ∈ List.range (colors (allocated x)),
-          let y : ClusterInput := (allocated x,j)
-          2*maskNodeCount (vars y).length (vars y).length ≤ W)) →
-      maskVisits (encodePrepared p,c) ≤ V →
-      adviceVisits (encodePrepared p,c) ≤ V →
-      width (encodePrepared p,c) ≤ V →
-      (body PolyTContractionRun.machine).Runs (encodePrepared p,c)
-        (traversalTimeWithLocalVisits A W V) (F E) (countWithScheme (preparedView p) c).toNat ∧
-      (body PolyTContractionRun.machine).Runs (encodePrepared p,c) (G E) (G E)
-        (countWithScheme (preparedView p) c).toNat := by
-  obtain ⟨w⟩ := incrementBound_nonempty
-  let B := contractionBudget w.bound
-  let hB := contractionBudgetPolynomial w.polynomial
-  exact ⟨fullStorage B,fullBudget B,(fullStoragePolynomial hB).toPB,
-    full_pb hB.toPB,preparedCounter_polynomial_in_traversalDimensions_with_local_visits_of w⟩
-
 theorem preparedCounter_polynomial_in_traversalDimensions_with_visits :
     ∃ F G : Nat → Nat, PB F ∧ PB G ∧
     ∀ (p : Prepared) (c E V : Nat), p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →
@@ -282,13 +235,9 @@ theorem preparedCounter_polynomial_in_traversalDimensions_with_visits :
         (traversalTimeWithVisits E V) (F E) (countWithScheme (preparedView p) c).toNat ∧
       (body PolyTContractionRun.machine).Runs (encodePrepared p,c) (G E) (G E)
         (countWithScheme (preparedView p) c).toNat := by
-  obtain ⟨F,G,hF,hG,h⟩ := preparedCounter_polynomial_in_traversalDimensions_with_local_visits
-  refine ⟨F,G,hF,hG,?_⟩
-  intro p c E V hn hk hd hm ha hw
-  apply h p c E E E V hn hk hd le_rfl le_rfl ?_ hm ha hw
-  intro e he i hi g hg m hm
-  obtain ⟨_,_,hA,_,hW,hCluster⟩ := hd.2 e he i hi g hg m hm
-  exact ⟨hA,hW,fun j hj => by have hh := hCluster j hj; dsimp only at hh ⊢; omega⟩
+  obtain ⟨B,hB,_,hT,h⟩ := contraction_polynomial_in_dimensions_split
+  exact ⟨fullStorage B,fullBudget B,fullStorage_pb hB,full_pb hB,
+    preparedCounter_runs_with_bound B hT h⟩
 
 theorem preparedCounter_polynomial_in_traversalDimensions_split :
     ∃ F G : Nat → Nat, PB F ∧ PB G ∧
@@ -359,8 +308,10 @@ private theorem allocation_result_size {s : alloc.σ} {b : Buffers} {T S : Nat}
   | step _ _ _ ih => exact ih
 
 private def envelope (E : Nat) := (E+5)*(E+3)+40*E+100
-private theorem envelope_pb : PB envelope :=
-  ((((PB.id'.add (PB.const 5)).mul (PB.id'.add (PB.const 3))).add ((PB.const 40).mul PB.id')).add (PB.const 100))
+private def envelopeWitness : PBWitness envelope :=
+  ((((PBWitness.id'.add (PBWitness.const 5)).mul (PBWitness.id'.add (PBWitness.const 3))).add ((PBWitness.const 40).mul PBWitness.id')).add (PBWitness.const 100))
+
+private theorem envelope_pb : PB envelope := envelopeWitness.toPB
 
 /-- All remaining dimension bounds for the concrete traversal follow
 from a common physical size/visit envelope. No assumption about a
@@ -426,15 +377,12 @@ theorem traversalDimensions_of_physical (p : PreparedOutput) (E : Nat)
       omega
 
 /-- The separate step allowance expressed in scheduled physical dimensions. -/
-def preparedTimeBound (E : Nat) : Nat := traversalTimeWithLocalVisits (2*E+1) E E
+def preparedTimeBound (E : Nat) : Nat := traversalTimeWithVisits (envelope E) E
 
-theorem preparedTimeBound_poly : PB preparedTimeBound := by
-  have hbase : PB (fun E => contractionTimeWithVisits (2*E+1) E) :=
-    ((((PB.const 2).mul PB.id').add (PB.const 1)).add (PB.const 1)).add
-      (((PB.id'.mul (((PB.const 2).mul PB.id').add (PB.const 1))).add
-        (PB.const 1)).add (PB.const 1))
-  exact fold_lift_pb traversalLayers liftTime (fun _ h => liftTime_pb h)
-    (fun E => contractionTimeWithVisits (2*E+1) E) hbase
+theorem preparedTimeBound_poly : PB preparedTimeBound :=
+  fold_lift_pb traversalLayers liftTime (fun _ h => liftTime_pb h)
+    (fun E => contractionTimeBound (envelope E))
+    (contractionTimeBound_poly.comp envelope_pb)
 
 private theorem liftTime_monomial (E N C k : Nat)
     (h : N ≤ C*(E+1)^k) : liftTime E N ≤ (C+1)*(E+1)^(k+1) := by
@@ -464,68 +412,56 @@ private theorem fold_time_monomial (ks : List CursorLayer) (E N C k : Nat)
 
 /-- Computed numerical envelope from the local contraction certificate
 and the shared list of traversal layers. -/
-def preparedTimeCoefficient : Nat := 4+traversalLayers.length
-def preparedTimeDegree : Nat := 2+traversalLayers.length
+def preparedTimeCoefficient : Nat := 40368+traversalLayers.length
+def preparedTimeDegree : Nat := 4+traversalLayers.length
 
 /-- Explicit coefficient and degree for the prepared step allowance.
-The quadratic dimension conversion is needed for storage, not visit counts. -/
+Only the single contraction sees the quadratic dimension conversion. -/
 theorem preparedTimeBound_le (E : Nat) :
     preparedTimeBound E ≤ preparedTimeCoefficient*(E+1)^preparedTimeDegree := by
-  have hbase : contractionTimeWithVisits (2*E+1) E ≤ 4*(E+1)^2 := by
-    unfold contractionTimeWithVisits
+  have hD : envelope E + 1 ≤ 116*(E+1)^2 := by
+    unfold envelope
     nlinarith
-  exact fold_time_monomial traversalLayers E _ 4 2 hbase
+  have hC : contractionTimeBound (envelope E) ≤ 3*(envelope E+1)^2 := by
+    unfold contractionTimeBound contractionTimeWithVisits
+    nlinarith
+  have hbase : contractionTimeBound (envelope E) ≤ 40368*(E+1)^4 := by
+    calc
+      _ ≤ 3*(envelope E+1)^2 := hC
+      _ ≤ 3*(116*(E+1)^2)^2 :=
+        Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hD _)
+      _ = _ := by rw [Nat.mul_pow, ← Nat.pow_mul, ← Nat.mul_assoc]
+  exact fold_time_monomial traversalLayers E _ 40368 4 hbase
 
-/-- Exact storage allowance obtained from the assignment-output bound. -/
-def preparedSpaceBound (w : IncrementBound) (E : Nat) : Nat :=
-  fullStorage (contractionBudget w.bound) (envelope E)
+/-- Symbolic reachable-state allowance from a supplied local mass bound. -/
+def preparedStorageBound (P : Nat → Nat) (E : Nat) : Nat :=
+  fullStorage (runBudget P) (envelope E)
 
-def preparedSpacePolynomial (w : IncrementBound) :
-    PBWitness (preparedSpaceBound w) :=
-  (fullStoragePolynomial (contractionBudgetPolynomial w.polynomial)).comp
-    ((((PBWitness.id'.add (PBWitness.const 5)).mul
-        (PBWitness.id'.add (PBWitness.const 3))).add
-      ((PBWitness.const 40).mul PBWitness.id')).add (PBWitness.const 100))
+def preparedStorageWitness (P : Nat → Nat) (hP : PBWitness P) :
+    PBWitness (preparedStorageBound P) :=
+  (fullStorageWitness (runBudgetWitness P hP)).comp envelopeWitness
 
-theorem preparedCounter_polynomial_in_dimensions_split_of (w : IncrementBound) :
-
-    ∀ (p : GIR.Geography.Prepared) (c E : Nat), p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →
-      PhysicalDimensions (PolyTPreparationRun.encodePrepared p,c) E →
-      (body PolyTContractionRun.machine).Runs (PolyTPreparationRun.encodePrepared p,c)
-        (preparedTimeBound E) (preparedSpaceBound w E) (countWithScheme (GIR.Geography.preparedView p) c).toNat := by
-  have h := preparedCounter_polynomial_in_traversalDimensions_with_local_visits_of w
-  intro p c E hn hk hd
+/-- Same prepared counter and time allowance, retaining the local bound. -/
+theorem preparedCounter_runs_with_increment (P : Nat → Nat) (hP : IncrementBound P)
+    (p : GIR.Geography.Prepared) (c E : Nat) (hn : p.keys.Nodup)
+    (hk : ∀ u ∈ p.keys, weight u ≤ p.d)
+    (hd : PhysicalDimensions (PolyTPreparationRun.encodePrepared p,c) E) :
+    (body PolyTContractionRun.machine).Runs (PolyTPreparationRun.encodePrepared p,c)
+      (preparedTimeBound E) (preparedStorageBound P E)
+      (countWithScheme (GIR.Geography.preparedView p) c).toNat := by
+  have h (p : GIR.Geography.Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask) (N : Nat)
+      (hn : p.keys.Nodup) (hk : ∀ u ∈ p.keys, weight u ≤ p.d)
+      (hd : DimensionBound (((((PolyTPreparationRun.encodePrepared p,c),e),i),g),m) N) :
+      PolyTContractionRun.machine.Runs (((((PolyTPreparationRun.encodePrepared p,c),e),i),g),m)
+        (contractionTimeBound N) (runBudget P N) (specification p c (((((PolyTPreparationRun.encodePrepared p,c),e),i),g),m)) ∧
+      len (specification p c (((((PolyTPreparationRun.encodePrepared p,c),e),i),g),m)) ≤ runBudget P N := by
+    obtain ⟨hx,hy,ha,hs,hc,hcl⟩ := hd
+    exact contraction_runs_with_increment P hP p c e g i m N N N hn hk ⟨hx,hy,ha,hs,hc,hcl⟩ ha hc
+      (fun j hj => by have h' := hcl j hj; dsimp only at h'; omega)
   have hb := hd.1
-  have hAE : 2*E+1 ≤ envelope E := by unfold envelope; omega
-  have hWE : E ≤ envelope E := by omega
-  have hLocal : ∀ e ∈ digits (encodePrepared p,c), ∀ i ∈ List.range (width (encodePrepared p,c)),
-      ∀ g ∈ digits (encodePrepared p,c), ∀ m ∈ selections (encodePrepared p,c),
-      let x : ContractInput := (((((encodePrepared p,c),e),i),g),m)
-      axis x+1+cells (cap x) (axis x) ≤ 2*E+1 ∧
-      colors (allocated x) ≤ E ∧
-      (∀ j ∈ List.range (colors (allocated x)),
-        let y : ClusterInput := (allocated x,j)
-        2*maskNodeCount (vars y).length (vars y).length ≤ E) := by
-    intro e he i hi g hg m hm
-    let q : PreparedOutput := (encodePrepared p,c)
-    have hc := (hd.2 i hi).1
-    have hi' := List.mem_range.mp hi
-    have hbase := hd.1
-    change size q + size (radices q) + width q + incidences q + q.2 + colorCount q +
-      adviceVisits q + maskVisits q ≤ E at hbase
-    refine ⟨?_,?_,?_⟩
-    · change i+1+cells c i ≤ 2*E+1
-      change cells c i ≤ E at hc
-      change i < width q at hi'
-      omega
-    · change colorCount q ≤ E
-      omega
-    · intro j hj
-      change j ∈ List.range (colorCount q) at hj
-      change 2*maskNodeCount (clusterWidth q i j) (clusterWidth q i j) ≤ E
-      exact ((hd.2 i hi).2 j hj).2
-  exact (h p c (envelope E) (2*E+1) E E hn hk (traversalDimensions_of_physical _ _ hd)
-    hAE hWE hLocal (by omega) (by omega) (by omega)).1
+  exact (preparedCounter_runs_with_bound (runBudget P) (contractionTime_le_runBudget P) h
+    p c (envelope E) E hn hk (traversalDimensions_of_physical _ _ hd)
+    (by omega) (by omega) (by omega)).1
 
 theorem preparedCounter_polynomial_in_dimensions_split :
     ∃ F : Nat → Nat, PB F ∧
@@ -533,9 +469,12 @@ theorem preparedCounter_polynomial_in_dimensions_split :
       PhysicalDimensions (PolyTPreparationRun.encodePrepared p,c) E →
       (body PolyTContractionRun.machine).Runs (PolyTPreparationRun.encodePrepared p,c)
         (preparedTimeBound E) (F E) (countWithScheme (GIR.Geography.preparedView p) c).toNat := by
-  obtain ⟨w⟩ := incrementBound_nonempty
-  exact ⟨preparedSpaceBound w,(preparedSpacePolynomial w).toPB,
-    preparedCounter_polynomial_in_dimensions_split_of w⟩
+  obtain ⟨F,G,hF,hG,h⟩ := preparedCounter_polynomial_in_traversalDimensions_with_visits
+  refine ⟨fun E => F (envelope E),hF.comp envelope_pb,?_⟩
+  intro p c E hn hk hd
+  have hb := hd.1
+  exact (h p c (envelope E) E hn hk (traversalDimensions_of_physical _ _ hd)
+    (by omega) (by omega) (by omega)).1
 
 /-- The prepared counter has a fixed polynomial resource bound in
 only its actual scheduled numerical dimensions. -/
@@ -548,6 +487,7 @@ theorem preparedCounter_polynomial_in_dimensions : ∃ F : Nat → Nat, PB F ∧
   exact ⟨fun E => F (envelope E),hF.comp envelope_pb,fun p c E hn hk hd =>
     h p c (envelope E) hn hk (traversalDimensions_of_physical _ _ hd)⟩
 
+#print axioms preparedCounter_runs_with_increment
 #print axioms preparedTimeBound_le
 #print axioms preparedCounter_polynomial_in_dimensions_split
 #print axioms traversalDimensions_of_physical

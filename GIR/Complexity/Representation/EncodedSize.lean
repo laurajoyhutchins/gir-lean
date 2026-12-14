@@ -52,32 +52,26 @@ theorem poly_size_bound {α β : Type} [HasSize α] [HasSize β] [Enc α] [Enc �
   obtain ⟨B,hB,hm,hb⟩ := poly_len_bound h
   exact ⟨B,hB,hm,fun a => (size_le_len (f a)).trans (hb a)⟩
 
-/-- A physical-size envelope with computational polynomial parameters.
-The function and its degree survive composition; the proof is erased. -/
-structure SizeBound {α β : Type} [HasSize α] [HasSize β] (f : α → β) where
-  bound : Nat → Nat
-  polynomial : PBWitness bound
-  monotone : Monotone bound
-  le : ∀ a, size (f a) ≤ bound (size a)
+/-- Retain the compiler's independent encoded-output certificate in the
+physical input-size convention used by the resource proofs. -/
+def witnessSizeBound {α β : Type} [HasSize α] [Enc α] [Enc β]
+    {f : α → β} (w : PolyTWitness f) (n : Nat) : Nat :=
+  w.outputBound (7*n)
 
-/-- Transfer the output-only certificate, not the common time/space
-polynomial, from an actual compiler witness. -/
-def SizeBound.ofWitness {α β : Type} [HasSize α] [HasSize β] [Enc α] [Enc β]
-    [Carried α] [SizeLELen β] {f : α → β} (w : PolyTWitness f) : SizeBound f where
-  bound := fun n => w.outputBound (7*n)
-  polynomial := w.outputPolynomial.comp ((PBWitness.const 7).mul PBWitness.id')
-  monotone := fun a b hab => resourceMonomial_mono w.outputParameters
-    (Nat.mul_le_mul_left 7 hab)
-  le a := (size_le_len (f a)).trans ((w.lengthSeparate a).trans
-    (resourceMonomial_mono w.outputParameters (by have := Carried.le a; omega)))
+def witnessSizePolynomial {α β : Type} [HasSize α] [Enc α] [Enc β]
+    {f : α → β} (w : PolyTWitness f) : PBWitness (witnessSizeBound w) :=
+  w.outputPolynomial.comp ((PBWitness.const 7).mul PBWitness.id')
 
-/-- Legacy propositions can establish nonemptiness only. This is not
-a choice-based executable constructor. -/
-theorem sizeBound_nonempty {α β : Type} [HasSize α] [HasSize β] [Enc α] [Enc β]
-    [Carried α] [SizeLELen β] {f : α → β} (h : PolyT f) :
-    Nonempty (SizeBound f) := by
-  obtain ⟨B,⟨c,hc⟩,hm,hb⟩ := poly_size_bound h
-  exact ⟨⟨B,⟨fun _ => (c,c),hc⟩,hm,hb⟩⟩
+theorem witnessSize_monotone {α β : Type} [HasSize α] [Enc α] [Enc β]
+    {f : α → β} (w : PolyTWitness f) : Monotone (witnessSizeBound w) :=
+  fun _ _ h => resourceMonomial_mono w.outputParameters (Nat.mul_le_mul_left _ h)
+
+theorem witnessSize_sound {α β : Type} [HasSize α] [HasSize β] [Enc α] [Enc β]
+    [Carried α] [SizeLELen β] {f : α → β} (w : PolyTWitness f) (x : α) :
+    size (f x) ≤ witnessSizeBound w (size x) := by
+  have h := Carried.le x
+  exact (size_le_len (f x)).trans ((w.lengthSeparate x).trans
+    (resourceMonomial_mono w.outputParameters (by omega)))
 
 theorem size_nat_value (n : Nat) : size n ≤ n+1 := by
   rw [size_nat]

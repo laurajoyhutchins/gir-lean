@@ -136,8 +136,10 @@ theorem normalized_formula_size {n : Nat} {f : Formula} {F : TFormula n} (hv : N
     exact Nat.add_le_add_right (Nat.mul_le_mul_right _ (normalized_clause_count hv)) 1)
 
 theorem scale_le (n : Nat) : scheduleScale n ≤ n+3 := by
-  exact (scheduleScale_le_log n).trans
-    (Nat.max_le.2 ⟨by omega, (Nat.log2_le_self _).trans (by omega)⟩)
+  unfold scheduleScale
+  have h₁ := Nat.log2_le_self (n+2)
+  have h₂ := Nat.log2_le_self (n+2).log2
+  omega
 
 theorem visitContext_size_le {a : Ambient} {x : Visit} (hg : GoodVisit a (sparsificationThreshold a.length) x)
     (hp : (Visit.pendingFormulas x).length ≤ 3*clauseCountBound a.length) : size x ≤ visitSizeBound a.length := by
@@ -156,12 +158,14 @@ theorem visitContext_size_le {a : Ambient} {x : Visit} (hg : GoodVisit a (sparsi
   unfold visitSizeBound
   omega
 
-theorem visitSizeBound_poly : PB visitSizeBound := by
-  have hc : PB clauseCountBound := (PB.const 4).mul (((PB.const 2).mul PB.id').add (PB.const 1) |>.pow 3)
-  have hf : PB formulaSizeBound := (hc.mul (((PB.const 3).mul (PB.id'.add (PB.const 3))).add (PB.const 2))).add (PB.const 1)
-  have hp : PB frontierSizeBound := (((PB.const 3).mul hc).mul (hf.add (PB.const 1))).add (PB.const 1)
-  exact (((((PB.const 2).mul PB.id').add (PB.const 1)).add
-    (((PB.const 256).mul ((PB.id'.add (PB.const 3)).pow 2)).add (PB.const 1))).add hf).add hp
+def visitSizeBoundWitness : PBWitness visitSizeBound := by
+  let hc : PBWitness clauseCountBound := (PBWitness.const 4).mul (((PBWitness.const 2).mul PBWitness.id').add (PBWitness.const 1) |>.pow 3)
+  let hf : PBWitness formulaSizeBound := (hc.mul (((PBWitness.const 3).mul (PBWitness.id'.add (PBWitness.const 3))).add (PBWitness.const 2))).add (PBWitness.const 1)
+  let hp : PBWitness frontierSizeBound := (((PBWitness.const 3).mul hc).mul (hf.add (PBWitness.const 1))).add (PBWitness.const 1)
+  exact (((((PBWitness.const 2).mul PBWitness.id').add (PBWitness.const 1)).add
+    (((PBWitness.const 256).mul ((PBWitness.id'.add (PBWitness.const 3)).pow 2)).add (PBWitness.const 1))).add hf).add hp
+
+theorem visitSizeBound_poly : PB visitSizeBound := visitSizeBoundWitness.toPB
 
 #print axioms normalized_mass_bound
 #print axioms normalized_formula_size
@@ -171,10 +175,12 @@ theorem visitSizeBound_poly : PB visitSizeBound := by
 /-! Compose the charged orbit with the actual certified leaf. -/
 def visitPolynomial (n : Nat) := ((4+12*(256*(n+3)^2))*n+1)^2
 
-theorem visitPolynomial_poly : PB visitPolynomial := by
+def visitPolynomialWitness : PBWitness visitPolynomial := by
   unfold visitPolynomial
-  exact PB.pow (PB.add (PB.mul (PB.add (PB.const 4) (PB.mul (PB.const 12) (PB.mul (PB.const 256)
-    (PB.pow (PB.add PB.id' (PB.const 3)) 2)))) PB.id') (PB.const 1)) 2
+  exact PBWitness.pow (PBWitness.add (PBWitness.mul (PBWitness.add (PBWitness.const 4) (PBWitness.mul (PBWitness.const 12) (PBWitness.mul (PBWitness.const 256)
+    (PBWitness.pow (PBWitness.add PBWitness.id' (PBWitness.const 3)) 2)))) PBWitness.id') (PBWitness.const 1)) 2
+
+theorem visitPolynomial_poly : PB visitPolynomial := visitPolynomialWitness.toPB
 
 theorem scheduled_nodeCount_le {n : Nat} {f : Formula} {F : TFormula n} {t : BranchTree.Tree}
     (ht : ConcreteDerivation (sparsificationThreshold n) f F t) :
@@ -216,41 +222,30 @@ private theorem countAccumulator_size_le {n : Nat} {F : TFormula n} {xs : List V
 
 /-- One actual executable counter, on represented width-three input, with
 uniform integer sublinear exponent and all-reachable-state size bound. -/
-abbrev terminalDensityCoefficient : Nat := 4*256^2
-
-/-- The same exponent witnesses used by the DFS proof, before compiler lowering.
-The sparsification visit count contributes to time, not live workspace. -/
-def counterExponentShapeAt (p m b : Nat) (H G : Nat → Nat) : Prop :=
-  H = (fun n => sparseVisitExponent n +
-    max (PolyTHintKeys.keyExponent n)
-      (PolyTDenseTraversal.preparedTimeDegree*PolyTDenseTraversal.dimensionExponent terminalDensityCoefficient m n)) ∧
-  G = (fun n => max (p*PolyTHintKeys.keyExponent n)
-    (b*PolyTDenseTraversal.dimensionExponent terminalDensityCoefficient m n))
-
-def counterExponentShape (H G : Nat → Nat) : Prop :=
-  ∃ p m b : Nat, counterExponentShapeAt p m b H G
-
-theorem sparsifiedCounter_exact_subexponential_profile_of
-    (wp : PolyTPreparationRun.PreparationBudget)
-    (wr : EncodedSize.SizeBound PolyTDenseTraversal.radices)
-    (wi : PolyTContractionRun.IncrementBound) :
-    UniformSubexponentialTimeSpaceWith
-      (counterExponentShapeAt wp.polynomial.degree
-        (PolyTDenseTraversal.dimensionBudgetPolynomial wp wr).degree
-        (PolyTDenseTraversal.preparedSpacePolynomial wi).degree) fun time space =>
+open PolyTLeafRun PolyTOccurrenceRun in
+/-- Propagate any certified resource envelope of the same geographic leaf. -/
+def sparsifiedCounterWitness
+    (leaf : ExactTimeSpaceWitness geographicLeaf (AdmittedTerminal (4*256^2))
+      id leafModelCount originalVariableCount leafInputBase) :
+    UniformTimeSpaceWitness fun time space =>
       ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
         (counter PolyTLeafRun.geographicLeaf).Runs (a,f)
           (time a.length (a.length+2)) (space a.length (a.length+2)) (SAT.count F) := by
-  obtain ⟨K,d,H,R,hH,hR,⟨hHt,hRt⟩,hleaf⟩ :=
-    PolyTLeafRun.geographicLeaf_exact_subexponential_profile_of terminalDensityCoefficient wp wr wi
-  have hP : PB (fun n => visitPolynomial n + visitSizeBound n + (n+2)) :=
-    PB.add (PB.add visitPolynomial_poly visitSizeBound_poly) (PB.add PB.id' (PB.const 2))
-  obtain ⟨b,hb⟩ := hP
-  let J := (K+2)*(b+2)^d
+  let K := leaf.coefficient
+  let d := leaf.degree
+  let H := leaf.timeExponent
+  let R := leaf.spaceExponent
+  have hH := leaf.timeSublinear
+  have hR := leaf.spaceSublinear
+  have hleaf := leaf.sound
+  let hP := (visitPolynomialWitness.add visitSizeBoundWitness).add
+    (PBWitness.id'.add (PBWitness.const 2))
+  let vC := hP.scale
+  let b := hP.degree
+  let J := (K+2)*(vC+2)^d
   let e := b*d
-  refine ⟨(b+1)*(J+1),b+e,(fun n => sparseVisitExponent n+H n),R,
-    sublinearExponent_add sparseVisitExponent_sublinear hH,hR,
-    ⟨by rw [hHt],hRt⟩,?_⟩
+  refine ⟨(vC+1)*(J+1),b+e,(fun n => sparseVisitExponent n+H n),R,
+    sublinearExponent_add sparseVisitExponent_sublinear hH,hR,?_⟩
   intro a f F hr hw
   let n := a.length
   have hm : 2 ≤ sparsificationThreshold n := by have := sparsificationThreshold_ge n; omega
@@ -318,58 +313,55 @@ theorem sparsifiedCounter_exact_subexponential_profile_of
         simp [score,hs,leafInput]
       rw [he] at run'
       exact run'.mono (by omega) (by omega)
-  have hpoly := hb n
-  change visitPolynomial n + visitSizeBound n + (n+2) ≤ b*(n+1)^b at hpoly
-  have hV' : V ≤ b*(n+2)^b*2^(sparseVisitExponent n) := by
+  have hpoly := hP.le_separate n
+  change visitPolynomial n + visitSizeBound n + (n+2) ≤ vC*(n+1)^b at hpoly
+  have hV' : V ≤ vC*(n+2)^b*2^(sparseVisitExponent n) := by
     apply Nat.mul_le_mul_right
-    have hv : visitPolynomial n ≤ b*(n+1)^b := by omega
+    have hv : visitPolynomial n ≤ vC*(n+1)^b := by omega
     exact hv.trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
-  have hS' : P+(n+2) ≤ b*(n+2)^b := by
-    have hp : P+(n+2) ≤ b*(n+1)^b := by change visitSizeBound n + (n+2) ≤ b*(n+1)^b; omega
+  have hS' : P+(n+2) ≤ vC*(n+2)^b := by
+    have hp : P+(n+2) ≤ vC*(n+1)^b := by change visitSizeBound n + (n+2) ≤ vC*(n+1)^b; omega
     exact hp.trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
   have hB' : B ≤ J*(n+2)^e*2^(H n) := by
-    exact polynomial_input_envelope (K+2) d b n P (H n) B (by change visitSizeBound n ≤ b*(n+1)^b; omega) le_rfl
+    exact polynomial_input_envelope_coeff (K+2) d vC b n P (H n) B (by change visitSizeBound n ≤ vC*(n+1)^b; omega) le_rfl
   have hW' : W ≤ J*(n+2)^e*2^(R n) := by
-    exact polynomial_input_envelope (K+2) d b n P (R n) W (by change visitSizeBound n ≤ b*(n+1)^b; omega) le_rfl
+    exact polynomial_input_envelope_coeff (K+2) d vC b n P (R n) W (by change visitSizeBound n ≤ vC*(n+1)^b; omega) le_rfl
   have hacc : ∀ l, l <+: xs → size (l.foldl (fun c x => c+score x) 0) ≤ n+2 :=
     fun l hp => countAccumulator_size_le hc hp
   -- The orbit is proof-only: the actual machine keeps one frontier,
   -- one accumulator and one leaf workspace, not a list of all visits.
   have run := bounded_foldWhile_runs (M := visitMachine PolyTLeafRun.geographicLeaf)
     (g := fun c _ b => c+b) (c₀ := fun _ => 0) ho score V B P (n+2) W hV hM hsize hacc
-  have hS0 : P+(n+2) ≤ b*(n+2)^b*2^0 := by simpa using hS'
-  have hSwide : P+(n+2) ≤ b*(n+2)^b*2^(sparseVisitExponent n) :=
+  have hS0 : P+(n+2) ≤ vC*(n+2)^b*2^0 := by simpa using hS'
+  have hSwide : P+(n+2) ≤ vC*(n+2)^b*2^(sparseVisitExponent n) :=
     hS'.trans (Nat.le_mul_of_pos_right _ (Nat.two_pow_pos _))
-  have ht := (visit_envelope b J b e n (sparseVisitExponent n) (H n)
+  have ht := (visit_envelope vC J b e n (sparseVisitExponent n) (H n)
     V B (P+(n+2)) hV' hB' hSwide).1
-  have hs := (visit_envelope b J b e n 0 (R n)
+  have hs := (visit_envelope vC J b e n 0 (R n)
     0 W (P+(n+2)) (Nat.zero_le _) hW' hS0).2
   rw [Nat.zero_add] at hs
   rw [foldl_score,Nat.zero_add,hc] at run
   exact run.mono ht hs
 
-theorem sparsifiedCounter_exact_subexponential_profile :
-    UniformSubexponentialTimeSpaceWith counterExponentShape fun time space =>
+open PolyTLeafRun PolyTOccurrenceRun in
+theorem sparsifiedCounter_exact_subexponential_of_leaf
+    (leaf : ExactSubexponentialTimeSpaceOn geographicLeaf (AdmittedTerminal (4*256^2))
+      id leafModelCount originalVariableCount leafInputBase) :
+    UniformSubexponentialTimeSpace fun time space =>
       ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
         (counter PolyTLeafRun.geographicLeaf).Runs (a,f)
           (time a.length (a.length+2)) (space a.length (a.length+2)) (SAT.count F) := by
-  obtain ⟨wp⟩ := PolyTPreparationRun.preparationBudget_nonempty
-  obtain ⟨wr⟩ := EncodedSize.sizeBound_nonempty PolyTDenseTraversal.radices_poly
-  obtain ⟨wi⟩ := PolyTContractionRun.incrementBound_nonempty
-  obtain ⟨K,d,H,G,hH,hG,hs,hr⟩ := sparsifiedCounter_exact_subexponential_profile_of wp wr wi
-  exact ⟨K,d,H,G,hH,hG,⟨wp.polynomial.degree,
-    (PolyTDenseTraversal.dimensionBudgetPolynomial wp wr).degree,
-    (PolyTDenseTraversal.preparedSpacePolynomial wi).degree,hs⟩,hr⟩
+  obtain ⟨K,d,H,R,hH,hR,hleaf⟩ := leaf
+  exact (sparsifiedCounterWitness ⟨K,d,H,R,hH,hR,hleaf⟩).toUniform
 
 theorem sparsifiedCounter_exact_subexponential :
     UniformSubexponentialTimeSpace fun time space =>
       ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
         (counter PolyTLeafRun.geographicLeaf).Runs (a,f)
-          (time a.length (a.length+2)) (space a.length (a.length+2)) (SAT.count F) := by
-  obtain ⟨K,d,H,G,hH,hG,_,hr⟩ := sparsifiedCounter_exact_subexponential_profile
-  exact ⟨K,d,H,G,hH,hG,hr⟩
+          (time a.length (a.length+2)) (space a.length (a.length+2)) (SAT.count F) :=
+  sparsifiedCounter_exact_subexponential_of_leaf
+    (PolyTLeafRun.geographicLeaf_exact_subexponential_split (4*256^2))
 
-#print axioms sparsifiedCounter_exact_subexponential_profile
 #print axioms visitPolynomial_poly
 #print axioms scheduled_nodeCount_le
 #print axioms sparsifiedCounter_exact_subexponential
@@ -382,39 +374,40 @@ abbrev sparsifiedCounter : Stepped Input Nat := counter PolyTLeafRun.geographicL
   letI := PolyTLeafRun.geographicLeafCompiler
   exact counterCompiler PolyTLeafRun.geographicLeaf
 
-theorem sparsifiedCounter_exact_subexponential_on_rawCNF_profile_from
-    (shape : (Nat → Nat) → (Nat → Nat) → Prop)
-    (h :
-    UniformSubexponentialTimeSpaceWith shape fun time space =>
+def sparsifiedRawWitness
+    (bound : UniformTimeSpaceWitness fun time space =>
       ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
         (counter PolyTLeafRun.geographicLeaf).Runs (a,f)
           (time a.length (a.length+2)) (space a.length (a.length+2)) (SAT.count F)) :
-    UniformSubexponentialTimeSpaceWith shape fun time space =>
+    UniformTimeSpaceWitness fun time space =>
       ∀ (a : Ambient) (F : RawCNF a.length), (∀ C ∈ F, C.length ≤ 3) →
         sparsifiedCounter.Runs (a,GIR.SAT.Sparsification.toGIR F)
           (time a.length (a.length+2)) (space a.length (a.length+2)) (rawCount F) := by
-  obtain ⟨K,d,H,G,hH,hG,hshape,hr⟩ := h
-  refine ⟨K,d,H,G,hH,hG,hshape,?_⟩
+  refine ⟨bound.coefficient,bound.degree,bound.timeExponent,bound.spaceExponent,
+    bound.timeSublinear,bound.spaceSublinear,?_⟩
   intro a F hw
-  exact hr a (encodeRaw F) (ExecCNF.formulaSet F) (represented_encodeRaw F) (formulaSet_width_le F hw)
+  exact bound.sound a (encodeRaw F) (ExecCNF.formulaSet F) (represented_encodeRaw F) (formulaSet_width_le F hw)
 
-theorem sparsifiedCounter_exact_subexponential_on_rawCNF_profile :
-    UniformSubexponentialTimeSpaceWith counterExponentShape fun time space =>
+theorem sparsifiedCounter_exact_subexponential_on_rawCNF_of_counter
+    (bound : UniformSubexponentialTimeSpace fun time space =>
+      ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
+        (counter PolyTLeafRun.geographicLeaf).Runs (a,f)
+          (time a.length (a.length+2)) (space a.length (a.length+2)) (SAT.count F)) :
+    UniformSubexponentialTimeSpace fun time space =>
       ∀ (a : Ambient) (F : RawCNF a.length), (∀ C ∈ F, C.length ≤ 3) →
         sparsifiedCounter.Runs (a,GIR.SAT.Sparsification.toGIR F)
-          (time a.length (a.length+2)) (space a.length (a.length+2)) (rawCount F) :=
-  sparsifiedCounter_exact_subexponential_on_rawCNF_profile_from _
-    sparsifiedCounter_exact_subexponential_profile
+          (time a.length (a.length+2)) (space a.length (a.length+2)) (rawCount F) := by
+  obtain ⟨K,d,H,G,hH,hG,hr⟩ := bound
+  exact (sparsifiedRawWitness ⟨K,d,H,G,hH,hG,hr⟩).toUniform
 
 theorem sparsifiedCounter_exact_subexponential_on_rawCNF :
     UniformSubexponentialTimeSpace fun time space =>
       ∀ (a : Ambient) (F : RawCNF a.length), (∀ C ∈ F, C.length ≤ 3) →
         sparsifiedCounter.Runs (a,GIR.SAT.Sparsification.toGIR F)
-          (time a.length (a.length+2)) (space a.length (a.length+2)) (rawCount F) := by
-  obtain ⟨K,d,H,G,hH,hG,_,hr⟩ := sparsifiedCounter_exact_subexponential_on_rawCNF_profile
-  exact ⟨K,d,H,G,hH,hG,hr⟩
+          (time a.length (a.length+2)) (space a.length (a.length+2)) (rawCount F) :=
+  sparsifiedCounter_exact_subexponential_on_rawCNF_of_counter
+    sparsifiedCounter_exact_subexponential
 
-#print axioms sparsifiedCounter_exact_subexponential_on_rawCNF_profile
 #print axioms sparsifiedCounterCompiler
 #print axioms sparsifiedCounter_exact_subexponential_on_rawCNF
 end GIR.Complexity.PolyTDFS

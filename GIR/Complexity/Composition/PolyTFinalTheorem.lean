@@ -23,23 +23,6 @@ theorem theMachine_accepts : Accepts theMachine := by
 weakening it to arbitrary positive rational exponential rates. The two
 typed exponents are retained independently; this is not a bound on
 compiled peak storage. -/
-theorem theMachine_rate_envelope :
-    ∃ (K d a c : Nat) (H G : Nat → Nat),
-      SublinearExponent H ∧ SublinearExponent G ∧ PolyTDFS.counterExponentShape H G ∧
-      ∀ F : CNF, width3 F →
-        HaltsWithin theMachine (encodeCNF F) (encodeAnswer (cnfCount F))
-          (a*(K+1)^(c+1)*(F.n+(encodeCNF F).length+3)^((d+1)*(c+1))*
-            2^(H F.n+c*G F.n)) := by
-  obtain ⟨a,c,hlower⟩ := Classical.choose_spec wordCounter_compiles_with_polynomial_overhead
-  obtain ⟨K,d,H,G,hH,hG,hshape,hwidth⟩ := wordCounter_exact_subexponential_on_width3_profile
-  refine ⟨K,d,a,c,H,G,hH,hG,hshape,?_⟩
-  intro F hw
-  obtain ⟨T,S,hRun,hT,hS⟩ := hwidth F hw
-  obtain ⟨run⟩ := hlower (encodeCNF F) T S (cnfCount F) hRun
-  have hBudget := PolyTUniformHost.host_cost_le K d a c F.n (encodeCNF F).length
-    T S (H F.n) (G F.n) hT hS
-  exact ⟨⟨run.toEvalsTo,run.steps_le_m.trans hBudget⟩⟩
-
 theorem theMachine_split_time_envelope :
     ∃ (K d a c : Nat) (H G : Nat → Nat),
       SublinearExponent H ∧ SublinearExponent G ∧
@@ -47,10 +30,15 @@ theorem theMachine_split_time_envelope :
         HaltsWithin theMachine (encodeCNF F) (encodeAnswer (cnfCount F))
           (a*(K+1)^(c+1)*(F.n+(encodeCNF F).length+3)^((d+1)*(c+1))*
             2^(H F.n+c*G F.n)) := by
-  obtain ⟨K,d,a,c,H,G,hH,hG,_,hr⟩ := theMachine_rate_envelope
-  exact ⟨K,d,a,c,H,G,hH,hG,hr⟩
-
-#print axioms theMachine_rate_envelope
+  obtain ⟨a,c,hlower⟩ := Classical.choose_spec wordCounter_compiles_with_polynomial_overhead
+  obtain ⟨K,d,H,G,hH,hG,hwidth⟩ := wordCounter_exact_subexponential_on_width3
+  refine ⟨K,d,a,c,H,G,hH,hG,?_⟩
+  intro F hw
+  obtain ⟨T,S,hRun,hT,hS⟩ := hwidth F hw
+  obtain ⟨run⟩ := hlower (encodeCNF F) T S (cnfCount F) hRun
+  have hBudget := PolyTUniformHost.host_cost_le K d a c F.n (encodeCNF F).length
+    T S (H F.n) (G F.n) hT hS
+  exact ⟨⟨run.toEvalsTo,run.steps_le_m.trans hBudget⟩⟩
 
 /-- A single finite deterministic program counts all finite CNFs exactly
 and runs uniformly subexponentially on all CNFs of width at most three. -/

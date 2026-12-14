@@ -23,7 +23,15 @@ private def check (p : Prepared) (c fuel : Nat) : IO Unit := do
 example (p : PreparedOutput) (b : Budget) :
     totalBudget p b = choiceBudget p (axisBudget p (choiceBudget p (maskBudget p b))) := rfl
 
-example : preparedTimeDegree = 6 := rfl
-example : preparedTimeCoefficient = 8 := rfl
+example : preparedTimeDegree = 8 := rfl
+example : preparedTimeCoefficient = 40372 := rfl
 
-example (E : Nat) : preparedTimeBound E ≤ 8*(E+1)^6 := preparedTimeBound_le E
+-- The local mass exponent is data, not an existential polynomial choice.
+-- This synthetic identity allowance tests composition, not a bound on GIR's
+-- actual assignment fragment.
+example : (preparedStorageWitness (fun n => n) PBWitness.id').degree = 6 := rfl
+
+example (P : Nat → Nat) (hP : PBWitness P) (E : Nat) :
+    preparedStorageBound P E ≤ (preparedStorageWitness P hP).scale *
+      (E+1)^(preparedStorageWitness P hP).degree :=
+  (preparedStorageWitness P hP).le_separate E

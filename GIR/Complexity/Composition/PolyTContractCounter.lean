@@ -66,18 +66,23 @@ private theorem body_transport (K d : Nat) (H G : Nat → Nat)
   exact hr a (girInput ⟨a.length,cs⟩) (gir_width _ hw)
 
 -- The typed input is transported only in the proof, not in the executable.
-theorem wordCounter_exact_subexponential_on_width3_profile_from
-    (shape : (Nat → Nat) → (Nat → Nat) → Prop)
-    (h : UniformSubexponentialTimeSpaceWith shape fun time space =>
+def wordCounterWitness
+    (bound : UniformTimeSpaceWitness fun time space =>
       ∀ (a : List Unit) (F : OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.RawCNF a.length),
         (∀ C ∈ F, C.length ≤ 3) →
         sparsifiedCounter.Runs (a,GIR.SAT.Sparsification.toGIR F)
           (time a.length (a.length+2)) (space a.length (a.length+2))
           (OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.rawCount F)) :
-    ExactSubexponentialTimeSpaceOnWith shape wordCounter width3 encodeCNF cnfCount
+    ExactTimeSpaceWitness wordCounter width3 encodeCNF cnfCount
       CNF.n (fun F => F.n + (encodeCNF F).length + 3) := by
-  obtain ⟨K,d,H,G,hH,hG,hshape,hr⟩ := h
-  refine ⟨K+1,d,H,G,hH,hG,hshape,?_⟩
+  let K := bound.coefficient
+  let d := bound.degree
+  let H := bound.timeExponent
+  let G := bound.spaceExponent
+  have hH := bound.timeSublinear
+  have hG := bound.spaceSublinear
+  have hr := bound.sound
+  refine ⟨K+1,d,H,G,hH,hG,?_⟩
   intro F hw
   have hbody := body_transport K d H G hr (ambient (encodeCNF F)) F (ambient_length F) hw
   have he : entry (encodeCNF F) = (ambient (encodeCNF F),(raw F).2) := by simp [entry,parse_exact]
@@ -96,19 +101,24 @@ theorem wordCounter_exact_subexponential_on_width3_profile_from
     rw [Nat.add_mul, Nat.one_mul, Nat.add_mul]
     omega
 
-theorem wordCounter_exact_subexponential_on_width3_profile :
-    ExactSubexponentialTimeSpaceOnWith counterExponentShape wordCounter width3 encodeCNF cnfCount
-      CNF.n (fun F => F.n + (encodeCNF F).length + 3) :=
-  wordCounter_exact_subexponential_on_width3_profile_from _
-    sparsifiedCounter_exact_subexponential_on_rawCNF_profile
+theorem wordCounter_exact_subexponential_on_width3_of_raw
+    (bound : UniformSubexponentialTimeSpace fun time space =>
+      ∀ (a : List Unit) (F : OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.RawCNF a.length),
+        (∀ C ∈ F, C.length ≤ 3) →
+        sparsifiedCounter.Runs (a,GIR.SAT.Sparsification.toGIR F)
+          (time a.length (a.length+2)) (space a.length (a.length+2))
+          (OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.rawCount F)) :
+    ExactSubexponentialTimeSpaceOn wordCounter width3 encodeCNF cnfCount
+      CNF.n (fun F => F.n + (encodeCNF F).length + 3) := by
+  obtain ⟨K,d,H,G,hH,hG,hr⟩ := bound
+  exact (wordCounterWitness ⟨K,d,H,G,hH,hG,hr⟩).toUniform
 
 theorem wordCounter_exact_subexponential_on_width3 :
     ExactSubexponentialTimeSpaceOn wordCounter width3 encodeCNF cnfCount
-      CNF.n (fun F => F.n + (encodeCNF F).length + 3) := by
-  obtain ⟨K,d,H,G,hH,hG,_,hr⟩ := wordCounter_exact_subexponential_on_width3_profile
-  exact ⟨K,d,H,G,hH,hG,hr⟩
+      CNF.n (fun F => F.n + (encodeCNF F).length + 3) :=
+  wordCounter_exact_subexponential_on_width3_of_raw
+    sparsifiedCounter_exact_subexponential_on_rawCNF
 
-#print axioms wordCounter_exact_subexponential_on_width3_profile
 #print axioms ambient_poly
 #print axioms wordCounterCompiler
 #print axioms wordCounter_exact_above_width3

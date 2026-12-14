@@ -60,28 +60,53 @@ abbrev ExactSubexponentialTimeSpaceOn {ι α β : Type} (M : Stepped α β)
       T ≤ time (variableCount x) (inputBase x) ∧
       S ≤ space (variableCount x) (inputBase x)
 
-/-- Preserve the symbolic shape of the actual resource witness through
-composition. Erasing the shape recovers the ordinary resource interface. -/
-abbrev UniformSubexponentialResourcesWith
-    (shape : (Nat → Nat) → Prop)
-    (property : (Nat → Nat → Nat) → Prop) : Prop :=
-  ∃ K d : Nat, ∃ H : Nat → Nat,
-    SublinearExponent H ∧ shape H ∧
-    property (fun n inputBase => K * inputBase^d * 2^(H n))
+/-- The uniform envelope as computational data. The property is checked
+against exactly the retained coefficient, degree and exponent. -/
+structure UniformResourceWitness (property : (Nat → Nat → Nat) → Prop) where
+  coefficient : Nat
+  degree : Nat
+  exponent : Nat → Nat
+  sublinear : SublinearExponent exponent
+  sound : property (fun n inputBase => coefficient * inputBase^degree * 2^(exponent n))
 
-abbrev UniformSubexponentialTimeSpaceWith
-    (shape : (Nat → Nat) → (Nat → Nat) → Prop)
-    (property : (Nat → Nat → Nat) → (Nat → Nat → Nat) → Prop) : Prop :=
-  ∃ K d : Nat, ∃ H G : Nat → Nat,
-    SublinearExponent H ∧ SublinearExponent G ∧ shape H G ∧
-    property (fun n inputBase => K * inputBase^d * 2^(H n))
-      (fun n inputBase => K * inputBase^d * 2^(G n))
+namespace UniformResourceWitness
 
-abbrev ExactSubexponentialTimeSpaceOnWith {ι α β : Type}
-    (shape : (Nat → Nat) → (Nat → Nat) → Prop) (M : Stepped α β)
+def bound {property : (Nat → Nat → Nat) → Prop}
+    (w : UniformResourceWitness property) (n inputBase : Nat) : Nat :=
+  w.coefficient * inputBase^w.degree * 2^(w.exponent n)
+
+theorem toUniform {property : (Nat → Nat → Nat) → Prop}
+    (w : UniformResourceWitness property) : UniformSubexponentialResources property :=
+  ⟨w.coefficient,w.degree,w.exponent,w.sublinear,w.sound⟩
+
+end UniformResourceWitness
+
+/-- Independent time and state-size exponents, retaining the shared
+polynomial factor of the existing uniform contract as data. -/
+structure UniformTimeSpaceWitness
+    (property : (Nat → Nat → Nat) → (Nat → Nat → Nat) → Prop) where
+  coefficient : Nat
+  degree : Nat
+  timeExponent : Nat → Nat
+  spaceExponent : Nat → Nat
+  timeSublinear : SublinearExponent timeExponent
+  spaceSublinear : SublinearExponent spaceExponent
+  sound : property (fun n inputBase => coefficient * inputBase^degree * 2^(timeExponent n))
+    (fun n inputBase => coefficient * inputBase^degree * 2^(spaceExponent n))
+
+namespace UniformTimeSpaceWitness
+
+theorem toUniform {property : (Nat → Nat → Nat) → (Nat → Nat → Nat) → Prop}
+    (w : UniformTimeSpaceWitness property) : UniformSubexponentialTimeSpace property :=
+  ⟨w.coefficient,w.degree,w.timeExponent,w.spaceExponent,w.timeSublinear,w.spaceSublinear,w.sound⟩
+
+end UniformTimeSpaceWitness
+
+/-- The data-valued counterpart of the existing exact run proposition. -/
+abbrev ExactTimeSpaceWitness {ι α β : Type} (M : Stepped α β)
     (domain : ι → Prop) (encode : ι → α) (answer : ι → β)
-    (variableCount inputBase : ι → Nat) : Prop :=
-  UniformSubexponentialTimeSpaceWith shape fun time space =>
+    (variableCount inputBase : ι → Nat) :=
+  UniformTimeSpaceWitness fun time space =>
     ∀ x : ι, domain x → ∃ T S : Nat,
       M.Runs (encode x) T S (answer x) ∧
       T ≤ time (variableCount x) (inputBase x) ∧

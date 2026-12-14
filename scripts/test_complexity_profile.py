@@ -4,13 +4,6 @@ from unittest.mock import patch
 from girtools import complexity as c
 
 
-RATE_OUTPUT = ("GIR_PREPARED_RESOURCE 17 3 2\n"
-               "GIR_RATE_DENSITY 262144\n"
-               "GIR_RATE_COMPONENT 1000 3 11 200 300 400 500\n"
-               "GIR_RATE_COMPONENT 1000000 4 22 400 500 600 700\n"
-               "GIR_RATE_COMPONENT 1000000000 4 33 600 700 800 900\n")
-
-
 def review(**axes):
     return {"schema": 1, "base_revision": "base",
             "candidate_revision": "candidate", "comparison_scope": "test",
@@ -61,8 +54,6 @@ class ComplexityPolicyTests(unittest.TestCase):
         with patch.object(c, "git", side_effect=fake_git):
             r = c.report("HEAD")
         self.assertTrue(r["source_snapshot"]["anchors_match"])
-        self.assertEqual(r["effective_rate"]["compiled_time"], "(H(n)+c*G(n))/n")
-        self.assertIsNone(r["effective_rate"]["numeric_compiled_rate"])
         self.assertEqual(r["symbolic_bound"]["status"], "source_snapshot_only")
         self.assertTrue(all(a["measurement"] is None for a in r["axes"].values()))
 
@@ -85,50 +76,6 @@ class ComplexityPolicyTests(unittest.TestCase):
         self.assertIsNone(bound["constants"])
 
 
-    def test_effective_rate_samples(self):
-        samples = c.parse_rate_components(RATE_OUTPUT)
-        profile = c.effective_rate_profile(samples, c.parse_rate_density(RATE_OUTPUT), 3)
-        self.assertEqual(samples[0]["sparsification_visit_rate"],
-                         {"numerator": 11, "denominator": 1000})
-        self.assertIsNone(profile["numeric_compiled_time_rate"])
-        self.assertEqual(profile["density_constant"], 262144)
-        self.assertEqual(profile["physical_dimension_rate"],
-                         "(m*keyExponent(n)+4*structuralExponent(C,n))/n")
-        self.assertIn("max(keyExponent(n),t*dimensionExponent(C,m,n))", profile["typed_time_rate"])
-        self.assertIn("b*dimensionExponent(C,m,n)", profile["typed_state_size_rate"])
-        self.assertEqual(profile["asymptotic_upper_rate"]["order"], "O(log(s)/s)")
-        self.assertEqual(profile["asymptotic_upper_rate"]["selector"], "monotone binary search")
-        self.assertEqual(profile["asymptotic_upper_rate"]["budget_formula"],
-                         "4+8*universalK(4*s^5)*(log2(s^5)+1)")
-        self.assertEqual(profile["asymptotic_upper_rate"]["retrieval_width"],
-                         "k=q*m; m=min positive m with (q*(q+1)*(2*k+1))^2*q^m<=4*(q+2)^m; q=4*s^5")
-        self.assertEqual(profile["asymptotic_upper_rate"]["input_size_order"],
-                         "O((log log n)^(6/5) / (log n)^(1/10))")
-        self.assertEqual(profile["asymptotic_upper_rate"]["dominant_upper_envelope_components"],
-                         ["principal"])
-        self.assertEqual(samples[0]["principal_rate"],
-                         {"numerator": 400, "denominator": 1000})
-
-    def test_density_fail_closed(self):
-        for output in ("", "GIR_RATE_DENSITY 0", RATE_OUTPUT + RATE_OUTPUT):
-            with self.subTest(output=output), self.assertRaises(ValueError):
-                c.parse_rate_density(output)
-
-    def test_exponent_order_composition(self):
-        self.assertEqual(c.exponent_order(("max", "retrieval_keys", "sparsification"))[2],
-                         {"sparsification"})
-        self.assertEqual(c.exponent_order(("sum", "retrieval_keys", "dense_support"))[2],
-                         {"retrieval_keys", "dense_support"})
-        with self.assertRaises(ValueError):
-            c.exponent_order(("fixed_scale", "principal", "sparsification"))
-
-    def test_rate_samples_fail_closed(self):
-        for output in ("", RATE_OUTPUT + RATE_OUTPUT,
-                       RATE_OUTPUT.replace("1000 3", "1000 2"),
-                       RATE_OUTPUT.replace("1000 3 11", "1000 3 -11")):
-            with self.subTest(output=output), self.assertRaises(ValueError):
-                c.parse_rate_components(output)
-
     def test_parse_dynamic_lean_values(self):
         self.assertEqual(c.parse_prepared_profile(
             "noise\nGIR_PREPARED_RESOURCE 17 3 2\n"),
@@ -144,7 +91,7 @@ class ComplexityPolicyTests(unittest.TestCase):
         with patch.object(c, "git", side_effect=["", "abc", "", "abc"]), \
              patch.object(c.subprocess, "run") as build, \
              patch.object(c.subprocess, "check_output",
-                          return_value=RATE_OUTPUT):
+                          return_value="GIR_PREPARED_RESOURCE 17 3 2"):
             result = c.derive_prepared()
         self.assertEqual(result["degree"], 3)
         self.assertEqual(result["revision"], "abc")
@@ -163,7 +110,7 @@ class ComplexityPolicyTests(unittest.TestCase):
         with patch.object(c, "git", side_effect=["", "abc", "", "def"]), \
              patch.object(c.subprocess, "run"), \
              patch.object(c.subprocess, "check_output",
-                          return_value=RATE_OUTPUT):
+                          return_value="GIR_PREPARED_RESOURCE 17 3 2"):
             with self.assertRaises(ValueError):
                 c.derive_prepared()
 
@@ -173,8 +120,8 @@ class ComplexityPolicyTests(unittest.TestCase):
         with patch.object(c, "git", side_effect=["", "abc", "", "abc"]), \
              patch.object(c.subprocess, "run") as build, \
              patch.object(c.subprocess, "check_output",
-                          return_value=RATE_OUTPUT) as query:
-            result = c.replay_prepared(env, "abc", {c.PREPARED_MODULE: "key", **{m: "rate-key" for m in c.RATE_MODULES}}, 1, 5)
+                          return_value="GIR_PREPARED_RESOURCE 17 3 2") as query:
+            result = c.replay_prepared(env, "abc", {c.PREPARED_MODULE: "key"}, 1, 5)
         self.assertEqual(result["verification"], {"module_key": "key", "fresh_modules": 1,
                                                   "reused_modules": 5})
         self.assertEqual(query.call_args.args[0][0], "lean")
@@ -187,6 +134,43 @@ class ComplexityPolicyTests(unittest.TestCase):
                 c.replay_prepared({}, "abc", {}, 0, 0)
             query.assert_not_called()
 
+
+    def test_machine_profile_preserves_symbolic_parameters(self):
+        r = c.machine_symbolic_report()
+        self.assertIsNone(r["typed"]["parameters"]["K"]["value"])
+        self.assertIn("concreteWordCounterWitness.coefficient", r["typed"]["parameters"]["K"]["lean_term"])
+        self.assertIsNone(r["compiled_time"]["c"]["value"])
+        self.assertIn("overheadPolynomial.degree", r["compiled_time"]["c"]["lean_term"])
+        self.assertEqual(r["compiled_space"]["kind"], "time_derived_stack_cells")
+        self.assertIsNone(r["compiled_space"]["independent_workspace"])
+
+    def test_machine_profile_uses_replay_catalog(self):
+        env = {"LEAN_PATH": "/isolated"}
+        keys = {c.PREPARED_MODULE: "prepared-key", c.MACHINE_MODULE: "machine-key"}
+        with patch.object(c, "git", side_effect=["", "abc"] * 3), \
+             patch.object(c, "query_prepared", return_value={"coefficient": 17, "degree": 3, "cursor_layers": 2}), \
+             patch.object(c, "query_machine_symbolic") as probe:
+            r = c.replay_prepared(env, "abc", keys, 1, 5)
+        probe.assert_called_once_with(env)
+        self.assertEqual(r["machine"]["module_key"], "machine-key")
+        self.assertEqual(r["typed_space"]["profile_path"], "machine.prepared_storage")
+        self.assertEqual(r["compiled_space"]["status"], "time_derived_symbolic_certificate")
+
+    def test_machine_probe_fail_closed(self):
+        for output in ("", "GIR_MACHINE_SYMBOLIC_V2",
+                       "GIR_MACHINE_SYMBOLIC_V1\nGIR_MACHINE_SYMBOLIC_V1"):
+            with self.subTest(output=output), \
+                 patch.object(c.subprocess, "check_output", return_value=output), \
+                 self.assertRaises(ValueError):
+                c.query_machine_symbolic({})
+
+    def test_machine_probe_does_not_evaluate_large_polynomial_parameters(self):
+        with patch.object(c.subprocess, "check_output",
+                          return_value="GIR_MACHINE_SYMBOLIC_V1") as query:
+            c.query_machine_symbolic({"LEAN_PATH": "/isolated"})
+        self.assertEqual(query.call_args.args[0][0], "lean")
+        self.assertNotIn("#eval concrete", c.MACHINE_PROBE)
+        self.assertIn("executableMachine_uniform_time_envelope", c.MACHINE_PROBE)
 
 if __name__ == "__main__":
     unittest.main()

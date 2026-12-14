@@ -69,77 +69,17 @@ def report(ref):
             "note": "All formulas describe the baseline source, not tight costs. "
                     "Matching selected anchors does not qualify transitive dependencies.",
         },
-        "effective_rate": {
-            "status": "source_snapshot_only" if match else "stale",
-            "normalization": "base-2 exponent per declared variable, n > 0",
-            "typed_time": "H(n)/n" if match else None,
-            "typed_state_size": "G(n)/n" if match else None,
-            "compiled_time": "(H(n)+c*G(n))/n" if match else None,
-            "polynomial_input_factor": "excluded; depends separately on L",
-            "numeric_compiled_rate": None,
-            "reason": "complete exponent witnesses and compiler constants not extracted",
-        },
         "axes": axes,
     }
 
 
 PREPARED_MODULE = "GIR.Complexity.Composition.PolyTPreparedDimensions"
-RATE_MODULES = (
-    "GIR.Complexity.Composition.PolyTScheduledResource",
-    "GIR.Complexity.Parameters.SparsificationSchedule",
-    "GIR.Complexity.Composition.PolyTFinalTheorem",
-)
-RATE_SAMPLES = (1000, 1000000, 1000000000)
 PREPARED_PROBE = """import GIR.Complexity.Composition.PolyTPreparedDimensions
-import GIR.Complexity.Composition.PolyTScheduledResource
-import GIR.Complexity.Parameters.SparsificationSchedule
-import GIR.Complexity.Composition.PolyTFinalTheorem
-open GIR.Contract.V1
-open GIR.Complexity
-open GIR.Complexity.PolyTDFS
-open GIR.Complexity.PolyTFinalTheorem
 open GIR.Complexity.PolyTDenseTraversal
 example (E : Nat) :
     preparedTimeBound E ≤ preparedTimeCoefficient*(E+1)^preparedTimeDegree :=
   preparedTimeBound_le E
 #eval IO.println s!"GIR_PREPARED_RESOURCE {preparedTimeCoefficient} {preparedTimeDegree} {traversalLayers.length}"
-example : Monotone placementSlackExponent := placementSlackExponent_mono
-example (L : Nat) :
-    BudgetBracket placementSlackExponent L (budgetSearch placementSlackExponent L) ∧
-      (budgetSearch placementSlackExponent L).2 = (budgetSearch placementSlackExponent L).1+1 :=
-  budgetSearch_spec placementSlackExponent placementSlackExponent_mono L
-example (S : Nat) : ∃ N : Nat, ∀ n ≥ N, S ≤ scheduleScale n :=
-  scheduleScale_eventually_ge S
-example (n : Nat) (h : 2*placementSlackExponent 3 ≤ (n+2).log2) :
-    2*placementSlackExponent (scheduleScale n) ≤ (n+2).log2 :=
-  scheduleScale_admissible n h
-example (C m : Nat) : SublinearExponent (dimensionExponent C m) :=
-  dimensionExponent_sublinear C m
-example (C m n : Nat) : dimensionExponent C m n =
-    m*PolyTHintKeys.keyExponent n + 4*structuralExponent C n := rfl
-example (C n : Nat) : structuralExponent C n =
-    principal C n + GIR.Geography.schemeSlack (scheduleRate n) (scheduleWidth n) +
-      supportExponent C n := rfl
-example (H G : Nat → Nat) (h : counterExponentShape H G) :
-    ∃ p m b : Nat,
-      H = (fun n => sparseVisitExponent n +
-        max (PolyTHintKeys.keyExponent n)
-          (preparedTimeDegree*dimensionExponent terminalDensityCoefficient m n)) ∧
-      G = (fun n => max (p*PolyTHintKeys.keyExponent n)
-        (b*dimensionExponent terminalDensityCoefficient m n)) := h
-example :
-    ∃ (K d a c : Nat) (H G : Nat → Nat),
-      SublinearExponent H ∧ SublinearExponent G ∧ counterExponentShape H G ∧
-      ∀ F : CNF, width3 F →
-        HaltsWithin theMachine (encodeCNF F) (encodeAnswer (cnfCount F))
-          (a*(K+1)^(c+1)*(F.n+(encodeCNF F).length+3)^((d+1)*(c+1))*
-            2^(H F.n+c*G F.n)) :=
-  theMachine_rate_envelope
-#eval IO.println s!"GIR_RATE_DENSITY {terminalDensityCoefficient}"
-example : SublinearExponent sparseVisitExponent := sparseVisitExponent_sublinear
-#eval do
-  for n in ([1000, 1000000, 1000000000] : List Nat) do
-    IO.println s!"GIR_RATE_COMPONENT {n} {scheduleScale n} {sparseVisitExponent n} {PolyTHintKeys.keyExponent n} {supportWidth n} {principal terminalDensityCoefficient n} {supportExponent terminalDensityCoefficient n}"
 """
 
 
@@ -155,115 +95,6 @@ def parse_prepared_profile(output):
     return {"coefficient": coefficient, "degree": degree, "cursor_layers": layers}
 
 
-def parse_rate_density(output):
-    rows = [line for line in output.splitlines() if line.startswith("GIR_RATE_DENSITY ")]
-    if len(rows) != 1:
-        raise ValueError("expected exactly one Lean rate density record")
-    match = re.fullmatch(r"GIR_RATE_DENSITY ([0-9]+)", rows[0])
-    if not match or int(match[1]) == 0:
-        raise ValueError("invalid Lean density coefficient")
-    return int(match[1])
-
-
-def parse_rate_components(output):
-    """Exact Lean exponent samples; do not materialize exponential slack."""
-    samples = {}
-    for line in output.splitlines():
-        if not line.startswith("GIR_RATE_COMPONENT "):
-            continue
-        match = re.fullmatch(
-            r"GIR_RATE_COMPONENT ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+)", line)
-        if not match:
-            raise ValueError("malformed Lean rate component record")
-        n, scale, sparse, keys, support_width, principal, support = map(int, match.groups())
-        if n not in RATE_SAMPLES or n in samples or scale < 3:
-            raise ValueError("invalid or duplicate Lean rate sample")
-        samples[n] = {
-            "variables": n, "schedule_scale": scale,
-            "sparsification_visit_rate": {"numerator": sparse, "denominator": n},
-            "retrieval_key_exponent_rate": {"numerator": keys, "denominator": n},
-            "support_width": support_width,
-            "principal_rate": {"numerator": principal, "denominator": n},
-            "dense_support_rate": {"numerator": support, "denominator": n},
-        }
-    if set(samples) != set(RATE_SAMPLES):
-        raise ValueError("missing Lean rate component samples")
-    return [samples[n] for n in RATE_SAMPLES]
-
-
-# These are reviewed asymptotic upper envelopes of the primitive allowances,
-# normalized by n. Sum, max and multiplication by fixed coefficients preserve
-# the slowest-decaying upper order. The ranking is not a tight runtime bound.
-RATE_ORDERS = {
-    "principal": (4, "O(log(s)/s)"),
-    "sparsification": (3, "O(1/s)"),
-    "placement_slack": (2, "O(n^(-1/2))"),
-    "dense_support": (1, "n^(-1+o(1))"),
-    "retrieval_keys": (1, "n^(-1+o(1))"),
-}
-
-
-def exponent_order(expr):
-    """Propagate a reviewed primitive upper order through a resource expression."""
-    if isinstance(expr, str):
-        rank, order = RATE_ORDERS[expr]
-        return rank, order, {expr}
-    op, *children = expr
-    if op not in ("sum", "max", "fixed_scale") or not children:
-        raise ValueError("unsupported exponent expression")
-    if op == "fixed_scale" and len(children) != 1:
-        raise ValueError("fixed scaling must have one exponent argument")
-    results = [exponent_order(child) for child in children]
-    rank = max(item[0] for item in results)
-    dominant = [item for item in results if item[0] == rank]
-    return rank, dominant[0][1], set().union(*(item[2] for item in dominant))
-
-
-def effective_rate_profile(samples, density, time_degree):
-    dimensions = ("sum", ("fixed_scale", "retrieval_keys"),
-                  ("fixed_scale", ("sum", "principal", "placement_slack", "dense_support")))
-    prep_space = ("fixed_scale", "retrieval_keys")
-    dense = ("fixed_scale", dimensions)
-    time = ("sum", "sparsification", ("max", "retrieval_keys", dense))
-    space = ("max", prep_space, dense)
-    compiled = ("sum", time, ("fixed_scale", space))
-    _, order, dominant = exponent_order(compiled)
-    return {
-        "status": "symbolic_machine_envelope",
-        "certificate": "GIR.Complexity.PolyTFinalTheorem.theMachine_rate_envelope",
-        "normalization": "base-2 exponent per declared variable, n > 0",
-        "polynomial_input_factor": "excluded",
-        "sparsification_visit_rate": "sparseVisitExponent(n)/n",
-        "physical_dimension_rate": "(m*keyExponent(n)+4*structuralExponent(C,n))/n",
-        "structural_rate": "(principal(C,n)+schemeSlack(scheduleRate(n),scheduleWidth(n))+supportExponent(C,n))/n",
-        "density_constant": density,
-        "prepared_time_degree": time_degree,
-        "existential_fixed_coefficients": ["p", "m", "b", "c"],
-        "typed_time_rate": "(sparseVisitExponent(n)+max(keyExponent(n),t*dimensionExponent(C,m,n)))/n",
-        "typed_state_size_rate": "max(p*keyExponent(n),b*dimensionExponent(C,m,n))/n",
-        "compiled_time_rate": "(H(n)+c*G(n))/n",
-        "numeric_compiled_time_rate": None,
-        "asymptotic_upper_rate": {
-            "status": "derived_from_reviewed_primitive_orders",
-            "scale": "s = largest admissible scale in [3,log2(n+2)], fallback 3",
-            "logarithmic_budget": "2*placementSlackExponent(s) <= log2(n+2)",
-            "budget_formula": "4+8*universalK(4*s^5)*(log2(s^5)+1)",
-            "retrieval_width": "k=q*m; m=min positive m with (q*(q+1)*(2*k+1))^2*q^m<=4*(q+2)^m; q=4*s^5",
-            "selector": "monotone binary search",
-            "selector_rounds": "floor(log2(L))+1; L=floor(log2(n+2))",
-            "input_size_order": "O((log log n)^(6/5) / (log n)^(1/10))",
-            "order": order,
-            "dominant_upper_envelope_components": sorted(dominant),
-            "not_a_new_kernel_asymptotic_theorem": True,
-        },
-        "samples": samples,
-        "note": "The Lean probe checks the symbolic envelope for the actual chosen machine. "
-                "The asymptotic classification is a source-level upper-bound derivation. "
-                "Samples are exact component allowances, not timings. "
-                "Fixed existential coefficients and the enormous slack are not evaluated.",
-    }
-
-
 def clean_revision():
     if git("status", "--porcelain", "--untracked-files=no"):
         raise ValueError("derive requires a clean tracked checkout")
@@ -277,9 +108,7 @@ def query_prepared(env=None):
         path.write_text(PREPARED_PROBE, encoding="utf-8")
         command = ["lean", str(path)] if env is not None else ["lake", "env", "lean", str(path)]
         output = subprocess.check_output(command, cwd=ROOT, text=True, env=env)
-    return {**parse_prepared_profile(output),
-            "rate_samples": parse_rate_components(output),
-            "rate_density": parse_rate_density(output)}
+    return parse_prepared_profile(output)
 
 
 def prepared_report(revision, values, qualification):
@@ -289,10 +118,7 @@ def prepared_report(revision, values, qualification):
             "certificate": "GIR.Complexity.PolyTDenseTraversal.preparedTimeBound_le",
             "qualification": qualification,
             "input": "E = physical dimension allowance",
-            "form": "coefficient*(E+1)^degree",
-            **{k: v for k, v in values.items() if k not in ("rate_samples", "rate_density")},
-            "effective_rate": effective_rate_profile(values["rate_samples"],
-                                                      values["rate_density"], values["degree"]),
+            "form": "coefficient*(E+1)^degree", **values,
             "typed_space": {"status": "existential_witness_not_extracted"},
             "compiled_time": {"status": "not_derived_by_this_query"},
             "compiled_space": {"status": "not_derived_by_this_query"}}
@@ -301,8 +127,7 @@ def prepared_report(revision, values, qualification):
 def derive_prepared():
     """Standalone query for local use; CI should use the replay environment."""
     revision = clean_revision()
-    subprocess.run(["lake", "build", "+" + PREPARED_MODULE + ":olean",
-                    *("+" + module + ":olean" for module in RATE_MODULES)],
+    subprocess.run(["lake", "build", "+" + PREPARED_MODULE + ":olean"],
                    cwd=ROOT, check=True, stdout=sys.stderr)
     values = query_prepared()
     if clean_revision() != revision:
@@ -313,8 +138,8 @@ def derive_prepared():
 
 def replay_prepared(env, revision, keys, fresh_count, reused_count):
     """Consume an already-checked replay environment without a second build."""
-    if any(module not in keys for module in (PREPARED_MODULE, *RATE_MODULES)):
-        raise ValueError("resource module absent from verified replay catalog")
+    if PREPARED_MODULE not in keys:
+        raise ValueError("prepared module absent from verified replay catalog")
     if clean_revision() != revision:
         raise ValueError("checkout changed before resource derivation")
     values = query_prepared(env)
@@ -324,10 +149,147 @@ def replay_prepared(env, revision, keys, fresh_count, reused_count):
     result["verification"] = {"module_key": keys[PREPARED_MODULE],
                               "fresh_modules": fresh_count,
                               "reused_modules": reused_count}
-    result["effective_rate"]["verification"] = {
-        "module_keys": {module: keys[module] for module in RATE_MODULES}
-    }
+    attach_machine_profile(result, env, keys)
+    if MACHINE_MODULE in keys and clean_revision() != revision:
+        raise ValueError("checkout changed during symbolic resource derivation")
     return result
+
+
+
+MACHINE_MODULE = "GIR.Complexity.Composition.NumberedMachine"
+HOST = "GIR.Complexity.ConstructiveHost"
+# Symbolic names are deliberate: forcing a pair-valued resource thunk can
+# materialize its coefficient even when the caller only asks for its degree.
+# The probe checks the exact inequalities and never evaluates these thunks.
+MACHINE_PROBE = """import GIR.Complexity.Composition.NumberedMachine
+open Groundwork GIR.Contract.V1 GIR.Complexity GIR.Complexity.ConstructiveHost
+example (E : Nat) :
+    concretePreparedStorageBound E ≤ concretePreparedStorageWitness.scale *
+      (E+1)^concretePreparedStorageWitness.degree :=
+  concretePreparedStorageWitness.le_separate E
+example (n : Nat) :
+    concreteHostWitness.resources.fixed n ≤ concreteHostWitness.fixedPolynomial.scale *
+      (n+1)^concreteHostWitness.fixedPolynomial.degree :=
+  concreteHostWitness.fixedPolynomial.le_separate n
+example (n : Nat) :
+    concreteHostWitness.resources.perStep n ≤ concreteHostWitness.perStepPolynomial.scale *
+      (n+1)^concreteHostWitness.perStepPolynomial.degree :=
+  concreteHostWitness.perStepPolynomial.le_separate n
+example (n : Nat) :
+    concreteHostWitness.resources.resultLength n ≤ concreteHostWitness.resultPolynomial.scale *
+      (n+1)^concreteHostWitness.resultPolynomial.degree :=
+  concreteHostWitness.resultPolynomial.le_separate n
+example (T n : Nat) :
+    concreteHostWitness.resources.programTime T n ≤ concreteHostWitness.overheadPolynomial.scale *
+      (T+1)*(n+1)^concreteHostWitness.overheadPolynomial.degree :=
+  programTime_polynomial_le concreteHostWitness T n
+example : program concreteHostWitness = executableMachine := concreteHost_program_eq
+example :
+    ∃ (K d : Nat) (H G : Nat → Nat),
+      SublinearExponent H ∧ SublinearExponent G ∧
+      ∀ F : CNF, width3 F →
+        HaltsWithin executableMachine (encodeCNF F) (encodeAnswer (cnfCount F))
+          (concreteHostWitness.overheadPolynomial.scale *
+            (K+1)^(concreteHostWitness.overheadPolynomial.degree+1) *
+            (F.n+(encodeCNF F).length+3)^((d+1)*(concreteHostWitness.overheadPolynomial.degree+1)) *
+            2^(H F.n+concreteHostWitness.overheadPolynomial.degree*G F.n)) :=
+  executableMachine_uniform_time_envelope
+example (F : CNF) (hw : width3 F) :
+    HaltsWithin executableMachine (encodeCNF F) (encodeAnswer (cnfCount F))
+      (concreteCompiledTimeBound F) :=
+  executableMachine_concrete_time F hw
+example : SublinearExponent concreteCompiledTimeExponent :=
+  concreteCompiledTimeExponent_sublinear
+#check concreteWordCounterWitness
+#check concreteWordCounter_subexponential
+#check concreteGeographicLeaf_subexponential
+#check executableMachine_accepts
+#check CompiledStackSpace.profile_sound
+#check CompiledStackSpace.prefix_space_bound
+#eval IO.println "GIR_MACHINE_SYMBOLIC_V1"
+"""
+
+
+def query_machine_symbolic(env=None):
+    with tempfile.TemporaryDirectory(prefix="gir-machine-profile-") as directory:
+        path = Path(directory) / "Profile.lean"
+        path.write_text(MACHINE_PROBE, encoding="utf-8")
+        command = ["lean", str(path)] if env is not None else ["lake", "env", "lean", str(path)]
+        output = subprocess.check_output(command, cwd=ROOT, text=True, env=env)
+    records = [line for line in output.splitlines()
+               if line.startswith("GIR_MACHINE_SYMBOLIC_")]
+    if records != ["GIR_MACHINE_SYMBOLIC_V1"]:
+        raise ValueError("missing or ambiguous machine symbolic certificate")
+
+
+def machine_symbolic_report():
+    def polynomial(witness, variable, certificate):
+        return {"form": f"C*({variable}+1)^d",
+                "coefficient": {"lean_term": witness + ".scale", "value": None},
+                "degree": {"lean_term": witness + ".degree", "value": None},
+                "certificate": certificate}
+
+    host = HOST + ".concreteHostWitness"
+    phases = {}
+    for phase, field in (("fixed", "fixedPolynomial"),
+                         ("per_transition", "perStepPolynomial"),
+                         ("output_length", "resultPolynomial"),
+                         ("combined_overhead", "overheadPolynomial")):
+        phases[phase] = polynomial(host + "." + field, "L+S",
+                                   HOST + ".resources_poly" if phase != "combined_overhead"
+                                   else HOST + ".programTime_polynomial_le")
+    phases["combined_overhead"]["form"] = "C*(T+1)*(L+S+1)^d"
+    return {
+        "status": "symbolic_certificate_checked",
+        "program": HOST + ".executableMachine",
+        "domain": "width-at-most-three CNF for complexity; exact on all CNF",
+        "prepared_storage": polynomial(HOST + ".concretePreparedStorageWitness", "E",
+                                       HOST + ".concretePreparedCounter_runs"),
+        "typed": {"parameters": {
+                    symbol: {"lean_term": HOST + ".concreteWordCounterWitness." + field,
+                             "value": None}
+                    for symbol, field in (("K", "coefficient"), ("d", "degree"),
+                                          ("H", "timeExponent"), ("G", "spaceExponent"))},
+                  "parameter_status": "data_valued; not numerically evaluated",
+                  "input": "X = n+L+3",
+                  "time": "K*X^d*2^H(n)",
+                  "state_size": "K*X^d*2^G(n)",
+                  "certificate": HOST + ".concreteWordCounter_subexponential"},
+        "host_phases": phases,
+        "compiled_time": {
+            "form": "a*(K+1)^(c+1)*X^((d+1)*(c+1))*2^(H(n)+c*G(n))",
+            "a": phases["combined_overhead"]["coefficient"],
+            "c": phases["combined_overhead"]["degree"],
+            "certificate": HOST + ".executableMachine_concrete_time",
+            "normalized_coefficient": {"lean_term": HOST + ".concreteCompiledTimeCoefficient", "value": None},
+            "normalized_degree": {"lean_term": HOST + ".concreteCompiledTimeDegree", "value": None},
+            "normalized_exponent": {"lean_term": HOST + ".concreteCompiledTimeExponent", "value": None}},
+        "compiled_space": {
+            "kind": "time_derived_stack_cells",
+            "form": "k*(L+T_compiled*P)",
+            "k": {"lean_term": HOST + ".executableMachine.stackMax+1", "value": None},
+            "P": {"lean_term": "GIR.Complexity.CompiledStackSpace.pushBudget " +
+                  HOST + ".executableMachine", "value": None},
+            "certificate": "GIR.Complexity.CompiledStackSpace.prefix_space_bound",
+            "independent_workspace": None},
+        "note": "Named polynomial projections are not evaluated. Bounds are upper envelopes, "
+                "not tight costs; the typed and compiled envelope parameters are data-valued but unevaluated."
+    }
+
+
+def attach_machine_profile(result, env, keys):
+    if MACHINE_MODULE not in keys:
+        result["machine"] = {"status": "not_in_verified_catalog"}
+        return
+    query_machine_symbolic(env)
+    result["machine"] = machine_symbolic_report()
+    result["machine"]["module_key"] = keys[MACHINE_MODULE]
+    result["typed_space"] = {"status": "symbolic_certificate_checked",
+                             "profile_path": "machine.prepared_storage"}
+    result["compiled_time"] = {"status": "symbolic_certificate_checked",
+                               "profile_path": "machine.compiled_time"}
+    result["compiled_space"] = {"status": "time_derived_symbolic_certificate",
+                                "profile_path": "machine.compiled_space"}
 
 
 def compare(review):
