@@ -180,35 +180,55 @@ bound in the original ambient dimension, polynomial in the explicit input
 size. No schedule-dependent compiler or polynomial degree is selected. -/
 /-- Uniform preparation bound from a supplied data-valued polynomial.
 The coefficient and degree are never identified with one another. -/
+/-- Preparation has the same actual run as before, with its exact step
+exponent separate from its output-derived workspace exponent. -/
+def preparationTimeSpaceWitness (B : Nat → Nat) (w : PBWitness B)
+    (hb : ∀ x : Input, budget x ≤ B (size x + 2^(PolyTHintKeys.keyExponent x.1.length))) :
+    UniformTimeSpaceWitness (fun time space =>
+      ∀ x : Input, ∃ T S : Nat, machine.Runs x T S (expected x) ∧
+        T ≤ time (originalVariableCount x) (size x + 2) ∧
+        S ≤ space (originalVariableCount x) (size x + 2)) := by
+  let c := w.degree
+  let a := w.scale
+  let K := max 2 a
+  refine ⟨K,c,PolyTHintKeys.keyExponent,fun n => c*PolyTHintKeys.keyExponent n,
+    PolyTHintKeys.keyExponent_sublinear,
+    sublinearExponent_mul c PolyTHintKeys.keyExponent_sublinear,?_⟩
+  intro x
+  let E := PolyTHintKeys.keyExponent x.1.length
+  have hp : 1 ≤ (size x+2)^c := Nat.one_le_pow _ _ (by omega)
+  have hK : 2 ≤ K := Nat.le_max_left _ _
+  have hT : 2^E+1 ≤ K*(size x+2)^c*2^E := by
+    have hpow := Nat.two_pow_pos E
+    have hmul := Nat.mul_le_mul hK hp
+    rw [Nat.mul_one] at hmul
+    exact (show 2^E+1 ≤ 2*2^E by omega).trans (Nat.mul_le_mul_right _ hmul)
+  have hS : budget x ≤ K*(size x+2)^c*2^(c*E) :=
+    ((hb x).trans ((w.le_separate (size x+2^E)).trans
+      (polynomial_exponential_sum a c (size x) E))).trans
+      (Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (Nat.le_max_right _ _)))
+  exact ⟨_,_,preparation_runs x,hT,hS⟩
+
+/-- Compatibility for consumers needing one shared exponent. -/
 def preparationUniformWitness (B : Nat → Nat) (w : PBWitness B)
     (hb : ∀ x : Input, budget x ≤ B (size x + 2^(PolyTHintKeys.keyExponent x.1.length))) :
     UniformResourceWitness (fun bound =>
       ∀ x : Input, RunsWithin machine x (expected x)
         (bound (originalVariableCount x) (size x + 2))) := by
-  let c := w.scale
-  let e := w.degree
-  let d := e+1
-  let H := fun n => d*PolyTHintKeys.keyExponent n
-  refine ⟨c+2,d,H,sublinearExponent_mul d PolyTHintKeys.keyExponent_sublinear,?_⟩
+  let v := preparationTimeSpaceWitness B w hb
+  refine ⟨v.coefficient,v.degree,fun n => max (v.timeExponent n) (v.spaceExponent n),
+    sublinearExponent_mono (fun n => max_le (Nat.le_add_right _ _) (Nat.le_add_left _ _))
+      (sublinearExponent_add v.timeSublinear v.spaceSublinear),?_⟩
   intro x
-  let E := PolyTHintKeys.keyExponent x.1.length
-  let Z := size x+2^E+1
-  have hZ : 0 < Z := Nat.zero_lt_succ _
-  have hbound := polynomial_exponential_sum (c+2) (e+1) (size x) E
-  have hpow : Z ≤ Z^(e+1) := by
-    simpa only [Nat.pow_one] using Nat.pow_le_pow_right hZ (show 1 ≤ e+1 by omega)
-  have hT : 2^E+1 ≤ Z := by dsimp [Z]; omega
-  have hT' := Nat.le_trans hT (Nat.le_trans hpow (Nat.le_trans (Nat.le_mul_of_pos_left _ (by omega : 0 < c+2)) hbound))
-  have hS := (hb x).trans ((w.le_separate (size x+2^E)).trans
-    ((Nat.mul_le_mul (show c ≤ c+2 by omega) (Nat.pow_le_pow_right hZ (Nat.le_succ e))).trans hbound))
-  exact ⟨_,_,preparation_runs x,hT',hS⟩
-
+  obtain ⟨T,S,hr,hT,hS⟩ := v.sound x
+  exact ⟨T,S,hr,
+    hT.trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) (Nat.le_max_left _ _))),
+    hS.trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) (Nat.le_max_right _ _)))⟩
 
 theorem preparation_exact_subexponential :
     UniformSubexponentialResources fun bound =>
-      ∀ x : Input,
-        RunsWithin machine x (expected x)
-          (bound (originalVariableCount x) (size x + 2)) := by
+      ∀ x : Input, RunsWithin machine x (expected x)
+        (bound (originalVariableCount x) (size x + 2)) := by
   obtain ⟨B,hB,hb⟩ := preparationBudget_polynomial
   obtain ⟨c,hc⟩ := hB
   exact (preparationUniformWitness B ⟨fun _ => (c,c),hc⟩ hb).toUniform

@@ -145,10 +145,11 @@ theorem concretePreparationBudget_sound (x : Input) :
     (EncodedSize.witnessSize_sound finish_numbered.witness) x
 
 def concretePreparationUniformWitness :
-    UniformResourceWitness (fun bound =>
-      ∀ x : Input, RunsWithin machine x (expected x)
-        (bound (originalVariableCount x) (size x + 2))) :=
-  preparationUniformWitness _ concretePreparationBudgetWitness concretePreparationBudget_sound
+    UniformTimeSpaceWitness (fun time space =>
+      ∀ x : Input, ∃ T S : Nat, machine.Runs x T S (expected x) ∧
+        T ≤ time (originalVariableCount x) (size x + 2) ∧
+        S ≤ space (originalVariableCount x) (size x + 2)) :=
+  preparationTimeSpaceWitness _ concretePreparationBudgetWitness concretePreparationBudget_sound
 
 #print axioms concretePreparationUniformWitness
 

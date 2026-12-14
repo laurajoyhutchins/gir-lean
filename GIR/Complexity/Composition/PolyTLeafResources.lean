@@ -93,10 +93,11 @@ theorem leaf_exact_subexponential_of_dense_bound
 /-- The full leaf run, from unreduced terminal CNF, inherits a fixed
 polynomial times a sublinear exponential from the dense phase. -/
 def geographicLeafWitness (D : DenseBody) (C : Nat)
-    (prep : UniformResourceWitness (fun bound =>
-      ∀ x : PolyTPreparationRun.Input,
-        RunsWithin PolyTPreparationRun.machine x (PolyTPreparationRun.expected x)
-          (bound (PolyTPreparationRun.originalVariableCount x) (size x + 2))))
+    (prep : UniformTimeSpaceWitness (fun time space =>
+      ∀ x : PolyTPreparationRun.Input, ∃ T S : Nat,
+        PolyTPreparationRun.machine.Runs x T S (PolyTPreparationRun.expected x) ∧
+        T ≤ time (PolyTPreparationRun.originalVariableCount x) (size x + 2) ∧
+        S ≤ space (PolyTPreparationRun.originalVariableCount x) (size x + 2)))
     (dense : ExactTimeSpaceWitness D (AdmittedTerminal C) expected
       reducedLeafModelCount originalVariableCount leafInputBase)
     {B : Nat → Nat} (hB : PBWitness B)
@@ -105,8 +106,10 @@ def geographicLeafWitness (D : DenseBody) (C : Nat)
       originalVariableCount leafInputBase := by
   let K := prep.coefficient
   let d := prep.degree
-  let H := prep.exponent
-  have hH := prep.sublinear
+  let H := prep.timeExponent
+  let R := prep.spaceExponent
+  have hH := prep.timeSublinear
+  have hR := prep.spaceSublinear
   have hp := prep.sound
   let J := dense.coefficient
   let e := dense.degree
@@ -126,23 +129,23 @@ def geographicLeafWitness (D : DenseBody) (C : Nat)
   have hmax : SublinearExponent (fun n => max (H n) (G n)) :=
     sublinearExponent_mono (fun n => max_le (Nat.le_add_right _ _) (Nat.le_add_left _ _))
       (sublinearExponent_add hH hG)
-  have hmaxSpace : SublinearExponent (fun n => max (H n) (F n)) :=
+  have hmaxSpace : SublinearExponent (fun n => max (R n) (F n)) :=
     sublinearExponent_mono (fun n => max_le (Nat.le_add_right _ _) (Nat.le_add_left _ _))
-      (sublinearExponent_add hH hF)
-  refine ⟨c,r,fun n => max (H n) (G n),fun n => max (H n) (F n),
+      (sublinearExponent_add hR hF)
+  refine ⟨c,r,fun n => max (H n) (G n),fun n => max (R n) (F n),
     hmax,hmaxSpace,?_⟩
   intro x hAdmitted
   obtain ⟨hv, hterminal⟩ := hAdmitted
   obtain ⟨T,S,hprep,hT,hS⟩ := hp (preparationInput x)
   obtain ⟨U,V,hdense,hU,hV⟩ := hq x ⟨hv, hterminal⟩
   change T ≤ K*(size (preparationInput x)+2)^d*2^(H x.1.length) at hT
-  change S ≤ K*(size (preparationInput x)+2)^d*2^(H x.1.length) at hS
+  change S ≤ K*(size (preparationInput x)+2)^d*2^(R x.1.length) at hS
   let W := 2^(max (H x.1.length) (G x.1.length))
-  let Z := 2^(max (H x.1.length) (F x.1.length))
+  let Z := 2^(max (R x.1.length) (F x.1.length))
   have hW1 : 1 ≤ W := Nat.two_pow_pos _
   have hZ1 : 1 ≤ Z := Nat.two_pow_pos _
   have hHW : 2^(H x.1.length) ≤ W := Nat.pow_le_pow_right (by decide) (Nat.le_max_left _ _)
-  have hHZ : 2^(H x.1.length) ≤ Z := Nat.pow_le_pow_right (by decide) (Nat.le_max_left _ _)
+  have hHZ : 2^(R x.1.length) ≤ Z := Nat.pow_le_pow_right (by decide) (Nat.le_max_left _ _)
   have hGW : 2^(G x.1.length) ≤ W := Nat.pow_le_pow_right (by decide) (Nat.le_max_right _ _)
   have hFZ : 2^(F x.1.length) ≤ Z := Nat.pow_le_pow_right (by decide) (Nat.le_max_right _ _)
   have hp' : K*(size (preparationInput x)+2)^d ≤ P (size x) :=
@@ -175,11 +178,13 @@ theorem leaf_exact_subexponential_of_dense_bound_split
       reducedLeafModelCount originalVariableCount leafInputBase) :
     ExactSubexponentialTimeSpaceOn (machine D) (AdmittedTerminal C) id leafModelCount
       originalVariableCount leafInputBase := by
-  obtain ⟨K,d,H,hH,hp⟩ := PolyTPreparationRun.preparation_exact_subexponential
+  obtain ⟨P,⟨c,hc⟩,hp⟩ := PolyTPreparationRun.preparationBudget_polynomial
   obtain ⟨J,e,G,F,hG,hF,hq⟩ := hd
   obtain ⟨B,hB,hsize⟩ := preparationInput_size
   obtain ⟨b,hb⟩ := hB
-  exact (geographicLeafWitness D C ⟨K,d,H,hH,hp⟩ ⟨J,e,G,F,hG,hF,hq⟩
+  exact (geographicLeafWitness D C
+    (PolyTPreparationRun.preparationTimeSpaceWitness P ⟨fun _ => (c,c),hc⟩ hp)
+    ⟨J,e,G,F,hG,hF,hq⟩
     (B := B) ⟨fun _ => (b,b),hb⟩ hsize).toUniform
 
 #print axioms preparationInput_size
