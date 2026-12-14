@@ -92,7 +92,7 @@ private theorem pack_empty (w : List Bool) (p : Port) :
   | none => cases b <;> simp [pack,io,withIO]
   | some k => cases b <;> cases k <;> simp [pack,io,withIO,st]
 
-private theorem initial_cfg (H : Host.FrIO) {km lm vm : Nat}
+theorem initial_cfg (H : Host.FrIO) {km lm vm : Nat}
     (k : Port ≃ Fin (km + 1)) (l : H.Λ ≃ Fin (lm + 1)) (v : State ≃ Fin (vm + 1)) (x : List Bool) :
     initList (numberedWith H k l v).toFinTM2 x =
       cfg k l v
@@ -116,7 +116,7 @@ private theorem initial_cfg (H : Host.FrIO) {km lm vm : Nat}
     rw [ite_eq_right (fun e => hp (h.mp e))]
     rfl
 
-private theorem halted_cfg (H : Host.FrIO) {km lm vm : Nat}
+theorem halted_cfg (H : Host.FrIO) {km lm vm : Nat}
     (k : Port ≃ Fin (km + 1)) (l : H.Λ ≃ Fin (lm + 1)) (v : State ≃ Fin (vm + 1)) (y : List Bool) :
     haltList (numberedWith H k l v).toFinTM2 y =
       cfg k l v

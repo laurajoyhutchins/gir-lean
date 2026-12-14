@@ -1,6 +1,6 @@
 import GIR.Complexity.Composition.FiniteReplay
 import GIR.Complexity.Composition.ConstructiveHost
-import GIR.Complexity.Composition.CompiledStackSpace
+import GIR.Complexity.Composition.HostRoundSpace
 import GIR.Complexity.Composition.NumberedPolyTWitness
 
 namespace GIRTests.LabelCode
@@ -100,5 +100,17 @@ example (x : Word) (T S : Nat) (h : echo.Runs x T S x) :
     HaltsWithin echoProgram x x
       (echoWitness.resources.programTime T (x.length+S)) :=
   GIR.Complexity.ConstructiveHost.program_within_derived echoWitness x T S x h
+
+end GIRTests.LabelCode
+
+/-- The same executable fixture has a prefix-wide storage certificate
+independent of the supplied typed-step allowance. -/
+example (x : Word) (T S : Nat) (h : echo.Runs x T S x) :
+    ∃ t ≤ echoWitness.resources.programTime T (x.length+S),
+      GIR.Complexity.PeakRuns.CheckedRun (TM2.step echoProgram.m)
+        (GIR.Complexity.PeakRuns.StackOK
+          (GIR.Complexity.HostRoundSpace.workspace echoWitness (x.length+S)))
+        (initList echoProgram.toFinTM2 x) t (haltList echoProgram.toFinTM2 x) :=
+  GIR.Complexity.HostRoundSpace.program_peak echoWitness x T S x h
 
 end GIRTests.LabelCode
