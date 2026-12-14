@@ -434,7 +434,8 @@ private def removeEntry (p : System.FilePath) : IO Unit := do
 A failed stage cannot replace an existing entry. If interrupted during
 replacement, the missing entry must be qualified again. -/
 def publishEvidence (req : EvidenceRequest)
-    (payloads : List (String × System.FilePath)) : IO Receipt := do
+    (payloads : List (String × System.FilePath))
+    (expected : Option (List (String × String)) := none) : IO Receipt := do
   let names := payloads.map Prod.fst
   unless names.all safeFilename &&
       (Std.HashSet.ofList names).size == names.length &&
@@ -451,6 +452,10 @@ def publishEvidence (req : EvidenceRequest)
       copyPayload source dest
       files := (name, ← fileDigest dest) :: files
     let receipt : Receipt := ⟨receiptSchema, req.key, req.kind, req.name, files.reverse⟩
+    if let some hashes := expected then
+      let sorted := fun (fs : List (String × String)) => fs.mergeSort (fun a b => a.1 ≤ b.1)
+      unless sorted receipt.files == sorted hashes do
+        throw (IO.userError "transferred evidence changed during publication")
     let encoded ← checked (canonicalIdentity (receiptJson receipt))
     IO.FS.writeFile (stage / "receipt.json") (encoded ++ "\n")
     let target := req.bank / req.key
@@ -1017,6 +1022,7 @@ It is not yet a receipt: successful publication hashes the staged bytes. -/
 structure EvidencePublication where
   request : EvidenceRequest
   payloads : List (String × System.FilePath)
+  origin : Option System.FilePath
 
 /-- One qualification transaction. Required keys are derived from the ordered
 trace, rather than maintained in a parallel representation. Preparation data
@@ -1049,18 +1055,36 @@ def finalizeTransaction (tx : QualificationTransaction) : IO QualificationCovera
       (!tx.fresh || tx.reused.isEmpty) do
     throw (IO.userError "invalid final qualification trace")
   let mut seen : Std.HashSet String := {}
+  let mut checkedPublications := []
   for publication in tx.publications do
     let req := publication.request
     let payloads := publication.payloads
     validateEvidenceRequest req
     unless req.bank == tx.bank && required.contains req.key && !seen.contains req.key &&
-        !tx.reused.contains req.key && (req.kind == "module" || req.kind == "obligation") do
+        (req.kind == "module" || req.kind == "obligation") do
       throw (IO.userError "publication outside qualified transaction")
     let names := payloads.map Prod.fst
     unless names.all safeFilename && (Std.HashSet.ofList names).size == names.length &&
         req.required.all names.contains && names.all req.allowed.contains do
       throw (IO.userError "invalid final payload inventory")
     for (_, source) in payloads do requireType source .file
+    let expected ← match publication.origin with
+      | none => do
+        if tx.reused.contains req.key then
+          throw (IO.userError "reused evidence requires a checked transfer origin")
+        pure none
+      | some origin => do
+        unless tx.reused.contains req.key && origin != tx.bank do
+          throw (IO.userError "transfer outside reused transaction")
+        let some receipt ← lookupEvidence { req with bank := origin }
+          | throw (IO.userError "missing or corrupt transfer evidence")
+        let hashes ← payloads.mapM fun (name, source) => do
+          return (name, ← fileDigest source)
+        let sorted := fun (fs : List (String × String)) => fs.mergeSort (fun a b => a.1 ≤ b.1)
+        unless sorted hashes == sorted receipt.files do
+          throw (IO.userError "transfer payload differs from qualified evidence")
+        pure (some receipt.files)
+    checkedPublications := (publication, expected) :: checkedPublications
     seen := seen.insert req.key
   for key in tx.retained do
     unless isDigest key && tx.reused.contains key && !seen.contains key do
@@ -1072,8 +1096,8 @@ def finalizeTransaction (tx : QualificationTransaction) : IO QualificationCovera
     throw (IO.userError "incomplete evidence publication coverage")
   -- Check the persistent codec before touching the bank.
   let _ ← preparationEnvelope tx.preparationData
-  for publication in tx.publications do
-    let _ ← publishEvidence publication.request publication.payloads
+  for (publication, expected) in checkedPublications.reverse do
+    let _ ← publishEvidence publication.request publication.payloads expected
   for key in tx.retained do
     let _ ← runUtility "touch" #["--", (tx.bank / key).toString]
   writePreparation tx.preparationPath tx.preparationData
@@ -1091,7 +1115,10 @@ def finalizeEvidence (j : Json) : IO Json := do
   let bank : System.FilePath := ⟨← field j "bank"⟩
   let rows ← checked ((j.getObjVal? "publications").bind Json.getArr?)
   let publications ← rows.toList.mapM fun row => do
-    return (⟨← readEvidenceRequest row, ← readPayloads row⟩ : EvidencePublication)
+    let origin ← match row.getObjVal? "origin" with
+      | .error _ => pure none
+      | .ok value => pure (some (System.FilePath.mk (← checked value.getStr?)))
+    return (⟨← readEvidenceRequest row, ← readPayloads row, origin⟩ : EvidencePublication)
   let retained ← checked (readList j "retained")
   let bankKeys ← checked (readList j "bank_keys")
   let preparation ← checked (j.getObjVal? "preparation")
@@ -1764,7 +1791,7 @@ def qualifyNative (j : Json) : IO Json := do
       let hashes ← payloads.mapM fun (n, p) => do return (n, ← fileDigest p)
       artifactRecords := (name, (key, hashes)) :: artifactRecords
       if reused.contains key then retained := key :: retained
-      else publications := publications.push ⟨req, payloads⟩
+      else publications := publications.push ⟨req, payloads, none⟩
     let moduleReused := reused.length
     let auditKey ← IO.FS.withTempDir fun tmp =>
       digestEncoded (tmp / "identity") (identityObject [
@@ -1796,7 +1823,7 @@ def qualifyNative (j : Json) : IO Json := do
           throw (IO.userError s!"native transitive axiom audit failed:\n{output}")
         let payload := out / "axioms.txt"
         IO.FS.writeFile payload output
-        publications := publications.push ⟨auditReq, [("output.txt", payload)]⟩
+        publications := publications.push ⟨auditReq, [("output.txt", payload)], none⟩
         pure "fresh"
     let moduleKeys ← orderNames.mapM keyFor
     trace := trace ++ [(auditKey, moduleKeys)]

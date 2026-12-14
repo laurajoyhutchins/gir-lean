@@ -439,6 +439,7 @@ class Obligations:
         self.pending, self.results, self.objects = {}, {}, {}
         self.result_keys = {}
         self.retained = set()
+        self.origins = {}
         self.keys, self.graph, self.out = {}, {}, None
 
     def bind_objects(self, cache, graph, out):
@@ -491,6 +492,8 @@ class Obligations:
             self.retained.add(key)
         else:
             self.pending[key] = (name, output.encode("utf-8"))
+            if origin is not None:
+                self.origins[key] = origin
         if self.trace is not None:
             self.trace.add(key, deps, reused=mode == "reused", kind="obligation", name=name)
         return output
@@ -522,8 +525,12 @@ def finalize_native(trace, cache, obligations, preparation, out, fresh):
                 else:
                     source = payload
                 paths[filename] = str(source.absolute())
-            rows.append(dict(bank=str(bank.directory), key=key, kind=kind, name=name,
-                             required=sorted(paths), allowed=sorted(paths), payloads=paths))
+            row = dict(bank=str(bank.directory), key=key, kind=kind, name=name,
+                       required=sorted(paths), allowed=sorted(paths), payloads=paths)
+            origin = cache.origins.get(name) if kind == "module" else obligations.origins.get(key)
+            if origin is not None:
+                row["origin"] = str(origin)
+            rows.append(row)
         result = native_call(bank.native, dict(operation="finalize", **trace.request(),
                              fresh=fresh, bank=str(bank.directory), publications=rows,
                              retained=sorted(retained), bank_keys=sorted(bank.active),

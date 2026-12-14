@@ -247,6 +247,20 @@ class NativeCore(unittest.TestCase):
             self.assertEqual(call(dict(request, fresh=False, receipts=[key],
                                        publications=[], retained=[key])),
                              {"required": 1, "fresh": 0, "reused": 1})
+            # Reuse from a read-only bank is a checked transfer, not fresh evidence.
+            dest = root / "dest"
+            transferred = dict(row, bank=str(dest), origin=str(bank))
+            transfer = dict(request, bank=str(dest), fresh=False, receipts=[key],
+                            publications=[transferred])
+            payload.write_text("changed")
+            call(transfer, ok=False)
+            self.assertFalse(dest.exists())
+            payload.write_text("checked")
+            call(dict(transfer, receipts=[]), ok=False)
+            call(dict(transfer, publications=[dict(transferred, origin=str(dest))]), ok=False)
+            self.assertEqual(call(transfer), {"required": 1, "fresh": 0, "reused": 1})
+            self.assertEqual((dest / key / "output.txt").read_text(), "checked")
+            self.assertEqual((bank / key / "output.txt").read_text(), "checked")
             self.assertEqual(call(dict(operation="identity", value=data)), digest(data))
             output = call(dict(operation="obligation-command", command=sys.executable,
                                args=["-c", "print('checked')"], cwd=str(root)))
