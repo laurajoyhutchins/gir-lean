@@ -40,6 +40,7 @@ def sumCore {f : β → δ} {g : γ → δ} (hf : PolyTWitness f) (hg : PolyTWit
       have h2 : (TM.code (Enc.toV y)).length = len y := rfl
       have h3 : t (len y) ≤ t (len y + 3) := htm (by omega)
       simp only [hl, h1, h2]
+      dsimp only [t, q, timeBound] at h3 ⊢
       omega
     | inr z =>
       have hl : len (Sum.inr z : β ⊕ γ) = len z + 3 := by simp [len, wd, Enc.toV, TM.code]
