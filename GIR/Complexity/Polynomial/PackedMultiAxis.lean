@@ -6,7 +6,7 @@ The observation proof charges each input coefficient once, even when several
 coefficients saturate to the same destination. -/
 namespace GIR.Algebra.PackedInteger
 open Groundwork
-open NumberedPolyTWitness
+open PolyTWitness
 open GIR.Complexity.PolyTDenseProduct (mass_cons mass_nil mass_le_pow_len len_of_mass)
 
 private abbrev digitMass := GIR.Complexity.PolyTDenseProduct.mass
@@ -92,7 +92,7 @@ theorem guardedPass_resources (c : Nat) (s : ReduceState) :
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 def guardedPass_numbered :
-    NumberedPolyTWitness (fun p : Nat × ReduceState => guardedPass p.1 p.2) := by
+    PolyTWitness (fun p : Nat × ReduceState => guardedPass p.1 p.2) := by
   unfold guardedPass
   refine ite' (by unfold guardRadix; numbered_fun) (prodMk ?_ ?_) (by numbered_fun)
   · unfold guardRadix
@@ -167,10 +167,10 @@ of a generic output-size polynomial is used. -/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 def reduceAllocated_numbered :
-    NumberedPolyTWitness (fun p : Nat × List Bool × List Int =>
+    PolyTWitness (fun p : Nat × List Bool × List Int =>
       reduceAllocated p.1 p.2.1 p.2.2) := by
   let Input := Nat × List Bool × List Int
-  let step : NumberedPolyTWitness (fun p : Input × ReduceState × Bool =>
+  let step : PolyTWitness (fun p : Input × ReduceState × Bool =>
       guardedPass p.1.1 p.2.1) :=
     comp guardedPass_numbered (by numbered_fun)
   let B := fun n : Nat => n*(3*(n+1)+7)+3*(n+1)+30
@@ -180,7 +180,7 @@ def reduceAllocated_numbered :
       (PBWitness.id'.add (PBWitness.const 1))).add (PBWitness.const 7))).add
       ((PBWitness.const 3).mul (PBWitness.id'.add (PBWitness.const 1)))).add
       (PBWitness.const 30)
-  let w : NumberedPolyTWitness (fun p : Input =>
+  let w : PolyTWitness (fun p : Input =>
       reduceAllocatedFrom p.1 p.2.1 (1,p.2.2)) := by
     refine foldlBound (l := fun p : Input => p.2.1)
       (a := fun p : Input => (1,p.2.2))
