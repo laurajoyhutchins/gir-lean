@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled, ready_for_review, converted_to_draft]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled, ready_for_review, converted_to_draft]
   workflow_dispatch:
   workflow_call:
 permissions:
@@ -52,19 +52,6 @@ jobs:
         run: PYTHONPATH=scripts python3 -m girtools.metadata hosted
       - name: Test qualification routing
         run: python3 scripts/test_qualification_scope.py
-      - name: Test draft verification plumbing
-        if: github.event_name == 'pull_request' && github.event.pull_request.draft
-        run: |
-          python3 scripts/test_config.py
-          python3 scripts/test_config_snapshot.py
-          python3 scripts/test_metadata.py
-          python3 scripts/test_toolchain.py
-          python3 scripts/test_live_verification.py
-          python3 scripts/test_obligations.py
-          python3 scripts/test_preflight.py
-          python3 scripts/test_external_preparation.py
-          python3 scripts/test_external_graph.py
-          python3 scripts/test_replay.py
       - name: Classify complete change set
         id: classify
         env:
@@ -73,9 +60,15 @@ jobs:
           QUALIFY_FULL: ${{ contains(github.event.pull_request.labels.*.name, 'qualify-full') }}
           DRAFT: ${{ github.event.pull_request.draft }}
           ACTION: ${{ github.event.action }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$DRAFT" == true ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && -n "$BASE_REF" && "$BASE_REF" != main && "$QUALIFY_FULL" != true ]]; then
+            echo "qualification_mode=targeted" >> "$GITHUB_OUTPUT"
+            echo "kernel_required=false" >> "$GITHUB_OUTPUT"
+            echo "inspection_required=false" >> "$GITHUB_OUTPUT"
+            echo "Integration branch: targeted verification; no full qualification receipt."
+          elif [[ "$GITHUB_EVENT_NAME" == pull_request && "$DRAFT" == true ]]; then
             echo "qualification_mode=deferred" >> "$GITHUB_OUTPUT"
             echo "kernel_required=false" >> "$GITHUB_OUTPUT"
             echo "inspection_required=false" >> "$GITHUB_OUTPUT"
@@ -90,21 +83,33 @@ jobs:
           else
             python3 scripts/verify.py scope --force
           fi
-  draft_lean:
-    name: Draft real-Lean integration
-    if: github.event_name == 'pull_request' && github.event.pull_request.draft
+  targeted_lean:
+    name: Targeted integration checks
+    needs: scope
+    if: needs.scope.outputs.qualification_mode == 'targeted' || needs.scope.outputs.qualification_mode == 'deferred'
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 45
     concurrency:
-      group: gir-draft-lean-${{ github.ref }}
+      group: gir-targeted-lean-${{ github.ref }}
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Detect changed mathematical inputs
+        id: math
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- GIR.lean GIR/ GIRTests.lean GIRTests/ vendor/ lakefile.lean lake-manifest.json lean-toolchain; then
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
       - uses: ./.github/actions/setup-lean
         with:
           toolchain-only: 'true'
+      - name: Run static regression suite
+        run: python3 scripts/verify.py static
       - name: Check actual compiled external headers and replay evidence
         run: |
           GIR_TEST_REAL_EXTERNAL=1 python3 scripts/test_external_graph.py
@@ -117,6 +122,19 @@ jobs:
           python3 scripts/test_replay_cache.py
           python3 scripts/test_stacked_evidence.py
           LEAN_VERIFICATION_NATIVE="$native/.lake/build/bin/lean-verification-plan" python3 scripts/test_generic_verification.py
+      - name: Prepare dependencies for changed mathematical inputs
+        if: steps.math.outputs.changed == 'true'
+        uses: ./.github/actions/setup-lean
+        with:
+          restore-dependencies: 'true'
+      - name: Check affected mathematical modules
+        if: steps.math.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          python3 scripts/verify.py targets HEAD^1 > "$RUNNER_TEMP/targeted-modules.txt"
+          if [[ -s "$RUNNER_TEMP/targeted-modules.txt" ]]; then
+            python3 scripts/verify.py focused --targets-file "$RUNNER_TEMP/targeted-modules.txt"
+          fi
   kernel:
     needs: scope
     if: needs.scope.outputs.qualification_mode == 'full'
@@ -159,10 +177,28 @@ jobs:
           python3 scripts/test_stacked_evidence.py
           LEAN_VERIFICATION_NATIVE="$native/.lake/build/bin/lean-verification-plan" python3 scripts/test_generic_verification.py
           GIR_TEST_REAL_EXTERNAL=1 python3 scripts/test_external_graph.py
+      - name: Restore durable telemetry checkpoint
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/gir-telemetry-archive"
+          git fetch --no-tags --depth=1 origin refs/heads/verification-telemetry
+          mkdir -p "$archive"
+          git archive FETCH_HEAD | tar -xf - -C "$archive"
+          PYTHONPATH=packages/lean-verification/src python3 -m lean_verification.telemetry_archive restore --archive "$archive" --bank "$RUNNER_TEMP/gir-durable-telemetry"
+      - name: Restore advisory telemetry independently of proof caches
+        id: telemetry-cache
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/gir-telemetry
+          key: gir-telemetry-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            gir-telemetry-
       - name: Full package and kernel qualification
         run: |
           set -o pipefail
-          python3 scripts/verify.py full --log-dir "$RUNNER_TEMP" --cache "$RUNNER_TEMP/gir-replay-cache" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
+          python3 scripts/verify.py full --log-dir "$RUNNER_TEMP" --cache "$RUNNER_TEMP/gir-replay-cache" --telemetry-from "$RUNNER_TEMP/gir-telemetry" --telemetry-from "$RUNNER_TEMP/gir-durable-telemetry" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
           python3 scripts/verify.py axioms "$RUNNER_TEMP/gir-build.log" "$RUNNER_TEMP/gir-replay.log"
       - name: Qualify the continuous local verifier with real Lean
         if: github.event_name == 'pull_request'
@@ -251,6 +287,26 @@ jobs:
         with:
           path: .lake/packages
           key: ${{ steps.setup.outputs.dependency-key }}
+      - name: Consolidate advisory measurement history
+        id: telemetry-migration
+        continue-on-error: true
+        run: |
+          PYTHONPATH=packages/lean-verification/src python3 -m lean_verification.telemetry --seed scripts/telemetry/history.json --bank "$RUNNER_TEMP/gir-telemetry" --from-bank "$RUNNER_TEMP/gir-replay-cache" --from-bank "$RUNNER_TEMP/gir-durable-telemetry"
+      - name: Save advisory telemetry independently of proof caches
+        if: success() && steps.telemetry-migration.outcome == 'success' && steps.telemetry-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/gir-telemetry
+          key: gir-telemetry-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Stage advisory checkpoint for durable archive
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.telemetry-migration.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: telemetry-checkpoint-input
+          path: ${{ runner.temp }}/gir-telemetry/replay-costs.sqlite3
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload qualified replay artifacts for main promotion
         if: success() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -282,6 +338,24 @@ jobs:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           persist-credentials: false
+      - name: Restore durable telemetry checkpoint
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/gir-telemetry-archive"
+          git fetch --no-tags --depth=1 origin refs/heads/verification-telemetry
+          mkdir -p "$archive"
+          git archive FETCH_HEAD | tar -xf - -C "$archive"
+          PYTHONPATH=packages/lean-verification/src python3 -m lean_verification.telemetry_archive restore --archive "$archive" --bank "$RUNNER_TEMP/gir-durable-telemetry"
+      - name: Restore advisory telemetry independently of proof caches
+        id: telemetry-cache
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/gir-telemetry
+          key: gir-telemetry-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            gir-telemetry-
       - name: Transfer exact qualified PR replay artifacts to main
         env:
           GH_TOKEN: ${{ github.token }}
@@ -292,6 +366,26 @@ jobs:
           [[ "$RUN_ID" =~ ^[0-9]+$ && "$ATTEMPT" =~ ^[0-9]+$ ]]
           bank=$(PYTHONPATH=scripts python3 -m girtools.metadata bank-name --attempt "$ATTEMPT")
           gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$bank" --dir "$RUNNER_TEMP/gir-replay-cache"
+      - name: Consolidate advisory measurement history
+        id: telemetry-migration
+        continue-on-error: true
+        run: |
+          PYTHONPATH=packages/lean-verification/src python3 -m lean_verification.telemetry --seed scripts/telemetry/history.json --bank "$RUNNER_TEMP/gir-telemetry" --from-bank "$RUNNER_TEMP/gir-replay-cache" --from-bank "$RUNNER_TEMP/gir-durable-telemetry"
+      - name: Save advisory telemetry independently of proof caches
+        if: success() && steps.telemetry-migration.outcome == 'success' && steps.telemetry-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/gir-telemetry
+          key: gir-telemetry-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Stage advisory checkpoint for durable archive
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.telemetry-migration.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: telemetry-checkpoint-input
+          path: ${{ runner.temp }}/gir-telemetry/replay-costs.sqlite3
+          if-no-files-found: error
+          retention-days: 7
       - name: Save qualified replay evidence on main
         uses: actions/cache/save@v5
         with:
@@ -325,6 +419,24 @@ jobs:
           restore-keys: |
             ${{ needs.scope.outputs.replay_source_prefix }}
             ${{ needs.scope.outputs.replay_prefix }}
+      - name: Restore durable telemetry checkpoint
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/gir-telemetry-archive"
+          git fetch --no-tags --depth=1 origin refs/heads/verification-telemetry
+          mkdir -p "$archive"
+          git archive FETCH_HEAD | tar -xf - -C "$archive"
+          PYTHONPATH=packages/lean-verification/src python3 -m lean_verification.telemetry_archive restore --archive "$archive" --bank "$RUNNER_TEMP/gir-durable-telemetry"
+      - name: Restore advisory telemetry independently of proof caches
+        id: telemetry-cache
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/gir-telemetry
+          key: gir-telemetry-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            gir-telemetry-
       - name: Recover qualified parent PR evidence
         env:
           GH_TOKEN: ${{ github.token }}
@@ -344,7 +456,7 @@ jobs:
       - name: Incremental kernel qualification
         run: |
           set -o pipefail
-          python3 scripts/verify.py incremental --cache "$RUNNER_TEMP/gir-replay-cache" --evidence-from "$RUNNER_TEMP/gir-parent-bank" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
+          python3 scripts/verify.py incremental --cache "$RUNNER_TEMP/gir-replay-cache" --evidence-from "$RUNNER_TEMP/gir-parent-bank" --telemetry-from "$RUNNER_TEMP/gir-telemetry" --telemetry-from "$RUNNER_TEMP/gir-durable-telemetry" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
       - name: Upload replay-derived complexity profile
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -358,6 +470,26 @@ jobs:
         with:
           path: ${{ runner.temp }}/gir-replay-cache
           key: ${{ needs.scope.outputs.replay_key }}
+      - name: Consolidate advisory measurement history
+        id: telemetry-migration
+        continue-on-error: true
+        run: |
+          PYTHONPATH=packages/lean-verification/src python3 -m lean_verification.telemetry --seed scripts/telemetry/history.json --bank "$RUNNER_TEMP/gir-telemetry" --from-bank "$RUNNER_TEMP/gir-replay-cache" --from-bank "$RUNNER_TEMP/gir-durable-telemetry"
+      - name: Save advisory telemetry independently of proof caches
+        if: success() && steps.telemetry-migration.outcome == 'success' && steps.telemetry-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/gir-telemetry
+          key: gir-telemetry-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Stage advisory checkpoint for durable archive
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.telemetry-migration.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: telemetry-checkpoint-input
+          path: ${{ runner.temp }}/gir-telemetry/replay-costs.sqlite3
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload qualified replay artifacts for main promotion
         if: success() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -379,9 +511,52 @@ jobs:
           overwrite: true
           path: ${{ runner.temp }}/qualification.json
           if-no-files-found: error
+  telemetry-archive:
+    name: Archive verified telemetry
+    needs: [scope, kernel, promote, incremental, verification]
+    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.verification.result == 'success' && (needs.kernel.result == 'success' || needs.promote.result == 'success' || needs.incremental.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: true
+      - name: Append and publish durable checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bank="$RUNNER_TEMP/telemetry-checkpoint-input"
+          archive="$RUNNER_TEMP/gir-archive-worktree"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name telemetry-checkpoint-input --dir "$bank"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch --no-tags --depth=1 origin refs/heads/verification-telemetry
+            git worktree add --detach "$archive" FETCH_HEAD
+            PYTHONPATH=packages/lean-verification/src python3 -m lean_verification.telemetry_archive append --archive "$archive" --bank "$bank"
+            git -C "$archive" add checkpoint.json
+            if [[ -d "$archive/batches" ]]; then git -C "$archive" add batches; fi
+            if git -C "$archive" diff --cached --quiet; then
+              git worktree remove "$archive"
+              exit 0
+            fi
+            git -C "$archive" commit -m "Archive telemetry from run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT"
+            if git -C "$archive" push origin HEAD:refs/heads/verification-telemetry; then
+              git worktree remove "$archive"
+              exit 0
+            fi
+            git worktree remove "$archive"
+          done
+          echo "::error::Could not publish telemetry archive without rewriting history."
+          exit 1
+
   verification:
     name: GIR verification
-    needs: [scope, kernel, incremental]
+    needs: [scope, kernel, incremental, targeted_lean]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -396,4 +571,6 @@ jobs:
           FULL: ${{ needs.kernel.result }}
           INCREMENTAL: ${{ needs.incremental.result }}
           EVENT: ${{ github.event_name }}
-        run: PYTHONPATH=scripts python3 -m girtools.gate "$MODE" "$SCOPE" "$FULL" "$INCREMENTAL" "$EVENT"
+          BASE: ${{ github.base_ref }}
+          TARGETED: ${{ needs.targeted_lean.result }}
+        run: PYTHONPATH=scripts python3 -m girtools.gate "$MODE" "$SCOPE" "$FULL" "$INCREMENTAL" "$EVENT" "$BASE" "$TARGETED"

@@ -1,6 +1,8 @@
 # Operational settings only. Mathematical and acceptance policy lives in source.
 [replay]
-jobs = 2
+jobs = 4
+# Project-selected headroom, not a GitHub allocation.
+memory_reserve_mib = 2048
 history_limit = 1024
 incremental_history_limit = 0
 

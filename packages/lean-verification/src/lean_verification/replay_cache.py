@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 
 from .graph import reachable
+from .resources import lean_command
 from .evidence_metadata import MODULE_RECEIPT_SCHEMA as SCHEMA, MODULE_RECEIPT_FILE
 
 
@@ -281,7 +282,7 @@ class QualificationTrace:
                        trace=[dict(key=k, deps=ds) for k, ds in self.steps.items()])
         native = native_executable()
         command = ([str(native)] if native else
-                   ["lean", "-DwarningAsError=true", "--run", str(planner)])
+                   lean_command("-DwarningAsError=true", "--run", str(planner)))
         result = subprocess.run(
             command,
             input=json.dumps(request) + "\n", text=True, stdout=subprocess.PIPE,

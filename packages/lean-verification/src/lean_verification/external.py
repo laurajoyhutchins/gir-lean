@@ -11,6 +11,7 @@ import platform
 import re
 import stat
 import subprocess
+from .resources import lake_command
 
 from .build import observe_dependencies, validate_dependency
 from .replay_cache import digest, file_hash, atomic_json, encode_record, decode_record, native_executable, native_call
@@ -176,8 +177,8 @@ class Preparation:
             if native is not None:
                 native_call(native, dict(operation="prepare-external", root=str(self.root), roots=list(roots)))
                 return
-            subprocess.run(["lake", "--rehash", "build",
-                            *["+" + root + ":olean" for root in roots]],
+            subprocess.run(lake_command("--rehash", "build",
+                            *["+" + root + ":olean" for root in roots]),
                            cwd=self.root, check=True)
 
     def run(self):
