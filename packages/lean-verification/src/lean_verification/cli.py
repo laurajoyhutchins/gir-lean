@@ -16,12 +16,11 @@ def main():
         from .inspection import discover
         options = argparse.ArgumentParser(prog="lean-verify consolidation")
         options.add_argument("--out", type=Path)
-        options.add_argument("--typed", action="store_true")
         parsed = options.parse_args(rest)
         root = args.root.resolve()
         manifest = InputManifest.capture(root)
         project = GenericAdapter(root).project(manifest)
-        report = discover(root, project.qualification_modules(), typed=parsed.typed)
+        report = discover(root, project.qualification_modules())
         manifest.validate_current()
         output = json.dumps(report, indent=2) + "\n"
         if parsed.out:

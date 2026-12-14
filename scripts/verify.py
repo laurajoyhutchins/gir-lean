@@ -46,13 +46,12 @@ def main():
         options = argparse.ArgumentParser(prog="verify.py consolidation")
         options.add_argument("--out", type=Path)
         options.add_argument("--all-registered", action="store_true")
-        options.add_argument("--typed", action="store_true")
         parsed = options.parse_args(rest)
         p = project.Project()
         modules = p.qualification_modules()
         selected = [name for name, mod in modules.items()
                     if parsed.all_registered or mod.owner == "GIR"]
-        report = discover(project.ROOT, selected, typed=parsed.typed)
+        report = discover(project.ROOT, selected)
         output = json.dumps({**inspection.revision_metadata(), **report}, indent=2) + "\n"
         if parsed.out:
             parsed.out.write_text(output, encoding="utf-8")
