@@ -1,4 +1,4 @@
-import GIR.Algebra.PackedBlocks
+import GIR.Algebra.PackedBlockResources
 
 open GIR.Algebra.PackedInteger
 namespace GIRTests.PackedBlocks
