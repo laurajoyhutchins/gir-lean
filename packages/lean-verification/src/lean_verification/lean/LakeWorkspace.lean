@@ -26,9 +26,30 @@ def moduleRow (mod : Lake.Module) (imports : Array Name) : Json :=
     ("allow_import_all", toJson mod.allowImportAll)
   ]
 
-def main (args : List String) : IO Unit := do
-  let [output] := args
-    | throw (IO.userError "usage: LakeWorkspace.lean OUTPUT")
+def explicitImports (source name : String) : IO (Array Name) := do
+  let (header, _, messages) ← Lean.Parser.parseHeader
+    (Lean.Parser.mkInputContext source name)
+  if messages.hasErrors then
+    for msg in messages.toList do
+      IO.eprintln (← msg.toString)
+    throw (IO.userError s!"invalid Lean import header: {name}")
+  return (Lean.Elab.HeaderSyntax.imports header (includeInit := false)).map (·.module)
+
+def checked {α : Type} : Except String α → IO α
+  | .ok x => pure x
+  | .error e => throw (IO.userError e)
+
+def headers : IO Unit := do
+  let line ← (← IO.getStdin).getLine
+  let rows ← checked ((Json.parse line).bind Json.getObj?)
+  let mut result : List (String × Json) := []
+  for (name, value) in rows.toList do
+    let source ← checked value.getStr?
+    let imports ← explicitImports source name
+    result := (name, toJson (imports.map Name.toString)) :: result
+  IO.println (Json.compress (Json.mkObj result))
+
+def workspace (output : String) : IO Unit := do
   let root ← IO.currentDir
   let (elan?, lean?, lake?) ← Lake.findInstall?
   let some lean := lean?
@@ -73,14 +94,7 @@ def main (args : List String) : IO Unit := do
     let key := (mod.lib.name, mod.name)
     unless seen.contains key do
       seen := seen.insert key
-      let source ← IO.FS.readFile mod.leanFile
-      let (header, _, messages) ← Lean.Parser.parseHeader
-        (Lean.Parser.mkInputContext source mod.leanFile.toString)
-      if messages.hasErrors then
-        for msg in messages.toList do
-          IO.eprintln (← msg.toString)
-        throw (IO.userError s!"invalid Lean import header: {mod.name}")
-      let imports := (Lean.Elab.HeaderSyntax.imports header (includeInit := false)).map (·.module)
+      let imports ← explicitImports (← IO.FS.readFile mod.leanFile) mod.leanFile.toString
       modules := modules.push (moduleRow mod imports)
       for name in imports do
         if let some dep := ws.findModule? name then
@@ -90,3 +104,9 @@ def main (args : List String) : IO Unit := do
     ("libraries", toJson libraries),
     ("modules", toJson modules)
   ]) ++ "\n")
+
+def main (args : List String) : IO Unit := do
+  match args with
+  | ["headers"] => headers
+  | [output] => workspace output
+  | _ => throw (IO.userError "usage: LakeWorkspace.lean OUTPUT | headers")
