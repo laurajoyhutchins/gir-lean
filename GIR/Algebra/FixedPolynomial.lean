@@ -1,6 +1,7 @@
 import GIR.Algebra.DegreeBounds
 import GIR.Algebra.Evaluation
 import Mathlib.Algebra.Group.Basic
+import Mathlib.Algebra.Group.Hom.Defs
 
 /-! Fixed-width semantic polynomial algebra. The runtime still uses the
 existing sparse lists. Width is carried by the type, while equality remains
@@ -13,7 +14,7 @@ abbrev SizedPoly (u : Nat) := { p : Poly // WidthOK u p }
 /-- The width-indexed part of the existing coefficient quotient.
 Membership asks for a width-correct representative, not for every raw
 representative to have the same storage shape. -/
-def FixedPolynomial (u : Nat) :=
+abbrev FixedPolynomial (u : Nat) :=
   { q : CoefficientClass // ∃ p : Poly, WidthOK u p ∧ coefficientClass p = q }
 
 namespace FixedPolynomial
@@ -79,22 +80,24 @@ private theorem observe_on_support (p : Poly) (f g : Exponent → Int)
   rw [h (e,c) ht]
 
 /-- The unit law is valid precisely on the fixed-width domain. -/
-theorem raw_one_mul (p : Poly) (hp : WidthOK u p) :
-    PolyEq (mul (scalar u 1) p) p := by
-  intro w
-  rw [observe_mul, observe_scalar, Int.one_mul]
-  apply observe_on_support
-  intro t ht
-  rw [zip_zero t.1 u (hp t ht)]
-
-theorem raw_negOne_mul (p : Poly) (hp : WidthOK u p) :
-    PolyEq (mul (scalar u (-1)) p) (neg p) := by
-  intro w
-  rw [observe_mul, observe_scalar, observe_neg, Int.neg_mul, Int.one_mul]
+theorem raw_scalar_mul_observe (p : Poly) (hp : WidthOK u p)
+    (z : Int) (w : Exponent → Int) :
+    observe w (mul (scalar u z) p) = z * observe w p := by
+  rw [observe_mul, observe_scalar]
   congr 1
   apply observe_on_support
   intro t ht
   rw [zip_zero t.1 u (hp t ht)]
+
+theorem raw_one_mul (p : Poly) (hp : WidthOK u p) :
+    PolyEq (mul (scalar u 1) p) p := by
+  intro w
+  rw [raw_scalar_mul_observe p hp, Int.one_mul]
+
+theorem raw_negOne_mul (p : Poly) (hp : WidthOK u p) :
+    PolyEq (mul (scalar u (-1)) p) (neg p) := by
+  intro w
+  rw [raw_scalar_mul_observe p hp, observe_neg, Int.neg_mul, Int.one_mul]
 
 private theorem multiply_assoc (p q r : FixedPolynomial u) :
     multiply (multiply p q) r = multiply p (multiply q r) := by
@@ -176,6 +179,7 @@ theorem evaluateOne_add (p q : FixedPolynomial u) :
 theorem evaluateOne_neg (p : FixedPolynomial u) :
     evaluateOne (-p) = -evaluateOne p := classAtOne_neg p.val
 
+#print axioms raw_scalar_mul_observe
 #print axioms raw_one_mul
 #print axioms raw_negOne_mul
 #print axioms forget_injective
