@@ -30,8 +30,8 @@ theorem denseCounter_exact_subexponential_split (C : Nat) :
   -- Bound the preparation input by a polynomial in the original leaf input.
   let K' := K*(b+2)^d
   let d' := b*d
-  let A := t*(K'+1)^t+s*(K'+1)^s
-  let D := d'*(t+s)
+  let A := max (t*(K'+1)^t) (s*(K'+1)^s)
+  let D := d'*max t s
   refine ⟨A,D,fun n => t*H n,fun n => s*H n,
     sublinearExponent_mul t hH,sublinearExponent_mul s hH,?_⟩
   intro x hAdmitted
@@ -76,14 +76,14 @@ theorem denseCounter_exact_subexponential_split (C : Nat) :
       ((hsize x).trans (hb (size x))) le_rfl
   have htime := (ht E).trans (polynomial_envelope K' d' t (size x) (H n) E hE)
   have hspace := (hs E).trans (polynomial_envelope K' d' s (size x) (H n) E hE)
-  have htD : d'*t ≤ D := Nat.mul_le_mul_left _ (by omega)
-  have hsD : d'*s ≤ D := Nat.mul_le_mul_left _ (by omega)
+  have htD : d'*t ≤ D := Nat.mul_le_mul_left _ (Nat.le_max_left _ _)
+  have hsD : d'*s ≤ D := Nat.mul_le_mul_left _ (Nat.le_max_right _ _)
   refine ⟨PolyTDenseTraversal.preparedTimeBound E,F E,hrun',?_,?_⟩
   · exact htime.trans (Nat.mul_le_mul_right _ (Nat.mul_le_mul
-      (show t*(K'+1)^t ≤ A from Nat.le_add_right _ _)
+      (show t*(K'+1)^t ≤ A from Nat.le_max_left _ _)
       (Nat.pow_le_pow_right (by omega) htD)))
   · exact hspace.trans (Nat.mul_le_mul_right _ (Nat.mul_le_mul
-      (show s*(K'+1)^s ≤ A from Nat.le_add_left _ _)
+      (show s*(K'+1)^s ≤ A from Nat.le_max_right _ _)
       (Nat.pow_le_pow_right (by omega) hsD)))
 
 /-- Compatibility interface: the same run with a common exponent. -/
