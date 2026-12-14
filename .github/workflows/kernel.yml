@@ -38,6 +38,29 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Export exact draft source snapshot
+        if: github.event_name == 'pull_request' && github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$PR_HEAD" =~ ^[0-9a-f]{40}$ ]]
+          out="$RUNNER_TEMP/gir-source-snapshot"
+          mkdir -p "$out"
+          git rev-parse "$PR_HEAD" > "$out/commit.txt"
+          git rev-parse "$PR_HEAD^{tree}" > "$out/tree.txt"
+          git ls-tree -r -z "$PR_HEAD" > "$out/tree.entries"
+          git archive --format=tar.gz --output="$out/source.tar.gz" "$PR_HEAD"
+          (cd "$out" && sha256sum source.tar.gz tree.entries > SHA256SUMS)
+      - name: Publish draft source snapshot for local verification
+        if: github.event_name == 'pull_request' && github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gir-source-snapshot-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/gir-source-snapshot/
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
       - name: Load operational configuration
         id: config
         run: PYTHONPATH=scripts python3 -m girtools.config --github-output
