@@ -2,7 +2,7 @@
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from graphlib import TopologicalSorter
 from .project import imports as parse_imports
-from .graph import reachable, topological_order, critical_path_weights
+from .graph import reachable, topological_order, critical_path_weights, reverse_graph
 import argparse
 import json
 import sys
@@ -36,6 +36,59 @@ def build_timings(path):
     for name, minutes, value, unit in pattern.findall(Path(path).read_text()):
         result[name] = max(0.001, 60 * int(minutes or 0) + float(value) / (1000 if unit == "ms" else 1))
     return result
+
+
+def lake_build_profile(graph, durations, wall_seconds, workers):
+    """Observed local compilation work; unreported jobs are unknown, not cache hits."""
+    local = {name: durations[name] for name in sorted(graph) if name in durations}
+    other = {name: durations[name] for name in sorted(durations) if name not in graph}
+    weights = {name: local.get(name, 0.0) for name in graph}
+    scores = critical_path_weights(graph, weights)
+    consumers = reverse_graph(graph)
+    path = []
+    if local:
+        name = min(graph, key=lambda n: (-scores[n], n))
+        while True:
+            path.append(name)
+            if not consumers[name]:
+                break
+            name = min(consumers[name], key=lambda n: (-scores[n], n))
+    work = sum(local.values())
+    span = max(scores.values(), default=0.0)
+    return {
+        "wall_seconds": round(wall_seconds, 6),
+        "cpu_capacity": workers,
+        "local_modules": len(graph),
+        "timed_local_modules": len(local),
+        "untimed_local_modules": sorted(set(graph) - local.keys()),
+        "local_module_seconds": local,
+        "other_job_seconds": other,
+        "observed_local_work_seconds": round(work, 6),
+        "observed_local_path_seconds": round(span, 6),
+        "observed_local_path": path,
+        "observed_work_per_cpu_seconds": round(work / workers, 6),
+    }
+
+
+def write_lake_build_profile(graph, durations, elapsed, cpus, output):
+    profile = lake_build_profile(graph, durations, elapsed, cpus)
+    output.write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
+    print(f"Lake build: {elapsed:.2f}s wall; "
+          f"{profile['timed_local_modules']}/{len(graph)} local modules timed; "
+          f"{profile['observed_local_path_seconds']:.2f}s observed local critical path",
+          flush=True)
+    if os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+            summary.write("\n### Standalone Lake compilation\n\n"
+                          f"Wall: **{elapsed:.2f}s**. "
+                          f"Timed local modules: **{len(durations.keys() & graph.keys())}/{len(graph)}**. "
+                          f"Observed local critical path: **{profile['observed_local_path_seconds']:.2f}s**. "
+                          "Untimed modules are unknown, not presumed cache hits.\n\n"
+                          "| Slowest observed local modules | Seconds |\n| --- | ---: |\n")
+            for name, seconds in sorted(profile["local_module_seconds"].items(),
+                                        key=lambda item: (-item[1], item[0]))[:10]:
+                summary.write(f"| `{name}` | {seconds:.3f} |\n")
+    return profile
 
 
 def replay_graph(graph, check, jobs, durations=None, *, resources=None):
@@ -195,9 +248,16 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
         with tempfile.TemporaryDirectory(prefix="lean-package-") as tmp:
             logs = (args.log_dir or Path(tmp)).resolve()
             build_log = logs / getattr(adapter, "build_log_name", "lean-build.log")
+            build_started = time.monotonic()
             compile_targets(adapter.targets(), build_log, root=root)
+            build_elapsed = time.monotonic() - build_started
             adapter.validate_package(build_log)
             durations = build_timings(build_log)
+            try:
+                write_lake_build_profile(graph, durations, build_elapsed, cpus,
+                                         logs / "lake-build-profile.json")
+            except (OSError, ValueError) as exc:
+                print(f"Advisory Lake profile unavailable: {exc}", flush=True)
         trace.add(digest(["package-acceptance", manifest.tool_key, manifest.source_key]),
                   kind="obligation", name="package-acceptance")
     mark("package_acceptance")
