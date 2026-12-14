@@ -72,18 +72,13 @@ evidence nor executes benchmarks. Example review:
 
 ```json
 {
-  "schema": 3,
-  "kind": "resource-review",
-  "subject": {
-    "base_revision": "<base commit>",
-    "candidate_revision": "<candidate commit>",
-    "comparison_scope": "same contract, same fixed cost model"
-  },
-  "evidence": {
-    "axes": {
-      "algorithm_time": {"relation": "unknown"},
-      "algorithm_space": {"relation": "unknown"}
-    }
+  "schema": 1,
+  "base_revision": "<base commit>",
+  "candidate_revision": "<candidate commit>",
+  "comparison_scope": "same contract, same fixed cost model",
+  "axes": {
+    "algorithm_time": {"relation": "unknown"},
+    "algorithm_space": {"relation": "unknown"}
   }
 }
 ```

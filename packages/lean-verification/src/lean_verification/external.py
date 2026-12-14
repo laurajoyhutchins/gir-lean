@@ -15,7 +15,6 @@ from .resources import lake_command
 
 from .build import observe_dependencies, validate_dependency
 from .replay_cache import digest, file_hash, atomic_json, encode_record, decode_record
-from .certificates import decode_json
 RECEIPT = ".lean-verification-preparation.json"
 
 
@@ -99,7 +98,7 @@ def context(root, observations):
         inputs[lock.name] = file_hash(lock)
     engine = Path(__file__).resolve().parent
     inputs.update({"verifier:" + name: file_hash(engine / name) for name in
-                   ("external.py", "build.py", "replay_cache.py", "certificates.py")})
+                   ("external.py", "build.py", "replay_cache.py")})
     versions = {name: subprocess.check_output([name, "--version"], cwd=root, text=True)
                 for name in ("lean", "lake")}
     return digest({"files": inputs, "packages": observations, "versions": versions,
@@ -113,13 +112,10 @@ def read_receipt(path):
     try:
         if path.is_symlink():
             return None
-        record = decode_json(path.read_bytes())
-        if not isinstance(record, dict) or not isinstance(record.get("evidence"), dict):
+        record = json.loads(path.read_text())
+        if not isinstance(record, dict) or not isinstance(record.get("data"), dict):
             return None
-        payload = record["evidence"].get("data")
-        if not isinstance(payload, dict):
-            return None
-        identity = digest(["external-preparation", payload.get("context")])
+        identity = digest(["external-preparation", record["data"].get("context")])
         data = decode_record(record, identity, "preparation", "external")
         if (not isinstance(data, dict)
                 or not isinstance(data.get("context"), str)

@@ -214,13 +214,13 @@ class LiveVerifier:
         with log.open("w", encoding="utf-8") as stream:
             subprocess.run(command, cwd=self.workspace, env=env, stdout=stream,
                            stderr=subprocess.STDOUT, check=True)
-        from lean_verification.certificates import decode_json
-        from .complexity import replay_profile
-        evidence = replay_profile(decode_json(output.read_bytes()), revision)
+        profile = json.loads(output.read_text())
+        if profile.get("revision") != revision:
+            raise ValueError("complexity output does not bind the verified snapshot")
         checked = capture(self.workspace, snapshot.environment)
         if checked.manifest != snapshot.manifest:
             raise ValueError("private verification sources changed")
-        return evidence["verification"]
+        return profile.get("verification", {})
 
     def evidence_current(self, state):
         if state.get("phase") != "qualified":

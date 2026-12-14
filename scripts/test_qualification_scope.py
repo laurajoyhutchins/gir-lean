@@ -7,7 +7,6 @@ import json
 import io
 import zipfile
 from girtools import policy, receipts, gate, config
-from lean_verification import certificates
 from girtools.policy import classify, execution_part, requires_kernel, inspection_required
 
 def decision(paths, before="", after=""):
@@ -162,24 +161,11 @@ class ReceiptTests(unittest.TestCase):
                     "event": "pull_request", "head_sha": self.head,
                     "head_repository": {"full_name": "example/repo"},
                     "status": "completed", "conclusion": "success"}
-        self.receipt = certificates.certificate("qualification",
-            dict(commit="d"*40, base=self.base, head=self.head, tree=self.tree),
-            dict(mode="focused", run_id=12, attempt=1))
+        self.receipt = {"schema": 2, "mode": "focused", "run_id": 12, "attempt": 1,
+                        "commit": "d"*40, "base": self.base, "head": self.head, "tree": self.tree}
         self.jobs = [{"name": "kernel", "status": "completed", "conclusion": "skipped"},
                      {"name": "incremental", "status": "completed", "conclusion": "success"},
                      {"name": "GIR verification", "status": "completed", "conclusion": "success"}]
-
-    def changed(self, **fields):
-        record = {**self.receipt, "subject": dict(self.receipt["subject"]),
-                  "evidence": dict(self.receipt["evidence"])}
-        for key, value in fields.items():
-            if key in record["subject"]:
-                record["subject"][key] = value
-            elif key in record["evidence"]:
-                record["evidence"][key] = value
-            else:
-                record[key] = value
-        return record
 
     def matches(self, receipt=None, run=None, jobs=None, required="focused"):
         return receipts.matches(self.receipt if receipt is None else receipt,
@@ -198,7 +184,7 @@ class ReceiptTests(unittest.TestCase):
         self.assertFalse(self.matches(required="full"))
         for key, wrong in [("tree", "e"*40), ("base", "e"*40), ("head", "e"*40),
                            ("schema", 1), ("commit", ""), ("attempt", 2), ("run_id", 99)]:
-            self.assertFalse(self.matches(receipt=self.changed(**{key: wrong})))
+            self.assertFalse(self.matches(receipt={**self.receipt, key: wrong}))
         for key, wrong in [("path", ".github/workflows/complexity-focused.yml"),
                            ("event", "push"), ("conclusion", "failure"),
                            ("status", "in_progress")]:
@@ -209,12 +195,12 @@ class ReceiptTests(unittest.TestCase):
                                                 for k, j in enumerate(self.jobs)]))
         full_jobs = [{**j, "conclusion": ("success" if j["name"] == "kernel" else "skipped")}
                      if j["name"] != "GIR verification" else j for j in self.jobs]
-        self.assertTrue(self.matches(receipt=self.changed(mode="full"),
+        self.assertTrue(self.matches(receipt={**self.receipt, "mode": "full"},
                                      jobs=full_jobs, required="full"))
 
     def test_emission_uses_stable_name_and_metadata(self):
-        for schema, attempt in ((certificates.SCHEMA, 1), (certificates.SCHEMA, 2),
-                                (certificates.SCHEMA + 1, 1)):
+        for schema, attempt in ((receipts.SCHEMA, 1), (receipts.SCHEMA, 2),
+                                (receipts.SCHEMA + 1, 1)):
             with self.subTest(schema=schema, attempt=attempt), TemporaryDirectory() as tmp:
                 output = Path(tmp) / "qualification.json"
                 actions_output = Path(tmp) / "github-output"
@@ -223,22 +209,20 @@ class ReceiptTests(unittest.TestCase):
                                               "GITHUB_RUN_ATTEMPT": str(attempt),
                                               "GITHUB_OUTPUT": str(actions_output)}), \
                      patch("sys.argv", ["receipts", "focused", "--out", str(output)]), \
-                     patch.object(certificates, "SCHEMA", schema), \
+                     patch.object(receipts, "SCHEMA", schema), \
                      patch.object(receipts, "git", side_effect=[
-                         self.receipt["subject"]["commit"] + " " + self.base + " " + self.head, self.tree]):
+                         self.receipt["commit"] + " " + self.base + " " + self.head, self.tree]):
                     receipts.main()
                 self.assertEqual(json.loads(output.read_text()),
-                                 self.changed(schema=schema, attempt=attempt))
+                                 {**self.receipt, "schema": schema, "attempt": attempt})
                 self.assertEqual(actions_output.read_text(), "artifact_name=gir-qualification\n")
 
     def test_archive(self):
         self.assertEqual(receipts.decode_receipt(self.archive()), self.receipt)
         for blob in [self.archive(name="../qualification.json"),
-                     self.archive(self.changed(schema=1)),
+                     self.archive({**self.receipt, "schema": 1}),
                      self.archive({"oversize": "x"*9000}),
-                     self.archive([]), self.archive({**self.receipt, "extra": True}),
-                     self.archive(self.changed(schema=2)),
-                     self.archive(self.changed(kind="module"))]:
+                     self.archive([]), self.archive({**self.receipt, "extra": True})]:
             with self.assertRaises(ValueError):
                 receipts.decode_receipt(blob)
 
@@ -271,14 +255,14 @@ class ReceiptTests(unittest.TestCase):
         listing = json.dumps({"workflow_runs": [self.run]}).encode()
         self.assertIsNone(self.lookup([listing, self.artifacts("unrelated-artifact")]))
         self.assertIsNone(self.lookup([listing, self.artifacts(),
-                                       self.archive(self.changed(schema=1))]))
+                                       self.archive({**self.receipt, "schema": 1})]))
 
     def test_stale_attempt_under_canonical_name_is_rejected(self):
         run = {**self.run, "run_attempt": 2}
         listing = json.dumps({"workflow_runs": [run]}).encode()
         jobs = json.dumps({"jobs": self.jobs}).encode()
         self.assertIsNone(self.lookup([listing, self.artifacts(), self.archive(), jobs]))
-        current = self.changed(attempt=2)
+        current = {**self.receipt, "attempt": 2}
         self.assertEqual(self.lookup([listing, self.artifacts(), self.archive(current), jobs]), current)
 
     def test_branch_update_receipt_requires_exact_parent_and_tree(self):

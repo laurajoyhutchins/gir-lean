@@ -209,7 +209,7 @@ def main():
         from .receipts import find_merge_receipt
         receipt = find_merge_receipt(args.base, args.head, mode)
         if receipt:
-            print(f"Reusing {receipt['evidence']['mode']} qualification from run {receipt['evidence']['run_id']}")
+            print(f"Reusing {receipt['mode']} qualification from run {receipt['run_id']}")
             mode = "reused"
         else:
             # A direct push, squash, changed merge tree or missing evidence is
@@ -219,7 +219,7 @@ def main():
         from .receipts import find_pr_update_receipt
         receipt = find_pr_update_receipt(args.base, args.head, mode)
         if receipt:
-            print(f"Reusing exact branch-update qualification from run {receipt['evidence']['run_id']}")
+            print(f"Reusing exact branch-update qualification from run {receipt['run_id']}")
             mode = "reused-pr"
     needed = mode in {"focused", "full"}
     value = "true" if needed else "false"
@@ -231,7 +231,7 @@ def main():
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
             out.write(f"qualification_mode={mode}\nkernel_required={value}\ninspection_required={reports}\n")
             if mode in {"reused", "reused-pr"}:
-                out.write(f"receipt_run_id={receipt['evidence']['run_id']}\nreceipt_attempt={receipt['evidence']['attempt']}\n")
+                out.write(f"receipt_run_id={receipt['run_id']}\nreceipt_attempt={receipt['attempt']}\n")
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
             out.write(f"Qualification mode: **{mode}**.\n")

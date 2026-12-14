@@ -67,7 +67,7 @@ class GenericIntegration(unittest.TestCase):
                     self.assertNotEqual(result.returncode, 0)
                     self.assertFalse(output.exists())
                     return
-                return json.loads(output.read_text())["evidence"]["verification"]
+                return json.loads(output.read_text())["verification"]
             cold = qualify("cold")
             self.assertEqual((cold["fresh_modules"], cold["reused_modules"]), (3, 0))
             warm = qualify("warm")

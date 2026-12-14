@@ -45,14 +45,3 @@ an IO obligation. CI compares these operations with the Python reference.
 The Python host still owns input capture, hashing, Lake/process orchestration,
 artifact storage, scheduler and live watch. Do not use the native planner as
 an independent end-to-end qualifier until those layers are migrated.
-
-### Certificate serialization
-
-The engine emits canonical `schema`, `kind`, `subject`, `evidence`
-envelopes. Module, auxiliary and external-preparation receipts validate their
-exact content identities and payload hashes. Old schemas are cache misses,
-not accepted by a compatibility reader. A generic verification report
-includes the existing checked qualification graph in
-`evidence.verification.certificate_graph`. Project adapters can emit their
-own informational report kinds using the same codec; these do not authorize
-cache reuse or hosted promotion.

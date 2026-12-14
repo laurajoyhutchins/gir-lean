@@ -2,13 +2,12 @@
 import unittest
 from unittest.mock import patch
 from girtools import complexity as c
-from lean_verification.certificates import certificate, SCHEMA
 
 
 def review(**axes):
-    return certificate("resource-review",
-                       {"base_revision": "base", "candidate_revision": "candidate",
-                        "comparison_scope": "test"}, {"axes": axes})
+    return {"schema": 1, "base_revision": "base",
+            "candidate_revision": "candidate", "comparison_scope": "test",
+            "axes": axes}
 
 
 def relation(value):
@@ -19,28 +18,28 @@ class ComplexityPolicyTests(unittest.TestCase):
     def test_higher_priority_improvement_dominates(self):
         r = c.compare(review(algorithm_time=relation("better"),
                              proof_time=relation("worse")))
-        self.assertEqual((r["evidence"]["decision"], r["evidence"]["decisive_axis"]),
+        self.assertEqual((r["decision"], r["decisive_axis"]),
                          ("improvement", "algorithm_time"))
-        self.assertFalse(r["evidence"]["evidence_verified"])
+        self.assertFalse(r["evidence_verified"])
 
     def test_regression_dominates(self):
         r = c.compare(review(algorithm_time=relation("worse"),
                              algorithm_space=relation("better")))
-        self.assertEqual(r["evidence"]["decision"], "regression")
+        self.assertEqual(r["decision"], "regression")
 
     def test_unknown_blocks_lower_axis(self):
         r = c.compare(review(proof_time=relation("better")))
-        self.assertEqual((r["evidence"]["decision"], r["evidence"]["decisive_axis"]),
+        self.assertEqual((r["decision"], r["decisive_axis"]),
                          ("unresolved", "algorithm_time"))
 
     def test_second_axis_after_equality(self):
         r = c.compare(review(algorithm_time=relation("equal"),
                              algorithm_space=relation("better")))
-        self.assertEqual(r["evidence"]["decisive_axis"], "algorithm_space")
+        self.assertEqual(r["decisive_axis"], "algorithm_space")
 
     def test_all_equal(self):
         self.assertEqual(c.compare(review(**{a: relation("equal") for a in c.AXES}))
-                         ["evidence"]["decision"], "equal")
+                         ["decision"], "equal")
 
     def test_requires_evidence(self):
         with self.assertRaises(ValueError):
@@ -54,13 +53,13 @@ class ComplexityPolicyTests(unittest.TestCase):
             return c.SOURCES[target.split(":", 1)[1]]
         with patch.object(c, "git", side_effect=fake_git):
             r = c.report("HEAD")
-        self.assertTrue(r["evidence"]["source_snapshot"]["anchors_match"])
-        self.assertEqual(r["evidence"]["symbolic_bound"]["status"], "source_snapshot_only")
-        self.assertTrue(all(a["measurement"] is None for a in r["evidence"]["axes"].values()))
+        self.assertTrue(r["source_snapshot"]["anchors_match"])
+        self.assertEqual(r["symbolic_bound"]["status"], "source_snapshot_only")
+        self.assertTrue(all(a["measurement"] is None for a in r["axes"].values()))
 
     def test_changed_anchors_mark_stale(self):
         with patch.object(c, "git", return_value="changed"):
-            bound = c.report("HEAD")["evidence"]["symbolic_bound"]
+            bound = c.report("HEAD")["symbolic_bound"]
             self.assertEqual(bound["status"], "stale")
             for key in ("typed_time", "typed_state_size", "compiled_time",
                         "compiled_space", "phase_profile_declaration"):
@@ -71,7 +70,7 @@ class ComplexityPolicyTests(unittest.TestCase):
             target = args[-1]
             return c.BASELINE if target.endswith("^{commit}") else c.SOURCES[target.split(":", 1)[1]]
         with patch.object(c, "git", side_effect=fake_git):
-            bound = c.report("HEAD")["evidence"]["symbolic_bound"]
+            bound = c.report("HEAD")["symbolic_bound"]
         self.assertEqual(bound["space_kind"], "time_derived_stack_cells")
         self.assertIsNone(bound["independent_compiled_space"])
         self.assertIsNone(bound["constants"])
@@ -94,9 +93,9 @@ class ComplexityPolicyTests(unittest.TestCase):
              patch.object(c.subprocess, "check_output",
                           return_value="GIR_PREPARED_RESOURCE 17 3 2"):
             result = c.derive_prepared()
-        self.assertEqual(result["evidence"]["degree"], 3)
-        self.assertEqual(result["subject"]["revision"], "abc")
-        self.assertEqual(result["evidence"]["typed_space"]["status"],
+        self.assertEqual(result["degree"], 3)
+        self.assertEqual(result["revision"], "abc")
+        self.assertEqual(result["typed_space"]["status"],
                          "existential_witness_not_extracted")
         build.assert_called_once()
 
@@ -123,11 +122,8 @@ class ComplexityPolicyTests(unittest.TestCase):
              patch.object(c.subprocess, "check_output",
                           return_value="GIR_PREPARED_RESOURCE 17 3 2") as query:
             result = c.replay_prepared(env, "abc", {c.PREPARED_MODULE: "key"}, 1, 5)
-        self.assertEqual(result["evidence"]["verification"], {"module_key": "key", "fresh_modules": 1,
+        self.assertEqual(result["verification"], {"module_key": "key", "fresh_modules": 1,
                                                   "reused_modules": 5})
-        self.assertEqual(c.replay_profile(result, "abc"), result["evidence"])
-        with self.assertRaises(ValueError):
-            c.replay_profile(result, "wrong-revision")
         self.assertEqual(query.call_args.args[0][0], "lean")
         self.assertEqual(query.call_args.kwargs["env"], env)
         build.assert_not_called()
@@ -158,8 +154,8 @@ class ComplexityPolicyTests(unittest.TestCase):
                 self.assertEqual(mode, "fresh")
                 second, mode = run("second")
                 self.assertEqual(mode, "reused")
-                self.assertEqual(second["subject"]["revision"], "second")
-                self.assertEqual(second["evidence"]["degree"], first["evidence"]["degree"])
+                self.assertEqual(second["revision"], "second")
+                self.assertEqual(second["degree"], first["degree"])
                 self.assertEqual(query.call_count, 1)
                 obj.write_bytes(b"changed checked object")
                 self.assertEqual(run("third")[1], "fresh")
@@ -171,36 +167,6 @@ class ComplexityPolicyTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 c.replay_prepared({}, "abc", {}, 0, 0)
             query.assert_not_called()
-
-    def test_reports_are_informational_and_old_reviews_rejected(self):
-        from girtools.receipts import valid_receipt
-        profile = c.prepared_report("rev", {"coefficient": 2, "degree": 3}, "local")
-        self.assertEqual((profile["schema"], profile["kind"]), (SCHEMA, "resource-profile"))
-        self.assertFalse(valid_receipt(profile))
-        with self.assertRaises(ValueError):
-            c.compare({"schema": 1, "axes": {}})
-
-    def test_machine_probe_uses_existing_obligation_bank(self):
-        from unittest.mock import Mock
-        obligations = Mock()
-        obligations.run.side_effect = lambda name, roots, probe: probe()
-        from pathlib import Path
-        from tempfile import TemporaryDirectory
-        with TemporaryDirectory() as tmp, patch.object(c, "ROOT", Path(tmp)), \
-             patch.object(c, "query_machine_symbolic") as query:
-            evidence = {}
-            c.attach_machine_profile(evidence, {}, {c.MACHINE_MODULE: "key"}, obligations)
-            self.assertEqual(evidence["machine"]["status"], "concrete_envelope_not_in_catalog")
-            query.assert_not_called()
-            source = Path(tmp) / (c.MACHINE_MODULE.replace(".", "/") + ".lean")
-            source.parent.mkdir(parents=True)
-            source.write_text("theorem concreteCompiledTimeExponent_sublinear : True := trivial\n")
-            c.attach_machine_profile(evidence, {}, {c.MACHINE_MODULE: "key"}, obligations)
-        query.assert_called_once()
-        self.assertEqual(obligations.run.call_args.args[:2],
-                         ("machine-complexity", [c.MACHINE_MODULE]))
-        self.assertEqual(evidence["machine"]["module_key"], "key")
-        self.assertIsNone(evidence["machine"]["compiled_space"]["independent_workspace"])
 
 
 if __name__ == "__main__":

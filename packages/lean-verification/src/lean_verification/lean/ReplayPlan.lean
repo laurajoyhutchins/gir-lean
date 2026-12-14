@@ -172,10 +172,10 @@ structure Receipt where
 
 /-- Pure metadata validation. Payload bytes still require independent hashing
 and filesystem validation; this is deliberately not a proof of SHA-256. -/
-def validReceipt (expectedSchema : Nat) (r : Receipt) (key kind name : String)
+def validReceipt (r : Receipt) (key kind name : String)
     (required allowed : List String) : Bool :=
   let filenames := r.files.map Prod.fst
-  r.schema == expectedSchema && r.key == key && r.kind == kind && r.name == name &&
+  r.schema == 1 && r.key == key && r.kind == kind && r.name == name &&
   required.all (fun f => decide (f ∈ filenames)) &&
   filenames.all (fun f => decide (f ∈ allowed)) &&
   r.files.all (fun f => isDigest f.2)
@@ -193,16 +193,12 @@ private def readSteps (j : Json) : Except String (List Step) := do
 
 private def readReceipt (j : Json) : Except String Receipt := do
   let obj ← j.getObj?
-  unless obj.toList.length == 4 do throw "unexpected receipt fields"
+  unless obj.toList.length == 5 do throw "unexpected receipt fields"
   let schema ← (← j.getObjVal? "schema").getNat?
+  let key ← (← j.getObjVal? "key").getStr?
   let kind ← (← j.getObjVal? "kind").getStr?
-  let subject ← j.getObjVal? "subject"
-  let evidence ← j.getObjVal? "evidence"
-  unless (← subject.getObj?).toList.length == 2 do throw "unexpected subject fields"
-  unless (← evidence.getObj?).toList.length == 1 do throw "unexpected evidence fields"
-  let key ← (← subject.getObjVal? "key").getStr?
-  let name ← (← subject.getObjVal? "name").getStr?
-  let files ← (← evidence.getObjVal? "files").getObj?
+  let name ← (← j.getObjVal? "name").getStr?
+  let files ← (← j.getObjVal? "files").getObj?
   let entries ← files.toList.mapM fun (f, v) => do return (f, ← v.getStr?)
   return ⟨schema, key, kind, name, entries⟩
 
@@ -232,9 +228,6 @@ def dispatch (j : Json) : Except String Json := do
     let dirty := Std.HashSet.ofList (invalidate changed steps)
     return toJson (keys.filter (fun k => decide (k ∈ dirty)))
   | "receipt" =>
-    -- The host's canonical codec supplies the expected schema. The native
-    -- metadata check cannot itself authorize reuse of filesystem artifacts.
-    let expectedSchema ← (← j.getObjVal? "expected_schema").getNat?
     let key ← (← j.getObjVal? "key").getStr?
     let kind ← (← j.getObjVal? "kind").getStr?
     let name ← (← j.getObjVal? "name").getStr?
@@ -243,7 +236,7 @@ def dispatch (j : Json) : Except String Json := do
     let payload ← j.getObjVal? "meta"
     match readReceipt payload with
     | .error _ => return toJson false
-    | .ok r => return toJson (validReceipt expectedSchema r key kind name required allowed)
+    | .ok r => return toJson (validReceipt r key kind name required allowed)
   | _ => throw "unknown verification operation"
 
 def run : IO Unit := do

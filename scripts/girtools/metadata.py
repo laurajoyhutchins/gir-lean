@@ -4,7 +4,9 @@ import hashlib
 import json
 import os
 import re
-from lean_verification import certificates
+from lean_verification.evidence_metadata import MODULE_RECEIPT_SCHEMA, MODULE_RECEIPT_FILE
+
+QUALIFICATION_SCHEMA = 2
 CACHE_SCHEMAS = {"replay": 1, "lake": 2, "dependencies": 1, "release": 1}
 CACHE_NAMES = {"replay": "gir-replay", "lake": "gir-qualified-lake",
                "dependencies": "gir-deps", "release": "gir-lean"}
@@ -48,7 +50,7 @@ def hosted_keys(platform, compatibility, lake_inputs, replay_inputs, sources,
     common = {"platform": platform, "configuration": digest_value(compatibility)}
     lake = cache_prefix("lake", {**common, "execution": digest_value(lake_inputs)})
     replay = cache_prefix("replay", {**common, "execution": digest_value(replay_inputs),
-                                     "certificate_schema": certificates.SCHEMA})
+                                     "module_receipt_schema": MODULE_RECEIPT_SCHEMA})
     sources = digest_value(sources)
     bank = bank_name(attempt)
     return {"lake_key": lake + sources, "lake_prefix": lake,

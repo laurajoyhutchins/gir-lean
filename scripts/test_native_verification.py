@@ -11,7 +11,6 @@ PACKAGE = Path(__file__).resolve().parents[1] / "packages/lean-verification"
 sys.path.insert(0, str(PACKAGE / "src"))
 from lean_verification.graph import topological_order
 from lean_verification.replay_cache import valid_receipt, receipt
-from lean_verification.certificates import SCHEMA
 
 BIN = Path(os.environ.get("LEAN_VERIFICATION_NATIVE",
                           str(PACKAGE / ".lake/build/bin/lean-verification-plan")))
@@ -73,15 +72,13 @@ class NativeCore(unittest.TestCase):
     def test_receipt_metadata_differential(self):
         key = "0"*64
         good = receipt(key, "module", "A", {"A.olean": "a"*64})
-        cases = [good, {**good, "schema": SCHEMA - 1},
-                 {**good, "subject": {**good["subject"], "name": "B"}},
-                 {**good, "extra": None}, {**good, "evidence": {"files": {}}},
-                 {**good, "evidence": {"files": {"A.olean": "BAD"}}},
-                 {**good, "evidence": {"files": {"A.olean": "a"*64, "surplus": "b"*64}}},
-                 {**good, "kind": "qualification"}, {**good, "schema": True}, None]
+        cases = [good, {**good, "schema": 2}, {**good, "name": "B"},
+                 {**good, "extra": None}, {**good, "files": {}},
+                 {**good, "files": {"A.olean": "BAD"}},
+                 {**good, "files": {"A.olean": "a"*64, "surplus": "b"*64}},
+                 {**good, "schema": True}, None]
         for meta in cases:
-            request = {"operation": "receipt", "expected_schema": SCHEMA,
-                       "meta": meta, "key": key,
+            request = {"operation": "receipt", "meta": meta, "key": key,
                        "kind": "module", "name": "A", "required": ["A.olean"],
                        "allowed": ["A.olean", "A.ir"]}
             expected = valid_receipt(meta, key, "module", "A", {"A.olean"}, {"A.olean", "A.ir"})

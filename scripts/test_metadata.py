@@ -37,7 +37,7 @@ class MetadataTests(unittest.TestCase):
             changed = self.keys()
         self.assertEqual(base["lake_key"], changed["lake_key"])
         self.assertNotEqual(base["replay_prefix"], changed["replay_prefix"])
-        with patch.object(m.certificates, "SCHEMA", m.certificates.SCHEMA+1):
+        with patch.object(m, "MODULE_RECEIPT_SCHEMA", m.MODULE_RECEIPT_SCHEMA+1):
             self.assertNotEqual(base["replay_prefix"], self.keys()["replay_prefix"])
 
     def test_dependency_roots_and_invalid_metadata(self):

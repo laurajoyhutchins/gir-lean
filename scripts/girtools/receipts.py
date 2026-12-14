@@ -9,8 +9,9 @@ import subprocess
 import zipfile
 from .project import ROOT
 from .config import get
-from lean_verification.certificates import certificate, valid_shape, decode_json, json_bytes
-from .metadata import QUALIFICATION_NAME as RECEIPT_NAME, QUALIFICATION_FILE, bank_name
+
+from .metadata import (QUALIFICATION_SCHEMA as SCHEMA, QUALIFICATION_NAME as RECEIPT_NAME,
+                       QUALIFICATION_FILE, bank_name)
 WORKFLOW = "kernel.yml"
 JOBS = {"full": "kernel", "focused": "incremental"}
 GATE = "GIR verification"
@@ -24,31 +25,27 @@ def git(*args):
 
 def make_receipt(mode, run_id, attempt):
     commit, base, head = git("rev-list", "--parents", "-n", "1", "HEAD").split()
-    return certificate("qualification",
-                       dict(commit=commit, base=base, head=head,
-                            tree=git("rev-parse", "HEAD^{tree}")),
-                       dict(mode=mode, run_id=int(run_id), attempt=int(attempt)))
+    return {"schema": SCHEMA, "mode": mode, "run_id": int(run_id),
+            "attempt": int(attempt), "commit": commit,
+            "base": base, "head": head, "tree": git("rev-parse", "HEAD^{tree}")}
 
 
 def valid_receipt(receipt):
-    if not valid_shape(receipt, "qualification",
-                       {"commit", "base", "head", "tree"},
-                       {"mode", "run_id", "attempt"}):
-        return False
-    subject, evidence = receipt["subject"], receipt["evidence"]
-    return (isinstance(evidence["mode"], str) and evidence["mode"] in JOBS
-            and all(type(evidence[k]) is int and evidence[k] > 0
-                    for k in ("run_id", "attempt"))
-            and all(isinstance(v, str) and re.fullmatch(r"[0-9a-f]{40}", v)
-                    for v in subject.values()))
+    return (isinstance(receipt, dict)
+            and receipt.keys() == {"schema", "mode", "run_id", "attempt",
+                                   "commit", "base", "head", "tree"}
+            and type(receipt["schema"]) is int and receipt["schema"] == SCHEMA
+            and isinstance(receipt["mode"], str) and receipt["mode"] in JOBS
+            and all(type(receipt[k]) is int and receipt[k] > 0 for k in ("run_id", "attempt"))
+            and all(isinstance(receipt[k], str) and re.fullmatch(r"[0-9a-f]{40}", receipt[k])
+                    for k in ("commit", "base", "head", "tree")))
 
 
 def matches(receipt, run, jobs, base, head, tree, required):
     """Accept only the current workflow, exact tree, selected job and gate."""
     if not valid_receipt(receipt) or required not in JOBS:
         return False
-    subject, evidence = receipt["subject"], receipt["evidence"]
-    mode = evidence["mode"]
+    mode = receipt["mode"]
     other = JOBS["focused" if mode == "full" else "full"]
 
     def completed(name, conclusion):
@@ -62,11 +59,11 @@ def matches(receipt, run, jobs, base, head, tree, required):
             and run.get("head_sha") == head
             and run.get("status") == "completed"
             and run.get("conclusion") == "success"
-            and evidence["run_id"] == run.get("id")
-            and evidence["attempt"] == run.get("run_attempt")
-            and subject["base"] == base
-            and subject["head"] == head
-            and subject["tree"] == tree
+            and receipt["run_id"] == run.get("id")
+            and receipt["attempt"] == run.get("run_attempt")
+            and receipt["base"] == base
+            and receipt["head"] == head
+            and receipt["tree"] == tree
             and completed(JOBS[mode], "success")
             and completed(other, "skipped")
             and completed(GATE, "success"))
@@ -78,7 +75,7 @@ def decode_receipt(data):
             raise ValueError("unexpected receipt archive")
         if archive.getinfo(QUALIFICATION_FILE).file_size > 8192:
             raise ValueError("oversized receipt")
-        value = decode_json(archive.read(QUALIFICATION_FILE))
+        value = json.loads(archive.read(QUALIFICATION_FILE))
         if not valid_receipt(value):
             raise ValueError("invalid or obsolete qualification receipt")
         return value
@@ -113,7 +110,7 @@ def find_qualified_receipt(repo, head, tree, required, *, base=None, require_ban
                 try:
                     receipt = decode_receipt(api(repo, f"actions/artifacts/{item['id']}/zip"))
                     jobs = json.loads(api(repo, f"actions/runs/{rid}/attempts/{attempt}/jobs?per_page=100"))["jobs"]
-                    if matches(receipt, run, jobs, receipt["subject"]["base"] if base is None else base,
+                    if matches(receipt, run, jobs, receipt["base"] if base is None else base,
                                head, tree, required):
                         return receipt
                 except ERRORS as exc:
@@ -200,7 +197,7 @@ def main():
     receipt = make_receipt(args.mode, os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_RUN_ATTEMPT"])
     if not valid_receipt(receipt):
         raise SystemExit("Cannot emit invalid qualification receipt")
-    args.out.write_bytes(json_bytes(receipt))
+    args.out.write_text(json.dumps(receipt, sort_keys=True) + "\n")
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
             stream.write(f"artifact_name={RECEIPT_NAME}\n")
