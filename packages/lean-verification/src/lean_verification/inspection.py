@@ -13,7 +13,7 @@ def names(values):
     return "#[" + ", ".join("`" + n for n in values) + "]"
 
 
-def render(mode, imports, modules, roots=(), template=TEMPLATE):
+def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False):
     imports = list(dict.fromkeys(imports))
     names(imports)
     selected = names(sorted(modules))
@@ -24,7 +24,7 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE):
     elif mode == "statements":
         call = f"GIRInspect.auditStatements {selected}"
     elif mode == "consolidation":
-        call = f"GIRInspect.discoverConsolidation {selected}"
+        call = f"GIRInspect.discoverConsolidation {selected} {str(propose).lower()}"
     elif mode == "acceptance":
         if not roots:
             raise ValueError("Empty acceptance roots")
@@ -41,7 +41,16 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE):
         raise ValueError(f"Unknown inspection mode: {mode}")
     source = template.read_text()
     if mode == "consolidation":
-        source += "\n" + template.with_name("Consolidation.lean").read_text()
+        # Keep the archive modules verbatim. Their already satisfied imports
+        # are stripped only in the temporary combined inspector.
+        for name, dependency in (("AntiUnify.lean", "Lean"),
+                                 ("OpenAntiUnify.lean", "AntiUnify"),
+                                 ("DeclarationProposal.lean", "OpenAntiUnify")):
+            first, sep, rest = template.with_name(name).read_text(encoding="utf-8").partition("\n")
+            if not sep or first != f"import {dependency}":
+                raise ValueError("Unexpected optimizer module header: " + name)
+            source += "\n" + rest
+        source += "\n" + template.with_name("Consolidation.lean").read_text(encoding="utf-8")
     return ("".join(f"import {m}\n" for m in imports) +
             source +
             "\nset_option maxHeartbeats 0 in\n" +
@@ -49,7 +58,7 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE):
             f"run_cmd {call}\n")
 
 
-def discover(root, modules):
+def discover(root, modules, *, propose=False):
     """Run advisory discovery on all supplied, already compiled project modules."""
     import json
     import subprocess
@@ -59,7 +68,7 @@ def discover(root, modules):
     selected = sorted(set(modules))
     with tempfile.TemporaryDirectory(prefix="lean-consolidation-") as tmp:
         entry = Path(tmp) / "Discover.lean"
-        entry.write_text(render("consolidation", selected, selected), encoding="utf-8")
+        entry.write_text(render("consolidation", selected, selected, propose=propose), encoding="utf-8")
         result = subprocess.run([*lean_command(lake_env=True), str(entry)],
                                 cwd=root, text=True, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE)
@@ -70,7 +79,7 @@ def discover(root, modules):
         raise ValueError("Missing consolidation report")
     header, *groups = rows
     if (header.get("kind") != "consolidation-report" or not header.get("advisory")
-            or header.get("modules") != selected):
+            or header.get("modules") != selected or header.get("propose") != propose):
         raise ValueError("Invalid consolidation scope")
     for category, count in (("structural-match", "exactGroups"),
                             ("local-constant-shape", "shapeGroups")):
