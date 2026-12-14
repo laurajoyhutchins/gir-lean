@@ -88,6 +88,7 @@ theorem sum_single [BEq κ] [LawfulBEq κ] (ks : List κ) (a : κ) (v : β)
     · have hm' : a ∈ ks := by simpa [h] using hm
       simp [h,ih hh.2 hm',Std.LawfulLeftIdentity.left_id]
 
+omit [Std.Associative (fun x y : β => x + y)] [Std.Commutative (fun x y : β => x + y)] in
 /-- Eliminate a pair of finite enumerations with exactly one contributing
 pair. The hypothesis is on the enumerated domains, not on decoded values. -/
 theorem sum_pair_eq_single [DecidableEq α] [BEq α] [LawfulBEq α]
