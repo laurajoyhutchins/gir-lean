@@ -11,6 +11,6 @@ namespace Groundwork.NumberedPolyTWitness
 export PolyTWitness (and' or' not' xor' toNat' decide_eq_true decide_eq_false decide_and decide_or decide_not decide_eq decide_ne beq' bne')
 
 /-- Legacy spelling of the single equality witness class. -/
-abbrev NumberedEqT := EqTWitness
+abbrev NumberedEqT := PolyTWitness.EqTWitness
 
 end Groundwork.NumberedPolyTWitness
