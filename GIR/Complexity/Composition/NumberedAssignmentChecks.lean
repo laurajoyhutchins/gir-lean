@@ -1,7 +1,7 @@
 import GIR.Complexity.Composition.PolyTAssignmentCompiler
 import GIR.Complexity.Composition.PolyTWitnessDerived
 import GIR.Complexity.Composition.NumberedAssignmentClauses
-import GIR.Complexity.Composition.NumberedHintVector
+import GIR.Complexity.Geography.PolyTHintVector
 
 /-! Numbered counterparts of the existing compiler certificates. -/
 namespace GIR.Complexity.PolyTAssignmentFactors
