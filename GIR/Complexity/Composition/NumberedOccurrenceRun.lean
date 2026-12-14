@@ -35,11 +35,7 @@ def cycleData_numbered : NumberedPolyTWitness cycleData := by
   exact h.congr fun ids => by
     by_cases hs : ids.length < 2
     · simp [cycleData, hs]
-    · simp only [cycleData, if_neg hs]
-      apply List.map_congr_left
-      intro p _
-      cases p
-      rfl
+    · simp only [cycleData, ite_eq_right hs]
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
