@@ -4,6 +4,12 @@ from unittest.mock import patch
 from girtools import complexity as c
 
 
+RATE_OUTPUT = ("GIR_PREPARED_RESOURCE 17 3 2\n"
+               "GIR_RATE_COMPONENT 1000 3 11 200 300\n"
+               "GIR_RATE_COMPONENT 1000000 4 22 400 500\n"
+               "GIR_RATE_COMPONENT 1000000000 4 33 600 700\n")
+
+
 def review(**axes):
     return {"schema": 1, "base_revision": "base",
             "candidate_revision": "candidate", "comparison_scope": "test",
@@ -54,6 +60,8 @@ class ComplexityPolicyTests(unittest.TestCase):
         with patch.object(c, "git", side_effect=fake_git):
             r = c.report("HEAD")
         self.assertTrue(r["source_snapshot"]["anchors_match"])
+        self.assertEqual(r["effective_rate"]["compiled_time"], "(H(n)+c*G(n))/n")
+        self.assertIsNone(r["effective_rate"]["numeric_compiled_rate"])
         self.assertEqual(r["symbolic_bound"]["status"], "source_snapshot_only")
         self.assertTrue(all(a["measurement"] is None for a in r["axes"].values()))
 
@@ -76,6 +84,21 @@ class ComplexityPolicyTests(unittest.TestCase):
         self.assertIsNone(bound["constants"])
 
 
+    def test_effective_rate_samples(self):
+        samples = c.parse_rate_components(RATE_OUTPUT)
+        profile = c.effective_rate_profile(samples)
+        self.assertEqual(samples[0]["sparsification_visit_rate"],
+                         {"numerator": 11, "denominator": 1000})
+        self.assertIsNone(profile["compiled_time_rate"])
+        self.assertIsNone(profile["density_constant"])
+
+    def test_rate_samples_fail_closed(self):
+        for output in ("", RATE_OUTPUT + RATE_OUTPUT,
+                       RATE_OUTPUT.replace("1000 3", "1000 2"),
+                       RATE_OUTPUT.replace("1000 3 11", "1000 3 -11")):
+            with self.subTest(output=output), self.assertRaises(ValueError):
+                c.parse_rate_components(output)
+
     def test_parse_dynamic_lean_values(self):
         self.assertEqual(c.parse_prepared_profile(
             "noise\nGIR_PREPARED_RESOURCE 17 3 2\n"),
@@ -91,7 +114,7 @@ class ComplexityPolicyTests(unittest.TestCase):
         with patch.object(c, "git", side_effect=["", "abc", "", "abc"]), \
              patch.object(c.subprocess, "run") as build, \
              patch.object(c.subprocess, "check_output",
-                          return_value="GIR_PREPARED_RESOURCE 17 3 2"):
+                          return_value=RATE_OUTPUT):
             result = c.derive_prepared()
         self.assertEqual(result["degree"], 3)
         self.assertEqual(result["revision"], "abc")
@@ -110,7 +133,7 @@ class ComplexityPolicyTests(unittest.TestCase):
         with patch.object(c, "git", side_effect=["", "abc", "", "def"]), \
              patch.object(c.subprocess, "run"), \
              patch.object(c.subprocess, "check_output",
-                          return_value="GIR_PREPARED_RESOURCE 17 3 2"):
+                          return_value=RATE_OUTPUT):
             with self.assertRaises(ValueError):
                 c.derive_prepared()
 
@@ -120,8 +143,8 @@ class ComplexityPolicyTests(unittest.TestCase):
         with patch.object(c, "git", side_effect=["", "abc", "", "abc"]), \
              patch.object(c.subprocess, "run") as build, \
              patch.object(c.subprocess, "check_output",
-                          return_value="GIR_PREPARED_RESOURCE 17 3 2") as query:
-            result = c.replay_prepared(env, "abc", {c.PREPARED_MODULE: "key"}, 1, 5)
+                          return_value=RATE_OUTPUT) as query:
+            result = c.replay_prepared(env, "abc", {c.PREPARED_MODULE: "key", **{m: "rate-key" for m in c.RATE_MODULES}}, 1, 5)
         self.assertEqual(result["verification"], {"module_key": "key", "fresh_modules": 1,
                                                   "reused_modules": 5})
         self.assertEqual(query.call_args.args[0][0], "lean")
