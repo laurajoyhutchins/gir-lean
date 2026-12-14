@@ -60,8 +60,9 @@ class GenericIntegration(unittest.TestCase):
             commit()
             def qualify(label, mode="incremental", check=True):
                 output = root / ".lake" / (label + ".json")
+                options = ["--log-dir", str(root / ".lake" / label)] if mode == "full" else []
                 result = run(sys.executable, "-m", "lean_verification", "--root", str(root),
-                             mode, "--report", str(output), check=check, env=installed_env)
+                             mode, "--report", str(output), *options, check=check, env=installed_env)
                 print(label, result.stdout, flush=True)
                 if not check:
                     self.assertNotEqual(result.returncode, 0)
@@ -80,6 +81,11 @@ class GenericIntegration(unittest.TestCase):
             full = qualify("full", "full")
             self.assertEqual((full["fresh_modules"], full["reused_modules"]), (3, 0))
             self.assertEqual(full["coverage"]["reused"], 0)
+            comparison = json.loads((root / ".lake/full/lake-replay-comparison.json").read_text())
+            self.assertEqual(comparison["module_count"], 3)
+            self.assertEqual(comparison["counts"]["missing-primary"], 0)
+            self.assertEqual(sum(comparison["counts"].values()), 3)
+            self.assertEqual(comparison["lake_only_primary_artifacts"], [])
             write("Example/Basic.lean", "axiom bad : False\ndef f (n : Nat) := 1 + n\n")
             commit()
             qualify("bad-axiom", check=False)
