@@ -233,8 +233,8 @@ def dispatch (j : Json) : Except String Json := do
     let name ← (← j.getObjVal? "name").getStr?
     let required ← readList j "required"
     let allowed ← readList j "allowed"
-    let meta ← j.getObjVal? "meta"
-    match readReceipt meta with
+    let payload ← j.getObjVal? "meta"
+    match readReceipt payload with
     | .error _ => return toJson false
     | .ok r => return toJson (validReceipt r key kind name required allowed)
   | _ => throw "unknown verification operation"
