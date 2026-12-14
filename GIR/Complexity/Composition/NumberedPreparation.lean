@@ -1,6 +1,6 @@
 import GIR.Complexity.Geography.PolyTPreparationResources
 import GIR.Complexity.Composition.PolyTWitnessDerived
-import GIR.Complexity.Composition.NumberedHintKeys
+import GIR.Complexity.Geography.PolyTHintKeys
 import GIR.Complexity.Composition.NumberedScheduledWidth
 import GIR.Complexity.Composition.NumberedOccurrenceRun
 import GIR.Complexity.Composition.NumberedSlotAllocation
