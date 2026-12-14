@@ -3,13 +3,58 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
 from lean_verification.inspection import TEMPLATE
+from lean_verification import structural
 
 
 class StructuralScore(unittest.TestCase):
+    @unittest.skipUnless(sys.platform.startswith("linux"), "native plugin requires Linux")
+    def test_standard_compilation_observation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sysroot = subprocess.check_output(["lean", "--print-prefix"], text=True).strip()
+            env = dict(os.environ)
+            env.pop(structural.ENV, None)
+            options, reports = structural.prepare(root / "plugin", sysroot, env)
+            source = root / "A.lean"
+            source.write_text("namespace Demo.Foo\n theorem x (h : True ∧ True) : True := h.left\nend Demo.Foo\n")
+            subprocess.run(["lean", "-o", "plain.olean", "A.lean"], cwd=root, env=env, check=True)
+            observed_env = dict(env, **{structural.ENV: str(reports)})
+            subprocess.run(["lean", *options, "-o", "measured.olean", "A.lean"],
+                           cwd=root, env=observed_env, check=True)
+            self.assertEqual((root / "plain.olean").read_bytes(), (root / "measured.olean").read_bytes())
+            # A locally introduced parser extension must be understood by the
+            # live frontend; no fixed-parser replay is involved.
+            (root / "LocalSyntax.lean").write_text(
+                'syntax "fortyTwo" : term\nmacro_rules | `(fortyTwo) => `(42)\ndef x : Nat := fortyTwo\n')
+            subprocess.run(["lean", *options, "-o", "LocalSyntax.olean", "LocalSyntax.lean"],
+                           cwd=root, env=observed_env, check=True)
+            order = ["A", "LocalSyntax", "Cached"]
+            keys = dict.fromkeys(order, "test-key")
+            graph = {name: [] for name in order}
+            report = structural.collect(reports, order, order[:2], keys, graph, "test-environment")
+            self.assertFalse(report["complete"])
+            self.assertFalse(report["acceptance_evidence"])
+            self.assertEqual(report["heartbeats"], "unmeasured")
+            self.assertEqual(report["modules"]["Cached"]["status"], "reused-unmeasured")
+            self.assertNotIn("score", report["modules"]["Cached"])
+            self.assertEqual(report["measured_totals"]["tokens"], 38)
+            self.assertEqual(report["modules"]["A"]["score"]["parser_tokens"], 17)
+            with self.assertRaises(FileNotFoundError):
+                structural.collect(reports, order, order, keys, graph, "test-environment")
+            cache_only = structural.collect(None, order, [], keys, graph, "test-environment")
+            self.assertFalse(cache_only["complete"])
+            self.assertEqual(cache_only["measured_totals"]["commands"], 0)
+            (root / "Broken.lean").write_text("def broken : Nat := true\n")
+            failed = subprocess.run(["lean", *options, "-o", "Broken.olean", "Broken.lean"],
+                                    cwd=root, env=observed_env, capture_output=True, text=True)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertFalse((root / "Broken.olean").exists())
+
     def test_same_environment(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
