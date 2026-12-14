@@ -393,7 +393,7 @@ theorem preparedTimeBound_le (E : Nat) :
     unfold envelope
     nlinarith
   have hC : contractionTimeBound (envelope E) ≤ 3*(envelope E+1)^2 := by
-    unfold contractionTimeBound
+    unfold contractionTimeBound contractionTimeWithVisits
     nlinarith
   have hbase : contractionTimeBound (envelope E) ≤ 40368*(E+1)^4 := by
     calc
