@@ -589,7 +589,20 @@ elab "#audit_witnesses " ns:ident offset:num count:num : command => do
       let (status, detail) ← Core.withCurrHeartbeats do
         try return (← withNewMCtxDepth (auditOne index c), "")
         catch e => return ("failed", ← e.toMessageData.toString)
-      IO.println (Json.mkObj [("name", toJson n.toString), ("status", toJson status), ("detail", toJson detail)]).compress
+      let moduleName := (env.getModuleIdxFor? n).map fun idx => env.header.moduleNames[idx.toNat]!.toString
+      IO.println (Json.mkObj [("name", toJson n.toString), ("module", toJson moduleName),
+        ("status", toJson status), ("detail", toJson detail)]).compress
     IO.println (Json.mkObj [("total", toJson names.size), ("offset", toJson offset.getNat), ("count", toJson count.getNat)]).compress
+
+/-- Targeted regression for the same migration audit used by the report. -/
+elab "#assert_witness_synthesis " n:ident expected:str : command => do
+  Elab.Command.liftTermElabM do
+    let c ← getConstInfo n.getId
+    let index ← discoverWitnesses
+    let (status, detail) ← Core.withCurrHeartbeats do
+      try return (← withNewMCtxDepth (auditOne index c), "")
+      catch e => return ("failed", ← e.toMessageData.toString)
+    unless status == expected.getString do
+      throwError "witness synthesis audit: expected {expected.getString}, got {status}: {detail}"
 
 end GIR.NumberedCompiler
