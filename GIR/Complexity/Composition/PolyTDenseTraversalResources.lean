@@ -47,10 +47,10 @@ def cursorBudget (J C R : Nat) (b : Budget) : Budget :=
 
 def maskBudget (p : PreparedOutput) (b : Budget) : Budget :=
   cursorBudget (maskVisits p) (contextBudget p+size ((incidences p,p.2,[],true,true) : MaskControl))
-    (4*maskVisits p) b
+    (min (4*maskVisits p) (maskCursorBound (incidences p) p.2)) b
 def choiceBudget (p : PreparedOutput) (b : Budget) : Budget :=
   cursorBudget (adviceVisits p) (contextBudget p+size ((radices p,[],[],true,true) : ChoiceControl))
-    (5*adviceVisits p) b
+    (min (5*adviceVisits p) (choiceCursorBound (radices p))) b
 def axisBudget (p : PreparedOutput) (b : Budget) : Budget :=
   cursorBudget (width p) (contextBudget p+size (width p)) 0 b
 def totalBudget (p : PreparedOutput) (b : Budget) : Budget := choiceBudget p (axisBudget p (choiceBudget p (maskBudget p b)))
@@ -86,7 +86,7 @@ theorem mask_run (D : Contraction) (p : PreparedOutput) (v : ContractInput → I
   have hs := context_gamma p e he i hi g hg
   change size x ≤ contextBudget p at hs
   refine ⟨hr.mono le_rfl (by
-    change size x+size ((incidences p,p.2,[],true,true) : MaskControl)+4*maskVisits p+sumBudget (maskVisits p) b.bits+b.space+2 ≤ contextBudget p+size ((incidences p,p.2,[],true,true) : MaskControl)+4*maskVisits p+sumBudget (maskVisits p) b.bits+b.space+2
+    change size x+size ((incidences p,p.2,[],true,true) : MaskControl)+min (4*maskVisits p) (maskCursorBound (incidences p) p.2)+sumBudget (maskVisits p) b.bits+b.space+2 ≤ contextBudget p+size ((incidences p,p.2,[],true,true) : MaskControl)+min (4*maskVisits p) (maskCursorBound (incidences p) p.2)+sumBudget (maskVisits p) b.bits+b.space+2
     omega),?_⟩
   unfold maskValue
   rw [foldMasks_eq_boundedWeightMasks_foldl]
@@ -104,7 +104,7 @@ theorem gamma_run (D : Contraction) (p : PreparedOutput) (v : ContractInput → 
   have hs := context_axis p e he i hi
   change size x ≤ contextBudget p at hs
   refine ⟨hr.mono le_rfl (by
-    change size x+size ((radices p,[],[],true,true) : ChoiceControl)+5*adviceVisits p+sumBudget (adviceVisits p) mb.bits+mb.space+2 ≤ contextBudget p+size ((radices p,[],[],true,true) : ChoiceControl)+5*adviceVisits p+sumBudget (adviceVisits p) mb.bits+mb.space+2
+    change size x+size ((radices p,[],[],true,true) : ChoiceControl)+min (5*adviceVisits p) (choiceCursorBound (radices p))+sumBudget (adviceVisits p) mb.bits+mb.space+2 ≤ contextBudget p+size ((radices p,[],[],true,true) : ChoiceControl)+min (5*adviceVisits p) (choiceCursorBound (radices p))+sumBudget (adviceVisits p) mb.bits+mb.space+2
     omega),?_⟩
   unfold gammaValue
   rw [choice_fold]
@@ -134,7 +134,7 @@ theorem body_runs (D : Contraction) (p : PreparedOutput) (v : ContractInput → 
     (fun e he => (axis_run D p v b h e he).1) (fun e he => (axis_run D p v b h e he).2)
   have hs : size p ≤ contextBudget p := by unfold contextBudget; omega
   exact mapOut_runs (hr.mono le_rfl (by
-    change size p+size ((radices p,[],[],true,true) : ChoiceControl)+5*adviceVisits p+sumBudget (adviceVisits p) ab.bits+ab.space+2 ≤ contextBudget p+size ((radices p,[],[],true,true) : ChoiceControl)+5*adviceVisits p+sumBudget (adviceVisits p) ab.bits+ab.space+2
+    change size p+size ((radices p,[],[],true,true) : ChoiceControl)+min (5*adviceVisits p) (choiceCursorBound (radices p))+sumBudget (adviceVisits p) ab.bits+ab.space+2 ≤ contextBudget p+size ((radices p,[],[],true,true) : ChoiceControl)+min (5*adviceVisits p) (choiceCursorBound (radices p))+sumBudget (adviceVisits p) ab.bits+ab.space+2
     omega))
 
 theorem body_runs_exact (D : Contraction) (p : GIR.Geography.Prepared) (cap : Nat) (b : Budget)
