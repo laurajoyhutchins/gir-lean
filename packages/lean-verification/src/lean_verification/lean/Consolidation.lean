@@ -49,7 +49,7 @@ private def insertConsolidation (groups : Std.HashMap ConsolidationKey (Array Na
   groups.insert key ((groups.get? key).getD #[] |>.push name)
 
 private def emitConsolidation (env : Environment) (incoming : Std.HashMap Name Nat)
-    (category : String) (groups : Array (Array Name)) : CommandElabM Unit := do
+    (category : String) (groups : Array (Array Name)) (propose : Bool) : CommandElabM Unit := do
   for group in groups.qsort (fun a b => Name.lt a[0]! b[0]!) do
     let mut members : Array Json := #[]
     for name in group do
@@ -61,12 +61,18 @@ private def emitConsolidation (env : Environment) (incoming : Std.HashMap Name N
         ("kind", toJson (declarationKind c)),
         ("privateName", toJson (name.toString.startsWith "_private.")),
         ("directUsersInScope", toJson ((incoming.get? name).getD 0))])
+    let proposal ← if propose && category == "local-constant-shape" then
+      liftTermElabM do
+        try Levin.AntiUnify.proposeDeclarations group
+        catch ex => return Json.mkObj [
+          ("status", toJson "not-verified"), ("reason", toJson (← ex.toMessageData.toString))]
+      else pure Json.null
     IO.println (Json.mkObj [
-      ("kind", toJson category), ("members", toJson members)]).compress
+      ("kind", toJson category), ("members", toJson members), ("proposal", proposal)]).compress
 
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 4096 in
-def discoverConsolidation (modules : Array Name) : CommandElabM Unit := do
+def discoverConsolidation (modules : Array Name) (propose : Bool := false) : CommandElabM Unit := do
   let env ← getEnv
   for m in modules do
     unless env.header.moduleNames.contains m do
@@ -105,13 +111,13 @@ def discoverConsolidation (modules : Array Name) : CommandElabM Unit := do
     g.size > 1 && g.any (fun n => exactKeys.get? n != exactKeys.get? g[0]!))
   IO.println (Json.mkObj [
     ("kind", toJson "consolidation-report"),
-    ("advisory", toJson true),
+    ("advisory", toJson true), ("propose", toJson propose),
     ("modules", toJson (modules.map Name.toString)),
     ("visibleDeclarations", toJson names.size),
     ("eligibleDeclarations", toJson eligible),
     ("exactGroups", toJson exactGroups.size),
     ("shapeGroups", toJson shapeGroups.size)]).compress
-  emitConsolidation env incoming "structural-match" exactGroups
-  emitConsolidation env incoming "local-constant-shape" shapeGroups
+  emitConsolidation env incoming "structural-match" exactGroups propose
+  emitConsolidation env incoming "local-constant-shape" shapeGroups propose
 
 end GIRInspect
