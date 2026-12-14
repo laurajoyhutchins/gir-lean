@@ -38,3 +38,4 @@ import GIRTests.PackedInteger
 import GIRTests.PackedContraction
 import GIRTests.PackedScatter
 import GIRTests.PackedBlocks
+import GIR.Complexity.Polynomial.PolyTRows
