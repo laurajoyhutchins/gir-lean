@@ -290,13 +290,26 @@ Transitive dependencies, module imports, attributes, computability,
 source re-elaboration, and affected-module qualification still matter.
 The optimizer's v0.16 source ranking is lexicographic (selector-normalized
 structural units, unnormalized parser units, synchronous frontend heartbeats).
-The recovered selector-normalized counting core lives in
-`lean_verification.structural_normalized`. Its vocabulary hash and import
-header are explicit inputs rather than hardcoded Cayley values. Its `rank`
-uses the original lexicographic ordering; raw heartbeats are required, not
-estimated. The archived v0.16 baseline reproduces (782, 729, 164692138).
-Do not substitute expression-tree size or compare against old Levin scores.
-The generic scorer is not yet wired into a complete GIR source-rewrite
-qualification transaction. GIR still needs a fixed vocabulary, complete
-before/after parser and frontend measurements, and the existing qualification
-gate. No GIR ranking or automatic migration is claimed here.
+The selector-normalized counting core now folds Lean's native syntax in
+`lean/StructuralScore.lean`. It imports the baseline environment once and
+derives the lexical vocabulary from that environment; candidates must have
+the identical ordered imports, import flags and module mode. Commands are
+counted during parsing, with no intermediate syntax-tree or vocabulary
+export. Only aggregate measurements are serialized.
+
+From the target project's Lake environment:
+
+```sh
+lake env lean --run /path/to/StructuralScore.lean Baseline.lean Candidate.lean
+```
+
+This is a parse-only comparison: no fabricated heartbeat field and no
+claim that the candidates elaborate. It preserves the v0.16 normalization
+rules and defines the lexicographic rank with actual supplied frontend
+heartbeats. Compare only within the same pinned environment. Fixed-parser
+limitations (including syntax introduced by local commands) remain.
+The previous scorer reproduced the archived v0.16 baseline
+(782, 729, 164692138); the native scorer still needs a replay of the full
+archived Mathlib benchmark. GIR before/after frontend measurement and
+affected-module qualification remain outstanding. No alternative Python
+scoring implementation is retained.
