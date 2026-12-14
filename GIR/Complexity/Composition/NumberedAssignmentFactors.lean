@@ -2,7 +2,7 @@ import GIR.Complexity.Composition.PolyTAssignmentCompiler
 import GIR.Complexity.Composition.PolyTWitnessDerived
 import GIR.Complexity.Composition.NumberedContractionCompiler
 import GIR.Complexity.Composition.NumberedDenseProduct
-import GIR.Complexity.Composition.NumberedAdviceConstant
+import GIR.Complexity.Geography.PolyTAdviceConstant
 
 /-! Numbered counterparts of the existing compiler certificates. -/
 namespace GIR.Complexity.PolyTAssignmentFactors
