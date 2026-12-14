@@ -116,6 +116,11 @@ def compare_workspace_configuration(root, workspace, modules):
                 differences.append("source")
             if relative(row["source_root"]) != relative(module.source_root):
                 differences.append("source-root")
+            # Lean may insert implicit core imports; compare non-core names.
+            def noncore(names):
+                return sorted({n for n in names if n.split(".")[0] not in {"Init", "Lean", "Std", "Lake"}})
+            if noncore(row["imports"]) != noncore(module.imports):
+                differences.append("imports")
             def flag(key, value):
                 # Non-scalar values are outside the supported projection.
                 return "-D" + key + "=" + json.dumps(value, ensure_ascii=False)
@@ -138,7 +143,7 @@ def compare_workspace_configuration(root, workspace, modules):
         "different_modules": sorted(n for n, row in rows.items() if row["differences"]),
         "modules": rows,
         "limitations": [
-            "Lake globs do not describe all recursively imported modules.",
+            "Inventory follows root-package library globs and recursively resolved local imports; it is not a record of executed jobs.",
             "Configuration options are not an attestation of actual compiler invocations.",
             "Build-generated setup, CLI overrides, and native import dependencies are not compared.",
             "No acceptance decision depends on this report.",
