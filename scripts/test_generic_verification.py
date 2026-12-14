@@ -152,7 +152,8 @@ from pathlib import Path
 import sys
 from lean_verification.compiled import run_checker
 run_checker([sys.executable, "-c",
-             "import os, signal; print('diagnostic marker', flush=True); "
+             "import os, signal, resource; resource.setrlimit(resource.RLIMIT_CORE, (0, 0)); "
+             "print('diagnostic marker', flush=True); "
              "os.kill(os.getpid(), signal.SIGSEGV)"],
             cwd=Path.cwd(), env=os.environ)
 """, env=installed_env, check=False)
