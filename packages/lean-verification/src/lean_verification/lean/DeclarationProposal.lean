@@ -67,6 +67,24 @@ def proposeDeclarations (group : Array Name) : MetaM Json := do
       let wrapper ← mkLambdaFVars xs (mkAppN (Lean.mkConst candidate us) args[i]!)
       unless independent checked group #[wrapper] do
         throwError "replacement depends on an original or dependency budget exhausted"
+      let some original := env.find? group[i]! | throwError "missing original"
+      let replacementName := Name.num `_consolidationProbe.replacement i
+      if scratch.contains replacementName then throwError "probe name already exists"
+      let replacementType := original.type.instantiateLevelParams original.levelParams us
+      let replacement : Declaration ← match original with
+        | .thmInfo _ => pure (.thmDecl {
+            name := replacementName, levelParams := levels, type := replacementType, value := wrapper })
+        | .defnInfo _ => pure (.defnDecl {
+            name := replacementName, levelParams := levels, type := replacementType, value := wrapper,
+            hints := .abbrev, safety := .safe })
+        | _ => throwError "unsupported replacement kind"
+      let .ok next := scratch.addDeclCore 2000000 4096 replacement none
+        | throwError "kernel rejected replacement at original type"
+      let originalAxioms ← Lean.collectAxioms group[i]!
+      let replacementAxioms ← withEnv next do Lean.collectAxioms replacementName
+      unless replacementAxioms.all originalAxioms.contains do
+        throwError "replacement adds axiom dependencies"
+      scratch := next
       let lhs := Lean.mkConst group[i]! us
       let eqType ← withEnv scratch do mkEq lhs wrapper
       let proof ← mkEqRefl lhs
