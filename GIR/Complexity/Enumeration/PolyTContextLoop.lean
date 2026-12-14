@@ -85,6 +85,46 @@ theorem fold_add_len {δ : Type} (v : δ → Int) (xs : List δ) (z : Int) (B : 
 
 theorem size_int_le_len (z : Int) : size z ≤ len z := EncodedSize.size_le_len z
 
+/-- Absolute mass grows additively, even when signed summands cancel. -/
+private theorem fold_abs_le {δ : Type} (v : δ → Int) (xs : List δ)
+    (z : Int) (Q : Nat) (h : ∀ x ∈ xs, (v x).natAbs ≤ Q) :
+    (xs.foldl (fun a x => a+v x) z).natAbs ≤ z.natAbs+xs.length*Q := by
+  induction xs generalizing z with
+  | nil => simp
+  | cons x xs ih =>
+    have ha := Int.natAbs_add_le z (v x)
+    have hx := h x (by simp)
+    have ht := ih (z+v x) (fun y hy => h y (List.mem_cons_of_mem x hy))
+    simp only [List.foldl_cons,List.length_cons,Nat.succ_mul]
+    omega
+
+/-- Signed accumulation needs logarithmic additional magnitude bits,
+not one copy of the summand encoding per visit. This bounds every prefix
+by applying it to that prefix, without assuming nonnegative terms. -/
+theorem fold_add_len_log {δ : Type} (v : δ → Int) (xs : List δ)
+    (J B : Nat) (hJ : xs.length ≤ J) (hB : ∀ x ∈ xs, len (v x) ≤ B) :
+    len (xs.foldl (fun a x => a+v x) 0) ≤ 3*(B+Nat.size J+1)+5 := by
+  have hb : ∀ x ∈ xs, (v x).natAbs ≤ 2^B := by
+    intro x hx
+    have h := hB x hx
+    rw [len_int] at h
+    have hs : Nat.size (v x).natAbs ≤ B := by omega
+    exact (Nat.le_of_lt (Nat.size_le.mp hs))
+  have hm := fold_abs_le v xs 0 (2^B) hb
+  have hJpow : J < 2^(Nat.size J) := Nat.size_le.mp le_rfl
+  have hmass : (xs.foldl (fun a x => a+v x) 0).natAbs ≤ 2^(B+Nat.size J) := by
+    rw [Nat.pow_add]
+    have ht := Nat.mul_le_mul_right (2^B) (hJ.trans (Nat.le_of_lt hJpow))
+    rw [Nat.mul_comm (2^(Nat.size J)) (2^B)] at ht
+    exact (by simpa using hm : (xs.foldl (fun a x => a+v x) 0).natAbs ≤ xs.length*2^B).trans ht
+  have hs : Nat.size (xs.foldl (fun a x => a+v x) 0).natAbs ≤ B+Nat.size J+1 := by
+    apply Nat.size_le.mpr
+    rw [Nat.pow_succ]
+    have hp := Nat.two_pow_pos (B+Nat.size J)
+    omega
+  rw [len_int]
+  omega
+
 theorem runs [HasSize α] [HasSize τ] (start : α → Option τ)
     (next : α → τ → Option τ) (select : α → τ → Option β) (D : Stepped β Int)
     (a : α) (xs : List τ) (v : β → Int) (T S X B : Nat)
