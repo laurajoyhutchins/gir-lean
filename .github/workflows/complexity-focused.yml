@@ -92,6 +92,7 @@ jobs:
           key: gir-focused-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/lean/Inspect.lean', 'scripts/girtools/inspection.py', 'scripts/girtools/axioms.py') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-${{ steps.scope.outputs.targets_hash }}
           restore-keys: |
             gir-focused-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/lean/Inspect.lean', 'scripts/girtools/inspection.py', 'scripts/girtools/axioms.py') }}-
+            gir-qualified-lake-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'research/contract/**', 'scripts/girtools/**', 'scripts/verify.py', '.github/actions/setup-lean/action.yml') }}-
       - name: Test Lean environment inspector
         if: steps.scope.outputs.build == 'true'
         run: python3 scripts/verify.py inspector-test

@@ -20,8 +20,10 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Test qualification routing
-        run: python3 scripts/test_qualification_scope.py
+      - name: Test qualification routing and change impact
+        run: |
+          python3 scripts/test_qualification_scope.py
+          python3 scripts/test_verification_impact.py
       - name: Classify complete change set
         id: classify
         env:
@@ -38,6 +40,16 @@ jobs:
             python3 scripts/verify.py scope --base "$BEFORE"
           else
             python3 scripts/verify.py scope --force
+          fi
+      - name: Report module change impact
+        continue-on-error: true
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            python3 scripts/verification_impact.py --base HEAD^1 --summary
+          elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            python3 scripts/verification_impact.py --base "$BEFORE" --summary
           fi
   kernel:
     needs: scope
@@ -68,6 +80,14 @@ jobs:
         uses: ./.github/actions/setup-lean
         with:
           restore-dependencies: 'true'
+      - name: Restore previously qualified Lake build artifacts
+        id: qualified-lake
+        uses: actions/cache/restore@v5
+        with:
+          path: .lake/build
+          key: gir-qualified-lake-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'research/contract/**', 'scripts/girtools/**', 'scripts/verify.py', '.github/actions/setup-lean/action.yml') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}
+          restore-keys: |
+            gir-qualified-lake-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'research/contract/**', 'scripts/girtools/**', 'scripts/verify.py', '.github/actions/setup-lean/action.yml') }}-
       - name: Test Lean environment inspector
         run: python3 scripts/verify.py inspector-test
       - name: Build standalone Lake package
@@ -103,12 +123,12 @@ jobs:
           name: incomplete-declaration-reports
           path: ${{ runner.temp }}/declaration-reports
           if-no-files-found: warn
-      - name: Seed incremental cache from fully qualified branch
-        if: success() && github.event_name == 'push'
+      - name: Save Lake artifacts from fully qualified main
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.qualified-lake.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
         with:
           path: .lake/build
-          key: gir-focused-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/lean/Inspect.lean', 'scripts/girtools/inspection.py', 'scripts/girtools/axioms.py') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-full
+          key: ${{ steps.qualified-lake.outputs.cache-primary-key }}
       - name: Seed pinned dependency cache from fully qualified main
         if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.setup.outputs.dependency-hit != 'true'
         uses: actions/cache/save@v5
