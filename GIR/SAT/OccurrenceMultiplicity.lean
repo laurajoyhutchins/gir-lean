@@ -1,5 +1,7 @@
 import GIR.SAT.AssignmentTransport
 import GIR.Foundations.BitWords
+import Mathlib.Data.Fintype.Card
+import Mathlib.Data.Fintype.Prod
 
 namespace GIR.SAT.Occurrence
 open GIR.RobustRetrieval
@@ -270,71 +272,56 @@ private theorem pack_unpack (n : Nat) (f : GIR.CNF.Formula) (p : Mask × Mask)
     simp [combine, hm.2, v, vs, hi]
 
 
-private def pairs (xs ys : List Mask) : List (Mask × Mask) :=
-  xs.flatMap fun x => ys.map fun y => (x,y)
+/-- Finite space of satisfying words. Membership entails both the ambient
+dimension and satisfaction by `mem_models`. -/
+abbrev ModelSpace (n : Nat) (f : GIR.CNF.Formula) :=
+  ↥(models n f).toFinset
 
-private theorem mem_pairs (xs ys : List Mask) (p : Mask × Mask) :
-    p ∈ pairs xs ys ↔ p.1 ∈ xs ∧ p.2 ∈ ys := by
-  rcases p with ⟨x,y⟩
-  simp only [pairs, List.mem_flatMap, List.mem_map, Prod.mk.injEq]
-  constructor
-  · rintro ⟨a,ha,b,hb,he⟩
-    rcases he with ⟨rfl,rfl⟩
-    exact ⟨ha,hb⟩
-  · rintro ⟨hx,hy⟩
-    exact ⟨x,hx,y,hy,rfl,rfl⟩
+/-- Finite space of all assignments on the free-variable coordinates. -/
+abbrev FreeWordSpace (k : Nat) := ↥(words k).toFinset
 
-private theorem pairs_length (xs ys : List Mask) : (pairs xs ys).length = xs.length * ys.length := by
-  induction xs with
-  | nil => simp [pairs]
-  | cons x xs ih =>
-    change ((ys.map fun y => (x,y)) ++ pairs xs ys).length = (xs.length+1)*ys.length
-    rw [List.length_append, List.length_map, ih, Nat.succ_mul, Nat.add_comm]
+/-- Occurrence copying gives a genuine equivalence of finite model spaces,
+not merely an equality of their counts. Its maps are the existing
+constructive pack/unpack operations. -/
+def occurrenceModelEquiv (n : Nat) (f : GIR.CNF.Formula)
+    (hv : validInput n f = true) :
+    ModelSpace n f ≃
+      ModelSpace (reduce n f).n (reduce n f).formula ×
+        FreeWordSpace (freeVariables n (reduce n f).originals).length where
+  toFun w :=
+    let h := pack_mem n f w.val (List.mem_toFinset.mp w.property)
+    (⟨(pack n f w.val).1, List.mem_toFinset.mpr h.1⟩,
+      ⟨(pack n f w.val).2, List.mem_toFinset.mpr h.2⟩)
+  invFun p :=
+    ⟨unpack n f (p.1.val, p.2.val),
+      List.mem_toFinset.mpr
+        (unpack_mem n f _ hv (List.mem_toFinset.mp p.1.property))⟩
+  left_inv w := by
+    apply Subtype.ext
+    exact unpack_pack n f w.val hv (List.mem_toFinset.mp w.property)
+  right_inv p := by
+    have h := pack_unpack n f (p.1.val, p.2.val) hv
+      (List.mem_toFinset.mp p.1.property) (List.mem_toFinset.mp p.2.property)
+    apply Prod.ext
+    · exact Subtype.ext (congrArg Prod.fst h)
+    · exact Subtype.ext (congrArg Prod.snd h)
 
-private theorem pairs_nodup (xs ys : List Mask) (hx : xs.Nodup) (hy : ys.Nodup) :
-    (pairs xs ys).Nodup := by
-  rw [pairs, List.nodup_iff_pairwise_ne, List.pairwise_flatMap]
-  constructor
-  · intro x _
-    rw [List.pairwise_map]
-    exact (List.nodup_iff_pairwise_ne.mp hy).imp (fun h he => h (congrArg Prod.snd he))
-  · apply (List.nodup_iff_pairwise_ne.mp hx).imp
-    intro a b hab p hp q hq he
-    obtain ⟨y,_,rfl⟩ := List.mem_map.mp hp
-    obtain ⟨z,_,rfl⟩ := List.mem_map.mp hq
-    exact hab (congrArg Prod.fst he)
-
-/-- The exact finite reference count for the actual occurrence reduction.
-The proof is a bijection with a Cartesian product of reduced models and
-free-variable words; no enumerator is inserted into the fast counter. -/
+/-- The exact finite reference count follows from the product of model
+spaces. No Cartesian-product enumeration or permutation proof is needed. -/
 theorem models_length_eq_unusedFactor_mul_reducedLength (n : Nat) (f : GIR.CNF.Formula)
     (hv : validInput n f = true) :
     (models n f).length = 2^(reduce n f).unused *
       (models (reduce n f).n (reduce n f).formula).length := by
-  let xs := models n f
-  let ys := models (reduce n f).n (reduce n f).formula
-  let zs := words (freeVariables n (reduce n f).originals).length
-  have hnd : (xs.map (pack n f)).Nodup := by
-    rw [List.nodup_iff_pairwise_ne, List.pairwise_map]
-    apply List.Pairwise.imp_of_mem _ (List.nodup_iff_pairwise_ne.mp (models_nodup n f))
-    intro a b ha hb hne he
-    apply hne
-    rw [← unpack_pack n f a hv ha, ← unpack_pack n f b hv hb, he]
-  have hp : (xs.map (pack n f)).Perm (pairs ys zs) :=
-    (List.perm_ext_iff_of_nodup hnd (pairs_nodup ys zs (models_nodup _ _) (words_nodup _))).mpr (by
-      intro p
-      rw [List.mem_map, mem_pairs]
-      constructor
-      · rintro ⟨w,hw,rfl⟩
-        exact pack_mem n f w hw
-      · rintro ⟨hy,hz⟩
-        exact ⟨unpack n f p, unpack_mem n f p hv hy, pack_unpack n f p hv hy hz⟩)
-  have hl := hp.length_eq
-  rw [List.length_map, pairs_length] at hl
-  change (models n f).length = (models (reduce n f).n (reduce n f).formula).length *
-    (words (freeVariables n (reduce n f).originals).length).length at hl
-  rw [unused_words_length n f hv, Nat.mul_comm] at hl
-  exact hl
+  classical
+  have h := Fintype.card_congr (occurrenceModelEquiv n f hv)
+  simp only [ModelSpace, FreeWordSpace, Fintype.card_prod, Fintype.card_coe] at h
+  rw [List.toFinset_card_of_nodup (models_nodup n f),
+    List.toFinset_card_of_nodup (models_nodup (reduce n f).n (reduce n f).formula),
+    List.toFinset_card_of_nodup (words_nodup _), unused_words_length n f hv,
+    Nat.mul_comm] at h
+  exact h
+
+#print axioms occurrenceModelEquiv
 
 #print axioms mem_freeVariables
 #print axioms freeVariables_length
