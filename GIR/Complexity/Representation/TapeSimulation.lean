@@ -21,7 +21,6 @@ import Mathlib.Computability.TuringMachine.Computable
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Logic.Relation
 import Mathlib.Tactic.Ring
-import Mathlib.Tactic
 
 set_option autoImplicit false
 
@@ -33,6 +32,8 @@ variable {α : Type*} {r : α → α → Prop} {a b c : α} {n m : ℕ}
 
 namespace Relation
 
+open _root_.Relation
+
 /--
 A relation `r` relates two elements of `α` in `n` steps
 if there is a chain of `n` pairs `(t_i, t_{i+1})` such that `r t_i t_{i+1}` for each `i`,
@@ -42,20 +43,6 @@ inductive RelatesInSteps (r : α → α → Prop) : α → α → ℕ → Prop
   | refl (a : α) : RelatesInSteps r a a 0
   | tail (t t' t'' : α) (n : ℕ) (h₁ : RelatesInSteps r t t' n) (h₂ : r t' t'') :
       RelatesInSteps r t t'' (n + 1)
-
-theorem RelatesInSteps.reflTransGen (h : RelatesInSteps r a b n) : ReflTransGen r a b := by
-  induction h with
-  | refl => rfl
-  | tail _ _ _ _ h ih => exact .tail ih h
-
-/-- If `b` is reachable from `a` via `r`, then they relate to each other for some number
-of steps. -/
-theorem ReflTransGen.relatesInSteps (h : ReflTransGen r a b) : ∃ n, RelatesInSteps r a b n := by
-  induction h with
-  | refl => exact ⟨0, .refl a⟩
-  | tail _ _ ih =>
-    obtain ⟨n, _⟩ := ih
-    exact ⟨n + 1, by grind [RelatesInSteps]⟩
 
 lemma RelatesInSteps.single {a b : α} (h : r a b) : RelatesInSteps r a b 1 :=
   tail a a b 0 (refl a) h
@@ -67,19 +54,6 @@ theorem RelatesInSteps.head (t t' t'' : α) (n : ℕ) (h₁ : r t t')
     exact single h₁
   | tail _ _ n _ hcd hac =>
     exact tail _ _ _ (n + 1) hac hcd
-
-@[elab_as_elim]
-theorem RelatesInSteps.head_induction_on {motive : ∀ (a : α) (n : ℕ), RelatesInSteps r a b n → Prop}
-    {a : α} {n : ℕ} (h : RelatesInSteps r a b n) (hrefl : motive b 0 (.refl b))
-    (hhead : ∀ {a c n} (h' : r a c) (h : RelatesInSteps r c b n),
-      motive c n h → motive a (n + 1) (h.head a c b n h')) :
-    motive a n h := by
-  induction h with
-  | refl => exact hrefl
-  | tail t' b' m hstep hrt'b' hstep_ih =>
-    apply hstep_ih
-    · exact hhead hrt'b' _ hrefl
-    · exact fun h1 h2 ↦ hhead h1 (.tail _ t' b' _ h2 hrt'b')
 
 lemma RelatesInSteps.zero {a b : α} (h : RelatesInSteps r a b 0) : a = b := by
   cases h
@@ -149,20 +123,6 @@ lemma RelatesWithinSteps.of_relatesInSteps {a b : α} {n : ℕ} (h : RelatesInSt
 lemma RelatesWithinSteps.refl (a : α) : RelatesWithinSteps r a a 0 :=
   RelatesWithinSteps.of_relatesInSteps (RelatesInSteps.refl a)
 
-lemma RelatesWithinSteps.single {a b : α} (h : r a b) : RelatesWithinSteps r a b 1 :=
-  RelatesWithinSteps.of_relatesInSteps (RelatesInSteps.single h)
-
-lemma RelatesWithinSteps.zero {a b : α} (h : RelatesWithinSteps r a b 0) : a = b := by
-  obtain ⟨_, hm, hevals⟩ := h
-  simp_all
-
-@[simp]
-lemma RelatesWithinSteps.zero_iff {a b : α} : RelatesWithinSteps r a b 0 ↔ a = b := by
-  constructor
-  · exact RelatesWithinSteps.zero
-  · rintro rfl
-    exact RelatesWithinSteps.refl a
-
 /-- Transitivity of `RelatesWithinSteps` in the sum of the step bounds. -/
 @[trans]
 lemma RelatesWithinSteps.trans {a b c : α} {n₁ n₂ : ℕ}
@@ -170,7 +130,7 @@ lemma RelatesWithinSteps.trans {a b c : α} {n₁ n₂ : ℕ}
     RelatesWithinSteps r a c (n₁ + n₂) := by
   obtain ⟨m₁, hm₁, hevals₁⟩ := h₁
   obtain ⟨m₂, hm₂, hevals₂⟩ := h₂
-  exact ⟨m₁ + m₂, by lia, hevals₁.trans hevals₂⟩
+  exact ⟨m₁ + m₂, by omega, hevals₁.trans hevals₂⟩
 
 
 end Relation
