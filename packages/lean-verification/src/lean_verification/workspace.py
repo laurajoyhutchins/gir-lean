@@ -34,7 +34,7 @@ class ResolvedWorkspace(ModuleCatalog):
         self.actual_options = {}
         seen_sources = set()
         libraries = [row["name"] for row in workspace["libraries"]]
-        valid_name = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*").fullmatch
+        valid_name = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*").fullmatch
         if (not libraries or len(libraries) != len(set(libraries))
                 or not all(valid_name(name) for name in libraries)):
             raise ValueError("empty or ambiguous Lake library inventory")
