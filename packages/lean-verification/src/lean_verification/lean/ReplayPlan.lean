@@ -539,13 +539,13 @@ private def safeRelative (name : String) : Bool :=
     (name.splitOn "/").all (fun n => !n.isEmpty && n != "." && n != "..") &&
     !name.contains (Char.ofNat 0)
 
-private partial def walkInputs (root : System.FilePath) (prefix : String)
+private partial def walkInputs (root : System.FilePath) (relativeDir : String)
     (skip : List String) : IO (List String) := do
-  let directory := if prefix.isEmpty then root else root / prefix
+  let directory := if relativeDir.isEmpty then root else root / relativeDir
   let mut files := []
   for entry in ← directory.readDir do
     let name := entry.fileName
-    let relative := if prefix.isEmpty then name else prefix ++ "/" ++ name
+    let relative := if relativeDir.isEmpty then name else relativeDir ++ "/" ++ name
     let kind := (← entry.path.symlinkMetadata).type
     if kind == .dir then
       unless skip.contains name do
