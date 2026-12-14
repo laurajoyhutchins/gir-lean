@@ -29,7 +29,9 @@ class ObligationTests(unittest.TestCase):
         trace.add(b, [a], name="prepared-complexity")
         with self.assertRaises(ValueError):
             trace.certificate_graph("rev", [b])
-        with patch("lean_verification.replay_cache.subprocess.run") as run:
+        with patch("lean_verification.lean_helper.helper_command") as helper, \
+                patch("lean_verification.replay_cache.subprocess.run") as run:
+            helper.return_value.__enter__.return_value = (["lean", "--run", "planner"], {})
             import json
             run.return_value.returncode = 0
             run.return_value.stdout = json.dumps([b])

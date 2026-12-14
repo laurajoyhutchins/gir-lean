@@ -5,7 +5,6 @@ import sys
 from .project import ROOT, Project
 from .preflight import Preflight
 from .input_manifest import gir_policy
-from .build import standalone_targets
 from lean_verification.axioms import validate
 from lean_verification.replay_cache import run_command
 from .fixtures import run_fixtures, select_fixtures
@@ -34,13 +33,14 @@ class GIRAdapter:
                    else "history_limit")
 
     def project(self, manifest):
-        return Project(manifest=manifest)
+        self.workspace = Project(self.root, manifest)
+        return self.workspace
 
     def preflight(self, project, obligations, manifest):
         Preflight(project, obligations, manifest).run()
 
     def targets(self):
-        return standalone_targets()
+        return list(self.workspace.targets)
 
     def validate_package(self, log):
         validate([log])

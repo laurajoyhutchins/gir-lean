@@ -130,6 +130,14 @@ jobs:
           else
             echo 'changed=true' >> "$GITHUB_OUTPUT"
           fi
+      - name: Detect changed workspace discovery
+        id: workspace
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- packages/lean-verification/src/lean_verification/workspace.py packages/lean-verification/src/lean_verification/lean/LakeWorkspace.lean packages/lean-verification/src/lean_verification/lean/WorkspaceExport.lean packages/lean-verification/src/lean_verification/lean_helper.py packages/lean-verification/src/lean_verification/generic_adapter.py scripts/girtools/project.py scripts/girtools/gir_adapter.py scripts/verify.py lakefile.lean lake-manifest.json; then
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
       - uses: ./.github/actions/setup-lean
         with:
           toolchain-only: 'true'
@@ -149,11 +157,14 @@ jobs:
           python3 scripts/test_replay_cache.py
           python3 scripts/test_stacked_evidence.py
           LEAN_VERIFICATION_NATIVE="$native/.lake/build/bin/lean-verification-plan" python3 scripts/test_generic_verification.py
-      - name: Prepare dependencies for changed mathematical inputs
-        if: steps.math.outputs.changed == 'true'
+      - name: Prepare dependencies for changed mathematical or workspace inputs
+        if: steps.math.outputs.changed == 'true' || steps.workspace.outputs.changed == 'true'
         uses: ./.github/actions/setup-lean
         with:
           restore-dependencies: 'true'
+      - name: Check resolved workspace coverage without compiling GIR
+        if: steps.workspace.outputs.changed == 'true'
+        run: python3 scripts/verify.py workspace
       - name: Restore advisory incremental Lake build
         if: steps.math.outputs.changed == 'true'
         id: targeted-lake-cache
