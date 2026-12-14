@@ -78,6 +78,7 @@ class StatementInventory(unittest.TestCase):
 def first (n : Nat) := n + 1
 def left (n : Nat) := n + 2
 def wrapLeft (n : Nat) := first n
+def commonLeft (n : Nat) := Nat.add (first n) 17
 theorem firstProof (n : Nat) : n = n := rfl
 def polyFirst.{u} (α : Type u) (a : α) := a
 """,
@@ -85,6 +86,7 @@ def polyFirst.{u} (α : Type u) (a : α) := a
 def second (x : Nat) := x + 1
 def right (x : Nat) := x + 3
 def wrapRight (x : Nat) := second x
+def commonRight (x : Nat) := Nat.add (second x) 17
 theorem secondProof (x : Nat) : x = x := Eq.refl x
 def polySecond.{v} (β : Type v) (b : β) := b
 """,
@@ -125,6 +127,21 @@ def polySecond.{v} (β : Type v) (b : β) := b
             first = next(m for g in groups if g["kind"] == "structural-match"
                          for m in g["members"] if m["name"] == "first")
             self.assertGreaterEqual(first["directUsersInScope"], 1)
+            entry.write_text(render("consolidation", ["First", "Second"],
+                                    ["First", "Second"], propose=True), encoding="utf-8")
+            proposed = collect()
+            self.assertTrue(proposed[0]["propose"])
+            self.assertEqual(proposed, collect())
+            def proposal_for(*members):
+                return next(g["proposal"] for g in proposed[1:]
+                            if g["kind"] == "local-constant-shape"
+                            and set(members) <= {m["name"] for m in g["members"]})
+            accepted = proposal_for("commonLeft", "commonRight")
+            self.assertEqual(accepted["status"], "kernel-checked")
+            self.assertEqual(len(accepted["wrappers"]), 2)
+            self.assertEqual(proposal_for("wrapLeft", "wrapRight")["status"],
+                             "not-verified")
+            self.assertNotIn("estimatedBodyNodeSavings", accepted)
 
 
 if __name__ == "__main__":
