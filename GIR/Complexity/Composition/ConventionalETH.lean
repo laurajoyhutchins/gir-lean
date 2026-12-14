@@ -94,7 +94,7 @@ theorem exists_standard_decider_oriented (f : Word → Word) (hf : PolyT f)
       ∀ n (φ : Sat3.CNF n), Sat3.Is3CNF φ →
         ∃ b : Bool, (b = true ↔ Sat3.Satisfiable φ) ∧
           HaltsWithin P (f (Sat3.enc φ)) [b] (K*(n+2)^d*2^(H n)) := by
-  letI := orientedCompiler f hf
+  let := orientedCompiler f hf
   obtain ⟨P,A,c,hlower⟩ := exists_compiled_program_with_polynomial_overhead (orientedCounter f)
   obtain ⟨K,d,H,G,hH,hG,hr⟩ := standard_runs
   let D := (d+1)*(c+1)
@@ -150,7 +150,7 @@ theorem exists_reversed_standard_decider :
         ∃ b : Bool, (b = true ↔ Sat3.Satisfiable φ) ∧
           HaltsWithin P (Sat3.enc φ).reverse [b] (K*(n+2)^d*2^(H n)) :=
   exists_standard_decider_oriented List.reverse (by fun_prop)
-    List.reverse_reverse List.length_reverse
+    List.reverse_reverse (fun _ => List.length_reverse)
 
 #print axioms exists_standard_decider_oriented
 #print axioms exists_reversed_standard_decider
