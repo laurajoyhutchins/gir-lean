@@ -356,7 +356,7 @@ theorem masks_runs_log [HasSize α] (n cap : α → Nat) (build : α → Mask �
     (hB : ∀ m ∈ boundedWeightMasks (n a) (cap a), len (v (build a m)) ≤ B) :
     let J := 2*maskNodeCount (n a) (cap a)
     (masks n cap build D).Runs a (J*(T+1))
-      (size a+size ((n a,cap a,[],true,true) : MaskControl)+4*J+(min (len (0 : Int)+J*(B+len (0 : Int))) (3*(B+len (0 : Int)+Nat.size J+1)+5))+S+2)
+      (size a+size ((n a,cap a,[],true,true) : MaskControl)+min (4*J) (maskCursorBound (n a) (cap a))+(min (len (0 : Int)+J*(B+len (0 : Int))) (3*(B+len (0 : Int)+Nat.size J+1)+5))+S+2)
       (foldMasks (fun m z => z+v (build a m)) (n a) (cap a) [] 0) := by
   obtain ⟨xs,hL,hO,hP,hX⟩ := mask_orbit (n a) (cap a)
   have hm : ∀ c ∈ xs, ∀ b, (maskPayload c).map (build a) = some b →
@@ -368,9 +368,17 @@ theorem masks_runs_log [HasSize α] (n cap : α → Nat) (build : α → Mask �
       have h := List.mem_filterMap.mpr ⟨c,hc,he⟩
       rw [hP] at h
       exact ⟨m,h,by simpa [he] using hb.symm⟩
+  have hX' : ∀ c ∈ xs, size c ≤ size ((n a,cap a,[],true,true) : MaskControl)+
+      min (4*xs.length) (maskCursorBound (n a) (cap a)) := by
+    intro c hc
+    have h1 := hX c hc
+    have h2 := mask_orbit_cursor_bound (n a) (cap a) hO c hc
+    by_cases hle : 4*xs.length ≤ maskCursorBound (n a) (cap a)
+    · rw [min_eq_left hle]; exact h1
+    · rw [min_eq_right (by omega)]; omega
   have hr := PolyTContextLoop.runs_with_log_sum (fun a => maskStart (n a) (cap a))
     (fun _ => maskNextOption) (fun a c => (maskPayload c).map (build a)) D a xs v T S
-    (size ((n a,cap a,[],true,true) : MaskControl)+4*xs.length) B hO hX
+    (size ((n a,cap a,[],true,true) : MaskControl)+min (4*xs.length) (maskCursorBound (n a) (cap a))) B hO hX'
     (fun c hc b hb => by obtain ⟨m,hm,rfl⟩ := hm c hc b hb; exact hD m hm)
     (fun c hc b hb => by obtain ⟨m,hm,rfl⟩ := hm c hc b hb; exact hB m hm)
   have he : (fun z c => z+((maskPayload c).map (build a)).elim 0 v) =
@@ -387,7 +395,7 @@ theorem advice_runs_log [HasSize α] (radices : α → List Nat) (build : α →
     (hB : ∀ d ∈ choices ((radices a).map List.range), len (v (build a d)) ≤ B) :
     let J := 2*choiceNodes (radices a)
     (advice radices build D).Runs a (J*(T+1))
-      (size a+size ((radices a,[],[],true,true) : ChoiceControl)+5*J+(min (len (0 : Int)+J*(B+len (0 : Int))) (3*(B+len (0 : Int)+Nat.size J+1)+5))+S+2)
+      (size a+size ((radices a,[],[],true,true) : ChoiceControl)+min (5*J) (choiceCursorBound (radices a))+(min (len (0 : Int)+J*(B+len (0 : Int))) (3*(B+len (0 : Int)+Nat.size J+1)+5))+S+2)
       (foldChoices (fun d z => z+v (build a d)) ((radices a).map List.range) [] 0) := by
   obtain ⟨xs,hL,hO,hP,hX⟩ := choice_orbit (radices a)
   have hm : ∀ c ∈ xs, ∀ b, (choicePayload c).map (build a) = some b →
@@ -399,9 +407,17 @@ theorem advice_runs_log [HasSize α] (radices : α → List Nat) (build : α →
       have h := List.mem_filterMap.mpr ⟨c,hc,he⟩
       rw [hP] at h
       exact ⟨d,h,by simpa [he] using hb.symm⟩
+  have hX' : ∀ c ∈ xs, size c ≤ size ((radices a,[],[],true,true) : ChoiceControl)+
+      min (5*xs.length) (choiceCursorBound (radices a)) := by
+    intro c hc
+    have h1 := hX c hc
+    have h2 := choice_orbit_cursor_bound (radices a) hO c hc
+    by_cases hle : 5*xs.length ≤ choiceCursorBound (radices a)
+    · rw [min_eq_left hle]; exact h1
+    · rw [min_eq_right (by omega)]; omega
   have hr := PolyTContextLoop.runs_with_log_sum (fun a => choiceStart (radices a))
     (fun _ => choiceNextOption) (fun a c => (choicePayload c).map (build a)) D a xs v T S
-    (size ((radices a,[],[],true,true) : ChoiceControl)+5*xs.length) B hO hX
+    (size ((radices a,[],[],true,true) : ChoiceControl)+min (5*xs.length) (choiceCursorBound (radices a))) B hO hX'
     (fun c hc b hb => by obtain ⟨d,hm,rfl⟩ := hm c hc b hb; exact hD d hm)
     (fun c hc b hb => by obtain ⟨d,hm,rfl⟩ := hm c hc b hb; exact hB d hm)
   have he : (fun z c => z+((choicePayload c).map (build a)).elim 0 v) =
