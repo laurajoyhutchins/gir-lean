@@ -375,6 +375,9 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
     # in full qualification. Independent source replay still excludes local
     # Lake artifacts and checks every selected module.
     durations = {}
+    cold_build = None
+    cold_error = None
+    local_build = root / ".lake/build"
     preparation = Preparation(root, requested_roots(modules), fresh=args.fresh)
     if standalone:
         with tempfile.TemporaryDirectory(prefix="lean-package-") as tmp:
@@ -382,14 +385,29 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             build_log = logs / getattr(adapter, "build_log_name", "lean-build.log")
 
             def build_package(external_roots):
-                nonlocal durations
+                nonlocal durations, cold_build, cold_error
                 targets = [*adapter.targets(),
                            *["+" + name + ":olean" for name in external_roots]]
                 build_started = time.monotonic()
-                compile_targets(targets, build_log, root=root)
+                cold = (args.benchmark_compiled and not local_build.is_symlink()
+                        and (not local_build.exists() or
+                             (local_build.is_dir() and not any(local_build.iterdir()))))
+                if cold:
+                    manifest.validate_current()
+                compile_targets(targets, build_log, root=root, no_cache=cold)
                 build_elapsed = time.monotonic() - build_started
                 adapter.validate_package(build_log)
                 durations = build_timings(build_log)
+                if args.benchmark_compiled:
+                    if not cold:
+                        cold_error = "cold benchmark requires an empty local Lake build directory"
+                    else:
+                        from .compiled import capture_build
+                        try:
+                            cold_build = capture_build(local_build / "lib/lean", modules,
+                                                       manifest, build_log, durations)
+                        except (OSError, ValueError, RuntimeError) as exc:
+                            cold_error = str(exc)
                 try:
                     write_lake_build_profile(graph, durations, build_elapsed, cpus,
                                              logs / "lake-build-profile.json")
@@ -437,8 +455,11 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             preparation.validate_current()
         destination = args.log_dir.resolve() / "compiled-kernel-benchmark.json"
         try:
-            benchmark = recheck(root, root / ".lake/build/lib/lean", modules,
-                                checked_paths, sysroot, validate_inputs=validate_benchmark_inputs)
+            if cold_build is None:
+                raise ValueError(cold_error or "missing cold build transaction")
+            benchmark = recheck(root, local_build / "lib/lean", modules,
+                                checked_paths, sysroot, validate_inputs=validate_benchmark_inputs,
+                                build_provenance=cold_build)
         except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
             benchmark = {"kind": "advisory-compiled-kernel-recheck",
                          "acceptance_evidence": False, "error": str(exc)}
