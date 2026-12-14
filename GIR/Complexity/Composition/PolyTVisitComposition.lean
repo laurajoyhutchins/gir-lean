@@ -66,6 +66,21 @@ theorem envelope_foldWhile_runs {α β γ τ : Type} [HasSize τ] [HasSize γ]
   obtain ⟨ht,hs'⟩ := visit_envelope K J d e m h z V B (Sx+Sc) hv hb hs
   exact hr.mono ht hs'
 
+/-- Lift a resource relation through any finite sequence of compositional
+operations. Local certificates, not manually expanded aggregate formulas,
+determine the resulting bound. -/
+theorem fold_resource_bound {α β γ : Type}
+    (f : β → α → β) (g : γ → α → γ) (R : β → γ → Prop)
+    (ks : List α) (b : β) (N : γ) (hb : R b N)
+    (hstep : ∀ k ∈ ks, ∀ b N, R b N → R (f b k) (g N k)) :
+    R (ks.foldl f b) (ks.foldl g N) := by
+  induction ks generalizing b N with
+  | nil => exact hb
+  | cons k ks ih =>
+    exact ih (f b k) (g N k) (hstep k (by simp) b N hb)
+      (fun j hj => hstep j (List.mem_cons_of_mem k hj))
+
+#print axioms fold_resource_bound
 #print axioms phase_reaches
 #print axioms bounded_foldWhile_runs
 #print axioms envelope_foldWhile_runs
