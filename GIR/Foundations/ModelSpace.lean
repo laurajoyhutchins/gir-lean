@@ -39,19 +39,6 @@ def assignmentWordEquiv (n : Nat) : Assignment n ≃ SizedWord n where
     intro j hj hwj
     simp [encodeAssignment, decodeAssignment]
 
-/-- Restrict the assignment equivalence to any Boolean model predicate. -/
-def modelWordEquiv (n : Nat) (p : Mask → Bool) :
-    { a : Assignment n // p (encodeAssignment a) = true } ≃
-      { w : SizedWord n // p w.val = true } where
-  toFun a := ⟨assignmentWordEquiv n a.val, a.property⟩
-  invFun w := ⟨(assignmentWordEquiv n).symm w.val, by
-    have h := congrArg Subtype.val ((assignmentWordEquiv n).apply_symm_apply w.val)
-    change encodeAssignment ((assignmentWordEquiv n).symm w.val) = w.val.val at h
-    rw [h]
-    exact w.property⟩
-  left_inv a := Subtype.ext ((assignmentWordEquiv n).symm_apply_apply a.val)
-  right_inv w := Subtype.ext ((assignmentWordEquiv n).apply_symm_apply w.val)
-
 /-- Restrict an equivalence along predicates that it preserves. -/
 def predicateEquiv {α : Type u} {β : Type v} (e : α ≃ β)
     (p : α → Bool) (q : β → Bool) (h : ∀ a, q (e a) = p a) :
@@ -62,6 +49,12 @@ def predicateEquiv {α : Type u} {β : Type v} (e : α ≃ β)
     exact b.property⟩
   left_inv a := Subtype.ext (e.symm_apply_apply a.val)
   right_inv b := Subtype.ext (e.apply_symm_apply b.val)
+
+/-- Restrict the assignment equivalence to any Boolean model predicate. -/
+def modelWordEquiv (n : Nat) (p : Mask → Bool) :
+    Satisfying (Assignment n) (fun a => p (encodeAssignment a)) ≃
+      Satisfying (SizedWord n) (fun w => p w.val) :=
+  predicateEquiv (assignmentWordEquiv n) _ _ (fun _ => rfl)
 
 /-- A complete, disjoint Boolean partition is a constructive sum of
 model spaces. No finite enumeration or choice is necessary. -/
@@ -88,56 +81,65 @@ def partitionEquiv {α : Type u} (p q r : α → Bool)
       dsimp only
       simp only [dif_neg h]
 
-private theorem encodeAssignment_injective :
-    Function.Injective (encodeAssignment (n := n)) := by
-  intro a b h
-  apply (assignmentWordEquiv n).injective
-  exact Subtype.ext h
+/-- A finite list interpreted as a type of its distinct elements. -/
+abbrev Enumerated {α : Type u} [DecidableEq α] (xs : List α) :=
+  ↥xs.toFinset
 
-private theorem encodeAssignment_surjective_word (w : Mask) (hw : w.length = n) :
-    ∃ a : Fin n → Bool, encodeAssignment a = w := by
-  let z : SizedWord n := ⟨w, hw⟩
-  exact ⟨(assignmentWordEquiv n).symm z,
-    congrArg Subtype.val ((assignmentWordEquiv n).apply_symm_apply z)⟩
+theorem enumerated_card {α : Type u} [DecidableEq α] (xs : List α)
+    (h : xs.Nodup) : Fintype.card (Enumerated xs) = xs.length := by
+  rw [Enumerated, Fintype.card_coe, List.toFinset_card_of_nodup h]
 
-/-- Any complete, duplicate-free word enumeration computes the indexed
-model count. Neither the enumeration order nor its representation is
-part of the semantic model space. -/
+/-- Every complete word enumeration realizes the same intrinsic model
+space, independently of its order or duplicate-freeness. -/
+def wordEnumerationEquiv (xs : List Mask) (q : Mask → Bool)
+    (hm : ∀ w, w ∈ xs ↔ w.length = n) :
+    Satisfying (SizedWord n) (fun w => q w.val) ≃ Enumerated (xs.filter q) where
+  toFun w :=
+    ⟨w.val.val, List.mem_toFinset.mpr (List.mem_filter.mpr
+      ⟨(hm _).mpr w.val.property, w.property⟩)⟩
+  invFun w :=
+    let h := List.mem_filter.mp (List.mem_toFinset.mp w.property)
+    ⟨⟨w.val, (hm _).mp h.1⟩, h.2⟩
+  left_inv w := Subtype.ext (Subtype.ext rfl)
+  right_inv w := Subtype.ext rfl
+
+/-- Indexed models and their complete executable enumeration represent
+the same finite type of models. -/
+def indexedEnumerationEquiv (xs : List Mask) (p : Assignment n → Bool)
+    (q : Mask → Bool) (hm : ∀ w, w ∈ xs ↔ w.length = n)
+    (heval : ∀ a, q (encodeAssignment a) = p a) :
+    Satisfying (Assignment n) p ≃ Enumerated (xs.filter q) :=
+  (predicateEquiv (assignmentWordEquiv n) p (fun w => q w.val) heval).trans
+    (wordEnumerationEquiv xs q hm)
+
+/-- Count a Boolean predicate by the cardinality of its model type. -/
+theorem satisfying_card {α : Type u} [Fintype α] (p : α → Bool) :
+    Fintype.card (Satisfying α p) =
+      (Finset.univ.filter (fun a : α => p a = true)).card := by
+  exact Fintype.card_of_subtype _ (fun a => by simp)
+
+/-- Any complete, duplicate-free word enumeration computes the cardinality
+of the intrinsic model type. -/
+theorem indexedModelCard_eq_list (xs : List Mask) (p : Assignment n → Bool)
+    (q : Mask → Bool) (hm : ∀ w, w ∈ xs ↔ w.length = n)
+    (hn : xs.Nodup) (heval : ∀ a, q (encodeAssignment a) = p a) :
+    Fintype.card (Satisfying (Assignment n) p) = (xs.filter q).length :=
+  (Fintype.card_congr (indexedEnumerationEquiv xs p q hm heval)).trans
+    (enumerated_card _ (List.Nodup.sublist List.filter_sublist hn))
+
+/-- Compatibility with the finite-set counting specification. -/
 theorem indexedCount_eq_list (xs : List Mask) (p : Assignment n → Bool)
     (q : Mask → Bool) (hm : ∀ w, w ∈ xs ↔ w.length = n)
     (hn : xs.Nodup) (heval : ∀ a, q (encodeAssignment a) = p a) :
     (Finset.univ.filter (fun a : Assignment n => p a = true)).card =
-      (xs.filter q).length := by
-  classical
-  let ys := xs.filter q
-  have hy : ys.Nodup := List.Nodup.sublist List.filter_sublist hn
-  have he : (Finset.univ.filter (fun a : Assignment n => p a = true)).card =
-      ys.toFinset.card := by
-    apply Finset.card_bij (fun a _ => encodeAssignment a)
-    · intro a ha
-      have hs := (Finset.mem_filter.mp ha).2
-      change encodeAssignment a ∈ ys.toFinset
-      rw [List.mem_toFinset]
-      change encodeAssignment a ∈ xs.filter q
-      rw [List.mem_filter, hm]
-      exact ⟨by simp [encodeAssignment], (heval a).trans hs⟩
-    · intro a ha b hb hab
-      exact encodeAssignment_injective hab
-    · intro w hw
-      change w ∈ ys.toFinset at hw
-      rw [List.mem_toFinset] at hw
-      change w ∈ xs.filter q at hw
-      rw [List.mem_filter, hm] at hw
-      obtain ⟨a, ha⟩ := encodeAssignment_surjective_word w hw.1
-      have hs : p a = true := by
-        rw [← heval a, ha]
-        exact hw.2
-      exact ⟨a, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hs⟩, ha⟩
-  exact he.trans (List.toFinset_card_of_nodup hy)
+      (xs.filter q).length :=
+  (satisfying_card p).symm.trans (indexedModelCard_eq_list xs p q hm hn heval)
 
 #print axioms assignmentWordEquiv
 #print axioms modelWordEquiv
 #print axioms predicateEquiv
 #print axioms partitionEquiv
+#print axioms indexedEnumerationEquiv
+#print axioms indexedModelCard_eq_list
 #print axioms indexedCount_eq_list
 end GIR.ModelSpace
