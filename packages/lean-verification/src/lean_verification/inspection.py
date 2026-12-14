@@ -13,7 +13,7 @@ def names(values):
     return "#[" + ", ".join("`" + n for n in values) + "]"
 
 
-def render(mode, imports, modules, roots=(), template=TEMPLATE):
+def render(mode, imports, modules, roots=(), template=TEMPLATE, *, typed=False):
     imports = list(dict.fromkeys(imports))
     names(imports)
     selected = names(sorted(modules))
@@ -24,7 +24,7 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE):
     elif mode == "statements":
         call = f"GIRInspect.auditStatements {selected}"
     elif mode == "consolidation":
-        call = f"GIRInspect.discoverConsolidation {selected}"
+        call = f"GIRInspect.discoverConsolidation {selected} {str(typed).lower()}"
     elif mode == "acceptance":
         if not roots:
             raise ValueError("Empty acceptance roots")
@@ -49,7 +49,7 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE):
             f"run_cmd {call}\n")
 
 
-def discover(root, modules):
+def discover(root, modules, *, typed=False):
     """Run advisory discovery on all supplied, already compiled project modules."""
     import json
     import subprocess
@@ -59,7 +59,7 @@ def discover(root, modules):
     selected = sorted(set(modules))
     with tempfile.TemporaryDirectory(prefix="lean-consolidation-") as tmp:
         entry = Path(tmp) / "Discover.lean"
-        entry.write_text(render("consolidation", selected, selected), encoding="utf-8")
+        entry.write_text(render("consolidation", selected, selected, typed=typed), encoding="utf-8")
         result = subprocess.run([*lean_command(lake_env=True), str(entry)],
                                 cwd=root, text=True, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE)
@@ -70,7 +70,7 @@ def discover(root, modules):
         raise ValueError("Missing consolidation report")
     header, *groups = rows
     if (header.get("kind") != "consolidation-report" or not header.get("advisory")
-            or header.get("modules") != selected):
+            or header.get("modules") != selected or header.get("typed") != typed):
         raise ValueError("Invalid consolidation scope")
     for category, count in (("structural-match", "exactGroups"),
                             ("local-constant-shape", "shapeGroups")):
