@@ -13,13 +13,23 @@ variable {α β γ δ ε : Type} [Enc α] [Enc β] [Enc γ] [Enc δ] [Enc ε]
 
 /-- Case distinction on a sum, without context. -/
 def sumCore {f : β → δ} {g : γ → δ} (hf : PolyTWitness f) (hg : PolyTWitness g) : PolyTWitness (fun s : β ⊕ γ => s.elim f g) := by
-  obtain ⟨P, t, htp, htm, hP, hPl⟩ := hf.elim
-  obtain ⟨Q, q, hqp, hqm, hQ, hQl⟩ := hg.elim
+  let P := hf.deferred
+  let Q := hg.deferred
+  let t := hf.timeBound
+  let q := hg.timeBound
+  let u := hf.outputBound
+  let v := hg.outputBound
+  let htp := hf.timePolynomial
+  let hqp := hg.timePolynomial
+  let htm := resourceMonomial_mono hf.timeParameters
+  let hqm := resourceMonomial_mono hg.timeParameters
+  let hP := hf.runsSeparate
+  let hQ := hg.runsSeparate
   -- the tag true stands for inr, so g's fragment Q is the branch of the label true
   refine PolyTWitness.ofDeferred ((DeferredFrag.ofFrag unconsF).seq (DeferredFrag.branch PolyT.tagHead Q P)) (t := fun n => (2 * n + 6) + (t n + q n + 1))
-    (s := fun n => t n + q n) ?_ (htp.add hqp) (fun x M A B N => ?_) (fun x => ?_)
+    (s := fun n => u n + v n) ?_ (hf.outputPolynomial.add hg.outputPolynomial) (fun x M A B N => ?_) (fun x => ?_)
   · exact (((PBWitness.const 2).mul PBWitness.id').add (PBWitness.const 6)).add ((htp.add hqp).add (PBWitness.const 1))
-  · simp only [DeferredFrag.force_seq, DeferredFrag.force_ofFrag, DeferredFrag.force_branch]
+  · simp only [P,Q,DeferredFrag.force_seq, DeferredFrag.force_ofFrag, DeferredFrag.force_branch]
     cases x with
     | inl y =>
       have hl : len (Sum.inl y : β ⊕ γ) = len y + 3 := by simp [len, wd, Enc.toV, TM.code]
@@ -44,14 +54,14 @@ def sumCore {f : β → δ} {g : γ → δ} (hf : PolyTWitness f) (hg : PolyTWit
   · cases x with
     | inl y =>
       have hl : len (Sum.inl y : β ⊕ γ) = len y + 3 := by simp [len, wd, Enc.toV, TM.code]
-      have h3 : t (len y) ≤ t (len y + 3) := htm (by omega)
-      have h4 := hPl y
+      have h3 : u (len y) ≤ u (len y + 3) := resourceMonomial_mono hf.outputParameters (by omega)
+      have h4 : len (f y) ≤ u (len y) := hf.lengthSeparate y
       simp only [hl, Sum.elim_inl]
       omega
     | inr z =>
       have hl : len (Sum.inr z : β ⊕ γ) = len z + 3 := by simp [len, wd, Enc.toV, TM.code]
-      have h3 : q (len z) ≤ q (len z + 3) := hqm (by omega)
-      have h4 := hQl z
+      have h3 : v (len z) ≤ v (len z + 3) := resourceMonomial_mono hg.outputParameters (by omega)
+      have h4 : len (g z) ≤ v (len z) := hg.lengthSeparate z
       simp only [hl, Sum.elim_inr]
       omega
 
