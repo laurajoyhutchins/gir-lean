@@ -101,7 +101,7 @@ private theorem maskInvariant_next (n cap : Nat) (c : MaskControl)
   unfold MaskInvariant at h ⊢
   cases d <;> cases r <;> cases k <;> cases p with
   | nil => simp [maskNext] at h ⊢ <;> omega
-  | cons b bs => cases b <;> simp [maskNext,List.count_cons] at h ⊢ <;> omega
+  | cons b bs => cases b <;> simp [maskNext] at h ⊢ <;> omega
 
 /-- A depth-dependent, not visit-dependent, encoded control allowance. -/
 def maskCursorBound (n cap : Nat) : Nat :=
@@ -141,7 +141,7 @@ private theorem choiceInvariant_next (ds : List Nat) (c : ChoiceControl)
     | nil => simpa [choiceNext] using h
     | cons b bs =>
       cases vs with
-      | nil => simpa [choiceNext] using h
+      | nil => simp [choiceNext] at h
       | cons v vs =>
         cases b <;> simp [choiceNext,List.sum_cons] at h ⊢ <;> omega
 
