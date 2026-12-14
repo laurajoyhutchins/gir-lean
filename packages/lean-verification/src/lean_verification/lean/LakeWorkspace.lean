@@ -5,26 +5,15 @@ import Lean.Elab.Import
 
 open Lean Lake System
 
-/- Read the elaborated root Lake configuration, without materializing dependencies or building modules.
-   This is a diagnostic inventory, not an attestation of a compiler invocation. -/
+namespace VerificationWorkspace
 
-def moduleRow (mod : Lake.Module) (imports : Array Name) : Json :=
-  Json.mkObj [
-    ("name", toJson mod.name.toString),
-    ("library", toJson mod.lib.name.toString),
-    ("imports", toJson (imports.map Name.toString)),
-    ("source", toJson mod.leanFile.toString),
-    ("source_root", toJson mod.rootDir.toString),
-    ("options", toJson mod.leanOptions),
-    ("lean_args", toJson mod.leanArgs),
-    ("weak_lean_args", toJson mod.weakLeanArgs),
-    ("plugins", toJson (mod.plugins.map toString)),
-    ("dynlibs", toJson (mod.dynlibs.map toString)),
-    ("precompile_imports", toJson mod.shouldPrecompileImports),
-    ("requires_module_system", toJson mod.requiresModuleSystem),
-    ("allow_non_modules", toJson mod.allowNonModules),
-    ("allow_import_all", toJson mod.allowImportAll)
-  ]
+structure ModuleEntry where
+  module : Lake.Module
+  imports : Array Name
+
+structure Inventory where
+  workspace : Lake.Workspace
+  modules : Array ModuleEntry
 
 def explicitImports (source name : String) : IO (Array Name) := do
   let (header, _, messages) ← Lean.Parser.parseHeader
@@ -35,27 +24,14 @@ def explicitImports (source name : String) : IO (Array Name) := do
     throw (IO.userError s!"invalid Lean import header: {name}")
   return (Lean.Elab.HeaderSyntax.imports header (includeInit := false)).map (·.module)
 
-def checked {α : Type} : Except String α → IO α
-  | .ok x => pure x
-  | .error e => throw (IO.userError e)
-
-def headers : IO Unit := do
-  let line ← (← IO.getStdin).getLine
-  let rows ← checked ((Json.parse line).bind Json.getObj?)
-  let mut result : List (String × Json) := []
-  for (name, value) in rows.toList do
-    let source ← checked value.getStr?
-    let imports ← explicitImports source name
-    result := (name, toJson (imports.map Name.toString)) :: result
-  IO.println (Json.compress (Json.mkObj result))
-
-def workspace (output : String) : IO Unit := do
-  let root ← IO.currentDir
-  let (elan?, lean?, lake?) ← Lake.findInstall?
-  let some lean := lean?
-    | throw (IO.userError "Lean installation unavailable")
-  let some lake := lake?
-    | throw (IO.userError "Lake installation unavailable")
+/-- Load only the root package, without materializing dependencies or building modules.
+The caller can supply a reader enforcing captured source identity. -/
+def discover (root : FilePath) (readSource : FilePath → IO String := IO.FS.readFile) : IO Inventory := do
+  let result ← IO.Process.output {cmd := "lean", args := #["--print-prefix"], cwd := some root}
+  unless result.exitCode == 0 do throw (IO.userError "Lean installation unavailable")
+  let lean ← LeanInstall.get ⟨result.stdout.trimAscii.toString⟩
+  let lake := LakeInstall.ofLean lean
+  let elan? ← Lake.findElanInstall?
   let envResult ← (Lake.Env.compute lake lean elan?).toBaseIO
   let env ← match envResult with
     | .ok value => pure value
@@ -74,18 +50,10 @@ def workspace (output : String) : IO Unit := do
   }
   let some ws ← (Lake.loadWorkspaceRoot config).toBaseIO
     | throw (IO.userError "Could not load Lake workspace")
-  let mut libraries : Array Json := #[]
-  let mut modules : Array Json := #[]
+  let mut modules : Array ModuleEntry := #[]
   let mut pending : Array Lake.Module := #[]
   for lib in ws.root.leanLibs do
-    libraries := libraries.push (Json.mkObj [
-      ("name", toJson lib.name.toString),
-      ("roots", toJson (lib.roots.map Name.toString)),
-      ("default_facets", toJson (lib.defaultFacets.map Name.toString))
-    ])
     pending := pending ++ (← lib.getModuleArray)
-  -- Globs seed the build, but imports can select additional buildable modules.
-  -- Use Lake's own resolver and Lean's actual header parser for that closure.
   let mut seen : Std.HashSet (Name × Name) := {}
   let mut idx := 0
   while idx < pending.size do
@@ -94,19 +62,62 @@ def workspace (output : String) : IO Unit := do
     let key := (mod.lib.name, mod.name)
     unless seen.contains key do
       seen := seen.insert key
-      let imports ← explicitImports (← IO.FS.readFile mod.leanFile) mod.leanFile.toString
-      modules := modules.push (moduleRow mod imports)
+      let imports ← explicitImports (← readSource mod.leanFile) mod.leanFile.toString
+      modules := modules.push ⟨mod, imports⟩
       for name in imports do
         if let some dep := ws.findModule? name then
           if dep.pkg.keyName == ws.root.keyName then
             pending := pending.push dep
-  IO.FS.writeFile output (Json.compress (Json.mkObj [
-    ("libraries", toJson libraries),
-    ("modules", toJson modules)
-  ]) ++ "\n")
+  return ⟨ws, modules⟩
 
-def main (args : List String) : IO Unit := do
-  match args with
-  | ["headers"] => headers
-  | [output] => workspace output
-  | _ => throw (IO.userError "usage: LakeWorkspace.lean OUTPUT | headers")
+def unsupported (mod : Lake.Module) : Bool :=
+  !mod.leanArgs.isEmpty || !mod.weakLeanArgs.isEmpty || !mod.plugins.isEmpty ||
+  !mod.dynlibs.isEmpty || mod.shouldPrecompileImports || mod.requiresModuleSystem ||
+  mod.allowNonModules || mod.allowImportAll
+
+/-- Fixed generic verification policy; options come from Lake, never a parallel config. -/
+def genericOptions (mod : Lake.Module) : IO (List String) := do
+  let mut options := ["-DwarningAsError=true"]
+  for (name, value) in mod.leanOptions.toOptions do
+    match name, value with
+    | `warningAsError, .ofBool true => pure ()
+    | `autoImplicit, .ofBool _ | `relaxedAutoImplicit, .ofBool _ =>
+      options := (s!"-D{name}={value}") :: options
+    | `maxHeartbeats, .ofNat _ | `maxRecDepth, .ofNat _ =>
+      options := (s!"-D{name}={value}") :: options
+    | _, _ => throw (IO.userError s!"unsupported Lean option: {name}")
+  return options.mergeSort (· ≤ ·)
+
+/-! Optional interoperability export. Native consumers use Inventory directly. -/
+def moduleRow (mod : Lake.Module) (imports : Array Name) : Json :=
+  Json.mkObj [
+    ("name", toJson mod.name.toString),
+    ("library", toJson mod.lib.name.toString),
+    ("imports", toJson (imports.map Name.toString)),
+    ("source", toJson mod.leanFile.toString),
+    ("source_root", toJson mod.rootDir.toString),
+    ("options", toJson mod.leanOptions),
+    ("lean_args", toJson mod.leanArgs),
+    ("weak_lean_args", toJson mod.weakLeanArgs),
+    ("plugins", toJson (mod.plugins.map toString)),
+    ("dynlibs", toJson (mod.dynlibs.map toString)),
+    ("precompile_imports", toJson mod.shouldPrecompileImports),
+    ("requires_module_system", toJson mod.requiresModuleSystem),
+    ("allow_non_modules", toJson mod.allowNonModules),
+    ("allow_import_all", toJson mod.allowImportAll)
+  ]
+
+def exportInventory (inventory : Inventory) (generic : Bool := false) : IO Json := do
+  let libraries := inventory.workspace.root.leanLibs.map fun lib => Json.mkObj [
+      ("name", toJson lib.name.toString),
+      ("roots", toJson (lib.roots.map Name.toString)),
+      ("default_facets", toJson (lib.defaultFacets.map Name.toString))]
+  let modules ← inventory.modules.mapM fun entry => do
+    let row := moduleRow entry.module entry.imports
+    if generic then
+      let options ← genericOptions entry.module
+      return row.setObjVal! "verification_options" (toJson options)
+    else return row
+  return Json.mkObj [("libraries", toJson libraries), ("modules", toJson modules)]
+
+end VerificationWorkspace
