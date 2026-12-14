@@ -9,11 +9,20 @@ from .project import Module, ModuleCatalog, module_name
 
 def load_workspace(root):
     helper = Path(__file__).resolve().parent / "lean/LakeWorkspace.lean"
+    # Lean 4.36's interpreter cannot reach Lake's private native loader
+    # initializers for a Lean DSL configuration without the pinned dynlib.
+    prefix = Path(subprocess.check_output(["lean", "--print-prefix"],
+                                         cwd=root, text=True).strip()).resolve()
+    libraries = [prefix / "lib/lean" / name
+                 for name in ("libLake_shared.so", "libLake_shared.dylib", "Lake_shared.dll")]
+    available = [path for path in libraries if path.is_file()]
+    if len(available) != 1:
+        raise RuntimeError("expected one pinned Lake shared library")
     with tempfile.TemporaryDirectory(prefix="lean-lake-workspace-") as tmp:
         output = Path(tmp) / "workspace.json"
-        result = subprocess.run(["lake", "env", "lean", "--run", str(helper), str(output)],
-                                cwd=root, stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT, text=True)
+        result = subprocess.run(["lake", "env", "lean", "--load-dynlib=" + str(available[0]),
+                                 "--run", str(helper), str(output)], cwd=root,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         if result.returncode:
             raise RuntimeError("Lake workspace inspection failed:\n" + result.stdout)
         return json.loads(output.read_text())
