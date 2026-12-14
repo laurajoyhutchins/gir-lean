@@ -141,5 +141,42 @@ qualification receipt. Re-elaboration at the original declaration site
 and the targeted verification gate are required before replacing a
 definition. Local growth proofs and other body-local evidence are not
 recreated by this imported-environment audit, so its results are
-deliberately conservative. The audit currently reports candidates rather
-than rewriting source.
+deliberately conservative. The audit reports candidates; the migration driver separately
+qualifies source-level proposals.
+
+### Source-local migration
+
+From a clean checkout with current compiled dependencies, run:
+
+```sh
+python scripts/inspect_proof.py witnesses GIR 0 100 8000000 > /tmp/gir-witnesses.jsonl
+python scripts/inspect_proof.py migrate-witnesses /tmp/gir-witnesses.jsonl > /tmp/gir-witnesses.patch
+git apply --check /tmp/gir-witnesses.patch
+```
+
+Supply more audit pages as additional arguments. Use `--timeout SECONDS`
+to bound each trial if desired. Only equivalent rows with matching clean
+checkout revisions are eligible. The driver elaborates a temporary copy
+of each defining module, obtains current declaration ranges and uses
+Lean's command parser to locate a simple RHS, not text-based matching.
+Unsupported equation, structure, termination and local-where forms,
+comment-containing bodies and replacements that do not shorten the RHS
+are skipped.
+
+The temporary `checked_witness%` term elaborates the proposed tactic
+first in the declaration's real context, elaborates its original body,
+and checks definitional equality of the complete witness with the kernel.
+Accepted candidates are rechecked together for that module; a second
+temporary source containing only the replacement tactics must also
+elaborate. No source or build artifact in the checkout is modified.
+The driver writes a unified patch to stdout and per-candidate JSON
+diagnostics to stderr. It does not apply the patch or promote verification
+receipts. Review and apply the resulting patch, then run targeted
+qualification across the changed modules and affected dependents;
+module-local trials use the existing compiled imported dependencies and
+are not a combined downstream build.
+
+The integration test is `python scripts/test_witness_migration.py`
+after building the compiler module. The source-local fixture covers
+equivalent replacements, inequivalent rejection, Unicode offsets,
+comments and unsupported declaration forms.
