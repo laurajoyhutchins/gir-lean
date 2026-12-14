@@ -86,15 +86,15 @@ private theorem pack_empty (w : List Bool) (p : Port) :
 
 theorem initial_cfg (H : Host.FrIO) {km lm vm : Nat}
     (k : Port ≃ Fin (km + 1)) (l : H.Λ ≃ Fin (lm + 1)) (v : State ≃ Fin (vm + 1)) (x : List Bool) :
-    initList (numberedWith H k l v).toFinTM2 x =
+    (numberedWith H k l v).initCfg x =
       cfg k l v
         (packCfg ⟨some H.entry, none, withIO x (st [] [] [] [])⟩) := by
-  unfold initList
+  unfold Program.initCfg
   congr 1
   funext p
   change Fin (km + 1) at p
   simp only [reindexStacks,packCfg,pack_empty]
-  have h : k.symm p = io ↔ p = (numberedWith H k l v).toFinTM2.k₀ := by
+  have h : k.symm p = io ↔ p = (numberedWith H k l v).inputStack := by
     change k.symm p = io ↔ p = k io
     constructor
     · intro h; exact (k.apply_symm_apply p).symm.trans (congrArg k h)
@@ -109,15 +109,15 @@ theorem initial_cfg (H : Host.FrIO) {km lm vm : Nat}
 
 theorem halted_cfg (H : Host.FrIO) {km lm vm : Nat}
     (k : Port ≃ Fin (km + 1)) (l : H.Λ ≃ Fin (lm + 1)) (v : State ≃ Fin (vm + 1)) (y : List Bool) :
-    haltList (numberedWith H k l v).toFinTM2 y =
+    (numberedWith H k l v).haltCfg y =
       cfg k l v
         (packCfg ⟨none, none, withIO y (st [] [] [] [])⟩) := by
-  unfold haltList
+  unfold Program.haltCfg
   congr 1
   funext p
   change Fin (km + 1) at p
   simp only [reindexStacks,packCfg,pack_empty]
-  have h : k.symm p = io ↔ p = (numberedWith H k l v).toFinTM2.k₁ := by
+  have h : k.symm p = io ↔ p = (numberedWith H k l v).outputStack := by
     change k.symm p = io ↔ p = k io
     constructor
     · intro h; exact (k.apply_symm_apply p).symm.trans (congrArg k h)
@@ -139,7 +139,7 @@ theorem halts_within_numberedWith (H : Host.FrIO) {km lm vm : Nat}
   obtain ⟨n,hn,hr⟩ := h
   have he := run_reindex k l v (run_lower hr)
   refine ⟨⟨⟨n,?_⟩,hn⟩⟩
-  rw [initial_cfg, show Option.map (haltList (numberedWith H k l v).toFinTM2) (some y) = some (haltList (numberedWith H k l v).toFinTM2 y) from rfl, halted_cfg]
+  rw [initial_cfg, halted_cfg]
   exact he.iterate
 
 private def portCode : Port → Fin 10

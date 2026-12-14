@@ -29,6 +29,13 @@ set_option maxHeartbeats 8000000 in
 run_cmd do
   let env ← getEnv
   let roots : Array Name := #[
+    `GIR.Contract.V1.Program,
+    `GIR.Contract.V1.Program.Cfg,
+    `GIR.Contract.V1.Program.step,
+    `GIR.Contract.V1.Program.initCfg,
+    `GIR.Contract.V1.Program.haltCfg,
+    `GIR.Contract.V1.HaltsWithin,
+    `GIR.Contract.V1.Accepts,
     `GIR.Complexity.PolyTFinalTheorem.theMachine,
     `GIR.Complexity.PolyTFinalTheorem.theMachine_accepts,
     `GIR.Complexity.PolyTFinalTheorem.theMachine_split_time_envelope,

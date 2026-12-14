@@ -35,12 +35,12 @@ def reverse : Program where
     (branch (fun v => v == 0) halt
       (push 1 (fun v => v == 2) (goto fun _ => 0)))
 
-def traceSteps (P : Program) : Nat → Option P.toFinTM2.Cfg → Option P.toFinTM2.Cfg
+def traceSteps (P : Program) : Nat → Option P.Cfg → Option P.Cfg
   | 0, c => c
-  | n + 1, c => traceSteps P n (c.bind P.toFinTM2.step)
+  | n + 1, c => traceSteps P n (c.bind P.step)
 
 def resultAt (P : Program) (w : Word) (steps : Nat) : Option Word := do
-  let c ← traceSteps P steps (some (Turing.initList P.toFinTM2 w))
+  let c ← traceSteps P steps (some (P.initCfg w))
   if c.l.isNone then some (c.stk P.outputStack) else none
 
 #guard resultAt echo [true,false,false] 1 == some [true,false,false]

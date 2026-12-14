@@ -36,7 +36,7 @@ private def skip2Program := program skip2 skip2Labels
 private def replay : IO Unit := do
   let P := skip2Program
   let input := [true, false, true]
-  let c₀ := initList P.toFinTM2 input
+  let c₀ := P.initCfg input
   let some c₁ := TM2.step P.m c₀ | throw (IO.userError "first transition missing")
   let some c₂ := TM2.step P.m c₁ | throw (IO.userError "second transition missing")
   unless c₁.l.isSome && c₂.l.isNone && c₂.stk P.outputStack == input do
@@ -108,7 +108,7 @@ example (x : Word) (T S : Nat) (h : echo.Runs x T S x) :
       GIR.Complexity.PeakRuns.CheckedRun (TM2.step echoProgram.m)
         (GIR.Complexity.PeakRuns.StackOK
           (GIR.Complexity.HostRoundSpace.workspace echoWitness (x.length+S)))
-        (initList echoProgram.toFinTM2 x) t (haltList echoProgram.toFinTM2 x) :=
+        (echoProgram.initCfg x) t (echoProgram.haltCfg x) :=
   GIR.Complexity.HostRoundSpace.program_peak echoWitness x T S x h
 
 end GIRTests.LabelCode

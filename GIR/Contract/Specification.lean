@@ -85,9 +85,31 @@ structure Program where
     Turing.TM2.Stmt (fun _ : Fin (stackMax + 1) => Bool)
       (Fin (labelMax + 1)) (Fin (stateMax + 1))
 
-/-- The sole operational semantics is the pinned Mathlib FinTM2 step.
-    One TM2 step executes one fixed finite statement tree, not one bit
-    operation. This embedding is field-for-field, with no program rewriting. -/
+/-- Explicitly numbered configurations use the unbundled Mathlib TM2 type. -/
+abbrev Program.Cfg (P : Program) :=
+  Turing.TM2.Cfg (fun _ : Fin (P.stackMax + 1) => Bool)
+    (Fin (P.labelMax + 1)) (Fin (P.stateMax + 1))
+
+/-- One actual Mathlib TM2 transition. No bundled finiteness instance is used. -/
+def Program.step (P : Program) : P.Cfg → Option P.Cfg := Turing.TM2.step P.m
+
+/-- The input word occupies only the designated input stack. -/
+def Program.initCfg (P : Program) (input : Word) : P.Cfg :=
+  ⟨some P.main, P.initialState, fun k => if k = P.inputStack then input else []⟩
+
+/-- The canonical halt has the initial local state, no label, and only the
+output stack populated. -/
+def Program.haltCfg (P : Program) (output : Word) : P.Cfg :=
+  ⟨none, P.initialState, fun k => if k = P.outputStack then output else []⟩
+
+/-- A successful execution reaches the canonical halted configuration within
+at most the given number of actual TM2 steps. No external fuel or cost function. -/
+def HaltsWithin (P : Program) (input output : Word) (bound : Nat) : Prop :=
+  Nonempty (StateTransition.EvalsToInTime P.step (P.initCfg input)
+    (some (P.haltCfg output)) bound)
+
+/-- Compatibility embedding for the bundled Mathlib model; not used to define
+HaltsWithin or the canonical machine. -/
 def Program.toFinTM2 (P : Program) : Turing.FinTM2 where
   K := Fin (P.stackMax + 1)
   k₀ := P.inputStack
@@ -99,11 +121,11 @@ def Program.toFinTM2 (P : Program) : Turing.FinTM2 where
   initialState := P.initialState
   m := P.m
 
-/-- A successful execution reaches Mathlib's canonical halted
-    configuration with the specified output, in at most the given
-    number of actual steps. No external fuel or cost function. -/
-def HaltsWithin (P : Program) (input output : Word) (bound : Nat) : Prop :=
-  Nonempty (Turing.TM2OutputsInTime P.toFinTM2 input (some output) bound)
+/-- The direct execution contract has precisely the former bundled semantics. -/
+theorem haltsWithin_iff_bundled (P : Program) (input output : Word) (bound : Nat) :
+    HaltsWithin P input output bound ↔
+      Nonempty (Turing.TM2OutputsInTime P.toFinTM2 input (some output) bound) := by
+  rfl
 
 def ExactOn (P : Program) (domain : CNF → Prop) : Prop :=
   ∀ F : CNF, domain F → ∃ bound : Nat,

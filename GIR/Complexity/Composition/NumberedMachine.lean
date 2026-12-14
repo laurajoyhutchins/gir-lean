@@ -207,11 +207,11 @@ open Groundwork.TM Turing in
 Every reached prefix, including the input and output, is charged. -/
 theorem executableMachine_concrete_resources (F : CNF) (hw : width3 F) :
     ∃ t ≤ concreteCompiledTimeBound F,
-      Run (TM2.step executableMachine.m) (initList executableMachine.toFinTM2 (encodeCNF F)) t
-        (haltList executableMachine.toFinTM2 (encodeAnswer (cnfCount F))) ∧
+      Run (TM2.step executableMachine.m) (executableMachine.initCfg (encodeCNF F)) t
+        (executableMachine.haltCfg (encodeAnswer (cnfCount F))) ∧
       ∀ (j : Nat) (c : CompiledStackSpace.Configuration executableMachine),
         j ≤ t →
-        Run (TM2.step executableMachine.m) (initList executableMachine.toFinTM2 (encodeCNF F)) j c →
+        Run (TM2.step executableMachine.m) (executableMachine.initCfg (encodeCNF F)) j c →
         (∑ k : Fin (executableMachine.stackMax+1), (c.stk k).length) ≤
           concreteCompiledSpaceBound F := by
   obtain ⟨T,S,hr,hT,hS⟩ := concreteWordCounterWitness.sound F hw

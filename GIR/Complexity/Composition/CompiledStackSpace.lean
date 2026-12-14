@@ -114,9 +114,9 @@ def totalSpaceBound (P : Program) (L T : Nat) : Nat :=
   (P.stackMax+1)*(L+T*pushBudget P)
 
 theorem prefix_space_bound (P : Program) (x : Word) {c : Configuration P} {t T : Nat}
-    (hr : Run (TM2.step P.m) (initList P.toFinTM2 x) t c) (ht : t ≤ T) :
+    (hr : Run (TM2.step P.m) (P.initCfg x) t c) (ht : t ≤ T) :
     (∑ k : Fin (P.stackMax+1), (c.stk k).length) ≤ totalSpaceBound P x.length T := by
-  have hi : StackBound P (initList P.toFinTM2 x) x.length := by
+  have hi : StackBound P (P.initCfg x) x.length := by
     intro k
     change (if k = P.inputStack then x else []).length ≤ x.length
     split <;> simp
@@ -155,7 +155,7 @@ theorem profile_sound {M : Stepped Word Word} (w : Witness M)
     let p := profile w x.length T S
     HaltsWithin (program w) x b p.compiledSteps ∧
       ∀ (t : Nat) (c : Configuration (program w)), t ≤ p.compiledSteps →
-        Run (TM2.step (program w).m) (initList (program w).toFinTM2 x) t c →
+        Run (TM2.step (program w).m) ((program w).initCfg x) t c →
         (∑ k : Fin ((program w).stackMax+1), (c.stk k).length) ≤
           p.compiledStackCellsViaTime := by
   dsimp only [profile]

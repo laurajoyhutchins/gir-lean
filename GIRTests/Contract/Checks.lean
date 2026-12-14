@@ -20,7 +20,9 @@ open GIR.Contract.V1
 #print axioms GIR.Contract.V1.encodeCNF
 #print axioms GIR.Contract.V1.encodeAnswer
 #print axioms GIR.Contract.V1.bounded3
-#print axioms GIR.Contract.V1.Program.toFinTM2
+#print axioms GIR.Contract.V1.Program.step
+#print axioms GIR.Contract.V1.Program.initCfg
+#print axioms GIR.Contract.V1.Program.haltCfg
 #print axioms GIR.Contract.V1.HaltsWithin
 #print axioms GIR.Contract.V1.Accepts
 #print axioms GIR.Contract.V1.LeafAccepts

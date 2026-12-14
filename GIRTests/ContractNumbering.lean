@@ -22,7 +22,7 @@ private def identityProgram : Program :=
 private def replay : IO Unit := do
   let P := identityProgram
   let input := [true, false, true]
-  let some c := TM2.step P.m (initList P.toFinTM2 input)
+  let some c := TM2.step P.m (P.initCfg input)
     | throw (IO.userError "identity program did not step")
   unless c.l.isNone && c.stk P.outputStack == input && c.var == P.initialState do
     throw (IO.userError "constructive numbering replay mismatch")
