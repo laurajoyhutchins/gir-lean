@@ -1,5 +1,7 @@
 """End-to-end qualification of an unrelated Lean library (no Mathlib)."""
+import hashlib
 import json
+import time
 import os
 from pathlib import Path
 import subprocess
@@ -95,6 +97,43 @@ class GenericIntegration(unittest.TestCase):
                 self.assertEqual(row["differences"], ["options"])
                 self.assertEqual(row["lake_candidates"][0]["options"], {})
 
+            # Compare one dependency-free local module under controlled compiler
+            # inputs. Do not require reproducible bytes: package identifiers,
+            # output facets and serialization may affect them.
+            leaf = root / "Example/Basic.lean"
+            built = root / ".lake/build/lib/lean/Example/Basic.olean"
+            setups = list((root / ".lake/build").rglob("Basic.setup.json"))
+            self.assertEqual(len(setups), 1)
+            setup = json.loads(setups[0].read_text())
+            self.assertEqual(setup["name"], "Example.Basic")
+            self.assertEqual(setup["options"], {})
+            scratch = workspace / "controlled"
+            scratch.mkdir()
+            variants = {
+                "plain": [],
+                "strict_warnings": ["-DwarningAsError=true"],
+                "lake_setup": ["--setup", str(setups[0])],
+            }
+            hashes = {"lake": hashlib.sha256(built.read_bytes()).hexdigest()}
+            for name, flags in variants.items():
+                target = scratch / (name + ".olean")
+                run("lake", "env", "lean", "--root=" + str(root), "-j1",
+                    *flags, "-o", str(target), str(leaf))
+                hashes[name] = hashlib.sha256(target.read_bytes()).hexdigest()
+            print("Controlled leaf artifact hashes: " + json.dumps(hashes), flush=True)
+
+            # Experimental independent kernel rechecking of Lake's compiled
+            # declarations, without repeating source elaboration. Never a
+            # substitute for source replay in the qualification policy.
+            started = time.monotonic()
+            checked = run("lake", "env", "leanchecker", "--verbose", "Example")
+            elapsed = time.monotonic() - started
+            checked_modules = {line.removeprefix("replaying ").strip()
+                               for line in checked.stdout.splitlines()
+                               if line.startswith("replaying ")}
+            self.assertEqual(checked_modules, {"Example", "Example.Basic", "Example.Other"})
+            print(f"Compiled kernel recheck: {elapsed:.3f}s for {len(checked_modules)} modules",
+                  flush=True)
             write("Example/Basic.lean", "axiom bad : False\ndef f (n : Nat) := 1 + n\n")
             commit()
             qualify("bad-axiom", check=False)
