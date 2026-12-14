@@ -221,8 +221,72 @@ theorem advice_runs [HasSize α] (radices : α → List Nat) (build : α → Lis
   simp only [List.reverse_nil,List.nil_append]
   exact hr.mono le_rfl (by omega)
 
+theorem masks_runs_log [HasSize α] (n cap : α → Nat) (build : α → Mask → β)
+    (D : Stepped β Int) (a : α) (v : β → Int) (T S B : Nat)
+    (hD : ∀ m ∈ boundedWeightMasks (n a) (cap a), D.Runs (build a m) T S (v (build a m)))
+    (hB : ∀ m ∈ boundedWeightMasks (n a) (cap a), len (v (build a m)) ≤ B) :
+    let J := 2*maskNodeCount (n a) (cap a)
+    (masks n cap build D).Runs a (J*(T+1))
+      (size a+size ((n a,cap a,[],true,true) : MaskControl)+4*J+(min (len (0 : Int)+J*(B+len (0 : Int))) (3*(B+len (0 : Int)+Nat.size J+1)+5))+S+2)
+      (foldMasks (fun m z => z+v (build a m)) (n a) (cap a) [] 0) := by
+  obtain ⟨xs,hL,hO,hP,hX⟩ := mask_orbit (n a) (cap a)
+  have hm : ∀ c ∈ xs, ∀ b, (maskPayload c).map (build a) = some b →
+      ∃ m ∈ boundedWeightMasks (n a) (cap a), b = build a m := by
+    intro c hc b hb
+    cases he : maskPayload c with
+    | none => simp [he] at hb
+    | some m =>
+      have h := List.mem_filterMap.mpr ⟨c,hc,he⟩
+      rw [hP] at h
+      exact ⟨m,h,by simpa [he] using hb.symm⟩
+  have hr := PolyTContextLoop.runs_with_log_sum (fun a => maskStart (n a) (cap a))
+    (fun _ => maskNextOption) (fun a c => (maskPayload c).map (build a)) D a xs v T S
+    (size ((n a,cap a,[],true,true) : MaskControl)+4*xs.length) B hO hX
+    (fun c hc b hb => by obtain ⟨m,hm,rfl⟩ := hm c hc b hb; exact hD m hm)
+    (fun c hc b hb => by obtain ⟨m,hm,rfl⟩ := hm c hc b hb; exact hB m hm)
+  have he : (fun z c => z+((maskPayload c).map (build a)).elim 0 v) =
+      (fun z c => z+(maskPayload c).elim 0 (fun m => v (build a m))) := by
+    funext z c; cases maskPayload c <;> rfl
+  rw [he,GIR.foldl_option_sum,hP,hL] at hr
+  rw [foldMasks_eq_boundedWeightMasks_foldl]
+  simp only [List.reverse_nil,List.nil_append]
+  exact hr.mono le_rfl (by omega)
+
+theorem advice_runs_log [HasSize α] (radices : α → List Nat) (build : α → List Nat → β)
+    (D : Stepped β Int) (a : α) (v : β → Int) (T S B : Nat)
+    (hD : ∀ d ∈ choices ((radices a).map List.range), D.Runs (build a d) T S (v (build a d)))
+    (hB : ∀ d ∈ choices ((radices a).map List.range), len (v (build a d)) ≤ B) :
+    let J := 2*choiceNodes (radices a)
+    (advice radices build D).Runs a (J*(T+1))
+      (size a+size ((radices a,[],[],true,true) : ChoiceControl)+5*J+(min (len (0 : Int)+J*(B+len (0 : Int))) (3*(B+len (0 : Int)+Nat.size J+1)+5))+S+2)
+      (foldChoices (fun d z => z+v (build a d)) ((radices a).map List.range) [] 0) := by
+  obtain ⟨xs,hL,hO,hP,hX⟩ := choice_orbit (radices a)
+  have hm : ∀ c ∈ xs, ∀ b, (choicePayload c).map (build a) = some b →
+      ∃ d ∈ choices ((radices a).map List.range), b = build a d := by
+    intro c hc b hb
+    cases he : choicePayload c with
+    | none => simp [he] at hb
+    | some d =>
+      have h := List.mem_filterMap.mpr ⟨c,hc,he⟩
+      rw [hP] at h
+      exact ⟨d,h,by simpa [he] using hb.symm⟩
+  have hr := PolyTContextLoop.runs_with_log_sum (fun a => choiceStart (radices a))
+    (fun _ => choiceNextOption) (fun a c => (choicePayload c).map (build a)) D a xs v T S
+    (size ((radices a,[],[],true,true) : ChoiceControl)+5*xs.length) B hO hX
+    (fun c hc b hb => by obtain ⟨d,hm,rfl⟩ := hm c hc b hb; exact hD d hm)
+    (fun c hc b hb => by obtain ⟨d,hm,rfl⟩ := hm c hc b hb; exact hB d hm)
+  have he : (fun z c => z+((choicePayload c).map (build a)).elim 0 v) =
+      (fun z c => z+(choicePayload c).elim 0 (fun d => v (build a d))) := by
+    funext z c; cases choicePayload c <;> rfl
+  rw [he,GIR.foldl_option_sum,hP,hL] at hr
+  rw [choice_fold]
+  simp only [List.reverse_nil,List.nil_append]
+  exact hr.mono le_rfl (by omega)
+
 #print axioms mask_orbit
 #print axioms choice_orbit
 #print axioms masks_runs
 #print axioms advice_runs
+#print axioms masks_runs_log
+#print axioms advice_runs_log
 end GIR.Complexity.PolyTTraversal
