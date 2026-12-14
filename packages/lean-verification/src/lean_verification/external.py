@@ -168,7 +168,16 @@ class Preparation:
                             *["+" + root + ":olean" for root in roots]),
                            cwd=self.root, check=True)
 
-    def run(self):
+    def run(self, *, build_all=None):
+        """Prepare roots, optionally alongside a mandatory fresh package build.
+
+        The caller's combined builder must explicitly request every supplied
+        root with the same olean facet as build(). It runs inside the same
+        before/after dependency checks and inventory as ordinary preparation.
+        No previously published preparation evidence is accepted in this mode.
+        """
+        if build_all is not None and not self.fresh:
+            raise ValueError("combined package build requires fresh preparation")
         before = self.observe()
         identity = context(self.root, before)
         prior = None if self.fresh else read_receipt(self.path)
@@ -182,7 +191,9 @@ class Preparation:
                  and covers(current, prior["roots"]))
         covered = set(prior["roots"]) if valid else set()
         missing = sorted(set(self.roots) - covered)
-        if missing:
+        if build_all is not None:
+            build_all(missing)
+        elif missing:
             self.build(missing)
         if valid and not missing:
             # A second complete inventory is unnecessary on the warm path.
