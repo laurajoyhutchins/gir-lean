@@ -1,4 +1,4 @@
-import GIR.Algebra.PackedMultiAxis
+import GIR.Algebra.PackedProductCompiler
 
 open GIR.Algebra.PackedInteger
 namespace GIRTests.PackedBlocks
@@ -15,6 +15,11 @@ namespace GIRTests.PackedBlocks
 #check boundedBlockPass_numbered
 #check reduceAllocated_eq
 #check reduceAllocated_numbered
+#check compiledPackedProduct_numbered
+#check compiledPackedProduct_scatter
+#check compiledPackedProduct_length
+#check compiledPackedProduct_timePolynomial
+#check compiledPackedProduct_outputPolynomial
 
 def signedDigits (n seed : Nat) : List Int :=
   (List.range n).map fun i => Int.ofNat (((i*7919+seed*104729)%65537)%41)-20
@@ -55,6 +60,8 @@ def run : IO Unit := do
           let got := blockGuardProduct c 65535 axes slots xs ys
           if got != allocatedGuardProduct c 65535 axes slots xs ys zeros then
             throw (IO.userError s!"block product mismatch {c}, {a}, {t}")
+          if compiledPackedProduct (c,65535,axes,slots,xs,ys) != got then
+            throw (IO.userError s!"compiled packed product mismatch {c}, {a}, {t}")
           products := products+1
           digits := digits+n
   IO.println s!"PASS: {reductions} sequential reductions, {products} allocated products, {digits} signed output digits"
