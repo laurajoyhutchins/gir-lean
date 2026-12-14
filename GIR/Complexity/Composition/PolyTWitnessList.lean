@@ -47,7 +47,7 @@ def comp₂ {f : α → β → γ} {a : δ → α} {b : δ → β} (hf : PolyTWi
   PolyTWitness.comp (f := fun p : α × β => f p.1 p.2) (g := fun x => (a x, b x)) hf (prodMk ha hb)
 
 omit [Enc β] in
-private theorem foldl_cons_eq (l acc : List β) : l.foldl (fun c e => e :: c) acc = l.reverse ++ acc := by
+theorem foldl_cons_eq (l acc : List β) : l.foldl (fun c e => e :: c) acc = l.reverse ++ acc := by
   induction l generalizing acc with
   | nil => rfl
   | cons e l ih => simp [ih]
