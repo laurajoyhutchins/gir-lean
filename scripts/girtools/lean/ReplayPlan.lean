@@ -91,11 +91,13 @@ theorem qualification_sound {Qualified : String → Prop} (steps : List Step)
     (fresh : ∀ s ∈ steps, s.1 ∈ plan (steps.map Prod.fst) receipts →
       (∀ d ∈ s.2, Qualified d) → Qualified s.1) :
     ∀ s ∈ steps, Qualified s.1 := by
-  apply ordered_sound [] steps ((checkOrder_correct [] steps).1 h)
-  · simp
+  refine ordered_sound (Qualified := Qualified) [] steps
+    ((checkOrder_correct [] steps).1 h) ?_ ?_
+  · intro k hk
+    simp at hk
   · intro s hs hd
-    rcases plan_sufficient (steps.map Prod.fst) receipts s.1
-        (List.mem_map.mpr ⟨s, hs, rfl⟩) with hr | hf
+    have hm : s.1 ∈ steps.map Prod.fst := List.mem_map_of_mem hs
+    rcases plan_sufficient (steps.map Prod.fst) receipts s.1 hm with hr | hf
     · exact reuse s.1 hr
     · exact fresh s hs hf hd
 
