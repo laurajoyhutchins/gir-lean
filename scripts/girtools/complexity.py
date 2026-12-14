@@ -69,17 +69,43 @@ def report(ref):
             "note": "All formulas describe the baseline source, not tight costs. "
                     "Matching selected anchors does not qualify transitive dependencies.",
         },
+        "effective_rate": {
+            "status": "source_snapshot_only" if match else "stale",
+            "normalization": "base-2 exponent per declared variable, n > 0",
+            "typed_time": "H(n)/n" if match else None,
+            "typed_state_size": "G(n)/n" if match else None,
+            "compiled_time": "(H(n)+c*G(n))/n" if match else None,
+            "polynomial_input_factor": "excluded; depends separately on L",
+            "numeric_compiled_rate": None,
+            "reason": "complete exponent witnesses and compiler constants not extracted",
+        },
         "axes": axes,
     }
 
 
 PREPARED_MODULE = "GIR.Complexity.Composition.PolyTPreparedDimensions"
+RATE_MODULES = (
+    "GIR.Complexity.Composition.PolyTScheduledResource",
+    "GIR.Complexity.Parameters.SparsificationSchedule",
+)
+RATE_SAMPLES = (1000, 1000000, 1000000000)
 PREPARED_PROBE = """import GIR.Complexity.Composition.PolyTPreparedDimensions
+import GIR.Complexity.Composition.PolyTScheduledResource
+import GIR.Complexity.Parameters.SparsificationSchedule
+open GIR.Complexity
 open GIR.Complexity.PolyTDenseTraversal
 example (E : Nat) :
     preparedTimeBound E ≤ preparedTimeCoefficient*(E+1)^preparedTimeDegree :=
   preparedTimeBound_le E
 #eval IO.println s!"GIR_PREPARED_RESOURCE {preparedTimeCoefficient} {preparedTimeDegree} {traversalLayers.length}"
+example (C : Nat) : SublinearExponent
+    (fun n => PolyTHintKeys.keyExponent n + 4 * structuralExponent C n) :=
+  sublinearExponent_add PolyTHintKeys.keyExponent_sublinear
+    (sublinearExponent_mul 4 (structuralExponent_sublinear C))
+example : SublinearExponent sparseVisitExponent := sparseVisitExponent_sublinear
+#eval do
+  for n in ([1000, 1000000, 1000000000] : List Nat) do
+    IO.println s!"GIR_RATE_COMPONENT {n} {scheduleScale n} {sparseVisitExponent n} {PolyTHintKeys.keyExponent n} {supportWidth n}"
 """
 
 
@@ -95,6 +121,49 @@ def parse_prepared_profile(output):
     return {"coefficient": coefficient, "degree": degree, "cursor_layers": layers}
 
 
+def parse_rate_components(output):
+    """Exact Lean exponent samples; do not materialize exponential slack."""
+    samples = {}
+    for line in output.splitlines():
+        if not line.startswith("GIR_RATE_COMPONENT "):
+            continue
+        match = re.fullmatch(
+            r"GIR_RATE_COMPONENT ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+)", line)
+        if not match:
+            raise ValueError("malformed Lean rate component record")
+        n, scale, sparse, keys, support_width = map(int, match.groups())
+        if n not in RATE_SAMPLES or n in samples or scale < 3:
+            raise ValueError("invalid or duplicate Lean rate sample")
+        samples[n] = {
+            "variables": n, "schedule_scale": scale,
+            "sparsification_visit_rate": {"numerator": sparse, "denominator": n},
+            "retrieval_key_exponent_rate": {"numerator": keys, "denominator": n},
+            "support_width": support_width,
+        }
+    if set(samples) != set(RATE_SAMPLES):
+        raise ValueError("missing Lean rate component samples")
+    return [samples[n] for n in RATE_SAMPLES]
+
+
+def effective_rate_profile(samples):
+    return {
+        "status": "partial_exponent_components",
+        "normalization": "base-2 exponent per declared variable, n > 0",
+        "polynomial_input_factor": "excluded",
+        "sparsification_visit_rate": "sparseVisitExponent(n)/n",
+        "physical_dimension_seed_rate": "(keyExponent(n)+4*structuralExponent(C,n))/n",
+        "structural_rate": "(principal(C,n)+schemeSlack(scheduleRate(n),scheduleWidth(n))+supportExponent(C,n))/n",
+        "density_constant": None,
+        "typed_time_rate": None,
+        "typed_state_size_rate": None,
+        "compiled_time_rate": None,
+        "samples": samples,
+        "note": "Samples are exponent allowances, not timings or the full algorithm rate. "
+                "The physical seed is not the final exponent; density and polynomial "
+                "composition/compiler witnesses are not extracted. Slack is not evaluated.",
+    }
+
+
 def clean_revision():
     if git("status", "--porcelain", "--untracked-files=no"):
         raise ValueError("derive requires a clean tracked checkout")
@@ -108,7 +177,8 @@ def query_prepared(env=None):
         path.write_text(PREPARED_PROBE, encoding="utf-8")
         command = ["lean", str(path)] if env is not None else ["lake", "env", "lean", str(path)]
         output = subprocess.check_output(command, cwd=ROOT, text=True, env=env)
-    return parse_prepared_profile(output)
+    return {**parse_prepared_profile(output),
+            "rate_samples": parse_rate_components(output)}
 
 
 def prepared_report(revision, values, qualification):
@@ -118,7 +188,9 @@ def prepared_report(revision, values, qualification):
             "certificate": "GIR.Complexity.PolyTDenseTraversal.preparedTimeBound_le",
             "qualification": qualification,
             "input": "E = physical dimension allowance",
-            "form": "coefficient*(E+1)^degree", **values,
+            "form": "coefficient*(E+1)^degree",
+            **{k: v for k, v in values.items() if k != "rate_samples"},
+            "effective_rate": effective_rate_profile(values["rate_samples"]),
             "typed_space": {"status": "existential_witness_not_extracted"},
             "compiled_time": {"status": "not_derived_by_this_query"},
             "compiled_space": {"status": "not_derived_by_this_query"}}
@@ -127,7 +199,8 @@ def prepared_report(revision, values, qualification):
 def derive_prepared():
     """Standalone query for local use; CI should use the replay environment."""
     revision = clean_revision()
-    subprocess.run(["lake", "build", "+" + PREPARED_MODULE + ":olean"],
+    subprocess.run(["lake", "build", "+" + PREPARED_MODULE + ":olean",
+                    *("+" + module + ":olean" for module in RATE_MODULES)],
                    cwd=ROOT, check=True, stdout=sys.stderr)
     values = query_prepared()
     if clean_revision() != revision:
@@ -138,8 +211,8 @@ def derive_prepared():
 
 def replay_prepared(env, revision, keys, fresh_count, reused_count):
     """Consume an already-checked replay environment without a second build."""
-    if PREPARED_MODULE not in keys:
-        raise ValueError("prepared module absent from verified replay catalog")
+    if any(module not in keys for module in (PREPARED_MODULE, *RATE_MODULES)):
+        raise ValueError("resource module absent from verified replay catalog")
     if clean_revision() != revision:
         raise ValueError("checkout changed before resource derivation")
     values = query_prepared(env)
@@ -149,6 +222,9 @@ def replay_prepared(env, revision, keys, fresh_count, reused_count):
     result["verification"] = {"module_key": keys[PREPARED_MODULE],
                               "fresh_modules": fresh_count,
                               "reused_modules": reused_count}
+    result["effective_rate"]["verification"] = {
+        "module_keys": {module: keys[module] for module in RATE_MODULES}
+    }
     return result
 
 
