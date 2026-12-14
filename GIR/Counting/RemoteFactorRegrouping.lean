@@ -77,13 +77,9 @@ theorem width_linearPart (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (i : I) (hi : i ∈ s.incidences) (x : Nat → Bool) :
     WidthOK s.width (schemeLinearPart s eta axis remote i x) :=
   by
-    unfold schemeLinearPart linearWith
-    apply GIR.foldl_preserves (WidthOK s.width) _ (s.terms i) _
-      (width_scalar _ _)
-    intro p t ht hp
-    split
-    · exact storedExponentsSatisfy_insert _ _ _ (h.markers i hi t ht).1 hp
-    · exact hp
+    rw [schemeLinearPart_unfold]
+    exact storedExponentsSatisfy_fold_insert_if _ _ _ _ _ (width_scalar _ _)
+      (fun t ht _ => (h.markers i hi t ht).1)
 
 #print axioms one_mul_equiv_of_width
 #print axioms negOne_mul_equiv_neg_of_width
