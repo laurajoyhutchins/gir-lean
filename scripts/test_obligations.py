@@ -4,7 +4,8 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 
-from girtools.replay_cache import Obligations, QualificationTrace, digest
+import girtools  # use the engine in this checkout
+from lean_verification.replay_cache import Obligations, QualificationTrace, digest
 
 
 class ObligationTests(unittest.TestCase):
@@ -57,7 +58,7 @@ class ObligationTests(unittest.TestCase):
         from unittest.mock import patch
         self.run_checks(self.obligations())
         before = {p: p.stat().st_ino for p in self.bank.glob("*/output.txt")}
-        with patch("girtools.replay_cache.EvidenceBank.publish", side_effect=AssertionError("unnecessary write")):
+        with patch("lean_verification.replay_cache.EvidenceBank.publish", side_effect=AssertionError("unnecessary write")):
             self.assertEqual(set(self.run_checks(self.obligations()).values()), {"reused"})
         self.assertEqual(before, {p: p.stat().st_ino for p in self.bank.glob("*/output.txt")})
 
@@ -113,7 +114,7 @@ class ObligationTests(unittest.TestCase):
 
     def test_common_bank_retains_both_kinds_and_rejects_wrong_kind(self):
         checks = self.obligations(history=0)
-        from girtools.replay_cache import digest
+        from lean_verification.replay_cache import digest
         module_key = digest("module")
         checks.bank.publish(module_key, "module", "A", {"A.olean": self.out / "A.olean"})
         checks.run_input("static", "inputs", lambda: "passed")

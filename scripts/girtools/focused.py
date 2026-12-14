@@ -1,7 +1,7 @@
 """Select focused Lake targets for any stacked PR, without branch-name tables."""
 from pathlib import Path
 from .project import ROOT, Project, imports, module_name
-from .graph import reachable, reverse_graph
+from lean_verification.graph import reachable, reverse_graph
 import re
 import subprocess
 import sys

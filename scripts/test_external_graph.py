@@ -8,8 +8,9 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from girtools.external_graph import module_identities, scoped_identities
-from girtools.replay_cache import file_hash
+import girtools  # use the engine in this checkout
+from lean_verification.external_graph import module_identities, scoped_identities
+from lean_verification.replay_cache import file_hash
 
 
 class ExternalGraphTests(unittest.TestCase):
@@ -22,9 +23,6 @@ class ExternalGraphTests(unittest.TestCase):
         self.core = self.root / "core"
         self.core.mkdir()
         (self.core / "Init.olean").touch()
-        helper = self.root / "scripts/girtools/lean/ExternalImports.lean"
-        helper.parent.mkdir(parents=True)
-        helper.write_text("test driver")
         self.data = {"context": "pinned", "artifacts": {}}
         self.imports = {"A": ["Init"], "B": ["A"], "C": ["Init"]}
         self.calls = []
@@ -91,7 +89,7 @@ class ExternalGraphTests(unittest.TestCase):
 
     def test_incomplete_graph_falls_back(self):
         prep = SimpleNamespace(roots=["B", "C"], data=self.data, result={})
-        with patch("girtools.external_graph.module_identities", side_effect=ValueError("missing")):
+        with patch("lean_verification.external_graph.module_identities", side_effect=ValueError("missing")):
             keys = scoped_identities(self.root, prep, [self.pkg], self.core, ["package:p"])
         self.assertEqual(keys["B"], keys["C"])
         self.assertEqual(prep.result["identity_mode"], "whole-environment")
@@ -111,9 +109,6 @@ class RealExternalGraph(unittest.TestCase):
             root = Path(tmp)
             pkg = root / ".lake/packages/p/.lake/build/lib/lean"
             pkg.mkdir(parents=True)
-            helper = root / "scripts/girtools/lean/ExternalImports.lean"
-            helper.parent.mkdir(parents=True)
-            shutil.copyfile(Path(__file__).parent / "girtools/lean/ExternalImports.lean", helper)
             env = dict(os.environ, LEAN_PATH=str(pkg))
             for name, source in (("A", "module\npublic def x : Nat := 1\n"),
                                  ("B", "module\npublic import A\npublic def y := x + 1\n"),

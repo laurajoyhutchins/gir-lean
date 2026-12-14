@@ -19,7 +19,7 @@ import tempfile
 import time
 
 from .project import ROOT
-from .replay_cache import atomic_json
+from lean_verification.replay_cache import atomic_json
 
 
 def git(root, *args):
@@ -231,7 +231,7 @@ class LiveVerifier:
                     or digest(profile.read_bytes()) != state["profile_hash"]):
                 return False
             if self.require_external:
-                from .external import qualified_environment
+                from lean_verification.external import qualified_environment
                 if qualified_environment(self.workspace) != state["external_environment"]:
                     return False
             return True
@@ -292,7 +292,7 @@ class LiveVerifier:
                 raise ValueError("missing verified complexity report")
             state["profile_hash"] = digest(profile.read_bytes())
             if self.require_external:
-                from .external import qualified_environment
+                from lean_verification.external import qualified_environment
                 state["external_environment"] = qualified_environment(self.workspace)
             state["phase"] = "qualified"
             state["verification"] = counts

@@ -3,7 +3,7 @@ import json
 import re
 import sys
 from .project import Project
-from .graph import closure as graph_closure, topological_order
+from lean_verification.graph import closure as graph_closure, topological_order
 
 
 def validate(project=None):

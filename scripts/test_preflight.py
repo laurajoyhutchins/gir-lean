@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from girtools import build, preflight
-from girtools.replay_cache import Obligations
+from lean_verification.replay_cache import Obligations
 
 
 class PreflightTests(unittest.TestCase):
@@ -71,7 +71,7 @@ class PreflightTests(unittest.TestCase):
         def invoke(args, *a, **kw):
             return "Lean test" if args[0] == "lean" else actual(args, *a, **kw)
         with patch.dict(os.environ, {"GITHUB_ACTIONS": "false"}), \
-             patch("girtools.input_manifest.subprocess.check_output", side_effect=invoke):
+             patch("lean_verification.input_manifest.subprocess.check_output", side_effect=invoke):
             first = InputManifest.capture(self.root)
             first.validate_current()
             with self.assertRaises(TypeError):

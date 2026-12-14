@@ -66,7 +66,7 @@ jobs:
             python3 scripts/verify.py scope --force
           elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             base="$(git rev-parse --verify HEAD^1 || true)"
-            python3 scripts/verify.py scope --base "$base"
+            python3 scripts/verify.py scope --base "$base" --reuse-pr-update
           elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
             python3 scripts/verify.py scope --base "$BEFORE" --reuse-merge
           else
@@ -90,7 +90,12 @@ jobs:
       - name: Check actual compiled external headers and replay evidence
         run: |
           GIR_TEST_REAL_EXTERNAL=1 python3 scripts/test_external_graph.py
-          lean -DwarningAsError=true scripts/girtools/lean/ReplayPlan.lean
+          # Build in a disposable checkout so Lake cannot mutate qualification inputs.
+          native="$RUNNER_TEMP/lean-verification-native"
+          cmp lean-toolchain packages/lean-verification/lean-toolchain
+          cp -a packages/lean-verification "$native"
+          (cd "$native" && lake build)
+          LEAN_VERIFICATION_NATIVE="$native/.lake/build/bin/lean-verification-plan" python3 scripts/test_native_verification.py
           python3 scripts/test_replay_cache.py
           python3 scripts/test_stacked_evidence.py
           python3 scripts/test_generic_verification.py
@@ -121,12 +126,17 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: .lake/build
-          key: gir-qualified-lake-v2-${{ runner.os }}-${{ runner.arch }}-${{ needs.scope.outputs.compatibility_key }}-${{ hashFiles('lean-toolchain', 'lean-release-lock.toml', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'scripts/girtools/**/*.lean', 'scripts/verify.py') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}
+          key: gir-qualified-lake-v2-${{ runner.os }}-${{ runner.arch }}-${{ needs.scope.outputs.compatibility_key }}-${{ hashFiles('lean-toolchain', 'lean-release-lock.toml', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'packages/lean-verification/**', 'scripts/verify.py') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}
           restore-keys: |
-            gir-qualified-lake-v2-${{ runner.os }}-${{ runner.arch }}-${{ needs.scope.outputs.compatibility_key }}-${{ hashFiles('lean-toolchain', 'lean-release-lock.toml', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'scripts/girtools/**/*.lean', 'scripts/verify.py') }}-
+            gir-qualified-lake-v2-${{ runner.os }}-${{ runner.arch }}-${{ needs.scope.outputs.compatibility_key }}-${{ hashFiles('lean-toolchain', 'lean-release-lock.toml', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'packages/lean-verification/**', 'scripts/verify.py') }}-
       - name: Test replay cache with actual Lean
         run: |
-          lean -DwarningAsError=true scripts/girtools/lean/ReplayPlan.lean
+          # Build in a disposable checkout so Lake cannot mutate qualification inputs.
+          native="$RUNNER_TEMP/lean-verification-native"
+          cmp lean-toolchain packages/lean-verification/lean-toolchain
+          cp -a packages/lean-verification "$native"
+          (cd "$native" && lake build)
+          LEAN_VERIFICATION_NATIVE="$native/.lake/build/bin/lean-verification-plan" python3 scripts/test_native_verification.py
           python3 scripts/test_replay_cache.py
           python3 scripts/test_stacked_evidence.py
           python3 scripts/test_generic_verification.py
@@ -141,7 +151,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           set -euo pipefail
-          if git diff --quiet HEAD^1 HEAD -- scripts/girtools/live.py scripts/test_live_verification.py scripts/verify.py scripts/girtools/replay.py scripts/girtools/replay_cache.py scripts/test_obligations.py scripts/girtools/preflight.py scripts/girtools/build.py scripts/test_preflight.py scripts/girtools/external.py scripts/test_external_preparation.py scripts/girtools/external_graph.py scripts/girtools/lean/ExternalImports.lean scripts/test_external_graph.py scripts/girtools/input_manifest.py scripts/girtools/project.py scripts/girtools/lean/ReplayPlan.lean; then
+          if git diff --quiet HEAD^1 HEAD -- scripts/girtools/live.py scripts/test_live_verification.py scripts/verify.py scripts/girtools/replay.py packages/lean-verification scripts/test_obligations.py scripts/girtools/preflight.py scripts/girtools/build.py scripts/test_preflight.py scripts/test_external_preparation.py packages/lean-verification/src/lean_verification/lean/ExternalImports.lean scripts/test_external_graph.py scripts/girtools/input_manifest.py scripts/girtools/project.py packages/lean-verification/src/lean_verification/lean/ReplayPlan.lean; then
             echo "Continuous verifier unchanged; skipping dedicated smoke check."
             exit 0
           fi
@@ -217,7 +227,7 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: ${{ runner.temp }}/gir-replay-cache
-          key: gir-replay-v1-${{ runner.os }}-${{ runner.arch }}-${{ needs.scope.outputs.compatibility_key }}-${{ hashFiles('lean-toolchain', 'lean-release-lock.toml', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'scripts/girtools/**/*.lean', 'scripts/verify.py', '.github/workflows/kernel.yml', '.github/actions/setup-lean/action.yml') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: gir-replay-v1-${{ runner.os }}-${{ runner.arch }}-${{ needs.scope.outputs.compatibility_key }}-${{ hashFiles('lean-toolchain', 'lean-release-lock.toml', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'packages/lean-verification/**', 'scripts/verify.py', '.github/workflows/kernel.yml', '.github/actions/setup-lean/action.yml') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Seed pinned dependency cache from fully qualified main
         if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.setup.outputs.dependency-hit != 'true'
         uses: actions/cache/save@v5
@@ -268,7 +278,7 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: ${{ runner.temp }}/gir-replay-cache
-          key: gir-replay-v1-${{ runner.os }}-${{ runner.arch }}-${{ needs.scope.outputs.compatibility_key }}-${{ hashFiles('lean-toolchain', 'lean-release-lock.toml', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'scripts/girtools/**/*.lean', 'scripts/verify.py', '.github/workflows/kernel.yml', '.github/actions/setup-lean/action.yml') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: gir-replay-v1-${{ runner.os }}-${{ runner.arch }}-${{ needs.scope.outputs.compatibility_key }}-${{ hashFiles('lean-toolchain', 'lean-release-lock.toml', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'packages/lean-verification/**', 'scripts/verify.py', '.github/workflows/kernel.yml', '.github/actions/setup-lean/action.yml') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   incremental:
     needs: scope
@@ -293,17 +303,22 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: ${{ runner.temp }}/gir-replay-cache
-          key: gir-replay-v1-${{ runner.os }}-${{ runner.arch }}-${{ needs.scope.outputs.compatibility_key }}-${{ hashFiles('lean-toolchain', 'lean-release-lock.toml', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'scripts/girtools/**/*.lean', 'scripts/verify.py', '.github/workflows/kernel.yml', '.github/actions/setup-lean/action.yml') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: gir-replay-v1-${{ runner.os }}-${{ runner.arch }}-${{ needs.scope.outputs.compatibility_key }}-${{ hashFiles('lean-toolchain', 'lean-release-lock.toml', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'packages/lean-verification/**', 'scripts/verify.py', '.github/workflows/kernel.yml', '.github/actions/setup-lean/action.yml') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            gir-replay-v1-${{ runner.os }}-${{ runner.arch }}-${{ needs.scope.outputs.compatibility_key }}-${{ hashFiles('lean-toolchain', 'lean-release-lock.toml', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'scripts/girtools/**/*.lean', 'scripts/verify.py', '.github/workflows/kernel.yml', '.github/actions/setup-lean/action.yml') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-
-            gir-replay-v1-${{ runner.os }}-${{ runner.arch }}-${{ needs.scope.outputs.compatibility_key }}-${{ hashFiles('lean-toolchain', 'lean-release-lock.toml', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'scripts/girtools/**/*.lean', 'scripts/verify.py', '.github/workflows/kernel.yml', '.github/actions/setup-lean/action.yml') }}-
+            gir-replay-v1-${{ runner.os }}-${{ runner.arch }}-${{ needs.scope.outputs.compatibility_key }}-${{ hashFiles('lean-toolchain', 'lean-release-lock.toml', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'packages/lean-verification/**', 'scripts/verify.py', '.github/workflows/kernel.yml', '.github/actions/setup-lean/action.yml') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-
+            gir-replay-v1-${{ runner.os }}-${{ runner.arch }}-${{ needs.scope.outputs.compatibility_key }}-${{ hashFiles('lean-toolchain', 'lean-release-lock.toml', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'packages/lean-verification/**', 'scripts/verify.py', '.github/workflows/kernel.yml', '.github/actions/setup-lean/action.yml') }}-
       - name: Recover qualified parent PR evidence
         env:
           GH_TOKEN: ${{ github.token }}
         run: PYTHONPATH=scripts python3 -m girtools.stacked_evidence --out "$RUNNER_TEMP/gir-parent-bank"
       - name: Test replay cache with actual Lean
         run: |
-          lean -DwarningAsError=true scripts/girtools/lean/ReplayPlan.lean
+          # Build in a disposable checkout so Lake cannot mutate qualification inputs.
+          native="$RUNNER_TEMP/lean-verification-native"
+          cmp lean-toolchain packages/lean-verification/lean-toolchain
+          cp -a packages/lean-verification "$native"
+          (cd "$native" && lake build)
+          LEAN_VERIFICATION_NATIVE="$native/.lake/build/bin/lean-verification-plan" python3 scripts/test_native_verification.py
           python3 scripts/test_replay_cache.py
           python3 scripts/test_stacked_evidence.py
           python3 scripts/test_generic_verification.py
@@ -324,7 +339,7 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: ${{ runner.temp }}/gir-replay-cache
-          key: gir-replay-v1-${{ runner.os }}-${{ runner.arch }}-${{ needs.scope.outputs.compatibility_key }}-${{ hashFiles('lean-toolchain', 'lean-release-lock.toml', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'scripts/girtools/**/*.lean', 'scripts/verify.py', '.github/workflows/kernel.yml', '.github/actions/setup-lean/action.yml') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: gir-replay-v1-${{ runner.os }}-${{ runner.arch }}-${{ needs.scope.outputs.compatibility_key }}-${{ hashFiles('lean-toolchain', 'lean-release-lock.toml', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'packages/lean-verification/**', 'scripts/verify.py', '.github/workflows/kernel.yml', '.github/actions/setup-lean/action.yml') }}-${{ hashFiles('GIR.lean', 'GIR/**', 'GIRTests.lean', 'GIRTests/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Upload qualified replay artifacts for main promotion
         if: success() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

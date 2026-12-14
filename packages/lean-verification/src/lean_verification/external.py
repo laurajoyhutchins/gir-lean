@@ -13,9 +13,8 @@ import stat
 import subprocess
 
 from .build import observe_dependencies, validate_dependency
-from .project import ROOT
 from .replay_cache import digest, file_hash, atomic_json, encode_record, decode_record
-RECEIPT = ".gir-preparation.json"
+RECEIPT = ".lean-verification-preparation.json"
 
 
 def requested_roots(modules):
@@ -87,7 +86,7 @@ def environment_identity(data, search_order):
 
 
 def context(root, observations):
-    # Only preparation inputs: do not invalidate for ordinary GIR proof edits.
+    # Only preparation inputs: do not invalidate for ordinary proof edits.
     configs = [name for name in ("lakefile.lean", "lakefile.toml") if (root / name).is_file()]
     if len(configs) != 1:
         raise ValueError("expected exactly one Lake configuration")

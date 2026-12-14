@@ -4,16 +4,28 @@ import sys
 
 from .project import ROOT, Project
 from .preflight import Preflight
+from .input_manifest import gir_policy
 from .build import standalone_targets
-from .axioms import validate
+from lean_verification.axioms import validate
 from .fixtures import run_fixtures, select_fixtures
 from . import complexity
+from .config import get, replay_jobs
+import os
 
 
 class GIRAdapter:
     root = ROOT
     cache = ROOT / ".lake/gir-replay-cache"
-    generic = False
+    manifest_policy = staticmethod(gir_policy)
+    build_log_name = "gir-build.log"
+
+    def replay_jobs(self):
+        return replay_jobs()
+
+    def history_limit(self, fresh, standalone):
+        return get("replay", "incremental_history_limit"
+                   if not fresh and os.environ.get("GITHUB_ACTIONS") == "true"
+                   else "history_limit")
 
     def project(self, manifest):
         return Project(manifest=manifest)

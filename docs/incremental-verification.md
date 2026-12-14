@@ -380,3 +380,18 @@ pinned Git packages; arbitrary plugins, generated modules, local path
 packages and advanced Lake options require an explicit supported extension.
 The integration fixture checks an unrelated library cold, warm, after a
 local edit, in fresh full mode, and with unauthorized axioms or missing scope.
+
+### In-repository reusable package
+
+The shared engine is now physically under `packages/lean-verification`,
+with its own `pyproject.toml`, installable `lean_verification` Python
+namespace, bundled Lean sources and `lean-verify` entry point. The generic
+package does not import GIR code. GIR's repository entry point uses the
+engine in its current checkout and supplies its policy through an adapter.
+The generic integration test installs the package into an isolated target
+directory, then qualifies a separate Lean repository using that installation.
+Engine source hashes bind the loaded package in both installed and checkout
+execution. CI cache keys and inspection triggers include the new location.
+The live watcher and hosted qualification authorization still belong to the
+GIR integration. The move invalidates old evidence and issues new evidence
+through the normal qualification process.

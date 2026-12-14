@@ -6,9 +6,10 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
-from girtools.replay_cache import ReplayCache, QualificationTrace, module_keys, digest
+import girtools  # use the engine in this checkout
+from lean_verification.replay_cache import ReplayCache, QualificationTrace, module_keys, digest
 
-PLANNER=Path(__file__).parent/'girtools/lean/ReplayPlan.lean'
+PLANNER=Path(__file__).resolve().parents[1]/'packages/lean-verification/src/lean_verification/lean/ReplayPlan.lean'
 
 class CacheTests(unittest.TestCase):
     def test_mixed_obligation_plan(self):
