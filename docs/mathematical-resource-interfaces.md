@@ -163,7 +163,7 @@ Unsupported equation, structure, termination and local-where forms,
 comment-containing bodies and replacements that do not shorten the RHS
 are skipped.
 
-The temporary `checked_witness%` term elaborates the proposed tactic
+The temporary `verified_replacement%` term elaborates the proposed tactic
 first in the declaration's real context, elaborates its original body,
 and checks definitional equality of the complete witness with the kernel.
 Accepted candidates are rechecked together for that module; a second
@@ -189,6 +189,15 @@ migration is one adapter; other optimization passes can supply their own
 proposals and structural scoring policies without copying temporary-module
 replay, range validation, cumulative checks or rollback. The separate
 `test_source_migration.py` suite exercises the transaction without GIR.
-The Lean range and equality commands are still housed in the witness
-compiler pending integration with the shared native frontend; do not
-introduce a second generic parser, scorer, or qualification scheduler.
+The range and equality commands now live in the generic packaged Lean
+helper `lean/SourceMigration.lean`. The driver compiles this helper once
+into a scratch directory and imports it only in instrumented source trials.
+The clean source and resulting patch contain neither that import nor the
+checking term. The helper uses Lean's native declaration ranges and command
+parser, and exposes the result-type head for the project adapter to select
+its tactic. No Lake target or dependency from GIR's mathematical compiler
+is introduced. The import prefix currently supports ordinary source files;
+files with incompatible module headers fail closed. Integrating with the
+shared native frontend's header handling remains a follow-up after #368
+converges. Do not introduce a second generic parser, scorer or qualification
+scheduler.
