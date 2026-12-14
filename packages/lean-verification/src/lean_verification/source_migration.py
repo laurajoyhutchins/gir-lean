@@ -42,12 +42,15 @@ def locate_rows(output, names, size, marker):
     return rows
 
 
-def propose_module(source, names, run, report, *, locate, marker, replacement, checked):
+def propose_module(source, names, run, report, *, locate, marker, replacement, checked,
+                   prefer=None):
     """Validate cumulative source edits with caller-supplied Lean commands and policy.
 
     locate(name) emits a command reporting UTF-8 byte ranges; replacement(row)
     returns a proposed term, and checked(new, old) constructs the source-local
-    equality trial. Neither the parser nor the equality rule is reimplemented
+    equality trial. Optional prefer(old, new) is an advisory replacement policy;
+    it is deliberately independent of the equality gate. Neither the parser nor
+    the equality rule is reimplemented
     in Python. The original checkout and build artifacts are never modified.
     """
     if b"\r" in source:
@@ -74,8 +77,8 @@ def propose_module(source, names, run, report, *, locate, marker, replacement, c
         old.decode("utf-8")  # reject non-codepoint byte ranges
         new = replacement(row)
         new.decode("utf-8")
-        if old == new or len(new) >= len(old):
-            report(name, "skipped", "already synthesized or no reduction in RHS bytes")
+        if old == new or (prefer is not None and not prefer(old, new)):
+            report(name, "skipped", "unchanged or rejected by replacement policy")
             continue
         if b"--" in old or b"/-" in old:
             report(name, "skipped", "preserve comments inside declaration")
