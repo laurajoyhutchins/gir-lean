@@ -23,10 +23,8 @@ def run_logged(args, log, root=ROOT):
 
 
 def standalone_targets():
-    targets = ["GIR", "GIRTests", "OAI"]
-    if (ROOT / "vendor/anthropic/AnthropicProbe.lean").is_file():
-        targets.append("AnthropicProbe")
-    return targets
+    from lean_verification.workspace import load_workspace
+    return sorted(row["name"] for row in load_workspace(ROOT)["libraries"])
 
 
 def focused_check(targets, log_dir):
