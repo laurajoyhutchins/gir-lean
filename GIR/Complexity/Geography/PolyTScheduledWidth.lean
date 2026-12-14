@@ -91,7 +91,7 @@ theorem widthList_length (a : Ambient) : (widthList a).length = 2*universalK (4*
 def cutoff (a : Ambient) : Nat := universalD 1 (4*rate a)
 
 theorem cutoff_poly : PolyT cutoff := by
-  unfold cutoff universalD cutoffForWidth
+  unfold cutoff universalD
   have hq : PolyT (fun a : Ambient => 4*rate a) := (Unary.mul (Unary.const 4) rate_unary).poly
   have hk : PolyT (fun a : Ambient => universalK (4*rate a)) := (universalK_unary (Unary.mul (Unary.const 4) rate_unary)).poly
   exact PolyT.sub (PolyT.sub hk (PolyT.div (PolyT.mul (PolyT.const 1) hk) hq)) (PolyT.const 1)

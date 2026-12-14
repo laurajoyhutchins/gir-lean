@@ -135,7 +135,7 @@ theorem width_bound (a : Ambient) : width a ≤ 10240*(scheduleScale a.length)^1
     _ = 10240*s^15 := by unfold r; ring
 
 theorem cutoff_le_width (a : Ambient) : cutoff a ≤ width a := by
-  unfold cutoff universalD cutoffForWidth width
+  unfold cutoff universalD width
   have h : universalK (4*rate a) - (1*universalK (4*rate a)/(4*rate a)) - 1 ≤ universalK (4*rate a) :=
     (Nat.sub_le _ _).trans (Nat.sub_le _ _)
   omega
