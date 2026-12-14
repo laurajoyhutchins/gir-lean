@@ -69,7 +69,7 @@ theorem exists_concreteDerivation {n m : Nat} {f : Formula} {F : TFormula n}
     (hm : 2 ≤ m) (hv : Normalized f F) : ∃ t, ConcreteDerivation m f F t := by
   generalize he : SunflowerBranch.literalMass F = r
   induction r using Nat.strong_induction_on generalizing f F with
-  | h r ih =>
+  | ind r ih =>
     cases hs : priority (f,m) with
     | none => exact ⟨.leaf,.leaf hv hs⟩
     | some p =>

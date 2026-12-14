@@ -23,7 +23,11 @@ theorem update_poly :
     if q.1.1 = some q.2 then
       q.1.2.2.2.getD q.2 0 + q.1.2.1*q.1.2.2.1
     else q.1.2.2.2.getD q.2 0) := by
-    fun_prop
+    apply PolyT.ite'
+    · exact PolyT.decide_eq (PolyT.fst (PolyT.fst PolyT.id'))
+        (PolyT.comp (f := some) (by fun_prop) (PolyT.snd PolyT.id'))
+    · fun_prop
+    · fun_prop
   exact (PolyT.map hbody hr).congr fun p =>
     (applyPair_eq_map p.1 p.2.1 p.2.2.1 p.2.2.2).symm
 
