@@ -148,13 +148,14 @@ jobs:
           retention-days: 3
           compression-level: 1
       - name: Record exact qualified merge tree
+        id: receipt
         if: success() && github.event_name == 'pull_request'
         run: PYTHONPATH=scripts python3 -m girtools.receipts full --out "$RUNNER_TEMP/qualification.json"
       - name: Upload exact qualification receipt
         if: success() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: gir-qualification-v2-${{ github.run_attempt }}
+          name: ${{ steps.receipt.outputs.artifact_name }}
           path: ${{ runner.temp }}/qualification.json
           if-no-files-found: error
   promote:
@@ -245,13 +246,14 @@ jobs:
           retention-days: 3
           compression-level: 1
       - name: Record exact qualified merge tree
+        id: receipt
         if: success()
         run: PYTHONPATH=scripts python3 -m girtools.receipts focused --out "$RUNNER_TEMP/qualification.json"
       - name: Upload exact qualification receipt
         if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: gir-qualification-v2-${{ github.run_attempt }}
+          name: ${{ steps.receipt.outputs.artifact_name }}
           path: ${{ runner.temp }}/qualification.json
           if-no-files-found: error
   verification:

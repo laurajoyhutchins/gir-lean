@@ -174,6 +174,27 @@ class ReceiptTests(unittest.TestCase):
         self.assertTrue(self.matches(receipt={**self.receipt, "mode": "full"},
                                      jobs=full_jobs, required="full"))
 
+    def test_artifact_name_is_schema_independent(self):
+        self.assertEqual(receipts.receipt_name(1), "gir-qualification-1")
+        self.assertEqual(receipts.receipt_name(2), "gir-qualification-2")
+        with patch.object(receipts, "SCHEMA", receipts.SCHEMA + 1):
+            self.assertEqual(receipts.receipt_name(1), "gir-qualification-1")
+
+    def test_emission_uses_stable_name_and_schema_metadata(self):
+        with TemporaryDirectory() as tmp:
+            output = Path(tmp) / "qualification.json"
+            actions_output = Path(tmp) / "github-output"
+            with patch.dict("os.environ", {"GITHUB_EVENT_NAME": "pull_request",
+                                          "GITHUB_RUN_ID": "12",
+                                          "GITHUB_RUN_ATTEMPT": "1",
+                                          "GITHUB_OUTPUT": str(actions_output)}), \
+                 patch("sys.argv", ["receipts", "focused", "--out", str(output)]), \
+                 patch.object(receipts, "git", side_effect=[
+                     self.receipt["commit"] + " " + self.base + " " + self.head, self.tree]):
+                receipts.main()
+            self.assertEqual(json.loads(output.read_text()), self.receipt)
+            self.assertEqual(actions_output.read_text(), "artifact_name=gir-qualification-1\n")
+
     def test_archive(self):
         self.assertEqual(receipts.decode_receipt(self.archive()), self.receipt)
         for blob in [self.archive(name="../qualification.json"),
@@ -193,7 +214,7 @@ class ReceiptTests(unittest.TestCase):
                 self.assertIn("actions/workflows/kernel.yml/runs?", api.call_args_list[0].args[1])
                 return result
 
-    def artifacts(self, name="gir-qualification-v2-1"):
+    def artifacts(self, name="gir-qualification-1"):
         return json.dumps({"artifacts": [{"name": name, "expired": False, "id": 42}]}).encode()
 
     def test_successful_merge_lookup(self):
@@ -210,7 +231,7 @@ class ReceiptTests(unittest.TestCase):
 
     def test_obsolete_receipts_are_not_authoritative(self):
         listing = json.dumps({"workflow_runs": [self.run]}).encode()
-        self.assertIsNone(self.lookup([listing, self.artifacts("gir-qualification-1")]))
+        self.assertIsNone(self.lookup([listing, self.artifacts("unrelated-artifact")]))
         self.assertIsNone(self.lookup([listing, self.artifacts(),
                                        self.archive({**self.receipt, "schema": 1})]))
 

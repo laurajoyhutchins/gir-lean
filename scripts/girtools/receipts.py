@@ -22,7 +22,7 @@ def git(*args):
 
 
 def receipt_name(attempt):
-    return f"gir-qualification-v{SCHEMA}-{attempt}"
+    return f"gir-qualification-{attempt}"
 
 
 def bank_name(attempt):
@@ -158,6 +158,9 @@ def main():
     if not valid_receipt(receipt):
         raise SystemExit("Cannot emit invalid qualification receipt")
     args.out.write_text(json.dumps(receipt, sort_keys=True) + "\n")
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
+            stream.write(f"artifact_name={receipt_name(receipt['attempt'])}\n")
 
 
 if __name__ == "__main__":
