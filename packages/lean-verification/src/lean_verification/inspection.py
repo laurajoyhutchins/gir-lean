@@ -89,6 +89,17 @@ def _validate_field_demand(value):
                                for p in u["path"])):
                 raise ValueError("Malformed field demand path")
 
+        observers = s.get("observers")
+        observations = s.get("observations")
+        if not isinstance(observers, list) or not all(isinstance(n, str) for n in observers):
+            raise ValueError("Malformed observer references")
+        if not isinstance(observations, list):
+            raise ValueError("Malformed observations")
+        for o in observations:
+            if (not isinstance(o, dict) or o.get("mode") not in {"full", "cardinality", "emptiness"}
+                    or {"argument": o.get("argument"), "path": o.get("path")} not in uses):
+                raise ValueError("Malformed observation path or mode")
+
     validate_summary(value.get("all"))
     if "branch" not in value:
         raise ValueError("Missing branch demand")
@@ -139,6 +150,11 @@ def discover(root, modules, *, propose=False, targets=(), mode="consolidation"):
                         or g["proposal"].get("status") not in {"kernel-checked", "not-verified"}))):
                 raise ValueError("Malformed demand candidate")
             _validate_field_demand(g.get("fieldDemand"))
+            if "observationProposal" not in g:
+                raise ValueError("Missing observation proposal")
+            op = g["observationProposal"]
+            if op is not None and (not isinstance(op, dict) or op.get("status") not in {"kernel-checked", "not-verified"}):
+                raise ValueError("Malformed observation proposal")
         return {**header, "candidates": groups}
     if (header.get("kind") != "consolidation-report" or not header.get("advisory")
             or header.get("modules") != selected or header.get("propose") != propose):
