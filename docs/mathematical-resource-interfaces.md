@@ -52,8 +52,8 @@ Their computation and compiler certificates are unchanged apart from names.
 
 `numbered_fun` composes certified closures over elaborated expressions.
 It indexes the imported and current declaration environment once per
-invocation, selecting public safe monomorphic data-valued definitions
-with a named function in their `NumberedPolyTWitness` type. No attribute
+invocation, selecting public safe data-valued definitions with a named function in the
+result of their `NumberedPolyTWitness` type, including parameterized ones. No attribute
 registration or witness naming convention is needed. Private, partial,
 unsafe, axiomatic and explicitly noncomputable declarations are excluded
 from automatic global discovery. Local witnesses take precedence.
@@ -61,7 +61,11 @@ from automatic global discovery. Local witnesses take precedence.
 For an application `f (g x)`, the tactic reuses an exact certificate for
 `f` and recursively synthesizes the certificate for `g` before attempting
 to unfold `f`. Global matching uses eta-contracted function expressions and
-checks the full witness type, including the encodings. Multiple candidates
+checks the full witness type, including the encodings. Lean's unifier
+instantiates type, universe and ordinary function parameters; typeclass
+synthesis discharges remaining instance parameters. Unresolved data, proof
+or universe arguments reject a candidate, and candidate metavariables are
+isolated. Multiple candidates
 must be definitionally equal as data; otherwise the caller must explicitly
 select a local certificate. No new representation or propositional witness
 is introduced.
@@ -69,8 +73,8 @@ is introduced.
 The eta/gamma data compilers are initial migration examples. Their
 regressions compare the generated data-valued witnesses with the
 previous explicit compositions, not merely the resulting propositions.
-The current index is intentionally monomorphic and its full-environment
-scan cost has not yet been measured on GIR. General recursive functions,
-polymorphic certificates and fold resource bounds still require explicit
-certified rules. The tactic is not Lean's native executable compiler and
+The index's full-environment scan cost has not yet been measured on GIR.
+General recursive functions and fold resource bounds still require explicit
+certified rules; certificates with uninferrable non-instance arguments need
+explicit selection or additional certified rules. The tactic is not Lean's native executable compiler and
 does not infer arbitrary time or space bounds.
