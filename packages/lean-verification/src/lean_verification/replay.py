@@ -321,6 +321,8 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                         help="ignore receipts but seed the cache after successful replay")
     parser.add_argument("--log-dir", type=Path,
                         help="directory for standalone package build logs (full only)")
+    parser.add_argument("--benchmark-compiled", action="store_true",
+                        help="also measure experimental compiled kernel rechecking; never qualification evidence")
     parser.add_argument("--evidence-from", type=Path, action="append", default=[],
                         help="read-only qualified replay bank; repeat for independent branches")
     parser.add_argument("--telemetry-from", type=Path, action="append", default=[],
@@ -333,6 +335,8 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
     os.chdir(root)
     if args.log_dir is not None and not standalone:
         parser.error("--log-dir is only for full package qualification")
+    if args.benchmark_compiled and not (standalone and args.fresh and args.log_dir is not None):
+        parser.error("--benchmark-compiled requires full fresh qualification and --log-dir")
     if args.fresh and args.evidence_from:
         parser.error("fresh verification cannot use read-only success evidence")
     if args.complexity_out:
@@ -426,6 +430,24 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
     for name, key in external_nodes.items():
         trace.add(key, [prepared], kind="external-root", name=name)
     mark("external_preparation")
+    if args.benchmark_compiled:
+        from .compiled import recheck
+        def validate_benchmark_inputs():
+            manifest.validate_current()
+            preparation.validate_current()
+        destination = args.log_dir.resolve() / "compiled-kernel-benchmark.json"
+        try:
+            benchmark = recheck(root, root / ".lake/build/lib/lean", modules,
+                                checked_paths, sysroot, validate_inputs=validate_benchmark_inputs)
+        except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
+            benchmark = {"kind": "advisory-compiled-kernel-recheck",
+                         "acceptance_evidence": False, "error": str(exc)}
+        destination.write_text(json.dumps(benchmark, indent=2) + "\n", encoding="utf-8")
+        print("Experimental compiled recheck: " +
+              ("incomplete: " + benchmark["error"] if "error" in benchmark else
+               f"{benchmark['kernel_check_wall_seconds']:.3f}s kernel; "
+               f"{benchmark['total_wall_seconds']:.3f}s total"), flush=True)
+        mark("compiled_kernel_benchmark")
 
     keys = snapshot(project, modules, order, external_key, manifest=manifest)
     cache = ReplayCache(args.cache, keys, planner, args.fresh,
