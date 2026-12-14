@@ -17,9 +17,6 @@ variable {α β : Type} [Enc α] [Enc β] {f : α → β}
 /-- Temporary identity projection for existing consumers. -/
 abbrev witness (w : PolyTWitness f) : PolyTWitness f := w
 
-/-- Number the exact fragment certified by this witness. -/
-def labels (w : PolyTWitness f) : LabelCode w.fragment.Λ :=
-  w.deferred.numbering ()
 
 end PolyTWitness
 
