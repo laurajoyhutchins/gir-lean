@@ -20,8 +20,8 @@ theorem occurrence_models_eq_modelCount (n : Nat) (f : GIR.CNF.Formula) :
 its charge is bounded by the fixed polynomial of physical dimensions. -/
 def denseExponentShape (C : Nat) (H G : Nat → Nat) : Prop :=
   ∃ m b : Nat,
-    H = (fun n => PolyTDenseTraversal.preparedTimeDegree*(m*PolyTDenseTraversal.dimensionSeed C n)) ∧
-    G = (fun n => b*(m*PolyTDenseTraversal.dimensionSeed C n))
+    H = (fun n => PolyTDenseTraversal.preparedTimeDegree*PolyTDenseTraversal.dimensionExponent C m n) ∧
+    G = (fun n => b*PolyTDenseTraversal.dimensionExponent C m n)
 
 theorem denseCounter_exact_subexponential_profile (C : Nat) :
     ExactSubexponentialTimeSpaceOnWith (denseExponentShape C)

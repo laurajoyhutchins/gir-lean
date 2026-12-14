@@ -117,9 +117,9 @@ and program are unchanged. In the notation below C is the actual terminal
 density coefficient, t is the prepared time degree, and p,m,b,c are fixed
 existential coefficients of the mathematical resource proof.
 
-    J(n) = keyExponent(n) + 4*structuralExponent(C,n)
-    H(n) = sparseVisitExponent(n) + max(p*keyExponent(n), t*m*J(n))
-    G(n) = max(p*keyExponent(n), b*m*J(n))
+    J(n) = m*keyExponent(n) + 4*structuralExponent(C,n)
+    H(n) = sparseVisitExponent(n) + max(p*keyExponent(n), t*J(n))
+    G(n) = max(p*keyExponent(n), b*J(n))
     compiled exponent = H(n)+c*G(n)
 
 The probe evaluates C, t, and exact rational samples of the sparse, key,
@@ -148,3 +148,18 @@ step charge is at most 4(E+1)^2, then the four actual cursor layers yield
 8(E+1)^6 rather than 40372(E+1)^8. This tightens the time envelope for the
 same counter without asserting a measured speedup or changing space.
 The degree t in the rate report follows the Lean declaration automatically.
+
+### Separate preparation growth from geographic enumeration
+
+The physical dimension allowance is a product of the prepared representation
+(and radix-list) size and a geographic factor. Rather than feed their sum
+into the preparation polynomial, normalize only the representation factor
+and multiply by the existing geographic bound afterwards. The resulting
+exponent is m*keyExponent(n)+4*structuralExponent(C,n), not
+m*(keyExponent(n)+4*structuralExponent(C,n)). The structural contribution
+no longer inherits the preparation degree. The symbolic machine envelope
+and the live report retain this separation. For m >= 1 the separated
+exponent is no larger than the common exponent (see
+`dimensionExponent_le_common`); the new polynomial witness may also differ.
+The asymptotic order is unchanged and the numerical end-to-end constants
+remain unresolved.

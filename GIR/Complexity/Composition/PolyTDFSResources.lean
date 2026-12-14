@@ -226,9 +226,9 @@ def counterExponentShape (H G : Nat → Nat) : Prop :=
   ∃ p m b : Nat,
     H = (fun n => sparseVisitExponent n +
       max (p*PolyTHintKeys.keyExponent n)
-        (PolyTDenseTraversal.preparedTimeDegree*(m*PolyTDenseTraversal.dimensionSeed terminalDensityCoefficient n))) ∧
+        (PolyTDenseTraversal.preparedTimeDegree*PolyTDenseTraversal.dimensionExponent terminalDensityCoefficient m n)) ∧
     G = (fun n => max (p*PolyTHintKeys.keyExponent n)
-      (b*(m*PolyTDenseTraversal.dimensionSeed terminalDensityCoefficient n)))
+      (b*PolyTDenseTraversal.dimensionExponent terminalDensityCoefficient m n))
 
 theorem sparsifiedCounter_exact_subexponential_profile :
     UniformSubexponentialTimeSpaceWith counterExponentShape fun time space =>

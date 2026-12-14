@@ -103,10 +103,10 @@ example (E : Nat) :
     preparedTimeBound E ≤ preparedTimeCoefficient*(E+1)^preparedTimeDegree :=
   preparedTimeBound_le E
 #eval IO.println s!"GIR_PREPARED_RESOURCE {preparedTimeCoefficient} {preparedTimeDegree} {traversalLayers.length}"
-example (C : Nat) : SublinearExponent (dimensionSeed C) :=
-  dimensionSeed_sublinear C
-example (C n : Nat) : dimensionSeed C n =
-    PolyTHintKeys.keyExponent n + 4*structuralExponent C n := rfl
+example (C m : Nat) : SublinearExponent (dimensionExponent C m) :=
+  dimensionExponent_sublinear C m
+example (C m n : Nat) : dimensionExponent C m n =
+    m*PolyTHintKeys.keyExponent n + 4*structuralExponent C n := rfl
 example (C n : Nat) : structuralExponent C n =
     principal C n + GIR.Geography.schemeSlack (scheduleRate n) (scheduleWidth n) +
       supportExponent C n := rfl
@@ -114,9 +114,9 @@ example (H G : Nat → Nat) (h : counterExponentShape H G) :
     ∃ p m b : Nat,
       H = (fun n => sparseVisitExponent n +
         max (p*PolyTHintKeys.keyExponent n)
-          (preparedTimeDegree*(m*dimensionSeed terminalDensityCoefficient n))) ∧
+          (preparedTimeDegree*dimensionExponent terminalDensityCoefficient m n)) ∧
       G = (fun n => max (p*PolyTHintKeys.keyExponent n)
-        (b*(m*dimensionSeed terminalDensityCoefficient n))) := h
+        (b*dimensionExponent terminalDensityCoefficient m n)) := h
 example :
     ∃ (K d a c : Nat) (H G : Nat → Nat),
       SublinearExponent H ∧ SublinearExponent G ∧ counterExponentShape H G ∧
@@ -210,10 +210,10 @@ def exponent_order(expr):
 
 
 def effective_rate_profile(samples, density, time_degree):
-    seed = ("sum", "retrieval_keys",
-            ("fixed_scale", ("sum", "principal", "placement_slack", "dense_support")))
+    dimensions = ("sum", ("fixed_scale", "retrieval_keys"),
+                  ("fixed_scale", ("sum", "principal", "placement_slack", "dense_support")))
     prep = ("fixed_scale", "retrieval_keys")
-    dense = ("fixed_scale", ("fixed_scale", seed))
+    dense = ("fixed_scale", dimensions)
     time = ("sum", "sparsification", ("max", prep, dense))
     space = ("max", prep, dense)
     compiled = ("sum", time, ("fixed_scale", space))
@@ -224,13 +224,13 @@ def effective_rate_profile(samples, density, time_degree):
         "normalization": "base-2 exponent per declared variable, n > 0",
         "polynomial_input_factor": "excluded",
         "sparsification_visit_rate": "sparseVisitExponent(n)/n",
-        "physical_dimension_seed_rate": "(keyExponent(n)+4*structuralExponent(C,n))/n",
+        "physical_dimension_rate": "(m*keyExponent(n)+4*structuralExponent(C,n))/n",
         "structural_rate": "(principal(C,n)+schemeSlack(scheduleRate(n),scheduleWidth(n))+supportExponent(C,n))/n",
         "density_constant": density,
         "prepared_time_degree": time_degree,
         "existential_fixed_coefficients": ["p", "m", "b", "c"],
-        "typed_time_rate": "(sparseVisitExponent(n)+max(p*keyExponent(n),t*m*dimensionSeed(C,n)))/n",
-        "typed_state_size_rate": "max(p*keyExponent(n),b*m*dimensionSeed(C,n))/n",
+        "typed_time_rate": "(sparseVisitExponent(n)+max(p*keyExponent(n),t*dimensionExponent(C,m,n)))/n",
+        "typed_state_size_rate": "max(p*keyExponent(n),b*dimensionExponent(C,m,n))/n",
         "compiled_time_rate": "(H(n)+c*G(n))/n",
         "numeric_compiled_time_rate": None,
         "asymptotic_upper_rate": {
