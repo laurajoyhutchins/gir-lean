@@ -41,8 +41,9 @@ def tapeOutput (P : Program) (w : Word) : List (TapeAlphabet P) :=
 
 theorem tapeInput_length_le (P : Program) (w : Word) :
     (tapeInput P w).length ≤ w.length + 1 := by
-  simp only [tapeInput, trInit, List.length_cons, List.length_tail,
-    List.length_map, List.length_reverse]
+  unfold tapeInput trInit
+  dsimp only
+  rw [List.length_cons, List.length_tail, List.length_map, List.length_reverse]
   omega
 
 /-- No unbounded tape alphabet is involved. -/
@@ -99,8 +100,10 @@ private theorem tape_eq_of_stack_eq {tm : FinTM2}
         intro i
         funext k
         have hk : L.map (proj k) = R.map (proj k) := by
-          rw [hL k, hR k, congrFun h k]
-        rw [← proj_map_nth, ← proj_map_nth, hk]
+          rw [hL k, hR k]
+          exact congrArg (fun w : List (tm.Γ k) => ListBlank.mk (w.map some).reverse)
+            (congrFun h k)
+        simpa only [proj_map_nth] using congrArg (fun z => z.nth i) hk
       subst R
       rfl
 
@@ -124,7 +127,7 @@ theorem tapeHaltsWithin_of_haltsWithin (P : Program) (x y : Word) (T : Nat)
       A * T * (x.length + A * T + 1) :=
     Nat.mul_le_mul ht (by omega)
   refine ⟨TM1to0.trCfg (tr tm.m) c₁, ⟨⟨⟨n, path_iter hr⟩, hn.trans hb⟩⟩, hh, ?_⟩
-  have hinit := trCfg_init (Λ := tm.Λ) (σ := tm.σ) tm.k₁ y
+  have hinit := trCfg_init (Γ := tm.Γ) (Λ := tm.Λ) (σ := tm.σ) tm.k₁ y
   have hstk : (haltList tm y).stk = (TM2.init (Λ := tm.Λ) (σ := tm.σ) tm.k₁ y).stk := by
     funext k
     by_cases hk : k = tm.k₁
@@ -182,6 +185,7 @@ theorem theMachine_tape_accepts :
     have h := tapeHaltsWithin_of_haltsWithin theMachine _ _ T hRun
     have hBudget := PolyTUniformHost.host_cost_le B D (A*(A+1)) 1 F.n L T T
       (E F.n) (E F.n) le_rfl le_rfl
+    rw [pow_one] at hBudget
     have hAmbient : F.n ≤ L := by
       simp only [L, encodeCNF, unary, List.length_append, List.length_replicate,
         List.length_cons, List.length_nil]
@@ -202,15 +206,16 @@ theorem exists_subexponential_countSAT_singleTape :
 /-- The existing conventional input decoder and one-bit decision compiler
 are reused unchanged. The simulation cost is charged to their actual
 runs, with one fixed tape machine for all input lengths. -/
-theorem exists_standard_singleTape_decider :
+theorem exists_standard_singleTape_decider_oriented (f : Word → Word) (hf : PolyT f)
+    (hinv : ∀ w, f (f w) = w) (hlen : ∀ w, (f w).length = w.length) :
     ∃ (P : Program) (K d : Nat) (H : Nat → Nat),
       Nonempty (Fintype (TapeAlphabet P)) ∧
       (∃ S : Finset (TapeState P), TM0.Supports (tapeMachine P) (↑S : Set (TapeState P))) ∧
       SublinearExponent H ∧
       ∀ n (φ : Sat3.CNF n), Sat3.Is3CNF φ →
         ∃ b : Bool, (b = true ↔ Sat3.Satisfiable φ) ∧
-          TapeHaltsWithin P (Sat3.enc φ) [b] (K*(n+2)^d*2^(H n)) := by
-  obtain ⟨P,K,d,H,hH,hr⟩ := ConventionalETH.exists_standard_decider
+          TapeHaltsWithin P (f (Sat3.enc φ)) [b] (K*(n+2)^d*2^(H n)) := by
+  obtain ⟨P,K,d,H,hH,hr⟩ := ConventionalETH.exists_standard_decider_oriented f hf hinv hlen
   let A := Cslib.Turing.TM2Time.emulationConstant P.toFinTM2
   let D := (d+1)*(1+1)
   refine ⟨P,A*(A+1)*(K+1)^(1+1)*27^D,4*D,fun n => H n+1*H n,
@@ -223,9 +228,11 @@ theorem exists_standard_singleTape_decider :
   let T := K*(n+2)^d*2^(H n)
   have ht : T ≤ K*(n+L+3)^d*2^(H n) :=
     Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
-  have h := tapeHaltsWithin_of_haltsWithin P (Sat3.enc φ) [b] T hRun
+  have h := tapeHaltsWithin_of_haltsWithin P (f (Sat3.enc φ)) [b] T hRun
+  rw [hlen] at h
   have hBudget := PolyTUniformHost.host_cost_le K d (A*(A+1)) 1 n L T T
     (H n) (H n) ht ht
+  rw [pow_one] at hBudget
   have hL : L+1 ≤ 25*(n+2)^4 := Decode.length_enc_succ_le hφ
   have hn : n+2 ≤ (n+2)^4 := Nat.le_self_pow (by decide) _
   have hX : n+L+3 ≤ 27*(n+2)^4 := by omega
@@ -241,6 +248,29 @@ theorem exists_standard_singleTape_decider :
     _ ≤ (A*(A+1))*(K+1)^(1+1)*(27^D*(n+2)^(4*D))*2^(H n+1*H n) :=
       Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ hpow)
     _ = _ := by ring
+
+/-- Ordinary stack order, retained for the original track-encoded interface. -/
+theorem exists_standard_singleTape_decider :
+    ∃ (P : Program) (K d : Nat) (H : Nat → Nat),
+      Nonempty (Fintype (TapeAlphabet P)) ∧
+      (∃ S : Finset (TapeState P), TM0.Supports (tapeMachine P) (↑S : Set (TapeState P))) ∧
+      SublinearExponent H ∧
+      ∀ n (φ : Sat3.CNF n), Sat3.Is3CNF φ →
+        ∃ b : Bool, (b = true ↔ Sat3.Satisfiable φ) ∧
+          TapeHaltsWithin P (Sat3.enc φ) [b] (K*(n+2)^d*2^(H n)) :=
+  exists_standard_singleTape_decider_oriented id PolyT.id' (fun _ => rfl) (fun _ => rfl)
+
+/-- In physical tape order the input is not reversed. -/
+theorem exists_reversed_singleTape_decider :
+    ∃ (P : Program) (K d : Nat) (H : Nat → Nat),
+      Nonempty (Fintype (TapeAlphabet P)) ∧
+      (∃ S : Finset (TapeState P), TM0.Supports (tapeMachine P) (↑S : Set (TapeState P))) ∧
+      SublinearExponent H ∧
+      ∀ n (φ : Sat3.CNF n), Sat3.Is3CNF φ →
+        ∃ b : Bool, (b = true ↔ Sat3.Satisfiable φ) ∧
+          TapeHaltsWithin P (Sat3.enc φ).reverse [b] (K*(n+2)^d*2^(H n)) :=
+  exists_standard_singleTape_decider_oriented List.reverse (by fun_prop)
+    List.reverse_reverse List.length_reverse
 
 /-- Real-rate conventional single-tape decision, with the machine chosen
 before the requested rate and with actual one-bit output. -/
