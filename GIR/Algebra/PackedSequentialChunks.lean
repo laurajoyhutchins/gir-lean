@@ -122,4 +122,39 @@ theorem boundedChunks_rect (width n : Nat) (ds : List Int)
 #print axioms boundedChunks_rect
 #print axioms sequentialChunks_eq
 #print axioms chunkFold_cells
+
+/-- Limit the number of chunking steps using existing cells, rather than a
+unary allocation from the binary count. -/
+def limitedChunks (width count : Nat) (ds : List Int) : List (List Int) :=
+  sequentialChunks width ((ds.take count).map fun _ => false) ds
+
+theorem limitedChunks_eq (width count : Nat) (ds : List Int) :
+    limitedChunks width count ds = chunks width (min count ds.length) ds := by
+  simp [limitedChunks, sequentialChunks_eq]
+
+/-- Sequential producer of the rectangular block catalog. Each pass moves
+only the unconsumed suffix. -/
+def sequentialBlockCatalog (c stride : Nat) (ds : List Int) : List (List (List Int)) :=
+  (boundedChunks (guardRadix c*stride) ds).map (limitedChunks stride (guardRadix c))
+
+theorem sequentialBlockCatalog_eq (c stride n : Nat) (ds : List Int)
+    (hs : 0 < stride) (hd : ds.length = (guardRadix c*stride)*n) :
+    sequentialBlockCatalog c stride ds =
+      (chunks (guardRadix c*stride) ds.length ds).map (chunks stride (guardRadix c)) := by
+  have hR : 0 < guardRadix c := by unfold guardRadix; omega
+  have hp := Nat.mul_pos hR hs
+  have hn : n ≤ ds.length := by
+    rw [hd]
+    exact Nat.le_mul_of_pos_left n hp
+  obtain ⟨_, hblocks, _⟩ := chunks_exact (guardRadix c*stride) ds.length n ds hp hn hd
+  unfold sequentialBlockCatalog
+  rw [boundedChunks_eq]
+  apply List.map_congr_left
+  intro block hb
+  rw [limitedChunks_eq, Nat.min_eq_left]
+  rw [hblocks block hb]
+  exact Nat.le_mul_of_pos_right _ hs
+
+#print axioms limitedChunks_eq
+#print axioms sequentialBlockCatalog_eq
 end GIR.Algebra.PackedInteger
