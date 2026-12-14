@@ -35,6 +35,58 @@ def trace(graph):
 
 
 class NativeCore(unittest.TestCase):
+    def test_autonomous_native_qualification(self):
+        # Invoke the compiled executable itself, not the Python package CLI.
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            def run(*args):
+                subprocess.run(args, cwd=root, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            def write(name, value):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(value)
+            def commit():
+                run("git", "add", ".")
+                run("git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                    "commit", "-qm", "fixture")
+            run("git", "init", "-q")
+            write(".gitignore", ".lake/\n")
+            write("lean-toolchain", (PACKAGE / "lean-toolchain").read_text())
+            write("lakefile.toml", 'name = "native_fixture"\ndefaultTargets = ["Example"]\n[[lean_lib]]\nname = "Example"\n')
+            write("Example.lean", "import Example.Basic\nimport Example.Other\ntheorem answer : f 1 = 2 := rfl\n")
+            write("Example/Basic.lean", "def f (n : Nat) := n + 1\n")
+            write("Example/Other.lean", "theorem other : True := trivial\n")
+            write("lean-verification.json", json.dumps({"libraries": [
+                {"source_dir": ".", "globs": ["Example.lean", "Example/**/*.lean"]}],
+                "targets": ["Example"]}))
+            run("lake", "update")
+            commit()
+            def qualify(mode="incremental"):
+                result = subprocess.run([str(BIN), "qualify", str(root), mode],
+                    cwd=root, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                return json.loads(result.stdout)["verification"]
+            cold = qualify()
+            self.assertEqual((cold["fresh_modules"], cold["reused_modules"]), (3, 0))
+            warm = qualify()
+            self.assertEqual((warm["fresh_modules"], warm["reused_modules"]), (0, 3))
+            self.assertEqual(warm["obligations"]["transitive-axioms"], "reused")
+            write("Example/Basic.lean", "def f (n : Nat) := 1 + n\n")
+            commit()
+            edit = qualify()
+            self.assertEqual((edit["fresh_modules"], edit["reused_modules"]), (2, 1))
+            full = qualify("full")
+            self.assertEqual((full["fresh_modules"], full["reused_modules"]), (3, 0))
+            self.assertEqual(full["coverage"]["reused"], 0)
+            write("Example/Basic.lean", "axiom bad : False\ndef f (n : Nat) := 1 + n\n")
+            commit()
+            request = dict(operation="qualify", root=str(root), mode="incremental")
+            call(request, ok=False)
+            write("Example/Basic.lean", "def f (n : Nat) := 1 + n\n")
+            write("Outside.lean", "theorem hidden : True := trivial\n")
+            commit()
+            call(request, ok=False)
+
     def test_native_batch_lookup_keys_and_retention(self):
         from lean_verification.replay_cache import digest, module_keys, ReplayCache
         with TemporaryDirectory() as tmp:

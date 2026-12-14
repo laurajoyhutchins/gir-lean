@@ -185,3 +185,25 @@ yet an autonomous native verifier: manifest policy selection, preparation
 coverage, runtime observation, adapter callbacks and transaction dispatch
 remain in the host. Full GIR qualification is intentionally deferred until
 consolidated merge readiness.
+
+### Autonomous native qualification (initial supported scope)
+
+```sh
+lake build
+.lake/build/bin/lean-verification-plan qualify /path/to/project incremental
+.lake/build/bin/lean-verification-plan qualify /path/to/project full
+```
+
+The compiled executable implements the complete qualification transaction for
+standard dependency-free Lake projects. It validates explicit library globs
+and safe options, captures the actual pinned runtime and tracked inputs,
+constructs a dependency graph from checked source bytes, runs isolated replay,
+checks the existing transitive axiom auditor, re-observes inputs, and publishes
+qualified evidence. Full mode also runs standalone Lake acceptance and never
+reuses receipts. Cold/warm/edit/full and bad-axiom/hidden-source tests invoke
+the binary directly. Only simple path globs (*, ?, **) are supported. External
+packages and GIR-specific policy still require the hybrid entry point. The
+new autonomous runtime uses a distinct content identity context and a private
+native bank: historical host receipts are not silently rekeyed or pruned.
+The same single-writer trust assumption as the hybrid bank still applies.
+This entry point is experimental until real-Lean qualification succeeds.
