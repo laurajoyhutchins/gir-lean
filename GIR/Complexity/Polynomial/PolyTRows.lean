@@ -1,5 +1,5 @@
 import GIRSignedFold
-import GIR.Complexity.Composition.NumberedAssignmentFactors
+import GIR.Complexity.Composition.PolyTAssignmentCompiler
 
 namespace GIR.Complexity.PolyTRows
 open Groundwork
