@@ -107,9 +107,9 @@ class InputManifest:
                 sources = frozenset(p for p in inventory if p.endswith(".lean"))
                 replay = tracked
                 tools = frozenset(p for p in tracked if p not in sources)
-                required = {"lean-toolchain", "lake-manifest.json", "lean-verification.json"}
+                required = {"lean-toolchain", "lake-manifest.json"}
                 if not required <= tracked or len({"lakefile.lean", "lakefile.toml"} & tracked) != 1:
-                    raise ValueError("track toolchain, Lake configuration/lock, and verification configuration")
+                    raise ValueError("track toolchain and Lake configuration/lock")
             else:
                 sources, tools, replay = scope
             records = hashes(root, sources | tools | replay)
