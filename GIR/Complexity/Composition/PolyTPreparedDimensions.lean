@@ -115,19 +115,29 @@ theorem preparedCounter_polynomial_in_traversalDimensions_split :
   have h3 := axisBudget_within q _ E _ hd h2
   have h4 := choiceBudget_within q _ E _ hd h3
   have hbase := hd.1
+  change contextBudget q + size ((incidences q,q.2,[],true,true) : MaskControl) +
+    size ((radices q,[],[],true,true) : ChoiceControl) + size (width q) +
+    maskVisits q + adviceVisits q + width q ≤ E at hbase
   have hm : maskVisits q ≤ E := by omega
   have ha : adviceVisits q ≤ E := by omega
   have hw : width q ≤ E := by omega
   have ht1 : (maskBudget q b).time ≤ liftTime E (contractionTimeBound E) :=
-    cursorTime_le _ _ _ _ _ _ hm le_rfl
+    cursorTime_le b (maskVisits q)
+      (contextBudget q+size ((incidences q,q.2,[],true,true) : MaskControl))
+      (4*maskVisits q) E (contractionTimeBound E) hm le_rfl
   have ht2 : (choiceBudget q (maskBudget q b)).time ≤
       liftTime E (liftTime E (contractionTimeBound E)) :=
-    cursorTime_le _ _ _ _ _ _ ha ht1
+    cursorTime_le (maskBudget q b) (adviceVisits q)
+      (contextBudget q+size ((radices q,[],[],true,true) : ChoiceControl))
+      (5*adviceVisits q) E _ ha ht1
   have ht3 : (axisBudget q (choiceBudget q (maskBudget q b))).time ≤
       liftTime E (liftTime E (liftTime E (contractionTimeBound E))) :=
-    cursorTime_le _ _ _ _ _ _ hw ht2
+    cursorTime_le (choiceBudget q (maskBudget q b)) (width q)
+      (contextBudget q+size (width q)) 0 E _ hw ht2
   have ht4 : (totalBudget q b).time ≤ traversalTimeBound E :=
-    cursorTime_le _ _ _ _ _ _ ha ht3
+    cursorTime_le (axisBudget q (choiceBudget q (maskBudget q b))) (adviceVisits q)
+      (contextBudget q+size ((radices q,[],[],true,true) : ChoiceControl))
+      (5*adviceVisits q) E _ ha ht3
   exact ⟨hr.mono ht4 h4.2.1,hr.mono h4.1 h4.2.1⟩
 
 theorem preparedCounter_polynomial_in_traversalDimensions : ∃ F : Nat → Nat, PB F ∧
