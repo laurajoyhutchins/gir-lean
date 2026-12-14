@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "bootstrap": {
+    "path": "sources/history.json",
+    "git_blob": "ae0ea037b73df0fa65dce96801cee6c3ebc5c88f",
+    "observations": 864
+  },
+  "batches": [],
+  "observations": 864,
+  "imports": 1
+}
