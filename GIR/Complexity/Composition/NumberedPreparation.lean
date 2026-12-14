@@ -2,9 +2,9 @@ import GIR.Complexity.Geography.PolyTPreparationResources
 import GIR.Complexity.Composition.PolyTWitnessDerived
 import GIR.Complexity.Geography.PolyTHintKeys
 import GIR.Complexity.Composition.NumberedScheduledWidth
-import GIR.Complexity.Composition.NumberedOccurrenceRun
-import GIR.Complexity.Composition.NumberedSlotAllocation
-import GIR.Complexity.Composition.NumberedIncidenceProduction
+import GIR.Complexity.Composition.PolyTOccurrenceRun
+import GIR.Complexity.Geography.PolyTSlotAllocation
+import GIR.Complexity.Geography.PolyTIncidenceProduction
 
 /-! Data-valued ports of the existing certified operations. Original algorithm and resource proofs are retained. -/
 namespace GIR.Complexity.PolyTPreparationRun

@@ -29,18 +29,3 @@ def cutoff_numbered : PolyTWitness cutoff := by
   exact sub (sub hk (div (mul (const 1) hk) hq)) (const 1)
 
 end GIR.Complexity.PolyTScheduledWidth
-
-namespace GIR.Complexity.PolyTOccupiedCopies
-open Groundwork GIR.Geography GIR.RobustRetrieval PolyTWitness
-
-def copiesData_numbered : PolyTWitness copiesData := by
-  let hk : PolyTWitness dataKey := by unfold dataKey; numbered_fun
-  let hm : PolyTWitness (fun ss : List SlotData => ss.map dataKey) :=
-    map (f := fun (_ : List SlotData) s => dataKey s) (comp hk (snd id')) id'
-  let hd := eraseDups hm
-  let ht : PolyTWitness (fun p : (List SlotData × (Nat × Pair)) × SlotData =>
-      dataKey p.2 == p.1.2) :=
-    beq' (comp hk (snd id')) (snd (fst id'))
-  exact map (filter ht (fst id')) hd
-
-end GIR.Complexity.PolyTOccupiedCopies
