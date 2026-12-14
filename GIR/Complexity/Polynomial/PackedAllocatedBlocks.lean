@@ -5,7 +5,7 @@ data, so binary cap and stride cannot cause an uncharged unary allocation.
 The chunking producer is a separate compiler obligation. -/
 namespace GIR.Algebra.PackedInteger
 open Groundwork
-open NumberedPolyTWitness
+open PolyTWitness
 
 /-- The padding is charged to existing rows, even on malformed inputs. -/
 def collapseAllocated (c : Nat) (zero : List Int) (rows : List (List Int)) :
@@ -26,15 +26,15 @@ No fragment allocates a list of length determined only by a binary cap. -/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 def collapseAllocated_numbered :
-    NumberedPolyTWitness (fun p : AllocatedRows => collapseAllocated p.1 p.2.1 p.2.2) := by
-  let low : NumberedPolyTWitness (fun p : AllocatedRows => p.2.2.take (p.1+1)) :=
+    PolyTWitness (fun p : AllocatedRows => collapseAllocated p.1 p.2.1 p.2.2) := by
+  let low : PolyTWitness (fun p : AllocatedRows => p.2.2.take (p.1+1)) :=
     take (add id'.fst (const 1)) id'.snd.snd
-  let tail : NumberedPolyTWitness (fun p : AllocatedRows => p.2.2.drop (p.1+1)) :=
+  let tail : PolyTWitness (fun p : AllocatedRows => p.2.2.drop (p.1+1)) :=
     drop (add id'.fst (const 1)) id'.snd.snd
-  let merged : NumberedPolyTWitness (fun p : AllocatedRows =>
+  let merged : PolyTWitness (fun p : AllocatedRows =>
       (p.2.2.drop (p.1+1)).foldl mergeRows p.2.1) :=
     comp mergeTail_numbered (prodMk id'.snd.fst tail)
-  let pad : NumberedPolyTWitness (fun p : AllocatedRows =>
+  let pad : PolyTWitness (fun p : AllocatedRows =>
       (p.2.2.take (p.1+1)).map (fun _ => p.2.1)) :=
     map (f := fun (p : AllocatedRows) (_ : List Int) => p.2.1) id'.fst.snd.fst low
   exact append (append low (cons' merged (const []))) pad
@@ -49,8 +49,8 @@ abbrev AllocatedBlocks := Nat × List Int × List (List (List Int))
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 def blockPassAllocated_numbered :
-    NumberedPolyTWitness (fun p : AllocatedBlocks => blockPassAllocated p.1 p.2.1 p.2.2) := by
-  let step : NumberedPolyTWitness (fun p : AllocatedBlocks × List (List Int) =>
+    PolyTWitness (fun p : AllocatedBlocks => blockPassAllocated p.1 p.2.1 p.2.2) := by
+  let step : PolyTWitness (fun p : AllocatedBlocks × List (List Int) =>
       (collapseAllocated p.1.1 p.1.2.1 p.2).flatten) :=
     flatten (comp collapseAllocated_numbered
       (prodMk id'.fst.fst (prodMk id'.fst.snd.fst id'.snd)))
