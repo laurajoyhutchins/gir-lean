@@ -6,6 +6,7 @@ commit ce396dcd82cc4b54272f20025a89d3a134d6309e.
 -/
 import GIR.Complexity.Composition.NumberedWitnessNat
 import GIR.Complexity.Composition.PolyTWitnessNatMore
+import ToTuring.Lib.List3
 
 namespace Groundwork.NumberedPolyTWitness
 
