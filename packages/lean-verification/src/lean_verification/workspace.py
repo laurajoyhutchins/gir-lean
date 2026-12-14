@@ -1,34 +1,34 @@
-"""Resolve the Lake workspace once; project replay inputs from its configuration.
-
-The previous source catalog is a migration coverage guard, not a second
-authority for replay commands. Reject every unsupported configuration rather
-than silently approximating Lake's invocation.
-"""
+"""Consume the native Lake workspace inventory, without reconstructing it."""
 import json
 from pathlib import Path
 import subprocess
 import tempfile
 
-from .project import Module, ModuleCatalog
+from .project import Module, ModuleCatalog, module_name
 
 
 def load_workspace(root):
     helper = Path(__file__).resolve().parent / "lean/LakeWorkspace.lean"
     with tempfile.TemporaryDirectory(prefix="lean-lake-workspace-") as tmp:
         output = Path(tmp) / "workspace.json"
-        subprocess.run(["lake", "env", "lean", "--run", str(helper), str(output)],
-                       cwd=root, check=True, stdout=subprocess.PIPE,
-                       stderr=subprocess.STDOUT, text=True)
+        result = subprocess.run(["lake", "env", "lean", "--run", str(helper), str(output)],
+                                cwd=root, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True)
+        if result.returncode:
+            raise RuntimeError("Lake workspace inspection failed:\n" + result.stdout)
         return json.loads(output.read_text())
 
 
 class ResolvedWorkspace(ModuleCatalog):
-    """Lake-derived replay catalog, guarded by the previously qualified scope."""
+    """Native module catalog; captured source paths enforce coverage independently."""
 
-    def __init__(self, previous, workspace):
-        self.root, self.manifest = previous.root, previous.manifest
-        expected = previous.qualification_modules()
+    def __init__(self, root, manifest, workspace, sources, *, check_options=None):
+        self.root, self.manifest = Path(root).resolve(), manifest
+        expected = set(sources)
+        if not expected:
+            raise ValueError("empty qualification source scope")
         self.modules = {}
+        seen_sources = set()
         libraries = [row["name"] for row in workspace["libraries"]]
         if not libraries or len(libraries) != len(set(libraries)):
             raise ValueError("empty or ambiguous Lake library inventory")
@@ -41,15 +41,19 @@ class ResolvedWorkspace(ModuleCatalog):
             return path
 
         for row in workspace["modules"]:
-            name = row["name"]
-            if name in self.modules or name not in expected:
-                raise ValueError("unexpected or ambiguous Lake module: " + name)
-            old = expected[name]
-            if row["library"] not in libraries:
-                raise ValueError("unknown Lake library: " + row["library"])
+            name, owner = row["name"], row["library"]
+            if name in self.modules:
+                raise ValueError("ambiguous Lake module: " + name)
+            if owner not in libraries:
+                raise ValueError("unknown Lake library: " + owner)
             source, source_root = local_path(row["source"]), local_path(row["source_root"])
-            if (source, source_root) != (old.path, old.source_root):
+            relative = source.relative_to(self.root).as_posix()
+            if (relative not in expected or relative in seen_sources
+                    or not source.is_relative_to(source_root)
+                    or module_name(source, source_root) != name):
                 raise ValueError("Lake source identity mismatch: " + name)
+            if manifest is not None and relative not in manifest.tracked:
+                raise ValueError("untracked Lake module: " + relative)
             self.read_source(source)
             for field in ("lean_args", "weak_lean_args", "plugins", "dynlibs",
                           "precompile_imports", "requires_module_system",
@@ -58,26 +62,23 @@ class ResolvedWorkspace(ModuleCatalog):
                     raise ValueError("unsupported Lake configuration: " + name + ": " + field)
             options = tuple(sorted("-D" + key + "=" + json.dumps(value, ensure_ascii=False)
                                    for key, value in row["options"].items()))
-            if options != tuple(sorted(old.options)):
-                raise ValueError("Lake replay option mismatch: " + name)
-            # Lean's header parser may add an implicit Init import. It is
-            # already supplied by Lean and is not a source-level dependency.
-            imports = tuple(dep for dep in row["imports"]
-                            if dep != "Init" or dep in old.imports)
-            if set(imports) != set(old.imports):
-                raise ValueError("Lake import coverage mismatch: " + name)
-            self.modules[name] = Module(name, source, source_root, options, old.owner, imports)
-        if self.modules.keys() != expected.keys():
-            missing = expected.keys() - self.modules.keys()
-            raise ValueError("missing Lake qualification modules: " + ", ".join(sorted(missing)))
+            if check_options is not None:
+                check_options(name, owner, options)
+            seen_sources.add(relative)
+            self.modules[name] = Module(name, source, source_root, options, owner,
+                                        tuple(row["imports"]))
+        if seen_sources != expected:
+            raise ValueError("missing Lake qualification sources: " +
+                             ", ".join(sorted(expected - seen_sources)))
         self.graph()
 
     def qualification_modules(self):
         return dict(sorted(self.modules.items()))
 
 
-def resolve_workspace(previous):
-    resolved = ResolvedWorkspace(previous, load_workspace(previous.root))
-    if previous.manifest is not None:
-        previous.manifest.validate_current()
+def resolve_workspace(root, manifest, sources, *, check_options=None):
+    resolved = ResolvedWorkspace(root, manifest, load_workspace(root), sources,
+                                 check_options=check_options)
+    if manifest is not None:
+        manifest.validate_current()
     return resolved
