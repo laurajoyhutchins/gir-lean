@@ -1,4 +1,4 @@
-import GIR.Algebra.PackedMultiAxis
+import GIR.Complexity.Polynomial.PackedMultiAxis
 
 open GIR.Algebra.PackedInteger
 namespace GIRTests.PackedBlocks

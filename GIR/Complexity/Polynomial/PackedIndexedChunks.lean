@@ -1,4 +1,4 @@
-import GIR.Algebra.PackedAllocatedBlocks
+import GIR.Complexity.Polynomial.PackedAllocatedBlocks
 
 /-! A data-bounded producer for the rectangular block catalog. Binary widths
 and requested counts cannot cause unary allocation beyond the input length.

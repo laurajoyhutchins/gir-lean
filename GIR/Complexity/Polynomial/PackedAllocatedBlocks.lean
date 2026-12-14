@@ -1,4 +1,4 @@
-import GIR.Algebra.PackedBlockResources
+import GIR.Complexity.Polynomial.PackedBlockResources
 
 /-! Allocated block traversal. The zero row and row catalog are supplied as
 data, so binary cap and stride cannot cause an uncharged unary allocation.

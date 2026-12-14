@@ -1,4 +1,4 @@
-import GIR.Algebra.PackedIndexedChunks
+import GIR.Complexity.Polynomial.PackedIndexedChunks
 import GIR.Complexity.Polynomial.PolyTDenseProduct
 
 /-! All passes share the dense signed mass and encoded-size resource algebra.
