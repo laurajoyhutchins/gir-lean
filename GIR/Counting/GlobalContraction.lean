@@ -1,4 +1,5 @@
 import GIR.Counting.AssignmentMultiplicity
+import GIR.Foundations.FiniteSums
 import GIR.Counting.GenericExpansion
 import GIR.Scheme.FunctionalContract
 
@@ -169,11 +170,8 @@ theorem schemeContract_eq_globalAssignmentSum (s : Scheme I H) (n cap : Nat) (f 
     rw [clusterAssignmentProduct_eq_globalChecked s n cap f h eta gamma axis ha selection bs hb]
   simp only [Function.comp_def]
   rw [hh]
-  have hp := (joinedAssignments_perm_variableWords s n cap f h axis ha).map (fun w =>
-    ownedSum cap axis (globalChecked s eta gamma axis selection (wordAssignment s w)))
-  simp only [List.map_map,Function.comp_def] at hp
-  simp only [List.sum_eq_foldl]
-  exact hp.foldl_eq' (fun x _ y _ z => by omega) 0
+  exact GIR.FiniteSums.sum_reindex _ _ _ _
+    (joinedAssignments_perm_variableWords s n cap f h axis ha)
 
 #print axioms schemeContributions_map
 #print axioms checkedClusterFactor_eq_of_clusterAgree
