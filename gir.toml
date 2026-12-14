@@ -1,6 +1,9 @@
 # Operational settings only. Mathematical and acceptance policy lives in source.
 [replay]
-jobs = 2
+# Ceiling; actual concurrency follows CPU and memory capacity.
+jobs = 256
+memory_per_worker_mib = 3072 # initial estimate before measured replay costs
+memory_reserve_mib = 2048
 history_limit = 1024
 incremental_history_limit = 0
 

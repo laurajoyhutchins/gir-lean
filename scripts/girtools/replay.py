@@ -19,6 +19,8 @@ from .inspection import render
 from .axioms import validate as validate_axioms
 from .replay_cache import ReplayCache, snapshot
 from .config import get, replay_jobs
+from .resources import (Cost, PROFILE_NAME, ResourcePlan, available_memory_mib,
+                        cpu_capacity, memory_budget, read_costs, write_costs)
 
 BAD = re.compile(r"sorryAx|declaration uses .sorry.|PANIC|invalid index")
 
@@ -34,7 +36,7 @@ def build_timings(path):
     return result
 
 
-def replay_graph(graph, check, jobs, durations=None):
+def replay_graph(graph, check, jobs, durations=None, *, resources=None):
     """Prioritize the critical path without relaxing dependency or failure ordering."""
     if jobs < 1:
         raise ValueError("Replay worker count must be positive")
@@ -47,17 +49,32 @@ def replay_graph(graph, check, jobs, durations=None):
         while sorter.is_active():
             for name in sorter.get_ready():
                 heapq.heappush(ready, (-priority[name], name))
+            # Fill available slots by critical-path priority, subject to the
+            # estimated memory budget. Scan past a blocked task to find a fit.
+            deferred = []
+            reserved = sum(memory for _, memory in running.values())
             while ready and len(running) < jobs:
-                _, name = heapq.heappop(ready)
-                running[pool.submit(check, name)] = name
+                item = heapq.heappop(ready)
+                _, name = item
+                memory = resources.estimate(name) if resources is not None else 0
+                if resources is not None and running and reserved + memory > resources.budget:
+                    deferred.append(item)
+                    continue
+                # A single oversized module must still be attempted, never skipped.
+                running[pool.submit(check, name)] = (name, memory)
+                reserved += memory
+            for item in deferred:
+                heapq.heappush(ready, item)
             if not running:
                 raise RuntimeError("Replay scheduler stalled")
             completed, _ = wait(running, return_when=FIRST_COMPLETED)
             # Propagate any failure before releasing another layer of work.
-            for future in completed:
-                future.result()
-            for future in completed:
-                sorter.done(running.pop(future))
+            results = {future: future.result() for future in completed}
+            for future, result in results.items():
+                name, _ = running.pop(future)
+                if resources is not None:
+                    resources.record(name, result)
+                sorter.done(name)
 
 
 def expand_local_graph(graph, sources, extra_roots=()):
@@ -111,7 +128,8 @@ def main(default_cache=None, *, incremental=False):
         if args.complexity_out.exists():
             raise ValueError("complexity output already exists; choose a new path")
     subprocess.run(["lean", "--version"], check=True)
-    jobs = replay_jobs()
+    cpus = cpu_capacity()
+    jobs = replay_jobs(cpu_count=cpus)
     project = Project()
     validate(project)
     modules = project.qualification_modules()
@@ -131,6 +149,19 @@ def main(default_cache=None, *, incremental=False):
                             ROOT / "scripts/girtools/lean/ReplayPlan.lean", args.fresh,
                             args.evidence_from, args.history_limit)
         print(f"Replay plan: {len(cache.missing)} fresh / {len(cache.valid)} reused / {len(order)} total", flush=True)
+    profile_path = args.cache / PROFILE_NAME if args.cache else None
+    costs = read_costs(profile_path, graph)
+    initial = get("replay", "memory_per_worker_mib")
+    available = available_memory_mib()
+    reserve = get("replay", "memory_reserve_mib")
+    budget = memory_budget(available, reserve, initial)
+    if available is None and "GIR_REPLAY_JOBS" not in os.environ:
+        jobs = 1
+    plan = ResourcePlan(budget, initial, costs, cache.valid if cache else ())
+    durations = build_timings(os.environ.get("GIR_BUILD_LOG"))
+    durations.update({name: cost.seconds for name, cost in costs.items()})
+    if cache:
+        durations.update(dict.fromkeys(cache.valid, 0.001))
     external_path = subprocess.check_output(
         ["lake", "env", "printenv", "LEAN_PATH"], text=True).strip()
     with tempfile.TemporaryDirectory(prefix="gir-replay-") as tmp:
@@ -153,19 +184,36 @@ def main(default_cache=None, *, incremental=False):
             with lock:
                 print(f"Starting {name}", flush=True)
             started = time.monotonic()
-            result = subprocess.run(
-                ["lean", f"--root={source_root}", *options, "-o", str(target), str(source)], env=env,
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            command = ["lean", f"--root={source_root}", *options, "-o", str(target), str(source)]
+            rss = None
+            # GNU time records per-child peak RSS independently of other workers.
+            # If unavailable, use the conservative memory estimate.
+            if sys.platform.startswith("linux") and Path("/usr/bin/time").is_file():
+                with tempfile.TemporaryDirectory(prefix="gir-rss-") as timing:
+                    report = Path(timing) / "rss"
+                    result = subprocess.run(["/usr/bin/time", "-f", "%M", "-o", str(report),
+                                             *command], env=env, stdout=subprocess.PIPE,
+                                            stderr=subprocess.STDOUT, text=True)
+                    try:
+                        rss = max(1, (int(report.read_text().strip()) + 1023) // 1024)
+                    except (ValueError, OSError):
+                        pass
+            else:
+                result = subprocess.run(command, env=env, stdout=subprocess.PIPE,
+                                        stderr=subprocess.STDOUT, text=True)
+            elapsed = max(0.001, time.monotonic() - started)
             with lock:
-                print(f"Checking {name} ({time.monotonic() - started:.3f}s)", flush=True)
+                print(f"Checking {name} ({elapsed:.3f}s, peak RSS {rss if rss is not None else 'unknown'} MiB)", flush=True)
                 print(result.stdout, end="", flush=True)
             if result.returncode or BAD.search(result.stdout) or not target.is_file():
                 raise RuntimeError(f"Fresh kernel replay failed: {name}")
+            return Cost(elapsed, rss)
 
-        print(f"Replaying {len(graph)} modules with {jobs} workers", flush=True)
-        durations = build_timings(os.environ.get("GIR_BUILD_LOG"))
-        print(f"Loaded {len(durations)} Lake timing estimates", flush=True)
-        replay_graph(graph, check, jobs, durations)
+        print(f"Replaying {len(graph)} modules: worker ceiling {jobs}, CPU capacity {cpus}, "
+              f"estimated memory budget {budget} MiB (available {available}), "
+              f"{len(costs)} historical costs", flush=True)
+        print(f"Loaded {len(durations)} scheduling estimates", flush=True)
+        replay_graph(graph, check, jobs, durations, resources=plan)
         # Run every executable fixture against the complete qualified environment.
         fixture_log = run_fixtures(env=env, capture=True)
         audit = out / "AuditAxioms.lean"
@@ -181,6 +229,10 @@ def main(default_cache=None, *, incremental=False):
             if snapshot(project, modules, order) != cache.keys:
                 raise RuntimeError("replay inputs changed during checking")
             cache.publish(out)
+            try:
+                write_costs(profile_path, plan.costs)
+            except OSError as exc:
+                print(f"Advisory cost profile unavailable: {exc}", flush=True)
             if args.complexity_out:
                 profile = complexity.replay_prepared(env, revision, cache.keys,
                                                      len(cache.missing), len(cache.valid))
