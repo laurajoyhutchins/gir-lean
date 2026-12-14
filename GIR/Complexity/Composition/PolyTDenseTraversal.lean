@@ -100,6 +100,20 @@ theorem axes_runs {α β : Type} [HasSize α] (w : α → Nat) (build : α → N
     (fun i hi b hb => by cases hb; exact hB i hi)
   simpa only [axes,List.length_range,Option.elim_some] using h
 
+theorem axes_runs_log {α β : Type} [HasSize α] (w : α → Nat) (build : α → Nat → β)
+    (D : Stepped β Int) (a : α) (v : β → Int) (T S B : Nat)
+    (hD : ∀ i ∈ List.range (w a), D.Runs (build a i) T S (v (build a i)))
+    (hB : ∀ i ∈ List.range (w a), len (v (build a i)) ≤ B) :
+    (axes w build D).Runs a (w a*(T+1))
+      (size a+size (w a)+(min (len (0 : Int)+w a*(B+len (0 : Int))) (3*(B+len (0 : Int)+Nat.size (w a)+1)+5))+S+2)
+      ((List.range (w a)).foldl (fun z i => z+v (build a i)) 0) := by
+  have h := PolyTContextLoop.runs_with_log_sum (fun a => axisStart (w a))
+    (fun a i => axisNext (w a) i) (fun a i => some (build a i)) D a (List.range (w a)) v T S (size (w a)) B
+    (axis_orbit _) (fun i hi => size_nat_mono (Nat.le_of_lt (List.mem_range.mp hi)))
+    (fun i hi b hb => by cases hb; exact hD i hi)
+    (fun i hi b hb => by cases hb; exact hB i hi)
+  simpa only [axes,List.length_range,Option.elim_some] using h
+
 /-- The ordered selected digits are bounded by the original radix data. -/
 theorem choices_size (ds : List Nat) (d : List Nat) (hd : d ∈ choices (ds.map List.range)) : size d ≤ size ds := by
   induction ds generalizing d with
@@ -205,6 +219,7 @@ theorem signedValue_eq (p : Prepared) (cap : Nat) :
   rfl
 
 #print axioms axes_runs
+#print axioms axes_runs_log
 #print axioms choices_size
 #print axioms radices_eq
 #print axioms signedValue_eq

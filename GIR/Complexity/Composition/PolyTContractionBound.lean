@@ -53,16 +53,32 @@ private theorem bound_mono (P : Nat → Nat) (hP : Monotone P) : Monotone (runBu
   unfold runBudget resultBudget
   omega
 
-/-- Actual finite run and a uniform *polynomial* in charged dimensions,
-including the output bit length. No unstated prefix-space premise. -/
-theorem contraction_polynomial_in_dimensions : ∃ B : Nat → Nat, PB B ∧ Monotone B ∧
+/-- Exact stepped time envelope from allocation, color traversal and readout.
+Coefficient storage is charged separately by the space certificate. -/
+def contractionTimeBound (E : Nat) : Nat :=
+  E+1+(E*(2*E+1)+1+1)
+
+theorem contractionTimeBound_poly : PB contractionTimeBound :=
+  (PB.id'.add (PB.const 1)).add
+    (((PB.id'.mul (((PB.const 2).mul PB.id').add (PB.const 1))).add
+      (PB.const 1)).add (PB.const 1))
+
+/-- Separate the explicit quadratic step charge from the polynomial
+reachable-state and output-size charges, for the same actual run. -/
+theorem contraction_polynomial_in_dimensions_split :
+    ∃ B : Nat → Nat, PB B ∧ Monotone B ∧
+    (∀ E, contractionTimeBound E ≤ B E) ∧
     ∀ (p : Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask) E,
       p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →
       let x : ContractInput := (((((encodePrepared p,c),e),i),g),m)
       DimensionBound x E →
-      machine.Runs x (B E) (B E) (specification p c x) ∧ len (specification p c x) ≤ B E := by
+      machine.Runs x (contractionTimeBound E) (B E) (specification p c x) ∧
+        len (specification p c x) ≤ B E := by
   obtain ⟨P,hPB,hmono,hP⟩ := increment_bound
-  refine ⟨runBudget P,budget_pb P hPB,bound_mono P hmono,?_⟩
+  refine ⟨runBudget P,budget_pb P hPB,bound_mono P hmono,?_,?_⟩
+  · intro E
+    unfold contractionTimeBound runBudget
+    omega
   intro p c e g i m E hn hk
   dsimp only
   let x : ContractInput := (((((encodePrepared p,c),e),i),g),m)
@@ -130,13 +146,29 @@ theorem contraction_polynomial_in_dimensions : ∃ B : Nat → Nat, PB B ∧ Mon
   have he := hrun'.unique hex
   rw [he] at hr hrun'
   change len (specification p c x) ≤ R at hr
-  refine ⟨hrun'.mono ?_ ?_,?_⟩
-  · change _ ≤ E*(2*E+1)+10*E+3*F+3*G+R+20
-    omega
+  refine ⟨hrun'.mono le_rfl ?_,?_⟩
   · change _ ≤ E*(2*E+1)+10*E+3*F+3*G+R+20
     omega
   · change len (specification p c x) ≤ E*(2*E+1)+10*E+3*F+3*G+R+20
     omega
 
+/-- Common-envelope interface for callers that do not yet distinguish
+time and space. It is a consequence of the split certificate. -/
+theorem contraction_polynomial_in_dimensions : ∃ B : Nat → Nat, PB B ∧ Monotone B ∧
+    ∀ (p : Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask) E,
+      p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →
+      let x : ContractInput := (((((encodePrepared p,c),e),i),g),m)
+      DimensionBound x E →
+      machine.Runs x (B E) (B E) (specification p c x) ∧
+        len (specification p c x) ≤ B E := by
+  obtain ⟨B,hB,hmono,hT,h⟩ := contraction_polynomial_in_dimensions_split
+  refine ⟨B,hB,hmono,?_⟩
+  intro p c e g i m E hn hk
+  dsimp only
+  intro hd
+  obtain ⟨hr,hbits⟩ := h p c e g i m E hn hk hd
+  exact ⟨hr.mono (hT E) le_rfl,hbits⟩
+
+#print axioms contraction_polynomial_in_dimensions_split
 #print axioms contraction_polynomial_in_dimensions
 end GIR.Complexity.PolyTContractionRun
