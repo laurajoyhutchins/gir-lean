@@ -195,16 +195,17 @@ theorem binaryTapeHaltsWithin_of_tapeHaltsWithin (P : Program) (w : Word) (b : B
   let j := liftCfg P (TM0.init (tapeInput P w.reverse))
   let k : TM0.Cfg (TapeAlphabet P) (BinaryTapeState P) :=
     ⟨some none,Tape.mk₁ [rawBit P b]⟩
-  have r₀ : StateTransition.EvalsTo M i (some j) :=
-    ⟨1,by exact lift_init P w⟩
-  have r₁ : StateTransition.EvalsTo M j (some (liftCfg P c)) := ⟨r.steps,hr⟩
-  have r₂ : StateTransition.EvalsTo M (liftCfg P c) (some k) :=
-    ⟨1,by exact lift_finish P b c hc hh ho⟩
-  let r₀₁ := StateTransition.EvalsTo.trans M i j (some (liftCfg P c)) r₀ r₁
-  let r₀₁₂ := StateTransition.EvalsTo.trans M i (liftCfg P c) (some k) r₀₁ r₂
-  refine ⟨k,⟨⟨r₀₁₂,?_⟩⟩,rfl,rfl⟩
-  change 1+(r.steps+1) ≤ T+2
-  have := r.steps_le_m
+  let r₀ : StateTransition.EvalsToInTime M i (some j) 1 :=
+    ⟨⟨1,by exact lift_init P w⟩,le_rfl⟩
+  let r₁ : StateTransition.EvalsToInTime M j (some (liftCfg P c)) T :=
+    ⟨⟨r.steps,hr⟩,r.steps_le_m⟩
+  let r₂ : StateTransition.EvalsToInTime M (liftCfg P c) (some k) 1 :=
+    ⟨⟨1,by exact lift_finish P b c hc hh ho⟩,le_rfl⟩
+  let r₀₁ := StateTransition.EvalsToInTime.trans M 1 T i j
+    (some (liftCfg P c)) r₀ r₁
+  let r₀₁₂ := StateTransition.EvalsToInTime.trans M (T+1) 1 i (liftCfg P c)
+    (some k) r₀₁ r₂
+  refine ⟨k,⟨⟨r₀₁₂.toEvalsTo,r₀₁₂.steps_le_m.trans ?_⟩⟩,rfl,rfl⟩
   omega
 
 /-- The final conventional machine: finite control and alphabet, binary input
