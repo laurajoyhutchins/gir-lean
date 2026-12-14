@@ -341,3 +341,24 @@ wall-time/RSS measurements do not enter ordinary scheduling telemetry. The
 plugin is opt-in and neither replaces the compiler nor changes acceptance
 criteria. It is not proof evidence. The native scheduler and full GIR replay
 still require end-to-end qualification.
+
+
+### Canonical import inspection
+
+The project catalog and focused-target selection use one Lean header parser,
+`LeanVerification.parseHeaders`, through the native verification executable.
+Without a configured executable, the same source is interpreted with the
+pinned Lean toolchain; there is no Python grammar fallback. The old
+`headers` operation projects import names from this same parser, while
+`header-details` also identifies conservative import-only roots.
+
+Header-only classification follows Lean's actual parser position, rather
+than stripping comments or guessing from regular expressions. Module mode,
+prelude, documentation commands, and other body commands do not qualify as
+ordinary import-only roots. Focused selection reuses the catalog's parsed
+headers; deleted-import checks inspect other tracked files in one batch.
+Reordered imports cannot be treated as an additive-only root change.
+
+The operation does not elaborate sources or certify that they compile.
+The interpreter path may be slower than a configured native executable;
+build and select the current native verifier for repeated inspection.
