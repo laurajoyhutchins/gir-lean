@@ -108,19 +108,22 @@ def linearData (p : LinearInput) : TableData :=
 
 set_option maxHeartbeats 8000000 in
 def linearData_numbered : PolyTWitness linearData := by
+  let growth : PolyTWitness.Bound (fun t => ∀ (p : LinearInput) acc,
+      ∀ e ∈ p.2.2.2.2.2.2, len (linearUpdate p acc e) ≤ len acc + t (len p)) := by
+    refine ⟨fun n => n+len (1:Int), PBWitness.id'.add (PBWitness.const _), ?_⟩
+    intro p acc t ht
+    have hm := len_le_of_mem ht
+    have h := PolyTDenseConvolution.applyPair_len
+      (insertTarget p.1.1.1 p.1.1.2.1 p.1.1.2.2.2.1 t.2.2) t.2.1 1 acc
+    rcases p with ⟨⟨⟨c,a,w,ws,z⟩,keys,eta,asgn⟩,remote,edge,copy,mask,positive,ts⟩
+    rcases t with ⟨v,coef,degree⟩
+    simp only [len_pair] at hm h ⊢
+    change len (bif (degree.getD a 0 != 0) == remote && assigned (asgn,v) then
+      GIR.Algebra.DensePairUpdate.applyPair (insertTarget c a ws degree) coef 1 acc else acc) ≤ _
+    cases ((degree.getD a 0 != 0) == remote && assigned (asgn,v)) <;> simp only [Bool.cond_true,Bool.cond_false] <;> omega
+  let transition := linearUpdate_numbered
   unfold linearData
-  refine PolyTWitness.foldlAddBound (g := linearUpdate) (by numbered_fun) initialLinear_numbered linearUpdate_numbered
-    ⟨fun n => n+len (1:Int), PBWitness.id'.add (PBWitness.const _), ?_⟩
-  intro p acc t ht
-  have hm := len_le_of_mem ht
-  have h := PolyTDenseConvolution.applyPair_len
-    (insertTarget p.1.1.1 p.1.1.2.1 p.1.1.2.2.2.1 t.2.2) t.2.1 1 acc
-  rcases p with ⟨⟨⟨c,a,w,ws,z⟩,keys,eta,asgn⟩,remote,edge,copy,mask,positive,ts⟩
-  rcases t with ⟨v,coef,degree⟩
-  simp only [len_pair] at hm h ⊢
-  change len (bif (degree.getD a 0 != 0) == remote && assigned (asgn,v) then
-    GIR.Algebra.DensePairUpdate.applyPair (insertTarget c a ws degree) coef 1 acc else acc) ≤ _
-  cases ((degree.getD a 0 != 0) == remote && assigned (asgn,v)) <;> simp only [Bool.cond_true,Bool.cond_false] <;> omega
+  numbered_fun
 
 theorem linearData_poly : PolyT linearData := linearData_numbered.toPolyT
 
