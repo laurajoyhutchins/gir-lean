@@ -380,10 +380,15 @@ private theorem fold_time_monomial (ks : List CursorLayer) (E N C k : Nat)
       show k+(ls.length+1) = k+1+ls.length by omega]
     exact hh
 
+/-- Computed numerical envelope from the local contraction certificate
+and the shared list of traversal layers. -/
+def preparedTimeCoefficient : Nat := 40368+traversalLayers.length
+def preparedTimeDegree : Nat := 4+traversalLayers.length
+
 /-- Explicit coefficient and degree for the prepared step allowance.
 Only the single contraction sees the quadratic dimension conversion. -/
 theorem preparedTimeBound_le (E : Nat) :
-    preparedTimeBound E ≤ 40372*(E+1)^8 := by
+    preparedTimeBound E ≤ preparedTimeCoefficient*(E+1)^preparedTimeDegree := by
   have hD : envelope E + 1 ≤ 116*(E+1)^2 := by
     unfold envelope
     nlinarith
