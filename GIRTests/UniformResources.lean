@@ -21,4 +21,14 @@ example {M : Stepped Word Nat} {w : Word} {b E : Nat} :
     RunsWithin M w b E ↔ M.Runs w E E b :=
   runsWithin_iff_runs
 
+-- The dyadic extension preserves the small-input schedule.
+example : scheduleScale 1000 = 3 := by decide
+example : scheduleScale 1000000 = 4 := by decide
+
+-- Quantitative growth in both directions, without evaluating enormous n.
+example (n : Nat) : (n+2).log2 < (2*scheduleScale n)^21 :=
+  scheduleScale_log_lt_scaled_power n
+example : ∃ N : Nat, ∀ n ≥ N, (scheduleScale n)^21 ≤ (n+2).log2 :=
+  scheduleScale_power_le_log_eventually
+
 end GIRTests

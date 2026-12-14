@@ -20,17 +20,14 @@ theorem scale_poly : PolyT (fun a : Ambient => scheduleScale a.length) := by
     intro a
     exact (Nat.div_le_self _ _).trans
       ((Nat.log2_le_self _).trans (Nat.log2_le_self _))
-  have hpow := PolyT.two_pow hUnary
-  unfold scheduleScale
-  fun_prop
+  exact PolyT.max' (PolyT.max' (PolyT.const 3) hlog) (PolyT.two_pow hUnary)
 
 theorem scale_unary : Unary (fun a : Ambient => scheduleScale a.length) := by
   apply Unary.of_le (g := fun a : Ambient => a.length+3)
     (Unary.add (Unary.of_length PolyT.id') (Unary.const 3)) scale_poly
   intro a
-  have h₁ := Nat.log2_le_self (a.length+2)
-  have h₂ := scheduleScale_le_log a.length
-  omega
+  exact (scheduleScale_le_log a.length).trans
+    (Nat.max_le.2 ⟨by omega, (Nat.log2_le_self _).trans (by omega)⟩)
 
 /-- Reuse the exact rate expression from the coupled schedule. -/
 def rate (a : Ambient) : Nat := (scheduleScale a.length)^5

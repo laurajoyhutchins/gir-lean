@@ -89,9 +89,9 @@ theorem exponential_scale_sublinear (C d D : Nat) (hd : d ≤ 20) :
   have hlog : s^21 ≤ (n+2).log2 := hN n ((Nat.le_max_left _ _).trans hn)
   have hscale := scheduleScale_eventually_ge S n ((Nat.le_max_right _ _).trans hn)
   have hs : S ≤ s := (Nat.le_max_right _ _).trans (hscale.trans (scheduleScale_ge_loglog n))
-  have hp : 1 ≤ s^d := Nat.one_le_pow _ _ (by have := scheduleScale_ge n; omega)
-  have hdPow : s^d ≤ s^20 := Nat.pow_le_pow_of_le
-    (by have := scheduleScale_ge n; omega : 1 ≤ s) hd
+  have hs1 : 1 ≤ s := (by decide : 1 ≤ 3).trans (scheduleScale_ge n)
+  have hp : 1 ≤ s^d := Nat.one_le_pow _ _ (by omega)
+  have hdPow : s^d ≤ s^20 := Nat.pow_le_pow_of_le hs1 hd
   have hpoly : C*s^d+D+q+1 ≤ s^21 := by
     calc
       _ ≤ S*s^d := by

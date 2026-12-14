@@ -5,7 +5,8 @@
 Let \(n\) be the ambient dimension of the original input, including
 unused variables. Use the integer schedule
 \[
- s=\max(3,\lfloor\log_2\lfloor\log_2(n+2)\rfloor\rfloor),\qquad
+ \ell=\lfloor\log_2\lfloor\log_2(n+2)\rfloor\rfloor,\qquad
+ s=\max(3,\ell,2^{\lfloor\ell/21\rfloor}),\qquad
  M_s=256s^2,\qquad r=g=s^5 .
 \]
 The retrieval parameters are \(a=1,b=r,g=r\), with half-width

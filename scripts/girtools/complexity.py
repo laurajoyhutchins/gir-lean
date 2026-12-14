@@ -107,6 +107,8 @@ example : ∃ N : Nat, ∀ n ≥ N, (scheduleScale n)^21 ≤ (n+2).log2 :=
   scheduleScale_power_le_log_eventually
 example (n : Nat) : 2^(((n+2).log2.log2)/21) ≤ scheduleScale n :=
   scheduleScale_dyadic_lower n
+example (n : Nat) : (n+2).log2 < (2*scheduleScale n)^21 :=
+  scheduleScale_log_lt_scaled_power n
 example (C m : Nat) : SublinearExponent (dimensionExponent C m) :=
   dimensionExponent_sublinear C m
 example (C m n : Nat) : dimensionExponent C m n =

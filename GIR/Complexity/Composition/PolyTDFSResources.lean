@@ -136,10 +136,8 @@ theorem normalized_formula_size {n : Nat} {f : Formula} {F : TFormula n} (hv : N
     exact Nat.add_le_add_right (Nat.mul_le_mul_right _ (normalized_clause_count hv)) 1)
 
 theorem scale_le (n : Nat) : scheduleScale n ≤ n+3 := by
-  unfold scheduleScale
-  have h₁ := Nat.log2_le_self (n+2)
-  have h₂ := Nat.log2_le_self (n+2).log2
-  omega
+  exact (scheduleScale_le_log n).trans
+    (Nat.max_le.2 ⟨by omega, (Nat.log2_le_self _).trans (by omega)⟩)
 
 theorem visitContext_size_le {a : Ambient} {x : Visit} (hg : GoodVisit a (sparsificationThreshold a.length) x)
     (hp : (Visit.pendingFormulas x).length ≤ 3*clauseCountBound a.length) : size x ≤ visitSizeBound a.length := by

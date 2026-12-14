@@ -466,12 +466,19 @@ The actual selector, state, leaf and output are connected through
 
 \section{Why the exponent is sublinear}
 
-With \(s=\Theta(\log\log n)\), \(s\to\infty\) and
+The dyadic root schedule gives \(s=\Theta((\log n)^{1/21})\)
+as \(n\to\infty\). Its retained logarithmic floor does not change this
+asymptotic order. Consequently,
 \[
- P_C(n)=O(n\log(s)/s)+1=o(n),\quad
- A(n)=2^{O((\log\log n)^{20})}=n^{o(1)}=o(n),
- \quad B_C(n)=O((\log\log n)^{16}\log n)=o(n).
+\begin{split}
+ P_C(n)&=O(n\log\log n/(\log n)^{1/21})+1=o(n),\\
+ A(n)&=2^{O((\log n)^{20/21})}=n^{o(1)}=o(n),\\
+ B_C(n)&=O((\log n)^{1+16/21})=o(n).
+\end{split}
 \]
+The degree bound \(20<21\) is essential for the placement slack.
+These quantitative orders are mathematical consequences of the displayed
+allowances, not a claim of a measured practical improvement.
 Also \(Q(n)=o(n)\) and \(\lfloor n/s\rfloor+1=o(n)\).
 Sums and fixed multiples of these exponents are sublinear.
 A fixed polynomial in a bound of the form
