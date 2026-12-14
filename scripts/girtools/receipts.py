@@ -8,6 +8,7 @@ import re
 import subprocess
 import zipfile
 from .project import ROOT
+from .config import get
 
 SCHEMA = 2
 RECEIPT_NAME = "gir-qualification"
@@ -86,7 +87,7 @@ def decode_receipt(data):
 
 def api(repo, endpoint):
     return subprocess.check_output(["gh", "api", f"repos/{repo}/{endpoint}"],
-                                   cwd=ROOT, timeout=10, stderr=subprocess.DEVNULL)
+                                   cwd=ROOT, timeout=get('receipts', 'lookup_timeout_seconds'), stderr=subprocess.DEVNULL)
 
 
 def find_qualified_receipt(repo, head, tree, required, *, base=None, require_bank=False):

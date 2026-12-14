@@ -9,6 +9,7 @@ import tempfile
 import time
 from .project import ROOT, Project
 from .graph import topological_order
+from .config import get
 
 TEMPLATE = ROOT / "scripts/girtools/lean/Inspect.lean"
 CLOSURE_ROOTS = [
@@ -118,7 +119,7 @@ def run(mode, imports, modules, roots=(), *, env=None, capture=False):
                     while proc.poll() is None:
                         relay()
                         try:
-                            proc.wait(timeout=5)
+                            proc.wait(timeout=get('inspection', 'poll_seconds'))
                         except subprocess.TimeoutExpired:
                             pass
                     relay()

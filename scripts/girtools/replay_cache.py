@@ -7,6 +7,7 @@ import platform
 import shutil
 import subprocess
 import tempfile
+from .config import get
 
 
 def digest(value):
@@ -66,10 +67,12 @@ def artifact_files(out, name):
 
 
 class ReplayCache:
-    def __init__(self, directory, keys, planner, fresh=False, evidence_from=(), history_limit=1024):
+    def __init__(self, directory, keys, planner, fresh=False, evidence_from=(), history_limit=None):
         self.directory = Path(directory).resolve()
         self.directory.mkdir(parents=True, exist_ok=True)
         self.keys = keys
+        if history_limit is None:
+            history_limit = get('replay', 'history_limit')
         if history_limit < 0:
             raise ValueError('negative history limit')
         self.history_limit = history_limit

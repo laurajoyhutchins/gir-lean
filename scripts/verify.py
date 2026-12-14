@@ -13,7 +13,7 @@ def static():
     vendor.main()
     deps, _ = boundaries.validate()
     print(f"Validated dependency boundaries for {len(deps)} modules")
-    for name in ("test_project.py", "test_replay.py", "test_focused_targets.py", "test_acceptance_closure.py", "test_lean_quality.py"):
+    for name in ("test_config.py", "test_project.py", "test_replay.py", "test_focused_targets.py", "test_acceptance_closure.py", "test_lean_quality.py"):
         subprocess.run([sys.executable, str(project.ROOT / "scripts" / name)], check=True)
 
 
@@ -69,7 +69,8 @@ def main():
     elif args.command == "incremental":
         static()
         inspector_tests()
-        replay.main(default_cache=project.ROOT / ".lake/gir-replay-cache")
+        replay.main(default_cache=project.ROOT / ".lake/gir-replay-cache",
+                    incremental=os.environ.get("GITHUB_ACTIONS") == "true")
     elif args.command in {"build", "focused", "full"}:
         options = argparse.ArgumentParser(prog=f"verify.py {args.command}")
         options.add_argument("--log-dir", type=Path)

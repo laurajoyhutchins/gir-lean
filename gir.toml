@@ -1,0 +1,33 @@
+# Operational settings only. Mathematical and acceptance policy lives in source.
+[replay]
+jobs = 2
+history_limit = 1024
+incremental_history_limit = 0
+
+[cache]
+retention_days = 3
+compression_level = 1
+
+[snapshot]
+retention_days = 7
+compression_level = 0
+
+[verification]
+full_timeout_minutes = 90
+incremental_timeout_minutes = 45
+promotion_timeout_minutes = 15
+
+[ci]
+runner = "ubuntu-24.04"
+
+[receipts]
+lookup_timeout_seconds = 10
+
+[evidence]
+download_timeout_seconds = 120
+
+[inspection]
+poll_seconds = 5
+
+[dependencies]
+download_retries = 2

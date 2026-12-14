@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import zipfile
 from .receipts import bank_name, find_qualified_receipt, git
+from .config import get
 
 
 def find_parent_bank(repo, parent, tree):
@@ -41,7 +42,7 @@ def main():
         with tempfile.TemporaryDirectory(dir=out.parent, prefix='parent-bank-') as tmp:
             stage = Path(tmp)/'bank'
             subprocess.run(['gh','run','download',str(rid),'--repo',repo,'--name',name,'--dir',str(stage)],
-                           check=True, timeout=120)
+                           check=True, timeout=get('evidence', 'download_timeout_seconds'))
             stage.rename(out)
         print(f'Recovered exact qualified parent bank from run {rid}')
     except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError, zipfile.BadZipFile) as exc:

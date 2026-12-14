@@ -1,0 +1,60 @@
+"""Regression checks for operational settings and their fail-closed schema."""
+from copy import deepcopy
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from girtools import config
+
+
+class OperationalConfigTests(unittest.TestCase):
+    def test_checked_in_config_and_ci_outputs(self):
+        data = config.load()
+        outputs = config.ci_outputs(data)
+        self.assertEqual(outputs["ci_runner"], data["ci"]["runner"])
+        self.assertEqual(outputs["verification_full_timeout_minutes"],
+                         data["verification"]["full_timeout_minutes"])
+        self.assertEqual(len(outputs), sum(map(len, config.SCHEMA.values())))
+
+    def test_invalid_values_and_unknown_keys(self):
+        cases = [("replay", "jobs", 0), ("replay", "jobs", True),
+                 ("cache", "retention_days", 91),
+                 ("replay", "history_limit", -1),
+                 ("verification", "full_timeout_minutes", 0),
+                 ("ci", "runner", "self-hosted"),
+                 ("ci", "runner", "ubuntu-24.04\nextra=value"),
+                 ("receipts", "lookup_timeout_seconds", "10"),
+                 ("replay", "skip_kernel", True)]
+        for section, key, value in cases:
+            with self.subTest(section=section, key=key, value=value):
+                data = deepcopy(config.load())
+                data[section][key] = value
+                with self.assertRaises(ValueError):
+                    config.validate(data)
+
+    def test_missing_and_malformed_config(self):
+        data = config.load()
+        del data["cache"]["retention_days"]
+        with self.assertRaises(ValueError):
+            config.validate(data)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "gir.toml"
+            with self.assertRaises(FileNotFoundError):
+                config.load(path)
+            path.write_text("[broken")
+            with self.assertRaises(ValueError):
+                config.load(path)
+
+    def test_worker_override_and_cpu_cap(self):
+        with patch.object(config, "get", return_value=8):
+            self.assertEqual(config.replay_jobs({}, 3), 3)
+            self.assertEqual(config.replay_jobs({}, 20), 8)
+            self.assertEqual(config.replay_jobs({"GIR_REPLAY_JOBS": "4"}, 1), 4)
+            for invalid in ("0", "-1", "257", "no"):
+                with self.assertRaises(ValueError):
+                    config.replay_jobs({"GIR_REPLAY_JOBS": invalid}, 3)
+
+
+if __name__ == "__main__":
+    unittest.main()

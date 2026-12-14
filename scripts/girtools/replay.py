@@ -18,6 +18,7 @@ from .fixtures import run_fixtures
 from .inspection import render
 from .axioms import validate as validate_axioms
 from .replay_cache import ReplayCache, snapshot
+from .config import get, replay_jobs
 
 BAD = re.compile(r"sorryAx|declaration uses .sorry.|PANIC|invalid index")
 
@@ -86,18 +87,20 @@ def isolated_env(out, external_path):
     return env
 
 
-def main(default_cache=None):
+def main(default_cache=None, *, incremental=False):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", type=Path, default=default_cache)
     parser.add_argument("--fresh", action="store_true", help="ignore receipts but seed the cache after successful replay")
     parser.add_argument("--evidence-from", type=Path, action="append", default=[],
                         help="read-only qualified replay bank; repeat for independent branches")
-    parser.add_argument("--history-limit", type=int, default=1024,
+    parser.add_argument("--history-limit", type=int, default=get("replay", "incremental_history_limit" if incremental else "history_limit"),
                         help="maximum historical entries in the writable bank")
     parser.add_argument("--complexity-out", type=Path,
                         help="export resource data from the checked replay environment")
     args = parser.parse_args()
     os.chdir(ROOT)
+    if args.history_limit < 0:
+        parser.error("--history-limit must be nonnegative")
     if args.evidence_from and not args.cache:
         parser.error("--evidence-from requires --cache")
     if args.complexity_out and not args.cache:
@@ -108,9 +111,7 @@ def main(default_cache=None):
         if args.complexity_out.exists():
             raise ValueError("complexity output already exists; choose a new path")
     subprocess.run(["lean", "--version"], check=True)
-    jobs = int(os.environ.get("GIR_REPLAY_JOBS", min(2, os.cpu_count() or 1)))
-    if jobs < 1:
-        raise ValueError("GIR_REPLAY_JOBS must be positive")
+    jobs = replay_jobs()
     project = Project()
     validate(project)
     modules = project.qualification_modules()
