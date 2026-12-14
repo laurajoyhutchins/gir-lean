@@ -7,6 +7,7 @@ import re
 import subprocess
 
 from .project import ROOT
+from .config import CONFIG_NAME, operational_delta
 PRESENTATION = {
     "README.md", "CITATION.cff", "NOTICE", "LICENSE", "LICENSE-APACHE",
     "CONTRIBUTING.md", "AGENTS.md", "scripts/README.md", "blueprint/README.md", "blueprint/src/references.bib",
@@ -47,6 +48,10 @@ def execution_part(text):
 def requires_kernel(paths, read):
     for path in paths:
         if path.endswith(".lean"):
+            return True
+        if path == CONFIG_NAME:
+            if operational_delta(*read(path)):
+                continue
             return True
         if path in PRESENTATION or path in ROUTER:
             continue
@@ -171,8 +176,11 @@ def classify_mode(base, head):
                                              base, head).split(b"\0") if p]
         def read(path):
             def at(ref):
-                if not git("ls-tree", "-z", ref, "--", path):
+                entry = git("ls-tree", "-z", ref, "--", path)
+                if not entry:
                     return ""
+                if path == CONFIG_NAME and not entry.startswith(b"100644 blob "):
+                    raise ValueError("operational configuration must be a regular tracked file")
                 return git("show", f"{ref}:{path}").decode("utf-8")
             return at(base), at(head)
         return qualification_mode(paths, read)

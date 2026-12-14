@@ -15,7 +15,8 @@ class OperationalConfigTests(unittest.TestCase):
         self.assertEqual(outputs["ci_runner"], data["ci"]["runner"])
         self.assertEqual(outputs["verification_full_timeout_minutes"],
                          data["verification"]["full_timeout_minutes"])
-        self.assertEqual(len(outputs), sum(map(len, config.SCHEMA.values())))
+        self.assertEqual(len(outputs), sum(map(len, config.SCHEMA.values())) + 1)
+        self.assertEqual(outputs['compatibility_key'], config.compatibility_key(data))
 
     def test_invalid_values_and_unknown_keys(self):
         cases = [("replay", "jobs", 0), ("replay", "jobs", True),
@@ -32,6 +33,23 @@ class OperationalConfigTests(unittest.TestCase):
                 data[section][key] = value
                 with self.assertRaises(ValueError):
                     config.validate(data)
+
+    def test_each_reviewed_operational_field_preserves_identity(self):
+        data = config.load()
+        key = config.compatibility_key(data)
+        for section, field in config.OPERATIONAL_ONLY:
+            with self.subTest(section=section, field=field):
+                modified = deepcopy(data)
+                low, high = config.SCHEMA[section][field]
+                modified[section][field] = high if data[section][field] == low else low
+                self.assertEqual(config.compatibility_key(modified), key)
+        changed = deepcopy(data)
+        changed["ci"]["runner"] = next(r for r in config.SCHEMA["ci"]["runner"]
+                                       if r != data["ci"]["runner"])
+        self.assertNotEqual(config.compatibility_key(changed), key)
+        changed["replay"]["skip_kernel"] = True
+        with self.assertRaises(ValueError):
+            config.compatibility_key(changed)
 
     def test_missing_and_malformed_config(self):
         data = config.load()

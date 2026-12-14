@@ -6,7 +6,7 @@ import subprocess
 import json
 import io
 import zipfile
-from girtools import policy, receipts, gate
+from girtools import policy, receipts, gate, config
 from girtools.policy import classify, execution_part, requires_kernel, inspection_required
 
 def decision(paths, before="", after=""):
@@ -75,6 +75,26 @@ class QualificationModeTests(unittest.TestCase):
                      "scripts/girtools/receipts.py", "unknown"]:
             self.assertEqual(self.mode([path, "GIR/Algebra/A.lean"]), "full")
         self.assertEqual(self.mode(["blueprint/src/chapters/x.tex"], r"\lean{A}", r"\lean{B}"), "focused")
+
+    def test_operational_config_delta(self):
+        before = config.CONFIG_PATH.read_text()
+        after = before + "\n# operational comment\n"
+        paths = [config.CONFIG_NAME]
+        self.assertEqual(self.mode(paths, before, after), "static")
+        import re
+        changed = re.sub(r"(?m)^jobs = (\d+)$",
+                         lambda m: "jobs = " + str(1 if int(m[1]) != 1 else 2), before)
+        self.assertNotEqual(before, changed)
+        self.assertEqual(self.mode(paths, before, changed), "static")
+        self.assertEqual(self.mode(paths + ["GIR/Algebra/A.lean"], before, changed), "focused")
+        self.assertEqual(self.mode(paths + ["scripts/girtools/config.py"], before, changed), "full")
+        runner = config.load()["ci"]["runner"]
+        alternate = next(r for r in config.SCHEMA["ci"]["runner"] if r != runner)
+        self.assertEqual(self.mode(paths, before, before.replace(runner, alternate)), "full")
+        for invalid in ("", "[broken", before + "\n[extra]\nskip = true\n",
+                        re.sub(r"(?m)^jobs = \d+$", "jobs = 0", before)):
+            self.assertEqual(self.mode(paths, before, invalid), "full")
+        self.assertEqual(self.mode(paths, "", before), "full")
 
     def test_additive_retirement_table_only(self):
         before = 'acceptance_replacements = {"GIR.A": "GIR.B"}\nvalidate()\n'

@@ -7,7 +7,7 @@ import platform
 import shutil
 import subprocess
 import tempfile
-from .config import get
+from .config import CONFIG_NAME, compatibility_key, get, load
 
 
 def digest(value):
@@ -49,11 +49,14 @@ def snapshot(project, modules, order):
         rel = m.path.relative_to(root).as_posix()
         records[name] = dict(path=rel, source=checked_file(rel), root=m.source_root.relative_to(root).as_posix(),
                              options=list(m.options), imports=list(m.imports))
-    # Bind non-module execution inputs; only presentation-policy inputs are omitted.
+    # Bind execution inputs. The strictly validated config contributes only
+    # its identity-bearing projection, never reviewed operational knobs.
     from .policy import requires_kernel
     module_paths = {r['path'] for r in records.values()}
-    inputs = {p: checked_file(p) for p in sorted(paths-module_paths)
+    inputs = {p: checked_file(p) for p in sorted(paths-module_paths-{CONFIG_NAME})
               if requires_kernel([p], lambda _: ('', '')) or p.startswith(('.github/workflows/', 'blueprint/src/chapters/'))}
+    checked_file(CONFIG_NAME)  # still reject untracked, missing or symlink inputs
+    inputs[CONFIG_NAME] = compatibility_key(load(root / CONFIG_NAME))
     context = digest(['gir-replay-v1', platform.system(), platform.machine(),
                       subprocess.check_output(['lean','--version'], text=True).strip(),
                       {k:v for k,v in os.environ.items() if k.startswith('LEAN_') and k not in {'LEAN_PATH','LEAN_SRC_PATH'}}, inputs])

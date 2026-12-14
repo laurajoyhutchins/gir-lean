@@ -1,10 +1,13 @@
 """Strict operational configuration shared by local tooling and hosted CI."""
 import argparse
+import hashlib
+import json
 import os
 from pathlib import Path
 import tomllib
 
-CONFIG_PATH = Path(__file__).resolve().parents[2] / "gir.toml"
+CONFIG_NAME = "gir.toml"
+CONFIG_PATH = Path(__file__).resolve().parents[2] / CONFIG_NAME
 
 # Inclusive bounds; runner is restricted to supported hosted Linux environments.
 # No acceptance criteria, proof options or evidence trust policy are configurable.
@@ -21,6 +24,23 @@ SCHEMA = {
     "evidence": {"download_timeout_seconds": (1, 3600)},
     "inspection": {"poll_seconds": (1, 3600)},
     "dependencies": {"download_retries": (0, 20)},
+}
+
+
+# Explicit opt-out: these fields affect scheduling, storage or availability,
+# never the validity of a successful kernel result. New fields are identity-
+# bearing until separately reviewed and placed in this set.
+OPERATIONAL_ONLY = {
+    ("replay", "jobs"), ("replay", "history_limit"),
+    ("replay", "incremental_history_limit"),
+    ("cache", "retention_days"), ("cache", "compression_level"),
+    ("snapshot", "retention_days"), ("snapshot", "compression_level"),
+    ("verification", "full_timeout_minutes"),
+    ("verification", "incremental_timeout_minutes"),
+    ("verification", "promotion_timeout_minutes"),
+    ("receipts", "lookup_timeout_seconds"),
+    ("evidence", "download_timeout_seconds"),
+    ("inspection", "poll_seconds"), ("dependencies", "download_retries"),
 }
 
 
@@ -47,6 +67,25 @@ def load(path=CONFIG_PATH):
         return validate(tomllib.load(stream))
 
 
+def compatibility_key(data):
+    """Canonical identity projection; format/comments and reviewed knobs vanish."""
+    validate(data)
+    identity = {section: {key: value for key, value in fields.items()
+                          if (section, key) not in OPERATIONAL_ONLY}
+                for section, fields in data.items()}
+    return hashlib.sha256(json.dumps(identity, sort_keys=True,
+                                     separators=(",", ":")).encode()).hexdigest()
+
+
+def operational_delta(old, new):
+    """Both complete documents must be valid and identity-equivalent."""
+    try:
+        return (compatibility_key(tomllib.loads(old)) ==
+                compatibility_key(tomllib.loads(new)))
+    except (ValueError, TypeError):
+        return False
+
+
 def get(section, key):
     return load()[section][key]
 
@@ -66,8 +105,10 @@ def replay_jobs(environ=None, cpu_count=None):
 def ci_outputs(data):
     """Only validated scalar values are emitted into GitHub's output file."""
     validate(data)
-    return {f"{section}_{key}": value for section, fields in data.items()
-            for key, value in fields.items()}
+    outputs = {f"{section}_{key}": value for section, fields in data.items()
+               for key, value in fields.items()}
+    outputs["compatibility_key"] = compatibility_key(data)
+    return outputs
 
 
 def main():
