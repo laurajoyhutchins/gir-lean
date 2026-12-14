@@ -44,7 +44,7 @@ def capture_build(root, modules, manifest, log, built):
 
 
 def recheck(root, local_objects, modules, checked_paths, sysroot, *, validate_inputs,
-            build_provenance=None):
+            build_provenance=None, manifest=None):
     """Check an exact local inventory with the pinned native kernel checker.
 
     The caller must already have validated external artifacts and search order.
@@ -59,8 +59,13 @@ def recheck(root, local_objects, modules, checked_paths, sysroot, *, validate_in
         raise ValueError("empty or duplicate compiled module selection")
     validate_inputs()
     before = inventory(local_objects, names)
-    if build_provenance is not None and before != build_provenance["artifacts"]:
-        raise RuntimeError("compiled artifacts differ from cold build transaction")
+    if build_provenance is not None:
+        if manifest is None or (manifest.source_key, manifest.tool_key) != (
+                build_provenance["source_key"], build_provenance["tool_key"]):
+            raise RuntimeError("verification inputs differ from cold build transaction")
+        manifest.validate_current()
+        if before != build_provenance["artifacts"]:
+            raise RuntimeError("compiled artifacts differ from cold build transaction")
     env = dict(os.environ)
     env["LEAN_PATH"] = os.pathsep.join([str(local_objects), *map(str, checked_paths)])
     env.pop("LEAN_SRC_PATH", None)
