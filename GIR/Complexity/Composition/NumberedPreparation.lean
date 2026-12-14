@@ -118,6 +118,28 @@ def preparation_numbered : NumberedStepped machine where
   step := advance_numbered
   out := sumCore (const (none : Option Output) : NumberedPolyTWitness (fun _ : Active => none)) (some' id')
 
+
+/-- All three producers come from the existing numbered compiler. No
+propositional size witness is selected to obtain these resource fields. -/
+def concretePreparationUniformWitness :
+    UniformResourceWitness (fun bound =>
+      ∀ x : Input, RunsWithin machine x (expected x)
+        (bound (originalVariableCount x) (size x + 2))) :=
+  preparationUniformWitness _
+    (preparationBudgetWitness
+      (EncodedSize.witnessSizePolynomial parameters_numbered.witness)
+      (EncodedSize.witnessSizePolynomial directData_numbered.witness)
+      (EncodedSize.witnessSizePolynomial finish_numbered.witness))
+    (preparationBudget_bound _ _ _
+      (EncodedSize.witnessSize_monotone parameters_numbered.witness)
+      (EncodedSize.witnessSize_monotone directData_numbered.witness)
+      (EncodedSize.witnessSize_monotone finish_numbered.witness)
+      (EncodedSize.witnessSize_sound parameters_numbered.witness)
+      (EncodedSize.witnessSize_sound directData_numbered.witness)
+      (EncodedSize.witnessSize_sound finish_numbered.witness))
+
+#print axioms concretePreparationUniformWitness
+
 end GIR.Complexity.PolyTPreparationRun
 
 namespace GIR.Complexity.PolyTLeafRun

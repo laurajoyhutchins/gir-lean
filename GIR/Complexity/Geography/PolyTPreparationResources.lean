@@ -111,15 +111,24 @@ private theorem keys_size (a : Ambient) :
 
 /-- All materialized preparation data, including the result state, fit a
 fixed polynomial in the live input and the uniform key allowance. -/
-theorem preparationBudget_polynomial : ∃ B : Nat → Nat, PB B ∧ ∀ x : Input,
-    budget x ≤ B (size x + 2^(PolyTHintKeys.keyExponent x.1.length)) := by
-  obtain ⟨P,hP,mP,bP⟩ := EncodedSize.poly_size_bound parameters_poly
-  obtain ⟨D,hD,mD,bD⟩ := EncodedSize.poly_size_bound directData_poly
-  obtain ⟨F,hF,mF,bF⟩ := EncodedSize.poly_size_bound finish_poly
-  let A := fun n : Nat => P n+n+1
-  have hA : PB A := (hP.add PB.id').add (PB.const 1)
-  refine ⟨fun n => A n+D (P n)+F (P n+n)+1,
-    ((hA.add (hD.comp hP)).add (hF.comp (hP.add PB.id'))).add (PB.const 1),?_⟩
+/-- One preparation budget formula shared by the propositional and
+computational resource certificates. -/
+def preparationBudgetEnvelope (P D F : Nat → Nat) (n : Nat) : Nat :=
+  P n+n+1+D (P n)+F (P n+n)+1
+
+def preparationBudgetWitness {P D F : Nat → Nat}
+    (hP : PBWitness P) (hD : PBWitness D) (hF : PBWitness F) :
+    PBWitness (preparationBudgetEnvelope P D F) :=
+  (((((hP.add PBWitness.id').add (PBWitness.const 1)).add (hD.comp hP)).add
+    (hF.comp (hP.add PBWitness.id'))).add (PBWitness.const 1))
+
+theorem preparationBudget_bound (P D F : Nat → Nat)
+    (mP : Monotone P) (mD : Monotone D) (mF : Monotone F)
+    (bP : ∀ x : Input, size (parameters x) ≤ P (size x))
+    (bD : ∀ p : Params, size (directData p) ≤ D (size p))
+    (bF : ∀ p : Params × List Mask, size (finish p) ≤ F (size p)) :
+    ∀ x : Input, budget x ≤ preparationBudgetEnvelope P D F
+      (size x + 2^(PolyTHintKeys.keyExponent x.1.length)) := by
   intro x
   let n := size x+2^(PolyTHintKeys.keyExponent x.1.length)
   have hx : size x ≤ n := Nat.le_add_right _ _
@@ -156,10 +165,45 @@ theorem preparationBudget_polynomial : ∃ B : Nat → Nat, PB B ∧ ∀ x : Inp
       change size (finish (p,hintKeys (width x.1) (cutoff x.1)))+1 ≤ P n+n+1+D (P n)+F (P n+n)+1
       omega
 
+theorem preparationBudget_polynomial : ∃ B : Nat → Nat, PB B ∧ ∀ x : Input,
+    budget x ≤ B (size x + 2^(PolyTHintKeys.keyExponent x.1.length)) := by
+  obtain ⟨P,hP,mP,bP⟩ := EncodedSize.poly_size_bound parameters_poly
+  obtain ⟨D,hD,mD,bD⟩ := EncodedSize.poly_size_bound directData_poly
+  obtain ⟨F,hF,mF,bF⟩ := EncodedSize.poly_size_bound finish_poly
+  refine ⟨preparationBudgetEnvelope P D F,?_,preparationBudget_bound P D F mP mD mF bP bD bF⟩
+  exact (((((hP.add PB.id').add (PB.const 1)).add (hD.comp hP)).add
+    (hF.comp (hP.add PB.id'))).add (PB.const 1))
+
 set_option maxHeartbeats 1000000 in
 /-- Preparation itself has a single uniform subexponential state/step
 bound in the original ambient dimension, polynomial in the explicit input
 size. No schedule-dependent compiler or polynomial degree is selected. -/
+/-- Uniform preparation bound from a supplied data-valued polynomial.
+The coefficient and degree are never identified with one another. -/
+def preparationUniformWitness (B : Nat → Nat) (w : PBWitness B)
+    (hb : ∀ x : Input, budget x ≤ B (size x + 2^(PolyTHintKeys.keyExponent x.1.length))) :
+    UniformResourceWitness (fun bound =>
+      ∀ x : Input, RunsWithin machine x (expected x)
+        (bound (originalVariableCount x) (size x + 2))) := by
+  let c := w.scale
+  let e := w.degree
+  let d := e+1
+  let H := fun n => d*PolyTHintKeys.keyExponent n
+  refine ⟨c+2,d,H,sublinearExponent_mul d PolyTHintKeys.keyExponent_sublinear,?_⟩
+  intro x
+  let E := PolyTHintKeys.keyExponent x.1.length
+  let Z := size x+2^E+1
+  have hZ : 0 < Z := Nat.zero_lt_succ _
+  have hbound := polynomial_exponential_sum (c+2) (e+1) (size x) E
+  have hpow : Z ≤ Z^(e+1) := by
+    simpa only [Nat.pow_one] using Nat.pow_le_pow_right hZ (show 1 ≤ e+1 by omega)
+  have hT : 2^E+1 ≤ Z := by dsimp [Z]; omega
+  have hT' := Nat.le_trans hT (Nat.le_trans hpow (Nat.le_trans (Nat.le_mul_of_pos_left _ (by omega : 0 < c+2)) hbound))
+  have hS := (hb x).trans ((w.le_separate (size x+2^E)).trans
+    ((Nat.mul_le_mul (show c ≤ c+2 by omega) (Nat.pow_le_pow_right hZ (Nat.le_succ e))).trans hbound))
+  exact ⟨_,_,preparation_runs x,hT',hS⟩
+
+
 theorem preparation_exact_subexponential :
     UniformSubexponentialResources fun bound =>
       ∀ x : Input,
@@ -167,22 +211,7 @@ theorem preparation_exact_subexponential :
           (bound (originalVariableCount x) (size x + 2)) := by
   obtain ⟨B,hB,hb⟩ := preparationBudget_polynomial
   obtain ⟨c,hc⟩ := hB
-  let d := c+1
-  let H := fun n => d*PolyTHintKeys.keyExponent n
-  refine ⟨c+2,d,H,sublinearExponent_mul d PolyTHintKeys.keyExponent_sublinear,?_⟩
-  intro x
-  let E := PolyTHintKeys.keyExponent x.1.length
-  let Z := size x+2^E+1
-  have hZ : 0 < Z := Nat.zero_lt_succ _
-  have hbound := polynomial_exponential_sum (c+2) (c+1) (size x) E
-  have hpow : Z ≤ Z^(c+1) := by
-    simpa only [Nat.pow_one] using Nat.pow_le_pow_right hZ (show 1 ≤ c+1 by omega)
-  have hT : 2^E+1 ≤ Z := by dsimp [Z]; omega
-  have hT' := Nat.le_trans hT (Nat.le_trans hpow (Nat.le_trans (Nat.le_mul_of_pos_left _ (by omega : 0 < c+2)) hbound))
-  have hS := (hb x).trans ((hc (size x+2^E)).trans
-    ((Nat.mul_le_mul (show c ≤ c+2 by omega) (Nat.pow_le_pow_right hZ (Nat.le_succ c))).trans hbound))
-  exact ⟨_,_,preparation_runs x,hT',hS⟩
-
+  exact (preparationUniformWitness B ⟨fun _ => (c,c),hc⟩ hb).toUniform
 
 #print axioms advance_poly
 #print axioms preparationIsPolyT
