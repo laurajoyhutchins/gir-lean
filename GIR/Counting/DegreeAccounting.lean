@@ -49,11 +49,12 @@ private theorem axisLower_fold_map (a : Nat) (xs : List α) (f : α → Poly) (l
     (p : Poly) (b : Nat) (hp : AxisLower a b p)
     (h : ∀ t ∈ xs, AxisLower a (lo t) (f t)) :
     AxisLower a (b+(xs.map lo).sum) ((xs.map f).foldl mul p) := by
-  induction xs generalizing p b with
-  | nil => simpa using hp
-  | cons x xs ih =>
-    simpa [Nat.add_assoc] using ih (mul p (f x)) (b+lo x)
-      (axisLower_mul p (f x) hp (h x (by simp))) (fun t ht => h t (by simp [ht]))
+  have hf := GIR.ResourceAlgebra.natAdd.foldl_preserves xs
+    (fun q t => mul q (f t)) lo (fun q d => AxisLower a d q) p b hp
+    (fun t ht q d hq => axisLower_mul q (f t) hq (h t ht))
+  change AxisLower a (b + GIR.ResourceAlgebra.natAdd.total lo xs)
+    (xs.foldl (fun q t => mul q (f t)) p) at hf
+  simpa only [GIR.ResourceAlgebra.total_natAdd, List.foldl_map] using hf
 
 private theorem axisLower_product_map (w a : Nat) (ha : a < w) (xs : List α)
     (f : α → Poly) (lo : α → Nat) (h : ∀ t ∈ xs, AxisLower a (lo t) (f t)) :
