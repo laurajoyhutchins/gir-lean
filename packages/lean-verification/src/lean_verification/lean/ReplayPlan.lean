@@ -1182,6 +1182,131 @@ def prepareLiveDependencies (j : Json) : IO Json := do
   IO.FS.writeFile marker identity
   return toJson "prepared"
 
+/-! Stable source capture and native watch scheduling. Git and GNU stat
+supply OS observations. The qualification callback remains project policy. -/
+
+private def liveIndex (root : System.FilePath) : IO (List String) := do
+  unless (← gitOutput root #["ls-files", "--others", "--exclude-standard", "-z"]).isEmpty do
+    throw (IO.userError "stage new files or remove untracked files before live verification")
+  let entries := nulFields (← gitOutput root #["ls-files", "--stage", "-z"])
+  let mut names := []
+  for entry in entries do
+    let fields := entry.splitOn "\t"
+    let metaFields := (fields.headD "").splitOn " "
+    let name := "\t".intercalate (fields.drop 1)
+    unless metaFields.length == 3 && ["100644", "100755"].contains (metaFields.headD "") &&
+        metaFields.getLastD "" == "0" && liveSourcePath name &&
+        !name.contains (Char.ofNat 65533) do
+      throw (IO.userError s!"unsupported live index entry: {name}")
+    let path := root / name
+    if ← filePresent path then
+      requireType path .file
+      unless (← IO.FS.realPath path) == path do
+        throw (IO.userError "redirected live source")
+      names := name :: names
+  return names.reverse
+
+private def liveStats (root : System.FilePath) (names : List String) : IO (List (String × String)) := do
+  let mut pending := names
+  let mut records := []
+  while !pending.isEmpty do
+    let batch := pending.take 128
+    pending := pending.drop 128
+    let args := (batch.map (fun name => (root / name).toString)).toArray
+    let output ← runUtility "stat" (#["--printf=%a:%d:%i:%f:%s:%y:%z\\0", "--"] ++ args)
+    let rows := nulFields output
+    unless rows.length == batch.length do throw (IO.userError "incomplete live stat observation")
+    records := records ++ batch.zip rows
+  return records
+
+private def observeLive (root : System.FilePath) (environment : Json)
+    (stage : Option System.FilePath := none) : IO Json := do
+  canonicalDirectory root
+  let head := String.ofList ((← gitOutput root #["rev-parse", "HEAD"]).toList.filter (· != '\n'))
+  unless validRevision head do throw (IO.userError "invalid live HEAD")
+  let names ← liveIndex root
+  let before ← liveStats root names
+  let hashes ← captureHashes root names
+  if let some dest := stage then
+    canonicalDirectory dest
+    for name in names do
+      let target ← checkedDestination dest name
+      copyPayload (root / name) target
+    let copied ← captureHashes dest names
+    unless copied.compress == hashes.compress do
+      throw (IO.userError "live bytes changed during staging")
+  let after ← liveStats root names
+  unless before == after && (← liveIndex root) == names &&
+      (← gitOutput root #["rev-parse", "HEAD"]) == head ++ "\n" do
+    throw (IO.userError "live sources changed during observation")
+  let mut records := []
+  for (name, stamp) in before do
+    let some permissions := (stamp.splitOn ":").headD "" |>.toNat?
+      | throw (IO.userError "invalid file mode")
+    let mode := if (permissions / 100) % 2 == 1 then "100755" else "100644"
+    records := (name, Json.mkObj [("sha256", ← checked (hashes.getObjVal? name)),
+      ("mode", toJson mode)]) :: records
+  let data := Json.mkObj [("head", toJson head), ("environment", environment),
+    ("files", Json.mkObj records)]
+  let key ← IO.FS.withTempDir fun tmp => digestIdentity (tmp / "snapshot") data
+  return Json.mkObj [("key", toJson key), ("manifest", data)]
+
+def captureLive (j : Json) : IO Json := do
+  let root : System.FilePath := ⟨← field j "root"⟩
+  let environment ← checked (j.getObjVal? "environment")
+  let stage ← match j.getObjVal? "stage" with
+    | .ok value => pure (some (System.FilePath.mk (← checked value.getStr?)))
+    | .error _ => pure none
+  let first ← observeLive root environment stage
+  let second ← observeLive root environment
+  unless first.compress == second.compress do
+    throw (IO.userError "source changed during capture")
+  return first
+
+/-- The caller runs this loop under an OS flock. Each callback returns a
+single checked snapshot result, and does not take a second writer lock. -/
+def watchLive (j : Json) : IO Json := do
+  let root : System.FilePath := ⟨← field j "root"⟩
+  let environment ← checked (j.getObjVal? "environment")
+  let callback ← field j "callback"
+  let args ← checked (readList j "args")
+  let callbackConfig ← checked (j.getObjVal? "config")
+  let once ← boolField j "once"
+  let mut retry ← boolField j "retry"
+  let interval ← natField j "interval_ms"
+  let probe ← natField j "probe_ms"
+  unless interval > 0 && interval ≤ 4294967295 && probe > 0 do
+    throw (IO.userError "invalid watch interval")
+  let mut last := ""
+  let mut lastProbe := 0
+  while true do
+    let observed ← try some <$> observeLive root environment catch e =>
+      if once then throw e else
+        IO.eprintln s!"Live verification blocked: {e}"
+        pure none
+    if let some observed := observed then
+      let key ← field observed "key"
+      let now ← IO.monoMsNow
+      if once || livePoll (key != last) (now - lastProbe) probe then
+        let input := Json.mkObj [("config", callbackConfig), ("retry", toJson retry),
+          ("expected", toJson key), ("environment", environment)]
+        let result ← IO.Process.output { cmd := callback, args := args.toArray, cwd := some root }
+          (some (input.compress ++ "\n"))
+        if !result.stderr.isEmpty then IO.eprintln result.stderr
+        unless result.exitCode == 0 do throw (IO.userError "live qualification callback failed")
+        let response ← checked (Json.parse result.stdout)
+        let phase ← field response "phase"
+        if key != last || phase != "qualified" then IO.eprintln s!"{phase}: {key}"
+        last := key
+        lastProbe ← IO.monoMsNow
+        retry := false
+        if once then
+          let current ← observeLive root environment
+          return toJson (if phase == "qualified" && (← field current "key") == key &&
+            (← field response "snapshot") == key then (0 : Nat) else 1)
+    IO.sleep interval.toUInt32
+  return toJson (1 : Nat)
+
 def dispatchIO (j : Json) : IO Json := do
   let op := (j.getObjVal? "operation").bind Json.getStr?
   match op with
@@ -1236,6 +1361,8 @@ def dispatchIO (j : Json) : IO Json := do
     return toJson true
   | .ok "live-prepare" => prepareLiveSnapshot j
   | .ok "live-dependencies" => prepareLiveDependencies j
+  | .ok "live-capture" => captureLive j
+  | .ok "live-watch" => watchLive j
   | .ok "hash" => return toJson (← fileDigest ⟨← field j "path"⟩)
   | _ => checked (dispatch j)
 

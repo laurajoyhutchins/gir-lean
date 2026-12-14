@@ -159,3 +159,16 @@ The host independently captures the resulting manifest before invoking checks.
 Private Lake dependency copies are staged in the native backend and reused by
 lockfile identity. The caller still owns stable source-byte capture, the
 exclusive OS lock and continuous polling; these are not claimed migrated.
+
+### Native stable capture and watch supervisor
+
+The native watcher observes the Git index, checks ordinary canonical files,
+batches OS stat and SHA-256 observations, verifies staged bytes, and compares
+a second complete manifest before handing captured data to the adapter.
+The production watch loop is a Lean supervisor under GNU flock, using the
+same kernel advisory lock as the reference host. It polls with a monotonic
+clock and invokes the policy callback only after change or periodic probing.
+One-shot success requires the original and returned snapshot identities
+still match. The callback remains Python for project-specific qualification,
+external evidence checks and report interpretation. Injected test runners
+continue to use the reference loop for differential coverage.
