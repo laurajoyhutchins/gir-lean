@@ -1,4 +1,5 @@
 import GIR.Complexity.Composition.ConstructiveHost
+import GIR.Complexity.Composition.CompiledStackSpace
 import GIR.Complexity.Composition.NumberedPolyTWitness
 
 namespace GIRTests.LabelCode
