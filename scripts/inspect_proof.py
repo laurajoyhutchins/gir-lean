@@ -9,9 +9,19 @@ from girtools import acceptance, boundaries, evidence, project, replay, inspecti
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("progress", "modules", "dependencies",
-                        "closure", "acceptance-closure", "acceptance-summary", "timings", "axioms", "statements", "complexity"))
+                        "closure", "acceptance-closure", "acceptance-summary", "timings", "axioms", "statements", "complexity", "witnesses"))
     parser.add_argument("args", nargs=argparse.REMAINDER)
     args = parser.parse_args()
+    if args.command == "witnesses":
+        if len(args.args) not in (3, 4):
+            parser.error("witnesses requires NAMESPACE OFFSET COUNT [HEARTBEATS]")
+        try:
+            offset, count = map(int, args.args[1:3])
+            heartbeats = int(args.args[3]) if len(args.args) == 4 else None
+            inspection.witness_inventory(args.args[0], offset, count, heartbeats)
+        except ValueError as exc:
+            parser.error(str(exc))
+        return 0
     if args.command == "complexity":
         return complexity.main(args.args)
     if args.command == "progress":
