@@ -155,6 +155,24 @@ class GateTests(unittest.TestCase):
         self.assertFalse(gate.accepted("reused", "success", "success", "skipped", "push"))
 
 
+    def test_draft_checks_mathematical_changes(self):
+        workflow = (Path(__file__).resolve().parents[1] /
+                    ".github/workflows/kernel.yml").read_text()
+        job = workflow.split("  targeted_lean:\n", 1)[1].split(
+            "  compiled_benchmark:\n", 1)[0]
+        self.assertIn("qualification_mode == 'deferred'", job)
+        detect = job.split("- name: Detect changed mathematical inputs\n", 1)[1].split(
+            "      - ", 1)[0]
+        self.assertNotIn("if:", detect)
+        self.assertIn("id: math", detect)
+        check = job.split("- name: Check affected mathematical modules\n", 1)[1].split(
+            "      - ", 1)[0]
+        self.assertIn("if: steps.math.outputs.changed == 'true'", check)
+        self.assertIn("verify.py targets HEAD^1", check)
+        self.assertIn("verify.py focused", check)
+        self.assertFalse(gate.accepted("deferred", "success", "skipped", "skipped",
+                                       "pull_request", "main", "success"))
+
     def test_targeted_is_not_main_qualification(self):
         self.assertTrue(gate.accepted("targeted", "success", "skipped", "skipped",
                                       "pull_request", "integration", "success"))

@@ -24,7 +24,7 @@ private theorem getD_len (xs : List Int) (i : Nat) :
       simp only [List.getD_eq_getElem?_getD, List.getElem?_cons_succ, len_cons]
       omega
 
-private theorem signedMul_len (x y : Int) : len (x*y) ≤ len x + len y := by
+theorem signedMul_len (x y : Int) : len (x*y) ≤ len x + len y := by
   have h := PolyT.len_mul_le x.natAbs y.natAbs
   rw [len_nat, len_nat, len_nat] at h
   rw [len_int, len_int, len_int, Int.natAbs_mul]

@@ -366,7 +366,7 @@ private theorem axisTarget_scale (c stride q r : Nat) (hs : 0 < stride) (hr : r 
     have hq' : guardRadix c*q+r = (guardRadix c*stride)*(q/stride)+(guardRadix c*(q%stride)+r) := by
       calc
         guardRadix c*q+r = guardRadix c*(stride*(q/stride)+q%stride)+r := by rw [hq]
-        _ = _ := by rw [Nat.mul_add, Nat.mul_assoc, Nat.add_assoc] <;> ac_rfl
+        _ = _ := by rw [Nat.mul_add, Nat.mul_assoc, Nat.add_assoc]
     rw [hq', Nat.mul_add_mod, Nat.mod_eq_of_lt]
     have ht := Nat.mod_lt q hs
     have ht' := Nat.mul_le_mul_left (guardRadix c) (show q%stride+1 ≤ stride by omega)
@@ -475,7 +475,7 @@ theorem blockReduce_eq (c : Nat) (axes : List Bool) (ds : List Int)
 def blockGuardProduct (c h : Nat) (axes slots : List Bool) (xs ys : List Int) : List Int :=
   blockReduce c axes (foldPackedProduct h slots xs ys)
 
-private theorem unpack_size (H : Int) (n : Nat) (z : Int) :
+theorem unpack_size (H : Int) (n : Nat) (z : Int) :
     (unpack H n z).length = n := by
   induction n generalizing z with
   | zero => rfl

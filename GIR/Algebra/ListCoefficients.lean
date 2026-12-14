@@ -56,7 +56,7 @@ theorem listConvolve_length (c a : Nat) (left right : List Int) :
   GIR.foldl_preserves (fun s => s.length = left.length) _ _ _ (by simp)
     (fun s i _ h => (listRow_length c a left right i s).trans h)
 
-private theorem cellSum_mul_left (n : Nat) (z : Int) (f : Nat → Int) :
+theorem cellSum_mul_left (n : Nat) (z : Int) (f : Nat → Int) :
     cellSum n (fun i => z*f i) = z*cellSum n f := by
   induction n with
   | zero => simp [cellSum]

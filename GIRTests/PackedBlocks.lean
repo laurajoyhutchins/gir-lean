@@ -1,4 +1,5 @@
 import GIR.Complexity.Polynomial.PackedMultiAxis
+import GIR.Algebra.PackedDenseConvolution
 
 open GIR.Algebra.PackedInteger
 namespace GIRTests.PackedBlocks
@@ -15,6 +16,7 @@ namespace GIRTests.PackedBlocks
 #check boundedBlockPass_numbered
 #check reduceAllocated_eq
 #check reduceAllocated_numbered
+#check densePackedConvolve_eq
 
 def signedDigits (n seed : Nat) : List Int :=
   (List.range n).map fun i => Int.ofNat (((i*7919+seed*104729)%65537)%41)-20
@@ -57,6 +59,16 @@ def run : IO Unit := do
             throw (IO.userError s!"block product mismatch {c}, {a}, {t}")
           products := products+1
           digits := digits+n
+  -- Compare physical dense tables, not only the final owner sum.
+  for c in List.range 3 do
+    for a in List.range 3 do
+      let n := denseCells c a
+      for seed in List.range 6 do
+        let x := signedDigits n seed
+        let y := signedDigits n (seed+71)
+        unless densePackedConvolve c a x y ==
+            GIR.Algebra.OwnershipQuotient.listConvolve c a x y do
+          throw (IO.userError s!"dense packed convolution mismatch {c}, {a}, {seed}")
   IO.println s!"PASS: {reductions} sequential reductions, {products} allocated products, {digits} signed output digits"
 
 end GIRTests.PackedBlocks
