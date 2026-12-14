@@ -5,6 +5,7 @@ block lower-priority improvements; this tool never certifies review evidence.
 """
 import argparse
 import subprocess
+from lean_verification.resources import lean_command, lake_command
 import re
 import sys
 import tempfile
@@ -106,7 +107,7 @@ def query_prepared(env=None):
     with tempfile.TemporaryDirectory(prefix="gir-complexity-") as directory:
         path = Path(directory) / "Profile.lean"
         path.write_text(PREPARED_PROBE, encoding="utf-8")
-        command = ["lean", str(path)] if env is not None else ["lake", "env", "lean", str(path)]
+        command = lean_command(str(path), lake_env=env is None)
         output = subprocess.check_output(command, cwd=ROOT, text=True, env=env)
     return parse_prepared_profile(output)
 
@@ -146,7 +147,7 @@ def replay_profile(record, revision):
 def derive_prepared():
     """Standalone query for local use; CI should use the replay environment."""
     revision = clean_revision()
-    subprocess.run(["lake", "build", "+" + PREPARED_MODULE + ":olean"],
+    subprocess.run(lake_command("build", "+" + PREPARED_MODULE + ":olean"),
                    cwd=ROOT, check=True, stdout=sys.stderr)
     values = query_prepared()
     if clean_revision() != revision:
@@ -247,7 +248,7 @@ def query_machine_symbolic(env=None):
     with tempfile.TemporaryDirectory(prefix="gir-machine-profile-") as directory:
         path = Path(directory) / "Profile.lean"
         path.write_text(MACHINE_PROBE, encoding="utf-8")
-        command = ["lean", str(path)] if env is not None else ["lake", "env", "lean", str(path)]
+        command = lean_command(str(path), lake_env=env is None)
         output = subprocess.check_output(command, cwd=ROOT, text=True, env=env)
     records = [line for line in output.splitlines()
                if line.startswith("GIR_MACHINE_SYMBOLIC")]

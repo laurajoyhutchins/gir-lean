@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import tomllib
+from lean_verification.resources import cpu_capacity, effective_cpu_capacity, public_hosted_runner
 
 CONFIG_NAME = "gir.toml"
 CONFIG_PATH = Path(__file__).resolve().parents[2] / CONFIG_NAME
@@ -12,7 +13,7 @@ CONFIG_PATH = Path(__file__).resolve().parents[2] / CONFIG_NAME
 # Inclusive bounds; runner is restricted to supported hosted Linux environments.
 # No acceptance criteria, proof options or evidence trust policy are configurable.
 SCHEMA = {
-    "replay": {"jobs": (1, 256), "history_limit": (0, 1000000),
+    "replay": {"jobs": (1, 256), "memory_reserve_mib": (0, 1048576), "history_limit": (0, 1000000),
                "incremental_history_limit": (0, 1000000)},
     "cache": {"retention_days": (1, 90), "compression_level": (0, 9)},
     "snapshot": {"retention_days": (1, 90), "compression_level": (0, 9)},
@@ -31,7 +32,7 @@ SCHEMA = {
 # never the validity of a successful kernel result. New fields are identity-
 # bearing until separately reviewed and placed in this set.
 OPERATIONAL_ONLY = {
-    ("replay", "jobs"), ("replay", "history_limit"),
+    ("replay", "jobs"), ("replay", "memory_reserve_mib"), ("replay", "history_limit"),
     ("replay", "incremental_history_limit"),
     ("cache", "retention_days"), ("cache", "compression_level"),
     ("snapshot", "retention_days"), ("snapshot", "compression_level"),
@@ -91,15 +92,14 @@ def get(section, key):
 
 
 def replay_jobs(environ=None, cpu_count=None):
-    """Preserve the explicit environment override and cap the default by CPUs."""
     environ = os.environ if environ is None else environ
+    capacity = effective_cpu_capacity(environ, detected=cpu_capacity() if cpu_count is None else cpu_count)
     if "GIR_REPLAY_JOBS" in environ:
         jobs = int(environ["GIR_REPLAY_JOBS"])
         if not 1 <= jobs <= SCHEMA["replay"]["jobs"][1]:
             raise ValueError("GIR_REPLAY_JOBS must be between 1 and 256")
-        return jobs
-    cpu_count = (os.cpu_count() or 1) if cpu_count is None else cpu_count
-    return min(get("replay", "jobs"), max(1, cpu_count))
+        return min(jobs, capacity) if public_hosted_runner(environ) else jobs
+    return min(get("replay", "jobs"), capacity)
 
 
 def ci_outputs(data):

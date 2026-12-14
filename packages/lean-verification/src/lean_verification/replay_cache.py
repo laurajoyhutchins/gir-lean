@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 
 from .graph import reachable
+from .resources import lean_command
 from .certificates import certificate, valid_shape, decode_json, json_bytes, SCHEMA, RECEIPT_FILE
 
 
@@ -239,7 +240,7 @@ class QualificationTrace:
         request = dict(required=required, receipts=[k for k in required if k in self.reused],
                        trace=[dict(key=k, deps=ds) for k, ds in self.steps.items()])
         result = subprocess.run(
-            ["lean", "-DwarningAsError=true", "--run", str(planner)],
+            lean_command("-DwarningAsError=true", "--run", str(planner)),
             input=json.dumps(request) + "\n", text=True, stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT)
         if result.returncode:

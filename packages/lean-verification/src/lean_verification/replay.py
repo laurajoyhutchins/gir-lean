@@ -8,6 +8,8 @@ import json
 import sys
 import heapq
 import os
+import platform
+import sqlite3
 from pathlib import Path
 import re
 import subprocess
@@ -16,6 +18,11 @@ import time
 from .inspection import render
 from .axioms import validate as validate_axioms
 from .replay_cache import ReplayCache, Obligations, QualificationTrace, snapshot, digest
+
+from .resources import (Cost, ResourcePlan, available_memory_mib, bounded_memory,
+                        effective_cpu_capacity, initial_worker_memory, memory_budget,
+                        lean_command, public_hosted_runner)
+from .telemetry import Telemetry, run_source
 
 BAD = re.compile(r"sorryAx|declaration uses .sorry.|PANIC|invalid index")
 
@@ -31,7 +38,7 @@ def build_timings(path):
     return result
 
 
-def replay_graph(graph, check, jobs, durations=None):
+def replay_graph(graph, check, jobs, durations=None, *, resources=None):
     """Prioritize the critical path without relaxing dependency or failure ordering."""
     if jobs < 1:
         raise ValueError("Replay worker count must be positive")
@@ -44,17 +51,32 @@ def replay_graph(graph, check, jobs, durations=None):
         while sorter.is_active():
             for name in sorter.get_ready():
                 heapq.heappush(ready, (-priority[name], name))
+            # Fill available slots by critical-path priority, subject to the
+            # estimated memory budget. Scan past a blocked task to find a fit.
+            deferred = []
+            reserved = sum(memory for _, memory in running.values())
             while ready and len(running) < jobs:
-                _, name = heapq.heappop(ready)
-                running[pool.submit(check, name)] = name
+                item = heapq.heappop(ready)
+                _, name = item
+                memory = resources.estimate(name) if resources is not None else 0
+                if resources is not None and running and reserved + memory > resources.budget:
+                    deferred.append(item)
+                    continue
+                # A single oversized module must still be attempted, never skipped.
+                running[pool.submit(check, name)] = (name, memory)
+                reserved += memory
+            for item in deferred:
+                heapq.heappush(ready, item)
             if not running:
                 raise RuntimeError("Replay scheduler stalled")
             completed, _ = wait(running, return_when=FIRST_COMPLETED)
             # Propagate any failure before releasing another layer of work.
-            for future in completed:
-                future.result()
-            for future in completed:
-                sorter.done(running.pop(future))
+            results = {future: future.result() for future in completed}
+            for future, result in results.items():
+                name, _ = running.pop(future)
+                if resources is not None:
+                    resources.record(name, result)
+                sorter.done(name)
 
 
 def expand_local_graph(graph, sources, extra_roots=()):
@@ -122,6 +144,8 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                         help="directory for standalone package build logs (full only)")
     parser.add_argument("--evidence-from", type=Path, action="append", default=[],
                         help="read-only qualified replay bank; repeat for independent branches")
+    parser.add_argument("--telemetry-from", type=Path, action="append", default=[],
+                        help="read-only telemetry bank; never proof evidence")
     parser.add_argument("--history-limit", type=int, default=None,
                         help="maximum historical entries in the writable bank")
     parser.add_argument("--report", "--complexity-out", dest="complexity_out", type=Path,
@@ -140,8 +164,11 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
         args.history_limit = getattr(adapter, "history_limit", lambda fresh, standalone: 1024)(args.fresh, standalone)
     if args.history_limit < 0:
         parser.error("--history-limit must be nonnegative")
+    cpus = effective_cpu_capacity()
     jobs = (adapter.replay_jobs() if hasattr(adapter, "replay_jobs")
-            else int(os.environ.get("LEAN_REPLAY_JOBS", min(2, os.cpu_count() or 1))))
+            else int(os.environ.get("LEAN_REPLAY_JOBS", cpus)))
+    if public_hosted_runner():
+        jobs = min(jobs, cpus)
     if jobs < 1:
         raise ValueError("LEAN_REPLAY_JOBS must be positive")
     from .input_manifest import InputManifest
@@ -207,6 +234,20 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                         bank=obligations.bank, trace=trace)
     print(f"Replay plan: {len(cache.missing)} fresh / {len(cache.valid)} reused / {len(order)} total", flush=True)
     mark("plan")
+    telemetry = Telemetry.collect(args.cache, [*args.evidence_from, *args.telemetry_from],
+                                  seed=getattr(adapter, "telemetry_seed", None))
+    environment = digest({"lean": manifest.environment["lean"], "platform": platform.system(),
+                          "architecture": platform.machine(), "cpu_capacity": cpus,
+                          "hosted": public_hosted_runner(), "threads": 1})
+    costs = telemetry.estimates(keys, environment)
+    available = bounded_memory(available_memory_mib())
+    reserve = getattr(adapter, "memory_reserve_mib", lambda: 2048)()
+    budget = memory_budget(available, reserve)
+    if available is None:
+        jobs = 1
+    plan = ResourcePlan(budget, initial_worker_memory(budget, jobs), costs, cache.valid)
+    durations.update({name: cost.seconds for name, cost in costs.items()})
+    durations.update(dict.fromkeys(cache.valid, 0.001))
     with tempfile.TemporaryDirectory(prefix="lean-replay-") as tmp:
         out = Path(tmp)
         env = isolated_env(out, external_path, checked_paths)
@@ -227,18 +268,36 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             with lock:
                 print(f"Starting {name}", flush=True)
             started = time.monotonic()
-            result = subprocess.run(
-                ["lean", f"--root={source_root}", *options, "-o", str(target), str(source)], env=env,
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            command = lean_command(f"--root={source_root}", *options, "-o", str(target), str(source), threads=1)
+            rss = None
+            # GNU time records per-child peak RSS independently of other workers.
+            # If unavailable, use the conservative memory estimate.
+            if sys.platform.startswith("linux") and Path("/usr/bin/time").is_file():
+                with tempfile.TemporaryDirectory(prefix="gir-rss-") as timing:
+                    report = Path(timing) / "rss"
+                    result = subprocess.run(["/usr/bin/time", "-f", "%M", "-o", str(report),
+                                             *command], env=env, stdout=subprocess.PIPE,
+                                            stderr=subprocess.STDOUT, text=True)
+                    try:
+                        rss = max(1, (int(report.read_text().strip()) + 1023) // 1024)
+                    except (ValueError, OSError):
+                        pass
+            else:
+                result = subprocess.run(command, env=env, stdout=subprocess.PIPE,
+                                        stderr=subprocess.STDOUT, text=True)
+            elapsed = max(0.001, time.monotonic() - started)
             with lock:
-                print(f"Checking {name} ({time.monotonic() - started:.3f}s)", flush=True)
+                print(f"Checking {name} ({elapsed:.3f}s, peak RSS {rss if rss is not None else 'unknown'} MiB)", flush=True)
                 print(result.stdout, end="", flush=True)
             if result.returncode or BAD.search(result.stdout) or not target.is_file():
                 raise RuntimeError(f"Fresh kernel replay failed: {name}")
+            return Cost(elapsed, rss)
 
-        print(f"Replaying {len(graph)} modules with {jobs} workers", flush=True)
-        print(f"Loaded {len(durations)} Lake timing estimates", flush=True)
-        replay_graph(graph, check, jobs, durations)
+        print(f"Replaying {len(graph)} modules: worker ceiling {jobs}, CPU capacity {cpus}, one Lean task thread per worker, "
+              f"estimated memory budget {budget} MiB (available {available}), "
+              f"{len(costs)} historical costs", flush=True)
+        print(f"Loaded {len(durations)} scheduling estimates", flush=True)
+        replay_graph(graph, check, jobs, durations, resources=plan)
         for name in order:
             deps = [keys[d] for d in graph[name]]
             deps += [external_nodes[d] for d in modules[name].imports if d in external_nodes]
@@ -250,7 +309,7 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
         def axiom_audit():
             audit = out / "AuditAxioms.lean"
             audit.write_text(render("axioms", order, order))
-            result = subprocess.run(["lean", str(audit)], env=env, check=True,
+            result = subprocess.run(lean_command(str(audit)), env=env, check=True,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             print(result.stdout, end="", flush=True)
             return result.stdout
@@ -291,6 +350,12 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
         preparation.publish()
         cache.publish(out, prune=False)
         obligations.publish()
+        try:
+            telemetry.record(plan.measurements, cache.keys, environment, run_source())
+            telemetry.publish(args.cache)
+            print(f"Advisory telemetry: {len(telemetry.rows)} observations", flush=True)
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            print(f"Advisory telemetry unavailable: {exc}", flush=True)
         mark("validation_and_publication")
         if profile is not None:
             profile["evidence"]["verification"]["wall_seconds"] = dict(phase_seconds)

@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+from .resources import lake_command
 
 
 def git(path, *args):
@@ -88,6 +89,6 @@ def compile_targets(targets, log, root=Path.cwd()):
     if not targets:
         raise ValueError("No Lean build targets")
     print("Lean build targets: " + ", ".join(targets), flush=True)
-    run_logged(["lake", "--rehash", "build", *targets], log, root)
+    run_logged(lake_command("--rehash", "build", *targets), log, root)
     subprocess.run(["git", "diff", "--exit-code", "--", "lake-manifest.json"],
                    cwd=root, check=True)

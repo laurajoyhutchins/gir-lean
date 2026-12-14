@@ -1,0 +1,5207 @@
+{
+  "schema": 1,
+  "batches": [
+    {
+      "source": "github:laurajoyhutchins/gir-lean:run:49332841521:job:151806618262",
+      "head_sha": "b8cf570b5d223e0aba22b44d57be2b51e69d4768",
+      "rows": [
+        {
+          "module": "ToTuring.TM.Run",
+          "duration_ms": 1192,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:40.8184989Z"
+        },
+        {
+          "module": "ThreeSatStatement",
+          "duration_ms": 1386,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:41.0117090Z"
+        },
+        {
+          "module": "ToTuring.TM.Frag",
+          "duration_ms": 1094,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:41.9132177Z"
+        },
+        {
+          "module": "NetworkStatements",
+          "duration_ms": 1517,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:42.5288960Z"
+        },
+        {
+          "module": "ToTuring.TM.Tree",
+          "duration_ms": 1053,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:42.9670790Z"
+        },
+        {
+          "module": "StepMachineStatements",
+          "duration_ms": 1473,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:44.0018824Z"
+        },
+        {
+          "module": "ToTuring.TM.Rename",
+          "duration_ms": 1236,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:44.2031549Z"
+        },
+        {
+          "module": "ToTuring.TM.Stacks",
+          "duration_ms": 1090,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:45.0927826Z"
+        },
+        {
+          "module": "StepMachines.Prog.Stepped",
+          "duration_ms": 1814,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:46.0181894Z"
+        },
+        {
+          "module": "ToTuring.TM.Move",
+          "duration_ms": 1968,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:47.0613889Z"
+        },
+        {
+          "module": "ToTuring.Enc",
+          "duration_ms": 1632,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:47.6506945Z"
+        },
+        {
+          "module": "ToTuring.TM.Ops",
+          "duration_ms": 1332,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:48.3940617Z"
+        },
+        {
+          "module": "ToTuring.Bound",
+          "duration_ms": 926,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:49.3205610Z"
+        },
+        {
+          "module": "ToTuring.EncLemmas",
+          "duration_ms": 2613,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:50.2644517Z"
+        },
+        {
+          "module": "ToTuring.PolyT",
+          "duration_ms": 1530,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:50.8514003Z"
+        },
+        {
+          "module": "GIR.Foundations.BitWords",
+          "duration_ms": 1052,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:51.3173837Z"
+        },
+        {
+          "module": "GIR.Foundations.FiniteSums",
+          "duration_ms": 1103,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:52.4205043Z"
+        },
+        {
+          "module": "ToTuring.Closure.Basic",
+          "duration_ms": 1840,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:52.6925504Z"
+        },
+        {
+          "module": "ToTuring.Closure.Cases",
+          "duration_ms": 2669,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:55.3616864Z"
+        },
+        {
+          "module": "GIR.RobustRetrieval.RobustRetrieval",
+          "duration_ms": 3433,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:55.8542861Z"
+        },
+        {
+          "module": "GIR.RobustRetrieval.RobustRetrievalTable",
+          "duration_ms": 1147,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:57.0029622Z"
+        },
+        {
+          "module": "ToTuring.Closure.Fold",
+          "duration_ms": 2044,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:57.4062587Z"
+        },
+        {
+          "module": "GIR.Foundations.FixedBlocks",
+          "duration_ms": 1087,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:58.0888985Z"
+        },
+        {
+          "module": "ToTuring.Lib.Bool",
+          "duration_ms": 1597,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:59.0041254Z"
+        },
+        {
+          "module": "GIR.RobustRetrieval.RobustRetrievalPacket",
+          "duration_ms": 1304,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:59.3931465Z"
+        },
+        {
+          "module": "ToTuring.Lib.List1",
+          "duration_ms": 1832,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:00.8363243Z"
+        },
+        {
+          "module": "GIR.RobustRetrieval.Binomial",
+          "duration_ms": 1546,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:00.9395837Z"
+        },
+        {
+          "module": "Groundwork.Net.Defs",
+          "duration_ms": 1054,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:01.9939546Z"
+        },
+        {
+          "module": "ToTuring.Lib.List1b",
+          "duration_ms": 1672,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:02.5084390Z"
+        },
+        {
+          "module": "GIR.Foundations.ResourceFold",
+          "duration_ms": 1181,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:03.1757418Z"
+        },
+        {
+          "module": "StepMachines.Prog.Chunks",
+          "duration_ms": 2499,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:05.6750064Z"
+        },
+        {
+          "module": "ToTuring.Lib.Nat1",
+          "duration_ms": 3804,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:06.3129390Z"
+        },
+        {
+          "module": "GIR.RobustRetrieval.AdviceBound",
+          "duration_ms": 1657,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:07.3326407Z"
+        },
+        {
+          "module": "ToTuring.Lib.Nat1b",
+          "duration_ms": 2163,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:08.4760375Z"
+        },
+        {
+          "module": "GIR.Algebra.Polynomial",
+          "duration_ms": 1198,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:08.5319384Z"
+        },
+        {
+          "module": "GIR.Algebra.CoefficientAlgebra",
+          "duration_ms": 1234,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:09.7661921Z"
+        },
+        {
+          "module": "ToTuring.Lib.Nat2",
+          "duration_ms": 2531,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:11.0071339Z"
+        },
+        {
+          "module": "ToTuring.Lib.List2",
+          "duration_ms": 2320,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:12.0871941Z"
+        },
+        {
+          "module": "GIR.Algebra.Evaluation",
+          "duration_ms": 1136,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:12.1433582Z"
+        },
+        {
+          "module": "GIR.RobustRetrieval.Coefficient",
+          "duration_ms": 1396,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:13.5394779Z"
+        },
+        {
+          "module": "GIR.Geography.Embedding",
+          "duration_ms": 3291,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:15.3781730Z"
+        },
+        {
+          "module": "GIR.Algebra.Interpretation",
+          "duration_ms": 1137,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:16.5159831Z"
+        },
+        {
+          "module": "ToTuring.Lib.Int",
+          "duration_ms": 2981,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:16.5204904Z"
+        },
+        {
+          "module": "GIR.RobustRetrieval.Constant",
+          "duration_ms": 953,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:17.4690591Z"
+        },
+        {
+          "module": "ToTuring.Lib.Unary",
+          "duration_ms": 1471,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:17.9917388Z"
+        },
+        {
+          "module": "GIR.RobustRetrieval.Linear",
+          "duration_ms": 1063,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:18.5326725Z"
+        },
+        {
+          "module": "GIR.Scheme.Definition",
+          "duration_ms": 1052,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:19.0444412Z"
+        },
+        {
+          "module": "GIR.CNF.Syntax",
+          "duration_ms": 973,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:19.5059852Z"
+        },
+        {
+          "module": "GIR.Geography.Prepared",
+          "duration_ms": 1169,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:20.6755350Z"
+        },
+        {
+          "module": "ToTuring.Lib.List3",
+          "duration_ms": 1940,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:20.9854766Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTOccupiedCopies",
+          "duration_ms": 3065,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:24.0512277Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTRetrievalCoefficient",
+          "duration_ms": 4123,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:24.7988193Z"
+        },
+        {
+          "module": "GIR.Algebra.OwnershipQuotient",
+          "duration_ms": 1456,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:25.5085748Z"
+        },
+        {
+          "module": "GIR.Geography.PlacementBalance",
+          "duration_ms": 1743,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:27.2517244Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTIncidenceProduction",
+          "duration_ms": 2951,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:27.7513149Z"
+        },
+        {
+          "module": "GIR.Algebra.BoundedCoefficients",
+          "duration_ms": 1786,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:29.0382334Z"
+        },
+        {
+          "module": "GIRSignedFold",
+          "duration_ms": 2116,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:31.1546385Z"
+        },
+        {
+          "module": "GIR.Algebra.DensePairUpdate",
+          "duration_ms": 957,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:32.1122481Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTPlacementArithmetic",
+          "duration_ms": 4980,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:32.7320830Z"
+        },
+        {
+          "module": "GIR.Foundations.FiniteEnumeration",
+          "duration_ms": 1054,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:33.1664348Z"
+        },
+        {
+          "module": "GIR.Geography.IncidenceBalance",
+          "duration_ms": 1368,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:34.5359574Z"
+        },
+        {
+          "module": "GIR.Complexity.Polynomial.PolyTDensePair",
+          "duration_ms": 12636,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:47.1718574Z"
+        },
+        {
+          "module": "GIR.Scheme.Validity",
+          "duration_ms": 981,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:48.1532801Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTSlotAllocation",
+          "duration_ms": 16703,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:49.4370395Z"
+        },
+        {
+          "module": "GIR.Counting.SchemeCounter",
+          "duration_ms": 1233,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:50.6688925Z"
+        },
+        {
+          "module": "GIR.Scheme.AdviceDomain",
+          "duration_ms": 854,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:51.5232077Z"
+        },
+        {
+          "module": "GIR.Counting.AdviceEnumeration",
+          "duration_ms": 885,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:52.4081400Z"
+        },
+        {
+          "module": "GIR.Complexity.Enumeration.EnumerationAccounting",
+          "duration_ms": 1092,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:53.5011449Z"
+        },
+        {
+          "module": "GIR.Complexity.Enumeration.FiniteCursorWalk",
+          "duration_ms": 1038,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:54.5392952Z"
+        },
+        {
+          "module": "GIR.Geography.PlacementAdmission",
+          "duration_ms": 7285,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:55.4383643Z"
+        },
+        {
+          "module": "GIR.Complexity.Enumeration.CursorTraversal",
+          "duration_ms": 1426,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:55.9659733Z"
+        },
+        {
+          "module": "StepMachines.Prog.Range",
+          "duration_ms": 1668,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:57.1062592Z"
+        },
+        {
+          "module": "GIR.Complexity.Enumeration.PolyTCursorBridge",
+          "duration_ms": 2344,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:58.3106950Z"
+        },
+        {
+          "module": "ToTuring.Poly.IsPoly",
+          "duration_ms": 1739,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:58.8458601Z"
+        },
+        {
+          "module": "GIR.Geography.PreparedSupport",
+          "duration_ms": 2162,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:00.4730665Z"
+        },
+        {
+          "module": "GIR.Foundations.IndexedBlocks",
+          "duration_ms": 1041,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:01.5147165Z"
+        },
+        {
+          "module": "GIR.Foundations.OccupiedLookup",
+          "duration_ms": 1020,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:02.5359847Z"
+        },
+        {
+          "module": "GIR.Geography.MarkedRetrieval",
+          "duration_ms": 964,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:03.5004521Z"
+        },
+        {
+          "module": "GIR.Complexity.Parameters.Scale",
+          "duration_ms": 1217,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:04.7182187Z"
+        },
+        {
+          "module": "GIR.Complexity.Enumeration.PolyTCursorControl",
+          "duration_ms": 6560,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:05.4066957Z"
+        },
+        {
+          "module": "GIR.Geography.PreparedRetrieval",
+          "duration_ms": 1335,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:06.0539071Z"
+        },
+        {
+          "module": "GIR.Complexity.Asymptotics.UniformGrowth",
+          "duration_ms": 1637,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:07.0449754Z"
+        },
+        {
+          "module": "GIR.Algebra.ListCoefficients",
+          "duration_ms": 1347,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:07.4016881Z"
+        },
+        {
+          "module": "GIR.Complexity.Representation.SignedTotals",
+          "duration_ms": 1230,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:08.2758812Z"
+        },
+        {
+          "module": "GIR.Geography.SmallInstance",
+          "duration_ms": 1160,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:08.5618424Z"
+        },
+        {
+          "module": "GIR.Complexity.Asymptotics.VisitEnvelope",
+          "duration_ms": 1105,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:09.3818497Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTVisitComposition",
+          "duration_ms": 2180,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:11.5627070Z"
+        },
+        {
+          "module": "GIR.Complexity.Representation.EncodedSize",
+          "duration_ms": 1821,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:13.3839526Z"
+        },
+        {
+          "module": "GIR.Complexity.Polynomial.PolyTDenseConvolution",
+          "duration_ms": 4936,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:13.4984563Z"
+        },
+        {
+          "module": "GIR.Complexity.Representation.PolyTSignedTotals",
+          "duration_ms": 3112,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:16.4970520Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTScheduledWidth",
+          "duration_ms": 3093,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:16.5920823Z"
+        },
+        {
+          "module": "GIR.Geography.AdviceContract",
+          "duration_ms": 1467,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:17.9651817Z"
+        },
+        {
+          "module": "GIR.Complexity.Enumeration.PolyTContextLoop",
+          "duration_ms": 2514,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:19.1068707Z"
+        },
+        {
+          "module": "GIR.Complexity.Representation.OwnerScan",
+          "duration_ms": 1142,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:19.1080025Z"
+        },
+        {
+          "module": "GIR.Complexity.Representation.OwnedScanFold",
+          "duration_ms": 1027,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:20.1349906Z"
+        },
+        {
+          "module": "GIR.Geography.OccupiedCodec",
+          "duration_ms": 1179,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:20.2863862Z"
+        },
+        {
+          "module": "GIR.Counting.MaskEnumeration",
+          "duration_ms": 1050,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:21.1852312Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTHintKeys",
+          "duration_ms": 2509,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:22.7958699Z"
+        },
+        {
+          "module": "GIR.Complexity.Representation.PolyTOwnedFold",
+          "duration_ms": 2739,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:23.9244821Z"
+        },
+        {
+          "module": "GIR.Counting.PolynomialInterpretation",
+          "duration_ms": 1094,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:25.0219514Z"
+        },
+        {
+          "module": "GIR.Geography.UnifiedScheme",
+          "duration_ms": 1762,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:26.7821345Z"
+        },
+        {
+          "module": "GIR.Complexity.Enumeration.PolyTTraversal",
+          "duration_ms": 4793,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:27.5890606Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTPreparationRun",
+          "duration_ms": 4438,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:31.2209078Z"
+        },
+        {
+          "module": "GIR.Complexity.Polynomial.PolyTContractionTable",
+          "duration_ms": 5699,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:33.2879841Z"
+        },
+        {
+          "module": "GIR.Geography.PreparedView",
+          "duration_ms": 886,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:34.1749239Z"
+        },
+        {
+          "module": "GIR.Complexity.Representation.PolyTDenseReadout",
+          "duration_ms": 3866,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:35.0869221Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTDenseTraversal",
+          "duration_ms": 2279,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:36.4547464Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTAdviceConstant",
+          "duration_ms": 2557,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:37.6440152Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTAdviceUnpack",
+          "duration_ms": 2184,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:38.6394296Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTContractionRun",
+          "duration_ms": 2517,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:40.1617584Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.DeferredFragment",
+          "duration_ms": 1606,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:40.2457558Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitness",
+          "duration_ms": 2537,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:42.7835570Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTDenseTraversalCompiler",
+          "duration_ms": 6521,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:49.3045793Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessBasic",
+          "duration_ms": 2134,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:51.4394951Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTContractionCompiler",
+          "duration_ms": 11550,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:51.7130919Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessCases",
+          "duration_ms": 2322,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:53.7618948Z"
+        },
+        {
+          "module": "GIR.Complexity.Polynomial.PolyTDenseProduct",
+          "duration_ms": 2328,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:54.0411737Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessFold",
+          "duration_ms": 2032,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:55.7947300Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTHintVector",
+          "duration_ms": 2131,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:56.1721601Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessBool",
+          "duration_ms": 1978,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:57.7729330Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTContractionAllocation",
+          "duration_ms": 3103,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:00.8764189Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTAssignmentCompiler",
+          "duration_ms": 5393,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:01.5661500Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessList",
+          "duration_ms": 2144,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:03.0207178Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessListMore",
+          "duration_ms": 2614,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:05.6354729Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessNat",
+          "duration_ms": 2623,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:08.2588655Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessNatMore",
+          "duration_ms": 2001,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:10.2605827Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessNatProduct",
+          "duration_ms": 1855,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:12.1159257Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessInt",
+          "duration_ms": 1883,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:13.9988924Z"
+        },
+        {
+          "module": "GIRTests.PolyTWitness",
+          "duration_ms": 8208,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:22.2075378Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.LeanCompat",
+          "duration_ms": 943,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:23.1512329Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.ParameterOrder",
+          "duration_ms": 1620,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:24.7711669Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTContractionResources",
+          "duration_ms": 23723,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:25.2891772Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SAT",
+          "duration_ms": 1943,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:27.2325171Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SparsificationConstants",
+          "duration_ms": 3051,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:27.8228976Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SunflowerBranch",
+          "duration_ms": 1935,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:29.1682704Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.Sunflower",
+          "duration_ms": 2292,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:30.1151521Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTDenseTraversalResources",
+          "duration_ms": 2933,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:32.1015768Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTContractionBound",
+          "duration_ms": 4054,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:34.1693176Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.InsertionInvariant",
+          "duration_ms": 1970,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:36.1399453Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.BranchTree",
+          "duration_ms": 2816,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:38.9562865Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointSparsify",
+          "duration_ms": 1833,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:40.7902069Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTPreparedDimensions",
+          "duration_ms": 7749,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:48.5394735Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.Encoding",
+          "duration_ms": 1649,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:50.1889672Z"
+        },
+        {
+          "module": "GIR.Complexity.Parameters.UniformParameters",
+          "duration_ms": 1671,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:51.8599565Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.RemovalCharging",
+          "duration_ms": 2767,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:54.6272566Z"
+        },
+        {
+          "module": "GIR.Complexity.Enumeration.MaskBound",
+          "duration_ms": 1955,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:56.5822223Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparsePriority",
+          "duration_ms": 1837,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:58.4201322Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTScheduledArithmetic",
+          "duration_ms": 1772,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:00.1920590Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseCharging",
+          "duration_ms": 2880,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:03.0730162Z"
+        },
+        {
+          "module": "GIRTests.PolyTWitnessDivide",
+          "duration_ms": 112740,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:32:24.8417473Z"
+        },
+        {
+          "module": "GIR.SAT.Sparsification.ListSyntax",
+          "duration_ms": 982,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:32:25.8240430Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.ExecCNF",
+          "duration_ms": 1868,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:32:27.6925595Z"
+        },
+        {
+          "module": "GIR.SAT.Sparsification.ListPriority",
+          "duration_ms": 1032,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:32:28.7255497Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTSparsificationTransport",
+          "duration_ms": 1507,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:32:30.2328537Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTScheduledDimensions",
+          "duration_ms": 90989,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:32:34.0629692Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTTypedPriority",
+          "duration_ms": 2247,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:32:36.3102658Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseBudget",
+          "duration_ms": 7254,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:32:37.4875357Z"
+        },
+        {
+          "module": "GIR.Complexity.Asymptotics.UniformResources",
+          "duration_ms": 1962,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:32:38.2730662Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.CountModel",
+          "duration_ms": 1454,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:32:39.7274099Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTPriorityTransport",
+          "duration_ms": 2391,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:32:39.8791400Z"
+        },
+        {
+          "module": "GIR.Complexity.Asymptotics.PolynomialEnvelope",
+          "duration_ms": 558,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:32:40.2858614Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTSparsificationSyntax",
+          "duration_ms": 3719,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:32:43.5989484Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.CNFNormalize",
+          "duration_ms": 2673,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:32:46.2729554Z"
+        },
+        {
+          "module": "GIR.Complexity.Parameters.SparsificationThreshold",
+          "duration_ms": 1469,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:32:47.7429631Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTBranchTransport",
+          "duration_ms": 2980,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:32:50.7239389Z"
+        },
+        {
+          "module": "GIR.Complexity.Parameters.SparsificationSchedule",
+          "duration_ms": 2605,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:32:53.3309496Z"
+        },
+        {
+          "module": "GIR.SAT.Sparsification.Bridge",
+          "duration_ms": 2348,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:32:55.6779282Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTDFSDerivation",
+          "duration_ms": 6676,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:33:02.3536365Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTSparsificationPriority",
+          "duration_ms": 2489,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:33:04.8429968Z"
+        },
+        {
+          "module": "GIR.SAT.Sparsification.RawModelCount",
+          "duration_ms": 1524,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:33:06.3670488Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTPreparationResources",
+          "duration_ms": 27857,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:33:08.1429638Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTSparsificationSchedule",
+          "duration_ms": 1926,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:33:08.2933060Z"
+        },
+        {
+          "module": "GIR.CNF.Semantics",
+          "duration_ms": 922,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:33:09.0649685Z"
+        },
+        {
+          "module": "GIR.SAT.Reduction",
+          "duration_ms": 1137,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:33:09.4311043Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTOccurrenceRun",
+          "duration_ms": 7694,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:33:17.1258472Z"
+        },
+        {
+          "module": "GIR.SAT.AssignmentTransport",
+          "duration_ms": 1033,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:33:18.1585557Z"
+        },
+        {
+          "module": "GIR.SAT.OccurrenceMultiplicity",
+          "duration_ms": 1211,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:33:19.3701001Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTLeafRun",
+          "duration_ms": 1964,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:33:21.3351539Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTLeafResources",
+          "duration_ms": 2341,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:33:23.6772290Z"
+        },
+        {
+          "module": "GIR.SAT.OccurrenceNumbering",
+          "duration_ms": 939,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:33:24.6162031Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTLeafCompiler",
+          "duration_ms": 1992,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:33:26.6087164Z"
+        },
+        {
+          "module": "GIR.SAT.OccurrenceBounds",
+          "duration_ms": 1227,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:33:27.8357611Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTConcreteLeaf",
+          "duration_ms": 1922,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:33:29.7586005Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTDFS",
+          "duration_ms": 44701,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:33:53.7668394Z"
+        },
+        {
+          "module": "ToTuring.Machine.Lift",
+          "duration_ms": 1100,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:33:54.8670531Z"
+        },
+        {
+          "module": "GIR.Contract.Specification",
+          "duration_ms": 1248,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:33:56.1151922Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTScheduledResource",
+          "duration_ms": 43413,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:13.1724207Z"
+        },
+        {
+          "module": "GIR.Algebra.CoefficientOwner",
+          "duration_ms": 1056,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:14.2292088Z"
+        },
+        {
+          "module": "GIRTests.PolyTWitnessMultiply",
+          "duration_ms": 28084,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:24.1992470Z"
+        },
+        {
+          "module": "GIR.Contract.Encoding",
+          "duration_ms": 10656,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:24.8860472Z"
+        },
+        {
+          "module": "GIR.Algebra.DegreeBounds",
+          "duration_ms": 1233,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:26.1213983Z"
+        },
+        {
+          "module": "ToTuring.Machine.Host",
+          "duration_ms": 2955,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:27.1545381Z"
+        },
+        {
+          "module": "GIR.Scheme.FunctionalContract",
+          "duration_ms": 1204,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:27.3249911Z"
+        },
+        {
+          "module": "GIR.Algebra.OwnershipPartition",
+          "duration_ms": 974,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:28.1292240Z"
+        },
+        {
+          "module": "GIR.Counting.GenericExpansion",
+          "duration_ms": 1068,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:28.3943048Z"
+        },
+        {
+          "module": "GIR.Counting.DegreeAccounting",
+          "duration_ms": 1168,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:29.2978167Z"
+        },
+        {
+          "module": "GIR.Counting.MarkedExpansion",
+          "duration_ms": 1200,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:30.4986573Z"
+        },
+        {
+          "module": "GIRHostSize",
+          "duration_ms": 2203,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:30.5979836Z"
+        },
+        {
+          "module": "GIR.Counting.GenericLocality",
+          "duration_ms": 1050,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:31.6480641Z"
+        },
+        {
+          "module": "GIRHostTerminal",
+          "duration_ms": 1948,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:32.4466431Z"
+        },
+        {
+          "module": "GIR.Counting.RemoteFactorRegrouping",
+          "duration_ms": 1152,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:32.8005844Z"
+        },
+        {
+          "module": "GIR.Counting.AssignmentMultiplicity",
+          "duration_ms": 1073,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:33.5200417Z"
+        },
+        {
+          "module": "GIR.Geography.SchemeCorrespondence",
+          "duration_ms": 1374,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:34.8943087Z"
+        },
+        {
+          "module": "GIRHostResult",
+          "duration_ms": 2429,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:35.2301566Z"
+        },
+        {
+          "module": "GIR.Counting.GlobalContraction",
+          "duration_ms": 1118,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:36.0125975Z"
+        },
+        {
+          "module": "GIR.Counting.FactorOrder",
+          "duration_ms": 1174,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:36.4050139Z"
+        },
+        {
+          "module": "GIR.Counting.ClusterFactorOrder",
+          "duration_ms": 1028,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:37.4335547Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTUniformHost",
+          "duration_ms": 2140,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:39.5735719Z"
+        },
+        {
+          "module": "GIR.Geography.FiniteLocality",
+          "duration_ms": 4411,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:40.4239889Z"
+        },
+        {
+          "module": "GIR.Counting.WholeInputExpansion",
+          "duration_ms": 1024,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:41.4491048Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ETHInput",
+          "duration_ms": 15524,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:56.9737250Z"
+        },
+        {
+          "module": "GIRTests.PolyTWitnessSigned",
+          "duration_ms": 18498,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:58.0725489Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionInjection",
+          "duration_ms": 2609,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:34:59.5829036Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.Acceptance",
+          "duration_ms": 2171,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:00.2438470Z"
+        },
+        {
+          "module": "GIR.Counting.GlobalMarkedExpansion",
+          "duration_ms": 1013,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:00.5964014Z"
+        },
+        {
+          "module": "GIR.Counting.AdviceElimination",
+          "duration_ms": 1033,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:01.2768737Z"
+        },
+        {
+          "module": "GIR.Counting.SelectionTruncation",
+          "duration_ms": 925,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:01.5220888Z"
+        },
+        {
+          "module": "GIR.Geography.AdviceEnumeration",
+          "duration_ms": 973,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:02.2504274Z"
+        },
+        {
+          "module": "GIR.Geography.AdviceLocality",
+          "duration_ms": 1341,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:02.8642030Z"
+        },
+        {
+          "module": "GIR.Counting.CoefficientSum",
+          "duration_ms": 1288,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:03.5390737Z"
+        },
+        {
+          "module": "GIR.Geography.SplitAdvice",
+          "duration_ms": 1068,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:03.9324837Z"
+        },
+        {
+          "module": "GIR.Counting.AxisIndependentPolynomial",
+          "duration_ms": 927,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:04.8594795Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionLoopInjection",
+          "duration_ms": 2176,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:07.0357107Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.RawCounter",
+          "duration_ms": 3697,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:07.2367773Z"
+        },
+        {
+          "module": "GIR.Geography.AdviceMultiplicity",
+          "duration_ms": 993,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:08.2297832Z"
+        },
+        {
+          "module": "GIR.Geography.SplitAdviceSoundness",
+          "duration_ms": 1967,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:09.0037408Z"
+        },
+        {
+          "module": "GIR.Geography.SignedIncidence",
+          "duration_ms": 1145,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:09.3754649Z"
+        },
+        {
+          "module": "GIR.Counting.FunctionalContract",
+          "duration_ms": 1001,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:10.0056028Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.BooleanStackLowering",
+          "duration_ms": 1760,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:11.7656842Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWordOutput",
+          "duration_ms": 2630,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:12.0055768Z"
+        },
+        {
+          "module": "GIR.Counting.ModelCountEquality",
+          "duration_ms": 1075,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:13.0814731Z"
+        },
+        {
+          "module": "GIR.SAT.Sparsification.Density",
+          "duration_ms": 2555,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:14.3220017Z"
+        },
+        {
+          "module": "GIR.Geography.Certification",
+          "duration_ms": 920,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:15.2427432Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionTraversalInjection",
+          "duration_ms": 2362,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:15.4451465Z"
+        },
+        {
+          "module": "GIR.SAT.Sparsification.TerminalRows",
+          "duration_ms": 467,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:15.7100730Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTConcreteLeafResources",
+          "duration_ms": 2362,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:17.8073231Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ContractMachine",
+          "duration_ms": 2146,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:17.8574144Z"
+        },
+        {
+          "module": "GIR.SAT.Sparsification.TerminalAdmission",
+          "duration_ms": 938,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:18.7455045Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ContractGIRBridge",
+          "duration_ms": 2042,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:19.8996425Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ContractAnswer",
+          "duration_ms": 2028,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:20.7746604Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionContractionInjection",
+          "duration_ms": 2426,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:22.3259377Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTDFSResources",
+          "duration_ms": 2801,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:23.5764667Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTFrozenLowering",
+          "duration_ms": 2014,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:24.3402765Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.LabelCode",
+          "duration_ms": 1794,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:25.3706876Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTContractCounter",
+          "duration_ms": 2532,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:26.8729026Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionDimensionInjection",
+          "duration_ms": 2315,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:27.6859325Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.NumberedPolyTWitness",
+          "duration_ms": 2088,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:28.9615410Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTFinalTheorem",
+          "duration_ms": 2081,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:29.7675244Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionTraceWorkspace",
+          "duration_ms": 2098,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:31.0600679Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionSparseCapacity",
+          "duration_ms": 3450,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:34.5108501Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ConstructiveHost",
+          "duration_ms": 5044,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:34.8120035Z"
+        },
+        {
+          "module": "GIR.Complexity.Asymptotics.ETHRate",
+          "duration_ms": 2922,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:37.4349614Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ETHCorollary",
+          "duration_ms": 2852,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:37.6649483Z"
+        },
+        {
+          "module": "GIR",
+          "duration_ms": 1930,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:39.5969512Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionLeafUniform",
+          "duration_ms": 2261,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:39.6974617Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.CompiledStackSpace",
+          "duration_ms": 2343,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:41.9392029Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionDFSUniform",
+          "duration_ms": 2550,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:42.2483516Z"
+        },
+        {
+          "module": "GIRTests.Contract.Orientation",
+          "duration_ms": 1268,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:43.5170975Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ConventionalETH",
+          "duration_ms": 2454,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:44.3938177Z"
+        },
+        {
+          "module": "GIRTests.Contract.Counter",
+          "duration_ms": 2117,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:45.6346661Z"
+        },
+        {
+          "module": "ToTuring.Lib.Table",
+          "duration_ms": 1382,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:45.7758975Z"
+        },
+        {
+          "module": "GIR.Algebra.OwnershipInterpretation",
+          "duration_ms": 1082,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:46.7170839Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.ExecQuantitativeSparsify",
+          "duration_ms": 1386,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:47.1627444Z"
+        },
+        {
+          "module": "GIRTests.PolyTAssignmentCompiler",
+          "duration_ms": 2078,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:48.7956841Z"
+        },
+        {
+          "module": "GIRTests.PolyTDenseTraversal",
+          "duration_ms": 2002,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:49.1654970Z"
+        },
+        {
+          "module": "GIR.Counting.ZeroCap",
+          "duration_ms": 1036,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:50.2018832Z"
+        },
+        {
+          "module": "GIRTests.PolyTPreparedResource",
+          "duration_ms": 2279,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:51.0753115Z"
+        },
+        {
+          "module": "GIRTests.PolyTContractionCompiler",
+          "duration_ms": 2074,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:52.2767540Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionFinalInjection",
+          "duration_ms": 2346,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:53.4218712Z"
+        },
+        {
+          "module": "GIRTests.PolyTLeafReduction",
+          "duration_ms": 2027,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:54.3040186Z"
+        },
+        {
+          "module": "GIRTests.DeferredFragment",
+          "duration_ms": 1616,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:55.0379097Z"
+        },
+        {
+          "module": "GIRTests.ContractNumbering",
+          "duration_ms": 1729,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:56.0338494Z"
+        },
+        {
+          "module": "GIRTests.UniformResources",
+          "duration_ms": 2064,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:57.1022446Z"
+        },
+        {
+          "module": "GIRTests.Contract.Checks",
+          "duration_ms": 1264,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:58.3664437Z"
+        },
+        {
+          "module": "GIRTests.LabelCode",
+          "duration_ms": 2645,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:58.6789036Z"
+        },
+        {
+          "module": "GIR.Counting.OwnershipQuotient",
+          "duration_ms": 1235,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:35:59.6014882Z"
+        },
+        {
+          "module": "GIRTests.PublicRoot",
+          "duration_ms": 1943,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:36:00.6224304Z"
+        },
+        {
+          "module": "AnthropicProbe",
+          "duration_ms": 1878,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:36:01.4795788Z"
+        },
+        {
+          "module": "GIRTests.GenericCorrectness",
+          "duration_ms": 1147,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:36:01.7693578Z"
+        },
+        {
+          "module": "GIRTests.Geographic",
+          "duration_ms": 1048,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:36:02.5303603Z"
+        },
+        {
+          "module": "GIRTests.Algebra",
+          "duration_ms": 937,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:36:02.7069890Z"
+        },
+        {
+          "module": "GIRTests.CNF",
+          "duration_ms": 938,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:36:03.4688711Z"
+        },
+        {
+          "module": "GIR.Counting.ZeroCapScalar",
+          "duration_ms": 1012,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:36:03.7191291Z"
+        },
+        {
+          "module": "GIRTests.Geography",
+          "duration_ms": 913,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:36:04.3819242Z"
+        },
+        {
+          "module": "GIRTests.Scheme",
+          "duration_ms": 873,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:36:05.2565391Z"
+        },
+        {
+          "module": "OAI",
+          "duration_ms": 1661,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:36:05.3804919Z"
+        },
+        {
+          "module": "GIRTests.AbstractScheme",
+          "duration_ms": 916,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:36:06.1726430Z"
+        },
+        {
+          "module": "GIRTests",
+          "duration_ms": 1894,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:36:08.0669892Z"
+        }
+      ]
+    },
+    {
+      "source": "github:laurajoyhutchins/gir-lean:run:49333350242:job:151808525691",
+      "head_sha": "4d22e208bc3d8a09dd198a636a25ebb61fe77ff0",
+      "rows": [
+        {
+          "module": "ToTuring.TM.Run",
+          "duration_ms": 760,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:28.7555954Z"
+        },
+        {
+          "module": "ThreeSatStatement",
+          "duration_ms": 831,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:28.8267747Z"
+        },
+        {
+          "module": "ToTuring.TM.Frag",
+          "duration_ms": 666,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:29.4215225Z"
+        },
+        {
+          "module": "NetworkStatements",
+          "duration_ms": 933,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:29.7600589Z"
+        },
+        {
+          "module": "ToTuring.TM.Tree",
+          "duration_ms": 698,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:30.1193935Z"
+        },
+        {
+          "module": "StepMachineStatements",
+          "duration_ms": 876,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:30.6373454Z"
+        },
+        {
+          "module": "ToTuring.TM.Rename",
+          "duration_ms": 786,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:30.9060429Z"
+        },
+        {
+          "module": "ToTuring.TM.Stacks",
+          "duration_ms": 693,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:31.3298366Z"
+        },
+        {
+          "module": "StepMachines.Prog.Stepped",
+          "duration_ms": 1145,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:32.0527536Z"
+        },
+        {
+          "module": "ToTuring.TM.Move",
+          "duration_ms": 1247,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:32.5767863Z"
+        },
+        {
+          "module": "ToTuring.Enc",
+          "duration_ms": 963,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:33.0141560Z"
+        },
+        {
+          "module": "ToTuring.TM.Ops",
+          "duration_ms": 832,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:33.4089962Z"
+        },
+        {
+          "module": "ToTuring.Bound",
+          "duration_ms": 598,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:34.0076369Z"
+        },
+        {
+          "module": "ToTuring.EncLemmas",
+          "duration_ms": 1617,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:34.6312988Z"
+        },
+        {
+          "module": "ToTuring.PolyT",
+          "duration_ms": 984,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:34.9924223Z"
+        },
+        {
+          "module": "GIR.Foundations.BitWords",
+          "duration_ms": 657,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:35.2896724Z"
+        },
+        {
+          "module": "GIR.Foundations.FiniteSums",
+          "duration_ms": 680,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:35.9689726Z"
+        },
+        {
+          "module": "ToTuring.Closure.Basic",
+          "duration_ms": 1126,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:36.1192128Z"
+        },
+        {
+          "module": "ToTuring.Closure.Cases",
+          "duration_ms": 1635,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:37.7543715Z"
+        },
+        {
+          "module": "GIR.RobustRetrieval.RobustRetrieval",
+          "duration_ms": 1893,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:37.8626194Z"
+        },
+        {
+          "module": "GIR.RobustRetrieval.RobustRetrievalTable",
+          "duration_ms": 668,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:38.5312100Z"
+        },
+        {
+          "module": "ToTuring.Closure.Fold",
+          "duration_ms": 1239,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:38.9934481Z"
+        },
+        {
+          "module": "GIR.Foundations.FixedBlocks",
+          "duration_ms": 717,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:39.2492787Z"
+        },
+        {
+          "module": "ToTuring.Lib.Bool",
+          "duration_ms": 1024,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:40.0174212Z"
+        },
+        {
+          "module": "GIR.RobustRetrieval.RobustRetrievalPacket",
+          "duration_ms": 807,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:40.0562639Z"
+        },
+        {
+          "module": "Groundwork.Net.Defs",
+          "duration_ms": 669,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:40.7255064Z"
+        },
+        {
+          "module": "ToTuring.Lib.List1",
+          "duration_ms": 1055,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:41.0727120Z"
+        },
+        {
+          "module": "GIR.Foundations.ResourceFold",
+          "duration_ms": 749,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:41.4742117Z"
+        },
+        {
+          "module": "ToTuring.Lib.List1b",
+          "duration_ms": 1046,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:42.1223081Z"
+        },
+        {
+          "module": "GIR.RobustRetrieval.Binomial",
+          "duration_ms": 968,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:42.4421094Z"
+        },
+        {
+          "module": "StepMachines.Prog.Chunks",
+          "duration_ms": 1618,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:44.0603083Z"
+        },
+        {
+          "module": "ToTuring.Lib.Nat1",
+          "duration_ms": 2366,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:44.4851193Z"
+        },
+        {
+          "module": "GIR.Algebra.Polynomial",
+          "duration_ms": 686,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:44.7466605Z"
+        },
+        {
+          "module": "ToTuring.Lib.Nat1b",
+          "duration_ms": 1406,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:45.8911045Z"
+        },
+        {
+          "module": "GIR.RobustRetrieval.AdviceBound",
+          "duration_ms": 1159,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:45.9056885Z"
+        },
+        {
+          "module": "GIR.Algebra.CoefficientAlgebra",
+          "duration_ms": 781,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:46.6871837Z"
+        },
+        {
+          "module": "ToTuring.Lib.Nat2",
+          "duration_ms": 1594,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:47.4857840Z"
+        },
+        {
+          "module": "GIR.Algebra.Evaluation",
+          "duration_ms": 634,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:48.1198170Z"
+        },
+        {
+          "module": "ToTuring.Lib.List2",
+          "duration_ms": 1435,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:48.1222165Z"
+        },
+        {
+          "module": "ToTuring.Lib.Int",
+          "duration_ms": 1919,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:50.0392893Z"
+        },
+        {
+          "module": "GIR.Geography.Embedding",
+          "duration_ms": 1984,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:50.1068041Z"
+        },
+        {
+          "module": "GIR.RobustRetrieval.Constant",
+          "duration_ms": 578,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:50.6857055Z"
+        },
+        {
+          "module": "GIR.RobustRetrieval.Coefficient",
+          "duration_ms": 859,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:50.8989623Z"
+        },
+        {
+          "module": "GIR.Algebra.Interpretation",
+          "duration_ms": 634,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:51.3214944Z"
+        },
+        {
+          "module": "ToTuring.Lib.Unary",
+          "duration_ms": 866,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:51.7656267Z"
+        },
+        {
+          "module": "GIR.RobustRetrieval.Linear",
+          "duration_ms": 635,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:51.9564866Z"
+        },
+        {
+          "module": "GIR.Scheme.Definition",
+          "duration_ms": 626,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:52.3918750Z"
+        },
+        {
+          "module": "GIR.CNF.Syntax",
+          "duration_ms": 574,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:52.5313636Z"
+        },
+        {
+          "module": "ToTuring.Lib.List3",
+          "duration_ms": 1144,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:53.5358596Z"
+        },
+        {
+          "module": "GIR.Geography.Prepared",
+          "duration_ms": 904,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:54.4406789Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTRetrievalCoefficient",
+          "duration_ms": 2370,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:54.9019335Z"
+        },
+        {
+          "module": "GIR.Foundations.FiniteEnumeration",
+          "duration_ms": 615,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:55.5174810Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTOccupiedCopies",
+          "duration_ms": 1535,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:55.9758377Z"
+        },
+        {
+          "module": "GIR.Scheme.Validity",
+          "duration_ms": 689,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:56.2073785Z"
+        },
+        {
+          "module": "GIR.Counting.SchemeCounter",
+          "duration_ms": 690,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:56.8981377Z"
+        },
+        {
+          "module": "GIR.Scheme.AdviceDomain",
+          "duration_ms": 600,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:57.4988373Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTIncidenceProduction",
+          "duration_ms": 1629,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:57.6060165Z"
+        },
+        {
+          "module": "GIR.Algebra.OwnershipQuotient",
+          "duration_ms": 885,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:58.3840507Z"
+        },
+        {
+          "module": "GIR.Counting.AdviceEnumeration",
+          "duration_ms": 577,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:26:58.9609749Z"
+        },
+        {
+          "module": "GIRSignedFold",
+          "duration_ms": 1311,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:00.2722317Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTPlacementArithmetic",
+          "duration_ms": 2898,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:00.5041455Z"
+        },
+        {
+          "module": "GIR.Algebra.BoundedCoefficients",
+          "duration_ms": 1176,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:01.4481643Z"
+        },
+        {
+          "module": "GIR.Geography.PlacementBalance",
+          "duration_ms": 1292,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:01.7967370Z"
+        },
+        {
+          "module": "GIR.Complexity.Enumeration.EnumerationAccounting",
+          "duration_ms": 733,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:02.1811361Z"
+        },
+        {
+          "module": "GIR.Algebra.DensePairUpdate",
+          "duration_ms": 595,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:02.7770014Z"
+        },
+        {
+          "module": "GIR.Complexity.Enumeration.FiniteCursorWalk",
+          "duration_ms": 807,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:03.5848664Z"
+        },
+        {
+          "module": "GIR.Geography.IncidenceBalance",
+          "duration_ms": 846,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:04.4315346Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTSlotAllocation",
+          "duration_ms": 8817,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:10.6136452Z"
+        },
+        {
+          "module": "GIR.Complexity.Polynomial.PolyTDensePair",
+          "duration_ms": 7034,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:11.4664475Z"
+        },
+        {
+          "module": "GIR.Complexity.Enumeration.CursorTraversal",
+          "duration_ms": 910,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:11.5243399Z"
+        },
+        {
+          "module": "StepMachines.Prog.Range",
+          "duration_ms": 1105,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:12.5736728Z"
+        },
+        {
+          "module": "GIR.Complexity.Enumeration.PolyTCursorBridge",
+          "duration_ms": 1410,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:13.9825796Z"
+        },
+        {
+          "module": "ToTuring.Poly.IsPoly",
+          "duration_ms": 970,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:14.9534658Z"
+        },
+        {
+          "module": "GIR.Geography.PlacementAdmission",
+          "duration_ms": 3952,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:15.4761529Z"
+        },
+        {
+          "module": "GIR.Complexity.Parameters.Scale",
+          "duration_ms": 560,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:16.0368613Z"
+        },
+        {
+          "module": "GIR.Complexity.Asymptotics.UniformGrowth",
+          "duration_ms": 1404,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:17.4413681Z"
+        },
+        {
+          "module": "GIR.Complexity.Enumeration.PolyTCursorControl",
+          "duration_ms": 3695,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:18.6491332Z"
+        },
+        {
+          "module": "GIR.Geography.PreparedSupport",
+          "duration_ms": 1480,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:18.9214155Z"
+        },
+        {
+          "module": "GIR.Complexity.Asymptotics.VisitEnvelope",
+          "duration_ms": 679,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:19.3287903Z"
+        },
+        {
+          "module": "GIR.Geography.MarkedRetrieval",
+          "duration_ms": 609,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:19.5309005Z"
+        },
+        {
+          "module": "GIR.Foundations.IndexedBlocks",
+          "duration_ms": 632,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:19.9610105Z"
+        },
+        {
+          "module": "GIR.Foundations.OccupiedLookup",
+          "duration_ms": 618,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:20.1490300Z"
+        },
+        {
+          "module": "GIR.Geography.PreparedRetrieval",
+          "duration_ms": 806,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:20.9553457Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTVisitComposition",
+          "duration_ms": 1264,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:21.2261729Z"
+        },
+        {
+          "module": "GIR.Algebra.ListCoefficients",
+          "duration_ms": 759,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:21.7147551Z"
+        },
+        {
+          "module": "GIR.Complexity.Representation.EncodedSize",
+          "duration_ms": 1192,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:22.4189692Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTScheduledWidth",
+          "duration_ms": 1981,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:23.7006866Z"
+        },
+        {
+          "module": "GIR.Geography.SmallInstance",
+          "duration_ms": 763,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:24.4597286Z"
+        },
+        {
+          "module": "GIR.Complexity.Polynomial.PolyTDenseConvolution",
+          "duration_ms": 2872,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:25.2916088Z"
+        },
+        {
+          "module": "GIR.Complexity.Enumeration.PolyTContextLoop",
+          "duration_ms": 1462,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:25.9226467Z"
+        },
+        {
+          "module": "GIR.Complexity.Representation.SignedTotals",
+          "duration_ms": 783,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:26.0747980Z"
+        },
+        {
+          "module": "GIR.Complexity.Representation.OwnerScan",
+          "duration_ms": 644,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:26.7194875Z"
+        },
+        {
+          "module": "GIR.Geography.AdviceContract",
+          "duration_ms": 968,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:26.8921815Z"
+        },
+        {
+          "module": "GIR.Counting.MaskEnumeration",
+          "duration_ms": 619,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:27.5117289Z"
+        },
+        {
+          "module": "GIR.Geography.OccupiedCodec",
+          "duration_ms": 688,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:28.2011354Z"
+        },
+        {
+          "module": "GIR.Complexity.Representation.PolyTSignedTotals",
+          "duration_ms": 1961,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:28.6812137Z"
+        },
+        {
+          "module": "GIR.Complexity.Representation.OwnedScanFold",
+          "duration_ms": 607,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:28.8067438Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTHintKeys",
+          "duration_ms": 1801,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:30.4897306Z"
+        },
+        {
+          "module": "GIR.Complexity.Enumeration.PolyTTraversal",
+          "duration_ms": 3035,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:31.8423412Z"
+        },
+        {
+          "module": "GIR.Complexity.Representation.PolyTOwnedFold",
+          "duration_ms": 1957,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:32.4416945Z"
+        },
+        {
+          "module": "GIR.Counting.PolynomialInterpretation",
+          "duration_ms": 702,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:32.5450100Z"
+        },
+        {
+          "module": "GIR.Geography.UnifiedScheme",
+          "duration_ms": 745,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:33.1858320Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTPreparationRun",
+          "duration_ms": 2472,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:35.6581959Z"
+        },
+        {
+          "module": "GIR.Complexity.Polynomial.PolyTContractionTable",
+          "duration_ms": 3467,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:36.0121852Z"
+        },
+        {
+          "module": "GIR.Geography.PreparedView",
+          "duration_ms": 575,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:36.5873244Z"
+        },
+        {
+          "module": "GIR.Complexity.Representation.PolyTDenseReadout",
+          "duration_ms": 2360,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:38.0180775Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTDenseTraversal",
+          "duration_ms": 1472,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:38.0598446Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTAdviceUnpack",
+          "duration_ms": 1315,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:39.3747976Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTAdviceConstant",
+          "duration_ms": 1567,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:39.5855083Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.DeferredFragment",
+          "duration_ms": 951,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:40.3258034Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTContractionRun",
+          "duration_ms": 1610,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:41.1958636Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitness",
+          "duration_ms": 1494,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:41.8202845Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessBasic",
+          "duration_ms": 1563,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:43.3829826Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTDenseTraversalCompiler",
+          "duration_ms": 3769,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:47.1520052Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTContractionCompiler",
+          "duration_ms": 6543,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:47.7397359Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessCases",
+          "duration_ms": 1430,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:48.5821922Z"
+        },
+        {
+          "module": "GIR.Complexity.Polynomial.PolyTDenseProduct",
+          "duration_ms": 1467,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:49.2066825Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessFold",
+          "duration_ms": 1321,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:49.9034152Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTHintVector",
+          "duration_ms": 1316,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:50.5227520Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessBool",
+          "duration_ms": 1219,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:51.1230477Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessList",
+          "duration_ms": 1544,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:52.6702620Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTAssignmentCompiler",
+          "duration_ms": 3234,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:53.7571363Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTContractionAllocation",
+          "duration_ms": 1631,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:54.2997902Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessListMore",
+          "duration_ms": 1242,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:54.9990947Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessNat",
+          "duration_ms": 1722,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:56.7216804Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessNatMore",
+          "duration_ms": 1472,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:58.1935347Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessNatProduct",
+          "duration_ms": 1165,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:27:59.3587623Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessInt",
+          "duration_ms": 1173,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:00.5321331Z"
+        },
+        {
+          "module": "GIRTests.PolyTWitness",
+          "duration_ms": 4837,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:05.3698955Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.LeanCompat",
+          "duration_ms": 604,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:05.9740351Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.ParameterOrder",
+          "duration_ms": 1044,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:07.0186913Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTContractionResources",
+          "duration_ms": 13444,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:07.7442222Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SparsificationConstants",
+          "duration_ms": 1698,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:08.7172468Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTDenseTraversalResources",
+          "duration_ms": 1940,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:09.6848735Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SAT",
+          "duration_ms": 1062,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:10.7471915Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTContractionBound",
+          "duration_ms": 2620,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:11.3370525Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.Sunflower",
+          "duration_ms": 1273,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:12.6107383Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SunflowerBranch",
+          "duration_ms": 1164,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:13.7751917Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTPreparedDimensions",
+          "duration_ms": 4551,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:18.3264582Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.InsertionInvariant",
+          "duration_ms": 1279,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:19.6060429Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointSparsify",
+          "duration_ms": 1186,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:20.7920124Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.Encoding",
+          "duration_ms": 1069,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:21.8625462Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.BranchTree",
+          "duration_ms": 1715,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:23.5768139Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.RemovalCharging",
+          "duration_ms": 1812,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:25.3894185Z"
+        },
+        {
+          "module": "GIR.Complexity.Parameters.UniformParameters",
+          "duration_ms": 1039,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:26.4283443Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparsePriority",
+          "duration_ms": 1179,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:27.6074409Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTScheduledArithmetic",
+          "duration_ms": 1132,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:28.7402285Z"
+        },
+        {
+          "module": "GIR.Complexity.Asymptotics.UniformResources",
+          "duration_ms": 1160,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:29.9006588Z"
+        },
+        {
+          "module": "GIR.Complexity.Enumeration.MaskBound",
+          "duration_ms": 1264,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:31.1651440Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseCharging",
+          "duration_ms": 1783,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:28:32.9481876Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTScheduledDimensions",
+          "duration_ms": 45524,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:18.4727226Z"
+        },
+        {
+          "module": "GIR.Complexity.Asymptotics.PolynomialEnvelope",
+          "duration_ms": 339,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:18.8123483Z"
+        },
+        {
+          "module": "GIRTests.PolyTWitnessDivide",
+          "duration_ms": 77989,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:28.7369753Z"
+        },
+        {
+          "module": "GIR.SAT.Sparsification.ListSyntax",
+          "duration_ms": 762,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:29.4994301Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.ExecCNF",
+          "duration_ms": 1182,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:30.6816416Z"
+        },
+        {
+          "module": "GIR.SAT.Sparsification.ListPriority",
+          "duration_ms": 633,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:31.3152357Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTPreparationResources",
+          "duration_ms": 14659,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:33.4723283Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTSparsificationTransport",
+          "duration_ms": 1301,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:34.7728901Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTTypedPriority",
+          "duration_ms": 1024,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:35.7971165Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseBudget",
+          "duration_ms": 4512,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:35.8271767Z"
+        },
+        {
+          "module": "GIR.Complexity.Parameters.SparsificationThreshold",
+          "duration_ms": 527,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:36.3545325Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.CountModel",
+          "duration_ms": 892,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:37.2474899Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTPriorityTransport",
+          "duration_ms": 1474,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:37.2711568Z"
+        },
+        {
+          "module": "GIR.Complexity.Parameters.SparsificationSchedule",
+          "duration_ms": 922,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:38.1694214Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTSparsificationSyntax",
+          "duration_ms": 1856,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:39.1280605Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTBranchTransport",
+          "duration_ms": 1200,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:39.3694830Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.CNFNormalize",
+          "duration_ms": 1028,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:40.1570704Z"
+        },
+        {
+          "module": "GIR.SAT.Sparsification.Bridge",
+          "duration_ms": 1064,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:41.2214331Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTDFSDerivation",
+          "duration_ms": 2443,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:41.8127780Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTSparsificationPriority",
+          "duration_ms": 1507,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:42.7290495Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTSparsificationSchedule",
+          "duration_ms": 1180,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:42.9933801Z"
+        },
+        {
+          "module": "GIR.CNF.Semantics",
+          "duration_ms": 545,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:43.5383576Z"
+        },
+        {
+          "module": "GIR.SAT.Sparsification.RawModelCount",
+          "duration_ms": 966,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:43.6960161Z"
+        },
+        {
+          "module": "GIR.SAT.Reduction",
+          "duration_ms": 713,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:44.2514780Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTOccurrenceRun",
+          "duration_ms": 4204,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:48.4557372Z"
+        },
+        {
+          "module": "GIR.SAT.AssignmentTransport",
+          "duration_ms": 679,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:49.1347661Z"
+        },
+        {
+          "module": "GIR.SAT.OccurrenceMultiplicity",
+          "duration_ms": 781,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:49.9165337Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTLeafRun",
+          "duration_ms": 1235,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:51.1517454Z"
+        },
+        {
+          "module": "GIR.SAT.OccurrenceNumbering",
+          "duration_ms": 581,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:51.7329194Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTLeafResources",
+          "duration_ms": 1419,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:53.1528068Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTLeafCompiler",
+          "duration_ms": 1217,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:54.3703564Z"
+        },
+        {
+          "module": "GIR.SAT.OccurrenceBounds",
+          "duration_ms": 776,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:55.1469034Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTConcreteLeaf",
+          "duration_ms": 1147,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:29:56.2944514Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTDFS",
+          "duration_ms": 25251,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:08.9474807Z"
+        },
+        {
+          "module": "ToTuring.Machine.Lift",
+          "duration_ms": 694,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:09.6414111Z"
+        },
+        {
+          "module": "GIR.Algebra.CoefficientOwner",
+          "duration_ms": 644,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:10.2857042Z"
+        },
+        {
+          "module": "GIR.Contract.Specification",
+          "duration_ms": 787,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:11.0726464Z"
+        },
+        {
+          "module": "ToTuring.Machine.Host",
+          "duration_ms": 1641,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:12.7158524Z"
+        },
+        {
+          "module": "GIR.Algebra.DegreeBounds",
+          "duration_ms": 689,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:13.4048249Z"
+        },
+        {
+          "module": "GIR.Contract.Encoding",
+          "duration_ms": 6038,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:19.4434383Z"
+        },
+        {
+          "module": "GIR.Counting.GenericExpansion",
+          "duration_ms": 602,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:20.0458020Z"
+        },
+        {
+          "module": "GIR.Algebra.OwnershipPartition",
+          "duration_ms": 569,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:20.6146637Z"
+        },
+        {
+          "module": "GIR.Scheme.FunctionalContract",
+          "duration_ms": 603,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:21.2182792Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTScheduledResource",
+          "duration_ms": 25408,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:21.7023656Z"
+        },
+        {
+          "module": "GIR.Counting.DegreeAccounting",
+          "duration_ms": 684,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:22.3864952Z"
+        },
+        {
+          "module": "GIR.Counting.MarkedExpansion",
+          "duration_ms": 673,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:23.0603220Z"
+        },
+        {
+          "module": "GIR.Counting.GenericLocality",
+          "duration_ms": 624,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:23.6848108Z"
+        },
+        {
+          "module": "GIRHostSize",
+          "duration_ms": 1204,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:24.8888951Z"
+        },
+        {
+          "module": "GIRHostTerminal",
+          "duration_ms": 1059,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:25.9486600Z"
+        },
+        {
+          "module": "GIR.Counting.RemoteFactorRegrouping",
+          "duration_ms": 661,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:26.6103960Z"
+        },
+        {
+          "module": "GIR.Counting.AssignmentMultiplicity",
+          "duration_ms": 614,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:27.2245020Z"
+        },
+        {
+          "module": "GIR.Counting.GlobalContraction",
+          "duration_ms": 662,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:27.8867891Z"
+        },
+        {
+          "module": "GIR.Counting.FactorOrder",
+          "duration_ms": 705,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:28.5919491Z"
+        },
+        {
+          "module": "GIRHostResult",
+          "duration_ms": 1324,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:29.9167201Z"
+        },
+        {
+          "module": "GIR.Geography.SchemeCorrespondence",
+          "duration_ms": 746,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:30.6629200Z"
+        },
+        {
+          "module": "GIR.Counting.ClusterFactorOrder",
+          "duration_ms": 580,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:31.2434772Z"
+        },
+        {
+          "module": "GIR.Geography.FiniteLocality",
+          "duration_ms": 2350,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:33.5939617Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTUniformHost",
+          "duration_ms": 1294,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:34.8880027Z"
+        },
+        {
+          "module": "GIR.Counting.WholeInputExpansion",
+          "duration_ms": 612,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:35.5006764Z"
+        },
+        {
+          "module": "GIR.Counting.GlobalMarkedExpansion",
+          "duration_ms": 569,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:36.0694846Z"
+        },
+        {
+          "module": "GIR.Counting.AdviceElimination",
+          "duration_ms": 578,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:36.6482756Z"
+        },
+        {
+          "module": "GIR.Counting.SelectionTruncation",
+          "duration_ms": 520,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:37.1681581Z"
+        },
+        {
+          "module": "GIRTests.PolyTWitnessMultiply",
+          "duration_ms": 16595,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:37.8131819Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionInjection",
+          "duration_ms": 1753,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:39.5666171Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.Acceptance",
+          "duration_ms": 1106,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:40.6730335Z"
+        },
+        {
+          "module": "GIR.Counting.CoefficientSum",
+          "duration_ms": 663,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:41.3376415Z"
+        },
+        {
+          "module": "GIR.Geography.AdviceEnumeration",
+          "duration_ms": 576,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:41.9126339Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ETHInput",
+          "duration_ms": 8444,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:45.6129156Z"
+        },
+        {
+          "module": "GIR.Geography.AdviceLocality",
+          "duration_ms": 758,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:46.3711791Z"
+        },
+        {
+          "module": "GIR.Counting.AxisIndependentPolynomial",
+          "duration_ms": 579,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:46.9503613Z"
+        },
+        {
+          "module": "GIR.Geography.SplitAdvice",
+          "duration_ms": 632,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:47.5821846Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWordOutput",
+          "duration_ms": 1408,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:48.9908248Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.RawCounter",
+          "duration_ms": 2023,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:51.0146426Z"
+        },
+        {
+          "module": "GIR.Counting.FunctionalContract",
+          "duration_ms": 535,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:51.5504668Z"
+        },
+        {
+          "module": "GIR.Geography.SignedIncidence",
+          "duration_ms": 680,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:52.2313013Z"
+        },
+        {
+          "module": "GIR.Geography.AdviceMultiplicity",
+          "duration_ms": 542,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:52.7727999Z"
+        },
+        {
+          "module": "GIRTests.PolyTWitnessSigned",
+          "duration_ms": 10973,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:52.8870802Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.BooleanStackLowering",
+          "duration_ms": 1016,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:53.7895177Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionLoopInjection",
+          "duration_ms": 1426,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:54.3135827Z"
+        },
+        {
+          "module": "GIR.Geography.SplitAdviceSoundness",
+          "duration_ms": 1220,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:55.0096593Z"
+        },
+        {
+          "module": "GIR.Counting.ModelCountEquality",
+          "duration_ms": 739,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:55.7494391Z"
+        },
+        {
+          "module": "GIR.SAT.Sparsification.Density",
+          "duration_ms": 1629,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:55.9432342Z"
+        },
+        {
+          "module": "GIR.Geography.Certification",
+          "duration_ms": 579,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:56.3283224Z"
+        },
+        {
+          "module": "GIR.SAT.Sparsification.TerminalRows",
+          "duration_ms": 279,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:56.6089017Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ContractAnswer",
+          "duration_ms": 1213,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:57.1564165Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ContractMachine",
+          "duration_ms": 1424,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:58.0317850Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTConcreteLeafResources",
+          "duration_ms": 1474,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:58.6308933Z"
+        },
+        {
+          "module": "GIR.SAT.Sparsification.TerminalAdmission",
+          "duration_ms": 600,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:58.6323478Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ContractGIRBridge",
+          "duration_ms": 1318,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:30:59.9511290Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionTraversalInjection",
+          "duration_ms": 1424,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:00.0550977Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.LabelCode",
+          "duration_ms": 1041,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:01.0987345Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTDFSResources",
+          "duration_ms": 1794,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:01.7453122Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionContractionInjection",
+          "duration_ms": 1540,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:02.6367627Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTFrozenLowering",
+          "duration_ms": 1167,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:02.9132893Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.NumberedPolyTWitness",
+          "duration_ms": 1243,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:04.1563511Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTContractCounter",
+          "duration_ms": 1548,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:04.1851127Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTFinalTheorem",
+          "duration_ms": 1193,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:05.3784002Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionDimensionInjection",
+          "duration_ms": 1395,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:05.5521359Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionTraceWorkspace",
+          "duration_ms": 1209,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:06.7622390Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ConstructiveHost",
+          "duration_ms": 3010,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:08.3887466Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionSparseCapacity",
+          "duration_ms": 2083,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:08.8452928Z"
+        },
+        {
+          "module": "GIR.Complexity.Asymptotics.ETHRate",
+          "duration_ms": 1705,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:10.0951021Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionLeafUniform",
+          "duration_ms": 1465,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:10.3107422Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ETHCorollary",
+          "duration_ms": 1579,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:11.6742508Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionDFSUniform",
+          "duration_ms": 1487,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:11.7978027Z"
+        },
+        {
+          "module": "GIR",
+          "duration_ms": 1182,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:12.8561159Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ConventionalETH",
+          "duration_ms": 1405,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:13.2035044Z"
+        },
+        {
+          "module": "GIRTests.Contract.Orientation",
+          "duration_ms": 724,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:13.9275696Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.CompiledStackSpace",
+          "duration_ms": 1430,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:14.2864306Z"
+        },
+        {
+          "module": "GIR.Algebra.OwnershipInterpretation",
+          "duration_ms": 685,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:14.6131452Z"
+        },
+        {
+          "module": "GIRTests.PolyTDenseTraversal",
+          "duration_ms": 1177,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:15.4639319Z"
+        },
+        {
+          "module": "GIRTests.Contract.Counter",
+          "duration_ms": 1229,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:15.8429273Z"
+        },
+        {
+          "module": "GIRTests.PolyTContractionCompiler",
+          "duration_ms": 1265,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:16.7291610Z"
+        },
+        {
+          "module": "GIRTests.PolyTPreparedResource",
+          "duration_ms": 1354,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:17.1976656Z"
+        },
+        {
+          "module": "GIR.Counting.ZeroCap",
+          "duration_ms": 682,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:17.4111600Z"
+        },
+        {
+          "module": "ToTuring.Lib.Table",
+          "duration_ms": 860,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:18.0581234Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionFinalInjection",
+          "duration_ms": 1454,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:18.8656843Z"
+        },
+        {
+          "module": "GIRTests.ContractNumbering",
+          "duration_ms": 1034,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:19.0923009Z"
+        },
+        {
+          "module": "GIRTests.DeferredFragment",
+          "duration_ms": 1035,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:20.1277924Z"
+        },
+        {
+          "module": "GIRTests.PolyTAssignmentCompiler",
+          "duration_ms": 1321,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:20.1875213Z"
+        },
+        {
+          "module": "GIRTests.UniformResources",
+          "duration_ms": 1158,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:21.3462726Z"
+        },
+        {
+          "module": "GIRTests.LabelCode",
+          "duration_ms": 1552,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:21.6802449Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.ExecQuantitativeSparsify",
+          "duration_ms": 790,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:22.1362218Z"
+        },
+        {
+          "module": "GIRTests.Algebra",
+          "duration_ms": 589,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:22.2700471Z"
+        },
+        {
+          "module": "GIRTests.Scheme",
+          "duration_ms": 561,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:22.6979001Z"
+        },
+        {
+          "module": "GIRTests.Contract.Checks",
+          "duration_ms": 748,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:23.0186865Z"
+        },
+        {
+          "module": "GIR.Counting.OwnershipQuotient",
+          "duration_ms": 712,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:23.7311225Z"
+        },
+        {
+          "module": "GIRTests.PublicRoot",
+          "duration_ms": 1208,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:23.9060958Z"
+        },
+        {
+          "module": "GIRTests.AbstractScheme",
+          "duration_ms": 599,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:24.3303318Z"
+        },
+        {
+          "module": "GIRTests.GenericCorrectness",
+          "duration_ms": 682,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:24.5882258Z"
+        },
+        {
+          "module": "GIRTests.Geographic",
+          "duration_ms": 651,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:24.9811007Z"
+        },
+        {
+          "module": "GIR.Counting.ZeroCapScalar",
+          "duration_ms": 605,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:25.1938976Z"
+        },
+        {
+          "module": "GIRTests.CNF",
+          "duration_ms": 580,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:25.5635817Z"
+        },
+        {
+          "module": "GIRTests.Geography",
+          "duration_ms": 532,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:26.0941645Z"
+        },
+        {
+          "module": "GIRTests.PolyTLeafReduction",
+          "duration_ms": 1196,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:26.3902336Z"
+        },
+        {
+          "module": "AnthropicProbe",
+          "duration_ms": 1177,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:27.2709444Z"
+        },
+        {
+          "module": "OAI",
+          "duration_ms": 969,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:27.3599400Z"
+        },
+        {
+          "module": "GIRTests",
+          "duration_ms": 1190,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:31:28.4618025Z"
+        }
+      ]
+    },
+    {
+      "source": "github:laurajoyhutchins/gir-lean:run:49335409850:job:151815884994",
+      "head_sha": "e68b62f925aa7dfa87f01da4e5caa32044c9b60c",
+      "rows": [
+        {
+          "module": "ToTuring.TM.Run",
+          "duration_ms": 868,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:36:56.8816283Z"
+        },
+        {
+          "module": "ThreeSatStatement",
+          "duration_ms": 1032,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:36:57.0454565Z"
+        },
+        {
+          "module": "ToTuring.TM.Frag",
+          "duration_ms": 806,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:36:57.6878565Z"
+        },
+        {
+          "module": "NetworkStatements",
+          "duration_ms": 1110,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:36:58.1562452Z"
+        },
+        {
+          "module": "ToTuring.TM.Tree",
+          "duration_ms": 797,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:36:58.4850131Z"
+        },
+        {
+          "module": "StepMachineStatements",
+          "duration_ms": 1079,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:36:59.2354771Z"
+        },
+        {
+          "module": "ToTuring.TM.Rename",
+          "duration_ms": 905,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:36:59.3907410Z"
+        },
+        {
+          "module": "ToTuring.TM.Stacks",
+          "duration_ms": 788,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:00.0240507Z"
+        },
+        {
+          "module": "StepMachines.Prog.Stepped",
+          "duration_ms": 1288,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:00.6789446Z"
+        },
+        {
+          "module": "ToTuring.TM.Move",
+          "duration_ms": 1436,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:01.4606713Z"
+        },
+        {
+          "module": "ToTuring.Enc",
+          "duration_ms": 1176,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:01.8557220Z"
+        },
+        {
+          "module": "ToTuring.TM.Ops",
+          "duration_ms": 1015,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:02.4762370Z"
+        },
+        {
+          "module": "ToTuring.Bound",
+          "duration_ms": 759,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:03.2357016Z"
+        },
+        {
+          "module": "ToTuring.EncLemmas",
+          "duration_ms": 1955,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:03.8110713Z"
+        },
+        {
+          "module": "ToTuring.PolyT",
+          "duration_ms": 1161,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:04.3972889Z"
+        },
+        {
+          "module": "GIR.Foundations.FiniteSums",
+          "duration_ms": 841,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:04.6530527Z"
+        },
+        {
+          "module": "GIR.Foundations.BitWords",
+          "duration_ms": 791,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:05.4439909Z"
+        },
+        {
+          "module": "ToTuring.Closure.Basic",
+          "duration_ms": 1318,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:05.7155244Z"
+        },
+        {
+          "module": "ToTuring.Closure.Cases",
+          "duration_ms": 1929,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:07.6454695Z"
+        },
+        {
+          "module": "GIR.RobustRetrieval.RobustRetrieval",
+          "duration_ms": 2217,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:07.6619339Z"
+        },
+        {
+          "module": "GIR.RobustRetrieval.RobustRetrievalTable",
+          "duration_ms": 845,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:08.5066046Z"
+        },
+        {
+          "module": "ToTuring.Closure.Fold",
+          "duration_ms": 1457,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:09.1031525Z"
+        },
+        {
+          "module": "GIR.Foundations.FixedBlocks",
+          "duration_ms": 888,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:09.3951371Z"
+        },
+        {
+          "module": "ToTuring.Lib.Bool",
+          "duration_ms": 1241,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:10.3442618Z"
+        },
+        {
+          "module": "GIR.RobustRetrieval.RobustRetrievalPacket",
+          "duration_ms": 955,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:10.3505531Z"
+        },
+        {
+          "module": "GIR.Foundations.ResourceFold",
+          "duration_ms": 858,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:11.2086961Z"
+        },
+        {
+          "module": "ToTuring.Lib.List1",
+          "duration_ms": 1256,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:11.6008610Z"
+        },
+        {
+          "module": "Groundwork.Net.Defs",
+          "duration_ms": 866,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:12.0751867Z"
+        },
+        {
+          "module": "ToTuring.Lib.List1b",
+          "duration_ms": 1245,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:12.8479363Z"
+        },
+        {
+          "module": "GIR.RobustRetrieval.Binomial",
+          "duration_ms": 1112,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:13.1873433Z"
+        },
+        {
+          "module": "GIR.Algebra.Polynomial",
+          "duration_ms": 863,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:14.0529554Z"
+        },
+        {
+          "module": "ToTuring.Lib.Nat1",
+          "duration_ms": 2671,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:15.5181853Z"
+        },
+        {
+          "module": "StepMachines.Prog.Chunks",
+          "duration_ms": 1637,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:15.6881126Z"
+        },
+        {
+          "module": "GIR.RobustRetrieval.AdviceBound",
+          "duration_ms": 1362,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:17.0500920Z"
+        },
+        {
+          "module": "ToTuring.Lib.Nat1b",
+          "duration_ms": 1604,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:17.1222412Z"
+        },
+        {
+          "module": "GIR.Algebra.CoefficientAlgebra",
+          "duration_ms": 930,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:17.9806520Z"
+        },
+        {
+          "module": "ToTuring.Lib.Nat2",
+          "duration_ms": 1818,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:18.9407518Z"
+        },
+        {
+          "module": "ToTuring.Lib.List2",
+          "duration_ms": 1678,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:19.6587721Z"
+        },
+        {
+          "module": "GIR.Algebra.Evaluation",
+          "duration_ms": 809,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:19.7497068Z"
+        },
+        {
+          "module": "GIR.RobustRetrieval.Coefficient",
+          "duration_ms": 1084,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:20.7436390Z"
+        },
+        {
+          "module": "GIR.RobustRetrieval.Constant",
+          "duration_ms": 682,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:21.4259537Z"
+        },
+        {
+          "module": "GIR.Geography.Embedding",
+          "duration_ms": 2119,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:21.8687890Z"
+        },
+        {
+          "module": "GIR.Algebra.Interpretation",
+          "duration_ms": 857,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:22.7299233Z"
+        },
+        {
+          "module": "ToTuring.Lib.Int",
+          "duration_ms": 2147,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:23.5728779Z"
+        },
+        {
+          "module": "GIR.RobustRetrieval.Linear",
+          "duration_ms": 893,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:23.6201025Z"
+        },
+        {
+          "module": "GIR.Scheme.Definition",
+          "duration_ms": 778,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:24.3981929Z"
+        },
+        {
+          "module": "ToTuring.Lib.Unary",
+          "duration_ms": 1066,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:24.6388605Z"
+        },
+        {
+          "module": "GIR.CNF.Syntax",
+          "duration_ms": 717,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:25.1152230Z"
+        },
+        {
+          "module": "GIR.Geography.Prepared",
+          "duration_ms": 887,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:26.0023729Z"
+        },
+        {
+          "module": "ToTuring.Lib.List3",
+          "duration_ms": 1395,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:26.0336965Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTOccupiedCopies",
+          "duration_ms": 2073,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:28.1083055Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTRetrievalCoefficient",
+          "duration_ms": 2807,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:28.8109492Z"
+        },
+        {
+          "module": "GIR.Algebra.OwnershipQuotient",
+          "duration_ms": 1067,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:29.1749152Z"
+        },
+        {
+          "module": "GIR.Geography.PlacementBalance",
+          "duration_ms": 1320,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:30.4950442Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTIncidenceProduction",
+          "duration_ms": 2025,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:30.8363659Z"
+        },
+        {
+          "module": "GIRSignedFold",
+          "duration_ms": 1543,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:32.0379380Z"
+        },
+        {
+          "module": "GIR.Foundations.FiniteEnumeration",
+          "duration_ms": 734,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:32.7723945Z"
+        },
+        {
+          "module": "GIR.Algebra.BoundedCoefficients",
+          "duration_ms": 1235,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:34.0075487Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTPlacementArithmetic",
+          "duration_ms": 3477,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:34.3138857Z"
+        },
+        {
+          "module": "GIR.Scheme.Validity",
+          "duration_ms": 794,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:34.8029328Z"
+        },
+        {
+          "module": "GIR.Algebra.DensePairUpdate",
+          "duration_ms": 743,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:35.5454891Z"
+        },
+        {
+          "module": "GIR.Geography.IncidenceBalance",
+          "duration_ms": 1126,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:36.6722467Z"
+        },
+        {
+          "module": "GIR.Counting.SchemeCounter",
+          "duration_ms": 828,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:37.5006139Z"
+        },
+        {
+          "module": "GIR.Scheme.AdviceDomain",
+          "duration_ms": 673,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:38.1741377Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTSlotAllocation",
+          "duration_ms": 10596,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:44.9099836Z"
+        },
+        {
+          "module": "GIR.Complexity.Polynomial.PolyTDensePair",
+          "duration_ms": 8397,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:46.5713248Z"
+        },
+        {
+          "module": "GIR.Counting.AdviceEnumeration",
+          "duration_ms": 675,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:47.2467054Z"
+        },
+        {
+          "module": "GIR.Complexity.Enumeration.EnumerationAccounting",
+          "duration_ms": 813,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:48.0604329Z"
+        },
+        {
+          "module": "GIR.Complexity.Enumeration.FiniteCursorWalk",
+          "duration_ms": 765,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:48.8256986Z"
+        },
+        {
+          "module": "GIR.Geography.PlacementAdmission",
+          "duration_ms": 4482,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:49.3921168Z"
+        },
+        {
+          "module": "GIR.Complexity.Enumeration.CursorTraversal",
+          "duration_ms": 1080,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:49.9063116Z"
+        },
+        {
+          "module": "StepMachines.Prog.Range",
+          "duration_ms": 1237,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:50.6295245Z"
+        },
+        {
+          "module": "GIR.Complexity.Enumeration.PolyTCursorBridge",
+          "duration_ms": 1755,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:51.6616152Z"
+        },
+        {
+          "module": "ToTuring.Poly.IsPoly",
+          "duration_ms": 1202,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:51.8325756Z"
+        },
+        {
+          "module": "GIR.Complexity.Parameters.Scale",
+          "duration_ms": 714,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:52.3757711Z"
+        },
+        {
+          "module": "GIR.Geography.PreparedSupport",
+          "duration_ms": 1593,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:53.9694166Z"
+        },
+        {
+          "module": "GIR.Complexity.Asymptotics.UniformGrowth",
+          "duration_ms": 1694,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:55.6647075Z"
+        },
+        {
+          "module": "GIR.Complexity.Enumeration.PolyTCursorControl",
+          "duration_ms": 4223,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:56.0557348Z"
+        },
+        {
+          "module": "GIR.Foundations.OccupiedLookup",
+          "duration_ms": 771,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:56.4362023Z"
+        },
+        {
+          "module": "GIR.Geography.MarkedRetrieval",
+          "duration_ms": 741,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:56.7969519Z"
+        },
+        {
+          "module": "GIR.Foundations.IndexedBlocks",
+          "duration_ms": 749,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:57.1854431Z"
+        },
+        {
+          "module": "GIR.Complexity.Asymptotics.VisitEnvelope",
+          "duration_ms": 795,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:57.5922144Z"
+        },
+        {
+          "module": "GIR.Geography.PreparedRetrieval",
+          "duration_ms": 1015,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:58.2013072Z"
+        },
+        {
+          "module": "GIR.Algebra.ListCoefficients",
+          "duration_ms": 945,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:58.5379113Z"
+        },
+        {
+          "module": "GIR.Complexity.Representation.SignedTotals",
+          "duration_ms": 889,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:37:59.0910437Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTVisitComposition",
+          "duration_ms": 1490,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:00.5817542Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTScheduledWidth",
+          "duration_ms": 2276,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:00.8145161Z"
+        },
+        {
+          "module": "GIR.Geography.SmallInstance",
+          "duration_ms": 809,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:01.6244477Z"
+        },
+        {
+          "module": "GIR.Complexity.Representation.EncodedSize",
+          "duration_ms": 1421,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:02.0033682Z"
+        },
+        {
+          "module": "GIR.Complexity.Representation.PolyTSignedTotals",
+          "duration_ms": 2397,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:04.0224886Z"
+        },
+        {
+          "module": "GIR.Geography.AdviceContract",
+          "duration_ms": 1064,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:05.0870215Z"
+        },
+        {
+          "module": "GIR.Complexity.Polynomial.PolyTDenseConvolution",
+          "duration_ms": 3464,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:05.4673342Z"
+        },
+        {
+          "module": "GIR.Complexity.Representation.OwnerScan",
+          "duration_ms": 790,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:05.8769702Z"
+        },
+        {
+          "module": "GIR.Complexity.Representation.OwnedScanFold",
+          "duration_ms": 724,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:06.6008684Z"
+        },
+        {
+          "module": "GIR.Complexity.Enumeration.PolyTContextLoop",
+          "duration_ms": 1736,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:07.2038399Z"
+        },
+        {
+          "module": "GIR.Counting.MaskEnumeration",
+          "duration_ms": 857,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:07.4578391Z"
+        },
+        {
+          "module": "GIR.Geography.OccupiedCodec",
+          "duration_ms": 854,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:08.0577253Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTHintKeys",
+          "duration_ms": 1833,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:09.2917701Z"
+        },
+        {
+          "module": "GIR.Complexity.Enumeration.PolyTTraversal",
+          "duration_ms": 3493,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:11.5511584Z"
+        },
+        {
+          "module": "GIR.Complexity.Representation.PolyTOwnedFold",
+          "duration_ms": 2300,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:11.5922510Z"
+        },
+        {
+          "module": "GIR.Counting.PolynomialInterpretation",
+          "duration_ms": 733,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:12.3269563Z"
+        },
+        {
+          "module": "GIR.Geography.UnifiedScheme",
+          "duration_ms": 903,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:12.4541502Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTPreparationRun",
+          "duration_ms": 3001,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:15.4555080Z"
+        },
+        {
+          "module": "GIR.Complexity.Polynomial.PolyTContractionTable",
+          "duration_ms": 3992,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:16.3187344Z"
+        },
+        {
+          "module": "GIR.Geography.PreparedView",
+          "duration_ms": 726,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:17.0453959Z"
+        },
+        {
+          "module": "GIR.Complexity.Representation.PolyTDenseReadout",
+          "duration_ms": 2664,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:18.1197427Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTDenseTraversal",
+          "duration_ms": 1759,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:18.8044039Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTAdviceConstant",
+          "duration_ms": 1894,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:20.0137336Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTAdviceUnpack",
+          "duration_ms": 1656,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:20.4615469Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.DeferredFragment",
+          "duration_ms": 1095,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:21.5571626Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTContractionRun",
+          "duration_ms": 1936,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:21.9504305Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitness",
+          "duration_ms": 1727,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:23.2845880Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessBasic",
+          "duration_ms": 1593,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:24.8775303Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessCases",
+          "duration_ms": 1983,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:26.8610488Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTContractionCompiler",
+          "duration_ms": 7256,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:29.2069012Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTDenseTraversalCompiler",
+          "duration_ms": 3743,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:30.6048345Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessFold",
+          "duration_ms": 1696,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:30.9036505Z"
+        },
+        {
+          "module": "GIR.Complexity.Polynomial.PolyTDenseProduct",
+          "duration_ms": 1763,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:32.3682392Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessBool",
+          "duration_ms": 1496,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:32.3999972Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTHintVector",
+          "duration_ms": 1598,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:33.9667178Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessList",
+          "duration_ms": 1605,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:34.0055394Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessListMore",
+          "duration_ms": 1456,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:35.4649336Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTContractionAllocation",
+          "duration_ms": 2161,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:37.6238946Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTAssignmentCompiler",
+          "duration_ms": 3806,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:37.7726563Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessNat",
+          "duration_ms": 1721,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:39.3478408Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessNatMore",
+          "duration_ms": 1773,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:41.1212210Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessNatProduct",
+          "duration_ms": 1653,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:42.7740987Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWitnessInt",
+          "duration_ms": 1428,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:44.2023503Z"
+        },
+        {
+          "module": "GIRTests.PolyTWitness",
+          "duration_ms": 5655,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:49.8576249Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.LeanCompat",
+          "duration_ms": 751,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:50.6089328Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.ParameterOrder",
+          "duration_ms": 1109,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:51.7179912Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTContractionResources",
+          "duration_ms": 15953,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:53.7273710Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SparsificationConstants",
+          "duration_ms": 2084,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:53.8018518Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SAT",
+          "duration_ms": 1203,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:54.9303787Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTDenseTraversalResources",
+          "duration_ms": 2170,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:55.9722253Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.Sunflower",
+          "duration_ms": 1501,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:57.4733845Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SunflowerBranch",
+          "duration_ms": 1315,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:38:58.7892036Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTContractionBound",
+          "duration_ms": 2757,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:39:01.5460929Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.InsertionInvariant",
+          "duration_ms": 1539,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:39:03.0850370Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.BranchTree",
+          "duration_ms": 2050,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:39:05.1350382Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointSparsify",
+          "duration_ms": 1369,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:39:06.5045462Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.Encoding",
+          "duration_ms": 1204,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:39:07.7090010Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTPreparedDimensions",
+          "duration_ms": 5165,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:39:12.8739524Z"
+        },
+        {
+          "module": "GIR.Complexity.Parameters.UniformParameters",
+          "duration_ms": 1225,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:39:14.0988931Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.RemovalCharging",
+          "duration_ms": 2087,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:39:16.1866325Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparsePriority",
+          "duration_ms": 1369,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:39:17.5560270Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTScheduledArithmetic",
+          "duration_ms": 1357,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:39:18.9133736Z"
+        },
+        {
+          "module": "GIR.Complexity.Enumeration.MaskBound",
+          "duration_ms": 1494,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:39:20.4072746Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseCharging",
+          "duration_ms": 2082,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:39:22.4899111Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTScheduledDimensions",
+          "duration_ms": 51693,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:14.1824464Z"
+        },
+        {
+          "module": "GIR.SAT.Sparsification.ListSyntax",
+          "duration_ms": 753,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:14.9353710Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.ExecCNF",
+          "duration_ms": 1391,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:16.3267279Z"
+        },
+        {
+          "module": "GIR.SAT.Sparsification.ListPriority",
+          "duration_ms": 795,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:17.1221073Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTSparsificationTransport",
+          "duration_ms": 1152,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:18.2754881Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseBudget",
+          "duration_ms": 5172,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:23.4484896Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTTypedPriority",
+          "duration_ms": 1168,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:24.6167087Z"
+        },
+        {
+          "module": "GIR.Complexity.Asymptotics.UniformResources",
+          "duration_ms": 1438,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:26.0553382Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTPriorityTransport",
+          "duration_ms": 1707,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:27.7631068Z"
+        },
+        {
+          "module": "GIR.Complexity.Asymptotics.PolynomialEnvelope",
+          "duration_ms": 402,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:28.1669471Z"
+        },
+        {
+          "module": "GIRTests.PolyTWitnessDivide",
+          "duration_ms": 95559,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:30.4901583Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.CountModel",
+          "duration_ms": 1534,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:32.0249687Z"
+        },
+        {
+          "module": "GIR.Complexity.Parameters.SparsificationThreshold",
+          "duration_ms": 1032,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:33.0574624Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTBranchTransport",
+          "duration_ms": 2080,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:35.1399409Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTSparsificationSyntax",
+          "duration_ms": 3425,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:38.5629956Z"
+        },
+        {
+          "module": "GIR.Complexity.Parameters.SparsificationSchedule",
+          "duration_ms": 1786,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:40.3509469Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.CNFNormalize",
+          "duration_ms": 1567,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:41.9163099Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTDFSDerivation",
+          "duration_ms": 2697,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:44.6137138Z"
+        },
+        {
+          "module": "GIR.SAT.Sparsification.Bridge",
+          "duration_ms": 1122,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:45.7358748Z"
+        },
+        {
+          "module": "GIR.Complexity.Geography.PolyTPreparationResources",
+          "duration_ms": 17581,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:45.7479491Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTSparsificationSchedule",
+          "duration_ms": 1423,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:47.1712667Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTSparsificationPriority",
+          "duration_ms": 1841,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:47.5775100Z"
+        },
+        {
+          "module": "GIR.CNF.Semantics",
+          "duration_ms": 704,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:48.2822145Z"
+        },
+        {
+          "module": "GIR.SAT.Sparsification.RawModelCount",
+          "duration_ms": 1187,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:48.3588926Z"
+        },
+        {
+          "module": "GIR.SAT.Reduction",
+          "duration_ms": 851,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:49.1334973Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTOccurrenceRun",
+          "duration_ms": 5237,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:54.3710013Z"
+        },
+        {
+          "module": "GIR.SAT.AssignmentTransport",
+          "duration_ms": 877,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:55.2488878Z"
+        },
+        {
+          "module": "GIR.SAT.OccurrenceMultiplicity",
+          "duration_ms": 900,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:56.1509705Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTLeafRun",
+          "duration_ms": 1492,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:57.6429386Z"
+        },
+        {
+          "module": "GIR.SAT.OccurrenceNumbering",
+          "duration_ms": 723,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:40:58.3660774Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTLeafResources",
+          "duration_ms": 1764,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:00.1300126Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTLeafCompiler",
+          "duration_ms": 1500,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:01.6298992Z"
+        },
+        {
+          "module": "GIR.SAT.OccurrenceBounds",
+          "duration_ms": 947,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:02.5774651Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTConcreteLeaf",
+          "duration_ms": 1482,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:04.0599890Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTDFS",
+          "duration_ms": 29273,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:17.6322802Z"
+        },
+        {
+          "module": "GIR.Algebra.CoefficientOwner",
+          "duration_ms": 831,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:18.4639614Z"
+        },
+        {
+          "module": "ToTuring.Machine.Lift",
+          "duration_ms": 841,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:19.3056128Z"
+        },
+        {
+          "module": "GIR.Algebra.DegreeBounds",
+          "duration_ms": 883,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:20.1886613Z"
+        },
+        {
+          "module": "ToTuring.Machine.Host",
+          "duration_ms": 2003,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:22.1929386Z"
+        },
+        {
+          "module": "GIR.Scheme.FunctionalContract",
+          "duration_ms": 780,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:22.9734315Z"
+        },
+        {
+          "module": "GIR.Counting.GenericExpansion",
+          "duration_ms": 797,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:23.7708745Z"
+        },
+        {
+          "module": "GIR.Algebra.OwnershipPartition",
+          "duration_ms": 755,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:24.5261017Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTScheduledResource",
+          "duration_ms": 28950,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:33.0104285Z"
+        },
+        {
+          "module": "GIR.Contract.Specification",
+          "duration_ms": 986,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:34.0056603Z"
+        },
+        {
+          "module": "GIR.Counting.MarkedExpansion",
+          "duration_ms": 873,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:34.8792735Z"
+        },
+        {
+          "module": "GIR.Counting.DegreeAccounting",
+          "duration_ms": 867,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:35.7467565Z"
+        },
+        {
+          "module": "GIR.Contract.Encoding",
+          "duration_ms": 7288,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:43.0358444Z"
+        },
+        {
+          "module": "GIR.Counting.GenericLocality",
+          "duration_ms": 799,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:43.8354074Z"
+        },
+        {
+          "module": "GIR.Counting.RemoteFactorRegrouping",
+          "duration_ms": 845,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:44.6810487Z"
+        },
+        {
+          "module": "GIRTests.PolyTWitnessMultiply",
+          "duration_ms": 20769,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:45.2952342Z"
+        },
+        {
+          "module": "GIRHostSize",
+          "duration_ms": 1583,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:46.2648582Z"
+        },
+        {
+          "module": "GIR.Geography.SchemeCorrespondence",
+          "duration_ms": 1001,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:46.2963667Z"
+        },
+        {
+          "module": "GIR.Counting.AssignmentMultiplicity",
+          "duration_ms": 820,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:47.0849359Z"
+        },
+        {
+          "module": "GIRHostTerminal",
+          "duration_ms": 1437,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:47.7332790Z"
+        },
+        {
+          "module": "GIR.Counting.FactorOrder",
+          "duration_ms": 929,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:48.0143206Z"
+        },
+        {
+          "module": "GIR.Counting.GlobalContraction",
+          "duration_ms": 894,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:48.6276080Z"
+        },
+        {
+          "module": "GIRHostResult",
+          "duration_ms": 1691,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:50.3188368Z"
+        },
+        {
+          "module": "GIR.Geography.FiniteLocality",
+          "duration_ms": 2991,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:51.0059650Z"
+        },
+        {
+          "module": "GIR.Counting.ClusterFactorOrder",
+          "duration_ms": 771,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:51.0905267Z"
+        },
+        {
+          "module": "GIR.Counting.WholeInputExpansion",
+          "duration_ms": 802,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:51.8930649Z"
+        },
+        {
+          "module": "GIR.Counting.GlobalMarkedExpansion",
+          "duration_ms": 842,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:52.7352047Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTUniformHost",
+          "duration_ms": 1807,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:52.8131746Z"
+        },
+        {
+          "module": "GIR.Counting.SelectionTruncation",
+          "duration_ms": 704,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:53.5170795Z"
+        },
+        {
+          "module": "GIR.Counting.AdviceElimination",
+          "duration_ms": 829,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:54.3479482Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionInjection",
+          "duration_ms": 2000,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:54.7359138Z"
+        },
+        {
+          "module": "GIR.Geography.AdviceEnumeration",
+          "duration_ms": 839,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:41:55.1867605Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ETHInput",
+          "duration_ms": 9859,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:05.0462269Z"
+        },
+        {
+          "module": "GIR.Geography.AdviceLocality",
+          "duration_ms": 960,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:06.0067062Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.Acceptance",
+          "duration_ms": 1467,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:07.4736568Z"
+        },
+        {
+          "module": "GIR.Geography.SplitAdvice",
+          "duration_ms": 815,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:08.2890400Z"
+        },
+        {
+          "module": "GIRTests.PolyTWitnessSigned",
+          "duration_ms": 13822,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:08.5582653Z"
+        },
+        {
+          "module": "GIR.Counting.CoefficientSum",
+          "duration_ms": 903,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:09.1926453Z"
+        },
+        {
+          "module": "GIR.Geography.SplitAdviceSoundness",
+          "duration_ms": 1404,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:09.9629450Z"
+        },
+        {
+          "module": "GIR.Counting.AxisIndependentPolynomial",
+          "duration_ms": 790,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:09.9842893Z"
+        },
+        {
+          "module": "GIR.Geography.AdviceMultiplicity",
+          "duration_ms": 707,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:10.6902662Z"
+        },
+        {
+          "module": "GIR.Counting.FunctionalContract",
+          "duration_ms": 702,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:11.3930361Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionLoopInjection",
+          "duration_ms": 1726,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:11.6889764Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTWordOutput",
+          "duration_ms": 1859,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:13.5486175Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.RawCounter",
+          "duration_ms": 2682,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:14.0750636Z"
+        },
+        {
+          "module": "GIR.Geography.SignedIncidence",
+          "duration_ms": 913,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:14.4614766Z"
+        },
+        {
+          "module": "GIR.Counting.ModelCountEquality",
+          "duration_ms": 892,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:14.9670016Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.BooleanStackLowering",
+          "duration_ms": 1303,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:16.2702466Z"
+        },
+        {
+          "module": "GIR.SAT.Sparsification.Density",
+          "duration_ms": 1974,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:16.4360620Z"
+        },
+        {
+          "module": "GIR.Geography.Certification",
+          "duration_ms": 722,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:16.9926220Z"
+        },
+        {
+          "module": "GIR.SAT.Sparsification.TerminalRows",
+          "duration_ms": 340,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:17.3330665Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionTraversalInjection",
+          "duration_ms": 1713,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:18.1497302Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTConcreteLeafResources",
+          "duration_ms": 1738,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:19.0719146Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ContractAnswer",
+          "duration_ms": 1515,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:19.6649344Z"
+        },
+        {
+          "module": "GIR.SAT.Sparsification.TerminalAdmission",
+          "duration_ms": 809,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:19.8817107Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ContractMachine",
+          "duration_ms": 1643,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:21.3082026Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ContractGIRBridge",
+          "duration_ms": 1669,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:21.5512098Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionContractionInjection",
+          "duration_ms": 1906,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:23.4577815Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTDFSResources",
+          "duration_ms": 2256,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:23.5645764Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.LabelCode",
+          "duration_ms": 1321,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:24.7787876Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTFrozenLowering",
+          "duration_ms": 1406,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:24.9710591Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTContractCounter",
+          "duration_ms": 1905,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:26.6837142Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionDimensionInjection",
+          "duration_ms": 1770,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:26.7418446Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.NumberedPolyTWitness",
+          "duration_ms": 1556,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:28.2396464Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.PolyTFinalTheorem",
+          "duration_ms": 1604,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:28.3460856Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionTraceWorkspace",
+          "duration_ms": 1586,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:29.8259988Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ConstructiveHost",
+          "duration_ms": 3681,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:32.0271620Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionSparseCapacity",
+          "duration_ms": 2588,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:32.4145635Z"
+        },
+        {
+          "module": "GIR.Complexity.Asymptotics.ETHRate",
+          "duration_ms": 2096,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:34.1229334Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionLeafUniform",
+          "duration_ms": 1872,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:34.2864484Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ETHCorollary",
+          "duration_ms": 1959,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:36.0821289Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionDFSUniform",
+          "duration_ms": 1862,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:36.1492209Z"
+        },
+        {
+          "module": "GIRTests.Contract.Orientation",
+          "duration_ms": 954,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:37.1030330Z"
+        },
+        {
+          "module": "GIR",
+          "duration_ms": 1540,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:37.6229415Z"
+        },
+        {
+          "module": "GIRTests.PolyTContractionCompiler",
+          "duration_ms": 1583,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:38.6867798Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.CompiledStackSpace",
+          "duration_ms": 1744,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:39.3672203Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ConventionalETH",
+          "duration_ms": 1824,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:40.5111859Z"
+        },
+        {
+          "module": "GIRTests.PolyTDenseTraversal",
+          "duration_ms": 1500,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:40.8675809Z"
+        },
+        {
+          "module": "GIR.Algebra.OwnershipInterpretation",
+          "duration_ms": 805,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:41.6732848Z"
+        },
+        {
+          "module": "GIRTests.ContractNumbering",
+          "duration_ms": 1335,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:41.8467417Z"
+        },
+        {
+          "module": "GIRTests.PolyTAssignmentCompiler",
+          "duration_ms": 1563,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:43.2364193Z"
+        },
+        {
+          "module": "GIRTests.PolyTPreparedResource",
+          "duration_ms": 1691,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:43.5377089Z"
+        },
+        {
+          "module": "GIR.Complexity.Composition.ExecutionFinalInjection",
+          "duration_ms": 1772,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:45.0085037Z"
+        },
+        {
+          "module": "GIRTests.Contract.Counter",
+          "duration_ms": 1548,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:45.0863478Z"
+        },
+        {
+          "module": "GIR.Counting.ZeroCap",
+          "duration_ms": 821,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:45.8303213Z"
+        },
+        {
+          "module": "ToTuring.Lib.Table",
+          "duration_ms": 1058,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:46.1443633Z"
+        },
+        {
+          "module": "GIRTests.PolyTLeafReduction",
+          "duration_ms": 1499,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:47.3295132Z"
+        },
+        {
+          "module": "GIRTests.UniformResources",
+          "duration_ms": 1531,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:47.6757334Z"
+        },
+        {
+          "module": "OAI.Algorithms.SubexponentialSAT.ExecQuantitativeSparsify",
+          "duration_ms": 948,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:48.6241719Z"
+        },
+        {
+          "module": "GIRTests.LabelCode",
+          "duration_ms": 1984,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:49.3140100Z"
+        },
+        {
+          "module": "GIRTests.GenericCorrectness",
+          "duration_ms": 885,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:49.5093473Z"
+        },
+        {
+          "module": "GIRTests.CNF",
+          "duration_ms": 739,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:50.0537164Z"
+        },
+        {
+          "module": "GIRTests.Contract.Checks",
+          "duration_ms": 975,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:50.4850270Z"
+        },
+        {
+          "module": "GIR.Counting.OwnershipQuotient",
+          "duration_ms": 904,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:51.3890081Z"
+        },
+        {
+          "module": "GIRTests.PublicRoot",
+          "duration_ms": 1524,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:51.5783722Z"
+        },
+        {
+          "module": "GIRTests.Geographic",
+          "duration_ms": 808,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:52.1972457Z"
+        },
+        {
+          "module": "GIRTests.AbstractScheme",
+          "duration_ms": 780,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:52.3583512Z"
+        },
+        {
+          "module": "GIR.Counting.ZeroCapScalar",
+          "duration_ms": 767,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:52.9641354Z"
+        },
+        {
+          "module": "GIRTests.Algebra",
+          "duration_ms": 740,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:53.0987401Z"
+        },
+        {
+          "module": "GIRTests.Geography",
+          "duration_ms": 711,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:53.6754177Z"
+        },
+        {
+          "module": "GIRTests.Scheme",
+          "duration_ms": 720,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:53.8187839Z"
+        },
+        {
+          "module": "GIRTests.DeferredFragment",
+          "duration_ms": 1230,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:54.9059930Z"
+        },
+        {
+          "module": "AnthropicProbe",
+          "duration_ms": 1505,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:55.3236781Z"
+        },
+        {
+          "module": "OAI",
+          "duration_ms": 1245,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:56.1513701Z"
+        },
+        {
+          "module": "GIRTests",
+          "duration_ms": 1487,
+          "memory_mib": null,
+          "observed_at": "2026-12-14T16:42:56.8107079Z"
+        }
+      ]
+    }
+  ]
+}

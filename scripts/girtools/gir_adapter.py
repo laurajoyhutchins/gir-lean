@@ -22,6 +22,11 @@ class GIRAdapter:
     def replay_jobs(self):
         return replay_jobs()
 
+    telemetry_seed = ROOT / "scripts/telemetry/history.json"
+
+    def memory_reserve_mib(self):
+        return get("replay", "memory_reserve_mib")
+
     def history_limit(self, fresh, standalone):
         return get("replay", "incremental_history_limit"
                    if not fresh and os.environ.get("GITHUB_ACTIONS") == "true"
