@@ -32,6 +32,8 @@ class InventoryTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for name, source in {
+                "lake-manifest.json": "{}",
+                "lakefile.lean": """import Lake\nopen Lake DSL\npackage fixture\nlean_lib GIR where\n  leanOptions := #[⟨`warningAsError, true⟩]\nlean_lib GIRTests where\n  leanOptions := #[⟨`warningAsError, true⟩]\nlean_lib OAI where\n  srcDir := "vendor"\n  leanOptions := #[⟨`autoImplicit, false⟩]\n""",
                 "GIR.lean": "import GIR.Core\n",
                 "GIR/Core.lean": "",
                 "GIRTests.lean": "import GIR\nimport GIR.Supplement\n",
