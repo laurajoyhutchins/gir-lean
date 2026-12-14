@@ -8,8 +8,26 @@ from .replay import main as verify
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd())
-    parser.add_argument("mode", choices=("incremental", "full", "watch", "status", "explain", "consolidation"))
+    parser.add_argument("mode", choices=("incremental", "full", "watch", "status", "explain", "consolidation", "catalog"))
     args, rest = parser.parse_known_args()
+    if args.mode == "catalog":
+        from .input_manifest import InputManifest
+        from .inspection import collect
+        from .declaration_store import ingest
+        options = argparse.ArgumentParser(prog="lean-verify catalog")
+        options.add_argument("--out", type=Path, required=True)
+        parsed = options.parse_args(rest)
+        root = args.root.resolve()
+        out = parsed.out.resolve()
+        if out.is_relative_to(root) and not out.is_relative_to(root / ".lake"):
+            options.error("Place the advisory database outside the project or under .lake")
+        manifest = InputManifest.capture(root)
+        modules = GenericAdapter(root).project(manifest).qualification_modules()
+        rows = collect(root, modules, "catalog")
+        manifest.validate_current()
+        out.parent.mkdir(parents=True, exist_ok=True)
+        print(ingest(out, modules, rows, source_key=manifest.source_key, tool_key=manifest.tool_key))
+        return
     if args.mode == "consolidation":
         import json
         from .input_manifest import InputManifest
