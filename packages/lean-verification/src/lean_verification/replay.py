@@ -99,6 +99,37 @@ def isolated_env(out, external_path, checked_paths):
     return env
 
 
+def native_replay(cache, project, graph, out, env, jobs, durations):
+    """One native scheduler owns fresh module execution and artifact restore."""
+    rows = []
+    for name, deps in graph.items():
+        mod = project.modules[name]
+        row = dict(key=name, deps=deps, weight=max(1, round(1000 * durations.get(name, 1))))
+        if name in cache.missing:
+            row.update(mode="fresh", source=str(mod.path), source_root=str(mod.source_root),
+                       options=list(mod.options), target=str(out / (name.replace(".", "/") + ".olean")))
+        else:
+            stem = name.rsplit(".", 1)[-1]
+            allowed = [stem + ext for ext in (".olean", ".olean.private", ".olean.server", ".ir", ".ir.sig")]
+            # Job key is its graph name; the receipt uses a distinct digest.
+            row.update(mode="restore", bank=str(cache.origins[name]), receipt_key=cache.keys[name],
+                       kind="module", name=name, required=[stem + ".olean"], allowed=allowed,
+                       files=cache.receipts[name], destination=str((out / name.replace(".", "/")).parent))
+        rows.append(row)
+    result = subprocess.run([str(cache.bank.native)],
+                            input=json.dumps(dict(operation="replay", workers=jobs, jobs=rows)) + "\n",
+                            text=True, env=env, stdout=subprocess.PIPE)
+    result.check_returncode()
+    completed = json.loads(result.stdout)
+    if len(completed) != len(graph) or set(completed) != set(graph):
+        raise RuntimeError("native replay returned incomplete coverage")
+    known = set()
+    for name in completed:
+        if not set(graph[name]) <= known:
+            raise RuntimeError("native replay returned invalid dependency ordering")
+        known.add(name)
+
+
 def main(*, fresh=False, standalone=False, adapter=None, argv=None):
     if adapter is None:
         from .generic_adapter import GenericAdapter
@@ -229,7 +260,10 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
 
         print(f"Replaying {len(graph)} modules with {jobs} workers", flush=True)
         print(f"Loaded {len(durations)} Lake timing estimates", flush=True)
-        replay_graph(graph, check, jobs, durations)
+        if cache.bank.native is not None:
+            native_replay(cache, project, graph, out, env, jobs, durations)
+        else:
+            replay_graph(graph, check, jobs, durations)
         for name in order:
             deps = [keys[d] for d in graph[name]]
             deps += [external_nodes[d] for d in modules[name].imports if d in external_nodes]

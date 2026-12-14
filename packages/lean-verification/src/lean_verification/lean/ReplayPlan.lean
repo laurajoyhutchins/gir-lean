@@ -389,6 +389,138 @@ def restoreEvidence (req : EvidenceRequest) (expected : Json)
     unless (← fileDigest dest) == hash do
       throw (IO.userError "replay artifact changed during restore")
 
+/-! Bounded native replay scheduler. Each job is either a fresh kernel
+process or a checked artifact restore. No dependent is released before all
+its prerequisites complete successfully. -/
+
+structure ReplayJob where
+  step : Step
+  weight : Nat
+  action : IO String
+
+def readyJob (known : List String) (step : Step) : Bool :=
+  step.2.all (fun d => decide (d ∈ known))
+
+theorem readyJob_correct (known : List String) (s : Step) :
+    readyJob known s = true ↔ ∀ d ∈ s.2, d ∈ known := by
+  simp [readyJob, List.all_eq_true]
+
+private def badOutput (output : String) : Bool :=
+  let containsText := fun (needle : String) => (output.splitOn needle).length > 1
+  containsText "sorryAx" || containsText "PANIC" || containsText "invalid index" ||
+    (output.splitOn "\n").any (fun line =>
+      (line.splitOn "declaration uses").length > 1 && (line.splitOn "sorry").length > 1)
+
+private def freshReplay (j : Json) : IO String := do
+  let source ← field j "source"
+  let sourceRoot ← field j "source_root"
+  let options ← checked (readList j "options")
+  let target : System.FilePath := ⟨← field j "target"⟩
+  if let some parent := target.parent then IO.FS.createDirAll parent
+  let result ← IO.Process.output {
+    cmd := "lean"
+    args := (#["--root=" ++ sourceRoot] ++ options.toArray ++ #["-o", target.toString, source]) }
+  let output := result.stdout ++ result.stderr
+  unless result.exitCode == 0 && !badOutput output do
+    throw (IO.userError s!"fresh kernel replay failed: {source}\n{output}")
+  requireType target .file
+  return output
+
+private def readReplayJob (j : Json) : IO ReplayJob := do
+  let key ← field j "key"
+  let deps ← checked (readList j "deps")
+  let weight ← checked ((j.getObjVal? "weight").bind Json.getNat?)
+  let mode ← field j "mode"
+  let action : IO String ← match mode with
+    | "fresh" => pure (freshReplay j)
+    | "restore" => do
+      let req ← readEvidenceRequest (Json.mkObj
+        (("key", toJson (← field j "receipt_key")) ::
+          (← checked j.getObj?).toList.filter (fun p => p.1 != "key")))
+      let files ← checked (j.getObjVal? "files")
+      let destination : System.FilePath := ⟨← field j "destination"⟩
+      pure (do
+        restoreEvidence req files destination
+        return "")
+    | _ => throw (IO.userError "unknown replay job mode")
+  return ⟨(key, deps), weight, action⟩
+
+private abbrev RunningJob := Task (Except IO.Error (String × String))
+
+private def drainJobs (running : List RunningJob) : IO Unit := do
+  for t in running do
+    let _ ← IO.wait t
+
+/-- Longest downstream path using the observed weights. This affects only
+priority, never eligibility or qualification. -/
+private def prioritized (jobs : List ReplayJob) (order : List Step) : List ReplayJob := Id.run do
+  let table := Std.HashMap.ofList (jobs.map fun j => (j.step.1, j))
+  let mut tails : Std.HashMap String Nat := {}
+  let mut scores : Std.HashMap String Nat := {}
+  for step in order.reverse do
+    if let some job := table[step.1]? then
+      let score := job.weight + tails.getD step.1 0
+      scores := scores.insert step.1 score
+      for dep in step.2 do
+        tails := tails.insert dep (max (tails.getD dep 0) score)
+  return jobs.mergeSort fun a b =>
+    let x := scores.getD a.step.1 0
+    let y := scores.getD b.step.1 0
+    if x == y then a.step.1 ≤ b.step.1 else x ≥ y
+
+/-- Wait for a finished job, then observe all other already finished jobs.
+On failure, drain outstanding work and never dispatch a new dependent. -/
+private def awaitJobs (running : List RunningJob) :
+    IO (List (String × String) × List RunningJob) := do
+  match running with
+  | [] => throw (IO.userError "replay scheduler stalled")
+  | t :: ts =>
+    let (first, rest) ← IO.waitAny' (t :: ts)
+    let mut completed := [first]
+    let mut active := []
+    for task in rest do
+      if ← IO.hasFinished task then
+        completed := (← IO.wait task) :: completed
+      else
+        active := task :: active
+    let mut successful := []
+    for result in completed do
+      match result with
+      | .ok v => successful := v :: successful
+      | .error e =>
+        drainJobs active
+        throw e
+    return (successful, active)
+
+def runReplay (jobs : List ReplayJob) (limit : Nat) : IO (List String) := do
+  if limit == 0 then throw (IO.userError "replay worker count must be positive")
+  let order ← checked (topological (jobs.map (·.step)))
+  let mut pending := prioritized jobs order
+  let mut running : List RunningJob := []
+  let mut known : List String := []
+  while !pending.isEmpty || !running.isEmpty do
+    while running.length < limit do
+      let some job := pending.find? (fun j => readyJob known j.step) | break
+      pending := pending.filter (fun j => j.step.1 != job.step.1)
+      IO.eprintln s!"Starting native replay: {job.step.1}"
+      let task ← IO.asTask (do
+        let log ← job.action
+        return (job.step.1, log)) Task.Priority.dedicated
+      running := task :: running
+    let (completed, active) ← awaitJobs running
+    running := active
+    for (name, log) in completed do
+      if !log.isEmpty then IO.eprintln log
+      IO.eprintln s!"Completed native replay: {name}"
+      known := name :: known
+  let completed := known.reverse
+  let byName := Std.HashMap.ofList order
+  let steps := completed.map fun n => (n, byName.getD n [])
+  unless checkOrder [] steps && completed.length == order.length do
+    throw (IO.userError "invalid completed replay trace")
+  return completed
+
+
 def dispatchIO (j : Json) : IO Json := do
   let op := (j.getObjVal? "operation").bind Json.getStr?
   match op with
@@ -407,6 +539,11 @@ def dispatchIO (j : Json) : IO Json := do
     restoreEvidence (← readEvidenceRequest j)
       (← checked (j.getObjVal? "files")) ⟨← field j "destination"⟩
     return toJson true
+  | .ok "replay" =>
+    let rows ← checked ((j.getObjVal? "jobs").bind Json.getArr?)
+    let jobs ← rows.toList.mapM readReplayJob
+    let workers ← checked ((j.getObjVal? "workers").bind Json.getNat?)
+    return toJson (← runReplay jobs workers)
   | .ok "hash" => return toJson (← fileDigest ⟨← field j "path"⟩)
   | _ => checked (dispatch j)
 

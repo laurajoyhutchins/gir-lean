@@ -62,3 +62,15 @@ The executable digest is included in the captured verification context.
 The generic end-to-end fixture now exercises this backend in CI; the
 reference tests continue to exercise Python. Native execution is opt-in
 until performance and full integration are qualified.
+
+### Native scheduler and kernel execution
+
+The opt-in native backend now executes the entire local module DAG in one
+call. It uses bounded Lean IO tasks, longest downstream path priority,
+and waits for verified prerequisites before dispatch. Fresh jobs run the
+actual Lean compiler in the isolated search environment; reuse jobs restore
+and rehash exact evidence. A failed job drains outstanding tasks and prevents
+new dispatch. The completed trace is checked again before returning to the
+host. The host continues to own source capture, external preparation, auxiliary
+obligations, and transaction publication. The scheduler's eligibility predicate
+is proved correct; the complete asynchronous runtime is not formally verified.

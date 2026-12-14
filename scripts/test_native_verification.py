@@ -35,6 +35,42 @@ def trace(graph):
 
 
 class NativeCore(unittest.TestCase):
+    def test_native_scheduler_actual_lean(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "src"
+            out = root / "out"
+            src.mkdir()
+            out.mkdir()
+            (src / "A.lean").write_text("def a : Nat := 2\n")
+            (src / "B.lean").write_text("import A\ntheorem b : a = 2 := rfl\n")
+            (src / "C.lean").write_text("def c : Nat := 3\n")
+            def job(name, deps):
+                return dict(key=name, deps=deps, weight=1000, mode="fresh",
+                            source=str(src / (name + ".lean")), source_root=str(src),
+                            options=["-DwarningAsError=true"],
+                            target=str(out / (name + ".olean")))
+            rows = [job("B", ["A"]), job("C", []), job("A", [])]
+            with patch.dict(os.environ, {"LEAN_PATH": str(out)}):
+                done = call(dict(operation="replay", workers=2, jobs=rows))
+                self.assertEqual(set(done), {"A", "B", "C"})
+                self.assertLess(done.index("A"), done.index("B"))
+                self.assertTrue(all((out / (name + ".olean")).is_file() for name in done))
+                # A failed prerequisite cannot release its consumer.
+                for f in out.iterdir():
+                    f.unlink()
+                (src / "A.lean").write_text("theorem bad : False := by trivial\n")
+                call(dict(operation="replay", workers=2, jobs=rows), ok=False)
+                self.assertFalse((out / "B.olean").exists())
+                # Even a successful Lean process with an admission is rejected.
+                (src / "A.lean").write_text("theorem bad : False := by sorry\n")
+                rows[-1]["options"] = []
+                call(dict(operation="replay", workers=1, jobs=rows), ok=False)
+                self.assertFalse((out / "B.olean").exists())
+                call(dict(operation="replay", workers=0, jobs=rows), ok=False)
+                rows[-1]["deps"] = ["B"]
+                call(dict(operation="replay", workers=2, jobs=rows), ok=False)
+
     def test_native_evidence_roundtrip(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
