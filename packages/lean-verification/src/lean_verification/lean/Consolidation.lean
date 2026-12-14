@@ -146,6 +146,8 @@ def discoverConsolidation (modules : Array Name) (propose : Bool := false) : Com
   let mut exact : Std.HashMap ConsolidationKey (Array Name) := {}
   let mut shapes : Std.HashMap ConsolidationKey (Array Name) := {}
   let mut exactKeys : Std.HashMap Name ConsolidationKey := {}
+  let mut shapeKeys : Std.HashMap Name ConsolidationKey := {}
+  let mut clusters : Std.HashMap LeanVerification.AntiUnify.ClusterKey (Array Name) := {}
   let mut incoming : Std.HashMap Name Nat := {}
   let mut eligible := 0
   for n in names do
@@ -165,10 +167,18 @@ def discoverConsolidation (modules : Array Name) (propose : Bool := false) : Com
     exactKeys := exactKeys.insert n key
     let shape := consolidationKey localNames true c body
     shapes := insertConsolidation shapes shape n
+    shapeKeys := shapeKeys.insert n shape
+    if exactReusable c then
+      if let some v := c.value? true then
+        if let some ck := LeanVerification.AntiUnify.clusterKey key.1 key.2.1 v then
+          clusters := clusters.insert ck ((clusters.get? ck).getD #[] |>.push n)
   let exactGroups := exact.toArray.map Prod.snd |>.filter (fun g => g.size > 1)
   -- Do not duplicate an exact group in the weaker report.
   let shapeGroups := shapes.toArray.map Prod.snd |>.filter (fun g =>
     g.size > 1 && g.any (fun n => exactKeys.get? n != exactKeys.get? g[0]!))
+  let buckets := clusters.toArray.map Prod.snd |>.filter (fun g => g.size > 1)
+  let applicationGroups := (buckets.flatMap LeanVerification.AntiUnify.clusterWindows).filter fun g =>
+    g.any (fun n => shapeKeys.get? n != shapeKeys.get? g[0]!)
   IO.println (Json.mkObj [
     ("kind", toJson "consolidation-report"),
     ("advisory", toJson true), ("propose", toJson propose),
@@ -176,8 +186,11 @@ def discoverConsolidation (modules : Array Name) (propose : Bool := false) : Com
     ("visibleDeclarations", toJson names.size),
     ("eligibleDeclarations", toJson eligible),
     ("exactGroups", toJson exactGroups.size),
-    ("shapeGroups", toJson shapeGroups.size)]).compress
+    ("shapeGroups", toJson shapeGroups.size),
+    ("applicationGroups", toJson applicationGroups.size),
+    ("oversizedApplicationBuckets", toJson (buckets.filter (fun g => g.size > 8)).size)]).compress
   emitConsolidation env incoming "structural-match" exactGroups propose
   emitConsolidation env incoming "local-constant-shape" shapeGroups propose
+  emitConsolidation env incoming "typed-application" applicationGroups propose
 
 end GIRInspect
