@@ -33,8 +33,8 @@ theorem budgetStep_bounds (budget : Nat → Nat) (L : Nat) (p : Nat × Nat)
   dsimp only at hp ⊢
   split
   · rename_i h
-    dsimp only
-    split <;> dsimp only <;> omega
+    try dsimp only
+    split <;> (try dsimp only) <;> omega
   · omega
 
 theorem budgetFold_bounds (budget : Nat → Nat) (L : Nat) (xs : List Unit)
@@ -65,7 +65,7 @@ theorem budgetStep_bracket (budget : Nat → Nat) (hmono : Monotone budget)
   dsimp only at hlt hhi hlo hmax ⊢
   split
   · rename_i hgap
-    dsimp only
+    try dsimp only
     split
     · rename_i hm
       exact ⟨by omega,hhi,Or.inr hm,hmax⟩
@@ -88,8 +88,8 @@ theorem budgetStep_width (budget : Nat → Nat) (L r : Nat) (p : Nat × Nat)
   unfold budgetStep
   dsimp only at hp hw ⊢
   split
-  · dsimp only
-    split <;> dsimp only <;> omega
+  · try dsimp only
+    split <;> (try dsimp only) <;> omega
   · omega
 
 theorem budgetRounds_spec (budget : Nat → Nat) (hmono : Monotone budget)

@@ -377,6 +377,9 @@ theorem place_peak_bound (g k n : Nat) (rows : List (List Nat)) (hg : 0 < g)
       simp at hh
       exact Nat.le_trans List.countP_le_length (by rw [pred_type_length]; exact hh.1.1))
   dsimp only at h ⊢
+  have hgval : (place g k n rows).g = g := rfl
+  have hkval : (place g k n rows).k = k := rfl
+  simp only [hgval,hkval] at h ⊢
   simpa only [Nat.mul_assoc,Nat.mul_comm,Nat.mul_left_comm] using h
 
 example : (edges [[0,1],[1,0]]).countP (fun e => e.2 == 0) = 2 := by decide

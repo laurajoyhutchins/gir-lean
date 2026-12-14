@@ -100,6 +100,8 @@ class ComplexityPolicyTests(unittest.TestCase):
         self.assertEqual(profile["asymptotic_upper_rate"]["selector"], "monotone binary search")
         self.assertEqual(profile["asymptotic_upper_rate"]["budget_formula"],
                          "4+8*universalK(4*s^5)*(log2(s^5)+1)")
+        self.assertEqual(profile["asymptotic_upper_rate"]["retrieval_width"],
+                         "k(q,t)=2*q^2*t; t=14+7*(log2(q)+1); q=4*s^5")
         self.assertEqual(profile["asymptotic_upper_rate"]["input_size_order"],
                          "O((log log n)^(6/5) / (log n)^(1/10))")
         self.assertEqual(profile["asymptotic_upper_rate"]["dominant_upper_envelope_components"],

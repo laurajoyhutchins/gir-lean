@@ -234,12 +234,7 @@ theorem scheduled_support (a b g n : Nat) (f : GIR.CNF.Formula) (hp : 0 < a)
   have hb : 0 < b := by omega
   have hk : 0 < par.k := by
     change 0 < universalK (4*b)
-    unfold universalK
-    apply Nat.mul_pos (by omega)
-    apply Nat.mul_pos (by decide)
-    apply Nat.mul_pos (by omega)
-    apply Nat.mul_pos (by decide)
-    omega
+    exact universalK_pos _ (by omega)
   change supportOK (prepare (place g par.k n (f.map (List.map Prod.fst))) par.d f) (3*a*n/b) = true
   apply support_admitted par g n _ f hg hk (by omega) hv
   let u := 2*par.k
@@ -266,17 +261,17 @@ theorem threshold_covers_rounding (a b g n : Nat) (ha : 0 < a) (hb : 0 < b)
   let k := universalK (4*b)
   have hk : b ≤ k := by
     change b ≤ universalK (4*b)
-    unfold universalK
+    unfold universalK widthForDoublings retrievalDoublings
     apply Nat.le_trans (show b ≤ 4*b by omega)
     exact Nat.le_mul_of_pos_right _ (Nat.mul_pos (by decide)
-      (Nat.mul_pos (by omega) (Nat.mul_pos (by decide) (by omega))))
+      (Nat.mul_pos (by omega) (by omega)))
   have hp : k ≤ g^(2*k) := by
     have h1 : k ≤ 2^(2*k) := Nat.le_trans (Nat.le_of_lt (Nat.lt_two_pow_self (n := k)))
       (Nat.pow_le_pow_right (by decide : 0 < 2) (by omega))
     exact Nat.le_trans h1 (Nat.pow_le_pow_left hg _)
   have hC : g^(2*k) ≤ n := by
     unfold paddingThreshold at hn
-    change 3*g^(2*k)+3*(g^(2*k))^2*(1+g^(2*k)+(g^(2*k))^2+(g^(2*k))^3)+
+    change 3*g^(2*k)+3*(g^(2*k))^2*(1+2*g^(2*k)+3*(g^(2*k))^2)+
       (g^(2*k))^2*databaseSizeRun k ≤ n at hn
     omega
   have h3 : 1 ≤ 3*a := by omega
