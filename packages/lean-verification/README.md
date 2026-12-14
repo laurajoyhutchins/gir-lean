@@ -259,3 +259,34 @@ environment; the command does not build or independently qualify its objects.
 Before removing a declaration, verify a typed replacement, migrate its users
 and attributes as needed, and run targeted compilation of affected modules.
 No report may authorize acceptance or deletion by itself.
+
+
+### Typed proposals
+
+Opt in to restricted typed anti-unification after the current project is built:
+
+```sh
+lean-verify --root /path/to/project consolidation --typed --out proposals.json
+python scripts/verify.py consolidation --typed --out proposals.json
+```
+
+For each discovered shape group of safe monomorphic definitions, the inspector
+abstracts only the constants that vary across group members. Each varying
+constant must be monomorphic and have a common elaborated type; dependent
+slot types are currently rejected. The inspector constructs a common
+definition and checks it, and an equality by reflexivity for every original
+definition specialized at its own arguments, in a disposable environment
+using Lean's kernel. The probe declarations do not enter the project.
+
+The report includes the proposed type and value, ordered parameter and
+specialization lists, a status, and estimated expression-tree body node
+savings. Savings charge for the shared body and retaining thin wrappers
+for all originals; negative savings expose abstractions that merely add
+indirection. This is a structural metric, not compiler runtime, proof
+checking time, encoded size or source line count. Unsupported or
+kernel-rejected groups report `not-verified`, not equivalence.
+
+This first pass does not generalize arbitrary subterms, dependent or
+universe-polymorphic parameters, or theorem proof bodies. Even a
+kernel-checked candidate requires source migration, import/attribute and
+computability review, and affected-module compilation before deletion.
