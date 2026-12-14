@@ -1,5 +1,6 @@
 import GIR.Counting.GenericLocality
 import GIR.Scheme.FunctionalContract
+import GIR.Foundations.FiniteEnumeration
 
 open GIR.Scheme
 
@@ -179,32 +180,19 @@ theorem split_joinedWord (s : Scheme I H) (axis : Nat) (bs : List Mask)
     ← getElem!_pos bs c hc']
   exact schemeSplit_join s axis c (fun c => bs[c]!) (assignmentChoices_word s axis bs hb c hcolor)
 
-private theorem nodup_map_inj (xs : List α) (f : α → β) (hn : xs.Nodup)
-    (hi : ∀ x ∈ xs, ∀ y ∈ xs, f x = f y → x = y) : (xs.map f).Nodup := by
-  rw [List.nodup_iff_pairwise_ne, List.pairwise_map]
-  apply List.Pairwise.imp_of_mem _ (List.nodup_iff_pairwise_ne.mp hn)
-  intro a b ha hb hab he
-  exact hab (hi a ha b hb he)
-
 theorem joinedWords_nodup (s : Scheme I H) (axis : Nat) :
-    ((assignmentChoices s axis).map (joinedWord s axis)).Nodup := by
-  apply nodup_map_inj _ _ (assignmentChoices_nodup s axis)
-  intro a ha b hb he
-  have h := congrArg (splitWord s axis) he
-  rw [split_joinedWord s axis a ha,split_joinedWord s axis b hb] at h
-  exact h
+    ((assignmentChoices s axis).map (joinedWord s axis)).Nodup :=
+  GIR.map_nodup_of_leftInverseOn _ _ (splitWord s axis)
+    (assignmentChoices_nodup s axis) (split_joinedWord s axis)
 
 theorem joinedWords_mem (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula) (h : SchemeValid s n cap f)
     (axis : Nat) (ha : axis < s.width) (w : Mask) :
     w ∈ (assignmentChoices s axis).map (joinedWord s axis) ↔
-      w ∈ words s.variables.length := by
-  constructor
-  · intro hw
-    obtain ⟨bs,_,rfl⟩ := List.mem_map.mp hw
-    exact joinedWord_mem s axis bs
-  · intro hw
-    exact List.mem_map.mpr ⟨splitWord s axis w,splitWord_mem s axis w,
-      joined_splitWord s n cap f h axis ha w hw⟩
+      w ∈ words s.variables.length :=
+  GIR.mem_map_iff_of_rightInverseOn _ _ _ (splitWord s axis)
+    (fun bs _ => joinedWord_mem s axis bs)
+    (fun v _ => splitWord_mem s axis v)
+    (joined_splitWord s n cap f h axis ha) w
 
 /-- Full enumeration equivalence, not just an equality of cardinalities.
     Every global word occurs exactly once in the joined tuple list. -/
