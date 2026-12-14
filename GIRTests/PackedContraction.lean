@@ -46,3 +46,7 @@ def run : IO Unit := do
   IO.println s!"PASS: {leaves} complete contractions, {counts} complete scheme counts, {nonfirst} nonzero non-first-axis leaves"
 
 end GIRTests.PackedContraction
+
+-- The packed backend shares the same fixed-width semantic product.
+#check GIR.Algebra.PackedInteger.packedQuotientMul_fixed
+#check GIR.Algebra.ownerEq_iff_projection

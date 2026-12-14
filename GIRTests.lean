@@ -44,3 +44,6 @@ import GIRTests.PackedContraction
 import GIRTests.PackedScatter
 import GIRTests.PackedBlocks
 import GIR.Complexity.Polynomial.PolyTRows
+
+-- Canonical fixed-width ownership interpretation.
+import GIR.Algebra.OwnershipProjection

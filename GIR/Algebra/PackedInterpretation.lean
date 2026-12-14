@@ -56,29 +56,7 @@ private theorem key_unrank (c a : Nat) (e : Exponent) (he : QuotientKey c a e) :
 private theorem projected_keys (c a : Nat) (p : Poly) :
     ∀ t ∈ projectKeys c a p, QuotientKey c a t.1 := by
   intro t ht
-  obtain ⟨u,_,hu⟩ := List.mem_filterMap.mp ht
-  rcases u with ⟨e,v⟩
-  cases h : project c a e with
-  | none => simp [h] at hu
-  | some k =>
-    simp [h] at hu
-    subst t
-    exact project_key c a e k h
-
-private theorem projectKeys_observe (c a : Nat) (w : Exponent → Int) (p : Poly) :
-    observe (liftWeight c a w) (projectKeys c a p) = observe (liftWeight c a w) p := by
-  induction p with
-  | nil => rfl
-  | cons t p ih =>
-    rcases t with ⟨e,v⟩
-    cases h : project c a e with
-    | none => simpa [projectKeys, h, observe, liftWeight] using ih
-    | some k =>
-      simp only [projectKeys, List.filterMap_cons, h, Option.map_some]
-      change v*liftWeight c a w k + observe (liftWeight c a w) (projectKeys c a p) =
-        v*liftWeight c a w e + observe (liftWeight c a w) p
-      rw [ih]
-      simp [liftWeight,h,project_idem c a e k h]
+  exact project_key c a t.1 t.1 (projectKeys_support c a p t ht)
 
 private theorem indicator_read (j k : Nat) (ds : List Int) :
     weightedDigits (fun i => if i=k then 1 else 0) j ds =
@@ -220,11 +198,28 @@ theorem packedQuotientMul_correct (c a : Nat) (p q : Poly) :
   rw [packedProduct_eq _ _ _ _ (by omega)]
   · change weightedDigits _ 0 (guardFold c a (coefficients (guardCells c a) (rankProduct (rankKeys c a P) (rankKeys c a Q)))).toList = _
     rw [guardFold_reference c a P Q (projected_keys c a p) (projected_keys c a q), weightedDigits_coefficients, quotientTerms_observe]
-    exact ownerEq_mul (fun w => projectKeys_observe c a w p) (fun w => projectKeys_observe c a w q) w
+    exact ownerEq_mul (projectKeys_ownerEq c a p) (projectKeys_ownerEq c a q) w
   · intro d hd
     have hm := coefficients_bound (guardCells c a) (rankProduct xs ys) d hd
     rw [mass_product] at hm
     exact signed_bound_of_mass _ _ (by omega)
+
+/-- The packed result and the ordinary product have exactly the same
+canonical ownership projection. No equality of unprojected polynomials
+or ordinary multiplication of truncated keys is asserted. -/
+theorem packedQuotientMul_projection (c a : Nat) (p q : Poly) :
+    ownerProjection c a (coefficientClass (packedQuotientMul c a p q)) =
+      ownerProjection c a (coefficientClass p * coefficientClass q) := by
+  rw [← coefficientClass_mul]
+  exact (ownerEq_iff_projection c a _ _).mp (packedQuotientMul_correct c a p q)
+
+/-- On width-admitted inputs the reference product is the existing
+fixed-width semantic product, followed by ownership projection. -/
+theorem packedQuotientMul_fixed (c a u : Nat) (p q : SizedPoly u) :
+    ownerProjection c a (coefficientClass (packedQuotientMul c a p.val q.val)) =
+      ownerProjection c a (FixedPolynomial.forget (FixedPolynomial.ofSized p * FixedPolynomial.ofSized q)) := by
+  simpa only [FixedPolynomial.forget_mul, FixedPolynomial.ofSized,
+    FixedPolynomial.forget_ofPoly] using packedQuotientMul_projection c a p.val q.val
 
 /-- Reuse every existing quotient operation except multiplication. -/
 def packedAlgebra (c a : Nat) : MarkedAlgebra Poly :=
@@ -242,5 +237,7 @@ theorem sparse_packed_interpretation (c a : Nat) :
   exact ownerEq_mul hp hr w
 
 #print axioms packedQuotientMul_correct
+#print axioms packedQuotientMul_projection
+#print axioms packedQuotientMul_fixed
 #print axioms sparse_packed_interpretation
 end GIR.Algebra.PackedInteger

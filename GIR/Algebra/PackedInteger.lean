@@ -1,5 +1,5 @@
 import GIR.Algebra.CoefficientAlgebra
-import GIR.Algebra.OwnershipQuotient
+import GIR.Algebra.OwnershipProjection
 
 /-! Guarded integer evaluation for the existing ownership quotient. -/
 namespace GIR.Algebra.PackedInteger
@@ -683,9 +683,6 @@ theorem rankedObserve_guard (c a k : Nat) (ts : RankedTerms) :
 
 def rankKeys (c a : Nat) (p : Poly) : RankedTerms :=
   p.map fun (e,v) => (rank (guardRadix c) (a+1) e,v)
-
-def projectKeys (c a : Nat) (p : Poly) : Poly :=
-  p.filterMap fun (e,v) => (OwnershipQuotient.project c a e).map (fun k => (k,v))
 
 /-- Direct quotient product observation, used as a specification only. -/
 def quotientProductTerms (c a : Nat) (p q : Poly) : RankedTerms :=
