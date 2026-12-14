@@ -17,7 +17,7 @@ def select_fixtures(targets=None):
     return [(module, check) for module, check in FIXTURES.items() if module in targets]
 
 
-def run_fixtures(targets=None, env=None):
+def run_fixtures(targets=None, env=None, capture=False):
     selected = select_fixtures(targets)
     if not selected:
         return
@@ -30,7 +30,12 @@ def run_fixtures(targets=None, env=None):
             + "".join(f"#eval {check}\n" for _, check in selected)
         )
         print("Running executable fixtures: " + ", ".join(m for m, _ in selected), flush=True)
-        subprocess.run(["lean", str(driver)], cwd=ROOT, env=env, check=True)
+        result = subprocess.run(["lean", str(driver)], cwd=ROOT, env=env, check=True,
+                                stdout=subprocess.PIPE if capture else None,
+                                stderr=subprocess.STDOUT if capture else None, text=True)
+        if capture:
+            print(result.stdout, end="", flush=True)
+            return result.stdout
 
 
 def main():
