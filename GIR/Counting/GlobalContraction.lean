@@ -1,4 +1,5 @@
 import GIR.Counting.AssignmentMultiplicity
+import GIR.Foundations.FiniteSums
 import GIR.Counting.GenericExpansion
 import GIR.Scheme.FunctionalContract
 
@@ -70,21 +71,6 @@ theorem checkedClusterFactor_eq_of_clusterAgree (s : Scheme I H) (n cap : Nat) (
     change product s.width (_ ++ _) = product s.width (_ ++ _)
     rw [hl,hr]
   · simp [hc']
-
-/-- Label the expanded products by the actual tuple of chosen words. -/
-theorem expandProducts_choices (cs : List α) (dom : α → List β)
-    (f : α → β → Poly) (acc : Poly) :
-    expandProducts acc (cs.map fun c => (dom c).map (f c)) =
-      (choiceWords (cs.map dom)).map
-        (fun bs => (List.zipWith f cs bs).foldl mul acc) := by
-  induction cs generalizing acc with
-  | nil => rfl
-  | cons c cs ih =>
-    simp only [List.map_cons,expandProducts,GIR.cartesianWords,List.flatMap_map,List.map_flatMap]
-    apply congrArg (fun g => (dom c).flatMap g)
-    funext b
-    rw [ih,List.map_map]
-    rfl
 
 def globalChecked (s : Scheme I H) (eta gamma : H) (axis : Nat)
     (selection : Mask) (x : Nat → Bool) : Poly :=
@@ -169,15 +155,11 @@ theorem schemeContract_eq_globalAssignmentSum (s : Scheme I H) (n cap : Nat) (f 
     rw [clusterAssignmentProduct_eq_globalChecked s n cap f h eta gamma axis ha selection bs hb]
   simp only [Function.comp_def]
   rw [hh]
-  have hp := (joinedAssignments_perm_variableWords s n cap f h axis ha).map (fun w =>
-    ownedSum cap axis (globalChecked s eta gamma axis selection (wordAssignment s w)))
-  simp only [List.map_map,Function.comp_def] at hp
-  simp only [List.sum_eq_foldl]
-  exact hp.foldl_eq' (fun x _ y _ z => by omega) 0
+  exact GIR.FiniteSums.sum_reindex _ _ _ _
+    (joinedAssignments_perm_variableWords s n cap f h axis ha)
 
 #print axioms schemeContributions_map
 #print axioms checkedClusterFactor_eq_of_clusterAgree
-#print axioms expandProducts_choices
 #print axioms clusterAssignmentProduct_eq_globalChecked
 #print axioms schemeContract_eq_globalAssignmentSum
 

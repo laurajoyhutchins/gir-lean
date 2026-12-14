@@ -50,7 +50,8 @@ theorem sum_ownedCoefficients_eq_atOne_of_degreeBounds {w a cap lo : Nat} {p : P
 
 theorem atOne_congr_of_polyEq {p q : Poly} (h : PolyEq p q) :
     atOne p = atOne q := by
-  simpa only [observe_one] using h (fun _ => 1)
+  simpa only [classAtOne_mk] using
+    congrArg classAtOne ((coefficientClass_eq_iff p q).mpr h)
 
 /-- Every coefficient observation, including a single coefficient, is the
 sum of the observations of the disjoint owner filters. -/

@@ -180,7 +180,7 @@ def pack(a):
         from girtools.inspection import render
         audit = tmp/'CheckAxioms.lean'
         audit.write_text(render("axioms", [], manifest['local_order'],
-                                template=root/'scripts/girtools/lean/Inspect.lean'))
+                                template=root/'packages/lean-verification/src/lean_verification/lean/Inspect.lean'))
         manifest['files']['CheckAxioms.lean'] = sha(audit)
         copy(Path(__file__).resolve(),'offline_milestone.py')
         (tmp/'manifest.json').write_text(json.dumps(manifest,indent=2,sort_keys=True)+'\n')

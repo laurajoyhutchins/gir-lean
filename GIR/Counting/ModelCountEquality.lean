@@ -150,7 +150,6 @@ theorem countWithScheme_eq_modelCount (s : Scheme I H) (n cap : Nat) (f : GIR.CN
       GIR.CNF.satisfiesCNF f (wordAssignment s w) =
         f.all (fun row => row.any fun l => w[l.1]! == l.2) := by
     intro w hmem
-    unfold GIR.CNF.satisfiesCNF
     have hindices : ∀ row ∈ f, ∀ l ∈ row, l.1 < s.variables.length := by
       intro row hr l hl
       obtain ⟨r,hrr,hr'⟩ := List.mem_iff_getElem.mp hr
@@ -158,11 +157,13 @@ theorem countWithScheme_eq_modelCount (s : Scheme I H) (n cap : Nat) (f : GIR.CN
       obtain ⟨i,hi,he⟩ := (row_literal_membership s n cap f h r hrr l).mpr hrl
       rw [h.dimensions.1,← congrArg Prod.fst he]
       exact (h.endpoints i (List.mem_filter.mp hi).1).2
-    apply Bool.eq_iff_iff.mpr
-    simp only [List.all_eq_true,List.any_eq_true]
-    constructor <;> intro hsat row hr <;>
-      obtain ⟨l,hl,hval⟩ := hsat row hr <;>
-      exact ⟨l,hl,by simpa only [wordAssignment_at s w hmem l.1 (hindices row hr l hl)] using hval⟩
+    change GIR.CNF.satisfiesCNF f (wordAssignment s w) =
+      GIR.CNF.satisfiesCNF f (fun j => w[j]!)
+    apply GIR.CNF.satisfiesCNF_congr
+    intro v hv
+    obtain ⟨l,hl,rfl⟩ := List.mem_map.mp hv
+    obtain ⟨row,hr,hlr⟩ := List.mem_flatten.mp hl
+    exact wordAssignment_at s w hmem l.1 (hindices row hr l hlr)
   calc
     _ = ((words s.variables.length).map fun w =>
         if f.all (fun row => row.any fun l => w[l.1]! == l.2) then (1 : Int) else 0).sum := by
@@ -173,6 +174,13 @@ theorem countWithScheme_eq_modelCount (s : Scheme I H) (n cap : Nat) (f : GIR.CN
     _ = _ := by
       rw [sum_filter_indicator,h.dimensions.1]
       rfl
+
+/-- The geographic algebraic interpretation computes the cardinality
+of the same intrinsic model type used by the reductions. -/
+theorem countWithScheme_eq_card_models (s : Scheme I H) (n cap : Nat)
+    (f : GIR.CNF.Formula) (h : SchemeValid s n cap f) :
+    countWithScheme s cap = (Fintype.card (GIR.CNF.Model n f) : Int) := by
+  rw [countWithScheme_eq_modelCount s n cap f h, GIR.CNF.modelCount_eq_card]
 
 /-- Corollary of the exact model-count identity: the signed count is nonnegative. -/
 theorem countWithScheme_nonnegative (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
@@ -188,6 +196,7 @@ theorem countWithScheme_toNat_eq_modelCount (s : Scheme I H) (n cap : Nat) (f : 
 
 #print axioms markedReference_atOne_eq_satisfactionIndicator
 #print axioms countWithScheme_eq_modelCount
+#print axioms countWithScheme_eq_card_models
 #print axioms countWithScheme_nonnegative
 #print axioms countWithScheme_toNat_eq_modelCount
 end GIR.Counting

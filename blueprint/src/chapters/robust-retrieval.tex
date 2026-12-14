@@ -205,8 +205,9 @@ this particular packet bound is for Boolean data.
 Let \(p,q\) be positive integers with \(2p<q\).
 Set
 \[
- a=\lfloor\log_2 q\rfloor+1,\quad t=32a,\quad
- m=qt,\quad k=2qm,\quad r=k-pk/q-1.
+ a=\lfloor\log_2 q\rfloor+1,\quad
+ m=\min\{u\geq1:[q(q+1)(2qu+1)]^2q^u\leq4(q+2)^u\},
+ \quad k=qm,\quad r=k-pk/q-1.
 \]
 Here \(k\) is divisible by \(q\), and \(0\leq r<k\).
 Then \(q B(k,r)\leq pL\), and each nonzero direct read has
@@ -214,23 +215,47 @@ Hamming distance at least \(2k(1-p/q)\).
 \end{theorem}
 \begin{proof}
 The distance assertion follows from \(r+1=k-pk/q\).
-For \(j+1+m\leq k\), the adjacent binomial ratio satisfies
+Pair adjacent ratios from opposite ends of the final \(m\) steps
+before the midpoint. Their denominators \(a,b\) obey
+\(a+b+m=2k+1\), with \(ab\leq k^2\), and their combined numerator
+is \((a+m)(b+m)=ab+m(2k+1)\).
+As \(k=qm\), the paired ratio is at least \((q+2)/q\).
+Sweeping both directions over all \(m\) steps yields
 \[
- \frac{\binom{2k}{j+1}}{\binom{2k}{j}}
- =\frac{2k-j}{j+1}\geq \frac{q+1}{q}.
+ (q+2)^m\binom{2k}{k-m}^{2}\leq q^m\binom{2k}{k}^{2}.
 \]
-Indeed \(2k-j-(j+1)\geq 2m\), and \(j+1\leq k=2qm\).
-Since \(r+2m\leq k\), take \(m\) successive steps from \(r\).
-The inequality \((1+1/q)^q\geq2\) gives growth by at least
-\(2^t\). Monotonicity up to the midpoint yields
-\(2^t\binom{2k}{r}\leq L\).
-The prefix sum is at most \(k\binom{2k}{r}\).
-Also \(q\leq 2^a,\ a\leq 2^a\), and
-\(k=64q^2a\leq 2^{6+3a}\). Consequently
+For \(q\geq2\), the first three terms of the binomial expansion give
+\((q+2)^q\geq4q^q\); the Lean argument uses an equivalent
+second-order integer induction. We use the squared inequality directly, by monotonicity for
+\(r\leq k-m\), rather than imposing \(m=qt\).
+For \(j+1+m\leq k\), the adjacent ratio is at least
+\((q+1)/(q-1)\), since \(j+1\leq(q-1)m\) and
+\(2k-j\geq(q+1)m\). Induction on the prefix length then gives
+\(2\sum_{j=0}^r\binom{2k}{j}\leq(q+1)\binom{2k}{r}\):
+the preceding prefix contributes at most
+\((q-1)\binom{2k}{r}\) and the last term contributes twice its coefficient.
+For the feasible endpoint \(T=14+7a\leq32a\), put \(k_T=q^2T\).
+Using \(q\leq2^a\) and \(a\leq2^a\),
+\(k_T\leq64q^2a\leq 2^{6+3a}\).
+Consequently
 \[
- q k(2k+1)\leq 2^{14+7a}\leq2^{32a}.
+ q k_T(2k_T+1)\leq 2^{14+7a}=2^T.
 \]
-Combining these bounds gives \(q B(k,r)\leq L\leq pL\).
+As \(q+1\leq2k_T\), this also gives
+\(q(q+1)(2k_T+1)\leq2^{T+1}\).
+The fourfold block bound then gives
+\[
+ [q(q+1)(2k_T+1)]^2q^{qT}\leq4(q+2)^{qT},
+\]
+so the minimum positive gap exists and is found by scanning
+\(1,\ldots,qT\). The integer test uses the displayed squared
+inequality. For \(C=\binom{2k}{r}\) and \(P=q(q+1)(2k+1)\),
+monotonicity and the paired bound give
+\((q+2)^m C^2\leq q^m L^2\).
+Thus \(q^m(PC)^2\leq4q^mL^2\).
+Cancel the positive factor and take the nonnegative square root
+to get \(PC\leq2L\). The geometric prefix bound implies
+\(2qB(k,r)\leq PC\leq2L\), hence \(qB(k,r)\leq L\leq pL\).
 \end{proof}
 
 \begin{lemma}[Formal parameter guarantees]
@@ -254,3 +279,4 @@ only on the value of \(p/q\). It is conservative and should not
 be interpreted as a practical database size. The resource bounds
 for the growing schedule, key enumeration and concrete preparation
 are established separately in Section~\ref{sec:uniform-dimensions}.
+

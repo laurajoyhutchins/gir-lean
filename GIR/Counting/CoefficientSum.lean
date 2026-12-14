@@ -2,6 +2,7 @@ import GIR.Counting.AdviceEnumeration
 import GIR.Counting.AdviceElimination
 import GIR.Counting.SelectionTruncation
 import GIR.Counting.GlobalMarkedExpansion
+import GIR.Foundations.FiniteSums
 
 open GIR.Scheme
 
@@ -77,31 +78,25 @@ theorem countWithScheme_eq_sum_ownedMarkedCoefficients (s : Scheme I H) (n cap :
   calc
     _ = (A.map fun axis => (M.map fun m => (D.map fun eta =>
           (D.map fun gamma => C axis eta gamma m).sum).sum).sum).sum := by
-      congr 1
-      apply List.map_congr_left
+      apply GIR.FiniteSums.sum_congr_on
       intro axis _
       exact GIR.FiniteSums.sum_swap_three D D M (C axis)
     _ = (A.map fun axis => (M.map fun m => (W.map (U axis m)).sum).sum).sum := by
-      congr 1
-      apply List.map_congr_left
+      apply GIR.FiniteSums.sum_congr_on
       intro axis ha
-      congr 1
-      apply List.map_congr_left
+      apply GIR.FiniteSums.sum_congr_on
       intro m _
       exact schemeContract_sum_advice_eq_genuineAssignmentSum s n cap f h axis (List.mem_range.mp ha) m
     _ = (A.map fun axis => (W.map fun w => (M.map fun m => U axis m w).sum).sum).sum := by
-      congr 1
-      apply List.map_congr_left
+      apply GIR.FiniteSums.sum_congr_on
       intro axis _
       exact GIR.FiniteSums.sum_swap M W (U axis)
     _ = (W.map fun w => (A.map fun axis => (M.map fun m => U axis m w).sum).sum).sum :=
       GIR.FiniteSums.sum_swap A W (fun axis w => (M.map fun m => U axis m w).sum)
     _ = _ := by
-      congr 1
-      apply List.map_congr_left
+      apply GIR.FiniteSums.sum_congr_on
       intro w _
-      congr 1
-      apply List.map_congr_left
+      apply GIR.FiniteSums.sum_congr_on
       intro axis ha
       have he := markedReference_equiv_sum_globalUnchecked s n cap f h (s.advice (wordAssignment s w))
         axis (List.mem_range.mp ha) (wordAssignment s w)

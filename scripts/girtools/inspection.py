@@ -4,13 +4,15 @@ import re
 import json
 import os
 import subprocess
+from lean_verification.resources import lean_command
 import sys
 import tempfile
 import time
 from .project import ROOT, Project
-from .graph import topological_order
+from lean_verification.graph import topological_order
+from lean_verification.inspection import TEMPLATE, NAME, names, render
+from .config import get
 
-TEMPLATE = ROOT / "scripts/girtools/lean/Inspect.lean"
 CLOSURE_ROOTS = [
     "GIR.Complexity.PolyTPreparationRun.preparation_runs",
     "GIR.Complexity.PolyTContractionRun.contraction_returns_owned_sum",
@@ -46,52 +48,13 @@ REQUIRED_ACCEPTANCE = {
     "GIR.Complexity.PolyTContractCounter.wordCounter_exact_subexponential_on_width3",
     "GIR.Complexity.PolyTContractCounter.wordCounter_exact_above_width3",
 }
-NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
-
-
-def names(values):
-    values = list(dict.fromkeys(values))
-    if any(not NAME.fullmatch(n) for n in values):
-        raise ValueError("Invalid inspection module or declaration name")
-    return "#[" + ", ".join("`" + n for n in values) + "]"
-
-
-def render(mode, imports, modules, roots=(), template=TEMPLATE):
-    imports = list(dict.fromkeys(imports))
-    names(imports)
-    selected = names(sorted(modules))
-    if not modules:
-        raise ValueError("Empty inspection scope")
-    if mode == "axioms":
-        call = f"GIRInspect.auditAxioms {selected}"
-    elif mode == "statements":
-        call = f"GIRInspect.auditStatements {selected}"
-    elif mode == "acceptance":
-        if not roots:
-            raise ValueError("Empty acceptance roots")
-        names(roots.values())
-        if any(not re.fullmatch(r"[a-z_]+", tag) for tag in roots):
-            raise ValueError("Invalid acceptance tag")
-        tagged = "#[" + ", ".join(f'("{tag}", `{root})' for tag, root in roots.items()) + "]"
-        call = f"GIRInspect.auditAcceptance {tagged} {selected}"
-    elif mode == "closure":
-        if not roots:
-            raise ValueError("Empty declaration roots")
-        call = f"GIRInspect.auditClosure {names(roots)} {selected}"
-    else:
-        raise ValueError(f"Unknown inspection mode: {mode}")
-    return ("".join(f"import {m}\n" for m in imports) +
-            template.read_text() +
-            "\nset_option maxHeartbeats 0 in\n" +
-            "set_option pp.fullNames true in\n" +
-            f"run_cmd {call}\n")
 
 
 def run(mode, imports, modules, roots=(), *, env=None, capture=False):
     with tempfile.TemporaryDirectory(prefix="gir-inspection-") as tmp:
         entry = Path(tmp) / "Inspect.lean"
         entry.write_text(render(mode, imports, modules, roots))
-        command = ["lake", "env", "lean"] if env is None else ["lean"]
+        command = lean_command(lake_env=env is None)
         started = time.monotonic()
         if capture:
             print(f"Starting {mode} inspector with {len(imports)} imports", file=sys.stderr, flush=True)
@@ -118,7 +81,7 @@ def run(mode, imports, modules, roots=(), *, env=None, capture=False):
                     while proc.poll() is None:
                         relay()
                         try:
-                            proc.wait(timeout=5)
+                            proc.wait(timeout=get('inspection', 'poll_seconds'))
                         except subprocess.TimeoutExpired:
                             pass
                     relay()

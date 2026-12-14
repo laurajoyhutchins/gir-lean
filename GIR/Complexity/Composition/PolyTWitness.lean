@@ -6,6 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 -/
 import ToTuring.PolyT
 import GIR.Complexity.Composition.DeferredFragment
+import GIR.Complexity.Asymptotics.PolynomialEnvelope
 
 /-! The computational fields of these structures are ordinary data. There is
 intentionally no constructor from a bare PB or PolyT proof to a witness.
@@ -16,8 +17,8 @@ open TM
 /-- Independent coefficient and degree. Keep the numerical data delayed
 so that obtaining a fragment does not normalize its resource bound. -/
 structure PBWitness (t : Nat → Nat) where
-  parameters : Unit → Nat × Nat
-  le_separate : ∀ n, t n ≤ (parameters ()).1 * (n+1) ^ (parameters ()).2
+  parameters : Unit → GIR.PolynomialEnvelope
+  le_separate : ∀ n, t n ≤ (parameters ()).eval (n+1)
 
 namespace PBWitness
 variable {t s : Nat → Nat}
@@ -73,28 +74,36 @@ def comp (ht : PBWitness t) (hs : PBWitness s) : PBWitness (fun n => t (s n)) :=
       Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hbase _)
     _ = _ := by rw [Nat.mul_pow,← Nat.pow_mul,Nat.mul_assoc]
 
+/-- Fixed powers preserve independent polynomial parameters. -/
+def pow (ht : PBWitness t) (k : Nat) : PBWitness (fun n => t n ^ k) := by
+  refine ⟨fun _ => (ht.scale^k,ht.degree*k),fun n => ?_⟩
+  change t n ^ k ≤ ht.scale^k*(n+1)^(ht.degree*k)
+  calc
+    _ ≤ (ht.scale*(n+1)^ht.degree)^k := Nat.pow_le_pow_left (ht.le_separate n) k
+    _ = _ := by rw [Nat.mul_pow,← Nat.pow_mul]
+
 def canonical (c : Unit → Nat) : PBWitness (fun n => c () * (n + 1) ^ c ()) :=
   ⟨fun _ => (c (),c ()), fun _ => le_rfl⟩
 
 end PBWitness
 
 /-- The monomial represented by delayed independent polynomial parameters. -/
-def resourceMonomial (p : Unit → Nat × Nat) (n : Nat) : Nat :=
-  (p ()).1*(n+1)^(p ()).2
+def resourceMonomial (p : Unit → GIR.PolynomialEnvelope) (n : Nat) : Nat :=
+  (p ()).eval (n+1)
 
-theorem resourceMonomial_mono (p : Unit → Nat × Nat) :
+theorem resourceMonomial_mono (p : Unit → GIR.PolynomialEnvelope) :
     Monotone (resourceMonomial p) :=
   fun _ _ h => Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (Nat.succ_le_succ h) _)
 
-def resourceMonomial_witness (p : Unit → Nat × Nat) : PBWitness (resourceMonomial p) :=
+def resourceMonomial_witness (p : Unit → GIR.PolynomialEnvelope) : PBWitness (resourceMonomial p) :=
   ⟨p,fun _ => le_rfl⟩
 
 /-- A fixed fragment with independent time and returned-length certificates.
 Only conversion to propositional PolyT uses the old common exponent. -/
 structure PolyTWitness {α β : Type} [Enc α] [Enc β] (f : α → β) where
   deferred : DeferredFrag (fun _ : Stk => Sym) (Option Sym)
-  timeParameters : Unit → Nat × Nat
-  outputParameters : Unit → Nat × Nat
+  timeParameters : Unit → GIR.PolynomialEnvelope
+  outputParameters : Unit → GIR.PolynomialEnvelope
   runsSeparate : ∀ (x : α) (M A B N : List Sym),
     deferred.force.Within (st (wd x ++ M) A B N) (resourceMonomial timeParameters (len x))
       (st (wd (f x) ++ M) A B N)
@@ -110,7 +119,7 @@ def timePolynomial (w : PolyTWitness f) : PBWitness w.timeBound :=
 def outputPolynomial (w : PolyTWitness f) : PBWitness w.outputBound :=
   resourceMonomial_witness w.outputParameters
 
-def commonParameters (w : PolyTWitness f) : Unit → Nat × Nat :=
+def commonParameters (w : PolyTWitness f) : Unit → GIR.PolynomialEnvelope :=
   fun _ => (max (w.timeParameters ()).1 (w.outputParameters ()).1,
     max (w.timeParameters ()).2 (w.outputParameters ()).2)
 
@@ -221,14 +230,41 @@ def of_wd {α' β' : Type} [Enc α'] [Enc β'] {f : α → β}
 
 end PolyTWitness
 
+/-- A single data-valued certificate for the three operations of a stepped
+machine. The witness family selects the available compiler evidence. Each
+operation uses exactly the state encoding certified by `carried`. -/
+structure SteppedWitness
+    (W : {α β : Type} → [Enc α] → [Enc β] → (α → β) → Type u)
+    {α β : Type} [Enc α] [Enc β] (M : Stepped α β) where
+  enc : Enc M.σ
+  carried : @Carried M.σ enc M.sz
+  init : @W α M.σ _ enc M.init
+  step : @W M.σ M.σ enc enc M.step
+  out : @W M.σ (Option β) enc _ M.out
+
+namespace SteppedWitness
+
+variable {W : {α β : Type} → [Enc α] → [Enc β] → (α → β) → Type u}
+variable {V : {α β : Type} → [Enc α] → [Enc β] → (α → β) → Type v}
+variable {α β : Type} [Enc α] [Enc β] {M : Stepped α β}
+
+/-- Change the witness family without changing the machine, encoding or
+carried-state guarantee. No witness is reconstructed from a proposition. -/
+def map (w : SteppedWitness W M)
+    (forget : ∀ {γ δ : Type} [Enc γ] [Enc δ] {f : γ → δ}, W f → V f) :
+    SteppedWitness V M :=
+  { enc := w.enc
+    carried := w.carried
+    init := @forget α M.σ _ w.enc M.init w.init
+    step := @forget M.σ M.σ w.enc w.enc M.step w.step
+    out := @forget M.σ (Option β) w.enc _ M.out w.out }
+
+end SteppedWitness
+
 /-- Data-valued counterpart of IsPolyT; no automatic instance search or
 choice-based conversion from the propositional compiler is installed. -/
-class IsPolyTWitness {α β : Type} [Enc α] [Enc β] (M : Stepped α β) where
-  [enc : Enc M.σ]
-  [carried : Carried M.σ]
-  init : PolyTWitness M.init
-  step : PolyTWitness M.step
-  out : PolyTWitness M.out
+class IsPolyTWitness {α β : Type} [Enc α] [Enc β] (M : Stepped α β)
+    extends SteppedWitness @PolyTWitness M
 
 @[instance_reducible] def IsPolyTWitness.toIsPolyT {α β : Type} [Enc α] [Enc β] {M : Stepped α β}
     (w : IsPolyTWitness M) : IsPolyT M := by

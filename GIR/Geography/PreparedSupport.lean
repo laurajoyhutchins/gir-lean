@@ -234,12 +234,7 @@ theorem scheduled_support (a b g n : Nat) (f : GIR.CNF.Formula) (hp : 0 < a)
   have hb : 0 < b := by omega
   have hk : 0 < par.k := by
     change 0 < universalK (4*b)
-    unfold universalK
-    apply Nat.mul_pos (by omega)
-    apply Nat.mul_pos (by decide)
-    apply Nat.mul_pos (by omega)
-    apply Nat.mul_pos (by decide)
-    omega
+    exact universalK_pos _ (by omega)
   change supportOK (prepare (place g par.k n (f.map (List.map Prod.fst))) par.d f) (3*a*n/b) = true
   apply support_admitted par g n _ f hg hk (by omega) hv
   let u := 2*par.k
@@ -266,22 +261,28 @@ theorem threshold_covers_rounding (a b g n : Nat) (ha : 0 < a) (hb : 0 < b)
   let k := universalK (4*b)
   have hk : b ≤ k := by
     change b ≤ universalK (4*b)
-    unfold universalK
+    unfold universalK widthForGap
     apply Nat.le_trans (show b ≤ 4*b by omega)
-    exact Nat.le_mul_of_pos_right _ (Nat.mul_pos (by decide)
-      (Nat.mul_pos (by omega) (Nat.mul_pos (by decide) (by omega))))
+    exact Nat.le_mul_of_pos_right _ (retrievalGap_pos _)
   have hp : k ≤ g^(2*k) := by
     have h1 : k ≤ 2^(2*k) := Nat.le_trans (Nat.le_of_lt (Nat.lt_two_pow_self (n := k)))
       (Nat.pow_le_pow_right (by decide : 0 < 2) (by omega))
     exact Nat.le_trans h1 (Nat.pow_le_pow_left hg _)
   have hC : g^(2*k) ≤ n := by
     unfold paddingThreshold at hn
-    change 3*g^(2*k)+3*(g^(2*k))^2*(1+g^(2*k)+(g^(2*k))^2+(g^(2*k))^3)+
+    change 3*g^(2*k)+3*(g^(2*k))^2*(1+2*g^(2*k)+3*(g^(2*k))^2)+
       (g^(2*k))^2*databaseSizeRun k ≤ n at hn
     omega
   have h3 : 1 ≤ 3*a := by omega
   exact Nat.le_trans (Nat.le_trans hk (Nat.le_trans hp hC))
     (by simpa using Nat.mul_le_mul_right n h3)
+
+/-- The fourth gate extends the actual placement's admission with support
+    for the prepared object constructed from that placement and formula. -/
+structure PreparedAdmission (n d a b : Nat) (f : GIR.CNF.Formula)
+    (p : Placement) (cap : Nat) : Prop
+    extends geography : GeographicAdmission n d a b (f.map (List.map Prod.fst)) p where
+  support : supportOK (prepare p d f) cap = true
 
 /-- All four actual admission gates in admittedRun pass above the same
     graph-independent threshold. No change to the counting runtime. -/
@@ -293,11 +294,11 @@ theorem universal_prepared_admission (a b g n : Nat) (f : GIR.CNF.Formula)
     let d := universalD a (4*b)
     let rows := f.map (List.map Prod.fst)
     let p := place g k n rows
-    placementOK n rows p = true ∧ balanceOK n rows p = true ∧
-      globalBudgetOK n d a b p = true ∧ supportOK (prepare p d f) (3*a*n/b) = true := by
-  have h := universal_geographic_admission a b g n (f.map (List.map Prod.fst)) ha hab hg hv hn
-  exact ⟨h.1,h.2.1,h.2.2,scheduled_support a b g n f ha hab hg hv
-    (threshold_covers_rounding a b g n ha (by omega) hg hn)⟩
+    PreparedAdmission n d a b f p (3*a*n/b) := by
+  exact {
+    geography := universal_geographic_admission a b g n (f.map (List.map Prod.fst)) ha hab hg hv hn
+    support := scheduled_support a b g n f ha hab hg hv
+      (threshold_covers_rounding a b g n ha (by omega) hg hn) }
 
 #print axioms occupied_slot_two_colors
 #print axioms occupied_coefficient_distance

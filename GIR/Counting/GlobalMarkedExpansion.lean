@@ -112,13 +112,11 @@ theorem markedReference_equiv_sum_globalUnchecked (s : Scheme I H) (n cap : Nat)
     (x : Nat → Bool) :
     PolyEq (commonMarkedReference s eta x)
       (sumPolys ((words s.incidences.length).map fun bs => globalUnchecked s eta axis bs x)) := by
-  intro w
-  rw [markedReference_equiv_sum_selectedRows s n cap f h eta axis x w,observe_sumPolys,observe_sumPolys,List.map_map,List.map_map]
-  congr 1
-  apply List.map_congr_left
+  apply polyEq_trans (markedReference_equiv_sum_selectedRows s n cap f h eta axis x)
+  apply polyEq_sumPolys_map
   intro bs _
   exact polyEq_trans (selectedRowsProduct_equiv_ungroupedProduct s n cap f h eta axis x _ (fun z hz => zip_left_mem _ _ z hz))
-    (polyEq_symm (globalUnchecked_equiv_ungroupedProduct s n cap f h eta axis ha bs x)) w
+    (polyEq_symm (globalUnchecked_equiv_ungroupedProduct s n cap f h eta axis ha bs x))
 
 #print axioms rowRemoteProduct_equiv_incidenceProduct
 #print axioms selectedRowsProduct_equiv_ungroupedProduct

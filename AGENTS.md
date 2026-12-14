@@ -6,6 +6,7 @@
 - Keep correctness and cost attached to the same executable artifact. Exponential reference computations are specifications and tests, never fast-path fallbacks.
 - Add dependencies only when mathematically justified and pin their revisions.
 - Submit narrow changes with actual kernel checks, axiom dependencies, exact repository revision and reproducible commands.
+- Use `python3 scripts/verify.py watch` for continuous local verification or `python3 scripts/verify.py incremental` for a single direct development check. Inspect `verify.py status` before claiming the working source is qualified. Reuse validated module artifacts; do not manually dispatch a second full replay after an exact qualified merge. Use `qualify-full` or `verify.py full` for acceptance-critical changes and independent milestone certification.
 - Distinguish candidate statements, written arguments, kernel-checked theorems, finite experiments and end-to-end qualification.
 - Do not claim an ETH refutation before proving and independently verifying all required obligations.
 

@@ -1,6 +1,7 @@
 import GIR.Complexity.Composition.PolyTBranchTransport
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseBudget
 import GIR.Complexity.Parameters.SparsificationSchedule
+import GIR.Foundations.ModelSpace
 
 /-! The concrete selector produces a finite proof-only derivation.
 Reuses the source's literal-mass decrease and charged path lemmas.
@@ -55,6 +56,32 @@ theorem priority_mass_decrease {n m w : Nat} {F : TFormula n} {H : TClause n}
     simpa using Nat.pow_le_pow_right (by omega : 0 < m) (by omega : 1 ≤ w-H.card)
   exact ⟨DisjointBranch.literalMass_childA_lt hsel hproper,
     DisjointBranch.literalMass_childB_lt (Finset.card_pos.mp hpos) hproper (hm.trans (hpow.trans hdegree))⟩
+
+/-- Semantic model space over exactly the declared variable type. -/
+abbrev TypedModel {n : Nat} (F : TFormula n) :=
+  GIR.ModelSpace.Satisfying (SAT.Assignment (Fin n)) F.eval
+
+/-- Disjoint sparsification partitions the parent model type into a sum
+of its two actual child model types. Branch selection is decidable;
+the inverse forgets the branch tag and retains the same assignment. -/
+def branchModelEquiv {n : Nat} (F : TFormula n) (w : Nat) (H : TClause n) :
+    TypedModel F ≃
+      TypedModel (DisjointBranch.childA F w H) ⊕
+        TypedModel (DisjointBranch.childB F w H) :=
+  GIR.ModelSpace.partitionEquiv F.eval
+    (DisjointBranch.childA F w H).eval (DisjointBranch.childB F w H).eval
+    (fun a => DisjointBranch.eval_children_iff a F w H)
+    (fun a => DisjointBranch.children_disjoint a F w H)
+
+/-- Count conservation is now the cardinality law for the sum type. -/
+theorem branch_count_eq_sum {n : Nat} (F : TFormula n) (w : Nat) (H : TClause n) :
+    SAT.count F = SAT.count (DisjointBranch.childA F w H) +
+      SAT.count (DisjointBranch.childB F w H) := by
+  simpa only [TypedModel, Fintype.card_sum, ← SAT.count_eq_card_subtype] using
+    Fintype.card_congr (branchModelEquiv F w H)
+
+#print axioms branchModelEquiv
+#print axioms branch_count_eq_sum
 
 /-- A logical witness of the branches of the actual concrete selector. -/
 inductive ConcreteDerivation {n : Nat} (m : Nat) : Formula → TFormula n → BranchTree.Tree → Prop

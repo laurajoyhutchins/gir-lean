@@ -3,6 +3,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 pattern = re.compile(r"\\lean\{([^}]+)\}")
@@ -17,7 +18,8 @@ with tempfile.TemporaryDirectory() as tmp:
     # All linked declarations must be reachable from the canonical public proof.
     path.write_text("import GIR\n" + "\n".join(
         f"#check {name}\n#print axioms {name}" for name in names) + "\n")
-    result = subprocess.run(["lake", "env", "lean", str(path)], cwd=ROOT,
+    command = ["lean"] if sys.argv[1:] == ["--replay"] else ["lake", "env", "lean"]
+    result = subprocess.run([*command, str(path)], cwd=ROOT,
                             text=True, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT)
     print(result.stdout)

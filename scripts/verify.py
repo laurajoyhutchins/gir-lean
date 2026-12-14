@@ -2,39 +2,40 @@
 """Verification entry point shared by CI and local development."""
 import argparse
 import subprocess
-import os
 import tempfile
 from pathlib import Path
 import sys
-from girtools import acceptance, axioms, boundaries, build, focused, policy, project, replay, fixtures, vendor, inspection
+from girtools import acceptance, boundaries, build, focused, policy, project, replay, fixtures, vendor, inspection, preflight
+from lean_verification import axioms
 
 
 def static():
-    vendor.main()
-    deps, _ = boundaries.validate()
-    print(f"Validated dependency boundaries for {len(deps)} modules")
-    for name in ("test_project.py", "test_replay.py", "test_focused_targets.py", "test_acceptance_closure.py", "test_lean_quality.py"):
-        subprocess.run([sys.executable, str(project.ROOT / "scripts" / name)], check=True)
+    preflight.validate_sources(project.Project())
+    for name in preflight.STATIC_TESTS:
+        preflight.run_test(project.ROOT, name)
 
 
 def inspector_tests():
-    for name in ("test_declaration_closure.py", "test_statement_inventory.py"):
-        subprocess.run([sys.executable, str(project.ROOT / "scripts" / name)], check=True)
+    for name in preflight.INSPECTOR_TESTS:
+        preflight.run_test(project.ROOT, name)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("static", "scope", "targets", "mathlib-roots",
                         "dependency-cache", "fixtures", "replay", "offline",
-                        "build", "focused", "full", "axioms", "inspector-test", "vendor", "boundaries", "reports"))
+                        "build", "focused", "incremental", "full", "axioms", "inspector-test", "vendor", "boundaries", "reports", "watch", "status", "explain"))
     args, rest = parser.parse_known_args()
     sys.argv[1:] = rest
     commands = {"scope": policy.main, "targets": focused.main,
                 "mathlib-roots": project.main, "dependency-cache": build.check,
-                "fixtures": fixtures.main, "replay": replay.main,
+                "fixtures": fixtures.main,
                 "axioms": axioms.main, "vendor": vendor.main,
                 "boundaries": boundaries.main,
                 "inspector-test": inspector_tests}
+    if args.command in {"watch", "status", "explain"}:
+        from girtools import live
+        raise SystemExit(live.main(args.command, rest))
     if args.command == "static":
         if rest:
             parser.error("static accepts no arguments")
@@ -66,7 +67,12 @@ def main():
             raise ValueError("Incomplete acceptance declaration catalog")
         acceptance.summarize(catalog, roots, totals, nodes, output)
         acceptance.write_pruning_candidates(p, output, catalog, nodes)
-    elif args.command in {"build", "focused", "full"}:
+    elif args.command in {"incremental", "full", "replay"}:
+        # Replay is the explicit fresh source-replay command; full adds
+        # standalone package acceptance. All three use the same verifier.
+        replay.main(fresh=args.command != "incremental",
+                    standalone=args.command == "full")
+    elif args.command in {"build", "focused"}:
         options = argparse.ArgumentParser(prog=f"verify.py {args.command}")
         options.add_argument("--log-dir", type=Path)
         if args.command == "focused":
@@ -78,17 +84,7 @@ def main():
                 targets = parsed.targets_file.read_text().splitlines()
                 build.focused_check(targets, logs)
             else:
-                if args.command == "full":
-                    static()
-                    inspector_tests()
                 build.compile_targets(build.standalone_targets(), logs / "gir-build.log")
-                if args.command == "full":
-                    subprocess.run([sys.executable, "blueprint/checks/check_declarations.py"],
-                                   cwd=project.ROOT, check=True)
-                    os.environ["GIR_BUILD_LOG"] = str(logs / "gir-build.log")
-                    build.run_logged([sys.executable, str(project.ROOT / "scripts/verify.py"), "replay"],
-                                     logs / "gir-replay.log")
-                    axioms.validate([logs / "gir-build.log", logs / "gir-replay.log"])
     elif args.command == "offline":
         subprocess.run([sys.executable, str(project.ROOT / "scripts/offline_milestone.py"), *rest],
                        check=True)

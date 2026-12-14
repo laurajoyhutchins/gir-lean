@@ -40,38 +40,22 @@ theorem ownedSum_sum_advice_eq_genuineWord (s : Scheme I H) (n cap : Nat) (f : G
       ownedSum cap axis (globalUnchecked s (s.advice x) axis selection x) := by
   obtain ⟨e,he,g,hg,heq,hiff⟩ := exists_acceptedAdvicePair_iff_eq s n cap f h axis ha x
   let v := ownedSum cap axis (globalUnchecked s (s.advice x) axis selection x)
-  have he' : ((adviceVectors s.domains).map fun eta =>
-      ((adviceVectors s.domains).map fun gamma =>
-        ownedSum cap axis (globalChecked s (s.unpack eta) (s.unpack gamma) axis selection x)).sum) =
-      (adviceVectors s.domains).map (fun eta => if eta = e then v else 0) := by
-    apply List.map_congr_left
-    intro eta heta
-    have hg' : ((adviceVectors s.domains).map fun gamma =>
-        ownedSum cap axis (globalChecked s (s.unpack eta) (s.unpack gamma) axis selection x)) =
-        (adviceVectors s.domains).map (fun gamma =>
-          if eta = e ∧ gamma = g then v else 0) := by
-      apply List.map_congr_left
-      intro gamma hgamma
-      rw [globalChecked_eq_ite_checksAll]
-      change ownedSum cap axis (if checksAll s (s.unpack eta) (s.unpack gamma) axis x
-        then globalUnchecked s (s.unpack eta) axis selection x else []) =
-        if eta = e ∧ gamma = g then v else 0
-      by_cases hh : eta = e ∧ gamma = g
-      · have hc := (hiff eta heta gamma hgamma).mpr hh
-        obtain ⟨rfl,rfl⟩ := hh
-        rw [hc]
-        simp only [ite_true,heq,and_self]
-        rfl
-      · have hc : checksAll s (s.unpack eta) (s.unpack gamma) axis x ≠ true :=
-          fun hcheck => hh ((hiff eta heta gamma hgamma).mp hcheck)
-        simp only [hc,hh,ite_false] <;> rfl
-    rw [hg']
-    by_cases hh : eta = e
-    · simp only [hh,true_and,ite_true]
-      simpa only [beq_iff_eq, eq_comm (a := g)] using GIR.FiniteSums.sum_single _ g v h.adviceNodup hg
-    · simp [hh,GIR.FiniteSums.sum_map_zero]
-  rw [he']
-  simpa only [beq_iff_eq, eq_comm (a := e)] using GIR.FiniteSums.sum_single _ e v h.adviceNodup he
+  apply GIR.FiniteSums.sum_pair_eq_single (a := e) (b := g) (v := v)
+    _ _ _ h.adviceNodup h.adviceNodup he hg
+  intro eta heta gamma hgamma
+  rw [globalChecked_eq_ite_checksAll]
+  change ownedSum cap axis (if checksAll s (s.unpack eta) (s.unpack gamma) axis x
+    then globalUnchecked s (s.unpack eta) axis selection x else []) =
+    if eta = e ∧ gamma = g then v else 0
+  by_cases hh : eta = e ∧ gamma = g
+  · have hc := (hiff eta heta gamma hgamma).mpr hh
+    obtain ⟨rfl,rfl⟩ := hh
+    rw [hc]
+    simp only [ite_true,heq,and_self]
+    rfl
+  · have hc : checksAll s (s.unpack eta) (s.unpack gamma) axis x ≠ true :=
+      fun hcheck => hh ((hiff eta heta gamma hgamma).mp hcheck)
+    simp only [hc,hh,ite_false] <;> rfl
 
 /-- Reindex the actual fixed-axis, fixed-selection contraction sum
 over both flat advice domains. The owner filter is preserved. -/
