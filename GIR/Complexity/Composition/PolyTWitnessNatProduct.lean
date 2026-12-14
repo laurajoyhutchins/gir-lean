@@ -21,7 +21,9 @@ abbrev UnaryWitness {α : Type} [Enc α] (f : α → Nat) :=
 
 def mul {f g : α → ℕ} (hf : PolyTWitness f) (hg : PolyTWitness g) :
     PolyTWitness (fun x => f x * g x) := by
-  obtain ⟨_, t, ht, _, _, hlen⟩ := hf.elim
+  let t := hf.outputBound
+  let ht := hf.outputPolynomial
+  let hlen (x : α) : len (f x) ≤ t (len x) := hf.lengthSeparate x.elim
   let h : PolyTWitness (fun x => (Nat.bits (g x)).reverse.foldl (fun acc b => acc + acc + bif b then f x else 0) 0) := by
     refine foldl_add (l := fun x => (Nat.bits (g x)).reverse) (a := fun _ => 0)
       (g := fun x acc b => acc + acc + bif b then f x else 0) (reverse (bits hg)) (const 0)
@@ -74,7 +76,9 @@ def pow_const {f : α → ℕ} (hf : PolyTWitness f) (k : ℕ) :
 
 def pow_unary {b e : α → ℕ} (hb : PolyTWitness b) (he : UnaryWitness e) :
     PolyTWitness (fun x => b x ^ e x) := by
-  obtain ⟨_, t, ht, _, _, hlen⟩ := hb.elim
+  let t := hb.outputBound
+  let ht := hb.outputPolynomial
+  let hlen (x : α) : len (b x) ≤ t (len x) := hb.lengthSeparate x.elim
   let h : PolyTWitness (fun x => (List.replicate (e x) ()).foldl (fun acc _ => acc * b x) 1) := by
     refine foldl_add (l := fun x => List.replicate (e x) ()) (a := fun _ => 1)
       (g := fun x acc _ => acc * b x) he (const 1)

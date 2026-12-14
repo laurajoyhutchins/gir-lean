@@ -27,8 +27,7 @@ structure MemberLengthBound {α β γ : Type} [Enc α] [Enc β] [Enc γ]
 
 /-- The length of the result of a polynomial-time function has a monotone polynomial bound. -/
 def len_bound {f : α → β} (hf : PolyTWitness f) : LengthBound f := by
-  obtain ⟨_, t, ht, hm, _, hlen⟩ := hf.elim
-  exact ⟨t, ht, hm, hlen⟩
+  exact ⟨hf.outputBound,hf.outputPolynomial,resourceMonomial_mono hf.outputParameters,hf.lengthSeparate⟩
 
 /-- A function of the context and of a member of a polynomial-time list has values of polynomial
 length. -/
