@@ -6,7 +6,7 @@ import subprocess
 import json
 import io
 import zipfile
-from girtools import policy, receipts
+from girtools import policy, receipts, gate
 from girtools.policy import classify, execution_part, requires_kernel, inspection_required
 
 def decision(paths, before="", after=""):
@@ -113,6 +113,23 @@ class QualificationModeTests(unittest.TestCase):
             self.assertEqual(policy.classify_mode("not-a-ref", "HEAD"), "full")
 
 
+class GateTests(unittest.TestCase):
+    def test_selected_job_must_succeed(self):
+        from itertools import product
+        states = ("success", "skipped", "failure", "cancelled")
+        expected = {"static": ("skipped", "skipped"),
+                    "full": ("success", "skipped"),
+                    "focused": ("skipped", "success")}
+        for mode, scope, full, incremental in product(
+                ("static", "full", "focused", "reused", ""), states, states, states):
+            with self.subTest(mode=mode, scope=scope, full=full, incremental=incremental):
+                result = scope == "success" and expected.get(mode) == (full, incremental)
+                self.assertEqual(gate.accepted(mode, scope, full, incremental, "pull_request"), result)
+        self.assertTrue(gate.accepted("reused", "success", "skipped", "skipped", "push"))
+        self.assertFalse(gate.accepted("reused", "failure", "skipped", "skipped", "push"))
+        self.assertFalse(gate.accepted("reused", "success", "success", "skipped", "push"))
+
+
 class ReceiptTests(unittest.TestCase):
     def setUp(self):
         self.base, self.head, self.tree = "a"*40, "b"*40, "c"*40
@@ -145,6 +162,15 @@ class ReceiptTests(unittest.TestCase):
                                      run={**self.run, "path": ".github/workflows/kernel.yml"},
                                      required="full"))
 
+    def test_unified_incremental_job(self):
+        run = {**self.run, "path": ".github/workflows/kernel.yml"}
+        jobs = [{"name": "kernel", "status": "completed", "conclusion": "skipped"},
+                {"name": "incremental", "status": "completed", "conclusion": "success"}]
+        self.assertTrue(self.matches(run=run, jobs=jobs))
+        self.assertFalse(self.matches(run=run, jobs=jobs, required="full"))
+        self.assertFalse(self.matches(run=run, jobs=[{**jobs[1], "conclusion": "skipped"}]))
+        self.assertFalse(self.matches(run=run, jobs=self.jobs))
+
     def test_archive(self):
         def archive(name, value):
             out = io.BytesIO()
@@ -167,6 +193,24 @@ class ReceiptTests(unittest.TestCase):
                    json.dumps({"artifacts": [{"name": "gir-qualification-1",
                                               "expired": False, "id": 42}]}).encode(),
                    data.getvalue(), json.dumps({"jobs": self.jobs}).encode()]
+        with patch.dict("os.environ", {"GITHUB_EVENT_NAME": "push",
+                                      "GITHUB_REF": "refs/heads/main",
+                                      "GITHUB_REPOSITORY": "example/repo"}):
+            with patch.object(receipts, "git", side_effect=["commit " + self.base + " " + self.head, self.tree]), \
+                 patch.object(receipts, "api", side_effect=answers):
+                self.assertEqual(receipts.find_merge_receipt(self.base, "commit", "focused"), self.receipt)
+
+    def test_unavailable_candidate_does_not_hide_valid_receipt(self):
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, "w") as archive:
+            archive.writestr("qualification.json", json.dumps(self.receipt))
+        stale = {**self.run, "id": 11}
+        listing = json.dumps({"workflow_runs": [stale, self.run]}).encode()
+        artifacts = json.dumps({"artifacts": [{"name": "gir-qualification-1",
+                                               "expired": False, "id": 42}]}).encode()
+        answers = [OSError("full workflow unavailable"), listing,
+                   artifacts, OSError("stale receipt unavailable"),
+                   artifacts, data.getvalue(), json.dumps({"jobs": self.jobs}).encode()]
         with patch.dict("os.environ", {"GITHUB_EVENT_NAME": "push",
                                       "GITHUB_REF": "refs/heads/main",
                                       "GITHUB_REPOSITORY": "example/repo"}):

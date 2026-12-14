@@ -35,8 +35,46 @@ Lean programs, compromised runners, or forged object/receipt pairs. The
 pinned external package cache and the existing import parser remain trusted;
 the planner's theorem is about missing exact evidence keys, not arbitrary
 Lean kernel semantics or cryptographic collision resistance. No native
-field-sensitive receipt or unchecked kernel insertion is used. Each
-published bank is bounded to one qualified snapshot. The workflow summary
+field-sensitive receipt or unchecked kernel insertion is used. Hosted banks retain the current qualified snapshot. Local banks retain up to 1024 historical entries by default; use `--history-limit` to set the number. The workflow summary
 reports actual fresh and reused module counts, not predicted savings.
 The real-kernel cache regression exercises cold/warm replay, transitive
 invalidation, corruption, failed proof nonpublication and split IR artifacts.
+
+## Parallel proof development
+
+Use a shared writable bank sequentially across worktrees, or separate writable
+banks per worker and combine them at integration time:
+
+```sh
+python3 scripts/verify.py incremental --cache /tmp/merged-evidence \
+  --evidence-from /tmp/branch-a-evidence \
+  --evidence-from /tmp/branch-b-evidence
+```
+
+Additional banks are read-only trusted evidence sources. Every selected entry is
+validated against its exact current module key and artifact hashes. Only after
+successful qualification are selected entries copied into the writable bank.
+The Lean theorem `plan_append` shows that combining banks removes exactly the
+obligations removed by applying them in sequence. History retention supports
+reverts and alternative proof attempts without recomputing old checked keys.
+Do not share a writable directory between concurrent verifier processes.
+
+Stacked PRs recover a matching parent artifact bank from a completed successful
+same-repository qualification run, checking exact parent tree, head, attempt,
+workflow and kernel job. A missing, expired or mismatching bank is a cache
+miss, never grounds for skipping verification. Fork-produced evidence is
+not promoted. Changes to verification tooling invalidate the previous context;
+the first run after this upgrade will reseed its evidence.
+
+## Required verification result
+
+The single `GIR kernel qualification` workflow selects exactly one route.
+Its always-running `GIR verification` job accepts only a successful scope
+and the selected successful kernel job (or the deliberate static/reused
+route with both kernel jobs skipped). Missing, failed, or cancelled required
+work fails the gate. Require this check on main in GitHub branch rules.
+Historical focused receipts remain recognizable by their original workflow
+and job name; new focused receipts identify the incremental job in the
+unified workflow. Both replay modes export the prepared-counter complexity
+profile from the qualified environment. The branch rule itself must be
+configured separately by a repository administrator.
