@@ -164,6 +164,13 @@ def polySecond.{v} (β : Type v) (b : β) := b
             sources = {
                 "DemandProducer": """def width (n : Nat) := List.replicate n ()
 def threshold (n : Nat) := 3 ^ n
+namespace Schedule
+abbrev Params := Nat × List Unit × Nat
+def parameters (n m : Nat) : Params := (m, width n, n)
+def threshold (p : Params) : Nat := 3 ^ p.2.1.length
+def isDirect (p : Params) : Bool := decide (p.1 < threshold p)
+def retrieve (p : Params) : List Unit := p.2.1
+end Schedule
 """,
                 "DemandConsumer": """import DemandProducer
 namespace Probe
@@ -196,6 +203,10 @@ def sizeMapped (n : Nat) := ((List.range n).map Nat.succ).length
 def emptyAlias (n : Nat) := (width n).isEmpty
 def guardWithWidth (n m : Nat) : Nat := let w := width n; if m < w.length then 0 else w.length
 def mixed (n : Nat) : Nat × List Unit := let w := width n; (w.length, w)
+open Schedule
+def start (p : Params) : Sum Nat (List Unit) := if isDirect p then .inl p.2.2 else .inr (retrieve p)
+def run (n m : Nat) := start (parameters n m)
+def sharedRun (n m : Nat) := let p := parameters n m; start p
 end Probe
 """,
             }
@@ -266,6 +277,17 @@ end Probe
                              "fun n => (n, width n)")
             self.assertEqual(rows["Probe.guardWithWidth"]["observationProposal"]["value"],
                              "fun n m => if m < n then 0 else n")
+            for name in ("prep", "prepCurrent", "run", "sharedRun"):
+                self.assertEqual(rows["Probe." + name]["observationProposal"]["status"],
+                                 "kernel-checked")
+            candidate = rows["Probe.run"]["observationProposal"]
+            self.assertIn("m < 3 ^ n", candidate["value"])
+            self.assertIn("then Sum.inl n else Sum.inr (Schedule.retrieve (Schedule.parameters n m))",
+                          candidate["value"])
+            self.assertEqual(rows["Probe.sharedRun"]["observationProposal"], candidate)
+            self.assertNotIn("width", rows["Probe.prep"]["observationProposal"]["value"])
+            for name in ("unknown", "widthGuard"):
+                self.assertIsNone(rows["Probe." + name]["observationProposal"])
             target_header, target_rows = collect(("DemandConsumer",))
             self.assertEqual(target_header["targets"], ["DemandConsumer"])
             self.assertNotIn("width", target_rows)
