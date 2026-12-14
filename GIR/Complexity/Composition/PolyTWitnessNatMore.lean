@@ -16,12 +16,12 @@ variable {α β γ δ ε : Type} [Enc α] [Enc β] [Enc γ] [Enc δ] [Enc ε]
 
 /-! Helpers: how the number of binary digits grows, and the folds that compute the functions below. -/
 
-private theorem size_succ_le (c : ℕ) : Nat.size (c + 1) ≤ Nat.size c + 1 := by
+theorem size_succ_le (c : ℕ) : Nat.size (c + 1) ≤ Nat.size c + 1 := by
   rw [Nat.size_le, pow_succ]
   have := Nat.lt_size_self c
   omega
 
-private theorem size_add_le (c e : ℕ) : Nat.size (c + e) ≤ Nat.size c + Nat.size e + 1 := by
+theorem size_add_le (c e : ℕ) : Nat.size (c + e) ≤ Nat.size c + Nat.size e + 1 := by
   rw [Nat.size_le]
   have h1 := Nat.lt_size_self c
   have h2 := Nat.lt_size_self e
@@ -30,25 +30,25 @@ private theorem size_add_le (c e : ℕ) : Nat.size (c + e) ≤ Nat.size c + Nat.
   rw [pow_succ]
   omega
 
-private theorem size_le_self (n : ℕ) : Nat.size n ≤ n := Nat.size_le.2 Nat.lt_two_pow_self
+theorem size_le_self (n : ℕ) : Nat.size n ≤ n := Nat.size_le.2 Nat.lt_two_pow_self
 
-private theorem foldl_succ_eq {β : Type} (l : List β) (n : ℕ) : l.foldl (fun c _ => c + 1) n = n + l.length := by
+theorem foldl_succ_eq {β : Type} (l : List β) (n : ℕ) : l.foldl (fun c _ => c + 1) n = n + l.length := by
   induction l generalizing n with
   | nil => rfl
   | cons e r ih => rw [List.foldl_cons, ih, List.length_cons]; omega
 
-private theorem foldl_add_eq (l : List ℕ) (n : ℕ) : l.foldl (fun c e => c + e) n = n + l.sum := by
+theorem foldl_add_eq (l : List ℕ) (n : ℕ) : l.foldl (fun c e => c + e) n = n + l.sum := by
   induction l generalizing n with
   | nil => rfl
   | cons e r ih => rw [List.foldl_cons, ih, List.sum_cons]; omega
 
-private theorem foldr_idxOf_eq {β : Type} [DecidableEq β] [BEq β] [LawfulBEq β] (a : β) (w : List β) :
+theorem foldr_idxOf_eq {β : Type} [DecidableEq β] [BEq β] [LawfulBEq β] (a : β) (w : List β) :
     w.foldr (fun e c => if e = a then 0 else c + 1) 0 = w.idxOf a := by
   induction w with
   | nil => rfl
   | cons e r ih => simp [List.idxOf_cons, ih]
 
-private theorem foldl_testBit_eq (i : ℕ) (w : List Bool) (c : ℕ) (r : Bool) :
+theorem foldl_testBit_eq (i : ℕ) (w : List Bool) (c : ℕ) (r : Bool) :
     (w.foldl (fun (s : ℕ × Bool) e => (s.1 + 1, if s.1 = i then e else s.2)) (c, r)).2
       = if i < c then r else w.getD (i - c) r := by
   induction w generalizing c r with
@@ -68,7 +68,7 @@ private theorem foldl_testBit_eq (i : ℕ) (w : List Bool) (c : ℕ) (r : Bool) 
       have h4 : c + 1 + d - c = d + 1 := by omega
       simp [h1, h2, h3, h4]
 
-private theorem log2_eq_size_sub (n : ℕ) : Nat.log2 n = Nat.size n - 1 := by
+theorem log2_eq_size_sub (n : ℕ) : Nat.log2 n = Nat.size n - 1 := by
   rcases Nat.eq_zero_or_pos n with rfl | h
   · simp
   · have hs : 0 < Nat.size n := Nat.size_pos.2 h
