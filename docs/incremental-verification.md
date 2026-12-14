@@ -12,7 +12,7 @@ all executable fixtures, transitive axiom audits and blueprint links still run.
 There is no separate local Lake compilation on the ordinary path. Lake
 prepares pinned external prerequisites only.
 
-From a clean committed checkout with the pinned environment:
+With the pinned environment prepared (local tracked edits are supported; stage newly added files; hosted qualification requires a clean commit):
 ```sh
 python3 scripts/verify.py incremental
 python3 scripts/verify.py incremental --fresh

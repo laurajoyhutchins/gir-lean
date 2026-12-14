@@ -32,8 +32,11 @@ def snapshot(project, modules, order):
     root = project.root
     def git(*args):
         return subprocess.check_output(['git', *args], cwd=root)
-    if git('status', '--porcelain', '--untracked-files=all'):
-        raise ValueError('incremental replay requires a clean committed checkout')
+    if os.getenv('GITHUB_ACTIONS') == 'true':
+        if git('status', '--porcelain', '--untracked-files=all'):
+            raise ValueError('hosted replay requires a clean committed checkout')
+    elif git('ls-files', '--others', '--exclude-standard', '-z'):
+        raise ValueError('stage new replay inputs or remove untracked files before local replay')
     paths = set(os.fsdecode(p) for p in git('ls-files', '-z').split(b'\0') if p)
     def checked_file(rel):
         path = root / rel
@@ -67,7 +70,8 @@ class ReplayCache:
         self.directory = Path(directory).resolve()
         self.directory.mkdir(parents=True, exist_ok=True)
         self.keys = keys
-        self.valid = {n for n in keys if not fresh and self.read(n) is not None}
+        self.receipts = {} if fresh else {n: meta for n in keys if (meta := self.read(n)) is not None}
+        self.valid = set(self.receipts)
         request = json.dumps(dict(required=list(keys.values()), receipts=[keys[n] for n in keys if n in self.valid])) + '\n'
         answer = subprocess.check_output(['lean', '-DwarningAsError=true', '--run', str(planner)], input=request, text=True)
         selected = json.loads(answer)
@@ -97,8 +101,7 @@ class ReplayCache:
             return None
 
     def restore(self, name, out):
-        files = self.read(name)
-        if files is None: raise RuntimeError('replay receipt changed after planning: '+name)
+        files = self.receipts[name]
         dest = (out / name.replace('.', '/')).parent
         dest.mkdir(parents=True, exist_ok=True)
         for f,h in files.items():
@@ -108,7 +111,7 @@ class ReplayCache:
     def publish(self, out):
         # Called only after all module checks, fixtures, axioms and blueprint pass.
         for name in self.keys:
-            if name in self.valid and self.read(name) is not None: continue
+            if name in self.valid: continue
             files = artifact_files(out, name)
             if not files or not files[0].name.endswith('.olean'):
                 raise RuntimeError('missing replay artifact: '+name)

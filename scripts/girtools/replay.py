@@ -1,4 +1,4 @@
-"""Fresh, bounded-concurrency GIR replay; never import cached GIR artifacts."""
+"""Bounded-concurrency GIR replay; only exact receipt-backed artifacts may be reused."""
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from graphlib import TopologicalSorter
 from .project import ROOT, Project, imports as parse_imports
@@ -148,7 +148,7 @@ def main(default_cache=None):
         durations = build_timings(os.environ.get("GIR_BUILD_LOG"))
         print(f"Loaded {len(durations)} Lake timing estimates", flush=True)
         replay_graph(graph, check, jobs, durations)
-        # Run executable-only tests once, against freshly elaborated modules.
+        # Run every executable fixture against the complete qualified environment.
         fixture_log = run_fixtures(env=env, capture=True)
         audit = out / "AuditAxioms.lean"
         audit.write_text(render("axioms", order, order))
