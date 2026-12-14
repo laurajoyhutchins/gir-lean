@@ -13,7 +13,7 @@ def static():
     vendor.main()
     deps, _ = boundaries.validate()
     print(f"Validated dependency boundaries for {len(deps)} modules")
-    for name in ("test_project.py", "test_replay.py", "test_focused_targets.py", "test_acceptance_closure.py", "test_lean_quality.py"):
+    for name in ("test_project.py", "test_replay.py", "test_focused_targets.py", "test_acceptance_closure.py", "test_lean_quality.py", "test_live_verification.py"):
         subprocess.run([sys.executable, str(project.ROOT / "scripts" / name)], check=True)
 
 
@@ -26,7 +26,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("static", "scope", "targets", "mathlib-roots",
                         "dependency-cache", "fixtures", "replay", "offline",
-                        "build", "focused", "incremental", "full", "axioms", "inspector-test", "vendor", "boundaries", "reports"))
+                        "build", "focused", "incremental", "full", "axioms", "inspector-test", "vendor", "boundaries", "reports", "watch", "status", "explain"))
     args, rest = parser.parse_known_args()
     sys.argv[1:] = rest
     commands = {"scope": policy.main, "targets": focused.main,
@@ -35,6 +35,9 @@ def main():
                 "axioms": axioms.main, "vendor": vendor.main,
                 "boundaries": boundaries.main,
                 "inspector-test": inspector_tests}
+    if args.command in {"watch", "status", "explain"}:
+        from girtools import live
+        raise SystemExit(live.main(args.command, rest))
     if args.command == "static":
         if rest:
             parser.error("static accepts no arguments")

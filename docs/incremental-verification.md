@@ -88,3 +88,41 @@ must qualify once under the new workflow; obsolete receipts are not
 converted by relabeling them or accepted through compatibility code. Both replay modes export the prepared-counter complexity
 profile from the qualified environment. The branch rule itself must be
 configured separately by a repository administrator.
+
+## Continuous local verification
+
+Prepare the pinned Lean environment and dependencies, then run:
+
+```sh
+python3 scripts/verify.py watch
+python3 scripts/verify.py status
+python3 scripts/verify.py explain
+python3 scripts/verify.py watch --once
+python3 scripts/verify.py watch --once --retry
+```
+
+The foreground watcher captures the exact tracked source bytes (stage new
+files first), checks a stable double capture, and qualifies them in a private
+detached Git worktree under `.lake/gir-live`. The original checkout and its
+index are never edited. Dirty snapshots receive a local synthetic commit for
+the existing clean-revision complexity probe; status records both original
+HEAD and snapshot commit. The snapshot has a private copy of pinned Lake
+packages, reused until the manifest changes. This costs disk space on the
+first run but avoids concurrent Lake writes to another working session.
+
+The same existing incremental verifier checks all module obligations, fixtures,
+axioms and blueprint links and emits the prepared-counter complexity profile.
+A dedicated writable evidence bank can reuse the normal local bank read-only.
+A process lock prevents concurrent writers within one working tree. No hosted
+receipt is issued and protected-branch full-qualification policy is unchanged.
+
+An unchanged qualified or failed snapshot does not rerun verification.
+Use `--retry` to retry the initial snapshot. A source edit during a check
+does not mutate the private snapshot; that result may be retained but
+`status` reports the new source as pending. `--once` exits nonzero if the
+current source is not qualified. Status and profile paths are recorded in
+`.lake/gir-live/status.json`; `explain` lists changes from the last successful
+snapshot, not a declaration-level invalidation proof. The first implementation
+polls tracked bytes once per second and runs one verification at a time.
+It does not yet cache each auxiliary audit independently or preempt long jobs.
+Restart the watcher after changing its own implementation.
