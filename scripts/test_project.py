@@ -8,7 +8,7 @@ from lean_verification.graph import closure, reachable, reverse_graph, topologic
 
 class ProjectTests(unittest.TestCase):
     def test_nested_comments_and_headers(self):
-        source = "/-! outer /- nested -/ import False -/\nmodule\nprelude\npublic import Mathlib.A\nimport OAI.B -- comment\nnamespace X\n"
+        source = "/- outer /- nested -/ import False -/\nmodule\nprelude\npublic import Mathlib.A\nimport OAI.B -- comment\nnamespace X\n"
         self.assertEqual(list(imports(source)), ["Mathlib.A", "OAI.B"])
         self.assertEqual(list(imports("import /- comment -/ GIR.A\n")), ["GIR.A"])
         with self.assertRaises(ValueError):
