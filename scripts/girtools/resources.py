@@ -1,20 +1,16 @@
 """Advisory replay resource estimates; never an input to qualification validity."""
 from dataclasses import dataclass
-import json
 import math
 import os
 import shutil
 import sys
 from pathlib import Path
-import tempfile
 
 MIB = 1024 * 1024
 # Standard public GitHub-hosted Ubuntu x64 allocation (not larger runners).
 # https://docs.github.com/en/actions/reference/runners/github-hosted-runners
 PUBLIC_RUNNER_CPUS = 4
 PUBLIC_RUNNER_MEMORY_MIB = 16 * 1000**3 // MIB  # conservative GB to MiB conversion
-PROFILE_SCHEMA = 1
-PROFILE_NAME = "replay-costs.json"
 
 
 def public_hosted_runner(environ=None):
@@ -141,56 +137,15 @@ class Cost:
     memory_mib: int | None = None
 
 
-def read_costs(path, names):
-    if path is None:
-        return {}
-    try:
-        path = Path(path)
-        if path.is_symlink() or path.stat().st_size > 8 * MIB:
-            return {}
-        data = json.loads(path.read_text())
-        if type(data.get("schema")) is not int or data["schema"] != PROFILE_SCHEMA:
-            return {}
-        result = {}
-        for name, item in data["modules"].items():
-            if name not in names or not isinstance(item, dict):
-                continue
-            seconds, memory = item.get("seconds"), item.get("memory_mib")
-            if (type(seconds) not in (int, float) or not 0 < seconds <= 86400
-                    or (memory is not None and
-                        (type(memory) is not int or not 1 <= memory <= 1048576))):
-                continue
-            result[name] = Cost(float(seconds), memory)
-        return result
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return {}
-
-
-def write_costs(path, costs):
-    """Atomic advisory telemetry; callers publish only after a successful replay."""
-    if path is None:
-        return
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as stream:
-        temporary = Path(stream.name)
-        try:
-            json.dump({"schema": PROFILE_SCHEMA, "modules": {
-                name: {"seconds": cost.seconds, "memory_mib": cost.memory_mib}
-                for name, cost in sorted(costs.items())}}, stream, sort_keys=True)
-            stream.write("\n")
-            stream.close()
-            temporary.replace(path)
-        finally:
-            temporary.unlink(missing_ok=True)
-
 
 class ResourcePlan:
     def __init__(self, budget, initial, costs=(), cached=()):
         self.budget = budget
         self.initial = initial
         self.costs = dict(costs)
+        self.measurements = {}
         self.cached = set(cached)
+        self.max_rss = max((c.memory_mib or 0 for c in self.costs.values()), default=0)
 
     def estimate(self, name):
         if name in self.cached:
@@ -199,13 +154,12 @@ class ResourcePlan:
         if known is not None and known.memory_mib is not None:
             return max(1, math.ceil(known.memory_mib * 1.25))
         # Do not infer memory from elapsed time; use observed RSS plus headroom.
-        observed = [c.memory_mib for c in self.costs.values() if c.memory_mib is not None]
-        return max(self.initial, math.ceil(max(observed, default=0) * 1.25))
+        return max(self.initial, math.ceil(self.max_rss * 1.25))
 
     def record(self, name, cost):
         if isinstance(cost, Cost):
+            self.measurements[name] = cost
             previous = self.costs.get(name)
-            memory = cost.memory_mib
-            if memory is None and previous is not None:
-                memory = previous.memory_mib
+            memory = max(cost.memory_mib or 0, (previous.memory_mib or 0) if previous else 0) or None
+            self.max_rss = max(self.max_rss, memory or 0)
             self.costs[name] = Cost(cost.seconds, memory)

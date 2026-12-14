@@ -9,6 +9,8 @@ import json
 import sys
 import heapq
 import os
+import platform
+import sqlite3
 from pathlib import Path
 import re
 import subprocess
@@ -19,10 +21,11 @@ from .inspection import render
 from .axioms import validate as validate_axioms
 from .replay_cache import ReplayCache, snapshot
 from .config import get, replay_jobs
-from .resources import (Cost, PROFILE_NAME, ResourcePlan, available_memory_mib,
+from .resources import (Cost, ResourcePlan, available_memory_mib,
                         bounded_memory, effective_cpu_capacity, initial_worker_memory, memory_budget,
-                        lean_command, lake_command,
-                        read_costs, write_costs)
+                        lean_command, lake_command, public_hosted_runner)
+from .telemetry import Telemetry, run_source
+from .metadata import fingerprint
 
 BAD = re.compile(r"sorryAx|declaration uses .sorry.|PANIC|invalid index")
 
@@ -129,7 +132,8 @@ def main(default_cache=None, *, incremental=False):
         revision = complexity.clean_revision()
         if args.complexity_out.exists():
             raise ValueError("complexity output already exists; choose a new path")
-    subprocess.run(["lean", "--version"], check=True)
+    lean_version = subprocess.check_output(["lean", "--version"], text=True).strip()
+    print(lean_version, flush=True)
     cpus = effective_cpu_capacity()
     jobs = replay_jobs(cpu_count=cpus)
     project = Project()
@@ -151,8 +155,12 @@ def main(default_cache=None, *, incremental=False):
                             ROOT / "scripts/girtools/lean/ReplayPlan.lean", args.fresh,
                             args.evidence_from, args.history_limit)
         print(f"Replay plan: {len(cache.missing)} fresh / {len(cache.valid)} reused / {len(order)} total", flush=True)
-    profile_path = args.cache / PROFILE_NAME if args.cache else None
-    costs = read_costs(profile_path, graph)
+    keys = cache.keys if cache else dict.fromkeys(graph)
+    environment = fingerprint({"lean": lean_version, "platform": platform.system(),
+                               "architecture": platform.machine(), "cpu_capacity": cpus,
+                               "hosted": public_hosted_runner(), "threads": 1})
+    telemetry = Telemetry.collect(args.cache, args.evidence_from)
+    costs = telemetry.estimates(keys, environment)
     available = bounded_memory(available_memory_mib())
     reserve = get("replay", "memory_reserve_mib")
     budget = memory_budget(available, reserve)
@@ -232,9 +240,12 @@ def main(default_cache=None, *, incremental=False):
                 raise RuntimeError("replay inputs changed during checking")
             cache.publish(out)
             try:
-                write_costs(profile_path, plan.costs)
-            except OSError as exc:
-                print(f"Advisory cost profile unavailable: {exc}", flush=True)
+                telemetry.record(plan.measurements, cache.keys, environment, run_source())
+                telemetry.publish(args.cache)
+                print(f"Advisory telemetry: {len(telemetry.rows)} observations, "
+                      f"{len(telemetry.imports)} migrated sources", flush=True)
+            except (OSError, ValueError, sqlite3.Error) as exc:
+                print(f"Advisory cost database unavailable: {exc}", flush=True)
             if args.complexity_out:
                 profile = complexity.replay_prepared(env, revision, cache.keys,
                                                      len(cache.missing), len(cache.valid))

@@ -1,13 +1,12 @@
 """Host-independent resource detection, advisory cost and admission tests."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import json
 import threading
 import unittest
 from unittest.mock import patch
 
 from girtools.resources import (Cost, ResourcePlan, available_memory_mib,
-                                bounded_memory, cpu_capacity, initial_worker_memory, memory_budget, read_costs, write_costs,
+                                bounded_memory, cpu_capacity, initial_worker_memory, memory_budget,
                                 PUBLIC_RUNNER_MEMORY_MIB, effective_cpu_capacity,
                                 lean_command, lake_command)
 from girtools.replay import replay_graph
@@ -72,17 +71,6 @@ class ResourceTests(unittest.TestCase):
         with patch.dict("os.environ", {"GITHUB_ACTIONS": "false"}):
             self.assertEqual(lake_command("build", "GIR"), ["lake", "build", "GIR"])
 
-    def test_costs_are_advisory_and_round_trip(self):
-        with TemporaryDirectory() as tmp:
-            path = Path(tmp) / "costs.json"
-            self.assertEqual(read_costs(path, {"A"}), {})
-            costs = {"A": Cost(2.5, 1000), "B": Cost(1, None)}
-            write_costs(path, costs)
-            self.assertEqual(read_costs(path, {"A"}), {"A": costs["A"]})
-            bad = {"schema": 1, "modules": {"A": {"seconds": -1, "memory_mib": 1}}}
-            path.write_text(json.dumps(bad))
-            self.assertEqual(read_costs(path, {"A"}), {})
-
     def test_memory_admission_parallel_fit_and_oversized_fallback(self):
         graph = {"A": [], "B": [], "C": [], "D": ["A", "B", "C"]}
         plan = ResourcePlan(100, 80, {"A": Cost(3, 60), "B": Cost(2, 20),
@@ -106,7 +94,8 @@ class ResourceTests(unittest.TestCase):
         replay_graph(graph, check, 4, {"A": 3, "B": 2, "C": 1, "D": 1},
                      resources=plan)
         self.assertEqual(seen, set(graph))
-        self.assertEqual(plan.costs["A"], Cost(1, 8))
+        self.assertEqual(plan.costs["A"], Cost(1, 60))
+        self.assertEqual(plan.measurements["A"], Cost(1, 8))
 
     def test_unknown_estimate_learns_and_cached_work_is_cheap(self):
         plan = ResourcePlan(100, 20, cached={"cached"})

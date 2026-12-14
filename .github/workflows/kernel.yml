@@ -115,12 +115,17 @@ jobs:
         run: python3 scripts/verify.py inspector-test
       - name: Build standalone Lake package
         run: python3 scripts/verify.py build --log-dir "$RUNNER_TEMP"
+      - name: Recover parent telemetry and evidence bank
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: PYTHONPATH=scripts python3 -m girtools.stacked_evidence --out "$RUNNER_TEMP/gir-parent-bank"
       - name: Replay kernel checks and differential fixtures
         env:
           GIR_BUILD_LOG: ${{ runner.temp }}/gir-build.log
         run: |
           set -o pipefail
-          python3 scripts/verify.py replay --fresh --cache "$RUNNER_TEMP/gir-replay-cache" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
+          python3 scripts/verify.py replay --fresh --cache "$RUNNER_TEMP/gir-replay-cache" --evidence-from "$RUNNER_TEMP/gir-parent-bank" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
           python3 scripts/verify.py axioms "$RUNNER_TEMP/gir-build.log" "$RUNNER_TEMP/gir-replay.log"
       - name: Upload replay-derived complexity profile
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
