@@ -220,18 +220,23 @@ class QualificationTrace:
     def __init__(self):
         self.steps = {}
         self.reused = set()
+        self.subjects = {}
+        self.checked = None
 
-    def add(self, key, deps=(), *, reused=False):
+    def add(self, key, deps=(), *, reused=False, kind="obligation", name=None):
         if key in self.steps:
             raise ValueError("duplicate verification obligation key")
         deps = list(dict.fromkeys(deps))
         if not set(deps) <= self.steps.keys():
             raise ValueError("verification prerequisite not established")
         self.steps[key] = deps
+        self.subjects[key] = {"kind": kind, "name": name if name is not None else key}
+        self.checked = None
         if reused:
             self.reused.add(key)
 
     def certify(self, planner):
+        self.checked = None
         required = list(self.steps)
         request = dict(required=required, receipts=[k for k in required if k in self.reused],
                        trace=[dict(key=k, deps=ds) for k, ds in self.steps.items()])
@@ -246,8 +251,22 @@ class QualificationTrace:
         selected = json.loads(answer)
         if selected != [k for k in required if k not in self.reused]:
             raise RuntimeError("Lean planner returned an invalid qualification partition")
+        self.checked = [
+            {"key": k, **self.subjects[k], "prerequisites": list(self.steps[k]),
+             "mode": "reused" if k in self.reused else "fresh"}
+            for k in required]
         return {"required": len(required), "fresh": len(selected),
                 "reused": len(self.reused)}
+
+    def certificate_graph(self, revision, report_inputs):
+        """Export the checked graph, never create a second scheduler or trust grant."""
+        if self.checked is None:
+            raise ValueError("qualification trace has not been checked")
+        inputs = list(dict.fromkeys(report_inputs))
+        if not set(inputs) <= {row["key"] for row in self.checked}:
+            raise ValueError("resource report prerequisite absent from checked trace")
+        return certificate("qualification-graph", {"revision": revision},
+                           {"nodes": self.checked, "report_inputs": inputs})
 
 
 class ReplayCache:
@@ -269,7 +288,7 @@ class ReplayCache:
             # Standalone cache clients still validate their own coverage.
             local = QualificationTrace()
             for name, key in keys.items():
-                local.add(key, reused=name in self.valid)
+                local.add(key, reused=name in self.valid, kind="module", name=name)
             local.certify(planner)
 
     def restore(self, name, out):
@@ -301,6 +320,7 @@ class Obligations:
         self.bank = bank if bank is not None else EvidenceBank(directory, evidence_from, history_limit, fresh)
         self.trace = trace
         self.pending, self.results, self.objects = {}, {}, {}
+        self.result_keys = {}
         self.retained = set()
         self.keys, self.graph, self.out = {}, {}, None
 
@@ -343,12 +363,13 @@ class Obligations:
             if not isinstance(output, str):
                 raise ValueError("expected captured output: " + name)
         self.results[name] = mode
+        self.result_keys[name] = key
         if origin == self.bank.directory:
             self.retained.add(key)
         else:
             self.pending[key] = (name, output.encode("utf-8"))
         if self.trace is not None:
-            self.trace.add(key, deps, reused=mode == "reused")
+            self.trace.add(key, deps, reused=mode == "reused", kind="obligation", name=name)
         return output
 
     def publish(self):

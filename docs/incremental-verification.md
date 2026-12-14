@@ -367,5 +367,11 @@ unknown fields and mismatched kinds. The existing workflow, exact-tree, job,
 file-integrity and dependency checks remain mandatory; serialization alone
 never establishes qualification. Old receipts are archival, not translated
 into current authority. Reissue through fresh qualification at cutover.
-Complexity reports and comparison inputs are informational rather than
-qualification authority; their separate migration must preserve that boundary.
+Complexity inventories, profiles, review inputs and comparison outputs use
+the same envelope with distinct informational kinds. They cannot satisfy
+qualification or evidence-bank validators. Profiles attach the existing
+Lean-checked qualification trace with typed nodes and exact prerequisite
+keys, including the prepared and optional machine probe obligations.
+Consumer edges are the reverse of the existing prerequisite edges; there
+is no second dependency graph or scheduler. The graph records checked
+module/obligation dependencies, not an additional proof of each declaration.

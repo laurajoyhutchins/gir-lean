@@ -173,7 +173,8 @@ def main(*, fresh=False, standalone=False):
             compile_targets(standalone_targets(), build_log)
             validate_axioms([build_log])
             durations = build_timings(build_log)
-        trace.add(digest(["package-acceptance", manifest.tool_key, manifest.source_key]))
+        trace.add(digest(["package-acceptance", manifest.tool_key, manifest.source_key]),
+                  kind="obligation", name="package-acceptance")
     mark("package_acceptance")
 
     preparation = Preparation(ROOT, requested_roots(modules), fresh=args.fresh)
@@ -192,11 +193,14 @@ def main(*, fresh=False, standalone=False):
     prepared = digest(["external-preparation", preparation.data["context"],
                        preparation.data["roots"],
                        {k: v["sha256"] for k, v in preparation.data["artifacts"].items()}])
-    trace.add(prepared, reused=preparation.result["mode"] == "reused")
+    trace.add(prepared, [key for name, key in obligations.result_keys.items()
+                         if name.startswith("dependency:")],
+              reused=preparation.result["mode"] == "reused",
+              kind="preparation", name="external-preparation")
     external_nodes = {name: digest(["external-root", name, key])
                       for name, key in external_key.items()}
-    for key in external_nodes.values():
-        trace.add(key, [prepared])  # resolved or conservatively re-established
+    for name, key in external_nodes.items():
+        trace.add(key, [prepared], kind="external-root", name=name)
     mark("external_preparation")
 
     keys = snapshot(project, modules, order, external_key, manifest=manifest)
@@ -240,7 +244,7 @@ def main(*, fresh=False, standalone=False):
         for name in order:
             deps = [keys[d] for d in graph[name]]
             deps += [external_nodes[d] for d in modules[name].imports if d in external_nodes]
-            trace.add(keys[name], deps, reused=name in cache.valid)
+            trace.add(keys[name], deps, reused=name in cache.valid, kind="module", name=name)
         mark("module_replay")
         # Exact auxiliary evidence extends module evidence, not the kernel.
         obligations.bind_objects(cache, graph, out)
@@ -275,11 +279,11 @@ def main(*, fresh=False, standalone=False):
             profile = complexity.replay_prepared(env, revision, cache.keys,
                                                  len(cache.missing), len(cache.valid),
                                                  obligations=obligations)
-            profile["verification"]["policy"] = "full" if standalone else ("fresh" if args.fresh else "incremental")
-            profile["verification"]["obligations"] = dict(obligations.results)
-            profile["verification"]["external_preparation"] = preparation.result
-            profile["verification"]["external_environment"] = digest(external_key)
-            profile["verification"]["external_root_keys"] = external_key
+            profile["evidence"]["verification"]["policy"] = "full" if standalone else ("fresh" if args.fresh else "incremental")
+            profile["evidence"]["verification"]["obligations"] = dict(obligations.results)
+            profile["evidence"]["verification"]["external_preparation"] = preparation.result
+            profile["evidence"]["verification"]["external_environment"] = digest(external_key)
+            profile["evidence"]["verification"]["external_root_keys"] = external_key
         mark("complexity_query")
         if args.fresh and (cache.valid or any(value != "fresh" for value in obligations.results.values())):
             raise RuntimeError("fresh verification unexpectedly reused evidence")
@@ -289,7 +293,12 @@ def main(*, fresh=False, standalone=False):
         if args.fresh and coverage["reused"]:
             raise RuntimeError("fresh qualification trace reused evidence")
         if profile is not None:
-            profile["verification"]["coverage"] = coverage
+            profile["evidence"]["verification"]["coverage"] = coverage
+            report_inputs = [obligations.result_keys[name] for name in
+                             ("prepared-complexity", "machine-complexity")
+                             if name in obligations.result_keys]
+            profile["evidence"]["verification"]["certificate_graph"] = trace.certificate_graph(
+                revision, report_inputs)
         manifest.validate_current()
         # One final external observation and inventory check; publication
         # is still gated by all mandatory checks and the complexity probe.
@@ -298,8 +307,8 @@ def main(*, fresh=False, standalone=False):
         obligations.publish()
         mark("validation_and_publication")
         if profile is not None:
-            profile["verification"]["wall_seconds"] = dict(phase_seconds)
-            profile["verification"]["total_wall_seconds"] = round(time.monotonic() - started, 6)
+            profile["evidence"]["verification"]["wall_seconds"] = dict(phase_seconds)
+            profile["evidence"]["verification"]["total_wall_seconds"] = round(time.monotonic() - started, 6)
             args.complexity_out.parent.mkdir(parents=True, exist_ok=True)
             with args.complexity_out.open("x", encoding="utf-8") as stream:
                 json.dump(profile, stream, indent=2)
