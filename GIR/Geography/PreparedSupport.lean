@@ -283,6 +283,13 @@ theorem threshold_covers_rounding (a b g n : Nat) (ha : 0 < a) (hb : 0 < b)
   exact Nat.le_trans (Nat.le_trans hk (Nat.le_trans hp hC))
     (by simpa using Nat.mul_le_mul_right n h3)
 
+/-- The fourth gate extends the actual placement's admission with support
+    for the prepared object constructed from that placement and formula. -/
+structure PreparedAdmission (n d a b : Nat) (f : GIR.CNF.Formula)
+    (p : Placement) (cap : Nat) : Prop
+    extends geography : GeographicAdmission n d a b (f.map (List.map Prod.fst)) p where
+  support : supportOK (prepare p d f) cap = true
+
 /-- All four actual admission gates in admittedRun pass above the same
     graph-independent threshold. No change to the counting runtime. -/
 theorem universal_prepared_admission (a b g n : Nat) (f : GIR.CNF.Formula)
@@ -293,11 +300,11 @@ theorem universal_prepared_admission (a b g n : Nat) (f : GIR.CNF.Formula)
     let d := universalD a (4*b)
     let rows := f.map (List.map Prod.fst)
     let p := place g k n rows
-    placementOK n rows p = true ∧ balanceOK n rows p = true ∧
-      globalBudgetOK n d a b p = true ∧ supportOK (prepare p d f) (3*a*n/b) = true := by
-  have h := universal_geographic_admission a b g n (f.map (List.map Prod.fst)) ha hab hg hv hn
-  exact ⟨h.1,h.2.1,h.2.2,scheduled_support a b g n f ha hab hg hv
-    (threshold_covers_rounding a b g n ha (by omega) hg hn)⟩
+    PreparedAdmission n d a b f p (3*a*n/b) := by
+  exact {
+    geography := universal_geographic_admission a b g n (f.map (List.map Prod.fst)) ha hab hg hv hn
+    support := scheduled_support a b g n f ha hab hg hv
+      (threshold_covers_rounding a b g n ha (by omega) hg hn) }
 
 #print axioms occupied_slot_two_colors
 #print axioms occupied_coefficient_distance

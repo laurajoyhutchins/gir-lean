@@ -12,9 +12,13 @@ previously written out at every level. The shared definitions live in
   specified domain, with the dimension and polynomial base explicit.
   The encoded counter has the same definitionally equal type as before;
   a regression test checks the expansion.
-- `SchemeGeometryValid` collects named geometric properties. Its components
-  are the same predicates used by `SchemeValid`; signed incidence coverage
-  and advice fibres remain separate obligations.
+- `SchemeValid` extends `SchemeGeometryValid` for the identical scheme,
+  variable count, cap and formula. Signed incidence coverage and advice
+  fibres remain separate obligations, with no copied geometry fields.
+- `GeographicAdmission` certifies the placement, balance and global-budget
+  gates for one placement. `PreparedAdmission` extends it with the support
+  gate on the actual preparation of that placement. The direct branch
+  continues to use its own proof of support, not the large-branch gates.
 - Original and reduced dimensions, formula and pending frontier have named
   views of the same compiler-supported tuples. Their runtime encodings
   and compiler certificates are not changed.

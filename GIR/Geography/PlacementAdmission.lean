@@ -531,6 +531,13 @@ theorem place_global_budget_uniform (g k n d a b : Nat) (rows : List (List Nat))
   exact Nat.le_trans (Nat.add_le_add_right (Nat.add_le_add_left
     (Nat.mul_le_mul_left (3*(g^(2*k))^2) h) _) _) hn
 
+/-- The three admission gates for the same actual placement. -/
+structure GeographicAdmission (n d a b : Nat) (rows : List (List Nat))
+    (p : Placement) : Prop where
+  placement : placementOK n rows p = true
+  balance : balanceOK n rows p = true
+  budget : globalBudgetOK n d a b p = true
+
 /-- With the explicit rational RIR witness, the placement, balance and
     serialized global advice gates all pass above a graph-independent threshold. -/
 theorem universal_geographic_admission (a b g n : Nat) (rows : List (List Nat))
@@ -539,8 +546,7 @@ theorem universal_geographic_admission (a b g n : Nat) (rows : List (List Nat))
     let k := universalK (4*b)
     let d := universalD a (4*b)
     let p := place g k n rows
-    placementOK n rows p = true ∧ balanceOK n rows p = true ∧
-      globalBudgetOK n d a b p = true := by
+    GeographicAdmission n d a b rows p := by
   have hk : 0 < universalK (4*b) := by
     unfold universalK
     apply Nat.mul_pos (by omega)
