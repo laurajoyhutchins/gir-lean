@@ -12,6 +12,36 @@ private def directedW : NumberedPolyTWitness
 
 #eval directedW.labels.count
 
+-- Imported certificates are reused as data, rather than unfolded to
+-- reconstruct their machines. Check the migrated declarations against
+-- the exact previous compositions, including their label codes.
+section RegisteredComposition
+open GIR.Complexity.PolyTAssignmentFactors
+
+private def registeredEta : NumberedPolyTWitness etaData := by numbered_fun
+
+example : registeredEta = etaData_numbered := rfl
+
+set_option maxHeartbeats 8000000 in
+example : etaData_numbered =
+    NumberedPolyTWitness.comp (g := fun x : ContractInput => (data x,x.1.1.1.2))
+      unpackData_numbered (NumberedPolyTWitness.prodMk data_numbered
+        NumberedPolyTWitness.id'.fst.fst.fst.snd) := rfl
+
+set_option maxHeartbeats 8000000 in
+example : gammaData_numbered =
+    NumberedPolyTWitness.comp (g := fun x : ContractInput => (data x,x.1.2))
+      unpackData_numbered (NumberedPolyTWitness.prodMk data_numbered
+        NumberedPolyTWitness.id'.fst.snd) := rfl
+
+private def localComposition (f : Nat → Nat) (w : NumberedPolyTWitness f) :
+    NumberedPolyTWitness (fun p : Nat × Bool => f p.1) := by numbered_fun
+
+example (f : Nat → Nat) (w : NumberedPolyTWitness f) :
+    localComposition f w = NumberedPolyTWitness.comp w NumberedPolyTWitness.id'.fst := rfl
+
+end RegisteredComposition
+
 -- Exercise the actual constant behind the exported decide alias, its
 -- unfolded recursor, and a Boolean conditional on a decidable predicate.
 private def decisionW : NumberedPolyTWitness
