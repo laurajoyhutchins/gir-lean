@@ -23,8 +23,8 @@ private def check (p : Prepared) (c fuel : Nat) : IO Unit := do
 example (p : PreparedOutput) (b : Budget) :
     totalBudget p b = choiceBudget p (axisBudget p (choiceBudget p (maskBudget p b))) := rfl
 
-example : preparedTimeDegree = 8 := rfl
-example : preparedTimeCoefficient = 40372 := rfl
+example : preparedTimeDegree = 6 := rfl
+example : preparedTimeCoefficient = 8 := rfl
 
 -- The local mass exponent is data, not an existential polynomial choice.
 -- This synthetic identity allowance tests composition, not a bound on GIR's

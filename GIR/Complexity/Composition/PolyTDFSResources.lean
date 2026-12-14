@@ -224,8 +224,11 @@ private theorem countAccumulator_size_le {n : Nat} {F : TFormula n} {xs : List V
 uniform integer sublinear exponent and all-reachable-state size bound. -/
 open PolyTLeafRun PolyTOccurrenceRun in
 /-- Propagate any certified resource envelope of the same geographic leaf. -/
+/-- Density coefficient of the actual terminal admission bound. -/
+abbrev terminalDensityCoefficient : Nat := 4*256^2
+
 def sparsifiedCounterWitness
-    (leaf : ExactTimeSpaceWitness geographicLeaf (AdmittedTerminal (4*256^2))
+    (leaf : ExactTimeSpaceWitness geographicLeaf (AdmittedTerminal terminalDensityCoefficient)
       id leafModelCount originalVariableCount leafInputBase) :
     UniformTimeSpaceWitness fun time space =>
       ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
@@ -285,9 +288,9 @@ def sparsifiedCounterWitness
       have hA := hG.terminal_admits_geographicCounting (a := a) ht'
       have hh : (leafInput x).1 = a := ha
       have hA' : GIR.SAT.Occurrence.validInput (leafInput x).1.length (leafInput x).2 = true ∧
-          PolyTLeafRun.TerminalSize (4*256^2) (leafInput x) := by
+          PolyTLeafRun.TerminalSize terminalDensityCoefficient (leafInput x) := by
         change GIR.SAT.Occurrence.validInput x.1.length x.2.2.1 = true ∧
-          PolyTLeafRun.TerminalSize (4*256^2) (x.1,x.2.2.1)
+          PolyTLeafRun.TerminalSize terminalDensityCoefficient (x.1,x.2.2.1)
         rw [ha]
         exact hA
       obtain ⟨T,S,run,hT,hS⟩ := hleaf (leafInput x) hA'
@@ -345,7 +348,7 @@ def sparsifiedCounterWitness
 
 open PolyTLeafRun PolyTOccurrenceRun in
 theorem sparsifiedCounter_exact_subexponential_of_leaf
-    (leaf : ExactSubexponentialTimeSpaceOn geographicLeaf (AdmittedTerminal (4*256^2))
+    (leaf : ExactSubexponentialTimeSpaceOn geographicLeaf (AdmittedTerminal terminalDensityCoefficient)
       id leafModelCount originalVariableCount leafInputBase) :
     UniformSubexponentialTimeSpace fun time space =>
       ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
@@ -360,7 +363,7 @@ theorem sparsifiedCounter_exact_subexponential :
         (counter PolyTLeafRun.geographicLeaf).Runs (a,f)
           (time a.length (a.length+2)) (space a.length (a.length+2)) (SAT.count F) :=
   sparsifiedCounter_exact_subexponential_of_leaf
-    (PolyTLeafRun.geographicLeaf_exact_subexponential_split (4*256^2))
+    (PolyTLeafRun.geographicLeaf_exact_subexponential_split terminalDensityCoefficient)
 
 #print axioms visitPolynomial_poly
 #print axioms scheduled_nodeCount_le

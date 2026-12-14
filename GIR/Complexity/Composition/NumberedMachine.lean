@@ -87,7 +87,7 @@ def concreteWordCounterWitness :
   PolyTContractCounter.wordCounterWitness
     (PolyTDFS.sparsifiedRawWitness
       (PolyTDFS.sparsifiedCounterWitness
-        (concreteGeographicLeafWitness (4*256^2))))
+        (concreteGeographicLeafWitness PolyTDFS.terminalDensityCoefficient)))
 
 theorem concreteWordCounter_subexponential :
     ExactSubexponentialTimeSpaceOn PolyTContractCounter.wordCounter width3 encodeCNF cnfCount

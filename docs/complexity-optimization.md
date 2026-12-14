@@ -124,3 +124,21 @@ functions in `concreteWordCounterWitness` and the compiled normal form in
 `concreteCompiledTimeBound`. The replay probe checks its exact machine theorem
 and reports named projections without expanding giant natural numbers. This is
 not numerical extraction, nor an independent compiled workspace certificate.
+
+## Coupled schedule and concrete resource witness integration
+
+The coupled placement budget, direct retrieval-gap minimization, paired
+binomial ratio and address-local padding from #344 now sit on top of the
+existing numbered compiler and concrete resource proof from #310/#337/#340.
+The previous standalone resource pipeline is superseded. The preparation
+witness retains independent exponents Q and pQ; the dimension witness
+charges dQ+4S rather than d(Q+4S); the prepared counter uses actual local
+visits, giving 8*(E+1)^6 rather than 40372*(E+1)^8. These are changes to
+the canonical inherited witness constructors, not duplicate proofs.
+PolyTResourceOptimizer.concreteResourceWeights projects the existing
+numbered producer and host degrees. Its incumbent identity ties the score
+to concreteCompiledTimeExponent; its candidate optimum uses the full
+exponent as the primary objective and typed workspace as the secondary
+objective. Switching the actual schedule to that optimum and certifying
+its construction cost remain separate work. Kernel qualification is pending;
+the current executableMachine is a candidate, not a newly qualified theorem.

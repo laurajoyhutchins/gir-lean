@@ -1,5 +1,6 @@
 import GIR.Complexity.Asymptotics.UniformResources
 import GIR.Complexity.Composition.PolyTContractCounter
+import GIR.Complexity.Composition.PolyTResourceOptimizer
 
 namespace GIRTests
 
@@ -20,5 +21,15 @@ example (M : Stepped Word Nat) :
 example {M : Stepped Word Nat} {w : Word} {b E : Nat} :
     RunsWithin M w b E ↔ M.Runs w E E b :=
   runsWithin_iff_runs
+
+open GIR.Complexity.PolyTResourceOptimizer in
+example : (List.range 11).foldl
+    (resourceStep (fun s => ((s-6)^2+(6-s)^2,s)) 3 10) 10 = 6 := by decide
+
+open GIR.Complexity.PolyTResourceOptimizer in
+example (n : Nat) :
+    compiledExponentAt concreteResourceWeights n (concreteOptimalScale n) ≤
+      GIR.Complexity.ConstructiveHost.concreteCompiledTimeExponent n :=
+  concreteOptimalScale_no_worse n
 
 end GIRTests
