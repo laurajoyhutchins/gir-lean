@@ -8,13 +8,15 @@ import re
 import sys
 
 from lean_verification.resources import lean_command
-from lean_verification.source_migration import propose_module, trial
+from lean_verification.source_migration import (
+    HELPER_MARKER, HELPER_PREFIX, propose_module, source_tools, trial,
+)
 from .inspection import revision_metadata
 from .project import Project
 
 NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9']*(?:\.[A-Za-z_][A-Za-z_0-9']*)*")
-MARKER = "GIR_WITNESS_RANGE "
-TACTICS = {"numbered_fun", "derive_machine"}
+TACTICS = {"Groundwork.PolyTWitness": "numbered_fun",
+           "Groundwork.IsPolyTWitness": "derive_machine"}
 
 
 def emit(name, status, detail=""):
@@ -24,17 +26,19 @@ def emit(name, status, detail=""):
 def migrate_module(source, names, run, report=emit):
     """Adapt the shared transaction to the witness compiler."""
     def replacement(row):
-        if row.get("tactic") not in TACTICS:
-            raise ValueError("Unknown witness synthesis tactic")
-        return ("by " + row["tactic"]).encode("utf-8")
+        tactic = TACTICS.get(row.get("resultHead"))
+        if tactic is None:
+            raise ValueError("Source declaration no longer has a supported witness type")
+        return ("by " + tactic).encode("utf-8")
 
     return propose_module(
         source, names, run, report,
-        locate=lambda n: "#locate_witness_body " + n,
-        marker=MARKER,
+        locate=lambda n: "#locate_declaration_body " + n,
+        marker=HELPER_MARKER,
         replacement=replacement,
-        checked=lambda new, old: b"checked_witness% (" + new + b") (" + old + b")",
-        prefer=lambda old, new: len(new) < len(old))
+        checked=lambda new, old: b"verified_replacement% (" + new + b") (" + old + b")",
+        prefer=lambda old, new: len(new) < len(old),
+        instrumented_prefix=HELPER_PREFIX)
 
 
 def main(argv=None):
@@ -68,18 +72,19 @@ def main(argv=None):
                 grouped[module].add(name)
     command = lean_command(lake_env=True)
     changes = []
-    for module, names in sorted(grouped.items()):
-        mod = modules[module]
-        original = mod.path.read_bytes()
-        updated = migrate_module(original, sorted(names),
-                                 lambda data: trial(command, project.root, module, mod.options, data, args.timeout))
-        if updated != original:
-            if mod.path.read_bytes() != original:
-                raise RuntimeError("Source changed during migration")
-            relative = mod.path.relative_to(project.root).as_posix()
-            changes.extend(difflib.unified_diff(original.decode().splitlines(keepends=True),
-                                                updated.decode().splitlines(keepends=True),
-                                                fromfile="a/" + relative, tofile="b/" + relative))
+    with source_tools(command, project.root, args.timeout) as env:
+        for module, names in sorted(grouped.items()):
+            mod = modules[module]
+            original = mod.path.read_bytes()
+            updated = migrate_module(original, sorted(names),
+                                     lambda data: trial(command, project.root, module, mod.options, data, args.timeout, env=env))
+            if updated != original:
+                if mod.path.read_bytes() != original:
+                    raise RuntimeError("Source changed during migration")
+                relative = mod.path.relative_to(project.root).as_posix()
+                changes.extend(difflib.unified_diff(original.decode().splitlines(keepends=True),
+                                                    updated.decode().splitlines(keepends=True),
+                                                    fromfile="a/" + relative, tofile="b/" + relative))
     if revision_metadata() != revision:
         raise RuntimeError("Checkout changed during migration; discard proposals")
     sys.stdout.write("".join(changes))
