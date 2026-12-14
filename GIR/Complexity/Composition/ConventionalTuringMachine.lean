@@ -77,7 +77,7 @@ private theorem path_iter {α : Type} {f : α → Option α} {a b : α} {n : Nat
     (flip bind f)^[n] (some a) = some b := by
   induction h with
   | refl => rfl
-  | tail t' t'' n hpath hstep ih =>
+  | tail _ _ _ _ hstep ih =>
     rw [Function.iterate_succ_apply', ih]
     exact hstep
 
@@ -134,7 +134,10 @@ theorem tapeHaltsWithin_of_haltsWithin (P : Program) (x y : Word) (T : Nat)
 /-- Algebraic envelope for the fixed quadratic simulation. -/
 private theorem simulation_budget_le (A T L : Nat) :
     A*T*(L+A*T+1) ≤ A*(A+1)*(T+1)*(L+T+1) := by
-  have hL : L+A*T+1 ≤ (A+1)*(L+T+1) := by nlinarith
+  have hL : L+A*T+1 ≤ (A+1)*(L+T+1) := by
+    calc
+      _ ≤ (L+A*T+1) + (A*L+A+T) := Nat.le_add_right _ _
+      _ = _ := by ring
   calc
     _ ≤ A*(T+1)*((A+1)*(L+T+1)) :=
       Nat.mul_le_mul (Nat.mul_le_mul_left A (by omega)) hL
