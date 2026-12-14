@@ -13,7 +13,7 @@ def names(values):
     return "#[" + ", ".join("`" + n for n in values) + "]"
 
 
-def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False):
+def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False, targets=()):
     imports = list(dict.fromkeys(imports))
     names(imports)
     selected = names(sorted(modules))
@@ -25,6 +25,11 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False
         call = f"GIRInspect.auditStatements {selected}"
     elif mode == "consolidation":
         call = f"GIRInspect.discoverConsolidation {selected} {str(propose).lower()}"
+    elif mode == "demand":
+        target_names = names(sorted(set(targets or modules)))
+        if not set(targets).issubset(modules):
+            raise ValueError("Demand targets outside inspection scope")
+        call = f"GIRInspect.discoverDemand {selected} {target_names}"
     elif mode == "acceptance":
         if not roots:
             raise ValueError("Empty acceptance roots")
@@ -49,6 +54,8 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False
                 raise ValueError("Unexpected optimizer module header: " + name)
             source += "\n" + rest
         source += "\n" + template.with_name("Consolidation.lean").read_text(encoding="utf-8")
+    if mode == "demand":
+        source += "\n" + template.with_name("Demand.lean").read_text(encoding="utf-8")
     return ("".join(f"import {m}\n" for m in imports) +
             source +
             "\nset_option maxHeartbeats 0 in\n" +
@@ -57,16 +64,19 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False
 
 
 def discover(root, modules, *, propose=False):
-    """Run advisory discovery on all supplied, already compiled project modules."""
+    """Run an advisory pass on already compiled project modules."""
     import json
     import subprocess
     import tempfile
     from .resources import lean_command
 
     selected = sorted(set(modules))
-    with tempfile.TemporaryDirectory(prefix="lean-consolidation-") as tmp:
+    if mode not in {"consolidation", "demand"}:
+        raise ValueError("Unknown discovery mode")
+    target_modules = sorted(set(targets or selected))
+    with tempfile.TemporaryDirectory(prefix="lean-discovery-") as tmp:
         entry = Path(tmp) / "Discover.lean"
-        entry.write_text(render("consolidation", selected, selected, propose=propose), encoding="utf-8")
+        entry.write_text(render(mode, selected, selected, propose=propose, targets=target_modules), encoding="utf-8")
         result = subprocess.run([*lean_command(lake_env=True), str(entry)],
                                 cwd=root, text=True, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE)
@@ -74,8 +84,24 @@ def discover(root, modules, *, propose=False):
             raise RuntimeError(result.stdout + result.stderr)
     rows = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
     if not rows:
-        raise ValueError("Missing consolidation report")
+        raise ValueError("Missing discovery report")
     header, *groups = rows
+    if mode == "demand":
+        if (header.get("kind") != "demand-report" or header.get("advisory") is not True
+                or header.get("modules") != selected or header.get("targets") != target_modules
+                or header.get("candidateDeclarations") != len(groups)):
+            raise ValueError("Invalid or incomplete demand report")
+        if len({g.get("name") for g in groups}) != len(groups):
+            raise ValueError("Duplicate demand candidates")
+        for g in groups:
+            if (not g.get("name") or g.get("module") not in target_modules
+                    or not isinstance(g.get("findings"), list)
+                    or not isinstance(g.get("sunkLets"), int) or g["sunkLets"] < 0
+                    or (g["sunkLets"] == 0 and g.get("proposal") is not None)
+                    or (g["sunkLets"] > 0 and (not isinstance(g.get("proposal"), dict)
+                        or g["proposal"].get("status") not in {"kernel-checked", "not-verified"}))):
+                raise ValueError("Malformed demand candidate")
+        return {**header, "candidates": groups}
     if (header.get("kind") != "consolidation-report" or not header.get("advisory")
             or header.get("modules") != selected or header.get("propose") != propose):
         raise ValueError("Invalid consolidation scope")
