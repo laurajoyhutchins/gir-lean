@@ -44,9 +44,8 @@ private theorem supportedLabel_val (P : Program) (q : TapeState P)
 /-- The two extra control states start and finish the binary interface. -/
 abbrev BinaryTapeState (P : Program) := Option (Option (FiniteTapeState P))
 
-theorem binaryTapeState_finite (P : Program) : Nonempty (Fintype (BinaryTapeState P)) := by
-  classical
-  exact ⟨inferInstance⟩
+theorem binaryTapeState_finite (P : Program) : Nonempty (Fintype (BinaryTapeState P)) :=
+  ⟨inferInstance⟩
 
 /-- A fixed symbol for each input/output bit, distinct from the blank. -/
 def rawBit (P : Program) (b : Bool) : TapeAlphabet P :=

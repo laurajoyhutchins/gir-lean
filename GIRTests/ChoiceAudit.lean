@@ -2,6 +2,7 @@ import Lean
 import GIR.Complexity.Composition.ConventionalETH
 import GIR.Complexity.Composition.ConventionalTuringMachine
 import GIR.Complexity.Composition.ExecutionFinalInjection
+import GIR.Complexity.Composition.BinaryTapeInterface
 
 /-! Deliberately strict diagnostic: report all named roots before failing.
 No theorem is weakened or replaced by an admission. -/
@@ -39,7 +40,12 @@ run_cmd do
     `Groundwork.TM.ContractMachine.numberedConstructive,
     `GIR.Complexity.ConstructiveHost.exists_compiled_program_with_polynomial_overhead,
     `GIR.Complexity.ETHCorollary.not_ETH,
-    `GIR.Complexity.ConventionalETH.eth_is_false]
+    `GIR.Complexity.ConventionalETH.eth_is_false,
+    `GIR.Complexity.ContractGIRBridge.count_eq,
+    `GIR.SAT.Sparsification.rawCount_eq_listModelCount,
+    `GIR.SAT.Sparsification.leaf_literalMass_le,
+    `GIR.Complexity.ConventionalTuringMachine.binaryTapeState_finite,
+    `GIR.Complexity.ConventionalTuringMachine.exists_subexponential_decideSAT_singleTape]
   let mut failures : Array Name := #[]
   for root in roots do
     let axs ← Lean.collectAxioms root

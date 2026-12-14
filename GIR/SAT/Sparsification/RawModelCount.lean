@@ -33,7 +33,6 @@ theorem encode_eval (F : RawCNF n) (a : Fin n → Bool) :
 indexed assignment correspondence. -/
 theorem rawCount_eq_listModelCount (F : RawCNF n) :
     rawCount F = listModelCount n (toGIR F) := by
-  classical
   rw [← count_toGIR F]
   exact indexedCount_eq_list (words n) _ _ (mem_words n) (words_nodup n)
     (encode_eval F)
