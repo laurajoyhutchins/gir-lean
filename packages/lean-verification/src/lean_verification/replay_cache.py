@@ -45,7 +45,9 @@ def module_keys(context, records, order):
     return keys
 
 
-def snapshot(project, modules, order, external_identity=None, *, manifest=None):
+def snapshot(project, modules, order, external_identity=None, *, manifest=None, method="source-replay"):
+    if method not in {"source-replay", "lake-compilation"}:
+        raise ValueError("unknown qualification method")
     if manifest is None:
         from .input_manifest import InputManifest
         manifest = InputManifest.capture(project.root)
@@ -69,7 +71,8 @@ def snapshot(project, modules, order, external_identity=None, *, manifest=None):
     inputs = manifest.select(manifest.replay - module_paths)
     inputs.update({p: key for p, key in (manifest.replay_overrides or {}).items()
                     if p in inputs})
-    context = digest(['lean-replay', platform.system(), platform.machine(),
+    context = digest(['lean-replay' if method == 'source-replay' else method,
+                      platform.system(), platform.machine(),
                       manifest.environment['lean'], manifest.environment.get('engine'),
                       manifest.environment.get('native_executable'),
                       manifest.environment['lean_environment'], inputs, SCHEMA])
