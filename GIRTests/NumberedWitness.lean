@@ -141,12 +141,12 @@ example (b) : leftAdditive g w b =
     PolyTWitness.foldlAddBound (g := g) id'.fst id'.snd w b := rfl
 
 -- Two local bounds are ambiguous; do not silently choose one.
-example (b : PolyTWitness.Bound (fun t => ∀ (x : FoldInput) c, ∀ e ∈ x.1,
+example (b₁ _b₂ : PolyTWitness.Bound (fun t => ∀ (x : FoldInput) c, ∀ e ∈ x.1,
     len (g x c e) ≤ len c + t (len x))) :
     PolyTWitness (fun x : FoldInput => x.1.foldl (g x) x.2) := by
-  let second := b
   fail_if_success numbered_fun
-  exact PolyTWitness.foldlAddBound (g := g) id'.fst id'.snd w second
+  clear _b₂
+  exact PolyTWitness.foldlAddBound (g := g) id'.fst id'.snd w b₁
 
 variable (h : FoldInput → Bool → Nat → Nat)
 variable (v : PolyTWitness fun p : RightStep => h p.1 p.2.1 p.2.2)
