@@ -24,7 +24,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("static", "scope", "targets", "mathlib-roots",
                         "dependency-cache", "fixtures", "replay", "offline",
-                        "build", "focused", "incremental", "full", "axioms", "inspector-test", "vendor", "boundaries", "reports", "watch", "status", "explain"))
+                        "build", "focused", "incremental", "full", "axioms", "inspector-test", "vendor", "boundaries", "reports", "consolidation", "watch", "status", "explain"))
     args, rest = parser.parse_known_args()
     sys.argv[1:] = rest
     commands = {"scope": policy.main, "targets": focused.main,
@@ -40,6 +40,23 @@ def main():
         if rest:
             parser.error("static accepts no arguments")
         static()
+    elif args.command == "consolidation":
+        import json
+        from lean_verification.inspection import discover
+        options = argparse.ArgumentParser(prog="verify.py consolidation")
+        options.add_argument("--out", type=Path)
+        options.add_argument("--all-registered", action="store_true")
+        parsed = options.parse_args(rest)
+        p = project.Project()
+        modules = p.qualification_modules()
+        selected = [name for name, mod in modules.items()
+                    if parsed.all_registered or mod.owner == "GIR"]
+        report = discover(project.ROOT, selected)
+        output = json.dumps({**inspection.revision_metadata(), **report}, indent=2) + "\n"
+        if parsed.out:
+            parsed.out.write_text(output, encoding="utf-8")
+        else:
+            print(output, end="")
     elif args.command == "reports":
         options = argparse.ArgumentParser(prog="verify.py reports")
         options.add_argument("--out", type=Path, required=True)
