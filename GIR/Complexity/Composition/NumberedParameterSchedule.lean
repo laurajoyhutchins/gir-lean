@@ -110,11 +110,12 @@ def scale_numbered : NumberedPolyTWitness (fun a : List Unit => scheduleScale a.
     have h := budgetFold_bounds (ambientPlacementBudget (L a)) (L a)
       ((List.replicate (budgetSearchRounds (L a)) ()).take k) (0,L a+1) (by omega)
     change 0 ≤ out.1 ∧ out.1 < out.2 ∧ out.2 ≤ L a+1 at h
-    have h₁ := (len_nat_mono (show out.1 ≤ L a+1 by omega)).trans (hEnd.witness.lengthSeparate a)
-    have h₂ := (len_nat_mono h.2.2).trans (hEnd.witness.lengthSeparate a)
-    change len out ≤ hEnd.witness.outputBound (len a)+hEnd.witness.outputBound (len a)+2
-    rw [len_pair]
-    omega
+    have h₁ : len out.1 ≤ hEnd.witness.outputBound (len a) :=
+      (len_nat_mono (show out.1 ≤ L a+1 by omega)).trans (hEnd.witness.lengthSeparate a)
+    have h₂ : len out.2 ≤ hEnd.witness.outputBound (len a) :=
+      (len_nat_mono h.2.2).trans (hEnd.witness.lengthSeparate a)
+    change len (out.1, out.2) ≤ hEnd.witness.outputBound (len a)+hEnd.witness.outputBound (len a)+2
+    exact (len_pair out.1 out.2).le.trans (Nat.add_le_add_right (Nat.add_le_add h₁ h₂) 2)
   exact max' (const 3) hFold.fst
 
 end GIR.Complexity

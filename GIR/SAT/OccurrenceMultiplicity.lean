@@ -1,6 +1,7 @@
 import GIR.SAT.AssignmentTransport
 import GIR.CNF.Semantics
 import Mathlib.Data.Fintype.Prod
+import Mathlib.Data.Fintype.BigOperators
 
 namespace GIR.SAT.Occurrence
 open GIR.RobustRetrieval
@@ -324,7 +325,8 @@ theorem models_length_eq_unusedFactor_mul_reducedLength (n : Nat) (f : GIR.CNF.F
   have hfree : Fintype.card (GIR.ModelSpace.Assignment
       (freeVariables n (reduce n f).originals).length) =
       2^(freeVariables n (reduce n f).originals).length := by
-    simp [GIR.ModelSpace.Assignment]
+    change Fintype.card (Fin (freeVariables n (reduce n f).originals).length → Bool) = _
+    rw [Fintype.card_pi_const, Fintype.card_bool]
   rw [hfree, reduce_unused_exact n f hv, Nat.mul_comm] at h
   exact h
 
