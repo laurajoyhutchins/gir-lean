@@ -72,21 +72,6 @@ theorem checkedClusterFactor_eq_of_clusterAgree (s : Scheme I H) (n cap : Nat) (
     rw [hl,hr]
   · simp [hc']
 
-/-- Label the expanded products by the actual tuple of chosen words. -/
-theorem expandProducts_choices (cs : List α) (dom : α → List β)
-    (f : α → β → Poly) (acc : Poly) :
-    expandProducts acc (cs.map fun c => (dom c).map (f c)) =
-      (choiceWords (cs.map dom)).map
-        (fun bs => (List.zipWith f cs bs).foldl mul acc) := by
-  induction cs generalizing acc with
-  | nil => rfl
-  | cons c cs ih =>
-    simp only [List.map_cons,expandProducts,GIR.cartesianWords,List.flatMap_map,List.map_flatMap]
-    apply congrArg (fun g => (dom c).flatMap g)
-    funext b
-    rw [ih,List.map_map]
-    rfl
-
 def globalChecked (s : Scheme I H) (eta gamma : H) (axis : Nat)
     (selection : Mask) (x : Nat → Bool) : Poly :=
   product (s.width) ((List.range s.colors).map fun color =>
@@ -175,7 +160,6 @@ theorem schemeContract_eq_globalAssignmentSum (s : Scheme I H) (n cap : Nat) (f 
 
 #print axioms schemeContributions_map
 #print axioms checkedClusterFactor_eq_of_clusterAgree
-#print axioms expandProducts_choices
 #print axioms clusterAssignmentProduct_eq_globalChecked
 #print axioms schemeContract_eq_globalAssignmentSum
 
