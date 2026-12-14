@@ -79,12 +79,37 @@ private theorem payload_option_size (p : AssignmentCursor) : size (assignmentPay
 /-- Common polynomial bound on the size of the local increment, obtained
 from the actual unconditional compiler certificate on the zero buffer.
 The growing cluster accumulator is deliberately not an input to this bound. -/
-theorem increment_bound : ∃ P : Nat → Nat, PB P ∧ Monotone P ∧
-    ∀ (x : ClusterInput) (b : Mask) D E,
+structure IncrementBound where
+  bound : Nat → Nat
+  polynomial : PBWitness bound
+  monotone : Monotone bound
+  le : ∀ (x : ClusterInput) (b : Mask) D E,
       size x + size b + size (List.replicate D (0:Int)) ≤ E →
-      mass (assignmentStep x (List.replicate D 0) b) ≤ 2^(P E) := by
-  obtain ⟨t,ht,hm,hb⟩ := EncodedSize.poly_len_bound PolyTAssignmentFactors.assignmentStep_poly
-  refine ⟨t,ht,hm,?_⟩
+      mass (assignmentStep x (List.replicate D 0) b) ≤ 2^(bound E)
+
+/-- Read the output length directly from the actual assignment witness.
+Time and output degrees remain independent. -/
+def incrementBoundOf
+    (w : PolyTWitness (fun p : AssignmentInput => assignmentStep p.1 p.2.1 p.2.2)) :
+    IncrementBound := by
+  let P := fun n => w.outputBound (7*n)
+  refine ⟨P,w.outputPolynomial.comp ((PBWitness.const 7).mul PBWitness.id'),
+    fun a b hab => resourceMonomial_mono w.outputParameters (Nat.mul_le_mul_left 7 hab),?_⟩
+  intro x b D E h
+  let p : AssignmentInput := (x,List.replicate D 0,b)
+  have hsize : size p ≤ E := by
+    change size x+(size (List.replicate D (0:Int))+size b) ≤ E
+    omega
+  have hl : len (assignmentStep x (List.replicate D 0) b) ≤ P E := by
+    apply (w.lengthSeparate p).trans
+    apply resourceMonomial_mono w.outputParameters
+    have hc := Carried.le p
+    omega
+  exact (mass_le_pow_len _).trans (Nat.pow_le_pow_right (by decide) hl)
+
+theorem incrementBound_nonempty : Nonempty IncrementBound := by
+  obtain ⟨t,⟨d,hd⟩,hm,hb⟩ := EncodedSize.poly_len_bound PolyTAssignmentFactors.assignmentStep_poly
+  refine ⟨⟨t,⟨fun _ => (d,d),hd⟩,hm,?_⟩⟩
   intro x b D E h
   let p : AssignmentInput := (x,List.replicate D 0,b)
   have hsize : size p ≤ E := by
@@ -93,6 +118,13 @@ theorem increment_bound : ∃ P : Nat → Nat, PB P ∧ Monotone P ∧
   have hl : len (assignmentStep x (List.replicate D 0) b) ≤ t E :=
     (hb p).trans (hm hsize)
   exact (mass_le_pow_len _).trans (Nat.pow_le_pow_right (by decide) hl)
+
+theorem increment_bound : ∃ P : Nat → Nat, PB P ∧ Monotone P ∧
+    ∀ (x : ClusterInput) (b : Mask) D E,
+      size x + size b + size (List.replicate D (0:Int)) ≤ E →
+      mass (assignmentStep x (List.replicate D 0) b) ≤ 2^(P E) := by
+  obtain ⟨w⟩ := incrementBound_nonempty
+  exact ⟨w.bound,w.polynomial.toPB,w.monotone,w.le⟩
 
 private theorem advance_len (z : TableData) (p : AssignmentCursor) :
     (assignmentAdvance z p (assignmentPayload p)).length ≤ z.length := by

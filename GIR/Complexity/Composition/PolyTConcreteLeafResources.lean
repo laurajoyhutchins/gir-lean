@@ -23,13 +23,26 @@ def denseExponentShape (C : Nat) (H G : Nat → Nat) : Prop :=
     H = (fun n => PolyTDenseTraversal.preparedTimeDegree*PolyTDenseTraversal.dimensionExponent C m n) ∧
     G = (fun n => b*PolyTDenseTraversal.dimensionExponent C m n)
 
-theorem denseCounter_exact_subexponential_profile (C : Nat) :
-    ExactSubexponentialTimeSpaceOnWith (denseExponentShape C)
+theorem denseCounter_exact_subexponential_profile_of (C : Nat)
+    (wp : PolyTPreparationRun.PreparationBudget)
+    (wr : EncodedSize.SizeBound PolyTDenseTraversal.radices)
+    (wi : PolyTContractionRun.IncrementBound) :
+    ExactSubexponentialTimeSpaceOnWith
+      (fun H G =>
+        H = (fun n => PolyTDenseTraversal.preparedTimeDegree *
+          PolyTDenseTraversal.dimensionExponent C (PolyTDenseTraversal.dimensionBudgetPolynomial wp wr).degree n) ∧
+        G = (fun n => (PolyTDenseTraversal.preparedSpacePolynomial wi).degree *
+          PolyTDenseTraversal.dimensionExponent C (PolyTDenseTraversal.dimensionBudgetPolynomial wp wr).degree n))
       preparedCounter (AdmittedTerminal C) expected
       reducedLeafModelCount originalVariableCount leafInputBase := by
-  obtain ⟨K,d,H,hH,⟨m,hm⟩,hphysical⟩ := PolyTDenseTraversal.scheduled_dimensions_subexponential_profile C
-  obtain ⟨F,hF,hrun⟩ := PolyTDenseTraversal.preparedCounter_polynomial_in_dimensions_split
-  obtain ⟨s,hs⟩ := hF
+  obtain ⟨K,d,H,hH,hm,hphysical⟩ :=
+    PolyTDenseTraversal.scheduled_dimensions_subexponential_profile_of C wp wr
+  let F := PolyTDenseTraversal.preparedSpaceBound wi
+  let wF := PolyTDenseTraversal.preparedSpacePolynomial wi
+  let s := wF.degree
+  let aS := wF.scale
+  have hs := wF.le_separate
+  have hrun := PolyTDenseTraversal.preparedCounter_polynomial_in_dimensions_split_of wi
   obtain ⟨B,hB,hsize⟩ := preparationInput_size
   obtain ⟨b,hb⟩ := hB
   -- Bound the preparation input by a polynomial in the original leaf input.
@@ -37,11 +50,11 @@ theorem denseCounter_exact_subexponential_profile (C : Nat) :
   let d' := b*d
   let t := PolyTDenseTraversal.preparedTimeDegree
   let a := PolyTDenseTraversal.preparedTimeCoefficient
-  let A := max (a*(K'+1)^t) (s*(K'+1)^s)
+  let A := max (a*(K'+1)^t) (aS*(K'+1)^s)
   let D := d'*max t s
   refine ⟨A,D,fun n => t*H n,fun n => s*H n,
     sublinearExponent_mul t hH,sublinearExponent_mul s hH,
-    ⟨m,s,by simpa only [hm, t],by simpa only [hm]⟩,?_⟩
+    ⟨by simpa only [hm,t],by simpa only [hm]⟩,?_⟩
   intro x hAdmitted
   obtain ⟨hv, hterminal⟩ := hAdmitted
   let y := preparationInput x
@@ -84,7 +97,7 @@ theorem denseCounter_exact_subexponential_profile (C : Nat) :
       ((hsize x).trans (hb (size x))) le_rfl
   have htime := (PolyTDenseTraversal.preparedTimeBound_le E).trans
     (polynomial_envelope_coeff K' d' a t (size x) (H n) E hE)
-  have hspace := (hs E).trans (polynomial_envelope K' d' s (size x) (H n) E hE)
+  have hspace := (hs E).trans (polynomial_envelope_coeff K' d' aS s (size x) (H n) E hE)
   have htD : d'*t ≤ D := Nat.mul_le_mul_left _ (Nat.le_max_left _ _)
   have hsD : d'*s ≤ D := Nat.mul_le_mul_left _ (Nat.le_max_right _ _)
   refine ⟨PolyTDenseTraversal.preparedTimeBound E,F E,hrun',?_,?_⟩
@@ -92,8 +105,20 @@ theorem denseCounter_exact_subexponential_profile (C : Nat) :
       (show a*(K'+1)^t ≤ A from Nat.le_max_left _ _)
       (Nat.pow_le_pow_right (by omega) htD)))
   · exact hspace.trans (Nat.mul_le_mul_right _ (Nat.mul_le_mul
-      (show s*(K'+1)^s ≤ A from Nat.le_max_right _ _)
+      (show aS*(K'+1)^s ≤ A from Nat.le_max_right _ _)
       (Nat.pow_le_pow_right (by omega) hsD)))
+
+theorem denseCounter_exact_subexponential_profile (C : Nat) :
+    ExactSubexponentialTimeSpaceOnWith (denseExponentShape C)
+      preparedCounter (AdmittedTerminal C) expected
+      reducedLeafModelCount originalVariableCount leafInputBase := by
+  obtain ⟨wp⟩ := PolyTPreparationRun.preparationBudget_nonempty
+  obtain ⟨wr⟩ := EncodedSize.sizeBound_nonempty PolyTDenseTraversal.radices_poly
+  obtain ⟨wi⟩ := PolyTContractionRun.incrementBound_nonempty
+  obtain ⟨K,d,H,G,hH,hG,⟨ht,hs⟩,hr⟩ :=
+    denseCounter_exact_subexponential_profile_of C wp wr wi
+  exact ⟨K,d,H,G,hH,hG,⟨(PolyTDenseTraversal.dimensionBudgetPolynomial wp wr).degree,
+    (PolyTDenseTraversal.preparedSpacePolynomial wi).degree,ht,hs⟩,hr⟩
 
 theorem denseCounter_exact_subexponential_split (C : Nat) :
     ExactSubexponentialTimeSpaceOn preparedCounter (AdmittedTerminal C) expected

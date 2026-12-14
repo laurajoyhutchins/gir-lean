@@ -142,6 +142,19 @@ private theorem fullStorage_pb {B : Nat → Nat} (hB : PB B) :
     PB (fullStorage B) :=
   fold_lift_pb traversalLayers liftStorage (fun _ h => liftStorage_pb h) B hB
 
+private def foldStoragePolynomial (ks : List CursorLayer) {B : Nat → Nat}
+    (w : PBWitness B) :
+    PBWitness (fun E => ks.foldl (fun N _ => liftStorage E N) (B E)) :=
+  match ks with
+  | [] => w
+  | _ :: rest =>
+    foldStoragePolynomial rest
+      ((((PBWitness.const 4).mul w).add ((PBWitness.const 9).mul PBWitness.id')).add
+        (PBWitness.const 25))
+
+def fullStoragePolynomial {B : Nat → Nat} (w : PBWitness B) :
+    PBWitness (fullStorage B) := foldStoragePolynomial traversalLayers w
+
 private def liftTime (E N : Nat) : Nat := E*(N+1)
 
 private theorem liftTime_pb {B : Nat → Nat} (hB : PB B) :
@@ -168,8 +181,11 @@ set_option maxHeartbeats 600000 in
 set_option maxRecDepth 4096 in
 /-- Separate step and state-size envelopes of the same prepared counter.
 The common envelope is retained for existing callers. -/
-theorem preparedCounter_polynomial_in_traversalDimensions_with_local_visits :
-    ∃ F G : Nat → Nat, PB F ∧ PB G ∧
+theorem preparedCounter_polynomial_in_traversalDimensions_with_local_visits_of
+    (w : IncrementBound) :
+    let F := fullStorage (contractionBudget w.bound)
+    let G := fullBudget (contractionBudget w.bound)
+    
     ∀ (p : Prepared) (c E A W V : Nat), p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →
       TraversalDimensions (encodePrepared p,c) E →
       A ≤ E → W ≤ E →
@@ -188,8 +204,8 @@ theorem preparedCounter_polynomial_in_traversalDimensions_with_local_visits :
         (traversalTimeWithLocalVisits A W V) (F E) (countWithScheme (preparedView p) c).toNat ∧
       (body PolyTContractionRun.machine).Runs (encodePrepared p,c) (G E) (G E)
         (countWithScheme (preparedView p) c).toNat := by
-  obtain ⟨B,hB,_,hT,h⟩ := contraction_polynomial_in_dimensions_with_visits
-  refine ⟨fullStorage B,fullBudget B,fullStorage_pb hB,full_pb hB,?_⟩
+  let B := contractionBudget w.bound
+  obtain ⟨hT,h⟩ := contraction_polynomial_in_dimensions_with_visits_of w
   intro p c E A W V hn hk hd hAE hWE hLocal hm ha hw
   let q : PreparedOutput := (encodePrepared p,c)
   let b : Budget := ⟨contractionTimeWithVisits A W,B E,B E⟩
@@ -228,6 +244,32 @@ theorem preparedCounter_polynomial_in_traversalDimensions_with_local_visits :
         | advice => exact choiceBudget_storage q z E N hd hz
         | axis => exact axisBudget_storage q z E N hd hz)
   exact ⟨hr.mono ht4 hs4.1,hr.mono h4.1 h4.2.1⟩
+
+theorem preparedCounter_polynomial_in_traversalDimensions_with_local_visits :
+    ∃ F G : Nat → Nat, PB F ∧ PB G ∧
+    ∀ (p : Prepared) (c E A W V : Nat), p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →
+      TraversalDimensions (encodePrepared p,c) E →
+      A ≤ E → W ≤ E →
+      (∀ e ∈ digits (encodePrepared p,c), ∀ i ∈ List.range (width (encodePrepared p,c)),
+        ∀ g ∈ digits (encodePrepared p,c), ∀ m ∈ selections (encodePrepared p,c),
+        let x : ContractInput := (((((encodePrepared p,c),e),i),g),m)
+        axis x+1+cells (cap x) (axis x) ≤ A ∧
+        colors (allocated x) ≤ W ∧
+        (∀ j ∈ List.range (colors (allocated x)),
+          let y : ClusterInput := (allocated x,j)
+          2*maskNodeCount (vars y).length (vars y).length ≤ W)) →
+      maskVisits (encodePrepared p,c) ≤ V →
+      adviceVisits (encodePrepared p,c) ≤ V →
+      width (encodePrepared p,c) ≤ V →
+      (body PolyTContractionRun.machine).Runs (encodePrepared p,c)
+        (traversalTimeWithLocalVisits A W V) (F E) (countWithScheme (preparedView p) c).toNat ∧
+      (body PolyTContractionRun.machine).Runs (encodePrepared p,c) (G E) (G E)
+        (countWithScheme (preparedView p) c).toNat := by
+  obtain ⟨w⟩ := incrementBound_nonempty
+  let B := contractionBudget w.bound
+  let hB := contractionBudgetPolynomial w.polynomial
+  exact ⟨fullStorage B,fullBudget B,(fullStoragePolynomial hB).toPB,
+    full_pb hB.toPB,preparedCounter_polynomial_in_traversalDimensions_with_local_visits_of w⟩
 
 theorem preparedCounter_polynomial_in_traversalDimensions_with_visits :
     ∃ F G : Nat → Nat, PB F ∧ PB G ∧
@@ -434,14 +476,24 @@ theorem preparedTimeBound_le (E : Nat) :
     nlinarith
   exact fold_time_monomial traversalLayers E _ 4 2 hbase
 
-theorem preparedCounter_polynomial_in_dimensions_split :
-    ∃ F : Nat → Nat, PB F ∧
+/-- Exact storage allowance obtained from the assignment-output bound. -/
+def preparedSpaceBound (w : IncrementBound) (E : Nat) : Nat :=
+  fullStorage (contractionBudget w.bound) (envelope E)
+
+def preparedSpacePolynomial (w : IncrementBound) :
+    PBWitness (preparedSpaceBound w) :=
+  (fullStoragePolynomial (contractionBudgetPolynomial w.polynomial)).comp
+    ((((PBWitness.id'.add (PBWitness.const 5)).mul
+        (PBWitness.id'.add (PBWitness.const 3))).add
+      ((PBWitness.const 40).mul PBWitness.id')).add (PBWitness.const 100))
+
+theorem preparedCounter_polynomial_in_dimensions_split_of (w : IncrementBound) :
+    
     ∀ (p : GIR.Geography.Prepared) (c E : Nat), p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →
       PhysicalDimensions (PolyTPreparationRun.encodePrepared p,c) E →
       (body PolyTContractionRun.machine).Runs (PolyTPreparationRun.encodePrepared p,c)
-        (preparedTimeBound E) (F E) (countWithScheme (GIR.Geography.preparedView p) c).toNat := by
-  obtain ⟨F,G,hF,hG,h⟩ := preparedCounter_polynomial_in_traversalDimensions_with_local_visits
-  refine ⟨fun E => F (envelope E),hF.comp envelope_pb,?_⟩
+        (preparedTimeBound E) (preparedSpaceBound w E) (countWithScheme (GIR.Geography.preparedView p) c).toNat := by
+  have h := preparedCounter_polynomial_in_traversalDimensions_with_local_visits_of w
   intro p c E hn hk hd
   have hb := hd.1
   have hAE : 2*E+1 ≤ envelope E := by unfold envelope; omega
@@ -474,6 +526,16 @@ theorem preparedCounter_polynomial_in_dimensions_split :
       exact ((hd.2 i hi).2 j hj).2
   exact (h p c (envelope E) (2*E+1) E E hn hk (traversalDimensions_of_physical _ _ hd)
     hAE hWE hLocal (by omega) (by omega) (by omega)).1
+
+theorem preparedCounter_polynomial_in_dimensions_split :
+    ∃ F : Nat → Nat, PB F ∧
+    ∀ (p : GIR.Geography.Prepared) (c E : Nat), p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →
+      PhysicalDimensions (PolyTPreparationRun.encodePrepared p,c) E →
+      (body PolyTContractionRun.machine).Runs (PolyTPreparationRun.encodePrepared p,c)
+        (preparedTimeBound E) (F E) (countWithScheme (GIR.Geography.preparedView p) c).toNat := by
+  obtain ⟨w⟩ := incrementBound_nonempty
+  exact ⟨preparedSpaceBound w,(preparedSpacePolynomial w).toPB,
+    preparedCounter_polynomial_in_dimensions_split_of w⟩
 
 /-- The prepared counter has a fixed polynomial resource bound in
 only its actual scheduled numerical dimensions. -/

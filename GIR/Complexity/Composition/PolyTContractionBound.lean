@@ -26,21 +26,25 @@ def DimensionBound (x : ContractInput) (E : Nat) : Prop :=
 private def exponent (P : Nat → Nat) (E : Nat) : Nat := P (4*E+1)+E
 private def tableBudget (E Q : Nat) : Nat := E*(3*(Q+1)+7)+2
 private def resultBudget (P : Nat → Nat) (E : Nat) : Nat := 3*(E*exponent P E+1)+5
-private def runBudget (P : Nat → Nat) (E : Nat) : Nat :=
+def contractionBudget (P : Nat → Nat) (E : Nat) : Nat :=
   E*(2*E+1)+10*E+3*tableBudget E (E*exponent P E)+
     3*tableBudget E (exponent P E)+resultBudget P E+20
 
-private theorem budget_pb (P : Nat → Nat) (hP : PB P) : PB (runBudget P) := by
-  have hQ : PB (exponent P) := (hP.comp (((PB.const 4).mul PB.id').add (PB.const 1))).add PB.id'
-  have hEQ : PB (fun E => E*exponent P E) := PB.id'.mul hQ
-  have ht (q : Nat → Nat) (hq : PB q) : PB (fun E => tableBudget E (q E)) :=
-    (PB.id'.mul (((PB.const 3).mul (hq.add (PB.const 1))).add (PB.const 7))).add (PB.const 2)
-  have hR : PB (resultBudget P) := ((PB.const 3).mul (hEQ.add (PB.const 1))).add (PB.const 5)
-  exact ((((((PB.id'.mul (((PB.const 2).mul PB.id').add (PB.const 1))).add
-    ((PB.const 10).mul PB.id')).add ((PB.const 3).mul (ht _ hEQ))).add
-    ((PB.const 3).mul (ht _ hQ))).add hR).add (PB.const 20))
+def contractionBudgetPolynomial {P : Nat → Nat} (hP : PBWitness P) : PBWitness (contractionBudget P) := by
+  let hQ : PBWitness (exponent P) := (hP.comp (((PBWitness.const 4).mul PBWitness.id').add (PBWitness.const 1))).add PBWitness.id'
+  let hEQ : PBWitness (fun E => E*exponent P E) := PBWitness.id'.mul hQ
+  let ht (q : Nat → Nat) (hq : PBWitness q) : PBWitness (fun E => tableBudget E (q E)) :=
+    (PBWitness.id'.mul (((PBWitness.const 3).mul (hq.add (PBWitness.const 1))).add (PBWitness.const 7))).add (PBWitness.const 2)
+  let hR : PBWitness (resultBudget P) := ((PBWitness.const 3).mul (hEQ.add (PBWitness.const 1))).add (PBWitness.const 5)
+  exact ((((((PBWitness.id'.mul (((PBWitness.const 2).mul PBWitness.id').add (PBWitness.const 1))).add
+    ((PBWitness.const 10).mul PBWitness.id')).add ((PBWitness.const 3).mul (ht _ hEQ))).add
+    ((PBWitness.const 3).mul (ht _ hQ))).add hR).add (PBWitness.const 20))
 
-private theorem bound_mono (P : Nat → Nat) (hP : Monotone P) : Monotone (runBudget P) := by
+private theorem budget_pb (P : Nat → Nat) (hP : PB P) : PB (contractionBudget P) := by
+  obtain ⟨d,hd⟩ := hP
+  exact (contractionBudgetPolynomial (P:=P) ⟨fun _ => (d,d),hd⟩).toPB
+
+private theorem bound_mono (P : Nat → Nat) (hP : Monotone P) : Monotone (contractionBudget P) := by
   intro a b hab
   have hQ : exponent P a ≤ exponent P b := Nat.add_le_add (hP (by omega)) hab
   have hEQ := Nat.mul_le_mul hab hQ
@@ -50,7 +54,7 @@ private theorem bound_mono (P : Nat → Nat) (hP : Monotone P) : Monotone (runBu
   have h1 := ht hEQ
   have h2 := ht hQ
   have h3 : a*(2*a+1) ≤ b*(2*b+1) := Nat.mul_le_mul hab (by omega)
-  unfold runBudget resultBudget
+  unfold contractionBudget resultBudget
   omega
 
 /-- Exact stepped time envelope from allocation, color traversal and readout.
@@ -68,8 +72,9 @@ theorem contractionTimeBound_poly : PB contractionTimeBound :=
 
 /-- Separate the explicit quadratic step charge from the polynomial
 reachable-state and output-size charges, for the same actual run. -/
-theorem contraction_polynomial_in_dimensions_with_visits :
-    ∃ B : Nat → Nat, PB B ∧ Monotone B ∧
+theorem contraction_polynomial_in_dimensions_with_visits_of (w : IncrementBound) :
+    let B := contractionBudget w.bound
+    
     (∀ E, contractionTimeBound E ≤ B E) ∧
     ∀ (p : Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask) E A V,
       p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →
@@ -82,10 +87,11 @@ theorem contraction_polynomial_in_dimensions_with_visits :
         2*maskNodeCount (vars y).length (vars y).length ≤ V) →
       machine.Runs x (contractionTimeWithVisits A V) (B E) (specification p c x) ∧
         len (specification p c x) ≤ B E := by
-  obtain ⟨P,hPB,hmono,hP⟩ := increment_bound
-  refine ⟨runBudget P,budget_pb P hPB,bound_mono P hmono,?_,?_⟩
+  let P := w.bound
+  have hP := w.le
+  refine ⟨?_,?_⟩
   · intro E
-    unfold contractionTimeBound contractionTimeWithVisits runBudget
+    unfold contractionTimeBound contractionTimeWithVisits contractionBudget
     omega
   intro p c e g i m E A V hn hk
   dsimp only
@@ -159,6 +165,25 @@ theorem contraction_polynomial_in_dimensions_with_visits :
     omega
   · change len (specification p c x) ≤ E*(2*E+1)+10*E+3*F+3*G+R+20
     omega
+
+theorem contraction_polynomial_in_dimensions_with_visits :
+    ∃ B : Nat → Nat, PB B ∧ Monotone B ∧
+    (∀ E, contractionTimeBound E ≤ B E) ∧
+    ∀ (p : Prepared) (c : Nat) (e g : List Nat) (i : Nat) (m : Mask) E A V,
+      p.keys.Nodup → (∀ u ∈ p.keys, weight u ≤ p.d) →
+      let x : ContractInput := (((((encodePrepared p,c),e),i),g),m)
+      DimensionBound x E →
+      axis x+1+cells (cap x) (axis x) ≤ A →
+      colors (allocated x) ≤ V →
+      (∀ j ∈ List.range (colors (allocated x)),
+        let y : ClusterInput := (allocated x,j)
+        2*maskNodeCount (vars y).length (vars y).length ≤ V) →
+      machine.Runs x (contractionTimeWithVisits A V) (B E) (specification p c x) ∧
+        len (specification p c x) ≤ B E := by
+  obtain ⟨w⟩ := incrementBound_nonempty
+  obtain ⟨ht,hr⟩ := contraction_polynomial_in_dimensions_with_visits_of w
+  exact ⟨contractionBudget w.bound,(contractionBudgetPolynomial w.polynomial).toPB,
+    bound_mono w.bound w.monotone,ht,hr⟩
 
 /-- Specialization where all dimensions and visit bounds share one envelope. -/
 theorem contraction_polynomial_in_dimensions_split :
