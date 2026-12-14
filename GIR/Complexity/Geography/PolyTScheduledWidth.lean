@@ -40,7 +40,7 @@ theorem retrievalDoublings_poly {α : Type} [Enc α] {q : α → Nat} (hq : Poly
 theorem universalK_poly {α : Type} [Enc α] {q : α → Nat} (hq : PolyT q) :
     PolyT (fun x => universalK (q x)) := by
   unfold universalK widthForDoublings
-  exact PolyT.mul hq (PolyT.mul (PolyT.const 2) (PolyT.mul hq (retrievalDoublings_poly hq)))
+  exact PolyT.mul hq (PolyT.mul hq (retrievalDoublings_poly hq))
 
 
 /-- The search compiles to a fixed fold of log₂(L)+1 bisections.
@@ -121,7 +121,7 @@ theorem universalK_unary {α : Type} [Enc α] {q : α → Nat} (hq : Unary q) :
   have ht := Unary.of_le hlimit (retrievalDoublings_poly hq.poly)
     (fun a => retrievalDoublings_le_limit (q a))
   unfold universalK widthForDoublings
-  exact Unary.mul hq (Unary.mul (Unary.const 2) (Unary.mul hq ht))
+  exact Unary.mul hq (Unary.mul hq ht)
 
 def width (a : Ambient) : Nat := 2*universalK (4*rate a)
 

@@ -260,3 +260,17 @@ endpoint remains feasible because q+1<=2*k there. All existing
 admissibility, minimality, and width monotonicity proofs use the new
 prefactor; no binomial values are computed during parameter search.
 The bound is sufficient, not an exact minimum of the full packet budget.
+
+### Paired full-interval decay
+
+For k=qm and m=qt, pair adjacent coefficient ratios with positive
+denominators a,b satisfying a+b+m=2k+1. The numerator product is
+(a+m)(b+m)=ab+m(2k+1); since ab<=k², the pair grows by at least
+(q+2)/q. A sweep in both directions gives a squared inequality.
+The integer second-order Bernoulli bound (q+2)^q>=4q^q for q>=2
+then gives 2^t*binom(2k,d)<=binom(2k,k) for d+m<=k, after
+cancelling the square and monotonicity up to k-m. Thus the same
+geometric prefix and packet condition now work with k=q²t,
+half the earlier width per doubling. The optimizer, compiler and
+monotone geographic budget consume the new formula. This is a
+candidate pending kernel qualification, not an exact tail optimum.

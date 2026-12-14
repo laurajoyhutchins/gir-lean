@@ -66,9 +66,11 @@ theorem universalK_le_cubic (q : Nat) :
   have h := Nat.log2_le_self q
   calc
     universalK q ≤ widthForDoublings q (32*(q.log2+1)) :=
-      Nat.mul_le_mul_left q (Nat.mul_le_mul_left 2
-        (Nat.mul_le_mul_left q (retrievalDoublings_le q)))
-    _ = 64*q^2*(q.log2+1) := by unfold widthForDoublings; ring
+      Nat.mul_le_mul_left q (Nat.mul_le_mul_left q (retrievalDoublings_le q))
+    _ ≤ 64*q^2*(q.log2+1) := by
+      unfold widthForDoublings
+      rw [show q*(q*(32*(q.log2+1))) = 32*q^2*(q.log2+1) by ring]
+      exact Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (by decide))
     _ ≤ 64*q^2*(q+1) := Nat.mul_le_mul_left _ (by omega)
 
 theorem scheduleWidth_le (n : Nat) :

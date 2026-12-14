@@ -129,8 +129,12 @@ theorem width_bound (a : Ambient) : width a ≤ 10240*(scheduleScale a.length)^1
       calc
         _ ≤ 2*widthForDoublings (4*r) (32*((4*r).log2+1)) :=
           Nat.mul_le_mul_left 2 (Nat.mul_le_mul_left (4*r)
-            (Nat.mul_le_mul_left 2 (Nat.mul_le_mul_left (4*r) (retrievalDoublings_le (4*r)))))
-        _ = _ := by unfold widthForDoublings; ring
+            (Nat.mul_le_mul_left (4*r) (retrievalDoublings_le (4*r))))
+        _ ≤ _ := by
+          unfold widthForDoublings
+          rw [show 2*((4*r)*((4*r)*(32*((4*r).log2+1)))) =
+            64*(4*r)^2*((4*r).log2+1) by ring]
+          exact Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (by decide))
     _ ≤ 128*(4*r)^2*(5*r) := Nat.mul_le_mul_left _ hlog
     _ = 10240*s^15 := by unfold r; ring
 

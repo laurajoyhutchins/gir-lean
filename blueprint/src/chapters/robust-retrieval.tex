@@ -206,8 +206,8 @@ Let \(p,q\) be positive integers with \(2p<q\).
 Set
 \[
  a=\lfloor\log_2 q\rfloor+1,\quad
- t=\min\{u\geq1:q(q+1)(2k_u+1)\leq2^{u+1}\},\quad k_u=2q^2u,\quad
- m=qt,\quad k=2qm,\quad r=k-pk/q-1.
+ t=\min\{u\geq1:q(q+1)(2k_u+1)\leq2^{u+1}\},\quad k_u=q^2u,\quad
+ m=qt,\quad k=qm,\quad r=k-pk/q-1.
 \]
 Here \(k\) is divisible by \(q\), and \(0\leq r<k\).
 Then \(q B(k,r)\leq pL\), and each nonzero direct read has
@@ -215,19 +215,23 @@ Hamming distance at least \(2k(1-p/q)\).
 \end{theorem}
 \begin{proof}
 The distance assertion follows from \(r+1=k-pk/q\).
-For \(j+1+m\leq k\), the adjacent binomial ratio satisfies
+Pair adjacent ratios from opposite ends of the final \(m\) steps
+before the midpoint. Their denominators \(a,b\) obey
+\(a+b+m=2k+1\), with \(ab\leq k^2\), and their combined numerator
+is \((a+m)(b+m)=ab+m(2k+1)\).
+As \(k=qm\), the paired ratio is at least \((q+2)/q\).
+Sweeping both directions over all \(m\) steps yields
 \[
- \frac{\binom{2k}{j+1}}{\binom{2k}{j}}
- =\frac{2k-j}{j+1}\geq \frac{q+1}{q}.
+ (q+2)^m\binom{2k}{k-m}^{2}\leq q^m\binom{2k}{k}^{2}.
 \]
-Indeed \(2k-j-(j+1)\geq 2m\), and \(j+1\leq k=2qm\).
-Since \(r+2m\leq k\), take \(m\) successive steps from \(r\).
-The inequality \((1+1/q)^q\geq2\) gives growth by at least
-\(2^t\). Monotonicity up to the midpoint yields
-\(2^t\binom{2k}{r}\leq L\).
-For \(j+1+2m\leq k\), the adjacent ratio is at least
-\((q+1)/(q-1)\), since \(j+1\leq(q-1)2m\) and
-\(2k-j\geq(q+1)2m\). Induction on the prefix length then gives
+For \(q\geq2\), the first three terms of the binomial expansion give
+\((q+2)^q\geq4q^q\); the Lean argument uses an equivalent
+second-order integer induction. With \(m=qt\), cancelling the
+square gives \(2^t\binom{2k}{r}\leq L\) by monotonicity for
+\(r\leq k-m\).
+For \(j+1+m\leq k\), the adjacent ratio is at least
+\((q+1)/(q-1)\), since \(j+1\leq(q-1)m\) and
+\(2k-j\geq(q+1)m\). Induction on the prefix length then gives
 \(2\sum_{j=0}^r\binom{2k}{j}\leq(q+1)\binom{2k}{r}\):
 the preceding prefix contributes at most
 \((q-1)\binom{2k}{r}\) and the last term contributes twice its coefficient.
@@ -244,7 +248,7 @@ The minimum therefore exists and is found by scanning \(1,\ldots,T\).
 The integer test uses the logarithm of the prefactor minus one rather
 than constructing the power of two.
 More generally the same tail and prefix arguments apply to any positive
-\(t\) for which \(q(q+1)(2k+1)\leq p2^{t+1}\), with \(k=2q^2t\)
+\(t\) for which \(q(q+1)(2k+1)\leq p2^{t+1}\), with \(k=q^2t\)
 and the same cutoff. This sufficiency condition permits independently
 certified choices without changing the distance statement.
 Combining these bounds gives \(q B(k,r)\leq L\leq pL\).

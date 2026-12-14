@@ -4,7 +4,7 @@ import Lean
 the sufficient packet inequality, independent of retrieval proofs. -/
 namespace GIR.RobustRetrieval
 
-def widthForDoublings (q t : Nat) : Nat := q*(2*(q*t))
+def widthForDoublings (q t : Nat) : Nat := q*(q*t)
 
 /-- A proved feasible endpoint, not the chosen width. -/
 def doublingLimit (q : Nat) : Nat := 14+7*(q.log2+1)
@@ -27,12 +27,17 @@ theorem doublingLimit_admissible (q : Nat) (hq : 0 < q) :
   have hk : k ≤ 64*q*q*a := by
     calc
       k ≤ widthForDoublings q (32*a) :=
-        Nat.mul_le_mul_left q (Nat.mul_le_mul_left 2
-          (Nat.mul_le_mul_left q (doublingLimit_le q)))
-      _ = _ := by unfold widthForDoublings; grind [Nat.mul_assoc,Nat.mul_comm]
+        Nat.mul_le_mul_left q (Nat.mul_le_mul_left q (doublingLimit_le q))
+      _ ≤ _ := by
+        unfold widthForDoublings
+        have hh : q*(q*(32*a)) = 32*q*q*a := by
+          grind [Nat.mul_assoc,Nat.mul_comm]
+        rw [hh]
+        exact Nat.mul_le_mul_right a (Nat.mul_le_mul_right q
+          (Nat.mul_le_mul_right q (by decide : 32 ≤ 64)))
   have hkp : 0 < k := by
     unfold k widthForDoublings doublingLimit
-    exact Nat.mul_pos hq (Nat.mul_pos (by decide) (Nat.mul_pos hq (by omega)))
+    exact Nat.mul_pos hq (Nat.mul_pos hq (by omega))
   have hwidth : (2*k+1) ≤ 3*k := by omega
   have hk2 : k ≤ 2^(6+3*a) := by
     calc
@@ -56,8 +61,7 @@ theorem doublingLimit_admissible (q : Nat) (hq : 0 < q) :
           Nat.pow_add 2 a (6+3*a), Nat.pow_add 2 2 (6+3*a)]
   have hqk : q ≤ k := by
     unfold k widthForDoublings
-    exact Nat.le_mul_of_pos_right _ (Nat.mul_pos (by decide)
-      (Nat.mul_pos hq (by unfold doublingLimit; omega)))
+    exact Nat.le_mul_of_pos_right _ (Nat.mul_pos hq (by unfold doublingLimit; omega))
   change q*(q+1)*(2*k+1) ≤ 2^(14+7*a+1)
   calc
     _ ≤ q*(2*k)*(2*k+1) :=
@@ -97,7 +101,7 @@ def retrievalDoublings (q : Nat) : Nat :=
 theorem doublingFold_bounds (q : Nat) (xs : List Nat) (best : Nat) (hb : 0 < best) :
     0 < xs.foldl (doublingStep q) best ∧ xs.foldl (doublingStep q) best ≤ best := by
   induction xs generalizing best with
-  | nil => exact ⟨hb,le_rfl⟩
+  | nil => exact ⟨hb,Nat.le_refl _⟩
   | cons x xs ih =>
     rw [List.foldl_cons]
     have hs : 0 < doublingStep q best x ∧ doublingStep q best x ≤ best := by
@@ -107,9 +111,9 @@ theorem doublingFold_bounds (q : Nat) (xs : List Nat) (best : Nat) (hb : 0 < bes
         rcases Nat.le_total best (x+1) with h | h
         · rw [Nat.min_eq_left h]; exact hb
         · rw [Nat.min_eq_right h]; omega),Nat.min_le_left _ _⟩
-      · exact ⟨hb,le_rfl⟩
+      · exact ⟨hb,Nat.le_refl _⟩
     obtain ⟨hp,hle⟩ := ih (doublingStep q best x) hs.1
-    exact ⟨hp,hle.trans hs.2⟩
+    exact ⟨hp,Nat.le_trans hle hs.2⟩
 
 theorem doublingFold_fits (q : Nat) (xs : List Nat) (best : Nat)
     (hb : doublingFits q best) : doublingFits q (xs.foldl (doublingStep q) best) := by
@@ -136,11 +140,13 @@ theorem doublingFold_minimal (q : Nat) (xs : List Nat) (best : Nat) (hb : 0 < be
     have hs : 0 < doublingStep q best x := by
       unfold doublingStep
       split
-      · exact (by rcases Nat.le_total best (x+1) with h | h; · rw [Nat.min_eq_left h]; exact hb; · rw [Nat.min_eq_right h]; omega)
+      · rcases Nat.le_total best (x+1) with h | h
+        · rw [Nat.min_eq_left h]; exact hb
+        · rw [Nat.min_eq_right h]; omega
       · exact hb
     rcases List.mem_cons.mp hi with rfl | hi
     · have h := (doublingFold_bounds q xs (doublingStep q best i) hs).2
-      exact h.trans (by unfold doublingStep; rw [if_pos hf]; exact Nat.min_le_right _ _)
+      exact Nat.le_trans h (by unfold doublingStep; rw [if_pos hf]; exact Nat.min_le_right _ _)
     · exact ih (doublingStep q best x) hs hi
 
 theorem retrievalDoublings_pos (q : Nat) : 0 < retrievalDoublings q :=
@@ -153,7 +159,7 @@ theorem retrievalDoublings_le_limit (q : Nat) : retrievalDoublings q ≤ doublin
 
 theorem retrievalDoublings_le (q : Nat) :
     retrievalDoublings q ≤ 32*(q.log2+1) :=
-  (retrievalDoublings_le_limit q).trans (doublingLimit_le q)
+  Nat.le_trans (retrievalDoublings_le_limit q) (doublingLimit_le q)
 
 theorem retrievalDoublings_admissible (q : Nat) (hq : 0 < q) :
     packetPrefactor q (retrievalDoublings q) ≤ 2^(retrievalDoublings q+1) := by
@@ -167,7 +173,7 @@ including candidates beyond the finite search limit. -/
 theorem retrievalDoublings_minimal (q t : Nat) (ht : 0 < t)
     (hf : packetPrefactor q t ≤ 2^(t+1)) : retrievalDoublings q ≤ t := by
   by_cases h : doublingLimit q ≤ t
-  · exact (retrievalDoublings_le_limit q).trans h
+  · exact Nat.le_trans (retrievalDoublings_le_limit q) h
   · have hm : t-1 ∈ List.range (doublingLimit q) := List.mem_range.mpr (by omega)
     have he : t-1+1 = t := by omega
     have hfit := (doublingFits_iff q t ht).2 hf
@@ -180,7 +186,7 @@ def universalK (q : Nat) : Nat := widthForDoublings q (retrievalDoublings q)
 
 theorem universalK_pos (q : Nat) (hq : 0 < q) : 0 < universalK q := by
   unfold universalK widthForDoublings
-  exact Nat.mul_pos hq (Nat.mul_pos (by decide) (Nat.mul_pos hq (retrievalDoublings_pos q)))
+  exact Nat.mul_pos hq (Nat.mul_pos hq (retrievalDoublings_pos q))
 
 #print axioms retrievalDoublings_admissible
 #print axioms retrievalDoublings_minimal

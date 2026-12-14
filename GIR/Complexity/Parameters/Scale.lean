@@ -160,7 +160,7 @@ theorem universalK_mono : Monotone universalK := by
   intro a b hab
   have hw (t : Nat) : widthForDoublings a t ≤ widthForDoublings b t := by
     unfold widthForDoublings
-    exact Nat.mul_le_mul hab (Nat.mul_le_mul_left 2 (Nat.mul_le_mul_right t hab))
+    exact Nat.mul_le_mul hab (Nat.mul_le_mul_right t hab)
   by_cases ha : a = 0
   · simp [ha,universalK,widthForDoublings]
   · have hb : 0 < b := by omega
@@ -172,7 +172,7 @@ theorem universalK_mono : Monotone universalK := by
       exact Nat.mul_le_mul (Nat.mul_le_mul hab (Nat.add_le_add_right hab 1))
         (Nat.add_le_add_right (Nat.mul_le_mul_left 2 (hw _)) 1)
     unfold universalK widthForDoublings
-    exact Nat.mul_le_mul hab (Nat.mul_le_mul_left 2 (Nat.mul_le_mul hab ht))
+    exact Nat.mul_le_mul hab (Nat.mul_le_mul hab ht)
 
 /-- Logarithmic upper envelope from the actual placement certificate:
 slack(g,k) ≤ 16*g^(8*k) for the scheduled parameters. Using log2(g)+1 avoids computing g^k. -/
