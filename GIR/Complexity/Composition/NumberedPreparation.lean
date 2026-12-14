@@ -81,7 +81,7 @@ set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 def finish_numbered : NumberedPolyTWitness finish := by
   let hq : NumberedPolyTWitness (fun p : Params × List Mask => placement p.1) := NumberedPolyTWitness.comp placement_numbered NumberedPolyTWitness.id'.fst
-  let hb := NumberedPolyTWitness.comp copiesData_numbered hq.snd.snd.snd.snd
+  let hb := NumberedPolyTWitness.comp PolyTOccupiedCopies.copiesData_numbered hq.snd.snd.snd.snd
   let hc : NumberedPolyTWitness (fun p : Params × List Mask => incidencesData
       (((placement p.1).2.2.1,(placement p.1).2.2.2.1,p.1.2.2.2.1,p.1.2.2.2.2),(placement p.1).2.2.2.2)) :=
     NumberedPolyTWitness.comp incidencesData_numbered (NumberedPolyTWitness.prodMk (NumberedPolyTWitness.prodMk hq.snd.snd.fst
@@ -114,7 +114,7 @@ set_option maxRecDepth 4096 in
 def preparation_numbered : NumberedStepped machine where
   enc := inferInstanceAs (Enc State)
   carried := inferInstanceAs (Carried State)
-  init := comp begin_numbered parameters_numbered
+  init := comp (g := parameters) begin_numbered parameters_numbered
   step := advance_numbered
   out := sumCore (const (none : Option Output) : NumberedPolyTWitness (fun _ : Active => none)) (some' id')
 

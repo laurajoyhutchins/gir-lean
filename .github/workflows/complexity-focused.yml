@@ -128,7 +128,7 @@ jobs:
         id: replay-prerequisites
         if: steps.scope.outputs.build == 'true' && needs.scope.outputs.replay_required == 'true'
         run: |
-          lake --rehash build GIR.Complexity.Composition.NumberedGIRCompiler GIR.Complexity.Composition.NumberedRetrievalCoefficient GIR.Complexity.Composition.NumberedDenseProduct GIR.Complexity.Composition.NumberedPlacementArithmetic GIR.Complexity.Composition.NumberedIncidenceProduction
+          lake --rehash build GIR.Complexity.Composition.NumberedGIRCompiler GIR.Complexity.Composition.NumberedRetrievalCoefficient GIR.Complexity.Composition.NumberedDenseProduct GIR.Complexity.Composition.NumberedPlacementArithmetic GIR.Complexity.Composition.NumberedIncidenceProduction GIR.Complexity.Composition.NumberedOccurrenceRun GIR.Complexity.Composition.NumberedScheduledWidth GIR.Complexity.Composition.NumberedSparsification GIR.Complexity.Composition.NumberedContractionTable GIR.Complexity.Composition.NumberedSlotAllocation GIR.Complexity.Composition.NumberedHintKeys GIR.Complexity.Composition.NumberedAdviceConstant GIR.Complexity.Composition.NumberedDenseReadout
       - name: Save completed compiler prerequisites
         if: steps.replay-prerequisites.outcome == 'success' && steps.replay-cache.outputs.cache-hit != 'true' && steps.gir-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
