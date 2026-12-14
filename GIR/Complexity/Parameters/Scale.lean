@@ -169,7 +169,7 @@ theorem universalK_mono : Monotone universalK := by
       have h := retrievalDoublings_admissible b hb
       apply Nat.le_trans _ h
       unfold packetPrefactor
-      exact Nat.mul_le_mul (Nat.mul_le_mul hab (hw _))
+      exact Nat.mul_le_mul (Nat.mul_le_mul hab (Nat.add_le_add_right hab 1))
         (Nat.add_le_add_right (Nat.mul_le_mul_left 2 (hw _)) 1)
     unfold universalK widthForDoublings
     exact Nat.mul_le_mul hab (Nat.mul_le_mul_left 2 (Nat.mul_le_mul hab ht))

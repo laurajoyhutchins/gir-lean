@@ -206,7 +206,7 @@ Let \(p,q\) be positive integers with \(2p<q\).
 Set
 \[
  a=\lfloor\log_2 q\rfloor+1,\quad
- t=\min\{u\geq1:q k_u(2k_u+1)\leq2^u\},\quad k_u=2q^2u,\quad
+ t=\min\{u\geq1:q(q+1)(2k_u+1)\leq2^{u+1}\},\quad k_u=2q^2u,\quad
  m=qt,\quad k=2qm,\quad r=k-pk/q-1.
 \]
 Here \(k\) is divisible by \(q\), and \(0\leq r<k\).
@@ -225,7 +225,12 @@ Since \(r+2m\leq k\), take \(m\) successive steps from \(r\).
 The inequality \((1+1/q)^q\geq2\) gives growth by at least
 \(2^t\). Monotonicity up to the midpoint yields
 \(2^t\binom{2k}{r}\leq L\).
-The prefix sum is at most \(k\binom{2k}{r}\).
+For \(j+1+2m\leq k\), the adjacent ratio is at least
+\((q+1)/(q-1)\), since \(j+1\leq(q-1)2m\) and
+\(2k-j\geq(q+1)2m\). Induction on the prefix length then gives
+\(2\sum_{j=0}^r\binom{2k}{j}\leq(q+1)\binom{2k}{r}\):
+the preceding prefix contributes at most
+\((q-1)\binom{2k}{r}\) and the last term contributes twice its coefficient.
 Also \(q\leq 2^a,\ a\leq 2^a\), and
 For the feasible endpoint \(T=14+7a\leq32a\),
 \(k_T\leq64q^2a\leq 2^{6+3a}\).
@@ -233,11 +238,13 @@ Consequently
 \[
  q k_T(2k_T+1)\leq 2^{14+7a}=2^T.
 \]
+As \(q+1\leq2k_T\), this also gives
+\(q(q+1)(2k_T+1)\leq2^{T+1}\).
 The minimum therefore exists and is found by scanning \(1,\ldots,T\).
 The integer test uses the logarithm of the prefactor minus one rather
 than constructing the power of two.
 More generally the same tail and prefix arguments apply to any positive
-\(t\) for which \(qk(2k+1)\leq p2^t\), with \(k=2q^2t\)
+\(t\) for which \(q(q+1)(2k+1)\leq p2^{t+1}\), with \(k=2q^2t\)
 and the same cutoff. This sufficiency condition permits independently
 certified choices without changing the distance statement.
 Combining these bounds gives \(q B(k,r)\leq L\leq pL\).

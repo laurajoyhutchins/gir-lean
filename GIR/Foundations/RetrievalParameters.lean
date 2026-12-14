@@ -11,14 +11,14 @@ def doublingLimit (q : Nat) : Nat := 14+7*(q.log2+1)
 
 def packetPrefactor (q t : Nat) : Nat :=
   let k := widthForDoublings q t
-  q*k*(2*k+1)
+  q*(q+1)*(2*k+1)
 
 theorem doublingLimit_le (q : Nat) : doublingLimit q ≤ 32*(q.log2+1) := by
   unfold doublingLimit
   omega
 
 theorem doublingLimit_admissible (q : Nat) (hq : 0 < q) :
-    packetPrefactor q (doublingLimit q) ≤ 2^(doublingLimit q) := by
+    packetPrefactor q (doublingLimit q) ≤ 2^(doublingLimit q+1) := by
   let a := q.log2+1
   let k := widthForDoublings q (doublingLimit q)
   have ha : 0 < a := by dsimp [a]; omega
@@ -42,34 +42,47 @@ theorem doublingLimit_admissible (q : Nat) (hq : 0 < q) :
       _ = 2^(6+3*a) := by
         have he : 6+3*a = 6+a+a+a := by omega
         rw [he, Nat.pow_add 2 (6+a+a) a, Nat.pow_add 2 (6+a) a, Nat.pow_add 2 6 a]
-  change q*k*(2*k+1) ≤ 2^(14+7*a)
+  have hcoarse : q*k*(2*k+1) ≤ 2^(14+7*a) := by
+    calc
+      q*k*(2*k+1) ≤ q*k*(3*k) := Nat.mul_le_mul_left _ hwidth
+      _ ≤ 2^a * 2^(6+3*a) * (3*2^(6+3*a)) :=
+        Nat.mul_le_mul (Nat.mul_le_mul hq2 hk2) (Nat.mul_le_mul_left 3 hk2)
+      _ ≤ 2^a * 2^(6+3*a) * (4*2^(6+3*a)) := by
+        apply Nat.mul_le_mul_left
+        exact Nat.mul_le_mul_right _ (by decide)
+      _ = 2^(14+7*a) := by
+        have he : 14+7*a = a+(6+3*a)+(2+(6+3*a)) := by omega
+        rw [he, Nat.pow_add 2 (a+(6+3*a)) (2+(6+3*a)),
+          Nat.pow_add 2 a (6+3*a), Nat.pow_add 2 2 (6+3*a)]
+  have hqk : q ≤ k := by
+    unfold k widthForDoublings
+    exact Nat.le_mul_of_pos_right _ (Nat.mul_pos (by decide)
+      (Nat.mul_pos hq (by unfold doublingLimit; omega)))
+  change q*(q+1)*(2*k+1) ≤ 2^(14+7*a+1)
   calc
-    q*k*(2*k+1) ≤ q*k*(3*k) := Nat.mul_le_mul_left _ hwidth
-    _ ≤ 2^a * 2^(6+3*a) * (3*2^(6+3*a)) :=
-      Nat.mul_le_mul (Nat.mul_le_mul hq2 hk2) (Nat.mul_le_mul_left 3 hk2)
-    _ ≤ 2^a * 2^(6+3*a) * (4*2^(6+3*a)) := by
-      apply Nat.mul_le_mul_left
-      exact Nat.mul_le_mul_right _ (by decide)
-    _ = 2^(14+7*a) := by
-      have he : 14+7*a = a+(6+3*a)+(2+(6+3*a)) := by omega
-      rw [he, Nat.pow_add 2 (a+(6+3*a)) (2+(6+3*a)),
-        Nat.pow_add 2 a (6+3*a), Nat.pow_add 2 2 (6+3*a)]
+    _ ≤ q*(2*k)*(2*k+1) :=
+      Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (by omega))
+    _ = 2*(q*k*(2*k+1)) := by ac_rfl
+    _ ≤ 2*2^(14+7*a) := Nat.mul_le_mul_left 2 hcoarse
+    _ = 2^(14+7*a+1) := by rw [Nat.pow_succ,Nat.mul_comm]
+
 
 /-- Check the sufficient inequality without constructing the power of two.
-For positive t, P ≤ 2^t iff log₂(P-1) < t (including P=0 and P=1). -/
+The scaled geometric prefactor P must be at most 2^(t+1).
+Equivalently log₂(P-1) < t+1, including P=0 and P=1. -/
 def doublingFits (q t : Nat) : Prop :=
-  (packetPrefactor q t-1).log2 < t
+  (packetPrefactor q t-1).log2 < t+1
 
 instance (q t : Nat) : Decidable (doublingFits q t) :=
-  inferInstanceAs (Decidable ((packetPrefactor q t-1).log2 < t))
+  inferInstanceAs (Decidable ((packetPrefactor q t-1).log2 < t+1))
 
 theorem doublingFits_iff (q t : Nat) (ht : 0 < t) :
-    doublingFits q t ↔ packetPrefactor q t ≤ 2^t := by
+    doublingFits q t ↔ packetPrefactor q t ≤ 2^(t+1) := by
   unfold doublingFits
   by_cases h : packetPrefactor q t-1 = 0
   · rw [h]
     simp only [Nat.log2_zero]
-    have hp := Nat.two_pow_pos t
+    have hp := Nat.two_pow_pos (t+1)
     omega
   · rw [Nat.log2_lt h]
     omega
@@ -143,7 +156,7 @@ theorem retrievalDoublings_le (q : Nat) :
   (retrievalDoublings_le_limit q).trans (doublingLimit_le q)
 
 theorem retrievalDoublings_admissible (q : Nat) (hq : 0 < q) :
-    packetPrefactor q (retrievalDoublings q) ≤ 2^(retrievalDoublings q) := by
+    packetPrefactor q (retrievalDoublings q) ≤ 2^(retrievalDoublings q+1) := by
   apply (doublingFits_iff _ _ (retrievalDoublings_pos q)).1
   apply doublingFold_fits
   exact (doublingFits_iff _ _ (by unfold doublingLimit; omega)).2
@@ -152,7 +165,7 @@ theorem retrievalDoublings_admissible (q : Nat) (hq : 0 < q) :
 /-- Global minimum of the sufficient inequality over positive t,
 including candidates beyond the finite search limit. -/
 theorem retrievalDoublings_minimal (q t : Nat) (ht : 0 < t)
-    (hf : packetPrefactor q t ≤ 2^t) : retrievalDoublings q ≤ t := by
+    (hf : packetPrefactor q t ≤ 2^(t+1)) : retrievalDoublings q ≤ t := by
   by_cases h : doublingLimit q ≤ t
   · exact (retrievalDoublings_le_limit q).trans h
   · have hm : t-1 ∈ List.range (doublingLimit q) := List.mem_range.mpr (by omega)

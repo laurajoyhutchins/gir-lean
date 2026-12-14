@@ -43,11 +43,11 @@ example (S : Nat) : ∃ N : Nat, ∀ n ≥ N, S ≤ scheduleScale n :=
 example (g k : Nat) (hg : 2 ≤ g) (hK : 2 ≤ g^(2*k)) :
     GIR.Geography.schemeSlack g k ≤ 16*(g^(2*k))^4 :=
   schemeSlack_le_colorPower g k hg hK
-example : placementSlackExponent 3 = 7860602884 := by decide
-example : GIR.RobustRetrieval.universalK 972 = 122821920 := by decide
-example : GIR.RobustRetrieval.retrievalDoublings 972 = 65 := by decide
+example : placementSlackExponent 3 = 5683820548 := by decide
+example : GIR.RobustRetrieval.universalK 972 = 88809696 := by decide
+example : GIR.RobustRetrieval.retrievalDoublings 972 = 47 := by decide
 example (q t : Nat) (ht : 0 < t)
-    (h : GIR.RobustRetrieval.packetPrefactor q t ≤ 2^t) :
+    (h : GIR.RobustRetrieval.packetPrefactor q t ≤ 2^(t+1)) :
     GIR.RobustRetrieval.retrievalDoublings q ≤ t :=
   GIR.RobustRetrieval.retrievalDoublings_minimal q t ht h
 example : budgetSearchRounds 1000000 = 20 := by decide

@@ -234,7 +234,7 @@ and physical resource bounds. This is a candidate pending qualification.
 
 ### Minimum sufficient doubling count
 
-The executable default now chooses the minimum positive t satisfying
+Before the geometric-tail improvement, the executable default chose the minimum positive t satisfying
 q*k*(2*k+1) <= 2^t for k=2q²t. The former formula 14+7*(log2(q)+1)
 is only a proved feasible endpoint. The bounded scan compares
 floor(log2(q*k*(2*k+1)-1)) < t; no power of two, binomial table or
@@ -244,3 +244,19 @@ monotonicity of the prefactor for fixed t and the minimum theorem.
 The compiler bounds the scan using the binary digit length of q.
 This optimizes the sufficient certificate, not the true minimum width
 for the exact binomial-tail inequality. The asymptotic order is unchanged.
+
+### Geometric binomial prefix
+
+At k=2qm and d+2m<=k the adjacent coefficient ratio is at least
+(q+1)/(q-1). Consequently 2*binomSum(2k,d)<=(q+1)*binom(2k,d),
+by a natural-number induction. Together with the existing t-doubling
+tail bound, the sufficient packet certificate becomes
+
+    q*(q+1)*(2*k+1) <= p*2^(t+1).
+
+The canonical p-independent default minimizes this condition at p=1.
+The executable predicate is log2(packetPrefactor-1)<t+1. The previous
+endpoint remains feasible because q+1<=2*k there. All existing
+admissibility, minimality, and width monotonicity proofs use the new
+prefactor; no binomial values are computed during parameter search.
+The bound is sufficient, not an exact minimum of the full packet budget.

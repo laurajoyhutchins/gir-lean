@@ -68,6 +68,42 @@ theorem tail_steps (q m k j r : Nat) (hk : k = q*(2*m)) (hj : j+r+m ≤ k) :
       _ ≤ q^r*(q*binom (2*k) (j+r+1)) := h1
       _ = q^(r+1)*binom (2*k) (j+(r+1)) := by rw [Nat.pow_succ]; ac_rfl
 
+/-- Up to the cutoff k-2m, consecutive coefficients grow by at
+least (q+1)/(q-1), a stronger ratio than the one used for tail decay. -/
+theorem prefix_ratio (q m k j : Nat) (hq : 0 < q)
+    (hk : k = q*(2*m)) (hj : j+1+2*m ≤ k) :
+    (q+1)*binom (2*k) j ≤ (q-1)*binom (2*k) (j+1) := by
+  have hcap : (q-1)*(2*m) = k-2*m := by
+    rw [Nat.sub_mul,Nat.one_mul,← hk]
+  have hcap' : (q+1)*(2*m) = k+2*m := by
+    rw [Nat.add_mul,Nat.one_mul,← hk]
+  apply adjacent_scaled
+  calc
+    (q+1)*(j+1) ≤ (q+1)*((q-1)*(2*m)) :=
+      Nat.mul_le_mul_left _ (by omega)
+    _ = (q-1)*((q+1)*(2*m)) := by ac_rfl
+    _ ≤ (q-1)*(2*k-j) := Nat.mul_le_mul_left _ (by omega)
+
+/-- Geometric prefix bound, expressed without rational arithmetic.
+The cutoff has a uniform effective number of terms at most (q+1)/2,
+independent of k and the number of binomial coefficients. -/
+theorem binomSum_le_geometric (q m k d : Nat) (hq : 0 < q)
+    (hk : k = q*(2*m)) (hd : d+2*m ≤ k) :
+    2*binomSum (2*k) d ≤ (q+1)*binom (2*k) d := by
+  induction d with
+  | zero => simp only [binomSum,binom_zero]; omega
+  | succ d ih =>
+    have hprev := ih (by omega)
+    have hratio := prefix_ratio q m k d hq hk (by omega)
+    rw [binomSum,Nat.mul_add]
+    calc
+      _ ≤ (q+1)*binom (2*k) d+2*binom (2*k) (d+1) :=
+        Nat.add_le_add_right hprev _
+      _ ≤ (q-1)*binom (2*k) (d+1)+2*binom (2*k) (d+1) :=
+        Nat.add_le_add_right hratio _
+      _ = (q+1)*binom (2*k) (d+1) := by
+        rw [← Nat.add_mul,show q-1+2 = q+1 by omega]
+
 /-- A finite Bernoulli inequality, proved over natural numbers. -/
 theorem bernoulli_nat (q r : Nat) : (q+r)*q^r ≤ q*(q+1)^r := by
   induction r with
@@ -117,14 +153,14 @@ def universalD (p q : Nat) : Nat := universalK q - (p*universalK q/q) - 1
 /-- Polynomial factors in the packet budget are dominated by the
 number of doublings. This proof uses only integer powers and log2. -/
 theorem budget_polynomial (q : Nat) (hq : 0 < q) :
-    q*universalK q*packetWidth (universalK q) ≤ 2^(retrievalDoublings q) :=
+    packetPrefactor q (retrievalDoublings q) ≤ 2^(retrievalDoublings q+1) :=
   retrievalDoublings_admissible q hq
 
 /-- A width is admissible whenever its chosen tail doublings cover its
 own packet prefactor. The proof does not assume the default width. -/
 theorem budgetForDoublings (p q t : Nat) (hp : 0 < p) (hq : 2*p < q)
     (ht : 0 < t)
-    (hpacket : q*widthForDoublings q t*packetWidth (widthForDoublings q t) ≤ p*2^t) :
+    (hpacket : packetPrefactor q t ≤ p*2^(t+1)) :
     compactBudgetOK (widthForDoublings q t)
       (cutoffForWidth p q (widthForDoublings q t)) p q = true := by
   let m := q*t
@@ -148,18 +184,22 @@ theorem budgetForDoublings (p q t : Nat) (hp : 0 < p) (hq : 2*p < q)
   have hdlt : d < k := by omega
   have hdgap : d+2*m ≤ k := by omega
   have htail := tail_decay q t k d hq0 hk hdgap
-  have hsum := binomSum_le_last k d (by omega)
+  have hsum := binomSum_le_geometric q m k d hq0 hk hdgap
   have hbudget : q*(binomSum (2*k) d*packetWidth k) ≤ p*binom (2*k) k := by
+    apply Nat.le_of_mul_le_mul_left _ (by decide : 0 < 2)
     calc
-      q*(binomSum (2*k) d*packetWidth k) ≤
-          q*(((d+1)*binom (2*k) d)*packetWidth k) :=
-        Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ hsum)
-      _ = (q*(d+1)*packetWidth k)*binom (2*k) d := by ac_rfl
-      _ ≤ (q*k*packetWidth k)*binom (2*k) d :=
-        Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (by omega)))
-      _ ≤ (p*2^t)*binom (2*k) d := Nat.mul_le_mul_right _ hpacket
-      _ = p*(2^t*binom (2*k) d) := by ac_rfl
-      _ ≤ p*binom (2*k) k := Nat.mul_le_mul_left p htail
+      2*(q*(binomSum (2*k) d*packetWidth k)) =
+          (q*packetWidth k)*(2*binomSum (2*k) d) := by ac_rfl
+      _ ≤ (q*packetWidth k)*((q+1)*binom (2*k) d) :=
+        Nat.mul_le_mul_left _ hsum
+      _ = packetPrefactor q t*binom (2*k) d := by
+        change (q*(2*k+1))*((q+1)*binom (2*k) d) =
+          (q*(q+1)*(2*k+1))*binom (2*k) d
+        ac_rfl
+      _ ≤ (p*2^(t+1))*binom (2*k) d := Nat.mul_le_mul_right _ hpacket
+      _ = 2*(p*(2^t*binom (2*k) d)) := by rw [Nat.pow_succ]; ac_rfl
+      _ ≤ 2*(p*binom (2*k) k) :=
+        Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ htail)
   have hdist : (q-p)*k ≤ q*(d+1) := by
     have hde : d+1 = k-p*(2*m) := by omega
     rw [hde, Nat.sub_mul, Nat.mul_sub, hk]
@@ -204,7 +244,7 @@ structure Parameters (p q : Nat) where
 unchecked numeric tuning option. -/
 def parametersForDoublings (p q t : Nat) (hp : 0 < p) (hq : 2*p < q)
     (ht : 0 < t)
-    (hpacket : q*widthForDoublings q t*packetWidth (widthForDoublings q t) ≤ p*2^t) :
+    (hpacket : packetPrefactor q t ≤ p*2^(t+1)) :
     Parameters p q :=
   ⟨widthForDoublings q t,cutoffForWidth p q (widthForDoublings q t),
     budgetForDoublings p q t hp hq ht hpacket⟩
@@ -234,8 +274,8 @@ theorem parameters_nonempty {p q : Nat} (a : Parameters p q) :
   rw [addresses_length]
   exact binom_pos _ _ (by omega)
 
-example : (parametersRun 1 3 (by decide) (by decide)).k = 360 := by decide
-example : (parametersRun 1 3 (by decide) (by decide)).d = 239 := by decide
+example : (parametersRun 1 3 (by decide) (by decide)).k = 216 := by decide
+example : (parametersRun 1 3 (by decide) (by decide)).d = 143 := by decide
 
 -- A smaller, independently admissible width can be supplied directly.
 example : (parametersForDoublings 1 3 20 (by decide) (by decide)
@@ -248,6 +288,8 @@ example : (parametersForDoublings 2 5 23 (by decide) (by decide)
 #print axioms parameters_packet_bound
 #print axioms parameters_far
 #print axioms parameters_nonempty
+#print axioms prefix_ratio
+#print axioms binomSum_le_geometric
 #print axioms tail_decay
 #print axioms budget_polynomial
 #print axioms budgetForDoublings
