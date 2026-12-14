@@ -63,11 +63,13 @@ theorem schemeSlack_le_colorPower (g k : Nat) (hg : 2 ≤ g)
 without depending on any implicit asymptotic constant. -/
 theorem universalK_le_cubic (q : Nat) :
     universalK q ≤ 64*q^2*(q+1) := by
-  unfold universalK
   have h := Nat.log2_le_self q
-  have he : q*(2*(q*(32*(q.log2+1)))) = 64*q^2*(q.log2+1) := by ring
-  rw [he]
-  exact Nat.mul_le_mul_left _ (by omega)
+  calc
+    universalK q ≤ widthForDoublings q (32*(q.log2+1)) :=
+      Nat.mul_le_mul_left q (Nat.mul_le_mul_left 2
+        (Nat.mul_le_mul_left q (retrievalDoublings_le q)))
+    _ = 64*q^2*(q.log2+1) := by unfold widthForDoublings; ring
+    _ ≤ 64*q^2*(q+1) := Nat.mul_le_mul_left _ (by omega)
 
 theorem scheduleWidth_le (n : Nat) :
     scheduleWidth n ≤ 5120*(scheduleScale n)^15 := by

@@ -110,32 +110,36 @@ theorem tail_decay (q t k j : Nat) (hq : 0 < q) (hk : k = q*(2*(q*t)))
     _ ≤ q^m*binom (2*k) (j+m) := h1
     _ ≤ q^m*binom (2*k) k := h2
 
-def universalD (p q : Nat) : Nat := universalK q - (p*universalK q/q) - 1
+def cutoffForWidth (p q k : Nat) : Nat := k - (p*k/q) - 1
+
+def universalD (p q : Nat) : Nat := cutoffForWidth p q (universalK q)
 
 /-- Polynomial factors in the packet budget are dominated by the
 number of doublings. This proof uses only integer powers and log2. -/
 theorem budget_polynomial (q : Nat) (hq : 0 < q) :
-    q*universalK q*packetWidth (universalK q) ≤ 2^(32*(q.log2+1)) := by
+    q*universalK q*packetWidth (universalK q) ≤ 2^(retrievalDoublings q) := by
   let a := q.log2+1
   let k := universalK q
   have ha : 0 < a := by dsimp [a]; omega
   have hq2 : q ≤ 2^a := Nat.le_of_lt ((Nat.log2_lt (by omega : q ≠ 0)).mp (by dsimp [a]; omega))
   have ha2 : a ≤ 2^a := Nat.le_of_lt Nat.lt_two_pow_self
-  have hk : k = 64*q*q*a := by
-    dsimp [k,universalK,a]
-    -- Multiplication normalization uses core arithmetic only.
-    grind [Nat.mul_assoc, Nat.mul_comm]
-  have hkp : 0 < k := by rw [hk]; exact Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (by decide) hq) hq) ha
+  have hk : k ≤ 64*q*q*a := by
+    calc
+      k ≤ widthForDoublings q (32*a) :=
+        Nat.mul_le_mul_left q (Nat.mul_le_mul_left 2
+          (Nat.mul_le_mul_left q (retrievalDoublings_le q)))
+      _ = _ := by unfold widthForDoublings; grind [Nat.mul_assoc,Nat.mul_comm]
+  have hkp : 0 < k := universalK_pos q hq
   have hwidth : packetWidth k ≤ 3*k := by unfold packetWidth; omega
   have hk2 : k ≤ 2^(6+3*a) := by
     calc
-      k = 64*q*q*a := hk
+      k ≤ 64*q*q*a := hk
       _ ≤ 64*(2^a)*(2^a)*(2^a) :=
         Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul (Nat.le_refl _) hq2) hq2) ha2
       _ = 2^(6+3*a) := by
         have he : 6+3*a = 6+a+a+a := by omega
         rw [he, Nat.pow_add 2 (6+a+a) a, Nat.pow_add 2 (6+a) a, Nat.pow_add 2 6 a]
-  change q*k*packetWidth k ≤ 2^(32*a)
+  change q*k*packetWidth k ≤ 2^(14+7*a)
   calc
     q*k*packetWidth k ≤ q*k*(3*k) := Nat.mul_le_mul_left _ hwidth
     _ ≤ 2^a * 2^(6+3*a) * (3*2^(6+3*a)) :=
@@ -147,19 +151,19 @@ theorem budget_polynomial (q : Nat) (hq : 0 < q) :
       have he : 14+7*a = a+(6+3*a)+(2+(6+3*a)) := by omega
       rw [he, Nat.pow_add 2 (a+(6+3*a)) (2+(6+3*a)),
         Nat.pow_add 2 a (6+3*a), Nat.pow_add 2 2 (6+3*a)]
-    _ ≤ 2^(32*a) := Nat.pow_le_pow_right (by decide) (by omega)
 
-/-- A uniformly generated pair k,d satisfies the exact bit budget and the
-paper's distance inequality for every positive rational p/q < 1/2. -/
-theorem universal_budget (p q : Nat) (hp : 0 < p) (hq : 2*p < q) :
-    compactBudgetOK (universalK q) (universalD p q) p q = true := by
-  let a := q.log2+1
-  let t := 32*a
+
+/-- A width is admissible whenever its chosen tail doublings cover its
+own packet prefactor. The proof does not assume the default width. -/
+theorem budgetForDoublings (p q t : Nat) (hp : 0 < p) (hq : 2*p < q)
+    (ht : 0 < t)
+    (hpacket : q*widthForDoublings q t*packetWidth (widthForDoublings q t) ≤ 2^t) :
+    compactBudgetOK (widthForDoublings q t)
+      (cutoffForWidth p q (widthForDoublings q t)) p q = true := by
   let m := q*t
-  let k := universalK q
-  let d := universalD p q
+  let k := widthForDoublings q t
+  let d := cutoffForWidth p q k
   have hq0 : 0 < q := by omega
-  have ht : 0 < t := by dsimp [t,a]; omega
   have hm : 0 < m := Nat.mul_pos hq0 ht
   have hk : k = q*(2*m) := rfl
   have hk0 : 0 < k := by rw [hk]; exact Nat.mul_pos hq0 (by omega)
@@ -169,7 +173,9 @@ theorem universal_budget (p q : Nat) (hp : 0 < p) (hq : 2*p < q) :
   have hlt : p*(2*m) < k := by
     rw [hk]
     exact Nat.mul_lt_mul_of_pos_right (by omega) (by omega)
-  have hd : d = k-p*(2*m)-1 := by dsimp [d,universalD,k] at *; rw [hgap]
+  have hd : d = k-p*(2*m)-1 := by
+    change k-p*k/q-1 = _
+    rw [hgap]
   have hgaplo : 2*m ≤ p*(2*m) := by
     simpa using Nat.mul_le_mul_right (2*m) (show 1 ≤ p by omega)
   have hdlt : d < k := by omega
@@ -184,7 +190,7 @@ theorem universal_budget (p q : Nat) (hp : 0 < p) (hq : 2*p < q) :
       _ = (q*(d+1)*packetWidth k)*binom (2*k) d := by ac_rfl
       _ ≤ (q*k*packetWidth k)*binom (2*k) d :=
         Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (by omega)))
-      _ ≤ 2^t*binom (2*k) d := Nat.mul_le_mul_right _ (budget_polynomial q hq0)
+      _ ≤ 2^t*binom (2*k) d := Nat.mul_le_mul_right _ hpacket
       _ ≤ binom (2*k) k := htail
       _ ≤ p*binom (2*k) k := by
         simpa using Nat.mul_le_mul_right (binom (2*k) k) (show 1 ≤ p by omega)
@@ -198,6 +204,12 @@ theorem universal_budget (p q : Nat) (hp : 0 < p) (hq : 2*p < q) :
   unfold compactBudgetOK
   rw [statsRun_correct, statsRun_correct]
   exact decide_eq_true ⟨hk0,hp,hq,hdlt,hbudget,hdist⟩
+
+/-- The uniform default is one instance of the parameterized budget theorem. -/
+theorem universal_budget (p q : Nat) (hp : 0 < p) (hq : 2*p < q) :
+    compactBudgetOK (universalK q) (universalD p q) p q = true :=
+  budgetForDoublings p q (retrievalDoublings q) hp hq
+    (by unfold retrievalDoublings; omega) (budget_polynomial q (by omega))
 
 theorem universal_advice_bound (p q : Nat) (hp : 0 < p) (hq : 2*p < q) :
     budgetOK (universalK q) (universalD p q) p q = true := by
@@ -220,8 +232,18 @@ structure Parameters (p q : Nat) where
   d : Nat
   admitted : compactBudgetOK k d p q = true
 
+/-- Alternative widths are executable data with a certificate, not an
+unchecked numeric tuning option. -/
+def parametersForDoublings (p q t : Nat) (hp : 0 < p) (hq : 2*p < q)
+    (ht : 0 < t)
+    (hpacket : q*widthForDoublings q t*packetWidth (widthForDoublings q t) ≤ 2^t) :
+    Parameters p q :=
+  ⟨widthForDoublings q t,cutoffForWidth p q (widthForDoublings q t),
+    budgetForDoublings p q t hp hq ht hpacket⟩
+
 def parametersRun (p q : Nat) (hp : 0 < p) (hq : 2*p < q) : Parameters p q :=
-  ⟨universalK q,universalD p q,universal_budget p q hp hq⟩
+  parametersForDoublings p q (retrievalDoublings q) hp hq
+    (by unfold retrievalDoublings; omega) (budget_polynomial q (by omega))
 
 theorem parameters_packet_bound {p q : Nat} (a : Parameters p q) (value : Mask → Int) :
     q*(encodeAdvice a.k a.d value).length ≤ p*(addresses a.k).length := by
@@ -242,8 +264,8 @@ theorem parameters_nonempty {p q : Nat} (a : Parameters p q) :
   rw [addresses_length]
   exact binom_pos _ _ (by omega)
 
-example : (parametersRun 1 3 (by decide) (by decide)).k = 1152 := by decide
-example : (parametersRun 1 3 (by decide) (by decide)).d = 767 := by decide
+example : (parametersRun 1 3 (by decide) (by decide)).k = 504 := by decide
+example : (parametersRun 1 3 (by decide) (by decide)).d = 335 := by decide
 
 #print axioms universal_packet_bound
 #print axioms parameters_packet_bound
@@ -251,6 +273,7 @@ example : (parametersRun 1 3 (by decide) (by decide)).d = 767 := by decide
 #print axioms parameters_nonempty
 #print axioms tail_decay
 #print axioms budget_polynomial
+#print axioms budgetForDoublings
 #print axioms universal_budget
 #print axioms universal_advice_bound
 

@@ -43,7 +43,8 @@ example (S : Nat) : ∃ N : Nat, ∀ n ≥ N, S ≤ scheduleScale n :=
 example (g k : Nat) (hg : 2 ≤ g) (hK : 2 ≤ g^(2*k)) :
     GIR.Geography.schemeSlack g k ≤ 16*(g^(2*k))^4 :=
   schemeSlack_le_colorPower g k hg hK
-example : placementSlackExponent 3 = 38698352644 := by decide
+example : placementSlackExponent 3 = 10158317572 := by decide
+example : GIR.RobustRetrieval.universalK 972 = 158723712 := by decide
 example : budgetSearchRounds 1000000 = 20 := by decide
 
 end GIRTests

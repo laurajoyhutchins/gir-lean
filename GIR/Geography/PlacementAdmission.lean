@@ -670,12 +670,7 @@ theorem universal_geographic_admission (a b g n : Nat) (rows : List (List Nat))
     placementOK n rows p = true ∧ balanceOK n rows p = true ∧
       globalBudgetOK n d a b p = true := by
   have hk : 0 < universalK (4*b) := by
-    unfold universalK
-    apply Nat.mul_pos (by omega)
-    apply Nat.mul_pos (by decide)
-    apply Nat.mul_pos (by omega)
-    apply Nat.mul_pos (by decide)
-    omega
+    exact universalK_pos _ (by omega)
   exact ⟨place_admitted _ _ _ _ hg hk hv,place_balance_admitted _ _ _ _ (by omega) hv,
     place_global_budget_uniform _ _ _ _ _ _ _ (by omega) hv ha (by omega)
       (universal_budget a (4*b) ha (by omega)) hn⟩

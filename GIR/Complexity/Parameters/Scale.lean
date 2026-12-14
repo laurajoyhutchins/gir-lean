@@ -158,10 +158,10 @@ private theorem log2_mono : Monotone Nat.log2 := by
 
 theorem universalK_mono : Monotone universalK := by
   intro a b hab
-  unfold universalK
+  unfold universalK widthForDoublings retrievalDoublings
   exact Nat.mul_le_mul hab (Nat.mul_le_mul_left 2
-    (Nat.mul_le_mul hab (Nat.mul_le_mul_left 32
-      (Nat.add_le_add_right (log2_mono hab) 1))))
+    (Nat.mul_le_mul hab (Nat.add_le_add_left (Nat.mul_le_mul_left 7
+      (Nat.add_le_add_right (log2_mono hab) 1)) 14)))
 
 /-- Logarithmic upper envelope from the actual placement certificate:
 slack(g,k) ≤ 16*g^(8*k) for the scheduled parameters. Using log2(g)+1 avoids computing g^k. -/

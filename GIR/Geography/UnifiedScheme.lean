@@ -45,12 +45,7 @@ structure PreparedSchemeValid (p : Prepared) (a b g k n C cap : Nat) : Prop wher
 
 /-- The fixed rational parameter schedule has positive half-width. -/
 theorem scheduled_k_pos (b : Nat) (hb : 0 < b) : 0 < universalK (4*b) := by
-  unfold universalK
-  apply Nat.mul_pos (by omega)
-  apply Nat.mul_pos (by decide)
-  apply Nat.mul_pos (by omega)
-  apply Nat.mul_pos (by decide)
-  omega
+  exact universalK_pos _ (by omega)
 
 theorem direct_scheme (a b g k n : Nat) (f : GIR.CNF.Formula)
     (hg : 2 ≤ g) (hn : n ≤ paddingThreshold g k) :

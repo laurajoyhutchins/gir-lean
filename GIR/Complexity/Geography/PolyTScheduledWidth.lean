@@ -30,7 +30,7 @@ theorem scale_poly : PolyT (fun a : Ambient => scheduleScale a.length) := by
     PolyT.prodMk (PolyT.const 0) hEnd
   have hStep : PolyT (fun p : Ambient × (Nat × Nat) × Unit =>
       budgetStep placementSlackExponent (L p.1) p.2.1) := by
-    unfold budgetStep placementSlackExponent universalK L
+    unfold budgetStep placementSlackExponent universalK widthForDoublings retrievalDoublings L
     fun_prop
   obtain ⟨_,t,ht,_,_,hlen⟩ := hEnd.elim
   have hFold : PolyT (fun a : Ambient =>
@@ -72,8 +72,9 @@ theorem universalK_unary {α : Type} [Enc α] {q : α → Nat} (hq : Unary q) :
     Unary (fun a => universalK (q a)) := by
   have hl : Unary (fun a => (q a).log2) :=
     Unary.of_le hq (PolyT.log2' hq.poly) (fun a => Nat.log2_le_self (q a))
-  unfold universalK
-  exact Unary.mul hq (Unary.mul (Unary.const 2) (Unary.mul hq (Unary.mul (Unary.const 32) (Unary.add hl (Unary.const 1)))))
+  unfold universalK widthForDoublings retrievalDoublings
+  exact Unary.mul hq (Unary.mul (Unary.const 2) (Unary.mul hq
+    (Unary.add (Unary.const 14) (Unary.mul (Unary.const 7) (Unary.add hl (Unary.const 1))))))
 
 def width (a : Ambient) : Nat := 2*universalK (4*rate a)
 
@@ -90,7 +91,7 @@ theorem widthList_length (a : Ambient) : (widthList a).length = 2*universalK (4*
 def cutoff (a : Ambient) : Nat := universalD 1 (4*rate a)
 
 theorem cutoff_poly : PolyT cutoff := by
-  unfold cutoff universalD
+  unfold cutoff universalD cutoffForWidth
   have hq : PolyT (fun a : Ambient => 4*rate a) := (Unary.mul (Unary.const 4) rate_unary).poly
   have hk : PolyT (fun a : Ambient => universalK (4*rate a)) := (universalK_unary (Unary.mul (Unary.const 4) rate_unary)).poly
   exact PolyT.sub (PolyT.sub hk (PolyT.div (PolyT.mul (PolyT.const 1) hk) hq)) (PolyT.const 1)

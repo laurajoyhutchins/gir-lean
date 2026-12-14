@@ -124,14 +124,18 @@ theorem width_bound (a : Ambient) : width a ≤ 10240*(scheduleScale a.length)^1
     have h := Nat.log2_le_self (4*r)
     omega
   calc
-    width a = 128*(4*r)^2*((4*r).log2+1) := by
-      unfold width rate universalK r s
-      ring
+    width a ≤ 128*(4*r)^2*((4*r).log2+1) := by
+      change 2*universalK (4*r) ≤ _
+      calc
+        _ ≤ 2*widthForDoublings (4*r) (32*((4*r).log2+1)) :=
+          Nat.mul_le_mul_left 2 (Nat.mul_le_mul_left (4*r)
+            (Nat.mul_le_mul_left 2 (Nat.mul_le_mul_left (4*r) (retrievalDoublings_le (4*r)))))
+        _ = _ := by unfold widthForDoublings; ring
     _ ≤ 128*(4*r)^2*(5*r) := Nat.mul_le_mul_left _ hlog
     _ = 10240*s^15 := by unfold r; ring
 
 theorem cutoff_le_width (a : Ambient) : cutoff a ≤ width a := by
-  unfold cutoff universalD width
+  unfold cutoff universalD cutoffForWidth width
   have h : universalK (4*rate a) - (1*universalK (4*rate a)/(4*rate a)) - 1 ≤ universalK (4*rate a) :=
     (Nat.sub_le _ _).trans (Nat.sub_le _ _)
   omega
