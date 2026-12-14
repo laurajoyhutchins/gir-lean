@@ -95,6 +95,34 @@ jobs:
           set -o pipefail
           python3 scripts/verify.py replay --fresh --cache "$RUNNER_TEMP/gir-replay-cache" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
           python3 scripts/verify.py axioms "$RUNNER_TEMP/gir-build.log" "$RUNNER_TEMP/gir-replay.log"
+      - name: Qualify the continuous local verifier with real Lean
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          if git diff --quiet HEAD^1 HEAD -- scripts/girtools/live.py scripts/test_live_verification.py scripts/verify.py; then
+            echo "Continuous verifier unchanged; skipping dedicated smoke check."
+            exit 0
+          fi
+          # The full replay above already qualified this exact source tree.
+          # The private worktree must reuse its evidence, not run a second full replay.
+          test ! -e .lake/gir-replay-cache
+          ln -s "$RUNNER_TEMP/gir-replay-cache" .lake/gir-replay-cache
+          python3 scripts/verify.py watch --once
+          python3 scripts/verify.py status > "$RUNNER_TEMP/live-status.json"
+          python3 - "$RUNNER_TEMP/live-status.json" <<'PY'
+          import json, sys
+          from pathlib import Path
+          state = json.loads(Path(sys.argv[1]).read_text())
+          assert state["current_status"] == "qualified", state
+          assert state["verification"]["fresh_modules"] == 0, state
+          assert state["verification"]["reused_modules"] > 0, state
+          profile = json.loads(Path(state["profile"]).read_text())
+          assert profile["revision"] == state["snapshot_commit"]
+          print("Actual Lean replay qualified the isolated snapshot using existing evidence.")
+          PY
+          before="$(sha256sum .lake/gir-live/status.json)"
+          python3 scripts/verify.py watch --once
+          test "$before" = "$(sha256sum .lake/gir-live/status.json)"
       - name: Upload replay-derived complexity profile
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

@@ -126,3 +126,9 @@ snapshot, not a declaration-level invalidation proof. The first implementation
 polls tracked bytes once per second and runs one verification at a time.
 It does not yet cache each auxiliary audit independently or preempt long jobs.
 Restart the watcher after changing its own implementation.
+
+Changes to the continuous verifier also trigger a real-Lean smoke check after
+full replay in CI: the private worktree must qualify using the already checked
+bank with zero fresh modules, and an unchanged second invocation must leave
+the status record untouched. This tests integration without a second full
+source replay.
