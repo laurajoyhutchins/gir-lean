@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [opened, synchronize, reopened, labeled, unlabeled, ready_for_review, converted_to_draft]
   workflow_dispatch:
   workflow_call:
 permissions:
@@ -35,19 +35,34 @@ jobs:
         id: config
         run: PYTHONPATH=scripts python3 -m girtools.config --github-output
       - name: Test qualification routing
+        run: python3 scripts/test_qualification_scope.py
+      - name: Test draft verification plumbing
+        if: github.event_name == 'pull_request' && github.event.pull_request.draft
         run: |
           python3 scripts/test_config.py
           python3 scripts/test_config_snapshot.py
-          python3 scripts/test_qualification_scope.py
+          python3 scripts/test_live_verification.py
+          python3 scripts/test_obligations.py
+          python3 scripts/test_preflight.py
+          python3 scripts/test_external_preparation.py
+          python3 scripts/test_external_graph.py
+          python3 scripts/test_replay.py
       - name: Classify complete change set
         id: classify
         env:
           BEFORE: ${{ github.event.before }}
           GH_TOKEN: ${{ github.token }}
           QUALIFY_FULL: ${{ contains(github.event.pull_request.labels.*.name, 'qualify-full') }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          ACTION: ${{ github.event.action }}
         run: |
           set -euo pipefail
-          if [[ "$QUALIFY_FULL" == true || "$GITHUB_EVENT_NAME" == workflow_dispatch || "$GITHUB_EVENT_NAME" == workflow_call ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$DRAFT" == true ]]; then
+            echo "qualification_mode=deferred" >> "$GITHUB_OUTPUT"
+            echo "kernel_required=false" >> "$GITHUB_OUTPUT"
+            echo "inspection_required=false" >> "$GITHUB_OUTPUT"
+            echo "Draft integration: fast regressions only; required gate remains unsatisfied."
+          elif [[ "$QUALIFY_FULL" == true || "$ACTION" == ready_for_review || "$GITHUB_EVENT_NAME" == workflow_dispatch || "$GITHUB_EVENT_NAME" == workflow_call ]]; then
             python3 scripts/verify.py scope --force
           elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             base="$(git rev-parse --verify HEAD^1 || true)"
@@ -57,6 +72,27 @@ jobs:
           else
             python3 scripts/verify.py scope --force
           fi
+  draft_lean:
+    name: Draft real-Lean integration
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    concurrency:
+      group: gir-draft-lean-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-lean
+        with:
+          toolchain-only: 'true'
+      - name: Check actual compiled external headers and replay evidence
+        run: |
+          GIR_TEST_REAL_EXTERNAL=1 python3 scripts/test_external_graph.py
+          lean -DwarningAsError=true scripts/girtools/lean/ReplayPlan.lean
+          python3 scripts/test_replay_cache.py
+          python3 scripts/test_stacked_evidence.py
   kernel:
     needs: scope
     if: needs.scope.outputs.qualification_mode == 'full'
@@ -71,9 +107,6 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      - name: Verify mathematical dependency boundaries
-        run: |
-          python3 scripts/verify.py static
       - name: Enforce first-party source quality
         if: github.event_name == 'pull_request'
         run: python3 scripts/check_lean_quality.py --base HEAD^1
@@ -92,19 +125,55 @@ jobs:
             gir-qualified-lake-v2-${{ runner.os }}-${{ runner.arch }}-${{ needs.scope.outputs.compatibility_key }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lake-manifest.json', 'vendor/**', 'scripts/girtools/**/*.py', 'scripts/girtools/**/*.lean', 'scripts/verify.py') }}-
       - name: Test replay cache with actual Lean
         run: |
+          lean -DwarningAsError=true scripts/girtools/lean/ReplayPlan.lean
           python3 scripts/test_replay_cache.py
           python3 scripts/test_stacked_evidence.py
-      - name: Test Lean environment inspector
-        run: python3 scripts/verify.py inspector-test
-      - name: Build standalone Lake package
-        run: python3 scripts/verify.py build --log-dir "$RUNNER_TEMP"
-      - name: Replay kernel checks and differential fixtures
+          GIR_TEST_REAL_EXTERNAL=1 python3 scripts/test_external_graph.py
+      - name: Full package and kernel qualification
         env:
-          GIR_BUILD_LOG: ${{ runner.temp }}/gir-build.log
         run: |
           set -o pipefail
-          python3 scripts/verify.py replay --fresh --cache "$RUNNER_TEMP/gir-replay-cache" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
+          python3 scripts/verify.py full --log-dir "$RUNNER_TEMP" --cache "$RUNNER_TEMP/gir-replay-cache" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
           python3 scripts/verify.py axioms "$RUNNER_TEMP/gir-build.log" "$RUNNER_TEMP/gir-replay.log"
+      - name: Qualify the continuous local verifier with real Lean
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          if git diff --quiet HEAD^1 HEAD -- scripts/girtools/live.py scripts/test_live_verification.py scripts/verify.py scripts/girtools/replay.py scripts/girtools/replay_cache.py scripts/test_obligations.py scripts/girtools/preflight.py scripts/girtools/build.py scripts/test_preflight.py scripts/girtools/external.py scripts/test_external_preparation.py scripts/girtools/external_graph.py scripts/girtools/lean/ExternalImports.lean scripts/test_external_graph.py scripts/girtools/input_manifest.py scripts/girtools/project.py scripts/girtools/lean/ReplayPlan.lean; then
+            echo "Continuous verifier unchanged; skipping dedicated smoke check."
+            exit 0
+          fi
+          # The full replay above already qualified this exact source tree.
+          # The private worktree must reuse its evidence, not run a second full replay.
+          test ! -e .lake/gir-replay-cache
+          ln -s "$RUNNER_TEMP/gir-replay-cache" .lake/gir-replay-cache
+          python3 scripts/verify.py watch --once
+          python3 scripts/verify.py status > "$RUNNER_TEMP/live-status.json"
+          python3 - "$RUNNER_TEMP/live-status.json" <<'PY'
+          import json, sys
+          from pathlib import Path
+          state = json.loads(Path(sys.argv[1]).read_text())
+          assert state["current_status"] == "qualified", state
+          assert state["verification"]["fresh_modules"] == 0, state
+          assert state["verification"]["reused_modules"] > 0, state
+          assert state["verification"]["external_preparation"]["built_roots"] == 0, state
+          assert state["verification"]["external_preparation"]["mode"] == "reused", state
+          assert state["verification"]["external_preparation"]["identity_mode"] == "module-closure", state
+          checks = state["verification"]["obligations"]
+          assert all(checks[name] == "reused" for name in
+              ("executable-fixtures", "transitive-axioms", "blueprint-links")), state
+          assert checks["source-policy"] == "reused", state
+          assert all(value == "reused" for name, value in checks.items()
+                     if name.startswith(("static:", "dependency:"))), state
+          assert any(name.startswith("static:") for name in checks), state
+          assert any(name.startswith("dependency:") for name in checks), state
+          profile = json.loads(Path(state["profile"]).read_text())
+          assert profile["revision"] == state["snapshot_commit"]
+          print("Actual Lean replay qualified the isolated snapshot using existing evidence.")
+          PY
+          before="$(sha256sum .lake/gir-live/status.json)"
+          python3 scripts/verify.py watch --once
+          test "$before" = "$(sha256sum .lake/gir-live/status.json)"
       - name: Upload replay-derived complexity profile
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -232,8 +301,10 @@ jobs:
         run: PYTHONPATH=scripts python3 -m girtools.stacked_evidence --out "$RUNNER_TEMP/gir-parent-bank"
       - name: Test replay cache with actual Lean
         run: |
+          lean -DwarningAsError=true scripts/girtools/lean/ReplayPlan.lean
           python3 scripts/test_replay_cache.py
           python3 scripts/test_stacked_evidence.py
+          GIR_TEST_REAL_EXTERNAL=1 python3 scripts/test_external_graph.py
       - name: Incremental kernel qualification
         run: |
           set -o pipefail

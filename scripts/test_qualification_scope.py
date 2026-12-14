@@ -141,7 +141,7 @@ class GateTests(unittest.TestCase):
                     "full": ("success", "skipped"),
                     "focused": ("skipped", "success")}
         for mode, scope, full, incremental in product(
-                ("static", "full", "focused", "reused", ""), states, states, states):
+                ("static", "full", "focused", "reused", "deferred", ""), states, states, states):
             with self.subTest(mode=mode, scope=scope, full=full, incremental=incremental):
                 result = scope == "success" and expected.get(mode) == (full, incremental)
                 self.assertEqual(gate.accepted(mode, scope, full, incremental, "pull_request"), result)

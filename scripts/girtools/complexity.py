@@ -136,16 +136,30 @@ def derive_prepared():
                            "built_and_typechecked_probe; not independent kernel replay")
 
 
-def replay_prepared(env, revision, keys, fresh_count, reused_count):
+def replay_prepared(env, revision, keys, fresh_count, reused_count, obligations=None):
     """Consume an already-checked replay environment without a second build."""
     if PREPARED_MODULE not in keys:
         raise ValueError("prepared module absent from verified replay catalog")
     if clean_revision() != revision:
         raise ValueError("checkout changed before resource derivation")
-    values = query_prepared(env)
+    if obligations is None:
+        values = query_prepared(env)
+        qualification = "receipt_backed_replay_and_typechecked_probe"
+    else:
+        # Cache only the probe output, not a report bearing an old revision.
+        # The obligation identity binds the exact checked object closure and
+        # its module keys (including driver and toolchain context).
+        def probe():
+            v = query_prepared(env)
+            return f"GIR_PREPARED_RESOURCE {v['coefficient']} {v['degree']} {v['cursor_layers']}"
+        output = obligations.run("prepared-complexity", [PREPARED_MODULE], probe)
+        values = parse_prepared_profile(output)
+        qualification = ("receipt_backed_replay_and_typechecked_probe"
+                         if obligations.results["prepared-complexity"] == "fresh"
+                         else "receipt_backed_replay_and_exact_probe_evidence")
     if clean_revision() != revision:
         raise ValueError("checkout changed during resource derivation")
-    result = prepared_report(revision, values, "receipt_backed_replay_and_typechecked_probe")
+    result = prepared_report(revision, values, qualification)
     result["verification"] = {"module_key": keys[PREPARED_MODULE],
                               "fresh_modules": fresh_count,
                               "reused_modules": reused_count}

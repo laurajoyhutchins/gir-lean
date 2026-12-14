@@ -61,8 +61,9 @@ class Module:
 
 
 class Project:
-    def __init__(self, root=ROOT):
+    def __init__(self, root=ROOT, manifest=None):
         self.root = Path(root).resolve()
+        self.manifest = manifest
         self.modules = {}
         root = self.root
 
@@ -73,7 +74,7 @@ class Project:
             if not path.is_file():
                 raise ValueError(f"Missing local module: {path}")
             self.modules[name] = Module(name, path, source_root, options, owner,
-                                        tuple(imports(path.read_text())))
+                                        tuple(imports(self.read_source(path))))
 
         for name in ("GIR", "GIRTests"):
             register(root / (name + ".lean"), root, ("-DwarningAsError=true",), name)
@@ -91,6 +92,16 @@ class Project:
             for path in sorted(directory.rglob("*.lean")):
                 register(path, directory, options, owner)
 
+    def read_source(self, path):
+        if self.manifest is None:
+            return path.read_text()
+        import hashlib
+        data = path.read_bytes()
+        relative = path.relative_to(self.root).as_posix()
+        if hashlib.sha256(data).hexdigest() != self.manifest.files.get(relative):
+            raise RuntimeError("source changed after input capture: " + relative)
+        return data.decode("utf-8")
+
     def owned(self, *owners):
         return {name: module for name, module in self.modules.items() if module.owner in owners}
 
@@ -100,7 +111,7 @@ class Project:
         Contract research files may exist outside the active Lake library.
         Read its explicit roots rather than assuming every .lean file is built.
         """
-        lake = (self.root / "lakefile.lean").read_text()
+        lake = self.read_source(self.root / "lakefile.lean")
         contract = re.search(r"(?ms)^lean_lib GIRAcceptanceProbe where\s*\n(.*?)(?=^\S|\Z)", lake)
         if self.owned("contract") and not contract:
             raise ValueError("Missing registered contract library")
