@@ -16,7 +16,9 @@ private def directedW : NumberedPolyTWitness
 -- reconstruct their machines. Check the migrated declarations against
 -- the exact previous compositions, including their label codes.
 section RegisteredComposition
-open GIR.Complexity.PolyTAssignmentFactors
+open GIR.Complexity.PolyTAssignmentFactors GIR.Complexity.PolyTContractionRun
+open GIR.Complexity.PolyTContractionTable GIR.Complexity.PolyTIncidenceProduction
+open GIR.Complexity.PolyTOccupiedCopies
 
 private def registeredEta : NumberedPolyTWitness etaData := by numbered_fun
 
