@@ -134,6 +134,30 @@ class GenericIntegration(unittest.TestCase):
             self.assertEqual(checked_modules, {"Example", "Example.Basic", "Example.Other"})
             print(f"Compiled kernel recheck: {elapsed:.3f}s for {len(checked_modules)} modules",
                   flush=True)
+            helper = installed / "lean_verification/lean/CompiledCoverage.lean"
+            coverage = workspace / "compiled-coverage.json"
+            artifacts = [root / ".lake/build/lib/lean" / (name.replace(".", "/") + ".olean")
+                         for name in sorted(checked_modules)]
+            run("lake", "env", "lean", "--run", str(helper), str(coverage),
+                *map(str, artifacts))
+            rows = json.loads(coverage.read_text())
+            self.assertEqual(len(rows), 3)
+            eligible = {name for row in rows for name in row["eligible"]}
+            self.assertTrue({"f", "example_identity", "other_identity"} <= eligible)
+            self.assertFalse(any(row["skipped"] for row in rows))
+
+            # A deliberately unsafe declaration is legal Lean but outside the
+            # coverage of Kernel.Environment.replay. Never count it as checked.
+            write("Example/Other.lean", "unsafe def unchecked : Nat := 3\ntheorem other_identity : 3 = 3 := rfl\n")
+            run("lake", "--rehash", "build", "Example")
+            run("lake", "env", "lean", "--run", str(helper), str(coverage),
+                *map(str, artifacts))
+            rows = json.loads(coverage.read_text())
+            skipped = {item["name"]: item for row in rows for item in row["skipped"]}
+            self.assertTrue(skipped["unchecked"]["unsafe"])
+            print("Compiled declaration coverage identifies unsafe exclusions", flush=True)
+            write("Example/Other.lean", "theorem other_identity : 3 = 3 := rfl\n")
+
             write("Example/Basic.lean", "axiom bad : False\ndef f (n : Nat) := 1 + n\n")
             commit()
             qualify("bad-axiom", check=False)
