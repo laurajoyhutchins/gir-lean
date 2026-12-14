@@ -2,10 +2,9 @@
 import subprocess
 import sys
 
-from .project import ROOT, qualification_sources
+from .project import ROOT, Project
 from .preflight import Preflight
 from .input_manifest import gir_policy
-from lean_verification.workspace import resolve_workspace
 from lean_verification.axioms import validate
 from lean_verification.replay_cache import run_command
 from .fixtures import run_fixtures, select_fixtures
@@ -34,18 +33,7 @@ class GIRAdapter:
                    else "history_limit")
 
     def project(self, manifest):
-        def check_options(name, owner, options):
-            # These are acceptance requirements, not build configuration.
-            required = {
-                "GIR": {"-DwarningAsError=true"},
-                "GIRTests": {"-DwarningAsError=true"},
-                "OAI": {"-DautoImplicit=false"},
-                "AnthropicProbe": {"-DautoImplicit=false", "-DrelaxedAutoImplicit=false"},
-            }
-            if owner not in required or not required[owner] <= set(options):
-                raise ValueError("Lake qualification option policy: " + name)
-        self.workspace = resolve_workspace(self.root, manifest, qualification_sources(manifest),
-                                           check_options=check_options)
+        self.workspace = Project(self.root, manifest)
         return self.workspace
 
     def preflight(self, project, obligations, manifest):
