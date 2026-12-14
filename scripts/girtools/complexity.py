@@ -95,34 +95,61 @@ def parse_prepared_profile(output):
     return {"coefficient": coefficient, "degree": degree, "cursor_layers": layers}
 
 
-def derive_prepared():
-    """Query the current clean checkout; build before evaluating the witness."""
-    def snapshot():
-        if git("status", "--porcelain", "--untracked-files=no"):
-            raise ValueError("derive requires a clean tracked checkout")
-        return git("rev-parse", "HEAD^{commit}")
+def clean_revision():
+    if git("status", "--porcelain", "--untracked-files=no"):
+        raise ValueError("derive requires a clean tracked checkout")
+    return git("rev-parse", "HEAD^{commit}")
 
-    revision = snapshot()
-    subprocess.run(["lake", "build", PREPARED_MODULE], cwd=ROOT, check=True,
-                   stdout=sys.stderr)
+
+def query_prepared(env=None):
+    """Evaluate in the supplied replay environment, or the normal Lake environment."""
     with tempfile.TemporaryDirectory(prefix="gir-complexity-") as directory:
         path = Path(directory) / "Profile.lean"
         path.write_text(PREPARED_PROBE, encoding="utf-8")
-        output = subprocess.check_output(["lake", "env", "lean", str(path)],
-                                         cwd=ROOT, text=True)
-    if snapshot() != revision:
-        raise ValueError("checkout changed during resource derivation")
-    values = parse_prepared_profile(output)
+        command = ["lean", str(path)] if env is not None else ["lake", "env", "lean", str(path)]
+        output = subprocess.check_output(command, cwd=ROOT, text=True, env=env)
+    return parse_prepared_profile(output)
+
+
+def prepared_report(revision, values, qualification):
     return {"schema": 1, "revision": revision,
             "scope": "prepared counter; typed steps, not compiled steps",
             "source": PREPARED_MODULE,
             "certificate": "GIR.Complexity.PolyTDenseTraversal.preparedTimeBound_le",
-            "qualification": "built_and_typechecked_probe; not independent kernel replay",
+            "qualification": qualification,
             "input": "E = physical dimension allowance",
             "form": "coefficient*(E+1)^degree", **values,
             "typed_space": {"status": "existential_witness_not_extracted"},
             "compiled_time": {"status": "not_derived_by_this_query"},
             "compiled_space": {"status": "not_derived_by_this_query"}}
+
+
+def derive_prepared():
+    """Standalone query for local use; CI should use the replay environment."""
+    revision = clean_revision()
+    subprocess.run(["lake", "build", "+" + PREPARED_MODULE + ":olean"],
+                   cwd=ROOT, check=True, stdout=sys.stderr)
+    values = query_prepared()
+    if clean_revision() != revision:
+        raise ValueError("checkout changed during resource derivation")
+    return prepared_report(revision, values,
+                           "built_and_typechecked_probe; not independent kernel replay")
+
+
+def replay_prepared(env, revision, keys, fresh_count, reused_count):
+    """Consume an already-checked replay environment without a second build."""
+    if PREPARED_MODULE not in keys:
+        raise ValueError("prepared module absent from verified replay catalog")
+    if clean_revision() != revision:
+        raise ValueError("checkout changed before resource derivation")
+    values = query_prepared(env)
+    if clean_revision() != revision:
+        raise ValueError("checkout changed during resource derivation")
+    result = prepared_report(revision, values, "receipt_backed_replay_and_typechecked_probe")
+    result["verification"] = {"module_key": keys[PREPARED_MODULE],
+                              "fresh_modules": fresh_count,
+                              "reused_modules": reused_count}
+    return result
 
 
 def compare(review):

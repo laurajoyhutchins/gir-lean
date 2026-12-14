@@ -115,5 +115,25 @@ class ComplexityPolicyTests(unittest.TestCase):
                 c.derive_prepared()
 
 
+    def test_replay_query_uses_isolated_lean_without_build(self):
+        env = {"LEAN_PATH": "/isolated"}
+        with patch.object(c, "git", side_effect=["", "abc", "", "abc"]), \
+             patch.object(c.subprocess, "run") as build, \
+             patch.object(c.subprocess, "check_output",
+                          return_value="GIR_PREPARED_RESOURCE 17 3 2") as query:
+            result = c.replay_prepared(env, "abc", {c.PREPARED_MODULE: "key"}, 1, 5)
+        self.assertEqual(result["verification"], {"module_key": "key", "fresh_modules": 1,
+                                                  "reused_modules": 5})
+        self.assertEqual(query.call_args.args[0][0], "lean")
+        self.assertEqual(query.call_args.kwargs["env"], env)
+        build.assert_not_called()
+
+    def test_replay_query_rejects_missing_module(self):
+        with patch.object(c, "query_prepared") as query:
+            with self.assertRaises(ValueError):
+                c.replay_prepared({}, "abc", {}, 0, 0)
+            query.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

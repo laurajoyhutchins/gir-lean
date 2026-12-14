@@ -89,3 +89,17 @@ Missing axes are unknown. CI may publish these inventories and comparison
 results; it must not use unverified review inputs as a mathematical acceptance
 gate. Add automatic measurement and qualified comparison before enforcing a
 regression gate. No Lean source or theorem is changed by this inventory.
+
+## Shared incremental verification
+
+    python3 scripts/verify.py incremental --complexity-out .lake/gir-complexity.json
+
+Use a new output path for each run. This command consumes the isolated
+verified replay environment after fixtures, axiom checks and blueprint
+validation, rather than performing a second Lake build. The report binds
+the prepared module's transitive replay key and the fresh/reused module
+counts to the clean revision. Both CI replay routes upload the profile
+from the same qualification job; a main merge reusing an exact PR receipt
+can use the PR artifact. This first integration still evaluates a cheap
+Lean probe on each requested report; it does not cache extracted bounds
+separately or infer an independent compiled space bound.
