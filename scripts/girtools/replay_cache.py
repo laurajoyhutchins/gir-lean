@@ -12,6 +12,7 @@ import tempfile
 
 from .graph import reachable
 from .config import CONFIG_NAME, get
+from .certificates import certificate, valid_shape, decode_json, json_bytes
 
 
 def digest(value):
@@ -68,26 +69,22 @@ def artifact_files(out, name):
     return [f for f in (p, p.with_suffix('.olean.private'), p.with_suffix('.olean.server'), p.with_suffix('.ir'), p.with_suffix('.ir.sig')) if f.is_file()]
 
 
-SCHEMA = 1
 KEY = re.compile(r"[0-9a-f]{64}")
 
 
 def receipt(key, kind, name, files):
-    return dict(schema=SCHEMA, key=key, kind=kind, name=name, files=files)
+    return certificate(kind, dict(key=key, name=name), dict(files=files))
 
 
-def valid_receipt(meta, key, kind, name, required, allowed):
-    return (isinstance(meta, dict)
-            and set(meta) == {"schema", "key", "kind", "name", "files"}
-            and type(meta["schema"]) is int and meta["schema"] == SCHEMA
-            and (meta["key"], meta["kind"], meta["name"]) == (key, kind, name)
-            and isinstance(meta["files"], dict)
-            and required <= meta["files"].keys() <= allowed
-            and all(isinstance(h, str) and KEY.fullmatch(h) for h in meta["files"].values()))
-
-
-def json_bytes(data):
-    return (json.dumps(data, sort_keys=True, separators=(",", ":")) + "\n").encode()
+def valid_receipt(meta, key, kind, name, required, allowed, *, embedded=False):
+    fields = {"files", "data"} if embedded else {"files"}
+    if not valid_shape(meta, kind, {"key", "name"}, fields):
+        return False
+    files = meta["evidence"]["files"]
+    return (meta["subject"] == {"key": key, "name": name}
+            and isinstance(files, dict)
+            and required <= files.keys() <= allowed
+            and all(isinstance(h, str) and KEY.fullmatch(h) for h in files.values()))
 
 
 def atomic_json(path, data):
@@ -104,20 +101,20 @@ def atomic_json(path, data):
 
 
 def encode_record(key, kind, name, data):
-    return {"receipt": receipt(key, kind, name,
-                               {"data.json": hashlib.sha256(json_bytes(data)).hexdigest()}),
-            "data": data}
+    return certificate(kind, dict(key=key, name=name),
+                       dict(files={"data.json": hashlib.sha256(json_bytes(data)).hexdigest()},
+                            data=data))
 
 
 def decode_record(record, key, kind, name):
-    if not isinstance(record, dict) or set(record) != {"receipt", "data"}:
+    if not valid_receipt(record, key, kind, name, {"data.json"}, {"data.json"},
+                         embedded=True):
         return None
-    meta, data = record["receipt"], record["data"]
-    if (not valid_receipt(meta, key, kind, name, {"data.json"}, {"data.json"})
-            or meta["files"]["data.json"] != hashlib.sha256(json_bytes(data)).hexdigest()):
+    evidence = record["evidence"]
+    data = evidence["data"]
+    if evidence["files"]["data.json"] != hashlib.sha256(json_bytes(data)).hexdigest():
         return None
     return data
-
 
 class EvidenceBank:
     """One receipt format for successful checks, with hashed file payloads.
@@ -150,10 +147,10 @@ class EvidenceBank:
                 path = entry / "receipt.json"
                 if entry.is_symlink() or path.is_symlink():
                     continue
-                meta = json.loads(path.read_text())
+                meta = decode_json(path.read_bytes())
                 if not valid_receipt(meta, key, kind, name, required, allowed):
                     continue
-                files = meta["files"]
+                files = meta["evidence"]["files"]
                 if set(p.name for p in entry.iterdir()) != set(files) | {"receipt.json"}:
                     continue
                 if any((entry / f).is_symlink() or not (entry / f).is_file()

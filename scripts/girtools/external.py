@@ -15,6 +15,7 @@ import subprocess
 from .build import observe_dependencies, validate_dependency
 from .project import ROOT
 from .replay_cache import digest, file_hash, atomic_json, encode_record, decode_record
+from .certificates import decode_json
 RECEIPT = ".gir-preparation.json"
 
 
@@ -104,10 +105,13 @@ def read_receipt(path):
     try:
         if path.is_symlink():
             return None
-        record = json.loads(path.read_text())
-        if not isinstance(record, dict) or not isinstance(record.get("data"), dict):
+        record = decode_json(path.read_bytes())
+        if not isinstance(record, dict) or not isinstance(record.get("evidence"), dict):
             return None
-        identity = digest(["external-preparation", record["data"].get("context")])
+        payload = record["evidence"].get("data")
+        if not isinstance(payload, dict):
+            return None
+        identity = digest(["external-preparation", payload.get("context")])
         data = decode_record(record, identity, "preparation", "external")
         if (not isinstance(data, dict)
                 or not isinstance(data.get("context"), str)
