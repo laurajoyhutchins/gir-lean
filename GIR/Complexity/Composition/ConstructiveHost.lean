@@ -91,7 +91,7 @@ def Witness.resources {M : Stepped Word Word} (w : Witness M) : HostResources :=
 functions, independently of the run proof. -/
 theorem resources_poly {M : Stepped Word Word} (w : Witness M) :
     PB w.resources.fixed ∧ PB w.resources.perStep ∧ PB w.resources.resultLength := by
-  letI : Enc M.σ := w.enc
+  let : Enc M.σ := w.enc
   let I := w.init.elim
   let Step := w.step.elim
   let O := w.marker.elim
@@ -181,7 +181,7 @@ theorem host_within_derived {M : Stepped Word Word} (w : Witness M)
   · change 4*x.length+3 + (tI (len x) + (3*len (M.init x)+3+tO (len (M.init x)))) +
       (T * G n + 1) + tR (len s') + 1 ≤
       (4*n+3+(tI (3*n+2)+K n)+1+tR (L n)+1)+T*G n
-    dsimp [K,n] at ⊢
+    dsimp only [K]
     omega
   · have hs := hlenR s'
     rw [hout] at hs
@@ -210,8 +210,7 @@ theorem host_within {M : Stepped Word Word} (w : Witness M) :
   refine ⟨hr.mono ?_,?_⟩
   · change r.fixed n+T*r.perStep n ≤ B+T*B
     omega
-  · change (wd (some b)).length ≤ B+T*B
-    change (wd (some b)).length ≤ r.resultLength n at hl
+  · change (wd (some b)).length ≤ r.resultLength n at hl
     omega
 
 /-- The actual numbered program's derived step bound, including output
@@ -224,8 +223,6 @@ theorem program_within_derived {M : Stepped Word Word} (w : Witness M)
   rw [WordOutput.digits_some] at ho
   apply LabelCode.program_halts
   apply (hr.seq ho).mono
-  change w.resources.hostTime T (x.length+S) + (4*(wd (some b)).length+2) ≤
-    w.resources.programTime T (x.length+S)
   unfold HostResources.programTime
   omega
 
