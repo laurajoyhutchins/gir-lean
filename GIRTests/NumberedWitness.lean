@@ -15,14 +15,14 @@ private def directedW : NumberedPolyTWitness
 -- Imported certificates are reused as data, rather than unfolded to
 -- reconstruct their machines. Check the migrated declarations against
 -- the exact previous compositions, including their label codes.
-section RegisteredComposition
+section DiscoveredComposition
 open GIR.Complexity.PolyTAssignmentFactors GIR.Complexity.PolyTContractionRun
 open GIR.Complexity.PolyTContractionTable GIR.Complexity.PolyTIncidenceProduction
 open GIR.Complexity.PolyTOccupiedCopies
 
-private def registeredEta : NumberedPolyTWitness etaData := by numbered_fun
+private def discoveredEta : NumberedPolyTWitness etaData := by numbered_fun
 
-example : registeredEta = etaData_numbered := rfl
+example : discoveredEta = etaData_numbered := rfl
 
 set_option maxHeartbeats 8000000 in
 example : etaData_numbered =
@@ -42,7 +42,33 @@ private def localComposition (f : Nat → Nat) (w : NumberedPolyTWitness f) :
 example (f : Nat → Nat) (w : NumberedPolyTWitness f) :
     localComposition f w = NumberedPolyTWitness.comp w NumberedPolyTWitness.id'.fst := rfl
 
-end RegisteredComposition
+-- No registration attributes or naming conventions: both definitions
+-- are discovered from their elaborated types.
+namespace AutoDiscovery
+
+def probe (n : Nat) : Nat := n
+
+def arbitraryCertificate : NumberedPolyTWitness probe := id'
+
+def aliasCertificate : NumberedPolyTWitness probe := arbitraryCertificate
+
+private def automatic : NumberedPolyTWitness probe := by numbered_fun
+example : automatic = arbitraryCertificate := rfl
+
+-- The specification is unchanged but the fragment composition is not.
+def alternativeCertificate : NumberedPolyTWitness probe :=
+  NumberedPolyTWitness.comp NumberedPolyTWitness.id' NumberedPolyTWitness.id'
+
+example : NumberedPolyTWitness probe := by
+  fail_if_success numbered_fun
+  exact arbitraryCertificate
+
+example (w : NumberedPolyTWitness probe) :
+    NumberedPolyTWitness probe := by numbered_fun
+
+end AutoDiscovery
+
+end DiscoveredComposition
 
 -- Exercise the actual constant behind the exported decide alias, its
 -- unfolded recursor, and a Boolean conditional on a decidable predicate.
