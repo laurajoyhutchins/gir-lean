@@ -131,8 +131,11 @@ private def checkSink (c : DefinitionVal) (v : Expr) : MetaM Json := do
 
 private abbrev FieldPath := List (Name × Nat)
 private abbrev FieldUse := Nat × FieldPath
+private abbrev Observation := Nat × FieldPath × String
 private structure FieldDemand where
   uses : Array FieldUse := #[]
+  observations : Array Observation := #[]
+  observers : Array Name := #[]
   calls : Array Name := #[]
   materializers : Array Name := #[]
   unexpanded : Array Name := #[]
@@ -151,7 +154,7 @@ Unknown applications conservatively consume all their arguments. Constructor
 selection routes a projection to just the selected field. A budget exhaustion
 marks the result incomplete, so absence of a field is not a negative fact. -/
 private partial def collectFields (env : Environment) (scope : Std.HashSet Name)
-    (xs : Array Expr) (fuel : Nat) (e : Expr) (path : FieldPath := []) : StateM FieldDemand Unit := do
+    (xs : Array Expr) (fuel : Nat) (e : Expr) (path : FieldPath := []) (mode : String := "full") : StateM FieldDemand Unit := do
   let s ← get
   if s.remaining == 0 then
     set { s with truncated := true }
@@ -160,11 +163,13 @@ private partial def collectFields (env : Environment) (scope : Std.HashSet Name)
   match e.consumeMData with
   | .fvar _ =>
     if let some i := xs.idxOf? e.consumeMData then
-      modify fun s => if s.uses.contains (i,path) then s else { s with uses := s.uses.push (i,path) }
-  | .proj n i b => collectFields env scope xs fuel b ((n,i)::path)
+      modify fun s => { s with
+        uses := if s.uses.contains (i,path) then s.uses else s.uses.push (i,path),
+        observations := if s.observations.contains (i,path,mode) then s.observations else s.observations.push (i,path,mode) }
+  | .proj n i b => collectFields env scope xs fuel b ((n,i)::path) mode
   | .letE _ t v b _ =>
     if fuel > 0 then
-      collectFields env scope xs (fuel-1) (b.instantiate1 v) path
+      collectFields env scope xs (fuel-1) (b.instantiate1 v) path mode
     else
       collectFields env scope xs fuel t
       collectFields env scope xs fuel v
@@ -180,20 +185,27 @@ private partial def collectFields (env : Environment) (scope : Std.HashSet Name)
       if let some p := env.getProjectionFnInfo? n then
         if args.size == p.numParams+1 then
           if let some (.ctorInfo c) := env.find? p.ctorName then
-            collectFields env scope xs fuel args[p.numParams]! ((c.induct,p.i)::path)
+            collectFields env scope xs fuel args[p.numParams]! ((c.induct,p.i)::path) mode
             return
       if let some (.ctorInfo c) := env.find? n then
         if let (ty,i)::rest := path then
           if ty == c.induct && i < c.numFields && args.size == c.numParams+c.numFields then
-            collectFields env scope xs fuel args[c.numParams+i]! rest
+            collectFields env scope xs fuel args[c.numParams+i]! rest mode
             return
+      if path.isEmpty && args.size == 2 && (n == ``List.length || n == ``List.isEmpty) then
+        modify fun s => { s with observers := if s.observers.contains n then s.observers else s.observers.push n }
+        collectFields env scope xs fuel args[1]! [] (if n == ``List.length then "cardinality" else "emptiness")
+        return
       if expensive #[n] then
         modify fun s => { s with materializers := if s.materializers.contains n then s.materializers else s.materializers.push n }
+      if path.isEmpty && mode != "full" && n == ``List.map && args.size == 4 then
+        collectFields env scope xs fuel args[3]! [] mode
+        return
       if scope.contains n then
         modify fun s => { s with calls := if s.calls.contains n then s.calls else s.calls.push n }
         if fuel > 0 then
           if let some body := fieldStep env n us args scope then
-            collectFields env scope xs (fuel-1) body path
+            collectFields env scope xs (fuel-1) body path mode
             return
         modify fun s => { s with unexpanded := if s.unexpanded.contains n then s.unexpanded else s.unexpanded.push n }
     else
@@ -222,7 +234,10 @@ private def summarizeFields (env : Environment) (scope : Std.HashSet Name)
   ((es.forM fun e => collectFields env scope xs 5 e).run {}).2
 
 private def fieldSummaryJson (s : FieldDemand) : Json :=
-  Json.mkObj [("uses", toJson (s.uses.map fieldUseJson)), ("truncated", toJson s.truncated),
+  Json.mkObj [("uses", toJson (s.uses.map fieldUseJson)),
+    ("observations", toJson (s.observations.map fun (o : Observation) => Json.mkObj [
+      ("argument", toJson o.1), ("path", toJson (o.2.1.map fun (n,j) => s!"{n}.{j}")), ("mode", toJson o.2.2)])),
+    ("observers", toJson (s.observers.qsort Name.lt |>.map Name.toString)), ("truncated", toJson s.truncated),
     ("calls", toJson (s.calls.qsort Name.lt |>.map Name.toString)),
     ("materializers", toJson (s.materializers.qsort Name.lt |>.map Name.toString)),
     ("unexpanded", toJson (s.unexpanded.qsort Name.lt |>.map Name.toString))]
@@ -239,8 +254,73 @@ private def fieldDemandReport (env : Environment) (scope : Std.HashSet Name)
       | some args => Json.mkObj [("guard", fieldSummaryJson (summary (args.extract 0 (args.size-2)))),
         ("then", fieldSummaryJson (summary #[args[args.size-2]!])), ("else", fieldSummaryJson (summary #[args[args.size-1]!]))]
     return (Json.mkObj [("arguments", toJson labels), ("all", fieldSummaryJson all), ("branch", branch)],
-      branchArgs.isSome || all.uses.any (fun u => !u.2.isEmpty))
+      branchArgs.isSome || !all.observers.isEmpty || all.uses.any (fun u => !u.2.isEmpty))
 
+
+/-- Limit unfolding to the argument of a recognized observer. A safe alias
+is only exposed if its outermost result is a supported list producer. -/
+private partial def exposeProducer (env : Environment) (scope : Std.HashSet Name)
+    (fuel : Nat) (e : Expr) : Option Expr := do
+  let e := e.consumeMData
+  let .const n us := e.getAppFn | none
+  if n == ``List.replicate || n == ``List.map || n == ``List.range || n == ``List.append then
+    return e
+  if fuel == 0 then none else
+    let b ← fieldStep env n us e.getAppArgs scope
+    exposeProducer env scope (fuel-1) b
+
+/-- Candidate generation only. Let substitution is limited to expressions
+with a recognized list producer and observer, and aliases are unfolded only
+under the observer. The resulting equality is checked independently. -/
+private partial def exposeObservations (env : Environment) (scope : Std.HashSet Name)
+    (e : Expr) (fuel : Nat := 5) : Expr :=
+  let visit (e : Expr) := exposeObservations env scope e fuel
+  match e with
+  | .letE n t v b nd =>
+    if fuel > 0 && (exposeProducer env scope 5 v).isSome &&
+        (b.getUsedConstants.any fun n => n == ``List.length || n == ``List.isEmpty) then
+      exposeObservations env scope (b.instantiate1 v) (fuel-1)
+    else .letE n t (visit v) (visit b) nd
+  | .app .. =>
+    let args := e.getAppArgs.map visit
+    let f := e.getAppFn
+    if let .const n _ := f then
+      if args.size == 2 && (n == ``List.length || n == ``List.isEmpty) then
+        if let some p := exposeProducer env scope 5 args[1]! then
+          mkAppN f (args.set! 1 p)
+        else mkAppN f args
+      else mkAppN f args
+    else mkAppN (visit f) args
+  | .lam n t b bi => .lam n t (visit b) bi
+  | .mdata d b => .mdata d (visit b)
+  | .proj n i b => .proj n i (visit b)
+  | _ => e
+
+/-- Reuse Lean's existing list theorems rather than a bespoke proof engine.
+The full equality is checked by the kernel; a candidate is not an accepted
+source or machine rewrite. -/
+private def checkObservation (env : Environment) (scope : Std.HashSet Name)
+    (c : DefinitionVal) : MetaM Json := do
+  unless (c.value.getUsedConstants.any fun n => n == ``List.length || n == ``List.isEmpty) do
+    return Json.null
+  let expanded := exposeObservations env scope c.value
+  let mut thms : SimpTheorems := {}
+  for n in #[``List.length_replicate, ``List.length_map, ``List.length_range,
+      ``List.length_append, ``List.isEmpty_replicate, ``List.isEmpty_map] do
+    thms ← thms.addConst n
+  let ctx ← Simp.mkContext (config := { zeta := false, zetaUnused := false, maxSteps := 20000 })
+    (simpTheorems := #[thms])
+  let (r, _) ← simp expanded ctx
+  if r.proof?.isNone || r.expr == expanded then return Json.null
+  let lhs := mkConst c.name (c.levelParams.map Level.param)
+  let type ← mkEq lhs r.expr
+  let proof ← r.getProof
+  let name := `_demandProbe.observe
+  if env.contains name then throwError "observation probe name already exists"
+  let .ok _ := env.addDeclCore 2000000 4096 (.thmDecl {
+    name, levelParams := c.levelParams, type, value := proof }) none
+    | throwError "kernel rejected observation equality"
+  return Json.mkObj [("status", toJson "kernel-checked"), ("value", toJson (← ppExpr r.expr).pretty)]
 
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 4096 in
@@ -264,13 +344,17 @@ def discoverDemand (modules : Array Name) (targets : Array Name := modules) : Co
     let (v, count) := sinkLets d.value
     let (fields, interesting) ← liftTermElabM do fieldDemandReport env scope d
     if fs.isEmpty && count == 0 && !interesting then continue
+    let observation ← liftTermElabM do
+      try checkObservation env scope d
+      catch ex => return Json.mkObj [("status", toJson "not-verified"),
+        ("reason", toJson (← ex.toMessageData.toString))]
     let proposal ← if count == 0 then pure Json.null else liftTermElabM do
       try checkSink d v
       catch ex => return Json.mkObj [("status", toJson "not-verified"),
         ("reason", toJson (← ex.toMessageData.toString))]
     let some m := owner env n | throwError m!"Missing owner: {n}"
     rows := rows.push (Json.mkObj [("name", toJson n.toString), ("module", toJson m.toString),
-      ("findings", toJson fs), ("sunkLets", toJson count), ("proposal", proposal), ("fieldDemand", fields)])
+      ("findings", toJson fs), ("sunkLets", toJson count), ("proposal", proposal), ("fieldDemand", fields), ("observationProposal", observation)])
   IO.println (Json.mkObj [("kind", toJson "demand-report"), ("advisory", toJson true),
     ("modules", toJson (modules.map Name.toString)), ("targets", toJson (targets.map Name.toString)),
     ("visibleDeclarations", toJson names.size),
