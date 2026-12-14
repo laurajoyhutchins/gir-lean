@@ -342,3 +342,14 @@ continue to bind the actual objects in the checked replay directory.
 The small real-Lean fixture prints per-scenario plan, replay, audit and
 publication times. These are smoke-test measurements, not GIR-scale
 performance estimates.
+
+### Reuse of checked complexity queries
+
+The prepared-counter resource query is now an object-dependent obligation.
+Warm verification reuses its exact parsed numerical output when the checked
+module closure and probe context match. The report is reconstructed for the
+current revision and current verification counts; old revision-bearing
+reports are not reused. Fresh qualification bypasses the receipt, and a
+changed object invalidates it. This also includes the query in the common
+qualification trace. The existing clean-revision checks and strict parser
+remain mandatory.

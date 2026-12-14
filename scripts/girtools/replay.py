@@ -271,7 +271,8 @@ def main(*, fresh=False, standalone=False):
         profile = None
         if args.complexity_out:
             profile = complexity.replay_prepared(env, revision, cache.keys,
-                                                 len(cache.missing), len(cache.valid))
+                                                 len(cache.missing), len(cache.valid),
+                                                 obligations=obligations)
             profile["verification"]["policy"] = "full" if standalone else ("fresh" if args.fresh else "incremental")
             profile["verification"]["obligations"] = dict(obligations.results)
             profile["verification"]["external_preparation"] = preparation.result
