@@ -63,6 +63,43 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False
             f"run_cmd {call}\n")
 
 
+def _validate_field_demand(value):
+    """Validate an advisory field report without interpreting its absences."""
+    if not isinstance(value, dict):
+        raise ValueError("Missing field demand")
+    args = value.get("arguments")
+    if not isinstance(args, list) or not all(isinstance(a, str) for a in args):
+        raise ValueError("Malformed field demand arguments")
+
+    def validate_summary(s):
+        if not isinstance(s, dict) or type(s.get("truncated")) is not bool:
+            raise ValueError("Malformed field demand summary")
+        for key in ("calls", "materializers", "unexpanded"):
+            names = s.get(key)
+            if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+                raise ValueError("Malformed field demand references")
+        uses = s.get("uses")
+        if not isinstance(uses, list):
+            raise ValueError("Malformed field demand uses")
+        for u in uses:
+            if (not isinstance(u, dict) or type(u.get("argument")) is not int
+                    or not 0 <= u["argument"] < len(args)
+                    or not isinstance(u.get("path"), list)
+                    or not all(isinstance(p, str) and p.rpartition(".")[2].isdigit()
+                               for p in u["path"])):
+                raise ValueError("Malformed field demand path")
+
+    validate_summary(value.get("all"))
+    if "branch" not in value:
+        raise ValueError("Missing branch demand")
+    branch = value["branch"]
+    if branch is not None:
+        if not isinstance(branch, dict) or set(branch) != {"guard", "then", "else"}:
+            raise ValueError("Malformed branch demand")
+        for summary in branch.values():
+            validate_summary(summary)
+
+
 def discover(root, modules, *, propose=False, targets=(), mode="consolidation"):
     """Run an advisory pass on already compiled project modules."""
     import json
@@ -101,6 +138,7 @@ def discover(root, modules, *, propose=False, targets=(), mode="consolidation"):
                     or (g["sunkLets"] > 0 and (not isinstance(g.get("proposal"), dict)
                         or g["proposal"].get("status") not in {"kernel-checked", "not-verified"}))):
                 raise ValueError("Malformed demand candidate")
+            _validate_field_demand(g.get("fieldDemand"))
         return {**header, "candidates": groups}
     if (header.get("kind") != "consolidation-report" or not header.get("advisory")
             or header.get("modules") != selected or header.get("propose") != propose):
