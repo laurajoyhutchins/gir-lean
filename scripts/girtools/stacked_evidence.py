@@ -15,7 +15,7 @@ def find_parent_bank(repo, parent, tree):
     receipt = find_qualified_receipt(repo, parent, tree, "focused", require_bank=True)
     if receipt is None:
         return None
-    return receipt["run_id"], bank_name(receipt["attempt"])
+    return receipt["evidence"]["run_id"], bank_name(receipt["evidence"]["attempt"])
 
 
 def main():
