@@ -76,35 +76,49 @@ def HostResources.programTime (r : HostResources) (T n : Nat) : Nat :=
 without materializing the finite transition table or selecting a PB witness. -/
 def Witness.resources {M : Stepped Word Word} (w : Witness M) : HostResources := by
   letI : Enc M.σ := w.enc
-  let tI := w.init.elim.time
-  let tS := w.step.elim.time
-  let tO := w.marker.elim.time
-  let tR := w.result.elim.time
+  let tI := w.init.timeBound
+  let tS := w.step.timeBound
+  let tO := w.marker.timeBound
+  let tR := w.result.timeBound
   let L := fun n : Nat => 7*(n+2)
   let K := fun n => 3*L n+3+tO (L n)
   exact {
     fixed := fun n => 4*n+3+(tI (3*n+2)+K n)+1+tR (L n)+1
     perStep := fun n => 1+(tS (L n)+K n)
-    resultLength := fun n => tR (L n) }
+    resultLength := fun n => w.result.outputBound (L n) }
 
 /-- Polynomiality is obtained compositionally from the same witness
 functions, independently of the run proof. -/
+/-- Data-valued polynomial profile of each phase, with independent degree
+and coefficient. The computed functions remain tied to the same witnesses. -/
+def Witness.fixedPolynomial {M : Stepped Word Word} (w : Witness M) :
+    PBWitness w.resources.fixed := by
+  letI : Enc M.σ := w.enc
+  let pL := (PBWitness.const 7).mul (PBWitness.id'.add (PBWitness.const 2))
+  let pK := (((PBWitness.const 3).mul pL).add (PBWitness.const 3)).add
+    (w.marker.timePolynomial.comp pL)
+  let pI := w.init.timePolynomial.comp (((PBWitness.const 3).mul PBWitness.id').add (PBWitness.const 2))
+  let pR := w.result.timePolynomial.comp pL
+  let pA := (((PBWitness.const 4).mul PBWitness.id').add (PBWitness.const 3)).add (pI.add pK)
+  exact ((pA.add (PBWitness.const 1)).add pR).add (PBWitness.const 1)
+
+def Witness.perStepPolynomial {M : Stepped Word Word} (w : Witness M) :
+    PBWitness w.resources.perStep := by
+  letI : Enc M.σ := w.enc
+  let pL := (PBWitness.const 7).mul (PBWitness.id'.add (PBWitness.const 2))
+  let pK := (((PBWitness.const 3).mul pL).add (PBWitness.const 3)).add
+    (w.marker.timePolynomial.comp pL)
+  exact (PBWitness.const 1).add ((w.step.timePolynomial.comp pL).add pK)
+
+def Witness.resultPolynomial {M : Stepped Word Word} (w : Witness M) :
+    PBWitness w.resources.resultLength := by
+  letI : Enc M.σ := w.enc
+  exact w.result.outputPolynomial.comp
+    ((PBWitness.const 7).mul (PBWitness.id'.add (PBWitness.const 2)))
+
 theorem resources_poly {M : Stepped Word Word} (w : Witness M) :
-    PB w.resources.fixed ∧ PB w.resources.perStep ∧ PB w.resources.resultLength := by
-  let : Enc M.σ := w.enc
-  let I := w.init.elim
-  let Step := w.step.elim
-  let O := w.marker.elim
-  let R := w.result.elim
-  let L : Nat → Nat := fun n => 7*(n+2)
-  let K : Nat → Nat := fun n => 3*L n+3+O.time (L n)
-  have pL : PB L := (PB.const 7).mul (PB.id'.add (PB.const 2))
-  have pK : PB K := (((PB.const 3).mul pL).add (PB.const 3)).add (O.polynomial.toPB.comp pL)
-  have pI := I.polynomial.toPB.comp (((PB.const 3).mul PB.id').add (PB.const 2))
-  have pR := R.polynomial.toPB.comp pL
-  have pA := (((PB.const 4).mul PB.id').add (PB.const 3)).add (pI.add pK)
-  exact ⟨((pA.add (PB.const 1)).add pR).add (PB.const 1),
-    (PB.const 1).add ((Step.polynomial.toPB.comp pL).add pK),pR⟩
+    PB w.resources.fixed ∧ PB w.resources.perStep ∧ PB w.resources.resultLength :=
+  ⟨w.fixedPolynomial.toPB,w.perStepPolynomial.toPB,w.resultPolynomial.toPB⟩
 
 /-- A directly evaluable bound for the supplied host, with separate fixed,
 per-transition and output costs. The certificate uses the actual fragment
@@ -137,7 +151,7 @@ theorem host_within_derived {M : Stepped Word Word} (w : Witness M)
   let tR := R.time
   have mR := R.monotone
   have hR := R.runs
-  have hlenR := R.lengthBound
+  have hlenR := w.result.lengthSeparate
   let L : ℕ → ℕ := fun n => 7 * (n + 2)
   let K : ℕ → ℕ := fun n => 3 * L n + 3 + tO (L n)
   let G : ℕ → ℕ := fun n => 1 + (tS (L n) + K n)
@@ -181,11 +195,11 @@ theorem host_within_derived {M : Stepped Word Word} (w : Witness M)
   · change 4*x.length+3 + (tI (len x) + (3*len (M.init x)+3+tO (len (M.init x)))) +
       (T * G n + 1) + tR (len s') + 1 ≤
       (4*n+3+(tI (3*n+2)+K n)+1+tR (L n)+1)+T*G n
-    dsimp only [K]
+    dsimp only [K,tI,tO,tR,timeBound] at gi go gr ⊢
     omega
   · have hs := hlenR s'
     rw [hout] at hs
-    exact hs.trans gr
+    exact hs.trans (resourceMonomial_mono w.result.outputParameters hfin)
 
 /-- Compatibility envelope for existing users. The explicit resource
 functions above are the source of its polynomial witness. -/
