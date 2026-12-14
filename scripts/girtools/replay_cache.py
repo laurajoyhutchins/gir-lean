@@ -136,7 +136,7 @@ class EvidenceBank:
             raise ValueError("invalid evidence key")
         return (self.directory if bank is None else bank) / key
 
-    def lookup(self, key, kind, name, required, allowed):
+    def lookup(self, key, kind, name, required, allowed, *, read_output=False):
         self.active.add(key)
         if self.fresh:
             return None
@@ -153,7 +153,14 @@ class EvidenceBank:
                 if set(p.name for p in entry.iterdir()) != set(files) | {"receipt.json"}:
                     continue
                 if any((entry / f).is_symlink() or not (entry / f).is_file()
-                       or file_hash(entry / f) != h for f, h in files.items()):
+                       for f in files):
+                    continue
+                if read_output:
+                    data = (entry / "output.txt").read_bytes()
+                    if hashlib.sha256(data).hexdigest() != files["output.txt"]:
+                        continue
+                    return bank, data.decode("utf-8")
+                if any(file_hash(entry / f) != h for f, h in files.items()):
                     continue
                 return bank, files
             except (OSError, ValueError, KeyError, TypeError):
@@ -293,6 +300,7 @@ class Obligations:
         self.bank = bank if bank is not None else EvidenceBank(directory, evidence_from, history_limit, fresh)
         self.trace = trace
         self.pending, self.results, self.objects = {}, {}, {}
+        self.retained = set()
         self.keys, self.graph, self.out = {}, {}, None
 
     def bind_objects(self, cache, graph, out):
@@ -324,16 +332,9 @@ class Obligations:
     def run_key(self, name, key, check, deps=()):
         if name in self.results:
             raise ValueError("duplicate auxiliary obligation: " + name)
-        hit = self.bank.lookup(key, "obligation", name, {"output.txt"}, {"output.txt"})
-        output = None
-        if hit is not None:
-            origin, files = hit
-            try:
-                data = (self.bank.entry(key, origin) / "output.txt").read_bytes()
-                if hashlib.sha256(data).hexdigest() == files["output.txt"]:
-                    output = data.decode("utf-8")
-            except (OSError, ValueError):
-                pass
+        hit = self.bank.lookup(key, "obligation", name, {"output.txt"}, {"output.txt"},
+                               read_output=True)
+        origin, output = hit if hit is not None else (None, None)
         mode = "fresh" if output is None else "reused"
         print(("Checking" if mode == "fresh" else "Reusing") + " obligation: " + name, flush=True)
         if output is None:
@@ -341,12 +342,17 @@ class Obligations:
             if not isinstance(output, str):
                 raise ValueError("expected captured output: " + name)
         self.results[name] = mode
-        self.pending[key] = (name, output.encode("utf-8"))
+        if origin == self.bank.directory:
+            self.retained.add(key)
+        else:
+            self.pending[key] = (name, output.encode("utf-8"))
         if self.trace is not None:
             self.trace.add(key, deps, reused=mode == "reused")
         return output
 
     def publish(self):
+        for key in self.retained:
+            os.utime(self.bank.entry(key), None)
         for key, (name, output) in self.pending.items():
             self.bank.publish(key, "obligation", name, {"output.txt": output})
         self.bank.prune()

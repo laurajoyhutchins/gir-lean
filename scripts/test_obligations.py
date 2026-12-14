@@ -53,6 +53,14 @@ class ObligationTests(unittest.TestCase):
         o.publish()
         return o.results
 
+    def test_warm_local_receipts_do_not_rewrite_payloads(self):
+        from unittest.mock import patch
+        self.run_checks(self.obligations())
+        before = {p: p.stat().st_ino for p in self.bank.glob("*/output.txt")}
+        with patch("girtools.replay_cache.EvidenceBank.publish", side_effect=AssertionError("unnecessary write")):
+            self.assertEqual(set(self.run_checks(self.obligations()).values()), {"reused"})
+        self.assertEqual(before, {p: p.stat().st_ino for p in self.bank.glob("*/output.txt")})
+
     def test_cold_warm_and_independent_change(self):
         self.assertEqual(set(self.run_checks(self.obligations()).values()), {"fresh"})
         self.assertEqual(set(self.run_checks(self.obligations()).values()), {"reused"})

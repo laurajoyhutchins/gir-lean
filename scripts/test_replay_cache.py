@@ -3,6 +3,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from girtools.replay_cache import ReplayCache, QualificationTrace, module_keys, digest
@@ -30,9 +31,11 @@ class CacheTests(unittest.TestCase):
             names=['A','B','C']
             texts={'A':'module\npublic def x : Nat := 1\n','B':'module\npublic import A\npublic def y := x + 1\n','C':'def z : Nat := 2\n'}
             def run(context='ctx', fail=False, evidence_from=(), history_limit=1024, fresh=False):
+                started=time.monotonic()
                 records={n:{'text':texts[n],'imports':['A'] if n=='B' else []} for n in names}
                 keys=module_keys(context,records,names)
                 cache=ReplayCache(bank,keys,PLANNER,fresh=fresh,evidence_from=evidence_from,history_limit=history_limit)
+                planned=time.monotonic()
                 with tempfile.TemporaryDirectory(dir=root) as d:
                     out=Path(d)
                     for n in names:
@@ -43,9 +46,15 @@ class CacheTests(unittest.TestCase):
                             if r.returncode:
                                 if fail:return cache.missing
                                 self.fail(r.stdout+r.stderr)
+                    replayed=time.monotonic()
                     check=src/'Check.lean';check.write_text('import B\n#eval y\n')
                     subprocess.run(['lean',str(check)], env=dict(os.environ,LEAN_PATH=str(out)),check=True,capture_output=True,text=True)
+                    audited=time.monotonic()
                     cache.publish(out)
+                    published=time.monotonic()
+                print(f"fixture timing fresh={len(cache.missing)} reused={len(cache.valid)} "
+                      f"plan={planned-started:.4f}s replay={replayed-planned:.4f}s "
+                      f"audit={audited-replayed:.4f}s publication={published-audited:.4f}s", flush=True)
                 return cache.missing
             self.assertEqual(run(),set(names))
             self.assertEqual(run(),set())

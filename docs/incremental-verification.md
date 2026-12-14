@@ -328,3 +328,17 @@ this complete trace before publication with a single Lean planner invocation.
 This is a certificate of dependency ordering and coverage, conditional on
 complete input identity, sound evidence, and sound individual checkers; it
 is not a proof of the Python implementation, filesystem or hash function.
+
+### Warm-path receipt reuse
+
+Local auxiliary receipt hits no longer rewrite their payload or metadata.
+The exact UTF-8 bytes used by the caller are read and hashed once, rather
+than hashing the file and then reading and hashing it again. A valid hit in
+another read-only bank is still promoted into the writable bank; corrupt
+or missing evidence still requires a fresh check. Retention timestamps are
+updated without rewriting content. Module artifact hashes remain checked
+against the receipt and again against restored bytes; auxiliary identities
+continue to bind the actual objects in the checked replay directory.
+The small real-Lean fixture prints per-scenario plan, replay, audit and
+publication times. These are smoke-test measurements, not GIR-scale
+performance estimates.
