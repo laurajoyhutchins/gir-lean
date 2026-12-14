@@ -62,7 +62,7 @@ theorem count_eq (F : CNF) : rawCount (girInput F) = cnfCount F := by
 
 /-- The intrinsic model space of a contract formula: malformed assignments
 are unrepresentable. The executable word counter remains unchanged. -/
-def Model (F : CNF) :=
+abbrev Model (F : CNF) :=
   Satisfying (Assignment F.n) (fun a => satisfies F (encodeAssignment a))
 
 /-- Model-space transport is independent of the enumeration used for counting. -/
