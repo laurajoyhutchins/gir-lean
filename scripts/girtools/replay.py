@@ -4,6 +4,8 @@ from graphlib import TopologicalSorter
 from .project import ROOT, Project, imports as parse_imports
 from .boundaries import validate
 from .graph import reachable, topological_order, critical_path_weights
+import argparse
+import sys
 import heapq
 import os
 from pathlib import Path
@@ -13,6 +15,8 @@ import tempfile
 import time
 from .fixtures import run_fixtures
 from .inspection import render
+from .axioms import validate as validate_axioms
+from .replay_cache import ReplayCache, snapshot
 
 BAD = re.compile(r"sorryAx|declaration uses .sorry.|PANIC|invalid index")
 
@@ -81,7 +85,11 @@ def isolated_env(out, external_path):
     return env
 
 
-def main():
+def main(default_cache=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cache", type=Path, default=default_cache)
+    parser.add_argument("--fresh", action="store_true", help="ignore receipts but seed the cache after successful replay")
+    args = parser.parse_args()
     os.chdir(ROOT)
     subprocess.run(["lean", "--version"], check=True)
     jobs = int(os.environ.get("GIR_REPLAY_JOBS", min(2, os.cpu_count() or 1)))
@@ -92,6 +100,19 @@ def main():
     modules = project.qualification_modules()
     graph = project.graph(modules)
     order = topological_order(graph)
+    if args.cache and not args.fresh:
+        # Build only external prerequisites, never a second local GIR compilation.
+        external = sorted({dep for mod in modules.values() for dep in mod.imports
+                           if dep not in modules and dep.split(".")[0] not in {"Init", "Lean", "Std", "Lake"}})
+        if external:
+            subprocess.run(["lake", "--rehash", "build", *["+" + d + ":olean" for d in external]], check=True)
+        from .build import check as check_dependencies
+        check_dependencies()
+    cache = None
+    if args.cache:
+        cache = ReplayCache(args.cache, snapshot(project, modules, order),
+                            ROOT / "scripts/girtools/lean/ReplayPlan.lean", args.fresh)
+        print(f"Replay plan: {len(cache.missing)} fresh / {len(cache.valid)} reused / {len(order)} total", flush=True)
     external_path = subprocess.check_output(
         ["lake", "env", "printenv", "LEAN_PATH"], text=True).strip()
     with tempfile.TemporaryDirectory(prefix="gir-replay-") as tmp:
@@ -101,6 +122,11 @@ def main():
         lock = threading.Lock()
 
         def check(name):
+            if cache is not None and name not in cache.missing:
+                cache.restore(name, out)
+                with lock:
+                    print(f"Reusing {name}", flush=True)
+                return
             rel = name.replace(".", "/")
             target = out / (rel + ".olean")
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -123,10 +149,23 @@ def main():
         print(f"Loaded {len(durations)} Lake timing estimates", flush=True)
         replay_graph(graph, check, jobs, durations)
         # Run executable-only tests once, against freshly elaborated modules.
-        run_fixtures(env=env)
+        fixture_log = run_fixtures(env=env, capture=True)
         audit = out / "AuditAxioms.lean"
         audit.write_text(render("axioms", order, order))
-        subprocess.run(["lean", str(audit)], env=env, check=True)
+        result = subprocess.run(["lean", str(audit)], env=env, check=True,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        print(result.stdout, end="", flush=True)
+        log = out / "axioms.log"
+        log.write_text((fixture_log or "") + "\n" + result.stdout)
+        validate_axioms([log])
+        if cache is not None:
+            subprocess.run([sys.executable, str(ROOT / "blueprint/checks/check_declarations.py"), "--replay"], env=env, check=True)
+            if snapshot(project, modules, order) != cache.keys:
+                raise RuntimeError("replay inputs changed during checking")
+            cache.publish(out)
+            if os.getenv("GITHUB_STEP_SUMMARY"):
+                with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+                    summary.write(f"\n### Actual kernel replay\n\nFresh modules: **{len(cache.missing)}**; reused: **{len(cache.valid)}**; total: **{len(order)}**. All fixtures, axiom audits and blueprint links checked.\n")
 
 
 if __name__ == "__main__":

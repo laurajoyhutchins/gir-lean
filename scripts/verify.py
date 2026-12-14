@@ -26,7 +26,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("static", "scope", "targets", "mathlib-roots",
                         "dependency-cache", "fixtures", "replay", "offline",
-                        "build", "focused", "full", "axioms", "inspector-test", "vendor", "boundaries", "reports"))
+                        "build", "focused", "incremental", "full", "axioms", "inspector-test", "vendor", "boundaries", "reports"))
     args, rest = parser.parse_known_args()
     sys.argv[1:] = rest
     commands = {"scope": policy.main, "targets": focused.main,
@@ -66,6 +66,10 @@ def main():
             raise ValueError("Incomplete acceptance declaration catalog")
         acceptance.summarize(catalog, roots, totals, nodes, output)
         acceptance.write_pruning_candidates(p, output, catalog, nodes)
+    elif args.command == "incremental":
+        static()
+        inspector_tests()
+        replay.main(default_cache=project.ROOT / ".lake/gir-replay-cache")
     elif args.command in {"build", "focused", "full"}:
         options = argparse.ArgumentParser(prog=f"verify.py {args.command}")
         options.add_argument("--log-dir", type=Path)
