@@ -105,6 +105,9 @@ def context(root, observations):
         raise ValueError("expected exactly one Lake configuration")
     inputs = {name: file_hash(root / name) for name in
               ("lean-toolchain", "lake-manifest.json", *configs)}
+    lock = root / "lean-release-lock.toml"
+    if lock.is_file():
+        inputs[lock.name] = file_hash(lock)
     engine = Path(__file__).resolve().parent
     inputs.update({"verifier:" + name: file_hash(engine / name) for name in
                    ("external.py", "build.py", "replay_cache.py")})
