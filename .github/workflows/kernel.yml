@@ -187,6 +187,18 @@ jobs:
           set -o pipefail
           python3 scripts/verify.py full --log-dir "$RUNNER_TEMP" --cache "$RUNNER_TEMP/gir-replay-cache" --telemetry-from "$RUNNER_TEMP/gir-telemetry" --telemetry-from "$RUNNER_TEMP/gir-durable-telemetry" --complexity-out "$RUNNER_TEMP/complexity-profile.json" 2>&1 | tee "$RUNNER_TEMP/gir-replay.log"
           python3 scripts/verify.py axioms "$RUNNER_TEMP/gir-build.log" "$RUNNER_TEMP/gir-replay.log"
+      - name: Upload advisory Lake build profile
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lake-build-profile
+          overwrite: true
+          path: |
+            ${{ runner.temp }}/lake-build-profile.json
+            ${{ runner.temp }}/gir-build.log
+          if-no-files-found: ignore
+          retention-days: ${{ fromJSON(needs.scope.outputs.cache_retention_days) }}
       - name: Upload failed build and replay diagnostics
         if: failure() && steps.full-qualification.outcome == 'failure'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
