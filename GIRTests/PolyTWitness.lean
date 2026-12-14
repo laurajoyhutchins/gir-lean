@@ -174,4 +174,19 @@ private def affine := ((PBWitness.const 100).mul PBWitness.id').add (PBWitness.c
 example (n : Nat) : 100*n+7 ≤ 107*(n+1)^1 :=
   affine.le_separate n
 
+-- Identity needs a constant number of transitions, but its output length
+-- is linear. The composition rule must not charge the latter as time.
+#guard identity.timeParameters () == (1,0)
+#guard identity.outputParameters () == (1,1)
+
+private def twiceIdentity : PolyTWitness (fun x : Bool => x) :=
+  PolyTWitness.comp identity identity
+
+#guard (twiceIdentity.timeParameters ()).2 == 0
+#guard (twiceIdentity.outputParameters ()).2 == 1
+
+-- A constant may have a large output word, but its output-size degree is zero.
+#guard (constant.outputParameters ()).2 == 0
+#guard (pair.outputParameters ()).2 == 1
+
 end GIRTests.PolyTWitness
