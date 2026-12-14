@@ -256,6 +256,26 @@ theorem program_within {M : Stepped Word Word} (w : Witness M) :
   rw [hh]
   omega
 
+/-- Compose the generated compiler bound with the typed GIR resource
+certificate. This is the actual supplied numbered program, conditional
+only on its data-valued compiler witness, not the classically chosen
+program from the separate frozen acceptance construction. -/
+theorem wordCounter_within_derived (w : Witness (wordCounter.mapOut answer)) :
+    ∃ (K d : Nat) (H G : Nat → Nat),
+      SublinearExponent H ∧ SublinearExponent G ∧
+      ∀ F : CNF, width3 F →
+        HaltsWithin (program w) (encodeCNF F) (encodeAnswer (cnfCount F))
+          (w.resources.programTime
+            (K*(F.n+(encodeCNF F).length+3)^d*2^(H F.n))
+            ((encodeCNF F).length+K*(F.n+(encodeCNF F).length+3)^d*2^(G F.n))) := by
+  obtain ⟨K,d,H,G,hH,hG,hwidth⟩ := wordCounter_exact_subexponential_on_width3
+  refine ⟨K,d,H,G,hH,hG,?_⟩
+  intro F hw
+  obtain ⟨T,S,hr,hT,hS⟩ := hwidth F hw
+  have h := program_within_derived w (encodeCNF F) _ _ (answer (cnfCount F))
+    (mapOut_runs (hr.mono hT hS))
+  rwa [answer_eq] at h
+
 /-- No new counting or complexity proof is required once the four
 data-valued fragments for the actual GIR machine are supplied. -/
 theorem wordCounter_accepts (w : Witness (wordCounter.mapOut answer)) :
@@ -320,5 +340,6 @@ end Dispatch
 #print axioms program_within_derived
 #print axioms host_within
 #print axioms program_within
+#print axioms wordCounter_within_derived
 #print axioms wordCounter_accepts
 end GIR.Complexity.ConstructiveHost
