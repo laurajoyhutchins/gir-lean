@@ -8,20 +8,25 @@ from .replay import main as verify
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd())
-    parser.add_argument("mode", choices=("incremental", "full", "watch", "status", "explain", "consolidation"))
+    parser.add_argument("mode", choices=("incremental", "full", "watch", "status", "explain", "consolidation", "demand"))
     args, rest = parser.parse_known_args()
-    if args.mode == "consolidation":
+    if args.mode in {"consolidation", "demand"}:
         import json
         from .input_manifest import InputManifest
         from .inspection import discover
-        options = argparse.ArgumentParser(prog="lean-verify consolidation")
+        options = argparse.ArgumentParser(prog=f"lean-verify {args.mode}")
         options.add_argument("--out", type=Path)
-        options.add_argument("--propose", action="store_true")
+        if args.mode == "consolidation":
+            options.add_argument("--propose", action="store_true")
+        else:
+            options.add_argument("--module", action="append", default=[], help="Restrict report targets; retain full dependency scope")
         parsed = options.parse_args(rest)
         root = args.root.resolve()
         manifest = InputManifest.capture(root)
         project = GenericAdapter(root).project(manifest)
-        report = discover(root, project.qualification_modules(), propose=parsed.propose)
+        report = discover(root, project.qualification_modules(), mode=args.mode,
+                          propose=getattr(parsed, "propose", False),
+                          targets=getattr(parsed, "module", ()))
         manifest.validate_current()
         output = json.dumps(report, indent=2) + "\n"
         if parsed.out:
