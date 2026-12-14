@@ -675,8 +675,8 @@ def observePackages (root : System.FilePath) : IO Json := do
 def prepareExternal (root : System.FilePath) (roots : List String) : IO Unit := do
   unless roots.all validModuleName do throw (IO.userError "invalid external root")
   unless roots.isEmpty do
-    let output ← IO.Process.output {cmd := "lake", cwd := some root,
-      args := #["--rehash", "build"] ++ (roots.map (fun n => "+" ++ n ++ ":olean")).toArray}
+    let args := #["--rehash", "build"] ++ (roots.map (fun n => "+" ++ n ++ ":olean")).toArray
+    let output ← IO.Process.output { cmd := "lake", cwd := some root, args := args }
     if !output.stdout.isEmpty then IO.eprintln output.stdout
     if !output.stderr.isEmpty then IO.eprintln output.stderr
     unless output.exitCode == 0 do throw (IO.userError "external Lake preparation failed")
@@ -699,6 +699,63 @@ def compiledHeaders (names search : List String) : IO Json := do
     rows := (name, Json.mkObj [("path", toJson path.toString),
       ("imports", toJson imports)]) :: rows
   return Json.mkObj rows
+
+/-! Content identity folding. The restricted canonical JSON domain below
+matches the host's sorted compact JSON for ASCII strings and containers.
+Reject everything outside that domain rather than silently changing keys. -/
+
+private partial def identityJson (value : Json) : Bool :=
+  match value with
+  | .str s => s.toList.all (fun c => decide (' ' ≤ c ∧ c ≤ '~'))
+  | .arr xs => xs.all identityJson
+  | .obj xs => xs.toList.all (fun (k, v) =>
+      identityJson (.str k) && identityJson v)
+  | _ => false
+
+private def digestIdentity (path : System.FilePath) (value : Json) : IO String := do
+  unless identityJson value do throw (IO.userError "unsupported canonical identity value")
+  IO.FS.writeFile path value.compress
+  fileDigest path
+
+/-- Given verified external import facts, compute exactly the portable
+closure key of each node. Every non-core import must be a graph node and
+the graph must be acyclic; core imports use the pinned context. -/
+def closureIdentities (j : Json) : IO Json := do
+  let context ← field j "context"
+  let graphObj ← checked ((j.getObjVal? "graph").bind Json.getObj?)
+  let objectMap ← checked (j.getObjVal? "objects")
+  let core ← checked (readList j "core")
+  let roots ← checked (readList j "roots")
+  let graph ← checked (graphObj.toList.mapM fun (n, v) => do
+    let imports ← v.getArr?
+    return (n, ← imports.toList.mapM Json.getStr?))
+  let names := graph.map Prod.fst
+  unless core.all validModuleName && names.all validModuleName &&
+      core.all (fun n => decide (n ∉ names)) do
+    throw (IO.userError "invalid external closure namespace")
+  let dag := graph.map fun (n, imports) => (n, imports.filter (fun d => !core.contains d))
+  let order ← checked (topological dag)
+  let imports := Std.HashMap.ofList graph
+  IO.FS.withTempDir fun tmp => do
+    let path := tmp / "identity.json"
+    let mut keys : Std.HashMap String String := {}
+    for (name, _) in order do
+      let obj ← checked (objectMap.getObjVal? name)
+      let mut deps := []
+      for dep in imports.getD name [] do
+        let key ← match keys[dep]? with
+          | some k => pure k
+          | none =>
+            if core.contains dep then pure ("core:" ++ dep)
+            else throw (IO.userError "unqualified external dependency")
+        deps := deps ++ [toJson [dep, key]]
+      let key ← digestIdentity path (Json.arr #[toJson context, toJson name, obj, toJson deps])
+      keys := keys.insert name key
+    let mut result := []
+    for root in roots do
+      let some key := keys[root]? | throw (IO.userError "external root outside checked closure")
+      result := (root, toJson key) :: result
+    return Json.mkObj result
 
 def dispatchIO (j : Json) : IO Json := do
   let op := (j.getObjVal? "operation").bind Json.getStr?
@@ -737,6 +794,7 @@ def dispatchIO (j : Json) : IO Json := do
     return toJson true
   | .ok "compiled-headers" =>
     compiledHeaders (← checked (readList j "names")) (← checked (readList j "search_paths"))
+  | .ok "closure-identities" => closureIdentities j
   | .ok "hash" => return toJson (← fileDigest ⟨← field j "path"⟩)
   | _ => checked (dispatch j)
 
