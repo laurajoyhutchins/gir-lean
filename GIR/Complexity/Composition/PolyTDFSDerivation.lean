@@ -1,7 +1,7 @@
 import GIR.Complexity.Composition.PolyTBranchTransport
 import OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.DisjointReuse.SparseBudget
 import GIR.Complexity.Parameters.SparsificationSchedule
-import Mathlib.Data.Fintype.Sum
+import GIR.Foundations.ModelSpace
 
 /-! The concrete selector produces a finite proof-only derivation.
 Reuses the source's literal-mass decrease and charged path lemmas.
@@ -59,7 +59,7 @@ theorem priority_mass_decrease {n m w : Nat} {F : TFormula n} {H : TClause n}
 
 /-- Semantic model space over exactly the declared variable type. -/
 abbrev TypedModel {n : Nat} (F : TFormula n) :=
-  { a : SAT.Assignment (Fin n) // F.eval a = true }
+  GIR.ModelSpace.Satisfying (SAT.Assignment (Fin n)) F.eval
 
 /-- Disjoint sparsification partitions the parent model type into a sum
 of its two actual child model types. Branch selection is decidable;
@@ -67,31 +67,11 @@ the inverse forgets the branch tag and retains the same assignment. -/
 def branchModelEquiv {n : Nat} (F : TFormula n) (w : Nat) (H : TClause n) :
     TypedModel F ≃
       TypedModel (DisjointBranch.childA F w H) ⊕
-        TypedModel (DisjointBranch.childB F w H) where
-  toFun a :=
-    if h : (DisjointBranch.childA F w H).eval a.val = true then
-      .inl ⟨a.val, h⟩
-    else
-      .inr ⟨a.val, ((DisjointBranch.eval_children_iff a.val F w H).mp
-        a.property).resolve_left h⟩
-  invFun
-    | .inl a => ⟨a.val, (DisjointBranch.eval_children_iff a.val F w H).mpr
-        (.inl a.property)⟩
-    | .inr b => ⟨b.val, (DisjointBranch.eval_children_iff b.val F w H).mpr
-        (.inr b.property)⟩
-  left_inv a := by
-    dsimp only
-    split <;> rfl
-  right_inv p := by
-    cases p with
-    | inl a =>
-      dsimp only
-      simp only [dif_pos a.property]
-    | inr b =>
-      have h : ¬ (DisjointBranch.childA F w H).eval b.val = true :=
-        fun ha => DisjointBranch.children_disjoint b.val F w H ⟨ha, b.property⟩
-      dsimp only
-      simp only [dif_neg h]
+        TypedModel (DisjointBranch.childB F w H) :=
+  GIR.ModelSpace.partitionEquiv F.eval
+    (DisjointBranch.childA F w H).eval (DisjointBranch.childB F w H).eval
+    (fun a => DisjointBranch.eval_children_iff a F w H)
+    (fun a => DisjointBranch.children_disjoint a F w H)
 
 /-- Count conservation is now the cardinality law for the sum type. -/
 theorem branch_count_eq_sum {n : Nat} (F : TFormula n) (w : Nat) (H : TClause n) :
