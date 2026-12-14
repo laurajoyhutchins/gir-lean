@@ -5,74 +5,13 @@ Numbered counterpart of the existing arithmetic witness work, PR #272,
 commit ce396dcd82cc4b54272f20025a89d3a134d6309e.
 -/
 import GIR.Complexity.Composition.NumberedWitnessNat
-import ToTuring.Lib.List3
+import GIR.Complexity.Composition.PolyTWitnessNatMore
 
 namespace Groundwork.NumberedPolyTWitness
 
 variable {α β γ δ ε : Type} [Enc α] [Enc β] [Enc γ] [Enc δ] [Enc ε]
 
 /-! Helpers: how the number of binary digits grows, and the folds that compute the functions below. -/
-
-private theorem size_succ_le (c : ℕ) : Nat.size (c + 1) ≤ Nat.size c + 1 := by
-  rw [Nat.size_le, pow_succ]
-  have := Nat.lt_size_self c
-  omega
-
-private theorem size_add_le (c e : ℕ) : Nat.size (c + e) ≤ Nat.size c + Nat.size e + 1 := by
-  rw [Nat.size_le]
-  have h1 := Nat.lt_size_self c
-  have h2 := Nat.lt_size_self e
-  have h3 : 2 ^ Nat.size c ≤ 2 ^ (Nat.size c + Nat.size e) := Nat.pow_le_pow_right (by norm_num) (by omega)
-  have h4 : 2 ^ Nat.size e ≤ 2 ^ (Nat.size c + Nat.size e) := Nat.pow_le_pow_right (by norm_num) (by omega)
-  rw [pow_succ]
-  omega
-
-private theorem size_le_self (n : ℕ) : Nat.size n ≤ n := Nat.size_le.2 Nat.lt_two_pow_self
-
-private theorem foldl_succ_eq {β : Type} (l : List β) (n : ℕ) : l.foldl (fun c _ => c + 1) n = n + l.length := by
-  induction l generalizing n with
-  | nil => rfl
-  | cons e r ih => rw [List.foldl_cons, ih, List.length_cons]; omega
-
-private theorem foldl_add_eq (l : List ℕ) (n : ℕ) : l.foldl (fun c e => c + e) n = n + l.sum := by
-  induction l generalizing n with
-  | nil => rfl
-  | cons e r ih => rw [List.foldl_cons, ih, List.sum_cons]; omega
-
-private theorem foldr_idxOf_eq {β : Type} [DecidableEq β] [BEq β] [LawfulBEq β] (a : β) (w : List β) :
-    w.foldr (fun e c => if e = a then 0 else c + 1) 0 = w.idxOf a := by
-  induction w with
-  | nil => rfl
-  | cons e r ih => simp [List.idxOf_cons, ih]
-
-private theorem foldl_testBit_eq (i : ℕ) (w : List Bool) (c : ℕ) (r : Bool) :
-    (w.foldl (fun (s : ℕ × Bool) e => (s.1 + 1, if s.1 = i then e else s.2)) (c, r)).2
-      = if i < c then r else w.getD (i - c) r := by
-  induction w generalizing c r with
-  | nil => simp
-  | cons e w ih =>
-    rw [List.foldl_cons, ih]
-    rcases lt_trichotomy i c with h | h | h
-    · have h1 : i < c + 1 := by omega
-      have h2 : c ≠ i := by omega
-      simp [h, h1, h2]
-    · subst h
-      simp
-    · have h1 : ¬ i < c + 1 := by omega
-      have h2 : c ≠ i := by omega
-      have h3 : ¬ i < c := by omega
-      obtain ⟨d, rfl⟩ : ∃ d, i = c + 1 + d := ⟨i - (c + 1), by omega⟩
-      have h4 : c + 1 + d - c = d + 1 := by omega
-      simp [h1, h2, h3, h4]
-
-private theorem log2_eq_size_sub (n : ℕ) : Nat.log2 n = Nat.size n - 1 := by
-  rcases Nat.eq_zero_or_pos n with rfl | h
-  · simp
-  · have hs : 0 < Nat.size n := Nat.size_pos.2 h
-    rw [Nat.log2_eq_iff (by omega)]
-    refine ⟨Nat.lt_size.1 (by omega), ?_⟩
-    have := Nat.lt_size_self n
-    rwa [Nat.sub_add_cancel hs]
 
 /-- The length of a list, in binary: a fold that adds 1 for every element. -/
 def length {l : α → List β} (hl : NumberedPolyTWitness l) :
@@ -81,10 +20,10 @@ def length {l : α → List β} (hl : NumberedPolyTWitness l) :
     refine foldl_add (g := fun _ c _ => c + 1) hl (const 0) (add (fst (snd id')) (const 1)) (PBWitness.const 3) ?_
     intro x c e _
     show len (c + 1) ≤ len c + 3
-    have := size_succ_le c
+    have := PolyTWitness.size_succ_le c
     rw [len_nat, len_nat]
     omega
-  exact h.congr fun x => by rw [foldl_succ_eq, Nat.zero_add]
+  exact h.congr fun x => by rw [PolyTWitness.foldl_succ_eq, Nat.zero_add]
 
 /-- The number of binary digits of a number: the length of its list of digits. -/
 def size' {f : α → ℕ} (hf : NumberedPolyTWitness f) :
@@ -94,7 +33,7 @@ def size' {f : α → ℕ} (hf : NumberedPolyTWitness f) :
 /-- The binary logarithm, rounded down: the number of binary digits minus 1. -/
 def log2' {f : α → ℕ} (hf : NumberedPolyTWitness f) :
     NumberedPolyTWitness (fun x => Nat.log2 (f x)) :=
-  (pred (size' hf)).congr fun x => (log2_eq_size_sub (f x)).symm
+  (pred (size' hf)).congr fun x => (PolyTWitness.log2_eq_size_sub (f x)).symm
 
 /-- Bit number `g x` of `f x`: a fold over the binary digits that carries the position and the bit
 found so far. -/
@@ -108,12 +47,12 @@ def testBit {f g : α → ℕ} (hf : NumberedPolyTWitness f) (hg : NumberedPolyT
           (snd (snd id')) (snd (fst (snd id'))))) (PBWitness.const 3) ?_
     rintro x ⟨c, r⟩ e _
     show len (c + 1, if c = g x then e else r) ≤ len (c, r) + 3
-    have := size_succ_le c
+    have := PolyTWitness.size_succ_le c
     have hb : ∀ b : Bool, len b = 1 := fun _ => rfl
     rw [len_pair, len_pair, len_nat, len_nat, hb, hb]
     omega
   refine (snd h).congr fun x => ?_
-  rw [foldl_testBit_eq, Nat.testBit_eq_inth]
+  rw [PolyTWitness.foldl_testBit_eq, Nat.testBit_eq_inth]
   simp [List.getI_eq_getElem?_getD]
 
 /-- The sum of a list of numbers: a fold that adds the elements. -/
@@ -127,11 +66,11 @@ def sum {l : α → List ℕ} (hl : NumberedPolyTWitness l) :
     show len (c + e) ≤ len c + (t (len x) + 1)
     have h1 := len_le_of_mem he
     have h2 := hlen x
-    have h3 := size_add_le c e
+    have h3 := PolyTWitness.size_add_le c e
     rw [len_nat] at h1
     rw [len_nat, len_nat]
     omega
-  exact h.congr fun x => by rw [foldl_add_eq, Nat.zero_add]
+  exact h.congr fun x => by rw [PolyTWitness.foldl_add_eq, Nat.zero_add]
 
 /-- The number of elements that pass a test: the length of the filtered list. -/
 def countP {f : α → β → Bool} {l : α → List β} (hf : NumberedPolyTWitness fun p : α × β => f p.1 p.2) (hl : NumberedPolyTWitness l) :
@@ -159,14 +98,14 @@ def idxOf [DecidableEq β] [NumberedEqT β] [BEq β] [LawfulBEq β] {l : α → 
       (((PBWitness.const 3).mul ht).add (PBWitness.const 2)) ?_
     intro x k
     show len (((l x).drop k).foldr (fun e c => if e = b x then 0 else c + 1) 0) ≤ 3 * t (len x) + 2
-    rw [foldr_idxOf_eq, len_nat]
+    rw [PolyTWitness.foldr_idxOf_eq, len_nat]
     have h1 : ((l x).drop k).idxOf (b x) ≤ ((l x).drop k).length := List.idxOf_le_length
     have h2 : ((l x).drop k).length ≤ (l x).length := by rw [List.length_drop]; omega
-    have h3 := size_le_self (((l x).drop k).idxOf (b x))
+    have h3 := PolyTWitness.size_le_self (((l x).drop k).idxOf (b x))
     have h4 := length_le_len (l x)
     have h5 := hlen x
     omega
-  exact h.congr fun x => foldr_idxOf_eq (b x) (l x)
+  exact h.congr fun x => PolyTWitness.foldr_idxOf_eq (b x) (l x)
 
 private theorem foldl_drop {ε β : Type} (m : List ε) (n : ℕ) (l : List β) :
     m.foldl (fun (s : ℕ × List β) (_ : ε) => (s.1 - 1, if s.1 = 0 then s.2 else s.2.tail)) (n, l)
