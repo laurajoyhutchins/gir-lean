@@ -7,7 +7,7 @@ coefficient base from the actual input masses, not a guessed global bound. -/
 namespace GIR.Algebra.PackedInteger
 open OwnershipQuotient (project combine project_idem)
 
-private theorem key_rank_lt (c a : Nat) (e : Exponent) (he : QuotientKey c a e) :
+theorem key_rank_lt (c a : Nat) (e : Exponent) (he : QuotientKey c a e) :
     rank (guardRadix c) (a+1) e < guardCells c a := by
   induction a generalizing e with
   | zero =>
@@ -49,7 +49,7 @@ private theorem key_prefix (c a : Nat) (e : Exponent) (he : QuotientKey c a e) :
       change d ≤ c+1 ∧ QuotientKey c a ds at he
       exact ⟨by unfold guardRadix; omega, ih ds he.2⟩
 
-private theorem key_unrank (c a : Nat) (e : Exponent) (he : QuotientKey c a e) :
+theorem key_unrank (c a : Nat) (e : Exponent) (he : QuotientKey c a e) :
     unrank (guardRadix c) a (rank (guardRadix c) (a+1) e) = e :=
   unrank_rank _ _ _ (by unfold guardRadix; omega) (key_prefix c a e he)
 

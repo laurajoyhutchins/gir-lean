@@ -475,7 +475,7 @@ theorem blockReduce_eq (c : Nat) (axes : List Bool) (ds : List Int)
 def blockGuardProduct (c h : Nat) (axes slots : List Bool) (xs ys : List Int) : List Int :=
   blockReduce c axes (foldPackedProduct h slots xs ys)
 
-private theorem unpack_size (H : Int) (n : Nat) (z : Int) :
+theorem unpack_size (H : Int) (n : Nat) (z : Int) :
     (unpack H n z).length = n := by
   induction n generalizing z with
   | zero => rfl
