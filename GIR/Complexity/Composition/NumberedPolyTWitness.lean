@@ -123,17 +123,34 @@ def optionElim {o : α → Option β} {d : α → γ} {f : α → β → γ} (ho
 end NumberedPolyTWitness
 
 /-- All three typed-machine compiler witnesses are data with label codes. -/
-structure NumberedStepped {α β : Type} [Enc α] [Enc β] (M : Stepped α β) where
-  enc : Enc M.σ
-  carried : @Carried M.σ enc M.sz
-  init : @NumberedPolyTWitness α M.σ _ enc M.init
-  step : @NumberedPolyTWitness M.σ M.σ enc enc M.step
-  out : @NumberedPolyTWitness M.σ (Option β) enc _ M.out
+abbrev NumberedStepped {α β : Type} [Enc α] [Enc β] (M : Stepped α β) :=
+  SteppedWitness @NumberedPolyTWitness M
 
 namespace NumberedStepped
 
 open NumberedPolyTWitness
 variable {α β γ : Type} [Enc α] [Enc β] [Enc γ]
+
+/-- Retain the exact existing fragments and bounds when label enumeration
+is not required by the consumer. -/
+@[instance_reducible] def toIsPolyTWitness {M : Stepped α β}
+    (w : NumberedStepped M) : IsPolyTWitness M :=
+  { toSteppedWitness := w.map (fun v => v.witness) }
+
+theorem toIsPolyTWitness_enc {M : Stepped α β} (w : NumberedStepped M) :
+    w.toIsPolyTWitness.enc = w.enc := rfl
+
+theorem toIsPolyTWitness_init {M : Stepped α β} (w : NumberedStepped M) :
+    letI : Enc M.σ := w.enc
+    w.toIsPolyTWitness.init = w.init.witness := rfl
+
+theorem toIsPolyTWitness_step {M : Stepped α β} (w : NumberedStepped M) :
+    letI : Enc M.σ := w.enc
+    w.toIsPolyTWitness.step = w.step.witness := rfl
+
+theorem toIsPolyTWitness_out {M : Stepped α β} (w : NumberedStepped M) :
+    letI : Enc M.σ := w.enc
+    w.toIsPolyTWitness.out = w.out.witness := rfl
 
 /-- Map a result through the existing typed output function; the state,
 initialization and step instructions are unchanged. -/

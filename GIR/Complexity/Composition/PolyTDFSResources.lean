@@ -158,12 +158,14 @@ theorem visitContext_size_le {a : Ambient} {x : Visit} (hg : GoodVisit a (sparsi
   unfold visitSizeBound
   omega
 
-theorem visitSizeBound_poly : PB visitSizeBound := by
-  have hc : PB clauseCountBound := (PB.const 4).mul (((PB.const 2).mul PB.id').add (PB.const 1) |>.pow 3)
-  have hf : PB formulaSizeBound := (hc.mul (((PB.const 3).mul (PB.id'.add (PB.const 3))).add (PB.const 2))).add (PB.const 1)
-  have hp : PB frontierSizeBound := (((PB.const 3).mul hc).mul (hf.add (PB.const 1))).add (PB.const 1)
-  exact (((((PB.const 2).mul PB.id').add (PB.const 1)).add
-    (((PB.const 256).mul ((PB.id'.add (PB.const 3)).pow 2)).add (PB.const 1))).add hf).add hp
+def visitSizeBoundWitness : PBWitness visitSizeBound := by
+  let hc : PBWitness clauseCountBound := (PBWitness.const 4).mul (((PBWitness.const 2).mul PBWitness.id').add (PBWitness.const 1) |>.pow 3)
+  let hf : PBWitness formulaSizeBound := (hc.mul (((PBWitness.const 3).mul (PBWitness.id'.add (PBWitness.const 3))).add (PBWitness.const 2))).add (PBWitness.const 1)
+  let hp : PBWitness frontierSizeBound := (((PBWitness.const 3).mul hc).mul (hf.add (PBWitness.const 1))).add (PBWitness.const 1)
+  exact (((((PBWitness.const 2).mul PBWitness.id').add (PBWitness.const 1)).add
+    (((PBWitness.const 256).mul ((PBWitness.id'.add (PBWitness.const 3)).pow 2)).add (PBWitness.const 1))).add hf).add hp
+
+theorem visitSizeBound_poly : PB visitSizeBound := visitSizeBoundWitness.toPB
 
 #print axioms normalized_mass_bound
 #print axioms normalized_formula_size
@@ -173,10 +175,12 @@ theorem visitSizeBound_poly : PB visitSizeBound := by
 /-! Compose the charged orbit with the actual certified leaf. -/
 def visitPolynomial (n : Nat) := ((4+12*(256*(n+3)^2))*n+1)^2
 
-theorem visitPolynomial_poly : PB visitPolynomial := by
+def visitPolynomialWitness : PBWitness visitPolynomial := by
   unfold visitPolynomial
-  exact PB.pow (PB.add (PB.mul (PB.add (PB.const 4) (PB.mul (PB.const 12) (PB.mul (PB.const 256)
-    (PB.pow (PB.add PB.id' (PB.const 3)) 2)))) PB.id') (PB.const 1)) 2
+  exact PBWitness.pow (PBWitness.add (PBWitness.mul (PBWitness.add (PBWitness.const 4) (PBWitness.mul (PBWitness.const 12) (PBWitness.mul (PBWitness.const 256)
+    (PBWitness.pow (PBWitness.add PBWitness.id' (PBWitness.const 3)) 2)))) PBWitness.id') (PBWitness.const 1)) 2
+
+theorem visitPolynomial_poly : PB visitPolynomial := visitPolynomialWitness.toPB
 
 theorem scheduled_nodeCount_le {n : Nat} {f : Formula} {F : TFormula n} {t : BranchTree.Tree}
     (ht : ConcreteDerivation (sparsificationThreshold n) f F t) :
@@ -218,18 +222,32 @@ private theorem countAccumulator_size_le {n : Nat} {F : TFormula n} {xs : List V
 
 /-- One actual executable counter, on represented width-three input, with
 uniform integer sublinear exponent and all-reachable-state size bound. -/
-theorem sparsifiedCounter_exact_subexponential :
-    UniformSubexponentialTimeSpace fun time space =>
+open PolyTLeafRun PolyTOccurrenceRun in
+/-- Propagate any certified resource envelope of the same geographic leaf. -/
+/-- Density coefficient of the actual terminal admission bound. -/
+abbrev terminalDensityCoefficient : Nat := 4*256^2
+
+def sparsifiedCounterWitness
+    (leaf : ExactTimeSpaceWitness geographicLeaf (AdmittedTerminal terminalDensityCoefficient)
+      id leafModelCount originalVariableCount leafInputBase) :
+    UniformTimeSpaceWitness fun time space =>
       ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
         (counter PolyTLeafRun.geographicLeaf).Runs (a,f)
           (time a.length (a.length+2)) (space a.length (a.length+2)) (SAT.count F) := by
-  obtain ⟨K,d,H,R,hH,hR,hleaf⟩ := PolyTLeafRun.geographicLeaf_exact_subexponential_split (4*256^2)
-  have hP : PB (fun n => visitPolynomial n + visitSizeBound n + (n+2)) :=
-    PB.add (PB.add visitPolynomial_poly visitSizeBound_poly) (PB.add PB.id' (PB.const 2))
-  obtain ⟨b,hb⟩ := hP
-  let J := (K+2)*(b+2)^d
+  let K := leaf.coefficient
+  let d := leaf.degree
+  let H := leaf.timeExponent
+  let R := leaf.spaceExponent
+  have hH := leaf.timeSublinear
+  have hR := leaf.spaceSublinear
+  have hleaf := leaf.sound
+  let hP := (visitPolynomialWitness.add visitSizeBoundWitness).add
+    (PBWitness.id'.add (PBWitness.const 2))
+  let vC := hP.scale
+  let b := hP.degree
+  let J := (K+2)*(vC+2)^d
   let e := b*d
-  refine ⟨(b+1)*(J+1),b+e,(fun n => sparseVisitExponent n+H n),R,
+  refine ⟨(vC+1)*(J+1),b+e,(fun n => sparseVisitExponent n+H n),R,
     sublinearExponent_add sparseVisitExponent_sublinear hH,hR,?_⟩
   intro a f F hr hw
   let n := a.length
@@ -270,9 +288,9 @@ theorem sparsifiedCounter_exact_subexponential :
       have hA := hG.terminal_admits_geographicCounting (a := a) ht'
       have hh : (leafInput x).1 = a := ha
       have hA' : GIR.SAT.Occurrence.validInput (leafInput x).1.length (leafInput x).2 = true ∧
-          PolyTLeafRun.TerminalSize (4*256^2) (leafInput x) := by
+          PolyTLeafRun.TerminalSize terminalDensityCoefficient (leafInput x) := by
         change GIR.SAT.Occurrence.validInput x.1.length x.2.2.1 = true ∧
-          PolyTLeafRun.TerminalSize (4*256^2) (x.1,x.2.2.1)
+          PolyTLeafRun.TerminalSize terminalDensityCoefficient (x.1,x.2.2.1)
         rw [ha]
         exact hA
       obtain ⟨T,S,run,hT,hS⟩ := hleaf (leafInput x) hA'
@@ -298,35 +316,54 @@ theorem sparsifiedCounter_exact_subexponential :
         simp [score,hs,leafInput]
       rw [he] at run'
       exact run'.mono (by omega) (by omega)
-  have hpoly := hb n
-  change visitPolynomial n + visitSizeBound n + (n+2) ≤ b*(n+1)^b at hpoly
-  have hV' : V ≤ b*(n+2)^b*2^(sparseVisitExponent n) := by
+  have hpoly := hP.le_separate n
+  change visitPolynomial n + visitSizeBound n + (n+2) ≤ vC*(n+1)^b at hpoly
+  have hV' : V ≤ vC*(n+2)^b*2^(sparseVisitExponent n) := by
     apply Nat.mul_le_mul_right
-    have hv : visitPolynomial n ≤ b*(n+1)^b := by omega
+    have hv : visitPolynomial n ≤ vC*(n+1)^b := by omega
     exact hv.trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
-  have hS' : P+(n+2) ≤ b*(n+2)^b := by
-    have hp : P+(n+2) ≤ b*(n+1)^b := by change visitSizeBound n + (n+2) ≤ b*(n+1)^b; omega
+  have hS' : P+(n+2) ≤ vC*(n+2)^b := by
+    have hp : P+(n+2) ≤ vC*(n+1)^b := by change visitSizeBound n + (n+2) ≤ vC*(n+1)^b; omega
     exact hp.trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
   have hB' : B ≤ J*(n+2)^e*2^(H n) := by
-    exact polynomial_input_envelope (K+2) d b n P (H n) B (by change visitSizeBound n ≤ b*(n+1)^b; omega) le_rfl
+    exact polynomial_input_envelope_coeff (K+2) d vC b n P (H n) B (by change visitSizeBound n ≤ vC*(n+1)^b; omega) le_rfl
   have hW' : W ≤ J*(n+2)^e*2^(R n) := by
-    exact polynomial_input_envelope (K+2) d b n P (R n) W (by change visitSizeBound n ≤ b*(n+1)^b; omega) le_rfl
+    exact polynomial_input_envelope_coeff (K+2) d vC b n P (R n) W (by change visitSizeBound n ≤ vC*(n+1)^b; omega) le_rfl
   have hacc : ∀ l, l <+: xs → size (l.foldl (fun c x => c+score x) 0) ≤ n+2 :=
     fun l hp => countAccumulator_size_le hc hp
   -- The orbit is proof-only: the actual machine keeps one frontier,
   -- one accumulator and one leaf workspace, not a list of all visits.
   have run := bounded_foldWhile_runs (M := visitMachine PolyTLeafRun.geographicLeaf)
     (g := fun c _ b => c+b) (c₀ := fun _ => 0) ho score V B P (n+2) W hV hM hsize hacc
-  have hS0 : P+(n+2) ≤ b*(n+2)^b*2^0 := by simpa using hS'
-  have hSwide : P+(n+2) ≤ b*(n+2)^b*2^(sparseVisitExponent n) :=
+  have hS0 : P+(n+2) ≤ vC*(n+2)^b*2^0 := by simpa using hS'
+  have hSwide : P+(n+2) ≤ vC*(n+2)^b*2^(sparseVisitExponent n) :=
     hS'.trans (Nat.le_mul_of_pos_right _ (Nat.two_pow_pos _))
-  have ht := (visit_envelope b J b e n (sparseVisitExponent n) (H n)
+  have ht := (visit_envelope vC J b e n (sparseVisitExponent n) (H n)
     V B (P+(n+2)) hV' hB' hSwide).1
-  have hs := (visit_envelope b J b e n 0 (R n)
+  have hs := (visit_envelope vC J b e n 0 (R n)
     0 W (P+(n+2)) (Nat.zero_le _) hW' hS0).2
   rw [Nat.zero_add] at hs
   rw [foldl_score,Nat.zero_add,hc] at run
   exact run.mono ht hs
+
+open PolyTLeafRun PolyTOccurrenceRun in
+theorem sparsifiedCounter_exact_subexponential_of_leaf
+    (leaf : ExactSubexponentialTimeSpaceOn geographicLeaf (AdmittedTerminal terminalDensityCoefficient)
+      id leafModelCount originalVariableCount leafInputBase) :
+    UniformSubexponentialTimeSpace fun time space =>
+      ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
+        (counter PolyTLeafRun.geographicLeaf).Runs (a,f)
+          (time a.length (a.length+2)) (space a.length (a.length+2)) (SAT.count F) := by
+  obtain ⟨K,d,H,R,hH,hR,hleaf⟩ := leaf
+  exact (sparsifiedCounterWitness ⟨K,d,H,R,hH,hR,hleaf⟩).toUniform
+
+theorem sparsifiedCounter_exact_subexponential :
+    UniformSubexponentialTimeSpace fun time space =>
+      ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
+        (counter PolyTLeafRun.geographicLeaf).Runs (a,f)
+          (time a.length (a.length+2)) (space a.length (a.length+2)) (SAT.count F) :=
+  sparsifiedCounter_exact_subexponential_of_leaf
+    (PolyTLeafRun.geographicLeaf_exact_subexponential_split terminalDensityCoefficient)
 
 #print axioms visitPolynomial_poly
 #print axioms scheduled_nodeCount_le
@@ -340,15 +377,39 @@ abbrev sparsifiedCounter : Stepped Input Nat := counter PolyTLeafRun.geographicL
   letI := PolyTLeafRun.geographicLeafCompiler
   exact counterCompiler PolyTLeafRun.geographicLeaf
 
-theorem sparsifiedCounter_exact_subexponential_on_rawCNF :
+def sparsifiedRawWitness
+    (bound : UniformTimeSpaceWitness fun time space =>
+      ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
+        (counter PolyTLeafRun.geographicLeaf).Runs (a,f)
+          (time a.length (a.length+2)) (space a.length (a.length+2)) (SAT.count F)) :
+    UniformTimeSpaceWitness fun time space =>
+      ∀ (a : Ambient) (F : RawCNF a.length), (∀ C ∈ F, C.length ≤ 3) →
+        sparsifiedCounter.Runs (a,GIR.SAT.Sparsification.toGIR F)
+          (time a.length (a.length+2)) (space a.length (a.length+2)) (rawCount F) := by
+  refine ⟨bound.coefficient,bound.degree,bound.timeExponent,bound.spaceExponent,
+    bound.timeSublinear,bound.spaceSublinear,?_⟩
+  intro a F hw
+  exact bound.sound a (encodeRaw F) (ExecCNF.formulaSet F) (represented_encodeRaw F) (formulaSet_width_le F hw)
+
+theorem sparsifiedCounter_exact_subexponential_on_rawCNF_of_counter
+    (bound : UniformSubexponentialTimeSpace fun time space =>
+      ∀ (a : Ambient) (f : Formula) (F : TFormula a.length), represented f F → SAT.WidthAtMost 3 F →
+        (counter PolyTLeafRun.geographicLeaf).Runs (a,f)
+          (time a.length (a.length+2)) (space a.length (a.length+2)) (SAT.count F)) :
     UniformSubexponentialTimeSpace fun time space =>
       ∀ (a : Ambient) (F : RawCNF a.length), (∀ C ∈ F, C.length ≤ 3) →
         sparsifiedCounter.Runs (a,GIR.SAT.Sparsification.toGIR F)
           (time a.length (a.length+2)) (space a.length (a.length+2)) (rawCount F) := by
-  obtain ⟨K,d,H,G,hH,hG,hr⟩ := sparsifiedCounter_exact_subexponential
-  refine ⟨K,d,H,G,hH,hG,?_⟩
-  intro a F hw
-  exact hr a (encodeRaw F) (ExecCNF.formulaSet F) (represented_encodeRaw F) (formulaSet_width_le F hw)
+  obtain ⟨K,d,H,G,hH,hG,hr⟩ := bound
+  exact (sparsifiedRawWitness ⟨K,d,H,G,hH,hG,hr⟩).toUniform
+
+theorem sparsifiedCounter_exact_subexponential_on_rawCNF :
+    UniformSubexponentialTimeSpace fun time space =>
+      ∀ (a : Ambient) (F : RawCNF a.length), (∀ C ∈ F, C.length ≤ 3) →
+        sparsifiedCounter.Runs (a,GIR.SAT.Sparsification.toGIR F)
+          (time a.length (a.length+2)) (space a.length (a.length+2)) (rawCount F) :=
+  sparsifiedCounter_exact_subexponential_on_rawCNF_of_counter
+    sparsifiedCounter_exact_subexponential
 
 #print axioms sparsifiedCounterCompiler
 #print axioms sparsifiedCounter_exact_subexponential_on_rawCNF

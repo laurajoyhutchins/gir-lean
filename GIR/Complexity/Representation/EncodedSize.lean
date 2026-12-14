@@ -1,4 +1,5 @@
 import ToTuring.Lib.List1
+import GIR.Complexity.Composition.PolyTWitness
 
 /-! Representation facts for the fixed compiler encodings. The forward
 bound is the vendor's Carried contract; the reverse bound is proved for
@@ -50,6 +51,27 @@ theorem poly_size_bound {α β : Type} [HasSize α] [HasSize β] [Enc α] [Enc �
     ∃ B : Nat → Nat, PB B ∧ Monotone B ∧ ∀ a, size (f a) ≤ B (size a) := by
   obtain ⟨B,hB,hm,hb⟩ := poly_len_bound h
   exact ⟨B,hB,hm,fun a => (size_le_len (f a)).trans (hb a)⟩
+
+/-- Retain the compiler's independent encoded-output certificate in the
+physical input-size convention used by the resource proofs. -/
+def witnessSizeBound {α β : Type} [HasSize α] [Enc α] [Enc β]
+    {f : α → β} (w : PolyTWitness f) (n : Nat) : Nat :=
+  w.outputBound (7*n)
+
+def witnessSizePolynomial {α β : Type} [HasSize α] [Enc α] [Enc β]
+    {f : α → β} (w : PolyTWitness f) : PBWitness (witnessSizeBound w) :=
+  w.outputPolynomial.comp ((PBWitness.const 7).mul PBWitness.id')
+
+theorem witnessSize_monotone {α β : Type} [HasSize α] [Enc α] [Enc β]
+    {f : α → β} (w : PolyTWitness f) : Monotone (witnessSizeBound w) :=
+  fun _ _ h => resourceMonomial_mono w.outputParameters (Nat.mul_le_mul_left _ h)
+
+theorem witnessSize_sound {α β : Type} [HasSize α] [HasSize β] [Enc α] [Enc β]
+    [Carried α] [SizeLELen β] {f : α → β} (w : PolyTWitness f) (x : α) :
+    size (f x) ≤ witnessSizeBound w (size x) := by
+  have h := Carried.le x
+  exact (size_le_len (f x)).trans ((w.lengthSeparate x).trans
+    (resourceMonomial_mono w.outputParameters (by omega)))
 
 theorem size_nat_value (n : Nat) : size n ≤ n+1 := by
   rw [size_nat]

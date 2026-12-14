@@ -3,6 +3,7 @@ import GIRTests.Contract.Checks
 import GIRTests.Contract.Counter
 import GIRTests.ContractNumbering
 import GIRTests.LabelCode
+import GIRTests.NumberedWitness
 import GIRTests.UniformResources
 import GIRTests.AbstractScheme
 import GIRTests.Geographic
@@ -33,3 +34,6 @@ import GIRTests.DeferredFragment
 
 -- Independent execution-injection certificate, maintained outside the public facade.
 import GIR.Complexity.Composition.ExecutionFinalInjection
+
+-- Conventional machine correspondence: downstream theorem, independently qualified.
+import GIR.Complexity.Composition.BinaryTapeInterface

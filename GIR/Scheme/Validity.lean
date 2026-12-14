@@ -72,20 +72,11 @@ structure SchemeGeometryValid (s : Scheme I H) (n cap : Nat)
 /-- The finite, coefficientwise mathematical obligations expected by the
 counting argument. The fibre condition is expressed on enumerated flat
 vectors so that duplicate encodings cannot silently multiply a count. -/
-structure SchemeValid (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula) : Prop where
-  width_pos : 0 < s.width
-  colors_pos : 0 < s.colors
-  dimensions : SchemeDimensions s n f
-  addresses : SchemeAddresses s
+structure SchemeValid (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula) : Prop
+    extends geometry : SchemeGeometryValid s n cap f where
   incidenceCoverage :
     (s.incidences.map fun i => ((s.edge i).1, (s.edge i).2, s.positive i)).Perm
       (f.zipIdx.flatMap fun (row,r) => row.map fun (j,b) => (r,j,b))
-  endpoints : SchemeEndpoints s n f
-  termIndices : SchemeTermIndices s n
-  markers : SchemeMarkers s
-  twoLocal : SchemeTwoLocal s
-  degreeBudget : SchemeDegreeBudget s cap
-  exactDecode : SchemeExactDecode s
   localCheckCongr : ∀ eta gamma axis color x y,
     axis < s.width → color < s.colors → clusterAgree s axis color x y →
     s.localChecks eta gamma axis color x = s.localChecks eta gamma axis color y

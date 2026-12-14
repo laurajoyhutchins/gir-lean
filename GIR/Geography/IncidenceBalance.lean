@@ -99,13 +99,15 @@ theorem pred_type_multiplicity (g u : Nat) (row : List Nat) (v : Address) :
 
 /-- The actual weighted incidence load at a reader address, measured on
     indexed rows, is bounded by total incidences to v plus type slack. -/
-theorem indexed_pair_load_bound (g u : Nat) (rows : List (List Nat)) (v w : Address)
-    (hg : 0 < g) (hr : ∀ row ∈ rows, row.length ≤ 3) :
+theorem indexed_pair_load_weighted (g u : Nat) (rows : List (List Nat)) (v w : Address)
+    (hg : 0 < g) (W : Nat)
+    (hW : (((rows.map (predType g u)).eraseDups).map
+      (fun T => T.countP (· == v))).sum ≤ W) :
     g^u * (((rows.zipIdx).filter (fun z => vertexColor g u
       ((rows.take z.2).countP (fun r => predType g u r == predType g u z.1)) == w)).map
         (fun z => z.1.countP (fun j => vertexColor g u j == v))).sum ≤
       ((rows.zipIdx).map (fun z => z.1.countP (fun j => vertexColor g u j == v))).sum +
-      3*g^u*(rows.map (predType g u)).eraseDups.length := by
+      g^u*W := by
   let keys := (rows.map (predType g u)).eraseDups
   let key := fun z : List Nat × Nat => predType g u z.1
   let weight := fun T : List Address => T.countP (· == v)
@@ -132,14 +134,7 @@ theorem indexed_pair_load_bound (g u : Nat) (rows : List (List Nat)) (v w : Addr
     exact h
   have h := weighted_type_bound rows.zipIdx keys key weight sel (g^u)
     (dedup_nodup _) hc hb
-  have hw : (keys.map weight).sum ≤ 3*keys.length := by
-    apply sum_cap
-    intro T hT
-    obtain ⟨row,hrow,rfl⟩ := List.mem_map.mp (List.mem_eraseDups.mp hT)
-    exact Nat.le_trans List.countP_le_length (by rw [pred_type_length]; exact hr row hrow)
-  have hmul := Nat.mul_le_mul_left (g^u) hw
-  have he : g^u*(3*keys.length) = 3*g^u*keys.length := by ac_rfl
-  rw [he] at hmul
+  have hmul := Nat.mul_le_mul_left (g^u) hW
   have hmap (xs : List (List Nat × Nat)) : xs.map (fun z => weight (key z)) =
       xs.map (fun z => z.1.countP (fun j => vertexColor g u j == v)) := by
     apply List.map_congr_left
@@ -147,6 +142,22 @@ theorem indexed_pair_load_bound (g u : Nat) (rows : List (List Nat)) (v w : Addr
     exact pred_type_multiplicity g u z.1 v
   rw [hmap,hmap] at h
   exact Nat.le_trans h (Nat.add_le_add_left hmul _)
+
+
+theorem indexed_pair_load_bound (g u : Nat) (rows : List (List Nat)) (v w : Address)
+    (hg : 0 < g) (hr : ∀ row ∈ rows, row.length ≤ 3) :
+    g^u * (((rows.zipIdx).filter (fun z => vertexColor g u
+      ((rows.take z.2).countP (fun r => predType g u r == predType g u z.1)) == w)).map
+        (fun z => z.1.countP (fun j => vertexColor g u j == v))).sum ≤
+      ((rows.zipIdx).map (fun z => z.1.countP (fun j => vertexColor g u j == v))).sum +
+      3*g^u*(rows.map (predType g u)).eraseDups.length := by
+  have h := indexed_pair_load_weighted g u rows v w hg
+    (3*(rows.map (predType g u)).eraseDups.length) (by
+      apply sum_cap
+      intro T hT
+      obtain ⟨row,hrow,rfl⟩ := List.mem_map.mp (List.mem_eraseDups.mp hT)
+      exact Nat.le_trans List.countP_le_length (by rw [pred_type_length]; exact hr row hrow))
+  simpa only [Nat.mul_assoc,Nat.mul_comm,Nat.mul_left_comm] using h
 
 
 private theorem vertex_get (g u n j : Nat) (hj : j < n) :
@@ -253,15 +264,17 @@ theorem edge_color_degree_bound (g u n : Nat) (rows : List (List Nat)) (v : Addr
 
 /-- Combined load inequality for the exact edges and colors used by place.
     The exact ceiling agrees with balanceOK. -/
-theorem edge_pair_load_bound (g u n : Nat) (rows : List (List Nat)) (v w : Address)
-    (hg : 0 < g) (hr : ∀ row ∈ rows, row.length ≤ 3)
+theorem edge_pair_load_weighted (g u n : Nat) (rows : List (List Nat)) (v w : Address)
+    (hg : 0 < g) (W : Nat)
+    (hW : (((rows.map (predType g u)).eraseDups).map
+      (fun T => T.countP (· == v))).sum ≤ W)
     (hv : ∀ row ∈ rows, ∀ j ∈ row, j < n)
     (hd : ∀ j < n, (edges rows).countP (fun e => e.2 == j) ≤ 3) :
     g^u*(edges rows).countP (fun e => pairOf ((List.range n).map (vertexColor g u))
       (predColors g u rows) e == (v,w)) ≤
-      3*((n+g^u-1)/(g^u))+3*g^u*(rows.map (predType g u)).eraseDups.length := by
+      3*((n+g^u-1)/(g^u))+g^u*W := by
   rw [edge_pair_count g u n rows v w hv]
-  have h := indexed_pair_load_bound g u rows v w hg hr
+  have h := indexed_pair_load_weighted g u rows v w hg W hW
   rw [← edge_color_count] at h
   have he : ∀ e ∈ edges rows, e.2 < n := by
     intro e he
@@ -272,6 +285,23 @@ theorem edge_pair_load_bound (g u n : Nat) (rows : List (List Nat)) (v w : Addre
     have hm : z.1 ∈ rows := by rw [h.2.2]; exact List.getElem_mem h.2.1
     exact hv z.1 hm j hj
   exact Nat.le_trans h (Nat.add_le_add_right (edge_color_degree_bound g u n rows v hg he hd) _)
+
+
+theorem edge_pair_load_bound (g u n : Nat) (rows : List (List Nat)) (v w : Address)
+    (hg : 0 < g) (hr : ∀ row ∈ rows, row.length ≤ 3)
+    (hv : ∀ row ∈ rows, ∀ j ∈ row, j < n)
+    (hd : ∀ j < n, (edges rows).countP (fun e => e.2 == j) ≤ 3) :
+    g^u*(edges rows).countP (fun e => pairOf ((List.range n).map (vertexColor g u))
+      (predColors g u rows) e == (v,w)) ≤
+      3*((n+g^u-1)/(g^u))+3*g^u*(rows.map (predType g u)).eraseDups.length := by
+  have h := edge_pair_load_weighted g u n rows v w hg
+    (3*(rows.map (predType g u)).eraseDups.length) (by
+      apply sum_cap
+      intro T hT
+      obtain ⟨row,hrow,rfl⟩ := List.mem_map.mp (List.mem_eraseDups.mp hT)
+      exact Nat.le_trans List.countP_le_length (by rw [pred_type_length]; exact hr row hrow))
+    hv hd
+  simpa only [Nat.mul_assoc,Nat.mul_comm,Nat.mul_left_comm] using h
 
 
 /-- The allocator preserves the incidence list, regardless of capacity. -/
@@ -295,20 +325,16 @@ private theorem fold_max_scaled (xs : List Nat) (K cap acc : Nat)
     · intro y hy; exact hx y (by simp [hy])
 
 /-- Exact first quantitative conjunct of balanceOK on the actual place. -/
-theorem place_peak_bound (g k n : Nat) (rows : List (List Nat)) (hg : 0 < g)
-    (hv : validGraph n rows = true) :
+theorem place_peak_weighted (g k n : Nat) (rows : List (List Nat)) (hg : 0 < g)
+    (hv : validGraph n rows = true) (W : Nat)
+    (hW : ∀ v : Address, (((rows.map (predType g (2*k))).eraseDups).map
+      (fun T => T.countP (· == v))).sum ≤ W) :
     let p := place g k n rows
     let K := p.g^(2*p.k)
-    let types := (rows.map (predType p.g (2*p.k))).eraseDups.length
     let pairs := p.slots.map (fun s => pairOf p.variables p.predicates s.edge)
     let peak := (pairs.eraseDups.map (fun a => pairs.countP (· == a))).foldl max 0
-    K*peak ≤ 3*((n+K-1)/K)+3*K*types := by
+    K*peak ≤ 3*((n+K-1)/K)+K*W := by
   have h := Bool.and_eq_true_iff.mp hv
-  have hr : ∀ row ∈ rows, row.length ≤ 3 := by
-    intro row hm
-    have hrow := List.all_eq_true.mp h.1 row hm
-    simp at hrow
-    exact hrow.1.1
   have hi : ∀ row ∈ rows, ∀ j ∈ row, j < n := by
     intro row hm j hj
     have hrow := List.all_eq_true.mp h.1 row hm
@@ -330,7 +356,31 @@ theorem place_peak_bound (g k n : Nat) (rows : List (List Nat)) (hg : 0 < g)
   · intro x hx
     obtain ⟨⟨v,w⟩,_,rfl⟩ := List.mem_map.mp hx
     rw [he,List.countP_map]
-    exact edge_pair_load_bound g (2*k) n rows v w hg hr hi hd
+    exact edge_pair_load_weighted g (2*k) n rows v w hg W (hW v) hi hd
+
+
+theorem place_peak_bound (g k n : Nat) (rows : List (List Nat)) (hg : 0 < g)
+    (hv : validGraph n rows = true) :
+    let p := place g k n rows
+    let K := p.g^(2*p.k)
+    let types := (rows.map (predType p.g (2*p.k))).eraseDups.length
+    let pairs := p.slots.map (fun s => pairOf p.variables p.predicates s.edge)
+    let peak := (pairs.eraseDups.map (fun a => pairs.countP (· == a))).foldl max 0
+    K*peak ≤ 3*((n+K-1)/K)+3*K*types := by
+  have h := place_peak_weighted g k n rows hg hv
+    (3*(rows.map (predType g (2*k))).eraseDups.length) (by
+      intro v
+      apply sum_cap
+      intro T hT
+      obtain ⟨row,hrow,rfl⟩ := List.mem_map.mp (List.mem_eraseDups.mp hT)
+      have hh := List.all_eq_true.mp (Bool.and_eq_true_iff.mp hv).1 row hrow
+      simp at hh
+      exact Nat.le_trans List.countP_le_length (by rw [pred_type_length]; exact hh.1.1))
+  dsimp only at h ⊢
+  have hgval : (place g k n rows).g = g := rfl
+  have hkval : (place g k n rows).k = k := rfl
+  simp only [hgval,hkval] at h ⊢
+  simpa only [Nat.mul_assoc,Nat.mul_comm,Nat.mul_left_comm] using h
 
 example : (edges [[0,1],[1,0]]).countP (fun e => e.2 == 0) = 2 := by decide
 #eval balanceOK 4 [[0,1],[1,2],[2,3],[3,0]]
@@ -347,5 +397,8 @@ example : (edges [[0,1],[1,0]]).countP (fun e => e.2 == 0) = 2 := by decide
 #print axioms edge_color_degree_bound
 #print axioms edge_pair_load_bound
 #print axioms place_edges
+#print axioms indexed_pair_load_weighted
+#print axioms edge_pair_load_weighted
+#print axioms place_peak_weighted
 #print axioms place_peak_bound
 end GIR.Geography
