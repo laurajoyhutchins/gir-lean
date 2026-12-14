@@ -152,6 +152,11 @@ theorem polyEq_mul {p q r s : Poly} (h : PolyEq p q) (h' : PolyEq r s) :
   intro e
   exact h' _
 
+/-- Negation respects semantic coefficient equality. -/
+theorem polyEq_neg {p q : Poly} (h : PolyEq p q) : PolyEq (neg p) (neg q) := by
+  intro w
+  rw [observe_neg, observe_neg, h w]
+
 theorem polyEq_add_comm (p q : Poly) : PolyEq (add p q) (add q p) := by
   intro w
   simp only [observe_add,Int.add_comm]
@@ -244,6 +249,29 @@ instance : Add CoefficientClass where
   add x y := Quotient.liftOn₂ x y (fun p q => coefficientClass (add p q))
     (fun _ _ _ _ hp hq => Quotient.sound (polyEq_add hp hq))
 
+instance : Neg CoefficientClass where
+  neg x := Quotient.liftOn x (fun p => coefficientClass (neg p))
+    (fun _ _ hp => Quotient.sound (polyEq_neg hp))
+
+/-- Every coefficient observation factors through the same semantic quotient.
+This is a linear readout, not in general a multiplicative homomorphism. -/
+def classObserve (w : Exponent → Int) (x : CoefficientClass) : Int :=
+  Quotient.liftOn x (observe w) (fun _ _ hp => hp w)
+
+@[simp] theorem classObserve_mk (w : Exponent → Int) (p : Poly) :
+    classObserve w (coefficientClass p) = observe w p := rfl
+
+theorem classObserve_add (w : Exponent → Int) (x y : CoefficientClass) :
+    classObserve w (x + y) = classObserve w x + classObserve w y :=
+  Quotient.inductionOn₂ x y (fun p q => observe_add w p q)
+
+theorem classObserve_neg (w : Exponent → Int) (x : CoefficientClass) :
+    classObserve w (-x) = -classObserve w x :=
+  Quotient.inductionOn x (fun p => observe_neg w p)
+
+@[simp] theorem coefficientClass_neg (p : Poly) :
+    coefficientClass (neg p) = -coefficientClass p := rfl
+
 @[simp] theorem coefficientClass_mul (p q : Poly) :
     coefficientClass (mul p q) = coefficientClass p * coefficientClass q := rfl
 
@@ -278,6 +306,40 @@ theorem coefficientClass_foldl_mul (ps : List Poly) (p : Poly) :
       (ps.map coefficientClass).foldl (· * ·) (coefficientClass p) :=
   (List.foldl_map_hom (fun x y => (coefficientClass_mul x y).symm)).symm
 
+theorem coefficientClass_foldl_add (ps : List Poly) (p : Poly) :
+    coefficientClass (ps.foldl add p) =
+      (ps.map coefficientClass).foldl (· + ·) (coefficientClass p) :=
+  (List.foldl_map_hom (fun x y => (coefficientClass_add x y).symm)).symm
+
+/-- Congruence of the finite product in the semantic coefficient algebra.
+No width or unit assumption is needed for a common initial accumulator. -/
+theorem polyEq_foldl_mul_map (xs : List α) (f g : α → Poly)
+    (h : ∀ x ∈ xs, PolyEq (f x) (g x)) (p q : Poly) (hp : PolyEq p q) :
+    PolyEq ((xs.map f).foldl mul p) ((xs.map g).foldl mul q) := by
+  apply (coefficientClass_eq_iff _ _).mp
+  rw [coefficientClass_foldl_mul, coefficientClass_foldl_mul,
+    (coefficientClass_eq_iff _ _).mpr hp]
+  have he : (xs.map f).map coefficientClass = (xs.map g).map coefficientClass := by
+    rw [List.map_map, List.map_map]
+    apply List.map_congr_left
+    intro x hx
+    exact (coefficientClass_eq_iff _ _).mpr (h x hx)
+  rw [he]
+
+/-- Congruence of the finite sum in the semantic coefficient algebra. -/
+theorem polyEq_sumPolys_map (xs : List α) (f g : α → Poly)
+    (h : ∀ x ∈ xs, PolyEq (f x) (g x)) :
+    PolyEq (sumPolys (xs.map f)) (sumPolys (xs.map g)) := by
+  apply (coefficientClass_eq_iff _ _).mp
+  unfold sumPolys
+  rw [coefficientClass_foldl_add, coefficientClass_foldl_add]
+  have he : (xs.map f).map coefficientClass = (xs.map g).map coefficientClass := by
+    rw [List.map_map, List.map_map]
+    apply List.map_congr_left
+    intro x hx
+    exact (coefficientClass_eq_iff _ _).mpr (h x hx)
+  rw [he]
+
 /-- The exact contract reduction is a linear functional of the product;
     its value is invariant under coefficient-preserving rewrites. -/
 def ownedSum (cap axis : Nat) (p : Poly) : Int :=
@@ -310,6 +372,10 @@ theorem ownedSum_congr (cap axis : Nat) {p q : Poly} (h : PolyEq p q) :
 #print axioms polyEq_add_mul
 #print axioms polyEq_mul_comm
 #print axioms polyEq_mul_assoc
+#print axioms classObserve
+#print axioms classObserve_add
+#print axioms polyEq_foldl_mul_map
+#print axioms polyEq_sumPolys_map
 #print axioms ownedSum_congr
 
 end GIR.Algebra
