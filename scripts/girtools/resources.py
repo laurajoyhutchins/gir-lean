@@ -3,6 +3,8 @@ from dataclasses import dataclass
 import json
 import math
 import os
+import shutil
+import sys
 from pathlib import Path
 import tempfile
 
@@ -65,6 +67,39 @@ def cpu_capacity(proc=Path("/proc"), cgroup=Path("/sys/fs/cgroup")):
             except ValueError:
                 pass
     return max(1, count)
+
+
+def effective_cpu_capacity(environ=None, detected=None):
+    detected = cpu_capacity() if detected is None else detected
+    capacity = max(1, detected)
+    return min(capacity, PUBLIC_RUNNER_CPUS) if public_hosted_runner(environ) else capacity
+
+
+def lean_command(*args, threads=None, lake_env=False):
+    """Explicit task-manager budget; replay workers each request one thread."""
+    capacity = effective_cpu_capacity()
+    count = capacity if threads is None else threads
+    if type(count) is not int or not 1 <= count <= capacity:
+        raise ValueError("Lean thread request exceeds effective CPU capacity")
+    if any(arg.startswith(("-j", "--threads")) for arg in args):
+        raise ValueError("Lean thread allocation must use the threads argument")
+    return (["lake", "env"] if lake_env else []) + ["lean", f"-j{count}", *args]
+
+
+def lake_command(*args):
+    """Constrain CPU affinity of Lake and its children on hosted Linux.
+
+    Lake has no documented jobs flag in the pinned release. Affinity is a
+    CPU capacity constraint, not a bound on the number of child processes.
+    """
+    command = ["lake", *args]
+    if public_hosted_runner() and sys.platform.startswith("linux"):
+        tool = shutil.which("taskset")
+        if tool and hasattr(os, "sched_getaffinity"):
+            cpus = sorted(os.sched_getaffinity(0))[:effective_cpu_capacity()]
+            if cpus:
+                return [tool, "-c", ",".join(map(str, cpus)), *command]
+    return command
 
 
 def available_memory_mib(proc=Path("/proc"), cgroup=Path("/sys/fs/cgroup")):

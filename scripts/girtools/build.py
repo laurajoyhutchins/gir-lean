@@ -9,6 +9,7 @@ import tempfile
 from .axioms import validate as validate_axioms
 
 from .project import ROOT, Project
+from .resources import lake_command, lean_command
 from .inspection import render
 
 
@@ -64,7 +65,7 @@ def compile_targets(targets, log):
     if not targets:
         raise ValueError("No Lean build targets")
     print("Lean build targets: " + ", ".join(targets), flush=True)
-    run_logged(["lake", "--rehash", "build", *targets], log)
+    run_logged(lake_command("--rehash", "build", *targets), log)
     subprocess.run(["git", "diff", "--exit-code", "--", "lake-manifest.json"],
                    cwd=ROOT, check=True)
 
@@ -78,7 +79,7 @@ def focused_check(targets, log_dir):
     with tempfile.TemporaryDirectory(prefix="gir-focused-audit-") as tmp:
         audit = Path(tmp) / "FocusedAxioms.lean"
         audit.write_text(render("axioms", targets, Project().modules))
-        run_logged(["lake", "env", "lean", str(audit)], log_dir / "focused-axioms.log")
+        run_logged(lean_command(str(audit), lake_env=True), log_dir / "focused-axioms.log")
     validate_axioms([log_dir / "complexity.log", log_dir / "focused-axioms.log"])
     subprocess.run(["lake", "env", sys.executable, str(ROOT / "scripts/verify.py"),
                     "fixtures", "--targets-file", str(write_targets(log_dir, targets))],

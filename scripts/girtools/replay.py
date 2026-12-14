@@ -20,7 +20,8 @@ from .axioms import validate as validate_axioms
 from .replay_cache import ReplayCache, snapshot
 from .config import get, replay_jobs
 from .resources import (Cost, PROFILE_NAME, ResourcePlan, available_memory_mib,
-                        bounded_memory, cpu_capacity, initial_worker_memory, memory_budget,
+                        bounded_memory, effective_cpu_capacity, initial_worker_memory, memory_budget,
+                        lean_command, lake_command,
                         read_costs, write_costs)
 
 BAD = re.compile(r"sorryAx|declaration uses .sorry.|PANIC|invalid index")
@@ -129,7 +130,7 @@ def main(default_cache=None, *, incremental=False):
         if args.complexity_out.exists():
             raise ValueError("complexity output already exists; choose a new path")
     subprocess.run(["lean", "--version"], check=True)
-    cpus = cpu_capacity()
+    cpus = effective_cpu_capacity()
     jobs = replay_jobs(cpu_count=cpus)
     project = Project()
     validate(project)
@@ -141,7 +142,7 @@ def main(default_cache=None, *, incremental=False):
         external = sorted({dep for mod in modules.values() for dep in mod.imports
                            if dep not in modules and dep.split(".")[0] not in {"Init", "Lean", "Std", "Lake"}})
         if external:
-            subprocess.run(["lake", "--rehash", "build", *["+" + d + ":olean" for d in external]], check=True)
+            subprocess.run(lake_command("--rehash", "build", *["+" + d + ":olean" for d in external]), check=True)
         from .build import check as check_dependencies
         check_dependencies()
     cache = None
@@ -185,7 +186,7 @@ def main(default_cache=None, *, incremental=False):
             with lock:
                 print(f"Starting {name}", flush=True)
             started = time.monotonic()
-            command = ["lean", f"--root={source_root}", *options, "-o", str(target), str(source)]
+            command = lean_command(f"--root={source_root}", *options, "-o", str(target), str(source), threads=1)
             rss = None
             # GNU time records per-child peak RSS independently of other workers.
             # If unavailable, use the conservative memory estimate.
@@ -210,7 +211,7 @@ def main(default_cache=None, *, incremental=False):
                 raise RuntimeError(f"Fresh kernel replay failed: {name}")
             return Cost(elapsed, rss)
 
-        print(f"Replaying {len(graph)} modules: worker ceiling {jobs}, CPU capacity {cpus}, "
+        print(f"Replaying {len(graph)} modules: worker ceiling {jobs}, CPU capacity {cpus}, one Lean task thread per worker, "
               f"estimated memory budget {budget} MiB (available {available}), "
               f"{len(costs)} historical costs", flush=True)
         print(f"Loaded {len(durations)} scheduling estimates", flush=True)
@@ -219,7 +220,7 @@ def main(default_cache=None, *, incremental=False):
         fixture_log = run_fixtures(env=env, capture=True)
         audit = out / "AuditAxioms.lean"
         audit.write_text(render("axioms", order, order))
-        result = subprocess.run(["lean", str(audit)], env=env, check=True,
+        result = subprocess.run(lean_command(str(audit)), env=env, check=True,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         print(result.stdout, end="", flush=True)
         log = out / "axioms.log"

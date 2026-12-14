@@ -8,7 +8,8 @@ from unittest.mock import patch
 
 from girtools.resources import (Cost, ResourcePlan, available_memory_mib,
                                 bounded_memory, cpu_capacity, initial_worker_memory, memory_budget, read_costs, write_costs,
-                                PUBLIC_RUNNER_MEMORY_MIB)
+                                PUBLIC_RUNNER_MEMORY_MIB, effective_cpu_capacity,
+                                lean_command, lake_command)
 from girtools.replay import replay_graph
 
 
@@ -49,6 +50,27 @@ class ResourceTests(unittest.TestCase):
         self.assertEqual(initial_worker_memory(memory_budget(1024, 2048), 4), 1)
         with self.assertRaises(ValueError):
             initial_worker_memory(budget, 0)
+
+    def test_hosted_thread_budget_and_lake_affinity(self):
+        hosted = {"GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted"}
+        self.assertEqual(effective_cpu_capacity(hosted, 32), 4)
+        self.assertEqual(effective_cpu_capacity(hosted, 2), 2)
+        self.assertEqual(effective_cpu_capacity({}, 32), 32)
+        with patch("girtools.resources.effective_cpu_capacity", return_value=4):
+            self.assertEqual(lean_command("A.lean", threads=1), ["lean", "-j1", "A.lean"])
+            self.assertEqual(lean_command("A.lean", lake_env=True), ["lake", "env", "lean", "-j4", "A.lean"])
+            for bad in (0, 5, True):
+                with self.assertRaises(ValueError):
+                    lean_command("A.lean", threads=bad)
+            with self.assertRaises(ValueError):
+                lean_command("-j8", "A.lean", threads=1)
+            with patch.dict("os.environ", hosted), patch("girtools.resources.sys.platform", "linux"), \
+                    patch("girtools.resources.shutil.which", return_value="/usr/bin/taskset"), \
+                    patch("os.sched_getaffinity", return_value={2, 4, 6, 8, 10}, create=True):
+                self.assertEqual(lake_command("build", "GIR"),
+                                 ["/usr/bin/taskset", "-c", "2,4,6,8", "lake", "build", "GIR"])
+        with patch.dict("os.environ", {"GITHUB_ACTIONS": "false"}):
+            self.assertEqual(lake_command("build", "GIR"), ["lake", "build", "GIR"])
 
     def test_costs_are_advisory_and_round_trip(self):
         with TemporaryDirectory() as tmp:

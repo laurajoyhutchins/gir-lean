@@ -6,6 +6,7 @@ block lower-priority improvements; this tool never certifies review evidence.
 import argparse
 import json
 import subprocess
+from .resources import lean_command, lake_command
 import re
 import sys
 import tempfile
@@ -106,7 +107,7 @@ def query_prepared(env=None):
     with tempfile.TemporaryDirectory(prefix="gir-complexity-") as directory:
         path = Path(directory) / "Profile.lean"
         path.write_text(PREPARED_PROBE, encoding="utf-8")
-        command = ["lean", str(path)] if env is not None else ["lake", "env", "lean", str(path)]
+        command = lean_command(str(path), lake_env=env is None)
         output = subprocess.check_output(command, cwd=ROOT, text=True, env=env)
     return parse_prepared_profile(output)
 
@@ -127,7 +128,7 @@ def prepared_report(revision, values, qualification):
 def derive_prepared():
     """Standalone query for local use; CI should use the replay environment."""
     revision = clean_revision()
-    subprocess.run(["lake", "build", "+" + PREPARED_MODULE + ":olean"],
+    subprocess.run(lake_command("build", "+" + PREPARED_MODULE + ":olean"),
                    cwd=ROOT, check=True, stdout=sys.stderr)
     values = query_prepared()
     if clean_revision() != revision:

@@ -4,6 +4,7 @@ import re
 import json
 import os
 import subprocess
+from .resources import lean_command
 import sys
 import tempfile
 import time
@@ -92,7 +93,7 @@ def run(mode, imports, modules, roots=(), *, env=None, capture=False):
     with tempfile.TemporaryDirectory(prefix="gir-inspection-") as tmp:
         entry = Path(tmp) / "Inspect.lean"
         entry.write_text(render(mode, imports, modules, roots))
-        command = ["lake", "env", "lean"] if env is None else ["lean"]
+        command = lean_command(lake_env=env is None)
         started = time.monotonic()
         if capture:
             print(f"Starting {mode} inspector with {len(imports)} imports", file=sys.stderr, flush=True)

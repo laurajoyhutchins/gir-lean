@@ -2,6 +2,7 @@
 import argparse
 from pathlib import Path
 import subprocess
+from .resources import lean_command
 import tempfile
 
 from .project import ROOT
@@ -30,7 +31,7 @@ def run_fixtures(targets=None, env=None, capture=False):
             + "".join(f"#eval {check}\n" for _, check in selected)
         )
         print("Running executable fixtures: " + ", ".join(m for m, _ in selected), flush=True)
-        result = subprocess.run(["lean", str(driver)], cwd=ROOT, env=env, check=True,
+        result = subprocess.run(lean_command(str(driver)), cwd=ROOT, env=env, check=True,
                                 stdout=subprocess.PIPE if capture else None,
                                 stderr=subprocess.STDOUT if capture else None, text=True)
         if capture:

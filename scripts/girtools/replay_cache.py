@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import tempfile
 from .config import CONFIG_NAME, compatibility_key, get, load
+from .resources import lean_command
 from .metadata import MODULE_RECEIPT_SCHEMA, MODULE_RECEIPT_FILE, cache_identity, fingerprint
 
 
@@ -96,7 +97,7 @@ class ReplayCache:
                         break
         self.valid = set(self.receipts)
         request = json.dumps(dict(required=list(keys.values()), receipts=[keys[n] for n in keys if n in self.valid])) + '\n'
-        answer = subprocess.check_output(['lean', '-DwarningAsError=true', '--run', str(planner)], input=request, text=True)
+        answer = subprocess.check_output(lean_command('-DwarningAsError=true', '--run', str(planner)), input=request, text=True)
         selected = json.loads(answer)
         missing = {n for n,k in keys.items() if k in selected}
         if selected != [k for n,k in keys.items() if n not in self.valid] or missing != keys.keys()-self.valid:
