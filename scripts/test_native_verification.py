@@ -288,7 +288,7 @@ class NativeCore(unittest.TestCase):
             with patch.dict(os.environ, {"LEAN_VERIFICATION_NATIVE": ""}):
                 self.assertEqual(read_receipt(path), data)
             record = json.loads(path.read_text())
-            record["data"]["roots"].append("B")
+            record["evidence"]["data"]["roots"].append("B")
             path.write_text(json.dumps(record))
             self.assertIsNone(call(dict(operation="read-preparation", path=str(path))))
             self.assertEqual(list(root.glob(".stage-*")), [])
@@ -439,6 +439,16 @@ class NativeCore(unittest.TestCase):
                       payloads={"A.olean": str(root / "missing")}), ok=False)
             self.assertEqual(native("lookup"), files)
             entry = bank / key
+            receipt_path = entry / "receipt.json"
+            original = receipt_path.read_text()
+            self.assertEqual(json.loads(original), receipt(key, "module", "A", files))
+            receipt_path.write_text(original.replace('"schema":3', '"schema":1,"schema":3'))
+            self.assertIsNone(native("lookup"))
+            with patch.dict(os.environ, {"LEAN_VERIFICATION_NATIVE": ""}):
+                self.assertIsNone(EvidenceBank(bank).lookup(
+                    key, "module", "A", {"A.olean"}, {"A.olean", "A.ir"}))
+            receipt_path.write_text(original)
+            self.assertEqual(native("lookup"), files)
             (entry / "extra").write_text("unexpected")
             self.assertIsNone(native("lookup"))
             (entry / "extra").unlink()
@@ -499,10 +509,11 @@ class NativeCore(unittest.TestCase):
     def test_receipt_metadata_differential(self):
         key = "0"*64
         good = receipt(key, "module", "A", {"A.olean": "a"*64})
-        cases = [good, {**good, "schema": 2}, {**good, "name": "B"},
-                 {**good, "extra": None}, {**good, "files": {}},
-                 {**good, "files": {"A.olean": "BAD"}},
-                 {**good, "files": {"A.olean": "a"*64, "surplus": "b"*64}},
+        cases = [good, {**good, "schema": 1}, {**good, "schema": 2},
+                 {**good, "subject": {**good["subject"], "name": "B"}},
+                 {**good, "extra": None}, {**good, "evidence": {"files": {}}},
+                 {**good, "evidence": {"files": {"A.olean": "BAD"}}},
+                 {**good, "evidence": {"files": {"A.olean": "a"*64, "surplus": "b"*64}}},
                  {**good, "schema": True}, None]
         for meta in cases:
             request = {"operation": "receipt", "meta": meta, "key": key,

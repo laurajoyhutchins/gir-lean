@@ -163,6 +163,55 @@ def isDigest (s : String) : Bool :=
   s.length == 64 && s.toList.all (fun c =>
     decide (('0' ≤ c ∧ c ≤ '9') ∨ ('a' ≤ c ∧ c ≤ 'f')))
 
+private def hexDigit (n : Nat) : Char :=
+  Char.ofNat (if n < 10 then 48 + n else 87 + n)
+
+private def unicodeEscape (n : Nat) : String :=
+  "\\u" ++ String.ofList ([4096, 256, 16, 1].map fun d => hexDigit (n / d % 16))
+
+private def escapedChar (c : Char) : String :=
+  match c with
+  | '"' => "\\\""
+  | '\\' => "\\\\"
+  | '\n' => "\\n"
+  | '\r' => "\\r"
+  | '\t' => "\\t"
+  | _ =>
+    let n := c.toNat
+    if n == 8 then "\\b"
+    else if n == 12 then "\\f"
+    else if n < 32 || n ≥ 127 then
+      if n ≤ 65535 then unicodeEscape n
+      else unicodeEscape (55296 + (n - 65536) / 1024) ++
+        unicodeEscape (56320 + (n - 65536) % 1024)
+    else String.singleton c
+
+private def quoteIdentity (s : String) : String :=
+  "\"" ++ String.join (s.toList.map escapedChar) ++ "\""
+
+/-- Canonical JSON for the evidence domain: strings (including Unicode),
+containers, booleans, null and exact integers. Floating-point values are
+not part of the evidence schema. Object keys are sorted by Lean's tree map. -/
+private partial def canonicalIdentity (value : Json) : Except String String := do
+  match value with
+  | .str s => return quoteIdentity s
+  | .bool b => return if b then "true" else "false"
+  | .null => return "null"
+  | .num _ =>
+    let n ← value.getInt?
+    unless value.compress == toString n do throw "nonintegral identity encoding"
+    return toString n
+  | .arr xs =>
+    let parts ← xs.toList.mapM canonicalIdentity
+    return "[" ++ ",".intercalate parts ++ "]"
+  | .obj xs =>
+    let parts ← xs.toList.mapM fun (k, v) => do
+      return quoteIdentity k ++ ":" ++ (← canonicalIdentity v)
+    return "{" ++ ",".intercalate parts ++ "}"
+
+-- Persisted receipts use the canonical host envelope; old receipts are cache misses.
+def receiptSchema : Nat := 3
+
 structure Receipt where
   schema : Nat
   key : String
@@ -176,7 +225,7 @@ and filesystem validation; this is deliberately not a proof of SHA-256. -/
 def validReceipt (r : Receipt) (key kind name : String)
     (required allowed : List String) : Bool :=
   let filenames := r.files.map Prod.fst
-  r.schema == 1 && r.key == key && r.kind == kind && r.name == name &&
+  r.schema == receiptSchema && r.key == key && r.kind == kind && r.name == name &&
   required.all (fun f => decide (f ∈ filenames)) &&
   filenames.all (fun f => decide (f ∈ allowed)) &&
   r.files.all (fun f => isDigest f.2)
@@ -192,14 +241,21 @@ private def readSteps (j : Json) : Except String (List Step) := do
     let deps ← readList row "deps"
     return (key, deps)
 
-private def readReceipt (j : Json) : Except String Receipt := do
+private def readReceipt (j : Json) (embedded : Bool := false) : Except String Receipt := do
   let obj ← j.getObj?
-  unless obj.toList.length == 5 do throw "unexpected receipt fields"
+  unless obj.toList.length == 4 do throw "unexpected receipt fields"
   let schema ← (← j.getObjVal? "schema").getNat?
-  let key ← (← j.getObjVal? "key").getStr?
   let kind ← (← j.getObjVal? "kind").getStr?
-  let name ← (← j.getObjVal? "name").getStr?
-  let files ← (← j.getObjVal? "files").getObj?
+  let subject ← j.getObjVal? "subject"
+  let evidence ← j.getObjVal? "evidence"
+  unless (← subject.getObj?).toList.length == 2 do throw "unexpected subject fields"
+  unless (← evidence.getObj?).toList.length == (if embedded then 2 else 1) do
+    throw "unexpected evidence fields"
+  if embedded then
+    let _ ← evidence.getObjVal? "data"
+  let key ← (← subject.getObjVal? "key").getStr?
+  let name ← (← subject.getObjVal? "name").getStr?
+  let files ← (← evidence.getObjVal? "files").getObj?
   let entries ← files.toList.mapM fun (f, v) => do return (f, ← v.getStr?)
   return ⟨schema, key, kind, name, entries⟩
 
@@ -288,9 +344,11 @@ private def copyPayload (source destination : System.FilePath) : IO Unit := do
 private def filesJson (files : List (String × String)) : Json :=
   Json.mkObj (files.map fun (n, h) => (n, toJson h))
 
-private def receiptJson (r : Receipt) : Json :=
-  Json.mkObj [("schema", toJson r.schema), ("key", toJson r.key),
-    ("kind", toJson r.kind), ("name", toJson r.name), ("files", filesJson r.files)]
+private def receiptJson (r : Receipt) (data : Option Json := none) : Json :=
+  Json.mkObj [("schema", toJson r.schema), ("kind", toJson r.kind),
+    ("subject", Json.mkObj [("key", toJson r.key), ("name", toJson r.name)]),
+    ("evidence", Json.mkObj (("files", filesJson r.files) ::
+      (match data with | none => [] | some v => [("data", v)])))]
 
 structure EvidenceRequest where
   bank : System.FilePath
@@ -320,7 +378,12 @@ def lookupEvidence (req : EvidenceRequest) : IO (Option Receipt) := do
     requireType entry .dir
     let receiptPath := entry / "receipt.json"
     requireType receiptPath .file
-    let r ← checked ((Json.parse (← IO.FS.readFile receiptPath)).bind readReceipt)
+    let raw ← IO.FS.readFile receiptPath
+    let parsed ← checked (Json.parse raw)
+    let encoded ← checked (canonicalIdentity parsed)
+    -- Re-encoding rejects duplicate keys and ambiguous noncanonical bytes.
+    unless raw == encoded ++ "\n" do return none
+    let r ← checked (readReceipt parsed)
     unless validReceipt r req.key req.kind req.name req.required req.allowed do
       return none
     let filenames := r.files.map Prod.fst
@@ -360,8 +423,9 @@ def publishEvidence (req : EvidenceRequest)
       let dest := stage / name
       copyPayload source dest
       files := (name, ← fileDigest dest) :: files
-    let receipt : Receipt := ⟨1, req.key, req.kind, req.name, files.reverse⟩
-    IO.FS.writeFile (stage / "receipt.json") ((receiptJson receipt).compress ++ "\n")
+    let receipt : Receipt := ⟨receiptSchema, req.key, req.kind, req.name, files.reverse⟩
+    let encoded ← checked (canonicalIdentity (receiptJson receipt))
+    IO.FS.writeFile (stage / "receipt.json") (encoded ++ "\n")
     let target := req.bank / req.key
     removeEntry target
     IO.FS.rename stage target
@@ -707,52 +771,6 @@ def compiledHeaders (names search : List String) : IO Json := do
 matches the host's sorted compact JSON for ASCII strings and containers.
 Reject everything outside that domain rather than silently changing keys. -/
 
-private def hexDigit (n : Nat) : Char :=
-  Char.ofNat (if n < 10 then 48 + n else 87 + n)
-
-private def unicodeEscape (n : Nat) : String :=
-  "\\u" ++ String.ofList ([4096, 256, 16, 1].map fun d => hexDigit (n / d % 16))
-
-private def escapedChar (c : Char) : String :=
-  match c with
-  | '"' => "\\\""
-  | '\\' => "\\\\"
-  | '\n' => "\\n"
-  | '\r' => "\\r"
-  | '\t' => "\\t"
-  | _ =>
-    let n := c.toNat
-    if n == 8 then "\\b"
-    else if n == 12 then "\\f"
-    else if n < 32 || n ≥ 127 then
-      if n ≤ 65535 then unicodeEscape n
-      else unicodeEscape (55296 + (n - 65536) / 1024) ++
-        unicodeEscape (56320 + (n - 65536) % 1024)
-    else String.singleton c
-
-private def quoteIdentity (s : String) : String :=
-  "\"" ++ String.join (s.toList.map escapedChar) ++ "\""
-
-/-- Canonical JSON for the evidence domain: strings (including Unicode),
-containers, booleans, null and exact integers. Floating-point values are
-not part of the evidence schema. Object keys are sorted by Lean's tree map. -/
-private partial def canonicalIdentity (value : Json) : Except String String := do
-  match value with
-  | .str s => return quoteIdentity s
-  | .bool b => return if b then "true" else "false"
-  | .null => return "null"
-  | .num _ =>
-    let n ← value.getInt?
-    unless value.compress == toString n do throw "nonintegral identity encoding"
-    return toString n
-  | .arr xs =>
-    let parts ← xs.toList.mapM canonicalIdentity
-    return "[" ++ ",".intercalate parts ++ "]"
-  | .obj xs =>
-    let parts ← xs.toList.mapM fun (k, v) => do
-      return quoteIdentity k ++ ":" ++ (← canonicalIdentity v)
-    return "{" ++ ",".intercalate parts ++ "}"
-
 private def digestIdentity (path : System.FilePath) (value : Json)
     (newline : Bool := false) : IO String := do
   let encoded ← checked (canonicalIdentity value)
@@ -858,19 +876,21 @@ private def preparationEnvelope (data : Json) : IO Json := do
     let path := tmp / "preparation-identity"
     let key ← digestIdentity path (toJson ["external-preparation", context])
     let hash ← digestIdentity path data true
-    let receipt : Receipt := ⟨1, key, "preparation", "external", [("data.json", hash)]⟩
-    return Json.mkObj [("receipt", receiptJson receipt), ("data", data)]
+    let receipt : Receipt := ⟨receiptSchema, key, "preparation", "external", [("data.json", hash)]⟩
+    return receiptJson receipt (some data)
 
 def readPreparation (path : System.FilePath) : IO Json := do
   try
     requireType path .file
-    let record ← checked (Json.parse (← IO.FS.readFile path))
-    let obj ← checked record.getObj?
-    unless obj.toList.length == 2 do return Json.null
-    let data ← checked (record.getObjVal? "data")
+    let raw ← IO.FS.readFile path
+    let record ← checked (Json.parse raw)
+    let encoded ← checked (canonicalIdentity record)
+    unless raw == encoded ++ "\n" do return Json.null
+    let evidence ← checked (record.getObjVal? "evidence")
+    let data ← checked (evidence.getObjVal? "data")
     let expected ← preparationEnvelope data
-    let actualReceipt ← checked ((record.getObjVal? "receipt").bind readReceipt)
-    let expectedReceipt ← checked ((expected.getObjVal? "receipt").bind readReceipt)
+    let actualReceipt ← checked (readReceipt record true)
+    let expectedReceipt ← checked (readReceipt expected true)
     unless validReceipt actualReceipt expectedReceipt.key "preparation" "external"
         ["data.json"] ["data.json"] &&
         actualReceipt.files == expectedReceipt.files do return Json.null
