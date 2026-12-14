@@ -1,0 +1,356 @@
+/-
+Copyright (c) 2026 Anthropic, PBC. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+Derived from the existing ToTuring list and unary closures.
+-/
+import GIR.Complexity.Composition.PolyTWitnessListIndex
+import Lean.Elab.Tactic
+
+namespace Groundwork.PolyTWitness
+variable {α β γ ε : Type} [Enc α] [Enc β] [Enc γ] [Enc ε]
+
+def take {n : α → Nat} {l : α → List β} (hn : PolyTWitness n)
+    (hl : PolyTWitness l) : PolyTWitness (fun x => (l x).take (n x)) :=
+  (reverse (drop (sub (length hl) hn) (reverse hl))).congr fun x => by
+    have := List.take_reverse (xs := (l x).reverse) (i := n x)
+    simpa using this.symm
+
+def getD {n : α → Nat} {l : α → List β} {d : α → β}
+    (hl : PolyTWitness l) (hn : PolyTWitness n) (hd : PolyTWitness d) :
+    PolyTWitness (fun x => (l x).getD (n x) (d x)) :=
+  (optionGetD (getElem? hl hn) hd).congr fun _ => List.getD_eq_getElem?_getD.symm
+
+def boolIte {c : α → Bool} {f g : α → β}
+    (hc : PolyTWitness c) (hf : PolyTWitness f) (hg : PolyTWitness g) :
+    PolyTWitness (fun x => if c x then f x else g x) :=
+  (cond' hc hf hg).congr fun x => by cases c x <;> rfl
+
+def product {l : α → List β} {r : α → List γ}
+    (hl : PolyTWitness l) (hr : PolyTWitness r) :
+    PolyTWitness (fun x => (l x).product (r x)) :=
+  let inner : PolyTWitness (fun p : α × β => (r p.1).map (fun c => (p.2,c))) :=
+    map (f := fun (p : α × β) (c : γ) => (p.2,c))
+      (prodMk (snd (fst id')) (snd id')) (comp hr (fst id'))
+  (flatMap (f := fun x b => (r x).map (fun c => (b,c))) inner hl).congr fun _ => rfl
+
+def range {f : α → Nat} (hf : UnaryWitness f) :
+    PolyTWitness (fun x => List.range (f x)) :=
+  (rangeLength hf).congr fun x => by rw [List.length_replicate]
+
+def unary_of_length {l : α → List β} (hl : PolyTWitness l) :
+    UnaryWitness (fun x => (l x).length) :=
+  (map (const ()) hl).congr fun _ => List.map_const'
+
+def unary_const (n : Nat) : UnaryWitness (fun _ : α => n) := const _
+
+def unary_comp {A B : Type} [Enc A] [Enc B] {f : A → Nat} {g : B → A}
+    (hf : UnaryWitness f) (hg : PolyTWitness g) : UnaryWitness (fun x => f (g x)) := comp hf hg
+
+def unary_poly {f : α → Nat} (hf : UnaryWitness f) : PolyTWitness f :=
+  (length hf).congr fun _ => List.length_replicate
+
+def unary_add {f g : α → Nat} (hf : UnaryWitness f) (hg : UnaryWitness g) :
+    UnaryWitness (fun x => f x+g x) :=
+  (append hf hg).congr fun _ => List.replicate_append_replicate
+
+def unary_mul {f g : α → Nat} (hf : UnaryWitness f) (hg : UnaryWitness g) :
+    UnaryWitness (fun x => f x*g x) :=
+  (flatMap (comp hg (fst id')) hf).congr fun x => by
+    rw [List.flatMap_replicate,List.flatten_replicate_replicate]
+
+def unary_of_le {f g : α → Nat} (hg : UnaryWitness g)
+    (hf : PolyTWitness f) (h : ∀ c, f c ≤ g c) : UnaryWitness f :=
+  (take hf hg).congr fun x => by rw [List.take_replicate,Nat.min_eq_left (h x)]
+
+/-- A polynomial bound with its proof and numerical witness retained in Type.
+The adapters allow a literal port of the original bounded-fold certificates. -/
+structure Bound (P : (Nat → Nat) → Prop) where
+  bound : Nat → Nat
+  poly : PBWitness bound
+  valid : P bound
+
+def foldlBound {l : α → List ε} {a : α → γ} {g : α → γ → ε → γ}
+    (hl : PolyTWitness l) (ha : PolyTWitness a)
+    (hg : PolyTWitness fun p : α × γ × ε => g p.1 p.2.1 p.2.2)
+    (b : Bound (fun t => ∀ x k, len (((l x).take k).foldl (g x) (a x)) ≤ t (len x))) :
+    PolyTWitness (fun x => (l x).foldl (g x) (a x)) :=
+  foldl hl ha hg b.poly b.valid
+
+def foldlAddBound {l : α → List ε} {a : α → γ} {g : α → γ → ε → γ}
+    (hl : PolyTWitness l) (ha : PolyTWitness a)
+    (hg : PolyTWitness fun p : α × γ × ε => g p.1 p.2.1 p.2.2)
+    (b : Bound (fun t => ∀ x c, ∀ e ∈ l x, len (g x c e) ≤ len c + t (len x))) :
+    PolyTWitness (fun x => (l x).foldl (g x) (a x)) :=
+  foldl_add hl ha hg b.poly b.valid
+
+def foldrBound {l : α → List ε} {a : α → γ} {g : α → ε → γ → γ}
+    (hl : PolyTWitness l) (ha : PolyTWitness a)
+    (hg : PolyTWitness fun p : α × ε × γ => g p.1 p.2.1 p.2.2)
+    (b : Bound (fun t => ∀ x k, len (((l x).drop k).foldr (g x) (a x)) ≤ t (len x))) :
+    PolyTWitness (fun x => (l x).foldr (g x) (a x)) :=
+  foldr hl ha hg b.poly b.valid
+
+def foldrAddBound {l : α → List ε} {a : α → γ} {g : α → ε → γ → γ}
+    (hl : PolyTWitness l) (ha : PolyTWitness a)
+    (hg : PolyTWitness fun p : α × ε × γ => g p.1 p.2.1 p.2.2)
+    (b : Bound (fun t => ∀ x c, ∀ e ∈ l x, len (g x e c) ≤ len c + t (len x))) :
+    PolyTWitness (fun x => (l x).foldr (g x) (a x)) :=
+  foldr_add hl ha hg b.poly b.valid
+
+private def seenStep [BEq β] (acc : List β) (e : β) : List β :=
+  if acc.any (fun a => e == a) then acc else e :: acc
+
+omit [Enc β] in
+private theorem eraseDups_fold [BEq β] (xs : List β) (acc : List β) :
+    List.eraseDupsBy.loop (· == ·) xs acc = (xs.foldl seenStep acc).reverse := by
+  induction xs generalizing acc with
+  | nil => rfl
+  | cons a xs ih =>
+    simp only [List.eraseDupsBy.loop,List.foldl_cons,seenStep]
+    cases h : acc.any (fun e => a == e) <;> simp_all
+
+def eraseDups [BEq β] [LawfulBEq β] [DecidableEq β] [EqTWitness β]
+    {l : α → List β} (hl : PolyTWitness l) :
+    PolyTWitness (fun x => (l x).eraseDups) := by
+  let step : PolyTWitness (fun p : List β × β => seenStep p.1 p.2) :=
+    boolIte (any (f := fun p a => p.2 == a) (beq' (snd (fst id')) (snd id')) (fst id'))
+      (fst id') (cons' (snd id') (fst id'))
+  let h : PolyTWitness (fun x => (l x).foldl seenStep []) :=
+    foldl_add (g := fun _ => seenStep) hl (const []) (comp step (snd id'))
+      ((len_bound hl).polynomial.add (PBWitness.const 2)) (by
+        intro x a e he
+        have h := (len_le_of_mem he).trans ((len_bound hl).lengthBound x)
+        unfold seenStep
+        split
+        · omega
+        · rw [len_cons]; omega)
+  exact (reverse h).congr fun x => (eraseDups_fold (l x) []).symm
+
+end Groundwork.PolyTWitness
+
+/-! Syntax-directed elaboration of the executable closures. The input
+function is decomposed before choosing a rule. In particular, projections
+never invent an unknown pair, and list callbacks retain their exact
+curried function. Unsupported operations fail immediately. -/
+namespace GIR.NumberedCompiler
+open Lean Meta Elab Tactic
+
+private def witnessName (s : String) : Name :=
+  Name.str `Groundwork.PolyTWitness s
+
+private def applyNamed (n : Name) (named : List (Name × Expr))
+    (args : Array Expr) : MetaM Expr := do
+  let ci ← getConstInfo n
+  let opts ← forallTelescope ci.type fun bs _ => do
+    let mut opts := #[]
+    let mut j := 0
+    for b in bs do
+      let d ← b.fvarId!.getDecl
+      if let some e := named.lookup d.userName then
+        opts := opts.push (some e)
+      else if d.binderInfo.isExplicit && j < args.size then
+        opts := opts.push (some args[j]!)
+        j := j+1
+      else
+        opts := opts.push none
+    if j != args.size then throwError "unconsumed arguments for {n}"
+    return opts
+  mkAppOptM n opts
+
+private def lastArgs (e : Expr) (n : Nat) : Array Expr :=
+  let a := e.getAppArgs
+  a.extract (a.size-n) a.size
+
+private def decision (p : Expr) : MetaM Expr := mkAppM ``Decidable.decide #[p]
+
+private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
+  if fuel == 0 then throwError "numbered compiler: expression too deep"
+  let body ← instantiateMVars body
+  let body := body.headBeta
+  let A ← inferType x
+  let recu := fun e => build x e (fuel-1)
+  let call := fun n (es : Array Expr) => do
+    mkAppM (witnessName n) (← es.mapM recu)
+  let unary := fun n => call n (lastArgs body 1)
+  let binary := fun n => call n (lastArgs body 2)
+  let binaryRev := fun n => do
+    let a := lastArgs body 2
+    call n #[a[1]!, a[0]!]
+  let B ← inferType body
+  if body == x then
+    return ← applyNamed (witnessName "id'") [(`α,A)] #[]
+  if !body.containsFVar x.fvarId! then
+    return ← applyNamed (witnessName "const") [(`α,A),(`β,B)] #[body]
+  -- Reuse exact local certificates without guessing a composition.
+  let f ← mkLambdaFVars #[x] body
+  for d in ← getLCtx do
+    if d.isImplementationDetail || d.fvarId == x.fvarId! then continue
+    let t ← whnf (← instantiateMVars d.type)
+    if t.getAppFn.isConstOf `Groundwork.PolyTWitness then
+      if ← withReducible (isDefEq t.getAppArgs.back! f) then
+        return d.toExpr
+  let callback := fun n (cb l : Expr) => do
+    let cbTy ← whnf (← inferType cb)
+    let .forallE _ C _ _ := cbTy | throwError "expected callback, got {cb}"
+    let pair ← mkAppM `Prod #[A,C]
+    let w ← withLocalDeclD `p pair fun p => do
+      let a ← mkAppM `Prod.fst #[p]
+      let b ← mkAppM `Prod.snd #[p]
+      build p ((mkApp cb b).headBeta.replaceFVar x a) (fuel-1)
+    applyNamed (witnessName n) [(`f, ← mkLambdaFVars #[x] cb)] #[w, ← recu l]
+  let cbLast := fun n => do
+    let a := lastArgs body 2
+    callback n a[0]! a[1]!
+  let cbRev := fun n => do
+    let a := lastArgs body 2
+    callback n a[1]! a[0]!
+  let decideOp := fun p => do
+    let a := p.getAppArgs
+    let pn := p.getAppFn
+    let int ← if a.size >= 2 then
+      pure ((← whnf (← inferType a[a.size-2]!)).isConstOf `Int)
+      else pure false
+    if pn.isConstOf `LT.lt || pn.isConstOf `Nat.lt || pn.isConstOf `Int.lt then
+      call (if int then "decide_ltZ" else "decide_lt") (lastArgs p 2)
+    else if pn.isConstOf `LE.le || pn.isConstOf `Nat.le || pn.isConstOf `Int.le then
+      call (if int then "decide_leZ" else "decide_le") (lastArgs p 2)
+    else if pn.isConstOf `Eq then
+      call "decide_eq" (lastArgs p 2)
+    else if pn.isConstOf `Ne then
+      call "decide_ne" (lastArgs p 2)
+    else if pn.isConstOf `And || pn.isConstOf `Or then
+      let p₁ := a[0]!
+      let p₂ := a[1]!
+      applyNamed (witnessName (if pn.isConstOf `And then "decide_and" else "decide_or"))
+        [(`p, ← mkLambdaFVars #[x] p₁),(`q, ← mkLambdaFVars #[x] p₂)]
+        #[← recu (← decision p₁), ← recu (← decision p₂)]
+    else if pn.isConstOf `Not then
+      let p₁ := a.back!
+      applyNamed (witnessName "decide_not") [(`p, ← mkLambdaFVars #[x] p₁)]
+        #[← recu (← decision p₁)]
+    else
+      throwError "numbered compiler: unsupported decision {p}"
+  match body with
+  | .letE _ _ v b _ => recu (b.instantiate1 v)
+  | .proj _ i e => call (if i == 0 then "fst" else "snd") #[e]
+  | _ =>
+    match body.getAppFn with
+    | .const n _ =>
+      match n with
+      | `Prod.fst => unary "fst"
+      | `Prod.snd => unary "snd"
+      | `Prod.mk => binary "prodMk"
+      | `Option.some => unary "some'"
+      | `Sum.inl =>
+        let tys := B.getAppArgs
+        applyNamed (witnessName "inl'") [(`γ,tys[1]!)] #[← recu body.getAppArgs.back!]
+      | `Sum.inr =>
+        let tys := B.getAppArgs
+        applyNamed (witnessName "inr'") [(`β,tys[0]!)] #[← recu body.getAppArgs.back!]
+      | `List.cons => binary "cons'"
+      | `HAdd.hAdd | `Nat.add | `Int.add => binary (if B.isConstOf `Int then "addZ" else "add")
+      | `HSub.hSub | `Nat.sub | `Int.sub => binary (if B.isConstOf `Int then "subZ" else "sub")
+      | `HMul.hMul | `Nat.mul | `Int.mul => binary (if B.isConstOf `Int then "mulZ" else "mul")
+      | `HDiv.hDiv | `Nat.div => binary "div"
+      | `HMod.hMod | `Nat.mod => binary "mod"
+      | `Neg.neg | `Int.neg => unary "negZ"
+      | `Nat.succ => call "add" #[body.getAppArgs.back!, mkNatLit 1]
+      | `Nat.pred => unary "pred"
+      | `Min.min | `Nat.min => binary "min'"
+      | `Max.max | `Nat.max => binary "max'"
+      | `Nat.bits => unary "bits"
+      | `Nat.log2 => unary "log2'"
+      | `Nat.size => unary "size'"
+      | `Nat.testBit => binary "testBit"
+      | `Int.ofNat | `NatCast.natCast => unary "natCast"
+      | `Int.toNat => unary "toNat"
+      | `Int.natAbs => unary "natAbs"
+      | `Bool.toNat => unary "toNat'"
+      | `Bool.and => binary "and'"
+      | `Bool.or => binary "or'"
+      | `Bool.not => unary "not'"
+      | `Bool.xor => binary "xor'"
+      | `BEq.beq => binary "beq'"
+      | `bne => binary "bne'"
+      | ``Decidable.decide => decideOp body.getAppArgs[0]!
+      | `Decidable.rec =>
+        -- The actual core expansion of decide can appear after unfolding a
+        -- client definition. Accept only its canonical Boolean observation;
+        -- arbitrary dependent recursors are not compiler rules.
+        let d := body.getAppArgs.back!
+        let t ← whnf (← inferType d)
+        unless t.getAppFn.isConstOf ``Decidable do
+          throwError "numbered compiler: malformed Decidable.rec {body}"
+        let p := t.getAppArgs[0]!
+        let expected := mkApp2 (mkConst ``Decidable.decide) p d
+        unless ← isDefEq body expected do
+          throwError "numbered compiler: unsupported dependent decision {body}"
+        decideOp p
+      | `cond | `Bool.cond => call "cond'" (lastArgs body 3)
+      | `ite =>
+        let a := body.getAppArgs
+        let p := a[1]!
+        applyNamed (witnessName "ite'") [(`c,← mkLambdaFVars #[x] p)]
+          #[← recu (← decision p), ← recu a[3]!, ← recu a[4]!]
+      | `List.length => unary "length"
+      | `List.sum => unary "sum"
+      | `List.headD => binary "headD"
+      | `List.head? => unary "head?"
+      | `List.tail => unary "tail"
+      | `List.getLast? => unary "getLast?"
+      | `List.isEmpty => unary "isEmpty"
+      | `List.reverse => unary "reverse"
+      | `List.append | `HAppend.hAppend => binary "append"
+      | `List.zip => binary "zip"
+      | `List.zipIdx => call "zipIdx" #[body.getAppArgs[1]!]
+      | `List.flatten => unary "flatten"
+      | `List.take => binary "take"
+      | `List.drop => binary "drop"
+      | `List.getD => call "getD" (lastArgs body 3)
+      | `List.getElem? => binary "getElem?"
+      | `getElem? | `GetElem?.getElem? =>
+        let a := body.getAppArgs
+        call "getElem?" #[a[a.size-2]!, a.back!]
+      | `Option.getD => binary "optionGetD"
+      | `Option.isSome => unary "optionIsSome"
+      | `Option.isNone => unary "optionIsNone"
+      | `Option.map => cbLast "optionMap"
+      | `Option.bind => cbRev "optionBind"
+      | `List.map => cbLast "map"
+      | `List.flatMap => cbLast "flatMap"
+      | `List.filter => cbLast "filter"
+      | `List.filterMap => cbLast "filterMap"
+      | `List.any => cbRev "any"
+      | `List.all => cbRev "all"
+      | `List.find? => cbLast "find?"
+      | `List.countP => cbLast "countP"
+      | `List.takeWhile => cbLast "takeWhile"
+      | `List.count => binary "count"
+      | `List.idxOf => binary "idxOf"
+      | `List.contains => binaryRev "contains"
+      | `List.product => binary "product"
+      | `List.eraseDups => unary "eraseDups"
+      | `List.range =>
+        let n := body.getAppArgs.back!
+        if n.getAppFn.isConstOf `List.length then
+          mkAppM (witnessName "range")
+            #[← mkAppM (witnessName "unary_of_length") #[← recu n.getAppArgs.back!]]
+        else
+          throwError "numbered compiler: range requires an explicit unary bound"
+      | _ =>
+        if let some e ← unfoldDefinition? body then recu e
+        else throwError "numbered compiler: unsupported operation {n} in {body}"
+    | _ => throwError "numbered compiler: unsupported expression {body}"
+
+elab "numbered_fun" : tactic => liftMetaTactic fun g => g.withContext do
+  let t ← whnf (← instantiateMVars (← g.getType))
+  unless t.getAppFn.isConstOf `Groundwork.PolyTWitness do
+    throwError "numbered_fun expects a PolyTWitness goal"
+  let f := t.getAppArgs.back!
+  let ft ← whnf (← inferType f)
+  let .forallE _ A _ _ := ft | throwError "numbered_fun expects a unary function"
+  let w ← withLocalDeclD `x A fun x => build x (mkApp f x)
+  g.assign w
+  pure []
+
+end GIR.NumberedCompiler
