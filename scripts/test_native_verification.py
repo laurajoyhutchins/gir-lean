@@ -35,6 +35,31 @@ def trace(graph):
 
 
 class NativeCore(unittest.TestCase):
+    def test_native_external_closure_identities(self):
+        from lean_verification.replay_cache import digest
+        graph = {"C": ["Init"], "B": ["A", "Init"], "A": ["Init"]}
+        objects = {n: ["dep", {".olean": digest(n), ".ir.sig": digest(n + "ir")}]
+                   for n in graph}
+        request = dict(operation="closure-identities", context=digest("context"),
+                       graph=graph, objects=objects, core=["Init"], roots=["B", "C"])
+        def reference():
+            keys = {}
+            for n in topological_order({n: [d for d in ds if d != "Init"] for n, ds in graph.items()}):
+                keys[n] = digest([request["context"], n, objects[n],
+                                  [(d, keys.get(d, "core:" + d)) for d in graph[n]]])
+            return {n: keys[n] for n in request["roots"]}
+        first = call(request)
+        self.assertEqual(first, reference())
+        objects["A"][1][".olean"] = digest("changed")
+        second = call(request)
+        self.assertEqual(second, reference())
+        self.assertNotEqual(first["B"], second["B"])
+        self.assertEqual(first["C"], second["C"])
+        graph["A"] = ["B"]
+        call(request, ok=False)
+        graph["A"] = ["Missing"]
+        call(request, ok=False)
+
     def test_native_external_observation(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
