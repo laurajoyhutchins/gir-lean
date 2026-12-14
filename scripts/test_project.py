@@ -48,7 +48,6 @@ class ProjectTests(unittest.TestCase):
 
     def test_lake_workspace_projection(self):
         from copy import deepcopy
-        from types import SimpleNamespace
         from lean_verification.project import Module
         from lean_verification.workspace import ResolvedWorkspace
 
@@ -57,37 +56,40 @@ class ProjectTests(unittest.TestCase):
             source = root / "A.lean"
             source.write_text("import Mathlib.A\n")
             original = Module("A", source, root, ("-DwarningAsError=true",),
-                              "GIR", ("Mathlib.A",))
-            previous = SimpleNamespace(root=root, manifest=None,
-                                       qualification_modules=lambda: {"A": original})
+                              "A", ("Mathlib.A",))
+            def check_options(name, owner, options):
+                if "-DwarningAsError=true" not in options:
+                    raise ValueError("option policy")
+            def resolve(workspace):
+                return ResolvedWorkspace(root, None, workspace, {"A.lean"},
+                                         check_options=check_options)
             row = dict(name="A", library="A", source=str(source),
-                       source_root=str(root), imports=["Init", "Mathlib.A"],
+                       source_root=str(root), imports=["Mathlib.A"],
                        options={"warningAsError": True}, lean_args=[], weak_lean_args=[],
                        plugins=[], dynlibs=[], precompile_imports=False,
                        requires_module_system=False, allow_non_modules=False,
                        allow_import_all=False)
             workspace = dict(libraries=[dict(name="A")], modules=[row])
-            resolved = ResolvedWorkspace(previous, workspace)
+            resolved = resolve(workspace)
             self.assertEqual(resolved.targets, ("A",))
             self.assertEqual(resolved.qualification_modules(), {"A": original})
 
             for field, value, error in (
                 ("source", str(root / "B.lean"), "source identity mismatch"),
                 ("source_root", str(root.parent), "unsupported Lake workspace path"),
-                ("imports", ["Init"], "import coverage mismatch"),
-                ("options", {}, "option mismatch"),
+                ("options", {}, "option policy"),
                 ("plugins", ["native.so"], "unsupported Lake configuration"),
                 ("library", "B", "unknown Lake library"),
             ):
                 changed = deepcopy(workspace)
                 changed["modules"][0][field] = value
                 with self.subTest(field=field), self.assertRaisesRegex(ValueError, error):
-                    ResolvedWorkspace(previous, changed)
+                    resolve(changed)
 
-            for modules, error in (([], "missing Lake qualification modules"),
+            for modules, error in (([], "missing Lake qualification sources"),
                                    ([row, row], "ambiguous Lake module")):
                 with self.assertRaisesRegex(ValueError, error):
-                    ResolvedWorkspace(previous, dict(workspace, modules=modules))
+                    resolve(dict(workspace, modules=modules))
 
     def test_graph_prerequisites_and_reverse(self):
         g = {"A": [], "B": ["A"], "C": ["B"]}
