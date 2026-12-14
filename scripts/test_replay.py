@@ -105,6 +105,26 @@ class ReplayTests(unittest.TestCase):
             self.assertEqual(build_timings(log), {"A": 82, "B": 0.955, "C": 2.3})
         self.assertEqual(build_timings(None), {})
 
+    def test_lake_profile_uses_observed_work_and_path(self):
+        from lean_verification.replay import lake_build_profile
+        graph = {"A": [], "B": [], "C": ["A", "B"], "D": ["C"], "E": []}
+        report = lake_build_profile(graph, {"A": 4, "B": 2, "D": 3,
+                                            "External.X": 9}, 12, 4)
+        self.assertEqual(report["observed_local_path"], ["A", "C", "D"])
+        self.assertEqual(report["observed_local_path_seconds"], 7)
+        self.assertEqual(report["observed_local_work_seconds"], 9)
+        self.assertEqual(report["timed_local_modules"], 3)
+        self.assertEqual(report["untimed_local_modules"], ["C", "E"])
+        self.assertEqual(report["other_job_seconds"], {"External.X": 9})
+        self.assertEqual(report["wall_seconds"], 12)
+
+    def test_lake_profile_no_timed_jobs(self):
+        from lean_verification.replay import lake_build_profile
+        report = lake_build_profile({"A": []}, {}, 0.25, 1)
+        self.assertEqual(report["observed_local_path"], [])
+        self.assertEqual(report["untimed_local_modules"], ["A"])
+        self.assertEqual(report["observed_local_path_seconds"], 0)
+
     def test_fixture_selection(self):
         self.assertEqual(len(select_fixtures()), 2)
         self.assertEqual(len(select_fixtures({"GIRTests"})), 2)
