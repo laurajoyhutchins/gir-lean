@@ -31,6 +31,29 @@ theorem mul_atOne (p q : Poly) : atOne (mul p q) = atOne p*atOne q := by
         observe_weight_mul p (fun _ => 1) (observe (fun _ => 1) q)
     _ = _ := Int.mul_comm _ _
 
+/-- All-ones evaluation descends to the coefficient quotient and preserves
+addition, negation and multiplication. No global unit on mixed widths
+is asserted. -/
+def classAtOne (x : CoefficientClass) : Int :=
+  classObserve (fun _ => 1) x
+
+@[simp] theorem classAtOne_mk (p : Poly) :
+    classAtOne (coefficientClass p) = atOne p :=
+  observe_one p
+
+theorem classAtOne_add (x y : CoefficientClass) :
+    classAtOne (x + y) = classAtOne x + classAtOne y :=
+  classObserve_add _ x y
+
+theorem classAtOne_neg (x : CoefficientClass) :
+    classAtOne (-x) = -classAtOne x :=
+  classObserve_neg _ x
+
+theorem classAtOne_mul (x y : CoefficientClass) :
+    classAtOne (x * y) = classAtOne x * classAtOne y := by
+  refine Quotient.inductionOn₂ x y (fun p q => ?_)
+  simpa only [← coefficientClass_mul, classAtOne_mk] using mul_atOne p q
+
 private theorem productFold_atOne (ps : List Poly) (acc : Poly) :
     atOne (ps.foldl mul acc) = atOne acc*(ps.map atOne).prod := by
   induction ps generalizing acc with
@@ -48,5 +71,6 @@ theorem product_atOne (u : Nat) (ps : List Poly) :
 #print axioms neg_atOne
 #print axioms scalar_atOne
 #print axioms mul_atOne
+#print axioms classAtOne_mul
 #print axioms product_atOne
 end GIR.Algebra
