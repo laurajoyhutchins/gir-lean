@@ -4,8 +4,9 @@ import sys
 
 from .project import ROOT, Project
 from .preflight import Preflight
+from .input_manifest import gir_policy
 from .build import standalone_targets
-from .axioms import validate
+from lean_verification.axioms import validate
 from .fixtures import run_fixtures, select_fixtures
 from . import complexity
 
@@ -13,7 +14,8 @@ from . import complexity
 class GIRAdapter:
     root = ROOT
     cache = ROOT / ".lake/gir-replay-cache"
-    generic = False
+    manifest_policy = staticmethod(gir_policy)
+    build_log_name = "gir-build.log"
 
     def project(self, manifest):
         return Project(manifest=manifest)

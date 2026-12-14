@@ -47,7 +47,7 @@ class ScopeTests(unittest.TestCase):
         self.assertTrue(decision(path, before, after.replace("contents: read", "contents: write")))
     def test_inspection_routing(self):
         self.assertTrue(inspection_required(["scripts/girtools/inspection.py"]))
-        self.assertTrue(inspection_required(["scripts/girtools/lean/Inspect.lean"]))
+        self.assertTrue(inspection_required(["packages/lean-verification/src/lean_verification/lean/Inspect.lean"]))
         self.assertFalse(inspection_required(["GIR/CNF/Basic.lean", "README.md"]))
         self.assertTrue(decision(["scripts/girtools/policy.py"]))
 

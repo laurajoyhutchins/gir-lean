@@ -132,7 +132,7 @@ class ComplexityPolicyTests(unittest.TestCase):
         from pathlib import Path
         from tempfile import TemporaryDirectory
         from types import SimpleNamespace
-        from girtools.replay_cache import Obligations
+        from lean_verification.replay_cache import Obligations
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             out = root / "out"

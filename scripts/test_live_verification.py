@@ -100,7 +100,7 @@ class LiveTests(unittest.TestCase):
     def test_private_environment_change_invalidates_status(self):
         from unittest.mock import patch
         self.service.require_external = True
-        with patch("girtools.external.qualified_environment", return_value="one") as check:
+        with patch("lean_verification.external.qualified_environment", return_value="one") as check:
             self.assertEqual(self.service.watch(once=True), 0)
             self.assertEqual(self.service.status()["current_status"], "qualified")
             check.return_value = "two"

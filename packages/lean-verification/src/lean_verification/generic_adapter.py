@@ -1,4 +1,4 @@
-"""Explicit configuration for a non-GIR Lean package.
+"""Explicit configuration for a Lean package.
 
 No project name or theorem is inferred. The default policy qualifies every
 selected module and audits all of its visible declarations against the
@@ -73,8 +73,6 @@ class ConfiguredProject(ModuleCatalog):
 
 
 class GenericAdapter:
-    generic = True
-
     def __init__(self, root):
         self.root = Path(root).resolve()
         self.cache = self.root / ".lake/lean-verification/evidence"

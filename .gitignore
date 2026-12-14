@@ -3,3 +3,8 @@
 *.ilean
 __pycache__/
 *.pyc
+
+# Local verifier package build products
+/packages/lean-verification/build/
+/packages/lean-verification/dist/
+/packages/lean-verification/src/*.egg-info/

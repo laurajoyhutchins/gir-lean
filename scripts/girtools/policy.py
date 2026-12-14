@@ -16,10 +16,11 @@ PRESENTATION = {
 # Changes to the actual router fail closed; only its standalone test is exempt.
 ROUTER = {"scripts/test_qualification_scope.py"}
 INSPECTION_INPUTS = {
-    "scripts/girtools/lean/Inspect.lean", "scripts/girtools/inspection.py",
+    "packages/lean-verification/src/lean_verification/lean/Inspect.lean", "scripts/girtools/inspection.py",
     "scripts/girtools/acceptance.py", "scripts/inspect_proof.py",
     "scripts/test_declaration_closure.py", "scripts/test_statement_inventory.py",
     "scripts/test_acceptance_closure.py", "scripts/girtools/project.py",
+    "packages/lean-verification/src/lean_verification/inspection.py",
     "scripts/verify.py", "lakefile.lean",
 }
 WORKFLOWS = {".github/workflows/kernel.yml"}
