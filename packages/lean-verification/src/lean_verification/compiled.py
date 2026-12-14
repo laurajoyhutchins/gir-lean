@@ -1,4 +1,4 @@
-"""Experimental compiled-artifact kernel check; never qualification evidence."""
+"""Cold compilation provenance and independent diagnostic artifact rechecking."""
 import json
 import os
 from pathlib import Path
@@ -41,6 +41,39 @@ def capture_build(root, modules, manifest, log, built):
     return {"source_key": manifest.source_key, "tool_key": manifest.tool_key,
             "build_log_sha256": file_hash(log),
             "artifacts": inventory(root, modules)}
+
+
+def capture_compilation(root, modules, manifest, log, built):
+    """Observed compilation evidence under the pinned Lake/Lean trust model.
+
+    Cold local outputs, no remote local-object cache, and a trusted workspace
+    are preconditions enforced by the caller. The actual generated setup
+    files must match the resolved module names and options.
+    """
+    root = Path(root)
+    if root.resolve() != root or not root.is_dir():
+        raise ValueError("redirected local compilation directory")
+    objects = root / "lib/lean"
+    if objects.resolve() != objects:
+        raise ValueError("redirected local compilation objects")
+    observed = {}
+    for path in root.rglob("*.setup.json"):
+        if path.is_symlink() or path.resolve() != path:
+            raise ValueError("redirected Lake module setup")
+        data = json.loads(path.read_text())
+        name = data.get("name")
+        if name not in modules or name in observed:
+            raise ValueError("unexpected or duplicate Lake module setup: " + str(name))
+        options = sorted("-D" + key + "=" + json.dumps(value, ensure_ascii=False)
+                         for key, value in data["options"].items())
+        if options != sorted(modules[name].options):
+            raise ValueError("actual Lake setup options differ: " + name)
+        observed[name] = {"path": path.relative_to(root).as_posix(), "sha256": file_hash(path)}
+    if observed.keys() != modules.keys():
+        raise ValueError("incomplete Lake module setup coverage")
+    evidence = capture_build(objects, modules, manifest, log, built)
+    evidence["setups"] = observed
+    return evidence
 
 
 def recheck(root, local_objects, modules, checked_paths, sysroot, *, validate_inputs,
