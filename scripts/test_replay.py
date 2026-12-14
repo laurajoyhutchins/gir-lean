@@ -3,7 +3,12 @@ import threading
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from girtools.replay import replay_graph, expand_local_graph, critical_path_weights, build_timings
+from girtools.replay import replay_graph, expand_local_graph, critical_path_weights, build_timings, pinned_search_path
+from girtools.replay_cache import snapshot
+from types import SimpleNamespace
+import os
+import subprocess
+from unittest.mock import patch
 from girtools.fixtures import select_fixtures
 
 
@@ -83,6 +88,43 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(len(select_fixtures({"GIRTests"})), 2)
         self.assertEqual(select_fixtures({"GIRTests.Geographic"}), [("GIRTests.Geographic", "runChecks")])
         self.assertEqual(select_fixtures({"GIR.Algebra.Polynomial"}), [])
+
+    def test_pinned_external_path_rejects_unregistered_directories(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            project = root / ".lake/build/lib/lean"
+            package = root / ".lake/packages/mathlib/.lake/build/lib/lean"
+            sysroot = root / "toolchain"
+            path = os.pathsep.join(map(str, [project, package, sysroot / "lib/lean"]))
+            paths, order = pinned_search_path(root, path, ["mathlib"], sysroot)
+            self.assertEqual(order, ["package:mathlib", "lean-sysroot"])
+            self.assertEqual(paths, [str(package), str(sysroot / "lib/lean")])
+            with self.assertRaises(RuntimeError):
+                pinned_search_path(root, path + os.pathsep + str(root / "untrusted"),
+                                   ["mathlib"], sysroot)
+
+    def test_external_identity_invalidates_only_external_consumers(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q", tmp], check=True)
+            modules = {}
+            for name, imports in (("A", ["Mathlib.X"]), ("B", ["A"]), ("C", ["Lean.Meta"])):
+                path = root / (name + ".lean")
+                path.write_text("".join("import " + dep + "\n" for dep in imports))
+                modules[name] = SimpleNamespace(path=path, source_root=root,
+                                                options=(), imports=imports)
+            subprocess.run(["git", "-C", tmp, "add", "."], check=True)
+            project = SimpleNamespace(root=root)
+            actual = subprocess.check_output
+            with patch.dict(os.environ, {"GITHUB_ACTIONS": "false"}), \
+                 patch("girtools.replay_cache.subprocess.check_output") as cmd:
+                # Use real Git; the synthetic graph does not require Lean.
+                def invoke(args, *a, **kw):
+                    return "Lean test" if args[0] == "lean" else actual(args, *a, **kw)
+                cmd.side_effect = invoke
+                before = snapshot(project, modules, ["A", "B", "C"], "external-a")
+                after = snapshot(project, modules, ["A", "B", "C"], "external-b")
+            self.assertEqual({n for n in before if before[n] != after[n]}, {"A", "B"})
 
     def test_cycle_rejected(self):
         with self.assertRaises(ValueError):

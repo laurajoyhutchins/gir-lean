@@ -61,8 +61,9 @@ def validate_dependency(name, observation):
     return f"Validated pinned dependency: {name}\n"
 
 
-def check(root=ROOT, receipts=None, context=None):
-    observations = observe_dependencies(root)
+def check(root=ROOT, receipts=None, context=None, observations=None):
+    if observations is None:
+        observations = observe_dependencies(root)
     for name, observation in observations.items():
         if receipts is None:
             validate_dependency(name, observation)

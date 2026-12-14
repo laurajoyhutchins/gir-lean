@@ -28,7 +28,7 @@ def module_keys(context, records, order):
     return keys
 
 
-def snapshot(project, modules, order):
+def snapshot(project, modules, order, external_identity=None):
     root = project.root
     def git(*args):
         return subprocess.check_output(['git', *args], cwd=root)
@@ -48,6 +48,12 @@ def snapshot(project, modules, order):
         rel = m.path.relative_to(root).as_posix()
         records[name] = dict(path=rel, source=checked_file(rel), root=m.source_root.relative_to(root).as_posix(),
                              options=list(m.options), imports=list(m.imports))
+        # Direct external consumers bind the checked package object environment.
+        # Existing module_keys propagates that identity to all local consumers.
+        if external_identity is not None and any(
+                dep not in modules and dep.split('.')[0] not in {'Init', 'Lean', 'Std', 'Lake'}
+                for dep in m.imports):
+            records[name]['external_environment'] = external_identity
     # Bind non-module execution inputs; only presentation-policy inputs are omitted.
     from .policy import requires_kernel
     module_paths = {r['path'] for r in records.values()}

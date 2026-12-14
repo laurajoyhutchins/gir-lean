@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from girtools.external import Preparation, RECEIPT, requested_roots
+from girtools.external import Preparation, RECEIPT, requested_roots, environment_identity
 
 
 class ExternalTests(unittest.TestCase):
@@ -85,6 +85,30 @@ class ExternalTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             Preparation(self.root, ["A"]).run()
         self.assertEqual(self.calls, [])
+
+    def test_warm_inventory_scanned_once_before_publication(self):
+        self.run_prepare(["A"])
+        from girtools.external import artifact_inventory
+        with patch("girtools.external.artifact_inventory", wraps=artifact_inventory) as walk:
+            prep = Preparation(self.root, ["A"])
+            prep.run()
+            self.assertEqual(walk.call_count, 1)
+            prep.publish()
+            self.assertEqual(walk.call_count, 2)
+
+    def test_environment_identity_binds_objects_not_traces_or_stamps(self):
+        self.run_prepare(["A"])
+        prep = Preparation(self.root, ["A"])
+        prep.run()
+        key = environment_identity(prep.data, ["package:dep"])
+        prep.data["artifacts"]["dep/.lake/build/lib/lean/A.trace"] = {
+            "stamp": [1], "sha256": "different trace"}
+        self.assertEqual(key, environment_identity(prep.data, ["package:dep"]))
+        prep.data["artifacts"]["dep/.lake/build/lib/lean/A.olean"]["stamp"] = [123]
+        self.assertEqual(key, environment_identity(prep.data, ["package:dep"]))
+        self.assertNotEqual(key, environment_identity(prep.data, ["lean-sysroot", "package:dep"]))
+        prep.data["artifacts"]["dep/.lake/build/lib/lean/A.olean"]["sha256"] = "new object"
+        self.assertNotEqual(key, environment_identity(prep.data, ["package:dep"]))
 
     def test_root_selection(self):
         from types import SimpleNamespace

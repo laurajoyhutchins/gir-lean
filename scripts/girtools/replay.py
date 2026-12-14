@@ -69,21 +69,37 @@ def expand_local_graph(graph, sources, extra_roots=()):
     return {name: all_edges[name] for name in sorted(selected)}
 
 
-def isolated_env(out, external_path):
-    """Allow pinned external packages, never any prebuilt local artifacts."""
-    project_lib = (ROOT / ".lake/build/lib/lean").resolve()
-    external = []
-    for entry in external_path.split(os.pathsep):
+def pinned_search_path(root, raw, packages, sysroot):
+    """Only registered package paths and the trusted Lean sysroot are allowed."""
+    root = Path(root).resolve()
+    project_lib = (root / ".lake/build/lib/lean").resolve()
+    allowed = {root / ".lake/packages" / name / ".lake/build/lib/lean":
+               "package:" + name for name in packages}
+    allowed[Path(sysroot).resolve() / "lib/lean"] = "lean-sysroot"
+    paths, order = [], []
+    for entry in raw.split(os.pathsep):
         if not entry:
             continue
         path = Path(entry).resolve()
         if path == project_lib:
             continue
-        if path.is_relative_to((ROOT / ".lake/build").resolve()):
-            raise RuntimeError(f"Unexpected project build search path: {path}")
-        external.append(str(path))
+        if path not in allowed:
+            raise RuntimeError(f"Unregistered Lean search path: {path}")
+        if allowed[path] not in order:
+            paths.append(str(path))
+            order.append(allowed[path])
+    return paths, order
+
+
+def isolated_env(out, external_path, checked_paths=None):
+    """Allow pinned external packages, never any prebuilt local artifacts."""
+    if checked_paths is None:
+        from .build import observe_dependencies
+        sysroot = subprocess.check_output(["lean", "--print-prefix"], text=True).strip()
+        checked_paths, _ = pinned_search_path(ROOT, external_path,
+                                             observe_dependencies(), sysroot)
     env = dict(os.environ)
-    env["LEAN_PATH"] = os.pathsep.join([str(out), *external])
+    env["LEAN_PATH"] = os.pathsep.join([str(out), *checked_paths])
     return env
 
 
@@ -133,23 +149,35 @@ def main(default_cache=None, static_checks=False):
         from .external import Preparation, requested_roots
         preparation = Preparation(ROOT, requested_roots(modules), fresh=args.fresh)
         preparation.run()
-    dependency_observations = None
-    if args.cache:
+    external_path = subprocess.check_output(
+        ["lake", "env", "printenv", "LEAN_PATH"], text=True).strip()
+    checked_paths, external_key = None, None
+    if preparation is not None:
         from .build import check as check_dependencies
-        dependency_observations = check_dependencies(
-            receipts=obligations if preflight is not None else None,
-            context=preflight.tools if preflight is not None else None)
+        from .external import environment_identity
+        check_dependencies(receipts=obligations if preflight is not None else None,
+                           context=preflight.tools if preflight is not None else None,
+                           observations=preparation.observations)
+        sysroot = subprocess.check_output(["lean", "--print-prefix"], text=True).strip()
+        checked_paths, search_order = pinned_search_path(
+            ROOT, external_path, preparation.observations, sysroot)
+        external_key = environment_identity(preparation.data, search_order)
+
+    def current_keys():
+        # Re-read imports and inventory, not just the initially parsed graph.
+        current = Project()
+        selected = current.qualification_modules()
+        return snapshot(current, selected, topological_order(current.graph(selected)), external_key)
+
     cache = None
     if args.cache:
-        cache = ReplayCache(args.cache, snapshot(project, modules, order),
+        cache = ReplayCache(args.cache, current_keys(),
                             ROOT / "scripts/girtools/lean/ReplayPlan.lean", args.fresh,
                             args.evidence_from, args.history_limit)
         print(f"Replay plan: {len(cache.missing)} fresh / {len(cache.valid)} reused / {len(order)} total", flush=True)
-    external_path = subprocess.check_output(
-        ["lake", "env", "printenv", "LEAN_PATH"], text=True).strip()
     with tempfile.TemporaryDirectory(prefix="gir-replay-") as tmp:
         out = Path(tmp)
-        env = isolated_env(out, external_path)
+        env = isolated_env(out, external_path, checked_paths)
         import threading
         lock = threading.Lock()
 
@@ -212,33 +240,29 @@ def main(default_cache=None, static_checks=False):
                 return result.stdout
 
             require("blueprint-links", ["GIR"], blueprint)
-            if snapshot(project, modules, order) != cache.keys:
+            if current_keys() != cache.keys:
                 raise RuntimeError("replay inputs changed during checking")
+            profile = None
             if args.complexity_out:
                 profile = complexity.replay_prepared(env, revision, cache.keys,
                                                      len(cache.missing), len(cache.valid))
                 profile["verification"]["obligations"] = dict(obligations.results)
                 profile["verification"]["external_preparation"] = preparation.result
-                if snapshot(project, modules, order) != cache.keys:
-                    raise RuntimeError("replay inputs changed during complexity query")
+                profile["verification"]["external_environment"] = external_key
+            if preflight is not None:
+                preflight.validate_current()
+            if current_keys() != cache.keys:
+                raise RuntimeError("replay inputs changed before publication")
+            # One final external observation and inventory check; publication
+            # is still gated by all mandatory checks and the complexity probe.
+            preparation.publish()
+            cache.publish(out)
+            obligations.publish()
+            if profile is not None:
                 args.complexity_out.parent.mkdir(parents=True, exist_ok=True)
                 with args.complexity_out.open("x", encoding="utf-8") as stream:
                     json.dump(profile, stream, indent=2)
                     stream.write("\n")
-            if preflight is not None:
-                preflight.validate_current()
-            # Mutable external worktrees must still describe the same clean
-            # revisions at publication, even when a decision receipt was reused.
-            if dependency_observations is not None:
-                from .build import observe_dependencies
-                if observe_dependencies() != dependency_observations:
-                    raise RuntimeError("dependency checkout changed during qualification")
-            if snapshot(project, modules, order) != cache.keys:
-                raise RuntimeError("replay inputs changed before publication")
-            preparation.validate_current()
-            cache.publish(out)
-            obligations.publish()
-            preparation.publish()
             if os.getenv("GITHUB_STEP_SUMMARY"):
                 with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
                     summary.write(f"\n### Actual kernel replay\n\nFresh modules: **{len(cache.missing)}**; reused: **{len(cache.valid)}**; total: **{len(order)}**. All fixtures, axiom audits and blueprint links checked or reused from exact evidence.\n")

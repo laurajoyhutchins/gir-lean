@@ -198,3 +198,20 @@ fails, and draft status independently prevents merging. Marking the consolidated
 PR ready for review runs full qualification of the exact integration tree.
 No draft receipt can authorize a merge or main promotion. Ordinary non-draft
 changes retain their existing routing policy.
+
+### External environment identity and warm-path checks
+
+The preparation inventory also supplies a content identity for loadable
+package objects and their ordered search paths. A module directly importing
+an external package binds that identity; local transitive consumers inherit
+it through the existing module-key construction. Modules importing only
+Lean core do not gain a new package dependency. A changed external library
+inventory conservatively invalidates all external consumers, even when the
+changed artifact is unrelated to some of them; finer external import closure
+certificates are not assumed. Replay rejects unregistered Lean search paths.
+Trace metadata and local stat identities are not part of the portable object
+identity. The warm path inventories packages once before and once after
+qualification, reusing unchanged content hashes; fresh preparation hashes
+only after the prerequisite build. The final observation also validates the
+pinned Git state, eliminating redundant validation subprocesses. Complexity
+profiles are emitted only after successful evidence publication.

@@ -72,11 +72,21 @@ def contents(records):
 
 
 def covers(records, roots):
-    for root in roots:
-        suffix = "/.lake/build/lib/lean/" + root.replace(".", "/") + ".olean"
-        if sum(key.endswith(suffix) for key in records) != 1:
-            return False
-    return True
+    # Index once rather than traversing the full package inventory for every root.
+    from collections import Counter
+    modules = Counter(key.split("/.lake/build/lib/lean/", 1)[1]
+                      for key in records if "/.lake/build/lib/lean/" in key
+                      and key.endswith(".olean"))
+    return all(modules[root.replace(".", "/") + ".olean"] == 1 for root in roots)
+
+
+def environment_identity(data, search_order):
+    """Bind the loadable environment, not mutable Lake trace metadata."""
+    loadable = {key: value["sha256"] for key, value in data["artifacts"].items()
+                if "/.lake/build/lib/" in key
+                and not key.endswith((".trace", ".hash", ".ilean"))}
+    return digest({"context": data["context"], "search_order": search_order,
+                   "loadable": loadable})
 
 
 def context(root, observations):
@@ -159,21 +169,26 @@ class Preparation:
         prior = None if self.fresh else read_receipt(self.path)
         if prior is not None and prior["context"] != identity:
             prior = None
-        current = artifact_inventory(self.packages, before,
-                                     prior["artifacts"] if prior else None,
-                                     rehash=self.fresh)
+        # No pre-build hash walk when there is no reusable receipt. The
+        # post-build inventory is the relevant evidence in that case.
+        current = (artifact_inventory(self.packages, before, prior["artifacts"])
+                   if prior is not None else {})
         valid = (prior is not None and contents(current) == contents(prior["artifacts"])
                  and covers(current, prior["roots"]))
         covered = set(prior["roots"]) if valid else set()
         missing = sorted(set(self.roots) - covered)
         if missing:
             self.build(missing)
-        # Even on a warm path the actual artifact tree and source checkouts
-        # must remain unchanged for the duration of qualification.
-        after = self.observe()
-        if after != before or context(self.root, after) != identity:
-            raise RuntimeError("external preparation inputs changed")
-        final = artifact_inventory(self.packages, after, current, rehash=self.fresh)
+        if valid and not missing:
+            # A second complete inventory is unnecessary on the warm path.
+            # The caller verifies this same state again before publication.
+            final = current
+        else:
+            after = self.observe()
+            if after != before or context(self.root, after) != identity:
+                raise RuntimeError("external preparation inputs changed")
+            final = artifact_inventory(self.packages, after, current, rehash=self.fresh)
+        self.observations = before
         coverage = sorted(covered | set(self.roots))
         if not covers(final, coverage):
             raise RuntimeError("Lake did not prepare the requested external roots")
