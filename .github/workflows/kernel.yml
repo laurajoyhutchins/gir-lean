@@ -34,11 +34,13 @@ jobs:
           QUALIFY_FULL: ${{ contains(github.event.pull_request.labels.*.name, 'qualify-full') }}
         run: |
           set -euo pipefail
-          if [[ "$QUALIFY_FULL" == true || "$GITHUB_EVENT_NAME" == workflow_dispatch || "$GITHUB_EVENT_NAME" == workflow_call ]]; then
-            python3 scripts/verify.py scope --force
-          elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             base="$(git rev-parse --verify HEAD^1 || true)"
-            python3 scripts/verify.py scope --base "$base"
+            flags=(--base "$base" --reuse-pr-update)
+            if [[ "$QUALIFY_FULL" == true ]]; then flags+=(--force); fi
+            python3 scripts/verify.py scope "${flags[@]}"
+          elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || "$GITHUB_EVENT_NAME" == workflow_call ]]; then
+            python3 scripts/verify.py scope --force
           elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
             python3 scripts/verify.py scope --base "$BEFORE" --reuse-merge
           else

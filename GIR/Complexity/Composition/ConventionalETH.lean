@@ -69,14 +69,33 @@ private theorem standard_runs :
   rw [← he] at hbody
   exact mapOut_runs (mapIn_runs hbody)
 
-/-- One fixed Boolean-stack machine for the unmodified Sat3.enc interface. -/
-theorem exists_standard_decider :
+/-- Reorient the input before the certified decoder. In particular, the
+single-tape simulator can consume a raw word in its ordinary left-to-right
+order although its input stack is stored bottom-first. -/
+def orientedCounter (f : Word → Word) : Stepped Word Nat := standardCounter.mapIn f
+
+@[instance_reducible] noncomputable def orientedCompiler (f : Word → Word)
+    (hf : PolyT f) : IsPolyT (orientedCounter f) := by
+  letI : IsPolyT standardCounter := standardCompiler
+  refine {
+    enc := IsPolyT.enc (M := standardCounter)
+    carried := IsPolyT.carried (M := standardCounter)
+    init := ?_
+    step := IsPolyT.step (M := standardCounter)
+    out := IsPolyT.out (M := standardCounter) }
+  change PolyT (fun w : Word => standardCounter.init (f w))
+  exact PolyT.comp (IsPolyT.init (M := standardCounter)) hf
+
+/-- The same standard counter with a certified, length-preserving input
+involution. Its decoding cost is included in the compiler bound. -/
+theorem exists_standard_decider_oriented (f : Word → Word) (hf : PolyT f)
+    (hinv : ∀ w, f (f w) = w) (hlen : ∀ w, (f w).length = w.length) :
     ∃ (P : Program) (K d : Nat) (H : Nat → Nat), SublinearExponent H ∧
       ∀ n (φ : Sat3.CNF n), Sat3.Is3CNF φ →
         ∃ b : Bool, (b = true ↔ Sat3.Satisfiable φ) ∧
-          HaltsWithin P (Sat3.enc φ) [b] (K*(n+2)^d*2^(H n)) := by
-  let := standardCompiler
-  obtain ⟨P,A,c,hlower⟩ := exists_compiled_program_with_polynomial_overhead standardCounter
+          HaltsWithin P (f (Sat3.enc φ)) [b] (K*(n+2)^d*2^(H n)) := by
+  let := orientedCompiler f hf
+  obtain ⟨P,A,c,hlower⟩ := exists_compiled_program_with_polynomial_overhead (orientedCounter f)
   obtain ⟨K,d,H,G,hH,hG,hr⟩ := standard_runs
   let D := (d+1)*(c+1)
   refine ⟨P,A*(K+1)^(c+1)*27^D,4*D,fun n => H n+c*G n,
@@ -85,8 +104,14 @@ theorem exists_standard_decider :
   let L := (Sat3.enc φ).length
   let B := K*(n+2)^d*2^(H n)
   let S := K*(n+2)^d*2^(G n)
-  have run := hlower (Sat3.enc φ) B S (decisionValue (cnfCount ⟨n,φ⟩)) (hr n φ hφ)
-  rw [decision_answer] at run
+  have hr' : standardCounter.Runs (f (f (Sat3.enc φ))) B S
+      (decisionValue (cnfCount ⟨n,φ⟩)) := by
+    rw [hinv]
+    exact hr n φ hφ
+  have hrun : (orientedCounter f).Runs (f (Sat3.enc φ)) B S
+      (decisionValue (cnfCount ⟨n,φ⟩)) := mapIn_runs hr'
+  have run := hlower (f (Sat3.enc φ)) B S (decisionValue (cnfCount ⟨n,φ⟩)) hrun
+  rw [decision_answer, hlen] at run
   refine ⟨decide (0 < cnfCount ⟨n,φ⟩),by rw [decide_eq_true_iff,count_pos_iff_satisfiable],?_⟩
   obtain ⟨r⟩ := run
   refine ⟨⟨r.toEvalsTo,r.steps_le_m.trans ?_⟩⟩
@@ -109,6 +134,26 @@ theorem exists_standard_decider :
     _ ≤ A*(K+1)^(c+1)*(27^D*(n+2)^(4*D))*2^(H n+c*G n) :=
       Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ hpow)
     _ = _ := by ring
+
+/-- One fixed Boolean-stack machine for the unmodified Sat3.enc interface. -/
+theorem exists_standard_decider :
+    ∃ (P : Program) (K d : Nat) (H : Nat → Nat), SublinearExponent H ∧
+      ∀ n (φ : Sat3.CNF n), Sat3.Is3CNF φ →
+        ∃ b : Bool, (b = true ↔ Sat3.Satisfiable φ) ∧
+          HaltsWithin P (Sat3.enc φ) [b] (K*(n+2)^d*2^(H n)) :=
+  exists_standard_decider_oriented id PolyT.id' (fun _ => rfl) (fun _ => rfl)
+
+/-- The orientation needed by the physical single-tape encoding. -/
+theorem exists_reversed_standard_decider :
+    ∃ (P : Program) (K d : Nat) (H : Nat → Nat), SublinearExponent H ∧
+      ∀ n (φ : Sat3.CNF n), Sat3.Is3CNF φ →
+        ∃ b : Bool, (b = true ↔ Sat3.Satisfiable φ) ∧
+          HaltsWithin P (Sat3.enc φ).reverse [b] (K*(n+2)^d*2^(H n)) :=
+  exists_standard_decider_oriented List.reverse (by fun_prop)
+    List.reverse_reverse (fun _ => List.length_reverse)
+
+#print axioms exists_standard_decider_oriented
+#print axioms exists_reversed_standard_decider
 
 /-- The conventional vendored ETH predicate, unchanged. -/
 theorem eth_is_false : ¬ Sat3.ETH_TM := by
