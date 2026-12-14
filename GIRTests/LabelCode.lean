@@ -80,4 +80,10 @@ private def execute (P : Program) (fuel : Nat)
   unless execute P 100000 (initList P.toFinTM2 input) == some input do
     throw (IO.userError "full constructive host replay mismatch")
 
+/-- The generated cost is tied to the same executable compiler fixture. -/
+example (x : Word) (T S : Nat) (h : echo.Runs x T S x) :
+    HaltsWithin echoProgram x x
+      (echoWitness.resources.programTime T (x.length+S)) :=
+  GIR.Complexity.ConstructiveHost.program_within_derived echoWitness x T S x h
+
 end GIRTests.LabelCode
