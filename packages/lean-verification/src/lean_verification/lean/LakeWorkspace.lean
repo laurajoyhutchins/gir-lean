@@ -68,7 +68,7 @@ def main (args : List String) : IO Unit := do
   let mut seen : Std.HashSet (Name × Name) := {}
   let mut idx := 0
   while idx < pending.size do
-    let mod := pending[idx]!
+    let some mod := pending[idx]? | break
     idx := idx + 1
     let key := (mod.lib.name, mod.name)
     unless seen.contains key do
