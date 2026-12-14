@@ -95,23 +95,25 @@ theorem scheduleWidth_le (n : Nat) :
       change 64*(4*(s^5))^2*(5*(s^5)) = 5120*s^15
       ring
 
-/-- The entire additive cluster slack is at most 2 to a fixed polynomial
-in the single original-input scale. This is a finite inequality, not
-yet the assertion that the slack divided by n tends to zero. -/
+/-- The resource bound consumed by the schedule selector is the
+same bound that is proved for the actual geographic placement. -/
 theorem scheduledSlack_le (n : Nat) :
     schemeSlack (scheduleRate n) (scheduleWidth n) ≤
-      2^(5+51200*(scheduleScale n)^20) := by
-  have hg : 2 ≤ scheduleRate n := (schedule_parameters_valid n).2.2
-  apply (schemeSlack_le_two_pow _ _ hg).trans
-  apply Nat.pow_le_pow_right (by decide : 0 < 2)
-  have h := Nat.mul_le_mul_right (scheduleRate n)
-    (Nat.mul_le_mul_left 10 (scheduleWidth_le n))
-  have he : 10*(5120*(scheduleScale n)^15)*scheduleRate n =
-      51200*(scheduleScale n)^20 := by
-    unfold scheduleRate
-    ring
-  rw [he] at h
-  omega
+      2^(placementSlackExponent (scheduleScale n)) := by
+  let g := scheduleRate n
+  let k := scheduleWidth n
+  have hg : 2 ≤ g := (schedule_parameters_valid n).2.2
+  have hlog : g ≤ 2^(g.log2+1) :=
+    Nat.le_of_lt ((Nat.log2_lt (by omega : g ≠ 0)).1 (Nat.lt_succ_self _))
+  calc
+    _ ≤ 17*(g^(2*k))^5 := schemeSlack_le_colorPower g k hg
+    _ ≤ 2^5*((2^(g.log2+1))^(2*k))^5 :=
+      Nat.mul_le_mul (by decide) (Nat.pow_le_pow_left (Nat.pow_le_pow_left hlog _) _)
+    _ = 2^(placementSlackExponent (scheduleScale n)) := by
+      change 2^5*((2^(g.log2+1))^(2*k))^5 = 2^(5+10*k*(g.log2+1))
+      rw [← Nat.pow_mul,← Nat.pow_mul,← Nat.pow_add]
+      congr 1
+      ring
 
 #print axioms schedule_parameters_valid
 #print axioms databaseSizeRun_le_colorPower

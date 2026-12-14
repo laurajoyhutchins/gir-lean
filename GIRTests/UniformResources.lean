@@ -21,14 +21,15 @@ example {M : Stepped Word Nat} {w : Word} {b E : Nat} :
     RunsWithin M w b E ↔ M.Runs w E E b :=
   runsWithin_iff_runs
 
--- The dyadic extension preserves the small-input schedule.
+-- A budget selector is independent of the resource function's monotonicity.
+example : selectBudget (fun s => if s = 9 then 0 else 100) 10 = 9 := by decide
 example : scheduleScale 1000 = 3 := by decide
-example : scheduleScale 1000000 = 4 := by decide
+example : scheduleScale 1000000 = 3 := by decide
 
--- Quantitative growth in both directions, without evaluating enormous n.
-example (n : Nat) : (n+2).log2 < (2*scheduleScale n)^21 :=
-  scheduleScale_log_lt_scaled_power n
-example : ∃ N : Nat, ∀ n ≥ N, (scheduleScale n)^21 ≤ (n+2).log2 :=
-  scheduleScale_power_le_log_eventually
+example (n : Nat) (h : 2*placementSlackExponent 3 ≤ (n+2).log2) :
+    2*placementSlackExponent (scheduleScale n) ≤ (n+2).log2 :=
+  scheduleScale_admissible n h
+example (S : Nat) : ∃ N : Nat, ∀ n ≥ N, S ≤ scheduleScale n :=
+  scheduleScale_eventually_ge S
 
 end GIRTests

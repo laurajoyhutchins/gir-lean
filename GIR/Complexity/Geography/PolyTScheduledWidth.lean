@@ -10,17 +10,41 @@ open PolyTSlotAllocation
 
 abbrev Ambient := List Unit
 
+/-- Compile the generic selector with the actual polynomial budget.
+The list of candidates has length log₂(n+2)+1, and its fold retains
+only one of its entries or the minimum scale. -/
 theorem scale_poly : PolyT (fun a : Ambient => scheduleScale a.length) := by
-  have hlog : PolyT (fun a : Ambient => (a.length+2).log2.log2) := by fun_prop
-  have hdiv : PolyT (fun a : Ambient => (a.length+2).log2.log2/21) :=
-    PolyT.div hlog (PolyT.const 21)
-  have hUnary : Unary (fun a : Ambient => (a.length+2).log2.log2/21) := by
-    apply Unary.of_le (g := fun a : Ambient => a.length+2)
-      (Unary.add (Unary.of_length PolyT.id') (Unary.const 2)) hdiv
+  let L := fun a : Ambient => (a.length+2).log2
+  have hL : PolyT L := by unfold L; fun_prop
+  have hU : Unary (fun a : Ambient => L a+1) := by
+    apply Unary.of_le (g := fun a : Ambient => a.length+3)
+      (Unary.add (Unary.of_length PolyT.id') (Unary.const 3))
+      (PolyT.add hL (PolyT.const 1))
     intro a
-    exact (Nat.div_le_self _ _).trans
-      ((Nat.log2_le_self _).trans (Nat.log2_le_self _))
-  exact PolyT.max' (PolyT.max' (PolyT.const 3) hlog) (PolyT.two_pow hUnary)
+    have h := Nat.log2_le_self (a.length+2)
+    dsimp [L]
+    omega
+  have hRange := PolyT.range hU
+  have hStep : PolyT (fun p : Ambient × Nat × Nat =>
+      budgetStep placementSlackExponent (L p.1) p.2.1 p.2.2) := by
+    unfold budgetStep placementSlackExponent universalK L
+    fun_prop
+  obtain ⟨_,t,ht,_,_,hlen⟩ := hRange.elim
+  change PolyT (fun a : Ambient => (List.range (L a+1)).foldl
+    (budgetStep placementSlackExponent (L a)) 3)
+  refine PolyT.foldl_add (g := fun a best candidate =>
+      budgetStep placementSlackExponent (L a) best candidate)
+    hRange (PolyT.const 3) hStep ⟨t,ht,?_⟩
+  intro a best candidate hm
+  have hc := (len_le_of_mem hm).trans (hlen a)
+  unfold budgetStep
+  split
+  · rcases Nat.le_total best candidate with h | h
+    · rw [Nat.max_eq_right h]
+      omega
+    · rw [Nat.max_eq_left h]
+      omega
+  · omega
 
 theorem scale_unary : Unary (fun a : Ambient => scheduleScale a.length) := by
   apply Unary.of_le (g := fun a : Ambient => a.length+3)

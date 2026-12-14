@@ -103,12 +103,11 @@ example (E : Nat) :
     preparedTimeBound E ≤ preparedTimeCoefficient*(E+1)^preparedTimeDegree :=
   preparedTimeBound_le E
 #eval IO.println s!"GIR_PREPARED_RESOURCE {preparedTimeCoefficient} {preparedTimeDegree} {traversalLayers.length}"
-example : ∃ N : Nat, ∀ n ≥ N, (scheduleScale n)^21 ≤ (n+2).log2 :=
-  scheduleScale_power_le_log_eventually
-example (n : Nat) : 2^(((n+2).log2.log2)/21) ≤ scheduleScale n :=
-  scheduleScale_dyadic_lower n
-example (n : Nat) : (n+2).log2 < (2*scheduleScale n)^21 :=
-  scheduleScale_log_lt_scaled_power n
+example (S : Nat) : ∃ N : Nat, ∀ n ≥ N, S ≤ scheduleScale n :=
+  scheduleScale_eventually_ge S
+example (n : Nat) (h : 2*placementSlackExponent 3 ≤ (n+2).log2) :
+    2*placementSlackExponent (scheduleScale n) ≤ (n+2).log2 :=
+  scheduleScale_admissible n h
 example (C m : Nat) : SublinearExponent (dimensionExponent C m) :=
   dimensionExponent_sublinear C m
 example (C m n : Nat) : dimensionExponent C m n =
@@ -191,9 +190,9 @@ def parse_rate_components(output):
 # normalized by n. Sum, max and multiplication by fixed coefficients preserve
 # the slowest-decaying upper order. The ranking is not a tight runtime bound.
 RATE_ORDERS = {
-    "principal": (3, "O(log(s)/s)"),
-    "sparsification": (2, "O(1/s)"),
-    "placement_slack": (1, "n^(-1+o(1))"),
+    "principal": (4, "O(log(s)/s)"),
+    "sparsification": (3, "O(1/s)"),
+    "placement_slack": (2, "O(n^(-1/2))"),
     "dense_support": (1, "n^(-1+o(1))"),
     "retrieval_keys": (1, "n^(-1+o(1))"),
 }
@@ -241,8 +240,9 @@ def effective_rate_profile(samples, density, time_degree):
         "numeric_compiled_time_rate": None,
         "asymptotic_upper_rate": {
             "status": "derived_from_reviewed_primitive_orders",
-            "scale": "s = max(3, ell, 2^(ell//21)); ell = floor(log2(floor(log2(n+2))))",
-            "input_size_order": "O(log log n / (log n)^(1/21))",
+            "scale": "s = largest admissible scale in [3,log2(n+2)], fallback 3",
+            "logarithmic_budget": "2*(5+10*universalK(4*s^5)*(log2(s^5)+1)) <= log2(n+2)",
+            "input_size_order": "O((log log n)^(6/5) / (log n)^(1/10))",
             "order": order,
             "dominant_upper_envelope_components": sorted(dominant),
             "not_a_new_kernel_asymptotic_theorem": True,

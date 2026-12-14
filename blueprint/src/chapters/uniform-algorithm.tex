@@ -5,9 +5,12 @@
 Let \(n\) be the ambient dimension of the original input, including
 unused variables. Use the integer schedule
 \[
- \ell=\lfloor\log_2\lfloor\log_2(n+2)\rfloor\rfloor,\qquad
- s=\max(3,\ell,2^{\lfloor\ell/21\rfloor}),\qquad
- M_s=256s^2,\qquad r=g=s^5 .
+ L_0=\lfloor\log_2(n+2)\rfloor,\qquad
+ B(s)=5+10\,\mathrm{universalK}(4s^5)(\lfloor\log_2(s^5)\rfloor+1),
+\]
+\[
+ s=\max\bigl(\{3\}\cup\{j\in\N:j\le L_0,\ 2B(j)\le L_0\}\bigr),
+ \qquad M_s=256s^2,\qquad r=g=s^5 .
 \]
 The retrieval parameters are \(a=1,b=r,g=r\), with half-width
 \[

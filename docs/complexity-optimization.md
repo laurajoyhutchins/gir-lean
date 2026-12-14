@@ -129,11 +129,11 @@ placement slack is not materialized: the integer may be too large even
 to represent. Numeric full-machine rates remain unavailable until p,m,b,c
 are made data-valued rather than existential proof witnesses.
 
-For the current schedule let ell = floor(log2(floor(log2(n+2)))) and
-s = max(3, ell, 2^(ell//21)). The reviewed
+For the current schedule s is the largest admitted scale in the logarithmic
+input-size range, with a minimum of 3. The reviewed
 primitive normalized upper orders are O(log(s)/s) for the principal
-allowance, O(1/s) for sparsification, and n^(-1+o(1)) for each of the key,
-support and slack terms. The reporter propagates those orders through
+allowance, O(1/s) for sparsification, O(n^(-1/2)) for the placement slack,
+and n^(-1+o(1)) for the key and support terms. The reporter propagates those orders through
 sum, max and fixed scaling, retaining the largest upper order. This is a
 source-level classification, not a new kernel theorem about the speed of
 convergence and not a tight lower bound. The prepared and compiled time
@@ -175,20 +175,25 @@ The leaf composes time and space independently; the common-envelope theorem
 is obtained by taking their maximum. This is a typed-step improvement;
 compiled step costs still charge workspace through the compiler envelope.
 
-### Faster uniform dyadic scale
+### Resource-derived uniform scale
 
-The executable scale retains the former double-logarithmic value as a floor
-and also considers the dyadic 21st root of log2(n+2). Its eventual 21st
-power is bounded by log2(n+2); the largest certified placement-slack
-polynomial has degree 20. The formerly unrestricted exponential-scale
-lemma is narrowed to degrees at most 20, since arbitrary higher degrees
-would not be sublinear with this new schedule. The existing principal,
-support, sparsification, and key certificates use the same uniform scale.
-The compiler charges the unary exponent used to compute the dyadic root.
+The generic bounded selector maximizes the admissible scale using the
+same logarithmic resource budget used by the placement-slack theorem:
 
-The resulting reviewed principal rate is O(log log n/(log n)^(1/21))
-rather than O(log log log n/log log n). This is a formalization candidate:
-the explicit convergence order is a source-level derivation, and the
-revised Lean proofs must pass consolidated qualification. The new branch
-of the maximum activates only at extremely large n. Faster asymptotic
-decay does not imply smaller finite-input slack or measured runtime.
+    B(s) = 5 + 10*universalK(4*s^5)*(log2(s^5)+1)
+    2*B(s) <= log2(n+2)
+
+Only the logarithmic range is scanned. The fixed minimum of 3 preserves
+validity when no candidate at least 3 is feasible. Once the minimum fits,
+the selected scale satisfies the budget, giving placement slack at most
+sqrt(n+2). Every fixed scale eventually becomes feasible. No root degree
+or asymptotic estimate is used in the selector. The logarithmic scan is
+chosen for simple compiler reuse and does not assume monotonicity of the
+budget. Its polynomial compiler certificate charges the actual scan.
+
+Since B(s) = Theta(s^10*(log s)^2), the derived scale is eventually
+Theta((log n/(log log n)^2)^(1/10)), and the principal normalized upper
+order is O((log log n)^(6/5)/(log n)^(1/10)). This quantitative order is
+a reviewed mathematical derivation, not a separate kernel theorem or a
+runtime measurement. The minimum-scale fallback may apply far beyond
+ordinary input sizes. The replacement is a candidate pending qualification.

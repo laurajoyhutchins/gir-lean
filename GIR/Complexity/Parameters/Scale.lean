@@ -1,76 +1,104 @@
-import Lean
+import GIR.RobustRetrieval.AdviceBound
 
-/-! The single executable scale used by the uniform parameter schedule and asymptotic bounds. -/
+/-! A generic bounded resource selector. It searches only the logarithmic
+input-size range, never a materialized geographic database. -/
 namespace GIR.Complexity
+open GIR.RobustRetrieval
 
-/-- The dyadic root uses only logarithms, division by a fixed constant
-and binary exponentiation. Degree 21 leaves one power of slack over the
-degree-20 placement envelope. Retain the old scale as a floor. -/
+/-- A candidate is admitted when its logarithmic resource budget consumes
+at most half the available log-size. -/
+def budgetStep (budget : Nat → Nat) (L best candidate : Nat) : Nat :=
+  if 2*budget candidate ≤ L then max best candidate else best
+
+/-- Largest admissible candidate in [0,L], with a minimum-scale fallback.
+A linear scan of this logarithmic range avoids any monotonicity assumption
+on future resource-budget implementations. -/
+def selectBudget (budget : Nat → Nat) (L : Nat) : Nat :=
+  (List.range (L+1)).foldl (budgetStep budget L) 3
+
+private theorem budgetFold_spec (budget : Nat → Nat) (L : Nat) (xs : List Nat) (best : Nat) :
+    best ≤ xs.foldl (budgetStep budget L) best ∧
+    (∀ x ∈ xs, 2*budget x ≤ L → x ≤ xs.foldl (budgetStep budget L) best) ∧
+    (xs.foldl (budgetStep budget L) best = best ∨
+      (xs.foldl (budgetStep budget L) best ∈ xs ∧
+        2*budget (xs.foldl (budgetStep budget L) best) ≤ L)) := by
+  induction xs generalizing best with
+  | nil => simp
+  | cons x xs ih =>
+    rw [List.foldl_cons]
+    by_cases hx : 2*budget x ≤ L
+    · rw [budgetStep, if_pos hx]
+      obtain ⟨hbest,hall,hout⟩ := ih (max best x)
+      refine ⟨(Nat.le_max_left _ _).trans hbest,?_,?_⟩
+      · intro y hy hyb
+        rcases List.mem_cons.mp hy with rfl | hy
+        · exact (Nat.le_max_right _ _).trans hbest
+        · exact hall y hy hyb
+      · rcases hout with he | ⟨hm,hb⟩
+        · rcases Nat.le_total best x with h | h
+          · right
+            rw [he,Nat.max_eq_right h]
+            exact ⟨by simp,hx⟩
+          · left
+            exact he.trans (Nat.max_eq_left h)
+        · exact Or.inr ⟨List.mem_cons_of_mem _ hm,hb⟩
+    · rw [budgetStep, if_neg hx]
+      obtain ⟨hbest,hall,hout⟩ := ih best
+      refine ⟨hbest,?_,?_⟩
+      · intro y hy hyb
+        rcases List.mem_cons.mp hy with rfl | hy
+        · exact (hx hyb).elim
+        · exact hall y hy hyb
+      · rcases hout with he | ⟨hm,hb⟩
+        · exact Or.inl he
+        · exact Or.inr ⟨List.mem_cons_of_mem _ hm,hb⟩
+
+theorem selectBudget_ge (budget : Nat → Nat) (L : Nat) : 3 ≤ selectBudget budget L :=
+  (budgetFold_spec budget L (List.range (L+1)) 3).1
+
+theorem selectBudget_maximal (budget : Nat → Nat) (L s : Nat)
+    (hs : s ≤ L) (hb : 2*budget s ≤ L) : s ≤ selectBudget budget L :=
+  (budgetFold_spec budget L (List.range (L+1)) 3).2.1 s
+    (List.mem_range.mpr (by omega)) hb
+
+theorem selectBudget_le (budget : Nat → Nat) (L : Nat) :
+    selectBudget budget L ≤ max 3 L := by
+  rcases (budgetFold_spec budget L (List.range (L+1)) 3).2.2 with h | ⟨h,_⟩
+  · change selectBudget budget L = 3 at h
+    rw [h]
+    exact Nat.le_max_left _ _
+  · have hm := List.mem_range.mp h
+    change selectBudget budget L < L+1 at hm
+    exact (show selectBudget budget L ≤ L by omega).trans (Nat.le_max_right _ _)
+
+theorem selectBudget_admissible (budget : Nat → Nat) (L : Nat)
+    (hmin : 2*budget 3 ≤ L) : 2*budget (selectBudget budget L) ≤ L := by
+  rcases (budgetFold_spec budget L (List.range (L+1)) 3).2.2 with h | ⟨_,h⟩
+  · change selectBudget budget L = 3 at h
+    rw [h]
+    exact hmin
+  · exact h
+
+/-- Logarithmic upper envelope from the actual placement certificate:
+slack(g,k) ≤ 17*g^(10*k). Using log2(g)+1 avoids computing g^k. -/
+def placementSlackExponent (s : Nat) : Nat :=
+  5+10*universalK (4*s^5)*((s^5).log2+1)
+
 def scheduleScale (n : Nat) : Nat :=
-  max (max 3 ((n+2).log2.log2)) (2^(((n+2).log2.log2)/21))
+  selectBudget placementSlackExponent (n+2).log2
 
 theorem scheduleScale_ge (n : Nat) : 3 ≤ scheduleScale n :=
-  (Nat.le_max_left _ _).trans (Nat.le_max_left _ _)
+  selectBudget_ge _ _
 
-theorem scheduleScale_ge_loglog (n : Nat) : (n+2).log2.log2 ≤ scheduleScale n :=
-  (Nat.le_max_right _ _).trans (Nat.le_max_left _ _)
+theorem scheduleScale_le_log (n : Nat) : scheduleScale n ≤ max 3 (n+2).log2 :=
+  selectBudget_le _ _
 
-theorem scheduleScale_le_log (n : Nat) : scheduleScale n ≤ max 3 (n+2).log2 := by
-  let L := (n+2).log2
-  have hL : L ≠ 0 := by
-    have h := (Nat.le_log2 (by omega : n+2 ≠ 0)).2 (show 2^1 ≤ n+2 by omega)
-    change 1 ≤ L at h
-    omega
-  have hpow : 2^(L.log2/21) ≤ L :=
-    (Nat.pow_le_pow_of_le (a:=2) (by decide) (Nat.div_le_self _ _)).trans
-      (Nat.log2_self_le hL)
-  exact Nat.max_le.2 ⟨Nat.max_le.2 ⟨Nat.le_max_left _ _,
-    (Nat.log2_le_self L).trans (Nat.le_max_right _ _)⟩,
-    hpow.trans (Nat.le_max_right _ _)⟩
+theorem scheduleScale_admissible (n : Nat)
+    (h : 2*placementSlackExponent 3 ≤ (n+2).log2) :
+    2*placementSlackExponent (scheduleScale n) ≤ (n+2).log2 :=
+  selectBudget_admissible _ _ h
 
-/-- The lower bound on the dyadic root also expresses its growth rate
-without evaluating a huge input or using real powers. -/
-theorem scheduleScale_dyadic_lower (n : Nat) :
-    2^(((n+2).log2.log2)/21) ≤ scheduleScale n :=
-  Nat.le_max_right _ _
-
-theorem scheduleScale_dyadic_power_le_log (n : Nat) :
-    (2^(((n+2).log2.log2)/21))^21 ≤ (n+2).log2 := by
-  let L := (n+2).log2
-  have hL : L ≠ 0 := by
-    have h := (Nat.le_log2 (by omega : n+2 ≠ 0)).2 (show 2^1 ≤ n+2 by omega)
-    change 1 ≤ L at h
-    omega
-  change (2^(L.log2/21))^21 ≤ L
-  rw [← Nat.pow_mul]
-  exact (Nat.pow_le_pow_of_le (a:=2) (by decide) (Nat.div_mul_le_self _ _)).trans
-    (Nat.log2_self_le hL)
-
-/-- The selected scale is at least half the real 21st root of log₂(n+2),
-expressed entirely as a natural-number inequality. -/
-theorem scheduleScale_log_lt_scaled_power (n : Nat) :
-    (n+2).log2 < (2*scheduleScale n)^21 := by
-  let L := (n+2).log2
-  have hL : L ≠ 0 := by
-    have h := (Nat.le_log2 (by omega : n+2 ≠ 0)).2 (show 2^1 ≤ n+2 by omega)
-    change 1 ≤ L at h
-    omega
-  have hlog : L < 2^(L.log2+1) :=
-    (Nat.log2_lt hL).1 (Nat.lt_succ_self _)
-  have hdiv : L.log2+1 ≤ (L.log2/21+1)*21 := by omega
-  have hroot : 2^(L.log2/21) ≤ scheduleScale n := scheduleScale_dyadic_lower n
-  calc
-    L < 2^(L.log2+1) := hlog
-    _ ≤ 2^((L.log2/21+1)*21) := Nat.pow_le_pow_of_le (a:=2) (by decide) hdiv
-    _ = (2*2^(L.log2/21))^21 := by rw [Nat.pow_mul, Nat.pow_succ, Nat.mul_comm 2]
-    _ ≤ (2*scheduleScale n)^21 :=
-      Nat.pow_le_pow_left (Nat.mul_le_mul_left 2 hroot) _
-
-#print axioms scheduleScale_log_lt_scaled_power
-#print axioms scheduleScale_ge
-#print axioms scheduleScale_ge_loglog
-#print axioms scheduleScale_le_log
-#print axioms scheduleScale_dyadic_lower
-#print axioms scheduleScale_dyadic_power_le_log
-
+#print axioms selectBudget_maximal
+#print axioms selectBudget_admissible
+#print axioms scheduleScale_admissible
 end GIR.Complexity
