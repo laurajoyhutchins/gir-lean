@@ -241,29 +241,42 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
     order = topological_order(graph)
     mark("preflight")
 
-    # Package acceptance is a distinct obligation, not a second source
-    # replay. Full qualification retains it, including the Lake log audit.
+    # Package acceptance and external preparation share a Lake invocation
+    # in full qualification. Independent source replay still excludes local
+    # Lake artifacts and checks every selected module.
     durations = {}
+    preparation = Preparation(root, requested_roots(modules), fresh=args.fresh)
     if standalone:
         with tempfile.TemporaryDirectory(prefix="lean-package-") as tmp:
             logs = (args.log_dir or Path(tmp)).resolve()
             build_log = logs / getattr(adapter, "build_log_name", "lean-build.log")
-            build_started = time.monotonic()
-            compile_targets(adapter.targets(), build_log, root=root)
-            build_elapsed = time.monotonic() - build_started
-            adapter.validate_package(build_log)
-            durations = build_timings(build_log)
-            try:
-                write_lake_build_profile(graph, durations, build_elapsed, cpus,
-                                         logs / "lake-build-profile.json")
-            except (OSError, ValueError) as exc:
-                print(f"Advisory Lake profile unavailable: {exc}", flush=True)
-        trace.add(digest(["package-acceptance", manifest.tool_key, manifest.source_key]),
-                  kind="obligation", name="package-acceptance")
-    mark("package_acceptance")
 
-    preparation = Preparation(root, requested_roots(modules), fresh=args.fresh)
-    preparation.run()
+            def build_package(external_roots):
+                nonlocal durations
+                targets = [*adapter.targets(),
+                           *["+" + name + ":olean" for name in external_roots]]
+                build_started = time.monotonic()
+                compile_targets(targets, build_log, root=root)
+                build_elapsed = time.monotonic() - build_started
+                adapter.validate_package(build_log)
+                durations = build_timings(build_log)
+                try:
+                    write_lake_build_profile(graph, durations, build_elapsed, cpus,
+                                             logs / "lake-build-profile.json")
+                except (OSError, ValueError) as exc:
+                    print(f"Advisory Lake profile unavailable: {exc}", flush=True)
+                trace.add(digest(["package-acceptance", manifest.tool_key, manifest.source_key]),
+                          kind="obligation", name="package-acceptance")
+                mark("package_acceptance")
+
+            if args.fresh:
+                preparation.run(build_all=build_package)
+            else:
+                build_package([])
+                preparation.run()
+    else:
+        mark("package_acceptance")
+        preparation.run()
     external_path = subprocess.check_output(
         ["lake", "env", "printenv", "LEAN_PATH"], text=True).strip()
     check_dependencies(root=root, receipts=obligations, context=manifest.tool_key,
