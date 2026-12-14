@@ -1,5 +1,6 @@
 import GIR.Complexity.Representation.TapeSimulation
 import GIR.Complexity.Composition.PolyTFinalTheorem
+import GIR.Complexity.Composition.ConventionalETH
 
 /-! Timed single-tape correspondence for the frozen GIR counting contract.
 The TM0 witness is the actual Mathlib translation; no abstract cost or
@@ -12,6 +13,7 @@ namespace GIR.Complexity.ConventionalTuringMachine
 
 open GIR.Contract.V1 GIR.Complexity.PolyTFinalTheorem
 open GIR.TapeSimulation
+open Groundwork
 open Turing Turing.TM2to1 Function
 open scoped GIR.TapeSimulation.MetaMathlibExt.TM2ToTM0
 
@@ -196,6 +198,71 @@ theorem exists_subexponential_countSAT_singleTape :
       TapeExactOn P (fun _ => True) ∧ TapeUniformOn P width3 :=
   ⟨theMachine, tapeAlphabet_finite theMachine, tapeMachine_finite_support theMachine,
     theMachine_tape_accepts⟩
+
+/-- The existing conventional input decoder and one-bit decision compiler
+are reused unchanged. The simulation cost is charged to their actual
+runs, with one fixed tape machine for all input lengths. -/
+theorem exists_standard_singleTape_decider :
+    ∃ (P : Program) (K d : Nat) (H : Nat → Nat),
+      Nonempty (Fintype (TapeAlphabet P)) ∧
+      (∃ S : Finset (TapeState P), TM0.Supports (tapeMachine P) (↑S : Set (TapeState P))) ∧
+      SublinearExponent H ∧
+      ∀ n (φ : Sat3.CNF n), Sat3.Is3CNF φ →
+        ∃ b : Bool, (b = true ↔ Sat3.Satisfiable φ) ∧
+          TapeHaltsWithin P (Sat3.enc φ) [b] (K*(n+2)^d*2^(H n)) := by
+  obtain ⟨P,K,d,H,hH,hr⟩ := ConventionalETH.exists_standard_decider
+  let A := Cslib.Turing.TM2Time.emulationConstant P.toFinTM2
+  let D := (d+1)*(1+1)
+  refine ⟨P,A*(A+1)*(K+1)^(1+1)*27^D,4*D,fun n => H n+1*H n,
+    tapeAlphabet_finite P,tapeMachine_finite_support P,
+    sublinearExponent_add hH (sublinearExponent_mul 1 hH),?_⟩
+  intro n φ hφ
+  obtain ⟨b,hb,hRun⟩ := hr n φ hφ
+  refine ⟨b,hb,?_⟩
+  let L := (Sat3.enc φ).length
+  let T := K*(n+2)^d*2^(H n)
+  have ht : T ≤ K*(n+L+3)^d*2^(H n) :=
+    Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
+  have h := tapeHaltsWithin_of_haltsWithin P (Sat3.enc φ) [b] T hRun
+  have hBudget := PolyTUniformHost.host_cost_le K d (A*(A+1)) 1 n L T T
+    (H n) (H n) ht ht
+  have hL : L+1 ≤ 25*(n+2)^4 := Decode.length_enc_succ_le hφ
+  have hn : n+2 ≤ (n+2)^4 := Nat.le_self_pow (by decide) _
+  have hX : n+L+3 ≤ 27*(n+2)^4 := by omega
+  have hpow : (n+L+3)^D ≤ 27^D*(n+2)^(4*D) := by
+    calc
+      _ ≤ (27*(n+2)^4)^D := Nat.pow_le_pow_left hX _
+      _ = _ := by rw [Nat.mul_pow, ← pow_mul]
+  apply h.mono
+  refine (simulation_budget_le A T L).trans (hBudget.trans ?_)
+  change (A*(A+1))*(K+1)^(1+1)*(n+L+3)^D*2^(H n+1*H n) ≤
+    A*(A+1)*(K+1)^(1+1)*27^D*(n+2)^(4*D)*2^(H n+1*H n)
+  calc
+    _ ≤ (A*(A+1))*(K+1)^(1+1)*(27^D*(n+2)^(4*D))*2^(H n+1*H n) :=
+      Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ hpow)
+    _ = _ := by ring
+
+/-- Real-rate conventional single-tape decision, with the machine chosen
+before the requested rate and with actual one-bit output. -/
+theorem exists_singleTape_decider_all_rates :
+    ∃ P : Program,
+      Nonempty (Fintype (TapeAlphabet P)) ∧
+      (∃ S : Finset (TapeState P), TM0.Supports (tapeMachine P) (↑S : Set (TapeState P))) ∧
+      ∀ δ : ℝ, 0 < δ → ∃ A : Nat,
+        ∀ n (φ : Sat3.CNF n), Sat3.Is3CNF φ →
+          ∃ b : Bool, (b = true ↔ Sat3.Satisfiable φ) ∧
+            TapeHaltsWithin P (Sat3.enc φ) [b] ⌊(A : ℝ)*(2 : ℝ)^(δ*n)⌋₊ := by
+  obtain ⟨P,K,d,H,hΓ,hS,hH,hr⟩ := exists_standard_singleTape_decider
+  refine ⟨P,hΓ,hS,?_⟩
+  intro δ hδ
+  obtain ⟨A,hA⟩ := ETHRate.sublinear_real_bound K d H hH hδ
+  refine ⟨A,?_⟩
+  intro n φ hφ
+  obtain ⟨b,hb,hRun⟩ := hr n φ hφ
+  exact ⟨b,hb,hRun.mono (hA n)⟩
+
+#print axioms exists_standard_singleTape_decider
+#print axioms exists_singleTape_decider_all_rates
 
 #print axioms tapeHaltsWithin_of_haltsWithin
 #print axioms exists_subexponential_countSAT_singleTape
