@@ -169,6 +169,69 @@ example (b) : rightAdditive h v b =
 
 end BoundedFolds
 
+section SteppedSynthesis
+namespace AutoMachine
+
+def initial (b : Bool) : Nat := if b then 1 else 0
+def advance (n : Nat) : Nat := n + 1
+def result (n : Nat) : Option Nat := some n
+
+def initialCertificate : PolyTWitness initial := by unfold initial; numbered_fun
+def advanceCertificate : PolyTWitness advance := by unfold advance; numbered_fun
+def resultCertificate : PolyTWitness result := by unfold result; numbered_fun
+
+def machine : Stepped Bool Nat where
+  σ := Nat
+  init := initial
+  step := advance
+  out := result
+
+@[instance_reducible] def generated : IsPolyTWitness machine := by derive_machine
+
+example : generated.enc = inferInstanceAs (Enc Nat) := rfl
+example : generated.init = initialCertificate := rfl
+example : generated.step = advanceCertificate := rfl
+example : generated.out = resultCertificate := rfl
+
+-- The new machine preserves the original init and output projections.
+def identityStep : Stepped Bool Nat := { machine with step := id }
+
+@[instance_reducible] def updated : IsPolyTWitness identityStep := by derive_machine
+
+example : updated.init = initialCertificate := rfl
+example : updated.out = resultCertificate := rfl
+
+opaque unsupported (n : Nat) : Nat := n
+def unsupportedMachine : Stepped Bool Nat := { machine with step := unsupported }
+
+example : True := by
+  fail_if_success (have : IsPolyTWitness unsupportedMachine := by derive_machine)
+  trivial
+
+example (w : PolyTWitness unsupported) : IsPolyTWitness unsupportedMachine := by
+  derive_machine
+
+end AutoMachine
+
+-- Preserve the exact previous operation certificates for the actual
+-- preparation machine, not merely their propositional correctness.
+open GIR.Complexity.PolyTPreparationRun in
+set_option maxHeartbeats 8000000 in
+example : preparation_numbered.init =
+    PolyTWitness.comp (g := parameters) begin_numbered parameters_numbered := rfl
+
+open GIR.Complexity.PolyTPreparationRun in
+example : preparation_numbered.step = advance_numbered := rfl
+
+open GIR.Complexity.PolyTPreparationRun in
+set_option maxHeartbeats 8000000 in
+example : preparation_numbered.out =
+    PolyTWitness.sumCore (PolyTWitness.const (none : Option Output) :
+      PolyTWitness (fun _ : Active => none)) (PolyTWitness.some' PolyTWitness.id') := rfl
+
+end SteppedSynthesis
+
+
 
 -- Exercise the actual constant behind the exported decide alias, its
 -- unfolded recursor, and a Boolean conditional on a decidable predicate.
