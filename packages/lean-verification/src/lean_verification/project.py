@@ -10,10 +10,12 @@ def parse_headers(sources, *, root=None):
     from .replay_cache import native_executable, native_call
     native = native_executable()
     if native is None:
-        helper = Path(__file__).resolve().parent / "lean/LakeWorkspace.lean"
-        result = subprocess.run(["lean", "--run", str(helper), "headers"], cwd=root,
-                                input=json.dumps(sources) + "\n", text=True,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        from .lean_helper import helper_command
+        helper = Path(__file__).resolve().parent / "lean/WorkspaceExport.lean"
+        with helper_command(helper, "headers", root=root) as (command, env):
+            result = subprocess.run(command, cwd=root, env=env,
+                                    input=json.dumps(sources) + "\n", text=True,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         if result.returncode:
             raise ValueError("invalid Lean import header: " + result.stderr + result.stdout)
         headers = json.loads(result.stdout)

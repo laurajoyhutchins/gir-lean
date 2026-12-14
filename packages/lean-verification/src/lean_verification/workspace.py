@@ -7,22 +7,15 @@ import tempfile
 from .project import Module, ModuleCatalog, module_name
 
 
-def load_workspace(root):
-    helper = Path(__file__).resolve().parent / "lean/LakeWorkspace.lean"
-    # Lean 4.36's interpreter cannot reach Lake's private native loader
-    # initializers for a Lean DSL configuration without the pinned dynlib.
-    prefix = Path(subprocess.check_output(["lean", "--print-prefix"],
-                                         cwd=root, text=True).strip()).resolve()
-    libraries = [prefix / "lib/lean" / name
-                 for name in ("libLake_shared.so", "libLake_shared.dylib", "Lake_shared.dll")]
-    available = [path for path in libraries if path.is_file()]
-    if len(available) != 1:
-        raise RuntimeError("expected one pinned Lake shared library")
+def load_workspace(root, *, generic=False):
+    from .lean_helper import helper_command
+    helper = Path(__file__).resolve().parent / "lean/WorkspaceExport.lean"
     with tempfile.TemporaryDirectory(prefix="lean-lake-workspace-") as tmp:
         output = Path(tmp) / "workspace.json"
-        result = subprocess.run(["lean", "--load-dynlib=" + str(available[0]),
-                                 "--run", str(helper), str(output)], cwd=root,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        args = [str(output), *(["generic"] if generic else [])]
+        with helper_command(helper, *args, root=root) as (command, env):
+            result = subprocess.run(command, cwd=root, env=env,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         if result.returncode:
             raise RuntimeError("Lake workspace inspection failed:\n" + result.stdout)
         return json.loads(output.read_text())
@@ -31,12 +24,13 @@ def load_workspace(root):
 class ResolvedWorkspace(ModuleCatalog):
     """Native module catalog; captured source paths enforce coverage independently."""
 
-    def __init__(self, root, manifest, workspace, sources, *, check_options=None):
+    def __init__(self, root, manifest, workspace, sources, *, check_options=None, generic=False):
         self.root, self.manifest = Path(root).resolve(), manifest
         expected = set(sources)
         if not expected:
             raise ValueError("empty qualification source scope")
         self.modules = {}
+        self.actual_options = {}
         seen_sources = set()
         libraries = [row["name"] for row in workspace["libraries"]]
         if not libraries or len(libraries) != len(set(libraries)):
@@ -71,6 +65,9 @@ class ResolvedWorkspace(ModuleCatalog):
                     raise ValueError("unsupported Lake configuration: " + name + ": " + field)
             options = tuple(sorted("-D" + key + "=" + json.dumps(value, ensure_ascii=False)
                                    for key, value in row["options"].items()))
+            self.actual_options[name] = options
+            if generic:
+                options = tuple(row["verification_options"])
             if check_options is not None:
                 check_options(name, owner, options)
             seen_sources.add(relative)
@@ -85,9 +82,9 @@ class ResolvedWorkspace(ModuleCatalog):
         return dict(sorted(self.modules.items()))
 
 
-def resolve_workspace(root, manifest, sources, *, check_options=None):
-    resolved = ResolvedWorkspace(root, manifest, load_workspace(root), sources,
-                                 check_options=check_options)
+def resolve_workspace(root, manifest, sources, *, check_options=None, generic=False):
+    resolved = ResolvedWorkspace(root, manifest, load_workspace(root, generic=generic), sources,
+                                 check_options=check_options, generic=generic)
     if manifest is not None:
         manifest.validate_current()
     return resolved

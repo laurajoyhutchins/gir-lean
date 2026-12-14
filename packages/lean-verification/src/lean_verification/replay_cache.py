@@ -322,12 +322,14 @@ class QualificationTrace:
         request = self.request()
         required = request["required"]
         native = native_executable()
-        command = ([str(native)] if native else
-                   lean_command("-DwarningAsError=true", "--run", str(planner)))
-        result = subprocess.run(
-            command,
-            input=json.dumps(request) + "\n", text=True, stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT)
+        if native:
+            result = subprocess.run([str(native)], input=json.dumps(request) + "\n",
+                                    text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        else:
+            from .lean_helper import helper_command
+            with helper_command(planner) as (command, env):
+                result = subprocess.run(command, env=env, input=json.dumps(request) + "\n",
+                                        text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         if result.returncode:
             print(result.stdout, end="", flush=True)
             result.check_returncode()
