@@ -6,9 +6,8 @@ The legacy propositional interface is a consequence of these witnesses. -/
 namespace GIR.Complexity
 open Groundwork GIR.RobustRetrieval NumberedPolyTWitness
 
-set_option maxHeartbeats 8000000
-set_option maxRecDepth 4096
-
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def gapLimit_unary_numbered {α : Type} [Enc α] {q : α → Nat}
     (hq : UnaryWitness q) : UnaryWitness (fun x => gapLimit (q x)) := by
   let hl := unary_of_le hq (log2' (unary_poly hq)) (fun x => Nat.log2_le_self (q x))
@@ -18,6 +17,8 @@ def gapLimit_unary_numbered {α : Type} [Enc α] {q : α → Nat}
   exact unary_of_le (unary_add (unary_const 1) hqT)
     (max' (const 1) (unary_poly hqT)) (fun x => by unfold gapLimit; omega)
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def retrievalGap_numbered {α : Type} [Enc α] {q : α → Nat}
     (hq : UnaryWitness q) : NumberedPolyTWitness (fun x => retrievalGap (q x)) := by
   let hlimit := gapLimit_unary_numbered hq
@@ -47,11 +48,15 @@ def retrievalGap_numbered {α : Type} [Enc α] {q : α → Nat}
     ((List.range (gapLimit (q x))).take i) (gapLimit (q x))
     (gapLimit_pos _)).2).trans (hi.witness.lengthSeparate x)
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def universalK_unary_numbered {α : Type} [Enc α] {q : α → Nat}
     (hq : UnaryWitness q) : UnaryWitness (fun x => universalK (q x)) :=
   unary_mul hq (unary_of_le (gapLimit_unary_numbered hq) (retrievalGap_numbered hq)
     (fun x => retrievalGap_le_limit (q x)))
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 def scale_numbered : NumberedPolyTWitness (fun a : List Unit => scheduleScale a.length) := by
   let L := fun a : List Unit => (a.length+2).log2
   let hL : NumberedPolyTWitness L := log2' (add (length id') (const 2))
