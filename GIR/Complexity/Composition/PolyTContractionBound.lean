@@ -163,7 +163,9 @@ theorem contraction_polynomial_in_dimensions : ∃ B : Nat → Nat, PB B ∧ Mon
         len (specification p c x) ≤ B E := by
   obtain ⟨B,hB,hmono,hT,h⟩ := contraction_polynomial_in_dimensions_split
   refine ⟨B,hB,hmono,?_⟩
-  intro p c e g i m E hn hk hd
+  intro p c e g i m E hn hk
+  dsimp only
+  intro hd
   obtain ⟨hr,hbits⟩ := h p c e g i m E hn hk hd
   exact ⟨hr.mono (hT E) le_rfl,hbits⟩
 
