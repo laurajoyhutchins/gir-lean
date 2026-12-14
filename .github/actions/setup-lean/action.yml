@@ -4,6 +4,9 @@ inputs:
   restore-dependencies:
     description: Restore dependency worktrees and compiled artifacts for incremental jobs
     default: 'false'
+  toolchain-only:
+    description: Install only the pinned Lean toolchain for small integration tests
+    default: 'false'
 outputs:
   dependency-key:
     description: Exact dependency cache key for a successful qualification
@@ -62,6 +65,7 @@ runs:
         path: ~/.cache/gir/${{ steps.release.outputs.archive }}
         key: ${{ steps.lean-cache.outputs.cache-primary-key }}
     - name: Compute pinned dependency cache key
+      if: inputs.toolchain-only != 'true'
       id: dep-key
       shell: bash
       env:
@@ -74,7 +78,7 @@ runs:
         echo "key=gir-deps-v1-$PLATFORM-$LOCK-$digest" >> "$GITHUB_OUTPUT"
         echo "prefix=gir-deps-v1-$PLATFORM-$LOCK-" >> "$GITHUB_OUTPUT"
     - name: Restore pinned dependency worktrees and build objects
-      if: inputs.restore-dependencies == 'true'
+      if: inputs.toolchain-only != 'true' && inputs.restore-dependencies == 'true'
       id: dep-cache
       uses: actions/cache/restore@v5
       with:
@@ -83,10 +87,11 @@ runs:
         restore-keys: |
           ${{ steps.dep-key.outputs.prefix }}
     - name: Validate restored dependency source revisions
-      if: inputs.restore-dependencies == 'true' && steps.dep-cache.outputs.cache-matched-key != ''
+      if: inputs.toolchain-only != 'true' && inputs.restore-dependencies == 'true' && steps.dep-cache.outputs.cache-matched-key != ''
       shell: bash
       run: python3 scripts/verify.py dependency-cache
     - name: Restore required pinned Mathlib build cache
+      if: inputs.toolchain-only != 'true' && steps.dep-cache.outputs.cache-hit != 'true'
       shell: bash
       run: |
         set -euo pipefail

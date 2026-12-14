@@ -98,7 +98,7 @@ def inspection_changed(base, head):
 # Changes to these definitions can change what acceptance means, not just
 # how a proof is assembled. Be conservative at the file level.
 FULL_PREFIXES = ("GIR/Contract/", "GIR/CNF/", "GIR/Foundations/", "vendor/")
-FULL_FILES = {"GIR.lean", "lakefile.lean", "lake-manifest.json", "lean-toolchain"}
+FULL_FILES = {"GIR.lean", "lakefile.lean", "lake-manifest.json", "lean-toolchain", "lean-release-lock.toml"}
 FULL_FILES.update("GIR/Complexity/Composition/" + name + ".lean" for name in (
     "Acceptance", "PolyTFinalTheorem", "PolyTFrozenLowering", "ContractMachine",
     "BooleanStackLowering", "ContractAnswer", "ContractGIRBridge",

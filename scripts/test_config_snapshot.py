@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 from girtools import config, replay_cache
+from girtools.input_manifest import TOOL_FILES, FROZEN
 
 
 class SnapshotConfigTests(unittest.TestCase):
@@ -20,13 +21,17 @@ class SnapshotConfigTests(unittest.TestCase):
             settings = root / config.CONFIG_NAME
             original = config.CONFIG_PATH.read_text()
             settings.write_text(original)
+            for name in (TOOL_FILES - {config.CONFIG_NAME}) | {FROZEN}:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('')
             subprocess.run(["git", "-C", tmp, "add", "."], check=True)
             project = SimpleNamespace(root=root)
             modules = {"A": SimpleNamespace(path=source, source_root=root,
                                              options=(), imports=())}
             actual = subprocess.check_output
             def run(args, **kwargs):
-                if args == ["lean", "--version"]:
+                if args[0] == "lean":
                     return "Lean test version"
                 return actual(args, **kwargs)
             with patch.object(replay_cache.subprocess, "check_output", side_effect=run):
