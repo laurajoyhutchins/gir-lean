@@ -127,6 +127,121 @@ private def checkSink (c : DefinitionVal) (v : Expr) : MetaM Json := do
     | throwError "kernel rejected let-sinking equality"
   return Json.mkObj [("status", toJson "kernel-checked"), ("value", toJson (← ppExpr v).pretty)]
 
+/-! Bounded, advisory projection demand over elaborated expressions. -/
+
+private abbrev FieldPath := List (Name × Nat)
+private abbrev FieldUse := Nat × FieldPath
+private structure FieldDemand where
+  uses : Array FieldUse := #[]
+  calls : Array Name := #[]
+  materializers : Array Name := #[]
+  unexpanded : Array Name := #[]
+  remaining : Nat := 20000
+  truncated : Bool := false
+
+private def fieldStep (env : Environment) (n : Name) (us : List Level)
+    (args : Array Expr) (scope : Std.HashSet Name) : Option Expr := do
+  if !scope.contains n then none else
+    let some (.defnInfo d) := env.find? n | none
+    if d.safety != .safe || d.levelParams.length != us.length then none else
+      some ((d.value.instantiateLevelParams d.levelParams us).beta args)
+
+/-- A bounded symbolic walk, not a strictness analysis of the native runtime.
+Unknown applications conservatively consume all their arguments. Constructor
+selection routes a projection to just the selected field. A budget exhaustion
+marks the result incomplete, so absence of a field is not a negative fact. -/
+private partial def collectFields (env : Environment) (scope : Std.HashSet Name)
+    (xs : Array Expr) (fuel : Nat) (e : Expr) (path : FieldPath := []) : StateM FieldDemand Unit := do
+  let s ← get
+  if s.remaining == 0 then
+    set { s with truncated := true }
+    return
+  set { s with remaining := s.remaining - 1 }
+  match e.consumeMData with
+  | .fvar _ =>
+    if let some i := xs.idxOf? e.consumeMData then
+      modify fun s => if s.uses.contains (i,path) then s else { s with uses := s.uses.push (i,path) }
+  | .proj n i b => collectFields env scope xs fuel b ((n,i)::path)
+  | .letE _ t v b _ =>
+    if fuel > 0 then
+      collectFields env scope xs (fuel-1) (b.instantiate1 v) path
+    else
+      collectFields env scope xs fuel t
+      collectFields env scope xs fuel v
+      collectFields env scope xs fuel b
+  | .lam _ t b _ | .forallE _ t b _ =>
+    collectFields env scope xs fuel t
+    collectFields env scope xs fuel b
+  | .app .. | .const .. =>
+    let e := e.consumeMData
+    let f := e.getAppFn
+    let args := e.getAppArgs
+    if let .const n us := f then
+      if let some p := env.getProjectionFnInfo? n then
+        if args.size == p.numParams+1 then
+          if let some (.ctorInfo c) := env.find? p.ctorName then
+            collectFields env scope xs fuel args[p.numParams]! ((c.induct,p.i)::path)
+            return
+      if let some (.ctorInfo c) := env.find? n then
+        if let (ty,i)::rest := path then
+          if ty == c.induct && i < c.numFields && args.size == c.numParams+c.numFields then
+            collectFields env scope xs fuel args[c.numParams+i]! rest
+            return
+      if expensive #[n] then
+        modify fun s => { s with materializers := if s.materializers.contains n then s.materializers else s.materializers.push n }
+      if scope.contains n then
+        modify fun s => { s with calls := if s.calls.contains n then s.calls else s.calls.push n }
+        if fuel > 0 then
+          if let some body := fieldStep env n us args scope then
+            collectFields env scope xs (fuel-1) body path
+            return
+        modify fun s => { s with unexpanded := if s.unexpanded.contains n then s.unexpanded else s.unexpanded.push n }
+    else
+      collectFields env scope xs fuel f
+    for a in args do collectFields env scope xs fuel a
+  | _ => pure ()
+
+/-- Expose only the outer conditional through lets and first-party calls.
+The expression is still in the original parameter telescope. -/
+private partial def exposeFieldBranch (env : Environment) (scope : Std.HashSet Name)
+    (fuel : Nat) (e : Expr) : Option (Array Expr) := do
+  if let some (_, args) := branchArgs? e then return args
+  if fuel == 0 then none else
+    match e.consumeMData with
+    | .letE _ _ v b _ => exposeFieldBranch env scope (fuel-1) (b.instantiate1 v)
+    | e =>
+      let .const n us := e.getAppFn | none
+      let body ← fieldStep env n us e.getAppArgs scope
+      exposeFieldBranch env scope (fuel-1) body
+
+private def fieldUseJson (u : FieldUse) : Json :=
+  Json.mkObj [("argument", toJson u.1), ("path", toJson (u.2.map fun (n,i) => s!"{n}.{i}"))]
+
+private def summarizeFields (env : Environment) (scope : Std.HashSet Name)
+    (xs : Array Expr) (es : Array Expr) : FieldDemand :=
+  ((es.forM fun e => collectFields env scope xs 5 e).run {}).2
+
+private def fieldSummaryJson (s : FieldDemand) : Json :=
+  Json.mkObj [("uses", toJson (s.uses.map fieldUseJson)), ("truncated", toJson s.truncated),
+    ("calls", toJson (s.calls.qsort Name.lt |>.map Name.toString)),
+    ("materializers", toJson (s.materializers.qsort Name.lt |>.map Name.toString)),
+    ("unexpanded", toJson (s.unexpanded.qsort Name.lt |>.map Name.toString))]
+
+private def fieldDemandReport (env : Environment) (scope : Std.HashSet Name)
+    (d : DefinitionVal) : MetaM (Json × Bool) := do
+  lambdaTelescope d.value fun xs body => do
+    let labels ← xs.mapM fun x => return (← x.fvarId!.getDecl).userName.toString
+    let summary := summarizeFields env scope xs
+    let all := summary #[body]
+    let branchArgs := exposeFieldBranch env scope 5 body
+    let branch := match branchArgs with
+      | none => Json.null
+      | some args => Json.mkObj [("guard", fieldSummaryJson (summary (args.extract 0 (args.size-2)))),
+        ("then", fieldSummaryJson (summary #[args[args.size-2]!])), ("else", fieldSummaryJson (summary #[args[args.size-1]!]))]
+    return (Json.mkObj [("arguments", toJson labels), ("all", fieldSummaryJson all), ("branch", branch)],
+      branchArgs.isSome || all.uses.any (fun u => !u.2.isEmpty))
+
+
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 4096 in
 def discoverDemand (modules : Array Name) (targets : Array Name := modules) : CommandElabM Unit := do
@@ -147,14 +262,15 @@ def discoverDemand (modules : Array Name) (targets : Array Name := modules) : Co
     unless d.safety == .safe do continue
     let fs := inspectDemand env scope d.value
     let (v, count) := sinkLets d.value
-    if fs.isEmpty && count == 0 then continue
+    let (fields, interesting) ← liftTermElabM do fieldDemandReport env scope d
+    if fs.isEmpty && count == 0 && !interesting then continue
     let proposal ← if count == 0 then pure Json.null else liftTermElabM do
       try checkSink d v
       catch ex => return Json.mkObj [("status", toJson "not-verified"),
         ("reason", toJson (← ex.toMessageData.toString))]
     let some m := owner env n | throwError m!"Missing owner: {n}"
     rows := rows.push (Json.mkObj [("name", toJson n.toString), ("module", toJson m.toString),
-      ("findings", toJson fs), ("sunkLets", toJson count), ("proposal", proposal)])
+      ("findings", toJson fs), ("sunkLets", toJson count), ("proposal", proposal), ("fieldDemand", fields)])
   IO.println (Json.mkObj [("kind", toJson "demand-report"), ("advisory", toJson true),
     ("modules", toJson (modules.map Name.toString)), ("targets", toJson (targets.map Name.toString)),
     ("visibleDeclarations", toJson names.size),
