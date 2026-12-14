@@ -46,7 +46,7 @@ function packedKernel(R, a, cap, mass) {
 
 function runExperiment() {
   let seed=0x35c19f;
-  const rand=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n};
+  const rand=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return (seed>>>8)%n};
   const key=e=>e.join(",");
   const mass=p=>p.reduce((s,[,c])=>s+(c<0n?-c:c),0n);
   const degree=p=>p.reduce((d,[e])=>Math.max(d,e.reduce((x,y)=>x+y,0)),0);
@@ -87,8 +87,8 @@ function runExperiment() {
   check([[[[2,0],-3n],[[0,1],2n]],[[[2,0],5n],[[0,0],-4n]]],2,2);
   check([[[[1,0],4n],[[1,0],-4n],[[0,0],-1n]],[[[0,1],-9n]]],2,1);
   check([[],[[[1,0],1n]]],2,1);
-  for(let t=0;t<300;t++){
-    const w=2+rand(2), nf=1+rand(4), cap=rand(4);
+  for(let t=0;t<1000;t++){
+    const w=2+rand(3), nf=1+rand(4), cap=rand(4);
     const factors=Array.from({length:nf},()=>Array.from({length:1+rand(5)},()=>{
       const e=Array(w).fill(0);
       for(let j=rand(4);j>0;j--)e[rand(w)]++;
@@ -96,7 +96,7 @@ function runExperiment() {
     }));
     check(factors,w,cap);
   }
-  return {products:303,axisContractions:cases,coefficientsChecked:coefficients,nonfirstNonzero:nonfirst,maxCells,maxPackedToQuotientCells:maxRatio};
+  return {products:1003,axisContractions:cases,coefficientsChecked:coefficients,nonfirstNonzero:nonfirst,maxCells,maxPackedToQuotientCells:maxRatio};
 }
 
 console.log(JSON.stringify(runExperiment(),null,2));
