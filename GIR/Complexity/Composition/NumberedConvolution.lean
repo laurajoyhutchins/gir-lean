@@ -1,36 +1,36 @@
 import GIR.Complexity.Polynomial.PolyTDenseConvolution
-import GIR.Complexity.Composition.NumberedWitnessDerived
+import GIR.Complexity.Composition.PolyTWitnessDerived
 import GIR.Complexity.Composition.NumberedDensePair
 
 /-! Numbered counterpart of the original compiler certificate, with unchanged operations and proof bounds. -/
 namespace GIR.Complexity.PolyTDenseConvolution
 open Groundwork GIR.Algebra.OwnershipQuotient
 open GIR.Algebra.DensePairUpdate PolyTDensePair
-open NumberedPolyTWitness
+open PolyTWitness
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 def pairUpdate_numbered :
-    NumberedPolyTWitness (fun p : RowInput × List Int × Nat =>
+    PolyTWitness (fun p : RowInput × List Int × Nat =>
       pairUpdate p.1.1 p.1.2.1 p.2.2 p.2.1) := by
-  let ht := NumberedPolyTWitness.comp
+  let ht := PolyTWitness.comp
     (g := fun p : RowInput × List Int × Nat =>
       (p.1.1.1,p.1.2.1,p.2.2,p.1.1.2.1)) targetFold_numbered (by numbered_fun)
-  let hx : NumberedPolyTWitness (fun p : RowInput × List Int × Nat =>
+  let hx : PolyTWitness (fun p : RowInput × List Int × Nat =>
       p.1.1.2.2.1.getD p.1.2.1 0) := by numbered_fun
-  let hy : NumberedPolyTWitness (fun p : RowInput × List Int × Nat =>
+  let hy : PolyTWitness (fun p : RowInput × List Int × Nat =>
       p.1.1.2.2.2.getD p.2.2 0) := by numbered_fun
-  let ha : NumberedPolyTWitness (fun p : RowInput × List Int × Nat => p.2.1) := by numbered_fun
-  exact NumberedPolyTWitness.comp update_numbered (NumberedPolyTWitness.prodMk ht (NumberedPolyTWitness.prodMk hx (NumberedPolyTWitness.prodMk hy ha)))
+  let ha : PolyTWitness (fun p : RowInput × List Int × Nat => p.2.1) := by numbered_fun
+  exact PolyTWitness.comp update_numbered (PolyTWitness.prodMk ht (PolyTWitness.prodMk hx (PolyTWitness.prodMk hy ha)))
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 def row_numbered :
-    NumberedPolyTWitness (fun p : RowInput => row p.1 p.2.1 p.2.2) := by
-  let hr : NumberedPolyTWitness (fun p : RowInput => p.1.2.2.2) := by numbered_fun
-  let hl := NumberedPolyTWitness.reverse (NumberedPolyTWitness.range (NumberedPolyTWitness.unary_of_length hr))
+    PolyTWitness (fun p : RowInput => row p.1 p.2.1 p.2.2) := by
+  let hr : PolyTWitness (fun p : RowInput => p.1.2.2.2) := by numbered_fun
+  let hl := PolyTWitness.reverse (PolyTWitness.range (PolyTWitness.unary_of_length hr))
   unfold row
-  refine NumberedPolyTWitness.foldlAddBound
+  refine PolyTWitness.foldlAddBound
     (g := fun (p : RowInput) a j => pairUpdate p.1 p.2.1 j a)
     hl (by numbered_fun) pairUpdate_numbered
     ⟨fun n => n+2*len (0 : Int), PBWitness.id'.add (PBWitness.const _), ?_⟩
@@ -42,14 +42,14 @@ def row_numbered :
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-def convolution_numbered : NumberedPolyTWitness convolution := by
-  let hl : NumberedPolyTWitness (fun p : Context => p.2.2.1) := by numbered_fun
-  let hi := NumberedPolyTWitness.reverse (NumberedPolyTWitness.range (NumberedPolyTWitness.unary_of_length hl))
+def convolution_numbered : PolyTWitness convolution := by
+  let hl : PolyTWitness (fun p : Context => p.2.2.1) := by numbered_fun
+  let hi := PolyTWitness.reverse (PolyTWitness.range (PolyTWitness.unary_of_length hl))
   unfold convolution
-  refine NumberedPolyTWitness.foldlAddBound (g := fun (p : Context) a i => row p i a)
+  refine PolyTWitness.foldlAddBound (g := fun (p : Context) a i => row p i a)
     hi (by numbered_fun) ?_
     ⟨fun n => n*(n+2*len (0 : Int)), PBWitness.id'.mul (PBWitness.id'.add (PBWitness.const _)), ?_⟩
-  · exact NumberedPolyTWitness.comp
+  · exact PolyTWitness.comp
       (g := fun p : Context × List Int × Nat => (p.1,p.2.2,p.2.1))
       row_numbered (by numbered_fun)
   · intro p a i hi
