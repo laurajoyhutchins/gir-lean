@@ -1,4 +1,5 @@
 import GIR.Algebra.PackedBinary
+import GIRTests.PackedContraction
 
 open GIR.Algebra GIR.Algebra.PackedInteger
 
@@ -85,4 +86,6 @@ def main : IO Unit := do
 
 end GIRTests.PackedInteger
 
-def main := GIRTests.PackedInteger.main
+def main : IO Unit := do
+  GIRTests.PackedInteger.main
+  GIRTests.PackedContraction.run
