@@ -137,7 +137,7 @@ variable {α β γ : Type} [Enc α] [Enc β] [Enc γ]
 
 /-- Map a result through the existing typed output function; the state,
 initialization and step instructions are unchanged. -/
-def mapOut {M : Stepped α β} (w : IsPolyTWitness M)
+@[instance_reducible] def mapOut {M : Stepped α β} (w : IsPolyTWitness M)
     {f : β → γ} (wf : PolyTWitness f) :
     IsPolyTWitness (M.mapOut f) := by
   letI : Enc M.σ := w.enc
