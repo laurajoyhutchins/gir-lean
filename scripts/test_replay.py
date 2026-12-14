@@ -125,6 +125,33 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(report["untimed_local_modules"], ["A"])
         self.assertEqual(report["observed_local_path_seconds"], 0)
 
+    def test_compilation_comparison_distinguishes_coverage_and_bytes(self):
+        from lean_verification.replay import compare_compilation_outputs
+        with TemporaryDirectory() as tmp:
+            lake, replay = Path(tmp) / "lake", Path(tmp) / "replay"
+            for root, items in (
+                (lake, {"A.olean": b"a", "B.olean": b"old",
+                        "C.olean": b"c", "C.ir": b"ir", "Extra.olean": b"x"}),
+                (replay, {"A.olean": b"a", "B.olean": b"new",
+                          "C.olean": b"c", "D.olean": b"d"}),
+            ):
+                root.mkdir()
+                for name, data in items.items():
+                    (root / name).write_bytes(data)
+            modules = {name: SimpleNamespace(options=("-DwarningAsError=true",),
+                                             imports=()) for name in "ABCD"}
+            report = compare_compilation_outputs(lake, replay, modules,
+                                                 {name: name for name in modules})
+            self.assertEqual(report["counts"], {
+                "identical-bytes": 1, "different-bytes": 1,
+                "different-artifact-set": 1, "missing-primary": 1,
+            })
+            self.assertEqual(report["lake_only_primary_artifacts"], ["Extra.olean"])
+            self.assertEqual(report["modules"]["A"]["replay_options"],
+                             ["-DwarningAsError=true"])
+            self.assertEqual(report["modules"]["B"]["status"], "different-bytes")
+            self.assertEqual(report["modules"]["D"]["status"], "missing-primary")
+
     def test_fixture_selection(self):
         self.assertEqual(len(select_fixtures()), 2)
         self.assertEqual(len(select_fixtures({"GIRTests"})), 2)
