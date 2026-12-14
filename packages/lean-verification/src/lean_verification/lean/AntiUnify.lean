@@ -54,7 +54,7 @@ private def captures (e : Expr) : MetaM (Array Expr) := do
     if d.isLet then throwError "local let capture not supported: {d.userName}"
     s := collectFVars s d.type
     i := i+1
-  return (← sortFVarIds s.fvarIds).map mkFVar
+  return (← sortFVarIds s.fvarSet.toArray).map mkFVar
 
 -- Literal normalization is retained only after a definitional equality check.
 private def normalizeLiterals (e : Expr) : MetaM Expr := do
@@ -65,14 +65,13 @@ private def normalizeLiterals (e : Expr) : MetaM Expr := do
   unless ← isDefEq e t do throwError "literal normalization not definitional"
   return t
 
-/-- Infer a closed monomorphic helper and check every specialization.
-Disagreement types may depend on previously abstracted samples and captures.
-This operation does not add declarations or rewrite project sources. -/
-def propose (xs : Array Expr) : MetaM Proposal := do
+/-- Infer a closed helper and check every specialization. Explicit universe
+parameters are retained by the declaration adapter. -/
+def propose (xs : Array Expr) (levels : List Name := []) : MetaM Proposal := do
   if xs.size < 2 then throwError "need at least two inputs"
   for x in xs do
-    if x.hasMVar || x.hasLooseBVars || x.hasLevelParam then
-      throwError "only fully elaborated monomorphic terms supported"
+    if x.hasMVar || x.hasLooseBVars || !(collectLevelParams {} x).params.all levels.contains then
+      throwError "only fully elaborated terms supported"
     check x
   unless commonApplication xs do throwError "no common constant-headed application"
   generalize xs #[] fun body holes => do
@@ -84,8 +83,8 @@ def propose (xs : Array Expr) : MetaM Proposal := do
     let value ← normalizeLiterals (← mkLambdaFVars cs partialValue)
     let type ← normalizeLiterals (← inferType value)
     if value.hasFVar || type.hasFVar || value.hasMVar || type.hasMVar ||
-        value.hasLevelParam || type.hasLevelParam then
-      throwError "proposal is not a closed monomorphic declaration"
+        !(collectLevelParams (collectLevelParams {} value) type).params.all levels.contains then
+      throwError "proposal is not closed in the supplied context"
     check value
     check type
     let arguments := xs.mapIdx fun i _ => cs ++ holes.map (fun h => h.samples[i]!)
