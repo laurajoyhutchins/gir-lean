@@ -40,6 +40,21 @@ theorem storedExponentsSatisfy_insert {P : Exponent → Prop} (e : Exponent) (c 
       · exact hf
       · exact ih hr t ht
 
+/-- Conditional insertion preserves any stored-support predicate, requiring
+the predicate only of terms actually inserted. -/
+theorem storedExponentsSatisfy_fold_insert_if {P : Exponent → Prop}
+    (xs : List α) (ok : α → Bool) (e : α → Exponent) (c : α → Int)
+    (p : Poly) (hp : StoredExponentsSatisfy P p)
+    (h : ∀ t ∈ xs, ok t = true → P (e t)) :
+    StoredExponentsSatisfy P
+      (xs.foldl (fun a t => if ok t then insertTerm (e t) (c t) a else a) p) := by
+  apply GIR.foldl_preserves (StoredExponentsSatisfy P) _ xs p hp
+  intro a t ht ha
+  split
+  · rename_i hok
+    exact storedExponentsSatisfy_insert _ _ _ (h t ht hok) ha
+  · exact ha
+
 theorem storedExponentsSatisfy_add {P : Exponent → Prop} (p q : Poly)
     (hp : StoredExponentsSatisfy P p) (hq : StoredExponentsSatisfy P q) : StoredExponentsSatisfy P (add p q) := by
   unfold add
@@ -155,23 +170,35 @@ theorem degreeBounds_owner_exists {w a cap lo : Nat} {p : Poly}
     (by simpa [hd.1] using hd.2.1)
   exact ⟨i,hi,by simpa [hd.1] using hil,hic⟩
 
+/-- A coordinate above the cutoff cannot own a stored occurrence. -/
+theorem owner_ne_of_lower {e : Exponent} {a lo cap : Nat}
+    (hl : lo ≤ e[a]!) (hc : cap < lo) : owner cap e ≠ some a := by
+  intro ho
+  have hu := (owner_eq_some_implies_firstEligible cap e a ho).2.1
+  omega
+
+/-- Ownership exclusion needs neither a width nor a total-degree bound. -/
+theorem ownerFilter_eq_nil_of_lower {a lo cap : Nat} {p : Poly}
+    (hp : ∀ t ∈ p, lo ≤ t.1[a]!) (hc : cap < lo) :
+    p.filter (fun (e,_) => owner cap e == some a) = [] := by
+  apply List.filter_eq_nil_iff.mpr
+  intro t ht
+  simp [owner_ne_of_lower (hp t ht) hc]
+
 /-- Structural exclusion: no stored exponent can be owned by this axis
 when its coordinate lower bound exceeds the inclusive cutoff. -/
 theorem owner_ne_of_axisDegree_gt_cap {w a hi lo cap : Nat} {p : Poly}
     (hp : DegreeBounds w a hi lo p) (ha : a < w) (hc : cap < lo) :
-    ∀ t ∈ p, owner cap t.1 ≠ some a := by
-  intro t ht ho
-  have hl := (hp t ht).2.2 ha
-  have hu := (owner_eq_some_implies_firstEligible cap t.1 a ho).2.1
-  omega
+    ∀ t ∈ p, owner cap t.1 ≠ some a :=
+  fun t ht => owner_ne_of_lower ((hp t ht).2.2 ha) hc
 
 theorem ownerFilter_eq_nil_of_axisDegree_gt_cap {w a hi lo cap : Nat} {p : Poly}
     (hp : DegreeBounds w a hi lo p) (ha : a < w) (hc : cap < lo) :
-    p.filter (fun (e,_) => owner cap e == some a) = [] := by
-  apply List.filter_eq_nil_iff.mpr
-  intro t ht
-  simp [owner_ne_of_axisDegree_gt_cap hp ha hc t ht]
+    p.filter (fun (e,_) => owner cap e == some a) = [] :=
+  ownerFilter_eq_nil_of_lower (fun t ht => (hp t ht).2.2 ha) hc
 
+#print axioms storedExponentsSatisfy_fold_insert_if
+#print axioms ownerFilter_eq_nil_of_lower
 #print axioms degreeBounds_fold_add_if
 #print axioms degreeBounds_sumPolys
 #print axioms degreeBounds_owner_exists
