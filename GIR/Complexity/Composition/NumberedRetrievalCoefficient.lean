@@ -1,25 +1,25 @@
 import GIR.Complexity.Geography.PolyTRetrievalCoefficient
-import GIR.Complexity.Composition.NumberedWitnessDerived
+import GIR.Complexity.Composition.PolyTWitnessDerived
 
 /-! Data-valued ports of the existing certified operations. Original algorithm and resource proofs are retained. -/
 namespace GIR.Complexity.PolyTRetrievalCoefficient
 open Groundwork GIR.RobustRetrieval
-open NumberedPolyTWitness
+open PolyTWitness
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 def missStep_numbered :
-    NumberedPolyTWitness (fun p : MissState × Bool => missStep p.1 p.2) := by
+    PolyTWitness (fun p : MissState × Bool => missStep p.1 p.2) := by
   unfold missStep
   numbered_fun
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-def miss_numbered : NumberedPolyTWitness (fun p : Masks => miss p.1 p.2) := by
-  let h : NumberedPolyTWitness (fun p : Masks => p.1.foldl missStep (p.2,0)) := by
-    refine NumberedPolyTWitness.foldlAddBound (g := fun (_ : Masks) a b => missStep a b)
+def miss_numbered : PolyTWitness (fun p : Masks => miss p.1 p.2) := by
+  let h : PolyTWitness (fun p : Masks => p.1.foldl missStep (p.2,0)) := by
+    refine PolyTWitness.foldlAddBound (g := fun (_ : Masks) a b => missStep a b)
       (by numbered_fun) (by numbered_fun) ?_ ⟨fun _ => 3, PBWitness.const 3, ?_⟩
-    · exact NumberedPolyTWitness.comp (g := fun p : Masks × MissState × Bool => p.2)
+    · exact PolyTWitness.comp (g := fun p : Masks × MissState × Bool => p.2)
         missStep_numbered (by numbered_fun)
     · intro p a b _
       rcases a with ⟨t,n⟩
@@ -31,38 +31,38 @@ def miss_numbered : NumberedPolyTWitness (fun p : Masks => miss p.1 p.2) := by
       change len (t.tail,n + if b && !(t.headD true) then 1 else 0) ≤ len (t,n)+3
       rw [len_pair, len_pair]
       omega
-  exact (NumberedPolyTWitness.snd h).congr fun p => by rw [missFold_eq, Nat.zero_add]
+  exact (PolyTWitness.snd h).congr fun p => by rw [missFold_eq, Nat.zero_add]
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-def distance_numbered : NumberedPolyTWitness distance :=
-  NumberedPolyTWitness.comp (g := fun p : Input => (p.1,p.2.1)) miss_numbered (by numbered_fun)
+def distance_numbered : PolyTWitness distance :=
+  PolyTWitness.comp (g := fun p : Input => (p.1,p.2.1)) miss_numbered (by numbered_fun)
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-def top_numbered : NumberedPolyTWitness top := by
+def top_numbered : PolyTWitness top := by
   unfold top
-  exact NumberedPolyTWitness.sub distance_numbered (NumberedPolyTWitness.const 1)
+  exact PolyTWitness.sub distance_numbered (PolyTWitness.const 1)
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 def boundedStats_numbered :
-    NumberedPolyTWitness (fun p : Input => statsRun (top p) (min p.2.2 p.1.length)) := by
-  let hr : NumberedPolyTWitness (fun p : Input => List.range (min p.2.2 p.1.length)) :=
-    NumberedPolyTWitness.range (NumberedPolyTWitness.unary_min_length (by numbered_fun) (by numbered_fun))
-  let hn : NumberedPolyTWitness (fun p : Input × (Nat × Nat) × Nat => top p.1) :=
-    NumberedPolyTWitness.comp (g := fun p : Input × (Nat × Nat) × Nat => p.1)
+    PolyTWitness (fun p : Input => statsRun (top p) (min p.2.2 p.1.length)) := by
+  let hr : PolyTWitness (fun p : Input => List.range (min p.2.2 p.1.length)) :=
+    PolyTWitness.range (PolyTWitness.unary_min_length (by numbered_fun) (by numbered_fun))
+  let hn : PolyTWitness (fun p : Input × (Nat × Nat) × Nat => top p.1) :=
+    PolyTWitness.comp (g := fun p : Input × (Nat × Nat) × Nat => p.1)
       top_numbered (by numbered_fun)
-  let hstep : NumberedPolyTWitness (fun p : Input × (Nat × Nat) × Nat =>
+  let hstep : PolyTWitness (fun p : Input × (Nat × Nat) × Nat =>
       statsStep (top p.1) p.2.1 p.2.2) := by
-    let h : NumberedPolyTWitness (fun p : Nat × (Nat × Nat) × Nat => statsStep p.1 p.2.1 p.2.2) := by
+    let h : PolyTWitness (fun p : Nat × (Nat × Nat) × Nat => statsStep p.1 p.2.1 p.2.2) := by
       unfold statsStep
       numbered_fun
-    exact NumberedPolyTWitness.comp (g := fun p : Input × (Nat × Nat) × Nat => (top p.1,p.2))
-      h (NumberedPolyTWitness.prodMk hn (by numbered_fun))
-  let hf : NumberedPolyTWitness (fun p : Input =>
+    exact PolyTWitness.comp (g := fun p : Input × (Nat × Nat) × Nat => (top p.1,p.2))
+      h (PolyTWitness.prodMk hn (by numbered_fun))
+  let hf : PolyTWitness (fun p : Input =>
       (List.range (min p.2.2 p.1.length)).foldl (statsStep (top p)) (1,1)) := by
-    refine NumberedPolyTWitness.foldlBound hr (NumberedPolyTWitness.const (1,1)) hstep
+    refine PolyTWitness.foldlBound hr (PolyTWitness.const (1,1)) hstep
       ⟨fun n => 6*n+14, ((PBWitness.const 6).mul PBWitness.id').add (PBWitness.const 14), ?_⟩
     intro p k
     rw [List.take_range, statsFold_eq]
@@ -96,26 +96,26 @@ def boundedStats_numbered :
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 def coefficient_numbered :
-    NumberedPolyTWitness (fun p : Input => GIR.Linear.coefficient p.1 p.2.1 p.2.2) := by
-  let hmag : NumberedPolyTWitness (fun p : Input =>
+    PolyTWitness (fun p : Input => GIR.Linear.coefficient p.1 p.2.1 p.2.2) := by
+  let hmag : PolyTWitness (fun p : Input =>
       ((statsRun (top p) (min p.2.2 p.1.length)).1 : Int)) :=
-    NumberedPolyTWitness.natCast (NumberedPolyTWitness.fst boundedStats_numbered)
-  let hsign : NumberedPolyTWitness (fun p : Input =>
+    PolyTWitness.natCast (PolyTWitness.fst boundedStats_numbered)
+  let hsign : PolyTWitness (fun p : Input =>
       GIR.Linear.tailSign p.2.2
         ((statsRun (top p) (min p.2.2 p.1.length)).1 : Int)) := by
-    let h : NumberedPolyTWitness (fun p : Nat × Int => GIR.Linear.tailSign p.1 p.2) := by
+    let h : PolyTWitness (fun p : Nat × Int => GIR.Linear.tailSign p.1 p.2) := by
       unfold GIR.Linear.tailSign
       numbered_fun
-    exact NumberedPolyTWitness.comp (g := fun p : Input =>
+    exact PolyTWitness.comp (g := fun p : Input =>
       (p.2.2,((statsRun (top p) (min p.2.2 p.1.length)).1 : Int)))
-      h (NumberedPolyTWitness.prodMk (by numbered_fun) hmag)
-  let hg : NumberedPolyTWitness (fun p : Input => decide
+      h (PolyTWitness.prodMk (by numbered_fun) hmag)
+  let hg : PolyTWitness (fun p : Input => decide
       (p.1.length = p.2.1.length ∧ p.2.2 < distance p)) := by
-    let hd : NumberedPolyTWitness (fun p : Input => decide (p.2.2 < distance p)) :=
-      NumberedPolyTWitness.decide_lt (by numbered_fun) distance_numbered
-    let hl : NumberedPolyTWitness (fun p : Input => decide (p.1.length = p.2.1.length)) := by numbered_fun
-    exact (NumberedPolyTWitness.and' hl hd).congr fun p => by simp
-  refine (NumberedPolyTWitness.cond' hg hsign (NumberedPolyTWitness.const (0 : Int))).congr fun p => ?_
+    let hd : PolyTWitness (fun p : Input => decide (p.2.2 < distance p)) :=
+      PolyTWitness.decide_lt (by numbered_fun) distance_numbered
+    let hl : PolyTWitness (fun p : Input => decide (p.1.length = p.2.1.length)) := by numbered_fun
+    exact (PolyTWitness.and' hl hd).congr fun p => by simp
+  refine (PolyTWitness.cond' hg hsign (PolyTWitness.const (0 : Int))).congr fun p => ?_
   by_cases hl : p.1.length = p.2.1.length
   · by_cases hd : p.2.2 < distance p
     · have hm : p.2.2 ≤ p.1.length := by
