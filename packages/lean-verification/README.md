@@ -418,8 +418,15 @@ declaration. A null proposal does not establish optimality. For example,
 `(width n).length` may simplify to `n` when `width` is a first-party
 alias for `List.replicate n ()`.
 
-This pass does not yet specialize arbitrary callers or certify indexing,
-support or aggregate observations. Let substitution can change sharing;
+The pass also specializes bounded chains of first-party calls that reach a
+recognized observer, reducing known constructor projections and exposing
+parameter records only along those projections. Other calls are not
+unfolded by this pass. Expansion is limited to eight steps along a path
+and 20,000 visited expression nodes (exhaustion produces no proposal);
+observer reachability uses a bounded declaration-reference walk. The
+existing list-lemma simplifier and whole-declaration kernel equality check
+remain the acceptance boundary. It does not certify indexing, support or
+aggregate observations. Let substitution can change sharing;
 the equality check certifies semantics, not resource improvement. A mixed
 use of a list can retain its materialization, and machine witness synthesis
 and resource comparison remain necessary before adoption.
