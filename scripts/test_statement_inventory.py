@@ -157,6 +157,67 @@ def polySecond.{v} (β : Type v) (b : β) := b
                              "not-verified")
             self.assertNotIn("estimatedBodyNodeSavings", accepted)
 
+    def test_demand_discovery_and_checked_sink(self):
+        from lean_verification.inspection import render as render_shared
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            sources = {
+                "DemandProducer": """def width (n : Nat) := List.replicate n ()
+def threshold (n : Nat) := 3 ^ n
+""",
+                "DemandConsumer": """import DemandProducer
+namespace Probe
+def begin (p : Nat × List Unit) : Nat := if p.1 < 10 then 0 else p.2.length
+def prep (n : Nat) := begin (n, width n)
+def direct (n : Nat) := n < threshold n
+def zeros (xs : List Unit) : List Nat := xs.map (fun _ => 0)
+def keys (n : Nat) := (List.range n).filter (fun x => x < 3)
+def sink (n : Nat) : Nat := let w := width n; if n < 10 then 0 else w.length
+def both (n : Nat) : Nat := let w := width n; if n < 10 then w.length else w.length + 1
+def condUse (n : Nat) : Nat := let w := width n; if w.isEmpty then 0 else w.length
+def generic {α : Type} (b : Bool) (f : Unit → α) (a : α) : α := let x := f (); if b then x else a
+end Probe
+""",
+            }
+            env = dict(os.environ, LEAN_PATH=str(root))
+            for module, source in sources.items():
+                (root / (module + ".lean")).write_text(source, encoding="utf-8")
+                subprocess.run(["lean", "-o", module + ".olean", module + ".lean"],
+                               cwd=root, env=env, check=True, capture_output=True, text=True)
+            entry = root / "Discover.lean"
+
+            def collect(targets=()):
+                entry.write_text(render_shared("demand", list(sources), list(sources),
+                                               targets=targets), encoding="utf-8")
+                result = subprocess.run(["lean", "-DwarningAsError=true", entry.name],
+                                        cwd=root, env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                header, *rows = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
+                self.assertEqual(header["kind"], "demand-report")
+                self.assertTrue(header["advisory"])
+                self.assertEqual(header["candidateDeclarations"], len(rows))
+                return header, {row["name"]: row for row in rows}
+
+            header, rows = collect()
+            self.assertEqual((header, rows), collect())
+            for name, kind in (("width", "replication"), ("Probe.zeros", "constant-map"),
+                               ("Probe.direct", "bounded-comparison"), ("Probe.keys", "filtered-materialization"),
+                               ("Probe.prep", "branch-argument-materialization")):
+                self.assertIn(kind, [f["kind"] for f in rows[name]["findings"]])
+            for name in ("Probe.sink", "Probe.generic"):
+                self.assertEqual(rows[name]["sunkLets"], 1)
+                self.assertEqual(rows[name]["proposal"]["status"], "kernel-checked")
+            for name in ("Probe.both", "Probe.condUse"):
+                self.assertEqual(rows[name]["sunkLets"], 0)
+                self.assertIsNone(rows[name]["proposal"])
+            target_header, target_rows = collect(("DemandConsumer",))
+            self.assertEqual(target_header["targets"], ["DemandConsumer"])
+            self.assertNotIn("width", target_rows)
+            self.assertEqual(target_rows["Probe.prep"], rows["Probe.prep"])
+            self.assertEqual(target_rows["Probe.direct"], rows["Probe.direct"])
+            with self.assertRaises(ValueError):
+                render_shared("demand", list(sources), list(sources), targets=("Missing",))
+
 
 if __name__ == "__main__":
     unittest.main()
