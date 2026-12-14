@@ -179,9 +179,8 @@ theorem polyEq_add_mul (p q r : Poly) :
 
 private theorem zip_add_comm (e f : Exponent) :
     List.zipWith (·+·) e f = List.zipWith (·+·) f e := by
-  induction e generalizing f with
-  | nil => cases f <;> rfl
-  | cons a e ih => cases f <;> simp [ih,Nat.add_comm]
+  rw [List.zipWith_comm]
+  simp only [Nat.add_comm]
 
 private theorem zip_add_assoc (e f h : Exponent) :
     List.zipWith (·+·) (List.zipWith (·+·) e f) h =
