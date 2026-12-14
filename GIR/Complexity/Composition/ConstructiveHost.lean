@@ -102,8 +102,8 @@ theorem resources_poly {M : Stepped Word Word} (w : Witness M) :
   have pK : PB K := (((PB.const 3).mul pL).add (PB.const 3)).add (O.polynomial.toPB.comp pL)
   have pI := I.polynomial.toPB.comp (((PB.const 3).mul PB.id').add (PB.const 2))
   have pR := R.polynomial.toPB.comp pL
-  exact ⟨(((((PB.const 4).mul PB.id').add (PB.const 3)).add
-    (pI.add pK)).add (PB.const 1)).add pR |>.add (PB.const 1),
+  have pA := (((PB.const 4).mul PB.id').add (PB.const 3)).add (pI.add pK)
+  exact ⟨((pA.add (PB.const 1)).add pR).add (PB.const 1),
     (PB.const 1).add ((Step.polynomial.toPB.comp pL).add pK),pR⟩
 
 /-- A directly evaluable bound for the supplied host, with separate fixed,
@@ -181,7 +181,7 @@ theorem host_within_derived {M : Stepped Word Word} (w : Witness M)
   · change 4*x.length+3 + (tI (len x) + (3*len (M.init x)+3+tO (len (M.init x)))) +
       (T * G n + 1) + tR (len s') + 1 ≤
       (4*n+3+(tI (3*n+2)+K n)+1+tR (L n)+1)+T*G n
-    dsimp [K,n] at *
+    dsimp [K,n] at ⊢
     omega
   · have hs := hlenR s'
     rw [hout] at hs
@@ -224,6 +224,8 @@ theorem program_within_derived {M : Stepped Word Word} (w : Witness M)
   rw [WordOutput.digits_some] at ho
   apply LabelCode.program_halts
   apply (hr.seq ho).mono
+  change w.resources.hostTime T (x.length+S) + (4*(wd (some b)).length+2) ≤
+    w.resources.programTime T (x.length+S)
   unfold HostResources.programTime
   omega
 
