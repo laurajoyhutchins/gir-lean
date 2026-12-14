@@ -74,6 +74,103 @@ private theorem orbit_size {τ : Type} [HasSize τ] {next : τ → Option τ}
       simp only [Option.elim_some,List.length_cons,Nat.mul_succ]
       omega
 
+/-- A predicate preserved by the actual successor holds throughout
+the proof-side orbit, without charging the orbit length as storage. -/
+private theorem orbit_invariant {τ : Type} {next : τ → Option τ}
+    {o : Option τ} {xs : List τ} (ho : Orbit next o xs) (P : τ → Prop)
+    (hnext : ∀ c d, next c = some d → P c → P d)
+    (hstart : ∀ c, o = some c → P c) : ∀ c ∈ xs, P c := by
+  induction ho with
+  | nil => simp
+  | @cons a as h ih =>
+    intro c hc
+    have ha : P a := hstart a rfl
+    rcases List.mem_cons.mp hc with rfl | hc
+    · exact ha
+    · exact ih (fun d hd => hnext a d hd ha) c hc
+
+/-- Remaining depth plus path length is conserved. Remaining budget
+plus the number of selected true bits is also conserved. -/
+def MaskInvariant (n cap : Nat) (c : MaskControl) : Prop :=
+  c.1+c.2.2.1.length = n ∧ c.2.1+c.2.2.1.count true = cap
+
+private theorem maskInvariant_next (n cap : Nat) (c : MaskControl)
+    (h : MaskInvariant n cap c) : MaskInvariant n cap (maskControlNext c) := by
+  rw [← maskNext_eq]
+  rcases c with ⟨r,k,p,d,l⟩
+  unfold MaskInvariant at h ⊢
+  cases d <;> cases r <;> cases k <;> cases p with
+  | nil => simp [maskNext] at h ⊢ <;> omega
+  | cons b bs => cases b <;> simp [maskNext,List.count_cons] at h ⊢ <;> omega
+
+/-- A depth-dependent, not visit-dependent, encoded control allowance. -/
+def maskCursorBound (n cap : Nat) : Nat :=
+  size n + size cap + 2*n+3
+
+private theorem maskInvariant_size (n cap : Nat) (c : MaskControl)
+    (h : MaskInvariant n cap c) : size c ≤ maskCursorBound n cap := by
+  rcases c with ⟨r,k,p,d,l⟩
+  change r+p.length = n ∧ k+p.count true = cap at h
+  have hr := size_nat_mono (show r ≤ n by omega)
+  have hk := size_nat_mono (show k ≤ cap by omega)
+  have hp := EncodedSize.size_mask p
+  unfold maskCursorBound
+  simp only [size_prod,size_bool]
+  omega
+
+/-- A mixed-radix cursor splits its input into remaining and consumed
+radices; a consumed radix is represented as budget + digit + one. -/
+def ChoiceInvariant (ds : List Nat) (c : ChoiceControl) : Prop :=
+  c.1.length+c.2.1.length = ds.length ∧
+  c.2.1.length = c.2.2.1.length ∧
+  c.1.sum+c.2.1.sum+c.2.2.1.sum+c.2.1.length = ds.sum
+
+private theorem choiceInvariant_next (ds : List Nat) (c : ChoiceControl)
+    (h : ChoiceInvariant ds c) : ChoiceInvariant ds (choiceControlNext c) := by
+  rw [← choiceNext_eq]
+  rcases c with ⟨rs,bs,vs,d,l⟩
+  unfold ChoiceInvariant at h ⊢
+  cases d with
+  | true =>
+    cases rs with
+    | nil => simpa [choiceNext] using h
+    | cons r rs =>
+      cases r <;> simp [choiceNext,List.sum_cons] at h ⊢ <;> omega
+  | false =>
+    cases bs with
+    | nil => simpa [choiceNext] using h
+    | cons b bs =>
+      cases vs with
+      | nil => simpa [choiceNext] using h
+      | cons v vs =>
+        cases b <;> simp [choiceNext,List.sum_cons] at h ⊢ <;> omega
+
+private theorem size_nat_list_sum (ds : List Nat) :
+    size ds ≤ ds.sum+2*ds.length+1 := by
+  induction ds with
+  | nil => simp [size_list]
+  | cons a as ih =>
+    have h := EncodedSize.size_nat_value a
+    rw [size_cons,List.sum_cons,List.length_cons]
+    omega
+
+/-- A conservative numeric-radix allowance independent of leaf count.
+A later refinement can replace the numeric sum by encoded radix widths. -/
+def choiceCursorBound (ds : List Nat) : Nat :=
+  ds.sum+4*ds.length+5
+
+private theorem choiceInvariant_size (ds : List Nat) (c : ChoiceControl)
+    (h : ChoiceInvariant ds c) : size c ≤ choiceCursorBound ds := by
+  rcases c with ⟨rs,bs,vs,d,l⟩
+  change rs.length+bs.length = ds.length ∧ bs.length = vs.length ∧
+    rs.sum+bs.sum+vs.sum+bs.length = ds.sum at h
+  have hr := size_nat_list_sum rs
+  have hb := size_nat_list_sum bs
+  have hv := size_nat_list_sum vs
+  unfold choiceCursorBound
+  simp only [size_prod,size_bool]
+  omega
+
 def maskStart (n cap : Nat) : Option MaskControl := some (n,cap,[],true,true)
 def maskNextOption (c : MaskControl) : Option MaskControl := cursorStart maskControlLive (maskControlNext c)
 def maskPayload (c : MaskControl) : Option Mask :=
@@ -143,6 +240,38 @@ theorem choice_orbit (ds : List Nat) : ∃ xs : List ChoiceControl,
   · cases hc
     exact choiceNext_size c
   · contradiction
+
+theorem mask_orbit_cursor_bound (n cap : Nat) {xs : List MaskControl}
+    (ho : Orbit maskNextOption (maskStart n cap) xs) :
+    ∀ c ∈ xs, size c ≤ maskCursorBound n cap := by
+  have h := orbit_invariant ho (MaskInvariant n cap)
+    (fun c d hd hc => by
+      unfold maskNextOption cursorStart at hd
+      split at hd
+      · cases hd
+        exact maskInvariant_next n cap c hc
+      · contradiction)
+    (fun c hc => by
+      unfold maskStart at hc
+      cases hc
+      simp [MaskInvariant])
+  exact fun c hc => maskInvariant_size n cap c (h c hc)
+
+theorem choice_orbit_cursor_bound (ds : List Nat) {xs : List ChoiceControl}
+    (ho : Orbit choiceNextOption (choiceStart ds) xs) :
+    ∀ c ∈ xs, size c ≤ choiceCursorBound ds := by
+  have h := orbit_invariant ho (ChoiceInvariant ds)
+    (fun c d hd hc => by
+      unfold choiceNextOption cursorStart at hd
+      split at hd
+      · cases hd
+        exact choiceInvariant_next ds c hc
+      · contradiction)
+    (fun c hc => by
+      unfold choiceStart at hc
+      cases hc
+      simp [ChoiceInvariant])
+  exact fun c hc => choiceInvariant_size ds c (h c hc)
 
 variable {α β τ γ : Type}
 
@@ -283,6 +412,8 @@ theorem advice_runs_log [HasSize α] (radices : α → List Nat) (build : α →
   simp only [List.reverse_nil,List.nil_append]
   exact hr.mono le_rfl (by omega)
 
+#print axioms mask_orbit_cursor_bound
+#print axioms choice_orbit_cursor_bound
 #print axioms mask_orbit
 #print axioms choice_orbit
 #print axioms masks_runs
