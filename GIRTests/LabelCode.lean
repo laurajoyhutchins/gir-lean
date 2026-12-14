@@ -111,4 +111,18 @@ example (x : Word) (T S : Nat) (h : echo.Runs x T S x) :
         (initList echoProgram.toFinTM2 x) t (haltList echoProgram.toFinTM2 x) :=
   GIR.Complexity.HostRoundSpace.program_peak echoWitness x T S x h
 
+-- Numbering is now owned by the underlying fragment. Compare the ordinary
+-- compiler with the independently constructed numbered witness.
+private def ordinaryPair : PolyTWitness (fun x : Bool => (x, true)) :=
+  PolyTWitness.prodMk PolyTWitness.id' (PolyTWitness.const true)
+
+private def numberedPair : NumberedPolyTWitness (fun x : Bool => (x, true)) :=
+  NumberedPolyTWitness.prodMk NumberedPolyTWitness.id' (NumberedPolyTWitness.const true)
+
+#guard (ordinaryPair.deferred.numbering ()).map (fun c => c.count) ==
+  some numberedPair.labels.count
+
+#guard (PolyTWitness.id' (α := Bool)).deferred.numbering () |>.isSome
+#guard !(DeferredFrag.ofFrag (pushW [])).numbering () |>.isSome
+
 end GIRTests.LabelCode
