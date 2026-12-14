@@ -170,6 +170,25 @@ recheck(root, root / ".lake/build/lib/lean", p["modules"], [], root,
             self.assertIn("empty local Lake build directory", warm_benchmark["error"])
             self.assertFalse(warm_benchmark["acceptance_evidence"])
 
+            # A new tracked source snapshot cannot borrow the old transaction,
+            # even when its objects are still unchanged and kernel-checkable.
+            write("Example/Other.lean", "theorem other_identity : 4 = 4 := rfl\n")
+            commit()
+            stale = run(sys.executable, "-c", """
+import json
+from pathlib import Path
+from lean_verification.compiled import recheck
+from lean_verification.input_manifest import InputManifest
+root = Path.cwd()
+manifest = InputManifest.capture(root)
+p = json.loads((root / ".lake/full/compiled-kernel-benchmark.json").read_text())
+recheck(root, root / ".lake/build/lib/lean", p["modules"], [], root,
+        validate_inputs=manifest.validate_current,
+        build_provenance=p["cold_build_transaction"], manifest=manifest)
+""", env=installed_env, check=False)
+            self.assertNotEqual(stale.returncode, 0)
+            self.assertIn("verification inputs differ from cold build transaction", stale.stdout)
+
             # Unsafe declarations must fail the experimental coverage gate.
             write("Example/Other.lean", "unsafe def unchecked : Nat := 3\ntheorem other_identity : 3 = 3 := rfl\n")
             commit()
