@@ -77,6 +77,7 @@ def migrate_module(source, names, run, report=emit):
         if "error" in row:
             report(name, "skipped", row["error"])
     current = source
+    checked_current = source
     # Descending offsets keep earlier unedited ranges valid.
     for row in sorted((r for r in rows.values() if "error" not in r),
                       key=lambda r: r["start"], reverse=True):
@@ -91,7 +92,8 @@ def migrate_module(source, names, run, report=emit):
             report(name, "skipped", "preserve comments inside declaration")
             continue
         checked = b"checked_witness% (" + new + b") (" + old + b")"
-        ok, log = run(current[:a] + checked + current[b:])
+        checked_proposal = checked_current[:a] + checked + checked_current[b:]
+        ok, log = run(checked_proposal)
         if not ok:
             report(name, "rejected", log[-4000:])
             continue
@@ -101,6 +103,7 @@ def migrate_module(source, names, run, report=emit):
             report(name, "rejected", log[-4000:])
             continue
         current = proposed
+        checked_current = checked_proposal
         report(name, "proposed", "source-local kernel equality and clean module re-elaboration")
     return current
 
