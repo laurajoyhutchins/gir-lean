@@ -46,3 +46,23 @@ the encoded counter, with the named admitted-terminal domain and original
 model count. The actual leaf, prepared counter, and sparsified counter
 are named `geographicLeaf`, `preparedCounter`, and `sparsifiedCounter`.
 Their computation and compiler certificates are unchanged apart from names.
+
+
+## Reusing machine witnesses during elaboration
+
+`numbered_fun` composes certified closures over elaborated expressions.
+Mark a closed monomorphic `NumberedPolyTWitness` definition with
+`@[numbered_witness]` to make its existing machine and label code available
+to the tactic in the defining module and its importers. Local witnesses
+are also available. For an application `f (g x)`, the tactic reuses an
+exact certificate for `f` and recursively synthesizes the certificate
+for `g` before attempting to unfold `f`. No new representation or
+propositional witness is introduced.
+
+The eta/gamma data compilers are initial migration examples. Their
+regressions compare the generated data-valued witnesses with the
+previous explicit compositions, not merely the resulting propositions.
+The current registry is intentionally monomorphic; general recursive
+functions, unregistered primitives and fold resource bounds still
+require explicit certified rules. The tactic is not Lean's native
+executable compiler and does not infer arbitrary time or space bounds.
