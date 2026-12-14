@@ -1,0 +1,164 @@
+/-! Advisory demand discovery and a kernel-checked let-sinking proposal.
+Appended to the shared elaborated environment inspector. -/
+namespace GIRInspect
+open Lean Meta
+
+private def branchArgs? (e : Expr) : Option (Expr × Array Expr) := do
+  let e := e.consumeMData
+  let f := e.getAppFn
+  let .const n _ := f | none
+  let args := e.getAppArgs
+  if (n == ``ite && args.size == 5) || (n == ``cond && args.size == 4) then
+    some (f, args)
+  else none
+
+/-- Only sink a let when the condition, result type, decision procedure and
+other branch do not refer to its bound variable. Substitution shifts outer
+indices as necessary; no dependent branch is silently coerced. -/
+private def sinkLet (n : Name) (t v b : Expr) (nd : Bool) : Option Expr := do
+  let (f, args) ← branchArgs? b
+  let i := args.size - 2
+  let j := args.size - 1
+  let left := args[i]!.hasLooseBVar 0
+  let right := args[j]!.hasLooseBVar 0
+  if left == right || (args.extract 0 i).any (fun a => a.hasLooseBVar 0) then none
+  else
+    let k := if left then i else j
+    some (mkAppN f ((args.map (fun a => a.instantiate1 v)).set! k
+      (.letE n t v args[k]! nd)))
+
+private partial def sinkLets (e : Expr) : Expr × Nat :=
+  match e with
+  | .letE n t v b nd =>
+    let (v, a) := sinkLets v
+    let (b, c) := sinkLets b
+    match sinkLet n t v b nd with
+    | some r => (r, a+c+1)
+    | none => (.letE n t v b nd, a+c)
+  | .app f a =>
+    let (f, i) := sinkLets f
+    let (a, j) := sinkLets a
+    (.app f a, i+j)
+  | .lam n t b bi =>
+    let (b, i) := sinkLets b
+    (.lam n t b bi, i)
+  | .mdata d b =>
+    let (b, i) := sinkLets b
+    (.mdata d b, i)
+  | .proj n i b =>
+    let (b, j) := sinkLets b
+    (.proj n i b, j)
+  | _ => (e, 0)
+
+private partial def stripLambdas (e : Expr) : Expr :=
+  match e.consumeMData with
+  | .lam _ _ b _ => stripLambdas b
+  | e => e
+
+private def scopedRefs (env : Environment) (scope : Std.HashSet Name)
+    (fuel : Nat) (e : Expr) : Array Name := Id.run do
+  let mut seen : Std.HashSet Name := {}
+  let mut frontier := e.getUsedConstants
+  for depth in [:fuel+1] do
+    let mut next := #[]
+    for n in frontier do
+      unless seen.contains n do
+        seen := seen.insert n
+        if depth < fuel && scope.contains n then
+          if let some (.defnInfo d) := env.find? n then
+            next := next ++ d.value.getUsedConstants
+    frontier := next
+  return seen.toArray.qsort Name.lt
+
+private def expensive (ns : Array Name) : Bool :=
+  ns.any (fun n => n == ``List.replicate || n == ``List.map || n == ``List.range ||
+    n == ``HPow.hPow || n == ``Nat.pow)
+
+private partial def inspectDemand (env : Environment) (scope : Std.HashSet Name)
+    (e : Expr) : Array Json := Id.run do
+  let mut findings := #[]
+  if let some (_, args) := branchArgs? e then
+    let refs (a : Expr) := scopedRefs env scope 3 a |>.filter scope.contains |>.map Name.toString
+    findings := findings.push (Json.mkObj [
+      ("kind", toJson "branch-dependencies"), ("condition", toJson (refs args[1]!)),
+      ("then", toJson (refs args[args.size-2]!)), ("else", toJson (refs args[args.size-1]!))])
+  match e with
+  | .app .. =>
+    let args := e.getAppArgs
+    if let .const n _ := e.getAppFn then
+      if n == ``List.replicate && args.size == 3 then
+        findings := findings.push (Json.mkObj [("kind", toJson "replication")])
+      if n == ``List.map && args.size == 4 then
+        if let .lam _ _ b _ := args[2]!.consumeMData then
+          unless b.hasLooseBVar 0 do
+            findings := findings.push (Json.mkObj [("kind", toJson "constant-map")])
+      if n == ``LT.lt || n == ``LE.le || n == ``Nat.blt then
+        if args.any (fun a => expensive (scopedRefs env scope 3 a)) then
+          findings := findings.push (Json.mkObj [("kind", toJson "bounded-comparison")])
+      if n == ``List.filter && args.size == 3 then
+        if expensive (scopedRefs env scope 3 args[2]!) then
+          findings := findings.push (Json.mkObj [("kind", toJson "filtered-materialization")])
+      if scope.contains n then
+        if let some (.defnInfo d) := env.find? n then
+          if (branchArgs? (stripLambdas d.value)).isSome &&
+              args.any (fun a => expensive (scopedRefs env scope 3 a)) then
+            findings := findings.push (Json.mkObj [("kind", toJson "branch-argument-materialization"),
+              ("callee", toJson n.toString)])
+    for a in args do
+      findings := findings ++ inspectDemand env scope a
+    if !e.getAppFn.isConst then
+      findings := findings ++ inspectDemand env scope e.getAppFn
+  | .letE _ _ v b _ => findings := findings ++ inspectDemand env scope v ++ inspectDemand env scope b
+  | .lam _ _ b _ | .mdata _ b | .proj _ _ b => findings := findings ++ inspectDemand env scope b
+  | _ => pure ()
+  return findings
+
+/-- Verify an equality in a disposable kernel environment, never by a
+pretty-printed or syntactic equality test. The proposal is not installed. -/
+private def checkSink (c : DefinitionVal) (v : Expr) : MetaM Json := do
+  let env ← getEnv
+  let name := `_demandProbe.sink
+  if env.contains name then throwError "demand probe name already exists"
+  let lhs := mkConst c.name (c.levelParams.map Level.param)
+  let type ← mkEq lhs v
+  let value ← mkEqRefl lhs
+  let .ok _ := env.addDeclCore 2000000 4096 (.thmDecl {
+    name, levelParams := c.levelParams, type, value }) none
+    | throwError "kernel rejected let-sinking equality"
+  return Json.mkObj [("status", toJson "kernel-checked"), ("value", toJson (← ppExpr v).pretty)]
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 4096 in
+def discoverDemand (modules : Array Name) (targets : Array Name := modules) : CommandElabM Unit := do
+  let env ← getEnv
+  for m in modules do
+    unless env.header.moduleNames.contains m do
+      throwError m!"Missing imported inspection module: {m}"
+  for m in targets do
+    unless modules.contains m do throwError m!"Demand target outside scope: {m}"
+  let names := (catalog modules env).qsort Name.lt
+  if names.isEmpty then throwError "No visible first-party declarations found"
+  let mut scope : Std.HashSet Name := {}
+  for n in names do scope := scope.insert n
+  let mut rows := #[]
+  for n in names do
+    unless internal targets env n do continue
+    let some (.defnInfo d) := env.find? n | continue
+    unless d.safety == .safe do continue
+    let fs := inspectDemand env scope d.value
+    let (v, count) := sinkLets d.value
+    if fs.isEmpty && count == 0 then continue
+    let proposal ← if count == 0 then pure Json.null else liftTermElabM do
+      try checkSink d v
+      catch ex => return Json.mkObj [("status", toJson "not-verified"),
+        ("reason", toJson (← ex.toMessageData.toString))]
+    let some m := owner env n | throwError m!"Missing owner: {n}"
+    rows := rows.push (Json.mkObj [("name", toJson n.toString), ("module", toJson m.toString),
+      ("findings", toJson fs), ("sunkLets", toJson count), ("proposal", proposal)])
+  IO.println (Json.mkObj [("kind", toJson "demand-report"), ("advisory", toJson true),
+    ("modules", toJson (modules.map Name.toString)), ("targets", toJson (targets.map Name.toString)),
+    ("visibleDeclarations", toJson names.size),
+    ("candidateDeclarations", toJson rows.size)]).compress
+  for row in rows do IO.println row.compress
+
+end GIRInspect
