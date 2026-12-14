@@ -35,4 +35,4 @@ import GIRTests.DeferredFragment
 import GIR.Complexity.Composition.ExecutionFinalInjection
 
 -- Conventional machine correspondence: downstream theorem, independently qualified.
-import GIR.Complexity.Composition.ConventionalTuringMachine
+import GIR.Complexity.Composition.BinaryTapeInterface
