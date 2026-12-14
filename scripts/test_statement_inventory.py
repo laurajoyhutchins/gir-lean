@@ -52,5 +52,63 @@ class StatementInventory(unittest.TestCase):
                                 for row in rows))
 
 
+    def test_consolidation_across_modules(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            sources = {
+                "External": "def externalCopy (n : Nat) := n + 1\n",
+                "First": """import External
+def first (n : Nat) := n + 1
+def left (n : Nat) := n + 2
+def wrapLeft (n : Nat) := first n
+theorem firstProof (n : Nat) : n = n := rfl
+def polyFirst.{u} (α : Type u) (a : α) := a
+""",
+                "Second": """import First
+def second (x : Nat) := x + 1
+def right (x : Nat) := x + 3
+def wrapRight (x : Nat) := second x
+theorem secondProof (x : Nat) : x = x := Eq.refl x
+def polySecond.{v} (β : Type v) (b : β) := b
+""",
+            }
+            env = dict(os.environ, LEAN_PATH=str(root))
+            for module, source in sources.items():
+                (root / (module + ".lean")).write_text(source, encoding="utf-8")
+                subprocess.run(["lean", "-o", module + ".olean", module + ".lean"],
+                               cwd=root, env=env, check=True, capture_output=True, text=True)
+            entry = root / "Discover.lean"
+            entry.write_text(render("consolidation", ["First", "Second"],
+                                    ["First", "Second"]), encoding="utf-8")
+            def collect():
+                result = subprocess.run(["lean", entry.name], cwd=root, env=env,
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                return [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
+            rows = collect()
+            self.assertEqual(rows, collect())
+            header, *groups = rows
+            self.assertEqual(header["kind"], "consolidation-report")
+            self.assertTrue(header["advisory"])
+            self.assertEqual(header["modules"], ["First", "Second"])
+            exact = [{m["name"] for m in g["members"]} for g in groups
+                     if g["kind"] == "structural-match"]
+            shapes = [{m["name"] for m in g["members"]} for g in groups
+                      if g["kind"] == "local-constant-shape"]
+            for pair in ({"first", "second"}, {"firstProof", "secondProof"},
+                         {"polyFirst", "polySecond"}):
+                self.assertTrue(any(pair <= group for group in exact), (pair, exact))
+            self.assertFalse(any({"left", "right"} <= group for group in exact))
+            self.assertFalse(any({"wrapLeft", "wrapRight"} <= group for group in exact))
+            self.assertTrue(any({"wrapLeft", "wrapRight"} <= group for group in shapes))
+            self.assertTrue(all(m["module"] in {"First", "Second"}
+                                for g in groups for m in g["members"]))
+            self.assertFalse(any(m["name"] == "externalCopy"
+                                 for g in groups for m in g["members"]))
+            first = next(m for g in groups if g["kind"] == "structural-match"
+                         for m in g["members"] if m["name"] == "first")
+            self.assertGreaterEqual(first["directUsersInScope"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
