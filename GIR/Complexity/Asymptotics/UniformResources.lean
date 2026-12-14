@@ -1,5 +1,5 @@
 import GIR.Complexity.Asymptotics.UniformGrowth
-import GIR.Foundations.ResourceFold
+import GIR.Complexity.Asymptotics.PolynomialEnvelope
 import StepMachines.Prog.Stepped
 
 namespace GIR.Complexity
@@ -66,6 +66,56 @@ abbrev ExactSubexponentialTimeSpaceOn {ι α β : Type} (M : Stepped α β)
     (domain : ι → Prop) (encode : ι → α) (answer : ι → β)
     (variableCount inputBase : ι → Nat) : Prop :=
   UniformSubexponentialTimeSpace fun time space =>
+    ∀ x : ι, domain x → RunsWithinTimeSpace M (encode x) (answer x)
+      (time (variableCount x) (inputBase x)) (space (variableCount x) (inputBase x))
+
+/-- The uniform envelope as computational data. The property is checked
+against exactly the retained coefficient, degree and exponent. -/
+structure UniformResourceWitness (property : (Nat → Nat → Nat) → Prop) where
+  coefficient : Nat
+  degree : Nat
+  exponent : Nat → Nat
+  sublinear : SublinearExponent exponent
+  sound : property (PolynomialEnvelope.exponential (coefficient,degree) exponent)
+
+namespace UniformResourceWitness
+
+def bound {property : (Nat → Nat → Nat) → Prop}
+    (w : UniformResourceWitness property) (n inputBase : Nat) : Nat :=
+  PolynomialEnvelope.exponential (w.coefficient,w.degree) w.exponent n inputBase
+
+theorem toUniform {property : (Nat → Nat → Nat) → Prop}
+    (w : UniformResourceWitness property) : UniformSubexponentialResources property :=
+  ⟨w.coefficient,w.degree,w.exponent,w.sublinear,w.sound⟩
+
+end UniformResourceWitness
+
+/-- Independent time and state-size exponents, retaining the shared
+polynomial factor of the existing uniform contract as data. -/
+structure UniformTimeSpaceWitness
+    (property : (Nat → Nat → Nat) → (Nat → Nat → Nat) → Prop) where
+  coefficient : Nat
+  degree : Nat
+  timeExponent : Nat → Nat
+  spaceExponent : Nat → Nat
+  timeSublinear : SublinearExponent timeExponent
+  spaceSublinear : SublinearExponent spaceExponent
+  sound : property (PolynomialEnvelope.exponential (coefficient,degree) timeExponent)
+    (PolynomialEnvelope.exponential (coefficient,degree) spaceExponent)
+
+namespace UniformTimeSpaceWitness
+
+theorem toUniform {property : (Nat → Nat → Nat) → (Nat → Nat → Nat) → Prop}
+    (w : UniformTimeSpaceWitness property) : UniformSubexponentialTimeSpace property :=
+  ⟨w.coefficient,w.degree,w.timeExponent,w.spaceExponent,w.timeSublinear,w.spaceSublinear,w.sound⟩
+
+end UniformTimeSpaceWitness
+
+/-- The data-valued counterpart of the existing exact run proposition. -/
+abbrev ExactTimeSpaceWitness {ι α β : Type} (M : Stepped α β)
+    (domain : ι → Prop) (encode : ι → α) (answer : ι → β)
+    (variableCount inputBase : ι → Nat) :=
+  UniformTimeSpaceWitness fun time space =>
     ∀ x : ι, domain x → RunsWithinTimeSpace M (encode x) (answer x)
       (time (variableCount x) (inputBase x)) (space (variableCount x) (inputBase x))
 

@@ -228,29 +228,3 @@ theorem sum_le_count_mul (xs : List α) (f : α → Nat) (C : Nat)
     omega
 
 end GIR.ResourceAlgebra
-
-namespace GIR
-
-/-- Coefficient and degree are independent. The base is explicit so that
-encoded length plus one and the uniform input base cannot be confused. -/
-abbrev PolynomialEnvelope := Nat × Nat
-
-namespace PolynomialEnvelope
-
-def eval (p : PolynomialEnvelope) (base : Nat) : Nat :=
-  p.1 * base ^ p.2
-
-/-- A polynomial certificate expressed at its actual input base, with a
-separate nonnegative binary exponent. Sublinearity belongs to the proof
-about this exponent, not to the numerical representation. -/
-def exponential (p : PolynomialEnvelope) (H : Nat → Nat)
-    (n base : Nat) : Nat := p.eval base * 2^(H n)
-
-@[simp] theorem eval_pair (K d base : Nat) :
-    eval (K,d) base = K*base^d := rfl
-
-@[simp] theorem exponential_pair (K d : Nat) (H : Nat → Nat) (n base : Nat) :
-    exponential (K,d) H n base = K*base^d*2^(H n) := rfl
-
-end PolynomialEnvelope
-end GIR

@@ -21,7 +21,7 @@ previously written out at every level. The shared definitions live in
   gates for one placement. `PreparedAdmission` extends it with the support
   gate on the actual preparation of that placement. The direct branch
   continues to use its own proof of support, not the large-branch gates.
-- `PolynomialEnvelope` in `ResourceFold` is the shared coefficient/degree
+- `PolynomialEnvelope` in `GIR/Complexity/Asymptotics/PolynomialEnvelope.lean` is the shared coefficient/degree
   representation and evaluator for delayed `PBWitness` parameters,
   compiler time/output monomials, and uniform subexponential resource
   contracts. The polynomial base is explicit, and exponent proofs remain

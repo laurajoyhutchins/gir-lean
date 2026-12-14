@@ -135,5 +135,42 @@ class ComplexityPolicyTests(unittest.TestCase):
             query.assert_not_called()
 
 
+    def test_machine_profile_preserves_symbolic_parameters(self):
+        r = c.machine_symbolic_report()
+        self.assertIsNone(r["typed"]["parameters"]["K"]["value"])
+        self.assertIn("concreteWordCounterWitness.coefficient", r["typed"]["parameters"]["K"]["lean_term"])
+        self.assertIsNone(r["compiled_time"]["c"]["value"])
+        self.assertIn("overheadPolynomial.degree", r["compiled_time"]["c"]["lean_term"])
+        self.assertEqual(r["compiled_space"]["kind"], "time_derived_stack_cells")
+        self.assertIsNone(r["compiled_space"]["independent_workspace"])
+
+    def test_machine_profile_uses_replay_catalog(self):
+        env = {"LEAN_PATH": "/isolated"}
+        keys = {c.PREPARED_MODULE: "prepared-key", c.MACHINE_MODULE: "machine-key"}
+        with patch.object(c, "git", side_effect=["", "abc"] * 3), \
+             patch.object(c, "query_prepared", return_value={"coefficient": 17, "degree": 3, "cursor_layers": 2}), \
+             patch.object(c, "query_machine_symbolic") as probe:
+            r = c.replay_prepared(env, "abc", keys, 1, 5)
+        probe.assert_called_once_with(env)
+        self.assertEqual(r["machine"]["module_key"], "machine-key")
+        self.assertEqual(r["typed_space"]["profile_path"], "machine.prepared_storage")
+        self.assertEqual(r["compiled_space"]["status"], "time_derived_symbolic_certificate")
+
+    def test_machine_probe_fail_closed(self):
+        for output in ("", "GIR_MACHINE_SYMBOLIC_V2",
+                       "GIR_MACHINE_SYMBOLIC_V1\nGIR_MACHINE_SYMBOLIC_V1"):
+            with self.subTest(output=output), \
+                 patch.object(c.subprocess, "check_output", return_value=output), \
+                 self.assertRaises(ValueError):
+                c.query_machine_symbolic({})
+
+    def test_machine_probe_does_not_evaluate_large_polynomial_parameters(self):
+        with patch.object(c.subprocess, "check_output",
+                          return_value="GIR_MACHINE_SYMBOLIC_V1") as query:
+            c.query_machine_symbolic({"LEAN_PATH": "/isolated"})
+        self.assertEqual(query.call_args.args[0][0], "lean")
+        self.assertNotIn("#eval concrete", c.MACHINE_PROBE)
+        self.assertIn("executableMachine_uniform_time_envelope", c.MACHINE_PROBE)
+
 if __name__ == "__main__":
     unittest.main()
