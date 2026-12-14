@@ -187,6 +187,15 @@ opaque opaqueUse : Parameters → Nat
 def unknown (p : Parameters) : Nat := if p.flag then opaqueUse p else p.n
 def widthGuard (p : Nat × List Unit) : Nat := if p.1 < p.2.length then 0 else p.2.length
 def prepCurrent (n : Nat) := widthGuard (n, width n)
+def card (p : Parameters) := (p.payload.1.map (fun _ => 7)).length
+def empty (p : Parameters) := p.payload.1.isEmpty
+def full (p : Parameters) := p.payload.1
+def sizeDirect (n : Nat) := (List.replicate n true).length
+def sizeAlias (n : Nat) := (width n).length
+def sizeMapped (n : Nat) := ((List.range n).map Nat.succ).length
+def emptyAlias (n : Nat) := (width n).isEmpty
+def guardWithWidth (n m : Nat) : Nat := let w := width n; if m < w.length then 0 else w.length
+def mixed (n : Nat) : Nat × List Unit := let w := width n; (w.length, w)
 end Probe
 """,
             }
@@ -245,6 +254,18 @@ end Probe
             self.assertIn("List.replicate", demand("prepCurrent", "guard")["materializers"])
             self.assertIn("List.replicate", demand("prepCurrent", "else")["materializers"])
             self.assertEqual(demand("prepCurrent", "then")["materializers"], [])
+            for name, mode in (("card", "cardinality"), ("empty", "emptiness"), ("full", "full")):
+                self.assertEqual(rows["Probe." + name]["fieldDemand"]["all"]["observations"],
+                                 [{"argument": 0, "path": ["Probe.Parameters.1", "Prod.0"], "mode": mode}])
+            for name in ("sizeAlias", "sizeDirect", "sizeMapped", "emptyAlias",
+                         "guardWithWidth", "mixed", "card"):
+                self.assertEqual(rows["Probe." + name]["observationProposal"]["status"],
+                                 "kernel-checked")
+            self.assertIsNone(rows["Probe.full"]["observationProposal"])
+            self.assertEqual(rows["Probe.mixed"]["observationProposal"]["value"],
+                             "fun n => (n, width n)")
+            self.assertEqual(rows["Probe.guardWithWidth"]["observationProposal"]["value"],
+                             "fun n m => if m < n then 0 else n")
             target_header, target_rows = collect(("DemandConsumer",))
             self.assertEqual(target_header["targets"], ["DemandConsumer"])
             self.assertNotIn("width", target_rows)
