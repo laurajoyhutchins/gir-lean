@@ -190,6 +190,15 @@ def of {f : α → β} (P : Fr) {t s : Nat → Nat}
     (hl : ∀ x, len (f x) ≤ s (len x)) : PolyTWitness f :=
   ofDeferred (DeferredFrag.ofFrag P) ht hs (by simpa using h) hl
 
+/-- Certified primitive with delayed, constructive label numbering. -/
+def ofCoded {f : α → β} (P : Fr) (code : Unit → LabelCode P.Λ) {t s : Nat → Nat}
+    (ht : PBWitness t) (hs : PBWitness s)
+    (h : ∀ (x : α) (M A B N : List Sym),
+      P.Within (st (wd x ++ M) A B N) (t (len x)) (st (wd (f x) ++ M) A B N))
+    (hl : ∀ x, len (f x) ≤ s (len x)) : PolyTWitness f :=
+  ofDeferred (DeferredFrag.ofCodedFrag P code) ht hs
+    (by simpa only [DeferredFrag.force_ofCodedFrag] using h) hl
+
 /-- A data-valued view matching the existing PolyT.elim proof interface.
 Both the fragment and the polynomial witness remain computational data. -/
 structure Bounds (f : α → β) where
