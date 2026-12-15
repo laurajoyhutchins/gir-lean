@@ -360,7 +360,18 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                         help="export resource data from the checked replay environment")
     parser.add_argument("--structural-out", type=Path,
                         help="observe structural units during fresh replay compilations (Linux; advisory)")
+    parser.add_argument("--alias-check", nargs=3, metavar=("MODULE", "TARGET", "REPRESENTATIVE"),
+                        help="check an exact alias in the qualified environment")
+    parser.add_argument("--alias-out", type=Path,
+                        help="write the alias observation after successful qualification")
     args = parser.parse_args(argv)
+    if bool(args.alias_check) != bool(args.alias_out):
+        parser.error("--alias-check and --alias-out must be supplied together")
+    if args.alias_out is not None:
+        args.alias_out = args.alias_out.resolve()
+        if args.alias_out.is_relative_to(root.resolve()) or args.alias_out.exists():
+            parser.error("--alias-out must be a new path outside the checkout")
+
     os.chdir(root)
     if args.structural_out is not None:
         if args.qualify_compilation:
@@ -691,6 +702,25 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
         log.write_text(fixture_log + "\n" + audit_log)
         validate_axioms([log])
         adapter.after_audit(obligations, env)
+        alias_observation = None
+        if args.alias_check:
+            from .descent import check_alias
+            module, target, representative = args.alias_check
+            if module not in modules:
+                raise ValueError("alias target module outside qualification scope")
+            alias = check_alias(root, env, out / "alias-probe", module, target, representative)
+            representative_module = alias["representativeModule"]
+            if representative_module not in keys:
+                raise ValueError("alias representative outside qualification scope")
+            source_path = modules[module].path.relative_to(root).as_posix()
+            alias_observation = {
+                **alias, "target": target, "representative": representative,
+                "sourceSha256": manifest.files[source_path],
+                "moduleKey": keys[module], "representativeKey": keys[representative_module],
+                "externalEnvironment": digest(external_key),
+                "freshModules": len(cache.missing), "reusedModules": len(cache.valid),
+                "acceptanceEvidence": False,
+            }
         mark("auxiliary_checks")
         profile = None
         if args.complexity_out:
@@ -753,6 +783,10 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             args.structural_out.parent.mkdir(parents=True, exist_ok=True)
             with args.structural_out.open("x", encoding="utf-8") as stream:
                 json.dump(structural_report, stream, indent=2)
+                stream.write("\n")
+        if alias_observation is not None:
+            with args.alias_out.open("x", encoding="utf-8") as stream:
+                json.dump(alias_observation, stream, indent=2)
                 stream.write("\n")
         if os.getenv("GITHUB_STEP_SUMMARY"):
             with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
