@@ -550,9 +550,9 @@ tool-context changes do.
 
 External boundary names are not hashes of individual external declaration
 content. Missing type/value or kernel metadata observations propagate as
-coverage gaps through the component graph. Compiler attributes, other
-environment extensions, and independent source/object correspondence remain
-outside the observation. Equal identities never
+coverage gaps through the component graph. Selected compiler attributes are also observed as described below. Other
+environment extensions, compiled IR and independent source/object correspondence
+remain outside the observation. Equal identities never
 authorize qualification reuse, even if the reported per-declaration coverage
 gap list is empty.
 
@@ -643,3 +643,46 @@ declaration-level reuse. Inspectors and storage validation remain advisory.
 The imported-environment regression in `scripts/test_statement_inventory.py`
 checks metadata-only reducibility edits and ordered recursor expression
 identity. The existing cached preflight covers the catalog migration tests.
+
+### Selected compiler-facing environment extensions
+
+The expression-bearing catalog observes compiler attributes directly from
+the pinned Lean environment, not from parsed source annotations. The
+`compilerMetadata` observation includes the inline variant, specialization
+argument positions and suppression flags, extraction and noncomputability
+flags, meta marking, ordered extern entries and exported symbol, implementation
+override, active compiler simplification replacement and theorem, initialization
+hooks, and projection metadata.
+
+The observations occupy an optional compiler section in the existing
+declaration metadata payload. No separate catalog or schema migration is
+needed. Historical records without the section retain their observation IDs
+and explicitly report missing compiler metadata. New replay-bound exports
+require the selected observations on every row.
+
+Implementation, compiler rewrite, initialization and projection targets are
+derived directly from the observed metadata. The identity analysis uses
+their union with the logical reference graph, including external stubs for
+compiler-only targets. The shared SCC algorithm handles cycles in this union.
+The ordinary SQL reference relation, logical closure reports, candidate
+user counts, and mandatory axiom inspection remain unchanged. The comparison
+report's `affected_old` and `affected_new` still describe reverse reachability
+in the logical graph from observed direct changes; use
+`observed_dependency_identity_changes` for the combined observed graph.
+
+These observations describe the *imported inspection environment*, not the
+historical state at each compilation command. Later attributes need not
+retroactively change already-generated code. In particular, extern entries
+identify symbols or templates, not the implementation bytes or correctness
+of native code; their unbound-code coverage gap propagates to users.
+Attributes applied to declarations outside the selected module scope,
+unobserved environment extensions (including arbitrary plugin state),
+generated IR, native code and historical compiler options still require
+separate evidence. No executable equivalence or safe declaration-level
+qualification reuse follows from matching identities.
+
+The existing imported statement-inventory regression exercises
+`implemented_by`, `csimp`, inlining, specialization, extern/export,
+projection, initialization, and metadata-only changes. An implementation-only
+dependency change must affect its observed executable users without adding a
+logical dependency.
