@@ -116,7 +116,7 @@ def cross_module_placements(project, report, limit):
         for key in sorted(entries)[:limit]:
             owners, helper = key
             plan = entries[key]
-            row = {"helper": helper, "members": dict(owners)}
+            row = {"helper": helper, "members": dict(owners), "sourcePlan": plan}
             try:
                 rows.append({**row, **index.place(dict(owners), plan.get("requirements"))})
             except (ValueError, KeyError, TypeError) as exc:
