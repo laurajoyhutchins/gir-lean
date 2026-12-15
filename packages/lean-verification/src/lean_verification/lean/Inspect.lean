@@ -101,9 +101,101 @@ private def declarationKind : ConstantInfo → String
   | .ctorInfo _ => "constructor"
   | .recInfo _ => "recursor"
 
+/-! Normalization shared with consolidation. Exact catalog identities retain
+binder annotations; candidate grouping may use Lean's coarser Expr equality. -/
+private abbrev ExpressionRenaming := Std.HashMap Name Name
+
+private partial def normalizeExpression (localNames : Std.HashSet Name)
+    (abstractLocal : Bool) (e : Expr) : StateM ExpressionRenaming Expr := do
+  let norm := normalizeExpression localNames abstractLocal
+  match e with
+  | .app f a => return .app (← norm f) (← norm a)
+  | .lam _ t b bi => return .lam .anonymous (← norm t) (← norm b) bi
+  | .forallE _ t b bi => return .forallE .anonymous (← norm t) (← norm b) bi
+  | .letE _ t v b nd => return .letE .anonymous (← norm t) (← norm v) (← norm b) nd
+  | .mdata _ b => norm b
+  | .proj n i b => return .proj n i (← norm b)
+  | .const n us =>
+    if abstractLocal && localNames.contains n then
+      let slots ← get
+      match slots.get? n with
+      | some replacement => return .const replacement us
+      | none =>
+        let replacement := Name.num (Name.str .anonymous "_consolidationSlot") slots.size
+        set (slots.insert n replacement)
+        return .const replacement us
+    else return e
+  | _ => return e
+
+private def normalizedExpressions (c : ConstantInfo) (body : Option Expr)
+    (localNames : Std.HashSet Name := {}) (shape := false) : Nat × Expr × Option Expr := Id.run do
+  let params := c.levelParams
+  let levels := (List.range params.length).map fun i =>
+    Level.param (Name.num (Name.str .anonymous "_consolidationLevel") i)
+  let prepare (e : Expr) := e.instantiateLevelParams params levels
+  let action : StateM ExpressionRenaming (Expr × Option Expr) := do
+    let t ← normalizeExpression localNames shape (prepare c.type)
+    let v ← match body with
+      | none => pure none
+      | some e => some <$> normalizeExpression localNames shape (prepare e)
+    return (t, v)
+  let ((t, v), _) := action.run {}
+  return (params.length, t, v)
+
+private def tagged (tag : String) (args : Array Json := #[]) : Json :=
+  .arr (#[toJson tag] ++ args)
+
+private def identityName : Name → Json
+  | .anonymous => tagged "anonymous"
+  | .str p s => tagged "str" #[identityName p, toJson s]
+  | .num p n => tagged "num" #[identityName p, toJson n]
+
+private def identityLevel : Level → Json
+  | .zero => tagged "zero"
+  | .succ u => tagged "succ" #[identityLevel u]
+  | .max u v => tagged "max" #[identityLevel u, identityLevel v]
+  | .imax u v => tagged "imax" #[identityLevel u, identityLevel v]
+  | .param n => tagged "param" #[identityName n]
+  | .mvar n => tagged "mvar" #[identityName n.name]
+
+private def identityBinder : BinderInfo → Json
+  | .default => toJson "explicit"
+  | .implicit => toJson "implicit"
+  | .strictImplicit => toJson "strictImplicit"
+  | .instImplicit => toJson "instance"
+
+private structure IdentityDAG where
+  memo : ExprStructMap Nat := {}
+  nodes : Array Json := #[]
+
+private partial def identityNode (e : Expr) : StateM IdentityDAG Nat := do
+  if let some i := (← get).memo.get? ⟨e⟩ then return i
+  let node ← match e with
+    | .bvar i => pure (tagged "bvar" #[toJson i])
+    | .fvar i => pure (tagged "fvar" #[identityName i.name])
+    | .mvar i => pure (tagged "mvar" #[identityName i.name])
+    | .sort u => pure (tagged "sort" #[identityLevel u])
+    | .const n us => pure (tagged "const" #[identityName n, toJson (us.map identityLevel)])
+    | .app f a => pure (tagged "app" #[toJson (← identityNode f), toJson (← identityNode a)])
+    | .lam _ t b bi => pure (tagged "lam" #[identityBinder bi, toJson (← identityNode t), toJson (← identityNode b)])
+    | .forallE _ t b bi => pure (tagged "forall" #[identityBinder bi, toJson (← identityNode t), toJson (← identityNode b)])
+    | .letE _ t v b nd => pure (tagged "let" #[toJson nd, toJson (← identityNode t), toJson (← identityNode v), toJson (← identityNode b)])
+    | .lit (.natVal n) => pure (tagged "nat" #[toJson n])
+    | .lit (.strVal s) => pure (tagged "string" #[toJson s])
+    | .mdata _ b => return ← identityNode b
+    | .proj n i b => pure (tagged "proj" #[identityName n, toJson i, toJson (← identityNode b)])
+  let s ← get
+  let i := s.nodes.size
+  set ({memo := s.memo.insert ⟨e⟩ i, nodes := s.nodes.push node} : IdentityDAG)
+  return i
+
+private def expressionIdentity (arity : Nat) (e : Expr) : Json :=
+  let (root, state) := (identityNode e).run {}
+  Json.mkObj [("universeArity", toJson arity), ("root", toJson root), ("nodes", toJson state.nodes)]
+
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 4096 in
-def auditCatalog (modules : Array Name) : CommandElabM Unit := do
+def auditCatalog (modules : Array Name) (identities := false) : CommandElabM Unit := do
   let env ← getEnv
   let names := catalog modules env
   if names.isEmpty then
@@ -112,14 +204,19 @@ def auditCatalog (modules : Array Name) : CommandElabM Unit := do
     let some c := env.find? n | throwError m!"Missing declaration: {n}"
     let some m := owner env n | throwError m!"Missing owner: {n}"
     let typ ← liftTermElabM do Meta.ppExpr c.type
-    let row := Json.mkObj [
+    let fields := [
       ("module", toJson m.toString),
       ("name", toJson n.toString),
       ("kind", toJson (declarationKind c)),
       ("privateName", toJson (n.toString.startsWith "_private.")),
       ("type", toJson typ.pretty),
       ("references", toJson ((refs c).map Name.toString))]
-    IO.println row.compress
+    let fields := if identities then
+      let (arity, t, v) := normalizedExpressions c (c.value? true)
+      fields ++ [("typeExpr", expressionIdentity arity t),
+        ("valueExpr", (v.map (expressionIdentity arity)).getD Json.null)]
+    else fields
+    IO.println (Json.mkObj fields).compress
 
 /-! Schema 3 traverses external declarations as well as local declarations.
     Memoized adjacency is shared across roots, not across environments. -/
