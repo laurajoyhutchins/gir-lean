@@ -24,6 +24,19 @@ private def independent (env : Environment) (group : Array Name) (es : Array Exp
         pending := pending.push rule.ctor ++ rule.rhs.getUsedConstants
   return false
 
+/-- Emit a source plan only for the initial conservative same-module case.
+The plan is not proof evidence: the generated source must be elaborated again. -/
+private def sourceHelper? (env : Environment) (group : Array Name) : Option Name := do
+  let first := group[0]!
+  unless first.isStr do none
+  let owner ← env.getModuleIdxFor? first
+  if !group.all (fun n => n.isStr && n.getPrefix == first.getPrefix && env.getModuleIdxFor? n == some owner &&
+      (env.find? n).any (fun c => match c with
+        | .defnInfo d => d.safety == .safe && d.levelParams.isEmpty
+        | _ => false)) then none else
+    let helper := Name.str first.getPrefix ("consolidated_" ++ first.getString!)
+    if env.contains helper then none else some helper
+
 /-- Adapt declarations to the existing typed anti-unifier. Universe names
 are aligned by position, and each wrapper is checked at its original type. -/
 def proposeDeclarations (group : Array Name) : MetaM Json := do
@@ -53,7 +66,8 @@ def proposeDeclarations (group : Array Name) : MetaM Json := do
     let ⟨value, type, args, captures⟩ ← propose terms levels
     unless independent env group #[type,value] do
       throwError "shared declaration depends on an original or dependency budget exhausted"
-    let candidate := `_consolidationProbe.shared
+    let helper := if ← isProp type then none else sourceHelper? env group
+    let candidate := helper.getD `_consolidationProbe.shared
     if env.contains candidate then throwError "probe name already exists"
     let decl : Declaration ← if ← isProp type then
       pure (.thmDecl { name := candidate, levelParams := levels, type, value })
@@ -63,6 +77,7 @@ def proposeDeclarations (group : Array Name) : MetaM Json := do
       | throwError "kernel rejected shared declaration"
     let mut scratch := checked
     let mut wrappers : Array String := #[]
+    let mut sourceMembers : Array Json := #[]
     for i in [:group.size] do
       let wrapper ← mkLambdaFVars xs (mkAppN (Lean.mkConst candidate us) args[i]!)
       unless independent checked group #[wrapper] do
@@ -96,10 +111,27 @@ def proposeDeclarations (group : Array Name) : MetaM Json := do
       scratch := next
       let rendered ← withEnv scratch do ppExpr wrapper
       wrappers := wrappers.push rendered.pretty
+      if helper.isSome then
+        let member ← withEnv scratch do
+          lambdaTelescope bodies[i]! fun ys _ => do
+            unless ys.size == xs.size do return Json.null
+            let params ← ys.mapM fun y => return (← y.fvarId!.getDecl).userName.toString
+            let expr := (mkAppN (Lean.mkConst candidate us) args[i]!).replaceFVars xs ys
+            let body ← withOptions (fun o => o.setBool `pp.fullNames true) (ppExpr expr)
+            return Json.mkObj [("name", toJson group[i]!.toString),
+              ("parameters", toJson params), ("body", toJson body.pretty)]
+        sourceMembers := sourceMembers.push member
+    let sourcePlan ← if helper.isSome && sourceMembers.all (· != Json.null) then do
+      let renderedType ← withOptions (fun o => o.setBool `pp.fullNames true) (ppExpr type)
+      let renderedValue ← withOptions (fun o => o.setBool `pp.fullNames true) (ppExpr value)
+      pure <| Json.mkObj [("helper", toJson candidate.toString),
+        ("type", toJson renderedType.pretty), ("value", toJson renderedValue.pretty),
+        ("members", toJson sourceMembers)]
+      else pure Json.null
     return Json.mkObj [
       ("status", toJson "kernel-checked"), ("helper", toJson candidate.toString),
       ("type", toJson (← ppExpr type).pretty), ("value", toJson (← ppExpr value).pretty),
       ("universeParameters", toJson (levels.map Name.toString)),
-      ("captures", toJson captures), ("wrappers", toJson wrappers)]
+      ("captures", toJson captures), ("wrappers", toJson wrappers), ("sourcePlan", sourcePlan)]
 
 end LeanVerification.AntiUnify
