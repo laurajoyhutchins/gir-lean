@@ -127,11 +127,14 @@ private partial def normalizeExpression (localNames : Std.HashSet Name)
     else return e
   | _ => return e
 
+private def canonicalLevels (params : List Name) : List Level :=
+  (List.range params.length).map fun i =>
+    Level.param (Name.num (Name.str .anonymous "_consolidationLevel") i)
+
 private def normalizedExpressions (c : ConstantInfo) (body : Option Expr)
     (localNames : Std.HashSet Name := {}) (shape := false) : Nat × Expr × Option Expr := Id.run do
   let params := c.levelParams
-  let levels := (List.range params.length).map fun i =>
-    Level.param (Name.num (Name.str .anonymous "_consolidationLevel") i)
+  let levels := canonicalLevels params
   let prepare (e : Expr) := e.instantiateLevelParams params levels
   let action : StateM ExpressionRenaming (Expr × Option Expr) := do
     let t ← normalizeExpression localNames shape (prepare c.type)
@@ -193,6 +196,55 @@ private def expressionIdentity (arity : Nat) (e : Expr) : Json :=
   let (root, state) := (identityNode e).run {}
   Json.mkObj [("universeArity", toJson arity), ("root", toJson root), ("nodes", toJson state.nodes)]
 
+private def kernelHints : ReducibilityHints → Json
+  | .opaque => tagged "opaque"
+  | .abbrev => tagged "abbrev"
+  | .regular h => tagged "regular" #[toJson h.toNat]
+
+private def kernelSafety : DefinitionSafety → String
+  | .safe => "safe"
+  | .unsafe => "unsafe"
+  | .partial => "partial"
+
+private def kernelQuotKind : QuotKind → String
+  | .type => "type"
+  | .ctor => "ctor"
+  | .lift => "lift"
+  | .ind => "ind"
+
+private def kernelMetadata (env : Environment) (c : ConstantInfo) : Json :=
+  let names (ns : List Name) := toJson (ns.map identityName)
+  let common := [("name", identityName c.name), ("universeArity", toJson c.levelParams.length),
+    ("reducibility", toJson (getReducibilityStatusCore env c.name).toAttrString)]
+  let fields := match c with
+    | .axiomInfo v => [("isUnsafe", toJson v.isUnsafe)]
+    | .defnInfo v => [("safety", toJson (kernelSafety v.safety)), ("hints", kernelHints v.hints),
+        ("all", names v.all)]
+    | .thmInfo v => [("all", names v.all)]
+    | .opaqueInfo v => [("isUnsafe", toJson v.isUnsafe), ("all", names v.all)]
+    | .quotInfo v => [("quotKind", toJson (kernelQuotKind v.kind))]
+    | .inductInfo v => [("numParams", toJson v.numParams), ("numIndices", toJson v.numIndices),
+        ("all", names v.all), ("ctors", names v.ctors), ("numNested", toJson v.numNested),
+        ("isRec", toJson v.isRec), ("isUnsafe", toJson v.isUnsafe), ("isReflexive", toJson v.isReflexive)]
+    | .ctorInfo v => [("induct", identityName v.induct), ("cidx", toJson v.cidx),
+        ("numParams", toJson v.numParams), ("numFields", toJson v.numFields), ("isUnsafe", toJson v.isUnsafe)]
+    | .recInfo v => [("all", names v.all), ("numParams", toJson v.numParams),
+        ("numIndices", toJson v.numIndices), ("numMotives", toJson v.numMotives),
+        ("numMinors", toJson v.numMinors), ("k", toJson v.k), ("isUnsafe", toJson v.isUnsafe),
+        ("rules", toJson (v.rules.map fun r => Json.mkObj [
+          ("ctor", identityName r.ctor), ("nfields", toJson r.nfields)]))]
+  Json.mkObj (common ++ fields)
+
+/-- Rule right-hand sides use the same normalized expression encoding as
+types and values. Preserve the kernel's rule order. -/
+private def ruleExpressions (c : ConstantInfo) : Array Json :=
+  match c with
+  | .recInfo v => v.rules.toArray.map fun r =>
+    let e := r.rhs.instantiateLevelParams c.levelParams (canonicalLevels c.levelParams)
+    let (e, _) := (normalizeExpression {} false e).run {}
+    expressionIdentity c.levelParams.length e
+  | _ => #[]
+
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 4096 in
 def auditCatalog (modules : Array Name) (identities := false) : CommandElabM Unit := do
@@ -214,7 +266,8 @@ def auditCatalog (modules : Array Name) (identities := false) : CommandElabM Uni
     let fields := if identities then
       let (arity, t, v) := normalizedExpressions c (c.value? true)
       fields ++ [("typeExpr", expressionIdentity arity t),
-        ("valueExpr", (v.map (expressionIdentity arity)).getD Json.null)]
+        ("valueExpr", (v.map (expressionIdentity arity)).getD Json.null),
+        ("kernelMetadata", kernelMetadata env c), ("ruleExprs", toJson (ruleExpressions c))]
     else fields
     IO.println (Json.mkObj fields).compress
 
