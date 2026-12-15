@@ -46,7 +46,7 @@ class StoreTests(unittest.TestCase):
             observed = dict(row("A"), typeExpr=dag, valueExpr=dag)
             key = ingest(path, ["M"], [observed], source_key="s", tool_key="t")
             with closing(sqlite3.connect(path)) as db, db:
-                self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (3,))
+                self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (4,))
                 self.assertEqual(db.execute("SELECT name FROM declaration WHERE snapshot='legacy'").fetchall(), [("A",)])
                 self.assertEqual(db.execute("SELECT count(*) FROM declaration_expression WHERE snapshot='legacy'").fetchone(), (0,))
                 self.assertEqual(db.execute("SELECT count(*) FROM expression").fetchone(), (1,))
