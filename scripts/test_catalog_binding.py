@@ -47,6 +47,12 @@ class CatalogBindingTests(unittest.TestCase):
         self.preparation = SimpleNamespace(
             result={"identity_mode": "module-closure"}, validate_current=Mock())
         self.rows = [row("A", ["Ext.x"]), row("B", ["A"]), row("Independent")]
+        self.ir_records = [
+            {"recordKind": "ir-symbol", "module": "M.N", "observation": {
+                "symbol": {"name": ["str", ["anonymous"], "A"], "display": "A"},
+                "payload": ["function", [], ["tobject"], [["ret", ["erased"]]], 0, 0, None], "calls": []}},
+            {"recordKind": "ir-module", "module": "M.N", "symbolCount": 1, "isModule": False}]
+        self.records = self.rows + self.ir_records
         self.env = {"LEAN_PATH": str(self.out)}
 
     def observe(self, compilation_key=None):
@@ -57,15 +63,18 @@ class CatalogBindingTests(unittest.TestCase):
             external_nodes={"Ext": self.external_node}, compilation_key=compilation_key)
 
     def test_capture_and_object_changes(self):
-        with patch("lean_verification.inspection.collect", return_value=self.rows) as collect:
+        with patch("lean_verification.inspection.collect", return_value=self.records) as collect:
             rows, binding = self.observe()
-            collect.assert_called_once_with(self.root, ["M.N"], "catalog", env=self.env, identities=True)
+            collect.assert_called_once_with(self.root, ["M.N"], "catalog", env=self.env, identities=True, lowered_ir=True)
             self.assertEqual(self.preparation.validate_current.call_count, 2)
             self.assertEqual(rows, self.rows)
             self.assertEqual(binding["local_objects_sha256"], digest({"M/N.olean": file_hash(self.obj)}))
             self.assertEqual(binding["axiom_obligation"], self.axiom)
             self.assertEqual(binding["external_root_keys"], {"Ext": self.external})
             self.assertEqual(binding["method"], "source-replay")
+            ir = binding["lowered_ir"]["modules"]["M.N"]
+            self.assertEqual(ir["artifacts"], {"M/N.olean": file_hash(self.obj)})
+            self.assertEqual(ir["symbols"][0]["declaration"], "A")
             key = digest("compilation")
             self.trace.checked.append(dict(key=key, kind="obligation", name="lake-compilation"))
             _, cold = self.observe(key)
@@ -73,7 +82,7 @@ class CatalogBindingTests(unittest.TestCase):
             self.assertEqual(cold["method"], "lake-compilation")
         def mutate(*args, **kwargs):
             self.obj.write_bytes(b"changed")
-            return self.rows
+            return self.records
         with patch("lean_verification.inspection.collect", side_effect=mutate):
             with self.assertRaisesRegex(RuntimeError, "during catalog inspection"):
                 self.observe()
@@ -100,6 +109,9 @@ class CatalogBindingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "selected compiler metadata"):
                 self.observe()
         with patch("lean_verification.inspection.collect", return_value=self.rows):
+            with self.assertRaisesRegex(ValueError, "Incomplete lowered IR module coverage"):
+                self.observe()
+        with patch("lean_verification.inspection.collect", return_value=self.records):
             self.preparation.validate_current.side_effect = [None, RuntimeError("external changed")]
             with self.assertRaisesRegex(RuntimeError, "external changed"):
                 self.observe()
@@ -118,7 +130,7 @@ class CatalogBindingTests(unittest.TestCase):
             db.execute("DROP TABLE snapshot_binding")
             db.execute("PRAGMA user_version=2")
             self.assertIsNone(snapshot(db, legacy)["replay_binding"])
-        with patch("lean_verification.inspection.collect", return_value=self.rows):
+        with patch("lean_verification.inspection.collect", return_value=self.records):
             _, binding = self.observe()
         first = save(binding)
         self.assertEqual(save(rows=legacy_rows), legacy)
@@ -144,22 +156,23 @@ class CatalogBindingTests(unittest.TestCase):
 
     def test_migrate_bound_snapshot_without_metadata(self):
         path = self.root / "catalog.sqlite"
-        with patch("lean_verification.inspection.collect", return_value=self.rows):
+        with patch("lean_verification.inspection.collect", return_value=self.records):
             _, binding = self.observe()
         legacy_rows = [{k: v for k, v in row.items() if k not in {"kernelMetadata", "ruleExprs", "compilerMetadata"}}
                        for row in self.rows]
-        def save(rows):
-            return ingest(path, ["M.N"], rows, source_key="s", tool_key="t", binding=binding)
-        legacy = save(legacy_rows)
+        old_binding = {k: v for k, v in binding.items() if k != "lowered_ir"}
+        def save(rows, observed):
+            return ingest(path, ["M.N"], rows, source_key="s", tool_key="t", binding=observed)
+        legacy = save(legacy_rows, old_binding)
         with closing(sqlite3.connect(path)) as db, db:
             db.execute("DROP TABLE recursor_rule_expression")
             db.execute("DROP TABLE declaration_metadata")
             db.execute("PRAGMA user_version=3")
-        fresh = save(self.rows)
+        fresh = save(self.rows, binding)
         self.assertNotEqual(fresh, legacy)
-        self.assertEqual(save(legacy_rows), legacy)
+        self.assertEqual(save(legacy_rows, old_binding), legacy)
         with closing(sqlite3.connect(path)) as db:
-            self.assertEqual(snapshot(db, legacy)["replay_binding"], binding)
+            self.assertEqual(snapshot(db, legacy)["replay_binding"], old_binding)
             self.assertEqual(db.execute("SELECT count(*) FROM declaration_metadata WHERE snapshot=?", (legacy,)).fetchone(), (0,))
             self.assertEqual(db.execute("SELECT count(*) FROM declaration_metadata WHERE snapshot=?", (fresh,)).fetchone(), (3,))
             self.assertEqual(compare(db, legacy, fresh)["changed"],
