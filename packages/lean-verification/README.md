@@ -686,3 +686,48 @@ The existing imported statement-inventory regression exercises
 projection, initialization, and metadata-only changes. An implementation-only
 dependency change must affect its observed executable users without adding a
 logical dependency.
+
+### Lowered IR from the same qualification transaction
+
+The optional `incremental/full --catalog-out DB` export now also observes
+the native `Lean.IR.Decl` entries already present in the isolated imported
+objects. The same inspector process emits the declaration and IR observations;
+it does not recompile project sources, run another lowering pass, or parse
+printed IR. For legacy modules the entries are stored in `.olean`; for module
+mode they are loaded from `.ir` and `.ir.sig`. Each selected module has an
+explicit symbol count, including empty modules. Missing module coverage or
+required artifact bytes causes the observation to fail.
+
+The typed, structural encoding includes parameter borrow flags, IR types,
+constructor layouts, reference-count operations and all their operands,
+control-flow bodies, function information and extern descriptors. It uses
+the compiler's body flattening and native call-target traversal. This
+encoding is transient: the catalog retains a SHA-256 fingerprint, structural
+symbol name, function/extern discriminant and direct named call targets.
+The actual executable representation remains in the existing artifact bank,
+subject to its ordinary retention policy. The native pretty-printer is not
+a fingerprint because it omits fields.
+
+The index is stored as optional `lowered_ir` metadata in the existing
+snapshot binding, with exact artifact hashes and existing module receipt
+keys. Only structural names matching a kernel declaration in the same
+module receive an exact declaration link. Generated helpers are independently
+indexed, not attributed by guessed name prefixes. Older snapshots remain
+readable without an IR observation; there is no DDL migration. The existing
+`catalog --compare OLD NEW` report includes `lowered_ir_comparison` for
+direct symbol additions, removals, changes and changed artifact modules.
+
+This is a structural observation of the actual stored lowered IR, not a
+proof of refinement or native execution equivalence. Equal function
+fingerprints do not imply equal transitive execution: callees, dynamic
+applications, foreign implementations, initialization, native lowering,
+compiler context and runtime state matter. The existing logical and
+compiler-attribute dependency identities are unchanged; the IR comparison
+does not yet compute transitive IR impact. No new qualification receipts
+are issued. Standalone catalog observations do not pretend to have
+qualification-bound IR. GIR-scale export costs remain unmeasured.
+
+The imported statement-inventory regression exercises both artifact
+formats, generated boxed wrappers, a real changed IR body, sensitivity to a
+reference-count operand omitted by the pretty-printer, and rejection of
+missing IR input coverage.
