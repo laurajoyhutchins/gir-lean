@@ -24,11 +24,7 @@ def _clean(root):
 
 
 def _edit(root, row):
-    if row.get("status") != "module-checked":
-        raise ValueError("candidate has not passed isolated module preview")
-    from .descent import _rank
-    if _rank(row["after"]) >= _rank(row["before"]):
-        raise ValueError("candidate does not strictly improve the structural score")
+    """Validate one tracked source edit without writing anything."""
     path = root / row["path"]
     if (not path.is_relative_to(root) or path.resolve() != path or not path.is_file()
             or path.suffix != ".lean"):
@@ -47,6 +43,34 @@ def _edit(root, row):
     if _sha(edited) != row["candidateSha256"]:
         raise ValueError("candidate edit digest mismatch")
     return relative, edited
+
+
+def _source_edits(row):
+    if row.get("kind") == "helper-bundle":
+        edits = row["edits"]
+        if not isinstance(edits, list) or len(edits) < 2:
+            raise ValueError("bundle requires multiple source edits")
+    else:
+        edits = [row]
+    if (len({e["path"] for e in edits}) != len(edits)
+            or len({e["module"] for e in edits}) != len(edits)):
+        raise ValueError("duplicate source edit path or module")
+    if row.get("kind") == "helper-bundle" and row["host"] not in {e["module"] for e in edits}:
+        raise ValueError("bundle host must be edited")
+    return edits
+
+
+def _prepare_edits(root, row):
+    """Validate every source hash and edit before modifying the worktree."""
+    from .descent import _rank
+    if row.get("status") != "module-checked":
+        raise ValueError("candidate has not passed isolated module preview")
+    if _rank(row["after"]) >= _rank(row["before"]):
+        raise ValueError("candidate does not strictly improve the structural score")
+    edits = dict(_edit(root, edit) for edit in _source_edits(row))
+    if len(edits) != len(_source_edits(row)):
+        raise ValueError("duplicate resolved source edit")
+    return edits
 
 
 def _seed_packages(root, checkout):
@@ -75,11 +99,16 @@ def _identity(row):
         return kind, {"target": row["target"], "representative": row["representative"]}
     if kind == "helper":
         return kind, {"helper": row["helper"], "members": row["members"]}
+    if kind == "helper-bundle":
+        return kind, {"host": row["host"], "helper": row["helper"], "members": row["members"]}
     raise ValueError("unsupported replacement kind")
 
 
 def _validate_pair(row, before, after):
     kind, identity = _identity(row)
+    if kind == "helper-bundle":
+        from .replacement import validate_bundle_pair
+        return validate_bundle_pair(row, before, after)
     from .descent import _rank
     for observation, checksum in ((before, row["sourceSha256"]), (after, row["candidateSha256"])):
         if (observation.get("kind", "exact") != kind
@@ -133,10 +162,15 @@ def _qualify(checkout, row, bank, prior, output, *, gir, discovery=None, baselin
     # Import the same engine used by the caller, not a stale installed copy.
     env["PYTHONPATH"] = os.pathsep.join([str(engine), env.get("PYTHONPATH", "")])
     kind, identity = _identity(row)
-    request = {"kind": kind, "module": row["module"], **identity,
-               "sourceSha256": _sha((checkout / row["path"]).read_bytes())}
-    if kind == "helper":
-        request["baseline"] = str(baseline) if baseline is not None else None
+    if kind == "helper-bundle":
+        request = {"kind": kind, **identity, "sourceHashes": {
+            e["module"]: _sha((checkout / e["path"]).read_bytes()) for e in _source_edits(row)},
+            "baseline": str(baseline) if baseline is not None else None}
+    else:
+        request = {"kind": kind, "module": row["module"], **identity,
+                   "sourceSha256": _sha((checkout / row["path"]).read_bytes())}
+        if kind == "helper":
+            request["baseline"] = str(baseline) if baseline is not None else None
     request_file = output.with_suffix(".request.json")
     with request_file.open("x", encoding="utf-8") as stream:
         json.dump(request, stream)
@@ -181,7 +215,7 @@ def qualify_best(root, previews, *, evidence_from, gir=False, adopt_branch=None,
     def order(r):
         old, new = _rank(r["before"]), _rank(r["after"])
         kind, identity = _identity(r)
-        return (new[0]-old[0], new[1]-old[1], r["module"], kind,
+        return (new[0]-old[0], new[1]-old[1], r.get("module", r.get("host")), kind,
                 json.dumps(identity, sort_keys=True))
 
     if not eligible(previews):
@@ -213,25 +247,29 @@ def qualify_best(root, previews, *, evidence_from, gir=False, adopt_branch=None,
                 row = min(choices, key=order)
                 if _clean(checkout) != current:
                     raise ValueError("qualification worktree changed")
-                relative, edited = _edit(checkout, row)
+                edits = _prepare_edits(checkout, row)
                 before_path = scratch / f"before-{index}.json"
                 before = _qualify(checkout, row, bank, prior, before_path, gir=gir)
                 if _clean(checkout) != current:
                     raise ValueError("baseline qualification changed tracked inputs")
-                (checkout / relative).write_bytes(edited)
-                _git(checkout, "add", "--", relative)
+                if _prepare_edits(checkout, row) != edits:
+                    raise ValueError("source edits changed during baseline qualification")
+                for relative, edited in edits.items():
+                    (checkout / relative).write_bytes(edited)
+                _git(checkout, "add", "--", *sorted(edits))
                 _git(checkout, "-c", "user.name=Lean verification", "-c", "user.email=verification@localhost",
                      "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false",
                      "commit", "--no-verify", "-m", "Qualify source replacement")
                 candidate = _clean(checkout)
-                if _git(checkout, "diff", "--name-only", current, candidate).splitlines() != [relative]:
+                if _git(checkout, "diff", "--name-only", "-z", current, candidate).rstrip("\0").split("\0") != sorted(edits):
                     raise ValueError("unexpected candidate commit changes")
-                committed = subprocess.check_output(["git", "-C", str(checkout), "show", candidate + ":" + relative])
-                if committed != edited:
-                    raise ValueError("Git filter altered candidate bytes")
+                for relative, edited in edits.items():
+                    committed = subprocess.check_output(["git", "-C", str(checkout), "show", candidate + ":" + relative])
+                    if committed != edited:
+                        raise ValueError("Git filter altered candidate bytes")
                 next_report = scratch / f"discovery-{index}.json"
                 kwargs = {"discovery": (request, next_report)} if index + 1 < steps else {}
-                if _identity(row)[0] == "helper":
+                if _identity(row)[0] in {"helper", "helper-bundle"}:
                     kwargs["baseline"] = before_path
                 after = _qualify(checkout, row, bank, prior,
                                  scratch / f"after-{index}.json", gir=gir, **kwargs)
