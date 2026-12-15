@@ -88,7 +88,7 @@ def _compile(root, env, scratch, module, source, target, representative, *, base
     return check_alias(root, probe_env, scratch / "probe", module.name, target, representative)["axioms"]
 
 
-def _exact_job(root, module, source, target, representative, *, search_path):
+def _exact_job(root, module, source, target, representative, *, search_path, score_only=False):
     """Return a hash-bound edit and local compilation result, not acceptance evidence.
 
     Both variants use the current imported artifacts and module options. The
@@ -128,6 +128,8 @@ def _exact_job(root, module, source, target, representative, *, search_path):
                           replacement=replacement, candidateSha256=hashlib.sha256(edited).hexdigest())
             if not new < old:
                 return {**result, "status": "not-improving"}
+            if score_only:
+                return {**result, "status": "scored-improving", "affectedQualification": "required"}
             old_axioms = _compile(root, env, scratch / "before", module, source, target, representative,
                                   baseline=replies)
             new_axioms = _compile(root, env, scratch / "after", module, edited, target, representative)
@@ -144,7 +146,7 @@ def preview_exact(root, module, source, target, representative, *, search_path, 
                                                        search_path=search_path)], session=session)[0]
 
 
-def exact_jobs(root, project, report, limit, *, search_path):
+def exact_jobs(root, project, report, limit, *, search_path, score_only=False):
     """Select checked exact aliases from a fresh discovery report, deterministically."""
     if type(limit) is not int or limit <= 0 or not report.get("propose"):
         raise ValueError("source previews require --propose and a positive limit")
@@ -162,7 +164,8 @@ def exact_jobs(root, project, report, limit, *, search_path):
     for name, target, representative in sorted(set(entries))[:limit]:
         module = modules[name]
         source = project.read_source(module.path).encode("utf-8")
-        jobs.append(_exact_job(root, module, source, target, representative, search_path=search_path))
+        jobs.append(_exact_job(root, module, source, target, representative,
+                               search_path=search_path, score_only=score_only))
     return len(set(entries)), jobs
 
 
@@ -175,7 +178,7 @@ def previews(root, project, report, limit, *, search_path=None, session=None):
             "rows": evaluate_jobs(root, search_path, jobs, session=session), "acceptanceEvidence": False}
 
 
-def combined_previews(root, project, report, limit, *, helper_limit=0, search_path=None):
+def combined_previews(root, project, report, limit, *, helper_limit=0, search_path=None, score_only=False):
     """Rank both replacement kinds using the same measured source scores."""
     if (limit or helper_limit) and search_path is None:
         search_path = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"],
@@ -183,16 +186,19 @@ def combined_previews(root, project, report, limit, *, helper_limit=0, search_pa
     jobs = []
     eligible = 0
     if limit:
-        count, exact = exact_jobs(root, project, report, limit, search_path=search_path)
+        count, exact = exact_jobs(root, project, report, limit, search_path=search_path, score_only=score_only)
         jobs.extend(exact)
         eligible += count
     if helper_limit:
         from .helper_descent import helper_jobs
-        count, helpers, placements = helper_jobs(root, project, report, helper_limit, search_path=search_path)
+        count, helpers, placements = helper_jobs(root, project, report, helper_limit,
+                                                   search_path=search_path, score_only=score_only)
         jobs.extend(helpers)
         eligible += count
     result = {"kind": "advisory-source-descent", "eligible": eligible, "limit": limit,
               "rows": evaluate_jobs(root, search_path, jobs) if jobs else [], "acceptanceEvidence": False}
+    if score_only:
+        result["scoreOnly"] = True
     if helper_limit:
         result["helperLimit"] = helper_limit
         result["crossModulePlacements"] = placements
@@ -228,7 +234,8 @@ def check_arguments(parser, args):
 def attach_report(root, project, report, args, manifest, *, evidence_from, gir=False):
     if args.preview_exact is not None or args.preview_helpers is not None:
         report["sourceDescent"] = combined_previews(
-            root, project, report, args.preview_exact or 0, helper_limit=args.preview_helpers or 0)
+            root, project, report, args.preview_exact or 0, helper_limit=args.preview_helpers or 0,
+            score_only=args.qualify_descent)
     manifest.validate_current()
     if args.qualify_descent:
         from .descent_transaction import qualify_best
