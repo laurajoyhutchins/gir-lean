@@ -160,6 +160,8 @@ def add_arguments(parser):
                         help="preview up to LIMIT checked exact aliases")
     parser.add_argument("--qualify-exact", action="store_true",
                         help="incrementally qualify the best improving preview in a detached worktree")
+    parser.add_argument("--descent-steps", type=int, default=1, metavar="N",
+                        help="maximum qualified exact-alias replacements per transaction")
     parser.add_argument("--adopt-branch", metavar="NAME",
                         help="create a new local branch only after successful qualification")
 
@@ -169,6 +171,8 @@ def check_arguments(parser, args):
         parser.error("--preview-exact requires --propose and a positive limit")
     if args.qualify_exact and args.preview_exact is None:
         parser.error("--qualify-exact requires --preview-exact")
+    if args.descent_steps <= 0 or (args.descent_steps != 1 and not args.qualify_exact):
+        parser.error("--descent-steps requires a positive count and --qualify-exact for multiple steps")
     if args.adopt_branch is not None and not args.qualify_exact:
         parser.error("--adopt-branch requires --qualify-exact")
 
@@ -181,5 +185,6 @@ def attach_report(root, project, report, args, manifest, *, evidence_from, gir=F
         from .descent_transaction import qualify_best
         report["sourceDescent"]["qualification"] = qualify_best(
             root, report["sourceDescent"], evidence_from=evidence_from,
-            gir=gir, adopt_branch=args.adopt_branch)
+            gir=gir, adopt_branch=args.adopt_branch,
+            steps=args.descent_steps, scope=report["modules"])
     manifest.validate_current()
