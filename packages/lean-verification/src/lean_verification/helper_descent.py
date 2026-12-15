@@ -7,7 +7,8 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from .descent import _run, _rank, compile_variant, score_request
+from .descent import _run, _rank, compile_variant
+from .scoring_session import evaluate_jobs, score_reply
 from .inspection import NAME
 from .structural import SOURCE
 
@@ -44,7 +45,7 @@ def compare_bundle(root, env, before, after, host, helper, members, retained):
     return proof
 
 
-def preview_helper(root, module, source, plan, *, search_path, session=None):
+def _helper_job(root, module, source, plan, *, search_path):
     """Compile both variants and compare actual kernel expressions; propose one source edit."""
     root = Path(root).resolve()
     helper = plan["helper"]
@@ -64,8 +65,8 @@ def preview_helper(root, module, source, plan, *, search_path, session=None):
         plan_file = scratch / "plan.json"
         plan_file.write_text(json.dumps(plan), encoding="utf-8")
         try:
-            row = score_request(root, env, session, module.name, "--helper-preview",
-                                str(baseline), str(plan_file))
+            replies = yield [(module.name, ("--helper-preview", str(baseline), str(plan_file)))]
+            row = score_reply(replies[0])
             if (row.get("helper") != helper or row.get("members") != members
                     or row.get("parseOnly") is not True or row.get("acceptanceEvidence") is not False
                     or row.get("heartbeats") != "unmeasured"):
@@ -95,7 +96,12 @@ def preview_helper(root, module, source, plan, *, search_path, session=None):
             return {**result, "status": "not-verified", "reason": str(exc)[-8000:]}
 
 
-def preview_bundle(root, project, placement, *, search_path, session=None):
+def preview_helper(root, module, source, plan, *, search_path, session=None):
+    return evaluate_jobs(root, search_path, [_helper_job(root, module, source, plan,
+                                                        search_path=search_path)], session=session)[0]
+
+
+def _bundle_job(root, project, placement, *, search_path):
     """Generate and check all files of a no-new-import placement together."""
     from .graph import topological_order
     from .replacement import bundle_score, retained_modules
@@ -120,6 +126,7 @@ def preview_bundle(root, project, placement, *, search_path, session=None):
             order = [n for n in topological_order(graph) if n in retained]
             sources = {n: project.read_source(modules[n].path).encode("utf-8") for n in retained}
             edits, candidates, old_scores, new_scores = [], {}, {}, {}
+            requests, parts = [], []
             for n in edited_modules:
                 source = sources[n]
                 part = {**plan, "members": [m for m in plan["members"] if owners[m["name"]] == n]}
@@ -127,8 +134,13 @@ def preview_bundle(root, project, placement, *, search_path, session=None):
                 source_file.write_bytes(source)
                 plan_file = scratch / (n + ".json")
                 plan_file.write_text(json.dumps(part), encoding="utf-8")
-                row = score_request(root, env, session, n, "--helper-part-preview",
-                                    str(source_file), str(plan_file), "host" if n == host else "member")
+                requests.append((n, ("--helper-part-preview", str(source_file), str(plan_file),
+                                     "host" if n == host else "member")))
+                parts.append(part)
+            replies = yield requests
+            for n, part, reply in zip(edited_modules, parts, replies):
+                source = sources[n]
+                row = score_reply(reply)
                 if (row.get("helper") != helper or row.get("members") != [m["name"] for m in part["members"]]
                         or row.get("parseOnly") is not True or row.get("acceptanceEvidence") is not False
                         or row.get("heartbeats") != "unmeasured"):
@@ -167,14 +179,16 @@ def preview_bundle(root, project, placement, *, search_path, session=None):
             return {**result, "status": "not-verified", "reason": str(exc)[-8000:]}
 
 
-def helper_previews(root, project, report, limit, *, search_path=None, session=None):
+def preview_bundle(root, project, placement, *, search_path, session=None):
+    return evaluate_jobs(root, search_path, [_bundle_job(root, project, placement,
+                                                        search_path=search_path)], session=session)[0]
+
+
+def helper_jobs(root, project, report, limit, *, search_path):
     """Select bounded same-module plans from the existing discovery report."""
     if type(limit) is not int or limit <= 0 or not report.get("propose"):
         raise ValueError("helper previews require --propose and a positive limit")
     modules = project.qualification_modules()
-    if search_path is None:
-        search_path = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"],
-                                              cwd=root, text=True).strip()
     entries = {}
     for group in report["groups"]:
         proposal = group.get("proposal") or {}
@@ -190,16 +204,24 @@ def helper_previews(root, project, report, limit, *, search_path=None, session=N
             continue
         module = next(iter(owners.values()))
         entries[(module, tuple(members), plan["helper"])] = plan
-    rows = []
+    jobs = []
     for key in sorted(entries)[:limit]:
         module = modules[key[0]]
         source = project.read_source(module.path).encode("utf-8")
-        rows.append(preview_helper(root, module, source, entries[key],
-                                   search_path=search_path, session=session))
+        jobs.append(_helper_job(root, module, source, entries[key], search_path=search_path))
     from .helper_placement import cross_module_placements
     placements = cross_module_placements(project, report, limit)
     for placement in placements["rows"]:
         if placement["status"] == "placement-candidate":
-            rows.append(preview_bundle(root, project, placement, search_path=search_path, session=session))
-    return {"kind": "advisory-helper-descent", "eligible": len(entries) + placements["eligible"], "limit": limit,
-            "rows": rows, "crossModulePlacements": placements, "acceptanceEvidence": False}
+            jobs.append(_bundle_job(root, project, placement, search_path=search_path))
+    return len(entries) + placements["eligible"], jobs, placements
+
+
+def helper_previews(root, project, report, limit, *, search_path=None, session=None):
+    if search_path is None:
+        search_path = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"],
+                                              cwd=root, text=True).strip()
+    eligible, jobs, placements = helper_jobs(root, project, report, limit, search_path=search_path)
+    return {"kind": "advisory-helper-descent", "eligible": eligible, "limit": limit,
+            "rows": evaluate_jobs(root, search_path, jobs, session=session),
+            "crossModulePlacements": placements, "acceptanceEvidence": False}
