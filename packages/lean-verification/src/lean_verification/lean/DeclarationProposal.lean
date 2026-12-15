@@ -24,18 +24,32 @@ private def independent (env : Environment) (group : Array Name) (es : Array Exp
         pending := pending.push rule.ctor ++ rule.rhs.getUsedConstants
   return false
 
-/-- Emit a source plan only for the initial conservative same-module case.
-The plan is not proof evidence: the generated source must be elaborated again. -/
+/-- Source plans describe checked expressions, not a placement decision.
+Module reachability and source ordering are validated separately. -/
 private def sourceHelper? (env : Environment) (group : Array Name) : Option Name := do
   let first := group[0]!
   unless first.isStr do none
-  let owner ← env.getModuleIdxFor? first
-  if !group.all (fun n => n.isStr && n.getPrefix == first.getPrefix && env.getModuleIdxFor? n == some owner &&
+  if !group.all (fun n => n.isStr && (env.getModuleIdxFor? n).isSome &&
       (env.find? n).any (fun c => match c with
         | .defnInfo d => d.safety == .safe && d.levelParams.isEmpty
         | _ => false)) then none else
     let helper := Name.str first.getPrefix ("consolidated_" ++ first.getString!)
     if env.contains helper then none else some helper
+
+/-- Module owners of the actual elaborated helper's direct constant references.
+Fail closed on private, internal or unowned references. -/
+private def sourceRequirements (env : Environment) (es : Array Expr) : Option (Array Json) := do
+  let mut refs : Std.HashSet Name := {}
+  for e in es do
+    for n in e.getUsedConstants do
+      refs := refs.insert n
+  let mut result := #[]
+  for n in refs.toArray.qsort Name.lt do
+    if n.isInternal || n.toString.startsWith "_private." then return ← none
+    let idx ← env.getModuleIdxFor? n
+    let owner ← env.header.moduleNames[idx.toNat]?
+    result := result.push (Json.mkObj [("name", toJson n.toString), ("module", toJson owner.toString)])
+  return result
 
 /-- Adapt declarations to the existing typed anti-unifier. Universe names
 are aligned by position, and each wrapper is checked at its original type. -/
@@ -121,12 +135,13 @@ def proposeDeclarations (group : Array Name) : MetaM Json := do
             return Json.mkObj [("name", toJson group[i]!.toString),
               ("parameters", toJson params), ("body", toJson body.pretty)]
         sourceMembers := sourceMembers.push member
-    let sourcePlan ← if helper.isSome && sourceMembers.all (· != Json.null) then do
+    let requirements := sourceRequirements env #[type, value]
+    let sourcePlan ← if helper.isSome && requirements.isSome && sourceMembers.all (· != Json.null) then do
       let renderedType ← withOptions (fun o => o.setBool `pp.fullNames true) (ppExpr type)
       let renderedValue ← withOptions (fun o => o.setBool `pp.fullNames true) (ppExpr value)
       pure <| Json.mkObj [("helper", toJson candidate.toString),
         ("type", toJson renderedType.pretty), ("value", toJson renderedValue.pretty),
-        ("members", toJson sourceMembers)]
+        ("members", toJson sourceMembers), ("requirements", toJson requirements.get!)]
       else pure Json.null
     return Json.mkObj [
       ("status", toJson "kernel-checked"), ("helper", toJson candidate.toString),
