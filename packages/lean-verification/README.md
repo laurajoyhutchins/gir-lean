@@ -429,7 +429,19 @@ not a standalone qualification receipt. Without `--adopt-branch` no
 branch is created. To retain the qualified candidate as a new local
 branch, add `--adopt-branch descent/first`. Existing branches are never
 overwritten, the original checkout is not changed, and nothing is pushed.
-The temporary receipt bank is discarded. This transaction is local-only,
-handles one exact alias at a time, and does not implement an exhaustive
-descent loop or heartbeat tie-breaking. Scores cover the edited source
+The temporary receipt bank is discarded when the invocation ends. This
+transaction is local-only and defaults to one exact alias. Add
+`--descent-steps N` for a bounded multi-step run. After each successful
+candidate replay (unless the step limit is reached), discovery and source
+previews run against its actual qualified import objects, before those
+objects are released. The next report must match the replay source key,
+original discovery scope and preview limit. All steps share one detached
+worktree, copied external packages and writable receipt bank; only the
+final commit can be adopted. If any step fails, no branch is adopted.
+The first round still uses the ordinary already-built discovery preview;
+its equality and score are rechecked during baseline qualification.
+A run stops at the step limit or when no improving preview is found.
+The latter does not prove local optimality: discovery and preview budgets
+are finite. Generalized helper insertion, exhaustive search and heartbeat
+tie-breaking remain unsupported. Scores cover the edited source
 module, not a global proof-time or machine-resource comparison.
