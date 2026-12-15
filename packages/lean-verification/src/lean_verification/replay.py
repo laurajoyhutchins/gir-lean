@@ -360,8 +360,19 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                         help="export resource data from the checked replay environment")
     parser.add_argument("--structural-out", type=Path,
                         help="observe structural units during fresh replay compilations (Linux; advisory)")
+    parser.add_argument("--catalog-out", type=Path,
+                        help="observe declarations in the checked object environment (advisory SQLite catalog)")
     args = parser.parse_args(argv)
     os.chdir(root)
+    if args.catalog_out is not None:
+        from .declaration_store import catalog_destination
+        args.catalog_out = catalog_destination(root, args.catalog_out)
+        if any(args.catalog_out == p.resolve() for p in (args.complexity_out, args.structural_out) if p is not None):
+            parser.error("catalog output must be distinct from other reports")
+        if (args.catalog_out.is_relative_to(args.cache.resolve()) or
+                args.catalog_out.is_relative_to(root / ".lake/packages") or
+                args.catalog_out.is_relative_to(root / ".lake/build")):
+            parser.error("catalog output must not modify qualification or build artifacts")
     if args.structural_out is not None:
         if args.qualify_compilation:
             parser.error("structural observation of direct Lake compilation is not yet supported")
@@ -718,6 +729,14 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             profile["evidence"]["verification"]["coverage"] = coverage
             profile["evidence"]["verification"]["certificate_graph"] = trace.certificate_graph(
                 revision, report_inputs)
+        catalog = None
+        if args.catalog_out is not None:
+            from .catalog_binding import observe_replay_catalog
+            catalog = observe_replay_catalog(root, out, modules, env, obligations=obligations,
+                                             trace=trace, preparation=preparation, prepared=prepared,
+                                             external_key=external_key, external_nodes=external_nodes,
+                                             compilation_key=compilation_key)
+            mark("declaration_catalog")
         manifest.validate_current()
         if args.qualify_compilation:
             from .compiled import inventory
@@ -742,6 +761,13 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
         except (OSError, ValueError, sqlite3.Error) as exc:
             print(f"Advisory telemetry unavailable: {exc}", flush=True)
         mark("validation_and_publication")
+        if catalog is not None:
+            from .declaration_store import ingest
+            rows, binding = catalog
+            args.catalog_out.parent.mkdir(parents=True, exist_ok=True)
+            catalog_key = ingest(args.catalog_out, modules, rows, source_key=manifest.source_key,
+                                 tool_key=manifest.tool_key, binding=binding)
+            print(f"Declaration catalog snapshot: {catalog_key}", flush=True)
         if profile is not None:
             profile["evidence"]["verification"]["wall_seconds"] = dict(phase_seconds)
             profile["evidence"]["verification"]["total_wall_seconds"] = round(time.monotonic() - started, 6)
