@@ -1,0 +1,110 @@
+"""Read-only structural observations of stored Lean expression DAGs."""
+import json
+from .declaration_store import closure_many
+
+# Each node is a tagged array. Only these positions are expression edges;
+# universe levels and names are payloads, not expression nodes.
+NODES = {
+    "bvar": (2, ()), "fvar": (2, ()), "mvar": (2, ()), "sort": (2, ()),
+    "const": (3, ()), "nat": (2, ()), "string": (2, ()),
+    "app": (3, (1, 2)), "lam": (4, (2, 3)), "forall": (4, (2, 3)),
+    "let": (5, (2, 3, 4)), "proj": (4, (3,)),
+}
+
+
+def measure_dag(dag):
+    """Measure expression nodes, not parser tokens, levels or proof cost."""
+    nodes = dag["nodes"]
+    if not nodes or type(dag["root"]) is not int or dag["root"] != len(nodes) - 1:
+        raise ValueError("Invalid expression root")
+    expanded, depth, incoming = [], [], set()
+    for i, node in enumerate(nodes):
+        if not isinstance(node, list) or not node or not isinstance(node[0], str) or node[0] not in NODES:
+            raise ValueError("Unknown expression node")
+        arity, positions = NODES[node[0]]
+        if len(node) != arity:
+            raise ValueError("Invalid expression node arity")
+        children = [node[p] for p in positions]
+        if any(type(c) is not int or not 0 <= c < i for c in children):
+            raise ValueError("Invalid expression edge")
+        incoming.update(children)
+        expanded.append(1 + sum(expanded[c] for c in children))
+        depth.append(1 + max((depth[c] for c in children), default=0))
+    # In a topologically ordered DAG with the root last, every other node
+    # must have an incoming edge to be reachable from the root.
+    if len(incoming) != len(nodes) - 1:
+        raise ValueError("Unreachable expression node")
+    return {"dag_nodes": len(nodes), "tree_nodes": expanded[-1], "depth": depth[-1]}
+
+
+def snapshot(db, key):
+    row = db.execute("SELECT source_key,tool_key FROM snapshot WHERE id=?", (key,)).fetchone()
+    if row is None:
+        raise ValueError("Unknown declaration snapshot: " + key)
+    modules = [r[0] for r in db.execute("SELECT name FROM module WHERE snapshot=? ORDER BY name", (key,))]
+    return {"id": key, "source_key": row[0], "tool_key": row[1], "modules": modules}
+
+
+def declarations(db, key):
+    return {name: {"module": module, "kind": kind, "private": private,
+                   "type": typ, "type_expression": t, "value_expression": v}
+            for name, module, kind, private, typ, t, v in db.execute("""
+                SELECT d.name,d.module,d.kind,d.private,d.type,t.expression,v.expression
+                FROM local_declaration d
+                LEFT JOIN declaration_expression t ON t.snapshot=d.snapshot AND t.name=d.name AND t.role='type'
+                LEFT JOIN declaration_expression v ON v.snapshot=d.snapshot AND v.name=d.name AND v.role='value'
+                WHERE d.snapshot=? ORDER BY d.name""", (key,))}
+
+
+def profile(db, key):
+    """Measure each distinct stored expression only once per report."""
+    meta = snapshot(db, key)
+    rows = declarations(db, key)
+    metrics = {identity: measure_dag(json.loads(dag)) for identity, dag in db.execute("""
+        SELECT e.id,e.dag FROM expression e JOIN
+        (SELECT DISTINCT expression FROM declaration_expression WHERE snapshot=?) x ON x.expression=e.id
+        ORDER BY e.id""", (key,))}
+    return {"snapshot": meta, "advisory": True, "metric": "normalized-expression-nodes",
+            "declarations": rows, "expressions": metrics,
+            "missing_types": [n for n, r in rows.items() if r["type_expression"] is None],
+            "missing_values": [n for n, r in rows.items() if r["value_expression"] is None]}
+
+
+def references(db, key):
+    result = {}
+    for source, target in db.execute("SELECT source,target FROM reference WHERE snapshot=?", (key,)):
+        result.setdefault(source, set()).add(target)
+    return result
+
+
+def compare(db, old, new):
+    """Compare observed declarations by name, never authorize receipt reuse."""
+    before, after = snapshot(db, old), snapshot(db, new)
+    if before["modules"] != after["modules"]:
+        raise ValueError("Cannot compare different declaration scopes")
+    a, b = declarations(db, old), declarations(db, new)
+    ra, rb = references(db, old), references(db, new)
+    added, removed = sorted(b.keys() - a.keys()), sorted(a.keys() - b.keys())
+    changed, incomplete = {}, []
+    for name in sorted(a.keys() & b.keys()):
+        x, y = a[name], b[name]
+        fields = [f for f in ("module", "kind", "private") if x[f] != y[f]]
+        for field in ("type_expression", "value_expression"):
+            if x[field] is not None and y[field] is not None and x[field] != y[field]:
+                fields.append(field)
+        if x["type"] != y["type"]:
+            fields.append("display_type")
+        if ra.get(name, set()) != rb.get(name, set()):
+            fields.append("references")
+        if any(r[f] is None for r in (x, y) for f in ("type_expression", "value_expression")):
+            incomplete.append(name)
+        if fields:
+            changed[name] = fields
+    seeds = set(added) | set(removed) | set(changed)
+    return {"old": before, "new": after, "advisory": True,
+            "tool_context_changed": before["tool_key"] != after["tool_key"],
+            "added": added, "removed": removed, "changed": changed,
+            "incomplete_expression_observations": incomplete,
+            "affected_old": sorted(set(closure_many(db, old, seeds, reverse=True)) & a.keys()),
+            "affected_new": sorted(set(closure_many(db, new, seeds, reverse=True)) & b.keys()),
+            "qualification_evidence": False}
