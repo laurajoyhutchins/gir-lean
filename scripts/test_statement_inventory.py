@@ -135,6 +135,74 @@ theorem proofA : True := True.intro
                 self.assertEqual(db.execute("SELECT count(*) FROM declaration_expression").fetchone(), (38,))
                 self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
 
+    def test_kernel_metadata(self):
+        from copy import deepcopy
+        from lean_verification.catalog_analysis import compare, profile
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = """inductive Tree (α : Type u) where
+  | leaf : α → Tree α
+  | branch : Tree α → Tree α → Tree α
+
+def observed (n : Nat) := n + 1
+def user (n : Nat) := observed n
+abbrev alias := observed
+opaque hidden : Nat := 7
+axiom assumption : True
+theorem fact : True := True.intro
+unsafe def unsafeVal : Nat := 0
+partial def loop (n : Nat) : Nat := loop (n + 1)
+"""
+            env = dict(os.environ, LEAN_PATH=str(root))
+            modules = ["MetadataProbe"]
+            def observe(text):
+                (root / "MetadataProbe.lean").write_text(text, encoding="utf-8")
+                subprocess.run(["lean", "-DwarningAsError=true", "-o", "MetadataProbe.olean",
+                                "MetadataProbe.lean"], cwd=root, env=env, check=True,
+                               capture_output=True, text=True)
+                return collect(root, modules, "catalog", env=env, identities=True)
+            before = observe(source)
+            after = observe(source + "\nattribute [irreducible] observed\n")
+            rows = {r["name"]: r for r in before}
+            new = {r["name"]: r for r in after}
+            self.assertEqual(rows["observed"]["typeExpr"], new["observed"]["typeExpr"])
+            self.assertEqual(rows["observed"]["valueExpr"], new["observed"]["valueExpr"])
+            self.assertEqual(rows["observed"]["kernelMetadata"]["reducibility"], "[semireducible]")
+            self.assertEqual(new["observed"]["kernelMetadata"]["reducibility"], "[irreducible]")
+            self.assertEqual(rows["unsafeVal"]["kernelMetadata"]["safety"], "unsafe")
+            self.assertEqual(rows["alias"]["kernelMetadata"]["hints"], ["abbrev"])
+            self.assertTrue(rows["Tree"]["kernelMetadata"]["isRec"])
+            self.assertEqual(rows["Tree"]["kernelMetadata"]["numParams"], 1)
+            rec = rows["Tree.rec"]
+            self.assertEqual([r["nfields"] for r in rec["kernelMetadata"]["rules"]], [1, 2])
+            self.assertEqual(len(rec["ruleExprs"]), 2)
+            self.assertTrue(all(r["universeArity"] == 2 for r in rec["ruleExprs"]))
+            dbpath = root / "metadata.sqlite"
+            def save(rs, source_key):
+                return ingest(dbpath, modules, rs, source_key=source_key, tool_key="t")
+            a, b = save(before, "a"), save(after, "b")
+            # Deliberately alter only the advisory RHS observation. This is
+            # not a valid replacement for an actual kernel reduction rule.
+            changed = deepcopy(before)
+            next(r for r in changed if r["name"] == "Tree.rec")["ruleExprs"].reverse()
+            c = save(changed, "c")
+            malformed = deepcopy(before)
+            next(r for r in malformed if r["name"] == "Tree.rec")["ruleExprs"].pop()
+            with self.assertRaisesRegex(ValueError, "Incomplete recursor reduction rules"):
+                save(malformed, "d")
+            with closing(sqlite3.connect(dbpath)) as db, db:
+                diff = compare(db, a, b)
+                self.assertEqual(diff["changed"], {"observed": ["kernel_metadata"]})
+                self.assertEqual(diff["observed_dependency_identity_changes"], ["alias", "observed", "user"])
+                p = profile(db, a)
+                self.assertEqual(p["missing_kernel_metadata"], [])
+                rule_ids = p["declarations"]["Tree.rec"]["kernel_metadata"]["rule_expressions"]
+                self.assertEqual(len(rule_ids), 2)
+                self.assertTrue(all(i in p["expressions"] for i in rule_ids))
+                self.assertEqual(db.execute("SELECT count(DISTINCT expression) FROM recursor_rule_expression").fetchone(), (2,))
+                self.assertEqual(compare(db, a, c)["changed"], {"Tree.rec": ["kernel_metadata"]})
+                self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
     def test_indexed_consolidation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
