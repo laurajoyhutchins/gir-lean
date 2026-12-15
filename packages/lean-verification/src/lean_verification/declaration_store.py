@@ -82,7 +82,7 @@ def validate_binding(modules, binding):
     fields = {"method", "module_keys", "local_objects_sha256", "external_preparation",
               "external_root_keys", "axiom_obligation", "external_identity_mode",
               "compilation_key"}
-    if not isinstance(binding, dict) or set(binding) != fields:
+    if not isinstance(binding, dict) or set(binding) not in (fields, fields | {"lowered_ir"}):
         raise ValueError("Malformed replay catalog binding")
     def key(value):
         return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
@@ -100,6 +100,9 @@ def validate_binding(modules, binding):
             or (binding["method"] == "source-replay" and binding["compilation_key"] is not None)):
         raise ValueError("Malformed replay catalog binding")
 
+    if "lowered_ir" in binding:
+        from .lowered_ir import validate_index
+        validate_index(modules, binding["lowered_ir"])
 
 def encode(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"))
@@ -305,6 +308,9 @@ def ingest(path, modules, rows, *, source_key, tool_key, binding=None):
     rows = validate_catalog(modules, rows)
     names = {row["name"] for row in rows}
     validate_binding(modules, binding)
+    if binding is not None and "lowered_ir" in binding:
+        from .lowered_ir import validate_links
+        validate_links(rows, binding["lowered_ir"])
     if binding is not None and any("typeExpr" not in row for row in rows):
         raise ValueError("Bound catalog requires expression observations")
     subject = [source_key, tool_key, modules, rows]
