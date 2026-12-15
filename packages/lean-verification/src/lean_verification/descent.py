@@ -27,6 +27,32 @@ def _rank(score):
     return (score["tokens"], score["parser_tokens"])
 
 
+def check_alias(root, env, scratch, module, target, representative):
+    """Check the alias against the actual imported artifacts, not pretty text."""
+    if any(not NAME.fullmatch(n) for n in (module, target, representative)):
+        raise ValueError("unsupported Lean name")
+    scratch.mkdir(parents=True, exist_ok=True)
+    probe = scratch / "DescentProbe.lean"
+    if probe.exists():
+        raise ValueError("probe path collision")
+    probe.write_text(f"import Lean\nimport {module}\n"
+                     f"example : @_root_.{target} = @_root_.{representative} := rfl\n"
+                     f"run_cmd do\n  let env ← Lean.getEnv\n"
+                     f'  let some ti := env.getModuleIdxFor? `{target} | throwError "target owner missing"\n'
+                     f'  let some ri := env.getModuleIdxFor? `{representative} | throwError "representative owner missing"\n'
+                     f"  let axs ← Lean.collectAxioms `{target}\n"
+                     '  IO.println (Lean.Json.mkObj [("targetModule", Lean.toJson (env.header.moduleNames[ti.toNat]!.toString)), '
+                     '("representativeModule", Lean.toJson (env.header.moduleNames[ri.toNat]!.toString)), '
+                     '("axioms", Lean.toJson (axs.map Lean.Name.toString))]).compress\n',
+                     encoding="utf-8")
+    row = json.loads(_run(root, env, f"--root={scratch}", str(probe)))
+    if (row.get("targetModule") != module or not isinstance(row.get("representativeModule"), str)
+            or row["representativeModule"] == module or not isinstance(row.get("axioms"), list)
+            or not all(isinstance(x, str) for x in row["axioms"])):
+        raise ValueError("invalid alias owner or axiom report")
+    return {**row, "axioms": sorted(set(row["axioms"]))}
+
+
 def _compile(root, env, scratch, module, source, target, representative):
     """Freshly compile one module in isolation; use its actual logical name."""
     path = scratch / Path(*module.name.split(".")).with_suffix(".lean")
@@ -36,19 +62,8 @@ def _compile(root, env, scratch, module, source, target, representative):
     _run(root, env, f"--root={scratch}", *module.options, "-o", str(out), str(path))
     if not out.is_file():
         raise ValueError("missing compiled candidate")
-    probe = scratch / "DescentProbe.lean"
-    if probe == path:
-        raise ValueError("probe module name collision")
-    probe.write_text(f"import Lean\nimport {module.name}\n"
-                     f"example : @_root_.{target} = @_root_.{representative} := rfl\n"
-                     f"run_cmd do\n  let axs ← Lean.collectAxioms `{target}\n"
-                     '  IO.println (Lean.toJson (axs.map Lean.Name.toString)).compress\n',
-                     encoding="utf-8")
     probe_env = dict(env, LEAN_PATH=os.pathsep.join([str(scratch), env.get("LEAN_PATH", "")]))
-    axioms = json.loads(_run(root, probe_env, f"--root={scratch}", str(probe)))
-    if not isinstance(axioms, list) or not all(isinstance(x, str) for x in axioms):
-        raise ValueError("invalid axiom report")
-    return sorted(set(axioms))
+    return check_alias(root, probe_env, scratch / "probe", module.name, target, representative)["axioms"]
 
 
 def preview_exact(root, module, source, target, representative, *, search_path):
