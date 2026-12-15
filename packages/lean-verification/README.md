@@ -537,9 +537,9 @@ performance gain is claimed.
 lean-verify catalog --out .lake/declarations.sqlite --identities SNAPSHOT
 ```
 
-The report derives observed identities from the existing expression and
-reference relations; it does not require another stored declaration inventory
-or a database migration. The shared graph module partitions the observed graph
+The report derives observed identities from the expression, reference and
+kernel metadata relations; it does not require another stored declaration
+inventory. The shared graph module partitions the observed graph
 into strongly connected components and orders the condensation graph with
 the existing topological sorter. Each component hashes its sorted member
 records, internal reference edges and already-computed prerequisite
@@ -548,11 +548,11 @@ A changed member changes the entire component and all observed transitive
 users. Unrelated source revisions alone do not invalidate every identity;
 tool-context changes do.
 
-External boundary names remain explicitly unobserved, not hashes of external
-declaration content. Missing type/value observations and unrepresented
-generated declaration metadata propagate as coverage gaps through the
-component graph. Reducibility, compiler attributes, and source/object
-correspondence also remain outside the observation. Equal identities never
+External boundary names are not hashes of individual external declaration
+content. Missing type/value or kernel metadata observations propagate as
+coverage gaps through the component graph. Compiler attributes, other
+environment extensions, and independent source/object correspondence remain
+outside the observation. Equal identities never
 authorize qualification reuse, even if the reported per-declaration coverage
 gap list is empty.
 
@@ -562,8 +562,8 @@ snapshots, reusing its already-loaded rows and dependency edges. It retains
 the separate direct-change and reverse-reachability fields; tool changes
 affect the new identities even if the observed local expressions did not
 change. The existing content-bound replay receipts are unchanged. The
-external module closure identity machinery should be reused when binding a
-future fresh catalog to the qualified external environment.
+external module closure identity machinery supplies the binding described
+below.
 
 Targeted tests: `PYTHONPATH=packages/lean-verification/src python scripts/test_dependency_identity.py`.
 
@@ -596,7 +596,8 @@ stub incorporates the whole prepared external context, including the
 existing resolved root keys. Thus an external content change affects
 observed transitive users, rather than treating an external name as an
 unchanging identity. This is intentionally coarse: individual external
-declaration content, full local kernel metadata, core artifact byte
+declaration content, environment extension state beyond observed reducibility,
+core artifact byte
 coverage beyond existing preparation policy, and independent source/object
 correspondence have not been established by this database. A binding
 references a transaction; reading the database does not revalidate the
@@ -606,3 +607,39 @@ provenance without automatically attributing the change to every declaration
 in that object.
 
 Targeted regression: `PYTHONPATH=packages/lean-verification/src python scripts/test_catalog_binding.py`.
+
+### Kernel declaration metadata
+
+Expression-bearing catalog observations include the fields of every
+`ConstantInfo` variant in the pinned Lean 4.36.0 toolchain. Structural
+names and universe arity are retained; universe parameter renaming follows
+the existing normalization. The snapshot also records the reducibility
+status in the imported inspection environment, not an assertion about
+all historical local or scoped attributes.
+
+Definitions retain kernel reducibility hints (including regular height),
+safety and mutual-block membership. Theorems and opaque declarations retain
+membership and, where applicable, safety flags. Inductive, constructor,
+recursor and quotient metadata retain the native discriminants and fields.
+Recursor rule order and constructor/field descriptors are recorded; each
+right-hand side links to the same content-addressed expression table used
+by types and values. The shared reference inspector includes the recursor's
+mutual inductive family as well as references in its reduction rules.
+Mutual definition membership is observed metadata, not automatically a
+kernel dependency edge.
+
+Existing databases migrate in place without fabricating observations.
+The profile includes recursor RHS expression measurements. Comparison
+distinguishes changed kernel metadata from newly available metadata.
+Missing kernel metadata propagates explicitly through dependency identities;
+fresh replay-bound observations require metadata on every exported row.
+No change is made to the authority of existing qualification receipts.
+
+The local projection does not capture every environment extension,
+compiler attribute, executable lowering, or external declaration body.
+Complete ConstantInfo field coverage is not a sufficient proof of safe
+declaration-level reuse. Inspectors and storage validation remain advisory.
+
+The imported-environment regression in `scripts/test_statement_inventory.py`
+checks metadata-only reducibility edits and ordered recursor expression
+identity. The existing cached preflight covers the catalog migration tests.
