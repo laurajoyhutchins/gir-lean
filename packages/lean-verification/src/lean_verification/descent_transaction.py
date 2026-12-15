@@ -1,4 +1,4 @@
-"""Bounded exact-alias descent using the existing replay engine."""
+"""Bounded source-replacement descent using the existing replay engine."""
 import hashlib
 import json
 import os
@@ -69,36 +69,59 @@ def _seed_packages(root, checkout):
         shutil.copytree(source, target)
 
 
+def _identity(row):
+    kind = row.get("kind", "exact")
+    if kind == "exact":
+        return kind, {"target": row["target"], "representative": row["representative"]}
+    if kind == "helper":
+        return kind, {"helper": row["helper"], "members": row["members"]}
+    raise ValueError("unsupported replacement kind")
+
+
 def _validate_pair(row, before, after):
-    for observation, digest in ((before, row["sourceSha256"]), (after, row["candidateSha256"])):
-        if (observation.get("targetModule") != row["module"]
-                or observation.get("target") != row["target"]
-                or observation.get("representative") != row["representative"]
-                or observation.get("sourceSha256") != digest
+    kind, identity = _identity(row)
+    from .descent import _rank
+    for observation, checksum in ((before, row["sourceSha256"]), (after, row["candidateSha256"])):
+        if (observation.get("kind", "exact") != kind
+                or observation.get("targetModule") != row["module"]
+                or any(observation.get(k) != v for k, v in identity.items())
+                or observation.get("sourceSha256") != checksum
                 or observation.get("acceptanceEvidence") is not False
                 or not all(isinstance(observation.get(k), str) and observation[k]
-                           for k in ("moduleKey", "representativeModule", "representativeKey", "externalEnvironment"))
-                or not isinstance(observation.get("axioms"), list)
-                or not all(isinstance(a, str) for a in observation["axioms"])):
-            raise ValueError("alias observation does not bind the candidate")
-    from .descent import _rank
-    for observation in (before, after):
-        if (not isinstance(observation.get("dependencyKeys"), dict)
+                           for k in ("moduleKey", "externalEnvironment"))
+                or not isinstance(observation.get("dependencyKeys"), dict)
                 or not all(isinstance(k, str) and isinstance(v, str) and v
                            for k, v in observation["dependencyKeys"].items())):
-            raise ValueError("invalid qualified dependency identities")
+            raise ValueError("replacement observation does not bind the candidate")
     if _rank(after["sourceScore"]) >= _rank(before["sourceScore"]):
         raise ValueError("candidate is not strictly improving in the qualified environment")
-    for key in ("representativeModule", "representativeKey", "externalEnvironment", "dependencyKeys"):
+    for key in ("externalEnvironment", "dependencyKeys"):
         if before[key] != after[key]:
             raise ValueError("qualification environment changed: " + key)
     if before["moduleKey"] == after["moduleKey"]:
         raise ValueError("candidate did not acquire a new module identity")
-    if not set(after["axioms"]) <= set(before["axioms"]):
-        raise ValueError("candidate adds axiom dependencies")
+    if kind == "exact":
+        for observation in (before, after):
+            if (not all(isinstance(observation.get(k), str) and observation[k]
+                        for k in ("representativeModule", "representativeKey"))
+                    or not isinstance(observation.get("axioms"), list)
+                    or not all(isinstance(a, str) for a in observation["axioms"])):
+                raise ValueError("invalid alias observation")
+        for key in ("representativeModule", "representativeKey"):
+            if before[key] != after[key]:
+                raise ValueError("qualification environment changed: " + key)
+        if not set(after["axioms"]) <= set(before["axioms"]):
+            raise ValueError("candidate adds axiom dependencies")
+    else:
+        expected = {"status": "kernel-checked", "module": row["module"],
+                    **identity, "acceptanceEvidence": False}
+        if (not isinstance(before.get("baselineObjects"), dict) or not before["baselineObjects"]
+                or after.get("baselineModuleKey") != before["moduleKey"]
+                or after.get("comparison") != expected):
+            raise ValueError("missing qualified helper round-trip comparison")
 
 
-def _qualify(checkout, row, bank, prior, output, *, gir, discovery=None):
+def _qualify(checkout, row, bank, prior, output, *, gir, discovery=None, baseline=None):
     # GIR must use its own adapter, including fixtures and blueprint checks.
     if gir:
         command = [sys.executable, str(checkout / "scripts/verify.py"), "incremental"]
@@ -109,8 +132,15 @@ def _qualify(checkout, row, bank, prior, output, *, gir, discovery=None):
     engine = Path(__file__).resolve().parents[1]
     # Import the same engine used by the caller, not a stale installed copy.
     env["PYTHONPATH"] = os.pathsep.join([str(engine), env.get("PYTHONPATH", "")])
-    command += ["--cache", str(bank), "--alias-check", row["module"], row["target"],
-                row["representative"], "--alias-out", str(output)]
+    kind, identity = _identity(row)
+    request = {"kind": kind, "module": row["module"], **identity,
+               "sourceSha256": _sha((checkout / row["path"]).read_bytes())}
+    if kind == "helper":
+        request["baseline"] = str(baseline) if baseline is not None else None
+    request_file = output.with_suffix(".request.json")
+    with request_file.open("x", encoding="utf-8") as stream:
+        json.dump(request, stream)
+    command += ["--cache", str(bank), "--replacement-check", str(request_file), str(output)]
     if discovery is not None:
         command += ["--descent-discovery", *map(str, discovery)]
     if prior.is_dir():
@@ -131,7 +161,7 @@ def qualify_best(root, previews, *, evidence_from, gir=False, adopt_branch=None,
     root = Path(root).resolve()
     if type(steps) is not int or steps <= 0:
         raise ValueError("descent steps must be positive")
-    if steps > 1 and (not scope or not previews.get("limit")):
+    if steps > 1 and (not scope or not (previews.get("limit", 0) + previews.get("helperLimit", 0))):
         raise ValueError("multi-step descent requires a discovery scope and preview limit")
     if os.getenv("GITHUB_ACTIONS") == "true":
         raise ValueError("descent transactions are local-only")
@@ -150,7 +180,9 @@ def qualify_best(root, previews, *, evidence_from, gir=False, adopt_branch=None,
 
     def order(r):
         old, new = _rank(r["before"]), _rank(r["after"])
-        return (new[0]-old[0], new[1]-old[1], r["module"], r["target"], r["representative"])
+        kind, identity = _identity(r)
+        return (new[0]-old[0], new[1]-old[1], r["module"], kind,
+                json.dumps(identity, sort_keys=True))
 
     if not eligible(previews):
         return {"status": "no-improving-candidate", "baseCommit": revision,
@@ -165,8 +197,10 @@ def qualify_best(root, previews, *, evidence_from, gir=False, adopt_branch=None,
             _seed_packages(root, checkout)
             request = scratch / "discovery.json"
             if steps > 1:
-                request.write_text(json.dumps({"modules": sorted(set(scope)),
-                                               "limit": previews["limit"]}), encoding="utf-8")
+                discovery_request = {"modules": sorted(set(scope)), "limit": previews["limit"]}
+                if previews.get("helperLimit", 0):
+                    discovery_request["helperLimit"] = previews["helperLimit"]
+                request.write_text(json.dumps(discovery_request), encoding="utf-8")
             current = revision
             history = []
             stop = "step-limit"
@@ -180,15 +214,15 @@ def qualify_best(root, previews, *, evidence_from, gir=False, adopt_branch=None,
                 if _clean(checkout) != current:
                     raise ValueError("qualification worktree changed")
                 relative, edited = _edit(checkout, row)
-                before = _qualify(checkout, row, bank, prior,
-                                  scratch / f"before-{index}.json", gir=gir)
+                before_path = scratch / f"before-{index}.json"
+                before = _qualify(checkout, row, bank, prior, before_path, gir=gir)
                 if _clean(checkout) != current:
                     raise ValueError("baseline qualification changed tracked inputs")
                 (checkout / relative).write_bytes(edited)
                 _git(checkout, "add", "--", relative)
                 _git(checkout, "-c", "user.name=Lean verification", "-c", "user.email=verification@localhost",
                      "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false",
-                     "commit", "--no-verify", "-m", "Qualify exact alias replacement")
+                     "commit", "--no-verify", "-m", "Qualify source replacement")
                 candidate = _clean(checkout)
                 if _git(checkout, "diff", "--name-only", current, candidate).splitlines() != [relative]:
                     raise ValueError("unexpected candidate commit changes")
@@ -197,6 +231,8 @@ def qualify_best(root, previews, *, evidence_from, gir=False, adopt_branch=None,
                     raise ValueError("Git filter altered candidate bytes")
                 next_report = scratch / f"discovery-{index}.json"
                 kwargs = {"discovery": (request, next_report)} if index + 1 < steps else {}
+                if _identity(row)[0] == "helper":
+                    kwargs["baseline"] = before_path
                 after = _qualify(checkout, row, bank, prior,
                                  scratch / f"after-{index}.json", gir=gir, **kwargs)
                 if _clean(checkout) != candidate:
@@ -205,7 +241,7 @@ def qualify_best(root, previews, *, evidence_from, gir=False, adopt_branch=None,
                 history.append({"baseCommit": current, "candidateCommit": candidate,
                                 "candidate": row, "before": before, "after": after})
                 current = candidate
-                if kwargs:
+                if "discovery" in kwargs:
                     report = json.loads(next_report.read_text(encoding="utf-8"))
                     if (report.get("kind") != "advisory-source-descent"
                             or report.get("acceptanceEvidence") is not False
@@ -213,6 +249,7 @@ def qualify_best(root, previews, *, evidence_from, gir=False, adopt_branch=None,
                             or report.get("sourceKey") != after["sourceKey"]
                             or report.get("modules") != sorted(set(scope))
                             or report.get("limit") != previews["limit"]
+                            or report.get("helperLimit", 0) != previews.get("helperLimit", 0)
                             or not isinstance(report.get("rows"), list)):
                         raise ValueError("invalid qualified rediscovery report")
             if _clean(root) != revision:
