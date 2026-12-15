@@ -530,3 +530,39 @@ Omit `--catalog` and `--snapshot` for the unrestricted discovery pass.
 Neither path proves source-to-object correspondence or safe source
 replacement; actual replacements still require qualification. No full-GIR
 performance gain is claimed.
+
+### Dependency-sensitive declaration identities
+
+```sh
+lean-verify catalog --out .lake/declarations.sqlite --identities SNAPSHOT
+```
+
+The report derives observed identities from the existing expression and
+reference relations; it does not require another stored declaration inventory
+or a database migration. The shared graph module partitions the observed graph
+into strongly connected components and orders the condensation graph with
+the existing topological sorter. Each component hashes its sorted member
+records, internal reference edges and already-computed prerequisite
+identities. Member identities include their own names and component identity.
+A changed member changes the entire component and all observed transitive
+users. Unrelated source revisions alone do not invalidate every identity;
+tool-context changes do.
+
+External boundary names remain explicitly unobserved, not hashes of external
+declaration content. Missing type/value observations and unrepresented
+generated declaration metadata propagate as coverage gaps through the
+component graph. Reducibility, compiler attributes, and source/object
+correspondence also remain outside the observation. Equal identities never
+authorize qualification reuse, even if the reported per-declaration coverage
+gap list is empty.
+
+The existing comparison report now includes
+`observed_dependency_identity_changes` for declarations common to both
+snapshots, reusing its already-loaded rows and dependency edges. It retains
+the separate direct-change and reverse-reachability fields; tool changes
+affect the new identities even if the observed local expressions did not
+change. The existing content-bound replay receipts are unchanged. The
+external module closure identity machinery should be reused when binding a
+future fresh catalog to the qualified external environment.
+
+Targeted tests: `PYTHONPATH=packages/lean-verification/src python scripts/test_dependency_identity.py`.
