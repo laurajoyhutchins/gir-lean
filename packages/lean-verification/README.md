@@ -571,3 +571,27 @@ processing still contribute to wall time. Batch comparisons retain
 the parsed commands until their shared vocabulary is built; the
 improved vocabulary storage does not imply a bound on total process
 memory.
+
+
+### Scoped import-environment reuse
+
+The combined preview driver uses a single native scorer worker for
+contiguous previews of the same module, across exact aliases, helper
+previews and bundle parts. One-shot scoring uses the same dispatcher.
+The worker retains one immutable imported environment, keyed by the
+complete fixed-parser import header comparison (module mode and imports).
+A different header or failed request terminates the worker. Switching
+modules starts a fresh process; the worker is always released when the
+preview round ends, before source adoption or another replay epoch.
+Compilation and the kernel comparison still run in isolated processes.
+No import cache is persisted or shared across qualification environments.
+
+The JSON-lines response is bounded and timed; a timeout or invalid
+response destroys the worker. The source scorer still parses and scores
+each candidate with the same lexical metric and baseline environment.
+In a single local GIR SignedTotals comparison, the first request took
+22.431 seconds and an identical second request in the same process took
+0.722 seconds, with identical full scores (863 and 903 normalized units).
+This measures repeated scoring, not total optimizer or qualification
+runtime. Interleaved modules may restart the worker and get no reuse;
+the one-worker policy deliberately bounds retained environments.
