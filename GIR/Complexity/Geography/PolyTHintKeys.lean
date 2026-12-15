@@ -171,7 +171,7 @@ theorem keyExponent_le_coarse (n : Nat) :
   simp only [List.length_replicate] at h
   have hp : 1 ≤ (scheduleScale n)^15 :=
     Nat.one_le_pow _ _ (by have := scheduleScale_ge n; omega)
-  unfold keyExponent
+  change 2*(2*universalK (4*(scheduleScale n)^5))+4 ≤ 20484*(scheduleScale n)^15
   omega
 
 theorem keyExponent_sublinear : SublinearExponent keyExponent := by
