@@ -1,4 +1,4 @@
-"""Qualify one strictly improving exact alias using the existing replay engine."""
+"""Bounded exact-alias descent using the existing replay engine."""
 import hashlib
 import json
 import os
@@ -98,7 +98,7 @@ def _validate_pair(row, before, after):
         raise ValueError("candidate adds axiom dependencies")
 
 
-def _qualify(checkout, row, bank, prior, output, *, gir):
+def _qualify(checkout, row, bank, prior, output, *, gir, discovery=None):
     # GIR must use its own adapter, including fixtures and blueprint checks.
     if gir:
         command = [sys.executable, str(checkout / "scripts/verify.py"), "incremental"]
@@ -111,20 +111,28 @@ def _qualify(checkout, row, bank, prior, output, *, gir):
     env["PYTHONPATH"] = os.pathsep.join([str(engine), env.get("PYTHONPATH", "")])
     command += ["--cache", str(bank), "--alias-check", row["module"], row["target"],
                 row["representative"], "--alias-out", str(output)]
+    if discovery is not None:
+        command += ["--descent-discovery", *map(str, discovery)]
     if prior.is_dir():
         command += ["--evidence-from", str(prior)]
     subprocess.run(command, cwd=checkout, env=env, stdout=sys.stderr, check=True)
     return json.loads(output.read_text(encoding="utf-8"))
 
 
-def qualify_best(root, previews, *, evidence_from, gir=False, adopt_branch=None):
-    """Return a qualified patch, without modifying or publishing the original branch.
+def qualify_best(root, previews, *, evidence_from, gir=False, adopt_branch=None,
+                 steps=1, scope=None):
+    """Bounded descent in one detached worktree and one receipt bank.
 
-    The baseline and candidate use one detached worktree and private writable
-    receipt bank. Existing receipts are read-only. No full/fresh flag is used.
+    Each new round uses candidates discovered against the preceding qualified
+    replay objects, never the original checkout's stale Lake artifacts. Any
+    failed qualification aborts the entire invocation without branch adoption.
     """
     from .descent import _rank
     root = Path(root).resolve()
+    if type(steps) is not int or steps <= 0:
+        raise ValueError("descent steps must be positive")
+    if steps > 1 and (not scope or not previews.get("limit")):
+        raise ValueError("multi-step descent requires a discovery scope and preview limit")
     if os.getenv("GITHUB_ACTIONS") == "true":
         raise ValueError("descent transactions are local-only")
     revision = _clean(root)
@@ -136,14 +144,17 @@ def qualify_best(root, previews, *, evidence_from, gir=False, adopt_branch=None)
                                 check=False).returncode
         if exists != 1:
             raise ValueError("adoption requires a new branch name")
-    eligible = [r for r in previews["rows"] if r["status"] == "module-checked"]
-    if not eligible:
-        return {"status": "no-improving-candidate", "baseCommit": revision}
+
+    def eligible(report):
+        return [r for r in report["rows"] if r["status"] == "module-checked"]
+
     def order(r):
         old, new = _rank(r["before"]), _rank(r["after"])
         return (new[0]-old[0], new[1]-old[1], r["module"], r["target"], r["representative"])
-    row = min(eligible, key=order)
-    relative, edited = _edit(root, row)
+
+    if not eligible(previews):
+        return {"status": "no-improving-candidate", "baseCommit": revision,
+                "stopReason": "no-improving-preview", "iterations": []}
     prior = Path(evidence_from).resolve()
     with tempfile.TemporaryDirectory(prefix="lean-source-descent-") as directory:
         scratch = Path(directory)
@@ -152,37 +163,66 @@ def qualify_best(root, previews, *, evidence_from, gir=False, adopt_branch=None)
         _git(root, "-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", str(checkout), revision)
         try:
             _seed_packages(root, checkout)
-            relative2, edited2 = _edit(checkout, row)
-            if (relative2, edited2) != (relative, edited):
-                raise ValueError("detached source does not match preview")
-            before = _qualify(checkout, row, bank, prior, scratch / "before.json", gir=gir)
-            if _clean(checkout) != revision:
-                raise ValueError("baseline qualification changed tracked inputs")
-            (checkout / relative).write_bytes(edited)
-            _git(checkout, "add", "--", relative)
-            _git(checkout, "-c", "user.name=Lean verification", "-c", "user.email=verification@localhost",
-                 "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false",
-                 "commit", "--no-verify", "-m", "Qualify exact alias replacement")
-            candidate = _clean(checkout)
-            if _git(checkout, "diff", "--name-only", revision, candidate).splitlines() != [relative]:
-                raise ValueError("unexpected candidate commit changes")
-            committed = subprocess.check_output(["git", "-C", str(checkout), "show", candidate + ":" + relative])
-            if committed != edited:
-                raise ValueError("Git filter altered candidate bytes")
-            after = _qualify(checkout, row, bank, prior, scratch / "after.json", gir=gir)
-            if _clean(checkout) != candidate:
-                raise ValueError("candidate qualification changed tracked inputs")
-            _validate_pair(row, before, after)
+            request = scratch / "discovery.json"
+            if steps > 1:
+                request.write_text(json.dumps({"modules": sorted(set(scope)),
+                                               "limit": previews["limit"]}), encoding="utf-8")
+            current = revision
+            history = []
+            stop = "step-limit"
+            report = previews
+            for index in range(steps):
+                choices = eligible(report)
+                if not choices:
+                    stop = "no-improving-preview"
+                    break
+                row = min(choices, key=order)
+                if _clean(checkout) != current:
+                    raise ValueError("qualification worktree changed")
+                relative, edited = _edit(checkout, row)
+                before = _qualify(checkout, row, bank, prior,
+                                  scratch / f"before-{index}.json", gir=gir)
+                if _clean(checkout) != current:
+                    raise ValueError("baseline qualification changed tracked inputs")
+                (checkout / relative).write_bytes(edited)
+                _git(checkout, "add", "--", relative)
+                _git(checkout, "-c", "user.name=Lean verification", "-c", "user.email=verification@localhost",
+                     "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false",
+                     "commit", "--no-verify", "-m", "Qualify exact alias replacement")
+                candidate = _clean(checkout)
+                if _git(checkout, "diff", "--name-only", current, candidate).splitlines() != [relative]:
+                    raise ValueError("unexpected candidate commit changes")
+                committed = subprocess.check_output(["git", "-C", str(checkout), "show", candidate + ":" + relative])
+                if committed != edited:
+                    raise ValueError("Git filter altered candidate bytes")
+                next_report = scratch / f"discovery-{index}.json"
+                kwargs = {"discovery": (request, next_report)} if index + 1 < steps else {}
+                after = _qualify(checkout, row, bank, prior,
+                                 scratch / f"after-{index}.json", gir=gir, **kwargs)
+                if _clean(checkout) != candidate:
+                    raise ValueError("candidate qualification changed tracked inputs")
+                _validate_pair(row, before, after)
+                history.append({"baseCommit": current, "candidateCommit": candidate,
+                                "candidate": row, "before": before, "after": after})
+                current = candidate
+                if kwargs:
+                    report = json.loads(next_report.read_text(encoding="utf-8"))
+                    if (report.get("kind") != "advisory-source-descent"
+                            or report.get("acceptanceEvidence") is not False
+                            or report.get("modules") != sorted(set(scope))
+                            or report.get("limit") != previews["limit"]
+                            or not isinstance(report.get("rows"), list)):
+                        raise ValueError("invalid qualified rediscovery report")
             if _clean(root) != revision:
                 raise ValueError("original checkout changed during qualification")
-            patch = _git(checkout, "diff", "--binary", "--no-ext-diff", "--no-textconv", revision, candidate, "--", relative)
+            patch = _git(checkout, "diff", "--binary", "--no-ext-diff", "--no-textconv", revision, current)
             if ref is not None:
                 # Compare-and-create: never overwrite an existing branch.
-                _git(root, "update-ref", ref, candidate, "0" * len(candidate))
-            return {"status": "incrementally-qualified-preview", "baseCommit": revision,
-                    "candidateCommit": candidate, "candidate": row, "before": before,
-                    "after": after, "patch": patch, "adopted": ref is not None,
-                    "adoptedBranch": adopt_branch,
+                _git(root, "update-ref", ref, current, "0" * len(current))
+            # Keep the single-transaction fields for callers of the previous API.
+            return {**history[-1], "status": "incrementally-qualified-preview", "baseCommit": revision,
+                    "candidateCommit": current, "iterations": history, "stopReason": stop,
+                    "patch": patch, "adopted": ref is not None, "adoptedBranch": adopt_branch,
                     "standaloneQualification": False}
         finally:
             _git(root, "worktree", "remove", "--force", str(checkout))
