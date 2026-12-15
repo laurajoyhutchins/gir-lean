@@ -13,7 +13,7 @@ open GIR.Counting GIR.RobustRetrieval MarkedExpansion ClusterEnumeration
 private def twoUnitScheme : Scheme Nat Unit where
   width := 2
   colors := 2
-  variables := [[0,0],[0,0]]
+  «variables» := [[0,0],[0,0]]
   predicates := [[1,0],[1,0]]
   incidences := [0,1]
   edge := fun i => (i,i)
