@@ -47,10 +47,17 @@ theorem fromFrontier_poly : PolyT fromFrontier := by
   exact PolyT.optionElim (PolyT.head? PolyT.id'.snd.snd) (PolyT.const none) h
 
 theorem start_poly : PolyT start := by
-  unfold start
-  exact PolyT.some' (PolyT.prodMk PolyT.id'.fst (PolyT.prodMk
-    (PolyT.comp (g := fun x : Input => x.1) sparsificationThreshold_poly PolyT.id'.fst)
-    (PolyT.prodMk (PolyT.comp normalize_poly PolyT.id'.snd) (PolyT.const []))))
+  have hid : PolyT (fun x : Input => x) := PolyT.id'
+  have ha : PolyT (fun x : Input => x.1) := hid.fst
+  have hf : PolyT (fun x : Input => x.2) := hid.snd
+  have hm : PolyT (fun x : Input => sparsificationThreshold x.1.length) :=
+    PolyT.comp sparsificationThreshold_poly ha
+  have hn : PolyT (fun x : Input => normalize x.2) := PolyT.comp normalize_poly hf
+  have hp : PolyT (fun _ : Input => ([] : List Formula)) := PolyT.const []
+  have hvisit : PolyT (fun x : Input =>
+      ((x.1,sparsificationThreshold x.1.length,normalize x.2,[]) : Visit)) :=
+    PolyT.prodMk ha (PolyT.prodMk hm (PolyT.prodMk hn hp))
+  exact PolyT.some' hvisit
 
 theorem choice_poly : PolyT choice := by
   unfold choice
