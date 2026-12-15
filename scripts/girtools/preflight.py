@@ -32,9 +32,10 @@ def capture(check):
 
 def run_test(root, name):
     result = subprocess.run([sys.executable, str(root / "scripts" / name)],
-                            cwd=root, check=True, stdout=subprocess.PIPE,
+                            cwd=root, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True)
     print(result.stdout, end="", flush=True)
+    result.check_returncode()
     return result.stdout
 
 
