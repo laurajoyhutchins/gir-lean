@@ -23,7 +23,7 @@ def main():
             options.error("Place the advisory database outside the project or under .lake")
         manifest = InputManifest.capture(root)
         modules = GenericAdapter(root).project(manifest).qualification_modules()
-        rows = collect(root, modules, "catalog")
+        rows = collect(root, modules, "catalog", identities=True)
         manifest.validate_current()
         out.parent.mkdir(parents=True, exist_ok=True)
         print(ingest(out, modules, rows, source_key=manifest.source_key, tool_key=manifest.tool_key))
