@@ -1,6 +1,4 @@
 """Advisory no-new-import placement of shared helpers on the existing module DAG."""
-from functools import lru_cache
-
 from .graph import reachable, reverse_graph, topological_order
 
 
@@ -12,6 +10,8 @@ class PlacementIndex:
         self.local = project.graph(self.modules)
         topological_order(self.local)
         self.reverse = reverse_graph(self.local)
+        self._ancestors = {}
+        self._consumers = {}
         self.scope = set(report["modules"])
         raw = report.get("placementImports")
         if (not isinstance(raw, dict)
@@ -33,13 +33,15 @@ class PlacementIndex:
                     or noncore(observed) != noncore(self.modules[name].imports)):
                 raise ValueError("compiled and source imports disagree: " + name)
 
-    @lru_cache(maxsize=None)
     def ancestors(self, module):
-        return frozenset(reachable(self.imports, [module]))
+        if module not in self._ancestors:
+            self._ancestors[module] = frozenset(reachable(self.imports, [module]))
+        return self._ancestors[module]
 
-    @lru_cache(maxsize=None)
     def consumers(self, module):
-        return frozenset(reachable(self.reverse, [module]))
+        if module not in self._consumers:
+            self._consumers[module] = frozenset(reachable(self.reverse, [module]))
+        return self._consumers[module]
 
     def place(self, owners, requirements):
         member_modules = set(owners.values())
