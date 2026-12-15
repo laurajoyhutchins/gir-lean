@@ -63,46 +63,7 @@ Keys are normalized elaborated terms, never pretty-printed source or a proof
 of substitutability. Shape matches intentionally abstract local constants. -/
 namespace GIRInspect
 
-private abbrev ConsolidationRenaming := Std.HashMap Name Name
 private abbrev ConsolidationKey := Nat × Expr × Option Expr
-
-private partial def consolidationNormalize (localNames : Std.HashSet Name)
-    (abstractLocal : Bool) (e : Expr) : StateM ConsolidationRenaming Expr := do
-  let norm := consolidationNormalize localNames abstractLocal
-  match e with
-  | .app f a => return .app (← norm f) (← norm a)
-  | .lam _ t b bi => return .lam .anonymous (← norm t) (← norm b) bi
-  | .forallE _ t b bi => return .forallE .anonymous (← norm t) (← norm b) bi
-  | .letE _ t v b nd => return .letE .anonymous (← norm t) (← norm v) (← norm b) nd
-  | .mdata _ b => norm b
-  | .proj n i b => return .proj n i (← norm b)
-  | .const n us =>
-    if abstractLocal && localNames.contains n then
-      let slots ← get
-      match slots.get? n with
-      | some replacement => return .const replacement us
-      | none =>
-        let replacement := Name.num (Name.str .anonymous "_consolidationSlot") slots.size
-        set (slots.insert n replacement)
-        return .const replacement us
-    else
-      return e
-  | _ => return e
-
-private def consolidationKey (localNames : Std.HashSet Name) (shape : Bool)
-    (c : ConstantInfo) (body : Option Expr) : ConsolidationKey := Id.run do
-  let params := c.levelParams
-  let levels := (List.range params.length).map fun i =>
-    Level.param (Name.num (Name.str .anonymous "_consolidationLevel") i)
-  let prepare (e : Expr) := e.instantiateLevelParams params levels
-  let action : StateM ConsolidationRenaming (Expr × Option Expr) := do
-    let t ← consolidationNormalize localNames shape (prepare c.type)
-    let v ← match body with
-      | none => pure none
-      | some e => some <$> consolidationNormalize localNames shape (prepare e)
-    return (t, v)
-  let ((t, v), _) := action.run {}
-  return (params.length, t, v)
 
 private def insertConsolidation (groups : Std.HashMap ConsolidationKey (Array Name))
     (key : ConsolidationKey) (name : Name) : Std.HashMap ConsolidationKey (Array Name) :=
@@ -140,9 +101,24 @@ private def placementImports (env : Environment) : Json :=
     (n.toString, toJson (env.header.moduleData[i]?.map
       (fun d => d.imports.map (fun imp => imp.module.toString)) |>.getD #[])))
 
+/-- Read historical selection data without interpolating declaration names into
+Lean source. Names are resolved against the actual imported catalog below. -/
+private def readIndexedSelection : CommandElabM (Std.HashMap String Nat) := do
+  let some path ← IO.getEnv "LEAN_VERIFICATION_CANDIDATES"
+    | throwError "Missing indexed candidate selection"
+  let raw ← IO.FS.readFile path
+  let .ok rows := (Json.parse raw).bind (fromJson? (α := Array (String × Nat)))
+    | throwError "Invalid indexed candidate selection"
+  let mut result : Std.HashMap String Nat := {}
+  for (name, users) in rows do
+    if result.contains name then throwError "Duplicate indexed candidate"
+    result := result.insert name users
+  return result
+
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 4096 in
-def discoverConsolidation (modules : Array Name) (propose : Bool := false) : CommandElabM Unit := do
+def discoverConsolidation (modules : Array Name) (propose : Bool := false)
+    (indexed : Bool := false) : CommandElabM Unit := do
   let env ← getEnv
   for m in modules do
     unless env.header.moduleNames.contains m do
@@ -159,24 +135,32 @@ def discoverConsolidation (modules : Array Name) (propose : Bool := false) : Com
   let mut shapeKeys : Std.HashMap Name ConsolidationKey := {}
   let mut clusters : Std.HashMap LeanVerification.AntiUnify.ClusterKey (Array Name) := {}
   let mut incoming : Std.HashMap Name Nat := {}
+  let selection ← if indexed then readIndexedSelection else pure {}
+  let scanNames := if indexed then names.filter (fun n => selection.contains n.toString) else names
+  if indexed && scanNames.size != selection.size then
+    throwError "Indexed selection does not resolve uniquely in imported modules"
   let mut eligible := 0
-  for n in names do
+  let mut resolved : Std.HashSet String := {}
+  for n in scanNames do
     let some c := env.find? n | throwError m!"Missing declaration: {n}"
-    let mut seen : Std.HashSet Name := {}
-    for d in refs c do
-      if d != n && localNames.contains d && !seen.contains d then
-        seen := seen.insert d
-        incoming := incoming.insert d (((incoming.get? d).getD 0) + 1)
+    if indexed then
+      if resolved.contains n.toString then throwError "Ambiguous indexed candidate name"
+      resolved := resolved.insert n.toString
+      incoming := incoming.insert n ((selection.get? n.toString).getD 0)
+    else
+      for d in refs c do
+        if d != n && localNames.contains d then
+          incoming := incoming.insert d (((incoming.get? d).getD 0) + 1)
     unless exactReusable env c do continue
     let body ← match c with
       | .thmInfo _ => pure none
       | .defnInfo v => pure (some v.value)
       | _ => continue
     eligible := eligible + 1
-    let key := consolidationKey localNames false c body
+    let key := normalizedExpressions c body localNames false
     exact := insertConsolidation exact key n
     exactKeys := exactKeys.insert n key
-    let shape := consolidationKey localNames true c body
+    let shape := normalizedExpressions c body localNames true
     shapes := insertConsolidation shapes shape n
     shapeKeys := shapeKeys.insert n shape
     if let some v := c.value? true then
@@ -189,7 +173,7 @@ def discoverConsolidation (modules : Array Name) (propose : Bool := false) : Com
   let buckets := clusters.toArray.map Prod.snd |>.filter (fun g => g.size > 1)
   let applicationGroups := (buckets.flatMap LeanVerification.AntiUnify.clusterWindows).filter fun g =>
     g.any (fun n => shapeKeys.get? n != shapeKeys.get? g[0]!)
-  IO.println (Json.mkObj [
+  let fields := [
     ("kind", toJson "consolidation-report"),
     ("advisory", toJson true), ("propose", toJson propose),
     ("modules", toJson (modules.map Name.toString)),
@@ -199,7 +183,12 @@ def discoverConsolidation (modules : Array Name) (propose : Bool := false) : Com
     ("shapeGroups", toJson shapeGroups.size),
     ("applicationGroups", toJson applicationGroups.size),
     ("oversizedApplicationBuckets", toJson (buckets.filter (fun g => g.size > 8)).size),
-    ("placementImports", if propose then placementImports env else Json.null)]).compress
+    ("placementImports", if propose then placementImports env else Json.null)]
+  let fields := if indexed then
+    fields ++ [("candidateSource", toJson "indexed-strict-type"),
+      ("directUsersSource", toJson "snapshot"), ("indexedCandidates", toJson scanNames.size)]
+  else fields
+  IO.println (Json.mkObj fields).compress
   emitConsolidation env incoming "structural-match" exactGroups propose
   emitConsolidation env incoming "local-constant-shape" shapeGroups propose
   emitConsolidation env incoming "typed-application" applicationGroups propose

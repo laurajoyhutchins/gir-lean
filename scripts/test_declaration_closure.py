@@ -86,7 +86,7 @@ class DeclarationClosure(unittest.TestCase):
             self.assertIn("Missing repository audit root", missing.stdout + missing.stderr)
 
             for mode, expected in [("axioms", "Axiom audit: GIR.count_leaf"),
-                                   ("statements", '"name":"GIR.count_leaf"')]:
+                                   ("catalog", '"name":"GIR.count_leaf"')]:
                 (root / "Audit.lean").write_text(render(mode, ["GIR.Probe"], ["GIR.Probe"]))
                 result = subprocess.run(["lean", "Audit.lean"], cwd=root, env=env,
                                         capture_output=True, text=True)

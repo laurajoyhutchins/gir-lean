@@ -255,6 +255,373 @@ Native replay is opt-in until the integrated targeted checks qualify. The native
 and reference evidence readers use the same canonical schema; superseded
 schemas are cache misses rather than alternate trust paths.
 
+## Declaration database
+
+After compiling the project, export the shared elaborated declaration catalog:
+
+```sh
+lean-verify --root /path/to/project catalog --out /path/to/project/.lake/declarations.sqlite
+```
+
+The command prints the observation's snapshot identifier. SQLite stores
+selected modules, declarations and direct references with foreign keys and
+a reverse-reference index. References outside the selected module scope
+are explicit boundary stubs. Repeated identical observations are idempotent;
+different observations are separate snapshots in the same database.
+
+For example, inspect declarations and their direct dependents:
+
+```sql
+SELECT d.module, d.name, count(r.source) AS users
+FROM local_declaration d
+LEFT JOIN reference r ON r.snapshot = d.snapshot AND r.target = d.name
+WHERE d.snapshot = :snapshot
+GROUP BY d.module, d.name
+ORDER BY users DESC, d.name;
+```
+
+The Python `declaration_store.closure` helper provides forward and reverse
+reachability over observed edges, including cycles. A missing path does not
+prove mathematical independence: external stubs are not expanded. The
+pretty-printed type is display data, not a semantic fingerprint. Snapshot
+keys bind observed rows and captured source/tool identities; they do not
+establish that existing compiled objects match source or were kernel-replayed.
+The database is advisory and never supplies qualification receipts.
+Use the existing acceptance and axiom inspectors for those obligations.
+
+The statement-only export has been retired. GIR editorial classification
+and relational ingestion consume the same catalog records and validator.
+Classification of qualification targets observes their fresh, isolated
+compiled environment directly; it never reads a cached advisory snapshot.
+Direct reference deduplication is performed once by the shared Lean inspector,
+including for closure, acceptance and consolidation analysis. Full transitive
+external axiom and acceptance checks remain native and are not replaced by
+SQLite boundary stubs.
+
+This is an initial projection, not a replacement for the Lean environment.
+The catalog command additionally records normalized expression DAGs for types
+and available values. Normalization strips binder names and expression
+metadata and aligns universe parameters by position; binder annotations,
+let dependency flags, constant names, literals and universe structure are
+retained. A single normalization implementation also serves consolidation's
+exact and local-constant shape candidates. Candidate grouping still uses
+Lean's existing coarser expression equality and its original theorem/body
+policy; it is not a substitutability proof.
+
+`expression` stores one SHA-256-addressed canonical DAG per distinct payload;
+`declaration_expression` links types and available values across snapshots.
+An existing catalog migrates transactionally without filling in unobserved
+historical identities. Missing value links (e.g. axioms and inductives)
+do not stand for empty expressions. Generated declaration metadata,
+recursor rules, reducibility, compiler attributes and transitive changes in
+referenced declarations are not captured by these expression identities.
+Do not use them to authorize reuse or prove semantic equivalence.
+
+Example: find declarations with the same observed type expression in one
+snapshot without comparing pretty-printed statements:
+
+```sql
+SELECT expression, count(*) AS declarations
+FROM declaration_expression
+WHERE snapshot = :snapshot AND role = 'type'
+GROUP BY expression HAVING count(*) > 1;
+```
+
+The fresh classification check uses the lightweight projection of the same
+catalog (no body encoding). Full-project expression export performance and
+structural-score migration remain unqualified.
+
+Local storage tests: `PYTHONPATH=packages/lean-verification/src python scripts/test_declaration_store.py`.
+The existing statement-inventory fixture also exercises the compiled exporter.
+
+### Read-only expression analysis
+
+```sh
+lean-verify catalog --out .lake/declarations.sqlite --profile SNAPSHOT
+lean-verify catalog --out .lake/declarations.sqlite --compare OLD NEW
+```
+
+Profiles measure each distinct normalized expression DAG once per report:
+shared DAG nodes, expanded expression-tree nodes (without materializing the
+tree), and depth. These are elaborated expression metrics, not the existing
+selector-normalized source-token score, compilation cost, or runtime bounds.
+Missing expression observations are reported separately, not counted as zero.
+
+Comparison requires identical selected module scopes. It matches declarations
+by name and reports observed type/value identity changes, coverage changes,
+module/kind/visibility changes, reference changes, additions and removals.
+Display-only changes with complete matching expression observations are
+separated. The existing recursive SQL reachability query supports multiple
+roots and computes affected names separately in each snapshot. This is
+advisory impact analysis over observed edges, not sound receipt invalidation:
+external declarations are not expanded, declaration metadata may be
+unobserved, and tool-context changes are flagged rather than ignored. Do
+not infer mathematical equivalence, safe reuse, or independence from the
+absence of a reported change. Reports open the database read-only.
+
+Targeted tests: `PYTHONPATH=packages/lean-verification/src python scripts/test_catalog_analysis.py`.
+
+### Indexed anti-unification discovery
+
+After observing the compiled project with `lean-verify catalog --out DB`,
+reuse its expression and reverse-reference indexes:
+
+```sh
+lean-verify consolidation --catalog DB --snapshot SNAPSHOT --propose
+```
+
+The same captured source/tool identities and module scope are required.
+SQLite selects eligible definitions and theorems belonging to repeated
+strict normalized type identities and counts their direct users. The existing
+Lean discovery pass resolves these names in the imported environment,
+retaining the full local-name scope for shape normalization, then runs the
+same exact/shape/application grouping and kernel proposal checker on the
+selected declarations. No separate anti-unifier or expression decoder is
+introduced. The database is opened read-only; candidate names cross the
+process boundary as data, not interpolated source.
+
+This is a deliberately incomplete filter: types that differ under strict
+identity but match after abstraction of local constants or under Lean's
+coarser expression equality may be missed. The report marks
+`discoveryComplete: false` and identifies snapshot-derived user counts.
+Omit `--catalog` and `--snapshot` for the unrestricted discovery pass.
+Neither path proves source-to-object correspondence or safe source
+replacement; actual replacements still require qualification. No full-GIR
+performance gain is claimed.
+
+### Dependency-sensitive declaration identities
+
+```sh
+lean-verify catalog --out .lake/declarations.sqlite --identities SNAPSHOT
+```
+
+The report derives observed identities from the expression, reference and
+kernel metadata relations; it does not require another stored declaration
+inventory. The shared graph module partitions the observed graph
+into strongly connected components and orders the condensation graph with
+the existing topological sorter. Each component hashes its sorted member
+records, internal reference edges and already-computed prerequisite
+identities. Member identities include their own names and component identity.
+A changed member changes the entire component and all observed transitive
+users. Unrelated source revisions alone do not invalidate every identity;
+tool-context changes do.
+
+External boundary names are not hashes of individual external declaration
+content. Missing type/value or kernel metadata observations propagate as
+coverage gaps through the component graph. Selected compiler attributes are also observed as described below. Other
+environment extensions, compiled IR and independent source/object correspondence
+remain outside the observation. Equal identities never
+authorize qualification reuse, even if the reported per-declaration coverage
+gap list is empty.
+
+The existing comparison report now includes
+`observed_dependency_identity_changes` for declarations common to both
+snapshots, reusing its already-loaded rows and dependency edges. It retains
+the separate direct-change and reverse-reachability fields; tool changes
+affect the new identities even if the observed local expressions did not
+change. The existing content-bound replay receipts are unchanged. The
+external module closure identity machinery supplies the binding described
+below.
+
+Targeted tests: `PYTHONPATH=packages/lean-verification/src python scripts/test_dependency_identity.py`.
+
+### Observations from a qualification transaction
+
+```sh
+lean-verify incremental --catalog-out .lake/declarations.sqlite
+lean-verify full --catalog-out .lake/declarations.sqlite
+```
+
+The optional catalog observation runs inside the same isolated compiled
+environment as the mandatory qualification audits, after the existing
+qualification trace has been checked. It compares actual local artifact
+hashes with the object inventory bound to the transitive-axioms obligation,
+before and after inspection, and revalidates existing external preparation.
+Publication of the catalog follows the existing qualification publication.
+No new success receipt, checker, or qualification bypass is introduced.
+A failed catalog write can leave successfully published qualification
+receipts; the advisory SQLite database is not a second acceptance gate.
+
+The snapshot records the existing module keys, local artifact inventory
+digest, external preparation key, resolved external root identities and
+identity mode, axiom obligation key, and compilation key when applicable.
+The catalog schema migrates in place; historical observation IDs are
+preserved and historical bindings are not fabricated. A standalone
+`catalog --out DB` observation remains unbound.
+
+For bound snapshots the observed identity of an external declaration
+stub incorporates the whole prepared external context, including the
+existing resolved root keys. Thus an external content change affects
+observed transitive users, rather than treating an external name as an
+unchanging identity. This is intentionally coarse: individual external
+declaration content, environment extension state beyond observed reducibility,
+core artifact byte
+coverage beyond existing preparation policy, and independent source/object
+correspondence have not been established by this database. A binding
+references a transaction; reading the database does not revalidate the
+referenced receipts. Its identities remain advisory and cannot authorize
+qualification reuse. Changed local object bytes are retained in snapshot
+provenance without automatically attributing the change to every declaration
+in that object.
+
+Targeted regression: `PYTHONPATH=packages/lean-verification/src python scripts/test_catalog_binding.py`.
+
+### Kernel declaration metadata
+
+Expression-bearing catalog observations include the fields of every
+`ConstantInfo` variant in the pinned Lean 4.36.0 toolchain. Structural
+names and universe arity are retained; universe parameter renaming follows
+the existing normalization. The snapshot also records the reducibility
+status in the imported inspection environment, not an assertion about
+all historical local or scoped attributes.
+
+Definitions retain kernel reducibility hints (including regular height),
+safety and mutual-block membership. Theorems and opaque declarations retain
+membership and, where applicable, safety flags. Inductive, constructor,
+recursor and quotient metadata retain the native discriminants and fields.
+Recursor rule order and constructor/field descriptors are recorded; each
+right-hand side links to the same content-addressed expression table used
+by types and values. The shared reference inspector includes the recursor's
+mutual inductive family as well as references in its reduction rules.
+Mutual definition membership is observed metadata, not automatically a
+kernel dependency edge.
+
+Existing databases migrate in place without fabricating observations.
+The profile includes recursor RHS expression measurements. Comparison
+distinguishes changed kernel metadata from newly available metadata.
+Missing kernel metadata propagates explicitly through dependency identities;
+fresh replay-bound observations require metadata on every exported row.
+No change is made to the authority of existing qualification receipts.
+
+The local projection does not capture every environment extension,
+compiler attribute, executable lowering, or external declaration body.
+Complete ConstantInfo field coverage is not a sufficient proof of safe
+declaration-level reuse. Inspectors and storage validation remain advisory.
+
+The imported-environment regression in `scripts/test_statement_inventory.py`
+checks metadata-only reducibility edits and ordered recursor expression
+identity. The existing cached preflight covers the catalog migration tests.
+
+### Selected compiler-facing environment extensions
+
+The expression-bearing catalog observes compiler attributes directly from
+the pinned Lean environment, not from parsed source annotations. The
+`compilerMetadata` observation includes the inline variant, specialization
+argument positions and suppression flags, extraction and noncomputability
+flags, meta marking, ordered extern entries and exported symbol, implementation
+override, active compiler simplification replacement and theorem, initialization
+hooks, and projection metadata.
+
+The observations occupy an optional compiler section in the existing
+declaration metadata payload. No separate catalog or schema migration is
+needed. Historical records without the section retain their observation IDs
+and explicitly report missing compiler metadata. New replay-bound exports
+require the selected observations on every row.
+
+Implementation, compiler rewrite, initialization and projection targets are
+derived directly from the observed metadata. The identity analysis uses
+their union with the logical reference graph, including external stubs for
+compiler-only targets. The shared SCC algorithm handles cycles in this union.
+The ordinary SQL reference relation, logical closure reports, candidate
+user counts, and mandatory axiom inspection remain unchanged. The comparison
+report's `affected_old` and `affected_new` still describe reverse reachability
+in the logical graph from observed direct changes; use
+`observed_dependency_identity_changes` for the combined observed graph.
+
+These observations describe the *imported inspection environment*, not the
+historical state at each compilation command. Later attributes need not
+retroactively change already-generated code. In particular, extern entries
+identify symbols or templates, not the implementation bytes or correctness
+of native code; their unbound-code coverage gap propagates to users.
+Attributes applied to declarations outside the selected module scope,
+unobserved environment extensions (including arbitrary plugin state),
+generated IR, native code and historical compiler options still require
+separate evidence. No executable equivalence or safe declaration-level
+qualification reuse follows from matching identities.
+
+The existing imported statement-inventory regression exercises
+`implemented_by`, `csimp`, inlining, specialization, extern/export,
+projection, initialization, and metadata-only changes. An implementation-only
+dependency change must affect its observed executable users without adding a
+logical dependency.
+
+### Lowered IR from the same qualification transaction
+
+The optional `incremental/full --catalog-out DB` export now also observes
+the native `Lean.IR.Decl` entries already present in the isolated imported
+objects. The same inspector process emits the declaration and IR observations;
+it does not recompile project sources, run another lowering pass, or parse
+printed IR. For legacy modules the entries are stored in `.olean`; for module
+mode they are loaded from `.ir` and `.ir.sig`. Each selected module has an
+explicit symbol count, including empty modules. Missing module coverage or
+required artifact bytes causes the observation to fail.
+
+The typed, structural encoding includes parameter borrow flags, IR types,
+constructor layouts, reference-count operations and all their operands,
+control-flow bodies, function information and extern descriptors. It uses
+the compiler's body flattening and native call-target traversal. This
+encoding is transient: the catalog retains a SHA-256 fingerprint, structural
+symbol name, function/extern discriminant and direct named call targets.
+The actual executable representation remains in the existing artifact bank,
+subject to its ordinary retention policy. The native pretty-printer is not
+a fingerprint because it omits fields.
+
+The index is stored as optional `lowered_ir` metadata in the existing
+snapshot binding, with exact artifact hashes and existing module receipt
+keys. Only structural names matching a kernel declaration in the same
+module receive an exact declaration link. Generated helpers are independently
+indexed, not attributed by guessed name prefixes. Older snapshots remain
+readable without an IR observation; there is no DDL migration. The existing
+`catalog --compare OLD NEW` report includes `lowered_ir_comparison` for
+direct symbol additions, removals, changes and changed artifact modules.
+
+This is a structural observation of the actual stored lowered IR, not a
+proof of refinement or native execution equivalence. Equal function
+fingerprints do not imply equal transitive execution: callees, dynamic
+applications, foreign implementations, initialization, native lowering,
+compiler context and runtime state matter. The existing logical and
+compiler-attribute dependency identities are unchanged; the IR comparison additionally reports transitive named-target changes as
+described below. No new qualification receipts
+are issued. Standalone catalog observations do not pretend to have
+qualification-bound IR. GIR-scale export costs remain unmeasured.
+
+The imported statement-inventory regression exercises both artifact
+formats, generated boxed wrappers, a real changed IR body, sensitivity to a
+reference-count operand omitted by the pretty-printer, and rejection of
+missing IR input coverage.
+
+### Transitive executable identities
+
+`catalog --identities SNAPSHOT` now includes an `executable_identities`
+report whenever its binding contains a lowered IR index. The existing
+`--compare OLD NEW` report distinguishes direct symbol changes from
+`transitive_identity_changes` and reports affected exact-linked kernel
+declarations in the old and new snapshots, including added/removed links.
+
+Use the same dependency-component fingerprint fold for declarations and IR,
+preserving the previous declaration hash encoding. Resolve named IR targets
+by structural Lean name across selected modules, including generated
+helpers and boxed wrappers. Recursion is handled as one strongly connected
+component. An absent target is an explicit boundary; ambiguous providers
+are never chosen arbitrarily and all observed candidates contribute
+conservatively. Foreign implementations and unresolved targets carry
+coverage gaps which propagate to transitive users. Tool context is included
+for all symbols and the existing external preparation/root context for
+foreign and boundary observations. Artifact-only changes remain separately
+reported rather than being attributed to every symbol in a module.
+
+These are transitive identities of the *observed named-target graph*
+(including partial applications), not a complete runtime call graph.
+Dynamic application targets, initialization effects, native lowering and
+runtime semantics, and source origins of generated symbols remain outside
+coverage. External context is coarse and is not proof of an external
+function body. Equal identities do not authorize certificate reuse.
+No new database schema, stored IR copy, or receipt authority is introduced.
+
+Targeted graph regressions: `PYTHONPATH=packages/lean-verification/src python scripts/test_lowered_ir.py`.
+The existing imported two-format IR fixture also checks propagation from
+one changed function through its caller and both boxed wrappers.
+
 ## Advisory consolidation discovery
 
 After building the current project with Lake, discover groups from every

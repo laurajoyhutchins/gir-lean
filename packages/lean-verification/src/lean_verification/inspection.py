@@ -13,7 +13,7 @@ def names(values):
     return "#[" + ", ".join("`" + n for n in values) + "]"
 
 
-def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False):
+def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False, identities=False, indexed=False, lowered_ir=False):
     imports = list(dict.fromkeys(imports))
     names(imports)
     selected = names(sorted(modules))
@@ -21,10 +21,10 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False
         raise ValueError("Empty inspection scope")
     if mode == "axioms":
         call = f"GIRInspect.auditAxioms {selected}"
-    elif mode == "statements":
-        call = f"GIRInspect.auditStatements {selected}"
+    elif mode == "catalog":
+        call = f"GIRInspect.auditCatalog {selected} {str(identities).lower()} {str(lowered_ir).lower()}"
     elif mode == "consolidation":
-        call = f"GIRInspect.discoverConsolidation {selected} {str(propose).lower()}"
+        call = f"GIRInspect.discoverConsolidation {selected} {str(propose).lower()} {str(indexed).lower()}"
     elif mode == "acceptance":
         if not roots:
             raise ValueError("Empty acceptance roots")
@@ -57,29 +57,53 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False
             f"run_cmd {call}\n")
 
 
-def discover(root, modules, *, propose=False, env=None):
-    """Run advisory discovery on all supplied, already compiled project modules."""
+def collect(root, modules, mode, *, propose=False, env=None, identities=False, selection=None, lowered_ir=False):
+    """Run the shared inspector against already compiled modules."""
     import json
+    import os
     import subprocess
     import tempfile
     from .resources import lean_command
 
+    if lowered_ir and (mode != "catalog" or not identities):
+        raise ValueError("Lowered IR requires expression-bearing catalog mode")
     selected = sorted(set(modules))
-    with tempfile.TemporaryDirectory(prefix="lean-consolidation-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="lean-inspection-") as tmp:
         entry = Path(tmp) / "Discover.lean"
-        entry.write_text(render("consolidation", selected, selected, propose=propose), encoding="utf-8")
+        entry.write_text(render(mode, selected, selected, propose=propose, identities=identities,
+                                indexed=selection is not None, lowered_ir=lowered_ir), encoding="utf-8")
+        child_env = env
+        if selection is not None:
+            if mode != "consolidation":
+                raise ValueError("Indexed selection requires consolidation mode")
+            candidate_file = Path(tmp) / "candidates.json"
+            candidate_file.write_text(json.dumps(sorted(selection["members"].items())), encoding="utf-8")
+            child_env = dict(os.environ if env is None else env,
+                             LEAN_VERIFICATION_CANDIDATES=str(candidate_file))
         result = subprocess.run([*lean_command(lake_env=env is None), str(entry)],
-                                cwd=root, env=env, text=True, stdout=subprocess.PIPE,
+                                cwd=root, env=child_env, text=True, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE)
         if result.returncode:
             raise RuntimeError(result.stdout + result.stderr)
-    rows = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
+    return [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
+
+
+def discover(root, modules, *, propose=False, selection=None, env=None):
+    """Run advisory discovery on all supplied, already compiled project modules."""
+    selected = sorted(set(modules))
+    rows = collect(root, selected, "consolidation", propose=propose, env=env, selection=selection)
     if not rows:
         raise ValueError("Missing consolidation report")
     header, *groups = rows
     if (header.get("kind") != "consolidation-report" or not header.get("advisory")
             or header.get("modules") != selected or header.get("propose") != propose):
         raise ValueError("Invalid consolidation scope")
+    if selection is not None and (header.get("candidateSource") != "indexed-strict-type"
+            or header.get("directUsersSource") != "snapshot"
+            or header.get("indexedCandidates") != len(selection["members"])
+            or type(header.get("eligibleDeclarations")) is not int
+            or not 0 <= header["eligibleDeclarations"] <= len(selection["members"])):
+        raise ValueError("Invalid indexed consolidation scope")
     for category, count in (("structural-match", "exactGroups"),
                             ("local-constant-shape", "shapeGroups"),
                             ("typed-application", "applicationGroups")):
@@ -91,6 +115,11 @@ def discover(root, modules, *, propose=False, env=None):
                 or len(members) < 2
                 or (group.get("kind") == "typed-application" and len(members) > 8)
                 or len({m["name"] for m in members}) != len(members)
-                or any(m["module"] not in selected for m in members)):
+                or any(m["module"] not in selected for m in members)
+                or (selection is not None and any(m["name"] not in selection["members"] for m in members))):
             raise ValueError("Malformed consolidation group")
-    return {**header, "groups": groups}
+    report = {**header, "groups": groups}
+    if selection is not None:
+        report.update(snapshot=selection["snapshot"], snapshotEligibleDeclarations=selection["eligible"],
+                      discoveryComplete=False)
+    return report

@@ -87,14 +87,14 @@ def main():
         acceptance.write_pruning_candidates(p, output)
         if not parsed.already_built:
             build.compile_targets(build.standalone_targets(), output / "report-build.log")
-        from contextlib import redirect_stdout
         import json
         metadata = inspection.revision_metadata()
         (output / "revision.json").write_text(json.dumps(metadata, indent=2) + "\n")
         # Write the cheaper report first so failed closure exports preserve useful diagnostics.
+        header, rows = inspection.statement_inventory(p)
         with (output / "statement-inventory.jsonl").open("w", encoding="utf-8") as stream:
-            with redirect_stdout(stream):
-                inspection.statement_inventory(p)
+            for row in [header, *rows]:
+                stream.write(json.dumps(row, ensure_ascii=False) + "\n")
         inventory = output / "acceptance-closure.tsv"
         inventory.write_text(inspection.acceptance_inventory(p), encoding="utf-8")
         catalog, roots, totals, nodes = acceptance.read_inventory(inventory)

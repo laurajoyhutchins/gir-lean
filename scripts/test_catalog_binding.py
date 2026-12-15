@@ -1,0 +1,183 @@
+"""Exercise binding without running the entire qualification scheduler."""
+import sqlite3
+import tempfile
+import unittest
+from contextlib import closing
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+from lean_verification.catalog_analysis import compare, dependency_identities, snapshot
+from lean_verification.catalog_binding import observe_replay_catalog
+from lean_verification.declaration_store import ingest, COMPILER_FIELDS, COMPILER_FLAGS
+from lean_verification.replay_cache import digest, file_hash
+
+
+def row(name, refs=()):
+    dag = {"universeArity": 0, "root": 0, "nodes": [["nat", 1]]}
+    return dict(name=name, module="M.N", kind="definition", type="Nat",
+                privateName=False, references=list(refs), typeExpr=dag, valueExpr=dag,
+                kernelMetadata={"name": ["str", ["anonymous"], name], "universeArity": 0,
+                                "reducibility": "[semireducible]", "safety": "safe",
+                                "hints": ["regular", 1], "all": [["str", ["anonymous"], name]]},
+                ruleExprs=[], compilerMetadata={f: False if f in COMPILER_FLAGS else None
+                                               for f in COMPILER_FIELDS})
+
+
+class CatalogBindingTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.out = self.root / "isolated"
+        self.obj = self.out / "M/N.olean"
+        self.obj.parent.mkdir(parents=True)
+        self.obj.write_bytes(b"object")
+        self.module_key, self.prepared, self.external, self.axiom = [digest(i) for i in range(4)]
+        self.external_node = digest(["external-root", "Ext", self.external])
+        self.obligations = SimpleNamespace(
+            objects={"M.N": {"N.olean": file_hash(self.obj)}},
+            keys={"M.N": self.module_key}, result_keys={"transitive-axioms": self.axiom})
+        self.trace = SimpleNamespace(checked=[
+            dict(key=k, kind=kind, name=name) for k, kind, name in [
+                (self.module_key, "module", "M.N"),
+                (self.prepared, "preparation", "external-preparation"),
+                (self.external_node, "external-root", "Ext"),
+                (self.axiom, "obligation", "transitive-axioms")]])
+        self.preparation = SimpleNamespace(
+            result={"identity_mode": "module-closure"}, validate_current=Mock())
+        self.rows = [row("A", ["Ext.x"]), row("B", ["A"]), row("Independent")]
+        self.ir_records = [
+            {"recordKind": "ir-symbol", "module": "M.N", "observation": {
+                "symbol": {"name": ["str", ["anonymous"], "A"], "display": "A"},
+                "payload": ["function", [], ["tobject"], [["ret", ["erased"]]], 0, 0, None], "calls": []}},
+            {"recordKind": "ir-module", "module": "M.N", "symbolCount": 1, "isModule": False}]
+        self.records = self.rows + self.ir_records
+        self.env = {"LEAN_PATH": str(self.out)}
+
+    def observe(self, compilation_key=None):
+        return observe_replay_catalog(
+            self.root, self.out, ["M.N"], self.env,
+            obligations=self.obligations, trace=self.trace, preparation=self.preparation,
+            prepared=self.prepared, external_key={"Ext": self.external},
+            external_nodes={"Ext": self.external_node}, compilation_key=compilation_key)
+
+    def test_capture_and_object_changes(self):
+        with patch("lean_verification.inspection.collect", return_value=self.records) as collect:
+            rows, binding = self.observe()
+            collect.assert_called_once_with(self.root, ["M.N"], "catalog", env=self.env, identities=True, lowered_ir=True)
+            self.assertEqual(self.preparation.validate_current.call_count, 2)
+            self.assertEqual(rows, self.rows)
+            self.assertEqual(binding["local_objects_sha256"], digest({"M/N.olean": file_hash(self.obj)}))
+            self.assertEqual(binding["axiom_obligation"], self.axiom)
+            self.assertEqual(binding["external_root_keys"], {"Ext": self.external})
+            self.assertEqual(binding["method"], "source-replay")
+            ir = binding["lowered_ir"]["modules"]["M.N"]
+            self.assertEqual(ir["artifacts"], {"M/N.olean": file_hash(self.obj)})
+            self.assertEqual(ir["symbols"][0]["declaration"], "A")
+            key = digest("compilation")
+            self.trace.checked.append(dict(key=key, kind="obligation", name="lake-compilation"))
+            _, cold = self.observe(key)
+            self.assertEqual(cold["compilation_key"], key)
+            self.assertEqual(cold["method"], "lake-compilation")
+        def mutate(*args, **kwargs):
+            self.obj.write_bytes(b"changed")
+            return self.records
+        with patch("lean_verification.inspection.collect", side_effect=mutate):
+            with self.assertRaisesRegex(RuntimeError, "during catalog inspection"):
+                self.observe()
+        with patch("lean_verification.inspection.collect") as collect:
+            with self.assertRaisesRegex(RuntimeError, "before catalog inspection"):
+                self.observe()
+            collect.assert_not_called()
+
+    def test_missing_trace_and_partial_catalog(self):
+        self.trace.checked.pop()
+        with patch("lean_verification.inspection.collect") as collect:
+            with self.assertRaisesRegex(ValueError, "prerequisites"):
+                self.observe()
+            collect.assert_not_called()
+        self.trace.checked.append(dict(key=self.axiom, kind="obligation", name="transitive-axioms"))
+        incomplete = dict(row("A"))
+        del incomplete["typeExpr"], incomplete["valueExpr"], incomplete["kernelMetadata"], incomplete["ruleExprs"], incomplete["compilerMetadata"]
+        with patch("lean_verification.inspection.collect", return_value=[incomplete]):
+            with self.assertRaisesRegex(ValueError, "expression types"):
+                self.observe()
+        partial = dict(row("A"))
+        del partial["compilerMetadata"]
+        with patch("lean_verification.inspection.collect", return_value=[partial]):
+            with self.assertRaisesRegex(ValueError, "selected compiler metadata"):
+                self.observe()
+        with patch("lean_verification.inspection.collect", return_value=self.rows):
+            with self.assertRaisesRegex(ValueError, "Incomplete lowered IR module coverage"):
+                self.observe()
+        with patch("lean_verification.inspection.collect", return_value=self.records):
+            self.preparation.validate_current.side_effect = [None, RuntimeError("external changed")]
+            with self.assertRaisesRegex(RuntimeError, "external changed"):
+                self.observe()
+
+    def test_binding_migration_and_external_propagation(self):
+        path = self.root / "catalog.sqlite"
+        def save(binding=None, rows=None):
+            return ingest(path, ["M.N"], self.rows if rows is None else rows,
+                          source_key="s", tool_key="t", binding=binding)
+        legacy_rows = [{k: v for k, v in row.items() if k not in {"kernelMetadata", "ruleExprs", "compilerMetadata"}}
+                       for row in self.rows]
+        legacy = save(rows=legacy_rows)
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("DROP TABLE recursor_rule_expression")
+            db.execute("DROP TABLE declaration_metadata")
+            db.execute("DROP TABLE snapshot_binding")
+            db.execute("PRAGMA user_version=2")
+            self.assertIsNone(snapshot(db, legacy)["replay_binding"])
+        with patch("lean_verification.inspection.collect", return_value=self.records):
+            _, binding = self.observe()
+        first = save(binding)
+        self.assertEqual(save(rows=legacy_rows), legacy)
+        self.assertEqual(save(binding), first)
+        self.assertNotEqual(first, legacy)
+        second = save(dict(binding, external_preparation=digest("changed")))
+        third = save(dict(binding, local_objects_sha256=digest("changed")))
+        with closing(sqlite3.connect(path)) as db:
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (4,))
+            self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+            self.assertIsNone(snapshot(db, legacy)["replay_binding"])
+            self.assertEqual(dependency_identities(db, legacy)["declarations"]["Independent"]["coverage_gaps"],
+                             ["missing_compiler_metadata", "missing_kernel_metadata"])
+            self.assertEqual(snapshot(db, first)["replay_binding"], binding)
+            a = dependency_identities(db, first)
+            self.assertEqual(a["declarations"]["B"]["coverage_gaps"], ["external_module_context_only"])
+            self.assertFalse(a["qualification_evidence"])
+            self.assertEqual(compare(db, first, second)["observed_dependency_identity_changes"], ["A", "B"])
+            self.assertEqual(compare(db, first, third)["observed_dependency_identity_changes"], [])
+        with self.assertRaisesRegex(ValueError, "Malformed replay catalog binding"):
+            save(dict(binding, module_keys={}))
+
+
+    def test_migrate_bound_snapshot_without_metadata(self):
+        path = self.root / "catalog.sqlite"
+        with patch("lean_verification.inspection.collect", return_value=self.records):
+            _, binding = self.observe()
+        legacy_rows = [{k: v for k, v in row.items() if k not in {"kernelMetadata", "ruleExprs", "compilerMetadata"}}
+                       for row in self.rows]
+        old_binding = {k: v for k, v in binding.items() if k != "lowered_ir"}
+        def save(rows, observed):
+            return ingest(path, ["M.N"], rows, source_key="s", tool_key="t", binding=observed)
+        legacy = save(legacy_rows, old_binding)
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("DROP TABLE recursor_rule_expression")
+            db.execute("DROP TABLE declaration_metadata")
+            db.execute("PRAGMA user_version=3")
+        fresh = save(self.rows, binding)
+        self.assertNotEqual(fresh, legacy)
+        self.assertEqual(save(legacy_rows, old_binding), legacy)
+        with closing(sqlite3.connect(path)) as db:
+            self.assertEqual(snapshot(db, legacy)["replay_binding"], old_binding)
+            self.assertEqual(db.execute("SELECT count(*) FROM declaration_metadata WHERE snapshot=?", (legacy,)).fetchone(), (0,))
+            self.assertEqual(db.execute("SELECT count(*) FROM declaration_metadata WHERE snapshot=?", (fresh,)).fetchone(), (3,))
+            self.assertEqual(compare(db, legacy, fresh)["changed"],
+                             {r["name"]: ["kernel_metadata_coverage", "compiler_metadata_coverage"] for r in self.rows})
+            self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+if __name__ == "__main__":
+    unittest.main()
