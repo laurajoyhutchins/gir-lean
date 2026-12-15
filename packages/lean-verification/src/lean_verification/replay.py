@@ -360,10 +360,8 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                         help="export resource data from the checked replay environment")
     parser.add_argument("--structural-out", type=Path,
                         help="observe structural units during fresh replay compilations (Linux; advisory)")
-    parser.add_argument("--alias-check", nargs=3, metavar=("MODULE", "TARGET", "REPRESENTATIVE"),
-                        help="check an exact alias in the qualified environment")
-    parser.add_argument("--alias-out", type=Path,
-                        help="write the alias observation after successful qualification")
+    parser.add_argument("--replacement-check", nargs=2, type=Path, metavar=("REQUEST", "OUT"),
+                        help="observe a source replacement in the qualified replay environment")
     parser.add_argument("--descent-discovery", nargs=2, type=Path, metavar=("REQUEST", "OUT"),
                         help="discover source candidates in the qualified replay environment")
     args = parser.parse_args(argv)
@@ -373,20 +371,26 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
         if any(p.is_relative_to(root.resolve()) for p in (request, descent_destination)) or descent_destination.exists():
             parser.error("descent discovery needs an external request and new external output")
         descent_request = json.loads(request.read_text(encoding="utf-8"))
-        if (not isinstance(descent_request, dict) or set(descent_request) != {"modules", "limit"}
+        if (not isinstance(descent_request, dict) or set(descent_request) not in ({"modules", "limit"}, {"modules", "limit", "helperLimit"})
                 or not isinstance(descent_request["modules"], list)
                 or not descent_request["modules"]
                 or not all(isinstance(n, str) for n in descent_request["modules"])
                 or len(set(descent_request["modules"])) != len(descent_request["modules"])
-                or type(descent_request["limit"]) is not int or descent_request["limit"] <= 0):
+                or type(descent_request["limit"]) is not int or descent_request["limit"] < 0
+                or type(descent_request.get("helperLimit", 0)) is not int
+                or descent_request.get("helperLimit", 0) < 0
+                or descent_request["limit"] + descent_request.get("helperLimit", 0) == 0):
             parser.error("invalid descent discovery request")
 
-    if bool(args.alias_check) != bool(args.alias_out):
-        parser.error("--alias-check and --alias-out must be supplied together")
-    if args.alias_out is not None:
-        args.alias_out = args.alias_out.resolve()
-        if args.alias_out.is_relative_to(root.resolve()) or args.alias_out.exists():
-            parser.error("--alias-out must be a new path outside the checkout")
+    replacement_request = None
+    if args.replacement_check:
+        request, replacement_destination = (p.resolve() for p in args.replacement_check)
+        if (request == replacement_destination or replacement_destination.exists()
+                or any(p.is_relative_to(root.resolve()) for p in (request, replacement_destination))):
+            parser.error("replacement observation needs an external request and new external output")
+        from .replacement import request_identity
+        replacement_request = json.loads(request.read_text(encoding="utf-8"))
+        request_identity(replacement_request)
 
     os.chdir(root)
     if args.structural_out is not None:
@@ -718,38 +722,23 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
         log.write_text(fixture_log + "\n" + audit_log)
         validate_axioms([log])
         adapter.after_audit(obligations, env)
-        alias_observation = None
-        if args.alias_check:
-            from .descent import check_alias, score_source
-            module, target, representative = args.alias_check
-            if module not in modules:
-                raise ValueError("alias target module outside qualification scope")
-            alias = check_alias(root, env, out / "alias-probe", module, target, representative)
-            representative_module = alias["representativeModule"]
-            if representative_module not in keys:
-                raise ValueError("alias representative outside qualification scope")
-            source_path = modules[module].path.relative_to(root).as_posix()
-            alias_observation = {
-                **alias, "target": target, "representative": representative,
-                "sourceSha256": manifest.files[source_path],
-                "sourceKey": manifest.source_key,
-                "moduleKey": keys[module], "representativeKey": keys[representative_module],
-                "dependencyKeys": {d: keys[d] for d in graph[module]},
-                "sourceScore": score_source(root, env, modules[module].path),
-                "externalEnvironment": digest(external_key),
-                "freshModules": len(cache.missing), "reusedModules": len(cache.valid),
-                "acceptanceEvidence": False,
-            }
+        replacement_observation = None
+        if replacement_request is not None:
+            from .replacement import observe
+            replacement_observation = observe(
+                root, env, out, modules, graph, keys, manifest, external_key, cache,
+                replacement_request, replacement_destination)
         descent_report = None
         if descent_request is not None:
             from .inspection import discover
-            from .descent import previews
+            from .descent import combined_previews
             scope = descent_request["modules"]
             if not set(scope) <= modules.keys():
                 raise ValueError("descent discovery scope outside qualification")
             report = discover(root, scope, propose=True, env=env)
-            descent_report = previews(root, project, report, descent_request["limit"],
-                                      search_path=env["LEAN_PATH"])
+            descent_report = combined_previews(
+                root, project, report, descent_request["limit"],
+                helper_limit=descent_request.get("helperLimit", 0), search_path=env["LEAN_PATH"])
             descent_report["modules"] = sorted(scope)
             descent_report["sourceKey"] = manifest.source_key
         mark("auxiliary_checks")
@@ -819,9 +808,9 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             with descent_destination.open("x", encoding="utf-8") as stream:
                 json.dump(descent_report, stream, indent=2)
                 stream.write("\n")
-        if alias_observation is not None:
-            with args.alias_out.open("x", encoding="utf-8") as stream:
-                json.dump(alias_observation, stream, indent=2)
+        if replacement_observation is not None:
+            with replacement_destination.open("x", encoding="utf-8") as stream:
+                json.dump(replacement_observation, stream, indent=2)
                 stream.write("\n")
         if os.getenv("GITHUB_STEP_SUMMARY"):
             with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
