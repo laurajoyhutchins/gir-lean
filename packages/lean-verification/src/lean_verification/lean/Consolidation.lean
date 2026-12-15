@@ -152,10 +152,8 @@ def discoverConsolidation (modules : Array Name) (propose : Bool := false) : Com
   let mut eligible := 0
   for n in names do
     let some c := env.find? n | throwError m!"Missing declaration: {n}"
-    let mut seen : Std.HashSet Name := {}
     for d in refs c do
-      if d != n && localNames.contains d && !seen.contains d then
-        seen := seen.insert d
+      if d != n && localNames.contains d then
         incoming := incoming.insert d (((incoming.get? d).getD 0) + 1)
     let body ← match c with
       | .thmInfo _ => pure none
