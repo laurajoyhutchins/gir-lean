@@ -47,7 +47,7 @@ theorem rowRemoteProduct_equiv_incidenceProduct (s : Scheme I H) (n cap : Nat) (
       cs.map (fun row => product s.width ((ts.filter fun z => key z == row).map p)) := by
     apply List.map_congr_left
     intro row _
-    rw [rowRemoteFactors_filter] <;> rfl
+    rw [rowRemoteFactors_filter]
   change PolyEq (product s.width (cs.map fun row => product s.width (rowRemoteFactors s eta axis row x zs)))
       (product s.width (ts.map p))
   rw [he]
@@ -77,7 +77,7 @@ theorem selectedRowsProduct_equiv_ungroupedProduct (s : Scheme I H) (n cap : Nat
   have hreg := product_optionalFactors_equiv_separated s.width pairs
   have hfst : pairs.map Prod.fst = cs.map l := by
     unfold pairs
-    rw [List.map_map] <;> rfl
+    rw [List.map_map]; rfl
   have hsnd : pairs.filterMap Prod.snd = cs.map r := by
     unfold pairs
     rw [List.filterMap_map]
@@ -97,7 +97,7 @@ theorem selectedRowsProduct_equiv_ungroupedProduct (s : Scheme I H) (n cap : Nat
   have hflat : flatSelectedProduct s eta axis zs x =
       remotes.foldl mul (product s.width (cs.map l)) := by
     unfold flatSelectedProduct coloredFactors rowFactors remoteFactors product
-    simp only [List.map_append,List.map_map,Function.comp_def,List.foldl_append] <;> rfl
+    simp only [List.map_append,List.map_map,Function.comp_def,List.foldl_append]; rfl
   apply polyEq_trans hsplit
   apply polyEq_trans hreg'
   apply polyEq_trans (polyEq_mul (polyEq_refl _) hr)
