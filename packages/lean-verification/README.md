@@ -404,14 +404,16 @@ Run from a clean committed checkout with the ordinary dependencies and
 discovery objects already prepared:
 
 ```sh
-python scripts/verify.py consolidation --propose --preview-exact 10 --qualify-exact --out /tmp/descent.json
-lean-verify consolidation --propose --preview-exact 10 --qualify-exact --out /tmp/descent.json
+python scripts/verify.py consolidation --propose --preview-exact 10 --preview-helpers 10 --qualify-descent --out /tmp/descent.json
+lean-verify consolidation --propose --preview-exact 10 --preview-helpers 10 --qualify-descent --out /tmp/descent.json
 ```
 
 Use the GIR entry point for GIR, retaining its normal fixtures, blueprint
 and other acceptance checks. The generic entry point uses its normal
-generic adapter. The preview first generates and checks restricted plain
-exact-alias edits. Qualification selects the greatest measured reduction
+generic adapter. Preview generates and checks restricted plain exact-alias
+edits and same-module generalized helper edits. Both are represented by the
+same hash-bound source replacement and reported in `sourceDescent`, with a
+`kind` of `exact` or `helper`. Qualification selects the greatest measured reduction
 from the successful previews, binds the original and edited bytes, and
 creates a detached worktree. The external package cache is independently
 copied (reflink where supported); redirected or linked package caches are
@@ -419,31 +421,36 @@ refused. Original success receipts are read-only. Both baseline and
 candidate use the same private writable receipt bank and ordinary
 incremental replay. Cache misses still compile normally.
 
-Replay checks the alias in the actual qualified environment on both
-revisions, including its owner, exact source digest, imported module
-identities, external identity and axiom dependencies. It remeasures the
-existing fixed-import source score there and refuses a tie or regression.
-Alias observations are written only after mandatory replay succeeds.
+Replay has one replacement-observation hook for both kinds. It checks an
+exact alias in the actual qualified environment on both revisions, or saves
+the helper baseline module's qualified objects and compares them to the
+candidate's qualified objects with the existing round-trip checker. The
+saved objects are hash-checked before comparison. Both kinds bind source
+digests, imported module identities and external identity; semantic checks
+reject added axiom dependencies. Replay remeasures the existing fixed-import
+source score and refuses a tie or regression. Observations are written only
+after mandatory replay succeeds.
 The output includes the candidate patch and both observations; it is
 not a standalone qualification receipt. Without `--adopt-branch` no
 branch is created. To retain the qualified candidate as a new local
 branch, add `--adopt-branch descent/first`. Existing branches are never
 overwritten, the original checkout is not changed, and nothing is pushed.
 The temporary receipt bank is discarded when the invocation ends. This
-transaction is local-only and defaults to one exact alias. Add
+transaction is local-only and defaults to one replacement. `--qualify-exact`
+remains an alias for `--qualify-descent`; enabled preview budgets determine
+which replacement kinds are considered. Add
 `--descent-steps N` for a bounded multi-step run. After each successful
 candidate replay (unless the step limit is reached), discovery and source
 previews run against its actual qualified import objects, before those
 objects are released. The next report must match the replay source key,
-original discovery scope and preview limit. All steps share one detached
+original discovery scope and both preview budgets. All steps share one detached
 worktree, copied external packages and writable receipt bank; only the
 final commit can be adopted. If any step fails, no branch is adopted.
 The first round still uses the ordinary already-built discovery preview;
-its equality and score are rechecked during baseline qualification.
+its baseline and candidate are rechecked against qualified objects and scores.
 A run stops at the step limit or when no improving preview is found.
 The latter does not prove local optimality: discovery and preview budgets
-are finite. Generalized helper insertion, exhaustive search and heartbeat
-tie-breaking remain unsupported. Scores cover the edited source
+are finite. Exhaustive search and heartbeat tie-breaking remain unsupported. Scores cover the edited source
 module, not a global proof-time or machine-resource comparison.
 
 
@@ -471,9 +478,11 @@ constants and the new helper may occur in the replacement expressions.
 The checker intentionally rejects unsupported declarations and local helper
 dependencies rather than guessing about their ordering.
 
-The separate `helperDescent` report contains hash-bound, scored preview
-patches. It does not feed `--qualify-exact` or automatic adoption yet.
-Cross-module helper placement, implicit binders, universe-polymorphic
-source insertion, auxiliary declaration changes, richer source scopes,
-and downstream qualification remain future work. The current implementation
+Helper previews now appear in the common `sourceDescent` report and can
+participate in the same incremental qualification and adoption loop as exact
+aliases. `--preview-helpers` alone enables helper-only descent; combining both
+preview options enables mixed descent. Cross-module helper placement, implicit
+binders, universe-polymorphic source insertion, auxiliary declaration changes,
+and richer source scopes remain future work. The full production GIR replay
+integration still requires end-to-end qualification. The current implementation
 does not establish a source-level global optimum or resource improvement.
