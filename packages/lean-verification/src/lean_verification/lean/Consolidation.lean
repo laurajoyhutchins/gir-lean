@@ -130,6 +130,13 @@ private def emitConsolidation (env : Environment) (incoming : Std.HashMap Name N
     IO.println (Json.mkObj [
       ("kind", toJson category), ("members", toJson members), ("proposal", proposal)]).compress
 
+/-- Direct imports from the actual imported environment, including external
+packages. Module index order alone is not visibility evidence. -/
+private def placementImports (env : Environment) : Json :=
+  Json.mkObj (env.header.moduleNames.toList.zipIdx.map fun (n, i) =>
+    (n.toString, toJson (env.header.moduleData[i]?.map
+      (fun d => d.imports.map (fun imp => imp.module.toString)) |>.getD #[])))
+
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 4096 in
 def discoverConsolidation (modules : Array Name) (propose : Bool := false) : CommandElabM Unit := do
@@ -188,7 +195,8 @@ def discoverConsolidation (modules : Array Name) (propose : Bool := false) : Com
     ("exactGroups", toJson exactGroups.size),
     ("shapeGroups", toJson shapeGroups.size),
     ("applicationGroups", toJson applicationGroups.size),
-    ("oversizedApplicationBuckets", toJson (buckets.filter (fun g => g.size > 8)).size)]).compress
+    ("oversizedApplicationBuckets", toJson (buckets.filter (fun g => g.size > 8)).size),
+    ("placementImports", if propose then placementImports env else Json.null)]).compress
   emitConsolidation env incoming "structural-match" exactGroups propose
   emitConsolidation env incoming "local-constant-shape" shapeGroups propose
   emitConsolidation env incoming "typed-application" applicationGroups propose
