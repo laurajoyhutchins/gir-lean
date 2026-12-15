@@ -347,6 +347,9 @@ def modernCaller (n : Nat) := modernFast n
             diff = compare_index(before, after)
             self.assertEqual([s["new"]["symbol"]["display"] for s in diff["changed"]], ["modernFast"])
             self.assertEqual(diff["changed_artifact_modules"], ["Modern"])
+            self.assertEqual({s["symbol"]["display"] for s in diff["transitive_identity_changes"]},
+                             {"modernFast", "modernCaller", "modernFast._boxed", "modernCaller._boxed"})
+            self.assertEqual(diff["affected_linked_declarations_new"], ["modernCaller", "modernFast"])
             self.assertEqual(diff["added"], [])
             self.assertEqual(diff["removed"], [])
             self.assertFalse(diff["qualification_evidence"])
