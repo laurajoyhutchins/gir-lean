@@ -21,10 +21,8 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False
         raise ValueError("Empty inspection scope")
     if mode == "axioms":
         call = f"GIRInspect.auditAxioms {selected}"
-    elif mode == "statements":
-        call = f"GIRInspect.auditStatements {selected}"
     elif mode == "catalog":
-        call = f"GIRInspect.auditStatements {selected} true"
+        call = f"GIRInspect.auditCatalog {selected}"
     elif mode == "consolidation":
         call = f"GIRInspect.discoverConsolidation {selected} {str(propose).lower()}"
     elif mode == "acceptance":
@@ -59,7 +57,7 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False
             f"run_cmd {call}\n")
 
 
-def collect(root, modules, mode, *, propose=False):
+def collect(root, modules, mode, *, propose=False, env=None):
     """Run the shared inspector against already compiled modules."""
     import json
     import subprocess
@@ -70,12 +68,16 @@ def collect(root, modules, mode, *, propose=False):
     with tempfile.TemporaryDirectory(prefix="lean-inspection-") as tmp:
         entry = Path(tmp) / "Discover.lean"
         entry.write_text(render(mode, selected, selected, propose=propose), encoding="utf-8")
-        result = subprocess.run([*lean_command(lake_env=True), str(entry)],
-                                cwd=root, text=True, stdout=subprocess.PIPE,
+        result = subprocess.run([*lean_command(lake_env=env is None), str(entry)],
+                                cwd=root, env=env, text=True, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE)
         if result.returncode:
             raise RuntimeError(result.stdout + result.stderr)
-    return [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
+    rows = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
+    if mode == "catalog":
+        from .declaration_store import validate_catalog
+        return validate_catalog(selected, rows)
+    return rows
 
 
 def discover(root, modules, *, propose=False):
