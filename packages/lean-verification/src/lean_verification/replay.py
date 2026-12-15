@@ -704,7 +704,7 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
         adapter.after_audit(obligations, env)
         alias_observation = None
         if args.alias_check:
-            from .descent import check_alias
+            from .descent import check_alias, score_source
             module, target, representative = args.alias_check
             if module not in modules:
                 raise ValueError("alias target module outside qualification scope")
@@ -717,6 +717,8 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                 **alias, "target": target, "representative": representative,
                 "sourceSha256": manifest.files[source_path],
                 "moduleKey": keys[module], "representativeKey": keys[representative_module],
+                "dependencyKeys": {d: keys[d] for d in graph[module]},
+                "sourceScore": score_source(root, env, modules[module].path),
                 "externalEnvironment": digest(external_key),
                 "freshModules": len(cache.missing), "reusedModules": len(cache.valid),
                 "acceptanceEvidence": False,
