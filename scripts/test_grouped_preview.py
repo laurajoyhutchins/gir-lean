@@ -212,5 +212,38 @@ class GroupedPreview(unittest.TestCase):
                                         ("helper", "C"), ("helper", "A"), ("helper", "C")])
             self.assertTrue(all(m.path.read_text() == f"def {n.lower()} : Nat := 1\n" for n, m in modules.items()))
 
+            # Qualification mode ranks hash-bound source edits without any
+            # isolated baseline or candidate compilation.
+            calls.clear()
+            worker.closed = False
+            worker.starts.clear()
+            with patch("lean_verification.scoring_session.ScoringSession", return_value=worker), \
+                    patch.object(descent, "compile_variant", side_effect=AssertionError("eager alias compilation")), \
+                    patch.object(helper_descent, "compile_variant", side_effect=AssertionError("eager helper compilation")), \
+                    patch.object(descent, "check_alias", side_effect=AssertionError("eager alias proof")), \
+                    patch.object(helper_descent, "compare_helper", side_effect=AssertionError("eager helper proof")), \
+                    patch.object(helper_descent, "compare_bundle", side_effect=AssertionError("eager bundle proof")):
+                deferred = descent.combined_previews(root, project, report, 2, helper_limit=2,
+                                                    search_path=str(root), score_only=True)
+            self.assertTrue(deferred["scoreOnly"])
+            self.assertEqual(deferred["eligible"], result["eligible"])
+            self.assertEqual(worker.starts, ["A", "B", "C"])
+            self.assertEqual([(r["kind"], r["status"]) for r in deferred["rows"]],
+                             [("exact", "scored-improving"), ("exact", "not-improving"),
+                              ("helper", "not-improving"), ("helper", "scored-improving"),
+                              ("helper-bundle", "scored-improving")])
+            for eager, scored in zip(rows, deferred["rows"]):
+                self.assertEqual((eager["before"], eager["after"]), (scored["before"], scored["after"]))
+                self.assertFalse(scored["acceptanceEvidence"])
+                if scored["status"] == "scored-improving":
+                    self.assertEqual(scored["affectedQualification"], "required")
+                    self.assertNotIn("comparison", scored)
+                    self.assertNotIn("beforeAxioms", scored)
+                    if scored["kind"] == "helper-bundle":
+                        self.assertEqual(scored["edits"], eager["edits"])
+                    else:
+                        self.assertEqual(scored["candidateSha256"], eager["candidateSha256"])
+
+
 if __name__ == "__main__":
     unittest.main()
