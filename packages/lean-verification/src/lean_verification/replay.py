@@ -373,7 +373,8 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
         if any(p.is_relative_to(root.resolve()) for p in (request, descent_destination)) or descent_destination.exists():
             parser.error("descent discovery needs an external request and new external output")
         descent_request = json.loads(request.read_text(encoding="utf-8"))
-        if (not isinstance(descent_request, dict) or set(descent_request) not in ({"modules", "limit"}, {"modules", "limit", "helperLimit"})
+        if (not isinstance(descent_request, dict) or not {"modules", "limit"} <= set(descent_request) <= {"modules", "limit", "helperLimit", "scoreOnly"}
+                or type(descent_request.get("scoreOnly", False)) is not bool
                 or not isinstance(descent_request["modules"], list)
                 or not descent_request["modules"]
                 or not all(isinstance(n, str) for n in descent_request["modules"])
@@ -755,7 +756,8 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             report = discover(root, scope, propose=True, env=env)
             descent_report = combined_previews(
                 root, project, report, descent_request["limit"],
-                helper_limit=descent_request.get("helperLimit", 0), search_path=env["LEAN_PATH"])
+                helper_limit=descent_request.get("helperLimit", 0), search_path=env["LEAN_PATH"],
+                score_only=descent_request.get("scoreOnly", False))
             descent_report["modules"] = sorted(scope)
             descent_report["sourceKey"] = manifest.source_key
         mark("auxiliary_checks")
