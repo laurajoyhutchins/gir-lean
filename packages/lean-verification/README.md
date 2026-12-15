@@ -397,6 +397,153 @@ Direct Lake-compilation qualification is retained; structural observation
 currently instruments replay only and refuses the combined option rather
 than launching a second compilation.
 
+
+### Isolated source descent
+
+Run from a clean committed checkout with the ordinary dependencies and
+discovery objects already prepared:
+
+```sh
+python scripts/verify.py consolidation --propose --preview-exact 10 --preview-helpers 10 --qualify-descent --out /tmp/descent.json
+lean-verify consolidation --propose --preview-exact 10 --preview-helpers 10 --qualify-descent --out /tmp/descent.json
+```
+
+Use the GIR entry point for GIR, retaining its normal fixtures, blueprint
+and other acceptance checks. The generic entry point uses its normal
+generic adapter. Preview generates and checks restricted plain exact-alias
+edits and same-module generalized helper edits. Both are represented by the
+same hash-bound source replacement and reported in `sourceDescent`, with a
+`kind` of `exact` or `helper`. Qualification selects the greatest measured reduction
+from the successful previews, binds the original and edited bytes, and
+creates a detached worktree. The external package cache is independently
+copied (reflink where supported); redirected or linked package caches are
+refused. Original success receipts are read-only. Both baseline and
+candidate use the same private writable receipt bank and ordinary
+incremental replay. Cache misses still compile normally.
+
+Replay has one replacement-observation hook for both kinds. It checks an
+exact alias in the actual qualified environment on both revisions, or saves
+the helper baseline module's qualified objects and compares them to the
+candidate's qualified objects with the existing round-trip checker. The
+saved objects are hash-checked before comparison. Both kinds bind source
+digests, imported module identities and external identity; semantic checks
+reject added axiom dependencies. Replay remeasures the existing fixed-import
+source score and refuses a tie or regression. Observations are written only
+after mandatory replay succeeds.
+The output includes the candidate patch and both observations; it is
+not a standalone qualification receipt. Without `--adopt-branch` no
+branch is created. To retain the qualified candidate as a new local
+branch, add `--adopt-branch descent/first`. Existing branches are never
+overwritten, the original checkout is not changed, and nothing is pushed.
+The temporary receipt bank is discarded when the invocation ends. This
+transaction is local-only and defaults to one replacement. `--qualify-exact`
+remains an alias for `--qualify-descent`; enabled preview budgets determine
+which replacement kinds are considered. Add
+`--descent-steps N` for a bounded multi-step run. After each successful
+candidate replay (unless the step limit is reached), discovery and source
+previews run against its actual qualified import objects, before those
+objects are released. The next report must match the replay source key,
+original discovery scope and both preview budgets. All steps share one detached
+worktree, copied external packages and writable receipt bank; only the
+final commit can be adopted. If any step fails, no branch is adopted.
+The first round still uses the ordinary already-built discovery preview;
+its baseline and candidate are rechecked against qualified objects and scores.
+A run stops at the step limit or when no improving preview is found.
+The latter does not prove local optimality: discovery and preview budgets
+are finite. Exhaustive search and heartbeat tie-breaking remain unsupported. Scores cover the edited source
+module, not a global proof-time or machine-resource comparison.
+
+
+### Generalized helper source previews
+
+```sh
+python scripts/verify.py consolidation --propose --preview-helpers 10 --out /tmp/helpers.json
+lean-verify consolidation --propose --preview-helpers 10 --out /tmp/helpers.json
+```
+
+The same anti-unifier emits a source plan for safe monomorphic definitions
+in one module and namespace. The existing native source locator inserts
+one helper ahead of the earliest member and replaces each body using its
+original explicit binder names. It preserves signatures, imports, and
+text outside the edited body spans. The whole-module source score includes
+the cost of the helper; ties and regressions are not compiled.
+
+The two variants are compiled separately using the same module options
+and imported objects. The round-trip checker requires the same import
+closure and resolved import paths, exactly one added declaration, unchanged
+unrelated declaration types and bodies (and definition hints/safety), a
+kernel-checked helper, definitionally equal replacement bodies with their
+original types, and no added axiom dependencies. Only common imported
+constants and the new helper may occur in the replacement expressions.
+The checker intentionally rejects unsupported declarations and local helper
+dependencies rather than guessing about their ordering.
+
+Helper previews now appear in the common `sourceDescent` report and can
+participate in the same incremental qualification and adoption loop as exact
+aliases. `--preview-helpers` alone enables helper-only descent; combining both
+preview options enables mixed descent. Implicit binders, universe-polymorphic source insertion, auxiliary declaration
+changes, and richer source scopes remain future work. The full production GIR replay
+integration still requires end-to-end qualification. The current implementation
+does not establish a source-level global optimum or resource improvement.
+
+
+### Cross-module helper placement
+
+When generalized helper previews are enabled, the common `sourceDescent`
+report also contains `crossModulePlacements`. Typed anti-unification
+now emits source plans across modules and namespaces, with the owning
+modules of all direct constants in the actual elaborated helper type and
+value. Private, internal or unowned references do not yield source plans.
+The discovery header exports the actual imported environment's direct
+import graph, including external modules.
+
+Placement uses the existing project graph and graph utilities. It checks
+source imports against compiled imports, restricts potential hosts to the
+selected scope and library, intersects the prerequisite closures of all
+member modules, and requires every helper dependency to be in the host's
+strict imported closure. A host that owns a required declaration is
+reported separately as needing source-order evidence. Existing import
+edges are unchanged. Feasible hosts are ranked by the number of project
+modules in the union of the reverse dependency closures of the host and
+members, then by preference for a member module and deterministic name
+order. The selected host's entire affected closure is reported.
+
+Placement rows remain advisory; the helper preview driver attempts a
+source bundle for each graph-feasible placement. Reachability does not
+certify public re-export or lexical visibility. The native parser inserts
+a rooted helper declaration before the host's first member, or appends
+it in a host without members, and replaces each original member's body.
+Both variants compile in dependency order, including affected intermediate
+modules imported by the edited modules. Actual compiled comparison is
+required. Cross-library placement, host-local ordering requirements and
+import-changing placement remain excluded.
+
+A successful preview is a `helper-bundle` row in the common
+`sourceDescent` pool. It contains an atomic collection of tracked source
+edits with original/candidate hashes, per-module scores and their sum.
+The ordinary transaction validates all edits before writing any file,
+commits exactly those files in the detached worktree, and verifies every
+committed byte. The shared replay observation retains hash-bound baseline
+objects for the intersection of the edited modules' prerequisite and
+reverse-dependent closures. This includes intermediate importers, even
+when their source is unchanged. The generalized helper round-trip checker
+compares the retained declarations, requires the same imports and
+ownership, checks the new helper and each replacement in the baseline
+kernel environment, and rejects added axioms or unrelated declaration
+changes. Regular reducibility heights may be recomputed by compilation;
+the reducibility category is retained. Unedited dependency identities
+at the retained boundary and the external environment must remain fixed.
+Both source variants are rescored with the baseline import vocabulary so
+the newly visible helper cannot change the scoring dictionary.
+
+All ordinary downstream qualification checks still run. The semantic
+comparison is restricted to the retained module set and named
+specializations, not arbitrary downstream elaborator metadata or runtime
+resource certificates. The bundle can compete with exact aliases and
+same-module helpers using the same score and adoption gate. The helper
+budget separately bounds same-module previews and cross-module placement
+reports; failed or non-improving bundles never enter qualification.
+
 ## Declaration database
 
 After compiling the project, export the shared elaborated declaration catalog:

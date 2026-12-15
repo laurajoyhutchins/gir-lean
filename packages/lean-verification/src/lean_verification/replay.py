@@ -360,16 +360,53 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                         help="export resource data from the checked replay environment")
     parser.add_argument("--structural-out", type=Path,
                         help="observe structural units during fresh replay compilations (Linux; advisory)")
+    parser.add_argument("--replacement-check", nargs=2, type=Path, metavar=("REQUEST", "OUT"),
+                        help="observe a source replacement in the qualified replay environment")
+    parser.add_argument("--descent-discovery", nargs=2, type=Path, metavar=("REQUEST", "OUT"),
+                        help="discover source candidates in the qualified replay environment")
     parser.add_argument("--catalog-out", type=Path,
                         help="observe declarations in the checked object environment (advisory SQLite catalog)")
     args = parser.parse_args(argv)
+    descent_request = None
+    if args.descent_discovery:
+        request, descent_destination = (p.resolve() for p in args.descent_discovery)
+        if any(p.is_relative_to(root.resolve()) for p in (request, descent_destination)) or descent_destination.exists():
+            parser.error("descent discovery needs an external request and new external output")
+        descent_request = json.loads(request.read_text(encoding="utf-8"))
+        if (not isinstance(descent_request, dict) or set(descent_request) not in ({"modules", "limit"}, {"modules", "limit", "helperLimit"})
+                or not isinstance(descent_request["modules"], list)
+                or not descent_request["modules"]
+                or not all(isinstance(n, str) for n in descent_request["modules"])
+                or len(set(descent_request["modules"])) != len(descent_request["modules"])
+                or type(descent_request["limit"]) is not int or descent_request["limit"] < 0
+                or type(descent_request.get("helperLimit", 0)) is not int
+                or descent_request.get("helperLimit", 0) < 0
+                or descent_request["limit"] + descent_request.get("helperLimit", 0) == 0):
+            parser.error("invalid descent discovery request")
+
+    replacement_request = None
+    if args.replacement_check:
+        request, replacement_destination = (p.resolve() for p in args.replacement_check)
+        if (request == replacement_destination or replacement_destination.exists()
+                or any(p.is_relative_to(root.resolve()) for p in (request, replacement_destination))):
+            parser.error("replacement observation needs an external request and new external output")
+        from .replacement import request_identity
+        replacement_request = json.loads(request.read_text(encoding="utf-8"))
+        request_identity(replacement_request)
+
     os.chdir(root)
     if args.catalog_out is not None:
         from .declaration_store import catalog_destination
         args.catalog_out = catalog_destination(root, args.catalog_out)
-        if any(args.catalog_out == p.resolve() for p in (args.complexity_out, args.structural_out) if p is not None):
+        other_paths = [p.resolve() for p in (args.complexity_out, args.structural_out) if p is not None]
+        if descent_request is not None:
+            other_paths.extend((Path(args.descent_discovery[0]).resolve(), descent_destination))
+        if replacement_request is not None:
+            other_paths.extend((Path(args.replacement_check[0]).resolve(), replacement_destination))
+        if args.catalog_out in other_paths:
             parser.error("catalog output must be distinct from other reports")
         if (args.catalog_out.is_relative_to(args.cache.resolve()) or
+                any(args.catalog_out.is_relative_to(p.resolve()) for p in args.evidence_from) or
                 args.catalog_out.is_relative_to(root / ".lake/packages") or
                 args.catalog_out.is_relative_to(root / ".lake/build")):
             parser.error("catalog output must not modify qualification or build artifacts")
@@ -702,6 +739,25 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
         log.write_text(fixture_log + "\n" + audit_log)
         validate_axioms([log])
         adapter.after_audit(obligations, env)
+        replacement_observation = None
+        if replacement_request is not None:
+            from .replacement import observe
+            replacement_observation = observe(
+                root, env, out, modules, graph, keys, manifest, external_key, cache,
+                replacement_request, replacement_destination)
+        descent_report = None
+        if descent_request is not None:
+            from .inspection import discover
+            from .descent import combined_previews
+            scope = descent_request["modules"]
+            if not set(scope) <= modules.keys():
+                raise ValueError("descent discovery scope outside qualification")
+            report = discover(root, scope, propose=True, env=env)
+            descent_report = combined_previews(
+                root, project, report, descent_request["limit"],
+                helper_limit=descent_request.get("helperLimit", 0), search_path=env["LEAN_PATH"])
+            descent_report["modules"] = sorted(scope)
+            descent_report["sourceKey"] = manifest.source_key
         mark("auxiliary_checks")
         profile = None
         if args.complexity_out:
@@ -779,6 +835,14 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             args.structural_out.parent.mkdir(parents=True, exist_ok=True)
             with args.structural_out.open("x", encoding="utf-8") as stream:
                 json.dump(structural_report, stream, indent=2)
+                stream.write("\n")
+        if descent_report is not None:
+            with descent_destination.open("x", encoding="utf-8") as stream:
+                json.dump(descent_report, stream, indent=2)
+                stream.write("\n")
+        if replacement_observation is not None:
+            with replacement_destination.open("x", encoding="utf-8") as stream:
+                json.dump(replacement_observation, stream, indent=2)
                 stream.write("\n")
         if os.getenv("GITHUB_STEP_SUMMARY"):
             with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:

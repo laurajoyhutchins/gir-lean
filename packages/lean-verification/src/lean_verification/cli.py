@@ -52,17 +52,21 @@ def main():
         import json
         from .input_manifest import InputManifest
         from .inspection import discover
+        from .descent import add_arguments, check_arguments, attach_report
         options = argparse.ArgumentParser(prog="lean-verify consolidation")
         options.add_argument("--out", type=Path)
         options.add_argument("--propose", action="store_true")
         options.add_argument("--catalog", type=Path)
         options.add_argument("--snapshot")
+        add_arguments(options)
         parsed = options.parse_args(rest)
+        check_arguments(options, parsed)
         if (parsed.catalog is None) != (parsed.snapshot is None):
             options.error("--catalog and --snapshot must be supplied together")
         root = args.root.resolve()
         manifest = InputManifest.capture(root)
-        project = GenericAdapter(root).project(manifest)
+        adapter = GenericAdapter(root)
+        project = adapter.project(manifest)
         modules = project.qualification_modules()
         selection = None
         if parsed.catalog is not None:
@@ -76,7 +80,7 @@ def main():
                 selection = indexed_selection(db, parsed.snapshot, modules,
                                               source_key=manifest.source_key, tool_key=manifest.tool_key)
         report = discover(root, modules, propose=parsed.propose, selection=selection)
-        manifest.validate_current()
+        attach_report(root, project, report, parsed, manifest, evidence_from=adapter.cache)
         output = json.dumps(report, indent=2) + "\n"
         if parsed.out:
             parsed.out.write_text(output, encoding="utf-8")

@@ -2,8 +2,10 @@
 namespace GIRInspect
 open Lean Meta
 
-private def exactReusable (c : ConstantInfo) : Bool :=
-  !c.name.isInternal && !c.name.toString.startsWith "_private." &&
+private def exactReusable (env : Environment) (c : ConstantInfo) : Bool :=
+  !c.name.isInternalDetail && !isAuxRecursor env c.name &&
+  !isNoConfusion env c.name && !isMatcherCore env c.name &&
+  !(env.getProjectionFnInfo? c.name).isSome &&
   match c with
   | .defnInfo d => d.safety == .safe
   | .thmInfo _ => true
@@ -17,7 +19,7 @@ private def proposeExact (group : Array Name) : MetaM Json := do
     let ia := (env.getModuleIdxFor? a).map (·.toNat) |>.getD 0
     let ib := (env.getModuleIdxFor? b).map (·.toNat) |>.getD 0
     ia < ib || (ia == ib && Name.lt a b)
-  let some canonical := ordered.find? fun n => (env.find? n).any exactReusable
+  let some canonical := ordered.find? fun n => (env.find? n).any (exactReusable env)
     | throwError "no public safe representative"
   let some c := env.find? canonical | throwError "missing representative"
   let some ci := env.getModuleIdxFor? canonical | throwError "missing representative owner"
@@ -29,7 +31,7 @@ private def proposeExact (group : Array Name) : MetaM Json := do
       let some t := env.find? target | throwError "missing declaration"
       let some ti := env.getModuleIdxFor? target | throwError "missing declaration owner"
       unless ci.toNat < ti.toNat do throwError "same-module or backwards reuse needs source ordering evidence"
-      unless exactReusable t && declarationKind c == declarationKind t &&
+      unless exactReusable env t && declarationKind c == declarationKind t &&
           c.levelParams.length == t.levelParams.length do throwError "incompatible declaration kind or universe arity"
       let targetAxioms ← Lean.collectAxioms target
       unless axioms.all targetAxioms.contains do throwError "representative adds axiom dependencies"
@@ -91,6 +93,14 @@ private def emitConsolidation (env : Environment) (incoming : Std.HashMap Name N
     IO.println (Json.mkObj [
       ("kind", toJson category), ("members", toJson members), ("proposal", proposal)]).compress
 
+/-- Direct imports from the actual imported environment, including external
+packages. Module index order alone is not visibility evidence. -/
+private def placementImports (env : Environment) : Json :=
+  if env.header.moduleData.size != env.header.moduleNames.size then Json.null else
+  Json.mkObj (env.header.moduleNames.toList.zipIdx.map fun (n, i) =>
+    (n.toString, toJson (env.header.moduleData[i]?.map
+      (fun d => d.imports.map (fun imp => imp.module.toString)) |>.getD #[])))
+
 /-- Read historical selection data without interpolating declaration names into
 Lean source. Names are resolved against the actual imported catalog below. -/
 private def readIndexedSelection : CommandElabM (Std.HashMap String Nat) := do
@@ -141,6 +151,7 @@ def discoverConsolidation (modules : Array Name) (propose : Bool := false)
       for d in refs c do
         if d != n && localNames.contains d then
           incoming := incoming.insert d (((incoming.get? d).getD 0) + 1)
+    unless exactReusable env c do continue
     let body ← match c with
       | .thmInfo _ => pure none
       | .defnInfo v => pure (some v.value)
@@ -152,12 +163,9 @@ def discoverConsolidation (modules : Array Name) (propose : Bool := false)
     let shape := normalizedExpressions c body localNames true
     shapes := insertConsolidation shapes shape n
     shapeKeys := shapeKeys.insert n shape
-    if exactReusable c then
-      if let some v := c.value? true then
-        if let some ck := LeanVerification.AntiUnify.clusterKey key.1 key.2.1 v then
-          clusters := clusters.insert ck ((clusters.get? ck).getD #[] |>.push n)
-  if indexed && eligible != scanNames.size then
-    throwError "Indexed selection contains ineligible declarations"
+    if let some v := c.value? true then
+      if let some ck := LeanVerification.AntiUnify.clusterKey key.1 key.2.1 v then
+        clusters := clusters.insert ck ((clusters.get? ck).getD #[] |>.push n)
   let exactGroups := exact.toArray.map Prod.snd |>.filter (fun g => g.size > 1)
   -- Do not duplicate an exact group in the weaker report.
   let shapeGroups := shapes.toArray.map Prod.snd |>.filter (fun g =>
@@ -174,10 +182,11 @@ def discoverConsolidation (modules : Array Name) (propose : Bool := false)
     ("exactGroups", toJson exactGroups.size),
     ("shapeGroups", toJson shapeGroups.size),
     ("applicationGroups", toJson applicationGroups.size),
-    ("oversizedApplicationBuckets", toJson (buckets.filter (fun g => g.size > 8)).size)]
+    ("oversizedApplicationBuckets", toJson (buckets.filter (fun g => g.size > 8)).size),
+    ("placementImports", if propose then placementImports env else Json.null)]
   let fields := if indexed then
     fields ++ [("candidateSource", toJson "indexed-strict-type"),
-      ("directUsersSource", toJson "snapshot")]
+      ("directUsersSource", toJson "snapshot"), ("indexedCandidates", toJson scanNames.size)]
   else fields
   IO.println (Json.mkObj fields).compress
   emitConsolidation env incoming "structural-match" exactGroups propose

@@ -100,7 +100,9 @@ def discover(root, modules, *, propose=False, selection=None, env=None):
         raise ValueError("Invalid consolidation scope")
     if selection is not None and (header.get("candidateSource") != "indexed-strict-type"
             or header.get("directUsersSource") != "snapshot"
-            or header.get("eligibleDeclarations") != len(selection["members"])):
+            or header.get("indexedCandidates") != len(selection["members"])
+            or type(header.get("eligibleDeclarations")) is not int
+            or not 0 <= header["eligibleDeclarations"] <= len(selection["members"])):
         raise ValueError("Invalid indexed consolidation scope")
     for category, count in (("structural-match", "exactGroups"),
                             ("local-constant-shape", "shapeGroups"),

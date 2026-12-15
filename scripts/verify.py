@@ -52,16 +52,24 @@ def main():
     elif args.command == "consolidation":
         import json
         from lean_verification.inspection import discover
+        from lean_verification.descent import add_arguments, check_arguments, attach_report
+        from girtools.gir_adapter import GIRAdapter
+        from girtools.input_manifest import InputManifest
         options = argparse.ArgumentParser(prog="verify.py consolidation")
         options.add_argument("--out", type=Path)
         options.add_argument("--all-registered", action="store_true")
         options.add_argument("--propose", action="store_true")
+        add_arguments(options)
         parsed = options.parse_args(rest)
-        p = project.Project()
+        check_arguments(options, parsed)
+        adapter = GIRAdapter()
+        manifest = InputManifest.capture(project.ROOT)
+        p = adapter.project(manifest)
         modules = p.qualification_modules()
         selected = [name for name, mod in modules.items()
                     if parsed.all_registered or mod.owner == "GIR"]
         report = discover(project.ROOT, selected, propose=parsed.propose)
+        attach_report(project.ROOT, p, report, parsed, manifest, evidence_from=adapter.cache, gir=True)
         output = json.dumps({**inspection.revision_metadata(), **report}, indent=2) + "\n"
         if parsed.out:
             parsed.out.write_text(output, encoding="utf-8")
