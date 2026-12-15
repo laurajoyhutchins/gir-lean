@@ -6,8 +6,6 @@ manuscript metadata, not a source of kernel dependencies.
 """
 import argparse
 from collections import Counter
-from contextlib import redirect_stdout
-from io import StringIO
 import json
 from pathlib import Path
 import re
@@ -73,13 +71,7 @@ def collect(project=None, *, env=None, only_modules=None):
     """Use the same exporter as qualification reports; never scan Lean syntax."""
     from girtools.inspection import statement_inventory
 
-    output = StringIO()
-    with redirect_stdout(output):
-        statement_inventory(project, env=env, only_modules=only_modules)
-    header, *rows = map(json.loads, output.getvalue().splitlines())
-    if header["declaration_count"] != len(rows):
-        raise ValueError("Incomplete elaborated declaration inventory")
-    return header, rows
+    return statement_inventory(project, env=env, only_modules=only_modules)
 
 
 def classify(rows, reviewed=REVIEWED):
