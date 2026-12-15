@@ -98,7 +98,8 @@ def helper_previews(root, project, report, limit, *, search_path=None):
         owners = {m["name"]: m["module"] for m in group["members"]}
         if (not 2 <= len(members) <= 8 or len(set(members)) != len(members)
                 or set(members) != set(owners) or len(set(owners.values())) != 1
-                or proposal.get("helper") != plan["helper"]):
+                or proposal.get("helper") != plan["helper"]
+                or any(n.rpartition(".")[0] != plan["helper"].rpartition(".")[0] for n in members)):
             continue
         module = next(iter(owners.values()))
         entries[(module, tuple(members), plan["helper"])] = plan
@@ -107,5 +108,7 @@ def helper_previews(root, project, report, limit, *, search_path=None):
         module = modules[key[0]]
         source = project.read_source(module.path).encode("utf-8")
         rows.append(preview_helper(root, module, source, entries[key], search_path=search_path))
+    from .helper_placement import cross_module_placements
     return {"kind": "advisory-helper-descent", "eligible": len(entries), "limit": limit,
-            "rows": rows, "acceptanceEvidence": False}
+            "rows": rows, "crossModulePlacements": cross_module_placements(project, report, limit),
+            "acceptanceEvidence": False}
