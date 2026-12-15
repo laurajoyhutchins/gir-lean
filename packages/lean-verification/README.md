@@ -975,3 +975,11 @@ candidate count, not total bytes. Grouping may score later parts of a bundle
 whose earlier part fails. A simulated mixed regression reduced eight starts
 to three while preserving all replies and report order; this is not a
 measured full-project runtime or memory reduction.
+
+The native mixed-request regression also compares the same five alias,
+helper and bundle-part scoring requests in interleaved and grouped order,
+using actual compiled Lean imports. All response fields and original source
+bytes agree, and the scorer closes before candidate continuations resume.
+In one local Lean 4.36.0 run, worker starts fell from four to two and scoring
+wall time fell from 19.979 to 9.659 seconds. This is a fixture measurement,
+not end-to-end GIR qualification or a timing requirement in CI.
