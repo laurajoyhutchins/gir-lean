@@ -95,6 +95,78 @@ def preview_helper(root, module, source, plan, *, search_path):
             return {**result, "status": "not-verified", "reason": str(exc)[-8000:]}
 
 
+def preview_bundle(root, project, placement, *, search_path):
+    """Generate and check all files of a no-new-import placement together."""
+    from .graph import topological_order
+    from .replacement import bundle_score, retained_modules
+    root = Path(root).resolve()
+    modules = project.qualification_modules()
+    graph = project.graph(modules)
+    host, helper = placement["host"], placement["helper"]
+    owners, plan = placement["members"], placement["sourcePlan"]
+    members = [m["name"] for m in plan["members"]]
+    result = {"kind": "helper-bundle", "host": host, "helper": helper, "members": members,
+              "acceptanceEvidence": False, "heartbeats": "unmeasured"}
+    edited_modules = sorted(set(owners.values()) | {host})
+    env = dict(os.environ, LEAN_PATH=search_path)
+    with tempfile.TemporaryDirectory(prefix="lean-helper-bundle-") as directory:
+        scratch = Path(directory)
+        try:
+            if (len(edited_modules) < 2 or not set(edited_modules) <= modules.keys()
+                    or any(not NAME.fullmatch(n) for n in [host, helper, *members, *edited_modules])
+                    or set(members) != set(owners)):
+                raise ValueError("unsupported helper bundle placement")
+            retained = retained_modules(graph, edited_modules)
+            order = [n for n in topological_order(graph) if n in retained]
+            sources = {n: project.read_source(modules[n].path).encode("utf-8") for n in retained}
+            edits, candidates, old_scores, new_scores = [], {}, {}, {}
+            for n in edited_modules:
+                source = sources[n]
+                part = {**plan, "members": [m for m in plan["members"] if owners[m["name"]] == n]}
+                source_file = scratch / (n + ".lean")
+                source_file.write_bytes(source)
+                plan_file = scratch / (n + ".json")
+                plan_file.write_text(json.dumps(part), encoding="utf-8")
+                row = json.loads(_run(root, env, "--run", str(SOURCE), "--helper-part-preview",
+                                      str(source_file), str(plan_file), "host" if n == host else "member"))
+                if (row.get("helper") != helper or row.get("members") != [m["name"] for m in part["members"]]
+                        or row.get("parseOnly") is not True or row.get("acceptanceEvidence") is not False
+                        or row.get("heartbeats") != "unmeasured"):
+                    raise ValueError("invalid helper bundle preview identity")
+                if row.get("status") == "unsupported":
+                    return {**result, "status": "unsupported", "reason": n + ": " + row["reason"]}
+                old, new = _rank(row["before"]), _rank(row["after"])
+                if row.get("status") != ("improving" if new < old else "not-improving"):
+                    raise ValueError("inconsistent helper part rank")
+                edited = row["source"].encode("utf-8")
+                path = modules[n].path.relative_to(root).as_posix()
+                old_scores[n], new_scores[n] = row["before"], row["after"]
+                candidates[n] = edited
+                edits.append({"module": n, "path": path, "startByte": 0, "endByte": len(source),
+                              "replacement": edited.decode("utf-8"),
+                              "sourceSha256": hashlib.sha256(source).hexdigest(),
+                              "candidateSha256": hashlib.sha256(edited).hexdigest()})
+            before_score, after_score = bundle_score(old_scores), bundle_score(new_scores)
+            result.update(before=before_score, after=after_score,
+                          beforeScores=old_scores, afterScores=new_scores)
+            if _rank(after_score) >= _rank(before_score):
+                return {**result, "status": "not-improving"}
+            before, after = scratch / "before", scratch / "after"
+            for variant, changes in ((before, {}), (after, candidates)):
+                variant_env = dict(env, LEAN_PATH=os.pathsep.join([str(variant), search_path]))
+                for n in order:
+                    compile_variant(root, variant_env, variant, modules[n], changes.get(n, sources[n]))
+            proof = compare_bundle(root, env, before, after, host, helper, members, retained)
+            patch = "".join("".join(difflib.unified_diff(
+                sources[e["module"]].decode("utf-8").splitlines(keepends=True),
+                candidates[e["module"]].decode("utf-8").splitlines(keepends=True),
+                fromfile="a/" + e["path"], tofile="b/" + e["path"])) for e in edits)
+            return {**result, "status": "module-checked", "edits": edits, "comparison": proof,
+                    "patch": patch, "affectedQualification": "required"}
+        except (ValueError, KeyError, TypeError, AttributeError, subprocess.TimeoutExpired) as exc:
+            return {**result, "status": "not-verified", "reason": str(exc)[-8000:]}
+
+
 def helper_previews(root, project, report, limit, *, search_path=None):
     """Select bounded same-module plans from the existing discovery report."""
     if type(limit) is not int or limit <= 0 or not report.get("propose"):
@@ -124,6 +196,9 @@ def helper_previews(root, project, report, limit, *, search_path=None):
         source = project.read_source(module.path).encode("utf-8")
         rows.append(preview_helper(root, module, source, entries[key], search_path=search_path))
     from .helper_placement import cross_module_placements
-    return {"kind": "advisory-helper-descent", "eligible": len(entries), "limit": limit,
-            "rows": rows, "crossModulePlacements": cross_module_placements(project, report, limit),
-            "acceptanceEvidence": False}
+    placements = cross_module_placements(project, report, limit)
+    for placement in placements["rows"]:
+        if placement["status"] == "placement-candidate":
+            rows.append(preview_bundle(root, project, placement, search_path=search_path))
+    return {"kind": "advisory-helper-descent", "eligible": len(entries) + placements["eligible"], "limit": limit,
+            "rows": rows, "crossModulePlacements": placements, "acceptanceEvidence": False}
