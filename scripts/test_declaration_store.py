@@ -32,6 +32,28 @@ class StoreTests(unittest.TestCase):
             with sqlite3.connect(path) as db:
                 self.assertEqual(db.execute("SELECT count(*) FROM snapshot").fetchone(), (2,))
 
+    def test_expression_migration_preserves_old_observations(self):
+        from lean_verification.declaration_store import SCHEMA
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "legacy.sqlite"
+            with sqlite3.connect(path) as db:
+                db.executescript(SCHEMA + "PRAGMA user_version=1;")
+                db.execute("INSERT INTO snapshot VALUES ('legacy','s','t')")
+                db.execute("INSERT INTO module VALUES ('legacy','M')")
+                db.execute("INSERT INTO declaration VALUES ('legacy','A','M','definition','Nat',0)")
+            dag = dict(universeArity=0, root=0, nodes=[["nat", 1]])
+            observed = dict(row("A"), typeExpr=dag, valueExpr=dag)
+            key = ingest(path, ["M"], [observed], source_key="s", tool_key="t")
+            with sqlite3.connect(path) as db:
+                self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (2,))
+                self.assertEqual(db.execute("SELECT name FROM declaration WHERE snapshot='legacy'").fetchall(), [("A",)])
+                self.assertEqual(db.execute("SELECT count(*) FROM declaration_expression WHERE snapshot='legacy'").fetchone(), (0,))
+                self.assertEqual(db.execute("SELECT count(*) FROM expression").fetchone(), (1,))
+                self.assertEqual(db.execute("SELECT count(*) FROM declaration_expression WHERE snapshot=?", (key,)).fetchone(), (2,))
+                self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+            with self.assertRaises(ValueError):
+                ingest(path, ["M"], [dict(row("A"), typeExpr=dag)], source_key="s", tool_key="t")
+
     def test_refuse_foreign_database(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "foreign.sqlite"
