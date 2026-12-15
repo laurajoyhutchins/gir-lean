@@ -1,5 +1,6 @@
 import random
 import sqlite3
+from contextlib import closing
 import unittest
 import tempfile
 from pathlib import Path
@@ -55,7 +56,7 @@ class DependencyIdentityTests(unittest.TestCase):
             put("external", external="Other", legacy=True)
             put("tool", tool="new tool", legacy=True)
             put("complete")
-            with sqlite3.connect(path) as db:
+            with closing(sqlite3.connect(path)) as db, db:
                 reports = {k: dependency_identities(db, v) for k, v in keys.items()}
                 self.assertEqual(reports["old"], dependency_identities(db, keys["old"]))
                 self.assertEqual(compare(db, keys["old"], keys["new"])["observed_dependency_identity_changes"], ["A", "B", "C"])
