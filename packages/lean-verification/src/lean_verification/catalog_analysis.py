@@ -113,3 +113,40 @@ def compare(db, old, new):
             "affected_old": sorted(set(closure_many(db, old, seeds, reverse=True)) & a.keys()),
             "affected_new": sorted(set(closure_many(db, new, seeds, reverse=True)) & b.keys()),
             "external_dependencies_unexpanded": True, "qualification_evidence": False}
+
+
+def indexed_selection(db, key, modules, *, source_key, tool_key):
+    """Select repeated strict type identities, not all possible shape matches.
+
+    The index is advisory. Require a complete type observation for every
+    eligible declaration and the same captured inputs before using it.
+    """
+    meta = snapshot(db, key)
+    if (meta["modules"] != sorted(set(modules)) or meta["source_key"] != source_key
+            or meta["tool_key"] != tool_key):
+        raise ValueError("Catalog snapshot scope or captured inputs differ; refresh the catalog")
+    eligible = db.execute("""
+        SELECT count(*) FROM local_declaration
+        WHERE snapshot=? AND kind IN ('definition','theorem')""", (key,)).fetchone()[0]
+    observed = db.execute("""
+        SELECT count(*) FROM declaration_expression t
+        JOIN local_declaration d ON d.snapshot=t.snapshot AND d.name=t.name
+        WHERE t.snapshot=? AND t.role='type' AND d.kind IN ('definition','theorem')""",
+        (key,)).fetchone()[0]
+    if observed != eligible:
+        raise ValueError("Incomplete eligible type observations; refresh the catalog")
+    # Group by indexed expression identity, not by displayed statement or
+    # reconstructed Lean terms. Include both kinds as a safe broad filter.
+    rows = db.execute("""
+        WITH eligible(name, expression) AS (
+            SELECT d.name,t.expression FROM local_declaration d
+            JOIN declaration_expression t ON t.snapshot=d.snapshot AND t.name=d.name AND t.role='type'
+            WHERE d.snapshot=? AND d.kind IN ('definition','theorem')
+        ), repeated(expression) AS (
+            SELECT expression FROM eligible GROUP BY expression HAVING count(*)>1
+        )
+        SELECT e.name,count(r.source) FROM eligible e
+        JOIN repeated p ON p.expression=e.expression
+        LEFT JOIN reference r ON r.snapshot=? AND r.target=e.name AND r.source<>e.name
+        GROUP BY e.name ORDER BY e.name""", (key, key))
+    return {"snapshot": key, "eligible": eligible, "members": dict(rows)}
