@@ -31,7 +31,7 @@ end UnrelatedNamespace
 class StatementInventory(unittest.TestCase):
     def test_optimizer_self_scan(self):
         import hashlib
-        from lean_verification.inspection import OPTIMIZER_MODULES, self_scan
+        from lean_verification.inspection import OPTIMIZER_MODULES, OPTIMIZER_EXTRA_SCOPES, self_scan
         report = self_scan(Path(__file__).resolve().parent.parent)
         expected = {module: hashlib.sha256(TEMPLATE.with_name(module + ".lean").read_bytes()).hexdigest()
                     for module, _ in OPTIMIZER_MODULES}
@@ -41,6 +41,17 @@ class StatementInventory(unittest.TestCase):
         self.assertTrue(report["propose"])
         self.assertGreater(report["visibleDeclarations"], 0)
         self.assertGreater(report["eligibleDeclarations"], 0)
+        self.assertGreater(report["privateEligibleDeclarations"], 0)
+        self.assertTrue(report["sourceBackedOnly"])
+        self.assertEqual([scope["modules"] for scope in report["additionalScopes"]],
+                         [[module] for module in OPTIMIZER_EXTRA_SCOPES])
+        for scope in report["additionalScopes"]:
+            self.assertTrue(scope["sourceBackedOnly"])
+            self.assertTrue(scope["advisory"])
+            self.assertGreater(scope["eligibleDeclarations"], 0)
+            self.assertEqual(scope["optimizerSources"], {
+                module: hashlib.sha256(TEMPLATE.with_name(module + ".lean").read_bytes()).hexdigest()
+                for module in scope["modules"]})
 
     def test_unified_anti_unifier(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -553,6 +564,36 @@ def polyB.{v} (α : Type v) (a b : α) : List α := [a,b,b]
                 self.assertEqual(groups[group]["status"], "kernel-checked")
                 self.assertEqual(len(groups[group]["wrappers"]), len(group))
 
+
+    def test_source_backed_private_discovery_is_advisory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "PrivateFixture.lean").write_text("""import Lean
+structure R where
+  value : Nat
+  next : Nat → Nat
+private def left (n : Nat) := Nat.add (Nat.succ n) 17
+private def right (n : Nat) := Nat.add (Nat.succ n) 23
+private def identicalLeft (n : Nat) := Nat.mul n 9
+private def identicalRight (n : Nat) := Nat.mul n 9
+""", encoding="utf-8")
+            env = dict(os.environ, LEAN_PATH=str(root))
+            subprocess.run(["lean", "-j1", "-DwarningAsError=true", "-o", "PrivateFixture.olean",
+                            "PrivateFixture.lean"], cwd=root, env=env, check=True,
+                           capture_output=True, text=True)
+            ordinary = discover(root, ["PrivateFixture"], propose=True, env=env)
+            self.assertFalse(any(m["privateName"] for g in ordinary["groups"] for m in g["members"]))
+            report = discover(root, ["PrivateFixture"], propose=True, env=env, source_backed=True)
+            self.assertTrue(report["sourceBackedOnly"])
+            self.assertEqual(report["eligibleDeclarations"], 4)
+            self.assertEqual(report["privateEligibleDeclarations"], 4)
+            groups = {g["kind"]: g for g in report["groups"]}
+            self.assertEqual(set(groups), {"structural-match", "typed-application"})
+            self.assertEqual(groups["structural-match"]["proposal"]["status"], "not-verified")
+            proposal = groups["typed-application"]["proposal"]
+            self.assertEqual(proposal["status"], "kernel-checked")
+            self.assertIsNone(proposal["sourcePlan"])
+            self.assertTrue(all(m["privateName"] for g in report["groups"] for m in g["members"]))
 
     def test_generated_declarations_are_not_consolidation_candidates(self):
         with tempfile.TemporaryDirectory() as directory:
