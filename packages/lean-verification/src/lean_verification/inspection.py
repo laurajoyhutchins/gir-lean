@@ -13,7 +13,7 @@ def names(values):
     return "#[" + ", ".join("`" + n for n in values) + "]"
 
 
-def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False):
+def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False, identities=False):
     imports = list(dict.fromkeys(imports))
     names(imports)
     selected = names(sorted(modules))
@@ -22,7 +22,7 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False
     if mode == "axioms":
         call = f"GIRInspect.auditAxioms {selected}"
     elif mode == "catalog":
-        call = f"GIRInspect.auditCatalog {selected}"
+        call = f"GIRInspect.auditCatalog {selected} {str(identities).lower()}"
     elif mode == "consolidation":
         call = f"GIRInspect.discoverConsolidation {selected} {str(propose).lower()}"
     elif mode == "acceptance":
@@ -57,7 +57,7 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False
             f"run_cmd {call}\n")
 
 
-def collect(root, modules, mode, *, propose=False, env=None):
+def collect(root, modules, mode, *, propose=False, env=None, identities=False):
     """Run the shared inspector against already compiled modules."""
     import json
     import subprocess
@@ -67,7 +67,7 @@ def collect(root, modules, mode, *, propose=False, env=None):
     selected = sorted(set(modules))
     with tempfile.TemporaryDirectory(prefix="lean-inspection-") as tmp:
         entry = Path(tmp) / "Discover.lean"
-        entry.write_text(render(mode, selected, selected, propose=propose), encoding="utf-8")
+        entry.write_text(render(mode, selected, selected, propose=propose, identities=identities), encoding="utf-8")
         result = subprocess.run([*lean_command(lake_env=env is None), str(entry)],
                                 cwd=root, env=env, text=True, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE)
