@@ -431,10 +431,18 @@ establish that existing compiled objects match source or were kernel-replayed.
 The database is advisory and never supplies qualification receipts.
 Use the existing acceptance and axiom inspectors for those obligations.
 
+The statement-only export has been retired. GIR editorial classification
+and relational ingestion consume the same catalog records and validator.
+Classification of qualification targets observes their fresh, isolated
+compiled environment directly; it never reads a cached advisory snapshot.
+Direct reference deduplication is performed once by the shared Lean inspector,
+including for closure, acceptance and consolidation analysis. Full transitive
+external axiom and acceptance checks remain native and are not replaced by
+SQLite boundary stubs.
+
 This is an initial projection, not a replacement for the Lean environment.
-Future consumers should migrate onto the shared catalog rather than
-introduce additional inventories. No expression bodies, semantic equivalence
-claims or structural-score migrations are included yet.
+No expression bodies, semantic equivalence claims or structural-score
+migrations are included yet.
 
 Local storage tests: `PYTHONPATH=packages/lean-verification/src python scripts/test_declaration_store.py`.
 The existing statement-inventory fixture also exercises the compiled exporter.
