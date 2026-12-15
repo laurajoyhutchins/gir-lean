@@ -91,9 +91,24 @@ private def emitConsolidation (env : Environment) (incoming : Std.HashMap Name N
     IO.println (Json.mkObj [
       ("kind", toJson category), ("members", toJson members), ("proposal", proposal)]).compress
 
+/-- Read historical selection data without interpolating declaration names into
+Lean source. Names are resolved against the actual imported catalog below. -/
+private def readIndexedSelection : CommandElabM (Std.HashMap String Nat) := do
+  let some path ← IO.getEnv "LEAN_VERIFICATION_CANDIDATES"
+    | throwError "Missing indexed candidate selection"
+  let raw ← IO.FS.readFile path
+  let .ok rows := (Json.parse raw).bind (fromJson? (α := Array (String × Nat)))
+    | throwError "Invalid indexed candidate selection"
+  let mut result : Std.HashMap String Nat := {}
+  for (name, users) in rows do
+    if result.contains name then throwError "Duplicate indexed candidate"
+    result := result.insert name users
+  return result
+
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 4096 in
-def discoverConsolidation (modules : Array Name) (propose : Bool := false) : CommandElabM Unit := do
+def discoverConsolidation (modules : Array Name) (propose : Bool := false)
+    (indexed : Bool := false) : CommandElabM Unit := do
   let env ← getEnv
   for m in modules do
     unless env.header.moduleNames.contains m do
@@ -110,12 +125,19 @@ def discoverConsolidation (modules : Array Name) (propose : Bool := false) : Com
   let mut shapeKeys : Std.HashMap Name ConsolidationKey := {}
   let mut clusters : Std.HashMap LeanVerification.AntiUnify.ClusterKey (Array Name) := {}
   let mut incoming : Std.HashMap Name Nat := {}
+  let selection ← if indexed then readIndexedSelection else pure {}
+  let scanNames := if indexed then names.filter (fun n => selection.contains n.toString) else names
+  if indexed && scanNames.size != selection.size then
+    throwError "Indexed selection does not resolve uniquely in imported modules"
   let mut eligible := 0
-  for n in names do
+  for n in scanNames do
     let some c := env.find? n | throwError m!"Missing declaration: {n}"
-    for d in refs c do
-      if d != n && localNames.contains d then
-        incoming := incoming.insert d (((incoming.get? d).getD 0) + 1)
+    if indexed then
+      incoming := incoming.insert n ((selection.get? n.toString).getD 0)
+    else
+      for d in refs c do
+        if d != n && localNames.contains d then
+          incoming := incoming.insert d (((incoming.get? d).getD 0) + 1)
     let body ← match c with
       | .thmInfo _ => pure none
       | .defnInfo v => pure (some v.value)
@@ -131,6 +153,8 @@ def discoverConsolidation (modules : Array Name) (propose : Bool := false) : Com
       if let some v := c.value? true then
         if let some ck := LeanVerification.AntiUnify.clusterKey key.1 key.2.1 v then
           clusters := clusters.insert ck ((clusters.get? ck).getD #[] |>.push n)
+  if indexed && eligible != scanNames.size then
+    throwError "Indexed selection contains ineligible declarations"
   let exactGroups := exact.toArray.map Prod.snd |>.filter (fun g => g.size > 1)
   -- Do not duplicate an exact group in the weaker report.
   let shapeGroups := shapes.toArray.map Prod.snd |>.filter (fun g =>
@@ -138,7 +162,7 @@ def discoverConsolidation (modules : Array Name) (propose : Bool := false) : Com
   let buckets := clusters.toArray.map Prod.snd |>.filter (fun g => g.size > 1)
   let applicationGroups := (buckets.flatMap LeanVerification.AntiUnify.clusterWindows).filter fun g =>
     g.any (fun n => shapeKeys.get? n != shapeKeys.get? g[0]!)
-  IO.println (Json.mkObj [
+  let fields := [
     ("kind", toJson "consolidation-report"),
     ("advisory", toJson true), ("propose", toJson propose),
     ("modules", toJson (modules.map Name.toString)),
@@ -147,7 +171,12 @@ def discoverConsolidation (modules : Array Name) (propose : Bool := false) : Com
     ("exactGroups", toJson exactGroups.size),
     ("shapeGroups", toJson shapeGroups.size),
     ("applicationGroups", toJson applicationGroups.size),
-    ("oversizedApplicationBuckets", toJson (buckets.filter (fun g => g.size > 8)).size)]).compress
+    ("oversizedApplicationBuckets", toJson (buckets.filter (fun g => g.size > 8)).size)]
+  let fields := if indexed then
+    fields ++ [("candidateSource", toJson "indexed-strict-type"),
+      ("directUsersSource", toJson "snapshot")]
+  else fields
+  IO.println (Json.mkObj fields).compress
   emitConsolidation env incoming "structural-match" exactGroups propose
   emitConsolidation env incoming "local-constant-shape" shapeGroups propose
   emitConsolidation env incoming "typed-application" applicationGroups propose
