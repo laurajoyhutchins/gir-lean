@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from .baseline_pool import compile_baseline
 from .descent import _run, _rank, compile_variant
 from .scoring_session import evaluate_jobs, score_reply
 from .inspection import NAME
@@ -82,7 +83,7 @@ def _helper_job(root, module, source, plan, *, search_path):
             if not new < old:
                 return {**result, "status": "not-improving"}
             before, after = scratch / "before", scratch / "after"
-            compile_variant(root, env, before, module, source)
+            compile_baseline(replies, compile_variant, root, env, before, module, source)
             compile_variant(root, env, after, module, edited)
             proof = compare_helper(root, env, before, after, module.name, helper, members)
             patch = "".join(difflib.unified_diff(
@@ -164,10 +165,12 @@ def _bundle_job(root, project, placement, *, search_path):
             if _rank(after_score) >= _rank(before_score):
                 return {**result, "status": "not-improving"}
             before, after = scratch / "before", scratch / "after"
-            for variant, changes in ((before, {}), (after, candidates)):
-                variant_env = dict(env, LEAN_PATH=os.pathsep.join([str(variant), search_path]))
-                for n in order:
-                    compile_variant(root, variant_env, variant, modules[n], changes.get(n, sources[n]))
+            for i, n in enumerate(order):
+                compile_baseline(replies, compile_variant, root, env, before, modules[n], sources[n],
+                                 preceding=tuple(order[:i]))
+            candidate_env = dict(env, LEAN_PATH=os.pathsep.join([str(after), search_path]))
+            for n in order:
+                compile_variant(root, candidate_env, after, modules[n], candidates.get(n, sources[n]))
             proof = compare_bundle(root, env, before, after, host, helper, members, retained)
             patch = "".join("".join(difflib.unified_diff(
                 sources[e["module"]].decode("utf-8").splitlines(keepends=True),
