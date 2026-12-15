@@ -57,7 +57,7 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False
             f"run_cmd {call}\n")
 
 
-def discover(root, modules, *, propose=False):
+def discover(root, modules, *, propose=False, env=None):
     """Run advisory discovery on all supplied, already compiled project modules."""
     import json
     import subprocess
@@ -68,8 +68,8 @@ def discover(root, modules, *, propose=False):
     with tempfile.TemporaryDirectory(prefix="lean-consolidation-") as tmp:
         entry = Path(tmp) / "Discover.lean"
         entry.write_text(render("consolidation", selected, selected, propose=propose), encoding="utf-8")
-        result = subprocess.run([*lean_command(lake_env=True), str(entry)],
-                                cwd=root, text=True, stdout=subprocess.PIPE,
+        result = subprocess.run([*lean_command(lake_env=env is None), str(entry)],
+                                cwd=root, env=env, text=True, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE)
         if result.returncode:
             raise RuntimeError(result.stdout + result.stderr)
