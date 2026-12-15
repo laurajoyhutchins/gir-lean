@@ -150,3 +150,70 @@ def indexed_selection(db, key, modules, *, source_key, tool_key):
         LEFT JOIN reference r ON r.snapshot=? AND r.target=e.name AND r.source<>e.name
         GROUP BY e.name ORDER BY e.name""", (key, key))
     return {"snapshot": key, "eligible": eligible, "members": dict(rows)}
+
+
+def dependency_identities(db, key):
+    """Hash the observed dependency graph, not the complete Lean environment.
+
+    Missing expression data and external stubs taint all transitive users.
+    Tool context is included; source context is deliberately not global, so
+    independent source edits can preserve observed declaration identities.
+    """
+    from hashlib import sha256
+    from .declaration_store import encode
+    from .graph import dependency_components
+
+    def digest(payload):
+        return sha256(encode(payload).encode()).hexdigest()
+
+    meta = snapshot(db, key)
+    rows = declarations(db, key)
+    edges = references(db, key)
+    boundary = {n for (n,) in db.execute(
+        "SELECT name FROM external_boundary WHERE snapshot=?", (key,))}
+    nodes = rows.keys() | boundary
+    if set(edges) - nodes:
+        raise ValueError("Unknown dependency source")
+    graph = {n: edges.get(n, set()) for n in nodes}
+    if any(graph[n] for n in boundary):
+        raise ValueError("Unexpected outgoing edges for external boundary")
+    identities = {}
+    for members in dependency_components(graph):
+        member_set = set(members)
+        payload = []
+        flags = set()
+        for n in members:
+            if n in boundary:
+                local = ["external-boundary", n]
+                flags.add("unobserved_external")
+            else:
+                row = rows[n]
+                t, v = row["type_expression"], row["value_expression"]
+                local = ["declaration", n, row["module"], row["kind"], row["private"], t, v,
+                         row["type"] if t is None else None]
+                if t is None:
+                    flags.add("missing_type")
+                if v is None and row["kind"] in {"definition", "theorem", "opaque"}:
+                    flags.add("missing_value")
+                if row["kind"] in {"inductive", "constructor", "recursor", "quotient"}:
+                    flags.add("unobserved_generated_metadata")
+            deps = []
+            for d in sorted(graph[n]):
+                if d in member_set:
+                    deps.append([d, "internal"])
+                else:
+                    dep = identities[d]
+                    deps.append([d, dep["identity"]])
+                    flags.update(dep["coverage_gaps"])
+            payload.append([local, deps])
+        component = digest(["observed-declaration-component", 1, meta["tool_key"], payload])
+        gaps = sorted(flags)
+        for n in members:
+            identities[n] = {"identity": digest(["observed-declaration", 1, component, n]),
+                             "component": component, "coverage_gaps": gaps}
+    return {"snapshot": meta, "advisory": True, "qualification_evidence": False,
+            "identity_scope": "observed-declaration-graph",
+            "unobserved_metadata": ["reducibility", "compiler_attributes", "source_object_correspondence"],
+            "component_count": len({r["component"] for r in identities.values()}),
+            "declarations": {n: identities[n] for n in sorted(rows)},
+            "external_boundary": {n: identities[n] for n in sorted(boundary)}}
