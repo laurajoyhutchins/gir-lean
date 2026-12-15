@@ -203,6 +203,88 @@ partial def loop (n : Nat) : Nat := loop (n + 1)
                 self.assertEqual(compare(db, a, c)["changed"], {"Tree.rec": ["kernel_metadata"]})
                 self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
 
+    def test_compiler_metadata(self):
+        from copy import deepcopy
+        from lean_verification.catalog_analysis import compare, profile, dependency_identities
+        from lean_verification.declaration_store import compiler_references
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = """def fast (n : Nat) : Nat := n + 1
+@[implemented_by fast] def observed (n : Nat) : Nat := n + 1
+def caller (n : Nat) := observed n
+def unrelated (n : Nat) := n
+@[inline] def inc (n : Nat) := n + 1
+@[specialize 1] def applyFn (f : Nat → Nat) (x : Nat) := f x
+@[never_extract] def noExtract (n : Nat) := n
+@[extern "lean_probe_external"] opaque foreignFn : Nat → Nat
+@[export probe_exported] def exported (n : Nat) := n
+def original (n : Nat) := n + 2
+def replacement (n : Nat) := n + 2
+@[csimp] theorem replaceOriginal : @original = @replacement := rfl
+structure Record where
+  value : Nat
+noncomputable def chosen : Nat := Classical.choice (show Nonempty Nat from ⟨0⟩)
+@[implemented_by Nat.succ] def delegated (n : Nat) : Nat := n + 1
+"""
+            env = dict(os.environ, LEAN_PATH=str(root))
+            modules = ["CompilerProbe"]
+            def observe(text):
+                (root / "CompilerProbe.lean").write_text(text, encoding="utf-8")
+                subprocess.run(["lean", "-DwarningAsError=true", "-o", "CompilerProbe.olean",
+                                "CompilerProbe.lean"], cwd=root, env=env, check=True,
+                               capture_output=True, text=True)
+                return collect(root, modules, "catalog", env=env, identities=True)
+            before = observe(source)
+            self.assertEqual(before, collect(root, modules, "catalog", env=env, identities=True))
+            after = observe(source.replace("def fast (n : Nat) : Nat := n + 1",
+                                           "def fast (n : Nat) : Nat := n + 3")
+                            .replace("@[inline] def inc", "@[noinline] def inc"))
+            rows = {r["name"]: r for r in before}
+            new = {r["name"]: r for r in after}
+            def meta(name):
+                return rows[name]["compilerMetadata"]
+            self.assertEqual(compiler_references(meta("observed")), {"fast"})
+            self.assertNotIn("fast", rows["observed"]["references"])
+            self.assertEqual(compiler_references(meta("original")), {"replacement", "replaceOriginal"})
+            self.assertTrue(meta("replaceOriginal")["csimpTheorem"])
+            self.assertEqual(meta("applyFn")["specialize"], [0])
+            self.assertTrue(meta("noExtract")["neverExtract"])
+            self.assertTrue(meta("chosen")["noncomputable"])
+            self.assertEqual(meta("foreignFn")["extern"][0][2], "lean_probe_external")
+            self.assertEqual(meta("exported")["export"][-1], "probe_exported")
+            self.assertEqual(meta("Record.value")["projection"]["ctor"]["display"], "Record.mk")
+            self.assertEqual(meta("inc")["inline"], "inline")
+            self.assertEqual(new["inc"]["compilerMetadata"]["inline"], "noinline")
+            for field in ("typeExpr", "valueExpr", "kernelMetadata"):
+                self.assertEqual(rows["inc"][field], new["inc"][field])
+            dbpath = root / "compiler.sqlite"
+            def save(rs, source_key):
+                return ingest(dbpath, modules, rs, source_key=source_key, tool_key="t")
+            a, b = save(before, "a"), save(after, "b")
+            legacy = save([{k: v for k, v in r.items() if k != "compilerMetadata"}
+                           for r in before], "legacy")
+            malformed = deepcopy(before)
+            next(r for r in malformed if r["name"] == "observed")["compilerMetadata"]["implementedBy"] = "fast"
+            with self.assertRaisesRegex(ValueError, "Malformed compiler reference"):
+                save(malformed, "bad")
+            with closing(sqlite3.connect(dbpath)) as db, db:
+                diff = compare(db, a, b)
+                self.assertEqual(diff["changed"], {"fast": ["value_expression"], "inc": ["compiler_metadata"]})
+                self.assertEqual(diff["observed_dependency_identity_changes"], ["caller", "fast", "inc", "observed"])
+                self.assertEqual(diff["affected_old"], ["fast", "inc"])
+                self.assertNotIn("fast", closure(db, a, "observed"))
+                self.assertNotIn("Nat.succ", closure(db, a, "delegated"))
+                self.assertEqual(db.execute("SELECT name FROM external_boundary WHERE snapshot=? AND name=?",
+                                            (a, "Nat.succ")).fetchall(), [("Nat.succ",)])
+                self.assertEqual(profile(db, a)["missing_compiler_metadata"], [])
+                self.assertEqual(len(profile(db, legacy)["missing_compiler_metadata"]), len(before))
+                self.assertIn("unbound_foreign_code", dependency_identities(db, a)["declarations"]["foreignFn"]["coverage_gaps"])
+                self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+            initialized = observe(source + "\ninitialize probeRef : IO.Ref Nat ← IO.mkRef 0\ninitialize pure ()\n")
+            init = {r["name"]: r["compilerMetadata"] for r in initialized}
+            self.assertIsNotNone(init["probeRef"]["regularInit"])
+            self.assertTrue(any(m["ioUnitRegularInit"] for m in init.values()))
+
     def test_indexed_consolidation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
