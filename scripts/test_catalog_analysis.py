@@ -2,7 +2,7 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
-from lean_verification.catalog_analysis import measure_dag, profile, compare
+from lean_verification.catalog_analysis import measure_dag, profile, compare, indexed_selection
 from lean_verification.declaration_store import ingest, closure, closure_many
 
 
@@ -57,6 +57,27 @@ class CatalogAnalysisTests(unittest.TestCase):
             other = ingest(path, ["M", "N"], [row("A")], source_key="s", tool_key="t")
             with sqlite3.connect(path) as db, self.assertRaises(ValueError):
                 compare(db, old, other)
+
+    def test_indexed_selection(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "db.sqlite"
+            distinct = dict(row("Unique"), typeExpr=dag(["sort", ["succ", ["zero"]]]))
+            legacy = row("Legacy")
+            del legacy["typeExpr"], legacy["valueExpr"]
+            key = ingest(path, ["M"], [row("A", ["A", "B"]), row("B"),
+                distinct, row("Ignored", ["A"], value=None, kind="axiom")],
+                source_key="s", tool_key="t")
+            incomplete = ingest(path, ["M"], [legacy], source_key="s", tool_key="t")
+            with sqlite3.connect(path) as db:
+                selected = indexed_selection(db, key, ["M"], source_key="s", tool_key="t")
+                self.assertEqual(selected, {"snapshot": key, "eligible": 3, "members": {"A": 1, "B": 1}})
+                for modules, source, tool in ((["N"], "s", "t"), (["M"], "s2", "t"), (["M"], "s", "t2")):
+                    with self.assertRaises(ValueError):
+                        indexed_selection(db, key, modules, source_key=source, tool_key=tool)
+                with self.assertRaises(ValueError):
+                    indexed_selection(db, incomplete, ["M"], source_key="s", tool_key="t")
+                empty = indexed_selection(db, key, ["M"], source_key="s", tool_key="t")
+                self.assertEqual(empty, selected)
 
     def test_legacy_is_not_complete(self):
         with tempfile.TemporaryDirectory() as d:
