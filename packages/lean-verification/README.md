@@ -566,3 +566,43 @@ external module closure identity machinery should be reused when binding a
 future fresh catalog to the qualified external environment.
 
 Targeted tests: `PYTHONPATH=packages/lean-verification/src python scripts/test_dependency_identity.py`.
+
+### Observations from a qualification transaction
+
+```sh
+lean-verify incremental --catalog-out .lake/declarations.sqlite
+lean-verify full --catalog-out .lake/declarations.sqlite
+```
+
+The optional catalog observation runs inside the same isolated compiled
+environment as the mandatory qualification audits, after the existing
+qualification trace has been checked. It compares actual local artifact
+hashes with the object inventory bound to the transitive-axioms obligation,
+before and after inspection, and revalidates existing external preparation.
+Publication of the catalog follows the existing qualification publication.
+No new success receipt, checker, or qualification bypass is introduced.
+A failed catalog write can leave successfully published qualification
+receipts; the advisory SQLite database is not a second acceptance gate.
+
+The snapshot records the existing module keys, local artifact inventory
+digest, external preparation key, resolved external root identities and
+identity mode, axiom obligation key, and compilation key when applicable.
+The catalog schema migrates in place; historical observation IDs are
+preserved and historical bindings are not fabricated. A standalone
+`catalog --out DB` observation remains unbound.
+
+For bound snapshots the observed identity of an external declaration
+stub incorporates the whole prepared external context, including the
+existing resolved root keys. Thus an external content change affects
+observed transitive users, rather than treating an external name as an
+unchanging identity. This is intentionally coarse: individual external
+declaration content, full local kernel metadata, core artifact byte
+coverage beyond existing preparation policy, and independent source/object
+correspondence have not been established by this database. A binding
+references a transaction; reading the database does not revalidate the
+referenced receipts. Its identities remain advisory and cannot authorize
+qualification reuse. Changed local object bytes are retained in snapshot
+provenance without automatically attributing the change to every declaration
+in that object.
+
+Targeted regression: `PYTHONPATH=packages/lean-verification/src python scripts/test_catalog_binding.py`.
