@@ -543,3 +543,92 @@ resource certificates. The bundle can compete with exact aliases and
 same-module helpers using the same score and adoption gate. The helper
 budget separately bounds same-module previews and cross-module placement
 reports; failed or non-improving bundles never enter qualification.
+
+
+### Demand-directed optimization discovery
+
+After compiling the project, run:
+
+```sh
+lean-verify demand --module GIR.Complexity.Geography.PolyTPreparationRun
+```
+
+Omit `--module` for the entire project; repeat it for multiple targets.
+The qualification-module catalog remains the dependency scope even when the
+report targets only one module. The pass uses elaborated declaration bodies,
+not source text. Findings include branch-specific dependency summaries,
+replication, constant maps, comparisons with materializing arithmetic,
+filtering of materialized inputs, and materializing arguments passed to
+branching definitions. The bounded dependency look-through is three edges;
+the findings are intentionally incomplete heuristics, not runtime proofs.
+
+For a nondependent conditional whose let-bound value occurs in only one
+branch and not in the condition, result type or decision evidence, the pass
+also proposes sinking the let into that branch. Lean checks the full original
+definition's equality to the candidate in a disposable kernel environment.
+No source is rewritten, no runtime improvement is claimed, and a
+kernel-checked proposal does not replace compilation or the machine witness.
+Use the existing witness synthesis and incremental qualification when
+adopting a proposal. A report cannot justify changing a representation's
+type or its dimensions: those need an explicit semantic refinement theorem.
+
+The initial target is GIR preparation: distinguish materialization before
+branch selection, constant geographic vectors and huge comparisons, before
+attempting the direct-branch refinement. The generic pass does not hardcode
+GIR declarations.
+
+#### Projection-sensitive summaries
+
+Each candidate includes `fieldDemand.arguments` in elaborated telescope order
+(including implicit arguments), plus an `all` summary and, when the outer
+conditional is exposed, separate `guard`, `then`, and `else` summaries.
+A use has a zero-based argument index and a path of structure names with
+zero-based field indices, for example `["Prod.1", "Prod.0"]`. An empty path
+means whole-value demand, not an unused value. Constructor projections
+select just the corresponding actual argument. Safe first-party calls and
+lets are symbolically expanded up to five steps. Summaries list reached
+first-party calls, recognized materializers, unexpanded first-party calls,
+and a node-budget truncation flag (20,000 visits per summary).
+
+This remains advisory semantic reference analysis, not native strictness
+analysis or a machine resource certificate. Unknown applications conservatively
+consume all arguments; their internal costs are not inferred. A missing
+materializer or field is not proof of non-evaluation. Nested branches are
+joined in a summary rather than producing independent path conditions.
+In particular, a width used in the guard through `List.length` still appears
+as demanded until a separate certified cardinality/threshold rewrite is
+available. No source is changed by this analysis.
+
+
+#### Information-level observations
+
+Field summaries now include `observations`, with the same argument/path
+indices and a mode of `full`, `cardinality`, or `emptiness`. List length
+and emptiness observations pass through safe first-party calls, projections,
+and list maps. A list map's mapping function is semantically irrelevant to
+these two observations, although a native eager implementation may still
+evaluate it. Recognized observer declarations are also reported separately.
+
+The independent `observationProposal` can contain a kernel-checked candidate
+that removes list materialization under a length or emptiness observation.
+It uses a restricted set of Lean's existing list lemmas (length of replicate,
+range, map and append; emptiness of replicate and map). Safe producer aliases
+are unfolded only under recognized observers, with at most five levels of
+alias expansion or let substitution along a path. Simplification is capped
+at 20,000 steps. The kernel checks equality to the entire original
+declaration. A null proposal does not establish optimality. For example,
+`(width n).length` may simplify to `n` when `width` is a first-party
+alias for `List.replicate n ()`.
+
+The pass also specializes bounded chains of first-party calls that reach a
+recognized observer, reducing known constructor projections and exposing
+parameter records only along those projections. Other calls are not
+unfolded by this pass. Expansion is limited to eight steps along a path
+and 20,000 visited expression nodes (exhaustion produces no proposal);
+observer reachability uses a bounded declaration-reference walk. The
+existing list-lemma simplifier and whole-declaration kernel equality check
+remain the acceptance boundary. It does not certify indexing, support or
+aggregate observations. Let substitution can change sharing;
+the equality check certifies semantics, not resource improvement. A mixed
+use of a list can retain its materialization, and machine witness synthesis
+and resource comparison remain necessary before adoption.

@@ -252,6 +252,145 @@ def right (n : Nat) := Nat.add (Nat.succ n) 23
                               for g in groups], [("typed-application", ["left", "right"], "kernel-checked")])
 
 
+    def test_demand_discovery_and_checked_sink(self):
+        from lean_verification.inspection import render as render_shared
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            sources = {
+                "DemandProducer": """def width (n : Nat) := List.replicate n ()
+def threshold (n : Nat) := 3 ^ n
+namespace Schedule
+abbrev Params := Nat × List Unit × Nat
+def parameters (n m : Nat) : Params := (m, width n, n)
+def threshold (p : Params) : Nat := 3 ^ p.2.1.length
+def isDirect (p : Params) : Bool := decide (p.1 < threshold p)
+def retrieve (p : Params) : List Unit := p.2.1
+end Schedule
+""",
+                "DemandConsumer": """import DemandProducer
+namespace Probe
+def begin (p : Nat × List Unit) : Nat := if p.1 < 10 then 0 else p.2.length
+def prep (n : Nat) := begin (n, width n)
+def direct (n : Nat) := n < threshold n
+def zeros (xs : List Unit) : List Nat := xs.map (fun _ => 0)
+def keys (n : Nat) := (List.range n).filter (fun x => x < 3)
+def sink (n : Nat) : Nat := let w := width n; if n < 10 then 0 else w.length
+def both (n : Nat) : Nat := let w := width n; if n < 10 then w.length else w.length + 1
+def condUse (n : Nat) : Nat := let w := width n; if w.isEmpty then 0 else w.length
+def generic {α : Type} (b : Bool) (f : Unit → α) (a : α) : α := let x := f (); if b then x else a
+structure Parameters where
+  n : Nat
+  payload : List Unit × Nat
+  flag : Bool
+def nested (p : Parameters) : Nat := if p.n < 10 then p.payload.2 else p.payload.1.length
+def alias (p : Parameters) := nested p
+def projected (p : Parameters) := p.payload.2
+opaque opaqueUse : Parameters → Nat
+def unknown (p : Parameters) : Nat := if p.flag then opaqueUse p else p.n
+def widthGuard (p : Nat × List Unit) : Nat := if p.1 < p.2.length then 0 else p.2.length
+def prepCurrent (n : Nat) := widthGuard (n, width n)
+def card (p : Parameters) := (p.payload.1.map (fun _ => 7)).length
+def empty (p : Parameters) := p.payload.1.isEmpty
+def full (p : Parameters) := p.payload.1
+def sizeDirect (n : Nat) := (List.replicate n true).length
+def sizeAlias (n : Nat) := (width n).length
+def sizeMapped (n : Nat) := ((List.range n).map Nat.succ).length
+def emptyAlias (n : Nat) := (width n).isEmpty
+def guardWithWidth (n m : Nat) : Nat := let w := width n; if m < w.length then 0 else w.length
+def mixed (n : Nat) : Nat × List Unit := let w := width n; (w.length, w)
+open Schedule
+def start (p : Params) : Sum Nat (List Unit) := if isDirect p then .inl p.2.2 else .inr (retrieve p)
+def run (n m : Nat) := start (parameters n m)
+def sharedRun (n m : Nat) := let p := parameters n m; start p
+end Probe
+""",
+            }
+            env = dict(os.environ, LEAN_PATH=str(root))
+            for module, source in sources.items():
+                (root / (module + ".lean")).write_text(source, encoding="utf-8")
+                subprocess.run(["lean", "-o", module + ".olean", module + ".lean"],
+                               cwd=root, env=env, check=True, capture_output=True, text=True)
+            entry = root / "Discover.lean"
+
+            def collect(targets=()):
+                entry.write_text(render_shared("demand", list(sources), list(sources),
+                                               targets=targets), encoding="utf-8")
+                result = subprocess.run(["lean", "-DwarningAsError=true", entry.name],
+                                        cwd=root, env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                header, *rows = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
+                self.assertEqual(header["kind"], "demand-report")
+                self.assertTrue(header["advisory"])
+                self.assertEqual(header["candidateDeclarations"], len(rows))
+                return header, {row["name"]: row for row in rows}
+
+            header, rows = collect()
+            self.assertEqual((header, rows), collect())
+            for name, kind in (("width", "replication"), ("Probe.zeros", "constant-map"),
+                               ("Probe.direct", "bounded-comparison"), ("Probe.keys", "filtered-materialization"),
+                               ("Probe.prep", "branch-argument-materialization")):
+                self.assertIn(kind, [f["kind"] for f in rows[name]["findings"]])
+            for name in ("Probe.sink", "Probe.generic"):
+                self.assertEqual(rows[name]["sunkLets"], 1)
+                self.assertEqual(rows[name]["proposal"]["status"], "kernel-checked")
+            for name in ("Probe.both", "Probe.condUse"):
+                self.assertEqual(rows[name]["sunkLets"], 0)
+                self.assertIsNone(rows[name]["proposal"])
+            def demand(name, branch):
+                return rows["Probe." + name]["fieldDemand"]["branch"][branch]
+
+            def uses(name, branch):
+                return [(u["argument"], u["path"]) for u in demand(name, branch)["uses"]]
+
+            self.assertEqual(uses("begin", "guard"), [(0, ["Prod.0"])])
+            self.assertEqual(uses("begin", "then"), [])
+            self.assertEqual(uses("begin", "else"), [(0, ["Prod.1"])])
+            for name in ("nested", "alias"):
+                self.assertEqual(uses(name, "guard"), [(0, ["Probe.Parameters.0"])])
+                self.assertEqual(uses(name, "then"), [(0, ["Probe.Parameters.1", "Prod.1"])])
+                self.assertEqual(uses(name, "else"), [(0, ["Probe.Parameters.1", "Prod.0"])])
+            self.assertEqual(uses("unknown", "then"), [(0, [])])
+            self.assertEqual(demand("unknown", "then")["unexpanded"], ["Probe.opaqueUse"])
+            self.assertEqual(rows["Probe.projected"]["fieldDemand"]["all"]["uses"],
+                             [{"argument": 0, "path": ["Probe.Parameters.1", "Prod.1"]}])
+            self.assertIn("List.replicate", demand("prep", "else")["materializers"])
+            for branch in ("guard", "then"):
+                self.assertEqual(demand("prep", branch)["materializers"], [])
+                self.assertFalse(demand("prep", branch)["truncated"])
+            self.assertIn("List.replicate", demand("prepCurrent", "guard")["materializers"])
+            self.assertIn("List.replicate", demand("prepCurrent", "else")["materializers"])
+            self.assertEqual(demand("prepCurrent", "then")["materializers"], [])
+            for name, mode in (("card", "cardinality"), ("empty", "emptiness"), ("full", "full")):
+                self.assertEqual(rows["Probe." + name]["fieldDemand"]["all"]["observations"],
+                                 [{"argument": 0, "path": ["Probe.Parameters.1", "Prod.0"], "mode": mode}])
+            for name in ("sizeAlias", "sizeDirect", "sizeMapped", "emptyAlias",
+                         "guardWithWidth", "mixed", "card"):
+                self.assertEqual(rows["Probe." + name]["observationProposal"]["status"],
+                                 "kernel-checked")
+            self.assertIsNone(rows["Probe.full"]["observationProposal"])
+            self.assertEqual(rows["Probe.mixed"]["observationProposal"]["value"],
+                             "fun n => (n, width n)")
+            self.assertEqual(rows["Probe.guardWithWidth"]["observationProposal"]["value"],
+                             "fun n m => if m < n then 0 else n")
+            for name in ("prep", "prepCurrent", "run", "sharedRun"):
+                self.assertEqual(rows["Probe." + name]["observationProposal"]["status"],
+                                 "kernel-checked")
+            candidate = rows["Probe.run"]["observationProposal"]
+            self.assertIn("m < 3 ^ n", candidate["value"])
+            self.assertIn("then Sum.inl n else Sum.inr (Schedule.retrieve (Schedule.parameters n m))",
+                          candidate["value"])
+            self.assertEqual(rows["Probe.sharedRun"]["observationProposal"], candidate)
+            self.assertNotIn("width", rows["Probe.prep"]["observationProposal"]["value"])
+            for name in ("unknown", "widthGuard"):
+                self.assertIsNone(rows["Probe." + name]["observationProposal"])
+            target_header, target_rows = collect(("DemandConsumer",))
+            self.assertEqual(target_header["targets"], ["DemandConsumer"])
+            self.assertNotIn("width", target_rows)
+            self.assertEqual(target_rows["Probe.prep"], rows["Probe.prep"])
+            self.assertEqual(target_rows["Probe.direct"], rows["Probe.direct"])
+            with self.assertRaises(ValueError):
+                render_shared("demand", list(sources), list(sources), targets=("Missing",))
+
 
 if __name__ == "__main__":
     unittest.main()
