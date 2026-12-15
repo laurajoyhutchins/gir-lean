@@ -13,7 +13,7 @@ def main():
     if args.mode == "catalog":
         from .input_manifest import InputManifest
         from .inspection import collect
-        from .declaration_store import ingest
+        from .declaration_store import ingest, catalog_destination
         options = argparse.ArgumentParser(prog="lean-verify catalog")
         options.add_argument("--out", type=Path, required=True)
         report = options.add_mutually_exclusive_group()
@@ -30,8 +30,8 @@ def main():
             from .catalog_analysis import profile, compare, dependency_identities
             with closing(sqlite3.connect(out.as_uri() + "?mode=ro", uri=True)) as db:
                 db.execute("BEGIN")
-                if db.execute("PRAGMA user_version").fetchone() != (2,):
-                    raise ValueError("Catalog reports require schema 2; ingest a new observation first")
+                if db.execute("PRAGMA user_version").fetchone()[0] not in {2, 3}:
+                    raise ValueError("Catalog reports require expression observations; ingest a new observation first")
                 if parsed.identities is not None:
                     result = dependency_identities(db, parsed.identities)
                 elif parsed.profile is not None:
@@ -40,8 +40,7 @@ def main():
                     result = compare(db, *parsed.compare)
                 print(json.dumps(result, indent=2))
             return
-        if out.is_relative_to(root) and not out.is_relative_to(root / ".lake"):
-            options.error("Place the advisory database outside the project or under .lake")
+        out = catalog_destination(root, out)
         manifest = InputManifest.capture(root)
         modules = GenericAdapter(root).project(manifest).qualification_modules()
         rows = collect(root, modules, "catalog", identities=True)
@@ -72,8 +71,8 @@ def main():
             from .catalog_analysis import indexed_selection
             with closing(sqlite3.connect(parsed.catalog.resolve().as_uri() + "?mode=ro", uri=True)) as db:
                 db.execute("BEGIN")
-                if db.execute("PRAGMA user_version").fetchone() != (2,):
-                    raise ValueError("Indexed discovery requires schema 2; refresh the catalog")
+                if db.execute("PRAGMA user_version").fetchone()[0] not in {2, 3}:
+                    raise ValueError("Indexed discovery requires expression observations; refresh the catalog")
                 selection = indexed_selection(db, parsed.snapshot, modules,
                                               source_key=manifest.source_key, tool_key=manifest.tool_key)
         report = discover(root, modules, propose=parsed.propose, selection=selection)
