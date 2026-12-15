@@ -13,7 +13,7 @@ def names(values):
     return "#[" + ", ".join("`" + n for n in values) + "]"
 
 
-def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False, identities=False, indexed=False):
+def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False, identities=False, indexed=False, lowered_ir=False):
     imports = list(dict.fromkeys(imports))
     names(imports)
     selected = names(sorted(modules))
@@ -22,7 +22,7 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False
     if mode == "axioms":
         call = f"GIRInspect.auditAxioms {selected}"
     elif mode == "catalog":
-        call = f"GIRInspect.auditCatalog {selected} {str(identities).lower()}"
+        call = f"GIRInspect.auditCatalog {selected} {str(identities).lower()} {str(lowered_ir).lower()}"
     elif mode == "consolidation":
         call = f"GIRInspect.discoverConsolidation {selected} {str(propose).lower()} {str(indexed).lower()}"
     elif mode == "acceptance":
@@ -57,7 +57,7 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False
             f"run_cmd {call}\n")
 
 
-def collect(root, modules, mode, *, propose=False, env=None, identities=False, selection=None):
+def collect(root, modules, mode, *, propose=False, env=None, identities=False, selection=None, lowered_ir=False):
     """Run the shared inspector against already compiled modules."""
     import json
     import os
@@ -65,11 +65,13 @@ def collect(root, modules, mode, *, propose=False, env=None, identities=False, s
     import tempfile
     from .resources import lean_command
 
+    if lowered_ir and (mode != "catalog" or not identities):
+        raise ValueError("Lowered IR requires expression-bearing catalog mode")
     selected = sorted(set(modules))
     with tempfile.TemporaryDirectory(prefix="lean-inspection-") as tmp:
         entry = Path(tmp) / "Discover.lean"
         entry.write_text(render(mode, selected, selected, propose=propose, identities=identities,
-                                indexed=selection is not None), encoding="utf-8")
+                                indexed=selection is not None, lowered_ir=lowered_ir), encoding="utf-8")
         child_env = env
         if selection is not None:
             if mode != "consolidation":
