@@ -15,11 +15,8 @@ open GIR.RobustRetrieval
 /-- Compatibility with the existing raw-polynomial statements, now
 obtained from the unit law of the fixed-width semantic algebra. -/
 theorem one_mul_equiv_of_width (u : Nat) (p : Poly) (hp : WidthOK u p) :
-    PolyEq (mul (scalar u 1) p) p := by
-  apply (FixedPolynomial.ofPoly_eq_iff _ _ (width_mul u _ _ (width_scalar u 1) hp) hp).mp
-  rw [FixedPolynomial.ofPoly_mul]
-  change (1 : FixedPolynomial u) * FixedPolynomial.ofPoly p hp = FixedPolynomial.ofPoly p hp
-  exact one_mul _
+    PolyEq (mul (scalar u 1) p) p :=
+  FixedPolynomial.raw_one_mul p hp
 
 theorem negOne_mul_equiv_neg_of_width (u : Nat) (p : Poly) (hp : WidthOK u p) :
     PolyEq (mul (scalar u (-1)) p) (neg p) :=
