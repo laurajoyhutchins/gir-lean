@@ -60,11 +60,12 @@ def _source_edits(row):
     return edits
 
 
-def _prepare_edits(root, row):
+def _prepare_edits(root, row, *, ranked=False):
     """Validate every source hash and edit before modifying the worktree."""
     from .descent import _rank
-    if row.get("status") != "module-checked":
-        raise ValueError("candidate has not passed isolated module preview")
+    expected = "scored-improving" if ranked else "module-checked"
+    if row.get("status") != expected:
+        raise ValueError("candidate has not passed the required source preview")
     if _rank(row["after"]) >= _rank(row["before"]):
         raise ValueError("candidate does not strictly improve the structural score")
     edits = dict(_edit(root, edit) for edit in _source_edits(row))
@@ -188,8 +189,10 @@ def qualify_best(root, previews, *, evidence_from, gir=False, adopt_branch=None,
     """Bounded descent in one detached worktree and one receipt bank.
 
     Each new round uses candidates discovered against the preceding qualified
-    replay objects, never the original checkout's stale Lake artifacts. Any
-    failed qualification aborts the entire invocation without branch adoption.
+    replay objects, never the original checkout's stale Lake artifacts. Ranked
+    previews defer compilation to replay and try the next scored candidate on
+    a failed candidate replay, using a freshly seeded detached checkout. An
+    invalid baseline, invalid observation or exhausted round prevents adoption.
     """
     from .descent import _rank
     root = Path(root).resolve()
@@ -209,8 +212,13 @@ def qualify_best(root, previews, *, evidence_from, gir=False, adopt_branch=None,
         if exists != 1:
             raise ValueError("adoption requires a new branch name")
 
+    ranked = previews.get("scoreOnly", False)
+    if type(ranked) is not bool:
+        raise ValueError("invalid preview qualification policy")
+
     def eligible(report):
-        return [r for r in report["rows"] if r["status"] == "module-checked"]
+        status = "scored-improving" if ranked else "module-checked"
+        return [r for r in report["rows"] if r["status"] == status]
 
     def order(r):
         old, new = _rank(r["before"]), _rank(r["after"])
@@ -234,9 +242,12 @@ def qualify_best(root, previews, *, evidence_from, gir=False, adopt_branch=None,
                 discovery_request = {"modules": sorted(set(scope)), "limit": previews["limit"]}
                 if previews.get("helperLimit", 0):
                     discovery_request["helperLimit"] = previews["helperLimit"]
+                if ranked:
+                    discovery_request["scoreOnly"] = True
                 request.write_text(json.dumps(discovery_request), encoding="utf-8")
             current = revision
             history = []
+            rejected = []
             stop = "step-limit"
             report = previews
             for index in range(steps):
@@ -244,52 +255,81 @@ def qualify_best(root, previews, *, evidence_from, gir=False, adopt_branch=None,
                 if not choices:
                     stop = "no-improving-preview"
                     break
-                row = min(choices, key=order)
-                if _clean(checkout) != current:
-                    raise ValueError("qualification worktree changed")
-                edits = _prepare_edits(checkout, row)
-                before_path = scratch / f"before-{index}.json"
-                before = _qualify(checkout, row, bank, prior, before_path, gir=gir)
-                if _clean(checkout) != current:
-                    raise ValueError("baseline qualification changed tracked inputs")
-                if _prepare_edits(checkout, row) != edits:
-                    raise ValueError("source edits changed during baseline qualification")
-                for relative, edited in edits.items():
-                    (checkout / relative).write_bytes(edited)
-                _git(checkout, "add", "--", *sorted(edits))
-                _git(checkout, "-c", "user.name=Lean verification", "-c", "user.email=verification@localhost",
-                     "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false",
-                     "commit", "--no-verify", "-m", "Qualify source replacement")
-                candidate = _clean(checkout)
-                if _git(checkout, "diff", "--name-only", "-z", current, candidate).rstrip("\0").split("\0") != sorted(edits):
-                    raise ValueError("unexpected candidate commit changes")
-                for relative, edited in edits.items():
-                    committed = subprocess.check_output(["git", "-C", str(checkout), "show", candidate + ":" + relative])
-                    if committed != edited:
-                        raise ValueError("Git filter altered candidate bytes")
-                next_report = scratch / f"discovery-{index}.json"
-                kwargs = {"discovery": (request, next_report)} if index + 1 < steps else {}
-                if _identity(row)[0] in {"helper", "helper-bundle"}:
-                    kwargs["baseline"] = before_path
-                after = _qualify(checkout, row, bank, prior,
-                                 scratch / f"after-{index}.json", gir=gir, **kwargs)
-                if _clean(checkout) != candidate:
-                    raise ValueError("candidate qualification changed tracked inputs")
-                _validate_pair(row, before, after)
-                history.append({"baseCommit": current, "candidateCommit": candidate,
-                                "candidate": row, "before": before, "after": after})
-                current = candidate
-                if "discovery" in kwargs:
-                    report = json.loads(next_report.read_text(encoding="utf-8"))
-                    if (report.get("kind") != "advisory-source-descent"
-                            or report.get("acceptanceEvidence") is not False
-                            or not isinstance(after.get("sourceKey"), str)
-                            or report.get("sourceKey") != after["sourceKey"]
-                            or report.get("modules") != sorted(set(scope))
-                            or report.get("limit") != previews["limit"]
-                            or report.get("helperLimit", 0) != previews.get("helperLimit", 0)
-                            or not isinstance(report.get("rows"), list)):
-                        raise ValueError("invalid qualified rediscovery report")
+                ranked_choices = sorted(choices, key=order)
+                for attempt, row in enumerate(ranked_choices):
+                    suffix = f"{index}-{attempt}" if ranked else str(index)
+                    if _clean(checkout) != current:
+                        raise ValueError("qualification worktree changed")
+                    edits = _prepare_edits(checkout, row, ranked=ranked)
+                    before_path = scratch / f"before-{suffix}.json"
+                    before = _qualify(checkout, row, bank, prior, before_path, gir=gir)
+                    if _clean(checkout) != current:
+                        raise ValueError("baseline qualification changed tracked inputs")
+                    if _prepare_edits(checkout, row, ranked=ranked) != edits:
+                        raise ValueError("source edits changed during baseline qualification")
+                    for relative, edited in edits.items():
+                        (checkout / relative).write_bytes(edited)
+                    _git(checkout, "add", "--", *sorted(edits))
+                    _git(checkout, "-c", "user.name=Lean verification", "-c", "user.email=verification@localhost",
+                         "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false",
+                         "commit", "--no-verify", "-m", "Qualify source replacement")
+                    candidate = _clean(checkout)
+                    if _git(checkout, "diff", "--name-only", "-z", current, candidate).rstrip("\0").split("\0") != sorted(edits):
+                        raise ValueError("unexpected candidate commit changes")
+                    for relative, edited in edits.items():
+                        committed = subprocess.check_output(["git", "-C", str(checkout), "show", candidate + ":" + relative])
+                        if committed != edited:
+                            raise ValueError("Git filter altered candidate bytes")
+                    next_report = scratch / f"discovery-{suffix}.json"
+                    kwargs = {"discovery": (request, next_report)} if index + 1 < steps else {}
+                    if _identity(row)[0] in {"helper", "helper-bundle"}:
+                        kwargs["baseline"] = before_path
+                    try:
+                        after = _qualify(checkout, row, bank, prior,
+                                         scratch / f"after-{suffix}.json", gir=gir, **kwargs)
+                    except subprocess.CalledProcessError as exc:
+                        if not ranked:
+                            raise
+                        # Do not infer a mathematical failure from an exit code.
+                        # A failed process may have modified ignored artifacts.
+                        # Discard its entire worktree before attempting another.
+                        if _clean(checkout) != candidate or _clean(root) != revision:
+                            raise ValueError("failed candidate changed tracked inputs") from exc
+                        kind, identity = _identity(row)
+                        rejected.append({"round": index, "attempt": attempt, "kind": kind,
+                                         **identity, "candidateCommit": candidate,
+                                         "status": "candidate-replay-failed", "exitCode": exc.returncode})
+                        _git(root, "worktree", "remove", "--force", str(checkout))
+                        _git(root, "-c", "core.hooksPath=/dev/null", "worktree", "add",
+                             "--detach", str(checkout), current)
+                        _seed_packages(root, checkout)
+                        continue
+                    if _clean(checkout) != candidate:
+                        raise ValueError("candidate qualification changed tracked inputs")
+                    _validate_pair(row, before, after)
+                    history.append({"baseCommit": current, "candidateCommit": candidate,
+                                    "candidate": row, "before": before, "after": after})
+                    current = candidate
+                    if "discovery" in kwargs:
+                        report = json.loads(next_report.read_text(encoding="utf-8"))
+                        if (report.get("kind") != "advisory-source-descent"
+                                or report.get("acceptanceEvidence") is not False
+                                or not isinstance(after.get("sourceKey"), str)
+                                or report.get("sourceKey") != after["sourceKey"]
+                                or report.get("modules") != sorted(set(scope))
+                                or report.get("limit") != previews["limit"]
+                                or report.get("helperLimit", 0) != previews.get("helperLimit", 0)
+                                or report.get("scoreOnly", False) is not ranked
+                                or not isinstance(report.get("rows"), list)):
+                            raise ValueError("invalid qualified rediscovery report")
+                    break
+                else:
+                    if _clean(root) != revision:
+                        raise ValueError("original checkout changed during qualification")
+                    # All-or-nothing branch adoption, even after earlier rounds.
+                    return {"status": "no-qualified-candidate", "baseCommit": revision,
+                            "stopReason": "candidate-replays-exhausted", "iterations": history,
+                            "rejectedAttempts": rejected, "adopted": False}
             if _clean(root) != revision:
                 raise ValueError("original checkout changed during qualification")
             patch = _git(checkout, "diff", "--binary", "--no-ext-diff", "--no-textconv", revision, current)
@@ -300,6 +340,8 @@ def qualify_best(root, previews, *, evidence_from, gir=False, adopt_branch=None,
             return {**history[-1], "status": "incrementally-qualified-preview", "baseCommit": revision,
                     "candidateCommit": current, "iterations": history, "stopReason": stop,
                     "patch": patch, "adopted": ref is not None, "adoptedBranch": adopt_branch,
+                    "rejectedAttempts": rejected,
                     "standaloneQualification": False}
         finally:
-            _git(root, "worktree", "remove", "--force", str(checkout))
+            if checkout.exists():
+                _git(root, "worktree", "remove", "--force", str(checkout))
