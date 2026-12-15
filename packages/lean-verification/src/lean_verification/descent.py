@@ -179,6 +179,7 @@ def combined_previews(root, project, report, limit, *, helper_limit=0, search_pa
               "rows": rows, "acceptanceEvidence": False}
     if helper_limit:
         result["helperLimit"] = helper_limit
+        result["crossModulePlacements"] = helpers["crossModulePlacements"]
     return result
 
 
