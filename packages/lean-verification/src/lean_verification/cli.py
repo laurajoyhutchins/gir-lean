@@ -50,11 +50,27 @@ def main():
         options = argparse.ArgumentParser(prog="lean-verify consolidation")
         options.add_argument("--out", type=Path)
         options.add_argument("--propose", action="store_true")
+        options.add_argument("--catalog", type=Path)
+        options.add_argument("--snapshot")
         parsed = options.parse_args(rest)
+        if (parsed.catalog is None) != (parsed.snapshot is None):
+            options.error("--catalog and --snapshot must be supplied together")
         root = args.root.resolve()
         manifest = InputManifest.capture(root)
         project = GenericAdapter(root).project(manifest)
-        report = discover(root, project.qualification_modules(), propose=parsed.propose)
+        modules = project.qualification_modules()
+        selection = None
+        if parsed.catalog is not None:
+            import sqlite3
+            from contextlib import closing
+            from .catalog_analysis import indexed_selection
+            with closing(sqlite3.connect(parsed.catalog.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+                db.execute("BEGIN")
+                if db.execute("PRAGMA user_version").fetchone() != (2,):
+                    raise ValueError("Indexed discovery requires schema 2; refresh the catalog")
+                selection = indexed_selection(db, parsed.snapshot, modules,
+                                              source_key=manifest.source_key, tool_key=manifest.tool_key)
+        report = discover(root, modules, propose=parsed.propose, selection=selection)
         manifest.validate_current()
         output = json.dumps(report, indent=2) + "\n"
         if parsed.out:
