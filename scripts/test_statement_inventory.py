@@ -285,6 +285,72 @@ noncomputable def chosen : Nat := Classical.choice (show Nonempty Nat from ‚ü®0‚
             self.assertIsNotNone(init["probeRef"]["regularInit"])
             self.assertTrue(any(m["ioUnitRegularInit"] for m in init.values()))
 
+    def test_lowered_ir(self):
+        from copy import deepcopy
+        from lean_verification.compiled import inventory
+        from lean_verification.lowered_ir import collect_index, compare_index
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            sources = {
+                "Legacy": """@[noinline] def fast (n : Nat) := n + 1
+def caller (n : Nat) := fast n
+""",
+                "Modern": """module
+public section
+@[noinline] def modernFast (n : Nat) := n + 1
+def modernCaller (n : Nat) := modernFast n
+""",
+            }
+            modules = sorted(sources)
+            env = dict(os.environ, LEAN_PATH=str(root))
+            def build(module, source):
+                (root / (module + ".lean")).write_text(source, encoding="utf-8")
+                subprocess.run(["lean", "-DwarningAsError=true", "-o", module + ".olean",
+                                module + ".lean"], cwd=root, env=env, check=True,
+                               capture_output=True, text=True)
+            def observe():
+                records = collect(root, modules, "catalog", env=env, identities=True, lowered_ir=True)
+                rows = [r for r in records if "recordKind" not in r]
+                ir = [r for r in records if "recordKind" in r]
+                objects = inventory(root, modules)
+                return rows, ir, objects, collect_index(modules, rows, ir, objects)
+            for module in modules:
+                build(module, sources[module])
+            rows, ir, objects, before = observe()
+            self.assertEqual(before, observe()[3])
+            self.assertEqual(before["modules"]["Legacy"]["format"], "legacy-olean")
+            self.assertEqual(before["modules"]["Modern"]["format"], "module-ir")
+            self.assertEqual(set(before["modules"]["Modern"]["artifacts"]), {"Modern.ir", "Modern.ir.sig"})
+            self.assertEqual(sum(len(m["symbols"]) for m in before["modules"].values()), 8)
+            symbols = {s["symbol"]["display"]: s for m in before["modules"].values() for s in m["symbols"]}
+            self.assertEqual(symbols["modernCaller"]["declaration"], "modernCaller")
+            self.assertEqual([c["display"] for c in symbols["modernCaller"]["calls"]], ["modernFast"])
+            self.assertIsNone(symbols["modernCaller._boxed"]["declaration"])
+            self.assertEqual([c["display"] for c in symbols["modernCaller._boxed"]["calls"]], ["modernCaller"])
+            # Flip one operand omitted by the native pretty-printer in a
+            # synthetic observation. This tests the fingerprint, not IR validity.
+            modified = deepcopy(ir)
+            body = next(r["observation"]["payload"][3] for r in modified
+                        if r["recordKind"] == "ir-symbol"
+                        and r["observation"]["symbol"]["display"] == "modernCaller._boxed")
+            rc = next(i for i in body if i[0] == "dec")
+            rc[3] = not rc[3]
+            changed = compare_index(before, collect_index(modules, rows, modified, objects))
+            self.assertEqual([s["new"]["symbol"]["display"] for s in changed["changed"]],
+                             ["modernCaller._boxed"])
+            with self.assertRaisesRegex(ValueError, "Incomplete lowered IR module coverage"):
+                collect_index(modules, rows, ir[:-1], objects)
+            with self.assertRaisesRegex(ValueError, "Missing stored lowered IR artifacts"):
+                collect_index(modules, rows, ir, {k: v for k, v in objects.items() if k != "Modern.ir"})
+            build("Modern", sources["Modern"].replace("n + 1", "n + 3"))
+            after = observe()[3]
+            diff = compare_index(before, after)
+            self.assertEqual([s["new"]["symbol"]["display"] for s in diff["changed"]], ["modernFast"])
+            self.assertEqual(diff["changed_artifact_modules"], ["Modern"])
+            self.assertEqual(diff["added"], [])
+            self.assertEqual(diff["removed"], [])
+            self.assertFalse(diff["qualification_evidence"])
+
     def test_indexed_consolidation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
