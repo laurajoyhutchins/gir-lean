@@ -94,6 +94,11 @@ class CatalogBindingTests(unittest.TestCase):
         with patch("lean_verification.inspection.collect", return_value=[incomplete]):
             with self.assertRaisesRegex(ValueError, "expression types"):
                 self.observe()
+        partial = dict(row("A"))
+        del partial["compilerMetadata"]
+        with patch("lean_verification.inspection.collect", return_value=[partial]):
+            with self.assertRaisesRegex(ValueError, "selected compiler metadata"):
+                self.observe()
         with patch("lean_verification.inspection.collect", return_value=self.rows):
             self.preparation.validate_current.side_effect = [None, RuntimeError("external changed")]
             with self.assertRaisesRegex(RuntimeError, "external changed"):
