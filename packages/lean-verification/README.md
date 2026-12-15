@@ -475,3 +475,30 @@ structural-score migration remain unqualified.
 
 Local storage tests: `PYTHONPATH=packages/lean-verification/src python scripts/test_declaration_store.py`.
 The existing statement-inventory fixture also exercises the compiled exporter.
+
+### Read-only expression analysis
+
+```sh
+lean-verify catalog --out .lake/declarations.sqlite --profile SNAPSHOT
+lean-verify catalog --out .lake/declarations.sqlite --compare OLD NEW
+```
+
+Profiles measure each distinct normalized expression DAG once per report:
+shared DAG nodes, expanded expression-tree nodes (without materializing the
+tree), and depth. These are elaborated expression metrics, not the existing
+selector-normalized source-token score, compilation cost, or runtime bounds.
+Missing expression observations are reported separately, not counted as zero.
+
+Comparison requires identical selected module scopes. It matches declarations
+by name and reports observed type/value identity changes, coverage changes,
+module/kind/visibility changes, reference changes, additions and removals.
+Display-only changes with complete matching expression observations are
+separated. The existing recursive SQL reachability query supports multiple
+roots and computes affected names separately in each snapshot. This is
+advisory impact analysis over observed edges, not sound receipt invalidation:
+external declarations are not expanded, declaration metadata may be
+unobserved, and tool-context changes are flagged rather than ignored. Do
+not infer mathematical equivalence, safe reuse, or independence from the
+absence of a reported change. Reports open the database read-only.
+
+Targeted tests: `PYTHONPATH=packages/lean-verification/src python scripts/test_catalog_analysis.py`.
