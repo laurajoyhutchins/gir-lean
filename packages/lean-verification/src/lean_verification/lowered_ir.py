@@ -116,19 +116,106 @@ def collect_index(modules, rows, records, objects):
     return index
 
 
-def compare_index(before, after):
-    """Direct symbol changes, distinct from logical or executable equivalence."""
+def compare_index(before, after, *, before_context=None, after_context=None):
+    """Direct symbol and transitive named-target changes, not executable equivalence."""
     if before is None or after is None:
         return {"available": False, "old_observed": before is not None, "new_observed": after is not None}
-    def symbols(index):
-        return {(m, name_key(s["symbol"])): s for m, r in index["modules"].items() for s in r["symbols"]}
-    a, b = symbols(before), symbols(after)
+    validate_index(before["modules"], before)
+    validate_index(after["modules"], after)
+    a, _, ia = _identity_graph(before, before_context)
+    b, _, ib = _identity_graph(after, after_context)
+    changed = [k for k in sorted(a.keys() & b.keys()) if ia[k]["identity"] != ib[k]["identity"]]
+    old_affected = set(changed) | (a.keys() - b.keys())
+    new_affected = set(changed) | (b.keys() - a.keys())
+    # An exact link can change even when the symbol payload does not.
+    relinked = {k for k in a.keys() & b.keys() if a[k]["declaration"] != b[k]["declaration"]}
+    def linked(keys, records):
+        return sorted({records[k]["declaration"] for k in keys if records[k]["declaration"] is not None})
     def describe(key, records):
         return {"module": key[0], **records[key]}
     return {"available": True, "added": [describe(k, b) for k in sorted(b.keys() - a.keys())],
             "removed": [describe(k, a) for k in sorted(a.keys() - b.keys())],
             "changed": [{"old": describe(k, a), "new": describe(k, b)} for k in sorted(a.keys() & b.keys())
                         if a[k] != b[k]],
+            "transitive_identity_changes": [{"module": k[0], "symbol": b[k]["symbol"],
+                "declaration": b[k]["declaration"], "old_identity": ia[k]["identity"],
+                "new_identity": ib[k]["identity"], "coverage_gaps": ib[k]["coverage_gaps"]}
+                for k in changed],
+            "affected_linked_declarations_old": linked(old_affected | relinked, a),
+            "affected_linked_declarations_new": linked(new_affected | relinked, b),
             "changed_artifact_modules": [m for m in sorted(before["modules"].keys() & after["modules"].keys())
                 if before["modules"][m]["artifacts"] != after["modules"][m]["artifacts"]],
             "qualification_evidence": False}
+
+
+def snapshot_context(meta):
+    """Use existing tool and external preparation identities, not source hashes."""
+    binding = meta.get("replay_binding")
+    return {"tool_key": meta["tool_key"],
+            "external_context": None if binding is None else digest([
+                binding["external_preparation"], binding["external_root_keys"]])}
+
+
+def _symbols(index):
+    return {(m, name_key(s["symbol"])): s for m, r in index["modules"].items()
+            for s in r["symbols"]}
+
+
+def _identity_graph(index, context):
+    """Resolve names globally, with explicit stubs for absent/ambiguous providers."""
+    from .graph import dependency_fingerprints
+
+    if "" in index["modules"]:
+        raise ValueError("Empty module name in lowered IR index")
+    symbols = _symbols(index)
+    providers = {}
+    for key in sorted(symbols):
+        providers.setdefault(key[1], []).append(key)
+    graph, observations, boundaries = {}, {}, {}
+    external = None if context is None else context["external_context"]
+    for key in sorted(symbols):
+        symbol = symbols[key]
+        deps, gaps = set(), set()
+        local = ["ir-symbol", key, symbol["kind"], symbol["sha256"]]
+        if symbol["kind"] == "extern":
+            local.append(external)
+            gaps.add("unbound_foreign_implementation")
+        for target in symbol["calls"]:
+            name = name_key(target)
+            candidates = providers.get(name, [])
+            if len(candidates) == 1:
+                deps.add(candidates[0])
+            else:
+                # Empty module is a synthetic namespace, never a provider.
+                stub = ("", name)
+                deps.add(stub)
+                if stub not in boundaries:
+                    reason = "ambiguous_ir_target" if candidates else "unobserved_ir_target"
+                    boundaries[stub] = {"symbol": target, "candidates": [list(k) for k in candidates],
+                                        "reason": reason}
+                    graph[stub] = set(candidates)
+                    observations[stub] = (["ir-boundary", name, reason, external], {reason})
+        graph[key] = deps
+        observations[key] = (local, gaps)
+    identities = dependency_fingerprints(
+        graph, observations, context=[index["encoding"], None if context is None else context["tool_key"]],
+        domain="observed-ir-symbol", digest=digest)
+    return symbols, boundaries, identities
+
+
+def executable_identities(index, *, context=None):
+    """Transitive named-target identities, not equivalence of executions."""
+    if index is None:
+        return {"available": False, "qualification_evidence": False}
+    validate_index(index["modules"], index)
+    symbols, boundaries, identities = _identity_graph(index, context)
+    return {"available": True, "advisory": True, "qualification_evidence": False,
+            "identity_scope": "observed-ir-named-target-graph",
+            "unobserved_semantics": ["dynamic_application_targets", "initialization_effects",
+                                     "native_lowering_and_runtime", "generated_source_origin"],
+            "context_bound": context is not None and context["external_context"] is not None,
+            "component_count": len({r["component"] for r in identities.values()}),
+            "symbols": [{"module": k[0], "symbol": symbols[k]["symbol"],
+                         "declaration": symbols[k]["declaration"], **identities[k]}
+                        for k in sorted(symbols)],
+            "boundary": [{**boundaries[k], **identities[k]} for k in sorted(boundaries)]}
