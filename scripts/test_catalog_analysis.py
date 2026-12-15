@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 from pathlib import Path
@@ -34,7 +35,7 @@ class CatalogAnalysisTests(unittest.TestCase):
             new = ingest(path, ["M"], [row("A", ["B"]), row("B", ["A", "External"], value=2),
                 row("C", ["B"]), row("D", display="Nat renamed"), row("Added"),
                 row("U", value=None, kind="axiom")], source_key="s2", tool_key="t2")
-            with sqlite3.connect(path) as db:
+            with closing(sqlite3.connect(path)) as db, db:
                 p = profile(db, old)
                 self.assertEqual(len(p["expressions"]), 2)
                 self.assertEqual(p["missing_values"], ["U"])
@@ -55,7 +56,7 @@ class CatalogAnalysisTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     profile(db, "not-a-snapshot")
             other = ingest(path, ["M", "N"], [row("A")], source_key="s", tool_key="t")
-            with sqlite3.connect(path) as db, self.assertRaises(ValueError):
+            with closing(sqlite3.connect(path)) as db, self.assertRaises(ValueError):
                 compare(db, old, other)
 
     def test_indexed_selection(self):
@@ -69,7 +70,7 @@ class CatalogAnalysisTests(unittest.TestCase):
                 source_key="s", tool_key="t")
             incomplete = ingest(path, ["M"], [legacy], source_key="s", tool_key="t")
             singleton = ingest(path, ["M"], [distinct], source_key="s", tool_key="t")
-            with sqlite3.connect(path) as db:
+            with closing(sqlite3.connect(path)) as db, db:
                 selected = indexed_selection(db, key, ["M"], source_key="s", tool_key="t")
                 self.assertEqual(selected, {"snapshot": key, "eligible": 3, "members": {"A": 1, "B": 1}})
                 for modules, source, tool in ((["N"], "s", "t"), (["M"], "s2", "t"), (["M"], "s", "t2")):
@@ -87,7 +88,7 @@ class CatalogAnalysisTests(unittest.TestCase):
             del legacy["typeExpr"], legacy["valueExpr"]
             old = ingest(path, ["M"], [legacy], source_key="s", tool_key="t")
             new = ingest(path, ["M"], [row("A")], source_key="s", tool_key="t")
-            with sqlite3.connect(path) as db:
+            with closing(sqlite3.connect(path)) as db, db:
                 self.assertEqual(profile(db, old)["missing_types"], ["A"])
                 diff = compare(db, old, new)
                 self.assertEqual(diff["changed"], {"A": ["type_expression_coverage", "value_expression_coverage"]})
