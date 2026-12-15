@@ -481,8 +481,40 @@ dependencies rather than guessing about their ordering.
 Helper previews now appear in the common `sourceDescent` report and can
 participate in the same incremental qualification and adoption loop as exact
 aliases. `--preview-helpers` alone enables helper-only descent; combining both
-preview options enables mixed descent. Cross-module helper placement, implicit
+preview options enables mixed descent. Cross-module source insertion and multi-file qualification, implicit
 binders, universe-polymorphic source insertion, auxiliary declaration changes,
 and richer source scopes remain future work. The full production GIR replay
 integration still requires end-to-end qualification. The current implementation
 does not establish a source-level global optimum or resource improvement.
+
+
+### Cross-module helper placement
+
+When generalized helper previews are enabled, the common `sourceDescent`
+report also contains `crossModulePlacements`. Typed anti-unification
+now emits source plans across modules and namespaces, with the owning
+modules of all direct constants in the actual elaborated helper type and
+value. Private, internal or unowned references do not yield source plans.
+The discovery header exports the actual imported environment's direct
+import graph, including external modules.
+
+Placement uses the existing project graph and graph utilities. It checks
+source imports against compiled imports, restricts potential hosts to the
+selected scope and library, intersects the prerequisite closures of all
+member modules, and requires every helper dependency to be in the host's
+strict imported closure. A host that owns a required declaration is
+reported separately as needing source-order evidence. Existing import
+edges are unchanged. Feasible hosts are ranked by the number of project
+modules in the union of the reverse dependency closures of the host and
+members, then by preference for a member module and deterministic name
+order. The selected host's entire affected closure is reported.
+
+These are advisory graph-feasible placements, not multi-file source
+edits. Reachability does not certify public re-export or lexical
+visibility under Lean's module system; actual insertion, elaboration,
+and compiled semantic comparison are still required. Cross-library
+placement, import-changing placement and automatic adoption of
+cross-module plans are deliberately excluded. No placement row enters
+the adoptable candidate stream. The helper preview limit also bounds the
+number of cross-module placement reports; the report includes the total
+eligible group count.
