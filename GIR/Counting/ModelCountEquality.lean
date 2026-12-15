@@ -138,7 +138,7 @@ private theorem wordAssignment_at (s : Scheme I H) (w : Mask)
 private theorem sum_filter_indicator (xs : List α) (p : α → Bool) :
     (xs.map fun v => if p v then (1 : Int) else 0).sum = ((xs.filter p).length : Int) := by
   rw [← GIR.FiniteSums.sum_filter_map xs p (fun _ => (1 : Int))]
-  simp [List.map_const',List.sum_replicate_int]
+  simp [List.map_const']
 
 /-- Exact model count of the original finite CNF for the actual streamed
 geographic counting computation, conditional only on its functional contract. -/

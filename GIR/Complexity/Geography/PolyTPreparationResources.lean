@@ -109,10 +109,8 @@ private theorem keys_size (a : Ambient) :
     rw [PolyTHintKeys.size_words]; unfold PolyTHintKeys.stateBudget; omega
   exact (size_filter_le _ _).trans (h₁.trans (h.trans (Nat.pow_le_pow_right (by decide) hb)))
 
-/-- All materialized preparation data, including the result state, fit a
-fixed polynomial in the live input and the uniform key allowance. -/
-/-- One preparation budget formula shared by the propositional and
-computational resource certificates. -/
+/-- All materialized preparation data fit a fixed polynomial in the live input
+and the uniform key allowance, shared by propositional and computational certificates. -/
 def preparationBudgetEnvelope (P D F : Nat → Nat) (n : Nat) : Nat :=
   P n+n+1+D (P n)+F (P n+n)+1
 
@@ -141,7 +139,8 @@ theorem preparationBudget_bound (P D F : Nat → Nat)
   · change size (expected x)+1 ≤ _
     let p := parameters x
     let k := universalK (4*rate x.1)
-    have hw : p.2.1.length = 2*k := widthList_length x.1
+    have hw : p.2.1.length = 2*k := by
+      simpa only [p,parameters,k] using widthList_length x.1
     by_cases hd : x.2.1.length < paddingThreshold (rate x.1) k
     · have he : directData p = expected x := by
         rw [directData_eq p k hw]
@@ -175,13 +174,10 @@ theorem preparationBudget_polynomial : ∃ B : Nat → Nat, PB B ∧ ∀ x : Inp
     (hF.comp (hP.add PB.id'))).add (PB.const 1))
 
 set_option maxHeartbeats 1000000 in
-/-- Preparation itself has a single uniform subexponential state/step
-bound in the original ambient dimension, polynomial in the explicit input
-size. No schedule-dependent compiler or polynomial degree is selected. -/
-/-- Uniform preparation bound from a supplied data-valued polynomial.
-The coefficient and degree are never identified with one another. -/
-/-- Preparation has the same actual run as before, with its exact step
-exponent separate from its output-derived workspace exponent. -/
+/-- Uniform subexponential preparation bound in the original ambient dimension,
+polynomial in the explicit input size, from a supplied data-valued polynomial.
+The coefficient and degree remain distinct, and the exact step exponent is
+separate from the output-derived workspace exponent. -/
 def preparationTimeSpaceWitness (B : Nat → Nat) (w : PBWitness B)
     (hb : ∀ x : Input, budget x ≤ B (size x + 2^(PolyTHintKeys.keyExponent x.1.length))) :
     UniformTimeSpaceWitness (fun time space =>

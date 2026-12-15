@@ -108,7 +108,7 @@ theorem scheduledSlack_le (n : Nat) :
       Nat.mul_le_mul (by decide) (Nat.pow_le_pow_left (Nat.pow_le_pow_left hlog _) _)
     _ = 2^(placementSlackExponent (scheduleScale n)) := by
       change 2^4*((2^(g.log2+1))^(2*k))^4 = 2^(4+8*k*(g.log2+1))
-      have hexp : 4 + (g.log2+1)*(2*k)*4 = 4+8*k*(g.log2+1) := by ring
+      have hexp : 4 + (g.log2+1)*(2*k*4) = 4+8*k*(g.log2+1) := by ring
       rw [← Nat.pow_mul,← Nat.pow_mul,← Nat.pow_add,hexp]
 
 #print axioms schedule_parameters_valid
