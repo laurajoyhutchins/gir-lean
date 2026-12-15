@@ -274,7 +274,7 @@ private structure HelperPlan where
 
 /-- Insert one helper before the earliest member and replace only the member
 bodies. All source ranges come from the same native parser as exact reuse. -/
-unsafe def previewHelper (file planFile : String) : IO Json := do
+unsafe def previewHelper (file planFile : String) (part := false) (insertHelper := true) : IO Json := do
   initSearchPath (← findSysroot)
   enableInitializersExecution
   let .ok (plan : HelperPlan) := (Json.parse (← IO.FS.readFile planFile)).bind fromJson?
@@ -289,18 +289,22 @@ unsafe def previewHelper (file planFile : String) : IO Json := do
   let base := [("helper", toJson plan.helper), ("members", toJson (plan.members.map (·.name))),
     ("parseOnly", toJson true), ("heartbeats", toJson "unmeasured"), ("acceptanceEvidence", toJson false)]
   let unsupported := fun reason : String => Json.mkObj (base ++ [("status", toJson "unsupported"), ("reason", toJson reason)])
-  if names.size < 2 || names.size > 8 || (names.toList.eraseDups.length != names.size) ||
+  if (!part && names.size < 2) || (!insertHelper && names.isEmpty) ||
+      names.size > 8 || (names.toList.eraseDups.length != names.size) ||
       !helper.isStr || names.contains helper || env.contains helper ||
-      names.any (fun n => !n.isStr || n.getPrefix != helper.getPrefix || env.contains n) then
-    return unsupported "requires distinct same-namespace local members and a fresh helper"
+      names.any (fun n => !n.isStr || (!part && n.getPrefix != helper.getPrefix) || env.contains n) then
+    return unsupported "requires distinct local members and a fresh helper"
   let some infos ← locatePlain ctx env ps messages names (some helper)
     | return unsupported "unsupported declaration syntax or helper name collision"
   for i in [:infos.size] do
     unless infos[i]!.isDefinition && infos[i]!.parameters.map Name.toString == plan.members[i]!.parameters do
       return unsupported "member binder names or declaration kind do not match"
   let ordered := (infos.zip plan.members).qsort fun a b => a.1.start.byteIdx < b.1.start.byteIdx
-  let first := ordered[0]!.1.commandStart
-  let definition := "def " ++ (Name.mkSimple helper.getString!).toString ++ " : " ++ plan.type ++ " := " ++ plan.value ++ "\n\n"
+  let first := if ordered.isEmpty then input.rawEndPos else ordered[0]!.1.commandStart
+  let declName := if part then "_root_." ++ helper.toString else (Name.mkSimple helper.getString!).toString
+  let definition := if insertHelper then
+      (if ordered.isEmpty then "\n\n" else "") ++ "def " ++ declName ++ " : " ++ plan.type ++ " := " ++ plan.value ++ "\n\n"
+    else ""
   let mut source := String.Pos.Raw.extract input ⟨0⟩ first ++ definition
   let mut cursor := first
   for (info, member) in ordered do
@@ -336,6 +340,8 @@ unsafe def main (args : List String) : IO UInt32 := do
   let result ← match args with
     | ["--exact-preview", file, target, representative] => LeanVerification.Structural.previewExact file target representative
     | ["--helper-preview", file, plan] => LeanVerification.Structural.previewHelper file plan
+    | ["--helper-part-preview", file, plan, "host"] => LeanVerification.Structural.previewHelper file plan true true
+    | ["--helper-part-preview", file, plan, "member"] => LeanVerification.Structural.previewHelper file plan true false
     | _ => LeanVerification.Structural.compareFiles args
   IO.println result.compress
   return 0
