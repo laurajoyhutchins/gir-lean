@@ -104,5 +104,108 @@ class GroupedPreview(unittest.TestCase):
         self.assertTrue(all(not p.exists() for p in paths))
 
 
+    def test_combined_driver_preserves_budgets_and_bundle_score(self):
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from lean_verification import descent, helper_descent
+
+        def score(n):
+            return dict(tokens=n, parser_tokens=n, projection_dots=0, extra_path_units=0,
+                        internal_nodes=0, synthetic=0, missing=0, commands=1)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            graph = {"Core": [], "A": ["Core"], "B": ["A"], "C": ["A"]}
+            modules = {n: SimpleNamespace(name=n, path=root / (n + ".lean"),
+                                          imports=deps, owner="Fixture", options=())
+                       for n, deps in graph.items()}
+            for n, module in modules.items():
+                module.path.write_text(f"def {n.lower()} : Nat := 1\n")
+            project = SimpleNamespace(qualification_modules=lambda: modules, graph=lambda _: graph,
+                                      read_source=lambda p: p.read_text())
+            groups = []
+            for n in ("C", "B", "A"):
+                groups.append({"members": [{"name": "canonical", "module": "Core"},
+                                           {"name": n.lower(), "module": n}],
+                               "proposal": {"kind": "exact-reuse", "replacements": [
+                                   {"status": "kernel-checked", "target": n.lower(),
+                                    "replacement": "canonical"}]}})
+
+            def helper_group(helper, owners):
+                plan = {"helper": helper, "type": "Nat", "value": "1",
+                        "members": [{"name": name, "parameters": [], "body": helper}
+                                    for name in owners],
+                        "requirements": [{"name": "canonical", "module": "Core"}]}
+                return {"members": [{"name": name, "module": module}
+                                    for name, module in owners.items()],
+                        "proposal": {"status": "kernel-checked", "helper": helper, "sourcePlan": plan}}
+
+            for n in ("C", "B", "A"):
+                groups.append(helper_group(n.lower() + "Shared", {n.lower() + "1": n, n.lower() + "2": n}))
+            groups.append(helper_group("crossShared", {"crossA": "A", "crossC": "C"}))
+            report = {"propose": True, "groups": groups, "modules": sorted(graph), "placementImports": graph}
+            calls, compiled = [], []
+            worker = Worker()
+
+            def request(module, mode, path, *args):
+                self.assertFalse(worker.closed)
+                source = Path(path).read_text()
+                self.assertIn(f"def {module.lower()}", source)
+                if worker.module != module:
+                    worker.starts.append(module)
+                worker.module = module
+                calls.append((module, mode))
+                n = {"A": 40, "B": 30, "C": 20}[module]
+                base = dict(parseOnly=True, acceptanceEvidence=False, heartbeats="unmeasured",
+                            before=score(n))
+                if mode == "--exact-preview":
+                    new = n-1 if module == "A" else n
+                    return {**base, "target": args[0], "representative": args[1],
+                            "status": "improving" if new < n else "not-improving", "after": score(new),
+                            "startByte": 0, "endByte": 3, "replacement": "def"}
+                plan = json.loads(Path(args[0]).read_text())
+                if mode == "--helper-preview":
+                    new = n-2 if module == "B" else n
+                else:
+                    self.assertEqual(mode, "--helper-part-preview")
+                    self.assertEqual(args[1], "host" if module == "A" else "member")
+                    new = n+3 if module == "A" else n-5
+                return {**base, "helper": plan["helper"], "members": [m["name"] for m in plan["members"]],
+                        "status": "improving" if new < n else "not-improving", "after": score(new),
+                        "source": source + "-- preview\n"}
+
+            worker.request = request
+
+            def compile_alias(root, env, scratch, module, source, target, representative):
+                self.assertTrue(worker.closed)
+                compiled.append(("exact", module.name))
+                return []
+
+            def compile_helper(root, env, scratch, module, source):
+                self.assertTrue(worker.closed)
+                compiled.append(("helper", module.name))
+
+            with patch("lean_verification.scoring_session.ScoringSession", return_value=worker), \
+                    patch.object(descent, "_compile", side_effect=compile_alias), \
+                    patch.object(helper_descent, "compile_variant", side_effect=compile_helper), \
+                    patch.object(helper_descent, "compare_helper", return_value={"status": "kernel-checked"}), \
+                    patch.object(helper_descent, "compare_bundle", return_value={"status": "kernel-checked"}):
+                result = descent.combined_previews(root, project, report, 2, helper_limit=2, search_path=str(root))
+            self.assertEqual(result["eligible"], 7)
+            self.assertEqual(worker.starts, ["A", "B", "C"])
+            self.assertEqual(calls, [("A", "--exact-preview"), ("A", "--helper-preview"),
+                                     ("A", "--helper-part-preview"), ("B", "--exact-preview"),
+                                     ("B", "--helper-preview"), ("C", "--helper-part-preview")])
+            rows = result["rows"]
+            self.assertEqual([(r["kind"], r["status"]) for r in rows],
+                             [("exact", "module-checked"), ("exact", "not-improving"),
+                              ("helper", "not-improving"), ("helper", "module-checked"),
+                              ("helper-bundle", "module-checked")])
+            self.assertEqual((rows[-1]["before"]["tokens"], rows[-1]["after"]["tokens"]), (60, 58))
+            self.assertEqual(compiled, [("exact", "A"), ("exact", "A"), ("helper", "B"), ("helper", "B"),
+                                        ("helper", "A"), ("helper", "C"), ("helper", "A"), ("helper", "C")])
+            self.assertTrue(all(m.path.read_text() == f"def {n.lower()} : Nat := 1\n" for n, m in modules.items()))
+
 if __name__ == "__main__":
     unittest.main()
