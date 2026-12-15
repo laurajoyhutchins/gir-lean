@@ -209,6 +209,8 @@ def qualify_best(root, previews, *, evidence_from, gir=False, adopt_branch=None,
                     report = json.loads(next_report.read_text(encoding="utf-8"))
                     if (report.get("kind") != "advisory-source-descent"
                             or report.get("acceptanceEvidence") is not False
+                            or not isinstance(after.get("sourceKey"), str)
+                            or report.get("sourceKey") != after["sourceKey"]
                             or report.get("modules") != sorted(set(scope))
                             or report.get("limit") != previews["limit"]
                             or not isinstance(report.get("rows"), list)):
