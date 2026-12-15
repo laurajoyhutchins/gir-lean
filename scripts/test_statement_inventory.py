@@ -8,7 +8,8 @@ import tempfile
 import unittest
 
 from girtools.inspection import render
-from lean_verification.inspection import TEMPLATE, collect
+from lean_verification.inspection import TEMPLATE, collect, discover
+from lean_verification.catalog_analysis import indexed_selection
 from lean_verification.declaration_store import ingest, closure
 from declaration_inventory import classify
 FIXTURE = """import External
@@ -132,6 +133,54 @@ theorem proofA : True := True.intro
                 self.assertEqual(db.execute("SELECT count(*) FROM expression").fetchone(), (12,))
                 self.assertEqual(db.execute("SELECT count(*) FROM declaration_expression").fetchone(), (38,))
                 self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+    def test_indexed_consolidation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            sources = {
+                "First": """def first (n : Nat) := n + 1
+def alpha (n : Nat) := Nat.add (Nat.succ n) 17
+def uniqueType (b : Bool) : Bool := b
+def wrap (n : Nat) := first n
+theorem proofFirst (n : Nat) : n = n := rfl
+""",
+                "Second": """import First
+def second (x : Nat) := x + 1
+def beta (n : Nat) := Nat.add (Nat.succ n) 23
+theorem proofSecond (x : Nat) : x = x := Eq.refl x
+""",
+            }
+            env = dict(os.environ, LEAN_PATH=str(root))
+            modules = list(sources)
+            for module, source in sources.items():
+                (root / (module + ".lean")).write_text(source, encoding="utf-8")
+                subprocess.run(["lean", "-DwarningAsError=true", "-o", module + ".olean",
+                                module + ".lean"], cwd=root, env=env, check=True,
+                               capture_output=True, text=True)
+            rows = collect(root, modules, "catalog", env=env, identities=True)
+            path = root / "catalog.sqlite"
+            key = ingest(path, modules, rows, source_key="s", tool_key="t")
+            with sqlite3.connect(path) as db:
+                selection = indexed_selection(db, key, modules, source_key="s", tool_key="t")
+            self.assertEqual(selection["eligible"], 8)
+            self.assertEqual(len(selection["members"]), 7)
+            self.assertNotIn("uniqueType", selection["members"])
+            self.assertEqual(selection["members"]["first"], 1)
+            full = discover(root, modules, propose=True, env=env)
+            indexed = discover(root, modules, propose=True, env=env, selection=selection)
+            self.assertEqual(full["groups"], indexed["groups"])
+            self.assertEqual(indexed["eligibleDeclarations"], 7)
+            self.assertEqual(indexed["snapshotEligibleDeclarations"], 8)
+            self.assertFalse(indexed["discoveryComplete"])
+            self.assertEqual(indexed["snapshot"], key)
+            app = next(g for g in indexed["groups"] if g["kind"] == "typed-application")
+            self.assertEqual(app["proposal"]["status"], "kernel-checked")
+            self.assertEqual({m["name"] for m in app["members"]}, {"alpha", "beta"})
+            with self.assertRaises(RuntimeError):
+                discover(root, modules, env=env, selection=dict(selection, members={"unknown": 0}))
+            empty = discover(root, modules, env=env, selection=dict(selection, members={}))
+            self.assertEqual(empty["groups"], [])
+            self.assertEqual(empty["eligibleDeclarations"], 0)
 
     def test_consolidation_across_modules(self):
         with tempfile.TemporaryDirectory() as directory:
