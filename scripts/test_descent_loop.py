@@ -45,6 +45,7 @@ class Loop(unittest.TestCase):
         self.fail_second = False
         self.empty = False
         self.bad_report = False
+        self.stale_report = False
         env = patch.dict(os.environ, {"GITHUB_ACTIONS": "false"})
         env.start()
         self.addCleanup(env.stop)
@@ -77,9 +78,10 @@ class Loop(unittest.TestCase):
             self.assertEqual(data, self.one_source)
             out.write_text(json.dumps(dict(kind="advisory-source-descent", acceptanceEvidence=False,
                                            modules=["Dup"] if self.bad_report else ["Canon", "Dup"],
-                                           limit=10, rows=[] if self.empty else [self.second])))
+                                           limit=10, sourceKey="stale" if self.stale_report else digest,
+                                           rows=[] if self.empty else [self.second])))
         return dict(targetModule="Dup", target=row["target"], representative="canonical",
-                    sourceSha256=digest, moduleKey=digest, representativeModule="Canon",
+                    sourceSha256=digest, sourceKey=digest, moduleKey=digest, representativeModule="Canon",
                     representativeKey="canon", externalEnvironment="env", dependencyKeys={"Canon": "canon"},
                     sourceScore=row["after"] if candidate else row["before"], acceptanceEvidence=False, axioms=[])
 
@@ -125,6 +127,13 @@ class Loop(unittest.TestCase):
 
     def test_bad_report(self):
         self.bad_report = True
+        with self.assertRaisesRegex(ValueError, "rediscovery report"):
+            self.run_loop()
+        self.assertEqual(self.git("branch", "--list", "descent/test"), "")
+        self.unchanged()
+
+    def test_stale_rediscovery(self):
+        self.stale_report = True
         with self.assertRaisesRegex(ValueError, "rediscovery report"):
             self.run_loop()
         self.assertEqual(self.git("branch", "--list", "descent/test"), "")
