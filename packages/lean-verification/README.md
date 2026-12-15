@@ -575,14 +575,18 @@ memory.
 
 ### Scoped import-environment reuse
 
-The combined preview driver uses a single native scorer worker for
-contiguous previews of the same module, across exact aliases, helper
-previews and bundle parts. One-shot scoring uses the same dispatcher.
+The combined preview driver selects the bounded candidate set first, then
+collects all scoring requests and groups them deterministically by module,
+across exact aliases, helper previews and bundle parts. One-shot scoring
+uses the same dispatcher. Each module group shares one native worker;
+responses remain bound to their original candidate and part indices.
+Candidate reports and compilation retain the original selection order.
 The worker retains one immutable imported environment, keyed by the
 complete fixed-parser import header comparison (module mode and imports).
 A different header or failed request terminates the worker. Switching
-modules starts a fresh process; the worker is always released when the
-preview round ends, before source adoption or another replay epoch.
+modules starts a fresh process; the worker is released when the
+scoring phase ends, before isolated compilation, source adoption or another
+replay epoch.
 Compilation and the kernel comparison still run in isolated processes.
 No import cache is persisted or shared across qualification environments.
 
@@ -593,5 +597,14 @@ In a single local GIR SignedTotals comparison, the first request took
 22.431 seconds and an identical second request in the same process took
 0.722 seconds, with identical full scores (863 and 903 normalized units).
 This measures repeated scoring, not total optimizer or qualification
-runtime. Interleaved modules may restart the worker and get no reuse;
-the one-worker policy deliberately bounds retained environments.
+runtime. The grouped scheduler requires at most one successful worker start
+per module in a round; failures can require restarts. A failed score request
+is delivered only to the corresponding candidate's validation path. Bundles
+still compare the sum of all edited-module scores, not each part independently.
+The one-worker policy bounds retained import environments. Staging all
+selected requests and replies retains their private source buffers and scratch
+files until candidate validation; the existing preview limits bound the
+candidate count, not total bytes. Grouping may score later parts of a bundle
+whose earlier part fails. A simulated mixed regression reduced eight starts
+to three while preserving all replies and report order; this is not a
+measured full-project runtime or memory reduction.
