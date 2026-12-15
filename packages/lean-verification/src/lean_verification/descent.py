@@ -152,3 +152,33 @@ def previews(root, project, report, limit):
         rows.append(preview_exact(root, module, source, target, representative, search_path=search_path))
     return {"kind": "advisory-source-descent", "eligible": len(set(entries)), "limit": limit,
             "rows": rows, "acceptanceEvidence": False}
+
+
+def add_arguments(parser):
+    parser.add_argument("--preview-exact", type=int, metavar="LIMIT",
+                        help="preview up to LIMIT checked exact aliases")
+    parser.add_argument("--qualify-exact", action="store_true",
+                        help="incrementally qualify the best improving preview in a detached worktree")
+    parser.add_argument("--adopt-branch", metavar="NAME",
+                        help="create a new local branch only after successful qualification")
+
+
+def check_arguments(parser, args):
+    if args.preview_exact is not None and (not args.propose or args.preview_exact <= 0):
+        parser.error("--preview-exact requires --propose and a positive limit")
+    if args.qualify_exact and args.preview_exact is None:
+        parser.error("--qualify-exact requires --preview-exact")
+    if args.adopt_branch is not None and not args.qualify_exact:
+        parser.error("--adopt-branch requires --qualify-exact")
+
+
+def attach_report(root, project, report, args, manifest, *, evidence_from, gir=False):
+    if args.preview_exact is not None:
+        report["sourceDescent"] = previews(root, project, report, args.preview_exact)
+    manifest.validate_current()
+    if args.qualify_exact:
+        from .descent_transaction import qualify_best
+        report["sourceDescent"]["qualification"] = qualify_best(
+            root, report["sourceDescent"], evidence_from=evidence_from,
+            gir=gir, adopt_branch=args.adopt_branch)
+    manifest.validate_current()
