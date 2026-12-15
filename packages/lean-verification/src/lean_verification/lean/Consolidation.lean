@@ -130,9 +130,12 @@ def discoverConsolidation (modules : Array Name) (propose : Bool := false)
   if indexed && scanNames.size != selection.size then
     throwError "Indexed selection does not resolve uniquely in imported modules"
   let mut eligible := 0
+  let mut resolved : Std.HashSet String := {}
   for n in scanNames do
     let some c := env.find? n | throwError m!"Missing declaration: {n}"
     if indexed then
+      if resolved.contains n.toString then throwError "Ambiguous indexed candidate name"
+      resolved := resolved.insert n.toString
       incoming := incoming.insert n ((selection.get? n.toString).getD 0)
     else
       for d in refs c do
