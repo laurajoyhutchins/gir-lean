@@ -33,8 +33,8 @@ CREATE VIEW IF NOT EXISTS external_boundary AS SELECT * FROM declaration WHERE m
 KINDS = {"axiom", "definition", "theorem", "opaque", "quotient", "inductive", "constructor", "recursor"}
 
 
-def ingest(path, modules, rows, *, source_key, tool_key):
-    """Append an immutable observed snapshot; source keys do not qualify .olean files."""
+def validate_catalog(modules, rows):
+    """Normalize one observed catalog for all consumers, without qualifying it."""
     modules = sorted(set(modules))
     rows = sorted(rows, key=lambda row: row["name"])
     names = set()
@@ -48,7 +48,14 @@ def ingest(path, modules, rows, *, source_key, tool_key):
         names.add(row["name"])
     if not names or not modules:
         raise ValueError("Empty declaration catalog")
-    rows = [dict(row, references=sorted(set(row["references"]))) for row in rows]
+    return [dict(row, references=sorted(set(row["references"]))) for row in rows]
+
+
+def ingest(path, modules, rows, *, source_key, tool_key):
+    """Append an immutable observed snapshot; source keys do not qualify .olean files."""
+    modules = sorted(set(modules))
+    rows = validate_catalog(modules, rows)
+    names = {row["name"] for row in rows}
     payload = json.dumps([source_key, tool_key, modules, rows], sort_keys=True, separators=(",", ":"))
     key = hashlib.sha256(payload.encode()).hexdigest()
     boundary = sorted({n for row in rows for n in row["references"]} - names)
