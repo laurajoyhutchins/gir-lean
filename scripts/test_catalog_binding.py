@@ -16,7 +16,11 @@ from lean_verification.replay_cache import digest, file_hash
 def row(name, refs=()):
     dag = {"universeArity": 0, "root": 0, "nodes": [["nat", 1]]}
     return dict(name=name, module="M.N", kind="definition", type="Nat",
-                privateName=False, references=list(refs), typeExpr=dag, valueExpr=dag)
+                privateName=False, references=list(refs), typeExpr=dag, valueExpr=dag,
+                kernelMetadata={"name": ["str", ["anonymous"], name], "universeArity": 0,
+                                "reducibility": "[semireducible]", "safety": "safe",
+                                "hints": ["regular", 1], "all": [["str", ["anonymous"], name]]},
+                ruleExprs=[])
 
 
 class CatalogBindingTests(unittest.TestCase):
@@ -85,7 +89,7 @@ class CatalogBindingTests(unittest.TestCase):
             collect.assert_not_called()
         self.trace.checked.append(dict(key=self.axiom, kind="obligation", name="transitive-axioms"))
         incomplete = dict(row("A"))
-        del incomplete["typeExpr"], incomplete["valueExpr"]
+        del incomplete["typeExpr"], incomplete["valueExpr"], incomplete["kernelMetadata"], incomplete["ruleExprs"]
         with patch("lean_verification.inspection.collect", return_value=[incomplete]):
             with self.assertRaisesRegex(ValueError, "expression types"):
                 self.observe()
@@ -100,6 +104,8 @@ class CatalogBindingTests(unittest.TestCase):
             return ingest(path, ["M.N"], self.rows, source_key="s", tool_key="t", binding=binding)
         legacy = save()
         with closing(sqlite3.connect(path)) as db, db:
+            db.execute("DROP TABLE recursor_rule_expression")
+            db.execute("DROP TABLE declaration_metadata")
             db.execute("DROP TABLE snapshot_binding")
             db.execute("PRAGMA user_version=2")
             self.assertIsNone(snapshot(db, legacy)["replay_binding"])
@@ -112,7 +118,7 @@ class CatalogBindingTests(unittest.TestCase):
         second = save(dict(binding, external_preparation=digest("changed")))
         third = save(dict(binding, local_objects_sha256=digest("changed")))
         with closing(sqlite3.connect(path)) as db:
-            self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (3,))
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (4,))
             self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
             self.assertIsNone(snapshot(db, legacy)["replay_binding"])
             self.assertEqual(snapshot(db, first)["replay_binding"], binding)
