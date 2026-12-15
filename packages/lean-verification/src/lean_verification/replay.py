@@ -364,7 +364,23 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                         help="check an exact alias in the qualified environment")
     parser.add_argument("--alias-out", type=Path,
                         help="write the alias observation after successful qualification")
+    parser.add_argument("--descent-discovery", nargs=2, type=Path, metavar=("REQUEST", "OUT"),
+                        help="discover source candidates in the qualified replay environment")
     args = parser.parse_args(argv)
+    descent_request = None
+    if args.descent_discovery:
+        request, destination = (p.resolve() for p in args.descent_discovery)
+        if any(p.is_relative_to(root.resolve()) for p in (request, destination)) or destination.exists():
+            parser.error("descent discovery needs an external request and new external output")
+        descent_request = json.loads(request.read_text(encoding="utf-8"))
+        if (not isinstance(descent_request, dict) or set(descent_request) != {"modules", "limit"}
+                or not isinstance(descent_request["modules"], list)
+                or not descent_request["modules"]
+                or not all(isinstance(n, str) for n in descent_request["modules"])
+                or len(set(descent_request["modules"])) != len(descent_request["modules"])
+                or type(descent_request["limit"]) is not int or descent_request["limit"] <= 0):
+            parser.error("invalid descent discovery request")
+
     if bool(args.alias_check) != bool(args.alias_out):
         parser.error("--alias-check and --alias-out must be supplied together")
     if args.alias_out is not None:
@@ -723,6 +739,18 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                 "freshModules": len(cache.missing), "reusedModules": len(cache.valid),
                 "acceptanceEvidence": False,
             }
+        descent_report = None
+        if descent_request is not None:
+            from .inspection import discover
+            from .descent import previews
+            scope = descent_request["modules"]
+            if not set(scope) <= modules.keys():
+                raise ValueError("descent discovery scope outside qualification")
+            report = discover(root, scope, propose=True, env=env)
+            descent_report = previews(root, project, report, descent_request["limit"],
+                                      search_path=env["LEAN_PATH"])
+            descent_report["modules"] = sorted(scope)
+            descent_report["sourceKey"] = manifest.source_key
         mark("auxiliary_checks")
         profile = None
         if args.complexity_out:
@@ -785,6 +813,10 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             args.structural_out.parent.mkdir(parents=True, exist_ok=True)
             with args.structural_out.open("x", encoding="utf-8") as stream:
                 json.dump(structural_report, stream, indent=2)
+                stream.write("\n")
+        if descent_report is not None:
+            with destination.open("x", encoding="utf-8") as stream:
+                json.dump(descent_report, stream, indent=2)
                 stream.write("\n")
         if alias_observation is not None:
             with args.alias_out.open("x", encoding="utf-8") as stream:
