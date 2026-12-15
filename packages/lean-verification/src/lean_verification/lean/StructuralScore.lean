@@ -135,10 +135,16 @@ unsafe def compareFiles (files : List String) : IO Json := do
     ("normalization", toJson "selector-normalized-v2"),
     ("parseOnly", toJson true), ("rows", Json.arr rows)]
 
-/-- A restricted source-level edit of a checked exact-reuse proposal.
-Only plain declarations with explicit signatures and named explicit binders
-are supported. Preserve the signature, comments outside the body, and imports. -/
-private def exactBody? (cmd : Syntax) (representative : Name) : Option (String.Pos.Raw × String.Pos.Raw × String) := do
+private structure PlainDecl where
+  commandStart : String.Pos.Raw
+  start : String.Pos.Raw
+  stop : String.Pos.Raw
+  parameters : Array Name
+  isDefinition : Bool
+  deriving Inhabited
+
+/-- Locate a plain declaration's value without modifying its signature. -/
+private def plainBody? (cmd : Syntax) : Option PlainDecl := do
   if cmd.getKind != `Lean.Parser.Command.declaration || cmd.getNumArgs != 2 then none else do
     let mods := cmd[0]
     let d := cmd[1]
@@ -158,22 +164,24 @@ private def exactBody? (cmd : Syntax) (representative : Name) : Option (String.P
               for x in b[1].getArgs do
                 if !x.isIdent || args.contains x.getId then return ← none
                 args := args.push x.getId
+            let commandStart ← cmd.getPos? true
             let start ← val[1].getPos? true
             let stop ← val[1].getTailPos? true
-            return (start, stop, "@_root_." ++ representative.toString ++
-              String.join (args.toList.map fun a => " " ++ a.toString))
+            return { commandStart := commandStart, start := start, stop := stop, parameters := args,
+                     isDefinition := k == `Lean.Parser.Command.definition}
 
 /-- Use the existing fixed-import parser and score fold. Restrict namespace
 tracking to simple namespace commands; do not guess about sections, local
 syntax, variables, or command macros before the target. -/
-private def exactEdit (ctx : Parser.InputContext) (env : Environment)
-    (ps : Parser.ModuleParserState) (messages : MessageLog) (target representative : Name) :
-    IO (Option (String.Pos.Raw × String.Pos.Raw × String)) := do
+private def locatePlain (ctx : Parser.InputContext) (env : Environment)
+    (ps : Parser.ModuleParserState) (messages : MessageLog) (targets : Array Name)
+    (forbidden : Option Name := none) :
+    IO (Option (Array PlainDecl)) := do
   let pmctx : Parser.ParserModuleContext := {env, options := {}, currNamespace := .anonymous, openDecls := []}
   let mut ps := ps
   let mut messages := messages
   let mut scopes : Array Name := #[.anonymous]
-  let mut found := none
+  let mut found : Array (Option PlainDecl) := targets.map fun _ => none
   repeat
     let (cmd, next, msgs) := Parser.parseCommand ctx pmctx ps messages
     ps := next
@@ -197,13 +205,28 @@ private def exactEdit (ctx : Parser.InputContext) (env : Environment)
       if !d[1][0].isIdent then return none
       let id := d[1][0].getId
       if !id.getPrefix.isAnonymous then return none
-      if scopes.back!.append id == target then
-        if found.isSome then return none
-        found := exactBody? cmd representative
-        if found.isNone then return none
+      let full := scopes.back!.append id
+      if forbidden == some full then return none
+      if let some i := targets.idxOf? full then
+        if found[i]!.isSome then return none
+        let some info := plainBody? cmd | return none
+        found := found.set! i (some info)
     else return none
-  if scopes.size != 1 then return none
-  return found
+  if scopes.size != 1 || found.any Option.isNone then return none
+  return some (found.map Option.get!)
+
+private def scoreEdit (file source : String) (baseline : HeaderSyntax) (env : Environment)
+    (before : Score) (known : Vocabulary) : IO (List (String × Json)) := do
+  let candidateCtx := Parser.mkInputContext source file
+  let (candidateHeader, candidatePs, candidateMessages) ← Parser.parseHeader candidateCtx
+  let candidate : HeaderSyntax := candidateHeader
+  unless !candidateMessages.hasErrors && candidate.isModule == baseline.isModule && candidate.imports == baseline.imports do
+    throw (IO.userError "candidate import header changed")
+  let after ← parseScore candidateCtx env candidatePs candidateMessages known
+  let improved := after.normalized < before.normalized ||
+    (after.normalized == before.normalized && after.raw < before.raw)
+  return [("status", toJson (if improved then "improving" else "not-improving")),
+    ("before", before.json), ("after", after.json)]
 
 /-- Score an exact alias edit in memory with the same baseline vocabulary.
 No project file is modified, and no compilation or heartbeat claim is made. -/
@@ -221,24 +244,75 @@ unsafe def previewExact (file targetName representativeName : String) : IO Json 
     ("parseOnly", toJson true), ("heartbeats", toJson "unmeasured"), ("acceptanceEvidence", toJson false)]
   if target == representative || !env.contains representative || env.contains target then
     return Json.mkObj (base ++ [("status", toJson "unsupported"), ("reason", toJson "representative must be imported and target must be local")])
-  let some (start, stop, replacement) ← exactEdit ctx env ps messages target representative
+  let some infos ← locatePlain ctx env ps messages #[target]
     | return Json.mkObj (base ++ [("status", toJson "unsupported"), ("reason", toJson "not a supported plain declaration in fixed source scope")])
+  let info := infos[0]!
+  let start := info.start
+  let stop := info.stop
+  let replacement := "@_root_." ++ representative.toString ++
+    String.join (info.parameters.toList.map fun a => " " ++ a.toString)
   let source := String.Pos.Raw.extract input ⟨0⟩ start ++ replacement ++
     String.Pos.Raw.extract input stop input.rawEndPos
   let known := vocabulary env
   let before ← parseScore ctx env ps messages known
-  let candidateCtx := Parser.mkInputContext source file
-  let (candidateHeader, candidatePs, candidateMessages) ← Parser.parseHeader candidateCtx
-  let baseline : HeaderSyntax := header
-  let candidate : HeaderSyntax := candidateHeader
-  unless !candidateMessages.hasErrors && candidate.isModule == baseline.isModule && candidate.imports == baseline.imports do
-    throw (IO.userError "candidate import header changed")
-  let after ← parseScore candidateCtx env candidatePs candidateMessages known
-  let improved := after.normalized < before.normalized ||
-    (after.normalized == before.normalized && after.raw < before.raw)
-  return Json.mkObj (base ++ [("status", toJson (if improved then "improving" else "not-improving")),
-    ("before", before.json), ("after", after.json), ("startByte", toJson start.byteIdx),
+  let scores ← scoreEdit file source header env before known
+  return Json.mkObj (base ++ scores ++ [("startByte", toJson start.byteIdx),
     ("endByte", toJson stop.byteIdx), ("replacement", toJson replacement)])
+
+private structure HelperMember where
+  name : String
+  parameters : Array String
+  body : String
+  deriving FromJson, Inhabited
+
+private structure HelperPlan where
+  helper : String
+  type : String
+  value : String
+  members : Array HelperMember
+  deriving FromJson
+
+/-- Insert one helper before the earliest member and replace only the member
+bodies. All source ranges come from the same native parser as exact reuse. -/
+unsafe def previewHelper (file planFile : String) : IO Json := do
+  initSearchPath (← findSysroot)
+  enableInitializersExecution
+  let .ok (plan : HelperPlan) := (Json.parse (← IO.FS.readFile planFile)).bind fromJson?
+    | throw (IO.userError "invalid helper source plan")
+  let input ← IO.FS.readFile file
+  let ctx := Parser.mkInputContext input file
+  let (header, ps, messages) ← Parser.parseHeader ctx
+  let (env, messages) ← Elab.processHeader header {} messages ctx (mainModule := `StructuralBenchmark)
+  if messages.hasErrors then throw (IO.userError "baseline import failure")
+  let names := plan.members.map (·.name.toName)
+  let helper := plan.helper.toName
+  let base := [("helper", toJson plan.helper), ("members", toJson (plan.members.map (·.name))),
+    ("parseOnly", toJson true), ("heartbeats", toJson "unmeasured"), ("acceptanceEvidence", toJson false)]
+  let unsupported := fun reason : String => Json.mkObj (base ++ [("status", toJson "unsupported"), ("reason", toJson reason)])
+  if names.size < 2 || names.size > 8 || (names.toList.eraseDups.length != names.size) ||
+      !helper.isStr || names.contains helper || env.contains helper ||
+      names.any (fun n => !n.isStr || n.getPrefix != helper.getPrefix || env.contains n) then
+    return unsupported "requires distinct same-namespace local members and a fresh helper"
+  let some infos ← locatePlain ctx env ps messages names (some helper)
+    | return unsupported "unsupported declaration syntax or helper name collision"
+  for i in [:infos.size] do
+    unless infos[i]!.isDefinition && infos[i]!.parameters.map Name.toString == plan.members[i]!.parameters do
+      return unsupported "member binder names or declaration kind do not match"
+  let ordered := (infos.zip plan.members).qsort fun a b => a.1.start.byteIdx < b.1.start.byteIdx
+  let first := ordered[0]!.1.commandStart
+  let definition := "def " ++ (Name.mkSimple helper.getString!).toString ++ " : " ++ plan.type ++ " := " ++ plan.value ++ "\n\n"
+  let mut source := String.Pos.Raw.extract input ⟨0⟩ first ++ definition
+  let mut cursor := first
+  for (info, member) in ordered do
+    if cursor.byteIdx > info.start.byteIdx || info.start.byteIdx >= info.stop.byteIdx then
+      return unsupported "overlapping or invalid body spans"
+    source := source ++ String.Pos.Raw.extract input cursor info.start ++ "(" ++ member.body ++ ")"
+    cursor := info.stop
+  source := source ++ String.Pos.Raw.extract input cursor input.rawEndPos
+  let known := vocabulary env
+  let before ← parseScore ctx env ps messages known
+  let scores ← scoreEdit file source header env before known
+  return Json.mkObj (base ++ scores ++ [("source", toJson source)])
 
 /-- Observe the standard compiler's already-parsed commands. This linter
 does not change the environment, source, compiler options or proof evidence. -/
@@ -261,6 +335,7 @@ end LeanVerification.Structural
 unsafe def main (args : List String) : IO UInt32 := do
   let result ← match args with
     | ["--exact-preview", file, target, representative] => LeanVerification.Structural.previewExact file target representative
+    | ["--helper-preview", file, plan] => LeanVerification.Structural.previewHelper file plan
     | _ => LeanVerification.Structural.compareFiles args
   IO.println result.compress
   return 0
