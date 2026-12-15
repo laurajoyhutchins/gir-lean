@@ -445,3 +445,35 @@ The latter does not prove local optimality: discovery and preview budgets
 are finite. Generalized helper insertion, exhaustive search and heartbeat
 tie-breaking remain unsupported. Scores cover the edited source
 module, not a global proof-time or machine-resource comparison.
+
+
+### Generalized helper source previews
+
+```sh
+python scripts/verify.py consolidation --propose --preview-helpers 10 --out /tmp/helpers.json
+lean-verify consolidation --propose --preview-helpers 10 --out /tmp/helpers.json
+```
+
+The same anti-unifier emits a source plan for safe monomorphic definitions
+in one module and namespace. The existing native source locator inserts
+one helper ahead of the earliest member and replaces each body using its
+original explicit binder names. It preserves signatures, imports, and
+text outside the edited body spans. The whole-module source score includes
+the cost of the helper; ties and regressions are not compiled.
+
+The two variants are compiled separately using the same module options
+and imported objects. The round-trip checker requires the same import
+closure and resolved import paths, exactly one added declaration, unchanged
+unrelated declaration types and bodies (and definition hints/safety), a
+kernel-checked helper, definitionally equal replacement bodies with their
+original types, and no added axiom dependencies. Only common imported
+constants and the new helper may occur in the replacement expressions.
+The checker intentionally rejects unsupported declarations and local helper
+dependencies rather than guessing about their ordering.
+
+The separate `helperDescent` report contains hash-bound, scored preview
+patches. It does not feed `--qualify-exact` or automatic adoption yet.
+Cross-module helper placement, implicit binders, universe-polymorphic
+source insertion, auxiliary declaration changes, richer source scopes,
+and downstream qualification remain future work. The current implementation
+does not establish a source-level global optimum or resource improvement.
