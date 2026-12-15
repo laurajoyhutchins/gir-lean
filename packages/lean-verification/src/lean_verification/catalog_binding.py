@@ -39,7 +39,9 @@ def observe_replay_catalog(root, out, modules, env, *, obligations, trace,
     preparation.validate_current()
     if inventory(out, names) != objects:
         raise RuntimeError("Qualified local objects changed before catalog inspection")
-    rows = validate_catalog(names, collect(root, names, "catalog", env=env, identities=True))
+    records = collect(root, names, "catalog", env=env, identities=True, lowered_ir=True)
+    rows = validate_catalog(names, [r for r in records if "recordKind" not in r])
+    ir_records = [r for r in records if "recordKind" in r]
     if any("typeExpr" not in r for r in rows):
         raise ValueError("Catalog inspection did not observe all expression types")
     if any("kernelMetadata" not in r for r in rows):
@@ -49,6 +51,8 @@ def observe_replay_catalog(root, out, modules, env, *, obligations, trace,
     if inventory(out, names) != objects:
         raise RuntimeError("Qualified local objects changed during catalog inspection")
     preparation.validate_current()
+    from .lowered_ir import collect_index
+    ir_index = collect_index(names, rows, ir_records, objects)
     binding = {
         "method": "source-replay" if compilation_key is None else "lake-compilation",
         "module_keys": dict(obligations.keys),
@@ -58,6 +62,7 @@ def observe_replay_catalog(root, out, modules, env, *, obligations, trace,
         "external_identity_mode": preparation.result["identity_mode"],
         "axiom_obligation": axiom_key,
         "compilation_key": compilation_key,
+        "lowered_ir": ir_index,
     }
     validate_binding(names, binding)
     return rows, binding
