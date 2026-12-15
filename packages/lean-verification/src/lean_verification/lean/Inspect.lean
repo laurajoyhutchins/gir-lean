@@ -37,7 +37,13 @@ private def refs (c : ConstantInfo) : Array Name := Id.run do
       ds := ds.push rule.ctor
       ds := ds ++ rule.rhs.getUsedConstants
   | _ => pure ()
-  return ds
+  let mut seen : Std.HashSet Name := {}
+  let mut unique : Array Name := #[]
+  for d in ds do
+    unless seen.contains d do
+      seen := seen.insert d
+      unique := unique.push d
+  return unique.qsort Name.lt
 
 set_option maxHeartbeats 0 in
 def auditAxioms (modules : Array Name) : CommandElabM Unit := do
@@ -74,17 +80,14 @@ def auditClosure (auditRoots modules : Array Name) : CommandElabM Unit := do
         let some m := owner env n
           | throwError m!"Missing module owner: {n}"
         IO.println s!"node\t{root}\t{m}\t{n}"
-        let mut emitted : Std.HashSet Name := {}
-        for d in (refs c).qsort Name.lt do
-          unless emitted.contains d do
-            emitted := emitted.insert d
-            if internal modules env d then
-              IO.println s!"edge\t{root}\t{n}\t{d}"
-              unless seen.contains d do
-                pending := pending.push d
-            else
-              boundary := boundary.insert d
-              IO.println s!"external\t{root}\t{n}\t{d}"
+        for d in refs c do
+          if internal modules env d then
+            IO.println s!"edge\t{root}\t{n}\t{d}"
+            unless seen.contains d do
+              pending := pending.push d
+          else
+            boundary := boundary.insert d
+            IO.println s!"external\t{root}\t{n}\t{d}"
     let axs ← Lean.collectAxioms root
     IO.println s!"summary\t{root}\t{seen.size}\t{boundary.size}\t{axs}"
 
@@ -115,7 +118,7 @@ def auditCatalog (modules : Array Name) : CommandElabM Unit := do
       ("kind", toJson (declarationKind c)),
       ("privateName", toJson (n.toString.startsWith "_private.")),
       ("type", toJson typ.pretty),
-      ("references", toJson (((refs c).qsort Name.lt).map Name.toString))]
+      ("references", toJson ((refs c).map Name.toString))]
     IO.println row.compress
 
 /-! Schema 3 traverses external declarations as well as local declarations.
@@ -177,12 +180,7 @@ def auditAcceptance (auditRoots : Array (String × Name)) (modules : Array Name)
         ds := cached
       else
         let some c := env.find? n | throwError m!"Missing referenced declaration: {n}"
-        let mut emitted : Std.HashSet Name := {}
-        for d in refs c do
-          unless emitted.contains d do
-            emitted := emitted.insert d
-            ds := ds.push d
-        ds := ds.qsort Name.lt
+        ds := refs c
         adjacency := adjacency.insert n ds
       for d in ds do
         if localNode || catalogSet.contains d then
