@@ -10,6 +10,7 @@ import time
 from .project import ROOT, Project
 from lean_verification.graph import topological_order
 from lean_verification.inspection import TEMPLATE, NAME, names, render, collect
+from lean_verification.declaration_store import validate_catalog
 from .config import get
 
 CLOSURE_ROOTS = [
@@ -126,7 +127,7 @@ def statement_inventory(project=None, *, env=None, only_modules=None):
             raise ValueError("Unknown reviewed modules: " + ", ".join(sorted(missing)))
         modules = {name: modules[name] for name in only_modules}
     imports = sorted(modules)
-    rows = collect(ROOT, modules, "catalog", env=env)
+    rows = validate_catalog(modules, collect(ROOT, modules, "catalog", env=env))
     return {"inventory": "first-party elaborated statements",
             **revision_metadata(), "modules_requested": imports,
             "declaration_count": len(rows)}, rows
