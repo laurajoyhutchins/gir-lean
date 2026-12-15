@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 from girtools.inspection import render
-from lean_verification.inspection import TEMPLATE
+from lean_verification.inspection import TEMPLATE, collect
 from lean_verification.declaration_store import ingest, closure
 from declaration_inventory import classify
 FIXTURE = """import External
@@ -50,13 +50,10 @@ class StatementInventory(unittest.TestCase):
             for module in ("External", "GIR/Probe"):
                 subprocess.run(["lean", "-o", module + ".olean", module + ".lean"],
                                cwd=root, env=env, check=True, capture_output=True, text=True)
-            (root / "Inventory.lean").write_text(render("catalog", ["GIR.Probe"], ["GIR.Probe"]))
-            result = subprocess.run(["lean", "Inventory.lean"], cwd=root, env=env,
-                                    capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            rows = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
+            rows = collect(root, ["GIR.Probe"], "catalog", env=env)
             by_name = {row["name"]: row for row in rows}
             self.assertEqual(len(rows), len(by_name))
+            self.assertTrue(all(len(row["references"]) == len(set(row["references"])) for row in rows))
             self.assertEqual(by_name["GIR.Tree"]["kind"], "inductive")
             self.assertEqual(by_name["GIR.Tree.leaf"]["kind"], "constructor")
             self.assertEqual(by_name["GIR.Tree.rec"]["kind"], "recursor")
