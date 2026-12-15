@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 
@@ -84,7 +85,7 @@ class StatementInventory(unittest.TestCase):
             # The same observed rows feed editorial classification and storage.
             path = root / "catalog.sqlite"
             key = ingest(path, ["GIR.Probe"], rows, source_key="fixture", tool_key="fixture")
-            with sqlite3.connect(path) as db:
+            with closing(sqlite3.connect(path)) as db, db:
                 deps = closure(db, key, "GIR.size_leaf")
                 self.assertIn("GIR.size", deps)
                 self.assertTrue(any(name.endswith(".hidden") for name in deps))
@@ -129,7 +130,7 @@ theorem proofA : True := True.intro
             one = ingest(path, ["IdentityProbe"], rows, source_key="s", tool_key="t")
             two = ingest(path, ["IdentityProbe"], rows, source_key="s2", tool_key="t")
             self.assertNotEqual(one, two)
-            with sqlite3.connect(path) as db:
+            with closing(sqlite3.connect(path)) as db, db:
                 self.assertEqual(db.execute("SELECT count(*) FROM expression").fetchone(), (12,))
                 self.assertEqual(db.execute("SELECT count(*) FROM declaration_expression").fetchone(), (38,))
                 self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
@@ -160,7 +161,7 @@ theorem proofSecond (x : Nat) : x = x := Eq.refl x
             rows = collect(root, modules, "catalog", env=env, identities=True)
             path = root / "catalog.sqlite"
             key = ingest(path, modules, rows, source_key="s", tool_key="t")
-            with sqlite3.connect(path) as db:
+            with closing(sqlite3.connect(path)) as db, db:
                 selection = indexed_selection(db, key, modules, source_key="s", tool_key="t")
             self.assertEqual(selection["eligible"], 8)
             self.assertEqual(len(selection["members"]), 7)
