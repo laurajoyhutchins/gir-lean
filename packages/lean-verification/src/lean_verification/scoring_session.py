@@ -102,3 +102,58 @@ class ScoringSession:
         finally:
             if reader.ident is not None:
                 reader.join(timeout=2)
+
+
+def score_reply(reply):
+    """Deliver a request failure at its original candidate validation boundary."""
+    if isinstance(reply, Exception):
+        raise reply
+    return reply
+
+
+def evaluate_jobs(root, search_path, jobs, *, session=None):
+    """Score all selected jobs in module order, then qualify in input order.
+
+    Each job yields its complete list of (module, args) requests once and
+    returns its candidate report when resumed with the corresponding replies.
+    Jobs may return early without issuing requests. Their private source
+    files stay alive until the continuation completes. No imported scorer
+    environment survives into isolated candidate compilation.
+    """
+    jobs = list(jobs)
+    rows = [None] * len(jobs)
+    replies = {}
+    requests = []
+    worker = session if session is not None else ScoringSession(root, search_path)
+    try:
+        try:
+            for index, job in enumerate(jobs):
+                try:
+                    parts = list(next(job))
+                except StopIteration as done:
+                    rows[index] = done.value
+                    continue
+                replies[index] = [None] * len(parts)
+                for part, (module, args) in enumerate(parts):
+                    requests.append((module, index, part, args))
+            for module, index, part, args in sorted(requests, key=lambda r: r[:3]):
+                try:
+                    reply = worker.request(module, *args)
+                except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+                    reply = exc
+                replies[index][part] = reply
+        finally:
+            worker.close()
+        for index, job in enumerate(jobs):
+            if index not in replies:
+                continue
+            try:
+                job.send(replies.pop(index))
+            except StopIteration as done:
+                rows[index] = done.value
+            else:
+                raise RuntimeError("preview job requested scoring after the scoring phase")
+        return rows
+    finally:
+        for job in jobs:
+            job.close()

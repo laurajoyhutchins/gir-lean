@@ -18,7 +18,7 @@ STATIC_TESTS = ("test_certificates.py", "test_config.py", "test_config_snapshot.
                 "test_acceptance_closure.py", "test_lean_quality.py",
                 "test_live_verification.py", "test_obligations.py",
                 "test_preflight.py", "test_external_preparation.py", "test_external_graph.py",
-                "test_descent_transaction.py", "test_descent_loop.py",
+                "test_descent_transaction.py", "test_descent_loop.py", "test_grouped_preview.py",
                 "test_declaration_store.py", "test_catalog_analysis.py",
                 "test_dependency_identity.py", "test_catalog_binding.py", "test_lowered_ir.py")
 INSPECTOR_TESTS = ("test_structural_score.py", "test_helper_descent.py", "test_replacement_descent.py", "test_helper_placement.py", "test_bundle_descent.py", "test_declaration_closure.py", "test_statement_inventory.py",
