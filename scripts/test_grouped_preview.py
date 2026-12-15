@@ -177,17 +177,22 @@ class GroupedPreview(unittest.TestCase):
 
             worker.request = request
 
-            def compile_alias(root, env, scratch, module, source, target, representative):
+            def compile_fixture(kind, root, env, scratch, module, source):
                 self.assertTrue(worker.closed)
-                compiled.append(("exact", module.name))
-                return []
+                compiled.append((kind, module.name))
+                obj = scratch / (module.name + ".olean")
+                obj.parent.mkdir(parents=True, exist_ok=True)
+                obj.write_bytes(source)
 
-            def compile_helper(root, env, scratch, module, source):
-                self.assertTrue(worker.closed)
-                compiled.append(("helper", module.name))
+            def compile_alias(*args):
+                compile_fixture("exact", *args)
+
+            def compile_helper(*args):
+                compile_fixture("helper", *args)
 
             with patch("lean_verification.scoring_session.ScoringSession", return_value=worker), \
-                    patch.object(descent, "_compile", side_effect=compile_alias), \
+                    patch.object(descent, "compile_variant", side_effect=compile_alias), \
+                    patch.object(descent, "check_alias", return_value={"axioms": []}), \
                     patch.object(helper_descent, "compile_variant", side_effect=compile_helper), \
                     patch.object(helper_descent, "compare_helper", return_value={"status": "kernel-checked"}), \
                     patch.object(helper_descent, "compare_bundle", return_value={"status": "kernel-checked"}):
@@ -204,7 +209,7 @@ class GroupedPreview(unittest.TestCase):
                               ("helper-bundle", "module-checked")])
             self.assertEqual((rows[-1]["before"]["tokens"], rows[-1]["after"]["tokens"]), (60, 58))
             self.assertEqual(compiled, [("exact", "A"), ("exact", "A"), ("helper", "B"), ("helper", "B"),
-                                        ("helper", "A"), ("helper", "C"), ("helper", "A"), ("helper", "C")])
+                                        ("helper", "C"), ("helper", "A"), ("helper", "C")])
             self.assertTrue(all(m.path.read_text() == f"def {n.lower()} : Nat := 1\n" for n, m in modules.items()))
 
 if __name__ == "__main__":
