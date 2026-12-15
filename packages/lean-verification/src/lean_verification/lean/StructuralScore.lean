@@ -204,8 +204,10 @@ private def locatePlain (ctx : Parser.InputContext) (env : Environment)
       if d.getKind != `Lean.Parser.Command.definition && d.getKind != `Lean.Parser.Command.theorem then return none
       if !d[1][0].isIdent then return none
       let id := d[1][0].getId
-      if !id.getPrefix.isAnonymous then return none
-      let full := scopes.back!.append id
+      let full ← if id.getRoot == `_root_ then
+        pure (id.replacePrefix `_root_ .anonymous)
+      else if id.getPrefix.isAnonymous then pure (scopes.back!.append id)
+      else return none
       if forbidden == some full then return none
       if let some i := targets.idxOf? full then
         if found[i]!.isSome then return none
