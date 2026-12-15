@@ -29,6 +29,19 @@ end UnrelatedNamespace
 
 
 class StatementInventory(unittest.TestCase):
+    def test_optimizer_self_scan(self):
+        import hashlib
+        from lean_verification.inspection import OPTIMIZER_MODULES, self_scan
+        report = self_scan(Path(__file__).resolve().parent.parent)
+        expected = {module: hashlib.sha256(TEMPLATE.with_name(module + ".lean").read_bytes()).hexdigest()
+                    for module, _ in OPTIMIZER_MODULES}
+        self.assertEqual(report["optimizerSources"], expected)
+        self.assertEqual(report["modules"], sorted(expected))
+        self.assertTrue(report["advisory"])
+        self.assertTrue(report["propose"])
+        self.assertGreater(report["visibleDeclarations"], 0)
+        self.assertGreater(report["eligibleDeclarations"], 0)
+
     def test_unified_anti_unifier(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
