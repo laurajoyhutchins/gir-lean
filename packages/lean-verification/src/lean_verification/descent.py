@@ -129,13 +129,14 @@ def preview_exact(root, module, source, target, representative, *, search_path):
             return {**result, "status": "not-verified", "reason": str(exc)[-8000:]}
 
 
-def previews(root, project, report, limit):
+def previews(root, project, report, limit, *, search_path=None):
     """Select checked exact aliases from a fresh discovery report, deterministically."""
     if type(limit) is not int or limit <= 0 or not report.get("propose"):
         raise ValueError("source previews require --propose and a positive limit")
     modules = project.qualification_modules()
-    search_path = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"],
-                                          cwd=root, text=True).strip()
+    if search_path is None:
+        search_path = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"],
+                                              cwd=root, text=True).strip()
     entries = []
     for group in report["groups"]:
         proposal = group.get("proposal") or {}
