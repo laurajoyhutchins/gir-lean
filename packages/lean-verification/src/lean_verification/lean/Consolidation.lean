@@ -2,8 +2,10 @@
 namespace GIRInspect
 open Lean Meta
 
-private def exactReusable (c : ConstantInfo) : Bool :=
-  !c.name.isInternal && !c.name.toString.startsWith "_private." &&
+private def exactReusable (env : Environment) (c : ConstantInfo) : Bool :=
+  !c.name.isInternalDetail && !isAuxRecursor env c.name &&
+  !isNoConfusion env c.name && !isMatcherCore env c.name &&
+  !(env.getProjectionFnInfo? c.name).isSome &&
   match c with
   | .defnInfo d => d.safety == .safe
   | .thmInfo _ => true
@@ -17,7 +19,7 @@ private def proposeExact (group : Array Name) : MetaM Json := do
     let ia := (env.getModuleIdxFor? a).map (·.toNat) |>.getD 0
     let ib := (env.getModuleIdxFor? b).map (·.toNat) |>.getD 0
     ia < ib || (ia == ib && Name.lt a b)
-  let some canonical := ordered.find? fun n => (env.find? n).any exactReusable
+  let some canonical := ordered.find? fun n => (env.find? n).any (exactReusable env)
     | throwError "no public safe representative"
   let some c := env.find? canonical | throwError "missing representative"
   let some ci := env.getModuleIdxFor? canonical | throwError "missing representative owner"
@@ -29,7 +31,7 @@ private def proposeExact (group : Array Name) : MetaM Json := do
       let some t := env.find? target | throwError "missing declaration"
       let some ti := env.getModuleIdxFor? target | throwError "missing declaration owner"
       unless ci.toNat < ti.toNat do throwError "same-module or backwards reuse needs source ordering evidence"
-      unless exactReusable t && declarationKind c == declarationKind t &&
+      unless exactReusable env t && declarationKind c == declarationKind t &&
           c.levelParams.length == t.levelParams.length do throwError "incompatible declaration kind or universe arity"
       let targetAxioms ← Lean.collectAxioms target
       unless axioms.all targetAxioms.contains do throwError "representative adds axiom dependencies"
@@ -165,6 +167,7 @@ def discoverConsolidation (modules : Array Name) (propose : Bool := false) : Com
       if d != n && localNames.contains d && !seen.contains d then
         seen := seen.insert d
         incoming := incoming.insert d (((incoming.get? d).getD 0) + 1)
+    unless exactReusable env c do continue
     let body ← match c with
       | .thmInfo _ => pure none
       | .defnInfo v => pure (some v.value)
@@ -176,10 +179,9 @@ def discoverConsolidation (modules : Array Name) (propose : Bool := false) : Com
     let shape := consolidationKey localNames true c body
     shapes := insertConsolidation shapes shape n
     shapeKeys := shapeKeys.insert n shape
-    if exactReusable c then
-      if let some v := c.value? true then
-        if let some ck := LeanVerification.AntiUnify.clusterKey key.1 key.2.1 v then
-          clusters := clusters.insert ck ((clusters.get? ck).getD #[] |>.push n)
+    if let some v := c.value? true then
+      if let some ck := LeanVerification.AntiUnify.clusterKey key.1 key.2.1 v then
+        clusters := clusters.insert ck ((clusters.get? ck).getD #[] |>.push n)
   let exactGroups := exact.toArray.map Prod.snd |>.filter (fun g => g.size > 1)
   -- Do not duplicate an exact group in the weaker report.
   let shapeGroups := shapes.toArray.map Prod.snd |>.filter (fun g =>
