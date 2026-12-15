@@ -6,6 +6,7 @@ TEMPLATE = Path(__file__).resolve().parent / "lean/Inspect.lean"
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
 OPTIMIZER_MODULES = (("AntiUnify", "Lean"), ("DeclarationProposal", "AntiUnify"),
                      ("ApplicationClusters", "Lean"))
+OPTIMIZER_EXTRA_SCOPES = ("StructuralScore", "HelperRoundTrip")
 
 
 def names(values):
@@ -15,7 +16,9 @@ def names(values):
     return "#[" + ", ".join("`" + n for n in values) + "]"
 
 
-def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False, identities=False, indexed=False, lowered_ir=False, compiled_optimizer=False):
+def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False, identities=False, indexed=False, lowered_ir=False, compiled_optimizer=False, source_backed=False):
+    if source_backed and (mode != "consolidation" or indexed):
+        raise ValueError("Source-backed discovery requires full live consolidation")
     if compiled_optimizer and mode != "consolidation":
         raise ValueError("Compiled optimizer requires consolidation mode")
     imports = list(dict.fromkeys([*imports, *(m for m, _ in OPTIMIZER_MODULES if compiled_optimizer)]))
@@ -28,7 +31,7 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False
     elif mode == "catalog":
         call = f"GIRInspect.auditCatalog {selected} {str(identities).lower()} {str(lowered_ir).lower()}"
     elif mode == "consolidation":
-        call = f"GIRInspect.discoverConsolidation {selected} {str(propose).lower()} {str(indexed).lower()}"
+        call = f"GIRInspect.discoverConsolidation {selected} {str(propose).lower()} {str(indexed).lower()} {str(source_backed).lower()}"
     elif mode == "acceptance":
         if not roots:
             raise ValueError("Empty acceptance roots")
@@ -61,7 +64,7 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False
             f"run_cmd {call}\n")
 
 
-def collect(root, modules, mode, *, propose=False, env=None, identities=False, selection=None, lowered_ir=False, compiled_optimizer=False):
+def collect(root, modules, mode, *, propose=False, env=None, identities=False, selection=None, lowered_ir=False, compiled_optimizer=False, source_backed=False):
     """Run the shared inspector against already compiled modules."""
     import json
     import os
@@ -76,7 +79,7 @@ def collect(root, modules, mode, *, propose=False, env=None, identities=False, s
         entry = Path(tmp) / "Discover.lean"
         entry.write_text(render(mode, selected, selected, propose=propose, identities=identities,
                                 indexed=selection is not None, lowered_ir=lowered_ir,
-                                compiled_optimizer=compiled_optimizer), encoding="utf-8")
+                                compiled_optimizer=compiled_optimizer, source_backed=source_backed), encoding="utf-8")
         child_env = env
         if selection is not None:
             if mode != "consolidation":
@@ -93,17 +96,21 @@ def collect(root, modules, mode, *, propose=False, env=None, identities=False, s
     return [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
 
 
-def discover(root, modules, *, propose=False, selection=None, env=None, compiled_optimizer=False):
+def discover(root, modules, *, propose=False, selection=None, env=None, compiled_optimizer=False, source_backed=False):
     """Run advisory discovery on all supplied, already compiled project modules."""
     selected = sorted(set(modules))
     rows = collect(root, selected, "consolidation", propose=propose, env=env, selection=selection,
-                   compiled_optimizer=compiled_optimizer)
+                   compiled_optimizer=compiled_optimizer, source_backed=source_backed)
     if not rows:
         raise ValueError("Missing consolidation report")
     header, *groups = rows
     if (header.get("kind") != "consolidation-report" or not header.get("advisory")
             or header.get("modules") != selected or header.get("propose") != propose):
         raise ValueError("Invalid consolidation scope")
+    if source_backed and (header.get("sourceBackedOnly") is not True
+            or type(header.get("privateEligibleDeclarations")) is not int
+            or not 0 <= header["privateEligibleDeclarations"] <= header["eligibleDeclarations"]):
+        raise ValueError("Invalid source-backed consolidation scope")
     if selection is not None and (header.get("candidateSource") != "indexed-strict-type"
             or header.get("directUsersSource") != "snapshot"
             or header.get("indexedCandidates") != len(selection["members"])
@@ -147,7 +154,8 @@ def self_scan(root):
         scratch = Path(tmp)
         env = dict(os.environ, LEAN_PATH=str(scratch))
         sources = {}
-        for module, _ in OPTIMIZER_MODULES:
+        core = [module for module, _ in OPTIMIZER_MODULES]
+        for module in [*core, *OPTIMIZER_EXTRA_SCOPES]:
             data = TEMPLATE.with_name(module + ".lean").read_bytes()
             source = scratch / (module + ".lean")
             source.write_bytes(data)
@@ -158,6 +166,14 @@ def self_scan(root):
                 cwd=root, env=env, text=True, capture_output=True)
             if result.returncode:
                 raise RuntimeError(result.stdout + result.stderr)
-        report = discover(root, list(sources), propose=True, env=env, compiled_optimizer=True)
-        report["optimizerSources"] = sources
+        def scan(modules):
+            report = discover(root, modules, propose=True, env=env, compiled_optimizer=True,
+                              source_backed=True)
+            report["optimizerSources"] = {module: sources[module] for module in modules}
+            return report
+
+        report = scan(core)
+        # Each standalone executable has a root-level main; do not combine them
+        # in one imported environment.
+        report["additionalScopes"] = [scan([module]) for module in OPTIMIZER_EXTRA_SCOPES]
         return report
