@@ -3,6 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 import sqlite3
+from contextlib import closing
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS snapshot (
@@ -102,7 +103,7 @@ def ingest(path, modules, rows, *, source_key, tool_key):
     key = hashlib.sha256(payload.encode()).hexdigest()
     boundary = sorted({n for row in rows for n in row["references"]} - names)
     path = Path(path)
-    with sqlite3.connect(path) as db:
+    with closing(sqlite3.connect(path)) as db, db:
         db.execute("PRAGMA foreign_keys=ON")
         version = db.execute("PRAGMA user_version").fetchone()[0]
         if version == 0:
