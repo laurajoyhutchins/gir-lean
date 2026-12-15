@@ -84,5 +84,22 @@ class StructuralScore(unittest.TestCase):
             self.assertNotEqual(invalid.returncode, 0)
 
 
+    def test_demand_vocabulary_matches_eager(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "StructuralScore.lean"
+            source.write_bytes(TEMPLATE.with_name(source.name).read_bytes())
+            env = dict(os.environ, LEAN_PATH=os.pathsep.join([str(root), os.environ.get("LEAN_PATH", "")]))
+            env.pop(structural.ENV, None)
+            subprocess.run(["lean", "-j1", "-DwarningAsError=true", "-o", "StructuralScore.olean", source.name],
+                           cwd=root, env=env, check=True, capture_output=True, text=True)
+            fixture = Path(__file__).resolve().parent / "fixtures/StructuralVocabulary.lean"
+            result = subprocess.run(["lean", "-j1", "-DwarningAsError=true", str(fixture)],
+                                    cwd=root, env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("exact vocabulary and score differential passed", result.stdout)
+
+
+
 if __name__ == "__main__":
     unittest.main()

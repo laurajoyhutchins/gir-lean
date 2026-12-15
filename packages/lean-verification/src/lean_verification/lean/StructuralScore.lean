@@ -23,13 +23,52 @@ private def components (s : String) : Array String := Id.run do
 
 private def join (parts : Array String) : String := String.intercalate "." parts.toList
 
-def vocabulary (env : Environment) (importedOnly := false) : Vocabulary :=
-  env.constants.fold (fun acc n _ => Id.run do
-    if importedOnly && !env.isImportedConst n then return acc
+/-- Only prefixes of dotted source identifiers can affect path cost. The
+one-component prefix has the same cost whether present or absent. Gather a
+superset of queries, including identifiers in plain/selector positions. -/
+private partial def queries (stx : Syntax) (acc : Vocabulary) : Vocabulary :=
+  match stx with
+  | .ident _ _ n _ => Id.run do
     let parts := components n.toString
+    let mut acc := acc
+    for i in [2:parts.size+1] do
+      acc := acc.insert (join (parts.extract 0 i))
+    return acc
+  | .node _ _ children => children.foldl (fun acc child => queries child acc) acc
+  | _ => acc
+
+/-- Intersect the original lexical suffix vocabulary with the actual path
+queries. The suffix-prefix filter stops as soon as a longer suffix cannot
+match any query. No name resolution or scoring rules are changed. -/
+def vocabularyFor (env : Environment) (commands : Array Syntax) (importedOnly := false) : Vocabulary := Id.run do
+  let wanted := commands.foldl (fun acc cmd => queries cmd acc) ({} : Vocabulary)
+  if wanted.isEmpty then return {}
+  let tails := wanted.fold (fun acc q => Id.run do
+    let parts := components q
     let mut acc := acc
     for i in [:parts.size] do
       acc := acc.insert (join (parts.extract i parts.size))
+    return acc) ({} : Vocabulary)
+  -- Name.toString renders its final component either raw or escaped; a
+  -- raw dot-delimited terminal segment is a necessary condition even for
+  -- quoted identifiers. Fall back to lexical splitting for dotted parts.
+  let terminals := wanted.fold (fun acc q => acc.insert ((q.splitOn ".").getLast!)) ({} : Vocabulary)
+  return env.constants.fold (fun acc n _ => Id.run do
+    if importedOnly && !env.isImportedConst n then return acc
+    match n with
+    | .str _ s =>
+      if !s.contains '.' && !terminals.contains s && !terminals.contains ("«" ++ s ++ "»") then
+        return acc
+    | .num _ i => if !terminals.contains (toString i) then return acc
+    | .anonymous => pure ()
+    let parts := components n.toString
+    let mut acc := acc
+    let mut suffix := ""
+    for i in [:parts.size] do
+      let part := parts[parts.size - 1 - i]!
+      suffix := if i == 0 then part else part ++ "." ++ suffix
+      if !tails.contains suffix then break
+      if wanted.contains suffix then acc := acc.insert suffix
     return acc) ({} : Vocabulary)
 
 private def pathCost (name : String) (known : Vocabulary) : Nat := Id.run do
@@ -91,12 +130,12 @@ def Score.json (s : Score) : Json := Json.mkObj [
   ("internal_nodes", toJson s.internalNodes), ("synthetic", toJson s.synthetic),
   ("missing", toJson s.missing), ("commands", toJson s.commands)]
 
-private def parseScore (ctx : Parser.InputContext) (env : Environment)
-    (ps : Parser.ModuleParserState) (messages : MessageLog) (known : Vocabulary) : IO Score := do
+private def parseCommands (ctx : Parser.InputContext) (env : Environment)
+    (ps : Parser.ModuleParserState) (messages : MessageLog) : IO (Array Syntax) := do
   let pmctx : Parser.ParserModuleContext := {env, options := {}, currNamespace := .anonymous, openDecls := []}
   let mut ps := ps
   let mut messages := messages
-  let mut score : Score := {}
+  let mut commands := #[]
   repeat
     let (cmd, next, msgs) := Parser.parseCommand ctx pmctx ps messages
     ps := next
@@ -105,8 +144,11 @@ private def parseScore (ctx : Parser.InputContext) (env : Environment)
       let diagnostics ← messages.toList.mapM (fun m => m.data.toString)
       throw (IO.userError (String.intercalate "\n" diagnostics))
     if Parser.isTerminalCommand cmd then break
-    let .ok nextScore := visit known cmd score | throw (IO.userError "unsupported syntax in structural scoring")
-    score := {nextScore with commands := nextScore.commands + 1}
+    commands := commands.push cmd
+  return commands
+
+private def checkedCount (known : Vocabulary) (commands : Array Syntax) : IO Score := do
+  let .ok score := count known commands | throw (IO.userError "unsupported syntax in structural scoring")
   return score
 
 /-- Parse all candidates with the same baseline imports and vocabulary. Only
@@ -121,15 +163,21 @@ unsafe def compareFiles (files : List String) : IO Json := do
   let (env, messages) ← Elab.processHeader header {} messages ctx (mainModule := `StructuralBenchmark)
   if messages.hasErrors then throw (IO.userError "baseline import failure")
   let baseline : HeaderSyntax := header
-  let known := vocabulary env
-  let mut rows := #[]
+  let mut parsed := #[]
+  let mut allCommands := #[]
   for file in files do
     let ctx := Parser.mkInputContext (← IO.FS.readFile file) file
     let (header, ps, messages) ← Parser.parseHeader ctx
     let candidate : HeaderSyntax := header
     unless !messages.hasErrors && candidate.isModule == baseline.isModule && candidate.imports == baseline.imports do
       throw (IO.userError s!"different or invalid import header: {file}")
-    let score ← parseScore ctx env ps messages known
+    let commands ← parseCommands ctx env ps messages
+    parsed := parsed.push (file, commands)
+    allCommands := allCommands ++ commands
+  let known := vocabularyFor env allCommands
+  let mut rows := #[]
+  for (file, commands) in parsed do
+    let score ← checkedCount known commands
     rows := rows.push (Json.mkObj [("file", toJson file), ("score", score.json)])
   return Json.mkObj [("metric", toJson "selector-normalized-lex-v3"),
     ("normalization", toJson "selector-normalized-v2"),
@@ -218,13 +266,16 @@ private def locatePlain (ctx : Parser.InputContext) (env : Environment)
   return some (found.map Option.get!)
 
 private def scoreEdit (file source : String) (baseline : HeaderSyntax) (env : Environment)
-    (before : Score) (known : Vocabulary) : IO (List (String × Json)) := do
+    (original : Array Syntax) : IO (List (String × Json)) := do
   let candidateCtx := Parser.mkInputContext source file
   let (candidateHeader, candidatePs, candidateMessages) ← Parser.parseHeader candidateCtx
   let candidate : HeaderSyntax := candidateHeader
   unless !candidateMessages.hasErrors && candidate.isModule == baseline.isModule && candidate.imports == baseline.imports do
     throw (IO.userError "candidate import header changed")
-  let after ← parseScore candidateCtx env candidatePs candidateMessages known
+  let edited ← parseCommands candidateCtx env candidatePs candidateMessages
+  let known := vocabularyFor env (original ++ edited)
+  let before ← checkedCount known original
+  let after ← checkedCount known edited
   let improved := after.normalized < before.normalized ||
     (after.normalized == before.normalized && after.raw < before.raw)
   return [("status", toJson (if improved then "improving" else "not-improving")),
@@ -255,9 +306,8 @@ unsafe def previewExact (file targetName representativeName : String) : IO Json 
     String.join (info.parameters.toList.map fun a => " " ++ a.toString)
   let source := String.Pos.Raw.extract input ⟨0⟩ start ++ replacement ++
     String.Pos.Raw.extract input stop input.rawEndPos
-  let known := vocabulary env
-  let before ← parseScore ctx env ps messages known
-  let scores ← scoreEdit file source header env before known
+  let original ← parseCommands ctx env ps messages
+  let scores ← scoreEdit file source header env original
   return Json.mkObj (base ++ scores ++ [("startByte", toJson start.byteIdx),
     ("endByte", toJson stop.byteIdx), ("replacement", toJson replacement)])
 
@@ -315,9 +365,8 @@ unsafe def previewHelper (file planFile : String) (part := false) (insertHelper 
     source := source ++ String.Pos.Raw.extract input cursor info.start ++ "(" ++ member.body ++ ")"
     cursor := info.stop
   source := source ++ String.Pos.Raw.extract input cursor input.rawEndPos
-  let known := vocabulary env
-  let before ← parseScore ctx env ps messages known
-  let scores ← scoreEdit file source header env before known
+  let original ← parseCommands ctx env ps messages
+  let scores ← scoreEdit file source header env original
   return Json.mkObj (base ++ scores ++ [("source", toJson source)])
 
 /-- Observe the standard compiler's already-parsed commands. This linter
@@ -328,7 +377,7 @@ def observeCompilation (commands : Array Syntax) : Command.CommandElabM Unit := 
   let name := env.mainModule.toString
   unless !name.isEmpty && name.toList.all (fun c => c != '/' && c != '\\' && c != Char.ofNat 0) do
     throwError "invalid measurement module name"
-  let .ok score := count (vocabulary env true) commands
+  let .ok score := count (vocabularyFor env commands true) commands
     | throwError "unsupported syntax in structural scoring"
   let row := Json.mkObj [("module", toJson name), ("normalization", toJson "selector-normalized-v2"),
     ("score", score.json), ("imports", toJson env.header.imports), ("isModule", toJson env.header.isModule)]

@@ -17,6 +17,10 @@ class GenericIntegration(unittest.TestCase):
     def test_catalog_replay_transaction(self):
         import sqlite3
         from contextlib import closing
+        # CI invokes this file directly, without an installed package or PYTHONPATH.
+        package_source = str(REPO / "packages/lean-verification/src")
+        sys.path.insert(0, package_source)
+        self.addCleanup(sys.path.remove, package_source)
         from lean_verification.catalog_analysis import compare, dependency_identities, snapshot
 
         with TemporaryDirectory() as tmp:
