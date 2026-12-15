@@ -52,6 +52,22 @@ CREATE TABLE IF NOT EXISTS snapshot_binding (
 """
 
 
+METADATA_SCHEMA = """
+CREATE TABLE declaration_metadata (
+  snapshot TEXT NOT NULL, name TEXT NOT NULL, payload TEXT NOT NULL,
+  PRIMARY KEY(snapshot,name),
+  FOREIGN KEY(snapshot,name) REFERENCES declaration(snapshot,name)
+);
+CREATE TABLE recursor_rule_expression (
+  snapshot TEXT NOT NULL, name TEXT NOT NULL, rule_index INTEGER NOT NULL CHECK(rule_index>=0),
+  expression TEXT NOT NULL REFERENCES expression(id),
+  PRIMARY KEY(snapshot,name,rule_index),
+  FOREIGN KEY(snapshot,name) REFERENCES declaration_metadata(snapshot,name)
+);
+CREATE INDEX recursor_rule_users ON recursor_rule_expression(expression,snapshot,name);
+"""
+
+
 def catalog_destination(root, path):
     root, path = Path(root).resolve(), Path(path).resolve()
     if path.is_relative_to(root) and not path.is_relative_to(root / ".lake"):
@@ -99,16 +115,98 @@ def expression_payload(dag):
     return encode(dag)
 
 
-def store_expression(db, key, name, role, dag):
+def intern_expression(db, dag):
     payload = expression_payload(dag)
     identity = hashlib.sha256(payload.encode()).hexdigest()
     db.execute("INSERT INTO expression VALUES (?,?) ON CONFLICT(id) DO NOTHING", (identity, payload))
     if db.execute("SELECT dag FROM expression WHERE id=?", (identity,)).fetchone() != (payload,):
         raise ValueError("Expression identity collision")
-    db.execute("INSERT INTO declaration_expression VALUES (?,?,?,?)", (key, name, role, identity))
+    return identity
+
+
+def store_expression(db, key, name, role, dag):
+    db.execute("INSERT INTO declaration_expression VALUES (?,?,?,?)",
+               (key, name, role, intern_expression(db, dag)))
 
 
 KINDS = {"axiom", "definition", "theorem", "opaque", "quotient", "inductive", "constructor", "recursor"}
+
+
+# Match the variant fields exported by Lean 4.36 ConstantInfo. Type and
+# ordinary value expressions are already stored separately.
+METADATA_FIELDS = {
+    "axiom": {"isUnsafe"},
+    "definition": {"safety", "hints", "all"},
+    "theorem": {"all"},
+    "opaque": {"isUnsafe", "all"},
+    "quotient": {"quotKind"},
+    "inductive": {"numParams", "numIndices", "all", "ctors", "numNested", "isRec", "isUnsafe", "isReflexive"},
+    "constructor": {"induct", "cidx", "numParams", "numFields", "isUnsafe"},
+    "recursor": {"all", "numParams", "numIndices", "numMotives", "numMinors", "k", "isUnsafe", "rules"},
+}
+COMMON_METADATA = {"name", "universeArity", "reducibility"}
+
+
+def natural(value):
+    return type(value) is int and value >= 0
+
+
+def structural_name(value):
+    while isinstance(value, list):
+        if value == ["anonymous"]:
+            return True
+        if len(value) != 3:
+            return False
+        tag, parent, suffix = value
+        if not (tag == "str" and isinstance(suffix, str) or tag == "num" and natural(suffix)):
+            return False
+        value = parent
+    return False
+
+
+def validate_metadata(row):
+    if ("kernelMetadata" in row) != ("ruleExprs" in row):
+        raise ValueError("Incomplete kernel metadata observation")
+    if "kernelMetadata" not in row:
+        return
+    m, rules = row["kernelMetadata"], row["ruleExprs"]
+    if (not isinstance(m, dict) or m.keys() != COMMON_METADATA | METADATA_FIELDS[row["kind"]]
+            or not isinstance(rules, list) or "typeExpr" not in row
+            or not structural_name(m["name"]) or not natural(m["universeArity"])
+            or m["universeArity"] != row["typeExpr"]["universeArity"]
+            or m["reducibility"] not in ("[reducible]", "[semireducible]", "[irreducible]",
+                                         "[implicit_reducible]", "[instance_reducible]")):
+        raise ValueError("Malformed kernel metadata")
+    for field in ("numParams", "numIndices", "numNested", "numFields", "cidx", "numMotives", "numMinors"):
+        if field in m and not natural(m[field]):
+            raise ValueError("Malformed kernel metadata count")
+    for field in ("isUnsafe", "isRec", "isReflexive", "k"):
+        if field in m and type(m[field]) is not bool:
+            raise ValueError("Malformed kernel metadata flag")
+    for field in ("all", "ctors"):
+        if field in m and (not isinstance(m[field], list) or not all(map(structural_name, m[field]))):
+            raise ValueError("Malformed kernel metadata name list")
+    if "induct" in m and not structural_name(m["induct"]):
+        raise ValueError("Malformed constructor parent")
+    if "safety" in m and m["safety"] not in ("safe", "unsafe", "partial"):
+        raise ValueError("Malformed definition safety")
+    if "hints" in m:
+        hints = m["hints"]
+        if not (hints in (["opaque"], ["abbrev"]) or isinstance(hints, list)
+                and len(hints) == 2 and hints[0] == "regular" and natural(hints[1]) and hints[1] < 2**32):
+            raise ValueError("Malformed reducibility hints")
+    if "quotKind" in m and m["quotKind"] not in ("type", "ctor", "lift", "ind"):
+        raise ValueError("Malformed quotient kind")
+    descriptors = m.get("rules", [])
+    if not isinstance(descriptors, list) or len(descriptors) != len(rules):
+        raise ValueError("Incomplete recursor reduction rules")
+    for descriptor, dag in zip(descriptors, rules):
+        if (not isinstance(descriptor, dict) or descriptor.keys() != {"ctor", "nfields"}
+                or not structural_name(descriptor["ctor"]) or not natural(descriptor["nfields"])):
+            raise ValueError("Malformed recursor rule descriptor")
+        expression_payload(dag)
+        if dag["universeArity"] != m["universeArity"]:
+            raise ValueError("Recursor rule universe arity mismatch")
 
 
 def validate_catalog(modules, rows):
@@ -129,6 +227,7 @@ def validate_catalog(modules, rows):
             expression_payload(row["typeExpr"])
             if row["valueExpr"] is not None:
                 expression_payload(row["valueExpr"])
+        validate_metadata(row)
         names.add(row["name"])
     if not names or not modules:
         raise ValueError("Empty declaration catalog")
@@ -156,12 +255,14 @@ def ingest(path, modules, rows, *, source_key, tool_key, binding=None):
         if version == 0:
             if db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone():
                 raise ValueError("Not a declaration database")
-            db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + EXPRESSION_SCHEMA + BINDING_SCHEMA + "\nPRAGMA user_version=3; COMMIT;")
+            db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + EXPRESSION_SCHEMA + BINDING_SCHEMA + METADATA_SCHEMA + "\nPRAGMA user_version=4; COMMIT;")
         elif version == 1:
-            db.executescript("BEGIN IMMEDIATE;\n" + EXPRESSION_SCHEMA + BINDING_SCHEMA + "\nPRAGMA user_version=3; COMMIT;")
+            db.executescript("BEGIN IMMEDIATE;\n" + EXPRESSION_SCHEMA + BINDING_SCHEMA + METADATA_SCHEMA + "\nPRAGMA user_version=4; COMMIT;")
         elif version == 2:
-            db.executescript("BEGIN IMMEDIATE;\n" + BINDING_SCHEMA + "\nPRAGMA user_version=3; COMMIT;")
-        elif version != 3:
+            db.executescript("BEGIN IMMEDIATE;\n" + BINDING_SCHEMA + METADATA_SCHEMA + "\nPRAGMA user_version=4; COMMIT;")
+        elif version == 3:
+            db.executescript("BEGIN IMMEDIATE;\n" + METADATA_SCHEMA + "\nPRAGMA user_version=4; COMMIT;")
+        elif version != 4:
             raise ValueError("Unsupported declaration database schema")
         db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT 1 FROM snapshot WHERE id=?", (key,)).fetchone():
@@ -180,6 +281,12 @@ def ingest(path, modules, rows, *, source_key, tool_key, binding=None):
                 store_expression(db, key, row["name"], "type", row["typeExpr"])
                 if row["valueExpr"] is not None:
                     store_expression(db, key, row["name"], "value", row["valueExpr"])
+            if "kernelMetadata" in row:
+                db.execute("INSERT INTO declaration_metadata VALUES (?,?,?)",
+                           (key, row["name"], encode(row["kernelMetadata"])))
+                for i, dag in enumerate(row["ruleExprs"]):
+                    db.execute("INSERT INTO recursor_rule_expression VALUES (?,?,?,?)",
+                               (key, row["name"], i, intern_expression(db, dag)))
     return key
 
 
