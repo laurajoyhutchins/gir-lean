@@ -100,9 +100,12 @@ class CatalogBindingTests(unittest.TestCase):
 
     def test_binding_migration_and_external_propagation(self):
         path = self.root / "catalog.sqlite"
-        def save(binding=None):
-            return ingest(path, ["M.N"], self.rows, source_key="s", tool_key="t", binding=binding)
-        legacy = save()
+        def save(binding=None, rows=None):
+            return ingest(path, ["M.N"], self.rows if rows is None else rows,
+                          source_key="s", tool_key="t", binding=binding)
+        legacy_rows = [{k: v for k, v in row.items() if k not in {"kernelMetadata", "ruleExprs"}}
+                       for row in self.rows]
+        legacy = save(rows=legacy_rows)
         with closing(sqlite3.connect(path)) as db, db:
             db.execute("DROP TABLE recursor_rule_expression")
             db.execute("DROP TABLE declaration_metadata")
@@ -112,7 +115,7 @@ class CatalogBindingTests(unittest.TestCase):
         with patch("lean_verification.inspection.collect", return_value=self.rows):
             _, binding = self.observe()
         first = save(binding)
-        self.assertEqual(save(), legacy)
+        self.assertEqual(save(rows=legacy_rows), legacy)
         self.assertEqual(save(binding), first)
         self.assertNotEqual(first, legacy)
         second = save(dict(binding, external_preparation=digest("changed")))
@@ -121,6 +124,8 @@ class CatalogBindingTests(unittest.TestCase):
             self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (4,))
             self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
             self.assertIsNone(snapshot(db, legacy)["replay_binding"])
+            self.assertEqual(dependency_identities(db, legacy)["declarations"]["Independent"]["coverage_gaps"],
+                             ["missing_kernel_metadata"])
             self.assertEqual(snapshot(db, first)["replay_binding"], binding)
             a = dependency_identities(db, first)
             self.assertEqual(a["declarations"]["B"]["coverage_gaps"], ["external_module_context_only"])
@@ -130,6 +135,30 @@ class CatalogBindingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Malformed replay catalog binding"):
             save(dict(binding, module_keys={}))
 
+
+    def test_migrate_bound_snapshot_without_metadata(self):
+        path = self.root / "catalog.sqlite"
+        with patch("lean_verification.inspection.collect", return_value=self.rows):
+            _, binding = self.observe()
+        legacy_rows = [{k: v for k, v in row.items() if k not in {"kernelMetadata", "ruleExprs"}}
+                       for row in self.rows]
+        def save(rows):
+            return ingest(path, ["M.N"], rows, source_key="s", tool_key="t", binding=binding)
+        legacy = save(legacy_rows)
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("DROP TABLE recursor_rule_expression")
+            db.execute("DROP TABLE declaration_metadata")
+            db.execute("PRAGMA user_version=3")
+        fresh = save(self.rows)
+        self.assertNotEqual(fresh, legacy)
+        self.assertEqual(save(legacy_rows), legacy)
+        with closing(sqlite3.connect(path)) as db:
+            self.assertEqual(snapshot(db, legacy)["replay_binding"], binding)
+            self.assertEqual(db.execute("SELECT count(*) FROM declaration_metadata WHERE snapshot=?", (legacy,)).fetchone(), (0,))
+            self.assertEqual(db.execute("SELECT count(*) FROM declaration_metadata WHERE snapshot=?", (fresh,)).fetchone(), (3,))
+            self.assertEqual(compare(db, legacy, fresh)["changed"],
+                             {r["name"]: ["kernel_metadata_coverage"] for r in self.rows})
+            self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
 
 if __name__ == "__main__":
     unittest.main()
