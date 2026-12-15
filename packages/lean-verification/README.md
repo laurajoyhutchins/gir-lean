@@ -481,9 +481,8 @@ dependencies rather than guessing about their ordering.
 Helper previews now appear in the common `sourceDescent` report and can
 participate in the same incremental qualification and adoption loop as exact
 aliases. `--preview-helpers` alone enables helper-only descent; combining both
-preview options enables mixed descent. Cross-module source insertion and multi-file qualification, implicit
-binders, universe-polymorphic source insertion, auxiliary declaration changes,
-and richer source scopes remain future work. The full production GIR replay
+preview options enables mixed descent. Implicit binders, universe-polymorphic source insertion, auxiliary declaration
+changes, and richer source scopes remain future work. The full production GIR replay
 integration still requires end-to-end qualification. The current implementation
 does not establish a source-level global optimum or resource improvement.
 
@@ -509,12 +508,38 @@ modules in the union of the reverse dependency closures of the host and
 members, then by preference for a member module and deterministic name
 order. The selected host's entire affected closure is reported.
 
-These are advisory graph-feasible placements, not multi-file source
-edits. Reachability does not certify public re-export or lexical
-visibility under Lean's module system; actual insertion, elaboration,
-and compiled semantic comparison are still required. Cross-library
-placement, import-changing placement and automatic adoption of
-cross-module plans are deliberately excluded. No placement row enters
-the adoptable candidate stream. The helper preview limit also bounds the
-number of cross-module placement reports; the report includes the total
-eligible group count.
+Placement rows remain advisory; the helper preview driver attempts a
+source bundle for each graph-feasible placement. Reachability does not
+certify public re-export or lexical visibility. The native parser inserts
+a rooted helper declaration before the host's first member, or appends
+it in a host without members, and replaces each original member's body.
+Both variants compile in dependency order, including affected intermediate
+modules imported by the edited modules. Actual compiled comparison is
+required. Cross-library placement, host-local ordering requirements and
+import-changing placement remain excluded.
+
+A successful preview is a `helper-bundle` row in the common
+`sourceDescent` pool. It contains an atomic collection of tracked source
+edits with original/candidate hashes, per-module scores and their sum.
+The ordinary transaction validates all edits before writing any file,
+commits exactly those files in the detached worktree, and verifies every
+committed byte. The shared replay observation retains hash-bound baseline
+objects for the intersection of the edited modules' prerequisite and
+reverse-dependent closures. This includes intermediate importers, even
+when their source is unchanged. The generalized helper round-trip checker
+compares the retained declarations, requires the same imports and
+ownership, checks the new helper and each replacement in the baseline
+kernel environment, and rejects added axioms or unrelated declaration
+changes. Regular reducibility heights may be recomputed by compilation;
+the reducibility category is retained. Unedited dependency identities
+at the retained boundary and the external environment must remain fixed.
+Both source variants are rescored with the baseline import vocabulary so
+the newly visible helper cannot change the scoring dictionary.
+
+All ordinary downstream qualification checks still run. The semantic
+comparison is restricted to the retained module set and named
+specializations, not arbitrary downstream elaborator metadata or runtime
+resource certificates. The bundle can compete with exact aliases and
+same-module helpers using the same score and adoption gate. The helper
+budget separately bounds same-module previews and cross-module placement
+reports; failed or non-improving bundles never enter qualification.
