@@ -722,8 +722,8 @@ proof of refinement or native execution equivalence. Equal function
 fingerprints do not imply equal transitive execution: callees, dynamic
 applications, foreign implementations, initialization, native lowering,
 compiler context and runtime state matter. The existing logical and
-compiler-attribute dependency identities are unchanged; the IR comparison
-does not yet compute transitive IR impact. No new qualification receipts
+compiler-attribute dependency identities are unchanged; the IR comparison additionally reports transitive named-target changes as
+described below. No new qualification receipts
 are issued. Standalone catalog observations do not pretend to have
 qualification-bound IR. GIR-scale export costs remain unmeasured.
 
@@ -731,3 +731,35 @@ The imported statement-inventory regression exercises both artifact
 formats, generated boxed wrappers, a real changed IR body, sensitivity to a
 reference-count operand omitted by the pretty-printer, and rejection of
 missing IR input coverage.
+
+### Transitive executable identities
+
+`catalog --identities SNAPSHOT` now includes an `executable_identities`
+report whenever its binding contains a lowered IR index. The existing
+`--compare OLD NEW` report distinguishes direct symbol changes from
+`transitive_identity_changes` and reports affected exact-linked kernel
+declarations in the old and new snapshots, including added/removed links.
+
+Use the same dependency-component fingerprint fold for declarations and IR,
+preserving the previous declaration hash encoding. Resolve named IR targets
+by structural Lean name across selected modules, including generated
+helpers and boxed wrappers. Recursion is handled as one strongly connected
+component. An absent target is an explicit boundary; ambiguous providers
+are never chosen arbitrarily and all observed candidates contribute
+conservatively. Foreign implementations and unresolved targets carry
+coverage gaps which propagate to transitive users. Tool context is included
+for all symbols and the existing external preparation/root context for
+foreign and boundary observations. Artifact-only changes remain separately
+reported rather than being attributed to every symbol in a module.
+
+These are transitive identities of the *observed named-target graph*
+(including partial applications), not a complete runtime call graph.
+Dynamic application targets, initialization effects, native lowering and
+runtime semantics, and source origins of generated symbols remain outside
+coverage. External context is coarse and is not proof of an external
+function body. Equal identities do not authorize certificate reuse.
+No new database schema, stored IR copy, or receipt authority is introduced.
+
+Targeted graph regressions: `PYTHONPATH=packages/lean-verification/src python scripts/test_lowered_ir.py`.
+The existing imported two-format IR fixture also checks propagation from
+one changed function through its caller and both boxed wrappers.
