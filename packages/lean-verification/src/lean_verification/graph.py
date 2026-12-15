@@ -97,3 +97,35 @@ def dependency_components(graph):
     for node, deps in graph.items():
         condensed[owner[node]].update(owner[d] for d in deps if owner[d] != owner[node])
     return [tuple(sorted(components[c])) for c in topological_order(condensed)]
+
+
+def dependency_fingerprints(graph, observations, *, context, domain, digest):
+    """Fold observed payloads and coverage gaps over prerequisite components.
+
+    Keys must be sortable and JSON-serializable. The caller supplies the
+    domain and digest to preserve the identity encoding of its observations.
+    """
+    if graph.keys() != observations.keys():
+        raise ValueError("Incomplete dependency observations")
+    identities = {}
+    for members in dependency_components(graph):
+        member_set = set(members)
+        payload, flags = [], set()
+        for n in members:
+            local, gaps = observations[n]
+            flags.update(gaps)
+            deps = []
+            for d in sorted(graph[n]):
+                if d in member_set:
+                    deps.append([d, "internal"])
+                else:
+                    dep = identities[d]
+                    deps.append([d, dep["identity"]])
+                    flags.update(dep["coverage_gaps"])
+            payload.append([local, deps])
+        component = digest([domain + "-component", 1, context, payload])
+        gaps = sorted(flags)
+        for n in members:
+            identities[n] = {"identity": digest([domain, 1, component, n]),
+                             "component": component, "coverage_gaps": gaps}
+    return identities
