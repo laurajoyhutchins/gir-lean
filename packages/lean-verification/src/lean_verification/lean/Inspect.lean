@@ -100,7 +100,7 @@ private def declarationKind : ConstantInfo → String
 
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 4096 in
-def auditStatements (modules : Array Name) (withRefs := false) : CommandElabM Unit := do
+def auditCatalog (modules : Array Name) : CommandElabM Unit := do
   let env ← getEnv
   let names := catalog modules env
   if names.isEmpty then
@@ -109,16 +109,14 @@ def auditStatements (modules : Array Name) (withRefs := false) : CommandElabM Un
     let some c := env.find? n | throwError m!"Missing declaration: {n}"
     let some m := owner env n | throwError m!"Missing owner: {n}"
     let typ ← liftTermElabM do Meta.ppExpr c.type
-    let fields := [
+    let row := Json.mkObj [
       ("module", toJson m.toString),
       ("name", toJson n.toString),
       ("kind", toJson (declarationKind c)),
       ("privateName", toJson (n.toString.startsWith "_private.")),
-      ("type", toJson typ.pretty)]
-    let fields := if withRefs then
-      fields ++ [("references", toJson (((refs c).qsort Name.lt).map Name.toString))]
-    else fields
-    IO.println (Json.mkObj fields).compress
+      ("type", toJson typ.pretty),
+      ("references", toJson (((refs c).qsort Name.lt).map Name.toString))]
+    IO.println row.compress
 
 /-! Schema 3 traverses external declarations as well as local declarations.
     Memoized adjacency is shared across roots, not across environments. -/
