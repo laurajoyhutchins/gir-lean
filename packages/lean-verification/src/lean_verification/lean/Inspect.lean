@@ -33,6 +33,7 @@ private def refs (c : ConstantInfo) : Array Name := Id.run do
   | .inductInfo v => ds := ds ++ v.ctors.toArray ++ v.all.toArray
   | .ctorInfo v => ds := ds.push v.induct
   | .recInfo v =>
+    ds := ds ++ v.all.toArray
     for rule in v.rules do
       ds := ds.push rule.ctor
       ds := ds ++ rule.rhs.getUsedConstants
