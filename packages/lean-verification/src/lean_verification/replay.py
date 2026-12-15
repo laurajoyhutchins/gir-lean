@@ -369,8 +369,8 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
     args = parser.parse_args(argv)
     descent_request = None
     if args.descent_discovery:
-        request, destination = (p.resolve() for p in args.descent_discovery)
-        if any(p.is_relative_to(root.resolve()) for p in (request, destination)) or destination.exists():
+        request, descent_destination = (p.resolve() for p in args.descent_discovery)
+        if any(p.is_relative_to(root.resolve()) for p in (request, descent_destination)) or descent_destination.exists():
             parser.error("descent discovery needs an external request and new external output")
         descent_request = json.loads(request.read_text(encoding="utf-8"))
         if (not isinstance(descent_request, dict) or set(descent_request) != {"modules", "limit"}
@@ -732,6 +732,7 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             alias_observation = {
                 **alias, "target": target, "representative": representative,
                 "sourceSha256": manifest.files[source_path],
+                "sourceKey": manifest.source_key,
                 "moduleKey": keys[module], "representativeKey": keys[representative_module],
                 "dependencyKeys": {d: keys[d] for d in graph[module]},
                 "sourceScore": score_source(root, env, modules[module].path),
@@ -815,7 +816,7 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                 json.dump(structural_report, stream, indent=2)
                 stream.write("\n")
         if descent_report is not None:
-            with destination.open("x", encoding="utf-8") as stream:
+            with descent_destination.open("x", encoding="utf-8") as stream:
                 json.dump(descent_report, stream, indent=2)
                 stream.write("\n")
         if alias_observation is not None:
