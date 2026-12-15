@@ -1,6 +1,6 @@
 """Read-only structural observations of stored Lean expression DAGs."""
 import json
-from .declaration_store import closure_many
+from .declaration_store import closure_many, validate_binding
 
 # Each node is a tagged array. Only these positions are expression edges;
 # universe levels and names are payloads, not expression nodes.
@@ -42,7 +42,14 @@ def snapshot(db, key):
     if row is None:
         raise ValueError("Unknown declaration snapshot: " + key)
     modules = [r[0] for r in db.execute("SELECT name FROM module WHERE snapshot=? ORDER BY name", (key,))]
-    return {"id": key, "source_key": row[0], "tool_key": row[1], "modules": modules}
+    binding = None
+    if db.execute("PRAGMA user_version").fetchone()[0] >= 3:
+        record = db.execute("SELECT binding FROM snapshot_binding WHERE snapshot=?", (key,)).fetchone()
+        if record is not None:
+            binding = json.loads(record[0])
+            validate_binding(modules, binding)
+    return {"id": key, "source_key": row[0], "tool_key": row[1], "modules": modules,
+            "replay_binding": binding}
 
 
 def declarations(db, key):
@@ -188,6 +195,9 @@ def _dependency_identities(meta, rows, edges, boundary):
     if any(graph[n] for n in boundary):
         raise ValueError("Unexpected outgoing edges for external boundary")
     identities = {}
+    binding = meta["replay_binding"]
+    external_context = (None if binding is None else
+                        digest([binding["external_preparation"], binding["external_root_keys"]]))
     for members in dependency_components(graph):
         member_set = set(members)
         payload = []
@@ -195,7 +205,11 @@ def _dependency_identities(meta, rows, edges, boundary):
         for n in members:
             if n in boundary:
                 local = ["external-boundary", n]
-                flags.add("unobserved_external")
+                if external_context is not None:
+                    local.append(external_context)
+                    flags.add("external_module_context_only")
+                else:
+                    flags.add("unobserved_external")
             else:
                 row = rows[n]
                 t, v = row["type_expression"], row["value_expression"]
@@ -223,7 +237,8 @@ def _dependency_identities(meta, rows, edges, boundary):
                              "component": component, "coverage_gaps": gaps}
     return {"snapshot": meta, "advisory": True, "qualification_evidence": False,
             "identity_scope": "observed-declaration-graph",
-            "unobserved_metadata": ["reducibility", "compiler_attributes", "source_object_correspondence"],
+            "unobserved_metadata": ["reducibility", "compiler_attributes",
+                                    "independent_source_object_correspondence"],
             "component_count": len({r["component"] for r in identities.values()}),
             "declarations": {n: identities[n] for n in sorted(rows)},
             "external_boundary": {n: identities[n] for n in sorted(boundary)}}
