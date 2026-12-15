@@ -502,3 +502,31 @@ not infer mathematical equivalence, safe reuse, or independence from the
 absence of a reported change. Reports open the database read-only.
 
 Targeted tests: `PYTHONPATH=packages/lean-verification/src python scripts/test_catalog_analysis.py`.
+
+### Indexed anti-unification discovery
+
+After observing the compiled project with `lean-verify catalog --out DB`,
+reuse its expression and reverse-reference indexes:
+
+```sh
+lean-verify consolidation --catalog DB --snapshot SNAPSHOT --propose
+```
+
+The same captured source/tool identities and module scope are required.
+SQLite selects eligible definitions and theorems belonging to repeated
+strict normalized type identities and counts their direct users. The existing
+Lean discovery pass resolves these names in the imported environment,
+retaining the full local-name scope for shape normalization, then runs the
+same exact/shape/application grouping and kernel proposal checker on the
+selected declarations. No separate anti-unifier or expression decoder is
+introduced. The database is opened read-only; candidate names cross the
+process boundary as data, not interpolated source.
+
+This is a deliberately incomplete filter: types that differ under strict
+identity but match after abstraction of local constants or under Lean's
+coarser expression equality may be missed. The report marks
+`discoveryComplete: false` and identifies snapshot-derived user counts.
+Omit `--catalog` and `--snapshot` for the unrestricted discovery pass.
+Neither path proves source-to-object correspondence or safe source
+replacement; actual replacements still require qualification. No full-GIR
+performance gain is claimed.
