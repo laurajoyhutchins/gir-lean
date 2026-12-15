@@ -14,22 +14,19 @@ def main():
         import json
         from .input_manifest import InputManifest
         from .inspection import discover
+        from .descent import add_arguments, check_arguments, attach_report
         options = argparse.ArgumentParser(prog="lean-verify consolidation")
         options.add_argument("--out", type=Path)
         options.add_argument("--propose", action="store_true")
-        options.add_argument("--preview-exact", type=int, metavar="LIMIT",
-                             help="Preview and locally compile up to LIMIT checked exact aliases")
+        add_arguments(options)
         parsed = options.parse_args(rest)
-        if parsed.preview_exact is not None and (not parsed.propose or parsed.preview_exact <= 0):
-            options.error("--preview-exact requires --propose and a positive limit")
+        check_arguments(options, parsed)
         root = args.root.resolve()
         manifest = InputManifest.capture(root)
-        project = GenericAdapter(root).project(manifest)
+        adapter = GenericAdapter(root)
+        project = adapter.project(manifest)
         report = discover(root, project.qualification_modules(), propose=parsed.propose)
-        if parsed.preview_exact is not None:
-            from .descent import previews
-            report["sourceDescent"] = previews(root, project, report, parsed.preview_exact)
-        manifest.validate_current()
+        attach_report(root, project, report, parsed, manifest, evidence_from=adapter.cache)
         output = json.dumps(report, indent=2) + "\n"
         if parsed.out:
             parsed.out.write_text(output, encoding="utf-8")
