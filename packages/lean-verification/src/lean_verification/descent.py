@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from .baseline_pool import compile_baseline
 from .inspection import NAME
 from .resources import lean_command
 from .scoring_session import evaluate_jobs, score_reply
@@ -78,8 +79,11 @@ def compile_variant(root, env, scratch, module, source):
         raise ValueError("missing compiled candidate")
 
 
-def _compile(root, env, scratch, module, source, target, representative):
-    compile_variant(root, env, scratch, module, source)
+def _compile(root, env, scratch, module, source, target, representative, *, baseline=None):
+    if baseline is None:
+        compile_variant(root, env, scratch, module, source)
+    else:
+        compile_baseline(baseline, compile_variant, root, env, scratch, module, source)
     probe_env = dict(env, LEAN_PATH=os.pathsep.join([str(scratch), env.get("LEAN_PATH", "")]))
     return check_alias(root, probe_env, scratch / "probe", module.name, target, representative)["axioms"]
 
@@ -124,7 +128,8 @@ def _exact_job(root, module, source, target, representative, *, search_path):
                           replacement=replacement, candidateSha256=hashlib.sha256(edited).hexdigest())
             if not new < old:
                 return {**result, "status": "not-improving"}
-            old_axioms = _compile(root, env, scratch / "before", module, source, target, representative)
+            old_axioms = _compile(root, env, scratch / "before", module, source, target, representative,
+                                  baseline=replies)
             new_axioms = _compile(root, env, scratch / "after", module, edited, target, representative)
             if not set(new_axioms) <= set(old_axioms):
                 raise ValueError("replacement adds axiom dependencies")
