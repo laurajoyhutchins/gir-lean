@@ -441,8 +441,37 @@ external axiom and acceptance checks remain native and are not replaced by
 SQLite boundary stubs.
 
 This is an initial projection, not a replacement for the Lean environment.
-No expression bodies, semantic equivalence claims or structural-score
-migrations are included yet.
+The catalog command additionally records normalized expression DAGs for types
+and available values. Normalization strips binder names and expression
+metadata and aligns universe parameters by position; binder annotations,
+let dependency flags, constant names, literals and universe structure are
+retained. A single normalization implementation also serves consolidation's
+exact and local-constant shape candidates. Candidate grouping still uses
+Lean's existing coarser expression equality and its original theorem/body
+policy; it is not a substitutability proof.
+
+`expression` stores one SHA-256-addressed canonical DAG per distinct payload;
+`declaration_expression` links types and available values across snapshots.
+An existing catalog migrates transactionally without filling in unobserved
+historical identities. Missing value links (e.g. axioms and inductives)
+do not stand for empty expressions. Generated declaration metadata,
+recursor rules, reducibility, compiler attributes and transitive changes in
+referenced declarations are not captured by these expression identities.
+Do not use them to authorize reuse or prove semantic equivalence.
+
+Example: find declarations with the same observed type expression in one
+snapshot without comparing pretty-printed statements:
+
+```sql
+SELECT expression, count(*) AS declarations
+FROM declaration_expression
+WHERE snapshot = :snapshot AND role = 'type'
+GROUP BY expression HAVING count(*) > 1;
+```
+
+The fresh classification check uses the lightweight projection of the same
+catalog (no body encoding). Full-project expression export performance and
+structural-score migration remain unqualified.
 
 Local storage tests: `PYTHONPATH=packages/lean-verification/src python scripts/test_declaration_store.py`.
 The existing statement-inventory fixture also exercises the compiled exporter.
