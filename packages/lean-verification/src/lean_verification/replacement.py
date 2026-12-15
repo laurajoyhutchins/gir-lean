@@ -174,8 +174,6 @@ def validate_bundle_pair(candidate, before, after):
                 or not isinstance(obs.get("dependencyKeys"), dict)
                 or not isinstance(obs.get("externalEnvironment"), str)):
             raise ValueError("bundle observation does not bind source edits")
-    if _rank(after["sourceScore"]) >= _rank(before["sourceScore"]):
-        raise ValueError("bundle does not strictly improve the qualified structural score")
     for key in ("retainedModules", "dependencyKeys", "externalEnvironment"):
         if before[key] != after[key]:
             raise ValueError("bundle qualification environment changed: " + key)
@@ -187,6 +185,9 @@ def validate_bundle_pair(candidate, before, after):
     if (not isinstance(before.get("baselineObjects"), dict) or not before["baselineObjects"]
             or after.get("baselineModuleKeys") != before["moduleKeys"] or after.get("comparison") != expected):
         raise ValueError("missing qualified bundle round-trip comparison")
+    if _rank(after["sourceScore"]) >= _rank(before["sourceScore"]):
+        from .descent_transaction import CandidateRejected
+        raise CandidateRejected("bundle does not strictly improve the qualified structural score")
 
 
 def observe(root, env, out, modules, graph, keys, manifest, external_key, cache, request, destination):
