@@ -6,18 +6,20 @@ source validators. Unknown tests must be classified explicitly before caching.
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
+import os
 import subprocess
 import sys
 
-from . import boundaries, vendor
+from . import _ENGINE, boundaries, vendor
 from lean_verification.replay_cache import digest
 from .input_manifest import InputManifest, source_paths, hashes
 
 STATIC_TESTS = ("test_certificates.py", "test_config.py", "test_config_snapshot.py", "test_toolchain.py", "test_metadata.py", "test_resources.py", "test_telemetry.py", "test_telemetry_archive.py", "test_project.py", "test_replay.py", "test_focused_targets.py",
                 "test_acceptance_closure.py", "test_lean_quality.py",
                 "test_live_verification.py", "test_obligations.py",
-                "test_preflight.py", "test_external_preparation.py", "test_external_graph.py")
-INSPECTOR_TESTS = ("test_structural_score.py", "test_declaration_closure.py", "test_statement_inventory.py",
+                "test_preflight.py", "test_external_preparation.py", "test_external_graph.py",
+                "test_descent_transaction.py", "test_descent_loop.py")
+INSPECTOR_TESTS = ("test_structural_score.py", "test_helper_descent.py", "test_replacement_descent.py", "test_helper_placement.py", "test_bundle_descent.py", "test_declaration_closure.py", "test_statement_inventory.py",
                    "test_complexity_profile.py")
 
 
@@ -31,10 +33,14 @@ def capture(check):
 
 
 def run_test(root, name):
+    env = os.environ.copy()
+    inherited = env.get("PYTHONPATH")
+    env["PYTHONPATH"] = str(_ENGINE) + (os.pathsep + inherited if inherited else "")
     result = subprocess.run([sys.executable, str(root / "scripts" / name)],
-                            cwd=root, check=True, stdout=subprocess.PIPE,
+                            cwd=root, env=env, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True)
     print(result.stdout, end="", flush=True)
+    result.check_returncode()
     return result.stdout
 
 

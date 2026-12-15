@@ -44,6 +44,8 @@ or auxiliary candidates. Private does not imply dispensable. The JSON also
 records blueprint environments, labels, linked Lean names and manuscript
 uses annotations; these are not the Lean dependency graph.
 
+Hosted targeted checks validate reviewed roles in affected compiled modules using the same Lake build as mathematical verification. Full and incremental qualification validate all reviewed roles against the replay environment as part of the declaration-link obligation. There is no independent inventory build or Python-only source classification workflow.
+
 The checker requires current compiled modules. It does not check freshness
 of those modules itself, prove executability, or grant kernel qualification.
 Use the established build and qualification commands for those guarantees.

@@ -48,7 +48,8 @@ def render(mode, imports, modules, roots=(), template=TEMPLATE, *, propose=False
     if mode == "consolidation":
         # Reuse the typed core and declaration adapter in the scratch inspector.
         for name, dependency in (("AntiUnify.lean", "Lean"),
-                                 ("DeclarationProposal.lean", "AntiUnify")):
+                                 ("DeclarationProposal.lean", "AntiUnify"),
+                                 ("ApplicationClusters.lean", "Lean")):
             first, sep, rest = template.with_name(name).read_text(encoding="utf-8").partition("\n")
             if not sep or first != f"import {dependency}":
                 raise ValueError("Unexpected optimizer module header: " + name)
@@ -111,7 +112,7 @@ def _validate_field_demand(value):
             validate_summary(summary)
 
 
-def discover(root, modules, *, propose=False, targets=(), mode="consolidation"):
+def discover(root, modules, *, propose=False, targets=(), mode="consolidation", env=None):
     """Run an advisory pass on already compiled project modules."""
     import json
     import subprocess
@@ -125,8 +126,8 @@ def discover(root, modules, *, propose=False, targets=(), mode="consolidation"):
     with tempfile.TemporaryDirectory(prefix="lean-discovery-") as tmp:
         entry = Path(tmp) / "Discover.lean"
         entry.write_text(render(mode, selected, selected, propose=propose, targets=target_modules), encoding="utf-8")
-        result = subprocess.run([*lean_command(lake_env=True), str(entry)],
-                                cwd=root, text=True, stdout=subprocess.PIPE,
+        result = subprocess.run([*lean_command(lake_env=env is None), str(entry)],
+                                cwd=root, env=env, text=True, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE)
         if result.returncode:
             raise RuntimeError(result.stdout + result.stderr)
@@ -160,13 +161,15 @@ def discover(root, modules, *, propose=False, targets=(), mode="consolidation"):
             or header.get("modules") != selected or header.get("propose") != propose):
         raise ValueError("Invalid consolidation scope")
     for category, count in (("structural-match", "exactGroups"),
-                            ("local-constant-shape", "shapeGroups")):
+                            ("local-constant-shape", "shapeGroups"),
+                            ("typed-application", "applicationGroups")):
         if sum(g.get("kind") == category for g in groups) != header[count]:
             raise ValueError("Incomplete consolidation report")
     for group in groups:
         members = group.get("members", [])
-        if (group.get("kind") not in {"structural-match", "local-constant-shape"}
+        if (group.get("kind") not in {"structural-match", "local-constant-shape", "typed-application"}
                 or len(members) < 2
+                or (group.get("kind") == "typed-application" and len(members) > 8)
                 or len({m["name"] for m in members}) != len(members)
                 or any(m["module"] not in selected for m in members)):
             raise ValueError("Malformed consolidation group")

@@ -24,7 +24,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("static", "scope", "targets", "mathlib-roots",
                         "dependency-cache", "fixtures", "replay", "offline",
-                        "build", "focused", "incremental", "full", "axioms", "inspector-test", "vendor", "boundaries", "reports", "consolidation", "watch", "status", "explain"))
+                        "build", "focused", "incremental", "full", "axioms", "inspector-test", "vendor", "boundaries", "reports", "consolidation", "watch", "status", "explain", "workspace"))
     args, rest = parser.parse_known_args()
     sys.argv[1:] = rest
     commands = {"scope": policy.main, "targets": focused.main,
@@ -40,19 +40,36 @@ def main():
         if rest:
             parser.error("static accepts no arguments")
         static()
+    elif args.command == "workspace":
+        if rest:
+            parser.error("workspace accepts no arguments")
+        from girtools.gir_adapter import GIRAdapter
+        from girtools.input_manifest import InputManifest
+        adapter = GIRAdapter()
+        resolved = adapter.project(InputManifest.capture(project.ROOT))
+        print(f"Resolved {len(resolved.modules)} Lake modules; targets: "
+              + ", ".join(adapter.targets()))
     elif args.command == "consolidation":
         import json
         from lean_verification.inspection import discover
+        from lean_verification.descent import add_arguments, check_arguments, attach_report
+        from girtools.gir_adapter import GIRAdapter
+        from girtools.input_manifest import InputManifest
         options = argparse.ArgumentParser(prog="verify.py consolidation")
         options.add_argument("--out", type=Path)
         options.add_argument("--all-registered", action="store_true")
         options.add_argument("--propose", action="store_true")
+        add_arguments(options)
         parsed = options.parse_args(rest)
-        p = project.Project()
+        check_arguments(options, parsed)
+        adapter = GIRAdapter()
+        manifest = InputManifest.capture(project.ROOT)
+        p = adapter.project(manifest)
         modules = p.qualification_modules()
         selected = [name for name, mod in modules.items()
                     if parsed.all_registered or mod.owner == "GIR"]
         report = discover(project.ROOT, selected, propose=parsed.propose)
+        attach_report(project.ROOT, p, report, parsed, manifest, evidence_from=adapter.cache, gir=True)
         output = json.dumps({**inspection.revision_metadata(), **report}, indent=2) + "\n"
         if parsed.out:
             parsed.out.write_text(output, encoding="utf-8")

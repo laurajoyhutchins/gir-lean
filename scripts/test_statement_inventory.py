@@ -95,6 +95,9 @@ def wrapLeft (n : Nat) := first n
 def commonLeft (n : Nat) := Nat.add (first n) 17
 theorem firstProof (n : Nat) : n = n := rfl
 def polyFirst.{u} (α : Type u) (a : α) := a
+def sameModule (x : Nat) := x + 1
+axiom extraAssumption : True ∧ True
+theorem assumedAnd : True ∧ True := extraAssumption
 """,
                 "Second": """import First
 def second (x : Nat) := x + 1
@@ -103,6 +106,7 @@ def wrapRight (x : Nat) := second x
 def commonRight (x : Nat) := Nat.add (second x) 17
 theorem secondProof (x : Nat) : x = x := Eq.refl x
 def polySecond.{v} (β : Type v) (b : β) := b
+theorem provedAnd : True ∧ True := ⟨trivial, trivial⟩
 """,
             }
             env = dict(os.environ, LEAN_PATH=str(root))
@@ -146,6 +150,18 @@ def polySecond.{v} (β : Type v) (b : β) := b
             proposed = collect()
             self.assertTrue(proposed[0]["propose"])
             self.assertEqual(proposed, collect())
+            replacements = {r["target"]: r for g in proposed[1:]
+                            if g["kind"] == "structural-match"
+                            for r in g["proposal"]["replacements"]}
+            for target, representative in (("second", "first"),
+                                           ("secondProof", "firstProof"),
+                                           ("polySecond", "polyFirst")):
+                self.assertEqual(replacements[target]["status"], "kernel-checked")
+                self.assertEqual(replacements[target]["replacement"], representative)
+            self.assertEqual(replacements["sameModule"]["status"], "not-verified")
+            self.assertIn("same-module", replacements["sameModule"]["reason"])
+            self.assertEqual(replacements["provedAnd"]["status"], "not-verified")
+            self.assertIn("axiom", replacements["provedAnd"]["reason"])
             def proposal_for(*members):
                 return next(g["proposal"] for g in proposed[1:]
                             if g["kind"] == "local-constant-shape"
@@ -156,6 +172,85 @@ def polySecond.{v} (β : Type v) (b : β) := b
             self.assertEqual(proposal_for("wrapLeft", "wrapRight")["status"],
                              "not-verified")
             self.assertNotIn("estimatedBodyNodeSavings", accepted)
+
+    def test_typed_application_clustering(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first = """def alpha (n : Nat) := Nat.add (Nat.succ n) 17
+def cycleA (n : Nat) := Nat.mul n 2
+def via (n : Nat) := cycleA n
+def polyA.{u} (α : Type u) (a b : α) : List α := [a,a,b]
+"""
+            second = """import First
+def beta (n : Nat) := Nat.add (Nat.succ n) 23
+def cycleB (n : Nat) := Nat.mul (via n) 3
+def polyB.{v} (α : Type v) (a b : α) : List α := [a,b,b]
+""" + "".join(f"def bulk{i:02} (n : Nat) := Nat.sub n {i}\n" for i in range(10))
+            env = dict(os.environ, LEAN_PATH=str(root))
+            for module, source in (("First", first), ("Second", second)):
+                (root / (module + ".lean")).write_text(source, encoding="utf-8")
+                subprocess.run(["lean", "-DwarningAsError=true", "-o", module + ".olean",
+                                module + ".lean"], cwd=root, env=env, check=True,
+                               capture_output=True, text=True)
+            entry = root / "Discover.lean"
+            entry.write_text(render("consolidation", ["First", "Second"],
+                                    ["First", "Second"], propose=True), encoding="utf-8")
+
+            def collect():
+                result = subprocess.run(["lean", "-DwarningAsError=true", entry.name],
+                                        cwd=root, env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                return result.stdout
+
+            output = collect()
+            self.assertEqual(output, collect())
+            header, *rows = map(json.loads, output.splitlines())
+            self.assertEqual(header["applicationGroups"], 5)
+            self.assertEqual(header["oversizedApplicationBuckets"], 1)
+            groups = {tuple(m["name"] for m in g["members"]): g["proposal"]
+                      for g in rows if g["kind"] == "typed-application"}
+            self.assertEqual(groups["alpha", "beta"]["status"], "kernel-checked")
+            self.assertEqual(groups["cycleA", "cycleB"]["status"], "not-verified")
+            self.assertIn("depends on an original", groups["cycleA", "cycleB"]["reason"])
+            poly = groups["polyA", "polyB"]
+            self.assertEqual(poly["status"], "kernel-checked")
+            self.assertEqual(poly["universeParameters"], ["u"])
+            self.assertEqual(poly["captures"], 3)
+            for indices in (range(8), range(7, 10)):
+                group = tuple(f"bulk{i:02}" for i in indices)
+                self.assertEqual(groups[group]["status"], "kernel-checked")
+                self.assertEqual(len(groups[group]["wrappers"]), len(group))
+
+
+    def test_generated_declarations_are_not_consolidation_candidates(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "Generated.lean").write_text("""import Lean
+structure R where
+  value : Nat
+  next : Nat → Nat
+
+def recursive : Nat → Nat
+  | 0 => 0
+  | n+1 => recursive n + 1
+
+def left (n : Nat) := Nat.add (Nat.succ n) 17
+def right (n : Nat) := Nat.add (Nat.succ n) 23
+""", encoding="utf-8")
+            env = dict(os.environ, LEAN_PATH=str(root))
+            subprocess.run(["lean", "-j1", "-DwarningAsError=true", "-o", "Generated.olean", "Generated.lean"],
+                           cwd=root, env=env, check=True, capture_output=True, text=True)
+            entry = root / "Discover.lean"
+            entry.write_text(render("consolidation", ["Generated"], ["Generated"], propose=True),
+                             encoding="utf-8")
+            result = subprocess.run(["lean", "-j1", "-DwarningAsError=true", entry.name],
+                                    cwd=root, env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            header, *groups = map(json.loads, result.stdout.splitlines())
+            self.assertGreater(header["visibleDeclarations"], header["eligibleDeclarations"])
+            self.assertEqual([(g["kind"], [m["name"] for m in g["members"]], g["proposal"]["status"])
+                              for g in groups], [("typed-application", ["left", "right"], "kernel-checked")])
+
 
     def test_demand_discovery_and_checked_sink(self):
         from lean_verification.inspection import render as render_shared

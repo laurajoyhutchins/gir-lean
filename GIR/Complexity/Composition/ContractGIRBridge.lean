@@ -46,7 +46,6 @@ theorem assignments_nodup (n : Nat) : (assignments n).Nodup := by
 
 theorem raw_satisfaction_eq (F : CNF) (w : Word) :
     evalList (fun j => w[j]!) (raw F).2 = satisfies F w := by
-  change _ = satisfies F w
   rw [← evalRaw_eq]
   simp [evalRaw,evalList,List.getElem!_eq_getElem?_getD]
 

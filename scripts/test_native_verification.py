@@ -57,9 +57,6 @@ class NativeCore(unittest.TestCase):
             write("Example.lean", "import Example.Basic\nimport Example.Other\ntheorem answer : f 1 = 2 := rfl\n")
             write("Example/Basic.lean", "def f (n : Nat) := n + 1\n")
             write("Example/Other.lean", "theorem other : True := trivial\n")
-            write("lean-verification.json", json.dumps({"libraries": [
-                {"source_dir": ".", "globs": ["Example.lean", "Example/**/*.lean"]}],
-                "targets": ["Example"]}))
             run("lake", "update")
             commit()
             def qualify(mode="incremental"):
@@ -236,6 +233,10 @@ class NativeCore(unittest.TestCase):
                            publications=[row], retained=[], bank_keys=[key],
                            preparation=dict(path=str(root / "prep.json"), data=data))
             call(dict(request, receipts=[key]), ok=False)
+            # Reused keys cannot be published as freshly checked payloads.
+            call(dict(request, fresh=False, receipts=[key]), ok=False)
+            # The protocol cannot supply a different required list from the trace.
+            call(dict(request, required=[digest("different")]), ok=False)
             call(dict(request, trace=trace({key: ["missing"]})), ok=False)
             call(dict(request, publications=[dict(row, key=digest("other"))]), ok=False)
             call(dict(request, publications=[]), ok=False)
@@ -246,6 +247,20 @@ class NativeCore(unittest.TestCase):
             self.assertEqual(call(dict(request, fresh=False, receipts=[key],
                                        publications=[], retained=[key])),
                              {"required": 1, "fresh": 0, "reused": 1})
+            # Reuse from a read-only bank is a checked transfer, not fresh evidence.
+            dest = root / "dest"
+            transferred = dict(row, bank=str(dest), origin=str(bank))
+            transfer = dict(request, bank=str(dest), fresh=False, receipts=[key],
+                            publications=[transferred])
+            payload.write_text("changed")
+            call(transfer, ok=False)
+            self.assertFalse(dest.exists())
+            payload.write_text("checked")
+            call(dict(transfer, receipts=[]), ok=False)
+            call(dict(transfer, publications=[dict(transferred, origin=str(dest))]), ok=False)
+            self.assertEqual(call(transfer), {"required": 1, "fresh": 0, "reused": 1})
+            self.assertEqual((dest / key / "output.txt").read_text(), "checked")
+            self.assertEqual((bank / key / "output.txt").read_text(), "checked")
             self.assertEqual(call(dict(operation="identity", value=data)), digest(data))
             output = call(dict(operation="obligation-command", command=sys.executable,
                                args=["-c", "print('checked')"], cwd=str(root)))
@@ -259,7 +274,7 @@ class NativeCore(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             paths = ["lean-toolchain", "lakefile.toml", "lake-manifest.json",
-                     "lean-verification.json", "A.lean", "é😀.txt"]
+                     "A.lean", "é😀.txt"]
             for p in paths:
                 (root / p).write_text(p)
             env = {"runtime": ["é😀\n\t\"\\", 1760000000000000123, -10, None, True, False]}
@@ -275,6 +290,26 @@ class NativeCore(unittest.TestCase):
             request["scope"] = dict(source=["A.lean"], tools=["lean-toolchain"], replay=["A.lean"])
             scoped = call(request)
             self.assertEqual(set(scoped["files"]), {"A.lean", "lean-toolchain"})
+            self.assertEqual(scoped["source_key"], result["source_key"])
+            self.assertEqual(scoped["tool_key"], digest({
+                "files": {"lean-toolchain": files["lean-toolchain"]}, "runtime": env}))
+            # Reordering a scope or file inventory does not change identity.
+            reordered = dict(request, tracked=list(reversed(paths)),
+                             inventory=list(reversed(paths)))
+            self.assertEqual(call(reordered), scoped)
+            # Source and tool mutations invalidate exactly their own identities.
+            (root / "A.lean").write_text("changed source")
+            edited = call(request)
+            self.assertNotEqual(edited["source_key"], scoped["source_key"])
+            self.assertEqual(edited["tool_key"], scoped["tool_key"])
+            (root / "lean-toolchain").write_text("changed tool")
+            edited_tool = call(request)
+            self.assertEqual(edited_tool["source_key"], edited["source_key"])
+            self.assertNotEqual(edited_tool["tool_key"], edited["tool_key"])
+            changed_env = dict(request, environment={"runtime": ["different"]})
+            self.assertNotEqual(call(changed_env)["tool_key"], edited_tool["tool_key"])
+            (root / "A.lean").unlink()
+            call(request, ok=False)
             data = {"context": "pinned", "roots": ["A"], "artifacts": {
                 "p/.lake/build/lib/lean/A.olean": {
                     "stamp": [1, 2, 33188, 4, 1760000000000000123, -10],
@@ -307,8 +342,22 @@ class NativeCore(unittest.TestCase):
                 keys[n] = digest([request["context"], n, objects[n],
                                   [(d, keys.get(d, "core:" + d)) for d in graph[n]]])
             return {n: keys[n] for n in request["roots"]}
+        # Canonical bytes must remain identical for nested objects, Unicode,
+        # escaped strings, booleans, null and signed integers.
+        objects["A"].append({"é😀": ["line\nquote\"slash\\", True, None, -17],
+                             "z": {"b": 2, "a": 1}})
         first = call(request)
         self.assertEqual(first, reference())
+        # Neither map insertion order nor root request order changes a key.
+        reversed_request = dict(request, graph=dict(reversed(list(graph.items()))),
+                                objects=dict(reversed(list(objects.items()))),
+                                roots=list(reversed(request["roots"])))
+        self.assertEqual(call(reversed_request), first)
+        # Import order is intentionally bound to the existing hash format.
+        graph["B"].reverse()
+        self.assertEqual(call(request), reference())
+        self.assertNotEqual(call(request)["B"], first["B"])
+        graph["B"].reverse()
         objects["A"][1][".olean"] = digest("changed")
         second = call(request)
         self.assertEqual(second, reference())
@@ -363,6 +412,20 @@ class NativeCore(unittest.TestCase):
             headers = call(dict(operation="headers", sources=[
                 dict(name=n, source=data[n].decode()) for n in ("A.lean", "B.lean")]))
             self.assertEqual(headers, {"A.lean": ["Lean"], "B.lean": ["A", "Lean"]})
+            details = call(dict(operation="header-details", sources=[
+                dict(name="body", source=data["A.lean"].decode()),
+                dict(name="module", source=data["B.lean"].decode()),
+                dict(name="umbrella", source="import /- comment -/ A\n/- trailing -/\n"),
+                dict(name="doc", source="/-! docs -/\nimport A\n"),
+                dict(name="prelude", source="prelude\nimport A\n")]))
+            self.assertEqual(details, {
+                "body": {"imports": ["Lean"], "umbrella": False},
+                "module": {"imports": ["A", "Lean"], "umbrella": False},
+                "umbrella": {"imports": ["A"], "umbrella": True},
+                "doc": {"imports": [], "umbrella": False},
+                "prelude": {"imports": ["A"], "umbrella": False},
+            })
+            call(dict(operation="header-details", sources=[dict(name="broken", source="import ???\n")]), ok=False)
             call(dict(operation="headers", sources=[dict(name="broken", source="import \n")]), ok=False)
             (root / "extra").write_text("untracked")
             call(dict(operation="inventory", root=str(root), hosted=False, skip=[".git", ".lake"]), ok=False)

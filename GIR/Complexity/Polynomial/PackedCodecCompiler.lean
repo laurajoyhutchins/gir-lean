@@ -53,11 +53,16 @@ set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 def decodeStep_numbered :
     NumberedPolyTWitness (fun p : Nat × Int => decodeStep p.1 p.2) := by
+  let arg : Nat × Int → DivModInput := fun p =>
+    (p.2 + (p.1+1 : Nat), 2*(p.1+1))
+  let ha : NumberedPolyTWitness arg := by unfold arg; numbered_fun
   let qr : NumberedPolyTWitness (fun p : Nat × Int =>
       positiveDivMod (p.2 + (p.1+1 : Nat)) (2*(p.1+1))) :=
-    comp positiveDivMod_numbered (by numbered_fun)
+    comp (f := fun p : DivModInput => positiveDivMod p.1 p.2) (g := arg)
+      positiveDivMod_numbered ha
   unfold decodeStep
-  exact prodMk qr.fst (subZ qr.snd (natCast (add id'.fst (const 1))))
+  let hid : NumberedPolyTWitness (fun p : Nat × Int => p) := id'
+  exact prodMk qr.fst (subZ qr.snd (natCast (NumberedPolyTWitness.add hid.fst (const 1))))
 
 /-- Even for arbitrary signed input, Euclidean division by a positive base
 cannot grow the quotient magnitude by more than one. -/
@@ -146,8 +151,11 @@ def foldUnpack_numbered :
   let step : NumberedPolyTWitness (fun p : UnpackInput × UnpackState × Bool =>
       let t := decodeStep p.1.1 p.2.1.1
       (t.1,t.2::p.2.1.2)) := by
-    let t := comp decodeStep_numbered (prodMk id'.fst.fst id'.snd.fst.fst)
-    exact prodMk t.fst (cons' t.snd id'.snd.fst.snd)
+    let hid : NumberedPolyTWitness (fun p : UnpackInput × UnpackState × Bool => p) := id'
+    let t := comp (f := fun p : Nat × Int => decodeStep p.1 p.2)
+      (g := fun p : UnpackInput × UnpackState × Bool => (p.1.1,p.2.1.1))
+      decodeStep_numbered (prodMk hid.fst.fst hid.snd.fst.fst)
+    exact prodMk t.fst (cons' t.snd hid.snd.fst.snd)
   let w : NumberedPolyTWitness (fun p : UnpackInput =>
       p.2.1.foldl (fun (s : UnpackState) _ =>
         let t := decodeStep p.1 s.1
@@ -160,6 +168,10 @@ def foldUnpack_numbered :
         (PBWitness.const (3*len (0 : Int) + 4*len (1 : Int) + len (2 : Int)+2))) ?_
     intro p s b hb
     have hd := decodeStep_len p.1 s.1
+    have hs : len s = len s.1 + len s.2 + 2 := len_pair s.1 s.2
+    have hp : len p.1 ≤ len p := by
+      have he : len p = len p.1 + len p.2 + 2 := len_pair p.1 p.2
+      omega
     simp only [len_pair, len_cons]
     unfold decodeCharge at hd
     omega
@@ -176,9 +188,19 @@ def foldPackedProduct_numbered :
       foldPackedProduct p.1 p.2.1 p.2.2.1 p.2.2.2) := by
   let base : NumberedPolyTWitness (fun p : PackedProductInput => 2*((p.1+1 : Nat):Int)) :=
     by numbered_fun
-  let x := comp foldPack_numbered (prodMk base id'.snd.snd.fst)
-  let y := comp foldPack_numbered (prodMk base id'.snd.snd.snd)
-  exact comp foldUnpack_numbered (prodMk id'.fst (prodMk id'.snd.fst (mulZ x y)))
+  let hid : NumberedPolyTWitness (fun p : PackedProductInput => p) := id'
+  let x := comp (f := fun p : PackInput => foldPack p.1 p.2)
+    (g := fun p : PackedProductInput => (2*((p.1+1 : Nat):Int),p.2.2.1))
+    foldPack_numbered (prodMk base hid.snd.snd.fst)
+  let y := comp (f := fun p : PackInput => foldPack p.1 p.2)
+    (g := fun p : PackedProductInput => (2*((p.1+1 : Nat):Int),p.2.2.2))
+    foldPack_numbered (prodMk base hid.snd.snd.snd)
+  unfold foldPackedProduct
+  exact comp (f := fun p : UnpackInput => foldUnpack p.1 p.2.1 p.2.2)
+    (g := fun p : PackedProductInput =>
+      (p.1,p.2.1,foldPack (2*((p.1+1 : Nat):Int)) p.2.2.1 *
+        foldPack (2*((p.1+1 : Nat):Int)) p.2.2.2))
+    foldUnpack_numbered (prodMk hid.fst (prodMk hid.snd.fst (mulZ x y)))
 
 #print axioms foldPack_numbered
 #print axioms decodeStep_len

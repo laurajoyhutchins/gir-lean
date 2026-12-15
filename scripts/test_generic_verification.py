@@ -14,6 +14,66 @@ REPO = ENGINE.parent
 
 
 class GenericIntegration(unittest.TestCase):
+    def test_compilation_is_qualification(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            env = dict(os.environ, PYTHONPATH=str(REPO / "packages/lean-verification/src"))
+            def run(*args, check=True):
+                result = subprocess.run(args, cwd=root, env=env, text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                if check:
+                    self.assertEqual(result.returncode, 0, result.stdout)
+                return result
+            def commit():
+                run("git", "add", ".")
+                run("git", "-c", "user.name=Fixture", "-c",
+                    "user.email=fixture@example.invalid", "commit", "-qm", "fixture")
+            run("git", "init", "-q")
+            (root / ".gitignore").write_text(".lake/\n")
+            (root / "lean-toolchain").write_text((REPO / "lean-toolchain").read_text())
+            (root / "lakefile.lean").write_text(
+                "import Lake\nopen Lake DSL\npackage fixture\n"
+                "lean_lib Example where\n  leanOptions := #[⟨\u0060warningAsError, true⟩]\n")
+            (root / "Example.lean").write_text("theorem example_identity : 1 = 1 := rfl\n")
+            run("lake", "update")
+            commit()
+
+            def qualify(label, check=True):
+                output = root / ".lake" / (label + ".json")
+                result = run(sys.executable, "-m", "lean_verification", "--root", str(root),
+                             "full", "--qualify-compilation", "--log-dir",
+                             str(root / ".lake" / label), "--report", str(output), check=check)
+                if not check:
+                    self.assertNotEqual(result.returncode, 0, result.stdout)
+                    self.assertFalse(output.exists())
+                    return result.stdout
+                self.assertIn("Qualified compilation: 1 modules; no source replay", result.stdout)
+                self.assertNotIn("Starting Example", result.stdout)
+                evidence = json.loads(output.read_text())["evidence"]["verification"]
+                self.assertEqual(evidence["compilation_method"], "cold-lake-compilation")
+                self.assertEqual(evidence["coverage"]["reused"], 0)
+                self.assertEqual(evidence["obligations"]["transitive-axioms"], "fresh")
+                self.assertEqual(evidence["obligations"]["lake-compilation"], "fresh")
+                self.assertIn("Example.olean", evidence["compilation_transaction"]["artifacts"])
+                return evidence
+
+            observed = qualify("compiled")
+            self.assertEqual(observed["fresh_modules"], 1)
+            self.assertIn("empty local Lake build directory", qualify("warm", check=False))
+            # The old source-replay path cannot reuse a compilation receipt.
+            replay = root / ".lake/replay.json"
+            run(sys.executable, "-m", "lean_verification", "--root", str(root),
+                "incremental", "--report", str(replay))
+            self.assertEqual(json.loads(replay.read_text())["evidence"]["verification"]["fresh_modules"], 1)
+            shutil.rmtree(root / ".lake/build")
+            (root / "Example.lean").write_text("axiom bad : False\ntheorem invalid : False := bad\n")
+            commit()
+            qualify("bad-axiom", check=False)
+            shutil.rmtree(root / ".lake/build", ignore_errors=True)
+            (root / "Example.lean").write_text("theorem invalid : False := by trivial\n")
+            commit()
+            qualify("bad-source", check=False)
+
     def test_independent_project(self):
         with TemporaryDirectory() as tmp:
             workspace = Path(tmp)
@@ -39,12 +99,15 @@ class GenericIntegration(unittest.TestCase):
             # Build and install the package independently of GIR's import path.
             run(sys.executable, "-m", "pip", "install", "--no-deps", "--no-build-isolation",
                 "--target", str(installed), str(source))
-            installed_env = dict(os.environ, PYTHONPATH=str(installed))
+            installed_env = dict(os.environ, PYTHONPATH=str(installed),
+                                 LEAN_VERIFICATION_CHECKER_THREADS="1")
             probe = run(sys.executable, "-c",
                         "import lean_verification; print(lean_verification.__file__)",
                         env=installed_env)
             self.assertTrue(Path(probe.stdout.strip()).is_relative_to(installed))
             self.assertTrue((installed / "lean_verification/lean/ReplayPlan.lean").is_file())
+            self.assertTrue((installed / "lean_verification/lean/LakeWorkspace.lean").is_file())
+            self.assertTrue((installed / "lean_verification/lean/WorkspaceExport.lean").is_file())
             self.assertTrue((installed / "lean_verification/lean/ExternalImports.lean").is_file())
             self.assertTrue((installed / "lean_verification/lean/Inspect.lean").is_file())
             run("git", "init", "-q")
@@ -54,11 +117,21 @@ class GenericIntegration(unittest.TestCase):
             write("Example.lean", "import Example.Basic\nimport Example.Other\ntheorem example_identity : f 1 = 2 := rfl\n")
             write("Example/Basic.lean", "def f (n : Nat) := n + 1\n")
             write("Example/Other.lean", "theorem other_identity : 3 = 3 := rfl\n")
-            config = {"libraries": [{"source_dir": ".", "globs": ["Example.lean", "Example/**/*.lean"]}],
-                      "targets": ["Example"]}
-            write("lean-verification.json", json.dumps(config))
             run("lake", "update")
             commit()
+            # Exercise native discovery without constructing the Python catalog.
+            run(sys.executable, "-c", """
+from pathlib import Path
+from lean_verification.input_manifest import InputManifest
+from lean_verification.workspace import resolve_workspace
+root = Path.cwd()
+manifest = InputManifest.capture(root)
+resolved = resolve_workspace(root, manifest, manifest.source - {"lakefile.lean"})
+assert resolved.targets == ("Example",)
+assert resolved.graph() == {"Example": ["Example.Basic", "Example.Other"],
+                            "Example.Basic": [], "Example.Other": []}
+assert all(not m.options for m in resolved.modules.values())
+""", env=installed_env)
             def qualify(label, mode="incremental", check=True):
                 output = root / ".lake" / (label + ".json")
                 options = ["--log-dir", str(root / ".lake" / label), "--benchmark-compiled"] if mode == "full" else []
@@ -133,6 +206,7 @@ class GenericIntegration(unittest.TestCase):
             benchmark = json.loads((root / ".lake/full/compiled-kernel-benchmark.json").read_text())
             self.assertNotIn("error", benchmark)
             self.assertFalse(benchmark["acceptance_evidence"])
+            self.assertEqual(benchmark["checker_threads"], 1)
             self.assertEqual(benchmark["modules"], ["Example", "Example.Basic", "Example.Other"])
             self.assertEqual(benchmark["eligible_declarations"], 3)
             self.assertGreater(benchmark["kernel_check_wall_seconds"], 0)
@@ -142,6 +216,23 @@ class GenericIntegration(unittest.TestCase):
             provenance = benchmark["cold_build_transaction"]
             self.assertEqual(provenance["artifacts"], benchmark["artifacts"])
             self.assertEqual(len(provenance["build_log_sha256"]), 64)
+            # A real signal termination must be recorded as failure, not retried
+            # or confused with a mathematical rejection.
+            crash = run(sys.executable, "-c", """
+import os
+from pathlib import Path
+import sys
+from lean_verification.compiled import run_checker
+run_checker([sys.executable, "-c",
+             "import os, signal, resource; resource.setrlimit(resource.RLIMIT_CORE, (0, 0)); "
+             "print('diagnostic marker', flush=True); "
+             "os.kill(os.getpid(), signal.SIGSEGV)"],
+            cwd=Path.cwd(), env=os.environ)
+""", env=installed_env, check=False)
+            self.assertNotEqual(crash.returncode, 0)
+            self.assertIn("SIGSEGV", crash.stdout)
+            self.assertIn("threads=1", crash.stdout)
+            self.assertIn("diagnostic marker", crash.stdout)
             # Substitute a different, valid compiled object. The artifact
             # must be rejected before the native kernel checker is invoked.
             original = built.read_bytes()

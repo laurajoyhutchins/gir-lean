@@ -59,7 +59,7 @@ theorem commonMarkedClause_equiv_sum_taggedSelections (s : Scheme I H) (eta : H)
       (rowIncidences s row).map (fun i => unsatisfiedBranches s eta axis i x) := by
     calc
       _ = (((rowIncidences s row).zip bs).map Prod.fst).map
-          (fun i => unsatisfiedBranches s eta axis i x) := by rw [List.map_map] <;> rfl
+          (fun i => unsatisfiedBranches s eta axis i x) := by rw [List.map_map]; rfl
       _ = _ := congrArg (List.map (fun i => unsatisfiedBranches s eta axis i x)) he
   rw [hbranches,he']
 
@@ -98,17 +98,17 @@ theorem markedReference_equiv_sum_selectedRows (s : Scheme I H) (n cap : Nat) (f
         _ = List.zipWith (fun _ => g) cs (cs.map (fun row => bs.flatten.filter fun z => key z.1 == row)) :=
           congrArg (List.zipWith (fun _ => g) cs) hproj.symm
         _ = _ := by rw [List.zipWith_map_right, List.zipWith_self]
-    rw [hz] <;> rfl
+    rw [hz]; rfl
   simp only [Function.comp_def]
   rw [hmap]
   have htag : taggedMasks (cs.flatMap (rowIncidences s)) =
       (choiceWords (cs.map dom)).map List.flatten := by
     change taggedMasks (cs.map (rowIncidences s)).flatten = _
-    rw [taggedMasks_flatten,List.map_map] <;> rfl
+    rw [taggedMasks_flatten,List.map_map]; rfl
   have hsum : ((choiceWords (cs.map dom)).map (fun bs => obs w bs.flatten)).sum =
       selectionSum (cs.flatMap (rowIncidences s)) (obs w) := by
     unfold selectionSum
-    rw [htag,List.map_map] <;> rfl
+    rw [htag,List.map_map]; rfl
   rw [hsum]
   have hp : (cs.flatMap (rowIncidences s)).Perm s.incidences :=
     by
@@ -119,7 +119,7 @@ theorem markedReference_equiv_sum_selectedRows (s : Scheme I H) (n cap : Nat) (f
   rw [selectionSum_perm hp (obs w) (fun a b hp => selectedRowsProduct_equiv_of_perm s eta axis x a b hp w)]
   unfold selectionSum
   rw [taggedMasks_words]
-  simp only [List.map_map,Function.comp_def] <;> rfl
+  simp only [List.map_map,Function.comp_def]; rfl
 
 #print axioms rowSelectionPoly_equiv_of_perm
 #print axioms selectedRowsProduct_equiv_of_perm

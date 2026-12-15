@@ -11,7 +11,6 @@ import subprocess
 import tempfile
 
 from .graph import reachable
-from .resources import lean_command
 from .certificates import certificate, valid_shape, decode_json, json_bytes, SCHEMA, RECEIPT_FILE
 
 
@@ -45,7 +44,9 @@ def module_keys(context, records, order):
     return keys
 
 
-def snapshot(project, modules, order, external_identity=None, *, manifest=None):
+def snapshot(project, modules, order, external_identity=None, *, manifest=None, method="source-replay"):
+    if method not in {"source-replay", "lake-compilation"}:
+        raise ValueError("unknown qualification method")
     if manifest is None:
         from .input_manifest import InputManifest
         manifest = InputManifest.capture(project.root)
@@ -69,7 +70,8 @@ def snapshot(project, modules, order, external_identity=None, *, manifest=None):
     inputs = manifest.select(manifest.replay - module_paths)
     inputs.update({p: key for p, key in (manifest.replay_overrides or {}).items()
                     if p in inputs})
-    context = digest(['lean-replay', platform.system(), platform.machine(),
+    context = digest(['lean-replay' if method == 'source-replay' else method,
+                      platform.system(), platform.machine(),
                       manifest.environment['lean'], manifest.environment.get('engine'),
                       manifest.environment.get('native_executable'),
                       manifest.environment['lean_environment'], inputs, SCHEMA])
@@ -319,12 +321,14 @@ class QualificationTrace:
         request = self.request()
         required = request["required"]
         native = native_executable()
-        command = ([str(native)] if native else
-                   lean_command("-DwarningAsError=true", "--run", str(planner)))
-        result = subprocess.run(
-            command,
-            input=json.dumps(request) + "\n", text=True, stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT)
+        if native:
+            result = subprocess.run([str(native)], input=json.dumps(request) + "\n",
+                                    text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        else:
+            from .lean_helper import helper_command
+            with helper_command(planner) as (command, env):
+                result = subprocess.run(command, env=env, input=json.dumps(request) + "\n",
+                                        text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         if result.returncode:
             print(result.stdout, end="", flush=True)
             result.check_returncode()
@@ -435,6 +439,7 @@ class Obligations:
         self.pending, self.results, self.objects = {}, {}, {}
         self.result_keys = {}
         self.retained = set()
+        self.origins = {}
         self.keys, self.graph, self.out = {}, {}, None
 
     def bind_objects(self, cache, graph, out):
@@ -487,6 +492,8 @@ class Obligations:
             self.retained.add(key)
         else:
             self.pending[key] = (name, output.encode("utf-8"))
+            if origin is not None:
+                self.origins[key] = origin
         if self.trace is not None:
             self.trace.add(key, deps, reused=mode == "reused", kind="obligation", name=name)
         return output
@@ -518,8 +525,12 @@ def finalize_native(trace, cache, obligations, preparation, out, fresh):
                 else:
                     source = payload
                 paths[filename] = str(source.absolute())
-            rows.append(dict(bank=str(bank.directory), key=key, kind=kind, name=name,
-                             required=sorted(paths), allowed=sorted(paths), payloads=paths))
+            row = dict(bank=str(bank.directory), key=key, kind=kind, name=name,
+                       required=sorted(paths), allowed=sorted(paths), payloads=paths)
+            origin = cache.origins.get(name) if kind == "module" else obligations.origins.get(key)
+            if origin is not None:
+                row["origin"] = str(origin)
+            rows.append(row)
         result = native_call(bank.native, dict(operation="finalize", **trace.request(),
                              fresh=fresh, bank=str(bank.directory), publications=rows,
                              retained=sorted(retained), bank_keys=sorted(bank.active),

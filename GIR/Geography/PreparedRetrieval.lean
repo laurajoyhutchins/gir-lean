@@ -23,7 +23,7 @@ private theorem fold_linear_atOne (ts : List LinearTerm) (axis : Nat)
   | nil => simp
   | cons t ts ih =>
     simp only [List.foldl_cons,List.map_cons,List.sum_cons]
-    split <;> simp_all [insert_atOne] <;> omega
+    split <;> simp_all [insert_atOne]; omega
 
 theorem linearPart_atOne (p : Prepared) (eta : Hints) (axis : Nat) (remote : Bool)
     (i : Incidence) (x : Nat → Bool) :

@@ -1,7 +1,7 @@
 """Project-independent replay and qualification engine."""
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from graphlib import TopologicalSorter
-from .project import imports as parse_imports
+from .project import parse_headers
 from .graph import reachable, topological_order, critical_path_weights, reverse_graph
 import argparse
 import json
@@ -152,15 +152,8 @@ def compare_workspace_configuration(root, workspace, modules):
 
 
 def inspect_lake_workspace(root, modules, output):
-    helper = Path(__file__).resolve().parent / "lean/LakeWorkspace.lean"
-    with tempfile.TemporaryDirectory(prefix="lean-lake-workspace-") as tmp:
-        raw = Path(tmp) / "workspace.json"
-        result = subprocess.run(["lake", "env", "lean", "--run", str(helper), str(raw)],
-                                cwd=root, check=True, text=True,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        if result.stdout:
-            print(result.stdout, end="", flush=True)
-        comparison = compare_workspace_configuration(root, json.loads(raw.read_text()), modules)
+    from .workspace import load_workspace
+    comparison = compare_workspace_configuration(root, load_workspace(root), modules)
     output.write_text(json.dumps(comparison, indent=2) + "\n", encoding="utf-8")
     print(f"Advisory workspace comparison: {len(comparison['different_modules'])}/"
           f"{len(modules)} replay modules differ", flush=True)
@@ -291,9 +284,10 @@ def replay_graph(graph, check, jobs, durations=None, *, resources=None):
 
 def expand_local_graph(graph, sources, extra_roots=()):
     """Compatibility helper for synthetic cross-root replay tests."""
+    headers = parse_headers({name: path.read_text() for name, (path, _, _) in sources.items()})
     all_edges = {name: sorted(set(graph.get(name, ())) |
-                            {dep for dep in parse_imports(path.read_text()) if dep in sources})
-                 for name, (path, _, _) in sources.items()}
+                            {dep for dep in headers[name] if dep in sources})
+                 for name in sources}
     selected = reachable(all_edges, [*graph, *extra_roots])
     return {name: all_edges[name] for name in sorted(selected)}
 
@@ -352,6 +346,8 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                         help="ignore receipts but seed the cache after successful replay")
     parser.add_argument("--log-dir", type=Path,
                         help="directory for standalone package build logs (full only)")
+    parser.add_argument("--qualify-compilation", action="store_true",
+                        help="qualify one cold observed Lake compilation, without source replay")
     parser.add_argument("--benchmark-compiled", action="store_true",
                         help="also measure experimental compiled kernel rechecking; never qualification evidence")
     parser.add_argument("--evidence-from", type=Path, action="append", default=[],
@@ -364,14 +360,52 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                         help="export resource data from the checked replay environment")
     parser.add_argument("--structural-out", type=Path,
                         help="observe structural units during fresh replay compilations (Linux; advisory)")
+    parser.add_argument("--replacement-check", nargs=2, type=Path, metavar=("REQUEST", "OUT"),
+                        help="observe a source replacement in the qualified replay environment")
+    parser.add_argument("--descent-discovery", nargs=2, type=Path, metavar=("REQUEST", "OUT"),
+                        help="discover source candidates in the qualified replay environment")
     args = parser.parse_args(argv)
+    descent_request = None
+    if args.descent_discovery:
+        request, descent_destination = (p.resolve() for p in args.descent_discovery)
+        if any(p.is_relative_to(root.resolve()) for p in (request, descent_destination)) or descent_destination.exists():
+            parser.error("descent discovery needs an external request and new external output")
+        descent_request = json.loads(request.read_text(encoding="utf-8"))
+        if (not isinstance(descent_request, dict) or set(descent_request) not in ({"modules", "limit"}, {"modules", "limit", "helperLimit"})
+                or not isinstance(descent_request["modules"], list)
+                or not descent_request["modules"]
+                or not all(isinstance(n, str) for n in descent_request["modules"])
+                or len(set(descent_request["modules"])) != len(descent_request["modules"])
+                or type(descent_request["limit"]) is not int or descent_request["limit"] < 0
+                or type(descent_request.get("helperLimit", 0)) is not int
+                or descent_request.get("helperLimit", 0) < 0
+                or descent_request["limit"] + descent_request.get("helperLimit", 0) == 0):
+            parser.error("invalid descent discovery request")
+
+    replacement_request = None
+    if args.replacement_check:
+        request, replacement_destination = (p.resolve() for p in args.replacement_check)
+        if (request == replacement_destination or replacement_destination.exists()
+                or any(p.is_relative_to(root.resolve()) for p in (request, replacement_destination))):
+            parser.error("replacement observation needs an external request and new external output")
+        from .replacement import request_identity
+        replacement_request = json.loads(request.read_text(encoding="utf-8"))
+        request_identity(replacement_request)
+
     os.chdir(root)
-    if args.structural_out is not None and args.structural_out.exists():
-        raise ValueError("structural output already exists; choose a new path")
+    if args.structural_out is not None:
+        if args.qualify_compilation:
+            parser.error("structural observation of direct Lake compilation is not yet supported")
+        if args.structural_out.exists():
+            raise ValueError("structural output already exists; choose a new path")
     if args.log_dir is not None and not standalone:
         parser.error("--log-dir is only for full package qualification")
     if args.benchmark_compiled and not (standalone and args.fresh and args.log_dir is not None):
         parser.error("--benchmark-compiled requires full fresh qualification and --log-dir")
+    if args.qualify_compilation and not (standalone and args.fresh and args.log_dir is not None):
+        parser.error("--qualify-compilation requires full fresh qualification and --log-dir")
+    if args.qualify_compilation and args.benchmark_compiled:
+        parser.error("choose compilation qualification or the independent replay benchmark")
     if args.fresh and args.evidence_from:
         parser.error("fresh verification cannot use read-only success evidence")
     if args.complexity_out:
@@ -396,6 +430,12 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
 
     manifest = InputManifest.capture(root, policy=getattr(adapter, 'manifest_policy', None))
     project = adapter.project(manifest)
+    if args.qualify_compilation:
+        # Both adapters now obtain their actual configuration from Lake.
+        # The cold build must use the same options as strict qualification.
+        if any(set(mod.options) != set(project.actual_options[name])
+               for name, mod in project.modules.items()):
+            raise ValueError("Lake qualification requires actual build options to match policy")
     trace = QualificationTrace()
     planner = Path(__file__).resolve().parent / "lean/ReplayPlan.lean"
     obligations = Obligations(directory=args.cache, evidence_from=args.evidence_from,
@@ -421,18 +461,26 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
 
             def build_package(external_roots):
                 nonlocal durations, cold_build, cold_error
-                targets = [*adapter.targets(),
+                targets = [*(project.targets if args.qualify_compilation else adapter.targets()),
                            *["+" + name + ":olean" for name in external_roots]]
                 build_started = time.monotonic()
-                cold = (args.benchmark_compiled and not local_build.is_symlink()
+                cold = ((args.benchmark_compiled or args.qualify_compilation) and not local_build.is_symlink()
                         and (not local_build.exists() or
                              (local_build.is_dir() and not any(local_build.iterdir()))))
+                if args.qualify_compilation and not cold:
+                    raise ValueError("compilation qualification requires an empty local Lake build directory")
                 if cold:
                     manifest.validate_current()
+                if args.qualify_compilation:
+                    preparation.validate_current()
                 compile_targets(targets, build_log, root=root, no_cache=cold)
                 build_elapsed = time.monotonic() - build_started
                 adapter.validate_package(build_log)
                 durations = build_timings(build_log)
+                if args.qualify_compilation:
+                    from .compiled import capture_compilation
+                    preparation.validate_current()
+                    cold_build = capture_compilation(local_build, modules, manifest, build_log, durations)
                 if args.benchmark_compiled:
                     if not cold:
                         cold_error = "cold benchmark requires an empty local Lake build directory"
@@ -452,7 +500,17 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                           kind="obligation", name="package-acceptance")
                 mark("package_acceptance")
 
-            if args.fresh:
+            if args.qualify_compilation:
+                # Prepare and observe external objects before any local compilation;
+                # the local build may not change this environment.
+                preparation.run()
+                raw_before = subprocess.check_output(
+                    ["lake", "env", "printenv", "LEAN_PATH"], text=True).strip()
+                sysroot_before = subprocess.check_output(["lean", "--print-prefix"], text=True).strip()
+                search_before = pinned_search_path(root, raw_before, preparation.observations,
+                                                  sysroot_before)
+                build_package([])
+            elif args.fresh:
                 preparation.run(build_all=build_package)
             else:
                 build_package([])
@@ -467,6 +525,9 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
     sysroot = subprocess.check_output(["lean", "--print-prefix"], text=True).strip()
     checked_paths, search_order = pinned_search_path(
         root, external_path, preparation.observations, sysroot)
+    if args.qualify_compilation and (sysroot != sysroot_before or
+                                    (checked_paths, search_order) != search_before):
+        raise RuntimeError("compiler search environment changed during compilation")
     external_key = scoped_identities(root, preparation, checked_paths,
                                      Path(sysroot) / "lib/lean", search_order)
     # The preparation and resolved root identities are explicit premises.
@@ -505,7 +566,20 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                f"{benchmark['total_wall_seconds']:.3f}s total"), flush=True)
         mark("compiled_kernel_benchmark")
 
-    keys = snapshot(project, modules, order, external_key, manifest=manifest)
+    compilation_key = None
+    if args.qualify_compilation:
+        from .compiled import inventory
+        if inventory(local_build / "lib/lean", modules) != cold_build["artifacts"]:
+            raise RuntimeError("compiled objects changed after capture")
+        # Bind the observed compilation to exact external dependencies and
+        # object digests. This is not an independent replay certificate.
+        compilation_key = digest(["lake-compilation", cold_build, external_key,
+                                  list(project.targets), search_order])
+        obligations.run_key("lake-compilation", compilation_key,
+                            lambda: json.dumps(cold_build, sort_keys=True),
+                            deps=[prepared, *external_nodes.values()])
+    keys = snapshot(project, modules, order, external_key, manifest=manifest,
+                    method="lake-compilation" if args.qualify_compilation else "source-replay")
     cache = ReplayCache(args.cache, keys, planner, args.fresh,
                         args.evidence_from, args.history_limit,
                         bank=obligations.bank, trace=trace)
@@ -577,11 +651,24 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                 raise RuntimeError(f"Fresh kernel replay failed: {name}")
             return Cost(elapsed, rss)
 
-        print(f"Replaying {len(graph)} modules: worker ceiling {jobs}, CPU capacity {cpus}, one Lean task thread per worker, "
-              f"estimated memory budget {budget} MiB (available {available}), "
-              f"{len(costs)} historical costs", flush=True)
-        print(f"Loaded {len(durations)} scheduling estimates", flush=True)
-        if cache.bank.native is not None:
+        if not args.qualify_compilation:
+            print(f"Replaying {len(graph)} modules: worker ceiling {jobs}, CPU capacity {cpus}, one Lean task thread per worker, "
+                  f"estimated memory budget {budget} MiB (available {available}), "
+                  f"{len(costs)} historical costs", flush=True)
+            print(f"Loaded {len(durations)} scheduling estimates", flush=True)
+        if args.qualify_compilation:
+            import shutil
+            from .compiled import inventory
+            # Copy only the captured local Lean objects into the isolated
+            # audit environment. Never consult the mutable Lake output later.
+            for relative in cold_build["artifacts"]:
+                destination = out / relative
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(local_build / "lib/lean" / relative, destination)
+            if inventory(out, modules) != cold_build["artifacts"]:
+                raise RuntimeError("compiled objects changed while isolating audit inputs")
+            print(f"Qualified compilation: {len(order)} modules; no source replay", flush=True)
+        elif cache.bank.native is not None:
             # Conservative worker admission; native per-child RSS is not yet observed.
             peak = max((plan.estimate(name) for name in cache.missing), default=1)
             native_jobs = min(jobs, max(1, budget // peak))
@@ -596,9 +683,11 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
         for name in order:
             deps = [keys[d] for d in graph[name]]
             deps += [external_nodes[d] for d in modules[name].imports if d in external_nodes]
+            if compilation_key is not None:
+                deps.append(compilation_key)
             trace.add(keys[name], deps, reused=name in cache.valid, kind="module", name=name)
         mark("module_replay")
-        if standalone and args.log_dir is not None:
+        if standalone and args.log_dir is not None and not args.qualify_compilation:
             try:
                 comparison = compare_compilation_outputs(
                     root / ".lake/build/lib/lean", out, modules, keys)
@@ -608,7 +697,7 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                       json.dumps(comparison["counts"], sort_keys=True), flush=True)
             except (OSError, ValueError) as exc:
                 print(f"Advisory Lake/replay comparison unavailable: {exc}", flush=True)
-        if standalone and args.log_dir is not None:
+        if standalone and args.log_dir is not None and not args.qualify_compilation:
             try:
                 inspect_lake_workspace(root, modules,
                                        args.log_dir.resolve() / "lake-workspace-comparison.json")
@@ -633,6 +722,25 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
         log.write_text(fixture_log + "\n" + audit_log)
         validate_axioms([log])
         adapter.after_audit(obligations, env)
+        replacement_observation = None
+        if replacement_request is not None:
+            from .replacement import observe
+            replacement_observation = observe(
+                root, env, out, modules, graph, keys, manifest, external_key, cache,
+                replacement_request, replacement_destination)
+        descent_report = None
+        if descent_request is not None:
+            from .inspection import discover
+            from .descent import combined_previews
+            scope = descent_request["modules"]
+            if not set(scope) <= modules.keys():
+                raise ValueError("descent discovery scope outside qualification")
+            report = discover(root, scope, propose=True, env=env)
+            descent_report = combined_previews(
+                root, project, report, descent_request["limit"],
+                helper_limit=descent_request.get("helperLimit", 0), search_path=env["LEAN_PATH"])
+            descent_report["modules"] = sorted(scope)
+            descent_report["sourceKey"] = manifest.source_key
         mark("auxiliary_checks")
         profile = None
         if args.complexity_out:
@@ -641,6 +749,9 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             report_inputs = [key for name, key in obligations.result_keys.items()
                              if name not in prior_report_checks] or list(cache.keys.values())
             profile["evidence"]["verification"]["policy"] = "full" if standalone else ("fresh" if args.fresh else "incremental")
+            if args.qualify_compilation:
+                profile["evidence"]["verification"]["compilation_method"] = "cold-lake-compilation"
+                profile["evidence"]["verification"]["compilation_transaction"] = cold_build
             profile["evidence"]["verification"]["obligations"] = dict(obligations.results)
             profile["evidence"]["verification"]["external_preparation"] = preparation.result
             profile["evidence"]["verification"]["external_environment"] = digest(external_key)
@@ -658,6 +769,11 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             profile["evidence"]["verification"]["certificate_graph"] = trace.certificate_graph(
                 revision, report_inputs)
         manifest.validate_current()
+        if args.qualify_compilation:
+            from .compiled import inventory
+            if inventory(out, modules) != cold_build["artifacts"]:
+                raise RuntimeError("qualified objects changed during auxiliary checks")
+            preparation.validate_current()
         # One final external observation and inventory check; publication
         # is still gated by all mandatory checks and the complexity probe.
         if cache.bank.native is not None:
@@ -669,7 +785,6 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             cache.publish(out, prune=False)
             obligations.publish()
         try:
-            # Instrumented elapsed/RSS measurements are not comparable to ordinary replay.
             if args.structural_out is None:
                 telemetry.record(plan.measurements, cache.keys, environment, run_source())
             telemetry.publish(args.cache)
@@ -689,9 +804,18 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             with args.structural_out.open("x", encoding="utf-8") as stream:
                 json.dump(structural_report, stream, indent=2)
                 stream.write("\n")
+        if descent_report is not None:
+            with descent_destination.open("x", encoding="utf-8") as stream:
+                json.dump(descent_report, stream, indent=2)
+                stream.write("\n")
+        if replacement_observation is not None:
+            with replacement_destination.open("x", encoding="utf-8") as stream:
+                json.dump(replacement_observation, stream, indent=2)
+                stream.write("\n")
         if os.getenv("GITHUB_STEP_SUMMARY"):
             with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-                summary.write(f"\n### Actual kernel replay\n\nFresh modules: **{len(cache.missing)}**; reused: **{len(cache.valid)}**; total: **{len(order)}**. All configured checks and axiom audits checked or reused from exact evidence.\n")
+                event = "Observed Lake compilation" if args.qualify_compilation else "Actual kernel replay"
+                summary.write(f"\n### {event}\n\nFresh modules: **{len(cache.missing)}**; reused: **{len(cache.valid)}**; total: **{len(order)}**. All configured checks and axiom audits checked or reused from exact evidence.\n")
 
 
 if __name__ == "__main__":
