@@ -132,6 +132,20 @@ class PreflightTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             build.check(root=self.root, receipts=self.receipts(), context="tools")
 
+    def test_failed_subprocess_logs_output_and_rejects(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        import subprocess
+
+        script = self.root / "scripts" / "fail.py"
+        script.parent.mkdir()
+        script.write_text("import sys\nprint('failure detail', file=sys.stderr)\nsys.exit(3)\n")
+        output = StringIO()
+        with redirect_stdout(output), self.assertRaises(subprocess.CalledProcessError) as failure:
+            preflight.run_test(self.root, script.name)
+        self.assertEqual(failure.exception.returncode, 3)
+        self.assertIn("failure detail", output.getvalue())
+
     def test_failed_input_check_does_not_publish(self):
         bank = self.receipts()
         def fail():
