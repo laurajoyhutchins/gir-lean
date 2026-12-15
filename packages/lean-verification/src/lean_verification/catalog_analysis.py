@@ -105,7 +105,11 @@ def compare(db, old, new):
         if fields:
             changed[name] = fields
     seeds = set(added) | set(removed) | set(changed)
+    ia = _dependency_identities(before, a, ra, external_boundary(db, old))["declarations"]
+    ib = _dependency_identities(after, b, rb, external_boundary(db, new))["declarations"]
     return {"old": before, "new": after, "advisory": True,
+            "observed_dependency_identity_changes": [n for n in sorted(a.keys() & b.keys())
+                if ia[n]["identity"] != ib[n]["identity"]],
             "tool_context_changed": before["tool_key"] != after["tool_key"],
             "added": added, "removed": removed, "changed": changed,
             "presentation_only": presentation_only,
@@ -152,7 +156,18 @@ def indexed_selection(db, key, modules, *, source_key, tool_key):
     return {"snapshot": key, "eligible": eligible, "members": dict(rows)}
 
 
+def external_boundary(db, key):
+    return {n for (n,) in db.execute(
+        "SELECT name FROM external_boundary WHERE snapshot=?", (key,))}
+
+
 def dependency_identities(db, key):
+    """Read the dependency-sensitive identities of a stored observation."""
+    return _dependency_identities(snapshot(db, key), declarations(db, key),
+                                  references(db, key), external_boundary(db, key))
+
+
+def _dependency_identities(meta, rows, edges, boundary):
     """Hash the observed dependency graph, not the complete Lean environment.
 
     Missing expression data and external stubs taint all transitive users.
@@ -166,11 +181,6 @@ def dependency_identities(db, key):
     def digest(payload):
         return sha256(encode(payload).encode()).hexdigest()
 
-    meta = snapshot(db, key)
-    rows = declarations(db, key)
-    edges = references(db, key)
-    boundary = {n for (n,) in db.execute(
-        "SELECT name FROM external_boundary WHERE snapshot=?", (key,))}
     nodes = rows.keys() | boundary
     if set(edges) - nodes:
         raise ValueError("Unknown dependency source")
