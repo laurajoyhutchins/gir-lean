@@ -94,7 +94,7 @@ def preview_exact(root, module, source, target, representative, *, search_path):
         raise ValueError("unsupported Lean name")
     env = dict(os.environ, LEAN_PATH=search_path)
     result = {"module": module.name, "path": module.path.relative_to(root).as_posix(),
-              "target": target, "representative": representative,
+              "kind": "exact", "target": target, "representative": representative,
               "sourceSha256": hashlib.sha256(source).hexdigest(),
               "acceptanceEvidence": False, "heartbeats": "unmeasured"}
     with tempfile.TemporaryDirectory(prefix="lean-exact-descent-") as directory:
@@ -159,15 +159,35 @@ def previews(root, project, report, limit, *, search_path=None):
             "rows": rows, "acceptanceEvidence": False}
 
 
+def combined_previews(root, project, report, limit, *, helper_limit=0, search_path=None):
+    """Rank both replacement kinds using the same measured source scores."""
+    rows = []
+    eligible = 0
+    if limit:
+        exact = previews(root, project, report, limit, search_path=search_path)
+        rows.extend(exact["rows"])
+        eligible += exact["eligible"]
+    if helper_limit:
+        from .helper_descent import helper_previews
+        helpers = helper_previews(root, project, report, helper_limit, search_path=search_path)
+        rows.extend(helpers["rows"])
+        eligible += helpers["eligible"]
+    result = {"kind": "advisory-source-descent", "eligible": eligible, "limit": limit,
+              "rows": rows, "acceptanceEvidence": False}
+    if helper_limit:
+        result["helperLimit"] = helper_limit
+    return result
+
+
 def add_arguments(parser):
     parser.add_argument("--preview-exact", type=int, metavar="LIMIT",
                         help="preview up to LIMIT checked exact aliases")
     parser.add_argument("--preview-helpers", type=int, metavar="LIMIT",
                         help="preview up to LIMIT same-module generalized helpers")
-    parser.add_argument("--qualify-exact", action="store_true",
+    parser.add_argument("--qualify-descent", "--qualify-exact", dest="qualify_descent", action="store_true",
                         help="incrementally qualify the best improving preview in a detached worktree")
     parser.add_argument("--descent-steps", type=int, default=1, metavar="N",
-                        help="maximum qualified exact-alias replacements per transaction")
+                        help="maximum qualified replacements per transaction")
     parser.add_argument("--adopt-branch", metavar="NAME",
                         help="create a new local branch only after successful qualification")
 
@@ -177,22 +197,20 @@ def check_arguments(parser, args):
         parser.error("--preview-exact requires --propose and a positive limit")
     if args.preview_helpers is not None and (not args.propose or args.preview_helpers <= 0):
         parser.error("--preview-helpers requires --propose and a positive limit")
-    if args.qualify_exact and args.preview_exact is None:
-        parser.error("--qualify-exact requires --preview-exact")
-    if args.descent_steps <= 0 or (args.descent_steps != 1 and not args.qualify_exact):
-        parser.error("--descent-steps requires a positive count and --qualify-exact for multiple steps")
-    if args.adopt_branch is not None and not args.qualify_exact:
-        parser.error("--adopt-branch requires --qualify-exact")
+    if args.qualify_descent and args.preview_exact is None and args.preview_helpers is None:
+        parser.error("--qualify-descent requires at least one preview budget")
+    if args.descent_steps <= 0 or (args.descent_steps != 1 and not args.qualify_descent):
+        parser.error("--descent-steps requires a positive count and --qualify-descent for multiple steps")
+    if args.adopt_branch is not None and not args.qualify_descent:
+        parser.error("--adopt-branch requires --qualify-descent")
 
 
 def attach_report(root, project, report, args, manifest, *, evidence_from, gir=False):
-    if args.preview_exact is not None:
-        report["sourceDescent"] = previews(root, project, report, args.preview_exact)
-    if args.preview_helpers is not None:
-        from .helper_descent import helper_previews
-        report["helperDescent"] = helper_previews(root, project, report, args.preview_helpers)
+    if args.preview_exact is not None or args.preview_helpers is not None:
+        report["sourceDescent"] = combined_previews(
+            root, project, report, args.preview_exact or 0, helper_limit=args.preview_helpers or 0)
     manifest.validate_current()
-    if args.qualify_exact:
+    if args.qualify_descent:
         from .descent_transaction import qualify_best
         report["sourceDescent"]["qualification"] = qualify_best(
             root, report["sourceDescent"], evidence_from=evidence_from,
