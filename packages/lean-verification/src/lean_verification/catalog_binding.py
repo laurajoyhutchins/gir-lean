@@ -42,6 +42,8 @@ def observe_replay_catalog(root, out, modules, env, *, obligations, trace,
     rows = validate_catalog(names, collect(root, names, "catalog", env=env, identities=True))
     if any("typeExpr" not in r for r in rows):
         raise ValueError("Catalog inspection did not observe all expression types")
+    if any("kernelMetadata" not in r for r in rows):
+        raise ValueError("Catalog inspection did not observe all kernel metadata")
     if inventory(out, names) != objects:
         raise RuntimeError("Qualified local objects changed during catalog inspection")
     preparation.validate_current()
