@@ -209,6 +209,67 @@ def validate_metadata(row):
             raise ValueError("Recursor rule universe arity mismatch")
 
 
+COMPILER_FLAGS = {"nospecialize", "weakSpecialize", "neverExtract", "noncomputable",
+                  "markedMeta", "csimpTheorem", "ioUnitBuiltinInit", "ioUnitRegularInit"}
+COMPILER_FIELDS = COMPILER_FLAGS | {"inline", "specialize", "extern", "export", "implementedBy",
+                                   "csimp", "builtinInit", "regularInit", "projection"}
+
+
+def compiler_references(metadata):
+    """Validate selected extension observations and derive executable edges.
+
+    These targets are not logical references and never enter the axiom graph.
+    """
+    if metadata is None:
+        return set()
+    if not isinstance(metadata, dict) or metadata.keys() != COMPILER_FIELDS:
+        raise ValueError("Malformed compiler metadata")
+    m = metadata
+    if (any(type(m[f]) is not bool for f in COMPILER_FLAGS)
+            or m["inline"] not in (None, "inline", "noinline", "macro_inline",
+                                   "inline_if_reduce", "always_inline")
+            or (m["specialize"] is not None and
+                (not isinstance(m["specialize"], list) or not all(map(natural, m["specialize"]))))
+            or (m["export"] is not None and not structural_name(m["export"]))):
+        raise ValueError("Malformed compiler attribute")
+    if m["extern"] is not None:
+        if not isinstance(m["extern"], list):
+            raise ValueError("Malformed extern entries")
+        for entry in m["extern"]:
+            if not isinstance(entry, list) or not (
+                    entry == ["opaque"]
+                    or len(entry) == 2 and entry[0] == "adhoc" and structural_name(entry[1])
+                    or len(entry) == 3 and entry[0] in ("inline", "standard")
+                    and structural_name(entry[1]) and isinstance(entry[2], str)):
+                raise ValueError("Malformed extern entry")
+    targets = set()
+
+    def add(value):
+        if (not isinstance(value, dict) or value.keys() != {"name", "display"}
+                or not structural_name(value["name"]) or not isinstance(value["display"], str)
+                or not value["display"]):
+            raise ValueError("Malformed compiler reference")
+        targets.add(value["display"])
+
+    for field in ("implementedBy", "builtinInit", "regularInit"):
+        if m[field] is not None:
+            add(m[field])
+    csimp = m["csimp"]
+    if csimp is not None:
+        if not isinstance(csimp, dict) or csimp.keys() != {"target", "theorem"}:
+            raise ValueError("Malformed compiler rewrite")
+        add(csimp["target"])
+        add(csimp["theorem"])
+    projection = m["projection"]
+    if projection is not None:
+        if (not isinstance(projection, dict) or projection.keys() != {"ctor", "numParams", "index", "fromClass"}
+                or not natural(projection["numParams"]) or not natural(projection["index"])
+                or type(projection["fromClass"]) is not bool):
+            raise ValueError("Malformed projection metadata")
+        add(projection["ctor"])
+    return targets
+
+
 def validate_catalog(modules, rows):
     """Normalize one observed catalog for all consumers, without qualifying it."""
     modules = sorted(set(modules))
@@ -228,6 +289,10 @@ def validate_catalog(modules, rows):
             if row["valueExpr"] is not None:
                 expression_payload(row["valueExpr"])
         validate_metadata(row)
+        if "compilerMetadata" in row:
+            if "kernelMetadata" not in row or row["compilerMetadata"] is None:
+                raise ValueError("Incomplete compiler metadata observation")
+            compiler_references(row["compilerMetadata"])
         names.add(row["name"])
     if not names or not modules:
         raise ValueError("Empty declaration catalog")
@@ -247,7 +312,8 @@ def ingest(path, modules, rows, *, source_key, tool_key, binding=None):
         subject.append(binding)
     payload = encode(subject)
     key = hashlib.sha256(payload.encode()).hexdigest()
-    boundary = sorted({n for row in rows for n in row["references"]} - names)
+    boundary = sorted(({n for row in rows for n in row["references"]} |
+                       {n for row in rows for n in compiler_references(row.get("compilerMetadata"))}) - names)
     path = Path(path)
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("PRAGMA foreign_keys=ON")
@@ -282,8 +348,11 @@ def ingest(path, modules, rows, *, source_key, tool_key, binding=None):
                 if row["valueExpr"] is not None:
                     store_expression(db, key, row["name"], "value", row["valueExpr"])
             if "kernelMetadata" in row:
+                metadata = dict(row["kernelMetadata"])
+                if "compilerMetadata" in row:
+                    metadata["compiler"] = row["compilerMetadata"]
                 db.execute("INSERT INTO declaration_metadata VALUES (?,?,?)",
-                           (key, row["name"], encode(row["kernelMetadata"])))
+                           (key, row["name"], encode(metadata)))
                 for i, dag in enumerate(row["ruleExprs"]):
                     db.execute("INSERT INTO recursor_rule_expression VALUES (?,?,?,?)",
                                (key, row["name"], i, intern_expression(db, dag)))
