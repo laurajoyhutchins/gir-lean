@@ -8,8 +8,20 @@ from .replay import main as verify
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd())
-    parser.add_argument("mode", choices=("incremental", "full", "watch", "status", "explain", "consolidation", "catalog"))
+    parser.add_argument("mode", choices=("incremental", "full", "watch", "status", "explain", "consolidation", "catalog", "self-scan"))
     args, rest = parser.parse_known_args()
+    if args.mode == "self-scan":
+        import json
+        from .inspection import self_scan
+        options = argparse.ArgumentParser(prog="lean-verify self-scan")
+        options.add_argument("--out", type=Path)
+        parsed = options.parse_args(rest)
+        output = json.dumps(self_scan(args.root), indent=2) + "\n"
+        if parsed.out:
+            parsed.out.write_text(output, encoding="utf-8")
+        else:
+            print(output, end="")
+        return
     if args.mode == "catalog":
         from .input_manifest import InputManifest
         from .inspection import collect
