@@ -140,10 +140,12 @@ def compare(db, old, new):
     seeds = set(added) | set(removed) | set(changed)
     ia = _dependency_identities(before, a, ra, external_boundary(db, old))["declarations"]
     ib = _dependency_identities(after, b, rb, external_boundary(db, new))["declarations"]
-    from .lowered_ir import compare_index
+    from .lowered_ir import compare_index, snapshot_context
     return {"old": before, "new": after, "advisory": True,
             "lowered_ir_comparison": compare_index((before["replay_binding"] or {}).get("lowered_ir"),
-                                                   (after["replay_binding"] or {}).get("lowered_ir")),
+                                                   (after["replay_binding"] or {}).get("lowered_ir"),
+                                                   before_context=snapshot_context(before),
+                                                   after_context=snapshot_context(after)),
             "observed_dependency_identity_changes": [n for n in sorted(a.keys() & b.keys())
                 if ia[n]["identity"] != ib[n]["identity"]],
             "tool_context_changed": before["tool_key"] != after["tool_key"],
@@ -203,8 +205,12 @@ def external_boundary(db, key):
 
 def dependency_identities(db, key):
     """Read the dependency-sensitive identities of a stored observation."""
-    return _dependency_identities(snapshot(db, key), declarations(db, key),
-                                  references(db, key), external_boundary(db, key))
+    from .lowered_ir import executable_identities, snapshot_context
+    meta = snapshot(db, key)
+    result = _dependency_identities(meta, declarations(db, key), references(db, key), external_boundary(db, key))
+    result["executable_identities"] = executable_identities(
+        (meta["replay_binding"] or {}).get("lowered_ir"), context=snapshot_context(meta))
+    return result
 
 
 def _dependency_identities(meta, rows, edges, boundary):
@@ -216,7 +222,7 @@ def _dependency_identities(meta, rows, edges, boundary):
     """
     from hashlib import sha256
     from .declaration_store import encode
-    from .graph import dependency_components
+    from .graph import dependency_fingerprints
 
     def digest(payload):
         return sha256(encode(payload).encode()).hexdigest()
@@ -228,58 +234,44 @@ def _dependency_identities(meta, rows, edges, boundary):
              if n in rows else edges.get(n, set()) for n in nodes}
     if any(graph[n] for n in boundary):
         raise ValueError("Unexpected outgoing edges for external boundary")
-    identities = {}
+    observations = {}
     binding = meta["replay_binding"]
     external_context = (None if binding is None else
                         digest([binding["external_preparation"], binding["external_root_keys"]]))
-    for members in dependency_components(graph):
-        member_set = set(members)
-        payload = []
+    for n in sorted(nodes):
         flags = set()
-        for n in members:
-            if n in boundary:
-                local = ["external-boundary", n]
-                if external_context is not None:
-                    local.append(external_context)
-                    flags.add("external_module_context_only")
-                else:
-                    flags.add("unobserved_external")
+        if n in boundary:
+            local = ["external-boundary", n]
+            if external_context is not None:
+                local.append(external_context)
+                flags.add("external_module_context_only")
             else:
-                row = rows[n]
-                t, v = row["type_expression"], row["value_expression"]
-                local = ["declaration", n, row["module"], row["kind"], row["private"], t, v,
-                         row["type"] if t is None else None]
-                if t is None:
-                    flags.add("missing_type")
-                if v is None and row["kind"] in {"definition", "theorem", "opaque"}:
-                    flags.add("missing_value")
-                if row["kernel_metadata"] is None:
-                    flags.add("missing_kernel_metadata")
-                    if row["kind"] in {"inductive", "constructor", "recursor", "quotient"}:
-                        flags.add("unobserved_generated_metadata")
-                else:
-                    local.append(row["kernel_metadata"])
-                compiler = row["compiler_metadata"]
-                if compiler is None:
-                    flags.add("missing_compiler_metadata")
-                else:
-                    local.append(compiler)
-                    if compiler["extern"] is not None:
-                        flags.add("unbound_foreign_code")
-            deps = []
-            for d in sorted(graph[n]):
-                if d in member_set:
-                    deps.append([d, "internal"])
-                else:
-                    dep = identities[d]
-                    deps.append([d, dep["identity"]])
-                    flags.update(dep["coverage_gaps"])
-            payload.append([local, deps])
-        component = digest(["observed-declaration-component", 1, meta["tool_key"], payload])
-        gaps = sorted(flags)
-        for n in members:
-            identities[n] = {"identity": digest(["observed-declaration", 1, component, n]),
-                             "component": component, "coverage_gaps": gaps}
+                flags.add("unobserved_external")
+        else:
+            row = rows[n]
+            t, v = row["type_expression"], row["value_expression"]
+            local = ["declaration", n, row["module"], row["kind"], row["private"], t, v,
+                     row["type"] if t is None else None]
+            if t is None:
+                flags.add("missing_type")
+            if v is None and row["kind"] in {"definition", "theorem", "opaque"}:
+                flags.add("missing_value")
+            if row["kernel_metadata"] is None:
+                flags.add("missing_kernel_metadata")
+                if row["kind"] in {"inductive", "constructor", "recursor", "quotient"}:
+                    flags.add("unobserved_generated_metadata")
+            else:
+                local.append(row["kernel_metadata"])
+            compiler = row["compiler_metadata"]
+            if compiler is None:
+                flags.add("missing_compiler_metadata")
+            else:
+                local.append(compiler)
+                if compiler["extern"] is not None:
+                    flags.add("unbound_foreign_code")
+        observations[n] = (local, flags)
+    identities = dependency_fingerprints(graph, observations, context=meta["tool_key"],
+                                         domain="observed-declaration", digest=digest)
     return {"snapshot": meta, "advisory": True, "qualification_evidence": False,
             "identity_scope": "observed-logical-and-compiler-declaration-graph",
             "unobserved_metadata": ["unobserved_environment_extensions", "compiled_ir_and_native_semantics",
