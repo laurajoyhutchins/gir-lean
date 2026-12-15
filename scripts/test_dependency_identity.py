@@ -71,9 +71,9 @@ class DependencyIdentityTests(unittest.TestCase):
             self.assertEqual(changed("complete"), {"Legacy","User"})
             self.assertEqual(a["A"]["component"], a["B"]["component"])
             self.assertNotEqual(a["A"]["identity"], a["B"]["identity"])
-            self.assertEqual(a["C"]["coverage_gaps"], ["unobserved_external"])
-            self.assertEqual(a["User"]["coverage_gaps"], ["missing_type","missing_value"])
-            self.assertEqual(a["Independent"]["coverage_gaps"], [])
+            self.assertEqual(a["C"]["coverage_gaps"], ["missing_kernel_metadata", "unobserved_external"])
+            self.assertEqual(a["User"]["coverage_gaps"], ["missing_kernel_metadata", "missing_type","missing_value"])
+            self.assertEqual(a["Independent"]["coverage_gaps"], ["missing_kernel_metadata"])
             self.assertFalse(reports["old"]["qualification_evidence"])
             self.assertTrue(reports["old"]["unobserved_metadata"])
 
