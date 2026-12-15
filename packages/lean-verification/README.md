@@ -622,6 +622,48 @@ Targeted graph regressions: `PYTHONPATH=packages/lean-verification/src python sc
 The existing imported two-format IR fixture also checks propagation from
 one changed function through its caller and both boxed wrappers.
 
+### Incremental observation reuse
+
+The qualified replay transaction optionally publishes an advisory catalog
+with `--catalog-out PATH`. An incremental run first matches an existing
+snapshot by source and tool identity, complete checked module receipt
+keys, actual local object inventory, external preparation and axiom
+obligation, and compilation method/key. Exact matches reuse the prior
+snapshot without launching the Lean inspector. Historical observations
+are reconstructed in canonical declaration order and their existing
+snapshot digest is checked before reuse; publication rechecks the stored
+snapshot reference. No receipt, qualification mode, or database schema
+is added or weakened.
+
+When the transaction changes, the full environment is still observed for
+declarations. Compiler attributes, kernel reducibility and type rendering
+can change for declarations from modules whose compiled files are unchanged.
+The stored lowered IR is narrower: with the pinned inspector/tool identity,
+matching module receipt key and matching native IR artifact bytes, reuse
+that module's symbol fingerprints and named-call index. Recompute its
+kernel declaration links using the newly observed rows. Only modules
+without a matching index are exported by the native IR observer. The
+historical snapshot digest must match for each contributing index. Fresh
+qualification always performs a fresh observation. These are advisory
+observations, not evidence of executable equivalence.
+
+The `Declaration catalog metrics:` log records the reuse mode, counts of
+fresh declarations and reused/observed IR modules, lookup and canonical
+hash validation, inspector wall time (including JSON decoding), observation
+validation, IR indexing, SQLite publication time and database file growth.
+Snapshot hashing preserves the original canonical hash encoding but feeds
+one declaration at a time rather than allocating a whole-snapshot string.
+Partial reuse still observes all declaration expressions and metadata, and
+hash verification reads historical expressions, so GIR-scale time and
+memory improvement must be measured rather than inferred from IR reuse.
+
+The generic two-module qualification fixture checks cold and warm
+observations, one edited importer, reuse of the untouched module's IR even
+when its reducibility metadata changes, equality with an independent full
+observation, and cold compilation qualification. The binding fixture also
+checks legacy hash equality, tool invalidation and rejection of altered
+stored observations.
+
 ## Advisory consolidation discovery
 
 After building the current project with Lake, discover groups from every

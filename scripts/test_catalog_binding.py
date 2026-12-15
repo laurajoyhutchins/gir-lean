@@ -1,4 +1,5 @@
 """Exercise binding without running the entire qualification scheduler."""
+import hashlib
 import sqlite3
 import tempfile
 import unittest
@@ -9,7 +10,7 @@ from unittest.mock import Mock, patch
 
 from lean_verification.catalog_analysis import compare, dependency_identities, snapshot
 from lean_verification.catalog_binding import observe_replay_catalog
-from lean_verification.declaration_store import ingest, COMPILER_FIELDS, COMPILER_FLAGS
+from lean_verification.declaration_store import encode, ingest, snapshot_digest, COMPILER_FIELDS, COMPILER_FLAGS
 from lean_verification.replay_cache import digest, file_hash
 
 
@@ -55,12 +56,16 @@ class CatalogBindingTests(unittest.TestCase):
         self.records = self.rows + self.ir_records
         self.env = {"LEAN_PATH": str(self.out)}
 
-    def observe(self, compilation_key=None):
+    def capture(self, compilation_key=None, **options):
         return observe_replay_catalog(
             self.root, self.out, ["M.N"], self.env,
             obligations=self.obligations, trace=self.trace, preparation=self.preparation,
             prepared=self.prepared, external_key={"Ext": self.external},
-            external_nodes={"Ext": self.external_node}, compilation_key=compilation_key)
+            external_nodes={"Ext": self.external_node}, compilation_key=compilation_key, **options)
+
+    def observe(self, compilation_key=None):
+        captured = self.capture(compilation_key)
+        return captured.rows, captured.binding
 
     def test_capture_and_object_changes(self):
         with patch("lean_verification.inspection.collect", return_value=self.records) as collect:
@@ -89,6 +94,41 @@ class CatalogBindingTests(unittest.TestCase):
         with patch("lean_verification.inspection.collect") as collect:
             with self.assertRaisesRegex(RuntimeError, "before catalog inspection"):
                 self.observe()
+            collect.assert_not_called()
+
+    def test_exact_and_partial_catalog_reuse(self):
+        path = self.root / "catalog.sqlite"
+        with patch("lean_verification.inspection.collect", return_value=self.records):
+            first = self.capture()
+            key = first.publish(path, ["M.N"], source_key="s", tool_key="t")
+        self.assertEqual(key, hashlib.sha256(encode(["s", "t", ["M.N"], first.rows,
+                                                    first.binding]).encode()).hexdigest())
+        self.assertEqual(snapshot_digest("s", "t", ["M.N"], iter(first.rows), first.binding), key)
+        with patch("lean_verification.inspection.collect") as collect:
+            reused = self.capture(reuse_at=path, source_key="s", tool_key="t")
+            collect.assert_not_called()
+            self.assertEqual(reused.metrics["mode"], "snapshot-reuse")
+            self.assertEqual(reused.publish(path, ["M.N"], source_key="s", tool_key="t"), key)
+            self.assertEqual(reused.metrics["database_growth_bytes"], 0)
+        # Even an identical module receipt must not reuse contextual compiler metadata.
+        new_rows = [dict(r) for r in self.rows]
+        new_rows[0]["compilerMetadata"] = dict(new_rows[0]["compilerMetadata"], inline="inline")
+        with patch("lean_verification.inspection.collect", return_value=new_rows) as collect:
+            partial = self.capture(reuse_at=path, source_key="edited", tool_key="t")
+            collect.assert_called_once_with(self.root, ["M.N"], "catalog", env=self.env,
+                                            identities=True, lowered_ir=True, ir_modules=[])
+            self.assertEqual(partial.metrics["mode"], "partial-ir-reuse")
+            self.assertEqual(partial.rows[0]["compilerMetadata"]["inline"], "inline")
+            self.assertEqual(partial.binding["lowered_ir"], first.binding["lowered_ir"])
+        with patch("lean_verification.inspection.collect", return_value=self.records) as collect:
+            other_tool = self.capture(reuse_at=path, source_key="s", tool_key="other")
+            collect.assert_called_once()
+            self.assertEqual(other_tool.metrics["mode"], "fresh")
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("UPDATE declaration SET type='changed' WHERE snapshot=? AND name='A'", (key,))
+        with patch("lean_verification.inspection.collect") as collect:
+            with self.assertRaisesRegex(ValueError, "identity mismatch"):
+                self.capture(reuse_at=path, source_key="s", tool_key="t")
             collect.assert_not_called()
 
     def test_missing_trace_and_partial_catalog(self):
