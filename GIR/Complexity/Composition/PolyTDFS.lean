@@ -51,7 +51,8 @@ theorem start_poly : PolyT start := by
   have ha : PolyT (fun x : Input => x.1) := hid.fst
   have hf : PolyT (fun x : Input => x.2) := hid.snd
   have hm : PolyT (fun x : Input => sparsificationThreshold x.1.length) :=
-    PolyT.comp sparsificationThreshold_poly ha
+    PolyT.comp (f := fun a : Ambient => sparsificationThreshold a.length)
+      (g := fun x : Input => x.1) sparsificationThreshold_poly ha
   have hn : PolyT (fun x : Input => normalize x.2) := PolyT.comp normalize_poly hf
   have hp : PolyT (fun _ : Input => ([] : List Formula)) := PolyT.const []
   have hvisit : PolyT (fun x : Input =>
