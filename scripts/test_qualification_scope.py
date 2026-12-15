@@ -173,6 +173,50 @@ class GateTests(unittest.TestCase):
         self.assertFalse(gate.accepted("deferred", "success", "skipped", "skipped",
                                        "pull_request", "main", "success"))
 
+    def test_stacked_inspector_changes_do_not_require_mathematical_rebuild(self):
+        import os
+        import textwrap
+        workflow = (Path(__file__).resolve().parents[1] /
+                    ".github/workflows/kernel.yml").read_text()
+        job = workflow.split("  targeted_lean:\n", 1)[1].split(
+            "  compiled_benchmark:\n", 1)[0]
+        def step(name):
+            return job.split("- name: " + name + "\n", 1)[1].split("      - ", 1)[0]
+        self.assertIn("qualification_mode == 'targeted' && steps.inspection.outputs.changed == 'true'",
+                      step("Check actual imported environment inspectors"))
+        self.assertIn("verify.py inspector-test", step("Check actual imported environment inspectors"))
+        math = textwrap.dedent(step("Detect changed mathematical inputs").split("run: |\n", 1)[1])
+        inspection = textwrap.dedent(step("Detect changed inspection tooling").split("run: |\n", 1)[1])
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            def git(*args):
+                subprocess.run(["git", *args], cwd=root, check=True, stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE)
+            def commit(path, text):
+                source = root / path
+                source.parent.mkdir(parents=True, exist_ok=True)
+                source.write_text(text)
+                git("add", path)
+                git("commit", "-qm", path)
+            git("init", "-q")
+            git("config", "user.name", "Fixture")
+            git("config", "user.email", "fixture@example.invalid")
+            commit("README.md", "baseline")
+            def detect(script, mode):
+                output = root / "output"
+                output.write_text("")
+                subprocess.run(["bash", "-e", "-c", script], cwd=root, check=True,
+                               env=dict(os.environ, QUALIFICATION_MODE=mode, GITHUB_OUTPUT=str(output)))
+                return output.read_text().strip()
+            commit("packages/lean-verification/src/lean_verification/lean/Inspect.lean", "-- inspector")
+            self.assertEqual(detect(math, "targeted"), "changed=false")
+            self.assertEqual(detect(inspection, "targeted"), "changed=true")
+            self.assertEqual(detect(math, "deferred"), "changed=true")
+            commit("GIR/Example.lean", "theorem ok : True := trivial")
+            self.assertEqual(detect(math, "targeted"), "changed=true")
+            commit("lean-release-lock.toml", "# changed toolchain identity")
+            self.assertEqual(detect(math, "targeted"), "changed=true")
+
     def test_targeted_is_not_main_qualification(self):
         self.assertTrue(gate.accepted("targeted", "success", "skipped", "skipped",
                                       "pull_request", "integration", "success"))
