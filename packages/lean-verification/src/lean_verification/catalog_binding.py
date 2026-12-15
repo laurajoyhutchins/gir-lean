@@ -30,7 +30,7 @@ def observe_replay_catalog(root, out, modules, env, *, obligations, trace,
         expected[compilation_key] = ("obligation", "lake-compilation")
     if any(checked.get(k) != subject for k, subject in expected.items()):
         raise ValueError("Catalog prerequisites absent from checked trace")
-    if set(external_key) != set(external_nodes):
+    if external_nodes != {n: digest(["external-root", n, k]) for n, k in external_key.items()}:
         raise ValueError("External root identity coverage mismatch")
     objects = {
         (PurePosixPath(n.replace(".", "/")).parent / file).as_posix(): sha
