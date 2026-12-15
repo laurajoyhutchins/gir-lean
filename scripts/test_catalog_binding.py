@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 
 from lean_verification.catalog_analysis import compare, dependency_identities, snapshot
 from lean_verification.catalog_binding import observe_replay_catalog
-from lean_verification.declaration_store import ingest
+from lean_verification.declaration_store import ingest, COMPILER_FIELDS, COMPILER_FLAGS
 from lean_verification.replay_cache import digest, file_hash
 
 
@@ -20,7 +20,8 @@ def row(name, refs=()):
                 kernelMetadata={"name": ["str", ["anonymous"], name], "universeArity": 0,
                                 "reducibility": "[semireducible]", "safety": "safe",
                                 "hints": ["regular", 1], "all": [["str", ["anonymous"], name]]},
-                ruleExprs=[])
+                ruleExprs=[], compilerMetadata={f: False if f in COMPILER_FLAGS else None
+                                               for f in COMPILER_FIELDS})
 
 
 class CatalogBindingTests(unittest.TestCase):
@@ -89,7 +90,7 @@ class CatalogBindingTests(unittest.TestCase):
             collect.assert_not_called()
         self.trace.checked.append(dict(key=self.axiom, kind="obligation", name="transitive-axioms"))
         incomplete = dict(row("A"))
-        del incomplete["typeExpr"], incomplete["valueExpr"], incomplete["kernelMetadata"], incomplete["ruleExprs"]
+        del incomplete["typeExpr"], incomplete["valueExpr"], incomplete["kernelMetadata"], incomplete["ruleExprs"], incomplete["compilerMetadata"]
         with patch("lean_verification.inspection.collect", return_value=[incomplete]):
             with self.assertRaisesRegex(ValueError, "expression types"):
                 self.observe()
@@ -103,7 +104,7 @@ class CatalogBindingTests(unittest.TestCase):
         def save(binding=None, rows=None):
             return ingest(path, ["M.N"], self.rows if rows is None else rows,
                           source_key="s", tool_key="t", binding=binding)
-        legacy_rows = [{k: v for k, v in row.items() if k not in {"kernelMetadata", "ruleExprs"}}
+        legacy_rows = [{k: v for k, v in row.items() if k not in {"kernelMetadata", "ruleExprs", "compilerMetadata"}}
                        for row in self.rows]
         legacy = save(rows=legacy_rows)
         with closing(sqlite3.connect(path)) as db, db:
@@ -125,7 +126,7 @@ class CatalogBindingTests(unittest.TestCase):
             self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
             self.assertIsNone(snapshot(db, legacy)["replay_binding"])
             self.assertEqual(dependency_identities(db, legacy)["declarations"]["Independent"]["coverage_gaps"],
-                             ["missing_kernel_metadata"])
+                             ["missing_compiler_metadata", "missing_kernel_metadata"])
             self.assertEqual(snapshot(db, first)["replay_binding"], binding)
             a = dependency_identities(db, first)
             self.assertEqual(a["declarations"]["B"]["coverage_gaps"], ["external_module_context_only"])
@@ -140,7 +141,7 @@ class CatalogBindingTests(unittest.TestCase):
         path = self.root / "catalog.sqlite"
         with patch("lean_verification.inspection.collect", return_value=self.rows):
             _, binding = self.observe()
-        legacy_rows = [{k: v for k, v in row.items() if k not in {"kernelMetadata", "ruleExprs"}}
+        legacy_rows = [{k: v for k, v in row.items() if k not in {"kernelMetadata", "ruleExprs", "compilerMetadata"}}
                        for row in self.rows]
         def save(rows):
             return ingest(path, ["M.N"], rows, source_key="s", tool_key="t", binding=binding)
@@ -157,7 +158,7 @@ class CatalogBindingTests(unittest.TestCase):
             self.assertEqual(db.execute("SELECT count(*) FROM declaration_metadata WHERE snapshot=?", (legacy,)).fetchone(), (0,))
             self.assertEqual(db.execute("SELECT count(*) FROM declaration_metadata WHERE snapshot=?", (fresh,)).fetchone(), (3,))
             self.assertEqual(compare(db, legacy, fresh)["changed"],
-                             {r["name"]: ["kernel_metadata_coverage"] for r in self.rows})
+                             {r["name"]: ["kernel_metadata_coverage", "compiler_metadata_coverage"] for r in self.rows})
             self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
 
 if __name__ == "__main__":
