@@ -14,6 +14,69 @@ REPO = ENGINE.parent
 
 
 class GenericIntegration(unittest.TestCase):
+    def test_catalog_replay_transaction(self):
+        import sqlite3
+        from contextlib import closing
+        from lean_verification.catalog_analysis import compare, dependency_identities, snapshot
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            env = dict(os.environ, PYTHONPATH=str(REPO / "packages/lean-verification/src"))
+            def run(*args):
+                result = subprocess.run(args, cwd=root, env=env, text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                self.assertEqual(result.returncode, 0, result.stdout)
+                return result.stdout
+            def commit():
+                run("git", "add", ".")
+                run("git", "-c", "user.name=Fixture", "-c",
+                    "user.email=fixture@example.invalid", "commit", "-qm", "fixture")
+            run("git", "init", "-q")
+            (root / ".gitignore").write_text(".lake/\n")
+            (root / "lean-toolchain").write_text((REPO / "lean-toolchain").read_text())
+            (root / "lakefile.lean").write_text(
+                "import Lake\nopen Lake DSL\npackage fixture\n"
+                "lean_lib Example where\n  leanOptions := #[⟨`warningAsError, true⟩]\n")
+            source = root / "Example.lean"
+            original = ("module\npublic section\n@[noinline] def fast (n : Nat) := n + 1\n"
+                        "def caller (n : Nat) := fast n\ntheorem fact : True := True.intro\n")
+            source.write_text(original)
+            run("lake", "update")
+            commit()
+            catalog = root / ".lake/declarations.sqlite"
+            def qualify(*options):
+                return run(sys.executable, "-m", "lean_verification", "--root", str(root),
+                           *options, "--catalog-out", str(catalog))
+            def keys():
+                with closing(sqlite3.connect(catalog)) as db:
+                    return [r[0] for r in db.execute("SELECT id FROM snapshot ORDER BY rowid")]
+            self.assertIn("1 fresh / 0 reused / 1 total", qualify("incremental"))
+            first, = keys()
+            self.assertIn("0 fresh / 1 reused / 1 total", qualify("incremental"))
+            self.assertEqual(keys(), [first])
+            source.write_text(original.replace("n + 1", "n + 3"))
+            commit()
+            self.assertIn("1 fresh / 0 reused / 1 total", qualify("incremental"))
+            _, second = keys()
+            with closing(sqlite3.connect(catalog)) as db:
+                report = dependency_identities(db, second)
+                self.assertEqual(report["snapshot"]["replay_binding"]["method"], "source-replay")
+                self.assertEqual(len(report["declarations"]), 3)
+                self.assertEqual(len(report["executable_identities"]["symbols"]), 4)
+                changes = compare(db, first, second)["lowered_ir_comparison"]
+                self.assertEqual([r["new"]["symbol"]["display"] for r in changes["changed"]], ["fast"])
+                self.assertEqual({r["symbol"]["display"] for r in changes["transitive_identity_changes"]},
+                                 {"fast", "caller", "fast._boxed", "caller._boxed"})
+                self.assertEqual(changes["affected_linked_declarations_new"], ["caller", "fast"])
+            self.assertIn("Qualified compilation: 1 modules; no source replay",
+                          qualify("full", "--qualify-compilation", "--log-dir", str(root / ".lake/cold-log")))
+            _, _, cold = keys()
+            with closing(sqlite3.connect(catalog)) as db:
+                binding = snapshot(db, cold)["replay_binding"]
+                self.assertEqual(binding["method"], "lake-compilation")
+                self.assertIsNotNone(binding["compilation_key"])
+                self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
     def test_compilation_is_qualification(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
