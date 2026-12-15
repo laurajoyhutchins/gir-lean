@@ -30,6 +30,42 @@ CREATE INDEX IF NOT EXISTS declaration_module ON declaration(snapshot,module);
 CREATE VIEW IF NOT EXISTS local_declaration AS SELECT * FROM declaration WHERE module IS NOT NULL;
 CREATE VIEW IF NOT EXISTS external_boundary AS SELECT * FROM declaration WHERE module IS NULL;
 """
+EXPRESSION_SCHEMA = """
+CREATE TABLE expression (
+  id TEXT PRIMARY KEY, dag TEXT NOT NULL UNIQUE
+);
+CREATE TABLE declaration_expression (
+  snapshot TEXT NOT NULL, name TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('type','value')),
+  expression TEXT NOT NULL REFERENCES expression(id), PRIMARY KEY(snapshot,name,role),
+  FOREIGN KEY(snapshot,name) REFERENCES declaration(snapshot,name)
+);
+CREATE INDEX expression_users ON declaration_expression(expression,snapshot,name);
+"""
+
+
+def encode(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"))
+
+
+def expression_payload(dag):
+    if (not isinstance(dag, dict) or set(dag) != {"universeArity", "root", "nodes"}
+            or type(dag["universeArity"]) is not int or dag["universeArity"] < 0
+            or not isinstance(dag["nodes"], list) or not dag["nodes"]
+            or type(dag["root"]) is not int or dag["root"] != len(dag["nodes"]) - 1):
+        raise ValueError("Malformed expression DAG")
+    # This is an advisory encoding, not a decoder or Lean type checker.
+    return encode(dag)
+
+
+def store_expression(db, key, name, role, dag):
+    payload = expression_payload(dag)
+    identity = hashlib.sha256(payload.encode()).hexdigest()
+    db.execute("INSERT INTO expression VALUES (?,?) ON CONFLICT(id) DO NOTHING", (identity, payload))
+    if db.execute("SELECT dag FROM expression WHERE id=?", (identity,)).fetchone() != (payload,):
+        raise ValueError("Expression identity collision")
+    db.execute("INSERT INTO declaration_expression VALUES (?,?,?,?)", (key, name, role, identity))
+
+
 KINDS = {"axiom", "definition", "theorem", "opaque", "quotient", "inductive", "constructor", "recursor"}
 
 
@@ -45,6 +81,12 @@ def validate_catalog(modules, rows):
                 or not isinstance(row["references"], list)
                 or any(not isinstance(n, str) or not n for n in row["references"])):
             raise ValueError("Malformed declaration catalog")
+        if ("typeExpr" in row) != ("valueExpr" in row):
+            raise ValueError("Incomplete expression observation")
+        if "typeExpr" in row:
+            expression_payload(row["typeExpr"])
+            if row["valueExpr"] is not None:
+                expression_payload(row["valueExpr"])
         names.add(row["name"])
     if not names or not modules:
         raise ValueError("Empty declaration catalog")
@@ -56,7 +98,7 @@ def ingest(path, modules, rows, *, source_key, tool_key):
     modules = sorted(set(modules))
     rows = validate_catalog(modules, rows)
     names = {row["name"] for row in rows}
-    payload = json.dumps([source_key, tool_key, modules, rows], sort_keys=True, separators=(",", ":"))
+    payload = encode([source_key, tool_key, modules, rows])
     key = hashlib.sha256(payload.encode()).hexdigest()
     boundary = sorted({n for row in rows for n in row["references"]} - names)
     path = Path(path)
@@ -66,8 +108,10 @@ def ingest(path, modules, rows, *, source_key, tool_key):
         if version == 0:
             if db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone():
                 raise ValueError("Not a declaration database")
-            db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + "\nPRAGMA user_version=1; COMMIT;")
-        elif version != 1:
+            db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + EXPRESSION_SCHEMA + "\nPRAGMA user_version=2; COMMIT;")
+        elif version == 1:
+            db.executescript("BEGIN IMMEDIATE;\n" + EXPRESSION_SCHEMA + "\nPRAGMA user_version=2; COMMIT;")
+        elif version != 2:
             raise ValueError("Unsupported declaration database schema")
         db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT 1 FROM snapshot WHERE id=?", (key,)).fetchone():
@@ -79,6 +123,11 @@ def ingest(path, modules, rows, *, source_key, tool_key):
         db.executemany("INSERT INTO declaration(snapshot,name) VALUES (?,?)", ((key, n) for n in boundary))
         db.executemany("INSERT INTO reference VALUES (?,?,?)", (
             (key, r["name"], n) for r in rows for n in r["references"]))
+        for row in rows:
+            if "typeExpr" in row:
+                store_expression(db, key, row["name"], "type", row["typeExpr"])
+                if row["valueExpr"] is not None:
+                    store_expression(db, key, row["name"], "value", row["valueExpr"])
     return key
 
 
