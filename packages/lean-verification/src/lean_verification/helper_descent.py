@@ -46,7 +46,7 @@ def compare_bundle(root, env, before, after, host, helper, members, retained):
     return proof
 
 
-def _helper_job(root, module, source, plan, *, search_path):
+def _helper_job(root, module, source, plan, *, search_path, score_only=False):
     """Compile both variants and compare actual kernel expressions; propose one source edit."""
     root = Path(root).resolve()
     helper = plan["helper"]
@@ -82,6 +82,9 @@ def _helper_job(root, module, source, plan, *, search_path):
                           candidateSha256=hashlib.sha256(edited).hexdigest())
             if not new < old:
                 return {**result, "status": "not-improving"}
+            if score_only:
+                return {**result, "status": "scored-improving", "affectedQualification": "required",
+                        "startByte": 0, "endByte": len(source), "replacement": edited.decode("utf-8")}
             before, after = scratch / "before", scratch / "after"
             compile_baseline(replies, compile_variant, root, env, before, module, source)
             compile_variant(root, env, after, module, edited)
@@ -102,7 +105,7 @@ def preview_helper(root, module, source, plan, *, search_path, session=None):
                                                         search_path=search_path)], session=session)[0]
 
 
-def _bundle_job(root, project, placement, *, search_path):
+def _bundle_job(root, project, placement, *, search_path, score_only=False):
     """Generate and check all files of a no-new-import placement together."""
     from .graph import topological_order
     from .replacement import bundle_score, retained_modules
@@ -164,6 +167,9 @@ def _bundle_job(root, project, placement, *, search_path):
                           beforeScores=old_scores, afterScores=new_scores)
             if _rank(after_score) >= _rank(before_score):
                 return {**result, "status": "not-improving"}
+            if score_only:
+                return {**result, "status": "scored-improving", "edits": edits,
+                        "affectedQualification": "required"}
             before, after = scratch / "before", scratch / "after"
             for i, n in enumerate(order):
                 compile_baseline(replies, compile_variant, root, env, before, modules[n], sources[n],
@@ -187,7 +193,7 @@ def preview_bundle(root, project, placement, *, search_path, session=None):
                                                         search_path=search_path)], session=session)[0]
 
 
-def helper_jobs(root, project, report, limit, *, search_path):
+def helper_jobs(root, project, report, limit, *, search_path, score_only=False):
     """Select bounded same-module plans from the existing discovery report."""
     if type(limit) is not int or limit <= 0 or not report.get("propose"):
         raise ValueError("helper previews require --propose and a positive limit")
@@ -211,12 +217,13 @@ def helper_jobs(root, project, report, limit, *, search_path):
     for key in sorted(entries)[:limit]:
         module = modules[key[0]]
         source = project.read_source(module.path).encode("utf-8")
-        jobs.append(_helper_job(root, module, source, entries[key], search_path=search_path))
+        jobs.append(_helper_job(root, module, source, entries[key],
+                                search_path=search_path, score_only=score_only))
     from .helper_placement import cross_module_placements
     placements = cross_module_placements(project, report, limit)
     for placement in placements["rows"]:
         if placement["status"] == "placement-candidate":
-            jobs.append(_bundle_job(root, project, placement, search_path=search_path))
+            jobs.append(_bundle_job(root, project, placement, search_path=search_path, score_only=score_only))
     return len(entries) + placements["eligible"], jobs, placements
 
 
