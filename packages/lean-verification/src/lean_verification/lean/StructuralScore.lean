@@ -213,8 +213,8 @@ private structure PlainDecl where
 private def plainBody? (cmd : Syntax) : Option PlainDecl := do
   if cmd.getKind != `Lean.Parser.Command.declaration || cmd.getNumArgs != 2 then none else do
     let mods := cmd[0]
-    let d := cmd[1]
     if !mods.getArgs.all (fun a => a.getNumArgs == 0) then none else do
+      let d := cmd[1]
       let k := d.getKind
       if k != `Lean.Parser.Command.definition && k != `Lean.Parser.Command.theorem then none else do
         if k == `Lean.Parser.Command.definition && (d.getNumArgs != 5 || d[4].getNumArgs != 0) then none else do
