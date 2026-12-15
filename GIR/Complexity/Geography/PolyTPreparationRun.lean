@@ -127,7 +127,9 @@ theorem preparation_runs (x : Input) :
     machine.Runs x (2^(PolyTHintKeys.keyExponent x.1.length)+1) (budget x) (expected x) := by
   let p := parameters x
   let k := universalK (4*rate x.1)
-  have hw : p.2.1.length = 2*k := widthList_length x.1
+  have hw : p.2.1.length = 2*k := by
+    change (widthList x.1).length = 2*universalK (4*rate x.1)
+    exact widthList_length x.1
   have ht : threshold p = paddingThreshold (rate x.1) k := threshold_eq p k hw
   change machine.Reaches (budget x) (expected x) (begin p) _
   by_cases hd : x.2.1.length < paddingThreshold (rate x.1) k
