@@ -73,11 +73,7 @@ def collect(root, modules, mode, *, propose=False, env=None):
                                 stderr=subprocess.PIPE)
         if result.returncode:
             raise RuntimeError(result.stdout + result.stderr)
-    rows = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
-    if mode == "catalog":
-        from .declaration_store import validate_catalog
-        return validate_catalog(selected, rows)
-    return rows
+    return [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
 
 
 def discover(root, modules, *, propose=False):
