@@ -66,7 +66,7 @@ def score_source(root, env, source):
     return score
 
 
-def _compile(root, env, scratch, module, source, target, representative):
+def compile_variant(root, env, scratch, module, source):
     """Freshly compile one module in isolation; use its actual logical name."""
     path = scratch / Path(*module.name.split(".")).with_suffix(".lean")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -75,6 +75,10 @@ def _compile(root, env, scratch, module, source, target, representative):
     _run(root, env, f"--root={scratch}", *module.options, "-o", str(out), str(path))
     if not out.is_file():
         raise ValueError("missing compiled candidate")
+
+
+def _compile(root, env, scratch, module, source, target, representative):
+    compile_variant(root, env, scratch, module, source)
     probe_env = dict(env, LEAN_PATH=os.pathsep.join([str(scratch), env.get("LEAN_PATH", "")]))
     return check_alias(root, probe_env, scratch / "probe", module.name, target, representative)["axioms"]
 
@@ -158,6 +162,8 @@ def previews(root, project, report, limit, *, search_path=None):
 def add_arguments(parser):
     parser.add_argument("--preview-exact", type=int, metavar="LIMIT",
                         help="preview up to LIMIT checked exact aliases")
+    parser.add_argument("--preview-helpers", type=int, metavar="LIMIT",
+                        help="preview up to LIMIT same-module generalized helpers")
     parser.add_argument("--qualify-exact", action="store_true",
                         help="incrementally qualify the best improving preview in a detached worktree")
     parser.add_argument("--descent-steps", type=int, default=1, metavar="N",
@@ -169,6 +175,8 @@ def add_arguments(parser):
 def check_arguments(parser, args):
     if args.preview_exact is not None and (not args.propose or args.preview_exact <= 0):
         parser.error("--preview-exact requires --propose and a positive limit")
+    if args.preview_helpers is not None and (not args.propose or args.preview_helpers <= 0):
+        parser.error("--preview-helpers requires --propose and a positive limit")
     if args.qualify_exact and args.preview_exact is None:
         parser.error("--qualify-exact requires --preview-exact")
     if args.descent_steps <= 0 or (args.descent_steps != 1 and not args.qualify_exact):
@@ -180,6 +188,9 @@ def check_arguments(parser, args):
 def attach_report(root, project, report, args, manifest, *, evidence_from, gir=False):
     if args.preview_exact is not None:
         report["sourceDescent"] = previews(root, project, report, args.preview_exact)
+    if args.preview_helpers is not None:
+        from .helper_descent import helper_previews
+        report["helperDescent"] = helper_previews(root, project, report, args.preview_helpers)
     manifest.validate_current()
     if args.qualify_exact:
         from .descent_transaction import qualify_best
