@@ -61,7 +61,8 @@ def decodeStep_numbered :
     comp (f := fun p : DivModInput => positiveDivMod p.1 p.2) (g := arg)
       positiveDivMod_numbered ha
   unfold decodeStep
-  exact prodMk qr.fst (subZ qr.snd (natCast (add id'.fst (const 1))))
+  let hid : NumberedPolyTWitness (fun p : Nat × Int => p) := id'
+  exact prodMk qr.fst (subZ qr.snd (natCast (NumberedPolyTWitness.add hid.fst (const 1))))
 
 /-- Even for arbitrary signed input, Euclidean division by a positive base
 cannot grow the quotient magnitude by more than one. -/
