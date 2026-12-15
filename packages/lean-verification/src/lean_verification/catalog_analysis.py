@@ -1,6 +1,6 @@
 """Read-only structural observations of stored Lean expression DAGs."""
 import json
-from .declaration_store import closure_many, validate_binding
+from .declaration_store import closure_many, validate_binding, compiler_references
 
 # Each node is a tagged array. Only these positions are expression edges;
 # universe levels and names are payloads, not expression nodes.
@@ -63,9 +63,14 @@ def declarations(db, key):
                 WHERE d.snapshot=? ORDER BY d.name""", (key,))}
     for row in rows.values():
         row["kernel_metadata"] = None
+        row["compiler_metadata"] = None
     if db.execute("PRAGMA user_version").fetchone()[0] >= 4:
         for name, payload in db.execute("SELECT name,payload FROM declaration_metadata WHERE snapshot=?", (key,)):
-            rows[name]["kernel_metadata"] = {"fields": json.loads(payload), "rule_expressions": []}
+            fields = json.loads(payload)
+            compiler = fields.pop("compiler", None)
+            compiler_references(compiler)
+            rows[name]["compiler_metadata"] = compiler
+            rows[name]["kernel_metadata"] = {"fields": fields, "rule_expressions": []}
         for name, i, expression in db.execute("""SELECT name,rule_index,expression
                 FROM recursor_rule_expression WHERE snapshot=? ORDER BY name,rule_index""", (key,)):
             rules = rows[name]["kernel_metadata"]["rule_expressions"]
@@ -92,6 +97,7 @@ def profile(db, key):
         "SELECT e.id,e.dag FROM expression e WHERE e.id IN (" + selection + ") ORDER BY e.id", params)}
     return {"snapshot": meta, "advisory": True, "metric": "normalized-expression-nodes",
             "declarations": rows, "expressions": metrics,
+            "missing_compiler_metadata": [n for n, r in rows.items() if r["compiler_metadata"] is None],
             "missing_kernel_metadata": [n for n, r in rows.items() if r["kernel_metadata"] is None],
             "missing_types": [n for n, r in rows.items() if r["type_expression"] is None],
             "missing_values": [n for n, r in rows.items() if r["value_expression"] is None]}
@@ -116,7 +122,7 @@ def compare(db, old, new):
     for name in sorted(a.keys() & b.keys()):
         x, y = a[name], b[name]
         fields = [f for f in ("module", "kind", "private") if x[f] != y[f]]
-        for field in ("type_expression", "value_expression", "kernel_metadata"):
+        for field in ("type_expression", "value_expression", "kernel_metadata", "compiler_metadata"):
             if x[field] != y[field]:
                 fields.append(field if x[field] is not None and y[field] is not None else field + "_coverage")
         if ra.get(name, set()) != rb.get(name, set()):
@@ -141,6 +147,8 @@ def compare(db, old, new):
             "added": added, "removed": removed, "changed": changed,
             "presentation_only": presentation_only,
             "incomplete_expression_observations": incomplete,
+            "incomplete_compiler_metadata_observations": [n for n in sorted(a.keys() & b.keys())
+                if a[n]["compiler_metadata"] is None or b[n]["compiler_metadata"] is None],
             "incomplete_kernel_metadata_observations": [n for n in sorted(a.keys() & b.keys())
                 if a[n]["kernel_metadata"] is None or b[n]["kernel_metadata"] is None],
             "affected_old": sorted(set(closure_many(db, old, seeds, reverse=True)) & a.keys()),
@@ -213,7 +221,8 @@ def _dependency_identities(meta, rows, edges, boundary):
     nodes = rows.keys() | boundary
     if set(edges) - nodes:
         raise ValueError("Unknown dependency source")
-    graph = {n: edges.get(n, set()) for n in nodes}
+    graph = {n: edges.get(n, set()) | compiler_references(rows[n]["compiler_metadata"])
+             if n in rows else edges.get(n, set()) for n in nodes}
     if any(graph[n] for n in boundary):
         raise ValueError("Unexpected outgoing edges for external boundary")
     identities = {}
@@ -247,6 +256,13 @@ def _dependency_identities(meta, rows, edges, boundary):
                         flags.add("unobserved_generated_metadata")
                 else:
                     local.append(row["kernel_metadata"])
+                compiler = row["compiler_metadata"]
+                if compiler is None:
+                    flags.add("missing_compiler_metadata")
+                else:
+                    local.append(compiler)
+                    if compiler["extern"] is not None:
+                        flags.add("unbound_foreign_code")
             deps = []
             for d in sorted(graph[n]):
                 if d in member_set:
@@ -262,8 +278,8 @@ def _dependency_identities(meta, rows, edges, boundary):
             identities[n] = {"identity": digest(["observed-declaration", 1, component, n]),
                              "component": component, "coverage_gaps": gaps}
     return {"snapshot": meta, "advisory": True, "qualification_evidence": False,
-            "identity_scope": "observed-declaration-graph",
-            "unobserved_metadata": ["environment_extensions_beyond_observed_reducibility", "compiler_attributes",
+            "identity_scope": "observed-logical-and-compiler-declaration-graph",
+            "unobserved_metadata": ["unobserved_environment_extensions", "compiled_ir_and_native_semantics",
                                     "independent_source_object_correspondence"],
             "component_count": len({r["component"] for r in identities.values()}),
             "declarations": {n: identities[n] for n in sorted(rows)},
