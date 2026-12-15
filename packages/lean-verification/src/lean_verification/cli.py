@@ -18,20 +18,26 @@ def main():
         options.add_argument("--out", type=Path, required=True)
         report = options.add_mutually_exclusive_group()
         report.add_argument("--profile", metavar="SNAPSHOT")
+        report.add_argument("--identities", metavar="SNAPSHOT")
         report.add_argument("--compare", nargs=2, metavar=("OLD", "NEW"))
         parsed = options.parse_args(rest)
         root = args.root.resolve()
         out = parsed.out.resolve()
-        if parsed.profile is not None or parsed.compare is not None:
+        if parsed.profile is not None or parsed.compare is not None or parsed.identities is not None:
             import json
             import sqlite3
             from contextlib import closing
-            from .catalog_analysis import profile, compare
+            from .catalog_analysis import profile, compare, dependency_identities
             with closing(sqlite3.connect(out.as_uri() + "?mode=ro", uri=True)) as db:
                 db.execute("BEGIN")
                 if db.execute("PRAGMA user_version").fetchone() != (2,):
                     raise ValueError("Catalog reports require schema 2; ingest a new observation first")
-                result = profile(db, parsed.profile) if parsed.profile is not None else compare(db, *parsed.compare)
+                if parsed.identities is not None:
+                    result = dependency_identities(db, parsed.identities)
+                elif parsed.profile is not None:
+                    result = profile(db, parsed.profile)
+                else:
+                    result = compare(db, *parsed.compare)
                 print(json.dumps(result, indent=2))
             return
         if out.is_relative_to(root) and not out.is_relative_to(root / ".lake"):
