@@ -151,17 +151,35 @@ private def checkedCount (known : Vocabulary) (commands : Array Syntax) : IO Sco
   let .ok score := count known commands | throw (IO.userError "unsupported syntax in structural scoring")
   return score
 
+/-- A session keeps only the most recently used import environment. The
+key uses exactly the fixed-parser import-header equality check, including
+module mode and all import modifiers. A different header requires a new
+process; sessions never cross a replay epoch. -/
+abbrev ImportCache := IO.Ref (Option (HeaderSyntax × Environment))
+
+private unsafe def loadImports (ctx : Parser.InputContext) (header : HeaderSyntax)
+    (messages : MessageLog) (cache : Option ImportCache) : IO Environment := do
+  if messages.hasErrors then throw (IO.userError "invalid import header")
+  if let some ref := cache then
+    if let some (prior, env) ← ref.get then
+      if prior.isModule == header.isModule && prior.imports == header.imports then
+        return env
+      throw (IO.userError "scorer session import header changed")
+  let (env, messages) ← Elab.processHeader header {} messages ctx (mainModule := `StructuralBenchmark)
+  if messages.hasErrors then throw (IO.userError "baseline import failure")
+  if let some ref := cache then ref.set (some (header, env))
+  return env
+
 /-- Parse all candidates with the same baseline imports and vocabulary. Only
 small score records cross the process boundary; no serialized syntax trees. -/
-unsafe def compareFiles (files : List String) : IO Json := do
+unsafe def compareFiles (files : List String) (cache : Option ImportCache := none) : IO Json := do
   let first :: _ := files | throw (IO.userError "provide a baseline and optional candidates")
   initSearchPath (← findSysroot)
   enableInitializersExecution
   let input ← IO.FS.readFile first
   let ctx := Parser.mkInputContext input first
   let (header, _, messages) ← Parser.parseHeader ctx
-  let (env, messages) ← Elab.processHeader header {} messages ctx (mainModule := `StructuralBenchmark)
-  if messages.hasErrors then throw (IO.userError "baseline import failure")
+  let env ← loadImports ctx header messages cache
   let baseline : HeaderSyntax := header
   let mut parsed := #[]
   let mut allCommands := #[]
@@ -283,14 +301,13 @@ private def scoreEdit (file source : String) (baseline : HeaderSyntax) (env : En
 
 /-- Score an exact alias edit in memory with the same baseline vocabulary.
 No project file is modified, and no compilation or heartbeat claim is made. -/
-unsafe def previewExact (file targetName representativeName : String) : IO Json := do
+unsafe def previewExact (file targetName representativeName : String) (cache : Option ImportCache := none) : IO Json := do
   initSearchPath (← findSysroot)
   enableInitializersExecution
   let input ← IO.FS.readFile file
   let ctx := Parser.mkInputContext input file
   let (header, ps, messages) ← Parser.parseHeader ctx
-  let (env, messages) ← Elab.processHeader header {} messages ctx (mainModule := `StructuralBenchmark)
-  if messages.hasErrors then throw (IO.userError "baseline import failure")
+  let env ← loadImports ctx header messages cache
   let target := targetName.toName
   let representative := representativeName.toName
   let base := [("target", toJson targetName), ("representative", toJson representativeName),
@@ -326,7 +343,8 @@ private structure HelperPlan where
 
 /-- Insert one helper before the earliest member and replace only the member
 bodies. All source ranges come from the same native parser as exact reuse. -/
-unsafe def previewHelper (file planFile : String) (part := false) (insertHelper := true) : IO Json := do
+unsafe def previewHelper (file planFile : String) (part := false) (insertHelper := true)
+    (cache : Option ImportCache := none) : IO Json := do
   initSearchPath (← findSysroot)
   enableInitializersExecution
   let .ok (plan : HelperPlan) := (Json.parse (← IO.FS.readFile planFile)).bind fromJson?
@@ -334,8 +352,7 @@ unsafe def previewHelper (file planFile : String) (part := false) (insertHelper 
   let input ← IO.FS.readFile file
   let ctx := Parser.mkInputContext input file
   let (header, ps, messages) ← Parser.parseHeader ctx
-  let (env, messages) ← Elab.processHeader header {} messages ctx (mainModule := `StructuralBenchmark)
-  if messages.hasErrors then throw (IO.userError "baseline import failure")
+  let env ← loadImports ctx header messages cache
   let names := plan.members.map (·.name.toName)
   let helper := plan.helper.toName
   let base := [("helper", toJson plan.helper), ("members", toJson (plan.members.map (·.name))),
@@ -387,12 +404,39 @@ initialize Command.addModuleLinter { name := `LeanVerification.Structural.observ
 
 end LeanVerification.Structural
 
-unsafe def main (args : List String) : IO UInt32 := do
-  let result ← match args with
-    | ["--exact-preview", file, target, representative] => LeanVerification.Structural.previewExact file target representative
-    | ["--helper-preview", file, plan] => LeanVerification.Structural.previewHelper file plan
-    | ["--helper-part-preview", file, plan, "host"] => LeanVerification.Structural.previewHelper file plan true true
-    | ["--helper-part-preview", file, plan, "member"] => LeanVerification.Structural.previewHelper file plan true false
-    | _ => LeanVerification.Structural.compareFiles args
-  IO.println result.compress
+/-- The same dispatch serves one-shot commands and a scoped preview session. -/
+private unsafe def dispatch (args : List String)
+    (cache : Option LeanVerification.Structural.ImportCache := none) : IO Lean.Json :=
+  match args with
+  | ["--exact-preview", file, target, representative] => LeanVerification.Structural.previewExact file target representative cache
+  | ["--helper-preview", file, plan] => LeanVerification.Structural.previewHelper file plan false true cache
+  | ["--helper-part-preview", file, plan, "host"] => LeanVerification.Structural.previewHelper file plan true true cache
+  | ["--helper-part-preview", file, plan, "member"] => LeanVerification.Structural.previewHelper file plan true false cache
+  | _ => LeanVerification.Structural.compareFiles args cache
+
+/-- Sequential JSON-lines protocol. No edits, proof evidence, or cache state
+are persisted. A failed request is returned as an error, not a score. -/
+private unsafe def session : IO UInt32 := do
+  let cache ← IO.mkRef none
+  let input ← IO.getStdin
+  let output ← IO.getStdout
+  repeat
+    let line ← input.getLine
+    if line.isEmpty then break
+    let (reply, failed) ← try
+      let .ok (args : List String) := (Lean.Json.parse line).bind Lean.fromJson?
+        | throw (IO.userError "invalid scorer request")
+      if args.isEmpty then throw (IO.userError "empty scorer request")
+      let result ← dispatch args (some cache)
+      pure (Lean.Json.mkObj [("result", result)], false)
+    catch err =>
+      pure (Lean.Json.mkObj [("error", Lean.toJson (toString err))], true)
+    output.putStrLn reply.compress
+    output.flush
+    if failed then return 1
   return 0
+
+unsafe def main (args : List String) : IO UInt32 := do
+  if args == ["--session"] then session else do
+    IO.println (← dispatch args).compress
+    return 0
