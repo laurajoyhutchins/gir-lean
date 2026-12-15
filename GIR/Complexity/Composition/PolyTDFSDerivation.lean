@@ -195,7 +195,7 @@ theorem ConcreteDerivation.scheduled_visit_bound {n : Nat} {f : Formula} {F : TF
     rw [div_mul_eq_mul_div]
     apply div_le_div_of_nonneg_right _ hMr.le
     have h := mul_le_mul_of_nonneg_left hceil (by norm_num : (0:ℝ) ≤ 16)
-    simpa [A,sparseVisitNumerator,M,C] using h
+    simpa [A,sparseVisitNumerator,M,C,sparsificationThreshold] using h
   have hr := SparseBudget.nodeCount_le t C 16 n M ((A:ℝ)/M)
     (by dsimp [C]; omega) (by decide) hM hbudget hdepth hB
   have hround : ((n*A:Nat):ℝ)/M ≤ ((n*A/M+1:Nat):ℝ) := by
