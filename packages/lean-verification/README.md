@@ -983,3 +983,38 @@ bytes agree, and the scorer closes before candidate continuations resume.
 In one local Lean 4.36.0 run, worker starts fell from four to two and scoring
 wall time fell from 19.979 to 9.659 seconds. This is a fixture measurement,
 not end-to-end GIR qualification or a timing requirement in CI.
+
+
+### Preview-round baseline compilation reuse
+
+After grouped scoring releases its worker, the candidate continuations
+share one private temporary baseline artifact pool. It invokes the same
+isolated module compiler and uses the replay cache's existing artifact
+inventory and file-hash functions. Exact aliases, same-module helpers
+and bundle parts request original module artifacts from this pool.
+The key includes the module name and path, source digest, compiler
+options and, for bundles, the digests of every preceding baseline
+module's artifacts. Including the entire preceding overlay is
+conservative: it can miss reuse between different but equivalent
+dependency closures. The original checkout and base import search
+environment are assumed fixed within a preview round; the pool rejects
+a changed root or process environment, but does not rehash every
+external imported object on each request.
+
+Only a successful compilation with a complete observed artifact inventory
+publishes an entry. Cached objects are hash-checked on reuse and copied,
+not hardlinked, into each private baseline root. A partial build or
+corrupted object cannot yield a baseline comparison. Candidate objects
+and semantic checks remain isolated and are never cached by this pool.
+The pool is destroyed at round exit, including failure; its records are
+not persistent qualification receipts. Adoption still runs the ordinary
+qualified replay and semantic comparison.
+
+The native two-module regression requested seven baseline materializations,
+including two identical dependency-ordered bundles and one changed
+prerequisite. Four actual compilations sufficed, with three reuse hits.
+Lean confirmed the expected definitions in the copied objects, including
+the changed dependency case. A second regression tests failed compilation
+cleanup and option changes. The grouped preview fixture also expects
+reuse between an exact alias and a bundle host. This avoids redundant
+preview compilation, not the downstream qualification requirement.
