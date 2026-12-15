@@ -1,7 +1,10 @@
 import random
 import sqlite3
 import unittest
-from lean_verification.catalog_analysis import dependency_identities
+import tempfile
+from pathlib import Path
+from lean_verification.catalog_analysis import dependency_identities, compare
+from lean_verification.declaration_store import ingest
 from lean_verification.graph import dependency_components, reachable
 
 
@@ -29,36 +32,34 @@ class DependencyIdentityTests(unittest.TestCase):
         self.assertEqual(groups, [(str(i),) for i in range(5000)])
 
     def test_observed_identity_and_coverage(self):
-        with sqlite3.connect(":memory:") as db:
-            db.executescript("""
-                CREATE TABLE snapshot(id,source_key,tool_key);
-                CREATE TABLE module(snapshot,name);
-                CREATE TABLE declaration(snapshot,name,module,kind,private,type);
-                CREATE VIEW local_declaration AS SELECT * FROM declaration WHERE module IS NOT NULL;
-                CREATE VIEW external_boundary AS SELECT * FROM declaration WHERE module IS NULL;
-                CREATE TABLE declaration_expression(snapshot,name,role,expression);
-                CREATE TABLE reference(snapshot,source,target);
-            """)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "catalog.sqlite"
+            keys = {}
+            def dag(tag, value):
+                return {"universeArity": 0, "root": 0, "nodes": [[tag, value]]}
             def put(key, value="v1", tool="t", external="Ext", display="Nat", legacy=False):
-                db.execute("INSERT INTO snapshot VALUES (?,?,?)", (key, key, tool))
-                db.execute("INSERT INTO module VALUES (?,?)", (key,"M"))
-                for n, kind in (("A","definition"), ("B","definition"), ("C","theorem"),
-                                ("Independent","definition"), ("Legacy","definition"), ("User","definition")):
-                    db.execute("INSERT INTO declaration VALUES (?,?,?,?,?,?)", (key,n,"M",kind,0,display))
-                    if n == "Legacy" and legacy:
-                        continue
-                    for role, expr in (("type","t1"), ("value", value if n == "B" else "v0")):
-                        db.execute("INSERT INTO declaration_expression VALUES (?,?,?,?)", (key,n,role,expr))
-                db.execute("INSERT INTO declaration VALUES (?,?,NULL,NULL,NULL,NULL)", (key,external))
-                db.executemany("INSERT INTO reference VALUES (?,?,?)", [(key,a,b) for a,b in
-                    [("A","B"),("B","A"),("B",external),("C","A"),("User","Legacy")]])
+                edges = {"A": ["B"], "B": ["A", external], "C": ["A"], "User": ["Legacy"]}
+                rows = []
+                for n, kind in (("A", "definition"), ("B", "definition"), ("C", "theorem"),
+                                ("Independent", "definition"), ("Legacy", "definition"), ("User", "definition")):
+                    row = dict(name=n, module="M", kind=kind, privateName=False,
+                               type=display, references=edges.get(n, []))
+                    if n != "Legacy" or not legacy:
+                        row.update(typeExpr=dag("sort", ["zero"]),
+                                   valueExpr=dag("string", value if n == "B" else "v0"))
+                    rows.append(row)
+                keys[key] = ingest(path, ["M"], rows, source_key=key, tool_key=tool)
             put("old", legacy=True)
             put("new", value="v2", legacy=True)
             put("display", display="Other rendering", legacy=True)
             put("external", external="Other", legacy=True)
             put("tool", tool="new tool", legacy=True)
             put("complete")
-            reports = {k: dependency_identities(db,k) for k in ["old","new","display","external","tool","complete"]}
+            with sqlite3.connect(path) as db:
+                reports = {k: dependency_identities(db, v) for k, v in keys.items()}
+                self.assertEqual(reports["old"], dependency_identities(db, keys["old"]))
+                self.assertEqual(compare(db, keys["old"], keys["new"])["observed_dependency_identity_changes"], ["A", "B", "C"])
+                self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
             a = reports["old"]["declarations"]
             def changed(k):
                 return {n for n,r in reports[k]["declarations"].items() if r["identity"] != a[n]["identity"]}
@@ -74,7 +75,6 @@ class DependencyIdentityTests(unittest.TestCase):
             self.assertEqual(a["Independent"]["coverage_gaps"], [])
             self.assertFalse(reports["old"]["qualification_evidence"])
             self.assertTrue(reports["old"]["unobserved_metadata"])
-            self.assertEqual(reports["old"], dependency_identities(db,"old"))
 
 
 if __name__ == "__main__":
