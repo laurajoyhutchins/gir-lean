@@ -9,6 +9,7 @@ import unittest
 
 from lean_verification.inspection import TEMPLATE
 from lean_verification import structural
+from lean_verification.scoring_session import ScoringSession
 
 
 class StructuralScore(unittest.TestCase):
@@ -98,6 +99,26 @@ class StructuralScore(unittest.TestCase):
                                     cwd=root, env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("exact vocabulary and score differential passed", result.stdout)
+
+
+
+    def test_scoped_scoring_session(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "A.lean").write_text("def a (n : Nat) := Nat.succ n\n")
+            (root / "B.lean").write_text("import Lean\ndef a (n : Nat) := Nat.succ n\n")
+            with ScoringSession(root, str(root)) as session:
+                first = session.request("A", "A.lean")
+                worker = session.process
+                self.assertEqual(session.request("A", "A.lean"), first)
+                self.assertIs(session.process, worker)
+                with self.assertRaisesRegex(ValueError, "import header changed"):
+                    session.request("A", "B.lean")
+                self.assertIsNone(session.process)
+                self.assertIsNotNone(worker.poll())
+                self.assertEqual(session.request("A", "A.lean"), first)
+                self.assertIsNot(session.process, worker)
+            self.assertIsNone(session.process)
 
 
 

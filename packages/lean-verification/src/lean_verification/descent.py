@@ -19,6 +19,13 @@ def _run(root, env, *args):
     return result.stdout
 
 
+def score_request(root, env, session, module, *args):
+    """Use the common native dispatcher, with optional scoped import reuse."""
+    if session is not None:
+        return session.request(module, *args)
+    return json.loads(_run(root, env, "--run", str(SOURCE), *args))
+
+
 def _rank(score):
     if (not isinstance(score, dict) or set(score) != FIELDS
             or any(type(v) is not int or v < 0 for v in score.values())
@@ -83,7 +90,7 @@ def _compile(root, env, scratch, module, source, target, representative):
     return check_alias(root, probe_env, scratch / "probe", module.name, target, representative)["axioms"]
 
 
-def preview_exact(root, module, source, target, representative, *, search_path):
+def preview_exact(root, module, source, target, representative, *, search_path, session=None):
     """Return a hash-bound edit and local compilation result, not acceptance evidence.
 
     Both variants use the current imported artifacts and module options. The
@@ -102,8 +109,8 @@ def preview_exact(root, module, source, target, representative, *, search_path):
         baseline = scratch / "Input.lean"
         baseline.write_bytes(source)
         try:
-            row = json.loads(_run(root, env, "--run", str(SOURCE), "--exact-preview",
-                                  str(baseline), target, representative))
+            row = score_request(root, env, session, module.name, "--exact-preview",
+                                str(baseline), target, representative)
             if (row.get("target") != target or row.get("representative") != representative
                     or row.get("parseOnly") is not True or row.get("acceptanceEvidence") is not False
                     or row.get("heartbeats") != "unmeasured"):
@@ -129,11 +136,11 @@ def preview_exact(root, module, source, target, representative, *, search_path):
                 raise ValueError("replacement adds axiom dependencies")
             return {**result, "status": "module-checked", "beforeAxioms": old_axioms,
                     "afterAxioms": new_axioms, "affectedQualification": "required"}
-        except (ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as exc:
+        except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as exc:
             return {**result, "status": "not-verified", "reason": str(exc)[-8000:]}
 
 
-def previews(root, project, report, limit, *, search_path=None):
+def previews(root, project, report, limit, *, search_path=None, session=None):
     """Select checked exact aliases from a fresh discovery report, deterministically."""
     if type(limit) is not int or limit <= 0 or not report.get("propose"):
         raise ValueError("source previews require --propose and a positive limit")
@@ -154,7 +161,8 @@ def previews(root, project, report, limit, *, search_path=None):
     for name, target, representative in sorted(set(entries))[:limit]:
         module = modules[name]
         source = project.read_source(module.path).encode("utf-8")
-        rows.append(preview_exact(root, module, source, target, representative, search_path=search_path))
+        rows.append(preview_exact(root, module, source, target, representative,
+                                  search_path=search_path, session=session))
     return {"kind": "advisory-source-descent", "eligible": len(set(entries)), "limit": limit,
             "rows": rows, "acceptanceEvidence": False}
 
@@ -164,17 +172,20 @@ def combined_previews(root, project, report, limit, *, helper_limit=0, search_pa
     if (limit or helper_limit) and search_path is None:
         search_path = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"],
                                               cwd=root, text=True).strip()
+    from .scoring_session import ScoringSession
     rows = []
     eligible = 0
-    if limit:
-        exact = previews(root, project, report, limit, search_path=search_path)
-        rows.extend(exact["rows"])
-        eligible += exact["eligible"]
-    if helper_limit:
-        from .helper_descent import helper_previews
-        helpers = helper_previews(root, project, report, helper_limit, search_path=search_path)
-        rows.extend(helpers["rows"])
-        eligible += helpers["eligible"]
+    with ScoringSession(root, search_path) as session:
+        if limit:
+            exact = previews(root, project, report, limit, search_path=search_path, session=session)
+            rows.extend(exact["rows"])
+            eligible += exact["eligible"]
+        if helper_limit:
+            from .helper_descent import helper_previews
+            helpers = helper_previews(root, project, report, helper_limit,
+                                      search_path=search_path, session=session)
+            rows.extend(helpers["rows"])
+            eligible += helpers["eligible"]
     result = {"kind": "advisory-source-descent", "eligible": eligible, "limit": limit,
               "rows": rows, "acceptanceEvidence": False}
     if helper_limit:

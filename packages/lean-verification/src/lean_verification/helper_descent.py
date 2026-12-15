@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from .descent import _run, _rank, compile_variant
+from .descent import _run, _rank, compile_variant, score_request
 from .inspection import NAME
 from .structural import SOURCE
 
@@ -44,7 +44,7 @@ def compare_bundle(root, env, before, after, host, helper, members, retained):
     return proof
 
 
-def preview_helper(root, module, source, plan, *, search_path):
+def preview_helper(root, module, source, plan, *, search_path, session=None):
     """Compile both variants and compare actual kernel expressions; propose one source edit."""
     root = Path(root).resolve()
     helper = plan["helper"]
@@ -64,8 +64,8 @@ def preview_helper(root, module, source, plan, *, search_path):
         plan_file = scratch / "plan.json"
         plan_file.write_text(json.dumps(plan), encoding="utf-8")
         try:
-            row = json.loads(_run(root, env, "--run", str(SOURCE), "--helper-preview",
-                                  str(baseline), str(plan_file)))
+            row = score_request(root, env, session, module.name, "--helper-preview",
+                                str(baseline), str(plan_file))
             if (row.get("helper") != helper or row.get("members") != members
                     or row.get("parseOnly") is not True or row.get("acceptanceEvidence") is not False
                     or row.get("heartbeats") != "unmeasured"):
@@ -91,11 +91,11 @@ def preview_helper(root, module, source, plan, *, search_path):
             return {**result, "status": "module-checked", "comparison": proof,
                     "patch": patch, "affectedQualification": "required",
                     "startByte": 0, "endByte": len(source), "replacement": edited.decode("utf-8")}
-        except (ValueError, KeyError, TypeError, AttributeError, subprocess.TimeoutExpired) as exc:
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.TimeoutExpired) as exc:
             return {**result, "status": "not-verified", "reason": str(exc)[-8000:]}
 
 
-def preview_bundle(root, project, placement, *, search_path):
+def preview_bundle(root, project, placement, *, search_path, session=None):
     """Generate and check all files of a no-new-import placement together."""
     from .graph import topological_order
     from .replacement import bundle_score, retained_modules
@@ -127,8 +127,8 @@ def preview_bundle(root, project, placement, *, search_path):
                 source_file.write_bytes(source)
                 plan_file = scratch / (n + ".json")
                 plan_file.write_text(json.dumps(part), encoding="utf-8")
-                row = json.loads(_run(root, env, "--run", str(SOURCE), "--helper-part-preview",
-                                      str(source_file), str(plan_file), "host" if n == host else "member"))
+                row = score_request(root, env, session, n, "--helper-part-preview",
+                                    str(source_file), str(plan_file), "host" if n == host else "member")
                 if (row.get("helper") != helper or row.get("members") != [m["name"] for m in part["members"]]
                         or row.get("parseOnly") is not True or row.get("acceptanceEvidence") is not False
                         or row.get("heartbeats") != "unmeasured"):
@@ -163,11 +163,11 @@ def preview_bundle(root, project, placement, *, search_path):
                 fromfile="a/" + e["path"], tofile="b/" + e["path"])) for e in edits)
             return {**result, "status": "module-checked", "edits": edits, "comparison": proof,
                     "patch": patch, "affectedQualification": "required"}
-        except (ValueError, KeyError, TypeError, AttributeError, subprocess.TimeoutExpired) as exc:
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.TimeoutExpired) as exc:
             return {**result, "status": "not-verified", "reason": str(exc)[-8000:]}
 
 
-def helper_previews(root, project, report, limit, *, search_path=None):
+def helper_previews(root, project, report, limit, *, search_path=None, session=None):
     """Select bounded same-module plans from the existing discovery report."""
     if type(limit) is not int or limit <= 0 or not report.get("propose"):
         raise ValueError("helper previews require --propose and a positive limit")
@@ -194,11 +194,12 @@ def helper_previews(root, project, report, limit, *, search_path=None):
     for key in sorted(entries)[:limit]:
         module = modules[key[0]]
         source = project.read_source(module.path).encode("utf-8")
-        rows.append(preview_helper(root, module, source, entries[key], search_path=search_path))
+        rows.append(preview_helper(root, module, source, entries[key],
+                                   search_path=search_path, session=session))
     from .helper_placement import cross_module_placements
     placements = cross_module_placements(project, report, limit)
     for placement in placements["rows"]:
         if placement["status"] == "placement-candidate":
-            rows.append(preview_bundle(root, project, placement, search_path=search_path))
+            rows.append(preview_bundle(root, project, placement, search_path=search_path, session=session))
     return {"kind": "advisory-helper-descent", "eligible": len(entries) + placements["eligible"], "limit": limit,
             "rows": rows, "crossModulePlacements": placements, "acceptanceEvidence": False}
