@@ -85,26 +85,31 @@ def compare(db, old, new):
     a, b = declarations(db, old), declarations(db, new)
     ra, rb = references(db, old), references(db, new)
     added, removed = sorted(b.keys() - a.keys()), sorted(a.keys() - b.keys())
-    changed, incomplete = {}, []
+    changed, incomplete, presentation_only = {}, []
     for name in sorted(a.keys() & b.keys()):
         x, y = a[name], b[name]
         fields = [f for f in ("module", "kind", "private") if x[f] != y[f]]
         for field in ("type_expression", "value_expression"):
-            if x[field] is not None and y[field] is not None and x[field] != y[field]:
-                fields.append(field)
-        if x["type"] != y["type"]:
-            fields.append("display_type")
+            if x[field] != y[field]:
+                fields.append(field if x[field] is not None and y[field] is not None else field + "_coverage")
         if ra.get(name, set()) != rb.get(name, set()):
             fields.append("references")
-        if any(r[f] is None for r in (x, y) for f in ("type_expression", "value_expression")):
+        partial = any(r[f] is None for r in (x, y) for f in ("type_expression", "value_expression"))
+        if partial:
             incomplete.append(name)
+        if x["type"] != y["type"]:
+            if not fields and not partial:
+                presentation_only.append(name)
+            else:
+                fields.append("display_type")
         if fields:
             changed[name] = fields
     seeds = set(added) | set(removed) | set(changed)
     return {"old": before, "new": after, "advisory": True,
             "tool_context_changed": before["tool_key"] != after["tool_key"],
             "added": added, "removed": removed, "changed": changed,
+            "presentation_only": presentation_only,
             "incomplete_expression_observations": incomplete,
             "affected_old": sorted(set(closure_many(db, old, seeds, reverse=True)) & a.keys()),
             "affected_new": sorted(set(closure_many(db, new, seeds, reverse=True)) & b.keys()),
-            "qualification_evidence": False}
+            "external_dependencies_unexpanded": True, "qualification_evidence": False}
