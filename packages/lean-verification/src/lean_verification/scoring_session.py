@@ -5,6 +5,7 @@ from pathlib import Path
 import queue
 import signal
 import subprocess
+import tempfile
 import threading
 
 from .resources import lean_command
@@ -111,6 +112,13 @@ def score_reply(reply):
     return reply
 
 
+class PreviewReplies(list):
+    """Ordered scorer replies with the round's private baseline pool."""
+    def __init__(self, replies, baselines):
+        super().__init__(replies)
+        self.baselines = baselines
+
+
 def evaluate_jobs(root, search_path, jobs, *, session=None):
     """Score all selected jobs in module order, then qualify in input order.
 
@@ -144,15 +152,18 @@ def evaluate_jobs(root, search_path, jobs, *, session=None):
                 replies[index][part] = reply
         finally:
             worker.close()
-        for index, job in enumerate(jobs):
-            if index not in replies:
-                continue
-            try:
-                job.send(replies.pop(index))
-            except StopIteration as done:
-                rows[index] = done.value
-            else:
-                raise RuntimeError("preview job requested scoring after the scoring phase")
+        from .baseline_pool import BaselinePool
+        with tempfile.TemporaryDirectory(prefix="lean-preview-baselines-") as directory:
+            pool = BaselinePool(directory, root, search_path)
+            for index, job in enumerate(jobs):
+                if index not in replies:
+                    continue
+                try:
+                    job.send(PreviewReplies(replies.pop(index), pool))
+                except StopIteration as done:
+                    rows[index] = done.value
+                else:
+                    raise RuntimeError("preview job requested scoring after the scoring phase")
         return rows
     finally:
         for job in jobs:
