@@ -68,6 +68,7 @@ class CatalogAnalysisTests(unittest.TestCase):
                 distinct, row("Ignored", ["A"], value=None, kind="axiom")],
                 source_key="s", tool_key="t")
             incomplete = ingest(path, ["M"], [legacy], source_key="s", tool_key="t")
+            singleton = ingest(path, ["M"], [distinct], source_key="s", tool_key="t")
             with sqlite3.connect(path) as db:
                 selected = indexed_selection(db, key, ["M"], source_key="s", tool_key="t")
                 self.assertEqual(selected, {"snapshot": key, "eligible": 3, "members": {"A": 1, "B": 1}})
@@ -76,8 +77,8 @@ class CatalogAnalysisTests(unittest.TestCase):
                         indexed_selection(db, key, modules, source_key=source, tool_key=tool)
                 with self.assertRaises(ValueError):
                     indexed_selection(db, incomplete, ["M"], source_key="s", tool_key="t")
-                empty = indexed_selection(db, key, ["M"], source_key="s", tool_key="t")
-                self.assertEqual(empty, selected)
+                empty = indexed_selection(db, singleton, ["M"], source_key="s", tool_key="t")
+                self.assertEqual(empty, {"snapshot": singleton, "eligible": 1, "members": {}})
 
     def test_legacy_is_not_complete(self):
         with tempfile.TemporaryDirectory() as d:
