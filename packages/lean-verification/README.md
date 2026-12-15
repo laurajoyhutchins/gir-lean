@@ -777,12 +777,16 @@ lean-verify consolidation --propose --preview-exact 10 --preview-helpers 10 --qu
 
 Use the GIR entry point for GIR, retaining its normal fixtures, blueprint
 and other acceptance checks. The generic entry point uses its normal
-generic adapter. Preview generates and checks restricted plain exact-alias
-edits and same-module generalized helper edits. Both are represented by the
-same hash-bound source replacement and reported in `sourceDescent`, with a
-`kind` of `exact` or `helper`. Qualification selects the greatest measured reduction
-from the successful previews, binds the original and edited bytes, and
-creates a detached worktree. The external package cache is independently
+generic adapter. Preview generates restricted exact-alias, same-module
+helper and cross-module bundle edits, reported in `sourceDescent` as
+hash-bound source replacements. Advisory-only preview compiles every
+improving candidate as before. With `--qualify-descent`, the report
+instead marks improving edits `scored-improving` and `scoreOnly: true`.
+These are not checked replacements or proof evidence. The transaction
+ranks them by the existing lexicographic score reduction, binds the
+original and edited bytes, and creates a detached worktree. Only the
+attempted replacements are compiled through the ordinary qualified replay;
+no redundant isolated preview compilation is required in this mode. The external package cache is independently
 copied (reflink where supported); redirected or linked package caches are
 refused. Original success receipts are read-only. Both baseline and
 candidate use the same private writable receipt bank and ordinary
@@ -810,12 +814,24 @@ which replacement kinds are considered. Add
 candidate replay (unless the step limit is reached), discovery and source
 previews run against its actual qualified import objects, before those
 objects are released. The next report must match the replay source key,
-original discovery scope and both preview budgets. All steps share one detached
-worktree, copied external packages and writable receipt bank; only the
-final commit can be adopted. If any step fails, no branch is adopted.
+original discovery scope, both preview budgets and the score-only policy.
+The first candidate that passes the ordinary qualified replay and replacement
+checks is selected, without attempting lower-ranked candidates in that round.
+A candidate replay failure or a valid qualified rejection (score regression
+or additional axiom dependency) is recorded in `rejectedAttempts`. A failed
+process exit alone is not evidence that a mathematical replacement is false.
+If both checkouts still have the expected clean committed state, the temporary
+worktree is discarded and recreated at the preceding accepted revision with
+freshly copied package preparation state. The private content-addressed receipt
+bank is retained, and the next baseline is qualified normally. Baseline
+failures, malformed evidence, changed environment identities or dirty tracked
+inputs abort. Exhaustion after failed attempts returns `no-qualified-candidate`
+without adopting a branch, even if earlier rounds succeeded. Only the final
+commit of a successful invocation can be adopted.
 The first round still uses the ordinary already-built discovery preview;
 its baseline and candidate are rechecked against qualified objects and scores.
-A run stops at the step limit or when no improving preview is found.
+A run stops at the step limit, when no improving preview is found, or
+when no ranked candidate can qualify.
 The latter does not prove local optimality: discovery and preview budgets
 are finite. Exhaustive search and heartbeat tie-breaking remain unsupported. Scores cover the edited source
 module, not a global proof-time or machine-resource comparison.
@@ -1018,3 +1034,23 @@ the changed dependency case. A second regression tests failed compilation
 cleanup and option changes. The grouped preview fixture also expects
 reuse between an exact alias and a bundle host. This avoids redundant
 preview compilation, not the downstream qualification requirement.
+
+
+### Ranked qualification without speculative compilation
+
+The ranked transaction regression uses real Git worktrees with controlled
+replay observations. It covers first-choice success, fallback after a
+nonzero candidate replay and a qualified score tie, cleanup of ignored
+worktree state, exhaustion without adoption, malformed observation and
+baseline failure rejection, and preservation of ranked rediscovery across
+rounds. In the four-candidate first-choice-success fixture only one
+candidate is attempted (one baseline and one candidate replay observation).
+The three inferior candidates need no isolated preview builds or replay.
+This is an avoided-work count, not a measured GIR runtime speedup.
+The mixed preview regression also asserts that score-only reports preserve
+candidate hashes, edit collections and scores without isolated compilation
+or kernel comparison calls. Qualified replay and its semantic observation
+remain mandatory before adoption; advisory-only previews retain the existing
+baseline artifact pool. The chosen replacement is the first passing candidate
+in estimated-score order, not a proven optimum in a different qualified
+environment. Full production replay qualification remains outstanding.
