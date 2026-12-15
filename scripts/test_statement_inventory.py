@@ -222,5 +222,36 @@ def polyB.{v} (α : Type v) (a b : α) : List α := [a,b,b]
                 self.assertEqual(len(groups[group]["wrappers"]), len(group))
 
 
+    def test_generated_declarations_are_not_consolidation_candidates(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "Generated.lean").write_text("""import Lean
+structure R where
+  value : Nat
+  next : Nat → Nat
+
+def recursive : Nat → Nat
+  | 0 => 0
+  | n+1 => recursive n + 1
+
+def left (n : Nat) := Nat.add (Nat.succ n) 17
+def right (n : Nat) := Nat.add (Nat.succ n) 23
+""", encoding="utf-8")
+            env = dict(os.environ, LEAN_PATH=str(root))
+            subprocess.run(["lean", "-j1", "-DwarningAsError=true", "-o", "Generated.olean", "Generated.lean"],
+                           cwd=root, env=env, check=True, capture_output=True, text=True)
+            entry = root / "Discover.lean"
+            entry.write_text(render("consolidation", ["Generated"], ["Generated"], propose=True),
+                             encoding="utf-8")
+            result = subprocess.run(["lean", "-j1", "-DwarningAsError=true", entry.name],
+                                    cwd=root, env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            header, *groups = map(json.loads, result.stdout.splitlines())
+            self.assertGreater(header["visibleDeclarations"], header["eligibleDeclarations"])
+            self.assertEqual([(g["kind"], [m["name"] for m in g["members"]], g["proposal"]["status"])
+                              for g in groups], [("typed-application", ["left", "right"], "kernel-checked")])
+
+
+
 if __name__ == "__main__":
     unittest.main()
