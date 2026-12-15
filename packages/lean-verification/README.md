@@ -543,3 +543,31 @@ resource certificates. The bundle can compete with exact aliases and
 same-module helpers using the same score and adoption gate. The helper
 budget separately bounds same-module previews and cross-module placement
 reports; failed or non-improving bundles never enter qualification.
+
+
+### Demand-driven structural scoring
+
+The selector-normalized metric is unchanged. The scorer first collects
+the potentially relevant multi-component identifier prefixes from the
+actual parsed commands, then intersects the imported lexical suffix
+vocabulary with those queries. A one-component lookup cannot affect
+path cost. A raw terminal-segment filter and a lexical suffix filter
+avoid materializing unrelated declaration suffixes; quoted and dotted
+name parts retain the original lexical rules. Baseline and candidate
+commands share the union of their queries and the same imported
+environment. The live frontend observer uses the same implementation,
+restricted to imported constants as before. No elaborator name resolution
+or heartbeat measurement is substituted for the lexical metric.
+
+The differential regression compares the optimized vocabulary and all
+score fields against the original eager implementation on synthetic
+names, including escaped, numeric and Unicode components. An actual
+GIR SignedTotals.lean run under Lean 4.36.0 also produced identical
+scores with both implementations: 863 normalized units. The isolated
+vocabulary stage retained 1,114,640 entries in 7.031 seconds before,
+and five entries in 0.459 seconds after (single local observations,
+not a controlled repeated benchmark). Import loading and source
+processing still contribute to wall time. Batch comparisons retain
+the parsed commands until their shared vocabulary is built; the
+improved vocabulary storage does not imply a bound on total process
+memory.
