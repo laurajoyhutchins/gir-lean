@@ -24,7 +24,6 @@ theorem gapLimit_unary {α : Type} [Enc α] {q : α → Nat} (hq : Unary q) :
   apply Unary.of_le (Unary.add (Unary.const 1) hqT)
     (PolyT.max' (PolyT.const 1) hqT.poly)
   intro x
-  unfold gapLimit
   omega
 
 theorem retrievalGap_poly {α : Type} [Enc α] {q : α → Nat} (hq : Unary q) :
@@ -53,11 +52,13 @@ theorem retrievalGap_poly {α : Type} [Enc α] {q : α → Nat} (hq : Unary q) :
     unfold gapStep
     change PolyT (fun p : α × Nat × Nat =>
       if gapFits (q p.1) (e p) then min p.2.1 (e p) else p.2.1)
-    fun_prop
+    have hacc : PolyT (fun p : α × Nat × Nat => p.2.1) :=
+      (PolyT.id' : PolyT (fun p : α × Nat × Nat => p)).snd.fst
+    exact PolyT.ite' hfit (PolyT.min' hacc he.poly) hacc
   obtain ⟨_,T,hT,_,_,hlen⟩ := hlimit.poly.elim
   change PolyT (fun x => (List.range (gapLimit (q x))).foldl
     (gapStep (q x)) (gapLimit (q x)))
-  refine PolyT.foldl hRange hlimit.poly hStep ⟨T,hT,?_⟩
+  refine PolyT.foldl (g := fun x => gapStep (q x)) hRange hlimit.poly hStep ⟨T,hT,?_⟩
   intro x i
   exact (len_nat_mono (gapFold_bounds (q x)
     ((List.range (gapLimit (q x))).take i) (gapLimit (q x))
@@ -72,7 +73,7 @@ theorem universalK_unary {α : Type} [Enc α] {q : α → Nat} (hq : Unary q) :
 
 /-- Compatibility projection of the shared numbered selector. -/
 theorem scale_poly : PolyT (fun a : Ambient => scheduleScale a.length) :=
-  GIR.Complexity.scale_numbered.witness.toPolyT
+  GIR.Complexity.scale_numbered.toPolyT
 
 theorem scale_unary : Unary (fun a : Ambient => scheduleScale a.length) := by
   apply Unary.of_le (g := fun a : Ambient => a.length+3)
