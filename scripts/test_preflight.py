@@ -132,6 +132,15 @@ class PreflightTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             build.check(root=self.root, receipts=self.receipts(), context="tools")
 
+    def test_subprocess_uses_checkout_engine(self):
+        from girtools import _ENGINE
+
+        script = self.root / "scripts" / "engine.py"
+        script.parent.mkdir()
+        script.write_text("import lean_verification\nprint(lean_verification.__file__)\n")
+        self.assertEqual(Path(preflight.run_test(self.root, script.name).strip()).resolve(),
+                         (_ENGINE / "lean_verification" / "__init__.py").resolve())
+
     def test_failed_subprocess_logs_output_and_rejects(self):
         from contextlib import redirect_stdout
         from io import StringIO
