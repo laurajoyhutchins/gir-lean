@@ -29,7 +29,7 @@ Module reachability and source ordering are validated separately. -/
 private def sourceHelper? (env : Environment) (group : Array Name) : Option Name := do
   let first := group[0]!
   unless first.isStr do none
-  if !group.all (fun n => n.isStr && (env.getModuleIdxFor? n).isSome &&
+  if !group.all (fun n => n.isStr && !isPrivateName n && (env.getModuleIdxFor? n).isSome &&
       (env.find? n).any (fun c => match c with
         | .defnInfo d => d.safety == .safe && d.levelParams.isEmpty
         | _ => false)) then none else
