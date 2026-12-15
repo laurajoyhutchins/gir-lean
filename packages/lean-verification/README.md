@@ -396,3 +396,40 @@ ordinary import-only roots. Focused selection reuses Lake's parsed headers.
 Direct Lake-compilation qualification is retained; structural observation
 currently instruments replay only and refuses the combined option rather
 than launching a second compilation.
+
+
+### Isolated source descent
+
+Run from a clean committed checkout with the ordinary dependencies and
+discovery objects already prepared:
+
+```sh
+python scripts/verify.py consolidation --propose --preview-exact 10 --qualify-exact --out /tmp/descent.json
+lean-verify consolidation --propose --preview-exact 10 --qualify-exact --out /tmp/descent.json
+```
+
+Use the GIR entry point for GIR, retaining its normal fixtures, blueprint
+and other acceptance checks. The generic entry point uses its normal
+generic adapter. The preview first generates and checks restricted plain
+exact-alias edits. Qualification selects the greatest measured reduction
+from the successful previews, binds the original and edited bytes, and
+creates a detached worktree. The external package cache is independently
+copied (reflink where supported); redirected or linked package caches are
+refused. Original success receipts are read-only. Both baseline and
+candidate use the same private writable receipt bank and ordinary
+incremental replay. Cache misses still compile normally.
+
+Replay checks the alias in the actual qualified environment on both
+revisions, including its owner, exact source digest, imported module
+identities, external identity and axiom dependencies. It remeasures the
+existing fixed-import source score there and refuses a tie or regression.
+Alias observations are written only after mandatory replay succeeds.
+The output includes the candidate patch and both observations; it is
+not a standalone qualification receipt. Without `--adopt-branch` no
+branch is created. To retain the qualified candidate as a new local
+branch, add `--adopt-branch descent/first`. Existing branches are never
+overwritten, the original checkout is not changed, and nothing is pushed.
+The temporary receipt bank is discarded. This transaction is local-only,
+handles one exact alias at a time, and does not implement an exhaustive
+descent loop or heartbeat tie-breaking. Scores cover the edited source
+module, not a global proof-time or machine-resource comparison.
