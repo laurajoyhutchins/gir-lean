@@ -141,6 +141,8 @@ def ingest(path, modules, rows, *, source_key, tool_key, binding=None):
     rows = validate_catalog(modules, rows)
     names = {row["name"] for row in rows}
     validate_binding(modules, binding)
+    if binding is not None and any("typeExpr" not in row for row in rows):
+        raise ValueError("Bound catalog requires expression observations")
     subject = [source_key, tool_key, modules, rows]
     if binding is not None:
         subject.append(binding)
