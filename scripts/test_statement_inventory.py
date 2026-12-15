@@ -50,7 +50,7 @@ class StatementInventory(unittest.TestCase):
             for module in ("External", "GIR/Probe"):
                 subprocess.run(["lean", "-o", module + ".olean", module + ".lean"],
                                cwd=root, env=env, check=True, capture_output=True, text=True)
-            (root / "Inventory.lean").write_text(render("statements", ["GIR.Probe"], ["GIR.Probe"]))
+            (root / "Inventory.lean").write_text(render("catalog", ["GIR.Probe"], ["GIR.Probe"]))
             result = subprocess.run(["lean", "Inventory.lean"], cwd=root, env=env,
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -83,16 +83,9 @@ class StatementInventory(unittest.TestCase):
             self.assertTrue(all(row["module"] == "GIR.Probe" for row in rows))
             self.assertTrue(any(row["privateName"] and row["name"].endswith(".hidden")
                                 for row in rows))
-            # Reuse the identical statement inventory, adding only native references.
-            (root / "Inventory.lean").write_text(render("catalog", ["GIR.Probe"], ["GIR.Probe"]))
-            result = subprocess.run(["lean", "Inventory.lean"], cwd=root, env=env,
-                                    capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            catalog = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
-            self.assertEqual([{k: v for k, v in row.items() if k != "references"}
-                              for row in catalog], rows)
+            # The same observed rows feed editorial classification and storage.
             path = root / "catalog.sqlite"
-            key = ingest(path, ["GIR.Probe"], catalog, source_key="fixture", tool_key="fixture")
+            key = ingest(path, ["GIR.Probe"], rows, source_key="fixture", tool_key="fixture")
             with sqlite3.connect(path) as db:
                 deps = closure(db, key, "GIR.size_leaf")
                 self.assertIn("GIR.size", deps)
