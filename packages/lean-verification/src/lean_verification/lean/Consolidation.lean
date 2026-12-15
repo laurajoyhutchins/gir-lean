@@ -2,8 +2,8 @@
 namespace GIRInspect
 open Lean Meta
 
-private def exactReusable (env : Environment) (c : ConstantInfo) : Bool :=
-  !c.name.isInternalDetail && !isAuxRecursor env c.name &&
+private def exactReusable (env : Environment) (c : ConstantInfo) (sourceBacked := false) : Bool :=
+  !(if sourceBacked then privateToUserName c.name else c.name).isInternalDetail && !isAuxRecursor env c.name &&
   !isNoConfusion env c.name && !isMatcherCore env c.name &&
   !(env.getProjectionFnInfo? c.name).isSome &&
   match c with
@@ -14,12 +14,14 @@ private def exactReusable (env : Environment) (c : ConstantInfo) : Bool :=
 /-- Only propose reuse across ordered imported modules. The earlier module
 cannot depend on a later one; same-module source order needs more evidence. -/
 private def proposeExact (group : Array Name) : MetaM Json := do
+  if group.any isPrivateName then
+    throwError "private source reuse requires visibility and source ordering evidence"
   let env ← getEnv
   let ordered := group.qsort fun a b =>
     let ia := (env.getModuleIdxFor? a).map (·.toNat) |>.getD 0
     let ib := (env.getModuleIdxFor? b).map (·.toNat) |>.getD 0
     ia < ib || (ia == ib && Name.lt a b)
-  let some canonical := ordered.find? fun n => (env.find? n).any (exactReusable env)
+  let some canonical := ordered.find? fun n => (env.find? n).any (fun c => exactReusable env c)
     | throwError "no public safe representative"
   let some c := env.find? canonical | throwError "missing representative"
   let some ci := env.getModuleIdxFor? canonical | throwError "missing representative owner"
@@ -118,7 +120,8 @@ private def readIndexedSelection : CommandElabM (Std.HashMap String Nat) := do
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 4096 in
 def discoverConsolidation (modules : Array Name) (propose : Bool := false)
-    (indexed : Bool := false) : CommandElabM Unit := do
+    (indexed : Bool := false) (sourceBacked : Bool := false) : CommandElabM Unit := do
+  if indexed && sourceBacked then throwError "source-backed discovery requires the full live catalog"
   let env ← getEnv
   for m in modules do
     unless env.header.moduleNames.contains m do
@@ -140,6 +143,7 @@ def discoverConsolidation (modules : Array Name) (propose : Bool := false)
   if indexed && scanNames.size != selection.size then
     throwError "Indexed selection does not resolve uniquely in imported modules"
   let mut eligible := 0
+  let mut privateEligible := 0
   let mut resolved : Std.HashSet String := {}
   for n in scanNames do
     let some c := env.find? n | throwError m!"Missing declaration: {n}"
@@ -151,12 +155,15 @@ def discoverConsolidation (modules : Array Name) (propose : Bool := false)
       for d in refs c do
         if d != n && localNames.contains d then
           incoming := incoming.insert d (((incoming.get? d).getD 0) + 1)
-    unless exactReusable env c do continue
+    unless exactReusable env c sourceBacked do continue
+    -- Direct range evidence, not the inherited recursor/no-confusion fallback.
+    if sourceBacked && !(← findDeclarationRangesCore? n).isSome then continue
     let body ← match c with
       | .thmInfo _ => pure none
       | .defnInfo v => pure (some v.value)
       | _ => continue
     eligible := eligible + 1
+    if isPrivateName n then privateEligible := privateEligible + 1
     let key := normalizedExpressions c body localNames false
     exact := insertConsolidation exact key n
     exactKeys := exactKeys.insert n key
@@ -184,6 +191,8 @@ def discoverConsolidation (modules : Array Name) (propose : Bool := false)
     ("applicationGroups", toJson applicationGroups.size),
     ("oversizedApplicationBuckets", toJson (buckets.filter (fun g => g.size > 8)).size),
     ("placementImports", if propose then placementImports env else Json.null)]
+  let fields := if sourceBacked then fields ++ [("sourceBackedOnly", toJson true),
+    ("privateEligibleDeclarations", toJson privateEligible)] else fields
   let fields := if indexed then
     fields ++ [("candidateSource", toJson "indexed-strict-type"),
       ("directUsersSource", toJson "snapshot"), ("indexedCandidates", toJson scanNames.size)]
