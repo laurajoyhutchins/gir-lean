@@ -246,6 +246,46 @@ private def ruleExpressions (c : ConstantInfo) : Array Json :=
     expressionIdentity c.levelParams.length e
   | _ => #[]
 
+/-- Selected compiler-facing extensions, as observed in the imported environment.
+These are not kernel dependencies and do not describe already-generated IR. -/
+private def compilerMetadata (env : Environment) (n : Name) : Json :=
+  let target (n : Name) := Json.mkObj [("name", identityName n), ("display", toJson n.toString)]
+  let optName (n : Option Name) := (n.map target).getD Json.null
+  let inlineKind := (Compiler.getInlineAttribute? env n).map fun
+    | .inline => "inline"
+    | .noinline => "noinline"
+    | .macroInline => "macro_inline"
+    | .inlineIfReduce => "inline_if_reduce"
+    | .alwaysInline => "always_inline"
+  let externEntry : ExternEntry → Json
+    | .adhoc backend => tagged "adhoc" #[identityName backend]
+    | .inline backend pattern => tagged "inline" #[identityName backend, toJson pattern]
+    | .standard backend fn => tagged "standard" #[identityName backend, toJson fn]
+    | .opaque => tagged "opaque"
+  let csimp := (Compiler.CSimp.ext.getState env).map.find? n
+  let projection := env.getProjectionFnInfo? n
+  Json.mkObj [
+    ("inline", toJson inlineKind),
+    ("specialize", toJson (Compiler.getSpecializationArgs? env n)),
+    ("nospecialize", toJson (Compiler.hasNospecializeAttribute env n)),
+    ("weakSpecialize", toJson (Compiler.hasWeakSpecializeAttribute env n)),
+    ("neverExtract", toJson (hasNeverExtractAttribute env n)),
+    ("noncomputable", toJson (isNoncomputable env n)),
+    ("markedMeta", toJson (isMarkedMeta env n)),
+    ("extern", (getExternAttrData? env n |>.map fun d => toJson (d.entries.map externEntry)).getD Json.null),
+    ("export", ((getExportNameFor? env n).map identityName).getD Json.null),
+    ("implementedBy", optName (Compiler.getImplementedBy? env n)),
+    ("csimp", (csimp.map fun e => Json.mkObj [("target", target e.toDeclName),
+      ("theorem", target e.thmName)]).getD Json.null),
+    ("csimpTheorem", toJson (Compiler.hasCSimpAttribute env n)),
+    ("builtinInit", optName (getBuiltinInitFnNameFor? env n)),
+    ("regularInit", optName (getRegularInitFnNameFor? env n)),
+    ("ioUnitBuiltinInit", toJson (isIOUnitBuiltinInitFn env n)),
+    ("ioUnitRegularInit", toJson (isIOUnitRegularInitFn env n)),
+    ("projection", (projection.map fun p => Json.mkObj [("ctor", target p.ctorName),
+      ("numParams", toJson p.numParams), ("index", toJson p.i),
+      ("fromClass", toJson p.fromClass)]).getD Json.null)]
+
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 4096 in
 def auditCatalog (modules : Array Name) (identities := false) : CommandElabM Unit := do
@@ -268,7 +308,8 @@ def auditCatalog (modules : Array Name) (identities := false) : CommandElabM Uni
       let (arity, t, v) := normalizedExpressions c (c.value? true)
       fields ++ [("typeExpr", expressionIdentity arity t),
         ("valueExpr", (v.map (expressionIdentity arity)).getD Json.null),
-        ("kernelMetadata", kernelMetadata env c), ("ruleExprs", toJson (ruleExpressions c))]
+        ("kernelMetadata", kernelMetadata env c), ("ruleExprs", toJson (ruleExpressions c)),
+        ("compilerMetadata", compilerMetadata env n)]
     else fields
     IO.println (Json.mkObj fields).compress
 
