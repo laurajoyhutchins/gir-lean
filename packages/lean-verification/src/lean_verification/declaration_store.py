@@ -131,12 +131,18 @@ def ingest(path, modules, rows, *, source_key, tool_key):
     return key
 
 
+def closure_many(db, snapshot, roots, *, reverse=False):
+    """Multi-root reachability in observed edges, including absent seed names."""
+    source, target = ("target", "source") if reverse else ("source", "target")
+    sql = f"""WITH RECURSIVE reach(name) AS (
+        SELECT value FROM json_each(?) UNION
+        SELECT r.{target} FROM reference r JOIN reach a ON r.{source}=a.name
+        WHERE r.snapshot=?) SELECT name FROM reach ORDER BY name"""
+    return [row[0] for row in db.execute(sql, (encode(sorted(set(roots))), snapshot))]
+
+
 def closure(db, snapshot, root, *, reverse=False):
     """Reachability in observed direct edges only; external stubs are not expanded."""
     if not db.execute("SELECT 1 FROM declaration WHERE snapshot=? AND name=?", (snapshot, root)).fetchone():
         raise ValueError("Unknown declaration in snapshot")
-    source, target = ("target", "source") if reverse else ("source", "target")
-    sql = f"""WITH RECURSIVE reach(name) AS (
-        SELECT ? UNION SELECT r.{target} FROM reference r JOIN reach a ON r.{source}=a.name
-        WHERE r.snapshot=?) SELECT name FROM reach ORDER BY name"""
-    return [row[0] for row in db.execute(sql, (root, snapshot))]
+    return closure_many(db, snapshot, [root], reverse=reverse)
