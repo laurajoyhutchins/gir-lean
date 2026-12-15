@@ -49,3 +49,51 @@ def critical_path_weights(graph, durations=None):
     return score
 
 
+def dependency_components(graph):
+    """Return canonical SCC member tuples in prerequisite-first order.
+
+    Iterative Kosaraju traversal avoids Python recursion limits on long chains.
+    Edges must refer to explicitly represented nodes, including boundary stubs.
+    """
+    for node, deps in graph.items():
+        if missing := set(deps) - graph.keys():
+            raise ValueError(f"Missing prerequisites of {node}: {sorted(missing)}")
+    seen, finished = set(), []
+    for root in sorted(graph):
+        if root in seen:
+            continue
+        seen.add(root)
+        stack = [(root, iter(graph[root]))]
+        while stack:
+            node, children = stack[-1]
+            child = next(children, None)
+            if child is None:
+                finished.append(node)
+                stack.pop()
+            elif child not in seen:
+                seen.add(child)
+                stack.append((child, iter(graph[child])))
+    reverse = reverse_graph(graph)
+    seen, owner = set(), {}
+    for root in reversed(finished):
+        if root in seen:
+            continue
+        group, pending = [], [root]
+        seen.add(root)
+        while pending:
+            node = pending.pop()
+            group.append(node)
+            for child in reverse[node]:
+                if child not in seen:
+                    seen.add(child)
+                    pending.append(child)
+        component = min(group)
+        for node in group:
+            owner[node] = component
+    components = {}
+    for node, component in owner.items():
+        components.setdefault(component, []).append(node)
+    condensed = {component: set() for component in components}
+    for node, deps in graph.items():
+        condensed[owner[node]].update(owner[d] for d in deps if owner[d] != owner[node])
+    return [tuple(sorted(components[c])) for c in topological_order(condensed)]
