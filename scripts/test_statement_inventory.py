@@ -92,6 +92,47 @@ class StatementInventory(unittest.TestCase):
                 self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
 
 
+    def test_expression_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "IdentityProbe.lean").write_text("""def idA.{u} (α : Type u) (a : α) := a
+def idB.{v} (β : Type v) (b : β) := b
+def implicitA {n : Nat} := n
+def explicitA (n : Nat) := n
+def addOne (n : Nat) := n + 1
+def addTwo (n : Nat) := n + 2
+def aliasOne (n : Nat) := addOne n
+def aliasTwo (n : Nat) := addTwo n
+axiom assumption : True
+theorem proofA : True := True.intro
+""", encoding="utf-8")
+            env = dict(os.environ, LEAN_PATH=str(root))
+            subprocess.run(["lean", "-DwarningAsError=true", "-o", "IdentityProbe.olean",
+                            "IdentityProbe.lean"], cwd=root, env=env, check=True,
+                           capture_output=True, text=True)
+            def observe():
+                return collect(root, ["IdentityProbe"], "catalog", env=env, identities=True)
+            rows = observe()
+            self.assertEqual(rows, observe())
+            d = {row["name"]: row for row in rows}
+            for k in ("typeExpr", "valueExpr"):
+                self.assertEqual(d["idA"][k], d["idB"][k])
+            self.assertNotEqual(d["implicitA"]["typeExpr"], d["explicitA"]["typeExpr"])
+            self.assertNotEqual(d["implicitA"]["valueExpr"], d["explicitA"]["valueExpr"])
+            self.assertEqual(d["addOne"]["typeExpr"], d["addTwo"]["typeExpr"])
+            self.assertNotEqual(d["addOne"]["valueExpr"], d["addTwo"]["valueExpr"])
+            self.assertNotEqual(d["aliasOne"]["valueExpr"], d["aliasTwo"]["valueExpr"])
+            self.assertIsNone(d["assumption"]["valueExpr"])
+            self.assertIsNotNone(d["proofA"]["valueExpr"])
+            path = root / "identity.sqlite"
+            one = ingest(path, ["IdentityProbe"], rows, source_key="s", tool_key="t")
+            two = ingest(path, ["IdentityProbe"], rows, source_key="s2", tool_key="t")
+            self.assertNotEqual(one, two)
+            with sqlite3.connect(path) as db:
+                self.assertEqual(db.execute("SELECT count(*) FROM expression").fetchone(), (12,))
+                self.assertEqual(db.execute("SELECT count(*) FROM declaration_expression").fetchone(), (38,))
+                self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
     def test_consolidation_across_modules(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
