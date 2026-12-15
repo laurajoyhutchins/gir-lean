@@ -9,6 +9,10 @@ import sys
 import tempfile
 
 
+class CandidateRejected(ValueError):
+    """A valid qualified observation rules out this replacement."""
+
+
 def _git(root, *args):
     return subprocess.check_output(["git", "-C", str(root), *args], text=True)
 
@@ -123,8 +127,6 @@ def _validate_pair(row, before, after):
                 or not all(isinstance(k, str) and isinstance(v, str) and v
                            for k, v in observation["dependencyKeys"].items())):
             raise ValueError("replacement observation does not bind the candidate")
-    if _rank(after["sourceScore"]) >= _rank(before["sourceScore"]):
-        raise ValueError("candidate is not strictly improving in the qualified environment")
     for key in ("externalEnvironment", "dependencyKeys"):
         if before[key] != after[key]:
             raise ValueError("qualification environment changed: " + key)
@@ -141,7 +143,7 @@ def _validate_pair(row, before, after):
             if before[key] != after[key]:
                 raise ValueError("qualification environment changed: " + key)
         if not set(after["axioms"]) <= set(before["axioms"]):
-            raise ValueError("candidate adds axiom dependencies")
+            raise CandidateRejected("candidate adds axiom dependencies")
     else:
         expected = {"status": "kernel-checked", "module": row["module"],
                     **identity, "acceptanceEvidence": False}
@@ -149,6 +151,9 @@ def _validate_pair(row, before, after):
                 or after.get("baselineModuleKey") != before["moduleKey"]
                 or after.get("comparison") != expected):
             raise ValueError("missing qualified helper round-trip comparison")
+
+    if _rank(after["sourceScore"]) >= _rank(before["sourceScore"]):
+        raise CandidateRejected("candidate is not strictly improving in the qualified environment")
 
 
 def _qualify(checkout, row, bank, prior, output, *, gir, discovery=None, baseline=None):
@@ -287,7 +292,10 @@ def qualify_best(root, previews, *, evidence_from, gir=False, adopt_branch=None,
                     try:
                         after = _qualify(checkout, row, bank, prior,
                                          scratch / f"after-{suffix}.json", gir=gir, **kwargs)
-                    except subprocess.CalledProcessError as exc:
+                        if _clean(checkout) != candidate:
+                            raise ValueError("candidate qualification changed tracked inputs")
+                        _validate_pair(row, before, after)
+                    except (subprocess.CalledProcessError, CandidateRejected) as exc:
                         if not ranked:
                             raise
                         # Do not infer a mathematical failure from an exit code.
@@ -298,15 +306,14 @@ def qualify_best(root, previews, *, evidence_from, gir=False, adopt_branch=None,
                         kind, identity = _identity(row)
                         rejected.append({"round": index, "attempt": attempt, "kind": kind,
                                          **identity, "candidateCommit": candidate,
-                                         "status": "candidate-replay-failed", "exitCode": exc.returncode})
+                                         **({"status": "candidate-replay-failed", "exitCode": exc.returncode}
+                                        if isinstance(exc, subprocess.CalledProcessError) else
+                                        {"status": "qualified-replacement-rejected", "reason": str(exc)})})
                         _git(root, "worktree", "remove", "--force", str(checkout))
                         _git(root, "-c", "core.hooksPath=/dev/null", "worktree", "add",
                              "--detach", str(checkout), current)
                         _seed_packages(root, checkout)
                         continue
-                    if _clean(checkout) != candidate:
-                        raise ValueError("candidate qualification changed tracked inputs")
-                    _validate_pair(row, before, after)
                     history.append({"baseCommit": current, "candidateCommit": candidate,
                                     "candidate": row, "before": before, "after": after})
                     current = candidate
