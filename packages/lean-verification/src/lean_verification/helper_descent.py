@@ -14,13 +14,28 @@ from .structural import SOURCE
 CHECKER = SOURCE.with_name("HelperRoundTrip.lean")
 
 
+def compare_helper(root, env, before, after, module, helper, members):
+    """One kernel comparison for preview and qualified replay alike."""
+    if (not 2 <= len(members) <= 8 or len(set(members)) != len(members)
+            or helper in members or any(not NAME.fullmatch(n)
+                                        for n in [module, helper, *members])):
+        raise ValueError("unsupported helper or member names")
+    proof = json.loads(_run(root, env, "--run", str(CHECKER),
+                            str(before), str(after), module, helper, *members))
+    expected = {"status": "kernel-checked", "module": module, "helper": helper,
+                "members": members, "acceptanceEvidence": False}
+    if proof != expected:
+        raise ValueError("invalid compiled helper comparison")
+    return proof
+
+
 def preview_helper(root, module, source, plan, *, search_path):
-    """Compile both variants and compare actual kernel expressions; never adopt."""
+    """Compile both variants and compare actual kernel expressions; propose one source edit."""
     root = Path(root).resolve()
     helper = plan["helper"]
     members = [m["name"] for m in plan["members"]]
     result = {"module": module.name, "path": module.path.relative_to(root).as_posix(),
-              "helper": helper, "members": members, "acceptanceEvidence": False,
+              "kind": "helper", "helper": helper, "members": members, "acceptanceEvidence": False,
               "sourceSha256": hashlib.sha256(source).hexdigest(), "heartbeats": "unmeasured"}
     if (not 2 <= len(members) <= 8 or len(set(members)) != len(members)
             or helper in members or any(not NAME.fullmatch(n)
@@ -53,29 +68,26 @@ def preview_helper(root, module, source, plan, *, search_path):
             before, after = scratch / "before", scratch / "after"
             compile_variant(root, env, before, module, source)
             compile_variant(root, env, after, module, edited)
-            proof = json.loads(_run(root, env, "--run", str(CHECKER),
-                                    str(before), str(after), module.name, helper, *members))
-            expected = {"status": "kernel-checked", "module": module.name, "helper": helper,
-                        "members": members, "acceptanceEvidence": False}
-            if proof != expected:
-                raise ValueError("invalid compiled helper comparison")
+            proof = compare_helper(root, env, before, after, module.name, helper, members)
             patch = "".join(difflib.unified_diff(
                 source.decode("utf-8").splitlines(keepends=True),
                 edited.decode("utf-8").splitlines(keepends=True),
                 fromfile="a/" + result["path"], tofile="b/" + result["path"]))
             return {**result, "status": "module-checked", "comparison": proof,
-                    "patch": patch, "affectedQualification": "required"}
+                    "patch": patch, "affectedQualification": "required",
+                    "startByte": 0, "endByte": len(source), "replacement": edited.decode("utf-8")}
         except (ValueError, KeyError, TypeError, AttributeError, subprocess.TimeoutExpired) as exc:
             return {**result, "status": "not-verified", "reason": str(exc)[-8000:]}
 
 
-def helper_previews(root, project, report, limit):
+def helper_previews(root, project, report, limit, *, search_path=None):
     """Select bounded same-module plans from the existing discovery report."""
     if type(limit) is not int or limit <= 0 or not report.get("propose"):
         raise ValueError("helper previews require --propose and a positive limit")
     modules = project.qualification_modules()
-    search_path = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"],
-                                          cwd=root, text=True).strip()
+    if search_path is None:
+        search_path = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"],
+                                              cwd=root, text=True).strip()
     entries = {}
     for group in report["groups"]:
         proposal = group.get("proposal") or {}
