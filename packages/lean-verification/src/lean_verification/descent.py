@@ -161,6 +161,9 @@ def previews(root, project, report, limit, *, search_path=None):
 
 def combined_previews(root, project, report, limit, *, helper_limit=0, search_path=None):
     """Rank both replacement kinds using the same measured source scores."""
+    if (limit or helper_limit) and search_path is None:
+        search_path = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"],
+                                              cwd=root, text=True).strip()
     rows = []
     eligible = 0
     if limit:
