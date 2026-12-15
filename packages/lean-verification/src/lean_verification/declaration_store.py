@@ -1,6 +1,7 @@
 """Advisory relational projection of the compiled Lean environment."""
 import hashlib
 import json
+import re
 from pathlib import Path
 import sqlite3
 from contextlib import closing
@@ -42,6 +43,46 @@ CREATE TABLE declaration_expression (
 );
 CREATE INDEX expression_users ON declaration_expression(expression,snapshot,name);
 """
+
+
+BINDING_SCHEMA = """
+CREATE TABLE IF NOT EXISTS snapshot_binding (
+  snapshot TEXT PRIMARY KEY REFERENCES snapshot(id), binding TEXT NOT NULL
+);
+"""
+
+
+def catalog_destination(root, path):
+    root, path = Path(root).resolve(), Path(path).resolve()
+    if path.is_relative_to(root) and not path.is_relative_to(root / ".lake"):
+        raise ValueError("Place the advisory database outside the project or under .lake")
+    return path
+
+
+def validate_binding(modules, binding):
+    """Validate the shape of an observation reference, not its authority."""
+    if binding is None:
+        return
+    fields = {"method", "module_keys", "local_objects_sha256", "external_preparation",
+              "external_root_keys", "axiom_obligation", "external_identity_mode",
+              "compilation_key"}
+    if not isinstance(binding, dict) or set(binding) != fields:
+        raise ValueError("Malformed replay catalog binding")
+    def key(value):
+        return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
+    if (binding["method"] not in {"source-replay", "lake-compilation"}
+            or binding["external_identity_mode"] not in {"module-closure", "whole-environment"}
+            or not isinstance(binding["module_keys"], dict)
+            or set(binding["module_keys"]) != set(modules)
+            or not isinstance(binding["external_root_keys"], dict)
+            or any(not isinstance(n, str) or not n or not key(k)
+                   for n, k in binding["external_root_keys"].items())
+            or not all(key(k) for k in binding["module_keys"].values())
+            or not all(key(binding[n]) for n in
+                       ("local_objects_sha256", "external_preparation", "axiom_obligation"))
+            or (binding["method"] == "lake-compilation" and not key(binding["compilation_key"]))
+            or (binding["method"] == "source-replay" and binding["compilation_key"] is not None)):
+        raise ValueError("Malformed replay catalog binding")
 
 
 def encode(value):
@@ -94,12 +135,16 @@ def validate_catalog(modules, rows):
     return [dict(row, references=sorted(set(row["references"]))) for row in rows]
 
 
-def ingest(path, modules, rows, *, source_key, tool_key):
+def ingest(path, modules, rows, *, source_key, tool_key, binding=None):
     """Append an immutable observed snapshot; source keys do not qualify .olean files."""
     modules = sorted(set(modules))
     rows = validate_catalog(modules, rows)
     names = {row["name"] for row in rows}
-    payload = encode([source_key, tool_key, modules, rows])
+    validate_binding(modules, binding)
+    subject = [source_key, tool_key, modules, rows]
+    if binding is not None:
+        subject.append(binding)
+    payload = encode(subject)
     key = hashlib.sha256(payload.encode()).hexdigest()
     boundary = sorted({n for row in rows for n in row["references"]} - names)
     path = Path(path)
@@ -109,15 +154,19 @@ def ingest(path, modules, rows, *, source_key, tool_key):
         if version == 0:
             if db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone():
                 raise ValueError("Not a declaration database")
-            db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + EXPRESSION_SCHEMA + "\nPRAGMA user_version=2; COMMIT;")
+            db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + EXPRESSION_SCHEMA + BINDING_SCHEMA + "\nPRAGMA user_version=3; COMMIT;")
         elif version == 1:
-            db.executescript("BEGIN IMMEDIATE;\n" + EXPRESSION_SCHEMA + "\nPRAGMA user_version=2; COMMIT;")
-        elif version != 2:
+            db.executescript("BEGIN IMMEDIATE;\n" + EXPRESSION_SCHEMA + BINDING_SCHEMA + "\nPRAGMA user_version=3; COMMIT;")
+        elif version == 2:
+            db.executescript("BEGIN IMMEDIATE;\n" + BINDING_SCHEMA + "\nPRAGMA user_version=3; COMMIT;")
+        elif version != 3:
             raise ValueError("Unsupported declaration database schema")
         db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT 1 FROM snapshot WHERE id=?", (key,)).fetchone():
             return key
         db.execute("INSERT INTO snapshot VALUES (?,?,?)", (key, source_key, tool_key))
+        if binding is not None:
+            db.execute("INSERT INTO snapshot_binding VALUES (?,?)", (key, encode(binding)))
         db.executemany("INSERT INTO module VALUES (?,?)", ((key, m) for m in modules))
         db.executemany("INSERT INTO declaration VALUES (?,?,?,?,?,?)", (
             (key, r["name"], r["module"], r["kind"], r["type"], int(r["privateName"])) for r in rows))
