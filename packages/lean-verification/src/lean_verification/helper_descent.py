@@ -29,6 +29,21 @@ def compare_helper(root, env, before, after, module, helper, members):
     return proof
 
 
+def compare_bundle(root, env, before, after, host, helper, members, retained):
+    """Use the same kernel checker for a collection of edited modules."""
+    if (not 2 <= len(members) <= 8 or len(set(members)) != len(members)
+            or helper in members or host not in retained or retained != sorted(set(retained))
+            or any(not NAME.fullmatch(n) for n in [host, helper, *members, *retained])):
+        raise ValueError("unsupported helper bundle names")
+    proof = json.loads(_run(root, env, "--run", str(CHECKER), "--bundle",
+                            str(before), str(after), host, helper, *retained, "--", *members))
+    expected = {"status": "kernel-checked", "host": host, "helper": helper,
+                "members": members, "retainedModules": retained, "acceptanceEvidence": False}
+    if proof != expected:
+        raise ValueError("invalid compiled bundle comparison")
+    return proof
+
+
 def preview_helper(root, module, source, plan, *, search_path):
     """Compile both variants and compare actual kernel expressions; propose one source edit."""
     root = Path(root).resolve()
