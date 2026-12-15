@@ -6,10 +6,11 @@ source validators. Unknown tests must be classified explicitly before caching.
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
+import os
 import subprocess
 import sys
 
-from . import boundaries, vendor
+from . import _ENGINE, boundaries, vendor
 from lean_verification.replay_cache import digest
 from .input_manifest import InputManifest, source_paths, hashes
 
@@ -31,8 +32,11 @@ def capture(check):
 
 
 def run_test(root, name):
+    env = os.environ.copy()
+    inherited = env.get("PYTHONPATH")
+    env["PYTHONPATH"] = str(_ENGINE) + (os.pathsep + inherited if inherited else "")
     result = subprocess.run([sys.executable, str(root / "scripts" / name)],
-                            cwd=root, stdout=subprocess.PIPE,
+                            cwd=root, env=env, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True)
     print(result.stdout, end="", flush=True)
     result.check_returncode()
