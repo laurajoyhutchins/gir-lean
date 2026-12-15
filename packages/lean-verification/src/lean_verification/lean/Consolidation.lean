@@ -133,6 +133,7 @@ private def emitConsolidation (env : Environment) (incoming : Std.HashMap Name N
 /-- Direct imports from the actual imported environment, including external
 packages. Module index order alone is not visibility evidence. -/
 private def placementImports (env : Environment) : Json :=
+  if env.header.moduleData.size != env.header.moduleNames.size then Json.null else
   Json.mkObj (env.header.moduleNames.toList.zipIdx.map fun (n, i) =>
     (n.toString, toJson (env.header.moduleData[i]?.map
       (fun d => d.imports.map (fun imp => imp.module.toString)) |>.getD #[])))
