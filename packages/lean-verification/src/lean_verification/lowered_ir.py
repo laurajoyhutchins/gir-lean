@@ -65,7 +65,7 @@ def validate_links(rows, index):
                 raise ValueError("Lowered IR declaration link mismatch")
 
 
-def collect_index(modules, rows, records, objects):
+def collect_index(modules, rows, records, objects, *, reused=None):
     """Fingerprint each typed native observation; keep only the index and hashes.
 
     Artifact bytes stay in the ordinary qualification evidence bank. Exact
@@ -74,7 +74,17 @@ def collect_index(modules, rows, records, objects):
     """
     index = {"encoding": 1, "modules": {}}
     links = exact_links(rows)
-    symbols = {m: [] for m in modules}
+    reused = {} if reused is None else reused
+    if not set(reused) <= set(modules):
+        raise ValueError("Unexpected reused lowered IR module")
+    validate_index(reused, {"encoding": 1, "modules": reused})
+    for module, record in reused.items():
+        if any(objects.get(p) != h for p, h in record["artifacts"].items()):
+            raise ValueError("Reused lowered IR artifact mismatch")
+        index["modules"][module] = dict(record, symbols=[
+            dict(symbol, declaration=links.get((module, name_key(symbol["symbol"]))))
+            for symbol in record["symbols"]])
+    symbols = {m: [] for m in modules if m not in reused}
     for record in records:
         module = record.get("module")
         if module not in symbols:

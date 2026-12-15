@@ -302,6 +302,23 @@ def validate_catalog(modules, rows):
     return [dict(row, references=sorted(set(row["references"]))) for row in rows]
 
 
+def snapshot_digest(source_key, tool_key, modules, rows, binding=None):
+    """Hash the existing canonical list encoding without a snapshot-sized string."""
+    h = hashlib.sha256()
+    h.update((encode([source_key, tool_key, modules])[:-1] + ",[").encode())
+    separator = b""
+    for row in rows:
+        h.update(separator)
+        h.update(encode(row).encode())
+        separator = b","
+    h.update(b"]")
+    if binding is not None:
+        h.update(b",")
+        h.update(encode(binding).encode())
+    h.update(b"]")
+    return h.hexdigest()
+
+
 def ingest(path, modules, rows, *, source_key, tool_key, binding=None):
     """Append an immutable observed snapshot; source keys do not qualify .olean files."""
     modules = sorted(set(modules))
@@ -313,11 +330,7 @@ def ingest(path, modules, rows, *, source_key, tool_key, binding=None):
         validate_links(rows, binding["lowered_ir"])
     if binding is not None and any("typeExpr" not in row for row in rows):
         raise ValueError("Bound catalog requires expression observations")
-    subject = [source_key, tool_key, modules, rows]
-    if binding is not None:
-        subject.append(binding)
-    payload = encode(subject)
-    key = hashlib.sha256(payload.encode()).hexdigest()
+    key = snapshot_digest(source_key, tool_key, modules, rows, binding)
     boundary = sorted(({n for row in rows for n in row["references"]} |
                        {n for row in rows for n in compiler_references(row.get("compilerMetadata"))}) - names)
     path = Path(path)
