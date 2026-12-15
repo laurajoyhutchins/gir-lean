@@ -85,7 +85,7 @@ def compare(db, old, new):
     a, b = declarations(db, old), declarations(db, new)
     ra, rb = references(db, old), references(db, new)
     added, removed = sorted(b.keys() - a.keys()), sorted(a.keys() - b.keys())
-    changed, incomplete, presentation_only = {}, []
+    changed, incomplete, presentation_only = {}, [], []
     for name in sorted(a.keys() & b.keys()):
         x, y = a[name], b[name]
         fields = [f for f in ("module", "kind", "private") if x[f] != y[f]]
