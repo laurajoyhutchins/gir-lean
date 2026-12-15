@@ -53,6 +53,19 @@ def check_alias(root, env, scratch, module, target, representative):
     return {**row, "axioms": sorted(set(row["axioms"]))}
 
 
+def score_source(root, env, source):
+    """Measure the existing source metric in the qualified import environment."""
+    report = json.loads(_run(root, env, "--run", str(SOURCE), str(source)))
+    rows = report.get("rows")
+    if (report.get("normalization") != "selector-normalized-v2"
+            or report.get("parseOnly") is not True or not isinstance(rows, list)
+            or len(rows) != 1 or rows[0].get("file") != str(source)):
+        raise ValueError("invalid qualified structural observation")
+    score = rows[0]["score"]
+    _rank(score)
+    return score
+
+
 def _compile(root, env, scratch, module, source, target, representative):
     """Freshly compile one module in isolation; use its actual logical name."""
     path = scratch / Path(*module.name.split(".")).with_suffix(".lean")
