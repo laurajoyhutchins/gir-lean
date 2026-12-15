@@ -246,6 +246,12 @@ private def ruleExpressions (c : ConstantInfo) : Array Json :=
     expressionIdentity c.levelParams.length e
   | _ => #[]
 
+private def externEntry : ExternEntry → Json
+  | .adhoc backend => tagged "adhoc" #[identityName backend]
+  | .inline backend pattern => tagged "inline" #[identityName backend, toJson pattern]
+  | .standard backend fn => tagged "standard" #[identityName backend, toJson fn]
+  | .opaque => tagged "opaque"
+
 /-- Selected compiler-facing extensions, as observed in the imported environment.
 These are not kernel dependencies and do not describe already-generated IR. -/
 private def compilerMetadata (env : Environment) (n : Name) : Json :=
@@ -257,11 +263,6 @@ private def compilerMetadata (env : Environment) (n : Name) : Json :=
     | .macroInline => "macro_inline"
     | .inlineIfReduce => "inline_if_reduce"
     | .alwaysInline => "always_inline"
-  let externEntry : ExternEntry → Json
-    | .adhoc backend => tagged "adhoc" #[identityName backend]
-    | .inline backend pattern => tagged "inline" #[identityName backend, toJson pattern]
-    | .standard backend fn => tagged "standard" #[identityName backend, toJson fn]
-    | .opaque => tagged "opaque"
   let csimp := (Compiler.CSimp.ext.getState env).map.find? n
   let projection := env.getProjectionFnInfo? n
   Json.mkObj [
@@ -286,9 +287,105 @@ private def compilerMetadata (env : Environment) (n : Name) : Json :=
       ("numParams", toJson p.numParams), ("index", toJson p.i),
       ("fromClass", toJson p.fromClass)]).getD Json.null)]
 
+/-- Structural observation of the stored native IR. Do not hash the pretty
+printer: it omits operands (e.g. reference-counting flags). -/
+private partial def irType : IR.IRType → Json
+  | .float => tagged "float"
+  | .float32 => tagged "float32"
+  | .uint8 => tagged "uint8"
+  | .uint16 => tagged "uint16"
+  | .uint32 => tagged "uint32"
+  | .uint64 => tagged "uint64"
+  | .usize => tagged "usize"
+  | .erased => tagged "erased"
+  | .object => tagged "object"
+  | .tobject => tagged "tobject"
+  | .tagged => tagged "tagged"
+  | .void => tagged "void"
+  | .struct n ts => tagged "struct" #[(n.map identityName).getD Json.null, toJson (ts.map irType)]
+  | .union n ts => tagged "union" #[identityName n, toJson (ts.map irType)]
+
+private def irArg : IR.Arg → Json
+  | .var x => tagged "var" #[toJson x.idx]
+  | .erased => tagged "erased"
+
+private def irArgs (xs : Array IR.Arg) : Json := toJson (xs.map irArg)
+private def irParams (xs : Array IR.Param) : Json :=
+  toJson (xs.map fun x => #[toJson x.x.idx, toJson x.borrow, irType x.ty])
+private def irCtor (i : IR.CtorInfo) : Json :=
+  toJson #[identityName i.name, toJson i.cidx, toJson i.size, toJson i.usize, toJson i.ssize]
+
+private def irExpr : IR.Expr → Json
+  | .ctor i xs => tagged "ctor" #[irCtor i, irArgs xs]
+  | .reset n x => tagged "reset" #[toJson n, toJson x.idx]
+  | .reuse x i u xs => tagged "reuse" #[toJson x.idx, irCtor i, toJson u, irArgs xs]
+  | .proj i x => tagged "proj" #[toJson i, toJson x.idx]
+  | .uproj i x => tagged "uproj" #[toJson i, toJson x.idx]
+  | .sproj n o x => tagged "sproj" #[toJson n, toJson o, toJson x.idx]
+  | .fap n xs => tagged "fap" #[identityName n, irArgs xs]
+  | .pap n xs => tagged "pap" #[identityName n, irArgs xs]
+  | .ap x xs => tagged "ap" #[toJson x.idx, irArgs xs]
+  | .box t x => tagged "box" #[irType t, toJson x.idx]
+  | .unbox x => tagged "unbox" #[toJson x.idx]
+  | .lit (.num n) => tagged "nat" #[toJson n]
+  | .lit (.str s) => tagged "string" #[toJson s]
+  | .isShared x => tagged "isShared" #[toJson x.idx]
+
+/-- Flatten straight-line bodies using the compiler's own body decomposition;
+only branches and join-point bodies nest. -/
+private partial def irBody (b : IR.FnBody) : Json := Id.run do
+  let (steps, terminal) := b.flatten
+  let ins := steps.map fun
+    | .vdecl x t e _ => tagged "vdecl" #[toJson x.idx, irType t, irExpr e]
+    | .jdecl j xs v _ => tagged "jdecl" #[toJson j.idx, irParams xs, irBody v]
+    | .set x i y _ => tagged "set" #[toJson x.idx, toJson i, irArg y]
+    | .setTag x i _ => tagged "setTag" #[toJson x.idx, toJson i]
+    | .uset x i y _ => tagged "uset" #[toJson x.idx, toJson i, toJson y.idx]
+    | .sset x i o y t _ => tagged "sset" #[toJson x.idx, toJson i, toJson o, toJson y.idx, irType t]
+    | .inc x n c p _ => tagged "inc" #[toJson x.idx, toJson n, toJson c, toJson p]
+    | .dec x n c p _ => tagged "dec" #[toJson x.idx, toJson n, toJson c, toJson p]
+    | .del x _ => tagged "del" #[toJson x.idx]
+    | _ => panic! "IR flatten returned a terminal instruction"
+  let term := match terminal with
+    | .case n x t alts => tagged "case" #[identityName n, toJson x.idx, irType t, toJson (alts.map fun
+      | .ctor i b => tagged "ctor" #[irCtor i, irBody b]
+      | .default b => tagged "default" #[irBody b])]
+    | .ret x => tagged "ret" #[irArg x]
+    | .jmp j xs => tagged "jmp" #[toJson j.idx, irArgs xs]
+    | .unreachable => tagged "unreachable"
+    | _ => panic! "IR flatten returned a nonterminal instruction"
+  return toJson (ins.push term)
+
+private def irObservation (env : Environment) (d : IR.Decl) : Json :=
+  let (payload, calls) := match d with
+    | .fdecl _ xs t b i =>
+      let calls := (IR.CollectUsedDecls.collectFnBody b env).run {} |>.2.order
+      (tagged "function" #[irParams xs, irType t, irBody b,
+        toJson i.maxJp, toJson i.maxVar, (i.sorryDep?.map identityName).getD Json.null], calls)
+    | .extern _ xs t e => (tagged "extern" #[irParams xs, irType t,
+        toJson (e.entries.map externEntry)], #[])
+  let nameRecord (n : Name) := Json.mkObj [("name", identityName n), ("display", toJson n.toString)]
+  Json.mkObj [("symbol", nameRecord d.name), ("payload", payload),
+    ("calls", toJson ((calls.qsort Name.lt).map nameRecord))]
+
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 4096 in
-def auditCatalog (modules : Array Name) (identities := false) : CommandElabM Unit := do
+def auditLoweredIR (modules : Array Name) : CommandElabM Unit := do
+  let env ← getEnv
+  for m in modules do
+    let some idx := env.getModuleIdx? m | throwError m!"Missing IR module: {m}"
+    -- In the private import environment Lean loads the actual .ir entries
+    -- (legacy modules store the same extension entries in .olean).
+    let decls := IR.declMapExt.getModuleIREntries env idx
+    for d in decls.qsort (fun a b => Name.lt a.name b.name) do
+      IO.println (Json.mkObj [("recordKind", toJson "ir-symbol"), ("module", toJson m.toString),
+        ("observation", irObservation env d)]).compress
+    IO.println (Json.mkObj [("recordKind", toJson "ir-module"), ("module", toJson m.toString),
+      ("symbolCount", toJson decls.size), ("isModule", toJson env.header.moduleData[idx.toNat]!.isModule)]).compress
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 4096 in
+def auditCatalog (modules : Array Name) (identities := false) (loweredIR := false) : CommandElabM Unit := do
   let env ← getEnv
   let names := catalog modules env
   if names.isEmpty then
@@ -312,6 +409,7 @@ def auditCatalog (modules : Array Name) (identities := false) : CommandElabM Uni
         ("compilerMetadata", compilerMetadata env n)]
     else fields
     IO.println (Json.mkObj fields).compress
+  if loweredIR then auditLoweredIR modules
 
 /-! Schema 3 traverses external declarations as well as local declarations.
     Memoized adjacency is shared across roots, not across environments. -/
