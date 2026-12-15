@@ -53,7 +53,7 @@ def snapshot(db, key):
 
 
 def declarations(db, key):
-    return {name: {"module": module, "kind": kind, "private": private,
+    rows = {name: {"module": module, "kind": kind, "private": private,
                    "type": typ, "type_expression": t, "value_expression": v}
             for name, module, kind, private, typ, t, v in db.execute("""
                 SELECT d.name,d.module,d.kind,d.private,d.type,t.expression,v.expression
@@ -61,18 +61,38 @@ def declarations(db, key):
                 LEFT JOIN declaration_expression t ON t.snapshot=d.snapshot AND t.name=d.name AND t.role='type'
                 LEFT JOIN declaration_expression v ON v.snapshot=d.snapshot AND v.name=d.name AND v.role='value'
                 WHERE d.snapshot=? ORDER BY d.name""", (key,))}
+    for row in rows.values():
+        row["kernel_metadata"] = None
+    if db.execute("PRAGMA user_version").fetchone()[0] >= 4:
+        for name, payload in db.execute("SELECT name,payload FROM declaration_metadata WHERE snapshot=?", (key,)):
+            rows[name]["kernel_metadata"] = {"fields": json.loads(payload), "rule_expressions": []}
+        for name, i, expression in db.execute("""SELECT name,rule_index,expression
+                FROM recursor_rule_expression WHERE snapshot=? ORDER BY name,rule_index""", (key,)):
+            rules = rows[name]["kernel_metadata"]["rule_expressions"]
+            if i != len(rules):
+                raise ValueError("Incomplete recursor rule order")
+            rules.append(expression)
+        for row in rows.values():
+            m = row["kernel_metadata"]
+            if m is not None and len(m["fields"].get("rules", [])) != len(m["rule_expressions"]):
+                raise ValueError("Incomplete recursor rule observation")
+    return rows
 
 
 def profile(db, key):
     """Measure each distinct stored expression only once per report."""
     meta = snapshot(db, key)
     rows = declarations(db, key)
-    metrics = {identity: measure_dag(json.loads(dag)) for identity, dag in db.execute("""
-        SELECT e.id,e.dag FROM expression e JOIN
-        (SELECT DISTINCT expression FROM declaration_expression WHERE snapshot=?) x ON x.expression=e.id
-        ORDER BY e.id""", (key,))}
+    selection = "SELECT expression FROM declaration_expression WHERE snapshot=?"
+    params = (key,)
+    if db.execute("PRAGMA user_version").fetchone()[0] >= 4:
+        selection += " UNION SELECT expression FROM recursor_rule_expression WHERE snapshot=?"
+        params += (key,)
+    metrics = {identity: measure_dag(json.loads(dag)) for identity, dag in db.execute(
+        "SELECT e.id,e.dag FROM expression e WHERE e.id IN (" + selection + ") ORDER BY e.id", params)}
     return {"snapshot": meta, "advisory": True, "metric": "normalized-expression-nodes",
             "declarations": rows, "expressions": metrics,
+            "missing_kernel_metadata": [n for n, r in rows.items() if r["kernel_metadata"] is None],
             "missing_types": [n for n, r in rows.items() if r["type_expression"] is None],
             "missing_values": [n for n, r in rows.items() if r["value_expression"] is None]}
 
@@ -96,7 +116,7 @@ def compare(db, old, new):
     for name in sorted(a.keys() & b.keys()):
         x, y = a[name], b[name]
         fields = [f for f in ("module", "kind", "private") if x[f] != y[f]]
-        for field in ("type_expression", "value_expression"):
+        for field in ("type_expression", "value_expression", "kernel_metadata"):
             if x[field] != y[field]:
                 fields.append(field if x[field] is not None and y[field] is not None else field + "_coverage")
         if ra.get(name, set()) != rb.get(name, set()):
@@ -121,6 +141,8 @@ def compare(db, old, new):
             "added": added, "removed": removed, "changed": changed,
             "presentation_only": presentation_only,
             "incomplete_expression_observations": incomplete,
+            "incomplete_kernel_metadata_observations": [n for n in sorted(a.keys() & b.keys())
+                if a[n]["kernel_metadata"] is None or b[n]["kernel_metadata"] is None],
             "affected_old": sorted(set(closure_many(db, old, seeds, reverse=True)) & a.keys()),
             "affected_new": sorted(set(closure_many(db, new, seeds, reverse=True)) & b.keys()),
             "external_dependencies_unexpanded": True, "qualification_evidence": False}
@@ -219,8 +241,12 @@ def _dependency_identities(meta, rows, edges, boundary):
                     flags.add("missing_type")
                 if v is None and row["kind"] in {"definition", "theorem", "opaque"}:
                     flags.add("missing_value")
-                if row["kind"] in {"inductive", "constructor", "recursor", "quotient"}:
-                    flags.add("unobserved_generated_metadata")
+                if row["kernel_metadata"] is None:
+                    flags.add("missing_kernel_metadata")
+                    if row["kind"] in {"inductive", "constructor", "recursor", "quotient"}:
+                        flags.add("unobserved_generated_metadata")
+                else:
+                    local.append(row["kernel_metadata"])
             deps = []
             for d in sorted(graph[n]):
                 if d in member_set:
@@ -237,7 +263,7 @@ def _dependency_identities(meta, rows, edges, boundary):
                              "component": component, "coverage_gaps": gaps}
     return {"snapshot": meta, "advisory": True, "qualification_evidence": False,
             "identity_scope": "observed-declaration-graph",
-            "unobserved_metadata": ["reducibility", "compiler_attributes",
+            "unobserved_metadata": ["environment_extensions_beyond_observed_reducibility", "compiler_attributes",
                                     "independent_source_object_correspondence"],
             "component_count": len({r["component"] for r in identities.values()}),
             "declarations": {n: identities[n] for n in sorted(rows)},
