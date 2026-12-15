@@ -140,7 +140,10 @@ def compare(db, old, new):
     seeds = set(added) | set(removed) | set(changed)
     ia = _dependency_identities(before, a, ra, external_boundary(db, old))["declarations"]
     ib = _dependency_identities(after, b, rb, external_boundary(db, new))["declarations"]
+    from .lowered_ir import compare_index
     return {"old": before, "new": after, "advisory": True,
+            "lowered_ir_comparison": compare_index((before["replay_binding"] or {}).get("lowered_ir"),
+                                                   (after["replay_binding"] or {}).get("lowered_ir")),
             "observed_dependency_identity_changes": [n for n in sorted(a.keys() & b.keys())
                 if ia[n]["identity"] != ib[n]["identity"]],
             "tool_context_changed": before["tool_key"] != after["tool_key"],
