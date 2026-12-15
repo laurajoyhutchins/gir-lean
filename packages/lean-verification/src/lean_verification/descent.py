@@ -8,6 +8,7 @@ import tempfile
 
 from .inspection import NAME
 from .resources import lean_command
+from .scoring_session import evaluate_jobs, score_reply
 from .structural import FIELDS, SOURCE
 
 
@@ -17,13 +18,6 @@ def _run(root, env, *args):
     if result.returncode:
         raise ValueError((result.stdout + result.stderr)[-8000:])
     return result.stdout
-
-
-def score_request(root, env, session, module, *args):
-    """Use the common native dispatcher, with optional scoped import reuse."""
-    if session is not None:
-        return session.request(module, *args)
-    return json.loads(_run(root, env, "--run", str(SOURCE), *args))
 
 
 def _rank(score):
@@ -90,7 +84,7 @@ def _compile(root, env, scratch, module, source, target, representative):
     return check_alias(root, probe_env, scratch / "probe", module.name, target, representative)["axioms"]
 
 
-def preview_exact(root, module, source, target, representative, *, search_path, session=None):
+def _exact_job(root, module, source, target, representative, *, search_path):
     """Return a hash-bound edit and local compilation result, not acceptance evidence.
 
     Both variants use the current imported artifacts and module options. The
@@ -109,8 +103,8 @@ def preview_exact(root, module, source, target, representative, *, search_path, 
         baseline = scratch / "Input.lean"
         baseline.write_bytes(source)
         try:
-            row = score_request(root, env, session, module.name, "--exact-preview",
-                                str(baseline), target, representative)
+            replies = yield [(module.name, ("--exact-preview", str(baseline), target, representative))]
+            row = score_reply(replies[0])
             if (row.get("target") != target or row.get("representative") != representative
                     or row.get("parseOnly") is not True or row.get("acceptanceEvidence") is not False
                     or row.get("heartbeats") != "unmeasured"):
@@ -140,14 +134,16 @@ def preview_exact(root, module, source, target, representative, *, search_path, 
             return {**result, "status": "not-verified", "reason": str(exc)[-8000:]}
 
 
-def previews(root, project, report, limit, *, search_path=None, session=None):
+def preview_exact(root, module, source, target, representative, *, search_path, session=None):
+    return evaluate_jobs(root, search_path, [_exact_job(root, module, source, target, representative,
+                                                       search_path=search_path)], session=session)[0]
+
+
+def exact_jobs(root, project, report, limit, *, search_path):
     """Select checked exact aliases from a fresh discovery report, deterministically."""
     if type(limit) is not int or limit <= 0 or not report.get("propose"):
         raise ValueError("source previews require --propose and a positive limit")
     modules = project.qualification_modules()
-    if search_path is None:
-        search_path = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"],
-                                              cwd=root, text=True).strip()
     entries = []
     for group in report["groups"]:
         proposal = group.get("proposal") or {}
@@ -157,14 +153,21 @@ def previews(root, project, report, limit, *, search_path=None, session=None):
         for row in proposal["replacements"]:
             if row["status"] == "kernel-checked":
                 entries.append((by_name[row["target"]], row["target"], row["replacement"]))
-    rows = []
+    jobs = []
     for name, target, representative in sorted(set(entries))[:limit]:
         module = modules[name]
         source = project.read_source(module.path).encode("utf-8")
-        rows.append(preview_exact(root, module, source, target, representative,
-                                  search_path=search_path, session=session))
-    return {"kind": "advisory-source-descent", "eligible": len(set(entries)), "limit": limit,
-            "rows": rows, "acceptanceEvidence": False}
+        jobs.append(_exact_job(root, module, source, target, representative, search_path=search_path))
+    return len(set(entries)), jobs
+
+
+def previews(root, project, report, limit, *, search_path=None, session=None):
+    if search_path is None:
+        search_path = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"],
+                                              cwd=root, text=True).strip()
+    eligible, jobs = exact_jobs(root, project, report, limit, search_path=search_path)
+    return {"kind": "advisory-source-descent", "eligible": eligible, "limit": limit,
+            "rows": evaluate_jobs(root, search_path, jobs, session=session), "acceptanceEvidence": False}
 
 
 def combined_previews(root, project, report, limit, *, helper_limit=0, search_path=None):
@@ -172,25 +175,22 @@ def combined_previews(root, project, report, limit, *, helper_limit=0, search_pa
     if (limit or helper_limit) and search_path is None:
         search_path = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"],
                                               cwd=root, text=True).strip()
-    from .scoring_session import ScoringSession
-    rows = []
+    jobs = []
     eligible = 0
-    with ScoringSession(root, search_path) as session:
-        if limit:
-            exact = previews(root, project, report, limit, search_path=search_path, session=session)
-            rows.extend(exact["rows"])
-            eligible += exact["eligible"]
-        if helper_limit:
-            from .helper_descent import helper_previews
-            helpers = helper_previews(root, project, report, helper_limit,
-                                      search_path=search_path, session=session)
-            rows.extend(helpers["rows"])
-            eligible += helpers["eligible"]
+    if limit:
+        count, exact = exact_jobs(root, project, report, limit, search_path=search_path)
+        jobs.extend(exact)
+        eligible += count
+    if helper_limit:
+        from .helper_descent import helper_jobs
+        count, helpers, placements = helper_jobs(root, project, report, helper_limit, search_path=search_path)
+        jobs.extend(helpers)
+        eligible += count
     result = {"kind": "advisory-source-descent", "eligible": eligible, "limit": limit,
-              "rows": rows, "acceptanceEvidence": False}
+              "rows": evaluate_jobs(root, search_path, jobs) if jobs else [], "acceptanceEvidence": False}
     if helper_limit:
         result["helperLimit"] = helper_limit
-        result["crossModulePlacements"] = helpers["crossModulePlacements"]
+        result["crossModulePlacements"] = placements
     return result
 
 
