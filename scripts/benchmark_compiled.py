@@ -25,9 +25,60 @@ def timed(command, env=None):
     return time.monotonic() - start, result.stdout
 
 
+def observe_compiler(root, source, destination, compiler_args, baseline, env, *, lake_env=True):
+    """Retain Lean's native diagnostics, not a substitute cost model.
+
+    Structured trace export consumes the ordinary trace messages, so the
+    profiler and final IR are collected in separate, serial compiler runs.
+    Neither run modifies the source or the prepared import artifacts.
+    """
+    destination = Path(destination).resolve()
+    destination.mkdir(parents=True, exist_ok=False)
+    baseline_digest = file_hash(baseline)
+    profile = destination / "profile.json"
+    generated = destination / "module.c"
+    if any(a.startswith(("-Dtrace.profiler", "-Dtrace.compiler.ir")) for a in compiler_args):
+        raise ValueError("compiler observation requires uninstrumented baseline options")
+    measurements = {}
+    with tempfile.TemporaryDirectory(prefix="gir-native-observation-") as tmp:
+        for mode, options in (
+            ("profile", ["-Dtrace.profiler=true", "-Dtrace.profiler.useHeartbeats=false",
+                         "-Dtrace.profiler.threshold=10", f"-Dtrace.profiler.output={profile}"]),
+            ("ir", ["-Dtrace.compiler.ir.result=true"]),
+        ):
+            obj = Path(tmp) / mode / "module.olean"
+            obj.parent.mkdir()
+            log = destination / (mode + ".log")
+            outputs = ["-o", str(obj)]
+            if mode == "ir":
+                outputs += ["-c", str(generated)]
+            command = lean_command(*compiler_args, *options, *outputs, str(source),
+                                   threads=1, lake_env=lake_env)
+            start = time.monotonic()
+            with log.open("x", encoding="utf-8") as stream:
+                subprocess.run(command, cwd=root, env=env, check=True,
+                               stdout=stream, stderr=subprocess.STDOUT)
+            measurements[mode] = {
+                "seconds": round(time.monotonic() - start, 6),
+                "primary_bytes_match": file_hash(obj) == baseline_digest,
+                "log": log.name, "log_sha256": file_hash(log),
+            }
+    native = json.loads(profile.read_text(encoding="utf-8"))
+    if not isinstance(native.get("meta"), dict) or not isinstance(native.get("threads"), list):
+        raise ValueError("invalid native profiler export")
+    if file_hash(baseline) != baseline_digest:
+        raise RuntimeError("baseline object changed during compiler observation")
+    return {"acceptance_evidence": False, "profile": profile.name,
+            "profile_sha256": file_hash(profile), "profile_clock": "elapsed-time",
+            "profile_threshold_ms": 10, "generated_c": generated.name,
+            "generated_c_sha256": file_hash(generated), "passes": measurements}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--observe-compiler", action="store_true",
+                        help="retain native structured profiler data, final compiler IR and generated C")
     parser.add_argument("modules", nargs="+")
     args = parser.parse_args()
     out = args.out.resolve()
@@ -75,12 +126,12 @@ def main():
         if str(artifact) not in before or not setup.is_file():
             raise ValueError("missing compiled module or setup: " + name)
         setup_digest = file_hash(setup)
+        compiler_args = [*cfg["weak_lean_args"], *cfg["lean_args"], "--setup", str(setup)]
         with tempfile.TemporaryDirectory(prefix="gir-compiled-benchmark-") as tmp:
             target = Path(tmp) / (stem + ".olean")
             target.parent.mkdir(parents=True)
             source_seconds, _ = timed(lean_command(
-                *cfg["weak_lean_args"], *cfg["lean_args"],
-                "--setup", str(setup), "-o", str(target), str(module.path),
+                *compiler_args, "-o", str(target), str(module.path),
                 threads=1, lake_env=True), env)
             coverage = Path(tmp) / "coverage.json"
             coverage_seconds, _ = timed(lean_command(
@@ -102,6 +153,11 @@ def main():
                       "excluded_declarations": row["skipped"],
                       "primary_bytes_match": file_hash(target) == before[str(artifact)],
                       "setup_sha256": setup_digest, "artifact_sha256": before[str(artifact)]}
+            if args.observe_compiler:
+                diagnostic_dir = out / "compiler-observations" / stem
+                result["compiler_observation"] = observe_compiler(
+                    ROOT, module.path, diagnostic_dir, compiler_args, target, env)
+                result["compiler_observation"]["directory"] = diagnostic_dir.relative_to(out).as_posix()
         if before != {str(p): file_hash(p) for p in artifact_files(local, name)} or file_hash(setup) != setup_digest:
             raise RuntimeError("build artifacts changed during benchmark: " + name)
         manifest.validate_current()
