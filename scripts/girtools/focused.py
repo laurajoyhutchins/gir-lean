@@ -1,7 +1,8 @@
 """Select focused Lake targets for any stacked PR, without branch-name tables."""
 from pathlib import Path
-from .project import ROOT, Project, imports, module_name
-from .graph import reachable, reverse_graph
+from .project import ROOT, Project, module_name
+from lean_verification.project import parse_headers
+from lean_verification.graph import reachable, reverse_graph
 import re
 import subprocess
 import sys
@@ -92,9 +93,10 @@ def select(changes, read_old, read_new, probe_exists, deleted_importers):
     return sorted(targets)
 
 
-def affected_consumers(targets, sources):
+def affected_consumers(targets, sources, graph=None):
     """Return affected semantic modules; traverse import-only aggregators."""
-    graph = {name: tuple(imports(source)) for name, source in sources.items()}
+    if graph is None:
+        graph = parse_headers(sources)
     seen = reachable(reverse_graph(graph), targets, strict=False)
     return sorted(set(targets) | {
         name for name in seen - set(targets)
@@ -122,10 +124,11 @@ def main():
     targets = select(changes, lambda p: git("show", f"{base}:{p}"),
                      lambda p: (ROOT / p).read_text(), probe_exists, importers)
     tracked = set(git("ls-files", "-z", "*.lean").split("\0"))
-    sources = {name: mod.path.read_text()
-               for name, mod in Project().owned("GIR", "GIRTests").items()
+    modules = {name: mod for name, mod in Project().owned("GIR", "GIRTests").items()
                if mod.path.relative_to(ROOT).as_posix() in tracked}
-    print("\n".join(affected_consumers(targets, sources)))
+    sources = {name: mod.path.read_text() for name, mod in modules.items()}
+    print("\n".join(affected_consumers(targets, sources,
+                                       {name: mod.imports for name, mod in modules.items()})))
 
 
 if __name__ == "__main__":

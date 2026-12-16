@@ -9,7 +9,8 @@ them; reuse terminalLoop_within, result reader and Boolean lowering.
 -/
 import GIR.Complexity.Composition.LabelCode
 import GIR.Complexity.Composition.NumberedPolyTWitness
-import GIR.Complexity.Composition.PolyTFinalTheorem
+import GIR.Complexity.Composition.PolyTFrozenLowering
+import GIR.Complexity.Composition.PolyTContractCounter
 
 namespace GIR.Complexity.ConstructiveHost
 open Groundwork Groundwork.TM Groundwork.Host Turing GIR.Contract.V1 Stepped
@@ -310,7 +311,9 @@ theorem program_within {M : Stepped Word Word} (w : Witness M) :
 certificate. This is the actual supplied numbered program, conditional
 only on its data-valued compiler witness, not the classically chosen
 program from the separate frozen acceptance construction. -/
-theorem wordCounter_within_derived (w : Witness (wordCounter.mapOut answer)) :
+theorem wordCounter_within_derived_of_typed (w : Witness (wordCounter.mapOut answer))
+    (bound : ExactSubexponentialTimeSpaceOn wordCounter width3 encodeCNF cnfCount
+      CNF.n (fun F => F.n + (encodeCNF F).length + 3)) :
     ∃ (K d : Nat) (H G : Nat → Nat),
       SublinearExponent H ∧ SublinearExponent G ∧
       ∀ F : CNF, width3 F →
@@ -318,13 +321,23 @@ theorem wordCounter_within_derived (w : Witness (wordCounter.mapOut answer)) :
           (w.resources.programTime
             (K*(F.n+(encodeCNF F).length+3)^d*2^(H F.n))
             ((encodeCNF F).length+K*(F.n+(encodeCNF F).length+3)^d*2^(G F.n))) := by
-  obtain ⟨K,d,H,G,hH,hG,hwidth⟩ := wordCounter_exact_subexponential_on_width3
+  obtain ⟨K,d,H,G,hH,hG,hwidth⟩ := bound
   refine ⟨K,d,H,G,hH,hG,?_⟩
   intro F hw
   obtain ⟨T,S,hr,hT,hS⟩ := hwidth F hw
   have h := program_within_derived w (encodeCNF F) _ _ (answer (cnfCount F))
     (mapOut_runs (hr.mono hT hS))
   rwa [answer_eq] at h
+
+theorem wordCounter_within_derived (w : Witness (wordCounter.mapOut answer)) :
+    ∃ (K d : Nat) (H G : Nat → Nat),
+      SublinearExponent H ∧ SublinearExponent G ∧
+      ∀ F : CNF, width3 F →
+        HaltsWithin (program w) (encodeCNF F) (encodeAnswer (cnfCount F))
+          (w.resources.programTime
+            (K*(F.n+(encodeCNF F).length+3)^d*2^(H F.n))
+            ((encodeCNF F).length+K*(F.n+(encodeCNF F).length+3)^d*2^(G F.n))) :=
+  wordCounter_within_derived_of_typed w wordCounter_exact_subexponential_on_width3
 
 /-- No new counting or complexity proof is required once the four
 data-valued fragments for the actual GIR machine are supplied. -/

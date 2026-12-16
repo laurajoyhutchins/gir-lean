@@ -2,6 +2,9 @@ import GIR.Complexity.Parameters.Scale
 
 namespace GIR.Complexity
 
-def sparsificationThreshold (n : Nat) : Nat := 256*(scheduleScale n)^2
+abbrev sparsificationThresholdAt (s : Nat) : Nat := 256*s^2
+
+def sparsificationThreshold (n : Nat) : Nat :=
+  sparsificationThresholdAt (scheduleScale n)
 
 end GIR.Complexity

@@ -4,6 +4,9 @@ inputs:
   restore-dependencies:
     description: Restore dependency worktrees and compiled artifacts for incremental jobs
     default: 'false'
+  toolchain-only:
+    description: Install only the pinned Lean toolchain for small integration tests
+    default: 'false'
 outputs:
   dependency-key:
     description: Exact dependency cache key for a successful qualification
@@ -14,45 +17,67 @@ outputs:
 runs:
   using: composite
   steps:
+    - name: Resolve pinned Lean release metadata
+      id: release
+      shell: bash
+      env:
+        PLATFORM: ${{ runner.os }}-${{ runner.arch }}
+      run: PYTHONPATH=scripts python3 -m girtools.toolchain --platform "$PLATFORM" --github-output
     - name: Restore Lean release archive
       id: lean-cache
       uses: actions/cache/restore@v5
       with:
-        path: ~/.cache/gir/lean.tar.zst
-        key: gir-lean-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', '.github/actions/setup-lean/action.yml') }}
+        path: ~/.cache/gir/${{ steps.release.outputs.archive }}
+        key: ${{ steps.release.outputs.cache_key }}
     - name: Install verified Lean
       shell: bash
+      env:
+        RELEASE_PLATFORM: ${{ steps.release.outputs.platform }}
+        RELEASE_ARCHIVE: ${{ steps.release.outputs.archive }}
+        RELEASE_DIRECTORY: ${{ steps.release.outputs.directory }}
+        RELEASE_URL: ${{ steps.release.outputs.url }}
+        RELEASE_SHA256: ${{ steps.release.outputs.sha256 }}
       run: |
         set -euo pipefail
-        test "$(cat lean-toolchain)" = 'leanprover/lean4:v4.36.0'
         mkdir -p "$HOME/.cache/gir"
-        archive="$HOME/.cache/gir/lean.tar.zst"
+        archive="$HOME/.cache/gir/$RELEASE_ARCHIVE"
+        verify_archive() {
+          printf '%s  %s\n' "$RELEASE_SHA256" "$1" | sha256sum -c
+        }
         if [[ ! -f "$archive" ]]; then
-          curl -fsSL --retry 2 -o "$archive" https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst
+          retries=$(PYTHONPATH=scripts python3 -m girtools.config --get dependencies download_retries)
+          partial=$(mktemp "$HOME/.cache/gir/.lean-download.XXXXXX")
+          trap 'rm -f "$partial"' EXIT
+          curl -fsSL --retry "$retries" -o "$partial" "$RELEASE_URL"
+          verify_archive "$partial"
+          mv "$partial" "$archive"
+          trap - EXIT
         fi
-        echo "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb  $archive" | sha256sum -c
+        verify_archive "$archive"
         tar --zstd -xf "$archive" -C "$RUNNER_TEMP"
-        echo "$RUNNER_TEMP/lean-4.36.0-linux/bin" >> "$GITHUB_PATH"
+        bin="$RUNNER_TEMP/$RELEASE_DIRECTORY/bin"
+        PYTHONPATH=scripts python3 -m girtools.toolchain --platform "$RELEASE_PLATFORM" --check-version "$("$bin/lean" --version)"
+        echo "$bin" >> "$GITHUB_PATH"
     - name: Save verified Lean archive
       if: steps.lean-cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@v5
       with:
-        path: ~/.cache/gir/lean.tar.zst
+        path: ~/.cache/gir/${{ steps.release.outputs.archive }}
         key: ${{ steps.lean-cache.outputs.cache-primary-key }}
     - name: Compute pinned dependency cache key
+      if: inputs.toolchain-only != 'true'
       id: dep-key
       shell: bash
       env:
         PLATFORM: ${{ runner.os }}-${{ runner.arch }}
-        LOCK: ${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.lean') }}
+        LOCK: ${{ hashFiles('lean-toolchain', 'lean-release-lock.toml', 'lake-manifest.json', 'lakefile.lean') }}
       run: |
         set -euo pipefail
         roots=$(python3 scripts/verify.py mathlib-roots)
         digest=$(printf '%s\n' "$roots" | sha256sum | cut -d' ' -f1)
-        echo "key=gir-deps-v1-$PLATFORM-$LOCK-$digest" >> "$GITHUB_OUTPUT"
-        echo "prefix=gir-deps-v1-$PLATFORM-$LOCK-" >> "$GITHUB_OUTPUT"
+        ROOTS_DIGEST="$digest" PYTHONPATH=scripts python3 -m girtools.metadata dependencies
     - name: Restore pinned dependency worktrees and build objects
-      if: inputs.restore-dependencies == 'true'
+      if: inputs.toolchain-only != 'true' && inputs.restore-dependencies == 'true'
       id: dep-cache
       uses: actions/cache/restore@v5
       with:
@@ -61,10 +86,11 @@ runs:
         restore-keys: |
           ${{ steps.dep-key.outputs.prefix }}
     - name: Validate restored dependency source revisions
-      if: inputs.restore-dependencies == 'true' && steps.dep-cache.outputs.cache-matched-key != ''
+      if: inputs.toolchain-only != 'true' && inputs.restore-dependencies == 'true' && steps.dep-cache.outputs.cache-matched-key != ''
       shell: bash
       run: python3 scripts/verify.py dependency-cache
     - name: Restore required pinned Mathlib build cache
+      if: inputs.toolchain-only != 'true' && steps.dep-cache.outputs.cache-hit != 'true'
       shell: bash
       run: |
         set -euo pipefail

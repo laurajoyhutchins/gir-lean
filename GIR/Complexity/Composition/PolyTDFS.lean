@@ -47,10 +47,18 @@ theorem fromFrontier_poly : PolyT fromFrontier := by
   exact PolyT.optionElim (PolyT.head? PolyT.id'.snd.snd) (PolyT.const none) h
 
 theorem start_poly : PolyT start := by
-  unfold start
-  exact PolyT.some' (PolyT.prodMk PolyT.id'.fst (PolyT.prodMk
-    (PolyT.comp (g := fun x : Input => x.1) sparsificationThreshold_poly PolyT.id'.fst)
-    (PolyT.prodMk (PolyT.comp normalize_poly PolyT.id'.snd) (PolyT.const []))))
+  have hid : PolyT (fun x : Input => x) := PolyT.id'
+  have ha : PolyT (fun x : Input => x.1) := hid.fst
+  have hf : PolyT (fun x : Input => x.2) := hid.snd
+  have hm : PolyT (fun x : Input => sparsificationThreshold x.1.length) :=
+    PolyT.comp (f := fun a : Ambient => sparsificationThreshold a.length)
+      (g := fun x : Input => x.1) sparsificationThreshold_poly ha
+  have hn : PolyT (fun x : Input => normalize x.2) := PolyT.comp normalize_poly hf
+  have hp : PolyT (fun _ : Input => ([] : List Formula)) := PolyT.const []
+  have hvisit : PolyT (fun x : Input =>
+      ((x.1,sparsificationThreshold x.1.length,normalize x.2,[]) : Visit)) :=
+    PolyT.prodMk ha (PolyT.prodMk hm (PolyT.prodMk hn hp))
+  exact PolyT.some' hvisit
 
 theorem choice_poly : PolyT choice := by
   unfold choice
@@ -219,7 +227,7 @@ theorem ConcreteDerivation.segment {a : Ambient} {m : Nat} {f : Formula}
     · simp only [List.length_cons,List.length_append,hxl,hyl,BranchTree.Tree.nodeCount]; omega
     · simp only [List.map_cons,List.map_append,List.sum_cons,List.sum_append,hxc,hyc]
       have hscore : score x = 0 := by simp [score,hx]
-      rw [hscore,Nat.zero_add,← DisjointBranch.count_children F p.1 H]
+      rw [hscore,Nat.zero_add,← branch_count_eq_sum F p.1 H]
     · have hdecrease := priority_mass_decrease hm hp
       intro y hy
       rcases List.mem_cons.mp hy with rfl | hy

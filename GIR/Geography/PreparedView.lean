@@ -15,7 +15,7 @@ executable interface. The actual decoder and split checks are unchanged. -/
 def preparedView (p : Prepared) : Scheme Incidence Hints where
   width := 2*p.placement.k
   colors := p.placement.g
-  variables := p.placement.variables
+  «variables» := p.placement.variables
   predicates := p.placement.predicates
   incidences := p.incidences
   edge := Incidence.edge

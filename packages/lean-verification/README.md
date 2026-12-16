@@ -1,0 +1,256 @@
+# Lean verification
+
+An independent Lake package and transitional Python host for incremental,
+receipt-backed Lean qualification. The host has no third-party Python dependencies. The current backend targets
+Lean 4.36's compiled module format and standard Lake package layouts.
+
+Install locally: `python -m pip install ./packages/lean-verification`.
+The project supplies its tracked Lake configuration, toolchain pin and Lake
+lockfile. No separate verifier configuration is required. The typed
+`LakeWorkspace` library resolves the actual root libraries and local imports
+without materializing dependencies. Both verification entry points enforce
+complete tracked Lean source coverage and a strict option policy.
+
+`lean-verify --root /path/to/project incremental --report .lake/report.json`
+checks all registered sources, exact external dependencies, and transitive axioms.
+`full` adds Lake package acceptance and disables evidence reuse.
+
+The engine binds its own sources and the target project's inputs to evidence.
+Project-specific acceptance procedures can use the Python adapter interface.
+The Lean planner certifies dependency ordering and minimum missing-key coverage
+conditional on sound evidence and checkers. This does not formalize the host,
+filesystem, Lake or hashing implementation. Evidence banks must be trusted.
+
+GIR-specific policy, hosted authorization, and complexity extraction live
+outside this package. The live watcher remains part of the GIR integration
+for now. Unsupported Lake configurations and nonstandard axioms fail closed.
+
+## Single-compilation qualification
+
+For a pinned workspace whose Lake module inventory and compiler options match
+the qualification policy, the opt-in transaction is:
+
+```sh
+lean-verify --root /path/to/project full --qualify-compilation \
+  --log-dir .lake/qualification-logs --report .lake/qualification.json
+```
+
+GIR exposes the same flag through `python3 scripts/verify.py full`.
+Use a clean checkout with an empty local `.lake/build` (move a warm
+build aside explicitly; the verifier never deletes it). External artifacts
+are prepared and checked before the local compile and may not change during
+qualification. The local Lake build disables the artifact cache; the build
+log, resolved module scope, generated setup files/options, and all expected
+local Lean artifacts are captured. The captured artifacts are isolated for
+the mandatory transitive axiom audit and project-specific fixture/report
+checks. Source and external input identities and the isolated object inventory
+are revalidated before evidence publication.
+
+The transaction trusts the pinned Lake scheduler, Lean executable and kernel,
+host filesystem and runner isolation, as does the source replay path. It is
+not a proof of source-to-object correspondence for arbitrary externally
+supplied objects. It never accepts a prebuilt local artifact or a warm local
+build as freshly compiled. The compilation evidence namespace is distinct
+from independent source-replay receipts. No source module is re-elaborated
+after the successful local Lake compilation in this mode.
+
+This mode is deliberately not yet the hosted main-branch acceptance default.
+The real workspace and negative integration checks must qualify before the
+old double-compilation path is retired.
+
+## Native migration
+
+Build the native qualification core (Lean 4.36.0):
+
+```sh
+cd packages/lean-verification
+lake build
+printf '%s\n' '{"required":["A","B"],"receipts":["A"]}' | .lake/build/bin/lean-verification-plan
+```
+
+The importable Lake workspace library serves the native executable and the
+transitional host's interpreted bridge. JSON is an export format, not a workspace input. The native protocol also accepts `topological`,
+`invalidate`, and `receipt` operations. Graph ordering is checked, and
+invalidation has kernel-checked preservation and edge-propagation lemmas.
+The typed receipt checker handles metadata only; actual file digests remain
+an IO obligation. CI compares these operations with the Python reference.
+The Python host still owns input capture, hashing, Lake/process orchestration,
+artifact storage, scheduler and live watch. Do not use the native planner as
+an independent end-to-end qualifier until those layers are migrated.
+
+### Native evidence IO
+
+The native executable now supports hash, lookup, publish and restore. It
+reads the same receipt schema as the reference host, rejects symlinks and
+unexpected inventory, hashes payloads with GNU sha256sum, streams binary
+copies, and stages publication in the bank before rename. The system utility
+and filesystem are explicit trust boundaries; no cryptographic proof is
+claimed. Bank roots and restore directories must be trusted, private, and
+free of concurrent writers. Interrupted replacement fails closed, not as
+a successful new entry. Retention and external preparation remain host IO.
+Set LEAN_VERIFICATION_NATIVE to the absolute path of a qualified executable
+to exercise native evidence IO and planning through the transitional host.
+The executable digest is included in the captured verification context.
+The generic end-to-end fixture now exercises this backend in CI; the
+reference tests continue to exercise Python. Native execution is opt-in
+until performance and full integration are qualified.
+
+### Native scheduler and kernel execution
+
+The opt-in native backend now executes the entire local module DAG in one
+call. It uses bounded Lean IO tasks, longest downstream path priority,
+and waits for verified prerequisites before dispatch. Fresh jobs run the
+actual Lean compiler in the isolated search environment; reuse jobs restore
+and rehash exact evidence. A failed job drains outstanding tasks and prevents
+new dispatch. The completed trace is checked again before returning to the
+host. The host continues to own source capture, external preparation, auxiliary
+obligations, and transaction publication. The scheduler's eligibility predicate
+is proved correct; the complete asynchronous runtime is not formally verified.
+
+### Native manifest observation and import parsing
+
+With the native backend selected, Git tracked/untracked observations,
+filesystem inventory, ordinary-file/canonical-path validation, and batched
+SHA-256 input hashing run in Lean. The native header parser receives the
+exact manifest-checked source text, uses Lean's own import grammar, and
+rejects syntax errors. All import modes are retained as dependencies.
+Project-specific scope selection and final manifest assembly remain in the
+transitional host; the final re-observation is still mandatory. The native
+executable and engine source identity are still bound to evidence.
+
+### Native external dependency operations
+
+Pinned Git package observations, Lake root preparation and compiled import
+header reads now use Lean IO in the native path. The compiled reader uses
+Lean's resolver against the explicit pinned search order. Changed artifact
+bytes are hashed in batches; the existing host retains its precise stat
+memo, receipt envelope, and portable dependency key encoding. Native and
+interpreted header facts have separate driver identities, so old facts
+cannot authorize a different reader. Whole-environment fallback remains
+mandatory if precise compiled closure inspection fails. Native external
+identity construction is not yet a complete replacement for the host.
+
+The native closure-identity fold now computes the same SHA-256 keys as the
+host for the restricted canonical ASCII JSON domain of module names, package
+names and digest records. It requires a complete acyclic external graph,
+explicit core dependencies and root coverage. Unsupported encodings fail
+closed to the whole-environment fallback. The host still constructs the
+provider/header facts and preparation context and retains its stat memo.
+The native fold is tested against Python for byte-compatible keys and
+independent invalidation. Per-node system hashing is a transitional cost;
+it must be measured before making native external identity folding default.
+
+### Native manifest assembly and preparation receipt codec
+
+The native manifest operation selects the generic input domain (or accepts
+explicit adapter scope), captures hashes, and computes tool/source identities.
+It retains the host runtime observation and mandatory final re-observation.
+The preparation receipt codec uses the same sorted ASCII-escaped canonical
+JSON as Python for strings, integer stamps, containers, booleans and null.
+Native reads verify the payload digest and receipt metadata; writes stage
+beside the destination, synchronize file data and rename. Differential tests
+cover Unicode, large exact timestamps, explicit scope, both receipt readers,
+and payload tampering. The host still owns preparation coverage decisions,
+stat memoization, and project-specific configuration.
+
+### Native auxiliary execution and publication gate
+
+The native backend computes auxiliary identities and executes checked command
+obligations in their supplied replay environment. The host continues to select
+checks, interpret their results and handle project-specific callbacks. Final
+publication is batched in one native call after manifest and external inventory
+re-observation. The native gate checks the dependency trace, fresh policy and
+publication membership, stages each qualified entry, retains local hits, and
+writes the preparation receipt. Per-entry replacement is not an atomic multi-
+entry database transaction: failed IO can leave a subset of qualified evidence,
+but the host cannot report success on a failed publication. Retention pruning,
+runtime observation, and project-specific check semantics still belong to the host.
+
+### Shared live verification
+
+The watcher is now part of the reusable package. Use `lean-verify --root
+/path/to/project watch --once`, `watch`, `status`, or `explain`. The GIR
+adapter retains its historical private directory, report name, and command.
+The generic service uses a detached private worktree and a private writable
+bank, with its original bank as read-only evidence. The native backend
+computes snapshot identities, current-status and retry/poll decisions, and
+atomically writes state; its status predicate has a kernel-checked theorem.
+The source capture, worktree/dependency copying, exclusive writer lock and
+polling loop remain in the transitional host, rather than duplicate unsafe
+workspace operations in a second runtime. Native-backed live tests exercise
+edits, failed checks, evidence mutation and lock contention. No hosted
+qualification receipt is issued by a local watcher.
+
+### Native private worktree preparation
+
+The selected native backend now validates staged snapshot hashes and prepares
+only a canonical detached private Git worktree under .lake. It checks repository
+identity before reset/clean, rejects redirected destinations, copies captured
+bytes and executable modes, and rehashes the copied sources before committing.
+The host independently captures the resulting manifest before invoking checks.
+Private Lake dependency copies are staged in the native backend and reused by
+lockfile identity. The caller still owns stable source-byte capture, the
+exclusive OS lock and continuous polling; these are not claimed migrated.
+
+### Native stable capture and watch supervisor
+
+The native watcher observes the Git index, checks ordinary canonical files,
+batches OS stat and SHA-256 observations, verifies staged bytes, and compares
+a second complete manifest before handing captured data to the adapter.
+The production watch loop is a Lean supervisor under GNU flock, using the
+same kernel advisory lock as the reference host. It polls with a monotonic
+clock and invokes the policy callback only after change or periodic probing.
+One-shot success requires the original and returned snapshot identities
+still match. The callback remains Python for project-specific qualification,
+external evidence checks and report interpretation. Injected test runners
+continue to use the reference loop for differential coverage.
+
+### Consolidated native execution path
+
+Local and external module keys use one native closure fold, preserving the
+reference encoding. Module receipt discovery is batched across all read-only
+and writable banks; retention pruning is native and restricted to historical
+entries of the writable bank. The full and incremental hosted jobs select
+the same compiled native engine tested by their real-Lean regression step.
+The Python reference remains selectable for differential tests. This is not
+yet an autonomous native verifier: manifest policy selection, preparation
+coverage, runtime observation, adapter callbacks and transaction dispatch
+remain in the host. Full GIR qualification is intentionally deferred until
+consolidated merge readiness.
+
+### Autonomous native qualification (initial supported scope)
+
+```sh
+lake build
+.lake/build/bin/lean-verification-plan qualify /path/to/project incremental
+.lake/build/bin/lean-verification-plan qualify /path/to/project full
+```
+
+The compiled executable implements the complete qualification transaction for
+standard dependency-free Lake projects. It consumes typed Lake modules directly,
+validates safe options, captures the actual pinned runtime and tracked inputs,
+constructs a dependency graph from checked source bytes, runs isolated replay,
+checks the existing transitive axiom auditor, re-observes inputs, and publishes
+qualified evidence. Full mode also runs standalone Lake acceptance and never
+reuses receipts. Cold/warm/edit/full and bad-axiom/hidden-source tests invoke
+the binary directly without any parallel verifier configuration. External
+packages and GIR-specific policy still require the hybrid entry point. The
+new autonomous runtime uses a distinct content identity context and a private
+native bank: historical host receipts are not silently rekeyed or pruned.
+The same single-writer trust assumption as the hybrid bank still applies.
+This entry point is experimental until real-Lean qualification succeeds.
+
+### Certificate serialization
+
+The engine emits canonical `schema`, `kind`, `subject`, `evidence`
+envelopes. Module, auxiliary and external-preparation receipts validate their
+exact content identities and payload hashes. Old schemas are cache misses,
+not accepted by a compatibility reader. A generic verification report
+includes the existing checked qualification graph in
+`evidence.verification.certificate_graph`. Project adapters can emit their
+own informational report kinds using the same codec; these do not authorize
+cache reuse or hosted promotion.
+
+Native replay is opt-in until the integrated targeted checks qualify. The native
+and reference evidence readers use the same canonical schema; superseded
+schemas are cache misses rather than alternate trust paths.

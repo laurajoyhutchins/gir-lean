@@ -45,12 +45,7 @@ structure PreparedSchemeValid (p : Prepared) (a b g k n C cap : Nat) : Prop wher
 
 /-- The fixed rational parameter schedule has positive half-width. -/
 theorem scheduled_k_pos (b : Nat) (hb : 0 < b) : 0 < universalK (4*b) := by
-  unfold universalK
-  apply Nat.mul_pos (by omega)
-  apply Nat.mul_pos (by decide)
-  apply Nat.mul_pos (by omega)
-  apply Nat.mul_pos (by decide)
-  omega
+  exact universalK_pos _ (by omega)
 
 theorem direct_scheme (a b g k n : Nat) (f : GIR.CNF.Formula)
     (hg : 2 ≤ g) (hn : n ≤ paddingThreshold g k) :
@@ -107,7 +102,7 @@ theorem large_scheme (a b g n : Nat) (f : GIR.CNF.Formula)
       (fun x => x[axis]! == color) ≤ n/g+schemeSlack g k
     unfold schemeSlack
     omega
-  · exact h.2.2.2
+  · exact h.support
   · intro i hi t ht
     let par := parametersRun a (4*b) ha (by omega)
     have hh := (prepared_term_support par g n f hg hk hv i hi t ht).2.1
@@ -124,7 +119,7 @@ theorem large_scheme (a b g n : Nat) (f : GIR.CNF.Formula)
   · intro x
     exact place_preparedAdvice_codec g k n d f (by omega) hv x
   · intro x
-    exact place_advice_packet_budget a b g k n d f x h.2.2.1
+    exact place_advice_packet_budget a b g k n d f x h.budget
 
 /-- A single constructive functional contract for all valid finite inputs.
     The parameter-dependent constant is independent of the graph. -/

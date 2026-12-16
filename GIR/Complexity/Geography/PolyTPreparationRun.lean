@@ -32,7 +32,7 @@ def parameters (x : Input) : Params := (rate x.1,widthList x.1,x.2.1,x.2.2,cutof
 
 def threshold (p : Params) : Nat :=
   let K := p.1 ^ p.2.1.length
-  3*K+3*K^2*(1+K+K^2+K^3)+K^2*binomFromWidth (p.2.1,p.2.1.length/2)
+  3*K+3*K^2*(1+2*K+3*K^2)+K^2*binomFromWidth (p.2.1,p.2.1.length/2)
 
 theorem threshold_eq (p : Params) (k : Nat) (hw : p.2.1.length = 2*k) :
     threshold p = paddingThreshold p.1 k := by
@@ -123,11 +123,13 @@ def expected (x : Input) : Output :=
 def budget (x : Input) : Nat :=
   max (size (parameters x)+2^(PolyTHintKeys.keyExponent x.1.length)+1) (size (expected x)+1)
 
+set_option maxHeartbeats 1500000 in
 theorem preparation_runs (x : Input) :
     machine.Runs x (2^(PolyTHintKeys.keyExponent x.1.length)+1) (budget x) (expected x) := by
   let p := parameters x
   let k := universalK (4*rate x.1)
-  have hw : p.2.1.length = 2*k := widthList_length x.1
+  have hw : p.2.1.length = 2*k := by
+    simpa only [p,parameters,k] using widthList_length x.1
   have ht : threshold p = paddingThreshold (rate x.1) k := threshold_eq p k hw
   change machine.Reaches (budget x) (expected x) (begin p) _
   by_cases hd : x.2.1.length < paddingThreshold (rate x.1) k

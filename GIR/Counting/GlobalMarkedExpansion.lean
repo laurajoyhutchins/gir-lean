@@ -47,7 +47,7 @@ theorem rowRemoteProduct_equiv_incidenceProduct (s : Scheme I H) (n cap : Nat) (
       cs.map (fun row => product s.width ((ts.filter fun z => key z == row).map p)) := by
     apply List.map_congr_left
     intro row _
-    rw [rowRemoteFactors_filter] <;> rfl
+    rw [rowRemoteFactors_filter]
   change PolyEq (product s.width (cs.map fun row => product s.width (rowRemoteFactors s eta axis row x zs)))
       (product s.width (ts.map p))
   rw [he]
@@ -77,7 +77,7 @@ theorem selectedRowsProduct_equiv_ungroupedProduct (s : Scheme I H) (n cap : Nat
   have hreg := product_optionalFactors_equiv_separated s.width pairs
   have hfst : pairs.map Prod.fst = cs.map l := by
     unfold pairs
-    rw [List.map_map] <;> rfl
+    rw [List.map_map]; rfl
   have hsnd : pairs.filterMap Prod.snd = cs.map r := by
     unfold pairs
     rw [List.filterMap_map]
@@ -97,7 +97,7 @@ theorem selectedRowsProduct_equiv_ungroupedProduct (s : Scheme I H) (n cap : Nat
   have hflat : flatSelectedProduct s eta axis zs x =
       remotes.foldl mul (product s.width (cs.map l)) := by
     unfold flatSelectedProduct coloredFactors rowFactors remoteFactors product
-    simp only [List.map_append,List.map_map,Function.comp_def,List.foldl_append] <;> rfl
+    simp only [List.map_append,List.map_map,Function.comp_def,List.foldl_append]; rfl
   apply polyEq_trans hsplit
   apply polyEq_trans hreg'
   apply polyEq_trans (polyEq_mul (polyEq_refl _) hr)
@@ -112,13 +112,11 @@ theorem markedReference_equiv_sum_globalUnchecked (s : Scheme I H) (n cap : Nat)
     (x : Nat → Bool) :
     PolyEq (commonMarkedReference s eta x)
       (sumPolys ((words s.incidences.length).map fun bs => globalUnchecked s eta axis bs x)) := by
-  intro w
-  rw [markedReference_equiv_sum_selectedRows s n cap f h eta axis x w,observe_sumPolys,observe_sumPolys,List.map_map,List.map_map]
-  congr 1
-  apply List.map_congr_left
+  apply polyEq_trans (markedReference_equiv_sum_selectedRows s n cap f h eta axis x)
+  apply polyEq_sumPolys_map
   intro bs _
   exact polyEq_trans (selectedRowsProduct_equiv_ungroupedProduct s n cap f h eta axis x _ (fun z hz => zip_left_mem _ _ z hz))
-    (polyEq_symm (globalUnchecked_equiv_ungroupedProduct s n cap f h eta axis ha bs x)) w
+    (polyEq_symm (globalUnchecked_equiv_ungroupedProduct s n cap f h eta axis ha bs x))
 
 #print axioms rowRemoteProduct_equiv_incidenceProduct
 #print axioms selectedRowsProduct_equiv_ungroupedProduct

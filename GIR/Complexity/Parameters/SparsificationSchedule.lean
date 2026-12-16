@@ -8,7 +8,7 @@ namespace GIR.Complexity
 
 theorem sparsificationThreshold_ge (n : Nat) : 16 ≤ sparsificationThreshold n := by
   have h := Nat.mul_le_mul_left 256 (Nat.pow_le_pow_left (scheduleScale_ge n) 2)
-  unfold sparsificationThreshold
+  change 16 ≤ 256 * scheduleScale n ^ 2
   omega
 
 /-- For width three the source depth constant is 4+12M and the right
@@ -45,17 +45,24 @@ theorem sparsification_dyadic_budget (n : Nat) :
   have hlog := (Nat.clog_le_iff_le_pow (by decide : 1 < (2 : Nat))).2 (sparsification_log_argument n)
   calc
     _ ≤ 16*(16*scheduleScale n)*scheduleScale n := Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ hlog)
-    _ = sparsificationThreshold n := by unfold sparsificationThreshold; rw [Nat.pow_two]; ac_rfl
+    _ = sparsificationThreshold n := by
+      change 16 * (16 * scheduleScale n) * scheduleScale n = 256 * scheduleScale n ^ 2
+      rw [Nat.pow_two]
+      ring
 
 /-- Exact dyadic numerator for the already selected branching threshold.
 This is proof-side accounting, not a new threshold selector. -/
-def sparseVisitNumerator (n : Nat) : Nat :=
-  16*Nat.clog 2 (4*(4+12*sparsificationThreshold n)*sparsificationThreshold n)
+abbrev sparseVisitNumeratorAt (s : Nat) : Nat :=
+  16*Nat.clog 2 (4*(4+12*sparsificationThresholdAt s)*sparsificationThresholdAt s)
+
+def sparseVisitNumerator (n : Nat) : Nat := sparseVisitNumeratorAt (scheduleScale n)
 
 /-- Round the sharper per-variable visit rate upward once, in the original
 ambient dimension. -/
-def sparseVisitExponent (n : Nat) : Nat :=
-  n*sparseVisitNumerator n/sparsificationThreshold n+1
+abbrev sparseVisitExponentAt (n s : Nat) : Nat :=
+  n*sparseVisitNumeratorAt s/sparsificationThresholdAt s+1
+
+def sparseVisitExponent (n : Nat) : Nat := sparseVisitExponentAt n (scheduleScale n)
 
 theorem sparseVisitExponent_le (n : Nat) :
     sparseVisitExponent n ≤ n/scheduleScale n+1 := by

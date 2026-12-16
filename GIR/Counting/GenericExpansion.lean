@@ -1,5 +1,7 @@
 import GIR.Algebra.CoefficientAlgebra
 import GIR.Counting.SchemeCounter
+import GIR.Foundations.FiniteSums
+import GIR.Foundations.FiniteEnumeration
 
 open GIR.Scheme
 
@@ -46,12 +48,20 @@ def expandProducts (acc : Poly) : List (List Poly) → List Poly
   | [] => [acc]
   | dom::rest => dom.flatMap fun q => expandProducts (mul acc q) rest
 
-private theorem sum_map_flatMap (xs : List α) (f : α → List β) (w : β → Int) :
-    ((xs.flatMap f).map w).sum = (xs.map fun x => ((f x).map w).sum).sum := by
-  induction xs with
+/-- Label the expanded products by the actual tuple of chosen words. -/
+theorem expandProducts_choices (cs : List α) (dom : α → List β)
+    (f : α → β → Poly) (acc : Poly) :
+    expandProducts acc (cs.map fun c => (dom c).map (f c)) =
+      (GIR.cartesianWords (cs.map dom)).map
+        (fun bs => (List.zipWith f cs bs).foldl mul acc) := by
+  induction cs generalizing acc with
   | nil => rfl
-  | cons x xs ih =>
-    simp [List.flatMap_cons,List.map_append,List.sum_append,ih]
+  | cons c cs ih =>
+    simp only [List.map_cons,expandProducts,GIR.cartesianWords,List.flatMap_map,List.map_flatMap]
+    apply congrArg (fun g => (dom c).flatMap g)
+    funext b
+    rw [ih,List.map_map]
+    rfl
 
 theorem observe_product_expansion (w : Exponent → Int)
     (ds : List (List Poly)) (acc : Poly) :
@@ -61,7 +71,7 @@ theorem observe_product_expansion (w : Exponent → Int)
   | nil => simp [expandProducts]
   | cons dom ds ih =>
     simp only [List.map_cons,List.foldl_cons,expandProducts]
-    rw [observe_fold_mul,observe_mul_sum,sum_map_flatMap]
+    rw [observe_fold_mul,observe_mul_sum,GIR.FiniteSums.sum_map_flatMap]
     congr 1
     apply List.map_congr_left
     intro q _
@@ -155,6 +165,7 @@ theorem schemeContract_cartesian (s : Scheme I H) (eta gamma : H) (axis cap : Na
 #print axioms observe_sumPolys
 #print axioms observe_mul_sum
 #print axioms observe_fold_mul
+#print axioms expandProducts_choices
 #print axioms observe_product_expansion
 #print axioms schemeClusterSum_expansion
 #print axioms schemeContract_cartesian

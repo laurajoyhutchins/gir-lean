@@ -336,7 +336,7 @@ Use zero-based axis indices. Write
 \begin{split}
  P_C(n)&=\left\lfloor\frac{23Cns^4(\lfloor\log_2s\rfloor+1)}
                                     {s^5}\right\rfloor+1,\\
- A(n)&=2^{5+51200s^{20}},\\
+ A(n)&=2^{B(s)},\\
  B_C(n)&=(3C+10)10241s^{16}(\lfloor\log_2(n+2)\rfloor+1),\\
  J_C(n)&=P_C(n)+A(n)+B_C(n),\\
  Q(n)&=20484s^{15}.
@@ -357,8 +357,11 @@ allowance \(5(\lfloor\log_2s\rfloor+1)+2\) for \(4r\).
 The traversal has at most twice the number of prefix nodes.
 \item A cluster contains at most \(\lfloor N/r\rfloor+\mathrm{slack}\)
 variables. The placement slack satisfies
-\(\mathrm{slack}\le 17(r^{2k})^5\le A(n)\), using
-\(k\le5120s^{15}\). Thus each cluster width is at most \(J_C(n)\),
+\(\mathrm{slack}\le16(r^{2k})^4\le A(n)\).
+For a fixed variable address only incident predicate types contribute:
+the width-three type cover has size at most \(1+2K+3K^2\) for
+\(K=r^{2k}\). The weighted reader-load inequality and the actual
+preparation threshold therefore require a fourth, not fifth, power of \(K\). Thus each cluster width is at most \(J_C(n)\),
 and its assignment cursor visits at most \(2^{4J_C(n)}\) nodes
 including return visits.
 \item For \(i<2k\), every dense table satisfies
@@ -466,12 +469,20 @@ The actual selector, state, leaf and output are connected through
 
 \section{Why the exponent is sublinear}
 
-With \(s=\Theta(\log\log n)\), \(s\to\infty\) and
+The logarithmic resource selector gives
+\(s=\Theta((\log n/(\log\log n)^2)^{1/10})\) eventually,
+since \(B(s)=\Theta(s^{10}(\log s)^2)\).
+Every fixed scale eventually fits the budget, and eventually
+\(2B(s)\le\lfloor\log_2(n+2)\rfloor\). Consequently,
 \[
- P_C(n)=O(n\log(s)/s)+1=o(n),\quad
- A(n)=2^{O((\log\log n)^{20})}=n^{o(1)}=o(n),
- \quad B_C(n)=O((\log\log n)^{16}\log n)=o(n).
+\begin{split}
+ P_C(n)&=O(n(\log\log n)^{6/5}/(\log n)^{1/10})+1=o(n),\\
+ A(n)&\le\sqrt{n+2}=o(n),\\
+ B_C(n)&=O((\log n)^{1+16/10})=o(n).
+\end{split}
 \]
+These quantitative orders are mathematical consequences of the displayed
+allowances, not a claim of a measured practical improvement.
 Also \(Q(n)=o(n)\) and \(\lfloor n/s\rfloor+1=o(n)\).
 Sums and fixed multiples of these exponents are sublinear.
 A fixed polynomial in a bound of the form

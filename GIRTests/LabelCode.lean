@@ -1,9 +1,26 @@
+import GIR.Complexity.Composition.FiniteReplay
 import GIR.Complexity.Composition.ConstructiveHost
-import GIR.Complexity.Composition.CompiledStackSpace
+import GIR.Complexity.Composition.HostRoundSpace
 import GIR.Complexity.Composition.NumberedPolyTWitness
 
 namespace GIRTests.LabelCode
 open Groundwork Groundwork.TM Groundwork.TM.LabelCode Turing
+
+-- Direct frozen-semantics smoke test, independent of the compiler host.
+private def haltProgram : GIR.Contract.V1.Program where
+  stackMax := 0
+  labelMax := 0
+  stateMax := 0
+  inputStack := 0
+  outputStack := 0
+  main := 0
+  initialState := 0
+  m := fun _ => TM2.Stmt.halt
+
+#guard GIR.Complexity.FiniteReplay.run haltProgram [true, false, true] 0 == none
+#guard GIR.Complexity.FiniteReplay.run haltProgram [true, false, true] 1 ==
+  some (1, [true, false, true])
+#guard GIR.Complexity.FiniteReplay.run haltProgram [] 2 == some (1, [])
 
 private def skip2 : Host.FrIO := Host.skip.seq Host.skip
 private def skip2Labels : LabelCode skip2.Λ := sum unit unit
@@ -66,25 +83,32 @@ private def echoWitness := GIR.Complexity.ConstructiveHost.Witness.ofNumbered ec
 
 private def echoProgram : Program := GIR.Complexity.ConstructiveHost.program echoWitness
 
-private def execute (P : Program) (fuel : Nat)
-    (c : TM2.Cfg (fun _ : Fin (P.stackMax+1) => Bool)
-      (Fin (P.labelMax+1)) (Fin (P.stateMax+1))) :
-    Option (List Bool) :=
-  if c.l.isNone then some (c.stk P.outputStack) else
-    match fuel with
-    | 0 => none
-    | n+1 => (TM2.step P.m c).bind (execute P n)
-
 #eval show IO Unit from do
   let P := echoProgram
   let input := [true, false, true]
-  unless execute P 100000 (initList P.toFinTM2 input) == some input do
+  let some (steps, output) := GIR.Complexity.FiniteReplay.run P input 100000
+    | throw (IO.userError "full constructive host replay exhausted its budget")
+  unless output == input && steps > 0 do
     throw (IO.userError "full constructive host replay mismatch")
+  unless GIR.Complexity.FiniteReplay.run P input (steps - 1) == none do
+    throw (IO.userError "finite replay accepted an insufficient budget")
+  unless GIR.Complexity.FiniteReplay.run P input steps == some (steps, input) do
+    throw (IO.userError "finite replay failed at the exact transition budget")
 
 /-- The generated cost is tied to the same executable compiler fixture. -/
 example (x : Word) (T S : Nat) (h : echo.Runs x T S x) :
     HaltsWithin echoProgram x x
       (echoWitness.resources.programTime T (x.length+S)) :=
   GIR.Complexity.ConstructiveHost.program_within_derived echoWitness x T S x h
+
+/-- The same executable fixture has a prefix-wide storage certificate
+independent of the supplied typed-step allowance. -/
+example (x : Word) (T S : Nat) (h : echo.Runs x T S x) :
+    ∃ t ≤ echoWitness.resources.programTime T (x.length+S),
+      GIR.Complexity.PeakRuns.CheckedRun (TM2.step echoProgram.m)
+        (GIR.Complexity.PeakRuns.StackOK
+          (GIR.Complexity.HostRoundSpace.workspace echoWitness (x.length+S)))
+        (initList echoProgram.toFinTM2 x) t (haltList echoProgram.toFinTM2 x) :=
+  GIR.Complexity.HostRoundSpace.program_peak echoWitness x T S x h
 
 end GIRTests.LabelCode

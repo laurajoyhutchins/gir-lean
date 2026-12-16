@@ -11,6 +11,9 @@ jobs:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           persist-credentials: false
+      - name: Load operational configuration
+        id: config
+        run: PYTHONPATH=scripts python3 -m girtools.config --github-output
       - name: Archive tracked source
         run: |
           set -euo pipefail
@@ -26,5 +29,5 @@ jobs:
           name: gir-source-${{ github.sha }}
           path: ${{ runner.temp }}/gir-source/
           if-no-files-found: error
-          retention-days: 7
-          compression-level: 0
+          retention-days: ${{ fromJSON(steps.config.outputs.snapshot_retention_days) }}
+          compression-level: ${{ fromJSON(steps.config.outputs.snapshot_compression_level) }}

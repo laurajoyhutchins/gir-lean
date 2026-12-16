@@ -32,22 +32,28 @@ theorem polynomial_envelope (K d c m h E : Nat)
 
 /-- The size of a polynomially produced input may be substituted into
 an exponential envelope without changing the exponent. -/
-theorem polynomial_input_envelope (K d b m y h E : Nat)
-    (hy : y ≤ b*(m+1)^b)
+theorem polynomial_input_envelope_coeff (K d A b m y h E : Nat)
+    (hy : y ≤ A*(m+1)^b)
     (hE : E ≤ K*(y+2)^d*2^h) :
-    E ≤ K*(b+2)^d*(m+2)^(b*d)*2^h := by
+    E ≤ K*(A+2)^d*(m+2)^(b*d)*2^h := by
   have hp : 1 ≤ (m+2)^b := Nat.one_le_pow _ _ (by omega)
-  have hy' := Nat.le_trans hy (Nat.mul_le_mul_left b
+  have hy' := Nat.le_trans hy (Nat.mul_le_mul_left A
     (Nat.pow_le_pow_left (by omega : m+1 ≤ m+2) b))
-  have hs : y+2 ≤ (b+2)*(m+2)^b := by
+  have hs : y+2 ≤ (A+2)*(m+2)^b := by
     rw [Nat.add_mul]
     have h₂ := Nat.mul_le_mul_left 2 hp
     omega
   calc
     E ≤ K*(y+2)^d*2^h := hE
-    _ ≤ K*((b+2)*(m+2)^b)^d*2^h :=
+    _ ≤ K*((A+2)*(m+2)^b)^d*2^h :=
       Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hs _))
     _ = _ := by simp only [Nat.mul_pow,← Nat.pow_mul,Nat.mul_assoc]
+
+theorem polynomial_input_envelope (K d b m y h E : Nat)
+    (hy : y ≤ b*(m+1)^b)
+    (hE : E ≤ K*(y+2)^d*2^h) :
+    E ≤ K*(b+2)^d*(m+2)^(b*d)*2^h :=
+  polynomial_input_envelope_coeff K d b b m y h E hy hE
 
 #print axioms polynomial_envelope_coeff
 #print axioms polynomial_envelope
@@ -66,3 +72,30 @@ theorem polynomial_exponential_sum (C d m h : Nat) :
 
 #print axioms polynomial_exponential_sum
 end GIR.Complexity
+
+
+namespace GIR
+
+/-- Coefficient and degree are independent. The base is explicit so that
+encoded length plus one and the uniform input base cannot be confused. -/
+abbrev PolynomialEnvelope := Nat × Nat
+
+namespace PolynomialEnvelope
+
+def eval (p : PolynomialEnvelope) (base : Nat) : Nat :=
+  p.1 * base ^ p.2
+
+/-- A polynomial certificate expressed at its actual input base, with a
+separate nonnegative binary exponent. Sublinearity belongs to the proof
+about this exponent, not to the numerical representation. -/
+def exponential (p : PolynomialEnvelope) (H : Nat → Nat)
+    (n base : Nat) : Nat := p.eval base * 2^(H n)
+
+@[simp] theorem eval_pair (K d base : Nat) :
+    eval (K,d) base = K*base^d := rfl
+
+@[simp] theorem exponential_pair (K d : Nat) (H : Nat → Nat) (n base : Nat) :
+    exponential (K,d) H n base = K*base^d*2^(H n) := rfl
+
+end PolynomialEnvelope
+end GIR

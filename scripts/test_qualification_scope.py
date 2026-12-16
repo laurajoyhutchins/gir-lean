@@ -6,7 +6,8 @@ import subprocess
 import json
 import io
 import zipfile
-from girtools import policy, receipts, gate
+from girtools import policy, receipts, gate, config
+from lean_verification import certificates
 from girtools.policy import classify, execution_part, requires_kernel, inspection_required
 
 def decision(paths, before="", after=""):
@@ -47,7 +48,7 @@ class ScopeTests(unittest.TestCase):
         self.assertTrue(decision(path, before, after.replace("contents: read", "contents: write")))
     def test_inspection_routing(self):
         self.assertTrue(inspection_required(["scripts/girtools/inspection.py"]))
-        self.assertTrue(inspection_required(["scripts/girtools/lean/Inspect.lean"]))
+        self.assertTrue(inspection_required(["packages/lean-verification/src/lean_verification/lean/Inspect.lean"]))
         self.assertFalse(inspection_required(["GIR/CNF/Basic.lean", "README.md"]))
         self.assertTrue(decision(["scripts/girtools/policy.py"]))
 
@@ -75,6 +76,26 @@ class QualificationModeTests(unittest.TestCase):
                      "scripts/girtools/receipts.py", "unknown"]:
             self.assertEqual(self.mode([path, "GIR/Algebra/A.lean"]), "full")
         self.assertEqual(self.mode(["blueprint/src/chapters/x.tex"], r"\lean{A}", r"\lean{B}"), "focused")
+
+    def test_operational_config_delta(self):
+        before = config.CONFIG_PATH.read_text()
+        after = before + "\n# operational comment\n"
+        paths = [config.CONFIG_NAME]
+        self.assertEqual(self.mode(paths, before, after), "static")
+        import re
+        changed = re.sub(r"(?m)^jobs = (\d+)$",
+                         lambda m: "jobs = " + str(1 if int(m[1]) != 1 else 2), before)
+        self.assertNotEqual(before, changed)
+        self.assertEqual(self.mode(paths, before, changed), "static")
+        self.assertEqual(self.mode(paths + ["GIR/Algebra/A.lean"], before, changed), "focused")
+        self.assertEqual(self.mode(paths + ["scripts/girtools/config.py"], before, changed), "full")
+        runner = config.load()["ci"]["runner"]
+        alternate = next(r for r in config.SCHEMA["ci"]["runner"] if r != runner)
+        self.assertEqual(self.mode(paths, before, before.replace(runner, alternate)), "full")
+        for invalid in ("", "[broken", before + "\n[extra]\nskip = true\n",
+                        re.sub(r"(?m)^jobs = \d+$", "jobs = 0", before)):
+            self.assertEqual(self.mode(paths, before, invalid), "full")
+        self.assertEqual(self.mode(paths, "", before), "full")
 
     def test_additive_retirement_table_only(self):
         before = 'acceptance_replacements = {"GIR.A": "GIR.B"}\nvalidate()\n'
@@ -121,7 +142,60 @@ class GateTests(unittest.TestCase):
                     "full": ("success", "skipped"),
                     "focused": ("skipped", "success")}
         for mode, scope, full, incremental in product(
-                ("static", "full", "focused", "reused", ""), states, states, states):
+                ("static", "full", "focused", "reused", "deferred", ""), states, states, states):
+            with self.subTest(mode=mode, scope=scope, full=full, incremental=incremental):
+                result = scope == "success" and expected.get(mode) == (full, incremental)
+                self.assertEqual(gate.accepted(mode, scope, full, incremental, "pull_request"), result)
+        self.assertTrue(gate.accepted("reused-pr", "success", "skipped", "skipped", "pull_request"))
+        self.assertFalse(gate.accepted("reused-pr", "success", "skipped", "skipped", "push"))
+        self.assertFalse(gate.accepted("reused-pr", "failure", "skipped", "skipped", "pull_request"))
+        self.assertFalse(gate.accepted("reused-pr", "success", "success", "skipped", "pull_request"))
+        self.assertTrue(gate.accepted("reused", "success", "skipped", "skipped", "push"))
+        self.assertFalse(gate.accepted("reused", "failure", "skipped", "skipped", "push"))
+        self.assertFalse(gate.accepted("reused", "success", "success", "skipped", "push"))
+
+
+    def test_draft_checks_mathematical_changes(self):
+        workflow = (Path(__file__).resolve().parents[1] /
+                    ".github/workflows/kernel.yml").read_text()
+        job = workflow.split("  targeted_lean:\n", 1)[1].split(
+            "  compiled_benchmark:\n", 1)[0]
+        self.assertIn("qualification_mode == 'deferred'", job)
+        detect = job.split("- name: Detect changed mathematical inputs\n", 1)[1].split(
+            "      - ", 1)[0]
+        self.assertNotIn("if:", detect)
+        self.assertIn("id: math", detect)
+        check = job.split("- name: Check affected mathematical modules\n", 1)[1].split(
+            "      - ", 1)[0]
+        self.assertIn("if: steps.math.outputs.changed == 'true'", check)
+        self.assertIn("verify.py targets HEAD^1", check)
+        self.assertIn("verify.py focused", check)
+        self.assertFalse(gate.accepted("deferred", "success", "skipped", "skipped",
+                                       "pull_request", "main", "success"))
+
+    def test_targeted_is_not_main_qualification(self):
+        self.assertTrue(gate.accepted("targeted", "success", "skipped", "skipped",
+                                      "pull_request", "integration", "success"))
+        for event, base, result in (("pull_request", "main", "success"),
+                                    ("pull_request", "", "success"),
+                                    ("push", "integration", "success"),
+                                    ("pull_request", "integration", "failure"),
+                                    ("pull_request", "integration", "skipped")):
+            self.assertFalse(gate.accepted("targeted", "success", "skipped", "skipped",
+                                           event, base, result))
+        self.assertFalse(gate.accepted("targeted", "failure", "skipped", "skipped",
+                                       "pull_request", "integration", "success"))
+        self.assertFalse(gate.accepted("full", "success", "skipped", "skipped",
+                                       "pull_request", "main", "success"))
+
+    def test_selected_job_must_succeed(self):
+        from itertools import product
+        states = ("success", "skipped", "failure", "cancelled")
+        expected = {"static": ("skipped", "skipped"),
+                    "full": ("success", "skipped"),
+                    "focused": ("skipped", "success")}
+        for mode, scope, full, incremental in product(
+                ("static", "full", "focused", "reused", "deferred", ""), states, states, states):
             with self.subTest(mode=mode, scope=scope, full=full, incremental=incremental):
                 result = scope == "success" and expected.get(mode) == (full, incremental)
                 self.assertEqual(gate.accepted(mode, scope, full, incremental, "pull_request"), result)
@@ -141,11 +215,24 @@ class ReceiptTests(unittest.TestCase):
                     "event": "pull_request", "head_sha": self.head,
                     "head_repository": {"full_name": "example/repo"},
                     "status": "completed", "conclusion": "success"}
-        self.receipt = {"schema": 2, "mode": "focused", "run_id": 12, "attempt": 1,
-                        "commit": "d"*40, "base": self.base, "head": self.head, "tree": self.tree}
+        self.receipt = certificates.certificate("qualification",
+            dict(commit="d"*40, base=self.base, head=self.head, tree=self.tree),
+            dict(mode="focused", run_id=12, attempt=1))
         self.jobs = [{"name": "kernel", "status": "completed", "conclusion": "skipped"},
                      {"name": "incremental", "status": "completed", "conclusion": "success"},
                      {"name": "GIR verification", "status": "completed", "conclusion": "success"}]
+
+    def changed(self, **fields):
+        record = {**self.receipt, "subject": dict(self.receipt["subject"]),
+                  "evidence": dict(self.receipt["evidence"])}
+        for key, value in fields.items():
+            if key in record["subject"]:
+                record["subject"][key] = value
+            elif key in record["evidence"]:
+                record["evidence"][key] = value
+            else:
+                record[key] = value
+        return record
 
     def matches(self, receipt=None, run=None, jobs=None, required="focused"):
         return receipts.matches(self.receipt if receipt is None else receipt,
@@ -164,7 +251,7 @@ class ReceiptTests(unittest.TestCase):
         self.assertFalse(self.matches(required="full"))
         for key, wrong in [("tree", "e"*40), ("base", "e"*40), ("head", "e"*40),
                            ("schema", 1), ("commit", ""), ("attempt", 2), ("run_id", 99)]:
-            self.assertFalse(self.matches(receipt={**self.receipt, key: wrong}))
+            self.assertFalse(self.matches(receipt=self.changed(**{key: wrong})))
         for key, wrong in [("path", ".github/workflows/complexity-focused.yml"),
                            ("event", "push"), ("conclusion", "failure"),
                            ("status", "in_progress")]:
@@ -175,12 +262,12 @@ class ReceiptTests(unittest.TestCase):
                                                 for k, j in enumerate(self.jobs)]))
         full_jobs = [{**j, "conclusion": ("success" if j["name"] == "kernel" else "skipped")}
                      if j["name"] != "GIR verification" else j for j in self.jobs]
-        self.assertTrue(self.matches(receipt={**self.receipt, "mode": "full"},
+        self.assertTrue(self.matches(receipt=self.changed(mode="full"),
                                      jobs=full_jobs, required="full"))
 
     def test_emission_uses_stable_name_and_metadata(self):
-        for schema, attempt in ((receipts.SCHEMA, 1), (receipts.SCHEMA, 2),
-                                (receipts.SCHEMA + 1, 1)):
+        for schema, attempt in ((certificates.SCHEMA, 1), (certificates.SCHEMA, 2),
+                                (certificates.SCHEMA + 1, 1)):
             with self.subTest(schema=schema, attempt=attempt), TemporaryDirectory() as tmp:
                 output = Path(tmp) / "qualification.json"
                 actions_output = Path(tmp) / "github-output"
@@ -189,20 +276,22 @@ class ReceiptTests(unittest.TestCase):
                                               "GITHUB_RUN_ATTEMPT": str(attempt),
                                               "GITHUB_OUTPUT": str(actions_output)}), \
                      patch("sys.argv", ["receipts", "focused", "--out", str(output)]), \
-                     patch.object(receipts, "SCHEMA", schema), \
+                     patch.object(certificates, "SCHEMA", schema), \
                      patch.object(receipts, "git", side_effect=[
-                         self.receipt["commit"] + " " + self.base + " " + self.head, self.tree]):
+                         self.receipt["subject"]["commit"] + " " + self.base + " " + self.head, self.tree]):
                     receipts.main()
                 self.assertEqual(json.loads(output.read_text()),
-                                 {**self.receipt, "schema": schema, "attempt": attempt})
+                                 self.changed(schema=schema, attempt=attempt))
                 self.assertEqual(actions_output.read_text(), "artifact_name=gir-qualification\n")
 
     def test_archive(self):
         self.assertEqual(receipts.decode_receipt(self.archive()), self.receipt)
         for blob in [self.archive(name="../qualification.json"),
-                     self.archive({**self.receipt, "schema": 1}),
+                     self.archive(self.changed(schema=1)),
                      self.archive({"oversize": "x"*9000}),
-                     self.archive([]), self.archive({**self.receipt, "extra": True})]:
+                     self.archive([]), self.archive({**self.receipt, "extra": True}),
+                     self.archive(self.changed(schema=2)),
+                     self.archive(self.changed(kind="module"))]:
             with self.assertRaises(ValueError):
                 receipts.decode_receipt(blob)
 
@@ -235,14 +324,14 @@ class ReceiptTests(unittest.TestCase):
         listing = json.dumps({"workflow_runs": [self.run]}).encode()
         self.assertIsNone(self.lookup([listing, self.artifacts("unrelated-artifact")]))
         self.assertIsNone(self.lookup([listing, self.artifacts(),
-                                       self.archive({**self.receipt, "schema": 1})]))
+                                       self.archive(self.changed(schema=1))]))
 
     def test_stale_attempt_under_canonical_name_is_rejected(self):
         run = {**self.run, "run_attempt": 2}
         listing = json.dumps({"workflow_runs": [run]}).encode()
         jobs = json.dumps({"jobs": self.jobs}).encode()
         self.assertIsNone(self.lookup([listing, self.artifacts(), self.archive(), jobs]))
-        current = {**self.receipt, "attempt": 2}
+        current = self.changed(attempt=2)
         self.assertEqual(self.lookup([listing, self.artifacts(), self.archive(current), jobs]), current)
 
     def test_branch_update_receipt_requires_exact_parent_and_tree(self):

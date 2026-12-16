@@ -7,6 +7,7 @@ import re
 import subprocess
 
 from .project import ROOT
+from .config import CONFIG_NAME, operational_delta
 PRESENTATION = {
     "README.md", "CITATION.cff", "NOTICE", "LICENSE", "LICENSE-APACHE",
     "CONTRIBUTING.md", "AGENTS.md", "scripts/README.md", "blueprint/README.md", "blueprint/src/references.bib",
@@ -16,10 +17,11 @@ PRESENTATION = {
 # Changes to the actual router fail closed; only its standalone test is exempt.
 ROUTER = {"scripts/test_qualification_scope.py"}
 INSPECTION_INPUTS = {
-    "scripts/girtools/lean/Inspect.lean", "scripts/girtools/inspection.py",
+    "packages/lean-verification/src/lean_verification/lean/Inspect.lean", "scripts/girtools/inspection.py",
     "scripts/girtools/acceptance.py", "scripts/inspect_proof.py",
     "scripts/test_declaration_closure.py", "scripts/test_statement_inventory.py",
     "scripts/test_acceptance_closure.py", "scripts/girtools/project.py",
+    "packages/lean-verification/src/lean_verification/inspection.py",
     "scripts/verify.py", "lakefile.lean",
 }
 WORKFLOWS = {".github/workflows/kernel.yml"}
@@ -47,6 +49,10 @@ def execution_part(text):
 def requires_kernel(paths, read):
     for path in paths:
         if path.endswith(".lean"):
+            return True
+        if path == CONFIG_NAME:
+            if operational_delta(*read(path)):
+                continue
             return True
         if path in PRESENTATION or path in ROUTER:
             continue
@@ -93,7 +99,7 @@ def inspection_changed(base, head):
 # Changes to these definitions can change what acceptance means, not just
 # how a proof is assembled. Be conservative at the file level.
 FULL_PREFIXES = ("GIR/Contract/", "GIR/CNF/", "GIR/Foundations/", "vendor/")
-FULL_FILES = {"GIR.lean", "lakefile.lean", "lake-manifest.json", "lean-toolchain"}
+FULL_FILES = {"GIR.lean", "lakefile.lean", "lake-manifest.json", "lean-toolchain", "lean-release-lock.toml"}
 FULL_FILES.update("GIR/Complexity/Composition/" + name + ".lean" for name in (
     "Acceptance", "PolyTFinalTheorem", "PolyTFrozenLowering", "ContractMachine",
     "BooleanStackLowering", "ContractAnswer", "ContractGIRBridge",
@@ -171,8 +177,11 @@ def classify_mode(base, head):
                                              base, head).split(b"\0") if p]
         def read(path):
             def at(ref):
-                if not git("ls-tree", "-z", ref, "--", path):
+                entry = git("ls-tree", "-z", ref, "--", path)
+                if not entry:
                     return ""
+                if path == CONFIG_NAME and not entry.startswith(b"100644 blob "):
+                    raise ValueError("operational configuration must be a regular tracked file")
                 return git("show", f"{ref}:{path}").decode("utf-8")
             return at(base), at(head)
         return qualification_mode(paths, read)
@@ -200,7 +209,7 @@ def main():
         from .receipts import find_merge_receipt
         receipt = find_merge_receipt(args.base, args.head, mode)
         if receipt:
-            print(f"Reusing {receipt['mode']} qualification from run {receipt['run_id']}")
+            print(f"Reusing {receipt['evidence']['mode']} qualification from run {receipt['evidence']['run_id']}")
             mode = "reused"
         else:
             # A direct push, squash, changed merge tree or missing evidence is
@@ -210,7 +219,7 @@ def main():
         from .receipts import find_pr_update_receipt
         receipt = find_pr_update_receipt(args.base, args.head, mode)
         if receipt:
-            print(f"Reusing exact branch-update qualification from run {receipt['run_id']}")
+            print(f"Reusing exact branch-update qualification from run {receipt['evidence']['run_id']}")
             mode = "reused-pr"
     needed = mode in {"focused", "full"}
     value = "true" if needed else "false"
@@ -222,7 +231,7 @@ def main():
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
             out.write(f"qualification_mode={mode}\nkernel_required={value}\ninspection_required={reports}\n")
             if mode in {"reused", "reused-pr"}:
-                out.write(f"receipt_run_id={receipt['run_id']}\nreceipt_attempt={receipt['attempt']}\n")
+                out.write(f"receipt_run_id={receipt['evidence']['run_id']}\nreceipt_attempt={receipt['evidence']['attempt']}\n")
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
             out.write(f"Qualification mode: **{mode}**.\n")

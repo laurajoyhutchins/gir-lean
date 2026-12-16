@@ -5,7 +5,7 @@ import os
 import re
 from pathlib import Path
 from .project import ROOT, module_name, imports as parse_imports
-from .graph import reachable, topological_order
+from lean_verification.graph import reachable, topological_order
 
 
 def main(root=ROOT):

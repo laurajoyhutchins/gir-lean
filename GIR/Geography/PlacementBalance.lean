@@ -275,7 +275,7 @@ theorem fullAddress_count_bound (g u n : Nat) (w : Address) (hg : 0 < g) :
   have he : n+g^u-1 ≤ n+g^u := by omega
   apply Nat.le_trans h (Nat.le_trans (Nat.div_le_div_right he) ?_)
   have heq : (n+g^u)/g^u = n/g^u+1 := by simpa using Nat.add_mul_div_left n 1 hK
-  rw [heq]; exact Nat.le_refl _
+  rw [heq]
 
 /-- Each reader type is assigned to every full address at most
     floor(type population / g^u)+1 times by the existing predColors rank. -/

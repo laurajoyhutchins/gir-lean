@@ -2,9 +2,11 @@
 import argparse
 from pathlib import Path
 import subprocess
+from lean_verification.resources import lean_command
 import tempfile
 
 from .project import ROOT
+from lean_verification.replay_cache import run_command
 FIXTURES = {
     "GIRTests.Geographic": "runChecks",
     "GIRTests.PolyTWitness": "GIRTests.PolyTWitness.runChecks",
@@ -30,12 +32,11 @@ def run_fixtures(targets=None, env=None, capture=False):
             + "".join(f"#eval {check}\n" for _, check in selected)
         )
         print("Running executable fixtures: " + ", ".join(m for m, _ in selected), flush=True)
-        result = subprocess.run(["lean", str(driver)], cwd=ROOT, env=env, check=True,
-                                stdout=subprocess.PIPE if capture else None,
-                                stderr=subprocess.STDOUT if capture else None, text=True)
         if capture:
-            print(result.stdout, end="", flush=True)
-            return result.stdout
+            output = run_command(lean_command(str(driver)), cwd=ROOT, env=env)
+            print(output, end="", flush=True)
+            return output
+        subprocess.run(lean_command(str(driver)), cwd=ROOT, env=env, check=True)
 
 
 def main():

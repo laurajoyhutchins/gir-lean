@@ -13,20 +13,25 @@ open GIR.RobustRetrieval
 def chosenFactors (ps : List (Poly × Poly)) (bs : Mask) : List Poly :=
   List.zipWith (fun p b => if b then p.2 else p.1) ps bs
 
-/-- Distribute a binary choice at every occurrence, with multiplicities. -/
+private theorem cartesian_binary (n : Nat) :
+    GIR.cartesianWords (List.replicate n [false,true]) = words n := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp [List.replicate_succ, GIR.cartesianWords, words, ih]
+
+/-- Binary choice is the labeled Cartesian expansion on two-element domains.
+Equal polynomial values still contribute once per choice occurrence. -/
 theorem observe_binaryExpansion (w : Exponent → Int) (ps : List (Poly × Poly)) (acc : Poly) :
     observe w ((ps.map fun p => add p.1 p.2).foldl mul acc) =
       ((words ps.length).map fun bs => observe w ((chosenFactors ps bs).foldl mul acc)).sum := by
-  induction ps generalizing acc with
-  | nil => simp [words,chosenFactors]
-  | cons p ps ih =>
-    simp only [List.map_cons,List.foldl_cons,List.length_cons,words,List.map_append,List.sum_append,List.map_map,Function.comp_def,chosenFactors,List.zipWith_cons_cons,Bool.false_eq_true,ite_false,ite_true]
-    change observe w ((ps.map fun p => add p.1 p.2).foldl mul (mul acc (add p.1 p.2))) =
-      ((words ps.length).map fun bs => observe w ((chosenFactors ps bs).foldl mul (mul acc p.1))).sum +
-      ((words ps.length).map fun bs => observe w ((chosenFactors ps bs).foldl mul (mul acc p.2))).sum
-    rw [← ih (mul acc p.1), ← ih (mul acc p.2)]
-    simp only [observe_fold_mul]
-    rw [polyEq_mul_add acc p.1 p.2 _,observe_add]
+  let dom := fun (_ : Poly × Poly) => [false,true]
+  let f := fun (p : Poly × Poly) (b : Bool) => if b then p.2 else p.1
+  rw [polyEq_foldl_mul_map ps _ (fun p => sumPolys ((dom p).map (f p))) (by
+    intro p _ v; simp [dom, f, observe_sumPolys, observe_add]) acc acc (polyEq_refl acc) w]
+  have h := observe_product_expansion w (ps.map fun p => (dom p).map (f p)) acc
+  rw [expandProducts_choices, show ps.map dom = List.replicate ps.length [false,true] from List.map_const',
+    cartesian_binary, List.map_map, List.map_map] at h
+  exact h
 
 private theorem sum_map_neg (xs : List α) (f : α → Int) :
     (xs.map fun x => -f x).sum = -(xs.map f).sum := by
@@ -71,9 +76,7 @@ theorem observe_clauseExpansion (w : Exponent → Int) (u : Nat) (ps : List (Pol
 theorem observe_product_map_congr (w : Exponent → Int) (xs : List α) (f g : α → Poly)
     (h : ∀ i ∈ xs, PolyEq (f i) (g i)) (acc : Poly) :
     observe w ((xs.map f).foldl mul acc) = observe w ((xs.map g).foldl mul acc) := by
-  simp only [List.foldl_map]
-  exact GIR.foldl_related PolyEq (fun p i => mul p (f i)) (fun q i => mul q (g i))
-    xs acc acc (polyEq_refl acc) (fun p q i hi hp => polyEq_mul hp (h i hi)) w
+  exact polyEq_foldl_mul_map xs f g h acc acc (polyEq_refl acc) w
 
 /-- Full marked decoder, with its local constant and all remote terms. -/
 def markedDecoder (s : Scheme I H) (eta : H) (axis : Nat) (i : I) (x : Nat → Bool) : Poly :=
@@ -176,21 +179,21 @@ theorem commonMarkedClause_equiv_sum_selectedClauses (s : Scheme I H) (eta : H) 
   let ps := (rowIncidences s row).map fun i => unsatisfiedBranches s eta axis i x
   change PolyEq (commonMarkedClause s eta row x)
       (sumPolys ((words ps.length).map (selectedClause s.width ps)))
-  intro w
-  rw [observe_sumPolys,List.map_map]
-  change observe w (commonMarkedClause s eta row x) =
-    ((words ps.length).map fun bs => observe w (selectedClause s.width ps bs)).sum
-  rw [← observe_clauseExpansion]
-  unfold commonMarkedClause clauseReference
-  simp only [observe_add,observe_neg,product]
-  have hh := observe_product_map_congr w (rowIncidences s row)
-    (fun i => commonMarkedUnsatisfied s eta i x)
-    (fun i => add (unsatisfiedBranches s eta axis i x).1 (unsatisfiedBranches s eta axis i x).2)
-    (fun i _ => commonMarkedUnsatisfied_equiv_add_branches s eta axis i x) (scalar s.width 1)
-  unfold ps
-  rw [List.map_map]
-  rw [hh]
-  rfl
+  apply polyEq_trans (q := clauseReference s.width ps)
+  · unfold commonMarkedClause clauseReference
+    apply polyEq_add (polyEq_refl _)
+    apply polyEq_neg
+    unfold product ps
+    rw [List.map_map]
+    exact polyEq_foldl_mul_map (rowIncidences s row)
+      (fun i => commonMarkedUnsatisfied s eta i x)
+      (fun i => add (unsatisfiedBranches s eta axis i x).1
+        (unsatisfiedBranches s eta axis i x).2)
+      (fun i _ => commonMarkedUnsatisfied_equiv_add_branches s eta axis i x)
+      _ _ (polyEq_refl _)
+  · intro w
+    rw [observe_sumPolys, List.map_map]
+    exact observe_clauseExpansion w s.width ps
 
 #print axioms observe_binaryExpansion
 #print axioms sum_emptySelectionConstant

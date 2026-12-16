@@ -1,6 +1,7 @@
 import GIR.Counting.MarkedExpansion
 import GIR.Scheme.Validity
 import GIR.Counting.DegreeAccounting
+import GIR.Algebra.FixedPolynomial
 
 open GIR.Scheme
 
@@ -11,39 +12,15 @@ The operations below are the existing executable sparse polynomial operations. -
 namespace GIR.Counting.MarkedExpansion
 open GIR.RobustRetrieval
 
-private theorem zip_zero (e : Exponent) (u : Nat) (h : e.length = u) :
-    List.zipWith (·+·) (List.replicate u 0) e = e := by
-  subst u
-  induction e with
-  | nil => rfl
-  | cons a es ih => simp [List.replicate_succ,ih]
-
-private theorem observe_on_support (p : Poly) (f g : Exponent → Int)
-    (h : ∀ t ∈ p, f t.1 = g t.1) : observe f p = observe g p := by
-  unfold observe
-  congr 1
-  apply List.map_congr_left
-  intro t ht
-  obtain ⟨e,c⟩ := t
-  change c * f e = c * g e
-  rw [h (e,c) ht]
-
+/-- Compatibility with the existing raw-polynomial statements, now
+obtained from the unit law of the fixed-width semantic algebra. -/
 theorem one_mul_equiv_of_width (u : Nat) (p : Poly) (hp : WidthOK u p) :
-    PolyEq (mul (scalar u 1) p) p := by
-  intro w
-  rw [observe_mul,observe_scalar,Int.one_mul]
-  apply observe_on_support
-  intro t ht
-  rw [zip_zero t.1 u (hp t ht)]
+    PolyEq (mul (scalar u 1) p) p :=
+  FixedPolynomial.raw_one_mul p hp
 
 theorem negOne_mul_equiv_neg_of_width (u : Nat) (p : Poly) (hp : WidthOK u p) :
-    PolyEq (mul (scalar u (-1)) p) (neg p) := by
-  intro w
-  rw [observe_mul,observe_scalar,observe_neg,Int.neg_mul,Int.one_mul]
-  congr 1
-  apply observe_on_support
-  intro t ht
-  rw [zip_zero t.1 u (hp t ht)]
+    PolyEq (mul (scalar u (-1)) p) (neg p) :=
+  FixedPolynomial.raw_negOne_mul p hp
 
 def combinedFactor (p : Poly × Option Poly) : Poly :=
   match p.2 with
@@ -58,8 +35,8 @@ private theorem mul_shuffle (a b c d : Poly) :
 
 theorem fold_mul_congr (ps : List Poly) (a b : Poly) (h : PolyEq a b) :
     PolyEq (ps.foldl mul a) (ps.foldl mul b) := by
-  apply (coefficientClass_eq_iff _ _).mp
-  simp only [coefficientClass_foldl_mul, (coefficientClass_eq_iff _ _).mpr h]
+  simpa only [List.map_id] using
+    polyEq_foldl_mul_map ps id id (fun p _ => polyEq_refl p) a b h
 
 private theorem regroupFold (ps : List (Poly × Option Poly)) (a b : Poly) :
     PolyEq ((ps.map combinedFactor).foldl mul (mul a b))
@@ -97,13 +74,9 @@ theorem width_linearPart (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (i : I) (hi : i ∈ s.incidences) (x : Nat → Bool) :
     WidthOK s.width (schemeLinearPart s eta axis remote i x) :=
   by
-    unfold schemeLinearPart linearWith
-    apply GIR.foldl_preserves (WidthOK s.width) _ (s.terms i) _
-      (width_scalar _ _)
-    intro p t ht hp
-    split
-    · exact storedExponentsSatisfy_insert _ _ _ (h.markers i hi t ht).1 hp
-    · exact hp
+    rw [schemeLinearPart_unfold]
+    exact storedExponentsSatisfy_fold_insert_if _ _ _ _ _ (width_scalar _ _)
+      (fun t ht _ => (h.markers i hi t ht).1)
 
 #print axioms one_mul_equiv_of_width
 #print axioms negOne_mul_equiv_neg_of_width
@@ -124,12 +97,8 @@ def selectedBranch (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool) (z
 theorem chosenFactors_zip (s : Scheme I H) (eta : H) (axis : Nat) (x : Nat → Bool) (ins : List (I × Bool)) :
     chosenFactors (ins.map fun z => unsatisfiedBranches s eta axis z.1 x) (ins.map Prod.snd) =
       ins.map (selectedBranch s eta axis x) := by
-  induction ins with
-  | nil => rfl
-  | cons z zs ih =>
-    unfold chosenFactors at ih
-    simp only [List.map_cons,chosenFactors,List.zipWith_cons_cons,selectedBranch]
-    rw [ih]
+  rw [chosenFactors, List.zipWith_map, List.zipWith_self]
+  rfl
 
 theorem selectedLocal_width (s : Scheme I H) (n cap : Nat) (f : GIR.CNF.Formula)
     (h : SchemeValid s n cap f) (eta : H) (axis : Nat) (x : Nat → Bool) (z : I × Bool)

@@ -17,3 +17,11 @@ example : GIR.Scheme.adviceVectors [[1, 2], [-1, 0]] =
 example : GIR.Scheme.adviceVectors [[1], []] = [] := by decide
 
 end GIRTests
+
+-- Inherited obligations refer to the same subject, not a rebuilt certificate.
+example {s : GIR.Scheme.Scheme I H} {n cap : Nat} {f : GIR.CNF.Formula}
+    (h : GIR.Scheme.SchemeValid s n cap f) :
+    GIR.Scheme.SchemeGeometryValid s n cap f := h.geometry
+
+example {s : GIR.Scheme.Scheme I H} {n cap : Nat} {f : GIR.CNF.Formula}
+    (h : GIR.Scheme.SchemeValid s n cap f) : 0 < s.width := h.width_pos
