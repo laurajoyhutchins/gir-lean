@@ -209,6 +209,94 @@ class QualifiedObjects(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unrelated declaration changed"):
                 compile_and_observe(edited.replace(b"42", b"43"), "unrelated", str(base_path))
 
+class RuntimeDescent(unittest.TestCase):
+    def test_runtime_policy_requires_evidence_even_at_equal_score(self):
+        from lean_verification.runtime_benchmark import METRIC, PAIRS, improves
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            original, edited = b"def f := 1 + 1\n", b"def f := 2 + 0\n"
+            (root / "Example.lean").write_bytes(original)
+            workload = b"import Example\ndef main : IO Unit := IO.println f\n"
+            (root / "Bench.lean").write_bytes(workload)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            subprocess.run(["git", "-C", str(root), "add", "."], check=True)
+            spec = dict(path="Bench.lean", sha256=sha(workload), module="Example")
+            row = dict(kind="rewrite", module="Example", target="f", path="Example.lean",
+                       sourceSha256=sha(original), candidateSha256=sha(edited),
+                       startByte=0, endByte=len(original), replacement=edited.decode(),
+                       before=score(10), after=score(10), status="scored-benchmark", benchmark=spec)
+            self.assertEqual(tx._prepare_edits(root, row, ranked=True), {"Example.lean": edited})
+            with self.assertRaisesRegex(ValueError, "strictly improve"):
+                tx._prepare_edits(root, {k: v for k, v in row.items() if k != "benchmark"}
+                                  | {"status": "scored-improving"}, ranked=True)
+            common = dict(kind="rewrite", targetModule="Example", target="f", benchmark=spec,
+                          externalEnvironment="env", dependencyKeys={}, acceptanceEvidence=False,
+                          sourceScore=score(10))
+            before = dict(common, sourceSha256=sha(original), moduleKey="old",
+                          baselineObjects={"Example.olean": "digest"})
+            comparison = dict(metric=METRIC, benchmark=spec, baselineModuleKey="old",
+                              candidateModuleKey="new", beforeNs=[1_000_000_000]*PAIRS,
+                              afterNs=[800_000_000]*PAIRS, outputSha256="a"*64)
+            after = dict(common, sourceSha256=sha(edited), moduleKey="new", baselineModuleKey="old",
+                         comparison=dict(status="kernel-checked", module="Example", target="f",
+                                         acceptanceEvidence=False), runtimeComparison=comparison)
+            self.assertTrue(improves(comparison, spec, "old", "new"))
+            tx._validate_pair(row, before, after)
+            with self.assertRaisesRegex(ValueError, "missing qualified rewrite"):
+                tx._validate_pair(row, before, {**after, "comparison": None})
+            with self.assertRaisesRegex(ValueError, "runtime comparison"):
+                tx._validate_pair(row, before, {**after, "runtimeComparison": None})
+            with self.assertRaisesRegex(ValueError, "runtime workload"):
+                tx._validate_pair(row, before, {**after, "runtimeComparison": {**comparison,
+                    "afterNs": [800_000_000]*(PAIRS-1) + [1_050_000_000]}})
+            with self.assertRaisesRegex(ValueError, "benchmark identity"):
+                tx._validate_pair(row, before, {**after, "benchmark": {**spec, "sha256": "b"*64}})
+            with self.assertRaisesRegex(ValueError, "runtime comparison"):
+                tx._validate_pair(row, before, {**after, "runtimeComparison": {**comparison,
+                    "baselineModuleKey": "stale"}})
+            with self.assertRaisesRegex(ValueError, "invalid paired runtime samples"):
+                improves({**comparison, "afterNs": [1]}, spec, "old", "new")
+            request = dict(kind="rewrite", module="Example", target="f", baseline=None,
+                           sourceSha256=sha(original), benchmark=spec)
+            self.assertEqual(replacement.request_identity(request), {"target": "f"})
+            with self.assertRaisesRegex(ValueError, "rewritten module"):
+                replacement.request_identity({**request, "benchmark": {**spec, "module": "Other"}})
+
+    def test_runtime_benchmark_uses_fixed_source_and_both_objects(self):
+        from lean_verification.runtime_benchmark import compare, make_spec, PAIRS, METRIC
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            source = root / "Bench.lean"
+            source.write_text("import Fixture\ndef main : IO Unit := IO.println result\n")
+            digest = sha(source.read_bytes())
+            manifest = SimpleNamespace(tracked={"Bench.lean"}, files={"Bench.lean": digest})
+            spec = make_spec(root, manifest, Path("Bench.lean"))
+            self.assertEqual(spec, dict(path="Bench.lean", sha256=digest, module="Fixture"))
+            def build(name, definition):
+                out = root / name
+                out.mkdir()
+                path = out / "Fixture.lean"
+                path.write_text(definition)
+                subprocess.run(["lean", "-j1", "-DwarningAsError=true", "-o", "Fixture.olean", "Fixture.lean"],
+                               cwd=out, check=True, capture_output=True, text=True)
+                return out
+            before = build("before", "def result : Nat := 1 + 1\n")
+            after = build("after", "def result : Nat := 2\n")
+            bad = build("bad", "def result : Nat := 3\n")
+            env = dict(os.environ, LEAN_PATH=str(after))
+            with patch.dict(os.environ, {"GITHUB_ACTIONS": "false"}):
+                report = compare(root, manifest, spec, env, before, after, "old", "new")
+                self.assertEqual(report["metric"], METRIC)
+                self.assertEqual(report["outputSha256"], sha(b"2\n"))
+                self.assertEqual(len(report["beforeNs"]), PAIRS)
+                self.assertEqual(len(report["afterNs"]), PAIRS)
+                # Timing is deliberately not asserted on shared runners.
+                with self.assertRaisesRegex(ValueError, "output differs"):
+                    compare(root, manifest, spec, env, before, bad, "old", "bad")
+                source.write_text(source.read_text() + "\n")
+                with self.assertRaisesRegex(ValueError, "source changed"):
+                    compare(root, manifest, spec, env, before, after, "old", "new")
+
 
 if __name__ == "__main__":
     unittest.main()

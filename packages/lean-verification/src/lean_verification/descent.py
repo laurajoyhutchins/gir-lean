@@ -88,7 +88,7 @@ def _compile(root, env, scratch, module, source, target, representative, *, base
     return check_alias(root, probe_env, scratch / "probe", module.name, target, representative)["axioms"]
 
 
-def _body_job(root, module, source, kind, identity, request, check, *, search_path, score_only):
+def _body_job(root, module, source, kind, identity, request, check, *, search_path, score_only, benchmark=None):
     """Return a hash-bound edit and local compilation result, not acceptance evidence.
 
     Both variants use the current imported artifacts and module options. The
@@ -126,6 +126,14 @@ def _body_job(root, module, source, kind, identity, request, check, *, search_pa
             edited.decode("utf-8")
             result.update(before=row["before"], after=row["after"], startByte=start, endByte=stop,
                           replacement=replacement, candidateSha256=hashlib.sha256(edited).hexdigest())
+            if benchmark is not None:
+                from .runtime_benchmark import validate_spec
+                if kind != "rewrite" or not score_only or validate_spec(benchmark)["module"] != module.name:
+                    raise ValueError("runtime preview requires a qualified rewrite of the benchmark module")
+                if edited == source:
+                    return {**result, "status": "not-improving"}
+                return {**result, "status": "scored-benchmark", "benchmark": benchmark,
+                        "affectedQualification": "required"}
             if not new < old:
                 return {**result, "status": "not-improving"}
             if score_only:

@@ -35,6 +35,11 @@ def request_identity(request):
     common = {"kind", "module", "sourceSha256"}
     fields = {"exact": {"target", "representative"}, "helper": {"helper", "members", "baseline"},
               "rewrite": {"target", "baseline"}}.get(kind, set())
+    if kind == "rewrite" and "benchmark" in request:
+        from .runtime_benchmark import validate_spec
+        if validate_spec(request["benchmark"])["module"] != request.get("module"):
+            raise ValueError("benchmark must target the rewritten module")
+        common.add("benchmark")
     if kind not in {"exact", "helper", "rewrite"} or set(request) != common | fields:
         raise ValueError("invalid replacement request fields")
     if not isinstance(request["sourceSha256"], str) or not re.fullmatch(r"[0-9a-f]{64}", request["sourceSha256"]):
@@ -221,6 +226,11 @@ def observe(root, env, out, modules, graph, keys, manifest, external_key, cache,
             raise ValueError("alias representative outside qualification scope")
         return {**row, **alias, "representativeKey": keys[owner]}
 
+    benchmark = request.get("benchmark")
+    if benchmark is not None:
+        from .runtime_benchmark import _source
+        _source(root, manifest, benchmark)
+        row["benchmark"] = benchmark
     if request["baseline"] is None:
         snapshot = destination.with_suffix(".objects")
         objects = _retain_objects(out, snapshot, [module])
@@ -231,6 +241,8 @@ def observe(root, env, out, modules, graph, keys, manifest, external_key, cache,
     for key in ("kind", "targetModule", *identity, "dependencyKeys", "externalEnvironment"):
         if baseline.get(key) != row[key]:
             raise ValueError("helper baseline identity changed: " + key)
+    if baseline.get("benchmark") != benchmark:
+        raise ValueError("baseline benchmark identity changed")
     if baseline.get("acceptanceEvidence") is not False or baseline.get("moduleKey") == row["moduleKey"]:
         raise ValueError("invalid helper baseline observation")
     snapshot = baseline_path.with_suffix(".objects")
@@ -243,4 +255,11 @@ def observe(root, env, out, modules, graph, keys, manifest, external_key, cache,
         proof = compare_rewrite(root, env, snapshot, out, module, identity["target"])
     else:
         proof = compare_helper(root, env, snapshot, out, module, identity["helper"], identity["members"])
+    if benchmark is not None:
+        from .runtime_benchmark import compare
+        current_objects = _objects(out, module)
+        row["runtimeComparison"] = compare(root, manifest, benchmark, env, snapshot, out,
+                                            baseline["moduleKey"], row["moduleKey"])
+        if _objects(snapshot, module) != objects or _objects(out, module) != current_objects:
+            raise ValueError("qualified objects changed during runtime measurement")
     return {**row, "baselineModuleKey": baseline["moduleKey"], "comparison": proof}
