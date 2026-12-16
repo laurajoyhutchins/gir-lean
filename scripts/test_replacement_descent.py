@@ -155,6 +155,60 @@ class QualifiedObjects(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "baseline objects changed"):
                 compile_and_observe(edited, "corrupt", scratch / "corrupt.json", str(base_path))
 
+    def test_demand_rewrite_snapshot(self):
+        from lean_verification.demand_descent import demand_previews
+        with tempfile.TemporaryDirectory() as directory:
+            scratch = Path(directory).resolve()
+            root = scratch / "checkout"
+            root.mkdir()
+            source = root / "Fixture.lean"
+            original = b"def demandMeasure : Nat := (List.replicate 5 17).length\ndef untouched : Nat := 42\n"
+            source.write_bytes(original)
+            module = SimpleNamespace(name="Fixture", path=source, options=("-DwarningAsError=true",))
+            modules = {"Fixture": module}
+            project = SimpleNamespace(qualification_modules=lambda: modules,
+                                      read_source=lambda path: path.read_text())
+            report = dict(kind="demand-report", advisory=True, targets=["Fixture"],
+                          candidateDeclarations=1, candidates=[dict(module="Fixture", name="demandMeasure",
+                              observationProposal=dict(status="kernel-checked", value="5"))])
+            row = demand_previews(root, project, report, 1, search_path="")["rows"][0]
+            self.assertEqual(row["status"], "module-checked", row)
+            self.assertLess(row["after"]["tokens"], row["before"]["tokens"])
+            edited = original[:row["startByte"]] + row["replacement"].encode() + original[row["endByte"]:]
+            self.assertEqual(sha(edited), row["candidateSha256"])
+            self.assertEqual(source.read_bytes(), original)
+            env = dict(os.environ)
+            cache = SimpleNamespace(missing=["Fixture"], valid=[])
+            request = dict(kind="rewrite", module="Fixture", target="demandMeasure", baseline=None)
+            base_path = scratch / "before.json"
+
+            def compile_and_observe(data, phase, baseline):
+                source.write_bytes(data)
+                out = scratch / phase
+                out.mkdir()
+                subprocess.run(["lean", "-j1", "-DwarningAsError=true", "-o", str(out / "Fixture.olean"),
+                                str(source)], cwd=root, env=env, check=True, capture_output=True, text=True)
+                checksum = sha(data)
+                manifest = SimpleNamespace(files={"Fixture.lean": checksum}, source_key=checksum)
+                with patch("lean_verification.descent.score_source", return_value=row["before"] if baseline is None else row["after"]):
+                    return replacement.observe(root, dict(env, LEAN_PATH=str(out)), out, modules,
+                                               {"Fixture": []}, {"Fixture": checksum}, manifest, {}, cache,
+                                               {**request, "sourceSha256": checksum, "baseline": baseline},
+                                               scratch / (phase + ".json"))
+
+            before = compile_and_observe(original, "before", None)
+            base_path.write_text(json.dumps(before))
+            after = compile_and_observe(edited, "after", str(base_path))
+            tx._validate_pair(row, before, after)
+            with self.assertRaisesRegex(ValueError, "missing qualified rewrite"):
+                tx._validate_pair(row, before, {**after, "comparison": None})
+            with self.assertRaisesRegex(ValueError, "not strictly improving"):
+                tx._validate_pair(row, before, {**after, "sourceScore": before["sourceScore"]})
+            with self.assertRaisesRegex(ValueError, "not definitionally equal"):
+                compile_and_observe(edited.replace(b"(5)", b"(6)"), "bad", str(base_path))
+            with self.assertRaisesRegex(ValueError, "unrelated declaration changed"):
+                compile_and_observe(edited.replace(b"42", b"43"), "unrelated", str(base_path))
+
 
 if __name__ == "__main__":
     unittest.main()

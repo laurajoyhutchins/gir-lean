@@ -8,8 +8,11 @@ from .replay import main as verify
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd())
-    parser.add_argument("mode", choices=("incremental", "full", "watch", "status", "explain", "consolidation", "catalog", "self-scan"))
+    parser.add_argument("mode", choices=("incremental", "full", "watch", "status", "explain", "consolidation", "catalog", "self-scan", "demand-descent"))
     args, rest = parser.parse_known_args()
+    if args.mode == "demand-descent":
+        from .demand_descent import run_cli
+        return run_cli(args.root, rest, adapter=GenericAdapter(args.root))
     if args.mode == "self-scan":
         import json
         from .inspection import self_scan

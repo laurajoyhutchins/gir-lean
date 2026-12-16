@@ -328,6 +328,34 @@ unsafe def previewExact (file targetName representativeName : String) (cache : O
   return Json.mkObj (base ++ scores ++ [("startByte", toJson start.byteIdx),
     ("endByte", toJson stop.byteIdx), ("replacement", toJson replacement)])
 
+/-- Reuse the native body locator and fixed-import score for a demand proposal.
+The supplied value is the complete elaborated function, not a trusted patch. -/
+unsafe def previewRewrite (file targetName value : String) (cache : Option ImportCache := none) : IO Json := do
+  initSearchPath (← findSysroot)
+  enableInitializersExecution
+  let input ← IO.FS.readFile file
+  let ctx := Parser.mkInputContext input file
+  let (header, ps, messages) ← Parser.parseHeader ctx
+  let env ← loadImports ctx header messages cache
+  let target := targetName.toName
+  let base := [("target", toJson targetName), ("parseOnly", toJson true),
+    ("heartbeats", toJson "unmeasured"), ("acceptanceEvidence", toJson false)]
+  let unsupported := fun reason : String => Json.mkObj (base ++ [("status", toJson "unsupported"), ("reason", toJson reason)])
+  if env.contains target then return unsupported "target must be local"
+  let .ok _ := Parser.runParserCategory env `term value
+    | return unsupported "proposal must parse as a single term"
+  let some infos ← locatePlain ctx env ps messages #[target]
+    | return unsupported "not a supported plain declaration in fixed source scope"
+  let info := infos[0]!
+  if !info.isDefinition then return unsupported "target must be a definition"
+  let replacement := "(" ++ value ++ ")" ++ String.join (info.parameters.toList.map fun a => " " ++ a.toString)
+  let source := String.Pos.Raw.extract input ⟨0⟩ info.start ++ replacement ++
+    String.Pos.Raw.extract input info.stop input.rawEndPos
+  let original ← parseCommands ctx env ps messages
+  let scores ← scoreEdit file source header env original
+  return Json.mkObj (base ++ scores ++ [("startByte", toJson info.start.byteIdx),
+    ("endByte", toJson info.stop.byteIdx), ("replacement", toJson replacement)])
+
 private structure HelperMember where
   name : String
   parameters : Array String
@@ -408,6 +436,7 @@ end LeanVerification.Structural
 private unsafe def dispatch (args : List String)
     (cache : Option LeanVerification.Structural.ImportCache := none) : IO Lean.Json :=
   match args with
+  | ["--rewrite-preview", file, target, value] => LeanVerification.Structural.previewRewrite file target value cache
   | ["--exact-preview", file, target, representative] => LeanVerification.Structural.previewExact file target representative cache
   | ["--helper-preview", file, plan] => LeanVerification.Structural.previewHelper file plan false true cache
   | ["--helper-part-preview", file, plan, "host"] => LeanVerification.Structural.previewHelper file plan true true cache

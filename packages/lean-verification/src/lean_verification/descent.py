@@ -88,31 +88,31 @@ def _compile(root, env, scratch, module, source, target, representative, *, base
     return check_alias(root, probe_env, scratch / "probe", module.name, target, representative)["axioms"]
 
 
-def _exact_job(root, module, source, target, representative, *, search_path, score_only=False):
+def _body_job(root, module, source, kind, identity, request, check, *, search_path, score_only):
     """Return a hash-bound edit and local compilation result, not acceptance evidence.
 
     Both variants use the current imported artifacts and module options. The
     caller must qualify all affected modules before adopting an edit.
     """
     root = Path(root).resolve()
-    if any(not NAME.fullmatch(n) for n in (module.name, target, representative)):
+    if any(not NAME.fullmatch(n) for n in (module.name, *identity.values())):
         raise ValueError("unsupported Lean name")
     env = dict(os.environ, LEAN_PATH=search_path)
     result = {"module": module.name, "path": module.path.relative_to(root).as_posix(),
-              "kind": "exact", "target": target, "representative": representative,
+              "kind": kind, **identity,
               "sourceSha256": hashlib.sha256(source).hexdigest(),
               "acceptanceEvidence": False, "heartbeats": "unmeasured"}
-    with tempfile.TemporaryDirectory(prefix="lean-exact-descent-") as directory:
+    with tempfile.TemporaryDirectory(prefix="lean-body-descent-") as directory:
         scratch = Path(directory)
         baseline = scratch / "Input.lean"
         baseline.write_bytes(source)
         try:
-            replies = yield [(module.name, ("--exact-preview", str(baseline), target, representative))]
+            replies = yield [(module.name, request(str(baseline)))]
             row = score_reply(replies[0])
-            if (row.get("target") != target or row.get("representative") != representative
+            if (any(row.get(k) != v for k, v in identity.items())
                     or row.get("parseOnly") is not True or row.get("acceptanceEvidence") is not False
                     or row.get("heartbeats") != "unmeasured"):
-                raise ValueError("invalid exact preview identity")
+                raise ValueError("invalid body preview identity")
             if row.get("status") == "unsupported":
                 return {**result, "status": "unsupported", "reason": row["reason"]}
             old, new = _rank(row["before"]), _rank(row["after"])
@@ -130,15 +130,23 @@ def _exact_job(root, module, source, target, representative, *, search_path, sco
                 return {**result, "status": "not-improving"}
             if score_only:
                 return {**result, "status": "scored-improving", "affectedQualification": "required"}
-            old_axioms = _compile(root, env, scratch / "before", module, source, target, representative,
-                                  baseline=replies)
-            new_axioms = _compile(root, env, scratch / "after", module, edited, target, representative)
-            if not set(new_axioms) <= set(old_axioms):
-                raise ValueError("replacement adds axiom dependencies")
-            return {**result, "status": "module-checked", "beforeAxioms": old_axioms,
-                    "afterAxioms": new_axioms, "affectedQualification": "required"}
+            proof = check(root, env, scratch, module, source, edited, replies)
+            return {**result, **proof, "status": "module-checked", "affectedQualification": "required"}
         except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as exc:
             return {**result, "status": "not-verified", "reason": str(exc)[-8000:]}
+
+
+def _exact_job(root, module, source, target, representative, *, search_path, score_only=False):
+    def check(root, env, scratch, module, source, edited, replies):
+        old_axioms = _compile(root, env, scratch / "before", module, source, target, representative,
+                              baseline=replies)
+        new_axioms = _compile(root, env, scratch / "after", module, edited, target, representative)
+        if not set(new_axioms) <= set(old_axioms):
+            raise ValueError("replacement adds axiom dependencies")
+        return {"beforeAxioms": old_axioms, "afterAxioms": new_axioms}
+    return _body_job(root, module, source, "exact", {"target": target, "representative": representative},
+                     lambda path: ("--exact-preview", path, target, representative), check,
+                     search_path=search_path, score_only=score_only)
 
 
 def preview_exact(root, module, source, target, representative, *, search_path, session=None):
