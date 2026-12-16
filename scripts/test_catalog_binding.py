@@ -53,7 +53,8 @@ class CatalogBindingTests(unittest.TestCase):
                 "symbol": {"name": ["str", ["anonymous"], "A"], "display": "A"},
                 "payload": ["function", [], ["tobject"], [["ret", ["erased"]]], 0, 0, None], "calls": []}},
             {"recordKind": "ir-module", "module": "M.N", "symbolCount": 1, "isModule": False}]
-        self.records = self.rows + self.ir_records
+        self.scope = {"recordKind": "expression-scope", "intrinsicModules": ["M.N"], "reusedModules": []}
+        self.records = self.rows + [self.scope] + self.ir_records
         self.env = {"LEAN_PATH": str(self.out)}
 
     def capture(self, compilation_key=None, **options):
@@ -70,7 +71,7 @@ class CatalogBindingTests(unittest.TestCase):
     def test_capture_and_object_changes(self):
         with patch("lean_verification.inspection.collect", return_value=self.records) as collect:
             rows, binding = self.observe()
-            collect.assert_called_once_with(self.root, ["M.N"], "catalog", env=self.env, identities=True, lowered_ir=True)
+            collect.assert_called_once_with(self.root, ["M.N"], "catalog", env=self.env, identities=True, lowered_ir=True, observe_origins=True)
             self.assertEqual(self.preparation.validate_current.call_count, 2)
             self.assertEqual(rows, self.rows)
             self.assertEqual(binding["local_objects_sha256"], digest({"M/N.olean": file_hash(self.obj)}))
@@ -113,13 +114,28 @@ class CatalogBindingTests(unittest.TestCase):
         # Even an identical module receipt must not reuse contextual compiler metadata.
         new_rows = [dict(r) for r in self.rows]
         new_rows[0]["compilerMetadata"] = dict(new_rows[0]["compilerMetadata"], inline="inline")
-        with patch("lean_verification.inspection.collect", return_value=new_rows) as collect:
+        partial_rows = [dict({k: v for k, v in r.items()
+                              if k not in {"typeExpr", "valueExpr", "ruleExprs", "references"}},
+                             hasValue=r["valueExpr"] is not None) for r in new_rows]
+        partial_scope = dict(self.scope, reusedModules=["M.N"])
+        with patch("lean_verification.inspection.collect", return_value=partial_rows + [partial_scope]) as collect:
             partial = self.capture(reuse_at=path, source_key="edited", tool_key="t")
             collect.assert_called_once_with(self.root, ["M.N"], "catalog", env=self.env,
-                                            identities=True, lowered_ir=True, ir_modules=[])
-            self.assertEqual(partial.metrics["mode"], "partial-ir-reuse")
+                                            identities=True, lowered_ir=True, observe_origins=True,
+                                            ir_modules=[], expression_modules=["M.N"])
+            self.assertEqual(partial.metrics["mode"], "partial-expression-reuse")
+            self.assertEqual(partial.metrics["expression_declarations_reused"], 3)
+            self.assertEqual(partial.rows, new_rows)
             self.assertEqual(partial.rows[0]["compilerMetadata"]["inline"], "inline")
             self.assertEqual(partial.binding["lowered_ir"], first.binding["lowered_ir"])
+        with patch("lean_verification.inspection.collect", return_value=new_rows + [dict(self.scope, intrinsicModules=[])]) as collect:
+            ambiguous = self.capture(reuse_at=path, source_key="ambiguous", tool_key="t")
+            self.assertEqual(ambiguous.metrics["mode"], "partial-ir-reuse")
+            self.assertEqual(ambiguous.rows, new_rows)
+            self.assertEqual(ambiguous.binding["expression_modules"], [])
+        with patch("lean_verification.inspection.collect", return_value=partial_rows[:-1] + [partial_scope]):
+            with self.assertRaisesRegex(ValueError, "Incomplete reused declaration coverage"):
+                self.capture(reuse_at=path, source_key="incomplete", tool_key="t")
         with patch("lean_verification.inspection.collect", return_value=self.records) as collect:
             other_tool = self.capture(reuse_at=path, source_key="s", tool_key="other")
             collect.assert_called_once()
@@ -131,6 +147,20 @@ class CatalogBindingTests(unittest.TestCase):
                 self.capture(reuse_at=path, source_key="s", tool_key="t")
             collect.assert_not_called()
 
+    def test_expression_provenance_requires_complete_object_identity(self):
+        from lean_verification.catalog_reuse import matching_expressions
+        with patch("lean_verification.inspection.collect", return_value=self.records):
+            binding = self.capture().binding
+        context = dict(binding)
+        self.assertEqual(matching_expressions(binding, context, {"M.N"}), {"M.N"})
+        context["module_object_keys"] = {"M.N": digest("different private object")}
+        self.assertEqual(matching_expressions(binding, context, {"M.N"}), set())
+        context = dict(binding, module_keys={"M.N": digest("different receipt")})
+        self.assertEqual(matching_expressions(binding, context, {"M.N"}), set())
+        self.assertEqual(matching_expressions(dict(binding, expression_modules=[]), binding, {"M.N"}), set())
+        legacy = {k: v for k, v in binding.items() if k not in {"module_object_keys", "expression_modules"}}
+        self.assertEqual(matching_expressions(legacy, binding, {"M.N"}), set())
+
     def test_missing_trace_and_partial_catalog(self):
         self.trace.checked.pop()
         with patch("lean_verification.inspection.collect") as collect:
@@ -140,15 +170,15 @@ class CatalogBindingTests(unittest.TestCase):
         self.trace.checked.append(dict(key=self.axiom, kind="obligation", name="transitive-axioms"))
         incomplete = dict(row("A"))
         del incomplete["typeExpr"], incomplete["valueExpr"], incomplete["kernelMetadata"], incomplete["ruleExprs"], incomplete["compilerMetadata"]
-        with patch("lean_verification.inspection.collect", return_value=[incomplete]):
+        with patch("lean_verification.inspection.collect", return_value=[incomplete, self.scope]):
             with self.assertRaisesRegex(ValueError, "expression types"):
                 self.observe()
         partial = dict(row("A"))
         del partial["compilerMetadata"]
-        with patch("lean_verification.inspection.collect", return_value=[partial]):
+        with patch("lean_verification.inspection.collect", return_value=[partial, self.scope]):
             with self.assertRaisesRegex(ValueError, "selected compiler metadata"):
                 self.observe()
-        with patch("lean_verification.inspection.collect", return_value=self.rows):
+        with patch("lean_verification.inspection.collect", return_value=self.rows + [self.scope]):
             with self.assertRaisesRegex(ValueError, "Incomplete lowered IR module coverage"):
                 self.observe()
         with patch("lean_verification.inspection.collect", return_value=self.records):
@@ -200,7 +230,7 @@ class CatalogBindingTests(unittest.TestCase):
             _, binding = self.observe()
         legacy_rows = [{k: v for k, v in row.items() if k not in {"kernelMetadata", "ruleExprs", "compilerMetadata"}}
                        for row in self.rows]
-        old_binding = {k: v for k, v in binding.items() if k != "lowered_ir"}
+        old_binding = {k: v for k, v in binding.items() if k not in {"lowered_ir", "module_object_keys", "expression_modules"}}
         def save(rows, observed):
             return ingest(path, ["M.N"], rows, source_key="s", tool_key="t", binding=observed)
         legacy = save(legacy_rows, old_binding)

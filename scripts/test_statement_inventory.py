@@ -94,6 +94,38 @@ class StatementInventory(unittest.TestCase):
                 self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
 
 
+    def test_intrinsic_expression_reuse_and_duplicate_origins(self):
+        from lean_verification.catalog_reuse import restore_expressions
+        from lean_verification.declaration_store import validate_catalog
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            env = dict(os.environ, LEAN_PATH=str(root))
+            (root / "A.lean").write_text("""inductive Tree where
+  | leaf : Nat → Tree
+private def secret : Nat := 3
+def observed := secret
+theorem shared : True := True.intro
+""")
+            (root / "B.lean").write_text("theorem shared : True := True.intro\ndef other : Nat := 1\n")
+            for module in ("A", "B"):
+                subprocess.run(["lean", "-o", module + ".olean", module + ".lean"],
+                               cwd=root, env=env, check=True, capture_output=True, text=True)
+            def observe(modules, reused=()):
+                return collect(root, modules, "catalog", env=env, identities=True, lowered_ir=True,
+                               ir_modules=[], observe_origins=True, expression_modules=reused)
+            fresh, eligible, _, _ = restore_expressions(observe(["A"]), ["A"], {})
+            self.assertEqual(eligible, ["A"])
+            cached = {"A": {r["name"]: r for r in fresh}}
+            self.assertTrue(any(r["ruleExprs"] for r in fresh))
+            self.assertTrue(any(r["privateName"] for r in fresh))
+            partial, eligible, count, modules = restore_expressions(observe(["A"], ["A"]), ["A"], cached)
+            self.assertEqual((eligible, count, modules), (["A"], len(fresh), 1))
+            self.assertEqual(validate_catalog(["A"], partial), validate_catalog(["A"], fresh))
+            ambiguous, eligible, count, modules = restore_expressions(
+                observe(["A", "B"], ["A"]), ["A", "B"], cached)
+            self.assertEqual((eligible, count, modules), ([], 0, 0))
+            self.assertTrue(all("typeExpr" in r for r in ambiguous))
+
     def test_expression_identity(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

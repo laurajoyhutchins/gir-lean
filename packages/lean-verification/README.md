@@ -636,8 +636,20 @@ snapshot reference. No receipt, qualification mode, or database schema
 is added or weakened.
 
 When the transaction changes, the full environment is still observed for
-declarations. Compiler attributes, kernel reducibility and type rendering
-can change for declarations from modules whose compiled files are unchanged.
+declaration names, ownership, type rendering, kernel metadata and compiler
+attributes. For modules with matching receipt keys and digests of their
+complete checked compiled artifact maps, reuse normalized type, value and
+recursor-rule DAGs and direct kernel references. This requires a unique
+stored origin for every declaration in the module in both the historical
+and current private import environments. Lean can merge duplicate theorem
+and axiom entries from separate modules; either ambiguous ownership or a
+missing stored origin disables expression reuse for the affected module.
+The inspector emits contextual rows and the host restores only the omitted
+intrinsic fields, checking declaration coverage, structural names, kinds,
+universe arities and value presence. Older snapshots without origin and
+artifact provenance cannot supply reused expressions. The new optional
+binding fields are covered by the existing snapshot digest; no schema
+migration or change to existing snapshot hashes is required.
 The stored lowered IR is narrower: with the pinned inspector/tool identity,
 matching module receipt key and matching native IR artifact bytes, reuse
 that module's symbol fingerprints and named-call index. Recompute its
@@ -653,9 +665,11 @@ hash validation, inspector wall time (including JSON decoding), observation
 validation, IR indexing, SQLite publication time and database file growth.
 Snapshot hashing preserves the original canonical hash encoding but feeds
 one declaration at a time rather than allocating a whole-snapshot string.
-Partial reuse still observes all declaration expressions and metadata, and
-hash verification reads historical expressions, so GIR-scale time and
-memory improvement must be measured rather than inferred from IR reuse.
+Partial reuse observes contextual metadata for every declaration and
+reports expression declarations and modules reused separately. Historical
+hash verification and publication still read expression DAGs, so GIR-scale
+time and memory improvement must be measured rather than inferred from
+skipped normalization or IR export.
 
 The generic two-module qualification fixture checks cold and warm
 observations, one edited importer, reuse of the untouched module's IR even
