@@ -665,11 +665,22 @@ hash validation, inspector wall time (including JSON decoding), observation
 validation, IR indexing, SQLite publication time and database file growth.
 Snapshot hashing preserves the original canonical hash encoding but feeds
 one declaration at a time rather than allocating a whole-snapshot string.
-Partial reuse observes contextual metadata for every declaration and
-reports expression declarations and modules reused separately. Historical
-hash verification and publication still read expression DAGs, so GIR-scale
-time and memory improvement must be measured rather than inferred from
-skipped normalization or IR export.
+Historical verification uses the canonical stored expression text directly,
+without decoding or re-encoding DAGs. Check each distinct linked expression
+ID against its payload once per pinned SQLite read transaction, then hash the
+complete snapshot using the original byte encoding. A noncanonical or
+corrupted stored payload fails verification. Retained declarations share one
+immutable stored payload per expression ID, rather than allocating copies of
+its expression tree. Publication links existing expression IDs and confirms
+their exact stored bytes once per reused ID in the write transaction; it does
+not insert historical DAGs or rehash them separately. Fresh expressions keep
+the ordinary validation and insertion path. Historical snapshot IDs and the
+schema remain unchanged. This does not make verification sublinear in total
+canonical snapshot bytes: the existing snapshot digest still covers each
+expression occurrence, and SQLite must read its payload. Partial reuse still
+refreshes contextual metadata for every declaration. GIR-scale time and
+memory improvement must be measured rather than inferred from the reduction
+in Python expression processing.
 
 The generic two-module qualification fixture checks cold and warm
 observations, one edited importer, reuse of the untouched module's IR even

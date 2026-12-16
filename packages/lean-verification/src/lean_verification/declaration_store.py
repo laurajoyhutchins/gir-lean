@@ -1,5 +1,6 @@
 """Advisory relational projection of the compiled Lean environment."""
 import hashlib
+from dataclasses import dataclass
 import json
 import re
 from pathlib import Path
@@ -119,7 +120,26 @@ def encode(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"))
 
 
+@dataclass(frozen=True, slots=True)
+class StoredExpression:
+    """Canonical payload read from a digest-checked historical snapshot.
+
+    Internal to catalog capture. Its content identity is checked while reading
+    the historical SQLite transaction; publication requires the exact existing
+    expression row, rather than accepting a new blob under this identity.
+    """
+    identity: str
+    payload: str
+    universe_arity: int
+
+
+def expression_arity(dag):
+    return dag.universe_arity if isinstance(dag, StoredExpression) else dag["universeArity"]
+
+
 def expression_payload(dag):
+    if isinstance(dag, StoredExpression):
+        return dag.payload
     if (not isinstance(dag, dict) or set(dag) != {"universeArity", "root", "nodes"}
             or type(dag["universeArity"]) is not int or dag["universeArity"] < 0
             or not isinstance(dag["nodes"], list) or not dag["nodes"]
@@ -129,18 +149,28 @@ def expression_payload(dag):
     return encode(dag)
 
 
-def intern_expression(db, dag):
+def intern_expression(db, dag, *, interned=None):
     payload = expression_payload(dag)
-    identity = hashlib.sha256(payload.encode()).hexdigest()
-    db.execute("INSERT INTO expression VALUES (?,?) ON CONFLICT(id) DO NOTHING", (identity, payload))
+    stored = isinstance(dag, StoredExpression)
+    identity = dag.identity if stored else hashlib.sha256(payload.encode()).hexdigest()
+    if interned is not None and identity in interned:
+        if interned[identity] != payload:
+            raise ValueError("Expression identity collision")
+        return identity
+    if not stored:
+        db.execute("INSERT INTO expression VALUES (?,?) ON CONFLICT(id) DO NOTHING", (identity, payload))
+    # Historical observations may only link to their already-verified payload.
+    # If the database was replaced or altered since capture, fail closed.
     if db.execute("SELECT dag FROM expression WHERE id=?", (identity,)).fetchone() != (payload,):
-        raise ValueError("Expression identity collision")
+        raise ValueError("Expression identity collision or missing stored expression")
+    if stored and interned is not None:
+        interned[identity] = payload
     return identity
 
 
-def store_expression(db, key, name, role, dag):
+def store_expression(db, key, name, role, dag, *, interned=None):
     db.execute("INSERT INTO declaration_expression VALUES (?,?,?,?)",
-               (key, name, role, intern_expression(db, dag)))
+               (key, name, role, intern_expression(db, dag, interned=interned)))
 
 
 KINDS = {"axiom", "definition", "theorem", "opaque", "quotient", "inductive", "constructor", "recursor"}
@@ -187,7 +217,7 @@ def validate_metadata(row):
     if (not isinstance(m, dict) or m.keys() != COMMON_METADATA | METADATA_FIELDS[row["kind"]]
             or not isinstance(rules, list) or "typeExpr" not in row
             or not structural_name(m["name"]) or not natural(m["universeArity"])
-            or m["universeArity"] != row["typeExpr"]["universeArity"]
+            or m["universeArity"] != expression_arity(row["typeExpr"])
             or m["reducibility"] not in ("[reducible]", "[semireducible]", "[irreducible]",
                                          "[implicit_reducible]", "[instance_reducible]")):
         raise ValueError("Malformed kernel metadata")
@@ -219,7 +249,7 @@ def validate_metadata(row):
                 or not structural_name(descriptor["ctor"]) or not natural(descriptor["nfields"])):
             raise ValueError("Malformed recursor rule descriptor")
         expression_payload(dag)
-        if dag["universeArity"] != m["universeArity"]:
+        if expression_arity(dag) != m["universeArity"]:
             raise ValueError("Recursor rule universe arity mismatch")
 
 
@@ -313,6 +343,32 @@ def validate_catalog(modules, rows):
     return [dict(row, references=sorted(set(row["references"]))) for row in rows]
 
 
+def encoded_row(row):
+    """Use canonical stored DAG text directly, preserving the legacy row encoding."""
+    if not (isinstance(row.get("typeExpr"), StoredExpression)
+            or isinstance(row.get("valueExpr"), StoredExpression)
+            or any(isinstance(dag, StoredExpression) for dag in row.get("ruleExprs", []))):
+        yield encode(row)
+        return
+    yield "{"
+    for i, (field, value) in enumerate(sorted(row.items())):
+        if i:
+            yield ","
+        yield encode(field) + ":"
+        if isinstance(value, StoredExpression):
+            yield value.payload
+        elif field == "ruleExprs":
+            yield "["
+            for j, dag in enumerate(value):
+                if j:
+                    yield ","
+                yield dag.payload if isinstance(dag, StoredExpression) else encode(dag)
+            yield "]"
+        else:
+            yield encode(value)
+    yield "}"
+
+
 def snapshot_digest(source_key, tool_key, modules, rows, binding=None):
     """Hash the existing canonical list encoding without a snapshot-sized string."""
     h = hashlib.sha256()
@@ -320,7 +376,8 @@ def snapshot_digest(source_key, tool_key, modules, rows, binding=None):
     separator = b""
     for row in rows:
         h.update(separator)
-        h.update(encode(row).encode())
+        for part in encoded_row(row):
+            h.update(part.encode())
         separator = b","
     h.update(b"]")
     if binding is not None:
@@ -372,11 +429,12 @@ def ingest(path, modules, rows, *, source_key, tool_key, binding=None):
         db.executemany("INSERT INTO declaration(snapshot,name) VALUES (?,?)", ((key, n) for n in boundary))
         db.executemany("INSERT INTO reference VALUES (?,?,?)", (
             (key, r["name"], n) for r in rows for n in r["references"]))
+        interned = {}
         for row in rows:
             if "typeExpr" in row:
-                store_expression(db, key, row["name"], "type", row["typeExpr"])
+                store_expression(db, key, row["name"], "type", row["typeExpr"], interned=interned)
                 if row["valueExpr"] is not None:
-                    store_expression(db, key, row["name"], "value", row["valueExpr"])
+                    store_expression(db, key, row["name"], "value", row["valueExpr"], interned=interned)
             if "kernelMetadata" in row:
                 metadata = dict(row["kernelMetadata"])
                 if "compilerMetadata" in row:
@@ -385,7 +443,7 @@ def ingest(path, modules, rows, *, source_key, tool_key, binding=None):
                            (key, row["name"], encode(metadata)))
                 for i, dag in enumerate(row["ruleExprs"]):
                     db.execute("INSERT INTO recursor_rule_expression VALUES (?,?,?,?)",
-                               (key, row["name"], i, intern_expression(db, dag)))
+                               (key, row["name"], i, intern_expression(db, dag, interned=interned)))
     return key
 
 

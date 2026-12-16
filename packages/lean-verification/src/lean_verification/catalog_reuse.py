@@ -1,23 +1,52 @@
 """Reuse observations, never qualification evidence, from an append-only catalog."""
 from contextlib import closing
 from itertools import groupby
+import hashlib
 import json
+import re
 from pathlib import Path
 import sqlite3
 
-from .declaration_store import snapshot_digest, validate_binding
+from .declaration_store import StoredExpression, snapshot_digest, validate_binding
 
 
-def bound_rows(db, key):
-    """Reconstruct canonical bound observations one declaration at a time."""
+def check_expression_identity(identity, payload):
+    if hashlib.sha256(payload.encode()).hexdigest() != identity:
+        raise ValueError("Stored expression identity mismatch: " + str(identity))
+
+
+def stored_expression(identity, payload, verified):
+    if not isinstance(identity, str) or not isinstance(payload, str):
+        raise ValueError("Missing stored expression payload")
+    if identity not in verified:
+        # The suffix belongs to the existing sorted-key, canonical DAG encoding.
+        # The historical snapshot digest also covers the entire raw payload.
+        marker = ',"universeArity":'
+        offset = payload.rfind(marker)
+        suffix = payload[offset + len(marker):] if offset >= 0 else ""
+        if (not payload.startswith('{"nodes":[')
+                or not re.fullmatch(r'(0|[1-9][0-9]*)\}', suffix)):
+            raise ValueError("Malformed stored expression payload")
+        check_expression_identity(identity, payload)
+        verified[identity] = int(suffix[:-1])
+    return StoredExpression(identity, payload, verified[identity])
+
+
+def bound_rows(db, key, *, verified=None):
+    """Reconstruct rows from canonical stored text without decoding DAGs.
+
+    The caller pins a SQLite read transaction, so each expression identity
+    need only be checked once within that transaction.
+    """
+    verified = {} if verified is None else verified
     refs = iter(groupby(db.execute("SELECT source,target FROM reference WHERE snapshot=? "
                                   "ORDER BY source,target", (key,)), key=lambda row: row[0]))
-    rules = iter(groupby(db.execute("""SELECT r.name,r.rule_index,e.dag
+    rules = iter(groupby(db.execute("""SELECT r.name,r.rule_index,r.expression,e.dag
         FROM recursor_rule_expression r LEFT JOIN expression e ON e.id=r.expression
         WHERE r.snapshot=? ORDER BY r.name,r.rule_index""", (key,)), key=lambda row: row[0]))
     ref_group, rule_group = next(refs, None), next(rules, None)
-    for name, module, kind, typ, private, t, v, metadata in db.execute("""
-        SELECT d.name,d.module,d.kind,d.type,d.private,te.dag,ve.dag,m.payload
+    for name, module, kind, typ, private, ti, t, vi, v, metadata in db.execute("""
+        SELECT d.name,d.module,d.kind,d.type,d.private,t.expression,te.dag,v.expression,ve.dag,m.payload
         FROM local_declaration d
         LEFT JOIN declaration_expression t ON t.snapshot=d.snapshot AND t.name=d.name AND t.role='type'
         LEFT JOIN declaration_expression v ON v.snapshot=d.snapshot AND v.name=d.name AND v.role='value'
@@ -25,7 +54,7 @@ def bound_rows(db, key):
         LEFT JOIN expression ve ON ve.id=v.expression
         LEFT JOIN declaration_metadata m ON m.snapshot=d.snapshot AND m.name=d.name
         WHERE d.snapshot=? ORDER BY d.name""", (key,)):
-        if t is None or metadata is None:
+        if ti is None or t is None or metadata is None:
             raise ValueError("Incomplete bound catalog observation")
         fields = json.loads(metadata)
         compiler = fields.pop("compiler", None)
@@ -36,26 +65,33 @@ def bound_rows(db, key):
             references = [r[1] for r in ref_group[1]]
             ref_group = next(refs, None)
         if rule_group is not None and rule_group[0] == name:
-            for _, index, dag in rule_group[1]:
+            for _, index, identity, dag in rule_group[1]:
                 if index != len(rule_exprs) or dag is None:
                     raise ValueError("Incomplete bound recursor observation")
-                rule_exprs.append(json.loads(dag))
+                rule_exprs.append(stored_expression(identity, dag, verified))
             rule_group = next(rules, None)
         if len(rule_exprs) != len(fields.get("rules", [])):
             raise ValueError("Incomplete bound recursor observation")
         yield dict(name=name, module=module, kind=kind, type=typ, privateName=bool(private),
-                   references=references, typeExpr=json.loads(t), valueExpr=None if v is None else json.loads(v),
+                   references=references, typeExpr=stored_expression(ti, t, verified),
+                   valueExpr=None if vi is None else stored_expression(vi, v, verified),
                    kernelMetadata=fields, compilerMetadata=compiler, ruleExprs=rule_exprs)
     if ref_group is not None or rule_group is not None:
         raise ValueError("Unexpected catalog reference or recursor owner")
 
 
-def verify_snapshot(db, key, source, tool, modules, binding, *, retain=()):
+def verify_snapshot(db, key, source, tool, modules, binding, *, retain=(), verified=None, payloads=None):
     """Hash the historical rows once; retain only selected intrinsic observations."""
     retained = {module: {} for module in retain}
+    payloads = {} if payloads is None else payloads
+    def share(dag):
+        return None if dag is None else payloads.setdefault(dag.identity, dag)
     def rows():
-        for row in bound_rows(db, key):
+        for row in bound_rows(db, key, verified=verified):
             if row["module"] in retained:
+                # Only the retained subset holds payloads beyond this row.
+                row = dict(row, typeExpr=share(row["typeExpr"]), valueExpr=share(row["valueExpr"]),
+                           ruleExprs=[share(dag) for dag in row["ruleExprs"]])
                 retained[row["module"]][row["name"]] = row
             yield row
     if snapshot_digest(source, tool, modules, rows(), binding) != key:
@@ -135,6 +171,7 @@ def lookup(path, *, source, tool, context, objects):
             FROM snapshot s JOIN snapshot_binding b ON b.snapshot=s.id
             WHERE s.tool_key=?"""
         scope = set(context["module_keys"])
+        verified = {}
         def candidate(key, raw):
             binding = json.loads(raw)
             if "lowered_ir" not in binding:
@@ -148,10 +185,11 @@ def lookup(path, *, source, tool, context, objects):
             modules, binding = candidate(key, raw)
             if (binding is not None and {k: v for k, v in binding.items() if k not in {"lowered_ir", "expression_modules"}} == context
                     and set(matching_ir(binding, context, objects, scope)) == scope):
-                verify_snapshot(db, key, source, tool, modules, binding)
+                verify_snapshot(db, key, source, tool, modules, binding, verified=verified)
                 return key, binding, {}, {}
         missing, reused, expressions = set(scope), {}, {}
         missing_expressions = set(scope)
+        payloads = {}
         for key, previous_source, raw in db.execute(query + " ORDER BY s.rowid DESC", (tool,)):
             modules, binding = candidate(key, raw)
             if binding is None:
@@ -161,7 +199,7 @@ def lookup(path, *, source, tool, context, objects):
             if not available and not reusable:
                 continue
             expressions.update(verify_snapshot(db, key, previous_source, tool, modules, binding,
-                                               retain=reusable))
+                                               retain=reusable, verified=verified, payloads=payloads))
             reused.update(available)
             missing.difference_update(available)
             missing_expressions.difference_update(reusable)

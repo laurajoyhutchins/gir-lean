@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 
 from lean_verification.catalog_analysis import compare, dependency_identities, snapshot
 from lean_verification.catalog_binding import observe_replay_catalog
-from lean_verification.declaration_store import encode, ingest, snapshot_digest, COMPILER_FIELDS, COMPILER_FLAGS
+from lean_verification.declaration_store import encode, encoded_row, ingest, snapshot_digest, StoredExpression, COMPILER_FIELDS, COMPILER_FLAGS
 from lean_verification.replay_cache import digest, file_hash
 
 
@@ -125,7 +125,12 @@ class CatalogBindingTests(unittest.TestCase):
                                             ir_modules=[], expression_modules=["M.N"])
             self.assertEqual(partial.metrics["mode"], "partial-expression-reuse")
             self.assertEqual(partial.metrics["expression_declarations_reused"], 3)
-            self.assertEqual(partial.rows, new_rows)
+            self.assertEqual(["".join(encoded_row(r)) for r in partial.rows],
+                             [encode(r) for r in new_rows])
+            self.assertTrue(all(isinstance(r["typeExpr"], StoredExpression) for r in partial.rows))
+            self.assertIs(partial.rows[0]["typeExpr"], partial.rows[1]["valueExpr"])
+            second = partial.publish(path, ["M.N"], source_key="edited", tool_key="t")
+            self.assertEqual(second, snapshot_digest("edited", "t", ["M.N"], new_rows, partial.binding))
             self.assertEqual(partial.rows[0]["compilerMetadata"]["inline"], "inline")
             self.assertEqual(partial.binding["lowered_ir"], first.binding["lowered_ir"])
         with patch("lean_verification.inspection.collect", return_value=new_rows + [dict(self.scope, intrinsicModules=[])]) as collect:
@@ -146,6 +151,52 @@ class CatalogBindingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "identity mismatch"):
                 self.capture(reuse_at=path, source_key="s", tool_key="t")
             collect.assert_not_called()
+
+    def test_stored_dags_are_verified_once_without_decoding(self):
+        from lean_verification import catalog_reuse
+        from lean_verification.declaration_store import encode, intern_expression
+        import json
+        # Include escaping, a non-ASCII name, and a recursor RHS to exercise
+        # every location in which a raw canonical DAG enters a row.
+        dag = {"universeArity": 0, "root": 0, "nodes": [["str", 'a"\\é']]}
+        rec = row("R")
+        rec.update(kind="recursor", typeExpr=dag, valueExpr=None, ruleExprs=[dag])
+        rec["kernelMetadata"] = dict(name=["str", ["anonymous"], "R"], universeArity=0,
+            reducibility="[semireducible]", all=[], numParams=0, numIndices=0,
+            numMotives=1, numMinors=1, k=False, isUnsafe=False,
+            rules=[{"ctor": ["str", ["anonymous"], "Ctor"], "nfields": 0}])
+        path = self.root / "catalog.sqlite"
+        with patch("lean_verification.inspection.collect", return_value=self.records + [rec]):
+            first = self.capture()
+            key = first.publish(path, ["M.N"], source_key="s", tool_key="t")
+        real_loads = json.loads
+        def no_dag_decode(text, *args, **kwargs):
+            self.assertFalse(isinstance(text, str) and text.startswith('{"nodes":['))
+            return real_loads(text, *args, **kwargs)
+        with closing(sqlite3.connect(path)) as db:
+            db.execute("BEGIN")
+            verified, payloads = {}, {}
+            with patch.object(catalog_reuse, "check_expression_identity", wraps=catalog_reuse.check_expression_identity) as check, \
+                 patch.object(catalog_reuse.json, "loads", side_effect=no_dag_decode):
+                cached = catalog_reuse.verify_snapshot(db, key, "s", "t", ["M.N"], first.binding,
+                    retain=["M.N"], verified=verified, payloads=payloads)
+                catalog_reuse.verify_snapshot(db, key, "s", "t", ["M.N"], first.binding,
+                                              verified=verified)
+                self.assertEqual(check.call_count, 2)
+            stored = cached["M.N"]["R"]
+            self.assertIs(stored["typeExpr"], stored["ruleExprs"][0])
+            self.assertEqual("".join(encoded_row(stored)), encode(rec))
+            self.assertEqual(len(payloads), 2)
+            # The existing expression ID must point to the exact stored bytes.
+            db.rollback()
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("UPDATE expression SET dag=? WHERE id=?",
+                       (encode(dict(dag, nodes=[["nat", 9]])), stored["typeExpr"].identity))
+            with self.assertRaisesRegex(ValueError, "identity collision"):
+                intern_expression(db, stored["typeExpr"])
+        with closing(sqlite3.connect(path)) as db:
+            with self.assertRaisesRegex(ValueError, "Stored expression identity mismatch"):
+                catalog_reuse.verify_snapshot(db, key, "s", "t", ["M.N"], first.binding)
 
     def test_expression_provenance_requires_complete_object_identity(self):
         from lean_verification.catalog_reuse import matching_expressions
