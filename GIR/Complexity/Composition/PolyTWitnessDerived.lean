@@ -5,6 +5,8 @@ Derived from the existing ToTuring list and unary closures.
 -/
 import GIR.Complexity.Composition.PolyTWitnessListIndex
 import Lean.Elab.Tactic
+import Lean.Meta.Check
+import Lean.Util.FoldConsts
 
 namespace Groundwork.PolyTWitness
 variable {α β γ ε : Type} [Enc α] [Enc β] [Enc γ] [Enc ε]
@@ -135,17 +137,89 @@ curried function. Unsupported operations fail immediately. -/
 namespace GIR.NumberedCompiler
 open Lean Meta Elab Tactic
 
+/-- Index named functions by the result types of existing certificates.
+No attributes, declaration naming conventions, or maintained lists are needed.
+Only public, safe, computable definitions are eligible. -/
+private abbrev WitnessIndex := Std.HashMap Name (Array Name)
+
+private def resultType : Expr → Expr
+  | .forallE _ _ b _ => resultType b
+  | e => e
+
+private def discoverWitnesses : MetaM WitnessIndex := do
+  let env ← getEnv
+  return env.constants.fold (fun acc n c =>
+    let t := resultType c.type
+    if t.getAppFn.isConstOf `Groundwork.PolyTWitness &&
+        !isPrivateName n && !c.isUnsafe && !c.isPartial &&
+        !Lean.isNoncomputable env n then
+      match c, t.getAppArgs.back!.eta.getAppFn with
+      | .defnInfo _, .const head _ => acc.insert head ((acc.getD head #[]).push n)
+      | _, _ => acc
+    else acc) ({} : WitnessIndex)
+
+/-- Instantiate a candidate in an isolated metavariable scope. Infer
+parameters from the complete witness type, synthesize remaining instance
+arguments, and reject any unresolved data, proof or universe parameter. -/
+private def instantiateWitness (n : Name) (f expected : Expr) : MetaM (Option Expr) :=
+  withNewMCtxDepth do
+    let w ← mkConstWithFreshMVarLevels n
+    let (args, bis, t) ← forallMetaTelescope (← inferType w)
+    -- Unification may infer parameters from the function and its encodings.
+    unless ← withReducible (isDefEq t expected) do return none
+    for a in args, bi in bis do
+      if bi.isInstImplicit && !(← a.mvarId!.isAssigned) then
+        let ty ← instantiateMVars (← inferType a)
+        let some inst ← synthInstance? ty | return none
+        unless ← isDefEq a inst do return none
+    let w ← instantiateMVars (mkAppN w args)
+    if w.hasMVar then return none
+    let t ← instantiateMVars (← inferType w)
+    -- Do not turn definitional equality into an unrestricted search over
+    -- other functions; retain the same named, eta-contracted expression.
+    unless t.getAppArgs.back!.eta == f.eta do return none
+    unless ← isDefEq t expected do return none
+    return some w
+
+/-- Prefer a local certificate. Multiple global aliases are accepted only
+if the instantiated data-valued witnesses are definitionally equal. -/
+private def findWitness (index : WitnessIndex) (f : Expr) : MetaM (Option Expr) := do
+  for d in ← getLCtx do
+    unless d.isImplementationDetail do
+      let t ← whnf (← instantiateMVars d.type)
+      if t.getAppFn.isConstOf `Groundwork.PolyTWitness then
+        if ← withNewMCtxDepth (withReducible (isDefEq t.getAppArgs.back! f)) then
+          return some d.toExpr
+  let .const head _ := f.eta.getAppFn | return none
+  let ns := index.getD head #[]
+  if ns.isEmpty then return none
+  let some expected ← observing? (mkAppM `Groundwork.PolyTWitness #[f]) | return none
+  let mut found := #[]
+  for n in ns.qsort Name.lt do
+    if let some w ← instantiateWitness n f expected then
+      found := found.push w
+  match found.size with
+  | 0 => return none
+  | 1 => return some found[0]!
+  | _ =>
+    let first := found[0]!
+    for w in found do
+      unless ← withNewMCtxDepth (isDefEq first w) do
+        throwError "numbered compiler: ambiguous witnesses for {f}; supply an explicit local certificate"
+    return some first
+
 private def witnessName (s : String) : Name :=
   Name.str `Groundwork.PolyTWitness s
 
 private def applyNamed (n : Name) (named : List (Name × Expr))
-    (args : Array Expr) : MetaM Expr := do
+    (args : Array Expr) (stopBefore : Option Name := none) : MetaM Expr := do
   let ci ← getConstInfo n
   let opts ← forallTelescope ci.type fun bs _ => do
     let mut opts := #[]
     let mut j := 0
     for b in bs do
       let d ← b.fvarId!.getDecl
+      if stopBefore == some d.userName then break
       if let some e := named.lookup d.userName then
         opts := opts.push (some e)
       else if d.binderInfo.isExplicit && j < args.size then
@@ -163,12 +237,29 @@ private def lastArgs (e : Expr) (n : Nat) : Array Expr :=
 
 private def decision (p : Expr) : MetaM Expr := mkAppM ``Decidable.decide #[p]
 
-private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
+/-- Select a local data-valued growth certificate by its complete type.
+Neither missing nor competing resource bounds are silently guessed. -/
+private def completeFold (partials : Array Expr) : MetaM Expr := do
+  let mut candidates := #[]
+  for partialApp in partials do
+    let .forallE _ expected _ _ ← whnf (← inferType partialApp)
+      | throwError "numbered compiler: malformed fold rule"
+    for d in ← getLCtx do
+      unless d.isImplementationDetail do
+        if d.type.consumeMData.getAppFn.isConstOf `Groundwork.PolyTWitness.Bound then
+          if ← withNewMCtxDepth (isDefEq d.type expected) then
+            candidates := candidates.push (mkApp partialApp d.toExpr)
+  match candidates.size with
+  | 0 => throwError "numbered compiler: fold requires a local polynomial growth certificate (Bound)"
+  | 1 => return candidates[0]!
+  | _ => throwError "numbered compiler: ambiguous fold growth certificates; retain only the intended Bound"
+
+private partial def build (registered : WitnessIndex) (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
   if fuel == 0 then throwError "numbered compiler: expression too deep"
   let body ← instantiateMVars body
-  let body := body.headBeta
+  let body := body.headBeta.consumeMData
   let A ← inferType x
-  let recu := fun e => build x e (fuel-1)
+  let recu := fun e => build registered x e (fuel-1)
   let call := fun n (es : Array Expr) => do
     mkAppM (witnessName n) (← es.mapM recu)
   let unary := fun n => call n (lastArgs body 1)
@@ -181,14 +272,16 @@ private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
     return ← applyNamed (witnessName "id'") [(`α,A)] #[]
   if !body.containsFVar x.fvarId! then
     return ← applyNamed (witnessName "const") [(`α,A),(`β,B)] #[body]
-  -- Reuse exact local certificates without guessing a composition.
+  -- Reuse exact certificates, then factor an application into the
+  -- already-certified outer function and a recursively compiled argument.
+  -- In particular, do not unfold the outer function just to rediscover
+  -- its machine, label codes and resource certificate.
   let f ← mkLambdaFVars #[x] body
-  for d in ← getLCtx do
-    if d.isImplementationDetail || d.fvarId == x.fvarId! then continue
-    let t ← whnf (← instantiateMVars d.type)
-    if t.getAppFn.isConstOf `Groundwork.PolyTWitness then
-      if ← withReducible (isDefEq t.getAppArgs.back! f) then
-        return d.toExpr
+  if let some w ← findWitness registered f then return w
+  if let .app fn arg := body then
+    if !fn.containsFVar x.fvarId! then
+      if let some w ← findWitness registered fn then
+        return ← mkAppM (witnessName "comp") #[w, ← recu arg]
   let callback := fun n (cb l : Expr) => do
     let cbTy ← whnf (← inferType cb)
     let .forallE _ C _ _ := cbTy | throwError "expected callback, got {cb}"
@@ -196,7 +289,7 @@ private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
     let w ← withLocalDeclD `p pair fun p => do
       let a ← mkAppM `Prod.fst #[p]
       let b ← mkAppM `Prod.snd #[p]
-      build p ((mkApp cb b).headBeta.replaceFVar x a) (fuel-1)
+      build registered p ((mkApp cb b).headBeta.replaceFVar x a) (fuel-1)
     applyNamed (witnessName n) [(`f, ← mkLambdaFVars #[x] cb)] #[w, ← recu l]
   let cbLast := fun n => do
     let a := lastArgs body 2
@@ -247,6 +340,20 @@ private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
       | `Sum.inr =>
         let tys := B.getAppArgs
         applyNamed (witnessName "inr'") [(`β,tys[0]!)] #[← recu body.getAppArgs.back!]
+      | `Sum.elim =>
+        let args := lastArgs body 3
+        let f := args[0]!
+        let g := args[1]!
+        let s := args[2]!
+        if f.containsFVar x.fvarId! || g.containsFVar x.fvarId! then
+          throwError "numbered compiler: sum branches capture the input"
+        let branch := fun fn => do
+          let .forallE _ T _ _ ← whnf (← inferType fn)
+            | throwError "numbered compiler: expected unary sum branch"
+          withLocalDeclD `branch T fun z => build registered z (mkApp fn z) (fuel-1)
+        let w ← mkAppM (witnessName "sumCore") #[← branch f, ← branch g]
+        if s == x then return w
+        mkAppM (witnessName "comp") #[w, ← recu s]
       | `List.cons => binary "cons'"
       | `HAdd.hAdd | `Nat.add | `Int.add => binary (if B.isConstOf `Int then "addZ" else "add")
       | `HSub.hSub | `Nat.sub | `Int.sub => binary (if B.isConstOf `Int then "subZ" else "sub")
@@ -292,6 +399,29 @@ private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
         let p := a[1]!
         applyNamed (witnessName "ite'") [(`c,← mkLambdaFVars #[x] p)]
           #[← recu (← decision p), ← recu a[3]!, ← recu a[4]!]
+      | `List.foldl | `List.foldr =>
+        let left := body.getAppFn.isConstOf `List.foldl
+        let args := body.getAppArgs
+        unless args.size == 5 do throwError "numbered compiler: expected a fully applied list fold"
+        let cb := args[2]!
+        let init := args[3]!
+        let l := args[4]!
+        let C ← inferType init
+        let lt ← whnf (← inferType l)
+        unless lt.isAppOfArity `List 1 do throwError "numbered compiler: expected list fold"
+        let E := lt.getAppArgs[0]!
+        let P ← mkAppM `Prod #[A, ← mkAppM `Prod (if left then #[C,E] else #[E,C])]
+        let w ← withLocalDeclD `p P fun p => do
+          let a ← mkAppM `Prod.fst #[p]
+          let rest ← mkAppM `Prod.snd #[p]
+          let b ← mkAppM `Prod.fst #[rest]
+          let c ← mkAppM `Prod.snd #[rest]
+          build registered p ((mkApp2 cb b c).headBeta.replaceFVar x a) (fuel-1)
+        let named := [(`g, ← mkLambdaFVars #[x] cb)]
+        let ws := #[← recu l, ← recu init, w]
+        let p ← applyNamed (witnessName (if left then "foldlBound" else "foldrBound")) named ws (some `b)
+        let q ← applyNamed (witnessName (if left then "foldlAddBound" else "foldrAddBound")) named ws (some `b)
+        completeFold #[p,q]
       | `List.length => unary "length"
       | `List.sum => unary "sum"
       | `List.headD => binary "headD"
@@ -342,15 +472,137 @@ private partial def build (x body : Expr) (fuel : Nat := 64) : MetaM Expr := do
         else throwError "numbered compiler: unsupported operation {n} in {body}"
     | _ => throwError "numbered compiler: unsupported expression {body}"
 
-elab "numbered_fun" : tactic => liftMetaTactic fun g => g.withContext do
-  let t ← whnf (← instantiateMVars (← g.getType))
+/-- Expose a concrete machine's operation without unfolding the named
+function it uses. Follow structure updates that preserve an earlier field. -/
+private def machineFunction (f : Expr) : MetaM Expr := do
+  let mut f := f.consumeMData
+  for _ in [:32] do
+    if f.getAppFn.isConstOf `Groundwork.Stepped.init ||
+        f.getAppFn.isConstOf `Groundwork.Stepped.step ||
+        f.getAppFn.isConstOf `Groundwork.Stepped.out then
+      let m ← whnf f.getAppArgs.back!
+      if m.getAppFn.isConstOf `Groundwork.Stepped.mk then
+        let args := m.getAppArgs
+        let offset := if f.getAppFn.isConstOf `Groundwork.Stepped.init then 3
+          else if f.getAppFn.isConstOf `Groundwork.Stepped.step then 2 else 1
+        f := args[args.size-offset]!.consumeMData
+      else return f
+    else return f
+  throwError "numbered compiler: machine projection too deep"
+
+/-- The normal tactic and migration audit use the same function synthesis. -/
+private def synthesizeFunction (index : WitnessIndex) (t : Expr) : MetaM Expr := do
+  let t ← whnf t
   unless t.getAppFn.isConstOf `Groundwork.PolyTWitness do
-    throwError "numbered_fun expects a PolyTWitness goal"
-  let f := t.getAppArgs.back!
-  let ft ← whnf (← inferType f)
-  let .forallE _ A _ _ := ft | throwError "numbered_fun expects a unary function"
-  let w ← withLocalDeclD `x A fun x => build x (mkApp f x)
+    throwError "expected PolyTWitness goal"
+  let f ← machineFunction t.getAppArgs.back!
+  let .forallE _ A _ _ ← whnf (← inferType f) | throwError "expected unary function"
+  let w ← withLocalDeclD `x A fun x => build index x (mkApp f x)
+  unless ← isDefEq (← inferType w) t do throwError "synthesized witness type mismatch"
+  return ← instantiateMVars w
+
+/-- Share the certificate index across all three machine fields. -/
+private def synthesizeMachine (index : WitnessIndex) (t : Expr) : MetaM Expr := do
+  let t ← whnf t
+  unless t.isAppOfArity `Groundwork.IsPolyTWitness 5 do
+    throwError "expected IsPolyTWitness goal"
+  let a := t.getAppArgs
+  let M := a[4]!
+  let σ ← mkAppM `Groundwork.Stepped.σ #[M]
+  let sz ← mkAppM `Groundwork.Stepped.sz #[M]
+  let enc ← synthInstance (mkApp (mkConst `Groundwork.Enc) (← whnf σ))
+  let carried ← synthInstance (mkAppN (mkConst `Groundwork.Carried) #[← whnf σ, enc, ← whnf sz])
+  let init ← mkAppM `Groundwork.Stepped.init #[M]
+  let step ← mkAppM `Groundwork.Stepped.step #[M]
+  let out ← mkAppM `Groundwork.Stepped.out #[M]
+  let O ← mkAppM `Option #[a[1]!]
+  let outEnc ← synthInstance (mkApp (mkConst `Groundwork.Enc) O)
+  let W := mkConst `Groundwork.PolyTWitness
+  let i ← synthesizeFunction index (mkAppN W #[a[0]!, σ, a[2]!, enc, init])
+  let s ← synthesizeFunction index (mkAppN W #[σ, σ, enc, enc, step])
+  let o ← synthesizeFunction index (mkAppN W #[σ, O, enc, outEnc, out])
+  let parent ← mkAppOptM `Groundwork.SteppedWitness.mk
+    (#[some W] ++ a.map some ++ #[some enc, some carried, some i, some s, some o])
+  let w ← mkAppOptM `Groundwork.IsPolyTWitness.mk (a.map some ++ #[some parent])
+  unless ← isDefEq (← inferType w) t do throwError "synthesized machine type mismatch"
+  return ← instantiateMVars w
+
+elab "numbered_fun" : tactic => liftMetaTactic fun g => g.withContext do
+  let w ← synthesizeFunction (← discoverWitnesses) (← g.getType)
   g.assign w
   pure []
+
+elab "derive_machine" : tactic => liftMetaTactic fun g => g.withContext do
+  let w ← synthesizeMachine (← discoverWitnesses) (← g.getType)
+  g.assign w
+  pure []
+
+/-- Audit only: a candidate is built using witnesses directly referenced by
+its original declaration. Exclude all other global witnesses, notably the
+candidate itself and any later aliases. Check equality in the kernel. -/
+private def auditOne (index : WitnessIndex) (c : ConstantInfo) : MetaM String := do
+  let deps := c.getUsedConstantsAsSet
+  let restricted := index.fold (fun acc k ns =>
+    acc.insert k (ns.filter fun n => n != c.name && deps.contains n)) ({} : WitnessIndex)
+  forallTelescope c.type fun xs t => do
+    let old := mkAppN (mkConst c.name (c.levelParams.map Level.param)) xs
+    let new ← if t.getAppFn.isConstOf `Groundwork.IsPolyTWitness then
+      synthesizeMachine restricted t else synthesizeFunction restricted t
+    if new.hasMVar then throwError "unresolved metavariables"
+    -- Check new dependencies transitively, including implicit instances and
+    -- types. Reject any direct or indirect reference to the original.
+    let env ← getEnv
+    let mut seen : NameSet := {}
+    let mut pending := new.getUsedConstants.toList
+    while let n :: rest := pending do
+      pending := rest
+      if n == c.name then throwError "candidate depends on original declaration"
+      if !seen.contains n then
+        seen := seen.insert n
+        if !deps.contains n then
+          if let some ci := env.find? n then
+            for ref in ci.getUsedConstantsAsSet do
+              pending := ref :: pending
+    unless ← isDefEq old new do return "different"
+    let eq ← mkEq old new
+    let proof ← mkExpectedTypeHint (← mkEqRefl old) eq
+    checkWithKernel (← mkLambdaFVars xs proof)
+    return "equivalent"
+
+/-- Deterministic, paginated report; never rewrites source or asserts that an
+imported-environment experiment is a source-level migration qualification. -/
+elab "#audit_witnesses " ns:ident offset:num count:num : command => do
+  Elab.Command.liftTermElabM do
+    let env ← getEnv
+    let names := env.constants.fold (fun acc n c =>
+      let t := resultType c.type
+      if ns.getId.isPrefixOf n && !isPrivateName n && !c.isUnsafe && !c.isPartial &&
+          !Lean.isNoncomputable env n &&
+          (t.getAppFn.isConstOf `Groundwork.PolyTWitness ||
+            t.getAppFn.isConstOf `Groundwork.IsPolyTWitness) then
+        match c with | .defnInfo _ => acc.push n | _ => acc
+      else acc) (#[] : Array Name)
+    let names := names.qsort Name.lt
+    let index ← discoverWitnesses
+    for n in names.extract offset.getNat (offset.getNat + count.getNat) do
+      let c ← getConstInfo n
+      let (status, detail) ← Core.withCurrHeartbeats do
+        try return (← withNewMCtxDepth (auditOne index c), "")
+        catch e => return ("failed", ← e.toMessageData.toString)
+      let moduleName := (env.getModuleIdxFor? n).map fun idx => env.header.moduleNames[idx.toNat]!.toString
+      IO.println (Json.mkObj [("name", toJson n.toString), ("module", toJson moduleName),
+        ("status", toJson status), ("detail", toJson detail)]).compress
+    IO.println (Json.mkObj [("total", toJson names.size), ("offset", toJson offset.getNat), ("count", toJson count.getNat)]).compress
+
+/-- Targeted regression for the same migration audit used by the report. -/
+elab "#assert_witness_synthesis " n:ident expected:str : command => do
+  Elab.Command.liftTermElabM do
+    let c ← getConstInfo n.getId
+    let index ← discoverWitnesses
+    let (status, detail) ← Core.withCurrHeartbeats do
+      try return (← withNewMCtxDepth (auditOne index c), "")
+      catch e => return ("failed", ← e.toMessageData.toString)
+    unless status == expected.getString do
+      throwError "witness synthesis audit: expected {expected.getString}, got {status}: {detail}"
 
 end GIR.NumberedCompiler

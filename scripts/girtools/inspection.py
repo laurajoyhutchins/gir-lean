@@ -50,10 +50,10 @@ REQUIRED_ACCEPTANCE = {
 }
 
 
-def run(mode, imports, modules, roots=(), *, env=None, capture=False):
+def run(mode, imports, modules, roots=(), *, env=None, capture=False, source=None):
     with tempfile.TemporaryDirectory(prefix="gir-inspection-") as tmp:
         entry = Path(tmp) / "Inspect.lean"
-        entry.write_text(render(mode, imports, modules, roots))
+        entry.write_text(render(mode, imports, modules, roots) if source is None else source)
         command = lean_command(lake_env=env is None)
         started = time.monotonic()
         if capture:
@@ -143,3 +143,39 @@ def acceptance_inventory(project=None):
     modules = project.qualification_modules()
     order = topological_order(project.graph(modules))
     return run("acceptance", order, modules, ACCEPTANCE_ROOTS, capture=True)
+
+
+def witness_inventory(namespace, offset, count, heartbeats=None, project=None):
+    """Read-only, paginated synthesis audit over the compiled GIR environment."""
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9']*(?:\.[A-Za-z_][A-Za-z_0-9']*)*", namespace):
+        raise ValueError("Invalid Lean namespace")
+    if offset < 0 or count <= 0 or (heartbeats is not None and heartbeats <= 0):
+        raise ValueError("Expected nonnegative offset and positive count/heartbeat budget")
+    project = project or Project()
+    modules = {name: mod for name, mod in project.qualification_modules().items()
+               if mod.owner == "GIR"}
+    imports = sorted(modules)
+    source = "".join(f"import {name}\n" for name in imports)
+    source += "set_option warningAsError true\n"
+    if heartbeats is not None:
+        source += f"set_option maxHeartbeats {heartbeats}\n"
+    source += f"#audit_witnesses {namespace} {offset} {count}\n"
+    output = run("witnesses", imports, modules, capture=True, source=source)
+    rows = [json.loads(line) for line in output.splitlines() if line.strip()]
+    if not rows:
+        raise ValueError("Missing witness audit summary")
+    summary = rows.pop()
+    if (summary.get("offset") != offset or summary.get("count") != count or
+            not isinstance(summary.get("total"), int) or
+            len(rows) != max(0, min(count, summary["total"] - offset))):
+        raise ValueError("Incomplete witness audit page")
+    if any(not {"name", "module", "status", "detail"} <= row.keys() or
+           row["status"] not in {"equivalent", "different", "failed"} for row in rows):
+        raise ValueError("Malformed witness audit row")
+    if len({row["name"] for row in rows}) != len(rows):
+        raise ValueError("Duplicate witness audit names")
+    print(json.dumps({"inventory": "witness synthesis candidates",
+                      "namespace": namespace, **revision_metadata(),
+                      "modules_requested": imports, **summary}))
+    for row in rows:
+        print(json.dumps(row, ensure_ascii=False))

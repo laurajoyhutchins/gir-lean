@@ -108,19 +108,22 @@ def linearData (p : LinearInput) : TableData :=
 
 set_option maxHeartbeats 8000000 in
 def linearData_numbered : PolyTWitness linearData := by
+  let growth : PolyTWitness.Bound (fun t => ∀ (p : LinearInput) acc,
+      ∀ e ∈ p.2.2.2.2.2.2, len (linearUpdate p acc e) ≤ len acc + t (len p)) := by
+    refine ⟨fun n => n+len (1:Int), PBWitness.id'.add (PBWitness.const _), ?_⟩
+    intro p acc t ht
+    have hm := len_le_of_mem ht
+    have h := PolyTDenseConvolution.applyPair_len
+      (insertTarget p.1.1.1 p.1.1.2.1 p.1.1.2.2.2.1 t.2.2) t.2.1 1 acc
+    rcases p with ⟨⟨⟨c,a,w,ws,z⟩,keys,eta,asgn⟩,remote,edge,copy,mask,positive,ts⟩
+    rcases t with ⟨v,coef,degree⟩
+    simp only [len_pair] at hm h ⊢
+    change len (bif (degree.getD a 0 != 0) == remote && assigned (asgn,v) then
+      GIR.Algebra.DensePairUpdate.applyPair (insertTarget c a ws degree) coef 1 acc else acc) ≤ _
+    cases ((degree.getD a 0 != 0) == remote && assigned (asgn,v)) <;> simp only [Bool.cond_true,Bool.cond_false] <;> omega
+  let transition := linearUpdate_numbered
   unfold linearData
-  refine PolyTWitness.foldlAddBound (g := linearUpdate) (by numbered_fun) initialLinear_numbered linearUpdate_numbered
-    ⟨fun n => n+len (1:Int), PBWitness.id'.add (PBWitness.const _), ?_⟩
-  intro p acc t ht
-  have hm := len_le_of_mem ht
-  have h := PolyTDenseConvolution.applyPair_len
-    (insertTarget p.1.1.1 p.1.1.2.1 p.1.1.2.2.2.1 t.2.2) t.2.1 1 acc
-  rcases p with ⟨⟨⟨c,a,w,ws,z⟩,keys,eta,asgn⟩,remote,edge,copy,mask,positive,ts⟩
-  rcases t with ⟨v,coef,degree⟩
-  simp only [len_pair] at hm h ⊢
-  change len (bif (degree.getD a 0 != 0) == remote && assigned (asgn,v) then
-    GIR.Algebra.DensePairUpdate.applyPair (insertTarget c a ws degree) coef 1 acc else acc) ≤ _
-  cases ((degree.getD a 0 != 0) == remote && assigned (asgn,v)) <;> simp only [Bool.cond_true,Bool.cond_false] <;> omega
+  numbered_fun
 
 theorem linearData_poly : PolyT linearData := linearData_numbered.toPolyT
 
@@ -442,12 +445,14 @@ def unpackData_numbered : PolyTWitness unpackData := by
 def etaData (x : ContractInput) : Hints := unpackData (data x,x.1.1.1.2)
 def gammaData (x : ContractInput) : Hints := unpackData (data x,x.1.2)
 set_option maxHeartbeats 8000000 in
-def etaData_numbered : PolyTWitness etaData :=
-  PolyTWitness.comp (g := fun x : ContractInput => (data x,x.1.1.1.2)) unpackData_numbered (PolyTWitness.prodMk data_numbered PolyTWitness.id'.fst.fst.fst.snd)
+def etaData_numbered : PolyTWitness etaData := by
+  unfold etaData
+  numbered_fun
 
 set_option maxHeartbeats 8000000 in
-def gammaData_numbered : PolyTWitness gammaData :=
-  PolyTWitness.comp (g := fun x : ContractInput => (data x,x.1.2)) unpackData_numbered (PolyTWitness.prodMk data_numbered PolyTWitness.id'.fst.snd)
+def gammaData_numbered : PolyTWitness gammaData := by
+  unfold gammaData
+  numbered_fun
 
 set_option maxHeartbeats 400000 in
 private theorem etaData_eq (x : ContractInput) : etaData x = eta x := by
