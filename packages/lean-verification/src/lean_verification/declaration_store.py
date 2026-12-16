@@ -1,12 +1,13 @@
 """Advisory relational projection of the compiled Lean environment."""
 import hashlib
+from dataclasses import dataclass
 import json
 import re
 from pathlib import Path
 import sqlite3
 from contextlib import closing
 
-SCHEMA = """
+SNAPSHOT_SCHEMA = """
 CREATE TABLE IF NOT EXISTS snapshot (
   id TEXT PRIMARY KEY, source_key TEXT NOT NULL, tool_key TEXT NOT NULL
 );
@@ -14,6 +15,8 @@ CREATE TABLE IF NOT EXISTS module (
   snapshot TEXT NOT NULL REFERENCES snapshot(id), name TEXT NOT NULL,
   PRIMARY KEY(snapshot, name)
 );
+"""
+SCHEMA = SNAPSHOT_SCHEMA + """
 CREATE TABLE IF NOT EXISTS declaration (
   snapshot TEXT NOT NULL REFERENCES snapshot(id), name TEXT NOT NULL,
   module TEXT, kind TEXT, type TEXT, private INTEGER CHECK(private IN (0,1)),
@@ -32,10 +35,12 @@ CREATE INDEX IF NOT EXISTS declaration_module ON declaration(snapshot,module);
 CREATE VIEW IF NOT EXISTS local_declaration AS SELECT * FROM declaration WHERE module IS NOT NULL;
 CREATE VIEW IF NOT EXISTS external_boundary AS SELECT * FROM declaration WHERE module IS NULL;
 """
-EXPRESSION_SCHEMA = """
+EXPRESSION_OBJECT_SCHEMA = """
 CREATE TABLE expression (
   id TEXT PRIMARY KEY, dag TEXT NOT NULL UNIQUE
 );
+"""
+EXPRESSION_SCHEMA = EXPRESSION_OBJECT_SCHEMA + """
 CREATE TABLE declaration_expression (
   snapshot TEXT NOT NULL, name TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('type','value')),
   expression TEXT NOT NULL REFERENCES expression(id), PRIMARY KEY(snapshot,name,role),
@@ -82,7 +87,10 @@ def validate_binding(modules, binding):
     fields = {"method", "module_keys", "local_objects_sha256", "external_preparation",
               "external_root_keys", "axiom_obligation", "external_identity_mode",
               "compilation_key"}
-    if not isinstance(binding, dict) or set(binding) not in (fields, fields | {"lowered_ir"}):
+    optional = {"lowered_ir", "module_object_keys", "expression_modules"}
+    if (not isinstance(binding, dict) or not fields <= binding.keys()
+            or not binding.keys() <= fields | optional
+            or ("module_object_keys" in binding) != ("expression_modules" in binding)):
         raise ValueError("Malformed replay catalog binding")
     def key(value):
         return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
@@ -100,6 +108,14 @@ def validate_binding(modules, binding):
             or (binding["method"] == "source-replay" and binding["compilation_key"] is not None)):
         raise ValueError("Malformed replay catalog binding")
 
+    if "module_object_keys" in binding:
+        keys, eligible = binding["module_object_keys"], binding["expression_modules"]
+        if (not isinstance(keys, dict) or set(keys) != set(modules)
+                or not all(map(key, keys.values())) or not isinstance(eligible, list)
+                or any(not isinstance(m, str) or m not in keys for m in eligible)
+                or eligible != sorted(set(eligible))):
+            raise ValueError("Malformed expression reuse provenance")
+
     if "lowered_ir" in binding:
         from .lowered_ir import validate_index
         validate_index(modules, binding["lowered_ir"])
@@ -108,7 +124,26 @@ def encode(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"))
 
 
+@dataclass(frozen=True, slots=True)
+class StoredExpression:
+    """Canonical payload read from a digest-checked historical snapshot.
+
+    Internal to catalog capture. Its content identity is checked while reading
+    the historical SQLite transaction; publication requires the exact existing
+    expression row, rather than accepting a new blob under this identity.
+    """
+    identity: str
+    payload: str
+    universe_arity: int
+
+
+def expression_arity(dag):
+    return dag.universe_arity if isinstance(dag, StoredExpression) else dag["universeArity"]
+
+
 def expression_payload(dag):
+    if isinstance(dag, StoredExpression):
+        return dag.payload
     if (not isinstance(dag, dict) or set(dag) != {"universeArity", "root", "nodes"}
             or type(dag["universeArity"]) is not int or dag["universeArity"] < 0
             or not isinstance(dag["nodes"], list) or not dag["nodes"]
@@ -118,18 +153,24 @@ def expression_payload(dag):
     return encode(dag)
 
 
-def intern_expression(db, dag):
+def intern_expression(db, dag, *, interned=None):
     payload = expression_payload(dag)
-    identity = hashlib.sha256(payload.encode()).hexdigest()
-    db.execute("INSERT INTO expression VALUES (?,?) ON CONFLICT(id) DO NOTHING", (identity, payload))
+    stored = isinstance(dag, StoredExpression)
+    identity = dag.identity if stored else hashlib.sha256(payload.encode()).hexdigest()
+    if interned is not None and identity in interned:
+        if interned[identity] != payload:
+            raise ValueError("Expression identity collision")
+        return identity
+    if not stored:
+        db.execute("INSERT INTO expression VALUES (?,?) ON CONFLICT(id) DO NOTHING", (identity, payload))
+    # Historical observations may only link to their already-verified payload.
+    # If the database was replaced or altered since capture, fail closed.
     if db.execute("SELECT dag FROM expression WHERE id=?", (identity,)).fetchone() != (payload,):
-        raise ValueError("Expression identity collision")
+        raise ValueError("Expression identity collision or missing stored expression")
+    if stored and interned is not None:
+        interned[identity] = payload
     return identity
 
-
-def store_expression(db, key, name, role, dag):
-    db.execute("INSERT INTO declaration_expression VALUES (?,?,?,?)",
-               (key, name, role, intern_expression(db, dag)))
 
 
 KINDS = {"axiom", "definition", "theorem", "opaque", "quotient", "inductive", "constructor", "recursor"}
@@ -176,7 +217,7 @@ def validate_metadata(row):
     if (not isinstance(m, dict) or m.keys() != COMMON_METADATA | METADATA_FIELDS[row["kind"]]
             or not isinstance(rules, list) or "typeExpr" not in row
             or not structural_name(m["name"]) or not natural(m["universeArity"])
-            or m["universeArity"] != row["typeExpr"]["universeArity"]
+            or m["universeArity"] != expression_arity(row["typeExpr"])
             or m["reducibility"] not in ("[reducible]", "[semireducible]", "[irreducible]",
                                          "[implicit_reducible]", "[instance_reducible]")):
         raise ValueError("Malformed kernel metadata")
@@ -208,7 +249,7 @@ def validate_metadata(row):
                 or not structural_name(descriptor["ctor"]) or not natural(descriptor["nfields"])):
             raise ValueError("Malformed recursor rule descriptor")
         expression_payload(dag)
-        if dag["universeArity"] != m["universeArity"]:
+        if expression_arity(dag) != m["universeArity"]:
             raise ValueError("Recursor rule universe arity mismatch")
 
 
@@ -302,6 +343,50 @@ def validate_catalog(modules, rows):
     return [dict(row, references=sorted(set(row["references"]))) for row in rows]
 
 
+def encoded_row(row):
+    """Use canonical stored DAG text directly, preserving the legacy row encoding."""
+    if not (isinstance(row.get("typeExpr"), StoredExpression)
+            or isinstance(row.get("valueExpr"), StoredExpression)
+            or any(isinstance(dag, StoredExpression) for dag in row.get("ruleExprs", []))):
+        yield encode(row)
+        return
+    yield "{"
+    for i, (field, value) in enumerate(sorted(row.items())):
+        if i:
+            yield ","
+        yield encode(field) + ":"
+        if isinstance(value, StoredExpression):
+            yield value.payload
+        elif field == "ruleExprs":
+            yield "["
+            for j, dag in enumerate(value):
+                if j:
+                    yield ","
+                yield dag.payload if isinstance(dag, StoredExpression) else encode(dag)
+            yield "]"
+        else:
+            yield encode(value)
+    yield "}"
+
+
+def snapshot_digest(source_key, tool_key, modules, rows, binding=None):
+    """Hash the existing canonical list encoding without a snapshot-sized string."""
+    h = hashlib.sha256()
+    h.update((encode([source_key, tool_key, modules])[:-1] + ",[").encode())
+    separator = b""
+    for row in rows:
+        h.update(separator)
+        for part in encoded_row(row):
+            h.update(part.encode())
+        separator = b","
+    h.update(b"]")
+    if binding is not None:
+        h.update(b",")
+        h.update(encode(binding).encode())
+    h.update(b"]")
+    return h.hexdigest()
+
+
 def ingest(path, modules, rows, *, source_key, tool_key, binding=None):
     """Append an immutable observed snapshot; source keys do not qualify .olean files."""
     modules = sorted(set(modules))
@@ -313,55 +398,22 @@ def ingest(path, modules, rows, *, source_key, tool_key, binding=None):
         validate_links(rows, binding["lowered_ir"])
     if binding is not None and any("typeExpr" not in row for row in rows):
         raise ValueError("Bound catalog requires expression observations")
-    subject = [source_key, tool_key, modules, rows]
-    if binding is not None:
-        subject.append(binding)
-    payload = encode(subject)
-    key = hashlib.sha256(payload.encode()).hexdigest()
+    key = snapshot_digest(source_key, tool_key, modules, rows, binding)
     boundary = sorted(({n for row in rows for n in row["references"]} |
                        {n for row in rows for n in compiler_references(row.get("compilerMetadata"))}) - names)
     path = Path(path)
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("PRAGMA foreign_keys=ON")
-        version = db.execute("PRAGMA user_version").fetchone()[0]
-        if version == 0:
-            if db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone():
-                raise ValueError("Not a declaration database")
-            db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + EXPRESSION_SCHEMA + BINDING_SCHEMA + METADATA_SCHEMA + "\nPRAGMA user_version=4; COMMIT;")
-        elif version == 1:
-            db.executescript("BEGIN IMMEDIATE;\n" + EXPRESSION_SCHEMA + BINDING_SCHEMA + METADATA_SCHEMA + "\nPRAGMA user_version=4; COMMIT;")
-        elif version == 2:
-            db.executescript("BEGIN IMMEDIATE;\n" + BINDING_SCHEMA + METADATA_SCHEMA + "\nPRAGMA user_version=4; COMMIT;")
-        elif version == 3:
-            db.executescript("BEGIN IMMEDIATE;\n" + METADATA_SCHEMA + "\nPRAGMA user_version=4; COMMIT;")
-        elif version != 4:
-            raise ValueError("Unsupported declaration database schema")
+        from .catalog_records import ensure_schema, publish_rows
         db.execute("BEGIN IMMEDIATE")
+        ensure_schema(db)
         if db.execute("SELECT 1 FROM snapshot WHERE id=?", (key,)).fetchone():
             return key
         db.execute("INSERT INTO snapshot VALUES (?,?,?)", (key, source_key, tool_key))
         if binding is not None:
             db.execute("INSERT INTO snapshot_binding VALUES (?,?)", (key, encode(binding)))
         db.executemany("INSERT INTO module VALUES (?,?)", ((key, m) for m in modules))
-        db.executemany("INSERT INTO declaration VALUES (?,?,?,?,?,?)", (
-            (key, r["name"], r["module"], r["kind"], r["type"], int(r["privateName"])) for r in rows))
-        db.executemany("INSERT INTO declaration(snapshot,name) VALUES (?,?)", ((key, n) for n in boundary))
-        db.executemany("INSERT INTO reference VALUES (?,?,?)", (
-            (key, r["name"], n) for r in rows for n in r["references"]))
-        for row in rows:
-            if "typeExpr" in row:
-                store_expression(db, key, row["name"], "type", row["typeExpr"])
-                if row["valueExpr"] is not None:
-                    store_expression(db, key, row["name"], "value", row["valueExpr"])
-            if "kernelMetadata" in row:
-                metadata = dict(row["kernelMetadata"])
-                if "compilerMetadata" in row:
-                    metadata["compiler"] = row["compilerMetadata"]
-                db.execute("INSERT INTO declaration_metadata VALUES (?,?,?)",
-                           (key, row["name"], encode(metadata)))
-                for i, dag in enumerate(row["ruleExprs"]):
-                    db.execute("INSERT INTO recursor_rule_expression VALUES (?,?,?,?)",
-                               (key, row["name"], i, intern_expression(db, dag)))
+        publish_rows(db, key, rows, boundary)
     return key
 
 

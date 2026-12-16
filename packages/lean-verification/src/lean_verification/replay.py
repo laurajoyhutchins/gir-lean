@@ -793,7 +793,9 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             catalog = observe_replay_catalog(root, out, modules, env, obligations=obligations,
                                              trace=trace, preparation=preparation, prepared=prepared,
                                              external_key=external_key, external_nodes=external_nodes,
-                                             compilation_key=compilation_key)
+                                             compilation_key=compilation_key,
+                                             reuse_at=None if args.fresh else args.catalog_out,
+                                             source_key=manifest.source_key, tool_key=manifest.tool_key)
             mark("declaration_catalog")
         manifest.validate_current()
         if args.qualify_compilation:
@@ -820,12 +822,10 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             print(f"Advisory telemetry unavailable: {exc}", flush=True)
         mark("validation_and_publication")
         if catalog is not None:
-            from .declaration_store import ingest
-            rows, binding = catalog
-            args.catalog_out.parent.mkdir(parents=True, exist_ok=True)
-            catalog_key = ingest(args.catalog_out, modules, rows, source_key=manifest.source_key,
-                                 tool_key=manifest.tool_key, binding=binding)
+            catalog_key = catalog.publish(args.catalog_out, modules, source_key=manifest.source_key,
+                                          tool_key=manifest.tool_key)
             print(f"Declaration catalog snapshot: {catalog_key}", flush=True)
+            print("Declaration catalog metrics: " + json.dumps(catalog.metrics, sort_keys=True), flush=True)
         if profile is not None:
             profile["evidence"]["verification"]["wall_seconds"] = dict(phase_seconds)
             profile["evidence"]["verification"]["total_wall_seconds"] = round(time.monotonic() - started, 6)

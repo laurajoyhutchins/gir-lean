@@ -264,10 +264,35 @@ lean-verify --root /path/to/project catalog --out /path/to/project/.lake/declara
 ```
 
 The command prints the observation's snapshot identifier. SQLite stores
-selected modules, declarations and direct references with foreign keys and
-a reverse-reference index. References outside the selected module scope
-are explicit boundary stubs. Repeated identical observations are idempotent;
-different observations are separate snapshots in the same database.
+selected modules, declarations and direct references. References outside the
+selected module scope are explicit boundary stubs. Repeated identical
+observations are idempotent; different observations are separate snapshots
+in the same database.
+
+Schema 5 content-addresses full declaration records (name, module, kind,
+printed type, visibility, kernel/compiler metadata, sorted direct references,
+expression IDs and ordered recursor rule IDs). A snapshot contains membership
+links to shared records, using an integer storage key for each unique record.
+The edge and expression-link tables belong to those records, not to snapshots.
+Record identity is separate from semantic equivalence; even a display-only
+edit can create a new record. The existing `declaration`, `reference`,
+`declaration_expression`, `declaration_metadata`, and `recursor_rule_expression`
+relations remain available as read-only views. Foreign keys enforce member
+ownership and record/expression links; the publication transaction checks that
+all reference targets belong to the snapshot. Reverse-reference and
+expression-user indexes operate on shared records. A record identity hit
+requires exact equality of all fields and links, not just the hash.
+
+Existing schemas 1–4 migrate on the next catalog insertion in a single
+transaction. Before removing legacy tables, migration checks that the old and
+new relational projections agree in both directions and checks foreign keys.
+A failed migration rolls back, including its schema version. Snapshot IDs,
+bindings, expression IDs, and absent historical observations remain unchanged.
+An exact read-only reuse can still read a schema-4 catalog without migration.
+Migration can temporarily increase file size; freed pages are reusable by
+SQLite. `VACUUM` is optional after closing other readers/writers if reclaiming
+physical disk space is desired. Allow sufficient disk space and back up
+important catalogs before migration.
 
 For example, inspect declarations and their direct dependents:
 
@@ -621,6 +646,73 @@ No new database schema, stored IR copy, or receipt authority is introduced.
 Targeted graph regressions: `PYTHONPATH=packages/lean-verification/src python scripts/test_lowered_ir.py`.
 The existing imported two-format IR fixture also checks propagation from
 one changed function through its caller and both boxed wrappers.
+
+### Incremental observation reuse
+
+The qualified replay transaction optionally publishes an advisory catalog
+with `--catalog-out PATH`. An incremental run first matches an existing
+snapshot by source and tool identity, complete checked module receipt
+keys, actual local object inventory, external preparation and axiom
+obligation, and compilation method/key. Exact matches reuse the prior
+snapshot without launching the Lean inspector. Historical observations
+are reconstructed in canonical declaration order and their existing
+snapshot digest is checked before reuse; publication rechecks the stored
+snapshot reference. No receipt, qualification mode, or database schema
+is added or weakened.
+
+When the transaction changes, the full environment is still observed for
+declaration names, ownership, type rendering, kernel metadata and compiler
+attributes. For modules with matching receipt keys and digests of their
+complete checked compiled artifact maps, reuse normalized type, value and
+recursor-rule DAGs and direct kernel references. This requires a unique
+stored origin for every declaration in the module in both the historical
+and current private import environments. Lean can merge duplicate theorem
+and axiom entries from separate modules; either ambiguous ownership or a
+missing stored origin disables expression reuse for the affected module.
+The inspector emits contextual rows and the host restores only the omitted
+intrinsic fields, checking declaration coverage, structural names, kinds,
+universe arities and value presence. Older snapshots without origin and
+artifact provenance cannot supply reused expressions. The new optional
+binding fields are covered by the existing snapshot digest; no schema
+migration or change to existing snapshot hashes is required.
+The stored lowered IR is narrower: with the pinned inspector/tool identity,
+matching module receipt key and matching native IR artifact bytes, reuse
+that module's symbol fingerprints and named-call index. Recompute its
+kernel declaration links using the newly observed rows. Only modules
+without a matching index are exported by the native IR observer. The
+historical snapshot digest must match for each contributing index. Fresh
+qualification always performs a fresh observation. These are advisory
+observations, not evidence of executable equivalence.
+
+The `Declaration catalog metrics:` log records the reuse mode, counts of
+fresh declarations and reused/observed IR modules, lookup and canonical
+hash validation, inspector wall time (including JSON decoding), observation
+validation, IR indexing, SQLite publication time and database file growth.
+Snapshot hashing preserves the original canonical hash encoding but feeds
+one declaration at a time rather than allocating a whole-snapshot string.
+Historical verification uses the canonical stored expression text directly,
+without decoding or re-encoding DAGs. Check each distinct linked expression
+ID against its payload once per pinned SQLite read transaction, then hash the
+complete snapshot using the original byte encoding. A noncanonical or
+corrupted stored payload fails verification. Retained declarations share one
+immutable stored payload per expression ID, rather than allocating copies of
+its expression tree. Publication links existing expression IDs and confirms
+their exact stored bytes once per reused ID in the write transaction; it does
+not insert historical DAGs or rehash them separately. Fresh expressions keep
+the ordinary validation and insertion path. Historical snapshot IDs are
+preserved across storage schema migrations. This does not make verification sublinear in total
+canonical snapshot bytes: the existing snapshot digest still covers each
+expression occurrence, and SQLite must read its payload. Partial reuse still
+refreshes contextual metadata for every declaration. GIR-scale time and
+memory improvement must be measured rather than inferred from the reduction
+in Python expression processing.
+
+The generic two-module qualification fixture checks cold and warm
+observations, one edited importer, reuse of the untouched module's IR even
+when its reducibility metadata changes, equality with an independent full
+observation, and cold compilation qualification. The binding fixture also
+checks legacy hash equality, tool invalidation and rejection of altered
+stored observations.
 
 ## Advisory consolidation discovery
 

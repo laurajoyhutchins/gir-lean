@@ -383,13 +383,40 @@ def auditLoweredIR (modules : Array Name) : CommandElabM Unit := do
     IO.println (Json.mkObj [("recordKind", toJson "ir-module"), ("module", toJson m.toString),
       ("symbolCount", toJson decls.size), ("isModule", toJson env.header.moduleData[idx.toNat]!.isModule)]).compress
 
+/-- A module is reusable only if every observed declaration has exactly one
+stored origin, in its reported owner. Lean may merge duplicate theorem and
+axiom entries from distinct imports, even when the owner's bytes are fixed. -/
+private def intrinsicExpressionModules (env : Environment) (modules names : Array Name) : Array Name := Id.run do
+  let selected : Std.HashSet Name := names.foldl (fun s n => s.insert n) {}
+  let mut unique : Std.HashSet Name := {}
+  let mut ambiguous : Std.HashSet Name := {}
+  let mut safe : Std.HashSet Name := modules.foldl (fun s n => s.insert n) {}
+  for i in [:env.header.moduleData.size] do
+    let m := env.header.moduleNames[i]!
+    for n in env.header.moduleData[i]!.constNames do
+      if safe.contains m && (!selected.contains n || owner env n != some m) then
+        safe := safe.erase m
+      if selected.contains n then
+        if unique.contains n || owner env n != some m then
+          ambiguous := ambiguous.insert n
+        unique := unique.insert n
+  for n in names do
+    unless unique.contains n && !ambiguous.contains n do
+      if let some m := owner env n then
+        safe := safe.erase m
+  return modules.filter safe.contains
+
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 4096 in
-def auditCatalog (modules : Array Name) (identities := false) (loweredIR := false) : CommandElabM Unit := do
+def auditCatalog (modules : Array Name) (identities := false) (loweredIR := false)
+    (observeOrigins := false) (reuseExpressions : Array Name := #[]) : CommandElabM Unit := do
   let env ← getEnv
   let names := catalog modules env
   if names.isEmpty then
     throwError "No first-party declarations found"
+  let intrinsic := if observeOrigins then intrinsicExpressionModules env modules names else #[]
+  let reused := intrinsic.filter reuseExpressions.contains
+  let reusedSet : Std.HashSet Name := reused.foldl (fun s n => s.insert n) {}
   for n in names.qsort Name.lt do
     let some c := env.find? n | throwError m!"Missing declaration: {n}"
     let some m := owner env n | throwError m!"Missing owner: {n}"
@@ -399,16 +426,23 @@ def auditCatalog (modules : Array Name) (identities := false) (loweredIR := fals
       ("name", toJson n.toString),
       ("kind", toJson (declarationKind c)),
       ("privateName", toJson (n.toString.startsWith "_private.")),
-      ("type", toJson typ.pretty),
-      ("references", toJson ((refs c).map Name.toString))]
+      ("type", toJson typ.pretty)]
+    let fields := if reusedSet.contains m then fields else
+      fields ++ [("references", toJson ((refs c).map Name.toString))]
     let fields := if identities then
-      let (arity, t, v) := normalizedExpressions c (c.value? true)
-      fields ++ [("typeExpr", expressionIdentity arity t),
-        ("valueExpr", (v.map (expressionIdentity arity)).getD Json.null),
-        ("kernelMetadata", kernelMetadata env c), ("ruleExprs", toJson (ruleExpressions c)),
+      let contextual := fields ++ [("kernelMetadata", kernelMetadata env c),
         ("compilerMetadata", compilerMetadata env n)]
+      if reusedSet.contains m then contextual ++ [("hasValue", toJson (c.value? true).isSome)] else
+        let (arity, t, v) := normalizedExpressions c (c.value? true)
+        contextual ++ [("typeExpr", expressionIdentity arity t),
+          ("valueExpr", (v.map (expressionIdentity arity)).getD Json.null),
+          ("ruleExprs", toJson (ruleExpressions c))]
     else fields
     IO.println (Json.mkObj fields).compress
+  if observeOrigins then
+    IO.println (Json.mkObj [("recordKind", toJson "expression-scope"),
+      ("intrinsicModules", toJson (intrinsic.map Name.toString)),
+      ("reusedModules", toJson (reused.map Name.toString))]).compress
   if loweredIR then auditLoweredIR modules
 
 /-! Schema 3 traverses external declarations as well as local declarations.
