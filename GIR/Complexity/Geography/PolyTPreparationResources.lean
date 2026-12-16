@@ -120,6 +120,11 @@ def preparationBudgetWitness {P D F : Nat → Nat}
   (((((hP.add PBWitness.id').add (PBWitness.const 1)).add (hD.comp hP)).add
     (hF.comp (hP.add PBWitness.id'))).add (PBWitness.const 1))
 
+private theorem preparationBudgetEnvelope_finish_le (P D F : Nat → Nat) (n : Nat) :
+    F (P n+n)+1 ≤ preparationBudgetEnvelope P D F n := by
+  unfold preparationBudgetEnvelope
+  omega
+
 theorem preparationBudget_bound (P D F : Nat → Nat)
     (mP : Monotone P) (mD : Monotone D) (mF : Monotone F)
     (bP : ∀ x : Input, size (parameters x) ≤ P (size x))
@@ -156,13 +161,16 @@ theorem preparationBudget_bound (P D F : Nat → Nat)
         unfold expected scheduledPrepared scheduledCap
         simp [hd,k,p,parameters,cutoff]
       rw [← he]
+      have hkeys : size (hintKeys (width x.1) (cutoff x.1)) ≤ n :=
+        (keys_size x.1).trans hk
+      have hp' : size p ≤ P n := hp
       have hs : size (p,hintKeys (width x.1) (cutoff x.1)) ≤ P n+n := by
         rw [size_prod]
-        change size p + size (hintKeys (width x.1) (cutoff x.1)) ≤ P n+n
-        exact Nat.add_le_add hp ((keys_size x.1).trans hk)
-      have hb := (bF _).trans (mF hs)
-      change size (finish (p,hintKeys (width x.1) (cutoff x.1)))+1 ≤ P n+n+1+D (P n)+F (P n+n)+1
-      omega
+        exact Nat.add_le_add hp' hkeys
+      have hb : size (finish (p,hintKeys (width x.1) (cutoff x.1))) ≤ F (P n+n) :=
+        (bF (p,hintKeys (width x.1) (cutoff x.1))).trans (mF hs)
+      exact (Nat.add_le_add_right hb 1).trans
+        (preparationBudgetEnvelope_finish_le P D F n)
 
 theorem preparationBudget_polynomial : ∃ B : Nat → Nat, PB B ∧ ∀ x : Input,
     budget x ≤ B (size x + 2^(PolyTHintKeys.keyExponent x.1.length)) := by
