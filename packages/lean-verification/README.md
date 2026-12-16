@@ -264,10 +264,35 @@ lean-verify --root /path/to/project catalog --out /path/to/project/.lake/declara
 ```
 
 The command prints the observation's snapshot identifier. SQLite stores
-selected modules, declarations and direct references with foreign keys and
-a reverse-reference index. References outside the selected module scope
-are explicit boundary stubs. Repeated identical observations are idempotent;
-different observations are separate snapshots in the same database.
+selected modules, declarations and direct references. References outside the
+selected module scope are explicit boundary stubs. Repeated identical
+observations are idempotent; different observations are separate snapshots
+in the same database.
+
+Schema 5 content-addresses full declaration records (name, module, kind,
+printed type, visibility, kernel/compiler metadata, sorted direct references,
+expression IDs and ordered recursor rule IDs). A snapshot contains membership
+links to shared records, using an integer storage key for each unique record.
+The edge and expression-link tables belong to those records, not to snapshots.
+Record identity is separate from semantic equivalence; even a display-only
+edit can create a new record. The existing `declaration`, `reference`,
+`declaration_expression`, `declaration_metadata`, and `recursor_rule_expression`
+relations remain available as read-only views. Foreign keys enforce member
+ownership and record/expression links; the publication transaction checks that
+all reference targets belong to the snapshot. Reverse-reference and
+expression-user indexes operate on shared records. A record identity hit
+requires exact equality of all fields and links, not just the hash.
+
+Existing schemas 1–4 migrate on the next catalog insertion in a single
+transaction. Before removing legacy tables, migration checks that the old and
+new relational projections agree in both directions and checks foreign keys.
+A failed migration rolls back, including its schema version. Snapshot IDs,
+bindings, expression IDs, and absent historical observations remain unchanged.
+An exact read-only reuse can still read a schema-4 catalog without migration.
+Migration can temporarily increase file size; freed pages are reusable by
+SQLite. `VACUUM` is optional after closing other readers/writers if reclaiming
+physical disk space is desired. Allow sufficient disk space and back up
+important catalogs before migration.
 
 For example, inspect declarations and their direct dependents:
 
@@ -674,8 +699,8 @@ immutable stored payload per expression ID, rather than allocating copies of
 its expression tree. Publication links existing expression IDs and confirms
 their exact stored bytes once per reused ID in the write transaction; it does
 not insert historical DAGs or rehash them separately. Fresh expressions keep
-the ordinary validation and insertion path. Historical snapshot IDs and the
-schema remain unchanged. This does not make verification sublinear in total
+the ordinary validation and insertion path. Historical snapshot IDs are
+preserved across storage schema migrations. This does not make verification sublinear in total
 canonical snapshot bytes: the existing snapshot digest still covers each
 expression occurrence, and SQLite must read its payload. Partial reuse still
 refreshes contextual metadata for every declaration. GIR-scale time and

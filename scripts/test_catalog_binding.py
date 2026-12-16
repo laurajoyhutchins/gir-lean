@@ -8,6 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+from test_declaration_store import legacy_ingest
 from lean_verification.catalog_analysis import compare, dependency_identities, snapshot
 from lean_verification.catalog_binding import observe_replay_catalog
 from lean_verification.declaration_store import encode, encoded_row, ingest, snapshot_digest, StoredExpression, COMPILER_FIELDS, COMPILER_FLAGS
@@ -146,7 +147,7 @@ class CatalogBindingTests(unittest.TestCase):
             collect.assert_called_once()
             self.assertEqual(other_tool.metrics["mode"], "fresh")
         with closing(sqlite3.connect(path)) as db, db:
-            db.execute("UPDATE declaration SET type='changed' WHERE snapshot=? AND name='A'", (key,))
+            db.execute("UPDATE declaration_record SET type='changed' WHERE name='A'")
         with patch("lean_verification.inspection.collect") as collect:
             with self.assertRaisesRegex(ValueError, "identity mismatch"):
                 self.capture(reuse_at=path, source_key="s", tool_key="t")
@@ -244,12 +245,8 @@ class CatalogBindingTests(unittest.TestCase):
                           source_key="s", tool_key="t", binding=binding)
         legacy_rows = [{k: v for k, v in row.items() if k not in {"kernelMetadata", "ruleExprs", "compilerMetadata"}}
                        for row in self.rows]
-        legacy = save(rows=legacy_rows)
-        with closing(sqlite3.connect(path)) as db, db:
-            db.execute("DROP TABLE recursor_rule_expression")
-            db.execute("DROP TABLE declaration_metadata")
-            db.execute("DROP TABLE snapshot_binding")
-            db.execute("PRAGMA user_version=2")
+        legacy = legacy_ingest(path, 2, ["M.N"], legacy_rows, source_key="s", tool_key="t")
+        with closing(sqlite3.connect(path)) as db:
             self.assertIsNone(snapshot(db, legacy)["replay_binding"])
         with patch("lean_verification.inspection.collect", return_value=self.records):
             _, binding = self.observe()
@@ -260,7 +257,7 @@ class CatalogBindingTests(unittest.TestCase):
         second = save(dict(binding, external_preparation=digest("changed")))
         third = save(dict(binding, local_objects_sha256=digest("changed")))
         with closing(sqlite3.connect(path)) as db:
-            self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (4,))
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (5,))
             self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
             self.assertIsNone(snapshot(db, legacy)["replay_binding"])
             self.assertEqual(dependency_identities(db, legacy)["declarations"]["Independent"]["coverage_gaps"],
@@ -275,6 +272,26 @@ class CatalogBindingTests(unittest.TestCase):
             save(dict(binding, module_keys={}))
 
 
+    def test_migrate_v4_bound_snapshot_preserves_hash_and_observations(self):
+        from lean_verification.catalog_reuse import verify_snapshot
+        path = self.root / "legacy.sqlite"
+        with patch("lean_verification.inspection.collect", return_value=self.records):
+            captured = self.capture()
+        legacy = legacy_ingest(path, 4, ["M.N"], captured.rows, source_key="s", tool_key="t", binding=captured.binding)
+        with closing(sqlite3.connect(path)) as db:
+            before = dependency_identities(db, legacy)
+            verify_snapshot(db, legacy, "s", "t", ["M.N"], captured.binding)
+        self.assertEqual(captured.publish(path, ["M.N"], source_key="s", tool_key="t"), legacy)
+        with closing(sqlite3.connect(path)) as db:
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (5,))
+            self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+            self.assertEqual(dependency_identities(db, legacy), before)
+            verify_snapshot(db, legacy, "s", "t", ["M.N"], captured.binding)
+        with patch("lean_verification.inspection.collect") as collect:
+            reused = self.capture(reuse_at=path, source_key="s", tool_key="t")
+            collect.assert_not_called()
+            self.assertEqual(reused.publish(path, ["M.N"], source_key="s", tool_key="t"), legacy)
+
     def test_migrate_bound_snapshot_without_metadata(self):
         path = self.root / "catalog.sqlite"
         with patch("lean_verification.inspection.collect", return_value=self.records):
@@ -284,11 +301,7 @@ class CatalogBindingTests(unittest.TestCase):
         old_binding = {k: v for k, v in binding.items() if k not in {"lowered_ir", "module_object_keys", "expression_modules"}}
         def save(rows, observed):
             return ingest(path, ["M.N"], rows, source_key="s", tool_key="t", binding=observed)
-        legacy = save(legacy_rows, old_binding)
-        with closing(sqlite3.connect(path)) as db, db:
-            db.execute("DROP TABLE recursor_rule_expression")
-            db.execute("DROP TABLE declaration_metadata")
-            db.execute("PRAGMA user_version=3")
+        legacy = legacy_ingest(path, 3, ["M.N"], legacy_rows, source_key="s", tool_key="t", binding=old_binding)
         fresh = save(self.rows, binding)
         self.assertNotEqual(fresh, legacy)
         self.assertEqual(save(legacy_rows, old_binding), legacy)

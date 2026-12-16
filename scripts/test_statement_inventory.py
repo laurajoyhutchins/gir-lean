@@ -212,7 +212,15 @@ partial def loop (n : Nat) : Nat := loop (n + 1)
             dbpath = root / "metadata.sqlite"
             def save(rs, source_key):
                 return ingest(dbpath, modules, rs, source_key=source_key, tool_key="t")
-            a, b = save(before, "a"), save(after, "b")
+            from test_declaration_store import legacy_ingest
+            a = legacy_ingest(dbpath, 4, modules, before, source_key="a", tool_key="t")
+            with closing(sqlite3.connect(dbpath)) as db:
+                old_profile = profile(db, a)
+            b = save(after, "b")
+            self.assertEqual(save(before, "a"), a)
+            with closing(sqlite3.connect(dbpath)) as db:
+                self.assertEqual(profile(db, a), old_profile)
+                self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (5,))
             # Deliberately alter only the advisory RHS observation. This is
             # not a valid replacement for an actual kernel reduction rule.
             changed = deepcopy(before)
