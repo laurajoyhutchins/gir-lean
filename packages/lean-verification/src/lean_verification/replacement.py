@@ -33,14 +33,24 @@ def request_identity(request):
             raise ValueError("invalid helper bundle request")
         return {k: request[k] for k in ("host", "helper", "members")}
     common = {"kind", "module", "sourceSha256"}
-    fields = {"target", "representative"} if kind == "exact" else {"helper", "members", "baseline"}
-    if kind not in {"exact", "helper"} or set(request) != common | fields:
+    fields = {"exact": {"target", "representative"}, "helper": {"helper", "members", "baseline"},
+              "rewrite": {"target", "baseline"}}.get(kind, set())
+    if kind == "rewrite" and "benchmark" in request:
+        from .runtime_benchmark import validate_spec
+        if validate_spec(request["benchmark"])["module"] != request.get("module"):
+            raise ValueError("benchmark must target the rewritten module")
+        common.add("benchmark")
+    if kind not in {"exact", "helper", "rewrite"} or set(request) != common | fields:
         raise ValueError("invalid replacement request fields")
     if not isinstance(request["sourceSha256"], str) or not re.fullmatch(r"[0-9a-f]{64}", request["sourceSha256"]):
         raise ValueError("invalid replacement source digest")
     names = [request["module"]]
     if kind == "exact":
         names += [request["target"], request["representative"]]
+    elif kind == "rewrite":
+        names.append(request["target"])
+        if request["baseline"] is not None and not isinstance(request["baseline"], str):
+            raise ValueError("invalid rewrite baseline")
     else:
         members = request["members"]
         if (not isinstance(members, list) or not 2 <= len(members) <= 8
@@ -51,7 +61,7 @@ def request_identity(request):
         names += [request["helper"], *members]
     if not all(isinstance(n, str) and NAME.fullmatch(n) for n in names):
         raise ValueError("unsupported replacement name")
-    return {k: request[k] for k in (("target", "representative") if kind == "exact" else ("helper", "members"))}
+    return {k: request[k] for k in fields - {"baseline"}}
 
 
 def _objects(root, module):
@@ -216,6 +226,11 @@ def observe(root, env, out, modules, graph, keys, manifest, external_key, cache,
             raise ValueError("alias representative outside qualification scope")
         return {**row, **alias, "representativeKey": keys[owner]}
 
+    benchmark = request.get("benchmark")
+    if benchmark is not None:
+        from .runtime_benchmark import _source
+        _source(root, manifest, benchmark)
+        row["benchmark"] = benchmark
     if request["baseline"] is None:
         snapshot = destination.with_suffix(".objects")
         objects = _retain_objects(out, snapshot, [module])
@@ -223,9 +238,11 @@ def observe(root, env, out, modules, graph, keys, manifest, external_key, cache,
 
     baseline_path = _baseline_path(request, destination)
     baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
-    for key in ("kind", "targetModule", "helper", "members", "dependencyKeys", "externalEnvironment"):
+    for key in ("kind", "targetModule", *identity, "dependencyKeys", "externalEnvironment"):
         if baseline.get(key) != row[key]:
             raise ValueError("helper baseline identity changed: " + key)
+    if baseline.get("benchmark") != benchmark:
+        raise ValueError("baseline benchmark identity changed")
     if baseline.get("acceptanceEvidence") is not False or baseline.get("moduleKey") == row["moduleKey"]:
         raise ValueError("invalid helper baseline observation")
     snapshot = baseline_path.with_suffix(".objects")
@@ -233,6 +250,16 @@ def observe(root, env, out, modules, graph, keys, manifest, external_key, cache,
     if (not isinstance(objects, dict) or module.replace(".", "/") + ".olean" not in objects
             or _objects(snapshot, module) != objects):
         raise ValueError("qualified helper baseline objects changed")
-    from .helper_descent import compare_helper
-    proof = compare_helper(root, env, snapshot, out, module, identity["helper"], identity["members"])
+    from .helper_descent import compare_helper, compare_rewrite
+    if request["kind"] == "rewrite":
+        proof = compare_rewrite(root, env, snapshot, out, module, identity["target"])
+    else:
+        proof = compare_helper(root, env, snapshot, out, module, identity["helper"], identity["members"])
+    if benchmark is not None:
+        from .runtime_benchmark import compare
+        current_objects = _objects(out, module)
+        row["runtimeComparison"] = compare(root, manifest, benchmark, env, snapshot, out,
+                                            baseline["moduleKey"], row["moduleKey"])
+        if _objects(snapshot, module) != objects or _objects(out, module) != current_objects:
+            raise ValueError("qualified objects changed during runtime measurement")
     return {**row, "baselineModuleKey": baseline["moduleKey"], "comparison": proof}

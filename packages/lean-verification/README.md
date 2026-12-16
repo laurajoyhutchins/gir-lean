@@ -765,6 +765,39 @@ currently instruments replay only and refuses the combined option rather
 than launching a second compilation.
 
 
+### Runtime-guided demand descent
+
+With a demand discovery report and a clean checkout, opt in to a measured
+execution objective instead of strict structural descent:
+
+```sh
+lean-verify demand-descent --report /tmp/demand.json --qualify-descent --benchmark Example/Bench.lean --out /tmp/runtime-descent.json
+```
+
+For GIR use `python scripts/verify.py demand-descent` with the same arguments.
+The benchmark is a tracked Lean file with `main`, importing exactly the
+rewritten module. It must emit a deterministic bounded result on stdout;
+keep workload inputs fixed and exercise the intended execution paths. The
+benchmark source hash is bound to the captured input manifest. Run locally;
+this mode is limited to one replacement per transaction. Use
+`--adopt-branch NAME` only to retain the qualified candidate locally.
+
+Ordinary kernel, declaration inventory, axiom and replay checks remain
+mandatory. The qualified original objects are retained and compared with
+the actual qualified candidate objects. After one warmup for each variant,
+the same workload runs in alternating order for five pairs. All outputs
+must agree, every pair must improve wall time by at least 5%, and the
+median must improve by at least 10% and 50 ms. These are conservative
+empirical thresholds, not a proof of algorithmic complexity. The recorded
+metric includes the pinned `lean --run` process startup and is not a native
+AOT or peak-space measurement. Both structural scores are still reported;
+a structural tie or increase may be accepted only in this explicit
+runtime mode. Ordinary structural descent retains its strict score gate.
+The transaction tries candidates in structural preview order, not in a
+proven global runtime order. A workload-specific gain is not a guarantee
+on unmeasured inputs. Existing demand rewrite source and kernel restrictions
+still apply (including public plain monomorphic definitions).
+
 ### Isolated source descent
 
 Run from a clean committed checkout with the ordinary dependencies and

@@ -67,10 +67,17 @@ def _source_edits(row):
 def _prepare_edits(root, row, *, ranked=False):
     """Validate every source hash and edit before modifying the worktree."""
     from .descent import _rank
+    benchmark = row.get("benchmark")
     expected = "scored-improving" if ranked else "module-checked"
+    if benchmark is not None:
+        from .runtime_benchmark import validate_spec
+        if not ranked or row.get("kind") != "rewrite" or validate_spec(benchmark)["module"] != row["module"]:
+            raise ValueError("invalid runtime descent candidate")
+        expected = "scored-benchmark"
     if row.get("status") != expected:
         raise ValueError("candidate has not passed the required source preview")
-    if _rank(row["after"]) >= _rank(row["before"]):
+    old, new = _rank(row["before"]), _rank(row["after"])
+    if benchmark is None and new >= old:
         raise ValueError("candidate does not strictly improve the structural score")
     edits = dict(_edit(root, edit) for edit in _source_edits(row))
     if len(edits) != len(_source_edits(row)):
@@ -102,6 +109,8 @@ def _identity(row):
     kind = row.get("kind", "exact")
     if kind == "exact":
         return kind, {"target": row["target"], "representative": row["representative"]}
+    if kind == "rewrite":
+        return kind, {"target": row["target"]}
     if kind == "helper":
         return kind, {"helper": row["helper"], "members": row["members"]}
     if kind == "helper-bundle":
@@ -150,9 +159,17 @@ def _validate_pair(row, before, after):
         if (not isinstance(before.get("baselineObjects"), dict) or not before["baselineObjects"]
                 or after.get("baselineModuleKey") != before["moduleKey"]
                 or after.get("comparison") != expected):
-            raise ValueError("missing qualified helper round-trip comparison")
+            raise ValueError(f"missing qualified {kind} round-trip comparison")
 
-    if _rank(after["sourceScore"]) >= _rank(before["sourceScore"]):
+    old, new = _rank(before["sourceScore"]), _rank(after["sourceScore"])
+    benchmark = row.get("benchmark")
+    if benchmark is not None:
+        from .runtime_benchmark import improves
+        if kind != "rewrite" or before.get("benchmark") != benchmark or after.get("benchmark") != benchmark:
+            raise ValueError("qualified benchmark identity changed")
+        if not improves(after.get("runtimeComparison"), benchmark, before["moduleKey"], after["moduleKey"]):
+            raise CandidateRejected("candidate does not improve the qualified runtime workload")
+    elif new >= old:
         raise CandidateRejected("candidate is not strictly improving in the qualified environment")
 
 
@@ -175,8 +192,10 @@ def _qualify(checkout, row, bank, prior, output, *, gir, discovery=None, baselin
     else:
         request = {"kind": kind, "module": row["module"], **identity,
                    "sourceSha256": _sha((checkout / row["path"]).read_bytes())}
-        if kind == "helper":
+        if kind in {"helper", "rewrite"}:
             request["baseline"] = str(baseline) if baseline is not None else None
+        if row.get("benchmark") is not None:
+            request["benchmark"] = row["benchmark"]
     request_file = output.with_suffix(".request.json")
     with request_file.open("x", encoding="utf-8") as stream:
         json.dump(request, stream)
@@ -221,9 +240,13 @@ def qualify_best(root, previews, *, evidence_from, gir=False, adopt_branch=None,
     if type(ranked) is not bool:
         raise ValueError("invalid preview qualification policy")
 
+    if steps != 1 and any(r.get("benchmark") is not None for r in previews["rows"]):
+        raise ValueError("runtime descent is a single-workload, single-step transaction")
+
     def eligible(report):
         status = "scored-improving" if ranked else "module-checked"
-        return [r for r in report["rows"] if r["status"] == status]
+        return [r for r in report["rows"] if r["status"] == status
+                or (ranked and r["status"] == "scored-benchmark" and r.get("benchmark") is not None)]
 
     def order(r):
         old, new = _rank(r["before"]), _rank(r["after"])
@@ -287,7 +310,7 @@ def qualify_best(root, previews, *, evidence_from, gir=False, adopt_branch=None,
                             raise ValueError("Git filter altered candidate bytes")
                     next_report = scratch / f"discovery-{suffix}.json"
                     kwargs = {"discovery": (request, next_report)} if index + 1 < steps else {}
-                    if _identity(row)[0] in {"helper", "helper-bundle"}:
+                    if _identity(row)[0] in {"helper", "helper-bundle", "rewrite"}:
                         kwargs["baseline"] = before_path
                     try:
                         after = _qualify(checkout, row, bank, prior,

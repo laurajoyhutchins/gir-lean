@@ -31,6 +31,19 @@ def compare_helper(root, env, before, after, module, helper, members):
     return proof
 
 
+def compare_rewrite(root, env, before, after, module, target):
+    """Check the re-elaborated body against the original compiled definition."""
+    if any(not NAME.fullmatch(n) for n in (module, target)):
+        raise ValueError("unsupported rewrite name")
+    proof = json.loads(_run(root, env, "--run", str(CHECKER), "--rewrite",
+                            str(before), str(after), module, target))
+    expected = {"status": "kernel-checked", "module": module, "target": target,
+                "acceptanceEvidence": False}
+    if proof != expected:
+        raise ValueError("invalid compiled rewrite comparison")
+    return proof
+
+
 def compare_bundle(root, env, before, after, host, helper, members, retained):
     """Use the same kernel checker for a collection of edited modules."""
     if (not 2 <= len(members) <= 8 or len(set(members)) != len(members)

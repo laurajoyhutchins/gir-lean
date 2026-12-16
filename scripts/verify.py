@@ -24,7 +24,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("static", "scope", "targets", "mathlib-roots",
                         "dependency-cache", "fixtures", "replay", "offline",
-                        "build", "focused", "incremental", "full", "axioms", "inspector-test", "vendor", "boundaries", "reports", "consolidation", "watch", "status", "explain", "workspace"))
+                        "build", "focused", "incremental", "full", "axioms", "inspector-test", "vendor", "boundaries", "reports", "consolidation", "demand-descent", "watch", "status", "explain", "workspace"))
     args, rest = parser.parse_known_args()
     sys.argv[1:] = rest
     commands = {"scope": policy.main, "targets": focused.main,
@@ -49,6 +49,10 @@ def main():
         resolved = adapter.project(InputManifest.capture(project.ROOT))
         print(f"Resolved {len(resolved.modules)} Lake modules; targets: "
               + ", ".join(adapter.targets()))
+    elif args.command == "demand-descent":
+        from lean_verification.demand_descent import run_cli
+        from girtools.gir_adapter import GIRAdapter
+        run_cli(project.ROOT, rest, adapter=GIRAdapter(), gir=True)
     elif args.command == "consolidation":
         import json
         from lean_verification.inspection import discover
