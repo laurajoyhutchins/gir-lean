@@ -5,14 +5,16 @@ import json
 import subprocess
 
 
-def parse_headers(sources, *, root=None):
+def inspect_headers(sources, *, root=None):
     """Batch the pinned Lean grammar; there is no Python import parser."""
     from .replay_cache import native_executable, native_call
+    if not sources:
+        return {}
     native = native_executable()
     if native is None:
         from .lean_helper import helper_command
         helper = Path(__file__).resolve().parent / "lean/WorkspaceExport.lean"
-        with helper_command(helper, "headers", root=root) as (command, env):
+        with helper_command(helper, "header-details", root=root) as (command, env):
             result = subprocess.run(command, cwd=root, env=env,
                                     input=json.dumps(sources) + "\n", text=True,
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -21,13 +23,22 @@ def parse_headers(sources, *, root=None):
         headers = json.loads(result.stdout)
     else:
         try:
-            headers = native_call(native, dict(operation="headers",
+            headers = native_call(native, dict(operation="header-details",
                 sources=[dict(name=name, source=source) for name, source in sources.items()]))
         except subprocess.CalledProcessError as exc:
             raise ValueError("invalid Lean import header") from exc
     if set(headers) != set(sources):
         raise RuntimeError("native import header coverage mismatch")
-    return {name: tuple(values) for name, values in headers.items()}
+    if any(not isinstance(row, dict) or set(row) != {"imports", "umbrella"}
+           or type(row["umbrella"]) is not bool or not isinstance(row["imports"], list)
+           or any(not isinstance(n, str) or not n for n in row["imports"])
+           for row in headers.values()):
+        raise ValueError("invalid Lean header inventory")
+    return headers
+
+
+def parse_headers(sources, *, root=None):
+    return {name: tuple(row["imports"]) for name, row in inspect_headers(sources, root=root).items()}
 
 
 def imports(source):
@@ -65,8 +76,8 @@ class ModuleCatalog:
     def load_imports(self):
         """Read captured bytes once and parse all headers in a single native call."""
         sources = {name: self.read_source(module.path) for name, module in self.modules.items()}
-        headers = parse_headers(sources, root=self.root)
-        self.modules = {name: replace(module, imports=tuple(headers[name]))
+        self.header_details = inspect_headers(sources, root=self.root)
+        self.modules = {name: replace(module, imports=tuple(self.header_details[name]["imports"]))
                         for name, module in self.modules.items()}
 
     def owned(self, *owners):

@@ -54,6 +54,8 @@ class GIRAdapter:
         def blueprint():
             output = run_command([sys.executable, str(ROOT / "blueprint/checks/check_declarations.py"),
                                   "--replay"], cwd=ROOT, env=env)
+            from declaration_inventory import check_reviewed
+            output += check_reviewed(self.workspace, env=env)
             print(output, end="", flush=True)
             return output
         obligations.run("blueprint-links", ["GIR"], blueprint)

@@ -38,6 +38,8 @@ def focused_check(targets, log_dir):
         audit.write_text(render("axioms", targets, Project().modules))
         run_logged(["lake", "env", "lean", str(audit)], log_dir / "focused-axioms.log")
     validate_axioms([log_dir / "complexity.log", log_dir / "focused-axioms.log"])
+    from declaration_inventory import check_reviewed
+    print(check_reviewed(targets=targets), end="", flush=True)
     subprocess.run(["lake", "env", sys.executable, str(ROOT / "scripts/verify.py"),
                     "fixtures", "--targets-file", str(write_targets(log_dir, targets))],
                    cwd=ROOT, check=True)

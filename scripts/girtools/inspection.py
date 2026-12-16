@@ -1,7 +1,6 @@
 """Render and run the shared Lean inspector with explicit module ownership."""
 from pathlib import Path
 import re
-import json
 import os
 import subprocess
 from lean_verification.resources import lean_command
@@ -10,7 +9,8 @@ import tempfile
 import time
 from .project import ROOT, Project
 from lean_verification.graph import topological_order
-from lean_verification.inspection import TEMPLATE, NAME, names, render
+from lean_verification.inspection import TEMPLATE, NAME, names, render, collect
+from lean_verification.declaration_store import validate_catalog
 from .config import get
 
 CLOSURE_ROOTS = [
@@ -117,23 +117,20 @@ def revision_metadata():
     return {"revision": revision, "dirty": dirty}
 
 
-def statement_inventory(project=None):
+def statement_inventory(project=None, *, env=None, only_modules=None):
     project = project or Project()
     modules = {name: mod for name, mod in project.qualification_modules().items()
                if mod.owner == "GIR"}
+    if only_modules is not None:
+        missing = set(only_modules) - modules.keys()
+        if missing:
+            raise ValueError("Unknown reviewed modules: " + ", ".join(sorted(missing)))
+        modules = {name: modules[name] for name in only_modules}
     imports = sorted(modules)
-    output = run("statements", imports, modules, capture=True)
-    rows = [json.loads(line) for line in output.splitlines() if line.strip()]
-    required = {"module", "name", "kind", "privateName", "type"}
-    if not rows or any(not required <= row.keys() or row["module"] not in modules for row in rows):
-        raise ValueError("Missing or malformed statement inventory")
-    if len({row["name"] for row in rows}) != len(rows):
-        raise ValueError("Duplicate elaborated declaration names")
-    print(json.dumps({"inventory": "first-party elaborated statements",
-                      **revision_metadata(), "modules_requested": imports,
-                      "declaration_count": len(rows)}))
-    for row in rows:
-        print(json.dumps(row, ensure_ascii=False))
+    rows = validate_catalog(modules, collect(ROOT, modules, "catalog", env=env))
+    return {"inventory": "first-party elaborated statements",
+            **revision_metadata(), "modules_requested": imports,
+            "declaration_count": len(rows)}, rows
 
 
 def acceptance_inventory(project=None):

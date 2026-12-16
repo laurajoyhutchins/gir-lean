@@ -412,6 +412,20 @@ class NativeCore(unittest.TestCase):
             headers = call(dict(operation="headers", sources=[
                 dict(name=n, source=data[n].decode()) for n in ("A.lean", "B.lean")]))
             self.assertEqual(headers, {"A.lean": ["Lean"], "B.lean": ["A", "Lean"]})
+            details = call(dict(operation="header-details", sources=[
+                dict(name="body", source=data["A.lean"].decode()),
+                dict(name="module", source=data["B.lean"].decode()),
+                dict(name="umbrella", source="import /- comment -/ A\n/- trailing -/\n"),
+                dict(name="doc", source="/-! docs -/\nimport A\n"),
+                dict(name="prelude", source="prelude\nimport A\n")]))
+            self.assertEqual(details, {
+                "body": {"imports": ["Lean"], "umbrella": False},
+                "module": {"imports": ["A", "Lean"], "umbrella": False},
+                "umbrella": {"imports": ["A"], "umbrella": True},
+                "doc": {"imports": [], "umbrella": False},
+                "prelude": {"imports": ["A"], "umbrella": False},
+            })
+            call(dict(operation="header-details", sources=[dict(name="broken", source="import ???\n")]), ok=False)
             call(dict(operation="headers", sources=[dict(name="broken", source="import \n")]), ok=False)
             (root / "extra").write_text("untracked")
             call(dict(operation="inventory", root=str(root), hosted=False, skip=[".git", ".lake"]), ok=False)

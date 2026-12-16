@@ -210,7 +210,7 @@ def compare_compilation_outputs(lake_out, replay_out, modules, keys):
     }
 
 
-def native_replay(cache, project, graph, out, env, jobs, durations):
+def native_replay(cache, project, graph, out, env, jobs, durations, *, compiler_options=()):
     """One native scheduler owns fresh module execution and artifact restore."""
     rows = []
     for name, deps in graph.items():
@@ -218,7 +218,7 @@ def native_replay(cache, project, graph, out, env, jobs, durations):
         row = dict(key=name, deps=deps, weight=max(1, round(1000 * durations.get(name, 1))))
         if name in cache.missing:
             row.update(mode="fresh", source=str(mod.path), source_root=str(mod.source_root),
-                       options=lean_command(*mod.options, threads=1)[1:], target=str(out / (name.replace(".", "/") + ".olean")))
+                       options=lean_command(*mod.options, *compiler_options, threads=1)[1:], target=str(out / (name.replace(".", "/") + ".olean")))
         else:
             stem = name.rsplit(".", 1)[-1]
             allowed = [stem + ext for ext in (".olean", ".olean.private", ".olean.server", ".ir", ".ir.sig")]
@@ -358,8 +358,64 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                         help="maximum historical entries in the writable bank")
     parser.add_argument("--report", "--complexity-out", dest="complexity_out", type=Path,
                         help="export resource data from the checked replay environment")
+    parser.add_argument("--structural-out", type=Path,
+                        help="observe structural units during fresh replay compilations (Linux; advisory)")
+    parser.add_argument("--replacement-check", nargs=2, type=Path, metavar=("REQUEST", "OUT"),
+                        help="observe a source replacement in the qualified replay environment")
+    parser.add_argument("--descent-discovery", nargs=2, type=Path, metavar=("REQUEST", "OUT"),
+                        help="discover source candidates in the qualified replay environment")
+    parser.add_argument("--catalog-out", type=Path,
+                        help="observe declarations in the checked object environment (advisory SQLite catalog)")
     args = parser.parse_args(argv)
+    descent_request = None
+    if args.descent_discovery:
+        request, descent_destination = (p.resolve() for p in args.descent_discovery)
+        if any(p.is_relative_to(root.resolve()) for p in (request, descent_destination)) or descent_destination.exists():
+            parser.error("descent discovery needs an external request and new external output")
+        descent_request = json.loads(request.read_text(encoding="utf-8"))
+        if (not isinstance(descent_request, dict) or not {"modules", "limit"} <= set(descent_request) <= {"modules", "limit", "helperLimit", "scoreOnly"}
+                or type(descent_request.get("scoreOnly", False)) is not bool
+                or not isinstance(descent_request["modules"], list)
+                or not descent_request["modules"]
+                or not all(isinstance(n, str) for n in descent_request["modules"])
+                or len(set(descent_request["modules"])) != len(descent_request["modules"])
+                or type(descent_request["limit"]) is not int or descent_request["limit"] < 0
+                or type(descent_request.get("helperLimit", 0)) is not int
+                or descent_request.get("helperLimit", 0) < 0
+                or descent_request["limit"] + descent_request.get("helperLimit", 0) == 0):
+            parser.error("invalid descent discovery request")
+
+    replacement_request = None
+    if args.replacement_check:
+        request, replacement_destination = (p.resolve() for p in args.replacement_check)
+        if (request == replacement_destination or replacement_destination.exists()
+                or any(p.is_relative_to(root.resolve()) for p in (request, replacement_destination))):
+            parser.error("replacement observation needs an external request and new external output")
+        from .replacement import request_identity
+        replacement_request = json.loads(request.read_text(encoding="utf-8"))
+        request_identity(replacement_request)
+
     os.chdir(root)
+    if args.catalog_out is not None:
+        from .declaration_store import catalog_destination
+        args.catalog_out = catalog_destination(root, args.catalog_out)
+        other_paths = [p.resolve() for p in (args.complexity_out, args.structural_out) if p is not None]
+        if descent_request is not None:
+            other_paths.extend((Path(args.descent_discovery[0]).resolve(), descent_destination))
+        if replacement_request is not None:
+            other_paths.extend((Path(args.replacement_check[0]).resolve(), replacement_destination))
+        if args.catalog_out in other_paths:
+            parser.error("catalog output must be distinct from other reports")
+        if (args.catalog_out.is_relative_to(args.cache.resolve()) or
+                any(args.catalog_out.is_relative_to(p.resolve()) for p in args.evidence_from) or
+                args.catalog_out.is_relative_to(root / ".lake/packages") or
+                args.catalog_out.is_relative_to(root / ".lake/build")):
+            parser.error("catalog output must not modify qualification or build artifacts")
+    if args.structural_out is not None:
+        if args.qualify_compilation:
+            parser.error("structural observation of direct Lake compilation is not yet supported")
+        if args.structural_out.exists():
+            raise ValueError("structural output already exists; choose a new path")
     if args.log_dir is not None and not standalone:
         parser.error("--log-dir is only for full package qualification")
     if args.benchmark_compiled and not (standalone and args.fresh and args.log_dir is not None):
@@ -564,6 +620,13 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
     with tempfile.TemporaryDirectory(prefix="lean-replay-") as tmp:
         out = Path(tmp)
         env = isolated_env(out, external_path, checked_paths)
+        from . import structural
+        env.pop(structural.ENV, None)
+        compiler_options, reports = (), None
+        compile_env = env
+        if args.structural_out is not None and cache.missing:
+            compiler_options, reports = structural.prepare(out / "structural", sysroot, env)
+            compile_env = dict(env, **{structural.ENV: str(reports)})
         import threading
         lock = threading.Lock()
 
@@ -581,7 +644,7 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             with lock:
                 print(f"Starting {name}", flush=True)
             started = time.monotonic()
-            command = lean_command(f"--root={source_root}", *options, "-o", str(target), str(source), threads=1)
+            command = lean_command(f"--root={source_root}", *options, *compiler_options, "-o", str(target), str(source), threads=1)
             rss = None
             # GNU time records per-child peak RSS independently of other workers.
             # If unavailable, use the conservative memory estimate.
@@ -589,14 +652,14 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
                 with tempfile.TemporaryDirectory(prefix="gir-rss-") as timing:
                     report = Path(timing) / "rss"
                     result = subprocess.run(["/usr/bin/time", "-f", "%M", "-o", str(report),
-                                             *command], env=env, stdout=subprocess.PIPE,
+                                             *command], env=compile_env, stdout=subprocess.PIPE,
                                             stderr=subprocess.STDOUT, text=True)
                     try:
                         rss = max(1, (int(report.read_text().strip()) + 1023) // 1024)
                     except (ValueError, OSError):
                         pass
             else:
-                result = subprocess.run(command, env=env, stdout=subprocess.PIPE,
+                result = subprocess.run(command, env=compile_env, stdout=subprocess.PIPE,
                                         stderr=subprocess.STDOUT, text=True)
             elapsed = max(0.001, time.monotonic() - started)
             with lock:
@@ -628,9 +691,13 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             peak = max((plan.estimate(name) for name in cache.missing), default=1)
             native_jobs = min(jobs, max(1, budget // peak))
             print(f"Native replay: {native_jobs} workers; per-module RSS unavailable", flush=True)
-            native_replay(cache, project, graph, out, env, native_jobs, durations)
+            native_replay(cache, project, graph, out, compile_env, native_jobs, durations,
+                          compiler_options=compiler_options)
         else:
             replay_graph(graph, check, jobs, durations, resources=plan)
+        structural_report = (structural.collect(reports, order, cache.missing, keys, graph,
+                                                digest(external_key))
+                             if args.structural_out is not None else None)
         for name in order:
             deps = [keys[d] for d in graph[name]]
             deps += [external_nodes[d] for d in modules[name].imports if d in external_nodes]
@@ -673,6 +740,26 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
         log.write_text(fixture_log + "\n" + audit_log)
         validate_axioms([log])
         adapter.after_audit(obligations, env)
+        replacement_observation = None
+        if replacement_request is not None:
+            from .replacement import observe
+            replacement_observation = observe(
+                root, env, out, modules, graph, keys, manifest, external_key, cache,
+                replacement_request, replacement_destination)
+        descent_report = None
+        if descent_request is not None:
+            from .inspection import discover
+            from .descent import combined_previews
+            scope = descent_request["modules"]
+            if not set(scope) <= modules.keys():
+                raise ValueError("descent discovery scope outside qualification")
+            report = discover(root, scope, propose=True, env=env)
+            descent_report = combined_previews(
+                root, project, report, descent_request["limit"],
+                helper_limit=descent_request.get("helperLimit", 0), search_path=env["LEAN_PATH"],
+                score_only=descent_request.get("scoreOnly", False))
+            descent_report["modules"] = sorted(scope)
+            descent_report["sourceKey"] = manifest.source_key
         mark("auxiliary_checks")
         profile = None
         if args.complexity_out:
@@ -700,6 +787,14 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             profile["evidence"]["verification"]["coverage"] = coverage
             profile["evidence"]["verification"]["certificate_graph"] = trace.certificate_graph(
                 revision, report_inputs)
+        catalog = None
+        if args.catalog_out is not None:
+            from .catalog_binding import observe_replay_catalog
+            catalog = observe_replay_catalog(root, out, modules, env, obligations=obligations,
+                                             trace=trace, preparation=preparation, prepared=prepared,
+                                             external_key=external_key, external_nodes=external_nodes,
+                                             compilation_key=compilation_key)
+            mark("declaration_catalog")
         manifest.validate_current()
         if args.qualify_compilation:
             from .compiled import inventory
@@ -717,18 +812,39 @@ def main(*, fresh=False, standalone=False, adapter=None, argv=None):
             cache.publish(out, prune=False)
             obligations.publish()
         try:
-            telemetry.record(plan.measurements, cache.keys, environment, run_source())
+            if args.structural_out is None:
+                telemetry.record(plan.measurements, cache.keys, environment, run_source())
             telemetry.publish(args.cache)
             print(f"Advisory telemetry: {len(telemetry.rows)} observations", flush=True)
         except (OSError, ValueError, sqlite3.Error) as exc:
             print(f"Advisory telemetry unavailable: {exc}", flush=True)
         mark("validation_and_publication")
+        if catalog is not None:
+            from .declaration_store import ingest
+            rows, binding = catalog
+            args.catalog_out.parent.mkdir(parents=True, exist_ok=True)
+            catalog_key = ingest(args.catalog_out, modules, rows, source_key=manifest.source_key,
+                                 tool_key=manifest.tool_key, binding=binding)
+            print(f"Declaration catalog snapshot: {catalog_key}", flush=True)
         if profile is not None:
             profile["evidence"]["verification"]["wall_seconds"] = dict(phase_seconds)
             profile["evidence"]["verification"]["total_wall_seconds"] = round(time.monotonic() - started, 6)
             args.complexity_out.parent.mkdir(parents=True, exist_ok=True)
             with args.complexity_out.open("x", encoding="utf-8") as stream:
                 json.dump(profile, stream, indent=2)
+                stream.write("\n")
+        if structural_report is not None:
+            args.structural_out.parent.mkdir(parents=True, exist_ok=True)
+            with args.structural_out.open("x", encoding="utf-8") as stream:
+                json.dump(structural_report, stream, indent=2)
+                stream.write("\n")
+        if descent_report is not None:
+            with descent_destination.open("x", encoding="utf-8") as stream:
+                json.dump(descent_report, stream, indent=2)
+                stream.write("\n")
+        if replacement_observation is not None:
+            with replacement_destination.open("x", encoding="utf-8") as stream:
+                json.dump(replacement_observation, stream, indent=2)
                 stream.write("\n")
         if os.getenv("GITHUB_STEP_SUMMARY"):
             with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:

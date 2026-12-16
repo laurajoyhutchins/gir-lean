@@ -7,22 +7,36 @@ open Lean Lake System
 
 namespace VerificationWorkspace
 
+structure HeaderInfo where
+  imports : Array Name
+  umbrella : Bool
+
 structure ModuleEntry where
   module : Lake.Module
-  imports : Array Name
+  header : HeaderInfo
+
+def ModuleEntry.imports (entry : ModuleEntry) : Array Name := entry.header.imports
 
 structure Inventory where
   workspace : Lake.Workspace
   modules : Array ModuleEntry
 
-def explicitImports (source name : String) : IO (Array Name) := do
-  let (header, _, messages) ← Lean.Parser.parseHeader
-    (Lean.Parser.mkInputContext source name)
+def inspectHeader (source name : String) : IO HeaderInfo := do
+  let ctx := Lean.Parser.mkInputContext source name
+  let (header, ps, messages) ← Lean.Parser.parseHeader ctx
   if messages.hasErrors then
     for msg in messages.toList do
       IO.eprintln (← msg.toString)
     throw (IO.userError s!"invalid Lean import header: {name}")
-  return (Lean.Elab.HeaderSyntax.imports header (includeInit := false)).map (·.module)
+  let imports := (Lean.Elab.HeaderSyntax.imports header (includeInit := false)).map (·.module)
+  let umbrella := ctx.atEnd ps.pos && !Lean.Elab.HeaderSyntax.isModule header && header.raw[1].isNone
+  return ⟨imports, umbrella⟩
+
+def explicitImports (source name : String) : IO (Array Name) := do
+  return (← inspectHeader source name).imports
+
+def HeaderInfo.json (h : HeaderInfo) : Json :=
+  Json.mkObj [("imports", toJson (h.imports.map Name.toString)), ("umbrella", toJson h.umbrella)]
 
 /-- Load only the root package, without materializing dependencies or building modules.
 The caller can supply a reader enforcing captured source identity. -/
@@ -62,9 +76,9 @@ def discover (root : FilePath) (readSource : FilePath → IO String := IO.FS.rea
     let key := (mod.lib.name, mod.name)
     unless seen.contains key do
       seen := seen.insert key
-      let imports ← explicitImports (← readSource mod.leanFile) mod.leanFile.toString
-      modules := modules.push ⟨mod, imports⟩
-      for name in imports do
+      let header ← inspectHeader (← readSource mod.leanFile) mod.leanFile.toString
+      modules := modules.push ⟨mod, header⟩
+      for name in header.imports do
         if let some dep := ws.findModule? name then
           if dep.pkg.keyName == ws.root.keyName then
             pending := pending.push dep
@@ -113,7 +127,7 @@ def exportInventory (inventory : Inventory) (generic : Bool := false) : IO Json 
       ("roots", toJson (lib.roots.map Name.toString)),
       ("default_facets", toJson (lib.defaultFacets.map Name.toString))]
   let modules ← inventory.modules.mapM fun entry => do
-    let row := moduleRow entry.module entry.imports
+    let row := (moduleRow entry.module entry.imports).setObjVal! "umbrella" (toJson entry.header.umbrella)
     if generic then
       let options ← genericOptions entry.module
       return row.setObjVal! "verification_options" (toJson options)

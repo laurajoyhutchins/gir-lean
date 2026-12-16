@@ -117,10 +117,11 @@ class ComplexityPolicyTests(unittest.TestCase):
 
 
     def test_replay_query_uses_isolated_lean_without_build(self):
+        from lean_verification import replay_cache
         env = {"LEAN_PATH": "/isolated"}
         with patch.object(c, "git", side_effect=["", "abc", "", "abc"]), \
              patch.object(c.subprocess, "run") as build, \
-             patch.object(c.subprocess, "check_output",
+             patch.object(replay_cache, "run_command",
                           return_value="GIR_PREPARED_RESOURCE 17 3 2") as query:
             result = c.replay_prepared(env, "abc", {c.PREPARED_MODULE: "key"}, 1, 5)
         self.assertEqual(result["evidence"]["verification"], {"module_key": "key", "fresh_modules": 1,

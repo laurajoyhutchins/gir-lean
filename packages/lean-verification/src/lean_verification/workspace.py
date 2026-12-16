@@ -31,6 +31,7 @@ class ResolvedWorkspace(ModuleCatalog):
         if not expected:
             raise ValueError("empty qualification source scope")
         self.modules = {}
+        self.header_details = {}
         self.actual_options = {}
         seen_sources = set()
         libraries = [row["name"] for row in workspace["libraries"]]
@@ -75,6 +76,11 @@ class ResolvedWorkspace(ModuleCatalog):
                 options = tuple(row["verification_options"])
             if check_options is not None:
                 check_options(name, owner, options)
+            # Older synthetic inventory fixtures need not classify import-only roots.
+            umbrella = row.get("umbrella", False)
+            if type(umbrella) is not bool:
+                raise ValueError("invalid Lake header classification: " + name)
+            self.header_details[name] = {"imports": row["imports"], "umbrella": umbrella}
             seen_sources.add(relative)
             self.modules[name] = Module(name, source, source_root, options, owner,
                                         tuple(row["imports"]))

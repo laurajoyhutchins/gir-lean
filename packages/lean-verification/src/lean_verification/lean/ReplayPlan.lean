@@ -723,13 +723,13 @@ def captureHashes (root : System.FilePath) (paths : List String) : IO Json :=
 
 /-- Parse the actual captured text using the pinned Lean grammar, not a
 line-oriented approximation. Preserve every explicitly imported module. -/
-def parseHeaders (rows : Array Json) : IO Json := do
+def parseHeaders (rows : Array Json) (details := false) : IO Json := do
   let mut result := []
   for row in rows do
     let name ← field row "name"
     let source ← field row "source"
-    let imports := (← VerificationWorkspace.explicitImports source name).map Name.toString
-    result := (name, toJson imports) :: result
+    let header ← VerificationWorkspace.inspectHeader source name
+    result := (name, if details then header.json else toJson (header.imports.map Name.toString)) :: result
   return Json.mkObj result
 
 /-! External package preparation and compiled header inspection. The
@@ -1875,6 +1875,8 @@ def dispatchIO (j : Json) : IO Json := do
     captureHashes ⟨← field j "root"⟩ (← checked (readList j "paths"))
   | .ok "headers" =>
     parseHeaders (← checked ((j.getObjVal? "sources").bind Json.getArr?))
+  | .ok "header-details" =>
+    parseHeaders (← checked ((j.getObjVal? "sources").bind Json.getArr?)) true
   | .ok "packages" => observePackages ⟨← field j "root"⟩
   | .ok "prepare-external" =>
     prepareExternal ⟨← field j "root"⟩ (← checked (readList j "roots"))

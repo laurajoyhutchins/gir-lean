@@ -17,8 +17,11 @@ from .input_manifest import InputManifest, source_paths, hashes
 STATIC_TESTS = ("test_certificates.py", "test_config.py", "test_config_snapshot.py", "test_toolchain.py", "test_metadata.py", "test_resources.py", "test_telemetry.py", "test_telemetry_archive.py", "test_project.py", "test_replay.py", "test_focused_targets.py",
                 "test_acceptance_closure.py", "test_lean_quality.py",
                 "test_live_verification.py", "test_obligations.py",
-                "test_preflight.py", "test_external_preparation.py", "test_external_graph.py")
-INSPECTOR_TESTS = ("test_declaration_closure.py", "test_statement_inventory.py",
+                "test_preflight.py", "test_external_preparation.py", "test_external_graph.py",
+                "test_descent_transaction.py", "test_descent_loop.py", "test_grouped_preview.py", "test_ranked_descent.py",
+                "test_declaration_store.py", "test_catalog_analysis.py",
+                "test_dependency_identity.py", "test_catalog_binding.py", "test_lowered_ir.py")
+INSPECTOR_TESTS = ("test_compiler_observation.py", "test_structural_score.py", "test_source_plans.py", "test_native_ranked_descent.py", "test_native_grouping.py", "test_baseline_pool.py", "test_helper_descent.py", "test_replacement_descent.py", "test_helper_placement.py", "test_bundle_descent.py", "test_declaration_closure.py", "test_statement_inventory.py",
                    "test_complexity_profile.py")
 
 
