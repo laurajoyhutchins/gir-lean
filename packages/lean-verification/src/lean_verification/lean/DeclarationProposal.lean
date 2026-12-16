@@ -36,6 +36,12 @@ private def sourceHelper? (env : Environment) (group : Array Name) : Option Name
     let helper := Name.str first.getPrefix ("consolidated_" ++ first.getString!)
     if env.contains helper then none else some helper
 
+/-- A checked core expression may still mention implementation details that
+cannot be reliably written as a source-level helper or wrapper. -/
+private def sourceConstant (env : Environment) (n : Name) : Bool :=
+  !n.isInternalDetail && !n.hasMacroScopes && !isAuxRecursor env n &&
+    !isNoConfusion env n && !isMatcherCore env n
+
 /-- Module owners of the actual elaborated helper's direct constant references.
 Fail closed on private, internal or unowned references. -/
 private def sourceRequirements (env : Environment) (es : Array Expr) : Option (Array Json) := do
@@ -45,7 +51,7 @@ private def sourceRequirements (env : Environment) (es : Array Expr) : Option (A
       refs := refs.insert n
   let mut result := #[]
   for n in refs.toArray.qsort Name.lt do
-    if n.isInternal || n.toString.startsWith "_private." then return ← none
+    unless sourceConstant env n do return ← none
     let idx ← env.getModuleIdxFor? n
     let owner ← env.header.moduleNames[idx.toNat]?
     result := result.push (Json.mkObj [("name", toJson n.toString), ("module", toJson owner.toString)])
@@ -129,8 +135,13 @@ def proposeDeclarations (group : Array Name) : MetaM Json := do
         let member ← withEnv scratch do
           lambdaTelescope bodies[i]! fun ys _ => do
             unless ys.size == xs.size do return Json.null
-            let params ← ys.mapM fun y => return (← y.fvarId!.getDecl).userName.toString
+            let binderNames ← ys.mapM fun y => return (← y.fvarId!.getDecl).userName
+            unless binderNames.all (fun n => n.isStr && n.getPrefix.isAnonymous &&
+                !n.isInternalDetail && !n.hasMacroScopes) do return Json.null
+            let params := binderNames.map Name.toString
             let expr := (mkAppN (Lean.mkConst candidate us) args[i]!).replaceFVars xs ys
+            unless expr.getUsedConstants.all (fun n => n == candidate || sourceConstant env n) do
+              return Json.null
             let body ← withOptions (fun o => o.setBool `pp.fullNames true) (ppExpr expr)
             return Json.mkObj [("name", toJson group[i]!.toString),
               ("parameters", toJson params), ("body", toJson body.pretty)]
