@@ -1,13 +1,13 @@
-import GIR.Complexity.Composition.NumberedWitnessInt
+import GIR.Complexity.Composition.PolyTWitnessInt
 
 /-! Existing charged list operations used by the sparsification controller. -/
-namespace Groundwork.NumberedPolyTWitness
+namespace Groundwork.PolyTWitness
 variable {α β γ : Type} [Enc α] [Enc β] [Enc γ]
 
-def contains [DecidableEq β] [NumberedEqT β] [BEq β] [LawfulBEq β]
+def contains [DecidableEq β] [EqTWitness β] [BEq β] [LawfulBEq β]
     {b : α → β} {l : α → List β}
-    (hb : NumberedPolyTWitness b) (hl : NumberedPolyTWitness l) :
-    NumberedPolyTWitness (fun x => (l x).contains (b x)) :=
+    (hb : PolyTWitness b) (hl : PolyTWitness l) :
+    PolyTWitness (fun x => (l x).contains (b x)) :=
   (any (f := fun x e => decide (b x = e)) (decide_eq (comp hb (fst id')) (snd id')) hl).congr
     (fun x => by rw [Bool.eq_iff_iff]; simp)
 
@@ -34,10 +34,10 @@ private theorem range_len_le {m M : Nat} (h : m ≤ M) :
     omega
 
 /-- The explicit range is charged against the length of the actual list. -/
-def rangeLength {l : α → List β} (hl : NumberedPolyTWitness l) :
-    NumberedPolyTWitness (fun x => List.range (l x).length) := by
+def rangeLength {l : α → List β} (hl : PolyTWitness l) :
+    PolyTWitness (fun x => List.range (l x).length) := by
   obtain ⟨_, t, ht, _, _, hlen⟩ := hl.elim
-  let h : NumberedPolyTWitness (fun x =>
+  let h : PolyTWitness (fun x =>
       (l x).foldl (fun (a : List Nat) _ => a ++ [a.length]) []) := by
     refine foldl (g := fun _ (a : List Nat) (_ : β) => a ++ [a.length]) hl (const [])
       (append (fst (snd id')) (cons' (length (fst (snd id'))) (const [])))
@@ -55,9 +55,9 @@ def rangeLength {l : α → List β} (hl : NumberedPolyTWitness l) :
     change (l x).foldl (fun a _ => a ++ [a.length]) (List.range 0) = _
     rw [range_fold]; simp
 
-def zipIdx {l : α → List β} (hl : NumberedPolyTWitness l) :
-    NumberedPolyTWitness (fun x => (l x).zipIdx) :=
+def zipIdx {l : α → List β} (hl : PolyTWitness l) :
+    PolyTWitness (fun x => (l x).zipIdx) :=
   (zip hl (rangeLength hl)).congr
     (fun x => by rw [List.zipIdx_eq_zip_range', List.range_eq_range'])
 
-end Groundwork.NumberedPolyTWitness
+end Groundwork.PolyTWitness

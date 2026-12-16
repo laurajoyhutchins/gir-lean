@@ -5,7 +5,7 @@ and requested counts cannot cause unary allocation beyond the input length.
 The rectangular shape theorem connects the producer to the reference chunks. -/
 namespace GIR.Algebra.PackedInteger
 open Groundwork
-open NumberedPolyTWitness
+open PolyTWitness
 
 def indexedChunks (width count : Nat) (ds : List Int) : List (List Int) :=
   (List.range (min count ds.length)).map fun i => (ds.drop (i*width)).take width
@@ -15,8 +15,8 @@ abbrev ChunkInput := Nat × Nat × List Int
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 def indexedChunks_numbered :
-    NumberedPolyTWitness (fun p : ChunkInput => indexedChunks p.1 p.2.1 p.2.2) := by
-  let indices : NumberedPolyTWitness
+    PolyTWitness (fun p : ChunkInput => indexedChunks p.1 p.2.1 p.2.2) := by
+  let indices : PolyTWitness
       (fun p : ChunkInput => List.range (min p.2.1 p.2.2.length)) :=
     range (unary_min_length id'.snd.fst id'.snd.snd)
   exact map (f := fun (p : ChunkInput) i => (p.2.2.drop (i*p.1)).take p.1)
@@ -68,8 +68,8 @@ abbrev PassInput := Nat × Nat × List Int
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 def indexedBlockCatalog_numbered :
-    NumberedPolyTWitness (fun p : PassInput => indexedBlockCatalog p.1 p.2.1 p.2.2) := by
-  let blocks : NumberedPolyTWitness (fun p : PassInput =>
+    PolyTWitness (fun p : PassInput => indexedBlockCatalog p.1 p.2.1 p.2.2) := by
+  let blocks : PolyTWitness (fun p : PassInput =>
       indexedChunks (guardRadix p.1*p.2.1)
         (p.2.2.length / (guardRadix p.1*p.2.1)) p.2.2) :=
     comp indexedChunks_numbered (by unfold guardRadix; numbered_fun)
@@ -84,8 +84,8 @@ def boundedBlockPass (c stride : Nat) (ds : List Int) : List Int :=
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 def boundedBlockPass_numbered :
-    NumberedPolyTWitness (fun p : PassInput => boundedBlockPass p.1 p.2.1 p.2.2) := by
-  let zero : NumberedPolyTWitness (fun p : PassInput =>
+    PolyTWitness (fun p : PassInput => boundedBlockPass p.1 p.2.1 p.2.2) := by
+  let zero : PolyTWitness (fun p : PassInput =>
       (p.2.2.take p.2.1).map (fun _ => (0:Int))) :=
     map (f := fun (_ : PassInput) (_ : Int) => (0:Int)) (const 0)
       (take id'.snd.fst id'.snd.snd)

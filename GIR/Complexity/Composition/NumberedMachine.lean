@@ -1,4 +1,5 @@
-import GIR.Complexity.Composition.NumberedAssignmentCompiler
+import GIR.Complexity.Composition.PolyTAssignmentCompiler
+import GIR.Complexity.Composition.NumberedContractionCompiler
 import GIR.Complexity.Composition.PolyTConcreteLeafResources
 import GIR.Complexity.Composition.HostRoundSpace
 
@@ -7,21 +8,21 @@ No executable transition is obtained from a choice of a propositional witness. -
 namespace GIR.Complexity.ConstructiveHost
 open Groundwork GIR.Contract.V1
 
-def concreteContractionNumbered : NumberedStepped PolyTContractionRun.machine :=
+@[instance_reducible] def concreteContractionNumbered : IsPolyTWitness PolyTContractionRun.machine :=
   PolyTContractionRun.contraction_numbered PolyTAssignmentFactors.assignmentStep_numbered
 
-def concreteDenseNumbered : NumberedStepped PolyTLeafRun.preparedCounter :=
+@[instance_reducible] def concreteDenseNumbered : IsPolyTWitness PolyTLeafRun.preparedCounter :=
   PolyTDenseTraversal.body_numbered PolyTContractionRun.machine concreteContractionNumbered
 
 /-- The actual assignment compiler supplies the local mass allowance.
 The witness is computational data, not a choice of a PolyT proof. -/
 def concretePreparedStorageBound : Nat → Nat :=
   PolyTDenseTraversal.preparedStorageBound
-    (PolyTContractionRun.incrementAllowance PolyTAssignmentFactors.assignmentStep_numbered.witness)
+    (PolyTContractionRun.incrementAllowance PolyTAssignmentFactors.assignmentStep_numbered)
 
 def concretePreparedStorageWitness : PBWitness concretePreparedStorageBound :=
   PolyTDenseTraversal.preparedStorageWitness _
-    (PolyTContractionRun.incrementAllowanceWitness PolyTAssignmentFactors.assignmentStep_numbered.witness)
+    (PolyTContractionRun.incrementAllowanceWitness PolyTAssignmentFactors.assignmentStep_numbered)
 
 open GIR.Counting GIR.RobustRetrieval in
 theorem concretePreparedCounter_runs (p : GIR.Geography.Prepared) (c E : Nat)
@@ -31,7 +32,7 @@ theorem concretePreparedCounter_runs (p : GIR.Geography.Prepared) (c E : Nat)
       (PolyTDenseTraversal.preparedTimeBound E) (concretePreparedStorageBound E)
       (countWithScheme (GIR.Geography.preparedView p) c).toNat :=
   PolyTDenseTraversal.preparedCounter_runs_with_increment _
-    (PolyTContractionRun.incrementAllowance_sound PolyTAssignmentFactors.assignmentStep_numbered.witness)
+    (PolyTContractionRun.incrementAllowance_sound PolyTAssignmentFactors.assignmentStep_numbered)
     p c E hn hk hd
 
 open PolyTLeafRun PolyTOccurrenceRun in
@@ -40,8 +41,8 @@ def concreteDenseCounterWitness (C : Nat) :
     ExactTimeSpaceWitness preparedCounter (AdmittedTerminal C) expected
       reducedLeafModelCount originalVariableCount leafInputBase :=
   denseCounterWitness C (PolyTDenseTraversal.concreteScheduledDimensionsWitness C)
-    (EncodedSize.witnessSizePolynomial preparationInput_numbered.witness)
-    (EncodedSize.witnessSize_sound preparationInput_numbered.witness)
+    (EncodedSize.witnessSizePolynomial preparationInput_numbered)
+    (EncodedSize.witnessSize_sound preparationInput_numbered)
     concretePreparedStorageBound concretePreparedStorageWitness.scale
     concretePreparedStorageWitness.degree concretePreparedStorageWitness.le_separate
     (fun p c E hn hk hd => concretePreparedCounter_runs p c E hn hk hd)
@@ -58,8 +59,8 @@ def concreteGeographicLeafWitness (C : Nat) :
       originalVariableCount leafInputBase :=
   geographicLeafWitness preparedCounter C
     PolyTPreparationRun.concretePreparationUniformWitness (concreteDenseCounterWitness C)
-    (EncodedSize.witnessSizePolynomial preparationInput_numbered.witness)
-    (EncodedSize.witnessSize_sound preparationInput_numbered.witness)
+    (EncodedSize.witnessSizePolynomial preparationInput_numbered)
+    (EncodedSize.witnessSize_sound preparationInput_numbered)
 
 open PolyTLeafRun PolyTOccurrenceRun in
 theorem concreteGeographicLeaf_subexponential (C : Nat) :
@@ -67,10 +68,10 @@ theorem concreteGeographicLeaf_subexponential (C : Nat) :
       originalVariableCount leafInputBase :=
   (concreteGeographicLeafWitness C).toUniform
 
-def concreteLeafNumbered : NumberedStepped PolyTLeafRun.geographicLeaf :=
+@[instance_reducible] def concreteLeafNumbered : IsPolyTWitness PolyTLeafRun.geographicLeaf :=
   PolyTLeafRun.concreteLeaf_numbered concreteDenseNumbered
 
-def concreteWordCounterNumbered : NumberedStepped PolyTContractCounter.wordCounter :=
+@[instance_reducible] def concreteWordCounterNumbered : IsPolyTWitness PolyTContractCounter.wordCounter :=
   assembleWordCounter (PolyTDFS.concreteCounter_numbered concreteLeafNumbered)
 
 /-- The complete numbered program, with no remaining compiler argument. -/

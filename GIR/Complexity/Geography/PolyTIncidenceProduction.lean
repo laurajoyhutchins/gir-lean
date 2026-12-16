@@ -1,6 +1,7 @@
 import GIR.Complexity.Geography.PolyTOccupiedCopies
 import GIR.Complexity.Geography.PolyTRetrievalCoefficient
 import ToTuring.Lib.Unary
+import GIR.Complexity.Composition.PolyTWitnessDerived
 
 /-! Certify the incidence construction of `prepare`, from the actual
 occupied slots, endpoint colors and original clauses. No precomputed
@@ -25,21 +26,27 @@ def encodeTerm (t : LinearTerm) : TermData := (t.varId,t.coefficient,t.degree)
 def encodeIncidence (i : Incidence) : IncidenceData :=
   (i.edge,i.copy,i.mask,i.positive,i.terms.map encodeTerm)
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
 /-- `zipIdx` has a polynomial certificate because the index range is
 bounded by the length of the actual encoded list. -/
-theorem zipIdx_poly {α : Type} [Enc α] : PolyT (fun xs : List α => xs.zipIdx) := by
-  have hr : PolyT (fun xs : List α => List.range xs.length) :=
-    PolyT.range (Unary.of_length PolyT.id')
-  exact (PolyT.zip PolyT.id' hr).congr (fun xs => by
-    rw [List.zipIdx_eq_zip_range', List.range_eq_range'])
+def zipIdx_numbered {α : Type} [Enc α] : PolyTWitness (fun xs : List α => xs.zipIdx) := zipIdx id'
 
-theorem mismatches_poly : PolyT (fun p : Address × Address => mismatches p.1 p.2) := by
-  have h : PolyT (fun p : Address × Address => (p.1.zip p.2).map
+theorem zipIdx_poly {α : Type} [Enc α] : PolyT (fun xs : List α => xs.zipIdx) := (zipIdx_numbered (α := α)).toPolyT
+
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def mismatches_numbered : PolyTWitness (fun p : Address × Address => mismatches p.1 p.2) := by
+  let h : PolyTWitness (fun p : Address × Address => (p.1.zip p.2).map
       (fun q => if q.1 == q.2 then (0 : Nat) else 1)) :=
-    PolyT.map (f := fun (_ : Address × Address) (q : Nat × Nat) => if q.1 == q.2 then 0 else 1)
-      (by fun_prop) (PolyT.zip PolyT.id'.fst PolyT.id'.snd)
+    PolyTWitness.map (f := fun (_ : Address × Address) (q : Nat × Nat) => if q.1 == q.2 then 0 else 1)
+      (by numbered_fun) (PolyTWitness.zip PolyTWitness.id'.fst PolyTWitness.id'.snd)
   exact h.congr (fun p => by
     exact List.map_zip_eq_zipWith)
+
+theorem mismatches_poly : PolyT (fun p : Address × Address => mismatches p.1 p.2) := mismatches_numbered.toPolyT
 
 def termData (p : TermInput) : Option TermData :=
   let t := p.2.2.2.2
@@ -48,52 +55,104 @@ def termData (p : TermInput) : Option TermData :=
 
 attribute [local fun_prop] mismatches_poly
 
-theorem termData_poly : PolyT termData := by
-  unfold termData
-  fun_prop
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def termData_numbered : PolyTWitness termData := by
+  let hc : PolyTWitness (fun p : TermInput => GIR.Linear.coefficient p.2.2.1 p.2.2.2.2.2.2.2 p.2.2.2.1) :=
+    PolyTWitness.comp (g := fun p : TermInput => (p.2.2.1,p.2.2.2.2.2.2.2,p.2.2.2.1))
+      PolyTRetrievalCoefficient.coefficient_numbered (by numbered_fun)
+  let hm : PolyTWitness (fun p : TermInput => mismatches p.1 (p.2.1.getD p.2.2.2.2.1.2 [])) :=
+    PolyTWitness.comp (g := fun p : TermInput => (p.1,p.2.1.getD p.2.2.2.2.1.2 []))
+      mismatches_numbered (by numbered_fun)
+  let hsome : PolyTWitness (fun p : TermInput => some (p.2.2.2.2.1.2,
+      GIR.Linear.coefficient p.2.2.1 p.2.2.2.2.2.2.2 p.2.2.2.1,
+      mismatches p.1 (p.2.1.getD p.2.2.2.2.1.2 []))) :=
+    PolyTWitness.some' (PolyTWitness.prodMk (by numbered_fun) (PolyTWitness.prodMk hc hm))
+  exact (PolyTWitness.cond' (PolyTWitness.beq' hc (PolyTWitness.const 0)) (PolyTWitness.const none) hsome).congr
+    (fun p => by
+      unfold termData; dsimp only
+      cases GIR.Linear.coefficient p.2.2.1 p.2.2.2.2.2.2.2 p.2.2.2.1 == 0 <;> simp)
+
+theorem termData_poly : PolyT termData := termData_numbered.toPolyT
 
 def rowTerms (p : RowInput) : List TermData :=
   p.2.1.filterMap fun t => termData (p.1.2.1.getD p.2.2.2.1.1 [],p.1.1,p.2.2.2.2.2.2,p.1.2.2.2,t)
 
 attribute [local fun_prop] termData_poly
 
-theorem rowTerms_poly : PolyT rowTerms := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def rowTerms_numbered : PolyTWitness rowTerms := by
   unfold rowTerms
-  fun_prop
+  exact PolyTWitness.filterMap (f := fun (p : RowInput) (t : SlotData) => termData (p.1.2.1.getD p.2.2.2.1.1 [],p.1.1,p.2.2.2.2.2.2,p.1.2.2.2,t))
+    (PolyTWitness.comp (g := fun q : RowInput × SlotData =>
+      (q.1.1.2.1.getD q.1.2.2.2.1.1 [],q.1.1.1,q.1.2.2.2.2.2.2,q.1.1.2.2.2,q.2))
+      termData_numbered (by numbered_fun)) PolyTWitness.id'.snd.fst
+
+theorem rowTerms_poly : PolyT rowTerms := rowTerms_numbered.toPolyT
 
 def rowPositive (p : RowInput) : Bool :=
   (((p.1.2.2.1.getD p.2.2.2.1.1 []).find? (fun l => l.1 == p.2.2.2.1.2)).map Prod.snd).getD false
 
-theorem rowPositive_poly : PolyT rowPositive := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def rowPositive_numbered : PolyTWitness rowPositive := by
   unfold rowPositive
-  fun_prop
+  let h : PolyTWitness (fun p : RowInput => (p.1.2.2.1.getD p.2.2.2.1.1 []).find? (fun l => l.1 == p.2.2.2.1.2)) :=
+    PolyTWitness.find? (f := fun (p : RowInput) (l : GIR.CNF.Literal) => l.1 == p.2.2.2.1.2) (by numbered_fun) (by numbered_fun)
+  exact PolyTWitness.optionGetD (PolyTWitness.optionMap (f := fun (_ : RowInput) (l : GIR.CNF.Literal) => l.2) (by numbered_fun) h) (PolyTWitness.const false)
+
+theorem rowPositive_poly : PolyT rowPositive := rowPositive_numbered.toPolyT
 
 def rowData (p : RowInput) : IncidenceData :=
   (p.2.2.2.1,p.2.2.1,p.2.2.2.2.2.2,rowPositive p,rowTerms p)
 
 attribute [local fun_prop] rowPositive_poly rowTerms_poly
 
-theorem rowData_poly : PolyT rowData := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def rowData_numbered : PolyTWitness rowData := by
   unfold rowData
-  fun_prop
+  exact PolyTWitness.prodMk (by numbered_fun) (PolyTWitness.prodMk (by numbered_fun)
+    (PolyTWitness.prodMk (by numbered_fun) (PolyTWitness.prodMk rowPositive_numbered rowTerms_numbered)))
+
+theorem rowData_poly : PolyT rowData := rowData_numbered.toPolyT
 
 def blockData (p : BlockInput) : List IncidenceData :=
   p.2.1.map fun s => rowData (p.1,p.2.1,p.2.2,s)
 
 attribute [local fun_prop] rowData_poly
 
-theorem blockData_poly : PolyT blockData := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def blockData_numbered : PolyTWitness blockData := by
   unfold blockData
-  fun_prop
+  exact PolyTWitness.map (f := fun (p : BlockInput) (s : SlotData) => rowData (p.1,p.2.1,p.2.2,s))
+    (PolyTWitness.comp (g := fun q : BlockInput × SlotData => (q.1.1,q.1.2.1,q.1.2.2,q.2)) rowData_numbered (by numbered_fun))
+    (by numbered_fun)
+
+theorem blockData_poly : PolyT blockData := blockData_numbered.toPolyT
 
 def incidencesData (p : Input) : List IncidenceData :=
   (copiesData p.2).zipIdx.flatMap fun b => blockData (p.1,b)
 
 attribute [local fun_prop] blockData_poly zipIdx_poly
 
-theorem incidencesData_poly : PolyT incidencesData := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def incidencesData_numbered : PolyTWitness incidencesData := by
   unfold incidencesData
-  fun_prop
+  exact PolyTWitness.flatMap (f := fun (p : Input) (b : List SlotData × Nat) => blockData (p.1,b))
+    (PolyTWitness.comp (g := fun q : Input × (List SlotData × Nat) => (q.1.1,q.2)) blockData_numbered (by numbered_fun))
+    (PolyTWitness.comp zipIdx_numbered (PolyTWitness.comp copiesData_numbered PolyTWitness.id'.snd))
+
+theorem incidencesData_poly : PolyT incidencesData := incidencesData_numbered.toPolyT
 
 /-- Exact term sequence, including zero exclusion and repeated variable occurrences. -/
 theorem rowTerms_eq (p : Placement) (d : Nat) (f : GIR.CNF.Formula)

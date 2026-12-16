@@ -50,6 +50,18 @@ def divFold {f g : α → ℕ} (hf : PolyTWitness f) (hg : PolyTWitness g) :
   let r2 := add (add r r) (toNat' b)
   exact ite' (decide_le d r2) (prodMk (add q2 (const 1)) (sub r2 d)) (prodMk q2 r2)
 
+/-- A single division scan produces both quotient and remainder, also at divisor zero. -/
+def divMod {f g : α → Nat} (hf : PolyTWitness f) (hg : PolyTWitness g) :
+    PolyTWitness (fun x => (f x / g x, f x % g x)) := by
+  let w := divFold hf hg
+  let h : PolyTWitness (fun x => if g x = 0 then (0,f x) else
+      (Nat.bits (f x)).reverse.foldl (PolyT.divStep (g x)) (0,0)) :=
+    ite' (decide_eq hg (const 0)) (prodMk (const 0) hf) w
+  refine h.congr fun x => ?_
+  split_ifs with hz
+  · rw [hz, Nat.div_zero, Nat.mod_zero]
+  · rw [List.foldl_reverse, PolyT.foldr_bits_divStep (Nat.pos_of_ne_zero hz)]
+
 def div {f g : α → ℕ} (hf : PolyTWitness f) (hg : PolyTWitness g) :
     PolyTWitness (fun x => f x / g x) := by
   let h := divFold hf hg

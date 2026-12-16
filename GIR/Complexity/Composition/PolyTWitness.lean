@@ -156,17 +156,13 @@ theorem PolyTWitness.toPolyT {α β : Type} [Enc α] [Enc β] {f : α → β}
     (w : PolyTWitness f) : PolyT f :=
   ⟨w.fragment, w.exponent (), w.runs, w.lengthBound⟩
 
-/-- Logical equivalence only; this does not extract data from a proof. -/
-theorem polyT_iff_nonempty_witness {α β : Type} [Enc α] [Enc β] (f : α → β) :
-    PolyT f ↔ Nonempty (PolyTWitness f) := by
-  constructor
-  · rintro ⟨P, c, hr, hl⟩
-    exact ⟨⟨DeferredFrag.ofFrag P, (fun _ => (c,c)), (fun _ => (c,c)), by
-      intro x M A B N
-      rw [DeferredFrag.force_ofFrag]
-      exact hr x M A B N, hl⟩⟩
-  · rintro ⟨w⟩
-    exact w.toPolyT
+/-- A constructive witness implies the original propositional certificate.
+The converse is deliberately not a compiler constructor: a bare PolyT proof
+does not supply constructive numbering. -/
+theorem polyT_of_nonempty_witness {α β : Type} [Enc α] [Enc β] {f : α → β} :
+    Nonempty (PolyTWitness f) → PolyT f := by
+  rintro ⟨w⟩
+  exact w.toPolyT
 
 namespace PolyTWitness
 variable {α β : Type} [Enc α] [Enc β]
@@ -182,13 +178,14 @@ def ofDeferred {f : α → β} (P : DeferredFrag (fun _ : Stk => Sym) (Option Sy
   runsSeparate x M A B N := (h x M A B N).mono (ht.le_separate _)
   lengthSeparate x := (hl x).trans (hs.le_separate _)
 
-/-- Compatibility constructor for existing certified primitive fragments. -/
-def of {f : α → β} (P : Fr) {t s : Nat → Nat}
+/-- Certified primitive with delayed, constructive label numbering. -/
+def ofCoded {f : α → β} (P : Fr) (code : Unit → LabelCode P.Λ) {t s : Nat → Nat}
     (ht : PBWitness t) (hs : PBWitness s)
     (h : ∀ (x : α) (M A B N : List Sym),
       P.Within (st (wd x ++ M) A B N) (t (len x)) (st (wd (f x) ++ M) A B N))
     (hl : ∀ x, len (f x) ≤ s (len x)) : PolyTWitness f :=
-  ofDeferred (DeferredFrag.ofFrag P) ht hs (by simpa using h) hl
+  ofDeferred (DeferredFrag.ofCodedFrag P code) ht hs
+    (by simpa only [DeferredFrag.force_ofCodedFrag] using h) hl
 
 /-- A data-valued view matching the existing PolyT.elim proof interface.
 Both the fragment and the polynomial witness remain computational data. -/
@@ -276,5 +273,16 @@ class IsPolyTWitness {α β : Type} [Enc α] [Enc β] (M : Stepped α β)
     init := w.init.toPolyT
     step := w.step.toPolyT
     out := w.out.toPolyT }
+
+namespace PolyTWitness
+
+variable {α β : Type} [Enc α] [Enc β] {f : α → β}
+
+/-- Number the exact fragment certified by this witness. -/
+def labels (w : PolyTWitness f) : LabelCode w.fragment.Λ :=
+  w.deferred.numbering ()
+
+
+end PolyTWitness
 
 end Groundwork

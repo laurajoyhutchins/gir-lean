@@ -1,4 +1,6 @@
 import GIR.Complexity.Geography.PolyTPlacementArithmetic
+import GIR.Complexity.Composition.PolyTWitnessDerived
+import GIR.Complexity.Geography.PolyTIncidenceProduction
 
 /-! Compile the actual ordered placement using the existing arithmetic,
 list compiler, and encoded width and ambient-variable lists. Predicate
@@ -15,9 +17,15 @@ attribute [local fun_prop] zipIdx_poly
 def sameType (p : List Address × List Address) : Bool :=
   (p.1 ++ p.2).all fun a => p.1.count a == p.2.count a
 
-theorem sameType_poly : PolyT sameType := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def sameType_numbered : PolyTWitness sameType := by
   unfold sameType
-  fun_prop
+  exact PolyTWitness.all (f := fun (p : List Address × List Address) a => p.1.count a == p.2.count a)
+    (by numbered_fun) (by numbered_fun)
+
+theorem sameType_poly : PolyT sameType := sameType_numbered.toPolyT
 
 private def addressLE (a b : Address) : Bool := decide (@LE.le Address List.instLE a b)
 
@@ -55,41 +63,62 @@ abbrev ColorsInput := Nat × List Unit × List (List Address)
 def coloredRows (p : ColorInput) : List (List Address) :=
   p.2.2.map fun row => row.map (vertexColor p.1 p.2.1.length)
 
-theorem coloredRows_poly : PolyT coloredRows := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def coloredRows_numbered : PolyTWitness coloredRows := by
   unfold coloredRows
-  apply PolyT.map (f := fun (p : ColorInput) row => row.map (vertexColor p.1 p.2.1.length)) _ PolyT.id'.snd.snd
-  exact PolyT.map (f := fun (p : ColorInput × List Nat) j => vertexColor p.1.1 p.1.2.1.length j)
-    (PolyT.comp (g := fun q : (ColorInput × List Nat) × Nat => (q.1.1.1,q.1.1.2.1,q.2)) vertexColorFromWidth_poly (by fun_prop)) PolyT.id'.snd
+  apply PolyTWitness.map (f := fun (p : ColorInput) row => row.map (vertexColor p.1 p.2.1.length)) _ PolyTWitness.id'.snd.snd
+  exact PolyTWitness.map (f := fun (p : ColorInput × List Nat) j => vertexColor p.1.1 p.1.2.1.length j)
+    (PolyTWitness.comp (g := fun q : (ColorInput × List Nat) × Nat => (q.1.1.1,q.1.1.2.1,q.2)) vertexColorFromWidth_numbered (by numbered_fun)) PolyTWitness.id'.snd
+
+theorem coloredRows_poly : PolyT coloredRows := coloredRows_numbered.toPolyT
 
 def predRank (p : List (List Address) × (List Address × Nat)) : Nat :=
   (p.1.take p.2.2).countP fun row => sameType (row,p.2.1)
 
 attribute [local fun_prop] sameType_poly
 
-theorem predRank_poly : PolyT predRank := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def predRank_numbered : PolyTWitness predRank := by
   unfold predRank
-  fun_prop
+  exact PolyTWitness.countP (f := fun (p : List (List Address) × (List Address × Nat)) row => sameType (row,p.2.1))
+    (PolyTWitness.comp (g := fun q : (List (List Address) × (List Address × Nat)) × List Address => (q.2,q.1.2.1)) sameType_numbered (by numbered_fun)) (by numbered_fun)
+
+theorem predRank_poly : PolyT predRank := predRank_numbered.toPolyT
 
 def predColorsData (p : ColorsInput) : List Address :=
   p.2.2.zipIdx |>.map fun e => vertexColor p.1 p.2.1.length (predRank (p.2.2,e))
 
-theorem predColorsData_poly : PolyT predColorsData := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def predColorsData_numbered : PolyTWitness predColorsData := by
   unfold predColorsData
-  apply PolyT.map (f := fun (p : ColorsInput) (e : List Address × Nat) => vertexColor p.1 p.2.1.length (predRank (p.2.2,e))) _
-    (PolyT.comp zipIdx_poly PolyT.id'.snd.snd)
-  have hr : PolyT (fun q : ColorsInput × (List Address × Nat) => predRank (q.1.2.2,q.2)) :=
-    PolyT.comp (g := fun q : ColorsInput × (List Address × Nat) => (q.1.2.2,q.2)) predRank_poly (by fun_prop)
-  exact PolyT.comp (g := fun q : ColorsInput × (List Address × Nat) => (q.1.1,q.1.2.1,predRank (q.1.2.2,q.2)))
-    vertexColorFromWidth_poly (PolyT.prodMk (by fun_prop) (PolyT.prodMk (by fun_prop) hr))
+  apply PolyTWitness.map (f := fun (p : ColorsInput) (e : List Address × Nat) => vertexColor p.1 p.2.1.length (predRank (p.2.2,e))) _
+    (PolyTWitness.comp zipIdx_numbered PolyTWitness.id'.snd.snd)
+  let hr : PolyTWitness (fun q : ColorsInput × (List Address × Nat) => predRank (q.1.2.2,q.2)) :=
+    PolyTWitness.comp (g := fun q : ColorsInput × (List Address × Nat) => (q.1.2.2,q.2)) predRank_numbered (by numbered_fun)
+  exact PolyTWitness.comp (g := fun q : ColorsInput × (List Address × Nat) => (q.1.1,q.1.2.1,predRank (q.1.2.2,q.2)))
+    vertexColorFromWidth_numbered (PolyTWitness.prodMk (by numbered_fun) (PolyTWitness.prodMk (by numbered_fun) hr))
+
+theorem predColorsData_poly : PolyT predColorsData := predColorsData_numbered.toPolyT
 
 def predicatesData (p : ColorInput) : List Address :=
   predColorsData (p.1,p.2.1,coloredRows p)
 
 attribute [local fun_prop] coloredRows_poly predColorsData_poly
 
-theorem predicatesData_poly : PolyT predicatesData := by
-  unfold predicatesData
-  fun_prop
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def predicatesData_numbered : PolyTWitness predicatesData := by
+  exact PolyTWitness.comp (g := fun p : ColorInput => (p.1,p.2.1,coloredRows p)) predColorsData_numbered
+    (PolyTWitness.prodMk (by numbered_fun) (PolyTWitness.prodMk (by numbered_fun) coloredRows_numbered))
+
+theorem predicatesData_poly : PolyT predicatesData := predicatesData_numbered.toPolyT
 
 private theorem map_zipIdx {α β : Type} (f : α → β) (xs : List α) (i : Nat) :
     (xs.map f).zipIdx i = (xs.zipIdx i).map (fun a => (f a.1,a.2)) := by
@@ -113,9 +142,17 @@ def swapData (p : SwapInput) : Pair :=
   let ts := p.1.zip (p.2.1.zip p.2.2)
   (ts.map (fun t => if t.1 then t.2.2 else t.2.1),ts.map (fun t => if t.1 then t.2.1 else t.2.2))
 
-theorem swapData_poly : PolyT swapData := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def swapData_numbered : PolyTWitness swapData := by
   unfold swapData
-  fun_prop
+  dsimp only
+  let hz : PolyTWitness (fun p : SwapInput => p.1.zip (p.2.1.zip p.2.2)) := by numbered_fun
+  exact PolyTWitness.prodMk (PolyTWitness.map (f := fun (_ : SwapInput) (t : Bool × Nat × Nat) => if t.1 then t.2.2 else t.2.1) (by numbered_fun) hz)
+    (PolyTWitness.map (f := fun (_ : SwapInput) (t : Bool × Nat × Nat) => if t.1 then t.2.1 else t.2.2) (by numbered_fun) hz)
+
+theorem swapData_poly : PolyT swapData := swapData_numbered.toPolyT
 
 theorem swapData_eq (s : Mask) (x y : Address) : swapData (s,x,y) = swap s x y := by
   induction s generalizing x y with
@@ -129,16 +166,27 @@ theorem swapData_eq (s : Mask) (x y : Address) : swapData (s,x,y) = swap s x y :
     have h₂ := congrArg Prod.snd h
     cases b <;> simp_all
 
-theorem edges_poly : PolyT edges := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def edges_numbered : PolyTWitness edges := by
   unfold edges
-  fun_prop
+  apply PolyTWitness.flatMap (f := fun (_ : Rows) (e : List Nat × Nat) => e.1.map (fun j => (e.2,j))) _ zipIdx_numbered
+  exact PolyTWitness.map (f := fun (p : Rows × (List Nat × Nat)) j => (p.2.2,j)) (by numbered_fun) (by numbered_fun)
+
+theorem edges_poly : PolyT edges := edges_numbered.toPolyT
 
 abbrev Endpoints := List Address × List Address
 abbrev PairInput := Endpoints × Edge
 
 def pairData (p : PairInput) : Pair := (p.1.1.getD p.2.2 [],p.1.2.getD p.2.1 [])
 
-theorem pairData_poly : PolyT pairData := by unfold pairData; fun_prop
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def pairData_numbered : PolyTWitness pairData := by unfold pairData; numbered_fun
+
+theorem pairData_poly : PolyT pairData := pairData_numbered.toPolyT
 
 theorem pairData_eq (xs ps : List Address) (e : Edge) : pairData ((xs,ps),e) = pairOf xs ps e := by
   simp [pairData,pairOf,List.getD_eq_getElem?_getD,List.getElem!_eq_getElem?_getD,show (default : Address) = [] from rfl]
@@ -150,9 +198,16 @@ def rankData (p : RankInput) : Nat :=
 
 attribute [local fun_prop] pairData_poly
 
-theorem rankData_poly : PolyT rankData := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def rankData_numbered : PolyTWitness rankData := by
   unfold rankData
-  fun_prop
+  apply PolyTWitness.countP (f := fun (p : RankInput) f => pairData (p.1,f) == pairData (p.1,p.2.2.1)) _ (by numbered_fun)
+  exact PolyTWitness.beq' (PolyTWitness.comp (g := fun q : RankInput × Edge => (q.1.1,q.2)) pairData_numbered (by numbered_fun))
+    (PolyTWitness.comp (g := fun q : RankInput × Edge => (q.1.1,q.1.2.2.1)) pairData_numbered (by numbered_fun))
+
+theorem rankData_poly : PolyT rankData := rankData_numbered.toPolyT
 
 -- An explicitly encoded width and a binary half-width; their agreement is
 -- needed only for the equality to place, not for the compiler certificate.
@@ -163,23 +218,34 @@ def slotMask (p : SlotInput) : Mask :=
 
 attribute [local fun_prop] rankData_poly
 
-theorem slotMask_poly : PolyT slotMask := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def slotMask_numbered : PolyTWitness slotMask := by
   unfold slotMask
-  exact PolyT.comp (g := fun p : SlotInput => (p.1.1,p.1.2.1,rankData p.2 % p.1.2.2))
-    unrankFromWidth_poly (by fun_prop)
+  let hr : PolyTWitness (fun p : SlotInput => rankData p.2) := PolyTWitness.comp rankData_numbered PolyTWitness.id'.snd
+  exact PolyTWitness.comp (g := fun p : SlotInput => (p.1.1,p.1.2.1,rankData p.2 % p.1.2.2)) unrankFromWidth_numbered
+    (PolyTWitness.prodMk (by numbered_fun) (PolyTWitness.prodMk (by numbered_fun) (PolyTWitness.mod hr (by numbered_fun))))
+
+theorem slotMask_poly : PolyT slotMask := slotMask_numbered.toPolyT
 
 def slotData (p : SlotInput) : SlotData :=
   let xy := pairData (p.2.1,p.2.2.2.1)
   (p.2.2.2.1,rankData p.2 / p.1.2.2,swapData (slotMask p,xy),slotMask p)
 
-theorem slotData_poly : PolyT slotData := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def slotData_numbered : PolyTWitness slotData := by
   unfold slotData
   dsimp only
-  have hr : PolyT (fun p : SlotInput => rankData p.2) := PolyT.comp rankData_poly PolyT.id'.snd
-  have hp : PolyT (fun p : SlotInput => pairData (p.2.1,p.2.2.2.1)) :=
-    PolyT.comp (g := fun p : SlotInput => (p.2.1,p.2.2.2.1)) pairData_poly (by fun_prop)
-  have hs := PolyT.comp swapData_poly (PolyT.prodMk slotMask_poly hp)
-  exact PolyT.prodMk (by fun_prop) (PolyT.prodMk (PolyT.div hr (by fun_prop)) (PolyT.prodMk hs slotMask_poly))
+  let hr : PolyTWitness (fun p : SlotInput => rankData p.2) := PolyTWitness.comp rankData_numbered PolyTWitness.id'.snd
+  let hp : PolyTWitness (fun p : SlotInput => pairData (p.2.1,p.2.2.2.1)) :=
+    PolyTWitness.comp (g := fun p : SlotInput => (p.2.1,p.2.2.2.1)) pairData_numbered (by numbered_fun)
+  let hs := PolyTWitness.comp swapData_numbered (PolyTWitness.prodMk slotMask_numbered hp)
+  exact PolyTWitness.prodMk (by numbered_fun) (PolyTWitness.prodMk (PolyTWitness.div hr (by numbered_fun)) (PolyTWitness.prodMk hs slotMask_numbered))
+
+theorem slotData_poly : PolyT slotData := slotData_numbered.toPolyT
 
 abbrev SlotsInput := (List Unit × Nat × Nat) × Endpoints × List Edge
 
@@ -188,10 +254,16 @@ def slotsData (p : SlotsInput) : List SlotData :=
 
 attribute [local fun_prop] slotData_poly
 
-theorem slotsData_poly : PolyT slotsData := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def slotsData_numbered : PolyTWitness slotsData := by
   unfold slotsData
-  exact PolyT.map (f := fun (p : SlotsInput) e => slotData (p.1,p.2.1,p.2.2,e))
-    (by fun_prop) (by fun_prop)
+  exact PolyTWitness.map (f := fun (p : SlotsInput) e => slotData (p.1,p.2.1,p.2.2,e))
+    (PolyTWitness.comp (g := fun q : SlotsInput × (Edge × Nat) => (q.1.1,q.1.2.1,q.1.2.2,q.2)) slotData_numbered (by numbered_fun))
+    (PolyTWitness.comp zipIdx_numbered PolyTWitness.id'.snd.snd)
+
+theorem slotsData_poly : PolyT slotsData := slotsData_numbered.toPolyT
 
 theorem slotsData_eq (g k n : Nat) (rows : Rows) (w : List Unit) (hw : w.length = 2*k) :
     slotsData ((w,k,databaseSizeRun k),((List.range n).map (vertexColor g (2*k)),predColors g (2*k) rows),edges rows) =
@@ -217,11 +289,16 @@ def encodePlacement (p : Placement) : PlacementData :=
 def variablesData (p : PlacementInput) : List Address :=
   (List.range p.2.2.1.length).map (vertexColor p.1 p.2.1.length)
 
-theorem variablesData_poly : PolyT variablesData := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def variablesData_numbered : PolyTWitness variablesData := by
   unfold variablesData
-  exact PolyT.map (f := fun (p : PlacementInput) j => vertexColor p.1 p.2.1.length j)
-    (PolyT.comp (g := fun q : PlacementInput × Nat => (q.1.1,q.1.2.1,q.2)) vertexColorFromWidth_poly (by fun_prop))
-    (PolyT.range (Unary.of_length PolyT.id'.snd.snd.fst))
+  exact PolyTWitness.map (f := fun (p : PlacementInput) j => vertexColor p.1 p.2.1.length j)
+    (PolyTWitness.comp (g := fun q : PlacementInput × Nat => (q.1.1,q.1.2.1,q.2)) vertexColorFromWidth_numbered (by numbered_fun))
+    (PolyTWitness.range (PolyTWitness.unary_of_length PolyTWitness.id'.snd.snd.fst))
+
+theorem variablesData_poly : PolyT variablesData := variablesData_numbered.toPolyT
 
 def placementData (p : PlacementInput) : PlacementData :=
   let k := p.2.1.length / 2
@@ -230,19 +307,24 @@ def placementData (p : PlacementInput) : PlacementData :=
   let ps := predicatesData (p.1,p.2.1,p.2.2.2)
   (p.1,k,xs,ps,slotsData ((p.2.1,k,L),(xs,ps),edges p.2.2.2))
 
-theorem placementData_poly : PolyT placementData := by
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
+def placementData_numbered : PolyTWitness placementData := by
   unfold placementData
   dsimp only
-  have hk : PolyT (fun p : PlacementInput => p.2.1.length / 2) := by fun_prop
-  have hL : PolyT (fun p : PlacementInput => binomFromWidth (p.2.1,p.2.1.length / 2)) :=
-    PolyT.comp (g := fun p : PlacementInput => (p.2.1,p.2.1.length / 2)) binomFromWidth_poly (PolyT.prodMk (by fun_prop) hk)
-  have hp : PolyT (fun p : PlacementInput => predicatesData (p.1,p.2.1,p.2.2.2)) :=
-    PolyT.comp (g := fun p : PlacementInput => (p.1,p.2.1,p.2.2.2)) predicatesData_poly (by fun_prop)
-  have he : PolyT (fun p : PlacementInput => edges p.2.2.2) := PolyT.comp edges_poly PolyT.id'.snd.snd.snd
-  have hs : PolyT (fun p : PlacementInput => slotsData ((p.2.1,p.2.1.length / 2,binomFromWidth (p.2.1,p.2.1.length / 2)),(variablesData p,predicatesData (p.1,p.2.1,p.2.2.2)),edges p.2.2.2)) :=
-    PolyT.comp slotsData_poly (PolyT.prodMk (PolyT.prodMk (by fun_prop) (PolyT.prodMk hk hL))
-      (PolyT.prodMk (PolyT.prodMk variablesData_poly hp) he))
-  exact PolyT.prodMk (by fun_prop) (PolyT.prodMk hk (PolyT.prodMk variablesData_poly (PolyT.prodMk hp hs)))
+  let hk : PolyTWitness (fun p : PlacementInput => p.2.1.length / 2) := by numbered_fun
+  let hL : PolyTWitness (fun p : PlacementInput => binomFromWidth (p.2.1,p.2.1.length / 2)) :=
+    PolyTWitness.comp (g := fun p : PlacementInput => (p.2.1,p.2.1.length / 2)) binomFromWidth_numbered (PolyTWitness.prodMk (by numbered_fun) hk)
+  let hp : PolyTWitness (fun p : PlacementInput => predicatesData (p.1,p.2.1,p.2.2.2)) :=
+    PolyTWitness.comp (g := fun p : PlacementInput => (p.1,p.2.1,p.2.2.2)) predicatesData_numbered (by numbered_fun)
+  let he : PolyTWitness (fun p : PlacementInput => edges p.2.2.2) := PolyTWitness.comp edges_numbered PolyTWitness.id'.snd.snd.snd
+  let hs : PolyTWitness (fun p : PlacementInput => slotsData ((p.2.1,p.2.1.length / 2,binomFromWidth (p.2.1,p.2.1.length / 2)),(variablesData p,predicatesData (p.1,p.2.1,p.2.2.2)),edges p.2.2.2)) :=
+    PolyTWitness.comp slotsData_numbered (PolyTWitness.prodMk (PolyTWitness.prodMk (by numbered_fun) (PolyTWitness.prodMk hk hL))
+      (PolyTWitness.prodMk (PolyTWitness.prodMk variablesData_numbered hp) he))
+  exact PolyTWitness.prodMk (by numbered_fun) (PolyTWitness.prodMk hk (PolyTWitness.prodMk variablesData_numbered (PolyTWitness.prodMk hp hs)))
+
+theorem placementData_poly : PolyT placementData := placementData_numbered.toPolyT
 
 theorem placementData_eq (g k : Nat) (w ambient : List Unit) (rows : Rows) (hw : w.length = 2*k) :
     placementData (g,w,ambient,rows) = encodePlacement (place g k ambient.length rows) := by

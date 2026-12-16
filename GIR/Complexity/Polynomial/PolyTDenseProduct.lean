@@ -1,5 +1,7 @@
 import GIR.Complexity.Polynomial.PolyTContractionTable
 import GIR.Foundations.ResourceFold
+import GIR.Complexity.Composition.PolyTWitnessDerived
+import GIR.Complexity.Polynomial.PolyTDenseConvolution
 
 /-! Polynomial compilation of the product used in the concrete assignment
 transition. Bounds apply even to arbitrary encoded coefficient lists and
@@ -132,21 +134,24 @@ private theorem product_mass_pow (c : Nat) (ws : List Nat) (xs : List TableData)
       rw [Nat.pow_add]
       exact (convolution_mass _).trans (Nat.mul_le_mul ha (hx y hy)))
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
+open PolyTWitness in
 /-- The actual pure assignment update uses a fold of polynomial-time
 convolutions. The encoded lengths of all prefixes are polynomial, even
 when the number of factors is part of the input. -/
-theorem product_poly : PolyT product := by
+def product_numbered : PolyTWitness product := by
   unfold product
-  refine PolyT.foldl (l := fun p : ProductInput => p.2.2.2)
+  refine PolyTWitness.foldlBound (l := fun p : ProductInput => p.2.2.2)
     (a := fun p : ProductInput => p.2.2.1)
     (g:=fun (p : ProductInput) (a y : TableData) => convolution (p.1,p.2.1,a,y))
-    PolyT.id'.snd.snd.snd PolyT.id'.snd.snd.fst ?_ ?_
-  · exact PolyT.comp convolution_poly (PolyT.prodMk PolyT.id'.fst.fst
-      (PolyT.prodMk PolyT.id'.fst.snd.fst (PolyT.prodMk PolyT.id'.snd.fst PolyT.id'.snd.snd)))
+    PolyTWitness.id'.snd.snd.snd PolyTWitness.id'.snd.snd.fst ?_ ?_
+  · exact PolyTWitness.comp convolution_numbered (PolyTWitness.prodMk PolyTWitness.id'.fst.fst
+      (PolyTWitness.prodMk PolyTWitness.id'.fst.snd.fst (PolyTWitness.prodMk PolyTWitness.id'.snd.fst PolyTWitness.id'.snd.snd)))
   · let B := fun n : Nat => (n+1)*n
-    have hB : PB B := (PB.id'.add (PB.const 1)).mul PB.id'
+    let hB : PBWitness B := (PBWitness.id'.add (PBWitness.const 1)).mul PBWitness.id'
     refine ⟨fun n => n*(3*(B n+1)+7)+2,
-      (PB.id'.mul (((PB.const 3).mul (hB.add (PB.const 1))).add (PB.const 7))).add (PB.const 2),?_⟩
+      (PBWitness.id'.mul (((PBWitness.const 3).mul (hB.add (PBWitness.const 1))).add (PBWitness.const 7))).add (PBWitness.const 2),?_⟩
     intro p k
     rcases p with ⟨c,ws,z,xs⟩
     let n := len (c,ws,z,xs)
@@ -166,6 +171,8 @@ theorem product_poly : PolyT product := by
     have h := len_of_mass _ (B n) (hm.trans (Nat.pow_le_pow_right (by decide) he))
     rw [product_length] at h
     exact h.trans (Nat.add_le_add_right (Nat.mul_le_mul_right _ ((length_le_len z).trans hnz)) _)
+
+theorem product_poly : PolyT product := product_numbered.toPolyT
 
 #print axioms convolution_mass
 #print axioms convolution_length

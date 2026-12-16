@@ -47,10 +47,11 @@ private def pb_lin (a b : ℕ) {t : ℕ → ℕ} (ht : PBWitness t) : PBWitness 
   ((PBWitness.const a).mul ht).add (PBWitness.const b)
 
 def id' : PolyTWitness (fun x : α => x) :=
-  PolyTWitness.of (pushW []) (PBWitness.const 1) PBWitness.id' (fun x M A B N => pushW_within (wd x ++ M) A B N []) fun _ => le_rfl
+  PolyTWitness.ofCoded (pushW []) (fun _ => LabelCode.unit) (PBWitness.const 1) PBWitness.id' (fun x M A B N => pushW_within (wd x ++ M) A B N []) fun _ => le_rfl
 /-- Drop x; push the word of b. -/
 def const (b : β) : PolyTWitness (fun _ : α => b) :=
-  PolyTWitness.of (dropF.seq (pushW (wd b))) (t := fun n => n + 1 + 1) (s := fun _ => len b)
+  PolyTWitness.ofCoded (dropF.seq (pushW (wd b)))
+    (fun _ => LabelCode.sum LabelCode.move LabelCode.unit) (t := fun n => n + 1 + 1) (s := fun _ => len b)
     ((PBWitness.id'.add (PBWitness.const 1)).add (PBWitness.const 1)) (PBWitness.const _)
     (fun x M A B N => (dropW M A B N x).seq (pushW_within M A B N (wd b))) fun _ => le_rfl
 /-- Run the fragment of g, then that of f. -/
@@ -79,14 +80,14 @@ def prodMk {f : α → β} {g : α → γ} (hf : PolyTWitness f) (hg : PolyTWitn
   let hs := hg.timePolynomial
   let hu := hf.outputPolynomial
   let hv := hg.outputPolynomial
-  refine PolyTWitness.ofDeferred ((((( (DeferredFrag.ofFrag dupF).seq P).seq (DeferredFrag.ofFrag swapF)).seq Q).seq (DeferredFrag.ofFrag swapF)).seq (DeferredFrag.ofFrag consF))
+  refine PolyTWitness.ofDeferred ((((( (DeferredFrag.ofCodedFrag dupF (fun _ => LabelCode.dup)).seq P).seq (DeferredFrag.ofCodedFrag swapF (fun _ => LabelCode.swapCode))).seq Q).seq (DeferredFrag.ofCodedFrag swapF (fun _ => LabelCode.swapCode))).seq (DeferredFrag.ofCodedFrag consF (fun _ => LabelCode.consCode)))
     (t := fun n => (3 * n + 3) + t n + (2 * (u n + n) + 4) + s n +
       (2 * (v n + u n) + 4) + (2 * (u n + v n) + 6))
     (s := fun n => u n + v n + 2)
     ((((((pb_lin 3 3 PBWitness.id').add ht).add (pb_lin 2 4 (hu.add PBWitness.id'))).add hs).add
       (pb_lin 2 4 (hv.add hu))).add (pb_lin 2 6 (hu.add hv)))
     ((hu.add hv).add (PBWitness.const 2)) (fun x M A B N => ?_) fun x => ?_
-  · simp only [P,Q,DeferredFrag.force_seq, DeferredFrag.force_ofFrag]
+  · simp only [P,Q,DeferredFrag.force_seq, DeferredFrag.force_ofCodedFrag]
     have h := (((((dupW M A B N x).seq (hf.runsSeparate x (wd x ++ M) A B N)).seq
       (swapW M A B N (f x) x)).seq (hg.runsSeparate x (wd (f x) ++ M) A B N)).seq
       (swapW M A B N (g x) (f x))).seq (consW M A B N (f x) (g x))
@@ -116,7 +117,8 @@ def letIn {f : α → β} {k : α → β → γ}
   comp hk (prodMk id' hf)
 
 private def fst0 : PolyTWitness (fun p : β × γ => p.1) := by
-  refine PolyTWitness.of ((unconsF.seq swapF).seq dropF) (t := fun n => (2 * n + 6) + (2 * n + 4) + (n + 1)) (s := fun n => n)
+  refine PolyTWitness.ofCoded ((unconsF.seq swapF).seq dropF)
+    (fun _ => LabelCode.sum (LabelCode.sum LabelCode.unconsCode LabelCode.swapCode) LabelCode.move) (t := fun n => (2 * n + 6) + (2 * n + 4) + (n + 1)) (s := fun n => n)
     (((pb_lin 2 6 PBWitness.id').add (pb_lin 2 4 PBWitness.id')).add (PBWitness.id'.add (PBWitness.const 1))) PBWitness.id' ?_ ?_
   · rintro ⟨a, b⟩ M A B N
     have h := ((unconsW M A B N a b).seq (swapW M A B N a b)).seq (dropW (wd a ++ M) A B N b)
@@ -129,7 +131,8 @@ private def fst0 : PolyTWitness (fun p : β × γ => p.1) := by
     omega
 
 private def snd0 : PolyTWitness (fun p : β × γ => p.2) := by
-  refine PolyTWitness.of (unconsF.seq dropF) (t := fun n => (2 * n + 6) + (n + 1)) (s := fun n => n)
+  refine PolyTWitness.ofCoded (unconsF.seq dropF)
+    (fun _ => LabelCode.sum LabelCode.unconsCode LabelCode.move) (t := fun n => (2 * n + 6) + (n + 1)) (s := fun n => n)
     ((pb_lin 2 6 PBWitness.id').add (PBWitness.id'.add (PBWitness.const 1))) PBWitness.id' ?_ ?_
   · rintro ⟨a, b⟩ M A B N
     have h := (unconsW M A B N a b).seq (dropW (wd b ++ M) A B N a)
