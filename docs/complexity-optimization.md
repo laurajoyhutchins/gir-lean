@@ -149,3 +149,35 @@ exponent as the primary objective and typed workspace as the secondary
 objective. Switching the actual schedule to that optimum and certifying
 its construction cost remain separate work. Kernel qualification is pending;
 the current executableMachine is a candidate, not a newly qualified theorem.
+
+
+## Native compiler observations
+
+Use the existing focused benchmark with an explicit observation mode:
+
+```sh
+python3 scripts/benchmark_compiled.py --out /tmp/gir-native-observation \
+  --observe-compiler GIR.Complexity.Representation.SignedTotals
+```
+
+The ordinary uninstrumented elaboration and kernel timings are retained.
+For each selected module, the optional observer additionally runs Lean's
+native structured elapsed-time profiler (10 ms threshold) and final
+compiler IR trace in two serial, isolated compilations using the same
+Lake setup and compiler options. They must be separate because structured
+trace export consumes the ordinary trace messages. The report references
+the native Firefox Profiler-compatible JSON, raw logs and generated C,
+with SHA-256 digests and primary object-byte comparisons against the
+uninstrumented source recompile. Observation times include instrumentation
+overhead and are not runtime benchmarks. Existing artifact and manifest
+checks remain in force. Use a new output directory.
+
+On the pinned Lean 4.36.0 source slice, the actual SignedTotals final IR
+already contains specialized folds, borrowed arguments, reference-count
+operations and conditional constructor reuse. The ownedTotals fold still
+contains an Option.some construction and a call to the option equality
+implementation. Inspect the existing native passes before proposing
+additional specialization or source-level fusion. The native compiler's
+behavior is separate from the formal bit-machine resource model; neither
+matching object bytes nor an IR observation constitutes a resource proof
+or qualification receipt.
