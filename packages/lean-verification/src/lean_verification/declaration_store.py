@@ -7,7 +7,7 @@ from pathlib import Path
 import sqlite3
 from contextlib import closing
 
-SCHEMA = """
+SNAPSHOT_SCHEMA = """
 CREATE TABLE IF NOT EXISTS snapshot (
   id TEXT PRIMARY KEY, source_key TEXT NOT NULL, tool_key TEXT NOT NULL
 );
@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS module (
   snapshot TEXT NOT NULL REFERENCES snapshot(id), name TEXT NOT NULL,
   PRIMARY KEY(snapshot, name)
 );
+"""
+SCHEMA = SNAPSHOT_SCHEMA + """
 CREATE TABLE IF NOT EXISTS declaration (
   snapshot TEXT NOT NULL REFERENCES snapshot(id), name TEXT NOT NULL,
   module TEXT, kind TEXT, type TEXT, private INTEGER CHECK(private IN (0,1)),
@@ -33,10 +35,12 @@ CREATE INDEX IF NOT EXISTS declaration_module ON declaration(snapshot,module);
 CREATE VIEW IF NOT EXISTS local_declaration AS SELECT * FROM declaration WHERE module IS NOT NULL;
 CREATE VIEW IF NOT EXISTS external_boundary AS SELECT * FROM declaration WHERE module IS NULL;
 """
-EXPRESSION_SCHEMA = """
+EXPRESSION_OBJECT_SCHEMA = """
 CREATE TABLE expression (
   id TEXT PRIMARY KEY, dag TEXT NOT NULL UNIQUE
 );
+"""
+EXPRESSION_SCHEMA = EXPRESSION_OBJECT_SCHEMA + """
 CREATE TABLE declaration_expression (
   snapshot TEXT NOT NULL, name TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('type','value')),
   expression TEXT NOT NULL REFERENCES expression(id), PRIMARY KEY(snapshot,name,role),
@@ -167,10 +171,6 @@ def intern_expression(db, dag, *, interned=None):
         interned[identity] = payload
     return identity
 
-
-def store_expression(db, key, name, role, dag, *, interned=None):
-    db.execute("INSERT INTO declaration_expression VALUES (?,?,?,?)",
-               (key, name, role, intern_expression(db, dag, interned=interned)))
 
 
 KINDS = {"axiom", "definition", "theorem", "opaque", "quotient", "inductive", "constructor", "recursor"}
@@ -404,46 +404,16 @@ def ingest(path, modules, rows, *, source_key, tool_key, binding=None):
     path = Path(path)
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("PRAGMA foreign_keys=ON")
-        version = db.execute("PRAGMA user_version").fetchone()[0]
-        if version == 0:
-            if db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone():
-                raise ValueError("Not a declaration database")
-            db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + EXPRESSION_SCHEMA + BINDING_SCHEMA + METADATA_SCHEMA + "\nPRAGMA user_version=4; COMMIT;")
-        elif version == 1:
-            db.executescript("BEGIN IMMEDIATE;\n" + EXPRESSION_SCHEMA + BINDING_SCHEMA + METADATA_SCHEMA + "\nPRAGMA user_version=4; COMMIT;")
-        elif version == 2:
-            db.executescript("BEGIN IMMEDIATE;\n" + BINDING_SCHEMA + METADATA_SCHEMA + "\nPRAGMA user_version=4; COMMIT;")
-        elif version == 3:
-            db.executescript("BEGIN IMMEDIATE;\n" + METADATA_SCHEMA + "\nPRAGMA user_version=4; COMMIT;")
-        elif version != 4:
-            raise ValueError("Unsupported declaration database schema")
+        from .catalog_records import ensure_schema, publish_rows
         db.execute("BEGIN IMMEDIATE")
+        ensure_schema(db)
         if db.execute("SELECT 1 FROM snapshot WHERE id=?", (key,)).fetchone():
             return key
         db.execute("INSERT INTO snapshot VALUES (?,?,?)", (key, source_key, tool_key))
         if binding is not None:
             db.execute("INSERT INTO snapshot_binding VALUES (?,?)", (key, encode(binding)))
         db.executemany("INSERT INTO module VALUES (?,?)", ((key, m) for m in modules))
-        db.executemany("INSERT INTO declaration VALUES (?,?,?,?,?,?)", (
-            (key, r["name"], r["module"], r["kind"], r["type"], int(r["privateName"])) for r in rows))
-        db.executemany("INSERT INTO declaration(snapshot,name) VALUES (?,?)", ((key, n) for n in boundary))
-        db.executemany("INSERT INTO reference VALUES (?,?,?)", (
-            (key, r["name"], n) for r in rows for n in r["references"]))
-        interned = {}
-        for row in rows:
-            if "typeExpr" in row:
-                store_expression(db, key, row["name"], "type", row["typeExpr"], interned=interned)
-                if row["valueExpr"] is not None:
-                    store_expression(db, key, row["name"], "value", row["valueExpr"], interned=interned)
-            if "kernelMetadata" in row:
-                metadata = dict(row["kernelMetadata"])
-                if "compilerMetadata" in row:
-                    metadata["compiler"] = row["compilerMetadata"]
-                db.execute("INSERT INTO declaration_metadata VALUES (?,?,?)",
-                           (key, row["name"], encode(metadata)))
-                for i, dag in enumerate(row["ruleExprs"]):
-                    db.execute("INSERT INTO recursor_rule_expression VALUES (?,?,?,?)",
-                               (key, row["name"], i, intern_expression(db, dag, interned=interned)))
+        publish_rows(db, key, rows, boundary)
     return key
 
 

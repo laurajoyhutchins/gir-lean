@@ -30,7 +30,7 @@ def main():
             from .catalog_analysis import profile, compare, dependency_identities
             with closing(sqlite3.connect(out.as_uri() + "?mode=ro", uri=True)) as db:
                 db.execute("BEGIN")
-                if db.execute("PRAGMA user_version").fetchone()[0] not in {2, 3, 4}:
+                if db.execute("PRAGMA user_version").fetchone()[0] not in {2, 3, 4, 5}:
                     raise ValueError("Catalog reports require expression observations; ingest a new observation first")
                 if parsed.identities is not None:
                     result = dependency_identities(db, parsed.identities)
@@ -75,7 +75,7 @@ def main():
             from .catalog_analysis import indexed_selection
             with closing(sqlite3.connect(parsed.catalog.resolve().as_uri() + "?mode=ro", uri=True)) as db:
                 db.execute("BEGIN")
-                if db.execute("PRAGMA user_version").fetchone()[0] not in {2, 3, 4}:
+                if db.execute("PRAGMA user_version").fetchone()[0] not in {2, 3, 4, 5}:
                     raise ValueError("Indexed discovery requires expression observations; refresh the catalog")
                 selection = indexed_selection(db, parsed.snapshot, modules,
                                               source_key=manifest.source_key, tool_key=manifest.tool_key)

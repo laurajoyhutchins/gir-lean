@@ -165,7 +165,7 @@ def lookup(path, *, source, tool, context, objects):
         return None, None, {}, {}
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         db.execute("BEGIN")
-        if db.execute("PRAGMA user_version").fetchone()[0] != 4:
+        if db.execute("PRAGMA user_version").fetchone()[0] not in {4, 5}:
             return None, None, {}, {}
         query = """SELECT s.id,s.source_key,b.binding
             FROM snapshot s JOIN snapshot_binding b ON b.snapshot=s.id
