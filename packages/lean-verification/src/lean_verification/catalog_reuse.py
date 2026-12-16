@@ -50,9 +50,17 @@ def bound_rows(db, key):
         raise ValueError("Unexpected catalog reference or recursor owner")
 
 
-def verify_snapshot(db, key, source, tool, modules, binding):
-    if snapshot_digest(source, tool, modules, bound_rows(db, key), binding) != key:
+def verify_snapshot(db, key, source, tool, modules, binding, *, retain=()):
+    """Hash the historical rows once; retain only selected intrinsic observations."""
+    retained = {module: {} for module in retain}
+    def rows():
+        for row in bound_rows(db, key):
+            if row["module"] in retained:
+                retained[row["module"]][row["name"]] = row
+            yield row
+    if snapshot_digest(source, tool, modules, rows(), binding) != key:
         raise ValueError("Stored catalog observation identity mismatch: " + key)
+    return retained
 
 
 def matching_ir(binding, context, objects, missing):
@@ -60,6 +68,52 @@ def matching_ir(binding, context, objects, missing):
     return {m: record for m, record in binding["lowered_ir"]["modules"].items()
             if m in missing and binding["module_keys"][m] == context["module_keys"][m]
             and all(objects.get(p) == h for p, h in record["artifacts"].items())}
+
+
+def matching_expressions(binding, context, missing):
+    """Require the checked receipt and all module artifact bytes, plus origin coverage."""
+    return {m for m in binding.get("expression_modules", []) if m in missing
+            and binding["module_keys"][m] == context["module_keys"][m]
+            and binding["module_object_keys"][m] == context["module_object_keys"][m]}
+
+
+def restore_expressions(records, modules, cached):
+    """Reassemble canonical rows, retaining fresh contextual metadata and type display."""
+    scopes = [r for r in records if r.get("recordKind") == "expression-scope"]
+    if len(scopes) != 1 or set(scopes[0]) != {"recordKind", "intrinsicModules", "reusedModules"}:
+        raise ValueError("Missing expression origin observation")
+    def module_set(field):
+        values = scopes[0][field]
+        if (not isinstance(values, list) or any(not isinstance(m, str) or m not in modules for m in values)
+                or len(set(values)) != len(values)):
+            raise ValueError("Invalid expression origin scope")
+        return set(values)
+    intrinsic, reused = module_set("intrinsicModules"), module_set("reusedModules")
+    if reused != intrinsic.intersection(cached):
+        raise ValueError("Invalid reused expression scope")
+    rows, seen = [], {m: set() for m in reused}
+    fields = {"references", "typeExpr", "valueExpr", "ruleExprs"}
+    for row in records:
+        if "recordKind" in row:
+            continue
+        module, name = row["module"], row["name"]
+        if module in reused:
+            old = cached[module].get(name)
+            if (old is None or fields.intersection(row) or type(row.get("hasValue")) is not bool
+                    or row["hasValue"] != (old["valueExpr"] is not None)
+                    or any(row[k] != old[k] for k in ("kind", "privateName"))
+                    or any(row["kernelMetadata"][k] != old["kernelMetadata"][k]
+                           for k in ("name", "universeArity"))):
+                raise ValueError("Reused declaration origin mismatch: " + name)
+            row = {k: v for k, v in row.items() if k != "hasValue"}
+            row.update({k: old[k] for k in fields})
+            seen[module].add(name)
+        elif "hasValue" in row:
+            raise ValueError("Unexpected partial declaration observation")
+        rows.append(row)
+    if any(seen[m] != cached[m].keys() for m in reused):
+        raise ValueError("Incomplete reused declaration coverage")
+    return rows, sorted(intrinsic), sum(map(len, seen.values())), len(reused)
 
 
 def lookup(path, *, source, tool, context, objects):
@@ -72,11 +126,11 @@ def lookup(path, *, source, tool, context, objects):
     """
     path = Path(path)
     if not path.exists():
-        return None, None, {}
+        return None, None, {}, {}
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         db.execute("BEGIN")
         if db.execute("PRAGMA user_version").fetchone()[0] != 4:
-            return None, None, {}
+            return None, None, {}, {}
         query = """SELECT s.id,s.source_key,b.binding
             FROM snapshot s JOIN snapshot_binding b ON b.snapshot=s.id
             WHERE s.tool_key=?"""
@@ -92,24 +146,28 @@ def lookup(path, *, source, tool, context, objects):
         # Exact hits take priority over newer snapshots of a different transaction.
         for key, _, raw in db.execute(query + " AND s.source_key=? ORDER BY s.rowid DESC", (tool, source)):
             modules, binding = candidate(key, raw)
-            if (binding is not None and {k: v for k, v in binding.items() if k != "lowered_ir"} == context
+            if (binding is not None and {k: v for k, v in binding.items() if k not in {"lowered_ir", "expression_modules"}} == context
                     and set(matching_ir(binding, context, objects, scope)) == scope):
                 verify_snapshot(db, key, source, tool, modules, binding)
-                return key, binding, {}
-        missing, reused = set(scope), {}
+                return key, binding, {}, {}
+        missing, reused, expressions = set(scope), {}, {}
+        missing_expressions = set(scope)
         for key, previous_source, raw in db.execute(query + " ORDER BY s.rowid DESC", (tool,)):
             modules, binding = candidate(key, raw)
             if binding is None:
                 continue
             available = matching_ir(binding, context, objects, missing)
-            if not available:
+            reusable = matching_expressions(binding, context, missing_expressions)
+            if not available and not reusable:
                 continue
-            verify_snapshot(db, key, previous_source, tool, modules, binding)
+            expressions.update(verify_snapshot(db, key, previous_source, tool, modules, binding,
+                                               retain=reusable))
             reused.update(available)
             missing.difference_update(available)
-            if not missing:
+            missing_expressions.difference_update(reusable)
+            if not missing and not missing_expressions:
                 break
-        return None, None, reused
+        return None, None, reused, expressions
 
 
 def check_published(path, key, source, tool, binding):

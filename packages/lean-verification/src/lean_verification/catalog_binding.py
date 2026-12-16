@@ -68,6 +68,7 @@ def observe_replay_catalog(root, out, modules, env, *, obligations, trace,
     context = {
         "method": "source-replay" if compilation_key is None else "lake-compilation",
         "module_keys": dict(obligations.keys),
+        "module_object_keys": {n: digest(obligations.objects[n]) for n in names},
         "local_objects_sha256": digest(objects),
         "external_preparation": prepared,
         "external_root_keys": dict(external_key),
@@ -77,27 +78,36 @@ def observe_replay_catalog(root, out, modules, env, *, obligations, trace,
     }
     metrics = {"modules": len(names), "lookup_seconds": 0.0, "inspection_seconds": 0.0,
                "validation_seconds": 0.0, "ir_index_seconds": 0.0}
-    snapshot_key, binding, reused = None, None, {}
+    snapshot_key, binding, reused, expressions = None, None, {}, {}
     if reuse_at is not None:
         from .catalog_reuse import lookup
         if source_key is None or tool_key is None:
             raise ValueError("Catalog reuse requires source and tool identities")
         start = time.monotonic()
-        snapshot_key, binding, reused = lookup(reuse_at, source=source_key, tool=tool_key,
+        snapshot_key, binding, reused, expressions = lookup(reuse_at, source=source_key, tool=tool_key,
                                                context=context, objects=objects)
         metrics["lookup_seconds"] = round(time.monotonic() - start, 6)
     if snapshot_key is not None:
         rows = None
         metrics.update(mode="snapshot-reuse", declarations_observed=0,
+                       expression_declarations_observed=0, expression_declarations_reused=0,
+                       expression_modules_reused=0,
                        ir_modules_observed=0, ir_modules_reused=len(names))
     else:
         start = time.monotonic()
         options = {"ir_modules": sorted(set(names) - reused.keys())} if reused else {}
-        records = collect(root, names, "catalog", env=env, identities=True, lowered_ir=True, **options)
+        if expressions:
+            options["expression_modules"] = sorted(expressions)
+        records = collect(root, names, "catalog", env=env, identities=True, lowered_ir=True,
+                          observe_origins=True, **options)
         metrics["inspection_seconds"] = round(time.monotonic() - start, 6)
         start = time.monotonic()
-        rows = validate_catalog(names, [r for r in records if "recordKind" not in r])
-        ir_records = [r for r in records if "recordKind" in r]
+        from .catalog_reuse import restore_expressions
+        rows, intrinsic, reused_count, reused_modules = restore_expressions(records, names, expressions)
+        rows = validate_catalog(names, rows)
+        ir_records = [r for r in records if r.get("recordKind") in {"ir-module", "ir-symbol"}]
+        if any(r.get("recordKind") not in {None, "ir-module", "ir-symbol", "expression-scope"} for r in records):
+            raise ValueError("Unexpected catalog observation record")
         if any("typeExpr" not in r for r in rows):
             raise ValueError("Catalog inspection did not observe all expression types")
         if any("kernelMetadata" not in r for r in rows):
@@ -108,10 +118,13 @@ def observe_replay_catalog(root, out, modules, env, *, obligations, trace,
         start = time.monotonic()
         from .lowered_ir import collect_index
         ir_index = collect_index(names, rows, ir_records, objects, reused=reused)
-        binding = dict(context, lowered_ir=ir_index)
+        binding = dict(context, lowered_ir=ir_index, expression_modules=intrinsic)
         validate_binding(names, binding)
         metrics["ir_index_seconds"] = round(time.monotonic() - start, 6)
-        metrics.update(mode="partial-ir-reuse" if reused else "fresh", declarations_observed=len(rows),
+        metrics.update(mode="partial-expression-reuse" if reused_modules else
+                            ("partial-ir-reuse" if reused else "fresh"), declarations_observed=len(rows),
+                       expression_declarations_observed=len(rows) - reused_count,
+                       expression_declarations_reused=reused_count, expression_modules_reused=reused_modules,
                        ir_modules_observed=len(names) - len(reused), ir_modules_reused=len(reused))
     if inventory(out, names) != objects:
         raise RuntimeError("Qualified local objects changed during catalog inspection")

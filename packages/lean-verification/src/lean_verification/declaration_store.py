@@ -82,7 +82,10 @@ def validate_binding(modules, binding):
     fields = {"method", "module_keys", "local_objects_sha256", "external_preparation",
               "external_root_keys", "axiom_obligation", "external_identity_mode",
               "compilation_key"}
-    if not isinstance(binding, dict) or set(binding) not in (fields, fields | {"lowered_ir"}):
+    optional = {"lowered_ir", "module_object_keys", "expression_modules"}
+    if (not isinstance(binding, dict) or not fields <= binding.keys()
+            or not binding.keys() <= fields | optional
+            or ("module_object_keys" in binding) != ("expression_modules" in binding)):
         raise ValueError("Malformed replay catalog binding")
     def key(value):
         return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
@@ -99,6 +102,14 @@ def validate_binding(modules, binding):
             or (binding["method"] == "lake-compilation" and not key(binding["compilation_key"]))
             or (binding["method"] == "source-replay" and binding["compilation_key"] is not None)):
         raise ValueError("Malformed replay catalog binding")
+
+    if "module_object_keys" in binding:
+        keys, eligible = binding["module_object_keys"], binding["expression_modules"]
+        if (not isinstance(keys, dict) or set(keys) != set(modules)
+                or not all(map(key, keys.values())) or not isinstance(eligible, list)
+                or any(not isinstance(m, str) or m not in keys for m in eligible)
+                or eligible != sorted(set(eligible))):
+            raise ValueError("Malformed expression reuse provenance")
 
     if "lowered_ir" in binding:
         from .lowered_ir import validate_index
